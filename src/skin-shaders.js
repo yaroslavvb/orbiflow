@@ -36,6 +36,7 @@ ${SRGB_GLSL}
 vec3 skP, skX, skY;
 vec2 skFx, skFy;
 float skTone, skEdge, skThin, skInk, skOpen;
+vec3 skBeyond = vec3(0.);              // what the Pattern has where the print has come to its end, beyond an open funnel's waist (open-beyond.js)
 bool skBehind = false;                // the surface is seen from its other side: each piece has the tone of its mirror image, as in the pattern
 vec4 skT(int x, int y) { return uSkinTable[${WIDE}*y + x]; }
 /** The vector of a place of the picture: Poincare's disc, the plane, the sphere from its pole. */
@@ -148,7 +149,7 @@ int skWalk() {
     skMeet(a, s); skMeet(b, t); skDraw(a, s, ${LOOK.edge}); skDraw(b, t, ${LOOK.edge});
     break;
   }
-  if (rim >= 0) skEnd(skT(3 + rim, r).xyz, past - m.w, m.w > 0. ? ${LOOK.none} : ${LOOK.cut});
+  if (rim >= 0) { skEnd(skT(3 + rim, r).xyz, past - m.w, m.w > 0. ? ${LOOK.none} : ${LOOK.cut}); skBeyond = skT(${AT.end} + rim, r).rgb; }
   return int(m.x + .5);
 }
 #endif
@@ -185,6 +186,7 @@ void skTube() {
   vec3 waist = vec3(0., 1., 0.);
   skMeet(waist, skP.y); skDraw(waist, skP.y, ${LOOK.cut});
   skEnd(waist, abs(skP.y) - t.z, ${LOOK.none});
+  skBeyond = skT(skP.y > 0. ? ${AT.beyond + 1} : ${AT.beyond}, 1).rgb;
 }
 int skCells() {
   vec4 t = skT(10, 1), v = skT(11, 1), f = skT(12, 1);

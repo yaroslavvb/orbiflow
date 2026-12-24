@@ -40,7 +40,7 @@ export function countOf(shape, t, tile) {
       const net = (full && shape.net?.()) || null, drawn = net ? Array.from({ length: net.count }, (_, i) => mul(net.by, net.at(i))) : out().filter(([i]) => i > 0 && (shape.runsOut ? AWAY[plan.depth(i)] ?? 0 : 1) > 0).map(([, M]) => M);
       const reach = new Float64Array(PARTS), of = net ? net.count : plan.count - 1;
       if (kappa > 0 && drawn.length) {
-        const V = shape.camera(tile), { pole = 1 } = shape, ends = [...new Set(edges.flat.ends)].map((k) => { const x = uv[2 * k], y = uv[2 * k + 1], r = x * x + y * y; return [2 * x, 2 * y, 1 + r, 1 - r]; });
+        const V = shape.camera(tile), { pole = 1 } = shape, { flat, uv: places = uv } = edges, ends = [...new Set(flat.ends.filter((_, i) => !flat.past?.[i >> 1]))].map((k) => { const x = places[2 * k], y = places[2 * k + 1], r = x * x + y * y; return [2 * x, 2 * y, 1 + r, 1 - r]; });
         for (const M of drawn) for (const [x, y, z, w] of ends) {
           if (!(w > 1e-9)) continue;                                            // (a point of the rim itself is not reached)
           const a = M[0] * x + M[1] * y + M[2] * z, b = M[3] * x + M[4] * y + M[5] * z, c = M[6] * x + M[7] * y + M[8] * z;

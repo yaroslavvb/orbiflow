@@ -7,7 +7,7 @@
 //   landedOf(flat, copies, rest, border)   the disc's: the tile alone (open-shape.js, flat), the copies of it, and the border that they are drawn with: { uv, sides }, places of the open tile, and between
 //                                  which of them its stretches go (open-edges.js, edgesOf: flat). In steps (in-steps.js)  -> { mesh: { uv, tri }, worn, lines, tears, at(share) }
 //        worn                      which copies the card cannot move there itself, by copy: 2 where it would tear them, 1 where it would leave a crack beside them (WORN); null where it can move them all
-//        lines                     the border of those that it would tear, as it lies in the disc: { ends: of each stretch its two ends as open-edges.js has them, x y 0 1 each, kind: of each, as there,
+//        lines                     the border of those that it would tear, as it lies in the disc: { ends: of each stretch its two ends as open-edges.js has them, x y 0 1 each (−1, beyond a waist), kind: of each, as there,
 //                                  from: with which stretch the border of each copy begins, and after the last where it ends }; null where it would tear none. What nobody sees, at the rim, is left out
 //        tears(M)                  is a copy that stands by M, one that the opening had not planned and that comes with the end of the way, drawn out of its place by the card? Then it is left out: it lies at
 //                                  the rim, on a sheet of its own colour. null where none is
@@ -55,7 +55,7 @@ function* linesOf({ uv, sides }, copies, worn, rest) {
     const M = copies.at(c, 1), at = (i) => { const x = uv[2 * i], y = uv[2 * i + 1], r = x * x + y * y, q = apply(M, [2 * x, 2 * y, 1 + r]), k = q[2] + 1 - r; return [q[0] / k, q[1] / k]; };
     for (let i = 0; i < sides.kind.length; i++) {
       const a = at(sides.ends[2 * i]), b = at(sides.ends[2 * i + 1]);
-      if (inside(a) || inside(b)) { ends.push(...a, 0, 1, ...b, 0, 1); kind.push(sides.kind[i]); }
+      if (inside(a) || inside(b)) { const there = sides.past?.[i] ? -1 : 1; ends.push(...a, 0, there, ...b, 0, there); kind.push(sides.kind[i]); }
     }
     yield* rest();
   }

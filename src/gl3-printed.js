@@ -18,7 +18,6 @@ import { WHOLE } from './open-shape.js';
 import { fadeCol } from './gl3-mesh.js';
 import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
-import { beyondInk } from './open-beyond.js';
 import { PRINT_TONE } from './unfold-look.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -295,7 +294,7 @@ float endLeft(vec3 p) {
 // how much of the other side's colour is mixed in). A copy that has come over a mirror shows its other side then, as a card does. Of the rim that the whole sheet has round a disc then, half its line, px, and how much of that there is.
 uniform float uMotif;
 uniform vec3 uComma;
-uniform vec2 uPlainRim;
+uniform vec2 uPlainRim;                                   // (less than 0: that line alone, and nothing within it)
 ${COMMA_GLSL}
 // How the place changes over a pixel, on the smooth surface that the triangles stand for. By its own tilt a triangle at a
 // crease that is seen nearly edge on has a line of the pattern broad where its neighbours have it thin, and shows a tick
@@ -329,8 +328,8 @@ vec4 skinTile() {
   // (called in this one place: a compiler lays a function out wherever it is called, and this one is most of the program. With two, a card that had not
   // seen the program took 200 ms over its first draw and not 150)
   vec4 c = skinInk(q, qx, qy);
-  // (beyond the waist of an open funnel there is no print: open-beyond.js)
-  if (disc) { c = skinRim(mix(uBack, c.rgb, c.a), r, pixel, uPole == 1. ? r : length(at)); printed = c.a; c.a = 1.; }
+  // (beyond the waist of an open funnel there is no print, but what the Pattern has there: open-beyond.js. A copy has its bell there, in the plain colour of its side)
+  if (disc) { c = skinRim(mix(skBeyond, c.rgb, c.a), r, pixel, uPole == 1. ? r : length(at)); printed = c.a; c.a = 1.; }
   else if (uBare > 0.) printed = mix(1., c.a, uBare);
   return c;
 }
@@ -355,8 +354,8 @@ vec4 printTile() {
 /** The colour of a pixel of an open sheet, that no light of the figure's falls on any more. The globe has its own, and a rim. */
 vec3 openInk(vec3 c) {
   if (uFrame.z > 0. && uSheet && uMotif >= 0.) {
-    float r = length(vPic), d = (r - 1.)/max(1e-6, length(vec2(dFdx(r), dFdy(r)))), line = uPlainRim.y*clamp(uPlainRim.x - abs(d) + .5, 0., 1.);
-    printed = max(clamp(.5 - d, 0., 1.), line);
+    float r = length(vPic), d = (r - 1.)/max(1e-6, length(vec2(dFdx(r), dFdy(r)))), line = uPlainRim.y*clamp(abs(uPlainRim.x) - abs(d) + .5, 0., 1.);
+    printed = uPlainRim.x < 0. ? line : max(clamp(.5 - d, 0., 1.), line);
     if (printed <= 0.) discard;
     return mix(c, uGlobeRim, line/printed);
   }
@@ -479,19 +478,23 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     feed(3, buffers[0]);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[3]);
   }
-  // The copies that have come to rest are one mesh (open-landed.js), which stays on the card while the tile stands. Its corners are laid out as all others are, in one buffer that each slot reads.
-  const rested = { mesh: null, at: gl.createBuffer(), tri: gl.createBuffer(), vao: null };
-  function restedOn(mesh) {
-    if (!rested.vao) { rested.vao = layout(rested.at, rested.at, rested.at, rested.at); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rested.tri); }
-    gl.bindVertexArray(rested.vao);
-    if (rested.mesh === mesh) return;
-    rested.mesh = mesh;
-    gl.bindBuffer(gl.ARRAY_BUFFER, rested.at);
-    // (as long as the widest slot asks for: three numbers a corner)
-    gl.bufferData(gl.ARRAY_BUFFER, 6 * mesh.uv.length, gl.STATIC_DRAW);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.uv);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.tri, gl.STATIC_DRAW);
+  // A mesh of the disc that stays on the card while it is the same one: the copies that have come to rest (open-landed.js), and what lies beyond the waists (open-beyond.js). Its corners are laid out as all
+  // others are, in one buffer that each slot reads.
+  function staying() {
+    const on = { mesh: null, at: gl.createBuffer(), tri: gl.createBuffer(), vao: null };
+    return (mesh) => {
+      if (!on.vao) { on.vao = layout(on.at, on.at, on.at, on.at); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, on.tri); }
+      gl.bindVertexArray(on.vao);
+      if (on.mesh === mesh) return;
+      on.mesh = mesh;
+      gl.bindBuffer(gl.ARRAY_BUFFER, on.at);
+      // (as long as the widest slot asks for: three numbers a corner)
+      gl.bufferData(gl.ARRAY_BUFFER, 6 * mesh.uv.length, gl.STATIC_DRAW);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.uv);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.tri, gl.STATIC_DRAW);
+    };
   }
+  const restedOn = staying(), beyondOn = staying();
   /** The mesh dressed for a rule, as long as mesh and rule stand. And (landed) where the way of each flat copy begins. */
   const dressed = { uv: null, rule: null, made: null }, landed = { shape: null, rule: null, starts: [] };
   function dress(m, shape, rule) {
@@ -525,6 +528,8 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     // (at the end: the copies whose edges are drawn, of a small tile a net of thousands; and those that are drawn themselves, where the whole print is on no one sheet)
     const last = f.ball && tile >= LANDS[-1], all = f.full || last || frame.lines, net = (all && shape.net?.(f.mid)) || null, whole = all && !(net && !plain) ? shape.whole?.(f.mid) ?? shape.copies : null;
     const comes = f.full && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1, late = f.disc ? comes : 1;
+    // (past the waists of its funnels nothing of the ring is seen that comes out from under the last copies; and the bells that the copies have there go when all of those are at rest, with the edges on them)
+    if (pen && f.full && f.disc) pen.bells = 1 - comes;
     // (past the waist of a funnel no copy lies, however many there are, nor beside a strip: what the pattern has there comes up over the last picture of them. Beside a strip of stones that is their
     // ground, and until Thu 24 Dec 2026 a third of the pane went black at a stroke)
     const past = comes < 1 && (f.disc ? shape.edges?.goesOn : beside);
@@ -534,8 +539,6 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     // shrinks with it too. The flat tile before has the page's plain widths)
     const e = smooth((tile - ALL_OUT) / (1 - ALL_OUT)), most = (near + (1 - near)*f.face)**(1 - e) * (f.disc ? Math.max(1, frame.zoom) : frame.zoom)**e;
     const worn = wear?.on, undo = f.kappa > 0 ? inv : inv3, made = f.disc ? tile/LANDS[f.kappa] : tile;
-    // (both sides have one colour there: a copy that is turned over shows its other one)
-    if (worn && copy && theme && f.kappa > 0) for (const slot of [u.uFront, u.uBack]) gl.uniform3fv(slot, beyondInk(shape.side === 1 ? theme.front : theme.back, shape.funnel, theme.ink[0] > 0.5, made));
     wear?.look(u, px, most);
     if (u.uBehind) gl.uniform1i(u.uBehind, behind ?? (opens ? +(!copy && !!shape.closed.front) : { up: 1, down: 3 }[shape.front] ?? 0));
     if (u.uSide) gl.uniform1i(u.uSide, shape.side || 0);
@@ -553,7 +556,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       gl.uniform3fv(u.uGlobeShine, rgbToLin(parseHexRgb(globeLightInk(dark)))); gl.uniform3fv(u.uGlobeRim, parseHexRgb(rimInk(dark)));
     }
     // (Plain: the closed figure has no motif, and it comes as the sheet comes to lie flat)
-    const motif = (much, at = shape.comma) => { if (u.uMotif) { gl.uniform1f(u.uMotif, !plain ? -1 : much); gl.uniform3fv(u.uComma, at || NONE); } };
+    const motif = (much, at = shape.comma, none = plain) => { if (u.uMotif) { gl.uniform1f(u.uMotif, !none ? -1 : much); gl.uniform3fv(u.uComma, at || NONE); } };
     // (what fills the picture where the copies are too small to be seen has the colour that they have together)
     if (copy) motif(shape.turns ? 0.5 : 0, NONE); else motif(shape.comma ? smooth((0.75 - t) / 0.5) : 0);
     if (plain) {
@@ -569,9 +572,23 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (u.uEndPart) gl.uniform1i(u.uEndPart, 0);
     put(u.uSource, plain ? I3 : f.read);
     if (frame.lines && !(frame.gone < 1)) { if (pen) edging(true, 1); return; }
+    const bare = plain && f.full && f.disc ? shape.beyond?.(f.mid) : null;
+    if (bare) {
+      // (Plain has nothing beyond a waist: there the bells go, and what is left of it all is the line round the disc)
+      gl.uniform1i(u.uSheet, 0);
+      copiesOver(1, whole);
+      gl.depthMask(false); gl.enable(gl.BLEND);
+      if (comes > 0) { gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, 1 - comes); layBeyond(bare, -0.05); gl.uniform1f(u.uGone, 0); }
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniform2f(u.uPlainRim, -0.65 * px, e); gl.uniform1i(u.uSheet, 1); gl.bindVertexArray(sheet);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disable(gl.BLEND); gl.depthMask(true);
+      if (pen) edging(true, 1);
+      return;
+    }
     if (f.full) {
       const gone = past ? 1 - comes : frame.gone > 0 ? frame.gone : 0;
-      if (past) { gl.depthMask(false); gl.uniform1i(u.uSheet, 0); copiesOver(1); gl.uniform1i(u.uSheet, 1); gl.depthMask(true); put(u.uSource, plain ? I3 : f.read); motif(shape.turns ? 0.5 : 0, NONE); }
+      if (past) { gl.uniform1i(u.uSheet, 0); copiesOver(1, shape.copies, false); gl.uniform1i(u.uSheet, 1); gl.depthMask(true); put(u.uSource, plain ? I3 : f.read); motif(shape.turns ? 0.5 : 0, NONE); }
       if (gone) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, gone); }
       if (worn) {
         wear.from(u, skinStart(wear.rule, product(shape.home ?? I3, undo(f.camera))));
@@ -666,12 +683,26 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform1f(u.uGone, 0);
     } else copiesOver(made);
     if (pen) edging(last, made);
-    /** The copies, and the pattern itself behind them all: it comes out from under the last ones to the rim of the disc, where they end. */
-    function copiesOver(made) {
+    /** The copies, and the pattern itself behind them all: it comes out from under the last ones to the rim of the disc, where they end. But not beyond the waist of a funnel, where no copy lies either. */
+    // (deep: they lay their depth. Not where the whole sheet comes over them)
+    function copiesOver(made, copies = shape.copies, deep = true) {
       // (where the last of them land they reach further at a stroke, and it with them)
-      const ground = shape.ground?.(Math.min(made, 1 - 1e-6));
+      const ground = shape.ground?.(Math.min(made, 1 - 1e-6)), bare = ground && shape.beyond?.(f.mid);
+      if (bare) {
+        // (its depth alone, and all that lies deeper is not seen there)
+        gl.colorMask(false, false, false, false); layBeyond(bare, 0.9998); gl.colorMask(true, true, true, true);
+      }
+      gl.depthMask(deep);
       if (ground) { gl.bindVertexArray(vao); upload(ground, tile); lay(ground, I3, I3, 0.9999, () => skinStart(wear.rule, shape.home)); }
-      tiles(made);
+      tiles(made, copies);
+    }
+    /** What lies beyond the waists, in one colour and with no print, so deep. */
+    function layBeyond(mesh, depth) {
+      motif(0, NONE, true);
+      if (u.uTurning) gl.uniform1i(u.uTurning, 0);
+      put(u.uPlace, f.camera); gl.uniform1f(u.uDepth, depth);
+      beyondOn(mesh); triangles(mesh.tri);
+      motif(shape.turns ? 0.5 : 0, NONE);
     }
     /** Every copy, when the share `made` of them is made. Earlier rings stay in front while new tiles move out from under them. */
     function tiles(made, copies = shape.copies) {

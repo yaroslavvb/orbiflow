@@ -59,6 +59,7 @@ import { modelOf as pillowOf, AREA } from './flat.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { rimRgb } from './chain-gl-geom.js';
 import { rimInk, themeOf } from './marks.js';
+import { beyondInk, funnelInks } from './open-beyond.js';
 import { whole } from './in-steps.js';
 
 /** The rules by their numbers, as the shader has them. */
@@ -76,8 +77,11 @@ export const END = Object.freeze({ none: 0, cut: 1, mirror: 2, cross: 3, open: 4
 /** The looks of a line, and where the first row has them: half its width on the surface, its width on the screen at most, and its ink (0 the piece's own dark edge, 1 the cuts' ink, 2 a mirror's). */
 export const LOOK = Object.freeze({ none: 0, edge: 1, seam: 2, mirror: 3, cut: 4 });
 const LOOKS = [[EDGE_RIB, EDGE_WMAX, 0, 0], [BOUND_RIB, BOUND_WMAX, 0, 0], [MIRROR_RIB, MIRROR_WMAX, 2, 0], [CUT_RIB, CUT_WMAX, 1, 0]];
-/** Where the first row has the inks that are nobody's own, and the looks; and the second the ground of the Pattern's picture and the line round its disc. */
-export const AT = Object.freeze({ ink: 24, mean: 25, mirrorInk: 26, looks: 27, ground: 14, rim: 15 });
+/**
+ * Where the first row has the inks that are nobody's own, and the looks; and the second the ground of the Pattern's picture, the line round its disc, and what a tube has beyond its two funnels' strips (below its
+ * waist, and above it). What lies beyond any other open funnel is told with that end of its hexagon, `end` from its first on. Those of the funnels are as the page keeps colours, and not as light.
+ */
+export const AT = Object.freeze({ ink: 24, mean: 25, mirrorInk: 26, looks: 27, ground: 14, rim: 15, beyond: 16, end: 6 });
 
 // ---- the table
 
@@ -110,8 +114,8 @@ const ruleOf = (kind, rule, kappa, { exact, rows }, more = {}) => ({ kind, rule,
 
 // ---- walk: a hyperbolic surface with pairs of pants
 
-/** One row a pair of pants: its three seams, its three ends, how each is glued, its rays or lines of symmetry. */
-function putHexagons(t, geo, { hue, by, seam, lines, strip }) {
+/** One row a pair of pants: its three seams, its three ends, how each is glued, its rays or lines of symmetry. ink: what lies beyond an open funnel (open-beyond.js), by its cut */
+function putHexagons(t, geo, { hue, by, seam, lines, strip, ink }) {
   const { st, hex, sides } = geo;
   hex.forEach((H, y) => {
     const r = 2 + y, put = (x, v) => t.put(x, r, v), len = [0, 0, 0];
@@ -126,6 +130,8 @@ function putHexagons(t, geo, { hue, by, seam, lines, strip }) {
       // (the end's own frame, told by what a place's three coordinates in it are: along the cut, off it to the outside,
       // and up; and where the frame across stands along the cut)
       put(3 + i, [...J(minus(end.n)), kind]);
+      // (nothing is glued to an open one, and what stands there instead is the colour of what lies beyond it)
+      if (kind === END.open) { put(AT.end + i, [...ink(cut), 1]); return; }
       put(6 + i, [...J([end.K[0], end.K[3], end.K[6]]), 4 * o.y + o.i]);
       put(9 + i, [...J(minus(end.a)), kind === END.cut ? L / 2 + (cut.tw || 0) * L : 0]);
     });
@@ -140,6 +146,8 @@ const reachOf = (geo) => Math.acosh(Math.max(1, ...geo.hex.flatMap((H, y) => (H.
 /** A line through a hexagon's middle by its direction there (in the coordinates Ci has the middle at the origin of): positive to the left of it. */
 const rayAcross = (Ci, [x, y]) => [Ci[3] * x - Ci[0] * y, Ci[4] * x - Ci[1] * y, Ci[5] * x - Ci[2] * y];
 const NO_LINES = () => ({ rays: [], full: false });
+/** What the Pattern has beyond the open funnel of a cut, by day or by night. */
+const inkBeyond = (model, dark) => { const inks = funnelInks(model); return (cut, above) => beyondInk(inks(cut, above), dark); };
 
 function quotientWalk(model, dark) {
   const { st, geo } = model, P = st.pants.length, hue = pantsColouring(st, geo.sides, QUOTIENT_PALETTE.length), famous = famousPlace(model), tri = famous ? null : rigidTriangle(st, geo);
@@ -158,7 +166,7 @@ function quotientWalk(model, dark) {
   const cut = st.cuts[1], strip = P === 1 && geo.hex[0].flat && cut && cut.open ? Math.sinh(stripHeight(cut.len)) : 0;
   const t = newTable(2 + P);
   putInks(t, QUOTIENT_PALETTE, dark, [...new Set(hue.filter((_, y) => !geo.hex[y].flat || strip))]);
-  putHexagons(t, geo, { hue, by: () => (famous ? BY.fold : BY.flips), seam: famous || strip ? LOOK.edge : LOOK.seam, lines, strip });
+  putHexagons(t, geo, { hue, by: () => (famous ? BY.fold : BY.flips), seam: famous || strip ? LOOK.edge : LOOK.seam, lines, strip, ink: inkBeyond(model, dark) });
   const more = { at: [st.root, det(st.view) < 0 ? 1 : 0, famous ? 3 : 0], reach: reachOf(geo) };
   if (famous) {
     famous.tri.normals.forEach((n, k) => t.put(k, 1, [...J(n), LOOK.edge]));
@@ -173,7 +181,7 @@ function pantsWalk(model, cut, dark) {
   const hue = pantsColouring(st, geo.sides, PANTS_PALETTE.length), t = newTable(2 + st.pants.length);
   putInks(t, PANTS_PALETTE, dark, [...new Set(hue)]);
   // (a front and a back in two tones, but where the back is the front in a mirror of the surface: pants-print.js, toned)
-  putHexagons(t, geo, { hue, by: (y) => (!st.mirrorDouble && !inCollar(st.pants[y]) ? BY.side : -1), seam: st.mirrorDouble === 'poly' ? LOOK.mirror : LOOK.none, lines: NO_LINES, strip: 0 });
+  putHexagons(t, geo, { hue, by: (y) => (!st.mirrorDouble && !inCollar(st.pants[y]) ? BY.side : -1), seam: st.mirrorDouble === 'poly' ? LOOK.mirror : LOOK.none, lines: NO_LINES, strip: 0, ink: inkBeyond(model, dark) });
   return ruleOf('pants', SKIN.walk, 1, t, { at: [st.root, 0, 0], reach: reachOf(geo), pre: made ? mul(inv(st.view), own.view) : I3 });
 }
 
@@ -244,6 +252,8 @@ function tubeRule(model, dark) {
   const t = newTable(2);
   putInks(t, QUOTIENT_PALETTE, dark, [0]);
   t.put(9, 1, [len, kind.cells, Math.sinh(stripHeight(len)), 0]);
+  const ink = inkBeyond(model, dark);
+  for (const above of [false, true]) t.put(AT.beyond + above, 1, [...ink(st.cuts[1], above), 1]);
   return ruleOf('quotient', SKIN.tube, 1, t, { at: [0, det(st.view) < 0 ? 1 : 0, 0] });
 }
 

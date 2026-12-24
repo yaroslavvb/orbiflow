@@ -23,14 +23,15 @@
 //        whole(mid)  on a hyperbolic surface, the copies that the picture shows at the end, whose middle is not the tile's (open-copies.js, about). mid: the place that the pane has in its middle, if not that
 //        shut      { closed, unit }: where its points are when it is shut, in the mesh's own units times `unit` (gl3-printed.js, sheetOnScreen)
 //        partsOf   a rule's parts of the mesh (skin-print.js, skinParts), kept; partsIn: the same in steps
-//        landed    in the disc: the copies that have come to rest, as one mesh (open-landed.js); funnel: the colour of its open funnels (open-beyond.js)
+//        landed    in the disc: the copies that have come to rest, as one mesh (open-landed.js)
+//        beyond(mid)   what lies beyond the waists of its funnels, where no copy comes, as a mesh of the disc (open-beyond.js); null where it has none. mid: as for `whole`
 
 import { I3, PLANES, apply, det, mul, onto, partWay } from './three-planes.js';
 import { PAPER, openMesh, openParts, paperOf } from './open-shape.js';
 import { createRails } from './open-rims.js';
 import { MOMENTS, SOON, crossingOf } from './open-crossing.js';
 import { landedOf } from './open-landed.js';
-import { funnelInk } from './open-beyond.js';
+import { beyondOf, edgesPast, waistsOf } from './open-beyond.js';
 import { exactOf } from './open-exact.js';
 import { isPainted, placesOf, sheetKeyOf } from './skin-sheet.js';
 import { LANDS, TURN_COST, discView, groundOf, nearestCopy, nearestFlat, printedUnfold, turnIn } from './printed-unfold.js';
@@ -43,7 +44,7 @@ import { createRest, keep, whole } from './in-steps.js';
 import { nowMs } from './browser.js';
 import { cloneState } from './tree.js';
 import { wrapPi } from './gl-math.js';
-import { rot } from './hyp.js';
+import { ORIGIN, rot, unitPt } from './hyp.js';
 import { seenFar } from './disc-pole.js';
 import { COPIES_S, SETS_OFF, flatCamera, flatCopies, secondsOf, setOff } from './open-flat.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
@@ -53,6 +54,8 @@ import { ALL_OUT } from './vendor/folding/journey.js';
 const farIn = (pole) => (pole ? 2 * Math.atanh(0.985) : Math.atanh(0.998));
 /** A copy lies on the plane while its middle's three numbers agree to such a part of them; the places asked (sideBySide), how far out on the disc's radius, and how many of them may lie on no copy or on two. */
 const ASTRAY = 1e-3, ASKED = 120, SEEN = 0.94, ODD = 0.06;
+/** So far may the pane's middle go before what lies beyond the waists is told anew: it is round as it is seen from there. */
+const STILL = 0.25;
 /** Of the motions onto the tile's neighbours, so many are tried for the copy that has least to go (printed-unfold.js, nearestCopy). */
 const MOST = 40;
 
@@ -232,6 +235,9 @@ export function* makeOpen(model, pole = 1) {
   // (a drawing's body says itself how it stands: printed-unfold.js, `stand`)
   const made = { ...o, told, shut: { closed: o.closed, unit: o.unit }, get flat() { return o.flat; }, fine: () => o.fine(), copiesTo: o.copiesTo, steps: far, turnOver: over.length ? over[0].g : null, start: w.radius ? fromAxes(...axes) : null, spots: spotsOf(plane, told), mesh: openMesh(o), pinched: seamsOf(o), worn: null };
   made.rails = createRails(o.rims, made.pinched);
+  // (the waists of its funnels: beyond them the edges go when the bells do)
+  made.waists = waistsOf(model, mul(w.home, o.into));
+  made.edges = edgesPast(made.waists, o.edges, o.places);
   yield* rest();
   made.trim = yield* trimOf({ n: o.n, at: (t, pos, every) => o.unbend.at(ease(1 - t), pos, every), unit: o.unit, shut: o.unit / 1.048 }, made.start, rest);
   made.copies = yield* copiesOf(o);
@@ -246,7 +252,7 @@ export function* makeOpen(model, pole = 1) {
   yield* rest();
   o.fine();
   yield* rest();
-  if (plane.kappa > 0) made.landed = yield* landedOf(o.flat, made.copies, rest, { uv: o.uv, sides: o.edges.flat });
+  if (plane.kappa > 0) made.landed = yield* landedOf(o.flat, made.copies, rest, { uv: made.edges.uv ?? o.uv, sides: made.edges.flat });
   // (the figure as it stands, and its first picture on the way: the normals are reckoned the first time here, and not in a frame)
   made.mesh.at(1);
   keep(opened, form, made);
@@ -273,6 +279,9 @@ function* makeReady(model, rule, pole) {
   yield* makeOpen(model, pole);
   const o = rule && openOf(model, pole), w = o && (figureOf(model)?.record(model) ?? printedUnfold(model)), home = w && homeOf(o, model, w);
   if (home) yield* wear(o, rule, home, createRest());
+  // (what lies beyond its waists, as the page stands on the surface now: a slide tells it anew)
+  const open = openOf(model, pole);
+  if (open?.waists.length) { openShape(model, figureOf(model)?.record(model) ?? printedUnfold(model), true, pole)?.beyond(null); yield; }
   // (the red line where the sheet passes through itself, last: the surface can open without)
   const made = openOf(model, pole);
   if (made && made.crossing === undefined) {
@@ -328,6 +337,12 @@ function tallOf(o, turn) {
   return o.tall.of;
 }
 
+/** What lies beyond the waists of its funnels, of the tile and of all its copies about the pane's middle: round as it is seen from the tile's own middle, from the pane's, and on the way from the one to the other. */
+function beyondAt(o, mid) {
+  if (o.waists.length && !(o.bare && o.plane.dist(o.bare.mid, mid) < STILL)) o.bare = { mid, mesh: beyondOf(o.waists, o.left ? o.copies : o.copies.about(mid), [ORIGIN, unitPt([mid[0], mid[1], mid[2] + 1]), mid]) };
+  return o.bare?.mesh ?? null;
+}
+
 export function openShape(model, w, same = true, pole = 1) {
   const o = openOf(model, pole);
   if (!o || !w) return null;
@@ -343,7 +358,7 @@ export function openShape(model, w, same = true, pole = 1) {
   };
   /** The place of the plane that lies in the pane's middle: where he has the picture, `mid` of the disc; else the disc's own middle. */
   const paneMiddle = (mid) => (mid ? apply(o.plane.inv(near), mid) : [-near[6], -near[7], near[8]]);
-  if (H) return { ...shape, view: near, whole: (mid) => (o.left ? o.copies : o.copies.about(paneMiddle(mid))), net: (mid) => (o.left ? null : o.copies.net(paneMiddle(mid))), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, funnel: funnelInk(model) };
+  if (H) return { ...shape, view: near, whole: (mid) => (o.left ? o.copies : o.copies.about(paneMiddle(mid))), net: (mid) => (o.left ? null : o.copies.net(paneMiddle(mid))), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, beyond: (mid) => beyondAt(o, paneMiddle(mid)) };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };
   return { ...shape, view: near, camera: flatCamera(o.size, near, turn, !!o.left) };
 }

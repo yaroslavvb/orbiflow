@@ -12,7 +12,7 @@
 //   edgesOf(border, seams, rim)   of an open sheet: its border (open-sheet.js), the number of the seam that each of its glued sides is one side of, and the few points that draw the
 //                                 border of a copy, in turn (null: all of them do) -> { opening, flat, sides, mirrors, goesOn }. The first two are each { ends: the numbers of two points to
 //                                 a stretch, kind: the stretch's seam (0 …), or −1, a mirror }; how many sides the tile has, and how many of those are mirrors; and whether the surface
-//                                 goes on over some of its border, which is neither: past the waist of a funnel, at a cusp. Pure
+//                                 goes on over some of its border, which is neither: past the waist of a funnel, at a cusp. (Of a tile with funnels the lists tell which stretches lie past a waist: open-beyond.js, edgesPast.) Pure
 //   createEdgePass(gl, program)   -> { onSheet, onCopies, comes, first }, what gl3-printed.js calls when the print is drawn
 
 import { pageLook } from './unfold-look.js';
@@ -57,7 +57,7 @@ function inksOf(theme) {
 export const GLOBE_DEPTH_GLSL = 'float globeDepth(float layer, float z) { return .4*layer - .5*clamp(20.*z, -1., 1.); }';
 
 export const EDGE_VERTEX = `
-layout(location=0) in vec4 aFrom;    // the two ends, as the mesh has them (in a copy: of the flat picture), and how much of the line there is left there
+layout(location=0) in vec4 aFrom;    // the two ends, as the mesh has them (in a copy: of the flat picture), and how much of the line there is left there (-1: it lies past a funnel's waist, uBells)
 layout(location=1) in vec4 aTo;
 layout(location=2) in vec4 aInk;     // the colour, and how wide, CSS px
 layout(location=3) in vec4 aRow0;    // where the copy stands, row by row; and how deep,
@@ -72,6 +72,7 @@ uniform vec3 uCopy;                  // how far the tile reaches in the disc, or
                                      // and how much there is of the edges that come with the end of the way
 uniform vec2 uShift;                 // where the picture's middle is, on the screen
 uniform float uPole;                 // uPole: the disc that the hyperbolic plane is drawn in (disc-pole.js). The mesh on its way has the places of the picture itself
+uniform float uBells;                // how much there is still of what lies past the waists of the funnels: as much as of the bells that the copies have there
 uniform int uBall;                   // on a round surface: 1, the ends are places of the globe, each as deep as it lies there; 2, and only its near half has edges
 out vec4 vInk; out vec4 vLine;
 ${POLE_GLSL}${GLOBE_DEPTH_GLSL}
@@ -124,7 +125,8 @@ void main() {
     pale = clamp(size/(26.*aInk.w), .3, 1.)*min(1., size/6.)*(1. - smoothstep(1e-3, 2e-3, max(ha.y, hb.y)));
   }
   if (uBall == 2) w *= smoothstep(-.12, -.02, up);
-  vInk = vec4(aInk.rgb, min(1., w)*(aRow1.w < 0. ? uCopy.z : aRow1.w)*(far ? aTo.w : aFrom.w)*pale);
+  float left = far ? aTo.w : aFrom.w;
+  vInk = vec4(aInk.rgb, min(1., w)*(aRow1.w < 0. ? uCopy.z : aRow1.w)*(left < 0. ? uBells : left)*pale);
 }`;
 export const EDGE_FRAGMENT = `
 in vec4 vInk; in vec4 vLine;
@@ -167,10 +169,11 @@ export function createEdgePass(gl, { p, u }) {
 
   const inkOf = (look, kind, copy) => (kind === MIRROR ? [...look.mirror, copy ? WIDE.copyMirror : WIDE.own] : copy ? [...look.copy, WIDE.copy] : [...look.seams[kind % look.seams.length], WIDE.own]);
   /** What does not change from the one draw to the other, and what is of the frame. left: how much of their width these lines have; place: the figure in the world; copies, reach: they are the copies'; late: so much there is of those that come with the end. */
-  function begin({ f, w, h, px }, camera, { left = 1, place = null, copies = false, reach = 0, over = false, late = 1 }) {
+  function begin({ f, w, h, px, bells = 1 }, camera, { left = 1, place = null, copies = false, reach = 0, over = false, late = 1 }) {
     gl.useProgram(p);
     gl.uniform4f(u.uFrame, f.x, f.y, f.kappa, f.face);
     gl.uniform1i(u.uBall, f.ball && !place ? (over ? 2 : 1) : 0);
+    gl.uniform1f(u.uBells, bells);
     gl.uniform2f(u.uShift, ...f.shift);
     gl.uniform1f(u.uPole, place ? 1 : f.pole);
     gl.uniform4f(u.uPen, 2 / w, 2 / h, px, left);
@@ -186,10 +189,11 @@ export function createEdgePass(gl, { p, u }) {
 
   /**
    * Round the sheet: `mesh`, as it stands now, t shut, with place, the figure in the world, and left, how much there is of the line yet; or (no mesh) as it lies in the picture of its places, so deep.
-   * frame: { f, w, h, px, theme }, the frame of the printed pass (printFrame), the picture's size, CSS px, and the pixels of the screen to one.
+   * frame: { f, w, h, px, theme, bells }, the frame of the printed pass (printFrame), the picture's size, CSS px, the pixels of the screen to one, and how much there is still of the funnels' bells.
    */
-  function onSheet(frame, { edges: { opening }, uv }, camera, { mesh = null, t = 0, place = null, left = 1, depth = 0, over = false }) {
-    const n = opening.kind.length, at = mesh ? t : `flat ${frame.f.ball}`;
+  function onSheet(frame, { edges, uv: own }, camera, { mesh = null, t = 0, place = null, left = 1, depth = 0, over = false }) {
+    // (as it lies flat it is cut where it goes over the waist of a funnel, and what lies past that may go: past)
+    const opening = mesh ? edges.opening : edges.lying ?? edges.opening, uv = edges.uv ?? own, n = opening.kind.length, at = mesh ? t : `flat ${frame.f.ball}`;
     if (!n || !(left > 0)) return;
     const { pos, norm } = mesh || {}, look = inksOf(frame.theme);
     gl.bindVertexArray(onWay);
@@ -200,7 +204,7 @@ export function createEdgePass(gl, { p, u }) {
       for (let i = 0, k = 0; i < 2 * n; i++, k += 4) {
         const v = opening.ends[i];
         if (pos) { ends[k] = pos[3 * v]; ends[k + 1] = pos[3 * v + 1]; ends[k + 2] = pos[3 * v + 2]; ends[k + 3] = Math.min(1, Math.hypot(norm[3 * v], norm[3 * v + 1], norm[3 * v + 2])); }
-        else { ends.set(placeAt(frame.f.ball, uv[2 * v], uv[2 * v + 1]), k); ends[k + 3] = 1; }
+        else { ends.set(placeAt(frame.f.ball, uv[2 * v], uv[2 * v + 1]), k); ends[k + 3] = opening.past?.[i >> 1] ? -1 : 1; }
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, lines); gl.bufferData(gl.ARRAY_BUFFER, ends.subarray(0, 8 * n), gl.DYNAMIC_DRAW);
     }
@@ -220,14 +224,14 @@ export function createEdgePass(gl, { p, u }) {
    * opening had not planned
    */
   function onCopies(frame, shape, camera, made, over, plan = shape.copies, late = 1) {
-    const { edges: { flat: list }, uv } = shape, n = list.kind.length, look = inksOf(frame.theme);
+    const { edges: { flat: list, uv = shape.uv } } = shape, n = list.kind.length, look = inksOf(frame.theme);
     if (!n) return;
     gl.bindVertexArray(flat);
     if (held.flat !== list || held.flatInks !== look) {
       held.flat = list; held.flatInks = look;
       const out = new Float32Array(48 * n), tri = new Uint32Array(6 * n);
       for (let i = 0; i < n; i++) {
-        const [a, b] = [2 * list.ends[2 * i], 2 * list.ends[2 * i + 1]], { ball } = frame.f, one = [...placeAt(ball, uv[a], uv[a + 1]), 1, ...placeAt(ball, uv[b], uv[b + 1]), 1, ...inkOf(look, list.kind[i], true)];
+        const [a, b] = [2 * list.ends[2 * i], 2 * list.ends[2 * i + 1]], { ball } = frame.f, there = list.past?.[i] ? -1 : 1, one = [...placeAt(ball, uv[a], uv[a + 1]), there, ...placeAt(ball, uv[b], uv[b + 1]), there, ...inkOf(look, list.kind[i], true)];
         for (let k = 0; k < 4; k++) out.set(one, 48 * i + 12 * k);
         tri.set([0, 1, 2, 2, 1, 3].map((k) => 4 * i + k), 6 * i);
       }
