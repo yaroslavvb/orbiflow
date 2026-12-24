@@ -10,7 +10,8 @@
 // The sheet's triangles are cut along the lines where the map has a crease, the cuts between the pairs of pants, and finer where it
 // draws them out (skin-cut.js).
 //
-// On a flat or a round surface the tile is a piece of the pattern itself, moved and at most stretched (skin-rigid.js).
+// On a flat or a round surface the tile is a piece of the pattern itself, moved and at most stretched (skin-rigid.js); on a strip and a rosette, which run on
+// without end, it is told by skin-open.js. And a hyperbolic surface with a cross-cap among other ends has a sheet of its own (skin-cross.js).
 //
 //   unfoldKeyOf(model)      the key of its unfolding (unfold.js), or null
 //   wearsPrint(model)       is there such a sheet for it: the drawing's id, one for each geometry (PAINTED), or '' (asked often, and mostly answered without the sheet)
@@ -19,6 +20,7 @@
 import { openEndsOf } from './rim.js';
 import { buildUnfold, canUnfold } from './unfold.js';
 import { crossKeyOf, crossPlaces, crossSheet } from './skin-cross.js';
+import { isOpenScene, openKeyOf, openMap, openScene } from './skin-open.js';
 import { hypUnfoldKey } from './unfold-hyp.js';
 import { sphUnfoldKey } from './unfold-sph.js';
 import { openUnfoldKey } from './unfold-open.js';
@@ -46,8 +48,8 @@ export function unfoldKeyOf(m) {
   return keys.get(m.st);
 }
 
-/** The key of the sheet that a surface's painted figure is made of: with a cross-cap among other ends it is one of its own (skin-cross.js), else Unfold's. */
-const sheetKeyOf = (m) => crossKeyOf(m) || unfoldKeyOf(m);
+/** The key of the sheet that a surface's painted figure is made of: with a cross-cap among other ends it is one of its own (skin-cross.js), and on the plane with no symmetry (skin-open.js); else Unfold's. */
+const sheetKeyOf = (m) => crossKeyOf(m) || openKeyOf(m) || unfoldKeyOf(m);
 
 /** The page's own figure, painted: its id among the Surface's drawings, by the surface's geometry. */
 export const PAINTED = Object.freeze({ H: 'painted', E: 'painted-flat', S: 'painted-round' });
@@ -93,8 +95,8 @@ function sheetOf(model) {
   try {
     if (crossKeyOf(model)) sheet = crossSheet(model, { laid, joined });
     else {
-      const m = makeModel(sigOf(model)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, P = pose(build(view), view), scene = buildUnfold(key, { bare: true });
-      const on = scene && laid(scene, P, featuresOf(m));
+      const m = makeModel(sigOf(model)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, P = pose(build(view), view), scene = m.kind === 'E' ? openScene(key) : buildUnfold(key, { bare: true });
+      const on = scene && (scene.edges.length || !isOpenScene(scene) ? laid(scene, P, featuresOf(m)) : { pos: scene.pos, featOf: () => null, rails: [], seams: [] });
       if (on) sheet = { scene, home: m, pose: P, ...on, centre: P.centre, radius: P.radius, ends: openEndsOf(P) };
     }
   } catch { sheet = null; }
@@ -149,7 +151,11 @@ const LONGEST = 0.2;
 /** The mesh of a surface's sheet, kept: on a hyperbolic surface cut by its map as the surface is first met (`map`), and the same at every Length and Twist after. */
 function meshOf(sheet, at, map = null) {
   if (meshes.has(at)) return meshes.get(at);
-  if (sheet.home.kind !== 'H') return keep(meshes, at, { tile: sheet.scene.M.xy, ...lit({ pos: sheet.pos, tri: sheet.pos.length > 3 * 65535 ? Uint32Array.from(sheet.scene.M.tri) : Uint16Array.from(sheet.scene.M.tri) }, sheet.centre, sheet.home.kind === 'E') });
+  if (sheet.home.kind !== 'H') {
+    // (an open plate has no inside: its front is the side toward the eye, the way out from a point far behind it)
+    const { M, hyp } = sheet.scene, c = sheet.centre, plate = isOpenScene(sheet.scene) && (hyp.W.fold === 'disc' || hyp.W.fold === 'fan');
+    return keep(meshes, at, { tile: M.xy, ...lit({ pos: sheet.pos, tri: sheet.pos.length > 3 * 65535 ? Uint32Array.from(M.tri) : Uint16Array.from(M.tri) }, plate ? [c[0], c[1] - 9 * sheet.radius, c[2]] : c, sheet.home.kind === 'E') });
+  }
   const cutting = createSheet(sheet.scene, sheet.pos);
   cutting.cut(map.lines);
   cutting.refine((u, leaf) => map.place(u, leaf), dist, LONGEST);
@@ -188,15 +194,16 @@ const placed = {
   },
   E(model, sheet, key) {
     // (a slider of Length stretches the print on the figure: the way it lies is the one the surface opens with)
-    const f = (cls) => (sheet.featOf(cls) || {}).f;
-    if (!folds.has(key)) folds.set(key, flatMap(sheet.home, sheet.scene, f));
-    const as = folds.get(key), map = as && flatMap(model, sheet.scene, f, as);
+    const f = (cls) => (sheet.featOf(cls) || {}).f, open = isOpenScene(sheet.scene) ? openMap(model, sheet.scene.hyp.W) : null;
+    if (!open && !folds.has(key)) folds.set(key, flatMap(sheet.home, sheet.scene, f));
+    const as = folds.get(key), map = open ? { M: null } : as && flatMap(model, sheet.scene, f, as);
     if (!map) return null;
-    const { xy } = sheet.scene.M, [a, b, x, c, d, y] = map.M, uv = new Float32Array(xy.length), { pos, norm, tri, tile } = meshOf(sheet, key);
+    const { xy } = sheet.scene.M, n = xy.length >> 1, uv = new Float32Array(2 * n), places = new Float64Array(3 * n), { pos, norm, tri, tile } = meshOf(sheet, key);
+    const [a, b, x, c, d, y] = map.M || [], at = open || ((p, q, out, o) => { out[o] = a * p + b * q + x; out[o + 1] = c * p + d * q + y; });
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, wide = 0;
-    for (let i = 0; i < xy.length; i += 2) { const p = a * xy[i] + b * xy[i + 1] + x, q = c * xy[i] + d * xy[i + 1] + y; uv[i] = p; uv[i + 1] = q; x0 = Math.min(x0, p); x1 = Math.max(x1, p); y0 = Math.min(y0, q); y1 = Math.max(y1, q); }
-    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, places = new Float64Array(3 * (uv.length >> 1));
-    for (let i = 0; i < uv.length; i += 2) { places.set([a * xy[i] + b * xy[i + 1] + x - mx, c * xy[i] + d * xy[i + 1] + y - my, 1], 3 * (i >> 1)); uv[i] -= mx; uv[i + 1] -= my; wide = Math.max(wide, Math.hypot(uv[i], uv[i + 1])); }
+    for (let i = 0; i < n; i++) { at(xy[2 * i], xy[2 * i + 1], places, 3 * i); const p = places[3 * i], q = places[3 * i + 1]; x0 = Math.min(x0, p); x1 = Math.max(x1, p); y0 = Math.min(y0, q); y1 = Math.max(y1, q); }
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    for (let i = 0; i < n; i++) { uv[2 * i] = places[3 * i] -= mx; uv[2 * i + 1] = places[3 * i + 1] -= my; places[3 * i + 2] = 1; wide = Math.max(wide, Math.hypot(uv[2 * i], uv[2 * i + 1])); }
     return { mesh: { pos, norm, uv, places, tri, tile }, home: [1, 0, mx, 0, 1, my, 0, 0, 1], from: [1, 0, -mx, 0, 1, -my, 0, 0, 1], wide, sheet };
   },
   S(model, sheet, key) {
@@ -251,11 +258,10 @@ function placesOf(model) {
 
 /**
  * Does the page's figure of this surface wear the print? Asked of every surface as it is taken up, in whatever view, and so answered without the
- * sheet where that can be: with the cuts a surface has at home it does. What does not: a strip and a rosette, which run on without end; and
- * a cross-cap among other ends of a hyperbolic surface, whose tile is no cell and its mirror images. With cuts made by hand the sheet is asked.
+ * sheet where that can be: with the cuts a surface has at home it does. With cuts made by hand the sheet is asked.
  */
 export function wearsPrint(model) {
-  const key = model && model.st && !model.st.elementary && PAINTED[model.kind] && !model.st.frieze && !model.st.rosette ? sheetKeyOf(model) : null;
+  const key = model && model.st && !model.st.elementary && PAINTED[model.kind] ? sheetKeyOf(model) : null;
   if (!key) return '';
   const at = foundKeyOf(model, key), id = PAINTED[model.kind];
   if (found.has(at)) return found.get(at) ? id : '';

@@ -6,6 +6,7 @@ import { isDiscShape, printedShape } from './printed-shapes.js';
 import { PAINTED, isPainted, unfoldKeyOf } from './skin-sheet.js';
 import { refreshView } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
+import { flatFit } from './euclid-rosette.js';
 import { modelOf } from './flat.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
 import { I3, apply, inv, mul } from './hyp.js';
@@ -83,12 +84,16 @@ const slid = (V, V0) => Math.acosh(Math.max(1, mul(V, inv(V0))[8]));
  * figure, and stands as he has it.) On a hyperbolic surface with far ends it is the equidistant disc, which has room for them.
  *   ball, plane   which picture it is, where it is not Poincaré's disc;   lens  how many times nearer than at zoom 1
  */
-function ownCell(shape, printKind, cellScale) {
+function ownCell(shape, printKind, { whole, cover, cellScale }) {
   const fill = 0.96 / shape.wide, reach = shape.kappa > 0 && fill < 1.25 && radialViewDraws(printKind) ? radialParam('equi') : 0;
   if (reach > 0 && shape.reach < 0.96 * reach) return { disc: true, own: true, reach };
-  // (the flat plane at zoom 1 has 2.35 of its units where the discs have their radius, 0.47 of the picture)
-  return { disc: true, own: true, lens: Math.max(1, Math.min(60, fill * (shape.kappa ? 1 : 2.35 / cellScale))), ...(shape.kappa < 0 ? { ball: true } : shape.kappa ? null : { plane: true }) };
+  // (how many of its units the flat plane has at zoom 1 where the discs have their radius, 0.47 of the picture: 2.35, and for a rosette what the page
+  // has set. A rosette's sheet may be wider than that, and then the picture is seen from farther off)
+  if (!shape.kappa) return { disc: true, own: true, plane: true, lens: Math.max(0.5, Math.min(60, (fill * 470) / flatFit(1000, 1000, { whole, cover, cellScale }))) };
+  return { disc: true, own: true, lens: Math.max(1, Math.min(60, fill)), ...(shape.kappa < 0 ? { ball: true } : null) };
 }
+/** A strip and a rosette repeat over no parallelogram, and have no tile of the pattern as a cell. With a print that is a rule, or with the Pattern in sight beside the figure, they read the Pattern as it stands. */
+const ownPlane = (id) => (id === PAINTED.E ? { disc: true, plane: true, lens: 1 } : null);
 
 // The same painters and living simulation that supply Pattern draw on the
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
@@ -139,11 +144,14 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /** Has the page's own figure, painted, a picture of its own now? (Not with the scissors on, nor where the companion pane draws the print, which knows the Pattern's own view alone.) */
   const owns = () => !page.layout.decomposing && page.print.torusMode === 'paint' && !paneDraws();
-  /** The shape as its own picture has it (ownCell): a place of the sheet is a place of the picture, `k` of it to a unit. */
+  /** The shape as its own picture has it (ownCell): a place of the sheet is a place of the picture, `k` of it to a unit. (The Pattern as it stands, ownPlane, is seen from the Pattern's own view.) */
   function shapeNow() {
-    if (!shape || !cell?.own) return shape;
-    const k = cell.ball ? 0.47 * cell.lens : cell.plane ? disc.scaleE / Math.max(1, stage2.getBoundingClientRect().width) : 0;
-    if (!shape.near || Math.abs(shape.near.k - k) > 1e-9) shape.near = { ...shape, k, view: k ? [k, 0, 0.5, 0, -k, 0.5, 0, 0, 1] : I3 };
+    if (!shape || !(cell?.own || cell?.plane)) return shape;
+    const k = cell.ball ? 0.47 * cell.lens : cell.plane ? disc.scaleE / Math.max(1, stage2.getBoundingClientRect().width) : 0, view = cell.own ? null : page.view.m.st.view;
+    if (!shape.near || Math.abs(shape.near.k - k) > 1e-9 || shape.near.of !== view) {
+      const P = k ? [k, 0, 0.5, 0, -k, 0.5, 0, 0, 1] : I3;
+      shape.near = { ...shape, k, of: view, view: view ? mul(P, mul(view, shape.home)) : P };
+    }
     return shape.near;
   }
   /** Draw the Pattern for the Surface, for such a picture seen from its own place, where it stands (`standing` draws so). The Pattern's view, and the address that says it, are back when it is drawn. */
@@ -227,7 +235,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     zoom = patZoom;
     const model = page.view.m, id = mode && mode !== 'tiled' && printedShape(model), painted = mode === 'paint', printKind = page.print.kind;
     const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedUnfold(model) : null;
-    cell = own ? ownCell(own, printKind, disc.cellScale) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) : null;
+    cell = own ? ownCell(own, printKind, disc) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) || ownPlane(id) : null;
     shape = cell ? own || printedUnfold(model, cell) : null;
     shapeView = seen = model.st?.view; shapeRoot = model.st?.root;
     if (seenFrom && !own) { seenFrom = null; page.pane.scStale = true; }

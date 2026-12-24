@@ -1,0 +1,201 @@
+// The page's own figure wears the print where it had none until Thu 24 Dec 2026: a hyperbolic surface with a cross-cap among other ends (src/skin-cross.js,
+// skin-crown.js, skin-relax.js), and the flat surfaces that run on without end, strips and rosettes (src/skin-open.js).
+// What makes the print a picture of the surface: each triangle of the sheet runs the same way round in the pattern as all the others; together they are as large as the
+// surface; where two edges of the sheet lie on each other on the figure, they are one line of the surface, and an edge with no other on it lies on a mirror,
+// or has faded with an end that runs on; and a cone point stands on the cone point of its own name.
+// His ask of Wed 23 Dec 2026, 23:08: "I just noticed that o∗642 has no unfolding, so also check the completeness of the unfolding functionality and fill in the
+// cases which are missing."
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { apartOn, cutsOf, makeModel, parseSignature, setLen, setTw } from './_skin-helpers.js';
+import { modelOfEuclid } from '../src/euclid-model.js';
+import { FRIEZE_STRIP_SCALE, ROSETTE_VIEW, rosetteOfKey } from '../src/euclid-rosette.js';
+import { apply, inv, mcross, mdot, reflect, triArea, unitLn } from '../src/hyp.js';
+import { leftAt } from '../src/rim.js';
+import { crossKeyOf } from '../src/skin-cross.js';
+import { bandOn, cupOn } from '../src/skin-crown.js';
+import { PAINTED, wearsPrint, wornShape } from '../src/skin-sheet.js';
+import { areaOfState, conePoint } from '../src/tree.js';
+
+const model = (sig) => makeModel(parseSignature(sig));
+const STRIPS = ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'], ROSETTES = ['.', '2.', '3.', '5.', '8.', '*.', '*2.', '*5.', '*8.'];
+/** Of each kind that the page draws in a way of its own: cones, a mirror and its corners beside a cross-cap, the band, two cross-caps and more, cusps, funnels, a handle. */
+const CROSS = ['23x', '33x', '225x', '2222x', '2*x', '2*2x', '2*234x', '*2x', '*234x', '3*xx', '*x2', '22xx', '2ix', 'iix', '*ix', '2*ix', '2fx', 'f*x'], HANDLES = ['o2x', 'o*x'];
+const MOUTHS = ['i*i', 'i*2', 'i*23'];
+
+/** The place of the sheet's point i in the pattern's home frame. */
+const placeOf = (shape, i) => { const { places } = shape.mesh.at(1), p = apply(shape.home, [places[3 * i], places[3 * i + 1], places[3 * i + 2]]); return shape.kappa ? [p[0], p[1], Math.hypot(1, p[0], p[1])] : p; };
+
+/** Which way round the sheet's triangles run in the pattern: how much of it runs the one way, and how much the other. */
+function areas(shape) {
+  const { places: P, tri } = shape.mesh.at(1), at = (i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
+  let up = 0, down = 0;
+  for (let t = 0; t < tri.length; t += 3) {
+    const [a, b, c] = [at(tri[t]), at(tri[t + 1]), at(tri[t + 2])], area = shape.kappa ? triArea(a, b, c) : ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+    if (area > 0) up += area; else down -= area;
+  }
+  return [Math.min(up, down), Math.max(up, down)];
+}
+
+/** The edges that only one triangle of the sheet has: { a, b, w, m }, w the triangle's third corner and m the edge's middle on the figure. */
+function rimOf({ pos, tri }) {
+  const once = new Map(), n = pos.length / 3;
+  for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) { const a = tri[t + k], b = tri[t + ((k + 1) % 3)], key = Math.min(a, b) * n + Math.max(a, b); once.set(key, once.has(key) ? null : { a, b, w: tri[t + ((k + 2) % 3)] }); }
+  return [...once.values()].filter(Boolean).map((e) => ({ ...e, m: [0, 1, 2].map((k) => (pos[3 * e.a + k] + pos[3 * e.b + k]) / 2) }));
+}
+/** The place p in the mirror that the edge from a to b lies on. */
+function mirrored({ kappa }, a, b, p) {
+  if (kappa) return apply(reflect(unitLn(mcross(a, b))), p);
+  const x = b[0] - a[0], y = b[1] - a[1], t = 2 * ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y);
+  return [2 * a[0] + t * x - p[0], 2 * a[1] + t * y - p[1], 1];
+}
+
+/** The sheet's point nearest to q on the figure, and how far off it is. */
+function pointAt(shape, q) {
+  const { pos } = shape.mesh.at(1);
+  let i = -1, off = Infinity;
+  for (let j = 0; j < pos.length; j += 3) { const d = Math.hypot(pos[j] - q[0], pos[j + 1] - q[1], pos[j + 2] - q[2]); if (d < off) { off = d; i = j / 3; } }
+  return { i, off };
+}
+
+/** How far the point q stands from the nearest of the lines. */
+function fromLines(lines, q) {
+  let best = Infinity;
+  for (const { points: L, closed } of lines) for (let i = 0; i + (closed ? 0 : 1) < L.length; i++) {
+    const a = L[i], b = L[(i + 1) % L.length], d = [0, 1, 2].map((k) => b[k] - a[k]), v = [0, 1, 2].map((k) => q[k] - a[k]), l = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, t = l > 0 ? Math.max(0, Math.min(1, (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / l)) : 0;
+    best = Math.min(best, Math.hypot(v[0] - t * d[0], v[1] - t * d[1], v[2] - t * d[2]));
+  }
+  return best;
+}
+
+/**
+ * So many edges of the sheet's rim, evenly picked from those that lie on the figure's mirrors and as many from the others: how each goes on. A word for the first that goes on as it should not; else how many went on over
+ * a seam, on a mirror, and out.
+ */
+function rimSaid(m, shape, most) {
+  const mesh = shape.mesh.at(1), { pos } = mesh, rim = rimOf(mesh), R = shape.radius, near = new Map(), key = (p) => p.map((x) => Math.round(x / (2e-4 * R))).join(), said = { seam: 0, mirror: 0, out: 0 };
+  rim.forEach((e) => { const k = key(e.m); if (!near.has(k)) near.set(k, []); near.get(k).push(e); });
+  const onRail = (e) => fromLines(shape.rails, e.m) < 2e-3 * R, some = (all) => all.filter((_, k) => k % Math.max(1, Math.floor(all.length / most)) === 0);
+  const one = (i, j) => apartOn(m, shape, placeOf(shape, i), placeOf(shape, j)) < 1e-4, lies = (i, j) => [0, 1, 2].every((k) => Math.abs(pos[3 * i + k] - pos[3 * j + k]) < 1e-4 * R);
+  for (const e of [...some(rim.filter(onRail)), ...some(rim.filter((e) => !onRail(e)))]) {
+    if (leftAt(shape.ends, e.m) < 0.02 || [e.a, e.b].some((i) => placeOf(shape, i)[2] > 200)) { said.out++; continue; }
+    const others = e.m.map((x) => [Math.floor(x / (2e-4 * R)), Math.ceil(x / (2e-4 * R))]), found = others[0].flatMap((x) => others[1].flatMap((y) => others[2].flatMap((z) => near.get([x, y, z].join()) || [])));
+    if (found.some((f) => f !== e && ((lies(e.a, f.a) && lies(e.b, f.b) && one(e.a, f.a) && one(e.b, f.b)) || (lies(e.a, f.b) && lies(e.b, f.a) && one(e.a, f.b) && one(e.b, f.a))))) { said.seam++; continue; }
+    const [a, b, w] = [e.a, e.b, e.w].map((i) => placeOf(shape, i));
+    if (apartOn(m, shape, w, mirrored(shape, a, b, w)) < 1e-4) { said.mirror++; continue; }
+    // (a funnel's sheet ends at a line of the page's own choosing, which is no line of the pattern)
+    if (/f/.test(shape.of) && found.length < 2) { said.out++; continue; }
+    return `an edge at ${e.m.map((x) => x.toFixed(3))} goes on nowhere`;
+  }
+  return said;
+}
+
+/** The shape is right: nothing turned over, as large as it should be (`short`: what of it is beyond an end's last row), and its rim shut. */
+function right(sig, m, shape, want, { short = 0.002, most = 24 } = {}) {
+  const [over, area] = areas(shape), said = rimSaid(m, { ...shape, of: sig }, most);
+  assert.ok(over < 1e-4 * area, `${sig}: ${over.toExponential(1)} of ${area.toFixed(3)} is turned over`);
+  if (want) assert.ok(area < want * 1.002 && area > want * (1 - short), `${sig}: ${area.toFixed(4)} of ${want.toFixed(4)}`);
+  assert.equal(typeof said, 'object', `${sig}: ${said}`);
+  // (a mirror's rim is where the figure draws its mirrors, and a seam nowhere there. A funnel's waist, where its sheet ends, is a mirror to the pattern's own group)
+  assert.ok(/f/.test(sig) || said.mirror > 0 === shape.rails.length > 0, `${sig}: ${JSON.stringify(said)}, and ${shape.rails.length} mirrors drawn`);
+  return said;
+}
+
+test('a cross-cap among cones, mirrors, cusps, funnels and handles: the figure wears the pattern, whole and shut at every seam', () => {
+  for (const s of [...CROSS, ...HANDLES, ...MOUTHS]) {
+    const m = model(s), shape = wornShape(m);
+    assert.equal(wearsPrint(m), PAINTED.H, s);
+    assert.ok(shape, s);
+    const said = right(s, m, shape, /f/.test(s) ? 0 : areaOfState(m.st), { short: /i/.test(s) ? 0.05 : 0.002, most: HANDLES.includes(s) ? 8 : 16 });
+    assert.ok(said.seam > 0, `${s}: ${JSON.stringify(said)}`);
+    assert.equal(shape.rails.length > 0, /\*/.test(s), `${s}: ${shape.rails.length} mirrors`);
+    // each spike's tip is its own cone point of the pattern
+    const { pieces } = shape.sheet.pose, home = inv(m.st.view);
+    for (const e of pieces.flatMap((p) => p.ends || [])) {
+      if (e.f === undefined || !(m.st.orders[e.f] < Infinity)) continue;
+      const { i, off } = pointAt(shape, e.tip);
+      assert.ok(off < 0.02 * shape.radius && apartOn(m, shape, placeOf(shape, i), apply(home, conePoint(m.geo, e.f))) < 1e-4, `${s}: the cone point ${e.f}`);
+    }
+    // and a corner of its mirror stands on a corner of the pattern of the same order
+    const crowns = MOUTHS.includes(s) ? [] : pieces.flatMap((p) => (p.tube && p.tube.corners && p.tube.variant === 'mobius' ? [bandOn(p)] : (p.ends || []).filter((e) => e.kind === 'crown').map((e) => cupOn(p, e))));
+    for (const { rim, at } of crowns) for (let k = 0; k < rim.k; k++) {
+      if (!Number.isFinite(rim.orders[k])) continue;
+      const { i, off } = pointAt(shape, at(1, rim.mid(k))), its = m.geo.corner.filter((_, j) => m.st.corners[j] === rim.orders[k]).map(({ y, i }) => apply(home, apply(m.geo.M[y], m.geo.hex[y].end[i].P)));
+      assert.ok(off < 1e-3 * shape.radius && its.some((P) => apartOn(m, shape, placeOf(shape, i), P) < 1e-4), `${s}: the corner of order ${rim.orders[k]}`);
+    }
+    assert.equal(crowns.reduce((n, { rim }) => n + rim.k, 0), MOUTHS.includes(s) ? 0 : m.st.corners.length, s + ': every corner is on the figure');
+  }
+});
+
+test('the Twist of a crown turns its mirror along with it, from one end of the slider to the other: no step makes the print jump', () => {
+  for (const s of ['2*2x', '2*234x', '2*ix']) {
+    const m = model(s), { neck } = m.st.crowns[0];
+    const steps = Array.from({ length: 60 }, () => []);
+    let last = null;
+    for (let k = 0; k <= 10; k++) {
+      setTw(m, neck, k / 10 - 0.5);
+      const shape = wornShape(m), n = shape.mesh.at(1).pos.length / 3, at = steps.map((_, i) => placeOf(shape, Math.floor((i * n) / 60)));
+      if (last && last.root === m.st.root) at.forEach((p, i) => steps[i].push(Math.acosh(Math.max(1, -mdot(p, last.at[i])))));
+      last = { at, root: m.st.root };
+    }
+    // (a point far out from the neck goes a long way at each step, and as long a one at the next)
+    for (const l of steps) { const all = l.slice().sort((a, b) => a - b), most = all[all.length - 1], usual = all[all.length >> 1]; assert.ok(all.length === 10 && usual >= 0 && most < 0.02 + 1.5 * usual, `${s}: a point goes ${most.toFixed(2)} in one step of the Twist, and ${usual.toFixed(2)} in another`); }
+  }
+});
+
+test('Length and Twist move the pattern on such a figure, and leave the figure and its seams alone: the print stands by where the slider is and not by how it came there', () => {
+  for (const s of ['33x', '2*2x', '*234x', '3*xx', '*ix']) {
+    const m = model(s), home = wornShape(m), pos = home.mesh.at(1).pos, was = Array.from(home.mesh.at(1).places.slice(0, 60)), [c] = cutsOf(m).filter((x) => m.st.cuts[x.id]), { len, tw = 0 } = m.st.cuts[c.id];
+    for (const [more, turn] of [[1.3, 0.2], [0.7, -0.3]]) {
+      setLen(m, c.id, len * more); setTw(m, c.id, tw + turn);
+      const shape = wornShape(m);
+      assert.equal(shape.mesh.at(1).pos, pos, s + ': the figure stands');
+      right(`${s} at ${more} and ${turn}`, m, shape, areaOfState(m.st), { short: /i/.test(s) ? 0.05 : 0.002, most: 12 });
+    }
+    setLen(m, c.id, len); setTw(m, c.id, tw);
+    wornShape(m).mesh.at(1).places.slice(0, 60).forEach((x, i) => assert.ok(Math.abs(x - was[i]) < 1e-9 * (1 + Math.abs(x)), s + ': and back'));
+  }
+});
+
+test('a strip and a rosette wear all of their print: once round the figure is one period, and the print ends where the figure fades', () => {
+  for (const s of [...STRIPS, ...ROSETTES]) {
+    const m = model(s), shape = wornShape(m), strip = STRIPS.includes(s), { pos, places, tile } = shape.mesh.at(1);
+    assert.equal(wearsPrint(m), PAINTED.E, s);
+    const L = strip ? modelOfEuclid(m.st).L : 0, ro = strip ? null : rosetteOfKey(m.st.key), order = strip ? { ii: 1, ix: 2, 'i*': 2, '*ii': 2, '22i': 2, '2*i': 4, '*22i': 4 }[s] : ro.n * (ro.mirror ? 2 : 1);
+    const said = right(s, m, shape, (strip ? L * 2 * FRIEZE_STRIP_SCALE * L : Math.PI * ROSETTE_VIEW ** 2) / order, { short: strip ? 1e-6 : 0.002, most: 60 });
+    assert.ok(said.out > 0 && (s === '.' || /^\*/.test(s) || said.seam > 0), `${s}: ${JSON.stringify(said)}`);
+    assert.ok(tile.length === (2 * pos.length) / 3 && places.length === pos.length, s);
+    // the farthest of the print stands where the figure is gone, and the middle of the figure is whole
+    let pale = 0, rim = 0;
+    for (let i = 0; i < pos.length; i += 3) {
+      const p = placeOf(shape, i / 3), out = strip ? Math.abs(p[1]) / (FRIEZE_STRIP_SCALE * L) : Math.hypot(p[0] - 3.2, p[1] - 3.2) / ROSETTE_VIEW, left = leftAt(shape.ends, [pos[i], pos[i + 1], pos[i + 2]]);
+      assert.ok(out < 1 + 1e-6, `${s}: the print stands ${out.toFixed(3)} of the way out`);
+      if (out > 1 - 1e-6) { rim++; assert.ok(left < 1e-3, `${s}: ${left.toFixed(3)} left at the rim`); }
+      if (left < 1) pale++;
+    }
+    assert.ok(rim > 6 && pale < (0.45 * pos.length) / 3, `${s}: ${rim} of ${pos.length / 3} on the rim, ${pale} pale`);
+  }
+});
+
+test('beside its mirror, or on its middle line, a strip has the proportions of its pattern', () => {
+  // (the band of ∞× is five times as long as it is wide, and its pattern three times as wide as it is long)
+  for (const s of STRIPS.filter((x) => x !== 'ix')) {
+    const shape = wornShape(model(s)), { pos, tri, places: P } = shape.mesh.at(1), y0 = Math.min(...Array.from({ length: pos.length / 3 }, (_, i) => Math.abs(placeOf(shape, i)[1])));
+    let own = 0, its = 0, along = 0, across = 0;
+    for (let t = 0; t < tri.length; t += 3) {
+      const v = [tri[t], tri[t + 1], tri[t + 2]], p = v.map((i) => placeOf(shape, i));
+      if (Math.max(...p.map((q) => Math.abs(q[1]))) > y0 + 0.2) continue;
+      // (the triangle's two sides on the figure, told along the strip and across it)
+      const d = [1, 2].map((k) => [0, 1, 2].map((j) => pos[3 * v[k] + j] - pos[3 * v[0] + j])), e = [1, 2].map((k) => [p[k][0] - p[0][0], p[k][1] - p[0][1]]), det = e[0][0] * e[1][1] - e[0][1] * e[1][0];
+      const X = [0, 1, 2].map((j) => (d[0][j] * e[1][1] - d[1][j] * e[0][1]) / det), Y = [0, 1, 2].map((j) => (d[1][j] * e[0][0] - d[0][j] * e[1][0]) / det), w = Math.abs(det);
+      own += w; its += w; along += w * Math.hypot(...X); across += w * Math.hypot(...Y);
+    }
+    assert.ok(own > 0 && across / along > 0.6 && across / along < 1.7, `${s}: ${(across / along).toFixed(2)}`);
+  }
+});
+
+test('the surfaces that wore their print before are none of these', () => {
+  for (const s of ['o2', 'o*642', '*237', 'xxx', 'xxxx', 'ox', 'i*i']) if (s !== 'ox') assert.equal(crossKeyOf(model(s)), null, s);
+  for (const s of ['x', 'xx', '*x', '22x']) assert.equal(crossKeyOf(model(s)), null, s);
+  for (const s of CROSS) assert.ok(crossKeyOf(model(s)), s);
+});

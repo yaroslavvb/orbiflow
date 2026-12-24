@@ -5,6 +5,7 @@ import { apply, dist, inv, mul, triArea, FLIP_X, I3 } from '../src/hyp.js';
 import { geometry, seamsMirror } from '../src/tree.js';
 import { locate } from '../src/tile-locate.js';
 import { flatDomain } from '../src/fluid-domain-flat.js';
+import { ROSETTE_CELL, rosetteOfKey } from '../src/euclid-rosette.js';
 import { sphereGroup } from '../src/sphere.js';
 
 export { makeModel, parseSignature, cutsOf, setLen, setTw };
@@ -49,7 +50,8 @@ function apartH(m, a, b) {
   const near = [{ y: y.y, par: y.par, M: y.M, far: 0 }], seen = new Set();
   let best = dist(a, b);
   for (let k = 0; k < near.length && best > 1e-5; k++) {
-    const t = near[k], same = t.y === x.y && (t.par === x.par || seamsMirror(geo.st));
+    // (the seams of a crown's lower pairs of pants are mirrors, on every surface: weave.js)
+    const t = near[k], same = t.y === x.y && (t.par === x.par || seamsMirror(geo.st) || geo.st.pants[t.y].some((e) => e.k !== undefined));
     if (same) {
       best = Math.min(best, dist(apply(mul(t.M, inv(x.M)), a), b));
       // (a crown's top pair of pants is its own mirror image)
@@ -62,7 +64,15 @@ function apartH(m, a, b) {
   }
   return best;
 }
+/** On a rosette: over the turns about its point, and with a mirror over their mirror images. */
+function apartRosette({ n, mirror }, a, b) {
+  const c = ROSETTE_CELL / 2, r = Math.hypot(b[0] - c, b[1] - c), s = Math.hypot(a[0] - c, a[1] - c), to = Math.atan2(b[1] - c, b[0] - c), from = Math.atan2(a[1] - c, a[0] - c), one = (2 * Math.PI) / n;
+  const off = (d) => Math.abs(d - one * Math.round(d / one)), d = Math.min(off(to - from), mirror ? off(to + from - Math.PI) : Infinity);
+  return Math.hypot(r - s, 2 * Math.sqrt(r * s) * Math.sin(d / 2));
+}
 function apartE(m, a, b) {
+  const rosette = m.st.rosette && rosetteOfKey(m.st.key);
+  if (rosette) return apartRosette(rosette, a, b);
   const D = flatDomain(m, '', false, null);
   let best = Infinity;
   for (const g of D.syms) {
@@ -75,9 +85,9 @@ function apartE(m, a, b) {
 }
 const apartS = (m, a, b) => Math.min(...sphereGroup(m.st).group.map((g) => { const p = apply(g, a); return Math.hypot(p[0] - b[0], p[1] - b[1], p[2] - b[2]); }));
 
-/** How far apart the sheet's points a and b are on the surface (b: a number, or a point of the home frame), as places of the pattern. */
+/** How far apart the sheet's points a and b are on the surface (each a number, or a point of the home frame), as places of the pattern. */
 export function apartOn(m, shape, a, b) {
-  const p = apply(shape.home, vectorOf(shape, a)), q = typeof b === 'number' ? apply(shape.home, vectorOf(shape, b)) : b;
+  const [p, q] = [a, b].map((x) => (typeof x === 'number' ? apply(shape.home, vectorOf(shape, x)) : x));
   return m.kind === 'H' ? apartH(m, p, q) : m.kind === 'E' ? apartE(m, p, q) : apartS(m, p, q);
 }
 

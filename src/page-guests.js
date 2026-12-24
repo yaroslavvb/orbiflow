@@ -112,8 +112,8 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
   }
   /** The words of unfoldWhy for a surface that can never be unfolded: there the key is hidden. */
   const UNFOLD_NEVER = new Set(['No symmetry to unfold', 'All funnel: no tile to unfold', 'No pattern to unfold into']);
-  /** The page's own figure as it wears the print (skin-sheet.js): Unfold's sheet lies on it, and opens in its print. null where it wears none. */
-  const coat = () => (parts.surfaceViews.coated() ? wornShape(page.view.m) : null);
+  /** The page's own figure as it wears the print (skin-sheet.js): Unfold's sheet lies on it, and opens in its print. null where it wears none, and where its sheet is not Unfold's own (skin-cross.js). */
+  const coat = () => { const worn = parts.surfaceViews.coated() ? wornShape(page.view.m) : null; return worn && worn.mesh.at(1).tile ? worn : null; };
   function unfoldUp(at = null, quiet = false) {
     const root = $('unfview'), key = unfoldKey();
     if (!root || !key || !workEl) return false;

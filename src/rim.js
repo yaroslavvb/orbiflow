@@ -244,6 +244,8 @@ export function cornerFeats(spots, port) {
  * Every end of a figure that runs on for ever and fades, a cusp's horn or a corner at infinity: { at, way, pow, from }. A point p is the part
  * ((p − at) · way) ^ (1 / pow) of the way out, and from the part `from` on there is less of it to see, down to nothing at the end. For a figure that is
  * drawn as one sheet and not piece by piece (skin-sheet.js): `leftAt` says how much is left at a point, and gl3-printed.js the same on the card.
+ * An end with a `round` goes out every way at once, and is so far off at its rim: from the point `at`, a rosette's; or from the ring about it that has `way`
+ * for its axis, as long as the ring is wide, the band's middle line.
  */
 export function openEndsOf(pose) {
   const out = [], end = (at, tip, pow, from) => { const v = sub(tip, at), l = dot(v, v); if (l > 1e-9) out.push({ at, way: scale(v, 1 / l), pow, from }); };
@@ -258,10 +260,23 @@ export function openEndsOf(pose) {
     for (const ic of (p.plate && p.plate.interiorCones) || []) if (ic.cusp) end(ic.base, ic.tip, 1.35, CUSP_FADE);
     if (p.shape === 'tube' && p.tube) {
       const tb = p.tube, { put } = tubePlace(p);
+      out.push(...runsOut(tb, put));
       for (const { rim, way, foot } of tubeRims(tb)) rim.far.forEach((far, i) => { const a = rim.mid(i), to = (z) => put([tb.waistR * Math.cos(a), tb.waistR * Math.sin(a), way * z]); if (far) end(to(foot + rim.high), to(foot + rim.high + HORN_LEN), 1, HORN_FADE); });
     }
   }
   return out;
+}
+/** From here on the figure of a flat surface that runs on pales, as a share of the way out: a strip, a wedge or a disc; a cone's side; the band (gl3-mesh.js, emitRosette and its neighbours). */
+const PALES = { strip: 0.66, cone: 1 - 0.34 * 0.7, band: 0.64 };
+/** The same for a flat surface's strip, tube, band or rosette. An end is longer than its tube is wide, for that is how far about its axis it reaches (leftAt). */
+function runsOut(tb, put) {
+  const LONG = 1.5, along = (tip, back, pale) => ({ at: put(back.map((x, k) => tip[k] + LONG * x)), way: scale(sub(put(tip), put(back.map((x, k) => tip[k] + LONG * x))), 1 / LONG ** 2), pow: 1, from: 1 - ((1 - PALES.strip) * pale) / LONG });
+  const H = tb.halfH;
+  if (tb.variant === 'hyperboloid' && tb.style === 'cylinder') return [1, -1].map((s) => along([0, 0, s * H], [0, 0, -s], H));
+  if (tb.variant === 'strip') return tb.style === 'parallel' ? [1, -1].map((s) => along([s * H, 0, 0], [-s, 0, 0], H)) : [along([-H, 0, 0], [1, 0, 0], 1.85 * H)];
+  if (tb.variant === 'rosette') return [{ at: put(tb.apex), way: [0, 0, 0], pow: 1, from: tb.style === 'cone' ? PALES.cone : PALES.strip, round: tb.reach }];
+  if (tb.variant === 'mobius' && tb.style === 'open') { const P = bandPoint(tb), n = cross(P(0, 0), P(Math.PI / 2, 0)); return [{ at: put([0, 0, 0]), way: scale(n, 1 / tb.waistR), pow: 1, from: PALES.band, round: H }]; }
+  return [];
 }
 /** The same for the Möbius band, whose open ends go on across it from its rim. */
 export function bandEndsOf(p) {
@@ -271,9 +286,10 @@ export function bandEndsOf(p) {
 /** How much is left to see of the point p: 1 all of it, 0 nothing. (An end's own points stand within 0.4 of its length from its axis) */
 export function leftAt(ends, p) {
   let left = 1;
-  for (const { at, way, pow, from } of ends) {
+  for (const { at, way, pow, from, round } of ends) {
     const v = sub(p, at), t = dot(v, way), ww = dot(way, way);
-    if (t > 0 && dot(v, v) - (t * t) / ww < 0.16 / ww) left = Math.min(left, 1 - smoothstep(from, 1, Math.pow(t, 1 / pow)));
+    if (round) { const r = Math.sqrt(ww), h = r && t / r, far = Math.hypot(Math.sqrt(Math.max(0, dot(v, v) - h * h)) - r, h); left = Math.min(left, 1 - smoothstep(from, 1, far / round)); }
+    else if (t > 0 && dot(v, v) - (t * t) / ww < 0.16 / ww) left = Math.min(left, 1 - smoothstep(from, 1, Math.pow(t, 1 / pow)));
   }
   return left;
 }

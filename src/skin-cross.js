@@ -37,6 +37,9 @@ const LONGEST = 0.2;
 /** Less than this left to see of a point (rim.js, leftAt), and it is gone. */
 const GONE = 1e-3;
 
+/** Two points no farther apart than this part of the figure's size are in one place. */
+const SPOT = 2e-5;
+
 const plainSig = (sig) => ({ ...sig, mirrors: sig.mirrors.map(() => []) });
 
 const keys = new WeakMap();
@@ -182,6 +185,16 @@ function necksOf(m, { body, at, from }, map) {
   });
 }
 
+/** Neighbours on the sheet that stand in one place on the figure (where a cross-cap begins there are four or six such pairs): [[i, j]]. Of the points in `still` none is asked. */
+function spotsOf(pos, tri, still, size) {
+  const out = [];
+  for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) {
+    const i = tri[t + k], j = tri[t + ((k + 1) % 3)];
+    if (!still.has(i) && !still.has(j) && Math.hypot(pos[3 * i] - pos[3 * j], pos[3 * i + 1] - pos[3 * j + 1], pos[3 * i + 2] - pos[3 * j + 2]) < SPOT * size) out.push([i, j]);
+  }
+  return out;
+}
+
 const placeAt = (P, i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]], uOf = (p) => Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, p[0] / p[2])));
 /** For each leaf of the body: where along a crown's neck its seam A stands, and how far along the foot has gone at the angle s of the ring. */
 function halvesOf(neck, ring, feet, P) {
@@ -214,7 +227,6 @@ function bodyMesh(sheet, m) {
 }
 function ringed(sheet, m, parts, map, as) {
   const { scene } = sheet, cutting = createSheet(scene, sheet.pos);
-  cutting.cut(map.lines);
   cutting.refine((u, leaf) => map.place(u, leaf), dist, LONGEST);
   const cut = cutting.done(), { sewn, mirrors, still, feet } = sewnOf(cut, scene), necks = necksOf(m, parts, map), body = cut.U.length, P = new Float64Array(3 * body);
   const lay = (parts, map, P) => cut.U.forEach((u, i) => P.set(apply(parts.from, map.place(u, cut.piece[i])), 3 * i));
@@ -239,7 +251,7 @@ function ringed(sheet, m, parts, map, as) {
     n += ring.points.length;
   }
   const all = new Float32Array(3 * n); { let o = 0; for (const x of pos) { all.set(x, o); o += x.length; } }
-  const T = n > 65535 ? Uint32Array.from(tri) : Uint16Array.from(tri), relaxer = createRelaxer({ pos: all, tri: T, sewn, mirrors: rims, still });
+  const T = n > 65535 ? Uint32Array.from(tri) : Uint16Array.from(tri), relaxer = createRelaxer({ pos: all, tri: T, sewn, mirrors: rims, still, one: spotsOf(all, tri, still, sheet.radius) });
   return {
     pos: all, tri: T, relaxer, n, piece, rings, sewn,
     place(m, P) {
@@ -271,6 +283,7 @@ export function crossPlaces(model, sheet, { cutsOf, middleOf }) {
   };
   if (!kept.has(cuts)) {
     const first = cutsOf(sheet.home) === cuts ? sheet.home : m, mesh = (sheet.shape ? bandMesh : bodyMesh)(sheet, first), at = mesh && placed(mesh, first);
+    if (at) mesh.relaxer.weld(mesh.pos);
     kept.set(cuts, at ? { ...mesh, norm: mesh.relaxer.normals(), bent: mesh.relaxer.settle(at.P) } : null);
   }
   const mesh = kept.get(cuts), at = mesh && placed(mesh, m);
