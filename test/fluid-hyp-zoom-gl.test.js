@@ -966,12 +966,44 @@ test('a tablet returns to fine detail after stopping within the margin of a shif
   hz.dispose();
 });
 
-test('centered disc keeps grid across small pan steps and uses crisp fixed-zoom dye reprojection', () => {
-  resetFlags();
-  const m = HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS.match(/sampleDyeCrisp2\(\s*uSelf\s*,\s*prevUv\s*,\s*prevResF\s*,\s*[^?]+\?\s*([0-9.]+)\s*:\s*([0-9.]+)\s*\)/);
-  assert.ok(m, 'HYP_ZOOM_SHIFT_INIT_FS passes crispness on uSelf dye shift');
-  assert.ok(Number(m[1]) >= 0.45 && Number(m[2]) >= 0.45, `fixed-zoom (${m[1]}) and span-change (${m[2]}) reprojection both preserve crisp dye`);
+/** Of the edges of a picture of jets, how many times as strong they are once it has been read out of itself so often, each time at a place
+ * between the texels, as sampleDyeCrisp2 reads: five taps of Catmull-Rom, sharpened, and no further out than the taps. */
+function edgesLeft(sharpen, readings, N = 64) {
+  const wrap = (d) => d - N * Math.round(d / N), blobs = [[17, 20, 11, 1], [46, 44, 14, 0.7], [44, 12, 7, 0.85]];
+  const lay = (X, Y) => Float64Array.from({ length: N * N }, (_, k) => {
+    const x = (k % N) + X, y = Math.floor(k / N) + Y, blob = Math.max(...blobs.map(([cx, cy, r, a]) => a / (1 + Math.exp(Math.hypot(wrap(x - cx), wrap(y - cy)) - r))));
+    return blob * (0.8 + 0.2 * Math.cos((x + y) * Math.PI / 4));
+  });
+  const edges = (a) => a.reduce((s, v, k) => s + Math.abs(v - a[k - (k % N) + ((k + 1) % N)]) + Math.abs(v - a[(k + N) % (N * N)]), 0);
+  const cubic = (f) => [-0.5 * f ** 3 + f * f - 0.5 * f, 1.5 * f ** 3 - 2.5 * f * f + 1, -1.5 * f ** 3 + 2 * f * f + 0.5 * f, 0.5 * f ** 3 - 0.5 * f * f];
+  let a = lay(0, 0), X = 0, Y = 0;
+  for (let i = 1; i <= readings; i++) {
+    const sx = (i * 0.618) % 1, sy = (i * 0.414) % 1, u = cubic(sx), v = cubic(sy), mx = u[1] + u[2], my = v[1] + v[2], hx = u[2] / mx, hy = v[2] / my;
+    const w = [u[0] * my, mx * v[0], mx * my, mx * v[3], u[3] * my], sum = w.reduce((p, q) => p + q), from = a;
+    const at = (x, y) => from[((y + N) % N) * N + ((x + N) % N)], down = (x, y) => (1 - hy) * at(x, y) + hy * at(x, y + 1), across = (x, y) => (1 - hx) * at(x, y) + hx * at(x + 1, y);
+    a = from.map((_, k) => {
+      const x = k % N, y = Math.floor(k / N), t = [down(x - 1, y), across(x, y - 1), (1 - hx) * down(x, y) + hx * down(x + 1, y), across(x, y + 2), down(x + 2, y)];
+      const read = t.reduce((s, q, j) => s + w[j] * q, 0) / sum + sharpen * (t[2] - 0.25 * (t[0] + t[1] + t[3] + t[4]));
+      return Math.min(Math.max(...t), Math.max(Math.min(...t), read));
+    });
+    X += sx; Y += sy;
+  }
+  return edges(a) / edges(lay(X, Y));
+}
 
+test('ink that a scroll reads out of the window again and again keeps its edges: they do not fade, and they do not tear', () => {
+  // (a scroll fills the window anew at nearly every picture. With 0.04 the edges faded to three quarters; with 0.55, from 16 Dec
+  // 2026 on, they were 1.7 times as strong after 40 pictures and 2.9 times after 240: saw teeth, seen beside Orbiflow Mini)
+  const m = HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS.match(/sampleDyeCrisp2\(\s*uSelf\s*,\s*prevUv\s*,\s*prevResF\s*,\s*[^?]+\?\s*([0-9.]+)\s*:\s*([0-9.]+)\s*\)/);
+  assert.ok(m, 'the window reads its own ink with a sharpening for a scroll, and one for a new size');
+  for (const [readings, most] of [[40, 1.25], [240, 1.5]]) {
+    const left = edgesLeft(Number(m[1]), readings);
+    assert.ok(left > 0.8 && left < most, `after ${readings} readings with ${m[1]} the edges are ${left.toFixed(2)} times what they were`);
+  }
+});
+
+test('centered disc keeps grid across small pan steps', () => {
+  resetFlags();
   const env = createMockWebGL2(), gl = env.gl;
   const fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR };
   const tex = { attach: u => u };

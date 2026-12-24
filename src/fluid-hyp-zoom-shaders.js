@@ -256,8 +256,10 @@ void main() {
         float took = texel * (uPrevWinMode != 0 ? 1.0 / max(1e-4, wPrev.y) : 2.0 / max(1e-4, 1.0 - dot(wPrev, wPrev)));
         own = 1.0 - smoothstep(uOwnTo.x, uOwnTo.y, took);
         if (own > 0.0) {
+          // (done at every picture while the camera moves, so a reading may make up for what it takes of the ink and for no more:
+          // with 0.55, from 16 Dec on, the edges were saw teeth after a second of scrolling)
           bool sameScale = uWinMode == uPrevWinMode && abs(uWinHalf.x - uPrevWinHalf.x) < 1e-4 && abs(uWinHalf.y - uPrevWinHalf.y) < 1e-4;
-          ownInk = sampleDyeCrisp2(uSelf, prevUv, prevResF, sameScale ? 0.55 : 0.45);
+          ownInk = sampleDyeCrisp2(uSelf, prevUv, prevResF, sameScale ? 0.15 : 0.45);
           if (own >= 1.0) { o = ownInk; return; }
         }
       } else {
