@@ -31,6 +31,7 @@ import { poleOf } from './disc-pole.js';
 import { roundPicture } from './open-picture.js';
 import { inv3, mul3 } from './gl-math.js';
 import { createFineCoat } from './fine-coat.js';
+import { torusSheet } from './torus-unfold.js';
 
 // True when all hexagons of the oo/ooo fundamental domain sit inside 92% of the equidistant disc radius,
 // so switching the offscreen texture to `equi` gives uniform texel density on all handles without clipping
@@ -234,9 +235,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /** Has the figure nothing on it but its two colours? (Plain; and the shape that is cut, beside the Pattern) */
   const isBare = (mode) => mode === 'plane' || mode === 'beside', plain = () => isBare(page.print.torusMode);
+  /** The donut, which the stage draws closed itself, has a shape here from its first move until it is shut (torus-unfold.js). */
+  const donut = () => (journey && (journey.t < 1 || journey.tile > 0) && page.view.m.st?.key === 'o' ? torusSheet(page.view.m, cell) : null);
   /** What the stage is to show: the figure as it opens, from its first move until it is shut, and with a picture for as long as it wears one that was drawn for that; else as it stands. */
   function standing() {
-    if (!shape) return shape;
+    if (!shape) return donut();
     // (Plain, from the press on: the closed figure with a sheet is no other than the bare one before it)
     const open = (plain() ? journey : rule ? journey && (journey.t < 1 || journey.tile > 0) : worn?.opens) && opening();
     return open ? (rule || plain() ? open : inPicture(open)) : inPicture(shape);
@@ -258,7 +261,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const frame = { t: 1, tile: 0, ...way, cell, zoom, cellScale: disc.cellScale, plain: plain(), bare: plain() && isPainted(shape?.id) && !shape.figure, lit: +(plain() || onGlobe(page.print.kind)) };
     if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
     if (shape) frame.fine = fine.of(shape.mesh.at(1), !!shown?.opens);
-    stage.setTorusUnfold?.(told = shape ? { ...frame, shape: shown } : journey && cell ? frame : null);
+    stage.setTorusUnfold?.(told = shape || shown ? { ...frame, shape: shown } : null);
   }
   function unfold(frame) {
     journey = frame;
@@ -399,8 +402,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   // At the end of Unfold the Pattern itself stands there, on its own canvas ('tiled'), and the stage lies clear over it with the edges of the tile and of its copies.
   // The stage unfolds onto the two discs, the plane and the globe. Where he has the Pattern in another chart, the stage's last picture stands over it a moment longer and goes
-  // (page.css, the same time), and has no edges to show. (o has none either: its last picture is the Pattern's own, and the stage is away at once. It went in the same
-  // time as the others, and had the bare donut on it by then)
+  // (page.css, the same time), and has no edges to show.
   // And where the Pattern has the marks of the group (`marked`: its mirrors, a dot at each point), which no print on a figure has, the last picture goes from under the edges in the same
   // way: they were all there at a stroke, and the whole of a Quotient of mirrors changed its colour. told: what the stage was last told to show.
   let lined = false, going = 0, told = null;
@@ -417,8 +419,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     }
     if (anew || going) { clearTimeout(going); going = 0; cell = near = askedAt = laid = worn = rule = tile = ctx = null; stage.setSkin?.(null); stage.setTorusTile?.(null); late.drop(); }
     const id = printedShape(model), opens = opensOnStage(id);
-    shape = opens || id === 'cylinder' ? printedNow(model) : null; seen = shapeView = view; shapeRoot = model.st.root;
-    // (∗∗ rolls out as it is, and has its edges with it: mirror-cylinder.js)
+    shape = opens || id === 'cylinder' ? printedNow(model) : id === 'torus' ? torusSheet(model, torusCell(model, page.print.kind)) : null; seen = shapeView = view; shapeRoot = model.st.root;
+    // (∗∗ and o roll out as they are, and have their edges with them: mirror-cylinder.js, torus-unfold.js)
     const open = shape && (opens ? opening() : shape);
     lined = !!open;
     stage.setTorusUnfold?.(open ? { t: 0, tile: 1, zoom, cellScale: disc.cellScale, shape: open, lines: true } : null);

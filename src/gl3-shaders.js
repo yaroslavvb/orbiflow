@@ -5,7 +5,6 @@ import { MAXE } from './gl3-figure.js';
 import { PRINTED_FRAGMENT } from './gl3-printed.js';
 import { SKIN_GLSL } from './skin-shaders.js';
 import { buildCatmull5TapGLSL } from './fluid-shaders-common.js';
-import { ROLL_VERTEX } from './torus-unfold.js';
 import { GLSL_HEAD } from './gl-utils.js';
 
 export const VS_BALL = `${GLSL_HEAD}layout(location=0) in vec3 aPos;
@@ -74,17 +73,13 @@ void main() {
 export const VS_PATCH = `${GLSL_HEAD}layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec4 aCol; layout(location=3) in vec2 aT;
 uniform mat4 uVP;
 out vec3 vN; out vec3 vWorld; out vec4 vCol; out vec2 vT;
-${ROLL_VERTEX}
 void main() {
   vN = aNrm; vWorld = aPos; vCol = aCol; vT = aT;
-  if (uTiles.x > 0.0) { vT = vec2(0.0, 6.0); gl_Position = unfoldCopy(vCol.rg); return; }
-  if (aT.y > 5.5 && uRoll.z > 0.0) unroll(vCol.rg, vWorld, vN);
   gl_Position = uVP * vec4(vWorld, 1.0);
 }`;
 // Use the same bounded reconstruction as the flat renderer when a texel
 // spans several screen pixels. Keep mip filtering on the receding rim.
 const TORUS_FRAGMENT = `
-uniform vec4 uTiles;
 uniform bool uFluidTile;
 vec4 torusInk(vec2 uv) {
   vec4 linearInk = texture(uTorus, uv);
@@ -107,7 +102,7 @@ vec4 torusSkin(vec2 uv) {
 }`;
 export const patchFragment = (printed, skinned = false) => `${GLSL_HEAD}in vec3 vN; in vec3 vWorld; in vec4 vCol; in vec2 vT; out vec4 o;
 uniform highp sampler2D uTorus;
-uniform vec4 uRoll;
+${printed ? 'uniform vec4 uRoll;' : ''}
 ${FS_COMMON}
 ${printed ? PRINTED_FRAGMENT : TORUS_FRAGMENT}${skinned ? TORUS_SKIN : ''}
 void figure() {
@@ -125,7 +120,7 @@ void figure() {
   else if (vT.y > 5.5) {
     ${printed ? 'if (uCuff.a > 0.) { if (dot(n, uEye - vWorld) < 0.) n = -n; o = vec4(shade(uCuff.rgb, n, vWorld), 1.)*uCuff.a; return; }' : ''}
     vec4 tile = ${printed ? 'printTile()' : skinned ? 'torusSkin(vCol.rg)' : 'torusInk(vCol.rg)'};
-    bool front = ${printed ? 'uSide > 0 ? (uSheet || (uCopies && uMotif < 0.) || gl_FrontFacing) == (uSide == 1) : uCopies || uSheet || (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'uTiles.x > 0.0 || gl_FrontFacing'};
+    bool front = ${printed ? 'uSide > 0 ? (uSheet || (uCopies && uMotif < 0.) || gl_FrontFacing) == (uSide == 1) : uCopies || uSheet || (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'gl_FrontFacing'};
     base = mix(front ? uFront : uBack, tile.rgb, tile.a);
     if (dot(n, uEye - vWorld) < 0.0) n = -n;
     // Keep some of the print's original light even on the inner wall. An empty tile has the figure's full shading.
@@ -134,7 +129,7 @@ void figure() {
     float edge = pow(1.0 - clamp(dot(n, normalize(uEye - vWorld)), 0.0, 1.0), 2.5);
     float dark = 1.0 - smoothstep(0.07, 0.45, max(base.r, max(base.g, base.b)));
     lit += vec3(0.65, 0.83, 1.0) * tile.a * dark * (0.055 * max(dot(n, uLight), 0.0) + 0.21 * edge);
-    ${printed ? 'vec3 ink = openInk(base); o = vec4(mix(lit, ink, 1.0 - uRoll.y), 1.0)*printed*endLeft(vWorld);' : 'o = vec4(mix(lit, base, 1.0 - uRoll.y), 1.0);'}
+    ${printed ? 'vec3 ink = openInk(base); o = vec4(mix(lit, ink, 1.0 - uRoll.y), 1.0)*printed*endLeft(vWorld);' : 'o = vec4(lit, 1.0);'}
     return;
   }
   else if (vT.y > 4.5) { o = vec4(shade(mix(base, vCol.rgb, smoothstep(0.17 + w, 0.17, vT.x) * (gl_FrontFacing ? 1.0 : 0.55)), n, vWorld) * vCol.a, vCol.a); return; }

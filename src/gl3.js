@@ -47,7 +47,6 @@ import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX } from './open-edges.js';
-import { setRollUniforms } from './torus-unfold.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
@@ -853,10 +852,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.uniform1i(skin.u.uFluidTile, fluidInk);
         if (skinned) { const { px, near } = wearing(small); wear.look(skin.u, px, near); wear.from(skin.u, skinStart(wear.rule, skinWorld ?? undefined, [0.5, 0.5, 1])); }
       }
-      const copies = setRollUniforms(gl, skin.u, torusUnfold?.shape ? null : torusUnfold, c, rectW, rectH, openW);
       gl.bindVertexArray(pvao);
-      if (copies) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, copies);
-      else gl.drawElements(gl.TRIANGLES, fig.piSolid, gl.UNSIGNED_INT, 0);
+      gl.drawElements(gl.TRIANGLES, fig.piSolid, gl.UNSIGNED_INT, 0);
     }
     // a bead on each rim
     if (cachedBeads.length) {

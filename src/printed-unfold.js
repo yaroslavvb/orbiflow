@@ -215,5 +215,5 @@ export function printFrame({ shape, t, tile, zoom, cellScale }, width, height, o
     face: ease(1 - t/0.24), align: ease(shape.leans ? (1 - t)/0.6 : 1 - t/0.85),
     // (a figure that opens where it stands: about its own middle, `out` as large in the stage's world as its mesh says, and as large as its tile lies in the picture at the end:
     // gl3-printed.js, sizeOf)
-    centre: (shape.opens && shape.centre) || NOWHERE, out: shape.opens ? shape.out : 0, trim: shape.trim ? shape.trim(t) : 1, rise: ease(1 - t), half: 0.94*Math.min(fw, height)/height };
+    centre: (shape.out && shape.centre) || NOWHERE, out: shape.out || 0, trim: shape.trim ? shape.trim(t) : 1, rise: ease(1 - t), half: 0.94*Math.min(fw, height)/height };
 }

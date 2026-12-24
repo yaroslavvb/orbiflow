@@ -80,13 +80,27 @@ function movedTo(o, places) {
   return M;
 }
 
+/** The copies of a tile of the plane that is drawn `size` large: out to where the picture ends when it is drawn smallest, and all at rest when so much of the way is made. */
+export function* flatCopies({ size, copiesTo }) {
+  const c = yield* copiesTo(FAR_FLAT / (SPREAD * size));
+  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED) };
+}
+/**
+ * The eye's way over them, to the Pattern's own view: `near`, where the tile lies in that, and `turn`, how it is turned there. (end: how large the picture is drawn at the end. It draws back for the copies, or
+ * comes nearer after them, and never the one and then the other)
+ */
+export const flatCamera = (size, near, turn) => (tile, end = 1) => {
+  if (tile >= 1) return near;
+  // (nearer: by the same law as the picture's own size goes to the Pattern's, printFrame)
+  const rest = end < size ? Math.max(end, size * SPREAD) : size, u = smoother(tile / LANDED), nearer = ease((tile - LANDED) / (1 - LANDED)), s = size * (rest / size) ** u * rest ** -nearer, co = s * Math.cos(turn), si = s * Math.sin(turn);
+  // (and the place that it goes to is one of the Pattern's own size)
+  const v = setOff(tile) * end ** (1 - nearer);
+  return [co, -si, v * near[2], si, co, v * near[5], 0, 0, 1];
+};
 /** The copies of the open tile, and how much larger than at the end it is drawn while they come. */
 function* copiesOf(o) {
   const { plane, size, pole } = o;
-  if (!plane.kappa) {
-    const c = yield* o.copiesTo(FAR_FLAT / (SPREAD * size));
-    return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED) };
-  }
+  if (!plane.kappa) return yield* flatCopies(o);
   // (on the sphere they are all that there are, and the globe comes to its own size with them)
   const round = plane.kappa < 0, c = yield* o.copiesTo(round ? 2 * Math.PI : farIn(pole)), seen = (far) => (round ? Math.sin(Math.min(far, Math.PI / 2)) : seenFar(far, pole));
   return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, about: c.about, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
@@ -129,16 +143,17 @@ const ROOM = 0.96, NEARER = 0.94 * Math.tan(0.25);
 /**
  * A petal that turns up comes nearer the eye and is the larger for it: drawn as the tile's size asks, it would go over the picture's edge on its way. How much smaller each moment of
  * the opening is to be drawn, so that it does not. (Reckoned from the home eye, for a picture that is as high as the figure is wide)
+ * at(t, pos, every): its points on the way, n of them, or every so many; unit: of what one is told in, in the mesh's own; shut: how large that is in the picture while the figure is closed
  */
-function* trimOf(o, start, rest) {
-  const N = 16, by = new Float64Array(N + 1).fill(1), home = viewOf(HOME_EYE.az, HOME_EYE.el), E = axesOf(home), from = start ?? home, much = Math.log(o.unit / 1.048);
+export function* trimOf({ n, at, unit, shut: begins }, start, rest) {
+  const N = 16, by = new Float64Array(N + 1).fill(1), home = viewOf(HOME_EYE.az, HOME_EYE.el), E = axesOf(home), from = start ?? home, much = Math.log(begins);
   // (some three thousand of its points tell it)
-  const pos = new Float32Array(3 * o.n), every = Math.max(1, Math.floor(o.n / 3000));
+  const pos = new Float32Array(3 * n), every = Math.max(1, Math.floor(n / 3000));
   let shut = 0;
   for (let i = N; i > 0; i--) {
-    o.unbend.at(ease(1 - i / N), pos, every);
+    at(i / N, pos, every);
     const t = i / N, align = ease(start ? (1 - t) / 0.6 : 1 - t / 0.85), A = axesOf(qmul(qpow(qmul(home, qconj(from)), align), from)), s = Math.exp(much * (1 - ease(1 - t))), flat = ease(1 - t / 0.24);
-    const M = [E.r, E.u, E.e].flatMap((v) => [A.r, A.u, A.e].map((a) => (v[0] * a[0] + v[1] * a[1] + v[2] * a[2]) / o.unit));
+    const M = [E.r, E.u, E.e].flatMap((v) => [A.r, A.u, A.e].map((a) => (v[0] * a[0] + v[1] * a[1] + v[2] * a[2]) / unit));
     let far = 0;
     for (let k = 0; k < pos.length; k += 3 * every) {
       const p = pos[k], q = pos[k + 1], r = pos[k + 2], x = M[0] * p + M[1] * q + M[2] * r, y = M[3] * p + M[4] * q + M[5] * r, z = M[6] * p + M[7] * q + M[8] * r, w = (1 - flat) * (1 - NEARER * s * z) + flat, l = (1 - flat) * s + flat;
@@ -199,7 +214,7 @@ export function* makeOpen(model, pole = 1) {
   const made = { ...o, told, shut: { closed: o.closed, unit: o.unit }, get flat() { return o.flat; }, copiesTo: o.copiesTo, steps: far, turnOver: over.length ? over[0].g : null, start: w.radius ? fromAxes(...axes) : null, spots: spotsOf(plane, told), mesh: openMesh(o), pinched: seamsOf(o), worn: null };
   made.rails = createRails(o.rims, made.pinched);
   yield* rest();
-  made.trim = yield* trimOf(o, made.start, rest);
+  made.trim = yield* trimOf({ n: o.n, at: (t, pos, every) => o.unbend.at(ease(1 - t), pos, every), unit: o.unit, shut: o.unit / 1.048 }, made.start, rest);
   made.copies = yield* copiesOf(o);
   // (on the globe and in the plane all the copies that are planned are tried for the one that has least to go. By single steps across a side and back the tile of 22× came to lie below the picture's edge:
   // onto a nearer copy that is not turned round there are four half turns to do)
@@ -288,17 +303,5 @@ export function openShape(model, w, same = true, pole = 1) {
   };
   if (H) return { ...shape, view: near, whole: () => (o.left ? o.copies : o.copies.about([-near[6], -near[7], near[8]])), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, funnel: funnelInk(model) };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };
-  const { size } = o;
-  return {
-    ...shape, view: near,
-    // (end: how large the picture is drawn at the end. It draws back for the copies, or comes nearer after them, and never the one and then the other)
-    camera(tile, end = 1) {
-      if (tile >= 1) return near;
-      // (nearer: by the same law as the picture's own size goes to the Pattern's, printFrame)
-      const rest = end < size ? Math.max(end, size * SPREAD) : size, u = smoother(tile / LANDED), nearer = ease((tile - LANDED) / (1 - LANDED)), s = size * (rest / size) ** u * rest ** -nearer, co = s * Math.cos(turn), si = s * Math.sin(turn);
-      // (and the place that it goes to is one of the Pattern's own size)
-      const v = setOff(tile) * end ** (1 - nearer);
-      return [co, -si, v * near[2], si, co, v * near[5], 0, 0, 1];
-    },
-  };
+  return { ...shape, view: near, camera: flatCamera(o.size, near, turn) };
 }
