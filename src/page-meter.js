@@ -208,6 +208,8 @@ export function createPageMeter(deps) {
   // A painter can leave and return while its last completed query stays
   // in the snapshot. Each painter owns a timer and a separate fence ring.
   const gpuCursors = new Map();
+  // What the card took for its pictures, by its own word, since the governor last asked (takeCardMs).
+  let cardSum = 0, cardCount = 0;
   let viewSwitchStartAt = nowMs();
   let viewSwitchPending = false;
   const isMobile = () => (deps.getIsMobile ? !!deps.getIsMobile() : SYNC_ANDROID);
@@ -321,7 +323,10 @@ export function createPageMeter(deps) {
         if (id > 0 && id !== cur.timer.queryId + 1) cur.timer.overrunRun = 0;
         cur.timer.queryId = id || 0;
         if (gm.gpuSampleOverWall || ms === 0) cur.timer.overrunRun = 0;
-        else if (syncMon.noteGpuOverrun(now, ms, budgetMs, cur.timer, gm.gpuSampleIssuedAt)) added = true;
+        else {
+          cardSum += ms; cardCount++;
+          if (syncMon.noteGpuOverrun(now, ms, budgetMs, cur.timer, gm.gpuSampleIssuedAt)) added = true;
+        }
       }
     }
     if (Number.isFinite(gm.gpuFenceSeq) && gm.gpuFenceSeq > cur.fence) {
@@ -1023,6 +1028,12 @@ export function createPageMeter(deps) {
     triggerImmediateProbe: probes.triggerImmediateProbe,
     scheduleGlErrorCheck,
     noteGpuMetrics,
+    /** What the card took for a picture since the last call, in ms, on the average; 0 where the browser told nothing of it. */
+    takeCardMs() {
+      const ms = cardCount > 0 ? cardSum / cardCount : 0;
+      cardSum = 0; cardCount = 0;
+      return ms;
+    },
     clearFidelityReadbackTimer,
     ensureFidelityGlAttached,
     runFidelityReadback,

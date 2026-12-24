@@ -9,21 +9,24 @@
  */
 export function createSkipWindow(C) {
   const CAP = C.WINDOW_BUCKETS;
-  const frames = new Int32Array(CAP), denom = new Int32Array(CAP), gpuSkips = new Int32Array(CAP), clockSkips = new Int32Array(CAP);
+  const frames = new Int32Array(CAP), denom = new Int32Array(CAP), gpuSkips = new Int32Array(CAP), clockSkips = new Int32Array(CAP), lost = new Int32Array(CAP);
   let head = 0, count = 0;
 
   // The meter's counters, as the look before found them and as this one does; `synced`: there was a look before to count from.
-  const counters = () => ({ frames: 0, shown: 0, skips: 0, gpuShownSkips: 0, clockSkips: 0, by: '' });
+  const counters = () => ({ frames: 0, shown: 0, skips: 0, gpuShownSkips: 0, clockSkips: 0, lost: 0, by: '' });
   let last = counters(), now = counters();
   let synced = true, lastAt = -Infinity;
 
   const look = {
     // what came since the look before, and the meter's word for who counts it
     curBy: '', dFrames: 0, dShown: 0, dSkips: 0, dGpuShownSkips: 0, dClockSkips: 0,
+    // the pictures lost in it (a run of late frames is one skip above, however many pictures it cost), and what the card took for a
+    // picture, on the average: 0 where the browser does not tell
+    dLost: 0, cardMs: 0,
     // which of it counts, and as what (skipEvidence)
     byShown: false, byHandover: false, touchNow: false, isDesktopIgpu: false, allowClock: false, bucketDenom: 0, bucketClockSkips: 0, bucketGpuSkips: 0,
     // the window's sums, this look included, and the share of its frames that came late by the card
-    winFrames: 0, winDenom: 0, winGpuSkips: 0, winClockSkips: 0, gpuSkipRate: 0,
+    winFrames: 0, winDenom: 0, winGpuSkips: 0, winClockSkips: 0, winLost: 0, gpuSkipRate: 0,
     // what the levers read beside it
     C, gpuInfo: null, isFluid: true,
   };
@@ -36,7 +39,7 @@ export function createSkipWindow(C) {
 
   function clearRing() {
     head = 0; count = 0;
-    frames.fill(0); denom.fill(0); gpuSkips.fill(0); clockSkips.fill(0);
+    frames.fill(0); denom.fill(0); gpuSkips.fill(0); clockSkips.fill(0); lost.fill(0);
   }
 
   /** The window begins again. `resetPct`: with no share to tell; `unsync`: and with the counters of the next look as its first. */
@@ -58,6 +61,7 @@ export function createSkipWindow(C) {
     now.clockSkips = Number.isFinite(st.clockSkips)
       ? (st.clockSkips | 0)
       : (st.causes && Number.isFinite(st.causes.clock) ? (st.causes.clock | 0) : 0);
+    now.lost = st.lost | 0;
     now.by = typeof st.by === 'string' ? st.by : '';
   }
 
@@ -88,6 +92,9 @@ export function createSkipWindow(C) {
     // vsync.js can decrement gpuShownSkips by 1 when a late/heavy witness merges into an existing skip.
     look.dGpuShownSkips = Math.max(0, now.gpuShownSkips - last.gpuShownSkips);
     look.dClockSkips = now.clockSkips - last.clockSkips;
+    // (and it takes losses back, where a screen's beat turns out to be another than the one they were counted by)
+    look.dLost = Math.max(0, now.lost - last.lost);
+    look.cardMs = st.cardMs > 0 ? st.cardMs : 0;
     keepCounters(ts);
     return look.dFrames > 0 || look.dShown > 0;
   }
@@ -98,15 +105,17 @@ export function createSkipWindow(C) {
     denom[head] = look.bucketDenom;
     gpuSkips[head] = look.bucketGpuSkips;
     clockSkips[head] = look.bucketClockSkips;
+    lost[head] = look.dLost;
     head = (head + 1) % CAP;
     if (count < CAP) count++;
 
-    look.winFrames = 0; look.winDenom = 0; look.winGpuSkips = 0; look.winClockSkips = 0;
+    look.winFrames = 0; look.winDenom = 0; look.winGpuSkips = 0; look.winClockSkips = 0; look.winLost = 0;
     for (let i = 0; i < count; i++) {
       look.winFrames += frames[i];
       look.winDenom += denom[i];
       look.winGpuSkips += gpuSkips[i];
       look.winClockSkips += clockSkips[i];
+      look.winLost += lost[i];
     }
   }
 
