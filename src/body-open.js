@@ -51,18 +51,19 @@ function sharesIn(pos, tri, j, x, y, z) {
 
 const sheets = new WeakMap();
 /**
- * The body as a sheet that has no cell: every point of it once, with the leaf of the drawing's sheet that it is on. A triangle at the crease between two leaves has points that are counted to the other
- * one: the corner that stands farthest to the front or to the back tells its own.
+ * The body as a sheet that has no cell: each point that a triangle of it has, once (the others have no place in the pattern), with the leaf of the drawing's sheet that it is on. A triangle at the crease
+ * between two leaves has points that are counted to the other one: the corner that stands farthest to the front or to the back tells its own.
  */
-function* ownSheetOf({ n, X, tri, base: { middle } }, { pos, tri: drawn }, its, find) {
-  const piece = its && new Int32Array(n).fill(-1), out = (v) => Math.abs(pos[3 * v + 1] - middle[1]);
-  for (let f = 0; f < tri.length; f += 3) {
-    const v = [tri[f], tri[f + 1], tri[f + 2]], j = find(...[0, 1, 2].map((q) => (X[3 * v[0] + q] + X[3 * v[1] + q] + X[3 * v[2] + q]) / 3));
+function* ownSheetOf({ n, X, tri: T, base: { middle } }, { pos, tri: drawn }, its, find) {
+  const of = [], piece = [], tri = new Uint32Array(T.length), number = new Int32Array(n).fill(-1), out = (v) => Math.abs(pos[3 * v + 1] - middle[1]);
+  for (let f = 0; f < T.length; f += 3) {
+    const v = [T[f], T[f + 1], T[f + 2]], j = find(...[0, 1, 2].map((q) => (X[3 * v[0] + q] + X[3 * v[1] + q] + X[3 * v[2] + q]) / 3));
     if (j < 0) return null;
-    if (its) { const leaf = its[[drawn[j], drawn[j + 1], drawn[j + 2]].reduce((a, b) => (out(b) > out(a) ? b : a))]; for (const i of v) if (piece[i] < 0) piece[i] = leaf; }
+    const leaf = its ? its[[drawn[j], drawn[j + 1], drawn[j + 2]].reduce((a, b) => (out(b) > out(a) ? b : a))] : 0;
+    v.forEach((i, k) => { if (number[i] < 0) { number[i] = of.length; of.push(i); piece.push(leaf); } tri[f + k] = number[i]; });
     if (!(f % 1536)) yield;
   }
-  return { of: Int32Array.from({ length: n }, (_, i) => i), tri, cellAt: null, piece, fade: null };
+  return { of: Int32Array.from(of), tri, cellAt: null, piece: its && Int32Array.from(piece), fade: null };
 }
 /** The body as a sheet of the cell's: { of (for each of its points the body's), tri, cellAt, piece, fade }, the body's own points first and with their own numbers; kept with the body. */
 function* sheetOf(body) {

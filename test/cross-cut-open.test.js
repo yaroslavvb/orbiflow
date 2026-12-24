@@ -6,12 +6,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature, setLen, setTw } from './_skin-helpers.js';
-import { createBodyFigure } from '../src/body-figure.js';
+import { createBodyFigure, printedNow } from '../src/body-figure.js';
 import { triArea } from '../src/hyp.js';
 import { whole } from '../src/in-steps.js';
 import { doCut, endTokens } from '../src/model.js';
 import { openParts, paperOf } from '../src/open-shape.js';
-import { makeOpen, openOf } from '../src/open-unfold.js';
+import { makeOpen, openOf, openShape } from '../src/open-unfold.js';
 import { giveFigure } from '../src/printed-shapes.js';
 import { wornShape } from '../src/skin-sheet.js';
 import { createTorusPrint } from '../src/torus-print.js';
@@ -29,6 +29,7 @@ function tileOf(shape) {
 test('cut otherwise or slid, a surface with a cross-cap opens from its closed shape into the petals that it has where he found it', () => {
   const first = (m) => Object.keys(m.st.cuts).find((c) => m.st.cuts[c].vis), cut = (ends) => (m) => { const tok = endTokens(m); doCut(m, tok.end(ends[0]), tok.end(ends[1])); };
   for (const [s, ...changes] of [
+    ['33x', () => {}],
     ['225x', cut('02'), (m) => setLen(m, first(m), 1.5 * m.st.cuts[first(m)].len), (m) => setTw(m, first(m), (m.st.cuts[first(m)].tw || 0) + 0.3)],
     ['22xx', cut('a1')],
     ['2223x', () => {}],
@@ -43,6 +44,9 @@ test('cut otherwise or slid, a surface with a cross-cap opens from its closed sh
       figure.record(m);
       whole(makeOpen(m));
       assert.ok(openOf(m), `${why}: it opens`);
+      // (the stage opens it from the figure that the page shows, whose places tell where in the pattern: open-unfold.js)
+      const shape = openShape(m, printedNow(m));
+      assert.ok(shape && shape.view.every(Number.isFinite), `${why}: and the figure in front goes with the opening`);
       const now = tileOf(whole(figure.whole(m)));
       assert.deepEqual([now.petals, now.border], [found.petals, found.border], `${why}: petals, and the sides of the tile`);
       assert.ok(Math.abs(now.area / areaOfState(m.st) - 1) < 1e-6 && now.over < 1e-6, `${why}: area ${now.area}, turned over ${now.over}`);
