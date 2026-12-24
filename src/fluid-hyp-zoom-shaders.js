@@ -205,7 +205,8 @@ uniform float uInradiusCosh;
 const WINDOW_UNIFORMS = `${H_WALL_UNIFORMS}uniform ivec2 uRes2;\n${WIN_UNIFORMS_GLSL}`;
 
 // The window filled anew: from its own picture where it had the place (uShiftM: how far the piece has moved since), and elsewhere
-// from the piece's; its flow with fine eddies of its own.
+// from the piece's; its flow with fine eddies of its own. Its ink is its own only where a texel of the old picture stood for no
+// more of the plane than uOwnTo says (fluid-hyp-grain.js, ownInkTo).
 const HYP_ZOOM_SHIFT_INIT_FS = GLSL_HDR + `
 uniform sampler2D uSelf;
 uniform sampler2D uParent;
@@ -217,6 +218,7 @@ uniform float uParentRes;
 ${WIN_UNIFORMS_GLSL}uniform int uPrevWinMode;
 uniform vec2 uPrevWinCenter;
 uniform vec2 uPrevWinHalf;
+uniform vec2 uOwnTo;
 uniform mat3 uShiftM;
 uniform float uShiftDet;
 uniform float uMNowDet;
@@ -234,7 +236,11 @@ void main() {
   vec2 resF = vec2(max(ivec2(1), uRes2));
   vec2 uv = (vec2(dst) + 0.5) / resF;
   vec2 wNow = uvToWin(uv, uWinCenter, uWinHalf);
+  // (in the corners of a wide window there is no plane: nothing of them is ever shown)
+  if (uIsVel == 0 && uWinMode == 0 && dot(wNow, wNow) > 1.02) { o = vec4(0.0); return; }
 
+  float own = 0.0;
+  vec4 ownInk = vec4(0.0);
   if (uForceInit == 0 && uPrevWinHalf.x > 0.005 && uPrevWinHalf.y > 0.005) {
     vec3 pPrev = uShiftM * fromWin(wNow, uWinMode);
     pPrev.z = sqrt(1.0 + pPrev.x * pPrev.x + pPrev.y * pPrev.y);
@@ -244,15 +250,25 @@ void main() {
     vec2 margin = 1.5 / prevResF;
     if (prevUv.x > margin.x && prevUv.x < 1.0 - margin.x && prevUv.y > margin.y && prevUv.y < 1.0 - margin.y) {
       if (uIsVel == 0) {
-        bool sameScale = uWinMode == uPrevWinMode && abs(uWinHalf.x - uPrevWinHalf.x) < 1e-4 && abs(uWinHalf.y - uPrevWinHalf.y) < 1e-4;
-        o = sampleDyeCrisp2(uSelf, prevUv, prevResF, sameScale ? 0.55 : 0.45);
+        // Towards the rim a texel stands for more and more of the plane, a hundred times as much in the corners of a wide
+        // window as in its middle. Ink taken along from there stays as coarse in the middle, and lay as streaks over what is black.
+        float texel = max(2.0 * uPrevWinHalf.x / prevResF.x, 2.0 * uPrevWinHalf.y / prevResF.y);
+        float took = texel * (uPrevWinMode != 0 ? 1.0 / max(1e-4, wPrev.y) : 2.0 / max(1e-4, 1.0 - dot(wPrev, wPrev)));
+        own = 1.0 - smoothstep(uOwnTo.x, uOwnTo.y, took);
+        if (own > 0.0) {
+          // (done at every picture while the camera moves, so a reading may make up for what it takes of the ink and for no more:
+          // with 0.55, from 16 Dec on, the edges were saw teeth after a second of scrolling)
+          bool sameScale = uWinMode == uPrevWinMode && abs(uWinHalf.x - uPrevWinHalf.x) < 1e-4 && abs(uWinHalf.y - uPrevWinHalf.y) < 1e-4;
+          ownInk = sampleDyeCrisp2(uSelf, prevUv, prevResF, sameScale ? 0.15 : 0.45);
+          if (own >= 1.0) { o = ownInk; return; }
+        }
+      } else {
+        vec2 vPrev = textureLod(uSelf, prevUv, 0.0).xy;
+        vec2 vel = pullBackVelWin(uShiftM, uShiftDet, uWinMode, wNow, uPrevWinMode, wPrev, vPrev);
+` + clampVelGLSL('vel') + `
+        o = vec4(vel, 0.0, 1.0);
         return;
       }
-      vec2 vPrev = textureLod(uSelf, prevUv, 0.0).xy;
-      vec2 vel = pullBackVelWin(uShiftM, uShiftDet, uWinMode, wNow, uPrevWinMode, wPrev, vPrev);
-` + clampVelGLSL('vel') + `
-      o = vec4(vel, 0.0, 1.0);
-      return;
     }
   }
 
@@ -280,7 +296,7 @@ ${buildZoomVelBoxGLSL('vec2', 'vPar', 'textureLod(uParent, pUv + vec2(float(i), 
     o = vec4(v, 0.0, 1.0);
     return;
   }
-  o = sampleDyeCrisp2(uParent, pUv, vec2(uParentRes), uParentCrisp);
+  o = mix(sampleDyeCrisp2(uParent, pUv, vec2(uParentRes), uParentCrisp), ownInk, own);
 }`;
 
 // "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is one fluid that runs forwards, as the

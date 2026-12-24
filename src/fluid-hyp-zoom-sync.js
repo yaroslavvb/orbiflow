@@ -9,6 +9,7 @@ import { hypGateTimes, hypWindowShrink, hypZoomFrameNext, hypZoomDyeRes } from '
 import { DETAIL_TAU_S, advanceEnterRamp, evaluateSyncGate } from './fluid-zoom-core.js';
 import { finishZoomReproject } from './fluid-zoom-step.js';
 import { I3, rectGridSize, snapHypSpan, snapPitch, maxWinTravel } from './fluid-hyp-window.js';
+import { ownInkTo } from './fluid-hyp-grain.js';
 
 export const HYP_ZOOM_TAU_S = 0.26;
 export const HYP_ZOOM_MIN_DWELL_S = 0.45;
@@ -32,9 +33,9 @@ const familyOf = (key) => key.split('|').slice(0, 3).join('|');
 /**
  * `base`: the sizes the window was made with (hypZoomBase); `walls`: createHypWalls; `anchorS`: the record of the step's
  * anchor, whose anchorDirty is set where the window's picture has moved; `fill(target, parentTex, w, h, isVel, parentRes,
- * from, simTime)`: the pass that fills a picture of the window anew.
+ * from, simTime)`: the pass that fills a picture of the window anew; `grain`: how coarse its ink is (fluid-hyp-grain.js).
  */
-export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill }) {
+export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
   let lastCamera = I3, pausedAnchor = null, lastRequested = null;
   // (what the gate's lever is handed, with the window's own thresholds, and its answers: hypGateTimes)
   const gateS = { domain: null, enterPpt: ENTER_PPT, exitPpt: EXIT_PPT, ENTER_PPT, EXIT_PPT, minDwellS: HYP_ZOOM_MIN_DWELL_S, exitCooldownS: 0 };
@@ -51,8 +52,9 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     // … and what becomes of it (fitGrid, snapSides, judgeMove)
     resized: false, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
   };
-  // (what a filling starts from: the window's picture as it lay, `fresh` where there is none, and the piece's shift since)
-  const from = { fresh: false, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0 };
+  // (what a filling starts from: the window's picture as it lay, `fresh` where there is none, the piece's shift since, and how
+  //  coarse its ink may have lain and still be the window's own)
+  const from = { fresh: false, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0, ownTo: 0 };
 
   /** Whether the window opens, stays, fades or is shut: by the zoom, and by how many pixels a texel of the piece fills. */
   function askGate(parentPpt) {
@@ -236,11 +238,14 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   }
 
   return {
-    /** A frame's window. `opts`: the camera (M; C and Cinv: the crop's own), the zoom, the sides wanted and the piece's pictures. */
+    /**
+     * A frame's window. `opts`: the camera (M; C and Cinv: the crop's own), the zoom, the sides wanted, the piece's pictures, and
+     * how many CSS px the plane's unit takes in the window's middle (unitPx).
+     */
     frame(domain, opts) {
       const {
         M = I3, wantHalfR = 0.5, zoom = 1, parentPpt = 0, parentVelTex, parentDyeTex, parentDyeRes = 512, simTime = 0, dt = 1 / 60,
-        forceFadeOut = false, dyeOnly = false, enterPpt = ENTER_PPT, exitPpt = EXIT_PPT, minDwellS = HYP_ZOOM_MIN_DWELL_S, exitCooldownS = 0,
+        forceFadeOut = false, dyeOnly = false, enterPpt = ENTER_PPT, exitPpt = EXIT_PPT, minDwellS = HYP_ZOOM_MIN_DWELL_S, exitCooldownS = 0, unitPx = 0,
       } = opts;
       if (!flag('fluid.hypZoom') || !domain || domain.kind !== 'H' || !rt.pollReady()) {
         st.active = false; st.blendAlpha = 0; st.targetBlend = 0; st.detailTimer = 0;
@@ -264,11 +269,13 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
       take();
       if (f.reproject && parentVelTex && parentDyeTex) {
         const { vel, dye } = rt.getFbos();
+        from.ownTo = ownInkTo(walls.texelOf(parentDyeRes), unitPx);
         finishZoomReproject(
           rt, st, Math.max(grid.simW, grid.simH), f.coldInit, f.coldInit,
           dyeOnly ? null : () => fill(vel, parentVelTex, grid.simW, grid.simH, true, parentDyeRes, from, simTime),
           () => fill(dye, parentDyeTex, grid.dyeW, grid.dyeH, false, parentDyeRes, from, simTime),
         );
+        grain.fill(from, win);
       }
       st.valid = true;
       return true;

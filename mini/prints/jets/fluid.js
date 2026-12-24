@@ -1,11 +1,14 @@
-// An incompressible fluid on the orbifold. Its source is GLSL with two functions and
-// the uniforms that they read. push(p,v) gives the flow after the push of the jets,
-// and lay(p,ink) the ink after what they lay. One uniform, planes, is the number of
-// pages of ink for each clock, one for all inks or one each.
-import { young } from '../../clock.js';
-import { clamp } from '../../math.js';
+// The fluid of the jets. Its source is GLSL with three functions and the uniforms that they
+// read. nearby(p) lists the jets that reach a texel, push(p,v) gives the flow after their
+// push, and lay(p,…) the ink that they lay. One uniform, planes, is the number of pages of
+// ink for each clock, one for all inks or one each.
+import { PERIOD, pictureHz, young } from '../../clock.js';
+import { clamp, mod, range } from '../../math.js';
 import { atlas, most, touch } from './atlas.js';
-import { dt, filmGLSL, filmOf, solve } from './film.js';
+import { coarse, farGLSL } from './far.js';
+import { filmGLSL, filmOf, periods, stretchesOf } from './film.js';
+import { flowGLSL } from './flow.js';
+import { filmed, flowing, inkGLSL, reach, winds } from './ink.js';
 
 // The flow keeps one grid. A small cell looks best on a coarse one, on the
 // hyperbolic plane only with a clock. A page has a whole number of texels.
@@ -27,203 +30,159 @@ function inkSize({ side, pixels, present }) {
   return size - (size % side);
 }
 
-// Local velocity is measured in an orthonormal frame. In conformal
-// coordinates its flux carries one factor of the metric scale. The
-// pressure Poisson equation therefore uses an ordinary flat stencil.
-const fluidGLSL = `
-  uniform sampler2D velocity, pressure, curl, divergence, prediction, dye;
-  uniform vec2 aspect;
-  uniform float dt, seconds, retain; // a step, the time, the part of the old pressure kept
-  // The look of the fluid, by the second: what the flow loses, how much it is
-  // smoothed and swirled, and what the ink loses.
-  const float DRAG = .846, SMOOTH = 7., SWIRL = 1.9, FADE = .27;
-  vec2 flow(vec2 p) { return read(velocity,flowUV(p)).xy; }
-  float scale(vec2 p) { return conformal(fromPage(fract(p*side))); }
-  vec2 flux(vec2 p) { return scale(p)*flow(p); }
-  mat2 slope(vec2 p) { return mat2(flux(p+dx)-flux(p-dx),flux(p+dy)-flux(p-dy)); }
-  // How far a wind takes a point in so many seconds, and where it is then by
-  // the wind in the middle of its way. A straight step would leave ribs in the
-  // ink of a fast stream.
-  vec2 drift(sampler2D wind, vec2 p, float seconds) {
-    return seconds*read(wind,flowUV(p)).xy/(scale(p)*span*side);
-  }
-  vec2 ride(vec2 p, float seconds) { return p+drift(velocity,p+.5*drift(velocity,p,seconds),seconds); }
-  vec4 carry(vec2 p) { return read(dye,ride(p,-dt)); }
-  float curlOf(vec2 p) {
-    mat2 d = slope(p);
-    return .5*(aspect.x*d[0].y-aspect.y*d[1].x)/(scale(p)*scale(p));
-  }
-  float divergenceOf(vec2 p) {
-    mat2 d = slope(p);
-    return .5*(aspect.x*d[0].x+aspect.y*d[1].y);
-  }
-  float curlAt(vec2 p) { return read(curl,p).r; }
-  vec2 stir(vec2 p) {
-    vec2 g = aspect*vec2(abs(curlAt(p+dx))-abs(curlAt(p-dx)),abs(curlAt(p+dy))-abs(curlAt(p-dy)));
-    vec2 tangent = vec2(g.y,-g.x)/max(length(g),1e-6);
-    vec2 mean = .25*(flow(p+dx)+flow(p-dx)+flow(p+dy)+flow(p-dy));
-    return mix(flow(p),mean,1.-exp(-SMOOTH*dt))+SWIRL*dt*curlAt(p)*tangent;
-  }
-  float pressureAt(vec2 p) { return read(pressure,p).r; }
-  // A sweep of the pressure after Jacobi, and two of them in one pass.
-  float relax(vec2 p, float x, float y) {
-    vec2 w = aspect*aspect;
-    return (dot(w,vec2(x,y))-read(divergence,p).r)/(2.*(w.x+w.y));
-  }
-  float sweep(vec2 p) {
-    vec2 sums = vec2(pressureAt(p+dx)+pressureAt(p-dx),pressureAt(p+dy)+pressureAt(p-dy));
-    return relax(p,retain*sums.x,retain*sums.y);
-  }
-  float sweeps(vec2 p) { return relax(p,sweep(p+dx)+sweep(p-dx),sweep(p+dy)+sweep(p-dy)); }
-  vec2 subtractGradient(vec2 p) {
-    vec2 gradient = .5*aspect*vec2(pressureAt(p+dx)-pressureAt(p-dx),pressureAt(p+dy)-pressureAt(p-dy));
-    return flow(p)-gradient/scale(p);
-  }
-  // Bounded MacCormack transport. Reversing the prediction estimates
-  // diffusion. Limit the correction to the original interpolation square.
-  vec4 correct(vec2 p) {
-    vec4 error = read(dye,p)-read(prediction,ride(p,dt));
-    ivec2 n = textureSize(dye,0);
-    ivec2 q = clamp(ivec2(floor(ride(p,-dt)*vec2(n)-.5)),ivec2(0),n-2);
-    vec4 a = texelFetch(dye,q,0), b = texelFetch(dye,q+ivec2(1,0),0);
-    vec4 c = texelFetch(dye,q+ivec2(0,1),0), e = texelFetch(dye,q+ivec2(1),0);
-    return exp(-FADE*dt)*clamp(read(prediction,p)+.5*error,
-      min(min(a,b),min(c,e)), max(max(a,b),max(c,e)));
-  }`;
-
-const parts = Math.round(120 * dt); // the flow moves on by a 120th of a second at a time
-const launch = 1.2 / dt; // the steps that a paused launch runs on for
+// The steps that a paused launch runs on for, and those of a solve, before the first picture of
+// a view in which time turns round.
+const launch = 1.2 * pictureHz;
+const solve = periods.ink * PERIOD * pictureHz;
 
 export function fluid(gpu, scene, run, tc, source) {
   const width = (scene.span[0] + scene.span[1]) / 2;
-  const constants = { ...scene.uniforms(tc), ...source.uniforms, aspect: scene.span.map((w) => width / w) };
-  const sheets = atlas(gpu, scene, tc, fluidGLSL + filmGLSL + source.glsl, constants);
-  const { turned, phases, planes, sideOf, sheet, write } = sheets;
-  const [flowSide] = sideOf(1);
-  const [inkSide] = sideOf(planes);
+  const aspect = scene.span.map((w) => width / w);
+  const constants = { ...scene.uniforms(tc), ...source.uniforms, aspect };
+  const sheets = atlas(
+    gpu,
+    scene,
+    tc,
+    flowGLSL(aspect) + farGLSL + filmGLSL + source.glsl + inkGLSL,
+    constants,
+  );
+  const { turned, phases, planes, sideOf, pages, write } = sheets;
 
-  const simRes = run('grid', { scene, side: flowSide }, flowSize);
-  const flowField = sheet(simRes, 1, 'RG16F');
-  const velocity = flowField();
-  const scalar = flowField();
-  const forced = flowField();
-  let pressure = flowField();
-  let work = flowField();
-  const film = phases > 1 && filmOf(scene, tc, sheets, flowField);
+  const [side] = sideOf(1);
+  const shape = sideOf(planes);
+  const simRes = run('grid', { scene, side }, flowSize);
+  const flowPages = pages(1, simRes / side);
+  const inkPages = planes > 1 ? pages(planes, simRes / side) : flowPages;
+  const flowField = (format) => sheets.sheet(flowPages, simRes, { format });
+  const sheet = (size, options) => sheets.sheet(inkPages, size, options);
+  const nearest = flowField();
+  write(nearest, 'nearby(uv)');
+  let velocity = flowField();
+  let spare = flowField();
 
-  // Ink that is carried in no time is a copy, and needs no shader of its own.
-  const copy = (target, dye) => write(target, 'carry(p)', { velocity, dye, dt: 0 });
-  // A new sheet of ink takes over what the last one holds. Only the field that is shown
-  // needs mip levels. All four textures at once would take longer than there is time for a
-  // picture, and a pinch would stumble. So every picture makes one.
-  let ink, renewal;
-  function* renew(size) {
-    const inkField = sheet(size, planes);
-    yield;
-    const next = { dye: inkField(!turned) };
-    yield;
-    next.painted = inkField(turned);
-    yield;
-    next.predicted = inkField();
-    if (ink) copy(next.dye, ink.dye);
-    for (const field of ink ? [ink.dye.layout.lookup, ...Object.values(ink)] : []) field.release();
-    ink = next;
+  // Moments are in stretches of time, and each stretch has one wind. The flow goes on by a
+  // quarter of one, for a narrow stream leaves its nozzle in less than a 60th of a second.
+  const period = tc.m * stretchesOf(tc.m);
+  const stretch = PERIOD / period;
+  const film = phases > 1 && filmOf(sheets, tc.m, flowField);
+  // Where there are jets of two kinds, the far part of the pressure and what it is made from.
+  const farPages = turned && pages(1, ...coarse(scene.span));
+  const farField = () => sheets.sheet(farPages, farPages.lookup.width, { format: 'RG16F' });
+  const [surplus, far] = turned ? [farField(), farField()] : [];
+  function press({ write, velocity, spare, surplus, far }) {
+    write(spare, 'press(p)', { velocity });
+    write(velocity, 'project(p)', { velocity: spare });
+    if (!far) return;
+    write(surplus, 'surplusOf(p)', { velocity });
+    write(far, 'farOf(p)', { surplus });
   }
+  let quarters = 0;
+  function march() {
+    const now = Math.floor(quarters / 4);
+    const part = quarters++ % 4;
+    const seconds = young((quarters * stretch) / 4);
+    const fields = { scene, write, velocity, spare, nearest, far, seconds, dt: stretch / 4 };
+    run('blow', { ...fields, film: turned && film.mirrorOf(now) }, ({ write, spare, film, ...inputs }) => {
+      const flow = film ? 'moved(p,flow(p)+caught(p))+fall(p)' : 'moved(p,flow(p))';
+      write(spare, `vec3(push(p,${flow}),pressure(p))`, { ...inputs, ...film });
+    });
+    [velocity, spare] = [spare, velocity];
+    run('pressure', { scene, write, velocity, spare, surplus, far }, press);
+    // The wind of a stretch is the flow in its middle, and until then the last one there is.
+    if (film && part === 1) [velocity, spare] = film.take(now, velocity, spare);
+    if (!turned && part < 2) blow(now, 'flow(p)', { velocity });
+  }
+
+  // The winds of the stretches about now. That of a flow on film is made when it is needed,
+  // and while the film still changes, again each time.
+  const ring = range(turned ? 2 * reach + 1 : reach + 1).map(() => flowField('RG16F'));
+  const holds = [];
+  function blow(i, expression, inputs) {
+    write(ring[mod(i, ring.length)], expression, inputs);
+    holds[mod(i, ring.length)] = i;
+  }
+  const play = (i) => blow(i, turned ? 'blown(p)+caught(p)' : 'blown(p)', film.windOf(i));
+  // What the walks of a moment need: the winds about it, and the seconds to go in each, back
+  // to the moment of one sheet of ink and ahead to that of another.
+  function around(now, from, to = now) {
+    const here = Math.ceil(now) - 1; // the stretch that has just begun is not known yet
+    const within = (a, b, i) => stretch * Math.max(0, Math.min(b, i + 1) - Math.max(a, i));
+    const ways = range(reach + 1);
+    const past = ways.map((n) => within(from, now, here - n));
+    const future = ways.map((n) => within(now, to, here + n));
+    if (turned && !film.known()) holds.length = 0;
+    const inputs = { nearest, seconds: young(now * stretch), past, future };
+    ring.forEach((_, n) => {
+      const i = here + n - reach;
+      const slot = mod(i, ring.length);
+      if ((past[reach - n] || future[n - reach]) && holds[slot] !== i) play(i);
+      inputs[winds[n]] = ring[slot];
+    });
+    return inputs;
+  }
+
+  // A step takes so much of a stretch.
+  const beat = period / (pictureHz * PERIOD);
+  const ink = (turned ? filmed : flowing)({ scene, run, write, sheet, around, film, period, shape, beat });
+  let steps = 0;
+  const now = () => (steps * period) / (pictureHz * PERIOD); // whole numbers stay whole
+  function step() {
+    steps++;
+    while (!(film && film.known()) && quarters < 4 * now()) march();
+    ink.step(now());
+  }
+  // All textures of a new sheet of ink at once would take longer than there is time for a
+  // picture, and a pinch would stumble. So every picture makes one. Tell when the sheet is there.
+  let size = 0;
+  let renewal;
   function follow(pixels) {
     if (!renewal) {
-      const present = ink?.dye.width ?? 0;
-      const size = run('sheet', { scene, side: inkSide, pixels, present }, inkSize);
-      if (size === present) return;
-      renewal = renew(size);
+      const present = size;
+      size = run('sheet', { scene, side: shape[0], pixels, present }, inkSize);
+      if (size === present) return false;
+      renewal = ink.renew(size);
     }
-    if (renewal.next().done) renewal = null;
+    const { done } = renewal.next();
+    if (done) renewal = null;
+    return done;
   }
-
-  // A stage gets the surface, the fields and write() to fill them, and leaves its work
-  // where the next one looks: force in forced, stir and advect in velocity, ink in dye.
-  // The pressure gives back the two fields that it got, the new pressure and the flow
-  // without its divergence, and may use forced and scalar.
-  let steps = 0;
-  let inked = 0; // the last step that moved the ink
-  function step(hasty) {
-    steps++;
-    const seconds = young(steps * dt);
-    const fields = { scene, write, velocity, forced, scalar, ...ink, seconds, dt };
-    const part = { ...fields, dt: dt / parts, film: turned && film.behind(steps) };
-    // A narrow stream leaves its nozzle in less than a 60th of a second. Move the flow
-    // in two halves then, and the ink once with what they lead to.
-    for (let i = 0; i < parts; i++) stream(part);
-    // Ink that takes a step of a 120th of a second can wait for the next one.
-    if (hasty && parts === 1 && steps - inked < 2) return;
-    const since = { ...fields, dt: dt * Math.min(2, steps - inked) };
-    inked = steps;
-    const filmed = film && film.shoot(steps, velocity, work);
-    run('ink', since, ({ dye, painted, predicted, seconds, dt }) => {
-      write(painted, 'lay(p,read(dye,p))', { velocity, dye, seconds, dt });
-      write(predicted, 'carry(p)', { velocity, dye: painted, dt });
-      write(dye, 'correct(p)', { velocity, dye: painted, prediction: predicted, dt });
-    });
-    if (filmed) copy(filmed, ink.dye);
-    return true;
-  }
-  function stream(fields) {
-    run('force', fields, ({ film, seconds, dt }) => {
-      const push = 'push(p,flow(p))';
-      write(forced, film ? push + '+behind(p)' : push, { ...film, velocity, seconds, dt });
-    });
-    run('stir', fields, ({ dt }) => {
-      write(scalar, 'sign*curlOf(p)', { velocity: forced });
-      write(velocity, 'stir(p)', { velocity: forced, curl: scalar, dt });
-    });
-    [pressure, work] = run('pressure', { ...fields, pressure, scratch: work, iterations: 9 }, project);
-    run('advect', { ...fields, flow: work }, ({ flow, dt }) =>
-      write(velocity, 'exp(-DRAG*dt)*flow(p-drift(velocity,p,dt))', { velocity: flow, dt }),
-    );
-  }
-  function project({ pressure, scratch, iterations }) {
-    write(scalar, 'divergenceOf(p)', { velocity });
-    for (let left = iterations; left > 0; left -= 2) {
-      const retain = left === iterations ? 0.8 : 1;
-      write(scratch, left > 1 ? 'sweeps(p)' : 'sweep(p)', { pressure, divergence: scalar, retain });
-      [pressure, scratch] = [scratch, pressure];
-    }
-    write(scratch, 'subtractGradient(p)', { velocity, pressure });
-    return [pressure, scratch];
-  }
-  // Where time turns round the picture is an exposure of the ink and its film, in
-  // a field that the next step paints over.
+  let shown; // the step of the last picture
+  let picture;
   function show() {
-    const picture = turned ? ink.painted : ink.dye;
-    if (turned) film.expose(steps, picture, ink.dye);
+    picture = ink.show(now());
     gpu.mipmap(picture);
-    return picture;
+    shown = steps;
   }
 
   // Take the first step at once. A shader that does not compile then leaves
   // the last view alone, and none has to compile in the middle of a motion.
-  do follow(0);
-  while (renewal);
+  while (!follow(0));
+  if (film) play(0);
   step();
-  let picture = show();
+  show();
   let owed;
   return {
     advance({ delta, step: way = 0, view: { paused }, scale }) {
-      // Run on after a paused launch. A single injection on a cold grid would
-      // freeze a few isolated dots.
-      owed = (owed ?? (turned ? solve : paused ? launch : 0)) + delta / dt;
-      // A sheet gains nothing from the zoom while the fluid stands still. Most of
-      // a solve runs on the smallest one, with more steps to a picture.
-      const rough = owed > launch;
-      if (!rough && (!paused || owed > 1)) follow(scale * Math.max(...scene.span));
+      // The pattern stands still during a solve. A paused launch runs on for a while, or a single
+      // injection on a cold grid would freeze a few isolated dots.
+      const solving = turned && steps < solve;
+      const filling = solving && film.known();
+      owed = solving ? solve - steps : (owed ?? (paused ? launch : 0)) + delta * pictureHz;
+      // The sheet that flowing ink is kept on gains nothing from the zoom while the fluid stands
+      // still. A solve and most of a launch run on the smallest one, with more steps to a picture.
+      const rough = solving || owed > launch;
+      const fresh = !rough && (turned || !paused || owed > 1) && follow(scale * Math.max(...scene.span));
       // At the usual rate every picture gets a step.
-      const count = Math.min(rough ? 8 : 4, Math.round(owed));
-      const solved = turned && count > 2 ? 1 - owed / solve : 1;
+      const pace = filling ? 120 : solving ? 20 : rough ? 8 : 4;
+      const count = Math.min(pace, Math.round(owed));
+      const solved = solving ? steps / solve : 1;
       owed -= count;
-      let fresh = false;
-      for (let i = 0; i < count; i++) fresh = step(way > 2) || fresh;
-      if (fresh || picture.width !== ink.dye.width) picture = show();
-      const grid = { simRes, dyeRes: picture.width };
-      return { ...picture.layout, dye: picture, grid, solved };
+      for (let i = 0; i < count; i++) step();
+      // At 120 steps a second every other one is enough while the picture moves. Once the flow is
+      // known a solve only fills the film of the ink, in steps of seconds. The last picture stays
+      // for that, and the pattern goes on from the same moment of its period.
+      if (!filling && (fresh || steps - shown > (pictureHz > 60 && way > 2 ? 1 : 0))) show();
+      return { ...picture.layout, dye: picture, grid: { simRes, dyeRes: picture.width }, solved };
     },
   };
 }

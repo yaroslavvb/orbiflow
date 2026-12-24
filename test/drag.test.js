@@ -60,6 +60,19 @@ const pt = (R, r = 0.85) => { const t = 2 * Math.PI * R(), q = r * Math.sqrt(R()
     assert.ok(matDiff(still.S, I3) < 1e-12 && dist(still.mid, fromDisc(0.1, 0.4)) < 1e-12);
   });
 
+  test('a step too short to be seen moves nothing that can be seen, however far the picture has come', () => {
+    // (a flick runs out in steps of a billionth, and until 24 Dec 2026 the whole picture hopped in the last of them, by up to 125 px. 400: the radius of a disc on his laptop, px)
+    const R = rng(41), px = (p) => [(400 * p[0]) / (1 + p[2]), (400 * p[1]) / (1 + p[2])], off = (p, q) => Math.hypot(px(p)[0] - px(q)[0], px(p)[1] - px(q)[1]);
+    for (const far of [0.5, 2, 3, HOME_LEASH]) for (let e = 4; e <= 12; e++) for (let k = 0; k < 60; k++) {
+      const h = 10 ** -e, way = 6.283 * R(), mid = apply(rot(6.283 * R()), apply(tx(far), ORIGIN)), a = pt(R, 0.9), x = a[0] + h * Math.cos(way), y = a[1] + h * Math.sin(way), b = [x, y, Math.sqrt(1 + x * x + y * y)];
+      const step = straightStep(mid, a, b), said = `home ${2 * far} off, a step of 1e-${e}`;
+      for (const [what, S, to] of [['the step', step.S, b], ['a slide', slide(a, b), b], ['a third of the step', partStep(step, step.d / 3).S, null]]) {
+        if (to) assert.ok(off(apply(S, a), to) < 1e-3, `${said}: ${what} puts the held point ${off(apply(S, a), to).toExponential(1)} px off`);
+        assert.ok(off(apply(S, ORIGIN), ORIGIN) < 1e-3 + 1e5 * h, `${said}: ${what} moves the middle of the picture by ${off(apply(S, ORIGIN), ORIGIN).toExponential(1)} px`);
+      }
+    }
+  });
+
   test('how the picture is turned depends on where it stands, not on the way it came there', () => {
     const R = rng(17);
     for (let k = 0; k < 200; k++) {

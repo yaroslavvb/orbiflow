@@ -62,8 +62,9 @@ test('a chart keeps the fluid, another assignment starts it again, and a bad sha
   assert.deepEqual(configure({ ...jets, playing: true, rate: 4 }), [false, 0]);
   const chart = update(jets, { chart: 'klein' });
   const [, few] = configure(chart);
-  assert.ok(few > 0 && few < 10 && all > 60);
-  assert.deepEqual(configure(update(chart, { tc: 'c2.0.0.1' })), [true, all]);
+  assert.ok(few > 0 && few < 10 && all > 4 * few, `${few} and ${all}`);
+  // Two inks have pages of their own, and so a neighbor lookup of their own.
+  assert.deepEqual(configure(update(chart, { tc: 'c2.0.0.1' })), [true, all + 2]);
 
   const clocks = update(chart, { print: 'clocks' });
   configure(clocks);

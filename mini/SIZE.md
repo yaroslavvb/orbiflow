@@ -1,21 +1,21 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **9,352 lines in 88 files** on 24 December 2026, about 1,320 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 186,000 characters.
+The whole viewer has **9,611 lines in 92 files** on 24 December 2026, about 1,360 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 192,000 characters.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
 | A symbol, its cell and its group: `surface`, `catalog` | 19 | 1,897 |
 | Geometry, words and names: `math`, `motions`, `fold`, `copies`, `words`, `names` | 6 | 412 |
 | Time + Color: `time-color` | 5 | 273 |
-| Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 13 | 1,843 |
-| Prints and inks: `prints`, `palette`, `compute` | 11 | 1,163 |
+| Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 13 | 1,859 |
+| Prints and inks: `prints`, `palette`, `compute` | 15 | 1,406 |
 | Renderer: `render` | 5 | 504 |
 | Account of the skips, and the report: `meter` | 5 | 485 |
 | State, links and start: `main`, `viewer`, `page.html` | 6 | 431 |
 | Controls and styles: `ui` | 18 | 2,344 |
-| **Viewer** | **88** | **9,352** |
+| **Viewer** | **92** | **9,611** |
 
-The build script adds 51 lines and `test/` about 4,000. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
+The build script adds 51 lines and `test/` about 4,200. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
 `npm run build` prints the count of today. [build.mjs](build.mjs) reads the complete files in the bundle graph before tree shaking and adds the HTML template once. This includes comments, blank lines, GLSL, CSS and the local SVG definitions. The title of the page rounds the number to the nearest thousand. The code keeps the style of Prettier at a width of 110 characters, so a line means the same in every row below.
 
@@ -48,5 +48,6 @@ The build script adds 51 lines and `test/` about 4,000. Package metadata, docume
 | 23 Dec 2026 | 8,974 | | 120 pictures a second in the [iPad app](../mini-ipad/README.md), and the passes of the blur built with the first picture |
 | 24 Dec 2026 | 9,352 | | The hand of the full app, for one finger, two, a pencil, a mouse and a trackpad: soft, holding its point over the rim and back, and letting go as fast as it was. 337 of the 378 lines more are for that. A picture is one exact instant, spread by passes of five places, and as soft at 120 a second as at 60 |
 | 24 Dec 2026 | 9,368 | | In the iPad app a slide on the trackpad runs on when the fingers have left |
+| 24 Dec 2026 | 9,611 | | One fluid for both directions of time, in place of a film laid over a fluid that knew nothing of it. Its pressure reaches from cell to cell, and two inks never share a place. The ink of every view is found by a walk to a sheet of a moment ago and not carried from sheet to sheet, so it is a third sharper and costs half as much |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

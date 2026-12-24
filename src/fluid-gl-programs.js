@@ -149,7 +149,11 @@ function flowInto(out, o, X, tau, isUhp, cosA, sinA) {
   else if (d < -1e-7) { const th = Math.sqrt(-d); c = Math.cos(th); s = Math.sin(th) / th; }
   else { c = 1 + 0.5 * d; s = 1 + d / 6; }
   s *= tau;
-  const g1 = s * k, g2 = s * br, g3 = s * bi;
+  motionInto(out, o, c, s * k, s * br, s * bi, isUhp, cosA, sinA);
+}
+
+/** The motion of SU(1, 1) whose numbers are c, g1, g2 and g3, as the taps take it. */
+export function motionInto(out, o, c, g1, g2, g3, isUhp, cosA, sinA) {
   if (isUhp) {
     const pr = cosA * g2 - sinA * g3;
     const pi = sinA * g2 + cosA * g3;

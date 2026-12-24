@@ -27199,3 +27199,75 @@ By principle:
 **Not tried.** A person's fingers. Nor a real trackpad: slides were the system's own scroll events, a pinch and a twist were made up in the simulator, for no tool can make them, and nothing could stand for two fingers that only rest. The iPad Pro with M1. Half an hour in the hand, when the iPad is warm.
 
 **Waiting for his look** · the app Orbiflow Mini on the M4 iPad: two fingers on the glass, two on the trackpad, a flick, and Play at ×4 beside the full app.
+
+## Wed 23 Dec 2026, about 23:15, typed · Orbiflow Mini: is its time reversal the right algorithm, and what Tenet can give it · Hub #562
+
+*"Double-check that orbiflow mini time-reversal uses correct algorithm. I like the quality of fluid navier stokes. See if there is a way to increase the fidelity or quality, or rendering speed of the current orbiflow mini implementation using the lessons of these."*
+
+"These" is [Tenet](tenet/README.md) (Hub #511). What he said there holds here too: *"the core principle is that I want forward and backward time, and they cannot occupy the same space"*, and of two kinds that ignore each other: *"it just looks like two layers superimposed on each other, and it's not interesting."* A day earlier he had asked of Mini whether *"the time flows backwards correctly visually"* (n-1222-110714-1).
+
+**Class and result.** Every view of Mini's Jets in which time turns round: all 112 surfaces of the catalog that allow it, with every offset and coloring. And then the ink of every view of the Jets, for its sharpness and its cost. The clock was right. The fluid was not, and now it is.
+
+| | The page before | Now |
+| --- | --- | --- |
+| Which moment each copy shows, over 15,624 assignments and two million crossings of walls | right | right |
+| A copy that runs backwards beside its neighbor at the mirrored moment, in its ink | 3.5 to 8 % off | .001 to .13 % |
+| The flow of the two kinds where a mirror turns time | 7 to 14 % apart | one flow |
+| The same at a handle, a turn or a glide | 99 to 130 % apart | one flow |
+| Fluid that ran out of the cells of one kind, in parts of their area a second: `*442`, `*642` | 9.1 %, 9.5 % | .3 %, 2.4 % |
+| Light on a wall that turns time, beside the .1 to .2 of the cell | .001, a black band | .05 to .2 |
+
+**What was wrong.** The page solved one fluid forward and laid a film of it over the copies that run backwards. That fluid knew nothing of the film. At a mirror the two were made to agree by hand near the wall, and elsewhere not at all. So on `o` every place showed two inks, one through the other: the two layers that he does not want.
+
+**Built.** One fluid for both directions, as in Tenet ([how it works](mini/README.md#what-one-sample-means)).
+
+- *The flow.* Some jets blow and the others catch, in one flow of Navier and Stokes. The page solves for what the blowing jets do. The clocks of two copies that run opposite ways have a constant sum, so what the catching jets do is the same at a mirrored moment, turned round, and a film of the last tick has it. Both together carry the fluid. After three periods the film is closed.
+- *The pressure* reaches from cell to cell in such a view. Before that all cells of one kind blew into all of the other, and their inks never met.
+- *The ink* is found by a walk along the flow, back to a sheet of a sixth of a second ago, and is no longer carried from sheet to sheet sixty times a second. Ink that will be caught is found by a walk ahead. Two inks never share a place: the one that is nearer in time to its own jet has it, and the kind that is stronger round about has a start.
+- *In every other view* the same walk makes the ink sharper, at half the cost. Momentum goes straight on over a curved surface, where it had bent with the chart. The swirl no longer combs the edges.
+- *Opening a reversed view* takes one second under the bar, and took two. The picture then goes on from where it stands.
+
+**How it looks and what it takes**, on the M5:
+
+| | The page before | Now |
+| --- | ---: | ---: |
+| Width of an edge, mean of 15 views without a reversal | 100 | 69 |
+| Detail finer than 11 pixels, the same views | 100 | 140 |
+| Light, and places of the ink, the same views | | +4.5 %, 7 of 100 apart |
+| Time of the fluid for a picture, `*642`, `*442`, `o` | 1.4, 1.2, 1.3 ms | .6, .5, .4 ms |
+| The same with a reversal, `*642`, `*442`, `o` | 1.8, 1.3, 1.6 ms | .5, .8, 1.0 ms |
+| A whole picture in Chrome at the size of his laptop, mean of nine views | 100 | 90 |
+| Pictures under the bar before a reversed view is ready | 125 | 61 |
+| Memory of the fluid, `*642`, `*442` | 46, 48 MB | 24, 29 MB |
+| Memory with a reversal, the same two | 271, 288 MB | 203, 275 MB |
+
+The look that he chose on 21 December (`*642`) stands: the same jets, moments and colors, only crisper. `332` and `3333` moved a little more than the rest (15 of 100), because there the momentum goes straight on now.
+
+**How it was checked.** On the graphics card of the M5, with Mini's own shaders and no browser, so that a view took a second or two:
+
+- All 224 links with a reversal, two for each surface: the flow stays in bounds on every one. An earlier version ran away on four of them, `*632`, `632` twice and `4*2`, and only this sweep showed it.
+- A page against its partner at the mirrored moment, over a whole period: seven views on the card and twelve in the browser. Were the partner a third of a second off, they would be 39 to 65 % apart.
+- No jump from picture to picture, neither where a sheet changes nor where the film comes round.
+- The free fluid beside the closed film: 1 to 3 % apart after one or two seconds. Beside a fluid that has all of its pressure: 10 to 12 %. With the old pressure it would be 38 to 63 %.
+- Eighteen views beside the page before, at the size of his laptop, by 25 numbers and by eye. All 124 surfaces without a reversal beside it, the 24 that differ most by eye. Twenty-eight reversed views from all over the catalog by eye.
+- The unit tests of Mini (154), those of the Motion Blur Lab, which uses its Jets (86), and 27 faults put in on purpose, all caught.
+- Mini's six browser checks in headless Chrome on the M5, and the Mac's own WebKit at the sizes of his laptop and his iPad.
+
+Seven readers tried to break it, each from a side of its own: the law of time, the catalog, the speed, the code, the eye, the physics and what stands around it. They found some fifteen faults, all mended. The worst: after a solve the page ran at four times its speed for a third of a second, the first zoom stumbled over a shader, ink in very wide cells grew teeth, and at 120 pictures a second one picture came from a sheet that was gone.
+
+By principle:
+
+- 0. The class was every surface that allows a reversal, and offsets in each division of the clock from 2 to 12.
+- 3. The quality is the same at rest, under Play and in the hand.
+- 7. Without a reversal the picture is the one he knows.
+- 8. The cost is above.
+- 10. Whether two copies obey the law of time is a number now, and so is how much fluid a wall lets through.
+- 11. The published page was the measure of before.
+
+**Tried and dropped.** The far pressure at every other step, and added to the pressure that is remembered: it runs away in corners where many cells of the two kinds meet. A stronger filter for ink that the flow has pressed: cleaner by a third, but softer by a third. A swirl added on purpose in reversed views: the plumes roll up by themselves there.
+
+**His to decide.** The views without a reversal keep their look, and part of it is not Navier and Stokes: a swirl is added, and the pressure reaches only a few texels. With the fluid of the reversed views everywhere the curls get neater and the plumes shorter. Nothing of that is built.
+
+**Not tried.** His iPads and phones, and Safari itself. The iPad app carries a copy of the page and has the new Jets when it is built again.
+
+**Waiting for his look** · on the laptop: [`*442`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&print=jets&tc=t2.0.0.r0) · [`o`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=o&print=jets&tc=t2.0.r0) · [`*2222`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*2222&print=jets&tc=t2.0.0.0.r0) · [`*642` with a reversal](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&tc=t2.0.0.r1), and [`*642` as he chose it](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets).
