@@ -83,6 +83,8 @@ export function scrubRest(onRest, beat = requestBeat, cancel = cancelFrame) {
 }
 const HAND_WHEEL_MS = 150;           // a wheel turned over the Surface no longer ago than this is a hand on the picture
 const SHUT_MS = 220;
+/** So long the way back takes when another key asks for the closed shape, s: the copies to the tile, and the tile to the shape. */
+const BACK = { copies: 0.35, tile: 0.8 };
 const RN = { fovY: FOV_Y, margin: FIT_MARGIN, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX };
 const hexRgb = (h) => { const v = String(h || '').replace('#', ''), n = parseInt(v, 16); return v.length === 6 && Number.isFinite(n) ? [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255] : null; };
 const css = (c) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
@@ -121,6 +123,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   let submitted = null;             // the line set that belongs to the renderer's current surface
   let lead = 'pattern';             // the way the last play went
   let route = [], leg = null;       // the legs still ahead of the play under way, and where the leg under way ends
+  let folded = null;                // what is to be done when the shape is closed again (foldUp)
   let loaded = null, paperKey = '', printKey = '', draws = 0, plays = 0, holdTimer = 0, eyeKey = '', eyeTurn = '', eyeOpen = 0, eyeJumps = 0, shownFrame = null, alpha = { guest: 1, page: 0 };
   let resting = false;                                       // (the rest at the tile, on the way to the pattern: holdTimer has its end)
   let frameT = 0, inFrame = false, wasPlaying = false, points = [], padFull = 0, feats = [], closing = false, endFade = null;
@@ -475,12 +478,12 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     say();
     onChange();
   }
-  function startLeg(target, gather = 1) {
+  function startLeg(target, gather = 1, within = 0) {
     const j = timeline.get();
     const fillNow = lay.exactPattern && target === 1 && j < 1 && j >= 1 - AT_STOP;
     if (!fillNow && Math.abs(target - j) < 1e-9) return false;
     if (fillNow || still()) { timeline.set(target); onJourney(target); return false; }
-    timeline.setDuration(Math.max(0.2, segmentSeconds(lay, j, target, gather)) / Math.abs(target - j));
+    timeline.setDuration(Math.max(0.2, within || segmentSeconds(lay, j, target, gather)) / Math.abs(target - j));
     leg = target;
     plays++;
     scrub.clear();
@@ -499,14 +502,16 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
         say();
         return;
       }
-      if (startLeg(nx.j, nx.gather)) { syncTransport(); return; }
+      if (startLeg(nx.j, nx.gather, nx.within)) { syncTransport(); return; }
     }
+    const then = folded;
     dropRoute();
     syncTransport();
     rest();
+    if (then) { api.close({ focus: false, now: true }); then(); }
   }
-  function dropRoute() { route = []; going = null; leg = null; }
-  function playRoute(pts, toward) { route = pts.slice(); going = toward; lead = toward; stepRoute(); }
+  function dropRoute() { route = []; going = null; leg = null; folded = null; }
+  function playRoute(pts, toward, then = null) { route = pts.slice(); going = toward; lead = toward; folded = then; stepRoute(); }
   function afterPlay() {
     if (!timeline || timeline.isPlaying()) return;
     if (leg !== null && Math.abs(timeline.get() - leg) < 1e-9) { stepRoute(); return; }
@@ -784,7 +789,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       tellScene();
       els.root.hidden = false; open = true;
       if (els.host) els.host.dataset.guest = 'unf';
-      if (els.bar) els.bar.dataset.guest = 'unf';                             // (the bar under the picture: its scissors stand aside, page.css)
+      if (els.bar) els.bar.dataset.guest = 'unf';                             // (the bar under the picture: page.css)
       if (els.key) els.key.setAttribute('aria-pressed', 'true');
       padFull = 0;
       forgetDrawn();
@@ -824,6 +829,15 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (host.frame) host.frame(null, true);
       onChange();
       if (focus) focusQuiet(back);
+    },
+    /** Folds up from where it stands, quickly, and is shut; `then` is done as the closed shape stands there. (At once where it stands so already, where a sheet of paper is open, and at a second press) */
+    foldUp(then) {
+      if (!open) { then(); return; }
+      const j = timeline.get(), a = lay?.a ?? 0;
+      if (folded || making || !scene.printed || still() || j <= AT_STOP) { api.close({ focus: false }); then(); return; }
+      cancelHold();
+      if (timeline.isPlaying()) pausePlay();
+      playRoute([...(j > a + AT_STOP ? [{ j: a, within: BACK.copies }] : []), ...(a > 0 ? [{ j: 0, within: BACK.tile * Math.min(1, Math.max(0.4, j / a)) }] : [])], 'surface', then);
     },
     isOpen: () => open,
     onTorus: () => open && !!scene?.printed,

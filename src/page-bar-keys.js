@@ -66,11 +66,13 @@ export function installBarKeys({ page, parts, dom: { $, decBtn, infoBtn } }) {
     if (el) el.addEventListener('click', (ev) => { ev.stopPropagation(); guestPress(el, guestKinds.swap(from)); });
   }
   if (decBtn) decBtn.addEventListener('click', () => {
-    if (guestUp()) { emitNoop('dec', 'guest-open'); return; }
     const was = page.layout.decomposing;
     // (nothing to cut and nothing to adjust, page-words.js: the key is gray, and a press says why and opens nothing.
     //  Scissors that are on can still be put away.)
     if (!was && decBtn.dataset.none === '1') { showKeyNote(decBtn, 'No adjustable parameters'); emitNoop('dec', 'rigid'); return; }
+    // (they are there while the surface is unfolded too, and while it is zipped up. His note of Thu 24 Dec 2026, 11:03: "I need a better location for the cut button, so I can always activate it". What is
+    //  open folds up first, and quickly: it is the shape that is cut)
+    if (!was && unfNow()) { unfNow().foldUp(() => setDecompose(true)); return; }
     setDecompose(!was);
     if (page.layout.decomposing === was) emitNoop('dec', 'unavailable');
   });

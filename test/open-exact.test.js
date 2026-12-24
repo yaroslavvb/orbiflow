@@ -7,10 +7,9 @@ import { PLANES } from '../src/three-planes.js';
 import { cutsOf, makeModel, parseSignature, setLen, setTw, settle, shift } from '../src/model.js';
 import { rot, tx } from '../src/hyp.js';
 import { wornShape } from '../src/skin-sheet.js';
-import { openedOf, opening, shapeOf } from './_open-helpers.js';
+import { covered, openedOf, opening, restOf, shapeOf } from './_open-helpers.js';
 
 const O = [0, 0, 1], { dist } = PLANES[1];
-const restOf = (o) => Array.from({ length: o.copies.count }, (_, i) => o.copies.at(i, 1));
 
 test('what lies over a side of a copy is one of the copies too, whichever way it is come to', () => {
   // (corners, cone points, a mirror that the cut goes through, a cusp, a handle, a cross-cap; the tile of the first reaches the farthest)
@@ -62,19 +61,6 @@ test('a cross-cap gives the tile two sides, each in one part', () => {
     assert.ok(O.sides.every((s) => s.length > 1), `${name}: ${O.sides.map((s) => s.length.toFixed(2)).join(' ')}`);
   }
 });
-
-/** Of so many places of the plane by lot, out to where the copies cover it, how many lie on none of them and how many on two. */
-function covered(o, n = 150) {
-  const { plane, ring, reach } = o, rest = restOf(o), far = Math.min(4.5, o.copies.cover(1)), back = rest.map((g) => ({ mid: plane.unit(apply(g, O)), g: plane.inv(g) }));
-  const within = ([x, y, z]) => { let odd = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j], ay = a[1] / a[2], by = b[1] / b[2], py = y / z; if ((ay > py) !== (by > py) && x / z < ((b[0] / b[2] - a[0] / a[2]) * (py - ay)) / (by - ay) + a[0] / a[2]) odd = !odd; } return odd; };
-  let seed = 7, none = 0, two = 0;
-  const lot = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-  for (let k = 0; k < n; k++) {
-    const r = far * Math.sqrt(lot()), a = 2 * Math.PI * lot(), p = [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)], on = back.filter((b) => plane.dist(b.mid, p) < reach + 1e-6 && within(apply(b.g, p))).length;
-    if (!on) none++; else if (on > 1) two++;
-  }
-  return { none, two, far };
-}
 
 test('with one Length near its end beside a short one every place is on one copy', () => {
   // (a motion was known again by the middle of a hexagon that stands three and a half from where it was found, and by then it was a tenth beside itself: every copy came twice, the tile itself too)

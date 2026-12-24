@@ -50,27 +50,51 @@ import { ALL_OUT } from './vendor/folding/journey.js';
 const farIn = (pole) => (pole ? 2 * Math.atanh(0.985) : Math.atanh(0.998)), FAR_FLAT = 3.6;
 /** On the plane the tile is drawn SPREAD as large at the least while its copies come, all of which have landed when so much of the way is made. */
 const SPREAD = 0.38, LANDED = ALL_OUT;
+/** A copy lies on the plane while its middle's three numbers agree to such a part of them; the places asked (sideBySide), how far out on the disc's radius, and how many of them may lie on no copy or on two. */
+const ASTRAY = 1e-3, ASKED = 120, SEEN = 0.94, ODD = 0.06;
 /** Of the motions onto the tile's neighbours, so many are tried for the copy that has least to go (printed-unfold.js, nearestCopy). */
 const MOST = 40;
 
 /**
- * Do the copies of an open tile keep apart, as those of a pattern do? No middle of one lies nearer to another's than the tile's own middle lies to its border. A cut of his whose Length and Twist have been
- * pulled far draws the sheet that the closed shape is made of out in the pattern, ten and more from its middle, where a number has no digit left: three and four copies lay on one another there, and
- * some on no plane at all (ooo cut about a and b, half a turn round). Such a tile does not open here: the sheet of paper does (unfoldview.js).
+ * Do the copies of an open tile lie side by side, as those of a pattern do? A cut of his whose Length and Twist have been pulled far draws the sheet that the closed shape is made of out in the pattern,
+ * ten and more from its middle, where a number has no digit left: three and four copies lay on one another there, and some on no plane at all (ooo cut about a and b, half a turn round). Such a tile does
+ * not open here: the sheet of paper does (unfoldview.js). Where no middle of a copy lies nearer to another's than the tile's own middle lies to its border, they do; else the places of the disc that one
+ * sees are asked, some of them by lot, on how many copies each lies: by the disc's rim two may lie on one another and nobody sees it.
  */
-function* keepApart({ plane, ring }, copies, rest) {
-  const O = [0, 0, 1], n = ring.length, N = copies.count, at = new Float64Array(3 * N);
-  let room = Infinity;
+function* sideBySide({ plane, ring, reach }, copies, rest) {
+  const O = [0, 0, 1], n = ring.length, N = copies.count, mid = new Float64Array(3 * N), back = [];
+  let room = Infinity, sure = true;
   ring.forEach((p, i) => { const q = ring[(i + 1) % n]; for (let k = 0; k < 8; k++) room = Math.min(room, plane.dist(O, plane.unit(p.map((v, c) => v + (k / 8) * (q[c] - v))))); });
   const least = Math.cosh(room);
   for (let i = 0; i < N; i++) {
-    const g = copies.at(i, 1), [x, y, z] = [g[2], g[5], g[8]];
-    if (!(z > 0.999 && Math.abs(z * z - x * x - y * y - 1) < 0.01 * z)) return false;
-    for (let j = 0; j < 3 * i; j += 3) if (!(z * at[j + 2] - x * at[j] - y * at[j + 1] > least)) return false;
-    at[3 * i] = x; at[3 * i + 1] = y; at[3 * i + 2] = z;
+    const g = copies.at(i, 1), x = g[2], y = g[5], z = g[8];
+    if (!(z > 0.999 && Math.abs(z * z - x * x - y * y - 1) < ASTRAY * z * z)) return false;
+    let twice = false;
+    for (let j = 0; j < 3 * i; j += 3) { const c = z * mid[j + 2] - x * mid[j] - y * mid[j + 1]; if (!(c > least)) { sure = false; twice ||= c < 1 + Math.max(1e-6, 1e-11 * z * z); } }
+    mid[3 * i] = x; mid[3 * i + 1] = y; mid[3 * i + 2] = z;
+    if (!twice) back.push([x, y, z, plane.inv(g)]);
     if (!(i & 63)) yield* rest();
   }
-  return true;
+  if (sure) return true;
+  let odd = 0;
+  for (let k = 1; k <= ASKED; k++) {
+    // (evenly over the disc as it is seen, by the golden angle)
+    const r = 2 * Math.atanh(SEEN * Math.sqrt((k - 0.5) / ASKED)), a = 2.399963 * k, p = [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)], far = Math.cosh(reach + 1e-6);
+    let on = 0;
+    for (const [x, y, z, h] of back) if (z * p[2] - x * p[0] - y * p[1] < far && within(ring, apply(h, p))) on++;
+    if (on !== 1) odd++;
+    yield* rest();
+  }
+  return odd <= ODD * ASKED;
+}
+/** Is the place p inside the border, a ring of places? */
+function within(ring, [x, y, z]) {
+  let is = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j], ay = a[1] / a[2] - y / z, by = b[1] / b[2] - y / z;
+    if ((ay > 0) !== (by > 0) && x / z < a[0] / a[2] + ((b[0] / b[2] - a[0] / a[2]) * ay) / (ay - by)) is = !is;
+  }
+  return is;
 }
 
 /** All of a surface that its opening depends on, in a word: not where the page stands on it, nor where it is looked at from. (One that he has cut has a figure that says it: body-figure.js) */
@@ -238,7 +262,7 @@ export function* makeOpen(model, pole = 1) {
   yield* rest();
   made.trim = yield* trimOf({ n: o.n, at: (t, pos, every) => o.unbend.at(ease(1 - t), pos, every), unit: o.unit, shut: o.unit / 1.048 }, made.start, rest);
   made.copies = yield* copiesOf(o);
-  if (plane.kappa > 0 && !(yield* keepApart(o, made.copies, rest))) { keep(opened, form, null); return; }
+  if (plane.kappa > 0 && !(yield* sideBySide(o, made.copies, rest))) { keep(opened, form, null); return; }
   // (on the globe and in the plane all the copies that are planned are tried for the one that has least to go. By single steps across a side and back the tile of 22× came to lie below the picture's edge:
   // onto a nearer copy that is not turned round there are four half turns to do)
   const all = Array.from({ length: made.copies.count }, (_, i) => made.copies.at(i, 1)).filter((g) => det(g) > 0);
