@@ -22,6 +22,7 @@ import { featuresOf, isCorner } from './model.js';
 import { orderText } from './signature.js';
 import { scene } from './pattern.js';
 import { picToDomMatrix } from './fluid-domain.js';
+import { tileHere } from './tile-locate.js';
 import { describeIso, apply3, mul3, invIso, dot3, cross3 } from './tc-group.js';
 import { mdot } from './hyp.js';
 import { isPort } from './marks.js';
@@ -259,8 +260,9 @@ export function createGenNamer(m, base, p0 = null) {
   const feats = featuresOf(m), byCut = new Map();
   for (const ft of feats) if (ft.cut !== undefined && (ft.kind === 'mirror' || ft.kind === 'funnel' || ft.kind === 'cross' || ft.kind === 'halfFunnel')) byCut.set(ft.cut, ft.key);
   // The marks within each reach, listed when they are asked for; and `holds(z)`: whether every mark as high on the
-  // hyperboloid as z is among them. (The widest holds all that is looked at.)
-  const reaches = kind === 'H' && m.st.elementary ? REACHES.H.slice(-1) : REACHES[kind], lists = [];
+  // hyperboloid as z is among them. (The widest holds all that is looked at. It is the only one for a tube, and with the
+  // middle of the picture in an open funnel: no tile is there to list them from, and the nearest one may be out of reach.)
+  const reaches = kind === 'H' && (m.st.elementary || !tileHere(m.geo)) ? REACHES.H.slice(-1) : REACHES[kind], lists = [];
   const marksWithin = (i) => {
     if (!lists[i]) {
       let sc;

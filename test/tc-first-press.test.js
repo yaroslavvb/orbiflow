@@ -10,7 +10,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { makeModel, pan, setLen, cutsOf } from '../src/model.js';
+import { makeModel, pan, shift, fence, settle, setLen, cutsOf } from '../src/model.js';
+import { mul, rot, tx } from '../src/hyp.js';
 import { baseFluidDomain, buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcAhead, tcGroup, tcGenSets, tcTurnings } from '../src/tc-kernel.js';
 import { wordText } from '../src/tc-group.js';
@@ -40,6 +41,17 @@ test('the names are read off the marks near the middle of the picture, and off f
     const n = callsOf(Math, MATH, () => namesFor(m, base, sets));
     assert.ok(n < 0.3 * was, `${sig}: ${n} calls of Math for the names of its generators, ${was} until 23 Dec 2026`);
   }
+});
+
+test('a slider that draws the surface from under the middle of the picture leaves the generators their names', () => {
+  // (an open funnel is under it then: no tile is there to look for the near marks from, and the tile that the surface is
+  //  told from may be out of their reach. Read off the near marks alone, Q3 and P2 of 23f are Turn 1 and Turn 2)
+  const m = makeModel('23f'), cuff = cutsOf(m)[0].id, a = (5 * Math.PI) / 12, step = mul(mul(rot(a), tx(0.1)), rot(-a));
+  setLen(m, cuff, 6);
+  for (let k = 0; k < 25; k++) { shift(m, step); fence(m); settle(m); }
+  setLen(m, cuff, 1);
+  const base = baseFluidDomain(m);
+  assert.deepEqual(namesFor(m, base, tcGenSets(base)), [['Q3', 'P2']]);
 });
 
 test('the search for a smaller set of generators keeps the elements it walks to in one table: no list and no key is made for each', () => {
