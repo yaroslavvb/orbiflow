@@ -178,11 +178,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return (pictured[+!!s.opens] = { of: s, cell, k: cell.k, shape: { ...s, view: s.opens ? s.seenIn(cell) : pictureOf(cell, true) } }).shape;
   }
   // The figure as it opens (open-unfold.js), of the closed shape `of` seen as the pattern stands now; and a hyperbolic one, into the disc that the Pattern has it in, Klein's or
-  // Poincaré's (disc-pole.js). Where there is none (nothing of it is made, or the surface has none) the closed figure stands.
+  // Poincaré's (disc-pole.js). Where there is none (nothing of it is made as yet, or the surface has none) the closed figure stands, and it is asked for again.
   let opened = null;
   function opening() {
     const one = alike(page.view.m), pole = poleOf(page.view.chartKind);
-    if (opened?.of !== shape || opened.one !== one || opened.pole !== pole) opened = { of: shape, one, pole, shape: openShape(page.view.m, shape, one, pole) };
+    if (!opened?.shape || opened.of !== shape || opened.one !== one || opened.pole !== pole) opened = { of: shape, one, pole, shape: openShape(page.view.m, shape, one, pole) };
     return opened.shape;
   }
   /** Has the figure nothing on it but its two colours? */
@@ -205,8 +205,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     try { return standing(draw); } finally { st.view = was; refreshView(m); }
   }
   function updateRoll() {
-    const frame = { t: 1, tile: 0, ...journey, cell, zoom, cellScale: disc.cellScale, plain: plain(), bare: plain() && isPainted(shape?.id), lit: +(plain() || onGlobe(page.print.kind)) };
     shown = standing();
+    // (a closed figure whose opening is not to be had stands closed)
+    const way = shown && !shown.opens && !shown.copies ? null : journey;
+    const frame = { t: 1, tile: 0, ...way, cell, zoom, cellScale: disc.cellScale, plain: plain(), bare: plain() && isPainted(shape?.id), lit: +(plain() || onGlobe(page.print.kind)) };
     if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
     stage.setTorusUnfold?.(shape ? { ...frame, shape: shown } : journey && cell ? frame : null);
   }

@@ -178,7 +178,9 @@ export function* makeOpen(model, pole = 1) {
   yield;
   made.trim = yield* trimOf(made, made.start);
   made.copies = copiesOf(o);
-  if (plane.kappa < 0) made.steps = Array.from({ length: made.copies.count }, (_, i) => made.copies.at(i, 1)).filter((g) => det(g) > 0);
+  // (on the globe and in the plane all the copies that are planned are tried for the one that has least to go. By single steps across a side and back the tile of 22× came to lie below the picture's edge:
+  // onto a nearer copy that is not turned round there are four half turns to do)
+  if (plane.kappa <= 0) made.steps = Array.from({ length: made.copies.count }, (_, i) => made.copies.at(i, 1)).filter((g) => det(g) > 0);
   yield;
   o.flat;
   keep(opened, form, made);
@@ -196,7 +198,13 @@ export function makeSome(model, ms, pole = 1) {
   const form = formOf(model, pole), till = nowMs() + ms;
   if (opened.has(form)) { under = null; return false; }
   if (under?.form !== form) under = { form, steps: makeOpen({ ...model, st: model.kind === 'H' ? cloneState(model.st) : { ...model.st } }, pole) };
-  do if (under.steps.next().done) { under = null; return false; } while (nowMs() < till);
+  try { do if (under.steps.next().done) { under = null; return false; } while (nowMs() < till); } catch (e) {
+    // (at the ends of a Length's slider the numbers give out. Then the surface has no opening of its own, and the sheet of paper opens)
+    under = null;
+    keep(opened, form, null);
+    if (typeof console !== 'undefined') console.error('Unfold: the opening of ' + form, e);
+    return false;
+  }
   return true;
 }
 
