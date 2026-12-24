@@ -47,7 +47,7 @@ for (const host of ['pages', 'frame']) {
       for (const [name, go] of PANES) {
         if (go) await go(P, press);
         const g = await pane(name);
-        // (the strip of each guest: its keys from the left, and no scissors beside it)
+        // (the strip of each guest: its keys from the left; and the scissors, which stay in the bar)
         if (name === 'Unfold' || name === 'Zip it up') strips.push(await P.evaluate(() => {
           const controls = [...document.querySelectorAll('.guest:not([hidden]) .jbar > *, .guest-keys > button')];
           const order = controls.filter((e) => e.getClientRects().length)
@@ -103,10 +103,12 @@ for (const host of ['pages', 'frame']) {
     ok(stays.length === 0, 'a tap outside puts each of them away', list(stays));
     ok(presses.length === 0, 'a press beside the card, under it or in the middle of the picture reaches the picture; one on the card\'s own ground does not', list(presses));
     ok(twins.length === 0, 'with the scissors on, and both pictures up, the round arrow of each stands on its own picture: no two of them together in the column', list(twins));
-    ok(strips.length === 2 * wide(host).length && strips.every((s) => !s.dec)
+    // (the scissors went out of the bar while a guest was up until Thu 24 Dec 2026. His note of that day, 11:03: "When I start unfolding, the cut button disappears and is replaced
+    // by the layers. I need a better location for the cut button, so I can always activate it". What a press on them does there: the section of that note)
+    ok(strips.length === 2 * wide(host).length && strips.every((s) => s.dec)
       && strips.every((s, i) => s.order === (i % 2 ? 'next rail ic-zip ic-unf' : 'next rail ask ic-zip ic-unf')),
-      'Unfold and Zip keep the play key and rail on the left, then the optional help key and the same Zip and Unfold order. The scissors stay hidden.',
-      `(${[...new Set(strips.map((s) => s.order + (s.dec ? ' with the scissors' : '')))].join(', ')})`);
+      'Unfold and Zip keep the play key and rail on the left, then the optional help key and the same Zip and Unfold order. The scissors stay in the bar.',
+      `(${[...new Set(strips.map((s) => s.order + (s.dec ? '' : ' without the scissors')))].join(', ')})`);
     ok(crooked.length === 0, 'all that stands in the column begins at one edge, and with the scissors on ends at one; over the picture the line of figures has the card for its ground and no strip of another shade', list(crooked));
     ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
   }, 70);
