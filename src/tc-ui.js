@@ -83,6 +83,7 @@ export function createTcDialog(deps) {
   if (!pop) return none;
   let open = false, tab = 'color', lastKey = '', watch = 0;
   let pressing = false, owed = false;     // (a pointer is down in the card; a look that waits for it to be let go)
+  let acting = false;                     // (what was pressed is being done, and the card is written after it)
   let view = null, lastPanelCtx = null;   // (what the card shows now, tc-look.js; and what was told with it when the card was last written, tc-panel.js)
   let whyNot = '', whyTimer = 0;          // (what the card's line says for a moment)
   /** It stands still (the Scrolls): there is nothing for an offset in time to do, and the card offers none. */
@@ -95,9 +96,19 @@ export function createTcDialog(deps) {
   const tellNoop = (control, reason) => noopOn(page, control, reason);
   const edit = createTcEdit({ page, view: viewNow, say: sayFor, render, dropRow: () => lit.drop(), tellNoop, onChange: deps.onChange });
 
+  /** What is told with the view `v` as the card is written (tc-panel.js). */
+  function told(v) {
+    const a = v.a, info = tcInfo(), dis = !!v.off || !!v.wait, draft = edit.draftFor(v);
+    return {
+      dis, ...countsOf(v, dis), draft, pinned: lit.pinned(), noTime: still(), whyNot, problem: info.sig === v.sig ? info.problem : '',
+      shownPerms: draft ? draft.perms : a.generic ? a.perms : null,
+      plainTime: !a.time.some((x) => x % a.m) && !v.rev.some(Boolean), plainColor: noColoring(a),
+    };
+  }
+
   /** The card is looked at again, and written again if what it shows has changed, or in any case (`force`). */
   function render(force = false) {
-    if (!open) return;
+    if (!open || acting) return;
     // (the card is written anew whole: not under a finger that is down in it, which would lose its press. What a press
     // or a key asks for is written at once; a look that only follows the fluid waits)
     if (!force && pressing) { owed = true; return; }
@@ -105,19 +116,15 @@ export function createTcDialog(deps) {
     const noTime = still();
     if (noTime) tab = 'color';
     view = look();
-    const v = view, a = v.a, info = tcInfo(), told = info.sig === v.sig ? [info.problem, info.index] : 0, draft = edit.draftFor(v), pinned = lit.pinned();
+    const v = view, ctx = told(v);
     // (the generators by their names too: those are read off the picture as it stands, and a card written between a slide and the
     //  piece that goes with it said Mirror 1, Mirror 2, Mirror 3, and went on saying so)
     const gens = v.sets.map((s, j) => s.map((g, i) => [g.what.type, g.what.order, wordText(g.word), v.setNames[j][i].label]));
-    const key = JSON.stringify([v.sig, tab, noTime, a, v.n, v.m, draft, v.off, !!v.wait, v.set, gens, told, pinned, whyNot]);
+    const key = JSON.stringify([v.sig, tab, noTime, v.a, v.n, v.m, ctx.draft, v.off, !!v.wait, v.set, gens, ctx.problem, ctx.pinned, whyNot]);
     if (!force && key === lastKey) return;
-    lastKey = key;
-    const dis = !!v.off || !!v.wait, keep = keyboardIn(pop);
-    lastPanelCtx = {
-      dis, ...countsOf(v, dis), draft, pinned, noTime, whyNot, problem: told ? info.problem : '', shownPerms: draft ? draft.perms : a.generic ? a.perms : null,
-      plainTime: !a.time.some((x) => x % a.m) && !v.rev.some(Boolean), plainColor: noColoring(a),
-    };
-    rewrite(pop, cardHtml(v, tab, lastPanelCtx), edit.takeMended());
+    lastKey = key; lastPanelCtx = ctx;
+    const keep = keyboardIn(pop);
+    rewrite(pop, cardHtml(v, tab, ctx), edit.takeMended());
     lockSheetHeight();
     if (keep) {
       const again = keep.reduce((el, sel) => el || pop.querySelector(sel), null);
@@ -125,6 +132,13 @@ export function createTcDialog(deps) {
       focusQuiet(again && !again.disabled ? again : pop.querySelector('#tc-tab-' + tab));
     }
     lit.show();
+  }
+
+  /** What a press does, and the card written for it, once: the assignment that it puts on would have it written as well. */
+  function press(does) {
+    acting = true;
+    try { does(); } finally { acting = false; }
+    render(true);
   }
 
   /** The card's line says `text` for a moment, and `then` is done. */
@@ -194,21 +208,19 @@ export function createTcDialog(deps) {
       }
       return;
     }
-    if (actName === 'set') edit.setSet(val);
-    else if (actName === 'dir') edit.setTurn(gen);
-    else if (actName === 'n') edit.setColors(val);
-    else if (actName === 'm') edit.setParts(val);
-    else if (actName === 'col') edit.setColor(gen, val);
-    else if (actName === 'time') edit.setDelay(gen, val);
-    else if (actName === 'perm') edit.setPerm(gen, t.dataset.val.split('.').map(Number));
-    else if (actName === 'none') edit.clearHalf(tab);
+    if (actName === 'set') press(() => edit.setSet(val));
+    else if (actName === 'dir') press(() => edit.setTurn(gen));
+    else if (actName === 'n') press(() => edit.setColors(val));
+    else if (actName === 'm') press(() => edit.setParts(val));
+    else if (actName === 'col') press(() => edit.setColor(gen, val));
+    else if (actName === 'time') press(() => edit.setDelay(gen, val));
+    else if (actName === 'perm') press(() => edit.setPerm(gen, t.dataset.val.split('.').map(Number)));
+    else if (actName === 'none') press(() => edit.clearHalf(tab));
     // (a press on the box of "Any permutation" is its own: the box is ticked after this, and the card must not be written anew under it)
-    else return;
-    render(true);
   });
   pop.addEventListener('change', (ev) => {
     const t = ev.target;
-    if (t instanceof Element && t.dataset.act === 'generic') { edit.setGeneric(!!t.checked); render(true); }
+    if (t instanceof Element && t.dataset.act === 'generic') press(() => edit.setGeneric(!!t.checked));
   });
   pop.addEventListener('keydown', (ev) => {
     const t = ev.target;

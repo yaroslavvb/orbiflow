@@ -1,0 +1,30 @@
+// card-page.js — "Time + Color"'s card without a browser: its element and its key on a page of stand-ins, for the tests
+// that open the card (src/tc-ui.js) and press in it.
+
+/**
+ * The stand-ins, which are put back after the test `t`: `pop`, the card's element; `key`, the key that opens it; `writes()`,
+ * how often the card was written since it was last asked; `press(data)`, a click on a control of the card that has that
+ * data; and `come(type)`, a pointer that comes to the key ('pointerenter') or goes down on it ('pointerdown').
+ */
+export function cardPage(t) {
+  const el = () => ({
+    style: {}, dataset: {}, innerHTML: '', hidden: true, scrollTop: 0, children: [], classList: { contains: () => false }, setAttribute() {}, getAttribute: () => null, addEventListener() {}, removeEventListener() {},
+    querySelector: () => null, querySelectorAll: () => [], contains: () => false, getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 200, right: 300, bottom: 200 }), focus() {},
+  });
+  const styles = () => ({ maxHeight: 'none', paddingBottom: '0', getPropertyValue: () => '' });
+  const win = { addEventListener() {}, removeEventListener() {}, innerWidth: 1400, innerHeight: 900, getComputedStyle: styles };
+  const doc = { addEventListener() {}, removeEventListener() {}, activeElement: null, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], documentElement: el(), body: el(), defaultView: win };
+  class Element {}
+  for (const [k, v] of Object.entries({ window: win, document: doc, getComputedStyle: styles, Element })) { const was = Object.getOwnPropertyDescriptor(globalThis, k); globalThis[k] = v; t.after(() => { if (was) Object.defineProperty(globalThis, k, was); else delete globalThis[k]; }); }
+  /** An element that keeps who listens to it, and how it is told. */
+  const heardBy = (e) => { const heard = {}; e.addEventListener = (type, f) => { (heard[type] ||= []).push(f); }; return (type, ev) => { for (const f of heard[type] || []) f(ev); }; };
+  const pop = el(), key = el(), tellPop = heardBy(pop), tellKey = heardBy(key);
+  let html = '', n = 0;
+  Object.defineProperty(pop, 'innerHTML', { get: () => html, set: (v) => { html = v; n++; } });
+  pop.ownerDocument = doc;
+  return {
+    pop, key, writes: () => { const w = n; n = 0; return w; },
+    press: (dataset) => { const chip = Object.assign(new Element(), { dataset, closest: () => chip, getAttribute: () => null }); tellPop('click', { target: chip }); },
+    come: (type) => tellKey(type, { type }),
+  };
+}
