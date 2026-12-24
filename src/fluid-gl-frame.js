@@ -252,6 +252,7 @@ export function installFrame(ctx) {
     ctx.lastShut = frame.shut ? { taps: frame.nTaps, open: frame.shutOpen } : null;
     ctx.prevTravelPx = ctx.lastFlowTaps && Number.isFinite(ctx.lastFlowTaps.tentTravel) ? ctx.lastFlowTaps.tentTravel : 0;
     ctx.lastFlowTaps = null;
+    ctx.smear = 0;
   }
 
   /** The filter under the shutter, the bloom's levels, the cusps' cadence, and how small a moving picture may be drawn. */

@@ -100,6 +100,13 @@ section('a moving picture has the light and the lines of the one at rest, as its
     for (const hash of pinched) { const is = await to(hash), r = await page.evaluate(() => window.__finger.pinch()); put('dry', !r.dry.length && r.from < 0.9 && r.to > 1.1, `${is}, ${n2(r.from)} to ${n2(r.to)} times: ${r.dry.length} of ${r.n}${r.dry.length ? ' at ' + r.dry.slice(0, 6).join(' ') : ''}`); }
     await ctx.close();
   }
+  // (on the light ground a smear makes more light of the same glow, the more the longer it is: 4 to 10 % of the Jets' under a fast hand, until Thu 24 Dec 2026)
+  for (const sig of ['k=*642', FLAT]) {
+    const { ctx, page } = await stepped(`${sig}&print=jets&marks=0&dec=0&theme=light`, 'ipad-chrome'); await page.evaluate(oneFinger);
+    const is = await page.evaluate(() => window.__finger.hold(0)), day = await page.evaluate(() => !window.orbiflow.state().dark);
+    for (const px of [6, 40]) { const r = await page.evaluate((v) => window.__finger.step(v), px); put('light', day && r.blur && r.still && Math.abs(r.light) < 1.5, `${is} on the light ground${day ? '' : ' (it is dark)'} by ${px} px ${n2(r.light)} %`); }
+    await ctx.close();
+  }
   const say = (what) => (bad[what].length ? bad[what] : seen[what]).join('; ');
   ok(!bad.light.length, 'one step of a finger between two rests: its blurred picture has the light of the two sharp ones, within a hundredth and a half (the Ripples, the projective disc with its marks and his phone at level 1, within three)', `(${say('light')})`);
   ok(!bad.where.length, 'and lies midway between them: it is as far from their middle as seven tenths of the way from one to the other, at most', `(${say('where')})`);
