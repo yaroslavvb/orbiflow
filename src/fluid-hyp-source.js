@@ -35,9 +35,9 @@ export const WIDEST = 2.2;
 const SIDE = 8, MOMENTS = 8, EDGE = 8, BOUND = 4;
 const places = {
   n: 0, p: new Float64Array(3 * SIDE * SIDE), scale: new Float64Array(SIDE * SIDE),
-  edge: 0, e: new Float64Array(3 * 4 * EDGE), key: new Float64Array(9),
+  edge: 0, e: new Float64Array(3 * 4 * EDGE), key: new Float64Array(10),
 };
-const keyNow = new Float64Array(9), at = [0, 0, 0], moved = [0, 0, 0];
+const keyNow = new Float64Array(10), at = [0, 0, 0], moved = [0, 0, 0];
 
 function keep(G, x, y, out, n) {
   const u = unproject(G, x, y);
@@ -49,7 +49,7 @@ function keep(G, x, y, out, n) {
 /** The places of the window that show the plane, and how large each stands there. They stay while the chart does. */
 function layPlaces(G, W, H) {
   const k = keyNow, { key, p, scale, e } = places;
-  k[0] = G.chartId; k[1] = W; k[2] = H; k[3] = G.cx; k[4] = G.cy; k[5] = G.Rpx; k[6] = G.S; k[7] = G.uhpAngle; k[8] = G.ra || 0;
+  k[0] = G.chartId; k[1] = W; k[2] = H; k[3] = G.cx; k[4] = G.cy; k[5] = G.Rpx; k[6] = G.S; k[7] = G.uhpAngle; k[8] = G.rk || 0; k[9] = G.ra || 0;
   let same = places.n > 0;
   for (let i = 0; i < k.length; i++) { if (k[i] !== key[i]) same = false; key[i] = k[i]; }
   if (same) return;

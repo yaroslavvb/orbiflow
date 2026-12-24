@@ -17,6 +17,7 @@ import { createInkGrain, ownInkTo, OWN_FADE } from '../src/fluid-hyp-grain.js';
 import { STRAY_SEEN } from '../src/ghost-model.js';
 import { GHOST_COUNTED } from '../src/meter-words.js';
 import { mul, inv, rot, tx } from '../src/hyp.js';
+import { RADIAL_CHARTS, resetRadialParams, setRadialParam } from '../src/radial-chart.js';
 import { I3 } from '../src/gl-math.js';
 
 const deg = Math.PI / 180;
@@ -40,6 +41,23 @@ test('his view at 350 to 660 px a picture reads as wrong from the picture at the
   const far = chartGeom('klein', 1572, 934, 0, 1, 1212), first = strayLight(far, 1572, 934, slide(far, 350, 90), 2, 1);
   assert.ok(first > STRAY_SEEN && first !== of(350, 0));
   assert.equal(strayLight(far, 1572, 934, slide(far, 350, 90), 2, 1), first);
+});
+
+test('two radial views at one number are two charts: neither is reckoned with the places of the other', () => {
+  // (the equidistant disc and the logarithmic one open at the same number on every surface, radialStart)
+  const X = { k: 0, br: 0.45, bi: 0 }, W = 1572, H = 934;
+  const ask = (chart) => {
+    const G = chartGeom(chart, W, H, 0, 2), s = sourceAt(G, W, H, [], I3, null, X, 1, 0.85), box = { l: s.l, t: s.t, W: s.W, H: s.H };
+    return [box.W, box.H, strayLight(G, W, H, X, 2, 1, 1, box)];
+  };
+  for (const c of RADIAL_CHARTS) setRadialParam(c, 3);
+  try {
+    for (const one of RADIAL_CHARTS) {
+      ask('disc');
+      const alone = ask(one);
+      for (const other of RADIAL_CHARTS) { ask('disc'); ask(other); assert.deepEqual(ask(one), alone, `${one} after ${other}`); }
+    }
+  } finally { resetRadialParams(); }
 });
 
 test('where the plane goes on past the window, what comes in from beyond it is counted', () => {
