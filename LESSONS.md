@@ -379,6 +379,16 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   canvas was a tool in no gate: the commit that hid the marks does not name it among its checks, and three days later it
   was deleted as dead code. Ask for the light that the thing adds, the same motion with it and without
   (`tools/check/helpers/marks-light.mjs`), and give a sweep its place among the sections.
+- **A solver can look right in every picture and be held up by the motion around it.** On Thu 24 Dec 2026 the far pressure of Mini's
+  Jets was live for nine hours while it grew by 6 % a step in sharp corners, and only the wind of the jets hid it. Run such a
+  part alone, on noise in a fluid at rest, with its drag, over every link of the catalog, and ask whether anything grows.
+  That took ten minutes for 559 links, and it threw out two versions that looked fine.
+- **A number that counts in texels has a direction where a texel is longer than wide.** Mini's fluid was up to seven times
+  thicker along a long page than across it, and no reader of the first round saw it. Ask of each blur, spread and
+  threshold what it is on the surface.
+- **Some cards cut a half float off where others round it.** Software drawing does, and so does the card of an M4 under OpenGL. A flow that
+  is only handed on lost up to 5 % of its strength in 240 passes, so of two versions the one with more passes looked
+  calmer and nearer to a reference that had more passes still. Compare fluids in full floats.
 
 ## 3. Measuring motion
 
