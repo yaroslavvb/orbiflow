@@ -60,23 +60,26 @@ export function pieceAt({ G, tiles: { entry, list } }, frame) {
 
 // What Pebbles paints in the middle of a frame of the cell, by the steps of its shader: the ink
 // of the stone, and how far inside its outline that is, in inradii. Outside it the gap is below 0.
+// Also the ink of the next one, and how much farther away that is.
 export function stoneAt({ G, inradius }, { stones, stoneCount, across }, frame) {
   const p = apply(frame, G.origin);
+  const n = COLORS.length;
   const weight = (d) => d ** -16;
-  let first = Infinity;
   let others = weight(across);
-  let ink = 0;
+  let [first, second] = [{ d: Infinity }, { d: Infinity }];
   for (let i = 0; i < 4 * stoneCount; i += 4) {
     const site = stones.slice(i, i + 3);
     const far = G.curvature < 0 && site[2] < 0 ? Math.log(-dot(site, p)) : G.dist(p, site);
-    const d = Math.max(0.01, far / inradius);
-    if (d < first) ink = stones[i + 3];
-    others += weight(Math.max(d, first));
-    first = Math.min(d, first);
+    const stone = {
+      d: Math.max(0.01, far / inradius),
+      ink: G.hand(frame) > 0 ? stones[i + 3] % n : Math.floor(stones[i + 3] / n),
+    };
+    others += weight(Math.max(stone.d, first.d));
+    if (stone.d < first.d) [first, second] = [stone, first];
+    else if (stone.d < second.d) second = stone;
   }
-  const n = COLORS.length;
-  const gap = (0.75 * others ** (-1 / 16) - first) / 1.75;
-  return { ink: G.hand(frame) > 0 ? ink % n : Math.floor(ink / n), gap };
+  const gap = (0.75 * others ** (-1 / 16) - first.d) / 1.75;
+  return { ink: first.ink, gap, next: second.ink, farther: second.d / first.d };
 }
 // The outline of the stone around a middle, as frames on it in so many directions.
 export function outlineOf(scene, uniforms, middle, count) {
