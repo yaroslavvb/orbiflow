@@ -31,6 +31,7 @@
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
+import { ALL_OUT } from './vendor/folding/journey.js';
 import { calmMotion, screenDensity } from './browser.js';
 import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, createStepClock, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
 import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, tooSwift, BLUR3_PROGRAM_SPECS } from './blur3.js';
@@ -153,7 +154,7 @@ export const EYE0 = { az: HOME_EYE.az, el: HOME_EYE.el, zoom: 1 };
 /** The angle (radians) between two views. */
 const angleBetween = (p, q) => 2 * Math.acos(p && q ? Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])) : 1);
 
-export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, onShadersReady = null } = {}) {
+export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, onShadersReady = null, onGlobeTurn = null } = {}) {
   const isDomCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
   const gl = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true }) : null;
   // What has to be asked of the graphics card is asked here, before anything is being made (gl-utils.js, askAhead); and the name it
@@ -390,12 +391,27 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // A fully open printed sheet and all of its tiles use screen coordinates.
   // No eye turns them, and a hand on them is not the eye's: until Thu 24 Dec 2026 it turned the closed figure and brought it nearer, unseen, and that one stood so as it was folded back.
   const screenFixed = () => printed() && (torusUnfold.t === 0 || torusUnfold.tile > 0);
+  // The globe alone is turned there too, with the pattern that lies on it (onGlobeTurn), once all its copies are out (at the end the Pattern has the hand itself: page-print.js, lend). What a hand asks of it
+  // goes to a trackball of its own, and the closed figure stays as he had it.
+  const globe = createTurner(), onGlobe = () => !!onGlobeTurn && torusUnfold?.tile > ALL_OUT && torusUnfold.shape?.opens && torusUnfold.shape.kappa < 0, handless = () => screenFixed() && !onGlobe();
+  /** A hand has gone h to the right and v down, or turned the picture by g (turn.js): what is in sight is turned, the figure or the globe that it has opened into. */
+  function turnBy(h, v, at, g = 0) {
+    const what = onGlobe() ? globe : turner, was = what.q;
+    if (h || v) what.turn(h, v, at);
+    if (g) what.roll(g);
+    if (what === turner || what.q === was) return;
+    const { r, u, e } = axesOf(qmul(what.q, qconj(was)));
+    onGlobeTurn([...r, ...u, ...e]);
+  }
   S.setTorusUnfold = (journey) => {
     if (!journey && !torusUnfold) return;
     // (a slide of the pattern moves the print on the same mesh)
     if (bodyOf(journey) !== bodyOf(torusUnfold)) meshDirty = true;
     if (journey?.t !== torusUnfold?.t || journey?.tile !== torusUnfold?.tile) openedOn = true;
+    const turned = onGlobe();
     torusUnfold = journey;
+    // (what still ran on of a hand's turn was the globe's, and does not go on to turn the figure)
+    if (turned && !onGlobe()) { run = null; wStop(); }
     leftAt = -1;
     tileDirty = true;
     request();
@@ -582,9 +598,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       sH += wRemH + wLeadH; sV += wRemV + wLeadV; sRo += wRemRo + wLeadRo; sZm += wRemZm + wLeadZm;
       wStop();
     }
-    if (sH || sV) turner.turn(sH, sV, at);
-    if (sRo) turner.roll(sRo);
-    if (sZm) zoom = clampZoom(zoom * Math.exp(sZm));
+    if (sH || sV || sRo) turnBy(sH, sV, at, sRo);
+    if (sZm && !screenFixed()) zoom = clampZoom(zoom * Math.exp(sZm));
     return more;
   }
 
@@ -1459,7 +1474,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (busy) { run = null; wStop(); idleSurface(); request(); }   // (it stops where it is)
     pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, soft, pen: ev.pointerType === 'pen', x0: ev.clientX, y0: ev.clientY });
     // (a hand that comes down begins its stroke anew: turn.js)
-    if (pts.size === 1) { moved = 0; crossed = false; caught = busy && fast; many = false; twin = null; twinGo = null; rectDirty = true; turner.rest(); const t = performance.now(), s = stampOf(ev); downAt = { x: ev.clientX, y: ev.clientY, t }; lastDeadPt = { x: ev.clientX, y: ev.clientY, t, s }; trail = [lastDeadPt]; }
+    if (pts.size === 1) { moved = 0; crossed = false; caught = busy && fast; many = false; twin = null; twinGo = null; rectDirty = true; turner.rest(); globe.rest(); const t = performance.now(), s = stampOf(ev); downAt = { x: ev.clientX, y: ev.clientY, t }; lastDeadPt = { x: ev.clientX, y: ev.clientY, t, s }; trail = [lastDeadPt]; }
     if (pts.size === 2) {
       many = true;
       const ids = [...pts.keys()], a = pts.get(ids[0]), b = pts.get(ids[1]);
@@ -1485,7 +1500,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         lastDeadPt = { x: p.x, y: p.y, t: performance.now(), s: stampOf(ev) };
         return;
       }
-      if (screenFixed()) { crossed = false; lastDeadPt = null; trail = []; return; }
+      if (handless()) { crossed = false; lastDeadPt = null; trail = []; return; }
       if (!crossed) {
         crossed = true;
         trail = lastDeadPt ? [lastDeadPt] : [];
@@ -1496,12 +1511,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (p.soft) {
         wRemH += dx * TURN; wRemV += dy * TURN; kick();
       } else {
-        turner.turn(dx * TURN, dy * TURN, t); request();
+        turnBy(dx * TURN, dy * TURN, t); request();
       }
     } else if (pts.size === 2) {
       const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       moved = 99;
-      if (screenFixed()) { pinchD = d; pinch0 = d / zoom; pinchA = null; return; }
+      if (handless()) { pinchD = d; pinch0 = d / zoom; pinchA = null; return; }
       if (a.soft && b.soft) {
         // (how the two fingers stand to one another, clockwise on the screen; not read while they are close together)
         const ang = d > TWIST_APART ? Math.atan2(b.y - a.y, b.x - a.x) : null;
@@ -1531,7 +1546,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           if (pa && pb) twin.tracker.mark(pa.x, pa.y, pb.x, pb.y, performance.now(), ev.pointerId);
         }
         kick();
-      } else { zoom = clampZoom(d / pinch0); request(); }
+      } else if (screenFixed()) pinch0 = d / zoom; else { zoom = clampZoom(d / pinch0); request(); }
     }
   });
   /**
@@ -1564,12 +1579,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (run.turn) {
       if (run.w) {
         const spin = stepTail(Math.abs(run.w) * run.reach, dt, RUN_TAU, 'spinTail');
-        turner.roll(-run.w * spin.far);
+        turnBy(0, 0, t, -run.w * spin.far);
         run.w *= spin.k;
       }
       if (run.z) {
         const zm = stepTail(Math.abs(run.z) * run.reach, dt, ZOOM_RUN_TAU, 'zoomTail');
-        const nextZ = clampZoom(zoom * Math.exp(run.z * zm.far));
+        const nextZ = screenFixed() ? zoom : clampZoom(zoom * Math.exp(run.z * zm.far));
         run.z = nextZ === zoom ? 0 : run.z * zm.k;
         zoom = nextZ;
       }
@@ -1579,7 +1594,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const k = Math.exp(-dt / RUN_TAU), far = RUN_TAU * (1 - k), h = run.vx * far * TURN, v = run.vy * far * TURN;
     // (a mouse's or a pencil's run turns the figure at once, as its drag did: there is no smoother to start up.
     // There is no pole to run against any more: it runs on round the figure until it has slowed down.)
-    if (run.direct) turner.turn(h, v, t);
+    if (run.direct) turnBy(h, v, t);
     else { wRemH += h; wRemV += v; if (!wheeling) { wheeling = true; wPrev = 0; } }
     run.vx *= k; run.vy *= k;
     if (Math.hypot(run.vx, run.vy) < RUN_END) run = null;
@@ -1622,7 +1637,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     asked.read(ev, Number.isFinite(ev.timeStamp) ? ev.timeStamp : performance.now());
     const { does } = asked, unit = wheelUnit(ev);
     const dx = Math.max(-1600, Math.min(1600, ev.deltaX * unit)), dy = Math.max(-1600, Math.min(1600, ev.deltaY * unit));
-    if (does === 'none' || screenFixed()) return;
+    if (does === 'none' || handless()) return;
     if (does === 'zoom') {
       wRemZm += asked.mouse ? wheelZoom(ev) : asked.pinched(ev, dy) ? -dy * 0.012 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
     } else {
@@ -1658,7 +1673,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (pts.size >= 2) return;
     if (!gest.read(ev)) return;
     const { dZm, dRo } = gest;
-    if ((!dZm && !dRo) || screenFixed()) return;
+    if ((!dZm && !dRo) || handless()) return;
     const t = performance.now(), s = stampOf(ev);
     if (dZm) { gest.zoomed(dZm, t, s); wRemZm += dZm; }
     if (dRo) { gest.turned(dRo, t, s); wRemRo -= dRo; }
@@ -1682,9 +1697,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // down, so the figure's front goes the other way. A key's step is a jump, and is drawn sharp.
     // Where the page has the plain Left and Right for something of its own, they turn the figure with Shift only.)
     if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !ev.shiftKey && sideKeysShift()) return;
-    if (screenFixed() && ev.key !== '0' && ev.key !== 'Home') return;
+    if (handless() && ev.key !== '0' && ev.key !== 'Home') return;
     const step = 0.09, t = performance.now();
-    if (ev.key === 'ArrowLeft') turner.turn(-step, 0, t); else if (ev.key === 'ArrowRight') turner.turn(step, 0, t); else if (ev.key === 'ArrowUp') turner.turn(0, step, t); else if (ev.key === 'ArrowDown') turner.turn(0, -step, t);
+    if (ev.key === 'ArrowLeft') turnBy(-step, 0, t); else if (ev.key === 'ArrowRight') turnBy(step, 0, t); else if (ev.key === 'ArrowUp') turnBy(0, step, t); else if (ev.key === 'ArrowDown') turnBy(0, -step, t);
+    else if (screenFixed() && ev.key !== '0' && ev.key !== 'Home') return;
     else if (ev.key === '+' || ev.key === '=') zoom = clampZoom(zoom * 1.12); else if (ev.key === '-' || ev.key === '_') zoom = clampZoom(zoom / 1.12); else if (ev.key === '0' || ev.key === 'Home') S.view = EYE0; else return;
     viewSet = true; jumps++;
     ev.preventDefault(); ev.stopPropagation(); request();
