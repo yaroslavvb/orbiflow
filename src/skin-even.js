@@ -45,6 +45,8 @@ const AT_ONCE = 8000;
 const STEADY = 0.2;
 /** A line or a row that crosses an edge nearer to its end than this share of it goes through the end: the end is moved onto it. */
 const HAIR = 0.04;
+/** A triangle has no width that is less wide than this, on the flat cell or on the figure: twice its area by the square of its longer sides. */
+const FLAT = 1e-6;
 /** Corners as near together as this on the figure (a share of its size), and as this in the pattern (the plane's own unit), are one too many. */
 const BESIDE = 0.008, BESIDE_WIDE = 0.04;
 /** The figure has the shape it had where its surface moves by less than this share of its size: under a pixel, as large as it is drawn. */
@@ -188,6 +190,13 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = []) {
   const inCell = (a, b, c, leaf) => { const z = U[3 * a + 2], x = U[3 * a] / z, y = U[3 * a + 1] / z, w = U[3 * b + 2], v = U[3 * c + 2]; return (hands.get(leaf) || 1) * ((U[3 * b] / w - x) * (U[3 * c + 1] / v - y) - (U[3 * b + 1] / w - y) * (U[3 * c] / v - x)); }, hands = new Map();
   for (let t = 0; t < T.length; t += 3) if (piece[T[t]] === piece[T[t + 1]] && piece[T[t]] === piece[T[t + 2]]) { const k = piece[T[t]]; hands.set(k, (hands.get(k) || 0) + sense * Math.sign(inCell(T[t], T[t + 1], T[t + 2], -1))); }
   for (const [k, x] of hands) hands.set(k, sense * Math.sign(x) || 1);
+  /** Has a triangle a width on the flat cell, the right way round, and one on the figure? (Three corners in a row on the fold between two pieces of the tile have none on the cell, though the map may bend them apart.) */
+  const wide = (a, b, c) => {
+    const x = U[3 * a] / U[3 * a + 2], y = U[3 * a + 1] / U[3 * a + 2], away = (v) => (U[3 * v] / U[3 * v + 2] - x) ** 2 + (U[3 * v + 1] / U[3 * v + 2] - y) ** 2;
+    if (!(inCell(a, b, c, share(a, b, c)) > FLAT * Math.max(away(b), away(c)))) return false;
+    const n = cross(vec(a, b), vec(a, c)), long = Math.max(onFigure(a, b), onFigure(a, c));
+    return dot(n, n) > (FLAT * long) ** 2;
+  };
   const vec = (a, b) => [pos[3 * b] - pos[3 * a], pos[3 * b + 1] - pos[3 * a + 1], pos[3 * b + 2] - pos[3 * a + 2]], cross = (x, y) => [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
   /** Do both points stand on one row of a collar? (`deep`: how deep each is in one, once the rows are cut) */
   let deep = null, depthOf = null;
@@ -379,7 +388,7 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = []) {
   };
   /** How steady a triangle is: its least area among the shapes over its greatest, but for what the whole sheet about it grows or shrinks by. */
   const steady = (a, b, c) => {
-    if (!(inCell(a, b, c, share(a, b, c)) > 0)) return -1;
+    if (!wide(a, b, c)) return -1;
     let least = areaIn(P, a, b, c), most = Math.abs(least);
     proofs.forEach((Q, i) => { const g = grown[i], x = (3 * areaIn(Q, a, b, c)) / (g[a] + g[b] + g[c]); least = Math.min(least, x); most = Math.max(most, Math.abs(x)); });
     return least / Math.max(1e-300, most);

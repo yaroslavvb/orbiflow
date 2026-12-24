@@ -196,10 +196,15 @@ function recut(m, change) {
 }
 /** With no twist in any cut: where the sheet's triangles are cut to, for a twist shears them. */
 const untwisted = (m) => recut(m, () => ({ tw: 0 }));
-/** Two other shapes of the surface, by the same sliders: every other Length 1.4 times as long and the rest 0.75 times, and those about; with a Twist of 0.3. The sheet's triangles are to keep their way round there too. */
+/**
+ * Four other shapes of the surface, by the same sliders, where the sheet's triangles are to keep their way round too: every other Length 1.4 times as long with a Twist of 0.3, and the rest
+ * 0.75 times with one the other way; those about; and all of them as long as they are, with a Twist of 0.3 either way.
+ */
 const others = (m) => {
-  const ids = Object.keys(m.st.cuts).filter((c) => m.st.cuts[c].vis);
-  return ids.length ? [0, 1].map((k) => { let i = k; return recut(m, (c) => (!c.vis ? {} : i++ % 2 ? { len: 0.75 * c.len, tw: (c.tw || 0) - 0.3 } : { len: 1.4 * c.len, tw: (c.tw || 0) + 0.3 })); }) : [];
+  const ids = Object.keys(m.st.cuts).filter((c) => m.st.cuts[c].vis), turned = (c, by) => (c.tw || 0) + by;
+  if (!ids.length) return [];
+  const stretched = [0, 1].map((k) => { let i = k; return recut(m, (c) => (!c.vis ? {} : i++ % 2 ? { len: 0.75 * c.len, tw: turned(c, -0.3) } : { len: 1.4 * c.len, tw: turned(c, 0.3) })); });
+  return [...stretched, ...[0.3, -0.3].map((by) => recut(m, (c) => (c.vis ? { tw: turned(c, by) } : {})))];
 };
 /**
  * The places of the sheet's points in the pattern: { mesh: { pos, norm, uv, places, tri, tile, fade, piece, cellAt }, home, sheet }; `home` carries a place of the

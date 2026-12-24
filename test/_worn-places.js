@@ -1,7 +1,7 @@
 // _worn-places.js — is a painted figure a picture of its surface? What the test of the worn places shares (worn-places.test.js) with longer sweeps by hand.
 //
 // A figure that wears its print is a mesh in space, each of whose points has a place in the pattern of the hyperbolic plane. It is the surface, once and whole, if
-//   no triangle's places run the other way round than the rest (a fold in the map);
+//   no triangle's places run the other way round than the rest (a fold in the map), and none does on the flat cell that the sheet was made of;
 //   the triangles' areas in the pattern add up to the surface's own (Gauss and Bonnet: 2π times what the orbifold's features cost), but for what is cut off a
 //     cusp and what a funnel's bell shows beyond its waist;
 //   where two edges of the mesh lie on each other in space, the motion between their places is one of the pattern's own;
@@ -123,6 +123,15 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
   const way = up >= down ? 1 : -1, area = Math.abs(up - down), over = Math.min(up, down);
   for (let t = 0; t < tri.length; t += 3) if (signs[t / 3] === -way) { const a = Math.abs(size[t / 3]); if (a > 1e-9) turned++; worst = Math.max(worst, a); }
   if (turned) say(`${turned} triangles are turned over, the largest ${worst.toExponential(1)}, ${((100 * over) / (up + down)).toFixed(3)} % of the area`);
+  // (and on the flat cell, where the edges are straight, each has a width and its piece's own way round: Unfold tells a front from a back by that)
+  const { cellAt, piece } = shape.mesh.at(1);
+  if (cellAt && piece) {
+    const C = Array.from({ length: n }, (_, i) => [cellAt[3 * i] / cellAt[3 * i + 2], cellAt[3 * i + 1] / cellAt[3 * i + 2]]), hands = new Map();
+    let flat = 0;
+    const width = (t) => { const [a, b, c] = [C[tri[t]], C[tri[t + 1]], C[tri[t + 2]]], away = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2; return ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / Math.max(1e-300, away(a, b), away(a, c), away(b, c)); };
+    for (const by of [(k, x) => hands.set(k, (hands.get(k) || 0) + Math.sign(x)), (k, x) => { if (!(x * hands.get(k) > 0) || Math.abs(x) < 1e-9) flat++; }]) for (let t = 0; t < tri.length; t += 3) { const k = piece[tri[t]]; if (piece[tri[t + 1]] === k && piece[tri[t + 2]] === k) by(k, width(t)); }
+    if (flat) say(`${flat} triangles have no width on the cell, or run the wrong way round there`);
+  }
   const expected = areaOfState(st), waists = Object.values(st.cuts).filter((c) => c.open), most = expected + (seamsMirror(st) ? 0.5 : 1) * waists.reduce((s, c) => s + c.len * Math.sinh(COLLAR), 0), cusps = st.orders.filter((o) => o === Infinity).length + (st.corners || []).filter((o) => o === Infinity).length;
   if (!(area > expected - TIP * cusps - 1e-4 * (1 + expected)) || !(area < most + 1e-4 * (1 + expected))) say(`area ${area.toFixed(5)}, and the surface has ${expected.toFixed(5)}${waists.length ? ' to ' + most.toFixed(5) : ''}`);
 
