@@ -12,7 +12,7 @@ import { createFluidGL } from '../src/fluid-gl.js';
 import { createSphereFluidGL, softSphereTentPlan, SPHERE_FLUID_MAX_TAPS } from '../src/fluid-sphere-gl.js';
 import { shutterMoments } from '../src/plan-fluid-sphere.js';
 import { deviceView } from '../src/device-profile.js';
-import { bandInnerSpan, bandOuterPairs, invO21Mul, fillFlowTapMatsH } from '../src/fluid-gl-programs.js';
+import { bandCubics, bandInnerSpan, bandOuterPairs, invO21Mul, fillFlowTapMatsH } from '../src/fluid-gl-programs.js';
 import { FLOW_FLUID_H_FS } from '../src/fluid-shaders-display.js';
 import { FLOW_MAX_TAPS } from '../src/chain-gl-shaders.js';
 import { TAP_PITCH_PX } from '../src/chain-gl-geom.js';
@@ -383,6 +383,92 @@ test('band Play combines short horizontal reads only and uses soft weights on a 
       assert.equal(fast.passes.at(-2).uTaps, fast.ft.n1);
       assert.equal(fast.passes.at(-1).uShaped, 1);
       assert.equal(fast.passes.at(-1).uBandPairs, 0);
+    } finally { restore(); }
+  }
+});
+
+/** Where a pass of the band's shutter reads the picture for the pixel `p`, moment by moment (bandPlace in the shader), in CSS px. */
+function bandPlaces(u, p, upright) {
+  const S = u.uUhp[1], [cx, cy] = u.uRect, x = (upright ? p[1] - cy : p[0] - cx) / S, y = (upright ? cx - p[0] : p[1] - cy) / S;
+  if (Math.abs(y) >= 1.5706) return null;   // (beside the strip)
+  const re = -Math.exp(x) * Math.sin(y), im = Math.exp(x) * Math.cos(y);
+  return Array.from({ length: u.uTaps }, (_, j) => {
+    const [a, b, c, d] = u.uTapsMat.slice(4 * j, 4 * j + 4), dr = c * re + d, di = c * im, nr = a * re + b;
+    const X = 0.5 * Math.log((nr * nr + a * a * im * im) / (dr * dr + di * di)) * S, Y = Math.atan2(-(nr * dr + a * im * di), im) * S;
+    return upright ? [cx - Y, cy + X] : [cx + X, cy + Y];
+  });
+}
+/** The four moments of each stretch that are placed exactly (bandOnCubics in the shader). */
+const stretches = (taps, count) => Array.from({ length: count }, (_, k) => {
+  const first = Math.floor(k * taps / count), last = Math.floor((k + 1) * taps / count) - 1 - first, i1 = Math.floor((last + 1) / 3);
+  return [0, i1, last - i1, last].map((i) => first + i);
+});
+/** All the moments on the cubics through those four; null where the way may leave the picture or bends too much, and the shader places each by itself. */
+function onCubics(places, four, [W, H]) {
+  const out = [];
+  for (const at of four) {
+    const [t0, t1, t2, t3] = at, on = [];
+    let bend = 0;
+    for (const [c, size] of [[0, W], [1, H]]) {
+      const v = at.map((j) => places[j][c]), lo = Math.min(...v), hi = Math.max(...v), room = 1 + 0.5 * (hi - lo);
+      if (lo < room || hi + room > size) return null;
+      const ab = (v[1] - v[0]) / (t1 - t0), bc = (v[2] - v[1]) / (t2 - t1), cd = (v[3] - v[2]) / (t3 - t2);
+      const abc = (bc - ab) / (t2 - t0), abcd = ((cd - bc) / (t3 - t1) - abc) / (t3 - t0);
+      bend = Math.hypot(bend, (t3 - t0) ** 3 * abcd);
+      on.push((t) => v[0] + (t - t0) * (ab + (t - t1) * (abc + (t - t2) * abcd)));
+    }
+    if (bend > 16) return null;
+    for (let t = t0; t <= t3; t++) out.push([on[0](t), on[1](t)]);
+  }
+  return out;
+}
+
+// A finger across the strip. On his iPad half the pictures of such a stroke came 31 ms apart and more (3333's Jets in the band,
+// 177 drawn and 124 lost in five seconds): fourteen, fifteen and six moments a pixel, each placed by a logarithm and an arc tangent.
+test('a stroke across the band places four moments of a stretch exactly, and the others stand where those would', () => {
+  // (the shader goes through as many stretches as a pass of 24 moments may ask for)
+  const most = Number(FLOW_FLUID_H_FS.match(/for \(int k = 0; k < (\d+); k\+\+\) \{.*\n\s*if \(k >= uBandCubics\)/)[1]);
+  for (let taps = 1; taps <= 24; taps++) for (let travel = 0; travel < 4000; travel += 40) assert.ok(bandCubics(travel, 400, taps) <= most, `${bandCubics(travel, 400, taps)} stretches of ${taps} moments`);
+  for (const device of ['phone', 'tablet', 'desktop']) {
+    const { f, draws, size: [W, H], restore } = flatEngine(device);
+    try {
+      resetFlags();
+      f.setDomain(buildFluidDomain(makeModel(parseSignature('3333'))), { preserve: false, burst: false });
+      let longest = { reads: 0, exact: 0 };
+      for (const angle of [Math.PI / 2, 0.9, -2.2]) for (const px of [3, 12, 40, 90, 160]) {
+        const M = boost(px * Math.PI / Math.min(W, H), angle), label = `${device}, ${px} px at the middle, at ${angle.toFixed(1)}`;
+        for (let i = 0; i < 2; i++) {   // (the second frame of a stroke has the soft end)
+          draws.length = 0;
+          assert.ok(f.render({ W, H, dpr: 2, chart: 'band', picToDom: { kind: 'H', M: I3, flip: false },
+            before: { kind: 'H', M, flip: false }, open: 2, exposed: 1, taps: 8, shutter: 2 }));
+        }
+        const passes = draws.filter((d) => d.u.uTapsMat).map((d) => d.u);
+        assert.equal(passes.at(-1).uBandCubics, 0, `${label}: the pass that paints the screen has a shape and an edge to keep`);
+        let reads = 0, exact = 0;
+        for (const u of passes) {
+          reads += u.uTaps;
+          exact += u.uBandCubics ? 4 * u.uBandCubics : u.uTaps;
+          if (!u.uBandCubics) continue;
+          const four = stretches(u.uTaps, u.uBandCubics);
+          assert.ok(four.every(([a, b, c, d], k) => a === (k ? four[k - 1][3] + 1 : 0) && a < b && b < c && c < d) && four.at(-1)[3] === u.uTaps - 1, `${label}: ${shown(four)}`);
+          let inside = 0, kept = 0;
+          for (let i = 0; i < 24; i++) for (let j = 0; j < 24; j++) {
+            const p = [W * (i + 0.5) / 24, H * (j + 0.5) / 24], places = bandPlaces(u, p, H > W);
+            if (!places) continue;
+            inside++;
+            const on = onCubics(places, four, [W, H]);
+            if (!on) continue;
+            kept++;
+            for (const [m, [x, y]] of on.entries()) {
+              const off = Math.hypot(x - places[m][0], y - places[m][1]);
+              assert.ok(off < 0.2, `${label}: moment ${m} of ${u.uTaps} stands ${off.toFixed(3)} px from its place at ${p.map(Math.round)}`);
+            }
+          }
+          if (px <= 90) assert.ok(kept > 0.6 * inside, `${label}: ${kept} of ${inside} places by the cubics`);
+        }
+        if (reads > longest.reads) longest = { reads, exact };
+      }
+      assert.ok(longest.reads >= 29 && longest.exact <= 0.7 * longest.reads, `${device}: ${longest.exact} exact places for the ${longest.reads} moments of the longest stroke`);
     } finally { restore(); }
   }
 });
