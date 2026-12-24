@@ -58,12 +58,12 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
 
   /** What either view asks of the page. */
   const asked = {
-    isShown: parts.layout.patternNeeded, pictureDue, requestFrame, cancelFrame,
+    isShown: () => parts.layout.patternNeeded() && !fluid.isAwaited(), pictureDue, requestFrame, cancelFrame,
     paneAnimating: () => disc.moving() || !!page.hand.glide || !!parts.play.getPlay(),
     onIdle: () => parts.meters.endStreak('pattern'),
     getModel: () => page.view.m, getBase: parts.timeColor.scrollBase, getPlan: parts.timeColor.clocksPlan, getDisc: () => disc,
     rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
-    dark: parts.theme.isDark, asSeen: (draw) => parts.loop.asSeen(draw),
+    dark: parts.theme.isDark, asSeen: (draw) => !fluid.isAwaited() && parts.loop.asSeen(draw),
   };
   let drawnAt = 0;                                                              // (when the pattern was last drawn, by the pane or by a view alone)
   /** A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it. */
@@ -155,6 +155,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   }
   let drawWasOn = null;
   function clocksSync() {
+    if (fluid.isAwaited()) return;                                              // (they stand, as they are, until the fluid that was put on has a picture: fluid-loop.js, arrive)
     const laid = usesScrollLayout(print.kind) && !!page.view.m && page.view.m.kind !== 'B', draws = laid && print.kind === 'draw';
     clocksView.setOn(laid && !draws, print.kind === 'scrolls');
     drawView.setOn(draws);

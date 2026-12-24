@@ -14,6 +14,8 @@ let inputRescueBound = false;
 function beat(t) { if (clock && t !== clockT) { clockT = t; clock(t, restedMs); restedMs = 0; } }
 function noteRest() { if (clock && !waiting.size && !looking.size) restFrom = performance.now(); }
 function endRest() { if (restFrom > 0) { restedMs += performance.now() - restFrom; restFrom = 0; } }
+/** How long no loop of the page has waited for a frame, ms; 0 while one does. */
+export const restedFor = () => (restFrom > 0 ? performance.now() - restFrom : 0);
 function hasPostTask() {
   return typeof scheduler === 'object' && scheduler !== null && typeof scheduler.postTask === 'function';
 }

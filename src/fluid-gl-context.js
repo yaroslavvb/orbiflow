@@ -4,6 +4,7 @@
 import { classifyGpu, readGlRenderer } from './governor.js';
 import { deviceView } from './device-profile.js';
 import { probeFormat, createGlBuffer } from './gl-utils.js';
+import { turnsOf } from './first-draw.js';
 import { NO_FRAME } from './fluid-gl-record.js';
 
 export function installContext(ctx) {
@@ -91,6 +92,7 @@ export function installContext(ctx) {
     ctx.resources2DReady = false;
     ctx.sparks.resetOnInit();
     forgetContext(true);
+    if (ctx.holdOff) turnsOf(gl).holdWhile(ctx.holdOff);
 
     // (the walls of a hyperbolic piece have slot 0, the splats of a batch slot 1; a step's ink has 2, fluid-gl-ink.js)
     ctx.emptyVao = gl.createVertexArray();
@@ -157,11 +159,13 @@ export function installContext(ctx) {
 
   /** Show the engine's canvas, over the page's own, or put it away. */
   function setVisible(on) {
+    const stood = ctx.active;
     ctx.activeWant = !!on;
     if (ctx.activeWant && !ensureGL()) return;
     ctx.active = ctx.activeWant;
     ctx.restartDrs();
-    canvas.style.visibility = ctx.active ? '' : 'hidden';
+    // (called up again it holds a picture of long ago: it is shown with its next one, fluid-gl-frame.js)
+    canvas.style.visibility = ctx.active && (stood || !ctx.renderCount) ? '' : 'hidden';
     if (ctx.active) ctx.setPendingDomain();
   }
 

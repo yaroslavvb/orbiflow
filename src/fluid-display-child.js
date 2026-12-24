@@ -11,9 +11,18 @@ function fadeOutChildWindow(ctx, child, domain, syncOpts) {
   return active;
 }
 
+/**
+ * A step of the window's making, beside the frames of a running picture: one program begun or linked, or a picture or two made
+ * (warmStep, fluid-zoom-runtime.js). `asked`: the picture wants the window now. (Without asyncCompile it is made at once.)
+ */
+function makeOn(ctx, z, asked) {
+  if (z && !z.isReady()) { if (ctx.asyncCompile) z.warmStep(1, asked); else z.pollReady(); }
+  return z;
+}
+
 const childColdDeferS = { ready: false, zooming: false, activeMovingTouch: false, activePlayOrPaint: false, shut: false, renderCount: 0 };
 function shouldDeferColdChild(ctx, existing, activePlayOrPaint, shut, zooming, activeMovingTouch) {
-  const ready = !!(existing && (existing.isReady() || (ctx.hasParallelCompile && existing.pollReady())));
+  const ready = !!(existing && (existing.isReady() || (!ctx.asyncCompile && existing.pollReady())));
   const s = childColdDeferS;
   s.ready = ready; s.zooming = zooming; s.activeMovingTouch = activeMovingTouch; s.activePlayOrPaint = activePlayOrPaint; s.shut = shut; s.renderCount = ctx.renderCount;
   return plan.childColdDefer(ctx.dev, s);
@@ -24,37 +33,12 @@ function startParallelBgChild(ctx, existing, ensureFn) {
   // (`existing`: whether the window is made; the plan asks no more of it)
   const s = childBackgroundCompileS;
   s.existing = !!existing; s.hasParallelCompile = ctx.hasParallelCompile;
-  if (plan.childBackgroundCompile(ctx.dev, s)) {
-    const bg = ensureFn({ staggered: true });
-    if (bg) bg.pollReady();
-  }
+  if (plan.childBackgroundCompile(ctx.dev, s)) makeOn(ctx, ensureFn(), true);
+  else if (ctx.hasParallelCompile) makeOn(ctx, existing, true);
 }
 
-// The larger batch shortens the wait for the first globe or projected
-// Euclidean zoom on tablets. It cost a six-program burst on the first
-// frame of a hyperbolic surface switched into during Play.
-function childWarmBudget(ctx) {
-  return ctx.hasParallelCompile && !ctx.dev.isPhone && ctx.currentDomain.kind !== 'H' ? 6 : 1;
-}
-
-const childStaggeredBuildS = { hasParallelCompile: false };
-const childWarmPollS = { hasParallelCompile: false };
-function ensureAndWarmChild(ctx, existing, ensureFn) {
-  childStaggeredBuildS.hasParallelCompile = ctx.hasParallelCompile;
-  const z = existing || ensureFn({ staggered: plan.childStaggeredBuild(ctx.dev, childStaggeredBuildS) });
-  if (z && !z.isReady()) {
-    childWarmPollS.hasParallelCompile = ctx.hasParallelCompile;
-    if (plan.childWarmPoll(ctx.dev, childWarmPollS)) z.pollReady();
-    else z.warmStep(childWarmBudget(ctx));
-  }
-  return z;
-}
-
-function syncReadyChildWindow(ctx, z, domain, opts, shut, activePlayOrPaint, activeMovingTouch) {
+function syncReadyChildWindow(ctx, z, domain, opts) {
   if (!z || !z.isReady()) return false;
-  if (ctx.renderCount >= 6 && (!shut || activePlayOrPaint) && (!activeMovingTouch || activePlayOrPaint) && typeof z.isSplatReady === 'function' && !z.isSplatReady()) {
-    z.warmStep(1);
-  }
   const on = z.syncWindow(domain, opts);
   const tr = typeof z.didTransition === 'function' ? z.didTransition() : null;
   if (tr) ctx.pendingTransitions.push(tr);
@@ -77,30 +61,14 @@ function dropDisabledChild(ctx, existing, lowTier, tierR) {
 }
 
 const childIdleWarmCadenceS = { renderCount: 0, hasParallelCompile: false, zooming: false, allowShut: false, activeMovingTouch: false };
-const idleWarmPollS = { hasParallelCompile: false };
-function warmIdleChild(ctx, existing, ensureFn, canWarm, allowShut, zooming, activeMovingTouch, stagger) {
+function warmIdleChild(ctx, existing, ensureFn, canWarm, allowShut, zooming, activeMovingTouch) {
   if (!canWarm) return;
-  const { hasParallelCompile, renderCount } = ctx;
   const s = childIdleWarmCadenceS;
-  s.renderCount = renderCount; s.hasParallelCompile = hasParallelCompile; s.zooming = zooming; s.allowShut = allowShut; s.activeMovingTouch = activeMovingTouch;
-  if (plan.childIdleWarmCadence(ctx.dev, s)) {
-    const z = existing || ensureFn({ staggered: stagger });
-    if (z && (!z.isReady() || (typeof z.isSplatReady === 'function' && !z.isSplatReady()))) {
-      idleWarmPollS.hasParallelCompile = hasParallelCompile;
-      if (plan.idleWarmPoll(ctx.dev, idleWarmPollS)) z.pollReady();
-      else z.warmStep(childWarmBudget(ctx));
-    }
-  }
+  s.renderCount = ctx.renderCount; s.hasParallelCompile = ctx.hasParallelCompile; s.zooming = zooming; s.allowShut = allowShut; s.activeMovingTouch = activeMovingTouch;
+  if (plan.childIdleWarmCadence(ctx.dev, s)) makeOn(ctx, existing || ensureFn(), false);
 }
 
-const idleStaggeredBuildS = { hasParallelCompile: false };
-/** stepChildLifecycle's idleStagger where a caller gives none (its default, asked then and only then). */
-function idleStaggerOf(ctx) {
-  idleStaggeredBuildS.hasParallelCompile = ctx.hasParallelCompile;
-  return plan.idleStaggeredBuild(ctx.dev, idleStaggeredBuildS);
-}
-
-export function stepChildLifecycle(ctx, frame, viewKey, existing, ensureFn, wantActive, flagOn, lowTier, tierR, activePlayOrPaint, shut, zooming, activeMovingTouch, needChild = true, allowShutIdle = !shut || activePlayOrPaint, idleStagger = idleStaggerOf(ctx)) {
+export function stepChildLifecycle(ctx, frame, viewKey, existing, ensureFn, wantActive, flagOn, lowTier, tierR, activePlayOrPaint, shut, zooming, activeMovingTouch, needChild = true, allowShutIdle = !shut || activePlayOrPaint) {
   // A frozen field has no solver steps to replenish the detail lost on
   // each grid shift. Read the original window, or the parent on a cold load.
   if (frame.args?.paused) {
@@ -114,7 +82,7 @@ export function stepChildLifecycle(ctx, frame, viewKey, existing, ensureFn, want
       ctx[viewKey] = null;
       return 'deferred';
     }
-    return needChild ? ensureAndWarmChild(ctx, existing, ensureFn) : null;
+    return needChild ? makeOn(ctx, existing || ensureFn(), true) : null;
   }
   let fadeChild = null;
   if (existing && existing.isActive()) {
@@ -123,7 +91,7 @@ export function stepChildLifecycle(ctx, frame, viewKey, existing, ensureFn, want
   } else {
     ctx[viewKey] = null;
   }
-  warmIdleChild(ctx, existing, ensureFn, !lowTier && flagOn && needChild, allowShutIdle, zooming, activeMovingTouch, idleStagger);
+  warmIdleChild(ctx, existing, ensureFn, !lowTier && flagOn && needChild, allowShutIdle, zooming, activeMovingTouch);
   return fadeChild ? 'fade' : null;
 }
 
@@ -151,7 +119,7 @@ export function showTurnFilm(ctx, child, childOn) {
   ctx.setPassState();
 }
 
-export function applyChildStep(ctx, viewKey, existing, step, domain, viewState, syncOpts, shut, activePlayOrPaint, activeMovingTouch) {
+export function applyChildStep(ctx, viewKey, existing, step, domain, viewState, syncOpts) {
   if (step === 'fade') {
     ctx[viewKey] = { ...viewState, forceFadeOut: true, synced: true };
     return fadeOutChildWindow(ctx, existing, domain, { ...syncOpts, forceFadeOut: true });
@@ -165,7 +133,7 @@ export function applyChildStep(ctx, viewKey, existing, step, domain, viewState, 
   }
   if (step.isReady()) {
     ctx[viewKey].synced = true;
-    return syncReadyChildWindow(ctx, step, domain, syncOpts, shut, activePlayOrPaint, activeMovingTouch);
+    return syncReadyChildWindow(ctx, step, domain, syncOpts);
   }
   return false;
 }

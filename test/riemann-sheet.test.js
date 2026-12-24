@@ -383,14 +383,16 @@ test('the sheet follows a turn or zoom over a stationary plane and leaves mixed 
   assert.ok(src.includes('const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {'), 'the one pass: its head, then its main');
   assert.ok(src.includes('const E_RIEM_SHEET_HEAD = E_CHART_SHUT_HEAD + `'), 'the sheet\'s four on the same head');
   for (const fs of ['E_RIEM_SHEET_FS = E_RIEM_SHEET_HEAD + `', 'E_RIEM_READ_FS = E_RIEM_SHEET_HEAD + `', 'E_RIEM_SPAN_FS = E_RIEM_SHEET_HEAD + E_RIEM_SPAN_GLSL + `', 'E_RIEM_SUM_FS = E_RIEM_SHEET_HEAD + E_RIEM_SPAN_GLSL + `']) assert.ok(src.includes('const ' + fs), fs);
-  assert.ok(src.includes("[['bake', E_RIEM_SHEET_FS], ['read', E_RIEM_READ_FS], ['span', E_RIEM_SPAN_FS], ['sum', E_RIEM_SUM_FS]]"), 'and handed over together');
+  // (Wed 23 Dec 2026: from the engine's one list of programs, where each is drawn with before a picture needs it, and no more by
+  //  a list of its own; and the sheets are made one in a frame, the card asked for them in the next)
+  assert.ok(src.includes('bake && read && span && sum ? { bake, read, span, sum, fbo: null, fbo2: null, whole: false,'), 'and handed over together');
   assert.ok(src.includes('planeStood(Vi, before.Vi)'), 'the plane stood');
-  assert.ok(src.includes("const sheetOn = euclidChartId === RIEMANN_ID && !frame.overlay && flag('fluid.riemannSheet');") && src.includes('const sheetP = shutChartP && sheetOn ? ensureRiemannSheetP(gl, displayEP) : null;'), 'Riemann\'s sphere alone, and only with its flag on');
+  assert.ok(src.includes("const sheetOn = euclidChartId === RIEMANN_ID && !frame.overlay && flag('fluid.riemannSheet');") && src.includes('const sheetP = has && sheetOn ? ensureRiemannSheetP(ctx) : null;'), 'Riemann\'s sphere alone, and only with its flag on');
   assert.ok(src.includes('sheetShutterTaps(cReachPx, chartTravelPx, nTaps, cTaps, sheetShutterTapsOut)'), 'its count is set beside the one pass\'s for the frame');
-  assert.ok(src.includes('if (warm && sheetP) sheetP.drawn = true;') && src.includes('if (item.noW === needW && item.noH === needH) return null;'), 'a picture no sheet can be made for is not asked again at every frame');
+  assert.ok(src.includes('releaseRiemannSheetFbos(gl, item); item.noW = needW; item.noH = needH; }') && src.includes('if (item.noW === needW && item.noH === needH) return null;'), 'a picture no sheet can be made for is not asked again at every frame');
   assert.ok(src.includes('const stepAngle = (radial || th) * (two ? fbOpenE / (sN * sN1) : openAll / sTaps);') && src.includes('const whole = two ? stepAngle * sN1 * (sNodes + 1) : (radial || th) * openAll;'), 'a moment\'s turn: by the step in two passes, by the whole exposure in one');
-  assert.ok(src.includes('(!radial || th < 1e-8) && Math.abs(whole) <= SHEET_MAX_TURN && rCss * kx >= SHEET_MIN_RADIUS_PX') && src.includes('canSheet ? ensureRiemannSheetFbo(ctx, sheetP, wPx, hPx, warm) : null'), 'a turn the sheet is used for, of a sphere that is not a speck');
-  assert.ok(src.includes('if (have && item.fbo2 && have.w >= needW && have.h >= needH && !(atRest && have.w * have.h > 1.5 * needW * needH)) return have;'), 'sheets large enough are kept, and only a frame at rest makes smaller ones');
+  assert.ok(src.includes('(!radial || th < 1e-8) && Math.abs(whole) <= SHEET_MAX_TURN && rCss * kx >= SHEET_MIN_RADIUS_PX') && src.includes('canSheet ? ensureRiemannSheetFbo(ctx, sheetP, wPx, hPx, S.shutOutFbo, false) : null'), 'a turn the sheet is used for, of a sphere that is not a speck');
+  assert.ok(src.includes('const fits = have && have.w >= needW && have.h >= needH && !(atRest && have.w * have.h > 1.5 * needW * needH);') && src.includes('if (fits && item.whole) return have;'), 'sheets large enough are kept, and only a frame at rest makes smaller ones');
   assert.ok(src.includes('sheetReach(axis, whole, rCss * kx, rCss * ky, sheetReachOut)') && src.includes('sheetReach(axis, halfSpan, rCss * kx, rCss * ky, sheetGrowOut)')
     && src.includes('sheetLayout(wPx, hPx, Ge.cx * kx, (H - Ge.cy) * ky, rCss * kx, rCss * ky, reach, grow, sheet.w, sheet.h, sheetLayoutOut)'), 'the frame paints what it reaches, by side');
   assert.ok(src.includes('drawBox(L.x0, L.y0, L.w, L.h)') && src.includes('drawBox(L.ax0, L.ay0, L.aw, L.ah)') && src.includes('gl.uniform2f(u.uSheetOff, L.ox, L.oy)'), 'those boxes, where the frame laid the picture');
@@ -399,7 +401,7 @@ test('the sheet follows a turn or zoom over a stationary plane and leaves mixed 
   assert.ok(src.includes('if (s.z >= uSheetZMin && uv.x >= uSheetBox.x && uv.y >= uSheetBox.y && uv.x <= uSheetBox.z && uv.y <= uSheetBox.w) {') && src.includes('return sheetLight(s, zPix);'), 'a moment the sheet does not hold is painted where it is asked for');
   assert.ok(src.includes('o = sheetStored(sheetLight(pSheet, pSheet.z));'), 'by the function the sheet is painted with');
   assert.ok(src.includes('if (pj.z >= uSheetZMin && uv.x >= uSpanBox.x && uv.y >= uSpanBox.y && uv.x <= uSpanBox.z && uv.y <= uSpanBox.w) {') && src.includes('d = sheetSpan(pj, pScreen.z);')
-    && src.includes('d = sheetSpanFew(pj, pScreen.z, fract(tapPhase() + 0.5 * float(j & 1)));') && src.includes('gl.uniform1i(mu.uSpanFew, warm ? 2 : sFew)')
+    && src.includes('d = sheetSpanFew(pj, pScreen.z, fract(tapPhase() + 0.5 * float(j & 1)));') && src.includes('gl.uniform1i(mu.uSpanFew, sFew)')
     && src.includes('float x = (float(i) + ph) * apart - n1;') && src.includes('float wI = 1.0 - abs(x) / n1;') && src.includes('apart = 2.0 * n1 / float(k);'), 'and a short exposure the second sheet does not hold is laid by the second pass, whole or by a few of its moments');
   // the two shaders' weights are the module's: a tent over two strides, and a step's worth of ones over the soft end
   assert.ok(src.includes('float wI = float(n1 - abs(i - (n1 - 1)));') && src.includes('vec3 q = turnBy(mid, -float(n1 - 1) * uSheetStepAngle);') && src.includes('if (i >= 2 * n1 - 1) break;'));
@@ -408,8 +410,8 @@ test('the sheet follows a turn or zoom over a stationary plane and leaves mixed 
   assert.ok(src.includes('for (int j = 1; j < 32; j++) {') && src.includes('int nodes = clamp(uTaps, 1, 31);') && src.includes('for (int i = 0; i < 31; i++) {') && src.includes('int n1 = clamp(uSpanN, 1, 16);'), 'the loops take the plan\'s most');
   assert.equal(SHEET_STRIDE_MAX, 16);
   assert.equal(SHEET_NODES_MAX, 31);
-  assert.ok(src.includes('if (!sheetOn) releaseRiemannSheet(gl, displayEP);'), 'another chart gives the sheets back');
+  assert.ok(src.includes('if (!sheetOn) releaseRiemannSheet(ctx);'), 'another chart gives the sheets back');
   assert.ok(src.includes('for (int j = 0; j < 96; j++)') && src.includes('int taps = clamp(uTaps, 1, 96);'), 'the reader of one pass takes the plan\'s 96');
   assert.ok(src.includes('effective: sN * sN1, passes: 2') && src.includes('steps: 1 + sSoft') && src.includes('reads: 2 * sN1 - 1 + sNodes'), 'the meter is told the moments of one step and the rule\'s length; the frame says what a pixel of it reads');
-  assert.ok(/if \(!sheetDrew && !\(warm && shutChartP\.drawn\)\) \{\s+bindShut\(shutChartP, cTaps, openAll, cSoft, cNoJit\);/.test(src), 'the one pass has every other frame, and its own first draw at rest once');
+  assert.ok(/if \(!sheetDrew\) \{\s+bindShut\(shutChartP, cTaps, openAll, cSoft, cNoJit\);/.test(src), 'the one pass has every other frame');
 });

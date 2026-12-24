@@ -257,14 +257,15 @@ void main() {
 }`;
 
 /**
- * The programs of the film run backwards, by name, for the engine, which has the card make them in its idle time
- * (fluid-gl-compile.js, LAZY_WARM_LIST). The table of the partner on the hyperbolic plane is the hand's own
- * (HOLD_PROGRAMS.table).
+ * The programs of the film run backwards, by name, each with what it draws into (fluid-gl-warm.js), for the engine, which
+ * has the card make them with those of the piece that turns time round, or in its idle time (fluid-gl-compile.js,
+ * LAZY_WARM_LIST). The table of the partner on the hyperbolic plane is the hand's own (HOLD_PROGRAMS.table).
  */
+const program = (fs, into) => Object.freeze([QUAD_VS, fs, Object.freeze({ into })]);
 export const TURN_PROGRAMS = Object.freeze({
-  mask: Object.freeze([QUAD_VS, TURN_MASK_FS, false]),
-  shot: Object.freeze([QUAD_VS, TURN_SHOT_FS, false]),
-  vel: Object.freeze([QUAD_VS, TURN_VEL_FS, false]),
-  layer: Object.freeze([QUAD_VS, TURN_LAYER_FS, false]),
-  show: Object.freeze([QUAD_VS, TURN_SHOW_FS, false]),
+  mask: program(TURN_MASK_FS, 'mask'),
+  shot: program(TURN_SHOT_FS, 'shown vel'),
+  vel: program(TURN_VEL_FS, 'vel'),
+  layer: program(TURN_LAYER_FS, 'dye'),
+  show: program(TURN_SHOW_FS, 'dye'),
 });

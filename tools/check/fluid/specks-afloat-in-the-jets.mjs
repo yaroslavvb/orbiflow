@@ -208,8 +208,9 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
   const e1 = await sweep(O, 0, 0.02), e2 = await sweep(O, 1, 0.04);
   ok(e1.places && e1.relaid === 0 && e1.counted >= 0.9 * e1.moves * 5 && e1.most < 0.02 && e2.relaid === 0 && e2.most < 0.02, 'and its two sliders reshape the lattice with the specks at their places on it: the Length over its whole way and back, then the Twist, the flow stilled', `(Length in ${e1.moves} moves: the farthest ${e1.most.toFixed(4)}, ${e1.relaid} laid again; Twist in ${e2.moves}: ${e2.most.toFixed(4)}, ${e2.relaid} laid again)`);
   let bad = '', list = '';
+  // (the level held: at the lowest, where a slow card goes, there are none)
   for (const [sig, lo, hi, places] of [['23i', 5.1, 5.4, 6], ['*632', 0.35, 1, 1], ['22i', 10, 48, 0], ['5•', 10, 48, 0], ['oo', 48, 48, 48]]) {
-    await go(O, `k=${sig}&print=jets`);
+    await go(O, `k=${sig}&print=jets&tier=0`);
     await run(O, 480);
     const f = await facts(O);
     list += ` ${sig}: ${f.n.toFixed(2)} asked, ${f.places} places, ${f.come} come, radius ${f.look.size.toFixed(4)};`;

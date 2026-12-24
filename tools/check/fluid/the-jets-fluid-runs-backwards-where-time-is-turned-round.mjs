@@ -19,7 +19,8 @@ import { turnLaw } from '../helpers/turn-law.mjs';
 // the two kinds where only the sources follow yet, a sphere and a frieze, as the control of the measure. The print
 // stopped (the law, stepped by the check) and running (the bar). What ends a film or begins one: a slider, another
 // assignment, another print. A zoom's window, flat and hyperbolic. His laptop's size, his phone's and his iPad's.
-const T_OPEN = 60000;
+// (on a card of software the first picture alone takes seconds, and the solve begins behind it)
+const T_OPEN = 90000;
 // (what the film may hold of the card's memory, with its marks and tables: where a mouse is, and under a finger)
 const ROOM = 160e6, ROOM_TOUCH = 72e6;
 const film = (pg) => pg.evaluate(() => {

@@ -49,22 +49,11 @@ const cellOf = (more = () => ({})) => (dev, s) => ({ ...freeOf(dev, s), ctx: ctx
 
 /** The stand-ins of a lever whose lines make or warm a window, set a uniform or call a helper. */
 const STAND_INS = {
-  // the window is made: ensureFn hands back the option it is given
-  childStaggeredBuild: () => ({ existing: null, ensureFn: (opts) => opts.staggered }),
-  // the window is advanced: z records whether it was polled
-  childWarmPoll: () => pollingWindow(),
-  idleWarmPoll: () => pollingWindow(),
   // the sphere has a warmStep (the line's last term is the engine's)
   warmAfterFrames: () => ({ sg: { warmStep() {} } }),
   // the sphere's window: there or not, and what its isActive() answers
   sphereParentUnderChild: (dev, s) => ({ sphereZoomGL: s.sphereZoomGL ? { isActive: () => s.sphereZoomActive } : null }),
 };
-
-/** A window that records whether pollReady was called, and `polled` that tells. */
-function pollingWindow() {
-  let polled = false;
-  return { z: { pollReady: () => { polled = true; } }, polled: () => polled };
-}
 
 proveLevers(test, {
   plan,
@@ -85,6 +74,14 @@ proveLevers(test, {
   }, flowShortPasses(cell) {
     const { tabletUhpFlow, shortPasses } = legacy.flowShortPasses(cell);
     return { tabletUhpFlow, shortPasses };
+  }, childIdleWarmCadence(cell) {
+    // (Wed 23 Dec 2026: where the card does not say when a program is linked, no window is made ahead of need, for the picture
+    //  stood for 0.7 to 2.6 s while one was, in a visitor's first seconds. The old lines waited for the sixth frame, and made it)
+    return cell.hasParallelCompile && legacy.childIdleWarmCadence(cell);
+  }, euclidChildEnter(cell) {
+    // (the same day, for the same: there Riemann's sphere opens none at zoom 1)
+    const { euclidChartId, hasParallelCompile, zoom } = cell, old = legacy.euclidChildEnter(cell);
+    return { ...old, wantChildE: old.wantChildE && (euclidChartId !== 2 || hasParallelCompile || zoom > 1.25) };
   } },
   planFile: new URL('../src/plan-fluid-render.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid-render.mjs', import.meta.url),

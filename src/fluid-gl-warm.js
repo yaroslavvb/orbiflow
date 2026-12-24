@@ -1,147 +1,51 @@
-// fluid-gl-warm.js — the first draw of the engine's display programs, done ahead of the first frame that needs it.
+// fluid-gl-warm.js — what each of the engine's programs draws into, and the first draws that come of it (first-draw.js): so that
+// each program has been drawn with, once in each of its ways, before a frame needs it.
+//
+// The ways stand beside a program's sources, by the names below: `into: 'shutter shown'` (fluid-gl-compile.js, SPECS; the hand's,
+// the film's, the sparks', the bloom's and the zoom windows' beside their own). A program with a new target has its name written there.
 
-import { setPlainCopy } from './fluid-gl-fold.js';
+import { drawFirst } from './first-draw.js';
+import { bindInkBlock } from './fluid-gl-ink.js';
 
-/** One exposure, of no motion, for a shutter's program. */
-function stillTap(gl, loc, buf) {
-  buf[0] = 1; buf[1] = 0; buf[2] = 0; buf[3] = 0;
-  if (loc != null) gl.uniform4fv(loc, buf);
-}
+const bytes = (gl, internal = gl.RGBA8) => ({ internal, format: gl.RGBA, type: gl.UNSIGNED_BYTE });
+const OVER = ['ONE', 'ONE_MINUS_SRC_ALPHA'];
 
-/** Draw into the scene the bloom reads, where there is one, and into the canvas: each has a pipeline of its own. */
-function drawToSceneAndCanvas(ctx, setLast) {
-  const { gl } = ctx, scene = ctx.peekBloomSceneFbo;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, scene ? scene.fbo : null);
-  setLast();
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  if (scene) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-}
-
-/** A frame of two pixels by a display program, into the shutter's sharp picture; `own`: what this program asks besides. */
-function drawTinyFrame(ctx, { prog, u }, own) {
-  const { gl } = ctx;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, ctx.shutSharpFbo.fbo);
-  gl.viewport(0, 0, 2, 2);
-  gl.useProgram(prog);
-  if (u.uDye != null) gl.uniform1i(u.uDye, ctx.dyeFbo.read.attach(0));
-  if (u.uDyeRes != null) gl.uniform1i(u.uDyeRes, ctx.DYE_RES || 512);
-  if (u.uSize != null) gl.uniform2f(u.uSize, 2, 2);
-  if (u.uCenter != null) gl.uniform2f(u.uCenter, 1, 1);
-  for (const name of Object.keys(own)) if (u[name] != null) gl.uniform1f(u[name], own[name]);
-  if (u.uInvPxScale != null) gl.uniform2f(u.uInvPxScale, 1, 1);
-  if (u.uDstLinear != null) gl.uniform1f(u.uDstLinear, ctx.shutTmpSrgb ? 1 : 0);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-}
-
-const WARMERS = {
-  remapP(ctx, p) {
-    const { gl, dyeTmpFbo, dyeFbo } = ctx;
-    if (!dyeTmpFbo || !dyeFbo) return;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, dyeTmpFbo.fbo);
-    gl.viewport(0, 0, 2, 2);
-    setPlainCopy(gl, p, false, 2, dyeFbo.read);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  },
-
-  displayHFastP(ctx, p) {
-    const { gl } = ctx;
-    if (!ctx.dyeFbo || !ctx.shutSharpFbo) return;
-    drawTinyFrame(ctx, p, { uRpx: 2, uDpr: 1 });
-    // Fast motion draws into sRGB. At the tail of a gesture the same
-    // program draws directly into RGBA8, a separate Metal pipeline.
-    if (ctx.shutTmpSrgb) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, ctx.peekBloomSceneFbo?.fbo ?? null);
-      if (p.u.uDstLinear != null) gl.uniform1f(p.u.uDstLinear, 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
-  },
-
-  flowFluidHP(ctx, { prog, u }) {
-    const { gl, shutSharpFbo, shutTmpFbo, shutTmpSrgb } = ctx;
-    if (!shutSharpFbo || !shutTmpFbo) return;
-    gl.useProgram(prog);
-    gl.uniform1i(u.uMeshMode, 0); // Warm the whole target even after a disc draw.
-    gl.viewport(0, 0, 2, 2);
-    gl.uniform1i(u.uChart, 0);
-    gl.uniform4f(u.uRect, 1, 1, 1, 0);
-    gl.uniform4f(u.uUhp, 1, 1, 1, 0);
-    gl.uniform2f(u.uCssSize, 2, 2);
-    gl.uniform2f(u.uDstInv, 0.5, 0.5);
-    if (u.uSrcScale != null) gl.uniform2f(u.uSrcScale, 1, 1);
-    gl.uniform1f(u.uDpr, 1);
-    gl.uniform1f(u.uSrcFlipY, 0);
-    gl.uniform1f(u.uSrcLinear, shutTmpSrgb ? 1 : 0);
-    gl.uniform1f(u.uDstLinear, shutTmpSrgb ? 1 : 0);
-    gl.uniform1f(u.uApplyRim, 0);
-    gl.uniform1i(u.uTaps, 1);
-    stillTap(gl, u.uTapsMat, ctx.flowTapsBuf);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, shutTmpFbo.fbo);
-    gl.uniform1i(u.uSrc, shutSharpFbo.attach(0));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    drawToSceneAndCanvas(ctx, () => {
-      gl.uniform1i(u.uSrc, shutTmpFbo.attach(0));
-      gl.uniform1f(u.uDstLinear, 0);
-      gl.uniform1f(u.uApplyRim, 1);
-    });
-  },
-
-  displayEP(ctx, p) {
-    if (ctx.dyeFbo) drawTinyFrame(ctx, p, { uScaleE: 1 });
-  },
-
-  flowPlaneFastP(ctx, { prog, u }) {
-    const { gl, shutSharpFbo, shutTmpFbo, shutTmpSrgb } = ctx;
-    gl.useProgram(prog);
-    gl.viewport(0, 0, 2, 2);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, shutTmpFbo.fbo);
-    gl.uniform1i(u.uSrc, shutSharpFbo.attach(0));
-    if (u.uCssSize != null) gl.uniform2f(u.uCssSize, 2, 2);
-    if (u.uDstInv != null) gl.uniform2f(u.uDstInv, 0.5, 0.5);
-    if (u.uRect != null) gl.uniform4f(u.uRect, 1, 1, 1, 0);
-    if (u.uTaps != null) gl.uniform1i(u.uTaps, 1);
-    if (u.uPureTrans != null) gl.uniform1i(u.uPureTrans, 1);
-    if (u.uSrcLinear != null) gl.uniform1f(u.uSrcLinear, shutTmpSrgb ? 1 : 0);
-    if (u.uDstLinear != null) gl.uniform1f(u.uDstLinear, shutTmpSrgb ? 1 : 0);
-    stillTap(gl, u.uTapsMat, ctx.flowTapsBuf);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    drawToSceneAndCanvas(ctx, () => {
-      gl.uniform1i(u.uSrc, shutTmpFbo.attach(0));
-      if (u.uDstLinear != null) gl.uniform1f(u.uDstLinear, 0);
-    });
-  },
+const WAYS = {
+  // the fluid's own fields, and the tables that a step reads them by
+  vel: ({ velFmt }) => ({ into: velFmt }),
+  dye: ({ dyeFmt }) => ({ into: dyeFmt }),
+  scalar: ({ scalarFmt }) => ({ into: scalarFmt }),
+  table: ({ lutFmt }) => ({ into: lutFmt }),
+  // (a step's ink is laid over the ink there is, and its program reads a block that is there from the first ink on)
+  ink: (ctx) => ({ into: ctx.dyeFmt, blend: OVER, before(made) { ctx.ink.seat(); bindInkBlock(ctx.gl, made); } }),
+  // the sparks' layer, faded and drawn in
+  fade: ({ dyeFmt }) => ({ into: dyeFmt, blend: ['ZERO', 'CONSTANT_COLOR'] }),
+  points: ({ gl, dyeFmt }) => ({ into: dyeFmt, blend: ['ONE', 'ONE'], max: gl.MAX !== undefined, points: true }),
+  // the places kept for a picture that stands; and with the cusps' beside them, on a piece that has any and while they are shown
+  uv: ({ displayUvFmt }) => ({ into: displayUvFmt || undefined }),
+  uvCusps: ({ displayUvCuspFmt }, piece) => ({ into: (piece?.cusps?.length && displayUvCuspFmt) || undefined }),
+  partner: ({ displayUvFmt, lutFmt }) => ({ into: displayUvFmt || lutFmt }),
+  mask: ({ gl }) => ({ into: { internal: gl.RG8, format: gl.RG, type: gl.UNSIGNED_BYTE } }),
+  // a sharp picture and its first pass, under the shutter; and the picture that is shown, in the bloom's scene or on the canvas
+  shutter: ({ gl, srgbFboCap }) => ({ into: bytes(gl, srgbFboCap ? gl.SRGB8_ALPHA8 : gl.RGBA8) }),
+  shown: ({ gl }) => ({ into: bytes(gl) }),
+  tent: ({ gl }) => ({ into: bytes(gl), blend: ['CONSTANT_COLOR', 'CONSTANT_COLOR'] }),
+  // the ball's window of finer ink, laid over the ball
+  over: ({ gl }) => ({ into: bytes(gl), blend: OVER }),
+  // (WebKit keeps the canvas in another order of bytes. Nothing is drawn on it once it holds a picture)
+  canvas: ({ gl, renderCount }) => ({ into: renderCount ? bytes(gl) : null }),
 };
-/** The programs that are drawn with once, ahead. */
-export const WARM_DRAWN = Object.keys(WARMERS);
-const OF_KIND = { H: ['displayHFastP', 'flowFluidHP'], E: ['displayEP', 'flowPlaneFastP'] };
 
-/** Draw once with a program, by its key, or with those that a kind of piece ('H', 'E') is shown with, as far as they are there. */
-export function warmProgramPso(ctx, key) {
-  const { gl } = ctx;
-  // Warm up Apple Metal / ANGLE PSOs for FLOW_FLUID_H_FS, DISPLAY_H_FAST_FS, DISPLAY_E_FS, FLOW_PLANE_FAST_FS,
-  // and REMAP_FS with scissored 2x2 dummy draws so Safari/iPad never blocks compiling a Metal PSO on first scroll/spin.
-  // Before layout H has a minimum-size pair. Reuse it until the canvas has a real size.
-  try {
-    if (ctx.lastCanvasW >= 64 && ctx.lastCanvasH >= 64) {
-      if (!ctx.ensureShutFbos(ctx.lastCanvasW, ctx.lastCanvasH)) return;
-    }
-    ctx.setPassState();
-    gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(0, 0, 1, 1);
-    for (const name of OF_KIND[key] || [key]) if (ctx.programs[name]) WARMERS[name](ctx, ctx.programs[name]);
-    gl.disable(gl.SCISSOR_TEST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindVertexArray(null);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    ctx.setVp(0, 0);
-  } catch {
-    try { gl.disable(gl.SCISSOR_TEST); } catch { /* ignore */ }
+/**
+ * The first draws of a batch of programs, for compileBatchAsync (its `firstDraws`). specs: what the batch was begun with. piece:
+ * the piece of surface they are for. running: a picture moves meanwhile (first-draw.js, turnsOf). ways: 'into', or 'moved'.
+ */
+export const firstDrawsOf = (ctx, specs, { piece = null, running = false, ways = 'into' } = {}) => (idx, made) => {
+  const [vs, fs, opts] = specs[idx], out = [];
+  for (const name of opts?.[ways] ? opts[ways].split(' ') : []) {
+    const way = WAYS[name](ctx, piece);
+    if (way.into === undefined) continue;
+    out.push({ weight: vs.length + fs.length, running, draw() { way.before?.(made); drawFirst(ctx.gl, ctx.emptyVao, made, way); } });
   }
-}
-
-export function warmInitial2DPso(ctx, kindHint) {
-  warmProgramPso(ctx, kindHint === 'E' ? 'E' : 'H');
-}
+  return out;
+};

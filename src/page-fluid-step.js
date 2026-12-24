@@ -58,7 +58,7 @@ export function createPageFluidStep({
       } else {
         fluid.stepAndRender(ctx.dtSec, ctx.pace, stepOpts);
       }
-      noteStepped();
+      if (!fluid.isAwaited?.()) noteStepped();
     } else if (fluid.isOverlayActive?.() && shown2()) {
       const stepOpts = stepOptsOf(paintingOverlay);
       fluid.stepAndRender(ctx.dtSec, ctx.pace, stepOpts);

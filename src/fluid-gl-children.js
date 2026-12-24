@@ -9,6 +9,7 @@ import { createFluidHypZoomGL } from './fluid-hyp-zoom-gl.js';
 import { createFluidSphereZoomGL } from './fluid-sphere-zoom-gl.js';
 import { createFluidBloomPass } from './fluid-bloom-gl.js';
 import { createFluidShockPass } from './fluid-shock-gl.js';
+import { firstDrawsOf } from './fluid-gl-warm.js';
 
 export function installChildren(ctx) {
   const gone = () => !ctx.gl || !ctx.ready || ctx.lost;
@@ -17,11 +18,16 @@ export function installChildren(ctx) {
   const texturesTo = (most) => (ctx.glMaxTextureSize >= 256 && ctx.glMaxTextureSize < most ? ctx.glMaxTextureSize : most);
 
   // (a zoom window is handed its view of the device, `dev`: the hyperbolic one the GL context's, with the card's class, and
-  // the others devHead, the detector's two flags and no class. None of their levers reads the touch flag)
-  const makeWindow = (factory, dyeRes, staggered, extraOpts, dev) => attempt(() => {
+  // the others devHead, the detector's two flags and no class. None of their levers reads the touch flag. In the page it is made
+  // beside the frames, a step a frame, by whoever asks: fluid-display-child.js)
+  const besideFrames = {
+    staggered: true, mayBegin: () => ctx.mayBegin(), firstDraws: (spec, made) => firstDrawsOf(ctx, [spec], { running: true })(0, made),
+  };
+  const makeWindow = (factory, dyeRes, extraOpts, dev) => attempt(() => {
     const z = factory(ctx.gl, {
       dev, dyeRes, velFmt: ctx.velFmt, dyeFmt: ctx.dyeFmt, scalarFmt: ctx.scalarFmt,
-      emptyVao: ctx.emptyVao, staggered, perf: ctx.perfHooks,
+      emptyVao: ctx.emptyVao, perf: ctx.perfHooks, multiscale: ctx.multiscale,
+      ...(ctx.asyncCompile ? besideFrames : null),
       ...(extraOpts || null),
     });
     if (z && typeof z.setTuning === 'function') z.setTuning({ velFade: ctx.velFade, dyeFade: ctx.dyeFade, curl: ctx.curlStrength, viscosity: ctx.viscosity, seep: ctx.seepRate, seepCap: ctx.seepCap, multiscale: ctx.multiscale });
@@ -32,14 +38,14 @@ export function installChildren(ctx) {
   // (The window of finer ink is a square as wide as the picture. Since the picture has the whole of a wide window, his
   // notes of Fri 11 Dec 2026, 16:38 and 18:24, that is 1705 CSS px on the laptop, where it was 798: with the 1280 texels
   // of before, the ink zoomed in four times was half as fine, and on a frieze twice as coarse.)
-  function ensureZoomGL({ staggered = false } = {}) {
+  function ensureZoomGL() {
     if (ctx.zoomGL || gone()) return ctx.zoomGL;
     // (src/plan-fluid.js, `zoomChildDyeRes`, of the GL context's class)
     const dyeRes = fluidPlan.zoomChildDyeRes(ctx.devGl, { desktopRes: texturesTo(3584) });
-    return (ctx.zoomGL = makeWindow(createFluidZoomGL, dyeRes, staggered, null, ctx.devHead));
+    return (ctx.zoomGL = makeWindow(createFluidZoomGL, dyeRes, null, ctx.devHead));
   }
 
-  function ensureHypZoomGL({ staggered = false } = {}) {
+  function ensureHypZoomGL() {
     // (its size and the options its engine is made with: src/plan-fluid.js, `hypZoomChild`, of the GL context's class)
     const { wantDeskHypRes, extraOpts } = fluidPlan.hypZoomChild(ctx.devGl, { glMaxTextureSize: ctx.glMaxTextureSize }, {});
     const phoneUhp = !!(ctx.devGl.isPhone && ctx.lastRenderChart === 'uhp');
@@ -52,20 +58,24 @@ export function installChildren(ctx) {
     const dyeRes = phoneUhp
       ? Math.min(ctx.isPowerVrD ? 1536 : 1792, ctx.glMaxTextureSize >= 256 ? ctx.glMaxTextureSize : 1792)
       : fluidPlan.zoomChildDyeRes(ctx.devGl, { desktopRes: wantDeskHypRes });
-    return (ctx.hypZoomGL = makeWindow(createFluidHypZoomGL, dyeRes, staggered, extraOpts, ctx.devGl));
+    return (ctx.hypZoomGL = makeWindow(createFluidHypZoomGL, dyeRes, extraOpts, ctx.devGl));
   }
 
-  function ensureSphereZoomGL({ staggered = false } = {}) {
+  function ensureSphereZoomGL() {
     if (ctx.sphereZoomGL || gone()) return ctx.sphereZoomGL;
     // (src/plan-fluid.js, `sphereZoomChild`, of the GL context's class)
     const { tabletHigh, childDyeRes } = fluidPlan.sphereZoomChild(ctx.devGl, {}, {});
-    return (ctx.sphereZoomGL = makeWindow(createFluidSphereZoomGL, childDyeRes, staggered, tabletHigh ? { simRes: 128 } : null, ctx.devHead));
+    return (ctx.sphereZoomGL = makeWindow(createFluidSphereZoomGL, childDyeRes, tabletHigh ? { simRes: 128 } : null, ctx.devHead));
   }
 
   // (the bloom's view of the device: devHead, the detector's two flags and no class)
+  const giveBloom = (made = null) => (ctx.bloomPass ||= attempt(() => createFluidBloomPass(ctx.gl, ctx.emptyVao, { dev: ctx.devHead, perf: ctx.perfHooks, made })));
+  /** The bloom, and in the page null until the programs it is given (giveBloom) have been drawn with: fluid-gl-compile.js. */
   function ensureBloomPass() {
-    if (!ctx.bloomPass && !gone()) ctx.bloomPass = attempt(() => createFluidBloomPass(ctx.gl, ctx.emptyVao, { dev: ctx.devHead, perf: ctx.perfHooks }));
-    return ctx.bloomPass;
+    if (ctx.bloomPass || gone()) return ctx.bloomPass;
+    if (!ctx.asyncCompile) return giveBloom();
+    ctx.beginBloom();
+    return null;
   }
   function ensureShockPass() {
     if (!ctx.shockPass && !gone()) ctx.shockPass = attempt(() => createFluidShockPass(ctx.gl, ctx.emptyVao, { isFloat: ctx.simIsFloat, perf: ctx.perfHooks }));
@@ -80,11 +90,14 @@ export function installChildren(ctx) {
         emptyVao: ctx.emptyVao,
         perf: ctx.perfHooks,
         asyncCompile: ctx.asyncCompile,
+        piece: ctx.currentDomain,
+        mayBegin: () => ctx.mayBegin(),
         onReady: () => {
           ctx.setVp(0, 0);
           if (ctx.onShadersReady) ctx.onShadersReady();
         },
       });
+      if (ctx.asyncCompile) ctx.beginSphereBloom();
     }
     return ctx.sphereGL;
   }
@@ -103,7 +116,9 @@ export function installChildren(ctx) {
         maxFoldSteps: ctx.MAX_FOLD_STEPS,
         perf: ctx.perfHooks,
         asyncCompile: ctx.asyncCompile,
+        firstDraws: ctx.asyncCompile ? ctx.cuspFirstDraws : null,
         onReady: () => {
+          ctx.cuspsAwaited = false;
           ctx.setVp(0, 0);
           ctx.uvCache.valid = false;
           ctx.cuspState.visValid = false;
@@ -124,6 +139,14 @@ export function installChildren(ctx) {
     if (ctx.sphereZoomGL && keptKind !== 'S') ctx.sphereZoomGL.invalidate();
   }
 
+  /** The windows go, to be made anew when they are next asked for: one made for the piece's flow has not what steps its own. */
+  function dropZooms() {
+    for (const name of ['zoomGL', 'hypZoomGL', 'sphereZoomGL']) {
+      if (ctx[name]) { ctx[name].dispose(); ctx[name] = null; }
+    }
+    ctx.lastViewE = ctx.lastViewH = ctx.lastViewS = null;
+  }
+
   /** The card's context is gone, or begun anew, and they with it. */
   function forgetChildren() {
     ctx.sphereGL = ctx.cuspGL = ctx.zoomGL = ctx.hypZoomGL = ctx.sphereZoomGL = null;
@@ -135,7 +158,7 @@ export function installChildren(ctx) {
   }
 
   Object.assign(ctx, {
-    ensureZoomGL, ensureHypZoomGL, ensureSphereZoomGL, ensureBloomPass, ensureShockPass, ensureSphereGL, ensureCuspGL,
-    invalidateZooms, forgetChildren,
+    ensureZoomGL, ensureHypZoomGL, ensureSphereZoomGL, giveBloom, ensureBloomPass, ensureShockPass, ensureSphereGL, ensureCuspGL,
+    invalidateZooms, dropZooms, forgetChildren,
   });
 }

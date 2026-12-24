@@ -28,7 +28,7 @@ section('his note of Tue 8 Dec 2026, with a still of 24 with a cusp ("something 
   // (the fluid run on for twelve seconds of its own time, the window given the time to come in, then two seconds more)
   const run = async (pg) => {
     for (let i = 0; i < 6; i++) { await pg.evaluate(() => window.orbiflow.jetsStep(120)); await pg.waitForTimeout(60); }
-    await pg.waitForFunction(() => window.orbiflow.fluid().hypZoomActive, null, { timeout: 8000 }).catch(() => null);
+    await pg.waitForFunction(() => window.orbiflow.fluid().hypZoomActive, null, { timeout: 30000 }).catch(() => null);
     for (let i = 0; i < 2; i++) { await pg.evaluate(() => window.orbiflow.jetsStep(60)); await pg.waitForTimeout(120); }
     await waitFrames(pg, 3);
     return read(pg);

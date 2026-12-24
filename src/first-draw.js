@@ -1,0 +1,130 @@
+// first-draw.js — a program's first draw, made ahead of the picture that needs it.
+//
+// A program that is linked cannot draw yet. The driver builds what it draws with at its first draw, once for each kind of
+// picture it draws into and each way it is laid over one: 5 to 500 ms apiece on a card that never saw it, one after another,
+// on the thread of the browser that puts the pictures of every page on the screen. And the next question the page asks of the
+// card waits for all of them. In a visitor's first seconds that was one step of 0.2 to 2.6 s (his ask of Wed 23 Dec 2026:
+// "drops in frames, hitches"). So a program that a running picture needs is drawn with here first, once in each way, into a
+// picture of four pixels by four that is gone after it: a little at a time, and the next when the card is through.
+
+import { nowMs } from './browser.js';
+import { createGpuFenceTracker } from './gpu-monitor.js';
+import { attachTex2D, createTex2D, setTexParams } from './gl-utils.js';
+
+const SIDE = 4;
+
+/** What a program's samplers read here: a black picture, a cube or a stack of them, each kind on a unit of its own. */
+const BLANKS = [
+  ['SAMPLER_CUBE', 'TEXTURE_CUBE_MAP', 1, (gl, target) => { for (let i = 0; i < 6; i++) gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA8, SIDE, SIDE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); setTexParams(gl, target, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE); }],
+  ['SAMPLER_2D_ARRAY', 'TEXTURE_2D_ARRAY', 2, (gl, target) => { gl.texImage3D(target, 0, gl.RGBA8, SIDE, SIDE, 6, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); setTexParams(gl, target, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE); }],
+];
+
+/**
+ * One draw with the program `made` ({ prog, u, types }: gl-utils.js, finalizeStagedProgram), for what the driver builds at it.
+ * The way it draws: { into     the kind of picture, { internal, format, type }; a list of them where it draws into several at
+ *                              once; null for the canvas, whose corner is emptied after it
+ *                     blend    where it is laid over what is there: the names of its two factors (`max`: the greater is kept)
+ *                     points   it draws points }
+ * The program is one that nobody has drawn with: its uniforms are left as the card gives them, all nought. The viewport is
+ * left as it is: each engine on a context keeps account of its own. And whoever asks may have a picture half painted, as where a
+ * sphere's chart has been opened: its target is bound again after this.
+ */
+export function drawFirst(gl, vao, { prog, u = {}, types = {} }, { into, blend = null, max = false, points = false }) {
+  const textures = [], moved = [];
+  // (the page's own side of the context knows what is bound: the card is not asked)
+  const bound = (what) => gl.getParameter?.(what) ?? null, onto = bound(gl.FRAMEBUFFER_BINDING), corners = bound(gl.VERTEX_ARRAY_BINDING);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+  gl.useProgram(prog);
+  for (const [type, target, unit, fill] of BLANKS) {
+    const names = Object.keys(types).filter((name) => types[name] === gl[type]);
+    if (!names.length) continue;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl[target], tex);
+    fill(gl, gl[target]);
+    textures.push(tex);
+    moved.push([gl[target], unit, names]);
+    for (const name of names) gl.uniform1i(u[name], unit);
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  let fbo = null;
+  if (into) {
+    fbo = gl.createFramebuffer();
+    const kinds = Array.isArray(into) ? into : [into];
+    kinds.forEach((kind, i) => {
+      const tex = createTex2D(gl, SIDE, SIDE, kind.internal, kind.format, kind.type, gl.NEAREST);
+      if (i) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, tex, 0); else attachTex2D(gl, fbo, tex);
+      textures.push(tex);
+    });
+    if (kinds.length > 1) gl.drawBuffers(kinds.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+  } else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  textures.push(createTex2D(gl, SIDE, SIDE, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST));
+  gl.bindVertexArray(vao);
+  gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1);
+  if (blend) { gl.enable(gl.BLEND); gl.blendFunc(gl[blend[0]], gl[blend[1]]); if (max) gl.blendEquation(gl.MAX); } else gl.disable(gl.BLEND);
+  gl.drawArrays(points ? gl.POINTS : gl.TRIANGLES, 0, 3);
+  if (!into) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+  if (max) gl.blendEquation(gl.FUNC_ADD);
+  gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+  gl.bindVertexArray(corners);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, onto);
+  for (const [target, unit, names] of moved) {
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, null);
+    for (const name of names) gl.uniform1i(u[name], 0);
+  }
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
+  if (fbo) gl.deleteFramebuffer(fbo);
+  for (const tex of textures) gl.deleteTexture(tex);
+}
+
+/**
+ * How long the card is given at a time, ms, while a page waits for its picture. Under one that moves it is given one first draw at a
+ * time, however quick the last was: a card that kept what it built yesterday may have to build today's.
+ */
+const TURN_MS = 40;
+const contexts = new WeakMap();
+
+/** The first draws that wait on a context, whoever asked for them, and whether its card is at one. */
+export function turnsOf(gl) {
+  if (!contexts.has(gl)) contexts.set(gl, createTurns(gl));
+  return contexts.get(gl);
+}
+
+/** The context is lost, or let go: what waited for its first draw there is no more. */
+export function forgetTurns(gl) { contexts.delete(gl); }
+
+export function createTurns(gl, { now = nowMs } = {}) {
+  const fence = createGpuFenceTracker(gl, { maxInFlight: 2, staleMs: 8000, now }), waiting = [];
+  // (what this turn was given, and when, and whether under a picture that moves; and how much source fits in TURN_MS by the time the
+  // last took: a card, or a system, that kept what it built before takes next to nothing)
+  let sent = 0, sentAt = 0, alone = false, room = 0, held = () => false;
+  return {
+    /**
+     * A first draw, for its turn: { draw(), weight, running }. weight: how long the program's source is, by which its time goes
+     * closely. running: a picture moves meanwhile.
+     */
+    add(one) { waiting.push(one); },
+    /** They wait, though the card is free, for as long as `fn` says so: where nobody sees the picture that needs them, and another moves. */
+    holdWhile(fn) { held = fn; },
+    isHeld: () => waiting.length > 0 && held(),
+    /**
+     * Whether the card is still at them. Where it is through with those it had, it is given the next: one, and before the picture as
+     * many more as the turn has room for. While this is true nobody asks the card anything else, for the answer waits.
+     */
+    busy() {
+      if (fence.poll().inFlight) return true;
+      // (under a running picture the end of a turn is seen with the next frame, and tells nothing of how long it was)
+      if (sent && !alone) room = sent * Math.min(8, TURN_MS / Math.max(1, now() - sentAt));
+      sent = 0; sentAt = now(); alone = false;
+      while (waiting.length && !alone && !held()) {
+        const { draw, weight, running = false } = waiting[0];
+        if (sent && (running || sent + weight > room)) break;
+        waiting.shift();
+        alone = running;
+        try { draw(); } catch { /* then the picture that needs it makes its first draw */ }
+        sent += weight;
+      }
+      return (!!sent && fence.push()) || waiting.length > 0;
+    },
+  };
+}
