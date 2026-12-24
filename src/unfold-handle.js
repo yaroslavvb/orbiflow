@@ -198,7 +198,7 @@ export function buildUnfoldBook(key, opts = {}) {
   return W ? buildBookScene(W, key, opts) : null;
 }
 
-function buildBookScene(W, key, { bakePrint = true, chart = 'disc', fine = 1 } = {}) {
+export function buildBookScene(W, key, { bakePrint = true, chart = 'disc', fine = 1 } = {}) {
   const hypChart = chart === 'klein' ? 'klein' : 'disc';
   const xyOf = (x, y) => { if (hypChart !== 'klein') return [x, y]; const k = 2 / (1 + x * x + y * y); return [x * k, y * k]; };
   const { D, O, cell } = W, k = cell.k;

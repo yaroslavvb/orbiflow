@@ -884,7 +884,8 @@ export function tubeView(st, V, flip = det(V) < 0) {
 
 /**
  * pieces(st) -> { of: [piece index of each pair of pants], list: [{ pants: [y], ends: [{ f } | { c }] }] }
- * A piece's ends are its cone points and the visible cuts on its rim.
+ * A piece's ends are its cone points and the visible cuts on its rim, in the order they come round its front (skin-map.js, frontOf): the walk goes on into the
+ * next pair of pants where it meets the cut between them, and not after its own ends, so that the figure, which has its ends in this order, can wear the pattern.
  */
 export function pieces(st) {
   if (st.elementary) return { of: [], list: [{ pants: [], ends: [{ c: 1 }] }] };
@@ -892,20 +893,21 @@ export function pieces(st) {
   const of = new Array(st.pants.length).fill(-1), list = [];
   for (let y0 = 0; y0 < st.pants.length; y0++) {
     if (of[y0] >= 0) continue;
-    const id = list.length, piece = { pants: [], ends: [] }, todo = [y0];
-    of[y0] = id;
-    while (todo.length) {
-      const y = todo.pop();
+    const id = list.length, piece = { pants: [], ends: [] };
+    /** The pair of pants y, from the side after `from` round to the one before it. */
+    const walk = (y, from) => {
+      of[y] = id;
       piece.pants.push(y);
-      const next = [];
-      for (const e of st.pants[y]) {
+      const p = st.pants[y];
+      for (let k = 1; k <= p.length; k++) {
+        const e = p[(from + k) % p.length];
         if (e.f !== undefined) piece.ends.push({ f: e.f });
         else if (e.k !== undefined || e.twin) piece.collar = true;       // (a crown's collar: listed, and marked: nothing in it is cut)
         else if (st.cuts[e.c].vis) piece.ends.push(e.s !== undefined ? { c: e.c, s: e.s } : { c: e.c });
-        else for (const s of sides[e.c]) if (of[s.y] < 0) { of[s.y] = id; next.push(s.y); }
+        else for (const s of sides[e.c]) if (of[s.y] < 0) walk(s.y, s.i);
       }
-      for (let k = next.length - 1; k >= 0; k--) todo.push(next[k]);
-    }
+    };
+    walk(y0, 2);
     piece.pants.sort((a, b) => a - b);
     list.push(piece);
   }

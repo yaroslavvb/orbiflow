@@ -36,7 +36,7 @@ function nearestFree(parts, sound, whereOf) {
  * The two halves of the figure's handle tube tb, on the ball about c: half(fromA) is the half from its port a (or b) to the waist, as
  * (the share of the way, the share of the way round `sig`, the piece) -> a point of the world. Null for a tube of no length.
  */
-function tubeHalves(tb, c) {
+export function tubeHalves(tb, c) {
   const path = tb.path, nP = path.length, { acc, total, dirAt } = tubeLine(path, tb.a, tb.b), midS = total / 2, waist = nP >> 1;
   if (!(total > 1e-6)) return null;
   const outRef = norm(sub(path[waist], c));
