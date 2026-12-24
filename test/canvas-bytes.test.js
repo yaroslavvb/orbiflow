@@ -23,7 +23,7 @@ import { createMockGl } from './_gl-mock.js';
  */
 function card(w, h, { refuses = false, lays = true } = {}) {
   const calls = [], made = [], given = {}, units = { 0: 'the engine\'s texture' }, at = { read: null, draw: null, pack: null, prog: 'its program', vao: 'its arrays', unit: 0x84c0 + 3, port: [1, 2, 3, 4], blend: true };
-  const state = { lost: false, error: 0, screen: null, linked: true };
+  const state = { lost: false, error: 0, screen: null, linked: true, links: () => true };
   const px = (n) => new Uint8Array(4 * n), pictureOf = (fbo) => (fbo ? fbo.tex : state.screen);
   const own = (gl) => ({
     READ_FRAMEBUFFER: 'read', DRAW_FRAMEBUFFER: 'draw', PIXEL_PACK_BUFFER: 'pack', STREAM_READ: 1, NO_ERROR: 0,
@@ -61,7 +61,7 @@ function card(w, h, { refuses = false, lays = true } = {}) {
     deleteTexture: (t) => { assert.ok(t.px, 'freed once'); t.px = null; },
   });
   const { gl } = createMockGl({ own }), said = gl.getProgramParameter;
-  gl.getProgramParameter = (p, what) => (what === 'linked' ? state.linked : said(p, what));
+  gl.getProgramParameter = (p, what) => (what === 'linked' ? state.linked : what === gl.LINK_STATUS ? state.links() : said(p, what));
   for (const [name, f] of Object.entries(gl)) if (typeof f === 'function') gl[name] = (...a) => { calls.push(name); return f(...a); };
   const canvas = Object.assign(new EventTarget(), { width: w, height: h, getContext: (kind) => { calls.push('getContext'); assert.equal(kind, 'webgl2'); return gl; } });
   gl.canvas = canvas;
@@ -265,6 +265,19 @@ test('a card that refuses a step gets the canvas, that time and from then on', (
   assert.deepEqual(s.took, [false, true, false, false, false, false]);
   assert.ok(s.wears.every(([, , how]) => how === 'canvas'));
   assert.equal(s.c.calls.filter((x) => x === 'readPixels').length, 1);
+});
+
+test('a card that will not have the program gets the canvas from then on, and one that was lost meanwhile is asked again', () => {
+  for (const lost of [false, true]) {
+    const s = print({ lay: { size: 6, to: [1, 0, 0, 1], mid: [3, 3], where: [0, 0, 6, 6], ground: [0, 0, 0] } }), n = (name) => s.c.calls.filter((x) => x === name).length;
+    s.c.state.links = () => { s.c.state.lost = lost; return false; };
+    for (let k = 0; k < 4; k++) s.next();
+    assert.deepEqual(s.say(), [1, 2, 3, 4].map((k) => `${k} at ${k} by canvas`));
+    assert.deepEqual([n('linkProgram'), n('deleteProgram'), n('readPixels')], [1, 1, 0]);
+    Object.assign(s.c.state, { links: () => true, lost: false });
+    for (let k = 0; k < 4; k++) s.next();
+    assert.deepEqual([s.took.slice(4), n('linkProgram')], lost ? [[true, true, true, true], 2] : [[false, false, false, false], 1]);
+  }
 });
 
 test('no other browser is asked for anything', () => {

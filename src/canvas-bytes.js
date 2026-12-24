@@ -112,11 +112,18 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
       px = new Uint8Array(W * H * 4);
     }
     if (!lay || program) return true;
-    staged ??= stageProgramSpecs(gl, [[QUAD_VS, LAY, { label: 'canvas-bytes' }]]);
-    const made = finalizeReadyBatch(gl, staged, gl.getExtension('KHR_parallel_shader_compile'));
-    if (!made) return false;
-    [program] = made; staged = null; vao = gl.createVertexArray();
-    return true;
+    try {
+      staged ??= stageProgramSpecs(gl, [[QUAD_VS, LAY, { label: 'canvas-bytes' }]]);
+      const made = finalizeReadyBatch(gl, staged, gl.getExtension('KHR_parallel_shader_compile'));
+      if (!made) return false;
+      [program] = made; staged = null; vao = gl.createVertexArray();
+      return true;
+    } catch {
+      // (a card that will not have it gets the canvas from now on; one that was lost meanwhile says the same, and is asked again)
+      off = !gl.isContextLost();
+      leave();
+      return false;
+    }
   }
 
   /** The picture on its way is taken out of the buffer: what puts it on, or null. */
