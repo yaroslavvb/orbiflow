@@ -489,6 +489,23 @@ test('the renderer\'s name and the texture limit are read of a GL context as the
   assert.equal(readMaxTexSize(contexts[15][1]), 8192);
 });
 
+test('a context is asked for its card once, and anew only when it has been lost', () => {
+  // (three times in one opening until Wed 23 Dec 2026: the second and the third stood behind all that had been sent to the card, 12 to 136 ms)
+  let asked = 0, lost = null, name = 'Apple GPU';
+  const gl = { ...fakeGl({ limit: 16384, name }), canvas: { addEventListener: (what, fn) => { assert.equal(what, 'webglcontextlost'); lost = fn; } }, getParameter: () => { asked++; return name; } };
+  for (let i = 0; i < 3; i++) assert.equal(readGlRenderer(gl), 'Apple GPU');
+  assert.equal(asked, 1);
+  name = 'ANGLE (Intel, Intel(R) UHD Graphics 630)'; lost();
+  for (let i = 0; i < 3; i++) assert.equal(readGlRenderer(gl), name);
+  assert.equal(asked, 2);
+  // (one that gives no name is asked again, for it may have one later; and one that could not say that it was lost)
+  for (const [says, more] of [['', { canvas: gl.canvas }], ['Apple GPU', {}], ['Apple GPU', { canvas: {} }]]) {
+    let n = 0;
+    const each = { RENDERER: GL_RENDERER, getParameter: () => { n++; return says; }, ...more };
+    assert.deepEqual([readGlRenderer(each), readGlRenderer(each), n], [says, says, 2]);
+  }
+});
+
 // ---- 4. the classifier ------------------------------------------------------------------------------------------------
 
 test('the classifier gives every name and every device the class and the tiers it gave', () => {
