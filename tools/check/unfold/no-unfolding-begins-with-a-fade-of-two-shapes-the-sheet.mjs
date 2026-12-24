@@ -72,7 +72,8 @@ section('his notes of Fri 11 Dec 2026, 20:54 ("The transition is clunky. I need 
     // (a plate with thin arms, ∗∞∞∞ and its kind: its outline goes no farther than another's, though a third of its ink is somewhere else then. How far that may be: a figure that turns by 120° in the
     // picture as it opens, as ∗∞∞∞ does, the most of them all, has the tips of its arms go a fifteenth of its size at a place of the way. The donut's ends swing out from each other to the length of a tube, by
     // the way that he knows, and go farther than that)
-    const [farAt, farNext] = sig === 'o' ? [0.09, 0.02] : [0.066, 0.015];
+    // (0.015 until Thu 24 Dec 2026, 14:00: as it opens the tile rises clear of the strip of keys as well, three thousandths of a small plate in a picture)
+    const [farAt, farNext] = sig === 'o' ? [0.09, 0.02] : [0.066, 0.018];
     if (!(r.most < 0.25 || r.mostFar < farAt)) out.push(`${pc(r.most)} % of it changes from one place to the next, and its outline goes ${pc(r.mostFar)} % of its size`);
     if (!(r.next < 0.05 || r.nextFar < farNext)) out.push(`${pc(r.next)} % of it changes from one picture of a play to the next, and its outline goes ${pc(r.nextFar)} % of its size`);
     if (!(r.thinnest < r.thinShut + 0.04)) out.push(`the ground shows through ${pc(r.thinnest)} % of ${r.ends ? 'its middle' : 'it'} on the way, ${pc(r.thinShut)} % of the closed figure's`);
