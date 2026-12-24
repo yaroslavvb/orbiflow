@@ -371,9 +371,15 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** Where the points of the sheet of oo or ooo lie in the pattern of a model that is cut as the surface opens: as the page's own closed figure has them, at whatever Lengths and Twists. centre: as closedBody has it. */
 const placesIn = (domain, sheet) => ({ P: Float64Array.from(domain.places(sheet)), centre: inv(domain.view) });
 /** oo or ooo: the smooth body with two or three holes. */
-function smoothBody(home) {
+function* smoothBody(home, pause) {
   const g = home.st.H, family = g === 2 ? DOUBLE : TRIPLE, W = handleWorld(family.key), own = openingSheet(family), shape = handleShape(g), F = inv(own.mouth), band = (U) => apply(F, own.place(U));
-  const sheet = handleSheet(W, ACROSS, ALONG, evenEnds(W, ACROSS, shape, band)), X = laySheet(sheet, shape, band, new Float64Array(3 * sheet.n)), laid = (model) => { const domain = (g === 2 ? doubleDomain : tripleDomain)(model); return domain && placesIn(domain, sheet); };
+  yield* pause();
+  const ends = evenEnds(W, ACROSS, shape, band);
+  yield* pause();
+  const sheet = handleSheet(W, ACROSS, ALONG, ends);
+  yield* pause();
+  const X = laySheet(sheet, shape, band, new Float64Array(3 * sheet.n)), laid = (model) => { const domain = (g === 2 ? doubleDomain : tripleDomain)(model); return domain && placesIn(domain, sheet); };
+  yield* pause();
   // (it stands as the page's mesh does: half way between its own middle and the middle of the box it fills, in a ball of radius 1)
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < X.length; i++) { lo[i % 3] = Math.min(lo[i % 3], X[i]); hi[i % 3] = Math.max(hi[i % 3], X[i]); }
@@ -455,7 +461,7 @@ export function* closing(model, pause) {
   const home = makeModel(sigOf(model)), { st } = home;
   let body = null;
   yield* pause();
-  try { body = (st.H === 2 || st.H === 3) && st.pants.length === 2 * (st.H - 1) ? smoothBody(home) : (yield* pillowBody(home, pause)) ?? (yield* paintedBody(home, pause)); } catch { body = null; }
+  try { body = (st.H === 2 || st.H === 3) && st.pants.length === 2 * (st.H - 1) ? yield* smoothBody(home, pause) : (yield* pillowBody(home, pause)) ?? (yield* paintedBody(home, pause)); } catch { body = null; }
   yield* pause();
   if (body) {
     const weld = body.weld ?? sewn(body.X, NEARBY);

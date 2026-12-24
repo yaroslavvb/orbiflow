@@ -160,6 +160,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     if (!changed) return;
     if (on && workEl) parts.guests.closeGuests();
     parts.print.syncTorus(false, false);
+    if (!on && page.layout.mainTab === 'surface') parts.print.makeOpening();   // (it was not made ahead under the scissors: a press of Unfold is to find it)
     setToy(toyDue(), { quiet: true });
     standReset();
     parts.meters.fidelity.suppress(450);

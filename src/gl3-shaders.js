@@ -79,17 +79,18 @@ void main() {
 }`;
 // Use the same bounded reconstruction as the flat renderer when a texel
 // spans several screen pixels. Keep mip filtering on the receding rim.
+// (uCrisp: how much of that, 1 for the Jets on a closed figure and 0 for a picture that stands still, which comes as fine as it is seen: fine-coat.js)
 const TORUS_FRAGMENT = `
-uniform bool uFluidTile;
+uniform float uCrisp;
 vec4 torusInk(vec2 uv) {
   vec4 linearInk = texture(uTorus, uv);
-  if (!uFluidTile) return linearInk;
+  if (uCrisp <= 0.) return linearInk;
   vec2 res = vec2(textureSize(uTorus, 0));
   vec2 px = uv * res;
   float footprint = max(length(dFdx(px)), length(dFdy(px)));
   if (footprint >= 1.35) return linearInk;
 ${buildCatmull5TapGLSL({ sample: c => `textureLod(uTorus, ${c}, 0.0)`, sharpExpr: '0.2' })}
-  return mix(resCol, linearInk, smoothstep(0.9, 1.35, footprint));
+  return mix(linearInk, resCol, uCrisp*(1. - smoothstep(0.9, 1.35, footprint)));
 }`;
 // (skinned: the torus wears a print that is a rule, skin-shaders.js. A program of its own, made when it first does: the
 // figure's own is made as the page opens)
@@ -104,7 +105,7 @@ export const patchFragment = (printed, skinned = false) => `${GLSL_HEAD}in vec3 
 uniform highp sampler2D uTorus;
 ${printed ? 'uniform vec4 uRoll;' : ''}
 ${FS_COMMON}
-${printed ? PRINTED_FRAGMENT : TORUS_FRAGMENT}${skinned ? TORUS_SKIN : ''}
+${TORUS_FRAGMENT}${printed ? PRINTED_FRAGMENT : ''}${skinned ? TORUS_SKIN : ''}
 void figure() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;

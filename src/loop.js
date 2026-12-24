@@ -35,7 +35,8 @@ export function attachFastStepUpPacer(pacer, { maxClockHz } = {}) {
 
 const fnOrNull = (f) => (typeof f === 'function' ? f : null);
 
-function reportErr(err) {
+/** Something went wrong that the page goes on from: it is said where errors are, and not swallowed. */
+export function reportErr(err) {
   if (typeof reportError === 'function') reportError(err);
   else console.error(err);
 }
