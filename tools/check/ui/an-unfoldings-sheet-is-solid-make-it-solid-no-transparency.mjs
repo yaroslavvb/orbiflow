@@ -33,7 +33,9 @@ section('his notes of Fri 11 Dec 2026, 20:22 to 22:06, from the iPad and the Pix
         await waitFrames(P, 3);
         const u = await us();
         if (!(u.page === 1 && u.guest === 0 && u.solid === true && u.nonFinite === 0)) bad.push(`${sig} at ${at}: the page's own figure ${u.page}, another ${u.guest}, solid ${u.solid}, ${u.nonFinite} bad points`);
-        const c = await clearOf(P, at); clear.push(c.clear);
+        // (a figure is not to be seen before the picture that it wears is there, which on a busy machine may take longer than the view: until then there is nothing to ask)
+        let c = await clearOf(P, at); for (let i = 0; i < 30 && !c.all; i++) { await P.waitForTimeout(100); c = await clearOf(P, at); }
+        clear.push(c.clear);
         if (!(c.all > 5000 && c.clear < 5)) bad.push(`${sig} at ${at}: the ground shows through ${c.clear.toFixed(1)} in a thousand of its ${c.all} places`);
       }
       said.push(`${sig} ${Math.max(0, ...clear).toFixed(1)}`);
