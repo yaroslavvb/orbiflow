@@ -346,6 +346,7 @@ function through({ m, src, T, keep }, U, out) {
  *   ends                   the front's ends, each with the cell's it goes to (`to`)
  *   fit                    how the ends were matched: given back as `as`, the same surface at another Length or Twist is laid the same way, whatever
  *                          its new shape would like best, so that a slider moves the print and never makes it jump
+ *                          (one made by hand needs `at`, `turn` and `crowns` only: the rest is found)
  * null where the two do not list the same ends in the same order: a cut made another way (the four pairs of pants of Klein's surface).
  */
 export function skinMap(model, scene, prefer = () => 0, as = null) {
@@ -363,7 +364,7 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
   };
   const fit = as || matchEnds(ends, cell.ends, (a, b, turn, flip) => { const x = parted(a, b, turn, flip); return x ? x.cost : Infinity; }, prefer, cell.flips);
   if (!fit) return null;
-  const { at, turn, flip } = fit, wrap = (i) => ((i % n) + n) % n;
+  const { at, turn, flip = 0 } = fit, wrap = (i) => ((i % n) + n) % n;
   // the cell's seam between the front's ends i and i + 1: walked the other way round it is the one before
   const seamAfter = (i) => (turn > 0 ? at[wrap(i)] : (at[wrap(i)] + n - 1) % n), seam = (i) => cell.seam[seamAfter(i)];
 
@@ -455,7 +456,7 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
     const at = laid(foot, I3, 1), back = h ? laid(foot, h.over, -1) : [], c = [...at, ...back].map((M, q) => apply(M, geo.hex[patches[q % patches.length].y].centre));
     return patches.reduce((best, _, q) => { const far = Math.max(...c.map((x) => dist(c[q], x))); return !best || far < best.far - 1e-9 ? { q, far } : best; }, null).q;
   };
-  const mid = as ? as.mid : midst(), F = laid(mid, I3, 1), B = h ? laid(foot, mul(F[foot], h.over), -1) : patches.map(() => null);
+  const mid = as?.mid ?? midst(), F = laid(mid, I3, 1), B = h ? laid(foot, mul(F[foot], h.over), -1) : patches.map(() => null);
   // over a seam from the front one is on the back in another copy of it: the motion that takes the hinge's back there
   const overs = new Map(), over = (s) => {
     if (!overs.has(s)) { const o = sideSeam(s); overs.set(s, o && mul(mul(F[o.q], o.over), inv(B[o.q]))); }
