@@ -24,7 +24,8 @@ section('the picture at rest and in motion is one picture: with the scissors on 
     for (let j = 0; j < A.length; j += 4) if (Math.abs(A[j] - B[j]) + Math.abs(A[j + 1] - B[j + 1]) + Math.abs(A[j + 2] - B[j + 2]) > 40) n++;
     return { pct: 400 * n / A.length, went, back };
   });
-  const at = async (hash) => { const { ctx: sc, page: P } = await open({ viewport: { width: 620, height: 700 } }, hash, true, true); await rest(P); await P.waitForTimeout(400); return { sc, P }; };
+  // (the level held: at the lowest, where a slow card goes by itself, a picture in motion has half the pixels, src/plan-late.js)
+  const at = async (hash) => { const { ctx: sc, page: P } = await open({ viewport: { width: 620, height: 700 } }, hash, true, true); await P.evaluate(() => window.orbiflow.perf.tier(0)); await rest(P); await P.waitForTimeout(400); return { sc, P }; };
   for (const [name, k, prints] of [['2345', '2345', ['chain', 'drops', 'pebbles']], ['∗2223', '*2223', ['chain', 'drops']], ['237, no cut in it', '237', ['chain', 'drops']], ['2 3 12, a ring with its number', '2.3.12.', ['chain']], ['ff, two ends', 'ff', ['chain']], ['the plane, 2222', '2222', ['chain', 'drops']], ['the plane, ∗442', '*442', ['chain']]]) {
     const got = [];
     const { sc, P } = await at(`k=${k}&print=chain`);
