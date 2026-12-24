@@ -155,7 +155,7 @@ export function createPageSceneReach({
     // (rFade: the painters let their picture go over the last 0.65 before it, a radial view's over the last 0.35: chain-gl-insts.js, setFadeZUniform)
     // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms)
     const byTile = m.kind === 'H' && !uhpCull && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), arms = byTile ? (radial ? radial.to : Math.min(rBase, ARMS_TO)) : 0;
-    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: !preRaw && !want.whole && !marksAlone && tilesAlone(m), marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder };
+    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: !preRaw && !want.whole && !marksAlone && tilesAlone(m), marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding };
   }
 
   /**
