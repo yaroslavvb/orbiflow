@@ -1252,8 +1252,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return cutBandStats(cutBands, fig.pverts, ico, eye, project, rectW, rectH, canvas.width / rectW,
       (p, b) => labelCovered(eye[0], eye[1], eye[2], p[0], p[1], p[2], S.pose.pieces, S.pose.tubes, b.piece));
   };
-  // (a frame was turned away; or one is due and will be)
-  S.awaiting = () => !glFailed && !veiled && (awaited || (dirty && !(ball && (printed() ? printPass : !ruled() || skinPatch))));
+  // (a frame was turned away; or one is due and will be. A context that is lost waits for nothing)
+  S.awaiting = () => !glFailed && !veiled && !gl.isContextLost() && (awaited || (dirty && !(ball && (printed() ? printPass : !ruled() || skinPatch))));
   S.wheeling = () => wheeling || !!run || smeared;
   S.setPose = (pose, deco, opts = null) => { S.pose = pose; if (deco) S.deco = deco; meshDirty = true; if (!opts || !opts.defer) request(); };
   S.setTheme = (t) => { Object.assign(S.theme, t); meshDirty = true; request(); };
