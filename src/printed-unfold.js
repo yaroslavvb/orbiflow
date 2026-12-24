@@ -192,7 +192,13 @@ export function printedUnfold(model, cell) {
   return { id, ...strip, home, view, flat };
 }
 
-const NOWHERE = [0, 0, 0];
+const NOWHERE = [0, 0, 0], MIDDLE = Object.freeze([0, 0]);
+/** Which place of the disc of that pole, as a vector, the middle of the pane shows then; null: its own middle. Where the pane shows the rim, and what is beyond it, a place some way inside. */
+function middleOf([x, y], zoom, pole = 1) {
+  if (!x && !y) return null;
+  const r = Math.hypot(x, y) / zoom, k = Math.min(1, (1 - 0.5 / Math.max(1, zoom)) / r) / zoom, p = [-x * k, y * k], q = p[0] ** 2 + p[1] ** 2;
+  return pole ? [2 * p[0] / (1 - q), 2 * p[1] / (1 - q), (1 + q) / (1 - q)] : [...p, 1].map((v) => v / Math.sqrt(1 - q));
+}
 /** By geometry, the share of the way that the copies have to come in: from there on the picture is one sheet of the whole print, which comes to stand as the Pattern has it. (On the globe they are the whole of it, and the last lands as the Pattern stands there) */
 export const LANDS = Object.freeze({ 1: ALL_OUT, 0: ALL_OUT, '-1': 1 });
 
@@ -201,19 +207,21 @@ export const LANDS = Object.freeze({ 1: ALL_OUT, 0: ALL_OUT, '-1': 1 });
 // texture, then carry the eye to the saved Pattern camera.
 // (cell: a picture of the one tile alone is never the whole print's. On the globe the last copies lie as they came, to the end: until Thu 24 Dec 2026 the sheet over them was read off that picture,
 // and for the third of a second in which it goes the Pebbles of 22, x or 55 crowded to a point. whole, cover: a rosette is as large as the page has it, and stands where that does, in the middle of
-// the room beside the panel: euclid-rosette.js, open-space.js)
-export function printFrame({ shape, t, tile, zoom, cellScale, whole = 0, cover = 0, cell = null }, width, height, openW = width) {
+// the room beside the panel: euclid-rosette.js, open-space.js. off: where the Pattern has its middle, from that of its pane, as disc.js tells it, in 0.47 of the shorter side, y down. He zooms it about
+// the place under his hand, and until Thu 24 Dec 2026 the sheet ended about the middle all the same: the picture jumped, and the edges of the tiles stood beside the tiles)
+export function printFrame({ shape, t, tile, zoom, cellScale, whole = 0, cover = 0, off = MIDDLE, cell = null }, width, height, openW = width) {
   const ball = shape.kappa < 0 && !!shape.opens, disc = ball || isDiscShape(shape.id), full = tile >= (ball ? LANDS[-1] : ALL_OUT) && !(ball && cell?.own);
   const fw = openW > 2 ? openW : width, held = !disc && (whole > 0 || cover > 0);
   const target = zoom * (disc ? 1 : flatFit(held ? fw : width, height, { whole, cover, cellScale })/(0.47*Math.min(fw, height)));
-  const scale = 0.94*Math.min(fw, height)*Math.pow(target, ease((tile - ALL_OUT) / (1 - ALL_OUT)));
+  const box = 0.94*Math.min(fw, height), e = ease((tile - ALL_OUT) / (1 - ALL_OUT)), grows = Math.pow(target, e), scale = box*grows;
   // (a small tile is drawn large, and the disc round it comes to its own size as the copies fill it)
   const grown = tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1;
   const camera = shape.camera(tile, target);
   const shift = fw / width - 1;
-  const shiftX = disc || held ? shift : shift * (1 - ease((tile - ALL_OUT) / (1 - ALL_OUT)));
+  // (it goes there as it did under his hand: one place of the pane stands still)
+  const gone = Math.abs(target - 1) < 1e-6 ? e : (grows - 1)/(target - 1), at = [(disc || held ? shift : shift * (1 - e)) + off[0]*box*gone/width, -off[1]*box*gone/height];
   // (pole: which disc it lies in at the end, 1 Poincaré's, 0 Klein's: disc-pole.js)
-  return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: grown*scale/width, y: grown*scale/height, shiftX, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
+  return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: grown*scale/width, y: grown*scale/height, shift: at, mid: disc && !ball && gone > 0 ? middleOf(off, zoom, shape.pole) : null, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
     read: full ? mul(shape.view, ball ? transpose3(camera) : disc ? inv(camera) : inversePlane(camera)) : shape.view,
     face: ease(1 - t/0.24), align: ease(shape.leans ? (1 - t)/0.6 : 1 - t/0.85),
     // (a figure that opens where it stands: about its own middle, `out` as large in the stage's world as its mesh says, and as large as its tile lies in the picture at the end:

@@ -66,7 +66,7 @@ function pageOf(sig, fluid = {}) {
   page.print.kind = 'jets';
   page.choice.printExplicit = true;
   const parts = {
-    disc: { setChart() {}, setZoom() {} }, fluid, guests: { unfNow: () => null }, cuts: { ensureGeoFresh() {} }, meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} },
+    disc: { setChart() {}, takeBack() {} }, fluid, guests: { unfNow: () => null, guestKinds: { sync() {} } }, cuts: { ensureGeoFresh() {} }, meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} },
     timeColor: { tcDialog: { close() {}, sync() {} } }, copies: { clocksSync() {} }, charts: { syncRingCopies() {} }, play: { syncAnimPause() {} },
     surfaceViews: { front: () => printedShape(page.view.m) || 'figure' }, body: { take: () => false, toCome: () => null, makeAhead: () => { did.push('the scissors\' figure is begun'); } },
     loop: { torusPrint: { tiled: false, reset: (mode) => { did.push(`${mode} on ${printedShape(page.view.m)}`); } } },
@@ -223,7 +223,8 @@ test('in Plain the figure stands bare, and no sheet is made of it', () => {
   Object.assign(page.print, { torusMode: 'plane', kind: 'quotient' });
   const wear = createTorusPrint({ stage: { setTorusUnfold: (frame) => { told.push(frame); } }, stage2: {}, disc: { cellScale: 1 }, page, isDark: () => false });
   for (const sig of ['o7', '*444', '*432']) { page.view.m = model(sig); wear.reset('plane', 1); assert.equal(makeUnfold(page.view.m).next().done, false, sig); }
-  assert.deepEqual(told, [null, null, null]);
+  // (what the stage is told is that it stands shut and bare: from the press of Unfold on the page has given it the figure that opens, whose drawing is the bare one until there is something to open)
+  assert.deepEqual(told, Array.from({ length: 3 }, () => ({ t: 1, tile: 0, bare: true })));
 });
 
 test('a figure that is up before the first picture of a fluid wears the ground: neither the picture of the surface before, nor nothing', () => {

@@ -125,9 +125,10 @@ function ownEnd(geo, y, i) {
   return E.kind === 'cuff' && e.c !== undefined && (own(st.cuts[e.c]) || !isJoint(st.cuts[e.c])) ? E.n : null;
 }
 /** The surface's own ends near the middle, in a pattern whose hexagon y, par stands at M: their vectors. */
-function endsNear(geo, y, par, M) {
+function* endsNear(geo, y, par, M, pause) {
   const tiles = createTiles(geo, y, par, M), todo = [0], seen = new Set(todo), out = [];
   for (let k = 0; k < todo.length && k < 90; k++) {
+    yield* pause();
     const t = tiles.list[todo[k]];
     for (let i = 0; i < 3; i++) { const v = ownEnd(geo, t.y, i), u = v && apply(t.M, v); if (u && Math.abs(u[2]) < 8 && !out.some((x) => Math.abs(x[0] - u[0]) + Math.abs(x[1] - u[1]) + Math.abs(x[2] - u[2]) < 1e-6)) out.push(u); }
     for (const { id } of tiles.next(todo[k])) if (!seen.has(id)) { seen.add(id); todo.push(id); }
@@ -581,7 +582,7 @@ export function* bodyOf(model, pause) {
   const like = base && (yield* liking(base.home, model, pause));
   if (!like) return null;
   const { st, geo } = base.home;
-  base.ends ??= endsNear(geo, st.root, 0, mul(inv(base.centre), mul(inv(st.view), geo.M[st.root])));
+  base.ends ??= yield* endsNear(geo, st.root, 0, mul(inv(base.centre), mul(inv(st.view), geo.M[st.root])), pause);
   yield* pause();
   const laid = yield* layingOn(base, like.st, base.P, mul(like.from, base.centre), base.ends, pause), body = (isFar(like.st, model.st) && (yield* laidOn(laid, model, model, pause))) || (yield* ready(laid, model, pause));
   return holds(body) ? body : null;
@@ -667,7 +668,7 @@ function* laidOn(body, before, after, pause) {
   // (own: the mesh of the shape he found, with its places now. It goes along from body to body: foundOn)
   yield* pause();
   const { places: P, ...found } = yield* foundFor(body, before), own = { ...found, P };
-  const { y, par, M } = body.tiles.list[0], next = yield* ready(yield* layingOn({ ...told.base, own }, after.st, told.base.P, mul(mul(inv(after.st.view), before.st.view), told.home), endsNear(before.geo, y, par, M), pause), after, pause);
+  const { y, par, M } = body.tiles.list[0], next = yield* ready(yield* layingOn({ ...told.base, own }, after.st, told.base.P, mul(mul(inv(after.st.view), before.st.view), told.home), yield* endsNear(before.geo, y, par, M, pause), pause), after, pause);
   return holds(next) ? next : null;
 }
 /**

@@ -17,8 +17,8 @@ import { patchOf } from './zipword.js';
 import { createZipView } from './zipview.js';
 import { createUnfoldView } from './unfoldview.js';
 import { gatherOf } from './unfold-gather.js';
-import { printedShape } from './printed-shapes.js';
-import { opensKeyOf, unfoldKeyOf, wornShape } from './skin-sheet.js';
+import { figureOf, printedShape } from './printed-shapes.js';
+import { isPainted, opensKeyOf, sheetKeyOf, unfoldKeyOf, wornShape } from './skin-sheet.js';
 import { longerBy, makeSome, openOf, opensOnStage } from './open-unfold.js';
 import { poleOf } from './disc-pole.js';
 import { createGuestKinds } from './page-guest-kinds.js';
@@ -80,8 +80,11 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     parts.meters.getSkipLog()?.recordEvent('zip', { to: 'open' });
     return zipView.isOpen();
   }
-  /** (a stage that opens no figure has the sheets of paper alone) */
-  const unfoldKey = () => (stage.setTorusUnfold ? opensKeyOf : unfoldKeyOf)(page.view.m);
+  /**
+   * (a stage that opens no figure has the sheets of paper alone. A surface that is cut opens from the shape it is cut on, though the page's own figure
+   * may wear no print once it is cut another way: oo∗642 about two of its ends)
+   */
+  const unfoldKey = () => { const m = page.view.m; return !stage.setTorusUnfold ? unfoldKeyOf(m) : figureOf(m) ? unfoldKeyOf(m) ?? sheetKeyOf(m) : opensKeyOf(m); };
   /**
    * Why this surface has no unfolding, in a few words ('' where it has one). One predicate: the key's look, its press,
    * the page's state and the checks read it.
@@ -120,16 +123,17 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
    * The page's own figure where Unfold opens it as it stands, in the print it wears (open-unfold.js): { ready: all of it is made, whole: mirrors go all round it, and it
    * is its own tile }; null where the sheet of paper opens: where a surface has none. (Plain, it opens so too, in its two colours)
    */
+  const rollsOut = (id) => !!id && !isPainted(id) && !opensOnStage(id);       // (o and ∗∗, by formulas of their own: torus-unfold.js, mirror-cylinder.js)
   function ownOpening() {
-    const m = page.view.m, id = printedShape(m), shown = parts.surfaceViews.coat() || (opensOnStage(id) && parts.surfaceViews.now() === id);
+    const m = page.view.m, id = printedShape(m), shown = parts.surfaceViews.coat() || (opensOnStage(id) && !isPainted(id));
     const made = !stage.setTorusUnfold || !shown ? null : openOf(m, poleOf(page.view.chartKind));
     if (made === null) return null;
     const s = sigOf(m), copies = made?.copies.seconds, more = made ? longerBy(parts.loop.torusPrint.toGo(), copies) : 0;
     const ends = [...(s.orders || []), ...(s.mirrors || []).flat()];
     return {
       ready: !!made, copies, more, whole: (s.mirrors || []).length === 1 && !((s.orders || []).length || s.handles || s.cross || s.funnels),
-      // (for the words of the note: the geometry, whether it has a point at infinity, whether it runs on without end)
-      told: { geo: m.kind.toLowerCase(), far: ends.includes(Infinity), endless: !!(s.funnels || s.halfFunnels || s.rosette || s.frieze) },
+      // (for the words of the note: the geometry, whether it has a point at infinity, whether it runs on without end. The ∞ of a frieze is no such point: its strip is as wide out there)
+      told: { geo: m.kind.toLowerCase(), far: m.kind === 'H' && ends.includes(Infinity), endless: !!(s.funnels || s.halfFunnels || s.rosette || s.frieze) },
     };
   }
   function unfoldUp(at = null, quiet = false) {
@@ -150,9 +154,11 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
         host: {
           chart: () => page.view.chartKind,
           inspectSeams: parts.meters.inspectUnfoldSeams,
-          torus: () => (ownOpening() || (stage.setTorusUnfold && parts.surfaceViews.now() && parts.surfaceViews.now() === printedShape(page.view.m))) && (print.unpainted ? 'plane' : print.kind),
+          torus: () => (ownOpening() || (stage.setTorusUnfold && rollsOut(printedShape(page.view.m)))) && (print.unpainted ? 'plane' : print.kind),
           own: ownOpening,
           makeOwn: (ms) => makeSome(page.view.m, ms, poleOf(page.view.chartKind)),
+          // (a surface that the scissors had apart comes together first, as when they are put away by themselves)
+          canUnroll: () => { const { at, to } = stage.cuff?.() ?? {}; return (stage.canOpen?.() ?? true) && (at === to || !figureOf(page.view.m)?.cuts.length); },
           // (what the stage has of the open tile and its copies, and where a place of the picture that it opens into stands: for unfold.state())
           count: () => parts.loop.torusPrint.count(),
           spot: (p) => stage.spot?.(p) ?? null,
@@ -186,8 +192,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
             if (!f || !had) { page.pane.dirty3 = true; request(); }
           },
           theme: () => stage.theme,
-          zoomBy: (k) => { if (stage.zoomBy) stage.zoomBy(k); },
-          resetView: () => stage.resetView(),
+          // (at the end the Pattern itself stands there, and is what a key brings nearer, or home)
+          zoomBy: (k) => { if (parts.print.lent()) parts.disc.zoomBy(Math.log(k)); else if (stage.zoomBy) stage.zoomBy(k); },
+          resetView: () => parts.layout.resetFigure(),
         },
         onChange: () => {
           const nowOpen = !!unfNow();

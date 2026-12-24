@@ -6,11 +6,12 @@
 //                                                pattern's own stage above it ('tiled'), or bare ('plane')
 //   takeUp()                                     the same for a surface just opened, whose figure is still to be made, or for a print
 //                                                whose first picture is ('coming')
+//   lent()                                       does the Pattern's own stage stand in the Surface's pane now, at the end of Unfold? The hand is the Pattern's there
 //   makeOpening(), makeFigure()                  how the figure opens, and the figure itself while the Pattern is in front: made in spare time, for
 //                                                Unfold, for the tab and for the scissors to find them
 //   setMarks(on, quiet)                          the marks of the group are shown, or hidden
 
-import { afterPicture, request, soon } from './loop.js';
+import { afterPicture, loop, request, soon } from './loop.js';
 import { nowMs } from './browser.js';
 import { PRINTS, SURFACE_PRINT, takesTc } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
@@ -27,11 +28,33 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
   const print = page.print;
   const { isKind, paintingTorus, activeChart, radialRefused, fluidy, marksOn } = ask;
 
+  /**
+   * At the end of Unfold the Pattern's own stage, at its own zoom, chart and resolution, stands in the Surface's pane, under the edges and the strip. It has the hand there: a drag slides it and a wheel
+   * brings it nearer, as under its own tab, and the edges go with it (torus-print.js, follow). Until Thu 24 Dec 2026 it answered none. Whatever comes next, the stage goes back first: a print whose first
+   * picture is still to come, too (takeUp). An address of another surface left it there, dead under the Surface's canvas until the page was loaded again.
+   */
+  let onLoan = false;
+  function lend(on) {
+    if (on === onLoan) return;
+    onLoan = on;
+    if (on) slotMain.insertBefore(stage2, stage3El); else slotSmall.append(stage2);
+  }
+  /** Has the stage the edges to show over the Pattern, or its last picture on its way out? (page.css) */
+  function markEdges() {
+    const { lined, goes } = parts.loop.torusPrint;
+    for (const [what, on] of [['lines', lined], ['goes', goes]]) if (on !== what in workEl.dataset) { if (on) workEl.dataset[what] = ''; else delete workEl.dataset[what]; }
+  }
+  // As Unfold goes back from its end the Pattern leaves the pane in the same turn of the page that draws the sheet in its place. What is drawn ahead (ahead.js) is seen a picture after a change of the
+  // document that was made with it: the pane stood empty for that one.
+  let back = false;
+  loop.registerStage('surface.back', () => { if (back && page.view.m) { back = false; syncTorus(true, true, true); } }, { order: 5, perfSpan: false });
+  // (the Pattern may come under a hand into another camera than its edges are of, and out of it again)
+  loop.registerStage('surface.edges', () => { if (onLoan) markEdges(); }, { order: 35, perfSpan: false });
   /** Is the drawing in front the one that wears the print? */
   const wears = () => page.layout.mainTab === 'surface' && parts.surfaceViews.front() === printedShape(page.view.m);
   // Shape borrows the existing Pattern renderer while the flat stage is away.
   // Plain ('plane' in URL/state) is a coating choice. It never replaces a print or its saved assignment.
-  function syncTorus(force = false, allowDefault = true) {
+  function syncTorus(force = false, allowDefault = true, inTurn = false) {
     // (a surface that is cut is shown on a shape of its own, or on the one it had with its pieces apart: page-body.js)
     if (parts.body.take()) force = true;
     const available = wears();
@@ -43,24 +66,25 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     const mode = beside ? 'beside' : !available ? '' : print.unpainted ? 'plane' : parts.loop.torusPrint.tiled ? 'tiled' : 'paint';
     // (the pattern that paints the surface is in sight beside it while the scissors are on: a hand may slide it there)
     slotSmall.inert = mode === 'paint' && !parts.layout.both();
-    if (mode === print.torusMode && (!mode || !force)) return;
     const previous = print.torusMode;
+    // (by now it is known whether the surface has a figure that can open: where it has none the key to Unfold goes gray before it is pressed)
+    if (force || mode !== previous) parts.guests.guestKinds.sync();
+    if (mode === previous) back = false;
+    if (mode === previous && (!mode || !force)) return;
+    if (previous === 'tiled' && (mode === 'paint' || mode === 'plane') && !inTurn && parts.guests.unfNow()) { back = page.pane.dirty2 = page.pane.dirty3 = true; request(); return; }
+    back = false;
     print.torusMode = mode;
     if (mode && !beside) workEl.dataset.torus = mode;
     else delete workEl.dataset.torus;
-    // Above the fully tiled print, keep the Unfold scrubber and controls.
-    // This is the real Pattern stage at its own zoom, chart and resolution.
-    // Put it back before a tab switch, refold, print change or another guest.
-    if (previous === 'tiled' && mode !== 'tiled') { slotSmall.append(stage2); stage2.inert = false; }
-    if (mode === 'tiled' && previous !== 'tiled') { slotMain.insertBefore(stage2, stage3El); stage2.inert = true; }
+    lend(mode === 'tiled');
     if (previous && previous !== 'beside' && !(mode && !beside)) parts.printMenu.closePrintMenu(false);
-    if (previous === 'paint' && !paintingTorus()) {
+    if (/^(paint|coming)$/.test(previous) && !paintingTorus()) {
       disc.setChart(activeChart(), page.view.uhpAngle);
-      disc.setZoom(page.view.patZoom);
+      disc.takeBack(page.view.patZoom);
     }
     if (mode) parts.cuts.ensureGeoFresh();
     parts.loop.torusPrint.reset(mode, page.view.patZoom);
-    for (const [what, on] of [['lines', parts.loop.torusPrint.lined], ['goes', parts.loop.torusPrint.goes]]) if (on) workEl.dataset[what] = ''; else delete workEl.dataset[what];
+    markEdges();
     if (mode === 'paint' || mode === 'plane') makeOpening();
     parts.layout.invalidateLayouts();
     parts.printMenu.syncPrintUI();
@@ -114,6 +138,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (!steps || (isMade() && hasPrint())) { syncTorus(true); return; }
     // (two letters in one frame: the figure of the first was never drawn, and the stage has none to go on with)
     if (print.torusMode !== 'coming') page.pane.undrawn3 = page.pane.dirty3;
+    if (onLoan) { lend(false); workEl.dataset.torus = 'paint'; for (const what of ['lines', 'goes']) delete workEl.dataset[what]; }
     print.torusMode = 'coming';
     // (a step comes when the pictures leave time over, and all the same when three of them have left none: under the Jets the figure would never have come. Most
     // steps are short, and as many of them are taken at once as there is time for: 8 ms, where a picture may be the price all the same)
@@ -167,5 +192,5 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (!quiet) { parts.meters.getSkipLog()?.recordEvent('marks', { to: on ? 'on' : 'off' }); parts.url.address(); }
   }
 
-  return { syncTorus, takeUp, setPrint, setMarks, makeOpening, makeFigure };
+  return { syncTorus, takeUp, setPrint, setMarks, makeOpening, makeFigure, lent: () => onLoan };
 }

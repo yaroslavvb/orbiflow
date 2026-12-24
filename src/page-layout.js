@@ -125,8 +125,8 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
 
   /** The Surface alone is in front: its figure, Unfold or Zip it up. */
   const figureAlone = () => !both() && page.layout.mainTab === 'surface';
-  /** The figure, or the patch of Zip it up, as it stands when it is opened. (Unfold is seen through the figure's camera.) */
-  const resetFigure = () => { (parts.guests.zipNow() || stage).resetView(); };
+  /** The figure, or the patch of Zip it up, as it stands when it is opened. (Unfold is seen through the figure's camera; and at its end the Pattern stands there, and goes home.) */
+  const resetFigure = () => { if (parts.print.lent()) parts.places.wayHome(); else (parts.guests.zipNow() || stage).resetView(); };
   /**
    * The keys beside the field are those of the picture in front, each in its one place. His words of Fri 11 Dec 2026,
    * 16:40, of the Surface: "The pattern visualization has a play, reload, and full screen. I think I should still have
@@ -160,6 +160,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     if (!changed) return;
     if (on && workEl) parts.guests.closeGuests();
     parts.print.syncTorus(false, false);
+    if (!on && page.layout.mainTab === 'surface') parts.print.makeOpening();   // (it was not made ahead under the scissors: a press of Unfold is to find it)
     setToy(toyDue(), { quiet: true });
     standReset();
     parts.meters.fidelity.suppress(450);

@@ -84,7 +84,7 @@ test('they are the tiles that the Pattern draws by a walk of its own', () => {
 });
 
 test('each comes out from under a neighbour, which may be on its way itself, over the side between them, and lands where it stays', () => {
-  for (const name of ['oo', '237', '*642', '4*2', '532', 'xxx']) {
+  for (const name of ['oo', '237', '*642', '4*2', '532', '3*2', 'xxx']) {
     const { o } = opening(name), { plane, copies, ring } = o, rest = restOf(o), few = [O, ring[0], ring[Math.floor(ring.length / 2)]], many = Math.min(copies.count, 90);
     // (where a place stands in the picture; and how far apart two motions leave the tile there)
     const seen = (M, p) => { const q = apply(M, p); return plane.kappa > 0 ? [q[0] / (q[2] + 1), q[1] / (q[2] + 1)] : q; }, apart = (g, h) => Math.max(...few.map((p) => { const a = seen(g, p), b = seen(h, p); return Math.hypot(...a.map((v, i) => v - b[i])); }));
@@ -97,8 +97,9 @@ test('each comes out from under a neighbour, which may be on its way itself, ove
       const leaves = firstWhere((t) => copies.at(i, t) !== null), lands = firstWhere((t) => copies.at(i, t) === rest[i]), off = copies.at(i, leaves);
       assert.ok(leaves < lands && lands <= 1, `${name}: copy ${i} is on its way from ${leaves} to ${lands}`);
       assert.ok(apart(copies.at(i, lands - 1e-9) || off, rest[i]) < 1e-3, `${name}: copy ${i} jumps as it lands`);
-      // (over a mirror it is seen from where it stands upright on the side between the two: before that it lies under the one that it turns from)
-      const from = rest.findIndex((g, j) => { const now = copies.depth(j) === copies.depth(i) - 1 && copies.at(j, leaves); return now && o.ways.some((w) => apart(mul(g, w.g), rest[i]) < 1e-5 && (w.mirror || apart(now, off) < 1e-3)); });
+      // (over a mirror of the plane and of the disc it is seen from where it stands upright on the side between the two: before that it lies under the one that it turns from. On the globe upright is
+      // inside the ball, where the eye looks past the tile: there it comes out from under it like any other)
+      const from = rest.findIndex((g, j) => { const now = copies.depth(j) === copies.depth(i) - 1 && copies.at(j, leaves); return now && o.ways.some((w) => apart(mul(g, w.g), rest[i]) < 1e-5 && ((w.mirror && plane.kappa >= 0) || apart(now, off) < 1e-3)); });
       assert.ok(from >= 0, `${name}: copy ${i} comes from no neighbour`);
       assert.ok(firstWhere((t) => copies.at(from, t) === rest[from]) <= lands, `${name}: copy ${i} is at rest before copy ${from}, which it hangs on`);
       // on its way it goes everywhere, and never at a stroke

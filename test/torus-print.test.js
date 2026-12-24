@@ -124,3 +124,82 @@ test('the picture of a strip begins again where its print does, and has all of i
   }
   for (const sig of ['632', 'o', '7.', '*4.']) assert.equal(stripCell(makeModel(sig), 'pebbles'), null, sig);
 });
+
+/** A page at the end of Unfold: what the stage and the disc are told, in `said`. */
+function atTheEnd(sig, { chart, kind = 'pebbles', marked = false } = {}) {
+  globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
+  const m = makeModel(sig), page = { view: { m, chartKind: 'disc', patZoom: 1 }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: false, mainTab: 'surface' }, pane: {} };
+  const said = { disc: [], stage: [] }, hears = (to, name) => (...v) => { said[to].push([name, ...v]); }, placed = { off: [0, 0], deep: null };
+  const box = { left: 0, top: 0, width: 900, height: 900 };
+  const stage = { setTorusUnfold: hears('stage', 'unfold'), setSkin() {}, setTorusTile() {}, card: () => 'desktop_high', side: () => 900 };
+  const disc = { cellScale: 1, whole: 0, cover: 0, scaleE: 200, setChart: hears('disc', 'chart'), setZoom: hears('disc', 'zoom'), putAside: hears('disc', 'aside'), placed: () => placed, invalidateSize() {} };
+  const print = createTorusPrint({ stage, disc, page, isDark: () => true, ownChart: () => page.chart, marked: () => marked, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [] } });
+  page.chart = chart;
+  whole(makeOpen(m));
+  print.reset('paint', 1); print.paint();
+  const goTo = () => { for (const [t, tile] of [[0.5, 0], [0, 0.9], [0, 1]]) { print.unfold({ t, tile }); print.paint(); } page.print.torusMode = 'tiled'; print.reset('tiled', page.view.patZoom); };
+  return { m, page, print, said, placed, goTo, last: () => said.stage.at(-1)?.[1] };
+}
+
+test('at the end of Unfold the Pattern keeps the chart and the zoom that he has it in, however often the end is told', () => {
+  // (the way tells its end twice. In the Riemann sphere, where the stage has no edges to show, the second gave the Pattern the chart and the zoom of the picture that the sheet had worn, and the Jets
+  // stood in the plain plane from then on, up to 2.4 times too large)
+  for (const chart of ['riemann', 'plane']) {
+    const { print, said, goTo } = atTheEnd('632', { chart, kind: 'jets' });
+    goTo(); said.disc.length = 0;
+    print.unfold({ t: 0, tile: 1 });
+    assert.deepEqual(said.disc, [], chart);
+  }
+});
+
+test('the edges of the tiles go with the Pattern where a hand moves it at the end, and are not there while it is a picture that the stage has not', () => {
+  const { m, page, print, placed, goTo, last, said } = atTheEnd('*642', { chart: 'disc' });
+  goTo();
+  assert.ok(print.lined && last().lines && last().zoom === 1);
+  print.follow();
+  const told = said.stage.length;
+  print.follow();
+  assert.equal(said.stage.length, told, 'nothing has moved: the stage is told nothing');
+  Object.assign(page.view, { patZoom: 3 }); placed.off = [0.4, -0.7];
+  print.follow();
+  assert.deepEqual([last().zoom, last().off, last().lines], [3, [0.4, -0.7], true]);
+  // Past 16 times the Pattern has a camera of its own, and comes out of it again.
+  placed.deep = { logZ: 3 }; page.view.patZoom = 16;
+  print.follow();
+  assert.deepEqual([last(), print.lined, print.goes], [null, false, false]);
+  const then = said.stage.length;
+  print.follow();
+  assert.equal(said.stage.length, then);
+  placed.deep = null; page.view.patZoom = 15;
+  print.follow();
+  assert.ok(print.lined && last().lines && last().zoom === 15 && last().shape);
+  assert.equal(m, page.view.m);
+});
+
+test('the stage\'s last picture goes from the end of Unfold once, and is not told again bare; and edges that were made late come', () => {
+  // (another print, or Klein's disc, at the end: the whole pane had the figure's plain colour at once, and it faded off the Pattern in a third of a second)
+  const { page, print, goTo, last } = atTheEnd('*642', { chart: 'disc', marked: true });
+  goTo();
+  assert.ok(last().goes && last().lines && last().cell, 'it goes from under the edges');
+  print.reset('tiled', 1);                                                       // (still on its way: another print)
+  assert.ok(last().lines);
+  page.view.patZoom = 1.5; print.follow();                                       // (the edges are laid, and the print is off the stage)
+  assert.ok(last().lines && !last().goes);
+  print.reset('tiled', 1.5);
+  assert.ok(last().lines && !last().goes && !last().cell, 'and there is no picture that could go now');
+  // An address of another surface at its end: how that opens is not made yet.
+  const m = page.view.m = makeModel('*732');
+  print.reset('tiled', 1);
+  assert.deepEqual([last(), print.lined], [null, false]);
+  whole(makeOpen(m));
+  print.openingMade();
+  assert.ok(print.lined && last().lines && last().shape.edges);
+});
+
+test('the lines of a print are as wide on the closed figure from the first picture on as they are when it opens', () => {
+  // (the picture was laid before its stage was measured: too bold on the laptop, too fine on a phone, and at the press they changed at a stroke)
+  const { print } = atTheEnd('*642', { chart: 'disc' }), was = print.px();
+  assert.ok(Math.abs(was[0] - 2 / (0.47 * 900)) < 1e-9, `${was}`);
+  print.unfold({ t: 0.99, tile: 0 });
+  assert.deepEqual(print.px(), was);
+});

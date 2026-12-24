@@ -42,6 +42,8 @@
     "src/band-line.js": "pane",
     "src/blur3.js": "sphere3d",
     "src/body-chain.js": "sphere3d",
+    "src/body-crown.js": "sphere3d",
+    "src/body-cuffs.js": "sphere3d",
     "src/body-cut.js": "sphere3d",
     "src/body-figure.js": "sphere3d",
     "src/body-map.js": "sphere3d",

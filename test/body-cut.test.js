@@ -117,8 +117,8 @@ test('the painted figures have a body too', () => {
     const A = bodyAfter(B, before, m), { sum, turned } = areas(A, m), C = cutBody(A, m);
     assert.ok(fits(A, m) && turned === 0 && cracks(A) === 0 && cracks(C) === 0 && C.open.pieces.length === 2 && Math.abs(sum - areaOfState(m.st)) < 1e-6, `22222 cut about ${a} and ${b}: ${turned} turned, area ${sum}`);
   }
-  // (a surface with a mirror that has corners is told in no words yet)
-  assert.equal(bodyFor(makeModel(parseSignature('*2233'))), null);
+  // (a surface that is nothing but funnels has none. Mirrors with corners: body-crown.test.js)
+  assert.equal(bodyFor(makeModel(parseSignature('ff'))), null);
 });
 
 test('the reference itself is not moved, and plain oo and ooo are their own reference', () => {
