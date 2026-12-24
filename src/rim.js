@@ -66,14 +66,15 @@ export const endRows = (half) => Array.from({ length: HORN_STEPS + 1 }, (_, k) =
 /**
  * A rim: the orders of its corners in turn (none: it is level), its radius, how high a corner stands above its lowest
  * place, and the angle it is turned by; `long(phi)`: how long it is there for each unit of the angle, where that is not
- * its radius. highAt(phi): how high it stands there. half[i]: half the mouth of a corner i at infinity, and wide[i] the
- * same as an angle. cols: the angles at which a grid needs a column for such a corner.
+ * its radius; `way`: 1 where the corners follow one another as the angle grows, -1 the other way round. highAt(phi): how
+ * high it stands there. half[i]: half the mouth of a corner i at infinity, and wide[i] the same as an angle. cols: the
+ * angles at which a grid needs a column for such a corner.
  */
-export function rimOf(orders, r, high, turn = 0, long = () => r) {
-  const k = orders.length, X = Math.PI / Math.max(1, k), far = orders.map((o) => o === Infinity), mid = (i) => ((i + 0.5) * TAU) / k + turn;
+export function rimOf(orders, r, high, turn = 0, long = () => r, way = 1) {
+  const k = orders.length, X = Math.PI / Math.max(1, k), far = orders.map((o) => o === Infinity), mid = (i) => (way * (i + 0.5) * TAU) / k + turn;
   const per = far.map((f, i) => (f ? long(mid(i)) : r)), half = per.map((l) => Math.min(MOUTH_HALF, 0.3 * X * l)), wide = per.map((l, i) => half[i] / l);
   const rise = per.map((l, i) => (far[i] ? riseOf(half[i], X * l, high) : null));
-  const off = (phi) => { const w = (((phi - turn) % TAU) + TAU) % TAU, i = Math.min(k - 1, Math.floor((w * k) / TAU)); return [i, w - ((i + 0.5) * TAU) / k]; };
+  const off = (phi) => { const w = (((way * (phi - turn)) % TAU) + TAU) % TAU, i = Math.min(k - 1, Math.floor((w * k) / TAU)); return [i, w - ((i + 0.5) * TAU) / k]; };
   const highAt = (phi) => { if (!k) return 0; const [i, d] = off(phi); return far[i] ? rise[i].at(Math.abs(d) * per[i]) : high * (1 - Math.abs(d) / X); };
   const cols = [];
   for (let i = 0; i < k; i++) {
@@ -155,13 +156,16 @@ export const skirtOf = (hf) => ({ long: 1.55 * Math.max(0.14, 0.44 * hf.hw), at:
 
 /** The mirrors' rims of a tube (figure.js, buildTubePose) that go round it level: [{ rim, way: 1 up, -1 down, foot (how
  *  far that way from the middle the rim stands) }]. A tube with a corner at infinity stands with the first of them to the
- *  front, where its open end is seen across. */
+ *  front, where its open end is seen across. The surface is on the left of either mirror as its corners are read, so that
+ *  those of the lower rim follow one another the other way round the tube than those of the upper: ∗234∗234 is another
+ *  surface than ∗234∗243. And they start from half-way round, for as the surface opens the middle of the one mirror's corners
+ *  is across from the side between the other's last and first. */
 export function tubeRims(tb) {
   if (tb.variant !== 'annulus') return [];
   const A = tb.corners || [], B = tb.corners2 || [], first = (list) => ((list.indexOf(Infinity) + 0.5) * TAU) / list.length;
-  const front = A.includes(Infinity) ? TAU / 4 - first(A) : B.includes(Infinity) ? TAU / 4 - first(B) : 0;
-  const at = (way, orders, turn, foot = tb.halfH) => ({ rim: rimOf(orders, tb.waistR, TUBE_TOOTH, front + turn), way, foot });
-  return tb.style === 'funnel' ? [at(-1, A, 0, tb.body)] : [at(1, A, 0), at(-1, B, TAU * (tb.tw || 0))];
+  const front = A.includes(Infinity) ? TAU / 4 - first(A) : B.includes(Infinity) ? first(B) - TAU / 4 : 0;
+  const at = (way, orders, turn, foot = tb.halfH, round = 1) => ({ rim: rimOf(orders, tb.waistR, TUBE_TOOTH, front + turn, undefined, round), way, foot });
+  return tb.style === 'funnel' ? [at(-1, A, 0, tb.body)] : [at(1, A, 0), at(-1, B, TAU * (0.5 + (tb.tw || 0)), tb.halfH, -1)];
 }
 
 /** Where the open ends of a tube or a band run out: the figure is given room for them (figure.js, poseFrameInput). */

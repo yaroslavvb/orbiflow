@@ -29,9 +29,10 @@ import { cellOf, clampNum, downIn, evenWay, evenWithin, howDeep, inCollar, inNee
  * the length of both. Where an end's corners stand elsewhere round the tube than the sheet's (a tube stands with a corner
  * at infinity to the front, a quarter turn from there at the most: unfold-hyp.js, walkOnTube; and the page's Twist turns
  * the lower end), the sheet is wrung evenly from one end to the other; an end with no corners stays as it is, which is the
- * least motion.
+ * least motion. `onto`: how far the two mouths turn (as ontoRims says it) where that is not by the least motion: the sheet
+ * that a print is painted on (skin-twin.js) does not move, and is wrung the least.
  */
-export function sleevePlan(scene, pose) {
+export function sleevePlan(scene, pose, { onto = ontoRims } = {}) {
   const p = pose.pieces.length === 1 ? pose.pieces[0] : null, tb = p && p.tube, cell = tb ? cellOf(scene.hyp) : null;
   if (!cell || tb.variant !== 'annulus' || !(tb.waistR > 0) || cell.mouths.length !== 2) return null;
   const { mouths, k, sides } = cell, R = tb.waistR, all = tubeRims(tb), low = all.find((r) => r.way < 0), high = all.find((r) => r.way > 0), rings = !high && tb.bell ? tb.bell.rings : null;
@@ -39,7 +40,7 @@ export function sleevePlan(scene, pose) {
   // which mouth is up: the one whose corners go on the upper rim with the least turn
   let best = null;
   for (const [a, b] of [[mouths[0], mouths[1]], [mouths[1], mouths[0]]]) {
-    const t = a.flare === !!high || b.flare ? null : ontoRims(a.corners, b.corners, high, low);
+    const t = a.flare === !!high || b.flare ? null : onto(a.corners, b.corners, high, low);
     if (t && (!best || t.most < best.most - 1e-9)) best = { a, b, ...t };
   }
   if (!best) return null;

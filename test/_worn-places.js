@@ -117,9 +117,11 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
   // ---- no fold, and the area
   let up = 0, down = 0, turned = 0, worst = 0;
   const signs = new Int8Array(tri.length / 3);
-  for (let t = 0; t < tri.length; t += 3) { const a = triArea(P[tri[t]], P[tri[t + 1]], P[tri[t + 2]]); signs[t / 3] = Math.sign(a); if (a > 0) up += a; else down -= a; }
+  // (which way round one runs is told by the volume under it, from the differences of its corners: far out, where the angles that the area goes by have no digits left, that has)
+  const volume = (a, b, c) => { const u = b.map((x, i) => x - a[i]), v = c.map((x, i) => x - a[i]); return a[0] * (u[1] * v[2] - u[2] * v[1]) - a[1] * (u[0] * v[2] - u[2] * v[0]) + a[2] * (u[0] * v[1] - u[1] * v[0]); }, size = Float64Array.from({ length: tri.length / 3 }, (_, t) => volume(P[tri[3 * t]], P[tri[3 * t + 1]], P[tri[3 * t + 2]]) / 2);
+  for (let t = 0; t < tri.length; t += 3) { const a = Math.abs(triArea(P[tri[t]], P[tri[t + 1]], P[tri[t + 2]])); signs[t / 3] = Math.sign(size[t / 3]); if (signs[t / 3] > 0) up += a; else down += a; }
   const way = up >= down ? 1 : -1, area = Math.abs(up - down), over = Math.min(up, down);
-  for (let t = 0; t < tri.length; t += 3) if (signs[t / 3] === -way) { const a = Math.abs(triArea(P[tri[t]], P[tri[t + 1]], P[tri[t + 2]])); if (a > 1e-9) turned++; worst = Math.max(worst, a); }
+  for (let t = 0; t < tri.length; t += 3) if (signs[t / 3] === -way) { const a = Math.abs(size[t / 3]); if (a > 1e-9) turned++; worst = Math.max(worst, a); }
   if (turned) say(`${turned} triangles are turned over, the largest ${worst.toExponential(1)}, ${((100 * over) / (up + down)).toFixed(3)} % of the area`);
   const expected = areaOfState(st), waists = Object.values(st.cuts).filter((c) => c.open), most = expected + (seamsMirror(st) ? 0.5 : 1) * waists.reduce((s, c) => s + c.len * Math.sinh(COLLAR), 0), cusps = st.orders.filter((o) => o === Infinity).length + (st.corners || []).filter((o) => o === Infinity).length;
   if (!(area > expected - TIP * cusps - 1e-4 * (1 + expected)) || !(area < most + 1e-4 * (1 + expected))) say(`area ${area.toFixed(5)}, and the surface has ${expected.toFixed(5)}${waists.length ? ' to ' + most.toFixed(5) : ''}`);

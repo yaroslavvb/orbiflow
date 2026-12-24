@@ -9,9 +9,20 @@
 // and one that the figure's shape would show the loss of. Where a flat triangle leans on such an edge, that edge is cut at the foot of the triangle's height,
 // and the edge it is sewn to on the figure with it, at the same place. As in skin-cut.js a new point lies flat between the two ends, so that the figure keeps its shape.
 //
-// In the collar of a cut, where a twist slides the pattern, the sheet is then cut in rows along the cut.
+// The sheet lies flat in three places at once: on the cell, where its edges are straight; in the pattern, where the map bends them; and on the figure. It has to be
+// a good one in the first two, triangle by triangle. So an edge gives way only where that is so before and after; and a triangle that lies the wrong way round in
+// the pattern from the start, its longest side bent by more than the triangle is high, has that side cut in the middle until it does not.
 //
-//   evened(cut, place, lines, deepIn)  -> a sheet of the same form     cut: what skin-cut.js made ({ U, piece, pos, tile, tri, fade }); place(u, piece, out): the map; lines: its creases; deepIn: how deep in a collar a point is
+// In the collar of a cut, where a twist slides the pattern, the sheet is then cut in rows along the cut. A point that stands within a hair of a row is moved onto
+// it, as cutting there would leave a splinter. How deep in its collar each point is, is settled here and goes with the sheet: at another Length of the cut the
+// map would tell it a little otherwise, the rows would come off the sheet's own lines, and a slide would turn over what lies between.
+//
+// At last the sheet is proofed at other shapes of the surface (`shapes`), for a Length or a Twist changes the places and never the sheet: a triangle that goes over at
+// one of them, or comes near to it, is given another diagonal, or one of its corners is moved a little way along an edge.
+//
+//   evened(cut, place, lines, deepIn, shapes)  -> a sheet of the same form, and `deep`: how deep in a collar each of its points is, for the map (skin-map.js, place)
+//                                         cut: what skin-cut.js made ({ U, piece, pos, tile, tri, fade }); place(u, piece, out, deep): the map; lines: its creases;
+//                                         deepIn(u, piece, id): how deep in a collar a point is; shapes: the map's place at other shapes of the same surface
 //   withRimsSewn(mesh)                 -> its triangles, those along a rim given the points of a rim that lies on theirs
 //   onLines(scene, pos, lines)         -> { scene, pos } for skin-cut.js: the points that stand very near one of the lines put on it
 
@@ -25,7 +36,9 @@ const BLUNT = Math.cos((145 * Math.PI) / 180);
 const LEAST = 2e-3, SHORT = 1.5e-3;
 /** How far the figure's surface may move where the diagonal of four corners is changed, and how near together two of its points are one: shares of the figure's size. */
 const MOVED = 1.5e-3, NEAR = 3e-6;
-const ROUNDS = 5;
+const ROUNDS = 3;
+/** A triangle is steady whose area at every shape that the sheet is proofed at is at least this share of what it is at another. */
+const STEADY = 0.2;
 /** A line or a row that crosses an edge nearer to its end than this share of it goes through the end: the end is moved onto it. */
 const HAIR = 0.04;
 
@@ -120,7 +133,8 @@ export function onLines(scene, pos, lines) {
   return any ? { scene: { ...scene, hyp: { ...scene.hyp, mesh: { ...mesh, U, X } } }, pos: at } : { scene, pos };
 }
 
-export function evened(cut, place, lines = [], deepIn = null) {
+/** The sheet that skin-cut.js made, evened out for the map (the head of this file says how, and what it is handed). */
+export function evened(cut, place, lines = [], deepIn = null, shapes = []) {
   const flat = cut.U.length === 3 * cut.piece.length, U = flat ? Array.from(cut.U) : cut.U.flat(), piece = Array.from(cut.piece), pos = Array.from(cut.pos), tile = Array.from(cut.tile), fade = cut.fade ? Array.from(cut.fade) : null;
   const T = Array.from(cut.tri), twin = new Array(T.length).fill(-1), P = [], u = [0, 0, 0], p = [0, 0, 0];
   let n = piece.length, size = 0;
@@ -162,15 +176,25 @@ export function evened(cut, place, lines = [], deepIn = null) {
     if (v.every((x) => piece[x] === piece[v[0]])) return piece[v[0]];
     return [...new Set(v.map((x) => piece[x]))].find((leaf) => v.every((x) => { if (piece[x] === leaf) return true; map(x, leaf); return Math.hypot(p[0] - P[3 * x], p[1] - P[3 * x + 1]) < 1e-6 * p[2]; })) ?? -1;
   };
+  /** Twice the area of a triangle on the flat cell, less than nought where it runs the other way round than its piece of the tile does. The sheet stays one there, whatever is changed: an edge that is straight on the cell is bent in the pattern, and by the pattern's straight ones alone a corner would come to lie on the wrong side of it. */
+  const inCell = (a, b, c, leaf) => { const z = U[3 * a + 2], x = U[3 * a] / z, y = U[3 * a + 1] / z, w = U[3 * b + 2], v = U[3 * c + 2]; return (hands.get(leaf) || 1) * ((U[3 * b] / w - x) * (U[3 * c + 1] / v - y) - (U[3 * b + 1] / w - y) * (U[3 * c] / v - x)); }, hands = new Map();
+  for (let t = 0; t < T.length; t += 3) if (piece[T[t]] === piece[T[t + 1]] && piece[T[t]] === piece[T[t + 2]]) { const k = piece[T[t]]; hands.set(k, (hands.get(k) || 0) + sense * Math.sign(inCell(T[t], T[t + 1], T[t + 2], -1))); }
+  for (const [k, x] of hands) hands.set(k, sense * Math.sign(x) || 1);
   const vec = (a, b) => [pos[3 * b] - pos[3 * a], pos[3 * b + 1] - pos[3 * a + 1], pos[3 * b + 2] - pos[3 * a + 2]], cross = (x, y) => [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
   /** Do both points stand on one row of a collar? (`deep`: how deep each is in one, once the rows are cut) */
   let deep = null, depthOf = null;
+  /** The depth of a point as the map is told it: a point on the cut itself is in the collar on either side of it, and its depth there is nought at any Length. */
+  const deepOf = (v) => (deep && !(deep[v] && deep[v].r < 1e-7) ? deep[v] : undefined);
   const onRow = (a, b) => { const A = deep && deep[a], B = deep && deep[b]; return !!A && !!B && A.id === B.id && Math.abs(A.r - B.r) < 1e-7 && Math.abs(A.r * A.rows - Math.round(A.r * A.rows)) < 1e-6; };
   /** Do two points stand on one line that has to stay: a crease of the map, or a row? */
   const onLine = (a, b) => both(creases[a], creases[b]) || onRow(a, b);
+  /** Does the line that the edge from a to b lies along run through the corner c instead, between the two? */
+  const passes = (a, b, c) => onLine(a, c) && onLine(b, c) && inPlane(a, b) > Math.max(inPlane(a, c), inPlane(b, c));
   /** May the edge from a to b, between the corners c and d, give way to the one from c to d? (Not where that leaves a triangle with all its corners on one line: a row bends a little, and a crease does not.) */
   const free = (a, b, c, d, wrong = false) => {
-    if (c === d || onLine(a, b) || (onLine(c, d) && (onLine(a, c) && onLine(a, d) || onLine(b, c) && onLine(b, d))) || !(sense * round(a, d, c) > 0) || !(sense * round(d, b, c) > 0) || share(a, b, c, d) < 0) return false;
+    if (c === d || (onLine(a, b) && !passes(a, b, c) && !passes(a, b, d)) || (onLine(c, d) && (onLine(a, c) && onLine(a, d) || onLine(b, c) && onLine(b, d))) || !(sense * round(a, d, c) > 0) || !(sense * round(d, b, c) > 0)) return false;
+    const leaf = share(a, b, c, d);
+    if (leaf < 0 || !(inCell(a, d, c, leaf) > 0) || !(inCell(d, b, c, leaf) > 0)) return false;
     const ab = vec(a, b), ac = vec(a, c), ad = vec(a, d), cd = vec(c, d), x = cross(ab, cd), l = Math.hypot(...x);
     if (!(l > 0) || Math.abs(dot(ac, x)) > MOVED * size * l) return false;
     // (and on the figure the two new triangles look the way the two old ones did; but a triangle that lies the wrong way round in the pattern gives way for as little as that)
@@ -178,21 +202,28 @@ export function evened(cut, place, lines = [], deepIn = null) {
     const N = cross(ab, ac), M = cross(ad, ab), one = cross(ad, ac), two = cross(vec(d, b), vec(d, c));
     return dot(one, N) > 0 && dot(one, M) > 0 && dot(two, N) > 0 && dot(two, M) > 0;
   };
+  /** The edge h, between two triangles, given up for the other diagonal of their four corners. (Not at a corner with three triangles round it: two of them would lie on one another.) */
+  const flip = (h) => {
+    const g = twin[h], nh = next(h), ng = next(g), c = T[last(h)], d = T[last(g)], ad = twin[ng], bc = twin[nh];
+    if ((ad >= 0 && T[last(ad)] === c) || (bc >= 0 && T[last(bc)] === d)) return false;
+    T[nh] = d; T[ng] = c;                                                    // a b c and b a d: a d c and b c d
+    pair(h, ad); pair(g, bc); pair(nh, ng);
+    return true;
+  };
   /** The other diagonal, wherever it is the fairer one, or where one of the two triangles lies the wrong way round. */
   const turn = (queue) => {
-    const waits = new Set(queue);
+    // (two measures mixed are no potential: five diagonals of a pentagon may follow one another round and round. No edge is given up more than twice)
+    const waits = new Set(queue), gone = new Map();
     for (let left = 30 * T.length; queue.length && left > 0; left--) {
       const h = queue.pop(), g = twin[h];
       waits.delete(h);
       if (g < 0) continue;
-      const nh = next(h), lh = last(h), ng = next(g), lg = last(g), a = T[h], b = T[nh], c = T[lh], d = T[lg];
+      const lh = last(h), lg = last(g), a = T[h], b = T[next(h)], c = T[lh], d = T[lg];
       const wrong = !(sense * round(a, b, c) > 0) || !(sense * round(b, a, d) > 0), now = wrong ? -Infinity : fair(a, b, c, d);
       if (!(now < -1e-9) || !(wrong || fair(c, d, a, b) > now + 1e-9) || !free(a, b, c, d, wrong)) continue;
-      const ad = twin[ng], bc = twin[nh];
-      // (a corner with three triangles round it: turned, two of them would lie on one another)
-      if ((ad >= 0 && T[last(ad)] === c) || (bc >= 0 && T[last(bc)] === d)) continue;
-      T[nh] = d; T[ng] = c;                                                  // a b c and b a d: a d c and b c d
-      pair(h, ad); pair(g, bc); pair(nh, ng);
+      const edge = a < b ? way(a, b) : way(b, a), times = gone.get(edge) || 0;
+      if (times > 1 || !flip(h)) continue;
+      gone.set(edge, times + 1);
       for (const e of [h, g, lh, lg]) if (twin[e] >= 0 && !waits.has(e) && !waits.has(twin[e])) { waits.add(e); queue.push(e); }
     }
   };
@@ -235,43 +266,70 @@ export function evened(cut, place, lines = [], deepIn = null) {
     return v;
   };
 
-  /** Would a new point at the share s of the edge h leave the triangles on it the right way round? (The map bends an edge a little, and the corner of a very flat triangle may stand nearer to it than that.) */
-  const fits = (h, s) => {
+  /** Cut the edge h at the share s, and the one that it is sewn to at the same place, if both may be cut there (`may`). → the new points, or null. */
+  const cutSewn = (h, s, touched, may = () => true) => {
+    const a = T[h], b = T[next(h)], o = twin[h] < 0 ? sewn.get(way(a, b)) : null;
+    let g = -1, back = false;
+    if (o) { g = open.get(way(o[0], o[1])) ?? -1; if (g < 0) { g = open.get(way(o[1], o[0])) ?? -1; back = true; } if (g < 0 || Math.floor(g / 3) === Math.floor(h / 3)) return null; }
+    if (still.has(way(a, b)) || !may(h, s) || (g >= 0 && !may(g, back ? 1 - s : s))) return null;
+    const v = halve(h, s, touched);
+    if (g < 0) return [v];
+    const w = halve(g, back ? 1 - s : s, touched);
+    sew(sewn, a, v, o[0], w); sew(sewn, v, b, w, o[1]);
+    return [v, w];
+  };
+  /** The longest side of the triangle t in the pattern: { k: which, s: where the foot of the triangle's height is on it, far, one, two: the squares of the three, `one` from its first end to the corner across from it }. */
+  const longest = (t) => {
+    const l = [inPlane(T[t], T[t + 1]), inPlane(T[t + 1], T[t + 2]), inPlane(T[t + 2], T[t])], k = l[0] >= l[1] && l[0] >= l[2] ? 0 : l[1] >= l[2] ? 1 : 2, far = l[k], one = l[(k + 2) % 3], two = l[(k + 1) % 3];
+    return { k, s: Math.max(0.1, Math.min(0.9, (one + far - two) / (2 * far))), far, one, two };
+  };
+
+  /** Is it well to cut the edge h at the share s? judge(was, one, two): a triangle on it, and the two that it would be cut in, by their corners. */
+  const tried = (h, s, judge) => {
     const a = T[h], b = T[next(h)], leaf = share(a, b);
-    spot(a, b, s); place(u, leaf < 0 ? piece[a] : leaf, p); P.push(p[0], p[1], p[2]);
-    const good = (x, y, z) => sense * round(x, y, z) > 0, ok = [h, twin[h]].every((g) => { if (g < 0) return true; const x = T[g], y = T[next(g)], z = T[last(g)]; return !good(x, y, z) || (good(x, n, z) && good(n, y, z)); });
-    P.length = 3 * n;
+    spot(a, b, s); U.push(u[0], u[1], u[2]); piece.push(leaf < 0 ? piece[a] : leaf); map(n, piece[n]); P.push(p[0], p[1], p[2]);
+    if (deep) deep.push(onRow(a, b) ? deep[a] : depthOf(n));
+    if (proofs.length) { proofed(n); for (const g of grown) g.push((g[a] + g[b]) / 2); }
+    const ok = [h, twin[h]].every((g) => g < 0 || judge([T[g], T[next(g)], T[last(g)]], [T[g], n, T[last(g)]], [n, T[next(g)], T[last(g)]]));
+    U.length = P.length = 3 * n; piece.length = n;
+    if (deep) deep.length = n;
+    for (const Q of proofs) Q.length = 3 * n;
+    for (const g of grown) g.length = n;
     return ok;
   };
+  /** Would the triangles on the edge stay the right way round? (The map bends an edge a little, and the corner of a very flat triangle may stand nearer to it than that.) */
+  const good = (t) => sense * round(...t) > 0, fits = (h, s) => tried(h, s, (was, one, two) => !good(was) || (good(one) && good(two)));
   /** The sides that run out of the corner T[h], one for each triangle round it; `closed`: they go all the way round. */
   const roundOf = (h) => {
     const out = [h];
     for (let g = twin[last(h)]; g !== h; g = twin[last(g)]) { if (g < 0) { for (let e = twin[h]; e >= 0; e = twin[next(e)]) out.unshift(next(e)); return { out, closed: false }; } out.push(g); }
     return { out, closed: true };
   };
+  /** Is the corner on a line that has to stay? */
+  const held = (v) => !!creases[v] || (!!deep && !!deep[v] && Math.abs(deep[v].r * deep[v].rows - Math.round(deep[v].r * deep[v].rows)) < 1e-6);
   /**
-   * May the corner v be moved along the edge between it and w? Not off a crease or a row. On the rim it stays on it, and on the fold between two pieces of the tile on that, where they run on
-   * straight there. → the sides that run out of it, or null.
+   * May the corner v be moved along the edge between it and w? Where a line runs through it that has to stay (the rim, the fold between two pieces of the tile, a crease, a row)
+   * only along that, and only where it runs straight on there; not where two of them meet. → the sides that run out of it, or null.
    */
   const loose = (v, w, h) => {
-    if (creases[v] || (deep && deep[v] && Math.abs(deep[v].r * deep[v].rows - Math.round(deep[v].r * deep[v].rows)) < 1e-6)) return null;
-    const { out, closed } = roundOf(h), leaf = out.map((g) => share(T[g], T[next(g)], T[last(g)])), ends = [];
-    if (leaf.includes(-1)) return null;
-    // (the edges it may be moved along: all of them, or the two that part the pieces, or the rim's two)
-    if (!closed) ends.push(T[next(out[0])], T[last(out[out.length - 1])]); else out.forEach((g, i) => { if (leaf[i] !== leaf[(i + leaf.length - 1) % leaf.length]) ends.push(T[next(g)]); });
-    if (!closed && leaf.some((x) => x !== leaf[0])) return null;
-    if (!ends.length) return out;
-    if (ends.length !== 2 || !ends.includes(w)) return null;
-    const [a, b] = ends.map((x) => [U[3 * x] / U[3 * x + 2] - U[3 * v] / U[3 * v + 2], U[3 * x + 1] / U[3 * x + 2] - U[3 * v + 1] / U[3 * v + 2]]), l = Math.hypot(...a) * Math.hypot(...b);
-    return a[0] * b[0] + a[1] * b[1] < 0 && Math.abs(a[0] * b[1] - a[1] * b[0]) < 1e-7 * l ? out : null;
+    const { out, closed } = roundOf(h), leaf = out.map((g) => share(T[g], T[next(g)], T[last(g)])), to = out.map((g) => T[next(g)]);
+    if (leaf.includes(-1) || (!closed && leaf.some((x) => x !== leaf[0]))) return null;
+    if (!closed) to.push(T[last(out[out.length - 1])]);
+    const ends = to.filter((x, i) => (closed ? leaf[i] !== leaf[(i || leaf.length) - 1] : i === 0 || i === to.length - 1) || onLine(v, x)), on = held(v);
+    if (!ends.length && !on) return out;
+    if (ends.length !== 2 || !ends.includes(w) || (on && !ends.every((x) => onLine(v, x)))) return null;
+    const [a, b] = ends.map((x) => [U[3 * x] / U[3 * x + 2] - U[3 * v] / U[3 * v + 2], U[3 * x + 1] / U[3 * x + 2] - U[3 * v + 1] / U[3 * v + 2]]), one = Math.hypot(...a), two = Math.hypot(...b), row = ends.every((x) => onRow(v, x));
+    // (a row bends a little, and the sheet follows it by straight pieces wherever its corners stand on it. Between two corners as good as at one place there is no saying which way it runs)
+    if (row && Math.min(one, two) < 1e-6) return out;
+    return a[0] * b[0] + a[1] * b[1] < 0 && Math.abs(a[0] * b[1] - a[1] * b[0]) < (row ? 0.1 : 1e-7) * one * two ? out : null;
   };
   /**
    * The corner v moved along the edge h between it and w, the share s of the way to w, and the one it is sewn to with it: onto a row that passes within a hair of it (`to`: how deep that
-   * is), or where it stands better. Says whether it could be, with every triangle round it the right way round.
+   * is), or where it stands better. good(rounds): is it well there, `rounds` being the sides that run out of either corner? If not, or if on the figure more of the triangles look away from
+   * where they all looked before, all is put back. Says whether it was moved.
    */
-  const shift = (h, v, w, s, to) => {
+  const shift = (h, v, w, s, to, good) => {
     const at = (g, x) => (T[g] === x ? g : next(g)), moves = [{ v, w, out: loose(v, w, at(h, v)) }];
-    // (sideOut: the side at whose start the corner is; at the edge's far end it is the next one of the triangle)
     if (!moves[0].out) return false;
     if (twin[h] < 0) {
       const o = sewn.get(way(v, w));
@@ -285,36 +343,89 @@ export function evened(cut, place, lines = [], deepIn = null) {
         moves.push({ v: o[0], w: o[1], out: one });
       }
     }
-    const was = moves.map(({ v: x }) => ({ x, U: U.slice(3 * x, 3 * x + 3), P: P.slice(3 * x, 3 * x + 3), pos: pos.slice(3 * x, 3 * x + 3), tile: tile.slice(2 * x, 2 * x + 2), fade: fade && fade[x] }));
-    // (on the figure no more of the triangles there may look away from where they all looked before)
+    const was = moves.map(({ v: x }) => ({ x, U: U.slice(3 * x, 3 * x + 3), P: P.slice(3 * x, 3 * x + 3), pos: pos.slice(3 * x, 3 * x + 3), tile: tile.slice(2 * x, 2 * x + 2), fade: fade && fade[x], deep: deep && deep[x], proofs: proofs.map((Q) => Q.slice(3 * x, 3 * x + 3)) }));
     const faces = ({ out }) => out.map((g) => cross(vec(T[g], T[next(g)]), vec(T[g], T[last(g)]))), look = moves.map((x) => faces(x).reduce((sum, f) => [sum[0] + f[0], sum[1] + f[1], sum[2] + f[2]], [0, 0, 0]));
     const away = () => moves.reduce((k, x, i) => k + faces(x).filter((f) => !(dot(f, look[i]) > 0)).length, 0), before = away();
-    for (const x of moves) putBetween(x.v, x.v, x.w, s);
-    if (moves.every(({ out }) => out.every((g) => sense * round(T[g], T[next(g)], T[last(g)]) > 0)) && away() <= before) { if (deep) for (const x of moves) deep[x.v] = to || depthOf(x.v); return true; }
-    for (const x of was) { for (let k = 0; k < 3; k++) { U[3 * x.x + k] = x.U[k]; P[3 * x.x + k] = x.P[k]; pos[3 * x.x + k] = x.pos[k]; } tile[2 * x.x] = x.tile[0]; tile[2 * x.x + 1] = x.tile[1]; if (fade) fade[x.x] = x.fade; }
+    for (const x of moves) { const row = to || (onRow(x.v, x.w) && deep[x.v]); putBetween(x.v, x.v, x.w, s); if (deep) deep[x.v] = row || depthOf(x.v); proofed(x.v); }
+    if (good(moves.map((x) => x.out)) && away() <= before) return true;
+    for (const x of was) {
+      for (let k = 0; k < 3; k++) { U[3 * x.x + k] = x.U[k]; P[3 * x.x + k] = x.P[k]; pos[3 * x.x + k] = x.pos[k]; proofs.forEach((Q, i) => { Q[3 * x.x + k] = x.proofs[i][k]; }); }
+      tile[2 * x.x] = x.tile[0]; tile[2 * x.x + 1] = x.tile[1];
+      if (fade) fade[x.x] = x.fade;
+      if (deep) deep[x.x] = x.deep;
+    }
     return false;
   };
+  const upright = (rounds) => rounds.every((out) => out.every((g) => { const a = T[g], b = T[next(g)], c = T[last(g)]; return sense * round(a, b, c) > 0 && inCell(a, b, c, share(a, b, c)) > 0; }));
 
-  /** A triangle that is still the wrong way round is a flat one, with a corner a hair beyond the edge across from it: that corner is moved a little along another of its edges. */
+  /** The places of the sheet's points at the other shapes, and of the point v again once it has moved; and how much larger the sheet is about each point there than here. */
+  const proofs = [], grown = [], proofed = (v) => proofs.forEach((Q, i) => { u[0] = U[3 * v]; u[1] = U[3 * v + 1]; u[2] = U[3 * v + 2]; shapes[i](u, piece[v], p, deepOf(v)); Q[3 * v] = p[0]; Q[3 * v + 1] = p[1]; Q[3 * v + 2] = p[2]; });
+  /** Twice the area of a triangle at one of the shapes, less than nought where it lies the wrong way round there. */
+  const areaIn = (Q, a, b, c) => {
+    const x = Q[3 * a], y = Q[3 * a + 1], z = Q[3 * a + 2], x1 = Q[3 * b] - x, y1 = Q[3 * b + 1] - y, z1 = Q[3 * b + 2] - z, x2 = Q[3 * c] - x, y2 = Q[3 * c + 1] - y, z2 = Q[3 * c + 2] - z;
+    return sense * (x * (y1 * z2 - z1 * y2) + y * (z1 * x2 - x1 * z2) + z * (x1 * y2 - y1 * x2));
+  };
+  /** How steady a triangle is: its least area among the shapes over its greatest, but for what the whole sheet about it grows or shrinks by. */
+  const steady = (a, b, c) => {
+    if (!(inCell(a, b, c, share(a, b, c)) > 0)) return -1;
+    let least = areaIn(P, a, b, c), most = Math.abs(least);
+    proofs.forEach((Q, i) => { const g = grown[i], x = (3 * areaIn(Q, a, b, c)) / (g[a] + g[b] + g[c]); least = Math.min(least, x); most = Math.max(most, Math.abs(x)); });
+    return least / Math.max(1e-300, most);
+  };
+  const weakest = (rounds) => rounds.reduce((m, out) => out.reduce((q, g) => Math.min(q, steady(T[g], T[next(g)], T[last(g)])), m), Infinity);
+  const SHARES = [0.1, 0.25, 0.03];
+  /**
+   * What is left that lies the wrong way round, here or at one of the other shapes, or as good as does: those bend the sheet another way, and a flat triangle goes over with that. The other
+   * diagonal of one of its sides, or one of its corners moved a little along an edge, wherever the least steady triangle there is the steadier for it. Says whether anything was mended.
+   */
   const mend = () => {
-    for (let t = 0; t < T.length; t += 3) {
-      if (sense * round(T[t], T[t + 1], T[t + 2]) > 0) continue;
-      [t, t + 1, t + 2].some((h) => { const { out } = roundOf(h); return [0.03, 0.1, 0.25].some((s) => out.some((g) => shift(g, T[h], T[next(g)], s, null))); });
+    const weak = [], of = (t) => steady(T[t], T[t + 1], T[t + 2]);
+    let done = false;
+    for (let t = 0; t < T.length; t += 3) { const how = of(t); if (how < STEADY) weak.push({ t, how }); }
+    for (const { t } of weak.sort((x, y) => x.how - y.how)) {
+      if (!(of(t) < STEADY)) continue;
+      const sides = [t, t + 1, t + 2];
+      if (sides.some((h) => {
+        const g = twin[h], a = T[h], b = T[next(h)], c = T[last(h)], d = g < 0 ? c : T[last(g)], now = Math.min(of(t), g < 0 ? 0 : of(g - (g % 3)));
+        return d !== c && free(a, b, c, d, !(now > 0)) && Math.min(steady(a, d, c), steady(d, b, c)) > Math.max(STEADY / 2, 1.5 * now) && flip(h);
+      })) { done = true; continue; }
+      if (sides.some((h) => { const { out } = roundOf(h), least = Math.max(STEADY / 2, 1.5 * weakest([out])); return SHARES.some((s) => out.some((g) => shift(g, T[h], T[next(g)], s, null, (rounds) => weakest(rounds) > least))); })) { done = true; continue; }
+      // (the map bends its longest side by more than it is high: cut there, one of the halves at least comes right, and the other is bent by much less. Where neither does, the map itself
+      // runs back on itself at that shape, and no cutting helps. A triangle beside it may not become one that would have to be cut in its turn)
+      if (of(t) < STEADY / 8) {
+        const { k, s } = longest(t), a = T[t + k], b = T[next(t + k)];
+        const better = (was, one, two) => { const x = steady(...one), y = steady(...two); return steady(...was) < STEADY / 8 ? Math.max(x, y) > STEADY / 2 : Math.min(x, y) > STEADY / 8; };
+        for (const v of cutSewn(t + k, Math.max(0.25, Math.min(0.75, s)), [], (h, x) => tried(h, x, better)) || []) { proofed(v); for (const g of grown) g[v] = (g[a] + g[b]) / 2; done = true; }
+      }
+    }
+    return done;
+  };
+  /**
+   * A triangle that no other diagonal sets right lies the wrong way round because its longest side is bent, on the map, by more than the triangle is high. Cut in the middle, the side's halves
+   * are bent by a quarter of that each, and the triangle is as high as before. (On the cell it lies the right way round, and so it comes right in a few rounds.)
+   */
+  const straighten = () => {
+    for (let r = 0; r < 8; r++) {
+      const touched = [], bent = [];
+      for (let t = 0; t < T.length; t += 3) if (!(sense * round(T[t], T[t + 1], T[t + 2]) > 0)) bent.push({ t, was: [T[t], T[t + 1], T[t + 2]] });
+      if (!bent.length) return;
+      for (const { t, was } of bent) { const { k, far } = longest(t); if (far > LEAST * LEAST && was.every((v, i) => T[t + i] === v)) cutSewn(t + k, 0.5, touched); }
+      if (!touched.length) return;
+      turn([...new Set(touched)]);
     }
   };
   /** Even the whole sheet out: the diagonals, and then the edges that have to stay, a round of cutting at a time. */
   const evenOut = () => {
     turn(T.map((_, h) => h).filter((h) => twin[h] > h));
+    straighten();
     for (let r = 0; r < ROUNDS; r++) if (!cutFlats()) break;
-    mend();
   };
   const cutFlats = () => {
     // which edges have a flat triangle leaning on them, the flattest first
     const flats = [];
     for (let t = 0; t < T.length; t += 3) {
-      const s = [inPlane(T[t], T[t + 1]), inPlane(T[t + 1], T[t + 2]), inPlane(T[t + 2], T[t])], k = s[0] >= s[1] && s[0] >= s[2] ? 0 : s[1] >= s[2] ? 1 : 2, far = s[k], one = s[(k + 2) % 3], two = s[(k + 1) % 3];
-      // (one: from the edge's first end to the corner across from it, two: from there to its other end)
-      if (far > LEAST * LEAST && onFigure(T[t + k], T[t + ((k + 1) % 3)]) > (SHORT * size) ** 2 && one > 0 && two > 0 && (one + two - far) / (2 * Math.sqrt(one * two)) < BLUNT) flats.push({ h: t + k, a: T[t + k], b: T[t + ((k + 1) % 3)], s: Math.max(0.1, Math.min(0.9, (one + far - two) / (2 * far))), how: far / (one + two) });
+      const { k, s, far, one, two } = longest(t);
+      if (far > LEAST * LEAST && onFigure(T[t + k], T[t + ((k + 1) % 3)]) > (SHORT * size) ** 2 && one > 0 && two > 0 && (one + two - far) / (2 * Math.sqrt(one * two)) < BLUNT) flats.push({ h: t + k, a: T[t + k], b: T[t + ((k + 1) % 3)], s, how: far / (one + two) });
     }
     if (!flats.length) return false;
     flats.sort((x, y) => y.how - x.how);
@@ -324,16 +435,8 @@ export function evened(cut, place, lines = [], deepIn = null) {
       if (T[h] !== a || T[next(h)] !== b) continue;
       // (only where the edge has to stay: a flat triangle inside, that the rule leaves as it is, has a neighbour as flat, and cutting makes more of them)
       if (twin[h] >= 0) { const c = T[last(h)], d = T[last(twin[h])]; if (!(fair(a, b, c, d) < -1e-9) || free(a, b, c, d)) continue; }
-      if (still.has(way(a, b)) || done.has(Math.floor(h / 3)) || (twin[h] >= 0 && done.has(Math.floor(twin[h] / 3)))) continue;
-      const o = twin[h] < 0 ? sewn.get(way(a, b)) : null;
-      let g = -1, back = false;
-      if (o) { g = open.get(way(o[0], o[1])) ?? -1; if (g < 0) { g = open.get(way(o[1], o[0])) ?? -1; back = true; } if (g < 0 || done.has(Math.floor(g / 3))) continue; }
-      if (!fits(h, s) || (g >= 0 && !fits(g, back ? 1 - s : s))) continue;
-      done.add(Math.floor(h / 3)); if (twin[h] >= 0) done.add(Math.floor(twin[h] / 3)); if (g >= 0) done.add(Math.floor(g / 3));
-      const v = halve(h, s, touched);
-      if (g < 0) continue;
-      const w = halve(g, back ? 1 - s : s, touched);
-      sew(sewn, a, v, o[0], w); sew(sewn, v, b, w, o[1]);
+      const of = (e) => [e, twin[e]].filter((x) => x >= 0).map((x) => Math.floor(x / 3)), all = [];
+      if (cutSewn(h, s, touched, (e, x) => { all.push(...of(e)); return !of(e).some((x) => done.has(x)) && fits(e, x); })) for (const x of all) done.add(x);
     }
     turn([...new Set(touched)]);
     return true;
@@ -373,22 +476,26 @@ export function evened(cut, place, lines = [], deepIn = null) {
     // (one row after another: an edge that a cut adds starts on that row, and does not cross it)
     for (let k = 1; k <= most; k++) for (let h = 0; h < T.length; h++) {
       if (twin[h] > h) continue;
-      const a = T[h], b = T[next(h)], x = still.has(way(a, b)) ? null : crossing(a, b, k), o = x && twin[h] < 0 ? sewn.get(way(a, b)) : null;
-      if (!x || (x.s < HAIR && shift(h, a, b, x.s, x.to)) || (x.s > 1 - HAIR && shift(h, b, a, 1 - x.s, x.to))) continue;
-      let g = -1, back = false;
-      if (o) { g = open.get(way(o[0], o[1])) ?? -1; if (g < 0) { g = open.get(way(o[1], o[0])) ?? -1; back = true; } if (g < 0) continue; }
-      deep[halve(h, x.s, [])] = x.to;
-      if (g < 0) continue;
-      const v = n - 1, w = halve(g, back ? 1 - x.s : x.s, []);
-      deep[w] = x.to;
-      sew(sewn, a, v, o[0], w); sew(sewn, v, b, w, o[1]);
+      const a = T[h], b = T[next(h)], x = still.has(way(a, b)) ? null : crossing(a, b, k);
+      if (!x || (x.s < HAIR && shift(h, a, b, x.s, x.to, upright)) || (x.s > 1 - HAIR && shift(h, b, a, 1 - x.s, x.to, upright))) continue;
+      for (const v of cutSewn(h, x.s, []) || []) deep[v] = x.to;
     }
     // (they cut slivers off)
     evenOut();
   }
 
+  for (const _ of shapes) proofs.push(new Array(3 * n));
+  for (let v = 0; v < n; v++) proofed(v);
+  for (const Q of proofs) {
+    const here = new Array(n).fill(1e-300), there = new Array(n).fill(1e-300);
+    for (let t = 0; t < T.length; t += 3) { const v = [T[t], T[t + 1], T[t + 2]], x = Math.abs(areaIn(P, ...v)), y = Math.abs(areaIn(Q, ...v)); for (const i of v) { here[i] += x; there[i] += y; } }
+    grown.push(there.map((x, i) => x / here[i]));
+  }
+  for (let r = 0; r < 4; r++) if (!mend()) break;
+
   return {
     U: flat ? Float64Array.from(U) : Array.from({ length: n }, (_, i) => [U[3 * i], U[3 * i + 1], U[3 * i + 2]]), piece: flat ? Int32Array.from(piece) : piece, pos: Float32Array.from(pos), tile: Float32Array.from(tile),
     tri: n > 65535 ? Uint32Array.from(T) : Uint16Array.from(T), fade: fade && Float32Array.from(fade),
+    deep: deep && deep.map((_, v) => deepOf(v)),
   };
 }

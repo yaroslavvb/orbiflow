@@ -168,8 +168,8 @@ const meshes = new Map(), folds = new Map();
 const pieceOf = ({ scene: { M, n } }) => (M.cell && M.cell.length === n ? M.cell : null);
 /** An edge of the sheet is no longer than this in the pattern, where halving it twice can see to that (in the plane's own unit): a line of a print bends with the map, and is drawn by straight pieces as long as the edges. */
 const LONGEST = 0.2;
-/** The mesh of a surface's sheet, kept: on a hyperbolic surface cut by its map as the surface is first met (`map`), and the same at every Length and Twist after. `sliding`: the collars whose pattern a twist may slide, which are cut in rows. */
-function meshOf(sheet, at, map = null, sliding = []) {
+/** The mesh of a surface's sheet, kept: on a hyperbolic surface cut by its map as the surface is first met (`map`), and the same at every Length and Twist after. `sliding`: the collars whose pattern a twist may slide, which are cut in rows; `shapes`: the map's place at other shapes of the surface, which its triangles are proofed at (skin-even.js). */
+function meshOf(sheet, at, map = null, sliding = [], shapes = []) {
   if (meshes.has(at)) return meshes.get(at);
   if (sheet.home.kind !== 'H') return keep(meshes, at, { tile: sheet.scene.M.xy, ...lit({ pos: sheet.pos, tri: sheet.pos.length > 3 * 65535 ? Uint32Array.from(sheet.scene.M.tri) : Uint16Array.from(sheet.scene.M.tri) }, sheet.centre, sheet.home.kind === 'E') });
   // (a kaleidoscope's tile has its half funnels' collars beside it, and not sewn to it)
@@ -177,15 +177,22 @@ function meshOf(sheet, at, map = null, sliding = []) {
   cutting.cut(map.lines);
   cutting.refine((u, leaf) => map.place(u, leaf), dist, LONGEST);
   const deepIn = (u, leaf, id) => { const d = map.deepIn(u, leaf, id); return id !== undefined || !d || sliding.includes(d.id) ? d : null; };
-  const cut = evened(cutting.done(), map.place, map.lines, deepIn);
+  const cut = evened(cutting.done(), map.place, map.lines, deepIn, shapes);
   return keep(meshes, at, { ...cut, ...lit(cut, sheet.centre, false) });
 }
 
-/** The surface with no twist in any cut: where the sheet's triangles are cut to, for a twist shears them. */
-function untwisted(m) {
-  const st = { ...m.st, cuts: Object.fromEntries(Object.entries(m.st.cuts).map(([c, x]) => [c, x.tw ? { ...x, tw: 0 } : x])) };
+/** The surface with something changed in its cuts: change(c) is what of the cut c. */
+function recut(m, change) {
+  const st = { ...m.st, cuts: Object.fromEntries(Object.entries(m.st.cuts).map(([c, x]) => [c, { ...x, ...change(x) }])) };
   return { ...m, st, geo: geometry(st) };
 }
+/** With no twist in any cut: where the sheet's triangles are cut to, for a twist shears them. */
+const untwisted = (m) => recut(m, () => ({ tw: 0 }));
+/** Two other shapes of the surface, by the same sliders: every other Length 1.4 times as long and the rest 0.75 times, and those about; with a Twist. The sheet's triangles are to keep their way round there too. */
+const others = (m) => {
+  const ids = Object.keys(m.st.cuts).filter((c) => m.st.cuts[c].vis);
+  return ids.length ? [0, 1].map((k) => { let i = k; return recut(m, (c) => (!c.vis ? {} : i++ % 2 ? { len: 0.75 * c.len, tw: (c.tw || 0) - 0.2 } : { len: 1.4 * c.len, tw: (c.tw || 0) + 0.2 })); }) : [];
+};
 /**
  * The places of the sheet's points in the pattern: { mesh: { pos, norm, uv, places, tri, tile, fade, piece, cellAt }, home, sheet }; `home` carries a place of the
  * mesh's flat picture (uv), as a vector, into the pattern's home frame; `places`: those vectors in full, three numbers a point; `tile`: where each point is on
@@ -203,7 +210,11 @@ const placed = {
     if (!map) return null;
     // (a cut that no slider moves at home may have been twisted while the scissors had it: joined again it slides too, and the sheet is cut once more, for the Lengths it has now)
     const left = Object.entries(m.st.cuts).filter(([, c]) => !c.vis && Math.abs(c.tw || 0) > 1e-9).map(([id, c]) => id + ':' + c.len.toFixed(3));
-    const at = [cuts, map.sliding.join(), left.join()].join('|'), made = () => { const f = first(); return f && f.sliding.join() === map.sliding.join() ? f : skinMap(untwisted(m), sheet.scene, prefer, as) || map; }, mesh = meshes.get(at) || meshOf(sheet, at, made(), map.sliding), n = mesh.piece.length, places = mesh.U.map((u, i) => map.place(u, mesh.piece[i])), W = toOrigin(middleOf(places)), uv = new Float32Array(2 * n);
+    const made = () => {
+      const f = first(), alike = f && f.sliding.join() === map.sliding.join(), on = !alike ? untwisted(m) : foundKeyOf(sheet.home, key) === cuts ? sheet.home : m;
+      return meshOf(sheet, at, alike ? f : skinMap(on, sheet.scene, prefer, as) || map, map.sliding, others(on).map((x) => skinMap(x, sheet.scene, prefer, as)).filter(Boolean).map((x) => x.place));
+    };
+    const at = [cuts, map.sliding.join(), left.join()].join('|'), mesh = meshes.get(at) || made(), n = mesh.piece.length, places = mesh.U.map((u, i) => map.place(u, mesh.piece[i], [0, 0, 0], mesh.deep ? mesh.deep[i] : undefined)), W = toOrigin(middleOf(places)), uv = new Float32Array(2 * n);
     if (!places.every((p) => Number.isFinite(p[0] + p[1] + p[2]))) return null;
     const whole = new Float64Array(3 * n);
     for (let i = 0; i < n; i++) { const p = apply(W, places[i]), k = 1 / (1 + p[2]); uv[2 * i] = p[0] * k; uv[2 * i + 1] = p[1] * k; whole.set(p, 3 * i); }

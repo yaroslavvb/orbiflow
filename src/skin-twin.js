@@ -19,6 +19,7 @@ import { apply, form } from './vendor/folding/hyperbolic/h2.js';
 import { makeWorld } from './unfold-handle-cell.js';
 import { sidePoints } from './unfold-handle-mesh.js';
 import { conedPlan, sleevePlan } from './unfold-lead-hyp.js';
+import { wrapPi } from './unfold-cell.js';
 import { cross3 as cross, dot3 as dot } from './gl-math.js';
 import { cornerSpots } from './rim.js';
 import { ballSheet, cellMesh, readCell } from './skin-ball.js';
@@ -76,6 +77,26 @@ function onBall(W, pose, names, ways) {
   return sheet && { ...sheet, flip: 1, halves: ways.map((w) => w && [w.two, w.one]) };
 }
 
+/** Every turn that brings the corners round a mouth onto the rim's, { turn, order } both; null for a mouth with none, which may stand any way. */
+function turnsOnto(corners, marks) {
+  if (!corners.length || marks.length !== corners.length) return marks.length === corners.length ? null : [];
+  return marks.map((k) => wrapPi(k.turn - corners[0].turn)).filter((turn) => corners.every((c) => marks.some((k) => k.order === c.order && Math.abs(wrapPi(k.turn - c.turn - turn)) < 1e-6)));
+}
+/**
+ * How far each mouth of a tube has to turn for its corners to come on the rim's (as unfold-cell.js has it, ontoRims), the two as nearly alike as can be: by what the one turns farther
+ * than the other the print is sheared all the way down the tube, and a turn of the whole tube is none. An Unfold that starts from the paper asks that each turn little instead.
+ */
+function alike(upper, lower, high, low) {
+  const marks = (r) => (r ? r.rim.orders.map((order, i) => ({ turn: r.rim.mid(i), order })) : []);
+  const ups = turnsOnto(upper, marks(high)), lows = turnsOnto(lower.map((c) => ({ turn: Math.PI - c.turn, order: c.order })), marks(low));
+  let best = null;
+  for (const up of ups || lows || [0]) for (const lo of lows || [up]) {
+    const shear = wrapPi(lo - up), most = Math.max(Math.abs(up), Math.abs(up + shear));
+    if (!best || Math.abs(shear) < Math.abs(best.shear) - 1e-6 || (Math.abs(shear) < Math.abs(best.shear) + 1e-6 && most < best.most - 1e-9)) best = { up, low: up + shear, most, shear };
+  }
+  return best;
+}
+
 /**
  * The sheet on a plate or on a tube, by the plans that Unfold has for them. A plan finds which corner goes on which by their orders: here each corner of the
  * cell has a number for its order, and the two corners of the figure that stand there on the two leaves the same one.
@@ -89,7 +110,7 @@ function byPlan(W, pose, ways, orderOf) {
   // (the page's tube has the crowns in the order the surface lists them, whichever of them the front comes to first)
   const [first, second] = ways.filter(Boolean).sort((a, b) => a.crown - b.crown), signed = (w, list) => (w ? list.map((_, i) => signs.get(w.first + i)) : list);
   const q = p.plate ? { ...p, plate: { ...p.plate, cornerPts: p.plate.cornerPts.map((c) => ({ ...c, order: signs.get(c.idx) })) } } : { ...p, tube: { ...p.tube, corners: signed(first, p.tube.corners || []), corners2: signed(second, p.tube.corners2 || []) } };
-  const asked = { n, pos, hyp: H }, posed = { ...pose, pieces: [q] }, plan = p.plate ? conedPlan(asked, posed, { U: [-1, 0, 0], V: [0, 0, 1], N: [0, 1, 0] }) : sleevePlan(asked, posed);
+  const asked = { n, pos, hyp: H }, posed = { ...pose, pieces: [q] }, plan = p.plate ? conedPlan(asked, posed, { U: [-1, 0, 0], V: [0, 0, 1], N: [0, 1, 0] }) : sleevePlan(asked, posed, { onto: alike });
   if (!plan) return null;
   const start = plan.make(), out = [0, 0, 0], stand = (u, piece) => { const c = 1 / (1 + u[2]); start(c * u[0], c * u[1], 0, piece ? -1 : 1, out); return out.slice(); };
   const at = new Float32Array(3 * n);

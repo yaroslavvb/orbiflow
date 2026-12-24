@@ -39,6 +39,17 @@ test('a surface that had no figure to wear its print has one, and it is the surf
 
 test('and so are the figures of the other kinds that the made sheets lie on', () => {
   for (const name of ['oo', '2345', 'o*', 'o*22', '22*33', '***', 'oof', 'o54f', 'iii', '23i', 'o*i', '333*i']) check(moved(model(name)), name);
+  // (corners at infinity far out in the pattern, where digits are lost, and triangles are very flat)
+  for (const name of ['24*23ii', '4i*23ii', '39*239ii*', 'oo*34i']) check(moved(model(name)), name);
+});
+
+test('a tube with corners on both its mirrors is the surface that was typed, and not the one with the lower mirror read backwards', () => {
+  for (const name of ['*2*22', '*22*22', '*222*222', '*234*234', '*234*243', '*2i*3i']) {
+    const m = model(name);
+    assert.equal(wearsPrint(m), PAINTED.H, name);
+    check(m, name);
+    check(moved(m), name + ' moved');
+  }
 });
 
 test('every such figure is turned the same way: seen from outside, the pattern is its mirror image, so that a Twist turns every print alike', () => {

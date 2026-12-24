@@ -129,7 +129,7 @@ export function ringOf(st, geo, y, k) {
  * for the middle of a side), and `halves`, the corners between them from q to p, on the front and on the back: as many on the one as on the other. In
  * Unfold's own cells the two read the same; where the sheet is a look-alike's they need not (skin-twin.js). The crown may be turned about its neck on the
  * way, by the least that has the seams run straight out to q and p: what it is turned by is made good inside the neck's collar, as a twist is.
- * -> { front, back, turned, cost }: the lines of the crown's two polygons in its pair of pants' own coordinates less that turn, [the neck if it is a cuff,
+ * -> { front, back, corners, turned, cost }: the lines of the crown's two polygons in its pair of pants' own coordinates less that turn, [the neck if it is a cuff,
  * the seam to q, the sides from q to p, the seam from p], the back's mirrored onto the front's own side; `turned` along u; `cost` in turns: how much
  * it is turned and the seams still lean. `as`: which corner q is, where that is settled (j below). null where the crown's corners do not go so.
  * `named`: the corners' own numbers in the same places (null for the middle of a side), for a crown that reads the same from several of its corners.
@@ -150,11 +150,14 @@ export function partCrown(ring, H, { q, p, halves: [one, two], named = null }, a
     if (!best || cost < best.cost - 1e-9) best = { j, Q, P, turned, cost };
   }
   if (!best) return null;
-  const { j, Q, P, turned, cost } = best, far = q ? ring.around(j + m) : ring.middle(j + m), s = j + r + (p ? 1 : 0), over = H.refl[1], neck = ring.neck ? [ring.neck] : [], home = ring.by(-turned);
+  const { j, Q, P, turned, cost } = best, far = apply(ring.by(-ring.turn), Q.P), s = j + r + (p ? 1 : 0), over = H.refl[1], neck = ring.neck ? [ring.neck] : [], home = ring.by(-turned);
   const place = (X) => apply(home, X), sides = (from, way) => Array.from({ length: r + 1 }, (_, n) => ring.line(from + way * n)).map((v) => v && place(v)), last = across2(place(P.P), ring.foot1);
-  const front = [across2(ring.foot2, place(Q.P)), ...sides(j, 1), last], back = [across2(apply(over, ring.foot2), place(far.P)), ...sides(s + r, -1), last];
+  const front = [across2(ring.foot2, place(Q.P)), ...sides(j, 1), last], back = [across2(apply(over, ring.foot2), place(far)), ...sides(s + r, -1), last];
   if (!front.every(Boolean) || !back.every(Boolean)) return null;
-  return { front: [...neck, ...front], back: [...neck, ...back.map((v) => apply(over, v))], turned, cost, j };
+  // (the corners are known, and are told with the lines: a seam may run in to q along the mirror, and where two such lines cross is not to be seen from the lines)
+  const around = (n) => ring.around(n).P, at = ring.neck ? 1 : 0, first = at ? [null, null] : [ring.foot1], corners = (list) => [...first, ...list.map(place)];
+  const ahead = corners([Q.P, ...one.map((_, n) => around(j + 1 + n)), P.P]), behind = corners([far, ...two.map((_, n) => around(s + r - n)), P.P]);
+  return { front: [...neck, ...front], back: [...neck, ...back.map((v) => apply(over, v))], corners: { front: ahead, back: behind.map((x, k) => (x && k > at ? apply(over, x) : x)) }, turned, cost, j };
 }
 
 // ---- Unfold's cell ------------------------------------------------------------------------------------------------------
@@ -265,11 +268,14 @@ function middleOf(lines) {
   }
   return unitPt(s);
 }
-/** One patch's table: its lines in the cell (src), its corners on the surface (from the lines dst), and the sides along which lengths are kept in proportion (even). */
-function tableOf(src, dst, even) {
+/** One patch's table: its lines in the cell (src), its corners on the surface (from the lines dst, or where they are told: `known`), and the sides along which lengths are kept in proportion (even). */
+function tableOf(src, dst, even, known = []) {
   const m = src.length, mid = middleOf(src);
   if (!mid || !middleOf(dst)) return null;
-  const lines = src.map((v) => inward(v, mid)), T = dst.map((_, k) => cornerOf(dst, k));
+  const lines = src.map((v) => inward(v, mid)), T = dst.map((_, k) => {
+    const c = cornerOf(dst, k), p = known[k], q = -len2(c);
+    return !p ? c : -len2(p) > 1e-9 * p[2] * p[2] ? unitPt(p).map((x) => x * Math.sqrt(Math.max(0, q))) : p.map((x) => (x * c[2]) / p[2]);
+  });
   const keep = even.map((on, k) => {
     if (!on) return null;
     const n = (k + 1) % m, d = dist(unitPt(cornerOf(src, k)), unitPt(cornerOf(src, n))), D = dist(unitPt(T[k]), unitPt(T[n]));
@@ -294,7 +300,8 @@ const slideAt = (r) => { const x = r * ROWS, k = Math.min(ROWS - 1, Math.floor(x
 const _l = new Float64Array(64), _w = new Float64Array(64);
 /** The point U of the cell, in the patch of the table, as a point of the surface's patch in its own coordinates. */
 function through({ m, src, T, keep }, U, out) {
-  for (let j = 0; j < m; j++) _l[j] = Math.max(0, mdot(U, src[j]));
+  // (a point of a side lies on it but for the last digit, and near a corner at infinity, where the next side is as near, that digit would be seen: there it is on the side)
+  for (let j = 0; j < m; j++) { const h = mdot(U, src[j]); _l[j] = h > 1e-14 * U[2] ? h : 0; }
   let total = 0;
   for (let k = 0; k < m; k++) {
     let w = 1;
@@ -328,9 +335,10 @@ function through({ m, src, T, keep }, U, out) {
 
 /**
  * The map from Unfold's sheet to the pattern.
- *   place(U, piece, out)   the point U of the cell (its own coordinates, on the hyperboloid) on the piece `piece` of the tile → its place in the pattern,
- *                          as a vector in the frame of the patch in the midst of the tile: one lift for the whole sheet, so that neighbours on it are
- *                          neighbours there
+ *   place(U, piece, out, deep)  the point U of the cell (its own coordinates, on the hyperboloid) on the piece `piece` of the tile → its place in the
+ *                          pattern, as a vector in the frame of the patch in the midst of the tile: one lift for the whole sheet, so that neighbours on it
+ *                          are neighbours there. `deep`: how deep in a collar the point was as its sheet was made ({ id, r }, or null where it was in
+ *                          none: skin-even.js), which a twist's slide then goes by at any Length; left out, that is told from the point
  *   frame                  carries such a vector to the home frame (the page's world with the view taken off)
  *   patchOf(U)             which patch the point lies in: the index into `patches`
  *   deepIn(U, piece, id)   how deep in the collar of a cut it is, where a twist slides the pattern; `sliding`: the collars where something does or may
@@ -391,7 +399,7 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
       }
       src.push(seam(b)); dst.push(H.w[shape.seams[k]]); even.push(false);
     }
-    const A = tableOf(src, two ? two.front : dst, even), B = two ? tableOf(src, two.back, even) : A;
+    const A = two ? tableOf(src, two.front, even, two.corners.front) : tableOf(src, dst, even), B = two ? tableOf(src, two.back, even, two.corners.back) : A;
     if (!A || !B) return null;
     if (two) { weighAlike(A, B, cut[0] === undefined ? 0 : 1); turned[q] = two.turned; }
     tables.push([A, B]);
@@ -472,9 +480,9 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
     // (what turns the pattern there: a slider, a twist left in a cut that was joined again, or a crown beside it, by as much as its shape asks)
     return [{ id: many++, K: end.K, Ki: inv(end.K), n: end.n, turn: part, shift: twist * part, width, slides: !!st.cuts[c].vis || Math.abs(twist) > 1e-9 || shape === CROWN || patches[r].shape === CROWN }];
   }))), collars = all.map((list) => list.filter((x) => Math.abs(x.shift) > 1e-12 * x.turn));
-  const twisted = (q, p, back) => {
-    for (const { K, Ki, n: line, shift, width } of collars[q]) {
-      const r = Math.abs(Math.asinh(mdot(p, line))) / width;
+  const twisted = (q, p, back, deep) => {
+    for (const { id, K, Ki, n: line, shift, width } of collars[q]) {
+      const r = deep === undefined ? Math.abs(Math.asinh(mdot(p, line))) / width : deep && deep.id === id ? deep.r : 1;
       if (r < 1) return apply(K, apply(tx(shift * slideAt(r) * (back ? -1 : 1)), apply(Ki, p)));
     }
     return p;
@@ -492,7 +500,7 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
     }
     return q;
   }
-  function place(U, piece, out = [0, 0, 0]) {
+  function place(U, piece, out = [0, 0, 0], deep = undefined) {
     const q = patchOf(U), { back, at: M } = lifts[piece], table = tables[q][back];
     let p = null;
     // (beyond a funnel's waist the sheet runs on, square to it, and so does the pattern)
@@ -503,7 +511,7 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
       p = apply(K, [Math.sinh(x) * Math.cosh(h), Math.sinh(h), Math.cosh(x) * Math.cosh(h)]);
       break;
     }
-    const r = apply(M[q], p || twisted(q, through(table, U, tmp), back));
+    const r = apply(M[q], p || twisted(q, through(table, U, tmp), back, deep));
     out[0] = r[0]; out[1] = r[1]; out[2] = r[2];
     return out;
   }
