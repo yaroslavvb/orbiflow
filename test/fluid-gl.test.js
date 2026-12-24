@@ -18,18 +18,19 @@ import { setFlags, resetFlags } from '../src/flags.js';
 import { defineKnob, setKnob, knob, forceKnobs, clearForcedKnobs } from '../src/knobs.js';
 import { buildFluidDomain, domainShapeKey, foldPoint, picToDomMatrix, starterSplats, strokeSplats, tcSetRetryMs, tcSigOf, unimodularLatticeRemap, viewSplatRadius } from '../src/fluid-domain.js';
 import { computeBrushNormalization } from '../src/fluid-quality.js';
-import { CHARTS } from '../src/chart.js';
+import { CHARTS, CHARTS_MORE } from '../src/chart.js';
+import { SPHERE_CHARTS } from '../src/sphere-chart.js';
 import { EUCLID_WALLPAPERS, flatFit } from '../src/euclid-rosette.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
-import { euclidSubtype } from '../src/euclid-chart.js';
+import { euclidSubtype, EUCLID_WALLPAPER_CHARTS, EUCLID_FRIEZE_CHARTS, EUCLID_ROSETTE_CHARTS } from '../src/euclid-chart.js';
 import { createFluidSphereZoomGL, SPHERE_ZOOM_SHADERS } from '../src/fluid-sphere-zoom-gl.js';
 import { createFluidHypZoomGL, HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
 import { ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from '../src/fluid-zoom-gl.js';
 import { readCuspCadence } from '../src/fluid-gl-cusps.js';
-import { createFluidBloomPass } from '../src/fluid-bloom-gl.js';
+import { createFluidBloomPass, BLOOM_SHADERS } from '../src/fluid-bloom-gl.js';
 import { createHoldGL, createSphereHoldGL } from '../src/fluid-hold-gl.js';
 import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
-import { INK_H_FS, INK_H_VS, INK_TILE } from '../src/fluid-gl-ink.js';
+import { INK_H_FS, INK_H_VS, INK_E_FS, INK_TILE } from '../src/fluid-gl-ink.js';
 import { jetWellPresets } from '../src/jet-wells.js';
 import { buildJets, jetPackets, setJetLook, jetLook, TUNE } from '../src/jets.js';
 import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settle } from '../src/model.js';
@@ -37,7 +38,7 @@ import { mul, tx, rot, apply } from '../src/hyp.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { FOLD_AT_HOME_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js';
 import { SPARK_UPDATE_FS, SPARK_LIT_FS } from '../src/fluid-shaders-sparks.js';
-import { createMockGl } from './_gl-mock.js';
+import { createMockGl, watchPasses } from './_gl-mock.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 import { deviceView } from '../src/device-profile.js';
 
@@ -5701,9 +5702,12 @@ test('n-1216-095156: clear() + setDomain(preserve=false) avoids duplicate 2D FBO
     const d1 = buildFluidDomain(m1);
     f.setDomain(d1, { preserve: false, burst: false });
     f.step(1 / 60);
-    let clears = 0;
-    const origClear = env.gl.clear.bind(env.gl);
-    env.gl.clear = (...a) => { clears++; return origClear(...a); };
+    // (a pass over a whole grid empties it first, blit of fluid-gl-grids.js: a clear that a draw follows sweeps nothing)
+    let clears = 0, passBegun = false;
+    const origClear = env.gl.clear.bind(env.gl), origBind = env.gl.bindFramebuffer.bind(env.gl), origDraw = env.gl.drawArrays.bind(env.gl);
+    env.gl.clear = (...a) => { clears++; passBegun = true; return origClear(...a); };
+    env.gl.bindFramebuffer = (...a) => { passBegun = false; return origBind(...a); };
+    env.gl.drawArrays = (...a) => { if (passBegun) { clears--; passBegun = false; } return origDraw(...a); };
     f.clear();
     const afterFirstClear = clears;
     assert.ok(afterFirstClear >= 9, 'first clear sweeps the 9 2D FBOs');
@@ -5981,5 +5985,241 @@ test('n-1205-164909: tablet_high narrow-jet substeps respect pressure caps, avoi
     if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
     if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
     env.restore();
+  }
+});
+
+// Wed 23 Dec 2026: his iPad under a quick finger, at the level the governor lowers it to, lost 16 % of its pictures on the band and 6 % on the
+// disc. The smear of such a stroke is 100 to 800 px long, and what is drawn under it need not be as large as under one of 10 px.
+test('a tablet at a lowered level draws a long smear from a smaller picture, and has the whole one back as the stroke slows', () => {
+  const prevWin = globalThis.window, prevScreen = globalThis.screen;
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    resetFlags();
+    clearForcedKnobs();
+    setFlags({ 'perf.governor': true, 'fluid.fastShutter': true });
+    globalThis.screen = { width: 1376, height: 894 };
+    globalThis.window = { innerWidth: 1376, innerHeight: 894, matchMedia: () => ({ matches: true }) };
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high', isTouch: true });
+    f.setVisible(true);
+    // (a slide along the strip and one across it, by `d` at the picture's middle; and a turn about that)
+    const C = Math.cosh, S = Math.sinh;
+    const slide = (M, d) => [0, 1, 2].flatMap((i) => [M[3 * i] * C(d) + M[3 * i + 2] * S(d), M[3 * i + 1], M[3 * i] * S(d) + M[3 * i + 2] * C(d)]);
+    const across = (M, d) => [0, 1, 2].flatMap((i) => [M[3 * i], M[3 * i + 1] * C(d) + M[3 * i + 2] * S(d), M[3 * i + 1] * S(d) + M[3 * i + 2] * C(d)]);
+    const turn = (M, d) => [0, 1, 2].flatMap((i) => [M[3 * i] * Math.cos(d) + M[3 * i + 1] * Math.sin(d), M[3 * i + 1] * Math.cos(d) - M[3 * i] * Math.sin(d), M[3 * i + 2]]);
+    for (const [sig, chart] of [['3333', 'band'], ['*642', 'disc'], ['3333', 'klein'], ['*642', 'uhp']]) {
+      const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), picToDom = picToDomMatrix(m, dom);
+      f.setDomain(dom, { preserve: false, burst: false, chart });
+      const sizeAt = (d, tier, gpuClass = 'tablet_high', more = null, way = slide) => {
+        const before = { ...picToDom, M: way(picToDom.M, d) };
+        const args = { tier, gpuClass, movingTouch: true, motionAlpha: 0.8, ...more };
+        f.step(1 / 60, args);
+        f.render({ W: 1376, H: 894, dpr: 2, chart, zoom: 1, picToDom, before, open: 2, taps: 8, ...args });
+        return f.stats().shutScale;
+      };
+      const quick = sizeAt(0.6, 1), now = sizeAt(0.6, 0);
+      assert.ok(quick > 0.6 && quick < 0.64, `${sig} (${chart}) at level 1 under a quick finger: ${quick}`);
+      assert.ok(now >= 0.67, `${sig} (${chart}) at level 0: as it was (${now})`);
+      // (the stroke slows: the size follows its smear alone, up again to the whole picture, and no lower than level 0's once the smear is short)
+      const back = [0.6, 0.3, 0.15, 0.08, 0.04, 0.02, 0.01, 0.005, 0.0025, 0.0012, 0.0006].map((d) => sizeAt(d, 1));
+      for (let i = 1; i < back.length; i++) assert.ok(back[i] >= back[i - 1] - 1e-9, `${sig} (${chart}): ${back.map((x) => x.toFixed(3)).join(' ')}`);
+      assert.equal(back.at(-1), 1, `${sig} (${chart}): whole before the shutter closes`);
+      // As it was under 10 px of smear, along the strip too, where the middle goes as far as any place; its far size from 60 px on, as a
+      // slide of 0.2 has them on the disc, whose middle goes half as far; and that at once, as the hand sets out.
+      for (const d of [0.015, chart === 'band' ? 0.035 : 0.0075]) assert.equal(sizeAt(d, 1), sizeAt(d, 0), `${sig} (${chart}): a slide of ${d}`);
+      if (chart === 'disc') assert.ok(Math.abs(sizeAt(0.2, 1) - quick) < 1e-9, `${sig} (${chart}): a slide of 0.2 is drawn at ${sizeAt(0.2, 1).toFixed(3)}`);
+      f.render({ W: 1376, H: 894, dpr: 2, chart, zoom: 1, picToDom, before: null, open: 0, taps: 0, tier: 1, gpuClass: 'tablet_high' });
+      assert.equal(sizeAt(0.6, 1, 'tablet_high', { motionAlpha: 0.1 }), quick, `${sig} (${chart}): the first frame of a quick stroke`);
+      assert.equal(sizeAt(0.6, 1), quick, `${sig} (${chart}): nothing of the frames before is remembered`);
+      // The middle of the picture, where he looks, is seen sharp in a turn about it: the size is what it was, however fast the rest goes.
+      for (const d of [0.05, 0.2, 0.6]) assert.equal(sizeAt(d, 1, 'tablet_high', null, turn), sizeAt(d, 0, 'tablet_high', null, turn), `${sig} (${chart}) turned by ${d}`);
+      if (chart === 'band') {
+        // (a slide across the strip that takes its ends 40 px takes its middle 7: the size keeps to what that hides)
+        const cross = sizeAt(0.03, 1, 'tablet_high', null, across), along = sizeAt(0.17, 1);
+        assert.ok(cross > 0.77 && along < 0.72, `${sig} (${chart}): ${cross.toFixed(3)} across the strip, ${along.toFixed(3)} along it`);
+        assert.equal(sizeAt(0.6, 1, 'tablet_high', null, across), quick, `${sig} (${chart}): a quick finger across it`);
+      }
+      // Play after the stroke has no far size: the part grows back at once from what a short smear leaves. No other class of device has one.
+      assert.ok(sizeAt(0.6, 1, 'tablet_high', { movingTouch: false, playing: true }) >= 0.67, `${sig} (${chart}) in Play`);
+      assert.ok(sizeAt(0.6, 1, 'tablet_mid') >= 0.67, `${sig} (${chart}) on a weaker tablet`);
+    }
+  } finally {
+    resetFlags();
+    clearForcedKnobs();
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
+    env.restore();
+  }
+});
+
+// Wed 23 Dec 2026. A card that draws by tiles, as every Apple one does, reads a target back from memory at the beginning of a pass, but where
+// the pass begins with a clear. Of the passes of his iPad's Jets at rest five in six began without one and painted over all they had read.
+test('a pass that is not laid over a picture begins on an empty target, and a scene that is emptied at rest is painted at once', () => {
+  const prevWin = globalThis.window, prevScreen = globalThis.screen;
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    resetFlags();
+    clearForcedKnobs();
+    setFlags({ 'perf.governor': true, 'fluid.fastShutter': true });
+    globalThis.screen = { width: 1376, height: 894 };
+    globalThis.window = { innerWidth: 1376, innerHeight: 894, matchMedia: () => ({ matches: true }) };
+    Object.assign(env.gl, { LINEAR_MIPMAP_LINEAR: 0x2703, generateMipmap() {} });
+    const card = watchPasses(env.gl);
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high', isTouch: true });
+    f.setVisible(true);
+    const c = Math.cos(0.1), s = Math.sin(0.1), C = Math.cosh(0.1), Sh = Math.sinh(0.1);
+    const back = {
+      H: (at) => ({ ...at, M: [0, 1, 2].flatMap((i) => [at.M[3 * i] * C + at.M[3 * i + 2] * Sh, at.M[3 * i + 1], at.M[3 * i] * Sh + at.M[3 * i + 2] * C]) }),
+      E: (at) => ({ ...at, Vi: at.Vi.map((x, i) => x + (i === 2 ? 0.1 : 0)) }),
+      S: (at) => ({ ...at, view: [c, 0, s, 0, 1, 0, -s, 0, c] }),
+    };
+    const jet = { color: [0.2, 0.6, 0.9], radius: 0.05, dyeRadius: 0.04, sparks: 4, sparkFrom: 0, sparkKick: 2, sparkSpread: 0.6, sparkRho: 0.05, sparkTint: [1, 1, 1] };
+    const push = { H: { kind: 'H', copies: [{ q: [0, 0, 1], v: [1.5, -0.5] }] }, E: { kind: 'E', uv: [0.3, 0.6], v: [1, 0] }, S: { kind: 'S', splats: [{ p: [0, 0, 1], v: [1, 0, 0] }] } };
+    let seen = 0;
+    const watch = (sig, chart, zoom = 1, warm = 3) => {
+      const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), kind = dom.kind;
+      const at = kind === 'S' ? { kind, view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } : picToDomMatrix(m, dom);
+      const E = kind === 'E' ? { subtype: euclidSubtype(m), scaleE: 240 } : null;
+      f.setDomain(dom, { preserve: false, burst: false, chart });
+      let first = true;
+      for (const [how, moving] of [['at rest', null], ['under a hand', { movingTouch: true, motionAlpha: 0.8 }], ['in Play', { playing: true, motionAlpha: 0.8 }], ['at rest again', null]]) {
+        const args = { tier: 0, gpuClass: 'tablet_high', ...moving };
+        const frame = () => {
+          f.queueSplat({ ...push[kind], ...jet });
+          f.step(1 / 60, args);
+          f.render({ W: 1376, H: 894, dpr: 2, chart, zoom, picToDom: at, before: moving ? back[kind](at) : null, open: moving ? 2 : 0, taps: moving ? 8 : 0, ...E, ...args });
+        };
+        // (a surface's first frame makes its own tables, once: it is left out. The frames that make a view's tables are looked at)
+        frame();
+        if (first) { card.take(); first = false; }
+        for (let i = 1; i < warm; i++) frame();
+        const before = card.take();
+        frame();
+        const passes = card.take(), all = [...before, ...passes], says = `${sig}, ${chart} at ${zoom} times, ${how}`;
+        assert.ok(passes.length > 8, `${says}: ${passes.length} passes`);
+        const read = all.filter((p) => !p.cleared && !p.draws[0].over && !p.draws[0].box);
+        const left = passes.filter((p) => !p.draws.length && String(p.size) === String(passes.at(-1).size));
+        assert.equal(read.length, 0, `${says}: ${read.length} of ${all.length} passes read back what they paint over`);
+        if (!moving) assert.equal(left.length, 0, `${says}: the scene is emptied and left`);
+        seen++;
+      }
+    };
+    for (const chart of [...CHARTS, ...CHARTS_MORE, 'log']) watch('*642', chart);
+    for (const chart of ['disc', 'band']) for (const sig of ['3333', '23\u221e', '\u221e\u221ef']) watch(sig, chart);
+    for (const chart of EUCLID_WALLPAPER_CHARTS) for (const sig of ['442', '*333']) watch(sig, chart);
+    for (const chart of EUCLID_FRIEZE_CHARTS) watch('2*\u221e', chart);
+    for (const chart of EUCLID_ROSETTE_CHARTS) watch('6\u2022', chart);
+    for (const chart of SPHERE_CHARTS) watch('*532', chart, 1, 12);
+    // (and with the zoom's own window over the picture)
+    for (const [sig, chart] of [['3333', 'disc'], ['*642', 'uhp'], ['442', 'plane'], ['*532', 'globe']]) watch(sig, chart, 6, 40);
+    assert.ok(seen > 120, `${seen} views`);
+  } finally {
+    resetFlags();
+    clearForcedKnobs();
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
+    env.restore();
+  }
+});
+
+// Wed 23 Dec 2026: narrow jets take two steps of the flow to a frame, and their ink is laid in the second on what the first has just moved. The
+// push stood between the two, into another target, and the card stored the ink's picture and loaded it again.
+test('the ink of a frame of two steps is laid on in the pass that moved it, before the push', () => {
+  const env = createMockWebGL2Env({ fboFloatComplete: true, shaders: [FLUID_SHADERS, { INK_H_FS, INK_E_FS }] });
+  try {
+    resetFlags();
+    clearForcedKnobs();
+    const card = watchPasses(env.gl);
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high', isTouch: true });
+    f.setVisible(true);
+    const narrow = { color: [0.2, 0.6, 0.9], radius: 0.012, dyeRadius: 0.012 };
+    for (const [sig, ink, jet] of [
+      ['*642', 'INK_H_FS', { kind: 'H', copies: [{ q: [0, 0, 1], v: [1.5, -0.5] }] }],
+      ['442', 'INK_E_FS', { kind: 'E', uv: [0.3, 0.6], v: [1.5, -0.5] }],
+    ]) {
+      f.setDomain(buildFluidDomain(makeModel(parseSignature(sig))), { preserve: false, burst: false });
+      for (let i = 0; i < 3; i++) {
+        card.take();
+        f.queueSplat({ ...jet, ...narrow });
+        f.step(1 / 60, { tier: 0, gpuClass: 'tablet_high' });
+      }
+      const passes = card.take().map((p) => p.draws.map((d) => d.tag)), at = passes.findIndex((p) => p.includes(ink));
+      assert.equal(passes.filter((p) => p.includes('ADVECT_DYE_FS')).length, 2, `${sig}: two steps`);
+      assert.match(String(passes.filter((p) => p.includes(ink))), new RegExp(`^(ADVECT|MACCORMACK)_DYE_FS,${ink}$`), `${sig}: the ink in one pass with its moving`);
+      assert.deepEqual(passes[at + 1], ['BATCH_SPLAT_VEL_FS'], `${sig}: and the push after it, before the flow is worked out`);
+    }
+  } finally {
+    resetFlags();
+    clearForcedKnobs();
+    env.restore();
+  }
+});
+
+test('the bloom is taken and laid on within the box of a round picture, beside which there is nothing, and over the whole of any other', () => {
+  const prevWin = globalThis.window, prevScreen = globalThis.screen;
+  const env = createMockWebGL2Env({ fboFloatComplete: true, shaders: [FLUID_SHADERS, BLOOM_SHADERS] });
+  try {
+    resetFlags();
+    clearForcedKnobs();
+    globalThis.screen = { width: 1376, height: 894 };
+    globalThis.window = { innerWidth: 1376, innerHeight: 894, matchMedia: () => ({ matches: true }) };
+    const card = watchPasses(env.gl);
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high', isTouch: true });
+    f.setVisible(true);
+    const m = makeModel(parseSignature('*642')), dom = buildFluidDomain(m), picToDom = picToDomMatrix(m, dom), W = 1376, H = 894, R = 0.47 * H;
+    // (a disc in the middle, one with two sides off the screen, one that is off it, and one that is larger than it)
+    const PLACES = [[W / 2, H / 2, R], [100, 60, R], [-2 * R, H / 2, R], [W + 2 * R, -2 * R, R], [W / 2, H / 2, 8 * R]];
+    for (const chart of [...CHARTS, ...CHARTS_MORE, 'log']) {
+      f.setDomain(dom, { preserve: false, burst: false, chart });
+      for (const [cx, cy, Rpx] of PLACES) {
+        for (let i = 0; i < 3; i++) {
+          f.step(1 / 60, { tier: 0, gpuClass: 'tablet_high' });
+          card.take();
+          f.render({ W, H, dpr: 2, chart, zoom: 1, cx, cy, Rpx, picToDom, before: null, open: 0, taps: 0, tier: 0, gpuClass: 'tablet_high' });
+        }
+        const passes = card.take(), says = `${chart}, radius ${Rpx.toFixed(0)} about ${cx.toFixed(0)}, ${cy.toFixed(0)}`;
+        assert.equal(passes.filter((p) => p.draws.some((d) => d.box)).length, chart === 'uhp' || chart === 'band' ? 0 : 2, `${says}: no other pass is kept to a box`);
+        for (const tag of ['BLOOM_PREFILTER_FS', 'BLOOM_COMPOSITE_FS']) {
+          const pass = passes.find((p) => p.draws.some((d) => d.tag === tag));
+          assert.ok(pass && pass.cleared && pass.draws.length === 1, `${says}: ${tag} draws once, into an empty target`);
+          const { box } = pass.draws[0], [w, h] = pass.size;
+          if (chart === 'uhp' || chart === 'band') { assert.equal(box, null, `${says}: ${tag} over the whole`); continue; }
+          // the box holds every pixel that the disc touches, and goes a few beyond them
+          const at = [(cx - Rpx) / W * w, (1 - (cy + Rpx) / H) * h, (cx + Rpx) / W * w, (1 - (cy - Rpx) / H) * h];
+          const cut = (x, most) => Math.max(0, Math.min(most, x)), far = 3 * w / 2237 + 3;
+          assert.ok(box[2] >= 0 && box[3] >= 0, `${says}: ${tag} in ${box}`);
+          if (at[2] < 0 || at[0] > w || at[3] < 0 || at[1] > h) { assert.equal(box[2] * box[3], 0, `${says}: ${tag} in ${box}`); continue; }
+          const edges = [box[0], box[1], box[0] + box[2], box[1] + box[3]];
+          const most = [w, h, w, h], out = [-1, -1, 1, 1];
+          for (let i = 0; i < 4; i++) {
+            const least = cut(at[i], most[i]), beyond = (edges[i] - least) * out[i];
+            assert.ok(beyond >= 0 && beyond <= far, `${says}: ${tag} in ${box}, its side ${i} at ${edges[i]} of ${at[i].toFixed(1)}`);
+          }
+        }
+      }
+    }
+  } finally {
+    resetFlags();
+    clearForcedKnobs();
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
+    env.restore();
+  }
+});
+
+// Wed 23 Dec 2026: where many copies fall on a pixel the light of the ink is averaged, and there the ink itself is neither read nor shaded. The
+// average covers it whole from one level of the coarser copies on; and the relief of a pixel that is seen goes by the ink of those beside it.
+test('the ink is left unread only where the average of its light covers it whole, at a pixel and at those beside it', () => {
+  for (const label of ['DISPLAY_H_FS', 'DISPLAY_H_FAST_FS', 'DISPLAY_CACHED_H_FS']) {
+    const src = stripComments(FLUID_SHADERS[label]);
+    const covers = /float lodW = smoothstep\(([\d.]+), ([\d.]+), lod - uCoarser\)/.exec(src), left = /return lod - uCoarser - fwidth\(lod\) >= ([\d.]+) && ([^;]*);/.exec(src);
+    assert.ok(covers && left, `${label}: both levels stand in it`);
+    assert.equal(left[1], covers[2], `${label}: the ink is left where its average has all the weight`);
+    for (const need of ['uHasLinMip > 0.5', 'uUseMip > 0.5', 'uOverlay <= 0.5', 'uHasFunnel == 0']) assert.ok(left[2].includes(need), `${label}: and where there is an average (${need})`);
+    // the ink's reading stands behind the question, and so does the fine window's
+    const asked = src.indexOf('onlyLightH(lod) &&'), read = src.indexOf('sampleDyeClampedLod(uDye', asked), child = src.indexOf('applyHypChild(dye, pos', asked);
+    assert.ok(asked > 0 && read > asked && child > read, `${label}: asked before it is read`);
+    assert.equal(src.slice(0, asked).split('sampleDyeClampedLod(uDye').length, 1, `${label}: not read before`);
+    // (and the question that the shading of the ink stands behind asks after the relief's slopes, so that no pixel of a quad leaves its own out)
+    assert.match(src, /float dy = dFdy\(relief\);\s*vec3 col = groundShaded;\s*if \(inkAmt > 1e-4 \|\| abs\(dx\) \+ abs\(dy\) > 1e6\)/, `${label}: the slopes are worked out before the question`);
   }
 });

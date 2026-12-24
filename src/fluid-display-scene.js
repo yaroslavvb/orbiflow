@@ -65,7 +65,11 @@ export function sceneFboOf(out) {
   return scene ? scene.fbo : null;
 }
 
-/** The scene of a frame of the plane or of the hyperbolic plane, bound; the canvas emptied first where `clearNoBloom` asks. */
+/**
+ * The scene of a frame of the plane or of the hyperbolic plane, bound and emptied; the canvas, where no filter runs, emptied where
+ * `clearNoBloom` asks. The picture is to be drawn into it at once: a pass into another target in between, or coarser copies made of a
+ * picture, end this one, and the card stores an empty scene of 13 MB and reads it back.
+ */
 export function beginTwoDBloomScene(ctx, frame, out, clearNoBloom, shockPpt) {
   const { wPx, hPx } = frame;
   const gl = ctx.gl;
@@ -109,7 +113,8 @@ export function endScene(ctx, frame, out, childActive) {
   if (out.bloomActive && out.bloomPassRef) {
     out.bloomPassRef.endAndComposite({
       dark: frame.dark, wPx, hPx, levels: frame.bloomLevels, motionAlpha: frame.mAlphaR, paintShine: ctx.paintShine,
-      fast: isFastBloom(frame, childActive),
+      // (the shock filter may carry a colour out past a round picture's rim)
+      fast: isFastBloom(frame, childActive), box: shockTex ? null : out.box,
       ...(shockTex ? { sceneTex: shockTex } : null),
     });
     ctx.setVp(0, 0);

@@ -255,17 +255,16 @@ const planeJitStep = new Float64Array(4);   // (the plane pass's uJitStep, as fi
 
 /** The frame, by the passes along the motion `f` (measureFlatFlow, where canFlowBlurE). */
 export function exposeFlatFlow(ctx, frame, F, f) {
-  const { W, H, wPx, hPx, cx, cy, scaleE, euclidChartId, turnVal } = frame;
-  const { gl, shutSharpFbo, shutTmpFbo, shutTmpSrgb, currentDomain } = ctx;
+  const { W, H, wPx, hPx, cx, cy, scaleE, turnVal } = frame;
+  const { gl, shutSharpFbo, shutTmpFbo, shutTmpSrgb } = ctx;
   const { flowXE, latticeE } = f;
   const { n0, n1, n2, passesE, reachE, soft, useJitE } = planFlatPasses(ctx, frame, F.lowTierE, f);
 
+  // (this pass, and each after it, begins on an empty target: drawFullscreen, gl-utils.js, has why)
   gl.bindFramebuffer(gl.FRAMEBUFFER, shutSharpFbo.fbo);
   ctx.syncViewport(wPx, hPx);
-  if (currentDomain.frieze || currentDomain.rosette || euclidChartId !== PLANE_ID || frame.overlay) {
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-  }
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
   drawFlatDisplay(ctx, frame, F, 0, 0, 0, shutTmpSrgb);
   countPasses(ctx, 1);
 
@@ -275,6 +274,7 @@ export function exposeFlatFlow(ctx, frame, F, f) {
   const latMode = latticeE ? (latticeE.mode || 0) : 0;
   const runPlanePass = (srcTexObj, dstFboObj, tau0, tau1, taps, dstLin, jitterOn, softNow) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, dstFboObj);
+    gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(fp.prog);
     gl.bindVertexArray(ctx.emptyVao);
     gl.uniform1i(fu.uSrc, srcTexObj.attach(0));

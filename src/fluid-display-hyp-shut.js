@@ -202,9 +202,14 @@ function sizeHypShutter(ctx, frame, f) {
   // and smooth restoration at rest without any pixel-intensity discontinuity.
   f.baseW = Math.max(64, Math.round(wPx * baseShutScale));
   f.baseH = Math.max(64, Math.round(hPx * baseShutScale));
-  if (frame.leastShutScale < 1 && f.flowX) {
+  if ((frame.leastShutScale < 1 || frame.farShutScale < 1) && f.flowX) {
     const hiResLeast = wPx * hPx > 4e6 ? Math.max(0.55, Math.sqrt(3.6e6 / (wPx * hPx))) : 1.0;
-    ctx.curShutScale = movingScale(f.flowTravelPx * (f.stepOpen / Math.max(1e-6, shutOpen)) * curDpr, Math.min(frame.leastShutScale, hiResLeast));
+    // The smear is that of the place that goes the furthest. On a disc and along a strip the picture's middle goes half as far or
+    // more. Across a strip it goes a sixth as far, and in a turn about it not at all: what is seen sharp there keeps its size, so
+    // a long smear counts for no more than twice the middle's.
+    const px = f.stepOpen / Math.max(1e-6, shutOpen) * curDpr, smear = f.flowTravelPx * px;
+    const middle = 2 * Math.hypot(f.flowX.br, f.flowX.bi) * f.stepOpen * G.originScale * px;
+    ctx.curShutScale = movingScale(smear, Math.min(frame.leastShutScale, hiResLeast), frame.farShutScale, Math.min(smear, 2 * middle));
   }
   const curShutScale = ctx.curShutScale;
   f.shutW = Math.max(64, Math.min(f.baseW, Math.round(wPx * curShutScale)));
@@ -303,7 +308,8 @@ function runHypPasses(ctx, frame, F, f, p, source) {
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, outFbo);
     if (outFbo === mainOutFbo) ctx.syncViewport(w, h);
-    else if (boundDisc) gl.clear(gl.COLOR_BUFFER_BIT); // No stale corners on reused targets.
+    // No stale corners on reused targets, and nothing of what they held read back (drawFullscreen, gl-utils.js).
+    gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(fu.uDstInv, 1 / w, 1 / h);
     if (rim) gl.uniform4f(fu.uDstBox, W, H, source.l, source.H - source.t - H);
     else gl.uniform4f(fu.uDstBox, source.W, source.H, 0, 0);

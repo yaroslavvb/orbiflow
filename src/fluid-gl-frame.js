@@ -36,7 +36,7 @@ export function installFrame(ctx) {
     zooming: false, playing: false, painting: false, movingTouch: false, overlay: false,
     resized2D: false, kindNow: 'H', useFastShutter: true, tapCap: 8,
     shut: false, nTaps: 0, shutOpen: 0, shutStep: 0, shutFrames: 0, stepBeforePx: 0, turnVal: 0, mAlphaR: 0, fastTouchShut: false, shutFilter: 0,
-    bloomLevels: 3, cuspCadenceR: 'auto', baseShutScale: 1.0, leastShutScale: 1.0,
+    bloomLevels: 3, cuspCadenceR: 'auto', baseShutScale: 1.0, leastShutScale: 1.0, farShutScale: 1.0,
   };
   // (what the frame's levers of src/plan-fluid.js read, and those with two answers give: filled as the frame is worked
   // out, each value before the first lever that reads it; kept, so that a frame makes nothing)
@@ -48,7 +48,7 @@ export function installFrame(ctx) {
     wPx: 0, hPx: 0, zoom: 1, travelPx: 0, nTaps: 0,
     shutOpen: 0, useFastShutter: true, currentDomain: null, useBilinear: 0,
     cuspGL: false, cuspCount: 0, lastCuspCadence: 'auto', powerVrDR: false, tabletHeavyR: false, deskHeavyR: false,
-    wideTabletUhpShut: false, shutFilter: 0, leastShutScale: 1.0,
+    wideTabletUhpShut: false, shutFilter: 0, leastShutScale: 1.0, farShutScale: 1.0,
   };
   /** What the drawing of a flat or a hyperbolic piece finds out on its way (fluid-gl-render.js). */
   const drawn = {
@@ -64,7 +64,7 @@ export function installFrame(ctx) {
     shockActive: false,
     shockPassRef: null,
     shockPlan: null,
-    shockVelFn: null,
+    shockVelFn: null, box: null,
   };
   const knobNow = (name) => (ctx.knobsGetter ? ctx.knobsGetter(name) : undefined);
 
@@ -269,9 +269,10 @@ export function installFrame(ctx) {
     frame.bloomLevels = args.overlay ? 0 : fluidPlan.bloomLevels(devNow, S);
     frame.cuspCadenceR = ctx.lastCuspCadence = ctx.readCuspCadence(args);
     // (the least size of a moving picture of the hyperbolic plane, and why: src/plan-fluid.js, `movingLeastNext`, a
-    // rule with memory of the frame's view; the engine stores its answer here, as before)
+    // rule with memory of the frame's view, whose answer the engine stores here; and the least under a long smear)
     S.leastShutScale = ctx.leastShutScale;
-    frame.leastShutScale = ctx.leastShutScale = fluidPlan.movingLeastNext(devNow, S);
+    fluidPlan.movingLeastNext(devNow, S, S);
+    frame.leastShutScale = ctx.leastShutScale = S.leastShutScale; frame.farShutScale = S.farShutScale;
     ctx.curShutScale = frame.baseShutScale;
   }
 
@@ -282,7 +283,7 @@ export function installFrame(ctx) {
     drawn.fidelityChildActive = false; drawn.fidelityChildSpan = 0;
     drawn.bloomActive = false; drawn.bloomPassRef = null;
     drawn.shockActive = false; drawn.shockPassRef = null;
-    drawn.shockPlan = null; drawn.shockVelFn = null;
+    drawn.shockPlan = null; drawn.shockVelFn = null; drawn.box = null;
     if (!args.paused && frame.kindNow === 'H' && ctx.hypZoomGL && ctx.devGl.isPhone && (ctx.hypZoomGL.dyeRes > 768) !== (frame.chart === 'uhp')) {
       ctx.ensureHypZoomGL();
     }

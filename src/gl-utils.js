@@ -461,9 +461,12 @@ export function clearTarget(gl, fbo, w, h) {
 }
 
 /** One full-screen pass into `fbo`, w x h, counted as an 'fboPasses' (the cusps', the zoom children's; fluid-gl.js's
- *  own funnel leaves a viewport it has set alone). */
-export function drawFullscreen(gl, fbo, w, h, perfHooks) {
+ *  own funnel leaves a viewport it has set alone). The target is emptied first, but where the pass is laid `over` what is
+ *  there: a card that draws by tiles (every Apple one) else reads into them, from memory, all that is about to be painted
+ *  over. Of the Jets' 34 passes at rest at his iPad's size 29 began so, 53 MB a frame (23 Dec 2026). */
+export function drawFullscreen(gl, fbo, w, h, perfHooks, over = false) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  if (!over) gl.clear(gl.COLOR_BUFFER_BIT);
   gl.viewport(0, 0, w, h);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('fboPasses', 1);
