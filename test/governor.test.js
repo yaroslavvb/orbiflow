@@ -1454,9 +1454,9 @@ const lostAt = (ms) => Math.max(0, 1 - 11.3 / ms);
  * A governor on a device whose card takes ms(level) for a picture, and minutes of motion under it, a look at the meter every half second.
  *   run(seconds)   goes on for so long, and gives the moves of the level in it: [the second, the level, the reason]
  * `tells`: the browser has a timer of the card (Firefox and WebKit have none). `by`: the meter's word. `held`: pictures lost whatever the
- * card takes, as a share: a clock held at 30 Hz loses half of them.
+ * card takes, as a share: a clock held at 30 Hz loses half of them (`load`: the same in a record, for a share that changes on the way).
  */
-function moving(device, ms, { tells = true, by = 'shown', held = 0, isFluid = true, search = '' } = {}) {
+function moving(device, ms, { tells = true, by = 'shown', held = 0, load = { held }, isFluid = true, search = '' } = {}) {
   resetFlags();
   registerStandardKnobs();
   const st = { frames: 0, shown: 0, skips: 0, gpuShownSkips: 0, clockSkips: 0, lost: 0, by }, moves = [];
@@ -1469,7 +1469,7 @@ function moving(device, ms, { tells = true, by = 'shown', held = 0, isFluid = tr
       const from = moves.length;
       for (const end = second + seconds; second < end;) {
         second += 0.5;
-        const card = ms(gov.tier), lost = Math.round(30 * Math.max(held, lostAt(card))), drawn = 30 - lost;
+        const card = ms(gov.tier), lost = Math.round(30 * Math.max(load.held, lostAt(card))), drawn = 30 - lost;
         // (late frames side by side are one run of the older count, which is why it says little of a card that is always late)
         const runs = lost ? Math.max(1, Math.min(lost, Math.round(drawn / 5))) : 0;
         st.frames += drawn; st.lost += lost; st.skips += runs; st.clockSkips += runs;
@@ -1591,7 +1591,9 @@ test('a desk that its card\'s name locks at level 0 gets the levels of an integr
   assert.deepEqual(m.run(600), []);
   m.gov.dispose();
   m = moving(CARDS.geforceFirefox, (level) => [60, 10, 10, 5][level], { tells: false, by: 'clock' });
-  assert.deepEqual(levelsOf(m.run(600)), [1]);
+  const kept = m.run(600), let1 = kept.filter((x) => x[1] === 1).map((x) => x[0]), back0 = kept.filter((x) => x[1] === 0).map((x) => x[0]);
+  assert.ok(kept.every(([, level]) => level < 2) && let1.length >= 3 && let1.length <= 6, `level 0 is tried again, in ever longer whiles: ${JSON.stringify(kept)}`);
+  back0.forEach((t, i) => assert.ok(t - let1[i] >= 20 * 2 ** i, JSON.stringify(kept)));
   m.gov.dispose();
   // (one that is still late with it goes on to level 3 when the trial of the first step is over)
   m = moving(CARDS.geforceFirefox, (level) => [90, 40, 40, 11][level], { tells: false, by: 'clock' });
@@ -1603,6 +1605,20 @@ test('a desk that its card\'s name locks at level 0 gets the levels of an integr
   assert.deepEqual(tried.filter((x) => x[1] === 0).map((x) => x[2]), tried.filter((x) => x[2] === 'card-late' && x[1] === 1).map(() => 'card-not-late'), JSON.stringify(tried));
   assert.equal(m.gov.tier, 0);
   m.gov.dispose();
+});
+
+test('a strong desk in Firefox that something else held up for a few seconds has its lock back, also where a new print came in between', () => {
+  for (const [secs, isSwitched] of [[2, false], [3, false], [4, false], [6, false], [3, true], [6, true]]) {
+    const busy = { held: 0.7 }, m = moving(CARDS.geforceFirefox, () => 3, { tells: false, by: 'clock', load: busy });
+    const said = `${secs} s${isSwitched ? ', and a new print' : ''}`;
+    assert.equal(m.run(secs)[0][1], 1, said);
+    busy.held = 0;
+    if (isSwitched) m.gov.resetForSwitch();
+    m.run(60);
+    assert.deepEqual([m.gov.tier, m.gov.mode, m.gov.snapshot().gpuClass], [0, 'locked', 'desktop_high'], `${said}: ${JSON.stringify(m.moves)}`);
+    assert.deepEqual(m.run(600), [], said);
+    m.gov.dispose();
+  }
 });
 
 test('his own devices are given nothing past their class, however late they are; and the laptop\'s meter is not even read', () => {

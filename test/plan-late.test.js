@@ -91,9 +91,8 @@ test('between two levels there is room: a card that is given the level above aga
   }
   assert.ok(hasRoom(3, { cardMs: 3.9, gpuSkipRate: 0.5 }, 0.008) && !hasRoom(3, { cardMs: 4, gpuSkipRate: 0 }, 0.008));
   assert.ok(hasRoom(1, { cardMs: 2.4, gpuSkipRate: 0.5 }, 0.008) && !hasRoom(1, { cardMs: 2.5, gpuSkipRate: 0 }, 0.008));
-  // a card that does not tell: from level 3 while it is calm; a desk is not tried at level 0 again
-  assert.ok(hasRoom(3, { cardMs: 0, gpuSkipRate: 0.007 }, 0.008) && !hasRoom(3, { cardMs: 0, gpuSkipRate: 0.008 }, 0.008));
-  assert.equal(hasRoom(1, { cardMs: 0, gpuSkipRate: 0 }, 0.008), false);
+  // a card that does not tell is tried while it is calm
+  for (const tier of [1, 3]) assert.ok(hasRoom(tier, { cardMs: 0, gpuSkipRate: 0.007 }, 0.008) && !hasRoom(tier, { cardMs: 0, gpuSkipRate: 0.008 }, 0.008));
 });
 
 test('a print that is no fluid moves with fewer pixels at level 3 alone, and never under a finger', () => {

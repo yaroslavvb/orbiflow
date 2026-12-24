@@ -47,12 +47,10 @@ export function arrears({ gpuClass }, { dFrames, dLost, cardMs }) {
 /**
  * Level 2 has 2.6 times the pixels of level 3, so a card that takes under 4 ms there will take some 10 at the most. A desk's level 0
  * draws the whole window, up to eight times the pixels of its level 1, and can cost six times as much. A card that does not tell its
- * time gets level 2 again when it is calm (`calmRate`: the governor's, for every step up), and a desk's gets the lock back no more.
+ * time can only be tried: it gets the level above again when it is calm (`calmRate`: the governor's, for every step up), after a longer
+ * while each time. A desk too: in Firefox two seconds of something else in the machine are enough to let a strong one go.
  */
-export function hasRoom(tier, { cardMs, gpuSkipRate }, calmRate) {
-  if (cardMs > 0) return cardMs < (tier === 3 ? 4 : 2.5);
-  return tier === 3 && gpuSkipRate < calmRate;
-}
+export const hasRoom = (tier, { cardMs, gpuSkipRate }, calmRate) => (cardMs > 0 ? cardMs < (tier === 3 ? 4 : 2.5) : gpuSkipRate < calmRate);
 
 /**
  * The fluid prints have their picture's size from the level itself (fluid.drsScale, plan-governor.js); the others are drawn at the
