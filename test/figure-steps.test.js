@@ -117,8 +117,8 @@ test('the next letter drops what was being made for the last; and whoever needs 
   assert.equal(page.print.torusMode, 'paint');
 });
 
-// What waits for time that the pictures leave (loop.js, later) has its turn, on a screen of 120 Hz, in a beat without a picture; and a phone on which one picture in
-// sixteen is late has none. The Jets never rest: under them the surface before would have stood for ever.
+// What waits for time that the pictures leave (loop.js) has its turn, on a screen of 120 Hz, in a beat without a picture; and a phone on which one picture in
+// sixteen is late has none. The Jets never rest: under them the surface before would have stood for ever, had it no turn of its own (soon).
 test('pictures that leave no time over do not keep the new figure away', async () => {
   const { page, did, open } = pageOf('o');
   let t = 0, frame = 0;

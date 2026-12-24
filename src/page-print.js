@@ -7,7 +7,7 @@
 //   takeUp()                                     the same for a surface just opened, whose figure is still to be made ('coming')
 //   setMarks(on, quiet)                          the marks of the group are shown, or hidden
 
-import { later, request } from './loop.js';
+import { request, soon } from './loop.js';
 import { PRINTS, SURFACE_PRINT, takesTc } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
 import { printedShape } from './printed-shapes.js';
@@ -51,7 +51,6 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     parts.printMenu.syncPrintUI();
     parts.layout.redrawAll();
   }
-  let overdue = 0;                                                              // (a timer: the next step of a figure for which the pictures leave no time)
   /**
    * A figure is the longest work of a surface that is opened (that of oooo a third of a second on his phone, after those of o, oo and ooo on the way to it).
    * So it is made in steps, between which the page answers: a letter stands in the field at once, and the next one drops what was being made for it. Until it
@@ -61,21 +60,16 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
    */
   function takeUp() {
     const steps = wears() && !print.unpainted && !page.layout.decomposing && !parts.guests.unfNow() && makeUnfold(page.view.m);
-    clearTimeout(overdue);
     if (!steps || steps.next().done) { syncTorus(true); return; }
     print.torusMode = 'coming';
-    const step = () => {
-      clearTimeout(overdue);
+    // (a step comes when the pictures leave time over, and all the same when three of them have left none: under the Jets the figure would never have come)
+    soon('figure', () => {
       if (print.torusMode !== 'coming') return false;
-      if (!steps.next().done) { overdue = setTimeout(step, 50); return true; }
+      if (!steps.next().done) return true;
       parts.meters.fidelity.suppress(450);                                      // (as at the opening: another picture is no pop)
       syncTorus(true);
       return false;
-    };
-    // (a step comes when the pictures leave time over, and all the same when three of them have left none. On a screen of 120 Hz that time is a beat without a
-    //  picture, loop.js, and where one picture in sixteen is late there is no such beat: under the Jets the figure would never have come)
-    later('figure', step);
-    overdue = setTimeout(step, 50);
+    });
   }
   function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) {
     if (kind === 'plane' || kind === 'plain') {

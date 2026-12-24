@@ -23,7 +23,7 @@ import { createChainGL } from './chain-gl.js';
 import { ringTravelPx } from './chain-gl-geom.js';
 import { createDomainGLPass } from './domain-gl.js';
 import { shaderCompile } from './shader-compile.js';
-import { later } from './loop.js';
+import { soon } from './loop.js';
 import { isRingOrder, mirrorInk, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { attachPatternGestures } from './pattern-gestures.js';
@@ -162,13 +162,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * The pane's WebGL2 context and its painters' programs are begun in a turn that draws no picture: the picture that asks
    * for them first is painted on the canvas, as while they compile. Opened in its draw, the context held it 5 to 380 ms.
    * While the canvas's pictures are slow there are few turns between them: a page opened under Play waited up to a second for
-   * one in WebKit. So after 120 ms it takes a turn of its own.
+   * one in WebKit. So it takes one of its own when it has waited (loop.js, soon).
    */
   function glSoon() {
     if (glTask) return;
-    const begin = () => { clearTimeout(timer); if (glTask) { D.prepareGL(); glTask.finish(); glTask = null; } }, timer = setTimeout(begin, 120);
     glTask = shaderCompile.beginTask('Compiling pattern shaders', 1, { quiet: true });   // (from now on, for whoever waits for the programs)
-    later('pane-gl', begin);
+    soon('pane-gl', () => { if (glTask) { D.prepareGL(); glTask.finish(); glTask = null; } });
   }
   const canUseChainGL = (collar) => {
     if (!collar || !collar.length) return false;
