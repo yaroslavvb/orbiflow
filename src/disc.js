@@ -23,7 +23,7 @@ import { createChainGL } from './chain-gl.js';
 import { ringTravelPx } from './chain-gl-geom.js';
 import { createDomainGLPass } from './domain-gl.js';
 import { shaderCompile } from './shader-compile.js';
-import { later } from './loop.js';
+import { inTurns } from './programs-ahead.js';
 import { isRingOrder, mirrorInk, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { attachPatternGestures } from './pattern-gestures.js';
@@ -165,7 +165,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   function glSoon() {
     if (glTask) return;
     glTask = shaderCompile.beginTask('Compiling pattern shaders', 1, { quiet: true });   // (from now on, for whoever waits for the programs)
-    later('pane-gl', () => { D.prepareGL(); glTask.finish(); glTask = null; });
+    inTurns('pane-gl', () => { D.prepareGL(); glTask.finish(); glTask = null; });
   }
   const canUseChainGL = (collar) => {
     if (!collar || !collar.length) return false;

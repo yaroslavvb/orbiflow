@@ -17,6 +17,14 @@ const NO_MORE = () => [];
  * these programs. So from then on the steps have turns of their own.
  */
 const PATIENCE_MS = 120;
+/** `fn` between the pictures (loop.js, later), and again while it answers true; or in turns of its own, once they have left it none for PATIENCE_MS. */
+export function inTurns(key, fn, later = laterInTheLoop) {
+  let more = true, timer = setTimeout(own, PATIENCE_MS);
+  const turn = () => (more = more && fn() === true);
+  function own() { if (turn()) timer = setTimeout(own, 0); }
+  later(key, () => { clearTimeout(timer); if (turn()) timer = setTimeout(own, PATIENCE_MS); return more; });
+}
+
 let makings = 0;
 /**
  * o: { context()    the WebGL2 context they are for. In a turn of its own, for it may open one; null: there is none
@@ -42,13 +50,6 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { later = l
     if (now === it) console.warn('A painter was not made:', err && err.message);
     settle(it, false);
   }
-  /** `fn` between the pictures, and again while it answers true; or in turns of its own, once they have left it none for PATIENCE_MS. */
-  function inTurns(fn) {
-    let more = true, timer = setTimeout(own, PATIENCE_MS);
-    const turn = () => (more = more && fn() === true);
-    function own() { if (turn()) timer = setTimeout(own, 0); }
-    later(key, () => { clearTimeout(timer); if (turn()) timer = setTimeout(own, PATIENCE_MS); return more; });
-  }
   /** One step more. True while there is another: so the queue takes it in a later turn. (Handed to it anew, it would come in this one.) */
   function step(it, programs) {
     if (now !== it) { settle(it, false); return false; }
@@ -71,7 +72,7 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { later = l
     compiler.compileBatchAsync(gl, specs, {
       label, quiet: true, stageSliceMs: 0,               // (one to a turn)
       isCancelled: () => now !== it,
-      onDone: (programs) => inTurns(() => step(it, programs)),
+      onDone: (programs) => inTurns(key, () => step(it, programs), later),
       onError: (err) => refuse(it, err),
       onCancel: () => settle(it, false),
     });
@@ -80,7 +81,7 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { later = l
     ask(told = null) {
       if (!now) {
         const it = now = { gl: null, programs: null, steps: null, told: new Set(), task: compiler.beginTask(label, 1, { quiet: true }) };
-        inTurns(() => begin(it));
+        inTurns(key, () => begin(it), later);
       }
       if (told && now.programs === null) now.told.add(told);
       return now.programs;
