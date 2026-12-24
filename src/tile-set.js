@@ -103,14 +103,6 @@ export class TileSet {
     return s >= 0 ? this.slotIdx[s] : -1;
   }
 
-  hasXYZ(y, par, c0, c1, c2, near = 1e-6) {
-    return this._probeXYZ(y, par, c0, c1, c2, near) >= 0;
-  }
-
-  has(y, par, c, near = 1e-6) {
-    return this.hasXYZ(y, par, c[0], c[1], c[2], near);
-  }
-
   addIdxXYZ(y, par, c0, c1, c2, near = 1e-6, idx = 0) {
     const p = this._probeXYZ(y, par, c0, c1, c2, near);
     if (p >= 0 || p === -2147483648) return false;
