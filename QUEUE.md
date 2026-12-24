@@ -432,7 +432,7 @@ the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls 
   Klein's chart: the marks are in the picture of one piece, over the bands.
 - A fast flick of the Clocks lets a few dots of 2.5 to 4 px in at once (`222×` at the Pixel 9's size, 3 of 15 flicks).
 - The throws and the steps of Unfold and Zip it up go by a frame's own time: in WebKit they move unevenly after a late frame.
-- A phone going from 60 to 90 Hz under a finger: the motion's step and the count of skips are wrong until the rate is learnt.
+- A phone going from 60 to 90 Hz under a finger: the motion's step and the count of skips are wrong until the rate is learnt. (Nearly right since 24 Dec 2026: 17 skips over nine changes of the screen's rate in one motion, where 209 had been counted.)
 - `tools/jitter-120hz-check.mjs` stops at its tenth case, for the slider it drags is not in sight in today's layout; and
   `tools/perf/stepped-cost.mjs` does not repeat itself on 9 of its 14 traces (the Jets, the drags, the wheel): events given the
   virtual clock's time may be the cure.
@@ -860,11 +860,6 @@ What he will see: one can zoom until one piece of the surface fills the picture'
 
 Part 1 stands by itself. What infinity itself shows is his to say (`DESIGN_PRINCIPLES.md`, "His to decide").
 
-### 40. The Jets' work is uneven from frame to frame
-
-Found on Tue 22 Dec 2026 while the top line was taught to see a late card (`src/card-pace.js`): on `*642` at the iPad's size the Jets' work on the graphics card goes by a cycle of four frames, about 9, 16, 10 and 19 ms on the mini with other work on it, 7 to 13 on `3333`. The Ripples and the Quotient are even. A frame of 16 to 19 ms is late on a card that has 16.7. So the two notes that stand open may have one cause: `n-1219-195809` (Sat 19 Dec, 19:58, 433's Jets turned about a generator on the iPad: *"it was really slow"*, 53 skips in 352 frames) and
-`n-1219-200219` (20:02, ∗632's Jets: *"significant hitches"*). To do: name the passes of each of the four frames (`tools/perf/frame-passes.mjs`), spread them, and see that nothing of the picture changes. And while Play turns the picture an iPad takes the shutter's larger budget (17 and 18 moments a pass, where a finger's drag has 3 to 6: `plan-fluid-render.js`, flowPasses).
-
 ### 41. Small ones of 22 December
 
 - On a ball or a flat cone the Weave's strands have the Pattern's three colours, which the surface's own turns change among themselves: in the Surface a strand that comes round a cone point meets itself in another colour. One colour for each class of strands would be right there (`sphere.js` weaveSphere, `euclid-prints.js` weaveEuclid).
@@ -935,13 +930,35 @@ Each was seen while something else was mended (Hub #544), and none is large in t
 - **The first Play in the half-plane** takes 233 ms on 23∗∞ (`widerWeave`), and `findGeodesicPeriod` 0.5 to 1.4 s on the longest cuts of 222∗∞, 33∗∞, o∗∞ and 2222∗∞.
 - **A screen of 85 Hz** gets half the pictures it could show: the pacer counts every beat as one it draws in, and draws in every second.
 
-### 48. A quick drag in the Jets on the iPad: the flow in one picture, its ink in the next
+### 49. The page calls two resting pictures blurry by their look, and a check reads one look
 
-Found on Wed 23 Dec 2026 (Hub #544). Under a quick finger the fluid steps in every second picture, on a phone and on a tablet that has gone down a level. On `∗642` the picture with the step has 39 passes and the one between has 9; on the band the mini's M4 takes about 6.4 and 4.5 ms for them. From 16 to 23 Dec his iPad lost 1,581 pictures in 4.3 minutes of such drags at level 1, and 384 in 13.4 minutes at the full level.
+`333∗` in the disc has 1.79 px to a sample of ink and the plain globe 1.99, which the page's own rule lets pass as sharp. The word "blurry" comes from the picture (`empiricalBlurGrade`, `src/fidelity.js`), which changes as the fluid flows. On the M5, over 28 moments of each, it said so in 23 to 28 on the live build and on the next. The check of the resting Jets reads one moment, so it passes or fails by where the fluid stands (two entries of `test/check-baseline.json`). Either the two views get a finer grid, or the grade of a print that flows is read over some seconds.
 
-The branch `claude/jets-step-in-two` makes the flow of a step in the one picture and lays and carries its ink in the other: the same passes on the same data, 30 and 18 of them. In software every state that a step leaves was the old page's bit for bit (5,120 of 5,120 on 19 views). The ink stands one picture later in such a drag, never under the pencil.
+### 50. What is still made in the first picture that needs it
 
-It is not landed. "Jets print" ran out of its 30 seconds for the next surface after a drag in 3 of 5 runs on a card drawn in software, and in none of 17 without the change; the code shows no cause. And it has no quiet timing. Next: that section three times on a real card, with what the page says of itself when the wait runs out (`moving`, `active`, the frames drawn); then old and new by turns at the iPad's size, a finger's drag at level 1 and a globe turned at level 2.
+Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in a count of first uses:
+
+- On a cold card the Quotient's painter (`drawWarmPrograms`, `src/chain-gl.js`) sends some 24 first draws in one go: 1.0 to 1.5 s in which no page's picture can change. The queue there counts the script's time and not the card's. In hand on Thu 24 Dec (`claude/telemetry-speed-cold`).
+- The page's own meter draws with its programs for the first time inside the running picture, about 140 ms in the first second. In hand there too.
+- Peirce's and Lee's charts make their table in their first frame (`createSheetLut`, `src/sphere-chart.js`).
+- The Ripples' own programs are linked ahead and not drawn with.
+- On Riemann's sphere five large programs take 50 to 100 ms each at their first draw, on a card that never saw them.
+- The ball's first picture can stand for 150 ms where nothing could be made ahead, under Play from the first moment.
+- Draw with more than 24,000 parts links inside a picture.
+- While the Clocks or the Scrolls run by themselves the page never rests, and `prepareAhead` (`src/page-copies.js`) does not go on.
+- Unfold's drawing context is opened in its first picture.
+- A hand that begins just as the first draws do loses 9 or 10 pictures, once in a visit, on 3333.
+- `pollPixelProbe` waits 2 to 19 ms for the card.
+
+### 51. Small ones of 24 December
+
+- **A level still moves** at screens of 80 and 85 Hz now and then, on a card that is just in time.
+- **On a clock of 30 Hz the Jets run at half their pace**, and Safari at 55 and 56 Hz still counts a few losses that nobody saw.
+- **With a mark chosen, the scissors on or a slider in hand**, over the Jets, the Fluid or the Clocks, the wedge of mirrors beside a cusp still goes out (`windowOf`, `src/tile-walk.js` and `src/tiler.js`).
+- **With Play on, each step of a new figure is one late picture.** The longest single steps are 117 ms for oooo and 165 for ooooo.
+- **The ball's marks do not count for the page's meter** under the Clocks, the Scrolls and Draw while the ball turns, and nor does what covers them there.
+- **`stepInParts`** (`src/fluid-gl-step.js`) adds only its first half to the fluid's own clock.
+- **The check "no ball with necks begins with a fade"** reads the figure three frames after Unfold is shut, while the ink of the way home still settles.
 
 ## Waits on his word
 
@@ -989,6 +1006,8 @@ It is not landed. "Jets print" ran out of its 30 seconds for the next surface af
 
 ## Done
 
+- **The Jets' work is uneven from frame to frame** (item 40, 24 Dec): on a quiet machine every resting frame of the Jets has the same passes and the same time, to 0.1 ms. The 9, 16, 10 and 19 ms were read beside other work on the card. The globe's heavy step is mended (`REQUESTS.md`, Wed 23 Dec 2026, 12:40, part 8).
+- **A quick drag in the Jets on the iPad: the flow in one picture, its ink in the next** (item 48, 24 Dec): tried to its end and not taken. "Jets print" ran through three times on a real card. But on the mini's quiet M4, old and new by turns at the iPad's size, the heavier of two pictures took 5.7 ms in place of 6.0 on `3333` and 6.2 in place of 6.5 on `433`, both at level 1, and 3.6 in place of 3.9 on the globe at level 2. That is four to eight percent, and the ink would stand one picture later under the finger.
 - **Orbiflow Mini: the faults that its refactor found** (item 38, 23 Dec, his word: *"yes, feel free to fix all the bugs you find"*): Play that
   left its line, raced and broke, names that did not open, keys that did nothing and cards that stood still, with the smaller ones
   (`360c155f`, `167f4aa4`, `2ba50341`; `REQUESTS.md`, Wed 23 Dec 2026, 07:58). Five things stay as they were:
