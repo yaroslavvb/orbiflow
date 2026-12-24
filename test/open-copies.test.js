@@ -144,7 +144,7 @@ test('those at rest are one mesh, and so many of its numbers draw them', () => {
 });
 
 test('no more of a small tile is line than of a large one, or not much, and the edges never go', () => {
-  const line = EDGE_VERTEX.match(/pale = (.*);/)[1], clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const line = EDGE_VERTEX.match(/ pale = (clamp.*min\(1\., size\/6\.\))/)[1], clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   // (how strong the shader draws an edge of a tile that is `size` px large on the screen: read from the program itself)
   const of = new Function('size', 'aInk', 'clamp', 'min', `return ${line};`);
   for (const wide of [1.1, 1.5]) {

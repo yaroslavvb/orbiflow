@@ -245,7 +245,7 @@ export function* makeOpen(model, pole = 1) {
   yield* rest();
   o.fine();
   yield* rest();
-  if (plane.kappa > 0) made.landed = yield* landedOf(o.flat, made.copies, rest);
+  if (plane.kappa > 0) made.landed = yield* landedOf(o.flat, made.copies, rest, { uv: o.uv, sides: o.edges.flat });
   // (the figure as it stands, and its first picture on the way: the normals are reckoned the first time here, and not in a frame)
   made.mesh.at(1);
   keep(opened, form, made);
