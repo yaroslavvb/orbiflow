@@ -22,6 +22,8 @@ import { leftAt } from './rim.js';
 
 /** Half as thick as this the loop about two chosen ends is drawn, in radii of a figure that is cut: in the colour of what is chosen, which stands out from any print. */
 const LOOP = 0.015;
+/** The dash of a cut that runs along a mirror's side, in rails: so much of it is seen round the rail. */
+const ROUND_RAIL = 1.15;
 /** The most ends a ball can have (the balls' shader has room for as many). */
 export const MAXE = 48;
 
@@ -339,7 +341,8 @@ export function createFigureMesh() {
         const { r, u, e } = standing(printed), inWorld = (l) => l.map((p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]));
         for (const l of printed.brims || []) extrudeCurve(G, inWorld(l), true, RAIL, red, 8);
         for (const l of printed.figure?.dashes() ?? []) extrudeCurve(G, inWorld(l), false, LOOP * printed.figure.size, th.hi || th.ink, 8);
-        for (const { c, lines } of printed.figure?.arcs() ?? []) for (const l of lines) extrudeCurve(G, inWorld(l), false, LOOP * printed.figure.size, chosen(deco, 'c' + c) ? th.hi || th.ink : th.cut || th.ink, 8);
+        // (one that runs along a mirror's side goes round the rail: inside it, as thin as the others are, it was not to be seen at all)
+        for (const { c, lines, along } of printed.figure?.arcs() ?? []) for (const l of lines) extrudeCurve(G, inWorld(l), false, along ? ROUND_RAIL * RAIL : LOOP * printed.figure.size, chosen(deco, 'c' + c) ? th.hi || th.ink : th.cut || th.ink, 8);
       }
       else emitModel(G, p, deco, th, beads);
     }

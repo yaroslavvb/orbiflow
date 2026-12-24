@@ -29,7 +29,7 @@
 //                          vectors square to each other; the home eye if nothing is said. was: what it said last, where he turns the body: a name stays where it stands until
 //                          another place is better by far
 //   numbersOn(cut, { eye })    -> [{ c, points, x, out }]    where each cut's number stands: on the two points of its rims nearest the eye
-//   arcsOn(cut)                -> [{ c, line }]    the arcs across a plate that are shown: the points of each in turn, on the mesh. Nothing opens along them
+//   arcsOn(cut)                -> [{ c, line, along }]    the arcs across a plate that are shown: the points of each in turn, on the mesh; along: it runs along a mirror's side. Nothing opens along them
 //   loopOn(body, model, [a, b]) -> { len, tri, at, x, n } | null     the closed curve that the page's Cut would cut along, about the ends a and b
 //   hitOn(mesh, positions, from, way) -> { tri, at, t } | null       what a ray meets first
 //   endAt(cut, tri, at) -> { piece, y, i, key, c, f, s, off }        the piece a point of the body belongs to, and the end of that piece that is nearest (off: how far, in the pattern)
@@ -303,7 +303,12 @@ export function standAt({ X }, { D }, apart, out = new Float32Array(X.length)) {
 /** The rim of any end of the surface that has one (a mirror, a cross-cap, a funnel's waist), or the point it ends in: the points' numbers. */
 function pointsOfEnd(cut, y, i) {
   const { ref: { st, geo } } = cut, H = geo.hex[y], E = H.end[i];
-  if (E.kind === 'cuff') return rimOf(cut, { y, i, c: Number(st.pants[y][i].c) }).map((p) => p.i);
+  // (where the sheet lies on the side of its mirror image, that has the points: the funnel of f∗2345 had no name under the scissors until Thu 24 Dec 2026)
+  if (E.kind === 'cuff') {
+    const { c } = st.pants[y][i];
+    for (const j of [i, ...st.pants[y].flatMap((e, k) => (e.twin && e.c === c ? [k] : []))]) { const rim = rimOf(cut, { y, i: j, c: Number(c) }).map((p) => p.i); if (rim.length) return rim; }
+    return [];
+  }
   let best = -1, least = Infinity;
   // (a cone point alone in a mirror with corners has its image beyond the mirror, and the body has one of the two: whichever half of the pattern its sheet is)
   const own = st.pants[y].flatMap((e, j) => (keyOf(e) === keyOf(st.pants[y][i]) ? [j] : []));
@@ -368,7 +373,9 @@ export function namesOn(cut, { eye, up, was = [] } = cut.base) {
     // (a cut that is not shown has no ends)
     if (e.twin || e.k !== undefined || (e.c !== undefined && isJoint(st.cuts[e.c])) || seen.has(key)) return;
     seen.add(key);
-    things.push([{ key, c: e.c, s: e.s, f: e.f, y, i, rim: pointsOfEnd(cut, y, i) }]);
+    // (a half funnel's name goes out past the edge there, as a crown's does: straight at the eye it stood over the funnel's own skirt)
+    const rim = pointsOfEnd(cut, y, i);
+    things.push([{ key, c: e.c, s: e.s, f: e.f, y, i, rim, edge: st.cuts[e.c]?.halfFunnel !== undefined ? pastEdge(cut, rim) : undefined }]);
   }));
   // (a mirror with corners, and its corners: past the body's edge there)
   const crowns = crownNames(cut, (y, i) => pointsOfEnd(cut, y, i)), edge = pastEdge(cut, crowns.flatMap((x) => x.rim));
@@ -440,7 +447,8 @@ export function arcsOn(cut) {
     }
     // (they are told round the whole curve, of which the arc is a half: it begins after the widest gap)
     const gap = (k) => (rim[k].s - rim.at(k - 1).s + len) % len || len, first = rim.reduce((best, _, k) => (gap(k) > gap(best) ? k : best), 0);
-    return { c, line: rim.map((_, k) => rim[(first + k) % rim.length].i) };
+    // (about two corners of order 2 it is the side between them: it lies in the mirror's red rail)
+    return { c, line: rim.map((_, k) => rim[(first + k) % rim.length].i), along: !!flat };
   });
 }
 

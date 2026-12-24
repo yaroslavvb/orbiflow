@@ -442,10 +442,11 @@ function* paintedBody(home, pause) {
   // (told mirrored where its frame is of the other hand, as in pillowBody)
   if (det(back) < 0) { for (let i = 0; i < P.length; i += 3) P.set(apply(FLIP_Y, P.subarray(i, i + 3)), i); back = mul(back, FLIP_Y); }
   // counter-clockwise in the pattern
-  if (turnsLeft(P, tri) < 0) for (let j = 0; j < tri.length; j += 3) { const x = tri[j + 1]; tri[j + 1] = tri[j + 2]; tri[j + 2] = x; }
+  const turned = turnsLeft(P, tri) < 0;
+  if (turned) for (let j = 0; j < tri.length; j += 3) { const x = tri[j + 1]; tri[j + 1] = tri[j + 2]; tri[j + 2] = x; }
   const eye = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)), about = toOrigin(middleOf(P)), centre = mul(back, inv(about));
   for (let i = 0; i < P.length; i += 3) P.set(unitPt(apply(about, P.subarray(i, i + 3))), i);
-  const body = { X: Float64Array.from(mesh.pos), N: Float64Array.from(mesh.norm, (v) => -v), P, tri, size: worn.radius, middle: worn.centre.slice(), centre, smooth: false, eye: eye.e, up: eye.u };
+  const body = { X: Float64Array.from(mesh.pos), N: Float64Array.from(mesh.norm, (v) => -v), P, tri, size: worn.radius, middle: worn.centre.slice(), centre, smooth: false, eye: eye.e, up: eye.u, turned };
   yield* pause();
   return { ...body, weld: yield* sewnAsLaid(body, tilesUnder(home, centre), pause) };
 }

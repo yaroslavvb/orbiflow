@@ -119,8 +119,8 @@ function* layingOn(base, st0, P, centre, known, pause) {
       const { y, M } = tiles.list[t];
       for (let i = 0; i < 3; i++) {
         const { c, twin } = st.pants[y][i], x = c === undefined ? null : st.cuts[c];
-        // (the mirror image of a crown's neck lies beyond the mirror)
-        if (!x || twin || geo.hex[y].end[i].kind !== 'cuff') continue;
+        // (the mirror image of a crown's neck lies beyond the mirror. A funnel's may be the one that is on the sheet: f∗2345)
+        if (!x || (twin && !x.open) || geo.hex[y].end[i].kind !== 'cuff') continue;
         const n = apply(M, geo.hex[y].end[i].n);
         // (a mirror and a cross-cap are the end of the sheet: there is nothing to be cut)
         if (!(isJoint(x) || x.open)) { if (!ends.some((l) => sameLine(l.n, n))) ends.push({ n, c: Number(c) }); continue; }

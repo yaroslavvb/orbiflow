@@ -254,6 +254,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   // (awaitLoop).
   const due = { sheet: false, print: false, eye: false, told: 0 };      // (told: the time of the beat's step, whose picture onFrame is still to hear of)
   let held = false, promised = false, awaited = false;
+  let seamsAt = -1;                                                     // (the place of the way at which the stage's seams were looked at last)
   let drawn = { sheet: false, print: false };                           // (what the latest drawing was for)
   function settle() {
     if (held || !(due.sheet || due.print || due.eye)) return;
@@ -887,6 +888,14 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       held = true;
       try { run(ctx); } finally { held = false; asked = (due.print || due.eye) && !timeline.isPlaying(); settle(); }
       return asked;
+    },
+    /** The stage has drawn a picture of the figure that it opens (page-stage.js): the telemetry looks at its seams, as at those of a sheet of paper (onDraw). */
+    sawStage() {
+      if (!host.inspectSeams || !open || closing || making || !scene?.printed || state.t > 0 || els.root.hidden || help?.isOpen()) return;
+      const seams = host.seams?.(), at = Math.round(timeline.get() * 1000), sheet = at !== seamsAt;
+      if (!seams || seams.width < 32 || seams.height < 32) return;
+      seamsAt = at;
+      host.inspectSeams(Object.assign(seams, { phase: state.tile > 0 ? 3 : 2, at, now: performance.now(), still: !timeline.isPlaying(), sheet, print: true, staged: true }));
     },
     /** Is the page's own figure alone in sight under the open view? (Then the meters ask the Surface what was drawn.) */
     clear: () => open && isClear(),

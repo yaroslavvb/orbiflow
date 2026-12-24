@@ -1,3 +1,4 @@
+import { lookAt, lookedApart, movedBy, shapeOf } from '../helpers/cut-shape.mjs';
 import { section, ok, waitFrames, open, state, rest } from '../harness.mjs';
 import { middleOf } from '../helpers/middle-of.mjs';
 import { secondNoteHelpers } from '../helpers/second-note-helpers.mjs';
@@ -74,37 +75,32 @@ section('his notes of Fri 4 Dec 2026: hands', async () => {
     const can = await F.evaluate(() => { window.orbiflow.choose({ c: 1, s: 0 }); window.orbiflow.choose({ f: 0 }); const can = window.orbiflow.state().canCut; if (can) window.orbiflow.cut(); return can; });
     await rest(F); await F.waitForTimeout(400); await rest(F);
     const st = await state(F);
-    // (the frame, and all that is drawn, each point with how far it reaches: every piece's ball, the tip of every
-    // spike, the rim of every mouth, and the middle line of the handle's tube with its thickness. As outside() in
-    // test/hands.test.js.)
-    const shot = () => F.evaluate(() => {
-      const P = window.orbiflow.stage.pose, pts = [];
-      for (const p of P.pieces) {
-        pts.push([p.c[0], p.c[1], p.c[2], p.R]);
-        for (const e of p.ends) { if (e.tip) pts.push([e.tip[0], e.tip[1], e.tip[2], 0]); if (e.top) pts.push([e.top[0], e.top[1], e.top[2], 0]); if (e.rimC && Number.isFinite(e.rimR)) pts.push([e.rimC[0], e.rimC[1], e.rimC[2], e.rimR]); }
-      }
-      for (const t of P.tubes) for (const q of t.path) pts.push([q[0], q[1], q[2], t.rho]);
-      return { c: Array.from(P.centre), r: P.radius, pts };
-    });
+    // (the frame, and the shape that is cut, all of its points. Until Thu 24 Dec 2026 a Twist turned a ball about its neck, and this
+    // looked at every ball, tip and mouth of the bare figure: that it turned, and stayed inside the frame. It is the page's own
+    // shape now. A Twist slides the print on it, and the shape stands still.)
+    const shot = async () => ({ ...(await F.evaluate(() => { const P = window.orbiflow.stage.pose; return { c: Array.from(P.centre), r: P.radius }; })), shape: await shapeOf(F) });
     const setTw = (id, v, done) => F.evaluate(([id, v, done]) => { const el = document.getElementById('tw' + id); el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); if (done) el.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v, done]);
     const far3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     const swept = [];
     for (const c of st.cuts) {
       if (c.tw === undefined || !(await F.evaluate((id) => !!document.getElementById('tw' + id), c.id))) continue;
       await setTw(c.id, -0.5, false); await waitFrames(F, 2);
-      const f0 = await shot(); let swing = 0, travel = 0, moved = 0, out = -Infinity;
+      const f0 = await shot(); let swing = 0, travel = 0, moved = 0, out = -Infinity, slid = 0;
+      await lookAt(F, 'first');
       for (let i = 0; i <= 20; i++) {
         await setTw(c.id, -0.5 + i / 20, false); await waitFrames(F, 2);
         const f = await shot();
         swing = Math.max(swing, Math.abs(f.r - f0.r) / f0.r); travel = Math.max(travel, far3(f.c, f0.c));
-        if (f.pts.length !== f0.pts.length) { moved = NaN; break; }
-        f.pts.forEach((p, j) => { moved = Math.max(moved, far3(p, f0.pts[j])); out = Math.max(out, far3(p, f.c) + p[3] - f.r); });
+        if (!f.shape || !f0.shape) { moved = NaN; break; }
+        moved = Math.max(moved, movedBy(f0.shape, f.shape));
+        for (const p of f.shape.pieces) for (const x of p.its) out = Math.max(out, far3(x, f.c) - f.r);
+        if (i === 10) { await lookAt(F, 'half'); slid = await lookedApart(F, 'first', 'half'); }
       }
       await setTw(c.id, c.tw, true); await rest(F);
-      swept.push({ id: c.id, swing, travel, moved, out, r: f0.r });
+      swept.push({ id: c.id, swing, travel, moved, out, slid, r: f0.r });
     }
     ok(can && st.cuts.length === 2 && swept.length === 2 && swept.every((s) => s.swing < 1e-9 && s.travel < 1e-9), 'o33 with a cone point cut off the handle\'s end: while the Twist of either cut goes all its way the Surface\'s frame stands still, its size and its middle', `(${swept.map((s) => `cut ${s.id}: the size changes by ${(100 * s.swing).toFixed(4)} %, the middle moves ${s.travel.toExponential(1)}`).join('; ')})`);
-    ok(swept.length === 2 && swept.some((s) => s.moved > 0.3) && swept.every((s) => s.moved >= 0 && s.out < 0), '... while the figure itself turns in it, and all that is drawn of it keeps inside the frame at every Twist', `(${swept.map((s) => `cut ${s.id}: the figure moved ${s.moved.toFixed(2)}; the nearest it came to the frame's edge ${(-s.out).toFixed(2)} of ${s.r.toFixed(2)}`).join('; ')})`);
+    ok(swept.length === 2 && swept.every((s) => s.moved < 1e-3 && s.out < 0 && s.slid > 0.02), '... while the print slides on the shape that is cut; the shape itself keeps still, and inside the frame, at every Twist', `(${swept.map((s) => `cut ${s.id}: the shape moved ${s.moved.toFixed(4)}; the nearest it came to the frame's edge ${(-s.out).toFixed(2)} of ${s.r.toFixed(2)}; ${(100 * s.slid).toFixed(1)} % of its picture is another colour half way`).join('; ')})`);
     await fc.close();
   }
 

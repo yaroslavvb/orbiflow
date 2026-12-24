@@ -19,6 +19,12 @@ export function seamContrast(bytes, side, patches) {
     // At a silhouette compare opaque ink to opaque paper only. The
     // change in coverage at the sheet boundary is no evidence of ink.
     const aLeft = bytes[left + 3], aRight = bytes[right + 3];
+    // (the lines alone, as at the end of the way, where the Pattern stands under them on a canvas of its own: all that can be asked is how much ink there is)
+    if (aLeft < 32 && aRight < 32) {
+      const ink = Math.max(...[-0.5, 0, 0.5].map((t) => bytes[offset(t) + 3]));
+      if (ink >= 8) { sampled++; if (ink < 64) weak++; }
+      continue;
+    }
     const edge = Math.min(aLeft, aRight) < 128;
     const paper = aLeft > aRight ? left : right;
     if (edge && bytes[paper + 3] < 250) continue;

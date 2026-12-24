@@ -182,7 +182,8 @@ section('his note of Sat 5 Dec 2026, 16:22: a touch screen on its side has the p
       `(the page ${ps.dh} px tall on a screen of ${ps.vh}; scrolled ${R(pe.y)} px, the card to ${R(pe.card.b)})`);
     await cp.close();
   }
-  // (a phone that is 900 px wide on its side, as his is: one picture at a time there too, and what is the pattern's alone is put away with the pattern)
+  // (a phone that is 900 px wide on its side, as his is: one picture at a time there too, and what is the pattern's alone is put away with the pattern. The key of the prints was away as well until
+  // Thu 24 Dec 2026: the scissors showed a bare figure)
   {
     const { ctx: cw, page: W } = await open(phone(932, 430), 'k=222f&print=jets', true, true);
     await rest(W);
@@ -190,9 +191,9 @@ section('his note of Sat 5 Dec 2026, 16:22: a touch screen on its side has the p
     const w1 = await lay(W);
     await toPattern(W);
     const w2 = await lay(W);
-    ok(tall(w1) && w1.dec && fills(w1, w1.c3) && !w1.small.shown && !w1.c2.shown && !(w1.keys && w1.keys.shown) && !(w1.pick && w1.pick.shown) && [w1.feats, w1.status, w1.card, w1.range].every((x) => inCol(w1, x) && inSight(w1, x)) && w1.dh <= w1.vh + 0.5
+    ok(tall(w1) && w1.dec && fills(w1, w1.c3) && !w1.small.shown && !w1.c2.shown && !(w1.keys && w1.keys.shown) && w1.pick && w1.pick.shown && [w1.feats, w1.status, w1.card, w1.range].every((x) => inCol(w1, x) && inSight(w1, x)) && w1.dh <= w1.vh + 0.5
       && w2.main === 'pattern' && fills(w2, w2.c2) && !w2.c3.shown && w2.keys.shown && w2.pick.shown && w2.scis.shown,
-      'a phone 932 px wide on its side has one picture at a time, as it has upright: with the scissors on and the Surface in front the pattern is not on the screen, nor are its keys and the list of prints, and the features, the page\'s line and the card with its Length are all in sight; a tap on the Pattern\'s tab brings the pattern and its keys, the scissors still in the bar',
+      'a phone 932 px wide on its side has one picture at a time, as it has upright: with the scissors on and the Surface in front the pattern is not on the screen, nor are its keys (the list of prints is: the shape wears one while it is cut), and the features, the page\'s line and the card with its Length are all in sight; a tap on the Pattern\'s tab brings the pattern and its keys, the scissors still in the bar',
       `(the picture ${R(w1.slot.w)} × ${R(w1.slot.h)} px; the card to ${R(w1.card.b)} of ${w1.vh}; the page ${w1.dh} px tall)`);
     await cw.close();
   }

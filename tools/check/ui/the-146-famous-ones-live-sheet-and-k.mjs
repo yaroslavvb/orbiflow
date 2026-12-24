@@ -8,8 +8,9 @@ section('the 146 famous ones live: sheet & #k=...', async () => {
   const hashPairs = [];
   const c3Painted = () => A.evaluate(() => {
     const c = document.getElementById('c3');
-    const p = window.orbiflow.stage && window.orbiflow.stage.pose && window.orbiflow.stage.pose.pieces;
-    if (!c || c.width * c.height <= 100 || !p || p.length < 1) return false;
+    // (with the scissors on it is the page's own shape that stands there, which has no balls and tubes to be counted: `named`, since Thu 24 Dec 2026)
+    const p = window.orbiflow.stage && window.orbiflow.stage.pose;
+    if (!c || c.width * c.height <= 100 || !p || !(p.named || (p.pieces && p.pieces.length))) return false;
     window.orbiflow.stage.render(performance.now());
     const t = document.createElement('canvas'); t.width = 48; t.height = 48;
     const g = t.getContext('2d'); g.drawImage(c, 0, 0, 48, 48);

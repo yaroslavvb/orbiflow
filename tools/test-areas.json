@@ -404,6 +404,7 @@
     "src/open-mates.js": "unfold",
     "src/open-picture.js": "unfold",
     "src/open-rims.js": "unfold",
+    "src/open-seams.js": "unfold",
     "src/open-shape.js": "unfold",
     "src/open-sheet.js": "unfold",
     "src/open-straight.js": "unfold",

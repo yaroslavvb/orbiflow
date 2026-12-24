@@ -171,6 +171,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           // (what the stage has of the open tile and its copies, and where a place of the picture that it opens into stands: for unfold.state())
           count: () => parts.loop.torusPrint.count(),
           spot: (p) => stage.spot?.(p) ?? null,
+          seams: () => stage.seams?.() ?? null,
           exposure: () => stage.blurInfo?.(),
           unroll: (journey) => {
             parts.loop.torusPrint.unfold(journey);
@@ -230,6 +231,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
   }
 
   return {
+    sawStage: () => unfNow()?.sawStage(),
     getUnfView, getZipView, unfNow, zipNow, hushed, closeGuests, unfOpenBtn, guestKinds, zipUp, unfoldKey, unfoldWhy, unfoldUp,
   };
 }

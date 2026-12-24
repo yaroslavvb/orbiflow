@@ -74,8 +74,9 @@ export function createSceneMeters({
     };
   }
 
+  /** staged: the picture is one that the Surface's stage has just drawn (unfoldview.js, sawStage). At the end its lines stand over the Pattern, and the figure itself is not in sight: they are looked at all the same. */
   function inspectUnfoldSeams(frame) {
-    if (isShown3() && !isPageHiddenNow()) looking()?.unfoldSeams.frame(frame);
+    if ((isShown3() || frame.staged) && !isPageHiddenNow()) looking()?.unfoldSeams.frame(frame);
   }
 
   /** The page falls asleep or wakes: what the meters compare broke off. */

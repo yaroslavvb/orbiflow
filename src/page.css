@@ -1572,7 +1572,8 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 /* Outside the mapped disc the fluid canvas is transparent. */
 :root[data-theme="dark"] .stage-disc[data-print="jets"][data-programme="jets"] { background-color: #000; }
 /* (the surface that opens has the page's own ground, and the Pattern in the Jets a black one: at the end of Unfold the one goes over into the other, and on the way back, and not in one picture) */
-.slot-main { transition: background-color 0.5s ease-in-out; }
+/* (in the Jets alone, and in the dark: the Clocks, the Scrolls and Draw ask once what ground is behind them (print-canvas.js), and one that was on its way from dark to light at that moment was theirs for good) */
+:root[data-theme="dark"] .work[data-torus] .slot-main:has(> .stage-disc[data-print="jets"][data-programme="jets"]) { transition: background-color 0.5s ease-in-out; }
 :root[data-theme="dark"] .work[data-torus="tiled"] .slot-main:has(> .stage-disc[data-print="jets"][data-programme="jets"]) { background-color: #000; }
 :root[data-theme="dark"] .work[data-torus="tiled"] .slot-main > .stage-disc[data-print="jets"][data-programme="jets"] { background-color: transparent; }
 

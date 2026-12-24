@@ -41,7 +41,8 @@ export function createUnfoldSeamMeter({ inspect = checkOutlines, probe = readSea
     wasStill = still;
     if (!settled && phase === lastPhase && (!stop || at === lastAt) && now - last < 400) return;
     last = now; lastAt = at; lastPhase = phase;
-    const outline = inspect(info);
+    // (of a figure that the stage opens the outline comes with the picture: open-seams.js)
+    const outline = info.outline ?? inspect(info);
     if (!outline) return;
     const { expected, missing, faint, sites } = outline;
     const value = readUnfoldSeams({ v: 1, phase, at, checks: checks + 1, expected, missing, faint, sampled: 0, weak: 0 });

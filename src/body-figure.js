@@ -128,7 +128,7 @@ function* making(model, pause) {
     tell(now);
     const view = mul(now.st.view, toHome), mesh = m;
     const shape = {
-      id, kappa: 1, mesh: { at: () => mesh }, view, home: toHome, turn: turnIn(view), camera: () => view, figure,
+      id, kappa: 1, mesh: { at: () => mesh }, view, home: toHome, turn: turnIn(view), camera: () => view, figure, turned: !!base.turned,
       partsOf(rule) {
         if (parts?.rule !== rule) { const d = dressed(cut, now, rule); parts = { rule, made: { tri: d.tri, places: d.places, parts: [...d.parts, ...d.cuffs].map((x) => ({ ...x, from: 0 })) } }; }
         return parts.made;
@@ -262,8 +262,8 @@ function* making(model, pause) {
     const { tri } = cut, n = loop.tri.length;
     return dashed(Array.from({ length: n + 1 }, (_, k) => { const j = loop.tri[k % n], w = 3 * (k % n); return [0, 1, 2].map((q) => { let x = 0; for (let c = 0; c < 3; c++) x += loop.at[w + c] * pos[3 * tri[3 * j + c] + q]; return x; }); }), size);
   }
-  /** The arcs that the scissors show (body-cut.js, arcsOn), in dashes: [{ c, lines }]. */
-  const arcs = () => (apart ? cut.arcs.map(({ c, line }) => ({ c, lines: dashed(line.map((i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]), size) })) : []);
+  /** The arcs that the scissors show (body-cut.js, arcsOn), in dashes: [{ c, lines, along }]; along: it lies in a mirror's rail. */
+  const arcs = () => (apart ? cut.arcs.map(({ c, line, along }) => ({ c, along, lines: dashed(line.map((i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]), size) })) : []);
   /** The cut whose card is chosen, or null: an arc is drawn in another colour then. */
   function choose(c) {
     if (c !== active && cut.arcs.some((x) => x.c === Number(c ?? NaN) || x.c === Number(active ?? NaN))) { token = {}; if (m) m.body = token; }

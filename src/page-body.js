@@ -17,7 +17,7 @@ import { asItOpens, isPillow } from './body-pillow.js';
 import { figureOf, giveFigure, homeShape, ownShape, printedShape } from './printed-shapes.js';
 import { whole } from './in-steps.js';
 import { nowMs } from './browser.js';
-import { afterPicture, reportErr } from './loop.js';
+import { afterPicture, reportErr, request } from './loop.js';
 import { standing } from './gl3-printed.js';
 import { rayAt } from './gl3-pick.js';
 
@@ -51,7 +51,12 @@ export function createPageBody({ page, parts }) {
   function makeAhead() {
     const m = page.view.m;
     if (!canBeCut(m) || figureOf(m) || none.has(m.st) || !(printedShape(m) || homeShape(m))) return;
-    if (begin(m).steps) afterPicture('figure ahead', () => (coming?.of === page.view.m?.st && !page.figure.phases.length && coming.steps ? some(coming, TURN) : false), TURN);
+    if (begin(m).steps) afterPicture('figure ahead', () => {
+      if (!(coming?.of === page.view.m?.st && !page.figure.phases.length && coming.steps)) return false;
+      if (some(coming, TURN)) return true;
+      if (lentTo(page.view.m)) { page.pane.dirty3 = true; request(); }
+      return false;
+    }, TURN);
   }
   const figureFor = (m) => { const had = coming?.of === m.st && coming.word === wordOf(m) ? coming : null; coming = null; return had ? all(had) : tried(null, () => createBodyFigure(m), null); };
   // The body after the cut about two chosen ends: made while he looks at the loop, and there when he presses Cut
@@ -95,9 +100,14 @@ export function createPageBody({ page, parts }) {
     if (tried(null, () => figure.after(before, m))) giveFigure(m, figure);
   }
 
+  /**
+   * The cushion of cone points alone (237, 3333) has no bare figure by which the signs of its points stand, as the other shapes have (page-surface-views.js, poseOfCoat): until Thu 24 Dec 2026 it was the one
+   * closed shape without signs, and had them from the first time that the scissors were on. It has those of the figure that is made ahead for the scissors.
+   */
+  const lentTo = (m) => (coming && coming.of === m?.st && !coming.steps && coming.made?.id === 'hyp-pillow' ? coming.made : null);
   /** The drawing `pose` (gl3-model.js, posedAs) while the surface is shown on its figure. */
   function pose(p) {
-    const m = page.view.m, figure = figureOf(m);
+    const m = page.view.m, figure = figureOf(m) ?? lentTo(m);
     if (!figure || !p || p.model !== figure.id) return p;
     const decomposing = page.layout.decomposing, sel = page.choice.sel;
     // (where the page has just looked for that cut and found none, it is not looked for once more: on a surface drawn out by far each time takes seconds)
@@ -130,12 +140,16 @@ export function createPageBody({ page, parts }) {
       hit(x, y, { cam, rectW, rectH, fov, project, touch }) {
         const way = rayAt(x, y, cam, rectW, rectH, fov), h = figure.hit(back(cam.eye), back(way)), deep = h ? h.t + 0.12 * figure.size : Infinity;
         let best = null, least = touch ? NEAR.touch : NEAR.mouse;
-        for (const rim of figure.rims()) for (const p of rim.points) {
+        const offer = (p, end, before = 0) => {
           const at = out(p), q = project(at), far = cam.eye.reduce((s, v, i) => s + (at[i] - v) * way[i], 0);
-          if (!q || far > deep) continue;
-          const d = Math.hypot(q.x - x, q.y - y);
-          if (d < least) { least = d; best = rim; }
-        }
+          if (!q || far > deep) return;
+          const d = Math.hypot(q.x - x, q.y - y) - before;
+          if (d < least) { least = d; best = end; }
+        };
+        for (const rim of figure.rims()) for (const p of rim.points) offer(p, rim);
+        // (a cone point stands at the outline of the shape more often than not, and a hand aims at the very point: beside it the way of the eye meets nothing, and until Thu 24 Dec 2026 a click there
+        // meant nothing. And it goes before a rim that runs through it, as the crown's of 22∗4 runs through both of its own.)
+        for (const q of figure.marks(back(cam.f.map((v) => -v)))) if (!q.number) offer(q.x, q, /^f/.test(q.key) ? 6 : 0);
         return best ? endOf(best) : h && !h.none ? endOf(h) : null;
       },
     };
