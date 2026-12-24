@@ -17,8 +17,9 @@
 // it, as cutting there would leave a splinter. How deep in its collar each point is, is settled here and goes with the sheet: at another Length of the cut the
 // map would tell it a little otherwise, the rows would come off the sheet's own lines, and a slide would turn over what lies between.
 //
-// At last the sheet is proofed at other shapes of the surface (`shapes`), for a Length or a Twist changes the places and never the sheet: a triangle that goes over at
-// one of them, or comes near to it, is given another diagonal, or one of its corners is moved a little way along an edge.
+// At last the sheet is proofed at other shapes of the surface (`shapes`), for a Length or a Twist changes the places and never the sheet. The rows and the creases leave
+// corners a hair apart, and triangles as thin as that: all of these corners but one are taken out. A triangle that goes over at one of the shapes, or comes near to it, is given another
+// diagonal, or one of its corners is moved a little way along an edge, or taken out.
 //
 //   evened(cut, place, lines, deepIn, shapes)  -> in steps (in-steps.js), a sheet of the same form and `deep`: how deep in a collar each of its points is, for the map (skin-map.js, place)
 //                                         cut: what skin-cut.js made ({ U, piece, pos, tile, tri, fade }); place(u, piece, out, deep): the map; lines: its creases;
@@ -44,6 +45,10 @@ const AT_ONCE = 8000;
 const STEADY = 0.2;
 /** A line or a row that crosses an edge nearer to its end than this share of it goes through the end: the end is moved onto it. */
 const HAIR = 0.04;
+/** Corners as near together as this on the figure (a share of its size), and as this in the pattern (the plane's own unit), are one too many. */
+const BESIDE = 0.008, BESIDE_WIDE = 0.04;
+/** The figure has the shape it had where its surface moves by less than this share of its size: under a pixel, as large as it is drawn. */
+const SAME_SHAPE = 5e-4;
 
 const next = (h) => (h % 3 === 2 ? h - 2 : h + 1), last = (h) => (h % 3 ? h - 1 : h + 2);
 const way = (a, b) => a * 1e7 + b;
@@ -386,48 +391,113 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = []) {
     if (t !== l) { for (let k = 0; k < 3; k++) T[t + k] = T[l + k]; for (let k = 0; k < 3; k++) { const g = twin[l + k]; pair(t + k, g); } }
     T.length = twin.length = l;
   };
+  /** How far the point v is on the figure from the triangle a b c. */
+  const fromTriangle = (v, a, b, c) => {
+    const ab = vec(a, b), ac = vec(a, c), av = vec(a, v), nn = cross(ab, ac), long = dot(nn, nn);
+    if (long > 0) {
+      // (its foot on the triangle's plane is on the triangle)
+      const x = dot(cross(av, ac), nn) / long, y = dot(cross(ab, av), nn) / long;
+      if (x >= 0 && y >= 0 && x + y <= 1) return Math.abs(dot(av, nn)) / Math.sqrt(long);
+    }
+    return Math.min(...[[a, b], [b, c], [c, a]].map(([p, q]) => { const e = vec(p, q), w = vec(p, v), s = Math.max(0, Math.min(1, dot(w, e) / (dot(e, e) || 1))), d = [0, 1, 2].map((k) => w[k] - s * e[k]); return Math.sqrt(dot(d, d)); }));
+  };
+  /** Is there an edge from the first corner of the side h to b? */
+  const beside = (h, b) => { const { out, closed } = roundOf(h); return out.some((g) => T[next(g)] === b) || (!closed && T[last(out[out.length - 1])] === b); };
   /**
-   * The corner v taken out, and what was round it laid out anew with triangles between the corners of the ring about it, the least steady of them as steady as can be: where no line needs it,
-   * and where that is steadier than `least`. A corner on the rim goes with the one it is sewn to. Says whether it was done. (The point itself stays in the lists, on no triangle.)
+   * What is round the corner T[h], each part on one side of the line through it that has to stay: [{ v, out: the sides that run out of it there, end: the corner across from the last }], the
+   * whole ring as one part (no `end`) where there is no such line; or null, where more than one runs through it or it does not run straight on. A corner on the rim goes with the one it is sewn to.
    */
-  const without = (h, least) => {
-    const v = T[h], { out: all, closed } = roundOf(h);
-    if (held(v)) return false;
-    const pairs = closed ? [{ v, out: all }] : together(all[0], v, T[next(all[0])]);
-    if (!pairs) return false;
-    const plans = pairs.map(({ v: x, out }) => {
-      const ring = out.map((g) => T[next(g)]), rest = out.map((g) => twin[next(g)]);
-      if (!closed) ring.push(T[last(out[out.length - 1])]);
-      const m = ring.length;
-      if (held(x) || m < (closed ? 4 : 3) || m > 8 || new Set(ring).size !== m || share(x, ...ring) < 0) return null;
-      // (of the part of the ring from its i-th corner to its j-th, cut off by the line between those two: how steady it can be, and the corner of the triangle on that line)
-      const best = Array.from({ length: m }, () => Array.from({ length: m }, () => ({ how: Infinity, k: -1 })));
-      for (let wide = 2; wide < m; wide++) for (let i = 0; i + wide < m; i++) {
-        const j = i + wide, one = (best[i][j] = { how: -Infinity, k: -1 });
-        for (let k = i + 1; k < j; k++) { const how = Math.min(best[i][k].how, best[k][j].how, steady(ring[i], ring[k], ring[j])); if (how > one.how) { one.how = how; one.k = k; } }
+  const partsOf = (h) => {
+    const v = T[h], { out, closed } = roundOf(h);
+    if (!closed) return held(v) ? null : (together(out[0], v, T[next(out[0])]) || []).map((x) => ({ v: x.v, w: x.w, out: x.out, end: T[last(x.out[x.out.length - 1])] }));
+    const to = out.map((g) => T[next(g)]), leaf = out.map((g) => share(v, T[next(g)], T[last(g)])), ends = [];
+    if (leaf.includes(-1) || new Set(to).size !== to.length) return null;
+    to.forEach((x, i) => { if (leaf[i] !== leaf[(i || leaf.length) - 1] || onLine(v, x)) ends.push(i); });
+    if (!ends.length) return held(v) ? null : [{ v, out }];
+    if (ends.length !== 2 || !loose(v, to[ends[0]], h)) return null;
+    const [i, j] = ends;
+    return [{ v, out: out.slice(i, j), end: to[j] }, { v, out: [...out.slice(j), ...out.slice(0, i)], end: to[i] }];
+  };
+  /**
+   * The corner T[h] taken out, and what was round it laid out anew with triangles between the corners of the ring about it, where the least steady of them is steadier than `least`. Where a
+   * line runs through it that has to stay, either side of the line is laid out for itself. They are the steadiest there can be; or, where the ring's corner `onto` stands close by, the old
+   * ones with that corner in its place. `same`: only where the figure keeps its shape. Says whether it was done. (The point itself stays in the lists, on no triangle.)
+   */
+  const without = (h, least, onto = -1, same = onto >= 0) => {
+    const parts = partsOf(h), v = T[h];
+    if (!parts || !parts.length || parts.reduce((k, { out }) => k + out.length, 0) < 3) return false;
+    const two = parts.length === 2 && parts[1].v === v, ahead = parts[0].w === onto;
+    const plans = [];
+    for (const { v: x, w, out, end } of parts) {
+      const ring = out.map((g) => T[next(g)]), rest = out.map((g) => twin[next(g)]), closed = end === undefined;
+      if (!closed) ring.push(end);
+      const m = ring.length, made = [];
+      if ((!two && held(x)) || m < (closed ? 4 : two ? 2 : 3) || (onto < 0 && m > 10) || new Set(ring).size !== m || share(x, ...ring) < 0) return false;
+      if (onto < 0) {
+        // (of the part of the ring from its i-th corner to its j-th, cut off by the line between those two: how steady it can be, and the corner of the triangle on that line)
+        const best = Array.from({ length: m }, () => Array.from({ length: m }, () => ({ how: Infinity, k: -1 })));
+        for (let wide = 2; wide < m; wide++) for (let i = 0; i + wide < m; i++) {
+          const j = i + wide, one = (best[i][j] = { how: -Infinity, k: -1 });
+          for (let k = i + 1; k < j; k++) { const how = Math.min(best[i][k].how, best[k][j].how, steady(ring[i], ring[k], ring[j])); if (how > one.how) { one.how = how; one.k = k; } }
+        }
+        const lay = (i, j) => { if (j - i < 2) return; const { k } = best[i][j]; made.push([i, k, j]); lay(i, k); lay(k, j); };
+        if (!(best[0][m - 1].how > least)) return false;
+        lay(0, m - 1);
+      } else {
+        // (along the rim only from one corner to the next, and the one that it is sewn to the same way)
+        const at = closed || two ? ring.indexOf(onto) : (ring[0] === w) === ahead ? 0 : m - 1;
+        if (at < 0 || (!closed && x === v && ring[at] !== onto)) return false;
+        for (let i = at + 1; i + 1 < m; i++) made.push([at, i, i + 1]);
+        if (at > 0 && at + 1 < m) made.push([0, at, m - 1]);
+        for (let i = 0; i + 1 < at; i++) made.push([i, i + 1, at]);
       }
-      if (!(best[0][m - 1].how > least)) return null;
-      const made = [], lay = (i, j) => { if (j - i < 2) return; const { k } = best[i][j]; made.push([ring[i], ring[k], ring[j]]); lay(i, k); lay(k, j); };
-      lay(0, m - 1);
+      const t = made.map((e) => e.map((i) => ring[i]));
+      if ((same && t.length && !t.some((e) => fromTriangle(x, ...e) < SAME_SHAPE * size)) || (onto >= 0 && !t.every((e) => steady(...e) > least))) return false;
       // (a line across that the sheet has already, outside the ring, would be there twice)
-      const rim = new Set(ring.flatMap((a, i) => { const b = ring[(i + 1) % m]; return [way(a, b), way(b, a)]; })), inner = new Set(made.flatMap((t) => t.map((a, i) => way(a, t[(i + 1) % 3]))).filter((key) => !rim.has(key)));
-      if (!closed) { inner.add(way(ring[0], ring[m - 1])); inner.add(way(ring[m - 1], ring[0])); }
-      return T.some((a, g) => inner.has(way(a, T[next(g)]))) ? null : { x, out, ring, rest, made };
-    });
-    if (plans.includes(null)) return false;
-    const gone = [];
-    for (const { x, out, ring, rest, made } of plans) {
+      const from = (i) => (i < out.length ? next(out[i]) : last(out[out.length - 1])), across = made.flatMap((e) => [[e[0], e[1]], [e[1], e[2]], [e[0], e[2]]]).filter(([i, j]) => j - i > 1 && !(closed && i === 0 && j === m - 1));
+      if (across.some(([i, j]) => beside(from(i), ring[j]))) return false;
+      plans.push({ x, out, ring, rest, closed, made: t });
+    }
+    // (by the tip of a cone the rings about the two that are sewn together meet: more than one corner in both, and the one could not be laid out without the other)
+    if (!two && plans.length > 1) { const [a, b] = plans; if (a.ring.filter((x) => b.ring.includes(x)).length > 1 || a.ring.includes(b.x) || b.ring.includes(a.x)) return false; }
+    const gone = [], shut = [];
+    for (const { x, out, ring, rest, closed, made } of plans) {
       const at = out.map((g) => g - (g % 3)), sides = new Map(), a = ring[0], b = ring[ring.length - 1];
-      if (!closed) { open.delete(way(x, a)); open.delete(way(b, x)); }
+      if (!closed && !two) { open.delete(way(x, a)); open.delete(way(b, x)); }
       made.forEach((t, i) => { for (let k = 0; k < 3; k++) { T[at[i] + k] = t[k]; sides.set(way(t[k], t[(k + 1) % 3]), at[i] + k); } });
-      ring.slice(1).forEach((y, i) => { pair(sides.get(way(ring[i], y)), rest[i]); });
-      if (closed) pair(sides.get(way(b, a)), rest[ring.length - 1]); else pair(sides.get(way(b, a)), -1);
+      if (made.length) ring.slice(1).forEach((y, i) => { pair(sides.get(way(ring[i], y)), rest[i]); });
+      if (closed) pair(sides.get(way(b, a)), rest[ring.length - 1]); else if (two) shut.push(made.length ? sides.get(way(b, a)) : rest[0]); else pair(sides.get(way(b, a)), -1);
       for (const [key, g] of sides) { const other = sides.get(way(T[next(g)], T[g])); if (other !== undefined) twin[g] = other; }
       gone.push(...at.slice(made.length));
     }
-    if (pairs.length > 1) { const [p, q] = plans.map(({ ring }) => [ring[0], ring[ring.length - 1]]), same = sewn.get(way(v, p[0]))[1] === q[0]; for (const { x, ring } of plans) for (const y of [ring[0], ring[ring.length - 1]]) { sewn.delete(way(x, y)); sewn.delete(way(y, x)); } sew(sewn, p[0], p[1], ...(same ? q : [q[1], q[0]])); }
+    if (two) { const [g, o] = shut; if (g >= 0) pair(g, o); else pair(o, g); }
+    else if (plans.length > 1) { const [p, q] = plans.map(({ ring }) => [ring[0], ring[ring.length - 1]]), same = sewn.get(way(v, p[0]))[1] === q[0]; for (const { x, ring } of plans) for (const y of [ring[0], ring[ring.length - 1]]) { sewn.delete(way(x, y)); sewn.delete(way(y, x)); } sew(sewn, p[0], p[1], ...(same ? q : [q[1], q[0]])); }
     for (const t of gone.sort((x, y) => y - x)) drop(t);
     return true;
+  };
+  /**
+   * Corners that stand as good as at one place, on the figure and in the pattern: where a row or a crease cuts a bundle of thin triangles it leaves many, a hair apart. Those make the
+   * triangles about them thinner still, and such go over when the sheet is bent another way. So each is taken out that the figure keeps its shape without. Says whether any was.
+   */
+  const thin = (again) => {
+    const apart = (Q, a, b) => { const x = Q[3 * a] - Q[3 * b], y = Q[3 * a + 1] - Q[3 * b + 1], z = Q[3 * a + 2] - Q[3 * b + 2]; return x * x + y * y - z * z; }, seen = new Uint8Array(n);
+    /** How far the one is from the other, 1 where they are just near enough. */
+    const gap = (a, b) => { const e = vec(a, b); let far = dot(e, e) / (BESIDE * size) ** 2; if (far < 1) for (const Q of [P, ...proofs]) far = Math.max(far, apart(Q, a, b) / BESIDE_WIDE ** 2); return far; };
+    let taken = false;
+    for (let t = T.length - 3; t >= 0; t -= 3) for (let k = 0; k < 3 && t < T.length; k++) {
+      const h = t + k, v = T[h];
+      if (seen[v]) continue;
+      seen[v] = 1;
+      const { out, closed } = roundOf(h), to = out.map((g) => T[next(g)]);
+      if (!closed) to.push(T[last(out[out.length - 1])]);
+      // (a mirror's rim keeps the points that its line is drawn through)
+      if (!closed && !sewn.has(way(v, to[0]))) continue;
+      const near = to.map((w) => ({ w, far: gap(v, w) })).filter((x) => x.far < 1).sort((x, y) => x.far - y.far);
+      if (!near.length) continue;
+      const least = 0.99 * Math.min(STEADY, weakest([out]));
+      if (near.some(({ w }) => without(h, least, w)) || (again && without(h, least, -1, true))) taken = true;
+    }
+    return taken;
   };
   const SHARES = [0.1, 0.25, 0.03];
   /** How steady a change has to make the least steady triangle there for it to be made, which is `now` as steady as that: well steadier; but where one lies the wrong way round, only the right way round. */
@@ -554,6 +624,8 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = []) {
     grown.push(there.map((x, i) => x / here[i]));
   }
   yield;
+  // (what cannot go for the corners round it may once some of those have gone)
+  for (let r = 0; r < 3 && thin(r > 0); r++) yield;
   for (let r = 0; r < 6 && mend(); r++) yield;
 
   // (the points that are on no triangle any more are left out)
