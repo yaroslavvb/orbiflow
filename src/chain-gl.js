@@ -123,13 +123,13 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return srgbFboCap;
   };
 
-  let poolDpr = 1, blurScales = DRS_TIERS.slice(), sharpScales = DRS_TIERS.slice();
+  let poolDpr = 1, blurScales = DRS_TIERS.slice();
   let bandFieldP = null, bandDotP = null, lineFieldP = null;   // (made ahead of the first field: fieldPrograms)
   let groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, flowChartP, flowDiscFastP, flowPlaneFastP, sheetFillP, sheetLineP;
   let emptyVao, sheetInstVbo, instVbo, loInstVbo, midInstVbo, tinyInstVbo, dotVbo, dotSlot, coneVbo, coneVao, funnelVbo, funnelVao, lineVbo, lineVao, lineStripVbo, lineStripVao, lineLongVao, flatVbo, flatVao;
   let weaveStripVbo, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao;
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
-  const chartSlots = [], meshSlots = [], chartUploadSlots = [], sharpDrsSlots = [], ringAnchorSlots = [];
+  const chartSlots = [], meshSlots = [], chartUploadSlots = [], ringAnchorSlots = [];
   let flowEChartP = null;   // (made ahead of the frame that needs it: chartShutter)
   const echartMat = new Float32Array(9);
   let meshCopy = null, gather = null, externalTmpSlot = null, srgbLinSlot = null, activeChartSlot = null, chartSrcFlipped = false, sharpAnchorSlot = null, sharpAnchorMeta = null, ringAnchorMeta = null;
@@ -302,15 +302,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
     poolDpr = dpr;
     const blurCap = blurCapOf(wPx, hPx, dpr), tier0Cap = tier0BlurCapOf(wPx, hPx);
     blurScales = DRS_TIERS.map((_, i) => tierScaleOf(i, dpr, i === 0 ? tier0Cap : blurCap));
-    sharpScales = DRS_TIERS.map((_, i) => tierScaleOf(i, dpr));
     if (flowBlur) prepareFlowTiers();
     const useSrgbSlot = isSrgbFboSupported();
     for (let i = 0; i < DRS_TIERS.length; i++) {
       const cap = i === 0 ? tier0Cap : blurCap;
       ensureChartSlot(chartSlots, i, Math.round(wPx * cap * blurScales[i]), Math.round(hPx * cap * blurScales[i]), true, false, useSrgbSlot);
-      if (i > 0 && sharpScales[i] < 1) {
-        ensureChartSlot(sharpDrsSlots, i, Math.round(wPx * sharpScales[i]), Math.round(hPx * sharpScales[i]), false, false, false);
-      }
     }
     if (useSrgbSlot) shownTarget = sizeTarget(shownTarget, chartSlots[0].w, chartSlots[0].h, false);
   }
@@ -803,7 +799,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (spherePass) { try { spherePass.dispose(); } catch {} spherePass = null; }
     lastSphereArgs = null;
     meshCopy = gather = flowEChartP = null;
-    chartSlots.length = meshSlots.length = chartUploadSlots.length = sharpDrsSlots.length = ringAnchorSlots.length = 0;
+    chartSlots.length = meshSlots.length = chartUploadSlots.length = ringAnchorSlots.length = 0;
     activeChartSlot = null; chartSrcFlipped = false; clearAnchor(); clearRingAnchor();
     lastPreparedW = lastPreparedH = 0;
     commaCache = new WeakMap();
@@ -1328,7 +1324,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       && (G.chartId === DISC_ID ? !!flowDiscFastP : !!flowChartP)
     );
 
-    let targetW = wPx, targetH = hPx, sharpDrsSlot = null, keptSlot = null, asShown = null;
+    let targetW = wPx, targetH = hPx, keptSlot = null, asShown = null;
     if (useBlur && !useSlotBlur) {
       const sz = flowBlur.beginSharpTier(tierIdx);
       if (sz) { targetW = sz.w; targetH = sz.h; } else flowBlur.beginSharp(wPx, hPx);
@@ -1337,11 +1333,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
       keptSlot = useBlur ? chartSlotAt(tierIdx) : chartSlots[0];
       asShown = beginAsShown(keptSlot);
       targetW = (asShown || keptSlot).w; targetH = (asShown || keptSlot).h;
-    } else if (tierIdx > 0 && sharpScales[tierIdx] < 1 && sharpDrsSlots[tierIdx]) {
-      sharpDrsSlot = sharpDrsSlots[tierIdx];
-      targetW = sharpDrsSlot.w; targetH = sharpDrsSlot.h;
-      clearTarget(gl, sharpDrsSlot.sharpFbo, targetW, targetH);
     } else {
+      // (with no blur the picture has the screen's own pixels at every tier. Until Thu 24 Dec 2026 it was painted as small as the tier
+      // says: its edges, half ink in larger pixels, were darker and thinner, and the Weave lost 8 % of its light on his phone as a finger
+      // that had gone fast came to a stand, and had it back when the finger was lifted. The moving picture before it costs more.)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, wPx, hPx);
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
@@ -1382,20 +1377,12 @@ export function createChainGL(overlayCanvas, opts = {}) {
       gl.bindTexture(gl.TEXTURE_2D, null);
       savedAnchor = true;
       resetBlurMeta();
-    } else if (sharpDrsSlot) {
-      gl.disable(gl.SCISSOR_TEST);
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, sharpDrsSlot.sharpFbo);
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-      gl.viewport(0, 0, wPx, hPx);
-      gl.blitFramebuffer(0, 0, targetW, targetH, 0, 0, wPx, hPx, gl.COLOR_BUFFER_BIT, gl.LINEAR);
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-      resetBlurMeta();
     } else {
       resetBlurMeta();
     }
 
     const keptW = keptSlot ? keptSlot.w : targetW;             // (what is shown is as fine as the slot, whatever it was painted at)
-    lastDrsScale = useBlur ? keptW / wPx : sharpDrsSlot ? sharpScales[tierIdx] : 1.0;
+    lastDrsScale = useBlur ? keptW / wPx : 1.0;
     lastPxPerCss = dpr * (keptW / wPx);
     if (savedAnchor) {
       sharpAnchorSlot = activeChartSlot;

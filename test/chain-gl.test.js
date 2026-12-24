@@ -799,6 +799,7 @@ test('n-1222-125955: a moving picture is painted as the still one is, thing for 
   hear('bindFramebuffer', (_, f) => { fbo = f; }); hear('framebufferTexture2D', (_, at, kind, x) => { paints.set(fbo, x); });
   for (const name of ['uniform1f', 'uniform2f', 'uniform3f', 'uniform4f']) hear(name, (at, ...v) => { if (!at || at.name !== 'uOpaqueRim') given.push([at && at.name, ...v.map((x) => +Number(x).toFixed(6))]); });   // (uOpaqueRim: the rim of a moving picture is cut by its exposure)
   hear('bufferSubData', (_, from, data) => { given.push(['data', from, ...Array.from(data.subarray ? data.subarray(0, 400) : [], (x) => +x.toFixed(5))]); });
+  gl.blitFramebuffer ??= () => {};                             // (what a smaller picture would be copied up by)
   const into = () => (fbo ? (format.get(paints.get(fbo)) === gl.SRGB8_ALPHA8 ? 'light' : 'as shown') : 'the screen');
   for (const name of ['drawArrays', 'drawArraysInstanced']) hear(name, () => { log.push({ into: into(), given }); given = []; });
   const chain = createChainGL(overlayCanvas), row = (x, y, z) => [x, y, z];
@@ -817,6 +818,9 @@ test('n-1222-125955: a moving picture is painted as the still one is, thing for 
     const motion = { kind, X: { k: 0, br: 2, bi: 0 }, open: 1 / 30, frameT: 1 / 60 };
     drawn(null); drawn(motion);                                // (the first of each makes what is made once)
     const still = drawn(null);
+    // (the still one is itself at every tier: until Thu 24 Dec 2026 a finger that had gone fast and stood had it in a lower one's larger pixels,
+    // darker and thinner, until it was lifted)
+    for (const tier of [1, 2]) assert.deepEqual(drawn(null, tier), still, `${chart}, ${dark ? 'dark' : 'light'}, tier ${tier}: a picture with no blur is the one at rest`);
     // (at every tier of the quality: in the larger pixels of a lower one it was darker, and a step of the quality a step of the light)
     for (const tier of [0, 1, 2]) {
       const what = `${chart}, ${dark ? 'dark' : 'light'}, tier ${tier}`, moving = drawn(motion, tier), laid = moving.findIndex((d) => d.into === 'light');
