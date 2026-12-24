@@ -181,7 +181,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // Poincaré's (disc-pole.js). Where there is none (nothing of it is made, or the surface has none) the closed figure stands.
   let opened = null;
   function opening() {
-    const one = alike(page.view.m), pole = poleOf(ownChart());
+    const one = alike(page.view.m), pole = poleOf(page.view.chartKind);
     if (opened?.of !== shape || opened.one !== one || opened.pole !== pole) opened = { of: shape, one, pole, shape: openShape(page.view.m, shape, one, pole) };
     return opened.shape;
   }
