@@ -16,7 +16,10 @@ const SYSTOLE = '3.93594624883_0.375';
 const HIS = 'k=oo&p=Abc.acB&c=2_0_1_o0/2_-0.11_2_o1/4.78619_0_3';
 const BOLZA = 'k=oo&p=aAc.cbB&c=3.057141838962_0_1_o0/3.057141838962_0_2_o1/4.896904895356_0_0';
 const KLEIN = `k=ooo&p=adC.beA.cfB.def&c=${SYSTOLE}_1_o0/${SYSTOLE}_2_o1/${SYSTOLE}_3_o2/${SYSTOLE}_4/${SYSTOLE}_5/${SYSTOLE}_6`;
+// (four pairs of pants hang together in five ways: as ooo opens, as Klein's, and with one, with two and with no handle's own pair of pants)
 const ONE = 'k=ooo&p=cCd.Abe.aef.dfB&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/7.1315_0_4/6.04712_0_0';
+const TWO = 'k=ooo&p=cCd.bBe.Aef.afd&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_7/6.04712_0_0';
+const NONE = 'k=ooo&p=Bcd.bde.Caf.efA&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/7.1315_0_6/6.04712_0_0/7.1315_0_7';
 
 const kept = new Map();
 /** { m, B }: the model of an address and its body, made once. */
@@ -68,7 +71,7 @@ test('the pattern a surface opens with, cut as the model is: its own cuts cost n
 });
 
 test('the places are those of the pattern: one place for every point of the body, all areas whole, no triangle turned over', () => {
-  for (const address of ['k=oo', HIS, BOLZA, 'k=ooo', ONE, KLEIN]) {
+  for (const address of ['k=oo', HIS, BOLZA, 'k=ooo', ONE, TWO, NONE, KLEIN]) {
     const { m, B } = at(address), P = places(B, m), { sum, turned, worst } = areas(B, m), { worst: off, copies } = apart(B, m, P);
     assert.equal(turned, 0, `${address}: ${turned} triangles are turned over, the worst by ${worst}`);
     assert.ok(Math.abs(sum - areaOfState(m.st)) < 1e-6, `${address}: the area is ${sum}`);
@@ -117,7 +120,7 @@ test('the reference itself is not moved, and plain oo and ooo are their own refe
 });
 
 test('the cuts: closed lines of the mesh, each on its own axis, with as many pieces as he sees', () => {
-  for (const [address, cuts, pieces] of [['k=oo', 2, 1], [HIS, 3, 2], [KLEIN, 6, 4], ['k=ooo', 3, 1], [ONE, 4, 2]]) {
+  for (const [address, cuts, pieces] of [['k=oo', 2, 1], [HIS, 3, 2], [KLEIN, 6, 4], ['k=ooo', 3, 1], [ONE, 4, 2], [NONE, 5, 3]]) {
     const { m, B } = at(address), C = cutBody(B, m), P = places(C, m, true), edges = new Set();
     assert.equal(shownCuts(m.st).length, cuts, address);
     assert.equal(C.open.pieces.length, pieces, address);
@@ -245,11 +248,15 @@ function roundOf(B, m, L) {
   return all;
 }
 
-test('the loop is found for every two ends that he may choose, whatever the sliders are', () => {
+test('the loop is found for every two ends that he may choose, whatever the sliders are, and whatever he has cut before', () => {
   // (with several Twists far round at once a cut 7 long has a triangle turned over here and there, where the loop goes back by its width)
-  for (const [address, twists, most] of [['k=oo', [0.31, -0.2, 0.44], 1e-6], ['k=ooo', [-0.4, 0.27, 0.5, 0.36, -0.29, 0.18], 1e-6], [ONE, [0.1, -0.3, 0.2, -0.45, 0.4, 0.35], 0.01], ['k=o222', [0.3, -0.45, 0.2], 1e-6]]) {
-    const { B } = at(address), m = decode(address), tok = endTokens(m), ends = [...'AaBbCc012'].flatMap((x) => { try { return [tok.end(x) || []].flat(); } catch { return []; } });
-    Object.keys(m.st.cuts).forEach((c, k) => setTw(m, c, twists[k]));
+  // (and with a cut about c and B made and joined again, and one about b and A, the hidden pairs of pants of ooo are others, some of them far from the first)
+  for (const [address, twists, most, made = []] of [['k=oo', [0.31, -0.2, 0.44], 1e-6], ['k=ooo', [-0.4, 0.27, 0.5, 0.36, -0.29, 0.18], 1e-6], [ONE, [0.1, -0.3, 0.2, -0.45, 0.4, 0.35], 0.01], ['k=ooo', [], 1e-6, ['cB', 'bA']], ['k=o222', [0.3, -0.45, 0.2], 1e-6]]) {
+    const m = decode(address);
+    let { B } = at(address);
+    for (const [a, b] of made) { const before = { ...m }, { id } = doCut(m, endTokens(m).end(a), endTokens(m).end(b)); B = bodyAfter(B, before, m); doJoin(m, id); }
+    const tok = endTokens(m), ends = [...'AaBbCc012'].flatMap((x) => { try { return [tok.end(x) || []].flat(); } catch { return []; } });
+    twists.forEach((tw, k) => setTw(m, Object.keys(m.st.cuts)[k], tw));
     let many = 0;
     for (const a of ends) for (const b of ends) {
       if (a === b || !preview(m, a, b).ok) continue;

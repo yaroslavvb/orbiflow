@@ -31,7 +31,7 @@
 //   hitOn(mesh, positions, from, way) -> { tri, at, t } | null       what a ray meets first
 //   endAt(cut, tri, at) -> { piece, y, i, key, c, f, s, off }        the piece a point of the body belongs to, and the end of it that is nearest (off: how far)
 
-import { apply, I3, inv, mdot, mul, tx } from './hyp.js';
+import { apply, I3, inv, mcross, mdot, mul, tx, unitLn, unitPt } from './hyp.js';
 import { findArc } from './carve.js';
 import { keyOf, stepOf } from './tree.js';
 import { createKnife, sidesOver } from './body-mesh.js';
@@ -436,6 +436,30 @@ function beyondOf(geo, y, par) {
  * are then a hair to either side of the line, or on it, and beside it (farther than ON_LINE) every one of them is on the same side.
  */
 const BESIDE = 2.3 * ON_LINE;
+/**
+ * So well the two sides of a seam or of a cut agree at least on where it lies, in the pattern. (The page's Cut may move the pattern by a ten-thousandth near the middle
+ * of the picture, carve.js, SLIP_MAX, and by more farther out; after three long cuts the sides of a body that he has cut stood a thousandth apart, which nobody sees)
+ */
+const AGREE = 0.02;
+/** The loop may begin so far from where its two ends are nearest each other. */
+const NEAR = 0.05;
+/**
+ * The line of the loop, once more: the axis of the motion that goes round the one end and then round the other. findArc has it by the two points where the ends are
+ * nearest each other, right to a millionth; and what is wrong with a line grows with the exponential of the way along it: a turn 9 long came back half a radius of
+ * the body from where it began. In the frame of the arc, where nothing is far.
+ */
+function lineOf({ geo, loc: { K, len, lifts } }) {
+  const [a, b] = lifts.map(({ tile: { y, M }, i }) => mul(mul(M, geo.hex[y].gen[i]), inv(M))), u0 = [K[0], K[3], K[6]], n0 = [K[1], K[4], K[7]], p0 = [K[2], K[5], K[8]];
+  let line = null, least = 1e-2;
+  for (const g of [mul(a, b), mul(b, a), mul(a, inv(b)), mul(inv(b), a)]) {
+    if (!(Math.abs((g[0] + g[4] + g[8] - 1) / (2 * Math.cosh(len)) - 1) < 1e-3)) continue;
+    const m = unitLn([-g[5] - g[7], g[2] + g[6], g[3] - g[1]]), n = mdot(m, n0) < 0 ? m.map((v) => -v) : m, off = Math.abs(mdot(n, p0)) + Math.abs(mdot(n, u0));
+    if (off < least) { least = off; line = n; }
+  }
+  if (!line) return K;
+  const d = mdot(p0, line), p = unitPt(p0.map((v, k) => v - d * line[k])), u = mcross(line, p);
+  return [u[0], line[0], p[0], u[1], line[1], p[1], u[2], line[2], p[2]];
+}
 
 /**
  * The closed geodesic about two ends of a piece, where the body has it: in order round the loop, for each of its points the triangle it goes into (tri), the shares
@@ -447,37 +471,45 @@ export function loopOn(body, model, [a, b]) {
   let arc;
   try { arc = findArc(st, a, b, geo); } catch { return null; }
   if (!arc || arc.tooLong) return null;
-  const { len } = arc, Q = inHexagons(body, model), across = over(body), own = new Map(), h = [0, 0, 0];
+  const { len, fr: { from } } = arc, K0 = lineOf(arc), Q = inHexagons(body, model), across = over(body), own = new Map(), h = [0, 0, 0];
   triTile.forEach((t, j) => { const key = 2 * list[t].y + list[t].par; if (!own.has(key)) own.set(key, []); own.get(key).push(j); });
   // K, in the frame of a hexagon: the motion that takes the way along the x axis to the line; its second column is the line's normal
   const height = (K, j, k) => { const i = 3 * tri[3 * j + k]; return Q[i] * K[1] + Q[i + 1] * K[4] - Q[i + 2] * K[7] - BESIDE; };
   /** Where the line crosses the side k of the triangle j, of whose ends it leaves one on either side: { s (how far along it), u (the share of the side gone) }. */
   const crossing = (K, F, j, k) => { const l = (k + 1) % 3, i = 3 * tri[3 * j + k], o = 3 * tri[3 * j + l], u = Math.max(0, Math.min(1, h[k] / (h[k] - h[l]))), z = apply(F, [0, 1, 2].map((d) => (1 - u) * Q[i + d] + u * Q[o + d])); return { s: Math.atanh(z[0] / z[2]), u }; };
   // the triangle the line begins in: looked for in the hexagon that holds the beginning, and in those about it, for a Twist slides the print over the hexagon's sides
-  const tiles = createTiles(geo, st.root, 0, geo.M[st.root]), todo = [tiles.find([arc.K[2], arc.K[5], arc.K[8]])], seen = new Set(todo);
+  const tiles = createTiles(geo, from.y, from.par, from.M), todo = [tiles.find([K0[2], K0[5], K0[8]])], seen = new Set(todo);
   let j = -1, k = -1, K = null, u = 0, s = 0, up = false;
   for (let q = 0; q < todo.length && q < 400 && j < 0; q++) {
-    const { y, par, M } = tiles.list[todo[q]], F = mul(inv(arc.K), M), own1 = mul(inv(M), arc.K);
+    const { y, par, M } = tiles.list[todo[q]], F = mul(inv(K0), M), own1 = mul(inv(M), K0);
+    let near = NEAR;
     for (const o of own.get(2 * y + par) || []) {
       for (let c = 0; c < 3; c++) h[c] = height(own1, o, c);
       const sides = [0, 1, 2].filter((c) => (h[c] >= 0) !== (h[(c + 1) % 3] >= 0));
       if (!sides.length) continue;
       const [p, r] = sides.map((c) => ({ ...crossing(own1, F, o, c), c })).sort((p, r) => p.s - r.s);
-      // (it may begin on a side of two triangles, to the last digit: either will do)
-      if (p.s < 1e-9 && r.s > -1e-9 && r.s - p.s > 1e-8) { j = o; k = p.c; K = own1; ({ u, s } = p); up = h[k] >= 0; break; }
+      // (it may begin on a side of two triangles, or by the last digits of a place between them. Any triangle that the line goes through will do: the nearest)
+      const off = Math.max(0, p.s, -r.s);
+      if (off < near && r.s - p.s > 1e-8) { near = off; j = o; k = p.c; K = own1; ({ u, s } = p); up = h[k] >= 0; }
     }
     if (j < 0) for (const { id } of tiles.next(todo[q])) if (!seen.has(id)) { seen.add(id); todo.push(id); }
   }
   if (j < 0) return null;
   // from there triangle by triangle, over the sides that the line crosses, until it is back. (Of the side it comes over, the end k is on the same hand all the way: up)
   const inOwn = (t, i) => apply(inv(list[t].M), at3(P, i)), sides = new Map(), first = 3 * j + k, began = s, out = { len, tri: [], at: [], x: [], n: [] };
-  let gone = 0;
-  for (let steps = 0; ; steps++) {
-    if (steps && 3 * j + k === first && Math.abs(gone + s - began - len) < 1e-3) break;
-    if (steps > 60000 || gone + s - began > len + 1) return null;
+  let gone = 0, before = 0;
+  for (let steps = 0; steps < 60000; steps++) {
     const l = (k + 1) % 3, c = (k + 2) % 3, v = 3 * tri[3 * j + k], w = 3 * tri[3 * j + l], at = [0, 0, 0], mix = (A) => [0, 1, 2].map((q) => (1 - u) * A[v + q] + u * A[w + q]);
+    const so = gone + s - began, x = mix(X);
+    if (steps && (so > len + 1e-6 || (3 * j + k === first && so > len - 1e-3))) {
+      // it is as far as it is long, and should stand where it began: on the same side of the same triangle, or, where a point of the mesh lies on the line to the last
+      // digits, to its left now and to its right when it began, on a side next to that one
+      const part = Math.min(1, (len - before) / Math.max(1e-9, so - before)), i = out.x.length - 3;
+      return Math.hypot(...x.map((z, q) => out.x[i + q] + part * (z - out.x[i + q]) - out.x[q])) < 0.01 * body.base.size ? { ...out, tri: Uint32Array.from(out.tri), at: Float64Array.from(out.at), x: Float64Array.from(out.x), n: Float64Array.from(out.n) } : null;
+    }
+    before = so;
     at[k] = 1 - u; at[l] = u;
-    out.tri.push(j); out.at.push(...at); out.x.push(...mix(X)); out.n.push(...unit(mix(N)));
+    out.tri.push(j); out.at.push(...at); out.x.push(...x); out.n.push(...unit(mix(N)));
     for (let q = 0; q < 3; q++) h[q] = height(K, j, q);
     const exit = (h[c] >= 0) === up ? l : c, beyond = across[3 * j + exit];
     if (beyond < 0) return null;
@@ -490,7 +522,7 @@ export function loopOn(body, model, [a, b]) {
       if (!sides.has(2 * t.y + t.par)) sides.set(2 * t.y + t.par, beyondOf(ref.geo, t.y, t.par));
       let least = t.y === z.y && t.par === z.par ? off(null) : Infinity, way = [];
       for (const r of sides.get(2 * t.y + t.par)) if (r.y === z.y && r.par === z.par) { const d = off(r.M); if (d < least) { least = d; way = r.steps; } }
-      if (!(least < 1e-3)) return null;
+      if (!(least < AGREE)) return null;
       // (made a motion again each time: what is wrong with its last digit grows with the square of the way)
       K = trueMotion(mul(way.reduce((A, step) => mul(inv(stepOf(geo, step.y, step.par, step.via).M), A), K), tx(s)));
       gone += s; s = 0;
@@ -498,5 +530,5 @@ export function loopOn(body, model, [a, b]) {
     // (it goes over that side the other way round)
     j = o; k = e; u = 1 - u;
   }
-  return { ...out, tri: Uint32Array.from(out.tri), at: Float64Array.from(out.at), x: Float64Array.from(out.x), n: Float64Array.from(out.n) };
+  return null;
 }
