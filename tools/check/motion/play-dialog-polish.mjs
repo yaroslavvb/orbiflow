@@ -91,7 +91,7 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
     await waitFrames(P, 3);
     const ways = await P.evaluate(() => window.orbiflow.path.state().ways);
     const labels = ways.map((w) => w.label);
-    const wantLabels = ['∗2₁', '∗2₂', '∗2₃', '∗3', '∗2₁–∗3', '∗2₁–∗2₂', '∗2₃–∗3', '∗2₂–∗2₃', 'Slide'];
+    const wantLabels = ['∗2₁', '∗2₂', '∗2₃', '∗3', '∗2₁–∗3', '∗2₁–∗2₂', '∗2₃–∗3', '∗2₂–∗2₃', 'Translation'];
     const hasAll = labels.length === wantLabels.length && wantLabels.every((l, i) => labels[i] === l) && ways.every((w) => w.id !== null && w.id !== 'cut');
     // (what the keys themselves show: the chip's name, as the list's state says it)
     const shown = await P.evaluate(() => [...document.querySelectorAll('#path-ways .path-way')].map((b) => (b.querySelector('.gen-name')?.textContent || '').trim() + (b.querySelector('svg.gen-ico') ? '' : ' (no mark)')));
@@ -131,7 +131,7 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
     const putDown = await P.evaluate(() => ({ dir: window.orbiflow.path.get().dir, pressed: [...document.querySelectorAll('#path-ways .path-way[aria-pressed="true"]')].length }));
     ok(
       hasAll && shownAll && orbitDistinct && linesDistinct,
-      'n-1216-095316 / n-1216-102009 / n-1216-134357 / n-1216-123314: *2223 lists its four corners, four sides, and translation Slide by their names, with no Cut beside a mirror, and switches immediately without no-ops or 90° jumps',
+      'n-1216-095316 / n-1216-102009 / n-1216-134357 / n-1216-123314: *2223 lists its four corners and four sides by their names, and its translation, with no Cut beside a mirror, and switches immediately without no-ops or 90° jumps',
       JSON.stringify({ labels, shown, orbitDistinct, linesDistinct }),
     );
     ok(

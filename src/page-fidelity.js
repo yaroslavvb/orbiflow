@@ -22,7 +22,7 @@ export function createPageFidelity(deps) {
   const {
     rootEl, fpsBtn, fpsHideBtn, fpsCanvas, c2El, c3El, isDark,
     getDisc, getFluid, getChainGl, getClocksView = null, getMotionPacer, getStage, getPaneBridge, getPane,
-    getPlayCtrl, getFluidInitStats, getFstate, getLodGov,
+    getPlayCtrl, getFluidInitStats, getFstate, getLodGov, getLit,
     getSlideSettleFrames, decSlideSettleFrames, getFrameDrawCount, getLastFrameBlurred,
     isShown2, isShown3, fluidy, activeChart, isRosette,
     getTimes, fitMain, request, onTierInvalidate,
@@ -162,7 +162,7 @@ export function createPageFidelity(deps) {
   });
   const sceneSample = createSceneSample({ meter, paintMode, isMobileFidelityDevice });
   const patternGhost = createPatternGhost({
-    meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags,
+    meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, getLit,
   });
 
   /**
@@ -224,7 +224,7 @@ export function createPageFidelity(deps) {
     // The generator overlay sits above the fluid readback and can switch
     // painter after the camera stops, even with the simulation paused.
     if (activeDraw || !shown2Now) fidelity.observeGeneratorLine(t,
-      shown2Now ? fstate.generatorLine : null, fstate.generatorDraw, m, print.kind, activeChart());
+      shown2Now ? fstate.generatorLine : null, shown2Now ? fstate.generatorDraw : null, m, print.kind, activeChart());
     const box = (isFluidNow || activeDraw) ? disc.rect() : null;
     const slidingNow = !!(fstate.hadSlide || fstate.hadPhase || fidSnap.slideDelta > 0 || performance.now() < page.hand.slideUntil || getSlideSettleFrames() > 0);
     f.isFluidNow = isFluidNow; f.box = box; f.slidingNow = slidingNow;

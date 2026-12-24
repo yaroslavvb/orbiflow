@@ -13,6 +13,10 @@ const level = (y) => E.reflect([0, 1, -y]);
 const upright = (x) => E.reflect([1, 0, -x]);
 const glide = (x, y) => mul(shift(x, 0), level(y));
 const mark = marker(E);
+// The plane of squares with their diagonals has a mirror at every half step. Some of
+// these surfaces have a cut along every other one.
+const half = (side) => [[at(0, 0), at(side, 0), at(side, side)]];
+const square = (side) => [[at(0, side), at(0, 0), at(side, 0), at(side, side)]];
 
 // A turn of order above two fixes the shape of the lattice. The cell of a
 // kaleidoscope is a triangle of area 2. For the turns alone it is a triangle
@@ -39,11 +43,12 @@ const groups = {
     steps: [shift(wide, 0), shift(0, high)],
     opening: I3,
     features: [mark('free', at(0, 0))],
+    tile: half(wide / 2),
   },
   2222: {
     center: at(0.542, 0.286),
     steps: [shift(2, 0), shift(0, 2), turn(at(1, 0))],
-    flatHalf: 0.5,
+    tile: square(0.5),
     features: [at(0, 0), at(1, 0), at(1, 1), at(0, 1)].map((p) => mark('cone', p, 2)),
   },
   '**': {
@@ -76,14 +81,14 @@ const groups = {
   '2*22': {
     center: at(-0.612, 1.064),
     steps: [level(0), upright(0), turn(at(-1, 1))],
-    flatHalf: 0.5,
+    tile: square(0.5),
     features: [mark('cone', at(1, 1), 2), mark('corner', at(0, 0), 2), mark('corner', at(2, 0), 2)],
   },
   '*2222': {
     center: at(0.542 * wide, 0.286 * high),
     steps: [level(0), level(high), upright(0), upright(wide)],
     opening: shift(Math.SQRT1_2, Math.SQRT1_2),
-    flatHalf: high / 2,
+    tile: square(high / 2),
     features: [at(0, 0), at(wide, 0), at(wide, high), at(0, high)].map((p) => mark('corner', p, 2)),
   },
   '*632': triangle([6, 3, 2], 2, [0.563, 0.867]),
@@ -95,10 +100,12 @@ const groups = {
   '4*2': triangle([4, 4, 2], 2, [0.542, 0.286], (a, b, c) => ({
     steps: [turn(a, 4), E.mirror(c, E.mix(a, b, 0.5))],
     features: [mark('cone', a, 4), mark('corner', c, 2)],
+    tile: [[a, c, E.mix(a, b, 0.5)]],
   })),
   '3*3': triangle([3, 3, 3], 2, [0.685, 0.429], (a, b, c) => ({
     steps: [level(0), E.mirror(a, E.mix(b, c, 0.5)), turn(b, 3)],
     features: [mark('cone', b, 3), mark('corner', a, 3)],
+    tile: [[a, at(b[0], 0), b]],
   })),
 };
 
@@ -115,5 +122,5 @@ function viewOf(pose) {
 export function wallpaper({ sig }) {
   // 236 and *263 are other spellings of 632 and *632.
   const key = sig.replace(/\d+/g, (run) => [...run].sort().reverse().join(''));
-  return { opening: shift(0.5, 0.5), ...groups[key], savedView, viewOf };
+  return { opening: shift(0.5, 0.5), tile: half(0.5), ...groups[key], savedView, viewOf };
 }

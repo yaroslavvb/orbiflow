@@ -19,7 +19,7 @@ import { fullAddress as buildFullAddress, lookOf as parseLookOf } from './page-a
 
 export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   const print = page.print;
-  const { viewOf, activeSphereChart, activeEuclidChart, marksOn, marksDefault, clampPatZoom } = ask;
+  const { viewOf, activeSphereChart, activeEuclidChart, marksOn, marksDefault } = ask;
 
   const EYE0 = { az: -0.32, el: 0.2, zoom: 1, roll: 0 };
   let fresh = { key: '', v: '', g: '' };
@@ -107,7 +107,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     if (previous && !page.figure.addrQuiet) parts.meters.getSkipLog()?.onAddressChange('#' + previous);
     if (framed) { try { window.parent.postMessage({ type: 'ss-hash', hash: '#' + a.replace(/[^A-Za-z0-9_.=&/-]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')) }, '*'); } catch { /* ignore */ } }
   }
-  function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, clampPatZoom, defaultTabOf: parts.layout.defaultTabOf }); }
+  function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, defaultTabOf: parts.layout.defaultTabOf }); }
   function openLook(model, hash) { bar = inBar(); const look = lookOf(hash, model); parts.load.load(model, { look, saved: /(?:^|[#&])v=./.test(hash) }); if (look.go && !parts.play.takeUp({})) address(); }
 
   return { noteFresh, fullAddress, address, touch, flush, waits, addressNow, openLook };

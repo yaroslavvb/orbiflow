@@ -11,6 +11,9 @@ const equator = (longitude) => [Math.cos(longitude), Math.sin(longitude), 0];
 const meridian = (longitude) => S.mirror(north, equator(longitude));
 const level = S.reflect(north);
 const mark = marker(S);
+// The triangles of *22n about the poles, and that of a cube.
+const lune = (n) => [[north, equator(0), equator(PI / n)]];
+const cube = [[north, unit([1, 0, 1]), unit([1, 1, 1])]];
 
 const anywhere = S.polar(0.44, 0.52);
 const beside = (n) => S.polar(0.85, (0.45 * PI) / n);
@@ -42,28 +45,37 @@ function polyhedral(orders, mirrored) {
 }
 
 const families = {
-  1: () => ({ center: anywhere, steps: [], features: [mark('free', north)] }),
-  '*': () => ({ center: anywhere, steps: [level], features: [mark('mirror', equator(0))] }),
-  x: () => ({ center: anywhere, steps: [mul(rotation(PI), level)], features: [mark('cross', equator(0))] }),
+  1: () => ({ center: anywhere, steps: [], features: [mark('free', north)], tile: cube }),
+  '*': () => ({ center: anywhere, steps: [level], features: [mark('mirror', equator(0))], tile: cube }),
+  x: () => ({
+    center: anywhere,
+    steps: [mul(rotation(PI), level)],
+    features: [mark('cross', equator(0))],
+    tile: cube,
+  }),
   nn: (n) => ({
     center: S.polar(0.95, 0.27),
     steps: [rotation(TAU / n)],
     features: [mark('cone', north, n), mark('cone', south, n)],
+    tile: lune(n),
   }),
   '*nn': (n) => ({
     center: S.polar(1.05, PI / (2 * n)),
     steps: [meridian(0), meridian(PI / n)],
     features: [mark('corner', north, n), mark('corner', south, n)],
+    tile: lune(n),
   }),
   'n*': (n) => ({
     center: beside(n),
     steps: [rotation(TAU / n), level],
     features: [mark('cone', north, n), mark('mirror', equator(0))],
+    tile: lune(n),
   }),
   nx: (n) => ({
     center: beside(n),
     steps: [mul(rotation(PI / n), level)],
     features: [mark('cone', north, n), mark('cross', equator(0))],
+    tile: lune(2 * n),
   }),
   // The cone has order two, except in 3*2.
   'n*n'(_, n) {
@@ -72,21 +84,25 @@ const families = {
       center: beside(n),
       steps: [meridian(0), S.rotate(cone, PI)],
       features: [mark('cone', cone, 2), mark('corner', north, n)],
+      tile: lune(2 * n),
     };
   },
   // The pyritohedral group has the three coordinate mirrors of a cube. A
   // third-turn about its body diagonal cycles them.
   '3*2'() {
-    const [axis, cone] = cornersOf([4, 3, 2]).map(([x, y, z]) => [-x, y, z]);
+    const chamber = cornersOf([4, 3, 2]).map(([x, y, z]) => [-x, y, z]);
+    const [axis, cone] = chamber;
     const cycle = S.rotate(cone, TAU / 3);
     // Use the dual tetrahedron in the same Coxeter chamber.
-    const a = apply(S.rotate(cone, PI), axis);
+    const half = S.rotate(cone, PI);
+    const a = apply(half, axis);
     const b = apply(cycle, a);
     const c = apply(cycle, b);
     return {
       ...solid,
       steps: [S.reflect(a), S.reflect(b), S.reflect(c), cycle],
       features: [mark('cone', cone, 3), mark('corner', b, 2)],
+      tile: [chamber.map((p) => apply(half, p))],
     };
   },
   nnn: (...orders) => polyhedral(orders, false),

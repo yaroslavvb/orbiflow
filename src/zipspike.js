@@ -119,7 +119,7 @@ export const spikeProfile = (t, cusp = false) => {
  * A spike on the ball about c of radius R, as a part of a zipper Scene.
  *   order, k    the cone point's order (Infinity: a cusp), and how many times the figure's size
  *   dir()       -> the unit direction from c in which it stands now
- *   grow()      -> 0 (nothing: it is not there) .. 1 (its whole height)
+ *   grow()      -> 0 (nothing: it is not there) .. 1 (its whole height); its foot grows with it, from a point
  *   tint        the tint of its tip's triangles (render3d.js: 4 + i takes colour i of the style's palette); 0: none
  * -> { from, to, foot(): the middle of its foot on the ball, tip(): the world point of its tip now, beyond(): where its mark stands, dims }
  */
@@ -162,9 +162,9 @@ export function addSpike(scene, { c, R, order, k = 1, dir, grow = () => 1, tint 
       for (let v = base; v < base + rings.length * S; v++) { P[3 * v] = c[0]; P[3 * v + 1] = c[1]; P[3 * v + 2] = c[2]; }
       return;
     }
-    const { d, e1, e2 } = frame();
+    const { d, e1, e2 } = frame(), wide = Math.sqrt(g);
     for (let i = 0; i < rings.length; i++) {
-      const rg = rings[i], rad = R * (1 - rg.sink) + g * dims.h * rg.up, A = rad * Math.cos(rg.th), B = Math.max(i === 0 ? 1e-4 * R : 0, rad * Math.sin(rg.th));
+      const rg = rings[i], rad = R * (1 - rg.sink) + g * dims.h * rg.up, A = rad * Math.cos(wide * rg.th), B = Math.max(i === 0 ? 1e-4 * R : 0, rad * Math.sin(wide * rg.th));
       for (let j = 0; j < S; j++) {
         const v = 3 * (base + i * S + j), ux = e1[0] * cs[j] + e2[0] * sn[j], uy = e1[1] * cs[j] + e2[1] * sn[j], uz = e1[2] * cs[j] + e2[2] * sn[j];
         P[v] = c[0] + A * d[0] + B * ux; P[v + 1] = c[1] + A * d[1] + B * uy; P[v + 2] = c[2] + A * d[2] + B * uz;

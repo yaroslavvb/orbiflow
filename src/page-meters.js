@@ -46,6 +46,7 @@ export function createPageMeters({ page, ask, parts, dom: { $, rootEl, p2El }, t
     getFluidInitStats: () => fluidInitStats,
     getFstate: () => parts.loop.fstate,
     getLodGov: () => parts.loop.lodGov,
+    getLit: () => parts.timeColor?.tcOverlay.drew(),
     getSlideSettleFrames: () => parts.loop.getSlideSettleFrames(),
     decSlideSettleFrames: () => parts.loop.decSlideSettleFrames(),
     getFrameDrawCount: () => parts.loop.getFrameDrawCount(),

@@ -39,7 +39,7 @@ function pageAt(run) {
       places: { keptPlace: () => null }, copies: nothing(),
     };
     const viewOf = () => ({ orders: page.view.m.st.orders, pieces: piecesOf(page.view.m), cuts: cutsOf(page.view.m) });
-    const ask = { viewOf, activeSphereChart: () => 'globe', activeEuclidChart: () => 'plane', marksOn: () => true, marksDefault: () => true, clampPatZoom: (z) => z };
+    const ask = { viewOf, activeSphereChart: () => 'globe', activeEuclidChart: () => 'plane', marksOn: () => true, marksDefault: () => true };
     const url = createPageUrl({ page, ask, parts, dom: { framed: false } });
     /** The clock goes on by `ms`, a sixtieth of a second at a time, with `each` in every frame. */
     const go = (ms, each = () => {}) => {

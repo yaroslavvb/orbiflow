@@ -37,6 +37,11 @@ function layRound(disc, view, between = () => {}) {
     const r = paneDraw.call(disc, o);
     between(o);
     view.sync(o);
+    // (the rim of a ball does not turn with it: it is laid once the view has taken the marks through its shutter, or left them)
+    if (o && o.underPaint === under) disc.strokeBallRim?.();
+    // (the group's marks on the pane's WebGL canvas, and the view's own canvas over it: nobody sees them, whatever their
+    // painter says. His note of Wed 23 Dec 2026, 12:51: "the generators disappear while I'm turning")
+    if (view.covers?.() && disc.isGlActive?.()) o?.onGeneratorDraw?.('hidden');
     return r;
   };
   // (on the sphere a view has a shutter of its own, clocks-shutter-gl.js: while it is on, the pane says so for it, so that
@@ -179,7 +184,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // sphere its overlay for either)
   layRound(disc, clocksView, (o) => {
     // The sphere's canvas above the scrolls contains only the transparent
-    // marks, names and rim. Expose them along with the scrolls.
+    // marks and names (the rim is laid later, layRound). Expose them along
+    // with the scrolls.
     if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = $('c2');
     clocksSync();
   });

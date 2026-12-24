@@ -6,7 +6,9 @@ import { wheelSlide } from './wheel-slide.js';
 import { arrowStep, fromMiddle, keepHand, svgEl } from './pop-card.js';
 
 /** The zooms the card marks under its slider. */
-export const VIEW_ZOOM_DETENTS = Object.freeze([0.5, 1, 2, 4, 8]);
+export const VIEW_ZOOM_DETENTS = Object.freeze([0.5, 1, 2, 4, 8, 100, 1000]);
+/** Of those, the ones that go where the slider is long, as Riemann's sphere has it: a doubling is then too short a way for a mark each. */
+const CLOSE_DETENTS = [0.5, 2, 4], DOUBLING_LEAST = 0.13;
 /** The slider goes by the zoom's logarithm to base 2, so that a doubling is the same way anywhere on it. */
 export const zoomOfSlider = (v) => 2 ** Number(v);
 export const sliderOfZoom = (z) => Math.log2(Math.max(1e-9, z));
@@ -48,7 +50,7 @@ function handOn(slider) {
   return { held: () => held, letGo };
 }
 
-/** The zoom: its slider, its number, and the marks under it. zoom() → { z, min, max } | null; zoomBy(dLog). */
+/** The zoom: its slider, its number, and the marks under it. zoom() → { z, min, max, end? } | null: the slider goes from min to max, and the picture no further in than `end`, where that is nearer; zoomBy(dLog). */
 export function createZoomRow({ row, zoomIn, out, ticks, zoom, zoomBy }) {
   let range = '', asked = null;
   const hand = handOn(zoomIn);
@@ -61,11 +63,12 @@ export function createZoomRow({ row, zoomIn, out, ticks, zoom, zoomBy }) {
     if (key !== range || force) {
       range = key;
       zoomIn.min = String(sliderOfZoom(zs.min)); zoomIn.max = String(sliderOfZoom(zs.max));
+      const long = 1 / (sliderOfZoom(zs.max) - sliderOfZoom(zs.min)) < DOUBLING_LEAST;
       let shown = 0;
       for (const b of ticks.children) {
-        const at = detentAt(Number(b.dataset.zoom), zs.min, zs.max);
-        b.hidden = at === null;
-        if (at !== null) { b.style.setProperty('--at', at.toFixed(6)); shown++; }
+        const z = Number(b.dataset.zoom), at = detentAt(z, zs.min, zs.max);
+        b.hidden = at === null || (long && CLOSE_DETENTS.includes(z));
+        if (!b.hidden) { b.style.setProperty('--at', at.toFixed(6)); shown++; }
       }
       ticks.hidden = shown === 0;
     }
@@ -78,13 +81,14 @@ export function createZoomRow({ row, zoomIn, out, ticks, zoom, zoomBy }) {
     out.textContent = zoomText(zs.z);
     for (const b of ticks.children) b.setAttribute('aria-pressed', String(Math.abs(zs.z / Number(b.dataset.zoom) - 1) < 0.01));
   }
-  /** The picture is asked to go the way from where it was last asked to (or stands) to the zoom `z`. */
+  /** The picture is asked to go the way from where it was last asked to (or stands) to the zoom `z`; where it ends sooner, the slider stands at its end. */
   function zoomTo(z) {
     const zs = zoom();
     if (!zs || !(zs.z > 0)) return;
-    const want = clamp(z, zs.min, zs.max), from = asked !== null ? asked : zs.z;
+    const want = clamp(z, zs.min, zs.end ?? zs.max), from = asked !== null ? asked : zs.z;
     const d = Math.log(want) - Math.log(from);
     asked = want;
+    if (want < z) zoomIn.value = String(sliderOfZoom(want));
     if (Math.abs(d) > 1e-6) zoomBy(d);
   }
 

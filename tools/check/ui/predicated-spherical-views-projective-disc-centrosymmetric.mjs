@@ -122,16 +122,17 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
       await pick(P, sig);
       await rest(P);
       const v = await readViews(P);
-      if (v.family !== 'S_noncentro' || v.ids.join(',') !== 'globe,stereo,peirce,mercator,lambert' || v.names[4] !== 'Equal-area disc') {
-        nonCentroBad.push(`${sig}:${v.family}:[${v.ids.join(',')}]:${v.names[4]}`);
+      // (the Equal-area disc is in the view's card alone since his note of Wed 23 Dec 2026, 17:31: ui/the-equal-area-disc-is-one-hold-away.mjs)
+      if (v.family !== 'S_noncentro' || v.ids.join(',') !== 'globe,stereo,peirce,mercator') {
+        nonCentroBad.push(`${sig}:${v.family}:[${v.ids.join(',')}]`);
       }
     }
-    ok(nonCentroBad.length === 0, 'all non-centrosymmetric spherical orbifolds (1, *, 22, 33, *33, 2x, *223, 2*2, 332, *332, 432, 532) have [globe, stereo, peirce, mercator, lambert] with Equal-area disc', nonCentroBad.join('; '));
+    ok(nonCentroBad.length === 0, 'all non-centrosymmetric spherical orbifolds (1, *, 22, 33, *33, 2x, *223, 2*2, 332, *332, 432, 532) have [globe, stereo, peirce, mercator], and leave the Equal-area disc to the view\'s card', nonCentroBad.join('; '));
 
-    // Cycle all the views of the list on x (centro) and 532 (non-centro): five since Tue 22 Dec 2026, Mercator's strip among them
+    // Cycle all the views of the list on x (centro) and 532 (non-centro): five and four since Wed 23 Dec 2026, Mercator's strip among them
     for (const [sig, wantCycle] of [
       ['x', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'mercator:ic-mercator', 'projdisc:ic-projdisc']],
-      ['532', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'mercator:ic-mercator', 'lambert:ic-lambert']],
+      ['532', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'mercator:ic-mercator']],
     ]) {
       await pick(P, sig);
       await rest(P);
@@ -281,7 +282,7 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
   for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 720 }]) {
     for (const [sig, wantIds, wantLast] of [
       ['x', 'globe,stereo,peirce,mercator,projdisc', 'Projective disc'],
-      ['532', 'globe,stereo,peirce,mercator,lambert', 'Equal-area disc'],
+      ['532', 'globe,stereo,peirce,mercator', 'Mercator'],
     ]) {
       const { ctx, page: M } = await openBare({ viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, `k=${sig}&print=chain`);
       await rest(M);
@@ -315,9 +316,8 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
           overflow: document.documentElement.scrollWidth - window.innerWidth,
         };
       });
-      const allFit = layout.rows.length === 5
-        && layout.rows.map((r) => r.id).join(',') === wantIds
-        && layout.rows[4].name === wantLast
+      const allFit = layout.rows.map((r) => r.id).join(',') === wantIds
+        && layout.rows.at(-1).name === wantLast
         && layout.rows.every((r) => r.w > 0 && r.h > 0 && r.inVp && r.inNote && r.nameVisible)
         && layout.noteInVp && layout.noteUnclipped && layout.overflow <= 0;
       ok(allFit, `mobile ${vp.width}x${vp.height} (${sig}) view selector shows all its rows without clipping or horizontal overflow`,

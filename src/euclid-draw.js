@@ -23,6 +23,7 @@ import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 const TAU = 2 * Math.PI;
 const PROJ_MAX_R = 18;
 const RING_HALF = 8; // Math.PI * (8 / Math.PI)
+const SIGHT_PX = 40;        // what is this near to the picture is traced: half a line's width, an arrowhead
 const NAME_LEAST = 40;      // a feature's name stands only where a unit of the plane is drawn this many css pixels long or longer
 
 // Reusable scratch buffers
@@ -55,15 +56,32 @@ function euclidToS2View(G, x, y) {
   return apply3(G.riemannView, [2 * ax * inv, 2 * ay * inv, (1 - (ax * ax + ay * ay)) * inv]);
 }
 
-function traceS2Runs(path, runs, cx, cy, Rpx, closeRuns = false) {
-  for (const run of runs) {
-    const rp = run.pts;
-    if (rp.length < 2) continue;
-    for (let i = 0; i < rp.length; i++) {
-      const px = cx + Rpx * rp[i][0], py = cy - Rpx * rp[i][1];
-      if (i === 0) path.moveTo(px, py); else path.lineTo(px, py);
+/** Is what lies within `more` px of the box about the points a and b of the ball, as it is seen, in the picture? */
+function inSight({ cx, cy, Rpx, W, H }, a, b, more) {
+  const x = cx + 0.5 * Rpx * (a[0] + b[0]), y = cy - 0.5 * Rpx * (a[1] + b[1]);
+  const hx = 0.5 * Rpx * Math.abs(a[0] - b[0]) + more, hy = 0.5 * Rpx * Math.abs(a[1] - b[1]) + more;
+  return x > -hx && x < W + hx && y > -hy && y < H + hy;
+}
+
+/** Is a copy in the picture that stands at the point q of the plane and reaches `reach` of its units? Far in on the ball most stand beside it: ∗632 has eight thousand of its Drops, 40 s of outlines. */
+function copyInSight(G, q, reach) {
+  const at = euclidToS2View(G, q[0], q[1]), k = (2 * G.Rpx) / G.stereoR / (1 + (q[0] * q[0] + q[1] * q[1]) / (G.stereoR * G.stereoR));
+  return inSight(G, at, at, reach * Math.exp(reach / G.stereoR) * k + SIGHT_PX);
+}
+
+/** Runs of points of the ball as lines, those stretches of them that the picture has. (At a thousand times a line goes on for three million px round the ball, and a dashed one is stroked dash by dash.) */
+function traceS2Runs(path, runs, G) {
+  const { cx, cy, Rpx } = G;
+  for (const { pts, closed } of runs) {
+    let on = false, whole = closed;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      if (!inSight(G, a, b, SIGHT_PX)) { on = whole = false; continue; }
+      if (!on) path.moveTo(cx + Rpx * a[0], cy - Rpx * a[1]);
+      path.lineTo(cx + Rpx * b[0], cy - Rpx * b[1]);
+      on = true;
     }
-    if (closeRuns && run.closed) path.closePath();
+    if (whole) path.closePath();
   }
 }
 
@@ -185,6 +203,22 @@ export function traceS2Fill(path, wCCW, G, commaStats = null) {
 }
 
 /**
+ * A line of the plane on Riemann's sphere, a circle through the plane's infinity: at(u) for u from -π to π, at N places
+ * round it, and between them where it goes through the picture, until no chord is a quarter of a pixel off it. (At a
+ * thousand times a 72nd of the circle is thirty pictures long, and its chord 120 px off.)
+ */
+function sampleBallCircle(G, at, N) {
+  const pts = [at(-Math.PI)];
+  const lay = (u0, a, u1, b) => {
+    const u = 0.5 * (u0 + u1), m = at(u), bend = G.Rpx * Math.hypot(m[0] - 0.5 * (a[0] + b[0]), m[1] - 0.5 * (a[1] + b[1]));
+    if (!(bend > 0.25) || Math.max(a[2], m[2], b[2]) < 0 || !inSight(G, a, b, bend + SIGHT_PX)) { pts.push(b); return; }
+    lay(u0, a, u, m); lay(u, m, u1, b);
+  };
+  for (let i = 1; i <= N; i++) { const u = -Math.PI + (TAU * i) / N; lay(u - TAU / N, pts.at(-1), u, i < N ? at(u) : pts[0]); }
+  return pts;
+}
+
+/**
  * Sample an infinite Euclidean line p + s * t into a closed S^2 circle in Riemann view space.
  */
 function sampleLineRiemannS2(p, t, G, N = 72) {
@@ -194,16 +228,7 @@ function sampleLineRiemannS2(p, t, G, N = 72) {
   const px0 = p[0] - dot * ux, py0 = p[1] - dot * uy;
   const r0 = Math.hypot(px0, py0) / G.stereoR;
   const sScale = G.stereoR * Math.sqrt(1 + r0 * r0);
-  const pts = new Array(N + 1);
-  const south = apply3(G.riemannView, [0, 0, -1]);
-  pts[0] = south;
-  for (let i = 1; i < N; i++) {
-    const u = -Math.PI + (TAU * i) / N;
-    const s = sScale * Math.tan(0.5 * u);
-    pts[i] = euclidToS2View(G, px0 + s * ux, py0 + s * uy);
-  }
-  pts[N] = south;
-  return pts;
+  return sampleBallCircle(G, (u) => { const s = sScale * Math.tan(0.5 * u); return euclidToS2View(G, px0 + s * ux, py0 + s * uy); }, N);
 }
 
 /**
@@ -230,6 +255,7 @@ function traceS2FadeRuns(buckets, runs, G, step) {
         if (sa < 0.9) { a = cut; sa = 0.9; lastIdx[0] = lastIdx[1] = lastIdx[2] = lastIdx[3] = -1; }
         else { b = cut; sb = 0.9; }
       }
+      if (!inSight(G, a, b, SIGHT_PX)) continue;
       const stepPx = 0.5 * (sa + sb);
       const ax = cx + Rpx * a[0], ay = cy - Rpx * a[1];
       const bx = cx + Rpx * b[0], by = cy - Rpx * b[1];
@@ -311,14 +337,8 @@ function lineBand(p, l, half) {
   if (chartId === RIEMANN_ID) {
     // Riemann: sample both parallel edges via tan(u/2) up to south pole
     const r0 = Math.hypot(px0, py0) / G.stereoR, sScale = G.stereoR * Math.sqrt(1 + r0 * r0);
-    const south = apply3(G.riemannView, [0, 0, -1]), sPts = new Array(2 * N);
-    sPts[0] = sPts[N] = south;
-    for (let i = 1; i < N; i++) {
-      const s = sScale * Math.tan(0.5 * (-Math.PI + (TAU * i) / N)), x = px0 + s * ux, y = py0 + s * uy;
-      sPts[i] = euclidToS2View(G, x - nx * half, y - ny * half);
-      sPts[2 * N - i] = euclidToS2View(G, x + nx * half, y + ny * half);
-    }
-    return sPts;
+    const side = (off) => sampleBallCircle(G, (u) => { const s = sScale * Math.tan(0.5 * u); return euclidToS2View(G, px0 + s * ux + off * nx, py0 + s * uy + off * ny); }, N);
+    return [...side(-half).slice(0, -1), ...side(half).reverse().slice(0, -1)];
   }
   const sScale = Math.max(2.0, G.projR), uMax = 0.47 * Math.PI, pts = new Array(2 * N + 2);
   for (let i = 0; i <= N; i++) {
@@ -584,11 +604,8 @@ export function createEuclidDrawer(labelTracker) {
             const ix = la.px + sa * la.ux, iy = la.py + sa * la.uy;
             if (chartId === PROJ_ID && Math.hypot(ix, iy) > PROJ_MAX_R) continue;
             if (chartId === RING_ID && (ix < -ringHalf - 0.5 || ix >= ringHalf - 0.5)) continue;
-            if (chartId === RIEMANN_ID) {
-              const s2 = euclidToS2View(G, ix, iy);
-              if (s2[2] < -0.15) continue;
-            }
             const haloB = gapHalf(b.half, GAP, pxE);
+            if (chartId === RIEMANN_ID && (euclidToS2View(G, ix, iy)[2] < -0.15 || !copyInSight(G, [ix, iy], (haloA + haloB) / sinT))) continue;
             const padB = 0.02;
             traceE2BandPoly(cl.halo, crossingCell(ix, iy, la.ux, la.uy, haloA, haloB, sinT), p);
             traceE2BandPoly(cl.rim, crossingCell(ix, iy, la.ux, la.uy, rimA, haloB + 0.5 * padB, sinT), p);
@@ -633,6 +650,7 @@ export function createEuclidDrawer(labelTracker) {
         const polys = layer ? fillPolys : underPolys;
         const path = new Path2D();
         const pre = new Array(polys.length);
+        let reach = 0;                                    // (how far the figure goes from the middle of its first outline)
         for (let pi = 0; pi < polys.length; pi++) {
           const poly = polys[pi], mAll = poly.length;
           const allPts = new Array(mAll);
@@ -648,6 +666,7 @@ export function createEuclidDrawer(labelTracker) {
           const keepPts = new Array(mKeep);
           for (let j = 0; j < mKeep; j++) keepPts[j] = allPts[keep[j]];
           pre[pi] = { allPts, mAll, keepPts, mKeep, cent: [sumX / mAll, sumY / mAll] };
+          for (const q of allPts) reach = Math.max(reach, Math.hypot(q[0] - pre[0].cent[0], q[1] - pre[0].cent[1]));
         }
         for (const c of list) {
           if (over && !selC.has(f)) continue;
@@ -662,7 +681,7 @@ export function createEuclidDrawer(labelTracker) {
           if (chartId === RIEMANN_ID) {
             // On Riemann, check if copy centroid or any part could be on front hemisphere
             const s2c = euclidToS2View(G, cxW, cyW);
-            if (s2c[2] < -0.45 && size < 1.5) continue;
+            if ((s2c[2] < -0.45 && size < 1.5) || !copyInSight(G, [cxW, cyW], reach)) continue;
             if (kScale <= 0) kScale = G.Rpx / G.stereoR;
           }
           if (kScale * size < 1.35) continue;
@@ -799,7 +818,7 @@ export function createEuclidDrawer(labelTracker) {
           if (chartId === RIEMANN_ID) {
             const ax = c.p[0] / G.stereoR, ay = c.p[1] / G.stereoR;
             const kConf = ((2 * Rpx) / G.stereoR) / (1 + ax * ax + ay * ay);
-            if (kConf * (radE || 1) < 0.35) continue;
+            if (kConf * (radE || 1) < 0.35 || !copyInSight(G, c.p, radE)) continue;
           }
 
           const t = tiers.of(poly, c), map = tierMap(t, look);
@@ -925,7 +944,7 @@ export function createEuclidDrawer(labelTracker) {
         }
         return mask;
       }
-      traceS2Runs(path, runs, cx, cy, Rpx, true);
+      traceS2Runs(path, runs, G);
       if (headPath && runs.length) {
         const span = Math.max(8, 24 * (G.stereoR || 2.1));
         stampArrows(headPath, at, ux, uy, span, p);
@@ -962,7 +981,7 @@ export function createEuclidDrawer(labelTracker) {
         const t = i / N;
         sPts[i] = euclidToS2View(G, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]));
       }
-      traceS2Runs(path, clipS2Runs(sPts, false, 0), cx, cy, Rpx, false);
+      traceS2Runs(path, clipS2Runs(sPts, false, 0), G);
       return;
     }
     for (let i = 0; i <= N; i++) {

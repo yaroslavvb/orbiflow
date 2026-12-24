@@ -14,7 +14,8 @@
 //                   Riemann sphere doesn't go all the way to infinity"), with the folding painter for all of a flat
 //                   surface's whole plane, Riemann's sphere and the projective disc: a slider's way, those two prints and
 //                   the disc's Weave (askFolding, strandsOnly), and the marks over a fluid's canvas, which then want no
-//                   scene (marksFolded).
+//                   scene (marksFolded). And since 24 Dec 2026 with a ball's marks made ahead at rest over a fluid too, and
+//                   for each zoom that comes to rest, not by halves of it (warmKeyS; n-1223-125114).
 //                   The lines ending in `// ~` tell the test what the old conditions came to, and change nothing.
 //   planned()       and the functions after it are draw2 and its steps as src/ has them (COPIES, below, says in which
 //                   file), pasted the same way: what a frame gathers, the stages it asks in their order, the answers it
@@ -79,7 +80,7 @@ import { psuMaxTravel as psuMaxTravelReal } from '../src/vendor/motion/motion-60
 import { psuI, psuInv } from '../src/vendor/psu.js';
 import { geoWorker as geoWorkerReal } from '../src/geo-worker-client.js';
 import { MOTIFS, isMotif as isMotifReal } from '../src/motifs.js';
-import { usesScrollLayout as usesScrollLayoutReal } from '../src/print-kinds.js';
+import { isFlow, usesScrollLayout as usesScrollLayoutReal } from '../src/print-kinds.js';
 import { CELL_PRINTS } from '../src/prints.js';
 import { isRingOrder } from '../src/marks.js';
 import { startsOf } from '../src/page-scene.js';
@@ -704,11 +705,11 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     if (!fluidOn && !inLodStill) fstate.drewNonFluid2 = true;
     const tEndS = performance.now();
     finishRestTimer(restS, tEndS, fluidOn);
-    if (restS && !fluidOn && marksOn() && disc.warmSphereMarks) {
+    if (restS && (!fluidOn || isFlow(print.kind)) && marksOn() && disc.warmSphereMarks) {
       const box2S = disc.rect();
       const dprS = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
-      // (the zoom by halves: the marks of a zoomed globe are cut anew at each, sphere-gl.js)
-      const warmKeyS = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}|${Math.round(box2S.width)}|${Math.round(box2S.height)}|${dprS}|${Math.round(patZoom * 2)}`;
+      // (each zoom that comes to rest: the painter says whether the marks' size has changed by it)
+      const warmKeyS = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}|${Math.round(box2S.width)}|${Math.round(box2S.height)}|${dprS}|${patZoom.toFixed(3)}`;
       if (draw2.warmedKey !== warmKeyS) {
         draw2.warmedKey = warmKeyS;
         setTimeout(() => {
@@ -1274,7 +1275,7 @@ function drawSphere(f) {
   if (base.nonFluidDraw) fstate.drewNonFluid2 = true;
   const tEnd = performance.now();
   finishRestTimer(rest, tEnd, base.fluidOn);
-  if (planSphereWarm(base, { marks, canWarmMarks: !!disc.warmSphereMarks }, rest).marks) warmMarks(f, omitGen, drawOpts);
+  if (planSphereWarm(base, { flows: isFlow(f.print.kind), marks, canWarmMarks: !!disc.warmSphereMarks }, rest).marks) warmMarks(f, omitGen, drawOpts);
   warmPlay(rest, m);
   times.paint = tEnd - t2;
 }
@@ -1344,13 +1345,15 @@ function warmMarks({ encKey, print, sphereChart, patZoom }, omitGen, drawOpts) {
   const box = disc.rect();
   const dpr = density();
   // (on Lee's triangle and on Mercator's strip a mark has the size of the place it stands at: sphere-gl.js, sheetInk)
-  const stands = standOf(sphereChart) === 'ball' ? '' : '|' + drawOpts.sphereView.map((x) => x.toFixed(2)).join() + '|' + Math.round(20 * Math.log(patZoom));
-  // (the zoom by halves: the marks of a zoomed globe are cut anew at each, sphere-gl.js)
-  const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${Math.round(patZoom * 2)}${stands}`;
+  const stands = standOf(sphereChart) === 'ball' ? '' : '|' + drawOpts.sphereView.map((x) => x.toFixed(2)).join();
+  // (each zoom that comes to rest: whether the marks' size has changed by it the painter says, and has nothing to do where it has not. By halves of the zoom, as
+  // it was until Thu 24 Dec 2026, a smaller one left the marks to the first picture of the next turn)
+  const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${patZoom.toFixed(3)}${stands}`;
   if (!firstRestOf(warmKey)) return;
-  warmSoon(warmKey, () => {
-    try { if (disc.warmSphereMarks) disc.warmSphereMarks(drawOpts); } catch { /* ignore */ }
-  });
+  const make = () => {
+    try { if (disc.warmSphereMarks && disc.warmSphereMarks(drawOpts) === 'more') warmSoon(warmKey, make); } catch { /* ignore */ }
+  };
+  warmSoon(warmKey, make);
 }
 
 function drawPlane(f) {
@@ -2032,8 +2035,8 @@ test('the copies are their sources: planned() is draw2 and its steps as src/ has
   // Fingerprints of the old draw2 with the documented changes above, and of the original stage.
   const sha1 = (lines) => crypto.createHash('sha1').update(lines.join('\n')).digest('hex');
   const beforeGeneratorOptions = copy('legacy').filter(l => !/^ +(onGeneratorDraw|exposeGenerators):/.test(l));
-  assert.equal(sha1(beforeGeneratorOptions), '798661f7c429537ea3854146eaa40ff2bd2971cd', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, and the whole plane by one painter, and omits the retired strip pan');
-  assert.equal(copy('legacy').length, 594); assert.equal(sha1(copy('legacy')), '50ed1ccba56b790989d1dcc363c876e96e5f4a96', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, and the whole plane by one painter, without the retired strip pan');
+  assert.equal(sha1(beforeGeneratorOptions), '49e7d261528f7d00a1b79e36d9d89a7de60eccde', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, and a ball\'s marks made at rest for each zoom and over a fluid, and omits the retired strip pan');
+  assert.equal(copy('legacy').length, 594); assert.equal(sha1(copy('legacy')), '6fc3575d05a8d269a3d15ae9fcc3a54ce26a72b2', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, and a ball\'s marks made at rest for each zoom and over a fluid, without the retired strip pan');
   assert.equal(copy('legacyStage').length, 26); assert.equal(sha1(copy('legacyStage')), 'cb4f62f2dafe971ea8424c766b618a9998a1433d', 'legacyStage() is the stage as it stood at 791c7f8, untouched');
 });
 

@@ -34,7 +34,7 @@ export function ui(viewer, recount) {
     }
   }
   const catalog = book(viewer, choose, dismiss);
-  const { prints, charts, help } = sheets(viewer, choose, () => show(settings));
+  const { prints, charts } = sheets(viewer, choose, () => show(settings));
   const { line, solve, report, solving } = status(recount);
 
   // The link is made when it is used, so that it opens the view as it is.
@@ -75,11 +75,6 @@ export function ui(viewer, recount) {
     label: 'Picture only (Esc to return)',
     onclick: () => pictureOnly(true),
   });
-  const marks = el('button#marks', icon('marks'), {
-    label: 'Generator marks (G)',
-    ariaPressed: () => state.marks,
-    onclick: () => flip('marks'),
-  });
   const layers = menu('layers', icon('layers'), 'Layers', prints);
   const view = menu('view', () => icon(state.chart.id), 'View', charts, {
     title: 'View · Hold for settings',
@@ -87,7 +82,6 @@ export function ui(viewer, recount) {
   const time = menu('tc', icon('time'), 'Time + Color', (close) => [timeColorSheet(viewer, close)], {
     hidden: () => !state.print.animated || !openSizes(state.scene.group.basis).length,
   });
-  const about = menu('about', icon('info'), 'About this view', help);
 
   // What a key keeps behind it.
   hold(bookKey, () => catalog.open(bags));
@@ -107,7 +101,7 @@ export function ui(viewer, recount) {
     line,
     title,
     el('div.bar.row', form, play, centre, bare),
-    el('div.tools.row', marks, layers, view, time, about),
+    el('div.tools.row', layers, view, time),
   );
   const dock = el('aside#dock', { ariaLabel: 'Pattern controls' }, toolbar, notice, sheet);
   const pause = el('button#pause.floating', () => icon(state.paused ? 'play' : 'pause'), {

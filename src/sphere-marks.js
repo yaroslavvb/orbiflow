@@ -3,7 +3,7 @@
 // Never normalise the two columns independently: on the orthographic globe the
 // radial direction shrinks by z, the circumferential one keeps its whole length.
 import { markAngleSphere } from './sphere-chart.js';
-import { marked, markRadius, markLocalRadius, markShape, MARK_UNIT, MARK_FADE } from './marks.js';
+import { marked, isRingOrder, markRadius, markLocalRadius, markShape, MARK_UNIT, MARK_FADE } from './marks.js';
 import { LAMBERT_ID } from './chart-ids.js';
 
 export const globeMarkRadius = R => markRadius(R * 0.72, MARK_UNIT);
@@ -70,4 +70,12 @@ export function appendSphereMark(path, n, x, y, r, axes) {
     else path.moveTo(px, py);
   }
   path.closePath();
+}
+/** The same mark as convex pieces, each a row of points: one, or of a ring twelve. */
+export function sphereMarkPieces(n, x, y, r, axes) {
+  const all = [], point = (px, py) => all.push([px, py]);
+  appendSphereMark({ moveTo: point, lineTo: point, closePath() {} }, n, x, y, r, axes);
+  if (!isRingOrder(n)) return [all];
+  // (markShape: 24 points outside, and as many inside the other way round)
+  return Array.from({ length: 12 }, (_, i) => [2 * i, (2 * i + 2) % 24].flatMap((k, j) => (j ? [all[k], all[47 - k]] : [all[47 - k], all[k]])));
 }

@@ -50,6 +50,9 @@ test('a camera and an assignment go round through the same link, and a usual val
   // What is out of range is not taken.
   const { rate, shutter, zoom, pan, pose } = decode('#k=o&rate=99&shutter=101&z=1e9&pan=1_x&camera=1_2');
   assert.deepEqual([rate, shutter, zoom, pan, pose], [16, 100, undefined, undefined, undefined]);
+  // Nor is a place on a ball that the full app has turned, however deep it lies.
+  const turned = decode('#k=442&chart=riemann&ball=0.983_0_-0.1526_0.1017&z=300&pan=-106.5_74.4');
+  assert.deepEqual([turned.zoom, turned.pan], [undefined, undefined]);
   const patched = update(load(''), { rate: -99, shutter: 101 });
   assert.deepEqual([patched.rate, patched.shutter], [-16, 100]);
 });

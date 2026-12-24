@@ -29,6 +29,7 @@ export function triangular(G, corners, orders, mirrored) {
       ? [G.mirror(a, b), G.mirror(a, c), G.mirror(b, c)]
       : corners.map((p, i) => G.rotate(p, TAU / orders[i])),
     features: corners.map((p, i) => mark(mirrored ? 'corner' : 'cone', p, orders[i])),
+    tile: [corners, orders],
   };
 }
 

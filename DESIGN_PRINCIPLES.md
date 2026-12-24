@@ -255,7 +255,7 @@ nothing (principle 1).
 |---|---|---|
 | surface | 153 pre-coded; the catalogue; by kind: hyperbolic, flat (wallpaper, frieze, rosette), spherical (centrosymmetric, non-centrosymmetric); with cusps, mirrors, handles, cross-caps | `precoded()` in `tools/jets-list.mjs`; `FAMOUS.entries` in `src/famous-data.js`; on the page `orbiflow.famous.tree().entries` |
 | print | the ids in `PRINTS`; 8 of them listed on an ordinary surface (the print named Ripples has the id `waves`) | `PRINTS` in `src/print-kinds.js`, one row a print; on the page `orbiflow.state().prints` and `.listed` |
-| chart | `disc`, `uhp`, `klein`; `globe`, `stereo`, `peirce`, `mercator`, `projdisc` (centrosymmetric S), `lambert` (non-centrosymmetric S), `lee` (the view's card alone); `plane`, `proj`, `riemann`, `ring` | `CHARTS` in `src/chart.js`, `SPHERE_CENTRO_CHARTS` / `SPHERE_NONCENTRO_CHARTS` / `SPHERE_CHARTS` (`sphereSubtype`, `sphereChartsFor`) in `src/sphere-chart.js`, `EUCLID_*_CHARTS` (`euclidSubtype`, `euclidChartsFor`) in `src/euclid-chart.js` |
+| chart | `disc`, `uhp`, `klein`; `globe`, `stereo`, `peirce`, `mercator`, `projdisc` (centrosymmetric S), `lambert` (non-centrosymmetric S), `lee` (the last two in the view's card alone); `plane`, `proj`, `riemann`, `ring` | `CHARTS` in `src/chart.js`, `SPHERE_CENTRO_CHARTS` / `SPHERE_NONCENTRO_CHARTS` / `SPHERE_CHARTS` (`sphereSubtype`, `sphereChartsFor`) in `src/sphere-chart.js`, `EUCLID_*_CHARTS` (`euclidSubtype`, `euclidChartsFor`) in `src/euclid-chart.js` |
 | pane, sheet | Pattern, Surface, Zip it up, Unfold; the catalogue, the ⓘ cards, Time + Color, the view selector | `src/pattern-gestures.js`, `gl3.js`, `zipview.js`, `unfoldview.js`; `famous.js`, `about.js`, `tc-ui.js`, `page-views.js` |
 | pointer | mouse, wheel, a trackpad's two fingers (Safari sends its own events), one finger, two fingers, the Pencil, keys | no list: each pane reads `pointerType` for itself (principle 2) |
 | motion | drag, fling, pinch, turn, zoom, a Length or a Twist, Play, a generator's click, a switch of print, chart or surface | no list |
@@ -498,7 +498,8 @@ black first view of `o` (7 Dec 09:39, principle 4).
   `sightChanged` in `src/play-controller.js`). Its key stays pressed and the address keeps `play=1`. What stops it:
   its key, Space, a cut's target, the scissors. The way home does not, by any hand, since 17 Dec (`wayHome` in
   `src/page-places.js`: Reload's press and its list, the keys 0 and Home, a double click on the picture; see "Settled by a
-  later note"). A new pane or sheet that hides the
+  later note"). Where a path was chosen in Play's card since it opened, its key and Space put the card away first, and
+  Play goes on (his note of Wed 23 Dec 2026, 10:54; `press` in `src/page-pops.js`). A new pane or sheet that hides the
   pattern calls `playCtrl.sightChanged()` and gets a row in the sweep of twelve ways (`tools/check.mjs`, "his notes
   on Play").
 - Not built: a table of state (key, owner, default, in the address or not, what may change it), and a test that
@@ -655,6 +656,9 @@ of the 19; the rest are his choices of where a thing goes).
   sizes of their own (`QUEUE.md`, item 4).
 - A view's name has a capital for its first letter and for a person's name, and no other
   (`test/views-note.test.js`, 12 Dec).
+- A kind of generator has one word wherever one is named or told of: `KIND_WORDS` in `src/gen-names.js`, and the same
+  in Mini (his note of 23 Dec, 11:01: *"I have slide and I have translation, but I think they're both translations"*;
+  `test/gen-names.test.js` reads every row of Time + Color, `test/play-way-dial.test.js` every line of Play's list).
 - Not built: a check that walks every pane and sheet in every state (a cut open, Unfold open, each picker open)
   at his sizes (that table) and fails on a visible sentence outside the ⓘ cards, on a target under 44 px, on a
   control out of sight, and on a control that moved when the pane changed.
@@ -882,7 +886,9 @@ stands and say so.
   (b) **more views in the card than in the short list**: the half-plane (off the list at his word of 17 Dec; a link
   still opens it), and what waits on unlanded branches, paused at his word of 13 Dec (the Drum, Klein's prints). Of the
   ball's two maps that waited there, Mercator's strip is in the short list since Tue 22 Dec 2026 (he asked for it by its
-  name three times) and Lee's triangle is in the card alone: his to say if he wants either elsewhere;
+  name three times) and Lee's triangle is in the card alone: his to say if he wants either elsewhere. The equal-area disc
+  of a ball went from the short list to the card at his word of Wed 23 Dec 2026, 17:31 (*"on a single click it will not
+  show, but on a long press it will show"*);
   (c) **a view's own settings**: which line a band lies along, the far side of a ball seen through it, how a globe is
   tilted, how wide a ring is;
   (d) **keeping a view**: a name for it, a list of kept ones, a link to copy.
@@ -914,12 +920,12 @@ stands and say so.
   laptop's size, and the haze grows as the square root of the zoom: two and a half times as wide at 50, three and a
   half at 100, where it fills most of the picture. Away from that point, and on a round surface, a zoom past 8
   shows a part of one copy and the ink's own grain. So with its end taken off, the zoom there would not go on showing
-  more, as the disc's does. Does he want the end taken off all the same, so that no wheel ever stops, or is it
-  something else that the zoom into that point should show? Kept as it stands (8) on the flat and the round surfaces
-  until he says; `REQUESTS.md`, the entry of that note.
-- **Generators on a spinning globe.** 11 Dec 15:55, n-1211-155507, ∗432 on the iPad. Does “turn off” mean
-  the marks vanished, or should they hide during fast turns? Asked 15 Dec. Record draw and exposure counts
-  while waiting. No change to the globe's behavior pending his word.
+  more, as the disc's does. **He has answered since**, Mon 21 Dec, 12:50: *"The infinite zoom should be point-dependent, so on
+  the Riemann sphere I should be able to keep zooming in infinitely. But on a flat wallpaper group, it doesn't make sense
+  to zoom beyond a certain point, so establish reasonable limits."* Built on 24 Dec as far as 1,000 times: the end is where a
+  piece of the surface under the pointer is as high as the picture, and 8 where that is sooner (`QUEUE.md`, item 39; what
+  infinity itself is to show stands below). The round surfaces keep their 8, and a flat one's projective disc, whose rim
+  is infinity too, but presses every piece there into a needle.
 - **The wheel.** 7 Dec 10:14: *"the mouse … should zoom in and out."* 7 Dec 21:28: it sometimes zooms and
   sometimes turns. 9 Dec 11:32: *"the mouse wheel should only do the turn."*
 - **Play across surfaces.** 4 Dec 18:04 says *"maybe even"* a switch of surface should leave Play on.
@@ -1110,6 +1116,11 @@ stands and say so.
 
 Settled by a later note, and kept here because the earlier one is still in the record:
 
+- Generators on a ball that spins: 11 Dec 15:55, n-1211-155507, of ∗432: *"When I'm spinning, sometimes we feel the
+  generators turn off."* Asked on 15 Dec whether they had vanished or were to hide in a fast turn. 23 Dec 12:51,
+  n-1223-125114, of ∗332 in the Clocks: *"when I'm rotating star 332 with the generators turned on, the generators
+  disappear while I'm turning and then reappear. This shouldn't happen."* They stay through every turn, and go through
+  one shutter with the print under them (principle 3).
 - Orbiflow Mini, where its picture stands: 23 Dec 09:26, *"match the interface … to the full version"*, which left the
   picture itself open; 23 Dec about 18:00: *"Minia should center in the same way as the full app."* A round picture
   stands in the middle of the room beside the toolbar, and one without an end has the whole window.
@@ -1168,7 +1179,7 @@ Settled by a later note, and kept here because the earlier one is still in the r
 - **A surface that opens with the scissors on: answered.** Asked whether it should wear its print too; *"answer is yes for all"* (typed, Wed 23 Dec 2026). `××`, `2∗22`, `∗2222` and the others wear it since that day, with their names and with their ends to tap. With no print chosen it is the Pebbles, the print of the scissors by his earlier word. The figure is bare while there is a cut to see on it: two ends chosen, the pieces on their way, and cut another way than it opens.
 - **Is Plain kept for the next surface: answered**, by the same yes. It goes on as a print does, until another is chosen or the Pattern is put in front.
 - **The zoom after a right click on a mark.** The mark comes to the middle at a zoom of 1, as its row in the lists and Reload do. From a picture at 60 times that leaves the zoom. Stay, or go? And should another view, under 16 times too, open on what stood in the middle of the picture (fs-40 of [the faults found](docs/reports/fixes-that-wait/found-while-simplifying.md))?
-- **Where Lee's triangle is offered.** Mercator's strip is in the short list of a ball's views, Lee's triangle on the view's card alone.
+- **Where Lee's triangle is offered.** Mercator's strip is in the short list of a ball's views, Lee's triangle on the view's card alone, as the equal-area disc is by his word of Wed 23 Dec 2026, 17:31.
 
 ## How this was counted
 

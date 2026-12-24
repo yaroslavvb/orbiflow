@@ -19,11 +19,14 @@ section('the same two notes, in motion ("I just zoomed in on Riemann sphere"; "z
       const LIN = Float64Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }), W = 640, H = 640, N = 64, out = [], R0 = 0.47 * W;
       const turn = ([x, y, z], a) => { const c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [c + x * x * t, x * y * t - z * s, x * z * t + y * s, y * x * t + z * s, c + y * y * t, y * z * t - x * s, z * x * t - y * s, z * y * t + x * s, c + z * z * t]; };
       const mul = (A, M) => { const o = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[3 * i + j] = A[3 * i] * M[j] + A[3 * i + 1] * M[3 + j] + A[3 * i + 2] * M[6 + j]; return o; };
-      for (const c of [{ k: 'k=*2222', z: 1, off: 0.4, far: 4 }, { k: 'k=*2222', z: 1, off: 0.4, far: 10 }, { k: 'k=*2222', z: 1, off: 0.4, far: 16 }, { k: 'k=*2222', z: 3, off: 2.2, far: 24 }, { k: 'k=632', z: 1, off: 1.4, far: 30 }, { k: 'k=*2222', z: 1, off: 0.4, ratio: 1.04 }, { k: 'k=*2222', z: 1, off: 0.4, ratio: 0.97 }]) {
+      for (const c of [{ k: 'k=*2222', z: 1, off: 0.4, far: 4 }, { k: 'k=*2222', z: 1, off: 0.4, far: 10 }, { k: 'k=*2222', z: 1, off: 0.4, far: 16 }, { k: 'k=*2222', z: 3, off: 2.2, far: 24 }, { k: 'k=632', z: 1, off: 1.4, far: 30 }, { k: 'k=*2222', z: 1, off: 0.4, ratio: 1.04 }, { k: 'k=*2222', z: 1, off: 0.4, ratio: 0.97 },
+        // (n-1218-100234: a thousand times in the ball's own middle is far outside the picture, and a hand zooms and turns it about the place `pin`, near infinity)
+        { k: 'k=*2222', z: 60, off: 0.4, ratio: 1.03, pin: [360, 183] }, { k: 'k=*2222', z: 600, off: 0.4, ratio: 0.97, pin: [332, 196] }, { k: 'k=632', z: 60, off: 0.4, twist: 0.03, pin: [360, 183] }]) {
         const m = MO.decode(c.k), b = FD.baseFluidDomain(m), set = CL.buildClocks(TK.tcGroup(b), null, { e1: b.e1, e2: b.e2, inv: b.inv, frieze: false, stripHalf: 0 }, false), V = Array.from(m.st.view), kinds = Array.from({ length: set.N }, () => ({ ink: [1, 0.55, 0.2], ph: 0.5 })), P = BALL.createBallPainter(document.getElementById('under'));
         // (the picture u steps back from now: the hand goes `far` px a step over the ball, or the zoom by a ratio)
-        const at = (u) => ({ z: c.z * Math.pow(c.ratio || 1, -u), R: mul(turn([0.6, 0.8, 0], c.ratio ? 0 : (-u * c.far) / (R0 * c.z)), turn([1, 0, 0], Math.PI - c.off)) });
-        const draw = (p, shutter, t) => P.draw({ set, W, H, dpr: 2, G: EC.euclidChartGeom('riemann', W, H, { subtype: 'wallpaper', zoom: p.z, riemannView: p.R }), V, kinds, still: true, dark: true, ground: [19, 19, 23], shutter, at: t });
+        const [px, py] = c.pin ? [c.pin[0] - W / 2, c.pin[1] - H / 2] : [0, 0], axis = c.pin ? [px / R0, -py / R0, Math.sqrt(1 - (px * px + py * py) / (R0 * R0))] : [0.6, 0.8, 0];
+        const at = (u) => ({ z: c.z * Math.pow(c.ratio || 1, -u), R: mul(turn(axis, c.twist ? -u * c.twist : c.ratio ? 0 : (-u * c.far) / (R0 * c.z)), turn([1, 0, 0], Math.PI - c.off)) });
+        const draw = (p, shutter, t) => P.draw({ set, W, H, dpr: 2, G: EC.euclidChartGeom('riemann', W, H, { subtype: 'wallpaper', zoom: p.z, riemannView: p.R, panX: px * (1 - p.z), panY: py * (1 - p.z) }), V, kinds, still: true, dark: true, ground: [19, 19, 23], shutter, at: t });
         const read = () => { const g = document.querySelector('.clocks-ball').getContext('webgl2'), d = new Uint8Array(16 * W * H), o = new Float32Array(12 * W * H); g.readPixels(0, 0, 2 * W, 2 * H, g.RGBA, g.UNSIGNED_BYTE, d); for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { o[j] = LIN[d[i]]; o[j + 1] = LIN[d[i + 1]]; o[j + 2] = LIN[d[i + 2]]; } return o; };
         for (let i = 0; i < 500 && !P.prepare(); i++) await new Promise((f) => setTimeout(f, 10));     // (its programs are made between the pictures)
         if (!draw(at(2), 2, 0)) return [{ why: 'no picture' }];
@@ -32,7 +35,7 @@ section('the same two notes, in motion ("I just zoomed in on Riemann sphere"; "z
         for (let i = 0; i < N; i++) { const u = ((i + 0.5) / N) * (1 + soft), w = soft > 0 ? Math.max(0, Math.min(1, u / soft, (1 + soft - u) / soft)) : 1, l = (P.forget(), draw(at(u), 0, 1000 + i), read()); all += w; for (let j = 0; j < sum.length; j++) sum[j] += w * l[j]; }
         P.forget(); draw(at(0), 0, 5000); const sharp = read(); let a = 0, t = 0, d = 0, e = 0;
         for (let j = 0; j < sum.length; j++) { const want = sum[j] / all; a += got[j]; t += want; d += (got[j] - want) ** 2; e += (sharp[j] - want) ** 2; }
-        out.push({ name: `${c.k.slice(2)} at ${c.z}, ${c.far ? c.far + ' px a step' : 'zoomed by ' + c.ratio}`, n, scale, soft, light: a / t - 1, off: Math.sqrt(d / sum.length), sharp: Math.sqrt(e / sum.length) });
+        out.push({ name: `${c.k.slice(2)} at ${c.z}, ${c.far ? c.far + ' px a step' : c.twist ? 'turned by ' + c.twist : 'zoomed by ' + c.ratio}${c.pin ? ' about ' + c.pin : ''}`, n, scale, soft, light: a / t - 1, off: Math.sqrt(d / sum.length), sharp: Math.sqrt(e / sum.length) });
         P.hide(); document.querySelectorAll('.clocks-ball').forEach((el) => el.remove());
       }
       return out;
@@ -40,7 +43,7 @@ section('the same two notes, in motion ("I just zoomed in on Riemann sphere"; "z
     await ctx.close();
     const line = (r) => r.why || `${r.name}, ${r.n} moment${r.n > 1 ? 's' : ''}${r.scale < 1 ? `, ${r.scale.toFixed(2)} of the size` : ''}: ${(100 * r.light).toFixed(1)}% of its light, ${pct(r.off)} apart (the sharp picture ${pct(r.sharp)})`;
     const bad = rows.filter((r) => !(Math.abs(r.light) < 0.025 && r.off < 0.018 && r.off < 0.3 * r.sharp && r.n <= 7));
-    ok(bad.length === 0 && rows.length === 7 && rows.some((r) => r.soft > 0.9) && rows.some((r) => r.soft === 0), 'turned by 4 to 30 px a step and zoomed by 3 and 4 in a hundred, the picture is the mean of 64 sharp ones along its way, as light: to 2.5% of its light, and to 1.8% of white by pixels, in seven moments at most', (bad.length ? bad : rows).map(line).join('; '));
+    ok(bad.length === 0 && rows.length === 10 && rows.some((r) => r.soft > 0.9) && rows.some((r) => r.soft === 0), 'turned by 4 to 30 px a step and zoomed by 3 and 4 in a hundred, and 60 and 600 times in about a place far from its middle, the picture is the mean of 64 sharp ones along its way, as light: to 2.5% of its light, and to 1.8% of white by pixels, in seven moments at most', (bad.length ? bad : rows).map(line).join('; '));
   }
 
   // -- zoomed by hundredths, and by three at a time; the hand that stops; a leap

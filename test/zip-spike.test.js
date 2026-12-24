@@ -10,7 +10,9 @@ import { spikeOf } from '../src/figure-sizes.js';
 import { patchOf } from '../src/zipword.js';
 import { parseSignature, makeModel, featuresOf } from '../src/model.js';
 import { Scene } from '../src/vendor/zipper/geo/scene.js';
-import { ballOf, slots } from '../src/vendor/zipper/zipper/view.js';
+import { ballOf, ballLook, slots } from '../src/vendor/zipper/zipper/view.js';
+import { cornerOf } from '../src/vendor/zipper/zipper/lie.js';
+import { stepsOf } from '../src/zipview.js';
 
 const patchFor = (sig) => patchOf(featuresOf(makeModel(parseSignature(sig))));
 const len = (v) => Math.hypot(v[0], v[1], v[2]);
@@ -141,9 +143,27 @@ test('between two directions the way is along the great circle', () => {
 test('the zip view draws every zipped cone point as a spike: in the tidy picture, in the steps after, and as it is zipped', () => {
   const src = fs.readFileSync(new URL('../src/zipview.js', import.meta.url), 'utf8');
   assert.match(src, /const spikes = cones\.map\(\(cn\) => spikeOn\(built\.scene, cn\)\)/, 'the tidy picture');
-  assert.match(src, /prev: prev\.map\(\(cn\) => \(\{ cn, spike: spikeOn\(sc, cn\) \}\)\)/, 'the points zipped before, in a step\'s phases');
-  assert.match(src, /const spike = spikeOn\(sc, cn, dir, \(\) => smooth\(/, 'the point a step zips, rising');
+  assert.match(src, /prev: ph\.over \? landed\.map\(.*\) : prev\.map\(\(cn\) => \(\{ cn, spike: spikeOn\(sc, cn\) \}\)\),/, 'the points zipped before, in a step\'s phases, or all of them on the way over to the next picture: each once');
+  assert.match(src, /own: own && .* \{ cn: own, spike: spikeOn\(sc, own, \(\) => corner, \(\) => smooth\(/, 'the point a step zips, rising where its edges meet');
   assert.match(src, /p: spike\.beyond\(\)/, 'its mark stands beyond the tip');
-  assert.match(src, /withRoom\(built\.frame, looks\)/, 'the frame has room for the spikes');
+  assert.match(src, /all = stepsOf\(patch\); eye = ballFrame\(\);/, 'the frame has room for the spikes, and is the same for every picture of the ball');
   assert.ok(!/coneMarksFor/.test(src + fs.readFileSync(new URL('../src/zipview-hand.js', import.meta.url), 'utf8')), 'no flat mark on the ball is left');
+});
+
+// His note of Wed 23 Dec 2026, 17:40 (n-1223-174055): "I want to get rid of the strong jumps I see when I go between shapes." A spike dashed
+// over the ball from where its edges met to its place in the last half second of the zip, a tenth of the ball's radius a picture.
+test('the edges of a cone point meet on the way to the place where its spike is to stand, which goes straight out there from them', () => {
+  let points = 0;
+  for (const sig of ['732', '2222', '333', '23i', '3*3', 'o33', '22x', '222222', '5.']) {
+    const patch = patchFor(sig), { psi } = coneRing(patch);
+    for (const s of stepsOf(patch).steps) {
+      const z = patch.zips.get(s.id), L = ballOf(slots(1).list[0], 20, ballLook(s.looks0[0], s.before.comps[0])), { site } = L.sites[0];
+      if (z.kind !== 'cone' && z.kind !== 'cusp') { assert.equal(s.stand, null); continue; }
+      const meet = cornerOf(s, L).n, place = coneDir(site, psi, z.index, z.of), angle = (a, b) => Math.acos(Math.min(1, dot(a, b)));
+      near(angle(site.n, meet) + angle(meet, place), psi, 1e-6, `${sig}, point ${z.id}: they meet between the rim's middle and its place`);
+      assert.ok(angle(site.n, meet) > 0.2 && angle(site.n, meet) < 0.45, `${sig}, point ${z.id}: at the rim of the hole that the pair has`);
+      points++;
+    }
+  }
+  assert.ok(points >= 24, `${points} points`);
 });

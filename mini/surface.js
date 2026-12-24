@@ -11,6 +11,7 @@ import { placesOf } from './surface/places.js';
 import { presentation } from './surface/presentation.js';
 import { shaderOf } from './surface/shader.js';
 import { parseSignature } from './surface/signature.js';
+import { mirrored } from './surface/tiles.js';
 import { sphere } from './surface/sphere.js';
 import { wallpaper } from './surface/wallpaper.js';
 
@@ -38,6 +39,7 @@ export function surface(text) {
     kind,
     sig,
     cost,
+    tiles: rest.tiles ?? mirrored(cell.G, ...rest.tile),
     inradius: Math.min(...distances), // to the nearest wall
     radius: total(distances) / distances.length, // to the walls, on average
     reach: Math.max(0, ...corners), // to the farthest corner that is not at infinity
