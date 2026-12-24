@@ -259,11 +259,10 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   // nothing paints it, so the small pane has the figure and its cuffs. His note of Tue 22 Dec 2026)
   // (a drawing keeps its print under the scissors: his note of Sat 19 Dec 2026, 15:17. The page's own figure is what they cut: it comes apart there, with its names and its
   // points to tap, and so stands bare)
-  // (and on a surface that opens with the scissors on the figure keeps it as well, till there is something of a cut to show on it: the loop about two chosen
-  // ends, or the figure on its way apart or together. His yes of Wed 23 Dec 2026)
   // (since his note of that night, 23:06, every closed shape that can be cut as it stands is: it comes apart along its cuts, in its print, with its names and its points to tap, and with
-  // the loop on it. What is left to the bare figure are the shapes that cannot: page-body.js)
-  const figureKeeps = () => page.choice.sel.length < 2 && !page.figure.phases.length && wornUnderScissors(page.view.m);
+  // the loop on it. What is left are the shapes that nobody can cut, 532 and 23∞ and ×: they keep their print as well, his yes of the same day, with two points chosen too. Till Thu 24 Dec 2026 they
+  // went bare at the second tap)
+  const figureKeeps = () => !page.figure.phases.length && wornUnderScissors(page.view.m);
   const keepPrintOnDec = () => page.layout.decomposing && !!printedShape(page.view.m) && (parts.body.has() || (page.layout.mainTab === 'surface' && !print.unpainted && (!isPainted(printedShape(page.view.m)) || figureKeeps())));
   return createSurfaceViews({
     key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark, asCut: parts.body.pose,
