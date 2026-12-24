@@ -27535,6 +27535,19 @@ By principle:
 
 **Waiting for his look** · the app Orbiflow Mini on the M4 iPad: two fingers on the glass, two on the trackpad, a flick, and Play at ×4 beside the full app.
 
+**His verdict** · Thu 24 Dec 2026, 13:11:39, typed: gone. *"Feels right"* In the minute before he had pinched, turned and dragged `o∗23` in the Jets (episode 41363, which does not tell the glass from the trackpad). By then the app was build `cfecafa1`, on the iPad since 12:40. Its hand, blur and timing are the code of `e39ef26e`, and the twenty gestures come out the same in both. Its Jets are newer (Hub #562), and nobody has recorded the iPad's screen with them.
+
+**What the app itself counted** in his hands:
+
+| Build | What went on | Pictures | Of them moving | Lost | In a thousand |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `3f437be5` | one finger, or Play | 16,946 | 13,584 | 72 | 4.2 |
+| `e39ef26e` | one finger, or Play | 24,298 | 10,082 | 80 | 3.3 |
+| `e39ef26e` | another surface was chosen | 8,373 | 603 | 55 | 6.6 |
+| `cfecafa1` | the minute with a pinch, a turn and a drag | 7,200 | 386 | 1 | 0.1 |
+
+`3f437be5` counted by another rule than the builds after it, so its row cannot be held against theirs, and no count of the app sees all that the screen misses. 30 of the 80 were lost in five seconds on `o∗23`, just after he had brought the app back to the front (episode 41123, 18 of them held up by the graphics chip). An hour and a half later the same surface lost one in 44 seconds. Nobody has looked into that stretch.
+
 ## Wed 23 Dec 2026, about 23:15, typed · Orbiflow Mini: is its time reversal the right algorithm, and what Tenet can give it · Hub #562
 
 *"Double-check that orbiflow mini time-reversal uses correct algorithm. I like the quality of fluid navier stokes. See if there is a way to increase the fidelity or quality, or rendering speed of the current orbiflow mini implementation using the lessons of these."*
