@@ -1,7 +1,8 @@
 // The copy of a place that is nearest the middle of the picture (place-target.js, copyNear). A press on Reload, a hover on
 // Reload's or Play's list and the start of Play wait for it, so the tiles are walked no farther than the answer needs: until
 // Wed 23 Dec 2026 Reload walked 52,000 of them on ∗642, and his phone lost pictures at 12 of 21 such presses. Held here for
-// every surface the page has a name for: how many tiles a press walks, and that it finds what the whole walk found.
+// every surface the page has a name for: how many tiles a press walks, and that it finds what the whole walk found; and that
+// a press has the page draw once.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -53,21 +54,23 @@ const playOf = (m) => createPlayController({
   looseWeave: () => ({ classes: [], lmin: 0 }), isRosette: () => false, isFrieze: () => false, orderAt: (f) => (Number.isFinite(m.st.orders[f]) ? m.st.orders[f] : 0),
 });
 
-// (the page's own way home, page-places.js, over the model m; whatever else of the page it speaks to does nothing)
+// (the page's own way home, page-places.js, over the model m; whatever else of the page it speaks to does nothing. told: what
+// it has the page draw and write, in order; on: Play goes)
 const nobody = new Proxy(function () {}, { get: () => nobody, apply: () => nobody });
 globalThis.requestAnimationFrame ??= () => 0;
-function wayHomeOf(m, play) {
+function wayHomeOf(m, play, { told = [], on = false } = {}) {
   const page = { view: { m, chartKind: 'disc', gone: I3 }, pane: {}, hand: {}, choice: { centreAt: null }, layout: {} }, path = { dir: null };
   let made = null;
   const places = createPagePlaces({
     page, dom: { $: () => null }, ask: { hasPattern: () => true, onBand: () => false, activeEuclidChart: () => 'plane' },
     parts: {
-      disc: nobody, fluid: nobody, meters: nobody, loop: nobody, charts: nobody, cuts: nobody, words: nobody, url: nobody,
-      pane: { pane: null, paneBuild() {}, panePush() {}, settleAll: () => settle(m) },
+      disc: nobody, fluid: nobody, meters: nobody, loop: nobody, charts: nobody, cuts: nobody, words: nobody,
+      url: { address: () => told.push('address'), touch() {} },
+      pane: { pane: null, paneBuild: () => told.push(m.st.view.slice()), panePush() {}, settleAll: () => settle(m) },
       aim: { uhpAngleFor: () => 0, aim: {}, aimNow() {}, aimedDisc: () => false },
       camera: { standAnew() {}, moveStep: ({ S }) => { made = S; shift(m, S); return true; } },
       timeColor: { tcCardBase: () => null },
-      play: { ...play, asked: () => null, stopPlay() {}, clearPlay() {}, getPath: () => path },
+      play: { ...play, asked: () => (on ? {} : null), takeUp: () => on, stopPlay() {}, clearPlay() {}, getPath: () => path },
     },
   });
   /** Reload is pressed, with that place kept or that way chosen: the motion it makes from home; null: home itself. */
@@ -96,6 +99,17 @@ test('a press on Reload walks few tiles, whatever place or generator it goes to,
   }
   assert.ok(presses > 1000, `${presses} presses`);
   assert.ok(most[0] <= FEW, `the most: ${most[0]} tiles, ${most[1]}`);
+});
+
+test('a press on Reload draws the picture once, where it ends, and the address is written once: by Play, where Play goes on', () => {
+  for (const sig of ['3333', '*642', '246', 'ooo']) for (const on of [false, true]) {
+    const m = makeModel(parseSignature(sig)), play = playOf(m), told = [], press = wayHomeOf(m, play, { told, on });
+    for (const what of [{ place: namedPlaces(m).at(-1).id }, { way: play.pathWays()[0].id }, {}]) {
+      recentre(m); drag(m, 0.7, 0.9); told.length = 0;
+      press(what);
+      assert.deepEqual(told, on ? [m.st.view] : [m.st.view, 'address'], `${sig} ${JSON.stringify(what)}${on ? ', Play on' : ''}`);
+    }
+  }
 });
 
 test('the generator of a way of Play is looked for no farther than it stands', () => {
