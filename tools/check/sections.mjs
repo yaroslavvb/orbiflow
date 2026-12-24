@@ -331,5 +331,6 @@ export const FILES = [
   'sphere3d/in-webkit-the-figure-takes-the-jets-as-bytes-a-picture-late.mjs',
   'unfold/one-picture-of-the-sheet-is-one-drawing-of-it.mjs',
   'fluid/a-stroke-across-the-band-keeps-its-blur.mjs',
+  'ui/a-letter-typed-does-not-wait-for-the-figure.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

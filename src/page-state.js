@@ -72,7 +72,7 @@ export function createPageState() {
       cornerUnder: null,
       cut: 'own',                           // the Pants' cut: the surface's own, or one of its ready-made cuts by name (pants-cuts.js)
       scrollFrame: null,                    // where the copies of Scrolls, Clocks and Draw stand after a cut moved (scroll-frame.js); null: where the surface puts them
-      torusMode: '',                        // the Surface wears it: 'paint', 'tiled' while it is unfolded, or 'plane' with nothing on it; '' when it does not
+      torusMode: '',                        // the Surface wears it: 'paint', 'tiled' while it is unfolded, 'plane' with nothing on it, or 'coming' while the figure is being made; '' when it does not
       unpainted: false,                     // he took it off the Surface (Plain): a coating only, the pattern keeps its print
       /** What the Surface shows, by the names of the list of prints: 'plane', the print's own, or '' for its figure. */
       get surfacePrint() { return this.torusMode === 'plane' ? 'plane' : this.torusMode && this.kind; },

@@ -218,6 +218,8 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   let restP = null, pass1P = null, pass2P = null, zoomPatchP = null;
   let chartRestP = null, chartBlurP = null;
   let chartWarmed = false;
+  // (one pixel of a warm-up went onto the canvas itself: the browser keeps nothing of the picture that stood on it)
+  let wiped = false;
   let shadersReady = !asyncCompile;
   let disposed = false;
   let compileJob = null;
@@ -381,7 +383,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     try {
       [chartRestP, chartBlurP] = compileProgramBatch(gl, CHART_SPECS);
       if (!chartWarmed && cubeTex) {
-        chartWarmed = true;
+        chartWarmed = wiped = true;
         gl.enable(gl.SCISSOR_TEST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, wPx, hPx);
@@ -426,6 +428,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       [sheetRestP, sheetBlurP] = compileProgramBatch(gl, SHEET_SPECS);
       if (cubeTex) {
         // (one pixel of a moving frame, so that the first drag finds its program ready)
+        wiped = true;
         gl.enable(gl.SCISSOR_TEST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, wPx, hPx);
@@ -772,8 +775,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   function submitPass2(cubeTex, wPx, hPx, useMesh, meshR, vMat, sRot, tRot, taps, cx, cyUp, Rpx, W, H, dpr, dark, hiTintLin, rimColLin, invSpan, boxX = 0, boxY = 0, invHalf = 0, w2 = null) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, wPx, hPx);
-    if (!warmed) gl.scissor(0, 0, 1, 1);
-    else { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+    if (!warmed) { gl.scissor(0, 0, 1, 1); wiped = true; } else { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
     gl.useProgram(pass2P.prog);
     bindZoomUniforms(pass2P.u);
     gl.uniform1i(pass2P.u.uMeshMode, useMesh);
@@ -1689,8 +1691,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     return true;
   }
 
-  function warmPipelines({ W = 1280, H = 900, dpr = 2, cx = 0, cy = 0, Rpx = 0, lowTier = false, isPhone = false, onBall = false } = {}) {
+  /** All of the above, made while the page rests. `onWiped`: draws what stood on the canvas again, in the same task, so that nobody sees it empty. */
+  function warmPipelines({ W = 1280, H = 900, dpr = 2, cx = 0, cy = 0, Rpx = 0, lowTier = false, isPhone = false, onBall = false, onWiped = null } = {}) {
     if (!shadersReady || disposed || !restP) return false;
+    wiped = false;
     const wPx = Math.max(2, Math.round(W * dpr));
     const hPx = Math.max(2, Math.round(H * dpr));
     const r = Rpx > 0 ? Rpx : 0.47 * Math.min(W, H);
@@ -1708,6 +1712,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
     gl.bindTexture(gl.TEXTURE_2D, null);
+    if (wiped && onWiped) onWiped();
     return true;
   }
 

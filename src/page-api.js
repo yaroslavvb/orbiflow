@@ -360,7 +360,7 @@ const stateApi = ({
       full: isFull(),
       open: openCard ? Number(openCard.dataset.cut) : page.choice.openCut,
       dark: isDark(),
-      settling: isShown2() && !isFluidBare() && disc.namesPending(),
+      settling: print.torusMode === 'coming' || (isShown2() && !isFluidBare() && disc.namesPending()),
       theta: print.theta.slice(),
       canCut: !$('cut').disabled,
     };

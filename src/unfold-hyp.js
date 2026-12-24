@@ -175,7 +175,7 @@ export const canUnfoldHyp = (key) => typeof key === 'string' && ((key.charCodeAt
 
 // ---- the scene -------------------------------------------------------------------------------------------------------
 export function buildUnfoldHyp(key, { chart = 'disc', bare = false } = {}) {
-  if (canUnfoldSph(key)) return buildUnfoldSph(key);
+  if (canUnfoldSph(key)) return buildUnfoldSph(key, { bare });
   if (canUnfoldOpen(key)) return buildUnfoldOpen(key);
   const viewChart = normChart(chart);
   const hypChart = viewChart === 'klein' ? 'klein' : 'disc';
@@ -187,9 +187,9 @@ export function buildUnfoldHyp(key, { chart = 'disc', bare = false } = {}) {
     if (isAltHypChart(viewChart)) sc.hyp.chartParam = chartParamFor(viewChart);
     return initHypScene(sc, mapUnfoldHyp);
   };
-  if (canUnfoldHandle(key)) return finish(buildUnfoldHandle(key, { chart: hypChart, bakePrint: !bare, fine: bare ? 2.5 : 1 }));
-  if (canUnfoldCrosscapMix(key)) return finish(buildUnfoldCrosscapMix(key, { chart: hypChart }));
-  if (canUnfoldCrosscapHyp(key)) return finish(buildUnfoldCrosscapHyp(key), 'disc');
+  if (canUnfoldHandle(key)) return finish(buildUnfoldHandle(key, { chart: hypChart, bare, fine: bare ? 2.5 : 1 }));
+  if (canUnfoldCrosscapMix(key)) return finish(buildUnfoldCrosscapMix(key, { chart: hypChart, bare }));
+  if (canUnfoldCrosscapHyp(key)) return finish(buildUnfoldCrosscapHyp(key, { bare }), 'disc');
   const def = canUnfoldHyp(key) ? defOf(key) : null;
   if (!def) return null;
   let O, D, mesh, fold;
@@ -255,7 +255,7 @@ export function buildUnfoldHyp(key, { chart = 'disc', bare = false } = {}) {
     fade: mesh.fade ? { mode: 3, p: [0, 0, 0], q: [0, 0, 0], k: [0, 1, FUNNEL_FADE] } : null,
     hyp: { chart: viewChart, chartParam: chartParamFor(viewChart), O, D, mesh, fold, flat: null, cusps, tips, funnels: O.opened },
   };
-  return initHypScene(scene, mapUnfoldHyp);
+  return bare ? scene : initHypScene(scene, mapUnfoldHyp);
 }
 
 export function mapUnfoldHyp(scene, t) {

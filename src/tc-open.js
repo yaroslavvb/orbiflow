@@ -2,9 +2,9 @@
 // where nothing is on there, and what the key in the bar says, or why it is gray.
 
 import { tcGet, tcImages, tcIsPlain } from './tc-store.js';
-import { tcGroup, tcGens, tcRows } from './tc-kernel.js';
 import { countOpen } from './tc-group.js';
 import { tcSigOf } from './fluid-domain.js';
+import { sigOf } from './model.js';
 import { partWord } from './tc-marks.js';
 
 export const COLOR_COUNTS = [2, 3, 4, 5, 6, 7, 8], TIME_PARTS = [2, 3, 4, 5, 6, 8, 12];
@@ -66,7 +66,21 @@ export function tcSummary(a = tcGet(), timed = true) {
 /** No generator moves a colour in the assignment `a`. */
 export const noColoring = (a) => (a.generic ? !(a.perms || []).some((q) => Array.isArray(q) && q.some((x, c) => x !== c)) : !a.col.some((x) => x % a.n));
 
-const keyOffCache = new Map();
+/**
+ * Has a surface's group any offset to take, by its symbol alone? An offset in p parts is a map of the group onto Z/p. A handle, a cross-cap
+ * and a mirror have one in halves, whatever stands beside them. Without those the offsets of the cone points and of the open ends add up to
+ * nothing, so it takes two of them that p divides (an open end has no order: every p does).
+ * (The card asks the group itself, once it is open. The key was told by the same work until Wed 23 Dec 2026, in the task of the letter that
+ * was typed: half a second for oooo's generators, in Node on the Intel.)
+ */
+function takesOffsets(m, still) {
+  const { orders, handles, mirrors, cross = 0, funnels = 0, halfFunnels = 0, rosette } = sigOf(m);
+  if (handles || cross || mirrors.length || halfFunnels) return true;
+  const ends = [...orders, ...Array(funnels + (rosette ? 1 : 0)).fill(Infinity)];
+  // (the primes of the counts there are: eight colors at the most, and twelve parts of the period)
+  return (still ? [2, 3, 5, 7] : [2, 3, 5, 7, 11]).some((p) => ends.filter((n) => n === Infinity || n % p === 0).length > 1);
+}
+
 /**
  * Why the bar's Time + Color key has nothing to set on this surface and print, or '' when something can be set
  * (or an assignment is already active and can be viewed or cleared). His note of Mon 14 Dec 2026, 21:17:
@@ -81,21 +95,5 @@ export function tcKeyOff(m, base, { still = false, a = tcGet() } = {}) {
     const plainTime = !a.time.some((x) => x % a.m) && !(a.rev || []).some(Boolean);
     if (!noColoring(a) || (!still && !plainTime)) return '';
   }
-  if (!base) return '';
-  const ckey = sig
-    ? `${sig}|${still ? 1 : 0}|${base.kind || ''}|${base.tc ? 1 : 0}|${base.walls ? base.walls.length : 0}|${base.syms ? base.syms.length : 0}|${base.group ? base.group.length : 0}|${base.rosette ? 1 : 0}|${base.frieze ? 1 : 0}`
-    : '';
-  if (ckey && keyOffCache.has(ckey)) return keyOffCache.get(ckey);
-  const grp = tcGroup(base), gens = grp ? (tcGens(base, 0) || []) : [];
-  let off = '';
-  if (!grp || !gens.length) off = 'No offsets here';
-  else {
-    const o = openingOf(tcRows(base, 0), gens.length, gens.length < 2);
-    if (still ? !o.turn : (!o.part && !o.turn)) off = 'No offsets here';
-  }
-  if (ckey) {
-    if (keyOffCache.size >= 64) keyOffCache.clear();
-    keyOffCache.set(ckey, off);
-  }
-  return off;
+  return !base || takesOffsets(m, still) ? '' : 'No offsets here';
 }

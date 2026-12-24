@@ -4,12 +4,14 @@
 import { isDiscShape, printedShape } from './printed-shapes.js';
 import { DOUBLE, doubleDomain } from './double-domain.js';
 import { createDoubleCopies, doublePairs } from './double-copies.js';
-import { createDoubleMesh, handleTile } from './double-mesh.js';
+import { createDoubleMesh, foldOf, handleTile } from './double-mesh.js';
 import { TRIPLE, tripleDomain, createTripleCopies, createTripleMesh, triplePairs } from './triple-domain.js';
 import { hypPillowDomain, createHypPillowCopies, createHypPillowMesh, hypPillowFlat, hypPillowSteps } from './hyp-pillow-domain.js';
 import { createCylinder } from './mirror-cylinder.js';
-import { createPillow } from './unfold-pillow.js';
-import { isPainted, wornShape } from './skin-sheet.js';
+import { createPillow, pillowBody } from './unfold-pillow.js';
+import { isPainted, placesOf, wornShape } from './skin-sheet.js';
+import { keep } from './in-steps.js';
+import { makeModel, sigOf } from './model.js';
 import { flatFit } from './euclid-rosette.js';
 import { shapeKey } from './hyp-pieces.js';
 import { centreView, cloneState, geometry, homeRoot } from './tree.js';
@@ -97,19 +99,20 @@ function inversePlane([a,b,x,c,d,y]) {
  */
 const across = (pairs) => pairs.map((p) => p.step);
 const DISC = {
-  double: { stand: 0, domainOf: doubleDomain, make: (m, d, pairs = doublePairs(m, d)) => ({ mesh: createDoubleMesh(d), steps: across(pairs), flat: () => handleTile(DOUBLE, d), copies: () => createDoubleCopies(m, d, pairs) }) },
-  triple: { stand: -Math.PI / 2, domainOf: tripleDomain, make: (m, d, pairs = triplePairs(m, d)) => ({ mesh: createTripleMesh(d), steps: across(pairs), flat: () => handleTile(TRIPLE, d), copies: () => createTripleCopies(m, d, pairs) }) },
+  double: { stand: 0, fold: DOUBLE, domainOf: doubleDomain, make: (m, d, pairs = doublePairs(m, d)) => ({ mesh: createDoubleMesh(d), steps: across(pairs), flat: () => handleTile(DOUBLE, d), copies: () => createDoubleCopies(m, d, pairs) }) },
+  triple: { stand: -Math.PI / 2, fold: TRIPLE, domainOf: tripleDomain, make: (m, d, pairs = triplePairs(m, d)) => ({ mesh: createTripleMesh(d), steps: across(pairs), flat: () => handleTile(TRIPLE, d), copies: () => createTripleCopies(m, d, pairs) }) },
   'hyp-pillow': { stand: null, domainOf: hypPillowDomain, make: (m, d) => ({ mesh: createHypPillowMesh(d), steps: hypPillowSteps(d), flat: () => hypPillowFlat(d), copies: () => createHypPillowCopies(d) }) },
 };
 /** The tile's own disc in the Pattern's world with the view taken off: what the pattern's view V is set before. */
 const homeOf = (domain) => inv(domain.view);
 
-/** What a surface's shape makes of itself, its mesh and its copies, is kept while the shape stands: a slide of the pattern moves only the eye. */
-let kept = { key: '', made: null };
+/** What a surface's shape makes of itself, its mesh and its copies, is kept, of the last few of them: a slide of the pattern moves only the eye. */
+const kept = new Map();
+// (shapeKey says how it is cut, and not of what orders its cone points are: 237 and 334 are cut alike)
+const keptAt = (id, { st }) => [id, st.orders, shapeKey(st)].join('|');
 function discOf(id, model, domain) {
-  // (shapeKey says how it is cut, and not of what orders its cone points are: 237 and 334 are cut alike)
-  const key = [id, model.st.orders, shapeKey(model.st)].join('|');
-  if (kept.key === key) return kept.made;
+  const key = keptAt(id, model);
+  if (kept.has(key)) return kept.get(key);
   const { mesh, steps, flat, copies } = DISC[id].make(model, domain);
   let tile = null, tiles = null, { stand } = DISC[id];
   if (stand === null) {
@@ -119,8 +122,7 @@ function discOf(id, model, domain) {
     centreView(st);
     stand = turnIn(nearestCopy(mul(st.view, homeOf(DISC[id].domainOf({ kind: 'H', st, geo: geometry(st) }))), steps));
   }
-  kept = { key, made: { mesh, steps, stand, get flat() { return tile ??= flat(); }, get copies() { return tiles ??= copies(); } } };
-  return kept.made;
+  return keep(kept, key, { mesh, steps, stand, get flat() { return tile ??= flat(); }, get copies() { return tiles ??= copies(); } });
 }
 
 /** Is the picture the same at every copy of the tile: no colours and no timing go with the motions (tc-store.js)? */
@@ -164,6 +166,21 @@ function discUnfold(id, model) {
     get flat() { return made.flat; },
     ground: (share) => groundOf(made.copies, share),
   };
+}
+
+/**
+ * All that takes long of what printedUnfold draws, made ahead of it in steps (in-steps.js) and kept. It is made for the surface as it opens: a hand or Play
+ * may move the page's own between two steps.
+ */
+export function* makeUnfold(model) {
+  const id = printedShape(model), m = makeModel(sigOf(model));
+  if (isPainted(id)) yield* placesOf(m);
+  else if (id === 'pillow') yield* pillowBody(m);
+  else if (DISC[id] && !kept.has(keptAt(id, m))) {
+    if (DISC[id].fold) yield* foldOf(DISC[id].fold);
+    yield;
+    discOf(id, m, DISC[id].domainOf(m));
+  }
 }
 
 export function printedUnfold(model, cell) {

@@ -73,7 +73,8 @@ export function createSurfacePics({ stage, isDark, sigNow, surfaceKey }) {
   function draw(id, px) {
     if (!scratch) scratch = document.createElement('canvas');
     scratch.width = px; scratch.height = px;
-    const g = scratch.getContext('2d');
+    // (in the page's own memory: read back from the card, it waits there for whatever the card has still to draw, in the task of the letter that opened the surface)
+    const g = scratch.getContext('2d', { willReadFrequently: true });
     if (!g) return null;
     if (!id) { const s = surfaceOf(sigNow()); if (s) drawFigure(g, px, s, inks()); }
     else if (movingShapes[id]) drawMovingShape(g, id, px, inks().front);

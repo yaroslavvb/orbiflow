@@ -236,7 +236,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   const readAs = ({ chart, reach, lens }) => { cell = { disc: true, chart, reach, lens }; };
   function reset(mode, patZoom) {
     zoom = patZoom;
-    const model = page.view.m, id = mode && mode !== 'tiled' && printedShape(model), painted = mode === 'paint', printKind = page.print.kind;
+    // (Plain, the page's own figure is drawn bare, and no sheet is made of it)
+    const model = page.view.m, on = mode && mode !== 'tiled' && printedShape(model), id = mode === 'plane' && isPainted(on) ? '' : on, painted = mode === 'paint', printKind = page.print.kind;
     const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedUnfold(model) : null;
     cell = own ? ownCell(own, printKind, disc.cellScale) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) : null;
     shape = cell ? own || printedUnfold(model, cell) : null;
