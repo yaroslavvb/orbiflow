@@ -50,7 +50,9 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     const off = String(decBtn.dataset.none === '1' && !page.layout.decomposing);
     if (decBtn.getAttribute('aria-disabled') !== off) decBtn.setAttribute('aria-disabled', off);
   };
-  const both = () => !workEl || !wideMq || (wideMq.matches && page.layout.decomposing && !shortSide());
+  /** Is there room for the two pictures side by side? They are, once the scissors are on. */
+  const roomy = () => !workEl || !wideMq || (wideMq.matches && !shortSide());
+  const both = () => roomy() && (!workEl || !wideMq || page.layout.decomposing);
   const shown2 = () => both() || page.layout.mainTab === 'pattern';
   const shown3 = () => both() || page.layout.mainTab === 'surface';
   /** The pattern is painted: it is in sight, or the Surface wears it, or waits for its first picture to wear (page-print.js, takeUp). */
@@ -91,7 +93,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     parts.cuts.ensureGeoFresh();
     if (!workEl || (tab !== 'pattern' && tab !== 'surface')) return;
     page.layout.tabForBad = false;
-    if (tab !== 'surface') parts.guests.closeGuests();
+    if (tab !== 'surface') parts.guests.closeGuests(true);
     if (tab === 'surface') { parts.printMenu.closePrintMenu(false); if (!both()) { parts.popups.closeViewsNote(false); parts.timeColor.tcDialog.close(false); } }
     const prevTab = page.layout.mainTab;
     const big = tab === 'pattern' ? stage2 : stage3El, small = tab === 'pattern' ? stage3El : stage2;
@@ -243,7 +245,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
   }
 
   return {
-    wideMq, shortSideMq, syncDecOff, both, shown2, shown3, patternNeeded, defaultTabOf, bookOver, surfaceForBad, invalidateLayouts, redrawAll,
+    wideMq, shortSideMq, syncDecOff, roomy, both, shown2, shown3, patternNeeded, defaultTabOf, bookOver, surfaceForBad, invalidateLayouts, redrawAll,
     setMain, figureAlone, resetFigure, setDecompose, toyDue, cardsAreTabs, syncOpen, setToy, fitMain, startLayout,
   };
 }

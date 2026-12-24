@@ -86,7 +86,7 @@ function* making(model, pause) {
   const stance = round ? { id, stand: base.stand } : { id, start: worn.start };
   // The mesh that is shown: opened along the cuts `open`. `pos` is where its points stand, and `step` says that they have moved; `token` is another when they have come to rest elsewhere.
   let cut = null, open = [], pos = null, norm = null, step = 0, token = {}, stood = '', apart = 0;
-  /** A cut on its way: { from, to: the cuts that are open before and after, at: when it began (−1: with the next picture), done: 0 to 1 }. */
+  /** The pieces on their way to where `open` has them: { from: where they stood, [[the cuts they were apart along, how much of the way that was], …], had: how much of each cut's cuffs was there, at: when it began (−1: with the next picture), done: 0 to 1 }. */
   let way = null, shade = null, lines = null, loop = null, loopFor = '';
   let said = '', m = null, toHome = null, parts = null, latest = model;
   /** Which figure this is, and the how manieth body of it: an opening is made for one of them. */
@@ -148,13 +148,26 @@ function* making(model, pause) {
   function spread(cuts) { const word = cuts.join(); if (!cut.spreads.has(word)) cut.spreads.set(word, cuts.length === cut.cuts.length ? cut.open : spreadOf(cut, { cuts })); return cut.spreads.get(word); }
   const union = (a, b) => [...new Set([...a, ...b])].sort((x, y) => x - y);
   function cutAs(now) {
-    const cuts = shownCuts(now.st), from = open.filter((c) => now.st.cuts[c]);
+    const cuts = shownCuts(now.st);
     latest = now;
     if (open.join() === cuts.join()) return;
-    // (every cut of the one and of the other: what is open in only one of them opens or closes, where they stand open at all)
-    lay(union(from, cuts));
-    way = apart && from.join() !== cuts.join() ? { from, to: cuts, at: -1, done: 0 } : null;
+    // (from where they stand: apart along these cuts, or, on their way from one such state to another, between the two. A second Join within the second leapt by what was still to go of the first)
+    const from = new Map();
+    for (const [list, w] of way ? [...way.from.map(([list, w]) => [list, w * (1 - way.done)]), [open, way.done]] : [[open, 1]]) {
+      const left = list.filter((c) => now.st.cuts[c]), word = left.join();
+      if (w > 1e-3) from.set(word, [left, w + (from.get(word)?.[1] ?? 0)]);
+    }
+    const had = new Map([...(way ? way.had.keys() : []), ...open, ...cuts].map((c) => [c, bared(c)])), all = [...from.values()];
+    way = apart && !(all.length === 1 && all[0][0].join() === cuts.join()) ? { from: all, had, at: -1, done: 0 } : null;
     open = cuts; stood = '';
+    layAll();
+  }
+  /** The mesh has every cut that is open and every one that was: what is open in only one of them opens or closes, where they stand open at all. */
+  const layAll = () => lay(way ? way.from.reduce((s, [list]) => union(s, list), open) : open);
+  /** How much of a cut's cuffs is there, on its way or at rest. */
+  function bared(c) {
+    const now = +open.includes(c), before = way ? way.had.get(c) ?? 0 : now;
+    return now >= before ? before + (now - before) * smooth(1.6 * (way ? way.done : 1)) : before * (1 - smooth(1.6 * way.done - 0.6));
   }
   function stand(share, at) {
     if (way) {
@@ -164,8 +177,9 @@ function* making(model, pause) {
     }
     const word = `${share}|${way ? way.done : ''}`;
     if (word === stood) return !!way;
-    const rest = !way && (share === 0 || share === 1), { X } = cut, A = way ? spread(way.from).D : null, B = share ? spread(open).D : null, b = way ? share * way.done : share, a = way ? share - b : 0;
-    if (A && B) for (let i = 0; i < pos.length; i++) pos[i] = X[i] + a * A[i] + b * B[i]; else if (B) for (let i = 0; i < pos.length; i++) pos[i] = X[i] + b * B[i]; else pos.set(X);
+    const rest = !way && (share === 0 || share === 1), { X } = cut, B = share ? spread(open).D : null, b = way ? share * way.done : share;
+    if (B) for (let i = 0; i < pos.length; i++) pos[i] = X[i] + b * B[i]; else pos.set(X);
+    if (way && share) for (const [list, w] of way.from) { const A = spread(list).D, a = w * (share - b); for (let i = 0; i < pos.length; i++) pos[i] += a * A[i]; }
     stood = word; apart = share; step++; lines = null;
     // (what the stage has laid of it, the lines on it among them, is good till this is another)
     if (rest || lined || loop) token = {};
@@ -187,8 +201,7 @@ function* making(model, pause) {
   function cuffs(theme, chosen) {
     if (!apart || !cut.sides.length) return [];
     return cut.sides.map((x) => {
-      const now = open.includes(x.c), before = way ? way.from.includes(x.c) : now, share = now === before ? +now : now ? smooth(1.6 * way.done) : 1 - smooth(1.6 * way.done - 0.6);
-      return { first: 3 * x.from, count: 3 * x.count, share: share * smooth(1.4 * apart), rgb: chosen(x.key) ? theme.hi || theme.ink : theme.ink };
+      return { first: 3 * x.from, count: 3 * x.count, share: bared(x.c) * smooth(1.4 * apart), rgb: chosen(x.key) ? theme.hi || theme.ink : theme.ink };
     }).filter((x) => x.share > 0.002);
   }
   /**
@@ -293,11 +306,11 @@ function* making(model, pause) {
       const next = had ? had.body : bodyAfter(body, before, now);
       if (!next) return false;
       if (next !== body) { body = next; bodies++; }
-      cut = null; way = ahead = null;
+      cut = ahead = null;
       if (had) use(had.made, had.spreads);
     }
     cutAs(now);
-    if (!cut) lay(open);
+    layAll();
     return true;
   }
 

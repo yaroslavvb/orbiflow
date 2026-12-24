@@ -403,5 +403,6 @@ export function wornShape(model, cell = null) {
   const V = model.st.view, kappa = model.kind === 'H' ? 1 : model.kind === 'E' ? 0 : -1;
   let view = mul(V, p.home);
   if (!kappa) { const [a, b, c, d] = cell?.inverse ?? [1, 0, 0, 1]; view = mul([a, -c, 0.5, b, -d, 0.5, 0, 0, 1], view); }
-  return { id: PAINTED[model.kind], kappa, front: p.front, mesh: { at: () => p.mesh }, view, camera: () => I3, home: p.home, from: p.from, reach: p.reach, wide: p.wide, start: [0, 0, 0, 1], sheet: p.sheet, centre: p.sheet.centre, radius: p.sheet.radius, rails: p.sheet.rails, seams: p.sheet.seams, ends: p.sheet.ends };
+  // (the mesh is the same thing as long as the figure is: another one is sent to the card anew, and in each picture of a drag it was, 28 to 160 MB a second of them)
+  return { id: PAINTED[model.kind], kappa, front: p.front, mesh: (p.at ??= { at: () => p.mesh }), view, camera: () => I3, home: p.home, from: p.from, reach: p.reach, wide: p.wide, start: [0, 0, 0, 1], sheet: p.sheet, centre: p.sheet.centre, radius: p.sheet.radius, rails: p.sheet.rails, seams: p.sheet.seams, ends: p.sheet.ends };
 }

@@ -375,7 +375,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return plain && worn;
   };
   // A fully open printed sheet and all of its tiles use screen coordinates.
-  // The eye still turns for the journey back, without moving these pixels.
+  // No eye turns them, and a hand on them is not the eye's: until Thu 24 Dec 2026 it turned the closed figure and brought it nearer, unseen, and that one stood so as it was folded back.
   const screenFixed = () => printed() && (torusUnfold.t === 0 || torusUnfold.tile > 0);
   S.setTorusUnfold = (journey) => {
     if (!journey && !torusUnfold) return;
@@ -1353,7 +1353,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.camera = () => ({ q: turner.q.slice(), target: target.slice(), radius, zoom, fov: FOV, margin: 1.02, openAspect: (openW > 2 ? openW : rectW) / Math.max(1, rectH), shiftX, jumps });
   S.resetView = () => { idleSurface(); S.view = EYE0; request(); };
   S.zoomBy = (factor) => {
-    if (!Number.isFinite(factor) || !(factor > 0)) return;
+    if (!Number.isFinite(factor) || !(factor > 0) || screenFixed()) return;
     wRemZm += Math.log(factor);
     run = null;
     kick();
@@ -1444,6 +1444,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         lastDeadPt = { x: p.x, y: p.y, t: performance.now(), s: stampOf(ev) };
         return;
       }
+      if (screenFixed()) { crossed = false; lastDeadPt = null; trail = []; return; }
       if (!crossed) {
         crossed = true;
         trail = lastDeadPt ? [lastDeadPt] : [];
@@ -1459,6 +1460,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     } else if (pts.size === 2) {
       const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       moved = 99;
+      if (screenFixed()) { pinchD = d; pinch0 = d / zoom; pinchA = null; return; }
       if (a.soft && b.soft) {
         // (how the two fingers stand to one another, clockwise on the screen; not read while they are close together)
         const ang = d > TWIST_APART ? Math.atan2(b.y - a.y, b.x - a.x) : null;
@@ -1579,7 +1581,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     asked.read(ev, Number.isFinite(ev.timeStamp) ? ev.timeStamp : performance.now());
     const { does } = asked, unit = wheelUnit(ev);
     const dx = Math.max(-1600, Math.min(1600, ev.deltaX * unit)), dy = Math.max(-1600, Math.min(1600, ev.deltaY * unit));
-    if (does === 'none') return;
+    if (does === 'none' || screenFixed()) return;
     if (does === 'zoom') {
       wRemZm += asked.mouse ? wheelZoom(ev) : asked.pinched(ev, dy) ? -dy * 0.012 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
     } else {
@@ -1615,7 +1617,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (pts.size >= 2) return;
     if (!gest.read(ev)) return;
     const { dZm, dRo } = gest;
-    if (!dZm && !dRo) return;
+    if ((!dZm && !dRo) || screenFixed()) return;
     const t = performance.now(), s = stampOf(ev);
     if (dZm) { gest.zoomed(dZm, t, s); wRemZm += dZm; }
     if (dRo) { gest.turned(dRo, t, s); wRemRo -= dRo; }
@@ -1639,6 +1641,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // down, so the figure's front goes the other way. A key's step is a jump, and is drawn sharp.
     // Where the page has the plain Left and Right for something of its own, they turn the figure with Shift only.)
     if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !ev.shiftKey && sideKeysShift()) return;
+    if (screenFixed() && ev.key !== '0' && ev.key !== 'Home') return;
     const step = 0.09, t = performance.now();
     if (ev.key === 'ArrowLeft') turner.turn(-step, 0, t); else if (ev.key === 'ArrowRight') turner.turn(step, 0, t); else if (ev.key === 'ArrowUp') turner.turn(0, step, t); else if (ev.key === 'ArrowDown') turner.turn(0, -step, t);
     else if (ev.key === '+' || ev.key === '=') zoom = clampZoom(zoom * 1.12); else if (ev.key === '-' || ev.key === '_') zoom = clampZoom(zoom / 1.12); else if (ev.key === '0' || ev.key === 'Home') S.view = EYE0; else return;

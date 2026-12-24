@@ -6,6 +6,8 @@
 //                                                pattern's own stage above it ('tiled'), or bare ('plane')
 //   takeUp()                                     the same for a surface just opened, whose figure is still to be made, or for a print
 //                                                whose first picture is ('coming')
+//   makeOpening(), makeFigure()                  how the figure opens, and the figure itself while the Pattern is in front: made in spare time, for
+//                                                Unfold, for the tab and for the scissors to find them
 //   setMarks(on, quiet)                          the marks of the group are shown, or hidden
 
 import { afterPicture, request, soon } from './loop.js';
@@ -16,6 +18,9 @@ import { printedShape } from './printed-shapes.js';
 import { makeUnfold } from './printed-unfold.js';
 import { makeSome, opensOnStage } from './open-unfold.js';
 import { poleOf } from './disc-pole.js';
+
+/** So long is a turn of the page's spare time that goes to what may be asked for later, ms, and one that goes to the figure which he waits for. */
+const TURN = 5, FIGURE = 8;
 
 export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, workEl, slotMain, slotSmall } }) {
   const { disc, fluid } = parts;
@@ -70,24 +75,40 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     afterPicture('opening', () => {
       const m = page.view.m, unf = parts.guests.unfNow(), pole = poleOf(page.view.chartKind);
       if (!wears() || print.torusMode === 'coming' || page.layout.decomposing || page.figure.phases.length) return false;
-      if (makeSome(m, 3, pole) || (isKind('H') && !!unf && !unf.busy() && makeSome(m, 3, 1 - pole))) return true;
+      if (makeSome(m, TURN, pole) || (isKind('H') && !!unf && !unf.busy() && makeSome(m, TURN, 1 - pole))) return true;
       parts.loop.torusPrint.openingMade();
       parts.body.makeAhead();
       return false;
-    }, 3);
+    }, TURN);
+  }
+  /**
+   * With the Pattern in front the Surface's figure is made in the page's spare time as well, for the tab to find it: until Thu 24 Dec 2026 the tab did not answer before the whole figure was made, up to
+   * two and a half seconds on a phone where a surface has handles. And where there is room for the two pictures, the one that the scissors cut, for they put it beside the Pattern.
+   */
+  function makeFigure() {
+    const m = page.view.m;
+    if (!printedShape(m) || page.layout.mainTab !== 'pattern') return;
+    let steps = null;
+    afterPicture('figure for the tab', (ms) => {
+      if (page.view.m !== m || page.layout.mainTab !== 'pattern' || page.layout.decomposing) return false;
+      steps ??= makeUnfold(m);
+      for (const till = nowMs() + ms; !steps.next().done;) if (nowMs() >= till) return true;
+      if (parts.layout.roomy()) parts.body.makeAhead();
+      return false;
+    }, TURN);
   }
   /**
    * A figure is the longest work of a surface that is opened (that of oooo a third of a second on his phone, after those of o, oo and ooo on the way to it).
    * So it is made in steps, between which the page answers: a letter stands in the field at once, and the next one drops what was being made for it. Until it
    * is made ('coming') the Surface goes on with the surface before, in that one's own print (page-draw3.js, renderSurface). Whoever needs the figure sooner has
-   * it made by syncTorus. At once as well: with nothing to make, bare, with the scissors on (the pattern is in sight beside it), and from Unfold, which is about
-   * to close.
+   * it made by syncTorus. With the scissors on it is the figure that they cut which is made so (page-body.js, toCome): five letters were five of them, up to half a second each, one after another before the
+   * field answered. At once: with nothing to make, bare, and from Unfold, which is about to close.
    * A fluid that was put on may have its first picture later than that, up to two seconds on a card that never saw its programs (fluid-loop.js, arrive).
    * Where only the print changes, the figure goes on wearing the old one until then. A surface that was `loaded` is answered at once: its figure is up in the
    * print's ground (torus-print.js, wearGround), which is what the Jets begin with. Until 24 Dec 2026 it wore the picture of the surface before, torn at every seam.
    */
   function takeUp(loaded = false) {
-    const steps = wears() && !print.unpainted && !page.layout.decomposing && !parts.guests.unfNow() && makeUnfold(page.view.m);
+    const cut = parts.body.toCome(), steps = cut || (wears() && !print.unpainted && !page.layout.decomposing && !parts.guests.unfNow() && makeUnfold(page.view.m));
     // (a card that has let the engine go draws none)
     const isMade = () => steps.next().done, hasPrint = () => loaded || !(fluid.isAwaited?.() && fluid.isActive());
     if (!steps || (isMade() && hasPrint())) { syncTorus(true); return; }
@@ -103,7 +124,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
       parts.meters.fidelity.suppress(450);                                      // (as at the opening: another picture is no pop)
       syncTorus(true);
       return false;
-    }, 50, undefined, 8);
+    }, 50, FIGURE, FIGURE);
   }
   function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) {
     if (kind === 'plane' || kind === 'plain') {
@@ -146,5 +167,5 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (!quiet) { parts.meters.getSkipLog()?.recordEvent('marks', { to: on ? 'on' : 'off' }); parts.url.address(); }
   }
 
-  return { syncTorus, takeUp, setPrint, setMarks, makeOpening };
+  return { syncTorus, takeUp, setPrint, setMarks, makeOpening, makeFigure };
 }

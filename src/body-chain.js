@@ -19,6 +19,7 @@
 
 import { apply, dist, I3, inv, mul, mulAll, tx } from './hyp.js';
 import { cut, findArc } from './carve.js';
+import { createRest, whole } from './in-steps.js';
 import { cloneState, geometry, incidence, keyOf, wrapTw } from './tree.js';
 
 /** Is this cut an end of the surface (one of a handle's, a mirror, a cross-cap, a funnel), and no curve between two pairs of pants the page can make? */
@@ -125,10 +126,25 @@ function likenesses(h0, homeEnds) {
   return { all: out.length ? out : [plain], mirror };
 }
 
+/** Is a state cut as the other is: the same pairs of pants, with the same Lengths and Twists? */
+const cutTheSame = (a, b) => a.pants.length === b.pants.length && a.pants.every((p, y) => p.every((e, i) => keyOf(e) === keyOf(b.pants[y][i])))
+  && Object.entries(a.cuts).every(([c, x]) => b.cuts[c] && Math.abs(x.len - b.cuts[c].len) < 1e-9 && Math.abs((x.tw || 0) - (b.cuts[c].tw || 0)) < 1e-9);
+
 /** The home's pattern cut as the model is: see above. */
-export function likeCut(home, model) {
-  const st = model.st, h0 = home.st, steps = peel(st), ends = endsOf(st), homeEnds = endsOf(h0);
-  if (!steps || !ends || !homeEnds || st.elementary || ends.length !== homeEnds.length) return null;
+export const likeCut = (home, model) => whole(liking(home, model, createRest()));
+/** The same in steps (in-steps.js): on a sphere with many points each way that is tried takes some hundredths of a second. */
+export function* liking(home, model, pause) {
+  const st = model.st, h0 = home.st, ends = endsOf(st), homeEnds = endsOf(h0);
+  if (!ends || !homeEnds || st.elementary || ends.length !== homeEnds.length) return null;
+  // Where it is still cut as it opens there is nothing to be looked for. (A sphere with eight points and more has so many likenesses to itself that the search below ended before it had met the plain one:
+  // at a press of the scissors every point of 666666666 had its name three tips on, 22222222222222222 had no body, and the page stood still for two seconds. A reader found it, Thu 24 Dec 2026.)
+  if (cutTheSame(st, h0)) {
+    const out = cloneState(st);
+    out.view = I3.slice();
+    return { st: out, geo: geometry(out), from: mul(inv(nearestOf(geometry(h0), st.root)), h0.view), ends: new Map(ends.map((x) => [x.key, x.key])), cost: 0 };
+  }
+  const steps = peel(st);
+  if (!steps) return null;
   if (!known.has(h0)) known.set(h0, { made: new Map(), ...likenesses(h0, homeEnds) });
   const { made, all: likes, mirror } = known.get(h0), homeEnd = new Map(homeEnds.map((x) => [x.key, x]));
   let left = TRIES;
@@ -172,21 +188,24 @@ export function likeCut(home, model) {
   }
   const choose = (as, e) => (as.has(keyOf(e)) ? [as] : apart(waysOf(st, homeEnds, as, e), as, e));
   /** Go on from `at` (home cut so far) with the model's step k, the ends told apart as `as`, and `ids`: the model's cuts there. */
-  function go(k, at, as, ids, cost) {
+  function* go(k, at, as, ids, cost) {
     if (done() || (best && cost >= best.cost)) return;
     if (k === steps.length) { settle(at, as, ids); return; }
     const [e, f] = steps[k].two, plain = (x) => x.c !== undefined && !isEnd(st.cuts[x.c]);
     const told = (x, a) => (plain(x) ? { word: ids.get(x.c).word, end: { c: ids.get(x.c).id } } : { word: a.get(keyOf(x)), end: homeEnd.get(a.get(keyOf(x))).e });
     const next = [];
     for (const a1 of plain(e) ? [as] : choose(as, e)) for (const a2 of plain(f) ? [a1] : choose(a1, f)) {
+      yield* pause();
       const a = told(e, a2), b = told(f, a2), len = lengthOf(at, a, b);
       if (len !== null) next.push({ a, b, as: a2, cost: cost + farLength(st.cuts[steps[k].c].len, len) });
     }
-    // (the likeliest first; of two alike the one that came first, which keeps more names. A curve is cut only where the way goes on with it: a cut costs many times what its length does)
-    for (const { a, b, as: a2, cost: sum } of next.sort((p, q) => p.cost - q.cost)) {
+    // (the likeliest first; of two alike, but for what a length is off in its last digits, the one that came first, which keeps more names. A curve is cut only where the way goes on with it: a cut costs
+    // many times what its length does)
+    for (const { a, b, as: a2, cost: sum } of next.sort((p, q) => Math.round(1e9 * p.cost) - Math.round(1e9 * q.cost))) {
       if (done() || (best && sum >= best.cost)) return;
+      yield* pause();
       const to = cutAlso(at, a, b);
-      if (to) go(k + 1, to, a2, new Map(ids).set(steps[k].c, { word: '(' + pairOf(a, b).replace(/\+/g, '&') + ')', id: to.ids.get(pairOf(a, b)) }), sum);
+      if (to) yield* go(k + 1, to, a2, new Map(ids).set(steps[k].c, { word: '(' + pairOf(a, b).replace(/\+/g, '&') + ')', id: to.ids.get(pairOf(a, b)) }), sum);
     }
   }
   /** Every curve is cut: tell the state in the model's words, and see how far it and all that are like it are from the model. */
@@ -212,7 +231,7 @@ export function likeCut(home, model) {
       }
     }
   }
-  go(0, { st: h0, word: '', ids: new Map() }, new Map(), new Map(), 0);
+  yield* go(0, { st: h0, word: '', ids: new Map() }, new Map(), new Map(), 0);
   if (!best) return null;
   let { told: { st: out, root }, over, like } = best;
   out = cloneState(out);

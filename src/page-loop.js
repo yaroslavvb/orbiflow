@@ -131,7 +131,7 @@ export function createPageLoop(deps) {
   const { protoStats, invalidateMarkUnits, invalidateSphereCaches, isInLodStill, setInLodStill, draw2 } = createPageDraw2(deps, {
     fstate, lodGov, last, coat, wv, answers, finishRestTimer, scheduleRestRedraw, tendTiler, chartOnDisc, turnOnDisc, tellDisc, invalidateBareFluidRimKey,
   });
-  const { shot } = createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFluidBare, draw2, draw2BareFluid });
+  const { shot, lay } = createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFluidBare, draw2, draw2BareFluid });
 
   // (what each of its stages reads and asks, made once with the loop: a frame fills the values and allocates nothing)
   const getPhases = () => page.figure.phases, getMovedAt = () => page.view.movedAt;
@@ -395,7 +395,7 @@ export function createPageLoop(deps) {
     isBareFluidRimCurrent,
     fluidHasStructuralOverlay,
     draw2: (...how) => { if (!fluid.isAwaited?.()) asSeen(() => draw2(...how)); }, draw2In: draw2,
-    shot: (...how) => asSeen(() => shot(...how)),
+    shot: (...how) => asSeen(() => shot(...how)), lay: (...how) => asSeen(() => lay(...how)),
     invalidateBareFluidRimKey,
     invalidateMarkUnits,
     invalidateSphereCaches,

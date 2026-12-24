@@ -110,6 +110,7 @@ const focusQuiet = (el) => { if (el && typeof el.focus === 'function') try { el.
  *          frame while the view is open (null: its own again; shown: the page's figure is in sight and is to be
  *          drawn with it); theme() -> the figure's colours; zoomBy(f), resetView(): the stage's own
  *          (figure() is asked once, as the view opens: nothing of the figure changes under an open view)
+ *          picture() -> a canvas with what the Surface shows at this moment, as the view is shut
  */
 export function createUnfoldView(els, { isDark = () => false, host = {}, onChange = () => {}, onFrame = null, onStill = null, onIdle = null } = {}) {
   let R = null, timeline = null, scene = null, L = null, lay = null, place = null, id = '', open = false, back = null, help = null;
@@ -744,14 +745,16 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   /**
    * The view is shut: its picture gives way to the page's own figure, which comes up as it goes (shut part-way
    * through, one picture would else take the other's place at a stroke). The strip goes at once. The picture still
-   * follows the camera while it fades, as the stage eases back to the frame of its figure.
+   * follows the camera while it fades, as the stage eases back to the frame of its figure. What the stage itself had opened
+   * is off it at once: `last`, the last picture of it on a canvas of its own, fades over the closed figure (host.picture).
    */
-  function giveBack(now) {
+  function giveBack(now, last) {
     const under = (els.under || []).filter(Boolean), mine = [els.canvas, els.labels];
-    const done = () => { endFade = null; closing = false; if (open) return; els.root.hidden = true; delete els.root.dataset.closing; for (const el of mine) if (el) el.style.opacity = ''; alpha = { guest: 1, page: 1 }; };
+    const done = () => { endFade = null; closing = false; last?.remove(); if (open) return; els.root.hidden = true; delete els.root.dataset.closing; for (const el of mine) if (el) el.style.opacity = ''; alpha = { guest: 1, page: 1 }; };
     closing = true;
     els.root.dataset.closing = '1';
-    endFade = fade([{ els: mine, from: alpha.guest, to: 0 }, { els: under, from: alpha.page, to: 1 }], now || still() || alpha.guest < 0.02 ? 0 : SHUT_MS, done);
+    if (last) { last.className = 'unf-last'; els.root.append(last); }
+    endFade = fade([{ els: mine, from: alpha.guest, to: 0 }, { els: under, from: alpha.page, to: 1 }, { els: [last], from: 1, to: 0 }], now || still() || (alpha.guest < 0.02 && !last) ? 0 : SHUT_MS, done);
   }
 
   const api = {
@@ -811,8 +814,9 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (els.host && els.host.dataset.guest === 'unf') delete els.host.dataset.guest;
       if (els.bar && els.bar.dataset.guest === 'unf') delete els.bar.dataset.guest;
       if (els.key) els.key.setAttribute('aria-pressed', 'false');
+      const last = scene.printed && !now && !still() && timeline.get() > 0 ? host.picture?.() ?? null : null;
       if (scene.printed) host.unroll(null);
-      giveBack(now);
+      giveBack(now, last);
       shownFrame = null;
       if (gather) { gather = null; host.figureAt(null); }
       if (host.frame) host.frame(null, true);

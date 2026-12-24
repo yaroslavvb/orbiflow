@@ -1090,6 +1090,8 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .guest .labels > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
 .guest-cap { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .unfview > canvas, .unfview > .labels { pointer-events: none; }
+/* (the last picture of an Unfold that is shut: unfoldview.js, giveBack. The pane may take another shape under it, with the scissors) */
+.unfview > .unf-last { object-fit: contain; }
 .unf-mark, .zip-mark { transition: none; }
 .unf-mark .fig-mark, .zip-mark .fig-mark { opacity: 1; stroke: var(--ground); stroke-width: 1.4; paint-order: stroke; stroke-linejoin: round; }
 .zip-stage { position: absolute; inset: 0; pointer-events: auto; }

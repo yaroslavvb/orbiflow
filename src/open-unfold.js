@@ -267,7 +267,10 @@ let under = null;
  */
 export function makeSome(model, ms, pole = 1) {
   if (!model || !model.st) return false;
-  const form = formOf(model, pole), rule = wornRule(model), till = nowMs() + ms;
+  const form = formOf(model, pole), rule = wornRule(model), till = nowMs() + ms, had = opened.get(form);
+  // (What is made stays made. The page asks for the disc in use and then for the other one, in one breath, and until Thu 24 Dec 2026 each of the two questions threw away what the other had begun:
+  // with Unfold standing open on a hyperbolic surface the page was at work without end, and the other disc never came to be made)
+  if (under?.form !== form && had !== undefined && (!had || (had.crossing !== undefined && (!rule || had.worn?.rule === rule)))) return false;
   if (under?.form !== form || under.rule !== rule) {
     const own = { ...model, st: model.kind === 'H' ? cloneState(model.st) : { ...model.st } }, figure = figureOf(model);
     if (figure) giveFigure(own, figure);

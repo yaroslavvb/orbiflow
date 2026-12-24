@@ -3,7 +3,7 @@
 //
 //   zipUp(at), unfoldUp(at)       open one, at a place on its way (null: as a press opens it); false where it cannot
 //   zipNow(), unfNow()            the guest while it is open, else null
-//   closeGuests()                 both away, and the address is not written for it
+//   closeGuests(now)              both away, and the address is not written for it; now: at a stroke, where the Surface itself goes from sight
 //   unfoldKey(), unfoldWhy()      the surface's unfolding, and why it has none
 //   guestKinds                    the keys that open them (page-guest-kinds.js)
 
@@ -33,11 +33,22 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
   const getZipView = () => zipView, getUnfView = () => unfView;
   const zipNow = () => (zipView && zipView.isOpen() ? zipView : null), unfNow = () => (unfView && unfView.isOpen() ? unfView : null);
   function hushed(fn) { page.figure.addrQuiet++; try { fn(); } finally { page.figure.addrQuiet--; } }
-  function closeGuests() {
+  function closeGuests(now = false) {
     hushed(() => {
-      zipNow()?.close({ focus: false });
-      unfNow()?.close({ focus: false });
+      zipNow()?.close({ focus: false, now });
+      unfNow()?.close({ focus: false, now });
     });
+  }
+  /** What the Surface shows at this moment, on a canvas: its stage, over the Pattern's own picture where that stands under it. */
+  function inSight() {
+    const top = $('c3'), box = top.getBoundingClientRect(), o = document.createElement('canvas'), g = o.getContext('2d');
+    if (!g || !(box.width > 1) || !(top.width > 1)) return null;
+    o.width = top.width; o.height = top.height;
+    if (print.torusMode === 'tiled') parts.loop.lay(g, box, top.width / box.width);
+    // (drawn in this same turn of the page: a canvas of WebGL keeps nothing of a picture that has been on the screen)
+    stage.render(performance.now());
+    g.drawImage(top, 0, 0);
+    return o;
   }
   function guestStage(quiet) {
     if (page.layout.decomposing) { parts.layout.setDecompose(false, quiet); if (quiet && page.choice.sel.length) { page.choice.sel = []; page.choice.pv = null; page.choice.active = null; } }
@@ -151,6 +162,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
             parts.print.syncTorus();
           },
           // (undefined: the page has gone on to another surface, and the sheet is still the last one's)
+          picture: inSight,
           wear: (key) => (key !== unfoldKey() ? undefined : coat() ? parts.loop.torusPrint.worn() : null),
           figure: () => ({ pose: coat()?.sheet.pose ?? (page.figure.now3 ? pose(page.figure.now3, viewOf()) : null), feats: page.view.feats }),
           // (a figure that was cut comes together before its sheet opens: unfold-gather.js. The surface and its layout stay as they are)

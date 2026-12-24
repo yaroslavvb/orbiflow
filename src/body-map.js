@@ -44,7 +44,7 @@
 
 import { apply, det, dist, footOn, I3, inv, mcross, mdot, mul, unitLn, unitPt } from './hyp.js';
 import { acrossCut, cloneState, geometry, isGeoStale, keyOf, LEN_MAX, LEN_MIN, stepOf } from './tree.js';
-import { likeCut } from './body-chain.js';
+import { liking } from './body-chain.js';
 import { areaOf, closing, createKnife, partedAt } from './body-mesh.js';
 import { createTiles } from './body-tiles.js';
 import { createRest, whole } from './in-steps.js';
@@ -550,7 +550,7 @@ export function* bodyOf(model, pause) {
   const own = base?.laid && Object.entries(model.st.cuts).some(([c, x]) => x.len !== base.home.st.cuts[c]?.len || x.tw !== base.home.st.cuts[c].tw) && base.laid(model);
   // (with no cut of his yet the page's own closed figure shows the print where its own map has it, at any Lengths and Twists: it stays there when the figure is this body)
   if (own) { const body = yield* ready(yield* layingOn({ ...base, ...own }, model.st, own.P, own.centre, [], pause), model, pause); if (holds(body)) return body; }
-  const like = base && likeCut(base.home, model);
+  const like = base && (yield* liking(base.home, model, pause));
   if (!like) return null;
   const { st, geo } = base.home;
   base.ends ??= endsNear(geo, st.root, 0, mul(inv(base.centre), mul(inv(st.view), geo.M[st.root])));
