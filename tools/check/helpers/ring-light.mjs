@@ -4,7 +4,7 @@
  * takes it (CIELAB, of the mean light of a ring). What a picture loses or gains toward its rim as a hand comes down is a
  * pixel or two in the mean of the whole of it, and plain to see in the last ring.
  *
- *   __rings.read()        { all, rings }: L*, a*, b* of the whole picture and of each ring
+ *   __rings.read(many)    { all, rings }: L*, a*, b* of the whole picture and of each ring, twenty of them or as many as are asked for
  *   __rings.told()        what the painter says of the frame it drew: { blur, sharpMarks, path }
  *   __rings.seam(hand)    one motion from rest to rest again, `hand` a function of the frame's number that acts and answers
  *                         whether it goes on: { on, off } the change in the one frame where the exposure begins and in the one
@@ -12,11 +12,11 @@
  *                         motion itself changes at its worst ring, `sharp` whether marks lay sharp over a blurred picture
  */
 export function ringLight() {
-  const N = 20, LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  const RINGS = 20, LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
   const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116), S = window.__step, O = window.orbiflow, K = (window.__rings = {});
   const lab = (r, g, b) => { const X = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505), Y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), Z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089); return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
   let cv = null, cx = null;
-  K.read = () => {
+  K.read = (N = RINGS) => {
     const st = document.getElementById('stage2'), box = st.getBoundingClientRect(), k = window.devicePixelRatio || 1, w = Math.round(box.width * k), h = Math.round(box.height * k);
     if (!cv || cv.width !== w || cv.height !== h) { cv = document.createElement('canvas'); cv.width = w; cv.height = h; cx = cv.getContext('2d', { willReadFrequently: true }); }
     cx.globalAlpha = 1; cx.fillStyle = getComputedStyle(document.body).backgroundColor; cx.fillRect(0, 0, w, h);
@@ -36,7 +36,7 @@ export function ringLight() {
   };
   K.told = () => { const b = O.disc.blurInfo() || {}; return { blur: !!b.blurActive, sharpMarks: !!b.unblurredMarks, path: O.disc.renderPath() }; };
   /** (the first ring, a few hundred pixels, is left out) */
-  const step = (a, b) => { let ring = 0, at = 0; for (let i = 1; i < N; i++) { const e = Math.hypot(a.rings[i][0] - b.rings[i][0], a.rings[i][1] - b.rings[i][1], a.rings[i][2] - b.rings[i][2]); if (e > ring) { ring = e; at = i; } } return { ring, at: (at + 0.5) / N, all: b.all[0] - a.all[0] }; };
+  const step = (a, b) => { let ring = 0, at = 0; for (let i = 1; i < RINGS; i++) { const e = Math.hypot(a.rings[i][0] - b.rings[i][0], a.rings[i][1] - b.rings[i][1], a.rings[i][2] - b.rings[i][2]); if (e > ring) { ring = e; at = i; } } return { ring, at: (at + 0.5) / RINGS, all: b.all[0] - a.all[0] }; };
   const pane = () => document.getElementById(document.getElementById('stage2').dataset.pane === '1' ? 'p2' : 'c2');
   K.wheel = (dx, dy, ctrlKey = false) => { const c = pane(), q = c.getBoundingClientRect(), v = O.paintView(); c.dispatchEvent(new WheelEvent('wheel', { deltaX: dx, deltaY: dy, deltaMode: 0, ctrlKey, clientX: q.left + v.cx, clientY: q.top + v.cy, bubbles: true, cancelable: true })); };
   K.seam = async (hand) => {

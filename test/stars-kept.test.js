@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature, shift, settle, rootAt, featuresOf, standAt, ROOT_NEAR } from '../src/model.js';
 import { createSceneHelper } from '../src/page-scene.js';
 import { createPageLod } from '../src/page-lod.js';
-import { setUhpViewport, protoStats } from '../src/pattern.js';
+import { scene, setUhpViewport, protoStats } from '../src/pattern.js';
 import { chartGeom, cornerRadius, projectInto, scaleMax, unproject, viewRadius } from '../src/chart.js';
+import { createTileSheets } from '../src/chain-gl-sheets.js';
 import { locate } from '../src/tile-locate.js';
 import { standOnBand } from '../src/band-line.js';
 import { subtilingOf } from '../src/subtiling.js';
@@ -17,8 +18,10 @@ import { starsOf, Stars } from '../src/stars-kept.js';
 import { sheetOf, starSheetsOf } from '../src/tile-sheet.js';
 import { cusped, funnelled } from '../src/tree.js';
 import { I3, apply, det, dist, matDiff, mul, rot, tx, triArea } from '../src/hyp.js';
+import { sampleHypSeg } from '../src/hyp-pieces.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { pick } from '../tools/lib/devices.mjs';
+import { createProxyMockGl } from './_gl-mock.js';
 
 // (his screens have two pixels to a point: the band ends by the pixels, page-scene-reach.js)
 globalThis.window = { devicePixelRatio: 2 };
@@ -54,6 +57,24 @@ function quotient(sig, chart, { width: W, height: H } = IPAD, { zoom = 1, print 
   const make = (moving, whole = false, sliding = false) => { tellWindow(); end = buildSceneForCurrent(null, sliding, moving, false, false, whole).rFade; return sc; };
   return { sig, chart, m, G, W, H, page, collar, make, get end() { return end; }, step(S) { shift(m, S); if (!(rootAt(m)[2] < ROOT_NEAR)) settle(m); page.view.moves++; return make(true).tiles; } };
 }
+/** The same view with a thing chosen: then the tiler lists the tiles one by one, as it did for every picture until 24 Dec 2026. */
+function tileByTile(v, ...args) {
+  v.page.choice.sel = [{ f: 0 }];
+  const { tiles } = v.make(...args);
+  v.page.choice.sel = [];
+  assert.ok(!(tiles instanceof Stars), `${v.sig} on the ${v.chart}: a thing is chosen`);
+  return tiles;
+}
+/** What the painter asks of the card for a picture with that list, against a context that draws nothing: { tiles, draws, corners }. */
+function painted(v, tiles) {
+  const gl = createProxyMockGl(), u = new Proxy({}, { get: (_t, k) => k }), { G, W, H, m, chart } = v, sheets = createTileSheets();
+  Object.assign(gl, { createBuffer: () => ({}), bindBuffer: noop, bufferSubData: noop, bufferData: noop, useProgram: noop, uniform2f: noop, drawElementsInstanced: noop });
+  assert.ok(sheets.draw({ gl, sheetInstVbo: {}, sheetFillP: { u }, sheetLineP: { u }, setChartUniforms: noop, ribbonWmax: (p, z) => (p.wmax || 11) * z, bindCommaInstAttrib: noop }, {
+    G, W, H, fboDpr: 2, chartRpx: G.Rpx, sceneR: v.end, collar: v.collar, scene: { tiles }, model: m, useCull: true, isEuclid: false, noLines: false,
+    isDisc: chart === 'disc', isUhp: chart === 'uhp', isBand: chart === 'band', isKlein: chart === 'klein', sharpLinear: true, edgeRgb: [23, 33, 43], zWmax: 1, ribbon: 0.075,
+  }));
+  return sheets.last();
+}
 /** The tiles of a list by the place of their middles in the disc: is the tile t among them? */
 function known(tiles) {
   const at = new Map(), cell = (v) => Math.floor(200 * v);
@@ -74,6 +95,8 @@ test('a star is the tiles round one point: they close up, no two lie on one anot
       if (s.tiles.length > 1) {
         const n = s.tiles.length / 2, end = geo.hex[s.tiles[0].y].end.find((e) => e.kind === 'cone' && e.order === n);
         assert.ok(end, `${sig}: a star of ${2 * n} tiles stands round no point of order ${n}`);
+        // (one mesh serves all of it, as fine as its nearest place has to be: so it is small, and up no cusp's arm)
+        assert.ok(s.most < Math.cosh(1.4) && !s.arms, `${sig}: a star goes ${Math.acosh(s.most).toFixed(2)} from its middle${s.arms ? ', and up a cusp' : ''}`);
         assert.ok(s.tiles.every((t, i) => t.y === s.tiles[0].y && t.par === i % 2 && Math.sign(det(t.at)) === (t.par ? -1 : 1) * Math.sign(det(s.tiles[0].at))), `${sig}: the front and the back lie by turns`);
         // (each tile's point is the star's middle, and a turn by one share of it takes the front tiles to one another)
         for (const t of s.tiles) assert.ok(dist(apply(t.at, apply(geo.Ci[t.y], end.P)), [0, 0, 1]) < 1e-5, `${sig}: a tile of the star does not come to its middle`);
@@ -90,21 +113,31 @@ test('a star is the tiles round one point: they close up, no two lie on one anot
   }
 });
 
-test('while the picture moves, every place of it lies on a tile of the list, on every surface with no open end, in every chart, to the corners', () => {
+/** The way from the middle of the picture to the nearest cusp, as an angle. */
+function toCusp({ geo }, tiles) {
+  const X = tiles.flatMap((t) => geo.hex[t.y].end.filter((e) => e.kind === 'cusp').map((e) => apply(mul(t.Mc || mul(t.M, geo.C[t.y]), geo.Ci[t.y]), e.X))).reduce((a, b) => (b[2] < a[2] ? b : a));
+  return Math.atan2(X[1], X[0]);
+}
+/** A step of the picture by d toward the way `a`, or from it. */
+const along = (a, d) => mul(rot(a), mul(tx(d), rot(-a)));
+
+test('while the picture moves, every place of it lies on a tile of the list, on every surface with no open end, in every chart, to the corners, and far down a cusp too', () => {
   const toss = tosses(5);
   let asked = 0, thin = 0;
-  const views = HYPERBOLIC.map((sig) => [sig, 'band', IPAD]).concat(['642', '237', '*642', '3333', 'oo', '23i', 'iii', '2223', '23×', 'o2'].flatMap((sig) => [[sig, 'uhp', IPAD], [sig, 'band', PHONE], [sig, 'uhp', PHONE], [sig, 'disc', IPAD], [sig, 'klein', IPAD], [sig, 'log', IPAD]]));
-  for (const [sig, chart, size] of views) {
+  // (down: so far into the nearest cusp first)
+  const views = HYPERBOLIC.map((sig) => [sig, 'band', IPAD]).concat([['23i', 'band', IPAD, 4.5], ['iii', 'band', IPAD, 3], ['3*i', 'uhp', IPAD, 4.5], ['2ii', 'uhp', IPAD, 3]], ['642', '237', '*642', '3333', 'oo', '23i', 'iii', '2223', '23×', 'o2'].flatMap((sig) => [[sig, 'uhp', IPAD], [sig, 'band', PHONE], [sig, 'uhp', PHONE]]), ['642', '237', '*642', '433'].flatMap((sig) => [[sig, 'disc', IPAD], [sig, 'klein', IPAD]]));
+  for (const [sig, chart, size, down = 0] of views) {
     const v = quotient(sig, chart, size), { m, G, W, H } = v;
     if (funnelled(m.st)) { assert.ok(!(v.make(false).tiles instanceof Stars), `${sig}: a surface with an open end is told by its tiles`); continue; }
     let tiles = v.make(false).tiles, first = tiles.length;
     assert.ok(tiles instanceof Stars && first > 0, `${sig} on the ${chart}`);
+    for (let k = 0, a = down && toCusp(m, tiles.length ? [...tiles] : []); k < down / 0.3; k++) v.step(along(a, -0.3));
     const arms = cusped(m.st), dir = 6 * toss();
     for (let k = 1; k <= 10; k++) {
       const a = dir + 2 * Math.floor(k / 4);
       tiles = v.step(mul(rot(a), mul(tx(0.03 + 0.25 * toss()), rot(-a))));
       if (k % 5) continue;
-      const has = known(tiles), round = chart === 'disc' || chart === 'klein' || chart === 'log';
+      const has = known(tiles), round = chart === 'disc' || chart === 'klein';
       for (let i = 0; i < 80; i++) {
         // (over all of it, along its edges, and at its two sides)
         const x = i % 5 === 1 ? (toss() < 0.5 ? 0.5 : W - 0.5) : W * toss(), y = i % 2 ? (toss() < 0.5 ? 9 * toss() : H - 9 * toss()) : H * toss(), u = unproject(G, x, y);
@@ -114,33 +147,75 @@ test('while the picture moves, every place of it lies on a tile of the list, on 
         if (!t) continue;
         asked++;
         if (has(t.y, t.par, mul(t.M, m.geo.C[t.y]))) continue;
-        // (by a cusp an arm may be missing that is thinner than the px of a unit where the list ends)
+        // (by a cusp an arm may be missing where a unit has 3 px and fewer, or one that is a hair at its widest: so wide, px, is it here)
         thin++;
-        assert.ok(arms && scaleMax(G, u.p) < 14, `${sig} on the ${chart}, ${W} by ${H}, picture ${k}: no tile at ${x.toFixed(0)}, ${y.toFixed(1)}`);
+        const px = scaleMax(G, u.p), wide = arms ? Math.min(...m.geo.hex[t.y].end.filter((e) => e.kind === 'cusp').map((e) => { const X = apply(t.M, e.X); return px * (u.p[2] * X[2] - u.p[0] * X[0] - u.p[1] * X[1]); })) : Infinity;
+        assert.ok(arms && (px < 3.1 || wide < 0.05), `${sig} on the ${chart}, ${W} by ${H}, picture ${k}: no tile at ${x.toFixed(0)}, ${y.toFixed(1)}, where a unit has ${px.toFixed(1)} px${arms ? ` and an arm ${wide.toFixed(3)}` : ''}`);
       }
     }
-    assert.ok(tiles.length < 1.6 * first + 200, `${sig} on the ${chart}: ${first} tiles at first, and ${tiles.length} after the way`);
+    assert.ok(tiles.length < (down ? 2.2 : 1.6) * first + 400, `${sig} on the ${chart}: ${first} tiles at first, and ${tiles.length} after the way`);
   }
   assert.ok(asked > 9000 && thin < 0.02 * asked, `${thin} thin arms of ${asked} places`);
   setUhpViewport(null);
 });
 
-test('a list is short: on every surface a moving picture of the band asks of the script a fraction of the 11,900 copies that his 642 did, and gives the card no more tiles than the print has pieces to be told apart', () => {
-  for (const sig of HYPERBOLIC) {
-    const v = quotient(sig, 'band'), tiles = v.make(true).tiles;
-    if (!(tiles instanceof Stars)) continue;
-    assert.ok(tiles.n < 4000, `${sig}: ${tiles.n} copies`);
-    assert.ok(tiles.length < 32000, `${sig}: ${tiles.length} tiles`);
+// (Until the second reading of 24 Dec 2026 a star was round the point of the highest order whatever its size, and up a cusp's arm too: 888 asked the card for
+// 18 million corners on the band where its tiles one by one ask for 6, and 3∗∞ far down its cusp for 83 where they ask for 16. As far down as here the band goes:
+// model.js, CUSP_DEPTH_MAX)
+test('a list is short, and costs the card little: on every surface a moving picture has fewer copies than its tiles are, 642 and 237 a sixth and less, and asks the card for no more than half as many corners again', () => {
+  let most = 0;
+  for (const [sig, chart, looks = [0]] of HYPERBOLIC.concat(['888', '2,12,12']).map((sig) => [sig, 'band']).concat(['642', '237', '888', '3333', 'oo'].map((sig) => [sig, 'uhp']), [['23i', 'band', [6, 12]], ['24i', 'band', [12]], ['3*i', 'band', [12]], ['iii', 'band', [12]], ['3*i', 'uhp', [0, 14]]])) {
+    const v = quotient(sig, chart);
+    if (funnelled(v.m.st)) continue;
+    let tiles = v.make(true).tiles;
+    for (let k = 0, a = looks.at(-1) ? toCusp(v.m, [...tiles]) : 0; k <= looks.at(-1); k++) {
+      if (k) tiles = v.step(along(a, -0.3));
+      if (!looks.includes(k)) continue;
+      const now = painted(v, tiles), was = painted(v, tileByTile(v, true)), said = `${sig} on the ${chart}${k ? `, ${(0.3 * k).toFixed(1)} down a cusp` : ''}: ${now.tiles} copies and ${(now.corners / 1e6).toFixed(1)} million corners, tile by tile ${was.tiles} and ${(was.corners / 1e6).toFixed(1)}`;
+      assert.ok(now.tiles < 1.15 * was.tiles && now.corners < 1.5 * was.corners + 0.5e6, said);
+      if (sig === '642' || sig === '237') assert.ok(now.tiles < was.tiles / 6, said);
+      most = Math.max(most, now.tiles);
+    }
   }
+  assert.ok(most < 13500, `${most} copies`);
   // (his view, at two pixels to a point)
   const his = quotient('642', 'band').make(true).tiles;
   assert.ok(his.n < 2000 && his.n > 900, `642: ${his.n} stars`);
   setUhpViewport(null);
 });
 
+test('in the round charts the stars serve where the tiles are many, and nowhere else: a radial view, a surface with a cusp and one of larger tiles have the tiler\'s list', () => {
+  const many = ['237', '238', '*245', '642', '*642', '433', '552', '*335'], few = ['23i', '3333', '2223', 'oo', '234567', '248'], by = (chart, sig) => quotient(sig, chart).make(true).tiles instanceof Stars;
+  for (const chart of ['disc', 'klein']) { for (const sig of many) assert.ok(by(chart, sig), `${sig}, ${chart}`); for (const sig of few) assert.ok(!by(chart, sig), `${sig}, ${chart}`); }
+  for (const chart of ['log', 'equi', 'area', 'soft']) for (const sig of ['237', '642', '3333']) assert.ok(!by(chart, sig), `${sig}, ${chart}`);
+  for (const sig of many) { const v = quotient(sig, 'disc'), now = v.make(true).tiles.n, was = tileByTile(v, true).length; assert.ok(now < was / 2, `${sig}: ${now} stars where there were ${was} tiles`); }
+});
+
+// By day the rim of 237 in Poincaré's disc was a string of dark dots, 6 of L* darker than before, and 642's 5: a star that shows by one tile brought the lines of all fourteen.
+test('past the end of a round picture the lines have the ink that they had tile by tile, and it is the same after a hand has moved it', () => {
+  const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  for (const [sig, chart] of [['237', 'disc'], ['238', 'disc'], ['245', 'disc'], ['433', 'disc'], ['642', 'disc'], ['*642', 'disc'], ['*335', 'disc'], ['237', 'klein'], ['642', 'klein']]) {
+    const v = quotient(sig, chart), { m, G } = v, S = mul(rot(1.2), mul(tx(0.07), rot(-1.2)));
+    v.make(false); for (let k = 0; k < 9; k++) v.step(S);
+    const list = v.make(false).tiles, { end, past } = list, sheets = starSheetsOf(v.collar, list.stars);
+    assert.ok(list instanceof Stars && past > 0.2 && past < 1, `${sig}: ${past}`);
+    // (the law of a line's width and of its paleness: chain-gl-shaders.js, RIBBON_WIDTH_GLSL; by the scale across the radius)
+    const inkOf = (F, lines, fade) => lines.reduce((sum, l) => {
+      const n = Math.max(2, Math.ceil(l.len / 0.05)), z = sampleHypSeg(l.a, l.b, n).map((p) => F[6] * p[0] + F[7] * p[1] + F[8] * p[2]), [a, b] = [fade(z[0]), fade(z[n])];
+      for (let i = 0; i < n; i++) { const h = (z[i] + z[i + 1]) / 2, k = chart === 'klein' ? G.Rpx / h : G.Rpx / (1 + h); if (h > Math.cosh(end)) sum += (l.len / n) * k * smooth(1.05, 1.28, k) * Math.min(1, Math.max(0.2, 0.15 * k) / 0.8) * (a + ((b - a) * (i + 0.5)) / n); }
+      return sum;
+    }, 0);
+    const inkOfStars = (list) => { let sum = 0; for (let i = 0; i < list.n; i++) sum += inkOf(list.place.slice(9 * i, 9 * i + 9), sheets[list.kind[i]].lines, (z) => 1 - smooth(Math.cosh(end), Math.cosh(end + past), z)); return sum; };
+    const now = inkOfStars(list), was = tileByTile(v, false).reduce((sum, t) => sum + inkOf(t.Mc || mul(t.M, m.geo.C[t.y]), sheetOf(v.collar[t.y]).lines, () => 1), 0);
+    assert.ok(now > 0.8 * was && now < 1.2 * was, `${sig}, ${chart}: ${(now / was).toFixed(2)} of the ink that there was`);
+    const fresh = quotient(sig, chart); fresh.m.st.root = m.st.root; standAt(fresh.m, m.st.view.slice());
+    assert.ok(Math.abs(inkOfStars(fresh.make(false).tiles) / now - 1) < 1e-3, `${sig}, ${chart}: another rim after the hand has gone`);
+  }
+});
+
 test('the picture is one at rest and in motion: the same list as the hand takes hold, and after it has let go no more than sways in and out', () => {
-  for (const [sig, chart] of [['642', 'band'], ['237', 'uhp'], ['3333', 'band'], ['238', 'disc'], ['23i', 'band']]) {
-    const v = quotient(sig, chart), places = (list) => [...list].map(({ y, par, Mc: c }) => `${y}/${par} ${(c[2] / c[8]).toFixed(5)} ${(c[5] / c[8]).toFixed(5)}`).sort().join('|');
+  for (const [sig, chart] of [['642', 'band'], ['237', 'uhp'], ['3333', 'band'], ['238', 'disc'], ['23i', 'band'], ['248', 'uhp']]) {
+    const v = quotient(sig, chart), at = (v) => (v + 1e-9).toFixed(5), places = (list) => [...list].map(({ y, par, Mc: c }) => `${y}/${par} ${at(c[2] / c[8])} ${at(c[5] / c[8])}`).sort().join('|');
     const rest = v.make(false).tiles, still = places(rest), end = rest.leastPx;
     assert.equal(places(v.make(true).tiles), still, `${sig} on the ${chart}: another list with the first moving picture`);
     for (let k = 0; k < 30; k++) v.step(mul(rot(1.1), mul(tx(0.04), rot(-1.1))));
@@ -169,9 +244,12 @@ test('no picture of a hand\'s way walks the surface anew, however far it goes, a
   setUhpViewport(null);
 });
 
+// (o2222 on the half-plane at zoom 8 was one flat grey until the second reading of 24 Dec 2026, and 234567 one flat brown: a large star that covered the middle of
+// the picture was called out of it. 642, whose stars are small, was all that was asked here)
 test('zoomed in and out again, and in a window of another size, the list is the picture\'s', () => {
-  for (const zoom of [1.3, 3, 11]) for (const chart of ['band', 'uhp', 'disc']) {
-    const v = quotient('642', chart, IPAD, { zoom }), { m, G, W, H } = v, toss = tosses(3);
+  const views = [1.3, 3, 11].flatMap((zoom) => ['band', 'uhp', 'disc'].map((chart) => ['642', chart, zoom])).concat(['o2222', '234567', '22*i', 'o22', '3333', '2,3,30'].flatMap((sig) => [5, 8, 15].map((zoom) => [sig, 'uhp', zoom])), ['3333', '234567', 'o2222'].flatMap((sig) => [3, 8].map((zoom) => [sig, 'band', zoom])), [['237', 'klein', 6], ['433', 'disc', 14]]);
+  for (const [sig, chart, zoom] of views) {
+    const v = quotient(sig, chart, IPAD, { zoom }), { m, G, W, H } = v, toss = tosses(3);
     let tiles = v.make(false).tiles;
     for (let k = 0; k < 6; k++) tiles = v.step(mul(rot(0.4), mul(tx(0.05), rot(-0.4))));
     const has = known(tiles);
@@ -180,9 +258,9 @@ test('zoomed in and out again, and in a window of another size, the list is the 
       const x = W * toss(), y = H * toss(), u = unproject(G, x, y), t = u && scaleMax(G, u.p) > 6 && locate(m.geo, u.p, null, 20000);
       if (!t) continue;
       asked++;
-      assert.ok(has(t.y, t.par, mul(t.M, m.geo.C[t.y])), `642 on the ${chart}, ${zoom} times: no tile at ${x.toFixed(0)}, ${y.toFixed(0)}`);
+      assert.ok(has(t.y, t.par, mul(t.M, m.geo.C[t.y])), `${sig} on the ${chart}, ${zoom} times: no tile at ${x.toFixed(0)}, ${y.toFixed(0)}`);
     }
-    assert.ok(asked > 40, `${chart}, ${zoom} times: ${asked} places`);
+    assert.ok(asked > 40, `${sig} on the ${chart}, ${zoom} times: ${asked} places`);
   }
   setUhpViewport(null);
 });
@@ -199,18 +277,18 @@ test('with the group\'s marks shown the tiles are kept all the same, and the mar
     for (const c of near) assert.ok(kept.cones.some((q) => q.f === c.f && Math.hypot(q.p[0] - c.p[0], q.p[1] - c.p[1]) < 1e-6 * c.p[2]), `${sig} on the ${chart}: a mark is not where the whole scene has it`);
     assert.ok((whole.segs.length > 0) === (kept.segs > 0) && (whole.lines.length > 0) === (kept.lines > 0), `${sig} on the ${chart}: its mirrors and lines`);
   }
-  // (a mirror that runs to a cusp may cross the picture from a copy whose middle is far out of it: all of it as before)
+  // (with mirrors shown that run to a cusp all of it is the tiler's, as before: page-scene-reach.js, laidByStars)
   for (const sig of ['*23i', '*iii']) for (const marks of [true, false]) assert.equal(quotient(sig, 'uhp', IPAD, { marks }).make(true).tiles instanceof Stars, !marks, `${sig}, marks ${marks ? 'shown' : 'off'}`);
   setUhpViewport(null);
 });
 
-test('the mirrors and the lines over the print go as far to the edge as it does: on ∗642 they had ended 6 px before it, and left a dark strip there', () => {
+test('the mirrors and the lines over the print go as far to the edge as it does, and to the corners: on ∗642 they had ended 6 px before it, and then 6.6 from the middle, and left a dark strip and four dark notches there', () => {
   const near = (c) => c.map((v) => Math.round(1e4 * v)).join(' '), half = (a, b) => { const s = [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; return [s[0] / s[2], s[1] / s[2]]; };
   for (const [sig, chart, atLeast] of [['*642', 'band', 6000], ['*642', 'uhp', 3000], ['*238', 'band', 9000], ['3*22', 'band', 1000], ['o2', 'band', 100], ['23×', 'band', 100]]) {
     const v = quotient(sig, chart, IPAD, { marks: true }), { G, W } = v, S = mul(rot(0.9), mul(tx(0.08), rot(-0.9)));
     v.make(false);
     for (let k = 0; k < 12; k++) v.step(S);
-    const sc = v.make(true), end = 1.05 * sc.tiles.leastPx, segs = [...sc.segs], lines = sc.lines, whole = v.make(false, true), at = new Map(), said = `${sig} on the ${chart}`;
+    const sc = v.make(true), end = 1.05 * sc.tiles.leastPx, segs = [...sc.segs], lines = sc.lines, whole = scene(v.m, sc.tiles.reach + 0.3, { cache: false }), at = new Map(), said = `${sig} on the ${chart}`;
     const key = ([x, y]) => `${Math.floor(500 * x)} ${Math.floor(500 * y)}`, has = (c) => { for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const q of at.get(`${Math.floor(500 * c[0]) + i} ${Math.floor(500 * c[1]) + j}`) || []) if (Math.hypot(q[0] - c[0], q[1] - c[1]) < 1e-5) return true; return false; };
     for (const [a, b] of segs) { const c = half(a, b); if (!at.has(key(c))) at.set(key(c), []); at.get(key(c)).push(c); }
     let asked = 0;

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { makeModel, decode } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { chartGeom } from '../src/chart.js';
-import { apply, mul } from '../src/hyp.js';
+import { apply, mul, toOrigin } from '../src/hyp.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { pantsOf } from '../src/pants-print.js';
 import { cullHypBall } from '../src/chain-gl-insts.js';
@@ -25,14 +25,14 @@ const slide = (d) => [Math.cosh(d), 0, Math.sinh(d), 0, 1, 0, Math.sinh(d), 0, M
 
 /** A context that draws nothing and counts, and the painter's own things as chain-gl.js hands them over. */
 function card() {
-  const gl = createProxyMockGl(), did = { made: 0, places: [], draws: [], fade: null }, u = new Proxy({}, { get: (_t, k) => k });
+  const gl = createProxyMockGl(), did = { made: 0, places: [], draws: [], fade: null, lineFade: null }, u = new Proxy({}, { get: (_t, k) => k });
   let bound = null, prog = null;
   Object.assign(gl, {
     createBuffer: () => { did.made++; return { made: did.made }; },
     bindBuffer: (what, b) => { if (what === gl.ARRAY_BUFFER) bound = b; },
     bufferSubData: (_w, _o, v) => { if (bound === ctx.sheetInstVbo) did.places.push(v.length / 9); },
     useProgram: (p) => { prog = p; },
-    uniform2f: (u, x, y) => { if (u === 'uFadeZ') did.fade = [x, y]; },
+    uniform2f: (u, x, y) => { if (u === 'uFadeZ') did[prog === 'line' ? 'lineFade' : 'fade'] = [x, y]; },
     drawElementsInstanced: (_m, many, _t, from, n) => did.draws.push({ prog, many, from, n }),
   });
   const ctx = {
@@ -145,9 +145,24 @@ test('the pieces fade toward the end of a walked scene, and not in a window deep
   const f = frameOf(m, collar, { V: mul(T_enter, slide(1.1)) });
   sheets.draw(ctx, { ...f, sceneR: 6 });
   assert.ok(did.fade[1] > did.fade[0] && did.fade[0] > 100, `${did.fade}`);
+  // (a list of tiles ends in whole lines, and one of stars in lines that go out over the way it goes on: stars-kept.js, past)
+  assert.deepEqual(did.lineFade, [0, 0]);
+  sheets.draw(ctx, { ...f, sceneR: 6, scene: { tiles: Object.assign([...f.scene.tiles], { end: 5, past: 0.5 }) } });
+  assert.deepEqual(did.lineFade, [Math.cosh(5), Math.cosh(5.5)]);
   did.fade = null;
   sheets.draw(ctx, { ...f, sceneR: 6, G: chartGeom('disc', W, H, 0, 40, W, 0, 0, deep) });
   assert.deepEqual(did.fade, [0, 0]);
+});
+
+test('a copy that has a corner on the very middle of a round picture is drawn, however its height there is rounded: on ∗222222 in the log-radial view a white piece stood until a hand moved the picture (24 Dec 2026)', () => {
+  for (const [sig, chart] of [['*842', 'log'], ['642', 'equi'], ['23i', 'soft'], ['3333', 'area'], ['237', 'disc'], ['642', 'klein']]) {
+    const m = makeModel(sig), collar = subtilingOf(m), f = frameOf(m, collar, { chart }), sheet = sheetOf(collar[0]), { x, y, z, n } = sheet.hull;
+    for (let k = 0; k < n; k++) {
+      // (the middle lies a billionth beyond the corner, off the tile)
+      const T0 = toOrigin([x[k], y[k], z[k]]), [u, v] = apply(T0, [0, 0, 1]), a = Math.atan2(v, u), T = mul(mul(turn(a), mul(slide(1e-9), turn(-a))), T0), low = T.map((w, i) => (i < 6 ? w : w * (1 - 4e-12)));
+      assert.ok(levelOf(f, sheet, T) >= 0 && levelOf(f, sheet, low) === levelOf(f, sheet, T), `${sig}, ${chart}, corner ${k}: level ${levelOf(f, sheet, low)}, and ${levelOf(f, sheet, T)}`);
+    }
+  }
 });
 
 test('the band\'s picture and the half-plane\'s lie on the print\'s own colour, whatever list the tiles come from, and go out into it along the edge: until 24 Dec 2026 it was the page\'s ground there, black by night, white by day', () => {

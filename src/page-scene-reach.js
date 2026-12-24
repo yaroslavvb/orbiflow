@@ -16,6 +16,7 @@ import { straightRim } from './chart-kinds.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { marksSeenTo } from './marks.js';
 import { getSceneMeta, reachOf } from './pattern.js';
+import { starsOf } from './stars-kept.js';
 import { screenDensity } from './browser.js';
 import { sheetOf } from './tile-sheet.js';
 
@@ -40,6 +41,8 @@ const ARMS_TO = 3.6;
  * 2026: at 2 pixels a flat notch or two showed on 2223 and 237, whose pieces are the smallest, and at 1.5 none that one would find.)
  */
 const PIECE_DOTS = 1.5, UNIT_PX = 0.92;
+/** In Poincaré's disc and in Klein's a print is laid by the star where each is of so many tiles and more: 237, 238, 245, 642 and their like. (2223, of stars of four and six, had 4,300 tiles there and as many as 3,000 stars.) */
+const MANY = 8;
 /** How wide a piece of the print `collar` is, in the plane's own measure: the side of a square as large as they are on the average. */
 const pieceSizes = new WeakMap();
 function pieceSize(collar) {
@@ -178,7 +181,7 @@ export function createPageSceneReach({
     const byTile = m.kind === 'H' && !uhpCull && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), arms = byTile ? (radial ? radial.to : Math.min(rBase, ARMS_TO)) : 0;
     const alone = !preRaw && !want.whole && !marksAlone && tilesAlone(m);
     // (a print laid by tiles has them from its own short list, and the marks over it, where they are shown, from theirs)
-    const stars = laid && (alone || marksAlone) ? starsOf(m, { rBase, arms, uhpCull, scaleCull }) : null;
+    const stars = laid && (alone || marksAlone) ? { cull: uhpCull, R: reachOf(m.geo, rBase, { scaleCull }, !!uhpCull).rWalk, leastPx: endOfPieces() } : null;
     return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: alone, stars, marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder };
   }
 
@@ -195,19 +198,18 @@ export function createPageSceneReach({
   /**
    * Are the tiles that such a print is laid by kept from picture to picture, and told by the star (stars-kept.js)? Not under a slider, whose
    * every picture is another surface; not deep in a zoom, where a few tiles fill the picture; and not on a surface with an open end.
-   * Nor where mirrors are shown that run to a cusp: the kept marks go by where the middle of a copy lies, and leave out the mirror of
-   * one that stands beside the picture and crosses it (on ∗23∞ in the half-plane up to 12,000 px of them, Thu 24 Dec 2026).
+   * Nor where mirrors are shown that run to a cusp, as on ∗23∞: there the tiles and the marks are the tiler's, as they were. (The kept marks
+   * left out such a mirror where the middle of its copy lies beside the picture. marks-kept.js, armShows, asks for the mirror itself since the
+   * same night, and the two together have not been measured yet.)
+   * In the two round charts they are where it is worth it (MANY). A radial view ends where a tile is 4 px wide and has few of them, 2,200 on
+   * the average of the page's surfaces: they stay as they were.
    */
   function laidByStars({ m, whole, sliding, paneOn, disc }) {
-    const collar = page.pane.collar, box = straightRim(page.view.chartKind) ? disc.rect() : null;
+    const collar = page.pane.collar, chart = page.view.chartKind, straight = straightRim(chart), box = straight ? disc.rect() : null;
     return strandy() && !!(collar && collar.byTile) && !whole && !sliding && !paneOn && !m.st.elementary && !m.geo.open && !(disc.deep && disc.deep())
-      && !(box && !(box.width > 0 && box.height > 0)) && !(marksOn() && getSceneMeta(m.geo, m.st).some((y) => y.collarSegs && y.collarSegs.some((s) => s.Xa || s.Xb)));
+      && (straight ? !!box && box.width > 0 && box.height > 0 : !isRadialChart(chart) && starsOf(m.geo).least >= MANY)
+      && !(marksOn() && getSceneMeta(m.geo, m.st).some((y) => y.collarSegs && y.collarSegs.some((s) => s.Xa || s.Xb)));
   }
-  /** From where to where they are taken. */
-  const starsOf = (m, walk) => ({
-    cull: walk.uhpCull, R: reachOf(m.geo, walk.rBase, walk, !!walk.uhpCull).rWalk, arms: walk.arms,
-    leastPx: endOfPieces(),
-  });
   /** How many px a unit has where the pieces are too small to be told apart. */
   const endOfPieces = () => Math.max(UNIT_PX, PIECE_DOTS / (Math.max(1, screenDensity()) * pieceSize(page.pane.collar)));
 

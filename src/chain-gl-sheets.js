@@ -86,11 +86,12 @@ void main() {
 
 /** The lines: a corner stands beside the line, across the way it runs, as far as the ribbons' own law of width says (RIBBON_VS). */
 export const SHEET_LINE_VS = `${SHEET_VS_HEAD}uniform vec4 uLook[${SHEET_LOOKS}];
+uniform vec2 uFadeZ;
 out float vAcrossPx;
 out float vHalfW;
 out float vVis;
 float uRib2, uWmax, uThin;
-const vec2 uPass = vec2(0.0), uFadeZ = vec2(0.0);
+const vec2 uPass = vec2(0.0);
 ${RIBBON_WIDTH_GLSL}
 void main() {
   mat3 T = mat3(aT0, aT1, aT2);
@@ -164,12 +165,12 @@ function pictureOf(G) {
 }
 /** The scale at a height z over the middle: all a round chart's scale goes by. */
 const _at = [0, 0, 1], roundPx = (G, z) => { _at[0] = Math.sqrt(z * z - 1); _at[1] = 0; _at[2] = z; return scaleMax(G, _at); };
-/** How large a copy is drawn: px to the unit at its nearest place, or 0 where all of it lies outside the picture. */
+/** How large a copy is drawn: px to the unit at its nearest place, or 0 where all of it lies outside the picture. (A height is held at 1: a corner that lies on the very middle told .99999999999, whose root is no number, and the copy was left out.) */
 function nearPx(G, { hull, bounds }, T, { most, seen }) {
   const { chartId, deep } = G;
   if (!deep && chartId === UHP_ID) return Math.min(most, G.S / Math.max(1e-9, leastOn(hull, T[6] - G.sinA * T[0] - G.cosA * T[3], T[7] - G.sinA * T[1] - G.cosA * T[4], T[8] - G.sinA * T[2] - G.cosA * T[5], 0)));
   if (!deep && chartId === BAND_ID) return G.S / Math.hypot(1, leastOn(hull, T[3], T[4], T[5], -1));
-  const z = leastOn(hull, T[6], T[7], T[8], 1);
+  const z = Math.max(1, leastOn(hull, T[6], T[7], T[8], 1));
   if (z >= seen) return 0;
   // (the window is a half-plane with its foot at the rim, one unit of it vRefPx; or, away from the rim, a disc about its own middle)
   if (deep) return Math.min(most, deep.mode === 2 ? (2 * most) / (1 + z) : Math.max(1, deep.vRefPx) / Math.max(1e-9, leastOn(hull, T[6] - T[3], T[7] - T[4], T[8] - T[5], 0)));
@@ -260,14 +261,14 @@ export function createTileSheets() {
     for (const levels of cards) for (const c of levels) if (c) { safeDel(gl, 'deleteVertexArray', c.vao); safeDel(gl, 'deleteBuffer', c.vbo); safeDel(gl, 'deleteBuffer', c.ibo); }
   }
 
-  /** The layer's sheets, by the tile or by the surface's stars, with what of them is on the card: null where a strand of it is no part of a sheet. */
+  /** The layer's sheets, by the tile or by the surface's stars, each once, with which of them a kind of copy has (of: -1 for none) and what of them is on the card: null where a strand of it is no part of a sheet. */
   function layerOf(gl, collar, stars = null) {
     const made = stars ? starSheetsOf(collar, stars) : null, key = made || collar;
     let layer = layers.get(key);
     if (layer) return layer.sheets ? layer : null;
     if (stars && !made) return null;
-    const sheets = made || Array.from(collar, sheetOf), whole = !!made || sheets.every((s, k) => s || !collar[k] || !collar[k].length);
-    layer = { gl, sheets: whole ? sheets : null, cards: sheets.map(() => []), top: sheets.map(() => 0) };
+    const kinds = made || Array.from(collar, sheetOf), whole = !!made || kinds.every((s, k) => s || !collar[k] || !collar[k].length), sheets = [...new Set(kinds)].filter(Boolean);
+    layer = { gl, sheets: whole ? sheets : null, of: kinds.map((s) => sheets.indexOf(s)), cards: sheets.map(() => []), top: sheets.map(() => 0) };
     layers.set(key, layer);
     layers.trim(key);
     return whole ? layer : null;
@@ -305,18 +306,18 @@ export function createTileSheets() {
 
   /** Every copy in sight is put in its group, by its kind and by how fine it is wanted: how many are drawn. */
   function sortCopies(frame, layer, list) {
-    const { G, fboDpr } = frame, { sheets, top } = layer, kinds = sheets.length, picture = pictureOf(G), { kind, place } = list;
+    const { G, fboDpr } = frame, { sheets, of, top } = layer, kinds = sheets.length, picture = pictureOf(G), { kind, place } = list;
     if (group.length < list.n) group = new Int16Array(2 * list.n);
     if (counts.length !== kinds * LEVELS) { counts = new Int32Array(kinds * LEVELS); starts = new Int32Array(kinds * LEVELS); }
     counts.fill(0);
-    for (let k = 0; k < kinds; k++) if (sheets[k]) top[k] = Math.max(top[k], sheetLevelFor(sheets[k], picture.most * fboDpr));
+    for (let k = 0; k < kinds; k++) top[k] = Math.max(top[k], sheetLevelFor(sheets[k], picture.most * fboDpr));
     let n = 0;
     for (let i = 0; i < list.n; i++) {
-      const k = kind[i], sheet = k >= 0 ? sheets[k] : null;
+      const k = kind[i] < 0 ? -1 : of[kind[i]];
       group[i] = -1;
-      if (!sheet) continue;
+      if (k < 0) continue;
       for (let c = 0; c < 9; c++) one[c] = place[9 * i + c];
-      const level = levelOf(frame, sheet, one, picture);
+      const level = levelOf(frame, sheets[k], one, picture);
       if (level < 0) continue;
       group[i] = k * LEVELS + level;
       counts[group[i]]++;
@@ -346,7 +347,7 @@ export function createTileSheets() {
     for (let k = layer.sheets.length - 1; k >= 0; k--) {
       const sheet = layer.sheets[k];
       let first = true;
-      for (let l = 0; l < LEVELS && sheet; l++) {
+      for (let l = 0; l < LEVELS; l++) {
         const g = k * LEVELS + l, n = counts[g];
         if (!n) continue;
         // (Klein's chart bends no line: a piece whose sides are all lines is its corners there)
@@ -366,7 +367,7 @@ export function createTileSheets() {
     const layer = layerOf(gl, collar, tiles.stars);
     if (!layer) return false;
     drawn = layer;
-    const list = listOf(frame, tiles, layer.sheets.length), n = sortCopies(frame, layer, list);
+    const list = listOf(frame, tiles, layer.of.length), n = sortCopies(frame, layer, list);
     told.tiles = n; told.draws = told.corners = 0;
     if (!n) return true;
     sendPlaces(ctx, frame, list, n);
@@ -380,6 +381,8 @@ export function createTileSheets() {
     drawPart(ctx, frame, layer, 0, inksOf(sheetFillP.u));
     if (!frame.noLines) {
       bindChartProgram(ctx, frame, sheetLineP);
+      // (the tiler's list ends in tiles that stand out of it with their lines whole; and the stars' in lines that go out: stars-kept.js, past)
+      gl.uniform2f(sheetLineP.u.uFadeZ, tiles.past ? Math.cosh(tiles.end) : 0, tiles.past ? Math.cosh(tiles.end + tiles.past) : 0);
       const inks = inksOf(sheetLineP.u), before = (sheet) => {
         inks(sheet);
         // (a thin line is 0.8 px wide at the least and pales below that, a cut half a px: RIBBON_WIDTH_GLSL, uThin)
@@ -410,7 +413,7 @@ export function createTileSheets() {
 
   function warm(ctx) {
     if (!drawn || drawn.gl !== ctx.gl) return;
-    drawn.sheets.forEach((sheet, k) => { for (let l = 0; sheet && l <= drawn.top[k]; l++) cardOf(ctx, drawn, k, l); });
+    drawn.sheets.forEach((_, k) => { for (let l = 0; l <= drawn.top[k]; l++) cardOf(ctx, drawn, k, l); });
   }
 
   /** Both programs drawn once with a corner of nothing, so that the card has them made before a picture asks (chain-gl.js, drawWarmPrograms). */

@@ -98,8 +98,8 @@ export function createSceneHelper(deps) {
       disc: getDisc(), fluid: getFluid(), lodGov: getLodGov(), governor: getGovernor(), paneOn: isPaneOn(), inLodStill: isInLodStill(),
     };
     let walk = walkOf(want);
-    // (a print laid by tiles has them from a list of its own. Where that has nothing, for the middle of the view lies out of the picture or
-    // the pane has told no window yet, they are walked with all else)
+    // (a print laid by tiles has them from a list of its own. Where that has nothing, for the pane has told no window yet, they are walked with
+    // all else)
     const stars = walk.stars ? starsNow(m, walk.stars) : null;
     if (walk.stars && !stars) walk = walkOf({ ...want, byTiles: true });
     if (walk.empty) {
@@ -107,7 +107,10 @@ export function createSceneHelper(deps) {
       setSceneState(raw, true, true, moves, encode(m));
       return { raw, frames: [], euclidCommas: null, onlyLines: true };
     }
-    const marks = walk.marksAlone ? marksScene(m, walk, page.view.feats, page.view.featAt) : null;
+    // (over such a print the marks go to the corners of the half-plane's picture and of the band's, as it does, and not to the walk's end;
+    // and where its edges come into the picture again, at the end of a pinch, they come in some at a time)
+    const out = stars && walk.uhpCull ? { ...walk, rBase: Math.max(walk.rBase, stars.reach), bySteps: moving } : walk;
+    const marks = walk.marksAlone ? marksScene(m, out, page.view.feats, page.view.featAt) : null;
     const raw = stars ? { ...(marks || makeEmptyScene(m.kind)), tiles: stars } : marks || preRaw || scene(m, walk.rBase, walk.tilesAlone ? { ...walk, onlyLines: true } : walk);
     if (marksAlone === 'ahead') return null;
     if (walk.onlyLines) {

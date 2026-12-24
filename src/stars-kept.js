@@ -6,55 +6,58 @@
 // the card: 7 and 2 ms of the 11 that its script took. Fewer tiles would have been quicker too, but it is the finest ones, along
 // the picture's edge, that are many, and a picture that leaves them out as it begins to move is another picture. So there is one list, at
 // rest and in motion. On the band and the half-plane it ends where a piece is a pixel and a half wide (page-scene-reach.js, PIECE_DOTS),
-// and beyond that lies the print's own colour (chain-gl-sheets.js, ground).
+// and beyond that lies the print's own colour (chain-gl-sheets.js, ground). In Poincaré's disc and in Klein's it serves 237, 642 and the
+// others whose tiles are many; the radial views end where a tile is 4 px wide, and have the tiler's list as before.
 //
 // Two things make it short and leave none out:
 //
 //   THE STAR. Tiles are small, and so many, only where the ends of a pair of pants are points of small orders. The tiles round
-//   one such point, the front and the back of the pants by turns, twice its order in all, are one figure: a star. Every tile
-//   that has such a point is in one star, round its point of the highest order. So the stars lay the plane as the tiles do, and
-//   there are 12 times fewer of them on 642, 14 on 237. What a star looks like is one sheet (tile-sheet.js, starSheetsOf), as
-//   what a tile looks like is.
+//   one such point, the front and the back of the pants by turns, twice its order in all, are one figure: a star. So the stars
+//   lay the plane as the tiles do, and there are 12 times fewer of them on 642, 14 on 237. What a star looks like is one sheet
+//   (tile-sheet.js, starSheetsOf), as what a tile looks like is. One sheet is as fine all over as its nearest place has to be: that
+//   costs the card little while the star is small, and on 888, whose stars go 3.2 from their middle, or up a cusp's arm, three to
+//   five times the corners. So a star is round the point of the highest order from which it goes no farther than STAR_REACH, and a
+//   tile that has no such point, or a cusp, is a star by itself.
 //   KEPT. As marks-kept.js has the group's marks: the copies stand where one view had them (the anchor), a picture takes in those
 //   that come and lets go of those that leave, and far from the anchor another set is begun, a part at each picture. Here a copy
 //   is told by its whole outline, a cusp's horn with it, and not by its middle, so none that shows is missing; and it is asked
 //   again only when the view has moved as far as that takes.
 //
-//   starsOf(geo)        the surface's kinds of stars: what tiles each has, and which stars lie next to it
+//   starsOf(geo)        the surface's kinds of stars: what tiles each has, which stars lie next to it, and how many tiles the least of them has
 //   createKeptStars()   one for the page: a function that gives the copies in sight (Stars) for a surface as it stands now, or
 //                       null where they cannot be told so: a surface with an open end, whose copies the funnels part
 
-import { I3, mul, mulInto, inv, invInto, apply, fromOrigin } from './hyp.js';
-import { sameMat9 } from './gl-math.js';
+import { I3, mul, mulInto, inv, invInto, apply, dist, fromOrigin, unitPt } from './hyp.js';
+import { KEEP, JUMP, SOONER, PART, MOST, farthest, loose, grown, wayOf, oneFrame } from './marks-kept.js';
 import { TileSet } from './tile-set.js';
 import { tileHere } from './tile-locate.js';
-import { rootTile } from './tile-walk.js';
+import { rootTile, geoMaxHexR } from './tile-walk.js';
 import { wholeOf } from './hyp-pieces.js';
 import { hullOf } from './tile-sheet.js';
 import { uhpViewport, protoStats } from './pattern.js';
 
-/** Round a point of a higher order than this the tiles are no star: there would be as many as in the picture. */
-const MOST_ORDER = 12;
-/** The arm of a tile, beyond where its outline is cut off at a cusp (tile-walk.js, cuspArms), is looked for where a unit has so many px and more. Nearer the edge the arms of the tiles that are not listed are thinner than a pixel. */
-const ARM_PX = 3;
-/** How far past the picture a copy is kept, so that a hand that sways does not take the same ones in again and again. */
-const KEEP = 0.15;
+/** Round a point of a higher order than this the tiles are no star, and none goes farther from its middle than so: there would be as many as in the picture, and as fine as the nearest (above). */
+const MOST_ORDER = 12, STAR_REACH = 1.35;
+/**
+ * The arm of a tile, beyond where its outline is cut off at a cusp (tile-walk.js, cuspArms), is looked for where a unit has so many px and more, and is
+ * in the picture where some of it is so many px wide there. (Without the second, 23∞ on the band had 18,000 tiles with the view as far down a cusp as it
+ * may go, and ∞∞∞ 75 million corners; now 10,000 and 45, where the tiler had 13,000 and 34 and left a bare half-disc. Narrower arms are nothing but
+ * their lines, one over another, and where they are not listed the print's own colour stands: at 0.2 px a pale half-disc 14 px high at the cusp's foot, and at
+ * this 2 px, which nobody finds.)
+ */
+const ARM_PX = 3, ARM_WIDE = 0.03;
 /** How much wider than the picture its window is taken, px: a hand's next step may show it. */
 const PAD_PX = 24;
-/** A step of the view longer than this (its cosh) shows another picture: the copies are walked to from its middle. */
-const JUMP = Math.cosh(1.2);
-/** How far the view may go from the anchor, for a picture that reaches R; and how much sooner the next set is begun, and what part of it a picture takes in (marks-kept.js says why). */
-const farthest = (R) => Math.max(3, Math.min(6, 11.5 - R)), SOONER = 2, PART = 1 / 8, SOME = 60;
-/** So many are the most that are kept. */
-const MOST = 60000;
+/** So many copies are taken into the next set at each picture, however few the first has (marks-kept.js says why there are two). */
+const SOME = 60;
 
 const kindsOf = new WeakMap();
 /**
- * The kinds of stars of a surface: { stars, at }. A star is { tiles: [{ y, par, at }], nb: [{ kind, Mc }], hull, most, wide, arms }: its tiles, each
+ * The kinds of stars of a surface: { stars, at, least }. A star is { tiles: [{ y, par, at }], nb: [{ kind, Mc }], hull, most, wide, arms, cusps }: its tiles, each
  * by its frame in the star's own; the stars that share a side with it; its outline, and the cosh and sinh of how far that goes from its middle;
- * and, by a cusp, the outline with the arms that run to it, or null.
+ * and, by a cusp, the outline with the arms that run to it, or null, and of each arm the middle of where it leaves the tile, P, and its cusp, X.
  * A pair of pants with no such point has its front and its back for stars of one tile. at[2 y + par]: { kind, to }, of which star that
- * tile is, and how the star's frame comes from the tile's.
+ * tile is, and how the star's frame comes from the tile's; least: of how many tiles the smallest star is.
  */
 export function starsOf(geo) {
   let got = kindsOf.get(geo);
@@ -63,7 +66,8 @@ export function starsOf(geo) {
   const across = (y, par, k) => nb[y][par].find((r) => r.via.seam === k).Mc;
   hex.forEach((H, y) => {
     let i = -1;
-    H.end.forEach((e, k) => { if (e.kind === 'cone' && e.order <= MOST_ORDER && (i < 0 || e.order > H.end[i].order)) i = k; });
+    const small = (e) => e.kind === 'cone' && e.order <= MOST_ORDER && H.verts.every((v) => dist(v, e.P) <= STAR_REACH);
+    if (!H.end.some((e) => e.kind === 'cusp')) H.end.forEach((e, k) => { if (small(e) && (i < 0 || e.order > H.end[i].order)) i = k; });
     if (i < 0) { for (const par of [0, 1]) { at[2 * y + par] = { kind: stars.length, to: I3 }; stars.push({ tiles: [{ y, par, at: I3 }], seams: [] }); } return; }
     // (the two seams that run to the point are crossed by turns, all the way round it. The star's frame is that of a front tile,
     // carried to the point: of its turns all are the same star)
@@ -82,9 +86,13 @@ export function starsOf(geo) {
     const round = (of) => s.tiles.flatMap((t) => { const M = mul(t.at, Ci[t.y]); return of(hex[t.y]).map((v) => apply(M, v)); }), body = round((H) => H.verts);
     // (a pair of pants squeezed onto its waist has no outline: it is told by how far it goes)
     s.hull = hullOf(body); s.most = body.reduce((z, p) => Math.max(z, p[2]), 1); s.wide = Math.sqrt(s.most * s.most - 1);
-    s.arms = s.tiles.some((t) => hex[t.y].end.some((e) => e.kind === 'cusp')) ? hullOf(round(wholeOf)) : null;
+    s.cusps = s.tiles.flatMap((t) => hex[t.y].end.filter((e) => e.kind === 'cusp').map((e) => {
+      const M = mul(t.at, Ci[t.y]), P = apply(M, unitPt([0, 1, 2].map((c) => e.ta[c] + e.tb[c]))), X = apply(M, e.X);
+      return { P, X, h: P[2] * X[2] - P[0] * X[0] - P[1] * X[1] };
+    }));
+    s.arms = s.cusps.length ? hullOf(round(wholeOf)) : null;
   });
-  got = { stars, at, nbs: Math.max(...stars.map((s) => s.nb.length)) };
+  got = { stars, at, least: Math.min(...stars.map((s) => s.tiles.length)), nbs: Math.max(...stars.map((s) => s.nb.length)) };
   kindsOf.set(geo, got);
   return got;
 }
@@ -98,7 +106,7 @@ export function starsOf(geo) {
  */
 function pictureOf(vp, R, leastPx) {
   const all = (reach, ...rows) => ({
-    reach, n: rows.length, row: Float64Array.from(rows.flatMap(([row]) => row)), size: Float64Array.from(rows, ([row]) => Math.hypot(...row)),
+    vp, reach, n: rows.length, row: Float64Array.from(rows.flatMap(([row]) => row)), size: Float64Array.from(rows, ([row]) => Math.hypot(...row)),
     sq: Float64Array.from(rows, (r) => r[1]), lim: Float64Array.from(rows, (r) => r[2]), keep: Float64Array.from(rows, (r) => r[3]),
   });
   const ball = (r) => [[0, 0, 1], 1, Math.cosh(r), Math.cosh(r + KEEP)], beside = (row, lim = 0) => [row, -1, lim, Math.sinh(Math.asinh(lim) + KEEP)];
@@ -124,19 +132,17 @@ function pictureOf(vp, R, leastPx) {
 
 /**
  * The copies in sight as the painter takes them (chain-gl-sheets.js): `n` of them, of what kind each is, and where it stands in the
- * picture, nine numbers each; and how many px a unit has where the half-plane's list and the band's end. Whoever goes over them is given
- * their tiles, as scene() lists those.
+ * picture, nine numbers each; and where the list ends: how many px a unit has there, on the half-plane and the band (leastPx), or how far
+ * out of a round chart that is, and how much farther its lines go out (end, past); and how far from the middle its farthest copy may
+ * show (reach). Whoever goes over them is given their tiles, as scene() lists those.
  */
 export class Stars {
-  constructor() { this.stars = []; this.leastPx = 0; this.n = 0; this.kind = new Int32Array(0); this.place = new Float64Array(0); }
+  constructor() { this.stars = []; this.leastPx = this.end = this.past = this.reach = 0; this.n = 0; this.kind = new Int32Array(0); this.place = new Float64Array(0); }
   get length() { let sum = 0; for (let i = 0; i < this.n; i++) sum += this.stars[this.kind[i]].tiles.length; return sum; }
   * [Symbol.iterator]() {
     for (let i = 0; i < this.n; i++) for (const { y, par, at } of this.stars[this.kind[i]].tiles) yield { y, par, Mc: mul(this.place.subarray(9 * i, 9 * i + 9), at) };
   }
 }
-
-/** The typed array a with room for n entries of `width` numbers, what is in it kept. */
-const grown = (a, n, width) => { const b = new a.constructor(n * width); b.set(a); return b; };
 
 /** A set of copies: those in the picture, as the view that it was begun in has them. */
 function createSet() {
@@ -168,13 +174,9 @@ function createSet() {
 
   /** How the picture stands to the anchor now, into rv; or why it cannot be told from where it stood. */
   function follow(g) {
-    if (!g.cam || !(g._expectedRoot === g.st.root && sameMat9(g._expectedView, g.st.view))) return 'the view was set anew';
-    const ep = g.camEpoch || 0;
-    if (ep !== epoch && (ep !== epoch + 1 || !g.camPrev)) return 'the view was set anew';
-    invInto(nine, camWas);
-    if (ep !== epoch) mulInto(nine, g.camPrev, nine);
-    mulInto(step, g.cam, nine);
-    camWas = g.cam; epoch = ep;
+    const why = wayOf(g, camWas, epoch, step);
+    if (why) return why;
+    camWas = g.cam; epoch = g.camEpoch || 0;
     if (!(step[8] <= JUMP)) return 'the view jumped';
     // (a step moves a place that stands so high over the middle by no more than that times how far it is from no step; and a few steps, one
     // after the other, by the product of what each does: so it is the logarithms that are added up, ask)
@@ -184,22 +186,17 @@ function createSet() {
     // what each rounds. Where the page has gone over to another tile, that one is noted as the steps have it)
     mulInto(rootNow, g.M[g.st.root], g.C[g.st.root]);
     mulInto(nine, invInto(nine, rv), rootNow);
-    if (g.st.root !== rootWas || !oneFrame(nine, root)) { rootWas = g.st.root; root.set(nine); }
+    if (g.st.root !== rootWas || !oneFrame(nine, root, 0)) { rootWas = g.st.root; root.set(nine); }
     mulInto(rv, rootNow, invInto(nine, root));
     return '';
   }
-  /** Are A and B one tile's frame, but for rounding? */
-  const oneFrame = (A, B) => A[8] * B[8] - A[2] * B[2] - A[5] * B[5] < 1.02 && A[0] * B[0] + A[3] * B[3] - A[6] * B[6] > 0.9 && A[1] * B[1] + A[4] * B[4] - A[7] * B[7] > 0.9;
-
-  // (no two stars of a kind stand so near each other: what rounding leaves of a place, tile-set.js, and more farther out)
-  const near = (z) => Math.max(TileSet.slack(z), 2e-7 * (1 + z));
   /** The number of the copy of that kind whose frame is `nine`, or -1. */
-  const known = (k) => at.findIdxXYZ(k, 0, nine[2], nine[5], nine[8], near(nine[8]));
+  const known = (k) => at.findIdxXYZ(k, 0, nine[2], nine[5], nine[8], loose(nine[8]));
   /** That copy is in the picture from now on, and is to be asked for its neighbours. */
   function copyAt(k) {
     const i = free.length ? free.pop() : top++;
     if (i >= room) { room *= 2; frames = grown(frames, room, 9); stays = grown(stays, room, 1); alone = grown(alone, room, 1); comes = grown(comes, room, told.nbs); is = grown(is, room, 1); kind = grown(kind, room, 1); }
-    at.addIdxXYZ(k, 0, nine[2], nine[5], nine[8], near(nine[8]), i);
+    at.addIdxXYZ(k, 0, nine[2], nine[5], nine[8], loose(nine[8]), i);
     for (let c = 0, o = 9 * i; c < 9; c++) frames[o + c] = nine[c];
     is[i] = 1; kind[i] = k; stays[i] = alone[i] = -1;
     comes.fill(-1, i * told.nbs, (i + 1) * told.nbs);
@@ -245,13 +242,38 @@ function createSet() {
    */
   let isIn = false, spare = 0;
   function judge(F, o, k, kept) {
-    const { hull, most, wide, arms } = told.stars[k];
+    const { hull, most, wide, arms, cusps } = told.stars[k];
     ask(F, o, kept, shown, bodyAt, hull, most, wide);
-    if (!arms) return;
-    const was = isIn, had = spare;
+    // (either will do: while its body shows nobody asks for the arms, and one that is out may come in by the first of the two)
+    if (isIn || !arms) return;
+    const had = spare;
     ask(F, o, kept, shownArms, armsAt, arms, Infinity, Infinity);
-    // (either will do: it stays as long as the one that lasts, and comes as soon as the first)
-    if (was || isIn) { spare = was && isIn ? Math.max(had, spare) : was ? had : spare; isIn = true; } else spare = Math.min(had, spare);
+    if (!isIn) { spare = Math.min(had, spare); return; }
+    // (a hair is out, and asked again at the next picture: a wider stretch of it may have come in)
+    if (armPx(F, o, cusps) < (kept ? 0.8 : 1) * ARM_WIDE) { isIn = false; spare = 0; }
+  }
+  /**
+   * How wide an arm of that copy is, px, where the picture shows the widest of it. Its middle line is e^-t P + sinh(t) X / h at the way t from
+   * the tile, and the arm as wide there as that place tells of X, h e^-t. By a row that place says a / u + b u, u = e^t; and the nearest that all rows
+   * let in is the widest: farther down the picture's scale grows no faster than the arm closes.
+   */
+  function armPx(F, o, cusps) {
+    const { n, lim, vp } = shownArms;
+    let most = 0;
+    for (const { P, X, h } of cusps) {
+      let from = 1, to = Infinity, a0 = 0, b0 = 0;
+      for (let c = 0; c < n; c++) {
+        const p = armsAt[3 * c], q = armsAt[3 * c + 1], r = armsAt[3 * c + 2], x = p * F[o] + q * F[o + 3] + r * F[o + 6], y = p * F[o + 1] + q * F[o + 4] + r * F[o + 7], z = p * F[o + 2] + q * F[o + 5] + r * F[o + 8];
+        const b = (x * X[0] + y * X[1] + z * X[2]) / (2 * h), a = x * P[0] + y * P[1] + z * P[2] - b, L = lim[c], root = Math.sqrt(Math.max(0, L * L - 4 * a * b));
+        if (c === 0) { a0 = a; b0 = b; }
+        if (b > 0) { if (L * L < 4 * a * b) to = 0; from = Math.max(from, (2 * a) / (L + root)); to = Math.min(to, (L + root) / (2 * b)); } else from = Math.max(from, (2 * a) / (L + root));
+      }
+      const v = a0 / from + b0 * from, px = (vp.S * h) / (from * (vp.band ? Math.hypot(1, v) : Math.max(1e-9, v)));
+      if (from <= to) most = Math.max(most, px);
+      // (the line passes the picture by, and a side of so wide an arm may not)
+      else if (px > 2 * PAD_PX) return Infinity;
+    }
+    return most;
   }
   /**
    * The same for one outline and the rows of one picture (`rows`: as the anchor has them). A row tells a place p by row · p, and a way w of
@@ -265,8 +287,10 @@ function createSet() {
     for (let c = 0; c < n; c++) {
       const sq = sqs[c], p = rows[3 * c], q = rows[3 * c + 1], r = rows[3 * c + 2], to = kept ? keep[c] : lim[c], v = p * x + q * y + r * z;
       if (v <= to) { least = Math.min(least, (to - v) / (size[c] * up)); continue; }
-      // (its middle lies out by this row, and some of the star may still come in: no nearer than a disc about it does, and that says it of most)
-      let low = most < Infinity ? most * v - wide * Math.sqrt(v * v - sq) : -Infinity;
+      // (its middle lies out by this row, and some of the star may still come in: no nearer than a disc about it does, and that says it of
+      // most. Where the row tells a height and the disc holds the place that this is over, its least is 1: until 24 Dec 2026 a large star that
+      // covered the middle of a zoomed picture was called out of it, and o2222 on the half-plane at zoom 8 was one flat grey)
+      let low = !(most < Infinity) ? -Infinity : sq > 0 && v < most ? 1 : most * v - wide * Math.sqrt(v * v - sq);
       if (!hull || low > 1.5 * to + 0.2) { thin = low > 0 ? (most * up + wide * Math.sqrt(up * up - 1)) / low : Infinity; lowAt = Infinity; } else {
         low = lowest(hull, p * F[o] + q * F[o + 3] + r * F[o + 6], p * F[o + 1] + q * F[o + 4] + r * F[o + 7], v, sq,
           rv[6] * F[o] + rv[7] * F[o + 3] + rv[8] * F[o + 6], rv[6] * F[o + 1] + rv[7] * F[o + 4] + rv[8] * F[o + 7], up);
@@ -356,22 +380,24 @@ export function createKeptStars() {
 
   /**
    * The copies in sight for the surface m as it stands. cull: what the walk of the half-plane or the band goes by (page-scene-reach.js,
-   * uhpCullOf), and leastPx, how small a unit is where they are drawn no more; null in a round chart: R, how far out that is drawn, and
-   * `arms`, how far a cusp's arms are looked for.
+   * uhpCullOf), and leastPx, how small a unit is where they are drawn no more; null in a round chart, for a surface that is laid by stars
+   * alone, and R: how far out the tiles went there that were asked one by one.
    */
-  return function starsNow(m, { cull, R, arms, leastPx }) {
+  return function starsNow(m, { cull, R, leastPx }) {
     const g = m.geo, vp = cull ? uhpViewport() : null;
     // (the pane tells its window as it draws: one of another chart is no word of this)
     if (g.open || m.st.elementary || (cull && !(vp && !!vp.band === !!cull.band && Math.abs(vp.cosA - cull.cosA) + Math.abs(vp.sinA - cull.sinA) < 1e-4))) return null;
-    const is = [R, arms, leastPx, ...(vp ? [vp.S, vp.W, vp.H, vp.cx, vp.cy, vp.y0, vp.cosA, vp.sinA, vp.band, vp.upright] : [])];
-    if (is.length !== asked.length || is.some((v, k) => v !== asked[k])) { asked = is; picture = pictureOf(vp, R, leastPx); forArms = pictureOf(vp, arms, Math.max(leastPx, ARM_PX)); }
+    // (asked one by one, the last tiles of a round picture reached out of it with their lines, fewer and fewer of them out to the depth of a
+    // tile, and a star brings a dozen at once: by day the rim was a string of dark dots. So this list goes so much farther, and the lines go
+    // out over that way: chain-gl-sheets.js, draw)
+    const past = vp ? 0 : geoMaxHexR(g), is = [R + past, leastPx, ...(vp ? [vp.S, vp.W, vp.H, vp.cx, vp.cy, vp.y0, vp.cosA, vp.sinA, vp.band, vp.upright] : [])];
+    if (is.length !== asked.length || is.some((v, k) => v !== asked[k])) { asked = is; picture = pictureOf(vp, R + past, leastPx); forArms = vp ? pictureOf(vp, 0, Math.max(leastPx, ARM_PX)) : picture; }
     const lim = farthest(picture.reach);
     let why = '', taken = 0;                                                           // (how many are taken in for this picture)
     if (geo !== g) { why = geo ? 'the shape changed' : 'the first walk'; geo = g; told = starsOf(g); } else why = now.follow(g);
     if (!why) { now.tend(picture, forArms); taken = now.added; if (!now.live) why = 'nothing was left'; }
     if (why) {
       now.begin(g, told); now.tend(picture, forArms); taken = now.added; begun = false;
-      if (!now.live) { geo = null; return null; }
     } else {
       const off = Math.acosh(Math.max(1, now.rv[8]));
       if (begun && next.follow(g)) begun = false;
@@ -385,7 +411,7 @@ export function createKeptStars() {
     protoStats.frames++;
     if (why) { protoStats.fullRebuilds++; protoStats.lastRebuildWhy = why; }
     protoStats.addedTiles += taken; protoStats.evictedTiles += now.gone; protoStats.reusedTiles += Math.max(0, now.live - taken);
-    list.leastPx = leastPx;
+    list.leastPx = leastPx; list.end = R; list.past = past; list.reach = picture.reach;
     return now.lay(list);
   };
 }

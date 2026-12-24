@@ -58,15 +58,15 @@ export function sheetOf(entry) {
 const starred = new WeakMap();
 /**
  * The sheets of the kinds of stars that a surface has, for the print `collar` (an entry for every kind of tile; with byPar one for the
- * back of a pair of pants too, so many further on), each in its star's own frame. null for one that has nothing to draw; and null for
- * them all, where a strand of the print is no part of a sheet.
+ * back of a pair of pants too, so many further on), each in its star's own frame; of a star of one tile that is the tile's own sheet. null
+ * for one that has nothing to draw; and null for them all, where a strand of the print is no part of a sheet.
  */
 export function starSheetsOf(collar, stars) {
   let got = starred.get(collar);
   if (!got || got.stars !== stars) {
     const back = collar.byPar | 0, entryOf = ({ y, par }) => collar[back && par ? y + back : y];
     const whole = Array.from(collar).every((entry) => !entry || !entry.length || sheetOf(entry));
-    got = { stars, list: whole ? stars.map(({ tiles }) => { const held = tiles.map((t) => ({ entry: entryOf(t), at: t.at })).filter(({ entry }) => entry && entry.length); return held.length ? makeSheet(held) : null; }) : null };
+    got = { stars, list: whole ? stars.map(({ tiles }) => { const held = tiles.map((t) => ({ entry: entryOf(t), at: t.at })).filter(({ entry }) => entry && entry.length); return tiles.length === 1 ? sheetOf(entryOf(tiles[0])) : held.length ? makeSheet(held) : null; }) : null };
     starred.set(collar, got);
   }
   return got.list;

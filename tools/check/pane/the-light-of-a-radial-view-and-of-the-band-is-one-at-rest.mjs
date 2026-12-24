@@ -98,3 +98,34 @@ section('his note of Wed 23 Dec 2026, 17:42, on the iPad ("I\'m scrolling down i
   ok(!bare.length, 'and in no frame is there ground of the page in the outer 8 px, nor in the last 60 px of either end (a hundredth there)', bare.join('; '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 40);
+
+// ---- the rim of the round charts by day, where the Quotient of 237, 642 and their like is laid by the star. The first writing of that night laid a star with all its lines
+// wherever one tile of it showed: on the white ground the rim of 237's disc was a string of dark dots, 6 of L* darker than its tiles had made it, and the soft view had
+// dark tufts all round. Here the same view is painted twice by one painter, from the page's own list and from its tiles one by one, and the outermost rings are held
+// beside each other. (test/stars-kept.test.js asks the same of the lines alone, on more surfaces and after a hand's way.)
+section('his note of Wed 23 Dec 2026, 17:42, at 642 on the band ("it\'s not meeting the 60 fps. It\'s jumpy"), and what mended it in the round charts: by day the rim of the Quotient is as light by the short list as it is with its tiles laid one by one', async () => {
+  const err0 = errors.length, bad = [], said = [], n1 = (x) => x.toFixed(1);
+  const views = [['237', 'disc', 'stars'], ['642', 'disc', 'stars'], ['*433', 'disc', 'stars'], ['238', 'klein', 'stars'], ['642', 'soft', 'tiles'], ['2223', 'disc', 'tiles']], address = ([sig, chart]) => `k=${sig}&chart=${chart}&print=quotient&marks=0&dec=0&theme=light`;
+  const { ctx, page } = await stepped(address(views[0]), 'ipad-chrome');
+  await page.evaluate(ringLight);
+  for (const v of views) {
+    if (v !== views[0]) await standAt(page, address(v));
+    const r = await page.evaluate(async () => {
+      const O = window.orbiflow, D = O.disc, K = window.__rings, S = window.__step, was = D.draw; let last = null;
+      D.draw = function (o) { last = o; return was.call(this, o); };
+      for (let i = 0; i < 6; i++) await S.frame(() => K.wheel(1.8, 2.4));
+      await S.frames(60); await S.made();
+      const now = K.read(40), list = last.scene.tiles, copies = list.n ?? list.length, by = list.stars ? 'stars' : 'tiles', all = O.scene().tiles;
+      was.call(D, { ...last, scene: { ...last.scene, tiles: all } });
+      const one = K.read(40); D.draw = was;
+      let ring = 0, at = 0; for (let i = 1; i < 40; i++) { const d = Math.hypot(...now.rings[i].map((c, k) => c - one.rings[i][k])); if (d > ring) { ring = d; at = (i + 0.5) / 40; } }
+      return { ring, at, copies, by, tiles: all.length, rim: now.rings[39][0] };
+    });
+    const line = `${v[0]} ${v[1]}: ${n1(r.ring)} at ${r.at.toFixed(2)} of the radius (${r.copies} ${r.by} and ${r.tiles} tiles, L* ${n1(r.rim)} at the rim)`;
+    said.push(line);
+    if (!(r.ring < 2 && r.by === v[2])) bad.push(line);
+  }
+  await ctx.close();
+  ok(!bad.length && said.length === views.length, 'no ring of the picture, a fortieth of the radius wide, is of another colour by 2 in CIELAB, where 2 is just seen; and the stars serve where the tiles are many', bad.length ? bad.join('; ') : `(${said.join('; ')})`);
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 20);

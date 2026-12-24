@@ -28,14 +28,19 @@ function askedOfCard() {
 const KLEIN = 'k=ooo&p=adC.beA.cfB.def&c=3.93595_0.375_1_o0/3.93595_0.375_2_o1/3.93595_0.375_3_o2/3.93595_0.375_0/3.93595_0.375_0/3.93595_0.375_0&print=quotient&marks=0&v=3_-2.5818493_1.7666896152_1.8944498289';
 const SEVEN = 'k=ooooooo&p=aAh.bBi.cCj.dDk.eEl.fFm.gGn.hio.jkp.mnq.lqr.opr&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/2_0_4_o3/2_0_5_o4/2_0_6_o5/2_0_7_o6/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0&chart=klein&print=quotient&marks=0&v=1_3.0762492109_0.3854898908_2.07977473';
 // (with the most draws, and the most millions of corners, that a frame of a drag may ask for. Before, on the first three: 1917 and 76, 540 and 19, 11 and 7.7.
-// And the most copies whose places it sends, where the tiles are told by the star, src/stars-kept.js: his note of Wed 23 Dec 2026, 17:42, of 642 on the band,
-// "it's not meeting the 60 fps. It's jumpy". There they were 11,600 until then, on 237 34,200, and in the disc 13,500 and 8,400)
+// And the most copies whose places it sends, where the tiles are kept, src/stars-kept.js: his note of Wed 23 Dec 2026, 17:42, of 642 on the band,
+// "it's not meeting the 60 fps. It's jumpy". There they were 11,600 until then, on 237 34,200, on 24∞ 10,500, and in the disc 13,500 and 8,400.
+// The next three are of large stars and of cusps, which the first writing of that night laid as one mesh each, as fine as its nearest place: 16 million
+// corners for the 7 that 234567 had asked for on the band, 47 for 12 in the log-radial view, and 15 for 9 on 24∞)
 const VIEWS = [
   ['his view of Wed 23 Dec, 17:42: 642 on the band', 'ipad-chrome', 'k=642&p=012&c=&chart=band&print=quotient&marks=0&v=0_-1.3407997709_1.0604170791_-1.4863313936', 24, 4, 2300],
   ['237 on the band', 'ipad-chrome', 'k=237&chart=band&print=quotient&marks=0', 24, 4, 2400],
   ['642 in the half-plane', 'ipad-chrome', 'k=642&chart=uhp&print=quotient&marks=0', 24, 3, 1200],
-  ['237 in the disc', 'ipad-chrome', 'k=237&print=quotient&marks=0', 24, 4, 1900],
-  ['238 in the disc', 'ipad-chrome', 'k=238&print=quotient&marks=0', 24, 4, 1300],
+  ['237 in the disc', 'ipad-chrome', 'k=237&print=quotient&marks=0', 24, 4, 2700],
+  ['238 in the disc', 'ipad-chrome', 'k=238&print=quotient&marks=0', 24, 4, 2000],
+  ['234567 on the band', 'ipad-chrome', 'k=234567&chart=band&print=quotient&marks=0', 90, 7, 3200],
+  ['234567 in the log-radial view', 'ipad-chrome', 'k=234567&chart=log&print=quotient&marks=0', 48, 15],
+  ['24∞ on the band', 'ipad-chrome', 'k=24i&chart=band&print=quotient&marks=0', 24, 10, 9000],
   ['his view of Tue 22 Dec, 14:07: Klein\'s shape', 'laptop', KLEIN, 170, 14],
   ['his view of Sat 19 Dec, 15:15: ooooooo in Klein\'s chart', 'ipad-chrome', SEVEN, 220, 4],
   ['his view of Sat 19 Dec, 20:08: ∗842', 'ipad-chrome', 'k=*842&p=k0-k1-k2&c=&print=quotient&marks=0&v=0_0.9635894411_0.4897225116_2.466596545', 24, 3],
