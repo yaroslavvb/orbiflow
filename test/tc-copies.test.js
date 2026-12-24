@@ -243,6 +243,20 @@ test('a row the pointer has left before it was drawn is not drawn', () => {
   assert.deepEqual(got, over.state(), 'the second row\'s');
 });
 
+test('a row is drawn all the same where the page has no time between two pictures', () => {
+  // (a print that takes all of its time on a screen of 120 Hz: no slack is handed out until it stops, test/loop.test.js,
+  //  "when every callback draws on a 120 Hz screen", his iPad's Clocks of Fri 11 Dec 2026)
+  for (const s of surfaces(['*642', 'oo', '333'])) {
+    const { over, calls, rest, picture } = overlayOf(s.m, s.base, paneOf(s.kind, { scale: scaleFor(s.grp) }));
+    over.show(s.gens[0].M);
+    for (let i = 0; i < 12; i++) picture();
+    assert.deepEqual([over.state().type, calls.clear, calls.told], [s.gens[0].what.type, 1, 1], `${s.sig}: drawn once, and the page told`);
+    // (the slack comes after all)
+    while (rest()); picture();
+    assert.deepEqual([calls.clear, calls.told], [1, 1], `${s.sig}: and not once more`);
+  }
+});
+
 test('a curve is followed as the chart has it: cut at the limb, whole to the rim, and not across a tear', () => {
   const globe = paneOf('S'), at = (x) => globe.toScreen(x);
   // the great circle across the x axis, tilted: half of it faces the eye

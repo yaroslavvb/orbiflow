@@ -868,19 +868,25 @@ export function createTcOverlay(deps) {
    * Until 23 Dec 2026 a row's entry did both inside a picture's own callback, 3 to 9 ms of it for ∗642 on an M4.
    */
   function first() {
-    if (!shown) return false;
+    if (!shown || shown.drawn) return false;
     if (!shown.copies) { const v = viewNow(); if (v.mp && walkOf(v.grp).walls.length) { copiesFor(v); return true; } }
     draw(nowMs());
     shown.drawn = true;
     deps.onChange?.();
     return false;
   }
-  // (in the frames that are pictures by the page's pacer, as the pattern under it)
-  const tick = (now) => { raf = 0; if (!shown) return; if (shown.drawn && pictureDue(now)) draw(now); raf = requestAnimationFrame(tick); };
+  // (in the frames that are pictures by the page's pacer, as the pattern under it. A generator that is not drawn after six of
+  //  them is drawn in the next: on a screen of 120 Hz a print that takes all of its time leaves no slack, loop.js)
+  const tick = (now) => {
+    raf = 0;
+    if (!shown) return;
+    if (pictureDue(now)) { if (shown.drawn) draw(now); else if (++shown.waited > 6) while (first()); }
+    raf = requestAnimationFrame(tick);
+  };
   function show(M, look = {}) {
     if (!M) { hide(); return; }
     if (shown && shown.M.length === M.length && shown.M.every((x, i) => x === M[i]) && shown.fillHome === look.fillHome && shown.fillImage === look.fillImage) return;
-    shown = { M: Array.from(M), shapes: null, fig: null, copies: null, grp: null, drawn: false, fillHome: look.fillHome, fillImage: look.fillImage };
+    shown = { M: Array.from(M), shapes: null, fig: null, copies: null, grp: null, drawn: false, waited: 0, fillHome: look.fillHome, fillImage: look.fillImage };
     drawnKey = '';
     t0 = nowMs();
     canvas.hidden = false;
