@@ -594,3 +594,11 @@ export function* planFluidSkip(f) {
   return done({ restNow, canSkipFluidDraw2 });
 }
 planFluidSkip.asks = done(['moving', 'glide', 'play', 'pendingSlide', 'movedAt', 'structuralOverlay', 'marks', 'selected', 'active', 'preview', 'probe', 'fading', 'decomposing', 'tagsSeeded', 'slideUntil']);
+
+// ─────────────────────────────────────────────── what the page's meter looks at ───────────────────────
+
+/**
+ * Of a picture that moves on an iPad or a phone, so many in a row are looked at, every half second (src/meter-probes.js): half of an
+ * iPad's, and a quarter of a phone's, whose card nobody has asked yet what it takes for a look.
+ */
+export const looksInARow = (device) => (device.isPhone ? 8 : 15);

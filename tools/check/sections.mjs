@@ -339,5 +339,6 @@ export const FILES = [
   'fluid/from-the-first-picture-of-the-jets-on-no-frame-waits-for-their-programs.mjs',
   'ui/a-chip-writes-its-card-once-and-a-row-is-drawn-between-pictures.mjs',
   'fluid/black-stays-black-under-a-fast-scroll.mjs',
+  'meters/a-picture-that-only-moves-is-no-pop-and-one-that-steps-is.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

@@ -1173,7 +1173,7 @@ export function createSkipLogger(deps = {}) {
       mode: view.mode, jetsLook: view.jetsLook, zoom: view.zoom, tier: tierVal, tierMin, tierMax, tierChanges: resolution.count,
       tierEvents: tierEventsOut, toy: view.toy, decomposing: view.decomposing, playing: view.playing,
       startUrlHash: startHash, url: currentHash, frames: deltaFrames, skips: deltaSkips, totalSkips, lostRefreshes,
-      pops: deltaPops, totalPops, popReadbacks: deltaReadbacks, maxPopScore, maxPopDL, maxPopDHF, maxPopDFine, popEvents, nearMissPops,
+      pops: deltaPops, totalPops, ...(fid?.popRule ? { popRule: fid.popRule } : {}), popReadbacks: deltaReadbacks, maxPopScore, maxPopDL, maxPopDHF, maxPopDFine, popEvents, nearMissPops,
       ...fdFields, anomalies: anomaliesOut, fidelity: fidelitySummary, diagnostics,
       solver: solverSummary,
       ...(gpuMetricsSummary ? { gpuMetrics: gpuMetricsSummary } : {}),

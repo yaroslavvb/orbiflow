@@ -64,22 +64,39 @@ export function createSurfaceQuality({
     });
   }
 
-  /** The Surface's own look, after its own draw: a decomposed view can show both panes. */
-  function look({ t, m, stage, shown2Now }) {
+  let journey = null;
+  /** Has the printed donut opened or closed since this was last asked? Unfold leads it there, and the Surface draws it (surface-guest.js). */
+  function isUnfolding() {
+    const unf = guests.view('unf'), was = journey;
+    journey = unf?.onTorus?.() ? unf.pos() : null;
+    return journey !== was;
+  }
+
+  /**
+   * The Surface's own look, after its own draw: a decomposed view can show both panes. `step`: how far its camera went since the
+   * picture before (surface-ghost.js).
+   */
+  function look({ t, m, stage, shown2Now, fstate, slidingNow }, step) {
     handleSample = null;
     if (guests.active() || isPageHiddenNow()) {
       if (!shown2Now) clearSurfaceProbe();
       return;
     }
     if (!c3El || c3El.width < 32 || c3El.height < 32) return;
-    const does = stage?.loopState?.(t), turning = !!does?.animating;
-    if (!turning && (stage?.handleStats || stage?.cutBandInfo) && handleTimer === null) handleTimer = setTimeout(checkHandles, 100);
-    fidelity.observeSurfaceAlias(stage, t, isDark(), () =>
-      stage === getStage() && m === page.view.m && isShown3() && !guests.active() && !isPageHiddenNow());
     // (the picture moves with the figure as well as with the eye. Until Wed 23 Dec 2026 the eye alone was asked: a printed figure on its way
     // through Unfold, played or under its slider, was looked at as one at rest is, twice a second, and judged as one. A fifth of all the
     // pops that his devices counted from 22 Dec on came of it)
-    if (!shown2Now) maybeScheduleSurfaceProbe({ moving: turning || !!does?.shaping, drawn: true, t });
+    const does = stage?.loopState?.(t), turning = !!does?.animating, moving = isUnfolding() || turning || !!does?.shaping;
+    if (!turning && (stage?.handleStats || stage?.cutBandInfo) && handleTimer === null) handleTimer = setTimeout(checkHandles, 100);
+    fidelity.observeSurfaceAlias(stage, t, isDark(), () =>
+      stage === getStage() && m === page.view.m && isShown3() && !guests.active() && !isPageHiddenNow());
+    if (!shown2Now) {
+      // (what moves and not by its camera, as the donut that opens, moves by itself to the meter: nobody says how far it went)
+      const zooming = step?.zoomPx > 0.1, bySelf = moving && !(step?.stepPx > 0.05) && !zooming && !slidingNow;
+      maybeScheduleSurfaceProbe({
+        moving, drawn: true, t, stepPx: step?.stepPx, zooming, sliding: slidingNow, alive: !!(fstate.fluidRunning || fstate.hadPhase || bySelf),
+      });
+    }
   }
 
   return { rest, getStats, sample, look };

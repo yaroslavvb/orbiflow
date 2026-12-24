@@ -41,18 +41,18 @@ test('Principle 10: Clocks shutter turn detects dark-ground blackening (19->15 1
     tr.sampleCanvasPixels(makeCanvasFrame(W, H, bgMove, rectsBlur), W, H, {
       t: nowT, source: 'clocks', renderPath: '2d-blur', moving: true, stepPx: 20,
     });
-    const afterEntry = tr.get();
-    assert.equal(afterEntry.pops, 1, `${label}: shutter entry catches dark-ground drop`);
-    assert.equal(afterEntry.events[0].kind, 'luma-pop');
-    assert.equal(afterEntry.events[0].channel, 'ground-luma');
-    assert.equal(afterEntry.events[0].direction, 'drop');
+    assert.equal(tr.get().pops, 0, `${label}: a picture that goes on is judged with the looks after it`);
 
     nowT += 100;
     tr.sampleCanvasPixels(makeCanvasFrame(W, H, [19, 19, 23], rectsRest), W, H, {
       t: nowT, source: 'clocks', renderPath: '2d', moving: false, stepPx: 0,
     });
+    nowT += 400;
     const afterExit = tr.get();
-    assert.equal(afterExit.pops, 2, `${label}: shutter exit catches dark-ground restore`);
+    assert.equal(afterExit.pops, 2, `${label}: shutter entry catches dark-ground drop, and exit its restore`);
+    assert.equal(afterExit.events[0].kind, 'luma-pop');
+    assert.equal(afterExit.events[0].channel, 'ground-luma');
+    assert.equal(afterExit.events[0].direction, 'drop');
     assert.equal(afterExit.events[1].channel, 'ground-luma');
     assert.equal(afterExit.events[1].direction, 'restore');
   }
@@ -68,6 +68,7 @@ test('Principle 10: Clocks shutter turn detects dark-ground blackening (19->15 1
     tr.sampleCanvasPixels(makeCanvasFrame(W, H, [10, 10, 16], rectsBlur), W, H, {
       t: nowT, source: 'clocks', renderPath: '2d-blur', moving: true, stepPx: 80,
     });
+    nowT += 400;
     const g = tr.get();
     assert.equal(g.pops, 1, 'mid-motion 1-pass->2-pass dark shift is caught despite high speedPx');
     assert.equal(g.events[0].channel, 'ground-luma');
@@ -88,6 +89,7 @@ test('Principle 10: Clocks shutter turn detects dark-ground blackening (19->15 1
     tr.sampleCanvasPixels(makeCanvasFrame(W, H, bg, rectsRest), W, H, {
       t: nowT, source: 'clocks', renderPath: '2d', moving: false, stepPx: 0,
     });
+    nowT += 400;
     assert.equal(tr.get().pops, 0, `${name}: steady ground across shutter turn emits 0 pops`);
   }
 });
@@ -108,6 +110,7 @@ test('Continuous blurred Clocks/Scrolls motion across large inter-probe travel d
       });
       nowT += 100;
     }
+    nowT += 400;
     assert.equal(tr.get().pops, 0, 'fast continuous blurred rotation of 2-scroll surface emits 0 false pops');
   }
 
@@ -122,6 +125,7 @@ test('Continuous blurred Clocks/Scrolls motion across large inter-probe travel d
     tr.sampleCanvasPixels(makeCanvasFrame(W, H, [0, 0, 0], []), W, H, {
       t: nowT, source: 'clocks', renderPath: '2d-blur', moving: true, stepPx: 60,
     });
+    nowT += 400;
     assert.equal(tr.get().pops, 1, 'abrupt blank frame still fires during fast blurred motion');
     assert.equal(tr.get().events[0].kind, 'blank-pop');
   }
@@ -236,20 +240,36 @@ test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full vi
 test('mr-05: clocks-ball-gl reports renderPath clocks-ball-gl (not 2d-blur), ignores late-frame rotational pops on moving ball, and still catches forced quality steps (n-1213-091017)', async () => {
   const W = 64, H = 64;
   const sideA = [[6, 10, 28, 54]];
-  const sideB = [[36, 10, 58, 54], [18, 18, 30, 34]];
 
-  // 1) Late frames during moving clocks-ball-gl (dtMs >= 40 or lateFrame: true) emit 0 false pops
+  // 1) A ball that turns brings its scrolls in at one side and takes them out at the other: a picture that comes late turns
+  //    it further, and is no pop. (Until Thu 24 Dec 2026 two pictures took turns here, which is a flicker: 1b.)
   {
-    let nowT = 6000;
+    let nowT = 6000, turned = 0;
     const tr = createFidelityTracker({ nowFn: () => nowT });
-    for (let i = 0; i < 8; i++) {
-      const rects = i % 2 === 0 ? sideA : sideB;
+    for (let i = 0; i < 24; i++) {
+      const late = i % 3 === 2, px = late ? 28 : 14;
+      nowT += late ? 33 : 17; turned += px / 4;
+      const rects = [0, 1, 2].map((k) => { const x = Math.round(turned + 34 * k) % 102 - 38; return [Math.max(0, x), 10 + 6 * k, Math.min(W, x + 22), 54 - 4 * k]; }).filter((r) => r[2] > r[0]);
       tr.sampleCanvasPixels(makeCanvasFrame(W, H, [23, 34, 32], rects), W, H, {
-        t: nowT, source: 'clocks', renderPath: 'clocks-ball-gl', moving: true, stepPx: 14, lateFrame: i % 2 === 1,
+        t: nowT, source: 'clocks', renderPath: 'clocks-ball-gl', moving: true, stepPx: px,
       });
-      nowT += i % 2 === 0 ? 45 : 32;
     }
-    assert.equal(tr.get().pops, 0, 'late frames during moving clocks-ball-gl emit 0 false luma/sharpness/flicker pops');
+    nowT += 400;
+    assert.deepEqual(tr.get().events, [], 'late frames of a turning ball are no pops');
+  }
+
+  // 1b) Two pictures that take turns while the ball hardly turns are a flicker, late or not
+  {
+    let nowT = 6500;
+    const tr = createFidelityTracker({ nowFn: () => nowT });
+    for (let i = 0; i < 12; i++) {
+      nowT += 17;
+      tr.sampleCanvasPixels(makeCanvasFrame(W, H, [23, 34, 32], i % 2 ? [[2, 6, 32, 58]] : sideA), W, H, {
+        t: nowT, source: 'clocks', renderPath: 'clocks-ball-gl', moving: true, stepPx: 2,
+      });
+    }
+    nowT += 400;
+    assert.ok(tr.get().pops >= 1, 'a flicker of two pictures is counted');
   }
 
   // 2) Forced quality step (quality-switch / lodChanged / drsChanged) on late clocks-ball-gl STILL fires
@@ -266,8 +286,9 @@ test('mr-05: clocks-ball-gl reports renderPath clocks-ball-gl (not 2d-blur), ign
     nowT += 48;
     tr.sampleCanvasPixels(makeCanvasFrame(W, H, [23, 34, 32], [[4, 4, 60, 60]], [180, 230, 255]), W, H, {
       t: nowT, source: 'clocks', renderPath: 'clocks-ball-gl', moving: true, stepPx: 14,
-      lateFrame: true, lodChanged: true, causeHint: 'quality-switch',
+      lodChanged: true, causeHint: 'quality-switch',
     });
+    nowT += 400;
     assert.equal(tr.get().pops, 1, 'forced quality step on clocks-ball-gl is still caught on a late frame');
     assert.equal(tr.get().events[0].kind, 'quality-switch');
   }
@@ -316,7 +337,7 @@ test('mr-05: clocks-ball-gl reports renderPath clocks-ball-gl (not 2d-blur), ign
       cameraSnap: null,
     });
     assert.deepEqual(seenPaths, ['clocks-ball-gl']);
-    assert.equal(scheduled.lateFrame, true);
+    assert.equal(scheduled.moving, true);
     pf.fidelity.dispose();
   }
 });
