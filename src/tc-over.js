@@ -17,13 +17,15 @@ import { apply3, mul3, invIso, flipsIso, moveOf, describeIso, cellOutline, diric
 import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
 import { homeSteps, slideOf } from './gen-names.js';
-import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, hypBasePx, hypArrowSpec, euclidArrowSpec, arrowStep } from './marks.js';
+import { marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, hypBasePx, hypArrowSpec, euclidArrowSpec, arrowStep } from './marks.js';
 import { layDeepSide } from './hyp-deep-zoom.js';
 import { nowMs, density } from './browser.js';
 import { combine3, smoothstep } from './gl-math.js';
 import { pictureDue } from './loop.js';
 import { walkPlaces } from './clocks.js';
-import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH } from './tc-copies.js';
+import { walkOf, fewCopies, copiesInView, figureOf, headFigure, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH, headingAt } from './tc-copies.js';
+import { markHeadingAt } from './commas.js';
+import { appendSphereMark, sphereMarkAxes, rotatedAxes } from './sphere-marks.js';
 import { riemannLineRadius } from './euclid-chart.js';
 import { isSheetChart, sheetOf, sheetLift, sheetCopies, sheetNear, onKnot, PEIRCE_TILE } from './sphere-chart.js';
 import { UHP_ID, BAND_ID, PROJ_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
@@ -446,7 +448,7 @@ function cutByGap(rows, globe, gap, bins, heads) {
 
 /**
  * The overlay. deps: { canvas, getModel(), getDomain() (the fluid's), getGroup() (tcGroup of the surface: kind, p0,
- * faces), getDisc() (toScreen), picToDom(model, domain), ink() → { home, image, halo } colours, defer(fn): fn in the slack
+ * faces), getDisc() (toScreen), getTheta() (how far each feature's figure is turned), picToDom(model, domain), ink() → { home, image, halo } colours, defer(fn): fn in the slack
  * after a picture (loop.js, later), and again after the next while it answers true }.
  * show(M) draws the generator M (a matrix in the frame of the fluid's domain) until hide().
  */
@@ -496,6 +498,8 @@ export function createTcOverlay(deps) {
     return {
       at: (x) => { const q = toPicModel(x); return ball && !(disc.unitAt(q) < 1e9) ? null : disc.toScreen(q); },
       toPic: toPicModel,
+      /** A direction at a point of the picture, as the generators' frame has it. */
+      fromPic: (v) => { const x = apply3(from, v); return hi ? apply3(hi, x) : x; },
       /** The point of the model in the middle of the chart (E, H), and how far from it the picture shows anything. */
       mid: hi ? apply3(hi, mid) : mid,
       reach,
@@ -603,6 +607,11 @@ export function createTcOverlay(deps) {
       shown.fig = shown.shapes ? figureOf(grp.kind, grp.p0, shown.M, shown.shapes) : null;
     }
     v.mp = shown.shapes ? mapsOf(m, d, grp, disc) : null;
+    // (the mark lies as the pane's own mark of this point does, and turns with the surface)
+    if (v.mp && shown.fig.centre && !shown.fig.near[2]) {
+      const own = markHeadingAt(m, v.mp.toPic(shown.fig.centre), deps.getTheta ? deps.getTheta() : []);
+      headFigure(shown.fig, own && v.mp.fromPic(own), grp.scale || 1);
+    }
     if (v.mp) v.key = viewKey(v.mp, grp, disc, v.W, v.H, v.dpr);
     return v;
   }
@@ -733,7 +742,17 @@ export function createTcOverlay(deps) {
     // I'm doing everything cyclically ... look at my polar groups catalog"; 18:26, "the four-fold rotation is
     // just a yellow dot with a circle ... the symbols should indicate direction". (Until then: a dot in a ring.)
     // A half turn goes neither way: a lens, no tails.
-    const n = fig.order, ang = -Math.PI / 2;
+    // It lies on the surface as the pane's own mark there does, and turns with it: his note of Wed 23 Dec 2026, 17:29, "it's
+    // always orienting in the same place. The orientation should be relative to the surface". (Until then a corner was up in every picture.)
+    const n = fig.order, sphereG = kind === 'S' ? geomOf(disc, 'sphereGeom') : null;
+    /** The two axes of the mark of `of` whose middle is at c on the canvas, the first along its heading; on a globe and in Lambert's disc foreshortened, as the pane's are. */
+    const axesAt = ({ centre, near }, c) => {
+      if (kind === 'S') { const p = mp.toPic(centre), h = headingAt('S', p, mp.toPic(near[2])), l = cross3(p, h); return sphereMarkAxes(sphereG, [h[0], l[0], p[0], h[1], l[1], p[1], h[2], l[2], p[2]], p); }
+      const b = at(near[2]);
+      return rotatedAxes(b ? Math.atan2(b[1] - c[1], b[0] - c[0]) : 0);
+    };
+    /** The mark as it is drawn: its tails laid out by its axes. */
+    const markOf = (of, x, y, R, sense, [a, b, c, d], alpha) => ({ of, x, y, R, sense, alpha, axes: [a, b, c, d], tails: turnTails(n, 0, 0, R, 0, sense).map((q) => q.map(([u, v]) => [x + a * u + c * v, y + b * u + d * v])) });
     /** The mark of `of`, a copy or the figure itself, at every place where the picture shows it. */
     const marksAt = (of, R, alpha = 1) => {
       const { centre, near } = of;
@@ -749,7 +768,7 @@ export function createTcOverlay(deps) {
           const z = (za[0] - Z[0]) * (-(zb[1] - Z[1])) - (-(za[1] - Z[1])) * (zb[0] - Z[0]);
           sense = z < 0 ? 1 : z > 0 ? -1 : 0;
         }
-        const out = [];
+        const out = [], axes = axesAt(of);
         for (let ti = 0; ti < peirceTiles.length; ti++) {
           const tile = peirceTiles[ti];
           if (onBranch && !tile.even) continue;
@@ -757,7 +776,8 @@ export function createTcOverlay(deps) {
           const sx = peirceG.cx + peirceG.S * (mu + sgn * Z[0] + peirceG.ox);
           const sy = peirceG.cy - peirceG.S * (nv + sgn * Z[1] + peirceG.oy);
           if (!(sx > -20 && sx < W + 20 && sy > -20 && sy < H + 20)) continue;
-          out.push({ of, x: sx, y: sy, R, sense, tails: turnTails(n, sx, sy, R, ang, sense), alpha });
+          // (every other copy of the ball lies the other way up on its sheet)
+          out.push(markOf(of, sx, sy, R, sense, axes.map((t) => sgn * t), alpha));
         }
         return out;
       }
@@ -766,10 +786,10 @@ export function createTcOverlay(deps) {
       const a = near ? at(near[0]) : null, b = near ? at(near[1]) : null;
       let sense = 0;
       if (a && b && n >= 3) { const z = (a[0] - c[0]) * (b[1] - c[1]) - (a[1] - c[1]) * (b[0] - c[0]); sense = z < 0 ? 1 : z > 0 ? -1 : 0; }
-      return [{ of, x: c[0], y: c[1], R, sense, tails: turnTails(n, c[0], c[1], R, ang, sense), alpha }];
+      return [markOf(of, c[0], c[1], R, sense, axesAt(of, c), alpha)];
     };
     const marks = (list, edge) => {
-      const core = (k) => { ctx.beginPath(); if (marked(n)) markShape(ctx, n, k.x, k.y, k.R, ang); else { const r = k.R * 5 / TURN_MARK_PX; ctx.moveTo(k.x + r, k.y); ctx.arc(k.x, k.y, r, 0, TAU); } };
+      const core = (k) => { ctx.beginPath(); appendSphereMark(ctx, n, k.x, k.y, marked(n) ? k.R : k.R * 5 / TURN_MARK_PX, k.axes); };
       const tail = (q) => { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); };
       // (the dark edge under all of them, then the marks: each part filled by itself, so that no two cancel)
       for (const k of list) { placeOf(k.of).at.push([k.x, k.y]); sharp.add(k.of); }

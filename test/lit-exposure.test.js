@@ -8,12 +8,19 @@ import assert from 'node:assert/strict';
 import { createTcOverlay, wentPx } from '../src/tc-over.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
 import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
-import { makeModel, shift } from '../src/model.js';
-import { chartGeom, project, unproject } from '../src/chart.js';
-import { apply3, onH } from '../src/tc-group.js';
-import { inv, slide } from '../src/hyp.js';
+import { makeModel, shift, featuresOf } from '../src/model.js';
+import { apply3, mul3, invIso, onH } from '../src/tc-group.js';
+import { inv, slide, turnAbout } from '../src/hyp.js';
 import { createFidelityTracker } from '../src/fidelity.js';
 import { createPatternGhost } from '../src/pattern-ghost.js';
+import { scene } from '../src/pattern.js';
+import { framesOf } from '../src/commas.js';
+import { ordersOf } from '../src/scene-by-feature.js';
+import { markTurn, markHeading, isPort } from '../src/marks.js';
+import { sphereMarkAxes } from '../src/sphere-marks.js';
+import { euclidMarkAngle } from '../src/euclid-chart.js';
+import { isSheetChart } from '../src/sphere-chart.js';
+import { chartPane, chartsOf } from './support/chart-pane.js';
 
 const W = 1376, H = 894;                                       // (the iPad's window in his note)
 const turn = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
@@ -32,31 +39,64 @@ function sketch() {
   });
   return { ctx, take: () => { const f = filled; filled = []; return f; } };
 }
+/** The marks among the outlines that were filled, of a turn of order n: { x, y, a }, the middle and the angle of the corner that lies along the heading. */
+function marksIn(filled, n) {
+  const out = [], step = n >= 3 ? 1 + Math.min(n, 6) : 1;                 // (a core, and its tails)
+  for (let i = 0; i < filled.length; i += step) {
+    const p = filled[i], x = p.reduce((s, q) => s + q[0], 0) / p.length, y = p.reduce((s, q) => s + q[1], 0) / p.length;
+    out.push({ x, y, a: Math.atan2(p[0][1] - y, p[0][0] - x) });
+  }
+  return out;
+}
 
-/** His 3333 on the disc with its generator of number `gen` lit in the middle: `play(n, a)` turns it about the lit point, a radians a picture. */
-function lit3333(gen = 0) {
-  const m = makeModel('3333'), base = baseFluidDomain(m), G = chartGeom('disc', W, H, 0, 1), pen = sketch();
-  const pane = {
-    kind: 'H', chart: 'disc', zoom: 1, radius: () => 6.1, hypGeom: () => G, unitAt: (p) => (1 + p[2]) / G.Rpx,
-    toPoint: (x, y) => unproject(G, x, y), toScreen: (p) => { const q = project(G, p); return [q[0], q[1]]; },
-  };
-  let cb = null;
+/** The overlay over the surface m as `pane` shows it: `light(M)` a generator, `picture()` a picture of the page. */
+function bench(m, pane) {
+  const base = baseFluidDomain(m), grp = base && tcGroup(base), pen = sketch();
+  if (!grp) return null;
+  let cb = null, t = 1000;
   globalThis.window = { devicePixelRatio: 2 };
   globalThis.requestAnimationFrame = (f) => { cb = f; return 1; };
   globalThis.cancelAnimationFrame = () => { cb = null; };
   const over = createTcOverlay({
     canvas: { getContext: () => pen.ctx, clientWidth: W, clientHeight: H, width: 2 * W, height: 2 * H, hidden: true },
-    getModel: () => m, getDomain: () => base, getGroup: () => tcGroup(base), getDisc: () => pane, picToDom: picToDomMatrix,
+    getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix,
   });
-  const g = tcGenSets(base).flat().filter((x) => x.what.type === 'turn')[gen], c = onH(apply3(inv(picToDomMatrix(m, base).M), g.what.centre));
-  shift(m, slide(c, [0, 0, 1]));
-  over.show(g.M);
-  let t = 1000;
   const picture = () => { t += 1000 / 60; const f = cb; cb = null; f(t); };
-  for (let i = 0; i < 8; i++) picture();                       // (at rest: a row that is pointed at is drawn a few pictures on)
-  const play = (n, a = STEP) => { const out = []; for (let i = 0; i < n; i++) { shift(m, turn(a)); pen.take(); picture(); out.push({ filled: pen.take(), drew: over.drew(), state: over.state() }); } return out; };
-  return { m, over, G, play, time: () => t };
+  return {
+    base, grp, over, pen, picture, turns: () => tcGenSets(base).flat().filter((g) => g.what.type === 'turn'),
+    light(M) { over.show(M); for (let i = 0; i < 8; i++) picture(); },      // (at rest: a row that is pointed at is drawn a few pictures on)
+  };
 }
+
+/** His 3333 with a generator lit in the middle: `play(n)` turns it about the lit point as Play at ×8 does, and says of each picture what was drawn. */
+function lit3333(chart = 'disc') {
+  const m = makeModel('3333'), pane = chartPane(m, chart), b = bench(m, pane), [g] = b.turns(), c = onH(apply3(inv(picToDomMatrix(m, b.base).M), g.what.centre));
+  shift(m, slide(c, [0, 0, 1]));
+  b.light(g.M);
+  const play = (n, a = STEP) => Array.from({ length: n }, () => { shift(m, turn(a)); b.pen.take(); b.picture(); return { marks: marksIn(b.pen.take(), 3), drew: b.over.drew(), state: b.over.state() }; });
+  return { ...b, m, pane, play };
+}
+
+/**
+ * The pane's own marks of the surface m as `pane` shows it: { x, y, n, lies }, `lies` the angles that the mark of order n may lie at
+ * on the canvas. In a chart that keeps angles they are one mark: each corner of it. In the others the pane draws a regular
+ * mark by the image of one corner, and which corner that is goes by the tile that its walk met first.
+ */
+function paneMarks(m, pane) {
+  const { kind } = m, G = pane.hypGeom(), raw = scene(m, kind === 'H' ? 4.2 : kind === 'E' ? 6 : 2, { cache: false }), frames = framesOf(m, []), orders = ordersOf(featuresOf(m)), I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const own = [...raw.cones.filter((c) => !isPort(c)).map((c) => ({ ...c, C: c.corner || kind === 'S' ? I : frames[c.f], n: orders[c.f] })), ...(kind === 'H' ? raw.corners.filter((c) => !c.ideal).map((c) => ({ ...c, C: I, n: m.st.corners[c.k] })) : [])];
+  return own.map((c) => {
+    const s = pane.toScreen(c.p), lies = [];
+    for (let k = 0; k < c.n; k++) {
+      const C = mul3(c.C, turn((2 * Math.PI * k) / c.n)), T = mul3(c.T, C), one = { f: 0, p: c.p, T: c.T };
+      if (kind === 'S') { const axes = sphereMarkAxes(G, T, c.p), a = Math.atan2(axes[1], axes[0]); lies.push(a); if (isSheetChart(G.chartId)) lies.push(a + Math.PI); }   // (every other copy of a sheet lies the other way up)
+      else lies.push(kind === 'H' ? markTurn(one, [C], true, pane.chart, 0, G) : euclidMarkAngle(G, c.p, markHeading(one, [C], [1, 0])));
+    }
+    return s && { x: s[0], y: s[1], n: c.n, lies };
+  }).filter(Boolean);
+}
+/** How far the angle a is from the way that the mark `own` may lie. */
+const apart = (a, own) => Math.min(...own.lies.map((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))));
 
 /** The page's meter of ghosts over pictures that go `stepPx` at the rim under a whole shutter, with `lit` over them. */
 function ghostsOf(lits, stepPx = 20) {
@@ -92,4 +132,62 @@ test('the meter: a lit line goes as far as it goes across itself', () => {
   assert.equal(wentPx(at(10), at(10, 30)), 0, 'a mirror that Play runs along');
   assert.ok(Math.abs(wentPx(at(10), at(24, 30)) - 14) < 1e-9, 'and one that it carries sideways');
   assert.equal(wentPx({ at: [[0, 0], [300, 0]], rows: [] }, { at: [[305, 0], [605, 0]], rows: [] }), 5, 'a mark that a sheet of the ball shows again and again');
+});
+
+/** The turns that Play can follow on the surface m: one about each cone point and each corner of a mirror, in the frame of the generators (base). */
+function turnsOf(m, base) {
+  const { kind } = m, P = picToDomMatrix(m, base), from = kind === 'H' ? (base.mid ? mul3(base.midInv, P.M) : P.M) : invIso(kind, kind === 'E' ? m.st.view : P.view), to = invIso(kind, from);
+  const raw = scene(m, kind === 'H' ? 3 : kind === 'E' ? 3 : 2, { cache: false }), orders = ordersOf(featuresOf(m)), once = new Map();
+  raw.cones.sort((a, b) => Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1]) || b.p[2] - a.p[2]);   // (the one nearest the middle)
+  for (const c of raw.cones) if (!isPort(c) && orders[c.f] >= 2 && Number.isFinite(orders[c.f]) && !once.has('f' + c.f)) once.set('f' + c.f, { p: c.p, n: orders[c.f] });
+  if (kind === 'H') for (const c of raw.corners) if (!c.ideal && !once.has('k' + c.k)) once.set('k' + c.k, { p: c.p, n: m.st.corners[c.k] });
+  return [...once.values()].map(({ p: [x, y, z], n }) => {
+    const a = (2 * Math.PI) / n, c = Math.cos(a), s = Math.sin(a), C = 1 - c;
+    const T = kind === 'H' ? turnAbout([x, y, z], a) : kind === 'E' ? [c, -s, x - c * x + s * y, s, c, y - s * x - c * y, 0, 0, 1]
+      : [c + x * x * C, x * y * C - z * s, x * z * C + y * s, y * x * C + z * s, c + y * y * C, y * z * C - x * s, z * x * C - y * s, z * y * C + x * s, c + z * z * C];
+    return { M: mul3(from, mul3(T, to)), n };
+  });
+}
+// Every turn of these surfaces, in every chart that shows them: the plane's groups, the friezes and rosettes among them, the ball's and the hyperbolic plane's.
+const TURNS = '3333 442 *642 237 *632 2222 532 *332 632 333 *442 4*2 3*3 2*22 22* 22x 432 *532 3*2 225 *225 2*3 5* *237 2223 *2223 *3333 4*3 222x 23i *23i 2345 24i 33* 3*33 22i 2*i 3. *3.'.split(' ');
+test('lighting a generator turns no mark: it lies as the pane\'s own mark of that point does, the generator\'s and every copy\'s, in every chart', () => {
+  const off = [], seen = { charts: new Set(), marks: 0, turns: 0 };
+  for (const sig of TURNS) {
+    const m = makeModel(sig);
+    for (const chart of chartsOf(m)) {
+      const pane = chartPane(m, chart), b = bench(m, pane);
+      if (!b) continue;
+      const own = paneMarks(m, pane);
+      for (const { M, n } of turnsOf(m, b.base)) {
+        b.light(M);
+        seen.turns++; seen.charts.add(m.kind + chart);
+        let worst = 0, k = 0;
+        for (const l of marksIn(b.pen.take(), n)) {
+          const p = own.filter((o) => o.n === n && Math.hypot(o.x - l.x, o.y - l.y) < 0.5);
+          if (!p.length) continue;                                         // (farther out than the scene goes, or the other copy of a sheet)
+          k++; worst = Math.max(worst, Math.min(...p.map((o) => apart(l.a, o))));
+        }
+        seen.marks += k;
+        if (!k || worst > 0.02) off.push(`${sig} ${chart}: order ${n}, ${k} marks, off by ${(worst * 180 / Math.PI).toFixed(1)} degrees`);
+        b.over.hide();
+      }
+    }
+  }
+  assert.ok(seen.charts.size >= 18 && seen.marks > 3000, `${seen.turns} turns in ${seen.charts.size} charts, ${seen.marks} marks`);
+  // (at one corner of 4∗2 and one of 2∗3 the pane's own marks are not carried by the surface's symmetry: there the lit ones are, and differ)
+  assert.deepEqual(off.filter((x) => !/^(4\*2|2\*3) /.test(x)), []);
+});
+
+test('his view of 3333: the lit triangle turns with the tile under it, 2.67 degrees a picture, and each copy with its own', () => {
+  for (const chart of ['disc', 'uhp', 'band', 'klein']) {
+    const { m, pane, play } = lit3333(chart), mid = pane.toScreen([0, 0, 1]);
+    let was = null;
+    for (let i = 0; i < 9; i++) {
+      const [{ marks }] = play(1), own = paneMarks(m, pane).filter((o) => o.n === 3), at = (l) => own.find((o) => Math.hypot(o.x - l.x, o.y - l.y) < 0.5), lit = marks.find((l) => Math.hypot(l.x - mid[0], l.y - mid[1]) < 0.5);
+      for (const l of marks) if (at(l)) assert.ok(apart(l.a, at(l)) < 1e-3, `${chart}: a mark at ${l.x.toFixed(0)}, ${l.y.toFixed(0)}`);
+      const gone = was === null ? STEP : Math.abs(Math.atan2(Math.sin(lit.a - was), Math.cos(lit.a - was)));
+      assert.ok(Math.abs(gone - STEP) < 1e-3, `${chart}: ${(gone * 180 / Math.PI).toFixed(2)} degrees in a picture`);
+      was = lit.a;
+    }
+  }
 });

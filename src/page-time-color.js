@@ -52,7 +52,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     // (and under every other print with no fluid, the Weave, the Chain, Draw: Play's list and Reload's light a generator
     //  there too. Until Thu 17 Dec 2026 nothing was drawn under those: his note of that day, 11:51, "hovering with a
     //  mouse on my computer it does nothing", was the Weave, not the mouse)
-    canvas: $('tc-over'), getModel: () => page.view.m, getDomain: () => tcFluidDomain() || (fluidy() ? null : tcCardBase()), getDisc: () => disc, picToDom: picToDomMatrix,
+    canvas: $('tc-over'), getModel: () => page.view.m, getDomain: () => tcFluidDomain() || (fluidy() ? null : tcCardBase()), getDisc: () => disc, getTheta: () => parts.figures.figureTheta(), picToDom: picToDomMatrix,
     getGroup: () => { const b = tcCardBase(); return b ? tcGroup(b) : null; },
     defer: (fn) => later('tc-over', fn),
     onChange: () => { page.pane.dirty2 = true; if (fluid && (fluidy() || fluid.hasOverlay?.())) fluid.setOverlayDirty(true); request('tc-over'); },

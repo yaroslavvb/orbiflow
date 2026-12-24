@@ -30,6 +30,16 @@ export function headingH(p, v, off = null) {
   return [t[0] / l, t[1] / l, t[2] / l];
 }
 
+/** The unit direction at the point p in which v lies there: a direction, or (S, H) a point of the model. */
+export function headingAt(kind, p, v) {
+  if (kind === 'H') return headingH(p, v);
+  if (kind === 'S') { const k = dot3(v, p); return unit3([v[0] - k * p[0], v[1] - k * p[1], v[2] - k * p[2]]); }
+  const l = Math.hypot(v[0], v[1]) || 1;
+  return [v[0] / l, v[1] / l, 0];
+}
+/** How far the point beside a turn's centre that tells the heading of its mark stands from it (near[2]; the plane: in the piece's scale). */
+const BESIDE = 1e-3;
+
 /** H: the foot c0 of the point x on the line with the unit normal n, the line's unit direction d there, and k = ⟨x, n⟩. */
 export function footH(n, x) {
   const k = mink(x, n), f = [x[0] - k * n[0], x[1] - k * n[1], x[2] - k * n[2]], l = Math.sqrt(Math.max(1e-300, -mink(f, f)));
@@ -112,7 +122,8 @@ export function copiesInView(grp, at, W, H, from = null, most = 900) {
 /**
  * What the generator is drawn by: { line, dashed, centre, near, way, horo }, each null where it has none.
  *   line    E: { n, c }, the line { x : n·x = c } with n a unit vector; S, H: the unit normal of { x : ⟨x, n⟩ = 0 }
- *   centre  a turn's centre; `near`: a point near it and where a quarter of the turn takes that point
+ *   centre  a turn's centre; `near`: a point near it and where a quarter of the turn takes that point; and a third, hard by
+ *           the centre, in the direction in which the mark lies (headFigure). A copy has the images of all three
  *   way     [p0, M p0] of a slide of the plane, which has no line of its own
  *   horo    H, a turn about a point at infinity: { n, p, A }, the curve s ↦ exp(s A) p it moves the piece's point p
  *           along (n: that point at infinity, a lightlike vector)
@@ -139,6 +150,16 @@ export function figureOf(kind, p0, M, shapes) {
     out.horo = { n, p: Array.from(p0), A };
   }
   return out;
+}
+
+/**
+ * The mark of the turn `fig` lies the way the direction v goes: the pattern's own mark at the centre lies so (commas.js,
+ * markHeadingAt), and every copy's as the symmetry that makes the copy carries it. Null: no mark stands there, and any
+ * way will do that goes with the surface.
+ */
+export function headFigure(fig, v, scale = 1) {
+  const { kind, centre: c, near: [a] } = fig, dir = headingAt(kind, c, v || (kind === 'E' ? [a[0] - c[0], a[1] - c[1]] : a));
+  fig.near[2] = fixOf(kind)(pointAlong(kind, c, dir, BESIDE * (kind === 'E' ? scale : 1)));
 }
 
 /** A line of the plane by its unit normal, one of the two ways to say it. */
