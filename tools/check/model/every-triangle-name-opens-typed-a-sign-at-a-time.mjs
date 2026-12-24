@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
-import { here, section, errors, ok, waitFrames, baseFor, openBare } from '../harness.mjs';
+import { here, section, errors, ok, rest, waitFrames, openBare } from '../harness.mjs';
+import { isUp as unfoldIsUp, load, shownAt, to } from '../helpers/opens.mjs';
 
 // From Sun 20 Dec 2026, 19:08 (33925c10) to Tue 22 Dec the page stood still for good on 45 of the 106 names of three cone
 // points of orders 2 to 9: his own pages hung on 777, 888 and 999, and 999 typed into the field crashed the tab (Hub
@@ -42,31 +43,28 @@ section('opening 777, 999 and the other names of cone points (Hub #507): each is
     await ctx.close();
   }
 
-  // 3. the sheet of 237: on a ring round the point of order seven, a quarter of the plane's unit out, stand seven commas
+  // 3. the sheet of 237: on a ring round the point of order seven stand seven commas. (Until Thu 24 Dec 2026 Unfold had a sheet of paper with commas of its own, and the ring was a quarter of the plane's unit
+  // out. The page's own figure opens now, and wears the commas of the Pattern: the ring goes through the heads of those, a sixth of the unit out. It is asked at the pattern, where the edges of the
+  // copies lie over it and tell where the point is, and a hair before, on the stage's own sheet)
   {
-    const src = (f) => import(path.join(here, '..', 'src', f));
-    const { buildUnfoldHyp } = await src('unfold-hyp.js'), { apply, boost, toDisc } = await src('vendor/folding/hyperbolic/h2.js');
-    const { O } = buildUnfoldHyp('h:2.3.7').hyp, B = boost(O.K.verts[O.features.findIndex((f) => f.order === 7)]);
-    const ring = Array.from({ length: 720 }, (_, i) => { const a = (i * Math.PI) / 360; return toDisc(apply(B, [Math.sinh(0.25) * Math.cos(a), Math.sinh(0.25) * Math.sin(a), Math.cosh(0.25)])); });
+    const { apply, boost, toDisc } = await import(path.join(here, '..', 'src', 'vendor/folding/hyperbolic/h2.js')), R = 0.17;
     const { ctx, page: P } = await openBare({ ...contextOf(pickDevices('laptop')[0]), colorScheme: 'light' }, 'k=237&print=jets&theme=light');
-    await P.goto(baseFor() + '#k=237&print=commas&tab=surface&theme=light&unf=1&sv=figure'); await P.reload();
-    const there = await P.waitForFunction(() => { const u = window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state(); return !!u && u.open && u.drawn && u.stop === 'pattern'; }, null, { timeout: 60000 }).then(() => true, () => false);
-    await waitFrames(P, 3);
-    const at = await P.evaluate((ring) => ring.map((q) => window.orbiflow.unfold.probe([q[0], q[1], 0]).screen), ring);
-    const shot = await P.locator('#unfc').screenshot();
-    const seen = await P.evaluate(async ([b64, at]) => {
-      const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
-      const o = document.createElement('canvas'); o.width = img.width; o.height = img.height;
-      const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
-      const k = img.width / document.getElementById('unfc').getBoundingClientRect().width;
-      return at.map((p) => { const d = g.getImageData(Math.round(p[0] * k), Math.round(p[1] * k), 1, 1).data; return 0.2126 * d[0] + 0.7152 * d[1] + 0.0722 * d[2]; });
-    }, [shot.toString('base64'), at]);
-    // (the paper is the lighter of the print's two tones; a thin edge between two copies crosses the ring as well)
-    const paper = seen.slice().sort((a, b) => a - b)[700], dark = seen.map((l) => l < paper - 12);
-    let runs = 0, len = 0;
-    const from = dark.indexOf(false), lap = dark.slice(from).concat(dark.slice(0, from));
-    for (const d of [...lap, false]) { if (d) { len++; continue; } if (len > 20) runs++; len = 0; }
-    ok(there && runs === 7, 'round the point of order seven on the sheet of 237 stand seven commas, apart from one another', `(${runs}, over ${(100 * dark.filter(Boolean).length / 720).toFixed(0)} % of the ring)`);
+    await load(P, 'k=237&print=commas&tab=surface&theme=light&unf=1');
+    const there = await unfoldIsUp(P, 60000), rows = [];
+    for (const [j, where] of [[1, 'at the pattern'], [0.9999, 'a hair before it']]) {
+      await to(P, j, 4); await rest(P);
+      // (the third of its points has order seven: of all its copies the one that is nearest the middle)
+      const at7 = await P.evaluate(() => window.orbiflow.scene().cones.filter((q) => q.f === 2).sort((a, b) => a.p[2] - b.p[2])[0].p), B = boost(at7);
+      const ring = Array.from({ length: 720 }, (_, i) => { const a = (i * Math.PI) / 360; return toDisc(apply(B, [Math.sinh(R) * Math.cos(a), Math.sinh(R) * Math.sin(a), Math.cosh(R)])); });
+      const light = (await shownAt(P, ring)).seen.map((d) => (d ? 0.2126 * d[0] + 0.7152 * d[1] + 0.0722 * d[2] : null)), seen = light.filter((l) => l !== null).sort((a, b) => a - b);
+      // (the ground is the lighter of the print's two tones; a thin edge between two copies crosses the ring as well)
+      const ground = seen[Math.floor(0.95 * seen.length)], dark = light.map((l) => l !== null && l < ground - 12);
+      let runs = 0, len = 0;
+      const from = dark.indexOf(false), lap = dark.slice(from).concat(dark.slice(0, from));
+      for (const d of [...lap, false]) { if (d) { len++; continue; } if (len > 20) runs++; len = 0; }
+      rows.push({ where, seen: seen.length, runs, share: dark.filter(Boolean).length / 720 });
+    }
+    ok(there && rows.every((r) => r.seen === 720 && r.runs === 7), 'round the point of order seven on the sheet of 237 stand seven commas, apart from one another', `(${rows.map((r) => `${r.where} ${r.runs}, over ${(100 * r.share).toFixed(0)} % of the ring, of which ${r.seen} of 720 places are seen`).join('; ')})`);
     await ctx.close();
   }
   ok(errors.length === err0, 'nothing in the console', errors.slice(err0, err0 + 2).join(' | '));

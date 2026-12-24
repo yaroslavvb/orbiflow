@@ -15,11 +15,13 @@ import { base, browser, section, errors, ok, recordError, waitFrames } from '../
 //   4. nothing of it is begun under a hand, and all of it once the hand has let go;
 //   5. the first picture under the tab is drawn in no way that the card has not drawn in before (each has a program built at its
 //      first draw), and none is tried ahead while a print runs, whose own pictures would wait.
-// (and in how many ways the canvas is drawn on ahead: the print's program in one, the figure's own in four, a torus's rule in one)
+// (and in how many ways the canvas is drawn on ahead. The print's program in three: as it stands, laid over what is there, and as a depth alone; the edges of a figure
+// that opens in two, and the copies that wear no print in two; the stage's last picture in one; the figure's own programs in five; a torus's rule in one. Until Thu 24 Dec
+// 2026 they were five, and six for a torus: every surface opens on the stage since then, and what that is drawn with is made ready with the rest)
 const VIEWS = [
-  ['3333 in the Quotient', 'k=3333&print=quotient', 5],
-  ['the torus o in the Quotient', 'k=o&print=quotient', 6],
-  ['the ball 223 in the Quotient', 'k=223&print=quotient', 5],
+  ['3333 in the Quotient', 'k=3333&print=quotient', 13],
+  ['the torus o in the Quotient', 'k=o&print=quotient', 14],
+  ['the ball 223 in the Quotient', 'k=223&print=quotient', 13],
   ['*642 in the Jets', 'k=*642&print=jets', 0],
 ];
 
@@ -28,9 +30,9 @@ const watch = () => {
   const P = WebGL2RenderingContext.prototype, LINKED = 0x91b1, W = window.__made = { begun: 0, most: 0, waits: [], early: [], looks: [], ways: 0 };
   const open = new Map(), names = new Set();       // the programs that are being linked, by their number; the extensions that were asked for
   let inTurn = 0, seen = false;
-  // each way in which the canvas was drawn on: the program, the slots that its corners come by, laid over what is there or not
+  // each way in which the canvas was drawn on: the program, the slots that its corners come by, laid over what is there or not, with its colours or as a depth alone
   const ways = new Set(), number = new Map(), slots = new Map([[null, new Set()]]);
-  let using = null, corners = null, onto = null, laid = false, anew = 0;
+  let using = null, corners = null, onto = null, laid = false, seenAll = true, anew = 0;
   const wait = (what) => { if (open.size) W.waits.push(what); };
   const early = (p, what) => { if (open.has(p)) W.early.push(`${what} of program ${open.get(p)}`); };
   /** How much of what the canvas shows is the bare figure's green, and how much of it there is. */
@@ -74,9 +76,10 @@ const watch = () => {
   on('bindFramebuffer', (gl, target, f) => { if (target !== gl.READ_FRAMEBUFFER) onto = f; });
   on('enable', (gl, what) => { if (what === gl.BLEND) laid = true; });
   on('disable', (gl, what) => { if (what === gl.BLEND) laid = false; });
+  on('colorMask', (gl, ...m) => { seenAll = m.some(Boolean); });
   for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
     on(name, (gl) => {
-      const way = `${number.get(using)}: ${[...slots.get(corners)].sort()}${laid ? ', laid over' : ''}`;
+      const way = `${number.get(using)}: ${[...slots.get(corners)].sort()}${laid ? ', laid over' : ''}${seenAll ? '' : ', a depth alone'}`;
       if (!onto && !ways.has(way)) { ways.add(way); anew++; W.ways++; }
       if (seen) return;
       seen = true;
@@ -125,6 +128,7 @@ section('the Surface is made ready a little at a time: nothing is asked of the c
       ok(figure.length > 0 && figure.every((l) => l.bare > 0.75 * l.all), 'a bare figure is seen to be one: 3333 with no print', `(bare: ${looksOf(looks)})`);
     } finally { await ctx.close(); }
   }
+  let all = 0;
   for (const [name, hash, ways] of VIEWS) {
     // -- the Pattern alone in sight, until all of it is there; then its tab
     {
@@ -132,6 +136,7 @@ section('the Surface is made ready a little at a time: nothing is asked of the c
       try {
         await made(page, ways).catch(() => {});
         const ready = await account(page);
+        all ||= ready.begun;
         ok(ready.most === 1, `${name}: one program is begun in a turn`, `(${ready.begun} in all, at most ${ready.most} in a turn)`);
         ok(!ready.waits.length && !ready.early.length, `${name}: nothing is asked while one of them is being linked, and none is taken before it is`, `(asked ${few(ready.waits)}; too early ${few(ready.early)})`);
         await page.click('#tab-surface');
@@ -173,7 +178,8 @@ section('the Surface is made ready a little at a time: nothing is asked of the c
       const under = (await account(page)).begun - begun;
       await made(page).catch(() => {});
       const after = (await account(page)).begun;
-      ok(under === 0 && after === 8, 'under a hand none is begun, and all of them once it has let go', `(${under} under it, ${after} in the end)`);
+      // (all of them: as many as with no hand. They were eight until Thu 24 Dec 2026)
+      ok(under === 0 && after === all && all >= 8, 'under a hand none is begun, and all of them once it has let go', `(${under} under it, ${after} in the end, and ${all} where no hand was)`);
     } finally { await ctx.close(); }
   }
   ok(errors.length === err0, 'and the page reports no error', errors.slice(err0).join(' ').slice(0, 300));

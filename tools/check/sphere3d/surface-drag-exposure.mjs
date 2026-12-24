@@ -4,6 +4,10 @@ import { section, openBare, rest, ok } from '../harness.mjs';
 
 // A synthetic exposure has an explicit starting quaternion. A real drag has
 // to recover it from the previous frame, then keep it through every sample.
+// (The reference is added up as light, as the shutter adds its moments (blur3.js). Until Thu 24 Dec 2026 it was the mean of the
+// screen's own numbers, from 24 pictures. On a dark figure with no line on it the two are the same to half a step. Since that day a
+// figure that opens has its mirrors' red rims on it, and the lines along its sides, and a thin bright line that sweeps over
+// a dark ground is far darker in the one mean than in the other. Nor do 24 pictures of a line two px wide make a smear.)
 section('Surface drag follows the full camera arc on printed and ordinary figures', async () => {
   const views = [
     ['o', 'k=o&e=1.41421_0&sv=torus&eye=0.962_-1.174_1_2.701&unf=0', 'torus'],
@@ -47,13 +51,15 @@ section('Surface drag follows the full camera arc on printed and ordinary figure
         pointer('pointerup', 49, 63);
         S.expose(B, A);
         const explicit = grab();
-        // An independent reference of 24 sharp pictures along the same path.
-        const N = 24, truth = new Float32Array(live.length);
+        // An independent reference: the light of 72 sharp pictures along the same path.
+        const N = 72, truth = new Float32Array(live.length);
+        const light = Float32Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
         for (let i = 0; i < N; ++i) {
           S.expose(S.viewBetween(A, B, (i + 0.5) / N));
           const sample = grab();
-          for (let j = 0; j < sample.length; ++j) truth[j] += sample[j] / N;
+          for (let j = 0; j < sample.length; ++j) truth[j] += light[sample[j]] / N;
         }
+        for (let j = 0; j < truth.length; ++j) truth[j] = 255 * (truth[j] <= 0.0031308 ? 12.92 * truth[j] : 1.055 * truth[j] ** (1 / 2.4) - 0.055);
         S.expose(A);
         let diff = 0, error = 0, n = 0;
         for (let j = 0; j < live.length; j += 4) {
