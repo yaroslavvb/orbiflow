@@ -53,7 +53,7 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
   function lineOfPath(way, baseLine) {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B' || !way) return null;
-    const { meta } = buildOrbifoldWays(m), { kind, param } = way;
+    const { kind, param } = way, { meta } = buildOrbifoldWays(m, kind, false);
     switch (kind) {
       case 'deg': return lineAtAngle(m, way.deg, baseLine);
       case 'horo': return lineOfHoro(m, horoFeature(meta, param));

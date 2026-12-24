@@ -56,6 +56,8 @@ export function isoTargetOf(kind, what, { withLimit = false } = {}) {
 
 /** What a place's own generator is: a turn about a point, a horocycle about a point at infinity, the mirror, a glide along a crosscap, a slide round a waist. */
 const PLACE_GEN = { cone: 'turn', corner: 'turn', cusp: 'limit', 'ideal-corner': 'limit', mirror: 'mirror', crown: 'mirror', cross: 'glide', port: 'slide', funnel: 'slide', halfFunnel: 'slide' };
+/** The kinds of way that follow such a generator, in the order of Play's list. */
+const WAYS_BY = { turn: ['orbit'], limit: ['horo'], mirror: ['mirror'], slide: ['handle', 'slide', 'cut'], glide: ['glide', 'cut'] };
 
 /** The turn that a point of order n has, as the picture shows it: by one n-th of a turn about it. */
 function turnAt(m, { p, order }) {
@@ -127,7 +129,7 @@ export function createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays }) {
     if (!base || !grp) return null;
     const P = picToDomMatrix(m, base);
     if (!P) return null;
-    const { meta } = buildOrbifoldWays(m), { kind, param } = way;
+    const { kind, param } = way, { meta } = buildOrbifoldWays(m, kind, false);
     // (what a way follows is one of the group's own, in the domain; or it is found in the picture, `seen`, and carried there)
     const seen = (what, isoOf) => (what ? toDomIso(m, P, isoOf(m, what)) : null);
     switch (kind) {
@@ -178,10 +180,10 @@ export function createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays }) {
       }
       return null;
     };
-    const ofWays = (buildOrbifoldWays(m, true).list || [])
-      .filter((w) => w.name && Array.isArray(w.name.ends) && w.name.ends.includes(placeId))
-      .map((w) => ({ kind: w.name.kind, M: () => wayMatrix(w.id, customBase) }));
-    const M = from(ofWays);
+    const ofWays = (kinds) => from(kinds.flatMap((kind) => buildOrbifoldWays(m, kind).list)
+      .filter((w) => w.name.ends.includes(placeId))
+      .map((w) => ({ kind: w.name.kind, M: () => wayMatrix(w.id, customBase) })));
+    const M = ofWays(WAYS_BY[want] || []) || (corner ? ofWays(['mirror']) : null);
     if (M || !base || !grp) return M;
     const sets = genSetsOf(base);
     for (const set of sets.length ? sets : [grp.std]) {
@@ -195,12 +197,17 @@ export function createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays }) {
 
   /** The place a way is named after, where it is one place's own (the turn about Q3, the horocycle of R∞, the mirror ∗): its id, or null. */
   function wayPlace(wayId) {
-    const m = deps.page.view.m;
-    if (!m || m.kind === 'B' || wayId === null || wayId === undefined || typeof wayId === 'number') return null;
-    const ways = buildOrbifoldWays(m, true).list || [];
-    const w = ways.find((x) => x.id === wayId) || ways.find((x) => x.id === wayId + '.0');
-    if (!w || !w.name || !Array.isArray(w.name.ends) || w.name.ends.length !== 1) return null;
-    return PLACE_GEN[(namedPlaces(m).find((pl) => pl.id === w.name.ends[0]) || {}).kind] === w.name.kind ? w.name.ends[0] : null;
+    const m = deps.page.view.m, way = typeof wayId === 'number' ? null : parseWayDir(wayId);
+    if (!m || m.kind === 'B' || !way) return null;
+    // (no place of the surface may have such a generator for its own: no mirror of ∗642 is a place, for each runs between
+    //  two, and a handle's waist is two ports'. Then nothing has to be named to say so.)
+    const places = namedPlaces(m).filter((pl) => pl.kind !== 'port');
+    if (!places.some((pl) => WAYS_BY[PLACE_GEN[pl.kind]]?.includes(way.kind))) return null;
+    // (a cut is listed only where no other line has its name already)
+    const ways = buildOrbifoldWays(m, way.kind === 'cut' ? '' : way.kind).list, w = ways.find((x) => x.id === wayId) || ways.find((x) => x.id === wayId + '.0');
+    if (!w || w.name.ends.length !== 1) return null;
+    const own = places.find((pl) => pl.id === w.name.ends[0]);
+    return own && PLACE_GEN[own.kind] === w.name.kind ? own.id : null;
   }
 
   /**
@@ -226,7 +233,7 @@ export function createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays }) {
   function mirrorWay(R) {
     const m = deps.page.view.m, { base, grp } = getTcBase(m), P = R && base ? picToDomMatrix(m, base) : null;
     if (!P) return null;
-    const its = (buildOrbifoldWays(m, true).list || []).filter((w) => w.name && w.name.kind === 'mirror'), D = toDomIso(m, P, R);
+    const its = buildOrbifoldWays(m, 'mirror').list.filter((w) => w.name.kind === 'mirror'), D = toDomIso(m, P, R);
     if (its.length < 2) return its.length ? its[0].id : null;
     let ends = null;
     try { ends = namerOf(m, base, grp).name(D).ends; } catch { /* a mirror the group's own domain cannot tell */ }

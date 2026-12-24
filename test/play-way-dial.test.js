@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { playState } from './support/play-state.js';
-import { makeModel, parseSignature, featuresOf, shift, pan, settle, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, encode } from '../src/model.js';
-import { I3, ORIGIN, apply, mul, inv, tidy, turnAbout } from '../src/hyp.js';
+import { makeModel, parseSignature, featuresOf, shift, pan, settle, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, encode, cutsOf, setLen } from '../src/model.js';
+import { I3, ORIGIN, apply, mul, inv, slide, tidy, turnAbout } from '../src/hyp.js';
 import { chartGeom } from '../src/chart.js';
 import { sphereChartGeom } from '../src/sphere-chart.js';
 import { stepSphere, panPeirce } from '../src/sphere.js';
@@ -820,6 +820,55 @@ test('p-1921d119-1217-1148: Play\'s frames do not pay for the names: the list is
   // the list is the caller's own copy: changing it changes no later answer
   ways.length = 0;
   assert.equal(rig.ctrl.pathWays().length, 6);
+});
+
+// (until Wed 23 Dec 2026 a longer cut had all the ways of ∗2223 looked for again at every frame, 10,800 tiles, while Play went round one point)
+test('a frame of Play while a slider moves looks for the way that is on, and for none of the others', () => {
+  for (const [sig, dir] of [['*2223', 'orbit.2.0'], ['oo∞', 'horo']]) {
+    const { ctrl, m } = makeRig(sig), cut = cutsOf(m).find((c) => c.len);
+    ctrl.setPath({ dir }, true);
+    assert.equal(ctrl.goOn(true), true);
+    for (let i = 1; i <= 12; i++) {
+      setLen(m, cut.id, cut.len + 0.01 * i);
+      let tiles = 0;
+      const seen = (l) => { tiles++; return l; };
+      m.geo.nb = m.geo.nb.map(([a, b]) => Object.defineProperties([0, 0], { 0: { get: () => seen(a) }, 1: { get: () => seen(b) } }));
+      assert.equal(ctrl.stepPlay(16.67 * i, 16.67), true);
+      assert.ok(tiles > 0 && tiles < 1500, `${sig} ${dir}: ${tiles} tiles in frame ${i}`);
+    }
+  }
+});
+
+// (Wed 23 Dec 2026: a press on Reload asked after the one way that is on, and waited until all of them were found and named.)
+test('what is asked of one way, or of one place, is answered the same with the list of all of them and without', () => {
+  let asked = 0;
+  for (const sig of NAMED) for (const chart of [{}, { chartKind: 'uhp', euclidChart: 'riemann', sphereChart: 'peirce' }]) {
+    const { ctrl: listed, m } = makeRig(sig, chart), { ctrl: alone } = makeRig(sig, chart), at = `${sig}${chart.chartKind ? ', its other chart' : ''}`;
+    const ids = listed.pathWays().map((w) => w.id);
+    // (a cut's place needs the whole list, for a cut is listed only where no other line has its name: they are asked last)
+    for (const id of [...ids.filter((x) => !/^cut/.test(x)), 'orbit.3', 'mirror.9', 'trans.0', ...ids.filter((x) => /^cut/.test(x))]) {
+      assert.equal(alone.wayPlace(id), listed.wayPlace(id), `${at} ${id}: its place`);
+      assert.deepEqual(alone.wayMatrix(id), listed.wayMatrix(id), `${at} ${id}: its generator`);
+      asked++;
+    }
+    const { ctrl: again } = makeRig(sig, chart);
+    for (const pl of namedPlaces(m)) { assert.deepEqual(again.placeMatrix(pl.id), listed.placeMatrix(pl.id), `${at}: the generator of the place ${pl.label}`); asked++; }
+  }
+  assert.ok(asked > 1000, `${asked} asked`);
+});
+
+test('a way keeps its number and its name, whatever was asked first and wherever the picture stands when the list is opened', () => {
+  // (surfaces so wide that a mirror's corners, or a funnel's waist, are near the middle of the picture from one side and not from another)
+  for (const sig of ['33*234567', 'ffff', 'ff∞', '*642']) {
+    const home = makeRig(sig).ctrl.pathWays();
+    for (const first of [home[0].id, home.at(-1).id]) for (const [d, a] of [[0.7, 0.9], [3, 0.4]]) {
+      const { ctrl, m } = makeRig(sig);
+      ctrl.wayMatrix(first);
+      shift(m, slide(ORIGIN, [Math.sinh(d) * Math.cos(a), Math.sinh(d) * Math.sin(a), Math.cosh(d)]));
+      settle(m);
+      assert.deepEqual(ctrl.pathWays(), home, `${sig}, ${first} asked first and the picture ${d} away`);
+    }
+  }
 });
 
 test('n-1216-123314: orbifolds with translation generators expose Slide ways without duplicating handles or cuts, and run cleanly', () => {

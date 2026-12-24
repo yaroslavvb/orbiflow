@@ -101,6 +101,19 @@ test('a press on Reload walks few tiles, whatever place or generator it goes to,
   assert.ok(most[0] <= FEW, `the most: ${most[0]} tiles, ${most[1]}`);
 });
 
+test('the first press of a visit is as quick: to go to the point one way goes round, the ways of the surface are not all looked up', () => {
+  let presses = 0, most = [0];
+  for (const { sig, m, ways } of RIGS) for (const way of ways.filter((id) => id.startsWith('orbit'))) {
+    const press = wayHomeOf(m, playOf(m));                                  // (a Play that nothing was asked of before)
+    recentre(m); drag(m, 0.7, 0.9);
+    const n = tilesOf(m, () => press({ way }));
+    if (n > most[0]) most = [n, `${sig} ${way}`];
+    presses++;
+  }
+  assert.ok(presses > 300, `${presses} presses`);
+  assert.ok(most[0] <= 50, `the most: ${most[0]} tiles, ${most[1]}`);       // (the page looks at a few itself, to bring the picture home)
+});
+
 test('a press on Reload draws the picture once, where it ends, and the address is written once: by Play, where Play goes on', () => {
   for (const sig of ['3333', '*642', '246', 'ooo']) for (const on of [false, true]) {
     const m = makeModel(parseSignature(sig)), play = playOf(m), told = [], press = wayHomeOf(m, play, { told, on });
