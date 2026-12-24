@@ -17,7 +17,7 @@ const AT = [0.14, 0.3, 0.7, 0.86], FINE = 40;
  * -> { own, copies }, lists of sides, each a line of FINE + 1 places (null where one is on the far side of the globe)
  */
 export async function sidesOf(sig, tile) {
-  const of = (file) => import(path.join(here, '..', 'src', file)), [MODEL, OPEN, BODY] = await Promise.all([of('model.js'), of('open-unfold.js'), of('body-figure.js')]);
+  const page = (file) => import(path.join(here, '..', 'src', file)), [MODEL, OPEN, BODY] = await Promise.all([page('model.js'), page('open-unfold.js'), page('body-figure.js')]);
   const m = MODEL.makeModel(MODEL.parseSignature(sig));
   for (const _ of OPEN.makeOpen(m));
   const shape = OPEN.openShape(m, BODY.printedNow(m, null)), { kappa, uv, edges: { flat }, copies, pole = 1 } = shape, eye = shape.camera(tile);
@@ -42,7 +42,7 @@ export async function sidesOf(sig, tile) {
 /**
  * What is seen on the sides `asked`, at four places of each: how strong the line is there, which is how far its colour is from what lies three px to either side of it, the nearer of the two, by the channel
  * of 255 that differs most. Not asked is a place that is out of the box or by its foot, and one that has another of the lines `all` beside it, some px away, as in the tip of a tile that runs out to the
- * rim: there it is told from that one, and not from the print. -> { sides: on how many of them it is asked somewhere, of: how many places they have, on: the strengths where it is asked, the least first }
+ * rim: there it is told from that one, and not from the print. -> { sides: on how many of them it is asked somewhere, places: how many they have, on: the strengths where it is asked, the least first }
  */
 export async function linesAt(P, asked, all = asked) {
   const shot = await boxOf(P);
@@ -64,6 +64,6 @@ export async function linesAt(P, asked, all = asked) {
       sides.add(l);
       on.push(Math.max(...[-1, -0.5, 0, 0.5, 1].map((t) => { const c = tap(t); return Math.min(off(c, left), off(c, right)); })));
     }
-    return { sides: sides.size, of: asked.length * AT.length, on: on.sort((x, y) => x - y) };
+    return { sides: sides.size, places: asked.length * AT.length, on: on.sort((x, y) => x - y) };
   }, [asked, all, AT, FINE, shot]);
 }

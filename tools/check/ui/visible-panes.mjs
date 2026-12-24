@@ -1,7 +1,7 @@
 import { contextOf, pick } from '../../lib/devices.mjs';
 import { base, errors, ok, openBare, rest, section, waitFrames } from '../harness.mjs';
-import { linesAt, sidesOf } from '../helpers/open-seams.mjs';
 import { shapeOf } from '../helpers/cut-shape.mjs';
+import { linesAt, sidesOf } from '../helpers/open-seams.mjs';
 
 // n-1214-091733 / n-1214-131537. The same Cut can expose one or both
 // canvases. The fullscreen class can cover a pane that is still drawing.
@@ -166,10 +166,11 @@ section('Unfold seams: every side of the open tile and of the copies beside it h
         await waitFrames(page, 14);
         // (the tile's own sides are 2.8 px wide, in the colours of the seams; those of the copies are of 1.1 px, gray, and go over the print as it comes: on a band that is as light as they are a place of one is weak)
         const { own, copies } = await sidesOf(sig, phase === 3 ? 1 : 0), all = [...own, ...copies], weak = ({ on }) => on.filter((v) => v < 18).length;
-        const its = await linesAt(page, own, all), next = phase === 3 ? await linesAt(page, copies, all) : { sides: 0, of: 0, on: [] };
-        ok(its.sides === own.length && weak(its) === 0 && (phase === 2 || (next.on.length >= next.of / 3 && weak(next) <= 0.05 * next.on.length)),
+        const its = await linesAt(page, own, all), next = phase === 3 ? await linesAt(page, copies, all) : { sides: 0, places: 0, on: [] };
+        const told = (what, l, n) => `${what}: on ${l.sides} sides of ${n}, at ${l.on.length} places of ${l.places}, ${weak(l)} weak, the least ${l.on[0]} of 255`;
+        ok(its.sides === own.length && weak(its) === 0 && (phase === 2 || (next.on.length >= next.places / 3 && weak(next) <= 0.05 * next.on.length)),
           device + ' checks the ' + (j === null ? 'initial pattern' : phase === 2 ? 'domain' : 'retiled pattern') + ': the sides of the tile' + (phase === 3 ? ', and of its neighbours,' : '') + ' are seen',
-          `(the tile's: on ${its.sides} sides of ${own.length}, at ${its.on.length} places of ${its.of}, ${weak(its)} weak, the least ${its.on[0]} of 255${phase === 3 ? `; its neighbours': at ${next.on.length} of ${next.of}, ${weak(next)} weak, the least ${next.on[0]}` : ''})`);
+          told('the tile', its, own.length) + (phase === 3 ? '; ' + told('its neighbours', next, copies.length) : ''));
         const reading = await page.evaluate(() => {
           const log = window.orbiflow.skipLog;
           if (log.getEndpoint()) throw new Error('Expected local telemetry only');
@@ -189,7 +190,7 @@ section('Unfold seams: every side of the open tile and of the copies beside it h
   }
   ok(read.length === 0, 'an episode of an unfolding has a reading of its seams, of the place where it stands, with none missing and none faint: at the pattern of an address, on the tile and at the pattern again', read.join('; '));
   ok(errors.length === err0, 'Unfold meter produced no page errors');
-}, 10, { id: 'sec:a9be5986a9c5' });
+});
 
 // The pole is visible in both saved rotations. Jets exposes the former
 // flat cap. The still Weave can average to one color at this scale, so
