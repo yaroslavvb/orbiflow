@@ -15,7 +15,7 @@ function svg(name, attributes, ...children) {
 }
 const text = (x, y, words, kind = '') => svg('text', { x, y, class: kind }, words);
 const path = (points, kind) =>
-  svg('path', { class: kind, d: points.map(([v, b], i) => (i ? 'L' : 'M') + across(v).toFixed(1) + ',' + up(b).toFixed(1)).join('') });
+  svg('path', { class: kind, d: points.map(([v, b, anew], i) => (i && !anew ? 'L' : 'M') + across(v).toFixed(1) + ',' + up(b).toFixed(1)).join('') });
 
 /**
  * `now` gives what is to be drawn: the state, the look, and for each side its blur, its rate and the curve of how much
@@ -65,7 +65,8 @@ export function pad({ now, set, hover, hold }) {
   }
   /** Where a curve is on the map, as far as there is an answer. */
   function enough({ curve, rate }) {
-    const points = curve.filter(([, , does]) => does).map(([step, blur]) => [step * rate, blur]);
+    // (Where the line of a pair of eyes rises there can be one again after a gap.)
+    const points = curve.flatMap(([step, blur, does], i) => (does ? [[step * rate, blur, i > 0 && !curve[i - 1][2]]] : []));
     const inside = points.filter(([speed]) => speed >= speeds[0] && speed <= speeds[1]);
     if (!inside.length) return [];
     // Slower than its first point a curve stays as it is there.

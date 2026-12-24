@@ -37,7 +37,9 @@ All of them are about twice as sharp at 120 fps as at 60. The stars in the panel
 | Gap | The blur stops this many pixels short of the next copy, so slow parts stay sharp |
 | Sharp on top | How much of the sharp picture lies over the blur |
 | The map | Speed across, blur up. Press anywhere to set both |
-| Eye view | Stops, and shows what your eye adds up in a tenth of a second. Look at the dot there too: further out an eye sees less, and the table allows for that |
+| Eye view | Stops, and shows what your eye adds up in a tenth of a second. Look at the dot there too: further out an eye sees less, and the table allows for that. With the dot at rest flicker is left out: 1 frame looks clean there at any rate, and what the table counts for it is flicker |
+
+**More** has Gap, Sharp on top and the direction.
 
 Keys: A, B and S for one side or both, D for the dot, E for Eye view, Space to play or stop, ← → for the speed and ↑ ↓ for the blur. A slider that you have just moved keeps the arrows until you press something else.
 
@@ -81,7 +83,7 @@ The same pattern at half a turn a second, where the dot goes 890 pixels a second
 
 The ghosts are in just-noticeable differences, and over 8 they are marked in red. How well an eye sees them is as in Orbiflow's own meter (`src/ghost-model.js`). How strong they are was read from pictures that the lab drew. For slides of ∗632 the numbers are within a fifth of those, but with Crisp the pictures have up to 1.4 times as much, and on Lines up to twice. For wheels and for ∗642 they are within a third or a half. Without any blur an eye that tracks on ∗642 gets two to three times what the table says. The ink moves all of them up and down by a third as it goes on. **Nobody's eye was asked**, which is what Find my numbers is for.
 
-What people saw agrees where it was tried. Viewers of a photograph that slid by at 100 fps, each frame lit for only 2 ms, found a longer shutter blurrier when they tracked it and a shorter one full of ghosts when they did not. At most speeds no shutter hid both ([BBC WHP 328](https://downloads.bbc.co.uk/rd/pubs/whp/whp-pdf-files/WHP328.pdf)). Eyes keep up with a slide to some 60 to 100 degrees a second, if it stays in view for more than half a second. Round a circle at .4 turns a second an eye moves 12 to 16% too slowly, and small jumps keep it at the dot ([143 people](https://doi.org/10.3389/fneur.2017.00640)). The map is gray beyond 60 degrees a second, some 2,700 pixels, or .67 turns. That blur past the eye looks better has been proposed more than once. The one study with viewers that was found measured only where they looked ([14 people](https://doi.org/10.1109/TVCG.2014.2377753)).
+What people saw agrees where it was tried. Viewers of a photograph that slid by at 100 fps, each frame lit for only 2 ms, found a longer shutter blurrier when they tracked it and a shorter one full of ghosts when they did not. At most speeds no shutter hid both ([BBC WHP 328](https://downloads.bbc.co.uk/rd/pubs/whp/whp-pdf-files/WHP328.pdf)). Eyes keep up with a slide to some 60 to 100 degrees a second, if it stays in view for more than half a second. Round a circle at .4 turns a second an eye moves 12 to 16% too slowly, and small jumps keep it at the dot ([143 people](https://doi.org/10.3389/fneur.2017.00640)). The map is gray beyond 60 degrees a second, some 2,700 pixels, or .67 turns, and sooner in a small window, where a dot is gone in .6 s: on a phone from some 1,300. That blur past the eye looks better has been proposed more than once. The one study with viewers that was found measured only where they looked ([14 people](https://doi.org/10.1109/TVCG.2014.2377753)).
 
 ## 60 and 120 Hz
 

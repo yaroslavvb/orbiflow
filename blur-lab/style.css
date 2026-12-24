@@ -1,7 +1,7 @@
 /* The picture takes the window. The keys float on it, and the panel stands beside it or, on a small screen, under it. */
 :root {
   --ink: #ececf0;
-  --muted: #a9a9b4;
+  --muted: #b4b4be;
   --line: #2b2b33;
   --raised: #25252d;
   --down: #45454f;
@@ -114,7 +114,7 @@ button,
     background: var(--down);
   }
   &.off {
-    color: #85858f;
+    color: #8e8e98;
     &[aria-checked='true'] {
       color: var(--muted);
     }
@@ -372,7 +372,7 @@ header {
   overflow: hidden auto;
   overscroll-behavior: contain;
   overflow-anchor: none; /* panel.js keeps what is pressed where it is */
-  scroll-padding-bottom: calc(var(--row) + 24px); /* the last row of keys lies over what is there */
+  scroll-padding-bottom: calc(var(--row) + 32px); /* the last row of keys lies over what is there */
   scrollbar-width: thin;
   scrollbar-color: var(--down) transparent;
 }
@@ -387,10 +387,12 @@ section {
 }
 .last {
   position: sticky;
-  bottom: 0;
+  bottom: 12px;
   z-index: 1;
   margin-bottom: 14px;
-  box-shadow: 0 0 0 4px var(--ground);
+  box-shadow:
+    0 0 0 4px var(--ground),
+    0 12px 0 4px var(--ground);
   > :is(button, .button) {
     font-size: 13px;
   }
@@ -399,7 +401,7 @@ section {
 .note {
   position: sticky;
   top: 0;
-  bottom: calc(var(--row) + 8px);
+  bottom: calc(var(--row) + 20px);
   z-index: 1;
   flex: none;
   height: 2.8em;
@@ -443,8 +445,13 @@ section {
     text-align: center;
   }
   .lost {
-    opacity: 0.45;
+    opacity: 0.65;
   }
+}
+/* These are made anew while a finger is on them, and what a finger began on has to stay to hear of its end. */
+.line:not(.head) *,
+button svg {
+  pointer-events: none;
 }
 /* The names of its columns stay in sight as long as any of it does. */
 .head {
@@ -510,6 +517,7 @@ section {
 .legend {
   flex: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   color: var(--muted);
@@ -664,6 +672,7 @@ section ~ section input[type='range'] {
   }
   .note {
     bottom: 0;
+    pointer-events: none; /* it comes up over a row while that is pressed */
     /* The rows need its room. A press on one of them says as much. */
     &.own {
       visibility: hidden;

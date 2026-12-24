@@ -7,7 +7,7 @@ import { wheel } from './motion.js';
 import { screenNow } from './notes.js';
 import { numbers } from './numbers.js';
 import { panel } from './panel.js';
-import { askedOf, counted, finish, judge, limitOf, rateOf, settle } from './predict.js';
+import { askedOf, atDot, finish, limitOf, lineOf, rateOf, settle } from './predict.js';
 import { besides, isSmall, read, speedOf, startFor, surfaces, write } from './settings.js';
 import { openIn } from './shutter.js';
 import { stage } from './stage.js';
@@ -79,7 +79,7 @@ function hear(news) {
   if (news.hz) return suit(news.hz);
   if (news.lost) return lost();
   // The way that a hand went is for Play and for Eye view. Until then the dots stay where it left them.
-  if (news.way !== undefined) state.angle = news.way;
+  if (news.way !== undefined && state.kind === 'hand') state.angle = news.way;
   if (news.felt || news.thrown || 'way' in news) dragged ||= state.kind === 'hand';
   if (news.changed) return reckon(), sync(), save();
   if (news.pressed) {
@@ -222,6 +222,7 @@ function reckon(on = pointed) {
 }
 /** Take up what the shutters leave open. The answer is whether that has changed. */
 function rule() {
+  if (!live.look()) return false; // a frame that has no size yet
   const before = JSON.stringify(rules);
   for (const side of ['a', 'b']) rules[side] = { asked: model.rule(state[side]), live: model.rule(model.live(state[side])) };
   return JSON.stringify(rules) !== before;
@@ -256,10 +257,7 @@ function find() {
       if (!found) return back();
       // The ghosts that they let pass at each speed. These hold for other shutters and motions too.
       const shutter = { ...own, rate: rateOf(own, calm) };
-      const mine = found.map(([speed, blur]) => {
-        const seen = finish(judge({ ...state, speed }, { ...shutter, blur }, live.look()));
-        return [speed, Math.max(0.1, Math.min(1000, counted(seen, state)))];
-      });
+      const mine = lineOf(found, found.map(([speed, blur]) => finish(atDot({ ...state, speed }, { ...shutter, blur }, live.look()))));
       back({ auto: auto && side === 'a', mine, [side]: { ...own, blur: 'least' } });
       controls.bar.toggle(true);
       controls.panel.found(found);
