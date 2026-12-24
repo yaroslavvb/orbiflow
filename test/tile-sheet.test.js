@@ -12,7 +12,7 @@ import { pantsOf } from '../src/pants-print.js';
 import { areaOf, normalsOf } from '../src/hyp-pieces.js';
 import { apply, mul, triArea } from '../src/hyp.js';
 import { radialR, radialDr, radialAcross, radialEnds } from '../src/radial-chart.js';
-import { sheetOf, sheetLevelFor, leastOn, levelMesh, SHEET_STRIDE, SHEET_INKS, SHEET_LOOKS } from '../src/tile-sheet.js';
+import { sheetOf, sheetLevelFor, stepAt, indexAt, leastOn, levelMesh, cutPiece, SHEET_STRIDE, SHEET_INKS, SHEET_LOOKS } from '../src/tile-sheet.js';
 
 /** Klein's quartic as the famous list opens it, the view of his note (its widths and its choices are in the address). */
 const KLEIN = 'k=ooo&p=adC.beA.cfB.def&c=3.93594624883_0.375_1_o0/3.93594624883_0.375_2_o1/3.93594624883_0.375_3_o2/3.93594624883_0.375_0/3.93594624883_0.375_0/3.93594624883_0.375_0';
@@ -31,11 +31,34 @@ const each = (f) => { for (const [name, { sheets: list }] of sheets) list.forEac
 const turn = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
 const slide = (d) => [Math.cosh(d), 0, Math.sinh(d), 0, 1, 0, Math.sinh(d), 0, Math.cosh(d)];
 const places = [[1.2, 0.7, 0], [2, -1.3, 2.1], [2.6, 2.9, -0.4], [0.3, 1.9, 1.1]].map(([d, a, b]) => mul(turn(b), mul(slide(d), turn(a))));
-/** The two charts that bend lines and keep angles, one unit wide: the disc, and the half-plane. */
-const CHARTS = { disc: { at: (p) => [p[0] / (1 + p[2]), p[1] / (1 + p[2])] }, uhp: { at: (p) => [p[0] / (p[2] - p[1]), 1 / (p[2] - p[1])] } };
+/**
+ * The three charts that bend lines and keep angles, one px to their unit: where a point stands; `near`, how large a copy is drawn at its nearest
+ * place, as the bend of its sides goes by it (chain-gl-sheets.js, nearPx); `some`, a place of the chart by two numbers from 0 to 1; the point that
+ * stands there; and the scale there.
+ */
+const CHARTS = {
+  disc: {
+    at: (p) => [p[0] / (1 + p[2]), p[1] / (1 + p[2])], near: (hull, T) => { const z = leastOn(hull, T[6], T[7], T[8], 1); return z < 2 ? 0.1925 : Math.sqrt((z - 1) / (z + 1)) / (1 + z); },
+    some: (u, v) => [0.98 * Math.sqrt(u) * Math.cos(6.2832 * v), 0.98 * Math.sqrt(u) * Math.sin(6.2832 * v)], point: ([x, y]) => { const r = x * x + y * y; return [2 * x / (1 - r), 2 * y / (1 - r), (1 + r) / (1 - r)]; }, scale: ([x, y]) => (1 - x * x - y * y) / 2,
+  },
+  uhp: {
+    at: (p) => [p[0] / (p[2] - p[1]), 1 / (p[2] - p[1])], near: (hull, T) => 1 / leastOn(hull, T[6] - T[3], T[7] - T[4], T[8] - T[5], 0),
+    some: (u, v) => [2 * u - 1, 1.2 * v + 0.02], point: ([x, y]) => { const r = x * x + y * y; return [x / y, (r - 1) / (2 * y), (r + 1) / (2 * y)]; }, scale: ([, y]) => y,
+  },
+  band: {
+    at: (p) => [Math.asinh(p[0] / Math.hypot(1, p[1])), Math.atan(p[1])], near: (hull, T) => { const y = leastOn(hull, T[3], T[4], T[5], -1); return y < 1 ? 0.5 : y / (1 + y * y); },
+    some: (u, v) => [4 * u - 2, 3 * v - 1.5], point: ([x, y]) => [Math.sinh(x) / Math.cos(y), Math.tan(y), Math.cosh(x) / Math.cos(y)], scale: ([, y]) => Math.cos(y),
+  },
+};
 const rnd = (seed) => { let v = seed; return () => (v = (v * 1103515245 + 12345) % 2147483648) / 2147483648; };
 /** Is x in the triangle a b c, whichever way that runs? */
 const holds = (a, b, c, x) => { const u = turned([a, b, x]), v = turned([b, c, x]), w = turned([c, a, x]); return (u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0); };
+/** A piece of a sheet as a level cuts it: its corners as points, its triangles, and the steps of its rim: { side, u: how far along it the middle of the step is, size }. */
+const cutAt = (s, p, level) => {
+  const { P, T, first } = cutPiece(p, stepAt(s, level)), steps = [];
+  p.rim.forEach((e, i) => { const n = first[i + 1] - first[i]; for (let j = 0; j < n; j++) steps.push({ side: e.side, u: e.t0 + ((e.t1 - e.t0) * (j + 0.5)) / n, size: e.size / n }); });
+  return { P: Array.from({ length: P.length / 3 }, (_, k) => Array.from(P.subarray(3 * k, 3 * k + 3))), T, steps };
+};
 const turned = ([a, b, c]) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 
 test('every piece and every line of a layer that is laid tile by tile goes into its tile\'s sheet, with its ink and its look', () => {
@@ -63,17 +86,56 @@ test('every piece and every line of a layer that is laid tile by tile goes into 
 
 test('the triangles of a piece are the piece, at every fineness', () => {
   each((s, name) => {
-    for (let l = 0; l <= Math.min(4, s.most); l++) {
-      levelMesh(s, l);
+    for (let l = 0; l <= Math.min(8, s.most); l++) {
+      const h = stepAt(s, l);
       for (const p of s.pieces) {
+        const { P, T, steps } = cutAt(s, p, l);
         let sum = 0;
-        for (let k = 0; k < p.T.length; k += 3) sum += triArea(p.P[p.T[k]], p.P[p.T[k + 1]], p.P[p.T[k + 2]]);
-        assert.equal(p.T.length / 3, p.rim.length - 2, `${name}: no corner stands inside a piece`);
-        if (p.rim.every((e) => e.side.straight)) assert.ok(Math.abs(sum - areaOf(p.rim.map((e) => p.P[e.a]))) < 1e-5, `${name}, level ${l}: ${sum} of ${areaOf(p.rim.map((e) => p.P[e.a]))}`);
-        for (const e of p.rim) assert.ok(l === 0 || e.len * (e.t1 - e.t0) <= (s.longest / 2 ** l) * (1 + 1e-6), `${name}, level ${l}: a chord of ${e.len * (e.t1 - e.t0)}`);
+        for (let k = 0; k < T.length; k += 3) sum += triArea(P[T[k]], P[T[k + 1]], P[T[k + 2]]);
+        assert.equal(T.length / 3, P.length - 2, `${name}: no corner stands inside a piece`);
+        assert.equal(steps.length, P.length, name);
+        if (s.straight) assert.ok(Math.abs(sum - areaOf(P)) < 1e-5, `${name}, level ${l}: ${sum} of ${areaOf(P)}`);
+        for (const { size } of steps) assert.ok(size <= h * (1 + 1e-6), `${name}, level ${l}: a chord of ${size}, and ${h} at most`);
+      }
+      const m = levelMesh(s, l), n = indexAt(s, l);
+      assert.deepEqual([m.fills, m.thin + m.bold], [n.fills, n.lines], `${name}, level ${l}: the painter knows what a mesh holds before it is made`);
+    }
+  });
+});
+
+test('a side takes no more steps than its copy asks for: until 24 Dec 2026 twice as many, for it was halved and so was the chord', () => {
+  let laid = 0, asked = 0;
+  each((s, name) => {
+    if (s.pieces.length > 40) return;
+    for (const px of [9, 35, 140, 600]) {
+      // (a chord that stands a fifth of a pixel off where the picture has px to the unit)
+      const h = Math.sqrt((8 * 0.2) / px), level = sheetLevelFor(s, px);
+      if (level === s.most) continue;
+      for (const p of s.pieces) {
+        const { first } = cutPiece(p, stepAt(s, level));
+        p.rim.forEach((e, i) => { const n = first[i + 1] - first[i]; laid += n; asked += Math.max(1, e.size / h); assert.ok(n <= Math.SQRT2 * (e.size / h) + 1, `${name} at ${px} px: ${n} steps for ${(e.size / h).toFixed(2)}`); });
       }
     }
   });
+  assert.ok(asked > 1000 && laid < 1.45 * asked, `${laid} steps, and ${asked.toFixed(0)} would do`);
+});
+
+test('a piece has a soft edge along every side but those that a later piece of its tile is laid over', () => {
+  let covered = 0, all = 0;
+  each((s, name) => {
+    const N = s.pieces.map((p) => normalsOf(p.rim.map((e) => e.from)));
+    s.pieces.forEach((p, i) => p.rim.forEach((e) => {
+      all++;
+      if (!e.covered) return;
+      covered++;
+      // (a place a little beyond the middle of the side, away from the piece's own middle)
+      const m = e.side.at(0.5), c = p.rim.reduce((q, x) => q.map((v, k) => v + x.from[k]), [0, 0, 0]), k = -1e-4, q = m.map((v, a) => v + k * (c[a] / c[2] - m[a] / m[2]) * m[2]), z = Math.sqrt(q[2] ** 2 - q[0] ** 2 - q[1] ** 2), x = q.map((v) => v / z);
+      const inside = (n) => n.every((l) => l[0] * x[0] + l[1] * x[1] - l[2] * x[2] <= 1e-9 * x[2]);
+      assert.ok(!inside(N[i]), `${name}: the place lies beyond the side`);
+      assert.ok(N.some((n, j) => j > i && inside(n)), `${name}, piece ${i}: nothing is laid over the edge it leaves out`);
+    }));
+  });
+  assert.ok(covered > 0.25 * all, `${covered} of ${all} sides`);
 });
 
 test('a piece that comes clockwise is laid as any other: its triangles all run one way, and cover it once', () => {
@@ -82,35 +144,27 @@ test('a piece that comes clockwise is laid as any other: its triangles all run o
   for (const { entries } of sheets.values()) for (const e of entries) for (const q of e || []) if (q.look === 'fill' && q.reduce((sum, p, i) => sum + turned([[0, 0], at(p), at(q[(i + 1) % q.length])]), 0) < 0) come++;
   assert.ok(come > 20, `${come} pieces come clockwise: the rule is asked where it bites`);
   each((s, name) => {
-    levelMesh(s, 0);
-    for (const p of s.pieces) if (s.straight) for (let k = 0; k < p.T.length; k += 3) assert.ok(turned([at(p.P[p.T[k]]), at(p.P[p.T[k + 1]]), at(p.P[p.T[k + 2]])]) > -1e-12, `${name}: a triangle lies turned`);
+    for (const p of s.pieces) if (s.straight) { const { P, T } = cutAt(s, p, 0); for (let k = 0; k < T.length; k += 3) assert.ok(turned([at(P[T[k]]), at(P[T[k + 1]]), at(P[T[k + 2]])]) > -1e-12, `${name}: a triangle lies turned`); }
   });
 });
 
-/** How large a copy is drawn at its nearest place, as the bend of its sides goes by it, one px to the chart's unit (chain-gl-sheets.js, nearPx). */
-const nearest = (s, chart, T) => {
-  if (chart === 'uhp') return 1 / leastOn(s.hull, T[6] - T[3], T[7] - T[4], T[8] - T[5], 0);
-  const z = leastOn(s.hull, T[6], T[7], T[8], 1);
-  return z < 2 ? 0.1925 : Math.sqrt((z - 1) / (z + 1)) / (1 + z);
-};
-/** The sheets as a frame wants them: each at some places of both charts, at the fineness that the painter would give it there. */
+/** The sheets as a frame wants them: each at some places of the three charts, at the fineness that the painter would give it there. */
 const asDrawn = (list, f, sizes = [40, 900]) => each((s, name) => {
   if (!list(name, s) || !s.hull) return;
-  for (const [chart, { at }] of Object.entries(CHARTS)) for (const T of places) for (const size of sizes) {
-    const level = sheetLevelFor(s, nearest(s, chart, T) * size);
-    levelMesh(s, level);
-    if (s.cut === level) f(s, { at: (p) => at(apply(T, p)), T, chart, size, level, name: `${name}, ${chart}, level ${level}` });      // (where a finer one was made before, the chords are shorter)
+  for (const [chart, { at, near }] of Object.entries(CHARTS)) for (const T of places) for (const size of sizes) {
+    const level = sheetLevelFor(s, near(s.hull, T) * size);
+    f(s, { at: (p) => at(apply(T, p)), T, chart, size, level, name: `${name}, ${chart}, level ${level}` });
   }
 });
 
-test('no chord stands off the side it stands for by more than a fifth of a pixel, in the disc and in the half-plane, however large the copy', () => {
+test('no chord stands off the side it stands for by more than a fifth of a pixel, in the disc, the half-plane and the band, however large the copy', () => {
   let worst = 0, many = 0;
   const off = ([x, y], [ax, ay], [bx, by]) => Math.abs((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / (Math.hypot(bx - ax, by - ay) || 1);
-  asDrawn((name, s) => s.pieces.length < 40, (s, { at, size, name }) => {
+  asDrawn((name, s) => s.pieces.length < 40, (s, { at, size, level, name }) => {
     for (const p of s.pieces) {
-      const P = p.rim.map((e) => at(p.P[e.a]));
-      p.rim.forEach((e, i) => {
-        const d = off(at(e.side.at((e.t0 + e.t1) / 2)), P[i], P[(i + 1) % P.length]) * size;
+      const cut = cutAt(s, p, level), P = cut.P.map(at);
+      cut.steps.forEach(({ side, u }, i) => {
+        const d = off(at(side.at(u)), P[i], P[(i + 1) % P.length]) * size;
         worst = Math.max(worst, d); many++;
         assert.ok(d < 0.21, `${name}: ${d.toFixed(3)} px`);
       });
@@ -122,17 +176,15 @@ test('no chord stands off the side it stands for by more than a fifth of a pixel
 test('every pixel is laid by the piece it lies in: no triangle is turned over by a chart or a motion, and none leaves its piece, on tiles with cusps too', () => {
   const inv = (T) => [T[0], T[3], -T[6], T[1], T[4], -T[7], -T[2], -T[5], T[8]], roll = rnd(7);
   let asked = 0, inside = 0;
-  asDrawn((name, s) => s.pieces.length < 14 && s.straight, (s, { at, T, chart, size, name }) => {
-    const Ti = inv(T), pieces = s.pieces.map((p) => ({ P: p.P.map(at), T: p.T, N: normalsOf(p.rim.map((e) => p.P[e.a])) }));
+  asDrawn((name, s) => s.pieces.length < 14 && s.straight, (s, { at, T, chart, size, level, name }) => {
+    const Ti = inv(T), pieces = s.pieces.map((p) => { const cut = cutAt(s, p, level); return { P: cut.P.map(at), T: cut.T, N: normalsOf(p.rim.map((e) => e.from)) }; });
     if (s.bounds.maxR <= 4) for (const { P, T: tri } of pieces) for (let k = 0; k < tri.length; k += 3) assert.ok(turned([P[tri[k]], P[tri[k + 1]], P[tri[k + 2]]]) > -1e-12, `${name}: a triangle lies turned`);
     for (let i = 0; i < 60; i++) {
-      const x = [2 * roll() - 1, chart === 'uhp' ? 1.2 * roll() + 0.02 : 2 * roll() - 1], r = x[0] ** 2 + x[1] ** 2;
-      if (chart === 'disc' && r > 0.96) continue;
-      const q = apply(Ti, chart === 'uhp' ? [x[0] / x[1], (r - 1) / (2 * x[1]), (r + 1) / (2 * x[1])] : [2 * x[0] / (1 - r), 2 * x[1] / (1 - r), (1 + r) / (1 - r)]);
+      const { some, point, scale } = CHARTS[chart], x = some(roll(), roll()), q = apply(Ti, point(x));
       asked++;
       for (const { P, T: tri, N } of pieces) {
         // (how far within the piece it lies, in the plane: the least over its sides; a normal's sign is out of the piece)
-        const deep = N.reduce((m, n) => Math.min(m, -(n[0] * q[0] + n[1] * q[1] - n[2] * q[2])), Infinity), px = Math.abs(Math.asinh(deep)) * size * (chart === 'uhp' ? x[1] : (1 - r) / 2);
+        const deep = N.reduce((m, n) => Math.min(m, -(n[0] * q[0] + n[1] * q[1] - n[2] * q[2])), Infinity), px = Math.abs(Math.asinh(deep)) * size * scale(x);
         let over = 0;
         for (let k = 0; k < tri.length; k += 3) if (holds(P[tri[k]], P[tri[k + 1]], P[tri[k + 2]], x)) over++;
         if (deep > 0) inside++;

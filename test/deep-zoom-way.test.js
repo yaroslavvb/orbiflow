@@ -6,9 +6,13 @@ import assert from 'node:assert/strict';
 import { createDisc } from '../src/disc.js';
 import { createHandChart } from '../src/hand-chart.js';
 import { createPageCamera } from '../src/page-camera.js';
-import { makeModel } from '../src/model.js';
-import { scene } from '../src/pattern.js';
+import { makeModel, settle } from '../src/model.js';
+import { protoStats, scene } from '../src/pattern.js';
+import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
 import { ORIGIN, apply, dist } from '../src/hyp.js';
+import { createPageSceneReach } from '../src/page-scene-reach.js';
+import { subtilingOf } from '../src/subtiling.js';
+import { leastOn, sheetOf } from '../src/tile-sheet.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
 
 const noop = () => {}, quiet = () => new Proxy({}, { get: () => noop });
@@ -29,7 +33,7 @@ function picture(sig, chart, W, H) {
     ask: { activeSphereChart: noop, activeEuclidChart: noop, lockedRosette: () => false, patZoomMin: () => 0.35, patZoomMax: () => Infinity, clampPatZoom: (z) => Math.max(0.35, z) },
     parts: {
       disc, fluid: none, url: none, cuts: none, play: { getPlay: () => null, ride: (S) => steps.push(S) }, charts: { bandNow: () => view.bandDepth },
-      pane: { pane: none, settleAll: noop, panePush: noop }, meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop },
+      pane: { pane: none, settleAll: () => settle(m), panePush: noop }, meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop },
       aim: { railUhp: (a, b) => b, aimedDisc: () => null, railAlong: () => null, aims: () => false, aim: {}, aimKept: noop, aimNow: noop },
     },
   });
@@ -131,4 +135,88 @@ test('past 16 times every hand holds the place it took: a finger, a swipe on a t
     const s = pic.disc.toScreen(pic.carried(p));
     assert.ok(Math.hypot(s[0] - rx + 20, s[1] - y - 14) < 4, `beyond the rim: a place inside went ${(s[0] - rx).toFixed(1)},${(s[1] - y).toFixed(1)}`);
   } finally { pic.end(); }
+});
+
+// (Each of its steps let the kept camera go, until Thu 24 Dec 2026: the tiles of every picture were walked afresh, and what stands
+// in them listed anew.)
+test('a pinch past 16 times walks on from the tiles it has: they are walked afresh on the way into a deep camera and out of it, and at no step between', () => {
+  const [W, H] = [1376, 894], near = 1.8;
+  for (const [sig, chart] of [['*642', 'disc'], ['*2223', 'disc'], ['oo', 'disc'], ['3333', 'klein'], ['*642', 'band'], ['23∞', 'uhp']]) {
+    const pic = picture(sig, chart, W, H);
+    try {
+      const list = (cache) => scene(pic.m, viewRadius(pic.disc.hypGeom()), { cache, skipSegs: true }), key = (t) => `${t.y} ${t.par} ${[2, 5, 8].map((i) => (t.Mc[i]).toFixed(4))}`;
+      const middles = (sc) => new Set(sc.tiles.filter((t) => t.Mc[8] < Math.cosh(near)).map(key));
+      let leaps = 0, steps = 0, mode = pic.mode(), walks = 0;
+      list(true);
+      for (let i = 0; i < 60; i++) {
+        const by = i < 40 ? 0.1 : -0.06, was = protoStats.fullRebuilds;
+        pic.camera.zoomPattern(Math.exp(by), 0.36 * W, 0.55 * H, by);
+        const sc = list(true), afresh = protoStats.fullRebuilds - was;
+        if (pic.mode() !== mode || !mode) { mode = pic.mode(); leaps++; continue; }
+        steps++; walks += afresh;
+        if (i % 7) continue;
+        const have = middles(sc), want = middles(list(false));
+        assert.deepEqual([...have].sort(), [...want].sort(), `${sig}, ${chart}, at ${pic.z().toFixed(0)} times: the tiles about the middle are those of a walk afresh`);
+      }
+      assert.ok(steps > 12, `${sig}, ${chart}: ${steps} steps inside a deep camera, ${leaps} on the way there`);
+      assert.ok(walks <= 2, `${sig}, ${chart}: the tiles were walked afresh at ${walks} of ${steps} steps of the zoom`);
+    } finally { pic.end(); }
+  }
+});
+
+// (By the rim the walk went 6.6 out wherever the window stood, until Thu 24 Dec 2026. Zoomed in between the middle of the disc and its rim, where
+// the picture shows four tiles of ∗642, thirteen thousand were walked, listed and sent to the card, each as fine as those four.)
+test('past 16 times the walk goes as far as the window does: every tile that shows is listed, and where the rim is out of the picture a few hundred in all', () => {
+  const [W, H] = [1376, 894], places = [];
+  for (let i = 0; i <= 12; i++) for (let j = 0; j <= 8; j++) places.push([(W * i) / 12, (H * j) / 8]);
+  for (const [sig, chart] of [['*642', 'disc'], ['3333', 'disc'], ['ooo', 'disc'], ['*642', 'klein'], ['*642', 'band'], ['*642', 'uhp']]) {
+    const pic = picture(sig, chart, W, H), collar = subtilingOf(pic.m);
+    try {
+      for (const z of [17, 32, 62]) {
+        while (pic.z() < z) pic.camera.zoomPattern(1.12, 0.65 * W, 0.5 * H, Math.log(1.12));
+        const G = pic.disc.hypGeom(), R = viewRadius(G), corner = cornerRadius(G), at = `${sig}, ${chart} at ${pic.z().toFixed(0)} times (camera ${pic.mode()})`;
+        const list = scene(pic.m, R, { skipSegs: true, cache: false }).tiles.map((t) => t.Mc), seen = places.map(([x, y]) => unproject(G, x, y).p);
+        for (const p of seen) assert.ok(Math.acosh(p[2]) < corner + 1e-3 && corner <= R, `${at}: a place of the window lies ${Math.acosh(p[2]).toFixed(2)} out, the corner is at ${corner.toFixed(2)} and the walk goes to ${R.toFixed(2)}`);
+        const most = { '*642': 3000, 3333: 1000, ooo: 500 }[sig];
+        assert.ok(list.length < most, `${at}: ${list.length} tiles are listed`);
+        // (of all the tiles that lie farther out than the walk goes, none reaches into the window)
+        for (const t of scene(pic.m, R + 1, { skipSegs: true, cache: false }).tiles) {
+          const { hull } = sheetOf(collar[t.y]), T = t.Mc;
+          if (!list.some((q) => q === T || q.every((v, i) => Math.abs(v - T[i]) < 1e-6 * T[8]))) for (const p of seen) {
+            const row = [0, 1, 2].map((i) => p[2] * T[6 + i] - p[0] * T[i] - p[1] * T[3 + i]);
+            assert.ok(leastOn(hull, ...row, 1) > 1 + 1e-9, `${at}: a tile that shows is not in the list`);
+          }
+        }
+      }
+    } finally { pic.end(); }
+  }
+  // (the rim in the picture: the walk goes on to the smallest tiles that can be told apart, as before)
+  const pic = picture('3333', 'disc', W, H);
+  try {
+    while (pic.z() < 40) pic.camera.zoomPattern(1.12, W / 2, H / 2 + pic.disc.Rpx(), Math.log(1.12));
+    assert.equal(unproject(pic.disc.hypGeom(), W / 2, H), null, 'the rim is in the picture');
+    assert.equal(viewRadius(pic.disc.hypGeom()), 6.6); assert.equal(cornerRadius(pic.disc.hypGeom()), Infinity);
+  } finally { pic.end(); }
+});
+
+// (An open funnel is listed by its cuff, and is all that lies beyond it. With a walk no longer than the window, a picture that stood whole in a
+// funnel had none in its list, for a tap or a name to find: seen on Thu 24 Dec 2026, before the shorter walk went out.)
+test('past 16 times a picture that stands in a funnel has the funnel in its list, however far away the cuff is', () => {
+  const [W, H] = [1376, 894], no = () => false;
+  let whole = 0;
+  for (const [sig, chart] of [['22f', 'disc'], ['33f', 'disc'], ['22f', 'klein'], ['oof', 'disc']]) for (const [ax, ay] of [[0.5, 0.15], [0.5, 0.9], [0.26, 0.3], [0.34, 0.15]]) {
+    const pic = picture(sig, chart, W, H), page = { view: pic.view, print: { kind: 'quotient', size: [], cornerSize: [] }, pane: { collar: null } };
+    const { sceneRadius } = createPageSceneReach({ page, getDisc: () => pic.disc, strandy: no, figured: no });
+    try {
+      for (const z of [17, 40]) {
+        while (pic.z() < z) pic.camera.zoomPattern(1.12, ax * W, ay * H, Math.log(1.12));
+        const G = pic.disc.hypGeom(), R = sceneRadius(), seen = [[0, 0], [W, 0], [0, H], [W, H], [W / 2, H / 2]].map(([x, y]) => unproject(G, x, y)?.p).filter(Boolean);
+        const over = (r) => scene(pic.m, r, { cache: false, onlyLines: true }).funnels.filter((f) => seen.some((p) => p[0] * f.n[0] + p[1] * f.n[1] < p[2] * f.n[2]));
+        const all = over(7.4), at = `${sig}, ${chart} at ${pic.z().toFixed(0)} times about ${ax}, ${ay}`;
+        assert.equal(over(R).length, all.length, `${at}: the walk goes to ${R.toFixed(2)}, and the cuffs lie ${all.map((f) => Math.asinh(Math.abs(f.n[2])).toFixed(2)).join(' and ')} away`);
+        if (all.some((f) => Math.asinh(Math.abs(f.n[2])) > viewRadius(G))) whole++;
+      }
+    } finally { pic.end(); }
+  }
+  assert.ok(whole >= 8, `${whole} pictures stood whole in a funnel`);
 });

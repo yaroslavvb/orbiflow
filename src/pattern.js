@@ -595,13 +595,13 @@ function acquireSceneScratch() {
   const s = _scenePool.pop();
   if (s) {
     s.seenP.clear(); s.seenR.clear(); s.seenK.clear(); s.seenE.clear();
-    s.seenC.clear(); s.seenI.clear(); s.seenJ.clear();
+    s.seenC.clear(); s.seenI.clear(); s.seenJ.clear(); s.seenS.clear();
     s.seenL.clear(); s.seenF.clear();
     return s;
   }
   return {
     seenP: new TileSet(512), seenR: new TileSet(256), seenK: new TileSet(128), seenE: new TileSet(128),
-    seenC: new TileSet(128), seenI: new TileSet(128), seenJ: new TileSet(128),
+    seenC: new TileSet(128), seenI: new TileSet(128), seenJ: new TileSet(128), seenS: new TileSet(512),
     seenL: new NormKeySet(64), seenF: new NormKeySet(64),
     v3: new Float64Array(3), hm: new Float64Array(3),
   };
@@ -773,17 +773,18 @@ function ingestTileLinesIntoCache(lc, meta, t) {
   }
 }
 
+/** Is the stretch of mirror from a to b not told yet, by its middle? (The tiles on its two sides both have it.) */
+function newStretch(seen, a, b) {
+  const x = a[0] + b[0], y = a[1] + b[1], z = a[2] + b[2], q = z * z - x * x - y * y, k = q > 1e-18 ? 1 / Math.sqrt(q) : 1;
+  return seen.addXYZ(0, 0, x * k, y * k, z * k);
+}
+
 function ingestTileIntoCache(fc, tf) {
   if (tf.segs) {
     const arr = tf.segs, out = fc.segs, seen = fc.seenS;
     for (let k = 0; k < arr.length; k++) {
-      const sg = arr[k], a = sg.a, b = sg.b;
-      if (!sg.Xa && !sg.Xb && !sg.aExt && !sg.bExt) {
-        const sx = a[0] + b[0], sy = a[1] + b[1], sz = a[2] + b[2];
-        const q = sz * sz - sx * sx - sy * sy;
-        const inv = q > 1e-18 ? 1 / Math.sqrt(q) : 1;
-        if (!seen.addXYZ(0, 0, sx * inv, sy * inv, sz * inv)) continue;
-      }
+      const sg = arr[k];
+      if (!sg.Xa && !sg.Xb && !sg.aExt && !sg.bExt && !newStretch(seen, sg.a, sg.b)) continue;
       out.push(sg);
     }
   }
@@ -1000,7 +1001,7 @@ export function reachOf(geo, R, opts, hasUhp) {
   if (dirCull && rEff > dirCull.rBack + 1e-6) ({ zLut, shLut } = cullByDirection(dirCull, rEff, rEff - dirCull.rBack));
   // Conformal disc scale pruning (`k = Rpx / (1 + pz)`): skips sub-pixel tiles/edges/cones in Disc/Klein fallbacks.
   const scaleCull = !hasUhp && opts && opts.scaleCull && opts.scaleCull.Rpx > 0 ? opts.scaleCull : null;
-  let rWalk = R, zFeatMax = zmax, zSegMax = zmax, rFeatEff = rEff, rSegEff = rEff, tileScaleZMax = Infinity;
+  let rWalk = R, zFeatMax = zmax, zSegMax = zmax, rFeatEff = rEff, rSegEff = rEff;
   if (scaleCull) {
     const scRpx = scaleCull.Rpx;
     const scKMin = scaleCull.kMin > 0 ? scaleCull.kMin : 0.75;
@@ -1017,9 +1018,8 @@ export function reachOf(geo, R, opts, hasUhp) {
     rFeatEff = Math.min(rEff, rScaleFeat);
     rSegEff = Math.min(rEff, rScaleMax);
     rWalk = Math.min(R, Math.max(0.25, rScaleMax + 0.15));
-    tileScaleZMax = Math.cosh(rWalk + geoMaxHexR(geo) + 0.15);
   }
-  return { dirCull, zLut, shLut, trig: zLut ? new Map() : null, zmax, zFeatMax, zSegMax, zCuspLim: Math.cosh(rFeatEff + 1.1), shmax: Math.sinh(opts && opts.lineR > 0 ? Math.min(opts.lineR, rSegEff) : rSegEff), rWalk, tileScaleZMax, rFeatEff, zLims: new Map() };
+  return { dirCull, zLut, shLut, trig: zLut ? new Map() : null, zmax, zFeatMax, zSegMax, zCuspLim: Math.cosh(rFeatEff + 1.1), shmax: Math.sinh(opts && opts.lineR > 0 ? Math.min(opts.lineR, rSegEff) : rSegEff), rWalk, rFeatEff, zLims: new Map() };
 }
 /** The cosh of how far out what reaches `lim` beyond its place is taken (worked out once a scene for each lim). */
 function zReach(reach, lim) {
@@ -1087,7 +1087,20 @@ function walkKept(kept, geo, R, uhpFrustum, onlyLines) {
   protoStats.evictedTiles += evicted;
   tellCache(kept._featCache, reset, evicted);
   tellCache(kept._lineCache, reset, evicted);
+  kept._keptOf = geo;
   return res;
+}
+/**
+ * Is it a shape that a slider only passes? Its next step makes another, and nothing of this one's tiles is walked on from. To lay
+ * out tiles and marks for keeping took twice as long as to tell them once, in every frame of a slider, until Thu 24 Dec 2026 (ooo at
+ * his laptop's size: 3.3 ms of a frame's script and 1.8). Asked for a second time, because the slider stands still or something
+ * else moves, the shape is kept like any other.
+ */
+function passes(kept, geo, opts) {
+  if (!(opts && opts.sliding) || kept._keptOf === geo || kept._passed === geo) return false;
+  kept._passed = geo;
+  protoStats.frames++; protoStats.fullRebuilds++; protoStats.lastRebuildWhy = 'the shape changed';
+  return true;
 }
 
 /** Is the motion the identity? (a scene whose tiles were walked from where the picture stands now) */
@@ -1095,9 +1108,10 @@ const isId = (M) => M === I3 || (M[0] === 1 && M[4] === 1 && M[8] === 1 && M[1] 
 
 // Direct single-pass extraction for uncached walks (rv === I3):
 // rejects 72-94% of features via 3-mul pz + spatial dedup BEFORE computing 27-mul T/F frames or allocating tile.feats!
-function freshMarks(out, geo, st, tiles, win, reach, skipSegs) {
+// (once: a stretch of mirror that two tiles have is told once, as in what is kept. Who asks for no cache has it from both.)
+function freshMarks(out, geo, st, tiles, win, reach, skipSegs, once) {
   const { hasUhp, inBand, hasIdealCull, uCos, uSin, uXMin, uXMax, uMaxDen, uMinDen, uFeatSh, uSegMaxDen, uSegSh, uCoreZ, idealMaxDen, coneMaxDen, coneSh, cuspMaxDen, cuspSh, tileFrustum } = win;
-  const { zLut, zmax, zFeatMax, zSegMax, zCuspLim, shmax, tileScaleZMax } = reach;
+  const { zLut, zmax, zFeatMax, zSegMax, zCuspLim, shmax } = reach;
   const { cones, rows, corners, segs, edges, cusps, ideal, tips } = out;
   // Is the place in the picture, with what reaches `extra` (and sh) from it?
   const shown = (px, py, pz, extra, zFull, maxDen = uMaxDen, sh = uFeatSh) => {
@@ -1107,7 +1121,7 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs) {
     return (inBand ? Math.abs(py) <= maxDen : den <= maxDen && den >= uMinDen) && rx >= uXMin * den - sh && rx <= uXMax * den + sh;
   };
   const sc = acquireSceneScratch();
-  const { seenP, seenR, seenK, seenE, seenC, seenI, seenJ, v3, hm } = sc;
+  const { seenP, seenR, seenK, seenE, seenC, seenI, seenJ, seenS, v3, hm } = sc;
   // The ideal point X of a record on the tile Ma, once, where the window can show it.
   const isNew = (seen, key, X, Ma) => {
     const ix = Ma[0] * X[0] + Ma[1] * X[1] + Ma[2] * X[2];
@@ -1129,7 +1143,6 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs) {
       const t = tiles[ti];
       if (hasUhp && !tileFrustum && !tileInUhpFrustum(t, win)) continue;
       const m = meta[t.y], Ma = t.Ma || t.M, par = t.par;
-      if (Ma[8] > tileScaleZMax) continue;
       const m0 = Ma[0], m1 = Ma[1], m2 = Ma[2], m3 = Ma[3], m4 = Ma[4], m5 = Ma[5], m6 = Ma[6], m7 = Ma[7], m8 = Ma[8];
       const cSegs = m.collarSegs;
       if (cSegs && !skipSegs) {
@@ -1152,6 +1165,7 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs) {
           }
           if (zLut && plain && dirExceeds(reach, ax, ay, az, 0.3, zmax) && dirExceeds(reach, bx, by, bz, 0.3, zmax)) continue;
           const A = [ax, ay, az], Bp = [bx, by, bz];
+          if (once && plain && !newStretch(seenS, A, Bp)) continue;
           const Ae = sg.aExt ? apply3(Ma, sg.aExt) : A;
           const Be = sg.bExt ? apply3(Ma, sg.bExt) : Bp;
           pushCollarSeg(segs, A, Bp, Ae, Be, sg.Xa, sg.Xb, Ma);
@@ -1440,16 +1454,17 @@ export function scene(model, R, opts = null) {
   // (tiles: the walk itself, for what else is laid tile by tile: the weave's lines)
   // (funnels: the cuffs of the open funnels, each { c, n }: n towards the pattern)
   const out = { kind: 'H', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], tiles: null, funnels: [] };
-  if (useCache) {
+  if (useCache && !passes(model, geo, opts)) {
     // (the copies walked and what was found in them are kept from frame to frame, with the model)
     const { tiles, relView: rv } = walkKept(model, geo, reach.rWalk, win.tileFrustum, onlyLines);
     out.tiles = tiles;
     if (onlyLines) keptLines(out, model, geo, st, tiles, rv, reach);
     else keptMarks(out, model, geo, st, tiles, rv, win, reach, skipSegs);
   } else {
-    const tiles = out.tiles = tilesNear(geo, reach.rWalk, { from: opts && opts.from, dirCull: reach.dirCull, uhpFrustum: win.tileFrustum });
+    // (a kept walk leaves no tile out for the way the picture goes, so neither does the one that takes its place)
+    const tiles = out.tiles = tilesNear(geo, reach.rWalk, { from: opts && opts.from, dirCull: useCache ? null : reach.dirCull, uhpFrustum: win.tileFrustum });
     if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);
-    else freshMarks(out, geo, st, tiles, win, reach, skipSegs);
+    else freshMarks(out, geo, st, tiles, win, reach, skipSegs, useCache);
   }
   // (arms: how far out the tiles that show by a cusp's arm alone are wanted, for a print that is laid tile by tile)
   const more = opts && opts.arms > 0 && out.tiles ? cuspArms(geo, out.tiles, opts.arms) : null;
