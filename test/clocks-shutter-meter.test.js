@@ -154,6 +154,23 @@ test('a pop of the ground is one that the barest cells of a look show too: expos
   }
 });
 
+test('the first looks of a swipe see other scrolls at the limb of the ball, and that is no pop; seen in a picture that hardly moved it is one (n-1223-125114)', () => {
+  // (a look of 32 cells a side at a ball that fills it: a scroll's light in so much of the ring next to the limb)
+  const look = (share) => Uint8Array.from({ length: 4 * 32 * 32 }, (_, i) => {
+    const x = ((i >> 2) % 32) - 15.5, y = (i >> 7) - 15.5, q = Math.hypot(x, y) / (0.47 * 32);
+    return (q >= 0.7 && q <= 0.98 && Math.atan2(y, x) + Math.PI < 2 * Math.PI * share ? [40, 175, 251, 255] : [19, 19, 23, 255])[i % 4];
+  });
+  for (const [what, was, is, pops] of [['a swipe as it begins, 80 px between the looks', 9, 31, 0], ['a slow hand, 20 px', 5, 5, 1]]) {
+    let t = 1000;
+    const tr = createFidelityTracker({ nowFn: () => t });
+    for (const [share, stepPx] of [[0.3, was], [0.22, is]]) {
+      tr.sampleCanvasPixels(look(share), 32, 32, { t, source: 'scrolls', renderPath: '2d-blur', moving: true, stepPx, speedPx: stepPx, discMask: [0.47, 0.47] });
+      t += 67;
+    }
+    assert.equal(tr.pops(), pops, `${what}: ${tr.get().events.map((e) => e.kind)}`);
+  }
+});
+
 test('overlayUploadBounds crops circular sphere charts and downsamples >1.2 MP HiDPI overlays while preserving small/1x canvases (n-1212-195231)', () => {
   // 1) Full-bleed laptop (1705x1082 @ 2x = 3410x2164), *532 globe z=0.92 (Rpx=490): cropped + 1x CSS px
   const globe = overlayUploadBounds(0, 1705, 1082, 3410, 2164, [852.5, 541, 490]);
