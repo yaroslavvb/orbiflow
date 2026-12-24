@@ -372,6 +372,13 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 - **A still opened at its address is not the end of a play.** Since Sun 20 Dec 2026 a play of Unfold in the band ended on a torn picture, and every check opened the pattern by its address, where it was whole. Compare "opened at 1" with "played to 1" in every chart, and ask a map for the same place twice.
 - **When a reason to draw a frame sharp is taken away, try every jump again** (a key, the round key, an address, the page's bars), at rest, in a coast and in a play. Each new picture of the Jets had broken the shutter's chain, and that had hidden three jumps that would otherwise have been smeared (Unfold's sheet, Wed 23 Dec 2026).
 - **Time the first press of a visit, on a page where nothing was asked before.** It was the worst one on the way home, 56 to 75 ms, and repeated presses hide it. And when a cost leaves one act, compare whole visits: it may have moved to another act (Wed 23 Dec 2026).
+- **A check that takes any ink passes with the thing gone.** From 17 to 23 Dec 2026 the generators' marks over a ball that turned
+  under the Clocks lay on a canvas that the Clocks' own covered, until he said that they disappear. Three things had
+  said that all was well. The browser section on those marks asked for ink in the picture, and the scrolls have ink. The
+  marks' painter told the meter "drawn, exposed", which they were. And the sweep of 108 views that had looked at that very
+  canvas was a tool in no gate: the commit that hid the marks does not name it among its checks, and three days later it
+  was deleted as dead code. Ask for the light that the thing adds, the same motion with it and without
+  (`tools/check/helpers/marks-light.mjs`), and give a sweep its place among the sections.
 
 ## 3. Measuring motion
 

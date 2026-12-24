@@ -962,20 +962,22 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   }
   /** ... and #c2 over it (src/plan-pane.js planOverlay): its rim alone, kept from frame to frame, or the names, and the marks unless they are in chain-gl's picture (skipMarksDraw). */
   function layOverSphereGL(o, f, skipMarksDraw) {
-    const { dark, ground, ink, edge, viewS, nS, refSc, marksRefSc, useViewOnRef, Gs } = f;
+    const { dark, ground, ink, edge, isFluid, viewS, nS, refSc, marksRefSc, useViewOnRef, Gs } = f;
     const hasNamesS = hasNames(o);
+    // (chain-gl's picture of a globe has the rim in it. Over a fluid it has the marks alone, and the rim is that of the rest,
+    // rowSphere2D: from 17 to 24 Dec 2026 the globe's went out in every turn, and Lambert's disc, which has none there, got one)
+    const rim = isFluid ? D.sphereChart === 'globe' || D.sphereChart === 'projdisc' : flatSphereDisc(D.sphereChart);
     if (planOverlay('sphere', { skipMarksDraw, hasNamesS }) === 'rim') {
-      const needRim = flatSphereDisc(D.sphereChart);
-      const rimKey = needRim ? sphereRimKey(dark) : `SGL|${W}|${H}|${dpr}`;
+      const rimKey = rim ? sphereRimKey(dark) : `SGL|${W}|${H}|${dpr}`;
       if (c2RimKey !== rimKey) {
         resetBaseCtx();
-        if (needRim) spherePainter.drawSphereDiscRim(baseCtx, cx, cy, Rpx, dark, D.sphereChart === 'projdisc');
+        if (rim) spherePainter.drawSphereDiscRim(baseCtx, cx, cy, Rpx, dark, D.sphereChart === 'projdisc');
         c2RimKey = rimKey;
       }
       return;
     }
     openBase();
-    spherePainter.paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart: D.sphereChart, G: Gs, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw, hasNamesS, commaStats: drew.commaStats, markStats: drew.markStats });
+    spherePainter.paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart: D.sphereChart, G: Gs, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw, hasNamesS, rim, commaStats: drew.commaStats, markStats: drew.markStats });
   }
 
   /**
@@ -1003,11 +1005,14 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
 
   /**
    * The row 'sphere-2d': the sphere's charts painted on #c2, the rim kept from frame to frame where nothing on it moves;
-   * or, over a fluid that turns, its marks by chain-gl, through the shutter.
+   * or, over a fluid that turns, its marks by chain-gl, through the shutter. Who exposes the print exposes the marks over
+   * it: the Clocks, the Scrolls and Draw (o.underPaint) have a shutter of their own, which takes them from #c2, and its
+   * canvas is opaque and lies over chain-gl's. From 17 to 23 Dec 2026 chain-gl had these prints' marks too, and nobody saw
+   * them ("the generators disappear while I'm turning": his note of Wed 23 Dec, 12:51).
    */
   function rowSphere2D(o, f) {
     const { dark, ground, ink, edge, isFluid, marksOff, scS, viewS, nS } = f;
-    if (isFluid && !marksOff && o.exposeGenerators !== false && !o.captureSharp && !o.fluidOverlaySkip && o.motion && o.motion.open > 0 && chainGL && chainGL.isReady() && typeof chainGL.renderSphere === 'function' && o.sphereCanonScene) {
+    if (isFluid && !o.underPaint && !marksOff && o.exposeGenerators !== false && !o.captureSharp && !o.fluidOverlaySkip && o.motion && o.motion.open > 0 && chainGL && chainGL.isReady() && typeof chainGL.renderSphere === 'function' && o.sphereCanonScene) {
       const drewFluidSphereGL = chainGL.renderSphere({
         o: { ...o, fluid: true, fluidMarks: true, ground, edge, ink, mirrorInk: o.mirrorInk || mirrorInk(dark, true) },
         canonScene: o.sphereCanonScene, viewS, W, H, fitW: fitWidth(), dpr, cx, cy, Rpx, RpxBase,
@@ -1036,23 +1041,39 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.patScale = 1.0;
     const scSMarks = sphereMarksSc(f, scS, false);
     // The globe (or projective/Lambert disc) turns under a fixed rim. When the print has its own canvas
-    // and no marks or names are visible, the rim (or empty overlay) is cached across frames.
+    // and no marks or names are visible, the rim (or empty overlay) is cached across frames. (On Lambert's disc a fluid has none.)
     const isDiscRimChart = isSphereDiscChart(D.sphereChart);
-    const rimKey = isDiscRimChart && isFluid && !o.fluidOverlaySkip && marksOff && !hasNames(o) ? sphereRimKey(dark) : '';
+    const rimKey = isDiscRimChart && isFluid && !o.fluidOverlaySkip && marksOff && !hasNames(o) ? sphereRimKey(dark) + (o.underPaint ? '|copies' : '') : '';
     if (rimKey && c2RimKey === rimKey) { setSphereShown(f, scSMarks); return true; }
     openBase();
+    // (what goes through a print's own shutter is #c2, and the rim does not turn with the ball: D.strokeBallRim)
+    const rim = !o.underPaint || !!rimKey;
+    rimLeft = rim ? null : { dark };
     if (D.sphereChart !== 'globe') {
       setSphereShown(f, scSMarks);
-      spherePainter.paintSphereProjected(ctx, sphereGeom(), o, { ground, edge, ink, dark, isFluid, marksOff, commaStats: drew.commaStats, markStats: drew.markStats });
+      spherePainter.paintSphereProjected(ctx, sphereGeom(), o, { ground, edge, ink, dark, isFluid, marksOff, rim, commaStats: drew.commaStats, markStats: drew.markStats });
       c2RimKey = rimKey;
       return true;
     }
     if (isFluid && o.fluidOverlaySkip) return true;
     setSphereShown(f, scSMarks);
-    spherePainter.paintSphereGlobe(ctx, { o, scS, viewS, nS, W, H, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, commaStats: drew.commaStats, markStats: drew.markStats });
+    spherePainter.paintSphereGlobe(ctx, { o, scS, viewS, nS, W, H, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, rim, commaStats: drew.commaStats, markStats: drew.markStats });
     c2RimKey = rimKey;
     return true;
   }
+  let rimLeft = null;                                    // (the theme of a ball that #c2 has no rim of yet)
+  /**
+   * The rim of a ball's round picture, over what #c2 holds, where rowSphere2D has left it out: the page asks for it once the
+   * print has taken #c2 through its shutter, or left it (page-copies.js). Exposed with the marks it was soft, and a quarter
+   * of its light was gone, as long as the ball turned; with the marks off it stood.
+   */
+  D.strokeBallRim = () => {
+    const left = rimLeft;
+    rimLeft = null;
+    if (!left || !isSphereDiscChart(D.sphereChart)) return;
+    baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    spherePainter.drawSphereDiscRim(baseCtx, cx, cy, Rpx, left.dark, D.sphereChart === 'projdisc');
+  };
 
   /**
    * D.draw's world of a flat surface in a chart other than the plane ('E'): what its rows share, and its rows as the plan

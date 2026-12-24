@@ -923,9 +923,6 @@ stands and say so.
   more, as the disc's does. Does he want the end taken off all the same, so that no wheel ever stops, or is it
   something else that the zoom into that point should show? Kept as it stands (8) on the flat and the round surfaces
   until he says; `REQUESTS.md`, the entry of that note.
-- **Generators on a spinning globe.** 11 Dec 15:55, n-1211-155507, ∗432 on the iPad. Does “turn off” mean
-  the marks vanished, or should they hide during fast turns? Asked 15 Dec. Record draw and exposure counts
-  while waiting. No change to the globe's behavior pending his word.
 - **The wheel.** 7 Dec 10:14: *"the mouse … should zoom in and out."* 7 Dec 21:28: it sometimes zooms and
   sometimes turns. 9 Dec 11:32: *"the mouse wheel should only do the turn."*
 - **Play across surfaces.** 4 Dec 18:04 says *"maybe even"* a switch of surface should leave Play on.
@@ -1116,6 +1113,11 @@ stands and say so.
 
 Settled by a later note, and kept here because the earlier one is still in the record:
 
+- Generators on a ball that spins: 11 Dec 15:55, n-1211-155507, of ∗432: *"When I'm spinning, sometimes we feel the
+  generators turn off."* Asked on 15 Dec whether they had vanished or were to hide in a fast turn. 23 Dec 12:51,
+  n-1223-125114, of ∗332 in the Clocks: *"when I'm rotating star 332 with the generators turned on, the generators
+  disappear while I'm turning and then reappear. This shouldn't happen."* They stay through every turn, and go through
+  one shutter with the print under them (principle 3).
 - Orbiflow Mini, where its picture stands: 23 Dec 09:26, *"match the interface … to the full version"*, which left the
   picture itself open; 23 Dec about 18:00: *"Minia should center in the same way as the full app."* A round picture
   stands in the middle of the room beside the toolbar, and one without an end has the whole window.

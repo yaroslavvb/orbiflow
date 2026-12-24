@@ -224,7 +224,7 @@ export function createPageFidelity(deps) {
     // The generator overlay sits above the fluid readback and can switch
     // painter after the camera stops, even with the simulation paused.
     if (activeDraw || !shown2Now) fidelity.observeGeneratorLine(t,
-      shown2Now ? fstate.generatorLine : null, fstate.generatorDraw, m, print.kind, activeChart());
+      shown2Now ? fstate.generatorLine : null, shown2Now ? fstate.generatorDraw : null, m, print.kind, activeChart());
     const box = (isFluidNow || activeDraw) ? disc.rect() : null;
     const slidingNow = !!(fstate.hadSlide || fstate.hadPhase || fidSnap.slideDelta > 0 || performance.now() < page.hand.slideUntil || getSlideSettleFrames() > 0);
     f.isFluidNow = isFluidNow; f.box = box; f.slidingNow = slidingNow;

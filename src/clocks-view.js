@@ -366,7 +366,7 @@ export function createClocksView(deps) {
     // The globe has its own shutter. At phone sizes, resolving another
     // multisampled buffer cost more than the upload on the Pixel. The
     // iPads benefit from avoiding the full image transfer above 1 MP.
-    if (asMesh() && shutter.blur({ ...opts, src: canvas, paintMesh, overlay })) return onShutter(opts.soft, overlay);
+    if (asMesh() && shutter.blur({ ...opts, src: canvas, paintMesh, overlay, dark: isDark() })) return onShutter(opts.soft, overlay);
     const pr = prepare(size);
     if (!pr || typeof document === 'undefined') return false;
     srcCv = sized(srcCv, canvas.width, canvas.height);
@@ -549,6 +549,8 @@ export function createClocksView(deps) {
     },
     /** Whether the scrolls now stand on the sphere's shutter's canvas (the page tells its meters that a blur is on). */
     shuttered: () => (on && own && baked > 0 ? ownTaps : on && ball.isShown() ? ball.taps() : 0),
+    /** Whether that canvas is up, blurred or sharp: nothing is seen through it, so the pane's own under it is not seen. */
+    covers: () => on && shutter.isShown(),
     shutterPasses: () => (ball.isShown() ? 1 : shutter.passes()),
     getGpuMetrics: () => (on && ball.isShown() ? ball.getGpuMetrics() : on && fold.isShown() ? fold.getGpuMetrics() : (on && shutter.isShown() ? shutter.getGpuMetrics() : null)),
     exposedMarks: () => on && own && baked > 0 && ownMarks,
@@ -666,7 +668,7 @@ export function clocksPainter(clocksView, { setOn }) {
     draw: (plan, f, d) => {
       const o = f.o;
       // The sphere's canvas above the scrolls contains only the transparent
-      // marks, names and rim. Expose them along with the scrolls.
+      // marks and names. Expose them along with the scrolls.
       if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = f.c2;
       setOn(); clocksView.sync(o);
       return true;

@@ -362,17 +362,25 @@ export function createFidelityTracker({
     return null;
   }
 
-  // Compare the ink of like strokes on successive paints, including the
-  // first settled picture after a pan. The thresholds are engineering
-  // safeguards against tiny variations, not human detection thresholds.
-  let previousLine = null;
+  // The generators on successive paints, by what their painter says of them
+  // (`path`: page-draw2.js) and by one line of theirs, if it has one to
+  // show. Where all of them go under a canvas that covers them, or come out
+  // from under it, that is one pop, however long the picture stood before.
+  // Otherwise compare the ink of like strokes, including the first settled
+  // picture after a pan. The thresholds are engineering safeguards against
+  // tiny variations, not human detection thresholds.
+  let previousMarks = null;
   function observeGeneratorLine(t, line, path, model, print, chart) {
-    const prev = previousLine;
-    previousLine = line ? { t, line, path, model, print, chart } : null;
+    const prev = previousMarks;
+    previousMarks = line || path === 'sharp' || path === 'exposed' || path === 'hidden' ? { t, line, path, model, print, chart } : null;
+    if (!previousMarks || !prev || prev.model !== model || prev.print !== print || prev.chart !== chart || !(t > prev.t)) return;
+    if ((path === 'hidden') !== (prev.path === 'hidden')) return noteVisualFault('generator-brightness-pop', {
+      t, score: 1, thresh: 0.5, pane: 'pattern', source: 'generators', channel: 'color',
+      direction: path === 'hidden' ? 'drop' : 'restore', renderPathFrom: prev.path, renderPathTo: path,
+    });
     // The first swipe can follow a long pause with the same sharp frame
     // still on screen. Do not bridge a gap between two moving frames.
-    if (!previousLine || !prev || prev.model !== model || prev.print !== print || prev.chart !== chart
-        || prev.line.kind !== line.kind || prev.line.dark !== line.dark || !(t > prev.t)
+    if (!line || !prev.line || prev.line.kind !== line.kind || prev.line.dark !== line.dark
         || (t - prev.t > 100 && !(prev.path === 'sharp' && path === 'exposed'))) return;
     const dInk = line.ink - prev.line.ink, score = Math.abs(dInk);
     const thresh = Math.max(0.10, 0.25 * Math.max(line.ink, prev.line.ink));
@@ -596,7 +604,10 @@ export function createFidelityTracker({
     const groundVisible = (!Number.isFinite(st.fgCov) || st.fgCov < 0.75) && (!Number.isFinite(prevApp.fgCov) || prevApp.fgCov < 0.75);
     const samePolarity = hasBg && ((st.lumaMean < 0.5) === (prevApp.lumaMean < 0.5));
     const dBgL = hasBg ? st.bgLuma - prevApp.bgLuma : 0;
-    const bgGroundPop = groundVisible && samePolarity && Math.abs(dBgL) >= 0.012;
+    // (a ground that changed did so in the barest cells of the look too. The group's marks do not change it: exposed, their lines
+    // go over more of the cells than they do at rest, and lift the ones that the ground is read from)
+    const bared = !Number.isFinite(st.bareLuma) || !Number.isFinite(prevApp.bareLuma) || Math.abs(st.bareLuma - prevApp.bareLuma) >= 0.012;
+    const bgGroundPop = groundVisible && samePolarity && Math.abs(dBgL) >= 0.012 && bared;
     const lastPopOfEither = () => (lastAppPop ? Math.max(lastAppPop.t, lastPopAt) : lastPopAt);
     const emitBgGroundPop = () => {
       const score = Math.abs(dBgL), thresh = 0.012;
@@ -704,12 +715,13 @@ export function createFidelityTracker({
       const clocksBall = prevRenderPath === 'clocks-ball-gl' && curRenderPath === 'clocks-ball-gl';
       const blurToBlur = usesScrollLayout(srcName) && ((prevRenderPath === '2d-blur' && curRenderPath === '2d-blur') || clocksBall);
       if (blurToBlur && bgGroundPop) { emitBgGroundPop(); return true; }
-      // Spaced-out probes (>= 50 ms, >= 120 CSS px travel) during continuous blurred Clocks/Scrolls motion look at a
+      // Spaced-out probes (>= 50 ms, >= 60 CSS px travel) during continuous blurred Clocks/Scrolls motion look at a
       // different part of the orbifold rather than a single-frame pop (e.g. rotating ×'s two giant scrolls, n-1213-090452,
       // or fast Play x16 in 3333 UHP). Ground shifts (bgGroundPop above), blank frames, path/LOD snaps, and adjacent frames
-      // still fire normally.
+      // still fire normally. (It was 120 px until 24 Dec 2026. A look is 32 cells wide, so 60 px are two of them on his laptop,
+      // and the first looks of a swipe of the Scrolls, some 80 px apart, told of a rim or of a brightness that popped.)
       const blurSpeed = Number.isFinite(prevApp.speedPx) ? 0.5 * (speedVal + prevApp.speedPx) : speedVal;
-      if (blurToBlur && !pathOrSnap && dtMs >= 50 && blurSpeed * (dtMs / 16.67) >= 120) return true;
+      if (blurToBlur && !pathOrSnap && dtMs >= 50 && blurSpeed * (dtMs / 16.67) >= 60) return true;
       // On Riemann's sphere/ball (clocks-ball-gl), a late frame during continuous motion turns the ball further
       // between probes and shifts pixel turnover without any pop (n-1213-091017). Forced quality steps
       // (pathOrSnap), blank frames, and ground shifts still fire cleanly.
@@ -1044,7 +1056,7 @@ export function createFidelityTracker({
   function dropFineHistory() { fineHist[0] = fineHist[1] = fineHist[2] = 0; fineHistCount = 0; }
 
   function suppress(ms = 350, opts = null) {
-    if (!opts?.keepGeneratorLine) previousLine = null;
+    if (!opts?.keepGeneratorLine) previousMarks = null;
     const keepBlankWatch = Boolean(opts?.keepBlankWatch), t = nowFn();
     const until = t + Math.max(0, Number.isFinite(ms) ? ms : 350);
     suppressUntil = Math.max(suppressUntil, until);
@@ -1068,7 +1080,7 @@ export function createFidelityTracker({
   }
 
   function reset() {
-    previousLine = null;
+    previousMarks = null;
     generation += 1;
     // A tap resets the counters on the same picture. Ignore pre-reset
     // fences but keep the downsample as the next comparison's baseline.
@@ -1087,7 +1099,7 @@ export function createFidelityTracker({
   }
 
   function resetMetrics() {
-    previousLine = null;
+    previousMarks = null;
     aliasWindow++;
     dropPendingLooks(); dropFineHistory();
     glPipe.onSuppress(++suppressEpoch);

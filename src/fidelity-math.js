@@ -357,8 +357,8 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
   }
   const lumaStd = Math.sqrt(varL / effCnt);
   const sortedL = (useValid ? validLumaBuf.subarray(0, validCnt) : lumas).slice().sort();
-  const bgPct = lumaMean < 0.5 ? 0.15 : 0.85;
-  const bgL = sortedL.length > 0 ? sortedL[Math.min(sortedL.length - 1, Math.max(0, Math.floor((sortedL.length - 1) * bgPct)))] : lumaMean;
+  const lumaAt = (part) => (sortedL.length > 0 ? sortedL[Math.min(sortedL.length - 1, Math.max(0, Math.floor((sortedL.length - 1) * part)))] : lumaMean);
+  const bgL = lumaAt(lumaMean < 0.5 ? 0.15 : 0.85), bareLuma = lumaAt(lumaMean < 0.5 ? 0.03 : 0.97);
 
   const topBandEnd = height / 3, botBandStart = (2 * height) / 3;
   let fgCnt = 0, inkMassSum = 0, coreL = 0, coreS = 0, coreFg = 0, coreCnt = 0;
@@ -491,7 +491,7 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
     centerSharpness, edgeSharpness,
     centerBlurRatio: centerSharpness / Math.max(0.015, edgeSharpness),
     seamScore: Math.max(centerSeam(true), centerSeam(false)),
-    bgLuma: bgL, satMean, rgMean, ybMean, blockRgb, blockChroma,
+    bgLuma: bgL, bareLuma, satMean, rgMean, ybMean, blockRgb, blockChroma,
     fgCov, inkMass, lumaContrast,
     coreLuma, coreSat, coreCov, coreContrast,
     rimLuma, rimSat, rimCov, rimContrast, rimPeakLuma,

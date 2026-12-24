@@ -381,7 +381,7 @@ export function createDrawView(deps) {
   /**
    * One frame through the Clocks' shutter for a turning sphere (clocks-view.js, sphereShutter: the same reading of the
    * motion, and the same exposure, which fades at both ends from a step an eye cannot follow: exposure.js). `overlay`:
-   * the pane's canvas of marks, names and rim, exposed with the drawing where the pane hands it over.
+   * the pane's canvas of marks and names, exposed with the drawing where the pane hands it over.
    */
   function sphereShutter(motion, overlay) {
     // (the step before this one, if the shutter drew it and the frame is the next: after a rest an exposure has no soft end)
@@ -415,7 +415,7 @@ export function createDrawView(deps) {
     const opts = exposeSphere({ W: size.W, H: size.H, mode: plan.mode, geom: null, axis, angle, slide, taps: 0, soft: 0 }, G, motion, travel, stepBefore);
     // (laid by the chip straight into the shutter's own source where it can be, the pane's marks over it there:
     // draw-chip.js. Else painted on a canvas first and handed over, as before.)
-    let done = shutter.blur({ ...opts, src: canvas, paintMesh: (gl, dst, w, h, flip) => meshFrame(gl, dst, w, h, flip, pr, t, dt), overlay });
+    let done = shutter.blur({ ...opts, src: canvas, paintMesh: (gl, dst, w, h, flip) => meshFrame(gl, dst, w, h, flip, pr, t, dt), overlay, dark: pr.dark });
     if (done) chipFrames++;
     else {
       srcCv = sized(srcCv, canvas.width, canvas.height);
@@ -492,6 +492,7 @@ export function createDrawView(deps) {
       draw();
     },
     shuttered: () => (on && own && baked > 0 ? ownTaps : 0),
+    covers: () => on && shutter.isShown(),                                      // (as the Clocks': clocks-view.js)
     shutterPasses: shutter.passes,
     exposedMarks: () => on && own && baked > 0 && ownMarks,
     /** On Riemann's sphere and the projective disc a drawing has no shutter yet: it stands sharp while it moves. */
