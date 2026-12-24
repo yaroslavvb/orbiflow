@@ -16,7 +16,7 @@
 //   a funnel              beyond the waist the sheet runs on in a collar, which is the bell
 //   a cusp                the cell's needle goes up the horn, by its width: its mouth is the horn's foot
 //
-//   ballSheet(pose, W, names, marks) -> in steps (in-steps.js), { scene, pos, rails, stand } | null
+//   ballSheet(pose, W, names, marks, rest) -> in steps (in-steps.js), { scene, pos, rails, stand } | null
 
 import { apply, form, dist, footOn, offLine, onSheet } from './vendor/folding/hyperbolic/h2.js';
 import { COLLAR } from './vendor/folding/hyperbolic/mesh.js';
@@ -26,6 +26,7 @@ import { tubeHalves } from './unfold-handle-lead.js';
 import { HORN_LOG, HORN_MOUTH, HORN_TOP, ballReach, crownMark, crownWay, neckProfile } from './unfold-lead.js';
 import { TAU, cellOf, clampNum, evenWay, evenWithin, inNeedle, onBell, wrapPi, wrapTau } from './unfold-cell.js';
 import { add3 as add, cross3 as cross, dot3 as dot, norm3 as unit, scale3 as scale } from './gl-math.js';
+import { createRest } from './in-steps.js';
 
 /** A needle is no wider at its mouth than this share of its width at the foot of the cell's middle on either of its sides. */
 const NEARER = 0.75;
@@ -240,16 +241,20 @@ export function rimLines(W, { n, U, piece, tri }, pos) {
  * ring to ring in a few of the mesh's steps. An edge of the rim lies on another, over a seam or round a handle's tube, and both are halved or neither.
  *   stand   (u, piece) => where the point u of the cell is on the leaf `piece`
  */
-function* finer(W, mesh, pos, stand, size) {
+function* finer(W, mesh, pos, stand, size, rest) {
   const { normals } = W.cell, U = [...mesh.U], piece = [...mesh.piece], fade = mesh.fade ? [...mesh.fade] : null, P = pos, on = (v) => normals.findIndex((nm) => Math.abs(form([U[3 * v], U[3 * v + 1], U[3 * v + 2]], nm)) < 1e-9 * U[3 * v + 2]);
   // (the points stay where they are, and so an edge that is straight enough is so for good: a round looks at what the one before it has cut, and at no other)
   let tri = [...mesh.tri];
   const straight = new Set(), whole = [], keyOf = (a, b) => (a < b ? a * 2 ** 26 + b : b * 2 ** 26 + a);
   for (let round = 0; round < 4; round++) {
     const edges = new Map(), told = new Map(), spot = (v) => [0, 1, 2].map((i) => Math.round((P[3 * v + i] / size) * 1e6)).join();
-    for (let t = 0; t < tri.length; t += 3) for (let i = 0; i < 3; i++) { const a = tri[t + i], b = tri[t + ((i + 1) % 3)], k = keyOf(a, b), e = edges.get(k); if (e) e.rim = false; else edges.set(k, { a, b, rim: true, mid: -1 }); }
-    let any = false;
+    for (let t = 0; t < tri.length; t += 3) {
+      if (!(t & 511)) yield* rest();
+      for (let i = 0; i < 3; i++) { const a = tri[t + i], b = tri[t + ((i + 1) % 3)], k = keyOf(a, b), e = edges.get(k); if (e) e.rim = false; else edges.set(k, { a, b, rim: true, mid: -1 }); }
+    }
+    let any = false, asked = 0;
     for (const e of edges.values()) {
+      if (!(asked++ & 15)) yield* rest();
       const { a, b, rim } = e, long = Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1], P[3 * a + 2] - P[3 * b + 2]);
       if (!(long > 0.02 * size) || straight.has(keyOf(a, b))) continue;
       const pair = rim ? [spot(a), spot(b)].sort().join('|') : '';
@@ -263,9 +268,9 @@ function* finer(W, mesh, pos, stand, size) {
       U.push(...u); P.push(...q); piece.push(leaf); if (fade) fade.push((fade[a] + fade[b]) / 2);
     }
     if (!any) break;
-    yield;
     const out = [];
     for (let t = 0; t < tri.length; t += 3) {
+      if (!(t & 1023)) yield* rest();
       const v = [tri[t], tri[t + 1], tri[t + 2]], m = [0, 1, 2].map((i) => edges.get(keyOf(v[i], v[(i + 1) % 3])).mid), many = m.filter((x) => x >= 0).length;
       if (!many) { whole.push(...v); continue; }
       if (many === 3) { out.push(v[0], m[0], m[2], m[0], v[1], m[1], m[2], m[1], v[2], m[0], m[1], m[2]); continue; }
@@ -277,8 +282,10 @@ function* finer(W, mesh, pos, stand, size) {
     tri = out;
   }
   tri = [...whole, ...tri];
+  yield* rest();
   const n = U.length / 3, X = new Float64Array(3 * n), uv = new Float32Array(2 * n);
-  for (let v = 0; v < n; v++) { const x = apply(W.A, [U[3 * v], U[3 * v + 1], U[3 * v + 2]]); if (piece[v]) x[0] = -x[0]; X.set(x, 3 * v); uv[2 * v] = x[0] / (1 + x[2]); uv[2 * v + 1] = x[1] / (1 + x[2]); }
+  for (let v = 0; v < n; v++) { if (!(v & 1023)) yield* rest(); const x = apply(W.A, [U[3 * v], U[3 * v + 1], U[3 * v + 2]]); if (piece[v]) x[0] = -x[0]; X.set(x, 3 * v); uv[2 * v] = x[0] / (1 + x[2]); uv[2 * v + 1] = x[1] / (1 + x[2]); }
+  yield* rest();
   return { ...mesh, n, X, U: Float64Array.from(U), uv, piece: Uint16Array.from(piece), tri: Uint32Array.from(tri), ...(fade ? { fade: Float32Array.from(fade) } : {}) };
 }
 
@@ -301,7 +308,7 @@ const upNeedle = (nd, at) => { const { t, w } = inNeedle(nd, at), h = 1 / t + 1 
  *    stand   (u, piece) => where the point u of the cell is, on the leaf `piece`
  * null for a figure that is no such ball.
  */
-export function* ballSheet(pose, W, names, marks) {
+export function* ballSheet(pose, W, names, marks, rest = createRest()) {
   const ball = pose.pieces.length === 1 ? pose.pieces[0] : null, list = ball && !ball.shape && ball.R > 0 ? paired(endsOfCell(W), names, ball, pose.tubes || []) : null;
   if (!list || list.length < 2) return null;
   const { read, cusps, tips } = readCell(W, undefined, TIP_MOUTH);
@@ -359,6 +366,7 @@ export function* ballSheet(pose, W, names, marks) {
   }
 
   // ---- the crowns
+  yield* rest();
   const reach = ballReach({ R: ball.R, ends: ball.ends.filter((e) => e.kind !== 'crown') }, HORN_LOG);
   if (!reach) return null;
   const cellOnce = cellMesh(W, [...cusps, ...tips], ports.length ? rowsUp(ports.map((a) => a.tube)) : 1), paper = { n: cellOnce.n, pos: new Float32Array(3 * cellOnce.n) };
@@ -373,6 +381,7 @@ export function* ballSheet(pose, W, names, marks) {
     a.turn = turns[0];
     if (!crownWay(a, paper, ball, ball.ends, read, a.N)) return null;
   }
+  yield* rest();
   const c1 = [0, 0, 0];
   /** The figure's point under the direction d of the ball, from the ball's middle: on it, on a neck, or on a crown. */
   const outTo = (d, s) => { for (const a of crowns) if (a.put(d, s, c1)) return c1; return scale(d, reach(d)); };
@@ -412,6 +421,7 @@ export function* ballSheet(pose, W, names, marks) {
   };
 
   // ---- the inside, from its rim
+  yield* rest();
   // (each place of it once: from two that stand together to the last digit evenWithin would tell the inside by the angle between them)
   const press = pressing(openings), ring = [], seen = (P, d) => {
     const c = 1 / (1 + dot(d, EYE)), x = P[0] / P[2], y = P[1] / P[2], q = ring[ring.length - 1];
@@ -437,6 +447,7 @@ export function* ballSheet(pose, W, names, marks) {
     const end = q === a.sides - 1 && (a.needles || []).find((x) => x.q === a.sides);
     if (end) { const P = sd.vb; seen(P, rimDir(a, along(a, q, P), 1)); across(end); }
   }
+  yield* rest();
   const even = evenWithin(ring);
 
   // ---- a point of the sheet
@@ -491,11 +502,9 @@ export function* ballSheet(pose, W, names, marks) {
     return add(c0, outTo(flat ? d : onBall(d), s));
   };
 
-  yield;
   const at = [];
-  for (let v = 0; v < cellOnce.n; v++) at.push(...stand([cellOnce.U[3 * v], cellOnce.U[3 * v + 1], cellOnce.U[3 * v + 2]], cellOnce.piece[v]));
+  for (let v = 0; v < cellOnce.n; v++) { if (!(v & 31)) yield* rest(); at.push(...stand([cellOnce.U[3 * v], cellOnce.U[3 * v + 1], cellOnce.U[3 * v + 2]], cellOnce.piece[v])); }
   if (!at.every(Number.isFinite)) return null;
-  yield;
-  const mesh = flat ? cellOnce : yield* finer(W, cellOnce, at, stand, ball.R), pos = Float32Array.from(at);
+  const mesh = flat ? cellOnce : yield* finer(W, cellOnce, at, stand, ball.R, rest), pos = Float32Array.from(at);
   return { scene: { n: mesh.n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos, rails: rimLines(W, mesh, pos), stand };
 }

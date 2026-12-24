@@ -42,7 +42,7 @@ import { flatMap, roundMap } from './skin-rigid.js';
 import { geometry, isArc, isCross, isGeoStale, isMirror } from './tree.js';
 import { I3, dist, inv, mul, toOrigin, unitPt } from './hyp.js';
 import { det3, transpose3 } from './gl-math.js';
-import { keep, whole } from './in-steps.js';
+import { createRest, keep, whole } from './in-steps.js';
 
 const keys = new WeakMap();
 /** The key of a surface's unfolding, by its geometry; null where it has none. */
@@ -114,7 +114,7 @@ function joined(lines) {
  * it does not lie on it. rails: its mirrors' rims; seams: the lines it passes through itself along (a cross-cap's). featOf(cls): the end of the
  * surface ({ f } or { k }) that the class cls of the sheet's marked points stands on.
  */
-function* sheetOf(model) {
+function* sheetOf(model, rest) {
   const key = sheetKeyOf(model);
   if (!key) return null;
   if (sheets.has(key)) return sheets.get(key);
@@ -126,7 +126,7 @@ function* sheetOf(model) {
       const m = makeModel(sigOf(model)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, feats = featuresOf(m), P = pose(build(view), view);
       yield;
       let scene = null, on = null;
-      const made = m.kind === 'H' && !m.st.X && !isTubeKey(key), twin = made && MADE_FIRST ? yield* twinSheet(m, P) : null;
+      const made = m.kind === 'H' && !m.st.X && !isTubeKey(key), twin = made && MADE_FIRST ? yield* twinSheet(m, P, rest) : null;
       yield;
       if (isTubeKey(key)) on = yield* tubeSheet(key, P, { laid, feats });
       else if (!twin && !key.startsWith(TWIN)) {
@@ -134,7 +134,7 @@ function* sheetOf(model) {
         yield;
         on = scene && (scene.edges.length || !isOpenScene(scene) ? yield* laid(scene, P, feats) : { pos: scene.pos, featOf: () => null, rails: [], seams: [] });
       }
-      const own = on ? null : twin || (made && !MADE_FIRST ? yield* twinSheet(m, P) : null);
+      const own = on ? null : twin || (made && !MADE_FIRST ? yield* twinSheet(m, P, rest) : null);
       if (own) { scene = own.scene; on = { pos: own.pos, featOf: (cls) => ({ f: cls }), rails: joined(own.rails), seams: [] }; }
       if (on) sheet = { scene, home: m, pose: P, ...on, centre: P.centre, radius: P.radius, ends: openEndsOf(P) };
     }
@@ -204,15 +204,15 @@ const LONGEST = 0.2;
  * The mesh of a hyperbolic surface's sheet, cut by its map as the surface is first met (`map`), and the same at every Length and Twist after. `sliding`: the collars whose pattern
  * a twist may slide, which are cut in rows; `shapes`: the map's place at other shapes of the surface, which its triangles are proofed at (skin-even.js).
  */
-function* cutMesh(sheet, map, sliding, shapes) {
+function* cutMesh(sheet, map, sliding, shapes, rest) {
   // (a kaleidoscope's tile has its half funnels' collars beside it, and not sewn to it)
-  const { hyp } = sheet.scene, all = hyp.handle || !hyp.mesh.fade ? sheet.scene : { ...sheet.scene, hyp: { ...hyp, mesh: { ...hyp.mesh, tri: withRimsSewn(hyp.mesh) } } }, on = onLines(all, sheet.pos, map.lines), cutting = createSheet(on.scene, on.pos);
-  cutting.cut(map.lines);
-  yield;
+  const { hyp } = sheet.scene, all = hyp.handle || !hyp.mesh.fade ? sheet.scene : { ...sheet.scene, hyp: { ...hyp, mesh: { ...hyp.mesh, tri: withRimsSewn(hyp.mesh) } } }, on = yield* onLines(all, sheet.pos, map.lines, rest), cutting = createSheet(on.scene, on.pos);
+  for (const line of map.lines) { yield* rest(); cutting.cut([line]); }
+  yield* rest();
   cutting.refine(map.place, LONGEST);
-  yield;
+  yield* rest();
   const deepIn = (u, leaf, id) => { const d = map.deepIn(u, leaf, id); return id !== undefined || !d || sliding.includes(d.id) ? d : null; };
-  const cut = yield* evened(cutting.done(), map.place, map.lines, deepIn, shapes);
+  const cut = yield* evened(cutting.done(), map.place, map.lines, deepIn, shapes, rest);
   yield;
   return { ...cut, ...lit(cut, sheet.centre, false) };
 }
@@ -236,7 +236,7 @@ const others = (m) => {
 };
 
 /** Where the points of a hyperbolic surface's sheet lie in the pattern: { mesh, P (three numbers a point), frame (carries them to the home frame) }, or null. */
-function* sheetPlaces(model, sheet, key) {
+function* sheetPlaces(model, sheet, key, rest) {
   if (!sheet.scene.hyp || !sheet.scene.hyp.mesh) return null;
   const m = isGeoStale(model) ? { ...model, geo: geometry(model.st) } : model, cuts = foundKeyOf(model, key);
   const prefer = (a, b) => { const f = b.cls === undefined ? null : sheet.featOf(b.cls); return f && a.f !== undefined && f.f === a.f ? 1 : 0; };
@@ -251,13 +251,14 @@ function* sheetPlaces(model, sheet, key) {
   if (!mesh) {
     yield;
     const f = first(), alike = f && f.sliding.join() === map.sliding.join(), on = alike ? from : untwisted(m);
-    const by = alike ? f : skinMap(on, sheet.scene, prefer, as) || map, shapes = others(on).map((x) => skinMap(x, sheet.scene, prefer, as)).filter(Boolean).map((x) => x.place);
-    yield;
-    mesh = keep(meshes, at, yield* cutMesh(sheet, by, map.sliding, shapes));
-    yield;
+    const by = alike ? f : skinMap(on, sheet.scene, prefer, as) || map, shapes = [];
+    for (const x of others(on)) { yield* rest(); const other = skinMap(x, sheet.scene, prefer, as); if (other) shapes.push(other.place); }
+    yield* rest();
+    mesh = keep(meshes, at, yield* cutMesh(sheet, by, map.sliding, shapes, rest));
   }
   const n = mesh.piece.length, P = new Float64Array(3 * n), u = [0, 0, 0], p = [0, 0, 0];
   for (let i = 0; i < n; i++) {
+    if (!(i & 127)) yield* rest();
     for (let k = 0; k < 3; k++) u[k] = mesh.U[3 * i + k];
     map.place(u, mesh.piece[i], p, mesh.deep[i]);
     for (let k = 0; k < 3; k++) P[3 * i + k] = p[k];
@@ -271,9 +272,9 @@ function* sheetPlaces(model, sheet, key) {
  * Unfold's own flat tile; `piece`: the piece of the tile it is on, 0 the cell, which stands behind on a figure with a front and a back, and the others its mirror images; `cellAt`: its place in the cell, three numbers a point. Null where there is no such map.
  */
 const placed = {
-  * H(model, sheet, key) {
+  * H(model, sheet, key, rest) {
     // (a sheet of skin-cross.js tells its places in a frame of their own, `from`)
-    const got = sheet.cross ? yield* crossPlaces(model, sheet, { cutsOf: (m) => foundKeyOf(m, key), middleOf }) : sheet.tube ? { mesh: sheet, P: yield* tubePlaces(model, sheet) } : yield* sheetPlaces(model, sheet, key);
+    const got = sheet.cross ? yield* crossPlaces(model, sheet, { cutsOf: (m) => foundKeyOf(m, key), middleOf }) : sheet.tube ? { mesh: sheet, P: yield* tubePlaces(model, sheet) } : yield* sheetPlaces(model, sheet, key, rest);
     if (!got || !got.P.every(Number.isFinite)) return null;
     yield;
     const { mesh, P, from, frame = I3 } = got, n = P.length / 3, W = from ? I3 : toOrigin(middleOf(P)), uv = new Float32Array(2 * n), places = new Float64Array(3 * n);
@@ -343,9 +344,9 @@ export function* placesOf(model) {
   if (!key) return null;
   const at = shapeKeyOf(model, key);
   if (worn.has(at)) return worn.get(at);
-  const sheet = yield* sheetOf(model);
+  const rest = createRest(), sheet = yield* sheetOf(model, rest);
   let out = null;
-  try { out = sheet && (yield* placed[model.kind](model, sheet, key)); } catch { out = null; }
+  try { out = sheet && (yield* placed[model.kind](model, sheet, key, rest)); } catch { out = null; }
   if (out) out.front = wayRound(out);
   found.set(foundKeyOf(model, key), !!out);
   return keep(worn, at, out);
