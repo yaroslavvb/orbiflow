@@ -13,6 +13,8 @@ import { unbendOf } from '../src/unbend.js';
 import { whole } from '../src/in-steps.js';
 
 const never = function* () {};
+/** What the thread itself has worked by now, ms, where Node tells it: a machine with other work to do holds a piece up for as long as it likes. */
+const worked = process.threadCpuUsage ? () => { const t = process.threadCpuUsage(); return (t.user + t.system) / 1000; } : () => performance.now();
 
 test('beyond each side of a triangle is the one that has it too; where none does, or more than one, it says so', () => {
   // two triangles on the side 1-2, and three on the side 4-5
@@ -63,8 +65,8 @@ test('no piece of the making goes on for long: a rest comes before the next pict
     // (what lies between two rests is the same each time: the shortest of three runs is its own work, and not what else the machine does)
     const runs = [0, 1, 2].map(() => {
       const figure = paperOf(printedUnfold(makeModel(parseSignature(name)), { inverse: [1, 0, 0, 1] })), took = [];
-      let last = performance.now();
-      const rest = function* () { took.push(performance.now() - last); last = performance.now(); };
+      let last = worked();
+      const rest = function* () { took.push(worked() - last); last = worked(); };
       whole(openParts(figure, { rest }));
       return took;
     });

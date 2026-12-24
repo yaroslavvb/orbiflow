@@ -17,12 +17,8 @@ import { patchOf } from './zipword.js';
 import { createZipView } from './zipview.js';
 import { createUnfoldView } from './unfoldview.js';
 import { gatherOf } from './unfold-gather.js';
-import { canUnfold } from './unfold.js';
-import { hypUnfoldKey } from './unfold-hyp.js';
-import { sphUnfoldKey } from './unfold-sph.js';
-import { openUnfoldKey } from './unfold-open.js';
 import { printedShape } from './printed-shapes.js';
-import { wornShape } from './skin-sheet.js';
+import { opensKeyOf, unfoldKeyOf, wornShape } from './skin-sheet.js';
 import { longerBy, makeSome, openOf, opensOnStage } from './open-unfold.js';
 import { poleOf } from './disc-pole.js';
 import { createGuestKinds } from './page-guest-kinds.js';
@@ -73,15 +69,8 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     parts.meters.getSkipLog()?.recordEvent('zip', { to: 'open' });
     return zipView.isOpen();
   }
-  function unfoldKey() {
-    if (!page.view.m) return null;
-    if (page.view.m.kind === 'H') { const hk = hypUnfoldKey(sigOf(page.view.m)); return hk && canUnfold(hk) ? hk : null; }
-    if (page.view.m.kind === 'S') { const sk = sphUnfoldKey(sigOf(page.view.m)); return sk && canUnfold(sk) ? sk : null; }
-    if (page.view.m.kind !== 'E') return null;
-    // (a rosette or a frieze runs on without end: unfold-open.js opens it from the page's own figure)
-    const key = !page.view.m.euclid ? '2222' : page.view.m.st && (page.view.m.st.frieze || page.view.m.st.rosette) ? openUnfoldKey(sigOf(page.view.m)) : page.view.m.st ? page.view.m.st.key : null;
-    return key && canUnfold(key) ? key : null;
-  }
+  /** (a stage that opens no figure has the sheets of paper alone) */
+  const unfoldKey = () => (stage.setTorusUnfold ? opensKeyOf : unfoldKeyOf)(page.view.m);
   /**
    * Why this surface has no unfolding, in a few words ('' where it has one). One predicate: the key's look, its press,
    * the page's state and the checks read it.
@@ -125,7 +114,12 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     const made = !stage.setTorusUnfold || !shown ? null : openOf(m, poleOf(page.view.chartKind));
     if (made === null) return null;
     const s = sigOf(m), copies = made?.copies.seconds, more = made ? longerBy(parts.loop.torusPrint.toGo(), copies) : 0;
-    return { ready: !!made, copies, more, whole: (s.mirrors || []).length === 1 && !((s.orders || []).length || s.handles || s.cross || s.funnels) };
+    const ends = [...(s.orders || []), ...(s.mirrors || []).flat()];
+    return {
+      ready: !!made, copies, more, whole: (s.mirrors || []).length === 1 && !((s.orders || []).length || s.handles || s.cross || s.funnels),
+      // (for the words of the note: the geometry, whether it has a point at infinity, whether it runs on without end)
+      told: { geo: m.kind.toLowerCase(), far: ends.includes(Infinity), endless: !!(s.funnels || s.halfFunnels || s.rosette || s.frieze) },
+    };
   }
   function unfoldUp(at = null, quiet = false) {
     const root = $('unfview'), key = unfoldKey();

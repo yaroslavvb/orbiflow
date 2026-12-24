@@ -146,7 +146,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   /** What the stage itself opens of a surface now: { fold, shape, seconds }, its own figure's with `own` (copies: the seconds that they take; more: and those that the pattern then takes over its share, journey.js); null where the sheet of paper is to open. */
   function ofStage(key) {
     const own = host.own?.();
-    if (own) return { ...(own.whole ? OWN_TILE : OWN), own: true, ready: own.ready, copies: own.copies, more: own.more };
+    if (own) return { ...(own.whole ? OWN_TILE : OWN), own: true, ready: own.ready, copies: own.copies, more: own.more, told: own.told };
     return (host.torus?.() && DRAWINGS[key]) || null;
   }
   const printedScene = (drawing) => ({ printed: true, own: !!drawing.own, whole: !!drawing.whole, drawing: drawing.fold, group: drawing, duration: drawing.seconds, cones: [], edges: [] });
@@ -394,7 +394,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     } catch (e) { if (typeof console !== 'undefined') console.error('Unfold: drawing ' + id, e); }
   }
   /** The tile as the labels name it: flat, or, of a surface of the sphere, on the globe. */
-  const tileWords = () => (scene && scene.hyp && scene.hyp.round ? 'tile on the globe' : 'flat tile');
+  const tileWords = () => (scene && (scene.hyp ? scene.hyp.round : scene.group.told?.geo === 's') ? 'tile on the globe' : 'flat tile');
   /** What is being done, for a screen reader (nothing of it is seen: the page's rule since Zip it up lost its words). */
   function say() {
     if (!els.cap || !scene) return;
@@ -689,9 +689,10 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   /** What the surface is and how it opens, for the strip and its note. */
   function tellScene() {
     els.root.dataset.fold = scene.group.fold;
-    els.root.dataset.geo = scene.hyp ? scene.hyp.geo || 'h' : id.startsWith('h:') ? 'h' : 'e';   // (the note's words: a flat surface, a hyperbolic one, or one of the sphere)
-    els.root.dataset.far = scene.cones.some((c) => c.ideal) ? '1' : '0';   // (and a paragraph more where the surface has a point at infinity)
-    els.root.dataset.open = scene.hyp && (scene.hyp.open || scene.hyp.funnels) ? '1' : '0';   // (or runs on without end: a rosette, a frieze, a funnel)
+    const own = scene.printed && scene.group.told;
+    els.root.dataset.geo = own ? own.geo : scene.hyp ? scene.hyp.geo || 'h' : id.startsWith('h:') ? 'h' : 'e';   // (the note's words: a flat surface, a hyperbolic one, or one of the sphere)
+    els.root.dataset.far = (own ? own.far : scene.cones.some((c) => c.ideal)) ? '1' : '0';   // (and a paragraph more where the surface has a point at infinity)
+    els.root.dataset.open = (own ? own.endless : scene.hyp && (scene.hyp.open || scene.hyp.funnels)) ? '1' : '0';   // (or runs on without end: a rosette, a frieze, a funnel)
     els.range.setAttribute('aria-label', 'From the surface, through its ' + tileWords() + ', to the pattern');
   }
   /** The first leg's name and the chart, for the strip and its note. */
@@ -711,9 +712,13 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   function* comeUp(asked, goesOn) {
     let now = false;
     if (scene.own) {
-      // (mostly made by now, in the page's spare time: page-print.js, makeOpening. Where there turns out to be none, the sheet of paper opens)
+      // (mostly made by now, in the page's spare time: page-print.js, makeOpening. Where there turns out to be none, the sheet of paper opens, and with none of that either the view goes away again)
       while (host.makeOwn(now ? Infinity : MAKE_MS)) now = yield;
-      if (!ofStage(id)?.own) { scene = buildUnfold(id, { chart: hypChartOf() }) || scene; tellScene(); }
+      if (!ofStage(id)?.own) {
+        const paper = buildUnfold(id, { chart: hypChartOf() });
+        if (!paper) { api.close({ focus: false, now: true }); return; }
+        scene = paper; tellScene();
+      }
     }
     if (!scene.printed) {
       ensureRenderer();
