@@ -3,10 +3,16 @@ import { makeModel, parseSignature } from '../../../src/model.js';
 import { wornShape } from '../../../src/skin-sheet.js';
 import { sewnPairs } from '../../../test/_skin-helpers.js';
 
-/** Pairs of places, each two one point of the surface: [[x, y], [x, y]] in the mesh's own flat picture (its uv). */
-export function sewnPlaces(sig, most) {
-  const shape = wornShape(makeModel(parseSignature(sig))), { uv } = shape.mesh.at(1), at = (i) => [uv[2 * i], uv[2 * i + 1]];
-  return sewnPairs(shape, most).map(([a, b]) => [at(a), at(b)]);
+/**
+ * Pairs of places of the figure that stands on the page now, each two one point of the surface: [[x, y], [x, y]] in its mesh's own flat picture (its uv). None where no figure wears a picture.
+ * They are asked of the page's own mesh. (One was made here until Thu 24 Dec 2026. The middle of a sheet is looked for by steps toward its farthest point, and on one as even as `of` has now two of them
+ * are as far: Node took the one and Chrome the other, the two sheets had their middles 0.02 apart, and the Jets seemed broken along seams that were whole.)
+ */
+export async function sewnPlaces(page, most) {
+  const mesh = await page.evaluate(() => { const s = window.orbiflow.stage.printSampling()?.frame.shape; if (!s) return null; const { pos, uv, tile } = s.mesh.at(1); return { pos: [...pos], uv: [...uv], tile: [...tile] }; });
+  if (!mesh) return [];
+  const at = (i) => [mesh.uv[2 * i], mesh.uv[2 * i + 1]];
+  return sewnPairs({ mesh: { at: () => mesh } }, most).map(([a, b]) => [at(a), at(b)]);
 }
 
 /** The ends of the painted figure that run on for ever, as places of the figure: for each, `at` shares of the way out along its axis. */
