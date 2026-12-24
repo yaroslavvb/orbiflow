@@ -424,11 +424,12 @@ export function euclidScaleAt(G, p) {
 }
 
 /**
- * The most that any place of a flat surface's chart is magnified, as an address may open it: 8; on the ring, where the strip
- * closes on itself, less; and on the ball, for a pattern that goes on to the plane's infinity, a thousand, past which a
- * shader's own numbers are too coarse.
+ * The most that any place of a flat surface's chart is magnified, as an address may open it, where that is not 8: on the
+ * ring the strip closes on itself, and past a thousand times a shader's own numbers are too coarse for the ball. More than 8
+ * is a wallpaper's alone, whose pieces grow small without end: a rosette's one goes from the middle to infinity.
  */
-export const euclidZoomMax = (chart, subtype = 'wallpaper') => (chart === 'ring' ? 3.2 : chart === 'riemann' && subtype === 'wallpaper' ? 1000 : ZOOM_MAX);
+const ZOOM_ENDS = { ring: 3.2, riemann: 1000 };
+export const euclidZoomMax = (chart, subtype = 'wallpaper') => Math.min(ZOOM_ENDS[chart] ?? ZOOM_MAX, subtype === 'wallpaper' ? Infinity : ZOOM_MAX);
 
 /**
  * How far the picture is magnified at most about its place (x, y): until one piece of the surface there is as high as the
