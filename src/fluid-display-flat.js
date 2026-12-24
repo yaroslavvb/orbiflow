@@ -16,7 +16,7 @@ import { setMipFilter, prepareLinMip } from './fluid-display-mip.js';
 import { frameShutStep, softEndOf } from './fluid-display-exposure.js';
 import { placeFlatWindow, syncFlatWindow } from './fluid-display-flat-child.js';
 import { measureFlatFlow, exposeFlatFlow, drawFlatDisplay } from './fluid-display-flat-shut.js';
-import { chartShut, ensureEuclidChartShutP, warmRiemUpsampler, euclidChartTravelPx, bindChartShut, finishScaledOut, drawClipped } from './fluid-display-chart-shut.js';
+import { chartShut, euclidChartTravelPx, bindChartShut, finishScaledOut } from './fluid-display-chart-shut.js';
 import { ensureRiemannSheetP, releaseRiemannSheet, refitRiemannSheets, drawRiemannSheet } from './fluid-riemann-sheet-gl.js';
 import { setFidelityOut } from './fluid-display-metrics.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
@@ -75,72 +75,59 @@ function mipFlatDye(ctx, frame, F) {
 }
 
 // (what the lever of the chart's moments reads, filled before each call)
-const chartShutterTapsS = { tapCap: 0, tierR: 0, displayFilterKnob: undefined, lowTierE: false, warm: false, nTaps: 0, chartTravelPx: 0, stepPx: 0 };
+const chartShutterTapsS = { tapCap: 0, tierR: 0, displayFilterKnob: undefined, lowTierE: false, nTaps: 0, chartTravelPx: 0, stepPx: 0 };
 const chartShutterTapsOut = { cTaps: 0, cNoJit: false };
 
-// The exposure itself, or the programs' warming on a frame at rest: from the sheet where the sphere turned over a plane that
-// stood, and else in the one pass.
-function drawChartShut(ctx, frame, F, S, sheetP, expose, fbSweep) {
+// The exposure itself: from the sheet where the sphere turned over a plane that stood, and else in the one pass.
+function drawChartShut(ctx, frame, F, S, sheetP, fbSweep) {
   const { wPx, hPx, Ge, euclidChartId, nTaps, before } = frame, { Vi } = F, gl = ctx.gl;
-  const { shutChartP, warm, fbOpenE, chartTravelPx } = S;
+  const { shutChartP, fbOpenE, chartTravelPx } = S;
   // (the soft end of a fast frame, as on the plane; its moments go on along the same map beyond the step before.
   //  The plan's taps are handed the way over the whole exposure, cReachPx, where they were handed chartTravelPx,
   //  and the frame's own way beside it: a phone and a tablet count their moments by that one)
-  const cSoft = warm ? 0 : Math.max(0, Math.min(softEndOf(ctx, frame, chartTravelPx), fbSweep / Math.max(1e-6, fbOpenE) - 1));
+  const cSoft = Math.max(0, Math.min(softEndOf(ctx, frame, chartTravelPx), fbSweep / Math.max(1e-6, fbOpenE) - 1));
   const cReachPx = chartTravelPx * (1 + cSoft);
   const sChart = chartShutterTapsS;
   sChart.tapCap = frame.tapCap; sChart.tierR = frame.tierR; sChart.displayFilterKnob = ctx.readKnob('fluid.displayFilter'); sChart.lowTierE = F.lowTierE;
-  sChart.warm = warm; sChart.nTaps = nTaps; sChart.chartTravelPx = cReachPx; sChart.stepPx = chartTravelPx;
+  sChart.nTaps = nTaps; sChart.chartTravelPx = cReachPx; sChart.stepPx = chartTravelPx;
   const { cTaps, cNoJit } = plan.chartShutterTaps(ctx.dev, sChart, chartShutterTapsOut);
   const openAll = fbOpenE * (1 + cSoft);
   S.cSoft = cSoft; S.cReachPx = cReachPx; S.cTaps = cTaps; S.cNoJit = cNoJit; S.openAll = openAll;
-  S.fastRiem = euclidChartId === RIEMANN_ID && !warm && expose && (chartTravelPx >= 100 || (cTaps >= 8 && chartTravelPx >= 18 && wPx * hPx > 4.5e6)) && !!shutChartP.up;
+  S.fastRiem = euclidChartId === RIEMANN_ID && (chartTravelPx >= 100 || (cTaps >= 8 && chartTravelPx >= 18 && wPx * hPx > 4.5e6)) && !!S.up;
   S.outW = wPx; S.outH = hPx; S.shutOutFbo = F.mainOutFbo; S.fastTarget = null;
   const bindShut = (P, taps, open, soft, noJit) => bindChartShut(ctx, frame, F, S, P, taps, open, soft, noJit);
   const Rnow = Ge && Ge.riemannView, Rwas = before && before.riemannView;
-  const turned = !warm && Array.isArray(Rwas) && Rwas.length === 9 && planeStood(Vi, before.Vi);
-  const sheetDrew = !!(sheetP && Rnow && (warm ? !sheetP.drawn : turned)) && drawRiemannSheet(ctx, frame, F, S, sheetP, bindShut);
-  // (the one pass: every frame the sheet did not draw, and its own first draw at rest, once)
-  if (!sheetDrew && !(warm && shutChartP.drawn)) {
+  const turned = Array.isArray(Rwas) && Rwas.length === 9 && planeStood(Vi, before.Vi);
+  const sheetDrew = !!(sheetP && Rnow && turned) && drawRiemannSheet(ctx, frame, F, S, sheetP, bindShut);
+  // (the one pass has every other frame)
+  if (!sheetDrew) {
     bindShut(shutChartP, cTaps, openAll, cSoft, cNoJit);
-    if (warm) drawClipped(gl);
-    else {
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (S.fastRiem) finishScaledOut(ctx, frame, F, S);
-      ctx.lastFlowTaps = { n1: cTaps, n2: 0, total: cTaps, effective: Math.floor(cTaps / (1 + cSoft) + 1e-9), passes: 1, jitter: !cNoJit, tentTravel: chartTravelPx, steps: 1 + cSoft, coveredSteps: openAll };
-    }
-    shutChartP.drawn = true;
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (S.fastRiem) finishScaledOut(ctx, frame, F, S);
+    ctx.lastFlowTaps = { n1: cTaps, n2: 0, total: cTaps, effective: Math.floor(cTaps / (1 + cSoft) + 1e-9), passes: 1, jitter: !cNoJit, tentTravel: chartTravelPx, steps: 1 + cSoft, coveredSteps: openAll };
   }
-  // (a warm frame has warmed what it could: a picture no sheet can be made for leaves the one pass its frames)
-  if (warm && sheetP) sheetP.drawn = true;
 }
 
-// The chart's own shutter: warmed at rest, and the frame's where the picture moves by it. Gives whether it drew the frame.
+// The chart's own shutter, where the picture moves by it. Gives whether it drew the frame.
 function exposeChart(ctx, frame, F, fbOpenE, fbSweep, chartTravelPx) {
-  const { euclidChartId, zooming, shut, nTaps } = frame, { displayEP } = F;
-  const gl = ctx.gl, activeMovingTouch = ctx.activeMovingTouch;
-  // Sat 12 Dec, 18:08. LINK_STATUS on the first Riemann drag took more
-  // than 100 ms. Link as the chart opens. A clipped draw warms the Metal
-  // pipeline in the same target the real shutter uses, before the ordinary
-  // sharp pass covers it. DISPLAY_E can expose a step while the link runs.
-  const needsExposure = chartTravelPx >= 0.35 && nTaps > 1;
-  const shutChartP = euclidChartId !== PLANE_ID && frame.useFastShutter && frame.tapCap > 1
-    ? ensureEuclidChartShutP(gl, displayEP, needsExposure) : null;
-  // (the sheet's four programs, compiled as the chart opens; null until all are linked, and with its flag off)
-  if (shutChartP && euclidChartId === RIEMANN_ID) warmRiemUpsampler(gl, shutChartP);
+  const { euclidChartId, zooming, shut, nTaps } = frame;
+  // Its programs are asked for as the chart opens, moving or not, and each is there once it has been drawn with ahead
+  // (fluid-gl-compile.js, lateProgram): until then DISPLAY_E exposes a step. (Sat 12 Dec, 18:08: LINK_STATUS on the first
+  // Riemann drag took more than 100 ms. Wed 23 Dec: the first draws of all six in one frame at rest took as much)
+  const has = euclidChartId !== PLANE_ID && frame.useFastShutter && frame.tapCap > 1;
   const sheetOn = euclidChartId === RIEMANN_ID && !frame.overlay && flag('fluid.riemannSheet');
-  const sheetP = shutChartP && sheetOn ? ensureRiemannSheetP(gl, displayEP) : null;
-  if (!sheetOn) releaseRiemannSheet(gl, displayEP);
-  const warm = shutChartP && (!shutChartP.drawn || (sheetP && !sheetP.drawn)) && !shut && !zooming && !activeMovingTouch;
-  const expose = shutChartP && needsExposure;
-  if (warm || expose) {
+  const shutChartP = has ? ctx.lateProgram('chart.shut') : null;
+  const up = has && euclidChartId === RIEMANN_ID ? ctx.lateProgram('chart.up') : null;
+  const sheetP = has && sheetOn ? ensureRiemannSheetP(ctx) : null;
+  if (!sheetOn) releaseRiemannSheet(ctx);
+  if (shutChartP && chartTravelPx >= 0.35 && nTaps > 1) {
     const S = chartShut;
-    S.shutChartP = shutChartP; S.warm = warm; S.fbOpenE = fbOpenE; S.chartTravelPx = chartTravelPx;
-    drawChartShut(ctx, frame, F, S, sheetP, expose, fbSweep);
+    S.shutChartP = shutChartP; S.up = up; S.fbOpenE = fbOpenE; S.chartTravelPx = chartTravelPx;
+    drawChartShut(ctx, frame, F, S, sheetP, fbSweep);
+    return true;
   }
-  // (a picture that changed its size at rest has its sheets made again at rest, and not under the next hand)
-  if (sheetP && sheetP.drawn && !warm && !expose && !shut && !zooming && !activeMovingTouch) refitRiemannSheets(ctx, frame, F, sheetP);
-  return expose;
+  if (sheetP && !shut && !zooming && !ctx.activeMovingTouch) refitRiemannSheets(ctx, frame, F, sheetP);
+  return false;
 }
 
 // The frame in one pass: in the chart's own shutter where it has it, else in the display's program, at rest or folded at

@@ -170,6 +170,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
             progH = pH;
             progE = pE;
             totalCompiles += 2;
+            // (what the card draws into is asked here, and not by the first bake in a frame: it answers only when it is
+            // through with all it was told, and held one up to 150 ms)
+            canRenderSrgbFbo();
+            canRenderField();
             ready = true;
             if (onShadersReady) onShadersReady();
           },
@@ -312,13 +316,21 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     return null;
   }
 
+  /** Does the card draw into the pictures the fields are kept in (bakeField, bakeLines)? Asked once. */
   function canRenderField() {
     if (floatFbo === null) {
       const ext = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
-      floatFbo = !!ext && gl.MIN !== undefined && probeFormat(gl, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
+      const two = !!ext && gl.MIN !== undefined && probeFormat(gl, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT)
+        && linesPictures(4, canRenderSrgbFbo(), () => gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE);
+      floatFbo = !!two;
+      if (two) for (const t of two) gl.deleteTexture(t);
     }
     return floatFbo;
   }
+  /** May this picture be drawn from a field? (getOrBakeEntry says which are.) Then it is the other painter's until chain-gl has the fields' programs. */
+  const mayField = (opts, domain) => domain.kind === 'H' && (straightRim(opts.chart) ? !domain.hasFunnel : opts.marks === false) && !domain.colorSym && flag('domain.gl.bands');
+  const awaitsField = (opts, domain) => mayField(opts, domain) && !!chainGL && !!chainGL.prepareFields && canRenderField() && chainGL.prepareFields(onShadersReady) === null;
+  const canDraw = (opts, domain) => canRenderDomainGL(opts, { gl, chainGL, domain }) && (opts.kind !== 'H' || !awaitsField(opts, domain));
 
   /**
    * The bands of the half-plane's moving picture, as a field of distances over the domain, four features to a texture.
@@ -357,7 +369,13 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
    * 22:04: "the outline of the thing just appears and disappears"). 8 MB, for any number of features.
    */
   function bakeLines(bakeOpts, law) {
-    const size = BAND_FIELD_SIZE, made = [], near = gl.createRenderbuffer();
+    const size = BAND_FIELD_SIZE;
+    const made = linesPictures(size, bakeOpts.srgb, (ink) => chainGL.renderToFbo(fieldFbo, size, size, { ...bakeOpts, lineField: { reach: LINE_REACH, ink } }));
+    return made && { way: made[0], ink: made[1], law: [2 * law.rib, law.wmax], under: law.under };
+  }
+  /** Those two pictures, with one depth behind them: fieldFbo holds each while draw(ink) lays it. Null where a draw says no. */
+  function linesPictures(size, srgb, draw) {
+    const made = [], near = gl.createRenderbuffer();
     if (!fieldFbo) { fieldFbo = gl.createFramebuffer(); totalFboAllocs += 1; }
     const hold = (tex, depth) => {
       attachTex2D(gl, fieldFbo, tex);
@@ -369,14 +387,13 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       gl.bindRenderbuffer(gl.RENDERBUFFER, null);
       for (const ink of [false, true]) {
         const tex = ink
-          ? createColorTex(gl, size, size, bakeOpts.srgb)
+          ? createColorTex(gl, size, size, srgb)
           : createTex2D(gl, size, size, gl.RG16F, gl.RG, gl.HALF_FLOAT, gl.LINEAR);
         made.push(tex);
         hold(tex, near);
-        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('no field');
-        if (!chainGL.renderToFbo(fieldFbo, size, size, { ...bakeOpts, lineField: { reach: LINE_REACH, ink } })) throw new Error('no field');
+        if (!draw(ink)) throw new Error('no field');
       }
-      return { way: made[0], ink: made[1], law: [2 * law.rib, law.wmax], under: law.under };
+      return made;
     } catch {
       for (const t of made) gl.deleteTexture(t);
       return null;
@@ -443,10 +460,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     // drawn over the bands in it no field has. A funnel's tint the bands do not touch: on the disc they are laid over
     // the atlas there, and are nowhere narrower than its own, which they hide)
     const uhp = straightRim(bakeInputOpts.chart);   // (the band's too: both have a unit from no pixels to hundreds)
-    const mayField = domain.kind === 'H' && (uhp ? !domain.hasFunnel : bakeInputOpts.marks === false) && !domain.colorSym && flag('domain.gl.bands');
-    const wantBands = mayField && !!fieldBandsOf({ ...bakeInputOpts, cones: null }, !uhp) && canRenderField();
+    const fields = mayField(bakeInputOpts, domain);
+    const wantBands = fields && !!fieldBandsOf({ ...bakeInputOpts, cones: null }, !uhp) && canRenderField();
     // (and the half-plane's thin lines: the atlas then goes without them)
-    const wantLines = mayField && uhp && !wantBands && !!fieldLinesOf(bakeInputOpts) && canRenderField();
+    const wantLines = fields && uhp && !wantBands && !!fieldLinesOf(bakeInputOpts) && canRenderField();
     const key = buildDomainBakeKey(bakeInputOpts, domain, bakeSize, bakeZoom) + (wantBands ? (uhp ? '|bands' : '|field') : wantLines ? '|lines' : '');
     const hit = bakeInputOpts.sliding && slid && slid.key === key ? slid : cache.get(key);
     if (hit) {
@@ -498,8 +515,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
 
   function canRender(opts) {
     if (!ready || lost) return false;
-    const dom = opts ? resolveDomain(opts) : null;
-    return canRenderDomainGL(opts, { gl, chainGL, domain: dom });
+    return canDraw(opts, opts ? resolveDomain(opts) : null);
   }
 
   function isCrisp(opts) {
@@ -785,7 +801,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (opts.kind === 'S') return renderGlobe(opts);
 
     const domain = resolveDomain(opts);
-    if (!canRenderDomainGL(opts, { gl, chainGL, domain })) return fail('cannot-render');
+    if (!canDraw(opts, domain)) return fail('cannot-render');
 
     const picToDom = resolvePicToDom(opts, domain), alone = !!opts.marksAlone;
     if (!picToDom) return fail('no-pic-to-dom');
@@ -1050,7 +1066,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   function warm(opts) {
     if (!ready || lost || !flag('domain.gl') || !opts) return false;
     const domain = resolveDomain(opts);
-    if (!canRenderDomainGL(opts, { gl, chainGL, domain })) return false;
+    if (!canDraw(opts, domain)) return false;
     const bakeSize = resolvedBakeSize(opts);
     const baked = entryFor(opts, domain, bakeSize, domain.kind === 'E' ? lawOf(opts) : null);
     if (!baked || !baked.entry) return false;

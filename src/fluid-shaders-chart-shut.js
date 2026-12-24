@@ -3,7 +3,7 @@
 // (fluid-riemann-sheet-gl.js).
 
 import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, EUCLID_FOLD_SEAM_GLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
-import { SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_DYE_GLSL, LIN_MIP_OPTICAL_GLSL } from './fluid-shaders-display.js';
+import { DISPLAY_VS, SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_DYE_GLSL, LIN_MIP_OPTICAL_GLSL } from './fluid-shaders-display.js';
 import { SRGB_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
 
 // (its uniforms, its screen and the point of the chart under a pixel are DISPLAY_E_FS's own words:
@@ -368,3 +368,18 @@ export const RIEM_UPSAMPLE_FS = GLSL_HDR + `uniform sampler2D uSrc;
 uniform vec2 uDstInv;
 out vec4 o;
 void main() { o = texture(uSrc, gl_FragCoord.xy * uDstInv); }`;
+
+/**
+ * The programs of a flat pattern's exposure in a bent chart, by name, each with what it draws into (fluid-gl-warm.js): the one pass
+ * and the upsampler of a picture painted smaller (fluid-display-chart-shut.js), and the four of a turning sphere's sheet
+ * (fluid-riemann-sheet-gl.js).
+ */
+const program = (fs, into) => Object.freeze([DISPLAY_VS, fs, Object.freeze({ into })]);
+export const CHART_PROGRAMS = Object.freeze({
+  shut: program(E_CHART_SHUT_FS, 'shown'),
+  up: program(RIEM_UPSAMPLE_FS, 'shown'),
+  bake: program(E_RIEM_SHEET_FS, 'shutter'),
+  read: program(E_RIEM_READ_FS, 'shown'),
+  span: program(E_RIEM_SPAN_FS, 'shutter'),
+  sum: program(E_RIEM_SUM_FS, 'shown'),
+});

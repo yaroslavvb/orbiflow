@@ -144,7 +144,7 @@ function drawDoings(view, ui) {
     copy: at((x, y) => ui.copyAt(x, y)),   // (the middle of the copy that a tap there would put the two places on)
     // (for a check, draw-view.js. 'tiles': which way the strokes are laid, 'auto', 'on' or 'off'; 'lose' takes the chip's
     // pictures away as a browser does and gives them back. 'mesh': whether a moving frame is laid by the chip, 'auto' or
-    // 'off'. 'beside': this moment's frame laid by the canvas and by the chip, and how far apart the two are)
+    // 'off'. 'beside': a promise of this moment's frame laid by the canvas and by the chip, and how far apart the two are)
     tiles: (way) => view.setTiles(String(way)),
     mesh: (way) => view.setMesh(String(way)),
     beside: (arg) => view.beside(arg || {}),
@@ -309,7 +309,7 @@ const stateApi = ({
   penHover: getPenHover,
   state: () => {
     const m = page.view.m, print = page.print, chart = activeChart(), kagome = evalKagomeStatus(true);
-    const openCard = document.querySelector('#cards .card[data-open="1"]');
+    const openCard = document.querySelector('#cards .card[data-open="1"]'), figureWaits = isShown3() && stage.awaiting();
     return {
       sig: sigText(m),
       kind: m.kind,
@@ -324,6 +324,7 @@ const stateApi = ({
       sel: page.choice.sel.map(keyOf),
       moving: page.figure.phases.length > 0 || !!page.hand.glide || !!play.getPlay() || disc.moving() || (isShown3() && stage.wheeling()),
       playWaits: play.isWaiting(),                                     // (Play is on and the pattern is out of sight)
+      figureWaits,                                                     // (the Surface is in sight, and its figure's programs are still being made)
       address: fullAddress(),
       printPaused: play.isPrintPaused(),
       gliding: page.hand.glide ? page.hand.glide.id : null,
@@ -360,7 +361,7 @@ const stateApi = ({
       full: isFull(),
       open: openCard ? Number(openCard.dataset.cut) : page.choice.openCut,
       dark: isDark(),
-      settling: isShown2() && !isFluidBare() && disc.namesPending(),
+      settling: figureWaits || print.torusMode === 'coming' || (isShown2() && !isFluidBare() && disc.namesPending()),
       theta: print.theta.slice(),
       canCut: !$('cut').disabled,
     };

@@ -102,6 +102,7 @@ section('hyperbolic chart switcher', async () => {
   }
 
   const { ctx: cc, page: C } = await open({ viewport: { width: 1280, height: 900 } }, '', true, true);
+  await C.evaluate(() => window.orbiflow.perf.tier(0));      // (the level held, for on a slow card it goes down between two pictures that are compared)
   await rest(C);
 
   await C.evaluate(() => window.orbiflow.setChart('uhp'));

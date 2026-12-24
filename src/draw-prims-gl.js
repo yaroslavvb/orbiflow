@@ -56,7 +56,8 @@
 //
 // A dashed line (a cannon's way, the ring round the chosen thing) comes here as its dashes, cut in draw-ink.js.
 
-import { linkProgram, fitTarget } from './gl-utils.js';
+import { fitTarget } from './gl-utils.js';
+import { onSmallPicture, painterAhead } from './programs-ahead.js';
 
 /** How many numbers a stretch is: x0 y0 x1 y1, half its width at each of the two places, its strength. */
 export const CAP_STRIDE = 7;
@@ -295,13 +296,10 @@ export function createPrimFrame() {
   };
 }
 
-const contexts = new WeakMap();
-function makeRenderer(gl) {
-  const build = (vs, fs) => { try { return linkProgram(gl, vs, fs); } catch { return null; } };
-  const capP = build(CAP_VS, CAP_FS), triP = build(TRI_VS, TRI_FS);
-  if (!capP || !triP) return null;
-  const capU = { scale: gl.getUniformLocation(capP, 'uScale'), px: gl.getUniformLocation(capP, 'uPx'), ink: gl.getUniformLocation(capP, 'uInk'), mask: gl.getUniformLocation(capP, 'uMask'), clip: gl.getUniformLocation(capP, 'uClip') };
-  const triU = { scale: gl.getUniformLocation(triP, 'uScale'), ink: gl.getUniformLocation(triP, 'uInk'), mask: gl.getUniformLocation(triP, 'uMask'), clip: gl.getUniformLocation(triP, 'uClip') };
+function makeRenderer(gl, [cap, tri]) {
+  const capP = cap.prog, triP = tri.prog;
+  const capU = { scale: cap.u.uScale, px: cap.u.uPx, ink: cap.u.uInk, mask: cap.u.uMask, clip: cap.u.uClip };
+  const triU = { scale: tri.u.uScale, ink: tri.u.uInk, mask: tri.u.uMask, clip: tri.u.uClip };
   // (the regions' picture is read from the first texture unit. A picture stands there at every draw of these two
   // programs, whether it is read or not: left to the host's, it could be the very picture that is drawn into,
   // which WebGL refuses. `noTex`: one pixel, for a frame with no regions)
@@ -354,7 +352,7 @@ function makeRenderer(gl) {
   }
   /**
    * The frame's regions as a picture of this context, w by h: 1 inside one of them, 0 outside (see the head of this
-   * file). null where the frame names none, or the picture cannot be made. It stands until the next call.
+   * file). null where the frame names none. It stands until the next call.
    */
   function mask(frame, w, h, W, H, flip) {
     const d = frame.data();
@@ -363,7 +361,7 @@ function makeRenderer(gl) {
     gl.activeTexture(gl.TEXTURE0);
     const was = gl.getParameter(gl.TEXTURE_BINDING_2D);
     const done = (out) => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, was); gl.activeTexture(unit); return out; };
-    if (!fitTarget(gl, maskT, w, h)) return done(null);
+    fitTarget(gl, maskT, w, h);
     // (the one-pixel picture where these programs read: the regions' own is the one drawn into)
     gl.bindTexture(gl.TEXTURE_2D, noTex);
     gl.bindFramebuffer(gl.FRAMEBUFFER, maskT.fbo);
@@ -505,14 +503,16 @@ function makeRenderer(gl) {
   return { begin, mask, lay, end, counts: () => ({ draws, masks }) };
 }
 
-/** The chip's part for the context `gl` (WebGL 2), made once for each: { begin(dst, w, h, bg), mask(frame, w, h, W, H, flip), lay(frame, dst, w, h, W, H, flip, regions), end() }, or null. */
-export function primsFor(gl) {
-  if (!gl || typeof gl.createVertexArray !== 'function' || (gl.isContextLost && gl.isContextLost())) return null;
-  if (!contexts.has(gl)) {
-    let r = null;
-    try { r = makeRenderer(gl); } catch { r = null; }
-    contexts.set(gl, r);
-    if (gl.canvas && gl.canvas.addEventListener) gl.canvas.addEventListener('webglcontextlost', () => contexts.delete(gl), { once: true });
-  }
-  return contexts.get(gl);
-}
+/**
+ * The chip's part for the context `gl` (WebGL 2), made once for each: { begin(dst, w, h, bg), mask(frame, w, h, W, H, flip), lay(frame, dst, w, h,
+ * W, H, flip, regions), end() }; null while its programs are made, which the first to ask begins (programs-ahead.js); false where it cannot be.
+ */
+export const primsFor = painterAhead({
+  specs: [[CAP_VS, CAP_FS, { label: 'draw-prims-gl' }], [TRI_VS, TRI_FS, { label: 'draw-prims-gl' }]], make: makeRenderer,
+  // (a stretch, and then a corner: each is gathered and laid)
+  rehearse: [(ink) => ink.cap(0, 0, 2, 2, 1, 1), (ink) => ink.tri(0, 0, 2, 0, 0, 2, 1)].map((put) => (R, gl) => onSmallPicture(gl, (dst) => {
+    const F = createPrimFrame();
+    put(F.group('#000000')); F.flush();
+    R.begin(dst, 2, 2, [0, 0, 0]); R.lay(F, dst, 2, 2, 2, 2, false); R.end();
+  })),
+});

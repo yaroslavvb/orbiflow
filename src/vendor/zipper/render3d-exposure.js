@@ -10,11 +10,12 @@ import { makeCamera } from './render3d-camera.js';
 import { warnOnce } from './render3d-messages.js';
 
 /**
- * The frame on the canvas as it was drawn: its camera, the canvas's size, the content, when; was it a step of the
- * camera (moved), how long after the step before it (gapMs), was it exposed; its proj * view (pv). None yet.
+ * The frame on the canvas as it was drawn: its camera, the canvas's size, the content, when; since when neither has
+ * changed; was it a step of the camera (moved), how long after the step before it (gapMs), was it exposed; its
+ * proj * view (pv). None yet.
  */
-export const noShot = () => ({ valid: false, q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, w: 0, h: 0, cw: 0, ch: 0, content: -1, version: -1,
-  at: -1e9, moved: false, gapMs: 0, exposed: false, pv: new Float32Array(16) });
+export const noShot = () => ({ valid: false, q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, w: 0, h: 0, cw: 0, ch: 0, content: -1, swaps: -1, version: -1,
+  at: -1e9, since: -1e9, moved: false, gapMs: 0, exposed: false, pv: new Float32Array(16) });
 /** The shutter's state. */
 export const newExposure = (shutter) => ({
   on: shutter,                           // true | false | a number of frames | a function giving one of them
@@ -70,7 +71,8 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, o
     if (shot.version === pane.camVersion) return P;
     P.moved = true;
     if (shot.w !== canvas.width || shot.h !== canvas.height || shot.cw !== pane.cssW || shot.ch !== pane.cssH) { P.why = 'size'; return P; }
-    if (shot.content !== pane.content) { P.why = 'content'; return P; }
+    // (the surface has gone on by a step as well: under a view that is said to be turned, the turn is exposed with the surface as it stands now)
+    if (shot.content !== pane.content && !(expo.move && shot.swaps === pane.swaps)) { P.why = 'content'; return P; }
     if (expo.cut) { P.why = 'cut'; return P; }
     // a motion: said to be one, the renderer's own, under a hand or a wheel on this canvas, or going on from one
     const hand = input.pointers.size > 0 || !!input.gesture;
@@ -100,12 +102,13 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, o
     const moments = plan.n, exposed = moments > 0, moved = plan.moved;
     if (exposed) { expo.pv0.set(shot.pv); expo.lastAt = now; expo.lastN = moments; expo.smears++; }
     expo.draws++;
+    if (moved || shot.content !== pane.content) shot.since = now;
     if (moved) { shot.gapMs = now - expo.moveAt < CONTINUE_MS ? Math.max(0, now - expo.moveAt) : 1000 / 60; expo.moveAt = now; }
     shot.valid = true;
     shot.q[0] = cam.q[0]; shot.q[1] = cam.q[1]; shot.q[2] = cam.q[2]; shot.q[3] = cam.q[3];
     shot.zl = cam.zl; shot.radius = cam.radius;
     shot.center[0] = cam.center[0]; shot.center[1] = cam.center[1]; shot.center[2] = cam.center[2];
-    shot.w = W; shot.h = H; shot.cw = pane.cssW; shot.ch = pane.cssH; shot.content = pane.content; shot.version = pane.camVersion;
+    shot.w = W; shot.h = H; shot.cw = pane.cssW; shot.ch = pane.cssH; shot.content = pane.content; shot.swaps = pane.swaps; shot.version = pane.camVersion;
     shot.at = now; shot.moved = moved; shot.exposed = exposed; shot.pv.set(M.pv);
     const I = expo.info;
     I.blurActive = exposed; I.moments = moments; I.travel = plan.travel; I.gap = exposed ? plan.gap : 0; I.capped = exposed && plan.capped; I.why = plan.why;
@@ -292,19 +295,22 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, o
     }
     if (P.n) exposeScene(P.n, W, H);
     else {
-      if (expo.warmNext) warmExposure(W, H);             // (before the still: nothing of it is left on the canvas)
+      if (expo.warmNext) { expo.warmNext = false; warmExposure(W, H); }             // (before the still: nothing of it is left on the canvas)
       drawScene(M, cam.radius, null);
     }
   }
-  /** After a still: when nothing more has been drawn for EXPOSE_WARM_MS, draw it once more with the shutter made ready before it. */
+  /**
+   * After a still: when neither the view nor what is seen has changed for EXPOSE_WARM_MS, it is drawn once more with the
+   * shutter made ready before it. (A print that flows over it, as the Jets do, brings pictures all the while: the next of them does it.)
+   */
   function armWarm() {
     if (expo.warm || expo.warmTimer || !canExpose() || typeof setTimeout !== 'function' || !shutterOn()) return;
     expo.warmTimer = setTimeout(() => {
       expo.warmTimer = 0;
       if (pane.lost || expo.warm || !pane.G) return;
-      if (performance.now() - shot.at < 0.8 * EXPOSE_WARM_MS || isAnimating()) { armWarm(); return; }
-      expo.warmNext = true;
-      try { drawNow(); } finally { expo.warmNext = false; }
+      const now = performance.now(), rested = now - shot.since > 0.8 * EXPOSE_WARM_MS && !isAnimating();
+      expo.warmNext = rested;
+      if (rested && now - shot.at > 0.8 * EXPOSE_WARM_MS) drawNow(); else armWarm();
     }, EXPOSE_WARM_MS);
   }
 

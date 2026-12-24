@@ -820,9 +820,11 @@ test('sphere-gl: warmPipelines and z=1 render pre-allocate zoom and motion targe
 
   const pass = createSphereCubemapPass(gl, gl.createVertexArray());
   assert.equal(createdProg, 4, 'rest, pass1, pass2, zoomPatch compiled up front');
-  // Pre-warm pipelines & chart programs while idle before switching onto sphere
+  // Pre-warm pipelines while idle before switching onto sphere, and the flat charts' programs once a ball is up
   assert.equal(pass.warmPipelines({ ...LAPTOP }), true);
-  assert.equal(createdProg, 7, 'adds chartRest, chartBlur, and Peirce LUT compile at idle');
+  assert.equal(createdProg, 4, 'a flat chart of the ball is two presses away from another surface');
+  assert.equal(pass.warmPipelines({ ...LAPTOP, onBall: true }), true);
+  assert.equal(createdProg, 10, 'adds the flat charts\' two and Peirce\'s table, the two sheets\' and Lee\'s, at idle');
 
   const at = (ms, fn) => {
     performance.now = () => ms;

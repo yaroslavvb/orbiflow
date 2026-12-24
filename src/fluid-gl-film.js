@@ -18,18 +18,20 @@ export const filmStub = () => ({
   turnStats: () => ({ ...NO_TURN, want: false, can: false, touch: false }),
 });
 
+/** What the hand on the flow does on the piece `d`, or null: a flat or a hyperbolic one whose assignment costs time or moves colours. */
+export function holdOf(d) {
+  const h = d && d.tc && d.tc.hold && d.tc.hold.list && d.tc.hold.list.length ? d.tc.hold : null;
+  if (!h) return null;
+  if (d.kind === 'E') return !d.frieze && !d.rosette && !h.kind ? h : null;
+  if (d.kind === 'H') return h.kind === 'H' && Array.isArray(d.walls) && d.walls.length ? h : null;
+  return null;
+}
+
 /** Gives the engine's answers for its own face (fluid-gl.js); the step and the display find theirs on the record. */
 export function installFilm(ctx) {
   // The hand that draws the flow towards the film that has the assignment's law. Made when a piece of surface first asks
-  // for it: a flat or a hyperbolic one whose assignment costs time or moves colours.
+  // for it.
   let holdGL = null;
-  const holdOf = (d) => {
-    const h = d && d.tc && d.tc.hold && d.tc.hold.list && d.tc.hold.list.length ? d.tc.hold : null;
-    if (!h) return null;
-    if (d.kind === 'E') return !d.frieze && !d.rosette && !h.kind ? h : null;
-    if (d.kind === 'H') return h.kind === 'H' && Array.isArray(d.walls) && d.walls.length ? h : null;
-    return null;
-  };
   function holdStep(dt) {
     const h = holdOf(ctx.currentDomain);
     if (!h) { if (holdGL) holdGL.step(ctx, dt, null); return false; }

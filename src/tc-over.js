@@ -422,7 +422,8 @@ function cutByGap(rows, globe, gap, bins, heads) {
 
 /**
  * The overlay. deps: { canvas, getModel(), getDomain() (the fluid's), getGroup() (tcGroup of the surface: kind, p0,
- * faces), getDisc() (toScreen), picToDom(model, domain), ink() → { home, image, halo } colours }.
+ * faces), getDisc() (toScreen), picToDom(model, domain), ink() → { home, image, halo } colours, defer(fn): fn in the slack
+ * after a picture (loop.js, later), and again after the next while it answers true }.
  * show(M) draws the generator M (a matrix in the frame of the fluid's domain) until hide().
  */
 export function createTcOverlay(deps) {
@@ -430,6 +431,7 @@ export function createTcOverlay(deps) {
   if (!canvas || typeof canvas.getContext !== 'function') return { show() {}, hide() {}, isOn: () => false, carry: () => null, omitFilter: () => null, state: () => ({ on: false }) };
   const ctx = canvas.getContext('2d');
   let shown = null, raf = 0, last = null, t0 = 0, drawnKey = '', omitCache = null;
+  let walk = { grp: null, key: '', most: 0, list: [] };   // (the copies of the piece in the view: the same ones for every generator)
   const MOST = 900;                      // (how many copies of the piece are walked to, at the most)
 
   /** The symmetry (one that costs nothing) that brings the surface's own piece nearest the middle of the view. */
@@ -524,7 +526,7 @@ export function createTcOverlay(deps) {
    * The generator's copies in the picture. They are looked for anew when the picture has moved by a good part of a
    * step or grown by a tenth, not at every frame of a drag: each stands at its place of the surface meanwhile.
    */
-  function copiesFor(grp, mp, disc, W, H) {
+  function copiesFor({ grp, mp, disc, W, H, key }) {
     const fig = shown.fig, set = walkOf(grp), kind = grp.kind, few = fewCopies(grp);
     const stepPx = (x, s) => {
       if (!s) return 0;
@@ -546,9 +548,12 @@ export function createTcOverlay(deps) {
     const flatReach = mp.globe ? mp.lineReach + set.step : mp.reach * 1.3 + set.step;
     const flat = fig.line && !fig.wall && kind === 'E' ? flatCopies(grp, fig.line, mp.mid, flatReach, fig.lineDir) : [];
     const walked = fig.centre || fig.way || fig.horo || fig.wall || (fig.line && kind !== 'E');
-    const from = mp.limb ? walkPlaces(W, H, mp.limb).map(mp.back).filter(Boolean) : mid;
     const most = fig.wall && kind === 'E' && !mp.globe && disc.euclidChart !== 'ring' ? 2400 : MOST;
-    const list = walked ? copiesInView(grp, mp.at, W, H, from, most) : [], found = figureCopies(grp, fig, list);
+    if (walked && !(walk.grp === grp && walk.key === key && walk.most === most)) {
+      const from = mp.limb ? walkPlaces(W, H, mp.limb).map(mp.back).filter(Boolean) : mid;
+      walk = { grp, key, most, list: copiesInView(grp, mp.at, W, H, from, most) };
+    }
+    const list = walked ? walk.list : [], found = figureCopies(grp, fig, list);
     const own = fig.line && !fig.wall && kind === 'E' ? fig.line : null;
     for (const l of flat) {
       if (!own || Math.hypot(l.n[0] - own.n[0], l.n[1] - own.n[1]) > 1e-6 || Math.abs(l.c - own.c) > 1e-6 * set.scale) {
@@ -563,23 +568,28 @@ export function createTcOverlay(deps) {
   /** A point on S^2 orthogonal to x. */
   const goneS = (x) => { const ref = Math.abs(x[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]; return unit3(cross3(x, ref)); };
 
-  function draw(now) {
+  /** The generator's figure made, if it is not yet, and the view it is seen in: { grp, disc, W, H, dpr, mp (mapsOf; null: nothing to draw), key (viewKey) }. */
+  function viewNow() {
     const m = deps.getModel(), d = deps.getDomain(), grp = deps.getGroup(), disc = deps.getDisc();
-    const dpr = density(), W = canvas.clientWidth, H = canvas.clientHeight;
-    const blank = () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); last = null; drawnKey = ''; };
-    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); drawnKey = ''; }
-    if (!shown || !disc || !fits(m, d, grp)) { blank(); return; }
-    const kind = grp.kind;
+    const v = { grp, disc, W: canvas.clientWidth, H: canvas.clientHeight, dpr: density(), mp: null, key: '' };
+    if (!shown || !disc || !fits(m, d, grp)) return v;
     if (!shown.shapes || shown.grp !== grp) {
-      shown.shapes = tcGenShapes(kind, grp.p0, grp.faces, shown.M); shown.grp = grp; shown.copies = null; drawnKey = '';
-      shown.fig = shown.shapes ? figureOf(kind, grp.p0, shown.M, shown.shapes) : null;
+      shown.shapes = tcGenShapes(grp.kind, grp.p0, grp.faces, shown.M); shown.grp = grp; shown.copies = null; drawnKey = '';
+      shown.fig = shown.shapes ? figureOf(grp.kind, grp.p0, shown.M, shown.shapes) : null;
     }
-    const shapes = shown.shapes, fig = shown.fig, mp = shapes ? mapsOf(m, d, grp, disc) : null;
-    if (!mp) { blank(); return; }
+    v.mp = shown.shapes ? mapsOf(m, d, grp, disc) : null;
+    if (v.mp) v.key = viewKey(v.mp, grp, disc, v.W, v.H, v.dpr);
+    return v;
+  }
+
+  function draw(now) {
+    const v = viewNow(), { grp, disc, W, H, dpr, mp, key } = v;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); drawnKey = ''; }
+    if (!mp) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); last = null; drawnKey = ''; return; }
     // (the picture under it moves by itself; this one is drawn again only where the view has changed)
-    const key = viewKey(mp, grp, disc, W, H, dpr);
     if (key === drawnKey) return;
     drawnKey = key;
+    const kind = grp.kind, { shapes, fig } = shown;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const clip = overlayClipOf(kind, disc);
@@ -735,7 +745,7 @@ export function createTcOverlay(deps) {
     const set = walkOf(grp), tally = { lines: 0, marks: 0, ways: 0, horos: 0 };
     const wantArrows = fig.type === 'slide' || fig.type === 'limit' || fig.type === 'glide';
     if (set.walls.length) {
-      const c = copiesFor(grp, mp, disc, W, H), sets = [], arrowSets = [];
+      const c = copiesFor(v), sets = [], arrowSets = [];
       const add = (t, px, what, oriented = false) => {
         const alpha = t && t.long > 0 ? copyAlpha(px, 4, 13) : 0;
         if (alpha > 0.02) {
@@ -852,16 +862,35 @@ export function createTcOverlay(deps) {
     }
   }
 
-  // (in the frames that are pictures by the page's pacer, as the pattern under it)
-  const tick = (now) => { raf = 0; if (!shown) return; if (pictureDue(now)) draw(now); raf = requestAnimationFrame(tick); };
+  /**
+   * A generator that has just been pointed at: its copies are found in the slack after one picture, and all of it is drawn
+   * in the slack after the next. The base picture leaves its marks out from then on (omitFilter), not a picture before.
+   * Until 23 Dec 2026 a row's entry did both inside a picture's own callback, 3 to 9 ms of it for ∗642 on an M4.
+   */
+  function first() {
+    if (!shown || shown.drawn) return false;
+    if (!shown.copies) { const v = viewNow(); if (v.mp && walkOf(v.grp).walls.length) { copiesFor(v); return true; } }
+    draw(nowMs());
+    shown.drawn = true;
+    deps.onChange?.();
+    return false;
+  }
+  // (in the frames that are pictures by the page's pacer, as the pattern under it. A generator that is not drawn after six of
+  //  them is drawn in the next: on a screen of 120 Hz a print that takes all of its time leaves no slack, loop.js)
+  const tick = (now) => {
+    raf = 0;
+    if (!shown) return;
+    if (pictureDue(now)) { if (shown.drawn) draw(now); else if (++shown.waited > 6) while (first()); }
+    raf = requestAnimationFrame(tick);
+  };
   function show(M, look = {}) {
     if (!M) { hide(); return; }
     if (shown && shown.M.length === M.length && shown.M.every((x, i) => x === M[i]) && shown.fillHome === look.fillHome && shown.fillImage === look.fillImage) return;
-    shown = { M: Array.from(M), shapes: null, fig: null, copies: null, grp: null, fillHome: look.fillHome, fillImage: look.fillImage };
+    shown = { M: Array.from(M), shapes: null, fig: null, copies: null, grp: null, drawn: false, waited: 0, fillHome: look.fillHome, fillImage: look.fillImage };
     drawnKey = '';
     t0 = nowMs();
     canvas.hidden = false;
-    deps.onChange?.();
+    deps.defer?.(first);
     if (!raf) raf = requestAnimationFrame(tick);
   }
   function hide() {
@@ -879,7 +908,7 @@ export function createTcOverlay(deps) {
    * Filter descriptor for omitting the currently highlighted generator (and its group copies) from base G-layer marks.
    */
   function omitFilter() {
-    if (!shown) return null;
+    if (!shown || !shown.drawn) return null;
     const m = deps.getModel(), d = deps.getDomain(), grp = deps.getGroup();
     if (!fits(m, d, grp)) return null;
     const kind = grp.kind;

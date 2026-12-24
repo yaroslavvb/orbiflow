@@ -41,7 +41,7 @@ test('every triangle is read where the pattern is the same, and once; on oo and 
     assert.equal(near.parts.reduce((s, p) => s + p.count, 0), mesh.tri.length, sig);
     let tried = 0, off = 0, reach = 1;
     for (const p of near.parts) for (let i = p.first; i < p.first + p.count; i += 3 * 29) {
-      const at = [0, 1, 2].map((c) => 3 * (n * p.part + near.tri[i + c])), P = at.map((o) => [near.places[o], near.places[o + 1], near.places[o + 2]]);
+      const at = [0, 1, 2].map((c) => 3 * (p.from + near.tri[i + c])), P = at.map((o) => [near.places[o], near.places[o + 1], near.places[o + 2]]);
       const U = [0, 1, 2].map((c) => liftOf(1, mesh.uv[2 * near.tri[i + c]], mesh.uv[2 * near.tri[i + c] + 1])), mid = (V) => [0, 1, 2].map((e) => (V[0][e] + V[1][e] + V[2][e]) / 3);
       const read = apply(p.at, mid(P)), own = apply(shape.home, mid(U)), a = skinInk(rule, read), b = skinInk(rule, own);
       reach = Math.max(reach, apply(m.st.view, read)[2]);
@@ -203,7 +203,7 @@ test('the stage has 2048 pixels while the figure alone reads it, and the screen\
   if (was) Object.defineProperty(globalThis, 'window', was); else delete globalThis.window;
 });
 
-test('a print that is a rule has the Pattern painted for it once, when the page has stood still, so that the end of Unfold finds its painter warm', async () => {
+test('a print that is a rule has the Pattern painted for it twice, when the page has stood still, so that the end of Unfold finds its painter warm', async () => {
   const s = stand(HIS_OO, 'quotient'), wait = (ms) => new Promise((done) => setTimeout(done, ms)), wantsNone = () => s.print.ruled;
   s.print.paint(false);
   assert.ok(wantsNone() && s.told.redraws === 0, 'not at once');
@@ -211,9 +211,11 @@ test('a print that is a rule has the Pattern painted for it once, when the page 
   for (let i = 0; i < 16; i++) { await wait(50); s.print.paint(false); }
   assert.ok(wantsNone() && s.told.redraws === 0, 'nor while something moves');
   for (let i = 0; i < 40 && s.told.redraws === 0; i++) await wait(50);
-  assert.ok(!wantsNone() && s.told.redraws === 1, 'then once');
-  await wait(800); s.print.paint(false); await wait(1300);
-  assert.ok(wantsNone() && s.told.redraws === 1, 'and no more for this surface and this print');
+  assert.ok(!wantsNone() && s.told.redraws === 1, 'then it is');
+  s.print.paint(true);
+  assert.ok(!wantsNone() && s.told.redraws === 2, 'and in the next frame again: the second picture takes as long as the first');
+  s.print.paint(true); await wait(1300);
+  assert.ok(wantsNone() && s.told.redraws === 2, 'and no more for this surface and this print');
 });
 
 test('a reach that a hand has set too near for the surface leaves the small pane in Poincaré\'s disc', () => {

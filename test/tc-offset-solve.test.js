@@ -45,6 +45,7 @@ test('linear fallback agrees with exhaustive edits, including noninvertible coef
       const d = Array.from({ length: 4 }, (_, c) => Math.floor(code / n ** c) % n);
       if (rows.every(row => row.reduce((s, a, j) => s + a * d[j], 0) % n === 0)) valid.push(d);
     }
+    for (let i = 0; i < 4; i++) assert.deepEqual(offsetsOpen(rows, 4, n, i), [...new Set(valid.map(d => d[i]))].sort((a, b) => a - b), JSON.stringify({ rows, n, i }));
     const initial = [0, 1, n - 1, 1];
     for (let i = 0; i < 4; i++) for (let v = 0; v < n; v++) {
       const base = initial.slice(), others = [0, 1, 2, 3].filter(j => j !== i);

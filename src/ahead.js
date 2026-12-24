@@ -4,6 +4,7 @@
 let on = true;                    // false: a callback runs inside requestAnimationFrame, as the browser calls it
 let port = null, posted = false, postSeq = 0, queue = [], nextId = 1;
 const waiting = new Map();        // our id -> { id, cb, raf, t }
+const looking = new Set();        // the browser's ids of the frames asked for through requestBeat
 let continuation = null;          // reserved refresh offered only to the callback currently running
 let handover = null;              // (told of every frame the browser asked for: its time, and how long after it the page answered)
 let lastT = -1;
@@ -11,7 +12,10 @@ let clock = null, clockT = -1;    // (told of every frame in which the browser c
 let restFrom = 0, restedMs = 0;   // (since when no loop of the page waits for a frame, and how long that had lasted when one asked again)
 let inputRescueBound = false;
 function beat(t) { if (clock && t !== clockT) { clockT = t; clock(t, restedMs); restedMs = 0; } }
-function noteRest() { if (clock && !waiting.size) restFrom = performance.now(); }
+function noteRest() { if (clock && !waiting.size && !looking.size) restFrom = performance.now(); }
+function endRest() { if (restFrom > 0) { restedMs += performance.now() - restFrom; restFrom = 0; } }
+/** How long no loop of the page has waited for a frame, ms; 0 while one does. */
+export const restedFor = () => (restFrom > 0 ? performance.now() - restFrom : 0);
 function hasPostTask() {
   return typeof scheduler === 'object' && scheduler !== null && typeof scheduler.postTask === 'function';
 }
@@ -120,8 +124,8 @@ function arrive(e, t, rafLagMs = performance.now() - t) {
 /** Draw after commit. A paced loop can book the next refresh before the
  * intervening beat's task. Only its own synchronous re-request can use it. */
 export function requestFrame(cb, reserve = false) {
-  if (restFrom > 0) { restedMs = performance.now() - restFrom; restFrom = 0; }
   if (!on || !canDefer()) return requestBeat(cb);
+  endRest();
   bindInputRescue();
   const e = { id: nextId++, cb, raf: 0, t: 0, reserve, next: null };
   waiting.set(e.id, e);
@@ -136,12 +140,23 @@ export function requestFrame(cb, reserve = false) {
 }
 /**
  * As requestAnimationFrame(cb), and cb(t) runs inside the frame: for a loop that looks on while another one draws (the
- * hand's turn in Zip it up, drawn by the stage there). The clock is told of the beat, as of every frame a loop asks for.
+ * hand's turn in Zip it up, drawn by the stage there). The clock is told of the beat, as of every frame a loop asks for,
+ * and while such a loop waits the page is not at rest. (Until Wed 23 Dec 2026 it was, to the clock: the first pictures of
+ * every flick in Zip it up came after "a rest" as long as the drag before it, and nothing late in them was counted.)
  */
-export function requestBeat(cb) { return requestAnimationFrame((t) => { beat(t); cb(t); }); }
-/** As cancelAnimationFrame(id), for an id that requestFrame gave. */
+export function requestBeat(cb) {
+  endRest();
+  const id = requestAnimationFrame((t) => { looking.delete(id); beat(t); cb(t); noteRest(); });
+  looking.add(id);
+  return id;
+}
+/** As cancelAnimationFrame(id), for an id that requestFrame or requestBeat gave. */
 export function cancelFrame(id) {
-  if (!(id < 0)) { if (id) cancelAnimationFrame(id); return; }
+  if (!(id < 0)) {
+    if (id) cancelAnimationFrame(id);
+    if (looking.delete(id)) noteRest();
+    return;
+  }
   const e = waiting.get(-id);
   if (!e) return;
   if (e.raf) cancelAnimationFrame(e.raf);
@@ -150,6 +165,8 @@ export function cancelFrame(id) {
   waiting.delete(e.id);
   noteRest();
 }
+/** Does a loop of the page that draws wait for a frame? Where none does, no picture is due. */
+export const framesWait = () => waiting.size > 0;
 /** Frames drawn ahead (true, the default) or inside the browser's call (false). Takes hold with the next frame asked for. */
 export function setFramesAhead(v) { on = !!v; }
 export function framesAhead() { return on && canDefer(); }

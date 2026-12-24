@@ -26,13 +26,17 @@ const LIKE = 'h:3.3f', ORDER = 3;
 /** The Length the page opens the surface with: twice the way from the one point to the other. And an edge of the sheet is no longer than so in the pattern (skin-sheet.js, LONGEST). */
 const HOME = 2.4, LONGEST = 0.2;
 
-export function caseSheet(P, { laid, feats }) {
-  const scene = buildUnfold(LIKE, { bare: true }), on = scene && laid(scene, P, feats.map((f) => (f.kind === 'cone' ? { ...f, order: ORDER } : f)));
+export function* caseSheet(P, { laid, feats }) {
+  const scene = buildUnfold(LIKE, { bare: true });
+  yield;
+  const on = scene && (yield* laid(scene, P, feats.map((f) => (f.kind === 'cone' ? { ...f, order: ORDER } : f))));
   const C = on && cellOf(scene), [{ c, ends }] = P.pieces, bell = ends.find((e) => e.bell);
   if (!C || !bell) return null;
   const { inCell, onLeaf } = stripOf(scene, C, on.featOf), cutting = createSheet(scene, on.pos);
-  cutting.refine((u, leaf) => placeOf(onLeaf(inCell(u), leaf), HOME), dist, LONGEST);
-  const { U, piece, pos, tri: apart } = cutting.done(), at = new Float64Array(2 * U.length), still = [], onBell = (u) => inCell(u)[1] > 1 - 1e-6;
+  yield;
+  cutting.refine((u, leaf, out) => { placeOf(onLeaf(inCell(u), leaf), HOME).forEach((x, k) => { out[k] = x; }); return out; }, LONGEST);
+  yield;
+  const { U: rows, piece, pos, tri: apart } = cutting.done(), n = piece.length, U = Array.from({ length: n }, (_, i) => rows.subarray(3 * i, 3 * i + 3)), at = new Float64Array(2 * n), still = [], onBell = (u) => inCell(u)[1] > 1 - 1e-6;
   // (round the bell a point is told by the bell's own shape: how far round, from the side of the first cone point over the front to that of the second, and how far out along it)
   const side = [bell.dir[2], 0, -bell.dir[0]], { dir } = ends.find((e) => e.f === 0), way = side[0] * dir[0] + side[2] * dir[2] > 0 ? 1 : -1;
   U.forEach((u, i) => {
@@ -46,10 +50,12 @@ export function caseSheet(P, { laid, feats }) {
     at.set(onLeaf(spot, piece[i]), 2 * i);
   });
   const tri = oneNeck(apart, still.filter((i) => at[2 * i + 1] === 1), (i) => at[2 * i]);
-  const relaxer = createRelaxer({ pos, tri, sewn: petalsSewn({ U, piece, tri }, C.words.findIndex((w) => !w.length), onBell), still });
+  yield;
+  const relaxer = yield* createRelaxer({ pos, tri, sewn: petalsSewn({ U, piece, tri }, C.words.findIndex((w) => !w.length), onBell), still });
   relaxer.weld(pos);
-  const lay = (L) => { const out = new Float64Array(pos.length); for (let i = 0; i < U.length; i++) out.set(placeOf([at[2 * i], at[2 * i + 1]], L), 3 * i); return out; };
-  return { ...on, tube: '22f', scene: null, pos, tri: relaxer.drawn(), norm: relaxer.normals(), piece, relaxer, bent: relaxer.settle(lay(HOME)), lay };
+  yield;
+  const lay = (L) => { const out = new Float64Array(pos.length); for (let i = 0; i < n; i++) out.set(placeOf([at[2 * i], at[2 * i + 1]], L), 3 * i); return out; };
+  return { ...on, tube: '22f', scene: null, pos, tri: relaxer.drawn(), norm: relaxer.normals(), piece, relaxer, bent: yield* relaxer.settle(lay(HOME)), lay };
 }
 
 /**

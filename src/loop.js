@@ -300,6 +300,16 @@ export function createFrameLoop(initialOpts = {}) {
     return () => cancelLater(key);
   }
 
+  /**
+   * As later(), for what a timer calls for: while pictures are being drawn it waits for the end of the next one, when the one
+   * after it is furthest off. Where a timer's work ran at once it came at any moment of a frame (23 Dec 2026). What a hand
+   * asks for goes by later(), and is not put off.
+   */
+  function afterPicture(key, fn, budgetMs) {
+    if (raf && !slackScheduled) slackWaitingNextFrame = true;
+    return later(key, fn, budgetMs);
+  }
+
   function cancelLater(key) {
     const k = String(key);
     const existing = slackByKey.get(k);
@@ -577,6 +587,7 @@ export function createFrameLoop(initialOpts = {}) {
     stageNames: () => stages.map((s) => s.name),
     request,
     later,
+    afterPicture,
     cancelLater,
     armFrameEnd,
     setPacer,

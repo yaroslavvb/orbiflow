@@ -220,6 +220,36 @@ test('loop.js later() runs post-frame after onFrameEnd, deduplicates keys, and r
   }
 });
 
+// His ask of Wed 23 Dec 2026 ("drops in frames, hitches"): what a timer asked for ran at once, at any moment of a frame.
+test('what a timer calls for comes after the next picture, what a hand asks for as soon as it can, and at rest both do', () => {
+  const h = makeHarness(0), order = [];
+  let going = true;
+  const lp = createFrameLoop({ ...h.opts, pacer: { div: () => 1 }, beforeFrame: () => ({ run: true, keepGoing: going }) });
+  try {
+    lp.registerStage('draw', () => { order.push('picture'); });
+    lp.request('play');
+    h.stepFrame(10);
+    h.advance(9);
+    lp.afterPicture('report', () => { order.push('work'); }, 1);       // (7 ms before the next picture)
+    h.flushFrameEnd();
+    assert.deepEqual(order, ['picture'], 'nothing of a timer\'s is put before a picture that is due');
+    h.stepFrame(26.7);
+    h.flushFrameEnd();
+    assert.deepEqual(order, ['picture', 'picture', 'work'], 'it comes right after the next');
+    lp.later('play', () => { order.push('a hand\'s'); }, 1);
+    h.flushFrameEnd();
+    assert.equal(order.at(-1), 'a hand\'s', 'a hand waits for no picture');
+    going = false;
+    h.stepFrame(43.3);
+    assert.equal(lp.isActive(), false);
+    lp.afterPicture('report', () => { order.push('at rest'); }, 1);
+    h.flushFrameEnd();
+    assert.equal(order.at(-1), 'at rest', 'with no picture to come it waits for none');
+  } finally {
+    lp.close();
+  }
+});
+
 test('a pending GPU poll gets one slice per turn even when the clock stands still', () => {
   const h = makeHarness(0), lp = createFrameLoop(h.opts);
   try {

@@ -3,7 +3,9 @@
 //   lodGov                  the level of detail in hand: how fast the picture goes, which way, what a frame costs the
 //                           script, and the tier and the level that come of it
 //   noteMotion(…)           a frame in which the picture moved: its speed and heading, the tier of the pane's resolution
-//                           (up at once and down with a dwell), and the governor's share of it
+//                           (up at once and down with a dwell), the part of its pixels that a small card at the lowest level
+//                           moves it with, and the governor's share of it
+//   noteOwnFrame()          a frame that a print goes on in by itself while the picture stands (the Clocks, Draw): with that part too
 //   noteStill(t)            a frame in which nothing did: back to rest, when no motion has come for a while
 //   resetLodGov()           all of it back to rest
 //   scheduleRestRedraw(ms)  the picture is drawn again when it has rested long enough to be drawn whole
@@ -14,8 +16,11 @@ import { sigText } from './model.js';
 import { genLog } from './vendor/motion/motion-60hz.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { straightRim } from './chart-kinds.js';
+import { paneShare } from './plan-late.js';
+import { densityShare, setDensityShare } from './browser.js';
 
 const DRS_REST_MS = 120;
+const SHARE_REST_MS = 700;
 const DRS_DWELL_MS = 260;
 export const NAME_REST = 180;
 /** How long from now the picture has rested enough to be drawn whole, in ms, and a little over. */
@@ -32,6 +37,7 @@ export function limitBusyMotion(motion, print) {
 export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, activeChart, camAcc }) {
   let restTimer = 0;
   let govRestTimer = 0;
+  let shareTimer = 0;
 
   const lodGov = {
     jsEma: 0,
@@ -73,6 +79,23 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
       governor.noteRest(performance.now());
     }, 680);
   }
+
+  // The part of the screen's pixels that the pane's canvases have while a print moves (plan-late.js, paneShare). A change of it makes them
+  // and the painter's targets anew, which can cost the small card that it is for a picture. So they are whole again not as soon as
+  // the picture stands, but when it has stood for longer than a hand takes between two strokes.
+  function setShare(k) {
+    if (k === densityShare()) return;
+    setDensityShare(k);
+    disc.invalidateSize();
+    page.pane.dirty2 = true;
+  }
+  function moveWithShare({ tier, isTouch }) {
+    const k = paneShare(tier, { isTouch, isFluid: fluidy() });
+    setShare(k);
+    clearTimeout(shareTimer);
+    if (k < 1) shareTimer = setTimeout(() => { setShare(1); lodGov.justRestored = true; drawAgain(false); }, SHARE_REST_MS);
+  }
+  const noteOwnFrame = () => moveWithShare(governor.snapshot());
 
   function resetLodGov({ redraw = false } = {}) {
     const needRedraw = lodGov.drsTier > 0 || lodGov.lod > 0;
@@ -165,6 +188,7 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
     lodGov.lastMotionAt = t;
     lodGov.justRestored = false;
     const govSnap = governor.snapshot();
+    moveWithShare(govSnap);
     const lockDesktopDrs = !!(govSnap && govSnap.tier === 0 && (govSnap.gpuClass === 'desktop_high' || govSnap.mode === 'manual'));
     const lockDrs = lockDesktopDrs || !!(govSnap && govSnap.tier === 0 && govSnap.gpuClass === 'tablet_high');
     const skipVelDrop = !!(disc.renderPath && disc.renderPath() === 'domain-gl');
@@ -189,5 +213,5 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
     if ((lodGov.drsTier > 0 || lodGov.lod > 0 || lodGov.jsEma > 0) && t - lodGov.lastMotionAt >= DRS_REST_MS) resetLodGov();
   }
 
-  return { lodGov, scheduleRestRedraw, finishRestTimer, resetLodGov, noteMotion, noteStill };
+  return { lodGov, scheduleRestRedraw, finishRestTimer, resetLodGov, noteMotion, noteOwnFrame, noteStill };
 }

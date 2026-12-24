@@ -54,8 +54,8 @@ section('Draw in motion (his note of Sat 12 Dec 2026, 19:51: "It should support 
     await P.mouse.up(); await waitFrames(P, 3);
   };
   // this moment's frame by the canvas and by the chip (draw-beside.js): how far apart the two pictures are
-  const beside = (P) => P.evaluate(() => {
-    const o = window.orbiflow, b = o.drawDo('beside'), d = o.draw();
+  const beside = (P) => P.evaluate(async () => {
+    const o = window.orbiflow, b = await o.drawDo('beside'), d = o.draw();
     return b ? { ok: !!b.ok, why: b.why || '', mean: b.mean || 0, over: b.over || 0, block: b.block ? b.block.most : 0, tiles: !!(b.mesh && b.mesh.tiles), regions: (b.mesh && b.mesh.regions) || 0, caps: (b.mesh && b.mesh.caps) || 0, tris: (b.mesh && b.mesh.tris) || 0, picked: !!(d.ui && d.ui.picked), things: d.ui ? d.ui.wheels + d.ui.cannons + d.ui.pulses : 0, lines: d.ui ? d.ui.strokes : 0 } : null;
   });
   const near = (b) => b && b.ok && b.block < 40 && b.mean < 2.5 && b.over < 0.03;
@@ -253,8 +253,8 @@ section('Frieze ring in motion keeps the full Draw picture through Play and back
       try {
         await rest(page);
         if (print === 'draw') {
-          const b = await page.evaluate(() => {
-            const b = window.orbiflow.drawDo('beside');
+          const b = await page.evaluate(async () => {
+            const b = await window.orbiflow.drawDo('beside');
             return b && { ok: b.ok, mean: b.mean, over: b.over, block: b.block?.most };
           });
           ok(b?.ok && b.mean < 2.5 && b.over < 0.03 && b.block < 40,

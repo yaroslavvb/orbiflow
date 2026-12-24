@@ -170,8 +170,8 @@ export const openMap = (model, W) => (STRIPS[W.name] ? stripMap(model, W) : rose
 const ROUND = { tube: 96, band: 144 }, BAND_ROWS = 24;
 /** The sheet is cut open along the line that faces the eye at home: there the figure opens, and shows the inside of its back, as all others do that open from the front. */
 const FROM = Math.atan2(Math.cos(HOME_EYE.az), -Math.sin(HOME_EYE.az));
-export function tubeSheet(key, P, tools) {
-  if (key === CASE) return caseSheet(P, tools);
+export function* tubeSheet(key, P, tools) {
+  if (key === CASE) return yield* caseSheet(P, tools);
   const [p] = P.pieces, tb = p.tube, name = key.slice(FUNNELS.length), pos = [], norm = [], round = [], out = [], tri = [];
   let nu, nv, row;
   if (name === 'fx') {
@@ -195,9 +195,9 @@ export function tubeSheet(key, P, tools) {
  * Its places: along the waist, which is the x axis of the home frame, and out from it. On f f the first funnel is the one whose bell hangs down (figure.js), and it lies above the axis. The pattern is seen as it is from
  * within, as on every sheet that opens to its flat tile. Once round the band is half the waist's length: there it comes back turned over.
  */
-export function tubePlaces(model, sheet) {
+export function* tubePlaces(model, sheet) {
   const { tube, round, out } = sheet, { st } = model;
-  if (tube === '22f') return casePlaces(model, sheet);
+  if (tube === '22f') return yield* casePlaces(model, sheet);
   const L = st.cuts[1].len, P = new Float64Array(3 * round.length), way = tube === 'ff' ? -1 : 1, once = tube === 'fx' ? L / 2 : L;
   for (let i = 0; i < round.length; i++) {
     const x = -way * once * (round[i] - 0.5), y = way * (tube === 'fx' ? (once / 2) * out[i] : out[i]), c = Math.cosh(y);

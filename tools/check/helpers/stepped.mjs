@@ -14,6 +14,6 @@ export const stepped = async (hash, device = 'pixel-10', first = []) => {
   await page.goto(baseFor({ shipped: true }) + '#' + hash, { waitUntil: 'load' });
   await page.evaluate(FRAMES.frameDrives);
   // (the Clocks turn by themselves: they are held at one time, so that what changes is the zoom's or the hand's)
-  await page.evaluate(async () => { const S = window.__step; await S.frames(150); await S.breathe(); if (window.orbiflow.state().print === 'clocks') { window.orbiflow.clocks(1.5); await S.frames(30); } });
+  await page.evaluate(async () => { const S = window.__step; await S.frames(150); await S.breathe(); await S.made(); if (window.orbiflow.state().print === 'clocks') { window.orbiflow.clocks(1.5); await S.frames(30); } });
   return { ctx, page };
 };

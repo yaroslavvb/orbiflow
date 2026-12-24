@@ -54,12 +54,12 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     can: (k) => !!page.view.m && !!workEl && (k === 'zip' ? page.figure.zipSteps > 0 : !!unfoldKey()),
     why: (k) => { if (k !== 'unf') return ''; const w = unfoldWhy(); return UNFOLD_NEVER.has(w) ? '' : w; },
     isOpen: () => (zipNow() ? 'zip' : unfNow() ? 'unf' : ''),
-    open: (k) => (k === 'zip' ? zipUp(0) : unfoldUp(null)),
+    open: (k) => (k === 'zip' ? zipUp(null) : unfoldUp(null)),
     close: () => { zipNow()?.close(); unfNow()?.close(); },
     record: (op, detail) => { parts.meters.getSkipLog()?.recordEvent(op, detail); },
     changed: () => { if (page.view.m && !page.figure.addrQuiet) parts.url.address(); },
   });
-  function zipUp(at = 0, quiet = false) {
+  function zipUp(at = null, quiet = false) {
     const root = $('zipview');
     if (!root || !page.view.m || !workEl) return false;
     parts.popups.closePopups();
@@ -123,6 +123,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     parts.popups.closePopups();
     if (zipNow()) hushed(() => zipView.close({ focus: false, now: true }));
     guestStage(quiet);
+    if (print.torusMode === 'coming') parts.print.syncTorus();                  // (the sheet opens from the figure, which is made now)
     parts.cuts.finishMoves();
     if (!unfView) {
       let wasUnfOpen = false;
@@ -148,6 +149,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
             const s = stage.loopState(performance.now());
             return s.animating || s.wantTick || s.smeared;
           },
+          moving: () => stage.loopState(performance.now()).animating,
           // (the sheet is seen through the stage's camera, so the camera is given the frame at every place: drawn
           // at once where the page's figure shows, and only held where the sheet stands over it, opaque. There the
           // stage is veiled: its eye goes on under a hand, and the figure, which is not seen, is not drawn.)
@@ -176,6 +178,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
         }, onFrame: (at2, pace) => parts.meters.recordFrame('surface', at2, pace), onIdle: () => parts.meters.endStreak('surface'),
       });
       page.figure.guestEye = () => unfView.eye();
+      page.figure.guestOnce = unfView.once;
     }
     const opened = unfView.open(key, { at, from: unfOpenBtn });
     const skipLog = parts.meters.getSkipLog();

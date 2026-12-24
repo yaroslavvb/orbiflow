@@ -29,5 +29,6 @@ export const createLoopState = () => Object.seal({
   needsSeed: false, seedRemaining: 0,        // an empty field of a stopped print is seeded, this many steps still
   brushPending: false,                       // a stroke has laid ink that no step has carried
   hasOverlayInk: false,                      // the Clocks have ink over them
+  awaited: false,                            // a print has been put on, or a surface opened, whose programs are being made: what stood before stands until its first picture (fluid-loop.js, arrive)
   stepFrame: 0,                              // the frames the loop has drawn
 });

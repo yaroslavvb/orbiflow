@@ -15,7 +15,7 @@ import { journeyLayout, journeyStops, stateOf } from './vendor/folding/journey.j
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { clamp01, frameOf, UNFOLD_WIDTHS, CREASE_GONE, pushBaseEdges } from './unfold-scene.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
-import { canUnfoldHyp, buildUnfoldHyp, mapUnfoldHyp, tilingOfHyp, mapTilingHyp, tilingLinesHyp, wordsAtHyp } from './unfold-hyp.js';
+import { canUnfoldHyp, buildUnfoldHyp, mapUnfoldHyp, planOfHyp, tilingOfHyp, mapTilingHyp, tilingLinesHyp, wordsAtHyp } from './unfold-hyp.js';
 import { PATTERN_LABELS, ZWSP, PATTERN_TAG, tagOf, CREASE_RGB, COPY_RGB, DAY_LOOK, axisIsCrossing, creaseAlpha, unfoldMarkers, linesThrough } from './unfold-look.js';
 
 /** The seventeen, in The Folding's order. */
@@ -59,16 +59,16 @@ function coneClasses(group, cones) {
 /**
  * Everything of a flat surface's unfolding that does not depend on the time: the tile of the cut the group opens on
  * in The Folding (its first preset), the mesh, the fold, the print, and the points of every line and mark with the
- * piece each belongs to. null for a surface that is not one of the seventeen.
+ * piece each belongs to. null for a surface that is not one of the seventeen. bare: without the print, and not yet mapped
+ * at any t, for one that is laid on the page's figure next (unfold-figure.js, placeOnFigure, maps it).
  */
 export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc', bare = false } = {}) {
   if (!canUnfold(id)) return null;
   if (canUnfoldHyp(id)) {
     // (a hyperbolic surface: unfold-hyp.js makes the scene; it is left closed, as the view opens on it)
     const sc = buildUnfoldHyp(id, { chart, bare });
-    if (!sc) return null;
+    if (!sc || bare) return sc;
     mapUnfold(sc, 1);
-    if (bare) return sc;
     sc.seenTop = seenTop(sc);
     return sc;
   }
@@ -113,9 +113,10 @@ export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc', bar
     stops: fold.stops, duration: fold.duration,
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,
   };
+  if (bare) return scene;
   // (it is left closed, as the view opens on it)
   mapUnfold(scene, 1);
-  if (!bare) scene.seenTop = seenTop(scene);
+  scene.seenTop = seenTop(scene);
   return scene;
 }
 
@@ -273,7 +274,7 @@ export function tilingMarkers(scene, k = 1, look = DAY_LOOK) {
  * its right end; a kaleidoscope's tile is its surface, at the left end. { lay, stops } for timeline.js.
  */
 export function layoutOf(scene, lead = 0) {
-  const { plan } = tilingOf(scene), leg = lead > 0 ? lead : 0, seconds = Math.max(0, scene.duration) + leg, lay = journeyLayout(seconds, plan.T);
+  const plan = scene.hyp ? planOfHyp(scene) : tilingOf(scene).plan, leg = lead > 0 ? lead : 0, seconds = Math.max(0, scene.duration) + leg, lay = journeyLayout(seconds, plan.T);
   if (plan.fill) lay.exactPattern = true;
   // With a first leg (the page's figure becomes the surface that is cut) the surface's half of the scrubber holds
   // the leg and then the fold, each as long as it takes; a kaleidoscope, which has no fold, has the leg alone, and

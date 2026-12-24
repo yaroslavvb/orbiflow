@@ -22,7 +22,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
   const dragPts = new Map();
   let dragMoved = 0, dragCrossed = false, dragLastDead = null, dragTrail = [], dragCaught = false;
   function stopSpin(idle = false) {
-    const was = spin.active() || !!spinRaf;
+    const was = spin.active() || !!spinRaf || spinLastT > 0;     // (one that ran out by itself is no longer active: until Wed 23 Dec 2026 nobody was told, and the rest after it was a gap)
     spin.stop();
     if (spinRaf) { cancelFrame(spinRaf); spinRaf = 0; }
     spinLastT = -Infinity;
@@ -181,7 +181,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
     watchStill = 0;
     if (!watchId) { if (!watchLive) watchKey = viewKey(); watchId = requestBeat(watchTick); }
   }
-  function unwatch() { if (watchId) { cancelAnimationFrame(watchId); watchId = 0; watchLive = false; } }
+  function unwatch() { if (watchId) { cancelFrame(watchId); watchId = 0; watchLive = false; } }
 
   /** The hand's listeners, once the stage stands. */
   function listen() {

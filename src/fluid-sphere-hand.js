@@ -1,27 +1,49 @@
 // fluid-sphere-hand.js — "Time + Color" on the ball: the hand that draws the flow towards the film that has the assignment's law
 // (fluid-hold-gl.js). Made when a sphere's assignment first asks for it.
 
-import { createSphereHoldGL } from './fluid-hold-gl.js';
+import { createSphereHoldGL, HOLD_VEL_S_SPEC } from './fluid-hold-gl.js';
+import { buildFaceShader } from './fluid-sphere-shaders.js';
 import { QUAD_VS, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, compileProgramWithUniforms } from './gl-utils.js';
+import { drawFirst, turnsOf } from './first-draw.js';
 
 const holdOf = (d) => (d && d.tc && d.tc.hold && d.tc.hold.kind === 'S' && d.tc.hold.list && d.tc.hold.list.length ? d.tc.hold : null);
 
-/** `ball`: what the engine's parts share (fluid-sphere-gl.js); `fmt`: the format of the flow. */
-export function createSphereHand(gl, ball, { parallelExt, targets, folds, fmt }) {
+/** What a pass over `w` faces of the flow draws into. */
+const facesOf = (fmt, w) => Array(w).fill(fmt);
+/** The hand's program for passes of `w` faces, for the batch of an async engine (fluid-sphere-programs.js, `beside`): of a piece that opens with an offset. */
+export const handPrograms = (d, fmt, w) => (holdOf(d) ? [{ spec: [QUAD_VS, buildFaceShader(HOLD_VEL_S_SPEC, w)], into: facesOf(fmt, w) }] : []);
+
+/** `ball`: what the engine's parts share (fluid-sphere-gl.js); `fmt`: the format of the flow; `vao`: the engine's; `mayBegin`: whether a program may be begun in this frame. */
+export function createSphereHand(gl, ball, { parallelExt, asyncCompile, mayBegin, vao, targets, folds, fmt }) {
   let hand = null;
-  // (its program: null while the card is still making it, so that no frame waits for it)
-  let staged = null;
-  function compile(fs) {
-    if (!parallelExt) return compileProgramWithUniforms(gl, QUAD_VS, fs);
+  // (its program: null while the card is still making it, so that no frame waits for it. In the page it is linked at idle, and drawn
+  //  with for the first time (first-draw.js) once a step asks for it; a card that does not say when it is linked is given it then)
+  let staged = null, asked = false;
+  function compile(fs, w) {
+    if (!parallelExt && !asyncCompile) return compileProgramWithUniforms(gl, QUAD_VS, fs);
+    if (!parallelExt && !asked) return null;
     if (!staged || staged.src !== fs) {
+      if (!mayBegin()) return null;
       if (staged) cleanupStagedPrograms(gl, [staged.st]);
-      staged = { src: fs, st: stageProgramSpec(gl, [QUAD_VS, fs]) };
+      staged = { src: fs, st: stageProgramSpec(gl, [QUAD_VS, fs]), made: null };
       return null;
     }
-    if (!gl.getProgramParameter(staged.st.prog, parallelExt.COMPLETION_STATUS_KHR)) return null;
-    const { st } = staged;
+    const one = staged;
+    if (!one.made) {
+      if (parallelExt && !gl.getProgramParameter(one.st.prog, parallelExt.COMPLETION_STATUS_KHR)) return null;
+      staged = null;
+      one.made = finalizeStagedProgram(gl, one.st);
+      if (!asyncCompile) return one.made;
+      staged = one;
+    }
+    if (!asked) return null;
+    if (!one.drawn) {
+      one.drawn = true;
+      turnsOf(gl).add({ weight: fs.length, running: true, draw: () => drawFirst(gl, vao, one.made, { into: facesOf(fmt, w) }) });
+    }
+    if (turnsOf(gl).busy()) return null;
     staged = null;
-    return finalizeStagedProgram(gl, st);
+    return one.made;
   }
   const theHand = () => hand || (hand = createSphereHoldGL({
     gl, compile, createCube: (res, f) => targets.createCubeFbo(res, f), deleteCube: targets.deleteCube, blitCube: targets.blitCube,
@@ -39,10 +61,14 @@ export function createSphereHand(gl, ball, { parallelExt, targets, folds, fmt })
       const h = theHand();
       if (Number.isFinite(clock)) h.setClock(clock);
       h.setRate(rate === undefined ? null : rate);
+      asked = true;
       if (h.step({ hold, dt, velCube: ball.velCube, simRes: ball.simRes, fmt, mrtW })) folds.syncVel(mrtW);
+      asked = false;
       return !!hold && h.getRate() > 0;
     },
     warm: (mrtW) => theHand().warm(mrtW),
+    /** Its program for passes of `mrtW` faces, made already (null: the card would not have it). */
+    give: (mrtW, p) => theHand().give(mrtW, p),
     stats: () => (hand ? hand.stats() : null),
     destroy() {
       if (hand) { hand.dispose(); hand = null; }

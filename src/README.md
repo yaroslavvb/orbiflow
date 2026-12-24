@@ -47,7 +47,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | `page-loop.js` | the stages of a frame, in their order, each a function by its name |
 | `page-motion.js`, `page-lod.js`, `camera-accumulator.js` | what moved, how far, and how fine the pattern is drawn while it moves |
 | `page-draw2.js` | a frame of the pattern: on the planes `page-draw2-plane.js`, on the sphere `page-draw2-sphere.js`, a fluid alone `page-bare-fluid.js`; which painter draws is `plan-pattern.js`'s to say, by the answers of `page-answers.js` |
-| `page-scene.js` | the scene it is drawn from: how far it is walked (`page-scene-reach.js`), what was found by the surface's features (`scene-by-feature.js`), the tiles (`page-tiler.js`), the collars (`page-collars.js`), the woven bands (`page-weave.js`) |
+| `page-scene.js` | the scene it is drawn from: how far it is walked (`page-scene-reach.js`), what was found by the surface's features (`scene-by-feature.js`), the group's marks alone where another canvas has the picture (`marks-kept.js`), the tiles (`page-tiler.js`), the collars (`page-collars.js`), the woven bands (`page-weave.js`) |
 | `page-draw3.js` | a frame of the Surface |
 | `page-fluid-step.js`, `page-play-exposure.js`, `page-shot.js` | the painted fluid's step; Play's exposure let go; the picture as a still |
 | **The Surface** | |
@@ -79,14 +79,14 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | The prints | `print-kinds.js`, `print-on.js`, `commas.js`, `motifs.js`, `weave.js`, `weaving.js`, `kagome-geom.js`, `pebbles.js`, `prints.js`, `subtiling.js`, `kaleido.js`, `pants-*.js`, `clocks*.js`, `draw-*.js`, `print-canvas.js`, `waves*.js` | `print-kinds.js`, one row a print |
 | The fluid: Jets, Fluid | `fluid-*.js`, `jets.js`, `jet-*.js`, `stream-ink.js`, `ink-palette.js`, `slider-pace.js` | the next section |
 | "Time + Color" | `tc-*.js`, `gen-*.js`, `color-sym.js`, `stroke-round.js` | `tc-store.js`, `tc-group.js`, `tc-kernel.js`; its card is `tc-ui.js` |
-| The Surface in 3D | `figure.js` and `figure-*.js`, `gl3*.js`, `surface-*.js`, `printed-shapes.js`, `torus-print.js`, `rim.js`, `blur3.js`; the page's own figure, painted, `skin-sheet.js` with `skin-map.js`, `skin-rigid.js` and `skin-cut.js`; where it has a cross-cap among other ends `skin-cross.js` with `skin-crown.js` (a mirror's corners) and `skin-relax.js` (the print made even), and for a strip, a rosette or what is all funnel `skin-open.js` (22f: `skin-pillowcase.js`); the print it wears as a rule and not as a picture, `skin-print.js` and on the card `skin-shaders.js`; a print that is a picture, read off the nearest copies, `printed-near.js`; how large its pictures are, `plan-surface.js` | `figure.js` (what stands where), `gl3.js` (draws it) |
+| The Surface in 3D | `figure.js` and `figure-*.js`, `gl3*.js`, `surface-*.js`, `printed-shapes.js`, `torus-print.js`, `rim.js`, `blur3.js`; the page's own figure, painted, `skin-sheet.js` with `skin-map.js`, `skin-rigid.js` and `skin-cut.js`; where it has a cross-cap among other ends `skin-cross.js` with `skin-crown.js` (a mirror's corners) and `skin-relax.js` (the print made even), and for a strip, a rosette or what is all funnel `skin-open.js` (22f: `skin-pillowcase.js`); the print it wears as a rule and not as a picture, `skin-print.js` and on the card `skin-shaders.js`; a print that is a picture, read off the nearest copies, `printed-near.js`; how large its pictures are, `plan-surface.js`; how they come from the engine's canvas in WebKit, `canvas-bytes.js` | `figure.js` (what stands where), `gl3.js` (draws it) |
 | Unfold and Zip it up | `unfold*.js`, `zip*.js`, `vendor/folding/`, `vendor/zipper/`; the surfaces that open in their print (`printed-unfold.js`): `handle-*.js`, `double-*.js`, `triple-domain.js` with two and three holes, `hyp-pillow-domain.js` | `unfoldview.js`, `zipview.js` |
 | Motion | `loop.js`, `ahead.js`, `frame-clock.js`, `rhythm.js`, `vendor/motion/`, `pattern-gestures.js`, `hand-chart.js`, `wheel-*.js`, `release.js`, `slide.js` | `loop.js` |
 | Play | `play-*.js` | `play-controller.js` |
 | The plan: who draws what, by print, chart, device and level | `plan-*.js`, `device-profile.js`, `governor.js` | `plan-pattern.js` |
-| The meters and the telemetry | `vsync.js`, `clock-rate.js`, `card-pace.js` (is the graphics card through with each picture as soon as with the one before), `skip-*.js`, `episode-fields.js`, `fidelity*.js`, `meter-*.js`, `telemetry-transport.js`, `perf.js`, `latency.js`, `repro.js` | `skip-log.js` |
+| The meters and the telemetry | `vsync.js`, `clock-rate.js` (how fast the browser's frame clock beats, and the screen), `covered-clock.js` (the beats of a window that another one covers, kept from it), `card-pace.js` (is the graphics card through with each picture as soon as with the one before), `skip-*.js`, `episode-fields.js`, `fidelity*.js`, `meter-*.js`, `telemetry-transport.js`, `perf.js`, `latency.js`, `repro.js` | `skip-log.js` |
 | Cards and catalogues | `about.js`, `about-html.js`, `famous.js` and `famous-*.js`, `describe.js`, `cards.js`, `views-note.js`, `view-pop.js`, `centre-pop.js`, `path-pop.js` | the card's own file |
-| Small shared things | `gl-math.js` (numbers, vectors, 3 × 3 matrices), `browser.js` (the time, less motion, what points at the window), `gl-utils.js`, `shader-compile.js`, `gpu-monitor.js` | |
+| Small shared things | `gl-math.js` (numbers, vectors, 3 × 3 matrices), `browser.js` (the time, less motion, what points at the window), `in-steps.js` (what takes long, made in steps), `gl-utils.js`, `shader-compile.js`, `programs-ahead.js` (a painter's programs, made between two pictures and never in one), `first-draw.js` (a program's first draw, made ahead), `gpu-monitor.js` | |
 | Switches | `flags.js` (`opt=` in the address), `knobs.js` (`q=`), `url-param-store.js` | `flags.js` |
 
 Written by a build step, never by hand: `cards-data.js` (from `cards/`), `famous-data.js` (from `data/`),
@@ -100,7 +100,7 @@ The largest engine, some hundred and forty files, from the page down to the card
 | What | Files |
 |---|---|
 | The loop: what the page asks of it, frame by frame | `fluid-loop.js`, put together from `fluid-loop-domain.js` (the piece of surface it is kept on), `fluid-step.js` and `fluid-feed.js` (a step, and what streams in before it), `fluid-shutter.js` (how a frame is exposed), `fluid-settings.js`, `fluid-paint.js` (the pencil), `fluid-turn-solve.js`, `fluid-told.js` and `fluid-ui.js`; what they know together is `fluid-loop-state.js` |
-| The engine on the planes | `fluid-gl.js`, parts that share one record, `fluid-gl-record.js`: a step is `fluid-gl-step.js`, a frame `fluid-gl-frame.js`, the programs `fluid-gl-compile.js` |
+| The engine on the planes | `fluid-gl.js`, parts that share one record, `fluid-gl-record.js`: a step is `fluid-gl-step.js`, a frame `fluid-gl-frame.js`, the programs `fluid-gl-compile.js`, each drawn with ahead of the frame that needs it: `fluid-gl-warm.js`, by `first-draw.js` |
 | A frame, drawn | `fluid-gl-render.js`, and `fluid-display-*.js`: `-flat`, `-hyp` and `-sphere` begin the three geometries |
 | The ball | `fluid-sphere-gl.js`, and its parts over one record: `fluid-sphere-step.js`, `fluid-sphere-render.js`, … |
 | The finer window of a zoom | what the three have alike: `fluid-zoom-core.js`, `fluid-zoom-runtime.js`, `fluid-zoom-step.js`; the plane's `fluid-zoom-gl.js`, the hyperbolic plane's `fluid-hyp-zoom-gl.js`, the ball's `fluid-sphere-zoom-gl.js` |
@@ -109,7 +109,7 @@ The largest engine, some hundred and forty files, from the page down to the card
 | The shaders | `fluid-shaders-*.js`, a subject a file; the tables by name are `fluid-shaders-display.js`, `fluid-shaders-sim.js` and `fluid-sphere-shaders.js` |
 | The piece of surface | `fluid-domain.js`, and `fluid-domain-*.js`; how finely it is kept, `fluid-quality.js`, `fluid-ppt.js`, `fluid-child-plan.js` |
 | The jets | `jets.js` lays them on a piece: `jet-look.js`, `jet-anchors.js`, `jet-nozzles.js`, `jet-packets.js`; their inks `ink-palette.js`, `stream-ink.js` |
-| How much a device gets | `governor.js`, `governor-device.js`, `governor-window.js`, by the levers of `plan-fluid.js` and its family and `plan-governor.js` |
+| How much a device gets | `governor.js`, `governor-device.js`, `governor-window.js`, by the levers of `plan-fluid.js` and its family and `plan-governor.js`; what a card that stays late is given past its class, `plan-late.js` |
 
 ## Where a change goes
 
@@ -118,6 +118,8 @@ The largest engine, some hundred and forty files, from the page down to the card
   and `plan-pane.js`.
 - **A chart**: its number in `chart-ids.js`, its name and its projection in the chart file of its geometry, what is
   asked of it by name in `chart-kinds.js`; `views-note.js` has its words.
+- **A painter with programs of its own**: `programs-ahead.js` makes them. A picture asks for them, and is drawn without them
+  until they are there; what one press can bring is begun before it (`prepareAhead`, in `page-copies.js` and `disc.js`).
 - **A piece of state**: one line in `page-state.js`, in the record it belongs to. A write to a name that is not there
   throws.
 - **A question about the state** that two files ask: `page-ask.js`.
@@ -125,6 +127,9 @@ The largest engine, some hundred and forty files, from the page down to the card
   step of `page-load.js`.
 - **A choice by device, by level or by chart**: in a `plan-*.js` or `device-profile.js`, never in an engine
   (`test/by-case.test.js` counts the ones that are left).
+- **A program of the fluid**: in the table of the engine that draws with it, with what it draws into beside it (`into`, by the
+  names in `fluid-gl-warm.js`), so that no frame of a running picture is the first to draw with it
+  (`test/fluid-first-draws.test.js`).
 - **A new file**: its line in `tools/test-areas.json`, so that a change to it runs its checks; and here, if it is a part.
 
 ## What proves that nothing changed

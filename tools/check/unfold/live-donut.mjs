@@ -1,5 +1,5 @@
 import { contextOf, pick } from '../../lib/devices.mjs';
-import { errors, ok, openBare, state, waitFrames, section } from '../harness.mjs';
+import { errors, ok, openBare, pictured, state, waitFrames, section } from '../harness.mjs';
 
 // Compare the picture independently of the transport's position. Use the
 // centre, clear of the scrubber and guest buttons. A frozen image, blank
@@ -59,6 +59,7 @@ section('Unfold on o takes the live donut through the tube and flat tile to the 
         }, j);
         await waitFrames(page, 4);
         if (j === 0.5 && !tile && !plane) {
+          await pictured(page);
           tile = await picture(page);
           if (!still) {
             await page.waitForTimeout(350);

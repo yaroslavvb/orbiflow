@@ -15,6 +15,9 @@ import { tcGroup, tcLocate } from '../src/tc-kernel.js';
 import { SCROLL, buildClocks, clockAt, inScroll, alongScroll, frameAt } from '../src/clocks.js';
 import { bakeScroll, edgeAt, flatCell, cellAt, frontAt, momentsOf, scaleOf, BAKE_HALF, createBallPainter } from '../src/clocks-ball-gl.js';
 import { softEnd, exposureSteps } from '../src/exposure.js';
+import { shaderCompile } from '../src/shader-compile.js';
+import { createProxyMockGl } from './_gl-mock.js';
+import { made } from './support/made.js';
 
 tcSetRetryMs(0);
 function lay(model, text) {
@@ -168,7 +171,7 @@ test('where there is no WebGL2 the old painter draws the ball, and it is not dar
 test('createBallPainter supports proj and riemann, caches cell draws when unchanged, folds large translations in Float64, and keeps pure spin drift-free', async (t) => {
   const { euclidChartGeom } = await import('../src/euclid-chart.js');
   const uniforms = new Map();
-  let drawCalls = 0, mipmaps = 0, texUploads = 0;
+  let drawCalls = 0, mipmaps = 0, texUploads = 0, links = 0;
   const fakeGl = {
     VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, LINK_STATUS: 3, ACTIVE_UNIFORMS: 4,
     TEXTURE_2D: 5, TEXTURE0: 100, TEXTURE4: 104,
@@ -181,7 +184,7 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
     getExtension: () => null,
     createProgram: () => ({ id: Math.random() }),
     createShader: () => ({}),
-    shaderSource() {}, compileShader() {}, attachShader() {}, deleteShader() {}, linkProgram() {},
+    shaderSource() {}, compileShader() {}, attachShader() {}, deleteShader() {}, linkProgram() { links++; }, deleteFramebuffer() {},
     getProgramParameter: (_, p) => (p === 3 ? true : 22),
     getActiveUniform: (_, i) => ({
       name: ['uScroll', 'uPose', 'uKind', 'uGrid', 'uO', 'uA', 'uB', 'uN', 'uTotal', 'uGround', 'uTint', 'uGroundL', 'uEmptyL', 'uEmpty', 'uLineA', 'uSrgb', 'uSide', 'uCell', 'uLi', 'uMid', 'uDpr', 'uStereo', 'uReach', 'uPeriodic', 'uChart', 'uTaps', 'uLight', 'uAt', 'uRim', 'uR', 'uV', 'uT', 'uSpine', 'uDPhi', 'uBack', 'uBackA', 'uBackB'][i] || `u${i}`,
@@ -226,14 +229,24 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
   const kinds = [{ ink: [0.95, 0.55, 0.2], ph: 0.5 }, { ink: [0.25, 0.7, 0.95], ph: 0.5 }];
   const Gproj = euclidChartGeom('proj', 443, 771, { subtype: 'wallpaper', zoom: 1 });
   const Griem = euclidChartGeom('riemann', 443, 771, { subtype: 'wallpaper', zoom: 1 });
-  const P = createBallPainter(under);
+  // (its first picture asks for the painter, which is made in the turns after it: nothing is linked in a picture)
+  const drawing = { set, W: 443, H: 771, dpr: 2, G: Gproj, V: [1, 0, 0, 0, 1, 0, 0, 0, 1], kinds, still: true, dark: true, ground: [19, 19, 23], shutter: 2, at: 0 };
+  let steps = 0;
+  const P = createBallPainter(under, { scrolls: () => { steps++; return { set, kinds }; } });
+  assert.equal(P.draw(drawing), false);
+  assert.equal(P.stats().programs + links, 0);
+  await shaderCompile.whenIdle();
+  assert.deepEqual([P.stats().programs, links, steps, P.stats().cellDraws, P.isShown()], [2, 2, 3, 1, false], 'made and rehearsed, a turn to each thing that the driver builds, and nothing of it is shown');
+  assert.deepEqual([P.taps(), P.steps()], [0, 0]);
+  const rehearsed = P.stats().cellDraws, cellDraws = () => P.stats().cellDraws - rehearsed;
+  mipmaps = 0;
 
   // 1) Projective disc draw sets uChart=1, uStereo=projR, and folds huge translation (-50000, 12345) into 1 cell
   const Vhuge = [1, 0, -50000.25, 0, 1, 12345.75, 0, 0, 1];
   assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Gproj, V: Vhuge, kinds, still: true, dark: true, ground: [19, 19, 23], shutter: 2, at: 0 }), true);
   assert.equal(uniforms.get('uChart'), 1);
   assert.equal(uniforms.get('uStereo'), Gproj.projR);
-  assert.equal(P.stats().cellDraws, 1);
+  assert.equal(cellDraws(), 1);
   assert.equal(mipmaps, 1);
   const uT0 = uniforms.get('uT');
   const cellSpan = Math.hypot(...cell.a) + Math.hypot(...cell.b) + Math.hypot(...cell.o);
@@ -243,7 +256,7 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
   const drawsBefore = drawCalls, mipsBefore = mipmaps, uploadsBefore = texUploads;
   const Vpan = [1, 0, -50000.25 + 0.15, 0, 1, 12345.75, 0, 0, 1];
   assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Gproj, V: Vpan, kinds, still: true, dark: true, ground: [19, 19, 23], shutter: 2, at: 16.7 }), true);
-  assert.equal(P.stats().cellDraws, 1, 'still Scrolls reuses cached cell texture');
+  assert.equal(cellDraws(), 1, 'still Scrolls reuses cached cell texture');
   assert.equal(mipmaps, mipsBefore, 'no redundant generateMipmap');
   assert.equal(texUploads, uploadsBefore, 'no redundant T.kind upload');
   assert.equal(drawCalls - drawsBefore, 1, 'only the main pass runs');
@@ -264,14 +277,14 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
   assert.equal(uniforms.get('uChart'), 2);
   assert.equal(uniforms.get('uStereo'), Griem.stereoR);
   assert.equal(P.taps(), 0, 'chart switch draws sharp with no smear');
-  assert.equal(P.stats().cellDraws, 1, 'chart switch on same surface still reuses cell texture');
+  assert.equal(cellDraws(), 1, 'chart switch on same surface still reuses cell texture');
 
   // 5) Changing clock phase or theme invalidates cell cache and rebakes once
   const kindsMoved = [{ ink: [0.95, 0.55, 0.2], ph: 0.72 }, { ink: [0.25, 0.7, 0.95], ph: 0.22 }];
   assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Gproj, V: [1, 0, 0, 0, 1, 0, 0, 0, 1], kinds: kindsMoved, still: false, dark: true, ground: [19, 19, 23], shutter: 2, at: 150 }), true);
-  assert.equal(P.stats().cellDraws, 2, 'changing Clocks phase rebakes cell');
+  assert.equal(cellDraws(), 2, 'changing Clocks phase rebakes cell');
   assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Gproj, V: [1, 0, 0, 0, 1, 0, 0, 0, 1], kinds: kindsMoved, still: false, dark: false, ground: [255, 255, 255], shutter: 2, at: 166.7 }), true);
-  assert.equal(P.stats().cellDraws, 3, 'changing theme rebakes cell');
+  assert.equal(cellDraws(), 3, 'changing theme rebakes cell');
 
   // 6) Resting Clocks phase sweep engages shader front blur while keeping spatial camera meters sharp (P.taps() === 0, scale === 1)
   const kRest1 = [{ ink: [0.95, 0.55, 0.2], ph: 0.30 }, { ink: [0.25, 0.7, 0.95], ph: 0.80 }];
@@ -302,4 +315,29 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
   assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Griem, V: [1, 0, 0.24, 0, 1, 0, 0, 0, 1], kinds: kRest3, still: false, dark: true, ground: [19, 19, 23], shutter: 0, open: 0.0167, period: 6, at: 250 }), true);
   assert.equal(uniforms.get('uTaps'), 0);
   assert.equal(uniforms.get('uDPhi'), 0);
+});
+
+// (an iPad takes the contexts of a page that was put away. This one is there before its first picture, so it can be taken before it too:
+// the ball was then never drawn again until the page was opened anew)
+test('its context taken away and given back: the page is asked for its picture anew each time, and the ball is there again', async (t) => {
+  const { euclidChartGeom } = await import('../src/euclid-chart.js');
+  let taken = false, asked = 0;
+  const cv = Object.assign(new EventTarget(), { setAttribute() {}, getContext: () => gl }), card = createProxyMockGl(), gl = new Proxy(card, { get: (o, k) => (k === 'isContextLost' ? () => taken : o[k]) });
+  const old = globalThis.document;
+  t.after(() => { if (old === undefined) delete globalThis.document; else globalThis.document = old; });
+  globalThis.document = { createElement: () => cv };
+  const set = lay('*2222'), kinds = [{ ink: [0.95, 0.55, 0.2], ph: 0.5 }];
+  const P = createBallPainter({ parentElement: { insertBefore() {} } }, { scrolls: () => ({ set, kinds }), ready: () => { asked++; } });
+  const drawn = () => P.draw({ set, W: 443, H: 771, dpr: 2, G: euclidChartGeom('riemann', 443, 771, { subtype: 'wallpaper', zoom: 1 }), V: [1, 0, 0, 0, 1, 0, 0, 0, 1], kinds, still: true, dark: true, ground: [19, 19, 23], shutter: 2, at: 0 });
+  for (const seen of [false, true]) {                    // (before its first picture, and while it shows one)
+    assert.ok(await made(P.prepare));
+    if (seen) assert.deepEqual([drawn(), P.isShown()], [true, true]);
+    const before = P.stats(), was = asked;
+    taken = true; cv.dispatchEvent(new Event('webglcontextlost'));
+    assert.deepEqual([await made(P.prepare), drawn(), P.isShown(), cv.hidden, asked > was], [false, false, false, true, true], 'the scrolls are laid meanwhile');
+    taken = false; cv.dispatchEvent(new Event('webglcontextrestored'));
+    assert.ok(await made(P.prepare), 'made anew');
+    assert.deepEqual([drawn(), P.isShown(), P.stats().cells > before.cells], [true, true, true], 'and what stood on the card is laid there again');
+    P.hide();
+  }
 });

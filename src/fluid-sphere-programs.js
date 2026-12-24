@@ -1,10 +1,12 @@
 // fluid-sphere-programs.js — the programs of the ball's fluid, a set for passes of one, of three and of six faces: the sets it
-// opens with are made in one batch, and what no frame may need is linked when it is first asked for.
+// opens with are made in one batch, and in the page drawn with once before the ball is shown (first-draw.js); what no frame may
+// need is linked when it is first asked for.
 
 import {
   QUAD_VS, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch, compileProgramWithUniforms, deletePrograms,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
+import { drawFirst } from './first-draw.js';
 import {
   SPHERE_DISPLAY_VS, buildFaceShader,
   BAKE_FOLD_SPEC, BAKE_FOLD_DYE_SPEC, SPLAT_VEL_SPEC, SPLAT_DYE_SPEC, SYNC_VEL_SPEC, SYNC_DYE_SPEC,
@@ -27,10 +29,16 @@ const SIM = [
 ];
 const DYE = [[SPLAT_DYE_SPEC, SPLAT_DYE_FS], [ADVECT_DYE_SPEC, ADVECT_DYE_FS], MACCORMACK_DYE];
 const specOf = ([spec, fs1], w) => [QUAD_VS, w === 1 ? fs1 : buildFaceShader(spec, w)];
+/** The kind of picture the ball is shown in: the bloom's scene, or the canvas. */
+export const shownFmt = (gl) => ({ internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE });
 const batchOf = (list, w) => list.map((source) => specOf(source, w));
 
-/** `parallelExt`: KHR_parallel_shader_compile, or null. `onCompiled`: told once the first batch of an async engine is made. */
-export function createSpherePrograms(gl, { formats, parallelExt, asyncCompile, onCompiled }) {
+/**
+ * `parallelExt`: KHR_parallel_shader_compile, or null. An async engine's first batch makes besides what its other parts ask for,
+ * `beside`: { spec, into }, `into` what each draws into; each program of it is drawn with once, on `vao`; and `onCompiled` is told
+ * then, with those besides; with null where the card would not have one that no ball can do without.
+ */
+export function createSpherePrograms(gl, { formats, parallelExt, asyncCompile, vao = null, beside = [], onCompiled }) {
   const simSets = { 1: null, 3: null, 6: null }, dyeSets = { 1: null, 3: null, 6: null };
   let display = null, ready = !asyncCompile, stopped = false, job = null;
 
@@ -79,19 +87,31 @@ export function createSpherePrograms(gl, { formats, parallelExt, asyncCompile, o
       if (bakeSimW !== simW) bakeSimAlone[bakeSimW].p = compiled[14];
     };
     if (asyncCompile) {
-      job = shaderCompile.compileBatchAsync(gl, specs, {
+      // (what each draws into, in the order of the batch: a picture for each face of its pass. The bake of the flow's folds is not
+      //  drawn with at a width that the card does not bake at: it would not complete such a target)
+      const { vecFmt, scalarFmt, foldSimFmt, foldDyeFmt } = formats, faces = (fmt, w) => Array(w).fill(fmt);
+      const flow = faces(vecFmt, simW), field = faces(scalarFmt, simW), ink = faces(vecFmt, dyeW), table = faces(foldSimFmt, bakeSimW);
+      const into = [
+        bakeSimW === simW ? table : null, flow, flow, field, flow, field, field, flow, flow, ink, ink, ink, shownFmt(gl), faces(foldDyeFmt, bakeDyeW),
+        ...(bakeSimW === simW ? [] : [table]), ...beside.map((one) => one.into),
+      ];
+      const all = [...specs, ...beside.map((one) => one.spec)];
+      job = shaderCompile.compileBatchAsync(gl, all, {
         label: 'Compiling sphere fluid shaders',
         priority: 3,
+        allowItemError: true,
         isCancelled: () => stopped,
+        firstDraws: (i, made) => (into[i] ? [{ weight: all[i][0].length + all[i][1].length, draw: () => drawFirst(gl, vao, made, { into: into[i] }) }] : []),
         onDone(compiled) {
           job = null;
           if (stopped) return;
-          take(compiled);
-          ready = true;
-          onCompiled();
+          ready = specs.every((_, i) => compiled[i]);
+          if (ready) take(compiled);
+          onCompiled(ready ? compiled.slice(specs.length) : null);
         },
         onError() {
           job = null;
+          if (!stopped) onCompiled(null);
         },
       });
     } else if (parallelExt) {
@@ -106,6 +126,7 @@ export function createSpherePrograms(gl, { formats, parallelExt, asyncCompile, o
 
   return {
     isReady: () => ready && !stopped,
+    isMaking: () => !!job,
     display: () => display,
     /** The programs for passes of w faces: of the flow, and of the ink. */
     sim: (w) => simSets[w] || putSimSet(w, compileProgramBatch(gl, batchOf(SIM, w))),

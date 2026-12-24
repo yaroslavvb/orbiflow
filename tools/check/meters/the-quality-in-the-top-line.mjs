@@ -1,26 +1,27 @@
 import { section, ok, waitFrames, open, rest } from '../harness.mjs';
 
 // ---- the quality in the top line (his note of Sat 5 Dec 2026, 08:56: "the top bar should also indicate which
-// quality level I'm running currently"). The page draws at one of three levels (governor.js: tiers 0, 1, 2), which
-// the meter explains in its tooltip along with who chose the level.
+// quality level I'm running currently"). The page draws at one of three levels (governor.js: tiers 0, 1, 2), and a small
+// card that stays late at one more (tier 3, Wed 23 Dec 2026), which the meter explains in its tooltip along with who
+// chose the level.
 section('the quality in the top line', async () => {
   const { ctx: qc, page: Q } = await open({ viewport: { width: 1280, height: 860 } }, 'k=3333', true, true);
   await rest(Q);
   const read = () => Q.evaluate(() => { const b = document.getElementById('fps-meter'); b.dispatchEvent(new Event('pointerenter')); return { face: window.orbiflow.sync.get().mark.face, q: window.orbiflow.state().quality, snap: window.orbiflow.perf.tier(), title: b.title }; });
   const noteOf = (r) => (/Quality:[^.]*\./.exec(r.title) || [''])[0];
   const compact = face => /^\S+ fps\*? · \d+ hitch(?:es)? · \d+ pops?(?: · [1-9]\d* ghosts?)?$/.test(face);
-  const qualityInNote = r => compact(r.face) && r.q === ['high', 'medium', 'low'][r.snap.tier]
-    && new RegExp(`Quality: ${r.q} \\(level ${r.snap.tier + 1} of 3; .+?\\)\\.`).test(r.title)
+  const qualityInNote = r => compact(r.face) && r.q === ['high', 'medium', 'low', 'lowest'][r.snap.tier]
+    && new RegExp(`Quality: ${r.q} \\(level ${r.snap.tier + 1} of ${Math.max(3, r.snap.tier + 1)}; .+?\\)\\.`).test(r.title)
     && !/the line says (HQ|MQ|LQ)/.test(r.title);
   const q0 = await read();
   ok(qualityInNote(q0), 'the tooltip names the current quality level and who chose it while the line keeps just the rate and counts', `("${q0.face}", "${noteOf(q0)}")`);
   const seen = [];
-  for (const tier of [1, 2, 0]) {
+  for (const tier of [1, 2, 3, 0]) {
     await Q.evaluate((t) => window.orbiflow.perf.tier(t), tier); await waitFrames(Q, 3);
     const r = await read();
     seen.push(`${tier}: ${r.q}${qualityInNote(r) && /held there by the address \(tier=\)/.test(r.title) ? '' : ' (wrong line or tooltip)'}`);
   }
-  ok(seen.join(', ') === '1: medium, 2: low, 0: high', 'the tooltip follows each manually selected tier and the line stays compact', seen.join(', '));
+  ok(seen.join(', ') === '1: medium, 2: low, 3: lowest, 0: high', 'the tooltip follows each manually selected tier and the line stays compact', seen.join(', '));
   await Q.evaluate(() => window.orbiflow.perf.tier('auto')); await waitFrames(Q, 3);
   const q1 = await read();
   ok(q1.snap.mode !== 'manual' && !/held there by the address/.test(q1.title) && qualityInNote(q1), 'given back to the page, the note no longer says the address holds it', `(${q1.snap.mode}: "${noteOf(q1)}")`);

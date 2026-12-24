@@ -326,5 +326,17 @@ export const FILES = [
   'pane/the-ball-on-lees-triangle-and-mercators-strip.mjs',
   'ui/three-yeses-the-front-the-scissors-and-plain.mjs',
   'ui/no-address-is-written-while-a-picture-moves.mjs',
+  'unfold/the-press-of-unfold-and-zip-waits-for-nothing.mjs',
+  'quality/a-small-card-that-stays-late-moves-a-smaller-picture.mjs',
+  'sphere3d/in-webkit-the-figure-takes-the-jets-as-bytes-a-picture-late.mjs',
+  'unfold/one-picture-of-the-sheet-is-one-drawing-of-it.mjs',
+  'fluid/a-stroke-across-the-band-keeps-its-blur.mjs',
+  'ui/a-letter-typed-does-not-wait-for-the-figure.mjs',
+  'ui/the-surface-is-made-ready-a-little-at-a-time.mjs',
+  'meters/a-report-is-made-right-after-a-picture.mjs',
+  'ui/a-print-chosen-on-the-surface-finds-its-program-built.mjs',
+  'pane/no-picture-makes-what-it-is-drawn-with.mjs',
+  'fluid/from-the-first-picture-of-the-jets-on-no-frame-waits-for-their-programs.mjs',
+  'ui/a-chip-writes-its-card-once-and-a-row-is-drawn-between-pictures.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

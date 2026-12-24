@@ -256,11 +256,12 @@ export function createSparkSystem(deps) {
 
   // ---- the programs and the targets
 
+  // (each with what it draws into: fluid-gl-warm.js. The row is kept in the numbers of the fold's tables)
   const getProgramSpecs = () => [
-    [QUAD_VS, SPARK_UPDATE_FS],
-    [SPARK_DRAW_VS, SPARK_DRAW_FS],
-    [QUAD_VS, SPARK_FADE_FS],
-    [QUAD_VS, SPARK_LIT_FS],
+    [QUAD_VS, SPARK_UPDATE_FS, { into: 'table' }],
+    [SPARK_DRAW_VS, SPARK_DRAW_FS, { into: 'points' }],
+    [QUAD_VS, SPARK_FADE_FS, { into: 'fade' }],
+    [QUAD_VS, SPARK_LIT_FS, { into: 'dye' }],
   ];
 
   function applyCompiledPrograms(list) {

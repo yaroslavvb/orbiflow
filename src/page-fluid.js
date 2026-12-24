@@ -45,6 +45,7 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     promote: (item) => parts.cuts.promote(item),
     onSetPrint: (kind) => parts.print.setPrint(kind),
     onPaneOff: () => parts.pane.paneOff(),
+    onArrive: () => parts.copies.clocksSync(),
     onUiSync: () => parts.play?.syncAnimPause?.(),
     request,
     perf,

@@ -12,7 +12,7 @@ import { section, errors, ok, waitFrames, settled, open, openPrints } from '../h
 section('his note of Tue 8 Dec 2026 ("when I uncheck the checkbox it uses a single scale, and when I zoom in, instead of adding more turbulence, I just get nice flowing lines") and of Thu 10 Dec ("replace multiscale checkbox (shoudl be fixed to off by default)"): the Jets are at one scale, with no box', async () => {
   const err0 = errors.length;
   const desk = { viewport: { width: 1280, height: 800 }, colorScheme: 'dark' };
-  const JETS = 'k=442&print=jets';
+  const JETS = 'k=442&print=jets&tier=0';                  // (the level is held: on a slow card the page would give the window up)
   const look = (pg) => pg.evaluate(() => {
     const s = window.orbiflow.state(), f = window.orbiflow.fluid(), menu = document.getElementById('print-menu');
     return { print: s.print, multi: s.jetsMultiscale, api: window.orbiflow.fluid.multiscale(), engine: f.multiscale, address: s.address, open: !!menu && !menu.hidden,
@@ -33,18 +33,22 @@ section('his note of Tue 8 Dec 2026 ("when I uncheck the checkbox it uses a sing
     `(a box on the page: ${a.box}; the page ${a.multi}, the fluid ${a.engine}; ${a.address})`);
   await D.keyboard.press('Escape'); await waitFrames(D, 2);
 
-  // -- zoomed in four times, a window follows the zoom in both modes; at one scale it draws fewer passes
-  await D.evaluate(async () => { for (let i = 1; i <= 6; i++) { window.orbiflow.setZoom(Math.exp((Math.log(4) * i) / 6)); await new Promise((r) => setTimeout(r, 140)); } });
-  await D.waitForFunction(() => window.orbiflow.fluid().zoomActive, null, { timeout: 8000 }).catch(() => null);
+  // -- zoomed in eight times, a window follows the zoom in both modes; at one scale it draws fewer passes
+  // (eight: once a zoom of four has come to rest the piece's own ink is as fine as a window's, but on a strong desk, and none is made)
+  // (its programs are made one a frame, each drawn with once before the window is shown, and at one scale those of eddies of
+  // its own are not made at all: after a change of the scales it comes anew, since Wed 23 Dec 2026)
+  const follows = async () => { await D.waitForFunction(() => window.orbiflow.fluid().zoomActive, null, { timeout: 30000 }).catch(() => null); await waitFrames(D, 3); };
+  await D.evaluate(async () => { for (let i = 1; i <= 6; i++) { window.orbiflow.setZoom(Math.exp((Math.log(8) * i) / 6)); await new Promise((r) => setTimeout(r, 140)); } });
+  await follows();
   await D.evaluate(() => window.orbiflow.jetsStep(60));
   const one = await look(D), pOne = await passes(D);
-  await D.evaluate(() => window.orbiflow.fluid.multiscale(true)); await waitFrames(D, 3);
+  await D.evaluate(() => window.orbiflow.fluid.multiscale(true)); await follows();
   await D.evaluate(() => window.orbiflow.jetsStep(60));
   const many = await look(D), pMany = await passes(D);
-  await D.evaluate(() => window.orbiflow.fluid.multiscale(false)); await waitFrames(D, 3);
+  await D.evaluate(() => window.orbiflow.fluid.multiscale(false)); await follows();
   const pOne2 = await passes(D);
-  ok(one.window && many.window && one.engine === false && many.engine === true && many.api === true && silent(many) && Math.abs(one.zoom - 4) < 0.01 && pOne > 0 && pMany >= pOne + 10 && Math.abs(pOne2 - pOne) < 1.5,
-    'zoomed in four times on 442 a window follows the zoom; told through the API to be multiscale (fn.fluid.multiscale(true)), the fluid draws at least ten passes a frame more, eddies of the window\'s own, and the address still says nothing of it; told to be at one scale again, it draws as few as before',
+  ok(one.window && many.window && one.engine === false && many.engine === true && many.api === true && silent(many) && Math.abs(one.zoom - 8) < 0.02 && pOne > 0 && pMany >= pOne + 10 && Math.abs(pOne2 - pOne) < 1.5,
+    'zoomed in eight times on 442 a window follows the zoom; told through the API to be multiscale (fn.fluid.multiscale(true)), the fluid draws at least ten passes a frame more, eddies of the window\'s own, and the address still says nothing of it; told to be at one scale again, it draws as few as before',
     `(zoom ${one.zoom}; a window in use: ${one.window} at one scale, ${many.window} multiscale; passes a frame: ${pOne.toFixed(1)} at one scale, ${pMany.toFixed(1)} multiscale, ${pOne2.toFixed(1)} at one scale again; ${many.address})`);
   const shot1 = await D.evaluate(() => { const s = window.orbiflow.shot(); let lit = 0; for (let i = 0; i < s.data.length; i += 16) if (s.data[i] + s.data[i + 1] + s.data[i + 2] > 60) lit++; return lit / (s.data.length / 16); });
   ok(shot1 > 0.5, 'and the picture at one scale is a picture: more than half of it is lit', `(${Math.round(100 * shot1)} in a hundred of it lit)`);

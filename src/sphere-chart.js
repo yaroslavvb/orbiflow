@@ -927,16 +927,19 @@ vec3 sheetAt(int chart, vec2 Z, sampler2D lut, int useLut) {
 
 const peirceLutCache = new WeakMap(), leeLutCache = new WeakMap();
 
-/** The table a sheet's shader reads: Peirce's or Lee's, as createPeirceLut gives it; null for a sheet that needs none. */
-export const createSheetLut = (gl, chartId, emptyVao = null) => (
-  chartId === PEIRCE_ID ? createPeirceLut(gl, emptyVao) : chartId === LEE_ID ? createPeirceLut(gl, emptyVao, leeLutCache, LEE_LUT_FS) : null
+/** The table a sheet's shader reads: Peirce's or Lee's, as createPeirceLut gives it; null for a sheet that needs none.
+ *  `made`: the program that draws it, where it was compiled ahead (LUT_SPECS). */
+export const createSheetLut = (gl, chartId, emptyVao = null, made = null) => (
+  chartId === PEIRCE_ID ? createPeirceLut(gl, emptyVao, peirceLutCache, PEIRCE_LUT_FS, made) : chartId === LEE_ID ? createPeirceLut(gl, emptyVao, leeLutCache, LEE_LUT_FS, made) : null
 );
+export const LUT_SPECS = { [PEIRCE_ID]: [PEIRCE_LUT_VS, PEIRCE_LUT_FS], [LEE_ID]: [PEIRCE_LUT_VS, LEE_LUT_FS] };
 
 /**
  * Bake and cache a 512x512 RGBA16F periodic GL_REPEAT lookup texture for inverse Peirce Quincuncial projection
  * once per WebGL2 context. Returns `{ tex, useLut: () => 0 | 1, dispose }` or `null` if float RT is unsupported.
+ * `made`: its program, where the caller has it; it is the table's from then on, to be deleted with it.
  */
-export function createPeirceLut(gl, emptyVao = null, lutCache = peirceLutCache, lutFs = PEIRCE_LUT_FS) {
+export function createPeirceLut(gl, emptyVao = null, lutCache = peirceLutCache, lutFs = PEIRCE_LUT_FS, made = null) {
   if (!gl) return null;
 
   const makeHandle = (entry) => {
@@ -958,17 +961,19 @@ export function createPeirceLut(gl, emptyVao = null, lutCache = peirceLutCache, 
     };
   };
 
+  /** (no table: and the program that was handed over for it goes) */
+  const none = () => { if (made) gl.deleteProgram(made); return null; };
   const cached = lutCache.get(gl);
-  if (cached) return makeHandle(cached);
+  if (cached) { none(); return makeHandle(cached); }
 
   const hasExtFn = typeof gl.getExtension === 'function';
   const extFloat = hasExtFn ? gl.getExtension('EXT_color_buffer_float') : true;
   const extHalf = hasExtFn ? gl.getExtension('EXT_color_buffer_half_float') : true;
   const extFloatLinear = hasExtFn ? gl.getExtension('OES_texture_float_linear') : true;
-  if (hasExtFn && !extFloat && !extHalf) return null;
+  if (hasExtFn && !extFloat && !extHalf) return none();
 
   const tex = gl.createTexture();
-  if (!tex) return null;
+  if (!tex) return none();
   if (typeof gl.activeTexture === 'function') gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, tex);
   const wrapRepeat = gl.REPEAT || 0x2901;
@@ -981,7 +986,7 @@ export function createPeirceLut(gl, emptyVao = null, lutCache = peirceLutCache, 
   if (!fbo) {
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.deleteTexture(tex);
-    return null;
+    return none();
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
 
@@ -1001,12 +1006,12 @@ export function createPeirceLut(gl, emptyVao = null, lutCache = peirceLutCache, 
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.deleteFramebuffer(fbo);
     gl.deleteTexture(tex);
-    return null;
+    return none();
   }
 
   let prog = null;
   try {
-    prog = linkProgram(gl, PEIRCE_LUT_VS, lutFs, 'peirce LUT');
+    prog = made || linkProgram(gl, PEIRCE_LUT_VS, lutFs, 'peirce LUT');
 
     gl.viewport(0, 0, PEIRCE_LUT_SIZE, PEIRCE_LUT_SIZE);
     gl.disable(gl.SCISSOR_TEST);

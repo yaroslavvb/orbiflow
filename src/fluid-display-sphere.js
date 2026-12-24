@@ -75,7 +75,6 @@ function syncSphereWindow(ctx, frame, F, parentGridS) {
       parentDyeTex: typeof sg.dyeTex === 'function' ? sg.dyeTex() : null,
       simTime, dt: ctx.lastStepDt, ...(isFade ? null : { suppress: sSuppress }), dyeOnly: ctx.dyeOnly,
     },
-    shut, activePlayOrPaint, activeMovingTouch,
   );
 }
 

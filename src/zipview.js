@@ -18,7 +18,7 @@ import { pictureDue } from './loop.js';
 import { enhanceRange } from './vendor/folding/timeline.js';
 import { holdOf, zipAt, thumbOf, phaseAt, partAt } from './ziprail.js';
 import { wheelSlide, railTrack } from './wheel-slide.js';
-import { fade, placeGuestMarks } from './guesthelp.js';
+import { PROGRAMS_WITHIN_MS, fade, inTurns, placeGuestMarks } from './guesthelp.js';
 import { createPatchHand } from './zipview-hand.js';
 import { pageShutter } from './api.js';
 import { defineFlag, flag } from './flags.js';
@@ -105,6 +105,10 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   const markEls = [];
   // (auto: the key's play is on, step after step; restTimer: the rest between two of its steps is running)
   let auto = false, restTimer = 0;
+  // (making: what the patch's first picture still waits for (comeUp), under the Surface's own figure; goesOn: the key's play then begins)
+  let making = null, goesOn = false;
+  /** A hand asks for the patch: what is still being made for it is waited for. Is there one? */
+  const up = () => { making?.now(); return open && !!all; };
   /** How long one picture takes to give way to the other in the box, ms. */
   const SWAP_MS = 180;
   const capturedPhases = new WeakMap();
@@ -331,7 +335,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
 
   /** The picture where it stands: a step on its way, or the tidy picture of what is zipped so far: the next pair is drawn bolder. Nothing is named: a pair is two edges of one colour. */
   function show(reframe) {
-    if (!stage || !all) return;
+    if (!stage || !all || making) return;
     if (part > 0) {
       const row = rowOf(pos), to = phaseAt(row, part);
       if (to) { picks = []; put(row[to.i], to.u, to.u, reframe); panel(); return; }
@@ -530,8 +534,8 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   const stops = () => !!flag('zip.through');
   /** Does one press play all that is left? Not where nothing moves: there a press is a step. */
   const through = () => stops() && !!stage && stage.R.ok && !stage.R.reducedMotion;
-  /** Is a play on: a step in motion, or the rest before the next of the key's? */
-  const playing = () => auto || !!busy;
+  /** Is a play on: a step in motion, the rest before the next of the key's, or one that begins when the patch comes? */
+  const playing = () => auto || !!busy || !!(making && goesOn);
   function stopAuto() { auto = false; if (restTimer) { clearTimeout(restTimer); restTimer = 0; } }
   const stepAfter = (ms) => { restTimer = setTimeout(() => { restTimer = 0; if (open && auto) step(1); else stopAuto(); }, ms); };
   /** A step of the key's play has landed: the next one after a moment, until none is left. rested: the step's own motion ended in a rest. */
@@ -542,6 +546,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   }
   /** The key: plays what is left; with a play on, stops it where it is; with all of it zipped, begins again from the pieces. */
   function toggle() {
+    if (making) { goesOn = !goesOn; panel(); return; }        // (pressed before the patch is there: it plays when it comes, and the key says so)
     if (!open || !all || !N()) return;
     if (!stops()) { go(1); return; }                          // (the flag off: one step a press, and a step on its way lands first)
     if (playing()) { pause(); return; }
@@ -559,7 +564,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   }
   /** The play stops where it is: a step on its way stays as far as it has come. */
   function pause() {
-    if (!open || !all) return;
+    if (!up()) return;
     stopAuto();
     if (busy) busy.halt();
     panel();
@@ -572,7 +577,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   const measure = () => { if (els.scrub) hold = holdOf(railTrack(els.scrub) / Math.max(1, N())); };
   /** The hand has come down: what plays stops where it is, and the thumb stands exactly there. */
   function grab() {
-    if (!open || !all || held) return;
+    if (!up() || held) return;
     stopSpin(false);
     cancelPreCapture();
     stopAuto();
@@ -599,7 +604,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     show(false);
   }
   function handMoved() {
-    if (!open || !all) return;
+    if (!up()) return;
     if (!held) grab();
     want = Number(els.range.value);
     rail();
@@ -618,7 +623,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
    * motion the same way lands first; one going the other way is turned round. The key's play is over.
    */
   function go(dir) {
-    if (!open || !all) return;
+    if (!up()) return;
     stopAuto();
     step(dir);
   }
@@ -637,6 +642,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   }
   /** Straight to x steps done (part of the next one too), with no motion. */
   function to(x) {
+    making?.now();
     if (!all) return;
     stopSpin(false);
     cancelPreCapture();
@@ -647,6 +653,8 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   }
 
   els.next.addEventListener('click', toggle);
+  // (a hand on the patch before the patch is there: it comes at once, and the hand has it. Heard here before the patch's own hand hears it)
+  for (const type of ['pointerdown', 'wheel', 'gesturestart']) els.root.addEventListener(type, (ev) => { if (ev.target === els.canvas) making?.now(); }, { capture: true, passive: true });
   // (the rail: dragged, pressed, or slid with two fingers over the strip, to any place on the way, and the picture
   //  with it; the arrows step with the motion, below)
   if (els.range) {
@@ -670,11 +678,11 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     else if (ev.key === 'ArrowLeft') go(-1);
     else if (ev.key === 'Home') to(0);
     else if (ev.key === 'End') to(N());
-    else if ((ev.key === 'ArrowUp' || ev.key === 'ArrowDown') && stage) {
+    else if ((ev.key === 'ArrowUp' || ev.key === 'ArrowDown') && up()) {
       stopSpin(false);
       hand.tip(ev.key === 'ArrowUp' ? 0.09 : -0.09);
     }
-    else if ((ev.key === '+' || ev.key === '=' || ev.key === '-' || ev.key === '_' || ev.key === '0') && stage) {
+    else if ((ev.key === '+' || ev.key === '=' || ev.key === '-' || ev.key === '_' || ev.key === '0') && up()) {
       stopSpin(false);
       zoomPatch(ev.key === '0' ? 0 : ev.key === '+' || ev.key === '=' ? 1.2 : 1 / 1.2, 'cut');
     }
@@ -683,14 +691,40 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     ev.preventDefault(); ev.stopPropagation();
   }, true);
 
+  /**
+   * The patch's first picture, a piece a frame (guesthelp.js, inTurns) while the Surface's own figure stands there: the stage
+   * with its renderer, whose programs the card makes all at once in its own time, and when they are made the patch, which the
+   * figure gives way to. was: another patch stands there; asked: when the press was.
+   */
+  function* comeUp(was, asked) {
+    ensureStage();
+    let now = yield;
+    while (!stage.R.ready(now)) now = (yield) || performance.now() - asked > PROGRAMS_WITHIN_MS;
+    making = null;
+    stopSpin(false);
+    hand.drop();
+    syncTheme();
+    stage.R.resize();
+    hand.firstView();
+    show(true);
+    schedulePreCapture();
+    // (the Surface's own figure gives way to the patch: not at a stroke. It stays where the card does not draw the patch)
+    const under = (stage.R.ok ? els.under || [] : []).filter(Boolean);
+    if (was) fade([{ els: under, from: 0, to: 0 }], 0);
+    else endFade = fade([{ els: [els.stageEl], from: 0, to: 1 }, { els: under, from: 1, to: 0 }], stage.R.reducedMotion ? 0 : SWAP_MS, () => { endFade = null; });
+    if (goesOn) toggle();
+  }
+
   const api = {
     /**
      * Open on a patch (zipword.js patchOf). name: the surface in words, said when nothing is left to zip;
-     * at: how many steps are already done (2.4: and the third has come so far); from: the element to give the
-     * keyboard back to on close. It opens standing still: the key plays it.
+     * at: how many steps are already done (2.4: and the third has come so far), and the patch is there at once; null: none, as
+     * a press opens it, and the patch comes when it is made; from: the element to give the keyboard back to on close. It opens
+     * standing still: the key plays it.
      */
-    open(p, { name: nm = '', at: from0 = 0, from = null } = {}) {
-      const was = open;
+    open(p, { name: nm = '', at: from0 = null, from = null } = {}) {
+      const was = open && !making;
+      making?.drop(); making = null; goesOn = false;
       stopAuto();
       if (busy) busy.halt();                                 // (a step of the patch before this one: it ends where it is)
       patch = p; name = nm; back = from;
@@ -708,33 +742,24 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       all = stepsOf(patch);
       pcs = piecesOf(patch); lay = pcs ? layoutOf(pcs, 1) : null; T = pcs ? pcs.steps.length : 0;
       rows = new Map(); shown = null; held = false; want = null; drawn = '';
-      place(from0);
+      place(from0 ?? 0);
       if (endFade) { endFade(); endFade = null; }
       els.root.hidden = false; open = true; closing = false;
       delete els.root.dataset.closing;
       if (els.host) els.host.dataset.guest = 'zip';
       if (els.bar) els.bar.dataset.guest = 'zip';          // (the scissors are put away while it is open, as under Unfold)
       if (els.key) els.key.setAttribute('aria-pressed', 'true');
-      ensureStage();
-      stopSpin(false);
-      hand.drop();
-      syncTheme();
-      stage.R.resize();
-      hand.firstView();
       if (els.range) els.range.max = String(Math.max(1, N()));
       measure();
       ticks();
-      show(true);
-      schedulePreCapture();
-      // (the Surface's own figure gives way to the patch: not at a stroke)
-      const under = (els.under || []).filter(Boolean);
-      if (was) fade([{ els: under, from: 0, to: 0 }], 0);
-      else endFade = fade([{ els: [els.stageEl], from: 0, to: 1 }, { els: under, from: 1, to: 0 }], stage.R.reducedMotion ? 0 : SWAP_MS, () => { endFade = null; });
+      making = inTurns(comeUp(was, performance.now()));
+      if (from0 !== null || stage?.R.ready()) making.now(); else panel();
       try { els.next.focus({ preventScroll: true }); } catch { /* an older browser: no matter */ }
     },
     /** Shut. focus: give the keyboard back to the key that opened it; now: with no fade (another view takes the box). */
     close({ focus = true, now = false } = {}) {
       if (!open) return;
+      if (making) { making.drop(); making = null; now = true; }   // (the Surface's figure has not gone yet)
       stopSpin(false);
       hand.drop();
       cancelPreCapture();
@@ -750,7 +775,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       if (els.key) els.key.setAttribute('aria-pressed', 'false');
       // (the Surface's figure comes back as the patch goes; the strip goes at once)
       if (endFade) { endFade(); endFade = null; }
-      const under = (els.under || []).filter(Boolean), shut = () => { endFade = null; closing = false; if (open) return; activeMarks = null; activeCones = null; placeMarks(); els.root.hidden = true; delete els.root.dataset.closing; if (els.stageEl) els.stageEl.style.opacity = ''; };
+      const under = (!stage || stage.R.ok ? els.under || [] : []).filter(Boolean), shut = () => { endFade = null; closing = false; if (open) return; activeMarks = null; activeCones = null; placeMarks(); els.root.hidden = true; delete els.root.dataset.closing; if (els.stageEl) els.stageEl.style.opacity = ''; };
       closing = true;
       els.root.dataset.closing = '1';
       endFade = fade([{ els: [els.stageEl], from: 1, to: 0 }, { els: under, from: 0, to: 1 }], now || !stage || stage.R.reducedMotion ? 0 : SWAP_MS, shut);
@@ -758,13 +783,17 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       if (focus && back && typeof back.focus === 'function') { try { back.focus({ preventScroll: true }); } catch { /* no matter */ } }
     },
     isOpen: () => open,
+    /** Is the patch there? (Not yet, while it is made: the Surface's own figure is still the picture.) */
+    shows: () => open && !making,
+    /** Is something under way: the patch that comes, a step, a play, a hand on the rail? */
+    busy: () => !!making || playing() || held,
     /** How many steps are done, and how far the next one has come, to a thousandth (the address says it). */
     pos: () => Math.round(1000 * at()) / 1000,
     go, to, settle, toggle, pause,
     /** The key's play, from where it stands (from the pieces, where all is zipped). Nothing where it is on already. */
     play() { if (!playing()) toggle(); },
     /** The eye as the view opens with it (the Surface's target key, while this view is up). */
-    resetView() { if (!open || !stage) return; stopSpin(true); hand.firstView(); stage.R.render(); watchView(); },
+    resetView() { if (!open || making || !stage) return; stopSpin(true); hand.firstView(); stage.R.render(); watchView(); },
     /** The page turned to night or to day. */
     theme() { syncTheme(); if (open && !busy) show(false); },
     getGpuMetrics() { return stage?.R.getGpuMetrics?.(); },
@@ -777,7 +806,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
      */
     state: () => ({ open, pos: at(), part, held, steps: N(), pre: T, phase: !all ? '' : pos < T ? 'pieces' : 'patch', pieces: pcs ? pcs.N + (pcs.middle ? 1 : 0) : 0, apart: pcs && pos < T ? pcs.parts.filter((p) => p.step >= pos).length : 0, pieceWords: pcs ? pcs.words.slice() : [], lie: pcs && lie && pos < T ? { j: lie.j.slice(), v: lie.v } : null, names: els.labels ? [...els.labels.children].filter((x) => x.style.display !== 'none').map((x) => x.textContent).filter(Boolean) : [],
       shapes: pcs && stage && lie && pos < T && !busy ? [...pcs.parts.map((p) => lay.placed(p.i, lie.v, lie.j[p.step])), ...(pcs.middle ? [lay.middle(lie.v)] : [])].map((pts) => pts.map((q) => { const s = stage.R.project([q[0], q[1], 0]); return [Math.round(s[0]), Math.round(s[1])]; })) : [],
-      busy: !!busy, auto, resting: !!restTimer, through: through(), next: els.next.dataset.state || '', plays, done: !!(all && all.done && pos >= N()), tooBig: !!(all && all.tooBig), word: patch ? patch.words[0] : '', order: patch ? patch.order.slice() : [], kinds: all ? all.steps.map((s) => s.info.kind) : [], motions: all ? all.steps.map((_, e) => (filmOf(e) ? 'unfold' : 'zip')) : [],
+      busy: !!(busy || making), auto, resting: !!restTimer, through: through(), next: els.next.dataset.state || '', plays, done: !!(all && all.done && pos >= N()), tooBig: !!(all && all.tooBig), word: patch ? patch.words[0] : '', order: patch ? patch.order.slice() : [], kinds: all ? all.steps.map((s) => s.info.kind) : [], motions: all ? all.steps.map((_, e) => (filmOf(e) ? 'unfold' : 'zip')) : [],
       // (the red line where the sheet on the stage passes through itself, as Unfold's state has it: read only when asked for)
       get cross() { return crossShown(stage && stage.scene ? stage.scene.lines() : []); }, counts: all ? all.counts : [], looks: all && pos >= T ? all.hist[pos - T].looks.map((l) => l.kind) : [], picks: picks.length, drawn: !!(stage && stage.R.ok), zoom: stage ? stage.R.getView().zoom : 1, cap: els.cap.textContent,
       count: els.count ? els.count.textContent : '', rail: els.range ? { max: Number(els.range.max), value: Number(els.range.value), text: els.range.getAttribute('aria-valuetext') || '' } : null,

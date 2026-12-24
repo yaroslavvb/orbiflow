@@ -162,9 +162,22 @@ export const waitFrames = (page, n = 2) => page.evaluate((k) => new Promise((r) 
 }), n);
 // (the ⓘ's card comes up from the foot in a quarter of a second: where it stands is read once it has come to rest)
 export const aboutRest = (page) => page.evaluate(() => { const d = document.getElementById('about'); return d ? Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))).then(() => true) : true; });
+/**
+ * The picture in front is the one asked for. The Surface, where it is in sight, has its figure, and the Jets, the Fluid or the
+ * Ripples have their picture. Since Wed 23 Dec 2026 the page does not wait for the programs that draw them (gl3.js, dressed;
+ * src/first-draw.js, src/fluid-loop.js, arrive): what stood there stands until they are made, a fifth of a second, and seconds
+ * where the card is software.
+ */
+export const pictured = async (page) => {
+  const made = () => !window.orbiflow.fluid().awaited && !window.orbiflow.state().figureWaits;
+  if (await page.evaluate(made)) return;
+  await page.waitForFunction(made, null, { timeout: 30000 }).catch(() => null);
+  await waitFrames(page, 2);
+};
 export const settled = async (page) => {
   await page.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 15000 });
   await waitFrames(page, 2);
+  await pictured(page);
 };
 /**
  * A page on an address. The chainmail is what an address with no print in it shows (his ask, Mon 30 Nov 2026); most of
@@ -242,6 +255,7 @@ export async function open(ctxOpts, hash = '', asIs = false, plain = false, bare
     await page.evaluate(() => window.orbiflow.setMarks(true));
   }
   await waitFrames(page, 2);
+  await pictured(page);
   return { ctx, page };
 }
 export const state = (page) => page.evaluate(() => window.orbiflow.state());
@@ -272,15 +286,18 @@ export const pickPrint = async (page, k) => {
   } else {
     await page.evaluate((k) => window.orbiflow.setPrint(k), k);
   }
+  await pictured(page);
 };
 /**
  * The pencil on the picture, in Fluid and in the Jets (his notes of Fri 4 Dec 2026, 20:17 and 22:37: "a single small
  * icon with a pencil, and when I select it, it lets me draw"). Lit, a drag paints ('draw'); not lit, it slides the
- * picture ('pan'). This presses it until a drag does `mode`.
+ * picture ('pan'). This presses it until a drag does `mode`. (Over the Clocks the fluid begins with the pencil: a stroke
+ * laid before its programs are made is seen once they are.)
  */
 export const inkTo = async (page, mode) => {
   if ((await page.evaluate(() => document.getElementById('stage2').dataset.fluidMode)) !== mode) await page.click('#draw-btn');
   await page.waitForFunction((m) => document.getElementById('stage2').dataset.fluidMode === m, mode);
+  await pictured(page);
 };
 /** The list's entry "Weave", pressed: the page is then in the Kagome weave where it can be drawn, else in the Weave. */
 export const pickWeave = async (page) => {
@@ -309,7 +326,7 @@ export const checkedPrint = (page) => page.evaluate(() => {
   return s ? s.value : null;
 });
 /** The main picture: 'pattern' or 'surface' (the tabs at its head; on a narrow screen only the main one is shown). */
-export const mainTab = async (page, tab) => { await page.evaluate((tab) => window.orbiflow.setMain(tab), tab); await waitFrames(page, 2); };
+export const mainTab = async (page, tab) => { await page.evaluate((tab) => window.orbiflow.setMain(tab), tab); await waitFrames(page, 2); await pictured(page); };
 /**
  * The scissors, pressed where they always stand: in the bar while the Surface tab is up (his ask, Fri 4 Dec 2026:
  * "the "cut" button should be hidden and only appear when the "Surface" tab is active"; since his note of 14:18 that
@@ -323,8 +340,8 @@ export const scissors = async (page, how = 'click') => {
   await page[how]('#dec');
   if (was !== 'surface') await mainTab(page, was);
 };
-// (at rest: nothing moves, and the names, which come up a little after the pattern stops, stand)
-export const rest = async (page) => { await page.waitForFunction(() => { const s = window.orbiflow.state(); return !s.moving && !s.settling; }, null, { timeout: 15000 }); await waitFrames(page, 2); };
+// (at rest: nothing moves, and the names, which come up a little after the pattern stops, stand; and the Jets have their picture)
+export const rest = async (page) => { await page.waitForFunction(() => { const s = window.orbiflow.state(); return !s.moving && !s.settling; }, null, { timeout: 15000 }); await waitFrames(page, 2); await pictured(page); };
 /** The address in the bar, once the page has written it: a quarter of a second after the picture came to rest (page-url.js). */
 export const addressBar = async (page) => {
   await page.waitForFunction(() => decodeURIComponent(location.hash.slice(1)) === window.orbiflow.state().address, null, { timeout: 5000 }).catch(() => {});

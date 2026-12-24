@@ -24,6 +24,7 @@ export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFlui
 
   /** The pane's canvases hold the picture of now, whole: its names where they belong, no motion in it, all its detail. */
   function drawAtRest(preScene, box, k) {
+    if (fluid.isAwaited?.()) return;                                            // (what stood before is the picture until the fluid that was put on has one: fluid-loop.js, arrive)
     if (paneBridge.on) { try { pane.draw(); } catch { /* as it stands */ } }
     if (!isFluidBare() && disc.namesPending()) { disc.settleNames(); page.pane.dirty2 = true; }
     if (resetLodGov()) page.pane.dirty2 = true;

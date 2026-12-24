@@ -29,6 +29,7 @@ section('his notes of Sun 13 Dec 2026 (n-1213-113603, n-1213-160748): 2222 Kagom
           location.hash = h;
           await window.__step.breathe();
           await window.__step.frames(24);
+          await window.__step.made();      // (its programs, which are made between the pictures)
           window.orbiflow.fidelity.reset();
           window.__made.take();
         }, hash);

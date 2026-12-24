@@ -20,6 +20,7 @@ section('his notes of Tue 8 Dec and Fri 11 Dec 2026 (n-1208-142309, n-1211-11242
       await page.evaluate(async () => {
         await window.__step.frames(80);
         await window.__step.breathe();
+        await window.__step.made();      // (what one press can bring, begun in these frames)
         window.__made.take();
       });
 
@@ -29,6 +30,7 @@ section('his notes of Tue 8 Dec and Fri 11 Dec 2026 (n-1208-142309, n-1211-11242
         await window.__step.frames(1);
         const f0 = window.__made.take();
         await window.__step.frames(47);
+        await window.__step.made();
         const rest = window.__made.take();
         return { f0, rest };
       });
@@ -79,6 +81,7 @@ section('his notes of Tue 8 Dec and Fri 11 Dec 2026 (n-1208-142309, n-1211-11242
           eval(c);
           await window.__step.breathe();
           await window.__step.frames(48);
+          await window.__step.made();
           window.__made.take();
         }, cmd);
         const t = await FRAMES.turnRead(page, cdp);

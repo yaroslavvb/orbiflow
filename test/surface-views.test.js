@@ -17,6 +17,7 @@ import { parseSignature } from '../src/signature.js';
 import fs from 'node:fs';
 import { makeModel } from '../src/model.js';
 import { createSurfaceViews } from '../src/page-surface-views.js';
+import { createSurfacePics } from '../src/surface-view-pics.js';
 
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const long = (line) => line.points.slice(1).reduce((s, p, i) => s + far(p, line.points[i]), line.closed ? far(line.points[0], line.points[line.points.length - 1]) : 0);
@@ -498,4 +499,15 @@ test('all listed and historical shapes produce finite non-degenerate meshes and 
   assert.equal(sv.now(), 'costa');
   assert.equal(sv.drawing().pose.model, 'costa');
   assert.equal(sv.addressId('pattern'), 'costa', 'non-figure selection stays addressable from pattern tab');
+});
+
+test('the little picture of the key is drawn in the page\'s own memory, so that reading it back does not wait for the card', (t) => {
+  const asked = [], g = new Proxy({}, { get: (_, k) => () => (k === 'createLinearGradient' ? { addColorStop() {} } : undefined), set: () => true });
+  const prevDoc = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: (type, how) => { asked.push(how); return g; }, toDataURL: () => 'data:,' }) };
+  t.after(() => { if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc; });
+  const face = { dataset: {}, style: {} };
+  createSurfacePics({ stage: {}, isDark: () => false, sigNow: () => null, surfaceKey: () => '' }).paint(face, 'double', 26);
+  assert.equal(face.style.backgroundImage, 'url("data:,")');
+  assert.deepEqual(asked, [{ willReadFrequently: true }]);
 });

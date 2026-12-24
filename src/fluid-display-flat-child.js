@@ -83,6 +83,7 @@ export function placeFlatWindow(ctx, frame, Vi, eMax) {
 // (what the lever reads, filled before each call)
 const euclidChildEnterS = {
   euclidChartId: PLANE_ID, CHILD_PPT_THRESHOLD, ringOffscreen: false, zoom: 1, currentDomain: null, wantSpan: 0, eMax: 0, parentGridE: null, lowTierE: false,
+  hasParallelCompile: false,
 };
 const euclidChildEnterOut = { canChildE: false, canStayChildE: false, wantChildE: false };
 
@@ -99,15 +100,23 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE) {
   const sEnterE = euclidChildEnterS;
   sEnterE.euclidChartId = euclidChartId; sEnterE.ringOffscreen = ringOffscreen; sEnterE.zoom = zoom; sEnterE.currentDomain = currentDomain;
   sEnterE.wantSpan = wantSpan; sEnterE.eMax = eMax; sEnterE.parentGridE = parentGridE; sEnterE.lowTierE = lowTierE;
+  // (the plan asks it to know whether a window can be made while the picture moves: without asyncCompile none is)
+  sEnterE.hasParallelCompile = ctx.hasParallelCompile || !ctx.asyncCompile;
   const { canChildE, canStayChildE, wantChildE } = plan.euclidChildEnter(ctx.dev, sEnterE, euclidChildEnterOut);
   const existingZoomGL = ctx.zoomGL;
   const zoomWasActive = !!(existingZoomGL && existingZoomGL.isActive());
+  // (a window that is still to be made is asked for where it would open. As a zoom comes to rest the piece's own ink is made finer,
+  //  and but on a strong desk the window's is no finer than that until the zoom is five or so. Where the card does not say when a
+  //  program is linked a window is made at rest alone, and is measured by that)
+  const toMake = wantChildE && ctx.asyncCompile ? existingZoomGL || ctx.ensureZoomGL() : null;
+  const inkRes = toMake && !ctx.hasParallelCompile ? Math.max(ctx.DYE_RES, ctx.wantAdaptiveDyeRes(currentDomain, frame.chart, zoom, frame.tierR)) : ctx.DYE_RES;
+  const asked = wantChildE && (!toMake || toMake.isReady() || toMake.wouldOpen(currentDomain, wantSpan, inkRes));
   let zoomChildOn = false;
   const eStep = stepChildLifecycle(
     ctx, frame, 'lastViewE', existingZoomGL, ctx.ensureZoomGL,
-    wantChildE || (!lowTierE && zoomWasActive && canStayChildE), true,
+    asked || (!lowTierE && zoomWasActive && canStayChildE), true,
     lowTierE, frame.tierR, activePlayOrPaintE, shut, zooming, activeMovingTouch || !!frame.movingTouch,
-    !!(existingZoomGL || canChildE), !shut || activePlayOrPaintE, true,
+    !!(existingZoomGL || canChildE),
   );
   if (eStep === 'deferred') {
     const zgCur = ctx.zoomGL;
@@ -125,7 +134,6 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE) {
       ctx, 'lastViewE', existingZoomGL, eStep, currentDomain,
       { camX, camY, wantSpan, zoom, forceFadeOut: false, ...(isFadeE ? null : { suppress: eSuppress }) },
       { camX, camY, wantSpan, zoom, parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.shownDye(), parentDyeRes: ctx.DYE_RES, simTime, dt: ctx.lastStepDt, ...(isFadeE ? null : { suppress: eSuppress }) },
-      shut, activePlayOrPaintE, activeMovingTouch,
     );
   }
 

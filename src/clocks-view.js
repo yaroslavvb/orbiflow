@@ -43,7 +43,7 @@ import { createClocksLayout } from './clocks-layout.js';
 import { createClocksPaint, kindsAt } from './clocks-paint.js';
 import { nearestScroll, nearestOnBall } from './clocks-nearest.js';
 import { createFrontExposure } from './clocks-exposure.js';
-import { drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.js';
+import { clockMesh, drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.js';
 import { isRingOrder } from './marks.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { createBallPainter } from './clocks-ball-gl.js';
@@ -68,7 +68,7 @@ import { flatSphereDisc } from './chart-kinds.js';
  */
 export function createClocksView(deps) {
   const canvas = deps.canvas;
-  const none = { setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, paintInto: () => false, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }), foldsMirrors: () => false };
+  const none = { setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, paintInto: () => false, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }), foldsMirrors: () => false, prepareAhead() {} };
   none.painter = ({ setOn }) => clocksPainter(none, { setOn });   // (a row of the pane's painters: clocksPainter, at the end of this file)
   if (!canvas || typeof canvas.getContext !== 'function') return none;
   const ctx = canvas.getContext('2d'), { paneSize, isDark, groundBehind, groundRgb, reqTick, cancelTick } = printStage(deps, canvas);
@@ -78,17 +78,19 @@ export function createClocksView(deps) {
   const figures = deps.pop && createFigureAudit(deps.layoutCheck);
   let rehearsing = false;
   let baked = 0, bakedNow = false;                       // (the time of the last picture the pane took through its shutter; 0: the canvas here has the picture)
+  const redrawn = () => { if (on && deps.redraw) deps.redraw(); };
   // (the sphere's shutter, which is the Clocks' own, and the picture it is given: clocks-shutter-gl.js)
-  const shutter = createClocksShutter(canvas);
+  const shutter = createClocksShutter(canvas, redrawn), asMesh = (cv = canvas) => cv.width * cv.height >= 1_000_000, meshOf = (cv) => (asMesh(cv) ? clockMesh : null);
   let own = false, ownSharp = false, ownMarks = false, srcCv = null, why = '', ownTaps = 0;  // (own: the picture is on the shutter's canvas; why: why the last frame was not put there)
   // (the shutter's last frame: its exposure's length in steps, its way in CSS px, and when it was drawn. The soft end
   // of the next frame's exposure reaches no further back than that way: exposure.js)
   let ownSteps = 1, shutTravelPx = 0, shutAt = -Infinity, shutSharpOk = false;
-  // (and the painter of a flat surface on Riemann's sphere and the projective disc, with a canvas and a shutter of its own: clocks-ball-gl.js)
-  const ball = createBallPainter(canvas);
+  // (and the painter of a flat surface on Riemann's sphere and the projective disc, with a canvas and a shutter of its own:
+  // clocks-ball-gl.js. Until it is made the scrolls are laid on the canvas here, as where the card has none)
+  const ball = createBallPainter(canvas, { scrolls: flatScrolls, ready: redrawn });
   // (and the one of a hyperbolic surface at every pixel: clocks-fold-gl.js. `folded`: the last frame was its, here or in the pane's
   // shutter, and no copy was walked to for it; `mirrorsHere`: the pane has left the mirrors' lines to it)
-  const redrawn = () => { if (on && deps.redraw) deps.redraw(); }, fold = createFoldStage(canvas, redrawn);
+  const fold = createFoldStage(canvas, redrawn);
   let folded = false, mirrorsHere = false;
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
   const fronts = createFrontExposure();
@@ -116,6 +118,11 @@ export function createClocksView(deps) {
       set = clocksOn(base, grp, tc); setFor = base; walk.forget(); layout.forget(); fronts.reset();
     }
     return set ? '' : 'no room';
+  }
+  /** The scrolls of the flat surface that is up, under this print or another, as they stand full: what the ball rehearses with. Or null. */
+  function flatScrolls() {
+    const m = deps.getModel(), base = deps.getBase();
+    return m && m.kind === 'E' && base && base.kind === 'E' && !isGeoStale(m) && !standOn(m, base) ? { set, kinds: kindsAt(set, true, 0) } : null;
   }
   /** What there is to draw: { m, disc, F (frames) } with `set` made for it; or null, and `last.problem` says why. */
   function scene({ W, H }) {
@@ -248,7 +255,7 @@ export function createClocksView(deps) {
   /** One frame of a flat surface on Riemann's sphere or the projective disc, on the ball's own canvas. true if it was drawn there. */
   function drawBall(size) {
     const m = deps.getModel(), disc = deps.getDisc();
-    if (!m || m.kind !== 'E' || !disc || (disc.euclidChart !== 'riemann' && disc.euclidChart !== 'proj') || typeof disc.euclidGeom !== 'function') return false;
+    if (!m || m.kind !== 'E' || !disc || (disc.euclidChart !== 'riemann' && disc.euclidChart !== 'proj') || typeof disc.euclidGeom !== 'function' || !ball.prepare()) return false;
     const t1 = nowMs(), dark = isDark(), bg = groundRgb(dark), at = bg && scene(size);
     if (!at) return false;
     const t = still ? CLOCK_PERIOD / 2 : time(), cls = kindsAt(set, still, t), tLay = nowMs();
@@ -336,6 +343,8 @@ export function createClocksView(deps) {
     // than a frame is shorter than the step. One reading for every shutter: exposureSpan, chain-gl-geom.js)
     const open = exposureSpan(motion);
     if (open > 0) fronts.moved(open, clock());
+    // (until it is made the sphere that turns is drawn as it stands: a tenth of a second of the same picture, sharp)
+    if (!shutter.prepare(meshOf())) { why = 'being made'; return false; }
     let travel = 0, axis = null, angle = 0, slide = null;
     if (plan.slides) {
       // (the sphere itself turning in Peirce's square: no shutter here for that)
@@ -357,8 +366,7 @@ export function createClocksView(deps) {
     // The globe has its own shutter. At phone sizes, resolving another
     // multisampled buffer cost more than the upload on the Pixel. The
     // iPads benefit from avoiding the full image transfer above 1 MP.
-    if (canvas.width * canvas.height >= 1_000_000 &&
-        shutter.blur({ ...opts, src: canvas, paintMesh, overlay })) return onShutter(opts.soft, overlay);
+    if (asMesh() && shutter.blur({ ...opts, src: canvas, paintMesh, overlay })) return onShutter(opts.soft, overlay);
     const pr = prepare(size);
     if (!pr || typeof document === 'undefined') return false;
     srcCv = sized(srcCv, canvas.width, canvas.height);
@@ -377,7 +385,7 @@ export function createClocksView(deps) {
     return true;
   }
   function sphereSharpGL() {
-    if (canvas.width * canvas.height < 1_000_000) return false;
+    if (!asMesh() || !shutter.prepare(clockMesh)) return false;
     const size = paneSize();
     clear(size, true); ball.hide(); fold.hide();
     if (!shutter.present({ W: size.W, H: size.H, src: canvas, paintMesh })) return false;
@@ -424,6 +432,8 @@ export function createClocksView(deps) {
       if (!on || baked || !chain.isReady() || disc.moving() || disc.holding() ||
           width !== source.width || height !== source.height || canvas.checkVisibility?.() === false) return;
       try {
+        // (a painter that is still being made tells the page when it is there: the pane draws anew then, and comes here again)
+        if (!(sphere ? shutter.prepare(meshOf()) : (folded ? foldPainter : clockMesh)(chain.peekGL?.(), redrawn))) return;
         if (step === 2) {
           rehearsed = { set, scene };
           if (sphere) shutter.rehearse(width, height, rehearse, disc.sphereChart === 'globe', size.W, size.H); else chain.prepareMeshTarget(width, height, rehearse);
@@ -433,9 +443,7 @@ export function createClocksView(deps) {
         if (sphere) {
           if (!shutter.warm(width, height, step > 0, !mesh && disc.sphereChart === 'globe', size.W, size.H) && !step) return;
         } else if (folded) {
-          // (its program in the pane's own context is made in the background: when it is there the pane draws anew, and comes here again)
           if (!step) chain.prepareMeshTarget(width, height, null);
-          else if (!foldPainter(chain.peekGL?.(), redrawn)) return;
         } else {
           const warmDots = last.dots >= CLOCK_DOT_BATCH;
           chain.prepareMeshTarget(width, height, step ? (gl, target, w, h) => warmClockMesh(gl, target, w, h, warmDots) : null);
@@ -508,6 +516,14 @@ export function createClocksView(deps) {
   return {
     setOn, paintMesh, isOn: () => on,
     foldsMirrors,
+    /** What one press can ask of this view on the surface that is up, made before it (page-copies.js). `laid`: its print is up, and the press can be a change of chart. */
+    prepareAhead(laid) {
+      const disc = deps.getDisc();
+      if (disc.kind === 'S') { shutter.prepare(meshOf(disc.canvas)); return; }   // (the canvas here has no size before its first picture)
+      clockMesh(disc.getChainGL?.()?.peekGL?.(), redrawn);
+      if (disc.kind === 'H') fold.prepare(disc);
+      else if (disc.euclidSubtype !== 'frieze' && (laid || disc.euclidChart !== 'plane')) ball.prepare();
+    },
     /** What the pane is about to draw (its scene): whether it has left the mirrors' lines to this view. */
     beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder; },
     /** The pane has drawn (`o`: what it was asked to draw): the scrolls for that same frame. */

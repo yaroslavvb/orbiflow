@@ -33,9 +33,14 @@ export const CHANGES_NOTHING = {
   'anticipatedTier: 1 -> 0 #2': 'the fallback of `ctx.hardTier || 1` stands under Math.max(1, …): a hint that is missing, 0 or NaN falls back to 0 or to 1, and Math.max gives 1 either way; a hint that is truthy is taken as it is by both',
 };
 
+// levelLevers has a fourth level since Wed 23 Dec 2026 (his ask of that day about the pictures lost: src/plan-late.js
+// says who is ever given it). The old lines knew three and gave 3 what they give 0; it is level 2 now, with a smaller
+// picture of the fluid. Levels 0 to 2 stay under the old lines, which are untouched.
+const levelLeversUpdated = (cell) => (cell.tier === 3 ? { ...legacy.levelLevers({ ...cell, tier: 2 }), 'fluid.drsScale': 0.62 } : legacy.levelLevers(cell));
+
 proveLevers(test, {
   plan,
-  legacy,
+  legacy: { ...legacy, levelLevers: levelLeversUpdated },
   planFile: new URL('../src/plan-governor.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-governor.mjs', import.meta.url),
   free: {
@@ -57,9 +62,10 @@ proveLevers(test, {
 // alike on a list of devices and told the same things, in a seeded walk of the calls the page makes: a sample of a
 // scripted skip meter under each of its three words (the reset of its counts too), a motion with and without a hard
 // hint, a print that is no fluid, a rest, a touch, a card that answers late, a level held and let go, a switch, the
-// flag. At every step the two answer alike: what the call returns (or how it throws), the level and the mode, every
-// patch of knobs and every call of onTierChange in order, and every seventh step the whole snapshot. Skipped, and
-// said, where git has no ENGINE_BASE (a scratch copy of the tree, PLAN_PROOF_NO_GIT).
+// flag; and his own devices once more, with most of their pictures lost. At every step the two answer alike: what the
+// call returns (or how it throws), the level and the mode, every patch of knobs and every call of onTierChange in
+// order, and every seventh step the whole snapshot. Skipped, and said, where git has no ENGINE_BASE (a scratch copy of
+// the tree, PLAN_PROOF_NO_GIT).
 
 /** The commit this lane began at: the governor before any lever left it. */
 const ENGINE_BASE = '7f98e7a';
@@ -119,6 +125,14 @@ const TWIN_DEVICES = [
   { id: 'phone, PowerVR D, base 12', opts: { renderer: TWIN_CARDS.powerVrD, isPhone: true, isTouch: true, baseIters: 12 } },
   { id: 'phone, PowerVR D that answers late', opts: { isPhone: true, isTouch: true }, late: TWIN_CARDS.powerVrD, lateAt: 2 },
   { id: 'phone, a level held in the address', opts: { renderer: TWIN_CARDS.maliMid, isPhone: true, isTouch: true, search: '?tier=2' } },
+  // His own (`his`): the laptop in Chrome and in Safari, the iPads, the two Pixels. A card that stays late is given something past its
+  // class since Wed 23 Dec 2026 (src/plan-late.js), and theirs never is: here their meter says that most of their pictures are lost
+  // and that the card takes long, and they get what the governor gave them before that day
+  { id: 'his laptop, Chrome', his: true, opts: { renderer: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)', isPhone: false, isTouch: false } },
+  { id: 'his laptop, Safari', his: true, opts: { renderer: TWIN_CARDS.appleGpu, isPhone: false, isTouch: false } },
+  { id: 'his iPads', his: true, opts: { renderer: TWIN_CARDS.appleGpu, isPhone: false, isTouch: true, highResTablet: true } },
+  { id: 'his Pixel 9', his: true, opts: { renderer: TWIN_CARDS.maliMid, isPhone: true, isTouch: true } },
+  { id: 'his Pixel 10', his: true, opts: { renderer: TWIN_CARDS.powerVrD, isPhone: true, isTouch: true } },
 ];
 
 /** A WebGL context that names a card, and nothing more: what the governor's probe asks of one. */
@@ -164,7 +178,7 @@ test('the engine\'s twin: src/governor.js answers as it did before the levers le
       let ready = false;
       const a = twinOf(before, device, clock, () => ready), b = twinOf(createGovernor, device, clock, () => ready);
       const stats = { frames: 0, shown: 0, skips: 0, inTimeSkips: 0, gpuShownSkips: 0, clockSkips: 0, by: pick(['shown', 'handover', 'clock']) };
-      let logged = 0;
+      let logged = 0, lost = 0;
       try {
         // (as made: the level the device starts at, and what it asked of the knobs to get there)
         assert.deepEqual(b.log, a.log, `${device.id}, as made: the knobs patched`);
@@ -193,7 +207,11 @@ test('the engine\'s twin: src/governor.js answers as it did before the levers le
             if (!calm && rnd() < 0.02) Object.assign(stats, { frames: 0, shown: 0, skips: 0, inTimeSkips: 0, gpuShownSkips: 0, clockSkips: 0 });
             const said = { ...stats }, isFluid = rnd() < 0.6;
             name = `sample ${said.by} ${isFluid ? 'fluid' : 'no fluid'}`;
-            call = (g) => g.sample(ts, said, { isFluid });
+            if (device.his) Object.assign(said, { lost: lost += Math.floor(rnd() * 60), cardMs: pick([0, 0, 9, 30, 90]) });
+            // (a level that the class locks was never looked at. Since Wed 23 Dec 2026 it is, where something lies past the class for a
+            // card that stays late, src/plan-late.js: so a locked governor is handed no meter here, except on his own devices, and
+            // test/governor.test.js has what it makes of one)
+            call = (g) => g.sample(ts, g.mode === 'locked' && !device.his ? null : said, { isFluid });
           } else if (r < 0.7) {
             const ctx = rnd() < 0.03 ? null : {
               workloadKey: pick(['a', 'b', 'c']), hardMotion: rnd() < 0.5, isFluid: pick([true, false, false, undefined]), playing: rnd() < 0.3,
@@ -214,7 +232,7 @@ test('the engine\'s twin: src/governor.js answers as it did before the levers le
             name = `setTier ${v}`;
             call = (g) => g.setTier(v);
           } else if (r < 0.92) {
-            const card = pick(Object.values(TWIN_CARDS));
+            const card = device.his ? device.opts.renderer : pick(Object.values(TWIN_CARDS));
             name = `reclassify ${card}`;
             call = (g) => g.reclassify(card);
           } else if (r < 0.95) {

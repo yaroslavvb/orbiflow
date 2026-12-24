@@ -2,7 +2,7 @@
 // has changed handed over before a frame, and the passes A to D that draw it (render3d.js, "How a frame is drawn").
 
 import { SURFACE_GHOST, MOTIF_FILL_3D } from '../folding/palette.js';
-import { compileProgramWithUniforms } from '../../gl-utils.js';
+import { createPassPrograms } from '../../fluid-pass-gl.js';
 import { FOV_Y } from './render3d-camera.js';
 import {
   SURF_VS, DEPTH_VS, DEPTH_FS, FULL_VS, EXPOSE_ADD_FS, EXPOSE_OUT_FS, SURF_FS, LINE_VS, LINE_FS, MARK_VS, MARK_FS,
@@ -13,30 +13,49 @@ import { warnOnce } from './render3d-messages.js';
 
 const MAX_ANISO = 16;              // a shape print's texture: anisotropic filtering up to this (where the GPU has it)
 
-function makeProgram(gl, vsSrc, fsSrc) {
-  try {
-    return compileProgramWithUniforms(gl, vsSrc, fsSrc, 'render3d');
-  } catch (err) {
-    if (gl.isContextLost && gl.isContextLost()) return { prog: null, u: {} };
-    throw err;
-  }
-}
-
 /** The scene's side of the card, for one pane (createRenderer's record). `fast`: never the passes for three sheets. */
 export function createPasses(pane, { fast }) {
   const { canvas, gl, style, surf, lineState, markState, M, stats, expo } = pane;
   let threeHold = 0;                       // > 0 while the passes for three overlapping sheets are switched on
+  let card = null;                         // what the card can do, and the programs it was given to make (begin)
 
-  /** Everything the renderer keeps on the card, made anew: at the start, and when a lost context comes back. */
-  function initGL() {
-    const surfP = makeProgram(gl, SURF_VS, SURF_FS), depthP = makeProgram(gl, DEPTH_VS, DEPTH_FS);
-    const lineP = makeProgram(gl, LINE_VS, LINE_FS), markP = makeProgram(gl, MARK_VS, MARK_FS);
-    const g = { surfP, depthP, lineP, markP };
-    // the shutter's two passes, and the one triangle they are drawn with (a context that cannot make them draws sharp)
-    g.triVao = gl.createVertexArray();
-    try { g.addP = makeProgram(gl, FULL_VS, EXPOSE_ADD_FS); g.outP = makeProgram(gl, FULL_VS, EXPOSE_OUT_FS); } catch (e) { g.addP = g.outP = null; warnOnce('render3d: the shutter cannot be made here, every frame is drawn sharp: ' + (e && e.message)); }
-    expo.arr = expo.depth = expo.layers = expo.sum = expo.sumFbo = null; expo.w = expo.h = 0; expo.ok = null; expo.warm = false;   // (a new context has none of the old one's)
+  /**
+   * The start, and a lost context come back: the card is asked what it can do, and then given all its programs to make at
+   * once. Nothing is asked of it while it makes them, for an answer waits for all that was begun before the question: made
+   * one after another they held the page still for 0.4 s of the press of Unfold (Wed 23 Dec 2026). ready() takes them up.
+   */
+  function begin() {
+    const an = gl.getExtension('EXT_texture_filter_anisotropic');
+    const anMax = an ? +gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 0;
+    const stencil = !fast && gl.getParameter(gl.STENCIL_BITS) >= 8, maxTex = +gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0;
     expo.float = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    pane.aniso = an && anMax > 1 ? [an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(MAX_ANISO, anMax)] : null;
+    const made = (list) => createPassPrograms(gl, list.map(([vs, fs]) => [vs, fs, { label: 'render3d' }]));
+    card = {
+      stencil, maxTex,
+      scene: made([[SURF_VS, SURF_FS], [DEPTH_VS, DEPTH_FS], [LINE_VS, LINE_FS], [MARK_VS, MARK_FS], ...(stencil ? [[FULL_VS, DEPTH_FS]] : [])]),
+      shutter: made([[FULL_VS, EXPOSE_ADD_FS], [FULL_VS, EXPOSE_OUT_FS]]),
+    };
+  }
+  /** Is there anything left to wait for before a frame can be drawn? The programs that are made are taken up here; `now`: the rest are waited for. */
+  function ready(now = false) {
+    if (pane.G || pane.lost) return true;
+    const { scene, shutter } = card;
+    if (!(scene.poll(now) || scene.failed()) || !(shutter.poll(now) || shutter.failed())) return false;
+    if (gl.isContextLost()) return true;                 // (its event is on its way, and all is begun again once it is back)
+    if (scene.failed()) { pane.lost = true; pane.ok = false; console.error(scene.why()); return true; }
+    if (shutter.failed()) warnOnce('render3d: the shutter cannot be made here, every frame is drawn sharp: ' + shutter.why()?.message);
+    initGL();
+    return true;
+  }
+  /** Everything else the renderer keeps on the card, once its programs are made. */
+  function initGL() {
+    const [surfP, depthP, lineP, markP, fullP] = card.scene.list();
+    const g = { surfP, depthP, lineP, markP, fullP, stencil: card.stencil, maxTex: card.maxTex };
+    // the shutter's two passes, and the one triangle they are drawn with (a context that cannot make them draws sharp)
+    [g.addP, g.outP] = card.shutter.list() || [null, null];
+    g.triVao = gl.createVertexArray();
+    expo.arr = expo.depth = expo.layers = expo.sum = expo.sumFbo = null; expo.w = expo.h = 0; expo.ok = null; expo.warm = false;   // (a new context has none of the old one's)
     // surface
     g.surfVao = gl.createVertexArray();
     g.posBuf = gl.createBuffer(); g.nrmBuf = gl.createBuffer(); g.tintBuf = gl.createBuffer(); g.uvBuf = gl.createBuffer(); g.fadeBuf = gl.createBuffer(); g.idxBuf = gl.createBuffer();
@@ -67,8 +86,7 @@ export function createPasses(pane, { fast }) {
     g.lines = quads([0, -1, 1, -1, 0, 1, 1, 1], LINE_STRIDE, [[1, 3], [2, 3], [3, 3], [4, 3], [5, 4], [6, 4], [7, 4]]);
     g.marks = quads([-1, -1, 1, -1, -1, 1, 1, 1], MARKER_STRIDE, [[1, 3], [2, 4], [3, 3]]);
     gl.bindVertexArray(null);
-    g.stencil = !fast && gl.getParameter(gl.STENCIL_BITS) >= 8;
-    if (g.stencil) { g.fullP = makeProgram(gl, FULL_VS, DEPTH_FS); g.fullVao = gl.createVertexArray(); }
+    if (g.stencil) g.fullVao = gl.createVertexArray();
     // The print's texture (mode 3), on unit 0. While there is none a 1 x 1 stand-in is bound, so the surface shader's
     // sampler always has a complete texture (the modes that never read it draw without a browser's warning).
     // patTex is the texture of the field patData (the array itself) of patSize texels a side: printTexture().
@@ -78,10 +96,6 @@ export function createPasses(pane, { fast }) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([255]));
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     g.patTex = null; g.patData = null; g.patSize = 0;
-    g.maxTex = +gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0;
-    const an = gl.getExtension('EXT_texture_filter_anisotropic');
-    const anMax = an ? +gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 0;
-    g.aniso = an && anMax > 1 ? [an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(MAX_ANISO, anMax)] : null;
     pane.G = g;
     // everything has to be uploaded again (the print's texture too: a new G has none)
     surf.topoDirty = surf.n > 0; surf.posDirty = surf.n > 0; surf.sortDirty = surf.n > 0; surf.order = '';
@@ -108,7 +122,7 @@ export function createPasses(pane, { fast }) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, tex.size, tex.size, 0, gl.RED, gl.UNSIGNED_BYTE, tex.data);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    if (G.aniso) gl.texParameterf(gl.TEXTURE_2D, G.aniso[0], G.aniso[1]);
+    if (pane.aniso) gl.texParameterf(gl.TEXTURE_2D, ...pane.aniso);
     gl.generateMipmap(gl.TEXTURE_2D);
     G.patTex = t; G.patData = tex.data; G.patSize = tex.size;
     stats.printUploads++;
@@ -347,5 +361,5 @@ export function createPasses(pane, { fast }) {
     gl.depthMask(true); gl.depthFunc(gl.LESS);
   }
 
-  return { initGL, toCard, opaqueSheet, drawScene };
+  return { begin, ready, toCard, opaqueSheet, drawScene };
 }

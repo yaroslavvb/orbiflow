@@ -1,5 +1,5 @@
 import { isStandardTriple } from './triple-domain.js';
-import { hypPillowDomain } from './hyp-pillow-domain.js';
+import { drawsHypPillow } from './hyp-pillow-domain.js';
 import { PAINTED, wearsPrint } from './skin-sheet.js';
 
 const PILLOW_KEYS = new Set(['2222', '333', '442', '632']);
@@ -21,7 +21,7 @@ export function printedShape(m) {
     if (a[0].c === a[1].c && b[1].c === b[2].c && a[2].c === b[0].c) return 'double';
   }
   if (isStandardTriple(m)) return 'triple';
-  if (hypPillowDomain(m)) return 'hyp-pillow';
+  if (drawsHypPillow(m)) return 'hyp-pillow';
   return wearsPrint(m);
 }
 

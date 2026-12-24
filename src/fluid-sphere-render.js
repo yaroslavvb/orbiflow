@@ -82,6 +82,16 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     return peirceLut;
   }
 
+  /** The side of the ink's faces that a frame wants, in the chart `Gs`, on a picture `wPx` wide, at the level `tier`. */
+  function wantDyeRes(Gs, wPx, tier) {
+    renderFacts.curLowTier = ball.lowTier;
+    renderFacts.tier = tier;
+    renderFacts.G = Array.isArray(ball.domain.group) ? ball.domain.group.length : 1;
+    renderFacts.Gs = Gs;
+    renderFacts.wPx = wPx;
+    return dyeFaceRes(dev, renderFacts);
+  }
+
   // One frame, written anew at each: what the caller asks (render), and what follows from it (openFrame).
   const f = {
     wPx: 0, hPx: 0, W: 0, H: 0, fitW: 0, cx: 0, cy: 0, Rpx: 0, chart: 'globe', zoom: 1, dark: false, jets: false, picToDom: null, before: null,
@@ -104,13 +114,8 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     f.tentT = Math.min(1, exposed > 0 ? exposed : (open > 1.25 ? 0.5 * open : open));
     const Gs = f.Gs = sphereChartGeom(f.chart, W, H, picToDom && picToDom.peircePan, f.zoom, f.fitW || W);
     ball.chart = Gs.chart || 'globe';
-    renderFacts.curLowTier = ball.lowTier;
-    renderFacts.tier = f.tier;
-    renderFacts.G = Array.isArray(ball.domain.group) ? ball.domain.group.length : 1;
-    renderFacts.Gs = Gs;
-    renderFacts.wPx = wPx;
-    const wantDyeRes = dyeFaceRes(dev, renderFacts);
-    if (wantDyeRes !== ball.dyeRes) setDyeRes(wantDyeRes);
+    const dyeRes = wantDyeRes(Gs, wPx, f.tier);
+    if (dyeRes !== ball.dyeRes) setDyeRes(dyeRes);
     f.lut = Gs.chartId === PEIRCE_ID ? ensurePeirceLut() : Gs.chartId === LEE_ID ? ensureLeeLut() : null;
     f.outFbo = targetFbo && targetFbo.fbo ? targetFbo.fbo : null;
     f.dpr = wPx / W;
@@ -372,7 +377,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   }
 
   return {
-    render,
+    render, wantDyeRes,
     lastBlurStats: () => lastBlurStats,
     /** The table of the sheet that the last frame showed, Peirce's or Lee's; null for a chart that reads none. (The shock filter
      *  reads the flow through it, after the picture: fluid-display-sphere.js.) */

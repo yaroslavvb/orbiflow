@@ -22,6 +22,8 @@ import { createEuclidDrawer } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
 import { ringTravelPx } from './chain-gl-geom.js';
 import { createDomainGLPass } from './domain-gl.js';
+import { shaderCompile } from './shader-compile.js';
+import { later } from './loop.js';
 import { isRingOrder, mirrorInk, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { attachPatternGestures } from './pattern-gestures.js';
@@ -99,8 +101,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   let prevDrawChart = '';
   let prevDrawModel = null;
   let prevDrawAt = 0;
-  const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady });
-  let domainGLPass = null;
+  const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady, onWanted: asyncCompile ? glSoon : null });
+  let domainGLPass = null, foldingAsked = false, glTask = null;
   let euclidUploadTex = null, euclidUploadGL = null, euclidUploadW = 0, euclidUploadH = 0;
   function uploadEuclidCanvas(gl, srcCanvas) {
     if (!gl || typeof gl.createTexture !== 'function' || !srcCanvas) return null;
@@ -133,14 +135,15 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   }
   let lastDrawFluidNoMarks = false;
   let marksOver = null;                                  // (what the group's marks were drawn by, where chain-gl's canvas has them alone, over a print's own canvas: foldingProjected. The page's meters do not take it for the picture, D.isGlActive)
+  let marksOnly = false;                                 // (whether that canvas has a turning ball's marks and nothing else, the print being on one of its own: rowSphere2D, D.marksOnly)
   /** The folding pass did not draw this frame: its last options and answer are forgotten (redrawGL and blurInfo read them). */
-  const forgetDomain = () => { drew.domainOpts = null; drew.domainInfo = null; marksOver = null; };
+  const forgetDomain = () => { drew.domainOpts = null; drew.domainInfo = null; marksOver = null; marksOnly = false; };
   /** ... or it did: they are kept, chain-gl's sharp anchor is dropped, and its canvas, which the pass draws on, is shown. */
   const keepDomain = (domOpts, domRes) => {
     drew.renderPath = ROWS.folding.path;
     drew.domainOpts = domOpts;
     drew.domainInfo = domRes;
-    marksOver = null;
+    marksOver = null; marksOnly = false;
     if (chainGL && chainGL.invalidateSharpAnchor) chainGL.invalidateSharpAnchor();
     if (chainGL && chainGL.setVisible) chainGL.setVisible(true);
   };
@@ -150,10 +153,20 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const countRoundCommas = (o) => { if (o.commas && o.commas.polys) { drew.commaStats.round = o.commas.polys.reduce((s, p) => s + (p ? p.length : 0), 0); drew.commaStats.plain = 0; } };
   const ensureDomainGLPass = () => {
     if (!domainGLPass && chainGL && chainGL.isReady()) {
-      domainGLPass = createDomainGLPass(chainGL.getGL(), chainGL.getEmptyVao(), chainGL, { asyncCompile, onReady: onShadersReady });
+      foldingAsked = true;
+      if (asyncCompile) glSoon(); else D.prepareGL();
     }
     return domainGLPass;
   };
+  /**
+   * The pane's WebGL2 context and its painters' programs are begun in a turn that draws no picture: the picture that asks
+   * for them first is painted on the canvas, as while they compile. Opened in its draw, the context held it 5 to 380 ms.
+   */
+  function glSoon() {
+    if (glTask) return;
+    glTask = shaderCompile.beginTask('Compiling pattern shaders', 1, { quiet: true });   // (from now on, for whoever waits for the programs)
+    later('pane-gl', () => { D.prepareGL(); glTask.finish(); glTask = null; });
+  }
   const canUseChainGL = (collar) => {
     if (!collar || !collar.length) return false;
     for (let i = 0; i < collar.length; i++) {
@@ -1001,7 +1014,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       });
       const sphereInfo = drewFluidSphereGL && chainGL.blurInfo ? chainGL.blurInfo() : null;
       if (drewFluidSphereGL && sphereInfo && sphereInfo.blurActive && sphereInfo.marksInTex !== false) {
-        countSphereGL(o, f);
+        countSphereGL(o, f); marksOnly = true;
         const { marksRefSc, useViewOnRef } = f;
         const zLimS = D.sphereChart === 'globe' ? 0 : (D.sphereChart === 'projdisc' ? -0.02 : (D.sphereChart === 'lambert' ? -0.995 : -1.1));
         const hasConesS = !!(marksRefSc && marksRefSc.cones && marksRefSc.cones.some((c) => {
@@ -1736,8 +1749,22 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     });
     return !!domainGLPass.warm(domOpts);
   };
+  /** The context and the programs, now, where they are still to be begun (glSoon). The ball has no folding pass. */
+  D.prepareGL = () => {
+    if (!chainGL || !chainGL.open(D.kind === 'S') || domainGLPass || !(foldingAsked || D.kind !== 'S')) return;
+    domainGLPass = createDomainGLPass(chainGL.getGL(), chainGL.getEmptyVao(), chainGL, { asyncCompile, onReady: onShadersReady });
+  };
+  /** What one press or the first move of a hand can ask of this surface's painters, and is not made with the others. */
+  D.prepareAhead = () => {
+    if (!chainGL) return;
+    D.prepareGL();
+    if (D.kind === 'S') chainGL.prepareBallChart(D.sphereChart);
+    if (D.kind === 'H') chainGL.prepareFields();
+    if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
+  };
   D.prepareGLTargets = () => {
     if (lastDrawFluidNoMarks || !chainGL || !chainGL.prepare2DTargets) return false;
+    D.prepareGL();
     ensureSize();
     const [wPx, hPx] = syncChainGLSize();
     // (the textures a picture painted on a canvas goes up by are of the canvases' own sizes, as ensureSize makes them.
@@ -1746,7 +1773,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     prepPools(wPx, hPx);
     if (chainGL.warmPixelProbe) chainGL.warmPixelProbe();
     if (chainGL.warmSpherePass) {
-      chainGL.warmSpherePass({ W, H, dpr, cx, cy, Rpx, isPhone: phoneForGlobeDraw(), onBall: D.kind === 'S' });
+      // (a ball is up, or the next one comes up on a flat chart)
+      chainGL.warmSpherePass({ W, H, dpr, cx, cy, Rpx, isPhone: phoneForGlobeDraw(), onBall: D.kind === 'S' || D.sphereChart !== 'globe' });
     }
     if (lastRingRest && chainGL.captureRingAnchor && (!chainGL.hasRingAnchor || !chainGL.hasRingAnchor(lastRingRest.key))) {
       chainGL.captureRingAnchor(canvas, lastRingRest.key, lastRingRest.tx, 1.0);
@@ -1783,6 +1811,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** Whether the group's marks stand on the WebGL canvas, over a print that has a canvas of its own: they are drawn again before that canvas is read, as a picture on it is. */
   D.marksOver = () => !!marksOver;
+  /** Whether that canvas shows a turning ball's marks on black: a meter's look at it is none at the print. */
+  D.marksOnly = () => marksOnly;
   D.chainGL = () => !!((chainGL && chainGL.isActive()) || (drew.domainInfo && drew.domainInfo.rendered));
   D.hasChainGL = () => !!(chainGL && chainGL.isReady());
   D.canReprojectGL = () => !!(drew.usedRimOnly && chainGL && chainGL.hasSharpAnchor && chainGL.hasSharpAnchor());

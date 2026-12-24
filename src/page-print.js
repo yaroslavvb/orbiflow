@@ -4,22 +4,26 @@
 //                                                Clocks, a radial view that does not draw it). 'plane': the shape bare
 //   syncTorus(force)                             the Shape of the Surface wears the print: painted on it ('paint'), the
 //                                                pattern's own stage above it ('tiled'), or bare ('plane')
+//   takeUp()                                     the same for a surface just opened, whose figure is still to be made ('coming')
 //   setMarks(on, quiet)                          the marks of the group are shown, or hidden
 
-import { request } from './loop.js';
+import { later, request } from './loop.js';
 import { PRINTS, SURFACE_PRINT, takesTc } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
 import { printedShape } from './printed-shapes.js';
+import { makeUnfold } from './printed-unfold.js';
 
 export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, workEl, slotMain, slotSmall } }) {
   const { disc, fluid } = parts;
   const print = page.print;
   const { isKind, paintingTorus, activeChart, radialRefused, fluidy, marksOn } = ask;
 
+  /** Is the drawing in front the one that wears the print? */
+  const wears = () => page.layout.mainTab === 'surface' && parts.surfaceViews.front() === printedShape(page.view.m);
   // Shape borrows the existing Pattern renderer while the flat stage is away.
   // Plain ('plane' in URL/state) is a coating choice. It never replaces a print or its saved assignment.
   function syncTorus(force = false, allowDefault = true) {
-    const available = page.layout.mainTab === 'surface' && parts.surfaceViews.front() === printedShape(page.view.m);
+    const available = wears();
     if (allowDefault && available && !print.unpainted && !page.choice.printExplicit && !page.layout.decomposing && printedShape(page.view.m) && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
       setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
     }
@@ -46,6 +50,25 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     parts.layout.invalidateLayouts();
     parts.printMenu.syncPrintUI();
     parts.layout.redrawAll();
+  }
+  /**
+   * A figure is the longest work of a surface that is opened (that of oooo a third of a second on his phone, after those of o, oo and ooo on the way to it).
+   * So it is made in steps, between which the page answers: a letter stands in the field at once, and the next one drops what was being made for it. Until it
+   * is made ('coming') the Surface goes on with the surface before, in that one's own print (page-draw3.js, renderSurface). Whoever needs the figure sooner has
+   * it made by syncTorus. At once as well: with nothing to make, bare, with the scissors on (the pattern is in sight beside it), and from Unfold, which is about
+   * to close.
+   */
+  function takeUp() {
+    const steps = wears() && !print.unpainted && !page.layout.decomposing && !parts.guests.unfNow() && makeUnfold(page.view.m);
+    if (!steps || steps.next().done) { syncTorus(true); return; }
+    print.torusMode = 'coming';
+    later('figure', () => {
+      if (print.torusMode !== 'coming') return false;
+      if (!steps.next().done) return true;
+      parts.meters.fidelity.suppress(450);                                      // (as at the opening: another picture is no pop)
+      syncTorus(true);
+      return false;
+    });
   }
   function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) {
     if (kind === 'plane' || kind === 'plain') {
@@ -87,5 +110,5 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (!quiet) { parts.meters.getSkipLog()?.recordEvent('marks', { to: on ? 'on' : 'off' }); parts.url.address(); }
   }
 
-  return { syncTorus, setPrint, setMarks };
+  return { syncTorus, takeUp, setPrint, setMarks };
 }

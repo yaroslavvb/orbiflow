@@ -198,14 +198,18 @@ export function buildUnfoldBook(key, opts = {}) {
   return W ? buildBookScene(W, key, opts) : null;
 }
 
-function buildBookScene(W, key, { bakePrint = true, chart = 'disc', fine = 1 } = {}) {
+function buildBookScene(W, key, { bare = false, chart = 'disc', fine = 1 } = {}) {
   const hypChart = chart === 'klein' ? 'klein' : 'disc';
   const xyOf = (x, y) => { if (hypChart !== 'klein') return [x, y]; const k = 2 / (1 + x * x + y * y); return [x * k, y * k]; };
   const { D, O, cell } = W, k = cell.k;
   // (fine: how much finer than for Unfold, whose sheet is made anew at every step. The rows are the ones along a handle's tube)
   const mesh = foldMesh(W, Math.round(ringsFor(k) * Math.sqrt(fine)), Math.round(RINGS.rows * fine)), n = mesh.n;
+  // (a point of the second leaf is its twin on the first, mirrored)
   const recs = new Array(n);
-  for (let v = 0; v < n; v++) recs[v] = recOf(W, [mesh.U[3 * v], mesh.U[3 * v + 1], mesh.U[3 * v + 2]], mesh.piece[v]);
+  mesh.twin.forEach((w, v) => {
+    const r = recs[v] = recOf(W, [mesh.U[3 * v], mesh.U[3 * v + 1], mesh.U[3 * v + 2]], 0);
+    if (w !== v) recs[w] = { ...r, x0: -r.x0, Z: -r.Z, dz: r.c < 0 ? 0 : -r.Z, piece: 1 };
+  });
   const seamOf = new Map();
   const edges = mesh.boundary.map((b) => {
     const m = b.piece.length, rs = new Array(m), open = b.kind === 'open', mirror = b.kind === 'mirror', seam = mirror || open ? -1 : b.hue;
@@ -233,7 +237,7 @@ function buildBookScene(W, key, { bakePrint = true, chart = 'disc', fine = 1 } =
   let corner = W.parts.cones.length;
   W.sides.forEach((s, i) => { if (s.cornerOrder) mark(i, s.cornerOrder, corner++, true); });
   let print = null;
-  if (bakePrint) {
+  if (!bare) {
     try { print = bakePrintOf(W, bakeDiscSize(D), mesh.fade ? mesh.uv : null); } catch { print = null; }
   }
   const c = W.crosses.length;
@@ -268,7 +272,7 @@ function buildBookScene(W, key, { bakePrint = true, chart = 'disc', fine = 1 } =
       meshOf: (density) => tileMesh(W, Math.max(1, Math.round(density)), Math.max(4, 2 * Math.round(density))),
     },
   };
-  return initHypScene(scene, mapUnfoldHandle);
+  return bare ? scene : initHypScene(scene, mapUnfoldHandle);
 }
 
 function doubleLines(W, state, axes) {

@@ -14,7 +14,8 @@
 //
 //   crossKeyOf(model)             the name of the sheet of such a surface, or null for every other surface
 //   crossSheet(model, tools)      the sheet, as skin-sheet.js keeps it for a surface, or null
-//   crossPlaces(model, sheet, …)  where its points lie in the pattern: { mesh, places, from }, or null
+//   crossPlaces(model, sheet, …)  where its points lie in the pattern: { mesh, P, from }, or null
+// (Both are made in steps: in-steps.js)
 
 import { build } from './figure-layout.js';
 import { pose } from './figure.js';
@@ -42,6 +43,9 @@ const GONE = 1e-3;
 
 /** Two neighbours that stand closer than this on the figure, as a share of its size (a tenth of a dot on a screen), are one point; but not where they lie farther apart in the pattern than that, as they do round a needle. */
 const SPOT = 1e-4, SAME = 0.05;
+
+/** So many points are laid in the pattern before the page may have a picture. */
+const AT_ONCE = 6000;
 
 const plainSig = (sig) => ({ ...sig, mirrors: sig.mirrors.map(() => []) });
 
@@ -87,7 +91,7 @@ function bodyOf({ st, geo }) {
  * The sheet of the surface on the page's own figure of it at home, as skin-sheet.js has the others: { cross: true, scene, home, pose, pos, centre, radius, rails, seams, ends, featOf }. laid(scene, pose, feats) lays Unfold's
  * sheet on a figure: { pos, featOf, seams, rails }, or null; joined(lines): lines end to end, as few as they make.
  */
-export function crossSheet(model, { laid, joined }) {
+export function* crossSheet(model, { laid, joined }) {
   const m = makeModel(sigOf(model)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, P = pose(build(view), view);
   const sheet = { cross: true, home: m, pose: P, centre: P.centre, radius: P.radius };
   if (isBand(m)) {
@@ -96,8 +100,12 @@ export function crossSheet(model, { laid, joined }) {
   }
   // (to the fold a crown is a plain mirror at the end of its neck)
   const bare = { ...P, pieces: P.pieces.map((p) => ({ ...p, ends: (p.ends || []).map((e) => (e.kind === 'crown' ? { ...e, kind: 'mirror' } : e)) })) };
-  const scene = foldOf(hypUnfoldKey(plainSig(sigOf(m)))), on = scene && laid(scene, bare, featuresOf(m));
+  yield;
+  const scene = foldOf(hypUnfoldKey(plainSig(sigOf(m))));
+  yield;
+  const on = scene && (yield* laid(scene, bare, featuresOf(m)));
   if (!on) return null;
+  yield;
   const crowns = P.pieces.flatMap((p) => (p.ends || []).filter((e) => e.kind === 'crown').map((e) => ({ c: e.c, shape: cupOn(p, e) })));
   const atFoot = (q) => crowns.some(({ shape }) => { const f = shape.at(0, shape.angle(q)); return Math.hypot(f[0] - q[0], f[1] - q[1], f[2] - q[2]) < 1e-3; });
   return { ...sheet, scene, ...on, crowns, rails: [...on.rails.filter((r) => !r.points.every(atFoot)), ...crowns.flatMap(({ shape }) => joined(rimLines(shape)))], ends: openEndsOf(P) };
@@ -118,8 +126,8 @@ function rimOf(tri, n, leafOf) {
  * the other way along: what stands s from its one end there, stands s from the other end here. feet: by the cell's side, each mirror's two edges, from the corner before it to the one after.
  */
 function sewnOf({ U, piece, pos, tri }, scene) {
-  const { cell } = scene.hyp.handle.W, { sides, normals: N } = cell, k = sides.length, n = U.length, hinge = cell.hinge;
-  const off = (i, s) => Math.abs(mdot(U[i], N[s])) / U[i][2];
+  const { cell } = scene.hyp.handle.W, { sides, normals: N } = cell, k = sides.length, n = piece.length, hinge = cell.hinge, uAt = (i) => U.subarray(3 * i, 3 * i + 3);
+  const off = (i, s) => Math.abs(mdot(uAt(i), N[s])) / U[3 * i + 2];
   /** Which leaf a triangle is on: a point of the hinge is listed with one of the two, and the corner farthest from it tells. */
   const leafOf = (a, b, c) => piece[[a, b, c].reduce((x, y) => (off(y, hinge) > off(x, hinge) ? y : x))];
   /** The side of the cell that the edge from a to b lies on, −1: none. (The points of Unfold's mesh are told to some seven digits.) */
@@ -151,7 +159,7 @@ function sewnOf({ U, piece, pos, tri }, scene) {
   const onLine = (x, y) => Math.abs(x - y), spot = (i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], inSpace = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), none = { edges: [] };
   for (const g of groups.values()) {
     const { s, leaf, type } = g;
-    const far = along(s), at = (i) => far(U[i]);
+    const far = along(s), at = (i) => far(uAt(i));
     if (type === 'mirror') {
       const points = [...new Set(g.edges.flatMap((e) => [e.a, e.b]))], way = far(end((s + k - 1) % k, s)) < far(end(s, (s + 1) % k)) ? 1 : -1;
       mirrors.push({ s, points });
@@ -224,37 +232,43 @@ function halvesOf(neck, ring, feet, P) {
   });
 }
 
-/** What the sheet of a band is made of: { pos, tri, n, relaxer, place(m, P) }, place writing where its points lie in the pattern of the surface m. */
-function bandMesh({ shape }, m) {
+/** What the sheet of a band is made of: { pos, tri, n, relaxer, place(m, P) }, place writing where its points lie in the pattern of the surface m, in steps too: a slider asks for no more than that. */
+function* bandMesh({ shape }, m) {
   const ring = ringOn(shape), chart = crownChart(m, 0), fit = chart && (ring.fit(chart, 0, 1) || ring.fit(chart, 0, -1));
   if (!fit) return null;
-  const pos = Float32Array.from(ring.pos), tri = Uint16Array.from(ring.tri), relaxer = createRelaxer({ pos, tri, sewn: ring.sewn, mirrors: ring.sides.map((s) => s.points), still: ring.still });
+  yield;
+  const pos = Float32Array.from(ring.pos), tri = Uint16Array.from(ring.tri), relaxer = yield* createRelaxer({ pos, tri, sewn: ring.sewn, mirrors: ring.sides.map((s) => s.points), still: ring.still });
   // (its frame is the crown's neck, which is the line along its middle)
-  return { pos, tri, relaxer, n: ring.points.length, piece: ring.points.map((p) => p.h), place(m, P) { const c = crownChart(m, 0); ring.places(c, fit, mul(inv(m.st.view), mul(m.geo.M[c.y], c.N)), null, P, 0); return true; } };
+  return { pos, tri, relaxer, n: ring.points.length, piece: ring.points.map((p) => p.h), * place(m, P) { const c = crownChart(m, 0); ring.places(c, fit, mul(inv(m.st.view), mul(m.geo.M[c.y], c.N)), null, P, 0); return true; } };
 }
 
 /** The same for all others: the body's sheet, cut finer for its map, and a ring on it for each crown. The first of the ways its ends can go on the cell's in which the crowns' corners go on the figure's as well. */
-function bodyMesh(sheet, m) {
+function* bodyMesh(sheet, m) {
   const parts = bodyOf(m), F = frontOf(parts.body), C = F && cellOf(sheet.scene);
   if (!C || F.ends.length !== C.ends.length) return null;
   const prefer = (a, b) => { const f = b.cls === undefined ? null : sheet.featOf(b.cls); return f && a.f !== undefined && f.f === a.f ? 1 : 0; }, first = skinMap(parts.body, sheet.scene, prefer);
   if (!first) return null;
   for (const as of [first.fit, ...waysOf(F.ends, C.ends)]) {
-    const map = as === first.fit ? first : skinMap(parts.body, sheet.scene, prefer, as), got = map && ringed(sheet, m, parts, map, as);
+    const map = as === first.fit ? first : skinMap(parts.body, sheet.scene, prefer, as), got = map && (yield* ringed(sheet, m, parts, map, as));
     if (got) return got;
   }
   return null;
 }
-function ringed(sheet, m, parts, map, as) {
+function* ringed(sheet, m, parts, map, as) {
   const { scene } = sheet, cutting = createSheet(scene, sheet.pos, bodiesOf(sheet.pose));
+  yield;
   cutting.raise(UNDER * sheet.radius);
-  cutting.refine((u, leaf) => map.place(u, leaf), dist, LONGEST);
-  const cut = cutting.done(), { sewn, mirrors, still, feet } = sewnOf(cut, scene), necks = necksOf(m, parts, map), body = cut.U.length, P = new Float64Array(3 * body);
-  const lay = (parts, map, P) => cut.U.forEach((u, i) => P.set(apply(parts.from, map.place(u, cut.piece[i])), 3 * i));
-  lay(parts, map, P);
+  yield;
+  cutting.refine(map.place, LONGEST);
+  yield;
+  const cut = cutting.done(), { sewn, mirrors, still, feet } = sewnOf(cut, scene), necks = necksOf(m, parts, map), body = cut.piece.length, P = new Float64Array(3 * body);
+  const u = [0, 0, 0], p = [0, 0, 0], lay = function* (parts, map, P) { for (let i = 0; i < body; i++) { if (i && !(i % AT_ONCE)) yield; for (let k = 0; k < 3; k++) u[k] = cut.U[3 * i + k]; P.set(apply(parts.from, map.place(u, cut.piece[i], p)), 3 * i); } };
+  yield;
+  yield* lay(parts, map, P);
+  yield;
   // (what has faded at the tip of a cusp's needle stays: the rows that go on there are all in one place on the figure)
   for (let i = 0; i < body; i++) if (leftAt(sheet.ends, [cut.pos[3 * i], cut.pos[3 * i + 1], cut.pos[3 * i + 2]]) < GONE) still.add(i);
-  const pos = [cut.pos], tri = Array.from(cut.tri), piece = cut.piece.slice(), rims = mirrors.filter(({ s }) => !necks.some((x) => x.s === s)).map(({ points }) => points), rings = [];
+  const pos = [cut.pos], tri = Array.from(cut.tri), piece = Array.from(cut.piece), rims = mirrors.filter(({ s }) => !necks.some((x) => x.s === s)).map(({ points }) => points), rings = [];
   let n = body;
   for (const neck of necks) {
     const { shape } = sheet.crowns.find(({ c }) => c === m.st.crowns[neck.k].neck) || sheet.crowns[neck.k], foot = feet.get(neck.s), base = n, on = (v) => (v < 0 ? -1 - v : base + v);
@@ -270,15 +284,20 @@ function ringed(sheet, m, parts, map, as) {
     pos.push(ring.pos); piece.push(...ring.points.map((p) => p.h));
     rings.push({ ring, k: neck.k, s: neck.s, fit, base });
     n += ring.points.length;
+    yield;
   }
   const all = new Float32Array(3 * n); { let o = 0; for (const x of pos) { all.set(x, o); o += x.length; } }
-  const T = n > 65535 ? Uint32Array.from(tri) : Uint16Array.from(tri), relaxer = createRelaxer({ pos: all, tri: T, sewn, mirrors: rims, still, one: spotsOf(all, tri, still, sheet.radius, P) });
+  const T = n > 65535 ? Uint32Array.from(tri) : Uint16Array.from(tri), one = spotsOf(all, tri, still, sheet.radius, P);
+  yield;
+  const relaxer = yield* createRelaxer({ pos: all, tri: T, sewn, mirrors: rims, still, one });
   return {
     pos: all, tri: T, relaxer, n, piece, rings, sewn,
-    place(m, P) {
+    * place(m, P) {
       const parts = bodyOf(m), map = skinMap(parts.body, scene, () => 0, as);
       if (!map) return false;
-      lay(parts, map, P);
+      yield;
+      yield* lay(parts, map, P);
+      yield;
       const necks = necksOf(m, parts, map);
       for (const { ring, k, s, fit, base } of rings) { const neck = necks.find((x) => x.k === k); if (!neck || neck.s !== s) return false; ring.places(neck.chart, fit, null, halvesOf(neck, ring, feet.get(s), P), P, base); }
       return true;
@@ -288,25 +307,34 @@ function ringed(sheet, m, parts, map, as) {
 
 const made = new WeakMap();
 /**
- * Where every point of the sheet lies in the pattern: { mesh: { pos, norm, tri, piece }, places (three numbers a point), from }, or null. The places are told in a frame of their own, with their middle at its origin, for there
+ * Where every point of the sheet lies in the pattern: { mesh: { pos, norm, tri, piece }, P (three numbers a point), from }, or null. The places are told in a frame of their own, with their middle at its origin, for there
  * they have the most digits; `from` carries the pattern's home frame to it. cutsOf(model): a word for the way a surface is cut. For each way the sheet is made and settled once: for a surface cut as it is at home by
  * its shape there, else by the first shape asked for. middleOf(places): the middle of the disc that holds them.
  */
-export function crossPlaces(model, sheet, { cutsOf, middleOf }) {
+export function* crossPlaces(model, sheet, { cutsOf, middleOf }) {
   const m = isGeoStale(model) ? { ...model, geo: geometry(model.st) } : model, cuts = cutsOf(m);
   if (!made.has(sheet)) made.set(sheet, new Map());
-  const kept = made.get(sheet), placed = (mesh, m) => {
+  const kept = made.get(sheet), placed = function* (mesh, m) {
     const P = new Float64Array(3 * mesh.n);
-    if (!mesh.place(m, P) || !P.every(Number.isFinite)) return null;
+    if (!(yield* mesh.place(m, P)) || !P.every(Number.isFinite)) return null;
+    yield;
     const W = toOrigin(middleOf(P));
     for (let i = 0; i < P.length; i += 3) { const [x, y] = apply(W, [P[i], P[i + 1], P[i + 2]]); P[i] = x; P[i + 1] = y; P[i + 2] = Math.hypot(1, x, y); }
     return { P, W };
   };
   if (!kept.has(cuts)) {
-    const first = cutsOf(sheet.home) === cuts ? sheet.home : m, mesh = (sheet.shape ? bandMesh : bodyMesh)(sheet, first), at = mesh && placed(mesh, first);
+    const first = cutsOf(sheet.home) === cuts ? sheet.home : m, mesh = yield* (sheet.shape ? bandMesh : bodyMesh)(sheet, first);
+    yield;
+    const at = mesh && (yield* placed(mesh, first));
     if (at) mesh.relaxer.weld(mesh.pos);
-    kept.set(cuts, at ? { ...mesh, tri: mesh.relaxer.drawn(), norm: mesh.relaxer.normals(), bent: mesh.relaxer.settle(at.P) } : null);
+    yield;
+    const tri = at && mesh.relaxer.drawn();
+    yield;
+    const norm = at && mesh.relaxer.normals();
+    yield;
+    kept.set(cuts, at ? { ...mesh, tri, norm, bent: yield* mesh.relaxer.settle(at.P) } : null);
+    yield;
   }
-  const mesh = kept.get(cuts), at = mesh && placed(mesh, m);
-  return at ? { mesh, places: mesh.relaxer.relax(at.P, mesh.bent), from: at.W } : null;
+  const mesh = kept.get(cuts), at = mesh && (yield* placed(mesh, m));
+  return at ? { mesh, P: yield* mesh.relaxer.relax(at.P, mesh.bent), from: at.W } : null;
 }

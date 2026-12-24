@@ -74,6 +74,7 @@ section('spherical charts: 3D globe, stereographic, and Peirce quincuncial', asy
   for (const pr of ['chain', 'pebbles', 'weave', 'kagome', 'commas', 'fluid', 'jets']) {
     await pickPrint(S, pr);
     await S.waitForFunction((p) => window.orbiflow.state().print === p && !window.orbiflow.state().moving, pr);
+    await rest(S);
     await waitFrames(S, pr === 'fluid' || pr === 'jets' ? 12 : 2);
     const nInk = pr === 'fluid' || pr === 'jets'
       ? await S.evaluate(() => { const sh = window.orbiflow.shot(); const u = new Set(); for (let i = 0; i < sh.data.length; i += 64) u.add(((sh.data[i] >> 4) << 8) | ((sh.data[i + 1] >> 4) << 4) | (sh.data[i + 2] >> 4)); return u.size; })

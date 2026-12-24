@@ -18,7 +18,7 @@
 // A long slider lays the far side of a surface so far out in the pattern that a motion of the whole of it has no digits left to tell how two points there lie to each other: seams would open and
 // triangles turn over by rounding alone. So no motion of the whole is told here. The sheet is taken in patches, and every place, every seam and every mirror is told from a point near it.
 //
-//   createRelaxer({ pos, tri, sewn, mirrors, still, one })  -> { settle(places), relax(places, bent, rounds), weld(pos), drawn(), normals(), many }
+//   createRelaxer({ pos, tri, sewn, mirrors, still, one })  (in steps: in-steps.js)  -> { settle(places), relax(places, bent, rounds), weld(pos), drawn(), normals(), many }
 //       sewn     [{ a, b, turn }]   the points a[k] and b[k] of the sheet are one point of the surface. One motion of the pattern carries every place of b
 //                                   to that of a: with the pattern's own hand (turn 1), or as a mirror image (turn −1)
 //       mirrors  [[points]]         each list lies along one mirror
@@ -26,7 +26,7 @@
 //       one      [[i, j]]           neighbours in one place on the figure: they are one point, and have one place in the pattern
 //       settle(places)              places: Float64Array, three numbers a point (the hyperboloid). How every point's place at rest stands to its first one
 //       relax(places, bent, rounds) the places of the same sheet after a Length or a Twist has moved them: each is led by what settle found, and a few rounds do the rest.
-//                                   So a slider's step costs little, and the print depends on where the slider stands and not on how it came there
+//                                   So a slider's step costs little, and the print depends on where the slider stands and not on how it came there. (Both are made in steps: in-steps.js)
 //       weld(pos)                   the points of the sheet that are one point of the surface, put in one place on the figure to the last digit
 //       drawn()                     the sheet's triangles without those that have no size, two of their corners being one point
 //       normals()                   the sheet's normals, lit as one over every seam, also where the sheet comes back to it with its other side
@@ -43,6 +43,8 @@ const PART = 0.7;
 const ROUNDS = 180, STEP = 45;
 /** Then twice as many, and twice that, up to so many times, for as long as more than this share of the print is turned over and it gets less: a millionth of the print is no larger than a dot on the screen. */
 const MORE = 3, SPECK = 1e-6;
+/** So many points go to the middle of their neighbours at once, and so many numbers of the triangles are read at once, before the page may have a picture. */
+const AT_ONCE = 1e5, READ = 12000;
 /** The cosh of a step that is long: such a one goes to the middle and not past it. */
 const FAR = 1.02;
 /** The cosh of how far a point is at the most from the one that its place is told from, and of how far two points are apart that tell which way a seam goes on. */
@@ -68,7 +70,7 @@ const D = new Float64Array(9);
 const seen = (P, i, j) => { between(P, 3 * i, 3 * j, D); return [...D]; };
 const wayTo = (P, i, j) => { between(P, 3 * i, 3 * j, D); const l = Math.hypot(D[2], D[5]); return l > 0 ? [D[2] / l, D[5] / l] : [1, 0]; };
 
-export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], one = [] }) {
+export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], one = [] }) {
   const n = pos.length / 3;
   // ---- the points of the surface: each with the sheet's points that are it, and the seams crossed from the first of them to every other (its word)
   const near = new Map(), cls = new Int32Array(n).fill(-1), word = new Int32Array(n), first = [], led = [], loops = [], words = [{ from: -1, seam: -1, back: false }], made = new Map();
@@ -87,6 +89,7 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
     }
   }
   const many = first.length;
+  yield;
   // ---- the neighbours of each: which, over which seams (0: none), the two points of the sheet that they are neighbours at, and how much each weighs
   const ways = new Map();
   function wayOf(w, v) {
@@ -110,6 +113,7 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
     weight[e] += w; mean[e] += v;
   };
   for (let t = 0; t < tri.length; t += 3) {
+    if (t && !(t % READ)) yield;
     const v = [tri[t], tri[t + 1], tri[t + 2]];
     // (a triangle with two corners in one place is none, over whichever seams the two are one: no point is a neighbour of its own)
     if (v.some((i, k) => cls[i] === cls[v[(k + 1) % 3]])) continue;
@@ -123,6 +127,7 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
       weigh(i, j, 0, half / Math.max(long[k], 1e-9)); weigh(i, o, 0, half / Math.max(long[q], 1e-9));
     }
   }
+  yield;
   const mixed = new Uint8Array(many);
   for (let c = 0; c < many; c++) {
     let own = 0, its = 0, mix = 0;
@@ -160,7 +165,7 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
    * Everything that a state of the surface settles. P: the laid places. A point's place is told in the frame at a laid one near it, the hub of its patch: so every number here is small, however far out the sheet lies.
    * Within a patch neighbours have one frame, and the few that lie over a seam or in the next patch are each seen through a motion of its own.
    */
-  function held(P) {
+  function* held(P) {
     // (how the frame at a sheet's point lies to that at the first one of its class: they are one point of the surface, so it is a turn, told by the way that the seam goes on from the two, or a mirror image)
     const turns = new Map(), turnAt = (i) => turns.get(i) || I3;
     const turnOver = ({ from, point, seam, back, x }) => {
@@ -172,6 +177,7 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
     // (a cone point stays: going round it once is a motion of the pattern and not nothing. Told once: no Length and no Twist changes it)
     if (!stay) { stay = last.slice(); for (const link of loops) { const A = turnOver(link), B = turnAt(link.point); if (A.some((v, k) => Math.abs(v - B[k]) > 1e-5)) stay[cls[link.point]] = 1; } }
 
+    yield;
     const hub = new Int32Array(many).fill(-1);
     for (let c = 0; c < many; c++) {
       if (hub[c] >= 0) continue;
@@ -184,6 +190,7 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
         if (D[8] < WIDE) { hub[d] = h; walk.push(d); }
       }
     }
+    yield;
     // (the frame at a sheet's point as its hub sees it, on the side of the seams that the first one of its class is on)
     const frames = new Map(), frameOf = (i) => { let M = frames.get(i); if (!M) { const c = cls[i]; frames.set(i, (M = mul(seen(P, hub[c], first[c]), turnAt(i)))); } return M; };
     const N = new Array(9).fill(0), by = new Int32Array(to.length), patches = new Map(), add = (M) => { N.push(...M); return N.length / 9 - 1; };
@@ -193,6 +200,7 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
       else if (g !== h) { const key = g * n + h; if (!patches.has(key)) patches.set(key, add(seen(P, g, h))); by[e] = patches.get(key); }
     }
 
+    yield;
     // (the line of a mirror, as each of its points has it)
     const line = new Float64Array(3 * many), on = new Uint8Array(many), met = corner || new Uint8Array(many);
     for (const list of mirrors) list.forEach((i, x) => {
@@ -205,8 +213,10 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
     return { P, hub, frameOf, N: Float64Array.from(N), by, line, on, stays: stay.map((v, c) => v || corner[c]) };
   }
   /** The rounds: each point in turn to the middle of its neighbours, and past it. X: the places of the first points, and is changed. */
-  function go(X, { N, by, line, stays, on }, rounds) {
+  function* go(X, { N, by, line, stays, on }, rounds) {
+    const some = Math.max(1, Math.round(AT_ONCE / many));
     for (let s = 0; s < rounds; s++) {
+      if (s && !(s % some)) yield;
       const warm = (PAST - 1) * Math.min(1, s / WARM), cool = Math.min(1, (rounds - s) / COOL), past = LAST + (1 + warm - LAST) * cool, less = 1 + PART * warm * cool;
       for (let c = 0; c < many; c++) {
         if (stays[c]) continue;
@@ -261,15 +271,17 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
     return Math.min(up, down) / (up + down);
   }
   /** At rest: the places after so many rounds, and after as many more as it takes until nothing of the print is turned over that one could see. */
-  function rested(X, state, rounds) {
-    go(X, state, rounds);
+  function* rested(X, state, rounds) {
+    yield* go(X, state, rounds);
     let P = spread(X, state), now = turned(P);
-    for (let k = 1, was = Infinity; k <= MORE && now > SPECK && now < was; k++) { was = now; go(X, state, STEP << k); P = spread(X, state); now = turned(P); }
+    for (let k = 1, was = Infinity; k <= MORE && now > SPECK && now < was; k++) { was = now; yield* go(X, state, STEP << k); P = spread(X, state); now = turned(P); }
     return P;
   }
-  function settle(places) {
-    const state = held(places), X = start(state), bent = new Float64Array(3 * many), far = new Float64Array(many);
-    rested(X, state, ROUNDS);
+  function* settle(places) {
+    const state = yield* held(places), X = start(state), bent = new Float64Array(3 * many), far = new Float64Array(many);
+    yield;
+    yield* rested(X, state, ROUNDS);
+    yield;
     for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) for (const q of [1, 2]) {
       const i = tri[t + k], j = tri[t + ((k + q) % 3)], c = cls[i];
       if (first[c] !== i) continue;
@@ -285,8 +297,8 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
     }
     return bent;
   }
-  function relax(places, bent, rounds = STEP) {
-    const state = held(places), X = start(state), { stays, on, line, hub } = state;
+  function* relax(places, bent, rounds = STEP) {
+    const state = yield* held(places), X = start(state), { stays, on, line, hub } = state;
     for (let c = 0; c < many; c++) {
       if (stays[c] || beside[c] < 0) continue;
       const [e, f] = wayTo(places, first[c], beside[c]), x = e * bent[3 * c] - f * bent[3 * c + 1], y = f * bent[3 * c] + e * bent[3 * c + 1], z = bent[3 * c + 2];
@@ -296,7 +308,8 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
       const g = 1 / Math.sqrt(r * r - p * p - q * q);
       X[3 * c] = p * g; X[3 * c + 1] = q * g; X[3 * c + 2] = r * g;
     }
-    return rested(X, state, rounds);
+    yield;
+    return yield* rested(X, state, rounds);
   }
 
   /** The triangles to draw: one point for all that are one point of the sheet, and no triangle that has two corners there. */

@@ -10,7 +10,6 @@
 
 import { request } from './loop.js';
 import { pan, recentre, forgetCam } from './model.js';
-import { scene } from './pattern.js';
 import { uhpBorelMotion, toUhp, chartGeom } from './chart.js';
 import { standOnBand, nearerWayUp, layPart } from './band-line.js';
 import { euclidSubtype, isFrieze, defaultRiemannView } from './euclid-chart.js';
@@ -20,6 +19,8 @@ import { picToDomMatrix } from './fluid-domain.js';
 import { tcGens } from './tc-kernel.js';
 import { describeIso, invIso, mul3 } from './tc-group.js';
 import { isoTargetOf } from './play-way-matrix.js';
+import { copyNear } from './place-target.js';
+import { nearestOf } from './play-way-near.js';
 import { aimedStep } from './page-views.js';
 import { findSpecialTarget, specialPointsOf } from './centre-pop.js';
 
@@ -38,8 +39,8 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     if (keepGo) parts.play.clearPlay(); else parts.play.stopPlay();
     parts.cuts.unslide(); page.hand.probedSlideId = null; page.pane.tagsSeeded = false;
   }
-  /** The picture is brought home. `keepGo`: as putDown has it (centreOn, centreOnWay, wayHome). */
-  function centre(keepGo = null) {
+  /** The view is brought home, and nothing is drawn of it yet: a place or a generator is found from there, and the picture goes on to it. `keepGo`: as putDown has it. */
+  function goHome(keepGo) {
     parts.meters.getSkipLog()?.recordEvent('centre', { from: page.view.patZoom, to: 1 });
     parts.meters.fidelity.suppress(450);
     parts.meters.fidelity.resetMetrics();
@@ -71,19 +72,31 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     aim.top = aim.bot = false;
     { const turned = aim.turns; aimNow(true); if (aim.turns !== turned) forgetCam(page.view.m); }
     if (onBand()) { const S = standOnBand(page.view.m); if (S) { page.view.gone = S.slice(); forgetCam(page.view.m); } page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined; }
-    parts.pane.paneBuild(false, true); parts.cuts.refreshPreview(); fluid.markDirty(); page.pane.dirty2 = true; request(); parts.url.address();
+    parts.cuts.ensureGeoFresh();
   }
+  /**
+   * The picture stands where it was to go: it is drawn anew, Play goes on if it was on (`keepGo`: playCtrl.asked() of before
+   * the move), and the address is written. Once for a press: until Wed 23 Dec 2026 a place of Reload's list had the commas'
+   * pane built and the address written for the picture at home as well, which nobody saw.
+   */
+  function arrive(keepGo) {
+    parts.loop.resetRestOnCentre();
+    parts.pane.paneBuild(false, true);
+    parts.cuts.refreshPreview();
+    fluid.markDirty();
+    page.pane.dirty2 = true;
+    if (!(keepGo && parts.play.takeUp(keepGo))) { request(); parts.url.address(); }
+  }
+  /** The picture is brought home. */
+  function centre(keepGo = null) { goHome(keepGo); arrive(keepGo); }
   function showCut(id) {
     if (page.view.m.kind !== 'H') return;
     parts.cuts.finishMoves(); page.hand.glide = null; parts.play.stopPlay();
     page.hand.farCut = null;
     parts.scene.ensureScene();
-    const of = (list) => list.filter((l) => String(l.c) === String(id));
-    let lines = page.pane.sc ? of(page.pane.sc.lines) : [];
-    if (!lines.length) lines = of(scene(page.view.m, 7, { cache: false }).lines);
-    if (!lines.length) { parts.words.say(`No line of ${parts.words.cutName(id)} is within reach of the picture here: drag the pattern towards it.`, 'warn'); return; }
-    let best = lines[0];
-    for (const l of lines) if (Math.abs(l.n[2]) < Math.abs(best.n[2])) best = l;
+    const its = (sc) => nearestOf(sc.lines, (l) => (String(l.c) === String(id) ? Math.abs(l.n[2]) : Infinity));
+    const best = (page.pane.sc && its(page.pane.sc)) || copyNear(page.view.m, 7, its);
+    if (!best) { parts.words.say(`No line of ${parts.words.cutName(id)} is within reach of the picture here: drag the pattern towards it.`, 'warn'); return; }
     const foot = footOn(ORIGIN, best.n), d = dist(ORIGIN, foot) - 0.002;
     const name = parts.words.cutName(id), Name = name[0].toUpperCase() + name.slice(1);
     // (on the band the cut's waist is laid level in the middle as well: the chart then shows what goes round that cut, and
@@ -156,15 +169,6 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
       }
     }
   }
-  /** After a move of Reload's: the picture is drawn anew, and Play goes on if it was on (`keepGo`: playCtrl.asked() of before the move). */
-  function afterCentreOn(keepGo) {
-    parts.loop.resetRestOnCentre();
-    parts.pane.paneBuild(false, true);
-    parts.cuts.refreshPreview();
-    fluid.markDirty();
-    page.pane.dirty2 = true;
-    if (!(keepGo && parts.play.takeUp(keepGo))) { request(); parts.url.address(); }
-  }
   /**
    * A place of Reload's list is brought to the middle. Play goes on through it: his note of Thu 17 Dec 2026, 09:53,
    * "When the thing is animating and I change a different camera view by a long press on reload, it shouldn't stop the
@@ -173,14 +177,13 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
   function centreOn(pt) {
     if (!page.view.m || page.view.m.kind === 'B' || !pt) { centre(); return; }
     const keepGo = parts.play.asked();
-    centre(keepGo);
+    goHome(keepGo);
     // (the scene is the picture's as it stands, and the picture has just gone home: the scene of before the move would
     //  give the place where it was seen from there, so that a place chosen twice, or from a view dragged aside, came
     //  to another spot on a flat or a round surface. The address does not change with the view, so the scene is told.)
     page.pane.scStale = true;
-    const scNow = page.view.m.kind === 'H' ? scene(page.view.m, 8, { cache: false }) : parts.scene.ensureScene();
-    moveToTarget(findSpecialTarget(page.view.m, pt, scNow));
-    afterCentreOn(keepGo);
+    moveToTarget(findSpecialTarget(page.view.m, pt, page.view.m.kind === 'H' ? null : parts.scene.ensureScene()));
+    arrive(keepGo);
   }
   /**
    * A press on Reload while Play's path is a generator of the list (an orbit about Q3, the mirror ∗6–∗4): the generator
@@ -198,10 +201,10 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     if (pt) { centreOn(pt); return true; }
     if (!parts.play.wayTarget(dir, parts.timeColor.tcCardBase())) return false;
     const keepGo = parts.play.asked();
-    centre(keepGo);
+    goHome(keepGo);
     // (where the generator is, told anew from home: the picture has just moved)
     moveToTarget(parts.play.wayTarget(dir, parts.timeColor.tcCardBase()));
-    afterCentreOn(keepGo);
+    arrive(keepGo);
     return true;
   }
   /** Map a generator matrix `M` in domain `base` to a centre target `{ kind, p, S? }` in the current picture frame. */
@@ -227,9 +230,9 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     if (!g || !g.M) return false;
     if (!genTargetOf(b, g.M)) return false;
     const keepGo = parts.play.asked();
-    centre(keepGo);
+    goHome(keepGo);
     moveToTarget(genTargetOf(b, g.M));
-    afterCentreOn(keepGo);
+    arrive(keepGo);
     parts.url.touch();
     return true;
   }
@@ -240,9 +243,9 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     if (pt) { centreOn(pt); parts.url.touch(); return true; }
     if (!parts.play.wayTarget(wayId, parts.timeColor.tcCardBase())) return false;
     const keepGo = parts.play.asked();
-    centre(keepGo);
+    goHome(keepGo);
     moveToTarget(parts.play.wayTarget(wayId, parts.timeColor.tcCardBase()));
-    afterCentreOn(keepGo);
+    arrive(keepGo);
     parts.url.touch();
     return true;
   }
@@ -257,11 +260,8 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
   function wayHome() {
     const kept = keptPlace();
     if (kept) { centreOn(kept); return; }
-    if (centreOnWay()) return;
-    const keepGo = parts.play.asked();
-    centre(keepGo);
     // (Play as it was asked for, from home: it goes on at once, or waits for the pattern to be in sight with its key pressed)
-    if (keepGo && !parts.play.takeUp(keepGo)) parts.url.address();
+    if (!centreOnWay()) centre(parts.play.asked());
   }
   /** The place Reload goes to (page.choice.centreAt keeps its id): one of the surface's named places, or null for none. */
   function keptPlace() {

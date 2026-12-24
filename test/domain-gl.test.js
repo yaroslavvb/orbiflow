@@ -132,6 +132,7 @@ function createMockGL() {
     texParameteri: (t, p, v) => texParams.push([p, v]),
     texParameterf: (t, p, v) => texParams.push([p, v]),
     texImage2D: () => {},
+    createRenderbuffer: () => ({}), bindRenderbuffer: () => {}, renderbufferStorage: () => {}, framebufferRenderbuffer: () => {}, deleteRenderbuffer: () => {},
     generateMipmap: () => { mipmapCalls++; },
     createFramebuffer: () => ({ id: nextId++ }),
     deleteFramebuffer: (f) => { if (f) deletedFbos.push(f.id); },
