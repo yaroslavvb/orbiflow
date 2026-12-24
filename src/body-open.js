@@ -5,6 +5,8 @@
 // petals (open-sheet.js). That goes with the spot on the shape alone: so it is read off the shape that the surface opens with, there where each triangle of the body
 // lies. A surface that he has cut opens like the one he found, and in the pattern that it wears.
 //
+// A figure with a cross-cap has a sheet of its own, which is no cell and its mirror images (skin-cross.js): that one opens by its places alone, and so does its body.
+//
 //   openedAs(body, shape, places)   in steps (in-steps.js) -> `shape` (printed-unfold.js) with the body as its mesh: { pos, norm, tri, places, cellAt, piece, fade }; null where the
 //                      body lies off that shape. places: where the body's points lie in the pattern, in one lift (body-map.js, placesOf)
 //   placesOn(body, places)          those of that mesh's points: a point at a handle's waist is there twice, for the cell has the waist's two sides apart
@@ -48,6 +50,21 @@ function sharesIn(pos, tri, j, x, y, z) {
 }
 
 const sheets = new WeakMap();
+/**
+ * The body as a sheet that has no cell: each point that a triangle of it has, once (the others have no place in the pattern), with the leaf of the drawing's sheet that it is on. A triangle at the crease
+ * between two leaves has points that are counted to the other one: the corner that stands farthest to the front or to the back tells its own.
+ */
+function* ownSheetOf({ n, X, tri: T, base: { middle } }, { pos, tri: drawn }, its, find) {
+  const of = [], piece = [], tri = new Uint32Array(T.length), number = new Int32Array(n).fill(-1), out = (v) => Math.abs(pos[3 * v + 1] - middle[1]);
+  for (let f = 0; f < T.length; f += 3) {
+    const v = [T[f], T[f + 1], T[f + 2]], j = find(...[0, 1, 2].map((q) => (X[3 * v[0] + q] + X[3 * v[1] + q] + X[3 * v[2] + q]) / 3));
+    if (j < 0) return null;
+    const leaf = its ? its[[drawn[j], drawn[j + 1], drawn[j + 2]].reduce((a, b) => (out(b) > out(a) ? b : a))] : 0;
+    v.forEach((i, k) => { if (number[i] < 0) { number[i] = of.length; of.push(i); piece.push(leaf); } tri[f + k] = number[i]; });
+    if (!(f % 1536)) yield;
+  }
+  return { of: Int32Array.from(of), tri, cellAt: null, piece: its && Int32Array.from(piece), fade: null };
+}
 /** The body as a sheet of the cell's: { of (for each of its points the body's), tri, cellAt, piece, fade }, the body's own points first and with their own numbers; kept with the body. */
 function* sheetOf(body) {
   if (sheets.has(body)) return sheets.get(body);
@@ -55,6 +72,7 @@ function* sheetOf(body) {
   // (the drawing's own mesh moves with its fold: it is read at once)
   const h = { pos: Float64Array.from(m.pos), tri: m.tri }, { cellAt: U, piece: its, fade: seen } = m, find = finder(h, size);
   yield;
+  if (!U) { const own = yield* ownSheetOf(body, h, its, find); if (own) sheets.set(body, own); return own; }
   const of = Array.from({ length: n }, (_, i) => i), cellAt = new Array(3 * n).fill(NaN), piece = new Array(n).fill(0), fade = seen ? new Array(n).fill(1) : null, tri = new Uint32Array(T.length), more = new Map();
   // (all the points that stand at one spot have one place there, to the last digit: spots)
   const spots = new Map(), one = (a, b) => { const x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return x * x + y * y - z * z < ONE * ONE; };

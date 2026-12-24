@@ -9,6 +9,7 @@
 //   setMarks(on, quiet)                          the marks of the group are shown, or hidden
 
 import { afterPicture, request, soon } from './loop.js';
+import { nowMs } from './browser.js';
 import { PRINTS, SURFACE_PRINT, takesTc } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
 import { printedShape } from './printed-shapes.js';
@@ -76,15 +77,17 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
   function takeUp(loaded = false) {
     const steps = wears() && !print.unpainted && !page.layout.decomposing && !parts.guests.unfNow() && makeUnfold(page.view.m);
     // (a card that has let the engine go draws none)
-    const isThere = () => steps.next().done && (loaded || !(fluid.isAwaited?.() && fluid.isActive()));
-    if (!steps || isThere()) { syncTorus(true); return; }
+    const isMade = () => steps.next().done, hasPrint = () => loaded || !(fluid.isAwaited?.() && fluid.isActive());
+    if (!steps || (isMade() && hasPrint())) { syncTorus(true); return; }
     // (two letters in one frame: the figure of the first was never drawn, and the stage has none to go on with)
     if (print.torusMode !== 'coming') page.pane.undrawn3 = page.pane.dirty3;
     print.torusMode = 'coming';
-    // (a step comes when the pictures leave time over, and all the same when three of them have left none: under the Jets the figure would never have come)
-    soon('figure', () => {
+    // (a step comes when the pictures leave time over, and all the same when three of them have left none: under the Jets the figure would never have come. Most
+    // steps are short, and as many of them are taken at once as there is time for)
+    soon('figure', (ms) => {
       if (print.torusMode !== 'coming') return false;
-      if (!isThere()) return true;
+      for (const till = nowMs() + ms; !isMade();) if (nowMs() >= till) return true;
+      if (!hasPrint()) return true;
       parts.meters.fidelity.suppress(450);                                      // (as at the opening: another picture is no pop)
       syncTorus(true);
       return false;

@@ -246,7 +246,7 @@ uniform bool uWithin;
 uniform vec4 uCuff;
 // And for the page's own figure as it opens (open-unfold.js): 1, the front of its open tile is the figure's outside; 2, its inside; 0, it is another shape.
 uniform int uSide;
-// The page's own figure has ends that run on for ever and fade: a cusp's horn, a corner at infinity (rim.js, openEndsOf; leftAt is this). uEndPart: 0 there is
+// The page's own figure has ends that run on for ever and fade: a cusp's horn, a corner at infinity, a strip's end, a rosette's rim (rim.js, openEndsOf; leftAt is this). uEndPart: 0 there is
 // none; 1 only what has not begun to fade; 2 only what has, which is drawn after the rest and over it. (uEnds -1: the figure opens, and a normal is as long as there is
 // left to see of its point: open-shape.js, openMesh)
 uniform int uEnds, uEndPart;
@@ -255,8 +255,12 @@ float endLeft(vec3 p) {
   if (uEndPart == 0) return 1.;
   float left = uEnds < 0 && vT.x < .998 ? vT.x : 1.;
   for (int i = 0; i < uEnds; i++) {
-    vec3 v = p - uEndAt[i].xyz; float t = dot(v, uEndWay[i].xyz), l = 1./dot(uEndWay[i].xyz, uEndWay[i].xyz);
-    if (t > 0. && dot(v, v) - t*t*l < 0.16*l) left = min(left, 1. - smoothstep(uEndAt[i].w, 1., pow(t, uEndWay[i].w)));
+    vec3 v = p - uEndAt[i].xyz; float t = dot(v, uEndWay[i].xyz), r = length(uEndWay[i].xyz), k = uEndWay[i].w;
+    // (k < 0: out every way at once from a point, or from the ring that has the way for its axis; -1/k so far)
+    if (k < 0.) {
+      float h = r > 0. ? t/r : 0.;
+      left = min(left, 1. - smoothstep(uEndAt[i].w, 1., -k*length(vec2(sqrt(max(0., dot(v, v) - h*h)) - r, h))));
+    } else if (t > 0. && dot(v, v)*r*r - t*t < 0.16) left = min(left, 1. - smoothstep(uEndAt[i].w, 1., pow(t, k)));
   }
   if ((left < 1.) != (uEndPart == 2) || left < 0.004) discard;
   return left;
@@ -480,7 +484,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
       if (fading) {
         gl.uniform1i(u.uEndPart, 1);
         gl.uniform1i(u.uEnds, ends.length || -1);
-        if (ends.length) { gl.uniform4fv(u.uEndAt, ends.flatMap((x) => [...x.at, x.from])); gl.uniform4fv(u.uEndWay, ends.flatMap((x) => [...x.way, 1/x.pow])); }
+        if (ends.length) { gl.uniform4fv(u.uEndAt, ends.flatMap((x) => [...x.at, x.from])); gl.uniform4fv(u.uEndWay, ends.flatMap((x) => [...x.way, x.round ? -1/x.round : 1/x.pow])); }
       }
       all();
       if (fading) {

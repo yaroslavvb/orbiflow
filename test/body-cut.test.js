@@ -296,7 +296,8 @@ function roundOf(B, m, L) {
     // (the shares of this triangle's corners in the next point, which is on a side of it)
     let least = Infinity, w = null;
     [[a, b], [b, c], [c, a]].forEach(([p, q], e) => { const d = [0, 1, 2].map((i) => q[i] - p[i]), t = Math.max(0, Math.min(1, d.reduce((s, v, i) => s + v * (x[i] - p[i]), 0) / d.reduce((s, v) => s + v * v, 0))), far = Math.hypot(...d.map((v, i) => p[i] + t * v - x[i])); if (far < least) { least = far; w = [0, 0, 0]; w[e] = 1 - t; w[(e + 1) % 3] = t; } });
-    assert.ok(least < 1e-6 && Math.hypot(...[0, 1, 2].map((q) => L.x[3 * k + q] - x[q])) < 0.2, `torn at ${k}`);
+    const longest = Math.max(...[[a, b], [b, c], [c, a]].map(([p, q]) => Math.hypot(...[0, 1, 2].map((i) => q[i] - p[i]))));
+    assert.ok(least < 1e-6 && Math.hypot(...[0, 1, 2].map((q) => L.x[3 * k + q] - x[q])) < longest + 1e-6, `torn at ${k}`);
     all += dist(place(j, [...p3(L.at, k)]), place(j, w));
   }
   return all;

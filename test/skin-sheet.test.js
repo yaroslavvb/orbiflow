@@ -18,12 +18,13 @@ import { inv3 } from '../src/gl-math.js';
 import { leftAt } from '../src/rim.js';
 import { skirtOf } from '../src/skin-bake.js';
 
-// What has no such sheet: the bare sphere and what has no unfolding; the strips and the rosettes, which run on without end; and a
-// cross-cap among cone points of the hyperbolic plane, whose tile is no cell and its mirror images.
-const PLAIN = ['1', 'ff', '22f', '23x', '.', ...['2', '3', '4', '5', '6', '7', '8'].flatMap((n) => [n + '.', '*' + n + '.']), '*.', 'ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'];
+// What has no such sheet: the bare sphere.
+const PLAIN = ['1'];
+// What has one that is laid in another way: the strips and the rosettes, which run on without end, and a cross-cap among other ends (test/worn-cross.test.js).
+const ELSEWHERE = ['23x', 'ff', '22f', '.', ...['2', '3', '4', '5', '6', '7', '8'].flatMap((n) => [n + '.', '*' + n + '.']), '*.', 'ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'];
 const model = (sig) => makeModel(parseSignature(sig));
 const EXTRA = ['o2223', 'o*333', 'o23', '2222f', '22222f', '22f*', '223*', 'oo2', 'o*32', '*2*2', 'oi2', '4*', '55', '*55', '5x'];
-const all = [...new Set([...CATALOGUE, ...EXTRA])].filter((s) => !PLAIN.includes(s));
+const all = [...new Set([...CATALOGUE, ...EXTRA])].filter((s) => !PLAIN.includes(s) && !ELSEWHERE.includes(s));
 
 test('every surface of the catalogue that opens into a tile wears the print on its own figure', () => {
   for (const s of CATALOGUE) assert.equal(wearsPrint(model(s)), PLAIN.includes(s) ? '' : PAINTED[model(s).kind], s);
@@ -152,9 +153,9 @@ test('an end that runs on for ever fades on the painted figure as on the bare on
 });
 
 test('under the scissors the painted figure keeps its print where the surface opens with them, and only with the cuts it has at home', () => {
-  for (const s of ['xx', '2*22', '22x', '*2222', 'xxx', 'xxxx', '*3333', '2*33', '*22222', '*4242']) assert.equal(wornUnderScissors(model(s)), true, s);
+  for (const s of ['xx', '2*22', '22x', '*2222', 'xxx', 'xxxx', '*3333', '2*33', '*22222', '*4242', '32x', '*x2', '2xx']) assert.equal(wornUnderScissors(model(s)), true, s);
   // (whole until he takes the scissors, or with nothing to wear)
-  for (const s of ['o2223', '3333', '532', '*632', 'oooo', '32x', '*x2', '2xx']) assert.equal(wornUnderScissors(model(s)), false, s);
+  for (const s of ['o2223', '3333', '532', '*632', 'oooo', '22f', 'ff']) assert.equal(wornUnderScissors(model(s)), false, s);
   const m = model('xxxx'), { id } = doCut(m, { c: 1 }, { c: 2 });
   assert.equal(wornUnderScissors(m), false, 'cut another way it is bare');
   doJoin(m, id);

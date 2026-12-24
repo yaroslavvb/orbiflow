@@ -69,10 +69,13 @@ const documentWith = (bars) => ({
 });
 const figureOf = (m) => { const v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }; return pose(build(v), v); };
 
+/** The figure whose print the sheet of paper can wear, as the page asks for it (page-guests.js, coat): one with a sheet of its own (skin-cross.js) has no place on Unfold's flat tile, and the paper stays as it is. */
+const coatOf = (m) => { const worn = wornShape(m); return worn && worn.mesh.at(1).tile ? worn : null; };
+
 /** Unfold open on a surface, with the page's loop beside it: beat() is one beat of the page. bars: with the page's card beside the picture, its marks over it, and the page's own stage under it. */
 function openSheet(sig, { at = 1, bars = null, refuses = false } = {}) {
   const { clock, restore } = pageClock(bars && documentWith(bars));
-  const m = makeModel(parseSignature(sig)), shape = wornShape(m), fig = { pose: shape?.sheet.pose ?? figureOf(m), feats: featuresOf(m) };
+  const m = makeModel(parseSignature(sig)), shape = coatOf(m), rule = shape && skinPrint(m, 'quotient'), fig = { pose: shape?.sheet.pose ?? figureOf(m), feats: featuresOf(m) };
   const { canvas, n } = countingCanvas(refuses), figure = element(), range = element({ min: 0, max: 1, value: 0 }), picture = { picture: 0, width: 64, height: 64 }, told = [];
   let angle = 0, jumps = 0, want = {}, turnOf = 0, inLoop = 0, looks = 0, framed = null, stage = null;
   const marks = [];
@@ -82,7 +85,7 @@ function openSheet(sig, { at = 1, bars = null, refuses = false } = {}) {
     host: {
       figure: () => fig, frame: (f) => { framed = f; if (f) stage?.frame(f.c, f.r, true, { defer: true, cut: true }); }, inspectSeams: meter.frame, moving: () => !!want.coast,
       camera: () => ({ ...(stage?.camera() ?? { q: [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)], target: [...(framed?.c ?? fig.pose.centre)], radius: framed?.r ?? fig.pose.radius, zoom: 1, fov: 0.5, margin: 1.02, openAspect: 4 / 3 }), jumps }),
-      wear: () => (!shape ? null : want.rule ? { key: 'a rule', shape, rule: skinPrint(m, 'quotient'), cell: null, picture: null } : { key: 'picture ' + picture.picture, shape, rule: null, cell: null, picture }),
+      wear: () => (!shape ? null : want.rule ? { key: 'a rule', shape, rule, cell: null, picture: null } : { key: 'picture ' + picture.picture, shape, rule: null, cell: null, picture }),
     },
   });
   // (as page-loop.js has it: the print is painted, the stage takes its turn, and the sheet is drawn for the two)
@@ -119,13 +122,13 @@ function openSheet(sig, { at = 1, bars = null, refuses = false } = {}) {
   assert.equal(view.open(unfoldKeyOf(m), { at }), true, sig);
   /** Where the sheet and its marks stand. */
   const stands = () => { const { view: eye, room } = view.state(); return { eye, room, marks: marks.filter((el) => el.style.visibility !== 'hidden').map((el) => el.style.transform) }; };
-  return { view, beat, step, beats, run, wears: !!shape, canvas, figure, stands, sent: () => n.sent, close() { turnOf++; view.close({ now: true }); restore(); } };
+  return { view, beat, step, beats, run, wears: !!shape, rules: !!rule, canvas, figure, stands, sent: () => n.sent, close() { turnOf++; view.close({ now: true }); restore(); } };
 }
 /** test() over surfaces, each with a sheet of its own. */
 const onEach = (sigs, name, opts, run) => test(name, async () => { for (const sig of sigs) { const u = openSheet(sig, opts); try { await run(u, sig); } finally { u.close(); } } });
 const total = (all, k) => all.reduce((s, b) => s + b[k], 0);
 
-const SURFACES = ['*642', '246', '532', '2*22', '22x', '3*x', '5.', '22i'], WORN = SURFACES.filter((sig) => wornShape(makeModel(parseSignature(sig))));
+const SURFACES = ['*642', '246', '532', '2*22', '22x', '3*x', '5.', '22i'], WORN = SURFACES.filter((sig) => coatOf(makeModel(parseSignature(sig))));
 const ASKS = [{ print: true }, { turn: true }, { print: true, turn: true }, {}], COAST = { turn: true, coast: true };
 const words = (a) => [a.print && 'a print', a.turn && (a.coast ? 'a turn that goes on from a hand' : 'a turn')].filter(Boolean).join(' and ') || 'nothing';
 
@@ -155,8 +158,8 @@ onEach(WORN, 'before the journey\'s first step, where the figure stands alone, t
   const clear = sig !== '*642';
   assert.equal(u.view.clear(), clear, sig);
   for (const asked of ASKS) for (const b of (await u.beats(4, asked)).slice(1)) if (clear) assert.deepEqual([b.drawings, b.taken, b.geometry], [0, 0, 0], `${sig}, ${words(asked)}`);
-  // (a print of another kind is laid all the same: the first step would have to make its texture)
-  for (const [kind, laid] of [[{ print: true, rule: true }, 1], [{ print: true }, 2]]) { const b = await u.beat(kind); assert.deepEqual([b.drawings, b.mipmaps], [1, laid], `${sig}, ${kind.rule ? 'a rule' : 'and a picture again'}`); }
+  // (a print of another kind is laid all the same: the first step would have to make its texture. A rosette has none that is a rule: skin-print.js)
+  if (u.rules) for (const [kind, laid] of [[{ print: true, rule: true }, 1], [{ print: true }, 2]]) { const b = await u.beat(kind); assert.deepEqual([b.drawings, b.mipmaps], [1, laid], `${sig}, ${kind.rule ? 'a rule' : 'and a picture again'}`); }
   if (clear) assert.equal(total(await u.beats(3, { print: true }), 'drawings'), 0, `${sig}: and its next pictures are not`);
   u.view.play('pattern');
   let first = null;

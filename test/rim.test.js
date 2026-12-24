@@ -66,6 +66,19 @@ test('a mirror goes round into an open end: nowhere beside a mouth does it turn 
   assert.ok(ends >= 33, `${ends} ends`);
 });
 
+test('the corners of a tube\'s two mirrors go round it as the surface has them: the surface is on the left of either, and half a turn on where neither runs to infinity', () => {
+  for (const [corners, corners2] of [[[2, 3, 4], [2, 3, 4]], [[2, 3, 4], [2, 4, 3]], [[2], [2, 3, 4]], [[2, 2, 3, 4], [5, 6, 7]], [[2, 3, INF], [2, 3, 4]]]) {
+    const [up, low] = tubeRims({ variant: 'annulus', style: 'crown', corners, corners2, waistR: 1, halfH: 1, tw: 0 }), turn = (rim, i) => ((((rim.mid((i + 1) % rim.k) - rim.mid(i)) / TAU) % 1) + 1) % 1;
+    for (let i = 0; i < up.rim.k; i++) assert.ok(up.rim.k < 2 || Math.abs(turn(up.rim, i) - 1 / up.rim.k) < 1e-9, 'the upper: against the clock, from above');
+    for (let i = 0; i < low.rim.k; i++) {
+      assert.ok(low.rim.k < 2 || Math.abs(turn(low.rim, i) - (1 - 1 / low.rim.k)) < 1e-9, 'the lower: with it');
+      // (each corner on a tooth of its own, whichever way round they go)
+      assert.ok(Math.abs(low.rim.highAt(low.rim.mid(i)) - TUBE_TOOTH) < 1e-9 && low.rim.off(low.rim.mid(i))[0] === i, `corner ${i} of ${corners2}`);
+    }
+    if (!corners.includes(INF)) { const mean = (rim) => (rim.mid(0) + rim.mid(rim.k - 1)) / 2; assert.ok(Math.abs(Math.cos(mean(up.rim)) + 1) < 1e-9 && Math.abs(Math.cos(mean(low.rim)) - 1) < 1e-9, 'the middle of the one\'s corners across from the middle of the other\'s'); }
+  }
+});
+
 test('a tube\'s wall is lit as the round thing it is, wherever its columns stand', () => {
   // (its columns stand closer beside a corner at infinity, and a normal read off a point's neighbours leans to the nearer: bands down the wall of ∗∞∗∞)
   for (const s of ['**', '*2*3', '*23*4', '*i*i', '*2i*3', '*23*i', 'f*23', 'f*2i']) {

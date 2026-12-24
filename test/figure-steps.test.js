@@ -30,8 +30,8 @@ test('whether a surface wears its print is said without its figure', () => {
 });
 
 test('made in steps the figure is the same, whatever moves the pattern between them, and nothing is left to make', () => {
-  // (one of each kind, none of them made yet: painted in the three geometries, two and three holes, a flat pillow and one of the disc)
-  const SOME = ['oooo', 'o2223', '*333', '*532', 'oo', 'ooo', '442', '237'];
+  // (one of each kind, none of them made yet: painted in the three geometries, with a cross-cap, with a front and a back that run on, two and three holes, a flat pillow and one of the disc)
+  const SOME = ['oooo', 'o2223', '*333', '*532', '2*x', '22f', '22i', 'oo', 'ooo', '442', '237'];
   const atOnce = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./_figure-sums.js', import.meta.url)), ...SOME], { encoding: 'utf8' }));
   for (const sig of SOME) {
     const m = model(sig), steps = makeUnfold(m);
@@ -42,7 +42,7 @@ test('made in steps the figure is the same, whatever moves the pattern between t
     assert.equal(makeUnfold(model(sig)).next().done, true, sig + ': something is left to make');
     assert.equal(JSON.stringify(figureSums(sig)), JSON.stringify(atOnce[sig]), sig + ': another figure than the one that another page made at once');
   }
-  for (const sig of ['o', '**', '.', 'ff']) assert.equal(makeUnfold(model(sig)).next().done, true, sig + ' has no figure to make');
+  for (const sig of ['o', '**', '1', '23']) assert.equal(makeUnfold(model(sig)).next().done, true, sig + ' has no figure to make');
 });
 
 test('a figure is made once: another surface and back again makes nothing', () => {

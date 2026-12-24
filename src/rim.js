@@ -66,14 +66,15 @@ export const endRows = (half) => Array.from({ length: HORN_STEPS + 1 }, (_, k) =
 /**
  * A rim: the orders of its corners in turn (none: it is level), its radius, how high a corner stands above its lowest
  * place, and the angle it is turned by; `long(phi)`: how long it is there for each unit of the angle, where that is not
- * its radius. highAt(phi): how high it stands there. half[i]: half the mouth of a corner i at infinity, and wide[i] the
- * same as an angle. cols: the angles at which a grid needs a column for such a corner.
+ * its radius; `way`: 1 where the corners follow one another as the angle grows, -1 the other way round. highAt(phi): how
+ * high it stands there. half[i]: half the mouth of a corner i at infinity, and wide[i] the same as an angle. cols: the
+ * angles at which a grid needs a column for such a corner.
  */
-export function rimOf(orders, r, high, turn = 0, long = () => r) {
-  const k = orders.length, X = Math.PI / Math.max(1, k), far = orders.map((o) => o === Infinity), mid = (i) => ((i + 0.5) * TAU) / k + turn;
+export function rimOf(orders, r, high, turn = 0, long = () => r, way = 1) {
+  const k = orders.length, X = Math.PI / Math.max(1, k), far = orders.map((o) => o === Infinity), mid = (i) => (way * (i + 0.5) * TAU) / k + turn;
   const per = far.map((f, i) => (f ? long(mid(i)) : r)), half = per.map((l) => Math.min(MOUTH_HALF, 0.3 * X * l)), wide = per.map((l, i) => half[i] / l);
   const rise = per.map((l, i) => (far[i] ? riseOf(half[i], X * l, high) : null));
-  const off = (phi) => { const w = (((phi - turn) % TAU) + TAU) % TAU, i = Math.min(k - 1, Math.floor((w * k) / TAU)); return [i, w - ((i + 0.5) * TAU) / k]; };
+  const off = (phi) => { const w = (((way * (phi - turn)) % TAU) + TAU) % TAU, i = Math.min(k - 1, Math.floor((w * k) / TAU)); return [i, w - ((i + 0.5) * TAU) / k]; };
   const highAt = (phi) => { if (!k) return 0; const [i, d] = off(phi); return far[i] ? rise[i].at(Math.abs(d) * per[i]) : high * (1 - Math.abs(d) / X); };
   const cols = [];
   for (let i = 0; i < k; i++) {
@@ -155,13 +156,16 @@ export const skirtOf = (hf) => ({ long: 1.55 * Math.max(0.14, 0.44 * hf.hw), at:
 
 /** The mirrors' rims of a tube (figure.js, buildTubePose) that go round it level: [{ rim, way: 1 up, -1 down, foot (how
  *  far that way from the middle the rim stands) }]. A tube with a corner at infinity stands with the first of them to the
- *  front, where its open end is seen across. */
+ *  front, where its open end is seen across. The surface is on the left of either mirror as its corners are read, so that
+ *  those of the lower rim follow one another the other way round the tube than those of the upper: ∗234∗234 is another
+ *  surface than ∗234∗243. And they start from half-way round, for as the surface opens the middle of the one mirror's corners
+ *  is across from the side between the other's last and first. */
 export function tubeRims(tb) {
   if (tb.variant !== 'annulus') return [];
   const A = tb.corners || [], B = tb.corners2 || [], first = (list) => ((list.indexOf(Infinity) + 0.5) * TAU) / list.length;
-  const front = A.includes(Infinity) ? TAU / 4 - first(A) : B.includes(Infinity) ? TAU / 4 - first(B) : 0;
-  const at = (way, orders, turn, foot = tb.halfH) => ({ rim: rimOf(orders, tb.waistR, TUBE_TOOTH, front + turn), way, foot });
-  return tb.style === 'funnel' ? [at(-1, A, 0, tb.body)] : [at(1, A, 0), at(-1, B, TAU * (tb.tw || 0))];
+  const front = A.includes(Infinity) ? TAU / 4 - first(A) : B.includes(Infinity) ? first(B) - TAU / 4 : 0;
+  const at = (way, orders, turn, foot = tb.halfH, round = 1) => ({ rim: rimOf(orders, tb.waistR, TUBE_TOOTH, front + turn, undefined, round), way, foot });
+  return tb.style === 'funnel' ? [at(-1, A, 0, tb.body)] : [at(1, A, 0), at(-1, B, TAU * (0.5 + (tb.tw || 0)), tb.halfH, -1)];
 }
 
 /** Where the open ends of a tube or a band run out: the figure is given room for them (figure.js, poseFrameInput). */
@@ -244,6 +248,8 @@ export function cornerFeats(spots, port) {
  * Every end of a figure that runs on for ever and fades, a cusp's horn or a corner at infinity: { at, way, pow, from }. A point p is the part
  * ((p − at) · way) ^ (1 / pow) of the way out, and from the part `from` on there is less of it to see, down to nothing at the end. For a figure that is
  * drawn as one sheet and not piece by piece (skin-sheet.js): `leftAt` says how much is left at a point, and gl3-printed.js the same on the card.
+ * An end with a `round` goes out every way at once, and is so far off at its rim: from the point `at`, a rosette's; or from the ring about it that has `way`
+ * for its axis, as long as the ring is wide, the band's middle line.
  */
 export function openEndsOf(pose) {
   const out = [], end = (at, tip, pow, from) => { const v = sub(tip, at), l = dot(v, v); if (l > 1e-9) out.push({ at, way: scale(v, 1 / l), pow, from }); };
@@ -254,19 +260,40 @@ export function openEndsOf(pose) {
     }
     const on = ([u, v]) => [p.c[0] - u, p.c[1], p.c[2] + v];
     for (const hn of (p.plate && p.plate.horns) || []) end(on(hn.mouth), on(hn.tip), 1, HORN_FADE);
+    // (a cusp in the middle of a plate stands out of it as gl3-mesh.js draws it there, emitLocalSpike)
+    for (const ic of (p.plate && p.plate.interiorCones) || []) if (ic.cusp) end(ic.base, ic.tip, 1.35, CUSP_FADE);
     if (p.shape === 'tube' && p.tube) {
       const tb = p.tube, { put } = tubePlace(p);
+      out.push(...runsOut(tb, put));
       for (const { rim, way, foot } of tubeRims(tb)) rim.far.forEach((far, i) => { const a = rim.mid(i), to = (z) => put([tb.waistR * Math.cos(a), tb.waistR * Math.sin(a), way * z]); if (far) end(to(foot + rim.high), to(foot + rim.high + HORN_LEN), 1, HORN_FADE); });
     }
   }
   return out;
 }
+/** From here on the figure of a flat surface that runs on pales, as a share of the way out: a strip, a wedge or a disc; a cone's side; the band (gl3-mesh.js, emitRosette and its neighbours). */
+const PALES = { strip: 0.66, cone: 1 - 0.34 * 0.7, band: 0.64 };
+/** The same for a flat surface's strip, tube, band or rosette. An end is longer than its tube is wide, for that is how far about its axis it reaches (leftAt). */
+function runsOut(tb, put) {
+  const LONG = 1.5, along = (tip, back, pale) => ({ at: put(back.map((x, k) => tip[k] + LONG * x)), way: scale(sub(put(tip), put(back.map((x, k) => tip[k] + LONG * x))), 1 / LONG ** 2), pow: 1, from: 1 - ((1 - PALES.strip) * pale) / LONG });
+  const H = tb.halfH;
+  if (tb.variant === 'hyperboloid' && tb.style === 'cylinder') return [1, -1].map((s) => along([0, 0, s * H], [0, 0, -s], H));
+  if (tb.variant === 'strip') return tb.style === 'parallel' ? [1, -1].map((s) => along([s * H, 0, 0], [-s, 0, 0], H)) : [along([-H, 0, 0], [1, 0, 0], 1.85 * H)];
+  if (tb.variant === 'rosette') return [{ at: put(tb.apex), way: [0, 0, 0], pow: 1, from: tb.style === 'cone' ? PALES.cone : PALES.strip, round: tb.reach }];
+  if (tb.variant === 'mobius' && tb.style === 'open') { const P = bandPoint(tb), n = cross(P(0, 0), P(Math.PI / 2, 0)); return [{ at: put([0, 0, 0]), way: scale(n, 1 / tb.waistR), pow: 1, from: PALES.band, round: H }]; }
+  return [];
+}
+/** The same for the Möbius band, whose open ends go on across it from its rim. */
+export function bandEndsOf(p) {
+  const tb = p.tube, P = bandPoint(tb), rim = bandRim(tb), at = (i, z) => add(p.c, P(2 * rim.mid(i), 1 + (rim.high + z) / tb.halfH), 1);
+  return rim.far.flatMap((far, i) => { const a = far && at(i, 0), v = far && sub(at(i, HORN_LEN), a); return far ? [{ at: a, way: scale(v, 1 / dot(v, v)), pow: 1, from: HORN_FADE }] : []; });
+}
 /** How much is left to see of the point p: 1 all of it, 0 nothing. (An end's own points stand within 0.4 of its length from its axis) */
 export function leftAt(ends, p) {
   let left = 1;
-  for (const { at, way, pow, from } of ends) {
+  for (const { at, way, pow, from, round } of ends) {
     const v = sub(p, at), t = dot(v, way), ww = dot(way, way);
-    if (t > 0 && dot(v, v) - (t * t) / ww < 0.16 / ww) left = Math.min(left, 1 - smoothstep(from, 1, Math.pow(t, 1 / pow)));
+    if (round) { const r = Math.sqrt(ww), h = r && t / r, far = Math.hypot(Math.sqrt(Math.max(0, dot(v, v) - h * h)) - r, h); left = Math.min(left, 1 - smoothstep(from, 1, far / round)); }
+    else if (t > 0 && dot(v, v) - (t * t) / ww < 0.16 / ww) left = Math.min(left, 1 - smoothstep(from, 1, Math.pow(t, 1 / pow)));
   }
   return left;
 }

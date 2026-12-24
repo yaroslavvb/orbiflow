@@ -124,11 +124,12 @@ export const CROSSCAP_THB = 0.48, CROSSCAP_DOUBLE_FROM = 0.97;
  * The sides of the cell round its rim, counter-clockwise (matching figure.js): handles (cuff a, inner, cuff b, outer),
  * cones/cusps (outer), funnels (open, outer), mirrors (mirror sides from Q to P, outer), cross-caps (cross, outer).
  * Pure handle+cone surfaces (`legacy`) keep the cone-before-handle order so their tiles and prints stay identical.
- * mirrorAxes: the axis each mirror is cut along (axesOf). Null for a mirror with none.
+ * mirrorAxes: the axis each mirror is cut along: the first that axesOf finds, or the one that the parts name themselves (`axes`:
+ * skin-ball.js, whose cell only has to have as many corners as the mirror). Null for a mirror with none.
  */
 function rimSides(parts, legacy) {
   const g = parts.handles | 0, c = parts.cross || 0, cones = parts.cones || [], f = parts.funnels || 0, mirrors = parts.mirrors || [];
-  const sides = [], mirrorAxes = mirrors.map((cs) => axesOf(cs)[0]), side = (type, unit, role, start = 2, more = null) => sides.push({ type, start, cone: -1, unit, role, ...more });
+  const sides = [], mirrorAxes = parts.axes || mirrors.map((cs) => axesOf(cs)[0]), side = (type, unit, role, start = 2, more = null) => sides.push({ type, start, cone: -1, unit, role, ...more });
   if (!mirrorAxes.every(Boolean)) return null;
   const spikes = () => cones.forEach((n, i) => side('outer', -1, '', n, { cone: i }));
   if (legacy && !c && !f) spikes();
@@ -285,9 +286,10 @@ function puffOver({ k, sides, normals: N, verts: V }) {
   };
 }
 
-function makeWorld(key, parts) {
+export function makeWorld(key, parts) {
   const g = parts.handles | 0, c = parts.cross || 0, cones = parts.cones || [], nc = cones.length, f = parts.funnels || 0, mirrors = parts.mirrors || [];
-  const legacy = g >= 1 && !mirrors.length && cones.every(Number.isFinite), rim = rimSides(parts, legacy);
+  // (a cell made for a figure, whose parts name the mirrors' axes even where there are none, has its ends in the figure's order)
+  const legacy = !parts.axes && g >= 1 && !mirrors.length && cones.every(Number.isFinite), rim = rimSides(parts, legacy);
   if (!rim) return null;
   const { sides, mirrorAxes } = rim, k = sides.length, poly = tangentialPolygon(sides.map((s) => s.start)), rho = poly.inradius, N = poly.normals;
   const idealCell = sides.map((s) => s.start === Infinity), hasIdeal = idealCell.some(Boolean);

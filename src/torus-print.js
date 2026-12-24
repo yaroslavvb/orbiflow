@@ -2,11 +2,13 @@
 // needed to get back to the same colour and time. Keep the visible camera
 // and its URL independent of the plane used to supply the texture.
 import { printedNow } from './body-figure.js';
+import { printedUnfold } from './printed-unfold.js';
 import { isDiscShape, printedShape } from './printed-shapes.js';
-import { PAINTED, isPainted, unfoldKeyOf } from './skin-sheet.js';
+import { PAINTED, isPainted, sheetKeyOf } from './skin-sheet.js';
 import { sameView } from './three-planes.js';
 import { refreshView } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
+import { flatFit } from './euclid-rosette.js';
 import { modelOf } from './flat.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
 import { apply, inv, mul } from './hyp.js';
@@ -91,12 +93,16 @@ const slid = (V, V0) => Math.acosh(Math.max(1, mul(V, inv(V0))[8]));
  * figure, and stands as he has it.) On a hyperbolic surface with far ends it is the equidistant disc, which has room for them.
  *   ball, plane   which picture it is, where it is not Poincaré's disc;   lens  how many times nearer than at zoom 1
  */
-function ownCell(shape, printKind, cellScale) {
+function ownCell(shape, printKind, { whole, cover, cellScale }) {
   const fill = 0.96 / shape.wide, reach = shape.kappa > 0 && fill < 1.25 && radialViewDraws(printKind) ? radialParam('equi') : 0;
   if (reach > 0 && shape.reach < 0.96 * reach) return { disc: true, own: true, reach };
-  // (the flat plane at zoom 1 has 2.35 of its units where the discs have their radius, 0.47 of the picture)
-  return { disc: true, own: true, lens: Math.max(1, Math.min(60, fill * (shape.kappa ? 1 : 2.35 / cellScale))), ...(shape.kappa < 0 ? { ball: true } : shape.kappa ? null : { plane: true }) };
+  // (how many of its units the flat plane has at zoom 1 where the discs have their radius, 0.47 of the picture: 2.35, and for a rosette what the page
+  // has set. A rosette's sheet may be wider than that, and then the picture is seen from farther off)
+  if (!shape.kappa) return { disc: true, own: true, plane: true, lens: Math.max(0.5, Math.min(60, (fill * 470) / flatFit(1000, 1000, { whole, cover, cellScale }))) };
+  return { disc: true, own: true, lens: Math.max(1, Math.min(60, fill)), ...(shape.kappa < 0 ? { ball: true } : null) };
 }
+/** A strip and a rosette repeat over no parallelogram, and have no tile of the pattern as a cell. With a print that is a rule, or with the Pattern in sight beside the figure, they read the Pattern as it stands. */
+const ownPlane = (id) => (id === PAINTED.E ? { disc: true, plane: true, lens: 1 } : null);
 
 /** The stage off the screen is so wide, CSS px, where no pane says another width (page.css, .slot-small); a disc has so much of it for its radius; and the pen goes over to the Pattern's own in so many steps. */
 const PLAIN = 580, RADIUS = 0.47, PENS = 12;
@@ -198,10 +204,21 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** A shape as the picture has it that the figure wears: a place of the sheet is a place of the picture, where that is the figure's own (ownCell). */
   const pictured = [null, null];                                               // (closed, and open)
   function inPicture(s) {
-    if (!cell || !(s.opens || cell.own)) return s;
+    // (a strip and a rosette that have no picture of their own read the Pattern as it stands, from the Pattern's own view)
+    const slides = !!cell?.plane && !cell.own && !s.opens, by = slides ? page.view.m.st.view : null;
+    if (!cell || !(s.opens || cell.own || slides)) return s;
     const was = pictured[+!!s.opens];
-    if (was?.of === s && was.cell === cell && was.k === cell.k) return was.shape;
-    return (pictured[+!!s.opens] = { of: s, cell, k: cell.k, shape: { ...s, view: s.opens ? s.seenIn(cell) : pictureOf(cell, true) } }).shape;
+    if (was?.of === s && was.cell === cell && was.k === cell.k && was.by === by) return was.shape;
+    const view = s.opens ? s.seenIn(cell) : slides ? mul(pictureOf(cell), mul(by, s.home)) : pictureOf(cell, true);
+    return (pictured[+!!s.opens] = { of: s, cell, k: cell.k, by, shape: { ...s, view } }).shape;
+  }
+  /**
+   * The figure as he found it, for Unfold's sheet of paper, where the one in front is what the scissors have cut (body-figure.js), whose sheet lies on no flat tile. The two
+   * wear the same print, but a picture that is drawn for the one in front (ownCell) has that one's sheet in its middle, and the other is read there from where it lies beside it.
+   */
+  function asFound() {
+    const s = printedUnfold(page.view.m, cell);
+    return s && cell?.own && shape.from ? { ...s, view: mul(pictureOf(cell, true), mul(shape.from, s.home)) } : s;
   }
   // The figure as it opens (open-unfold.js), of the closed shape `of` seen as the pattern stands now. Where there is none (nothing of it is made, or the surface has none)
   // the closed figure stands.
@@ -272,7 +289,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /**
    * How the stage stands for the next picture, laid anew where that has changed (true: the picture is to be drawn again).
-   *   repeat         a flat surface that wears a picture of the pattern's repeat, which goes on without end
+   *   repeat         a flat surface that wears a picture of the pattern's repeat, which goes on without end (a strip and a rosette have none: the Pattern as it stands, ownPlane)
    *   own            the page's own figure has a picture of its own (ownCell)
    *   tile           and so has a figure that opens, from the press on: a picture of the one tile, which its copies are read off too, where they are alike. The figure that opens
    *                  stands there from then on, shut as yet. (Until Thu 24 Dec 2026 the page's own read the picture it had closed, at the places it has open)
@@ -310,14 +327,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function layOut(way) {
     const model = page.view.m, { kind } = page.print;
     if (way === 'own' || way === 'tile') {
-      const s = way === 'own' ? shape : opening(), c = ownCell(s, kind, disc.cellScale);
+      const s = way === 'own' ? shape : opening(), c = ownCell(s, kind, disc);
       return { way, opens: way === 'tile', from: s.from, mark: `${c.reach}|${c.lens}`, chart: c.ball ? 'projdisc' : c.plane ? 'plane' : c.reach ? 'equi' : 'disc', zoom: c.lens || 1, cell: c };
     }
     const opens = way === 'pattern';
     if (way === 'repeat' || (opens && shape.kappa === 0)) {
       const c = periodCell(model, kind);
+      if (!c) return { way, opens, mark: 'plane', chart: 'plane', zoom: 1, cell: ownPlane(PAINTED.E) };
       // (the off-screen stage is square: a gutter on every side)
-      return c && { way, opens, mark: c.key, chart: 'plane', zoom: 4.7 / (c.span * disc.cellScale), cell: c };
+      return { way, opens, mark: c.key, chart: 'plane', zoom: 4.7 / (c.span * disc.cellScale), cell: c };
     }
     if (way === 'ball') return { way, opens, chart: 'projdisc', zoom: 1, cell: { disc: true, ball: true, lens: 1 } };
     // (the whole ball)
@@ -347,7 +365,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     lined = false;
     const model = page.view.m, on = mode && printedShape(model), id = mode === 'plane' && isPainted(on) ? '' : on, painted = mode === 'paint', printKind = page.print.kind;
     const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedNow(model) : null;
-    cell = own ? ownCell(own, printKind, disc.cellScale) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) : null;
+    cell = own ? ownCell(own, printKind, disc) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) || ownPlane(id) : null;
     shape = cell ? own || printedNow(model, cell) : null;
     shapeView = seen = model.st?.view; shapeRoot = model.st?.root;
     near = askedAt = laid = worn = null;
@@ -544,11 +562,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     follow() { if (lined && page.print.torusMode === 'tiled') edgesOver(); },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.view[8])) : 0; },
-    /** What the page's own figure wears, for Unfold's sheet to wear it too: null where another drawing is in front, or none is painted. `key` changes with anything of it. */
+    /**
+     * What the page's own figure wears, for Unfold's sheet of paper to wear it too: null where another drawing is in front, or none is painted, or where its sheet is not Unfold's own (skin-cross.js). `key` changes with anything of it.
+     * The figure that the scissors cut lies on no flat tile (body-figure.js): then the paper takes the print from the figure as he found it, for they wear the same.
+     */
     worn() {
       if (!isPainted(shape?.id) || !page.print.torusMode || page.print.torusMode === 'plane' || !(rule || tile)) return null;
-      const s = inPicture(shape);
-      return { shape: s, rule, cell, picture: rule ? null : tile, key: `${s.id}|${unfoldKeyOf(page.view.m)}|${page.view.m.st._cutsVer || 0}|${rule ? rule.key : 'picture ' + drawnAt}` };
+      const s = shape.mesh.at(1).tile ? inPicture(shape) : asFound();
+      if (!s?.mesh.at(1).tile) return null;
+      return { shape: s, rule, cell, picture: rule ? null : tile, key: `${s.id}|${sheetKeyOf(page.view.m)}|${page.view.m.st._cutsVer || 0}|${rule ? rule.key : 'picture ' + drawnAt}` };
     },
     /** The print is worn as a rule: the Pattern need not be drawn for it (but to warm its painter). */
     get ruled() { return !!rule && page.print.torusMode === 'paint' && !(due && still()); },
