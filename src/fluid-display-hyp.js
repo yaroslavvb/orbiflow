@@ -133,6 +133,13 @@ function sampleFold(ctx, frame, out, F) {
   }
 }
 
+// The part of the canvas that a round picture of radius r (CSS px) is in: left, bottom, right and top, of 1.
+const box = [0, 0, 1, 1];
+function roundBox({ W, H, cx, cy }, r) {
+  box[0] = (cx - r) / W; box[1] = 1 - (cy + r) / H; box[2] = (cx + r) / W; box[3] = 1 - (cy - r) / H;
+  return box;
+}
+
 const hypLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilinear: 0 };
 
 export function renderHyperbolicBranch(ctx, frame, out) {
@@ -154,6 +161,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   F.meshR = (G.deep || isUhp) ? 0 : (Rpx + 3.0 / curDpr) / COS_PI_12;
   F.meshYMax = G.deep ? H : (isUhp ? Math.max(0, Math.min(H, G.y0 + 3.0 / curDpr)) : H);
   F.drawVerts = G.deep ? 3 : (isUhp ? 6 : 30);
+  if (F.meshMode === 1) out.box = roundBox(frame, Rpx + 3.0 / curDpr);
 
   keepStaticUv(ctx, frame, F);
   const hypZoomGLPre = ctx.hypZoomGL;

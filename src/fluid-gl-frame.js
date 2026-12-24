@@ -64,7 +64,7 @@ export function installFrame(ctx) {
     shockActive: false,
     shockPassRef: null,
     shockPlan: null,
-    shockVelFn: null,
+    shockVelFn: null, box: null,
   };
   const knobNow = (name) => (ctx.knobsGetter ? ctx.knobsGetter(name) : undefined);
 
@@ -283,7 +283,7 @@ export function installFrame(ctx) {
     drawn.fidelityChildActive = false; drawn.fidelityChildSpan = 0;
     drawn.bloomActive = false; drawn.bloomPassRef = null;
     drawn.shockActive = false; drawn.shockPassRef = null;
-    drawn.shockPlan = null; drawn.shockVelFn = null;
+    drawn.shockPlan = null; drawn.shockVelFn = null; drawn.box = null;
     if (!args.paused && frame.kindNow === 'H' && ctx.hypZoomGL && ctx.devGl.isPhone && (ctx.hypZoomGL.dyeRes > 768) !== (frame.chart === 'uhp')) {
       ctx.ensureHypZoomGL();
     }

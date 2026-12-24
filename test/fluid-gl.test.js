@@ -26,7 +26,7 @@ import { createFluidSphereZoomGL, SPHERE_ZOOM_SHADERS } from '../src/fluid-spher
 import { createFluidHypZoomGL, HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
 import { ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from '../src/fluid-zoom-gl.js';
 import { readCuspCadence } from '../src/fluid-gl-cusps.js';
-import { createFluidBloomPass } from '../src/fluid-bloom-gl.js';
+import { createFluidBloomPass, BLOOM_SHADERS } from '../src/fluid-bloom-gl.js';
 import { createHoldGL, createSphereHoldGL } from '../src/fluid-hold-gl.js';
 import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
 import { INK_H_FS, INK_H_VS, INK_E_FS, INK_TILE } from '../src/fluid-gl-ink.js';
@@ -6081,6 +6081,58 @@ test('the ink of a frame of two steps is laid on in the pass that moved it, befo
   } finally {
     resetFlags();
     clearForcedKnobs();
+    env.restore();
+  }
+});
+
+test('the bloom is taken and laid on within the box of a round picture, beside which there is nothing, and over the whole of any other', () => {
+  const prevWin = globalThis.window, prevScreen = globalThis.screen;
+  const env = createMockWebGL2Env({ fboFloatComplete: true, shaders: [FLUID_SHADERS, BLOOM_SHADERS] });
+  try {
+    resetFlags();
+    clearForcedKnobs();
+    globalThis.screen = { width: 1376, height: 894 };
+    globalThis.window = { innerWidth: 1376, innerHeight: 894, matchMedia: () => ({ matches: true }) };
+    const card = watchPasses(env.gl);
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high', isTouch: true });
+    f.setVisible(true);
+    const m = makeModel(parseSignature('*642')), dom = buildFluidDomain(m), picToDom = picToDomMatrix(m, dom), W = 1376, H = 894, R = 0.47 * H;
+    // (a disc in the middle, one with two sides off the screen, one that is off it, and one that is larger than it)
+    const PLACES = [[W / 2, H / 2, R], [100, 60, R], [-2 * R, H / 2, R], [W + 2 * R, -2 * R, R], [W / 2, H / 2, 8 * R]];
+    for (const chart of [...CHARTS, ...CHARTS_MORE, 'log']) {
+      f.setDomain(dom, { preserve: false, burst: false, chart });
+      for (const [cx, cy, Rpx] of PLACES) {
+        for (let i = 0; i < 3; i++) {
+          f.step(1 / 60, { tier: 0, gpuClass: 'tablet_high' });
+          card.take();
+          f.render({ W, H, dpr: 2, chart, zoom: 1, cx, cy, Rpx, picToDom, before: null, open: 0, taps: 0, tier: 0, gpuClass: 'tablet_high' });
+        }
+        const passes = card.take(), says = `${chart}, radius ${Rpx.toFixed(0)} about ${cx.toFixed(0)}, ${cy.toFixed(0)}`;
+        assert.equal(passes.filter((p) => p.draws.some((d) => d.box)).length, chart === 'uhp' || chart === 'band' ? 0 : 2, `${says}: no other pass is kept to a box`);
+        for (const tag of ['BLOOM_PREFILTER_FS', 'BLOOM_COMPOSITE_FS']) {
+          const pass = passes.find((p) => p.draws.some((d) => d.tag === tag));
+          assert.ok(pass && pass.cleared && pass.draws.length === 1, `${says}: ${tag} draws once, into an empty target`);
+          const { box } = pass.draws[0], [w, h] = pass.size;
+          if (chart === 'uhp' || chart === 'band') { assert.equal(box, null, `${says}: ${tag} over the whole`); continue; }
+          // the box holds every pixel that the disc touches, and goes a few beyond them
+          const at = [(cx - Rpx) / W * w, (1 - (cy + Rpx) / H) * h, (cx + Rpx) / W * w, (1 - (cy - Rpx) / H) * h];
+          const cut = (x, most) => Math.max(0, Math.min(most, x)), far = 3 * w / 2237 + 3;
+          assert.ok(box[2] >= 0 && box[3] >= 0, `${says}: ${tag} in ${box}`);
+          if (at[2] < 0 || at[0] > w || at[3] < 0 || at[1] > h) { assert.equal(box[2] * box[3], 0, `${says}: ${tag} in ${box}`); continue; }
+          const edges = [box[0], box[1], box[0] + box[2], box[1] + box[3]];
+          const most = [w, h, w, h], out = [-1, -1, 1, 1];
+          for (let i = 0; i < 4; i++) {
+            const least = cut(at[i], most[i]), beyond = (edges[i] - least) * out[i];
+            assert.ok(beyond >= 0 && beyond <= far, `${says}: ${tag} in ${box}, its side ${i} at ${edges[i]} of ${at[i].toFixed(1)}`);
+          }
+        }
+      }
+    }
+  } finally {
+    resetFlags();
+    clearForcedKnobs();
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
     env.restore();
   }
 });

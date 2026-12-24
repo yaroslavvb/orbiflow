@@ -113,7 +113,8 @@ export function endScene(ctx, frame, out, childActive) {
   if (out.bloomActive && out.bloomPassRef) {
     out.bloomPassRef.endAndComposite({
       dark: frame.dark, wPx, hPx, levels: frame.bloomLevels, motionAlpha: frame.mAlphaR, paintShine: ctx.paintShine,
-      fast: isFastBloom(frame, childActive),
+      // (the shock filter may carry a colour out past a round picture's rim)
+      fast: isFastBloom(frame, childActive), box: shockTex ? null : out.box,
       ...(shockTex ? { sceneTex: shockTex } : null),
     });
     ctx.setVp(0, 0);

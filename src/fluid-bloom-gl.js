@@ -214,6 +214,22 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
   }
 
   const drawPass = (fbo, w, h, over = false) => drawFullscreen(gl, fbo, w, h, perfHooks, over);
+  /**
+   * A pass that reads the scene, over the part `box` of its target alone (left, bottom, right and top, of 1; null: over all of it).
+   * Beside a round picture the scene is empty, and so is what this pass would paint there: the target is emptied, and left.
+   */
+  function drawInBox(box, fbo, w, h) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (box) {
+      const x = Math.max(0, Math.floor(box[0] * w) - 1), y = Math.max(0, Math.floor(box[1] * h) - 1);
+      const right = Math.min(w, Math.ceil(box[2] * w) + 1), top = Math.min(h, Math.ceil(box[3] * h) + 1);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(x, y, Math.max(0, right - x), Math.max(0, top - y));   // (none where the picture is off the screen)
+    }
+    drawPass(fbo, w, h, true);
+    if (box) gl.disable(gl.SCISSOR_TEST);
+  }
 
   function runMipPass(p, src, dst, over = false) {
     bindUniforms(gl, p, {
@@ -250,7 +266,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
     sceneFbo: () => scene,
     sceneTex: () => (scene ? scene.tex : null),
 
-    endAndComposite({ dark = false, wPx = 0, hPx = 0, targetFbo = null, sceneTex = null, intensityScale = 1.0, levels = undefined, motionAlpha = 0, paintShine = null, fast = false } = {}) {
+    endAndComposite({ dark = false, wPx = 0, hPx = 0, targetFbo = null, sceneTex = null, intensityScale = 1.0, levels = undefined, motionAlpha = 0, paintShine = null, fast = false, box = null } = {}) {
       if (!scene || mips.length !== 4) return false;
       const [prefilterP, downsampleP, upsampleP, compositeP] = programs.list();
       const srcSceneTex = sceneTex || scene.tex;
@@ -266,6 +282,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
 
       setPassStateGl(gl);
       gl.bindVertexArray(vao);
+      gl.clearColor(0, 0, 0, 0);
 
       const shineCount = packShine(paintShine), shineAspect = outW / Math.max(1, outH);
 
@@ -280,7 +297,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
         uKnee: 0.25,
       });
       bindShine(prefilterP.u, shineCount, shineAspect);
-      drawPass(top.fbo, top.w, top.h);
+      drawInBox(box, top.fbo, top.w, top.h);
 
       // 2. Downsample mips[startIdx] -> ... -> mips[endIdx - 1]
       gl.useProgram(downsampleP.prog);
@@ -310,7 +327,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
         uIntensity: intensity,
       });
       bindShine(compositeP.u, shineCount, shineAspect);
-      drawPass(targetFbo || null, outW, outH);
+      drawInBox(box, targetFbo || null, outW, outH);
 
       gl.bindVertexArray(null);
       gl.activeTexture(gl.TEXTURE0);
