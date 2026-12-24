@@ -26,7 +26,7 @@
 
 import { warmClockMesh } from './clocks-mesh-gl.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
-import { SHUTTER_LIGHT_GLSL, SRGB_GLSL, setTexParams, attachTex2D, sizeCanvas } from './gl-utils.js';
+import { SHUTTER_LIGHT_GLSL, SRGB_GLSL, setTexParams, attachTex2D, clearTarget, sizeCanvas } from './gl-utils.js';
 import { onSmallPicture, programsAhead } from './programs-ahead.js';
 import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
 import { cornerFrom } from './chart-common.js';
@@ -356,10 +356,9 @@ export function createClocksShutter(under, ready = null) {
   function layAsLight(w, h) {
     lit = lightTarget(lit, w, h);
     if (!lit) return false;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, lit.fbo);
+    clearTarget(gl, lit.fbo, w, h);
     gl.uniform1i(loc.uMode, -3);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D, lit.tex);
     return true;
   }
@@ -466,18 +465,18 @@ export function createClocksShutter(under, ready = null) {
     if (long && lit) { short = lightTarget(short, sw, sh); gl.bindTexture(gl.TEXTURE_2D, lit.tex); }
     const split = long && short ? globeExposure(taps, soft) : null;
     if (split) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, short.fbo);
-      if (sw !== w || sh !== h) gl.viewport(0, 0, sw, sh);
+      clearTarget(gl, short.fbo, sw, sh);
       gl.uniform1i(loc.uPass, 1);
       gl.uniform1f(loc.uSoft, 0);
       gl.uniform1f(loc.uAngle, reach / split.groups);
       gl.uniform2f(loc.uSlide, (sx * (1 + soft)) / split.groups, (sy * (1 + soft)) / split.groups);
       gl.uniform1f(loc.uTaps, split.inner);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      if (sw !== w || sh !== h) gl.viewport(0, 0, w, h);
       gl.bindTexture(gl.TEXTURE_2D, short.tex);
     }
+    // (each of these passes paints its picture whole, and clears it first all the same: the card would else fetch what was there,
+    // a fifth of a millisecond a picture at the iPad's size on an M4)
+    clearTarget(gl, null, w, h);
     gl.uniform1i(loc.uPass, split ? 2 : 0);
     gl.uniform1f(loc.uSoft, soft);
     gl.uniform1f(loc.uAngle, reach);

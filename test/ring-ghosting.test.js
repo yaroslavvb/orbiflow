@@ -474,6 +474,8 @@ test('clocks-shutter-gl uMode == 5 (conformal ring) implements 2-pass SO(2) spli
     pixelStorei: () => {},
     enable: () => {},
     disable: () => {},
+    clearColor: () => {},
+    clear: () => {},
     blendFunc: () => {},
     uniform1i: (k, v) => { uniforms[k] = v; },
     uniform1f: (k, v) => { uniforms[k] = v; },

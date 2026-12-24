@@ -149,11 +149,11 @@ function recordingCard(old = false) {
     createTexture: () => ({}), createFramebuffer: () => ({}), createShader: () => ({}), createProgram: () => ({ names: [] }),
     shaderSource(sh, src) { sh.names = uniformNamesOf(src); }, attachShader(p, sh) { p.names.push(...sh.names); },
     getProgramParameter: (p, what) => (what === 'ACTIVE_UNIFORMS' ? p.names.length : true), getActiveUniform: (p, i) => ({ name: p.names[i] }),
-    bindTexture(_t, tex) { bound.tex = tex; }, bindFramebuffer(_t, fbo) { bound.fbo = fbo; },
+    bindTexture(_t, tex) { bound.tex = tex; }, bindFramebuffer(_t, fbo) { bound.fbo = fbo; bound.clear = false; }, clear() { bound.clear = true; },
     texImage2D(_t, _l, kind, w, h) { bound.tex.kind = kind; bound.tex.size = [w, h]; }, texStorage2D(_t, _l, kind) { bound.tex.kind = kind; },
     framebufferTexture2D(_t, _a, _k, tex) { bound.fbo.tex = tex; },
     uniform1i(name, v) { told[name] = v; }, uniform1f(name, v) { told[name] = v; },
-    drawArrays() { draws.push({ read: bound.tex.kind, into: bound.fbo ? bound.fbo.tex.kind : 'the canvas', size: bound.fbo && bound.fbo.tex.size, ...told }); },
+    drawArrays() { draws.push({ read: bound.tex.kind, into: bound.fbo ? bound.fbo.tex.kind : 'the canvas', size: bound.fbo && bound.fbo.tex.size, clear: bound.clear, ...told }); },
   };
   if (old) own.createVertexArray = undefined;
   const gl = new Proxy(own, { get: (o, k) => (k in o ? o[k] : /^[A-Z0-9_]+$/.test(String(k)) ? k : () => ({})) });
@@ -177,6 +177,7 @@ test('between two pixels of its picture the shutter reads the mean of their ligh
     assert.equal(exposed.length, passes, of);
     for (const draw of exposed) assert.deepEqual([draw.uMode, draw.uLit, draw.read], [mode, 1, 'SRGB8_ALPHA8'], `${of}, pass ${draw.uPass}`);
     if (passes === 2) assert.deepEqual([exposed[0].into, exposed[0].size], ['SRGB8_ALPHA8', [1376, 894]], `${of}: a short exposure is light too`);
+    for (const draw of [laid, ...exposed]) assert.equal(draw.clear, true, `${of}: a picture painted whole is cleared first, or the card fetches the one it covers`);
   }
   // (a WebGL1 has no such picture: there it is read as the screen has it, and put into light after)
   const oldCard = await shutterOn(true);
@@ -236,7 +237,7 @@ test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full vi
     bindBuffer() {}, bufferData() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
     bindFramebuffer() {}, checkFramebufferStatus: () => 1, framebufferTexture2D() {},
     bindTexture() {}, texParameteri() {}, useProgram() {}, activeTexture() {}, pixelStorei() {},
-    enable() {}, disable() {}, blendFunc() {}, uniform1i() {}, uniform1f() {}, uniform2f() {}, uniform3f() {},
+    enable() {}, disable() {}, blendFunc() {}, clearColor() {}, clear() {}, uniform1i() {}, uniform1f() {}, uniform2f() {}, uniform3f() {},
     viewport(x, y, w, h) { viewports.push([x, y, w, h]); },
     texImage2D(_t, _l, _if, _w, _h, _b, _f, _ty, data) { if (data !== null) uploads.full++; },
     texSubImage2D() { uploads.sub++; },
