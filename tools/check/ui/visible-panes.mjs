@@ -1,6 +1,7 @@
 import { contextOf, pick } from '../../lib/devices.mjs';
 import { base, errors, ok, openBare, rest, section, waitFrames } from '../harness.mjs';
 import { linesAt, sidesOf } from '../helpers/open-seams.mjs';
+import { shapeOf } from '../helpers/cut-shape.mjs';
 
 // n-1214-091733 / n-1214-131537. The same Cut can expose one or both
 // canvases. The fullscreen class can cover a pane that is still drawing.
@@ -51,10 +52,18 @@ section('Visible panes in visual telemetry across Cut, fullscreen and the catalo
 section('Visible panes in a settled Cut recording', async () => {
   if (!['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw new Error('Local build required');
   const handle = 'k=o**&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_0_0&print=chain&marks=0&v=0_0.3863447319_0.5149846874_1.746038839&eye=-0.288_0.341_1_0.108&s=aA&tab=surface';
-  // The link saved with the note and the second cut used for the
-  // mesh regression expose different numbers of measurable inner joins.
-  for (const [label, hash, expected] of [
-    ['reported', handle, 1], ['comparison', handle.replace('3.6_0_0', '3.6_-0.226_4'), 2],
+  // The link saved with the note, and the second cut used for the
+  // mesh regression.
+  // Until Thu 24 Dec 2026 the bare figure stood there, a ball with necks,
+  // and the record told how many ends of the chosen handle the meter of
+  // jagged bands had measured on it: 1 and 2. The page's own shape is cut
+  // now. It is one mesh with no such join, so the meter is silent and the
+  // record has nothing of it (highlighted-cut-bands-... measures those
+  // bands in the picture). Whatever the record says of bands has to be
+  // what the stage measured, and of the handle that is chosen; and the
+  // stage has the handle's two ends and the cut that is made in sight.
+  for (const [label, hash, cuts] of [
+    ['reported', handle, 'c1'], ['comparison', handle.replace('3.6_0_0', '3.6_-0.226_4'), 'c1,c4'],
   ]) {
     const { ctx, page } = await openBare(contextOf(pick('laptop')[0]), hash, true, { shipped: true });
     try {
@@ -63,11 +72,15 @@ section('Visible panes in a settled Cut recording', async () => {
       const result = await page.evaluate(() => {
         const e = window.orbiflow.skipLog.flush('marker'), d = e.diagnostics;
         return { cut: e.decomposing, panes: d.visiblePanes, ends: d.cutBands?.handleEnds,
-          selection: d.cutBands?.selection, sampled: window.orbiflow.stage.cutBandInfo()?.handleEnds };
+          selection: d.cutBands?.selection, sampled: window.orbiflow.stage.cutBandInfo()?.handleEnds,
+          chosen: [...window.orbiflow.stage.deco.selected].sort().join() };
       });
+      const shape = await shapeOf(page);
+      result.numbers = shape && Object.keys(shape.numbers).sort().join();
       ok(result.cut && result.panes === 'both' && result.ends === result.sampled &&
-        result.ends === expected && result.selection === 'aA',
-        label + ' Cut ties the sampled ends to the visible handle', JSON.stringify(result));
+        (result.ends === undefined || result.selection === 'aA') &&
+        result.chosen === 'c1+,c1-' && !!shape?.names['c1-'] && !!shape?.names['c1+'] && result.numbers === cuts,
+        label + ' Cut records both panes, and ties the sampled ends to the visible handle', JSON.stringify(result));
       if (process.env.ORBIFLOW_CUT_SHOTS) await page.locator('#slot-main').screenshot({
         path: process.env.ORBIFLOW_CUT_SHOTS + '/' + label + '.png', scale: 'css' });
     } finally { await ctx.close(); }
