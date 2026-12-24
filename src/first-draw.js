@@ -101,6 +101,33 @@ export function cardIsBusy(card = theCard) {
   return card.size > 0;
 }
 
+const MET = 'orbiflow.card', MOST_MET = 800;
+/** A short name for the texts of a program. */
+export function nameOfTexts(...texts) {
+  let h = 0x811c9dc5;
+  for (const text of texts) for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+/**
+ * The first draws that the card of this browser made on earlier visits (add's `key`). The system keeps what was built at them, so they
+ * take next to nothing now: they are given to the card in one go, and nobody waits. By the clock alone the page cannot tell: under a hand
+ * it looks at its card once in 30 to 50 ms, and with a few at a time between two looks 3333's Quotient came to its card 380 ms later than
+ * before on every visit after the first (Chrome on an M5, Thu 24 Dec 2026). After a build that changes some of the texts those alone are
+ * new to the card, and have their turns. (Where the system has let go of what it kept they come in one long go, as they all did before.)
+ */
+export function createMet({ storage = () => localStorage, browser = globalThis.navigator?.userAgent || '' } = {}) {
+  let before = null;                           // (as the page opened: what is made on this visit is for the next)
+  const kept = () => { try { const it = JSON.parse(storage().getItem(MET)); return it.browser === browser && Array.isArray(it.met) ? it.met : []; } catch { return []; } };
+  return {
+    has: (key) => !!key && (before ??= new Set(kept())).has(key),
+    add(keys) {
+      const met = [...new Set([...kept(), ...keys])].slice(-MOST_MET);
+      try { storage().setItem(MET, JSON.stringify({ browser, met })); } catch { /* a page that may keep nothing has them a few at a time each time */ }
+    },
+  };
+}
+const metBefore = createMet();
+
 /** The first draws that wait on a context, whoever asked for them, and whether its card is at one. */
 export function turnsOf(gl) {
   if (!contexts.has(gl)) contexts.set(gl, createTurns(gl));
@@ -110,9 +137,14 @@ export function turnsOf(gl) {
 /** The context is lost, or let go: what waited for its first draw there is no more. */
 export function forgetTurns(gl) { contexts.delete(gl); }
 
-export function createTurns(gl, { now = nowMs, card = theCard } = {}) {
+export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore } = {}) {
   const fence = createGpuFenceTracker(gl, { maxInFlight: 2, staleMs: 8000, now }), waiting = [];
-  const through = () => !fence.poll().inFlight;
+  const atCard = [];                           // (the keys of those that it was given)
+  const through = () => {
+    if (fence.poll().inFlight) return false;
+    if (atCard.length) met.add(atCard.splice(0));
+    return true;
+  };
   const send = () => {
     if (!fence.push()) { gl.flush?.(); return false; }   // (sent all the same: a canvas that is not shown yet keeps what it was told until its first picture)
     card.add(through);
@@ -123,8 +155,10 @@ export function createTurns(gl, { now = nowMs, card = theCard } = {}) {
   let sent = 0, sentAt = 0, alone = false, room = 0, held = () => false;
   return {
     /**
-     * A first draw, for its turn: { draw(), weight, running, last }. weight: how long the program's source is, by which its time goes
+     * A first draw, for its turn: { draw(), weight, running, last, key }. weight: how long the program's source is, by which its time goes
      * closely. running: a picture moves meanwhile. last: no picture waits for it yet, and it lets those go first that one waits for.
+     * key: the program's texts and the kind of picture (nameOfTexts), by which the next visit knows it (createMet). (Where draw() made
+     * none after all it answers false.)
      */
     add(one) {
       const i = one.last ? -1 : waiting.findIndex((w) => w.last);
@@ -150,12 +184,15 @@ export function createTurns(gl, { now = nowMs, card = theCard } = {}) {
       sent = 0; sentAt = now(); alone = false;
       const others = waiting.length > 0 && cardIsBusy(card);
       while (waiting.length && !others && !alone && !held(waiting[0])) {
-        const { draw, weight, running = false } = waiting[0];
-        if (sent && (running || sent + weight > room)) break;
+        const { draw, weight, running = false, key = '' } = waiting[0], isMet = met.has(key);
+        if (!isMet && sent && (running || sent + weight > room)) break;
         waiting.shift();
+        let isMade = false;
+        try { isMade = draw() !== false; } catch { /* then the picture that needs it makes its first draw */ }
+        if (isMet) continue;
         alone = running;
-        try { draw(); } catch { /* then the picture that needs it makes its first draw */ }
         sent += weight;
+        if (key && isMade) atCard.push(key);
       }
       return (!!sent && send()) || waiting.length > 0;
     },

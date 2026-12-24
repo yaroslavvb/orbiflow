@@ -18,7 +18,7 @@ import {
   probeFormat, safeDel, sizeCanvas, askAhead
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
-import { drawFirst, forgetTurns, turnsOf } from './first-draw.js';
+import { drawFirst, forgetTurns, nameOfTexts, turnsOf } from './first-draw.js';
 import { programsAhead, programsAtOnce } from './programs-ahead.js';
 import {
   GROUND_VS, GROUND_FS, RIBBON_VS, RIBBON_FS, DOT_VS, DOT_FS, BAND_FIELD_VS, BAND_FIELD_DOT_VS, BAND_FIELD_FS, LINE_FIELD_FS,
@@ -890,9 +890,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const name = PROGRAM_NAMES[idx];
     const ways = isCopy(name) ? ['light'] : isShutter(name) ? ['light', 'canvas'] : isSrgbFboSupported() ? ['canvas', 'shown', 'light'] : ['canvas', 'shown'];
     const blend = name === 'ground' || isShutter(name) || isCopy(name) ? null : ['ONE', 'ONE_MINUS_SRC_ALPHA'];
-    const [, fs] = idx < CORE_PROGRAM_SPECS.length ? CORE_PROGRAM_SPECS[idx] : LIGHT_PROGRAM_SPECS[idx - CORE_PROGRAM_SPECS.length];
+    const [vs, fs] = idx < CORE_PROGRAM_SPECS.length ? CORE_PROGRAM_SPECS[idx] : LIGHT_PROGRAM_SPECS[idx - CORE_PROGRAM_SPECS.length], texts = nameOfTexts(vs, fs);
     return ways.map((way) => ({
-      name, way, weight: fs.length,                                                     // (the time goes by this text; the corners' own, as long, takes next to none)
+      name, way, key: texts + way,
+      weight: fs.length,                                                                // (the time goes by this text; the corners' own, as long, takes next to none)
       draw: () => onCorners(name, (vao) => drawFirst(gl, vao, made, { into: kindOf(way), blend })),
     }));
   }

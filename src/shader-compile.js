@@ -258,9 +258,9 @@ export function createShaderCompileManager({
       draws.forEach(({ draw, ...one }, i) => turns.add({
         ...one,
         draw() {
-          if (finished) return;
+          if (finished) return false;
           owed -= 1;
-          try { draw(); } finally { if (i === end) task.advance(1); }
+          try { return draw(); } finally { if (i === end) task.advance(1); }
         },
       }));
       if (end < 0) task.advance(1);

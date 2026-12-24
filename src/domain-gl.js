@@ -18,7 +18,7 @@ import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, limitsOf, slantExtOf } from './gl-utils.js';
 import { touchScreen, density } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
-import { drawFirst } from './first-draw.js';
+import { drawFirst, nameOfTexts } from './first-draw.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, wholePlane, printCell, lawOf } from './domain-bake.js';
 import { straightId, flatCell, homeVi, discCell, atlasStretch, bandLaw, mirrorOf, packBands, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
@@ -143,10 +143,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (!chainGL || !chainGL.willFold) return [];
     const [vs, fs] = kind === 'H' ? [DOMAIN_H_VS, DOMAIN_H_FS] : [DOMAIN_E_VS, DOMAIN_E_FS], turn = chainGL.willFold(kind);
     const draws = ['canvas', 'light'].map((way) => ({
-      name: 'fold' + kind, way, weight: vs.length + fs.length, last: turn !== 'first',
+      name: 'fold' + kind, way, key: nameOfTexts(vs, fs) + way, weight: vs.length + fs.length, last: turn !== 'first',
       draw() {
-        if (lost || disposed) return;
-        if (way === 'canvas' && chainGL.isActive()) return;
+        if (lost || disposed || (way === 'canvas' && chainGL.isActive())) return false;
         gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, wallUbo);
         drawFirst(gl, chainGL.getEmptyVao(), made, { into: way === 'canvas' ? null : { internal: gl.SRGB8_ALPHA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE } });
       },

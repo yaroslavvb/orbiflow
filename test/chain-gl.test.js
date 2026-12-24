@@ -768,7 +768,9 @@ const isMade = async (chain) => {
 };
 
 test('the painter\'s first draws are made one at a time, those that the picture needs and no more before it is ready; the rest while the page rests, and none on a canvas that is shown', async (t) => {
-  const { gl, turns, next, chain } = onColdCard(t);
+  const { gl, turns, next, chain } = onColdCard(t), box = {}, had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => box[k] ?? null, setItem(k, v) { box[k] = v; } }, configurable: true, writable: true });
+  t.after(() => { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; });
   chain.foresee?.(QUOTIENT);
   chain.open();
   await isMade(chain);
@@ -779,6 +781,7 @@ test('the painter\'s first draws are made one at a time, those that the picture 
   const into = (drew) => drew.reduce((n, { into: kind }) => { const k = { canvas: 'canvas', [gl.RGBA8]: 'shown', [gl.SRGB8_ALPHA8]: 'light' }[kind]; return { ...n, [k]: (n[k] || 0) + 1 }; }, {});
   const row = turns.flatMap(({ drew }) => drew);
   assert.deepEqual(into(row), { canvas: 4, shown: 3, light: 3 }, 'its ground, cones and lines on the canvas and as they move; the shutter of its chart, and the two copies');
+  assert.equal(new Set(JSON.parse(box['orbiflow.card'] || '{}').met).size, row.length, 'each is known to the next visit, by a name of its own (first-draw.js, createMet)');
 
   chain.setVisible(true);                                                             // (its first picture is up)
   turns.length = 0;

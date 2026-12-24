@@ -22,7 +22,7 @@ import { nowMs } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { programsAhead, programsAtOnce, onSmallPicture } from './programs-ahead.js';
 import { later } from './loop.js';
-import { cardIsBusy, drawFirst, turnsOf } from './first-draw.js';
+import { cardIsBusy, drawFirst, nameOfTexts, turnsOf } from './first-draw.js';
 import { blurOnsetRamp, exposureSpan } from './chain-gl-geom.js';
 import { softEnd } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
@@ -256,9 +256,9 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       // (the still ball's program and the one that ends a turn draw onto the canvas, and are made there one by one as long as nothing is
       // shown on it: the ball's first picture made both, 131 ms on an M5)
       firstDraws: (i, made) => (isShown() || (i !== 0 && i !== 2) ? [] : [{
-        weight: GLOBE_SPECS[i][0].length + GLOBE_SPECS[i][1].length, last: !isNext(),
+        key: nameOfTexts(GLOBE_SPECS[i][0], GLOBE_SPECS[i][1]) + 'canvas', weight: GLOBE_SPECS[i][0].length + GLOBE_SPECS[i][1].length, last: !isNext(),
         draw() {
-          if (isShown()) return;
+          if (isShown()) return false;
           if (i === 2) screenWarmed = true;
           drawFirst(gl, emptyVao, made, { into: null });
         },

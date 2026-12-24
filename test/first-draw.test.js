@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cardIsBusy, createTurns, drawFirst, forgetTurns, turnsOf } from '../src/first-draw.js';
+import { cardIsBusy, createMet, createTurns, drawFirst, forgetTurns, nameOfTexts, turnsOf } from '../src/first-draw.js';
 import { createShaderCompileManager } from '../src/shader-compile.js';
 import { createMockGl } from './_gl-mock.js';
 
@@ -53,6 +53,43 @@ test('a card that kept what it built has them all in three turns, though the pag
   const made = [];
   while (turns.busy()) { made.push(card.made.length); card.at += 17; }
   assert.deepEqual(made, [1, 9, 40]);
+});
+
+/** What a browser keeps for a page, from one visit to the next. */
+const drawer = (kept = {}) => ({ kept, getItem: (key) => kept[key] ?? null, setItem(key, value) { kept[key] = value; } });
+
+// Under a hand the page looks at its card once in 30 to 50 ms, which is all that it can say of how long the card was at it: on every visit
+// after the first 3333's Quotient came to its card 380 ms later than before (Chrome on an M5, Thu 24 Dec 2026).
+test('what the card made on an earlier visit it is given in one go, and nobody waits; what a new build brought has its turns', () => {
+  const box = drawer(), visit = (names, browser = 'one') => {
+    const { gl, card, now } = slowCard(), turns = createTurns(gl, { now, card: new Set(), met: createMet({ storage: () => box, browser }) });
+    some(card, names.length).forEach((one, i) => turns.add({ ...one, key: nameOfTexts('v', names[i]) + 'canvas' }));
+    const made = [];
+    while (turns.busy()) { made.push(card.made.length); card.at += 60; }
+    return { made, all: card.made.length };
+  };
+  const names = [...'abcdefghijkl'];
+  assert.ok(visit(names).made.length > 6, 'nobody knows them: a few at a time');
+  assert.deepEqual(visit(names), { made: [], all: 12 }, 'all of them before the page looks at its card once');
+  assert.deepEqual(visit(['a', 'X', 'b', 'Y', 'c']), { made: [3, 5], all: 5 }, 'a turn for each of the two that are new, and the others beside them');
+  assert.deepEqual(visit(['X', 'Y', 'a']), { made: [], all: 3 }, 'which it knows from then on');
+  assert.ok(visit(names, 'another').made.length > 6, 'another browser, or its next version, builds them again');
+
+  // (a page that may keep nothing, and one that finds there what it cannot read)
+  for (const storage of [() => { throw new Error('nothing may be kept'); }, () => drawer({ 'orbiflow.card': '{"browser":"one"}' }), () => drawer({ 'orbiflow.card': 'x' })]) {
+    const { gl, card, now } = slowCard(), turns = createTurns(gl, { now, card: new Set(), met: createMet({ storage, browser: 'one' }) });
+    for (const one of some(card, 3)) turns.add({ ...one, key: 'a' });
+    while (turns.busy()) card.at += 60;
+    assert.equal(card.made.length, 3);
+  }
+});
+
+test('one that was not made after all is not known on the next visit', () => {
+  const box = drawer(), { gl, card, now } = slowCard(), turns = createTurns(gl, { now, card: new Set(), met: createMet({ storage: () => box, browser: 'one' }) });
+  const [a, b, c] = some(card, 3);
+  turns.add({ ...a, key: 'made' }); turns.add({ ...b, key: 'none', draw: () => false }); turns.add({ ...c, key: 'thrown', draw() { throw new Error('no such target'); } });
+  while (turns.busy()) card.at += 60;
+  assert.deepEqual(JSON.parse(box.kept['orbiflow.card']).met, ['made']);
 });
 
 test('under a picture that moves it makes one at a time, however quick it is', () => {
@@ -246,6 +283,20 @@ test('programs that are linked all at once are all asked for before the first of
   });
   while (clock.step());
   assert.deepEqual(done, [...Array(12).fill('asked'), ...Array(12).fill('drawn'), 'ready']);
+});
+
+test('a batch whose first draws the card has made on an earlier visit is done as soon as its programs have linked', (t) => {
+  const { gl, card } = slowCard(), clock = steps(), queue = createShaderCompileManager(clock), drawn = [];
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; });
+  const box = drawer({ 'orbiflow.card': JSON.stringify({ browser: globalThis.navigator?.userAgent || '', met: ['0', '1', '2'] }) });
+  Object.defineProperty(globalThis, 'localStorage', { value: box, configurable: true, writable: true });
+  let made = null;
+  queue.compileBatchAsync(gl, [['v', 'a'], ['v', 'b'], ['v', 'c']], {
+    firstDraws: (idx) => [{ weight: 1000, key: String(idx), draw() { drawn.push(idx); card.through = false; } }], onDone(all) { made = all; },
+  });
+  for (let n = 0; n < 4; n++) clock.step();
+  assert.deepEqual([made?.length, drawn], [3, [0, 1, 2]], 'though the card has not come to them yet');
 });
 
 test('a batch that is let go draws with nothing more', () => {

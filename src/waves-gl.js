@@ -32,7 +32,7 @@ import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
 import { shaderCompile } from './shader-compile.js';
-import { drawFirst } from './first-draw.js';
+import { drawFirst, nameOfTexts } from './first-draw.js';
 import { UHP_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 const MAX_WALLS = 48;
@@ -779,10 +779,10 @@ export function createWavesGL(overlayCanvas, opts = {}) {
    */
   function firstDrawsOf(kind, made, isMain) {
     const first = (srcText, into, program) => ({
-      weight: VS.length + srcText.length,
+      key: nameOfTexts(VS, srcText) + (into ? 'shown' : 'canvas'), weight: VS.length + srcText.length,
       draw() {
         const p = program();
-        if (!p || (!into && log.frames)) return;
+        if (!p || (!into && log.frames)) return false;
         [wallUbo, srcUbo, frameUbo].forEach((rows, i) => gl.bindBufferBase(gl.UNIFORM_BUFFER, i, rows));
         drawFirst(gl, vao, p, { into });
       },
