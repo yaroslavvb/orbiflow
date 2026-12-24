@@ -327,5 +327,6 @@ export const FILES = [
   'ui/three-yeses-the-front-the-scissors-and-plain.mjs',
   'ui/no-address-is-written-while-a-picture-moves.mjs',
   'unfold/the-press-of-unfold-and-zip-waits-for-nothing.mjs',
+  'quality/a-small-card-that-stays-late-moves-a-smaller-picture.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

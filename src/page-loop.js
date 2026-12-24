@@ -85,7 +85,7 @@ export function createPageLoop(deps) {
   const { meter, governor, afterFrameFidelity } = pageFidelity;
   const { wv } = sceneCtrl;
 
-  const { lodGov, scheduleRestRedraw, finishRestTimer, resetLodGov, noteMotion, noteStill } = createPageLod({
+  const { lodGov, scheduleRestRedraw, finishRestTimer, resetLodGov, noteMotion, noteOwnFrame, noteStill } = createPageLod({
     page, fluid, disc, playCtrl, governor, fluidy, activeChart, camAcc,
   });
   const { tendTiler } = createPageTiler({ page, activeChart, sceneCtrl });
@@ -364,7 +364,7 @@ export function createPageLoop(deps) {
     torusPrint, camAcc, asSeen,
     beforePan: () => camAcc.beforePan(snapshotCamera()),
     protoStats,
-    lodGov,
+    lodGov, noteOwnFrame,
     fstate,
     isFluidBare,
     isBareFluidRimCurrent,

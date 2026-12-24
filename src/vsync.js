@@ -1144,10 +1144,13 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   const known = () => (trusted() ? lastShown : serial);      // (the browser's word of a picture comes 70 ms after it)
   const witness = () => (trusted() ? 'shown' : serial - lastHanded <= 90 ? 'handover' : 'clock');
   const fpsLine = (now = 0) => (serial < 0 ? 0 : wholeRate(now - lostAt > RECENT_MS ? acc.full() : acc.fps(known())));
-  /** The counts by runs, as they were before the account: what the governor goes by. */
+  /**
+   * The counts by runs, as they were before the account: what the governor goes by. And of the account the pictures lost but for
+   * those the page's own script cost: late frames side by side are one run, however many pictures each of them costs (plan-late.js, arrears).
+   */
   const runStats = () => ({
     frames: n, shown, skips: runs, hitches, clockSkips, inTimeSkips: trust ? inTime : 0, gpuShownSkips: trust ? gpuShown : 0,
-    by: witness(),
+    lost: acc.skips() - causeCounts['work-overrun'], by: witness(),
   });
   const cursor = () => ({
     generation, serial, eventSeq, frames: n, skips: acc.skips(), hitches, slow, lostRefreshes, onsetSkips, webkitBegunLate,

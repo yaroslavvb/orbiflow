@@ -46,8 +46,9 @@ export function createPageGovernor({
   setQualityNow(governor.snapshot());
   tierNow = Number.isFinite(getQualityNow()?.tier) ? getQualityNow().tier : 0;
 
-  // (it goes by the runs of late frames, the count its limits were set by; the line's skips are the pictures left out: vsync.js)
-  const skipRuns = { stats: () => syncMon.runStats() };
+  // (it goes by the runs of late frames, the count its limits were set by; the line's skips are the pictures left out: vsync.js.
+  // It asks at each look, every half second, and so is told what the card took for a picture in that time)
+  const skipRuns = { stats: () => Object.assign(syncMon.runStats(), { cardMs: meter.takeCardMs() }) };
 
   function holdTier(next) {
     const snap = governor.setTier(next);
