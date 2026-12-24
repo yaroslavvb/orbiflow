@@ -54,7 +54,7 @@ export function createPageAsk(page, { fluidHasPiece }) {
   const radialRefused = (chart) => isKind('H') && isRadialChart(chart) && !radialViewDraws(page.print.kind);
   /** The least and the most that the pattern is magnified in the chart it is in, and a number brought between the two. (Where a hand's own zoom of a flat pattern ends goes by the place it zooms about: page-camera.js, zoomEnd.) */
   const patZoomMin = () => (isRosette(page.view.m) ? Math.max(ZOOM_MIN, ROSETTE_ZOOM_MIN) : isKind('H') ? Math.max(ZOOM_MIN, chartZoomMin(page.view.chartKind)) : ZOOM_MIN);
-  const patZoomMax = () => (isKind('H') ? chartZoomMax(page.view.chartKind) : isKind('E') ? euclidZoomMax(activeEuclidChart()) : ZOOM_MAX);
+  const patZoomMax = () => (isKind('H') ? chartZoomMax(page.view.chartKind) : isKind('E') ? euclidZoomMax(activeEuclidChart(), euclidSubtype(page.view.m)) : ZOOM_MAX);
   const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(patZoomMin(), Math.min(patZoomMax(), z)) : 1);
   /** A rosette that a hand turns about its middle and does not slide (euclid-rosette.js, rosetteLocked). */
   const lockedRosette = () => isRosette(page.view.m) && activeEuclidChart() === 'plane' && rosetteLocked(page.view.m.st.rosette);

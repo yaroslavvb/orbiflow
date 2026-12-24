@@ -424,11 +424,11 @@ export function euclidScaleAt(G, p) {
 }
 
 /**
- * The most that any place of a flat surface's chart is magnified, as an address may open it, where that is not 8: on the
- * ring the strip closes on itself, and past a thousand times a shader's own numbers are too coarse for the ball.
+ * The most that any place of a flat surface's chart is magnified, as an address may open it: 8; on the ring, where the strip
+ * closes on itself, less; and on the ball, for a pattern that goes on to the plane's infinity, a thousand, past which a
+ * shader's own numbers are too coarse.
  */
-const ZOOM_ENDS = { ring: 3.2, riemann: 1000 };
-export const euclidZoomMax = (chart) => ZOOM_ENDS[chart] ?? ZOOM_MAX;
+export const euclidZoomMax = (chart, subtype = 'wallpaper') => (chart === 'ring' ? 3.2 : chart === 'riemann' && subtype === 'wallpaper' ? 1000 : ZOOM_MAX);
 
 /**
  * How far the picture is magnified at most about its place (x, y): until one piece of the surface there is as high as the
@@ -439,8 +439,8 @@ export const euclidZoomMax = (chart) => ZOOM_ENDS[chart] ?? ZOOM_MAX;
  * it doesn't make sense to zoom beyond a certain point, so establish reasonable limits."
  */
 export function euclidZoomEnd(G, x, y) {
-  const most = euclidZoomMax(G.chart);
-  if (!(most > ZOOM_MAX) || G.subtype !== 'wallpaper') return Math.min(most, ZOOM_MAX);
+  const most = euclidZoomMax(G.chart, G.subtype);
+  if (!(most > ZOOM_MAX)) return most;
   // (beside the ball: the nearest place of its edge)
   const dx = x - G.cx, dy = y - G.cy, k = Math.min(1, (0.999 * G.Rpx) / Math.hypot(dx, dy));
   const at = unprojectEuclid(G, G.cx + k * dx, G.cy + k * dy), px = Math.sqrt(AREA) * euclidScaleAt(G, at.p) / G.zoom;

@@ -11,7 +11,7 @@ import { installViewPop } from './page-pops.js';
 
 export function installViewCard({ page, ask, parts, dom: { $ } }) {
   const { disc } = parts;
-  const { isKind, hasPattern, onBand, patZoomMin, activeEuclidChart } = ask;
+  const { isKind, hasPattern, onBand, patZoomMin, patZoomMax, activeEuclidChart } = ask;
   return installViewPop({
     $,
     // (on a hyperbolic surface the card has the radial views beside the list's: his ask of Sat 19 Dec 2026, "Give me an
@@ -26,12 +26,13 @@ export function installViewCard({ page, ask, parts, dom: { $ } }) {
       return { ...v, ids, picOf: (id) => parts.views.viewPic(v.family, id), whyNot: parts.charts.whyNotView };
     },
     setView: (id) => parts.charts.setChart(id),
-    // (the slider ends where the picture does that is zoomed about its middle: at 8, and on Riemann's sphere as far on as the place in the middle lets one go;
-    //  a picture that a pointer has taken further in than that has the slider at its end. A hyperbolic one goes on under a wheel alone)
+    // (the slider goes from the chart's one end to the other, and stands still as the picture moves. `end`: how far in the place in the middle
+    //  of the picture lets one go, which on Riemann's sphere is another with every step of the ball; or how far in it stands already, taken there
+    //  by a pointer. A hyperbolic picture goes on past the slider's 8 under a wheel alone)
     zoom: () => {
       if (!hasPattern()) return null;
-      const z = page.view.patZoom;
-      return { z, min: patZoomMin(), max: isKind('H') ? ZOOM_MAX : Math.max(parts.camera.zoomEnd(), z) };
+      const z = page.view.patZoom, max = isKind('H') ? ZOOM_MAX : patZoomMax();
+      return { z, min: patZoomMin(), max, end: isKind('E') ? Math.max(parts.camera.zoomEnd(), z) : max };
     },
     zoomBy: (d) => disc.zoomBy(d, undefined, undefined, 'asked'),
     // (a radial view's own number, its reach or the soft disc's pull: radial-chart.js)

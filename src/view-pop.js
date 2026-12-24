@@ -27,7 +27,7 @@ export const VIEW_CARD_LEAST = 120;
  *         views() → { family, ids, now, nameOf(id), picOf(id) → Element | null, whyNot?(id) → '' | the few words
  *           that say why a view cannot be had now (it is gray, and a press on it says them) },  setView(id),
  *         onWhy?(el, text) (says a gray view's words at it),
- *         zoom() → { z, min, max },  zoomBy(dLog),
+ *         zoom() → { z, min, max, end? },  zoomBy(dLog),
  *         param?() → { name, v, min, max, own?, snap? } | null (the view's own number: a radial view's reach; `own` is
  *         what the surface gives it, where the slider comes to rest within `snap`),  setParam?(v),
  *         canTurn() → bool,  turnBy(radians, clockwise on the screen positive),
