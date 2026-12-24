@@ -286,7 +286,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const frame = { t: 1, tile: 0, ...way, cell, zoom, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, plain: plain(), bare: plain() && isPainted(shape?.id) && !shape.figure, lit: +(plain() || onGlobe(page.print.kind)) };
     if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
     if (shape) frame.fine = fine.of(shape.mesh.at(1), !!shown?.opens);
-    stage.setTorusUnfold?.(told = shape || shown ? { ...frame, shape: shown } : null);
+    // (Plain, and nothing to open yet: the bare figure stands there, though the page has given the stage the one that opens, from the press of Unfold on)
+    const closed = plain() && isPainted(printedShape(page.view.m)) ? { t: 1, tile: 0, bare: true } : null;
+    stage.setTorusUnfold?.(told = shape || shown ? { ...frame, shape: shown } : closed);
   }
   function unfold(frame) {
     journey = frame;

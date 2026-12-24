@@ -222,11 +222,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const blind = () => { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; S.warm = S.firstDraw = () => false; return S; };
   if (!gl) return blind();
   const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  /** The picture's own places, and its middle: for what is drawn on it and not in the figure's space. */
+  const STRAIGHT = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), NOWHERE = new Float32Array(3);
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
   let gpuFence = null, gpuFrameSeq = 0;
   let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null;
-  let ico = null, ballMesh = null, hullMesh = null, beadMesh = null;
+  let ico = null, ballMesh = null, hullMesh = null, beadMesh = null, everywhere = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
   let prevPverts = null;
@@ -290,7 +292,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   ];
   // While they are being linked: what asks nothing.
   const meshes = [
-    () => { beadMesh = mkMesh(icosphere(2)); },
+    () => { beadMesh = mkMesh(icosphere(2)); everywhere = mkMesh({ pos: Float32Array.of(-1, -1, 1, 3, -1, 1, -1, 3, 1), idx: Uint32Array.of(0, 1, 2) }); },   // (and one triangle that has all of the picture, behind all there is: paleBeside)
     () => { hullMesh = mkMesh(icosphere(3)); },
     () => { ico = icosphere(4); ballMesh = mkMesh(ico); },
     () => {
@@ -326,6 +328,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); }),   // (the lines on a print)
     first(() => firstWith(ball, ballMesh.vao)),
     first(() => firstWith(bead, beadMesh.vao)),
+    first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); }),   // (paleBeside)
     first(() => firstWith(patch, pvao)),
     first(() => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
   ];
@@ -359,7 +362,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let leftAt = -1;
   const foldedPrint = frame => frame?.t === 1 && !frame.tile ? frame.shape : undefined;
   /** The closed shape that the figure's own mesh is made of. (One that opens in its own figure's place, open-unfold.js, has it still: no mesh is made as it begins to open, nor as it has shut) */
-  const closedPrint = frame => (frame?.bare ? undefined : frame?.shape?.closed ?? foldedPrint(frame));
+  const closedPrint = frame => (frame?.bare ? undefined : frame?.shape?.closed ?? foldedPrint(frame)), bodyOf = (frame) => (frame?.bare ? 'bare' : closedPrint(frame)?.mesh);
   /** Does the figure wear the print of its own shape (gl3-printed.js)? Or is it a torus that wears a rule (skin-print.js)? */
   const printed = () => !!torusUnfold?.shape && torusUnfold.shape.id === S.pose?.model;
   const ruled = () => !!wear?.on && S.pose?.model === 'torus';
@@ -381,7 +384,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.setTorusUnfold = (journey) => {
     if (!journey && !torusUnfold) return;
     // (a slide of the pattern moves the print on the same mesh)
-    if (closedPrint(journey)?.mesh !== closedPrint(torusUnfold)?.mesh) meshDirty = true;
+    if (bodyOf(journey) !== bodyOf(torusUnfold)) meshDirty = true;
     torusUnfold = journey;
     leftAt = -1;
     tileDirty = true;
@@ -815,6 +818,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.disable(gl.BLEND);
       }
       if (!bare) return;
+      paleBeside(c, common, small, first, bare);
       // (the bare figure goes as one thing, and no part of it shows through another: its depth is laid first)
       gone = 1 - bare;
       gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -825,7 +829,22 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
     gl.bindVertexArray(null);
   }
-  /** The figure's own body: its balls, its ends and its beads, and (all) what fades where an end runs on for ever. */
+  /**
+   * The two bodies are not one to the last pixel: a crown stands off its neck in the bare figure, and is edged in glass where the other has its red. What the opening one has beside the bare one, which
+   * still stands over it for the share `bare`, comes as that goes, and is not there at a stroke with the press.
+   */
+  function paleBeside(c, common, small, first, bare) {
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.colorMask(false, false, false, false); paintBody(c, common, small, first, 'depth'); gl.colorMask(true, true, true, true);
+    gl.useProgram(bead.p); common(bead);
+    gl.uniformMatrix4fv(bead.u.uVP, false, STRAIGHT); gl.uniform3fv(bead.u.uC, NOWHERE); gl.uniform1f(bead.u.uR, 1);
+    gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 1 - bare); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); gl.depthFunc(gl.LEQUAL);
+    gl.bindVertexArray(everywhere.vao); gl.drawElements(gl.TRIANGLES, everywhere.n, gl.UNSIGNED_INT, 0);
+    gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
+    // (an only bead stays told from one moment of an exposure to the next: paintBody)
+    if (cachedBeads.length) { gl.uniform3fv(bead.u.uC, cachedBeads[0].c); gl.uniform1f(bead.u.uR, cachedBeads[0].r); }
+  }
+  /** The figure's own body: its balls, its ends and its beads, and (all) what fades where an end runs on for ever; of that with 'depth' its depth alone. */
   function paintBody(c, common, small, first, all = true) {
     const th = S.theme;
     // the balls
@@ -875,7 +894,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
       for (const f of faintEnds.length > 1 ? faintEnds.slice().sort((a, b) => off(b) - off(a)) : faintEnds) {
         const at = 4 * (fig.piSolid + f.from);
-        gl.colorMask(false, false, false, false); gl.drawElements(gl.TRIANGLES, f.n, gl.UNSIGNED_INT, at); gl.colorMask(true, true, true, true);
+        gl.colorMask(false, false, false, false); gl.drawElements(gl.TRIANGLES, f.n, gl.UNSIGNED_INT, at);
+        if (all === 'depth') continue;
+        gl.colorMask(true, true, true, true);
         gl.enable(gl.BLEND); gl.drawElements(gl.TRIANGLES, f.n, gl.UNSIGNED_INT, at); gl.disable(gl.BLEND);
       }
       gl.depthFunc(gl.LESS);
