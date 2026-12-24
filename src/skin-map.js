@@ -295,6 +295,11 @@ function weighAlike(A, B, c) {
  * a sheet that is cut along them keep their way round at any twist, however thin they are (skin-even.js).
  */
 export const ROWS = 4;
+/**
+ * A collar goes no farther than this share of the way to what is beside it. Its rim runs as far from the cut all along: were it to reach a cone point, a mirror, or the rim of the next collar,
+ * it would only touch them, and the sheet, which is cut along the rim, would have triangles there that are all but flat.
+ */
+const SHORT_OF = 0.95;
 const SLIDES = Array.from({ length: ROWS + 1 }, (_, k) => 1 - ((k / ROWS) * (3 - (k / ROWS) ** 2)) / 2);
 const slideAt = (r) => { const x = r * ROWS, k = Math.min(ROWS - 1, Math.floor(x)); return SLIDES[k] + (x - k) * (SLIDES[k + 1] - SLIDES[k]); };
 const _l = new Float64Array(64), _w = new Float64Array(64);
@@ -471,14 +476,14 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
   }
 
   // ---- the twists: along each cut inside a collar on either side of it, each side's share as its collar is wide (all of it on this side, where
-  // there is nothing on the other). A collar stays clear of everything else the patch has: half-way to another cut, short of a cone point and of a mirror.
+  // there is nothing on the other). A collar stays clear of everything else the patch has: well short of half-way to another cut, of a cone point and of a mirror.
   /** How wide the collar at the side i of the patch q may be; 0 on a patch with nothing in it. */
   const room = (q, i) => {
     if (flat(q)) return 0;
     const { y, shape } = patches[q], H = geo.hex[y], end = H.end[i], apart = (n) => Math.acosh(Math.max(1, Math.abs(mdot(end.n, n))));
     const others = shape === CROWN ? tables[q].flatMap((t) => t.dst.slice(2, -1)).map(apart)
       : H.end.flatMap((e, j) => (j === i || e.kind === 'cusp' ? [] : [e.kind === 'cuff' ? apart(e.n) / 2 : Math.asinh(Math.abs(mdot(e.P, end.n)))]));
-    return Math.min(Math.asinh(1 / Math.sinh(end.len / 2)), ...others);
+    return Math.min(Math.asinh(1 / Math.sinh(end.len / 2)), SHORT_OF * Math.min(...others));
   };
   let many = 0;
   const all = patches.map(({ y, shape }, q) => (flat(q) ? [] : shape.sides.flatMap((i) => {

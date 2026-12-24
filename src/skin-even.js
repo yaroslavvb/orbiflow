@@ -441,7 +441,7 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = []) {
       const ring = out.map((g) => T[next(g)]), rest = out.map((g) => twin[next(g)]), closed = end === undefined;
       if (!closed) ring.push(end);
       const m = ring.length, made = [];
-      if ((!two && held(x)) || m < (closed ? 4 : two ? 2 : 3) || (onto < 0 && m > 10) || new Set(ring).size !== m || share(x, ...ring) < 0) return false;
+      if ((!two && held(x)) || m < (two && !closed ? 2 : 3) || (onto < 0 && m > 10) || new Set(ring).size !== m || share(x, ...ring) < 0) return false;
       if (onto < 0) {
         // (of the part of the ring from its i-th corner to its j-th, cut off by the line between those two: how steady it can be, and the corner of the triangle on that line)
         const best = Array.from({ length: m }, () => Array.from({ length: m }, () => ({ how: Infinity, k: -1 })));
