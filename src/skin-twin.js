@@ -10,7 +10,7 @@
 // cell is then one corner of the surface on the one leaf and another on the other. Any corner or any middle of a side may be q; the one is taken at which the
 // surface's own seams meet the mirror with the least lean (skin-map.js, partCrown): at home that is the middle of its longest side.
 //
-//   twinSheet(home, pose) -> in steps (in-steps.js), { scene, pos, rails } | null     home: the surface as it opens; pose: the page's figure of it
+//   twinSheet(home, pose, rest) -> in steps (in-steps.js), { scene, pos, rails } | null     home: the surface as it opens; pose: the page's figure of it
 //
 // The figure is a ball (skin-ball.js), a plate with a cone point or a cusp on it, or a tube; of the last two the ways onto the figure are Unfold's own
 // (unfold-lead-hyp.js, conedPlan and sleevePlan), asked with this cell.
@@ -20,6 +20,7 @@ import { makeWorld } from './unfold-handle-cell.js';
 import { conedPlan, sleevePlan } from './unfold-lead-hyp.js';
 import { wrapPi } from './unfold-cell.js';
 import { cross3 as cross, dot3 as dot } from './gl-math.js';
+import { createRest } from './in-steps.js';
 import { cornerSpots } from './rim.js';
 import { TIP_MOUTH, ballSheet, cellMesh, readCell, rimLines } from './skin-ball.js';
 import { frontOf, partCrown, ringOf } from './skin-map.js';
@@ -71,8 +72,8 @@ function partsOf(home, front) {
 }
 
 /** The sheet on a ball. Round the figure's crown its corners come the other way than along the front, so that the half toward the eye is the back of the pairs of pants, and the cell, behind, their front: with a crown and without, for a Twist to turn every print the same way. */
-function* onBall(W, pose, names, ways) {
-  const sheet = yield* ballSheet(pose, W, names, ways.map((w) => w && [w.q, ...w.two, w.p].map((x) => (x === null ? null : x - w.first))));
+function* onBall(W, pose, names, ways, rest) {
+  const sheet = yield* ballSheet(pose, W, names, ways.map((w) => w && [w.q, ...w.two, w.p].map((x) => (x === null ? null : x - w.first))), rest);
   return sheet && { ...sheet, flip: 0, halves: ways.map((w) => w && [w.one, w.two]) };
 }
 
@@ -136,12 +137,13 @@ export function hasFront(home) {
   return !!front && front.patches.some(({ y, crown }) => crown >= 0 || !home.geo.hex[y].flat);
 }
 /** The sheet of a surface made for it, from a cell with as many corners as it has ends. */
-export function* twinSheet(home, pose) {
+export function* twinSheet(home, pose, rest = createRest()) {
   const front = frontOf(home), p = pose.pieces.length === 1 ? pose.pieces[0] : null, had = front && p && partsOf(home, front);
   if (!had) return null;
+  yield* rest();
   const { parts, ways, names } = had, orderOf = (k) => home.st.corners[k], W = makeWorld('twin', parts);
   if (!W || W.sides.some((s, i) => !(form([0, 0, 1], W.cell.normals[i]) > 0))) return null;
-  const sheet = p.shape ? (p.plate || p.tube ? byPlan(W, pose, ways, orderOf) : null) : yield* onBall(W, pose, names, ways);
+  const sheet = p.shape ? (p.plate || p.tube ? byPlan(W, pose, ways, orderOf) : null) : yield* onBall(W, pose, names, ways, rest);
   if (!sheet || !sheet.pos.every(Number.isFinite)) return null;
   // (its cone points, as Unfold's own scenes list theirs: where each is on the flat tile, and its number)
   sheet.scene.cones = W.sides.flatMap((x, s) => (x.cone >= 0 ? [{ q: apply(W.A, W.cell.verts[s % W.cell.k]), order: parts.cones[x.cone], cls: x.cone }] : []));

@@ -94,7 +94,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (print.torusMode !== 'coming') page.pane.undrawn3 = page.pane.dirty3;
     print.torusMode = 'coming';
     // (a step comes when the pictures leave time over, and all the same when three of them have left none: under the Jets the figure would never have come. Most
-    // steps are short, and as many of them are taken at once as there is time for)
+    // steps are short, and as many of them are taken at once as there is time for: 8 ms, where a picture may be the price all the same)
     soon('figure', (ms) => {
       if (print.torusMode !== 'coming') return false;
       for (const till = nowMs() + ms; !isMade();) if (nowMs() >= till) return true;
@@ -102,7 +102,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
       parts.meters.fidelity.suppress(450);                                      // (as at the opening: another picture is no pop)
       syncTorus(true);
       return false;
-    });
+    }, 50, undefined, 8);
   }
   function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) {
     if (kind === 'plane' || kind === 'plain') {
