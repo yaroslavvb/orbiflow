@@ -30,7 +30,7 @@ function pageAt(run) {
       cuts: { ensureLayoutFresh() { puts++; } }, about: { about: null },
       layout: { shown3: () => says.surface, defaultTabOf: () => 'pattern' },
       stage: { wheeling: () => says.wheel, view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } },
-      disc: { hasHand: () => says.hand, moving: () => says.disc, deep: () => null, viewOffset: () => [0, 0], RpxBase: () => 300 },
+      disc: { hasHand: () => says.hand, moving: () => says.disc, placed: () => ({ off: [0, 0], deep: null }), RpxBase: () => 300 },
       meters: { getSkipLog: () => ({ onAddressChange: (h) => told.push(h) }) },
       fluid: { getJetsLook: () => null, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 },
       printMenu: { getViscosity: () => null }, surfaceViews: { addressId: () => '' },

@@ -20,6 +20,7 @@
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //   S.warm(torus)             a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more
 //   S.awaiting()              the figure to be drawn waits for its programs, and the canvas shows what it showed
+//   S.canOpen()               is the program there that a surface opens with (it is asked for where it is not)
 //   S.firstDraw(torus)        once all of it is there: the first draw with one of its programs, with nothing to see; true while there may be more
 //
 // A ball is one unit sphere mesh, moved and scaled; where an end stands on it the fragments are dropped (a clean
@@ -47,6 +48,7 @@ import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX } from './open-edges.js';
+import { createPlainPass, PLAIN_FRAGMENT, PLAIN_VERTEX } from './open-plain.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
@@ -221,11 +223,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const blind = () => { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; S.warm = S.firstDraw = () => false; return S; };
   if (!gl) return blind();
   const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  /** The picture's own places, and its middle: for what is drawn on it and not in the figure's space. */
+  const STRAIGHT = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), NOWHERE = new Float32Array(3);
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
   let gpuFence = null, gpuFrameSeq = 0;
   let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null;
-  let ico = null, ballMesh = null, hullMesh = null, beadMesh = null;
+  let ico = null, ballMesh = null, hullMesh = null, beadMesh = null, everywhere = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
   let prevPverts = null;
@@ -282,14 +286,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
         blur.attachPrograms(made.slice(3));
       });
-      printProg = programs([[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT]], ([made, edge]) => { if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge)); });
+      printProg = programs([[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT], [GLSL_HEAD + PLAIN_VERTEX, GLSL_HEAD + PLAIN_FRAGMENT]], ([made, edge, plain]) => { if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
       skinProg = programs([[VS_PATCH, patchFragment(false, true)]], ([made]) => { skinPatch = made; });
     },
     () => { blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
   ];
   // While they are being linked: what asks nothing.
   const meshes = [
-    () => { beadMesh = mkMesh(icosphere(2)); },
+    () => { beadMesh = mkMesh(icosphere(2)); everywhere = mkMesh({ pos: Float32Array.of(-1, -1, 1, 3, -1, 1, -1, 3, 1), idx: Uint32Array.of(0, 1, 2) }); },   // (and one triangle that has all of the picture, behind all there is: paleBeside)
     () => { hullMesh = mkMesh(icosphere(3)); },
     () => { ico = icosphere(4); ballMesh = mkMesh(ico); },
     () => {
@@ -321,10 +325,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   };
   const firstWith = ({ p }, vao) => { gl.useProgram(p); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, 0); };
   const firsts = [                               // (those of a torus last: it takes them from the end)
-    ...[0, 1, 2].map((n) => first(() => printPass?.first(wearing(false).wear, n))),
+    ...[0, 1, 2, 3, 4].map((n) => first(() => printPass?.first(wearing(false).wear, n))),
     first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); }),   // (the lines on a print)
     first(() => firstWith(ball, ballMesh.vao)),
     first(() => firstWith(bead, beadMesh.vao)),
+    first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); }),   // (paleBeside)
     first(() => firstWith(patch, pvao)),
     first(() => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
   ];
@@ -358,7 +363,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let leftAt = -1;
   const foldedPrint = frame => frame?.t === 1 && !frame.tile ? frame.shape : undefined;
   /** The closed shape that the figure's own mesh is made of. (One that opens in its own figure's place, open-unfold.js, has it still: no mesh is made as it begins to open, nor as it has shut) */
-  const closedPrint = frame => (frame?.bare ? undefined : frame?.shape?.closed ?? foldedPrint(frame));
+  const closedPrint = frame => (frame?.bare ? undefined : frame?.shape?.closed ?? foldedPrint(frame)), bodyOf = (frame) => (frame?.bare ? 'bare' : closedPrint(frame)?.mesh);
   /** Does the figure wear the print of its own shape (gl3-printed.js)? Or is it a torus that wears a rule (skin-print.js)? */
   const printed = () => !!torusUnfold?.shape && torusUnfold.shape.id === S.pose?.model;
   const ruled = () => !!wear?.on && S.pose?.model === 'torus';
@@ -374,13 +379,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const plain = plainProgs.want(), worn = printed() ? printProg.want() : !ruled() || skinProg.want();
     return plain && worn;
   };
+  /** Is the program there that a surface opens with? It is asked for where it is not: before the first figure in a print it may not have come yet. */
+  S.canOpen = () => ensureGl() && printProg.want();
   // A fully open printed sheet and all of its tiles use screen coordinates.
-  // The eye still turns for the journey back, without moving these pixels.
+  // No eye turns them, and a hand on them is not the eye's: until Thu 24 Dec 2026 it turned the closed figure and brought it nearer, unseen, and that one stood so as it was folded back.
   const screenFixed = () => printed() && (torusUnfold.t === 0 || torusUnfold.tile > 0);
   S.setTorusUnfold = (journey) => {
     if (!journey && !torusUnfold) return;
     // (a slide of the pattern moves the print on the same mesh)
-    if (closedPrint(journey)?.mesh !== closedPrint(torusUnfold)?.mesh) meshDirty = true;
+    if (bodyOf(journey) !== bodyOf(torusUnfold)) meshDirty = true;
     torusUnfold = journey;
     leftAt = -1;
     tileDirty = true;
@@ -810,10 +817,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.uniformMatrix4fv(patch.u.uVP, false, _lineEye.VP); gl.uniform3fv(patch.u.uEye, _lineEye.eye); gl.uniform3fv(patch.u.uLight, _lineEye.light);
         gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        (railPass ??= createRailPass(gl))(along, mesh.at(t), RAIL * thin(0, 0.7) / unit, SEAM * (crossing ? 1 : thin(0.86, 1)) / unit, mirrorCol(th), bare);
+        (railPass ??= createRailPass(gl))(along, mesh.at(t), t, RAIL * thin(0, 0.7) / unit, SEAM * (crossing ? 1 : thin(0.86, 1)) / unit, mirrorCol(th), bare);
         gl.disable(gl.BLEND);
       }
       if (!bare) return;
+      paleBeside(c, common, small, first, bare);
       // (the bare figure goes as one thing, and no part of it shows through another: its depth is laid first)
       gone = 1 - bare;
       gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -824,7 +832,22 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
     gl.bindVertexArray(null);
   }
-  /** The figure's own body: its balls, its ends and its beads, and (all) what fades where an end runs on for ever. */
+  /**
+   * The two bodies are not one to the last pixel: a crown stands off its neck in the bare figure, and is edged in glass where the other has its red. What the opening one has beside the bare one, which
+   * still stands over it for the share `bare`, comes as that goes, and is not there at a stroke with the press.
+   */
+  function paleBeside(c, common, small, first, bare) {
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.colorMask(false, false, false, false); paintBody(c, common, small, first, 'depth'); gl.colorMask(true, true, true, true);
+    gl.useProgram(bead.p); common(bead);
+    gl.uniformMatrix4fv(bead.u.uVP, false, STRAIGHT); gl.uniform3fv(bead.u.uC, NOWHERE); gl.uniform1f(bead.u.uR, 1);
+    gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 1 - bare); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); gl.depthFunc(gl.LEQUAL);
+    gl.bindVertexArray(everywhere.vao); gl.drawElements(gl.TRIANGLES, everywhere.n, gl.UNSIGNED_INT, 0);
+    gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
+    // (an only bead stays told from one moment of an exposure to the next: paintBody)
+    if (cachedBeads.length) { gl.uniform3fv(bead.u.uC, cachedBeads[0].c); gl.uniform1f(bead.u.uR, cachedBeads[0].r); }
+  }
+  /** The figure's own body: its balls, its ends and its beads, and (all) what fades where an end runs on for ever; of that with 'depth' its depth alone. */
   function paintBody(c, common, small, first, all = true) {
     const th = S.theme;
     // the balls
@@ -874,7 +897,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
       for (const f of faintEnds.length > 1 ? faintEnds.slice().sort((a, b) => off(b) - off(a)) : faintEnds) {
         const at = 4 * (fig.piSolid + f.from);
-        gl.colorMask(false, false, false, false); gl.drawElements(gl.TRIANGLES, f.n, gl.UNSIGNED_INT, at); gl.colorMask(true, true, true, true);
+        gl.colorMask(false, false, false, false); gl.drawElements(gl.TRIANGLES, f.n, gl.UNSIGNED_INT, at);
+        if (all === 'depth') continue;
+        gl.colorMask(true, true, true, true);
         gl.enable(gl.BLEND); gl.drawElements(gl.TRIANGLES, f.n, gl.UNSIGNED_INT, at); gl.disable(gl.BLEND);
       }
       gl.depthFunc(gl.LESS);
@@ -1353,7 +1378,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.camera = () => ({ q: turner.q.slice(), target: target.slice(), radius, zoom, fov: FOV, margin: 1.02, openAspect: (openW > 2 ? openW : rectW) / Math.max(1, rectH), shiftX, jumps });
   S.resetView = () => { idleSurface(); S.view = EYE0; request(); };
   S.zoomBy = (factor) => {
-    if (!Number.isFinite(factor) || !(factor > 0)) return;
+    if (!Number.isFinite(factor) || !(factor > 0) || screenFixed()) return;
     wRemZm += Math.log(factor);
     run = null;
     kick();
@@ -1444,6 +1469,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         lastDeadPt = { x: p.x, y: p.y, t: performance.now(), s: stampOf(ev) };
         return;
       }
+      if (screenFixed()) { crossed = false; lastDeadPt = null; trail = []; return; }
       if (!crossed) {
         crossed = true;
         trail = lastDeadPt ? [lastDeadPt] : [];
@@ -1459,6 +1485,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     } else if (pts.size === 2) {
       const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       moved = 99;
+      if (screenFixed()) { pinchD = d; pinch0 = d / zoom; pinchA = null; return; }
       if (a.soft && b.soft) {
         // (how the two fingers stand to one another, clockwise on the screen; not read while they are close together)
         const ang = d > TWIST_APART ? Math.atan2(b.y - a.y, b.x - a.x) : null;
@@ -1579,7 +1606,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     asked.read(ev, Number.isFinite(ev.timeStamp) ? ev.timeStamp : performance.now());
     const { does } = asked, unit = wheelUnit(ev);
     const dx = Math.max(-1600, Math.min(1600, ev.deltaX * unit)), dy = Math.max(-1600, Math.min(1600, ev.deltaY * unit));
-    if (does === 'none') return;
+    if (does === 'none' || screenFixed()) return;
     if (does === 'zoom') {
       wRemZm += asked.mouse ? wheelZoom(ev) : asked.pinched(ev, dy) ? -dy * 0.012 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
     } else {
@@ -1615,7 +1642,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (pts.size >= 2) return;
     if (!gest.read(ev)) return;
     const { dZm, dRo } = gest;
-    if (!dZm && !dRo) return;
+    if ((!dZm && !dRo) || screenFixed()) return;
     const t = performance.now(), s = stampOf(ev);
     if (dZm) { gest.zoomed(dZm, t, s); wRemZm += dZm; }
     if (dRo) { gest.turned(dRo, t, s); wRemRo -= dRo; }
@@ -1639,6 +1666,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // down, so the figure's front goes the other way. A key's step is a jump, and is drawn sharp.
     // Where the page has the plain Left and Right for something of its own, they turn the figure with Shift only.)
     if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !ev.shiftKey && sideKeysShift()) return;
+    if (screenFixed() && ev.key !== '0' && ev.key !== 'Home') return;
     const step = 0.09, t = performance.now();
     if (ev.key === 'ArrowLeft') turner.turn(-step, 0, t); else if (ev.key === 'ArrowRight') turner.turn(step, 0, t); else if (ev.key === 'ArrowUp') turner.turn(0, step, t); else if (ev.key === 'ArrowDown') turner.turn(0, -step, t);
     else if (ev.key === '+' || ev.key === '=') zoom = clampZoom(zoom * 1.12); else if (ev.key === '-' || ev.key === '_') zoom = clampZoom(zoom / 1.12); else if (ev.key === '0' || ev.key === 'Home') S.view = EYE0; else return;

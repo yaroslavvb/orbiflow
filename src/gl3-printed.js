@@ -62,7 +62,7 @@ export function printedHullCamera(f, c, out) {
   M[0] += f.face * f.x * c1; M[4] -= f.face * f.x * s1;
   M[1] += f.face * f.y * s1; M[5] += f.face * f.y * c1;
   for (let j = 0; j < 4; j++) M[12+j] = k * (P[12+j] + P[j]*mx + P[4+j]*my + P[8+j]*mz);
-  M[12] += f.face * f.shiftX;
+  M[12] += f.face * f.shift[0]; M[13] += f.face * f.shift[1];
   M[15] += f.face;
   return out;
 }
@@ -84,7 +84,7 @@ export function sheetOnScreen(frame, c, w, h, openW) {
   // (the mesh on its way has the places of the picture itself, and is only turned in it)
   const pole = tile > 0 ? f.pole : 1, flat = (x, y) => {
     const r = f.kappa * (x * x + y * y), q = apply(M, f.disc ? [2 * x, 2 * y, 1 + r] : [x, y, 1]), k = f.ball && tile > 0 ? 1 - r : f.disc ? q[2] + pole * (1 - r) : 1;
-    return [(q[0] / k) * f.x + f.shiftX, (q[1] / k) * f.y, 0, 1];
+    return [(q[0] / k) * f.x + f.shift[0], (q[1] / k) * f.y + f.shift[1], 0, 1];
   };
   const { r, u, e } = printAxes(f, c.q), size = sizeOf(f, c), mid = placeOf(f, c), pos = tile > 0 ? null : shape.mesh.at(t).pos;
   const px = (own, x, y) => {
@@ -136,7 +136,8 @@ uniform mat4 uVP;
 uniform mat3 uAxes, uPlace, uSource, uNearest;
 uniform vec3 uCentre;
 uniform vec4 uFrame;
-uniform float uShiftX, uPole;         // uPole: the disc that the hyperbolic plane is drawn in, 1 Poincare's, 0 Klein's
+uniform vec2 uShift;                 // where the picture's middle is, on the screen
+uniform float uPole;                 // uPole: the disc that the hyperbolic plane is drawn in, 1 Poincare's, 0 Klein's
 uniform bool uSheet, uCopies, uTurning;
 uniform float uDepth;
 out vec3 vBall;                      // on a round surface: where on the globe the place lies, as the globe is seen
@@ -166,7 +167,7 @@ void main() {
   if (uSheet) {
     vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1)*2.-1.;
     gl_Position = vec4(p,0.,1.);
-    vPic = (p - vec2(uShiftX, 0.))/uFrame.xy;
+    vPic = (p - uShift)/uFrame.xy;
     vCol = vec4(vPic,0.,1.);
     return;
   }
@@ -177,14 +178,14 @@ void main() {
   if (uFrame.z < 0.) {
     // (the globe is a round body: what is nearer the eye is before what is not, and of copies in one place the earlier before the later)
     vPlace = onBall(aUV); vBall = vPlace*uPlace; vPic = aUV;
-    if (uCopies) { gl_Position = vec4(vBall.xy*uFrame.xy + vec2(uShiftX, 0.), globeDepth(uDepth, vBall.z), 1.); return; }
+    if (uCopies) { gl_Position = vec4(vBall.xy*uFrame.xy + uShift, globeDepth(uDepth, vBall.z), 1.); return; }
   }
   if (uCopies) {
     // (in the disc a pixel's ink is read off where the pixel lies, as the whole sheet's is: sampleAt. Mixed from the triangle's
     // corners it was up to 80 px out on a tile with strong Twists, and the pattern's lines were torn along the waists)
     vPic = project(aUV, uPlace, uPole);
     if (uFrame.z != 0.) vCol.xy = vPic;
-    gl_Position = vec4(vPic*uFrame.xy + vec2(uShiftX, 0.), uDepth, 1.);
+    gl_Position = vec4(vPic*uFrame.xy + uShift, uDepth, 1.);
     return;
   }
   // (a triangle's inside is a mix of its corners' vectors: a line of the pattern stays straight in it. A mix of their places
@@ -196,7 +197,7 @@ void main() {
   vT.x = length(aNrm);
   vec4 p = uVP*vec4(vWorld,1.);
   // (the mesh lies flat in the places of the picture itself, and is only turned in it)
-  gl_Position = mix(p, vec4(project(aPos.xy, uPlace, 1.)*uFrame.xy + vec2(uShiftX, 0.), 0., 1.), uFrame.w);
+  gl_Position = mix(p, vec4(project(aPos.xy, uPlace, 1.)*uFrame.xy + uShift, 0., 1.), uFrame.w);
 }`;
 
 /** The most ends that fade on one figure, for which the card has room; any more stand solid. */
@@ -378,8 +379,8 @@ function shutLeft({ shape, t, plain }) {
   const x = plain && shape.opens && shape.turns && shape.closed?.figure ? 1 - (1 - t) / SHUT_TILL : 0;
   return x > 0 ? x * x * (3 - 2 * x) : 0;
 }
-/** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. */
-export function createPrintPass(gl, program, unit, edges = null) {
+/** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. many: what draws the copies at rest that wear no print (open-plain.js, createPlainPass); null: each is a draw of its own. */
+export function createPrintPass(gl, program, unit, edges = null, many = null) {
   const { p, u } = program;
   let seat = null;
   const buffers = Array.from({length: 4}, () => gl.createBuffer()), blank = gl.createBuffer();
@@ -491,14 +492,15 @@ export function createPrintPass(gl, program, unit, edges = null) {
       gl.clear(gl.DEPTH_BUFFER_BIT);
     }
     const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
-    seat = t > 0 ? null : { x: w * (1 + f.shiftX) / 2, y: h / 2, unit: (w * f.x / 2) * (copy || !f.kappa ? 1 : shape.copies?.grown?.(0) ?? 1), M: f.kappa || !f.camera ? I3 : f.camera };
-    const last = f.ball && tile >= LANDS[-1], whole = f.full || last || frame.lines ? shape.whole?.() ?? shape.copies : null;
+    seat = t > 0 ? null : { x: w * (1 + f.shift[0]) / 2, y: h * (1 - f.shift[1]) / 2, unit: (w * f.x / 2) * (copy || !f.kappa ? 1 : shape.copies?.grown?.(0) ?? 1), M: f.kappa || !f.camera ? I3 : f.camera };
     // (a strip and a rosette do not fill the plane: what is there beside them is no sheet, and a rule says where the strip's print ends)
     const alone = !!shape.fades && !f.disc && (plain || !!wear?.on);
+    // (at the end: the copies whose edges are drawn, of a small tile a net of thousands; and those that are drawn themselves, where the whole print is on no one sheet)
+    const last = f.ball && tile >= LANDS[-1], all = f.full || last || frame.lines, net = (all && shape.net?.(f.mid)) || null, whole = all && !(net && !plain) ? shape.whole?.(f.mid) ?? shape.copies : null;
     const late = f.full && f.disc && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1;
     // (past the waist of a funnel no copy lies, however many there are: what the pattern has there comes up over the last picture of them)
     const past = late < 1 && shape.edges?.goesOn;
-    const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over, over ? whole : shape.copies, late); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
+    const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over, over ? net ?? whole : shape.copies, late); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
     gl.useProgram(p); common(program);
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
     // shrinks with it too. The flat tile before has the page's plain widths)
@@ -528,7 +530,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
       gl.uniform2f(u.uPlainRim, 0.65 * px, e);
       gl.uniform3fv(u.uGlobeRim, parseHexRgb(rimInk(!!theme && theme.ink[0] > 0.5)));
     }
-    if (u.uShiftX) gl.uniform1f(u.uShiftX, f.shiftX);
+    if (u.uShift) gl.uniform2f(u.uShift, ...f.shift);
     if (u.uPole) gl.uniform1f(u.uPole, f.pole);
     if (u.uDiscReach) gl.uniform1f(u.uDiscReach, frame.cell?.pole === 0 ? -1 : frame.cell?.reach || 0);
     if (u.uLens) gl.uniform1f(u.uLens, (frame.cell?.lens || 1) * (frame.cell?.even ? -1 : 1));
@@ -543,7 +545,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
       if (gone) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, gone); }
       if (worn) {
         wear.from(u, skinStart(wear.rule, product(shape.home ?? I3, undo(f.camera))));
-        if (f.kappa > 0) wear.rim(u, viewRadius(chartGeom(f.pole ? 'disc' : 'klein', w, h, 0, frame.zoom, openW)), px, e);
+        if (f.kappa > 0) wear.rim(u, viewRadius(chartGeom(f.pole ? 'disc' : 'klein', w, h, 0, frame.zoom, openW, ...(frame.off || [0, 0]).map((v) => 0.47 * Math.min(openW, h) * v))), px, e);
       }
       gl.bindVertexArray(sheet);
       // (no rule and no picture has the motif at every place of it: the copies lie on the sheet with theirs. So do a strip's, whose print goes on between them, and the bare rest of them goes now)
@@ -609,7 +611,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
         gl.uniform4f(u.uCuff, 0, 0, 0, 0);
         gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
       }
-      if (pen && t < 1) edges.onSheet(pen, shape, way, { mesh: m, place: { VP: c.VP, eye: c.eye, at, axes }, left: edges.comes(t), depth: -0.001 });
+      if (pen && t < 1) edges.onSheet(pen, shape, way, { mesh: m, t, place: { VP: c.VP, eye: c.eye, at, axes }, left: edges.comes(t), depth: -0.001 });
       if (t > 0 && t < 1) {
         motion.frame = f;
         return motion;
@@ -642,7 +644,17 @@ export function createPrintPass(gl, program, unit, edges = null) {
       if (still) { restedOn(shape.landed.mesh); lay(shape.landed.mesh, I3, I3, (still.count - 0.75)/copies.count, () => skinStart(wear.rule, shape.home), still.indices); }
       gl.bindVertexArray(vao);
       upload(shape.flat, t);
-      for (let i = still?.count ?? 0; i < copies.count; ++i) {
+      const resting = !plain || !many || !theme || f.ball ? 0 : made >= 1 ? copies.count : copies.landed?.(made) ?? 0;
+      if (resting) {
+        const first = Math.min(resting, shape.copies.count);
+        // (all those that rest under Plain together, as the landed ones are above; the ones that the opening had not planned come up)
+        const rest = (from, to, gone) => many.draw(f, { flat: shape.flat, copies, from, to, camera: f.camera, depth: (to - 0.75)/copies.count, side: shape.side, comma: shape.comma, inks: [theme.front, theme.back], gone });
+        rest(0, first, frame.gone > 0 ? frame.gone : 0);
+        if (late < 1 && resting > first) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+        rest(first, resting, late < 1 ? 1 - late : frame.gone > 0 ? frame.gone : 0);
+        gl.useProgram(p); gl.bindVertexArray(vao);
+      }
+      for (let i = still?.count ?? resting; i < copies.count; ++i) {
         const placement = copies.at(i, made);
         if (late < 1 && i === shape.copies.count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, 1 - late); }
         // (a copy on its way shows the ink of the place it will land on)
@@ -666,7 +678,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
   }
   /** Where a place of the flat picture stands as it was last drawn, css px: of the disc itself, whose radius is one, or of the plane that the tile lies in. null while the figure is still on its way. */
   draw.spot = ([x, y]) => { if (!seat) return null; const q = apply(seat.M, [x, y, 1]); return { x: seat.x + q[0] * seat.unit, y: seat.y - q[1] * seat.unit }; };
-  /** The first draws that belong to this pass (gl3.js, "what the stage is made of, and when"): 0, with this program, three corners in one place; 1 and 2, of the edges. */
-  draw.first = (wear, n = 0) => { if (n) { edges?.first(n === 2); return; } gl.useProgram(p); wear.look(u); gl.bindVertexArray(sheet); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  /** The first draws that belong to this pass (gl3.js, "what the stage is made of, and when"): 0, with this program, three corners in one place; 1 and 2, of the edges; 3 and 4, of the copies that wear no print. */
+  draw.first = (wear, n = 0) => { if (n > 2) { many?.first(n === 4); return; } if (n) { edges?.first(n === 2); return; } gl.useProgram(p); wear.look(u); gl.bindVertexArray(sheet); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   return draw;
 }

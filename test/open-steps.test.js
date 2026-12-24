@@ -90,3 +90,14 @@ test('the parts of its mesh for the rule that a surface wears are made with the 
   // (and nothing is made where all is there)
   assert.equal(makeSome(model, 0), false);
 });
+
+test('the page asks for the disc in use and then for the other, in one breath, and comes to an end with both', () => {
+  // (page-print.js, makeOpening, while Unfold stands open. Each question threw away what the other had begun, and the page was at work without end: Thu 24 Dec 2026)
+  for (const name of ['oo', '*642', 'o3']) {
+    const model = makeModel(parseSignature(name));
+    let turns = 0;
+    while (makeSome(model, 4, 0) || makeSome(model, 4, 1)) assert.ok(++turns < 5000, `${name}: still at work after ${turns} turns`);
+    for (const pole of [0, 1]) assert.ok(openOf(model, pole)?.copies.count > 1, `${name}, ${pole}`);
+    assert.equal(makeSome(model, 0, 1) || makeSome(model, 0, 0), false, `${name}: something is left to make`);
+  }
+});

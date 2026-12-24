@@ -11,6 +11,7 @@ import { longerBy, makeOpen, openOf, openShape } from '../src/open-unfold.js';
 import { printedUnfold } from '../src/printed-unfold.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { ALL_OUT } from '../src/vendor/folding/journey.js';
+import { opening } from './_open-helpers.js';
 
 const noRest = function* () {}, all = (what) => whole(openCopies(what, noRest));
 /** A square of the plane that slides onto its four neighbours; and one of the hyperbolic plane that slides along its two axes, whose copies never meet again. */
@@ -111,6 +112,35 @@ test('no more of a small tile is line than of a large one, or not much, and the 
 });
 
 const shapeOf = (name) => { const m = makeModel(parseSignature(name)); whole(makeOpen(m)); return { o: openOf(m), shape: openShape(m, printedUnfold(m, { inverse: [1, 0, 0, 1] })) }; };
+
+test('a small tile\'s edges go on to the rim: their net has every tile there is about the picture\'s middle, wherever that is, and stays on the card as the picture slides', () => {
+  const O = [0, 0, 1], onDisc = (p) => { const k = 1 / (1 + p[2]); return [p[0] * k, p[1] * k]; };
+  for (const [name, rim] of [['*732', 0.98], ['237', 0.985], ['*642', 0.985]]) {
+    const { o } = opening(name), { plane, copies, ways } = o, sets = new Set(), placeOf = (g) => plane.unit(apply(g, O));
+    for (const [far, way] of [[0, 0], [0.7, 1], [2.5, 4], [6, 2.2]]) {
+      const mid = [Math.sinh(far) * Math.cos(way), Math.sinh(far) * Math.sin(way), Math.cosh(far)], net = copies.net(mid);
+      sets.add(net.of);
+      // the middle lies in the tile that they are about, or it is nearer to none of the neighbours' middles
+      for (const w of ways) assert.ok(plane.dist(mid, placeOf(mul(net.by, w.g))) > plane.dist(mid, placeOf(net.by)) - 1e-5, `${name}: ${far} out they are about another tile`);
+      // those of the way are among them, each once
+      const mine = []; for (let i = 0; i < net.count; i++) if (net.mine(i)) mine.push(placeOf(mul(net.by, net.at(i))));
+      const own = Array.from({ length: copies.count }, (_, i) => placeOf(copies.at(i, 1)));
+      if (far < 1) assert.equal(mine.length, copies.count, `${name}: ${mine.length} of the ${copies.count} copies of the way are in the net`);
+      for (const p of mine) assert.ok(own.some((q) => plane.dist(p, q) < 1e-3), `${name}: one is told as a copy of the way that is none`);
+    }
+    assert.equal(sets.size, 1, `${name}: another set for another middle`);
+    // Every tile there is, as far out as the net goes: it has the tile itself, and with each of its tiles all the neighbours of that
+    const net = copies.net(O), grid = new Map(), key = (x, y) => `${x},${y}`, S = 2e4, at = (p) => onDisc(p).map((v) => Math.round(v * S));
+    for (let i = 0; i < net.count; i++) { const [x, y] = at(placeOf(net.at(i))); grid.set(key(x, y), i); }
+    const there = (p) => { const [x, y] = at(p); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid.has(key(x + a, y + b))) return true; return false; };
+    assert.equal(grid.size, net.count, `${name}: two of them in one place`);
+    let edge = 0; for (let i = 0; i < net.count; i++) edge = Math.max(edge, plane.dist(O, placeOf(net.at(i))));
+    assert.ok(Math.tanh(edge / 2) > rim, `${name}: the net ends at ${Math.tanh(edge / 2).toFixed(4)} of the disc`);
+    for (let i = 0; i < net.count; i++) for (const w of ways) { const p = placeOf(mul(net.at(i), w.g)); assert.ok(plane.dist(O, p) > edge - 1e-6 || there(p), `${name}: a tile is missing ${plane.dist(O, p).toFixed(2)} out`); }
+  }
+  // (a tile that is not so small has all its copies about a middle in one go: oo's are 371)
+  for (const name of ['oo', '2223']) assert.equal(opening(name).o.copies.net(O), null, name);
+});
 
 test('the picture sets off for the page\'s own view while the last copies come, and gets there without a jerk', () => {
   for (const name of ['*642', '3*3']) {

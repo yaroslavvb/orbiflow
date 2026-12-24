@@ -38,7 +38,7 @@ const KEY_PX = 26, TILE_PX = 64;
 const homeOf = (m) => figureOf(m)?.home ?? m;
 
 export function createSurfaceViews(deps) {
-  const { key, board, stage, getModel, figureOnly, isDark, redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
+  const { key, board, stage, getModel, figureOnly, foremost = () => '', isDark, redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
   const chosen = new Map();                 // the drawing chosen for each surface (its key: surface-views.js); none: the figure
   const poses = new Map();
   let open = false, shown = '', shownCoat = '', selected = '', keyFor = '', boardFor = '', work = 0;
@@ -59,6 +59,8 @@ export function createSurfaceViews(deps) {
     const id = chosen.get(surfaceKey()) ?? printedShape(getModel());
     return id && list().some((d) => d.id === id) ? id : '';
   }
+  /** Which drawing is in front, of the one that is chosen: the page's own, whatever it is, while the scissors, Unfold or Zip it up work on that. */
+  const inFront = (id) => { const own = foremost(); return own ? (isPainted(own) ? '' : own) : figureOnly() ? '' : id; };
   const poseOf = (id) => { if (!poses.has(id)) poses.set(id, modelPose(id)); return poses.get(id); };
   /** The page's own figure as a printed shape: its id, whether the print is on it now or not; '' where it has none, and while the scissors or Zip it up are at work on it. */
   const coat = () => { const id = worked() ? '' : printedShape(getModel()); return isPainted(id) ? id : ''; };
@@ -184,7 +186,7 @@ export function createSurfaceViews(deps) {
    * same thing grown.
    */
   function drawing() {
-    const only = figureOnly(), id = only ? '' : now(), painted = id ? '' : coated(), anew = id !== shown;
+    const only = figureOnly() || !!foremost(), id = inFront(now()), painted = id ? '' : coated(), anew = id !== shown;
     // (the key stands aside while the figure is worked on, and takes its board with it: it does not come back open)
     if (only && open) close(false);
     // (another thing in front than at the last picture, whoever asked: a tile, the scissors, Zip it up closing. The
@@ -226,7 +228,7 @@ export function createSurfaceViews(deps) {
         open,
         now: now(),
         // (front: what the next picture of the Surface shows, '' the figure; shown: what its last picture did)
-        front: figureOnly() ? '' : now(),
+        front: inFront(now()),
         shown,
         list: list().map((d) => ({ id: d.id, name: d.name })),
         figure: figureName(sigNow()),
@@ -237,7 +239,7 @@ export function createSurfaceViews(deps) {
 
   // Only set and load change the selection. Avoid reading the signature
   // on every telemetry sample. Cut and the guests keep the choice in sv=.
-  const front = () => (figureOnly() ? '' : selected) || coat() || 'figure';
+  const front = () => inFront(selected) || coat() || 'figure';
   function addressId(tab) {
     const id = now(), printedId = printedShape(getModel());
     if (!printedId || isPainted(printedId)) return id;
@@ -266,6 +268,9 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   return createSurfaceViews({
     key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark, asCut: parts.body.pose,
     figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!(guests.unfNow() && !guests.unfNow().onTorus()),
+    // (what Unfold opens on the stage is the page's own shape, whichever drawing was in front when the key was pressed. That one comes back after. Until Thu 24 Dec 2026 the strip played to its end over it,
+    // and nothing opened)
+    foremost: () => (guests.unfNow()?.onTorus() ? printedShape(page.view.m) || '' : ''),
     // (Unfold's sheet lies on the figure, and the two wear one print. What is cut or zipped is the page's own, and wears none)
     worked: () => (page.layout.decomposing && !keepPrintOnDec()) || !!guests.zipNow()?.shows(),
     // (Plain, the figure is drawn bare; but it opens as with any print, by the same mesh, and the shape that is cut has its own: torus-print.js)

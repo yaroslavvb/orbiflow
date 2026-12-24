@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COMMA_GLSL, HEAD, HELD, SWEEP, commaIn, roomAt } from '../src/open-comma.js';
+import { COMMA_GLSL, HEAD, HELD, SWEEP, commaIn, commaSought, roomAt } from '../src/open-comma.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { placesOf } from '../src/skin-sheet.js';
 import { makeOpen, openOf } from '../src/open-unfold.js';
@@ -39,6 +39,10 @@ test('it lies in the middle of the largest circle that the tile has room for', (
   const ell = [[0, 0], [3, 0], [3, 1], [1, 1], [1, 3], [0, 3]], [a, b] = middle(ell, [[2.5, 0.5], [0.4, 2.5], [1.9, 1.9]]);
   assert.ok(roomAt(ell, [a, b]) > 0.4, 'inside the L');
   assert.equal(commaIn(square, [[3, 3]]), null, 'no place inside: no comma');
+  // (in steps, as an opening is made: a rest for every place that is asked, and the same comma)
+  const spots = Array.from({ length: 200 }, (_, i) => [3 * ((i * 0.618) % 1), 3 * ((i * 0.414) % 1)]), steps = commaSought(ell, spots, 0, function* () { yield; });
+  let n = 0, got; for (;;) { const s = steps.next(); if (s.done) { got = s.value; break; } n++; }
+  assert.ok(n > spots.length, `${n} steps`); assert.deepEqual(got, commaIn(ell, spots));
 });
 
 test('on the open tile of a surface of every kind it lies on the sheet, all of it', () => {

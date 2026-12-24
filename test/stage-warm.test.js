@@ -97,12 +97,12 @@ test('the stage is made a little at a time, and the card is asked nothing while 
     assert.ok(now.length <= 1, `turn ${turns} begins one program, or finishes one: ${now}`);
   }
   assert.ok(turns < 200, 'and it comes to an end');
-  assert.equal(gl.begun.length, 10, 'the figure, its shutter, the print it may wear with the edges of its open tile, and the rule a torus may');
-  assert.equal(gl.log.filter((x) => x === 'finished').length, 10);
+  assert.equal(gl.begun.length, 11, 'the figure, its shutter, the print it may wear with the edges of its open tile and the copies of it that wear none, and the rule a torus may');
+  assert.equal(gl.log.filter((x) => x === 'finished').length, 11);
   assert.deepEqual([gl.waits, gl.early], [[], []]);
   const size = (p) => p.shaders.reduce((n, { src }) => n + src.length, 0), sizes = gl.begun.map(size);
-  assert.ok(Math.min(sizes[0], sizes[8]) > Math.max(...sizes.slice(1, 8), sizes[9]), `the large one that a torus wears is begun first, and last the one that it does not, with its edges: ${sizes}`);
-  assert.equal(Math.min(...gl.beside), 10, 'before the meshes, all of them: they are linked beside that');
+  assert.ok(Math.min(sizes[0], sizes[8]) > Math.max(...sizes.slice(1, 8), ...sizes.slice(9)), `the large one that a torus wears is begun first, and last the one that it does not, with its edges: ${sizes}`);
+  assert.equal(Math.min(...gl.beside), 11, 'before the meshes, all of them: they are linked beside that');
   assert.deepEqual([...new Set(gl.log.slice(opened))], ['framebuffer', 'begun', 'finished'], 'what else there is to ask was asked as the page was made; the canvas has its size when a figure is drawn, and not the one it stands at now');
 });
 
@@ -123,7 +123,7 @@ test('where its pane has another size, the picture that stands keeps its shape u
 test('where the browser cannot say whether a program is linked, none is asked for before a figure is to be seen', async (t) => {
   const { stage, gl } = openStage(t, { parallel: false });
   let turns = 0; while ((stage.warm(true) || stage.firstDraw(true)) && turns < 200) turns++;
-  assert.equal(gl.begun.length, 10);
+  assert.equal(gl.begun.length, 11);
   assert.ok(!gl.log.includes('finished') && !gl.ways.length, 'nor drawn with');
   stage.setPose(modelPose('torus')); stage.render(900);
   await settled();
@@ -169,7 +169,7 @@ for (const [what, [pose, dress]] of Object.entries(WEARS)) test(`a figure is not
   stage.setPose(pose); dress(stage);
   assert.equal(stage.awaiting(), true, 'a figure is due, and there is nothing to draw it with');
   for (let at = 900; at < 1000; at += 16) stage.render(at);
-  assert.equal(gl.begun.length, what.startsWith('the print') ? 9 : 8, 'the figure\'s own programs, the shutter\'s and the print\'s (its edges\' with it) are begun side by side');
+  assert.equal(gl.begun.length, what.startsWith('the print') ? 10 : 8, 'the figure\'s own programs, the shutter\'s and the print\'s (its edges\' and its bare copies\' with it) are begun side by side');
   assert.deepEqual(drawn(), [], 'and what the canvas shows goes on standing');
   assert.equal(stage.awaiting(), true, 'which the page is told, and does not take for its rest');
   stage.veil(true); assert.equal(stage.awaiting(), false, 'under a sheet nobody waits for it'); stage.veil(false);

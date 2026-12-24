@@ -8,10 +8,13 @@
 //   tilesUnder(home, centre)        -> the same for the surface as it opens, about the middle of a body's sheet
 //   sewnAsLaid(body, tiles, pause)  -> in steps (in-steps.js), for each point the first that is the same one of the surface
 
+import { Heap } from './carve.js';
 import { apply, det, dist, I3, inv, mul, unitPt } from './hyp.js';
 
 /** A tile's middle is found again this near, however long the numbers. */
 const SAME_TILE = 1e-3;
+/** And so many hexagons are looked at for a place where the way from neighbour to neighbour does not lead to it. */
+const WALK = 2000;
 
 /** Does a tile lie as the pattern does (1), or as its mirror image (−1): is its front hexagon seen as such? */
 export const handOf = ({ M, par }) => ((det(M) < 0) === (par === 1) ? 1 : -1);
@@ -83,12 +86,14 @@ export function createTiles(geo, y0, par0 = 0, M0 = I3) {
       if (best < 0) break;
       t = best; d = least;
     }
-    if (d <= tol) return t;
-    // (none of its neighbours is nearer: all round it, ring by ring, for the nearest. Never a squeezed pair of pants: a place on that segment, told no better than to a millionth, came to be in it, and
-    // no weights are to be had there)
+    if (d <= tol && !list[t].flat) return t;
+    // None of its neighbours is nearer: a place may be beyond a side of every one of them by more than it is of this one's, and lie some hexagons on (about the wide middle of a sphere with eight
+    // points and more, 18 away by the sinh of it). So all round it, those first whose middles stand nearest the place. Never a squeezed pair of pants: a place on that segment, told no better
+    // than to a millionth, came to be in it, and no weights are to be had there.
     let best = list[t].flat ? -1 : t, least = list[t].flat ? Infinity : d;
-    const seen = new Set([t]), todo = [t];
-    for (let k = 0; k < todo.length && k < 600 && least > 1e-7; k++) for (const { id } of next(todo[k])) if (!seen.has(id)) { seen.add(id); todo.push(id); const e = list[id].flat ? Infinity : beyond(id, p); if (e < least) { least = e; best = id; } }
+    const seen = new Set(), heap = new Heap(), add = (id) => { const c = middle(list[id].Mc); seen.add(id); heap.push({ id, lb: c[2] * p[2] - c[0] * p[0] - c[1] * p[1] }); };
+    add(t);
+    for (let k = 0; k < WALK && heap.size && least > 1e-7; k++) for (const { id } of next(heap.pop().id)) if (!seen.has(id)) { add(id); const e = list[id].flat ? Infinity : beyond(id, p); if (e < least) { least = e; best = id; } }
     return best;
   }
   return { geo, list, next, beyond, find, sheetOf: top, hand: (det(M0) < 0) === (par0 === 1) ? 1 : -1 };

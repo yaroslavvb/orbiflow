@@ -64,7 +64,8 @@ function* leafOf(plane, { X, places, standard, tri, folded, near }, { mates, bes
     for (let k = 0; k < 3; k++) { const o = mates[3 * f + k], g = o < 0 ? -1 : Math.floor(o / 3); if (g >= 0 && g < f && up[g] >= 0) up[find(f)] = find(g); }
     if (!(i & 511)) yield* rest();
   }
-  const between = new Map(), parts = new Map([[find(first), { P: I3, S: I3 }]]);
+  // (from a frame about the first part itself: the figure's own may stand nine off, and a part hung on it from there comes by numbers that are worn)
+  const between = new Map(), parts = new Map([[find(first), { P: plane.kappa > 0 ? plane.toOrigin(places[tri[3 * first]]) : I3, S: I3 }]]);
   for (const x of sides) {
     const f = Math.floor(x / 3), o = beside.get(x);
     if (up[f] < 0 || !o || o.over || up[o.f] < 0) continue;
@@ -156,13 +157,14 @@ const BESIDE = 0.12;
 function pointAt(plane, L, s) {
   const { S, tri, X, P } = L;
   let best = null;
+  // (every triangle of the leaf is asked, some ten thousand: so with no arrays of their own)
+  const on = (p, q) => s[0] * (p[1] * q[2] - p[2] * q[1]) + s[1] * (p[2] * q[0] - p[0] * q[2]) + s[2] * (p[0] * q[1] - p[1] * q[0]);
   for (let t = 0; t < tri.length; t += 3) {
-    const v = [S[tri[t]], S[tri[t + 1]], S[tri[t + 2]]];
     // (s as a sum of the three corners' vectors: all of one sign inside)
-    const c = [0, 1, 2].map((k) => { const p = v[(k + 1) % 3], q = v[(k + 2) % 3]; return s[0] * (p[1] * q[2] - p[2] * q[1]) + s[1] * (p[2] * q[0] - p[0] * q[2]) + s[2] * (p[0] * q[1] - p[1] * q[0]); }), sum = c[0] + c[1] + c[2];
+    const a = S[tri[t]], b = S[tri[t + 1]], c = S[tri[t + 2]], u = on(b, c), v = on(c, a), w = on(a, b), sum = u + v + w;
     if (!(Math.abs(sum) > 1e-14)) continue;
-    const w = c.map((x) => x / sum), least = Math.min(...w);
-    if (!best || least > best.least) best = { least, w, t };
+    const least = Math.min(u / sum, v / sum, w / sum);
+    if (!best || least > best.least) best = { least, w: [u / sum, v / sum, w / sum], t };
   }
   if (!best || best.least < -0.05) return -1;
   const { w, t } = best, blend = (A) => [0, 1, 2].map((k) => w[0] * A[tri[t]][k] + w[1] * A[tri[t + 1]][k] + w[2] * A[tri[t + 2]][k]), k = w.indexOf(Math.max(...w));
@@ -365,7 +367,10 @@ function* petals(plane, figure, rest) {
   let floor = back[0], most = -Infinity;
   for (const f of back) { const a = 3 * tri[3 * f], b = 3 * tri[3 * f + 1], c = 3 * tri[3 * f + 2], v = -(X[a + 2] + X[b + 2] + X[c + 2]) / 3 - (2 * Math.hypot(X[a] + X[b] + X[c], X[a + 1] + X[b + 1] + X[c + 1])) / 3; if (v > most) { most = v; floor = f; } }
   yield* rest();
-  const B = yield* leafOf(plane, figure, sheet, back, floor, rest), A = yield* leafOf(plane, figure, sheet, front, front[0], rest);
+  // (and that of the front: a leaf begun at one of its ends has the other end sixteen off)
+  let roof = front[0]; most = -Infinity;
+  for (const f of front) { const a = 3 * tri[3 * f], b = 3 * tri[3 * f + 1], c = 3 * tri[3 * f + 2], v = (X[a + 2] + X[b + 2] + X[c + 2]) / 3 - (2 * Math.hypot(X[a] + X[b] + X[c], X[a + 1] + X[b + 1] + X[c + 1])) / 3; if (v > most) { most = v; roof = f; } }
+  const B = yield* leafOf(plane, figure, sheet, back, floor, rest), A = yield* leafOf(plane, figure, sheet, front, roof, rest);
   if (!A.whole || !B.whole) return no(`in parts: front ${A.whole}, back ${B.whole}`);
   // (each about its own middle: far out the numbers are large, and a motion told by them is none. And where no Length and no Twist has changed the tile, as the cell
   // itself has it: a piece far from the middle comes by a long way of motions, and has lost digits)

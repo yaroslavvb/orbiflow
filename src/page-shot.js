@@ -1,5 +1,7 @@
 // page-shot.js — the Pattern as a picture: what the pane shows, drawn anew where it is behind, and its canvases laid on
 // white in the order the page lays them. For the page's API (page-api.js), and so for the checks.
+//   shot()      its pixels
+//   lay(g, box, k)   the same laid on a canvas that is there: `box`, of the page, at k of its pixels to a CSS px. For the picture that stands in sight as Unfold is shut (page-guests.js)
 
 import { density } from './browser.js';
 
@@ -7,19 +9,22 @@ export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFlui
   const { stage2, page, pane, paneBridge, disc, fluid, fluidy, isDark, flushSlide, ensureGeoFresh, paneBuild, pageFidelity } = deps;
 
   function shot() {
-    const preScene = flushSlide(false);
-    ensureGeoFresh();
-    if (paneBridge.stale) { paneBridge.stale = false; paneBuild(false, true); }
     const box = stage2.getBoundingClientRect(), k = density(), o = document.createElement('canvas');
     o.width = Math.max(2, Math.round(box.width * k)); o.height = Math.max(2, Math.round(box.height * k));
     const g = o.getContext('2d', { willReadFrequently: true });
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, o.width, o.height);
-    drawAtRest(preScene, box, k);
+    lay(g, box, k);
+    return { w: o.width, data: g.getImageData(0, 0, o.width, o.height).data };
+  }
+  function lay(g, box, k) {
+    const preScene = flushSlide(false);
+    ensureGeoFresh();
+    if (paneBridge.stale) { paneBridge.stale = false; paneBuild(false, true); }
+    drawAtRest(preScene, stage2.getBoundingClientRect(), density());
     for (const c of canvasesInOrder()) {
       const r = c.getBoundingClientRect();
       try { g.drawImage(c, (r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k); } catch { /* a canvas that cannot be read */ }
     }
-    return { w: o.width, data: g.getImageData(0, 0, o.width, o.height).data };
   }
 
   /** The pane's canvases hold the picture of now, whole: its names where they belong, no motion in it, all its detail. */
@@ -49,5 +54,5 @@ export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFlui
       .map(({ c }) => c);
   }
 
-  return { shot };
+  return { shot, lay };
 }
