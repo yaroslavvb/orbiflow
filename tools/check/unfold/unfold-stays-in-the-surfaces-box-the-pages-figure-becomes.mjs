@@ -189,16 +189,18 @@ section('his note of Sun 6 Dec 2026, 17:23: Unfold stays in the Surface\'s box: 
   c = await gvCorner(P);
   ok(!tab.unf && tab.main === 'pattern' && !/unf=/.test(tab.address) && tab.pressed === 'false,unf' && c.unf && c.unf.hit && c.shut && c.pressed === 'false', 'the Pattern\'s tab shuts it; back under Surface the key is there again, not pressed', `(${tab.address})`);
   await P.evaluate(() => window.orbiflow.unfold.open(0.5)); await waitFrames(P, 2);
-  // (since his note of Wed 9 Dec 2026, 11:54, the scissors' key is away while Unfold is open: "When I'm doing the
-  //  tiling and folding, the cutting thing should be turned off". The scissors put on by the page itself, as an
-  //  address that names a cut does, still shut the view and take the box)
-  const keyAway = await P.evaluate(() => getComputedStyle(document.getElementById('dec')).display === 'none');
+  // (the cutting is off while Unfold is open, by his note of Wed 9 Dec 2026, 11:54: "When I'm doing the tiling and
+  //  folding, the cutting thing should be turned off". Its key stays where it is since his note of Thu 24 Dec, 11:03:
+  //  "I need a better location for the cut button, so I can always activate it". A press of it folds the surface up
+  //  first: the-scissors-keep-their-place-while-a-surface-unfolds.mjs. The scissors put on by the page itself, as an
+  //  address that names a cut does, shut the view at once and take the box)
+  const keyStays = await P.evaluate(() => { const k = document.getElementById('dec'); return getComputedStyle(k).display !== 'none' && k.getAttribute('aria-pressed') !== 'true'; });
   await P.evaluate(() => window.orbiflow.setDecompose(true)); await waitFrames(P, 3);
   const cut = await who(), c1 = await gvCorner(P);
   const keyBack = await P.evaluate(() => getComputedStyle(document.getElementById('dec')).display !== 'none');
   await P.evaluate(() => window.orbiflow.unfold.open(0.5)); await waitFrames(P, 2);
   const again = await who();
-  ok(keyAway && keyBack && !cut.unf && cut.dec === '1' && !/unf=/.test(cut.address) && !c1.unf && again.unf && again.dec === '0' && again.main === 'surface', 'the scissors\' key is away while it is open; the scissors put on by the page shut it and take the box (with them on the key is not on the figure), and their key is there again; a view that is opened puts the scissors away', `(${again.address})`);
+  ok(keyStays && keyBack && !cut.unf && cut.dec === '1' && !/unf=/.test(cut.address) && !c1.unf && again.unf && again.dec === '0' && again.main === 'surface', 'the scissors\' key is there while it is open, and not on; the scissors put on by the page shut it and take the box (with them on the key is not on the figure), and their key is there again; a view that is opened puts the scissors away', `(${again.address})`);
   await xc.close();
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
 }, 30);
