@@ -188,9 +188,11 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, me
     ways.forEach((w, pair) => {
       const g = mul(parent.g, w.g);
       if (plane.kappa > 0 && g[8] > 1e5) return;                              // (so far out a tile is no pixel, and its numbers are worn)
-      if (seen(plane.unit(apply(g, O)))) return;
-      const [near, far, at] = span(g);
-      if (near <= reach) push({ g: meant(g, at) ?? g, near, far, parent, pair, depth: parent.depth + 1 }); else over.push({ g });
+      if (seen.at(plane.unit(apply(g, O)))) return;
+      const [near, far, at] = span(g), own = near <= reach ? meant(g, at) ?? g : g;
+      // (asked again of the motion that it is meant to be: the one that was found may be so far from it, out there, that the copy was not known again, and came a second time. On *642* sixteen did)
+      if (seen(plane.unit(apply(own, O)))) return;
+      if (near <= reach) push({ g: own, near, far, parent, pair, depth: parent.depth + 1 }); else over.push({ g });
     });
   }
   expand(copies[0]);

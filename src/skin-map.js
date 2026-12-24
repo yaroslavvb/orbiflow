@@ -299,7 +299,7 @@ function weighAlike(A, B, c) {
 /**
  * The rows of a collar, as many on either side of its cut: a twist slides the pattern by the whole at the cut and not at all at the collar's rim, on every row
  * by one amount (a line of the print runs straight over the cut, and is bent evenly to either side), and between two of them in proportion: then the triangles of
- * a sheet that is cut along them keep their way round at any twist, however thin they are (skin-even.js).
+ * a sheet that is cut along them keep their way round, however thin they are (skin-even.js), as long as the slide is no greater than they bear (EASE, below).
  */
 export const ROWS = 4;
 /**
@@ -308,7 +308,28 @@ export const ROWS = 4;
  */
 const SHORT_OF = 0.95;
 const SLIDES = Array.from({ length: ROWS + 1 }, (_, k) => 1 - ((k / ROWS) * (3 - (k / ROWS) ** 2)) / 2);
-const slideAt = (r) => { const x = r * ROWS, k = Math.min(ROWS - 1, Math.floor(x)); return SLIDES[k] + (x - k) * (SLIDES[k + 1] - SLIDES[k]); };
+/**
+ * But two lines of the collar slide against one another by no more than so much of the logarithm of how many times as far from the cut the one runs as the other. A triangle's straight sides reach no
+ * farther along the cut on their way from the one to the other, and slid by more it goes over. A Length of 7 and half a turn, all of it on one side (beside a pair of points of order 2, 22*i), is
+ * 3.5 in a collar 0.06 wide: shared evenly a seventh of that figure was turned over, until Thu 24 Dec 2026. What is too much for the lines farther out is slid nearer the cut, which is straight itself.
+ */
+const EASE = 0.65;
+/** By how much a collar slides at each depth of it, from 0 on the cut to 1 at the rim, where it is `shift` in all: (r) -> that much. */
+export function slidesOf(shift) {
+  const S = Math.abs(shift), way = Math.sign(shift), last = ROWS - 1, steep = (more, k) => more * S * ROWS * (SLIDES[k] - SLIDES[k + 1]);
+  /** What lies between the depths a and b, both in one row: as steep as the row is, or as EASE has it. */
+  const between = (g, a, b) => (g * b <= EASE ? g * (b - a) : g * a >= EASE ? EASE * Math.log(b / a) : EASE - g * a + EASE * Math.log((g * b) / EASE));
+  const sum = (more) => { let s = 0; for (let k = 0; k <= last; k++) s += between(steep(more, k), k / ROWS, (k + 1) / ROWS); return s; };
+  let more = 1;
+  if (sum(1) < S * (1 - 1e-12)) {
+    let low = 1;
+    while (sum(more) < S) { low = more; more *= 2; }
+    for (let i = 0; i < 40; i++) { const m = (low + more) / 2; if (sum(m) < S) low = m; else more = m; }
+  }
+  const rows = new Float64Array(ROWS + 1);
+  for (let k = last; k >= 0; k--) rows[k] = rows[k + 1] + between(steep(more, k), k / ROWS, (k + 1) / ROWS);
+  return (r) => { const k = Math.min(last, Math.floor(r * ROWS)); return way * (rows[k + 1] + between(steep(more, k), r, (k + 1) / ROWS)); };
+}
 const _l = new Float64Array(64), _w = new Float64Array(64);
 /** The point U of the cell, in the patch of the table, as a point of the surface's patch in its own coordinates. */
 function through({ m, src, T, keep }, U, out) {
@@ -498,12 +519,12 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
     if (!over || st.cuts[c].mir !== undefined || st.cuts[c].cross !== undefined) return [];
     const width = room(q, i), r = patches.findIndex((g) => g.y === over.y), part = (end.len * width) / (width + room(r, over.i)), twist = twistAt(q, i);
     // (what turns the pattern there: a slider, a twist left in a cut that was joined again, or a crown beside it, by as much as its shape asks)
-    return [{ id: many++, K: end.K, Ki: inv(end.K), n: end.n, turn: part, shift: twist * part, width, slides: !!st.cuts[c].vis || Math.abs(twist) > 1e-9 || shape === CROWN || patches[r].shape === CROWN }];
+    return [{ id: many++, K: end.K, Ki: inv(end.K), n: end.n, turn: part, shift: twist * part, by: slidesOf(twist * part), width, slides: !!st.cuts[c].vis || Math.abs(twist) > 1e-9 || shape === CROWN || patches[r].shape === CROWN }];
   }))), collars = all.map((list) => list.filter((x) => Math.abs(x.shift) > 1e-12 * x.turn));
   const twisted = (q, p, back, deep) => {
-    for (const { id, K, Ki, n: line, shift, width } of collars[q]) {
+    for (const { id, K, Ki, n: line, by, width } of collars[q]) {
       const r = deep === undefined ? Math.abs(Math.asinh(mdot(p, line))) / width : deep && deep.id === id ? deep.r : 1;
-      if (r < 1) return apply(K, apply(tx(shift * slideAt(r) * (back ? -1 : 1)), apply(Ki, p)));
+      if (r < 1) return apply(K, apply(tx(by(r) * (back ? -1 : 1)), apply(Ki, p)));
     }
     return p;
   };

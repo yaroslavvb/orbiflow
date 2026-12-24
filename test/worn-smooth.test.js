@@ -76,7 +76,8 @@ test('a line of the print goes on as a line: in the mouth of a crown, over a pla
 });
 
 test('no triangle has gone over as its corners were put on the figure, but for slivers that nobody sees', () => {
-  for (const name of ['4*3', '4*3333', 'i*23', '2345', '23i', 'o33', 'o*642', '46***', '22*i', '7777777', '22222222222222222']) {
+  // (the last three went through themselves, along up to one and a half radii in all, and two red wedges stood on 6666666666666: it had 0.75 % of itself the wrong way round, and 3333333333333333 1 %)
+  for (const name of ['4*3', '4*3333', 'i*23', '2345', '23i', 'o33', 'o*642', '46***', '22*i', '7777777', '22222222222222222', '66666666666', '6666666666666', '3333333333333333']) {
     const { pos, tri, norm } = shapeOf(name).mesh.at(1);
     let over = 0, all = 0, largest = 0;
     for (let t = 0; t < tri.length; t += 3) {

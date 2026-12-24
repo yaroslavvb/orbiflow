@@ -93,6 +93,19 @@ function reducer(m, home) {
   return { geo, reduce, same };
 }
 
+/** The share of the figure whose print is turned over: the triangles whose places run the other way round than most, by how much of the figure they are. */
+export function turnedOver(shape) {
+  const { pos, tri, places } = shape.mesh.at(1), at = (v) => pos.subarray(3 * v, 3 * v + 3);
+  let all = 0, one = 0, other = 0;
+  for (let t = 0; t < tri.length; t += 3) {
+    const [a, b, c] = [at(tri[t]), at(tri[t + 1]), at(tri[t + 2])], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const area = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]), way = windOf(places, tri[t], tri[t + 1], tri[t + 2]);
+    all += area;
+    if (way > 1e-13) one += area; else if (way < -1e-13) other += area;
+  }
+  return Math.min(one, other) / all;
+}
+
 /** Of the points `some`, those that stand together on the figure have one number. */
 function sewn(pos, some, near) {
   const id = new Int32Array(pos.length / 3).fill(-1), grid = new Map(), k = 1 / (4 * near);
