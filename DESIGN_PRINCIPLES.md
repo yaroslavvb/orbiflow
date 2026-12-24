@@ -911,9 +911,12 @@ stands and say so.
   laptop's size, and the haze grows as the square root of the zoom: two and a half times as wide at 50, three and a
   half at 100, where it fills most of the picture. Away from that point, and on a round surface, a zoom past 8
   shows a part of one copy and the ink's own grain. So with its end taken off, the zoom there would not go on showing
-  more, as the disc's does. Does he want the end taken off all the same, so that no wheel ever stops, or is it
-  something else that the zoom into that point should show? Kept as it stands (8) on the flat and the round surfaces
-  until he says; `REQUESTS.md`, the entry of that note.
+  more, as the disc's does. **He has answered since**, Mon 21 Dec, 12:50: *"The infinite zoom should be point-dependent, so on
+  the Riemann sphere I should be able to keep zooming in infinitely. But on a flat wallpaper group, it doesn't make sense
+  to zoom beyond a certain point, so establish reasonable limits."* Built on 24 Dec as far as 1,000 times: the end is where a
+  piece of the surface under the pointer is as high as the picture, and 8 where that is sooner (`QUEUE.md`, item 39; what
+  infinity itself is to show stands below). The round surfaces keep their 8, and a flat one's projective disc, whose rim
+  is infinity too, but presses every piece there into a needle.
 - **Generators on a spinning globe.** 11 Dec 15:55, n-1211-155507, ∗432 on the iPad. Does “turn off” mean
   the marks vanished, or should they hide during fast turns? Asked 15 Dec. Record draw and exposure counts
   while waiting. No change to the globe's behavior pending his word.

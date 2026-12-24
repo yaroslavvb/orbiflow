@@ -32,7 +32,7 @@ export function chartsFromAddress(page, href) {
 export function createPageCharts({ page, ask, parts }) {
   const { disc, fluid } = parts;
   const print = page.print;
-  const { isKind, activeEuclidChart, onBand, radialRefused, activeSphereChart, patZoomMin, patZoomMax } = ask;
+  const { isKind, activeEuclidChart, onBand, radialRefused, activeSphereChart, patZoomMin } = ask;
   const { aimTilt, aims, aim, uhpAngleFor, aimNow } = parts.aim;
 
   function openAxis(saved = false) {
@@ -138,10 +138,10 @@ export function createPageCharts({ page, ask, parts }) {
     page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
     disc.setZoom(page.view.patZoom);
   }
-  /** The zoom is brought between the new chart's two ends. */
+  /** The zoom is brought between the new chart's two ends: on a flat surface, between those of the place that is in its middle now. */
   function keepZoomWithin() {
-    if (page.view.patZoom < patZoomMin()) { parts.camera.setZoom(patZoomMin(), true); parts.meters.resetFidelityZoom(page.view.patZoom); }
-    if (page.view.patZoom > patZoomMax('H')) { parts.camera.setZoom(patZoomMax('H'), true); parts.meters.resetFidelityZoom(page.view.patZoom); }
+    const was = page.view.patZoom, now = Math.max(patZoomMin(), Math.min(parts.camera.zoomEnd(), was));
+    if (now !== was) { parts.camera.setZoom(now, true); parts.meters.resetFidelityZoom(page.view.patZoom); }
   }
   /** The picture is stood on the tile that its middle is in. */
   function fenceIn() {
@@ -176,7 +176,7 @@ export function createPageCharts({ page, ask, parts }) {
     if (changed) leaveDeep(chart);
     if (changed && page.view.chartKind === 'band') leaveBand(chart);
     page.view.chartKind = chart;
-    keepZoomWithin();
+    if (isKind('H')) keepZoomWithin();
     if (chart !== 'uhp' && isKind('H')) fenceIn();
     page.view.uhpAngle = !isKind('H') ? 0 : stood.sure && chart === 'uhp' && stood.tilt === 0 ? 0 : uhpAngleFor(page.view.m, chart);
     if (changed) openAxis();
@@ -202,6 +202,7 @@ export function createPageCharts({ page, ask, parts }) {
     const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
     take(chart, changed, stood);
     if (changed) disc.setViewOffset(0, 0);
+    if (changed && isKind('E')) keepZoomWithin();
     parts.views.syncChartUI();
     parts.play.syncGo();
     if (hyp && isKind('H') && parts.guests.unfNow()) parts.guests.unfNow().setChart(page.view.chartKind);

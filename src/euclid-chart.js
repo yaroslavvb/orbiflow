@@ -5,7 +5,8 @@
 import { I3, mul as mul3 } from './hyp.js';
 import { axisTurn } from './gl-math.js';
 import { dot3, cross3, unit3 as norm3 } from './tc-group.js';
-import { chartMeant, chartNamed, clampZoom, farCorner, onBall } from './chart-common.js';
+import { AREA } from './flat.js';
+import { chartMeant, chartNamed, clampZoom, farCorner, onBall, ZOOM_MAX } from './chart-common.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 export const EUCLID_WALLPAPER_CHARTS = ['plane', 'proj', 'riemann'];
@@ -200,15 +201,14 @@ export function stepRiemannView(R, fromS2, toS2) {
 }
 
 /**
- * Apply an SO(3) rotation around the view Z-axis by `angle` radians (left-multiplies R).
+ * Apply an SO(3) rotation by `angle` radians (left-multiplies R) about the point `at` of the sphere, a unit vector in view
+ * space, which stays where it is; about the line of sight where none is given.
  */
-export function spinRiemannView(R, angle) {
+export function spinRiemannView(R, angle, at = null) {
   const base = fixSO3(R);
   if (!Number.isFinite(angle) || angle === 0) return base;
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  const rz = [c, -s, 0, s, c, 0, 0, 0, 1];
-  return fixSO3(mul3(rz, base));
+  const [x, y, z] = at || [0, 0, 1];
+  return fixSO3(mul3(axisTurn(x, y, z, angle), base));
 }
 
 // ---- Chart geometry & projections ----
@@ -402,6 +402,30 @@ const _scaleTmp = [0, 0, 0];
  */
 export function euclidScaleAt(G, p) {
   return projectEuclidInto(G, p, _scaleTmp)[2];
+}
+
+/**
+ * The most that any place of a flat surface's chart is magnified, as an address may open it, where that is not 8: on the
+ * ring the strip closes on itself, and past a thousand times a shader's own numbers are too coarse for the ball.
+ */
+const ZOOM_ENDS = { ring: 3.2, riemann: 1000 };
+export const euclidZoomMax = (chart) => ZOOM_ENDS[chart] ?? ZOOM_MAX;
+
+/**
+ * How far the picture is magnified at most about its place (x, y): until one piece of the surface there is as high as the
+ * picture, and no less than 8 times. In the plane every place is alike. On Riemann's sphere the pieces are smaller the nearer
+ * they lie to the plane's infinity: 174 px from it at the laptop's size the end is 53, 40 px from it 1,000, and at the point
+ * itself there is none but the chart's own. His word of Mon 21 Dec 2026, 12:50 (n-1218-100234): "The infinite zoom should be
+ * point-dependent, so on the Riemann sphere I should be able to keep zooming in infinitely. But on a flat wallpaper group,
+ * it doesn't make sense to zoom beyond a certain point, so establish reasonable limits."
+ */
+export function euclidZoomEnd(G, x, y) {
+  const most = euclidZoomMax(G.chart);
+  if (!(most > ZOOM_MAX) || G.subtype !== 'wallpaper') return Math.min(most, ZOOM_MAX);
+  // (beside the ball: the nearest place of its edge)
+  const dx = x - G.cx, dy = y - G.cy, k = Math.min(1, (0.999 * G.Rpx) / Math.hypot(dx, dy));
+  const at = unprojectEuclid(G, G.cx + k * dx, G.cy + k * dy), px = Math.sqrt(AREA) * euclidScaleAt(G, at.p) / G.zoom;
+  return Math.max(ZOOM_MAX, Math.min(most, Math.min(G.W, G.H) / px));
 }
 
 /**

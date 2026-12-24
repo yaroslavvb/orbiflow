@@ -850,15 +850,15 @@ sentence at his word.
 
 His notes of Fri 18 Dec 2026, 10:02 (*"nice to have Infinite Zoom at some point, especially zooming into the Riemann sphere"*) and Mon 21 Dec, 12:50 (`n-1218-100234`): *"The infinite zoom should be point-dependent, so on the Riemann sphere I should be able to keep zooming in infinitely. But on a flat wallpaper group, it doesn't make sense to zoom beyond a certain point, so establish reasonable limits."* Since Tue 22 Dec every print goes on to infinity there (`flat-law.js`), so the way is open.
 
-What he will see: one can zoom until one piece of the surface fills the picture's height, wherever the pointer is. On the ball that is at a zoom of 1.6 opposite infinity, 52 at 174 px from it, 7,000 at 15 px, and never at infinity itself. In the flat plane every place is alike: about today's end, 8. In order:
+What he sees since Thu 24 Dec 2026: one can zoom until one piece of the surface fills the picture's height, wherever the pointer is, and no less than 8 times. At the size of the laptop that is 53 times at 174 px from infinity and 1,000 at 40 px, and at infinity itself, where a piece never fills anything, 1,000 again: there a shader's numbers end. In the plane every place is alike, 8. In order:
 
-1. **The end by the place.** One pure function, the zoom at which a piece at a place is as high as the picture (never under 8), asked with the pointer's place; the four clamps of today (`page-ask.js`, `chart-common.js`, `disc.js`, `page-address.js`) become one. About 80 lines, and it needs no new arithmetic up to a zoom of 1,000, which is every place more than 40 px from infinity.
+1. **The end by the place** is built (`euclidZoomEnd` in `src/euclid-chart.js`, asked by `zoomEnd` in `src/page-camera.js`; `test/zoom-end.test.js`). Past 1,000 a shader's 24 bits put a point of the picture more than a seventh of a device px off, and a third at 2,000: that is what part 2 is for.
 2. **Numbers without an end.** Near infinity the painters are told the place under the picture's middle by its inverse, the pattern's phase there worked out in doubles on the CPU, and a pixel's offset alone (the trick of `hyp-deep-zoom.js`, for the flat plane).
 3. **The seven shaders that draw there** take it: the folding painter, the fluid's display and its shutter, the Ripples, the Clocks' ball, Draw's two, the flat shutter.
 4. **The hand and the clock**: the zoom kept as its logarithm, a drag that turns the ball by px over the radius, Play's pace in px of the screen. This has to follow 2 and 3 at once.
 5. **The meters** and a sweep at zooms of 1, 8, 100, 10⁴ and 10⁸.
 
-Part 1 stands by itself. What infinity itself shows is his to say (`DESIGN_PRINCIPLES.md`, "His to decide").
+What infinity itself shows is his to say (`DESIGN_PRINCIPLES.md`, "His to decide"): from about 100 times on, with infinity in the middle, the whole picture is one even tone.
 
 ### 40. The Jets' work is uneven from frame to frame
 

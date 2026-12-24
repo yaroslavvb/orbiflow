@@ -28,7 +28,20 @@ test('a mark stands along the slider where its zoom does, and is away where the 
   assert.equal(detentAt(8, 0.35, 3.2), null);
   assert.ok(detentAt(2, 0.35, 3.2) < 1);
   // (the marks, in order, each once)
-  assert.deepEqual([...VIEW_ZOOM_DETENTS], [0.5, 1, 2, 4, 8]);
+  assert.deepEqual([...VIEW_ZOOM_DETENTS], [0.5, 1, 2, 4, 8, 100, 1000]);
+});
+
+test('on Riemann\'s sphere the slider goes on as far as the place in the middle lets one: its marks stay a finger apart, and are the old five where it ends at 8', () => {
+  const part = (more) => ({ style: { at: null, setProperty(name, v) { this.at = Number(v); } }, addEventListener() {}, setAttribute() {}, hidden: false, value: '0', min: '0', max: '0', ...more });
+  const marks = VIEW_ZOOM_DETENTS.map((z) => part({ dataset: { zoom: String(z) } }));
+  let zs = null;
+  const row = createZoomRow({ row: part(), zoomIn: part(), out: part({ textContent: '' }), ticks: part({ children: marks }), zoom: () => zs, zoomBy() {} });
+  const shown = (max, min = 0.35) => { zs = { z: 1, min, max }; row.sync(true); return marks.filter((b) => !b.hidden); };
+  assert.deepEqual(shown(8).map((b) => b.dataset.zoom), ['0.5', '1', '2', '4', '8']);
+  assert.deepEqual(shown(53).map((b) => b.dataset.zoom), ['0.5', '1', '2', '4', '8']);
+  assert.deepEqual(shown(1000).map((b) => b.dataset.zoom), ['1', '8', '100', '1000']);
+  // (the marks lie on 180 px of the card, and each is 26 wide)
+  for (const max of [3.2, 8, 20, 53, 72, 74, 160, 400, 1000]) { const at = shown(max).map((b) => 180 * b.style.at); for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 23, `to ${max}: ${at.map((x) => x.toFixed(0))}`); }
 });
 
 test('a zoom is written as its number alone: a half as a fraction, no "×", and as few digits as say it', () => {

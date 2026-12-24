@@ -8,7 +8,8 @@
 //   turnPattern(p, angle, …)     about the point p
 //   moveStep(step, …)            one step of the hyperbolic plane (hyp.js, straightStep and its kin). One that would go
 //                                too deep into a cusp or a funnel is taken back, and halved up to three times
-//   zoomPattern(factor, x, y)    about a point of the screen
+//   zoomPattern(factor, x, y)    about a point of the screen, or about the middle
+//   zoomEnd(x, y)                how far in one may go there
 //   setZoom(z)                   to a number, about the middle
 //   applyDeepShift(S)            the picture's frame is another, and nothing moves on the screen (hyp-deep-zoom.js)
 
@@ -16,7 +17,8 @@ import { request } from './loop.js';
 import { pan, shift, fence, forgetCam, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, rootAt, ROOT_NEAR } from './model.js';
 import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
 import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
-import { isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
+import { euclidZoomEnd, isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
+import { onBall, zoomToward } from './chart-common.js';
 import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, ORIGIN } from './hyp.js';
 import { funnelAt, funnelled } from './tree.js';
 import { wrapPi } from './gl-math.js';
@@ -134,6 +136,11 @@ export function createPageCamera({ page, ask, parts }) {
     disc.setRiemannView(R);
     noteMove(trip);
   }
+  /** The place of that sphere under the hand that turns it, as it is seen, or beside it the nearest of its edge: it stays where it is. */
+  function ballUnderHand() {
+    const h = disc.hand(), G = disc.euclidGeom();
+    return h && onBall((h.x - G.cx) / G.Rpx, (G.cy - h.y) / G.Rpx);
+  }
   function slideFlat(from, to) {
     const ec = activeEuclidChart(), dx = to[0] - from[0], dy = to[1] - from[1];
     if (ec === 'riemann') rollRiemann(stepRiemannView(page.view.riemannView, from, to), Math.hypot(dx, dy));
@@ -157,7 +164,7 @@ export function createPageCamera({ page, ask, parts }) {
   function turnFlat(p, a, free, own, rotation) {
     const ec = activeEuclidChart();
     if (!free) {
-      if (ec === 'riemann') { rollRiemann(spinRiemannView(page.view.riemannView, a)); return; }
+      if (ec === 'riemann') { rollRiemann(spinRiemannView(page.view.riemannView, a, ballUnderHand())); return; }
       if (ec === 'ring') { slideRing(-a, false); return; }
       if (isFrieze(page.view.m)) return;
       if (!own && lockedRosette()) {
@@ -474,6 +481,26 @@ export function createPageCamera({ page, ask, parts }) {
     return true;
   }
 
+  /**
+   * How far in a hand may go about the point (x, y) of the screen, or about its middle: on a flat surface that goes by the
+   * place there (euclid-chart.js, euclidZoomEnd), on the others by the chart alone.
+   */
+  function zoomEnd(x = NaN, y = NaN) {
+    if (page.view.m?.kind !== 'E') return patZoomMax();
+    return euclidZoomEnd(disc.euclidGeom(), ...(Number.isFinite(x + y) ? [x, y] : disc.middle()));
+  }
+  // (what the hand that zooms a flat picture has had: how far in, where it left it, and when)
+  const pull = { far: 1, left: 0, at: -Infinity }, PULL_MS = 250;
+  /** The zoom of a flat picture a step on from `was`: softly to the end that its place has (chart-common.js, zoomToward), or, to a number that was asked for, straight there. */
+  function zoomOfFlat(was, factor, x, y, asked) {
+    const end = zoomEnd(x, y), now = performance.now();
+    if (asked) return Math.min(was * factor, Math.max(was, end));
+    if (was !== pull.left || now - pull.at > PULL_MS) pull.far = was;
+    const next = zoomToward(was, factor, end, pull.far);
+    Object.assign(pull, { far: Math.max(pull.far, next), left: next, at: now });
+    return next;
+  }
+
   /** Is a zoom about a point a zoom of the screen: the chart's middle and radius are scaled about it, with no motion of the plane or the sphere? */
   function zoomsOnScreen() {
     const kind = page.view.m.kind, chart = page.view.chartKind;
@@ -495,15 +522,17 @@ export function createPageCamera({ page, ask, parts }) {
     const b = toBand(p.p);
     return b && Math.abs(b[1]) < 1.5 ? b : null;
   }
-  function zoomPlain(factor, x, y) {
-    const m = page.view.m, was = page.view.patZoom;
+  function zoomPlain(factor, x, y, asked) {
+    const m = page.view.m, was = page.view.patZoom, flat = m?.kind === 'E';
+    // (about the middle of the picture, which a ball that was zoomed in about a pointer has its own far away from)
+    if (flat && !Number.isFinite(x + y) && zoomsOnScreen()) [x, y] = disc.middle();
     const pointed = !!m && m.kind !== 'B' && Number.isFinite(x) && Number.isFinite(y), onScreen = pointed && zoomsOnScreen();
     const held = pointed && !onScreen, G = held ? halfPlane() : null;
     // (the point is held above the half-plane's foot; and on a frieze, which goes along its strip alone, at the strip's height)
     if (G) y = Math.min(y, G.y0 - 0.5);
     else if (held && isFrieze(m)) { const { height } = disc.rect(); if (height > 0) y = height * 0.5; }
     const before = held ? pointUnder(x, y, G) : null;
-    const next = Math.max(patZoomMin(), clampPatZoom(before && G ? uhpAnchorZoom(G, was, factor, y) : was * factor));
+    const next = clampPatZoom(before && G ? uhpAnchorZoom(G, was, factor, y) : flat ? zoomOfFlat(was, factor, x, y, asked) : was * factor);
     if (Math.abs(next - was) < 1e-9) return false;
     // A final two-finger sample can arrive on release, before the next
     // animation tick. Include its pivot correction even for a fixed midpoint.
@@ -543,8 +572,11 @@ export function createPageCamera({ page, ask, parts }) {
     return moved;
   }
 
-  /** Zoom by a factor about the point (x, y) of the screen, or about the middle; dLogZ: the factor's logarithm, where that is known better. */
-  function zoomPattern(factor, x = NaN, y = NaN, dLogZ = NaN) {
+  /**
+   * Zoom by a factor about the point (x, y) of the screen, or about the middle; dLogZ: the factor's logarithm, where that is
+   * known better; asked: the zoom it comes to is a number that was asked for (the slider of the view's card), and has no soft end.
+   */
+  function zoomPattern(factor, x = NaN, y = NaN, dLogZ = NaN, asked = false) {
     if (!Number.isFinite(factor) || !(factor > 0)) return false;
     const m = page.view.m, play = parts.play.getPlay(), deep = disc.deep();
     if (page.view.zoomAxis && page.view.patZoom === 1 && !deep && !play) return zoomAlongAxis(factor);
@@ -552,15 +584,15 @@ export function createPageCamera({ page, ask, parts }) {
     const by = Number.isFinite(dLogZ) ? dLogZ : Math.log(factor);
     if (m && m.kind === 'H' && by !== 0) {
       // (a view whose zoom has an end, a radial one, stops there: the deep camera past 16 is not for it)
-      const logZ = Math.min(Math.log(patZoomMax('H')), Math.max(Math.log(patZoomMin()), page.view.patLogZoom + by));
+      const logZ = Math.min(Math.log(patZoomMax()), Math.max(Math.log(patZoomMin()), page.view.patLogZoom + by));
       if (deep || logZ > DEEP_ENTER_LOG_Z) return zoomDeep(logZ, x, y);
     }
-    return zoomPlain(factor, x, y);
+    return zoomPlain(Number.isFinite(dLogZ) ? Math.exp(dLogZ) : factor, x, y, asked);
   }
 
   /** Zoom to z about the middle; `quiet`: the address is not written for it. → the zoom that it came to */
   function setZoom(z, quiet = false) {
-    const m = page.view.m, next = Math.max(patZoomMin(), clampPatZoom(z));
+    const m = page.view.m, next = clampPatZoom(z);
     if (m && m.kind === 'H' && (disc.deep() || next > Math.exp(DEEP_ENTER_LOG_Z))) {
       zoomPattern(next / Math.max(1e-12, page.view.patZoom), NaN, NaN, Math.log(next) - page.view.patLogZoom);
     } else {
@@ -577,5 +609,5 @@ export function createPageCamera({ page, ask, parts }) {
     return page.view.patZoom;
   }
 
-  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, turnPattern, moveStep, applyDeepShift, zoomPattern, setZoom };
+  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, turnPattern, moveStep, applyDeepShift, zoomPattern, zoomEnd, setZoom };
 }

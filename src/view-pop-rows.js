@@ -6,7 +6,9 @@ import { wheelSlide } from './wheel-slide.js';
 import { arrowStep, fromMiddle, keepHand, svgEl } from './pop-card.js';
 
 /** The zooms the card marks under its slider. */
-export const VIEW_ZOOM_DETENTS = Object.freeze([0.5, 1, 2, 4, 8]);
+export const VIEW_ZOOM_DETENTS = Object.freeze([0.5, 1, 2, 4, 8, 100, 1000]);
+/** Of those, the ones that go where the slider is long, as Riemann's sphere has it: a doubling is then too short a way for a mark each. */
+const CLOSE_DETENTS = [0.5, 2, 4], DOUBLING_LEAST = 0.13;
 /** The slider goes by the zoom's logarithm to base 2, so that a doubling is the same way anywhere on it. */
 export const zoomOfSlider = (v) => 2 ** Number(v);
 export const sliderOfZoom = (z) => Math.log2(Math.max(1e-9, z));
@@ -61,11 +63,12 @@ export function createZoomRow({ row, zoomIn, out, ticks, zoom, zoomBy }) {
     if (key !== range || force) {
       range = key;
       zoomIn.min = String(sliderOfZoom(zs.min)); zoomIn.max = String(sliderOfZoom(zs.max));
+      const long = 1 / (sliderOfZoom(zs.max) - sliderOfZoom(zs.min)) < DOUBLING_LEAST;
       let shown = 0;
       for (const b of ticks.children) {
-        const at = detentAt(Number(b.dataset.zoom), zs.min, zs.max);
-        b.hidden = at === null;
-        if (at !== null) { b.style.setProperty('--at', at.toFixed(6)); shown++; }
+        const z = Number(b.dataset.zoom), at = detentAt(z, zs.min, zs.max);
+        b.hidden = at === null || (long && CLOSE_DETENTS.includes(z));
+        if (!b.hidden) { b.style.setProperty('--at', at.toFixed(6)); shown++; }
       }
       ticks.hidden = shown === 0;
     }

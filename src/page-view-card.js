@@ -2,17 +2,16 @@
 // page, and what its keys do. Its zoom is the + and − keys' and its turn the wheel's, about the picture's middle and
 // through its shutter (pattern-gestures.js, D.zoomBy and D.turnBy); its places are Reload's.
 
-import { CHARTS_OFFERED, CHARTS_MORE, isRadialChart } from './chart.js';
+import { CHARTS_OFFERED, CHARTS_MORE, isRadialChart, ZOOM_MAX } from './chart.js';
 import { isFrieze } from './euclid-chart.js';
 import { sphereChartsFor, sphereSubtype } from './sphere-chart.js';
 import { specialPointsOf } from './centre-pop.js';
 import { RADIAL_RANGE, RADIAL_SNAP, radialParam, radialStartNow } from './radial-chart.js';
 import { installViewPop } from './page-pops.js';
-import { PAT_ZOOM_MAX } from './page-ask.js';
 
 export function installViewCard({ page, ask, parts, dom: { $ } }) {
   const { disc } = parts;
-  const { isKind, hasPattern, onBand, patZoomMin, patZoomMax, activeEuclidChart } = ask;
+  const { isKind, hasPattern, onBand, patZoomMin, activeEuclidChart } = ask;
   return installViewPop({
     $,
     // (on a hyperbolic surface the card has the radial views beside the list's: his ask of Sat 19 Dec 2026, "Give me an
@@ -27,9 +26,14 @@ export function installViewCard({ page, ask, parts, dom: { $ } }) {
       return { ...v, ids, picOf: (id) => parts.views.viewPic(v.family, id), whyNot: parts.charts.whyNotView };
     },
     setView: (id) => parts.charts.setChart(id),
-    // (the slider ends at 8, where a flat and a round picture's zoom ends; a hyperbolic one goes on under a wheel)
-    zoom: () => (hasPattern() ? { z: page.view.patZoom, min: patZoomMin(), max: Math.min(patZoomMax(), PAT_ZOOM_MAX) } : null),
-    zoomBy: (d) => disc.zoomBy(d),
+    // (the slider ends where the picture does that is zoomed about its middle: at 8, and on Riemann's sphere as far on as the place in the middle lets one go;
+    //  a picture that a pointer has taken further in than that has the slider at its end. A hyperbolic one goes on under a wheel alone)
+    zoom: () => {
+      if (!hasPattern()) return null;
+      const z = page.view.patZoom;
+      return { z, min: patZoomMin(), max: isKind('H') ? ZOOM_MAX : Math.max(parts.camera.zoomEnd(), z) };
+    },
+    zoomBy: (d) => disc.zoomBy(d, undefined, undefined, 'asked'),
     // (a radial view's own number, its reach or the soft disc's pull: radial-chart.js)
     param: () => {
       const chart = page.view.chartKind;

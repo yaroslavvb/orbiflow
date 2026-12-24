@@ -132,8 +132,7 @@ export function createDrawView(deps) {
     const { set } = state, kind = set.kind, disc = gr.disc, { W, H } = paneSize();
     const b = gr.base, edge = kind === 'E' && b.frieze && b.stripHalf > 0 ? (x) => b.stripHalf - Math.abs(x[1]) : null;
     if (!(W > 2) || !(H > 2) || typeof disc.toPoint !== 'function') return startPlace(set, null, 0, 0, edge);
-    const pv = typeof disc.paintView === 'function' ? disc.paintView() : null;
-    const midX = pv ? pv.cx : W / 2, midY = pv ? pv.cy : H / 2;
+    const [midX, midY] = typeof disc.middle === 'function' ? disc.middle() : [W / 2, H / 2];
     const mid = disc.toPoint(midX, midY), near = disc.toPoint(midX + 8, midY);
     if (!mid || !mid.p) return startPlace(set, null, 0, 0, edge);
     const ref = fixPoint(kind, apply3(gr.F.toPieceM, mid.p)), home = fixPoint(kind, apply3(tcLocate(set.tc, ref).f, ref));
