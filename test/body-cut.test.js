@@ -62,8 +62,7 @@ test('the places are those of the pattern: one place for every point of the body
     const { m, B } = at(address), P = places(B, m), { sum, turned, worst } = areas(B, P), { worst: off, copies } = apart(B, m, P);
     assert.equal(turned, 0, `${address}: ${turned} triangles are turned over, the worst by ${worst}`);
     assert.ok(Math.abs(sum - areaOfState(m.st)) < 1e-6, `${address}: the area is ${sum}`);
-    // (where a sewn edge was parted from its two sides in another order the two points agree to a few millionths)
-    assert.ok(copies > 100 && off < 2e-5, `${address}: the copies of a point are ${off} apart`);
+    assert.ok(copies > 100 && off < 1e-6, `${address}: the copies of a point are ${off} apart`);
   }
 });
 

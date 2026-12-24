@@ -41,6 +41,9 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const at3 = (A, i) => [A[3 * i], A[3 * i + 1], A[3 * i + 2]];
 
+/** A point nearer to the edge of a cuff than this share of its width is taken to be on it: no sliver is left there. */
+const BY_EDGE = 0.006;
+
 /** The cuts of the model that are shown, and part the body: with a pair of pants on either side. */
 export const shownCuts = (st) => Object.keys(st.cuts).filter((c) => st.cuts[c].vis && isJoint(st.cuts[c])).map(Number);
 
@@ -106,7 +109,7 @@ export function cutBody(body, model, { cuts = shownCuts(model.st), gap = GAP, cu
   // each cuff: the mesh is cut along the line that keeps the same way from the rim, and what lies between is the cuff's
   const now = { ...body };
   sides.forEach((side, k) => {
-    const d = fromRim(now, side, rimOf(now, side)), f = knife.each((i) => { const x = d[i] - wide; return !(x < Infinity) ? 1 : Math.abs(x) < 1e-7 * base.size ? 0 : x; });
+    const d = fromRim(now, side, rimOf(now, side)), f = knife.each((i) => { const x = d[i] - wide; return !(x < Infinity) ? 1 : Math.abs(x) < BY_EDGE * wide ? 0 : x; });
     for (const j of knife.cut(f, (j) => tiles.list[triTile[j]].y === side.y)) { triTile.push(triTile[j]); band.push(band[j]); }
     const { tri } = knife;
     for (let j = 0; j < triTile.length; j++) if (tiles.list[triTile[j]].y === side.y && f.a[tri[3 * j]] <= 0 && f.a[tri[3 * j + 1]] <= 0 && f.a[tri[3 * j + 2]] <= 0) band[j] = k;

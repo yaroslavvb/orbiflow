@@ -60,12 +60,18 @@ export function createKnife(mesh) {
     const mix = (A, k) => A[3 * a + k] + t * (A[3 * b + k] - A[3 * a + k]), m = [mix(N.a, 0), mix(N.a, 1), mix(N.a, 2)], l = Math.hypot(m[0], m[1], m[2]) || 1;
     return { p: unitPt([mix(P.a, 0), mix(P.a, 1), mix(P.a, 2)]), m: m.map((v) => v / l), x: [mix(X.a, 0), mix(X.a, 1), mix(X.a, 2)] };
   };
+  /** The triangles that the line f = 0 goes through. */
+  function crossedBy({ a: F }) {
+    const V = T.a, count = T.n / 3, out = [];
+    for (let j = 0; j < count; j++) { const x = F[V[3 * j]], y = F[V[3 * j + 1]], z = F[V[3 * j + 2]]; if ((x > 0 || y > 0 || z > 0) && (x < 0 || y < 0 || z < 0)) out.push(j); }
+    return out;
+  }
   /** Points that the cut passes close by are taken to be on it. */
-  function drawIn(f, which, how) {
-    const best = new Map(), count = T.n / 3;
-    for (let j = 0; j < count; j++) {
+  function drawIn(f, which, how, crossed) {
+    const best = new Map();
+    for (const j of crossed) {
+      if (which && !which(j)) continue;
       const v = [T.a[3 * j], T.a[3 * j + 1], T.a[3 * j + 2]], d = [f.a[v[0]], f.a[v[1]], f.a[v[2]]];
-      if (!((d[0] > 0 || d[1] > 0 || d[2] > 0) && (d[0] < 0 || d[1] < 0 || d[2] < 0)) || (which && !which(j))) continue;
       for (let k = 0; k < 3; k++) {
         const q = (k + 1) % 3;
         if (!(d[k] * d[q] < 0)) continue;
@@ -83,8 +89,8 @@ export function createKnife(mesh) {
     hold: (i) => { held.a[i] = 1; },
     done: () => ({ X: X.done(), N: N.done(), P: P.done(), tri: T.done(), n: P.n / 3 }),
     cut(f, which = null, how = 'exact') {
-      drawIn(f, which, how);
-      const made = new Map(), parents = [], aside = [], count = T.n / 3, exact = how === 'exact';
+      const crossed = crossedBy(f), made = new Map(), parents = [], aside = [], count = T.n / 3, exact = how === 'exact';
+      drawIn(f, which, how, crossed);
       const between = (a, b) => {
         if (a > b) [a, b] = [b, a];
         const key = a * 4194304 + b, had = made.get(key);
@@ -102,10 +108,11 @@ export function createKnife(mesh) {
           if (first) { T.a[3 * j] = q[0]; T.a[3 * j + 1] = q[k - 1]; T.a[3 * j + 2] = q[k]; first = false; } else { T.push(q[0]); T.push(q[k - 1]); T.push(q[k]); parents.push(j); }
         }
       };
-      for (let j = 0; j < count; j++) {
-        const a = T.a[3 * j], b = T.a[3 * j + 1], c = T.a[3 * j + 2], x = f.a[a], y = f.a[b], z = f.a[c];
-        if (!((x > 0 || y > 0 || z > 0) && (x < 0 || y < 0 || z < 0))) continue;
+      for (const j of crossed) {
         if (which && !which(j)) { aside.push(j); continue; }
+        const a = T.a[3 * j], b = T.a[3 * j + 1], c = T.a[3 * j + 2], x = f.a[a], y = f.a[b], z = f.a[c];
+        // (a point drawn onto the line may have taken the triangle off it)
+        if (!((x > 0 || y > 0 || z > 0) && (x < 0 || y < 0 || z < 0))) continue;
         const v = [a, b, c], d = [x, y, z];
         lay(j, [1, -1].map((s) => {
           const poly = [];
@@ -122,8 +129,8 @@ export function createKnife(mesh) {
       if (exact) for (let i = 0; i < f.n; i++) if (f.a[i] === 0) held.a[i] = 1;
       return parents;
     },
-    /** A number for each point, to be cut along: made by of(i). */
-    each(of) { const f = growing([], Float64Array), n = P.n / 3; for (let i = 0; i < n; i++) f.push(of(i)); return f; },
+    /** A number for each point, to be cut along: made by of(i, P), P the places of all. */
+    each(of) { const n = P.n / 3, f = new Float64Array(n), { a } = P; for (let i = 0; i < n; i++) f[i] = of(i, a); return growing(f, Float64Array); },
   };
   return knife;
 }

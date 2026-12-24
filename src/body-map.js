@@ -148,8 +148,10 @@ function trueMotion(M) {
   const p = unitPt([M[2], M[5], M[8]]), a = [M[0], M[3], M[6]], d = mdot(a, p), u = unitLn(a.map((v, k) => v + d * p[k])), n = mcross(p, u), s = mdot(n, [M[1], M[4], M[7]]) < 0 ? -1 : 1;
   return [u[0], s * n[0], p[0], u[1], s * n[1], p[1], u[2], s * n[2], p[2]];
 }
-/** Nearer to a line than this (the sinh of the distance) a point is taken to be on it. */
+/** Nearer to a line than this (the sinh of the distance) a point is taken to be on it: a cut is held to its place, */
 export const ON_LINE = 1e-7;
+/** while a seam or a ring beside a cut goes through what lies this near to it: a new point a hair from one that is there already would make a sliver. (By the distance alone, which is the same on both sides of a sewn edge.) */
+const BY_LINE = 2e-3;
 /** How many copies of a hexagon a piece of the body may choose from, to stand near the middle of the picture whatever the Twists are. */
 const COPIES = 6;
 /** Beside a cut that a half turn would shear by more than this the mesh is cut along the lines at some distances from it: a wide triangle would miss the bend of the slide. */
@@ -169,7 +171,7 @@ export function layOn(base, st0, P, centre) {
   const cut = (f, which, how) => { for (const j of knife.cut(f, which, how)) triTile.push(triTile[j]); };
   // (a point of a sewn edge is there twice, and stays where it is)
   { const alone = new Uint8Array(base.n).fill(1); base.weld.forEach((w, i) => { if (w !== i) alone[w] = alone[i] = 0; }); alone.forEach((x, i) => { if (!x) knife.hold(i); }); }
-  const far = (n, off = 0) => knife.each((i) => { const p = knife.P, d = p[3 * i] * n[0] + p[3 * i + 1] * n[1] - p[3 * i + 2] * n[2] - off; return Math.abs(d) < ON_LINE ? 0 : d; });
+  const far = (n, off = 0, near = ON_LINE) => knife.each((i, p) => { const d = p[3 * i] * n[0] + p[3 * i + 1] * n[1] - p[3 * i + 2] * n[2] - off; return Math.abs(d) < near ? 0 : d; });
   retile();
   // 1. along the cuts, all their lines that cross the sheet
   const done = [];
@@ -204,8 +206,8 @@ export function layOn(base, st0, P, centre) {
       for (const n of H.w.map((v) => apply(M, v))) if (!seams.some((x) => sameLine(x, n))) seams.push(n);
       for (let i = 0; i < 3; i++) { const r = rings.get(y + ':' + i); if (!r) continue; const n = apply(M, H.end[i].n); if (!cuffs.some((x) => sameLine(x.n, n))) cuffs.push({ n, r }); }
     }
-    for (const n of seams) cut(far(n), inSheet, 'loose');
-    for (const { n, r } of cuffs) for (const off of r) cut(far(n, off), inSheet, 'loose');
+    for (const n of seams) cut(far(n, 0, BY_LINE), inSheet, 'loose');
+    for (const { n, r } of cuffs) for (const off of r) cut(far(n, off, BY_LINE), inSheet, 'loose');
   }
   retile();
   return finish(knife, triTile, { tiles, ref: { st, geo }, root, near, base });
@@ -268,13 +270,19 @@ const areaOf = (P, a, b, c) => {
   return (2 * det) / (1 + side(a, b) + side(b, c) + side(c, a));
 };
 /** The number of an edge of the closed body: the same on every side of a sewn edge and of a cut. */
-const edgeOf = (twin, a, b) => { const p = twin[a], q = twin[b]; return p < q ? p * 4194304 + q : q * 4194304 + p; };
+const SPAN = 4194304, edgeOf = (twin, a, b) => { const p = twin[a], q = twin[b]; return p < q ? p * SPAN + q : q * SPAN + p; };
 
-/** The body with the marked edges halved (edgeOf), and every triangle that has one parted there: at its longest edge first, so that its parts are no thinner than it was. */
+/** Which edge of the triangle is the longest in the pattern: 0 from its first point to its second, and so on. */
+function longestOf(P, a, b, c) {
+  const far = (p, q) => P[3 * p + 2] * P[3 * q + 2] - P[3 * p] * P[3 * q] - P[3 * p + 1] * P[3 * q + 1], x = far(a, b), y = far(b, c), z = far(c, a);
+  return y > x + 1e-12 ? (z > y + 1e-12 ? 2 : 1) : z > x + 1e-12 ? 2 : 0;
+}
+
+/** The body with the marked edges halved (edgeOf), and every triangle that has one parted there: at its longest edge first, so that its parts are no thinner than it was. -> { body, fresh: the numbers of the triangles that are new } */
 function halve(body, marked) {
-  const { n, tri, twin, tile, tiles, polys, ref } = body, X = [], N = [], P = [], W = [], S = [], T = [], made = new Map(), firsts = new Map(), outTri = [], outTile = [], own = [], ownTwin = [];
+  const { n, tri, triTile, twin, tile, tiles, polys } = body, count = triTile.length, X = [], N = [], P = [], W = [], S = [], made = new Map(), firsts = new Map(), own = [], ownTwin = [];
   const between = (a, b, t) => {
-    const key = a < b ? a * 4194304 + b : b * 4194304 + a, had = made.get(key);
+    const key = a < b ? a * SPAN + b : b * SPAN + a, had = made.get(key);
     if (had !== undefined) return had;
     const v = n + X.length / 3, p = unitPt([0, 1, 2].map((k) => body.P[3 * a + k] + body.P[3 * b + k])), m = [0, 1, 2].map((k) => body.N[3 * a + k] + body.N[3 * b + k]), l = Math.hypot(...m) || 1, w = new Float64Array(6), s = new Float64Array(3), edge = edgeOf(twin, a, b);
     for (let k = 0; k < 3; k++) { X.push((body.X[3 * a + k] + body.X[3 * b + k]) / 2); N.push(m[k] / l); P.push(p[k]); }
@@ -285,74 +293,90 @@ function halve(body, marked) {
     made.set(key, v);
     return v;
   };
-  // (a triangle that is parted at all is parted at its longest edge)
-  const count = body.triTile.length, longest = new Uint8Array(count);
-  for (let j = 0; j < count; j++) {
-    let most = -1;
-    for (let k = 0; k < 3; k++) { const a = 3 * tri[3 * j + k], b = 3 * tri[3 * j + (k + 1) % 3], { P: p } = body, d = p[a + 2] * p[b + 2] - p[a] * p[b] - p[a + 1] * p[b + 1]; if (d > most + 1e-12) { most = d; longest[j] = k; } }
-  }
+  // (a triangle that is parted at all is parted at its longest edge, and then so is the one beyond that. hot: the points a marked edge ends at, to pass by all others quickly)
+  const longest = new Int8Array(count).fill(-1), hot = new Uint8Array(n), mark = (e) => { marked.add(e); hot[Math.floor(e / SPAN)] = hot[e % SPAN] = 1; };
+  marked.forEach(mark);
+  let many = 0;
   for (let more = true; more;) {
     more = false;
     for (let j = 0; j < count; j++) {
-      const e = [0, 1, 2].map((k) => edgeOf(twin, tri[3 * j + k], tri[3 * j + (k + 1) % 3]));
-      if (!marked.has(e[longest[j]]) && e.some((x) => marked.has(x))) { marked.add(e[longest[j]]); more = true; }
+      const a = tri[3 * j], b = tri[3 * j + 1], c = tri[3 * j + 2];
+      if (hot[twin[a]] + hot[twin[b]] + hot[twin[c]] < 2) continue;
+      const e = [edgeOf(twin, a, b), edgeOf(twin, b, c), edgeOf(twin, c, a)];
+      if (!e.some((x) => marked.has(x))) continue;
+      if (longest[j] < 0) { longest[j] = longestOf(body.P, a, b, c); many++; }
+      if (!marked.has(e[longest[j]])) { mark(e[longest[j]]); more = true; }
     }
   }
+  const outTri = new Uint32Array(3 * (count + 3 * many)), outTile = new Uint16Array(count + 3 * many), fresh = [];
+  let to = 0;
+  const lay = (a, b, c, t) => { outTri[3 * to] = a; outTri[3 * to + 1] = b; outTri[3 * to + 2] = c; outTile[to++] = t; };
   for (let j = 0; j < count; j++) {
-    const v = [tri[3 * j], tri[3 * j + 1], tri[3 * j + 2]], t = body.triTile[j], parts = partedAt(v, v.map((a, k) => (marked.has(edgeOf(twin, a, v[(k + 1) % 3])) ? between(a, v[(k + 1) % 3], t) : -1)), longest[j]) || [v];
-    for (const p of parts) { outTri.push(...p); outTile.push(t); }
+    const a = tri[3 * j], b = tri[3 * j + 1], c = tri[3 * j + 2], t = triTile[j];
+    if (longest[j] < 0) { lay(a, b, c, t); continue; }
+    const v = [a, b, c];
+    for (const p of partedAt(v, v.map((x, k) => (marked.has(edgeOf(twin, x, v[(k + 1) % 3])) ? between(x, v[(k + 1) % 3], t) : -1)), longest[j])) { fresh.push(to); lay(...p, t); }
   }
   const total = n + X.length / 3, join = (A, B, w) => { const C = new Float64Array(w * total); C.set(A); C.set(B, w * n); return C; };
   let { deep } = body;
   if (deep) { const d = new Float64Array(2 * total); d.set(deep); deep = d; }
-  return { ...body, n: total, X: join(body.X, X, 3), N: join(body.N, N, 3), P: join(body.P, P, 3), W: join(body.W, W, 6), S: join(body.S, S, 3), deep, tri: Uint32Array.from(outTri), triTile: Uint16Array.from(outTile), tile: Uint16Array.from([...tile, ...own]), twin: Int32Array.from([...twin, ...ownTwin]) };
+  return { fresh, body: { ...body, n: total, X: join(body.X, X, 3), N: join(body.N, N, 3), P: join(body.P, P, 3), W: join(body.W, W, 6), S: join(body.S, S, 3), deep, tri: outTri.slice(0, 3 * to), triTile: outTile.slice(0, to), tile: Uint16Array.from([...tile, ...own]), twin: Int32Array.from([...twin, ...ownTwin]) } };
 }
 
 /** An edge is no longer than this in the pattern of the model, where halving it twice can see to that: a line of the print is drawn by pieces as long as the edges. */
 const LONG = 0.3;
 /** A triangle that the map leaves this much smaller than those about it is on the way to being turned over. */
-const SQUEEZED = 0.25;
-/** How often it may be made finer. */
-const ROUNDS = 6;
-/** The settings a body is made ready for: the model's own, and each cut's Length and Twist as far as his hand may take them. */
-const REACHES = [{ len: 0.7 }, { len: 1.5 }, { tw: -0.5 }, { tw: 0.5 }];
+const SQUEEZED = 0.1;
+/** How often it may be made finer: each time only what the last has made is looked at again. */
+const ROUNDS = 12;
+/** The settings a body is made ready for: the model's own, and each cut's Length and Twist as far as his hand may take them, and half way there. */
+const REACHES = [{ len: 0.7 }, { len: 1.5 }, { tw: -0.5 }, { tw: 0.5 }, { tw: -0.25 }, { tw: 0.25 }];
 
 /**
  * The body made finer where the map onto the model asks for it: where it draws an edge out long, and where a flat triangle would miss its bend by so much
  * as to be turned over, at the model's own Lengths and Twists or with one slider at its end.
  */
 function ready(body, model) {
-  for (let round = 0; round < ROUNDS; round++) {
-    const marked = new Set(), places = new Float64Array(3 * body.n), { tri, twin, triTile } = body, count = triTile.length, area0 = new Float64Array(count);
-    for (let j = 0; j < count; j++) area0[j] = areaOf(body.P, 3 * tri[3 * j], 3 * tri[3 * j + 1], 3 * tri[3 * j + 2]);
-    const look = (m, long) => {
-      placesOf(body, m, { places });
-      const img = new Float64Array(count), sum = new Float64Array(2 * body.n);
-      for (let j = 0; j < count; j++) {
-        const a = tri[3 * j], b = tri[3 * j + 1], c = tri[3 * j + 2];
-        img[j] = areaOf(places, 3 * a, 3 * b, 3 * c);
-        for (const v of [a, b, c]) { sum[2 * v] += Math.abs(img[j]); sum[2 * v + 1] += area0[j]; }
-        if (long) for (const [p, q] of [[a, b], [b, c], [c, a]]) if (places[3 * p + 2] * places[3 * q + 2] - places[3 * p] * places[3 * q] - places[3 * p + 1] * places[3 * q + 1] > Math.cosh(LONG)) marked.add(edgeOf(twin, p, q));
-      }
-      for (let j = 0; j < count; j++) {
-        if (!(area0[j] > 1e-9)) continue;
-        const a = tri[3 * j], b = tri[3 * j + 1], c = tri[3 * j + 2], about = (sum[2 * a] + sum[2 * b] + sum[2 * c]) / (sum[2 * a + 1] + sum[2 * b + 1] + sum[2 * c + 1]);
-        if (img[j] < SQUEEZED * about * area0[j]) { marked.add(edgeOf(twin, a, b)); marked.add(edgeOf(twin, b, c)); marked.add(edgeOf(twin, c, a)); }
-      }
-    };
-    look(model, round < 2);
-    for (const [c, x] of Object.entries(model.st.cuts)) {
-      if (!isJoint(x)) continue;
-      for (const r of REACHES) {
-        const st = cloneState(model.st);
-        if (r.len) st.cuts[c].len *= r.len; else st.cuts[c].tw = r.tw;
-        look({ kind: 'H', st, geo: geometry(st) }, false);
-      }
-    }
+  const { st, geo } = model, settings = [{ stand: standOn(body, model), pants: st.pants.map((_, y) => y) }];
+  // (a slider changes the hexagons of the pants beside its cut, and no other)
+  for (const [c, x] of Object.entries(st.cuts)) if (isJoint(x)) for (const r of REACHES) {
+    const other = cloneState(st);
+    if (r.len) other.cuts[c].len *= r.len; else other.cuts[c].tw = r.tw;
+    settings.push({ stand: standOn(body, { st: other, geo: geometry(other) }), pants: [...new Set(geo.sides[c].map((q) => q.y))] });
+  }
+  for (let round = 0, fresh = null; round < ROUNDS; round++) {
+    const marked = tooCoarse(body, settings, fresh, round < 2);
     if (!marked.size) break;
-    body = halve(body, marked);
+    ({ body, fresh } = halve(body, marked));
   }
   return body;
+}
+
+/** The edges (edgeOf) that are to be halved, of the triangles `fresh`, or of all. long: those that are too long in the model's own pattern, too. */
+function tooCoarse(body, settings, fresh, long) {
+  const { n, tri, triTile, twin, P, tiles: { list } } = body, count = triTile.length, marked = new Set(), isFresh = new Uint8Array(count), look = Array.from(settings[0].pants, () => []);
+  if (fresh) for (const j of fresh) isFresh[j] = 1; else isFresh.fill(1);
+  // (with those about them, to be compared with)
+  const by = new Uint8Array(n), area0 = new Float64Array(count), img = new Float64Array(count), places = new Float64Array(3 * n), sum = new Float64Array(2 * n), told = new Int32Array(n).fill(-1);
+  for (let j = 0; j < count; j++) if (isFresh[j]) by[tri[3 * j]] = by[tri[3 * j + 1]] = by[tri[3 * j + 2]] = 1;
+  for (let j = 0; j < count; j++) if (by[tri[3 * j]] || by[tri[3 * j + 1]] || by[tri[3 * j + 2]]) { look[list[triTile[j]].y].push(j); area0[j] = areaOf(P, 3 * tri[3 * j], 3 * tri[3 * j + 1], 3 * tri[3 * j + 2]); }
+  settings.forEach(({ stand, pants }, time) => {
+    const tell = (v) => { if (told[v] === time) return; told[v] = time; sum[2 * v] = sum[2 * v + 1] = 0; tellPoint(body, stand, v, places); };
+    for (const y of pants) for (const j of look[y]) {
+      const a = tri[3 * j], b = tri[3 * j + 1], c = tri[3 * j + 2];
+      tell(a); tell(b); tell(c);
+      const s = Math.abs(img[j] = areaOf(places, 3 * a, 3 * b, 3 * c)), s0 = area0[j];
+      sum[2 * a] += s; sum[2 * b] += s; sum[2 * c] += s; sum[2 * a + 1] += s0; sum[2 * b + 1] += s0; sum[2 * c + 1] += s0;
+    }
+    const most = Math.cosh(LONG), far = (p, q) => places[3 * p + 2] * places[3 * q + 2] - places[3 * p] * places[3 * q] - places[3 * p + 1] * places[3 * q + 1];
+    for (const y of pants) for (const j of look[y]) {
+      if (!isFresh[j]) continue;
+      const a = tri[3 * j], b = tri[3 * j + 1], c = tri[3 * j + 2];
+      if (long && time === 0) { if (far(a, b) > most) marked.add(edgeOf(twin, a, b)); if (far(b, c) > most) marked.add(edgeOf(twin, b, c)); if (far(c, a) > most) marked.add(edgeOf(twin, c, a)); }
+      if (area0[j] > 1e-9 && img[j] < SQUEEZED * area0[j] * ((sum[2 * a] + sum[2 * b] + sum[2 * c]) / (sum[2 * a + 1] + sum[2 * b + 1] + sum[2 * c + 1]))) { marked.add(edgeOf(twin, a, b)); marked.add(edgeOf(twin, b, c)); marked.add(edgeOf(twin, c, a)); }
+    }
+  });
+  return marked;
 }
 
 /** Are the model's pairs of pants joined as the body's are? (Its Lengths, its Twists and which of its cuts are shown are nobody's business here.) */
@@ -378,7 +402,8 @@ export function bodyAfter(body, before, after) {
 
 /**
  * Where the tiles of the body stand in the model's pattern, about the middle of the sheet; `home`, the motion from there into the model's home frame; and what
- * its hexagons have changed: hexagons[y] = { T (its corners, by slots), keep (for each end, if its Length has changed, what carries the way along it), slide (for each end, if its Twist has, what slides along it) }.
+ * its hexagons have changed: hexagons[y] = { T (its corners, by slots), keep (for each end, if its Length has changed, what carries the way along it), slide
+ * (for each end, if its Twist has, what slides along it), word (all of it in a word: the same as long as nothing of it changes) }.
  *
  * The print is the same at every copy of a place. So each piece of the body between two cuts is told by the copy of its pair of pants that stands nearest the
  * middle: a sheet in one lift would run far out as the Twists wind it up, where the print is small and numbers are short. `whole`: in one lift all the
@@ -414,7 +439,7 @@ export function standOn(body, model, whole = false) {
       const o = geo.sides[c].find((q) => q.y !== y || q.i !== i), here = roomAt(H, i), there = roomAt(geo.hex[o.y], o.i), { K, n } = H.end[i], Q = inv(K);
       slide[i] = { shift: (d * 2 * D * here) / (here + there), width: here, reach: Math.sinh(here), n, a: [K[0], K[3], K[6]], b: [K[2], K[5], K[8]], p: [Q[0], Q[1], Q[2]], v: [Q[6], Q[7], Q[8]] };
     }
-    return { T, keep, slide, out: p.map((e, i) => (e.c !== undefined && st.cuts[e.c].open ? H.end[i].n : null)) };
+    return { T, keep, slide, out: p.map((e, i) => (e.c !== undefined && st.cuts[e.c].open ? H.end[i].n : null)), word: [...T, ...slide.map((s) => (s ? s.shift : 0))].join() };
   });
   return { at, hexagons, home };
 }
@@ -427,36 +452,51 @@ export function standOn(body, model, whole = false) {
  *   whole   in one lift (standOn)
  */
 export function placesOf(body, model, { uv = null, places = null, whole = false } = {}) {
-  const { at, hexagons, home } = standOn(body, model, whole), { tiles: { list }, tile, W, S, deep, n } = body;
+  const { at, hexagons, home } = standOn(body, model, whole), { tiles: { list }, tile, n } = body;
   if (!places) uv ??= new Float32Array(2 * n);
-  let last = -1, M = null, hex = null, side = 1;
-  for (let i = 0, j = 0, k = 0; i < n; i++, j += 6, k += 3) {
-    if (tile[i] !== last) { last = tile[i]; M = at(last); hex = hexagons[list[last].y]; side = list[last].par ? -1 : 1; }
-    const { T, keep, slide } = hex;
-    let x = 0, y = 0, z = 0;
-    for (let e = 0, o = 0; e < 3; e++, o += 6) {
-      let a = W[j + 2 * e], b = W[j + 2 * e + 1];
-      const s = keep[e];
-      // (the same share of the new side as of the old; what is put right fades with the side's own weight)
-      if (s !== null && a + b > 0) { const { E } = s, w = Math.exp(s.two * S[k + e]), sum = a + b, d = sum * (sum * ((E * E - w) / ((E - 1) * (E + w))) - a); a += d; b -= d; }
-      x += a * T[o] + b * T[o + 3]; y += a * T[o + 1] + b * T[o + 4]; z += a * T[o + 2] + b * T[o + 5];
-    }
-    const r = 1 / Math.sqrt(Math.max(1e-300, z * z - x * x - y * y));
-    x *= r; y *= r; z *= r;
-    // (one slide after another, each by where the last has left the point: each keeps the lines at one distance from its cut, and so no two points ever meet)
-    for (let e = 0; e < 3; e++) {
-      const s = slide[e];
-      if (s === null) continue;
-      const h = x * s.n[0] + y * s.n[1] - z * s.n[2];
-      if (!(Math.abs(h) < s.reach)) continue;
-      // (it dies away with an even bend: as steep on this side of the cut as on the other, and level where it ends)
-      const u = Math.abs(Math.asinh(h)) / s.width, d = side * s.shift * (1 - (u * (3 - u * u)) / 2), p = s.p[0] * x + s.p[1] * y + s.p[2] * z, v = s.v[0] * x + s.v[1] * y + s.v[2] * z;
-      const sh = Math.sinh(d), ch = 2 * Math.sinh(d / 2) ** 2, p1 = ch * p + sh * v, v1 = sh * p + ch * v;
-      x += s.a[0] * p1 + s.b[0] * v1; y += s.a[1] * p1 + s.b[1] * v1; z += s.a[2] * p1 + s.b[2] * v1;
-    }
-    if (deep !== null && deep[2 * i] > 0) { const m = hex.out[deep[2 * i + 1]], ch = Math.cosh(deep[2 * i]), sh = Math.sinh(deep[2 * i]); x = ch * x - sh * m[0]; y = ch * y - sh * m[1]; z = ch * z - sh * m[2]; }
-    const X = M[0] * x + M[1] * y + M[2] * z, Y = M[3] * x + M[4] * y + M[5] * z, Z = M[6] * x + M[7] * y + M[8] * z;
+  // (each point in its own hexagon first. A slider changes the hexagons beside its cut: of the others that is known from the step before)
+  const kept = (body.kept ??= { words: [], Q: new Float64Array(3 * n) }), { Q } = kept, words = hexagons.map((H) => H && H.word), anew = words.map((w, y) => w !== kept.words[y]);
+  if (anew.includes(true)) for (let i = 0; i < n; i++) { const { y, par } = list[tile[i]]; if (anew[y]) pointIn(body, hexagons[y], par ? -1 : 1, i, Q, 3 * i); }
+  kept.words = words;
+  let last = -1, M = null;
+  for (let i = 0, k = 0; i < n; i++, k += 3) {
+    if (tile[i] !== last) M = at(last = tile[i]);
+    const x = Q[k], y = Q[k + 1], z = Q[k + 2], X = M[0] * x + M[1] * y + M[2] * z, Y = M[3] * x + M[4] * y + M[5] * z, Z = M[6] * x + M[7] * y + M[8] * z;
     if (places) { places[k] = X; places[k + 1] = Y; places[k + 2] = Z; } else { const q = 1 / (1 + Z); uv[2 * i] = X * q; uv[2 * i + 1] = Y * q; }
   }
   return { uv, places, home };
+}
+/** One point's place alone, into `places`. */
+function tellPoint(body, { at, hexagons }, i, places) {
+  const t = body.tiles.list[body.tile[i]], M = at(body.tile[i]), k = 3 * i;
+  pointIn(body, hexagons[t.y], t.par ? -1 : 1, i, places, k);
+  const x = places[k], y = places[k + 1], z = places[k + 2];
+  places[k] = M[0] * x + M[1] * y + M[2] * z; places[k + 1] = M[3] * x + M[4] * y + M[5] * z; places[k + 2] = M[6] * x + M[7] * y + M[8] * z;
+}
+/** Where the point i lies in its hexagon, as the model has that hexagon (standOn), into Q from o on. side: 1 on a front hexagon, −1 on a back one, whose cuffs run the other way. */
+function pointIn({ W, S, deep }, { T, keep, slide, out }, side, i, Q, o) {
+  let x = 0, y = 0, z = 0;
+  for (let e = 0, t = 0, j = 6 * i; e < 3; e++, t += 6, j += 2) {
+    let a = W[j], b = W[j + 1];
+    const s = keep[e];
+    // (the same share of the new side as of the old; what is put right fades with the side's own weight)
+    if (s !== null && a + b > 0) { const { E } = s, w = Math.exp(s.two * S[3 * i + e]), sum = a + b, d = sum * (sum * ((E * E - w) / ((E - 1) * (E + w))) - a); a += d; b -= d; }
+    x += a * T[t] + b * T[t + 3]; y += a * T[t + 1] + b * T[t + 4]; z += a * T[t + 2] + b * T[t + 5];
+  }
+  const r = 1 / Math.sqrt(Math.max(1e-300, z * z - x * x - y * y));
+  x *= r; y *= r; z *= r;
+  // (one slide after another, each by where the last has left the point: each keeps the lines at one distance from its cut, and so no two points ever meet)
+  for (let e = 0; e < 3; e++) {
+    const s = slide[e];
+    if (s === null) continue;
+    const h = x * s.n[0] + y * s.n[1] - z * s.n[2];
+    if (!(Math.abs(h) < s.reach)) continue;
+    // (it dies away with an even bend: as steep on this side of the cut as on the other, and level where it ends)
+    const r1 = Math.abs(h), u = Math.log(r1 + Math.sqrt(r1 * r1 + 1)) / s.width, d = side * s.shift * (1 - (u * (3 - u * u)) / 2), p = s.p[0] * x + s.p[1] * y + s.p[2] * z, v = s.v[0] * x + s.v[1] * y + s.v[2] * z;
+    // (by d along the cut: sh is sinh d, ch is cosh d less 1, both from one power)
+    const w = Math.exp(d / 2), half = (w - 1 / w) / 2, sh = half * (w + 1 / w), ch = 2 * half * half, p1 = ch * p + sh * v, v1 = sh * p + ch * v;
+    x += s.a[0] * p1 + s.b[0] * v1; y += s.a[1] * p1 + s.b[1] * v1; z += s.a[2] * p1 + s.b[2] * v1;
+  }
+  if (deep !== null && deep[2 * i] > 0) { const m = out[deep[2 * i + 1]], ch = Math.cosh(deep[2 * i]), sh = Math.sinh(deep[2 * i]); x = ch * x - sh * m[0]; y = ch * y - sh * m[1]; z = ch * z - sh * m[2]; }
+  Q[o] = x; Q[o + 1] = y; Q[o + 2] = z;
 }

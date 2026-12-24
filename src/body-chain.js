@@ -18,7 +18,7 @@
 //        ends   which end of the home each end of the model is, by their keys (tree.js, keyOf)
 
 import { I3, inv, mul, mulAll, tx } from './hyp.js';
-import { cut } from './carve.js';
+import { cut, findArc } from './carve.js';
 import { cloneState, geometry, incidence, keyOf, wrapTw } from './tree.js';
 
 /** Is this cut an end of the surface (one of a handle's, a mirror, a cross-cap, a funnel), and no curve between two pairs of pants the page can make? */
@@ -129,9 +129,19 @@ export function likeCut(home, model) {
   if (!known.has(h0)) known.set(h0, { made: new Map(), ...likenesses(h0, homeEnds) });
   const { made, all: likes, mirror } = known.get(h0), homeEnd = new Map(homeEnds.map((x) => [x.key, x]));
   let left = TRIES;
-  /** The state with one more curve cut, about the ends a and b of home or of cuts made before; null where the page refuses that cut. */
+  const pairOf = (a, b) => [a.word, b.word].sort().join('+');
+  /** How long the curve about the ends a and b is; null where the page finds none that it can cut. */
+  function lengthOf(at, a, b) {
+    const word = pairOf(a, b), known = (at.lengths ??= new Map());
+    if (known.has(word)) return known.get(word);
+    let len = null;
+    try { const arc = findArc(at.st, a.end, b.end, (at.geo ??= geometry(at.st))); if (arc && !arc.tooLong) len = arc.len; } catch { /* (the walk to it is too long: another way round will do) */ }
+    known.set(word, len);
+    return len;
+  }
+  /** The state with that curve cut; null where the page refuses it. */
   function cutAlso(at, a, b) {
-    const pair = [a.word, b.word].sort().join('+'), word = [...at.words, pair].sort().join(' ');
+    const pair = pairOf(a, b), word = [...at.words, pair].sort().join(' ');
     if (made.has(word)) return made.get(word);
     if (left-- <= 0) return null;
     let out = null;
@@ -163,13 +173,15 @@ export function likeCut(home, model) {
     const told = (x, a) => (plain(x) ? { word: ids.get(x.c).word, end: { c: ids.get(x.c).id } } : { word: a.get(keyOf(x)), end: homeEnd.get(a.get(keyOf(x))).e });
     const next = [];
     for (const a1 of plain(e) ? [as] : choose(as, e)) for (const a2 of plain(f) ? [a1] : choose(a1, f)) {
-      const a = told(e, a2), b = told(f, a2), to = cutAlso(at, a, b);
-      if (!to) continue;
-      const word = [a.word, b.word].sort().join('+'), id = to.ids.get(word);
-      next.push({ to, as: a2, ids: new Map(ids).set(steps[k].c, { word: '(' + word.replace(/\+/g, '&') + ')', id }), cost: cost + farLength(st.cuts[steps[k].c].len, to.st.cuts[id].len) });
+      const a = told(e, a2), b = told(f, a2), len = lengthOf(at, a, b);
+      if (len !== null) next.push({ a, b, as: a2, cost: cost + farLength(st.cuts[steps[k].c].len, len) });
     }
-    // (the likeliest first; of two alike the one that came first, which keeps more names)
-    for (const x of next.sort((p, q) => p.cost - q.cost)) go(k + 1, x.to, x.as, x.ids, x.cost);
+    // (the likeliest first; of two alike the one that came first, which keeps more names. A curve is cut only where the way goes on with it: a cut costs many times what its length does)
+    for (const { a, b, as: a2, cost: sum } of next.sort((p, q) => p.cost - q.cost)) {
+      if (done() || (best && sum >= best.cost)) return;
+      const to = cutAlso(at, a, b);
+      if (to) go(k + 1, to, a2, new Map(ids).set(steps[k].c, { word: '(' + pairOf(a, b).replace(/\+/g, '&') + ')', id: to.ids.get(pairOf(a, b)) }), sum);
+    }
   }
   /** Every curve is cut: tell the state in the model's words, and see how far it and all that are like it are from the model. */
   function settle(at, as0, ids) {
