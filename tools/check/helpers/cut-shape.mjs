@@ -13,12 +13,14 @@
 //        pieces    what hangs together of it: [{ mid, points, its, rims }]: how many points, where they are, and its rims, each a list of
 //                  points. A rim is an edge that has nothing beyond it: that of a cut into another piece, or a mirror's or a funnel's.
 //                  The two rims of a cut round a handle belong to one piece, and are not told here: the shape with few points has them as one
-//   pointOn(page, key) -> [x, y] on the screen: the point that a name marks, or the middle of a cut's gap (c1), where the eye is nearest to it
-//   mouthOf(shape, key) -> { lip, neck, mid, on }: the open end by that name: how wide its rim is, and how wide the narrowest ring of the way
-//                  out to it (radii); where the rim's middle is; and the points between the two
-//   gapOf(shape) -> how far its pieces are from one another, in shares of its size (Infinity for one piece)
-//   turnedApart(a, b) -> { turn, way }: between two readings the most that the line from one cone point to another of the same piece has
-//                  turned, degrees, and the farthest that a cone point went, in shares of the size
+//   pointOn(page, key), onScreen(page, x) -> [x, y] on the screen: of the point that a name marks, or of the middle of a cut's gap (c1), where
+//                  the eye is nearest to it; and of any point of the stage's world
+//   gapOf(shape), pieceOf(shape, key), mouthOf(shape, key), turnedApart(a, b), movedBy(a, b): how its pieces stand, and how they went between two
+//                  readings (each told below)
+//   watchShape(page), then watched(page) -> { at, seen }: the names' points picture by picture, from before a press until the pieces stand;
+//                  stands(page) -> the shape, once it stands
+//   lookAt(page, name), lookedApart(page, a, b), colorsBy(page, x, px), nearestEye(page, points): of the Surface's sharp picture
+// A length here is a share of the shape's size where nothing else is said.
 
 export const shapeOf = (page) => page.evaluate(() => {
   const S = window.orbiflow.stage, P = S.pose, own = P && P.named;
@@ -47,9 +49,8 @@ export const shapeOf = (page) => page.evaluate(() => {
 });
 
 /** Where the point x of the stage's world is on the screen. */
-const onScreen = (page, x) => page.evaluate((x) => { const S = window.orbiflow.stage, r = S.canvas.getBoundingClientRect(), q = S.project(x); return q ? [r.left + q.x, r.top + q.y] : null; }, x);
+export const onScreen = (page, x) => page.evaluate((x) => { const S = window.orbiflow.stage, r = S.canvas.getBoundingClientRect(), q = S.project(x); return q ? [r.left + q.x, r.top + q.y] : null; }, x);
 export const pointOn = async (page, key) => { const s = await shapeOf(page), p = s && (s.names[key] || s.numbers[key]); return p ? onScreen(page, p.x) : null; };
-export { onScreen };
 
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /** How far the pieces of the shape are from one another where they are nearest, along their rims, in shares of its size. */
