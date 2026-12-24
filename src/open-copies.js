@@ -52,8 +52,16 @@ export function waysOf(plane, sides, mirrors, ring) {
   });
   for (const { g } of mirrors) if (!ways.some((w) => same(w.g, g))) ways.push({ g, key: 's' + keys++, mirror: true });
   for (const w of ways) { w.seam = Number(w.key.slice(1)); if (keys > TURNS) w.key = 's' + Math.floor((w.seam * TURNS) / keys); }
-  return ways.map((w) => ({ ...w, over: det(w.g) < 0, way: partWay(plane, w.g) }));
+  return ways.map((w) => ({ ...w, over: det(w.g) < 0, way: plane.kappa < 0 && isOpposite(w.g) ? throughItself : partWay(plane, w.g) }));
 }
+
+/** Does it carry every place of the globe to the one opposite? */
+const isOpposite = (g) => g.every((v, i) => Math.abs(v + I3[i]) < 1e-6);
+/**
+ * The way there of a tile that is half of the globe, about the tile's own middle (which is the third axis: any other would do as well for the motion, but the half would come
+ * over the globe as a lid does). Its rim turns half round where it lies, and what the rim holds goes through its plane to the other side: a bowl in the bowl, a flat lid, the other half.
+ */
+const throughItself = (s) => { const c = Math.cos(Math.PI * s), n = Math.sin(Math.PI * s); return s <= 0 ? I3 : s >= 1 ? I3.map((v) => -v) : [c, -n, 0, n, c, 0, 0, 0, c]; };
 
 /** The number of the seam that each glued side is one side of. */
 export function seamsOf(plane, sides, ways, ring) {
