@@ -10,6 +10,7 @@ import { tilesNear } from '../src/tile-walk.js';
 import { skinInk, skinPrint } from '../src/skin-print.js';
 import { seenFar } from '../src/disc-pole.js';
 import { makeSome, openOf } from '../src/open-unfold.js';
+import { whole } from '../src/in-steps.js';
 import { opening, openedOf, shapeOf } from './_open-helpers.js';
 
 const O = [0, 0, 1];
@@ -37,7 +38,7 @@ test('the copies at rest lie side by side: every place that they reach is on one
   for (const name of NAMES) {
     const { o } = opening(name), { plane, ring, reach } = o, rest = restOf(o);
     if (plane.kappa < 0) { assert.ok(Math.abs(rest.length * sizeOnBall(o) - 4 * Math.PI) < 0.02, `${name}: ${rest.length} tiles of ${sizeOnBall(o)}`); continue; }
-    const back = rest.map((g) => ({ mid: plane.unit(apply(g, O)), g: plane.inv(g) })), far = o.copiesTo().cover(1), next = rnd(), miss = [];
+    const back = rest.map((g) => ({ mid: plane.unit(apply(g, O)), g: plane.inv(g) })), far = whole(o.copiesTo()).cover(1), next = rnd(), miss = [];
     assert.ok(far > 3 * Math.min(1, reach), `${name}: they cover ${far}`);
     for (let k = 0; k < 400; k++) {
       // (as many near the middle as far out)
@@ -71,15 +72,15 @@ function changed(name) {
 }
 test('they are the tiles that the Pattern draws by a walk of its own', () => {
   for (const [name, model] of [['oo', makeModel('oo')], ['oo, its cuts changed', changed('oo')], ['ooo, its cuts changed', changed('ooo')], ['2223', makeModel('2223')], ['237', makeModel('237')]]) {
-    const { o } = openedOf(model), { home } = shapeOf(model), { plane } = o, back = plane.inv(home), mid = plane.unit(apply(home, O)), rest = restOf(o).map((g) => mul(mul(home, g), back)), taken = new Set();
+    const { o } = openedOf(model), { home } = shapeOf(model), { plane } = o, back = plane.inv(home), mid = plane.unit(apply(home, O)), rest = restOf(o).map((g) => mul(mul(home, g), back)), taken = new Set(), cover = whole(o.copiesTo()).cover(1);
     // (as far out as the copies go; beyond it the pattern itself fills the last pixels)
-    const walk = tilesNear(model.geo, name === '237' ? 2.6 : 4.2, { from: { y: model.st.root, par: 0, M: I3 } }).filter((t) => t.y === model.st.root && !t.par && plane.dist(mid, plane.unit(apply(t.M, mid))) < o.copiesTo().cover(1));
+    const walk = tilesNear(model.geo, name === '237' ? 2.6 : 4.2, { from: { y: model.st.root, par: 0, M: I3 } }).filter((t) => t.y === model.st.root && !t.par && plane.dist(mid, plane.unit(apply(t.M, mid))) < cover);
     assert.ok(walk.length > 6, `${name}: ${walk.length} tiles`);
     for (const { M } of walk) { const i = rest.findIndex((g) => matDiff(M, g) < M[8] * 1e-4); assert.ok(i >= 0 && !taken.has(i), `${name}: a tile without a copy, ${M[8].toFixed(1)} out`); taken.add(i); }
   }
 });
 
-test('each comes out from under a neighbour that is at rest, over the side between them, and lands where it stays', () => {
+test('each comes out from under a neighbour, which may be on its way itself, over the side between them, and lands where it stays', () => {
   for (const name of ['oo', '237', '*642', '4*2', '532', 'xxx']) {
     const { o } = opening(name), { plane, copies, ring } = o, rest = restOf(o), few = [O, ring[0], ring[Math.floor(ring.length / 2)]], many = Math.min(copies.count, 90);
     // (where a place stands in the picture; and how far apart two motions leave the tile there)
@@ -94,8 +95,8 @@ test('each comes out from under a neighbour that is at rest, over the side betwe
       assert.ok(leaves < lands && lands <= 1, `${name}: copy ${i} is on its way from ${leaves} to ${lands}`);
       assert.ok(apart(copies.at(i, lands - 1e-9) || off, rest[i]) < 1e-3, `${name}: copy ${i} jumps as it lands`);
       // (over a mirror it is seen from where it stands upright on the side between the two: before that it lies under the one that it turns from)
-      const from = rest.findIndex((g, j) => j < i && copies.depth(j) === copies.depth(i) - 1 && copies.at(j, leaves) === g && o.ways.some((w) => apart(mul(g, w.g), rest[i]) < 1e-5 && (w.mirror || apart(g, off) < 1e-3)));
-      assert.ok(from >= 0, `${name}: copy ${i} comes from no neighbour that is at rest`);
+      const from = rest.findIndex((g, j) => j < i && copies.depth(j) === copies.depth(i) - 1 && copies.at(j, leaves) && o.ways.some((w) => apart(mul(g, w.g), rest[i]) < 1e-5 && (w.mirror || apart(copies.at(j, leaves), off) < 1e-3)));
+      assert.ok(from >= 0, `${name}: copy ${i} comes from no neighbour`);
       // on its way it goes everywhere, and never at a stroke
       let was = off;
       for (let k = 1; k <= 300; k++) { const now = copies.at(i, leaves + ((lands - leaves) * k) / 300); assert.ok(now.every(Number.isFinite)); assert.ok(apart(was, now) < 0.35, `${name}: copy ${i} goes ${apart(was, now).toFixed(2)} in a three hundredth of its way`); was = now; }

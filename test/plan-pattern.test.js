@@ -1591,7 +1591,7 @@ function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, buil
     exposeGenerators: fluidyPrint && marksOn() && fstate.fluidShutNow,
     captureSharp: drawPlan.captureSharp,
     model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
-    useDomainGL: drawPlan.useDomainGL, sliding: base.sliding, px: coat.px,
+    useDomainGL: drawPlan.useDomainGL, sliding: base.sliding, ...(coat.px && { px: coat.px }),
   };
 }
 

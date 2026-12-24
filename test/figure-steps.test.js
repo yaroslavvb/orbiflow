@@ -68,7 +68,7 @@ function pageOf(sig, fluid = {}) {
   const parts = {
     disc: { setChart() {}, setZoom() {} }, fluid, guests: { unfNow: () => null }, cuts: { ensureGeoFresh() {} }, meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} },
     timeColor: { tcDialog: { close() {}, sync() {} } }, copies: { clocksSync() {} }, charts: { syncRingCopies() {} }, play: { syncAnimPause() {} },
-    surfaceViews: { front: () => printedShape(page.view.m) || 'figure' },
+    surfaceViews: { front: () => printedShape(page.view.m) || 'figure' }, body: { take: () => false },
     loop: { torusPrint: { tiled: false, reset: (mode) => { did.push(`${mode} on ${printedShape(page.view.m)}`); } } },
     layout: { both: () => false, invalidateLayouts() {}, redrawAll() { page.pane.dirty3 = true; } },
     printMenu: { syncPrintUI() {}, closePrintMenu() {}, applyPrint: (kind) => { page.print.kind = kind; return true; } },

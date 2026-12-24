@@ -26,7 +26,7 @@ const SNAP = 0.16;
 const SEEN = 2e-3;
 /** No triangle is left less than this share of its size when a point of it is moved onto a side. */
 const FLAT = 0.02;
-/** So far off its straight way, as a share of the tile's reach, a side is let be. */
+/** So far off its straight way, as a share of half the way from the one end of the tile to the other, a side is let be. */
 const BENT = 0.008;
 /** So near a side, in lengths of the plane, a point is on it: a side that the figure has straight itself is so to about a ten-millionth, and an edge may be no longer than a few of these. */
 const ON = 3e-5;
@@ -56,7 +56,7 @@ export function* straightened(plane, sheet, { sides, border }, rest) {
       ways.push({ line, ahead: [0, 1, 2].map((q) => x * T[q] + y * T[3 + q]), deep: [T[6], T[7], T[8]], far: l / to[2], a: P[u], b: P[v], glued: is, side: is ? sides[b.side] : null, back: is ? plane.inv(sides[b.side].g) : null, turned: is && det(sides[b.side].g) < 0 });
       if (is) for (const p of points.slice(a, z + 1)) bent = Math.max(bent, Math.abs(plane.off(P[p], line)));
     };
-    reach = Math.max(reach, plane.dist(P[border[0].from], P[b.from]));
+    for (const o of border) reach = Math.max(reach, plane.dist(P[o.from], P[b.from]) / 2);
     for (let i = 0; i + 1 < points.length; i++) if (i < a || i >= z) way(points[i], points[i + 1], false); else if (i === a) way(points[a], points[z], true);
     core.push([a, z]);
   }

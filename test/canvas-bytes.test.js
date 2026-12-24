@@ -335,7 +335,8 @@ function painter(sig, { above = false, kind = 'jets', by = 'fluid-gl' } = {}) {
   globalThis.getComputedStyle = (e) => e.style;
   const page = { view: { m: decode(`k=${sig}`), chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: false, mainTab: 'surface' } };
   const disc = { cellScale: 1, scaleE: 20, setChart() {}, setZoom() {}, invalidateSize() {} };
-  const stage = { setTorusUnfold() {}, setSkin() {}, setTorusTile: (t, w, h) => { if (t) worn.push([bytesOf(t) ? 'bytes' : 'canvas', t === fluid ? 'the fluid' : 'the tile', w, h]); }, card: () => 'desktop_high' };
+  const stage = { setTorusUnfold() {}, setSkin() {}, setTorusTile: (t, w, h) => { if (t) worn.push([bytesOf(t) ? 'bytes' : 'canvas', t === fluid ? 'the fluid' : 'the tile', w, h]); }, card: () => 'desktop' };
+  // (of a class whose pictures are as large in the one browser as in the other: plan-surface.js, coatPixels)
   const stage2 = { querySelectorAll: () => [fluid, marks], querySelector: () => fluid, getBoundingClientRect: size };
   const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => true, fluidAlone: () => !above, onPaint: () => { told.paints++; } });
   print.reset('paint', 1);
