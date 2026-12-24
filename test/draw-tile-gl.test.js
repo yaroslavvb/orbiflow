@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTileGl } from '../src/draw-tile-gl.js';
+import { createDrawTiles } from '../src/draw-tiles.js';
+import { lay } from './_draw-helpers.js';
 import { shaderCompile } from '../src/shader-compile.js';
 import { createProxyMockGl } from './_gl-mock.js';
 
@@ -32,6 +34,23 @@ test('a frame that asks for tiles is answered at once, with nothing opened and n
   assert.deepEqual([T.canPole(), T.setPole({ width: 256, height: 256 }), p.n.links], [null, false, 1]);
   await shaderCompile.whenIdle();
   assert.deepEqual([T.canPole(), p.n.contexts, p.n.links, p.n.draws, told > 1, T.counts().made], [true, 1, 2, 2, true, 2], 'and a picture at rest knows by the count that there is more to draw with');
+});
+
+test('a drawing of many strokes has its tiles in the first picture that asks: the painter would lay every stroke into every copy until they are there', () => {
+  const pts = (n) => Array.from({ length: 3 * n }, (_, i) => [0.01 * i, 0, 1][i % 3]), was = globalThis.document;
+  const plan = (strokes) => {
+    const p = page(), { set } = lay('*237'), state = { set, tilesWant: 'auto', reach: 0.3, live: null, last: {}, lastTiles: null };
+    globalThis.document = p.doc;
+    const tiles = createDrawTiles(state, () => {}, null, () => {});
+    const items = Array.from({ length: strokes }, (_, i) => ({ type: 'stroke', id: i, w: 0.02, a: 1, parts: [1, 2, 3].map(() => ({ pts: pts(4) })) }));
+    const got = tiles.plan({ kind: 'H', copies: Array.from({ length: 1400 }, () => ({ px: 20, off: false })), items, C: { limb: null }, N: 1, rev: 1, dark: false, mul: [0] });
+    return [!!got, p.n.links, state.lastTiles?.why || ''];
+  };
+  try {
+    assert.deepEqual(plan(12), [true, 1, ''], '50 400 parts');
+    assert.deepEqual(plan(3), [false, 0, 'no WebGL 2, or it is being made'], '12 600: a few pictures of the painter cost less than one that waits for the program');
+    assert.deepEqual(plan(0), [false, 0, 'no strokes']);
+  } finally { globalThis.document = was; }
 });
 
 test('its context lost and given back, or another module\'s: made anew, by the next to ask', async () => {

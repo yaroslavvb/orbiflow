@@ -151,7 +151,7 @@ const named = (spec) => [...spec, { label: 'draw-tile-gl' }];
 /**
  * { ok(), canPole() (whether the chip can be asked for tiles, and for the pole's cell: false where it cannot; null while
  *     the context and the programs are made between the pictures, which the first to ask begins, programs-ahead.js.
- *     `ready()` is called once they are there),
+ *     `ready()` is called once they are there. ok(true): made at once, where nothing is begun),
  *   setTiles(cell, layers, paint) (the tiles' pictures: `paint(v, g)` paints the layer v on the 2D context g of a
  *     canvas `cell` px a side, cleared; false where it could not be done),
  *   draw(list, { W, H, pxW, pxH, walls, bias }) (the meshes of the list (draw-tile.js, createTileList) into a canvas
@@ -238,7 +238,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
    * others: it answers only when it is through with all it was told, and under Play the pole's cell is new in every picture.
    */
   const wentWell = (fresh) => !gl.isContextLost() && (!fresh || gl.getError() === gl.NO_ERROR);
-  const ok = () => (dead || !doc || (ext && ext.isContextLost()) ? false : tilesMade.ask(ready) && !gl.isContextLost());
+  const ok = (atOnce = false) => (dead || !doc || (ext && ext.isContextLost()) ? false : tilesMade.ask(ready, atOnce) && !gl.isContextLost());
   const canPole = () => ok() && poleMade.ask(ready) && true;
 
   /** Another module's context as an upload finds it: the unit that is up, how pictures are unpacked, and what is bound on the first unit, where the upload goes. null in this module's own. */

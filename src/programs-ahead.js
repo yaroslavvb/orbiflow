@@ -19,8 +19,9 @@ let makings = 0;
  *                   one to a turn (one that answers true comes again). At a program's first draw into a kind of picture the
  *                   driver builds a pipeline, and shows nothing of the page meanwhile: the last steps make these draws, one
  *                   to a step, small, where nobody sees them }
- *   ask(told)   the programs, in the order of `specs`; false where the card refused one of them; null while they are made.
- *               `told()`: called once they are there, for whoever could do more with them then (a picture drawn again)
+ *   ask(told, atOnce)   the programs, in the order of `specs`; false where the card refused one of them; null while they are made.
+ *               `told()`: called once they are there, for whoever could do more with them then (a picture drawn again).
+ *               `atOnce`: made here and now, where nothing is begun: for a picture that takes longer without them than they do
  *   forget()    the context is lost, and what stood on it: the next to ask begins anew
  */
 export function programsAhead({ context, specs, furnish = NO_MORE }, { later = laterInTheLoop, compiler = shaderCompile } = {}) {
@@ -63,11 +64,18 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { later = l
       onCancel: () => settle(it, false),
     });
   }
+  function makeNow(it) {
+    try {
+      const programs = (it.gl = context()) ? compileProgramBatch(it.gl, specs) : false;
+      if (programs) for (const make of furnish(programs)) while (make() === true);
+      settle(it, programs);
+    } catch (err) { refuse(it, err); }
+  }
   return {
-    ask(told = null) {
+    ask(told = null, atOnce = false) {
       if (!now) {
         const it = now = { gl: null, programs: null, steps: null, told: new Set(), task: compiler.beginTask(label, 1, { quiet: true }) };
-        later(key, () => begin(it));
+        if (atOnce) makeNow(it); else later(key, () => begin(it));
       }
       if (told && now.programs === null) now.told.add(told);
       return now.programs;
