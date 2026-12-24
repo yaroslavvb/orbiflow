@@ -26,6 +26,8 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   const bookOpen = () => catalog.famous.isOpen();
   /** The figure has the keys, and not the pattern. */
   const onFigure = () => shown3() && (document.activeElement === $('c3') || (!both() && page.layout.mainTab === 'surface'));
+  /** The keyboard is where a press on Play's card left it (path-pop.js), and not where the Tab key took it. */
+  const leftOnCard = () => parts.paths.pathPop.leftOn(document.activeElement);
 
   window.addEventListener('keydown', (ev) => {
     if ((ev.key === 'z' || ev.key === 'Z') && !ev.metaKey && !ev.ctrlKey && !ev.altKey && !isTypingTarget(document.activeElement) && !bookOpen() && !infoUp()) {
@@ -43,18 +45,21 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
 
   function onSpace(ev) {
     if (ev.defaultPrevented || ev.isComposing || ev.shiftKey ||
-        isPrintMenuOpen() || tcDialog.isOpen() || $('path-pop')?.hidden === false || $('centre-pop')?.hidden === false) return;
-    // A click leaves focus on Play or Pause animation. Keep Space from clicking
-    // them again via native button activation. Other controls keep native Space.
+        isPrintMenuOpen() || tcDialog.isOpen() || $('centre-pop')?.hidden === false) return;
+    // A click leaves focus on Play or Pause animation, and one on Play's card
+    // on the path that was chosen. Keep Space from clicking them again via
+    // native button activation. Other controls keep native Space.
     const owner = document.activeElement?.closest('button, a, summary, [role="button"], [role="dialog"], [role="menu"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]');
-    if (owner && owner !== $('go2') && owner !== $('anim-pause')) return;
+    if (owner && (parts.paths.pathPop.isOpen() ? !leftOnCard() : owner !== $('go2') && owner !== $('anim-pause'))) return;
     const act = whatSpaceDoes();
     if (!act) return;
     ev.preventDefault();
     if (!ev.repeat) act();
   }
-  /** Space stops and goes on with what is in front: the guest view that is open, the figure's own guest, the pattern. */
+  /** Space stops and goes on with what is in front: Play's card, the guest view that is open, the figure's own guest, the pattern. */
   function whatSpaceDoes() {
+    // (after a press on the card, while Play goes, it is Play's key: page-pops.js, press)
+    if (leftOnCard() && parts.play.isOn()) return parts.paths.press;
     const guest = unfNow() || zipNow();
     if (guest) return () => guest.toggle();
     if (onFigure() && !page.layout.decomposing) {
@@ -89,8 +94,10 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
     if (guestTakes(ev, zipNow(), (zip, on) => zip.go(on ? 1 : -1))) return;
     if (guestTakes(ev, unfNow(), (unf, on) => unf.play(on ? 'pattern' : 'surface'))) return;
     if (ev.key === 'Escape') { onEscape(ev); return; }
-    if (isTypingTarget(document.activeElement) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-    if (ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space') { onSpace(ev); return; }
+    const space = ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space';
+    // (the slider of Play's pace is an input too, and has no use for Space)
+    if ((isTypingTarget(document.activeElement) && !(space && leftOnCard())) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (space) { onSpace(ev); return; }
     if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !ev.shiftKey && !arrowsOwn(document.activeElement)) { catalog.bookGo(ev.key === 'ArrowRight' ? 1 : -1); ev.preventDefault(); return; }
     if ((ev.key === 'c' || ev.key === 'C') && document.activeElement !== $('custom-in')) { onCutKey(); return; }
     // (G: the marks of the group, shown or hidden. His note of Tue 8 Dec 2026, 14:36: "I can press G to ... turn it on

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { swapGlobals } from './_dom.js';
 import { createPathPop, paceText } from '../src/path-pop.js';
 import { installPathPop } from '../src/page-pops.js';
+import { installKeyboard } from '../src/page-keyboard.js';
 
 function makeFakeDom() {
   const listeners = new Map();
@@ -63,9 +64,10 @@ function makeFakeDom() {
         return false;
       },
       closest(sel) {
-        const clsName = sel.startsWith('.') ? sel.slice(1) : null;
+        const clsName = sel.startsWith('.') ? sel.slice(1) : null, tags = sel.includes(',') ? sel.split(',').map((x) => x.trim().toUpperCase()) : [];
         let cur = el;
         while (cur) {
+          if (tags.includes(cur.tagName)) return cur;
           if (clsName && String(cur.className).split(/\s+/).includes(clsName)) return cur;
           if (!clsName && cur.id && sel === '#' + cur.id) return cur;
           cur = cur.parentElement;
@@ -342,5 +344,174 @@ test('n-1216-095037 / n-1216-095216 / n-1216-095237 / n-1216-102112 / n-1216-103
     assert.equal(pathPop.isOpen(), false, 'clicking #go2 while open closes #path-pop');
   } finally {
     g.restore();
+  }
+});
+
+// His note of Wed 23 Dec 2026, 10:54 (n-1223-105453, and n-1219-121612 before it): "when I select a trajectory … it should
+// start playing right away". His phone's record of that minute: ∗6 was chosen, Play went on, and half a second later
+// Play's key, pressed out of the old habit of choosing and then pressing Play, stopped it. The class is every way to choose
+// a path in the card, with Play off and on, and what is pressed next.
+/** The card and Play's key as the page has them (page-pops.js), over a Play that knows only whether it is on and by which path. `log`: what the page was asked to do. */
+function cardOverPlay({ dir = null, on = false } = {}) {
+  const dom = makeFakeDom(), heard = new Map(), log = [];
+  const win = { addEventListener(type, fn) { if (!heard.has(type)) heard.set(type, []); heard.get(type).push(fn); }, removeEventListener() {}, getComputedStyle: () => ({ getPropertyValue: () => '0' }), innerWidth: 443, innerHeight: 771 };
+  const g = swapGlobals({ document: dom.doc, window: win, Element: Object, requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
+  let path = { rate: 1, dir };
+  const way = (id, label) => ({ id, label, title: label, kind: 'orbit', name: { label, parts: [{ text: label, color: null }], icon: { shape: 'mark', order: 6, colors: [] }, ends: [] } });
+  const playCtrl = {
+    getPath: () => path, setPath: (p) => { path = { ...path, ...p }; },
+    pathCan: () => ({ rate: true, reverse: true, dir: true }), pathTicks: () => [0, 90, 180, 270], pathWays: () => [way('orbit.6', '∗6'), way('orbit.4', '∗4')], ownDir: () => 0,
+    isOn: () => on, getPlay: () => (on ? { kind: 'go' } : null),
+    toggleByHand: () => { on = !on; log.push(on ? 'on' : 'off'); },
+    pausePattern: () => { if (on) playCtrl.toggleByHand(); else log.push('the print held'); },
+  };
+  const $ = (id) => (id === 'go2' ? dom.key : id === 'path-pop' ? dom.pop : null);
+  const paths = installPathPop({
+    $, still: false, playCtrl, fullAddress: () => 'k=*642', framed: false, FULL: '',
+    // (page-places.js, wayChosen)
+    onWayChosen: (d) => { log.push('centre ' + d); if (!on) playCtrl.toggleByHand(); },
+    onWayRight: (id) => log.push('centre ' + id),
+  });
+  const none = () => false;
+  installKeyboard({
+    page: { hand: {}, layout: { decomposing: false, mainTab: 'pattern' } }, ask: {}, dom: { $ },
+    parts: { paths, play: playCtrl, catalog: { famous: { isOpen: none } }, timeColor: { tcDialog: { isOpen: none } }, guests: { zipNow: () => null, unfNow: () => null }, layout: { both: () => true, shown2: () => true, shown3: none }, printMenu: { isPrintMenuOpen: none }, chrome: { isFull: none }, about: { infoUp: none } },
+  }, () => {});
+  const chip = (id) => dom.waysBox.children.find((b) => b.dataset.way === id);
+  /** A press on a thing of the card or off it, as the document hears it first, and the keyboard goes with it: to the chip, as in Chrome on a Mac, or to none, as in Safari. */
+  const press = (el, { type = 'click', focus = true, ...props } = {}) => {
+    dom.doc.dispatch('pointerdown', { target: el });
+    dom.waysBox.dispatch('pointerdown', { target: el });
+    dom.doc.activeElement = focus ? el : dom.doc.body;
+    return (dom.waysBox.contains(el) ? dom.waysBox : el).dispatch(type, { target: el, ...props });
+  };
+  const key = (k, code = k) => {
+    let kept = false;
+    const ev = { key: k, code, repeat: false, defaultPrevented: false, preventDefault() { kept = true; }, stopPropagation() {} };
+    dom.doc.dispatch('keydown', ev);
+    for (const fn of heard.get('keydown') || []) fn(ev);
+    return kept;
+  };
+  const now = () => [path.dir ?? 'none', on ? 'on' : 'off', paths.pathPop.isOpen() ? 'up' : 'away'].join(' ');
+  return { dom, log, chip, press, key, now, pathPop: paths.pathPop, set: (p) => { path = { ...path, ...p }; }, end: () => g.restore() };
+}
+
+test('n-1223-105453: a path chosen in Play\'s card goes at once, and the press on Play\'s key after it puts the card away and lets it go on', () => {
+  const c = cardOverPlay();
+  try {
+    c.pathPop.open();
+    c.press(c.chip('orbit.6'));
+    assert.equal(c.now(), 'orbit.6 on up', 'the first path chosen: Play goes, and the card stays (his note of Wed 16 Dec 2026, 09:52)');
+    c.press(c.dom.key);
+    assert.equal(c.now(), 'orbit.6 on away', 'Play\'s key, pressed out of habit: the card goes, and Play goes on');
+    c.press(c.dom.key);
+    assert.equal(c.now(), 'orbit.6 off away', 'and the next press stops it');
+    assert.deepEqual(c.log, ['centre orbit.6', 'on', 'off']);
+  } finally { c.end(); }
+});
+
+test('n-1223-105453: the path that is lit is chosen by its key while Play is off, and put down while it goes', () => {
+  const c = cardOverPlay({ dir: 'orbit.6' });
+  try {
+    c.pathPop.open();
+    c.press(c.chip('orbit.6'));
+    assert.equal(c.now(), 'orbit.6 on up', 'with Play off the lit path starts');
+    assert.deepEqual(c.log, ['centre orbit.6', 'on'], 'and is brought to the middle');
+    c.press(c.chip('orbit.4'));
+    assert.equal(c.now(), 'orbit.4 on up', 'another one is taken while Play goes');
+    c.press(c.chip('orbit.4'));
+    assert.equal(c.now(), 'none on up', 'and its own key then puts it down: Play goes its own way');
+    assert.deepEqual(c.log, ['centre orbit.6', 'on', 'centre orbit.4'], 'a path put down is not a path chosen: nothing is centred, and Play is not touched');
+  } finally { c.end(); }
+});
+
+test('n-1223-105453: with nothing chosen in the card Play\'s key starts Play and stops it, as before, and a new card knows nothing of the last one\'s choice', () => {
+  const c = cardOverPlay();
+  try {
+    c.pathPop.open(); c.press(c.dom.key);
+    assert.equal(c.now(), 'none on away');
+    c.pathPop.open(); c.press(c.dom.key);
+    assert.equal(c.now(), 'none off away');
+    c.pathPop.open(); c.press(c.chip('orbit.6')); c.press(c.dom.closeBtn);
+    assert.equal(c.now(), 'orbit.6 on away');
+    c.pathPop.open(); c.press(c.dom.key);
+    assert.equal(c.now(), 'orbit.6 off away', 'the card opened again, and nothing chosen in it');
+  } finally { c.end(); }
+});
+
+test('n-1223-105453: the dial aims Play and starts it, by a press and by an arrow key', () => {
+  const c = cardOverPlay();
+  try {
+    c.pathPop.open();
+    // (the stand-in's dial is 300 by 220 at 100, 40: its middle is at 250, 150)
+    c.press(c.dom.dial, { type: 'pointerdown', clientX: 250, clientY: 60 });
+    assert.equal(c.now(), '90 on up');
+    c.dom.dial.dispatch('pointermove', { clientX: 150, clientY: 150 });
+    assert.equal(c.now(), '180 on up', 'a hand that goes round it turns Play, and does not stop it');
+    c.dom.dial.dispatch('pointerup');
+    c.press(c.dom.key);
+    assert.equal(c.now(), '180 on away', 'a way aimed at is a path chosen');
+    c.press(c.dom.key);
+    c.pathPop.open();
+    c.dom.dial.dispatch('keydown', { key: 'ArrowRight' });
+    assert.equal(c.now(), '270 on up');
+    assert.deepEqual(c.log, ['on', 'off', 'on']);
+  } finally { c.end(); }
+});
+
+test('n-1219-125855 and n-1223-105453: a mouse\'s right press on a path centres it and starts nothing; a finger\'s slow tap, which Android makes one of, is a tap, once', () => {
+  for (const pointerType of ['touch', 'pen']) {
+    const c = cardOverPlay();
+    try {
+      c.pathPop.open();
+      const menu = c.press(c.chip('orbit.6'), { type: 'contextmenu', pointerType: 'mouse', button: 2 });
+      assert.ok(menu.defaultPrevented, 'no menu of the browser\'s');
+      assert.equal(c.now(), 'none off up');
+      assert.deepEqual(c.log, ['centre orbit.6']);
+      c.press(c.chip('orbit.4'), { type: 'contextmenu', pointerType });
+      assert.equal(c.now(), 'orbit.4 on up', `${pointerType}: held, it is chosen and goes`);
+      c.dom.waysBox.dispatch('click', { target: c.chip('orbit.4') });
+      assert.equal(c.now(), 'orbit.4 on up', `${pointerType}: the click that may follow the same press is not a second tap`);
+      c.press(c.chip('orbit.4'));
+      assert.equal(c.now(), 'none on up', `${pointerType}: the next tap is`);
+      // (where no click followed, the keyboard's Enter, which comes as a click, is heard)
+      c.press(c.chip('orbit.6'), { type: 'contextmenu', pointerType });
+      c.dom.waysBox.dispatch('keydown', { target: c.chip('orbit.4'), key: 'Enter' });
+      c.dom.waysBox.dispatch('click', { target: c.chip('orbit.4'), detail: 0 });
+      assert.equal(c.now(), 'orbit.4 on up');
+    } finally { c.end(); }
+  }
+});
+
+test('n-1223-105453: Space after a click on a path is Play\'s key, and is the path\'s own where the Tab key went to it', () => {
+  for (const focus of [true, false]) {
+    const c = cardOverPlay(), where = focus ? 'Chrome, the keyboard on the chip' : 'Safari, the keyboard on none';
+    try {
+      c.pathPop.open();
+      c.press(c.chip('orbit.6'), { focus });
+      assert.ok(c.key(' ', 'Space'), `${where}: Space does not press the chip again`);
+      assert.equal(c.now(), 'orbit.6 on away', `${where}: the card goes, the path stays and Play goes on`);
+      c.dom.doc.activeElement = c.dom.doc.body;
+      c.key(' ', 'Space');
+      assert.equal(c.now(), 'orbit.6 off away', `${where}: the next Space stops Play`);
+      // (the Tab key takes the keyboard to a chip: Space and Enter are the browser's there, a click)
+      c.pathPop.open();
+      c.dom.doc.activeElement = c.chip('orbit.4');
+      c.key('Tab');
+      assert.ok(!c.key(' ', 'Space') && !c.key('Enter'), `${where}: a chip that the Tab key went to keeps both`);
+      assert.equal(c.now(), 'orbit.6 off up');
+      // (the card up, the hand on the picture: Space is as it is with the card away. It pauses, and starts nothing)
+      c.press(c.dom.doc.body);
+      c.key(' ', 'Space');
+      assert.equal(c.now(), 'orbit.6 off up');
+      assert.equal(c.log.at(-1), 'the print held');
+      // (after a press on the pace, whose slider is a field that is typed in to the page: the same, and with Play on its key)
+      c.press(c.dom.rate, { focus });
+      assert.ok(c.key(' ', 'Space'));
+      assert.equal(c.now(), 'orbit.6 off up', `${where}: Space starts nothing`);
+      c.press(c.dom.key); c.pathPop.open(); c.press(c.dom.rate, { focus });
+      assert.ok(c.key(' ', 'Space'));
+      assert.equal(c.now(), 'orbit.6 off away', `${where}: with nothing chosen in the card, Space stops Play and the card goes`);
+    } finally { c.end(); }
   }
 });

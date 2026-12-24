@@ -66,8 +66,8 @@ function createPaceRow({ rate, out, tickRow, getPath, set }) {
   return { draw, reset() { drawn = ''; } };
 }
 
-/** The paths by name: a key for each of `ways`, [{ id, label, title?, name?, kind? }]. The one whose id is null is the page's own. */
-function createWayList({ doc, box, isOpen, getPath, set, onHover, onChosen }) {
+/** The paths by name: a key for each of `ways`, [{ id, label, title?, name?, kind? }]. The one whose id is null is the page's own. `goes()`: whether Play is on. */
+function createWayList({ doc, box, isOpen, getPath, set, goes, onHover, onChosen, onRight }) {
   let ways = [], sig = '', lastOn = '';
 
   /** The line of the list that a path is, or null. (`trans…` is a slide by another name; and a line may have a number
@@ -116,19 +116,35 @@ function createWayList({ doc, box, isOpen, getPath, set, onHover, onChosen }) {
 
   // (the way a hand is on has its generator lit over the picture; the page's own path has none)
   const lit = watchLines(box, '.path-way', { isOpen, valueOf: (b) => b.dataset.way || null, onLine: onHover });
+  const keyAt = (ev) => { const b = ev.target instanceof Element ? ev.target.closest('.path-way') : null; return b && !b.disabled ? b : null; };
+  function press(b) {
+    const raw = b.dataset.way, on = wayOf(getPath()), again = !!on && on.id !== null && String(on.id) === raw;
+    // (the path that is on is put down by its own key: the page's own path again. Until Thu 17 Dec 2026 a key
+    //  "Auto" stood first in the list for that; his note of 11:53: "it's unclear what they do". With Play off it is
+    //  chosen, as any other is: his note of Wed 23 Dec 2026, 10:54, "when I select a trajectory … it should start
+    //  playing right away". Until then its key put it down there too, and nothing went.)
+    if (again && goes()) { set({ dir: null }); return; }
+    const dir = raw === '' ? null : (/^\d+$/.test(raw) ? Number(raw) : raw);
+    if (!again) set({ dir });
+    if (dir !== null) onChosen(dir);
+  }
+  // (a right press takes the picture to what the path goes round, and starts nothing: his note of Sat 19 Dec 2026, 12:58.
+  //  A finger's slow tap comes as one too on Android, or a Pencil's: that is the tap it was meant as, and a click that may
+  //  still come of it is not another, which would put the path down again.)
+  let tapped = false;
   box.addEventListener('click', (ev) => {
     lit.pressed();
-    const b = ev.target instanceof Element ? ev.target.closest('.path-way') : null;
-    if (!b || b.disabled) return;
-    const raw = b.dataset.way;
-    // (the path that is on is put down by its own key: the page's own path again. Until Thu 17 Dec 2026 a key
-    //  "Auto" stood first in the list for that; his note of 11:53: "it's unclear what they do")
-    const on = wayOf(getPath());
-    if (on && on.id !== null && String(on.id) === raw) { set({ dir: null }); return; }
-    const dir = raw === '' ? null : (/^\d+$/.test(raw) ? Number(raw) : raw);
-    set({ dir });
-    if (dir !== null) onChosen(dir);
+    const b = keyAt(ev), done = tapped;
+    tapped = false;
+    if (b && !done) press(b);
   });
+  box.addEventListener('contextmenu', (ev) => {
+    const b = keyAt(ev);
+    if (!b || !b.dataset.way) return;
+    ev.preventDefault();
+    if (ev.pointerType === 'touch' || ev.pointerType === 'pen') { press(b); tapped = true; } else onRight(b.dataset.way);
+  });
+  for (const type of ['pointerdown', 'keydown']) box.addEventListener(type, () => { tapped = false; }, true);
 
   return { all: () => ways, take(next) { ways = next; }, wayOf, draw, drawn: () => sig, off: lit.off, reset() { lastOn = ''; } };
 }
@@ -167,13 +183,14 @@ function createTip({ key, el, moved }) {
  * deps: { pop, key, getPath, setPath, can() → { rate, reverse, dir }, ticks() → degrees,
  *         lineTicks?() → degrees, ways?() → [{ id, label, title, kind }],
  *         dialState?() → { ticks, lineTicks, tickPoints, ownDir, activeDir, orbitDeg },
- *         ownDir() → degrees | null, activeDir?() → degrees | null,
- *         onWayHover?(wayId | null), onWayChosen?(dir), onOpen(), onClose() }
- * onWayChosen: a path was chosen in the list by its key (not put down, and not aimed on the dial).
+ *         ownDir() → degrees | null, activeDir?() → degrees | null, goes?() → whether Play is on,
+ *         onWayHover?(wayId | null), onWayChosen?(dir), onWayRight?(wayId), onAimed?(dir), onOpen(), onClose() }
+ * onWayChosen: a path was chosen in the list by its key (not put down). onWayRight: its key was pressed with the right
+ * button. onAimed: a path was aimed at on the dial.
  */
 export function createPathPop(deps) {
   const pop = deps.pop;
-  if (!pop) return { open() {}, close() {}, isOpen: () => false, sync() {}, state: () => ({ open: false }) };
+  if (!pop) return { open() {}, close() {}, isOpen: () => false, sync() {}, leftOn: () => false, state: () => ({ open: false }) };
   const doc = pop.ownerDocument;
   const q = (id) => pop.querySelector('#' + id);
   const rate = q('path-rate'), dirRow = q('path-dir-row'), dial = q('path-dial'), closeBtn = q('path-close');
@@ -187,19 +204,24 @@ export function createPathPop(deps) {
     return el;
   })();
   let ticks = [], lineTicks = [], raf = 0;
+  let pressed = false;        // (the last press was on the card, and the Tab key has not been used since: leftOn)
 
   const getPath = () => deps.getPath();
   const set = (next) => { deps.setPath({ ...deps.getPath(), ...next }); sync(); };
-  const frame = createPopFrame({ pop, key: deps.key, place, close, onOpen: deps.onOpen, onClose: deps.onClose });
+  const frame = createPopFrame({ pop, key: deps.key, place, close, keys: (ev) => { if (ev.key === 'Tab') pressed = false; }, onOpen: deps.onOpen, onClose: deps.onClose });
+  doc.addEventListener('pointerdown', (ev) => { pressed = pop.contains(ev.target); }, true);
   const pace = createPaceRow({ rate, out: q('path-rate-out'), tickRow: q('path-ticks'), getPath, set });
   const ways = createWayList({
     doc, box: waysBox, isOpen: frame.isOpen, getPath, set,
+    goes: () => typeof deps.goes !== 'function' || !!deps.goes(),
     onHover: (id) => { if (typeof deps.onWayHover === 'function') deps.onWayHover(id); },
     onChosen: (dir) => { if (typeof deps.onWayChosen === 'function') deps.onWayChosen(dir); },
+    onRight: (id) => { if (typeof deps.onWayRight === 'function') deps.onWayRight(id); },
   });
   const dirs = createPathDial({
     doc, dial, getPath, getTicks: () => ticks, getLineTicks: () => lineTicks, wayOf: ways.wayOf,
-    ownDir: () => deps.ownDir(), activeDir: () => (typeof deps.activeDir === 'function' ? deps.activeDir() : null), choose: (dir) => set({ dir }),
+    ownDir: () => deps.ownDir(), activeDir: () => (typeof deps.activeDir === 'function' ? deps.activeDir() : null),
+    choose: (dir) => { set({ dir }); if (typeof deps.onAimed === 'function') deps.onAimed(dir); },
   });
   const tip = createTip({ key: q('path-help'), el: q('path-tip'), moved: place });
 
@@ -243,6 +265,7 @@ export function createPathPop(deps) {
   }
   function openPop() {
     if (frame.isOpen()) return;
+    pressed = false;
     frame.show();
     pace.reset(); ways.reset(); dirs.reset();
     sync(); place();
@@ -263,6 +286,8 @@ export function createPathPop(deps) {
   }
   return {
     open: openPop, close, sync, isOpen: frame.isOpen,
+    /** The keyboard is at `el` since a press on the card, which leaves it on the key that was clicked, or in Safari on none; and not because the Tab key took it there. */
+    leftOn: (el) => frame.isOpen() && pressed && (!el || el === doc.body || pop.contains(el)),
     state: () => ({
       open: frame.isOpen(),
       hold: PATH.hold,

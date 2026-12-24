@@ -498,7 +498,8 @@ black first view of `o` (7 Dec 09:39, principle 4).
   `sightChanged` in `src/play-controller.js`). Its key stays pressed and the address keeps `play=1`. What stops it:
   its key, Space, a cut's target, the scissors. The way home does not, by any hand, since 17 Dec (`wayHome` in
   `src/page-places.js`: Reload's press and its list, the keys 0 and Home, a double click on the picture; see "Settled by a
-  later note"). A new pane or sheet that hides the
+  later note"). Where a path was chosen in Play's card since it opened, its key and Space put the card away first, and
+  Play goes on (his note of Wed 23 Dec 2026, 10:54; `press` in `src/page-pops.js`). A new pane or sheet that hides the
   pattern calls `playCtrl.sightChanged()` and gets a row in the sweep of twelve ways (`tools/check.mjs`, "his notes
   on Play").
 - Not built: a table of state (key, owner, default, in the address or not, what may change it), and a test that

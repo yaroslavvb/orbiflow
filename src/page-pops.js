@@ -76,7 +76,7 @@ function holdKey(key, mark, { busy, can = () => true, open, press }) {
   });
 }
 
-export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay = null, getBase = null, onWayChosen = null, onOpen = null }) {
+export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay = null, getBase = null, onWayChosen = null, onWayRight = null, onOpen = null }) {
   function shareLink() {
     const parts = fullAddress().split('&').filter((w) => w && w !== 'play=1' && w !== 'paused=1' && !w.startsWith('time='));
     parts.push('play=1');
@@ -88,6 +88,7 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
     pathOverlayOn = false;
     if (overlay && typeof overlay.hide === 'function') overlay.hide();
   };
+  let took = false;           // (a path was chosen in the card since it opened: what Play's key then does is said at `press`)
   const pathPop = createPathPop({
     pop: $('path-pop'), key: $('go2'),
     getPath: () => playCtrl.getPath(),
@@ -113,29 +114,40 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
         clearOverlay();
       }
     },
-    onWayChosen: (dir) => { if (typeof onWayChosen === 'function') onWayChosen(dir); },
+    goes: () => playCtrl.isOn(),
+    onWayChosen: (dir) => { took = true; if (typeof onWayChosen === 'function') onWayChosen(dir); },
+    onWayRight: (id) => { if (typeof onWayRight === 'function') onWayRight(id); },
+    onAimed: () => { took = true; if (!playCtrl.isOn()) playCtrl.toggleByHand(); },
     // (what may not stand beside Play's card is put away as it opens: the view's card, which stands where it does)
     onOpen: () => { if (typeof onOpen === 'function') onOpen(); },
-    onClose: clearOverlay,
+    onClose: () => { took = false; clearOverlay(); },
   });
+  /**
+   * Play's key: it starts Play and stops it, and puts the card away. Where a path was chosen in the card, Play goes by it
+   * already, and the key puts the card away alone. Until Sat 19 Dec 2026 a path was chosen and then Play pressed, and on
+   * his phone (his note of Wed 23 Dec 2026, 10:54) that second press, half a second after the choice, stopped what the
+   * choice had begun. The next press, with the card away, stops Play.
+   */
+  function press() {
+    const wasPopOpen = pathPop.isOpen();
+    if (wasPopOpen && took && playCtrl.isOn()) { pathPop.close(false); return; }
+    const isPlaying = () => !!playCtrl.getPlay() || playCtrl.isOn();
+    const wasPlaying = isPlaying();
+    playCtrl.toggleByHand();
+    const nowPlaying = isPlaying();
+    if (wasPopOpen) pathPop.close(false);
+    if (!wasPlaying && !nowPlaying) dispatchUiNoop('go2', sigOfAddress(fullAddress), 'no-play-path');
+  }
   const key = $('go2');
   if (key) {
     key.hidden = still;
     holdKey(key, 'pathHold', {
       busy: () => pathPop.isOpen(),
       open: ({ settle }) => { settle(); if (!pathPop.isOpen()) pathPop.open(); },
-      press: () => {
-        const wasPopOpen = pathPop.isOpen();
-        const isPlaying = () => !!playCtrl.getPlay() || playCtrl.isOn();
-        const wasPlaying = isPlaying();
-        playCtrl.toggleByHand();
-        const nowPlaying = isPlaying();
-        if (wasPopOpen) pathPop.close(false);
-        if (!wasPlaying && !nowPlaying) dispatchUiNoop('go2', sigOfAddress(fullAddress), 'no-play-path');
-      },
+      press,
     });
   }
-  return { pathPop, shareLink };
+  return { pathPop, shareLink, press };
 }
 
 /**

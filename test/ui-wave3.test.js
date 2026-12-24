@@ -74,10 +74,10 @@ test('n-1219-125855: right-click generator centring wired across Time+Color, Pla
   const cp = read('centre-pop.js');
   assert.match(cp, /pop\.addEventListener\('contextmenu'/);
   assert.match(cp, /ev\.preventDefault\(\)/);
-  const inputJs = uiSrc();
-  assert.match(inputJs, /\$\('path-pop'\)\.addEventListener\('contextmenu'/);
-  assert.match(inputJs, /centreOnWayId\(b\.dataset\.way\)/);
+  // (Play's list hears it itself, as Reload's does: test/path-pop.test.js presses it)
+  assert.match(read('path-pop.js'), /box\.addEventListener\('contextmenu'/);
   const pageJs = pageSrc();
+  assert.match(pageJs, /onWayRight: centreOnWayId/);
   assert.match(pageJs, /onCentreGen: \(base, setIdx, genIdx\) => centreOnGen\(base, setIdx, genIdx\)/);
   assert.match(pageJs, /function centreOnGen\(base, setIdx, genIdx\)/);
   assert.match(pageJs, /function centreOnWayId\(wayId\)/);
