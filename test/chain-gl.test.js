@@ -859,6 +859,33 @@ test('the other charts\' shutters come first at rest, and what they draw on the 
   assert.deepEqual([kindsOf(), paint(), chain.firstDraw()], [[String(gl.SRGB8_ALPHA8)], ['canvas', 'wiped', 'wiped'], false], 'and theirs too');
 });
 
+// (3333's Clocks, which turn by themselves and never rest, pressed into Klein's chart: the first move of a finger there stood for 275 ms by the
+// times of an M5, on each visit until one had come. On the live page of that day everything had been made as it opened, in one go)
+test('the shutter of a chart that comes up is made between its pictures, though the page does not rest, and not under a hand: the first move finds it', async (t) => {
+  let asked = 0, hand = false;
+  const { gl, turns, next, chain } = onColdCard(t, { onReady: () => { asked++; }, isUnderHand: () => hand }), light = String(gl.SRGB8_ALPHA8);
+  const kindsOf = () => { next(); return turns.splice(0).flatMap(({ drew }) => drew.map(({ into }) => into)); };
+  /** What is drawn for the first time in the next quarter of a second, or until there are `n`. */
+  const made = async (n = 9) => { const all = []; for (const until = Date.now() + 250; all.length < n && Date.now() < until;) { await new Promise((r) => setTimeout(r, 5)); all.push(...kindsOf()); } return all; };
+  chain.foresee(QUOTIENT);
+  chain.open();
+  await isMade(chain);
+  kindsOf();
+  chain.prepareShutter('H', 'disc');
+  chain.prepareShutter('S', 'disc');
+  assert.deepEqual(await made(), [], 'the disc\'s was made with the picture that was up, and a ball has none here');
+  hand = true;
+  chain.prepareShutter('H', 'klein');
+  assert.deepEqual(await made(), [], 'none under a hand');
+  hand = false;
+  assert.deepEqual(await made(2), [light, 'canvas'], 'the other charts\', into the picture in light and, where nothing is shown yet, onto the canvas');
+  assert.deepEqual(await made(), [], 'and nothing else: the rest is for a page that rests');
+  chain.setVisible(true);
+  asked = 0;
+  chain.prepareShutter('E', 'plane');
+  assert.deepEqual([await made(), asked], [[light], 1], 'on a canvas that is shown it waits for the pane\'s next picture, which is asked for');
+});
+
 // (a finger from 0.4 s on: the strands were up at 0.65 s, and what the folding painter needs held the card for four more steps of 55 to 195 ms under it)
 test('what only the folding painter needs is not made under a hand that moves the picture, but when it lets go', async (t) => {
   let hand = true;

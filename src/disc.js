@@ -1815,6 +1815,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
     // (the shutter of Riemann's sphere and the projective disc is a program of its own: made now, and not in the first turn)
     if (D.kind === 'E' && roundRim('E', D.euclidChart)) chainGL.prepareChartShutter?.();
+    else chainGL.prepareShutter?.(D.kind, D.chart);
     return true;
   };
   D.warmSphereMarks = (o) => {
