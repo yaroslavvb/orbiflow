@@ -272,7 +272,9 @@ const GONE = 0.01;
 function endsOff(O, left, inTile, meant, between) {
   const long = (of, k) => O.border.reduce((s, b) => (b[of] === k ? b.points.reduce((l, i, j) => l + (j ? between(b.points[j - 1], i) : 0), s) : s), 0);
   const told = (of) => O[of + 's'].map((q, k) => { const { g } = inTile(q); return { g: meant(g) ?? g, long: long(of, k) }; }), all = { side: told('side'), mirror: told('mirror') };
-  const gone = (b) => (b.side >= 0 || b.mirror >= 0) && !!left && b.points.every((i) => left[i] < GONE);
+  // (what is no motion of the pattern, and runs into where an end has faded, is that end's own rim, though its last point be a little more than gone)
+  const none = Object.fromEntries(['side', 'mirror'].map((of) => [of, O[of + 's'].map((q) => meant(inTile(q).g) === null)])), false_ = (b) => (b.side >= 0 ? none.side[b.side] : none.mirror[b.mirror]);
+  const gone = (b) => (b.side >= 0 || b.mirror >= 0) && !!left && (b.points.every((i) => left[i] < GONE) || (false_(b) && b.points.some((i) => left[i] < GONE)));
   if (!O.border.some(gone)) return { sides: all.side, mirrors: all.mirror, border: O.border };
   const border = O.border.map((b) => (gone(b) ? { ...b, side: -1, mirror: -1 } : { ...b }));
   const kept = (of) => { const at = all[of].map(() => -1), out = []; for (const b of border) if (b[of] >= 0) { if (at[b[of]] < 0) at[b[of]] = out.push(all[of][b[of]]) - 1; b[of] = at[b[of]]; } return out; };

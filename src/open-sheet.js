@@ -64,7 +64,8 @@ function* leafOf(plane, { X, places, standard, tri, folded, near }, { mates, bes
     for (let k = 0; k < 3; k++) { const o = mates[3 * f + k], g = o < 0 ? -1 : Math.floor(o / 3); if (g >= 0 && g < f && up[g] >= 0) up[find(f)] = find(g); }
     if (!(i & 511)) yield* rest();
   }
-  const between = new Map(), parts = new Map([[find(first), { P: I3, S: I3 }]]);
+  // (from a frame about the first part itself: the figure's own may stand nine off, and a part hung on it from there comes by numbers that are worn)
+  const between = new Map(), parts = new Map([[find(first), { P: plane.kappa > 0 ? plane.toOrigin(places[tri[3 * first]]) : I3, S: I3 }]]);
   for (const x of sides) {
     const f = Math.floor(x / 3), o = beside.get(x);
     if (up[f] < 0 || !o || o.over || up[o.f] < 0) continue;
@@ -366,7 +367,10 @@ function* petals(plane, figure, rest) {
   let floor = back[0], most = -Infinity;
   for (const f of back) { const a = 3 * tri[3 * f], b = 3 * tri[3 * f + 1], c = 3 * tri[3 * f + 2], v = -(X[a + 2] + X[b + 2] + X[c + 2]) / 3 - (2 * Math.hypot(X[a] + X[b] + X[c], X[a + 1] + X[b + 1] + X[c + 1])) / 3; if (v > most) { most = v; floor = f; } }
   yield* rest();
-  const B = yield* leafOf(plane, figure, sheet, back, floor, rest), A = yield* leafOf(plane, figure, sheet, front, front[0], rest);
+  // (and that of the front: a leaf begun at one of its ends has the other end sixteen off)
+  let roof = front[0]; most = -Infinity;
+  for (const f of front) { const a = 3 * tri[3 * f], b = 3 * tri[3 * f + 1], c = 3 * tri[3 * f + 2], v = (X[a + 2] + X[b + 2] + X[c + 2]) / 3 - (2 * Math.hypot(X[a] + X[b] + X[c], X[a + 1] + X[b + 1] + X[c + 1])) / 3; if (v > most) { most = v; roof = f; } }
+  const B = yield* leafOf(plane, figure, sheet, back, floor, rest), A = yield* leafOf(plane, figure, sheet, front, roof, rest);
   if (!A.whole || !B.whole) return no(`in parts: front ${A.whole}, back ${B.whole}`);
   // (each about its own middle: far out the numbers are large, and a motion told by them is none. And where no Length and no Twist has changed the tile, as the cell
   // itself has it: a piece far from the middle comes by a long way of motions, and has lost digits)

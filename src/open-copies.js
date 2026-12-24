@@ -33,11 +33,22 @@ const TURNS = 6;
 /** So many copies there are at the most in a picture that has its middle elsewhere than the tile; and so far may that middle go before they are gathered anew. */
 const ALL = 1200, STILL = 0.25;
 
+/** Two copies have their middles no nearer than so much of what the nearest two are apart, and one that is come to by two ways is no farther than that from itself: with a Length near its end the pattern holds to a few parts in ten thousand. */
+const ONE = 0.25, SLACK = [1e-3, 0.03];
+/** How far the nearest copy of the tile's middle is from it, over its sides and over two of them. */
+function apartOf(plane, ways) {
+  const O = [0, 0, 1], far = (g) => plane.dist(O, plane.unit(apply(g, O))), near = ways.filter((w) => far(w.g) < 1.5);
+  let least = Infinity;
+  for (const w of ways) least = Math.min(least, far(w.g));
+  for (const a of near) for (const b of near) { const d = far(mul(a.g, b.g)); if (d > 4 * SLACK[0]) least = Math.min(least, d); }
+  return least;
+}
 /** The tiles that are there already, by where each has the middle: found through a grid of what of it is no longer than one. */
-function createSeen(plane) {
+function createSeen(plane, ways) {
   // (in the hyperbolic plane by the place in the disc, and told apart there by the chord. Two cells of the grid may have one number: the distance tells)
-  const grid = new Map(), Q = 256, key = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) | 0, deep = plane.kappa < 0 ? 1 : 0;
-  const slack = (p) => (plane.kappa > 0 ? Math.max(1e-3, 1e-9 * p[2] * p[2]) : 1e-3);
+  const grid = new Map(), key = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) | 0, deep = plane.kappa < 0 ? 1 : 0;
+  const least = plane.kappa > 0 ? Math.max(SLACK[0], Math.min(SLACK[1], ONE * apartOf(plane, ways))) : SLACK[0], slack = (p) => (plane.kappa > 0 ? Math.max(least, 1e-9 * p[2] * p[2]) : least);
+  const Q = Math.min(256, Math.floor(1 / least));
   return (p) => {
     const k = plane.kappa > 0 ? 1 / (1 + p[2]) : 1, x = Math.floor(p[0] * k * Q), y = Math.floor(p[1] * k * Q), z = deep ? Math.floor(p[2] * Q) : 0, s = slack(p);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let h = -deep; h <= deep; h++) { const l = grid.get(key(x + i, y + j, z + h)); if (l) for (const q of l) if (plane.dist(p, q) < s) return true; }
@@ -152,7 +163,7 @@ function planned(copies, ways) {
 }
 
 export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, meant = (g) => g }, rest) {
-  const ways = waysOf(plane, sides, mirrors, ring), seen = createSeen(plane), O = [0, 0, 1], few = ring.filter((_, i) => !(i % Math.max(1, Math.floor(ring.length / FIRST)))), span = spanOf(plane, ring, reach);
+  const ways = waysOf(plane, sides, mirrors, ring), seen = createSeen(plane, ways), O = [0, 0, 1], few = ring.filter((_, i) => !(i % Math.max(1, Math.floor(ring.length / FIRST)))), span = spanOf(plane, ring, reach);
   const copies = [{ g: I3, depth: 0, pair: -1, near: 0, far: span(I3)[1] }], heap = [], over = [];
   seen(O);
   // (the nearest first: a heap by `near`)
