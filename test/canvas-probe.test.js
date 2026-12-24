@@ -306,6 +306,9 @@ test('a picture that is not antialiased is made small as it is copied, and the p
   for (let i = 0; i < 4; i++) S.frame();
   assert.deepEqual(seen, [[4096, 77]]); assert.deepEqual([gl.blits, gl.sizes], [1, [[4, 'rgba8', 256, 256]]]);
   assert.equal(gl.alive.size, 4, 'one texture, two framebuffers and one buffer');
+  // (a zoom or a level gives the canvas another size, and the small picture is as large as before: nothing is made, and the card is asked nothing)
+  const asked = gl.asked; gl.drawingBufferWidth = 1376; gl.drawingBufferHeight = 1032; look.look((p) => seen.push(p[0])); for (let i = 0; i < 4; i++) S.frame();
+  assert.deepEqual([gl.blits, gl.sizes.length, gl.asked, seen.length], [2, 1, asked, 2]); gl.drawingBufferHeight = 1536; seen.length = 1; gl.blits = 1;
   // one that is smaller than that is copied as it is
   gl.drawingBufferWidth = 200; look.look((p) => seen.push(p[0])); for (let i = 0; i < 4; i++) S.frame();
   assert.deepEqual([gl.blits, gl.sizes[1], seen.length], [1, [3, 'rgba8', 200, 1536], 2]);

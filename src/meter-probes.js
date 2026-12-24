@@ -125,6 +125,8 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
   // What the look that is still to be taken, after the frame, will be told: the pattern's and the surface's.
   let pending2dProbeCtx = null, pendingSurfaceProbeCtx = null;
   const timers = { tail: 0, post: 0, ahead: 0 };
+  let looksAhead = 0;
+  const readied = new Set();
 
   function clearProbeTimer(key) {
     if (timers[key]) { clearTimeout(timers[key]); timers[key] = 0; }
@@ -170,12 +172,21 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
       wantNonFluidProbe = true;
       if (!loop.isActive() && !deps.fluidy() && deps.isShown2() && !deps.getDisc()?.isGlActive?.()) maybeScheduleNonFluidProbe({ rest0: true });
     });
-    armProbeTimer('ahead', 1000, lookAhead);
+    readied.clear(); looksAhead = 0;
+    armProbeTimer('ahead', 300, lookAhead);
   }
-  /** The canvas of the sphere's own shutter is hidden while nothing moves: what a look at it needs of the card is made now, and not in the hand's first picture. */
+  /**
+   * The canvases of the sphere's own shutters are hidden while nothing moves. What a look at one needs of the card is made as soon as it
+   * stands ready, some tenths of a second after the view (clocks-view.js, warmAtRest), and not in the hand's first picture: the card
+   * is asked once whether it took it, and the page waits for the answer.
+   */
   function lookAhead() {
-    const c2El = deps.getC2El(), el = within(c2El?.parentElement, 'canvas.clocks-gl[hidden]');
-    if (el && el.width === c2El.width && el.height === c2El.height) looker.lookAt(el, null, () => {});
+    const c2El = deps.getC2El(), all = c2El?.parentElement?.querySelectorAll?.('canvas.clocks-gl[hidden]') || [];
+    for (const el of all) {
+      if (readied.has(el) || el.width !== c2El.width || el.height !== c2El.height) continue;
+      if (looker.lookAt(el, null, () => {})) readied.add(el);
+    }
+    if (++looksAhead < 8) armProbeTimer('ahead', 100, lookAhead);
   }
   function reset() {
     for (const k of Object.keys(timers)) clearProbeTimer(k);

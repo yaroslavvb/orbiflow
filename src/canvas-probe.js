@@ -224,14 +224,14 @@ export function shrink(bytes, w, h, { ground = null, size = SIZE, straight = fal
 export function createCardLook(gl) {
   if (!gl || typeof gl.fenceSync !== 'function' || typeof gl.getBufferSubData !== 'function' || typeof requestAnimationFrame !== 'function') return null;
   const { alpha = true, antialias = true } = gl.getContextAttributes && gl.getContextAttributes() || {};
-  let tex = null, fbo = null, into = null, whole = true, W = 0, H = 0, w = 0, h = 0, off = false, open = null;
+  let tex = null, fbo = null, into = null, whole = true, W = 0, H = 0, tw = 0, th = 0, w = 0, h = 0, off = false, open = null;
   const waiting = [], spare = [];
   const keeping = (f) => {
     const [t, r, d, p] = [gl.TEXTURE_BINDING_2D, gl.READ_FRAMEBUFFER_BINDING, gl.DRAW_FRAMEBUFFER_BINDING, gl.PIXEL_PACK_BUFFER_BINDING].map((k) => gl.getParameter(k));
     try { return f(); } finally { gl.bindTexture(gl.TEXTURE_2D, t); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, r); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, d); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, p); }
   };
   // (a card that is taken away takes all this with it; given back, it begins again)
-  const forget = () => { waiting.length = spare.length = 0; open = tex = fbo = into = null; W = H = 0; };
+  const forget = () => { waiting.length = spare.length = 0; open = tex = fbo = into = null; };
   if (gl.canvas && gl.canvas.addEventListener) gl.canvas.addEventListener('webglcontextlost', forget);
   const stop = () => {
     off = true;
@@ -265,10 +265,11 @@ export function createCardLook(gl) {
     open = null;
     ask();
   }
-  /** The texture for a picture of cw by ch px: as large as that where it is antialiased, for WebGL gives such a one in no other size, or else FIRST px. */
-  function fit(cw, ch) {
-    W = cw; H = ch; whole = antialias || Math.min(W, H) < FIRST;
-    const tw = whole ? W : FIRST, th = whole ? H : FIRST, level = Math.floor(Math.log2(Math.min(tw, th) / SIZE));
+  /** The texture for a picture of cw by ch px: as large as that where it is antialiased, for WebGL gives such a one in no other size, or else FIRST px whatever its size. */
+  const textureFor = (cw, ch) => (antialias || Math.min(cw, ch) < FIRST ? { all: true, a: cw, b: ch } : { all: false, a: FIRST, b: FIRST });
+  function fit({ all, a, b }) {
+    whole = all; tw = a; th = b;
+    const level = Math.floor(Math.log2(Math.min(tw, th) / SIZE));
     if (tex) gl.deleteTexture(tex);
     w = Math.max(1, tw >> level); h = Math.max(1, th >> level);
     tex = gl.createTexture();
@@ -290,12 +291,13 @@ export function createCardLook(gl) {
       if (gl.isContextLost()) { forget(); return false; }
       const cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight;
       if (!(Math.min(cw, ch) >= SIZE)) return false;
-      const fresh = !tex || W !== cw || H !== ch;
+      const its = textureFor(cw, ch), fresh = !tex || tw !== its.a || th !== its.b;
       if (cardIsBusy()) return true;                         // (at a program's first draw: this look is let go)
       if (fresh) close();
       if (!open && waiting.length >= MOST) return true;      // (the card is far behind: so is this one)
       keeping(() => {
-        if (fresh) { while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost()) { /* what others left */ } fit(cw, ch); }
+        if (fresh) { while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost()) { /* what others left */ } fit(its); }
+        W = cw; H = ch;
         if (!open) {
           open = spare.find((x) => x.w === w && x.h === h) || { buffer: null, w, h };
           if (open.buffer) spare.splice(spare.indexOf(open), 1);

@@ -173,17 +173,20 @@ test('how far the Surface\'s camera went from one picture to the next is said on
   open = 'zip'; assert.equal(frame(0.3), null); assert.ok(frame(0.4).stepPx > 5);
 });
 
-test('the canvas of the sphere\'s own shutter, hidden while nothing moves, is looked at a second after its view came', (t) => {
-  // (its first look makes a small picture on the card. In the hand's first picture that was the one texture a turn of the disc made)
-  const waits = []; t.mock.method(globalThis, 'setTimeout', (f, ms) => { waits.push([ms, f]); return waits.length; });
-  let hidden = { width: 900, height: 700 }; const looked = [], pane = { width: 900, height: 700, parentElement: { querySelector: (s) => (s === 'canvas.clocks-gl[hidden]' ? hidden : null) } };
-  const probes = createCanvasProbes({ looker: { lookAt: (el) => looked.push(el) }, getC2El: () => pane, isShown2: () => false, isInTick: () => false }, {
+test('the canvases of the sphere\'s own shutters, hidden while nothing moves, are looked at as soon as they stand ready, and before a hand comes', (t) => {
+  // (its first look makes a small picture on the card, and asks the card once whether it took it. Until Thu 24 Dec 2026 that came a second after
+  // the view, and a hand that came sooner had it in its first picture: a turn of the globe that began with 30 ms where it had been 22)
+  let now = 0; const waits = []; t.mock.method(globalThis, 'setTimeout', (f, ms) => { waits.push({ at: now + ms, f }); return waits.length; });
+  const ready = { width: 900, height: 700 }, small = { width: 300, height: 150 }; let hidden = []; const looked = [];
+  const pane = { width: 900, height: 700, parentElement: { querySelector: () => null, querySelectorAll: (s) => (s === 'canvas.clocks-gl[hidden]' ? hidden : []) } };
+  const probes = createCanvasProbes({ looker: { lookAt: (el) => looked.push([now, el]) > 0 }, getC2El: () => pane, isShown2: () => false, isInTick: () => false, fluidy: () => true }, {
     fidelity: createFidelityTracker(), sample: assert.fail, readBack() {}, printKind: () => 'clocks', isMobile: () => false, isIdleMobile: () => false,
   });
-  const ahead = () => { looked.length = waits.length = 0; probes.viewChanged(); waits.find(([ms]) => ms === 1000)[1](); return looked.length; };
-  assert.equal(ahead(), 1); assert.equal(looked[0], hidden);
-  hidden = { width: 300, height: 150 }; assert.equal(ahead(), 0, 'one of another size will be made anew before it is seen');
-  hidden = null; assert.equal(ahead(), 0);
+  const turns = (at) => { looked.length = waits.length = 0; now = 0; probes.viewChanged(); for (let k = 0; k < 40; k++) { const next = waits.filter((w) => !w.done).sort((a, b) => a.at - b.at)[0]; if (!next) return k; next.done = true; now = next.at; hidden = at(now); next.f(); } return assert.fail('it goes on for ever'); };
+  turns(() => [ready]); assert.deepEqual(looked.map(([, el]) => el), [ready], 'once for a view'); assert.ok(looked[0][0] < 400);
+  // (the globe's shutter stands after some steps, and there may be the other charts' beside it, of another size, which is made anew before it is seen)
+  turns((at) => (at < 480 ? [small] : [small, ready])); assert.deepEqual(looked.map(([, el]) => el), [ready]); assert.ok(looked[0][0] < 700, `after ${looked[0][0]} ms`);
+  turns(() => []); assert.equal(looked.length, 0); assert.ok(now <= 1100, `asked for the last time after ${now} ms`);
 });
 
 test('looks that do not come, because their pane was hidden in the meantime, are not waited for for good', (t) => {
