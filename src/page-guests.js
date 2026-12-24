@@ -144,6 +144,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     }
     parts.popups.closePopups();
     if (zipNow()) hushed(() => zipView.close({ focus: false, now: true }));
+    // (what the stage shows now goes over what it is to show from the press on, and the figure goes from here to its place in the pane)
+    const plays = at === null && !quiet && !unfNow();
+    if (plays) parts.loop.torusPrint.changes();
     guestStage(quiet);
     if (print.torusMode === 'coming') parts.print.syncTorus();                  // (the sheet opens from the figure, which is made now)
     parts.cuts.finishMoves();
@@ -213,6 +216,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
       page.figure.guestOnce = unfView.once;
     }
     const opened = unfView.open(key, { at, from: unfOpenBtn });
+    if (plays && !unfView.onTorus()) stage.dropLast?.();                       // (a sheet of paper lies on the figure as that stands)
     const skipLog = parts.meters.getSkipLog();
     if (opened && skipLog) skipLog.recordEvent('unfold', { to: 'open', label: key });
     return opened;

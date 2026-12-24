@@ -6,6 +6,7 @@
 //   flatCopies({ size, copiesTo })       in steps (in-steps.js) -> what `openCopies` tells (open-copies.js), by `tile`, the share of the way from the tile to the Pattern. copiesTo(far): them, out to that distance
 //   flatCamera(size, near, turn, thin)   -> (tile, end) => the picture of the tile's own plane then
 //   setOff(tile, seconds, more)          how much of the way to where the page has the picture is made then, in any of the geometries
+//   secondsOf(takes, share, size)        so many seconds the pattern takes, whose copies want `takes` for themselves in that share of its way; size: how large the tile is drawn before them
 
 import { ALL_OUT } from './vendor/folding/journey.js';
 import { smooth as ease, smoother } from './vendor/zipper/geo/vec.js';
@@ -14,15 +15,17 @@ import { smooth as ease, smoother } from './vendor/zipper/geo/vec.js';
 const FAR_FLAT = 3.6;
 /** On the plane the tile is drawn SPREAD as large at the least while its copies come, all of which have landed when so much of the way is made. */
 const SPREAD = 0.38, LANDED = ALL_OUT;
-/** So many seconds the copies take, and one more for every time that the picture is drawn back by a factor of e while they come. */
+/** So many seconds the pattern takes at the least, and one more for every time that the picture is drawn back by a factor of e while the copies come. */
 export const COPIES_S = 3;
+/** And so many that its copies are not hurried, which take those seconds of their own (open-copies.js), in that share of the way. */
+export const secondsOf = (takes, share, size = 1) => Math.max(takes / share, COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))));
 /** The picture sets off for where the page has it while the last of the copies still come: when so much of the way is made. */
 export const SETS_OFF = 0.6;
 
 /** The copies of a tile of the plane that is drawn `size` large: out to where the picture ends when it is drawn smallest, and all at rest when so much of the way is made. */
 export function* flatCopies({ size, copiesTo }) {
   const c = yield* copiesTo(FAR_FLAT / (SPREAD * size));
-  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED), landed: (tile) => c.landed(tile / LANDED) };
+  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED), landed: (tile) => c.landed(tile / LANDED), seconds: secondsOf(c.takes, LANDED) };
 }
 /**
  * The eye's way over them, to the Pattern's own view: `near`, where the tile lies in that, and `turn`, how it is turned there. (end: how large the picture is drawn at the end. It draws back for the copies, or

@@ -8,7 +8,8 @@
 //   makeSome(model, ms, pole)          so many ms of it, for the surface as it is now -> is there more to make
 //   openOf(model, pole)                what was made; null where the surface has none; undefined while it is not made
 //   openShape(model, w, same, pole)    the shape for the printed pass, of the closed one `w` (printed-unfold.js), or null. same: is the pattern the same in every copy of the
-//        tile (torus-print.js, alike)? As those of printed-unfold.js, and
+//        tile (torus-print.js, alike)? true, false, or asked of each motion that carries one to another. As those of printed-unfold.js, and
+//        alike     the answer, for all the copies
 //        pole      the disc it opens into
 //        opens     it opens in its own figure's place: centre, out (gl3-printed.js, `sizeOf`)
 //        near      from a place of the tile to where it lies in the pattern as that is looked at; seenIn(cell): to where it lies in the picture that the cell tells of
@@ -43,7 +44,7 @@ import { cloneState } from './tree.js';
 import { wrapPi } from './gl-math.js';
 import { rot } from './hyp.js';
 import { seenFar } from './disc-pole.js';
-import { COPIES_S, SETS_OFF, flatCamera, flatCopies, setOff } from './open-flat.js';
+import { COPIES_S, SETS_OFF, flatCamera, flatCopies, secondsOf, setOff } from './open-flat.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -129,7 +130,7 @@ function* copiesOf(o) {
   if (!plane.kappa) return yield* flatCopies(o);
   // (on the sphere they are all that there are, and the globe comes to its own size with them)
   const round = plane.kappa < 0, c = yield* o.copiesTo(round ? 2 * Math.PI : farIn(pole)), seen = (far) => (round ? Math.sin(Math.min(far, Math.PI / 2)) : seenFar(far, pole));
-  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, begun: c.begun, ring: c.ring, about: c.about, net: c.net, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
+  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, begun: c.begun, ring: c.ring, about: c.about, net: c.net, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: secondsOf(c.takes, LANDS[plane.kappa], size) };
 }
 /**
  * So many seconds longer that way is than the copies' share leaves it, where the tile's middle has `far` to go in the hyperbolic plane: no faster than the eye can follow, a second for each
@@ -318,11 +319,13 @@ export function openShape(model, w, same = true, pole = 1) {
   if (!o || !w) return null;
   const { st } = model, H = o.plane.kappa > 0, S = o.plane.kappa < 0, home = homeOf(o, model, w);
   if (!home) return null;
-  const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, near = !same ? V : H ? nearestCopy(V, o.steps, stand, o.nearBy) : S ? nearestOn(V, o.steps, stand) : nearestFlat(V, o.steps, [0, 0], 0), turn = H ? turnIn(near) : S ? turnOn(near) : Math.atan2(near[3], near[0]);
+  // (the tile is carried onto the copy that has least to go: of those that have the print as the tile has it)
+  const from = o.plane.inv(home), keeps = typeof same === 'function' ? (g) => same(mul(mul(home, g), from)) : () => same, one = o.ways.every(({ g }) => keeps(g)), steps = one ? o.steps : o.steps.filter(keeps);
+  const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, near = H ? nearestCopy(V, steps, stand, one ? o.nearBy : steps) : S ? nearestOn(V, steps, stand) : nearestFlat(V, steps, [0, 0], 0), turn = H ? turnIn(near) : S ? turnOn(near) : Math.atan2(near[3], near[0]);
   const shape = {
-    id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => same,
+    id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => one,
     flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
-    from: o.plane.inv(home), wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
+    from, wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };
   /** The place of the plane that lies in the pane's middle: where he has the picture, `mid` of the disc; else the disc's own middle. */
   const paneMiddle = (mid) => (mid ? apply(o.plane.inv(near), mid) : [-near[6], -near[7], near[8]]);

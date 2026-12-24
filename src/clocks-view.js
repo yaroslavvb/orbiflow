@@ -528,7 +528,7 @@ export function createClocksView(deps) {
       else if (disc.euclidSubtype !== 'frieze' && (laid || disc.euclidChart !== 'plane')) ball.prepare();
     },
     /** What the pane is about to draw (its scene): whether it has left the mirrors' lines to this view. */
-    beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder; },
+    beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder && !o.omitGen?.omit?.every; },
     /** The pane has drawn (`o`: what it was asked to draw): the scrolls for that same frame. */
     sync: (o) => {
       if (!on) return;

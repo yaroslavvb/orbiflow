@@ -116,7 +116,9 @@ function voronoiPolyE(pts, hold, overlap, big) {
     poly = clipHalfPlane(poly, p.x / d, p.y / d, ((p.own ? hold : overlap) * d) / 2, 0);
     if (poly.length < 3) break;
   }
-  return poly;
+  // Each corner once. Where the walls of three neighbours meet in one point (a square cell on 442, a hexagon's on 632) the last of them cuts a hair off that corner or nothing, as the last digits have it, and a
+  // side of no length left that corner sharp: until Thu 24 Dec 2026 a stone about a centre of order 4 had one round corner, or three, and no two copies of a tile the same stones.
+  return poly.filter(([x, y], i) => { const [a, b] = poly[(i + poly.length - 1) % poly.length]; return Math.hypot(x - a, y - b) > 1e-6 * big; });
 }
 
 /**

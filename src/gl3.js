@@ -16,6 +16,7 @@
 //   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now, or, while a sheet covers it, as that goes (null for the unpainted surface)
 //   S.setSkin(rule, world)    the print as a rule (skin-print.js) in the tile's place (null: none); world: from the torus's own
 //                             two coordinates to the model's home frame (a printed shape brings its own, shape.home)
+//   S.keepLast(moving)        what stands there is to give way to other pictures of the figure, and (moving) to another pane: not at a stroke;  S.dropLast()  it is, after all
 //   S.card()                  the class of the graphics card (device-profile.js)
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //   S.warm(torus)             a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more
@@ -57,6 +58,8 @@ import { GLSL_HEAD, createGlBuffer, sizeCanvas, askAhead } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { cardIsBusy, turnsOf } from './first-draw.js';
 import { openCanvasBounds } from './open-space.js';
+import { boxOnItsWay, heldPlace, onItsWay } from './picture-place.js';
+import { createLastPicture, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
 import { TORUS_UNIT, fluidTile, createFineTiles, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
 import { createSkinWear } from './skin-shaders.js';
@@ -215,7 +218,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.getGpuMetrics = () => null;
   S.resetGpuMonitor = () => {};
   S.setTheme = (t) => { Object.assign(S.theme, t); };
-  S.setTorusTile = S.setSkin = S.setFine = () => {};
+  S.setTorusTile = S.setSkin = S.setFine = S.keepLast = S.dropLast = () => {};
   S.figurePx = S.side = () => 0; S.whenLarger = () => {};
   S.card = () => '';
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
@@ -229,7 +232,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
   let gpuFence = null, gpuFrameSeq = 0;
-  let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null;
+  let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null, lastPicture = null;
   let ico = null, ballMesh = null, hullMesh = null, beadMesh = null, everywhere = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
@@ -291,7 +294,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
         blur.attachPrograms(made.slice(3));
       });
-      printProg = programs([[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT], [GLSL_HEAD + PLAIN_VERTEX, GLSL_HEAD + PLAIN_FRAGMENT]], ([made, edge, plain]) => { if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
+      printProg = programs([[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT], [GLSL_HEAD + PLAIN_VERTEX, GLSL_HEAD + PLAIN_FRAGMENT], [GLSL_HEAD + LAST_VERTEX, GLSL_HEAD + LAST_FRAGMENT]], ([made, edge, plain, over]) => { lastPicture = over && createLastPicture(gl, over); if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
       skinProg = programs([[VS_PATCH, patchFragment(false, true)]], ([made]) => { skinPatch = made; });
     },
     () => { blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
@@ -335,6 +338,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     first(() => firstWith(ball, ballMesh.vao)),
     first(() => firstWith(bead, beadMesh.vao)),
     first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); }),   // (paleBeside)
+    first(() => lastPicture?.draw(-1, -1, 1, 1, 0)),
     first(() => firstWith(patch, pvao)),
     first(() => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
   ];
@@ -430,6 +434,55 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     //  canvas keeps its picture, and is taken as the veil lifts, below. The fluid's own does not, and is taken at once)
     if (veiled && uploadTorus && source && !fluidInk) tileLate = source; else takeTile(source);
   };
+  // ---- what stands there takes another look, and another place
+  // (kept: the last picture of before, the box it was drawn for, where the figure stood in it, the eye it was seen by, and since when it goes. moves: from where the figure goes to its place, and since when.
+  // stands: where it was in the last picture, on the page)
+  const GOES_OVER_MS = 320, MOVES_MS = 420, MOVES_WITHIN_MS = 1200;
+  let kept = null, moves = null, stands = null;
+  /** Where the figure is to stand in the pane as that is now: its middle and its radius, px of the page. */
+  const placeInPane = () => ({ x: rectLeft + (rectW * (1 + shiftX)) / 2, y: rectTop + rectH / 2, r: (S.figurePx() * rectH) / Math.max(1, canvas.height) });
+  /** Where it stands in the picture at the time `at`, and how much of the last picture is there still. */
+  function standAt(at) {
+    const to = placeInPane(), far = moves && Math.max(Math.abs(moves.from.x - to.x), Math.abs(moves.from.y - to.y), Math.abs(moves.from.r - to.r));
+    const share = (since, ms) => { const u = Math.min(1, Math.max(0, (at - since) / ms)); return u * u * (3 - 2 * u); };
+    if (moves && moves.since < 0 && far > 0.5) moves.since = at;
+    const s = moves ? (moves.since < 0 ? +(at - moves.asked > MOVES_WITHIN_MS) : share(moves.since, MOVES_MS)) : 1;
+    if (s >= 1) moves = null;
+    stands = moves?.since >= 0 ? onItsWay(moves.from, to, s) : to;
+    if (!kept) return;
+    if (kept.since < 0) kept.since = at;
+    kept.much = 1 - share(kept.since, GOES_OVER_MS);
+    // (a hand that turns the figure meanwhile turns the new one alone)
+    if (!kept.much || kept.q !== turner.q) letGo();
+  }
+  function letGo() { kept = null; lastPicture?.drop(); }
+  /** The last picture over the one that has just been painted. */
+  function layLast() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height);
+    const { left, top, width, height } = boxOnItsWay(kept.box, kept.stood, stands), x = (v) => (2 * (v - rectLeft)) / rectW - 1, y = (v) => 1 - (2 * (v - rectTop)) / rectH;
+    lastPicture.draw(x(left), y(top + height), x(left + width), y(top), kept.much);
+  }
+  /**
+   * What stands on the stage is about to become another picture of the figure: the one of now goes over the next ones, and does not make place for them at a stroke. moving: its pane becomes another one, too,
+   * and the figure goes from here to its place in that. It is asked before anything is changed, and may be asked again while the last one goes: the two together are the picture that goes then.
+   */
+  S.keepLast = (moving = false) => {
+    if (!cam || !S.pose || veiled || awaited || glFailed || gl.isContextLost() || calmMotion()) return;
+    ensureSize();
+    if (!(rectW > 2 && rectH > 2)) return;
+    const at = lastRenderedAt;
+    standAt(at);
+    if (moving) moves = { from: stands, since: -1, asked: performance.now() };
+    // (one that runs on from a hand's turn is another picture in every frame, and no hand or eye sees it change)
+    if (!lastPicture || !ball || run) { letGo(); request(); return; }
+    cam = matrices();
+    paintSharp();
+    if (kept) layLast();
+    lastPicture.take(canvas.width, canvas.height);
+    kept = { box: { left: rectLeft, top: rectTop, width: rectW, height: rectH }, stood: stands, q: turner.q, since: -1, much: 1 };
+    request();
+  };
+  S.dropLast = () => { letGo(); moves = null; request(); };
   let sharp = null;
   S.setFine = (k, picture) => { if (picture) { if (ensureGl()) (sharp ??= createFineTiles(gl)).put(k, picture); } else sharp?.drop(k); };
   S.figurePx = () => { ensureSize(); return (canvas.height / 2) * zoom * Math.cos(FOV / 2) / 1.02 / Math.max(1, 1 / Math.min(1, openW > 2 && rectH > 2 ? openW / rectH : canvas.width / Math.max(1, canvas.height))); };
@@ -483,9 +536,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     u[0] = 2 * (xy + wz); u[1] = 1 - 2 * (xx + zz); u[2] = 2 * (yz - wx);
     e[0] = 2 * (xz - wy); e[1] = 2 * (yz + wx); e[2] = 1 - 2 * (xx + yy);
   }
-  /** Is the picture that stands drawn for another size of the pane? It then stands in its own shape, and is not drawn out, until the next one is there. (Nothing is said at rest: there the two are the same but for a part of a pixel, over which "contain" would draw the whole picture anew.) */
+  /** Is the picture that stands drawn for another size of the pane? It then stands where it stood, in its own shape, until the next one is there (picture-place.js). (Nothing is said at rest: there the two are the same but for a part of a pixel, over which "contain" would draw the whole picture anew.) */
   let otherSize = false;
-  const standAsDrawn = (on) => { if (on !== otherSize) { otherSize = on; canvas.style.objectFit = on ? 'contain' : ''; } };
+  function standAsDrawn(on) {
+    const held = on ? heldPlace({ left: rectLeft, top: rectTop, width: rectW, height: rectH }, canvas.getBoundingClientRect(), [openW / (2 * rectW), 0.5]) : null;
+    if (!held && !otherSize) return;
+    otherSize = !!held;
+    canvas.style.objectFit = held ? held.fit : ''; canvas.style.objectPosition = held ? `${held.x.toFixed(2)}px ${held.y.toFixed(2)}px` : '';
+  }
   function syncRect() {
     const rect = canvas.getBoundingClientRect();
     rectLeft = rect.left; rectTop = rect.top;
@@ -534,7 +592,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       P = slot.P;
       P[0] = ft / fullAspect; P[1] = 0; P[2] = 0; P[3] = 0;
       P[4] = 0; P[5] = ft; P[6] = 0; P[7] = 0;
-      P[8] = -shiftX; P[9] = 0; P[10] = (farP + near) / (near - farP); P[11] = -1;
+      P[8] = -shiftX; P[9] = 0;
+      // (it is on its way from the place that it had in another pane)
+      if (moves?.since >= 0) {
+        const k = stands.r / placeInPane().r;
+        P[0] *= k; P[5] *= k; P[8] = 1 - (2 * (stands.x - rectLeft)) / rectW; P[9] = (2 * (stands.y - rectTop)) / rectH - 1;
+      }
+      P[10] = (farP + near) / (near - farP); P[11] = -1;
       P[12] = 0; P[13] = 0; P[14] = (2 * farP * near) / (near - farP); P[15] = 0;
     } else if (P !== slot.P) {
       slot.P.set(P);
@@ -1245,7 +1309,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const wasMoving = isAnim();
     stepRun(now, dtOverrideMs);
     const stillWheeling = stepWheel(now, dtOverrideMs);
-    const moving = easeFrame() || stillWheeling || !!run;
+    standAt(at);
+    const moving = easeFrame() || stillWheeling || !!run || !!kept || moves?.since >= 0;
     cam = matrices();
     if (veiled) {
       // (the sheet over the figure is seen through this camera: unfoldview.js, aimEye. It is told where the eye
@@ -1298,6 +1363,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     } else if (start) {
       expose(start, K, taps, small, posed);
     } else paintSharp();
+    if (kept) layLast();
     gpuFence.push();
     gpuFrameSeq += 1;
     smeared = !!start;
@@ -1743,7 +1809,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     life = {};
     glFailed = false; S.ok = true;               // (a card that is reset says of a program that it did not link, before the page is told of the loss)
     gpuFence?.reinit(gl);
-    ball = patch = bead = printPass = railPass = skinPatch = laidBody = null;
+    ball = patch = bead = printPass = railPass = skinPatch = laidBody = lastPicture = kept = moves = null;
     asks = toAsk(); meshes = toMesh(); firsts = toDraw();
     pvbCap = prevPvbCap = pibCap = prevTopo = 0;
     meshDirty = tileDirty = viewSet = warm = true;
