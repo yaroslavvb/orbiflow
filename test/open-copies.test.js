@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCopies, waysOf } from '../src/open-copies.js';
+import { landedOf } from '../src/open-landed.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
 import { whole } from '../src/in-steps.js';
 import { rot, tx } from '../src/hyp.js';
@@ -56,5 +57,20 @@ test('they are told in the order that they come to rest', () => {
     const c = all(tile());
     assert.equal(c.landed(0), 1); assert.equal(c.landed(1), c.count);
     for (const share of [0, 0.1, 0.33, 0.5, 0.77, 0.9, 1]) for (let i = 0; i < c.count; i++) assert.equal(c.at(i, share) === c.at(i, 1), i < c.landed(share), `copy ${i} at ${share}`);
+  }
+});
+
+test('those at rest are one mesh, and so many of its numbers draw them', () => {
+  const c = all(TILES.bent()), { plane, ring } = TILES.bent(), at = ring.map((p) => plane.flat(p)), flat = { uv: Float32Array.from(at.flat()), tri: Uint16Array.of(0, 1, 2, 0, 2, 3) };
+  const { mesh, at: until } = whole(landedOf(flat, c, noRest));
+  assert.equal(mesh.uv.length, 8 * c.count);
+  for (let i = 0; i < c.count; i++) for (let k = 0; k < 4; k++) {
+    const [x, y] = plane.flat(plane.unit(apply(c.at(i, 1), ring[k])));
+    assert.ok(Math.hypot(mesh.uv[8 * i + 2 * k] - x, mesh.uv[8 * i + 2 * k + 1] - y) < 1e-6);
+  }
+  for (const share of [0, 0.4, 0.8, 1]) {
+    const { count, indices } = until(share);
+    assert.equal(count, c.landed(share)); assert.equal(indices, 6 * count);
+    assert.ok(mesh.tri.subarray(0, indices).every((v) => v < 4 * count));
   }
 });

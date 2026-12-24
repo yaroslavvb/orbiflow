@@ -18,10 +18,12 @@
 //        edges, uv its border's stretches and where its points lie in the flat picture (open-edges.js); runsOut: the tile itself goes out to the rim
 //        shut      { closed, unit }: where its points are when it is shut, in the mesh's own units times `unit` (gl3-printed.js, sheetOnScreen)
 //        partsOf   a rule's parts of the mesh (skin-print.js, skinParts), kept
+//        landed    in the disc: the copies that have come to rest, as one mesh (open-landed.js)
 
 import { I3, PLANES, apply, det, mul, onto, partWay } from './three-planes.js';
 import { PAPER, openMesh, openParts, paperOf } from './open-shape.js';
 import { createRails } from './open-rims.js';
+import { landedOf } from './open-landed.js';
 import { isPainted, placesOf, unfoldKeyOf } from './skin-sheet.js';
 import { LANDS, TURN_COST, discView, groundOf, nearestCopy, nearestFlat, printedUnfold, turnIn } from './printed-unfold.js';
 import { isDiscShape, printedShape } from './printed-shapes.js';
@@ -80,7 +82,7 @@ function* copiesOf(o) {
   }
   // (on the sphere they are all that there are, and the globe comes to its own size with them)
   const round = plane.kappa < 0, c = yield* o.copiesTo(round ? 2 * Math.PI : FAR), seen = (far) => (round ? Math.sin(Math.min(far, Math.PI / 2)) : Math.tanh(far / 2));
-  return { count: c.count, depth: c.depth, at: c.at, cover: c.cover, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
+  return { count: c.count, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
 }
 /** So many seconds the copies take, and one more for every time that the picture is drawn back by a factor of e while they come. */
 const COPIES_S = 3;
@@ -181,6 +183,7 @@ export function* makeOpen(model) {
   yield* rest();
   o.flat;
   yield* rest();
+  if (plane.kappa > 0) made.landed = yield* landedOf(o.flat, made.copies, rest);
   // (the figure as it stands, and its first picture on the way: the normals are reckoned the first time here, and not in a frame)
   made.mesh.at(1);
   keep(opened, form, made);
@@ -242,7 +245,7 @@ export function openShape(model, w, same = true) {
     flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, edges: o.edges, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home),
     from: o.plane.inv(home), wide: o.wide, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : near),
   };
-  if (H) return { ...shape, view: near, camera: (tile) => discView(near, ease((tile - ALL_OUT) / (1 - ALL_OUT))), ground: (made) => groundOf(o.copies, made) };
+  if (H) return { ...shape, view: near, camera: (tile) => discView(near, ease((tile - ALL_OUT) / (1 - ALL_OUT))), ground: (made) => groundOf(o.copies, made), landed: o.landed };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };
   const { size } = o;
   return {
