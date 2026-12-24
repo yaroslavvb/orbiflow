@@ -219,7 +219,7 @@ export function createPageDraw2Plane(deps, {
     perf.startSpan(spanScene);
     try {
       const built = buildSceneForCurrent(preRaw, base.sliding, phase.movingOverlay, scenePlan.useOnlyLines, scenePlan.marksAlone);
-      tendTiler(planTiler(scenePlan, phase, !!built.onlyLines), chartNow, built.rBase);
+      if (!built.marksAlone) tendTiler(planTiler(scenePlan, phase, !!built.onlyLines), chartNow, built.rBase);     // (the kept marks walk no tiles of the list)
       recordConesTiming(page.pane.sc, t1);
       return built;
     } finally {

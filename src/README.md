@@ -47,7 +47,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | `page-loop.js` | the stages of a frame, in their order, each a function by its name |
 | `page-motion.js`, `page-lod.js`, `camera-accumulator.js` | what moved, how far, and how fine the pattern is drawn while it moves |
 | `page-draw2.js` | a frame of the pattern: on the planes `page-draw2-plane.js`, on the sphere `page-draw2-sphere.js`, a fluid alone `page-bare-fluid.js`; which painter draws is `plan-pattern.js`'s to say, by the answers of `page-answers.js` |
-| `page-scene.js` | the scene it is drawn from: how far it is walked (`page-scene-reach.js`), what was found by the surface's features (`scene-by-feature.js`), the tiles (`page-tiler.js`), the collars (`page-collars.js`), the woven bands (`page-weave.js`) |
+| `page-scene.js` | the scene it is drawn from: how far it is walked (`page-scene-reach.js`), what was found by the surface's features (`scene-by-feature.js`), the group's marks alone where another canvas has the picture (`marks-kept.js`), the tiles (`page-tiler.js`), the collars (`page-collars.js`), the woven bands (`page-weave.js`) |
 | `page-draw3.js` | a frame of the Surface |
 | `page-fluid-step.js`, `page-play-exposure.js`, `page-shot.js` | the painted fluid's step; Play's exposure let go; the picture as a still |
 | **The Surface** | |

@@ -270,7 +270,7 @@ function collarStretches(st, H, pp) {
 }
 
 // what an end's record shows, by `kind`, beside its corner, row or edge (0: nothing more)
-const CUSP = 1, CONE = 2, FUNNEL = 3, LINE = 4;
+export const CUSP = 1, CONE = 2, FUNNEL = 3, LINE = 4;
 /**
  * What the end i of the pair of pants y shows, in the frame of the pants as they lie (0) and of their mirror image (1), so
  * that a copy of it takes one matrix product: a corner, the row of a waist, the edge of a mirror, and its `kind`. Null for
@@ -371,7 +371,7 @@ function loopRecord(geo, y, i, e) {
   };
 }
 /** What each pair of pants shows: { collarSegs, collarVerts, activeEnds, lineEnds }; lineEnds: the ends that show a line or a funnel. */
-function getSceneMeta(geo, st) {
+export function getSceneMeta(geo, st) {
   if (geo._sceneMeta) return geo._sceneMeta;
   const allMirSeams = seamsMirror(st);
   geo._sceneMeta = st.pants.map((pp, y) => {
@@ -411,7 +411,7 @@ function apply3(a, v) {
 // A walk made ahead of a pan starts from an earlier camera. Reconstructing
 // this point later from the camera at draw time would move the dashes.
 const cuffOrigin = (em, par) => (par === 0 ? em.Kp0 || em.end.a : em.Kp1 || (em.end.a && apply3(em.refl, em.end.a)));
-function tileLine(em, Ma, par, flip, n) {
+export function tileLine(em, Ma, par, flip, n) {
   const line = { c: em.c, orient: flip * (em.baseOrient || 1), n };
   if (em.isMirror) line.mirror = true;
   if (em.isCross || em.isArc || em.isTrans) {
@@ -425,7 +425,7 @@ function tileLine(em, Ma, par, flip, n) {
   return line;
 }
 
-function tileFunnel(em, Ma, par, flip, n) {
+export function tileFunnel(em, Ma, par, flip, n) {
   const fn = { c: em.c, orient: flip, n }, p = cuffOrigin(em, par);
   if (p) fn.dashOrigin = apply3(Ma, p);
   return fn;
@@ -612,7 +612,7 @@ function acquireSceneScratch() {
  * near horocycles give near points): for lists that must hold each horocycle once. (Not the horocycle's point nearest
  * the origin: two horocycles that touch at the origin share that one.)
  */
-function horoMarkInto(out, X) {
+export function horoMarkInto(out, X) {
   const x0 = X[0], x1 = X[1], x2 = X[2] + 1;
   const q = x2 * x2 - x0 * x0 - x1 * x1;
   const k = (x2 < 0 ? -1 : 1) / Math.sqrt(q > 1e-300 ? q : 1e-300);
@@ -718,23 +718,22 @@ function tileInUhpFrustum(t, win) {
   return true;
 }
 
-/** The lines (or funnels) kept in the anchor's coordinates, as they lie now (rv), those that come within the reach. */
+/** A line (or a funnel) kept in the anchor's coordinates, as it lies now (rv); null where it comes not within the reach. */
+export function movedLine(ln, shmax, rvIsId, rv) {
+  const na = ln.n, n2 = rvIsId ? na[2] : (rv[6] * na[0] + rv[7] * na[1] + rv[8] * na[2]);
+  if (Math.abs(n2) > shmax) return null;
+  const entry = { c: ln.c, orient: ln.orient || 1, n: rvIsId ? na : [rv[0] * na[0] + rv[1] * na[1] + rv[2] * na[2], rv[3] * na[0] + rv[4] * na[1] + rv[5] * na[2], n2] };
+  if (ln.dashOrigin) entry.dashOrigin = rvIsId ? ln.dashOrigin : apply3(rv, ln.dashOrigin);
+  if (ln.mirror) entry.mirror = true;
+  if (ln.cross) entry.cross = true;
+  if (ln.arc) entry.arc = true;
+  if (ln.trans) entry.trans = true;
+  if (ln.loop) entry.loop = true;
+  if (ln.loopLen) entry.loopLen = ln.loopLen;
+  return entry;
+}
 function emitCachedLines(src, out, shmax, rvIsId, rv) {
-  const rv0 = rv[0], rv1 = rv[1], rv2 = rv[2], rv3 = rv[3], rv4 = rv[4], rv5 = rv[5], rv6 = rv[6], rv7 = rv[7], rv8 = rv[8];
-  for (let k = 0; k < src.length; k++) {
-    const ln = src[k], na = ln.n;
-    const n2 = rvIsId ? na[2] : (rv6 * na[0] + rv7 * na[1] + rv8 * na[2]);
-    if (Math.abs(n2) > shmax) continue;
-    const entry = { c: ln.c, orient: ln.orient || 1, n: rvIsId ? na : [rv0 * na[0] + rv1 * na[1] + rv2 * na[2], rv3 * na[0] + rv4 * na[1] + rv5 * na[2], n2] };
-    if (ln.dashOrigin) entry.dashOrigin = rvIsId ? ln.dashOrigin : apply3(rv, ln.dashOrigin);
-    if (ln.mirror) entry.mirror = true;
-    if (ln.cross) entry.cross = true;
-    if (ln.arc) entry.arc = true;
-    if (ln.trans) entry.trans = true;
-    if (ln.loop) entry.loop = true;
-    if (ln.loopLen) entry.loopLen = ln.loopLen;
-    out.push(entry);
-  }
+  for (let k = 0; k < src.length; k++) { const l = movedLine(src[k], shmax, rvIsId, rv); if (l) out.push(l); }
 }
 
 /** The line or the funnel of an end's record as the tile Ma has it, where it comes within the reach and is not in the scene yet. */
@@ -814,7 +813,7 @@ function ingestTileIntoCache(fc, tf) {
   ingestCachedLinesAndFunnels(fc, tf);
 }
 
-function pushCollarSeg(segs, A, Bp, Ae, Be, sgXa, sgXb, M) {
+export function pushCollarSeg(segs, A, Bp, Ae, Be, sgXa, sgXb, M) {
   if (!sgXa && !sgXb) { segs.push([Ae, Be]); return; }
   const Xa = sgXa ? (M ? apply3(M, sgXa) : sgXa) : null;
   const Xb = sgXb ? (M ? apply3(M, sgXb) : sgXb) : null;
@@ -839,7 +838,7 @@ const sinhOf = (radii, pad) => { const out = new Float64Array(radii.length); for
  * is the place's own height z, and what may not pass the bound is its distance from the band's line, the second of its
  * three numbers.
  */
-function windowOf(geo, opts) {
+export function windowOf(geo, opts) {
   const uhpCull = opts && opts.uhpCull ? opts.uhpCull : null;
   const uhpViewportOpt = opts && opts.uhpViewport ? opts.uhpViewport : null;
   const pruneOn = !!flag('uhp.frustumPrune');
@@ -994,7 +993,7 @@ const ofFeature = (list, f, all) => (list && f < list.length ? list[f] : all);
  * that shows may lie a good way past the tile it shows in, and the tiles as far as that would be ten times as many. lineR:
  * a line that comes no nearer than that is in no picture.
  */
-function reachOf(geo, R, opts, hasUhp) {
+export function reachOf(geo, R, opts, hasUhp) {
   const dirCull = opts && opts.dirCull ? opts.dirCull : null, beyond = opts && opts.beyond > 0 ? opts.beyond : 0;
   const rEff = dirCull ? dirCull.rFront : R + beyond, zmax = dirCull ? dirCull.zFront : Math.cosh(R + beyond);
   let zLut = null, shLut = null;
@@ -1240,7 +1239,7 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs) {
 // What is kept lies as the view rv says, and the window is asked in the coordinates it is kept in: `w` has the window's rows
 // there, ur for rx, ud for den, bw for the distance from the band's line. (The loops below write out what they share, and
 // take nothing from a closure: they go over all that is kept, every frame.)
-function windowOfKept(win, rv, rvIsId) {
+export function windowOfKept(win, rv, rvIsId) {
   const { inBand, uCos, uSin } = win, [rv0, rv1, rv2, rv3, rv4, rv5, rv6, rv7, rv8] = rv;
   return {
     ur0: rvIsId ? uCos : uCos * rv0 - uSin * rv3,
@@ -1253,11 +1252,19 @@ function windowOfKept(win, rv, rvIsId) {
   };
 }
 /** Is what is kept at (a0, a1, a2) in the window, with what reaches sh from it? */
-function keptInWindow(win, w, a0, a1, a2, maxDen, sh) {
+export function keptInWindow(win, w, a0, a1, a2, maxDen, sh) {
   const den = w.ud0 * a0 + w.ud1 * a1 + w.ud2 * a2;
   if (win.inBand ? Math.abs(w.bw0 * a0 + w.bw1 * a1 + w.bw2 * a2) > maxDen : den > maxDen || den < win.uMinDen) return false;
   const rx = w.ur0 * a0 + w.ur1 * a1 + w.ur2 * a2;
   return rx >= win.uXMin * den - sh && rx <= win.uXMax * den + sh;
+}
+/** Can the window show the ideal point kept at (a0, a1, a2), whose height is iz now? */
+export function idealInWindow(win, w, a0, a1, a2, iz) {
+  const den = w.ud0 * a0 + w.ud1 * a1 + w.ud2 * a2;
+  if (!(den > 1e-6 * iz)) return true;
+  if ((win.inBand ? Math.abs(w.bw0 * a0 + w.bw1 * a1 + w.bw2 * a2) : den) > win.idealMaxDen) return false;
+  const rx = w.ur0 * a0 + w.ur1 * a1 + w.ur2 * a2;
+  return rx >= win.uXMin * den && rx <= win.uXMax * den;
 }
 /** The ideal points kept (of cusps, by `f`, or of corners, by `k`) that the window can show. */
 function layIdeals(src, out, key, win, w, rv, rvIsId) {
@@ -1265,14 +1272,7 @@ function layIdeals(src, out, key, win, w, rv, rvIsId) {
   for (let k = 0; k < src.length; k++) {
     const it = src[k], xa = it.X, a0 = xa[0], a1 = xa[1], a2 = xa[2];
     const iz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
-    if (win.hasIdealCull) {
-      const den = w.ud0 * a0 + w.ud1 * a1 + w.ud2 * a2;
-      if (den > 1e-6 * iz) {
-        if ((win.inBand ? Math.abs(w.bw0 * a0 + w.bw1 * a1 + w.bw2 * a2) : den) > win.idealMaxDen) continue;
-        const rx = w.ur0 * a0 + w.ur1 * a1 + w.ur2 * a2;
-        if (rx < win.uXMin * den || rx > win.uXMax * den) continue;
-      }
-    }
+    if (win.hasIdealCull && !idealInWindow(win, w, a0, a1, a2, iz)) continue;
     const X = rvIsId ? xa : [rv0 * a0 + rv1 * a1 + rv2 * a2, rv3 * a0 + rv4 * a1 + rv5 * a2, iz];
     out.push(key === 'f' ? { f: it.f, X } : { k: it.k, X });
   }
@@ -1441,14 +1441,11 @@ export function scene(model, R, opts = null) {
   // (funnels: the cuffs of the open funnels, each { c, n }: n towards the pattern)
   const out = { kind: 'H', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], tiles: null, funnels: [] };
   if (useCache) {
-    // (the copies walked and what was found in them are kept from frame to frame. A walk for the marks alone over another
-    // painter's moving picture, page-scene-reach.js, keeps its few apart: narrowed to them, the whole picture's thousands were
-    // thrown out one by one in the first frame of a drag, and walked again when it stopped)
-    const kept = opts && opts.uhpCull && opts.uhpCull.apart ? (model._apart || (model._apart = {})) : model;
-    const { tiles, relView: rv } = walkKept(kept, geo, reach.rWalk, win.tileFrustum, onlyLines);
+    // (the copies walked and what was found in them are kept from frame to frame, with the model)
+    const { tiles, relView: rv } = walkKept(model, geo, reach.rWalk, win.tileFrustum, onlyLines);
     out.tiles = tiles;
-    if (onlyLines) keptLines(out, kept, geo, st, tiles, rv, reach);
-    else keptMarks(out, kept, geo, st, tiles, rv, win, reach, skipSegs);
+    if (onlyLines) keptLines(out, model, geo, st, tiles, rv, reach);
+    else keptMarks(out, model, geo, st, tiles, rv, win, reach, skipSegs);
   } else {
     const tiles = out.tiles = tilesNear(geo, reach.rWalk, { from: opts && opts.from, dirCull: reach.dirCull, uhpFrustum: win.tileFrustum });
     if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);

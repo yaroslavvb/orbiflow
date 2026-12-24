@@ -14,6 +14,7 @@ import { riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
 import { areaOfState, cusped, funnelled } from './tree.js';
 import { straightRim } from './chart-kinds.js';
 import { usesScrollLayout } from './print-kinds.js';
+import { marksSeenTo } from './marks.js';
 
 /**
  * How many px wide, across the radius, a tile is where a radial view leaves off drawing them, and where it leaves off the
@@ -132,10 +133,11 @@ export function createPageSceneReach({
     // other marks then, and ends where those are too small to see. His note of Sat 19 Dec 2026, 13:05, of *238 on the band: 48 000
     // tiles and 129 000 stretches of mirror were walked at every frame that turned)
     const usual = m.kind === 'H' && !preRaw && !want.marksAlone && !want.inLodStill;
+    const marksAlone = (!!want.marksAlone && !m.st.elementary) || (usual && marksOver(want, fluidOn));
     want.mirrorsUnder = usual && marksOn() && !!(printHasMirrors && printHasMirrors());
     // (with the marks off and nothing chosen, nothing of the scene is drawn over a print that lays its own copies)
     want.few = want.mirrorsUnder || (usual && usesScrollLayout(page.print.kind) && !marksOn() && !anyChosen() && !m.st.elementary);
-    const dirCull = dirCullOf(want, rBase);
+    const dirCull = marksAlone ? null : dirCullOf(want, rBase);
     const uhpCull = uhpCullOf(want);
     if (onlyLines && !fluidHasStructuralOverlay()) return { empty: true };
     const skipSegs = !marksOn() || want.mirrorsUnder;
@@ -153,7 +155,7 @@ export function createPageSceneReach({
     // (rFade: the painters let their picture go over the last 0.65 before it, a radial view's over the last 0.35: chain-gl-insts.js, setFadeZUniform)
     // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms)
     const byTile = m.kind === 'H' && !uhpCull && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), arms = byTile ? (radial ? radial.to : Math.min(rBase, ARMS_TO)) : 0;
-    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: !preRaw && !want.whole && !want.marksAlone && tilesAlone(m), dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder };
+    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: !preRaw && !want.whole && !marksAlone && tilesAlone(m), marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder };
   }
 
   /**
@@ -164,6 +166,21 @@ export function createPageSceneReach({
   function tilesAlone(m) {
     const collar = page.pane.collar;
     return m.kind === 'H' && !!(collar && collar.byTile) && !marksOn() && !page.layout.decomposing && !anyChosen() && !page.hand.probe;
+  }
+
+  /**
+   * Are the group's marks all that is asked of the scene (marks-kept.js)? They are where the picture is on another canvas, a
+   * flow's or that of a print which lays its own copies, and nothing of the surface is chosen or taken apart over it, nor a
+   * name still fading. (Under a slider every picture is another surface, of which nothing can be kept.)
+   */
+  function marksOver({ m, whole, sliding, paneOn, disc }, fluidOn) {
+    return (fluidOn || usesScrollLayout(page.print.kind)) && marksOn() && !whole && !sliding && !paneOn && !m.st.elementary
+      && !page.layout.decomposing && !anyChosen() && !page.hand.probe && !(disc.deep && disc.deep()) && !(disc.fading && disc.fading());
+  }
+  /** The cosh of how far out a mark is seen, where the chart says it by the distance alone (marks.js, marksSeenTo). */
+  function seenTo(disc) {
+    const kind = page.view.chartKind, box = straightRim(kind) || isRadialChart(kind) ? null : disc.rect();
+    return box && box.width > 0 && box.height > 0 ? marksSeenTo(chartGeom(kind, box.width, box.height, 0, page.view.patZoom)) : undefined;
   }
 
   /** Is a mark or a line of the surface chosen, or looked at before it is? It is shown with the marks off too. */
@@ -207,7 +224,7 @@ export function createPageSceneReach({
       uMax: (band && G.upright ? G.H : G.W) / (2 * G.S) + er * 0.65 + 1.5,
       // (how far a band goes from the place its copy is told by, for the walk until the pane has measured it)
       reach: Math.max(reach, fromFrame),
-      marksOnly, apart: !!marksAlone,
+      marksOnly,
     };
   }
 

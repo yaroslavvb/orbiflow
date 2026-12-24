@@ -357,6 +357,7 @@
     "src/latency.js": "motion",
     "src/load-context.js": "meters",
     "src/loop.js": "motion",
+    "src/marks-kept.js": "pane",
     "src/marks.js": "pane",
     "src/meter-line.js": "meters",
     "src/meter-probes.js": "meters",
