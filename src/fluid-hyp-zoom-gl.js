@@ -17,7 +17,7 @@ import { createSquareFbo, createZoomRuntime, createZoomFilm } from './fluid-zoom
 import { zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
 import { createHypSync, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
 import { createHypWalls, createCoarseSplat, createFilmFrames } from './fluid-hyp-zoom-parts.js';
-import { createInkGrain } from './fluid-hyp-grain.js';
+import { createInkGrain, OWN_FADE } from './fluid-hyp-grain.js';
 import {
   HYP_ZOOM_PASSES, HYP_ZOOM_SPLAT_VEL_FS, HYP_ZOOM_SPLAT_DYE_FS, SPLAT_BLIT_FS, HYP_ZOOM_INK, HYP_ZOOM_TURN_SHOW_FS,
 } from './fluid-hyp-zoom-shaders.js';
@@ -131,7 +131,7 @@ export function createFluidHypZoomGL(
   const flowOfInk = () => (!st.multiscale && projectedSize && coarse.fbo() ? coarse.fbo() : rt.getFbos().vel.read);
 
   // (what a filling from the piece alone starts from: nothing of the window's own. The window lies where it lies)
-  const nothing = { fresh: true, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0 };
+  const nothing = { fresh: true, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0, ownTo: 0 };
   function fromPiece() {
     nothing.mode = win.mode; nothing.center = win.center; nothing.half = win.half; nothing.w = grid.dyeW; nothing.h = grid.dyeH;
     return nothing;
@@ -156,6 +156,7 @@ export function createFluidHypZoomGL(
     if (u.uPrevWinMode != null) gl.uniform1i(u.uPrevWinMode, from.mode);
     if (u.uPrevWinCenter != null) gl.uniform2f(u.uPrevWinCenter, from.center[0], from.center[1]);
     if (u.uPrevWinHalf != null) gl.uniform2f(u.uPrevWinHalf, from.half[0], from.half[1]);
+    if (u.uOwnTo != null) gl.uniform2f(u.uOwnTo, from.ownTo, OWN_FADE * from.ownTo);
     gl.uniformMatrix3fv(u.uShiftM, false, from.shiftM === I3 ? IDENTITY_COL3 : toColMajor3(from.shiftM, mat3Scratch));
     gl.uniform1f(u.uShiftDet, from.shiftDet);
     bindCamera(u);

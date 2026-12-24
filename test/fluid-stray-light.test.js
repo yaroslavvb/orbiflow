@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { chartGeom } from '../src/chart.js';
 import { createFidelityTracker } from '../src/fidelity.js';
 import { strayLight } from '../src/fluid-hyp-source.js';
-import { createInkGrain } from '../src/fluid-hyp-grain.js';
+import { createInkGrain, ownInkTo, OWN_FADE } from '../src/fluid-hyp-grain.js';
 import { STRAY_SEEN } from '../src/ghost-model.js';
 import { GHOST_COUNTED } from '../src/meter-words.js';
 import { mul, inv, rot, tx } from '../src/hyp.js';
@@ -49,31 +49,46 @@ test('where the plane goes on past the window, what comes in from beyond it is c
 
 /** The camera goes `d` of the plane's units towards `way` degrees. */
 const go = (d, way) => mul(mul(rot(way * deg), tx(d)), rot(-way * deg));
-/** His window, 1536 texels over .92 of the disc each way, carried by `n` steps `Q` and filled anew at each. `finest`: a texel of the piece's. */
-const finest = 4 * 0.92 / 512;
-function carried(grain, Q, n) {
-  const win = { mode: 0, center: [0, 0], half: [0.92, 0.92] }, from = { mode: 0, center: [0, 0], half: [0.92, 0.92], w: 1536, h: 1536 };
-  const seen = [];
-  for (let i = 0; i < n; i++) { grain.fill({ ...from, fresh: false, shiftM: inv(Q) }, win, finest); grain.heal(Math.exp(-0.3 / 60)); seen.push(grain.coarse()); }
-  return seen;
-}
+// (his window, 1536 texels over .92 of the disc each way, and the piece's picture, 512 texels over as much)
+const win = { mode: 0, center: [0, 0], half: [0.92, 0.92] }, hisBound = ownInkTo(4 * 0.92 / 512, hisView().Rpx / 2);
+const lay = (more) => ({ fresh: false, shiftM: I3, mode: 0, center: [0, 0], half: [0.92, 0.92], w: 1536, h: 1536, ownTo: hisBound, ...more });
+/** The window carried by `n` steps `Q`, and filled anew at each: how much of its ink is coarse after every one. */
+const carry = (grain, Q, n, ownTo = hisBound) => Array.from({ length: n }, () => {
+  grain.fill(lay({ shiftM: inv(Q), ownTo }), win);
+  grain.heal(Math.exp(-0.3 / 60));
+  return grain.coarse();
+});
 
-test('the ink of the fine window grows coarse under a stroke along a diagonal, and the page says how much of it', () => {
-  const grain = createInkGrain(), win = { mode: 0, center: [0, 0], half: [0.92, 0.92] };
-  const fresh = { fresh: true, shiftM: I3, mode: 0, center: [0, 0], half: [0.92, 0.92], w: 1536, h: 1536 };
-  grain.fill(fresh, win, finest);
-  assert.equal(grain.coarse(), 0, 'read from the piece alone');
-  const step = 2 * 100 / hisView().Rpx, along = carried(grain, go(step, 45), 16);
-  assert.ok(Math.max(...along) > 0.3, `towards the corner: ${along.map((x) => x.toFixed(2))}`);
-  // (at rest the anchor draws the ink back to the piece's)
-  for (let i = 0; i < 60 * 12; i++) grain.heal(Math.exp(-0.3 / 60));
+test('ink of the fine window is kept as far as it lay fine enough, and then none of it is ever coarse', () => {
+  assert.ok(Math.abs(hisBound - 0.011) < 2e-4, 'in his view the piece and the screen ask for the same');
+  assert.equal(ownInkTo(0.0036, 196), 2.4 / 196, 'on his iPad the piece is finer than the window: 2.4 px of the screen');
+  assert.equal(ownInkTo(0.0036, undefined), 0.0054, 'and where nobody says how large the window stands, the piece alone');
+  const step = 2 * 100 / hisView().Rpx;
+  for (const way of [0, 20, 45, 60, 90, 135, 270]) {
+    const grain = createInkGrain();
+    grain.fill(lay({ fresh: true }), win);
+    assert.equal(Math.max(...carry(grain, go(step, way), 16)), 0, `towards ${way} degrees`);
+  }
+});
+
+test('the page counts the coarse ink of a window that kept whatever it had', () => {
+  // (as it was until Thu 24 Dec 2026: a stroke towards a corner, and then one filling with the bound to measure by)
+  const step = 2 * 100 / hisView().Rpx, stroke = (way) => {
+    const grain = createInkGrain();
+    grain.fill(lay({ fresh: true }), win);
+    carry(grain, go(step, way), 16, 1e6);
+    grain.fill(lay(), win);
+    return grain;
+  };
+  const grain = stroke(45);
+  assert.ok(grain.coarse() > 0.3, `towards the corner: ${grain.coarse().toFixed(2)}`);
+  assert.ok(stroke(90).coarse() < 0.02, 'towards a side of the window its ink stays as fine as it was');
+  // (at rest the anchor draws the ink back to the piece's, and a window that is let go has none)
+  for (let i = 0; i < 60 * 8; i++) grain.heal(Math.exp(-0.3 / 60));
   assert.equal(grain.coarse(), 0);
-  grain.fill(fresh, win, finest);
-  assert.ok(Math.max(...carried(grain, go(step, 90), 16)) < 0.02, 'towards a side of the window its ink is as fine as it was');
-  grain.fill(fresh, win, finest);
-  carried(grain, go(step, 45), 16);
-  grain.forget();
-  assert.equal(grain.coarse(), 0);
+  const gone = stroke(45);
+  gone.forget();
+  assert.equal(gone.coarse(), 0);
 });
 
 // ---- the meter

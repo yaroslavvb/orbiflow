@@ -1,7 +1,7 @@
 // fluid-display-hyp-child.js — the fine window of the hyperbolic plane (fluid-hyp-zoom-gl.js) in a frame: where it should
 // stand, whether the picture asks for one, and its step.
 
-import { unproject as unprojectHyp } from './chart.js';
+import { unproject as unprojectHyp, projectInto } from './chart.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
@@ -116,6 +116,7 @@ function askHypWindow(ctx, frame, wantHalfR, parentGridH, lowTierH, hypWasActive
 }
 
 const hypSyncOut = { hypPlan: null, parentGridH: null, hypChildOn: false };
+const middle = [0, 0, 0];
 
 /** The fine window's step in this frame. Gives where it was to stand, how fine the parent's ink is, and whether it is shown. */
 export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
@@ -166,6 +167,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       winCenter: hypPlan.winCenter || null,
       winHalf: planWinHalf,
       feather: hypPlan.feather || 0.085,
+      unitPx: projectInto(G, [hypPlan.C[2], hypPlan.C[5], hypPlan.C[8]], middle)[2],
     };
     const parentPpt = isFade ? 0 : parentGridH.worstPpt;
     hypChildOn = applyChildStep(

@@ -1,5 +1,5 @@
-// fluid-hyp-grain.js — How coarse the ink of the hyperbolic zoom window is (fluid-hyp-zoom-gl.js), place by place and in
-// numbers alone: its picture is on the card, where the page's meter cannot look.
+// fluid-hyp-grain.js — How coarse the ink of the hyperbolic zoom window is (fluid-hyp-zoom-gl.js) and how coarse it may be,
+// place by place and in numbers alone: its picture is on the card, where the page's meter cannot look.
 //
 // The window goes with the camera, and its picture is filled anew out of itself (HYP_ZOOM_SHIFT_INIT_FS). Towards the rim a
 // texel of it stands for more and more of the plane, and ink that was read there stays as coarse wherever it is carried to
@@ -7,10 +7,21 @@
 // its ink was last read from.
 //
 // His note of Wed 23 Dec 2026, 23:08, of the Jets of ∞∞∞ under a fast scroll: "the black areas end up being filled with some
-// traces of liquid". It was this ink, from the window's corners, and nothing on the page had counted it.
+// traces of liquid". It was this ink, from the window's corners, where a texel stands for a hundred times as much as in the
+// middle. Nothing asked how coarse ink was before it was kept, and nothing on the page had counted it.
 
-/** Ink counts as coarse where a texel of it is wider, on the screen, than so many of the piece's own in the window's middle. */
-export const COARSE = 5;
+/**
+ * How coarse ink may have lain in the window and still be kept as the window's own: the length of its texel there, in the
+ * plane's units. Half as much again as the finest texel of the piece's picture, `finest`: from about there on the piece's is
+ * the better one. Or 2.4 CSS px in the window's middle, where `unitPx` of them are a unit: on a small screen the piece can be
+ * finer than the window, and nobody sees so little of a picture that moves. From here to OWN_FADE times as much the ink gives
+ * way to the piece's.
+ */
+export const ownInkTo = (finest, unitPx) => Math.max(1.5 * finest, unitPx > 0 ? 2.4 / unitPx : 0);
+export const OWN_FADE = 4 / 3;
+
+/** Ink counts as coarse where a texel of it is wider on the screen than so many times what may be kept, in the window's middle. */
+export const COARSE = 10 / 3;
 // (the grid's places to a side: the coarse ink comes out of the window's corners, which a grid of 24 passes over)
 const SIDE = 40;
 
@@ -30,13 +41,10 @@ export function createInkGrain() {
   }
 
   return {
-    /**
-     * The window `win` was filled anew from its picture as it lay, `from` (fluid-hyp-zoom-sync.js), and where that did not
-     * reach, from the piece's, whose finest texel is `finest` of the plane's units long.
-     */
-    fill(from, win, finest) {
+    /** The window `win` was filled anew from its picture as it lay, `from` (fluid-hyp-zoom-sync.js), and elsewhere from the piece's. */
+    fill(from, win) {
       const S = from.shiftM, texel = Math.max(2 * from.half[0] / Math.max(1, from.w), 2 * from.half[1] / Math.max(1, from.h));
-      const least = COARSE * finest * shrinkAt(win.mode, win.center[0], win.center[1]);
+      const least = COARSE * from.ownTo * shrinkAt(win.mode, win.center[0], win.center[1]);
       [now, before] = [before, now];
       places = 0;
       for (let j = 0, o = 0; j < SIDE; j++) {
@@ -54,9 +62,10 @@ export function createInkGrain() {
           const d = Math.max(1e-6, from.mode === 1 ? q2 - q1 : 1 + q2), X = q0 / d, Y = from.mode === 1 ? 1 / d : q1 / d;
           const u = (X - from.center[0]) / (2 * from.half[0]) + 0.5, v = (Y - from.center[1]) / (2 * from.half[1]) + 0.5;
           if (!(u > 0 && u < 1 && v > 0 && v < 1)) continue;
-          // (the anchor has drawn the ink towards the piece's since: `kept` is what of the difference is left)
-          const old = was(u, v), mine = texel / shrinkAt(from.mode, X, Y);
-          now[o] = Math.max(mine, old > finest ? finest + (old - finest) * kept : old);
+          const took = texel / shrinkAt(from.mode, X, Y);
+          if (took >= OWN_FADE * from.ownTo) continue;
+          // (the anchor has drawn the ink towards the piece's since: `kept` is what is left of the difference)
+          now[o] = Math.max(took, was(u, v) * kept);
           wide[o] = now[o] * shrinkAt(win.mode, x, y) / least;
         }
       }

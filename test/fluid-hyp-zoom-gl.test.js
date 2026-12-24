@@ -997,6 +997,28 @@ test('centered disc keeps grid across small pan steps and uses crisp fixed-zoom 
   hz.dispose();
 });
 
+test('a window filled anew is told how coarse its own ink may have lain, by the piece and by the screen', () => {
+  // (his note of Wed 23 Dec 2026, 23:08, the traces in the black areas under a fast scroll: until then any ink was kept)
+  resetFlags();
+  const env = createMockWebGL2(), gl = env.gl;
+  const fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR };
+  const tex = { attach: u => u };
+  const hz = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt });
+  const d = buildFluidDomain(makeModel(parseSignature('3333')));
+  const finest = 4 * Math.max(...d.domHalf) / 512;
+  const opts = { wantHalfR: 0.92, zoom: 1.3, parentPpt: 2.6, parentVelTex: tex, parentDyeTex: tex, parentDyeRes: 512 };
+  let told = null;
+  const set2f = gl.uniform2f;
+  gl.uniform2f = (l, x, y) => { if (l?.name === 'uOwnTo') told = [x, y]; set2f(l, x, y); };
+  assert.ok(hz.syncWindow(d, { ...opts, M: tx(0) }));
+  for (const [unitPx, most] of [[undefined, 1.5 * finest], [1e6, 1.5 * finest], [50, 2.4 / 50]]) {
+    assert.ok(hz.syncWindow(d, { ...opts, M: tx(unitPx ? Math.log(unitPx) : 0.3), unitPx }));
+    assert.deepEqual(told.map((x) => x.toFixed(6)), [most, most * 4 / 3].map((x) => x.toFixed(6)), `${unitPx} px a unit`);
+  }
+  assert.equal(hz.coarseInk(), 0);
+  hz.dispose();
+});
+
 test('Jets display and ink shaders preserve uDyeOnly guard, dark-edge relief on black ground, and bounded Catmull-Rom crispness', () => {
   assert.equal(fluidDarkMode(true, true), 2);
   assert.equal(fluidDarkMode(true, false), 1);
