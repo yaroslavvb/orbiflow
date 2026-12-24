@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createGenOmit, filterMarksForOmit } from '../src/gen-omit.js';
+import { createGenOmit, everyMirror, filterMarksForOmit } from '../src/gen-omit.js';
+import { flatMarksOf } from '../src/flat-marks.js';
 import { makeModel, featuresOf } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
@@ -246,4 +247,27 @@ test('All precoded cards with fluid domains: every turn/roto/mirror generator pr
     }
   }
   assert.ok(checked > 50, `checked ${checked} generators across cards`);
+});
+
+test('every mirror left out: no mirror is drawn, and all else is as it was', () => {
+  // (the Pattern at the end of Unfold, under the edges of the tiles, which are its mirrors in the figure's red: torus-print.js, omits)
+  for (const sig of ['*642', '*237', '*2223', '3*2', '*632', '4*2', '22*', '*x', '*532', '3*2', '*22i', 'i*', '532', 'xx']) {
+    const { sc } = sceneFor(sig), cut = { cones: sc.cones, lines: sc.lines, segs: sc.segs, glides: sc.glides, mirrors: sc.mirrors }, left = filterMarksForOmit(everyMirror, null, cut);
+    const mirrors = (o) => [(o.lines || []).filter((l) => l.mirror).length, (o.segs || []).length, (o.mirrors || []).length];
+    if (/\*/.test(sig)) assert.ok(mirrors(cut).some((n) => n > 0), `${sig} has mirrors: ${mirrors(cut)}`);
+    assert.deepEqual(mirrors(left), [0, 0, 0], sig);
+    assert.equal(left.cones, cut.cones, `${sig}: its points`);
+    assert.equal(left.glides ?? undefined, cut.glides, `${sig}: its glides`);
+    if (cut.lines) assert.deepEqual(left.lines, cut.lines.filter((l) => !l.mirror), `${sig}: its other lines`);
+  }
+  // A line that is chosen stays in sight, as under every other thing left out.
+  const { sc } = sceneFor('*632'), one = sc.lines.find((l) => l.mirror), kept = filterMarksForOmit(everyMirror, null, { ...sc, selK: new Set([one.c]) }).lines.filter((l) => l.mirror);
+  assert.ok(kept.length && kept.every((l) => l.c === one.c));
+  // And so in a flat group's marks that are told once for the whole plane.
+  for (const sig of ['*632', '*442', '4*2', '2*22', '*x', '**']) {
+    const m = makeModel(sig), d = baseFluidDomain(m), all = flatMarksOf(m, d), less = flatMarksOf(m, d, { omit: everyMirror });
+    assert.ok(all.lines.some((l) => l.kind === 'mirror'), sig);
+    assert.deepEqual(less.lines, all.lines.filter((l) => l.kind !== 'mirror'), sig);
+    assert.deepEqual(less.points, all.points, sig);
+  }
 });

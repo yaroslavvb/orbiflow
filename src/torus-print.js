@@ -20,7 +20,7 @@ import { coatGround, coatPixels } from './plan-surface.js';
 import { density, nowMs, screenDensity, setCoatDensity } from './browser.js';
 import { begunLate } from './rhythm.js';
 import { createCanvasBytes } from './canvas-bytes.js';
-import { engineDraws, isFlow, takesTc } from './print-kinds.js';
+import { engineDraws, isFlow, takesTc, usesScrollLayout } from './print-kinds.js';
 import { tcApplies } from './tc-kernel.js';
 import { tcSigOf } from './fluid-domain.js';
 import { skinParts, skinPrint } from './skin-print.js';
@@ -34,6 +34,7 @@ import { createFineCoat } from './fine-coat.js';
 import { turnsInk } from './pebbles.js';
 import { torusSheet } from './torus-unfold.js';
 import { weaveKeeps } from './weave-copies.js';
+import { everyMirror } from './gen-omit.js';
 
 // True when all hexagons of the oo/ooo fundamental domain sit inside 92% of the equidistant disc radius,
 // so switching the offscreen texture to `equi` gives uniform texel density on all handles without clipping
@@ -136,8 +137,8 @@ const ownPlane = (id) => (id === PAINTED.E ? { disc: true, plane: true, lens: 1 
 
 /** The stage off the screen is so wide, CSS px, where no pane says another width (page.css, .slot-small); a disc has so much of it for its radius; and the pen goes over to the Pattern's own in so many steps. */
 const PLAIN = 580, RADIUS = 0.47, PENS = 12;
-/** Does the Pattern lay a light on its globe with this print? (Not on what runs, nor on the clocks.) */
-const onGlobe = (kind) => !isFlow(kind) && kind !== 'clocks';
+/** Does the Pattern lay a light on its globe with this print? (Not on what runs, nor on what it lays copy by copy.) */
+const onGlobe = (kind) => !isFlow(kind) && !usesScrollLayout(kind);
 
 /** A canvas of the stage that an engine draws in WebGL: the Jets', the Ripples', the strands'. */
 const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => layer.classList.contains(c));
@@ -147,7 +148,7 @@ const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => la
 // No style/label overlays, extra solver step or page screenshot, and no pixel read back but in WebKit (canvas-bytes.js).
 // fluidAlone: does the fluid have the Pattern to itself, with nothing drawn above it?
 // isAwaited: is what stands on the stage still the print of before (fluid-loop.js, arrive)?   inks: the settings of the print that change its look, in a word
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, busy = () => false, ownChart = () => '', marked = () => false, drawApart = null, inks = () => '' }) {
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, drawApart = null, inks = () => '' }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, shown = null, journey = null, zoom = 1, off = MIDDLE, rule = null, drawnAt = 0, seenFrom = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
@@ -448,6 +449,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (Plain, the page's own figure is drawn bare, and no sheet is made of it until it opens; one that is cut has its own mesh from the first)
     // (the Pattern itself is in sight then, with the screen's own pixels)
     if (mode === 'tiled') { edgesOver(true); fill(true); return; }
+    if (omits()) onLines();
     lined = false;
     const model = page.view.m, on = mode && printedShape(model), id = isBare(mode) && isPainted(on) && !journey && !figureOf(model) ? '' : on, painted = mode === 'paint', printKind = page.print.kind;
     const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedNow(model) : null;
@@ -476,8 +478,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // And where the Pattern has the marks of the group (`marked`: its mirrors, a dot at each point), which no print on a figure has, the last picture goes from under the edges in the same
   // way: they were all there at a stroke, and the whole of a Quotient of mirrors changed its colour. told: what the stage was last told to show.
   // The Pattern has the hand there (page-print.js, lend), and where it is slid, or brought nearer, its edges go with it (follow).
-  let lined = false, going = 0, told = null, met = false;
-  function edgesOver(anew = false, softly = anew && marked()) {
+  // (edged: the sheet whose edges stand there. Where those of all its copies do, and mirrors are among them, the Pattern draws none of its own under them: omits)
+  let lined = false, going = 0, told = null, met = false, edged = null;
+  const MIRRORS = { key: everyMirror.key, omit: everyMirror, fromMat: null }, omits = () => (lined && edged?.edges?.mirrors > 0 && !edged.runsOut ? MIRRORS : null);
+  function edgesOver(anew, softly) {
+    const had = omits();
+    layEdges(anew, softly);
+    if (omits() !== had) onLines();
+  }
+  function layEdges(anew = false, softly = anew && marked()) {
     const model = page.view.m, { view } = model.st, end = endOf();
     if (!anew && view === seen && end.meets === met && end.zoom === zoom && end.off.every((v, i) => v === off[i])) return;
     ({ zoom, off, meets: met } = end);
@@ -487,7 +496,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       return;
     }
     if (softly && told?.tile === 1 && told.shape?.edges) {
-      lined = true; seen = view;
+      lined = true; seen = view; edged = told.shape;
       stage.setTorusUnfold?.({ ...told, lines: true, goes: true });
       going = setTimeout(edgesOver, GOES, true, false);
       return;
@@ -498,7 +507,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     shape = opens || id === 'cylinder' ? printedNow(model) : id === 'torus' ? torusSheet(model, torusCell(model, page.print.kind)) : null; seen = shapeView = view; shapeRoot = model.st.root;
     // (∗∗ and o roll out as they are, and have their edges with them: mirror-cylinder.js, torus-unfold.js)
     const open = shape && (opens ? opening() : shape);
-    lined = !!open;
+    lined = !!open; edged = open;
     stage.setTorusUnfold?.(open ? { t: 0, tile: 1, zoom, off, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, shape: open, lines: true } : null);
   }
   /** The stage with nothing on it. */
@@ -682,6 +691,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     get tiled() { return journey?.tile === 1; },
     /** Has the stage lines to show over the Pattern? And they go with it, where it is moved or brought nearer under them. */
     get lined() { return lined; },
+    /** What the Pattern leaves out of its marks for them (gen-omit.js), or null: its mirrors. Where the tile itself runs out to the rim the stage has only the first few tiles' edges, and the Pattern keeps its own. */
+    get omits() { return omits(); },
     /** Does its last picture stand over a Pattern in another chart, and go? */
     get goes() { return !!going && !lined; },
     follow() { if (page.print.torusMode === 'tiled') { if (lined || !going) edgesOver(); } else if (plain() && journey) { ({ zoom, off } = endOf()); standShape(); } },
