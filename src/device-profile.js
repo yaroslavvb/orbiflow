@@ -121,7 +121,7 @@
 // src/domain-gl.js, the zipper's renderer), and the renderer's name belongs to a GL context: on a machine with two
 // graphics cards the fluid's context ("high-performance") and the Surface's may name different ones. Which browser
 // this is (WebKit or not, Android or not), is another question, asked in src/rhythm.js, src/vsync.js,
-// src/page-meter.js and src/vendor/motion.
+// src/page-meter.js, src/clocks-view.js and src/vendor/motion.
 
 const APPLE_M_RE = /Apple M\d/i;
 const APPLE_GPU_RE = /^Apple GPU$/i;

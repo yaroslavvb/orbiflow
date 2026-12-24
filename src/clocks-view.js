@@ -519,9 +519,12 @@ export function createClocksView(deps) {
     /** What one press can ask of this view on the surface that is up, made before it (page-copies.js). `laid`: its print is up, and the press can be a change of chart. */
     prepareAhead(laid) {
       const disc = deps.getDisc();
-      if (disc.kind === 'S') { shutter.prepare(meshOf(disc.canvas)); return; }   // (the canvas here has no size before its first picture)
-      clockMesh(disc.getChainGL?.()?.peekGL?.(), redrawn);
-      if (disc.kind === 'H') fold.prepare(disc);
+      if (disc.kind !== 'S') clockMesh(disc.getChainGL?.()?.peekGL?.(), redrawn);
+      // (each of the three below has a WebGL context of its own. Chrome on Android keeps eight, and for a ninth it takes away the one drawn
+      // with longest ago: that was the Jets', dead until a reload. There each is opened by the first picture that asks for it)
+      if (/Android/i.test(globalThis.navigator?.userAgent)) return;
+      if (disc.kind === 'S') shutter.prepare(meshOf(disc.canvas));             // (the canvas here has no size before its first picture)
+      else if (disc.kind === 'H') fold.prepare(disc);
       else if (disc.euclidSubtype !== 'frieze' && (laid || disc.euclidChart !== 'plane')) ball.prepare();
     },
     /** What the pane is about to draw (its scene): whether it has left the mirrors' lines to this view. */

@@ -201,6 +201,20 @@ for (const [sig, chart] of [...CHARTS.map((c) => ['222x', c]), ['*442', 'plane']
   });
 }
 
+// Chrome on Android keeps eight WebGL contexts, and for a ninth takes away the one drawn with longest ago. The painters of the Clocks have
+// one each: made a press ahead, on one geometry after another, they had cost the Jets theirs, and those stood dead until a reload (24 Dec 2026).
+for (const [sig, chart] of [['222x', 'disc'], ['*442', 'plane'], ['532', 'globe']]) {
+  test(`Clocks ${sig}: what one press can ask of them is made before it, and on Android nothing with a context of its own`, async t => {
+    const { gl, view } = await setup(t, sig, chart, 'pixel-9', null, true), opened = t.mock.method(document, 'createElement');
+    t.after(() => { delete navigator.userAgent; });
+    const ahead = async (browser) => { Object.defineProperty(navigator, 'userAgent', { value: browser, configurable: true }); view.prepareAhead(true); await shaderCompile.whenIdle(); return opened.mock.callCount(); };
+    view.setOn(false);
+    assert.equal(await ahead('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile'), 0);
+    if (sig !== '532') assert.ok(clockMesh(gl), 'the pane\'s own is there');
+    assert.equal(await ahead('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/143.0.0.0'), 1);
+  });
+}
+
 test('Clocks cancels idle work for an overlay, new gesture, resize or print change', async t => {
   const { gl, disc, prepareMeshTarget, sync, view, run } = await setup(t, '*442', 'plane');
   for (const opts of [{ marks: true }, { preview: {} }, { names: ['x'] }, { over: true }, { rest: false },

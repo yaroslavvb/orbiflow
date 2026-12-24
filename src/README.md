@@ -119,7 +119,8 @@ The largest engine, some hundred and forty files, from the page down to the card
 - **A chart**: its number in `chart-ids.js`, its name and its projection in the chart file of its geometry, what is
   asked of it by name in `chart-kinds.js`; `views-note.js` has its words.
 - **A painter with programs of its own**: `programs-ahead.js` makes them. A picture asks for them, and is drawn without them
-  until they are there; what one press can bring is begun before it (`prepareAhead`, in `page-copies.js` and `disc.js`).
+  until they are there; what one press can bring is begun before it (`prepareAhead`, in `page-copies.js` and `disc.js`), and
+  on Android never one that opens a WebGL context of its own: Chrome keeps eight there.
 - **A piece of state**: one line in `page-state.js`, in the record it belongs to. A write to a name that is not there
   throws.
 - **A question about the state** that two files ask: `page-ask.js`.

@@ -136,7 +136,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // thing at a time, and none while anything moves, by itself or by a hand: the card is held by every program it has not met,
   // 20 to 200 ms, and with it each picture of the page. Under Play the press itself has them made. Not what is two presses
   // away, and nothing while the Surface is in front: the painters of the copies have a WebGL2 context each, and a phone has
-  // little room.
+  // little room (on Android these are not opened ahead at all: clocks-view.js, prepareAhead).
   const STILL_MS = 1000;
   const up = { kind: '', chart: '', print: '' };
   let aheadTimer = 0, due = [];
