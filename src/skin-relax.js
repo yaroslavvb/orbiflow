@@ -3,7 +3,7 @@
 // A painted figure is a sheet, cut along its seams, and every point of it has a place in the pattern (skin-sheet.js). Laid patch by patch
 // (skin-map.js, skin-crown.js) the places are right where the sheet is sewn, and the print has a bend at every line where one patch ends
 // and the next begins. Here each point goes, over and over, to the middle of its neighbours in the pattern, and the bends are drawn out over the figure.
-// Across a seam a neighbour is seen through the motion of the pattern that the seam is sewn by, so the seam stays shut to the last bit
+// Across a seam a neighbour is seen through the motion of the pattern that the seam is sewn by, so the seam stays shut
 // and is no line of the print. A cone point stays where it is, and so does a mirror's corner; a point of a mirror slides along it; and
 // the last row of what runs on for ever stays, and holds the print there.
 //
@@ -14,6 +14,9 @@
 // as it is, whatever its triangles, so the print has no bend where the one goes over into the other. And with weights that are all more than nothing
 // no triangle is turned over at rest, on a hyperbolic surface: each point is inside the ring of its neighbours, so round each point the angles make a
 // full turn or more, and all of them together are, by Gauss and Bonnet, no more than that.
+//
+// A long slider lays the far side of a surface so far out in the pattern that a motion of the whole of it has no digits left to tell how two points there lie to each other: seams would open and
+// triangles turn over by rounding alone. So no motion of the whole is told here. The sheet is taken in patches, and every place, every seam and every mirror is told from a point near it.
 //
 //   createRelaxer({ pos, tri, sewn, mirrors, still, one })  -> { settle(places), relax(places, bent, rounds), weld(pos), drawn(), normals(), many }
 //       sewn     [{ a, b, turn }]   the points a[k] and b[k] of the sheet are one point of the surface. One motion of the pattern carries every place of b
@@ -28,7 +31,7 @@
 //       drawn()                     the sheet's triangles without those that have no size, two of their corners being one point
 //       normals()                   the sheet's normals, lit as one over every seam, also where the sheet comes back to it with its other side
 
-import { I3, apply, inv, mcross, mdot, mul } from './hyp.js';
+import { I3, apply, inv, mul } from './hyp.js';
 
 /** No neighbour weighs less than this part of its mean value weight. */
 const LEAST = 0.05;
@@ -38,68 +41,78 @@ const PAST = 1.97, LAST = 1.3, WARM = 8, COOL = 20;
 const PART = 0.7;
 /** The rounds that a sheet settles in, and those of a slider's step, where the way is known. */
 const ROUNDS = 180, STEP = 45;
-/** Then as many again, up to so many times, for as long as more than this share of the print is turned over: less of it is no larger than a dot on the screen. */
-const MORE = 6, SPECK = 1e-6;
+/** Then twice as many, and twice that, up to so many times, for as long as more than this share of the print is turned over and it gets less: a millionth of the print is no larger than a dot on the screen. */
+const MORE = 3, SPECK = 1e-6;
 /** The cosh of a step that is long: such a one goes to the middle and not past it. */
 const FAR = 1.02;
-/** A motion is read off places no farther out than this, where they still have all their digits. */
-const NEAR = 40;
+/** The cosh of how far a point is at the most from the one that its place is told from, and of how far two points are apart that tell which way a seam goes on. */
+const WIDE = 1.8, APART = 1.005;
 
-const frameAt = (p, q) => {
-  const d = mdot(p, q), t = [q[0] + d * p[0], q[1] + d * p[1], q[2] + d * p[2]], l = Math.sqrt(Math.max(1e-300, mdot(t, t))), e = [t[0] / l, t[1] / l, t[2] / l], n = mcross(p, e);
-  return [e[0], n[0], p[0], e[1], n[1], p[1], e[2], n[2], p[2]];
-};
-/** The motion that carries p to r and the way from p to q to the way from r to s; turn −1: as a mirror image. */
-export const motionBy = (p, q, r, s, turn = 1) => mul(turn > 0 ? frameAt(r, s) : mul(frameAt(r, s), [1, 0, 0, 0, -1, 0, 0, 0, 1]), inv(frameAt(p, q)));
-
-/** Two of the points, far apart and not too far out: the indices into the list. */
-function farTwo(at, list) {
-  const all = list.map((_, i) => i), out = list.map((i) => at(i)[2]), limit = Math.max(NEAR, 4 * out.reduce((x, y) => Math.min(x, y), Infinity)), some = all.filter((i) => out[i] < limit), pick = some.length > 1 ? some : all;
-  let a = pick[0], b = pick[0];
-  for (let round = 0; round < 2; round++) {
-    const o = at(list[a]); let most = -1;
-    for (const i of pick) { const d = -mdot(o, at(list[i])); if (d > most) { most = d; b = i; } }
-    [a, b] = [b, a];
-  }
-  return [a, b];
+/**
+ * The frame at a place has its first axis straight outward from the middle of the picture and its second to the left of that; its third is the place. This is the frame at the place b of P as the one
+ * at the place a sees it: a motion, nine numbers by rows, put into D, and its last column is where b lies as a sees it. (a and b count numbers, not places.) Far out a place has its sixteen digits,
+ * but a product of two places loses as many of them as both have before the point: at the end of a long slider that is all of them. So this is told by how much farther out the one is than the other,
+ * and by the angle between them, and nothing is lost.
+ */
+function between(P, a, b, D) {
+  const x = P[a], y = P[a + 1], z = P[a + 2], p = P[b], q = P[b + 1], w = P[b + 2], r = Math.hypot(x, y), l = Math.hypot(p, q);
+  const u = r > 0 ? x / r : 1, v = r > 0 ? y / r : 0, e = l > 0 ? p / l : 1, f = l > 0 ? q / l : 0, s = u * f - v * e, c = u * e + v * f, k = c > 0 ? (s * s) / (1 + c) : 1 - c;
+  // (A and B: e to the way out from the middle. ch and sh: of how much farther the one is)
+  const A = z + r, B = w + l, ch = 1 + ((B - A) * (B - A)) / (2 * A * B), sh = ((B - A) * (B + A)) / (2 * A * B);
+  D[0] = ch - z * w * k; D[1] = -z * s; D[2] = sh - z * l * k;
+  D[3] = w * s; D[4] = c; D[5] = l * s;
+  D[6] = sh + r * w * k; D[7] = r * s; D[8] = ch + r * l * k;
 }
+const D = new Float64Array(9);
+/** The frame at the point j as the one at the point i sees it, and the way from i to j there: a cosine and a sine. */
+const seen = (P, i, j) => { between(P, 3 * i, 3 * j, D); return [...D]; };
+const wayTo = (P, i, j) => { between(P, 3 * i, 3 * j, D); const l = Math.hypot(D[2], D[5]); return l > 0 ? [D[2] / l, D[5] / l] : [1, 0]; };
 
 export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], one = [] }) {
   const n = pos.length / 3;
   // ---- the points of the surface: each with the sheet's points that are it, and the seams crossed from the first of them to every other (its word)
-  const near = new Map(), cls = new Int32Array(n).fill(-1), word = new Int32Array(n), first = [], loops = [], words = [{ from: -1, seam: -1, back: false }], made = new Map();
-  const join = (i, j, seam) => { for (const [p, q, back] of [[i, j, false], [j, i, true]]) { if (!near.has(p)) near.set(p, []); near.get(p).push([q, seam, back]); } };
-  sewn.forEach(({ a, b }, k) => a.forEach((i, x) => join(i, b[x], k)));
-  for (const [i, j] of one) join(i, j, -1);
+  const near = new Map(), cls = new Int32Array(n).fill(-1), word = new Int32Array(n), first = [], led = [], loops = [], words = [{ from: -1, seam: -1, back: false }], made = new Map();
+  // (a link leads from a point to one that is the same: over which seam, from its side b or a, and at which point along it; −1: they are in one place already)
+  const join = (i, j, seam, x) => { for (const [from, point, back] of [[i, j, false], [j, i, true]]) { if (!near.has(from)) near.set(from, []); near.get(from).push({ from, point, seam, back, x }); } };
+  sewn.forEach(({ a, b }, k) => a.forEach((i, x) => join(i, b[x], k, x)));
+  for (const [i, j] of one) join(i, j, -1, 0);
   const wordOn = (w, seam, back) => { const key = w + '/' + seam + (back ? '-' : '+'); if (!made.has(key)) { made.set(key, words.length); words.push({ from: w, seam, back }); } return made.get(key); };
   for (let r = 0; r < n; r++) {
     if (cls[r] >= 0) continue;
     const c = first.length, walk = [r];
     first.push(r); cls[r] = c;
-    if (near.has(r)) for (let i; (i = walk.pop()) !== undefined;) for (const [j, seam, back] of near.get(i) || []) {
-      const w = seam < 0 ? word[i] : wordOn(word[i], seam, back);
-      if (cls[j] < 0) { cls[j] = c; word[j] = w; walk.push(j); } else if (w !== word[j]) loops.push([c, w, word[j]]);
+    if (near.has(r)) for (let i; (i = walk.pop()) !== undefined;) for (const link of near.get(i)) {
+      const { point: j, seam, back } = link, w = seam < 0 ? word[i] : wordOn(word[i], seam, back);
+      if (cls[j] < 0) { cls[j] = c; word[j] = w; walk.push(j); led.push(link); } else if (w !== word[j]) loops.push(link);
     }
   }
   const many = first.length;
-  // ---- the neighbours of each: which, through which motion it is seen (from its own first point's frame into this one's; 0: the same), and how much it weighs
-  const pairs = [null], pairAt = new Map(), pairOf = (w, v) => { if (w === v) return 0; const key = w * 4096 + v; if (!pairAt.has(key)) { pairAt.set(key, pairs.length); pairs.push([w, v]); } return pairAt.get(key); };
+  // ---- the neighbours of each: which, over which seams (0: none), the two points of the sheet that they are neighbours at, and how much each weighs
+  const ways = new Map();
+  function wayOf(w, v) {
+    if (w === v) return 0;
+    // (the seams that both words end with are there and back again: nothing)
+    for (let a = words[w], b = words[v]; a.from >= 0 && b.from >= 0 && a.seam === b.seam && a.back === b.back; a = words[w], b = words[v]) { w = a.from; v = b.from; }
+    const key = w * 4096 + v;
+    if (!ways.has(key)) ways.set(key, ways.size + 1);
+    return ways.get(key);
+  }
   const room = new Int32Array(many + 1);
   for (let t = 0; t < tri.length; t++) room[cls[tri[t]] + 1] += 4;
   for (let c = 0; c < many; c++) room[c + 1] += room[c];
-  const end = room.slice(0, many), to = new Int32Array(room[many]), over = new Int32Array(room[many]), weight = new Float64Array(room[many]), mean = new Float64Array(room[many]);
+  const end = room.slice(0, many), to = new Int32Array(room[many]), over = new Int32Array(room[many]), here = new Int32Array(room[many]), there = new Int32Array(room[many]), weight = new Float64Array(room[many]), mean = new Float64Array(room[many]);
   /** The neighbour j weighs so much more for i: by an angle that sees the edge, and by one beside it at i. */
   const weigh = (i, j, w, v) => {
-    const c = cls[i], d = cls[j], m = pairOf(word[i], word[j]);
+    const c = cls[i], d = cls[j], m = wayOf(word[i], word[j]);
     let e = room[c];
     while (e < end[c] && !(to[e] === d && over[e] === m)) e++;
-    if (e === end[c]) { to[e] = d; over[e] = m; end[c]++; }
+    if (e === end[c]) { to[e] = d; over[e] = m; here[e] = i; there[e] = j; end[c]++; }
     weight[e] += w; mean[e] += v;
   };
   for (let t = 0; t < tri.length; t += 3) {
     const v = [tri[t], tri[t + 1], tri[t + 2]];
-    // (a triangle with two corners in one place is none)
-    if (v.some((i, k) => { const j = v[(k + 1) % 3]; return cls[i] === cls[j] && word[i] === word[j]; })) continue;
+    // (a triangle with two corners in one place is none, over whichever seams the two are one: no point is a neighbour of its own)
+    if (v.some((i, k) => cls[i] === cls[v[(k + 1) % 3]])) continue;
     const way = [0, 1, 2].map((k) => { const i = 3 * v[k], j = 3 * v[(k + 1) % 3]; return [pos[j] - pos[i], pos[j + 1] - pos[i + 1], pos[j + 2] - pos[i + 2]]; }), long = way.map((w) => Math.hypot(...w));
     // (one whose corners stand in one line is taken as a very low one: then the corner between the two others is held there)
     const [[a, b, c], [d, e, f]] = way, area = Math.max(Math.hypot(b * f - c * e, c * d - a * f, a * e - b * d), 1e-5 * Math.max(...long) ** 2, 1e-18);
@@ -127,37 +140,79 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
   const last = new Uint8Array(many);
   for (const i of still) last[cls[i]] = 1;
 
-  let stay = null;
-  /** Everything that a state of the surface settles: its seams' motions, its mirrors' lines, and what stays. */
-  function held(places) {
-    const at = (i) => [places[3 * i], places[3 * i + 1], places[3 * i + 2]];
-    const seams = sewn.map(({ a, b, turn }) => { const [x, y] = farTwo(at, a); return motionBy(at(b[x]), at(b[y]), at(a[x]), at(a[y]), turn); }), back = seams.map(inv);
-    const M = []; for (const w of words) M.push(w.from < 0 ? I3 : mul(M[w.from], w.back ? back[w.seam] : seams[w.seam]));
-    const N = new Float64Array(9 * pairs.length); pairs.forEach((p, k) => { if (p) N.set(mul(M[p[0]], inv(M[p[1]])), 9 * k); });
-    // (a cone point and a corner stay: going round one once is a motion of the pattern and not nothing. Told once: no Length and no Twist changes it)
-    if (!stay) {
-      stay = last.slice();
-      for (const [c, w, v] of loops) { const A = M[w], B = M[v]; let d = 0, s = 1; for (let k = 0; k < 9; k++) { d = Math.max(d, Math.abs(A[k] - B[k])); s = Math.max(s, Math.abs(A[k])); } if (d > 1e-5 * s) stay[c] = 1; }
+  /** The point of a seam or of a mirror that tells which way it goes on from its point x: the nearest one along it that stands well apart. (What is held at a last row is laid only nearly in its place, and is not asked while another is there.) */
+  function onward(P, list, x) {
+    let best = x, most = 1 + 1e-12;
+    for (const any of [false, true]) {
+      for (let k = 1; k < list.length; k++) for (const y of [x + k, x - k]) {
+        if (!(y >= 0 && y < list.length) || (last[cls[list[y]]] && !any)) continue;
+        between(P, 3 * list[x], 3 * list[y], D);
+        if (D[8] > most) { most = D[8]; best = y; }
+        if (D[8] > APART) return best;
+      }
+      if (best !== x) return best;
     }
-    const line = new Float64Array(3 * many), stays = Uint8Array.from(stay), on = new Uint8Array(many);
-    for (const list of mirrors) {
-      const [x, y] = farTwo(at, list), v = mcross(at(list[x]), at(list[y])), l = Math.sqrt(Math.max(1e-300, mdot(v, v))), u = [v[0] / l, v[1] / l, v[2] / l];
-      for (const i of list) {
-        const c = cls[i], w = word[i] ? apply(M[word[i]], u) : u;
-        if (!on[c]) { on[c] = 1; line.set(w, 3 * c); } else if (Math.abs(Math.abs(w[0] * line[3 * c] + w[1] * line[3 * c + 1] - w[2] * line[3 * c + 2]) - 1) > 1e-6) stays[c] = 1;
+    return best;
+  }
+
+  let stay = null, corner = null;
+  /**
+   * Everything that a state of the surface settles. P: the laid places. A point's place is told in the frame at a laid one near it, the hub of its patch: so every number here is small, however far out the sheet lies.
+   * Within a patch neighbours have one frame, and the few that lie over a seam or in the next patch are each seen through a motion of its own.
+   */
+  function held(P) {
+    // (how the frame at a sheet's point lies to that at the first one of its class: they are one point of the surface, so it is a turn, told by the way that the seam goes on from the two, or a mirror image)
+    const turns = new Map(), turnAt = (i) => turns.get(i) || I3;
+    const turnOver = ({ from, point, seam, back, x }) => {
+      if (seam < 0) return mul(turnAt(from), seen(P, from, point));
+      const { a, b, turn } = sewn[seam], y = onward(P, a, x), [c, s] = wayTo(P, from, (back ? b : a)[y]), [e, f] = wayTo(P, point, (back ? a : b)[y]);
+      return mul(turnAt(from), turn > 0 ? [c * e + s * f, c * f - s * e, 0, s * e - c * f, c * e + s * f, 0, 0, 0, 1] : [c * e - s * f, s * e + c * f, 0, s * e + c * f, s * f - c * e, 0, 0, 0, 1]);
+    };
+    for (const link of led) turns.set(link.point, turnOver(link));
+    // (a cone point stays: going round it once is a motion of the pattern and not nothing. Told once: no Length and no Twist changes it)
+    if (!stay) { stay = last.slice(); for (const link of loops) { const A = turnOver(link), B = turnAt(link.point); if (A.some((v, k) => Math.abs(v - B[k]) > 1e-5)) stay[cls[link.point]] = 1; } }
+
+    const hub = new Int32Array(many).fill(-1);
+    for (let c = 0; c < many; c++) {
+      if (hub[c] >= 0) continue;
+      const h = first[c], walk = [c];
+      hub[c] = h;
+      for (let b; (b = walk.pop()) !== undefined;) for (let e = room[b]; e < end[b]; e++) {
+        const d = to[e];
+        if (over[e] || hub[d] >= 0) continue;
+        between(P, 3 * h, 3 * first[d], D);
+        if (D[8] < WIDE) { hub[d] = h; walk.push(d); }
       }
     }
-    return { M, N, line, stays, on };
+    // (the frame at a sheet's point as its hub sees it, on the side of the seams that the first one of its class is on)
+    const frames = new Map(), frameOf = (i) => { let M = frames.get(i); if (!M) { const c = cls[i]; frames.set(i, (M = mul(seen(P, hub[c], first[c]), turnAt(i)))); } return M; };
+    const N = new Array(9).fill(0), by = new Int32Array(to.length), patches = new Map(), add = (M) => { N.push(...M); return N.length / 9 - 1; };
+    for (let c = 0; c < many; c++) for (let e = room[c]; e < end[c]; e++) {
+      const g = hub[c], h = hub[to[e]];
+      if (over[e]) by[e] = add(mul(mul(frameOf(here[e]), seen(P, here[e], there[e])), inv(frameOf(there[e]))));
+      else if (g !== h) { const key = g * n + h; if (!patches.has(key)) patches.set(key, add(seen(P, g, h))); by[e] = patches.get(key); }
+    }
+
+    // (the line of a mirror, as each of its points has it)
+    const line = new Float64Array(3 * many), on = new Uint8Array(many), met = corner || new Uint8Array(many);
+    for (const list of mirrors) list.forEach((i, x) => {
+      const c = cls[i], [e, f] = wayTo(P, i, list[onward(P, list, x)]), [u, v, w] = apply(frameOf(i), [-f, e, 0]);
+      // (a point on two mirrors is a corner, and stays. Told once as well)
+      if (!corner && on[c] && Math.abs(Math.abs(u * line[3 * c] + v * line[3 * c + 1] - w * line[3 * c + 2]) - 1) > 1e-6) met[c] = 1;
+      if (!on[c] || first[c] === i) { on[c] = 1; line.set([u, v, w], 3 * c); }
+    });
+    corner = met;
+    return { P, hub, frameOf, N: Float64Array.from(N), by, line, on, stays: stay.map((v, c) => v || corner[c]) };
   }
   /** The rounds: each point in turn to the middle of its neighbours, and past it. X: the places of the first points, and is changed. */
-  function go(X, { N, line, stays, on }, rounds) {
+  function go(X, { N, by, line, stays, on }, rounds) {
     for (let s = 0; s < rounds; s++) {
       const warm = (PAST - 1) * Math.min(1, s / WARM), cool = Math.min(1, (rounds - s) / COOL), past = LAST + (1 + warm - LAST) * cool, less = 1 + PART * warm * cool;
       for (let c = 0; c < many; c++) {
         if (stays[c]) continue;
         let x = 0, y = 0, z = 0;
         for (let e = room[c], last = end[c]; e < last; e++) {
-          const j = 3 * to[e], w = weight[e], p = X[j], q = X[j + 1], r = X[j + 2], m = 9 * over[e];
+          const j = 3 * to[e], w = weight[e], p = X[j], q = X[j + 1], r = X[j + 2], m = 9 * by[e];
           if (!m) { x += w * p; y += w * q; z += w * r; } else { x += w * (N[m] * p + N[m + 1] * q + N[m + 2] * r); y += w * (N[m + 3] * p + N[m + 4] * q + N[m + 5] * r); z += w * (N[m + 6] * p + N[m + 7] * q + N[m + 8] * r); }
         }
         const j = 3 * c, a = X[j], b = X[j + 1], d = X[j + 2];
@@ -174,13 +229,21 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
       }
     }
   }
-  const start = (places) => { const X = new Float64Array(3 * many); for (let c = 0; c < many; c++) { const i = 3 * first[c]; X[3 * c] = places[i]; X[3 * c + 1] = places[i + 1]; X[3 * c + 2] = places[i + 2]; } return X; };
-  /** The places of all the sheet's points, from those of the first ones. */
-  function spread(X, { M }) {
-    const out = new Float64Array(3 * n), home = M.map((m, w) => (w ? inv(m) : null));
+  /** The places that the first points of all classes are laid at, each as its hub sees it. */
+  function start({ P, hub }) {
+    const X = new Float64Array(3 * many);
+    for (let c = 0; c < many; c++) { between(P, 3 * hub[c], 3 * first[c], D); X[3 * c] = D[2]; X[3 * c + 1] = D[5]; X[3 * c + 2] = D[8]; }
+    return X;
+  }
+  /** The places of all the sheet's points in the pattern, from those of the first ones. */
+  function spread(X, { P, hub, frameOf }) {
+    const out = new Float64Array(3 * n);
     for (let i = 0; i < n; i++) {
-      const c = 3 * cls[i], x = X[c], y = X[c + 1], z = X[c + 2], m = home[word[i]];
-      if (!m) { out[3 * i] = x; out[3 * i + 1] = y; out[3 * i + 2] = z; } else { const p = m[0] * x + m[1] * y + m[2] * z, q = m[3] * x + m[4] * y + m[5] * z; out[3 * i] = p; out[3 * i + 1] = q; out[3 * i + 2] = Math.hypot(1, p, q); }
+      const c = cls[i], own = first[c] === i, j = 3 * (own ? hub[c] : i), x = P[j], y = P[j + 1], z = P[j + 2], r = Math.hypot(x, y), u = r > 0 ? x / r : 1, v = r > 0 ? y / r : 0;
+      let p = X[3 * c], q = X[3 * c + 1], h = X[3 * c + 2];
+      if (!own) [p, q, h] = apply(inv(frameOf(i)), [p, q, h]);
+      const a = z * u * p - v * q + x * h, b = z * v * p + u * q + y * h;
+      out[3 * i] = a; out[3 * i + 1] = b; out[3 * i + 2] = Math.hypot(1, a, b);
     }
     return out;
   }
@@ -189,7 +252,10 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
     let up = 0, down = 0;
     for (let t = 0; t < tri.length; t += 3) {
       if (last[cls[tri[t]]] || last[cls[tri[t + 1]]] || last[cls[tri[t + 2]]]) continue;
-      const a = 3 * tri[t], b = 3 * tri[t + 1], c = 3 * tri[t + 2], d = P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]);
+      between(P, 3 * tri[t], 3 * tri[t + 1], D);
+      const x = D[2], y = D[5];
+      between(P, 3 * tri[t], 3 * tri[t + 2], D);
+      const d = x * D[5] - y * D[2];
       if (d > 0) up += d; else down -= d;
     }
     return Math.min(up, down) / (up + down);
@@ -197,14 +263,12 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
   /** At rest: the places after so many rounds, and after as many more as it takes until nothing of the print is turned over that one could see. */
   function rested(X, state, rounds) {
     go(X, state, rounds);
-    let P = spread(X, state);
-    for (let k = 0; k < MORE && turned(P) > SPECK; k++) { go(X, state, STEP); P = spread(X, state); }
+    let P = spread(X, state), now = turned(P);
+    for (let k = 1, was = Infinity; k <= MORE && now > SPECK && now < was; k++) { was = now; go(X, state, STEP << k); P = spread(X, state); now = turned(P); }
     return P;
   }
-  const frameOf = (places, c) => { const i = 3 * first[c], j = 3 * beside[c]; return frameAt([places[i], places[i + 1], places[i + 2]], [places[j], places[j + 1], places[j + 2]]); };
-
   function settle(places) {
-    const state = held(places), X = start(places), bent = new Float64Array(3 * many), far = new Float64Array(many);
+    const state = held(places), X = start(state), bent = new Float64Array(3 * many), far = new Float64Array(many);
     rested(X, state, ROUNDS);
     for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) for (const q of [1, 2]) {
       const i = tri[t + k], j = tri[t + ((k + q) % 3)], c = cls[i];
@@ -212,15 +276,22 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
       const d = places[3 * i + 2] * places[3 * j + 2] - places[3 * i] * places[3 * j] - places[3 * i + 1] * places[3 * j + 1];
       if (beside[c] < 0 || d > far[c]) { far[c] = d; beside[c] = j; }
     }
-    for (let c = 0; c < many; c++) bent.set(state.stays[c] || beside[c] < 0 ? [0, 0, 1] : apply(inv(frameOf(places, c)), [X[3 * c], X[3 * c + 1], X[3 * c + 2]]), 3 * c);
+    // (where a point has come to, in the frame at its laid place that looks toward the point beside it)
+    for (let c = 0; c < many; c++) {
+      bent[3 * c + 2] = 1;
+      if (state.stays[c] || beside[c] < 0) continue;
+      const [e, f] = wayTo(places, first[c], beside[c]), [x, y, z] = apply(seen(places, first[c], state.hub[c]), [X[3 * c], X[3 * c + 1], X[3 * c + 2]]);
+      bent[3 * c] = e * x + f * y; bent[3 * c + 1] = e * y - f * x; bent[3 * c + 2] = z;
+    }
     return bent;
   }
   function relax(places, bent, rounds = STEP) {
-    const state = held(places), X = start(places), { stays, on, line } = state;
+    const state = held(places), X = start(state), { stays, on, line, hub } = state;
     for (let c = 0; c < many; c++) {
       if (stays[c] || beside[c] < 0) continue;
-      const F = frameOf(places, c), x = bent[3 * c], y = bent[3 * c + 1], z = bent[3 * c + 2];
-      let p = F[0] * x + F[1] * y + F[2] * z, q = F[3] * x + F[4] * y + F[5] * z, r = F[6] * x + F[7] * y + F[8] * z;
+      const [e, f] = wayTo(places, first[c], beside[c]), x = e * bent[3 * c] - f * bent[3 * c + 1], y = f * bent[3 * c] + e * bent[3 * c + 1], z = bent[3 * c + 2];
+      between(places, 3 * hub[c], 3 * first[c], D);
+      let p = D[0] * x + D[1] * y + D[2] * z, q = D[3] * x + D[4] * y + D[5] * z, r = D[6] * x + D[7] * y + D[8] * z;
       if (on[c]) { const u = line[3 * c], v = line[3 * c + 1], w = line[3 * c + 2], h = p * u + q * v - r * w; p -= h * u; q -= h * v; r -= h * w; }
       const g = 1 / Math.sqrt(r * r - p * p - q * q);
       X[3 * c] = p * g; X[3 * c + 1] = q * g; X[3 * c + 2] = r * g;

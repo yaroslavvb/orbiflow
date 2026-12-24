@@ -177,6 +177,34 @@ test('Length and Twist move the pattern on such a figure, and leave the figure a
   }
 });
 
+/** Where the point j of a sheet lies as its point i sees it: outward from the middle of the pattern, to the left of that, and the cosh of the way. Told by how much the two places differ, for far out a product of the two has lost its digits. */
+function fromPoint(P, i, j) {
+  const [x, y, z, p, q, w] = [...P.subarray(3 * i, 3 * i + 3), ...P.subarray(3 * j, 3 * j + 3)], r = Math.hypot(x, y) || 1e-300, u = x / r, v = y / r, a = p - x, b = q - y, high = z + w, d = a * a + b * b, left = b * u - a * v, k = 2 * r * left, apart = (4 * d + k * k) / (high * high - d);
+  return [((a * u + b * v) * (2 + apart / 2) - r * left * left) / high, left, 1 + apart / 2];
+}
+
+test('a slider at its very end lays a surface far out in the pattern, where a place has no digits to spare: nothing of the print turns over there, and every seam is as long on its one side as on its other', () => {
+  // (the page's Length goes from 0.6 to 7, and its Twist to half a turn. One cut of the four-ended surface is enough; on the others all of them)
+  for (const [s, some, len, turn] of [['*234x', 9, 0.6, 0], ['3*xx', 9, 7, 0.5], ['o*x', 9, 7, 0.5], ['oox', 1, 7, 0]]) {
+    const m = model(s), { pos } = wornShape(m).mesh.at(1);
+    for (const { id } of cutsOf(m).filter(({ id }) => m.st.cuts[id]).slice(0, some)) { setLen(m, id, len); if (turn) setTw(m, id, turn); }
+    const { places: P, tri } = wornShape(m).mesh.at(1), sides = new Map();
+    let up = 0, down = 0, far = 0, off = 0;
+    for (let t = 0; t < tri.length; t += 3) {
+      const [x, y, c] = fromPoint(P, tri[t], tri[t + 1]), [u, v, d] = fromPoint(P, tri[t], tri[t + 2]), area = 2 * Math.atan2(x * v - y * u, 1 + c + d + c * d - x * u - y * v);
+      if (area > 0) up += area; else down -= area;
+      far = Math.max(far, P[3 * tri[t] + 2]);
+    }
+    for (const { a, b, m: mid } of rimOf({ pos, tri })) { const key = mid.map((x) => Math.round(1e5 * x)).join(); if (!sides.has(key)) sides.set(key, []); sides.get(key).push(Math.acosh(Math.max(1, fromPoint(P, a, b)[2]))); }
+    for (const l of sides.values()) if (l.length % 2 === 0) { l.sort((x, y) => x - y); for (let k = 0; k < l.length; k += 2) off = Math.max(off, l[k + 1] - l[k]); }
+    const name = `${s} at ${len}`, area = Math.max(up, down);
+    assert.ok(far > 200, `${name}: only ${far.toFixed(0)} out`);
+    assert.ok(Math.min(up, down) < 1e-5 * area, `${name}: ${Math.min(up, down).toExponential(1)} of ${area.toFixed(3)} is turned over`);
+    assert.ok(Math.abs(area / areaOfState(m.st) - 1) < 1e-3, `${name}: ${area.toFixed(4)} of ${areaOfState(m.st).toFixed(4)}`);
+    assert.ok(off < 1e-5, `${name}: a seam is ${off.toExponential(1)} longer on its one side`);
+  }
+});
+
 test('a strip and a rosette wear all of their print: once round the figure is one period, and the print ends where the figure fades', () => {
   for (const s of [...STRIPS, ...ROSETTES]) {
     const m = model(s), shape = wornShape(m), strip = STRIPS.includes(s), { pos, places, tile } = shape.mesh.at(1);
