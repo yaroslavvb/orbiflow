@@ -1,15 +1,16 @@
 # Orbiflow
 
 Explore surfaces using Conway's Orbifold notation.
-- **GitHub Pages:** https://yaroslavvb.github.io/orbiflow/ (Spacesheep [mirror](https://spacesheep.dev/@yaroslavvb/orbiflow))
+- **GitHub Pages:** https://yaroslavvb.github.io/orbiflow/
 - **How it was made:** https://yaroslavvb.github.io/orbiflow/making-of/
-- **[Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/)** is a small viewer of its own, a playground for simple code in under 10,000 lines. It has Jets, Clocks, Pebbles and Quotient. [Read the extension guide](mini/README.md), [study the original ∗642 example](docs/orbiflow-mini/README.md) or [compare the optimized version](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal).
-
+- **[Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/)** is a from-scratch rewrite aimed to keep under 10,000 lines.
 
 # For agents
 
 (todo: add picture of unfolding of x)
 (todo: add picture of Dehn twist/Fenchel-Nielsen decomposition)
+
+- **[Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/)** is a small viewer of its own, a playground for simple code in under 10,000 lines. It has Jets, Clocks, Pebbles and Quotient. [Read the extension guide](mini/README.md), [study the original ∗642 example](docs/orbiflow-mini/README.md) or [compare the optimized version](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal).
 
 - **Historical surfaces** on [GitHub Pages](https://yaroslavvb.github.io/orbiflow/historical-surfaces/) and [Spacesheep](https://spacesheep.dev/@yaroslavvb/historical-surfaces) traces twelve milestones from Euclid to Costa, with illustrated orbifold symbols and links into the app.
 - **Tutorial:** [How to run time backwards in a symmetric animation](https://yaroslavvb.github.io/orbiflow/reports/time-reversal/) works through the time reversal of Time + Color at the level of the equations (the law, how the solver picks the reversals and the offsets, the Clocks, and the Jets' film, solve and seam), with nine live figures and the scripts that check it against the code (Mon 21 Dec 2026).
