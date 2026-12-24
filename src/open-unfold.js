@@ -27,7 +27,7 @@
 import { I3, PLANES, apply, det, mul, onto, partWay } from './three-planes.js';
 import { PAPER, openMesh, openParts, paperOf } from './open-shape.js';
 import { createRails } from './open-rims.js';
-import { crossingOf } from './open-crossing.js';
+import { MOMENTS, SOON, crossingOf } from './open-crossing.js';
 import { landedOf } from './open-landed.js';
 import { funnelInk } from './open-beyond.js';
 import { exactOf } from './open-exact.js';
@@ -273,7 +273,7 @@ function* makeReady(model, rule, pole) {
   // (the red line where the sheet passes through itself, last: the surface can open without)
   const made = openOf(model, pole);
   if (made && made.crossing === undefined) {
-    const crossing = yield* crossingOf(made.mesh, made.pinched, createRest());
+    const crossing = yield* crossingOf(made.mesh, made.pinched, createRest(), made.unbend.arms ? SOON : MOMENTS);
     made.crossing = crossing;
     if (crossing) made.rails = createRails(made.rims, crossing.lines);
   }
