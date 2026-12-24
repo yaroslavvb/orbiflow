@@ -18,6 +18,8 @@ import { apartOn } from './_skin-helpers.js';
 const NEAR = 3e-6;
 /** A cusp's horn, and the open end of a mirror's corner at infinity, ends where it is a twentieth as wide as at its foot, and a cusp's own room is no wider than 6: so much of the surface, by its area, may be left beyond. */
 const TIP = 0.3;
+/** A place far from the middle is told no nearer than this, the last digits of the map's own motions (22i∗23ii has places 380 from the middle, a ten-millionth off a straight mirror): so an angle beside a short edge is told no better than this by the edge's length. */
+const DIGITS = 5e-7;
 /** The room of a cusp: as far down as a horocycle of this length its horn may be cut across. (The end of a needle is not cut along one: at a corner of a mirror one side may reach farther up than the other.) */
 const ROOM = 2;
 
@@ -94,10 +96,10 @@ function sewn(pos, some, near) {
   return id;
 }
 
-/** The angle at a of the triangle a b c of the plane. */
+/** The angle at a of the triangle a b c of the plane, a carried to the middle: from the products of far places the angle of a flat corner would have lost half its digits. */
 function angleAt(a, b, c) {
-  const u = b.map((x, i) => x + mdot(a, b) * a[i]), v = c.map((x, i) => x + mdot(a, c) * a[i]), l = Math.sqrt(Math.max(0, mdot(u, u)) * Math.max(0, mdot(v, v)));
-  return l > 0 ? Math.acos(Math.max(-1, Math.min(1, mdot(u, v) / l))) : 0;
+  const W = toOrigin(a), u = apply(W, b), v = apply(W, c);
+  return Math.atan2(Math.abs(u[0] * v[1] - u[1] * v[0]), u[0] * v[0] + u[1] * v[1]);
 }
 
 /**
@@ -157,34 +159,30 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
   const across = new Map();
   // (the motions that were found to be the pattern's own, from the edges whose places are nearest: a far one's own numbers would say less. An edge goes by one of them if it carries the two ends where they belong)
   // (a motion that was found far from here has no digits left for these points: what it makes of them is then nowhere near, or no point at all)
-  const motions = [], carried = (h, D, A) => { const p = carry(h, D); return Math.hypot(p[0] - A[0], p[1] - A[1], p[2] - A[2]) < 0.01 * A[2] && dist(p, A) < 1e-6 + 1e-11 * A[2] * D[2]; }, known = (D, E, A, B, way) => motions.find((h) => h.ok && h.way === way && carried(h, D, A) && carried(h, E, B));
-  /** Is h one of the pattern's motions? Asked at three points a good way off the edge it was found at: one is moved by less than it is told by where the triangle beside the edge is a sliver. */
-  const inGroup = (h) => {
+  /** How near to one another the places of two points are that are one on the surface, D carried to A: the farther out, the fewer digits the motions between have left. */
+  const near = (D, A) => 1e-6 + 1e-10 * A[2] * D[2];
+  const motions = [], carried = (h, D, A) => { const p = carry(h, D); return Math.hypot(p[0] - A[0], p[1] - A[1], p[2] - A[2]) < 0.01 * A[2] && dist(p, A) < near(D, A); }, known = (D, E, A, B, way) => motions.find((h) => h.ok && h.way === way && carried(h, D, A) && carried(h, E, B));
+  /**
+   * Is h one of the pattern's motions? Asked at three points a good way off the edge it was found at: one is moved by less than it is told by where the triangle beside the edge is a sliver.
+   * (off: how far the ends of that edge may be from where they belong, as a share of its length: which way it runs is told no better, nor where the three points go)
+   */
+  const inGroup = (h, off) => {
     let yes = 0, no = 0;
     for (const [x, y] of [[0.13, 0.21], [0.31, -0.17], [-0.22, 0.16], [0.07, -0.3], [0.2, 0.27]]) {
       const { V, c, s } = h.from, at = unitPt(apply(V, [c * x - s * y, s * x + c * y, Math.hypot(1, x, y)]));
-      if (same(at, carry(h, at))) yes++; else no++;
+      if (same(at, carry(h, at), 2e-5 + 0.7 * off)) yes++; else no++;
       if (yes === 3) return true;
       if (no === 3) return false;
     }
     return false;
   };
   let glued = 0, free = 0, many = 0, apart = 0;
-  // (the nearest first, and of those that are equally far the longest: which way a seam or a mirror runs is told by the length of its edge, and the short ones beside it go by the motion of the long one)
-  const far = (e) => Math.max(P[e.a][2], P[e.b][2]), rows = [...by.values()].map((l) => ({ l, far: Math.ceil(Math.log2(Math.max(...l.map(far)))), long: dist(P[l[0].a], P[l[0].b]) })).sort((a, b) => a.far - b.far || b.long - a.long).map((x) => x.l);
+  // (the nearest first, and of those that are equally far the longest: which way a seam runs is told by the length of its edge, and the short ones beside it go by the motion of the long one)
+  const far = (e) => Math.max(P[e.a][2], P[e.b][2]), rows = [...by.values()].map((l) => ({ l, far: Math.ceil(Math.log2(Math.max(...l.map(far)))), long: dist(P[l[0].a], P[l[0].b]) })).sort((a, b) => a.far - b.far || b.long - a.long).map((x) => x.l), alone = [];
   for (const l of rows) {
     if (l.length > 2) { many++; continue; }
     const [e, o] = l, A = P[e.a], B = P[e.b], long = dist(A, B);
-    if (!o) {
-      free++;
-      if (!(long > 1e-6)) continue;
-      if (known(A, B, A, B, -1)) continue;
-      const F = stand(A, B), h = { from: F, to: F, way: -1 }, end = roomOf(A), ok = inGroup(h);
-      if (!ok && end && end === roomOf(B)) { if (!across.has(end)) across.set(end, []); across.get(end).push([e.a, e.b]); continue; }
-      motions.push({ ...h, ok });
-      if (!ok) say(`a free edge at ${[0, 1, 2].map((k) => (pos[3 * e.a + k] - shape.centre[k]).toFixed(3))} is on no mirror`);
-      continue;
-    }
+    if (!o) { free++; alone.push(e); continue; }
     glued++;
     join(e.a, id[o.a] === id[e.a] ? o.a : o.b); join(e.b, id[o.a] === id[e.a] ? o.b : o.a);
     const back = id[o.a] !== id[e.a], D = P[back ? o.b : o.a], E = P[back ? o.a : o.b];
@@ -196,9 +194,29 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
     // (the triangles of the two edges stand on the two sides of the seam: the motion is one that keeps the way round, unless the two edges run the same way)
     const way = back ? 1 : -1;
     if (known(D, E, A, B, way)) continue;
-    const h = { from: stand(D, E), to: stand(A, B), way }, ok = inGroup(h);
+    const h = { from: stand(D, E), to: stand(A, B), way }, ok = inGroup(h, near(D, A) / long);
     motions.push({ ...h, ok });
     if (!ok) say(`the seam at ${[0, 1, 2].map((k) => (pos[3 * e.a + k] - shape.centre[k]).toFixed(3))} is sewn by a motion that is none of the pattern's`);
+  }
+  // (a mirror is told by the whole of a straight run of free edges, and not by each: far out a short one does not say well which way it runs, and a needle may be cut off so nearly along its
+  // mirror that the edge there would pass for one on it. Where the rim turns by a ten-thousandth it is another run)
+  const beside = new Map(), run = new Map(alone.map((e) => [e, e])), first = (e) => { while (run.get(e) !== e) e = run.get(e); return e; }, runs = new Map(), other = (e, i) => (e.a === i ? e.b : e.a);
+  for (const e of alone) for (const i of [e.a, e.b]) if (beside.has(i)) beside.get(i).push(e); else beside.set(i, [e]);
+  for (const [i, l] of beside) {
+    const [x, y] = l.map((e) => P[other(e, i)]);
+    if (l.length === 2 && Math.PI - angleAt(P[i], x, y) < 1e-4 + DIGITS / Math.min(dist(P[i], x), dist(P[i], y))) run.set(first(l[0]), first(l[1]));
+  }
+  for (const e of alone) { const k = first(e); if (runs.has(k)) runs.get(k).push(e); else runs.set(k, [e]); }
+  for (const list of runs.values()) {
+    const ends = list.flatMap((e) => [e.a, e.b]).filter((i, k, l) => l.indexOf(i) === l.lastIndexOf(i)).sort((i, j) => P[i][2] - P[j][2]), [i, j] = ends.length === 2 ? ends : [list[0].a, list[0].b];
+    if (!(dist(P[i], P[j]) > 1e-6)) continue;
+    const F = stand(P[i], P[j]), h = { from: F, to: F, way: -1 }, ok = inGroup(h, DIGITS / dist(P[i], P[j]));
+    motions.push({ ...h, ok });
+    if (ok) continue;
+    for (const e of list) {
+      const end = roomOf(P[e.a]);
+      if (end && end === roomOf(P[e.b])) { if (!across.has(end)) across.set(end, []); across.get(end).push([e.a, e.b]); } else say(`a free edge at ${[0, 1, 2].map((k) => (pos[3 * e.a + k] - shape.centre[k]).toFixed(3))} is on no mirror`);
+    }
   }
   // (where a horn runs out into a point)
   for (const e of shut) {
@@ -218,13 +236,16 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
   if (endless.sort().join() !== [...across.keys()].sort().join()) say(`the ends ${[...across.keys()].sort().join()} are cut across where the surface has ${endless.join()}`);
 
   // ---- the angle round each point: whole at a plain one, a turn over n at a cone point
-  const round = new Map(), rim = new Set();
+  const round = new Map(), short = new Map(), rim = new Set();
   for (const l of by.values()) if (l.length === 1) { rim.add(of(l[0].a)); rim.add(of(l[0].b)); }
-  for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) { const i = tri[t + k]; round.set(of(i), (round.get(of(i)) || 0) + angleAt(P[i], P[tri[t + ((k + 1) % 3)]], P[tri[t + ((k + 2) % 3)]])); }
+  for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) {
+    const i = tri[t + k], j = of(i), x = P[tri[t + ((k + 1) % 3)]], y = P[tri[t + ((k + 2) % 3)]];
+    round.set(j, (round.get(j) || 0) + angleAt(P[i], x, y)); short.set(j, Math.min(short.get(j) ?? Infinity, dist(P[i], x), dist(P[i], y)));
+  }
   const cones = [], corners = [], endedAt = new Set([...ended].map(of));
   for (const [i, a] of round) {
     const whole = rim.has(i) ? Math.PI : 2 * Math.PI;
-    if (Math.abs(a - whole) < 1e-4 || endedAt.has(i)) continue;
+    if (Math.abs(a - whole) < 1e-4 + DIGITS / short.get(i) || endedAt.has(i)) continue;
     const order = whole / a;
     if (order > 1.5 && Math.abs(order - Math.round(order)) < 1e-3 * order) (rim.has(i) ? corners : cones).push({ i, order: Math.round(order) });
     else say(`round the point at ${[0, 1, 2].map((k) => (pos[3 * i + k] - shape.centre[k]).toFixed(3))} the angles add up to ${(a / Math.PI).toFixed(5)} π`);
