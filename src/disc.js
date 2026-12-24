@@ -799,7 +799,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const isFluid = !!o.fluid;
     const marksOff = o.marks === false;
     const activeChartKey = o.kind === 'S' ? D.sphereChart : o.kind === 'E' ? D.euclidChart : chart;
-    const zoomShuts = !isFluid && !o.over && !o.captureSharp && (o.kind === 'H' || (o.kind === 'E' && D.euclidChart === 'plane'));
+    // (at every zoom: until Thu 24 Dec 2026 not up to 1.05 on the disc and on Klein's, where the last picture is shown again, moved, in
+    // turn with a drawn one, and moved had the blur that the drawn one lacked)
+    const zoomShuts = !isFluid && !o.over && (o.kind === 'H' || (o.kind === 'E' && D.euclidChart === 'plane'));
     const effMotion = withZoomStep(o.motion || null, zoomShuts, o.kind, activeChartKey, o.model || null);
     f.G = G; f.lod = lod; f.drsTier = drsTier; f.fastLod = fastLod; f.chart = chart; f.uhpAngle = uhpAngle;
     f.isUhp = isUhp; f.isBand = isBand; f.isKlein = isKlein; f.isRadial = isRadial; f.isDisc = isDisc; f.dark = dark; f.ground = ground; f.ink = ink;

@@ -45,6 +45,13 @@ import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RIEMANN_ID } from './chart-ids.js';
 const NONE = Object.freeze([]);
 const EMPTY_SET = new Set();
 
+/**
+ * The last picture shown again, moved, in place of a drawn one (reproject) is read between its pixels, and that alone takes three
+ * tenths off its sharpness. Under a blur this long, CSS px, it is not seen. Until Thu 24 Dec 2026 it was shown under any blur and
+ * under none: in a slow turn about a point the picture was soft at every step and sharp again as the turn ended.
+ */
+const MOVED_LEAST_BLUR_PX = 1;
+
 defineFlag('sphere.gl', true, { desc: 'Hardware WebGL2 spherical cubemap renderer with exact SO(3) coprime 2-pass tent motion blur' });
 defineFlag('weave.gl', true, { desc: 'Native WebGL2 analytic plain Weave renderer during motion' });
 defineFlag('commas.gl', true, { desc: 'Native WebGL2 instanced smooth Commas renderer during motion' });
@@ -1813,29 +1820,17 @@ export function createChainGL(overlayCanvas, opts = {}) {
       if (G.chartId === DISC_ID ? !flowDiscFastP : !flowChartP) return false;
       const wPx = Math.max(2, Math.round(W * dpr)), hPx = Math.max(2, Math.round(H * dpr));
       if (glCanvas.width !== wPx || glCanvas.height !== hPx) return false;
+      const travel = motion && !(motion.gate > 0) ? computeMotionTravel('H', G, W, H, motion) : 0, ramp = blurOnsetRamp(travel);
+      if (travel * ramp < MOVED_LEAST_BLUR_PX) return false;
       if (!active) { glCanvas.style.visibility = ''; active = true; }
       activeChartSlot = sharpAnchorSlot;
       chartSrcFlipped = !!meta.flipped;
       const srcRect = [meta.cx, H - meta.cy, meta.Rpx, 1.0];
-      const useBlur = !!(motion && motion.open > 0 && (!motion.gate || motion.gate <= 0));
-      const travel = useBlur ? computeMotionTravel('H', G, W, H, motion) : 0;
       gpuTimer.beginFrame(true);
       try {
-        if (useBlur && travel >= 1.5) {
-          const rRamp = blurOnsetRamp(travel);
-          const rMotion = rampedMotion(motion, rRamp);
-          const info = applyFastBlur({ isEuclid: false, G, gW: W, gH: H, scalePx: G.Rpx, dstW: wPx, dstH: hPx, dpr, motion: rMotion, travelPx: travel * rRamp, reprojPsu, srcRect });
-          if (!info) return false;
-          setBlurMetaFromInfo(info, motion.passes === 1 ? 1 : 2, motion.taps || 12);
-        } else {
-          blurPassOf(false, G)(sharpAnchorSlot.sharpTex, null, wPx, hPx, {
-            G, gW: W, gH: H, motion: null, tau0: 0, tau1: 0, taps: 1,
-            srcFlipY: chartSrcFlipped ? 1 : 0, srcLinear: sharpAnchorSlot.sharpSrgb ? 1 : 0, dstLinear: 0, dpr, reprojPsu, srcRect,
-          });
-          gl.bindVertexArray(null);
-          gl.bindTexture(gl.TEXTURE_2D, null);
-          resetBlurMeta();
-        }
+        const info = applyFastBlur({ isEuclid: false, G, gW: W, gH: H, scalePx: G.Rpx, dstW: wPx, dstH: hPx, dpr, motion: rampedMotion(motion, ramp), travelPx: travel * ramp, reprojPsu, srcRect });
+        if (!info) return false;
+        setBlurMetaFromInfo(info, motion.passes === 1 ? 1 : 2, motion.taps || 12);
       } finally {
         gpuTimer.endFrame();
       }

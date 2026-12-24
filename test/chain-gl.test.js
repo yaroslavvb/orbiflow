@@ -1078,3 +1078,59 @@ test('createDisc withZoomStep maintains zoom shutter continuity across slow fram
   const atLimit = drawAt(32.0, 16.7);
   assert.equal(atLimit.blurActive, false, 'holding at the zoom=32 limit clears blur cleanly');
 });
+
+// (his ask of Wed 23 Dec 2026, 22:53, "common causes of hitches and pops", and his rule of Mon 7 Dec, "I don't want to have these sharp transitions
+// between qualities while I'm looking at the picture". The last picture is shown again, moved, for a drawn one: in a slow turn it stood with no blur
+// over it, a third less sharp than the drawn ones round it; and in a pinch up to 1.05 times it had the zoom's blur and the drawn ones had none)
+test('the last picture is shown again, moved, only under a blur that hides it, and in a pinch the drawn ones have the blur that it has', async (t) => {
+  const { createDisc } = await import('../src/disc.js');
+  const { canvas, overlayCanvas, recordedPasses } = makeChainMock(), nothing = () => {};
+  overlayCanvas.getContext = () => ({
+    setTransform: nothing, clearRect: nothing, save: nothing, restore: nothing, beginPath: nothing, closePath: nothing, rect: nothing, clip: nothing, fill: nothing, stroke: nothing,
+    fillRect: nothing, moveTo: nothing, lineTo: nothing, arc: nothing, setLineDash: nothing, quadraticCurveTo: nothing, measureText: () => ({ width: 14 }), fillText: nothing, drawImage: nothing,
+  });
+  overlayCanvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 900, height: 700 });
+  const page = swapGlobals({
+    document: { createElement: () => canvas },
+    window: { devicePixelRatio: 2, addEventListener() {}, matchMedia: () => ({ matches: false }) },
+    Path2D: class { moveTo() {} lineTo() {} arc() {} rect() {} closePath() {} },
+  });
+  t.after(page.restore);
+  const realNow = Object.getOwnPropertyDescriptor(performance, 'now');
+  let clock = 1000;
+  performance.now = () => clock;
+  t.after(() => { if (realNow) Object.defineProperty(performance, 'now', realNow); else delete performance.now; });
+  const disc = createDisc(overlayCanvas);
+  const collar = [[{ T: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: [0, 0, 1], poly: [[0, 0, 1], [0.2, 0, 1], [0, 0.2, 1]] }]];
+  // (a turn by which the rim goes `px` CSS px in a frame)
+  const turn = (px) => ({ kind: 'H', X: { k: px / (1e3 * discMaxTravelPx({ Rpx: disc.Rpx(), cx: 450, cy: 350 }, 900, 700, { k: 1e-3, br: 0, bi: 0 }, 1 / 60)), br: 0, bi: 0 }, open: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 });
+  const drawn = (chart, zoom, motion, captureSharp) => {
+    clock += 1000 / 60;
+    disc.draw({
+      kind: 'H', chart, print: 'chain', model: '3333', colors: ['#18a'], names: null, marks: false, collar, zoom, motion, captureSharp,
+      scene: { cones: [], lines: [], rims: [], funnels: [] },
+    });
+    return !!disc.blurInfo()?.blurActive;
+  };
+  for (const chart of ['disc', 'klein']) {
+    // a turn about the middle, ever faster, from a sharp picture each time
+    const shown = [];
+    for (let px = 0; px <= 6; px += 0.25) {
+      drawn(chart, 1, null, true);
+      const passes = recordedPasses.length, ok = disc.reprojectGL({ chart, motion: px ? turn(px) : null, reprojPsu: [1, 0, 0, 0] });
+      shown.push(ok ? px : null);
+      if (ok) assert.ok(disc.blurInfo().blurActive && disc.blurInfo().blurSteps > 0, `${chart}, ${px} px: the moved picture has a blur`);
+      else assert.ok(recordedPasses.length === passes && disc.renderPath() !== 'reproj', `${chart}, ${px} px: where it is refused nothing is drawn in its place`);
+    }
+    const first = shown.find((px) => px !== null);
+    assert.ok(first >= 2 && first <= 3, `${chart}: the first moved picture comes at a step of ${first} px: ${shown.join(' ')}`);
+    assert.ok(shown.slice(shown.indexOf(first)).every((px) => px !== null), `${chart}: and at every longer one`);
+    // a pinch from half the size to twice it, the pictures drawn and moved by turns while the disc is whole
+    drawn(chart, 0.5, null, true);
+    for (let zoom = 0.5 * 1.03, i = 0; zoom < 2; zoom *= 1.03, i++) {
+      const movedNow = i % 2 === 1 && zoom <= 1.15;
+      if (movedNow) { clock += 1000 / 60; assert.ok(disc.reprojectGL({ chart, motion: null, zoom, reprojPsu: [1, 0, 0, 0] }), `${chart}, ${zoom.toFixed(2)} times: moved`); }
+      assert.ok(movedNow ? disc.blurInfo().blurActive : drawn(chart, zoom, null, zoom <= 1.05), `${chart}, ${zoom.toFixed(2)} times, ${movedNow ? 'moved' : 'drawn'}: the zoom's step is exposed`);
+    }
+  }
+});
