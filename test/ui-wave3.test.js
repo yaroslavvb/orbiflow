@@ -26,7 +26,7 @@ const BOOK = (() => {
     head, long,
     tab: px(/\n\.famous-tab \{[^}]* height: ([\d.]+)px;/),
     grown: px(/\n\.famous-tab\[aria-selected="true"\] \{[^}]* transform: scale\(([\d.]+)\);/),
-    ring: px(/\n\.famous \.famous-tab:focus-visible \{ outline: ([\d.]+)px /) + px(/\n\.famous \.famous-tab:focus-visible \{[^}]* outline-offset: ([\d.]+)px;/),
+    ring: px(/\n\.famous :focus-visible \{ outline: ([\d.]+)px /) + px(/\n\.famous :focus-visible \{[^}]* outline-offset: ([\d.]+)px;/),
     // (.famous-sheet, and .famous-body's own padding: 12 px over the board, 16 under it, 14 at each side)
     room: ({ width, height }, h = head) => {
       const card = width >= 700 && height >= 560, sheet = card ? Math.min(452, height - 64) : Math.min(760, height - 28);

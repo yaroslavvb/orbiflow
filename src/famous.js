@@ -144,7 +144,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   const catOf = () => (at ? tree.cats.find((c) => c.id === at) || null : null);
   /** What a hand can press on the board: a bag's symbols and its sign (where it opens), an open bag's keys. */
   const items = () => [...board.querySelectorAll('.famous-mini, .famous-sign:not(:disabled), .famous-tile')];
-  /** The room the board has: the body's, less its own padding. Kept for each of the two books, whose heads are of two heights, across opens at the same viewport size to avoid forced sync layout. */
+  /** The room the board has: the body's, less its own padding. Cached across opens at the same viewport size to avoid forced sync layout, and measured anew when the other book opens, whose head is of another height. */
   const room = (force = false) => {
     const vw = typeof window !== 'undefined' ? window.innerWidth : 0;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 0;
