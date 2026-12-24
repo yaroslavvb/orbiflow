@@ -1,4 +1,4 @@
-// page-copies.test.js — when what one press can bring is begun before the press (src/page-copies.js, prepareAhead): once nothing has
+// page-copies.test.js: when what one press can bring is begun before the press (src/page-copies.js, prepareAhead): once nothing has
 // been drawn for a second, one thing at a time, and not while the page moves, sleeps or has the Surface in front.
 import test from 'node:test';
 import assert from 'node:assert/strict';

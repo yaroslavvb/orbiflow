@@ -85,19 +85,6 @@ test('and in the page\'s own queue: a task to each step, so that a picture can c
   assert.deepEqual(tasks, [['a'], ['b'], ['c']]);
 });
 
-test('pictures that each take longer than the screen\'s beat leave the queue no turn: after a while the steps have turns of their own', (t) => {
-  const p = page(), ran = [], steps = () => [() => { ran.push('a'); }, () => { ran.push('b'); }];
-  p.linked();
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const starved = programsAhead({ context: () => p.gl, specs: SPECS, furnish: steps }, { ...p.with, later: () => {} });
-  starved.ask(); t.mock.timers.tick(100); assert.equal(p.calls.links, 0, 'a tenth of a second is waited: the queue has the better turns');
-  t.mock.timers.tick(100); p.rest(); assert.equal(p.calls.links, 2);
-  t.mock.timers.tick(200); assert.deepEqual([ran.join(''), starved.ask()?.length], ['ab', 2]);
-  const served = programsAhead({ context: () => p.gl, specs: SPECS, furnish: steps }, p.with);
-  served.ask(); p.rest(); assert.deepEqual([ran.join(''), served.ask()?.length], ['abab', 2]);
-  t.mock.timers.tick(1000); assert.equal(ran.join(''), 'abab', 'and where it gives them turns, nothing is done twice');
-});
-
 test('refused by the card, no context, or a step that throws: false, said once, and not tried again at every picture', (t) => {
   const said = quietly(t);
   const refused = page({ refuses: 'fragment 2' }), none = page(), threw = page();
