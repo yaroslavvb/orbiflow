@@ -1467,7 +1467,10 @@ export function scene(model, R, opts = null) {
     else keptMarks(out, model, geo, st, tiles, rv, win, reach, skipSegs);
   } else {
     // (a kept walk leaves no tile out for the way the picture goes, so neither does the one that takes its place)
-    const tiles = out.tiles = tilesNear(geo, reach.rWalk, { from: opts && opts.from, dirCull: useCache ? null : reach.dirCull, uhpFrustum: win.tileFrustum });
+    // (tiles: the copies that the caller has found himself, page-scene.js, sceneRound: none of them is left out for where its middle lies)
+    const found = opts && opts.tiles;
+    if (found) reach.tileScaleZMax = Infinity;
+    const tiles = out.tiles = found || tilesNear(geo, reach.rWalk, { from: opts && opts.from, dirCull: useCache ? null : reach.dirCull, uhpFrustum: win.tileFrustum });
     if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);
     else freshMarks(out, geo, st, tiles, win, reach, skipSegs, useCache);
   }

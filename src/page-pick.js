@@ -27,14 +27,13 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
   function placeAt(p, unit) {
     const m = page.view.m;
     if (!p || !m || m.kind === 'B') return null;
-    parts.scene.ensureScene();
-    return placeUnder(m, specialPointsOf(m), page.pane.sc, p, reachOf(unit), lineReachOf(unit));
+    const reach = reachOf(unit), line = lineReachOf(unit);
+    return placeUnder(m, specialPointsOf(m), parts.scene.sceneRound(p, Math.max(reach, line)), p, reach, line);
   }
   /** (within 10 px, for mirrors stand close; and where the marks are shown, for their lines are) */
   function mirrorAt(p, unit) {
     if (!p || !marksOn()) return null;
-    parts.scene.ensureScene();
-    return mirrorUnder(page.view.m, page.pane.sc, p, 10 * unit);
+    return mirrorUnder(page.view.m, parts.scene.sceneRound(p, 10 * unit), p, 10 * unit);
   }
   const orderAt = (f) => {
     const nF = page.view.feats.length;

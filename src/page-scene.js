@@ -3,9 +3,11 @@
 // scene-by-feature.js; the woven prints' bands are page-weave.js's.
 
 import { encode } from './model.js';
-import { collars, rims, scene, ribOf } from './pattern.js';
+import { collars, rims, scene, reachOf, ribOf } from './pattern.js';
 import { printOf, voronoiOutlineOf } from './prints.js';
 import { WEAVE } from './flat-weave.js';
+import { dist, ORIGIN } from './hyp.js';
+import { tilesAroundPoint } from './tile-walk.js';
 import { framesOf, fixedEuclidFigures } from './commas.js';
 import { createPageSceneReach } from './page-scene-reach.js';
 import { createPageWeave } from './page-weave.js';
@@ -77,6 +79,7 @@ export function createSceneHelper(deps) {
     return out;
   }
 
+  const walkNow = (want) => walkOf({ ...want, disc: getDisc(), fluid: getFluid(), lodGov: getLodGov(), governor: getGovernor(), paneOn: isPaneOn(), inLodStill: isInLodStill() });
   // (marksAlone: over the folding painter's half-plane only the marks are drawn from the scene, page-draw2-plane.js, as over the
   // Jets, which walkOf sees by itself: they are listed by marks-kept.js, moved from picture to picture. Such a scene answers
   // nothing else, and counts as stale: ensureScene makes a whole one for whoever asks. 'ahead': they are listed while nothing
@@ -92,10 +95,7 @@ export function createSceneHelper(deps) {
       setSceneState(sc, false, false, moves, m ? encode(m) : '');
       return { raw: sc, frames: [], euclidCommas: null, onlyLines: false };
     }
-    const walk = walkOf({
-      m, preRaw, sliding, moving, allowOnlyLines, marksAlone, whole,
-      disc: getDisc(), fluid: getFluid(), lodGov: getLodGov(), governor: getGovernor(), paneOn: isPaneOn(), inLodStill: isInLodStill(),
-    });
+    const walk = walkNow({ m, preRaw, sliding, moving, allowOnlyLines, marksAlone, whole });
     if (walk.empty) {
       const raw = makeEmptyScene(m.kind);
       setSceneState(raw, true, true, moves, encode(m));
@@ -122,18 +122,32 @@ export function createSceneHelper(deps) {
     return { raw, frames, euclidCommas, onlyLines: false, marksAlone: !!marks, rBase: walk.rBase, rFade: walk.rFade };
   }
 
+  const isWhole = () => !page.pane.scStale && !page.pane.scOnlyLines && page.pane.sc && page.pane.scMoves === page.view.moves && page.pane.scKey === encode(page.view.m);
   /** The scene as the pattern stands, made now where the one that is kept is of another surface or place, or of its lines alone. */
   function ensureScene() {
     if (!page.view.m) return null;
-    if (!page.pane.scStale && !page.pane.scOnlyLines && page.pane.sc && page.pane.scMoves === page.view.moves && page.pane.scKey === encode(page.view.m)) return page.pane.sc;
-    buildSceneForCurrent(null, false, false, false, false, true);
+    if (!isWhole()) buildSceneForCurrent(null, false, false, false, false, true);
     return page.pane.sc;
+  }
+  /**
+   * What that scene has within r of p, for a press, which is not to wait for all of it: over the Jets and the Clocks the marks are listed
+   * alone, and the first right click after a slide listed the whole scene, 27 ms on ∗642 (24 Dec 2026, an Intel Mac). On a hyperbolic
+   * surface the few copies round p are laid as it would lay them. (Not where some of them would be too small for it: it has their
+   * mirrors by the stretches farther in. Nor with an open funnel: out in one the walk round p can miss a copy.)
+   */
+  function sceneRound(p, r) {
+    const m = page.view.m;
+    if (!m || m.kind !== 'H' || m.st.elementary || m.geo.open || isWhole()) return ensureScene();
+    ensureGeoFresh();
+    const walk = walkNow({ m, whole: true }), { rWalk, zSegMax } = reachOf(m.geo, walk.rBase, walk, !!walk.uhpCull);
+    const tiles = dist(ORIGIN, p) + r < Math.min(rWalk, Math.acosh(zSegMax)) ? tilesAroundPoint(m.geo, p, r) : null;
+    return tiles ? scene(m, walk.rBase, { ...walk, arms: 0, cache: false, tiles }) : ensureScene();
   }
   /** Which weave the surface takes: the Kagome where its bands cross, else the plain one. */
   const wovenKind = () => (evalKagomeStatus(true).ok ? 'kagome' : 'weave');
 
   return {
     wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf,
-    chainOf, sceneRadius, buildSceneForCurrent, ensureScene, wovenKind,
+    chainOf, sceneRadius, buildSceneForCurrent, ensureScene, sceneRound, wovenKind,
   };
 }
