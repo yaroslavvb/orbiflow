@@ -3,14 +3,13 @@
 //   addCornerPoly   a flat polygon given by its corners (which may move): the pieces before any self-zip
 //   addInflate      Figure 8.1: a polygon is a disc is a sphere with a hole. The flat piece bulges into a dome,
 //                   closes round a ball and rolls over until its rim, now the rim of a small hole, faces you
-//   addPurse        a hole whose two zips are mirror images closes like a purse; arcs of rim that are NOT zipped
-//                   (the "gaps" of Figure 8.6) are left as small eyelets at the ends of the seam
-//   addStrap        a hole whose two zips run the same way but with rim left between them (Figure 8.7): two flaps
-//                   grow from the two lips and meet over the hole, each having turned a quarter turn. A hole with a
-//                   half-twisted strap across it is a crosscap with a hole beside it: a punched Moebius band
+//   addPurse        a hole whose two zips are mirror images closes like a purse
+//   addLoop         what a zip leaves over of a hole's rim, on the rim of a small round hole of its own (the "gaps" of
+//                   Figures 8.6, 8.7 and 8.9)
 
 import { addCell } from '../geo/scene.js';
 import { TAU, mod, cross, rotate, smooth } from '../geo/vec.js';
+import { wordLines } from './draw.js';
 
 /**
  * How many short sides the round disc of a patch with one or two edges is drawn with. There were 24, and one saw
@@ -61,7 +60,7 @@ export function addCornerPoly(scene, { site, corners, K, hub = () => [0, 0] }) {
  * ball's hole rim sample is. In between: caps of spheres, the pole turning from "up" to the far side of the ball.
  */
 export function addInflate(scene, { center, R, m, n0, e1, e2, rh, progress }) {
-  const n = 120, rings = 30, idx = addDisc(scene, rings, n);
+  const n = m * Math.ceil(120 / m), rings = 30, idx = addDisc(scene, rings, n);      // (a sample at every corner)
   const p1 = [-n0[0], -n0[1], -n0[2]], Z = [0, 0, 1];
   let axis = cross(Z, p1);
   const sA = Math.hypot(axis[0], axis[1], axis[2]), theta = Math.atan2(sA, p1[2]);
@@ -101,60 +100,27 @@ export function addInflate(scene, { center, R, m, n0, e1, e2, rh, progress }) {
 }
 
 /**
- * The purse. The rim is read in fractions g of a turn from the axis (axisFrac): the gap W (width gW, 0 for none)
- * is centred at g = 0, then the zip z up to the gap U (width gU) centred at g = 1/2, then the mate z' back to W.
- * As it closes, z and z' fall onto one straight seam and each gap that is there curls into a small round eyelet.
+ * The purse: the round hole of radius r at the site s, whose two halves are zipped to one another like a mouth: it shuts onto its own
+ * diameter in the direction `axis`. -> its rim, n samples
  */
-export function addPurse(scene, L, s, { r, axisFrac, gU, gW, progress }) {
-  const { site, boundary } = L.sites[s], n = L.n, alpha = TAU * axisFrac, ca = Math.cos(alpha), sa = Math.sin(alpha);
-  const rU = gU > 0 ? 0.3 * r : 0, rW = gW > 0 ? 0.3 * r : 0, xR = r - 2 * rW, xL = -r + 2 * rU;      // (the eyelets' radii)
-  const zLen = 0.5 - gU / 2 - gW / 2;
-  const target = (g) => {       // where rim fraction g ends up, in axis coordinates
-    if (g < gW / 2 || g > 1 - gW / 2) { const u = mod(g + gW / 2, 1) / gW, ph = Math.PI + TAU * u; return [xR + rW + rW * Math.cos(ph), rW * Math.sin(ph)]; }
-    if (g <= 0.5 - gU / 2) { const v = (g - gW / 2) / zLen; return [xR + (xL - xR) * v, 0]; }
-    if (g < 0.5 + gU / 2) { const u = (g - (0.5 - gU / 2)) / gU, ph = TAU * u; return [xL - rU + rU * Math.cos(ph), rU * Math.sin(ph)]; }
-    const v = (g - (0.5 + gU / 2)) / zLen; return [xL + (xR - xL) * v, 0];
-  };
+export function addPurse(scene, L, s, { r, axis, progress }) {
+  const { site, boundary } = L.sites[s], ca = Math.cos(axis), sa = Math.sin(axis);
   return addCell(scene, {
     site, boundary, Rs: L.Rs, ni: 6,
     hole: (j, th, out) => {
-      const e = smooth(Math.min(1, Math.max(0, progress()))), g = mod(j / n - axisFrac, 1), T = target(g);
-      const x0 = r * Math.cos(th), y0 = r * Math.sin(th), x1 = T[0] * ca - T[1] * sa, y1 = T[0] * sa + T[1] * ca;
-      out[0] = x0 + (x1 - x0) * e; out[1] = y0 + (y1 - y0) * e;
+      const x = r * Math.cos(th - axis), y = r * Math.sin(th - axis) * (1 - smooth(progress()));
+      out[0] = x * ca - y * sa; out[1] = x * sa + y * ca;
     },
-  });
+  }).rim;
 }
 
 /**
- * The twisted strap. cell: a round hole of radius r at `site`; z lies on rim samples jz - hw .. jz + hw and its
- * mate on the opposite samples. Each flap is 2 hw columns wide and grows to the middle of the hole, turning a
- * quarter turn about the line from lip to lip; they meet edge to edge, standing upright, front against back.
- * -> the two flaps
+ * A loop: the small round hole that a stretch of the word has to itself, cut into whatever sheet is under it (../geo/charts.js). at(): where it
+ * is now, { p, size, rim }; edges(hole): the stretch on its rim, as draw.js lays it; opts: wordLines'
  */
-export function addStrap(scene, cell, site, { r, n, jz, hw, progress }) {
-  const m = 10, cols = 2 * hw, w = (TAU * hw) / n, phi = (TAU * jz) / n;
-  const yx = Math.cos(phi), yy = Math.sin(phi), xx = Math.sin(phi), xy = -Math.cos(phi);      // strap axes in the chart
-  const half = r * Math.sin(w), reach = r * Math.cos(w);
-  // S(u, s) in strap coordinates (x', y', z): a chord strap from lip to lip with a half twist, eased onto the round lips
-  const chord = (u, s) => { const k = (2 * u - 1) * half, c = Math.cos(Math.PI * s), sn = Math.sin(Math.PI * s); return [-k * c, reach * (1 - 2 * s), k * sn]; };
-  const lip0 = (u) => { const b = w * (1 - 2 * u); return [r * Math.sin(b), r * Math.cos(b), 0]; };
-  const lip1 = (u) => { const b = w * (1 - 2 * u); return [-r * Math.sin(b), -r * Math.cos(b), 0]; };
-  const S = (u, s) => {
-    const p = chord(u, s), a = lip0(u), a0 = chord(u, 0), b = lip1(u), b0 = chord(u, 1), ka = (1 - s) ** 3, kb = s ** 3;
-    return [p[0] + ka * (a[0] - a0[0]) + kb * (b[0] - b0[0]), p[1] + ka * (a[1] - a0[1]) + kb * (b[1] - b0[1]), p[2] + ka * (a[2] - a0[2]) + kb * (b[2] - b0[2])];
-  };
-  return [0, 1].map((side) => {
-    const base = scene.alloc(m * (cols + 1));
-    const foot = (c) => cell.rim(side === 0 ? jz - hw + c : jz + n / 2 - hw + c);
-    const idx = (k, c) => (k === 0 ? foot(c) : base + (k - 1) * (cols + 1) + c);
-    for (let k = 0; k < m; k++) for (let c = 0; c < cols; c++) { const a = idx(k, c), b = idx(k, c + 1), d = idx(k + 1, c + 1), e = idx(k + 1, c); scene.tri(a, b, d); scene.tri(a, d, e); }
-    scene.onUpdate((P) => {
-      const e = smooth(Math.min(1, Math.max(0, progress())));
-      for (let k = 1; k <= m; k++) {
-        const s = side === 0 ? (e / 2) * (k / m) : 1 - (e / 2) * (k / m);
-        for (let c = 0; c <= cols; c++) { const q = S(c / cols, s); site.toWorld(q[0] * xx + q[1] * yx, q[0] * xy + q[1] * yy, q[2], P, 3 * idx(k, c)); }
-      }
-    });
-    return { end: (c) => idx(m, c), edge: (k, c) => idx(k, c), cols, m };
-  });
+export function addLoop(scene, at, edges, opts) {
+  let hole = null;
+  scene.onUpdate(() => { hole = at(); });
+  scene.addCut(() => hole);
+  scene.addLines(() => wordLines({ point: (i) => hole.rim[i] }, (j) => j, hole.rim.length, edges(hole), opts));
 }

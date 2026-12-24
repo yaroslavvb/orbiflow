@@ -3,221 +3,204 @@
 // not take part is drawn as it stands (view.js), the piece being zipped is drawn here, in motion.
 //
 //   the polygon zipped to itself     Figure 8.1 first: it inflates into a ball with one hole
-//   one rim, arrows opposite         the hole closes like a purse; unzipped arcs of rim stay as eyelets (8.4, 8.6)
-//   one rim, arrows the same way     all of the rim zipped: the crosscap of the Zippers tab (8.4); with rim left over: two
-//                                    flaps grow over the hole and meet with a half twist (8.7)
-//   two rims                         the two holes grow tubes that meet (8.3); rim left over stays as an eyelet
-//                                    where they meet (8.9)
-// Before a zip runs, the edges slide round their rim to where the motion needs them ("prep"): the two zips large,
-// the rest small. Sliding edges along a rim changes nothing.
+//   gathered                         the pair spreads over the whole of its rim, and what is left over is drawn off into loops,
+//                                    small round holes of their own that touch the pair's (lie.js)
+//   one rim, arrows opposite         the pair's hole closes like a purse (8.4, 8.6)
+//   one rim, arrows the same way     it closes crosswise: the crosscap of the Zippers tab (8.4, 8.7)
+//   two rims                         the two holes grow tubes that meet (8.3, 8.9)
+//   over                             the loops go over the sheet to where the next picture has them, and the ball turns to
+//                                    stand as it does there, so that the next picture takes over without a leap
 
 import { Scene, addCell, roundHole } from '../geo/scene.js';
-import { SIZES } from '../geo/layouts.js';
 import { addCrosscapFeature, addTube } from '../geo/features.js';
-import { TAU, mod, sub, norm, scale, addScaled, len, smooth, ramp } from '../geo/vec.js';
-import { zips } from './engine.js';
-import { buildScene, drawBallStatic, fillEmpty, rimKeys, holeRadius, slots, ballOf, SAMPLES } from './view.js';
-import { addPurse, addStrap, addInflate } from './parts.js';
-import { wordLines, fracPoint } from './draw.js';
-import { THEME } from '../theme.js';
+import { handleChart, crosscapChart, holeOn, holeAt, beside } from '../geo/charts.js';
+import { siteBeside } from '../geo/sites.js';
+import { TAU, add, sub, cross, dot, len, lerp, rotate, scale, smooth, ramp } from '../geo/vec.js';
+import { buildScene, drawBallStatic, fillEmpty, rimKeys, holeRadius, slots, ballOf, ballLook, inkOf, zippedLine, SAMPLES } from './view.js';
+import { addPurse, addInflate, addLoop } from './parts.js';
+import { wordLines, laid, fracPoint, BOLD_W } from './draw.js';
+import { rimsOf, rimWithLoops, arcOver, keyOf, seamAxis, toward, LOOP, APART } from './lie.js';
 
-const GAP = 0.22;            // a left-over stretch of rim keeps this share of the turn while a zip runs
 const n = SAMPLES;
-
-// ---- placements: where each edge of a word sits on its rim, as fractions of a turn
-const uniform = (m) => Array.from({ length: m }, (_, k) => ({ f0: k / m, f1: (k + 1) / m }));
-/** The word laid evenly, read as one turn that starts at edge p (the edges before it in the list lie a turn further on). */
-const readFrom = (m, p) => uniform(m).map((x, k) => (k < p ? { f0: x.f0 + 1, f1: x.f1 + 1 } : x));
-/** The word's edges from edge p on, placed at `target` in that order, shifted by whole turns so that they run in order and edge p lies near `ref`. */
-function placeFrom(p, target, ref) {
-  const m = target.length, out = new Array(m);
-  let prevEnd = -Infinity;
-  target.forEach((t, k) => {
-    const turn = t.f1 - t.f0;
-    let f0 = t.f0;
-    if (k === 0) f0 += Math.round((ref.f0 + ref.f1) / 2 - (t.f0 + t.f1) / 2);
-    else { f0 += Math.round(prevEnd - f0); while (f0 < prevEnd - 1e-9) f0 += 1; while (f0 - prevEnd > 1 - 1e-9) f0 -= 1; }
-    prevEnd = f0 + turn;
-    out[(p + k) % m] = { f0, f1: prevEnd };
-  });
-  return out;
-}
-const mix = (a, b, u) => a.map((x, k) => ({ f0: x.f0 + (b[k].f0 - x.f0) * u, f1: x.f1 + (b[k].f1 - x.f1) * u }));
-const moved = (a, b) => a.some((x, k) => Math.abs(x.f0 - b[k].f0) > 1e-3 || Math.abs(x.f1 - b[k].f1) > 1e-3);
-/** `count` edges laid evenly on [f0, f1]. */
-const within = (f0, f1, count) => Array.from({ length: count }, (_, k) => ({ f0: f0 + ((f1 - f0) * k) / count, f1: f0 + ((f1 - f0) * (k + 1)) / count }));
-
-/** Line specs' edges for a word at a placement; uncovered stretches of the rim are drawn in a quiet line. */
-function edgesOf(rim, pl, colorOf, skip = []) {
-  const out = [];
-  rim.forEach((e, k) => { if (!skip.includes(k)) out.push({ id: e.id, s: e.s, f0: pl[k].f0, f1: pl[k].f1, color: e.s ? colorOf(e.id) : THEME.ink }); });
-  const order = pl.map((p, k) => k).sort((x, y) => pl[x].f0 - pl[y].f0);
-  for (let i = 0; i < order.length; i++) {
-    const a = pl[order[i]], b = pl[order[(i + 1) % order.length]], end = i + 1 < order.length ? b.f0 : b.f0 + 1;
-    if (end - a.f1 > 2e-3) out.push({ id: null, s: 0, f0: a.f1, f1: end, color: THEME.soft });
-  }
-  return out;
-}
+/** How long the phases take, s, and the two rests: on the pair just zipped, and on the picture that has landed. */
+const BLOW_UP = 1.9, SHUT = { cap: 1.2, crosscap: 1.5, handle: 1.9 }, REST = 0.2, LANDED = 0.35;
+/** What goes round a rim, or over the ball, has this pace at the most, in ball radii a second, and takes so long at the least and at the most. */
+const PACE = 1.6, GATHER = [0.5, 1.2], WAY = [1, 2.2];
+/** Where nothing goes anywhere, the last phase is as long as the line takes to pale. */
+const PALE = 0.4;
+/** How long a way of that length takes, eased at both ends. */
+const timeFor = (long, [least, most]) => Math.min(most, Math.max(least, (1.5 * long) / PACE));
 
 /**
- * The motion of a step (one of stepsOf's, zipview.js), as a row of phases: [{ scene, frame, seconds, step(u) }]. A phase
+ * The motion of a step (one of stepsOf's, zipview.js), as a row of phases: [{ scene, seconds, step(u) }]. A phase
  * draws any of its moments (u: 0 .. 1) whatever was drawn before it: its scene is a function of u alone. One with no
- * scene is a rest on the picture before it. point: the cone point or cusp that the zip makes, if it makes one.
+ * scene is a rest on the picture before it; the one that goes over to the next picture is marked `over`. point: the cone point
+ * or cusp that the zip makes, if it makes one.
  */
 export function phasesOf(s, colorOf, point = null) {
-  // (a flat patch becomes a ball first, its rim round site 0)
-  const comp = s.before.comps[0], flat = s.looks0[0].kind === 'poly';
-  const a = { comp, look: flat ? { kind: 'ball', rims: new Map([[rimKeys(comp)[0], 0]]), tubes: [], caps: [] } : s.looks0[0], id: s.id, colorOf, point };
-  let row;
   try {
-    const [A, B] = zips(s.before).get(s.id);
-    row = [...(flat ? [inflate(a)] : []), ...(A.r === B.r ? sameRim(a, A, B) : twoRims(a, A, B)), rest(s.info.gaping ? 1.0 : 0.45)];
+    const comp = s.before.comps[0], [slot] = slots(1).list, a = { s, comp, slot, look: ballLook(s.looks0[0], comp), rims: rimsOf(s), colorOf, ink: inkOf(colorOf), point, size: 0.11 * slot.R };
+    return [...(s.looks0[0].kind === 'poly' ? [blowUp(a)] : []), ...gather(a), SHUTS[s.info.kind](a), rest(REST), over(a), rest(LANDED)];
   } catch (err) {
     if (typeof console !== 'undefined') console.warn('phasesOf: no motion for this zip', err);
     // (the two arrows stand out for a moment, then the picture changes)
-    row = [phase(0.7, () => buildScene(s.before, s.looks0, { colorOf, hot: () => s.id }))];
+    return [phase(0.7, () => buildScene(s.before, s.looks0, { colorOf, hot: () => s.id }).scene)];
   }
-  try { return row.map((enter) => enter()); } catch { return []; }
 }
-/** A phase that lasts `seconds`: build(at) makes its picture, { scene, frame }, which reads at every draw how far it has come, at.u. */
-const phase = (seconds, build) => () => { const at = { u: 0 }, { scene, frame } = build(at); return { scene, frame, seconds, step(u) { at.u = u; } }; };
-const rest = (seconds) => () => ({ scene: null, frame: null, seconds, step() {} });
+/** A phase that lasts `seconds`: build(at) makes its scene, which reads at every draw how far it has come, at.u. */
+function phase(seconds, build) { const at = { u: 0 }; return { scene: build(at), seconds, step(u) { at.u = u; } }; }
+const rest = (seconds) => ({ scene: null, seconds, step() {} });
 
-/** The picture of the ball in which its rims of `skipKeys` are drawn by `draw(scene, L, taken)`, and the rest of it as it stands. */
-function ballWith(a, skipKeys, draw) {
-  const scene = new Scene(), S = slots(1), { L, taken } = drawBallStatic(scene, a.comp, a.look, S.list[0], n, { colorOf: a.colorOf, skipKeys });
-  draw(scene, L, taken);
-  fillEmpty(scene, L, taken);
-  return { scene, frame: S.frame };
+/** The picture of the ball before the zip: the rims that the zip touches are drawn by `draw(scene, L)`, and the rest of it as it stands. */
+function ballWith(a, draw) {
+  const scene = new Scene(), sites = a.rims.map((g) => g.site), skipKeys = new Set(rimKeys(a.comp).filter((k) => sites.includes(a.look.rims.get(k))));
+  const { L, taken } = drawBallStatic(scene, a.comp, a.look, a.slot, n, { colorOf: a.colorOf, skipKeys });
+  fillEmpty(scene, L, new Set([...taken, ...sites]));
+  scene.still();
+  draw(scene, L);
+  return scene;
 }
 
 // ---- Figure 8.1
-const inflate = (a) => phase(1.35, (at) => {
-  const scene = new Scene(), S = slots(1), slot = S.list[0], st = ballOf(slot, n, a.look).sites[0].site, rim = a.comp.rims[0], pl = uniform(rim.length);
+const blowUp = (a) => phase(BLOW_UP, (at) => {
+  const scene = new Scene(), { slot } = a, st = ballOf(slot, n, a.look).sites[0].site, rim = a.comp.rims[0];
   const part = addInflate(scene, { center: slot.center, R: slot.R, m: rim.length, n0: st.n, e1: st.e1, e2: st.e2, rh: holeRadius(rim.length) * slot.R, progress: () => at.u });
-  scene.addLines((sc) => wordLines(sc, part.ring, part.n, edgesOf(rim, pl, a.colorOf), { size: 0.11 * slot.R, hot: () => a.id }));
-  return { scene, frame: S.frame };
+  scene.addLines((sc) => wordLines(sc, part.ring, part.n, laid(rim, 0, 1, a.ink), { size: a.size, hot: () => a.s.id }));
+  return scene;
 });
 
-// ---- the edges slide to where the zip needs them; the hole takes the size the zip needs
-function prep(a, items) {
-  if (!items.some((it) => moved(it.from, it.to) || Math.abs(it.r0 - it.r1) > 1e-4)) return [];
-  return [phase(0.5, (at) => ballWith(a, new Set(items.map((it) => it.key)), (scene, L, taken) => {
-    for (const it of items) {
-      taken.add(it.site);
-      const cell = addCell(scene, { site: L.sites[it.site].site, boundary: L.sites[it.site].boundary, Rs: L.Rs, hole: roundHole(() => it.r0 + (it.r1 - it.r0) * smooth(at.u)) });
-      scene.addLines((sc) => wordLines(sc, cell.rim, n, edgesOf(it.rim, mix(it.from, it.to, smooth(at.u)), a.colorOf), { size: 0.11 * L.R, hot: () => a.id }));
-    }
-  }))];
+// ---- the rims are gathered for the zip: they turn and take their size, and the loops come out of them
+/** An angle, less whole turns: the short way round. */
+const nearest = (x) => x - TAU * Math.round(x / TAU);
+/** The pair's edges on the round rim of g, from the direction `dir` on, over all of it but what the loops still have there: the part `kept` of what they had. */
+function spread(g, dir, kept, ink) {
+  const [h0, h1] = [0, Math.PI].map((off) => kept * (g.loops.find((l) => l.off === off)?.half ?? 0)), [first, second] = g.pair;
+  const on = (e, from, to) => laid([e], from / TAU, to / TAU, ink);
+  return second ? [...on(first, dir + h0, dir + Math.PI - h1), ...on(second, dir + Math.PI + h1, dir + TAU - h0)] : on(first, dir + h0, dir + TAU - h0);
 }
-
-// ---- one rim
-function sameRim(a, A, B) {
-  if (A.p > B.p) [A, B] = [B, A];
-  const { R } = slots(1).list[0], rim = a.comp.rims[A.r], m = rim.length, key = rimKeys(a.comp)[A.r], site = a.look.rims.get(key);
-  const lenU = B.p - A.p - 1, lenW = m - 2 - lenU, r0 = holeRadius(m) * R, midZ = (A.p + 0.5) / m;
-  const from = readFrom(m, A.p), size = 0.11 * R, skip = new Set([key]);
-  // place the word: z, then U, then z', then W, each on its given stretch
-  const place = (z, U, zz, W) => placeFrom(A.p, [z, ...within(U[0], U[1], lenU), zz, ...within(W[0], W[1], lenW)], from[A.p]);
-
-  if (A.s !== B.s) {
-    // the purse: gap W at the axis, z, gap U opposite, z'
-    const gU = lenU ? GAP : 0, gW = lenW ? GAP : 0, axis = midZ - (0.5 + gW / 2 - gU / 2) / 2;
-    const to = place({ f0: axis + gW / 2, f1: axis + 0.5 - gU / 2 }, [axis + 0.5 - gU / 2, axis + 0.5 + gU / 2], { f0: axis + 0.5 + gU / 2, f1: axis + 1 - gW / 2 }, [axis + 1 - gW / 2, axis + 1 + gW / 2]);
-    return [...prep(a, [{ key, site, rim, from, to, r0, r1: r0 }]), phase(1.3, (at) => ballWith(a, skip, (scene, L, taken) => {
-      taken.add(site);
-      const cell = addPurse(scene, L, site, { r: r0, axisFrac: mod(axis, 1), gU, gW, progress: () => at.u });
-      scene.addLines((sc) => wordLines(sc, cell.rim, n, edgesOf(rim, to, a.colorOf), { size, hot: () => a.id, arrows: () => 1 - ramp(at.u, 0.7, 0.95) }));
-      if (lenU === 0 && a.point && (a.point.kind === 'cone' || a.point.kind === 'cusp')) {
-        scene.addConeMarks((sc) => {
-          const alpha = smooth(Math.min(1, at.u / 0.25));
-          if (!(alpha > 0.01)) return null;
-          return { id: a.point.id, kind: a.point.kind, order: a.point.order, color: a.point.color, p: fracPoint(sc, cell.rim, n, axis + 0.5), alpha, xray: 0.3 };
-        });
-      }
-    }))];
-  }
-
-  // all of the rim is zipped to itself crosswise: the crosscap of the Zippers tab
-  if (lenU + lenW === 0) return [phase(1.5, (at) => ballWith(a, skip, (scene, L, taken) => {
-    taken.add(site);
-    addCrosscapFeature(scene, L, site, { progress: () => at.u, color: () => a.colorOf(a.id), axis: TAU * from[A.p].f0, rh: r0, sense: A.s });
-  }))];
-
-  // rim is left over: two flaps and a half twist
-  const hw = 4, jz = Math.round(midZ * n), cz = jz / n, wz = (2 * hw) / n, rS = Math.max(r0, 0.3 * R);
-  const to = place({ f0: cz - wz / 2, f1: cz + wz / 2 }, [cz + wz / 2, cz + 0.5 - wz / 2], { f0: cz + 0.5 - wz / 2, f1: cz + 0.5 + wz / 2 }, [cz + 0.5 + wz / 2, cz + 1 - wz / 2]);
-  const color = a.colorOf(a.id);
-  return [...prep(a, [{ key, site, rim, from, to, r0, r1: rS }]), phase(1.7, (at) => ballWith(a, skip, (scene, L, taken) => {
-    taken.add(site);
-    const st = L.sites[site], cell = addCell(scene, { site: st.site, boundary: st.boundary, Rs: L.Rs, hole: roundHole(rS) });
-    const flaps = addStrap(scene, cell, st.site, { r: rS, n, jz, hw, progress: () => at.u });
-    scene.addLines((sc) => wordLines(sc, cell.rim, n, edgesOf(rim, to, a.colorOf, [A.p, B.p]), { size }));
-    scene.addLines((sc) => flaps.flatMap((fl, i) => stripEdge(sc, fl, color, (i === 0 ? A.s : B.s), size, 1 - ramp(at.u, 0.75, 0.95))));
-  }))];
+/**
+ * A loop that comes out of the round hole of radius r about `site`, its middle `out` from there in the direction a: its rim goes through the two ends of the
+ * stretch, `half` to either side of a, that it still has of that hole's. from: where on its own rim that stretch begins, as a share of a turn; it ends as far before the turn is full
+ */
+function comingOut(site, r, a, half, out) {
+  const own = siteBeside(site, out, a), end = [0, 0, 0];
+  site.toWorld(r * Math.cos(a - half), r * Math.sin(a - half), 0, end, 0);
+  const v = sub(end, own.origin);
+  return { ...holeAt(own, 2 * own.R * Math.asin(len(v) / (2 * own.R))), from: Math.atan2(dot(v, own.e2), dot(v, own.e1)) / TAU };
 }
-
-/** The free end of a flap as a zip: its line, and an arrowhead lying in the flap. */
-function stripEdge(sc, fl, color, sense, size, arrowAlpha) {
-  const pts = [];
-  for (let c = 0; c <= fl.cols; c++) pts.push(...sc.point(fl.end(c)));
-  const out = [{ points: Float32Array.from(pts), color, width: 3, xray: 0.4 }];
-  if (arrowAlpha > 0.01) {
-    const c = fl.cols / 2, p = sc.point(fl.end(c)), t = scale(norm(sub(sc.point(fl.end(c + 1)), sc.point(fl.end(c - 1)))), sense);
-    const back = sub(p, sc.point(fl.edge(fl.m - 1, c))), bl = len(back);
-    if (bl > 1e-5) {
-      const side = scale(back, 1 / bl), tip = addScaled(p, t, 0.5 * size), tail = addScaled(p, t, -0.4 * size);
-      out.push({ points: Float32Array.from([...addScaled(tail, side, -0.45 * size), ...tip, ...addScaled(tail, side, 0.45 * size)]), color, width: 3.2, alpha: arrowAlpha, xray: 0.4 });
-    }
-  }
-  return out;
-}
-
-// ---- two rims of one ball
-function twoRims(a, A, B) {
-  const slot = slots(1).list[0], [rimA, rimB] = [A, B].map((q) => a.comp.rims[q.r]), keys = rimKeys(a.comp), keyA = keys[A.r], keyB = keys[B.r];
-  const sa = a.look.rims.get(keyA), sb = a.look.rims.get(keyB);
-  const L0 = ballOf(slot, n, a.look);
-  const jA = L0.sites[sa].toward.get(sb), jB = L0.sites[sb].toward.get(sa);
-  if (jA === undefined || jB === undefined) return [];
-  const gA = rimA.length > 1 ? GAP : 0, gB = rimB.length > 1 ? GAP : 0;
-  const delta = gA || gB ? Math.PI * GAP : 0, back = 0.075 * slot.R;
-  const cA = jA / n + 0.5, cB = jB / n - 0.5;      // the middle of each rim's left-over stretch
-  const rT = (SIZES.rt + SIZES.f) * slot.R;
-  const lay = (rim, p, c, g) => {
-    const m = rim.length, from = readFrom(m, p);
-    return { from, to: placeFrom(p, [{ f0: c + g / 2, f1: c + 1 - g / 2 }, ...within(c + 1 - g / 2, c + 1 + g / 2, m - 1)], from[p]) };
-  };
-  const layA = lay(rimA, A.p, cA, gA), layB = lay(rimB, B.p, cB, gB);
-  // where column c of a tube half ends: outside the window it is zipped, inside it stops short (the eyelet)
-  const endOf = (g) => (c) => {
-    const fc = c / n;
-    if (g > 0 && Math.abs(fc - 0.5) < g / 2 - 1e-9) { const u = (fc - (0.5 - g / 2)) / g; return { psi: Math.PI - delta + 2 * delta * u, back: back * Math.sin(Math.PI * u) }; }
-    const v = mod(fc - (0.5 + g / 2), 1) / (1 - g);
-    return { psi: Math.PI + delta + v * (TAU - 2 * delta), back: 0 };
-  };
-  // the word of a rim in the columns of its tube half: z first, then the rest in the window
-  const columns = (rim, p, g, reversed) => {
-    const m = rim.length, rest = []; for (let k = 1; k < m; k++) rest.push(rim[(p + k) % m]);
-    const edges = [{ id: rim[p].id, s: reversed ? -rim[p].s : rim[p].s, f0: 0.5 + g / 2, f1: 1.5 - g / 2, color: a.colorOf(rim[p].id) }];
-    const slotsIn = within(1.5 - g / 2, 1.5 + g / 2, m - 1);
-    rest.forEach((e, k) => {
-      const w = reversed ? slotsIn[m - 2 - k] : slotsIn[k];
-      edges.push({ id: e.id, s: reversed ? -e.s : e.s, f0: w.f0, f1: w.f1, color: e.s ? a.colorOf(e.id) : THEME.ink });
+function gather(a) {
+  const turns = a.rims.map((g) => nearest(g.a1 - g.a0)), halfOf = (g) => Math.max(0, ...g.loops.map((l) => l.half));
+  if (a.rims.every((g, i) => !g.loops.length && Math.abs(turns[i]) < 1e-3 && Math.abs(g.r1 - g.r0) < 1e-4)) return [];
+  const long = Math.max(...a.rims.map((g, i) => ((g.r0 + g.r1) / 2) * (Math.abs(turns[i]) + halfOf(g))));      // (of an end of the pair, round the rim)
+  return [phase(timeFor(long, GATHER), (at) => ballWith(a, (scene, L) => {
+    const go = () => smooth(at.u);
+    a.rims.forEach((g, i) => {
+      const { site, boundary } = L.sites[g.site], r = () => (g.r0 + (g.r1 - g.r0) * go()) * L.R, dir = () => g.a0 + turns[i] * go(), kept = () => 1 - go();
+      const cell = addCell(scene, { site, boundary, Rs: L.Rs, hole: roundHole(r) });
+      scene.addLines((sc) => wordLines(sc, cell.rim, n, spread(g, dir(), kept(), a.ink), { size: a.size, hot: () => a.s.id }));
+      for (const l of g.loops) addLoop(scene, () => comingOut(site, r(), dir() + l.off, kept() * l.half, go() * APART * L.R), (hole) => laid(l.edges, hole.from, 1 - hole.from, a.ink), { size: a.size });
     });
-    return edges;
+  }))];
+}
+
+// ---- the pair's hole, or holes, shut
+/** The pair's edges on a ring of n samples as they are zipped: their arrowheads go as the two edges meet. */
+const pairOn = (a, at, scene, ring, edges) => scene.addLines((sc) => wordLines(sc, ring, n, edges, { size: a.size, hot: () => a.s.id, arrows: () => 1 - ramp(at.u, 0.7, 0.95) }));
+/** A loop beside the pair, where hole() has it. */
+const riding = (a, scene, loop, hole) => addLoop(scene, hole, () => laid(loop.edges, 0, 1, a.ink), { size: a.size });
+
+const SHUTS = {
+  cap: (a) => phase(SHUT.cap, (at) => ballWith(a, (scene, L) => {
+    const [g] = a.rims, { site } = L.sites[g.site], rim = addPurse(scene, L, g.site, { r: g.r1 * L.R, axis: g.a1, progress: () => at.u });
+    pairOn(a, at, scene, rim, spread(g, g.a1, 0, a.ink));
+    for (const l of g.loops) { const hole = holeAt(siteBeside(site, APART * L.R, g.a1 + l.off), LOOP * L.R); riding(a, scene, l, () => hole); }
+    // (a cone point is where the pair's two edges meet: across from the loop)
+    if (a.point && (a.point.kind === 'cone' || a.point.kind === 'cusp')) scene.addConeMarks((sc) => {
+      const alpha = smooth(at.u / 0.25);
+      return alpha > 0.01 ? { id: a.point.id, kind: a.point.kind, order: a.point.order, color: a.point.color, p: fracPoint(sc, rim, n, g.a1 / TAU + 0.5), alpha, xray: 0.3 } : null;
+    });
+  })),
+  crosscap: (a) => phase(SHUT.crosscap, (at) => ballWith(a, (scene, L) => {
+    const [g] = a.rims, how = { axis: seamAxis(g), rh: g.r1 * L.R }, seam = addCrosscapFeature(scene, L, g.site, { ...how, progress: () => at.u });
+    pairOn(a, at, scene, seam, spread(g, g.a1, 0, a.ink));
+    // (the pair's two corners, which are one point of the surface)
+    scene.addMarkers((sc) => {
+      const alpha = ramp(at.u, 0, 0.15) * (1 - ramp(at.u, 0.85, 1));
+      return alpha > 0.01 ? [0, 0.5].map((f) => ({ p: fracPoint(sc, seam, n, g.a1 / TAU + f), color: a.colorOf(a.s.id), size: 7, shape: 'dot', alpha })) : null;
+    });
+    const chart = crosscapChart(L, g.site, { ...how, shut: () => smooth(at.u) });
+    for (const l of g.loops) riding(a, scene, l, () => holeOn(chart, beside(chart, chart.seam, g.a1, LOOP * L.R), g.a1, LOOP * L.R));
+  })),
+  handle: (a) => phase(SHUT.handle, (at) => ballWith(a, (scene, L) => {
+    const [A, B] = a.rims, ends = addTube(scene, L, A.site, B.site, { progress: () => at.u });
+    // (each edge goes once round the end of its half, from the side away from the other hole; the second half's columns run the other way round)
+    [A, B].forEach((g, i) => pairOn(a, at, scene, ends[i], laid([{ ...g.pair[0], s: i ? -g.pair[0].s : g.pair[0].s }], 0.5, 1.5, a.ink)));
+    for (const [g, other] of [[A, B], [B, A]]) for (const l of g.loops) {
+      const chart = handleChart(L, g.site, other.site);
+      riding(a, scene, l, () => holeOn(chart, beside(chart, chart.end(smooth(at.u)), Math.PI, LOOP * L.R), Math.PI, LOOP * L.R));
+    }
+  })),
+};
+
+// ---- what is left over goes to where the next picture has it
+/** The way of a loop of the rim g over the next picture's ball L: { long, at(w): the hole after the part w of it }. */
+function wayOf(a, L, g, loop) {
+  const { kind } = a.s.info, to = a.s.looksAfter[0].rims.get(keyOf(loop)), r0 = LOOP * L.R, r1 = holeRadius(loop.edges.length) * L.R;
+  if (kind === 'cap') {
+    // (it grows once it is out: small, it passes between the cone points that stand round the site)
+    const arc = arcOver(L, g, loop, to);
+    return { long: arc.angle, at: (w) => holeAt(arc.at(w), r0 + (r1 - r0) * smooth((w - 0.45) / 0.55)) };
+  }
+  // down the handle, and round it to the side of the site it goes to, or down the crosscap's cleft; then out from the foot, where it grows
+  const handle = kind === 'handle', chart = handle ? handleChart(L, g.site, a.rims.find((x) => x !== g).site) : crosscapChart(L, g.site, { axis: seamAxis(g) });
+  const psi = handle ? Math.PI : g.a1, round = nearest(toward(g.site, to) - chart.turn - psi);
+  const q0 = beside(chart, handle ? chart.end(1) : chart.seam, psi, r0), q1 = Math.acos(dot(L.sites[g.site].site.n, L.sites[to].site.n)) * L.R - chart.rim;
+  return {
+    long: (q1 - q0) / L.R,
+    at(w) { const q = q0 + (q1 - q0) * w, r = r0 + (r1 - r0) * smooth(q / q1); return holeOn(chart, q, psi + round * smooth(w), 2 * L.R * Math.sin(r / (2 * L.R))); },
   };
-  return [
-    ...prep(a, [
-      { key: keyA, site: sa, rim: rimA, ...layA, r0: holeRadius(rimA.length) * slot.R, r1: rT },
-      { key: keyB, site: sb, rim: rimB, ...layB, r0: holeRadius(rimB.length) * slot.R, r1: rT },
-    ]),
-    phase(1.9, (at) => ballWith(a, new Set([keyA, keyB]), (scene, L, taken) => {
-      taken.add(sa); taken.add(sb);
-      const [endA, endB] = addTube(scene, L, sa, sb, { progress: () => at.u, endA: delta ? endOf(gA) : null, endB: delta ? endOf(gB) : null });
-      const eA = columns(rimA, A.p, gA, false), eB = columns(rimB, B.p, gB, true), opts = { size: 0.11 * slot.R, arrows: () => 1 - ramp(at.u, 0.8, 0.97), hot: () => a.id };
-      scene.addLines((sc) => wordLines(sc, endA, n, eA, opts));
-      scene.addLines((sc) => wordLines(sc, endB, n, eB, opts));
-    })),
-  ];
+}
+/** The turn that takes the ball L0 onto the ball L1: { axis, angle }. */
+function turnBetween(L0, L1) {
+  const p = L0.sites[0].site, q = L1.sites[0].site, v = add(add(cross(p.n, q.n), cross(p.e1, q.e1)), cross(p.e2, q.e2)), l = len(v);
+  return { axis: l > 1e-9 ? scale(v, 1 / l) : p.n, angle: Math.atan2(l / 2, (dot(p.n, q.n) + dot(p.e1, q.e1) + dot(p.e2, q.e2) - 1) / 2) };
+}
+/** All that stands in the scene so far is turned as one about c and `axis`, by angle() now. -> turned(p): a point turned with it */
+function turnsAsOne(scene, c, axis, angle) {
+  scene.still();
+  const count = 3 * scene.count;
+  let at = null, M = null;                                   // (where it stands unturned; the turn now, by its columns)
+  const turned = (p) => { const x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2]; return [0, 1, 2].map((i) => c[i] + M[0][i] * x + M[1][i] * y + M[2][i] * z); };
+  scene.onUpdate((P) => {
+    at ||= P.slice(0, count);
+    M = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => rotate(e, axis, angle()));
+    for (let q = 0; q < count; q += 3) {
+      const x = at[q] - c[0], y = at[q + 1] - c[1], z = at[q + 2] - c[2];
+      for (let i = 0; i < 3; i++) P[q + i] = c[i] + M[0][i] * x + M[1][i] * y + M[2][i] * z;
+    }
+  });
+  return turned;
+}
+function over(a) {
+  const { s, slot } = a, { kind } = s.info, after = s.looksAfter[0], g = rimWithLoops(a.rims);
+  const L = ballOf(slot, n, after), turn = turnBetween(ballOf(slot, n, a.look), L), ways = g.loops.map((l) => wayOf(a, L, g, l));
+  // (a cone point goes out from the seam's end to its place meanwhile: zipview.js, spikesOf)
+  const long = Math.max(turn.angle, ...ways.map((w) => w.long), s.stand ? s.stand.far - g.r1 : 0), goes = long > 1e-6;
+  return { ...phase(goes ? timeFor(long, WAY) : PALE, (at) => {
+    const scene = new Scene(), go = () => smooth(at.u);
+    /** The line that was just zipped goes from the pair's, bold and in its colour, to what is left of it: `to`. */
+    const paling = (to) => { const k = ramp(at.u, 0, goes ? 0.45 : 1); return { color: lerp(a.colorOf(s.id), to.color, k), width: BOLD_W + (to.width - BOLD_W) * k, alpha: 1 + (to.alpha - 1) * k }; };
+    const newest = { handle: after.tubes.length - 1, crosscap: after.caps.length - 1 }[kind], seam = (of, i) => (of === kind && i === newest ? paling(zippedLine(of)) : zippedLine(of));
+    fillEmpty(scene, L, drawBallStatic(scene, s.after.comps[0], after, slot, n, { colorOf: a.colorOf, skipKeys: new Set(g.loops.map(keyOf)), seam }).taken);
+    const turned = turnsAsOne(scene, slot.center, turn.axis, () => (go() - 1) * turn.angle);
+    g.loops.forEach((l, i) => {
+      const now = () => { const hole = ways[i].at(go()); return { ...hole, p: turned(hole.p), rim: hole.rim.map(turned) }; };
+      addLoop(scene, now, () => laid(l.edges, 0, 1, a.ink), { size: a.size, hot: () => s.next, heat: () => ramp(at.u, 0.6, 1) });
+    });
+    if (kind === 'cap') {                                    // (the next picture has no line where a purse has shut: it goes altogether)
+      const { site } = L.sites[g.site], line = Array.from({ length: n + 1 }, (_, i) => siteBeside(site, g.r1 * L.R * ((2 * i) / n - 1), g.a1).origin);
+      scene.addLines(() => { const as = paling({ color: a.colorOf(s.id), width: BOLD_W, alpha: 0 }); return as.alpha > 0.01 ? { points: Float32Array.from(line.flatMap(turned)), xray: 0.4, ...as } : null; });
+    }
+    return scene;
+  }), over: true };
 }

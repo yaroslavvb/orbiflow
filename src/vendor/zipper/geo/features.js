@@ -1,18 +1,18 @@
 // features.js — what can sit at a site of a body: nothing, a hole (scene.js, addCell), and what a zipper makes of holes.
 //
 // Every builder takes the scene, the layout and a site index (two for a tube), builds the cell(s) and
-// whatever is attached. `progress` is a function returning 0 (open: the hole or holes
-// with their arrows) .. 1 (zipped). Chapter 8, pp. 94-95:
+// whatever is attached. `progress` is a function returning 0 (open: the hole or holes) .. 1 (zipped). The lines on it
+// are the caller's. Chapter 8, pp. 94-95:
 //   cap          one hole, its two zips in opposite senses   the hole just closes
 //   crosscap     one hole, its two zips in the same sense    each rim point meets the opposite one; the sheet crosses itself
 //   handle       two holes, zips in opposite senses          two tubes grow out of the same side and meet
 //   crosshandle  two holes, zips in the same sense           one tube grows out, the other in; they meet through the sheet
 // A cap is a hole that moves (../zipper/parts.js, addPurse); a crosshandle is never made here (../zipper/view.js).
 
-import { addCell, addTubeHalf, addCrosscap, noHole, roundHole, ringPoints, chevron } from './scene.js';
+import { addCell, addTubeHalf, addCrosscap, noHole, roundHole } from './scene.js';
 import { bezier } from './curve.js';
 import { SIZES } from './layouts.js';
-import { add, sub, norm, cross, addScaled, smooth, ramp } from './vec.js';
+import { add, sub, norm, cross, addScaled, smooth } from './vec.js';
 
 export const LINE_W = 2.6;
 
@@ -22,44 +22,34 @@ export function addEmpty(scene, L, s) {
   addCell(scene, { site, boundary, Rs: L.Rs, hole: noHole, ni: 8 });
 }
 
-/**
- * A hole whose rim is zipped to itself crosswise. p. 94, "Zipping a crosscap". The rim's two halves are the two zips,
- * each in color() and with an arrowhead half-way, which goes as they close.
- */
-export function addCrosscapFeature(scene, L, s, { progress, color, axis, rh = SIZES.hole * L.R, sense = 1 }) {
-  const { site, boundary } = L.sites[s], { n, R } = L, rc = SIZES.rc * R;
-  const cell = addCell(scene, { site, boundary, Rs: L.Rs, hole: roundHole(rc), ni: 2 });
-  const { seam } = addCrosscap(scene, { site, rc, rh, H: SIZES.H * R, k: SIZES.k * R, n, rim: cell.rim, progress: () => smooth(progress()), axis });
-  const j0 = Math.round((axis / (2 * Math.PI)) * n), starts = [j0, j0 + n / 2];
-  scene.addLines((sc) => {
-    const alpha = 1 - 0.55 * ramp(progress(), 0.97, 1), arrow = (1 - ramp(progress(), 0.75, 0.95)) * alpha, out = [];
-    for (const c of starts) {
-      out.push({ points: ringPoints(sc, seam, n, c, c + n / 2), color: color(), width: LINE_W, alpha, xray: 0.4 });
-      const head = arrow > 0.01 ? chevron(sc, seam, n, c + n / 4, sense, 0.1) : null;
-      if (head) out.push({ points: head, color: color(), width: LINE_W + 0.4, alpha: arrow, xray: 0.4 });
-    }
-    return out;
-  });
-  scene.addMarkers((sc) => (progress() < 0.999 ? starts.map((c) => ({ p: sc.point(seam(c)), color: color(), size: 7, shape: 'dot' })) : null));
+/** The cross-cap at the site s of L (scene.js, putOnCap): zipped from a hole of radius rh, its seam highest in the direction `axis`. */
+export const capAt = (L, s, { axis, rh = SIZES.hole * L.R }) => ({ site: L.sites[s].site, rc: SIZES.rc * L.R, rh, H: SIZES.H * L.R, k: SIZES.k * L.R, axis });
+/** A hole whose rim is zipped to itself crosswise. p. 94, "Zipping a crosscap". -> its rim, and then its seam: the ring of n samples */
+export function addCrosscapFeature(scene, L, s, { progress, axis, rh }) {
+  const cap = capAt(L, s, { axis, rh }), cell = addCell(scene, { site: cap.site, boundary: L.sites[s].boundary, Rs: L.Rs, hole: roundHole(cap.rc), ni: 2 });
+  return addCrosscap(scene, { cap, n: L.n, rim: cell.rim, progress: () => smooth(progress()) }).seam;
 }
 
+/** The handle between the sites a and b of L, whose halves meet in the middle: what both are made from (scene.js, tubeWall). */
+export function handleLine(L, a, b) {
+  const { R } = L, A = L.sites[a].site, B = L.sites[b].site;
+  const l = SIZES.arch * R * 1.5;                       // the two holes lean apart on the ball: reach further
+  const curve = bezier([A.origin, addScaled(A.origin, A.n, l), addScaled(B.origin, B.n, l), B.origin]);
+  return { curve, W: norm(cross(norm(add(A.n, B.n)), sub(B.origin, A.origin))), rt: SIZES.rt * R, f: SIZES.f * R, meet: curve.length / 2 };
+}
 /**
  * A handle: two holes joined by a tube, both halves of which leave on the outside and meet over the sheet. p. 95.
- * endA, endB: how each half ends (scene.js, addTubeHalf: end). -> the ring of each half's end
+ * -> the ring of each half's end, n columns each; column c stands above the rim's sample that lies c past the direction to the other hole, counted
+ * counter-clockwise at a and clockwise at b
  */
-export function addTube(scene, L, a, b, { progress, endA = null, endB = null }) {
-  const { n, R } = L, A = L.sites[a], B = L.sites[b], jA = A.toward.get(b), jB = B.toward.get(a);
+export function addTube(scene, L, a, b, { progress }) {
+  const { n } = L, A = L.sites[a], B = L.sites[b], jA = A.toward.get(b), jB = B.toward.get(a), line = handleLine(L, a, b);
   if (jA === undefined || jB === undefined) throw new Error('addTube: the two sites are not neighbours');
-  const rt = SIZES.rt * R, f = SIZES.f * R, hole = roundHole(rt + f);
-  const cellA = addCell(scene, { site: A.site, boundary: A.boundary, Rs: L.Rs, hole });
-  const cellB = addCell(scene, { site: B.site, boundary: B.boundary, Rs: L.Rs, hole });
-  const PA = A.site.origin, PB = B.site.origin, nA = A.site.n, nB = B.site.n;
-  const l = SIZES.arch * R * 1.5;                       // the two holes lean apart on the ball: reach further
-  const curve = bezier([PA, addScaled(PA, nA, l), addScaled(PB, nB, l), PB]);
+  const [cellA, cellB] = [A, B].map((S) => addCell(scene, { site: S.site, boundary: S.boundary, Rs: L.Rs, hole: roundHole(line.rt + line.f) }));
   // each half as many rings as its bend asks for (scene.js tubeStations), its foot fitted to the ball's sheet (site)
-  const half = { curve, W: norm(cross(norm(add(nA, nB)), sub(PB, PA))), rt, f, n, meet: curve.length / 2, grow: () => smooth(progress()) };
+  const half = { ...line, n, grow: () => smooth(progress()) };
   return [
-    addTubeHalf(scene, { ...half, from: 'A', foot: (c) => cellA.rim(jA + c), orient: 1, end: endA, site: A.site }).end,
-    addTubeHalf(scene, { ...half, from: 'B', foot: (c) => cellB.rim(jB - c), orient: -1, end: endB, site: B.site }).end,
+    addTubeHalf(scene, { ...half, from: 'A', foot: (c) => cellA.rim(jA + c), orient: 1, site: A.site }).end,
+    addTubeHalf(scene, { ...half, from: 'B', foot: (c) => cellB.rim(jB - c), orient: -1, site: B.site }).end,
   ];
 }

@@ -69,7 +69,7 @@ test('cone-point and cusp zips emit a meeting-point mark during the purse phase;
 
 test('ballOf keeps site 0 aimed toward the viewer when look.aim=[0] is set on an otherwise bare ball', () => {
   const slot = slots(1).list[0];
-  const bare = { kind: 'ball', rims: new Map(), tubes: [], caps: [] };
+  const bare = { kind: 'ball', rims: new Map(), tubes: [], caps: [], aim: [] };
   const aimed = { ...bare, aim: [0] };
   const L0 = ballOf(slot, 20, bare), L1 = ballOf(slot, 20, aimed);
   const el = (55 * Math.PI) / 180;
