@@ -13,8 +13,10 @@
 //        size     the radius of the ball that holds it; middle: that ball's middle
 //        centre   the motion that carries such a place into the home frame of the surface as it opens
 //        eye, up  where the home eye is seen from the body, and what is up there (unit vectors)
-//   createKnife({ X, N, P, tri }) -> { n, X, N, P, tri, cut(f, which), pt(i) }          the mesh, to be cut finer: see below
-//   sewn(X, eps)       -> for each point the first one that stands where it does
+//        weld     for each point the first that stands where it does (sewn); home: the model of the surface as it opens
+//   createKnife({ X, N, P, tri }) -> { n, count, X, N, P, tri, pt(i), each(of), cut(f, which, how), hold(i), mend(eps), done() }     the mesh, to be cut finer: see below
+//   partedAt(v, m, first) -> triangles     a triangle parted at points on its edges
+//   sewn(X, eps)       -> for each point the first one that stands where it does; epsOf(body): how near that is
 //   litAsOne(X, tri, weld, way) -> the normals of a closed mesh, sewn points lit as one
 
 import { DOUBLE, doubleDomain } from './double-domain.js';
@@ -50,6 +52,8 @@ const SNUG = 0.18;
  *                   how: 'exact' the cut is where f is 0, and points close by are drawn onto it, along an edge: the points it runs through are held
  *                   from then on; 'loose' it goes through the points close by as they are
  *   hold(i)         a point that is to stay where it is, however near a cut comes: one of a sewn edge
+ *   mend(eps)       a cut that ends at a sewn edge has parted the triangles on its own side of it alone: those beyond are parted at the same points, so that the
+ *                   closed body is whole edge for edge. -> as cut has it
  * A new point lies on an edge, flat between its two ends: the body keeps its shape.
  */
 export function createKnife(mesh) {
@@ -129,6 +133,41 @@ export function createKnife(mesh) {
       if (exact) for (let i = 0; i < f.n; i++) if (f.a[i] === 0) held.a[i] = 1;
       return parents;
     },
+    mend(eps) {
+      const parents = [], next = (at) => (at % 3 === 2 ? at - 2 : at + 1);
+      for (let pass = 0; pass < 9; pass++) {
+        // the edges of the sheet, with a triangle on one side alone; and of those the ones that are not met from their other side
+        const edge = new Map(), left = new Map();
+        for (let at = 0; at < T.n; at++) { const a = T.a[at], b = T.a[next(at)], key = a < b ? a * 4194304 + b : b * 4194304 + a; if (!edge.delete(key)) edge.set(key, at); }
+        const own = [...new Set([...edge.values()].flatMap((at) => [T.a[at], T.a[next(at)]]))], first = sewn(Float64Array.from(own.flatMap((v) => [X.a[3 * v], X.a[3 * v + 1], X.a[3 * v + 2]])), eps), id = new Map(own.map((v, i) => [v, first[i]]));
+        for (const at of edge.values()) { const a = id.get(T.a[at]), b = id.get(T.a[next(at)]), key = a < b ? a * 4194304 + b : b * 4194304 + a; if (!left.delete(key)) left.set(key, at); }
+        if (!left.size) break;
+        const ends = [...new Set([...left.values()].flatMap((at) => [id.get(T.a[at]), id.get(T.a[next(at)])]))].map((i) => own[i]), done = new Set();
+        for (const at of left.values()) {
+          const j = (at - (at % 3)) / 3, a = T.a[at], b = T.a[next(at)], c = T.a[next(next(at))], x = X.a, on = [];
+          if (done.has(j)) continue;
+          const u = [0, 1, 2].map((k) => x[3 * b + k] - x[3 * a + k]), long = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
+          for (const v of ends) {
+            if (id.get(v) === id.get(a) || id.get(v) === id.get(b)) continue;
+            const w = [0, 1, 2].map((k) => x[3 * v + k] - x[3 * a + k]), t = (w[0] * u[0] + w[1] * u[1] + w[2] * u[2]) / long;
+            if (t > 0 && t < 1 && Math.hypot(w[0] - t * u[0], w[1] - t * u[1], w[2] - t * u[2]) < 2 * eps) on.push({ v, t });
+          }
+          if (!on.length) continue;
+          done.add(j);
+          let from = a;
+          on.sort((p, q) => p.t - q.t).forEach(({ v, t }, i) => {
+            const to = P.n / 3, { p } = partWay(a, b, t);
+            for (let k = 0; k < 3; k++) { P.push(p[k]); N.push(N.a[3 * v + k]); X.push(X.a[3 * v + k]); }
+            held.push(1);
+            if (i === 0) { T.a[3 * j] = c; T.a[3 * j + 1] = from; T.a[3 * j + 2] = to; } else { T.push(c); T.push(from); T.push(to); parents.push(j); }
+            from = to;
+          });
+          T.push(c); T.push(from); T.push(b); parents.push(j);
+        }
+        if (!done.size) break;
+      }
+      return parents;
+    },
     /** A number for each point, to be cut along: made by of(i, P), P the places of all. */
     each(of) { const n = P.n / 3, f = new Float64Array(n), { a } = P; for (let i = 0; i < n; i++) f[i] = of(i, a); return growing(f, Float64Array); },
   };
@@ -153,8 +192,11 @@ export function partedAt(v, m, first = 0) {
 
 // ---- a sheet with its edges sewn ----------------------------------------------------------------------------------------
 
+/** Nearer than this two points of a body are one. (A painted figure's points come in short numbers, and the two of a sewn edge may be 4e-7 of its size apart.) */
+export const epsOf = ({ smooth, size }) => (smooth ? 2e-7 : 1.5e-6) * size;
+
 /** Points that are one on the closed body: for each the first of them. */
-export function sewn(X, eps = 2e-6) {
+export function sewn(X, eps = 2e-7) {
   const n = X.length / 3, id = new Int32Array(n), at = new Map(), wide = 8 * eps, name = (a, b, c) => (a * 73856093) ^ (b * 19349663) ^ (c * 83492791);
   for (let i = 0; i < n; i++) {
     const x = X[3 * i], y = X[3 * i + 1], z = X[3 * i + 2];
@@ -269,7 +311,7 @@ export function closedBody(model) {
   let body = null;
   try { body = (st.H === 2 || st.H === 3) && st.pants.length === 2 * (st.H - 1) ? smoothBody(home) : paintedBody(home); } catch { body = null; }
   if (body) {
-    const weld = sewn(body.X, (body.smooth ? 2e-6 : 4e-6) * body.size);
+    const weld = sewn(body.X, epsOf(body));
     body = { ...body, home, n: body.X.length / 3, weld, N: litAsOne(body.X, body.tri, weld, wayOf(body.X, body.tri)) };
   }
   bodies.set(key, body);

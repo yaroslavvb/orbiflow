@@ -17,7 +17,7 @@
 //        from   carries a place of the home model's home frame into this one's
 //        ends   which end of the home each end of the model is, by their keys (tree.js, keyOf)
 
-import { I3, inv, mul, mulAll, tx } from './hyp.js';
+import { apply, dist, I3, inv, mul, mulAll, tx } from './hyp.js';
 import { cut, findArc } from './carve.js';
 import { cloneState, geometry, incidence, keyOf, wrapTw } from './tree.js';
 
@@ -239,5 +239,21 @@ function tellIn(at, st, as, ids) {
   }
   out.view = I3.slice();
   const g = geometry(out), r = st.root, { y, turn, over } = where[r], i = st.pants[r].findIndex((e) => e.c !== undefined), E = geo.hex[y].end[turn[i]];
-  return { st: out, root: mulAll(geo.M[y], E.K, over ? tx(E.len / 2) : I3, inv(g.hex[r].end[i].K)) };
+  return { st: out, root: mulAll(nearestOf(geo, y), E.K, over ? tx(E.len / 2) : I3, inv(g.hex[r].end[i].K)) };
+}
+
+/** Where the front hexagon of the pants y lies in the picture, of its copies one near the middle: the one the tree of pants leads to may lie far beyond a long cut, and a motion from there has lost its last digits. */
+function nearestOf(geo, y) {
+  const r = geo.st.root, todo = [{ y: r, par: 0, M: geo.M[r] }], seen = [], far = (t) => apply(t.M, geo.hex[t.y].centre)[2];
+  let best = null, least = Infinity;
+  for (let k = 0; k < todo.length && (k < 60 || !best) && k < 2000; k++) {
+    const t = todo[k];
+    if (t.y === y && t.par === 0 && far(t) < least - 1e-9) { best = t.M; least = far(t); }
+    for (const n of geo.nb[t.y][t.par]) {
+      const M = mul(t.M, n.M), c = apply(M, geo.hex[n.y].centre), name = `${n.y},${n.par}`;
+      if (seen.some((x) => x.name === name && dist(x.c, c) < 1e-4)) continue;
+      seen.push({ name, c }); todo.push({ y: n.y, par: n.par, M });
+    }
+  }
+  return best || geo.M[y];
 }

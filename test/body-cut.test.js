@@ -2,12 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, dist, inv, mdot, mul, triArea } from '../src/hyp.js';
-import { decode, doCut, endTokens, makeModel, preview, setLen, setTw } from '../src/model.js';
+import { decode, doCut, doJoin, endTokens, makeModel, preview, setLen, setTw } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
 import { areaOfState } from '../src/tree.js';
 import { likeCut } from '../src/body-chain.js';
 import { closedBody } from '../src/body-mesh.js';
-import { bodyAfter, bodyFor, createTiles, fits, isJoint, placesOf, standOn } from '../src/body-map.js';
+import { bodyAfter, bodyFor, createTiles, fits, inHexagons, isJoint, placesOf } from '../src/body-map.js';
 import { cutBody, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreadOf, standAt } from '../src/body-cut.js';
 
 const SYSTOLE = '3.93594624883_0.375';
@@ -22,11 +22,19 @@ const at = (address) => { if (!kept.has(address)) kept.set(address, (() => { con
 const p3 = (A, i) => A.subarray(3 * i, 3 * i + 3);
 const places = (B, m, whole = false) => placesOf(B, m, { places: new Float64Array(3 * B.n), whole }).places;
 
-/** The areas of the triangles as they lie in the pattern: their sum, and how many are turned over. */
-function areas(B, P) {
+/** The areas of the triangles as they lie in the pattern, each told in its own hexagon (a back one from behind): their sum, and how many are turned over. */
+function areas(B, m) {
+  const Q = inHexagons(B, m);
   let sum = 0, turned = 0, worst = 0;
-  for (let j = 0; j < B.tri.length; j += 3) { const a = triArea(p3(P, B.tri[j]), p3(P, B.tri[j + 1]), p3(P, B.tri[j + 2])); sum += a; if (!(a > -1e-13)) { turned++; worst = Math.min(worst, a); } }
+  for (let j = 0; j < B.triTile.length; j++) { const a = (B.tiles.list[B.triTile[j]].par ? -1 : 1) * triArea(p3(Q, B.tri[3 * j]), p3(Q, B.tri[3 * j + 1]), p3(Q, B.tri[3 * j + 2])); sum += a; if (!(a > -1e-13)) { turned++; worst = Math.min(worst, a); } }
   return { sum, turned, worst };
+}
+
+/** How many edges of the closed body are not met once from either side: its cracks. (An edge between two copies of one point is none.) */
+function cracks({ tri, twin }) {
+  const met = new Map();
+  for (let j = 0; j < tri.length; j++) { const a = twin[tri[j]], b = twin[tri[j % 3 === 2 ? j - 2 : j + 1]], key = a < b ? a * 4194304 + b : b * 4194304 + a; if (a !== b) met.set(key, (met.get(key) || 0) + (a < b ? 1 : -1)); }
+  return [...met.values()].filter(Boolean).length;
 }
 
 /** How far the copies of each point of the body are from being one place of the pattern: every motion of the pattern is tried that could carry one to another. */
@@ -59,11 +67,31 @@ test('the pattern a surface opens with, cut as the model is: its own cuts cost n
 
 test('the places are those of the pattern: one place for every point of the body, all areas whole, no triangle turned over', () => {
   for (const address of ['k=oo', HIS, BOLZA, 'k=ooo', ONE, KLEIN]) {
-    const { m, B } = at(address), P = places(B, m), { sum, turned, worst } = areas(B, P), { worst: off, copies } = apart(B, m, P);
+    const { m, B } = at(address), P = places(B, m), { sum, turned, worst } = areas(B, m), { worst: off, copies } = apart(B, m, P);
     assert.equal(turned, 0, `${address}: ${turned} triangles are turned over, the worst by ${worst}`);
     assert.ok(Math.abs(sum - areaOfState(m.st)) < 1e-6, `${address}: the area is ${sum}`);
     assert.ok(copies > 100 && off < 1e-6, `${address}: the copies of a point are ${off} apart`);
+    assert.equal(cracks(B), 0, `${address}: the body has cracks`);
+    assert.equal(cracks(cutBody(B, m)), 0, `${address}: the body with its cuffs has cracks`);
   }
+});
+
+test('with every cut twisted at once a point of the body still has one place in the pattern, over the seams and the cuts too', () => {
+  for (const [address, twists] of [['k=oo', [0.37, -0.42, 0.29]], [HIS, [0.5, 0.21, -0.38]], ['k=ooo', [0.49, -0.44, 0.12, -0.47, 0.33, 0.17]]]) {
+    const { B } = at(address), m = decode(address);
+    Object.keys(m.st.cuts).forEach((c, k) => setTw(m, c, twists[k]));
+    const { worst } = apart(B, m, places(B, m));
+    assert.ok(worst < 1e-6, `${address}: the copies of a point are ${worst} apart`);
+  }
+});
+
+test('the painted figures have a body too', () => {
+  for (const address of ['k=o2', 'k=o33']) {
+    const { m, B } = at(address), { sum, turned } = areas(B, m);
+    assert.ok(!B.base.smooth && turned === 0 && cracks(B) === 0 && Math.abs(sum - areaOfState(m.st)) < 1e-6, `${address}: ${turned} turned, area ${sum}`);
+  }
+  // (a surface with a mirror that has corners is told in no words yet)
+  assert.equal(bodyFor(makeModel(parseSignature('*2233'))), null);
 });
 
 test('the reference itself is not moved, and plain oo and ooo are their own reference', () => {
@@ -108,13 +136,6 @@ test('the cuts: closed lines of the mesh, each on its own axis, with as many pie
   }
 });
 
-/** Where each point lies in its own hexagon: what of the print it shows, wherever the hexagon stands. */
-function locals(B, m) {
-  const { at: stand } = standOn(B, m), P = places(B, m), back = new Map(), out = new Float64Array(3 * B.n);
-  for (let i = 0; i < B.n; i++) { if (!back.has(B.tile[i])) back.set(B.tile[i], inv(stand(B.tile[i]))); out.set(apply(back.get(B.tile[i]), p3(P, i)), 3 * i); }
-  return out;
-}
-
 test('a slider of Length or Twist moves the print by small steps, and turns no triangle over', () => {
   for (const [address, only] of [['k=oo'], [HIS], ['k=ooo', [1, 4]], [ONE, [4, 6]]]) {
     const { B } = at(address), m = decode(address);
@@ -124,9 +145,10 @@ test('a slider of Length or Twist moves the print by small steps, and turns no t
       for (const [set, values, step, back] of [[setLen, [0.7, 0.85, 1.2, 1.5].map((x) => x * len), 0.01 * len, len], [setTw, [-0.5, -0.25, 0.25, 0.49], 0.01, tw]]) {
         for (const v of values) {
           set(m, c, v + step);
-          const next = locals(B, m);
+          // (where each lies in its own hexagon: what of the print it shows, wherever the hexagon stands)
+          const next = inHexagons(B, m).slice();
           set(m, c, v);
-          const now = locals(B, m), { sum, turned, worst } = areas(B, places(B, m));
+          const now = inHexagons(B, m), { sum, turned, worst } = areas(B, m);
           assert.equal(turned, 0, `${address}, cut ${c} at ${v}: ${turned} turned over, the worst by ${worst}`);
           assert.ok(Math.abs(sum - areaOfState(m.st)) < 1e-6);
           // a hundredth of the cut's length on, or round, no point has slid over the print by more than four times that: none has jumped
@@ -141,22 +163,39 @@ test('a slider of Length or Twist moves the print by small steps, and turns no t
 });
 
 test('after a cut of his own every point keeps the place it has: nothing moves', () => {
-  const m = makeModel(parseSignature('oo')), tok = endTokens(m);
-  setTw(m, 2, -0.11); setLen(m, 1, 2.6);
-  const B = bodyFor(m), was = placesOf(B, m, { places: new Float64Array(3 * B.n), whole: true }), before = { ...m }, { view } = m.st;
-  doCut(m, tok.end('A'), tok.end('b'));
-  assert.ok(!fits(B, m));
-  const A = bodyAfter(B, before, m), now = placesOf(A, m, { places: new Float64Array(3 * A.n), whole: true });
-  assert.ok(fits(A, m));
-  // (both told in the picture, which the page's Cut leaves alone; and a point is where the last cut had drawn it to, but for those that this one has drawn on)
-  let worst = 0, many = 0;
-  for (let i = 0; i < A.base.n; i++) {
-    if ([0, 1, 2].some((k) => A.X[3 * i + k] !== B.X[3 * i + k])) continue;
-    many++;
-    worst = Math.max(worst, dist(apply(mul(view, was.home), p3(was.places, i)), apply(mul(m.st.view, now.home), p3(now.places, i))));
+  // three cuts one after another, with sliders between them and the last cut joined again: as he would
+  const m = makeModel(parseSignature('oo')), name = (x) => endTokens(m).end(x);
+  let B = bodyFor(m), last = null;
+  for (const [sliders, a, b] of [[() => { setTw(m, 2, -0.11); setLen(m, 1, 2.6); }, 'A', 'b'], [() => setTw(m, last, 0.3), 'A', 'B'], [() => { setTw(m, last, -0.45); setLen(m, 2, 1.7); }, 'A', 'a']]) {
+    sliders();
+    if (last) doJoin(m, last);
+    const was = placesOf(B, m, { places: new Float64Array(3 * B.n) }), before = { ...m }, { view } = m.st;
+    last = doCut(m, name(a), name(b)).id;
+    assert.ok(!fits(B, m));
+    const A = bodyAfter(B, before, m), now = placesOf(A, m, { places: new Float64Array(3 * A.n) });
+    assert.ok(fits(A, m));
+    // both are told in the picture, which the page's Cut leaves alone, and there each in the hexagon that holds it. (A point is where the last cut had drawn it to,
+    // but for those that this one has drawn on)
+    const spot = (X, i) => `${X[3 * i]},${X[3 * i + 1]},${X[3 * i + 2]}`, had = new Map(Array.from({ length: B.n }, (_, i) => [spot(B.X, i), i]));
+    const first = A.tiles.list[0], tiles = createTiles(m.geo, first.y, first.par, first.M), back = mul(inv(mul(m.st.view, now.home)), mul(view, was.home));
+    /** The place p in the hexagon that holds it, and in those beside it if it is on their side: [[the hexagon, the place there]]. */
+    const held = (p) => { const t = tiles.find(p), out = []; for (const id of [t, ...tiles.next(t).map((x) => x.id)]) if (tiles.beyond(id, p) < 1e-6) { const { y, par, M } = tiles.list[id]; out.push([2 * y + par, apply(inv(M), p)]); } return out; };
+    let worst = 0, many = 0, all = 0;
+    for (let i = 0; i < A.base.n; i += 7) {
+      all++;
+      const o = had.get(spot(A.X, i));
+      if (o === undefined) continue;
+      many++;
+      const p = held(apply(back, p3(was.places, o))), q = held(p3(now.places, i));
+      let near = Infinity;
+      for (const [k, x] of p) for (const [l, y] of q) if (k === l) near = Math.min(near, dist(x, y));
+      worst = Math.max(worst, near);
+    }
+    assert.ok(many > 0.95 * all && worst < 1e-7, `${a}${b}: moved by ${worst}, ${many} points of ${all}`);
+    const { sum, turned } = areas(A, m);
+    assert.ok(turned === 0 && cracks(A) === 0 && Math.abs(sum - areaOfState(m.st)) < 1e-6, `${a}${b}: ${turned} turned, ${cracks(A)} cracks, area ${sum}`);
+    B = A;
   }
-  assert.ok(many > 0.97 * A.base.n && worst < 1e-7, `moved by ${worst}, ${many} points of ${A.base.n}`);
-  assert.equal(areas(A, places(A, m)).turned, 0);
 });
 
 test('the pieces stand apart by an even gap, and closed they are the body', () => {
@@ -169,23 +208,57 @@ test('the pieces stand apart by an even gap, and closed they are the body', () =
       assert.ok(C.open.gaps[c] > 0.07 && C.open.gaps[c] < 0.16, `${address}: cut ${c} opens by ${C.open.gaps[c]}`);
     }
     // the two sides of every other edge stay together
-    const spots = new Map();
-    for (let j = 0; j < C.tri.length; j++) { const i = C.tri[j], key = C.twin[i] + ':' + C.open.pieceOf[C.tiles.list[C.tile[i]].y]; if (!spots.has(key)) spots.set(key, new Set()); spots.get(key).add([0, 1, 2].map((k) => (C.open.D[3 * i + k] * 1e6).toFixed(0)).join()); }
-    const rims = new Set(C.sides.flatMap((s) => s.rim.map((i) => C.twin[i])));
-    for (const [key, set] of spots) if (!rims.has(Number(key.split(':')[0]))) assert.equal(set.size, 1, address);
+    const spots = new Map(), rims = new Set(C.sides.flatMap((s) => s.rim.map((i) => C.twin[i])));
+    let off = 0;
+    for (const i of C.tri) {
+      const key = C.twin[i] + ':' + C.open.pieceOf[C.tiles.list[C.tile[i]].y], o = spots.get(key);
+      if (o === undefined) spots.set(key, i); else if (!rims.has(C.twin[i])) for (let q = 0; q < 3; q++) off = Math.max(off, Math.abs(C.open.D[3 * i + q] - C.open.D[3 * o + q]));
+    }
+    assert.ok(off < 1e-6, `${address}: the two sides of an edge part by ${off}`);
     // with the last cut shut again it stands as it would without it
     const fewer = spreadOf(C, { cuts: cuts.slice(0, -1) });
     for (const s of C.sides.filter((x) => x.c === cuts.at(-1) && x.s === 0)) s.rim.forEach((i, k) => { const o = C.sides[s.other].rim[k]; for (let q = 0; q < 3; q++) assert.ok(Math.abs(fewer.D[3 * i + q] - fewer.D[3 * o + q]) < 1e-9); });
   }
 });
 
+/** How long a loop is by its points: each step is within one triangle, and is told in that triangle's own hexagon. */
+function roundOf(B, m, L) {
+  const Q = inHexagons(B, m), n = L.tri.length, place = (j, w) => { const p = [0, 1, 2].map((d) => w.reduce((s, x, k) => s + x * Q[3 * B.tri[3 * j + k] + d], 0)), l = Math.sqrt(-mdot(p, p)); return p.map((x) => x / l); };
+  let all = 0;
+  for (let k = 0; k < n; k++) {
+    const j = L.tri[k], o = (k + 1) % n, x = p3(L.x, o), [a, b, c] = [0, 1, 2].map((q) => p3(B.X, B.tri[3 * j + q]));
+    // (the shares of this triangle's corners in the next point, which is on a side of it)
+    let least = Infinity, w = null;
+    [[a, b], [b, c], [c, a]].forEach(([p, q], e) => { const d = [0, 1, 2].map((i) => q[i] - p[i]), t = Math.max(0, Math.min(1, d.reduce((s, v, i) => s + v * (x[i] - p[i]), 0) / d.reduce((s, v) => s + v * v, 0))), far = Math.hypot(...d.map((v, i) => p[i] + t * v - x[i])); if (far < least) { least = far; w = [0, 0, 0]; w[e] = 1 - t; w[(e + 1) % 3] = t; } });
+    assert.ok(least < 1e-6 && Math.hypot(...[0, 1, 2].map((q) => L.x[3 * k + q] - x[q])) < 0.2, `torn at ${k}`);
+    all += dist(place(j, [...p3(L.at, k)]), place(j, w));
+  }
+  return all;
+}
+
+test('the loop is found for every two ends that he may choose, whatever the sliders are', () => {
+  // (with several Twists far round at once a cut 7 long has a triangle turned over here and there, where the loop goes back by its width)
+  for (const [address, twists, most] of [['k=oo', [0.31, -0.2, 0.44], 1e-6], ['k=ooo', [-0.4, 0.27, 0.5, 0.36, -0.29, 0.18], 1e-6], [ONE, [0.1, -0.3, 0.2, -0.45, 0.4, 0.35], 0.01]]) {
+    const { B } = at(address), m = decode(address), tok = endTokens(m), ends = [...'AaBbCc'].flatMap((x) => { try { return [tok.end(x)]; } catch { return []; } });
+    Object.keys(m.st.cuts).forEach((c, k) => setTw(m, c, twists[k]));
+    let many = 0;
+    for (const a of ends) for (const b of ends) {
+      if (a === b || !preview(m, a, b).ok) continue;
+      const L = loopOn(B, m, [a, b]), round = L && roundOf(B, m, L);
+      many++;
+      assert.ok(L && Math.abs(round - L.len) < most, `${address}: ${round} long and not ${L && L.len}`);
+    }
+    assert.ok(many >= 10, `${address}: ${many} loops`);
+  }
+});
+
 test('the loop about two ends is the curve his Cut cuts along', () => {
   for (const [address, a, b] of [['k=oo', 'A', 'b'], ['k=oo', 'a', 'b'], ['k=ooo', 'A', 'b'], ['k=ooo', 'a', 'C']]) {
     const { B } = at(address), m = decode(address), tok = endTokens(m), ends = [tok.end(a), tok.end(b)], L = loopOn(B, m, ends), want = preview(m, ...ends);
-    assert.ok(L && want.ok && Math.abs(L.len - want.len) < 1e-9 && Math.abs(L.whole - L.len) < 1e-6, `${address} ${a}${b}: ${L && L.whole} of ${want.len}`);
-    // closed: its points follow each other on the body, the last on to the first
+    assert.ok(L && want.ok && Math.abs(L.len - want.len) < 1e-9, `${address} ${a}${b}: ${L && L.len} and not ${want.len}`);
     const n = L.tri.length;
-    for (let k = 0; k < n; k++) assert.ok(Math.hypot(...[0, 1, 2].map((q) => L.x[3 * k + q] - L.x[3 * ((k + 1) % n) + q])) < 0.2, `${address} ${a}${b}: broken at ${k}`);
+    // closed: from each point to the next it is in one triangle, the last goes on to the first, and all of it is as long as the cut will be
+    assert.ok(Math.abs(roundOf(B, m, L) - L.len) < 1e-6, `${address} ${a}${b}: ${roundOf(B, m, L)} long and not ${L.len}`);
     // and the rim of the cut, once he has made it, is that curve
     const before = { ...m }, { id } = doCut(m, ...ends), C = cutBody(bodyAfter(B, before, m), m), rim = C.sides.find((s) => s.c === Number(id)).rim.map((i) => p3(C.X, i));
     let far = 0;
@@ -208,8 +281,12 @@ test('names, numbers, and what is under a finger', () => {
   for (const side of C.sides) {
     const j = side.from + 3, x = [0, 1, 2].map((k) => [0, 1, 2].reduce((s, q) => s + stand[3 * C.tri[3 * j + q] + k] / 3, 0)), n = p3(C.N, C.tri[3 * j]), hit = hitOn(C, stand, x.map((v, k) => v + 0.05 * n[k]), Array.from(n, (v) => -v));
     assert.ok(hit && C.band[hit.tri] === C.sides.indexOf(side));
-    const e = endAt(C, m, hit.tri, hit.at);
+    const e = endAt(C, hit.tri, hit.at);
     assert.equal(e.key, side.key); assert.equal(e.s, side.s); assert.equal(e.piece, C.open.pieceOf[side.y]);
   }
   assert.ok(Math.abs(Math.hypot(...eye) - 1) < 1e-9);
+  // (a curve between two pairs of pants that is not shown has neither name nor number)
+  const plain = at('k=oo'), D = cutBody(plain.B, plain.m);
+  assert.deepEqual(namesOn(D).map((x) => x.key).sort(), ['c1+', 'c1-', 'c2+', 'c2-']);
+  assert.deepEqual(numbersOn(D).map((x) => x.c), [1, 2]);
 });
