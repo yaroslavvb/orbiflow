@@ -5,7 +5,7 @@
 //               shifted(i,s.shift) in a copy
 //   uniforms    (scene, tc) => what the shader reads of the two
 //   animated    true if it moves by itself. Only then Time + Color has a key
-//   instants    the least number in an exposure that blurs what moves
+//   instants    how many it asks for in an exposure, to blur what moves by itself. One is usual
 //   create      (gpu, scene, run, tc) => a simulation, whose advance(picture) steps it and
 //               gives more uniforms, its grid and how far a solve is
 import jets from './prints/jets.js';

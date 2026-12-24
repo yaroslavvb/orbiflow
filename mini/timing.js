@@ -12,7 +12,7 @@ const closest = (hz) => rates.reduce((a, b) => (Math.abs(b - hz) < Math.abs(a - 
 // gets. Each moves time on by the same step, and a picture that comes late never leaps.
 export function pacing() {
   let previous, grid, guess;
-  let hz = 60;
+  let hz = pictureHz;
   let refresh = 0;
   let due = 0;
   let waits = [];
@@ -21,7 +21,11 @@ export function pacing() {
   // sum. When the page is held back only the shorter waits are single ones. A
   // new rate has to come out twice, and fit the waits as well as the old one.
   function learn(ms) {
-    if (!(ms < 100) || waits.push(ms) < 31) return;
+    if (!(ms < 100)) return;
+    waits.push(ms);
+    // A page that asks for 120 may be on a screen of 60. Its first waits tell at once.
+    if (!guess && waits.length === 4 && total(waits) > 5500 / hz) hz = 60;
+    if (waits.length < 31) return;
     const sorted = waits.toSorted((a, b) => a - b);
     const single = sorted[7] < 0.6 * sorted[15] ? sorted[7] : sorted[15];
     const next = closest((1000 * total(waits.map((x) => Math.round(x / single)))) / total(waits));
@@ -72,9 +76,23 @@ export function pacing() {
 // Chrome hands a picture over at the end of its own frame, and runs a task
 // right after that. The next picture is drawn there, so the graphics card has
 // until the frame after the next for it. Safari can put such a task off, and
-// draws in the frame itself. Tell in which frame the browser had the newest
-// picture, and how long after the time of that frame.
-export const ahead = !!globalThis.scheduler?.postTask;
+// draws in the frame itself. At 120 pictures a second that leaves the card too little
+// time. By recordings of its screen an iPad lost up to twenty of them a second that way.
+// There a message to ourselves is the task, and hardly one gets lost.
+const tasks = globalThis.scheduler?.postTask;
+export const ahead = !!tasks || pictureHz > 60;
+// The part of a picture's time by which the browser may have it late. On the iPad that is
+// all of it, by the same recordings, with single frames held up by 3 to 14 ms.
+export const tolerance = ahead && !tasks ? 1 : 0.32;
+
+function afterFrame(run) {
+  if (tasks) return () => scheduler.postTask(run, { priority: 'user-blocking' });
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = run;
+  return () => port2.postMessage(0);
+}
+// Draw at the right moment. Tell in which frame the browser had the newest picture, and how
+// long after the time of that frame.
 export function handover(draw, tell) {
   let waiting;
   function run() {
@@ -89,10 +107,10 @@ export function handover(draw, tell) {
   // Chrome holds every task back from a press to its next frame.
   const press = ['pointerdown', 'pointerup', 'keydown', 'keyup', 'wheel'];
   if (ahead) for (const type of press) addEventListener(type, run, { capture: true, passive: true });
+  const later = ahead ? afterFrame(run) : run;
   return (now, beat) => {
     run();
     waiting = { now, beat };
-    if (ahead) scheduler.postTask(run, { priority: 'user-blocking' });
-    else run();
+    later();
   };
 }

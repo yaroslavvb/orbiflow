@@ -42,7 +42,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   }
 }
 
-final class PageController: UIViewController, WKNavigationDelegate {
+final class PageController: UIViewController, WKNavigationDelegate, UIGestureRecognizerDelegate {
   private let probe = Probe(ProcessInfo.processInfo.environment)
   private var watch: NSKeyValueObservation?
 
@@ -63,8 +63,16 @@ final class PageController: UIViewController, WKNavigationDelegate {
     page.backgroundColor = .black
     page.underPageBackgroundColor = .black
     page.allowsLinkPreview = false
-    page.scrollView.isScrollEnabled = false
+    // Leave its scrolling on, or the page hears nothing of two fingers that slide on a
+    // trackpad. There is nowhere to scroll to.
+    page.scrollView.bounces = false
     page.scrollView.contentInsetAdjustmentBehavior = .never
+    let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
+    let twist = UIRotationGestureRecognizer(target: self, action: #selector(twisted))
+    for hand in [pinch, twist] {
+      hand.delegate = self
+      page.addGestureRecognizer(hand)
+    }
     view = page
 
     // The address holds the whole view, so the app opens where it was left.
@@ -75,6 +83,42 @@ final class PageController: UIViewController, WKNavigationDelegate {
       guard let link = page.url?.fragment(percentEncoded: true) else { return }
       UserDefaults.standard.set(link, forKey: "link")
     }
+  }
+
+  // The keys of a keyboard go to the page from the start, and not only after a touch.
+  override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    view.becomeFirstResponder()
+  }
+
+  // Two fingers that part or turn on a trackpad are no touches, and WebKit keeps them to
+  // itself. Tell the page of them as Safari on a Mac does. See mini/input/wheel.js.
+  func gestureRecognizer(_ hand: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
+    event.type == .transform
+  }
+  func gestureRecognizer(
+    _ hand: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+  ) -> Bool { true }
+  @objc private func pinched(_ hand: UIPinchGestureRecognizer) {
+    tell(hand, scale: hand.scale, rotation: 0)
+  }
+  @objc private func twisted(_ hand: UIRotationGestureRecognizer) {
+    tell(hand, scale: 1, rotation: hand.rotation * 180 / .pi)
+  }
+  private func tell(_ hand: UIGestureRecognizer, scale: CGFloat, rotation: CGFloat) {
+    let acts: [UIGestureRecognizer.State: String] = [
+      .began: "start", .changed: "change", .ended: "end", .cancelled: "end",
+    ]
+    guard let act = acts[hand.state], let page = view as? WKWebView else { return }
+    let at = hand.location(in: page)
+    // All of it goes to what was under the pointer at the start.
+    page.evaluateJavaScript(
+      """
+      if ("\(act)" == "start") window.pinched = document.elementFromPoint(\(at.x), \(at.y));
+      window.pinched?.dispatchEvent(Object.assign(
+        new Event("gesture\(act)", { cancelable: true }),
+        { scale: \(scale), rotation: \(rotation), clientX: \(at.x), clientY: \(at.y) }));
+      """)
   }
 
   // Links to other pages open in the browser.

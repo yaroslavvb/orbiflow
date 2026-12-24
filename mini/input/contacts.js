@@ -1,170 +1,265 @@
 // The mouse, the fingers and the pen on the picture, in its CSS pixels, with positive
 // angles clockwise. A pen owns the camera while down. Fingers can stay on the glass and
-// take over from its last position.
-import { clamp, minus, near } from '../math.js';
-import { trail } from './trail.js';
+// take over from its last position. The picture should feel the same as in the full app,
+// so the numbers here are those of its src/release.js and src/pattern-gestures.js.
+import { TAU, apply, clamp, dot, inv, minus, mix, range, sum, times, total } from '../math.js';
+import { follower, pixels, still, trail } from './trail.js';
 
 export const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 export function locate(canvas, { clientX, clientY }) {
   const { left, top } = canvas.getBoundingClientRect();
   return [clientX - left, clientY - top];
 }
-const distance = ([x, y], [u, v]) => Math.hypot(x - u, y - v);
-const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-// A grip is the middle of the fingers, half their distance and the direction
-// from one to the other. Less than 8 px apart they have no reliable angle or
-// spread. This is the similarity from one grip to another.
-function between([x, y, r, a], [u, v, s, b]) {
-  const apart = Math.min(r, s) >= 4;
-  return { from: [x, y], to: [u, v], scale: apart ? s / r : 1, angle: apart ? b - a : 0 };
+// A grip is the places of two fingers, or twice the place of one. As a whole it is their
+// middle, half their distance and the direction from one to the other.
+const isPair = ([x, y, u, v]) => x !== u || y !== v;
+function whole([x, y, u, v]) {
+  const [dx, dy] = [(u - x) / 2, (v - y) / 2];
+  return [x + dx, y + dy, Math.hypot(dx, dy), Math.atan2(dy, dx)];
+}
+// The way from grip to grip. Less than 24 px apart two fingers have no reliable angle or
+// spread.
+function wayOf(from, to) {
+  const [x, y, r, a] = whole(from);
+  const [u, v, s, b] = whole(to);
+  const apart = Math.min(r, s) > 12;
+  const turn = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return [u - x, v - y, apart ? turn : 0, apart ? Math.log(s / r) : 0];
 }
 
-// Compose around each new pivot. Even a handoff between display frames
-// gives one transform, with no displacement between the two contacts.
-function join(first, next) {
-  const { from, to, scale, angle } = next;
-  if (!first) return next;
-  const [x, y] = minus(first.to, from);
-  const c = scale * Math.cos(angle);
-  const s = scale * Math.sin(angle);
-  return {
-    from: first.from,
-    to: [to[0] + c * x - s * y, to[1] + s * x + c * y],
-    scale: first.scale * scale,
-    angle: first.angle + angle,
-  };
+// The speed at the very end of a stroke, as a part of its mean. That is the slope there of the
+// parabola that fits the stroke best, for a fingertip often rolls back a little as it lifts.
+function slopeAtEnd(marks) {
+  const [first, last] = [marks[0], marks.at(-1)];
+  const took = last.t - first.t;
+  if (marks.length < 4 || took < 30) return 1;
+  const way = minus(last.place, first.place);
+  const along = (a) => total(a.map((x, i) => x * way[i]));
+  const powers = marks.map(({ t }) => (t - last.t) / took).map((u) => [1, u, u * u]);
+  const parts = marks.map(({ place }) => along(minus(place, last.place)) / along(way));
+  const squares = range(9).map((i) => total(powers.map((u) => u[i % 3] * u[Math.floor(i / 3)])));
+  return apply(inv(squares), powers.map((u, i) => times(parts[i], u)).reduce(sum))[1];
 }
 
-// What a hand lets go of: a pivot and a velocity over its last 70 ms, across, down,
-// in angle and in log scale. A hand that rested lets go of nothing.
-function throwOf(marks, t) {
-  const [a, b] = [marks[0], marks.at(-1)];
-  if (t - b.t > 50) return null;
-  const { from, to, scale, angle } = between(a.place, b.place);
-  const zoom = Math.log(scale);
-  const r = b.place[2];
-  if (Math.hypot(distance(from, to), r * angle, r * zoom) < 2) return null;
-  const dt = clamp(t - a.t, 12, 70);
-  return { pivot: to, velocity: [...minus(to, from), angle, zoom].map((d) => d / dt) };
+// What a hand lets go of at the time t: a velocity, as a way in a millisecond, whether it held a
+// point of the picture, and for two fingers the place that they turned and zoomed about. The
+// velocity is the mean of the last 90 ms.
+const least = 0.08; // px in a millisecond
+function throwOf(path, t, pen) {
+  // The last report of two fingers may be of one alone, if the other has just left.
+  const marks = path.marks().filter(({ place, t: at }) => !isPair(place) || at < t);
+  if (marks.length < 2) return null;
+  const { place, t: last } = marks.at(-1);
+  function lately(ms) {
+    const from = marks.findIndex((mark) => last - mark.t <= ms);
+    return marks.slice(Math.min(from, marks.length - 2));
+  }
+  function speedOf([first]) {
+    return times(1 / Math.max(12, last - first.t), wayOf(first.place, place));
+  }
+  const stroke = lately(90);
+  const usual = speedOf(stroke);
+  const rest = t - last;
+  const [px, py, r] = whole(place);
+  // Two fingers seldom lift together, so all that counts is whether they stood.
+  let velocity = times(rest < 70 ? 1 : 0, usual);
+  if (!r) {
+    // One that slowed down has less, by its speed at the very end, and one that rested for
+    // some reports has none. One that whipped has the speed of its last 35 ms. So has a pen
+    // that seems to have stopped but went on the same way, for the news of its lift comes late.
+    const late = speedOf(lately(35));
+    const gaps = stroke.slice(1).map((mark, i) => mark.t - stroke[i].t);
+    const report = clamp(gaps.sort((a, b) => a - b)[gaps.length >> 1], pen ? 12 : 4, 20);
+    const stood = clamp((1.25 * report + 30 - rest) / 30, 0, 1);
+    const share = stood * clamp(slopeAtEnd(stroke) / 0.85, 0, 1);
+    const whips = pixels(late) > Math.max(1, 1.25 * pixels(usual));
+    const goesOn = pen && share < 0.25 && rest < 100 && dot(late, usual) > 0;
+    velocity = goesOn ? late : times(share, whips ? late : usual);
+  }
+  // They slide, or else turn and zoom about the place that stood still.
+  const [x, y, spin, zoom] = velocity;
+  const half = (r + whole(stroke[0].place)[2]) / 2; // half their distance on the way
+  const [slid, arc, parted] = [Math.hypot(x, y), half * Math.abs(spin), half * Math.abs(zoom)];
+  if (slid > 1.5 * Math.max(arc, parted))
+    return slid < least ? null : { velocity: times(Math.min(1, 12 / slid), [x, y, 0, 0]), holds: !r };
+  const [dx, dy, angle, grown] = wayOf(stroke[0].place, place);
+  const [c, d] = [1 - Math.cos(angle) * Math.exp(-grown), Math.sin(angle) * Math.exp(-grown)];
+  const [u, v] = times(1 / (c * c + d * d), [c * dx + d * dy, c * dy - d * dx]);
+  // How far from there the farther finger is. That one has to be fast enough, for the other
+  // may rest. They go on at most once round in all, and to twice the size.
+  const far = r + Math.hypot(u, v);
+  const most = [TAU / 500, Math.LN2 / 250];
+  const w = arc < parted / 2 || far * Math.abs(spin) < least ? 0 : clamp(spin, -most[0], most[0]);
+  const z = parted < arc / 2 || far * Math.abs(zoom) < least ? 0 : clamp(zoom, -most[1], most[1]);
+  return w || z ? { velocity: [0, 0, w, z], holds: false, about: [px - u, py - v] } : null;
 }
-// Let it go on for some milliseconds: the way that it takes, and the throw that is
-// left. Integrate exponential velocity exactly, independent of frame rate.
+// Let it go on for some milliseconds: the way that it takes, and the velocity that is
+// left. That fades away, and a little friction brings it to an end.
 const decay = [500, 500, 500, 250];
-function glide({ pivot, velocity }, ms) {
-  const keep = decay.map((d) => Math.exp(-ms / d));
-  const [dx, dy, angle, zoom] = velocity.map((v, i) => decay[i] * (1 - keep[i]) * v);
-  const to = [pivot[0] + dx, pivot[1] + dy];
-  const [vx, vy, spin, pinch] = velocity.map((v, i) => v * keep[i]);
-  const slow = Math.hypot(vx, vy, 200 * spin, 200 * pinch) < 0.005;
-  return {
-    way: { from: pivot, to, scale: Math.exp(zoom), angle },
-    rest: slow ? null : { pivot: to, velocity: [vx, vy, spin, pinch] },
-  };
+const friction = 0.01; // px in a millisecond
+function glide(velocity, ms) {
+  const rub = friction / pixels(velocity);
+  const time = decay.map((d) => Math.min(ms, d * Math.log(1 + 1 / rub))); // until it stands
+  const left = decay.map((d, i) => (1 + rub) * Math.exp(-time[i] / d) - rub);
+  const rest = velocity.map((v, i) => v * left[i]);
+  const way = velocity.map((v, i) => decay[i] * (v - rest[i]) - time[i] * rub * v);
+  return { way, rest: pixels(rest) < 1e-6 ? null : rest };
 }
 
 export function contacts(canvas, emit) {
   const points = new Map();
-  const path = trail();
-  let stagger, coast, pending;
+  const soft = follower();
+  let path = trail(100);
+  let next; // the trail of a finger that stays when the other one lifts
+  let lifted, thrown; // when that was, and what the two let go of
+  let heard = 0; // the time of the last event
+  let at; // where the picture is held, or turns and zooms about
+  let holds; // whether one finger holds a point of the picture. Two move its middle
+  let taps; // whether it has not gone far enough yet to be more than a tap
+  let slow = 24; // ms to a stage of the follower
+  let coast, about; // the velocity that goes on without them, and the place that stands still
 
-  function grip() {
+  // Those that count. A finger beside a pen does not.
+  function fingers() {
     const all = [...points.values()];
-    const pen = all.find((p) => p.pen);
-    const [a, b = a] = (pen ? [pen] : all).map((p) => p.at);
-    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, distance(a, b) / 2, Math.atan2(b[1] - a[1], b[0] - a[0])];
+    const pen = all.find((p) => p.type === 'pen');
+    return pen ? [pen] : all;
+  }
+  function grip() {
+    const [a = { at: [0, 0] }, b = a] = fingers();
+    return [...a.at, ...b.at];
   }
   function track(e) {
-    points.set(e.pointerId, { at: locate(canvas, e), pen: e.pointerType === 'pen' });
+    points.set(e.pointerId, { at: locate(canvas, e), type: e.pointerType });
+    heard = e.timeStamp;
   }
-  // Take what the hand did up to a time, or all of it, and tell how long that
-  // took. A step that goes nowhere is left out. The first one is the anchor of all
-  // that follow, and after a stop it would stand in the corner of the screen.
-  function follow(now) {
-    const [a, b, ms] = path.read(now);
-    if (!near(a, b, 1e-9)) pending = join(pending, between(a, b));
-    return ms;
+
+  // Two fingers are steady enough with less delay, and so is a mouse.
+  const steady = () => (!holds ? 8 : fingers()[0].type === 'mouse' ? 11 : 24);
+  // The hand holds the picture where it is now, which is still some way behind.
+  function hold(place) {
+    holds = !isPair(place);
+    taps &&= holds;
+    at = minus(whole(place), soft.left()).slice(0, 2);
+    next = coast = about = null;
+  }
+  // Take hold with the fingers that are down, once the last grip has come to its end.
+  function begin() {
+    const [a, b] = path.read();
+    soft.step(wayOf(a, b), 0, slow);
+    path.start(heard, grip());
+    hold(grip());
+  }
+  function release(motion) {
+    coast = null;
+    if (motion && !reducedMotion()) ({ velocity: coast, holds, about, at = at } = motion);
   }
 
   function down(e) {
     if (e.button > 0) return;
-    follow();
-    coast = stagger = null;
+    // A press takes over from the two that a trackpad made up, see wheel.js.
+    if (e.pointerId >= 0 && points.has(-1)) stop();
+    // A third finger does not count, and none does beside a pen.
+    if (points.size > 1 && e.pointerType !== 'pen') return;
+    const others = fingers();
     track(e);
-    path.start(e.timeStamp, grip());
     try {
       canvas.setPointerCapture?.(e.pointerId);
     } catch {
       /* contact already ended */
     }
+    if (others[0]?.type === 'pen') return;
+    // The first one stops the picture. It may be a tap.
+    if (!others.length) stand();
+    begin();
+    // Another delay would make a picture leap that is still on its way.
+    if (soft.rests()) slow = steady();
+    taps = holds;
   }
 
   function move(e) {
     if (!points.has(e.pointerId)) return;
     track(e);
     const place = grip();
-    const last = path.marks().at(-1).place;
-    place[3] = last[3] + wrap(place[3] - last[3]);
-    if (near(place, last, 1e-9)) return;
-    // Two fingers that meet begin anew, for they may part in any direction.
-    const radii = [place[2], last[2]];
-    const meet = Math.max(...radii) && Math.min(...radii) < 4;
-    if (meet) follow();
-    path.add(e.timeStamp, place);
-    if (meet) {
-      follow();
-      path.start(e.timeStamp, place);
-    }
-    if (stagger && distance(stagger.start, place) > 5) stagger = null;
+    const current = next ?? path;
+    const last = current.marks().at(-1).place;
+    if (taps && Math.abs(place[0] - last[0]) + Math.abs(place[1] - last[1]) <= 5) return;
+    taps = false;
+    current.add(heard, place);
   }
 
+  // Two fingers seldom lift together. When one does the picture runs on as if both had. If
+  // the other is still down a moment later it takes hold, and the run waits a little longer for
+  // its lift. The finger itself keeps up a slide, but of a turn or a zoom only the rest is left.
+  // When they stood it takes hold at once.
   function end(e) {
-    if (!points.has(e.pointerId)) return;
-    const up = e.type === 'pointerup';
-    const t = e.timeStamp;
-    if (up) move(e);
-    const pair = up && points.size === 2 && ![...points.values()].some((p) => p.pen);
-    const motion = up ? throwOf(path.marks(), t) : null;
+    const point = points.get(e.pointerId);
+    if (!point) return;
+    const counts = fingers().includes(point);
     points.delete(e.pointerId);
-    if (points.size) {
-      follow();
-      const place = grip();
-      path.start(t, place);
-      // Two fingers rarely lift together. Keep their joint velocity until
-      // the remaining finger starts a new stroke or the grace period ends.
-      stagger = pair ? { t, start: place, motion } : null;
-    } else {
-      coast = stagger ? (up && t - stagger.t <= 80 ? stagger.motion : null) : motion;
-      stagger = null;
+    heard = e.timeStamp;
+    if (!counts) return;
+    const lets = !taps && e.type === 'pointerup';
+    const motion = lets ? throwOf(next ?? path, heard, point.type === 'pen') : null;
+    if (!points.size) {
+      if (heard - lifted > 70) release(motion);
+      else if (!next) release(thrown);
+      next = null;
+      return;
     }
+    [lifted, thrown] = [heard, motion && { ...motion, at }];
+    if (motion) {
+      release(motion);
+      next = trail(100);
+      next.start(heard, grip());
+    } else begin();
   }
 
-  // The picture comes after the hand. At a lift it goes on along the trail, and
-  // glides for what is left of its time.
+  // For each picture: what the hand did, or what it let go of, and what the picture shows of
+  // that.
   function step(now, dt) {
-    const left = 1000 * dt - follow(now);
-    if (coast && reducedMotion()) coast = null;
-    if (coast && left > 0) {
-      const { way, rest } = glide(coast, left);
-      pending = join(pending, way);
+    const ms = 1000 * dt;
+    let [from, to, took] = path.read(now);
+    const own = next?.read(now);
+    if (next && now - lifted > 30) {
+      [path, [from, to, took]] = [next, own];
+      if (about) thrown = { ...thrown, velocity: coast };
+      hold(from);
+    }
+    let way = wayOf(from, to);
+    if (coast && ms > took) {
+      const { way: further, rest } = glide(coast, ms - took);
+      way = sum(way, further);
       coast = rest;
     }
-    if (pending) emit(pending);
-    pending = null;
-    return points.size > 0 || !!coast;
+    const runs = !points.size || !!next;
+    if (!runs) slow = mix(slow, steady(), -Math.expm1(-ms / 80));
+    const shown = soft.step(way, ms, slow);
+    if (pixels(shown)) emit({ at, about, way: about ? [0, 0, ...shown.slice(2)] : shown, holds, runs });
+    if (!runs) at = sum(at, shown.slice(0, 2));
+    return points.size > 0 || !!coast || !soft.rests();
   }
 
-  function stop() {
-    for (const id of points.keys()) if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
-    points.clear();
-    path.start(0, [0, 0, 0, 0]);
-    pending = coast = stagger = null;
+  // Forget what the picture has still to go.
+  function stand() {
+    path.read();
+    soft.clear();
+    next = coast = about = null;
+    lifted = -Infinity;
   }
+  // Those that are down take hold again. A page that is hidden does not hear them lift.
+  function stop(hidden) {
+    for (const id of points.keys()) if (hidden || id < 0) points.delete(id);
+    stand();
+    begin();
+  }
+  path.start(0, still);
   stop();
 
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
     canvas.addEventListener(event, end);
-  return { step, stop, held: () => points.size > 0 };
+  return { step, stop, down, move, up: end, held: () => points.size > 0 };
 }

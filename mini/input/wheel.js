@@ -1,8 +1,8 @@
-// The mouse wheel, the trackpad and, in Safari, its pinch and twist. A trackpad sends
-// its own momentum, so follow its trail. The notches of a wheel need a short glide, and
-// so do the zoom and the turn that a card asks for.
-import { clamp, minus } from '../math.js';
-import { trail } from './trail.js';
+// The mouse wheel, the trackpad and, in Safari, its pinch and twist. A trackpad sends its
+// own momentum, so follow its trail. The picture comes after all of this softly, as it
+// does after a finger, and so it does after what a card asks for.
+import { clamp, minus, sum } from '../math.js';
+import { follower, pixels, still, trail } from './trail.js';
 import { locate, reducedMotion } from './contacts.js';
 
 const turnPerPixel = Math.PI / 520;
@@ -18,28 +18,34 @@ function wheelAction(e, sliding) {
   return e.deltaMode || [50, 53, 80, 120, 125].some((n) => e.deltaY % n === 0) ? 'zoom' : 'pan';
 }
 
-// The part of what is left that one picture takes. The last one takes all of it, or
-// the glide would go on unseen for half a minute and hold up Play.
-function portion(left, dt) {
-  const step = reducedMotion() ? left : left * -Math.expm1(-dt / 0.043);
-  return Math.abs(left - step) < 1e-6 ? left : step;
-}
-
 export function wheel(canvas, emit, touch, midpoint) {
   const slide = trail();
-  let left, pivot, gesture, slideEnd, quietEnd;
+  const soft = follower();
+  let asked, pivot, pinch, slideEnd, quietEnd;
+  const left = () => sum(asked, soft.left());
+  const ask = (turn, zoom) => (asked = sum(asked, [0, 0, turn, zoom]));
   function stop() {
-    left = { zoom: 0, turn: 0 };
+    asked = still;
+    soft.clear();
     slide.start(0, [0, 0]);
-    gesture = null;
+    pinch = null;
     slideEnd = quietEnd = 0;
   }
   stop();
 
+  // The end of a pinch can get lost, in Safari when the pointer leaves the picture. What comes
+  // long after the last news of it is something new.
+  function renew(t) {
+    if (!pinch || t - pinch.heard < 500) return;
+    stop();
+    touch.stop();
+  }
+
   function scroll(e) {
     e.preventDefault();
     const t = e.timeStamp;
-    if (touch.held() || gesture || t < quietEnd) return;
+    renew(t);
+    if (touch.held() || t < quietEnd) return;
     touch.stop();
     const unit = [1, 16, canvas.clientHeight][e.deltaMode];
     const x = e.deltaX * unit;
@@ -49,10 +55,10 @@ export function wheel(canvas, emit, touch, midpoint) {
     const action = wheelAction(e, sliding);
     slideEnd = action === 'pan' ? t + 120 : 0;
     pivot = locate(canvas, e);
-    if (action === 'turn') left.turn += (y || x) * turnPerPixel;
+    if (action === 'turn') ask((y || x) * turnPerPixel, 0);
     else if (action === 'zoom') {
       const speed = e.ctrlKey && !e.deltaMode ? 0.01 : 0.002; // a pinch comes as small steps with Ctrl
-      left.zoom += clamp(-(y || x) * speed, -0.7, 0.7);
+      ask(0, clamp(-(y || x) * speed, -0.7, 0.7));
     } else {
       // The fingers went the way of the first event in the time before it.
       const { place } = slide.marks().at(-1);
@@ -61,53 +67,62 @@ export function wheel(canvas, emit, touch, midpoint) {
     }
   }
 
-  // WebKit exposes simultaneous magnification and rotation as cumulative
-  // values from gesturestart. Real touch pointers already report both.
+  // WebKit tells how far two fingers on a trackpad have parted and turned since they began.
+  // Take them for two on the glass that began 140 px apart. A pinch and a twist can come as
+  // two runs that overlap, each with the other's number at rest. Real touches come here too.
+  const acts = { gesturestart: 'down', gesturechange: 'move', gestureend: 'up' };
   function native(e) {
     e.preventDefault();
-    if (touch.held()) return;
-    const { type, scale, rotation } = e;
-    if (type === 'gesturestart') {
-      touch.stop();
+    const { type, timeStamp, scale, rotation, clientX, clientY } = e;
+    if (type === 'gesturestart') renew(timeStamp);
+    if (type === 'gesturestart' && !touch.held()) {
       stop();
-      gesture = { scale, rotation };
-      pivot = e.clientX || e.clientY ? locate(canvas, e) : midpoint();
-    } else if (gesture && type === 'gesturechange') {
-      const turn = ((rotation - gesture.rotation) * Math.PI) / 180;
-      const zoom = Math.log(scale / gesture.scale);
-      if (Math.abs(turn) < Math.PI / 2) left.turn += turn;
-      if (Math.abs(zoom) < 1.2) left.zoom += zoom;
-      gesture = { scale, rotation };
-    } else {
-      gesture = null;
-      quietEnd = e.timeStamp + 70;
+      const { left, top } = canvas.getBoundingClientRect();
+      const [x, y] = clientX || clientY ? [clientX, clientY] : sum(midpoint(), [left, top]);
+      pinch = { runs: 0, x, y, scale, rotation, half: 70, turn: 0 };
+    }
+    if (!pinch) return;
+    pinch.heard = timeStamp;
+    pinch.runs += { gesturestart: 1, gestureend: -1 }[type] ?? 0;
+    // A leap is the seam between two runs.
+    const zoom = scale === 1 ? 0 : scale / pinch.scale;
+    const turn = rotation && ((rotation - pinch.rotation) * Math.PI) / 180;
+    if (zoom > 0.7 && zoom < 1.4) pinch.half *= zoom;
+    if (Math.abs(turn) < 0.7) pinch.turn += turn;
+    if (zoom) pinch.scale = scale;
+    if (turn) pinch.rotation = rotation;
+    if (type !== 'gesturechange' && pinch.runs !== (type === 'gesturestart' ? 1 : 0)) return;
+    const act = acts[type];
+    for (const side of [-1, 1]) {
+      const x = pinch.x + side * pinch.half * Math.cos(pinch.turn);
+      const y = pinch.y + side * pinch.half * Math.sin(pinch.turn);
+      touch[act]({ type: 'pointer' + act, pointerId: side - 2, clientX: x, clientY: y, timeStamp });
+    }
+    if (type === 'gestureend') {
+      pinch = null;
+      quietEnd = timeStamp + 70;
     }
   }
 
   function step(now, dt) {
     const [a, b] = slide.read(now);
-    const [x, y] = minus(b, a);
-    const zoom = portion(left.zoom, dt);
-    const turn = portion(left.turn, dt);
-    const pan = x || y;
-    if (!pan && !zoom && !turn) return !!gesture;
-    left = { zoom: left.zoom - zoom, turn: left.turn - turn };
-    const from = pan ? midpoint() : pivot;
-    const to = [from[0] + x, from[1] + y];
-    emit({ from, to, scale: Math.exp(zoom), angle: turn }, 'wheel');
-    return true;
+    const way = sum(asked, [...minus(b, a), 0, 0]);
+    asked = still;
+    const shown = soft.step(way, 1000 * dt, reducedMotion() ? 0 : 24);
+    if (pixels(shown)) emit({ at: pivot, way: shown, holds: true, runs: true }, 'wheel');
+    return !soft.rests();
   }
   function zoomBy(logScale) {
     pivot = midpoint();
-    left.zoom = logScale;
+    ask(0, logScale - left()[3]);
   }
   function turnBy(radians) {
     pivot = midpoint();
-    left.turn -= radians;
+    ask(-radians, 0);
   }
 
   canvas.addEventListener('wheel', scroll, { passive: false });
   for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
     canvas.addEventListener(type, native, { passive: false });
-  return { step, stop, zoomBy, turnBy, left: () => left };
+  return { step, stop, zoomBy, turnBy, left };
 }

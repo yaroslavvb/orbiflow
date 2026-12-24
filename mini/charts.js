@@ -9,14 +9,13 @@
 //   edge       the distance to its rim, negative outside, and edgeGLSL, the same
 //   round      an end at a circle. It stands beside the toolbar and not under it
 // A drag moves the model straight from one point to another. A chart can also have
-//   slide      its own motion of the model for a drag from a to b
+//   slide      its own motion of the model for a drag from a to b. It can keep a depth
 //   pans       a drag that moves the picture and leaves the model alone
 //   tall       how far up and down it pans
 //   fits       a zoom at the start that shows a few cells, where others show a whole ball
-//   centered   a turn and a zoom about its middle, wherever the hand is
+//   centered   a turn about its middle, wherever the hand is, and in the hyperbolic plane a drag
 //   level      no turning
 //   inset      how far inside its edge the pivot of a drag has to stay
-//   least      the start of its zoom slider, if a smaller zoom shows no more
 //   zoom       limits of its own, inside zoomRange
 //   setting    a number of its own, whose name is its key in a link. See tune below
 //   aside      no place in the menu, only in the card
@@ -31,7 +30,7 @@ export const zoomRange = [0.18, 128];
 const quarter = Math.PI / 2;
 const length = (p) => Math.hypot(...p);
 const along = (p, r) => times(r / (length(p) || 1), p);
-const discEdge = { round: true, edge: (p) => 1 - length(p), edgeGLSL: '1.-length(z)' };
+const discEdge = { round: true, zoom: [0.35, 128], edge: (p) => 1 - length(p), edgeGLSL: '1.-length(z)' };
 const infinite = { edge: () => 1, edgeGLSL: '1.' };
 
 // The ball of the Riemann sphere leans back by 32°, so that its pole of far points is behind.
@@ -73,15 +72,9 @@ const disc = (id, name, [formula, back], more) => ({
 
 // Some laws have a number a of their own, that a slider sets and a link keeps. The
 // shader reads it with a scale that depends on it.
-function adjustable(
-  id,
-  name,
-  [distance, radius, ...formulas],
-  { scale = () => 1, rim = () => 1, ...setting },
-) {
+function adjustable(id, name, [distance, radius, ...formulas], { scale = () => 1, ...setting }) {
   const at = (a) => ({
     ...law([(r) => distance(r, a), (d) => radius(d, a)]),
-    inset: 1 - 0.999 * rim(a),
     uniforms: { setting: [a, scale(a)] },
   });
   return disc(id, name, formulas, { setting, at, ...at(setting.start), zoom: [0.35, 8], centered: true });
@@ -117,6 +110,12 @@ export function tune(chart, { cost }, asked) {
 const across = (d) => [Math.cosh(d), 0, Math.sinh(d), 0, 1, 0, Math.sinh(d), 0, Math.cosh(d)];
 const up = (d) => [1, 0, 0, 0, Math.cosh(d), Math.sinh(d), 0, Math.sinh(d), Math.cosh(d)];
 
+function strip([x, y], most) {
+  const u = quarter * x;
+  const v = quarter * clamp(y, -most, most);
+  return [Math.sinh(u) / Math.cos(v), Math.tan(v), Math.cosh(u) / Math.cos(v)];
+}
+
 export const charts = [
   disc(
     'disc',
@@ -133,33 +132,27 @@ export const charts = [
     name: 'Band',
     kind: 'H',
     level: true,
-    least: 1,
+    zoom: [1, 128],
     edge: ([, y]) => 1 - Math.abs(y),
     edgeGLSL: '1.-abs(z.y)',
-    toModel([x, y]) {
-      const u = quarter * x;
-      const v = quarter * clamp(y, -0.9999, 0.9999);
-      return [Math.sinh(u) / Math.cos(v), Math.tan(v), Math.cosh(u) / Math.cos(v)];
-    },
+    toModel: (z) => strip(z, 0.9999),
     fromModel: ([x, y]) => [Math.asinh(x / Math.hypot(1, y)) / quarter, Math.atan(y) / quarter],
     glsl: `vec2 a = z*PI*.5;
       return vec3(sinh(a.x),sin(a.y),cosh(a.x))/max(.0001,cos(a.y));`,
     backGLSL: 'return vec2(arsinh(p.x/length(vec2(1.,p.y))),atan(p.y))*2./PI;',
-    // Horizontal position is distance along the central geodesic. Move to
-    // the matching foot, change height there, then move back along the band.
-    slide([x, y], [u, v]) {
-      const height = (q) => Math.asinh(Math.tan(q * quarter));
-      // A coast can carry its pivot far past the screen. At either end of
-      // the band a tiny vertical displacement then requires exponentially
-      // large, canceling boosts. Move the pivot inward, keeping the slide
-      // length, and limit a single frame to six hyperbolic units.
-      const run = clamp((x - u) * quarter, -6, 6);
-      return (t) => {
-        const foot = clamp(mix(x, u, t / 2) * quarter, -3, 3);
-        const half = (t * run) / 2;
-        const rise = clamp(height(y) - height(mix(y, v, t)), -6, 6);
-        return compose(across(foot + half), up(rise), across(half - foot));
-      };
+    // The picture stands level by one line of the model, and keeps how deep that is under
+    // the middle. Then how it stands depends on where it is, not on the way there. Go along
+    // the line, and up or down from it. By the edge a small step would be a very long way.
+    slide(a, b, stand) {
+      const from = stand.depth;
+      const p = apply(up(from), strip(a, 0.955));
+      const q = strip(b, 0.955);
+      const wide = Math.hypot(1, q[0]);
+      const to = Math.asinh(p[1] / wide) - Math.asinh(q[1] / wide);
+      stand.depth = clamp(to, -8, 8); // further off numbers fail, so another line has to do
+      const foot = ([x, , t]) => Math.atanh(x / t);
+      const run = foot(p) - foot(apply(up(to), q));
+      return (t) => compose(up(-from), across(t * run), up(mix(from, to, t)));
     },
   },
   disc('klein', 'Klein disc', ['atanh(r)', 'tanh(d)'], law([Math.atanh, Math.tanh])),
@@ -171,8 +164,7 @@ export const charts = [
     { max: 8, start: 5, fit: (ball) => Math.acosh(1 + 12 * (Math.cosh(ball) - 1)) },
   ),
   // A pull of 1 is the Poincaré disc, and ½ would be the Klein disc. The rim
-  // is infinitely far. Bound the pivot of a drag at distance 7.6, not the
-  // picture.
+  // is infinitely far.
   adjustable(
     'soft',
     'Soft disc',
@@ -188,7 +180,6 @@ export const charts = [
       max: 4,
       start: 2.5,
       fit: (ball) => Math.max(1.5, ball / (2 * Math.atanh(0.55))),
-      rim: (a) => Math.tanh(7.6 / (2 * a)),
     },
   ),
   {
@@ -196,7 +187,7 @@ export const charts = [
     name: 'Upper half-plane',
     kind: 'H',
     aside: true,
-    least: 1,
+    zoom: [1, 128],
     edge: ([, y]) => 1 + y,
     edgeGLSL: '1.+z.y',
     toModel([x, y]) {
@@ -236,7 +227,6 @@ export const charts = [
     name: 'Projective disc',
     kind: 'E',
     ...discEdge,
-    centered: true,
     inset: 0.02,
     toModel: ([x, y]) => [...times(5.2 / Math.sqrt(1 - Math.min(0.998, x * x + y * y)), [x, y]), 1],
     fromModel: ([x, y]) => times(1 / Math.hypot(5.2, x, y), [x, y]),

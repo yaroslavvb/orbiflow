@@ -113,19 +113,30 @@ export function fluid(gpu, scene, run, tc, source) {
 
   // Ink that is carried in no time is a copy, and needs no shader of its own.
   const copy = (target, dye) => write(target, 'carry(p)', { velocity, dye, dt: 0 });
-  // A new sheet of ink takes over what the last one holds. Only the field that is
-  // shown needs mip levels.
-  let ink;
-  function follow(pixels) {
-    const old = ink;
-    const present = old?.dye.width ?? 0;
-    const size = run('sheet', { scene, side: inkSide, pixels, present }, inkSize);
-    if (size === present) return;
+  // A new sheet of ink takes over what the last one holds. Only the field that is shown
+  // needs mip levels. All four textures at once would take longer than there is time for a
+  // picture, and a pinch would stumble. So every picture makes one.
+  let ink, renewal;
+  function* renew(size) {
     const inkField = sheet(size, planes);
-    ink = { dye: inkField(!turned), painted: inkField(turned), predicted: inkField() };
-    if (!old) return;
-    copy(ink.dye, old.dye);
-    for (const field of [old.dye.layout.lookup, ...Object.values(old)]) field.release();
+    yield;
+    const next = { dye: inkField(!turned) };
+    yield;
+    next.painted = inkField(turned);
+    yield;
+    next.predicted = inkField();
+    if (ink) copy(next.dye, ink.dye);
+    for (const field of ink ? [ink.dye.layout.lookup, ...Object.values(ink)] : []) field.release();
+    ink = next;
+  }
+  function follow(pixels) {
+    if (!renewal) {
+      const present = ink?.dye.width ?? 0;
+      const size = run('sheet', { scene, side: inkSide, pixels, present }, inkSize);
+      if (size === present) return;
+      renewal = renew(size);
+    }
+    if (renewal.next().done) renewal = null;
   }
 
   // A stage gets the surface, the fields and write() to fill them, and leaves its work
@@ -190,7 +201,8 @@ export function fluid(gpu, scene, run, tc, source) {
 
   // Take the first step at once. A shader that does not compile then leaves
   // the last view alone, and none has to compile in the middle of a motion.
-  follow(0);
+  do follow(0);
+  while (renewal);
   step();
   let picture = show();
   let owed;

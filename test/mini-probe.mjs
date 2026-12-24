@@ -17,9 +17,13 @@ import { loadPlaywright, resolveChromeBin } from '../tools/lib/playwright.mjs';
 function clock(hz) {
   let now = 1000;
   const pending = [];
-  // Without this the page draws in a task after the frame, and draw() below
-  // would return before it.
+  // The page draws in a task after the frame, and draw() below would return before it. So
+  // there is no scheduler here, and a message comes at once.
   Object.defineProperty(window, 'scheduler', { value: undefined });
+  window.MessageChannel = function () {
+    this.port1 = {};
+    this.port2 = { postMessage: () => this.port1.onmessage() };
+  };
   performance.now = () => now;
   window.requestAnimationFrame = (fn) => pending.push(fn);
   window.draw = (n = 1) => {

@@ -74,8 +74,9 @@ function exercise({ sig, chart, pans }) {
   check(draw(5).view.zoom > zoom && (matrix() !== held) === turns, 'pinch or turn mismatch at lift');
   catchRun('pair');
 
-  // The finger arrives before the pen leaves. It takes over in place,
-  // without inheriting a throw, pinch or any jump between the contacts.
+  // The finger arrives before the pen leaves. It takes over in place, without inheriting a
+  // throw, pinch or any jump between the contacts. The picture comes to rest a moment after
+  // the pen.
   const fixed = mini.frame().view.zoom;
   send('down', 5, -45, 0, 'pen');
   draw();
@@ -83,13 +84,14 @@ function exercise({ sig, chart, pans }) {
   check(draw().step > 0, 'fresh pen drag stalled');
   send('down', 4, 28);
   send('up', 5, -28, 0, 'pen');
-  draw();
+  draw(40);
   const caught = position();
   check(!draw(2).step && position() === caught, 'pen lift moved resting finger');
   send('move', 4, 46);
-  check(draw(8).view.zoom === fixed && position() !== caught, 'finger inherited the pinch or stalled');
+  check(draw(40).view.zoom === fixed && position() !== caught, 'finger inherited the pinch or stalled');
+  const rested = position();
   send('up', 4, 46);
-  check(!draw(20).step && mini.frame().view.paused, 'stationary lift kept moving');
+  check(!draw(20).step && position() === rested && mini.frame().view.paused, 'stationary lift kept moving');
 }
 
 await probe(async (open) => {

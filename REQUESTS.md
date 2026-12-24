@@ -26795,6 +26795,8 @@ Then, with the first builds in his hand: *"The frame rate dropped below 120 fram
 
 **Waiting for his look** · the app Orbiflow Mini on the M4 iPad, dragged and flicked by finger: no jerks, no ghosts.
 
+**His verdict** · Wed 23 Dec 2026, 19:27, typed: not gone. *"The manipulation with two fingers looks off. And also, the motion is not smooth."* The entry of 19:27 has what followed.
+
 ## Wed 23 Dec 2026, 13:02, typed · Motion Blur Lab: ways to blur the Jets beside each other, at 60 and 120 Hz · Hub #545
 
 *"Create a "Motion Blur Lab", allows me to experiment with various methods of applying motion blur. I care about fast translations as well as motions like spokes. Give me appropriate parameters to play around. Allow me to view this on a 60 Hz monitor and also a 120 Hz. Basically, I care about finding good parameters to make jets maximally sharp while preventing ghosting when I tracking"*
@@ -26845,3 +26847,75 @@ By principle:
 **Not tried.** His own eyes on any screen. His iPads, his phones and Safari itself. Commas, Clocks and the other prints are not in the lab.
 
 **Waiting for his look** · in Chrome on the M5, on its own panel at 120 Hz, and on the Dell: [a slide](https://yaroslavvb.github.io/orbiflow/motion-blur-lab/), [spokes, Orbiflow today beside **Sharp where I look**](https://yaroslavvb.github.io/orbiflow/motion-blur-lab/#m=spin&v=886&d=0&view=both&a=r60_btoday&b=bleast_e100), and **Find my numbers** once on each screen.
+
+## Wed 23 Dec 2026, 19:27, typed · n-1223-192747-1 · Orbiflow Mini on the iPad: the hand and the motion of the full app · Hub #546
+
+<!-- orbiflow-report jerk 2026-12-23T19:27:47-08:00 40123 3f437be5 -->
+> The manipulation with two fingers looks off. And also, the motion is not smooth. Maybe it's the motion blur that's missing.
+
+Half a minute later: *"Triple-check that the iPad app has the same smoothness as the orbiflow full. Currently, the controls are off, so things just feel different."*
+
+Notes of his that asked for the same: *"reuse the navigation from the main … app"* (20 Dec, of Mini), *"if I drag with two fingers on my trackpad, the pointer stays in the center. So I should calculate the motions relative to the pointer"* (n-1217-113747), *"When I let go, I expect things to go in the same direction"* (n-1215-141253), *"the inertia should be identical to using one finger in regular mode"* (5 Dec, of two fingers).
+
+**Class.** Every way that a hand moves a picture in Mini: one finger, two, a pencil, a mouse, and on a trackpad a scroll, a pinch and a twist. While they move, as they let go and in the run after that, on each of the eighteen charts, at rest and under Play. And every picture meanwhile, at 120 a second. The full app is the measure for all of it.
+
+**Two readings.** His two fingers can have been on the glass or on the trackpad. The zoom was exactly 1 in every episode of that visit, which two fingers on the glass hardly leave, so it was probably the trackpad. Both are mended.
+
+**Telemetry.** iPad M4 · the app · build `3f437be5` · ∗642 in the Jets on the disc, under Play at ×4. Episode 40123, the 60 s until 16 s before his message: 34 skips in 7,192 pictures by the app's own count. Episode 40124, the 8 s after it: 13 in 949. `node tools/repro-episode.mjs 40123`
+
+**Cause.** He was right in all three points.
+
+- *Two fingers.* On a trackpad a slide did nothing, and a pinch enlarged the page and not the picture. On the glass they took the picture too far and turned it, and after the lift it ran on four times as far as in the full app.
+- *The motion.* The app drew each picture inside the browser's frame, where it came too late for the screen again and again. Its own line counts too few of these, because WebKit has no timer for the graphics chip: in a hard pinch it said none. Apple's Instruments sees the screen, and there 142 refreshes in 8 s got no new picture.
+- *The blur.* A picture was exposed for a 120th of a second, half as long as in the full app.
+
+And one finger was off as well. The picture had none of the full app's softness, a rest before the lift did not stop it, a stroke turned the disc, and near the rim a flick grew faster and leapt.
+
+**Built.** In the code that Mini's web page shares, so the page has it too.
+
+- *The hand* does what the full app's does. How far ∗642's disc runs on after the same touches, by the code of both apps:
+
+| | Full Orbiflow | The app he had | Now |
+| --- | ---: | ---: | ---: |
+| A flick of 60 ms | 735 px | 1,650 | 736 |
+| A steady drag, let go | 492 px | 1,268 | 487 |
+| A finger that rests for 40 ms before it lifts | 9 px | 477 | 15 |
+| Two fingers slide | 287 px | 1,216 | 288 |
+| The same, lifted 20 ms apart | 295 px | 726, and 10° aside | 285 |
+| A quick pinch, lifted 20 ms apart | ×4.76 | ×2.39, and 176 px aside | ×4.71 |
+| How much a stroke across, 200 px above the middle, turns the disc | 11° | 183° | 10° |
+
+- *A picture is drawn right after the frame*, not in it. *It is exposed for a 60th of a second*, at 120 a second too: one exact instant, spread along the real way of every point by passes of five places. That comes as close to the ideal and costs less than the two or three instants it was made of.
+- *Two fingers cost less while the picture grows.* The larger sheet of ink is made over four pictures, not in one, and the line with the skips no longer repaints the toolbar.
+- *The shell* hands the page what WebKit keeps for itself: a scroll, a pinch and a twist on a trackpad, and the keys before the first touch.
+- *Play goes on under the hand*, takes a new direction from a flick and bends into it. Along a direction it goes as fast as along a path.
+- *Two tools.* [`tools/mini-feel.mjs`](tools/mini-feel.mjs) sends the same fingers through the code of both apps. [`mini-ipad/screen.mjs`](mini-ipad/screen.mjs) records the screen of the iPad and counts what it did not get.
+
+**How it was checked, in three ways.**
+
+1. *The same touches into both apps*, without a screen: the twenty gestures of [`mini/test/gestures.js`](mini/test/gestures.js), and 48 with the unevenness of real fingers. On ∗642's disc every run is within 5 % or 10 px of the full app's, and its direction within 1°.
+2. *The screen of his iPad*, recorded by Instruments. The hard pinch seven times: 2 to 11 refreshes in 9 to 10 s got no new picture, five as a rule, where the app he had left out 142 in 8 s. One finger at twelve speeds, from 3 to 65 pixels a picture: none. Seventeen heavy views, each at three speeds of a finger and under a pinch: 59 of the 68 runs got every picture, and the other nine missed 1 to 3 refreshes. The iPad's own test touches, which go the way of a real finger, with flicks, drags and pinches: 2 of 2,261 refreshes.
+3. *The picture beside its ideal*, the mean of hundreds of sharp ones along the way: 21 views, at 60 a second with one and with two pixels to a point, and at 120 with two. Also ∞∞∞ in the Jets, up to 350 px a picture: the black stays as black as in the ideal, which he had praised in Mini that evening (Hub #560).
+
+Beside these: 149 unit tests. Mini's browser checks in headless Chrome, of the hand on eighteen charts, the view, the exposure, the Jets, the shutter and time backwards. Play along every path of the catalog for six minutes at eight times its pace, and 60 long drags in seven directions. The web page in Safari's engine on the Mac at 60. And the keyboard of the simulator, under which the page keeps still.
+
+Six readers went over the change, each with one question, and six others tried to refute what they had found. That brought up some twenty faults. All but one are mended, most of them with a test that fails without the mend. The worst: a press in the middle of a trackpad's pinch left the hand dead, a quick scroll at the rim broke the view, a band that was pushed up again and again broke too, and a finger that was down went dead when Play started.
+
+By principle:
+
+- 0. Eighteen charts, every kind of pointer, down, moving, lifted and after, at rest and under Play.
+- 2. One hand for all of them. What a trackpad does goes through the same code as two fingers.
+- 3. One way to blur, for every print and chart. The quality stays the same while the picture moves, but for a flick of more than 25 pixels a picture.
+- 6. A finger that is down goes on when Play starts, and so does a press in the middle of a trackpad's pinch.
+- 7. A straight stroke no longer turns the picture, and a flick no longer leaps at the rim.
+- 8. In 120 pictures a second there are 8.3 ms for each. The hard pinch keeps the chip busy for 65 to 85 % of them, one finger for about 60 %.
+- 10. The app's own count missed what he saw, and no page in WebKit can see it. Instruments is the witness now, and the README of `mini-ipad/` says when to ask it.
+- 11. What the full app does under seventeen gestures stands as numbers in a test of Mini.
+
+**Beside it.** The [Motion Blur Lab](blur-lab/README.md) takes the Jets, the trail of the hand and the count of skips from Mini. It keeps the values it had, and its tests, its walk and its pictures beside the ideal are as before. The map of tests knows `mini-ipad/` now.
+
+**What still differs from the full app**, on purpose or because nobody asked: a tap does not play the turn under it, a ball does not roll in Riemann's chart, Shift does not turn, the picture zooms up to 128 times on balls and flat surfaces too, and the opening sizes are Mini's own. A trackpad's pinch that closes to less than a sixth in one go stops there, which is the one fault that is left.
+
+**Not tried.** A person's fingers. A real pinch or twist on a trackpad, which no tool can make: the simulator got made-up ones. The iPad Pro with M1. Half an hour in the hand, when the iPad is warm.
+
+**Waiting for his look** · the app Orbiflow Mini on the M4 iPad: two fingers on the glass, two on the trackpad, a flick, and Play at ×4 beside the full app.

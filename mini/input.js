@@ -1,76 +1,165 @@
 // The hand moves the view. For each picture it gives one drag, turn and zoom in CSS
 // pixels, and the chart decides how the drag moves its model. A zoom only changes the
 // lens, never the surface or its symmetries.
-import { contacts } from './input/contacts.js';
+import { contacts, locate } from './input/contacts.js';
 import { wheel } from './input/wheel.js';
-import { minus, mix, mul, range } from './math.js';
+import { ORIGIN, apply, bearingOf, blend, minus, mul, range, sum, times } from './math.js';
 
-// Move the model straight from q back to p. In the hyperbolic plane go by the one
-// frame that G.lift gives to each point. The slides of a closed drag then cancel, and
-// the heading comes back to what it was. By G.translate it would come back turned.
-function carry(G, p, q) {
-  if (G.curvature >= 0) return (t) => G.translate(G.mix(p, q, t), p);
-  const base = G.lift(p);
-  return (t) => mul(base, G.inverse(G.lift(G.mix(p, q, t))));
-}
-
-export function input(canvas, state, eye, reset) {
+export function input(canvas, state, eye, { reset, aim } = {}) {
   const midpoint = () => eye.view().center;
 
-  function gesture({ from, to, scale, angle }, source = 'drag') {
+  // The hyperbolic picture is always the one that it began with, slid through its middle.
+  // Then how it is turned depends on where it stands, not on the way there, and a round of
+  // many strokes brings it back as it was. Such a slide is two half turns, one about the
+  // middle and one half way to where the first middle is now. Keep that place, not so far
+  // off that numbers fail, and begin anew after a turn. A chart with a slide of its own
+  // keeps its depth here.
+  let stand;
+  function anew() {
+    stand = { half: ORIGIN, depth: 0 };
+  }
+
+  // Move the model straight from q back to p, or on from there so many times as far.
+  function carry(G, p, q, far) {
+    if (G.curvature >= 0) return (t) => G.translate(G.mix(p, q, t), p);
+    const from = stand.half;
+    const back = G.rotate(from, Math.PI);
+    const to = G.norm(sum(apply(back, p), q));
+    const half = G.norm(G.mix(from, to, far));
+    const off = G.dist(ORIGIN, half);
+    stand.half = off > 4 ? G.mix(ORIGIN, half, 4 / off) : half;
+    return (t) => mul(back, G.rotate(G.mix(from, to, t), Math.PI));
+  }
+
+  // The hand goes some way: across, down, by an angle and in log scale. A finger holds the
+  // point of the picture that is under it. When it lets go the picture runs on past that
+  // place as fast as it was, and a scroll does the same at the pointer. Two fingers hold no
+  // point. They move the middle as far as they go, and so does everything where the chart
+  // is too narrow far out. A turn and a zoom are about a place on the screen.
+  let over; // whether the hand has been over the picture since it came down
+  let run; // how far the picture went lately without a finger
+  function gesture({ at, about, way, holds, runs }, source = holds ? 'drag' : 'pinch') {
     const { G } = state.scene;
     const { toModel, edge, slide, pans, centered, level, inset = 0.002 } = state.chart;
-    const { center, radius } = eye.view();
-    const local = ([x, y]) => [(x - center[0]) / radius, (center[1] - y) / radius];
-    const allowed = (z) => edge(z) > inset;
-    const [dx, dy] = minus(to, from);
-    // A scroll holds no point. It goes from the middle in 32 small steps, so that one
-    // twice as long goes twice as far, where a single step would leap at a rim.
-    const doublings = source === 'wheel' ? 5 : 0;
-    // When the picture itself pans, the finger stays on the same chart point.
-    let a = local(from);
-    let b = pans ? a : a.map((x, i) => mix(x, local(to)[i], 0.5 ** doublings));
-    // A coast should not get stranded outside the chart. Preserve its
-    // screen displacement, using a safe anchor when the old one leaves.
-    if (!allowed(a) || !allowed(b)) {
-      a = [0, 0];
-      b = [dx / radius, -dy / radius];
+    const { center, radius, zoom: scale } = eye.view();
+    const [dx, dy, angle, zoom] = way;
+    const by = [dx / radius, -dy / radius];
+    const placeOf = ([x, y]) => [(x - center[0]) / radius, (center[1] - y) / radius];
+    const place = placeOf(at);
+    const allowed = (z, margin = inset) => edge(z) > margin;
+    // How far one can go from a place on the chart to another one.
+    function upTo(from, to, margin) {
+      let part = 0;
+      for (let d = 1; d > 1e-7; d /= 2)
+        if (part + d <= 1 && allowed(blend(from, to, part + d), margin)) part += d;
+      return blend(from, to, part);
     }
-    // Compress unusually large deltas without crossing a finite rim.
-    for (let i = 0; i < 16 && !allowed(b); i++) b = b.map((x) => x / 2);
+    // A finger that holds a point takes it there in one step, and a band always goes in one.
+    // All else goes in 32 small steps, so that a way twice as long goes twice as far, where a
+    // single step would leap at a rim. Close to one even those can go so far that numbers fail,
+    // so eight units in a picture have to do.
+    function move(a, b, doublings = 0) {
+      const before = { ...stand };
+      const [p, q] = [a, b].map(toModel);
+      const part = Math.min(1, 8 / 2 ** doublings / G.dist(p, q));
+      const step = slide?.(a, b, stand) ?? carry(G, p, G.mix(p, q, part), 2 ** doublings);
+      const went = eye.transform((t) => range(doublings).reduce((M) => mul(M, M), step(t)), source);
+      if (!went) stand = before;
+    }
+
+    // Deep in the picture two fingers hold their point after all, for its middle is far away.
+    const held = (holds || level || scale > 16) && !(centered && G.curvature < 0);
+    if (!held || state.playing) anew();
+    if (source === 'wheel') over = allowed(place);
     if (Math.hypot(dx, dy) > 1e-7) {
-      const step = slide?.(a, b) ?? carry(G, toModel(a), toModel(b));
       if (pans) eye.shift(dx, dy, source);
-      else eye.transform((t) => range(doublings).reduce((M) => mul(M, M), step(t)), source);
+      else {
+        const doublings = level || (held && !runs) ? 0 : 5;
+        // What was let go near the rim or beyond it runs on a little further in, and beside
+        // the picture all goes by the middle.
+        const near = runs && source !== 'wheel' ? upTo([0, 0], place, 0.1) : place;
+        const a = held && (over || !runs) ? near : [0, 0];
+        const b = sum(a, times(0.5 ** doublings, by));
+        // Over the rim a finger holds the last point that it had, and takes it up again where
+        // it comes back. One from outside takes hold only when it is there.
+        if (allowed(a)) move(a, upTo(a, b), doublings);
+        else if (allowed(b) && over) move(upTo(b, a), b);
+        over ||= !runs && (allowed(a) || allowed(b));
+      }
+      // What goes far enough without a finger aims Play. The view goes against the picture.
+      if (runs && state.playing && !slide) {
+        run = sum(times(Math.exp(-Math.hypot(dx, dy) / 120), run), [-dx, dy]);
+        if (Math.hypot(...run) > 40) {
+          aim(bearingOf(run));
+          run = [0, 0];
+        }
+      }
     }
-    // Positive screen angle is clockwise. A model's y axis points up.
-    if (angle && !level) eye.turn(centered ? G.origin : toModel(b), angle);
-    if (scale !== 1) eye.zoom(scale, centered ? center : to);
+    // Positive screen angle is clockwise. A model's y axis points up. A picture that pans
+    // has the same point of the chart under the fingers as before.
+    const now = runs ? at : sum(at, [dx, dy]);
+    const still = about && allowed(placeOf(about)) ? about : now;
+    const [x, y] = placeOf(still);
+    const pivot = pans ? minus([x, y], by) : [x, y];
+    if (angle && !level && (allowed(pivot) || source === 'wheel')) {
+      eye.turn(toModel(centered || !allowed(pivot) ? [0, 0] : pivot), angle);
+      anew();
+    }
+    // A ball stays in the middle of the screen, and a band at its height. There the model
+    // slides back under the fingers. Play has every picture by its middle.
+    if (zoom) {
+      const stays = level || (G.curvature > 0 && !pans);
+      eye.zoom(Math.exp(zoom), stays || (state.playing && !pans) ? center : still);
+      const then = times(radius / eye.view().radius, [x, y]);
+      if (stays && !state.playing && allowed([x, y]) && allowed(then)) move([x, y], then);
+    }
   }
 
   const touch = contacts(canvas, gesture);
   const scroll = wheel(canvas, gesture, touch, midpoint);
-  canvas.addEventListener('pointerdown', scroll.stop);
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    scroll.stop();
+    over = false;
+    run = [0, 0];
+    // A stroke from near the middle goes straight, whatever was before.
+    const { center, radius } = eye.view();
+    if (Math.hypot(...minus(locate(canvas, e), center)) < radius / 4) stand.half = ORIGIN;
+    // A field would keep the focus, for the default of a touch is prevented below.
+    globalThis.document?.activeElement?.blur();
+  });
+  // So does a scroll after a rest.
+  let scrolled = 0;
+  canvas.addEventListener('wheel', ({ timeStamp }) => {
+    if (timeStamp - scrolled > 1200) [stand.half, run] = [ORIGIN, [0, 0]];
+    scrolled = timeStamp;
+  });
   canvas.addEventListener('dblclick', (e) => {
     e.preventDefault();
     reset();
   });
-  for (const type of ['contextmenu', 'selectstart']) canvas.addEventListener(type, (e) => e.preventDefault());
+  // Without the last one iPadOS makes a double click of two quick taps, and waits for a long press.
+  for (const type of ['contextmenu', 'selectstart', 'touchstart'])
+    canvas.addEventListener(type, (e) => e.preventDefault(), { passive: false });
 
+  function stop(hidden) {
+    touch.stop(hidden);
+    scroll.stop();
+    run = [0, 0];
+    anew();
+  }
+  stop();
   return {
+    stop,
     step(now, dt) {
       const active = touch.step(now, dt);
       return scroll.step(now, dt) || active;
     },
-    stop() {
-      touch.stop();
-      scroll.stop();
-    },
     // The view once the short glides of the zoom and the turn have ended.
     goal() {
       const { zoom, turned } = eye.view();
-      const left = scroll.left();
-      return { zoom: eye.zoomFor(zoom * Math.exp(left.zoom)), turned: turned - left.turn };
+      const [, , turn, further] = scroll.left();
+      return { zoom: eye.zoomFor(zoom * Math.exp(further)), turned: turned - turn };
     },
     turnBy: scroll.turnBy,
     zoomTo: (z) => scroll.zoomBy(Math.log(z / eye.view().zoom)),

@@ -15,12 +15,15 @@ export const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 export const sum = (a, b) => a.map((x, i) => x + b[i]);
 export const minus = (a, b) => a.map((x, i) => x - b[i]);
 export const times = (s, a) => a.map((x) => s * x);
+export const blend = (a, b, t) => a.map((x, i) => mix(x, b[i], t));
 export const unit = (a, length = Math.hypot(...a)) => a.map((x) => x / length);
 export const near = (a, b, error = 1e-5) => a.every((x, i) => Math.abs(x - b[i]) < error);
 export const matDiff = (a, b) => Math.max(...minus(a, b).map(Math.abs));
 export const azimuth = ([x, y]) => Math.atan2(y, x);
-// The same angle in degrees, as a dial shows it.
+// The same angle in degrees, as a dial shows it, in whole ones, and the shorter way round.
 export const bearingOf = (direction) => (azimuth(direction) * 360) / TAU;
+export const degrees = (angle) => mod(Math.round(angle), 360);
+export const shortest = (angle) => mod(angle + 540, 360) - 180;
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = ([a, b, c], [u, v, w]) => [b * w - c * v, c * u - a * w, a * v - b * u];
 

@@ -1,8 +1,8 @@
-// input.js and input/. How the hand moves the picture.
+// input.js and input/. What the wheel and the trackpad do, and how the trail of a hand is
+// read. How the picture then feels is in feel.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { charts } from '../charts.js';
-import { contacts } from '../input/contacts.js';
 import { trail } from '../input/trail.js';
 import { apply, mul, total } from '../math.js';
 import { pacing } from '../timing.js';
@@ -28,12 +28,18 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
     close(eye.pose().zoom, zoomed.zoom);
     if (id === 'band') assert.deepEqual(eye.pose(), zoomed);
     else assert.notDeepEqual(eye.pose().matrix, zoomed.matrix, id);
+    // Two fingers on a trackpad part and turn, as Safari tells of them, and then rest.
+    const { turned } = eye.view();
     send('gesturestart', { scale: 1, rotation: 0 });
-    send('gesturechange', { scale: 1.5, rotation: 5 });
-    send('gesturechange', { scale: 2, rotation: 10 });
-    send('gestureend');
+    for (let i = 1; i <= 10; i++) {
+      step();
+      send('gesturechange', { scale: 2 ** (i / 10), rotation: i });
+    }
+    step(20);
+    send('gestureend', { scale: 2, rotation: 10 });
     step(45);
     close(eye.pose().zoom, 2 * zoomed.zoom);
+    if (id !== 'band') close(eye.view().turned - turned, (-10 * Math.PI) / 180, id);
   }
 });
 
@@ -75,36 +81,6 @@ test('a card knows where a glide will end, and a new start forgets the turns', (
   hand.stop();
   eye.reset();
   assert.deepEqual(hand.goal(), { zoom: 1, turned: 0 });
-});
-
-test('a point stays under the finger that drags it, in every chart', () => {
-  const { width, height } = screens[0];
-  for (const chart of charts) {
-    const { id } = chart;
-    const state = load(`#k=${sampleFor(chart)}&chart=${id}&paused=1`);
-    // Without walls the pose stays in one tile.
-    state.scene = { ...state.scene, walls: [] };
-    const { eye, step, send } = stand(state);
-    const finger = (type, at) => send('pointer' + type, { pointerId: 1, button: 0, at });
-    function under([x, y]) {
-      const { matrix, center, radius } = eye.view();
-      const z = [(width / 2 + x - center[0]) / radius, (center[1] - height / 2 - y) / radius];
-      return apply(matrix, state.chart.toModel(z));
-    }
-    // Near the middle, then near the rim.
-    for (const x of [-60, -0.85 * eye.view().radius]) {
-      const held = under([x, 40]);
-      finger('down', [x, 40]);
-      for (let i = 1; i <= 10; i++) {
-        step();
-        finger('move', [x + 14 * i, 40 - 9 * i]);
-      }
-      step(20);
-      close(under([x + 140, -50]), held, id, 1e-6);
-      finger('up', [x + 140, -50]);
-      step(60);
-    }
-  }
 });
 
 test('wheel zoom settles at the pointer on all screens, even when paused', () => {
@@ -186,82 +162,57 @@ test('a hand that is seldom heard is followed at most 50 ms behind', () => {
   }
 });
 
-// Fingers on a canvas, as [time, type, ...[id, x, y]], and what a picture at
-// every 60th of a second makes of them.
-function touch(events, until = 900) {
-  const heard = {};
-  const canvas = {
-    addEventListener: (type, f) => (heard[type] = f),
-    getBoundingClientRect: () => ({ left: 0, top: 0 }),
-  };
-  const moves = [];
-  let move;
-  const hand = contacts(canvas, (m) => (move = m));
-  for (let now = 1000 / 60; now < until; now += 1000 / 60) {
-    while (events[0]?.[0] <= now) {
-      const [timeStamp, type, pointerId, clientX, clientY] = events.shift();
-      heard['pointer' + type]({ type: 'pointer' + type, timeStamp, pointerId, clientX, clientY, button: 0 });
+test('a press takes over from a pinch on a trackpad, and one whose end got lost is forgotten', () => {
+  const mouse = { pointerId: 1, pointerType: 'mouse', button: 0 };
+  const pressed = ({ send, step, eye }) => {
+    const { matrix } = eye.pose();
+    send('pointerdown', mouse);
+    for (let i = 1; i <= 20; i++) {
+      step();
+      send('pointermove', { ...mouse, at: [10 * i, 0] });
     }
-    move = { from: [0, 0], to: [0, 0], scale: 1, angle: 0 };
-    hand.step(now, 1 / 60);
-    moves.push({ ...move, now, way: move.to[0] - move.from[0] });
+    step(5);
+    send('pointerup', { ...mouse, at: [200, 0] });
+    step(200);
+    assert.notDeepEqual(eye.pose().matrix, matrix);
+  };
+  const zoomed = (send, step, eye) => {
+    const { zoom } = eye.view();
+    send('wheel', { deltaY: -120 });
+    step(200);
+    assert.ok(eye.view().zoom > zoom);
+  };
+  for (const ends of [true, false]) {
+    const page = stand(load('#k=*642&paused=1&print=quotient'));
+    const { eye, step, send } = page;
+    send('gesturestart', { scale: 1.02, rotation: 0 });
+    step(2);
+    send('gesturechange', { scale: 1.1, rotation: 0 });
+    // Two fingers that press a trackpad are its second button.
+    send('pointerdown', { ...mouse, button: 2 });
+    send('pointerup', { ...mouse, button: 2 });
+    if (ends) send('gestureend', { scale: 1.2, rotation: 0 });
+    else pressed(page);
+    step(300);
+    zoomed(send, step, eye);
+    send('gesturestart', { scale: 1, rotation: 0 });
+    step(60);
+    zoomed(send, step, eye);
+    pressed(page);
   }
-  return moves;
-}
-const sweep = (rate, last, place) =>
-  Array.from({ length: Math.floor((last * rate) / 1000) }, (_, i) => place(((i + 0.7) * 1000) / rate));
-
-test('a picture goes on from the hand into the glide without a leap, at one pixel a millisecond', () => {
-  const drag = (rate, wait = 0) => [
-    [0, 'down', 1, 100, 100],
-    ...sweep(rate, 200, (t) => [t, 'move', 1, 100 + t, 100]),
-    [200, 'move', 1, 300, 100],
-    [200 + wait, 'up', 1, 300, 100],
-  ];
-  for (const rate of [60, 120, 240]) {
-    const steps = touch(drag(rate)).filter(({ now }) => now > 100 && now < 300);
-    for (const { way, now } of steps)
-      assert.ok(way > 11 && way < 20, `${rate} a second: ${way} px at ${now}`);
-  }
-  // A throw goes on for about as far as it would get in half a second.
-  const far = total(touch(drag(120), 5000).map(({ way }) => way));
-  assert.ok(far > 700 && far < 800, `${far} px`);
-  // A hand that rests before it lifts lets go of a still picture.
-  assert.ok(touch(drag(120, 90)).every(({ now, way }) => now < 320 || !way));
-  // One that only stops for a moment is followed as closely as before.
-  const go = (t) => Math.min(t, 150) + Math.max(0, t - 190);
-  let x = 0;
-  const pause = touch([
-    [0, 'down', 1, 100, 100],
-    ...sweep(120, 500, (t) => [t, 'move', 1, 100 + go(t), 100]).filter(([t]) => t < 150 || t > 190),
-  ]);
-  for (const { way, now } of pause) {
-    x += way;
-    if (now > 210 && now < 480) assert.ok(go(now) - x < 16, `${go(now) - x} px behind at ${now}`);
-  }
-  // Whoever asks for less motion gets the way of the finger, and no glide.
-  globalThis.matchMedia = () => ({ matches: true });
-  const whole = total(touch(drag(120)).map(({ way }) => way));
-  delete globalThis.matchMedia;
-  assert.ok(Math.abs(whole - 200) < 1e-9);
 });
 
-test('two fingers side by side neither zoom nor turn, though one is heard before the other', () => {
-  // The second one lifts on the way, and nothing of the way is lost.
-  const both = (t) => [1, 2].map((id) => [t, 'move', id, 100 * id + 0.5 * t, 300]);
-  const events = [
-    [0, 'down', 1, 100, 300],
-    [0, 'down', 2, 200, 300],
-    ...sweep(120, 300, both).flat(),
-    [300, 'move', 1, 250, 300],
-    [300, 'up', 2, 350, 300],
-    ...sweep(120, 100, (t) => [300 + t, 'move', 1, 250 + 0.5 * t, 300]),
-    [400, 'move', 1, 300, 300],
-  ];
-  const moves = touch(events);
-  for (const { scale, angle, now, way } of moves) {
-    assert.ok(Math.abs(scale - 1) < 1e-9 && Math.abs(angle) < 1e-9);
-    if (now > 100 && now < 380) assert.ok(way > 6 && way < 11, `${way} px at ${now}`);
-  }
-  assert.ok(Math.abs(total(moves.map(({ way }) => way)) - 200) < 1e-9);
+test('a scroll at the rim leaves the numbers of the view sound', () => {
+  for (const id of ['disc', 'klein'])
+    for (const deltaX of [-240, 240]) {
+      const state = load(`#k=*642&chart=${id}&paused=1`);
+      const { eye, step, send } = stand(state);
+      const at = [eye.view().radius - 3, 0];
+      for (let i = 0; i < 40; i++) {
+        send('wheel', { at, deltaX: deltaX * Math.exp(-i / 14), deltaY: 0.01 });
+        step();
+      }
+      const { matrix } = eye.pose();
+      close(mul(state.scene.G.inverse(matrix), matrix), [1, 0, 0, 0, 1, 0, 0, 0, 1], id, 1e-6);
+    }
 });
