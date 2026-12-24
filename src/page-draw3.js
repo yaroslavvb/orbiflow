@@ -12,7 +12,7 @@ import { cross3, dot3, norm3 } from './gl-math.js';
 const NOOP_GPU = () => {};
 
 export function createPageDraw3({
-  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, landed = () => {}, pageFidelity, fstate,
+  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, landed = () => {}, pageFidelity,
 }) {
   const { spanGl3Pose } = spans;
   const spanGl3Draw = perf.registerStage('gl3.draw');
@@ -89,12 +89,14 @@ export function createPageDraw3({
     // stage has its turn all the same, for the eye: a hand on the sheet turns the stage's camera. So too while the next
     // surface's figure is being made: the stage has the one before)
     const veiled3 = !!page.figure.guestOpaque3 || page.print.torusMode === 'coming';
-    if (page.pane.dirty3 && !veiled3) { page.pane.dirty3 = false; draw3(ctx.t, ctx.pace); fstate.drewSurface3 = true; }
+    // (whether this turn made a picture is the stage's to say, and it says so of each one that it draws: page-stage.js, onChange.
+    // Until Wed 23 Dec 2026 every turn was told as one here. Under a hand that holds the figure still nothing is drawn, and the look
+    // that the meter then took found the canvas empty, for its last picture had gone to the screen, where it still stood)
+    if (page.pane.dirty3 && !veiled3) { page.pane.dirty3 = false; draw3(ctx.t, ctx.pace); }
     else if (stage.loopState(ctx.t).wantTick) {
       perf.startSpan(spanGl3Draw);
       try {
         stage.tick(ctx.t, ctx.pace);
-        fstate.drewSurface3 = true;
       } finally {
         perf.endSpan(spanGl3Draw, NOOP_GPU);
       }

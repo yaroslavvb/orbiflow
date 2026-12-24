@@ -73,7 +73,7 @@ function pageOf(sig) {
   const ask = { paintingTorus: () => page.print.torusMode === 'paint', activeChart: () => 'disc' }, workEl = { dataset: {} };
   const print = createPagePrint({ page, ask, parts, dom: { stage2: {}, stage3El: {}, workEl, slotMain: {}, slotSmall: {} } });
   const surface = createPageDraw3({
-    page, stage: { loopState: () => ({ wantTick: false }) }, still: false, RGB: [], spans: {}, shown3: () => true, pageFidelity: { getLastGlRendererSeen: () => true }, fstate: {},
+    page, stage: { loopState: () => ({ wantTick: false }) }, still: false, RGB: [], spans: {}, shown3: () => true, pageFidelity: { getLastGlRendererSeen: () => true },
     ensureLayoutFresh() { say('the figure is posed')(); throw new Error('that far'); },
   });
   const draw = () => { try { surface.renderSurface({ t: 0, pace: null }); } catch (e) { if (e.message !== 'that far') throw e; } };
