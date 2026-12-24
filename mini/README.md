@@ -83,7 +83,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js), and `fullLink` if the full app does not know it | `viewer.test.js` sends every setting through a link |
 | A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Most tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
 | A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and the collector, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does |
-| A control | A key in [ui.js](ui.js) or a row in [cards.js](ui/cards.js), its icon in [icons.js](ui/icons.js), a line in `help` | Only a browser sees it: `node test/mini-view.browser.mjs` in the repository |
+| A control | A key in [ui.js](ui.js) or a row in [cards.js](ui/cards.js), its icon in [icons.js](ui/icons.js) | Only a browser sees it: `node test/mini-view.browser.mjs` in the repository |
 
 **A print.** This one is complete.
 
@@ -170,6 +170,8 @@ A screen shows a moving pattern as a row of copies, unless each picture is blurr
 In Chrome and in the iPad app a picture is drawn right after the browser has taken the last one, so the graphics card has until the frame after the next for it.
 
 **The hand feels as in the full app.** A picture comes softly after a finger, through two stages of 24 ms, and through shorter ones after a mouse or two fingers. A finger holds the point of the picture under it. Two fingers move the middle as far as they go, and they turn and zoom about the place between them. A scroll goes as far as it is long, however close the rim is. When the hand lets go, the picture runs on as fast as it was at the very end and rests a second or two later. In the hyperbolic plane it depends on where the picture stands how it is turned, and not on the way there, so a hand that goes round and round does not turn it. `node tools/mini-feel.mjs` in the repository sends the same fingers through the code of both apps.
+
+**The keyboard has four keys.** Space pauses, R goes to the middle, G shows the generators on the picture, and Esc brings the toolbar back.
 
 **Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction.
 
