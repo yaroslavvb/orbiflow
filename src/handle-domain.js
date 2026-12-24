@@ -83,11 +83,13 @@ function mixInto(p, edges, w, along, o) {
   return p;
 }
 const dists = [], corrected = [];
+// The shares of one point alone, of twelve corners at the most (ooo's cell). In typed arrays, as a mesh's are: given plain ones here,
+// sharesOf had to be compiled anew in the first frame of a Length.
+const lone = { w: new Float64Array(12), along: new Float64Array(12) };
 /** One point alone from a polygon onto another. */
 function interpolate(edges, U) {
-  const w = [], along = [];
-  sharesOf(edges, U, w, along, 0);
-  return mixInto([0, 0, 0], edges, w, along, 0);
+  sharesOf(edges, U, lone.w, lone.along, 0);
+  return mixInto([0, 0, 0], edges, lone.w, lone.along, 0);
 }
 
 // The two sides share the twist equally. Slide along the cuff inside its
@@ -140,17 +142,17 @@ export function openingSheet({ key, handles, frames }) {
 
 /**
  * A mesh of Unfold's cell, { n, U, piece }, laid on the opening sheet, with all that no Length and no Twist changes:
- *   V         its points there (step 1);   hex  the hexagon each lies on
- *   shares()  what each brings to step 2, { w, along } (sharesOf), six of each to a point. Made as the first Length moves
+ *   V          its points there (step 1);   hex  the hexagon each lies on
+ *   shares(h)  what each point of hexagon h brings to step 2, { w, along } (sharesOf), six of each to a point. Made as the first
+ *              Length of that hexagon moves: for all of ooo at once it made that one frame the longest of the slide
  */
 export function onOpening(mesh, { place, hexAt, sides }) {
   const { n, U } = mesh, V = new Float64Array(3 * n), hex = new Uint8Array(n), at = (from, i) => from.subarray(3 * i, 3 * i + 3);
   for (let i = 0; i < n; i++) { V.set(place(at(U, i)), 3 * i); hex[i] = hexAt(at(V, i)); }
-  let made = null;
-  function shares() {
-    if (made) return made;
-    made = { w: new Float64Array(6 * n), along: new Float64Array(6 * n) };
-    for (let i = 0; i < n; i++) sharesOf(sides[hex[i]], at(V, i), made.w, made.along, 6 * i);
+  const made = { w: new Float64Array(6 * n), along: new Float64Array(6 * n) }, has = [];
+  function shares(h) {
+    if (!has[h]) for (let i = 0; i < n; i++) if (hex[i] === h) sharesOf(sides[h], at(V, i), made.w, made.along, 6 * i);
+    has[h] = true;
     return made;
   }
   return Object.assign(mesh, { V, hex, shares });
@@ -161,7 +163,7 @@ export function onOpening(mesh, { place, hexAt, sides }) {
  * view is the absolute st.view for the texture. camera carries the current
  * Pattern view into that view. frames[pants][piece] locates all the hexagons.
  *   point(U, piece)  a point of Unfold's cell on that leaf, in this disc
- *   uv(mesh)         a mesh of the cell in the Poincaré disc: radius 1, y up. One that lies on the opening sheet (onOpening) is not laid there again
+ *   uv(mesh)         a mesh that lies on the opening sheet (onOpening), in the Poincaré disc: radius 1, y up
  */
 export function handleDomain(model, family) {
   const { st, geo } = model, { hex } = geo, sheet = openingSheet(family), frames = family.frames(st, geo);
@@ -177,13 +179,14 @@ export function handleDomain(model, family) {
     return applyInto(p, frames[i][piece], twist(p, collars[i], piece));
   }
   function point(U, piece = 0) {
-    const P = sheet.place(U), i = sheet.hexAt(P), one = { w: [], along: [] };
-    sharesOf(maps[i], P, one.w, one.along, 0);
-    return carry(P, i, piece, one, 0);
+    const P = sheet.place(U), i = sheet.hexAt(P);
+    sharesOf(maps[i], P, lone.w, lone.along, 0);
+    return carry(P, i, piece, lone, 0);
   }
-  function uv(mesh) {
-    const { V, hex: on, piece, shares } = mesh.V ? mesh : onOpening({ ...mesh }, sheet), n = piece.length;
-    const out = new Float32Array(2 * n), p = [0, 0, 0], brought = still.every(Boolean) ? null : shares();
+  function uv({ V, hex: on, piece, shares }) {
+    const n = piece.length, out = new Float32Array(2 * n), p = [0, 0, 0];
+    let brought = null;
+    still.forEach((stands, h) => { if (!stands) brought = shares(h); });
     for (let i = 0; i < n; i++) {
       p[0] = V[3 * i]; p[1] = V[3 * i + 1]; p[2] = V[3 * i + 2];
       carry(p, on[i], piece[i], brought, 6 * i);

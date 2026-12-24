@@ -5,7 +5,8 @@ import { glue } from '../src/pants.js';
 import { defaultState, geometry } from '../src/tree.js';
 import { foldMesh, RINGS, tileMesh } from '../src/unfold-handle-mesh.js';
 import { handleWorld } from '../src/unfold-handle-cell.js';
-import { doubleDomain } from '../src/double-domain.js';
+import { onOpening, openingSheet } from '../src/handle-domain.js';
+import { DOUBLE, doubleDomain } from '../src/double-domain.js';
 
 const W = handleWorld('h:oo'), { verts: V, touch } = W.cell;
 const section = (a, b, t) => pointOn(frameToward(a, b), t * dist(a, b));
@@ -87,7 +88,7 @@ test('oo paired edges agree under the Pattern gluing, including length and twist
 test('oo folded and flat meshes keep every triangle upright across the full default density range', () => {
   const d = doubleDomain(model());
   for (const meshOf of [foldMesh, tileMesh]) for (let n = RINGS.least; n <= RINGS.most; n++) {
-    const mesh = meshOf(W, n), { tri } = mesh, v = d.uv(mesh);
+    const mesh = onOpening(meshOf(W, n), openingSheet(DOUBLE)), { tri } = mesh, v = d.uv(mesh);
     assert.equal(v.length, 2 * mesh.n);
     for (let j = 0; j < v.length; j += 2) {
       assert.ok(v[j] ** 2 + v[j + 1] ** 2 < 1);
