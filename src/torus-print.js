@@ -334,7 +334,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (toWarm && !due && resting()) warm();
     // (the Pattern stands there, and the stage has the edges alone over it, or nothing, until the way goes back from its end. The end is told twice, and in the Riemann sphere, where it has no edges, the
     // second gave the Pattern the chart and the zoom of the picture that the sheet had worn: the Jets stayed so)
-    if (page.print.torusMode === 'tiled' && frame?.tile === 1) return;
+    // (where the thumb has gone from the end and come back to it within one picture, the stage has been told of the way back, and the page has not changed panes: it is told of the end again. A walk by lot
+    // left the closed shape standing there, Thu 24 Dec 2026)
+    if (page.print.torusMode === 'tiled' && frame?.tile === 1) { if (told?.tile < 1) edgesOver(true, false); return; }
     if (frame) standShape();
     updateRoll();
     if (laid && !rule && lay()) onCellChange?.();

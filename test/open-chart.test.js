@@ -93,3 +93,17 @@ test('the page has the same times, and the Pattern in another chart comes up rou
   // (where both are on their way the pane is never seen through to the bare ground: the one is all there before the other is half gone)
   assert.ok(comes <= waits + goes / 2, `${comes} s`);
 });
+
+test('from the end to the closed shape and back again within one picture, the edges stand over the Pattern as before', () => {
+  // (the page goes from the one pane to the other with the next picture, and by then nothing had changed for it. The stage had been told of the closed shape, and kept it: a walk by lot, Thu 24 Dec 2026)
+  for (const [name, chart] of [['2223', 'disc'], ['532', 'globe'], ['2222', 'plane']]) {
+    const o = opened(name, chart);
+    o.end();
+    const there = o.told.at(-1);
+    o.print.unfold({ t: 1, tile: 0 });
+    assert.equal(o.told.at(-1).tile, 0, `${name}: the way back is told at once`);
+    o.print.unfold({ t: 0, tile: 1 });
+    const now = o.told.at(-1);
+    assert.deepEqual([now?.tile, now?.lines, o.print.lined, !!now?.shape], [there.tile, there.lines, true, true], name);
+  }
+});
