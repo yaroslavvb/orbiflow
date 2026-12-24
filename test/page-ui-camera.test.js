@@ -78,7 +78,7 @@ test('addresses preserve a held print independently of Play', () => {
   const viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
   const opts = {
     prints: ['clocks', 'waves', 'jets', 'fluid', 'chain'], defaultTabOf: () => 'pattern',
-    eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, clampPatZoom: z => z,
+    eye0: { az: 0, el: 0, zoom: 1, roll: 0 },
   };
   const state = {
     ...opts, m, viewOf, fresh: {}, L: build(viewOf()), sphereChart: 'globe',
@@ -171,7 +171,6 @@ test('page-address persists non-default Jets viscosity as visc=... and omits the
     prints: ['jets', 'chain'],
     eye0: { az: 0, el: 0, zoom: 1, roll: 0 },
     flatChartOf: () => 'plane',
-    clampPatZoom: (z) => z,
     defaultTabOf: () => 'pattern',
   };
   assert.equal(lookOf('#k=3333&print=jets&visc=0.25', m, lookOpts).visc, 0.25);

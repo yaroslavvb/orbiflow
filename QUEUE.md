@@ -487,7 +487,7 @@ more pictures with the meter's looks than without them.
 
 ### 25. The Kagome goes up to infinity on Riemann's sphere
 
-The Weave, the mirrors' lines, the dashes and the marks go all the way since Tue 22 Dec 2026 (`REQUESTS.md`, Hub #522): each pixel asks for its point of the plane, `src/flat-law.js` and `src/flat-marks.js`. The Kagome, which only an address opens there, still has the hole on every group but 2222. Its light, in rings round infinity, is to be even on every wallpaper at the zooms 0.35 to 8, as the check of the others asks.
+The Weave, the mirrors' lines, the dashes and the marks go all the way since Tue 22 Dec 2026 (`REQUESTS.md`, Hub #522): each pixel asks for its point of the plane, `src/flat-law.js` and `src/flat-marks.js`. The Kagome, which only an address opens there, still has the hole on every group but 2222. Since Thu 24 Dec 2026 one goes in as far as 1,000 times and sees it the larger: on ∗632 two bands are left there in a picture where the Weave has nine. Its light, in rings round infinity, is to be even on every wallpaper at the zooms 0.35 to 8, as the check of the others asks.
 
 ### 26. The first turn after a switch is not warm in two places
 
@@ -855,7 +855,7 @@ What he sees since Thu 24 Dec 2026: one can zoom until one piece of the surface 
 1. **The end by the place** is built (`euclidZoomEnd` in `src/euclid-chart.js`, asked by `zoomEnd` in `src/page-camera.js`; `test/zoom-end.test.js`). Past 1,000 a shader's 24 bits put a point of the picture more than a seventh of a device px off, and a third at 2,000: that is what part 2 is for.
 2. **Numbers without an end.** Near infinity the painters are told the place under the picture's middle by its inverse, the pattern's phase there worked out in doubles on the CPU, and a pixel's offset alone (the trick of `hyp-deep-zoom.js`, for the flat plane).
 3. **The seven shaders that draw there** take it: the folding painter, the fluid's display and its shutter, the Ripples, the Clocks' ball, Draw's two, the flat shutter.
-4. **The hand and the clock**: the zoom kept as its logarithm, a drag that turns the ball by px over the radius, Play's pace in px of the screen. This has to follow 2 and 3 at once.
+4. **The hand and the clock**: the zoom kept as its logarithm, a drag that turns the ball by px over the radius, and Play's pace in px of the screen where a generator is chosen (95 px a second at 1 and 936 at 10 times; by its own way it keeps 92 to 100 up to 500 times). This has to follow 2 and 3 at once.
 5. **The meters** and a sweep at zooms of 1, 8, 100, 10⁴ and 10⁸.
 
 What infinity itself shows is his to say (`DESIGN_PRINCIPLES.md`, "His to decide"): from about 100 times on, with infinity in the middle, the whole picture is one even tone.

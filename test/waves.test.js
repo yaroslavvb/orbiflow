@@ -651,7 +651,7 @@ test('saved links still open Ripples, the fluid\'s loop runs it as a programme w
   const a = fullAddress(base);
   assert.match(a, /(^|&)print=waves(&|$)/, a);
   assert.doesNotMatch(a, /(^|&)(visc|multi|jets|inks)=/, 'and nothing of the Jets\' settings, nor of its own while it is as it opens');
-  const opts = { prints: ['jets', 'chain', 'waves'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', clampPatZoom: (z) => z, defaultTabOf: () => 'pattern' };
+  const opts = { prints: ['jets', 'chain', 'waves'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
   const look = lookOf('#' + a, m, opts);
   assert.equal(look.named, true); assert.equal(look.print, 'waves'); assert.equal(look.inks, null);
   const own = fullAddress({ ...base, waveInks: 'own' });

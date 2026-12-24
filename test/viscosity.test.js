@@ -56,7 +56,7 @@ test('both looks of the Jets, the engine as it starts, the slider and the addres
     zipPos: null, unfPos: null, playPath: null, isPlayingGo: false,
   };
   const visc = (a) => { const hit = /(?:^|[#&?])visc=([^&]*)/.exec(a); return hit ? hit[1] : null; };
-  const opts = { prints: ['jets', 'chain'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', clampPatZoom: (z) => z, defaultTabOf: () => 'pattern' };
+  const opts = { prints: ['jets', 'chain'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
   for (const v of [JETS_VISCOSITY, JETS_VISCOSITY + 4.9e-4, JETS_VISCOSITY - 4.9e-4]) assert.equal(visc(fullAddress({ ...base, jetsViscosity: v })), null, `the slider where it opens (${v}): no visc=`);
   for (const [v, says] of [[0.25, '0.25'], [0.5, '0.5'], [1, '1'], [0, '0'], [JETS_VISCOSITY + 6e-4, '0.751'], [JETS_VISCOSITY - 6e-4, '0.749']]) {
     const a = fullAddress({ ...base, jetsViscosity: v });

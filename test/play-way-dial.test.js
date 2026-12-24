@@ -444,7 +444,6 @@ test('page-address round-trip preserves named dir= trajectories across URL seria
       prints: ['chain', 'jets'],
       eye0: { az: 0, el: 0, zoom: 1, roll: 0 },
       flatChartOf: () => 'plane',
-      clampPatZoom: (z) => z,
       defaultTabOf: () => 'pattern',
     });
     assert.deepEqual(look.path, { rate: 4, dir });

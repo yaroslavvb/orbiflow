@@ -567,6 +567,12 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   none, so no shutter ran, while the ghost meter, which measures between two views, counted every ghost (Mon 14 Dec
   2026, n-1214-204840). A chart that moves by a view of its own carries that view's change into the frame's motion
   (`buildFrameMotion`, `motion.omega`).
+- **Far in on that ball its own middle and its edge are not in the picture.** Since Thu 24 Dec 2026 a zoom about a
+  pointer takes them up to half a million px away. Ten things still went by them, and all ten were right at a zoom of 1:
+  the shutters of the Jets, the Clocks and Ripples, the meters, the Jets' window of finer ink, a lit generator's marks,
+  Draw's first drawing, the keys' zoom, a turn with Shift, and the canvas's lines in 72 straight pieces round the ball.
+  Whoever asks a flat chart for `cx`, `Rpx` or `originScale` tries it at 1,000 times about a pointer beside infinity
+  (`test/zoom-end.test.js`, `test/far-in.test.js`).
 - **Two passes need their moments past the screen's edge.** The second pass fills between the first's moments only
   where it has all of its own. Near the edge the picture moves toward, a pixel's trail lies past the edge, and a
   shutter that left those moments out, in both passes, drew an outline there in copies a first pass's pitch apart, a
