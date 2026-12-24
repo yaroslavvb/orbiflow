@@ -9,47 +9,57 @@
 //   · before an eye that follows a slide, every image flickers at the picture rate or faster, and is hardly seen. What
 //     is left is the true wave, less sinc(phi): the hold drags each picture one step across the retina, whatever is
 //     drawn.
-//   · on a wheel an eye can follow one place only, and the others leave ghosts by their way past it.
+//   · on a wheel an eye can follow one place only, and the others leave ghosts by their way past it. It sees those
+//     less well, the finer they are and the further from where it looks.
 // The weights are those of Orbiflow's own meter (src/ghost-model.js), and for an eye at rest so are the numbers.
 import { EDGE_FROM, EDGE_LIGHT, GHOST_FROM, PRINT_EDGES, csf, sinc } from '../src/ghost-model.js';
 import { gainOf, openOf } from './shutter.js';
 
 const pixelsPerDegree = 45; // CSS pixels to a degree, at arm's length from a laptop or a tablet
 /**
- * Pixels a second beyond which few eyes keep up with a dot, on a slide of `way` pixels or round a circle of so many.
- * That is 60 degrees a second (Leist and others 1987), one turn a second (Soechting and others 2010), and an eye needs
- * a third of a second to get there, so a dot that is gone after .6 is lost too.
+ * Pixels a second beyond which a dot is hard to keep up with, on a slide of `way` pixels or round a circle of so many.
+ * On a slide that is some 60 degrees a second (Leist and others 1987), and an eye needs a third of a second to get
+ * there, so a dot that is gone after .6 is lost too. Round a circle nobody has tried more than two thirds of a turn a
+ * second, where eyes went at .6 to .9 of the pace (Soechting and others 2010).
  */
-export const tooFast = (kind, way) => Math.min(60 * pixelsPerDegree, way / (kind === 'spin' ? 1 : 0.6));
+export const tooFast = (kind, way) => Math.min(60 * pixelsPerDegree, kind === 'spin' ? 0.67 * way : way / 0.6);
+/**
+ * What is left of its sensitivity for a wave of so many cycles a pixel that many pixels beside the place it looks at
+ * (Geisler and Perry 1998: e to the -.106 for each cycle a degree and each 2.3 degrees).
+ */
+const besideIt = (u, aside) => Math.exp((-0.106 * u * aside) / 2.3);
 
 const edges = (u) => Math.exp(-((Math.PI * u) ** 2)) / (EDGE_FROM * EDGE_FROM + u * u) ** 1.5;
 
 /**
  * The ghosts in just-noticeable differences, where the pattern goes `step` pixels a picture and the eye `eye` pixels
- * the same way. The shutter takes the eye for one that goes `guess` pixels, and has a length, soft ends and so on. It
- * is crisp for the way of the `dot`.
+ * the same way, and looks `aside` pixels past this place. The shutter takes the eye for one that goes `guess` pixels,
+ * and has a length, soft ends and so on. It is crisp for the way of the `dot`.
  */
-export function ghostsOf(shutter, { step, eye = 0, guess = 0, dot = step, rate }) {
+export function ghostsOf(shutter, { step, eye = 0, guess = 0, dot = step, rate, aside = 0 }) {
   const { length, soft, follow, gap, layer, crisp } = shutter;
   const past = step - eye; // over the retina
   if (!(Math.abs(past) > 0.01)) return 0;
   const way = step - follow * guess; // what the smear goes over
   const open = openOf(length, gap, Math.abs(way));
-  const { d, weights } = seen(step, past, rate);
+  const { d, weights } = seen(step, past, rate, aside);
   let sum = 0;
   weights.forEach((weight, i) => {
     const u = GHOST_FROM / Math.abs(past) + (i + 0.5) * d;
     const kept = (layer + (1 - layer) * gainOf(u * way, open, soft)) * (1 + crisp * (1 - sinc(u * dot)));
     sum += weight * kept * kept;
   });
-  return PRINT_EDGES.jets * Math.sqrt(EDGE_LIGHT * sum * d);
+  const ghosts = PRINT_EDGES.jets * Math.sqrt(EDGE_LIGHT * sum * d);
+  // A screen has nothing darker than black or lighter than white. What crisp asks for beyond those is cut off, and that
+  // makes ghosts too: so many by the lab's own frames (1.5 off on the mean), and no more than there were.
+  return ghosts + Math.min(ghosts, 0.75 * crisp * crisp);
 }
 
 // How much an eye sees of each wave that a picture without any blur would show wrong. It takes most of the work and does
 // not depend on the shutter, so it is kept.
 const known = new Map();
-function seen(step, past, rate) {
-  const key = [step, past, rate].map((x) => x.toFixed(2)).join();
+function seen(step, past, rate, aside) {
+  const key = [step, past, rate, aside].map((x) => x.toFixed(2)).join();
   if (known.has(key)) return known.get(key);
   const [size, top] = [Math.abs(past), Math.min(0.5, 60 / pixelsPerDegree)];
   const d = 1 / 16 / Math.min(1024, Math.max(size, Math.abs(step))); // as fine as Orbiflow's meter
@@ -57,9 +67,9 @@ function seen(step, past, rate) {
   for (let u = GHOST_FROM / size + d / 2; u < top; u += d) {
     let light = 0;
     for (const k of images(u * step, u * past)) light += (sinc(u * step - k) * csf(u * pixelsPerDegree, (u * past - k) * rate)) ** 2;
-    weights.push(edges(u) * light);
+    weights.push(edges(u) * light * besideIt(u, aside) ** 2);
   }
-  if (known.size > 1500) known.clear();
+  if (known.size > 3000) known.clear();
   known.set(key, { d, weights });
   return { d, weights };
 }

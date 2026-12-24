@@ -1,49 +1,66 @@
 // The shutter of a side, set for the way that the pattern came: how fast each place went past the eye, and how long the
 // smear has to be for that. The live picture and the numbers in the panel both come from here.
-import { exp, goes, joined, move, past, speedAt, undo, wayOf } from './flow.js';
-import { momentsFor, openOf, shapeOf, blurOf } from './shutter.js';
+import { exp, goes, joined, move, past, speedAt, wayOf } from './flow.js';
+import { blurOf, followOf, momentsFor, openOf, shapeOf } from './shutter.js';
 
 /**
  * `now` and `before` are the generators of the last two steps, and `dot` is where the eye is, in the conformal picture.
- * `moves` says whether it goes with the pattern there, and `curve` how much blur is enough by the step.
+ * `moves` says whether it goes with the pattern there, and `curve` has the number that the shutter leaves open.
  *
  * In a steady motion the picture is made `ahead`, for the middle of the time that it will stand. Then pictures that
- * stand for different times have their middles at the same place. Where a hand leads nobody knows what comes, and the
- * smear ends where the pattern is now.
+ * stand for different times have their middles at the same place. One that stands for good has it where the pattern is,
+ * with a `lead` of 0. Where a hand leads nobody knows what comes, and the smear ends where the pattern is now.
  */
-export function aim(shutter, { now, before = now, dot, moves, curve, ahead = false }, look) {
+export function aim(shutter, { now, before = now, dot, moves, curve, ahead = false, lead = 0.5 }, look) {
   const { k, unit, size } = look;
+  const steps = [now, before];
   const border = borderOf(look);
   const farthest = (flow) => {
     const way = wayOf(flow);
     return Math.max(...border.map((w) => distance(goes(way, w), w) * unit));
   };
-  const eye = ahead ? move(k, exp(k, now, 0.5), dot) : dot;
-  const speeds = [speedAt(k, now, eye), speedAt(k, before, move(k, undo(exp(k, now)), dot))];
-  const [whole, last] = [now, before].map((X) => farthest(past(k, X)));
+  const on = ahead ? lead : 0; // the picture is made for so many steps from now
+  const dotAt = (t) => (t > 1 ? move(k, exp(k, before, 1 - t), dotAt(1)) : move(k, exp(k, now, on - t), dot)); // t steps before that
+  const speeds = steps.map((X, i) => speedAt(k, X, dotAt(i)));
   const step = Math.hypot(...speeds[0]) * unit;
-  const blur = blurOf(shutter, { step, fast: whole, before: last, side: Math.min(...size), curve });
+  const [whole, last] = steps.map((X) => farthest(past(k, X)));
+  const blur = blurOf(shutter, { step, fast: whole, before: last * alike(k, steps, border), side: Math.min(...size), curve });
   const { length, soft } = shapeOf(blur);
+  const stretch = length * (1 + soft);
   // Orbiflow's rule goes by how fast the picture is. The smear itself goes by the way past the eye.
-  const follow = moves ? shutter.follow : 0;
-  const flows = [now, before].map((X, i) => past(k, X, speeds[i].map((x) => follow * x)));
-  const fast = follow ? Math.max(...flows.map(farthest)) : Math.max(whole, soft && last);
-  const reach = openOf(length, shutter.gap, fast) * (1 + soft) * fast;
-  // Where a place is now that stood here t steps ago, past the eye. What is made ahead is half a step on by then.
-  const half = wayOf(past(k, now), -0.5);
+  const follow = moves ? followOf(shutter, { step, curve }) : 0;
+  const flows = steps.map((X, i) => past(k, X, speeds[i].map((x) => follow * x)));
+  const ways = flows.map(farthest);
+  const longer = +(soft > 0 && ways[1] > ways[0]);
+  const reach = openOf(length, shutter.gap, ways[longer]) * (1 + soft) * ways[longer];
+  // Where a place is in the picture that stood here t steps ago, before an eye that has gone on since.
+  const [one, two] = steps.map((X) => past(k, X));
   const came = (t) => {
-    if (ahead) return joined(half, wayOf(flows[0], t));
-    return t > 1 ? joined(wayOf(flows[0]), wayOf(flows[1], t - 1)) : wayOf(flows[0], t);
+    const way = t > 1 ? joined(wayOf(one, 1 - on), wayOf(two, t - 1)) : wayOf(one, t - on);
+    const [from, to] = [dotAt(t), dotAt(0)];
+    return joined(way, [1, 0, follow * (from[0] - to[0]), follow * (from[1] - to[1]), 0, 0, 1, 0]);
   };
   return {
     ...shutter,
     ...{ step, blur, length, soft, follow, reach, moments: momentsFor(reach) },
     // The smear is `stretch` steps long, and begins at `centre` of that.
-    ...{ ahead, whole, came, now: flows[0], stretch: length * (1 + soft), centre: ahead ? -0.5 : 0 },
+    ...{ ahead, whole, came, stretch, centre: ahead ? -0.5 : 0 },
+    // The first of two passes goes along one step alone. By the shorter one it would leave a comb in the other. But when a
+    // hand has all but stopped, its last step is most of what is seen, and that must not smear the way of the one before.
+    along: flows[ways[0] > 0.1 * ways[1] ? longer : 0],
     eye: [speeds[0][0] * unit, -speeds[0][1] * unit], // the way of the dot in pixels, y down
+    away: follow * stretch * Math.max(...speeds.map((v) => Math.hypot(...v))), // the eye goes no further meanwhile
   };
 }
 const distance = ([x, y], [u, v]) => Math.hypot(x - u, y - v);
+
+/** What part of the step before went the same way as this one, as Orbiflow counts it: 1 straight on, 0 for a way back. */
+function alike(k, steps, places) {
+  const speeds = steps.map((X) => places.flatMap((w) => speedAt(k, X, w)));
+  const product = (p, q) => p.reduce((sum, x, i) => sum + x * q[i], 0);
+  const [p, q] = speeds;
+  return Math.max(0, product(p, q) / Math.sqrt(product(p, p) * product(q, q)) || 0);
+}
 
 /** How far a place is beyond the window, across and down, in pixels. */
 const beyond = ({ lens, unit, size }, [x, y]) =>

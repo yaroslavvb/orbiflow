@@ -22,29 +22,47 @@ const cases = {
     { px: 25, blur: 1, follow: 1 },
     { px: 25, blur: 1, follow: 0.5 },
     { px: 40, before: 15, blur: 2, hand: true },
+    { px: 10, before: 40, blur: 2, hand: true },
+    { px: 25, blur: 1, layer: 0.3, hand: true },
     ...[25, 90].flatMap((px) => [1, 2].map((blur) => ({ kind: 'spin', px, blur }))),
     { kind: 'spin', px: 25, blur: 1, follow: 1 },
     { kind: 'spin', px: 25, blur: 2, hand: true },
+    { px: 1, before: 40, blur: 2, hand: true },
   ],
   '*642': [
     { px: 25, blur: 1 },
     { px: 60, blur: 2 },
     { px: 25, blur: 1, follow: 1 },
+    { px: 45, blur: 2, follow: 1 },
     { px: 40, before: 15, blur: 2, hand: true },
+    { px: 25, before: 40, blur: 2, follow: 1, hand: true },
     { kind: 'spin', px: 25, blur: 1 },
     { kind: 'spin', px: 60, blur: 2 },
     { kind: 'spin', px: 25, blur: 1, follow: 1 },
+    { px: 1, before: 40, blur: 2, hand: true },
   ],
 };
+// What an eye adds up, on the plane, and what must stay black: all outside of the disc.
+const sums = [
+  { px: 25, blur: 0, moves: true },
+  { px: 25, blur: 1, moves: true },
+  { px: 25, blur: 1, moves: false },
+];
+const around = [
+  { px: 90, blur: 2 },
+  { px: 90, blur: 2, follow: 1 },
+  { px: 90, blur: 2, follow: 1, hand: true },
+  { kind: 'spin', px: 60, blur: 2, follow: 1 },
+];
 // The camera stands another way in each browser. The cell round the middle fits in the window from the first place alone.
 const views = {
   '*632': [{}, { turn: 0.31, go: [130, 60] }, { zoom: 2.5, turn: -0.8, go: [-90, 200] }],
   '*642': [{}, { zoom: 3, turn: 0.4, go: [60, -20] }],
 };
 // Of 255. The disc is allowed more, because a dot is drawn anew at another size wherever it comes to be, and a smear
-// reads all of its way from one drawing. More moments do not make that less. By hand the first pass goes by the newest
-// step alone, and here the one before it was much slower.
-const allowed = { '*632': [1, 5.5], '*642': [1.6, 8], hand: [2, 11] };
+// reads all of its way from one drawing. More moments do not make that less. By hand the first pass goes by one of two
+// steps, and here the other one is much shorter or, when a hand stops, much longer. That stands for a single picture.
+const allowed = { '*632': [1.1, 7], '*642': [1.6, 8], hand: [2.2, 13], stop: [4.6, 24] };
 const costs = [
   { px: 25, blur: 0, sharp: true },
   { px: 25, blur: 0 },
@@ -76,20 +94,35 @@ async function run(sig, size, work, seen) {
   await browser.close();
 }
 const inside = [900, 560, 240, 180]; // beside the middle, where everything moves
+const outer = [1120, 560, 240, 180]; // half way to the rim of the disc
 const corners = [[0, 0], [1600, 0], [0, 1100], [1600, 1100]].map((at) => [...at, 200, 180]); // where ways lead out of it
 
 async function compare(sig, seen, list) {
   const work = async (page) => {
     for (const [i, it] of list.entries())
       // (What an eye that follows sees beside the window is not on the canvas to be read.)
-      for (const crop of it.follow || it.crisp ? [inside] : [inside, corners[i % 4]]) {
+      for (const crop of it.follow || it.crisp ? [inside, ...(sig === '*642' ? [outer] : [])] : [inside, corners[i % 4]]) {
         const count = Math.round(Math.max(100, Math.min(400, 2 * it.px * (it.blur + 1))));
         const { rms, most, moments, reach } = await page.evaluate(([it, crop, n]) => check.compare(it, crop, n), [it, crop, count]);
-        const [mean, top] = allowed[it.hand ? 'hand' : sig];
+        const [mean, top] = allowed[it.before > 10 * it.px ? 'stop' : it.hand ? 'hand' : sig];
         const fails = !(rms < mean && most < top);
         bad += fails;
-        const where = `${sig} ${seen.zoom ? '×' + seen.zoom : seen.turn ? 'turned' : ''}`.padEnd(12) + (crop === inside ? 'inside' : 'corner');
+        const where = `${sig} ${seen.zoom ? '×' + seen.zoom : seen.turn ? 'turned' : ''}`.padEnd(12) + (crop === inside ? 'inside' : crop === outer ? 'outer ' : 'corner');
         console.log(`${fails ? '✗' : ' '} ${where} ${named(it).padEnd(44)} rms ${rms.toFixed(2)}, 99 in 100 under ${most.toFixed(1)} (${moments} moments over ${reach.toFixed(0)} px)`);
+      }
+    if (sig === '*632' && !seen.turn)
+      for (const it of sums) {
+        const { rms, most } = await page.evaluate(([it, crop]) => check.added(it, crop), [it, inside]);
+        const fails = !(rms < 1.5 && most < 5);
+        bad += fails;
+        console.log(`${fails ? '✗' : ' '} ${sig} Eye view, ${named(it)}: rms ${rms.toFixed(2)}, 99 in 100 under ${most.toFixed(1)}`);
+      }
+    if (sig === '*642' && !seen.zoom)
+      for (const it of around) {
+        const most = await page.evaluate((it) => check.outside(it, 3), it);
+        const fails = most > 2; // (the grain is half a step of 255)
+        bad += fails;
+        console.log(`${fails ? '✗' : ' '} ${sig} after ×3, ${named(it)}: ${most} at the most outside of the disc`);
       }
   };
   await run(sig, [900, 640], work, seen);

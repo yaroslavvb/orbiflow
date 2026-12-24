@@ -39,6 +39,7 @@ body {
   margin: 0;
   overflow: hidden;
   overscroll-behavior: none;
+  touch-action: pan-y; /* two fingers beside the picture would enlarge the page */
   background: #000;
   color: var(--ink);
   font:
@@ -46,7 +47,7 @@ body {
     sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-text-size-adjust: 100%;
-  &.bare {
+  &:is(.bare, .asks) {
     --panel: 0px;
     aside {
       display: none;
@@ -109,15 +110,14 @@ button,
   &:is([aria-pressed='true'], [aria-checked='true']) {
     background: var(--down);
   }
-  &:disabled,
   &.off {
     color: #85858f;
-  }
-  &:disabled {
-    cursor: default;
+    &[aria-checked='true'] {
+      color: var(--muted);
+    }
   }
   @media (hover: hover) {
-    &:not(:disabled, [aria-checked='true'], [aria-pressed='true']):hover {
+    &:not([aria-checked='true'], [aria-pressed='true']):hover {
       background: #33333c;
     }
   }
@@ -135,38 +135,18 @@ button,
   > :is(button, .button) {
     flex: 1 1 auto;
     min-height: calc(var(--row) - 4px);
+    @media (pointer: coarse) {
+      min-height: var(--row);
+    }
   }
 }
-.side .keys > button[aria-checked='true'] {
-  background: color-mix(in srgb, var(--side) 38%, var(--ground));
-}
-.link {
-  display: inline;
-  min-height: 0;
-  padding: 0;
-}
-:is(.link, .note a) {
-  color: inherit;
-  text-decoration: underline;
+.icon {
+  padding: 0 9px;
 }
 svg {
   display: block;
   width: 22px;
   fill: currentcolor;
-}
-
-/* What stands on the picture */
-.tag {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  max-width: calc(100% - 24px);
-  padding: 3px 11px 3px 4px;
-  border-radius: 99px;
-  background: #0b0b0dd9;
-  white-space: nowrap;
-  pointer-events: none;
 }
 b {
   display: inline-grid;
@@ -179,11 +159,51 @@ b {
   color: #000;
   font-size: 13px;
 }
-.a {
+.a,
+[data-side='a'] {
   --side: var(--a);
 }
-.b {
+.b,
+[data-side='b'] {
   --side: var(--b);
+}
+
+/* What stands on the picture */
+.tag {
+  position: absolute;
+  max-width: calc(100% - 24px);
+  min-height: 28px;
+  padding: 3px 11px 3px 4px;
+  border-radius: 99px;
+  background: #0b0b0dd9;
+  pointer-events: none;
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.pair {
+  position: absolute;
+  inset: 12px auto auto 12px;
+  display: flex;
+  max-width: calc(100% - 24px);
+  padding: 2px;
+  border-radius: 99px;
+  background: #0b0b0dd9;
+  > .tag {
+    position: static;
+    pointer-events: auto;
+    background: none;
+    &[aria-pressed='true'] {
+      background: color-mix(in srgb, var(--side) 38%, var(--ground));
+    }
+    &[aria-pressed='false'] {
+      color: var(--muted);
+    }
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+  }
 }
 #meter {
   position: absolute;
@@ -193,48 +213,105 @@ b {
   background: #0b0b0dd9;
   color: var(--muted);
   font-size: 13px;
+  .bare & {
+    right: 66px;
+  }
+  /* A finger needs more room than the words take. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
 }
 #meter:empty {
   display: none;
 }
+.notice {
+  position: absolute;
+  inset: 52px 12px auto auto;
+  z-index: 1;
+  width: min(320px, 100% - 24px);
+  padding: 10px 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #131317f2;
+  font-size: 13px;
+  > p {
+    margin: 0 0 6px;
+  }
+  > div {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  :is(button, .button) {
+    background: var(--raised);
+  }
+}
+.hint {
+  position: absolute;
+  inset: auto 0 96px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 0 auto;
+  padding: 5px 13px;
+  border-radius: 99px;
+  background: #0b0b0dd9;
+  text-align: center;
+  pointer-events: none;
+}
 nav {
   --row: 44px;
   position: fixed;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  left: calc((100vw - var(--panel)) / 2);
+  inset: auto var(--panel) max(12px, env(safe-area-inset-bottom)) 0;
   z-index: 2;
   display: flex;
   align-items: center;
   gap: 8px;
   width: max-content;
   max-width: calc(100vw - var(--panel) - 16px);
+  margin: 0 auto;
   padding: 7px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: #131317f2;
-  transform: translateX(-50%);
 }
-.icon {
-  padding: 0 9px;
+/* The key of the panel stays in its corner, whether that is open or not. */
+#settings {
+  position: fixed;
+  inset: 8px 10px auto auto;
+  background: #0b0b0dd9;
+  &[aria-expanded='true'] {
+    background: var(--down);
+  }
 }
 .find {
   background: var(--ink);
   color: #000;
   font-weight: 600;
   @media (hover: hover) {
-    &:hover:not(:disabled) {
-      background: #fff;
+    &:hover {
+      background: #fff !important;
     }
   }
 }
 #ask {
   gap: 14px;
-  padding-left: 16px;
+  > button:first-child {
+    background: var(--raised);
+  }
   > span {
     color: var(--muted);
   }
+  /* Both questions have their room, so that nothing moves from one to the other. */
+  > strong {
+    display: grid;
+    > span {
+      grid-area: 1 / 1;
+    }
+  }
   .find {
-    min-width: 96px;
+    min-width: 110px;
   }
 }
 .slim {
@@ -246,60 +323,190 @@ aside {
   grid-area: 1 / 2;
   display: flex;
   flex-direction: column;
-  gap: 12px;
   min-height: 0;
-  padding: 10px 14px 14px;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
   background: var(--ground);
   border-left: 1px solid var(--line);
 }
-h1 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 650;
-  line-height: 26px;
+header {
+  display: flex;
+  align-items: center;
+  height: 60px;
+  padding: 0 64px 0 14px;
+  > h1 {
+    flex: 1;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+  }
+  > .icon {
+    min-width: 40px;
+    min-height: 44px;
+    color: var(--muted);
+  }
+}
+.scroll {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 0 14px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--down) transparent;
 }
 section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  gap: 4px;
 }
 .two {
-  display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
-.tabs {
-  gap: 2px;
-  > button {
-    flex: 1 1 50%;
-    justify-content: flex-start;
-    min-height: 40px;
-    padding: 0 8px 0 5px;
+.last {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-bottom: 14px;
+  box-shadow: 0 0 0 4px var(--ground);
+  > :is(button, .button) {
     font-size: 13px;
-    line-height: 1.2;
+  }
+}
+/* What is said of the control under the pointer. It has room for two lines, moves nothing and is always in sight. */
+.note {
+  position: sticky;
+  top: 0;
+  bottom: calc(var(--row) + 8px);
+  z-index: 1;
+  flex: none;
+  height: 2.8em;
+  margin: 0;
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--muted);
+  font-size: 12.5px;
+  > input {
+    width: 100%;
+    height: 32px;
+    border: 1px solid var(--down);
+    border-radius: 6px;
+    background: #000;
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px; /* Safari enlarges the page for less */
+  }
+}
+
+/* The table: a name, an edge, and two kinds of ghosts */
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px 52px 48px;
+  align-items: center;
+  gap: 0;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 6px;
+  text-align: right;
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+  > :first-child {
     text-align: left;
-    white-space: normal;
-    /* Two lines at the most, so that a long name moves nothing below. The picture has all of it. */
+  }
+  i {
+    margin-right: 5px;
+    color: #f3cf5b;
+    font-style: normal;
+  }
+  em {
+    display: inline-block;
+    min-width: 26px;
+    margin-right: -6px;
+    padding: 0 6px;
+    border-radius: 99px;
+    background: #6b2730;
+    color: #ffd9d9;
+    font-style: normal;
+    text-align: center;
+  }
+  .lost {
+    opacity: 0.45;
+  }
+}
+.head {
+  min-height: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.25;
+  cursor: help;
+  > :first-child {
+    align-self: end;
+  }
+}
+.list {
+  display: grid;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--raised);
+  > button[aria-checked='true'] {
+    background: color-mix(in srgb, var(--side) 38%, var(--ground));
+  }
+}
+.tab {
+  min-height: 42px;
+  > .name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin-left: -2px;
     > span {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      overflow: hidden;
+      display: grid;
+      min-width: 0;
+      font-size: 13px;
+      line-height: 1.25;
+      > * {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+  }
+  small {
+    color: var(--muted);
+    font-size: 12px;
+  }
+}
+.rates {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  > .keys > button {
+    padding: 0 8px;
+    &[aria-checked='true'] {
+      background: color-mix(in srgb, var(--side) 38%, var(--ground));
     }
   }
 }
-.side .tabs > .a[aria-checked='true'] {
-  background: color-mix(in srgb, var(--a) 38%, var(--ground));
-}
-.chips {
-  flex-wrap: wrap;
+.legend {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: help;
   > button {
-    padding: 0 9px;
-    font-size: 13px;
+    text-decoration: underline;
   }
 }
+
+/* Sliders */
 .row {
   display: grid;
   grid-template-columns: 84px 1fr 82px;
@@ -312,14 +519,6 @@ section {
     white-space: nowrap;
   }
 }
-.note {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.steady {
-  min-height: 2.7em;
-}
 input[type='range'] {
   width: 100%;
   height: var(--row);
@@ -328,34 +527,22 @@ input[type='range'] {
   accent-color: var(--ink);
   touch-action: pan-y;
   cursor: pointer;
-  .side & {
-    accent-color: var(--side);
+  &:disabled {
+    cursor: default;
   }
 }
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-  th {
-    font-weight: 400;
-    color: var(--muted);
-    text-align: left;
-  }
-  :is(td, thead th:not(:first-child)) {
-    width: 80px;
-    padding: 2px 0 2px 10px;
-    text-align: right;
-    white-space: nowrap;
-  }
+section ~ section input[type='range'] {
+  accent-color: var(--side);
 }
 
 /* The map */
 .pad {
+  flex: none;
   width: 100%;
   border-radius: 7px;
   background: #1b1b21;
   cursor: crosshair;
-  touch-action: none;
+  touch-action: pan-y;
   text {
     fill: var(--muted);
     font-size: 11px;
@@ -385,11 +572,6 @@ table {
     stroke: var(--side);
     stroke-width: 2;
   }
-  .tap {
-    fill: var(--ink);
-    stroke: #1b1b21;
-    stroke-width: 2;
-  }
   .side {
     circle {
       fill: var(--side);
@@ -403,19 +585,60 @@ table {
   }
 }
 
+/* With less room for the bar some of its keys are in the panel */
+@media (max-width: 1090px) {
+  body:not(.bare, .asks) {
+    .wide {
+      display: none;
+    }
+    .slim {
+      display: grid;
+    }
+  }
+}
+@media (max-width: 760px) {
+  .wide {
+    display: none;
+  }
+  .slim {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 6px;
+  }
+}
 @media (max-width: 720px) {
   body,
-  body.bare {
+  body:is(.bare, .asks) {
     grid-template: minmax(0, 1fr) auto auto / 100%;
-  }
-  main {
-    grid-area: 1 / 1;
   }
   aside {
     grid-area: 2 / 1;
-    max-height: 46dvh;
+    max-height: 48dvh;
     border: 0;
     border-top: 1px solid var(--line);
+  }
+  header {
+    height: 44px;
+    padding-right: 8px;
+  }
+  .last {
+    position: static;
+  }
+  .note {
+    bottom: 0;
+  }
+  #meter,
+  .bare #meter {
+    inset: auto 12px 12px auto;
+  }
+  .notice {
+    top: 66px;
+  }
+  .hint {
+    bottom: 64px;
+    body:not(.bare) & {
+      display: none; /* over so small a picture it would cover the dot */
+    }
   }
   nav {
     grid-area: 3 / 1;
@@ -424,22 +647,32 @@ table {
     gap: 6px;
     width: auto;
     max-width: none;
+    margin: 0;
     padding: 6px 6px max(6px, env(safe-area-inset-bottom));
     border: 0;
     border-top: 1px solid var(--line);
     border-radius: 0;
-    transform: none;
     button {
       padding: 0 9px;
     }
   }
+  #settings {
+    position: static;
+  }
   #ask {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto 1fr minmax(120px, 40%);
+    > strong {
+      grid-area: 1 / 1 / 2 / 4;
+      text-align: center;
+    }
   }
-  .wide {
-    display: none;
+}
+@media (max-width: 400px) {
+  nav {
+    gap: 4px;
   }
-  .slim {
-    display: flex;
+  :is(nav, .slim) button {
+    padding: 0 6px;
   }
 }

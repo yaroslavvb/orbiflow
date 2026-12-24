@@ -1,7 +1,8 @@
-// How far a smear reads beyond the window, which is what the sharp picture is made wider by.
+// How a shutter is set for the way that the pattern came, and how far its smear reads beyond the window.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { aim, bleedOf } from '../aim.js';
+import { exp, goes, move, past } from '../flow.js';
 import { steady } from '../motion.js';
 import { plain } from '../shutter.js';
 
@@ -34,4 +35,37 @@ test('nothing lies beyond a disc that is all in the window, and a larger one goe
   const large = { ...disc, lens: [450, 320, 900], unit: 900 };
   const [x, y] = read(large, { speed: 60 }, { blur: 1 });
   assert.ok(x > 20 && x < 70 && y < 70, `${x}, ${y}`);
+});
+
+test('the dot stays under an eye that goes with it, all along the smear', () => {
+  const dot = [0.4, -0.3];
+  for (const look of [flat, disc])
+    for (const kind of ['slide', 'spin'])
+      for (const ahead of [true, false]) {
+        const [now, before] = [60, ahead ? 60 : 25].map((speed) => steady({ kind, speed, angle: 30 }, look));
+        const { came, stretch, centre } = aim({ ...plain, blur: 2, follow: 1 }, { now, before, dot, moves: true, ahead }, look);
+        const eye = move(look.k, exp(look.k, now, ahead ? 0.5 : 0), dot); // where it is when the picture stands
+        for (let i = 0; i <= 8; i++) {
+          const [x, y] = goes(came(stretch * (centre + i / 8)), eye);
+          assert.ok(Math.hypot(x - dot[0], y - dot[1]) < 1e-9, `${kind} on ${look.k}: ${x}, ${y}`);
+        }
+      }
+});
+
+test('of two steps by the hand the first pass goes along the longer one', () => {
+  const along = (blur, ...speeds) => {
+    const [now, before] = speeds.map((speed) => steady({ kind: 'slide', speed, angle: 0 }, flat));
+    return aim({ ...plain, blur }, { now, before, dot: [0, 0], moves: false }, flat).along[2] * flat.unit;
+  };
+  near([along(2, 10, 40), along(2, 40, 10), along(1, 10, 40)], [40, 40, 10], 1e-9);
+});
+
+test("Orbiflow's blur counts of the step before what went the same way", () => {
+  const blur = (...angles) => {
+    const [now, before] = angles.map((angle) => steady({ kind: 'slide', speed: 40, angle }, flat));
+    return aim({ ...plain, blur: 'today' }, { now, before, dot: [0, 0], moves: true }, flat).blur;
+  };
+  assert.equal(blur(0, 0), 2);
+  assert.ok(blur(0, 60) < 2 && blur(0, 60) > 1);
+  near([blur(0, 90), blur(0, 180)], [1, 1], 1e-9);
 });

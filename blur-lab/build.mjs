@@ -34,7 +34,7 @@ function revision() {
 const known = [
   'http://www.w3.org/2000/svg',
   'https://yaroslavvb.github.io/orbiflow/',
-  'https://spacesheep.dev/@yaroslavvb/orbiflow',
+  'https://github.com/yaroslavvb/orbiflow/',
 ];
 // For 120 Hz on an iPad the page looks at the headers that it came with itself, before it is loaded another time.
 const itself = /\bfetch\([\w$]+,\{method:"HEAD",cache:"no-cache"\}\)/;

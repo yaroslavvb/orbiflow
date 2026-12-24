@@ -10,6 +10,6 @@
 <style>/* CSS */</style>
 <main><canvas aria-label="Moving pattern. Drag it, pinch or use a wheel to zoom, tap to exchange A and B."></canvas></main>
 <output role="alert"></output>
-<script>window.addEventListener('error', e => document.querySelector('output').textContent = e.message)</script>
-<script type="module">/* JS */</script>
+<script>for (const type of ['error', 'unhandledrejection']) addEventListener(type, e => document.querySelector('output').textContent = (e.reason ?? e).message)</script>
+<script type="module">document.querySelector('[type="module"]').remove();/* JS */</script>
 </html>

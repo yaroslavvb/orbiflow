@@ -1,71 +1,152 @@
-// What the model of eye.js says of a side, for the motion that is set.
+// What the model of eye.js says of a shutter, for the motion that is set: how wide it draws an edge, and what ghosts it
+// leaves. And the other way round, the number that a shutter leaves open.
+//
+// A wheel has many places to ask for, and one of them takes up to a millisecond. So these are generators, which stop
+// after each place, and desk.js runs them between the pictures.
 import { aim } from './aim.js';
-import { edgeOf, ghostsOf } from './eye.js';
+import { edgeOf, ghostsOf, tooFast } from './eye.js';
 import { steady, wheel } from './motion.js';
-import { shapeOf } from './shutter.js';
+import { speeds } from './settings.js';
+import { along, openIn, shapeOf } from './shutter.js';
 
 /** How many refreshes a picture of a side stands, on a screen of so many a second. */
 export const standsFor = ({ rate }, hz) => Math.max(1, Math.round(hz / rate));
 /** Pictures a second that the screen can show of those that a side asks for. */
 export const rateOf = (shutter, hz) => hz / standsFor(shutter, hz);
+/** Those of a screen that is fast enough. The numbers and Eye view can have them on any. */
+export const askedOf = (shutter, hz) => (hz < 0.9 * shutter.rate ? shutter.rate : rateOf(shutter, hz));
 
-/** The shutter of a side for a steady motion, with the numbers that a rule by the speed comes to. */
-export function settle(state, side, hz, look, curve) {
-  const rate = rateOf(state[side], hz);
-  const now = steady(state, look).map((x) => x / rate);
-  const dot = state.kind === 'spin' ? [0, (wheel * look.rim) / look.unit] : [0, 0];
-  return { ...aim(state[side], { now, dot, moves: state.dot === 'moves', curve }, look), rate };
-}
+/** The ghosts that a pair of eyes lets pass at a speed, in just-noticeable differences. `mine` has points [speed, ghosts]. */
+export const passes = ({ mine }, speed) => (mine.length ? along(mine, speed) : usual);
+export const usual = 8; // where Orbiflow's own meter begins to count (GHOST_COUNT_JND in src/ghost-model.js)
+/** What is over the line. What lies on it is not. */
+export const strong = (ghosts, line) => ghosts > 1.01 * line;
 
-// The ghosts for an eye that goes with the dot, and for one that rests. On a wheel they are those of the worst place on
-// the line from rim to rim through the dot.
-const worst = (kind, places, ghosts) =>
-  kind === 'spin' ? Math.max(...Array.from({ length: places }, (_, i) => ghosts(((2 * i) / (places - 1) - 1) / wheel))) : ghosts(1);
-function ghosts(kind, shutter, moves, places) {
-  const { step, rate } = shutter;
-  const at = { guess: moves ? step : 0, dot: step, rate };
-  return {
-    tracked: worst(kind, places, (x) => ghostsOf(shutter, { ...at, step: x * step, eye: step })),
-    still: worst(kind, 2, (x) => ghostsOf(shutter, { ...at, step: x * step })),
-  };
-}
-
-export function predict(state, side, hz, look, curve) {
-  const shutter = settle(state, side, hz, look, curve);
-  const { rate, step, blur } = shutter;
-  const moves = state.dot === 'moves';
-  return { rate, step, blur, edge: edgeOf(shutter, { step, guess: moves ? step : 0 }), ...ghosts(state.kind, shutter, moves, 13) };
-}
-
-/** The steps at which the least blur is worked out, in pixels. In between it goes along. */
-const steps = [3, 6, 12, 24, 48, 96, 192];
 /**
- * For each step the least blur that keeps the ghosts under the line, whether the eye follows or not. A shutter that
- * counts on an eye that follows is let off for one that does not.
+ * Places of the pattern: what part of the way of the dot each goes, and how many pixels it is from the dot. A flat slide
+ * takes them all along alike.
  */
-export function* least(state, side, hz) {
-  const moves = state.dot === 'moves';
-  const shutter = { ...state[side], follow: moves ? state[side].follow : 0, rate: rateOf(state[side], hz) };
-  const most = (step, blur) => {
-    const { tracked, still } = ghosts(state.kind, { ...shutter, ...shapeOf(blur), step }, moves, 9);
-    return moves ? Math.max(tracked, shutter.follow ? 0 : still) : still;
-  };
-  const curve = [];
-  for (const step of steps) {
-    let [low, high] = most(step, 0) > state.most ? [0, 2] : [0, 0];
-    while (high - low > 0.03) {
-      yield; // it takes some hundredths of a second, and pictures come in between
-      const middle = (low + high) / 2;
-      if (most(step, middle) > state.most) low = middle;
-      else high = middle;
-    }
-    curve.push([step, high]);
-  }
-  return curve;
+function placesOf({ kind }, { k, rim, unit, size }) {
+  const parts = (n, make) => Array.from({ length: n }, (_, i) => make(i / (n - 1))).flat();
+  // On a wheel those on the line from rim to rim through the dot. Twice as far out is twice as fast.
+  if (kind === 'spin') return parts(13, (t) => [2 * t - 1]).map((x) => ({ part: x / wheel, aside: Math.abs(x - wheel) * rim }));
+  if (!k) return [{ part: 1, aside: 0 }];
+  // On the disc a slide goes slower before and behind the middle, and faster beside it.
+  const far = Math.min(0.9, Math.hypot(...size) / 2 / unit);
+  return parts(5, (t) => [1 - (t * far) ** 2, 1 + (t * far) ** 2].map((part) => ({ part, aside: t * far * unit })));
 }
-/** The ghosts that a pair of eyes let pass, by what they chose: points [step, blur] for eyes that rest. */
-export function lineOf(points, state, side, hz) {
-  const shutter = { ...state[side], follow: 0, rate: rateOf(state[side], hz) };
-  const all = points.map(([step, blur]) => ghosts(state.kind, { ...shutter, ...shapeOf(blur), step }, false, 9).still);
-  return all.sort((a, b) => a - b)[all.length >> 1];
+/** A motion as the sums need it. `moves`: the shutter takes the eye to go with the dot. */
+const sceneOf = (state, look) => ({ moves: state.dot === 'moves', places: placesOf(state, look) });
+
+/** What an eye that goes with the dot sees at one of these places, or one that rests. */
+const seenAt = ({ part, aside }, shutter, { step, tracks, moves }) =>
+  ghostsOf(shutter, { step: part * step, eye: tracks ? step : 0, guess: moves ? step : 0, dot: step, rate: shutter.rate, aside: tracks ? aside : 0 });
+
+function* worst(shutter, { moves, places }, step, tracks) {
+  let most = 0;
+  for (const place of places) {
+    most = Math.max(most, seenAt(place, shutter, { step, tracks, moves }));
+    yield;
+  }
+  return most;
+}
+/** Whether they are over a line somewhere. */
+function* over(line, shutter, { moves, places }, step, tracks) {
+  for (const place of places) {
+    if (seenAt(place, shutter, { step, tracks, moves }) > line) return true;
+    yield;
+  }
+  return false;
+}
+
+/** The border between a number that will do and one that would be better, and whether anything does. */
+function* border(does, better, fails) {
+  if (!(yield* fails(better))) return [better, true];
+  if (yield* fails(does)) return [does, false];
+  while (Math.abs(does - better) > 0.02) {
+    const middle = (does + better) / 2;
+    if (yield* fails(middle)) better = middle;
+    else does = middle;
+  }
+  return [does, true];
+}
+/**
+ * The number that a shutter leaves open, for a step: the least blur, or the most that can be left out for the eye. Eyes
+ * at rest count as far as the shutter does not go by one that tracks.
+ */
+function* solve(shutter, scene, step, line) {
+  if (openIn(shutter) === 'follow')
+    return yield* border(0, 1, (follow) => over(line, { ...shutter, ...shapeOf(shutter.blur), follow }, scene, step, false));
+  return yield* border(2, 0, function* (blur) {
+    const it = { ...shutter, ...shapeOf(blur) };
+    if (!scene.moves) return yield* over(line, it, scene, step, false);
+    return (yield* over(line, it, scene, step, true)) || (yield* over(line / Math.max(1e-6, 1 - it.follow), it, scene, step, false));
+  });
+}
+
+/** A shutter as it is at the speed that is set. `curve` has the number that it leaves open. */
+export function settle(state, shutter, look, curve) {
+  const now = steady(state, look).map((x) => x / shutter.rate);
+  const dot = state.kind === 'spin' ? [0, (wheel * look.rim) / look.unit] : [0, 0];
+  return aim(shutter, { now, dot, moves: state.dot === 'moves', curve, ahead: true }, look);
+}
+/**
+ * Its numbers there: the edge that an eye which tracks gets in pixels, its ghosts and those of an eye at rest. `point`
+ * is what it leaves open, as [step, number, whether that is enough].
+ */
+export function* judge(state, shutter, look) {
+  const scene = sceneOf(state, look);
+  const step = state.speed / shutter.rate;
+  const point = openIn(shutter) && [step, ...(yield* solve(shutter, scene, step, passes(state, state.speed)))];
+  const it = settle(state, shutter, look, point && [point]);
+  return {
+    ...{ blur: it.blur, follow: it.follow, point },
+    edge: edgeOf(it, { step, guess: scene.moves ? step : 0 }),
+    tracked: yield* worst(it, scene, step, true),
+    still: yield* worst(it, scene, step, false),
+  };
+}
+/** The fastest dot that an eye can keep up with in this window, in pixels a second. */
+export function limitOf({ kind, angle }, { size, rim }) {
+  if (kind === 'spin') return tooFast(kind, 2 * Math.PI * wheel * rim);
+  const turn = (angle * Math.PI) / 180;
+  return tooFast(kind, Math.min(size[0] / Math.abs(Math.cos(turn)), size[1] / Math.abs(Math.sin(turn))));
+}
+/**
+ * The sharpest of some answers that has no strong ghosts: for an eye that tracks, and for one that may rest as well. The
+ * first of those that are as good. Either is its place in the list, or -1.
+ */
+export function sharpest(answers, line) {
+  const best = (passes) =>
+    answers.reduce((at, one, i) => (passes(one) && (at < 0 || one.edge < 0.99 * answers[at].edge) ? i : at), -1);
+  const tracks = ({ tracked }) => !strong(tracked, line);
+  return { tracked: best(tracks), still: best((one) => tracks(one) && !strong(one.still, line)) };
+}
+/** What counts for a pair of eyes that looks for ghosts. */
+export const counted = ({ tracked, still, follow }, { dot }) => (dot === 'moves' ? Math.max(tracked, (1 - follow) * still) : still);
+
+// The steps in pixels at which a curve is worked out. The need jumps from nothing to most of a frame between 6 and 12.
+const steps = [...Array.from({ length: 17 }, (_, i) => 3 * 2 ** (i / 4)), 68, 96, 136, 192];
+/** What a shutter leaves open at any speed: points [step, number, whether it is enough]. */
+export function* curveOf(state, shutter, look) {
+  const scene = sceneOf(state, look);
+  const points = [];
+  for (const step of steps) {
+    // Where two in a row have no answer none that is faster has one.
+    const last = points.slice(-2);
+    const lost = last.length > 1 && last.every(([, , does]) => !does);
+    // A bit under the line, for a straight way between two points can lie a bit too low.
+    const line = 0.96 * passes(state, step * shutter.rate);
+    points.push([step, ...(lost ? last[1].slice(1) : yield* solve(shutter, scene, step, line))]);
+    if (step * shutter.rate > speeds[1]) break;
+  }
+  return points;
+}
+
+/** Run one of these to its end. */
+export function finish(sum) {
+  for (;;) {
+    const { done, value } = sum.next();
+    if (done) return value;
+  }
 }

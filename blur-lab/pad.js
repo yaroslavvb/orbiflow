@@ -1,16 +1,11 @@
 // A map of the two numbers that matter: the speed goes across, the blur goes up. Press on it to set both.
-import { tooFast } from './eye.js';
-import { wheel } from './motion.js';
-import { rateOf, settle } from './predict.js';
-import { preset, speeds } from './settings.js';
+import { limitOf, settle } from './predict.js';
+import { method, speedOf, speeds, speedScale, within } from './settings.js';
 
-const [W, H] = [292, 186];
-const [left, right, top, bottom] = [20, 8, 27, 22];
-const legend = 12; // the line of the names above the map
-const across = (v) => left + ((W - left - right) * Math.log(v / speeds[0])) / Math.log(speeds[1] / speeds[0]);
-const speedAt = (x) => speeds[0] * (speeds[1] / speeds[0]) ** ((x - left) / (W - left - right));
+const [W, H] = [296, 176];
+const [left, right, top, bottom] = [20, 8, 22, 32]; // with room for a mark at no blur
+const across = (speed) => left + (W - left - right) * within(speedScale.to(speed), [0, 1]);
 const up = (blur) => top + (H - top - bottom) * (1 - blur / 2);
-const within = (x, low, high) => Math.max(low, Math.min(x, high));
 
 function svg(name, attributes, ...children) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', name);
@@ -18,72 +13,99 @@ function svg(name, attributes, ...children) {
   node.append(...children);
   return node;
 }
+const text = (x, y, words, kind = '') => svg('text', { x, y, class: kind }, words);
 const path = (points, kind) =>
   svg('path', { class: kind, d: points.map(([v, b], i) => (i ? 'L' : 'M') + across(v).toFixed(1) + ',' + up(b).toFixed(1)).join('') });
-// The part of a curve that is on the map.
-function clipped(points) {
-  const at = (v) => {
-    const i = points.findIndex(([x]) => x >= v);
-    if (i <= 0) return points.at(i)[1];
-    const [[x, a], [y, b]] = points.slice(i - 1, i + 1);
-    return a + ((b - a) * Math.log(v / x)) / Math.log(y / x);
-  };
-  return [[speeds[0], at(speeds[0])], ...points.filter(([v]) => v > speeds[0] && v < speeds[1]), [speeds[1], at(speeds[1])]];
-}
 
-/** `set` takes a speed and a blur, `hover` the same or nothing. */
-export function pad({ set, hover }) {
+/**
+ * `now` gives what is to be drawn: the state, the look, and for each side its blur, its rate and the curve of how much
+ * would be enough. `set` takes a speed and a blur, `hover` the same or nothing, and `hold` gives a way back.
+ */
+export function pad({ now, set, hover, hold }) {
   const node = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'pad', role: 'img', 'aria-label': 'Speed across, blur up. The sliders set the same.' });
-  const at = (e) => {
+  const inside = (e) => {
     const box = node.getBoundingClientRect();
-    const [x, y] = [((e.clientX - box.left) * W) / box.width, ((e.clientY - box.top) * H) / box.height];
-    const blur = 2 * (1 - (y - top) / (H - top - bottom));
-    return [+within(speedAt(x), ...speeds).toPrecision(2), Math.round(20 * within(blur, 0, 2)) / 20];
+    return [((e.clientX - box.left) * W) / box.width, ((e.clientY - box.top) * H) / box.height];
   };
+  const at = (e) => {
+    const [x, y] = inside(e);
+    const blur = 2 * (1 - (y - top) / (H - top - bottom));
+    return [speedOf(speedScale.from(within((x - left) / (W - left - right), [0, 1]))), Math.round(20 * within(blur, [0, 2])) / 20];
+  };
+  // A finger may only want to scroll the panel. What it moves goes back then, unless it began on the mark.
+  let back;
+  let mark = [0, 0];
+  node.addEventListener('touchstart', (e) => {
+    const [x, y] = inside(e.changedTouches[0]);
+    if (Math.hypot(x - mark[0], y - mark[1]) < 24) e.preventDefault();
+  }, { passive: false }); // prettier-ignore
   node.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
     node.setPointerCapture(e.pointerId);
-    set(...at(e));
+    back = hold();
+    if (e.pointerType !== 'touch') set(...at(e));
   });
   node.addEventListener('pointermove', (e) => (node.hasPointerCapture(e.pointerId) ? set : hover)(...at(e)));
+  node.addEventListener('pointerup', (e) => back && set(...at(e)));
+  node.addEventListener('pointercancel', () => back?.());
+  for (const type of ['pointerup', 'pointercancel']) node.addEventListener(type, () => (back = null));
   node.addEventListener('pointerleave', () => hover());
 
-  /** `curves` has the points [step, blur] that are enough for each side by the model. */
-  function draw(state, hz, look, curves) {
-    const marks = [];
-    const text = (x, y, words, kind = '') => svg('text', { x, y, class: kind }, words);
-    // Where no eye can follow any more.
-    const turn = (state.angle * Math.PI) / 180;
-    const [w, h] = [look.size[0] / Math.abs(Math.cos(turn)), look.size[1] / Math.abs(Math.sin(turn))];
-    const limit = tooFast(state.kind, state.kind === 'spin' ? 2 * Math.PI * wheel * look.rim : Math.min(w, h));
-    if (limit < speeds[1]) {
-      const x = across(Math.max(limit, speeds[0]));
-      marks.push(svg('rect', { class: 'blind', x, y: top, width: W - right - x, height: H - top - bottom }));
-      marks.push(svg('text', { x: W - right - 3, y: H - bottom - 5, class: 'end' }, 'too fast to track'));
+  /** Orbiflow's rule goes by the window, and seldom changes. */
+  let known = '';
+  let rule;
+  function today(state, look) {
+    const key = [state.kind === 'spin', state.angle, look.k, look.unit, look.rim, look.size].join();
+    if (key !== known) {
+      const shutter = method('today');
+      rule = Array.from({ length: 41 }, (_, i) => speedScale.from(i / 40)).map((speed) => [speed, settle({ ...state, speed }, shutter, look).blur]);
+      known = key;
     }
-    for (const blur of [0, 1, 2]) {
-      marks.push(svg('line', { class: 'grid', x1: left, x2: W - right, y1: up(blur), y2: up(blur) }), text(left - 6, up(blur) + 4, blur, 'end'));
-    }
-    for (const v of [480, 960, 1920, 3840, 7680]) marks.push(text(across(v), H - 7, v.toLocaleString('en'), 'middle'));
-    marks.push(text(left, H - 7, 'px/s'), text(left, legend, 'frames of blur'));
-    const sample = (x, kind) => svg('path', { class: kind, d: `M${x},${legend - 4}h16` });
-    marks.push(sample(128, 'today'), text(148, legend, 'Orbiflow'), sample(206, 'least ' + state.side), text(226, legend, 'just enough'));
+    return path(rule, 'today');
+  }
+  /** Where a curve is on the map, as far as there is an answer. */
+  function enough({ curve, rate }) {
+    const points = curve.filter(([, , does]) => does).map(([step, blur]) => [step * rate, blur]);
+    const inside = points.filter(([speed]) => speed >= speeds[0] && speed <= speeds[1]);
+    if (!inside.length) return [];
+    // Slower than its first point a curve stays as it is there.
+    const before = points.findLast(([speed]) => speed < speeds[0]) ?? inside[0];
+    const after = points.find(([speed]) => speed > speeds[1]);
+    return [between(before, inside[0], speeds[0]), ...inside, ...(after ? [between(inside.at(-1), after, speeds[1])] : [])];
+  }
+  const between = ([x, a], [y, b], speed) => [speed, x === y ? a : a + ((b - a) * Math.log(speed / x)) / Math.log(y / x)];
 
-    const rule = Array.from({ length: 41 }, (_, i) => {
-      const speed = speeds[0] * (speeds[1] / speeds[0]) ** (i / 40);
-      return [speed, settle({ ...state, speed, a: preset('today') }, 'a', hz, look).blur];
-    });
-    marks.push(path(rule, 'today'));
-    const others = state.side === 'a' ? ['b', 'a'] : ['a', 'b']; // the one that the panel changes lies on top
-    for (const side of others) {
-      const rate = rateOf(state[side], hz);
-      if (curves[side].length) marks.push(path(clipped(curves[side].map(([step, blur]) => [step * rate, blur])), 'least ' + side));
+  function draw() {
+    const { state, look, sides } = now();
+    const marks = [];
+    // Where no eye keeps up any more.
+    const limit = limitOf(state, look);
+    if (limit < speeds[1]) {
+      const x = across(limit);
+      marks.push(svg('rect', { class: 'blind', x, y: top - 6, width: W - right - x, height: up(0) + 6 - top + 6 }));
+      marks.push(text(W - right - 4, up(0) - 6, 'hard to track', 'end'));
     }
-    const rate = rateOf(state[state.side], hz);
-    for (const [step, blur] of state.mine) marks.push(svg('circle', { class: 'tap', cx: across(within(step * rate, ...speeds)), cy: up(blur), r: 4 }));
-    for (const side of others) {
-      const { blur } = settle(state, side, hz, look, state.mine.length ? state.mine : curves[side]);
-      const [x, y] = [across(within(state.speed, ...speeds)) + (side === 'a' ? -3 : 3), up(blur)];
-      marks.push(svg('g', { class: 'side ' + side }, svg('circle', { cx: x, cy: y, r: 9 }), svg('text', { x, y: y + 4, class: 'middle' }, side.toUpperCase())));
+    for (const blur of [0, 1, 2]) marks.push(svg('line', { class: 'grid', x1: left, x2: W - right, y1: up(blur), y2: up(blur) }), text(left - 6, up(blur) + 4, blur, 'end'));
+    for (const v of [480, 960, 1920, 3840, 7680]) marks.push(text(across(v), H - 6, v.toLocaleString('en'), 'middle'));
+    marks.push(text(left - 6, H - 6, 'px/s'), text(2, 11, 'frames of blur'));
+    const sample = (x, kind) => svg('path', { class: kind, d: `M${x},7h16` });
+    marks.push(sample(120, 'today'), text(140, 11, 'Orbiflow'), today(state, look));
+    // The side that the panel changes lies on top.
+    const order = state.side === 'a' ? ['b', 'a'] : ['a', 'b'];
+    let upper;
+    for (const side of order) {
+      const line = sides[side].curve ? enough(sides[side]) : [];
+      if (line.length > 1) marks.push(path(line, (upper = 'least ' + side)));
+    }
+    if (upper) marks.push(sample(204, upper), text(224, 11, 'just enough'));
+    const x = across(state.speed);
+    const near = Math.abs(sides.a.blur - sides.b.blur) < 0.25 ? 9 : 0; // equal ones stand side by side
+    for (const side of order) {
+      const place = [x + (side === 'a' ? -near : near), up(sides[side].blur)];
+      if (side === state.side) mark = place;
+      marks.push(
+        svg('g', { class: 'side ' + side }, svg('circle', { cx: place[0], cy: place[1], r: 9 }), text(place[0], place[1] + 4, side.toUpperCase(), 'middle')),
+      );
     }
     node.replaceChildren(...marks);
   }

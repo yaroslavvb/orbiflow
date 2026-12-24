@@ -25,11 +25,13 @@ export function motion(count) {
   function rest() {
     for (const path of paths) Object.assign(path, { way: still, now: none, before: none });
   }
-  /** The view after a motion of the picture. */
-  const seen = (way) => fold(scene, tc, { ...pose, matrix: mul(pose.matrix, matrixOf(k, undo(way))) });
-  /** Let the picture go by a motion. */
+  /** The view after a motion of the picture, from where it is or was. */
+  const seen = (way, from = pose) => fold(scene, tc, { ...from, matrix: mul(from.matrix, matrixOf(k, undo(way))) });
+  /** Put the picture elsewhere. Nobody sees it go there. */
+  const shift = (way) => (pose = seen(way));
+  /** Let it go by a motion. */
   function go(way) {
-    pose = seen(way);
+    shift(way);
     for (const path of paths) path.way = after(k, way, path.way);
   }
   /** A picture for one side: how the pattern came since its last one, and before that. */
@@ -40,7 +42,7 @@ export function motion(count) {
     path.way = still;
     return { now: path.now, before: path.before };
   }
-  return { stand, rest, go, take, seen, pose: () => pose };
+  return { stand, rest, go, shift, take, seen, pose: () => pose };
 }
 
 /** How far from the hub the dot goes round, as a part of the way to the rim. */
@@ -49,6 +51,8 @@ export const wheel = 0.6;
 /** The generator of a steady motion for a second. The dot goes `speed` pixels, along the angle or round the middle. */
 export function steady({ kind, speed, angle }, { rim, unit }) {
   const turn = (angle * Math.PI) / 180;
-  if (kind === 'spin') return [((Math.cos(turn) < 0 ? 1 : -1) * speed) / (wheel * rim) / 2, 0, 0];
+  if (kind === 'spin') return [((isBack(angle) ? 1 : -1) * speed) / (wheel * rim) / 2, 0, 0];
   return [0, (speed / unit) * Math.cos(turn), (speed / unit) * Math.sin(turn)];
 }
+/** Whether a wheel goes the other way round, as at an angle of 180. */
+export const isBack = (angle) => Math.cos((angle * Math.PI) / 180) < -0.01;
