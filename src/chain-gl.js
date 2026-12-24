@@ -19,6 +19,7 @@ import {
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import { drawFirst, forgetTurns, nameOfTexts, turnsOf } from './first-draw.js';
+import { strandsShutter } from './plan-pane.js';
 import { programsAhead, programsAtOnce } from './programs-ahead.js';
 import {
   GROUND_VS, GROUND_FS, RIBBON_VS, RIBBON_FS, DOT_VS, DOT_FS, BAND_FIELD_VS, BAND_FIELD_DOT_VS, BAND_FIELD_FS, LINE_FIELD_FS,
@@ -909,7 +910,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (isCopy(name)) return !!told.kind;
     if (told.folds === 'first') return name === 'fold' + told.kind || (way === 'light' && told.names.has(name));
     if (isFolding(name)) return false;
-    if (isShutter(name)) return name === (told.kind === 'E' ? 'flowPlaneFast' : told.kind === 'H' ? (told.chart === 'disc' ? 'flowDiscFast' : 'flowChart') : '');
+    if (isShutter(name)) return name === strandsShutter(told.kind, told.chart);
     return way !== 'light' && told.names.has(name) && !(way === 'canvas' && told.alone);
   }
   /** Those of these first draws that the picture waits for. What the folding painter needs for its atlas, where it comes after the strands, goes to the card after them, and the others wait for the page to rest. */
