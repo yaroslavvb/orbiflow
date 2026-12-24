@@ -13,6 +13,7 @@ import { doCut } from '../src/model.js';
 import { createRailPass, createRails } from '../src/open-rims.js';
 import { makeOpen, openOf } from '../src/open-unfold.js';
 import { cornerSpots } from '../src/rim.js';
+import { openScene } from '../src/skin-open.js';
 import { wearsPrint, wornShape } from '../src/skin-sheet.js';
 
 const model = (sig) => makeModel(parseSignature(sig));
@@ -152,6 +153,18 @@ test('a handle, a mirror and a funnel beside a cross-cap leave the body by the n
 
 test('the figure that the scissors ask for comes, or there is none: it never fails, on what is all funnel or a triangle either', () => {
   for (const sig of ['22f', 'ff', 'f*', 'fx', '237', '642', '3ii', '33i', '*2x', 'ix']) { let made; assert.doesNotThrow(() => { made = createBodyFigure(model(sig)); }, sig); assert.equal(made, null, sig); }
+});
+
+test('the sheet of a strip lies close to its figure all over, the cone of 2∗∞ too: no edge of it cuts across, and gives the outline teeth', () => {
+  for (const key of ['e:ii', 'e:ix', 'e:i*', 'e:*ii', 'e:22i', 'e:2*i', 'e:*22i']) {
+    const { M: { xy, tri }, hyp: { W } } = openScene(key), at = (x, y) => { const q = [0, 0, 0]; W.pose(1, x, y, q, 0); return q; };
+    let off = 0;
+    for (let t = 0; t < tri.length; t++) {
+      const a = 2 * tri[t], b = 2 * tri[t % 3 === 2 ? t - 2 : t + 1], A = at(xy[a], xy[a + 1]), B = at(xy[b], xy[b + 1]), m = at((xy[a] + xy[b]) / 2, (xy[a + 1] + xy[b + 1]) / 2);
+      off = Math.max(off, Math.hypot(...m.map((v, k) => v - (A[k] + B[k]) / 2)));
+    }
+    assert.ok(off < 0.015, `${key}: an edge runs ${off.toFixed(4)} from the figure`);
+  }
 });
 
 test('a red line that pales does so evenly: only its near side is seen, and not here and there its far one through it', () => {
