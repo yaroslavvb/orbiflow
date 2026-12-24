@@ -7,7 +7,7 @@
 // What lies between such a side and the straight way from its one end to the other is taken off here, and put on where the tile is glued to it: the tile stays one tile
 // of the pattern. All of that is one question for each triangle: which of its copies in the pattern lie within the straight sides, and what part of them does.
 //
-//   straightened(plane, sheet, found, rest) -> the sheet again, or null where its sides are straight already or the ways between its corners would cross. In steps (in-steps.js)
+//   straightened(plane, sheet, found, rest) -> the sheet again, with `motion` too: side (3 f + k) of its border -> the side of `found` that it is a part of; or null where its sides are straight already or the ways between its corners would cross. In steps (in-steps.js)
 //        sheet    { closed, places, tri, from, about, root, ... } as open-sheet.js cuts it: about, side (3 f + k) of its border -> the side it is glued to, { a, b, f, k }
 //        found    its glued sides and its mirrors, { sides: [{ g }], border: [{ from, to, side, points }] }
 //
@@ -15,19 +15,26 @@
 //
 // Pure: no DOM, no GL.
 
-import { I3, apply, det, mul } from './hyp.js';
+import { apply, det } from './hyp.js';
 import { wayOf } from './open-glue.js';
 import { aloneOf, matesOf } from './open-mates.js';
 
 const mix = (a, b, t) => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
 /** So near to a corner, as a share of the edge, a side goes through the corner: it is moved there, and no sliver is left. */
 const SNAP = 0.16;
+/** An edge that is less than this share of the tile's own picture may be left glued to nothing: at the end of a horn the two sides of a seam have not always the same points. */
+const SEEN = 2e-3;
+/** No triangle is left less than this share of its size when a point of it is moved onto a side. */
+const FLAT = 0.02;
 /** So far off its straight way, as a share of the tile's reach, a side is let be. */
 const BENT = 0.008;
-/** So near a side, in lengths of the plane, a point is on it. */
-const ON = 1e-9;
-/** So near together, in lengths of the plane, two points are one that are the same on the figure: a sheet, and the motions told of it, are true to about a hundred-thousandth. */
-const SAME = 1e-4;
+/** So near a side, in lengths of the plane, a point is on it: a side that the figure has straight itself is so to about a ten-millionth, and an edge may be no longer than a few of these. */
+const ON = 3e-5;
+/**
+ * So near together, in lengths of the plane, two points are one that are the same on the figure: a sheet, and the motions told of it, are true to about a hundred-thousandth.
+ * Far out, and in a horn, to less: there it is a tenth of the edges they are on.
+ */
+const SAME = 1e-4, nearBy = (long) => Math.max(SAME, 0.1 * long);
 
 /** Why the last tile asked was left as it was: for a test to say. */
 export const last = { why: '' };
@@ -39,41 +46,41 @@ export function* straightened(plane, sheet, { sides, border }, rest) {
   if (border.some((b, k) => b.to !== border[(k + 1) % K].from)) return no('its border is not one round');
   // The outline of the new tile: for each glued side one straight way, for a mirror and an end the line that is there. (How far a place is off a way is a sum over the
   // place's numbers, and how far along it one such sum over another: so the way is met at a share of an edge that the edge's ends tell.)
-  const ways = [], picture = (p) => [p[0] / p[2], p[1] / p[2]];
+  const ways = [], core = [], picture = (p) => [p[0] / p[2], p[1] / p[2]];
   let reach = 0, bent = 0;
   for (let k = 0; k < K; k++) {
-    const b = border[k], runs = glued[k] ? [[b.from, b.to]] : b.points.slice(1).map((p, i) => [b.points[i], p]);
-    reach = Math.max(reach, plane.dist(P[border[0].from], P[b.from]));
-    for (const [u, v] of runs) {
+    // (from the first point to the last that its motion carries over, so that the side it is glued to is as long: a cut may begin or end with an edge of next to no length
+    // that is another side's)
+    const b = border[k], { points } = b, [a, z] = glued[k] ? [b.spare[0], points.length - 1 - b.spare[1]] : [points.length, points.length], way = (u, v, is) => {
       const line = plane.line(P[u], P[v]), T = plane.toOrigin(P[u]), to = apply(T, P[v]), l = Math.hypot(to[0], to[1]) || 1, x = to[0] / l, y = to[1] / l;
-      ways.push({ line, ahead: [0, 1, 2].map((q) => x * T[q] + y * T[3 + q]), deep: [T[6], T[7], T[8]], far: l / to[2], a: P[u], b: P[v], glued: glued[k], back: glued[k] ? plane.inv(sides[b.side].g) : null });
-    }
-    if (glued[k]) { const { line } = ways[ways.length - 1]; for (const p of b.points) bent = Math.max(bent, Math.abs(plane.off(P[p], line))); }
+      ways.push({ line, ahead: [0, 1, 2].map((q) => x * T[q] + y * T[3 + q]), deep: [T[6], T[7], T[8]], far: l / to[2], a: P[u], b: P[v], glued: is, side: is ? sides[b.side] : null, back: is ? plane.inv(sides[b.side].g) : null, turned: is && det(sides[b.side].g) < 0 });
+      if (is) for (const p of points.slice(a, z + 1)) bent = Math.max(bent, Math.abs(plane.off(P[p], line)));
+    };
+    reach = Math.max(reach, plane.dist(P[border[0].from], P[b.from]));
+    for (let i = 0; i + 1 < points.length; i++) if (i < a || i >= z) way(points[i], points[i + 1], false); else if (i === a) way(points[a], points[z], true);
+    core.push([a, z]);
   }
   if (!(bent > BENT * reach)) return no('straight');
   yield* rest();
 
-  // The points that are one on the closed figure, each with the motion that carries the first of them to it.
-  const one = Int32Array.from({ length: n }, (_, i) => i), by = new Array(n).fill(I3), beside = new Map(), kin = new Map(), runOf = new Map();
-  border.forEach((b, k) => { for (let i = 0; i + 1 < b.points.length; i++) runOf.set(b.points[i] * n + b.points[i + 1], k); if (glued[k]) for (const p of b.points) beside.set(p, []); });
+  // The points that are one on the closed figure: each with those beside it, and the motion that puts them where they are when it is moved. (One after another, and never
+  // two motions at once: far out in the plane the numbers of a motion are so large that a product of two is no longer true.)
+  const one = Int32Array.from({ length: n }, (_, i) => i), beside = new Map(), kin = new Map(), runOf = new Map(), backs = sides.map(({ g }) => plane.inv(g));
+  border.forEach((b, k) => { if (glued[k]) b.points.forEach((p, i) => { beside.set(p, []); if (i >= core[k][0] && i < core[k][1]) runOf.set(p * n + b.points[i + 1], k); }); });
   for (const [x, o] of sheet.about) {
     const f = Math.floor(x / 3), k = x % 3, a = tri[3 * f + k], b = tri[3 * f + (k + 1) % 3], r = runOf.get(a * n + b);
-    if (r === undefined || !glued[r]) continue;
-    const { g } = sides[border[r].side];
-    beside.get(a).push([o.a, g]); beside.get(b).push([o.b, g]);
+    if (r === undefined) continue;
+    const back = backs[border[r].side];
+    beside.get(a).push([o.a, back]); beside.get(b).push([o.b, back]);
   }
-  for (const p of beside.keys()) {
-    if (kin.has(one[p])) continue;
-    const all = [p], met = new Set(all);
-    // (a point beside p lies where the side's motion carries it to p: its places are those of p with that taken off)
-    for (const i of all) for (const [q, g] of beside.get(i) || []) if (!met.has(q)) { met.add(q); all.push(q); one[q] = p; by[q] = mul(plane.inv(g), by[i]); }
-    kin.set(p, all);
-  }
-  const held = new Set(border.flatMap((b, k) => (glued[k] ? [b.from, b.to] : b.points)).map((i) => one[i]));
+  /** Where all that are one with p lie when p lies at `place`: [[point, place]], p first. */
+  const together = (p, place) => { const all = [[p, place]], met = new Set([p]); for (const [i, at] of all) for (const [q, back] of beside.get(i) || []) if (!met.has(q)) { met.add(q); all.push([q, plane.unit(apply(back, at))]); } return all; };
+  for (const p of beside.keys()) if (!kin.has(one[p])) { const all = together(p, P[p]).map(([q]) => q); for (const q of all) one[q] = p; kin.set(p, all); }
+  const held = new Set(border.flatMap((b, k) => (glued[k] ? b.points.filter((_, i) => i <= core[k][0] || i >= core[k][1]) : b.points)).map((i) => one[i]));
   yield* rest();
 
   const straight = ways.filter((w) => w.glued), W = straight.length, outline = ways.map((w) => [picture(w.a), picture(w.b)]);
-  const off = (w, p) => { const v = plane.off(p, w.line); return Math.abs(v) < ON * p[2] ? 0 : v; }, along = ({ ahead, deep }, p) => (ahead[0] * p[0] + ahead[1] * p[1] + ahead[2] * p[2]) / (deep[0] * p[0] + deep[1] * p[1] + deep[2] * p[2]);
+  const off = (w, p) => { const v = plane.off(p, w.line); return Math.abs(v) < ON ? 0 : v; }, along = ({ ahead, deep }, p) => (ahead[0] * p[0] + ahead[1] * p[1] + ahead[2] * p[2]) / (deep[0] * p[0] + deep[1] * p[1] + deep[2] * p[2]);
   /** Within the outline, by how often it crosses the way out from there? (In a picture in which straight ways are straight.) */
   const within = ([x, y]) => { let is = false; for (const [[a, b], [c, d]] of outline) if ((b > y) !== (d > y) && x < a + ((y - b) / (d - b)) * (c - a)) is = !is; return is; };
   /** Where the edge p q crosses the way w, as a share of the edge; −1 where it does not. a, b: how far its ends are off the way. */
@@ -83,20 +90,23 @@ export function* straightened(plane, sheet, { sides, border }, rest) {
   for (const [[a, b], [c, d]] of outline) round += a * d - b * c;
   for (const w of straight) { const [a, b] = picture(w.a), [c, d] = picture(w.b), k = 0.01 * Math.sign(round), x = (a + c) / 2 - k * (d - b), y = (b + d) / 2 + k * (c - a), z = plane.kappa ? 1 / Math.sqrt(1 - x * x - y * y) : 1; w.out = -Math.sign(plane.off([x * z, y * z, z], w.line)); }
 
-  // Each triangle: as it lies, where it lies within the outline; or else the motions of its copies that reach into it. What lies beyond a side comes in again over the one
+  // Each triangle: as it lies, where it lies within the outline; or else the ways to its copies that reach into it. What lies beyond a side comes in again over the one
   // that this side is glued to, and near a corner from there over the next.
-  const offs = new Float64Array(n * W), loose = new Map(), told = [P[border[0].from], P[border[Math.floor(K / 3)].from], P[border[Math.floor((2 * K) / 3)].from]], same = (g, h) => told.every((p) => plane.dist(plane.unit(apply(g, p)), plane.unit(apply(h, p))) < 1e-3);
+  const offs = new Float64Array(n * W), loose = new Map();
   for (let i = 0; i < n; i++) { for (let k = 0; k < W; k++) offs[i * W + k] = off(straight[k], P[i]); if (!(i & 127)) yield* rest(); }
   const beyond = (w, p) => { const d = off(w, p) * w.out, l = along(w, p) / w.far; return d > 0 && d < 1.5 * bent && l > -0.3 && l < 1.3; };
+  /** Where a place lies in a copy that is got to over these ways. (One motion after another: see `together`) */
+  const overWays = (path, p) => path.reduce((q, w) => plane.unit(apply(w.back, q)), p);
   const copiesOf = (p) => {
-    const all = [[I3, p]];
+    const all = [{ path: [], at: p }], long = Math.max(plane.dist(p[0], p[1]), plane.dist(p[1], p[2]), plane.dist(p[2], p[0]));
     for (let i = 0; i < all.length && all.length < 32; i++) for (const w of straight) {
-      const [g, q] = all[i];
-      if (!q.some((v) => beyond(w, v))) continue;
-      const h = mul(w.back, g);
-      if (!all.some((c) => same(c[0], h))) all.push([h, p.map((v) => plane.unit(apply(h, v)))]);
+      const { path, at } = all[i];
+      if (!at.some((v) => beyond(w, v))) continue;
+      // (got to by two ways it is the same copy where it lies in the same place: two that are not are apart by a good part of its size)
+      const to = at.map((v) => plane.unit(apply(w.back, v)));
+      if (!all.some((c) => to.every((v, k) => plane.dist(v, c.at[k]) < 0.1 * long))) all.push({ path: [...path, w], at: to });
     }
-    return all.map(([g]) => g);
+    return all.map(({ path }) => path);
   };
   const cornersOf = (f) => [P[tri[3 * f]], P[tri[3 * f + 1]], P[tri[3 * f + 2]]];
   for (let f = 0; f < m; f++) {
@@ -114,9 +124,8 @@ export function* straightened(plane, sheet, { sides, border }, rest) {
   // Points that are nearly on a side are moved onto it, each along the edge that crosses the side nearest to it.
   const nearest = new Map(), moved = new Set();
   for (const [f, copies] of loose) {
-    const p = cornersOf(f);
-    for (const g of copies) {
-      const q = g === I3 ? p : p.map((v) => plane.unit(apply(g, v)));
+    for (const path of copies) {
+      const q = cornersOf(f).map((v) => overWays(path, v));
       for (const w of straight) {
         const d = q.map((v) => off(w, v));
         for (let k = 0; k < 3; k++) {
@@ -128,31 +137,31 @@ export function* straightened(plane, sheet, { sides, border }, rest) {
     }
     if (!(f & 15)) yield* rest();
   }
-  // (none past the line between two of its neighbours: that triangle would be turned over)
-  const fans = new Map([...nearest.keys()].flatMap((c) => (kin.get(c) || [c]).map((p) => [p, []]))), over = (p, to) => { const u = fans.get(p); for (let k = 0; k < u.length; k += 2) if (wayOf(plane, P[p], P[u[k]], P[u[k + 1]]) * wayOf(plane, to, P[u[k]], P[u[k + 1]]) < 0) return true; return false; };
+  // (none onto the line between two of its neighbours, or past it: that triangle would have no size left, or be turned over)
+  const fans = new Map([...nearest.keys()].flatMap((c) => (kin.get(c) || [c]).map((p) => [p, []]))), over = (p, to) => { const u = fans.get(p); for (let k = 0; k < u.length; k += 2) { const was = wayOf(plane, P[p], P[u[k]], P[u[k + 1]]), is = wayOf(plane, to, P[u[k]], P[u[k + 1]]); if (is * Math.sign(was) < FLAT * Math.abs(was)) return true; } return false; };
   for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) fans.get(tri[t + k])?.push(tri[t + (k + 1) % 3], tri[t + (k + 2) % 3]);
   for (const [c, { x, i, j }] of [...nearest].sort((a, b) => a[1].x - b[1].x)) {
     if (moved.has(one[j])) continue;
-    const place = plane.unit(apply(plane.inv(by[i]), plane.unit(mix(P[i], P[j], x))));
-    if ((kin.get(c) || [c]).some((p) => over(p, p === c ? place : plane.unit(apply(by[p], place))))) continue;
+    const all = together(i, plane.unit(mix(P[i], P[j], x)));
+    if (all.some(([p, to]) => over(p, to))) continue;
     const stand = [0, 1, 2].map((k) => X[3 * i + k] + x * (X[3 * j + k] - X[3 * i + k]));
-    for (const p of kin.get(c) || [i]) { P[p] = p === c ? place : plane.unit(apply(by[p], place)); for (let k = 0; k < 3; k++) X[3 * p + k] = stand[k]; }
+    for (const [p, to] of all) { P[p] = to; for (let k = 0; k < 3; k++) X[3 * p + k] = stand[k]; }
     moved.add(c);
   }
   yield* rest();
 
   // The new tile: what lies within it of every copy.
   const out = { closed: [], places: [], tri: [], from: [] }, points = new Map(), owner = [];
-  /** The new tile's number of a point: by what it is on the figure (`key`), and where it lies. */
-  const point = (key, place, stand, i) => {
-    const l = points.get(key), had = l?.find((j) => plane.dist(out.places[j], place) < SAME);
+  /** The new tile's number of a point: by what it is on the figure (`key`), and where it lies, to so much as `near`. */
+  const point = (key, place, stand, i, near) => {
+    const l = points.get(key), had = l?.find((j) => plane.dist(out.places[j], place) < near);
     if (had !== undefined) return had;
     const j = out.places.length;
     out.places.push(place); out.closed.push(stand[0], stand[1], stand[2]); out.from.push(i); owner.push(key);
     if (l) l.push(j); else points.set(key, [j]);
     return j;
   };
-  const standOf = (v) => v.stand ?? [X[3 * v.i], X[3 * v.i + 1], X[3 * v.i + 2]], number = (v) => (v.key ? point(v.key, v.place, v.stand, -1) : point(one[v.i], v.place, standOf(v), sheet.from[v.i]));
+  const standOf = (v) => v.stand ?? [X[3 * v.i], X[3 * v.i + 1], X[3 * v.i + 2]], number = (v, near) => (v.key ? point(v.key, v.place, v.stand, -1, near) : point(one[v.i], v.place, standOf(v), sheet.from[v.i], near));
   /** A point on an edge of a triangle, or of a part of one: named by the edge of the figure that it is on. */
   const between = (u, v, s) => {
     const ends = [...new Set([u, v].flatMap((p) => p.ends ?? [p.i]))];
@@ -189,21 +198,21 @@ export function* straightened(plane, sheet, { sides, border }, rest) {
   let root = -1, area = 0;
   for (let f = 0; f < m; f++) {
     if (!(f & 63)) yield* rest();
-    const p = cornersOf(f), copies = loose.get(f);
+    const p = cornersOf(f), copies = loose.get(f), near = nearBy(Math.min(plane.dist(p[0], p[1]), plane.dist(p[1], p[2]), plane.dist(p[2], p[0])));
     if (!copies) {
       if (f === sheet.root) root = out.tri.length / 3;
       area += size(p);
-      out.tri.push(...p.map((place, k) => number({ i: tri[3 * f + k], place })));
+      out.tri.push(...p.map((place, k) => number({ i: tri[3 * f + k], place }, near)));
       continue;
     }
-    for (const g of copies) for (const part of partsOf(p.map((v, k) => ({ i: tri[3 * f + k], place: g === I3 ? v : plane.unit(apply(g, v)) })))) {
+    for (const path of copies) for (const part of partsOf(p.map((v, k) => ({ i: tri[3 * f + k], place: overWays(path, v) })))) {
       const at = part.map((v) => picture(v.place));
       if (part.length < 3 || !within([at.reduce((s, q) => s + q[0], 0) / at.length, at.reduce((s, q) => s + q[1], 0) / at.length])) continue;
-      const list = part.map(number), few = list.filter((v, i) => v !== list[(i + 1) % list.length]);
+      const list = part.map((v) => number(v, near)), few = list.filter((v, i) => v !== list[(i + 1) % list.length]);
       if (few.length < 3) continue;
       area += size(part.map((v) => v.place));
-      if (g === I3 && f === sheet.root && root < 0) root = out.tri.length / 3;
-      add(few, det(g) < 0);
+      if (!path.length && f === sheet.root && root < 0) root = out.tri.length / 3;
+      add(few, path.filter((w) => w.turned).length % 2 === 1);
     }
   }
   // (all of it is there, and nothing twice: else the straight ways are the sides of no tile)
@@ -212,7 +221,16 @@ export function* straightened(plane, sheet, { sides, border }, rest) {
   yield* rest();
 
   // What is glued to what round it: a point of a side lies where the side's motion carries one that is the same on the figure.
-  const N = out.places.length, edges = aloneOf(out.tri, yield* matesOf(out.tri, N, rest)), at = new Map(edges.map((e) => [e.a * N + e.b, e])), about = new Map();
+  const N = out.places.length, edges = aloneOf(out.tri, yield* matesOf(out.tri, N, rest)), at = new Map(edges.map((e) => [e.a * N + e.b, e])), about = new Map(), motion = new Map(), wide = Math.max(...straight.map((w) => Math.hypot(...plane.flat(w.a))));
+  /** The point that lies where the motion of a side carries this one, and is the same on the figure. */
+  const mate = (w, i, near) => {
+    const r = plane.unit(apply(w.back, out.places[i]));
+    let best = -1;
+    for (const j of points.get(owner[i]) || []) { const d = plane.dist(out.places[j], r); if (d < near) { near = d; best = j; } }
+    return best;
+  };
+  // (nor may it be pinched: at the end of a horn there is next to nothing between its sides)
+  if (new Set(edges.map((e) => e.a)).size < edges.length) return no('it is pinched');
   let c0 = 0;
   for (const { a, b, f, k } of edges) {
     if (!(++c0 & 15)) yield* rest();
@@ -220,11 +238,13 @@ export function* straightened(plane, sheet, { sides, border }, rest) {
     let w = null, least = SAME;
     for (const o of straight) { const l = along(o, half), d = Math.max(Math.abs(plane.off(p, o.line)) / p[2], Math.abs(plane.off(q, o.line)) / q[2]); if (l > 0 && l < o.far && d < least) { least = d; w = o; } }
     if (!w) continue;
-    const mate = (i) => { const r = plane.unit(apply(w.back, out.places[i])); return (points.get(owner[i]) || []).find((j) => plane.dist(out.places[j], r) < SAME); }, c = mate(a), d = mate(b), y = c === undefined || d === undefined ? undefined : at.get(c * N + d) ?? at.get(d * N + c);
-    if (!y) return no('an edge of it is glued to nothing');
-    about.set(3 * f + k, { a: c, b: d, f: y.f, k: y.k });
+    motion.set(3 * f + k, w.side);
+    const near = nearBy(plane.dist(p, q)), c = mate(w, a, near), d = mate(w, b, near), y = c < 0 || d < 0 ? undefined : at.get(c * N + d) ?? at.get(d * N + c);
+    if (y) { about.set(3 * f + k, { a: c, b: d, f: y.f, k: y.k }); continue; }
+    const u = plane.flat(p), v = plane.flat(q);
+    if (!(Math.hypot(u[0] - v[0], u[1] - v[1]) < SEEN * wide)) return no('an edge of it is glued to nothing');
   }
   if (root < 0) { let best = Infinity; for (let t = 0; t < out.tri.length; t += 3) { const d = plane.dist(heart, out.places[out.tri[t]]); if (d < best) { best = d; root = t / 3; } } }
   last.why = '';
-  return { ...sheet, ...out, root, about, edges };
+  return { ...sheet, ...out, root, about, motion, edges };
 }

@@ -152,34 +152,51 @@ export const FITS = 0.06;
 const DOT = 2e-4;
 
 /**
- * A border part by part: its edges in order, `pairs[i]` = { e, o } as `across` takes them, or null where nothing is glued. Edges one after another that one
- * motion carries over are a run. -> [{ at: [numbers of the edges], g }], g null for a run of edges that are not glued; the first and the last are one run where they fit.
+ * A border part by part: its edges in order, `pairs[i]` = { e, o } as `across` takes them, o left out (or all of it) where nothing is glued. Edges one after another that
+ * one motion carries over are a run. -> [{ at: [numbers of the edges], g, spare }], g null for a run of edges that are not glued; the first and the last are one run where
+ * they fit. spare: [so many at its beginning, so many at its end] of its edges that have next to no length and are another side's, or glued to nothing.
  */
 export function* runsOf(plane, tri, P, pairs, round, rest) {
-  const N = pairs.length, long = (i) => plane.dist(P[pairs[i].e.a], P[pairs[i].e.b]), runs = [];
+  const N = pairs.length, glued = (i) => !!pairs[i]?.o, long = (i) => (pairs[i] ? plane.dist(P[pairs[i].e.a], P[pairs[i].e.b]) : Infinity), runs = [];
   const off = (g, i) => { const { e, o } = pairs[i]; return plane.dist(P[e.a], plane.unit(apply(g, P[o.a]))) + plane.dist(P[e.b], plane.unit(apply(g, P[o.b]))); };
-  const motion = (at) => { const step = Math.max(1, Math.floor(at.length / 5)); return across(plane, tri, P, P, at.filter((_, k) => !(k % step) || k === at.length - 1).map((i) => pairs[i]).filter(Boolean)); };
+  // (told by those of its edges that have a length: one of none at the end of a run may be the next one's)
+  const motion = (at) => { const some = at.filter((i) => glued(i) && long(i) >= DOT), step = Math.max(1, Math.floor(some.length / 5)); return some.length ? across(plane, tri, P, P, some.filter((_, k) => !(k % step) || k === some.length - 1).map((i) => pairs[i])) : null; };
   let run = null;
   // (the motion of a run, by all of it: told anew each time that it is a half longer, or where the next edge does not fit)
   const tell = () => { if (run?.g && run.told !== run.at.length) { run.g = motion(run.at) || run.g; run.told = run.at.length; } };
   for (let i = 0; i < N; i++) {
     if (!(i & 15)) yield* rest();
-    if (!pairs[i]) { if (run && !run.g && !run.unsure) run.at.push(i); else { tell(); runs.push(run = { at: [i], g: null }); } continue; }
     const l = long(i);
     // (an edge of no length says nothing: it goes with the one before it)
-    if (l < DOT) { if (run && (run.g || run.unsure)) run.at.push(i); else runs.push(run = { at: [i], g: null, unsure: true }); continue; }
+    if (l < DOT && run && (run.g || run.unsure)) { run.at.push(i); continue; }
+    if (!glued(i)) { if (run && !run.g && !run.unsure) run.at.push(i); else { tell(); runs.push(run = { at: [i], g: null }); } continue; }
+    if (l < DOT) { runs.push(run = { at: [i], g: null, unsure: true }); continue; }
     if (run && run.unsure) { run.at.push(i); run.g = motion([i]); run.unsure = !run.g; continue; }
     if (run?.g) {
       if (!(off(run.g, i) < FITS * l)) tell();
       if (off(run.g, i) < FITS * l) { run.at.push(i); if (run.at.length >= 1.5 * (run.told || 1)) tell(); continue; }
     }
-    const g = motion([i]);
-    runs.push(run = { at: [i], g, unsure: !g });
+    // (at the end of a horn two edges may be taken for one that are not as long: no motion does that)
+    const g = motion([i]), is = !!g && off(g, i) < FITS * l;
+    runs.push(run = { at: [i], g: is ? g : null, unsure: !g });
   }
   tell();
   if (round && runs.length > 1) {
-    const a = runs[0], b = runs[runs.length - 1], first = a.at.find((i) => pairs[i] && long(i) >= DOT);
+    const a = runs[0], b = runs[runs.length - 1], first = a.at.find((i) => glued(i) && long(i) >= DOT);
     if ((!a.g && !b.g && !a.unsure && !b.unsure) || (b.g && a.g && first !== undefined && off(b.g, first) < FITS * long(first)) || a.unsure) { a.at = [...b.at, ...a.at]; a.g = b.g && motion(a.at); a.unsure = false; runs.pop(); }
   }
-  return runs.map(({ at, g }) => ({ at, g }));
+  // (an edge of next to no length between two sides is whose motion carries it over: so the two sides of a seam have the same ends)
+  const strange = (g, i) => long(i) < DOT && !(glued(i) && off(g, i) < FITS * DOT);
+  runs.forEach((a, k) => {
+    const b = runs[(k + 1) % runs.length];
+    if (a === b || !a.g || !b.g || (!round && k === runs.length - 1)) return;
+    let c = 0;
+    while (c < a.at.length - 1 && strange(a.g, a.at[a.at.length - 1 - c]) && !strange(b.g, a.at[a.at.length - 1 - c])) c++;
+    if (c) b.at = [...a.at.splice(a.at.length - c), ...b.at];
+  });
+  return runs.map(({ at, g }) => {
+    let a = 0, b = 0;
+    if (g) { while (a < at.length - 1 && strange(g, at[a])) a++; while (b < at.length - 1 - a && strange(g, at[at.length - 1 - b])) b++; }
+    return { at, g, spare: [a, b] };
+  });
 }

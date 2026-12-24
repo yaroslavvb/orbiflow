@@ -283,6 +283,27 @@ function* sidesOfEye(plane, { X, standard, tri, piece, folded }, tall, rest) {
   return split((f) => high[f] > 0);
 }
 
+/**
+ * The front and the back, with the few triangles of the one that stand alone among those of the other counted to where they stand: where a figure's sheet is
+ * folded over, or a triangle is as thin as a line, the way that it runs round says nothing of its side.
+ */
+function* gathered(two, tri, mates, beside, rest) {
+  const m = tri.length / 3, up = Int32Array.from({ length: m }, (_, f) => f), find = (f) => { while (up[f] !== f) f = up[f] = up[up[f]]; return f; }, isFront = new Uint8Array(m), size = new Int32Array(m);
+  for (const f of two[0]) isFront[f] = 1;
+  for (let x = 0; x < 3 * m; x++) {
+    const f = Math.floor(x / 3), over = mates[x] < 0 ? beside.get(x) : null, g = mates[x] >= 0 ? Math.floor(mates[x] / 3) : over && !over.over ? over.f : -1;
+    if (g >= 0 && isFront[g] === isFront[f]) up[find(f)] = find(g);
+    if (!(x & 1023)) yield* rest();
+  }
+  for (let f = 0; f < m; f++) size[find(f)]++;
+  yield* rest();
+  const out = [[], []];
+  for (let f = 0; f < m; f++) out[(isFront[f] === 1) === (size[find(f)] >= FEW * m) ? 0 : 1].push(f);
+  return out;
+}
+/** A part of so small a share of all the triangles is none of the sheet's own. */
+const FEW = 0.004;
+
 /** Whether two layouts of the same points are the same but for a motion: told by points that lie not far out in either. */
 function alike(plane, P, S) {
   const near = P.map((_, i) => i).filter((i) => P[i][2] < 60 && S[i][2] < 60), step = Math.max(1, Math.floor(near.length / 40)), some = near.filter((_, k) => !(k % step));
@@ -321,11 +342,11 @@ function* petals(plane, figure, rest) {
     if (!two) return no('no front and back');
     mates = yield* matesOf(tri, n0, rest); cuts = aloneOf(tri, mates); glued = yield* gluedOf(X, cuts, near, pinch, null, figure.known, rest);
   }
-  const [front, back] = two, isFront = new Uint8Array(tri.length / 3);
-  for (const f of front) isFront[f] = 1;
   // what lies beside each triangle where the sheet is cut
   const beside = new Map();
   for (const [e, o] of glued) beside.set(3 * e.f + e.k, o);
+  const [front, back] = yield* gathered(two, tri, mates, beside, rest), isFront = new Uint8Array(tri.length / 3);
+  for (const f of front) isFront[f] = 1;
   const sheet = { mates, beside, sides: cuts.map((e) => 3 * e.f + e.k) };
   // the middle of the back: where the axis of the eye comes out of it
   let floor = back[0], most = -Infinity;
@@ -477,6 +498,14 @@ export function middleOfPlaces(plane, places) {
 }
 
 /** The glued sides and the mirrors of the open sheet: each stretch of its border, and the motion over it. */
+/** The parts of a border whose motions are known: as `runsOf` tells them. */
+function runsBy(motion, loop) {
+  const runs = [], by = loop.map((e) => motion.get(3 * e.f + e.k) ?? null);
+  by.forEach((side, i) => { const run = runs[runs.length - 1]; if (run && run.side === side) run.at.push(i); else runs.push({ at: [i], side, g: side?.g ?? null }); });
+  if (runs.length > 1 && runs[0].side === runs[runs.length - 1].side) runs[0].at = [...runs.pop().at, ...runs[0].at];
+  return runs;
+}
+
 function* sidesOf(plane, sheet, { near, rails, pinch, known }, rest) {
   const { closed, places, tri } = sheet, edges = sheet.edges ?? aloneOf(tri, yield* matesOf(tri, places.length, rest)), found = sheet.about ? null : yield* gluedOf(closed, edges, near, pinch, null, known, rest), about = new Map(edges.map((e) => [e, sheet.about ? sheet.about.get(3 * e.f + e.k) : found.get(e)]).filter(([, o]) => o)), next = new Map(edges.map((e) => [e.a, e]));
   yield* rest();
@@ -492,10 +521,10 @@ function* sidesOf(plane, sheet, { near, rails, pinch, known }, rest) {
     const loop = [];
     for (let e = first; e && !done.has(e); e = next.get(e.b)) { done.add(e); loop.push(e); }
     rounds.push(loop);
-    for (const { at, g } of yield* runsOf(plane, tri, places, loop.map((e) => (about.has(e) ? { e, o: about.get(e) } : null)), loop[loop.length - 1].b === first.a, rest)) {
+    for (const { at, g, spare } of sheet.motion ? runsBy(sheet.motion, loop) : yield* runsOf(plane, tri, places, loop.map((e) => ({ e, o: about.get(e) })), loop[loop.length - 1].b === first.a, rest)) {
       yield* rest();
       const own = at.map((i) => loop[i]);
-      if (g) { border.push({ from: own[0].a, to: own[own.length - 1].b, side: note(sides, g, own), mirror: -1, edges: own }); continue; }
+      if (g) { border.push({ from: own[0].a, to: own[own.length - 1].b, side: note(sides, g, own), mirror: -1, spare, edges: own }); continue; }
       // what is glued to nothing: along a mirror's rim, line by line, or an end
       const isRim = (e) => rails.some((r) => fromLine([closed[3 * e.a], closed[3 * e.a + 1], closed[3 * e.a + 2]], r) + fromLine([closed[3 * e.b], closed[3 * e.b + 1], closed[3 * e.b + 2]], r) < 3e-3 * (near / NEAR));
       let line = null;
@@ -511,7 +540,7 @@ function* sidesOf(plane, sheet, { near, rails, pinch, known }, rest) {
   const across = (r) => (plane.kappa < 0 ? r.edges.map((e) => places[e.b]).reduce((m, p) => (Math.abs(plane.dot(places[r.from], p)) < Math.abs(plane.dot(places[r.from], m)) ? p : m)) : places[r.to]);
   for (const r of border) if (r.rim) { const a = places[r.from], b = across(r); if (plane.dist(a, b) > 1e-6) r.mirror = note(mirrors, onto(plane, a, b, a, b, -1), r.edges); }
   // (the border as one round of its points, where it is one)
-  return { sides, mirrors, border: border.map(({ from, to, side, mirror, edges: own }) => ({ from, to, side, mirror, length: sum(own), points: [own[0].a, ...own.map((e) => e.b)] })), over, along, round: rounds.length === 1 && rounds[0][rounds[0].length - 1].b === rounds[0][0].a ? rounds[0].map((e) => e.a) : null };
+  return { sides, mirrors, border: border.map(({ from, to, side, mirror, spare = [0, 0], edges: own }) => ({ from, to, side, mirror, spare, length: sum(own), points: [own[0].a, ...own.map((e) => e.b)] })), over, along, round: rounds.length === 1 && rounds[0][rounds[0].length - 1].b === rounds[0][0].a ? rounds[0].map((e) => e.a) : null };
 }
 
 export function* openSheet({ plane, pos, places, standard = places, tri, fade = null, rails = [], pinch = [], piece = null, folded = false }, rest = createRest()) {
@@ -546,4 +575,4 @@ export function* openSheet({ plane, pos, places, standard = places, tri, fade = 
   return { n, closed: Float64Array.from(sheet.closed), places: sheet.places, tri: sheet.tri, fade: fade && Float32Array.from(from, (i) => (i < 0 ? 0 : fade[i])), from, root: sheet.root, middle, petals: sheet.petals, runs: sheet.runs, about: sheet.about, ...found };
 }
 
-export const inner = { leafOf, borderOf, gluedOf, roundOf, runsOf, sidesOfEye, cleaned, stitched, evened, halved, NEAR };
+export const inner = { leafOf, borderOf, gluedOf, gathered, matesOf, roundOf, runsOf, sidesOfEye, cleaned, stitched, evened, halved, NEAR };

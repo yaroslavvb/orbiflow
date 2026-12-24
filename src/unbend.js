@@ -23,6 +23,8 @@ import { matesOf } from './open-mates.js';
 const TAU = 2 * Math.PI;
 /** No triangle turns farther than this, radians, between two places of the way that are solved for: a cubic through four of them is then right to a third of a pixel. So many there are at least, and at most. */
 const STRIDE = 0.27, FEWEST = 9, MOST = 21;
+/** Over a side where the sheet bends by more than a quarter turn, the way is as long as over so many others. */
+const ASKEW = 120;
 /** A part of the sheet of so few points is ordered as it comes. */
 const LEAF = 12;
 /** So many products of numbers are done between two looks at the clock. */
@@ -198,36 +200,61 @@ function wayBetween(made, n) {
   };
 }
 
-export function* unbendOf({ closed, open, tri, root = 0 }, rest) {
-  const n = closed.length / 3, m = tri.length / 3;
-  // from closed to open: each triangle's turn, as a matrix and as a vector
-  const W = new Float64Array(3 * m), { R, thin } = yield* turnsOf(closed, open, tri, rest);
-  // the turns, counted out from the root over the sheet
-  const mates = yield* matesOf(tri, n, rest), queue = new Int32Array(m), seen = new Uint8Array(m), v = [0, 0, 0], r = [0, 0, 0];
-  let most = 0, jump = 0, tail = 0;
-  for (let first = root, h = 0; tail < m; first = seen.indexOf(0)) {
-    if (first < 0) break;
-    seen[first] = 1; queue[tail++] = first;
-    if (!thin[first]) { turnVector(R, 9 * first, [0, 0, 0], v); W.set(v, 3 * first); }
-    for (; h < tail; h++) {
-      const f = queue[h];
-      if (!(h & 127)) yield* rest();
+/**
+ * Each triangle's turn as an axis times its angle, three numbers each, counted out from the root over the sheet; the largest of them, and the largest difference between two neighbours'.
+ * A turn is told but for full ones, and taken to be the one nearest to that of the neighbour before it. So the way to a triangle is the shortest there is, but goes round a
+ * place where the sheet stands askew: got through one small triangle that is turned over, all that lies beyond it would turn the other way round.
+ * (Round the end of a line along which a cross-cap passes through itself the turns do not close up, whichever way they are told: there a line stays where neighbours differ by a full
+ * one, and the shortest ways leave it where it is short, from that end away from the root)
+ */
+function* countedOut({ R, thin }, tri, n, root, rest) {
+  const m = tri.length / 3, W = new Float64Array(3 * m), mates = yield* matesOf(tri, n, rest), seen = new Uint8Array(m), v = [0, 0, 0], r = [0, 0, 0];
+  // (the sides yet to go over, in rows by how far it is to beyond them: the rows are used again and again)
+  const first = new Int32Array(ASKEW + 1).fill(-1), last = new Int32Array(ASKEW + 1).fill(-1), next = new Int32Array(3 * m).fill(-1);
+  let most = 0, jump = 0, far = 0, wait = 0, done = 0;
+  const reach = (f) => {
+    seen[f] = 1;
+    most = Math.max(most, Math.hypot(W[3 * f], W[3 * f + 1], W[3 * f + 2]));
+    for (let x = 3 * f; x < 3 * f + 3; x++) {
+      if (mates[x] < 0) continue;
+      const g = Math.floor(mates[x] / 3);
+      if (seen[g]) continue;
+      // (the sum of the products of two turns' numbers is one and twice the cosine of the turn between the two)
+      let same = 1;
+      if (!thin[g]) { same = 0; for (let i = 0; i < 9; i++) same += R[9 * f + i] * R[9 * g + i]; }
+      const row = (far + (same > 2.4 ? 1 : same > 1 ? 8 : ASKEW)) % (ASKEW + 1);
+      if (last[row] < 0) first[row] = x; else next[last[row]] = x;
+      last[row] = x; wait++;
+    }
+  };
+  for (let begin = root; begin >= 0; begin = seen.indexOf(0)) {
+    if (!thin[begin]) { turnVector(R, 9 * begin, [0, 0, 0], v); W.set(v, 3 * begin); }
+    reach(begin);
+    while (wait) {
+      const row = far % (ASKEW + 1), x = first[row];
+      if (x < 0) { far++; continue; }
+      first[row] = next[x]; if (first[row] < 0) last[row] = -1;
+      wait--;
+      const f = Math.floor(x / 3), g = Math.floor(mates[x] / 3);
+      if (seen[g]) continue;
+      if (!(done++ & 127)) yield* rest();
       r[0] = W[3 * f]; r[1] = W[3 * f + 1]; r[2] = W[3 * f + 2];
-      most = Math.max(most, Math.hypot(r[0], r[1], r[2]));
-      for (let k = 0; k < 3; k++) {
-        const x = mates[3 * f + k], g = x < 0 ? -1 : Math.floor(x / 3);
-        if (g < 0 || seen[g]) continue;
-        seen[g] = 1; queue[tail++] = g;
-        if (thin[g]) { W.set(r, 3 * g); continue; }
-        turnVector(R, 9 * g, r, v);
-        W.set(v, 3 * g);
-      }
+      // (one that is as good as a line turns as the one before it, and what comes after it is told by that)
+      if (thin[g]) { W.set(r, 3 * g); for (let i = 0; i < 9; i++) R[9 * g + i] = R[9 * f + i]; } else { turnVector(R, 9 * g, r, v); W.set(v, 3 * g); }
+      reach(g);
     }
   }
   for (let f = 0; f < m; f++) {
     for (let k = 0; k < 3; k++) { const x = mates[3 * f + k], g = x < 0 ? -1 : Math.floor(x / 3); if (g > f && !thin[f] && !thin[g]) jump = Math.max(jump, Math.hypot(W[3 * f] - W[3 * g], W[3 * f + 1] - W[3 * g + 1], W[3 * f + 2] - W[3 * g + 2])); }
     if (!(f & 511)) yield* rest();
   }
+  return { W, most, jump };
+}
+
+export function* unbendOf({ closed, open, tri, root = 0 }, rest) {
+  const n = closed.length / 3, m = tri.length / 3;
+  // from closed to open: each triangle's turn, as a matrix and as a vector
+  const turns = yield* turnsOf(closed, open, tri, rest), { W, most, jump } = yield* countedOut(turns, tri, n, root, rest), { thin } = turns;
 
   // Each triangle's axis, and its turn from one place of the way to the next (its cosine and sine); the turn itself is made up out of those, place by place.
   const keys = Math.max(FEWEST, Math.min(MOST, 1 + Math.ceil(most / STRIDE))), axis = new Float64Array(3 * m), step = new Float64Array(2 * m), now = new Float64Array(2 * m);
