@@ -304,7 +304,7 @@ export function createPrintPass(gl, program, unit) {
   }
   // wear, px, near: the rule that the print is, where it is one (skin-shaders.js); the pixels of this picture to a CSS
   // pixel; and how much nearer than at home the eye is, for the most that a line may be wide. behind: how a painted figure's sides are seen (uBehind), where not as it stands
-  return function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null } = {}) {
+  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null } = {}) {
     const { shape, t, tile } = frame, copy = tile > 0;
     const f = printFrame(frame, w, h, openW);
     gl.useProgram(p); common(program);
@@ -393,5 +393,8 @@ export function createPrintPass(gl, program, unit) {
       // (a copy on its way shows the ink of the place it will land on)
       if (placement) lay(shape.flat, placement, own ?? copies.at(i, 1), i/copies.count, () => landing(shape, wear.rule, i));
     }
-  };
+  }
+  /** The first draw with this program (gl3.js, "what the stage is made of, and when"): three corners in one place. */
+  draw.first = (wear) => { gl.useProgram(p); wear.look(u); gl.bindVertexArray(sheet); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  return draw;
 }

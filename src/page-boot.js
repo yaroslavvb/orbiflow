@@ -4,6 +4,7 @@
 //   restOutOfSight(…)          the meters rest while the page is hidden
 //   drawWhenBackInSight(…)     both pictures are drawn anew as it is seen again
 
+import { framesWait } from './ahead.js';
 import { loop, request } from './loop.js';
 import { makeModel, parseSignature, decode } from './model.js';
 import { shaderCompile } from './shader-compile.js';
@@ -52,7 +53,8 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
   /**
    * The Surface is made ready while nothing moves under a hand: a little of it right after a picture (loop.js, afterPicture), one
    * whole picture between two of them, and none while anything else is being compiled. It was all made in one turn until Wed 23 Dec
-   * 2026, and most openings lost pictures to it (gl3.js, "what the stage is made of, and when").
+   * 2026, and most openings lost pictures to it (gl3.js, "what the stage is made of, and when"). The first draws with it can hold the
+   * card for longer than a picture's time, and wait until none is due.
    */
   function warmStageLater() {
     // (the pause between two strokes of a scroll is no rest)
@@ -60,8 +62,11 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
     const quiet = () => page.view.m && handRests() && !parts.play.getPlay() && !shaderCompile.getState().active;
     const soon = (ms) => setTimeout(() => loop.afterPicture('stage3.warm', step, 2), ms);
     const step = () => {
+      const torus = page.view.m?.st?.key === 'o';
       if (!quiet()) soon(200);
-      else if (stage.warm(page.view.m.st?.key === 'o')) soon(24);
+      else if (stage.warm(torus)) soon(24);
+      else if (framesWait()) soon(350);
+      else if (stage.firstDraw(torus)) soon(24);
     };
     soon(650);
   }

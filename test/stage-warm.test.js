@@ -20,16 +20,17 @@ const COMPLETION = 0x91B1;
 /**
  * A context whose programs are linked once they have been asked three times whether they are, and whose card's process is
  * `card.behind` looks from the last fence. `waits`: whatever else was asked while one was not, or while that process was behind;
- * `early`: the programs that were finished before they were linked; `beside`: how many were begun when each mesh was handed over.
+ * `early`: the programs that were finished before they were linked; `beside`: how many were begun when each mesh was handed over;
+ * `ways`: each draw onto the canvas, by its program, the slots of its corners, and whether it is laid over what is there.
  */
 function makeGl(canvas, { parallel = true } = {}) {
-  const names = new Map(), given = new Set(), log = [], waits = [], early = [], begun = [], beside = [], asked = new Map(), card = { behind: 0 };
+  const names = new Map(), given = new Set(), log = [], waits = [], early = [], begun = [], beside = [], ways = [], asked = new Map(), card = { behind: 0 };
   const linked = (p) => !parallel || asked.get(p) >= 3, busy = () => begun.some((p) => !linked(p));
-  let using = null, onto = null;
+  let using = null, onto = null, corners = null, laid = false;
   const ask = (what) => { log.push(what); if (busy() || card.behind) waits.push(what); };
-  const draw = () => { if (!onto) log.push('drawn by ' + using.id); };
+  const draw = () => { if (!onto) { log.push('drawn by ' + using.id); ways.push(`${using.id}: ${[...corners?.slots ?? []].sort()}${laid ? ', laid over' : ''}`); } };
   const own = {
-    canvas, log, waits, early, begun, beside, ask, card,
+    canvas, log, waits, early, begun, beside, ways, ask, card,
     isContextLost: () => false,
     createShader: (type) => ({ type }), shaderSource: (s, src) => { s.src = src; }, attachShader: (p, s) => { (p.shaders ??= []).push(s); },
     createProgram: () => ({ id: begun.length + 1 }),
@@ -52,6 +53,9 @@ function makeGl(canvas, { parallel = true } = {}) {
     bufferData: () => { beside.push(begun.length); },
     useProgram: (p) => { using = p; },
     bindFramebuffer: (_, f) => { onto = f; },
+    bindVertexArray: (v) => { corners = v; },
+    enableVertexAttribArray: (i) => { (corners.slots ??= new Set()).add(i); }, disableVertexAttribArray: (i) => { corners.slots.delete(i); },
+    enable: (what) => { if (what === gl.BLEND) laid = true; }, disable: (what) => { if (what === gl.BLEND) laid = false; },
     drawElements: draw, drawArrays: draw, drawArraysInstanced: draw,
   };
   for (const make of ['VertexArray', 'Buffer', 'Texture', 'Framebuffer', 'Renderbuffer']) own['create' + make] = () => ({ make });
@@ -105,12 +109,37 @@ test('the stage is made a little at a time, and the card is asked nothing while 
 
 test('where the browser cannot say whether a program is linked, none is asked for before a figure is to be seen', async (t) => {
   const { stage, gl } = openStage(t, { parallel: false });
-  let turns = 0; while (stage.warm(true) && turns < 200) turns++;
+  let turns = 0; while ((stage.warm(true) || stage.firstDraw(true)) && turns < 200) turns++;
   assert.equal(gl.begun.length, 9);
-  assert.ok(!gl.log.includes('finished'));
+  assert.ok(!gl.log.includes('finished') && !gl.ways.length, 'nor drawn with');
   stage.setPose(modelPose('torus')); stage.render(900);
   await settled();
   assert.equal(gl.log.filter((x) => x === 'finished').length, 7);
+});
+
+test('where no picture is due each program has its first draw ahead, one in a turn, and a figure finds all of it built', (t) => {
+  const figures = {
+    'the print of its own shape': [posedAs('sheet', [0, 0, 0], 1), (stage) => stage.setTorusUnfold({ shape: sheet, t: 0.5, tile: 0, zoom: 1 })],
+    'the same, worn as a rule': [posedAs('sheet', [0, 0, 0], 1), (stage) => { stage.setTorusUnfold({ shape: sheet, t: 0.5, tile: 0, zoom: 1 }); stage.setSkin(skinPrint(makeModel(parseSignature('o')), 'quotient')); }],
+    'a torus': [modelPose('torus'), () => {}],
+    'a torus that wears a rule': [modelPose('torus'), (stage) => stage.setSkin(skinPrint(makeModel(parseSignature('o')), 'quotient'))],
+  };
+  for (const [what, [pose, dress]] of Object.entries(figures)) {
+    const { stage, gl } = openStage(t);
+    let turns = 0;
+    for (let at = 0, more = true; more && turns < 200; turns++, at = gl.ways.length) {
+      more = stage.warm(true) || stage.firstDraw(true);
+      assert.ok(gl.ways.length - at <= 1, `${what}: one in turn ${turns}`);
+    }
+    assert.ok(turns < 200, 'and it comes to an end');
+    const ahead = new Set(gl.ways), n = gl.ways.length;
+    assert.ok(n >= 6 && ahead.size === n, `each way once: ${gl.ways.join(' | ')}`);
+    assert.deepEqual([gl.waits, gl.early], [[], []]);
+    stage.setPose(pose); dress(stage); stage.render(900);
+    const seen = gl.ways.slice(n);
+    assert.ok(seen.length > 0, `${what} is drawn`);
+    assert.deepEqual(seen.filter((way) => !ahead.has(way)), [], what);
+  }
 });
 
 // ---- the first picture of a figure

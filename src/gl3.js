@@ -16,6 +16,7 @@
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //   S.warm(torus)             a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more
 //   S.awaiting()              the figure to be drawn waits for its programs, and the canvas shows what it showed
+//   S.firstDraw(torus)        once all of it is there: the first draw with one of its programs, with nothing to see; true while there may be more
 //
 // A ball is one unit sphere mesh, moved and scaled; where an end stands on it the fragments are dropped (a clean
 // round hole at every size), and the end's own surface (a spike, a neck: surfaces of revolution about the end's axis)
@@ -209,7 +210,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
   S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
-  const blind = () => { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; S.warm = () => false; return S; };
+  const blind = () => { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; S.warm = S.firstDraw = () => false; return S; };
   if (!gl) return blind();
   const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
@@ -286,17 +287,40 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     () => {
       pvao = gl.createVertexArray(); pvb = gl.createBuffer(); prevPvb = gl.createBuffer(); pib = gl.createBuffer();
       gl.bindVertexArray(pvao); gl.bindBuffer(gl.ARRAY_BUFFER, pvb);
+      gl.bufferData(gl.ARRAY_BUFFER, 3 * STRIDE, gl.DYNAMIC_DRAW);   // (three corners of nothing, for the first draws: firsts, below)
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE, 0);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE, 12);
       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, STRIDE, 24);
       gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, STRIDE, 40);
       gl.bindBuffer(gl.ARRAY_BUFFER, prevPvb);
       gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 12, 0);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, pib); gl.bindVertexArray(null);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, pib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, 12, gl.DYNAMIC_DRAW); gl.bindVertexArray(null);
       prevPverts = new Float32Array(3 * 4096);
     },
   ];
-  const step = (list) => list.length > 0 && (list.shift()(), true);
+  // And while no picture is due (S.firstDraw), the first draw with each program. One that is linked cannot draw yet: the driver
+  // builds what it draws with at its first draw, once for each layout of the corners and each way it is laid over what is there, on
+  // the thread that puts the pictures of every page on the screen: 150 ms for the print's, on a card that never saw it, in the first
+  // press of the Surface's tab. Nothing is seen of them. They let nothing through (NEVER); and the figure is painted first, as it
+  // stands, for a canvas in sight is empty again once its picture is on the screen.
+  const first = (draw) => () => {
+    // (none is made where the browser cannot say when a program is linked, for then none is taken before a figure is to be seen; nor
+    //  where the figure does not stand as it was drawn last)
+    if (!ball || (S.pose && !settled())) return;
+    paint(cam);
+    gl.depthFunc(gl.NEVER); draw(); gl.depthFunc(gl.LESS);
+    gl.disable(gl.BLEND); gl.bindVertexArray(null);
+  };
+  const firstWith = ({ p }, vao) => { gl.useProgram(p); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, 0); };
+  const firsts = [                               // (those of a torus last: it takes them from the end)
+    first(() => printPass?.first(wearing(false).wear)),
+    first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); }),   // (the lines on a print)
+    first(() => firstWith(ball, ballMesh.vao)),
+    first(() => firstWith(bead, beadMesh.vao)),
+    first(() => firstWith(patch, pvao)),
+    first(() => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
+  ];
+  const step = (list, fromEnd = false) => list.length > 0 && ((fromEnd ? list.pop() : list.shift())(), true);
   /** All of it is there, but for the programs, which are asked for. false where they cannot be made. */
   const ensureGl = () => {
     while (step(asks) || step(meshes));
@@ -1544,14 +1568,18 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // are linked beside the rest. (torus: it is one, and may wear a rule. The canvas keeps the size it has: the one it stands at
   // while the Pattern alone is up is another than the figure's. A fence that has not been passed in five seconds is given up.)
   const fences = createGpuFenceTracker(gl, { staleMs: 5000 });
-  S.warm = (torus = false) => {
+  const inTurn = (work) => {
     if (glFailed) return false;
     if (fences.look() < fences.stats().fenceSeq) return true;
-    const progs = torus ? [skinProg, plainProgs, printProg] : [printProg, plainProgs];
-    const more = step(asks) || progs.some((p) => p.begin()) || step(meshes) || progs.some((p) => p.linking()) || progs.some((p) => p.finish());
+    const more = work();
     if (more) fences.push();
     return more;
   };
+  S.warm = (torus = false) => inTurn(() => {
+    const progs = torus ? [skinProg, plainProgs, printProg] : [printProg, plainProgs];
+    return step(asks) || progs.some((p) => p.begin()) || step(meshes) || progs.some((p) => p.linking()) || progs.some((p) => p.finish());
+  });
+  S.firstDraw = (torus = false) => inTurn(() => step(firsts, torus));
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeDirty = true; rectDirty = true; request(); }).observe(canvas);
   return S;
 }
