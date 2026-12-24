@@ -6,10 +6,13 @@ import assert from 'node:assert/strict';
 import { apply, dist, inv, mul, toOrigin, triArea } from '../src/hyp.js';
 import { decode, doCut, makeModel, setLen, setTw } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
+import { cutBody } from '../src/body-cut.js';
 import { bodyAfter, bodyFor, createTiles, inHexagons, placesOf } from '../src/body-map.js';
 import { closedBody } from '../src/body-mesh.js';
+import { dressed } from '../src/body-print.js';
 import { doubleDomain } from '../src/double-domain.js';
 import { createDoubleMesh } from '../src/double-mesh.js';
+import { skinPrint } from '../src/skin-print.js';
 import { createTripleMesh, tripleDomain } from '../src/triple-domain.js';
 
 const SYSTOLE = '3.93594624883_0.375';
@@ -82,6 +85,16 @@ test('once he lets the sliders go the body may be told anew as they stand: nothi
   let worst = 0, many = 0;
   for (let i = 0; i < A.n; i += 5) { const o = had.get(spot(A.X, i)); if (o === undefined) continue; many++; worst = Math.max(worst, held.apart(apply(was.home, p3(was.places, o)), apply(now.home, p3(now.places, i)))); }
   assert.ok(many > 1000 && worst < 1e-6, `${many} points, moved by ${worst}`);
+});
+
+test('once the sliders are back the print is where it was, however far from its root they have carried the picture', () => {
+  // (each goes to its ends and back, all three of them three times over, with nothing dragged between: so the page does not settle on a nearer root)
+  const m = decode('k=oo&p=Abc.acB&c=2_0_1_o0/2_-0.11_2_o1/4.78619_0_3'), C = cutBody(bodyFor(m), m), cuts = Object.keys(m.st.cuts), was = cuts.map((c) => ({ ...m.st.cuts[c] }));
+  const slide = (len, tw) => cuts.forEach((c, k) => { setLen(m, c, len ?? was[k].len); setTw(m, c, tw ?? was[k].tw); }), begins = () => dressed(C, m, skinPrint(m, 'quotient')).parts.map(({ start }) => [...start.M, ...start.at, ...start.R]), first = begins();
+  for (const [len, tw] of [[0.6, 0.5], [7, 0.5], [7, -0.5]]) { slide(len, tw); slide(); }
+  const now = begins(), off = Math.max(...now.flatMap((row, k) => row.map((x, i) => Math.abs(x - first[k][i]))));
+  assert.ok(m.st.view[8] > 5000, `the root is ${Math.acosh(m.st.view[8])} from the middle of the picture`);
+  assert.ok(now.length === first.length && off < 1e-10, `where the print begins in a hexagon has moved by ${off}`);
 });
 
 /** Two places of a model's pattern, both in its home frame: how far they are from being one place of the surface. */

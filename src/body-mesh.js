@@ -68,7 +68,8 @@ const SPAN = 4194304, pairOf = (a, b) => (a < b ? a * SPAN + b : b * SPAN + a);
  * The mesh under the knife.
  *   cut(f, which, name)   cuts the triangles along f = 0: f gives a number for each point (each(of) makes it), and is given 0 for each new one; `which` says of a
  *                   triangle, by its number, whether the cut goes through it (all, if it is left out). Its neighbours are parted where the cut ends on an edge
- *                   of theirs, so that the mesh stays whole. Points close by are drawn onto the line, along an edge, and all that it runs through are held from then on.
+ *                   of theirs, so that the mesh stays whole. Points close by are drawn onto the line, along an edge, and all that it runs through are held from then on. (One of the
+ *                   sheet's own border, at a mirror or round a funnel, goes along the border alone: else it had a dent)
  *                   name: the line's, the same for every copy of it in the pattern. -> for each triangle added at the end, the number of the one it was a part of
  *   hold(i)         a point that is to stay where it is, however near a cut comes: one of a sewn edge
  *   mend()          a cut that ends at a sewn edge has parted the triangles on its own side of it alone: those beyond are parted at the same points, so that the
@@ -82,7 +83,7 @@ const SPAN = 4194304, pairOf = (a, b) => (a < b ? a * SPAN + b : b * SPAN + a);
  */
 export function createKnife(mesh) {
   const X = growing(mesh.X, Float64Array), N = growing(mesh.N, Float64Array), P = growing(mesh.P, Float64Array), T = growing(mesh.tri, Uint32Array), held = growing(new Uint8Array(mesh.P.length / 3), Uint8Array);
-  const first = mesh.P.length / 3, weld = mesh.weld ?? Int32Array.from({ length: first }, (_, i) => i), edges = sewnEdges(mesh.tri, first, weld), edgeAt = new Map(edges.map((e, k) => [pairOf(e.a, e.b), k]));
+  const first = mesh.P.length / 3, weld = mesh.weld ?? Int32Array.from({ length: first }, (_, i) => i), { sewn: edges, border } = sewnEdges(mesh.tri, first, weld), edgeAt = new Map(edges.map((e, k) => [pairOf(e.a, e.b), k]));
   /** For each point the sewn edge it was made on, or −1, and how far along it (from the end `from` of it, which is the same point of the surface on its other copy). */
   const born = growing(new Int32Array(first).fill(-1), Int32Array), gone = growing(new Float64Array(first), Float64Array), by = growing(new Int32Array(first), Int32Array), names = new Map(), numberOf = (name) => { if (!names.has(name)) names.set(name, names.size + 1); return names.get(name); };
   /** The sewn edge that both a and b are on, or −1; and how far along it a point of it is. */
@@ -140,7 +141,7 @@ export function createKnife(mesh) {
         const q = (k + 1) % 3;
         if (!(d[k] * d[q] < 0)) continue;
         const t = d[k] / (d[k] - d[q]), [a, b, s] = t < 0.5 ? [v[k], v[q], t] : [v[q], v[k], 1 - t], had = best.get(a);
-        if (s < SNUG && !held.a[a] && (!had || s < had.s)) best.set(a, { b, s });
+        if (s < SNUG && !held.a[a] && (!had || s < had.s) && (!border.points.has(a) || border.edges.has(pairOf(a, b)))) best.set(a, { b, s });
       }
     }
     if (!best.size) return;
@@ -273,8 +274,9 @@ export function partedAt(v, m, first = 0) {
 // ---- a sheet with its edges sewn ----------------------------------------------------------------------------------------
 
 /**
- * The edges of a sheet that are sewn to another one, by which of its points are one (weld): [{ a, b, from, mate }]: from the one of its ends that `gone` is counted from, the same
- * point of the surface on both copies; mate the number of the other copy. An edge that has none, the rim of a funnel, is not among them.
+ * The edges of a sheet that are sewn to another one, by which of its points are one (weld): sewn, [{ a, b, from, mate }]: from the one of its ends that `gone` is counted from, the same
+ * point of the surface on both copies; mate the number of the other copy. An edge that has none is the border of the surface itself, a mirror or the rim of a funnel: border, its edges (pairOf) and
+ * its points.
  */
 function sewnEdges(tri, n, weld) {
   const open = new Map(), out = [];
@@ -289,10 +291,11 @@ function sewnEdges(tri, n, weld) {
     open.set(key, others); out.push(edge);
   });
   // (numbered anew without those that have no copy)
-  const kept = out.filter((e) => e.mate >= 0), number = new Map(kept.map((e, k) => [e, k]));
+  const kept = out.filter((e) => e.mate >= 0), number = new Map(kept.map((e, k) => [e, k])), border = { edges: new Set(), points: new Set() };
+  for (const { a, b, mate } of out) if (mate < 0) { border.edges.add(pairOf(a, b)); border.points.add(a).add(b); }
   kept.forEach((e) => { e.mate = out[e.mate]; });
   kept.forEach((e) => { e.mate = number.get(e.mate); });
-  return kept;
+  return { sewn: kept, border };
 }
 
 /** Points that stand nearer to each other than this are one, on a body of size 1: a cushion's come in short numbers, each fold of it by itself. */
@@ -322,7 +325,7 @@ export function sewn(X, eps = NEARBY) {
  * back with its other side out.
  */
 function outsides(tri, weld) {
-  const edges = sewnEdges(tri, weld.length, weld), out = new Int8Array(weld.length).fill(1), over = (e) => weld[edges[e.mate].a] === weld[e.a], next = new Map(), join = (a, b, s) => { if (!next.has(a)) next.set(a, []); next.get(a).push([b, s]); };
+  const { sewn: edges } = sewnEdges(tri, weld.length, weld), out = new Int8Array(weld.length).fill(1), over = (e) => weld[edges[e.mate].a] === weld[e.a], next = new Map(), join = (a, b, s) => { if (!next.has(a)) next.set(a, []); next.get(a).push([b, s]); };
   if (!edges.some(over)) return out;
   for (const e of edges) { const f = edges[e.mate], [a, b, s] = over(e) ? [f.a, f.b, -1] : [f.b, f.a, 1]; join(e.a, a, s); join(e.b, b, s); }
   const seen = new Set();

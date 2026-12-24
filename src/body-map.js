@@ -39,7 +39,7 @@
 //                that a curve that stays a cut stays where it is on the body, point for point
 
 import { apply, det, dist, footOn, I3, inv, mcross, mdot, mul, unitLn, unitPt } from './hyp.js';
-import { cloneState, geometry, isGeoStale, keyOf, LEN_MAX, LEN_MIN, stepOf } from './tree.js';
+import { acrossCut, cloneState, geometry, isGeoStale, keyOf, LEN_MAX, LEN_MIN, stepOf } from './tree.js';
 import { likeCut } from './body-chain.js';
 import { areaOf, closedBody, createKnife, partedAt } from './body-mesh.js';
 import { createTiles } from './body-tiles.js';
@@ -647,13 +647,28 @@ export function standOn(body, model, whole = false) {
   const mid = (t) => (Mc[t] ??= list[t].up < 0 ? mul(list[t].M, geo.C[list[t].y]) : mul(mid(list[t].up), stepOf(geo, list[list[t].up].y, list[list[t].up].par, list[t].via).Mc)), word = (t) => mul(mid(t), geo.Ci[list[t].y]);
   // (the sheet's own root is where the model's tree of pants has that hexagon. The model itself goes on to stand on another one as the pattern is moved, reroot: st.root is
   // the one under the middle of the picture now, and no longer the one that this tile was laid for)
-  const home = mul(mul(inv(st.view), geo.M[list[root].y]), inv(word(root)));
+  const home = mul(fromRoot(geo, st, list[root].y), inv(word(root)));
   function told(t) {
     const { y, par } = list[t], key = 2 * y + par;
     if (!best.has(key)) best.set(key, word((near.get(key) || [t]).reduce((a, b) => (mid(b)[8] < mid(a)[8] - 1e-9 ? b : a))));
     return best.get(key);
   }
   return { at: whole ? word : told, home };
+}
+
+/**
+ * Where the pair of pants y stands in the model's home frame, which is that of its root: by the way that the page's own tree takes to it (tree.js, geometry), and so the copy that the page has (geo.M).
+ * It is not asked through the picture, by inv(st.view) and geo.M: sliders that have been to their ends and back leave the middle of the picture ten lengths away from the root, and what had gone
+ * there and come back was off by a hundredth, a step in each line of the print where two hexagons meet.
+ */
+function fromRoot(geo, st, y) {
+  const stands = new Map([[st.root, I3]]);
+  for (const [z, M] of stands) st.pants[z].forEach((e, i) => {
+    if (e.c === undefined || e.twin || !isJoint(st.cuts[e.c])) return;
+    const { y: next } = acrossCut(geo.sides, e.c, z, i);
+    if (!stands.has(next)) stands.set(next, mul(M, geo.glueOf[z + ':' + i]));
+  });
+  return stands.get(y);
 }
 
 /**
