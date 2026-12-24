@@ -391,6 +391,7 @@
     "src/open-glue.js": "unfold",
     "src/open-halves.js": "unfold",
     "src/open-landed.js": "unfold",
+    "src/open-plain.js": "unfold",
     "src/open-mates.js": "unfold",
     "src/open-picture.js": "unfold",
     "src/open-rims.js": "unfold",

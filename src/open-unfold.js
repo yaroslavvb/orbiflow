@@ -83,7 +83,7 @@ function movedTo(o, places) {
 /** The copies of a tile of the plane that is drawn `size` large: out to where the picture ends when it is drawn smallest, and all at rest when so much of the way is made. */
 export function* flatCopies({ size, copiesTo }) {
   const c = yield* copiesTo(FAR_FLAT / (SPREAD * size));
-  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED) };
+  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED), landed: (tile) => c.landed(tile / LANDED) };
 }
 /**
  * The eye's way over them, to the Pattern's own view: `near`, where the tile lies in that, and `turn`, how it is turned there. (end: how large the picture is drawn at the end. It draws back for the copies, or

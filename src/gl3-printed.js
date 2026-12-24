@@ -378,8 +378,8 @@ function shutLeft({ shape, t, plain }) {
   const x = plain && shape.opens && shape.turns && shape.closed?.figure ? 1 - (1 - t) / SHUT_TILL : 0;
   return x > 0 ? x * x * (3 - 2 * x) : 0;
 }
-/** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. */
-export function createPrintPass(gl, program, unit, edges = null) {
+/** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. many: what draws the copies at rest that wear no print (open-plain.js, createPlainPass); null: each is a draw of its own. */
+export function createPrintPass(gl, program, unit, edges = null, many = null) {
   const { p, u } = program;
   let seat = null;
   const buffers = Array.from({length: 4}, () => gl.createBuffer()), blank = gl.createBuffer();
@@ -642,7 +642,17 @@ export function createPrintPass(gl, program, unit, edges = null) {
       if (still) { restedOn(shape.landed.mesh); lay(shape.landed.mesh, I3, I3, (still.count - 0.75)/copies.count, () => skinStart(wear.rule, shape.home), still.indices); }
       gl.bindVertexArray(vao);
       upload(shape.flat, t);
-      for (let i = still?.count ?? 0; i < copies.count; ++i) {
+      const resting = !plain || !many || !theme || f.ball ? 0 : made >= 1 ? copies.count : copies.landed?.(made) ?? 0;
+      if (resting) {
+        const first = Math.min(resting, shape.copies.count);
+        // (all those that rest under Plain together, as the landed ones are above; the ones that the opening had not planned come up)
+        const rest = (from, to, gone) => many.draw(f, { flat: shape.flat, copies, from, to, camera: f.camera, depth: (to - 0.75)/copies.count, side: shape.side, comma: shape.comma, inks: [theme.front, theme.back], gone });
+        rest(0, first, frame.gone > 0 ? frame.gone : 0);
+        if (late < 1 && resting > first) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+        rest(first, resting, late < 1 ? 1 - late : frame.gone > 0 ? frame.gone : 0);
+        gl.useProgram(p); gl.bindVertexArray(vao);
+      }
+      for (let i = still?.count ?? resting; i < copies.count; ++i) {
         const placement = copies.at(i, made);
         if (late < 1 && i === shape.copies.count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, 1 - late); }
         // (a copy on its way shows the ink of the place it will land on)
@@ -666,7 +676,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
   }
   /** Where a place of the flat picture stands as it was last drawn, css px: of the disc itself, whose radius is one, or of the plane that the tile lies in. null while the figure is still on its way. */
   draw.spot = ([x, y]) => { if (!seat) return null; const q = apply(seat.M, [x, y, 1]); return { x: seat.x + q[0] * seat.unit, y: seat.y - q[1] * seat.unit }; };
-  /** The first draws that belong to this pass (gl3.js, "what the stage is made of, and when"): 0, with this program, three corners in one place; 1 and 2, of the edges. */
-  draw.first = (wear, n = 0) => { if (n) { edges?.first(n === 2); return; } gl.useProgram(p); wear.look(u); gl.bindVertexArray(sheet); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  /** The first draws that belong to this pass (gl3.js, "what the stage is made of, and when"): 0, with this program, three corners in one place; 1 and 2, of the edges; 3 and 4, of the copies that wear no print. */
+  draw.first = (wear, n = 0) => { if (n > 2) { many?.first(n === 4); return; } if (n) { edges?.first(n === 2); return; } gl.useProgram(p); wear.look(u); gl.bindVertexArray(sheet); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   return draw;
 }
