@@ -129,17 +129,17 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // (in WebKit a picture that runs is worn when the page has its bytes, with the next one)
   const late = createCanvasBytes();
   /** The stage has as many pixels as the card can afford (plan-surface.js) while the figure alone reads it, and the screen's own else: with the scissors on it is in sight, a print that is a rule reads none, and a fluid on the donut makes its tile itself (torus-raster.js). True where that has changed, and what stands on the stage is to be drawn anew. */
-  let coat = 0, read = false, wide = '', side = PLAIN;
+  let coat = 0, read = '', wide = '', side = PLAIN;
   function fill(anew = false) {
     const now = !!cell && !rule && page.print.torusMode === 'paint' && (!page.layout.decomposing || !!shape?.figure) && !fluidCell();
-    if (now === read && !anew) return false;
-    // (its side is asked for here alone, and not in every frame)
-    const was = wide;
+    // (its side is asked for here alone, and not in every frame: it is another one as the scissors come and go, and with the pane that it is to be as wide as)
+    const as = now ? `${page.layout.decomposing}|${paneSide()}` : '', was = wide;
+    if (as === read && !anew) return false;
     if (now) widen();
     side = (now && stage2.getBoundingClientRect().width) || 0;
     // (and on a screen with one pixel to a CSS pixel half as many do)
     const k = side > 0 ? (coatPixels(stage.card?.(), begunLate()) || 2 * Math.min(PLAIN, globalThis.innerWidth || PLAIN)) * screenDensity() / (2 * side) : 0;
-    read = now && side > 0;
+    read = side > 0 ? as : '';
     if (Math.abs(k - coat) < 1e-3 && was === wide) return false;
     setCoatDensity(coat = k);
     disc.invalidateSize?.();
@@ -151,9 +151,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * Voronoi's bands shrank to a little more than half in the last frame.) Not for a print that flows: what stirs it goes by the size of its stage.
    */
   function widen() {
-    const to = isFlow(page.print.kind) ? 0 : Math.round(stage.side?.() || 0), px = to > 0 ? `${to}px` : '';
+    const to = paneSide(), px = to > 0 ? `${to}px` : '';
     if (px !== wide) stage2.parentElement?.style?.setProperty('--worn', wide = px);
   }
+  const paneSide = () => (isFlow(page.print.kind) ? 0 : Math.round(stage.side?.() || 0));
   /**
    * How wide the painters' px is, [so much of the plane's unit, 0 to 1]. In a picture of the hyperbolic plane what is held to so many px is another width of the
    * surface at each place, and the figure, which is read off several copies, and at rest off several pictures, would have a step where one meets the next. So it is
@@ -374,7 +375,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     clearTimeout(going);
     zoom = patZoom;
     // (Plain, the page's own figure is drawn bare, and no sheet is made of it until it opens; one that is cut has its own mesh from the first)
-    if (mode === 'tiled') { edgesOver(true); return; }
+    // (the Pattern itself is in sight then, with the screen's own pixels)
+    if (mode === 'tiled') { edgesOver(true); fill(true); return; }
     lined = false;
     const model = page.view.m, on = mode && printedShape(model), id = isBare(mode) && isPainted(on) && !journey && !figureOf(model) ? '' : on, painted = mode === 'paint', printKind = page.print.kind;
     const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedNow(model) : null;
