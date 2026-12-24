@@ -27,7 +27,8 @@ section('Unfold on o takes the live donut through the tube and flat tile to the 
   for (const [sig, lead, device, print, coat] of [
     ['o', 'torus', 'pixel-10', 'jets', 'jets'], ['o', 'torus', 'laptop', 'weave', 'weave'],
     ['o', 'torus', 'pixel-10', 'weave', 'plane'],
-    ['oo', 'double', 'pixel-10', 'jets', 'jets'], ['oo', 'double', 'laptop', 'weave', 'weave'],
+    // (its own figure is cut open from its front since Thu 24 Dec 2026: src/open-unfold.js)
+    ['oo', 'petals', 'pixel-10', 'jets', 'jets'], ['oo', 'petals', 'laptop', 'weave', 'weave'],
     ['**', 'cylinder', 'pixel-10', 'jets', 'jets'], ['**', 'cylinder', 'laptop', 'weave', 'weave'],
   ]) {
     const plane = coat === 'plane';

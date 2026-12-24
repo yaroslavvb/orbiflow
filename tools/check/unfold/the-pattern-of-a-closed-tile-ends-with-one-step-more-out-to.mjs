@@ -1,99 +1,56 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
-import { section, errors, ok, waitFrames, baseFor, open, rest } from '../harness.mjs';
+import { section, errors, ok, waitFrames, open, rest } from '../harness.mjs';
+import { clearAt, isUp, load, shownAt, to } from '../helpers/opens.mjs';
 
-section('the pattern of a closed tile ends as a whole disc only at the last point of Unfold (11 Dec 20:44 and 15 Dec 14:18)', async () => {
+// His notes: of Fri 11 Dec 2026, 20:44, on ∗642 ("I think maybe add the very last point, which fills in the jagged edge completely"), and of Tue 15 Dec, 14:18 ("it does deformation. But it doesn't need
+// to be sharp. I can just keep unfolding, and then at the very end I just fill it in ... it's fine to snap and fill in the missing pieces").
+// (Since Thu 24 Dec 2026 the copies are all out at a place of the way of its own, `out`, and from there to the end the whole pattern comes to stand as the page has it. The pattern comes out to the rim from
+// under the last of them, just before that place: until then their jagged edge is to be seen, and from there on, at every place to the end, the disc is whole)
+section('the pattern of a closed tile is a whole disc from the place on where its copies are all out, and has their jagged edge while they come (11 Dec 20:44 and 15 Dec 14:18)', async () => {
   const err0 = errors.length;
   const ipad = { ...contextOf(pickDevices('ipad-chrome')[0]), colorScheme: 'light' };
-  // By the picture. The Unfold view says where a point of the pattern, whose disc has the radius 1, stands on the
-  // screen (probe); of 360 places
-  // on a circle a little inside the disc's, how many show the ground behind the sheet and not the sheet.
-  const ringOf = async (P, frac) => {
-    const pts = await P.evaluate((frac) => {
-      const U = window.orbiflow.unfold, out = [];
-      for (let k = 0; k < 360; k++) {
-        const a = ((k + 0.5) * Math.PI) / 180, s = U.probe([frac * Math.cos(a), frac * Math.sin(a), 0]).screen;
-        out.push(s && s[2] ? [s[0], s[1]] : null);
-      }
-      return out;
-    }, frac);
-    const shot = await P.locator('#unfc').screenshot();
-    return P.evaluate(async ([b64, pts]) => {
-      const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
-      const W = img.width, H = img.height, o = document.createElement('canvas'); o.width = W; o.height = H;
-      const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
-      const d = g.getImageData(0, 0, W, H).data, box = document.getElementById('unfc').getBoundingClientRect(), k = W / box.width;
-      const at = (x, y) => { const i = 4 * (Math.max(0, Math.min(H - 1, Math.round(y * k))) * W + Math.max(0, Math.min(W - 1, Math.round(x * k)))); return [d[i], d[i + 1], d[i + 2]]; };
-      const ground = at(6, 6), far = (c) => Math.abs(c[0] - ground[0]) + Math.abs(c[1] - ground[1]) + Math.abs(c[2] - ground[2]);
-      let bare = 0, seen = 0;
-      for (const p of pts) { if (!p) continue; seen++; if (far(at(p[0], p[1])) < 24) bare++; }
-      return { bare, seen, ground };
-    }, [shot.toString('base64'), pts]);
+  // By the picture: of 360 places on a circle a little inside the disc's, how many show the ground behind the sheet and not the sheet. (On the way the stage's own canvas says so, which is clear there: a
+  // jet's faint end is as dark as the page is by night. At the end it is the Pattern's picture that is seen)
+  const ringOf = async (P, end = false, frac = 0.992) => {
+    const places = []; for (let k = 0; k < 360; k++) places.push([frac * Math.cos(((k + 0.5) * Math.PI) / 180), frac * Math.sin(((k + 0.5) * Math.PI) / 180), 0]);
+    if (!end) { const { seen, clear } = await clearAt(P, places); return { seen, bare: clear }; }
+    const { ground, seen } = await shownAt(P, places), there = seen.filter((c) => c);
+    return { seen: there.length, bare: there.filter((c) => Math.abs(c[0] - ground[0]) + Math.abs(c[1] - ground[1]) + Math.abs(c[2] - ground[2]) < 24).length };
   };
-  // (the list: his own surface, ∗642, with the print he had on it; the smallest triangles; cone points alone; a
-  // cone point with mirrors; six corners. And two whose pattern has an end of its own, which have no such step)
-  const rows = [], said = [];
-  // How many of the 360 places must still show the ground a thousandth before the end. Since Fri 18 Dec 2026 the edges
-  // between the copies go out to the rim with them (his note of 13:32 on 732: "I want the edges between tiles to extend
-  // all the way to infinity"; tiling.js, OUTLINE_FAINT), and their lines lie over part of the ring that the last step
-  // fills. Of 360 places, before the end: ∗642 147 and now 68, ∗237 152 and 37, 2223 209 and 112, 2∗32 145 and 74, 222222
-  // 209 and 193 (the floor was 60). After the end none, as before: that is what the check is for.
-  const BARE_BEFORE = 20;
-  // (sv=figure: the pillows open in the print they wear since his note of Tue 22 Dec 2026, 12:28, and end in another way:
-  // holes-and-pillows-open-in-their-print.mjs; this is the plain sheet)
-  const { ctx: xc, page: P } = await open(ipad, 'k=*642&tab=surface&coat=plane&print=jets&marks=0', true, true);
-  for (const [sig, extra] of [['*642', '&print=jets&marks=0'], ['*642', '&print=pebbles&marks=0'], ['*237', ''], ['2223', '&sv=figure'], ['2*32', ''], ['222222', '&sv=figure']]) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&theme=light' + extra); await P.reload();
-    await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig, null, { timeout: 30000 }).catch(() => null);
-    await rest(P); await P.evaluate(() => window.orbiflow.theme('light'));
-    await P.evaluate(() => window.orbiflow.unfold.open(0));
-    await P.waitForFunction(() => window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 60000 }).catch(() => null);
-    // One thousandth short, the final layer is still moving. A tap right at the end must work
-    // even when the nearby thumb is inside the rail's grab zone.
-    await P.evaluate(() => window.orbiflow.unfold.to(0.999)); await waitFrames(P, 6);
-    const before = await ringOf(P, 0.992), w0 = await P.evaluate(() => window.orbiflow.unfold.state());
+  // [when three quarters of the copies' way are made, at the place where they are all out, halfway from there, just before the end, and after a tap on the rail's own end: the bare places; and what the view
+  // says at the last two]. By day, but for the Jets: where these have no ink by day they are as white as the page is
+  const { ctx: xc, page: P } = await open(ipad, 'k=*642&tab=surface&print=jets&marks=0', true, true);
+  const endOf = async (sig, extra) => {
+    const theme = /jets/.test(extra) ? 'dark' : 'light';
+    await load(P, `k=${encodeURIComponent(sig)}&tab=surface&theme=${theme}${extra}&unf=0`);
+    if (!(await isUp(P))) return null;
+    await rest(P); await P.evaluate((theme) => window.orbiflow.theme(theme), theme);
+    const { a, out } = await P.evaluate(() => window.orbiflow.unfold.state()), all = a + (1 - a) * out, bare = [];
+    let seen = 360;
+    for (const j of [a + 0.75 * (all - a), all + 1e-4, (1 + all) / 2, 0.999]) { await to(P, j, 6); const r = await ringOf(P); bare.push(r.bare); seen = Math.min(seen, r.seen); }
+    const before = await P.evaluate(() => window.orbiflow.unfold.state());
+    // (a tap right at the end must work even when the nearby thumb is inside the rail's grab zone)
     const box = await P.locator('#unf-scrub').boundingBox();
-    await P.mouse.click(box.x + box.width - 2, box.y + box.height / 2); await waitFrames(P, 6);
-    const after = await ringOf(P, 0.992), w1 = await P.evaluate(() => window.orbiflow.unfold.state());
-    said.push(`${sig}${extra} ${before.bare}, ${after.bare} of ${after.seen}`);
-    if (!(before.seen >= 340 && after.seen >= 340 && before.bare >= BARE_BEFORE && after.bare === 0 && w0.shown === w0.copies && w1.shown === w1.copies && w1.j === 1 && w1.stop === 'pattern' && w0.words === `layer ${w0.layers} of ${w0.layers}`)) {
-      rows.push(`${sig}${extra}: of ${after.seen} places at 0.992 of the radius ${before.bare} showed the ground just before Pattern ("${w0.words}") and ${after.bare} after tapping the end (j=${w1.j}, ${w1.shown} of ${w1.copies} copies)`);
-    }
-  }
-  ok(rows.length === 0 && said.length === 6, 'the last layer is still unfolding at 99.9%. Tapping the end fills the disc on ∗642 with Jets and Pebbles, ∗237, 2223, 2∗32 and 222222',
-    rows.length ? rows.join('; ') : `(places of 360 that showed the ground, before and after: ${said.join('; ')})`);
-  // closed-core cusped hyperbolic tiles (24∞ and peers) fill the disc completely round at the endpoint too (n-1214-221333)
+    await P.mouse.click(box.x + box.width - 2, box.y + box.height / 2); await waitFrames(P, 6); await rest(P);
+    const last = await ringOf(P, true), end = await P.evaluate(() => window.orbiflow.unfold.state());
+    return { bare: [...bare, last.bare], seen: Math.min(seen, last.seen), before, end };
+  };
+  // (the list: his own surface, ∗642, with the prints he had on it, and under Plain; the smallest triangles; cone points alone; a cone point with mirrors; six corners)
+  const rows = [], said = [], ask = (sig, extra, r, list, told) => {
+    if (!r) { list.push(`${sig}${extra}: the view did not open`); return; }
+    // (at the very end the Jets are the Pattern's own, which are as dark as the page is in places, by night: there the other prints say that the disc is whole)
+    const [short, ...whole] = /jets/.test(extra) ? r.bare.slice(0, -1) : r.bare, { before: b, end: e } = r;
+    told.push(`${sig}${extra} ${r.bare.join(', ')} of ${r.seen}`);
+    if (!(r.seen >= 340 && short >= 60 && whole.every((n) => n === 0) && b.shown === b.copies && b.words === `layer ${b.layers} of ${b.layers}` && e.shown === e.copies && e.j === 1 && e.stop === 'pattern' && e.words === 'The pattern.')) list.push(`${sig}${extra}: of ${r.seen} places at 0.992 of the radius these showed the ground: ${short} while the copies come, then ${whole.join(', ')} ("${b.words}", ${b.shown} of ${b.copies} copies, then "${e.words}", j=${e.j})`);
+  };
+  for (const [sig, extra] of [['*642', '&print=jets&marks=0'], ['*642', '&print=pebbles&marks=0'], ['*642', '&coat=plane'], ['*237', ''], ['2223', ''], ['2223', '&coat=plane'], ['2*32', ''], ['222222', '']]) ask(sig, extra, await endOf(sig, extra), rows, said);
+  ok(rows.length === 0 && said.length === 8, 'on ∗642 with Jets, with Pebbles and under Plain, ∗237, 2223, 2∗32 and 222222 the copies\' edge is jagged while they come; from the place on where they are all out the disc is whole at every place of the way, just before its end, and after a tap on the rail\'s end',
+    rows.length ? rows.join('; ') : `(places of 360 that showed the ground, while the copies come, when they are all out, halfway on, just before the end, and at it: ${said.join('; ')})`);
+  // cusped tiles whose core is closed (24∞ and peers) fill the disc round too, and so does a tile with handles (n-1214-221333; his words of Tue 15 Dec 2026, 14:18, as he followed them up on Thu 17 Dec, on o∞∞∞: "smooth disk at the very end, so this should be the behavior of all unfolding")
   const cuspRows = [], cuspSaid = [];
-  for (const sig of ['24i', '23i', '33i', '*23i', '222i', 'iii']) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&theme=light&marks=0'); await P.reload();
-    await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig, null, { timeout: 30000 }).catch(() => null);
-    await rest(P); await P.evaluate(() => window.orbiflow.theme('light'));
-    await P.evaluate(() => window.orbiflow.unfold.open(0));
-    await P.waitForFunction(() => window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 60000 }).catch(() => null);
-    await P.evaluate(() => window.orbiflow.unfold.to(0.999)); await waitFrames(P, 6);
-    const before = await ringOf(P, 0.992);
-    const box = await P.locator('#unf-scrub').boundingBox();
-    await P.mouse.click(box.x + box.width - 2, box.y + box.height / 2); await waitFrames(P, 6);
-    const after = await ringOf(P, 0.992), w1 = await P.evaluate(() => window.orbiflow.unfold.state());
-    cuspSaid.push(`${sig} ${before.bare}, ${after.bare} of ${after.seen}`);
-    if (!(before.seen >= 340 && after.seen >= 340 && before.bare >= 30 && after.bare === 0 && w1.j === 1 && w1.stop === 'pattern')) {
-      cuspRows.push(`${sig}: of ${after.seen} places at 0.992 of the radius ${before.bare} showed the ground at 0.999 and ${after.bare} at the end (j=${w1.j}, stop=${w1.stop})`);
-    }
-  }
-  ok(cuspRows.length === 0 && cuspSaid.length === 6, 'closed-core cusped hyperbolic unfoldings (24∞, 23∞, 33∞, ∗23∞, 222∞, ∞∞∞) fill the rim completely round at the endpoint',
-    cuspRows.length ? cuspRows.join('; ') : `(places of 360 that showed the ground, before and after: ${cuspSaid.join('; ')})`);
-  // a tile with handles, and one that reaches the rim: their patterns end as they did (no such step, no such words)
-  const none = [];
-  for (const sig of ['oo', '23i']) {
-    await P.goto(baseFor() + '#k=' + sig + '&tab=surface&coat=plane&theme=light'); await P.reload();
-    await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig, null, { timeout: 30000 }).catch(() => null);
-    await rest(P); await P.evaluate(() => window.orbiflow.theme('light'));
-    await P.evaluate(() => window.orbiflow.unfold.open(0));
-    await P.waitForFunction(() => window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 60000 }).catch(() => null);
-    const heard = [];
-    for (let k = 0; k <= 12; k++) { await P.evaluate((j) => window.orbiflow.unfold.to(j), 0.9 + (0.1 * k) / 12); await waitFrames(P, 2); heard.push(await P.evaluate(() => window.orbiflow.unfold.state().words)); }
-    if (heard.some((w) => /rim/i.test(w))) none.push(`${sig}: "${heard.find((w) => /rim/i.test(w))}"`);
-  }
-  ok(none.length === 0, 'a tile with handles (oo) and one that reaches the rim (23∞) have no such step: their patterns end as they did', none.join('; '));
+  for (const sig of ['24i', '23i', '33i', '*23i', '222i', 'iii', 'oo', 'oiii']) ask(sig, '&marks=0', await endOf(sig, '&marks=0'), cuspRows, cuspSaid);
+  ok(cuspRows.length === 0 && cuspSaid.length === 8, 'and so do tiles with cusps (24∞, 23∞, 33∞, ∗23∞, 222∞, ∞∞∞), one with handles (oo), and one with both (o∞∞∞)',
+    cuspRows.length ? cuspRows.join('; ') : `(places of 360 that showed the ground: ${cuspSaid.join('; ')})`);
   await xc.close();
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
-}, 5);
+}, 40);
