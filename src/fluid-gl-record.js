@@ -111,6 +111,8 @@ export function createFluidRecord(overlayCanvas, opts) {
     renderCount: 0, shutCount: 0,
     curShutScale: 1.0, leastShutScale: 1.0,              // (the moving picture's size, and the least it may have)
     lastShut: null, lastFlowTaps: null,
+    riemannSheet: null,                                   // (the sheet of a turning Riemann sphere: fluid-riemann-sheet-gl.js)
+    cuspsAwaited: false,                                  // (whether the next picture waits for the cusps' programs: fluid-gl-compile.js)
     prevTravelPx: 0,                                     // (how far the exposure of the frame before this one went, CSS px; 0 where it had none)
     // How far the picture went over the step of the frame drawn last, CSS px, and when that was drawn: the soft end of
     // the next frame's exposure reaches no further back than that (exposure.js). 0 for a frame drawn sharp.

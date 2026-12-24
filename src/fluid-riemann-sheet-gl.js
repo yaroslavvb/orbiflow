@@ -2,81 +2,76 @@
 // and how a frame's moments are read from it (riemann-sheet.js has the geometry, fluid-shaders-chart-shut.js the shaders).
 
 import { defineFlag } from './flags.js';
-import { createLatePrograms } from './fluid-late-programs.js';
 import { deleteFbo } from './gl-utils.js';
 import { turnAbout, sheetTurn, sheetMargin, sheetZMin, sheetSpanRim, sheetReach, sheetLayout, sheetShutterTaps, SHEET_MAX_TURN, SHEET_MIN_RADIUS_PX } from './riemann-sheet.js';
 import { readMaxTexSize } from './device-profile.js';
-import { E_RIEM_SHEET_FS, E_RIEM_READ_FS, E_RIEM_SPAN_FS, E_RIEM_SUM_FS } from './fluid-shaders-chart-shut.js';
-import { beginScaledOut, finishScaledOut, drawClipped } from './fluid-display-chart-shut.js';
+import { beginScaledOut, finishScaledOut } from './fluid-display-chart-shut.js';
 import { countPasses } from './fluid-display-metrics.js';
 
 defineFlag('fluid.riemannSheet', true, { desc: 'On Riemann\'s sphere of a flat pattern, expose a frame in which only the sphere turned from one sharp picture of it (a sheet) and not by folding every moment into the piece' });
 
-// The sheet's four programs, by the display program as the one pass's is. They are compiled as the chart opens and
-// handed over only when all are linked: a frame never waits for them, the one pass has it until then.
-const RIEM_SHEET_PROGRAMS = [['bake', E_RIEM_SHEET_FS], ['read', E_RIEM_READ_FS], ['span', E_RIEM_SPAN_FS], ['sum', E_RIEM_SUM_FS]];
-const riemannSheets = createLatePrograms(RIEM_SHEET_PROGRAMS.map(([, fs]) => fs), (programs) => {
-  const sheet = { drawn: false, fbo: null, fbo2: null, maxSide: 0, noW: 0, noH: 0 };
-  RIEM_SHEET_PROGRAMS.forEach(([name], i) => { sheet[name] = programs[i]; });
-  return sheet;
-});
-export const ensureRiemannSheetP = (gl, display) => riemannSheets.get(gl, display, false);
+/**
+ * The sheet: its four programs, and its targets where they are made. null while the card is still at one of the four: the one
+ * pass has the frames until then.
+ */
+export function ensureRiemannSheetP(ctx) {
+  const have = ctx.riemannSheet, bake = ctx.lateProgram('chart.bake');
+  if (have && have.bake === bake) return have;
+  const read = ctx.lateProgram('chart.read'), span = ctx.lateProgram('chart.span'), sum = ctx.lateProgram('chart.sum');
+  // (a context that came back has programs of its own, and none of the pictures of before)
+  return (ctx.riemannSheet = bake && read && span && sum ? { bake, read, span, sum, fbo: null, fbo2: null, whole: false, maxSide: 0, noW: 0, noH: 0 } : null);
+}
 
 // The sheets themselves: two targets, the picture's size and two margins each way (riemann-sheet.js, sheetMargin; a
 // frame lays the picture in them so that the room is where its moments come from), kept while they are large enough:
 // the sharp picture's, and the short exposures' of a frame laid in two passes. A frame at rest makes them, so that
-// nothing is made under a hand, and makes smaller ones where the picture has shrunk. They take light where the card
-// renders to an sRGB target (eight bits then hold the dark ground's light), and the colour as shown where it does not.
-function ensureRiemannSheetFbo(ctx, item, wPx, hPx, atRest) {
+// nothing is made under a hand, and makes smaller ones where the picture has shrunk. One is made in a frame, for each is
+// larger than the picture, and in the next the card is asked whether it has them. (One that is out of memory says so nowhere
+// else. Asked in the frame that made them, it answered when it was through with that.) Without asyncCompile all of it is done
+// at once, as its programs are. They take light where the card renders to an sRGB target (eight bits then hold the dark
+// ground's light), and the colour as shown where it does not.
+// Gives the sharp picture's once both are there. `out`: what the frame is painted into, which is bound again after either.
+function ensureRiemannSheetFbo(ctx, item, wPx, hPx, out, atRest) {
   const gl = ctx.gl;
   if (!item.maxSide) item.maxSide = readMaxTexSize(gl) || 2048;
   const margin = sheetMargin(wPx, hPx, item.maxSide);
   if (!margin) return null;
   const needW = wPx + 2 * margin, needH = hPx + 2 * margin, have = item.fbo;
-  if (have && item.fbo2 && have.w >= needW && have.h >= needH && !(atRest && have.w * have.h > 1.5 * needW * needH)) return have;
+  const fits = have && have.w >= needW && have.h >= needH && !(atRest && have.w * have.h > 1.5 * needW * needH);
+  if (fits && item.whole) return have;
   // (a size the card refused is not asked for again, frame after frame)
   if (item.noW === needW && item.noH === needH) return null;
-  releaseRiemannSheetFbos(gl, item);
-  const make = () => {
-    let fbo = null, srgb = item.noSrgb !== true;
-    for (let turn = 0; turn < 2 && !fbo; turn++) {
-      const f = ctx.createFbo(needW, needH, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, f.fbo);
-      const whole = typeof gl.checkFramebufferStatus !== 'function' || gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      if (whole) fbo = f;
-      else { deleteFbo(gl, f); if (!srgb) break; srgb = false; item.noSrgb = true; }
-    }
-    if (fbo) fbo.srgb = srgb;
-    return fbo;
-  };
-  const a = make(), b = a ? make() : null;
-  if (!a || !b || a.srgb !== b.srgb) { deleteFbo(gl, a); deleteFbo(gl, b); item.noW = needW; item.noH = needH; return null; }
-  item.noW = item.noH = 0;
-  item.fbo = a;
-  item.fbo2 = b;
-  return a;
+  if (!fits) {
+    releaseRiemannSheetFbos(gl, item);
+    item.fbo = makeSheetFbo(ctx, needW, needH);
+  } else if (!item.fbo2) item.fbo2 = makeSheetFbo(ctx, have.w, have.h);
+  else if (isWhole(gl, have) && isWhole(gl, item.fbo2)) { item.whole = true; item.noW = item.noH = 0; }
+  else { releaseRiemannSheetFbos(gl, item); item.noW = needW; item.noH = needH; }
+  if (!ctx.asyncCompile && item.fbo && !item.whole) return ensureRiemannSheetFbo(ctx, item, wPx, hPx, out, atRest);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, out); ctx.setVp(0, 0); ctx.syncViewport(wPx, hPx);
+  return item.whole ? item.fbo : null;
+}
+function makeSheetFbo(ctx, w, h) {
+  const { gl } = ctx, srgb = !!ctx.srgbFboCap, f = ctx.createFbo(w, h, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
+  f.srgb = srgb;
+  return f;
+}
+function isWhole(gl, f) {
+  if (typeof gl.checkFramebufferStatus !== 'function') return true;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f.fbo);
+  return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
 }
 function releaseRiemannSheetFbos(gl, item) {
   if (item.fbo) { deleteFbo(gl, item.fbo); item.fbo = null; }
   if (item.fbo2) { deleteFbo(gl, item.fbo2); item.fbo2 = null; }
+  item.whole = false;
 }
-// (another chart has no use for them)
-export function releaseRiemannSheet(gl, display) {
-  const item = riemannSheets.made(display);
-  if (item && (item.fbo || item.fbo2)) releaseRiemannSheetFbos(gl, item);
+/** Another chart has no use for them. */
+export function releaseRiemannSheet(ctx) {
+  if (ctx.riemannSheet) releaseRiemannSheetFbos(ctx.gl, ctx.riemannSheet);
 }
-/** At rest: the sheets of a picture that has changed its size are made again now, and not under the next hand. */
-export function refitRiemannSheets(ctx, frame, F, sheetP) {
-  const { wPx, hPx } = frame, gl = ctx.gl;
-  const had = sheetP.fbo;
-  ensureRiemannSheetFbo(ctx, sheetP, wPx, hPx, true);
-  if (sheetP.fbo !== had) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, F.mainOutFbo); ctx.setVp(0, 0); ctx.syncViewport(wPx, hPx);
-    // (the first sheets this picture could have: the next frame at rest warms the four in them)
-    if (!had) sheetP.drawn = false;
-  }
-}
+/** At rest: the sheets are made, and those of a picture that has changed its size are made again, now and not under the next hand. */
+export const refitRiemannSheets = (ctx, frame, F, sheetP) => { ensureRiemannSheetFbo(ctx, sheetP, frame.wPx, frame.hPx, F.mainOutFbo, true); };
 
 const sheetTurnOut = { D: new Array(9).fill(0), axis: [0, 0, 1], angle: 0 };
 const sheetStepMat = new Array(9).fill(0);
@@ -128,9 +123,9 @@ const T = { radial: 0, ox: 0, oy: 0, uOx: 0, uOy: 0, kx: 1, ky: 1, rCss: 0, two:
 
 function turnOfFrame(frame, S) {
   const { W, H, wPx, hPx, Rpx, Ge, before, nTaps } = frame;
-  const { warm, fbOpenE, openAll, chartTravelPx, cReachPx, cTaps } = S;
-  const th = warm ? 0 : sheetTurn(Ge.riemannView, before.riemannView, sheetTurnOut);
-  const radial = warm ? 0 : before.zoomLogDelta || 0;
+  const { fbOpenE, openAll, chartTravelPx, cReachPx, cTaps } = S;
+  const th = sheetTurn(Ge.riemannView, before.riemannView, sheetTurnOut);
+  const radial = before.zoomLogDelta || 0;
   const ox = radial ? before.zoomOffsetX || 0 : 0;
   const oy = radial ? before.zoomOffsetY || 0 : 0;
   const kx = wPx / W, ky = hPx / H, rCss = Ge.Rpx || Rpx;
@@ -165,15 +160,15 @@ function layOutSheet(frame, sheet, kx, ky, wPx, hPx) {
 }
 
 // The frame's passes: the sharp picture into the sheet, its short exposures into the second one where the frame is laid in
-// two, and the frame from them. A frame at rest makes every one of the four once, clipped to a pixel.
+// two, and the frame from them.
 function drawFromSheet(ctx, S, sheetP, sheet, L, rMin, bindShut) {
   const gl = ctx.gl;
-  const { warm, cSoft, openAll } = S;
+  const { cSoft, openAll } = S;
   const { radial, uOx, uOy, two, stepAngle } = T;
   const axis = sheetTurnOut.axis;
   const { cTaps: sTaps, cNoJit: sNoJit, n1: sN1, n: sN, nodes: sNodes, few: sFew, soft: sSoft } = sheetShutterTapsOut;
   const zMin = sheetZMin(rMin);
-  // (what every one of the four is told of the sheet and of the turn)
+  // (what each of the four is told of the sheet and of the turn)
   const bindSheet = (P, taps, noJit) => {
     const u = bindShut(P, taps, openAll, cSoft, noJit);
     if (u.uSheet != null) gl.uniform1i(u.uSheet, sheet.attach(2));
@@ -197,53 +192,43 @@ function drawFromSheet(ctx, S, sheetP, sheet, L, rMin, bindShut) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.fbo);
   ctx.syncViewport(sheet.w, sheet.h);
   bindSheet(sheetP.bake, 1, true);
-  if (warm) drawClipped(gl); else drawBox(L.x0, L.y0, L.w, L.h);
+  drawBox(L.x0, L.y0, L.w, L.h);
   // the short exposures of a frame laid in two passes
-  if (warm || two) {
+  if (two) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, sheetP.fbo2.fbo);
     const su = bindSheet(sheetP.span, 1, true);
     if (su.uSheetRim != null) gl.uniform1f(su.uSheetRim, sheetSpanRim(rMin));
-    if (warm) drawClipped(gl); else drawBox(L.ax0, L.ay0, L.aw, L.ah);
+    drawBox(L.ax0, L.ay0, L.aw, L.ah);
   }
   countPasses(ctx, two ? 2 : 1);
   gl.bindFramebuffer(gl.FRAMEBUFFER, S.shutOutFbo);
   ctx.syncViewport(S.outW, S.outH);
   // the frame
-  if (warm || two) {
+  if (two) {
     const mu = bindSheet(sheetP.sum, Math.max(1, sNodes), sNoJit);
     if (mu.uSpan != null) gl.uniform1i(mu.uSpan, sheetP.fbo2.attach(3));
     if (mu.uSpanBox != null) gl.uniform4f(mu.uSpanBox, L.aulo, L.avlo, L.auhi, L.avhi);
     if (mu.uSpanSteps != null) gl.uniform2f(mu.uSpanSteps, Math.max(1, sN), sSoft * Math.max(1, sN));
-    if (mu.uSpanFew != null) gl.uniform1i(mu.uSpanFew, warm ? 2 : sFew);
+    if (mu.uSpanFew != null) gl.uniform1i(mu.uSpanFew, sFew);
     if (mu.uSpanStride != null) gl.uniformMatrix3fv(mu.uSpanStride, false, sheetStep(axis, Math.max(1, sN1) * stepAngle, radial, sheetStrideMat, uOx, uOy));
-    if (warm) drawClipped(gl); else gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-  if (warm || !two) {
-    bindSheet(sheetP.read, sTaps, sNoJit);
-    if (warm) drawClipped(gl); else gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
+  } else bindSheet(sheetP.read, sTaps, sNoJit);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
 /**
  * Where the sphere turned (or grew about a point) and the plane under it stood, the frame's sharp picture is painted once, as
  * the screen shows it and as far past the screen's sides as the frame reaches, and the moments are read from it along the
- * turn, in one pass or in two. A frame at rest warms the four programs in the targets they will draw to, as the one pass's
- * is warmed, and makes the sheets. `S` is the exposure, `bindShut` its binding (fluid-display-chart-shut.js). Gives whether
- * the frame is drawn.
+ * turn, in one pass or in two. `S` is the exposure, `bindShut` its binding (fluid-display-chart-shut.js). Gives whether the
+ * frame is drawn.
  */
 export function drawRiemannSheet(ctx, frame, F, S, sheetP, bindShut) {
-  const { W, H, wPx, hPx } = frame, gl = ctx.gl;
-  const { warm, fastRiem, fbOpenE, cSoft, openAll, chartTravelPx } = S;
-  const had = sheetP.fbo;
+  const { W, H, wPx, hPx } = frame;
+  const { fastRiem, fbOpenE, cSoft, openAll, chartTravelPx } = S;
   turnOfFrame(frame, S);
   const { canSheet, two, kx, ky, rCss } = T;
-  const sheet = canSheet ? ensureRiemannSheetFbo(ctx, sheetP, wPx, hPx, warm) : null;
+  const sheet = canSheet ? ensureRiemannSheetFbo(ctx, sheetP, wPx, hPx, S.shutOutFbo, false) : null;
   let L = sheet ? layOutSheet(frame, sheet, kx, ky, wPx, hPx) : null;
-  if (!L) {
-    // (making a target leaves the frame's own unbound: it is bound again here, and below once the sheets are painted)
-    if (sheetP.fbo !== had) { gl.bindFramebuffer(gl.FRAMEBUFFER, S.shutOutFbo); ctx.setVp(0, 0); ctx.syncViewport(S.outW, S.outH); }
-    return false;
-  }
+  if (!L) return false;
   let rMin = rCss * Math.min(kx, ky);
   if (fastRiem) {
     beginScaledOut(ctx, frame, F, S, 0.5);
@@ -253,8 +238,6 @@ export function drawRiemannSheet(ctx, frame, F, S, sheetP, bindShut) {
   }
   drawFromSheet(ctx, S, sheetP, sheet, L, rMin, bindShut);
   if (fastRiem) finishScaledOut(ctx, frame, F, S);
-  sheetP.drawn = true;
-  if (warm) return false;
   // (what the meter is told: the moments of one step, and the exposure's length in steps, which is the
   //  rule's in two passes too: the soft end's last stride takes the part of a stride that is left of it.
   //  `reads` is what a pixel of the frame costs, `sheet` the texels painted)

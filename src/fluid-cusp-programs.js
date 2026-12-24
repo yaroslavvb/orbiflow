@@ -1,5 +1,5 @@
-// fluid-cusp-programs.js — the programs of the cusps' fluid: the thirteen that every cusp needs, made in one batch, and three that
-// are made when a slider's remap or an unfused pass first asks for them.
+// fluid-cusp-programs.js — the programs of the cusps' fluid: the thirteen that every cusp needs and the one of a slider's remap,
+// made in one batch, and two that are made when an unfused pass first asks for them.
 
 import {
   QUAD_VS, compileProgramWithUniforms, compileProgramBatch, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, deletePrograms,
@@ -11,51 +11,59 @@ import {
   CUSP_ADVECT_VEL_FS, CUSP_ADVECT_DYE_FS, CUSP_MACCORMACK_DYE_FS,
 } from './fluid-cusp-shaders.js';
 
-// (name, shader, whether it reads the walls' block; in the order of the batch)
+// (name, shader, whether it reads the walls' block, what it draws into: fluid-gl-warm.js; in the order of the batch)
 const ACTIVE = [
-  ['bakeCouple', CUSP_BAKE_COUPLE_FS, true],
-  ['coupleVel', CUSP_COUPLE_VEL_FS, false],
-  ['coupleDye', CUSP_COUPLE_DYE_FS, false],
-  ['splatVel', CUSP_SPLAT_VEL_FS, false],
-  ['splatDye', CUSP_SPLAT_DYE_FS, false],
-  ['curl', CUSP_CURL_FS, false],
-  ['vorticity', CUSP_VORTICITY_FS, false],
-  ['div', CUSP_DIV_FS, false],
-  ['pressure', CUSP_PRESSURE_FS, false],
-  ['gradSub', CUSP_GRAD_SUB_FS, false],
-  ['advectVel', CUSP_ADVECT_VEL_FS, false],
-  ['advectDye', CUSP_ADVECT_DYE_FS, false],
-  ['macCormackDye', CUSP_MACCORMACK_DYE_FS, false],
+  ['bakeCouple', CUSP_BAKE_COUPLE_FS, true, 'table'],
+  ['coupleVel', CUSP_COUPLE_VEL_FS, false, 'vel'],
+  ['coupleDye', CUSP_COUPLE_DYE_FS, false, 'dye'],
+  ['splatVel', CUSP_SPLAT_VEL_FS, false, 'vel'],
+  ['splatDye', CUSP_SPLAT_DYE_FS, false, 'dye'],
+  ['curl', CUSP_CURL_FS, false, 'scalar'],
+  ['vorticity', CUSP_VORTICITY_FS, false, 'vel'],
+  ['div', CUSP_DIV_FS, false, 'scalar'],
+  ['pressure', CUSP_PRESSURE_FS, false, 'scalar'],
+  ['gradSub', CUSP_GRAD_SUB_FS, false, 'vel'],
+  ['advectVel', CUSP_ADVECT_VEL_FS, false, 'vel'],
+  ['advectDye', CUSP_ADVECT_DYE_FS, false, 'dye'],
+  ['macCormackDye', CUSP_MACCORMACK_DYE_FS, false, 'dye'],
 ];
 const LATER = { shift: CUSP_SHIFT_FS, syncVel: CUSP_SYNC_VEL_FS, syncDye: CUSP_SYNC_DYE_FS };
+// (and in the page with them the slider's: made when a slider first moved a cusp, it was linked, and drawn with twice, in that frame)
+const IN_PAGE = [...ACTIVE, ['shift', CUSP_SHIFT_FS, false, 'vel dye']];
 
-/** Gives { p, … }: `p` the programs that are made, by their names. `onCompiled`: told once the batch of an async solver is made. */
-export function createCuspPrograms(gl, { asyncCompile, onCompiled }) {
+/**
+ * Gives { p, … }: `p` the programs that are made, by their names. `onCompiled`: told once the batch of an async solver is made, or
+ * will not be. `firstDraws(specs)`: the first draws of the batch (fluid-gl-warm.js, firstDrawsOf), after which it is made.
+ */
+export function createCuspPrograms(gl, { asyncCompile, firstDraws = null, onCompiled }) {
   // Keep parallel compilation owned by shader-compile.js when asyncCompile is enabled,
   // avoiding duplicate polling/extension state.
   const ext = (!asyncCompile && typeof gl.getExtension === 'function') ? gl.getExtension('KHR_parallel_shader_compile') : null;
   const parallelExt = ext && typeof ext.COMPLETION_STATUS_KHR === 'number' ? ext : null;
   const p = {}, all = [], staged = [];
   let ready = false, stopped = false, job = null;
-  const take = (compiled) => {
-    ACTIVE.forEach(([name], i) => { p[name] = compiled[i]; });
+  const take = (compiled, list = ACTIVE) => {
+    list.forEach(([name], i) => { p[name] = compiled[i]; });
     all.push(...compiled);
     ready = true;
   };
 
   if (asyncCompile) {
-    job = shaderCompile.compileBatchAsync(gl, ACTIVE.map(([, fs, wall]) => [QUAD_VS, fs, wall ? { wall: true } : false]), {
+    const specs = IN_PAGE.map(([, fs, wall, into]) => [QUAD_VS, fs, { wall, into }]);
+    job = shaderCompile.compileBatchAsync(gl, specs, {
       label: 'Compiling cusp fluid shaders',
       priority: 2,
       isCancelled: () => stopped,
+      firstDraws: firstDraws && firstDraws(specs),
       onDone(compiled) {
         job = null;
         if (stopped) return;
-        take(compiled);
+        take(compiled, IN_PAGE);
         onCompiled();
       },
       onError() {
         job = null;
+        if (!stopped) onCompiled();
       },
     });
   } else if (parallelExt) {

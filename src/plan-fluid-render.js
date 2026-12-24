@@ -49,56 +49,15 @@ export function childBackgroundCompile(dev, s) {
 }
 
 /**
- * Whether a fine window made now has its programs built a few at a time (ensureAndWarmChild): the option `staggered`
- * of the window's making. The rest of the old line, `const z = existing || ensureFn({ staggered: … })`, makes the
- * window and stays in the engine, which asks this only where it makes one, as the old line did.
- */
-export function childStaggeredBuild(dev, s) {
-  const { isPhone, isTouch } = dev;
-  const { hasParallelCompile } = s;
-  return isPhone || isTouch || hasParallelCompile;
-}
-
-/**
- * How an unfinished fine window is advanced (ensureAndWarmChild): by asking the driver whether it is done (true:
- * `z.pollReady()`), or by building one step on the main thread (false: `z.warmStep(1)`). The condition of the old line;
- * the call it guards stays in the engine.
- */
-export function childWarmPoll(dev, s) {
-  const { isPhone, isTouch } = dev;
-  const { hasParallelCompile } = s;
-  return hasParallelCompile && !isPhone && !isTouch;
-}
-
-/**
- * On which idle frames a fine window is warmed ahead of need (warmIdleChild): from the first frame with parallel
- * compile, else from the sixth; a phone on even frames only. The condition of the old line's `if`.
+ * On which idle frames a fine window is made ahead of need (warmIdleChild): from the first frame on, a phone on even
+ * frames only, where the card links a program beside the frames. Elsewhere the picture stands while one is linked, so
+ * the window waits until a zoom asks for it: a visit in Firefox stopped for 0.7 to 2.6 s at its sixth picture, for a
+ * window that nobody had asked for (his ask of Wed 23 Dec 2026).
  */
 export function childIdleWarmCadence(dev, s) {
   const { isPhone } = dev;
   const { renderCount, hasParallelCompile, zooming, allowShut, activeMovingTouch } = s;
-  return renderCount >= (hasParallelCompile ? 1 : 6) && !zooming && allowShut && !activeMovingTouch && (!isPhone || (renderCount & 1) === 0);
-}
-
-/**
- * How a window warmed while idle is advanced (warmIdleChild): by asking the driver (true) or by building one step
- * (false). The rule of childWarmPoll, written again with the flags destructured.
- */
-export function idleWarmPoll(dev, s) {
-  const { isPhone, isTouch } = dev;
-  const { hasParallelCompile } = s;
-  return hasParallelCompile && !isPhone && !isTouch;
-}
-
-/**
- * Whether a window made while idle has its programs built a few at a time: the default of stepChildLifecycle's
- * `idleStagger`, which the sphere and the hyperbolic plane take (the flat branch gives true). The rule of
- * childStaggeredBuild, written again; the engine asks it only where a caller gives no idleStagger, as the default was.
- */
-export function idleStaggeredBuild(dev, s) {
-  const { isPhone, isTouch } = dev;
-  const { hasParallelCompile } = s;
-  return isPhone || isTouch || hasParallelCompile;
+  return hasParallelCompile && renderCount >= 1 && !zooming && allowShut && !activeMovingTouch && (!isPhone || (renderCount & 1) === 0);
 }
 
 /**
@@ -166,12 +125,14 @@ export function flatLowTier(dev, s) {
 /**
  * Whether a flat fine window may open, may stay, and is wanted (renderEuclideanBranch): always allowed on a projected
  * chart, on the plane only when zoomed or when it would be narrower than the pattern's cell; it opens sooner on the
- * Riemann sphere (1.25). Two runs of the old text, with two lines between them that ask the window itself (whether it
- * is active) and stay in the engine, after this. CHILD_PPT_THRESHOLD is fluid-quality.js's.
+ * Riemann sphere (1.25), where the card links a program beside the frames: elsewhere nothing has asked for a window at
+ * zoom 1, and the picture would stand while it is made (4.4 s in one visit in Firefox). Two runs of the old text, with
+ * two lines between them that ask the window itself (whether it is active) and stay in the engine, after this.
+ * CHILD_PPT_THRESHOLD is fluid-quality.js's.
  */
 export function euclidChildEnter(dev, s, out) {
-  const { euclidChartId, CHILD_PPT_THRESHOLD, ringOffscreen, zoom, currentDomain, wantSpan, eMax, parentGridE, lowTierE } = s;
-  const enterChildPptE = euclidChartId === 2 ? 1.25 : CHILD_PPT_THRESHOLD;
+  const { euclidChartId, CHILD_PPT_THRESHOLD, ringOffscreen, zoom, currentDomain, wantSpan, eMax, parentGridE, lowTierE, hasParallelCompile } = s;
+  const enterChildPptE = euclidChartId === 2 ? (hasParallelCompile ? 1.25 : Infinity) : CHILD_PPT_THRESHOLD;
   const canChildE = !ringOffscreen && (euclidChartId !== 0 || zoom > 1.25 || (!currentDomain.rosette ? wantSpan < eMax * 0.92 : parentGridE.worstPpt > enterChildPptE));
   const canStayChildE = !ringOffscreen && (euclidChartId !== 0 || zoom > 1.08 || (!currentDomain.rosette ? wantSpan < eMax * 1.12 : parentGridE.worstPpt > 1.35));
   const wantChildE = !lowTierE && canChildE && (zoom > 1.25 || parentGridE.worstPpt > enterChildPptE);
@@ -236,7 +197,7 @@ export function flatFlowTaps(dev, s, out) {
 
 /**
  * The moments of the projected charts' one-pass shutter (renderEuclideanBranch): its cap by device and level (a phone
- * 28, a low budget 48, else 72), the taps by the way they are spread over (two to warm the program), and whether they
+ * 28, a low budget 48, else 72), the taps by the way they are spread over, and whether they
  * stand close enough to go without jitter. `chartTravelPx` is that way: since Sun 13 Dec 2026 the engine hands the
  * whole exposure's, the frame's travel and its soft end (cReachPx), where it handed the frame's travel alone.
  * `stepPx` is the frame's travel alone. On a phone and a tablet, once the soft end is half a step or more, the moments
@@ -250,12 +211,12 @@ export function flatFlowTaps(dev, s, out) {
  */
 export function chartShutterTaps(dev, s, out) {
   const { isPhone, isTouch } = dev;
-  const { tapCap, tierR, displayFilterKnob, lowTierE, warm, nTaps, chartTravelPx, stepPx } = s;
+  const { tapCap, tierR, displayFilterKnob, lowTierE, nTaps, chartTravelPx, stepPx } = s;
         const lowBlurC = isPhone || tapCap <= 4 || tierR >= 1 || displayFilterKnob === 'bilinear' || lowTierE;
         const cCap = isPhone ? 28 : (lowBlurC ? 48 : 72);
-        let cTaps = warm ? 2 : Math.max(nTaps, Math.min(cCap, Math.ceil(chartTravelPx / 1.35)));
+        let cTaps = Math.max(nTaps, Math.min(cCap, Math.ceil(chartTravelPx / 1.35)));
   // (not of BASE: a touch screen's count)
-  if (!warm && (isPhone || isTouch) && chartTravelPx >= 1.5 * stepPx) cTaps = Math.max(nTaps, Math.min(cCap, Math.ceil(stepPx / 1.35)));
+  if ((isPhone || isTouch) && chartTravelPx >= 1.5 * stepPx) cTaps = Math.max(nTaps, Math.min(cCap, Math.ceil(stepPx / 1.35)));
         const cNoJit = (chartTravelPx / cTaps) <= 1.8;
   out.cTaps = cTaps;
   out.cNoJit = cNoJit;
@@ -454,22 +415,6 @@ export const LEVERS = Object.freeze({
     edges: { existing: [false, true], hasParallelCompile: [false, true] },
     odd: '',
   },
-  childStaggeredBuild: {
-    from: 'src/fluid-gl-render.js:511',
-    dev: 'dev',
-    when: 'frame',
-    reads: ['hasParallelCompile'],
-    edges: { hasParallelCompile: [false, true] },
-    odd: 'the same rule is written again as the default of stepChildLifecycle\'s idleStagger (idleStaggeredBuild); the flat branch gives that default true whatever the device',
-  },
-  childWarmPoll: {
-    from: 'src/fluid-gl-render.js:513',
-    dev: 'dev',
-    when: 'frame',
-    reads: ['hasParallelCompile'],
-    edges: { hasParallelCompile: [false, true] },
-    odd: 'the same rule is written again in warmIdleChild (idleWarmPoll), with the flags destructured',
-  },
   childIdleWarmCadence: {
     from: 'src/fluid-gl-render.js:548',
     dev: 'dev',
@@ -483,22 +428,6 @@ export const LEVERS = Object.freeze({
       activeMovingTouch: [false, true],
     },
     odd: '',
-  },
-  idleWarmPoll: {
-    from: 'src/fluid-gl-render.js:551',
-    dev: 'dev',
-    when: 'frame',
-    reads: ['hasParallelCompile'],
-    edges: { hasParallelCompile: [false, true] },
-    odd: 'childWarmPoll\'s rule, written again',
-  },
-  idleStaggeredBuild: {
-    from: 'src/fluid-gl-render.js:557',
-    dev: 'dev',
-    when: 'frame',
-    reads: ['hasParallelCompile'],
-    edges: { hasParallelCompile: [false, true] },
-    odd: 'childStaggeredBuild\'s rule, written again as a default; the flat branch passes true in its place whatever the device (BASE 981)',
   },
   sphereLowTier: {
     from: 'src/fluid-gl-render.js:747',
@@ -536,7 +465,7 @@ export const LEVERS = Object.freeze({
       renderCount: [0, 1, 2, 3, 5, 6, 7],
       hasParallelCompile: [false, true],
     },
-    odd: 'the waits of the file differ for no reason it gives: 6 frames for a fine window without parallel compile on any device (childIdleWarmCadence), 6 here on touch and 2 on a desk, 6 for splats (BASE 521), 6 for lazy programs (1857), 2 for the tent (874), 3 for staging (1865)',
+    odd: 'the waits of the file differ for no reason it gives: 6 here on touch and 2 on a desk, 6 for lazy programs (1857), 2 for the tent (874), 3 for staging (1865)',
   },
   sphereParentUnderChild: {
     from: 'src/fluid-gl-render.js:809-812',
@@ -565,7 +494,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl-render.js:970-972,975',
     dev: 'none',
     when: 'frame',
-    reads: ['euclidChartId', 'CHILD_PPT_THRESHOLD', 'ringOffscreen', 'zoom', 'currentDomain', 'currentDomain.rosette', 'wantSpan', 'eMax', 'parentGridE', 'parentGridE.worstPpt', 'lowTierE'],
+    reads: ['euclidChartId', 'CHILD_PPT_THRESHOLD', 'ringOffscreen', 'zoom', 'currentDomain', 'currentDomain.rosette', 'wantSpan', 'eMax', 'parentGridE', 'parentGridE.worstPpt', 'lowTierE', 'hasParallelCompile'],
     edges: {
       euclidChartId: [0, 2, 3],
       CHILD_PPT_THRESHOLD: [1.45],
@@ -576,6 +505,7 @@ export const LEVERS = Object.freeze({
       eMax: [1],
       parentGridE: [1.24, 1.25, 1.26, 1.34, 1.35, 1.36, 1.44, 1.45, 1.46].map((worstPpt) => ({ worstPpt })),
       lowTierE: [false, true],
+      hasParallelCompile: [false, true],
     },
     odd: 'the line after this run (BASE 979) hands stepChildLifecycle wantChildE || (!lowTierE && zoomWasActive && canStayChildE): left in the engine, see the report',
   },
@@ -614,13 +544,12 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl-render.js:1314-1317',
     dev: 'dev',
     when: 'frame',
-    reads: ['tapCap', 'tierR', 'displayFilterKnob', 'lowTierE', 'warm', 'nTaps', 'chartTravelPx', 'stepPx'],
+    reads: ['tapCap', 'tierR', 'displayFilterKnob', 'lowTierE', 'nTaps', 'chartTravelPx', 'stepPx'],
     edges: {
       tapCap: [3, 4, 5],
       tierR: [0, 1, 2],
       displayFilterKnob: ['bilinear', 'catmull'],
       lowTierE: [false, true],
-      warm: [false, true],
       nTaps: [1, 80],
       chartTravelPx: [0, 3.5, 3.6, 3.7, 13.45, 13.5, 13.6, 200],
       stepPx: [0, 1.8, 2.39, 2.4, 2.41, 3.6, 6.8, 9, 9.06, 9.07, 37.8, 64.8, 97.2, 100, 133.3, 133.4, 250],

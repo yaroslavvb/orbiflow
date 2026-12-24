@@ -234,7 +234,6 @@
     "src/fluid-hyp-zoom-shaders.js": "fluid",
     "src/fluid-hyp-zoom-sync.js": "fluid",
     "src/fluid-kept-gl.js": "fluid",
-    "src/fluid-late-programs.js": "fluid",
     "src/fluid-loop-domain.js": "fluid",
     "src/fluid-loop-state.js": "fluid",
     "src/fluid-loop.js": "fluid",

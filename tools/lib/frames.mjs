@@ -54,8 +54,17 @@ export function steppedClock() {
   };
   const mine = new RawChannel(); let waiting = null; mine.port1.onmessage = () => { const w = waiting; waiting = null; if (w) w(); };
   S.tick = () => new Promise((r) => { waiting = r; mine.port2.postMessage(0); });
+  // (a frame of the Jets lasts until the card is through with what it was given: on a screen the card has a sixtieth of a second for it,
+  // and here the next frame would come at once. What waits for a fence, as the first draws of the Jets' programs do, src/first-draw.js,
+  // then comes after as many frames on every machine)
+  const P = WebGL2RenderingContext.prototype, fence = P.fenceSync, fences = [];
+  P.fenceSync = function (...a) { const sync = fence.apply(this, a); if (sync && this.canvas.className === 'fluid-gl') fences.push([this, sync]); return sync; };
+  const through = async () => {
+    const until = real() + 20000;
+    for (const [gl, sync] of fences.splice(0)) while (real() < until && gl.isSync(sync) && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) await S.tick();
+  };
   S.now = () => now;
-  S.frame = async (act = null) => { after = 0; const a = real(); if (act) act(); advance(1000 / 60); const d = real() - a; await S.tick(); await S.tick(); return d + after; };
+  S.frame = async (act = null) => { after = 0; const a = real(); if (act) act(); advance(1000 / 60); const d = real() - a; await S.tick(); await S.tick(); await through(); return d + after; };
   S.frames = async (n) => { for (let i = 0; i < n; i++) await S.frame(); };
   // (a change of address is told by the browser in a task of its own, and a worker answers in one)
   S.breathe = async (n = 20) => { for (let i = 0; i < n; i++) await S.tick(); };

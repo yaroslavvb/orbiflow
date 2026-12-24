@@ -165,7 +165,9 @@ function setTuning(ctx, t = null) {
   ctx.seepRate = num(t?.seep, TUNING.seep, 0, 1);
   ctx.seepCap = num(t?.seepCap, TUNING.seepCap, 0, 1);
   ctx.seepReach = Math.round(num(t?.seepReach, TUNING.seepReach, 1, 8));
+  const was = ctx.multiscale;
   ctx.multiscale = bool(t?.multiscale, ctx.multiscale, TUNING.multiscale);
+  if (ctx.multiscale !== was && ctx.dropZooms) ctx.dropZooms();
   ctx.dyeOnly = bool(t?.dyeOnly, ctx.dyeOnly, false);
   const out = tuningOf(ctx);
   for (const s of [ctx.cuspGL, ctx.zoomGL, ctx.hypZoomGL, ctx.sphereZoomGL]) {

@@ -100,7 +100,7 @@ The largest engine, some hundred and forty files, from the page down to the card
 | What | Files |
 |---|---|
 | The loop: what the page asks of it, frame by frame | `fluid-loop.js`, put together from `fluid-loop-domain.js` (the piece of surface it is kept on), `fluid-step.js` and `fluid-feed.js` (a step, and what streams in before it), `fluid-shutter.js` (how a frame is exposed), `fluid-settings.js`, `fluid-paint.js` (the pencil), `fluid-turn-solve.js`, `fluid-told.js` and `fluid-ui.js`; what they know together is `fluid-loop-state.js` |
-| The engine on the planes | `fluid-gl.js`, parts that share one record, `fluid-gl-record.js`: a step is `fluid-gl-step.js`, a frame `fluid-gl-frame.js`, the programs `fluid-gl-compile.js` |
+| The engine on the planes | `fluid-gl.js`, parts that share one record, `fluid-gl-record.js`: a step is `fluid-gl-step.js`, a frame `fluid-gl-frame.js`, the programs `fluid-gl-compile.js`, each drawn with ahead of the frame that needs it: `fluid-gl-warm.js`, by `first-draw.js` |
 | A frame, drawn | `fluid-gl-render.js`, and `fluid-display-*.js`: `-flat`, `-hyp` and `-sphere` begin the three geometries |
 | The ball | `fluid-sphere-gl.js`, and its parts over one record: `fluid-sphere-step.js`, `fluid-sphere-render.js`, … |
 | The finer window of a zoom | what the three have alike: `fluid-zoom-core.js`, `fluid-zoom-runtime.js`, `fluid-zoom-step.js`; the plane's `fluid-zoom-gl.js`, the hyperbolic plane's `fluid-hyp-zoom-gl.js`, the ball's `fluid-sphere-zoom-gl.js` |
@@ -125,6 +125,9 @@ The largest engine, some hundred and forty files, from the page down to the card
   step of `page-load.js`.
 - **A choice by device, by level or by chart**: in a `plan-*.js` or `device-profile.js`, never in an engine
   (`test/by-case.test.js` counts the ones that are left).
+- **A program of the fluid**: in the table of the engine that draws with it, with what it draws into beside it (`into`, by the
+  names in `fluid-gl-warm.js`), so that no frame of a running picture is the first to draw with it
+  (`test/fluid-first-draws.test.js`).
 - **A new file**: its line in `tools/test-areas.json`, so that a change to it runs its checks; and here, if it is a part.
 
 ## What proves that nothing changed

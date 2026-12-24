@@ -1,5 +1,5 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
-import { section, ok, waitFrames, openBare, state } from '../harness.mjs';
+import { section, ok, waitFrames, openBare, state, rest } from '../harness.mjs';
 
 // Space stops active plane Play first, then toggles pause/resume of animated prints.
 // The separate on-stage #anim-pause button pauses/resumes animated prints independently
@@ -91,6 +91,7 @@ section('Space pauses Play, then the print', async () => {
     const { page, ctx } = await openBare(laptop, 'k=2345&print=chain');
     for (const print of (await state(page)).prints) {
       await page.evaluate((p) => window.orbiflow.setPrint(p), print);
+      await rest(page);
       await page.click('#go2'); await go(page);
       const started = await read(page);
       await page.keyboard.press('Space');

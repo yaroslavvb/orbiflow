@@ -37,7 +37,7 @@ const stepsDye = (pc) => !pc || pc.stepDye !== false;
 /**
  * Create the conformal cusp fluid solver sharing `gl`, `emptyVao`, and `wallUbo` with `fluid-gl.js`.
  */
-export function createFluidCuspGL(gl, { dev = deviceView(), velFmt, dyeFmt, scalarFmt, lutFmt, emptyVao, maxFoldSteps = 40, perf = null, asyncCompile = false, onReady = null }) {
+export function createFluidCuspGL(gl, { dev = deviceView(), velFmt, dyeFmt, scalarFmt, lutFmt, emptyVao, maxFoldSteps = 40, perf = null, asyncCompile = false, firstDraws = null, onReady = null }) {
   // (the solver's view of the device: the one it is handed (src/fluid-gl-children.js hands the view of the GL context's
   // class), and a desk's where none is handed. Its grids and its iterations are cuspBase of src/plan-fluid-parts.js, the
   // old lines word for word)
@@ -54,7 +54,7 @@ export function createFluidCuspGL(gl, { dev = deviceView(), velFmt, dyeFmt, scal
   let pendingDomain = null, disposed = false;
 
   const programs = createCuspPrograms(gl, {
-    asyncCompile,
+    asyncCompile, firstDraws,
     onCompiled() {
       if (pendingDomain) {
         const { domain, opts } = pendingDomain;

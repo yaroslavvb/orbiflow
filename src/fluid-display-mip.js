@@ -2,7 +2,7 @@
 // picture of its light.
 
 import { GLSL_HDR } from './fluid-shaders-common.js';
-import { createLatePrograms } from './fluid-late-programs.js';
+import { DISPLAY_VS } from './fluid-shaders-display.js';
 import { SRGB_GLSL } from './gl-utils.js';
 
 export function setMipFilter(gl, fboObj, enable, dirty = true) {
@@ -44,9 +44,12 @@ void main() {
   }
   o = acc * 0.25;
 }`;
-const linMips = createLatePrograms([LIN_MIP_FS], ([program]) => Object.assign(program, { fbo: null, wrap: -1 }));
+/** Its program, with what it draws into (fluid-gl-warm.js). */
+export const LIGHT_PROGRAM = Object.freeze([DISPLAY_VS, LIN_MIP_FS, Object.freeze({ into: 'dye' })]);
 
-// The small picture's target, wrapping as the ink's own piece does.
+// The small picture's target, wrapping as the ink's own piece does. (Kept with the program, which is made anew with each life of the
+// context. A context that was lost and comes back is the same object, and its programs and pictures of before are no use to it:
+// the pass drew this small picture over the canvas)
 function linMipTarget(ctx, linMip, wrapMode) {
   const gl = ctx.gl;
   if (!linMip.fbo) {
@@ -71,10 +74,8 @@ function linMipTarget(ctx, linMip, wrapMode) {
 export function prepareLinMip(ctx, srcObj, darkMode, wrapMode, restoreFbo, wPx, hPx) {
   const gl = ctx.gl;
   if (!gl || !srcObj?.tex || !gl.LINEAR_MIPMAP_LINEAR || typeof gl.generateMipmap !== 'function') return null;
-  // (kept by the vertex array, which is made anew with each life of the context. A context that was lost and comes back is the same
-  //  object, and its programs and pictures of before are no use to it: the pass drew this small picture over the canvas)
-  const life = ctx.emptyVao || gl, linMip = linMips.get(gl, life, true);
-  if (!linMip) return null;
+  const linMip = ctx.lateProgram('mip.light');
+  if (!linMip || linMip.failed) return null;
   const { prog, u } = linMip;
   let target;
   try {
@@ -93,7 +94,7 @@ export function prepareLinMip(ctx, srcObj, darkMode, wrapMode, restoreFbo, wPx, 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     setMipFilter(gl, target, true);
   } catch {
-    linMips.drop(life);
+    linMip.failed = true;
     target = null;
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, restoreFbo);

@@ -8,6 +8,7 @@
 import { readGlRenderer, classifyGpu } from './governor.js';
 import { deviceView } from './device-profile.js';
 import { base, pressureBase, caches, simFaceRes } from './plan-fluid-sphere.js';
+import { sphereChartGeom } from './sphere-chart.js';
 import { setPassStateGl } from './fluid-shaders-common.js';
 import { MAX_SPHERE_SPLAT_COPIES, MAX_SPHERE_GROUP, SPHERE_CHART_PACE, sphereChartPace, SPHERE_FLUID_SHADERS, buildSphereMrtShader } from './fluid-sphere-shaders.js';
 import { sphereFormats } from './fluid-sphere-formats.js';
@@ -15,9 +16,9 @@ import { createSphereTargets } from './fluid-sphere-targets.js';
 import { createSpherePrograms } from './fluid-sphere-programs.js';
 import { createSphereFolds } from './fluid-sphere-folds.js';
 import { createSphereSplats } from './fluid-sphere-splats.js';
-import { createSphereHand } from './fluid-sphere-hand.js';
+import { createSphereHand, handPrograms } from './fluid-sphere-hand.js';
 import { createSphereStep } from './fluid-sphere-step.js';
-import { createSphereTent } from './fluid-sphere-tent.js';
+import { createSphereTent, tentPrograms } from './fluid-sphere-tent.js';
 import { createSphereRender, softSphereTentPlan, globeSheetRadius, SPHERE_FLUID_MAX_TAPS } from './fluid-sphere-render.js';
 import './fluid-flags.js';   // last of the modules: the page's flags keep their order (src/fluid-flags.js says why)
 
@@ -46,7 +47,11 @@ export function cubeDirJS(face, u, v) {
   return [x / l, y / l, z / l];
 }
 
-export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuClass = undefined, highResTouch = undefined, emptyVao = null, perf = null, asyncCompile = false, onReady = null } = {}) {
+/**
+ * `piece`: the sphere it is made for, which an async engine makes its programs by (whether they are to have a hand's among them).
+ * `mayBegin`: whether a program may be begun in this frame of a picture that runs.
+ */
+export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuClass = undefined, highResTouch = undefined, emptyVao = null, perf = null, asyncCompile = false, piece = null, mayBegin = () => true, onReady = null } = {}) {
   // (the view of the two flags as they were given, before a class is held: the plan's levers are handed it until then)
   const devHead = deviceView({ isPhone, isTouch });
   const { BASE_SIM_RES, SIM_RES, BASE_DYE_RES } = base(devHead, {}, {});
@@ -77,9 +82,15 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   let pendingDomainArgs = null;
 
   const formats = sphereFormats(gl);
+  const ownedVao = emptyVao || gl.createVertexArray();
+  // (in the page the ball is shown when all it draws with has been drawn with once: the shutter of a turn too, and the hand of a
+  //  piece that opens with an offset)
+  const handW = formats.mrtWidth(), itsHand = asyncCompile ? handPrograms(piece, formats.vecFmt, handW) : [];
   const programs = createSpherePrograms(gl, {
-    formats, parallelExt, asyncCompile,
-    onCompiled() {
+    formats, parallelExt, asyncCompile, vao: ownedVao, beside: asyncCompile ? [...tentPrograms(gl, formats.vecFmt), ...itsHand] : [],
+    onCompiled([pass1, pass2, handP]) {
+      tent.give(pass1, pass2);
+      if (itsHand.length) hand.give(handW, handP);
       if (pendingDomainArgs) {
         const { domain, opts } = pendingDomainArgs;
         pendingDomainArgs = null;
@@ -88,13 +99,12 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       if (typeof onReady === 'function') onReady();
     },
   });
-  const ownedVao = emptyVao || gl.createVertexArray();
   const setPassState = () => setPassStateGl(gl, ownedVao);
   const targets = createSphereTargets(gl, ball, formats);
-  targets.ensureDye();
+  if (!asyncCompile) targets.ensureDye();       // (in the page they are made with the piece, as large as its first frame wants them)
   const folds = createSphereFolds(gl, ball, { most: caches(dev), formats, targets, programs, setPassState });
   const laySplats = createSphereSplats(gl, ball, { targets, folds, programs });
-  const hand = createSphereHand(gl, ball, { parallelExt, targets, folds, fmt: formats.vecFmt });
+  const hand = createSphereHand(gl, ball, { parallelExt, asyncCompile, mayBegin, vao: ownedVao, targets, folds, fmt: formats.vecFmt });
   const stepper = createSphereStep(gl, ball, { dev, baseIters: PRESSURE_ITERS, formats, targets, programs, folds, laySplats, hand, setPassState });
   const tent = createSphereTent(gl, { dev, fmt: formats.vecFmt, parallelExt, linkMade: programs.linkMade });
   const picture = createSphereRender(gl, ball, { dev, baseDyeRes: BASE_DYE_RES, formats, targets, programs, tent, vao: ownedVao, setDyeRes, setPassState });
@@ -129,6 +139,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
 
   function clearAll() {
     targets.ensureSim();
+    targets.ensureDye();
     const { velCube, dyeCube, dyeTmpCube, pressureCube, divCube, curlCube } = ball;
     targets.clearCubes([velCube.read, velCube.write, dyeCube.read, dyeCube.write, dyeTmpCube, pressureCube.read, pressureCube.write, divCube, curlCube]);
   }
@@ -162,11 +173,12 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     isTentReady: tent.isReady,
     setPerf(p) { ball.perfHooks = p || null; },
 
-    setDomain(domain, { preserve = false, lowTier = false } = {}) {
+    /** `seen`: how the piece will be shown, { chart, wPx, hPx, tier }, where that is known. */
+    setDomain(domain, { preserve = false, lowTier = false, seen = null } = {}) {
       if (!domain || domain.kind !== 'S') return;
       if (!programs.isReady()) {
         ball.domain = domain;
-        pendingDomainArgs = { domain, opts: { preserve, lowTier } };
+        pendingDomainArgs = { domain, opts: { preserve, lowTier, seen } };
         return;
       }
       ball.lowTier = !!lowTier;
@@ -178,6 +190,11 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       const firstSimInit = !ball.velCube;
       if (setSimRes(wantSimRes) && !firstSimInit) preserve = false;
       ball.domain = domain;
+      // (the ink's faces as the first frame will want them. Asked for there, the two tables were baked twice and the ink was carried
+      //  over from one cube to another in the frame that shows the ball first)
+      const wantDyeRes = seen && !preserve ? picture.wantDyeRes(sphereChartGeom(seen.chart, seen.wPx, seen.hPx), seen.wPx, seen.tier) : ball.dyeRes;
+      if (wantDyeRes !== ball.dyeRes) { ball.dyeRes = wantDyeRes; folds.forgetDye(); }
+      targets.ensureDye();
       const mrtW = formats.mrtWidth();
       folds.bake(domain, mrtW);
       setPassState();

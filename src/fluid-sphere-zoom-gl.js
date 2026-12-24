@@ -17,7 +17,7 @@ import {
 } from './fluid-zoom-core.js';
 import { createZoomRuntime } from './fluid-zoom-runtime.js';
 import {
-  assignZoomCoreProgs, bindZoomShiftExtras, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
+  zoomPasses, bindZoomShiftExtras, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
 } from './fluid-zoom-step.js';
 import { createHomeTable, createCubeSlots } from './fluid-sphere-zoom-parts.js';
 import {
@@ -91,11 +91,12 @@ function shutterShare(motionAlpha, nTaps, travelPx, activePlay, open) {
 }
 
 /**
- * Create the lazily-allocated conformal stereographic tangent-plane nested spherical zoom solver.
+ * Create the lazily-allocated conformal stereographic tangent-plane nested spherical zoom solver. `making`: how its programs are
+ * made, and the vertex array and meters it shares (fluid-zoom-runtime.js: staggered, mayBegin, firstDraws; emptyVao, perf).
  */
 export function createFluidSphereZoomGL(
   gl,
-  { velFmt, dyeFmt, scalarFmt, lutFmt = null, dev = deviceView(), simRes = null, dyeRes = null, emptyVao = null, perf = null, staggered = false } = {},
+  { velFmt, dyeFmt, scalarFmt, lutFmt = null, dev = deviceView(), simRes = null, dyeRes = null, multiscale = true, ...making } = {},
 ) {
   // (the view it is handed (src/fluid-gl-children.js hands the view of the engine's detector's two flags), and a desk's
   // where none is handed; the plan's zoomBase is handed it)
@@ -104,25 +105,26 @@ export function createFluidSphereZoomGL(
   const progs = {};
   const home = createHomeTable(gl, lutFmt || dyeFmt);
   const cubes = createCubeSlots(gl);
-  let compositeP = null;
-  let splatVelP = null;
-  let splatDyeP = null;
-  const isSplatReady = () => !!(splatVelP && splatDyeP);
+  // (at one scale a splat pushes nothing in the window, whose flow is the ball's)
+  const splats = [
+    ...(multiscale ? [{ name: 'splatVelP', into: 'vel', fs: SPHERE_ZOOM_SPLAT_VEL_FS }] : []), { name: 'splatDyeP', into: 'dye', fs: SPHERE_ZOOM_SPLAT_DYE_FS },
+  ];
+  const isSplatReady = () => splats.every(({ name }) => progs[name]);
 
   const rt = createZoomRuntime(gl, {
+    ...making,
     label: 'fluid-sphere-zoom-gl',
-    coreFsList: [SPHERE_ZOOM_BAKE_FOLD_FS, ...SPHERE_ZOOM_PASSES, SPHERE_ZOOM_COMPOSITE_FS],
-    getSplatFsList: () => [SPHERE_ZOOM_SPLAT_VEL_FS, SPHERE_ZOOM_SPLAT_DYE_FS],
-    simRes: SIM_RES, dyeRes: DYE_RES, velFmt, dyeFmt, scalarFmt, emptyVao, perf, staggered,
+    coreFsList: [
+      { name: 'bakeP', into: 'dye', fs: SPHERE_ZOOM_BAKE_FOLD_FS }, ...zoomPasses(SPHERE_ZOOM_PASSES, multiscale),
+      { name: 'compositeP', into: 'over', fs: SPHERE_ZOOM_COMPOSITE_FS },
+    ],
+    getSplatFsList: () => splats,
+    simRes: SIM_RES, dyeRes: DYE_RES, velFmt, dyeFmt, scalarFmt, multiscale,
     // Pre-warm splat shaders alongside core shaders at rest on tablets/desktop so the first Play or drag
     // frame never blocks on lazy compilation; phones still step them one at a time via warmStep.
     splatBudget: 2, queueSplatEarly: !dev.isPhone, requireReadyForSplat: false,
-    onAssignCore: (c) => {
-      home.takeProgram(c[0]);
-      assignZoomCoreProgs(progs, c.slice(1));
-      compositeP = c[c.length - 1];
-    },
-    onAssignSplat: (idx, compiled) => { if (idx === 0) splatVelP = compiled; else splatDyeP = compiled; },
+    onAssignCore: (made) => { Object.assign(progs, made); home.takeProgram(progs.bakeP); },
+    onAssignSplat: (idx, compiled) => { progs[splats[idx].name] = compiled; },
     onSplatReady: isSplatReady,
     onAllocateExtraFbos: () => {
       const { foldOctFbo, groupTex } = home.make();
@@ -273,8 +275,8 @@ export function createFluidSphereZoomGL(
       if (!rt.ensureSplatProgs()) return false;
       rt.setPassState();
       const flushChunk = (copyCount, pktCount, hasPush) => {
-        if (hasPush && st.multiscale && !dyeOnly) laySplatFlow(splatVelP, copyCount);
-        laySplatInk(splatDyeP, copyCount, pktCount);
+        if (hasPush && st.multiscale && !dyeOnly) laySplatFlow(progs.splatVelP, copyCount);
+        laySplatInk(progs.splatDyeP, copyCount, pktCount);
       };
       const lay = (pkts, scale) => {
         pack.scale = scale;
@@ -433,7 +435,7 @@ export function createFluidSphereZoomGL(
       const Gs = sphereChartGeom(chart, W, H, picToDom && picToDom.peircePan, zoom, fitW || W);
       activeChart = Gs.chart || 'globe';
       const V = (picToDom && picToDom.view) || I3;
-      const { prog, u } = compositeP;
+      const { prog, u } = progs.compositeP;
 
       rt.setPassState();
       gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo);
@@ -470,8 +472,8 @@ export function createFluidSphereZoomGL(
     },
 
     dispose() {
-      rt.dispose([splatVelP, splatDyeP]);
-      splatVelP = splatDyeP = null;
+      rt.dispose(splats.map(({ name }) => progs[name]));
+      for (const { name } of splats) progs[name] = null;
       home.forget();
       cubes.forget();
       baseMethods.invalidate();

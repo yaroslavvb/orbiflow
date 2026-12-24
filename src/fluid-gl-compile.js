@@ -1,9 +1,9 @@
-// fluid-gl-compile.js — the engine's programs: which there are, when the card makes each, and how they are begun and warmed ahead of
-// their first use, so that no frame waits for one.
+// fluid-gl-compile.js — the engine's programs: which there are, when the card makes each, and how they are begun and drawn with ahead
+// of their first use, so that no frame waits for one.
 
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
-import { createGpuFenceTracker } from './gpu-monitor.js';
+import { turnsOf, forgetTurns } from './first-draw.js';
 import { QUAD_VS, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch } from './gl-utils.js';
 import {
   BAKE_FOLD_LUT_FS, REMAP_FS, SPLAT_VEL_FS, SPLAT_DYE_FS, BATCH_SPLAT_VEL_FS, BATCH_SPLAT_DYE_FS,
@@ -16,59 +16,84 @@ import {
 import { FLOW_PLANE_FAST_FS } from './chain-gl-shaders.js';
 import { HOLD_PROGRAMS } from './fluid-hold-shaders.js';
 import { TURN_PROGRAMS } from './fluid-turn-shaders.js';
+import { CHART_PROGRAMS } from './fluid-shaders-chart-shut.js';
+import { LIGHT_PROGRAM } from './fluid-display-mip.js';
 import { turnFor } from './tc-turn.js';
+import { normEuclidChart } from './euclid-chart.js';
 import { INK_H_VS, INK_H_FS, INK_E_VS, INK_E_FS, createFluidInk, bindInkBlock, inkTilesOn } from './fluid-gl-ink.js';
-import { WARM_DRAWN, warmProgramPso, warmInitial2DPso } from './fluid-gl-warm.js';
+import { firstDrawsOf } from './fluid-gl-warm.js';
+import { holdOf } from './fluid-gl-film.js';
+import { BLOOM_PROGRAMS } from './fluid-bloom-gl.js';
 import { shaderCompile } from './shader-compile.js';
 
 const under = (head, specs) => Object.fromEntries(Object.entries(specs).map(([name, spec]) => [`${head}.${name}`, spec]));
 
-/** Every program by its name: the sources of its two shaders, and the blocks it reads (gl-utils.js, stageProgramSpec). */
+/**
+ * Every program by its name: the sources of its two shaders, the blocks it reads (gl-utils.js, stageProgramSpec), and what it draws into
+ * (`into`: fluid-gl-warm.js), which it is drawn into once before a frame needs it.
+ */
 const SPECS = {
-  bakeFoldP: [QUAD_VS, BAKE_FOLD_LUT_FS, { wall: true }],
-  remapP: [QUAD_VS, REMAP_FS, { wall: true }],
-  batchSplatVelP: [QUAD_VS, BATCH_SPLAT_VEL_FS, { splat: true }],
-  batchSplatDyeP: [QUAD_VS, BATCH_SPLAT_DYE_FS, { splat: true }],
-  inkHP: [INK_H_VS, INK_H_FS, { wall: true, label: 'fluid-gl ink H' }],
-  inkEP: [INK_E_VS, INK_E_FS, { label: 'fluid-gl ink E' }],
-  splatVelP: [QUAD_VS, SPLAT_VEL_FS],
-  splatDyeP: [QUAD_VS, SPLAT_DYE_FS],
-  syncVelP: [QUAD_VS, SYNC_VEL_FS],
-  syncDyeP: [QUAD_VS, SYNC_DYE_FS],
-  curlP: [QUAD_VS, CURL_FS],
-  vorticityP: [QUAD_VS, VORTICITY_FS],
-  divP: [QUAD_VS, DIVERGENCE_FS],
-  clearP: [QUAD_VS, CLEAR_PRESSURE_FS],
-  pressureP: [QUAD_VS, PRESSURE_FS],
-  gradSubP: [QUAD_VS, GRAD_SUB_FS],
-  advectVelP: [QUAD_VS, ADVECT_VEL_FS],
-  advectDyeP: [QUAD_VS, ADVECT_DYE_FS],
-  macCormackDyeP: [QUAD_VS, MACCORMACK_DYE_FS],
-  seepDyeP: [QUAD_VS, SEEP_DYE_FS],
-  displayHP: [DISPLAY_VS, DISPLAY_H_FS, { wall: true }],
-  displayHFastP: [DISPLAY_VS, DISPLAY_H_FAST_FS, { wall: true }],
-  flowFluidHP: [DISPLAY_VS, FLOW_FLUID_H_FS],
-  bakeDisplayUvP: [DISPLAY_VS, BAKE_DISPLAY_UV_FS, { wall: true }],
-  displayCachedHP: [DISPLAY_VS, DISPLAY_CACHED_H_FS],
-  displayEP: [DISPLAY_VS, DISPLAY_E_FS],
-  flowPlaneFastP: [DISPLAY_VS, FLOW_PLANE_FAST_FS],
+  bakeFoldP: [QUAD_VS, BAKE_FOLD_LUT_FS, { wall: true, into: 'table' }],
+  remapP: [QUAD_VS, REMAP_FS, { wall: true, into: 'dye vel table' }],
+  batchSplatVelP: [QUAD_VS, BATCH_SPLAT_VEL_FS, { splat: true, into: 'vel' }],
+  batchSplatDyeP: [QUAD_VS, BATCH_SPLAT_DYE_FS, { splat: true, into: 'dye' }],
+  inkHP: [INK_H_VS, INK_H_FS, { wall: true, into: 'ink', label: 'fluid-gl ink H' }],
+  inkEP: [INK_E_VS, INK_E_FS, { into: 'ink', label: 'fluid-gl ink E' }],
+  splatVelP: [QUAD_VS, SPLAT_VEL_FS, { into: 'vel' }],
+  splatDyeP: [QUAD_VS, SPLAT_DYE_FS, { into: 'dye' }],
+  syncVelP: [QUAD_VS, SYNC_VEL_FS, { into: 'vel' }],
+  syncDyeP: [QUAD_VS, SYNC_DYE_FS, { into: 'dye' }],
+  curlP: [QUAD_VS, CURL_FS, { into: 'scalar' }],
+  vorticityP: [QUAD_VS, VORTICITY_FS, { into: 'vel' }],
+  divP: [QUAD_VS, DIVERGENCE_FS, { into: 'scalar' }],
+  clearP: [QUAD_VS, CLEAR_PRESSURE_FS, { into: 'scalar' }],
+  pressureP: [QUAD_VS, PRESSURE_FS, { into: 'scalar' }],
+  gradSubP: [QUAD_VS, GRAD_SUB_FS, { into: 'vel' }],
+  advectVelP: [QUAD_VS, ADVECT_VEL_FS, { into: 'vel' }],
+  advectDyeP: [QUAD_VS, ADVECT_DYE_FS, { into: 'dye' }],
+  macCormackDyeP: [QUAD_VS, MACCORMACK_DYE_FS, { into: 'dye' }],
+  seepDyeP: [QUAD_VS, SEEP_DYE_FS, { into: 'dye' }],
+  displayHP: [DISPLAY_VS, DISPLAY_H_FS, { wall: true, into: 'shown' }],
+  displayHFastP: [DISPLAY_VS, DISPLAY_H_FAST_FS, { wall: true, into: 'shutter shown' }],
+  flowFluidHP: [DISPLAY_VS, FLOW_FLUID_H_FS, { into: 'shutter shown' }],
+  bakeDisplayUvP: [DISPLAY_VS, BAKE_DISPLAY_UV_FS, { wall: true, into: 'uv uvCusps' }],
+  displayCachedHP: [DISPLAY_VS, DISPLAY_CACHED_H_FS, { into: 'shown' }],
+  displayEP: [DISPLAY_VS, DISPLAY_E_FS, { into: 'shutter shown' }],
+  flowPlaneFastP: [DISPLAY_VS, FLOW_PLANE_FAST_FS, { into: 'shutter shown' }],
+  'mip.light': LIGHT_PROGRAM,
+  ...under('chart', CHART_PROGRAMS),
   ...under('hold', HOLD_PROGRAMS),
   ...under('turn', TURN_PROGRAMS),
 };
 
 const isInk = (key) => key === 'inkHP' || key === 'inkEP';
+/** Those that a picture can do without, where the card will not have them: a step then lays its ink by the passes, and so on. */
+const canSpare = (key) => isInk(key) || key === 'flowPlaneFastP' || key.includes('.');
+
+/** The programs of a first flat or hyperbolic picture, in the order they are begun, each with the kind of piece it is for ('' is both). */
+const coreList = () => [
+  ['bakeFoldP', ''], ['remapP', ''], ['batchSplatVelP', ''],
+  ...(inkTilesOn() ? [['inkHP', 'H'], ['inkEP', 'E']] : [['batchSplatDyeP', '']]),
+  ['syncVelP', ''], ['syncDyeP', ''], ['curlP', ''], ['vorticityP', ''], ['divP', ''], ['pressureP', ''], ['gradSubP', ''],
+  ['advectVelP', ''], ['advectDyeP', ''], ['macCormackDyeP', ''],
+  ['displayHFastP', 'H'], ['flowFluidHP', 'H'], ['bakeDisplayUvP', 'H'], ['displayCachedHP', 'H'], ['displayEP', 'E'], ['flowPlaneFastP', 'E'],
+];
 
 /**
- * The programs of a first flat or hyperbolic picture, in the order they are begun, each with the kind of piece it is
- * for: '' is both, and 'later' is both too, but only once that picture has been drawn.
+ * What the piece `d` is drawn with besides, in the chart it opens in: the light of its ink where the picture shrinks it, the chart's
+ * shutter and the sheet of a sphere that turns, and the hand's programs and the film's where its assignment has any.
  */
-const coreList = () => [
-  ['bakeFoldP', ''], ['remapP', 'later'], ['batchSplatVelP', ''],
-  ...(inkTilesOn() ? [['inkHP', 'H'], ['inkEP', 'E']] : [['batchSplatDyeP', '']]),
-  ['syncVelP', ''], ['curlP', ''], ['vorticityP', ''], ['divP', ''], ['pressureP', ''], ['gradSubP', ''],
-  ['advectVelP', ''], ['advectDyeP', ''], ['macCormackDyeP', ''],
-  ['displayHFastP', 'H'], ['flowFluidHP', 'H'], ['bakeDisplayUvP', 'H'], ['displayCachedHP', 'H'], ['displayEP', 'E'],
-];
+function alsoFor(d, chart) {
+  const hold = !!holdOf(d), turn = !!turnFor(d), H = d?.kind === 'H', type = d?.frieze ? 'frieze' : d?.rosette ? 'rosette' : 'wallpaper';
+  const bent = d?.kind === 'E' ? normEuclidChart(chart, type) : 'plane', sphere = bent === 'riemann';
+  return [
+    ...((H ? !d.colorSym && !d.hasFunnel : sphere && type === 'wallpaper') ? ['mip.light'] : []),
+    ...(bent !== 'plane' ? ['chart.shut'] : []), ...(sphere ? ['chart.up'] : []),
+    ...(sphere && flag('fluid.riemannSheet') ? ['chart.bake', 'chart.read', 'chart.span', 'chart.sum'] : []),
+    ...(hold ? ['hold.flat'] : []), ...((hold || turn) && H ? ['hold.table'] : []), ...(hold && H ? ['hold.plane'] : []),
+    ...(turn ? Object.keys(TURN_PROGRAMS).map((name) => 'turn.' + name) : []),
+  ];
+}
 
 const canHold = (d) => !!d && (d.kind === 'E' ? !d.frieze && !d.rosette : d.kind === 'H');      // (a piece with cusps takes an offset too since Sat 12 Dec 2026)
 const canHoldH = (d) => canHold(d) && d.kind === 'H';
@@ -79,31 +104,27 @@ export function installPrograms(ctx) {
   // (`when`: a program that only some pieces use is made at idle on those; on the others when it is first asked for)
   // Leave the unbatched, unfused and legacy shutter programs to their explicit
   // callers when their runtime flags (`fluid.batchSplat`, `fluid.fusePasses`,
-  // `fluid.fastShutter`) are enabled (`cw-13`). syncDye still warms because a
-  // domain change can preserve the ink.
+  // `fluid.fastShutter`) are enabled (`cw-13`).
   const warmFallbackSplat = () => !isTouch && !flag('fluid.batchSplat');
   const warmFallbackFuse = () => !isTouch && !flag('fluid.fusePasses');
   const warmFallbackShutter = () => !isTouch && !flag('fluid.fastShutter');
-  /** The programs that are made at idle, one after another, or by whoever asks first. */
+  /** The programs that are begun at idle, one after another, or by whoever asks first. */
   const LAZY_WARM_LIST = [
     { key: 'splatVelP', when: warmFallbackSplat }, { key: 'splatDyeP', when: warmFallbackSplat },
-    { key: 'syncDyeP' },
     { key: 'clearP', when: warmFallbackFuse }, { key: 'seepDyeP', when: warmFallbackFuse },
     { key: 'displayHP', when: warmFallbackShutter },
-    { key: 'flowFluidHP' }, { key: 'remapP' },
     { key: 'hold.flat', when: canHold }, { key: 'hold.table', when: canHoldH }, { key: 'hold.plane', when: canHoldH },
     { key: 'turn.mask', when: hasTurn }, { key: 'turn.shot', when: hasTurn }, { key: 'turn.vel', when: hasTurn },
     { key: 'turn.layer', when: hasTurn }, { key: 'turn.show', when: hasTurn },
   ];
   const notNow = (entry) => !!entry.when && !entry.when(ctx.currentDomain);
 
-  // What the card has begun and nobody has taken yet: { key, st } of the list above; { key, st, kind } of a first
-  // picture's (`st` null: not begun; `kind`: '' for either kind of piece); and the flat shutter's.
-  const lazyPending = [], corePending = [], lazyBegun = new Set();
-  let flowPlanePending = null;
-  // (with asyncCompile: the batch of the first flat or hyperbolic piece, whether it failed, the batch of the other kind,
-  // by the kind, and the wait for the first draws)
-  let compiling2DJob = null, compile2DFailed = false, psoWarmJob = null;
+  // What the card has begun and nobody has taken yet: { key, st } of the list above (or `made`: one that is at its first draws),
+  // and { key, st, kind } of a first picture's (`st` null: not begun). And those that the card would not have.
+  const lazyPending = [], corePending = [], lazyBegun = new Set(), refused = new Set();
+  // (with asyncCompile: the batch of the first flat or hyperbolic piece, whether it failed, the batch of the other kind, by the kind,
+  // the bloom's where it is alone, and whether a sphere waits for that; and the frame in which a program was begun last)
+  let compiling2DJob = null, compile2DFailed = false, bloomJob = null, bloomAwaited = false, begunAt = -1;
   const compilingCoreJobs = new Map();
 
   const gone = () => ctx.lost || !ctx.gl || !ctx.ready;
@@ -112,6 +133,8 @@ export function installPrograms(ctx) {
   const compile = (key) => compileBatch([SPECS[key]])[0];
   const linked = (st) => ctx.gl.getProgramParameter(st.prog, ctx.parallelExt.COMPLETION_STATUS_KHR);
   const put = (key, p) => { programs[key] = isInk(key) ? bindInkBlock(ctx.gl, p) : p; };
+  /** Whether one may be begun in this frame, which is then the one that is: a running picture begins no two. */
+  const mayBegin = () => begunAt !== ctx.renderCount && ((begunAt = ctx.renderCount), true);
 
   /** Take a program the card has begun; one that does not link is null, or thrown. */
   function takeStaged(st, key, throwOnErr = false) {
@@ -132,34 +155,57 @@ export function installPrograms(ctx) {
   function ensureLazy(key) {
     if (programs[key]) return programs[key];
     const at = lazyPending.findIndex((it) => it.key === key);
-    if (at >= 0) return takeStaged(lazyPending.splice(at, 1)[0].st, key, true);
-    return (programs[key] = compile(key));
+    if (at < 0) return (programs[key] = compile(key));
+    const [{ st, made }] = lazyPending.splice(at, 1);
+    if (!made) return takeStaged(st, key, true);
+    put(key, made);
+    return made;
   }
 
-  /** The same, but null while the card is still making it, so that no frame waits for one. */
+  /**
+   * The same for one that a picture can wait for: null until the card has linked it and has drawn with it once in each of its ways
+   * (first-draw.js), so that no frame waits for either; and null where the card will not have it. One is begun in a frame. (A card
+   * that does not say when a program is linked makes one in a frame, and no more. Without asyncCompile it is made at once.)
+   */
   function waitedProgram(key) {
-    if (programs[key] || !ctx.hasParallelCompile) return ensureLazy(key);
-    const at = lazyPending.findIndex((it) => it.key === key);
-    if (at < 0) { lazyPending.push({ key, st: stage(key) }); return null; }
-    if (!linked(lazyPending[at].st)) return null;
-    return takeStaged(lazyPending.splice(at, 1)[0].st, key, true);
+    if (programs[key] || refused.has(key) || gone()) return programs[key] || null;
+    const turns = ctx.asyncCompile ? turnsOf(ctx.gl) : null;
+    if (turns?.busy()) return null;
+    let it = lazyPending.find((x) => x.key === key);
+    if (it?.made) return ensureLazy(key);
+    try {
+      if (!turns) return ensureLazy(key);
+      if (!it) {
+        if (!mayBegin()) return null;
+        lazyPending.push(it = { key, st: stage(key), made: null });
+        if (ctx.hasParallelCompile) return null;
+      }
+      if (ctx.hasParallelCompile && !linked(it.st)) return null;
+      it.made = finalizeStagedProgram(ctx.gl, it.st);
+    } catch {
+      refused.add(key);
+      if (it) { cleanupStagedPrograms(ctx.gl, [it.st]); lazyPending.splice(lazyPending.indexOf(it), 1); }
+      return null;
+    }
+    firstDrawsOf(ctx, [SPECS[key]], { running: true })(0, it.made).forEach(turns.add);
+    turns.busy();
+    return null;
   }
 
-  /** One step of making them, for an idle moment. */
+  /**
+   * One step of making them, for an idle moment: the card is given one to link, and is asked nothing. Not in the page where the card
+   * does not say when a program is linked: there the picture would stand until it is.
+   */
   function warmLazyProgramsStep() {
-    if (!ctx.gl || !ctx.ready || ctx.lost) return;
+    if (gone()) return;
     if (ctx.hasParallelCompile) {
       // (one is begun in a step, and not all of them at once: where the surface had just been changed under Play, a frame
       //  had ten to begin. One that failed is not begun again)
-      const next = LAZY_WARM_LIST.find((entry) => !lazyBegun.has(entry.key) && !programs[entry.key] && !notNow(entry) && !lazyPending.some((it) => it.key === entry.key) && !corePending.some((it) => it.key === entry.key));
-      if (next) { lazyBegun.add(next.key); lazyPending.push({ key: next.key, st: stage(next.key) }); return; }
-      if (lazyPending.length === 0) return;
-      const item = lazyPending[0];
-      if (!linked(item.st)) return;
-      lazyPending.shift();
-      takeStaged(item.st, item.key);
+      const next = LAZY_WARM_LIST.find((entry) => !lazyBegun.has(entry.key) && !programs[entry.key] && !notNow(entry) && !lazyPending.some((it) => it.key === entry.key));
+      if (next && mayBegin()) { lazyBegun.add(next.key); lazyPending.push({ key: next.key, st: stage(next.key), made: null }); }
       return;
     }
+    if (ctx.asyncCompile) return;
     const next = LAZY_WARM_LIST.find((entry) => !programs[entry.key] && !notNow(entry));
     if (next) {
       try {
@@ -169,10 +215,7 @@ export function installPrograms(ctx) {
       }
       return;
     }
-    if (inkTilesOn() && !ctx.inkFailed && !(programs.inkHP && programs.inkEP)) { ensureInkP(programs.inkHP ? 'E' : 'H'); return; }
-    if (!programs.flowPlaneFastP && ctx.currentDomain && ctx.currentDomain.kind === 'E') {
-      if (ensureFlowPlaneFastP()) warmProgramPso(ctx, 'flowPlaneFastP');
-    }
+    if (inkTilesOn() && !ctx.inkFailed && !(programs.inkHP && programs.inkEP)) ensureInkP(programs.inkHP ? 'E' : 'H');
   }
 
   // ---- the programs of a first picture that were put off
@@ -192,37 +235,15 @@ export function installPrograms(ctx) {
   }
 
   /**
-   * The same, one program a frame, for a picture that moves from its first frame on: under Play no frame is at rest, and
-   * a change of surface found the other geometry's programs not begun, and waited for five of them in its own frame.
+   * The same, one program a frame, for a picture that moves from its first frame on. They are begun and no more: to take
+   * them, and to draw with them for the first time, waits for a piece of their kind (ensureKindProgramsAsync). Until Wed
+   * 23 Dec 2026 a flat picture stood for that, 0.8 to 1.2 s in all on a card that had not seen them.
    */
   function stageOnePending() {
     if (gone() || !ctx.hasParallelCompile) return false;
     const it = corePending.find((x) => !x.st);
-    if (it) it.st = stage(it.key);
+    if (it && mayBegin()) it.st = stage(it.key);
     return !!it;
-  }
-
-  function warmCorePendingStep({ skipPso = false } = {}) {
-    if (gone() || !ctx.hasParallelCompile) return false;
-    // Resting Jets still draws every frame. Give the current plane's
-    // shutter priority, and spread the other geometry over idle frames
-    // just as during Play. A switch still requests its own set at once.
-    let linkedKey = null;
-    if (flowPlanePending && linked(flowPlanePending) && takeFlowPlane()) linkedKey = 'flowPlaneFastP';
-    if (!linkedKey && stageOnePending()) return true;
-    if (!linkedKey) {
-      for (let i = corePending.length - 1; i >= 0; i--) {
-        const item = corePending[i];
-        if (!linked(item.st)) continue;
-        corePending.splice(i, 1);
-        if (takeStaged(item.st, item.key)) linkedKey = item.key;
-        break;
-      }
-    }
-    if (ctx.bloomPass) ctx.bloomPass.pollReady();
-    if (ctx.shockPass) ctx.shockPass.pollReady();
-    if (!skipPso && WARM_DRAWN.includes(linkedKey)) warmProgramPso(ctx, linkedKey);
-    return !!linkedKey;
   }
 
   // ---- those with a way of their own
@@ -242,235 +263,217 @@ export function installPrograms(ctx) {
     }
   }
 
-  function ensureFlowFluidHP() {
-    if (!programs.flowFluidHP) {
-      try {
-        programs.flowFluidHP = finalizeCoreKey('flowFluidHP') || ensureLazy('flowFluidHP');
-      } catch {
-        programs.flowFluidHP = null;
-      }
-    }
-    return programs.flowFluidHP;
-  }
-
-  function stageFlowPlaneFastP() {
-    if (programs.flowPlaneFastP || flowPlanePending || !ctx.gl || ctx.lost || !ctx.hasParallelCompile) return;
+  /** The program of a shutter's pass; null where the card will not have it, and the frame is then exposed in one pass. */
+  function ensureFlowP(key) {
+    if (programs[key] || refused.has(key) || gone()) return programs[key] || null;
     try {
-      flowPlanePending = stage('flowPlaneFastP');
+      return finalizeCoreKey(key) || ensureLazy(key);
     } catch {
-      flowPlanePending = null;
-    }
-  }
-  function takeFlowPlane() {
-    const st = flowPlanePending;
-    flowPlanePending = null;
-    return takeStaged(st, 'flowPlaneFastP');
-  }
-  function ensureFlowPlaneFastP() {
-    if (programs.flowPlaneFastP) return programs.flowPlaneFastP;
-    if (!ctx.gl || ctx.lost) return null;
-    if (flowPlanePending) return ctx.hasParallelCompile && !linked(flowPlanePending) ? null : takeFlowPlane();
-    if (ctx.hasParallelCompile) {
-      stageFlowPlaneFastP();
+      refused.add(key);
       return null;
     }
-    try {
-      programs.flowPlaneFastP = compile('flowPlaneFastP');
-    } catch {
-      programs.flowPlaneFastP = null;
-    }
-    return programs.flowPlaneFastP;
   }
 
   // ---- the first flat or hyperbolic piece
 
-  /** The programs of a first picture, split: those that a piece of that kind waits for, and those that are put off. */
+  /** The programs of a first picture, split: those that a piece of that kind waits for, and the other geometry's, which are put off. */
   function coreFor(kindHint) {
     const off = kindHint === 'E' ? 'H' : 'E', now = [], later = [];
-    for (const [key, of] of coreList()) (of === 'later' || of === off ? later : now).push({ key, st: null, kind: of === 'later' ? '' : of });
+    for (const [key, of] of coreList()) (of === off ? later : now).push({ key, st: null, kind: of });
     return { now, later };
   }
 
   // (src/plan-fluid.js, `lowExtras` and `lowSparks`: the flag is read before the classes, as reading it does nothing)
   const lowIn = () => ({ devGl: ctx.devGl, perfGovernor: flag('perf.governor') });
-  function beginBloom() {
+  function wantsBloom() {
     const skipLowExtras = fluidPlan.lowExtras(ctx.dev, lowIn());
-    if (flag('fluid.bloom') && !skipLowExtras) ctx.ensureBloomPass();
+    return flag('fluid.bloom') && !skipLowExtras;
   }
 
   /** The programs of a first picture, made now. */
   function make2DPrograms(kindHint) {
     if (!ctx.hasParallelCompile) {
-      const core = coreList().filter(([key]) => !isInk(key)), compiled = compileBatch(core.map(([key]) => SPECS[key]));
+      const core = coreList().filter(([key]) => !canSpare(key)), compiled = compileBatch(core.map(([key]) => SPECS[key]));
       for (let i = 0; i < compiled.length; i++) put(core[i][0], compiled[i]);
       if (inkTilesOn()) ensureInkP(kindHint);
       return;
     }
-    // (the first picture waits for its own programs alone: the other geometry's, and the one that carries the ink
-    // over when a shape is changed, are begun when it has been drawn)
     const { now, later } = coreFor(kindHint), staged = stageProgramSpecs(ctx.gl, now.map((it) => SPECS[it.key]));
     try {
       for (let i = 0; i < staged.length; i++) {
         const { key } = now[i];
-        if (!isInk(key)) put(key, finalizeStagedProgram(ctx.gl, staged[i]));
-        else if (!takeStaged(staged[i], key)) ctx.inkFailed = true;
+        if (!canSpare(key)) put(key, finalizeStagedProgram(ctx.gl, staged[i]));
+        else if (!takeStaged(staged[i], key)) spare(key);
       }
     } catch (err) {
       cleanupStagedPrograms(ctx.gl, staged);
       throw err;
     }
     corePending.push(...later);
-    if (kindHint === 'E') stageFlowPlaneFastP();
-    beginBloom();
+    if (wantsBloom()) ctx.ensureBloomPass();
   }
 
-  /** The grids, and the first use of what draws a piece of that kind. */
-  function finish2D(skipSparks, kindHint) {
+  /** The grids and the sparks' pictures. (The shutter's are made in the first frames, which know the picture's size: finishTwoDRender.) */
+  function finish2D(skipSparks) {
     ctx.makeGrids();
     if (!skipSparks) ctx.sparks.initFbos(ctx.DYE_RES, ctx.dyeFmt);
-    // A ResizeObserver can invalidate the overlay while shaders link.
-    // Refresh the size before any warm draws. If layout is still pending,
-    // use the smallest pooled targets with the real attachment formats.
-    ctx.seedCanvasDimsFromOverlay();
-    if (kindHint === 'H' && (ctx.lastCanvasW < 64 || ctx.lastCanvasH < 64)) ctx.ensureShutFbos(64, 64);
-    warmInitial2DPso(ctx, kindHint);
     ctx.resources2DReady = true;
   }
 
   // Lazily compile active 2D (H/E) shaders in ONE parallel batch and allocate 2D FBOs only when entering H or E.
   // Opening a spherical orbifold in Fluid/Jets skips all 29 H/E shaders & 13 2D FBOs completely!
-  function ensure2DResources(kindHint = ctx.currentDomain ? ctx.currentDomain.kind : 'H') {
+  function ensure2DResources(kindHint = ctx.currentDomain ? ctx.currentDomain.kind : 'H', piece = ctx.currentDomain) {
     if (ctx.resources2DReady) return true;
     if (gone()) return false;
-    if (ctx.asyncCompile) { begin2DAsync(kindHint); return false; }
+    if (ctx.asyncCompile) { begin2DAsync(kindHint, piece); return false; }
     make2DPrograms(kindHint);
     const skipSparks = fluidPlan.lowSparks(ctx.dev, lowIn());
     if (!skipSparks) ctx.sparks.initPrograms(ctx.rgba32fNearestCap, compileBatch);
-    finish2D(skipSparks, kindHint);
+    finish2D(skipSparks);
     return true;
   }
 
   // ---- the same in the background (asyncCompile): the page goes on, and is told when the picture can be drawn
+  //
+  // The batch is done when each of its programs has been drawn with, in every way that the picture and a hand on it draw with it
+  // (fluid-gl-warm.js), and the card is through with that. Until then nothing of it is shown: the old picture stands, or the
+  // first is not there yet, and the page is alive.
 
-  const beginBatch = (kind, specs, told) => shaderCompile.compileBatchAsync(ctx.gl, specs, {
-    label: kind === 'E' ? 'Compiling flat fluid shaders' : 'Compiling fluid shaders',
-    priority: 3,
-    allowItemError: true,
-    isCancelled: gone,
-    ...told,
-  });
-
-  /** What a batch gave, each under its key. Without its ink's program a step lays its ink by the passes (ensureInkP). */
-  function takeCompiled(items, compiled, errors) {
-    for (let i = 0; i < items.length; i++) {
-      const { key } = items[i];
-      let taken = false;
-      if (compiled[i] && !errors[i]) {
-        try { put(key, compiled[i]); taken = true; } catch { /* as one that was not made */ }
-      }
-      if (!taken && isInk(key)) ctx.inkFailed = true;
-    }
+  function beginBatch(kind, specs, { items = specs, piece = null, running = false, ...told }) {
+    return shaderCompile.compileBatchAsync(ctx.gl, items, {
+      label: kind === 'E' ? 'Compiling flat fluid shaders' : 'Compiling fluid shaders',
+      priority: 3,
+      allowItemError: true,
+      isCancelled: gone,
+      firstDraws: firstDrawsOf(ctx, specs, { piece, running }),
+      ...told,
+    });
   }
 
-  function begin2DAsync(kindHint) {
+  /** One that the card would not have. Without its ink's program a step lays its ink by the passes (ensureInkP). */
+  function spare(key) {
+    if (isInk(key)) ctx.inkFailed = true; else refused.add(key);
+  }
+  /** What a batch gave, each under its key. false where one is missing that no picture can be drawn without. */
+  function takeCompiled(keys, compiled) {
+    if (keys.some((key, i) => !compiled[i] && !canSpare(key))) return false;
+    keys.forEach((key, i) => { if (compiled[i]) put(key, compiled[i]); else spare(key); });
+    return true;
+  }
+
+  function begin2DAsync(kindHint, piece) {
     if (compiling2DJob || compile2DFailed) return;
-    const { now, later } = coreFor(kindHint);
+    const { now, later } = coreFor(kindHint), keys = [...now.map((it) => it.key), ...alsoFor(piece, ctx.lastRenderChart)];
     const skipSparks = fluidPlan.lowSparks(ctx.dev, lowIn());
-    const sparkSpecs = (!skipSparks && ctx.rgba32fNearestCap) ? ctx.sparks.getProgramSpecs() : [];
-    compiling2DJob = beginBatch(kindHint, [...now.map((it) => SPECS[it.key]), ...sparkSpecs], {
-      onDone(compiled, errors) {
+    const sparks = (!skipSparks && ctx.rgba32fNearestCap) ? ctx.sparks.getProgramSpecs() : [];
+    const bloom = wantsBloom() && !ctx.bloomPass && !bloomJob ? BLOOM_PROGRAMS : [];
+    compiling2DJob = beginBatch(kindHint, [...keys.map((key) => SPECS[key]), ...sparks, ...bloom], {
+      piece,
+      onDone(compiled) {
         compiling2DJob = null;
         if (gone()) return;
-        if (now.some((it, i) => !isInk(it.key) && (!compiled[i] || errors[i]))) { compile2DFailed = true; return; }
-        takeCompiled(now, compiled, errors);
+        if (!takeCompiled(keys, compiled)) { compile2DFailed = true; return; }
         corePending.push(...later);
-        if (kindHint === 'E' && ctx.hasParallelCompile) stageFlowPlaneFastP();
-        beginBloom();
-        if (sparkSpecs.length > 0) ctx.sparks.applyCompiledPrograms(compiled.slice(now.length));
-        finish2D(skipSparks, kindHint);
+        if (sparks.length) ctx.sparks.applyCompiledPrograms(compiled.slice(keys.length, keys.length + sparks.length));
+        if (bloom.length) ctx.giveBloom(compiled.slice(-bloom.length));
+        finish2D(skipSparks);
         ctx.setPendingDomain();
-        if (kindHint === 'H' && ctx.currentDomain?.kind === 'H' && waitForWarmDraws()) return;
         if (ctx.onShadersReady) ctx.onShadersReady();
       },
       onError() { compiling2DJob = null; compile2DFailed = true; },
       onCancel() { compiling2DJob = null; },
     });
+    awaitCusps(piece);
   }
 
   /** The programs of the kind of piece that did not come first: whether they are there; they are begun if not. */
-  function ensureKindProgramsAsync(kind) {
+  function ensureKindProgramsAsync(kind, piece = ctx.currentDomain) {
     if (!ctx.asyncCompile) return true;
     if (gone() || !ctx.resources2DReady) return false;
     if (kind !== 'H' && kind !== 'E') return true;
     if (compilingCoreJobs.has(kind)) return false;
     const needed = corePending.filter((it) => it.kind === kind);
     if (needed.length === 0) return true;
-    for (const it of needed) corePending.splice(corePending.indexOf(it), 1);
-    const ended = () => { compilingCoreJobs.delete(kind); };
-    compilingCoreJobs.set(kind, beginBatch(kind, needed.map((it) => (it.st ? { st: it.st } : SPECS[it.key])), {
-      onDone(compiled, errors) {
+    for (const key of alsoFor(piece, ctx.lastRenderChart)) if (!programs[key] && !refused.has(key)) needed.push(lazyPending.find((it) => it.key === key) || { key, st: null });
+    for (const list of [corePending, lazyPending]) for (const it of needed) if (list.includes(it)) list.splice(list.indexOf(it), 1);
+    const keys = needed.map((it) => it.key), specs = keys.map((key) => SPECS[key]), ended = () => { compilingCoreJobs.delete(kind); };
+    compilingCoreJobs.set(kind, beginBatch(kind, specs, {
+      piece,
+      items: needed.map((it, i) => (it.st ? { st: it.st } : specs[i])),
+      onDone(compiled) {
         ended();
         if (gone()) return;
-        takeCompiled(needed, compiled, errors);
-        if (kind === 'E' && ctx.hasParallelCompile) stageFlowPlaneFastP();
-        warmProgramPso(ctx, kind);
+        takeCompiled(keys, compiled);
         ctx.setPendingDomain();
         if (ctx.onShadersReady) ctx.onShadersReady();
       },
       onError: ended,
       onCancel: ended,
     }));
+    awaitCusps(piece);
     return false;
   }
 
-  // Let the driver finish the first-use pipelines before the next GL
-  // query can synchronously wait on them. Poll without holding the UI.
-  function waitForWarmDraws() {
-    const fence = createGpuFenceTracker(ctx.gl, { maxInFlight: 2 });
-    if (!fence.push()) return false;
-    const task = shaderCompile.beginTask('Preparing fluid shaders');
-    let timer;
-    const poll = () => {
-      if (fence.poll().inFlight) { timer = setTimeout(poll, 12); return; }
-      psoWarmJob = null;
-      task.finish();
+  /** The bloom's programs in a batch of their own: where they are first asked for in a picture that runs, or before a sphere is shown, which has none of the engine's others. */
+  function beginBloom(running = true) {
+    if (bloomJob || compiling2DJob || gone()) return;
+    const ended = (made) => {
+      bloomJob = null;
+      if (!gone()) ctx.giveBloom(made);
+      if (running) return;
+      bloomAwaited = false;
       if (ctx.onShadersReady) ctx.onShadersReady();
     };
-    psoWarmJob = { cancel() { clearTimeout(timer); fence.reset(); task.cancel(); } };
-    timer = setTimeout(poll, 0);
-    return true;
+    bloomAwaited = !running;
+    bloomJob = beginBatch('', BLOOM_PROGRAMS, { running, onDone: ended, onError: () => ended([null]), onCancel() { bloomJob = null; bloomAwaited = false; } });
+  }
+  /** Before the first sphere is shown: it waits for these as for its own (isKindShadersReady). */
+  function beginSphereBloom() { if (!ctx.bloomPass && wantsBloom()) beginBloom(false); }
+
+  /** The cusps' solver of a piece that is waited for in any case, begun with the piece's own programs: the picture waits for both. */
+  function awaitCusps(piece) {
+    if (ctx.cuspGL || !piece?.cusps?.length) return;
+    ctx.cuspsAwaited = true;
+    if (!ctx.ensureCuspGL()) ctx.cuspsAwaited = false;
+  }
+  /**
+   * The first draws of the cusps' programs (`specs`). Where a picture runs already without them they come one at a time, and with them
+   * that of the places kept for a picture that stands, which on such a piece have the cusps' beside them.
+   */
+  function cuspFirstDraws(specs) {
+    const running = !ctx.cuspsAwaited, own = firstDrawsOf(ctx, specs, { running }), uv = programs.bakeDisplayUvP;
+    if (!running || !uv) return own;
+    const kept = firstDrawsOf(ctx, [SPECS.bakeDisplayUvP], { piece: ctx.currentDomain, running })(0, uv);
+    return (idx, made) => (idx ? own(idx, made) : [...own(idx, made), ...kept]);
   }
 
   // ---- how it stands, and letting go
 
   const unready = (solver) => solver && typeof solver.isReady === 'function' && !solver.isReady();
-  const isCompilingNow = () => Boolean(compiling2DJob || psoWarmJob || compilingCoreJobs.size > 0 || unready(ctx.sphereGL) || unready(ctx.cuspGL));
+  const isCompilingNow = () => Boolean(compiling2DJob || compilingCoreJobs.size > 0 || bloomAwaited || unready(ctx.sphereGL) || unready(ctx.cuspGL));
   const isKindShadersReady = (kind = ctx.currentDomain ? ctx.currentDomain.kind : null) => {
     if (!ctx.ready || ctx.lost) return false;
     if (!ctx.asyncCompile) return true;
     if (!kind) return !compiling2DJob;
-    if (kind === 'S') return Boolean(ctx.sphereGL && !unready(ctx.sphereGL));
-    if (!ctx.resources2DReady || (kind === 'H' && psoWarmJob)) return false;
-    if (kind === 'H') return Boolean(programs.displayHFastP && programs.bakeDisplayUvP && programs.displayCachedHP && programs.flowFluidHP);
+    if (kind === 'S') return Boolean(ctx.sphereGL && !unready(ctx.sphereGL) && !bloomAwaited);
+    if (!ctx.resources2DReady) return false;
+    if (kind === 'H') return Boolean(programs.displayHFastP && programs.bakeDisplayUvP && programs.displayCachedHP && programs.flowFluidHP && !(ctx.cuspsAwaited && ctx.currentDomain?.cusps?.length));
     if (kind === 'E') return Boolean(programs.displayEP);
     return true;
   };
 
   /** Leave what the card has begun and nobody has taken. */
   function clearPendingPrograms() {
-    if (compiling2DJob) { compiling2DJob.cancel(); compiling2DJob = null; }
-    if (psoWarmJob) { psoWarmJob.cancel(); psoWarmJob = null; }
-    for (const job of compilingCoreJobs.values()) job.cancel();
+    for (const job of [compiling2DJob, bloomJob, ...compilingCoreJobs.values()]) if (job) job.cancel();
+    compiling2DJob = bloomJob = null;
+    bloomAwaited = ctx.cuspsAwaited = false;
     compilingCoreJobs.clear();
     for (const list of [lazyPending, corePending]) {
       cleanupStagedPrograms(ctx.gl, list.map((it) => it.st));
       list.length = 0;
     }
-    if (flowPlanePending) {
-      cleanupStagedPrograms(ctx.gl, [flowPlanePending]);
-      flowPlanePending = null;
-    }
     lazyBegun.clear();
+    forgetTurns(ctx.gl);
   }
 
   /** Another card's context: none of the programs is made yet. */
@@ -479,6 +482,7 @@ export function installPrograms(ctx) {
     ctx.inkGL = null;
     ctx.inkFailed = false;
     compile2DFailed = false;
+    refused.clear();
   }
 
   Object.assign(ctx, {
@@ -489,12 +493,14 @@ export function installPrograms(ctx) {
     ensureClearP: () => ensureLazy('clearP'),
     ensureSeepDyeP: () => ensureLazy('seepDyeP'),
     ensureDisplayHP: () => ensureLazy('displayHP'),
+    /** Any other of the list that a picture can wait for: the chart's (fluid-display-flat.js), the light's (fluid-display-mip.js). */
+    lateProgram: waitedProgram,
     /** A program of the hand (fluid-hold-gl.js); and of the film run backwards (fluid-turn-gl.js), whose table on a hyperbolic piece is the hand's. */
     holdProgram: (name) => waitedProgram('hold.' + name),
     turnProgram: (name) => waitedProgram(name === 'table' ? 'hold.table' : 'turn.' + name),
-    ensureInkP, ensureFlowFluidHP, ensureFlowPlaneFastP, stageFlowPlaneFastP, ensure2DResources, ensureKindProgramsAsync,
-    stageCorePending, stageOnePending, warmCorePendingStep, warmLazyProgramsStep,
-    isCompilingNow, isKindShadersReady, isWarmingDraws: () => !!psoWarmJob, clearPendingPrograms, forgetPrograms,
+    ensureInkP, ensureFlowFluidHP: () => ensureFlowP('flowFluidHP'), ensureFlowPlaneFastP: () => ensureFlowP('flowPlaneFastP'),
+    ensure2DResources, ensureKindProgramsAsync, beginBloom, beginSphereBloom, cuspFirstDraws, stageCorePending, stageOnePending, warmLazyProgramsStep, mayBegin,
+    isCompilingNow, isKindShadersReady, clearPendingPrograms, forgetPrograms,
   });
   // (how the step and the display ask for a program: by its name on the record. One that was put off is taken when it is
   // asked for, and `peek…` tells whether it is there without that)

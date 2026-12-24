@@ -299,7 +299,6 @@ export function installFrame(ctx) {
   /** Draw a frame. Gives whether it was drawn. */
   function render(args) {
     if (!ctx.ready || ctx.lost || !ctx.active || !ctx.currentDomain || !args) return false;
-    if (ctx.currentDomain.kind === 'H' && ctx.isWarmingDraws()) return false;
     // (a frame drawn again, after a resize or a context that came back, is drawn sharp: its shutter is not kept)
     ctx.lastRenderArgs = args.before ? { ...args, before: null, open: 0, taps: 0, exposed: 0, shutter: 0 } : args;
     if (!(args.W > 0) || !(args.H > 0)) return false;

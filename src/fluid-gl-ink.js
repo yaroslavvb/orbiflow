@@ -305,8 +305,17 @@ export function createFluidInk(gl) {
     f[o] = x; f[o + 1] = y; f[o + 2] = z; f[o + 3] = ink;
   }
 
+  /** The block that the ink's programs read, on its slot. It is there before any ink is: they are drawn with once ahead (fluid-gl-warm.js). */
+  function seat() {
+    if (ubo) return;
+    ubo = createGlBuffer(gl, gl.UNIFORM_BUFFER, INK_FLOATS * 4, gl.DYNAMIC_DRAW);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, 2, ubo);
+    gl.bindBuffer(gl.UNIFORM_BUFFER, null);
+  }
+
   return {
     stats: () => ({ ...pack }),
+    seat,
 
     /**
      * Read the queue: every spot's colour once, and the copies of it that come near the piece.
@@ -330,7 +339,7 @@ export function createFluidInk(gl) {
     /** Give the card the numbers of the i-th draw (once, for whichever picture is laid first). */
     upload(i) {
       if (onCard === i) return;
-      if (!ubo) ubo = createGlBuffer(gl, gl.UNIFORM_BUFFER, INK_FLOATS * 4, gl.DYNAMIC_DRAW);
+      seat();
       gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
       gl.bufferSubData(gl.UNIFORM_BUFFER, 0, chunks[i].buf);
       gl.bindBufferBase(gl.UNIFORM_BUFFER, 2, ubo);
@@ -454,7 +463,7 @@ export function createZoomInk(gl, { tiles, passes }) {
   const passesMade = () => made.every(Boolean);
   return {
     list: {
-      getSplatFsList: () => (first ? [tiles] : passes),
+      getSplatFsList: () => (first ? [{ ...tiles, into: 'ink' }] : passes),
       onAssignSplat: (i, p) => { if (first) tilesP = bindInkBlock(gl, p); else made[i] = p; },
       onSplatReady: () => (first ? !!tilesP : passesMade()),
     },
