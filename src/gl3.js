@@ -15,6 +15,7 @@
 //   S.card()                  the class of the graphics card (device-profile.js)
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //   S.warm(torus)             a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more
+//   S.awaiting()              the figure to be drawn waits for its programs, and the canvas shows what it showed
 //
 // A ball is one unit sphere mesh, moved and scaled; where an end stands on it the fragments are dropped (a clean
 // round hole at every size), and the end's own surface (a spike, a neck: surfaces of revolution about the end's axis)
@@ -188,7 +189,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** The view as it is held: the unit quaternion [x, y, z, w] that takes the world to the eye (turn.js). A copy, for the checks. */
   Object.defineProperty(S, 'q', { enumerable: false, get: () => turner.q.slice() });
   // (with no WebGL, or shaders that will not compile, the page still asks these of the stage)
-  S.rect = () => ({ left: 0, top: 0, width: 2, height: 2 }); S.wheeling = () => false; S.invalidateRect = () => {};
+  S.rect = () => ({ left: 0, top: 0, width: 2, height: 2 }); S.wheeling = S.awaiting = () => false; S.invalidateRect = () => {};
   S.blurInfo = () => ({ ok: false, blurActive: false, travel: 0, taps: 0, shutter: 0, draws: 0, smears: 0 }); S.setMotion = () => null;
   S.loopState = () => ({ wantTick: false, dirty: false, animating: false, autonomous: false, smeared: false, grace: false });
   S.tick = () => false;
@@ -245,7 +246,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   };
   // The programs: those of every figure and its shutter (plainProgs); the one of a figure that wears the print of its own shape
   // (printProg: gl3-printed.js) and the one of a torus that wears a rule (skinProg: skin-print.js). Those two are large, a tenth
-  // to a quarter of a second on a machine that sees them first. awaited: a frame was turned away for want of one of them.
+  // to a quarter of a second on a machine that sees them first. awaited: the last frame was turned away for want of one of them.
   let plainProgs = null, printProg = null, skinProg = null, awaited = false;
   const programs = (specs, take) => shaderCompile.compileAside(gl, specs.map(([vs, fs]) => [vs, fs, { label: 'gl3' }]), {
     label: 'Compiling 3D surface shaders',
@@ -253,7 +254,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     onReady(made, errors) {
       take(made.map((c) => c && { p: c.prog, u: c.u }), errors);
       if (!awaited || glFailed) return;
-      awaited = false;
       request();
       if (typeof onShadersReady === 'function') onShadersReady();
     },
@@ -1110,7 +1110,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       else idleSurface();
       return;
     }
-    if (!ensureGl() || !dressed()) { awaited = true; noFigure(); idleSurface(); return; }
+    awaited = !ensureGl() || !dressed();
+    if (awaited) { noFigure(); idleSurface(); return; }
     if (!S.pose) { paintSharp(); noFigure(); idleSurface(); return; }
     if (cuff !== cuffTo) {
       if (cuffAt < 0) cuffAt = at;
@@ -1211,6 +1212,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return cutBandStats(cutBands, fig.pverts, ico, eye, project, rectW, rectH, canvas.width / rectW,
       (p, b) => labelCovered(eye[0], eye[1], eye[2], p[0], p[1], p[2], S.pose.pieces, S.pose.tubes, b.piece));
   };
+  // (a frame was turned away; or one is due and will be)
+  S.awaiting = () => !glFailed && !veiled && (awaited || (dirty && !(ball && (printed() ? printPass : !ruled() || skinPatch))));
   S.wheeling = () => wheeling || !!run || smeared;
   S.setPose = (pose, deco, opts = null) => { S.pose = pose; if (deco) S.deco = deco; meshDirty = true; if (!opts || !opts.defer) request(); };
   S.setTheme = (t) => { Object.assign(S.theme, t); meshDirty = true; request(); };

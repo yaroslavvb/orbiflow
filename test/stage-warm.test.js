@@ -125,10 +125,14 @@ const WEARS = {
 for (const [what, [pose, dress]] of Object.entries(WEARS)) test(`a figure is not seen before what it wears is there: ${what}`, async (t) => {
   const { stage, gl } = openStage(t), drawn = () => gl.log.filter((x) => x.startsWith('drawn'));
   stage.setPose(pose); dress(stage);
+  assert.equal(stage.awaiting(), true, 'a figure is due, and there is nothing to draw it with');
   for (let at = 900; at < 1000; at += 16) stage.render(at);
   assert.equal(gl.begun.length, 8, 'the figure\'s own programs, the shutter\'s and the print\'s are begun side by side');
   assert.deepEqual(drawn(), [], 'and what the canvas shows goes on standing');
+  assert.equal(stage.awaiting(), true, 'which the page is told, and does not take for its rest');
+  stage.veil(true); assert.equal(stage.awaiting(), false, 'under a sheet nobody waits for it'); stage.veil(false);
   await settled();
+  assert.equal(stage.awaiting(), false);
   assert.equal(drawn()[0], 'drawn by 8', 'the first picture has the print on it');
   assert.deepEqual([gl.waits.filter((x) => x !== 'finished'), gl.early], [[], []], 'and nobody has waited for it');
 });

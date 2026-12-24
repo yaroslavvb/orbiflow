@@ -10,7 +10,8 @@ import { base, browser, section, errors, ok, recordError, waitFrames } from '../
 // torus that wears a rule, a ball, and a disc. By count, so that a busy machine does not change the answer:
 //   1. one program is begun in a turn while the Surface is made ready;
 //   2. nothing is asked of the card while one is being linked, and none is taken, or drawn with, before it is linked;
-//   3. no picture of the Surface is without its print, neither when all is ready nor when its tab is pressed at once;
+//   3. no picture of the Surface is without its print, neither when all is ready nor when its tab is pressed at once; and until the
+//      first one the page does not say that it is at rest;
 //   4. nothing of it is begun under a hand, and all of it once the hand has let go.
 const VIEWS = [
   ['3333 in the Quotient', 'k=3333&print=quotient'],
@@ -129,10 +130,17 @@ section('the Surface is made ready a little at a time: nothing is asked of the c
     {
       const { ctx, page } = await openWatched(hash);
       try {
+        await page.evaluate(() => {
+          const W = window.__made; W.saidRest = 0;
+          const frame = () => { const s = window.orbiflow.state(); if (W.looks.some((l) => l.all > 200)) return; if (s.main === 'surface' && !s.settling) W.saidRest++; requestAnimationFrame(frame); };
+          frame();
+        });
         await page.click('#tab-surface');
         await drawn(page);
         const up = await account(page);
         ok(!up.early.length && dressed(up.looks), `${name}: pressed at once, it is drawn when its programs are linked, with the print from the first picture`, `(too early ${few(up.early)}; bare: ${looksOf(up.looks)})`);
+        const said = await page.evaluate(() => window.__made.saidRest);
+        ok(said === 0, `${name}: and until then the page says that it is still settling`, `(at rest, it said, in ${said} frames)`);
       } finally { await ctx.close(); }
     }
   }
