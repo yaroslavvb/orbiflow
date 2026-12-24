@@ -1,7 +1,7 @@
 // layout.mjs — where things stand and whether they show. No layout is worked out: of the page's style sheet are read only
-// what hides an element (display, visibility, pointer-events) and the variables; a box is given by a rule, the same for
-// every build. The page's two panes get the places the page gives them at the window's size, everything else a place by
-// where it stands in the tree. So a difference of layout alone (a margin, a colour, a wrap) is in no log.
+// what hides an element (display, visibility, pointer-events), its background and the variables; a box is given by a rule,
+// the same for every build. The page's two panes get the places the page gives them at the window's size, everything else a
+// place by where it stands in the tree. So a difference of layout alone (a margin, a colour, a wrap) is in no log.
 import { world } from './world.mjs';
 import { looked } from './log.mjs';
 import { fits, readSelector } from './selectors.mjs';
@@ -10,7 +10,7 @@ import { declarations, kebab } from './elements.mjs';
 // ---------------------------------------------------------------------------------------------- the style sheet
 
 let sheet = null;                    // the rules, by what their last part names: '#id', '.class', 'tag' or ''
-const READ = /^(?:display|visibility|pointer-events|--.*)$/;
+const READ = /^(?:display|visibility|pointer-events|background(?:-color)?|--.*)$/;
 
 /** The next question reads the page's style sheet anew (a new page). */
 export function forgetSheet() { sheet = null; styles.clear(); shows.clear(); keptFor = -1; }
@@ -123,12 +123,25 @@ function variable(el, name, depth = 0) {
   return depth > 8 ? value : value.replace(VAR, (_, inner, other) => variable(el, inner, depth + 1) || (other || '').trim());
 }
 
+/**
+ * A background of one colour as a browser tells it, and any other as clear. (Where the page is told no ground it lays the Clocks and
+ * Draw on a plain canvas: their other painters need its colour. Until Thu 24 Dec 2026 it was told none here.)
+ */
+function backgroundOf(el) {
+  const style = styleFor(el), fill = (text) => text.replace(VAR, (_, inner, other) => variable(el, inner) || (other || '').trim()).trim();
+  const said = fill(style.get('background-color') ?? style.get('background') ?? ''), hex = /^#(?:([\da-f]{6})|([\da-f]{3}))$/i.exec(said);
+  if (!hex) return /^rgba?\([^()]*\)$/.test(said) ? said : 'rgba(0, 0, 0, 0)';
+  const n = parseInt(hex[1] ?? hex[2].replace(/./g, '$&$&'), 16);
+  return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`;
+}
+
 const FIXED = {
   visibility: 'visible', opacity: '1', position: 'static', 'z-index': 'auto', transform: 'none', filter: 'none', 'animation-name': 'none',
   'font-size': '16px', 'font-family': 'system-ui', 'font-weight': '400', 'font-style': 'normal', 'line-height': '20px',
 };
 function computed(el, name) {
   if (name.startsWith('--')) return variable(el, name);
+  if (name === 'background-color') return backgroundOf(el);
   const said = styleFor(el).get(name);
   if (said) return said;
   if (name === 'display') return 'block';
