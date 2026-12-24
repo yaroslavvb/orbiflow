@@ -16,9 +16,8 @@
 
 import { marked, markPath } from './marks.js';
 import { chosen, CORNER_BEAD, BEAD_SEEN } from './gl3-mesh.js';
-import { add3 as add, scale3 as scale, dot3 as dot, norm3 as norm } from './gl-math.js';
+import { add3 as add, scale3 as scale, dot3 as dot, norm3 as norm, smooth, smoothstep } from './gl-math.js';
 import { conesOf, cornerFeats, cornerSpots, funnelSpots } from './rim.js';
-import { smooth, smoothstep } from './gl-math.js';
 import { hiddenBehind } from './vendor/zipper/render3d-mesh.js';
 
 /** The marks' smear: the shortest way that is smeared, css px; a mark's own size along

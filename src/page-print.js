@@ -48,7 +48,8 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     }
     if (mode) parts.cuts.ensureGeoFresh();
     parts.loop.torusPrint.reset(mode, page.view.patZoom);
-    workEl.toggleAttribute('data-lines', parts.loop.torusPrint.lined);
+    if (parts.loop.torusPrint.lined) workEl.dataset.lines = '';
+    else delete workEl.dataset.lines;
     if (mode === 'paint') makeOpening();
     parts.layout.invalidateLayouts();
     parts.printMenu.syncPrintUI();

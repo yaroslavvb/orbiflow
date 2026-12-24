@@ -19,6 +19,7 @@ import { tcEffective, tcGet } from './tc-store.js';
 import { transpose3, wrapPi } from './gl-math.js';
 import { inv, mul, rot, tx, toOrigin } from './hyp.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
+import { ALL_OUT } from './vendor/folding/journey.js';
 
 // ---- where the picture ends --------------------------------------------------------------------------------------------
 // The tile lies in the pattern as some motion V of the disc has it: turned about the middle, and slid from there. His note of
@@ -160,7 +161,7 @@ function discUnfold(id, model) {
     id, kappa: 1, mesh: made.mesh, view, stand, turn: turnIn(view),
     // (home: from this disc to the Pattern's world with the view taken off, at the copy that was taken)
     home: mul(inv(st.view), view),
-    camera: (tile) => discView(view, ease((tile - 0.8) / 0.2)),
+    camera: (tile) => discView(view, ease((tile - ALL_OUT) / (1 - ALL_OUT))),
     alike,
     get copies() { return made.copies; },
     get flat() { return made.flat; },
@@ -205,21 +206,21 @@ export function printedUnfold(model, cell) {
 
 const NOWHERE = [0, 0, 0];
 /** By geometry, the share of the way that the copies have to come in: from there on the picture is one sheet of the whole print, which comes to stand as the Pattern has it. (On the globe they are the whole of it, and the last lands as the Pattern stands there) */
-export const LANDS = Object.freeze({ 1: 0.8, 0: 0.8, '-1': 1 });
+export const LANDS = Object.freeze({ 1: ALL_OUT, 0: ALL_OUT, '-1': 1 });
 
 // Read each copy where it will land, including its colour and time phase.
 // As the last ring settles, fill the infinite remainder from the same
 // texture, then carry the eye to the saved Pattern camera.
 export function printFrame({ shape, t, tile, zoom, cellScale }, width, height, openW = width) {
-  const ball = shape.kappa < 0 && !!shape.opens, disc = ball || isDiscShape(shape.id), full = tile >= (ball ? LANDS[-1] : 0.8);
+  const ball = shape.kappa < 0 && !!shape.opens, disc = ball || isDiscShape(shape.id), full = tile >= (ball ? LANDS[-1] : ALL_OUT);
   const fw = openW > 2 ? openW : width;
   const target = zoom * (disc ? 1 : flatFit(width, height, {cellScale})/(0.47*Math.min(fw, height)));
-  const scale = 0.94*Math.min(fw, height)*Math.pow(target, ease((tile-0.8)/0.2));
+  const scale = 0.94*Math.min(fw, height)*Math.pow(target, ease((tile - ALL_OUT) / (1 - ALL_OUT)));
   // (a small tile is drawn large, and the disc round it comes to its own size as the copies fill it)
   const grown = tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1;
   const camera = shape.camera(tile, target);
   const shift = fw / width - 1;
-  const shiftX = disc ? shift : shift * (1 - ease((tile - 0.8) / 0.2));
+  const shiftX = disc ? shift : shift * (1 - ease((tile - ALL_OUT) / (1 - ALL_OUT)));
   return { disc, ball, kappa: ball ? -1 : +disc, full, x: grown*scale/width, y: grown*scale/height, shiftX, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
     read: full ? mul(shape.view, ball ? transpose3(camera) : disc ? inv(camera) : inversePlane(camera)) : shape.view,
     face: ease(1 - t/0.24), align: ease(shape.leans ? (1 - t)/0.6 : 1 - t/0.85),

@@ -15,6 +15,7 @@ import { globeLightInk, rimInk } from './marks.js';
 import { liftOf, skinParts, skinStart } from './skin-print.js';
 import { WHOLE } from './open-shape.js';
 import { depthOf } from './open-edges.js';
+import { ALL_OUT } from './vendor/folding/journey.js';
 
 const home = viewOf(HOME_EYE.az + 0.16, HOME_EYE.el + 0.31);
 // Turn the band so the jet near its seam is visible from the start.
@@ -408,7 +409,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
     gl.useProgram(p); common(program);
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
     // shrinks with it too. The flat tile before has the page's plain widths)
-    const e = smooth((tile - 0.8)/0.2), most = (near + (1 - near)*f.face)**(1 - e) * (f.disc ? Math.max(1, frame.zoom) : frame.zoom)**e;
+    const e = smooth((tile - ALL_OUT) / (1 - ALL_OUT)), most = (near + (1 - near)*f.face)**(1 - e) * (f.disc ? Math.max(1, frame.zoom) : frame.zoom)**e;
     const worn = wear?.on, undo = f.kappa > 0 ? inv : inv3;
     wear?.look(u, px, most);
     if (u.uWithin) gl.uniform1i(u.uWithin, +!!shape.within);

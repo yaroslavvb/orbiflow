@@ -13,7 +13,7 @@
 //           into: from the tile's frame to the figure's places; outward: is the front of a triangle the figure's outside; left: how much there is left to see of a point
 //           where an end runs on for ever (null: of all of it all); rims: its mirrors' rims and the lines it passes through itself along, as points of the tile; edges: its border, stretch by
 //           stretch (open-edges.js, edgesOf)
-//   openMesh(parts)       the mesh on its way, at(t): 1 closed, 0 flat
+//   openMesh(opening)     the mesh on its way, at(t): 1 closed, 0 flat
 //   paperOf(worn)         that figure, of the page's own as it wears its print (skin-sheet.js)
 //
 // THE TILE'S OWN FRAME. The open tile lies with its middle at the origin and as the figure's back lay, so that it opens without a roll; seen from the eye it shows the
@@ -344,8 +344,8 @@ function facingOf(seams, over, along) {
 }
 
 /** The mesh of an open sheet as the printed pass has its meshes: at(1) is the closed figure, at(0) lies flat on its picture, `size` times as large. */
-export function openMesh(parts) {
-  const { n, tri, uv, unbend, seams, unit, left, sheet } = parts, pos = new Float32Array(3 * n), norm = new Float32Array(3 * n), mesh = { pos, norm, uv, tri }, signs = facingOf(seams, sheet.over, sheet.along);
+export function openMesh(opening) {
+  const { n, tri, uv, unbend, seams, unit, left, sheet } = opening, pos = new Float32Array(3 * n), norm = new Float32Array(3 * n), mesh = { pos, norm, uv, tri }, signs = facingOf(seams, sheet.over, sheet.along);
   let last = -1;
   return {
     at(t) {

@@ -35,11 +35,12 @@ import { cloneState } from './tree.js';
 import { wrapPi } from './gl-math.js';
 import { rot } from './hyp.js';
 import { smooth as ease, smoother } from './vendor/zipper/geo/vec.js';
+import { ALL_OUT } from './vendor/folding/journey.js';
 
 /** The copies come so far out: in the disc, all but the last pixels of it, which the pattern itself fills (groundOf); in the plane, so many half heights of the picture when the tile has come to its smallest. */
 const FAR = 2 * Math.atanh(0.985), FAR_FLAT = 3.6;
 /** On the plane the tile is drawn SPREAD as large at the least while its copies come, all of which have landed when so much of the way is made. */
-const SPREAD = 0.38, LANDED = 0.8;
+const SPREAD = 0.38, LANDED = ALL_OUT;
 /** Of the motions onto the tile's neighbours, so many are tried for the copy that has least to go (printed-unfold.js, nearestCopy). */
 const MOST = 40;
 
@@ -223,7 +224,7 @@ export function openShape(model, w, same = true) {
     flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, edges: o.edges, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home),
     from: o.plane.inv(home), wide: o.wide, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : near),
   };
-  if (H) return { ...shape, view: near, camera: (tile) => discView(near, ease((tile - 0.8) / 0.2)), ground: (made) => groundOf(o.copies, made) };
+  if (H) return { ...shape, view: near, camera: (tile) => discView(near, ease((tile - ALL_OUT) / (1 - ALL_OUT))), ground: (made) => groundOf(o.copies, made) };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };
   const { size } = o;
   return {
