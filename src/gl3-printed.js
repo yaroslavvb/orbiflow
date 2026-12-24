@@ -199,13 +199,12 @@ vec4 skinTile() {
   if (disc && r > 1. + 3.*pixel) discard;
   vec3 there = flatly || uFrame.w > 0. ? skinAt(disc ? vPic*min(1., .9999/max(r, 1e-6)) : vPic) : vPlace;
   vec3 q = skinSheet(flatly ? there : mix(vPlace, there, uFrame.w)), qx = dFdx(q), qy = dFdy(q);
-  if (flatly) {
-    vec4 c = skinInk(q, qx, qy);
-    if (disc) { c = skinRim(c.rgb, r, pixel); printed = c.a; c.a = 1.; }
-    return c;
-  }
-  smoothStep(qx, qy);
-  return skinInk(skinSheet(mix(vInside, there, uFrame.w)), qx, qy);
+  if (!flatly) { smoothStep(qx, qy); q = skinSheet(mix(vInside, there, uFrame.w)); }
+  // (called in this one place: a compiler lays a function out wherever it is called, and this one is most of the program. With two, a card that had not
+  // seen the program took 200 ms over its first draw and not 150)
+  vec4 c = skinInk(q, qx, qy);
+  if (disc) { c = skinRim(c.rgb, r, pixel); printed = c.a; c.a = 1.; }
+  return c;
 }
 // The print as a picture. The closed figure reads the nearest copies (uNear 1), and the tile, once it is flat, itself: a band is as
 // wide in the picture as so many pixels at the most, and so not quite as wide in every copy. It goes over from the one to the
@@ -225,14 +224,22 @@ function middleOf(kappa, uv) {
 
 export function createPrintPass(gl, program, unit) {
   const { p, u } = program;
-  const vao = gl.createVertexArray(), buffers = Array.from({length: 4}, () => gl.createBuffer());
-  gl.bindVertexArray(vao);
-  for (let i = 0; i < 3; ++i) {
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[i]);
-    gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i, i === 2 ? 2 : 3, gl.FLOAT, false, 0, 0);
+  const buffers = Array.from({length: 4}, () => gl.createBuffer()), blank = gl.createBuffer();
+  // All that this program draws has its corners laid out in one way, whichever of the four slots it reads: a figure, one in
+  // parts, the flat copies, the whole sheet. To the graphics driver another layout is another program, and it builds what it
+  // draws with at the first draw. Until Wed 23 Dec 2026 there were three, and a Quotient after the Jets, its first turn and the
+  // end of Unfold could each lose a picture to that (13 to 17 ms on an M4 that had not seen the program before).
+  const feed = (i, from) => { gl.bindBuffer(gl.ARRAY_BUFFER, from); gl.vertexAttribPointer(i, i === 2 ? 2 : 3, gl.FLOAT, false, 0, 0); };
+  function layout(...from) {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    from.forEach((buffer, i) => { gl.enableVertexAttribArray(i); feed(i, buffer); });
+    return vao;
   }
+  const vao = layout(buffers[0], buffers[1], buffers[2], buffers[0]);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[3]);
+  const sheet = layout(blank, blank, blank, blank);
+  gl.bufferData(gl.ARRAY_BUFFER, 48, gl.STATIC_DRAW);   // (the program knows where its four corners are)
   gl.bindVertexArray(null);
   let last = null, time = -1;
   function upload(m, t) {
@@ -278,13 +285,12 @@ export function createPrintPass(gl, program, unit) {
       gl.bufferData(gl.ARRAY_BUFFER, made.places, gl.STATIC_DRAW);
       parted.made = made;
     }
-    gl.enableVertexAttribArray(3);
     for (const it of made.parts) {
       gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 0, 12 * it.from);
       tell(it);
       gl.drawElements(gl.TRIANGLES, it.count, wide === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, it.first * wide);
     }
-    gl.disableVertexAttribArray(3);
+    feed(3, buffers[0]);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[3]);
   }
   /** The mesh dressed for a rule, as long as mesh and rule stand. And (landed) where the way of each flat copy begins. */
@@ -300,7 +306,7 @@ export function createPrintPass(gl, program, unit) {
   }
   // wear, px, near: the rule that the print is, where it is one (skin-shaders.js); the pixels of this picture to a CSS
   // pixel; and how much nearer than at home the eye is, for the most that a line may be wide. behind: how a painted figure's sides are seen (uBehind), where not as it stands
-  return function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null } = {}) {
+  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null } = {}) {
     const { shape, t, tile } = frame, copy = tile > 0;
     const f = printFrame(frame, w, h, openW);
     gl.useProgram(p); common(program);
@@ -325,7 +331,7 @@ export function createPrintPass(gl, program, unit) {
         wear.from(u, skinStart(wear.rule, product(shape.home ?? I3, undo(f.camera))));
         if (f.disc) wear.rim(u, viewRadius(chartGeom('disc', w, h, 0, frame.zoom, openW)), px, e);
       }
-      gl.bindVertexArray(null);
+      gl.bindVertexArray(sheet);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       return;
     }
@@ -389,5 +395,8 @@ export function createPrintPass(gl, program, unit) {
       // (a copy on its way shows the ink of the place it will land on)
       if (placement) lay(shape.flat, placement, own ?? copies.at(i, 1), i/copies.count, () => landing(shape, wear.rule, i));
     }
-  };
+  }
+  /** The first draw with this program (gl3.js, "what the stage is made of, and when"): three corners in one place. */
+  draw.first = (wear) => { gl.useProgram(p); wear.look(u); gl.bindVertexArray(sheet); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  return draw;
 }

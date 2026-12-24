@@ -4638,6 +4638,47 @@ test('fidelity-gl sampleBackbuffer uses 4 async slots without mutating DRAW_FRAM
   assert.equal(gl.stats.texturesCreated, gl.stats.texturesDeleted);
 });
 
+test('the program of the cadence bursts is begun by the first of them and taken once it is linked: no picture waits for it', () => {
+  const COMPLETION = 0x91b1;
+  for (const linkedInTime of [true, false]) {
+    const gl = createMockWebGL2({ maxBlend: true }), param = gl.getProgramParameter, create = gl.createProgram;
+    const programs = [], linked = new Set();
+    let waits = 0, t = 1000, tells = false;
+    gl.getExtension = (name) => (tells && name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: COMPLETION } : null);
+    gl.createProgram = () => { programs.push(create()); return programs.at(-1); };
+    gl.getProgramParameter = (p, key) => {
+      if (key === COMPLETION) return linked.has(p);
+      if (!linked.has(p)) waits++;
+      return param(p, key);
+    };
+    const tracker = createFidelityTracker({ now: () => t });
+    const picture = (more) => { t += 16.67; tracker.sampleFrame({}, 800, 600, { t, dtMs: 16.67, deferReadback: true, ...more }); };
+    const burst = () => {
+      for (let slot = 0; slot < CADENCE_BURST_LEN; slot++) {
+        picture({ maxBatchFrames: 16, cadenceSlot: slot, cadenceFlush: slot === CADENCE_BURST_LEN - 1, steps: 1, source: 'fluid-s' });
+      }
+      tracker.pollReadback(t + 5, { flush: true });
+      return tracker.get({ episode: true }).cadence?.pixelBursts || 0;
+    };
+    assert.ok(tracker.attachGL(gl, {}), 'the meter\'s other programs are made at once here');
+    tells = true;                                // (and from now on the browser says when a program is linked)
+    picture({ skipCompare: true });
+    const before = programs.length;
+    waits = 0;
+    assert.equal(burst(), 0, 'a burst is not read while the program is being linked');
+    assert.equal(programs.length, before + 1);
+    if (linkedInTime) {
+      linked.add(programs[before]);
+      assert.equal(burst(), 1, 'and the next one is');
+      assert.equal(programs.length, before + 1, 'by the program that was begun');
+    }
+    assert.equal(waits, 0, 'nothing was asked of a program that is being linked');
+    tracker.dispose();
+    assert.equal(gl.stats.programsCreated, gl.stats.programsDeleted);
+    assert.equal(gl.stats.texturesCreated, gl.stats.texturesDeleted);
+  }
+});
+
 test('CADENCE_FS and zoom cadence meter distinguish 60 Hz baselines from 30/15 Hz repeated frames', () => {
   checkBalanced(CADENCE_FS, 'CADENCE_FS');
   assert.ok(CADENCE_FS.includes('#version 300 es'));

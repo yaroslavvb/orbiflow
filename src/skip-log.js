@@ -184,8 +184,8 @@ export function createSkipLogger(deps = {}) {
     (document.hidden || document.visibilityState === 'hidden');
   let foregroundSince = isHidden() || paused ? Infinity : episodeStartPerfMs;
   let hiddenHere = null;
-  let currentView = null, currentUiState = null, flushTimer = null, visitTimer = null, periodicTimer = null;
-  const idleTimer = quietTimer(idleFlushDelayMs, () => flush('idle'));
+  let currentView = null, currentUiState = null, flushTimer = null, visitTimer = null, periodicTimer = null, due = null;
+  const idleTimer = quietTimer(idleFlushDelayMs, () => reportSoon('idle'));
   // A final motion callback can already see the incoming controls. Keep
   // the identity at the last boundary independent of these live samples.
   let boundView = null, pendingAddress = false;
@@ -401,7 +401,7 @@ export function createSkipLogger(deps = {}) {
   function scheduleVisitBreadcrumb() {
     if (idleSleeping || visitDwellMs <= 0 || visitLoggedForView) return;
     if (visitTimer !== null) clearTimeout(visitTimer);
-    visitTimer = setTimeout(() => { visitTimer = null; if (!visitLoggedForView) flush('visit'); }, visitDwellMs);
+    visitTimer = setTimeout(() => { visitTimer = null; if (!visitLoggedForView) reportSoon('visit'); }, visitDwellMs);
     visitTimer?.unref?.();
   }
 
@@ -869,6 +869,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   function clearTimers() {
+    due = null;
     if (flushTimer !== null) { clearTimeout(flushTimer); flushTimer = null; }
     idleTimer.cancel();
     if (visitTimer !== null) { clearTimeout(visitTimer); visitTimer = null; }
@@ -876,6 +877,17 @@ export function createSkipLogger(deps = {}) {
   function stopPeriodic() {
     if (periodicTimer !== null) { clearTimeout(periodicTimer); periodicTimer = null; }
   }
+
+  // A report is one piece of work, 3 to 17 ms of the page's thread, and a timer comes at any moment of a frame: on his Pixel
+  // one such report in six cost a picture, on visitors' devices one in twelve (the telemetry of 12 to 23 Dec 2026). So a timer
+  // only says that one is due, and the page has it made right after a picture, when the next is furthest off (report, below).
+  function reportSoon(reason) {
+    if (typeof deps.onReportDue !== 'function' || isHidden()) { flush(reason); return; }
+    due = reason;
+    deps.onReportDue();
+  }
+  /** The page has a moment: the report that is due is made, unless one was made meanwhile. */
+  const report = () => (due === null ? null : flush(due));
 
   function armPeriodic() {
     if (idleSleeping || periodicTimer !== null || maxEpisodeMs <= 0 || !attachLifecycle) return;
@@ -892,13 +904,13 @@ export function createSkipLogger(deps = {}) {
       const hasEvidence = hasPendingVisualEvidence(fid, deltaFrames, fidGenReset);
       const hasGhosting = showsGhosts(readGhosts(fid, true));
       if (deltaSkips > 0 || deltaPops > 0 || episodeTierEvents.length > 0 || hasEvidence || episodeSwipes.length > 0 || hasGhosting || hasTimingIssue(st) || hasDrawGap(deltaFrames) || pendingPresentationIssue() || hasCounterCompletion()) {
-        consecutiveSmoothPeriodic = 0; flush('periodic');
+        consecutiveSmoothPeriodic = 0; reportSoon('periodic');
       } else if (deltaFrames >= 60) {
         const uiSnap = snapshotUiState();
         const isAttendedNow = (uiSnap?.focused !== false) || (now() - lastActivityAt < 60_000);
         const backoffInterval = isAttendedNow ? Math.min(60000, smoothPeriodicMs) : Math.max(smoothPeriodicMs * 3, 180000);
         const smoothInterval = consecutiveSmoothPeriodic < maxConsecutiveSmoothPeriodic ? smoothPeriodicMs : backoffInterval;
-        if (now() - episodeStartMs >= smoothInterval * 0.85) { consecutiveSmoothPeriodic += 1; flush('periodic'); }
+        if (now() - episodeStartMs >= smoothInterval * 0.85) { consecutiveSmoothPeriodic += 1; reportSoon('periodic'); }
       }
       if (snapshotView().playing || deltaFrames > 0) armPeriodic();
     }, maxEpisodeMs);
@@ -1203,7 +1215,7 @@ export function createSkipLogger(deps = {}) {
     if (idleSleeping) return;
     const delay = Number.isFinite(delayOverride) ? delayOverride : flushDelayMs;
     if (flushTimer !== null || delay <= 0) return;
-    flushTimer = setTimeout(() => { flushTimer = null; if (!idleSleeping) flush('burst'); }, delay);
+    flushTimer = setTimeout(() => { flushTimer = null; if (!idleSleeping) reportSoon('burst'); }, delay);
   }
   function scheduleBurstFlush(burstCount) {
     if (idleSleeping || !(flushDelayMs > 0)) return;
@@ -1786,7 +1798,7 @@ export function createSkipLogger(deps = {}) {
     recordAction, recordEvent, recordPlayControl, recordPlayMotion, noteNoopClick, recordZoom, recordViscosity, onSkipsChanged, onSkipMeterSubmitted, onPopsChanged, onAnomalyChanged,
     recordGhosting, recordTierChange, recordViewSwitchMs, recordMarker, noteGrade, onMotionEnd, onViewChange, onAddressChange, onSyncReset,
     refreshDevice, tick, sampleGpuMetrics, noteVisiblePanes, noteFrameRendered, noteFrameHanded, noteFrameShown,
-    getInputSeq: () => inputSeq, getPaneDrawSerial, retryEpisode, flush, clear,
+    getInputSeq: () => inputSeq, getPaneDrawSerial, retryEpisode, flush, report, clear,
     setEndpoint: transport.setEndpoint, getEndpoint: transport.getEndpoint,
     hasExplicitEndpointParam: transport.hasExplicitEndpointParam, getTransportState: transport.getTransportState,
     setPaused, isPaused, setIdleSleeping, isIdleSleeping, beginReplay, setDeviceName, getDeviceName, getDeviceId, getSessionId, getHost: () => host,

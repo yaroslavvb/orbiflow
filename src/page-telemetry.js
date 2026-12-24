@@ -16,7 +16,7 @@ import { createPageSleep } from './page-sleep.js';
 export function startPageTelemetry(deps, host, given) {
   const { page, rootEl, c2El, c3El, p2El, zipcEl, unfcEl, getDisc, getFluid, getStage, getPlayCtrl, getMotionPacer, isShown2, isShown3, fluidy, request } = deps;
   const { made, meter, governor, guests, sceneMeters, surfaceQuality, paintMode, fluidMotion, activeGpuMetrics, isMoving, syncLateGlDevice, redrawSurface } = host;
-  const { app, search, hash, perf, cardsEl, newBuildBtn, beforeLeave, handAt } = given;
+  const { app, search, hash, perf, loop, cardsEl, newBuildBtn, beforeLeave, handAt } = given;
   const { fidelity, syncMon, latencyMeter } = meter;
 
   /** Back on the tab, or a page that the browser had put away: the Surface is drawn again, and the pattern looked at. */
@@ -71,6 +71,7 @@ export function startPageTelemetry(deps, host, given) {
       });
     },
     getFramePhase, getGpuRenderer: () => governor.snapshot()?.renderer || '',
+    ...(loop?.afterPicture && { onReportDue: () => loop.afterPicture('report', () => { log.report(); }, 0.5) }),
   });
   made.skipLog = log;
   made.idleSleep = createPageSleep(deps, host, given);

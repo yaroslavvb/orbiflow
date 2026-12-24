@@ -188,10 +188,12 @@ test('cw-04: createStage3 with DOM HTMLCanvasElement defers WebGL2 creation unti
     assert.equal(canvas._gl._counts().fbos, 0, 'no gl3 FBOs created on boot');
     assert.equal(canvas._gl._counts().texs, 0, 'no gl3 textures created on boot');
 
-    const warmed = stage.warm();
-    assert.equal(warmed, true, 'stage.warm() initializes WebGL2 shaders lazily');
+    // (a little of it at each call, and true while there may be more: test/stage-warm.test.js)
+    assert.equal(stage.warm(), true, 'stage.warm() initializes WebGL2 shaders lazily');
+    assert.equal(canvas._gl._counts().progs, 0, 'and none of them in its first step');
+    for (let turn = 0; stage.warm(); turn++) assert.ok(turn < 60, 'stage.warm() comes to an end');
     assert.equal(canvas.getContextCalls, 1, 'reuses bare WebGL2 context without creating another');
-    assert.ok(canvas._gl._counts().progs >= 3, 'gl3 shaders compiled on warm()');
+    assert.equal(canvas._gl._counts().progs, 8, 'the figure, its shutter and the print it may wear');
 
     const blockedCanvas = new MockHtmlCanvas();
     blockedCanvas.getContext = () => null;

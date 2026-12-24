@@ -9,7 +9,8 @@ import { bytesOf } from './canvas-bytes.js';
 export const TORUS_UNIT = 2;
 export const fluidTile = source => !!source?.classList?.contains('fluid-gl');
 
-export function createTorusTile(gl, changed) {
+/** `slant`: along how many places of a slant this card can read, where it has been asked; a card that has not is asked once, at the first picture. */
+export function createTorusTile(gl, changed, slant = 0) {
   let source = null, tex = null, w = 0, h = 0;
   function upload() {
     const width = source ? source.width : 1, height = source ? source.height : 1;
@@ -23,7 +24,7 @@ export function createTorusTile(gl, changed) {
         // at grazing angles stay sharp (n-1220-112257, n-1219-151116, n-1220-114849).
         const ext = gl.getExtension?.('EXT_texture_filter_anisotropic');
         if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT,
-          Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+          Math.min(8, slant ||= gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       } else gl.bindTexture(gl.TEXTURE_2D, tex);
       if (source && tex) {
         // The first row is y = 0. The same canvas can carry a fresh picture every frame.

@@ -332,5 +332,8 @@ export const FILES = [
   'unfold/one-picture-of-the-sheet-is-one-drawing-of-it.mjs',
   'fluid/a-stroke-across-the-band-keeps-its-blur.mjs',
   'ui/a-letter-typed-does-not-wait-for-the-figure.mjs',
+  'ui/the-surface-is-made-ready-a-little-at-a-time.mjs',
+  'meters/a-report-is-made-right-after-a-picture.mjs',
+  'ui/a-print-chosen-on-the-surface-finds-its-program-built.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);
