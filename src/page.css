@@ -216,7 +216,7 @@ html.no-topline .fps-row { display: none; }
 #work[data-torus] .win-bar:not([data-guest="zip"]) #print-pick { display: inline-grid; }
 .work[data-torus="tiled"] #stage3 > #labels3, .work[data-torus="tiled"]:not([data-lines]) #stage3 > #c3 { opacity: 0; }
 /* (the Pattern in another chart than the one it unfolded onto: the stage's last picture goes from before it, and torus-print.js empties the stage then) */
-.work[data-torus="tiled"]:not([data-lines]) #stage3 > #c3 { transition: opacity 0.4s ease-in-out; }
+.work[data-torus="tiled"][data-goes] #stage3 > #c3 { transition: opacity 0.4s ease-in-out; }
 /* (its canvases stand one over the other, and all of them under the stage, which has the edges of the tiles) */
 .work[data-torus="tiled"] #stage2 { pointer-events: none; isolation: isolate; }
 .work[data-torus="tiled"] #stage2 > :not(canvas) { display: none; }

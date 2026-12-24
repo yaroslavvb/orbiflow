@@ -335,7 +335,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   // At the end of Unfold the Pattern itself stands there, on its own canvas ('tiled'), and the stage lies clear over it with the edges of the tile and of its copies.
   // The stage unfolds onto the two discs, the plane and the globe. Where he has the Pattern in another chart, the stage's last picture stands over it a moment longer and goes
-  // (page.css, the same time), and has no edges to show.
+  // (page.css, the same time), and has no edges to show. (o and ** have none either: their last picture is the Pattern's own, and the stage is away at once. It went in the same
+  // time as the others, and had the bare donut on it by then)
   let lined = false, going = 0;
   function edgesOver(anew = false) {
     const model = page.view.m, { view } = model.st, { patZoom } = page.view;
@@ -468,6 +469,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     get tiled() { return journey?.tile === 1; },
     /** Has the stage lines to show over the Pattern? And they go with it, where it is moved or brought nearer under them. */
     get lined() { return lined; },
+    /** Does its last picture stand over a Pattern in another chart, and go? */
+    get goes() { return !!going; },
     follow() { if (lined && page.print.torusMode === 'tiled') edgesOver(); else if (plain() && journey) { zoom = page.view.patZoom; standShape(); } },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.view[8])) : 0; },
