@@ -10,11 +10,10 @@ import { apply, compose, dot, mul, near } from '../math.js';
 import { describeIso } from '../motions.js';
 import { prints } from '../prints.js';
 import pebbles from '../prints/pebbles.js';
-import quotient from '../prints/quotient.js';
 import { surface } from '../surface.js';
 import { pictureOf } from '../viewer/picture.js';
 import { update } from '../viewer/state.js';
-import { load, sampleFor } from './kit.js';
+import { load, pieceAt, sampleFor } from './kit.js';
 
 test('each registered view and pattern supplies one exposure to its visible layers', () => {
   assert.equal(new Set(prints.map((p) => p.id)).size, prints.length);
@@ -43,21 +42,40 @@ test('each registered view and pattern supplies one exposure to its visible laye
   }
 });
 
-test('Quotient cuts mirror triangles only on their symmetry axes and labels decorative fans', () => {
-  for (const [sig, rays] of [
-    ['*333', 6],
-    ['*442', 2],
-    ['*642', 0],
-    ['*532', 0],
-    ['*23i', 0],
-  ]) {
+test('Quotient paints a surface and not its cell, so its pieces go on across every wall', () => {
+  for (const sig of [...catalog, '2*77777777', 'i2i2744oi', '99.99']) {
     const scene = surface(sig);
-    assert.equal(quotient.uniforms(scene).rayCount, rays, sig);
-    assert.equal(quotient.nameFor(scene), 'Quotient', sig);
+    const { G, center, walls } = scene;
+    for (const { inward, outward } of walls) {
+      // Places near the wall, off every line of symmetry, and where the fold takes them.
+      const foot = G.lift(G.mix(center, apply(outward, center), 0.55));
+      for (const angle of [0.3, 1.7, 2.9, 4.6]) {
+        const frame = mul(foot, G.slide(0.0477, angle));
+        assert.deepEqual(pieceAt(scene, mul(inward, frame)), pieceAt(scene, frame), sig);
+      }
+    }
   }
-  const asymmetric = surface('*2345');
-  assert.equal(quotient.nameFor(asymmetric), 'Quotient · fan');
-  assert.equal(quotient.uniforms(asymmetric).rayCount, 8);
+});
+
+test('Quotient has a hue for each pair of pants, and flags from the middle of each', () => {
+  const tiles = (sig) => surface(sig).tiles.list.map(({ hue, rays }) => [hue, rays.length]);
+  // The middle of ooo stands in the middle of its cell, and each of the others holds a handle.
+  assert.deepEqual(tiles('ooo'), [
+    [3, 12],
+    [0, 12],
+    [1, 12],
+    [2, 12],
+  ]);
+  assert.deepEqual(tiles('3333'), [
+    [0, 8],
+    [1, 8],
+  ]);
+  // One triangle is cut along its lines of symmetry, and the plane of 2222 has a cut.
+  assert.deepEqual(['*642', '*552', '*333'].map(tiles), [[[0, 0]], [[0, 2]], [[0, 6]]]);
+  assert.deepEqual(tiles('2222'), [
+    [0, 2],
+    [1, 2],
+  ]);
 });
 
 test('Pebbles represents the single cusp of *23i by a unit direction', () => {

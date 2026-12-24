@@ -41,7 +41,7 @@ These objects go from module to module.
 
 | Object | What it holds | Made in |
 | --- | --- | --- |
-| `scene` | One surface. Its geometry `G`, the center, walls and corners of a cell, its features, generators, places, paths and marks, and the shader code that folds a point into the cell | [surface.js](surface.js) |
+| `scene` | One surface. Its geometry `G`, the center, walls and corners of a cell, its features, generators, places, paths, marks and tiles, and the shader code that folds a point into the cell | [surface.js](surface.js) |
 | wall | One side of the cell. Its `normal` and `distance`, the motion `outward` to the neighbor, its inverse `inward`, and `what` kind of motion that is | [cell.js](surface/cell.js) |
 | feature | A cone, corner, mirror, crosscap, port or funnel. The matrix `frame` stands at its point, and `home` is the same folded into the cell | The table of its geometry |
 | generator | A named motion with its `matrix`, `what` it is, its `word` and the `wall` that it crosses | [presentation.js](surface/presentation.js) |
@@ -69,6 +69,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
 | What is painted | [prints/](prints/), [palette.js](palette.js), [render.js](render.js) |
 | The generators on the picture | [marks.js](surface/marks.js) for what stands for them, [marks.js](render/marks.js) for how it is drawn |
+| The pieces in Quotient | [tiles.js](surface/tiles.js), and [tiles.js](surface/hyperbolic/tiles.js) for pairs of pants |
 | Jets | [nozzles.js](prints/jets/nozzles.js) places them, [jets.js](prints/jets.js) says what they lay, [fluid.js](prints/jets/fluid.js) moves it, [film.js](prints/jets/film.js) lets time run backwards and [atlas.js](prints/jets/atlas.js) keeps the pages |
 | Links | [link.js](viewer/link.js) |
 | Controls | [ui.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts under it, [sheets.js](ui/sheets.js), [cards.js](ui/cards.js) and [time-color.js](ui/time-color.js) for what stands there, [book.js](ui/book.js) for the catalog, [elements.js](ui/elements.js) for how it is written |
@@ -154,6 +155,8 @@ A pixel is a point of the screen, of the chart in view radii, of the model and a
 
 **The generators on the picture.** A mirror is a line. A slide or a glide shows its axis, a closed line on the surface that runs through the cell once, or a few times in a funnel. A turn and a corner wear the mark of their order, and a cusp is a dot on the rim. Each has a frame in the cell, and a pixel finds its distance to it there, in pixels of the screen. So all of them are as thin at any zoom.
 
+**The pieces in Quotient.** This print paints the surface and not its cell, so a piece goes on across every wall. A hyperbolic surface is sewn from pairs of pants, and each of them is two hexagons back to back. A shader starts in the hexagon that holds the middle of the cell and crosses one side after another, until it stands in the one of its pixel. That has a hue, and rays from its middle that part light from deep. On a surface without cuts the pieces are the triangles of a bigger group.
+
 **Time + Color.** Each generator shifts up to eight inks and a clock of up to twelve ticks, and it may reverse time. A walk round each corner of the cell gives a relation, which is a linear equation in the shifts. They are solved modulo every prime power in the size of the palette or the clock.
 
 **Time that runs backwards.** A fluid loses its motion and its ink, so it cannot run backwards, but a film of it can. The clocks of two copies that run opposite ways have a constant sum. So what one has to show now, the other showed at some moment before. Near a wall that turns time each side shows its own ink over that of the other side. A film has to be full first, so such a view starts with a solve of a little more than two periods, under a bar.
@@ -196,4 +199,4 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 
 ## What is left out
 
-Rosettes, the seven friezes, cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. Of the full app’s Jets the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.
+Rosettes, the seven friezes, cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. Of the full app’s Jets the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Quotient the ends of the strips on a tube, which run to the rim here. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { camera } from '../camera.js';
 import { compute } from '../compute.js';
 import { input } from '../input.js';
-import { compose, inv } from '../math.js';
+import { apply, compose, dot, inv } from '../math.js';
 import { account } from '../meter/skips.js';
 import { telemetry } from '../meter/telemetry.js';
 import { decode } from '../viewer/link.js';
@@ -30,6 +30,27 @@ export const close = (a, b, label = '', error) => assert.ok(same(a, b, error), `
 
 // What a path does to the points of the cell.
 export const along = ({ frame, motion }, seconds) => compose(frame, motion(seconds), inv(frame));
+
+// What Quotient paints at a frame of the cell, by the steps of its shader: the hue, light (1) or
+// deep (−1), or nothing beyond the waist of a funnel.
+export function pieceAt({ G, tiles: { entry, list } }, frame) {
+  let p = apply(entry, apply(frame, G.origin));
+  let side = G.hand(frame);
+  let tile = list[0];
+  for (let i = 0, n = 0; i < tile.sides.length; i++) {
+    const { line, to, motion } = tile.sides[i];
+    if (dot(line, p) < 1e-6 * Math.max(1, p[2])) continue;
+    if (!motion) return {};
+    assert.ok(n++ < 50, 'the walk comes to an end');
+    p = apply(motion, p);
+    side *= G.hand(motion);
+    tile = list[to];
+    i = -1;
+  }
+  const along = ([x, y]) => x * p[0] + y * p[1];
+  const [ray] = tile.rays.toSorted((a, b) => along(b) - along(a));
+  return { hue: tile.hue, side: ray ? side * ray[2] * Math.sign(ray[0] * p[1] - ray[1] * p[0]) : side };
+}
 
 // Numbers at random that are the same in every run.
 export function dice(seed) {

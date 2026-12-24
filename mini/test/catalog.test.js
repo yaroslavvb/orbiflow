@@ -45,8 +45,10 @@ function describe(sig) {
   const [x, y] = apply(opening, ORIGIN);
   const parts = {
     cell: [kind + ' ' + short(cost), walls.length + ' walls', ...[inradius, radius, ...span].map(short)],
-    // The walls between the pieces, in the order in which Quotient paints beyond them.
-    cuts: (scene.cuts?.().cuts ?? []).map(([, , z, hue]) => short(z) + ' ' + hue),
+    // The pieces that Quotient paints, by their hues and rays and what lies beyond their sides.
+    tiles: scene.tiles.list.map(({ hue, rays, sides }) =>
+      [hue, rays.length, ...sides.map((s) => s.to ?? '-')].join(' '),
+    ),
     opening: [x, y, azimuth([opening[0], opening[3]])].map(short),
     features: features.map((f) => [f.kind, f.order, f.length && short(f.length)].filter(Boolean).join(' ')),
     generators: motions(generators),

@@ -10,10 +10,9 @@ import { baseFluidDomain, picToDomMatrix, scrollLayoutDomain } from '../src/flui
 import { CATALOG_TABS, famousTree, quickTrays } from '../src/famous.js';
 import { LOOKS } from '../src/famous-signs.js';
 import { peekOf, traysOf } from '../src/famous-trays.js';
-import { pantsColouring } from '../src/hyp-pieces.js';
 import { JET_INKS, clockInk, tcInk } from '../src/ink-palette.js';
 import { decode as readModel } from '../src/model.js';
-import { flatPantsAt } from '../src/pants-flat.js';
+import { skinInk, skinPrint } from '../src/skin-print.js';
 import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
 import { RADIAL_CHARTS, RADIAL_RANGE, resetRadialParams, setRadialParam } from '../src/radial-chart.js';
 import { COLORS, FRIEZE_INFO, WALLPAPER_INFO, parseSignature as fullSignature } from '../src/signature.js';
@@ -36,13 +35,12 @@ import {
 import { gapOf, invIso, valDir, valMul, valTime } from '../src/tc-group.js';
 import { tcGens, tcGroup } from '../src/tc-kernel.js';
 import { TC_PERIOD, tcImages } from '../src/tc-store.js';
-import { locate } from '../src/tile-locate.js';
 import { buildReproUrls, reproCliFor, rowToEpisode } from '../collector/src/stats-episodes.js';
 import { normalizeIngestPayload } from '../collector/src/stats-ingest.js';
 import { bags, catalog, tabs } from '../mini/catalog.js';
 import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
-import { fold } from '../mini/fold.js';
+import { fold, homeOf } from '../mini/fold.js';
 import { apply, compose, dot, inv, matDiff, mod } from '../mini/math.js';
 import clocks from '../mini/prints/clocks.js';
 import pebbles from '../mini/prints/pebbles.js';
@@ -51,7 +49,19 @@ import { surface } from '../mini/surface.js';
 import { assign } from '../mini/time-color.js';
 import { decode, encode, fullLink } from '../mini/viewer/link.js';
 import { update } from '../mini/viewer/state.js';
-import { close, github, jets, load, record, screens, space, stand, tick, visit } from '../mini/test/kit.js';
+import {
+  close,
+  github,
+  jets,
+  load,
+  pieceAt,
+  record,
+  screens,
+  space,
+  stand,
+  tick,
+  visit,
+} from '../mini/test/kit.js';
 
 // The same surface as the full app reads it.
 const reference = (sig, metric) => readModel(new URLSearchParams({ k: sig, ...metric }));
@@ -337,55 +347,48 @@ test('Jets and Clocks use Orbiflow’s inks, in its order for every color count'
   }
 });
 
-test('Pebbles and Quotient use Orbiflow’s colors', () => {
+test('Pebbles use Orbiflow’s colors', () => {
   for (const sig of catalog) {
     const { stones } = pebbles.uniforms(surface(sig));
     for (let i = 3; i < stones.length; i += 4) {
       assert.ok(COLORS[stones[i] % COLORS.length]);
       assert.ok(COLORS[Math.floor(stones[i] / COLORS.length)]);
     }
-    const { cutCount, cutPlanes, homeHue } = quotient.uniforms(surface(sig));
-    assert.ok(QUOTIENT_PALETTE[homeHue]);
-    for (let i = 0; i < cutCount; i++) {
-      assert.ok(QUOTIENT_PALETTE[cutPlanes[4 * i + 3]], sig);
-      if (i) assert.ok(cutPlanes[4 * i + 2] <= cutPlanes[4 * i - 2], sig);
-    }
   }
 });
 
-test('a Quotient sector can cross an original cut in any flat decomposition', () => {
-  for (const sig of ['2222', '*2222', '2*22']) {
-    const { flatHalf: h } = quotient.uniforms(surface(sig));
-    assert.ok(h > 0, sig);
-    for (const k of [-3.5, -2.7, -1.1, -0.8, 0.15, 0.99, 1.01, 2.7, 3.3]) {
-      const piece = Math.floor((k + 1) / 2) & 1;
-      assert.equal(flatPantsAt(reference(sig), [0, k * h]).piece, piece, sig);
-    }
-  }
-});
-
-test('hyperbolic Quotient hues follow the original cuts inside a fan sector', () => {
-  for (const sig of ['3333', 'oo']) {
+test('Quotient is the picture of the full app on every surface of the catalog', () => {
+  const tones = QUOTIENT_PALETTE.map((pair) =>
+    pair.map((hex) => hex.match(/\w\w/g).map((x) => parseInt(x, 16) / 255)),
+  );
+  const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 0.01);
+  for (const { 0: light, 1: deep } of QUOTIENT_PALETTE)
+    for (const hex of [light, deep])
+      assert.ok(quotient.glsl.includes(`vec3(${hex.match(/\w\w/g).map((x) => parseInt(x, 16) / 255)})`));
+  // The strips along a waist end in the full app where its other prints do, and here at the rim.
+  for (const sig of catalog.filter((sig) => !['ff', '22f'].includes(sig))) {
     const scene = surface(sig);
-    const model = reference(sig);
-    const { st, geo } = model,
-      base = scrollLayoutDomain(model);
-    const { cutCount, cutPlanes, homeHue } = quotient.uniforms(scene);
-    const hues = pantsColouring(st, geo.sides, QUOTIENT_PALETTE.length);
-    const origin = { y: base.domPants, par: 0, M: base.C0 };
-    const sampled = new Set();
-    for (const v of scene.vertices)
-      for (const t of [0.05, 0.3, 0.57, 0.79, 0.94]) {
-        const p = scene.G.mix(scene.center, v, t);
-        const tile = locate(geo, p, origin);
-        assert.ok(tile, sig);
-        let hue = homeHue;
-        for (let i = 0; i < 4 * cutCount; i += 4)
-          if (dot(p, cutPlanes.slice(i, i + 3)) > 0) hue = cutPlanes[i + 3];
-        assert.equal(hue, hues[tile.y], sig);
-        sampled.add(hue);
-      }
-    assert.ok(sampled.size > 1, sig);
+    const { G } = scene;
+    const model = reference(sig, sig === 'o' ? { e: '1.41421_0' } : {});
+    const rule = skinPrint(model, 'quotient');
+    const { M, Vi, view } = picToDomMatrix(model, baseFluidDomain(model));
+    const camera = M ?? Vi ?? inv(view);
+    let same = 0;
+    let swapped = 0;
+    const count = 200;
+    for (let i = 0; i < count; i++) {
+      const u = (i + 0.5) / count;
+      const far = { S: Math.acos(1 - 2 * u), E: 5 * Math.sqrt(u), H: 2 * Math.atanh(0.9 * Math.sqrt(u)) };
+      const place = G.polar(far[G.kind], 2.399963 * i);
+      const { hue, side } = pieceAt(scene, homeOf(scene, compose(camera, G.lift(place))));
+      const color = skinInk(rule, apply(inv(model.st.view), place));
+      const [light, deep] = hue == null ? [[], []] : tones[hue];
+      if (color[3] < 0.5 ? hue == null : near(side > 0 ? light : deep, color)) same++;
+      else if (hue != null && near(side > 0 ? deep : light, color)) swapped++;
+    }
+    // On a few round and flat surfaces the other triangles are the light ones. The full app
+    // itself has them one way on 532 and the other way on *532.
+    assert.ok(Math.max(same, scene.kind === 'H' ? 0 : swapped) > 0.99 * count, `${sig} ${same} ${swapped}`);
   }
 });
 
