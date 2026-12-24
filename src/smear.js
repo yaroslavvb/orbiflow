@@ -144,14 +144,18 @@ function widened(poly, by) {
     return [x + by * k * ux, y + by * k * uy];
   });
 }
-/** How much of the polygons lies on the line that runs `row` px beside the way (mx, my), and where the middle of that is along it: [px, px]. */
-function onLine(polys, row, mx, my) {
+
+// A small thing is told in the frame of its own way: a point of it is [row, along], how far beside the way it is and how far along it, px.
+/** A row is looked at so far to either side of it, px: where an edge runs along the way the thing begins, ends or grows wider all at once. */
+const SIDE = 0.015;
+/** How much of the polygons lies in the row, and where the middle of that is along the way: [px, px]. */
+function inRow(polys, row) {
   const cuts = [];
   for (const poly of polys) {
     let lo = Infinity, hi = -Infinity;
-    for (let i = 0; i < poly.length; i++) {
-      const p = poly[i], q = poly[(i + 1) % poly.length], a = p[0] * my - p[1] * mx, b = q[0] * my - q[1] * mx, t = (row - a) / (b - a);
-      if (t > -1e-3 && t < 1.001) { const y = lerp(p[0] * mx + p[1] * my, q[0] * mx + q[1] * my, t); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    for (let i = 0, p = poly[poly.length - 1]; i < poly.length; p = poly[i++]) {
+      const q = poly[i], t = (row - p[0]) / (q[0] - p[0]);
+      if (t > -1e-3 && t < 1.001) { const y = lerp(p[1], q[1], t); lo = Math.min(lo, y); hi = Math.max(hi, y); }
     }
     if (hi > lo) cuts.push([lo, hi]);
   }
@@ -159,28 +163,55 @@ function onLine(polys, row, mx, my) {
   for (const [lo, hi] of cuts.sort((a, b) => a[0] - b[0])) { const from = Math.max(lo, end); if (hi > from) { long += hi - from; sum += (hi - from) * (hi + from) * 0.5; end = hi; } }
   return [long, long > 0 ? sum / long : 0];
 }
-/** Where the polygons have their corners beside the way (mx, my), px, in order; or `n` places evenly, where they have more. */
-function rowsOf(polys, mx, my, n) {
-  const all = polys.flatMap((poly) => poly.map(([x, y]) => x * my - y * mx)).sort((a, b) => a - b), a = all[0] + 0.02, b = all[all.length - 1] - 0.02, own = [a];
-  for (const x of all) if (x > own[own.length - 1] + 0.3 && x < b - 0.3) own.push(x);
-  return own.length < n ? [...own, b] : Array.from({ length: n }, (_, i) => lerp(a, b, i / (n - 1)));
+/**
+ * The rows that the polygons are looked at in, in order: those of their corners (`step` 0), or where they have more, `most` even ones, `step` px apart. Two corners are two rows, however
+ * near they are: taken for one, at which there was next to nothing of the thing yet, a triangle with an edge almost along its way was gone for as long as it moved.
+ */
+function rowsOf(polys, most) {
+  const all = [...new Set(polys.flatMap((poly) => poly.map(([row]) => Math.round(50 * row) / 50)))].sort((a, b) => a - b), step = (all[all.length - 1] - all[0]) / (most - 1);
+  return all.length <= most ? { rows: all, step: 0 } : { rows: Array.from({ length: most }, (_, i) => all[0] + i * step), step };
+}
+/** The average of what is about an even row: a thin tail that runs along the way may lie between two of them. */
+function about(polys, row, step, from, to) {
+  const lines = Math.min(4, Math.ceil(step));
+  let long = 0, sum = 0, n = 0;
+  for (let i = 0; i < lines; i++) {
+    const at = row + ((i + 0.5) / lines - 0.5) * step;
+    if (at < from - 1e-6 || at > to + 1e-6) continue;
+    const [here, mid] = inRow(polys, at);
+    long += here; sum += here * mid; n++;
+  }
+  return [long / n, long > 0 ? sum / long : 0];
 }
 /**
  * A small thing that keeps its shape, as things to lay: { cores, edges }. `polys`: the convex pieces of it as it stands, each a row of points; `edge`:
- * how wide its dark edge is, both sides together; `d`: its ways back; `rows`: at how many places beside its way it is looked at, at the most.
+ * how wide its dark edge is, both sides together; `d`: its ways back; `most`: in how many rows beside its way it is looked at, at the most.
  */
-export function smearOf(polys, edge, d, alpha, rows = 11) {
+export function smearOf(polys, edge, d, alpha, most = 11) {
   let far = 0;
   for (let i = 0; i < d.length; i += 2) far += Math.hypot(d[i] - (i ? d[i - 2] : 0), d[i + 1] - (i ? d[i - 1] : 0));
-  const l = Math.hypot(d[d.length - 2], d[d.length - 1]) || 1, mx = d[d.length - 2] / l, my = d[d.length - 1] / l, round = polys.map((p) => widened(p, edge / 2));
-  const [from, to] = rowsOf(round, mx, my, 2), [front, back] = rowsOf(round, -my, mx, 2), size = Math.max(to - from, back - front);
+  const l = Math.hypot(d[d.length - 2], d[d.length - 1]) || 1, mx = d[d.length - 2] / l, my = d[d.length - 1] / l;
+  const own = polys.map((p) => p.map(([x, y]) => [x * my - y * mx, x * mx + y * my])), round = own.map((p) => widened(p, edge / 2));
+  const [from, to] = rowsOf(round, 2).rows, along = round.flatMap((p) => p.map((v) => v[1])), size = Math.max(to - from, Math.max(...along) - Math.min(...along));
   const place = (row, mid, h, H) => ({ x: row * my + mid * mx, y: -row * mx + mid * my, nx: mx, ny: my, go: far, h, q: partOf(h, far), H, Q: partOf(H, far), d });
   const thing = (places) => ({ places, cap: 0, alpha, far, size: 4 * size });
   // (it goes further than it is large: a place beside its way is covered for as long as there is of it there, whatever its shape)
   if (far > size) {
-    const one = thing([from, ...rowsOf(polys, mx, my, rows), to].map((r) => { const [own, mid] = onLine(polys, r, mx, my), [all, middle] = onLine(round, r, mx, my); return place(r, own > 0 ? mid : middle, own / 2, (all - own) / 2); }));
+    const { rows, step } = rowsOf(own, most), first = rows[0], last = rows[rows.length - 1], places = [], none = [0, 0];
+    const lay = (row, [core, mid], [all, middle]) => places.push(place(row, core > 0 ? mid : middle, core / 2, Math.max(0, all - core) / 2));
+    lay(from, none, inRow(round, from + SIDE));
+    for (const row of rows) {
+      // (before the row and after it)
+      const at = (list, side) => (step ? about(list, row, step, first, last) : inRow(list, row + side)), a = row === first ? none : at(own, -SIDE), b = row === last ? none : at(own, SIDE);
+      if (Math.abs(a[0] - b[0]) > 1) { lay(row, a, inRow(round, row - SIDE)); lay(row, b, inRow(round, row + SIDE)); } else lay(row, a[0] > b[0] ? a : b, at(round, 0));
+    }
+    lay(to, none, inRow(round, to - SIDE));
+    const one = thing(places);
     return { cores: [one], edges: [one] };
   }
-  const each = (list) => list.map((p) => thing(rowsOf([p], mx, my, 8).map((r) => { const [long, mid] = onLine([p], r, mx, my); return place(r, mid, long / 2, long / 2); })));
-  return { cores: each(polys), edges: each(round) };
+  const each = (list) => list.map((p) => {
+    const { rows } = rowsOf([p], 8), last = rows.length - 1;
+    return thing(rows.map((row, i) => { const [long, mid] = inRow([p], row + (i === 0 ? SIDE : i === last ? -SIDE : 0)); return place(row, mid, long / 2, long / 2); }));
+  });
+  return { cores: each(own), edges: each(round) };
 }

@@ -32,14 +32,14 @@ function inside([x, y], rows) {
 }
 
 /**
- * The canvas: { ctx, clear(), ops, at(p, ground) }. `ops`: what was filled and stroked since the last clear(), { rows, line (its width; 0: filled), dash, color, corners };
+ * The canvas: { ctx, clear(), ops, at(p, ground) }. `ops`: what was filled and stroked since the last clear(), { rows, line (its width; 0: filled), cap (how its ends are), dash, rgb, a, corners };
  * at(p, ground): what it shows at the point p over a ground [r, g, b], stored values.
  */
 export function litCanvas() {
   let rows = [], ops = [];
-  const s = { globalAlpha: 1, lineWidth: 1, fillStyle: '#000000', strokeStyle: '#000000' }, saved = [];
+  const s = { globalAlpha: 1, lineWidth: 1, lineCap: 'butt', fillStyle: '#000000', strokeStyle: '#000000' }, saved = [];
   let dash = [];
-  const put = (line, style) => { const [r, g, b, a] = rgba(style); ops.push({ rows: rows.map(boxed), line, dash: line ? dash : [], rgb: [r, g, b], a: a * s.globalAlpha, corners: rows.reduce((n, q) => n + q.length, 0) }); };
+  const put = (line, style) => { const [r, g, b, a] = rgba(style); ops.push({ rows: rows.map(boxed), line, cap: line ? s.lineCap : '', dash: line ? dash : [], rgb: [r, g, b], a: a * s.globalAlpha, corners: rows.reduce((n, q) => n + q.length, 0) }); };
   const own = {
     beginPath() { rows = []; }, moveTo(x, y) { rows.push([[x, y]]); }, lineTo(x, y) { rows[rows.length - 1].push([x, y]); }, closePath() {},
     arc(x, y, r) { rows.push(Array.from({ length: 48 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 24), y + r * Math.sin((i * Math.PI) / 24)])); },
