@@ -6,9 +6,13 @@
 // those two minutes the page had counted neither: copies 1, ghost none, the shutter over all of the way.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartGeom } from '../src/chart.js';
+import { chartGeom, projectInto, unproject } from '../src/chart.js';
 import { createFidelityTracker } from '../src/fidelity.js';
-import { strayLight } from '../src/fluid-hyp-source.js';
+import { psuToSO21Mat } from '../src/fidelity-math.js';
+import { sourceAt, strayLight, WIDEST } from '../src/fluid-hyp-source.js';
+import { buildFluidDomain, foldPoint } from '../src/fluid-domain.js';
+import { makeModel, parseSignature } from '../src/model.js';
+import { genExp } from '../src/vendor/motion/motion-60hz.js';
 import { createInkGrain, ownInkTo, OWN_FADE } from '../src/fluid-hyp-grain.js';
 import { STRAY_SEEN } from '../src/ghost-model.js';
 import { GHOST_COUNTED } from '../src/meter-words.js';
@@ -43,6 +47,46 @@ test('where the plane goes on past the window, what comes in from beyond it is c
   const G = chartGeom('uhp', 1572, 934, 0, 1, 1212);
   assert.ok(strayLight(G, 1572, 934, slide(G, 100, 90), 2, 1) > 0.4);
   assert.ok(strayLight(G, 1572, 934, slide(G, 2, 90), 2, 1) < 0.05);
+});
+
+test('the sharp picture is the one that stood there, brought home to the piece, its colours with it', () => {
+  const G = hisView(), piece = buildFluidDomain(makeModel('*238c'));
+  assert.ok(piece.colorSym && piece.walls.some((w) => w.colorSwap), 'a piece whose walls turn the colours');
+  const M = foldPoint(piece, go(0.3, 200).filter((_, i) => i % 3 === 2)).M, perm = [2, 0, 1];
+  let turned = 0;
+  for (const px of [40, 200, 500]) for (const way of [10, 130, 260]) {
+    const X = slide(G, px, way), s = sourceAt(G, 1572, 934, piece.walls, M, perm, X, 0.75, 0.75), E = psuToSO21Mat(genExp(X, 0.75));
+    // (the same place of the plane, by another way home: M times E, and then as the fold itself brings its middle home)
+    const at = mul(M, E), home = foldPoint(piece, [at[2], at[5], at[8]], 48, perm);
+    for (const [i, v] of mul(home.M, at).entries()) assert.ok(Math.abs(s.M[i] - v) < 1e-9, `${px} px towards ${way}, number ${i}`);
+    assert.deepEqual([...s.perm], home.colorPerm);
+    if (String(home.colorPerm) !== String(perm)) turned++;
+    assert.deepEqual([...s.E].map((x) => x.toFixed(9)), [...E].map((x) => x.toFixed(9)));
+    assert.deepEqual([s.back, s.wide, s.l, s.t, s.W, s.H], [0.75, false, 0, 0, 1572, 934]);
+  }
+  assert.ok(turned > 0);
+  const own = sourceAt(G, 1572, 934, piece.walls, M, perm, slide(G, 200, 90), 0, 0);
+  assert.ok(own.M === M && own.perm === perm && own.E === I3 && !own.wide, 'or this frame\'s own');
+});
+
+test('it shows as much past the window as is read of it, and no more than WIDEST times the window', () => {
+  for (const [chart, W, H] of [['uhp', 1572, 934], ['uhp', 443, 771], ['band', 1572, 934], ['band', 443, 771], ['band', 800, 790]]) {
+    const G = chartGeom(chart, W, H, 0, 1, W), label = `${chart} ${W} x ${H}`;
+    for (const px of [10, 40, 100, 300, 660]) for (const way of [0, 45, 90, 200]) {
+      const X = slide(G, px, way), s = sourceAt(G, W, H, [], I3, null, X, 1, 0.85), here = `${label}, ${px} px towards ${way}: ${s.W.toFixed(1)} x ${s.H.toFixed(1)}`;
+      assert.ok(s.l >= 0 && s.t >= 0 && s.l + W <= s.W + 1e-9 && s.t + H <= s.H + 1e-9, `${here}: the window is in it`);
+      assert.ok(s.W <= WIDEST * W + 1e-9 && s.H <= WIDEST * H + 1e-9, here);
+      if (chart === 'band') assert.equal(s.H > s.W, H > W, `${here}: the strip runs as it ran`);
+      // the places of the window's border that show the plane, at the moments that are read: in the box, where it is not cut short
+      if (chart === 'uhp' && px <= 300 && s.W < WIDEST * W - 1 && s.H < WIDEST * H - 1) for (const t of [-0.85, -0.3, 0.6, 0.85]) for (const [x, y] of [[0, 0], [W, 0], [0, 0.9 * H], [W, 0.9 * H], [W / 2, 0]]) {
+        const p = unproject(G, x, y).p, S = psuToSO21Mat(genExp(X, t)), at = projectInto(G, [0, 3, 6].map((r) => S[r] * p[0] + S[r + 1] * p[1] + S[r + 2] * p[2]), [0, 0, 0]);
+        const past = Math.max(-s.l - at[0], at[0] - (s.W - s.l), -s.t - at[1], at[1] - (s.H - s.t));
+        assert.ok(past < 0.04 * W, `${here}: (${x}, ${y}) at ${t} lies ${past.toFixed(0)} px past it`);
+      }
+    }
+  }
+  const G = chartGeom('uhp', 1572, 934, 0, 1, 1572);
+  assert.equal(sourceAt(G, 1572, 934, [], I3, null, slide(G, 100, 90), 1, 0).wide, false, 'nothing past the window, where none is asked');
 });
 
 // ---- the fine window's ink

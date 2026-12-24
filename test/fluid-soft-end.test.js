@@ -19,12 +19,13 @@ import { TAP_PITCH_PX } from '../src/chain-gl-geom.js';
 import { SOFT_LIGHT_GLSL } from '../src/fluid-shaders-common.js';
 import { softFlowPlan } from '../src/fluid-quality.js';
 import { PIVOT_PARTS_PX, exposureShare, exposureWeights, softEnd, softSizes, zoomPivotHolds, zoomPivotParts } from '../src/exposure.js';
-import { EDGE_FROM, EDGE_LIGHT, GAP_SEEN_PX, GHOST_FROM, exposureGhost, seenWeight } from '../src/ghost-model.js';
-import { computePerceptualGhosting } from '../src/fidelity-math.js';
-import { buildFluidDomain, starterSplats } from '../src/fluid-domain.js';
+import { EDGE_FROM, EDGE_LIGHT, GAP_SEEN_PX, GHOST_FROM, STRAY_SEEN, exposureGhost, seenWeight } from '../src/ghost-model.js';
+import { computePerceptualGhosting, psuToSO21Mat } from '../src/fidelity-math.js';
+import { buildFluidDomain, foldPoint, starterSplats } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
+import { chartGeom } from '../src/chart.js';
 import { defaultRiemannView, euclidChartGeom } from '../src/euclid-chart.js';
-import { genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
+import { genExp, genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { resetFlags, setFlags } from '../src/flags.js';
 import { knob } from '../src/knobs.js';
 import { sheetNodes } from '../src/riemann-sheet.js';
@@ -473,11 +474,27 @@ test('a stroke across the band places four moments of a stretch exactly, and the
   }
 });
 
+// When the one sharp picture of the last frame was taken, in steps back, as its pose tells: the picture's own path at that
+// moment, brought home to the piece as every pose is.
+function whenTaken(draws, piece, X) {
+  const { uPicToDom } = draws.find((d) => d.u.uOpaqueRim > 0.5).u;
+  const off = (t) => {
+    const S = psuToSO21Mat(genExp(X, t)), pose = mul(foldPoint(piece, [S[2], S[5], S[8]]).M, S);
+    return Math.max(...pose.map((v, i) => Math.abs(v - uPicToDom[3 * (i % 3) + Math.floor(i / 3)])));
+  };
+  let t = 0, far = off(0), by = 1 / 200;
+  for (let i = 1; i <= 220; i++) { const o = off(i / 200); if (o < far) { far = o; t = i / 200; } }
+  for (; by > 1e-7; by /= 2) for (const u of [t - by, t + by]) { const o = off(u); if (o < far) { far = o; t = u; } }
+  assert.ok(far < 1e-4, `the sharp picture's pose is on the way (${far} from it at the nearest, ${t} steps back)`);
+  return t;
+}
+
 // Measure the fraction of light from beyond the previous pose. Decode the
 // uploaded matrices independently of flowTaps.steps. A pure boost or spin
-// composes by adding its signed times, including the inner passes.
-function lightBeyondStep(draws, chart, S) {
-  const X = genLog(so21StepToPSU(invO21Mul(I3, S)), 1);
+// composes by adding its signed times, including the inner passes and the
+// time of the sharp picture they are read from.
+function lightBeyondStep(draws, chart, S, piece) {
+  const X = genLog(so21StepToPSU(invO21Mul(I3, S)), 1), taken = whenTaken(draws, piece, X);
   const passes = draws.filter(d => d.u.uTapsMat && !d.clip);
   assert.ok(passes.length >= 2);
   let light = [[0, 1]];
@@ -494,7 +511,7 @@ function lightBeyondStep(draws, chart, S) {
     });
     light = light.flatMap(([t, w]) => moments.map(([dt, dw]) => [t + dt, w * dw]));
   }
-  return light.reduce((sum, [t, w]) => sum + (t > 1 ? w : 0), 0);
+  return light.reduce((sum, [t, w]) => sum + (taken + t > 1 ? w : 0), 0);
 }
 
 test('the hyperbolic charts: the passes\' moments and the last one\'s weights make the step and its soft end, on every device', () => {
@@ -504,7 +521,8 @@ test('the hyperbolic charts: the passes\' moments and the last one\'s weights ma
       device === 'desktop' ? name => name === 'fluid.shutterTaps' ? cap : knob(name) : undefined);
     try {
       resetFlags();
-      f.setDomain(buildFluidDomain(makeModel(parseSignature('3333'))), { preserve: false, burst: false });
+      const piece = buildFluidDomain(makeModel(parseSignature('3333')));
+      f.setDomain(piece, { preserve: false, burst: false });
       const draw = (S, o = {}) => {
         draws.length = 0;
         assert.equal(f.render({ W, H, dpr: 2, chart, picToDom: { kind: 'H', M: I3, flip: false }, before: { kind: 'H', M: S, flip: false }, open: 2, exposed: 1, taps: 8, shutter: 2, movingTouch: device !== 'desktop', motionAlpha: device === 'desktop' ? 0 : 0.7, ...o }), true);
@@ -515,16 +533,18 @@ test('the hyperbolic charts: the passes\' moments and the last one\'s weights ma
         const flow = draws.filter((d) => d.src.includes('uTapsMat') && d.u.uTapsMat), counts = ft.n0 > 1 ? [ft.n0, ft.n1, ft.n2] : [ft.n1, ft.n2];
         assert.deepEqual(flow.map((d) => d.u.uTaps), counts, `${label}: a pass for each count`);
         for (const d of flow.slice(0, -1)) assert.ok(!(d.u.uShaped > 0.5), `${label}: the passes before the last are even`);
-        // each pass's matrices are the picture's own path, at the moments the rule gives that pass
+        // each pass's matrices are the picture's own path, at the moments the rule gives that pass, told from the moment of the
+        // sharp picture, the middle one: none is read further from it than half of the exposure
         const X = genLog(so21StepToPSU(invO21Mul(I3, S)), 1), reach = exposed * (1 + soft), want = new Float64Array(4 * FLOW_MAX_TAPS);
-        const spans = [[0, reach]];
+        const taken = whenTaken(draws, piece, X), spans = [[-reach / 2, reach / 2]];
+        assert.ok(Math.abs(taken - reach / 2) < 1e-3, `${label}: the sharp picture stood ${taken.toFixed(4)} steps ago, the middle of ${reach.toFixed(4)}`);
         for (let k = counts.length - 1; k > 0; k--) { const p = (spans[0][1] - spans[0][0]) / counts[k]; spans.unshift([-0.5 * p, 0.5 * p]); }
         flow.forEach((d, p) => {
           fillFlowTapMatsH(want, X, ...spans[p], counts[p], chart === 'uhp', 1, 0);
           for (let i = 0; i < 4 * counts[p]; i++) assert.ok(Math.abs(d.u.uTapsMat[i] - want[i]) < 1e-4 * (1 + Math.abs(want[i])), `${label}, pass ${p + 1} (${spans[p]}): number ${i} is ${d.u.uTapsMat[i]}, not ${want[i]}`);
         });
         const moments = counts.map((n, p) => weightsOf(flow[p].u, n).map((w, j) => [spans[p][0] + (j + 0.5) * (spans[p][1] - spans[p][0]) / n, w]));
-        const all = assertExposure(moments, exposed, soft, label);
+        const all = assertExposure([[[taken, 1]], ...moments], exposed, soft, label);
         assert.equal(ft.effective, Math.floor(all / reach + 1e-9), `${label}: the meter is told the moments of one step`);
         assert.ok(Math.abs(ft.steps - reach) < 1e-9, `${label}: and how many steps long the exposure is (${ft.steps})`);
         // (the greatest step in the picture, 2500 px a frame at the edge of a tablet's half-plane in the fast drag, is more
@@ -576,15 +596,15 @@ test('the hyperbolic charts: the passes\' moments and the last one\'s weights ma
       for (const S of [boost(0.3, 0), spin(0.3)]) {
         rest();
         draw(S);
-        assert.equal(lightBeyondStep(draws, chart, S), 0);
+        assert.equal(lightBeyondStep(draws, chart, S, piece), 0);
         draw(S);
-        assert.ok(Math.abs(lightBeyondStep(draws, chart, S) - 0.5) < 0.02, device + ' ' + chart);
+        assert.ok(Math.abs(lightBeyondStep(draws, chart, S, piece) - 0.5) < 0.02, device + ' ' + chart);
       }
       for (const make of [a => boost(a, 0), a => boost(a, 1.1), spin]) {
         rest();
         draw(make(0.3));
         const back = make(-0.3), ft = draw(back);
-        const beyond = lightBeyondStep(draws, chart, back);
+        const beyond = lightBeyondStep(draws, chart, back, piece);
         assert.equal(beyond, 0, device + ' ' + chart + ' reversal');
         assert.equal(ft.prevTravel, 0);
         held(back, ft, 0, 'reversal', 1, true);
@@ -612,7 +632,7 @@ test('the hyperbolic charts: the passes\' moments and the last one\'s weights ma
       draw(slide);
       f.setDomain(buildFluidDomain(makeModel(parseSignature('*642'))), { preserve: false, burst: false });
       assert.equal(draw(slide).prevTravel, 0, 'a new domain starts its own trail');
-      f.setDomain(buildFluidDomain(makeModel(parseSignature('3333'))), { preserve: false, burst: false });
+      f.setDomain(piece, { preserve: false, burst: false });
       // One physical step must cover the same distance at either setting.
       // A desktop used to halve a two-step chord, nearly zero at a half turn.
       for (const S of [spin(Math.PI - 1e-5), spin(1e-5 - Math.PI), boost(1.1, 2)]) {
@@ -659,6 +679,35 @@ test('the hyperbolic charts: the passes\' moments and the last one\'s weights ma
       }
     } finally { resetFlags(); restore(); }
   }
+});
+
+test('a slide as fast as his hand: the sharp picture stands in the middle of the exposure, and nearly all of its light is at hand', () => {
+  // His note of Wed 23 Dec 2026, 23:08, of the Jets of ∞∞∞ on his laptop, 346 to 658 px a picture: "if I scroll fast with my
+  // fingers, then the black areas end up being filled with some traces of liquid". The sharp picture was the last moment's:
+  // a quarter of the light was not in it at 350 px, three fifths at 660, and in the half-plane more than half at 100.
+  const { f, draws, restore } = flatEngine('desktop'), [W, H] = [1572, 934];
+  try {
+    resetFlags();
+    f.setDomain(buildFluidDomain(makeModel(parseSignature('∞∞∞'))), { preserve: false, burst: false });
+    for (const [chart, paces] of [['disc', [100, 350, 500, 660]], ['klein', [100, 350]], ['uhp', [30, 100, 200, 350]], ['band', [30, 100, 200]], ['log', [100, 350, 660]], ['equi', [100, 350, 660]], ['area', [100, 200, 350]]]) {
+      const { cx, cy, Rpx } = chartGeom(chart, W, H, 0, 1, 1212);
+      for (const px of paces) for (const way of [0, 45, 90, 180, 250]) {
+        // (one exposure is read in its own coordinates: the sharp picture's box, and the window's place in it)
+        const args = { W, H, dpr: 2, chart, cx, cy, Rpx, jets: true, dark: true, picToDom: { kind: 'H', M: I3, flip: false }, before: { kind: 'H', M: boost(2 * px / Rpx, way * Math.PI / 180), flip: false }, open: 2, exposed: 1, taps: 8, shutter: 2 };
+        for (let i = 0; i < 2; i++) { draws.length = 0; assert.ok(f.render(args)); }
+        const label = `${chart}, ${px} px a picture towards ${way} degrees`, { stray, steps } = f.stats().flowTaps;
+        assert.ok(Math.abs(steps - 2) < 1e-6 && stray < STRAY_SEEN, `${label}: ${stray.toFixed(3)} of the light is not at hand`);
+        const flow = draws.filter((d) => d.src.includes('uTapsMat') && d.u.uTapsMat).map((d) => d.u), [boxW, boxH] = flow[0].uCssSize;
+        assert.ok(boxW >= W && boxH >= H && boxW <= 2.2 * W + 1e-6 && boxH <= 2.2 * H + 1e-6, `${label}: ${boxW} x ${boxH}`);
+        for (const u of flow.slice(0, -1)) assert.deepEqual(u.uDstBox, [boxW, boxH, 0, 0], `${label}: a pass inside paints all of the box`);
+        const last = flow.at(-1).uDstBox;
+        assert.ok(last[0] === W && last[1] === H && last[2] >= 0 && last[3] >= 0 && last[2] + W <= boxW + 1e-6 && last[3] + H <= boxH + 1e-6, `${label}: the last paints the window, ${last} of ${boxW} x ${boxH}`);
+        for (const u of flow) assert.ok(Math.abs(u.uFirstSpan - 2 / (u.uTaps - 1)) < 1e-6, `${label}: from a pass's own place to its first moment, in parts of the way between two`);
+        if (chart !== 'uhp' && chart !== 'band') assert.deepEqual([boxW, boxH], [W, H], `${label}: nothing to be had past a whole disc`);
+        if (chart === 'band') assert.ok(boxW >= boxH, `${label}: the strip lies as it lay`);
+      }
+    }
+  } finally { restore(); }
 });
 
 test('the flat plane, the strip and its ring: the same, and a rosette\'s soft end shares the 1.85 rad turn cap', () => {
