@@ -463,7 +463,7 @@ export function createShaderCompileManager({
   }
 
   /**
-   * Programs that are made before anybody waits for them, a little in each turn of the page's spare time (loop.js, later).
+   * Programs that are made before anybody waits for them, a little in each turn of the page's spare time (loop.js, afterPicture).
    *   begin()     one more of them is begun; false once all of them are.
    *   linking()   is one of them still being linked?
    *   finish()    one more is finished, which is to wait until none is being linked; false when there is nothing left to do.

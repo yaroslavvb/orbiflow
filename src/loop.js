@@ -477,7 +477,8 @@ export function createFrameLoop(initialOpts = {}) {
 
     // If we turned away two spare slots, make progress on a pending rebuild
     // after the draw. Never force work onto continuous drawing with no
-    // spare callbacks (slow Play has its own meter-only fallback).
+    // spare callbacks (slow Play has its own meter-only fallback): what
+    // has to come all the same goes by soon().
     if (slackWaitingNextFrame && slackQueue.length > 0 && (!isMultiBeatPacing() || !raf || expiredSlots >= 2)) {
       scheduleSlack();
     }
