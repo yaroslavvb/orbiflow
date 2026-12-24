@@ -199,7 +199,7 @@ function runRibbonPassList(ctx, frame, batches, look, minAdd, mulAdd, r, g, b, a
   }
 }
 
-const strandsOf = (got) => (got.strands ? got : [got]);
+export const strandsOf = (got) => (got.strands ? got : [got]);
 const cosetColsOf = (got) => (Array.isArray(got.cosetColors) && got.cosetColors.length ? got.cosetColors : null);
 /** How far a strand goes from its tile's place, for the test of its size: 0 is no test (the plane). An open one is as long as it is drawn. */
 function cullReachOf(got, poly, entry, open, isEuclid) {

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createProbeReader, createPatientReader, createCardLook, createLooker, createShrinker, shrink, laid, STRIP } from '../src/canvas-probe.js';
 import { createFidelityTracker } from '../src/fidelity.js';
+import { turnsOf } from '../src/first-draw.js';
 
 function setup(t) {
   const oldCanvas = globalThis.OffscreenCanvas, oldWorker = globalThis.Worker;
@@ -519,4 +520,45 @@ test('non-fluid Clocks WebGL underlayer (shutter or ball) uses lookAt with c2El 
   assert.equal(lookAtCalls.length, 2);
   assert.equal(lookCalls.length, 1);
   assert.ok(drawn.includes(shutter), 'Chromium look fallback draws shutter onto 2D probe');
+});
+
+// His ask of Wed 23 Dec 2026, 12:40 ("drops in frames, hitches"): asked in a visitor's first seconds, the card answered the meters when it
+// was through with the programs it was making, and the page stood until then.
+test('what the meters ask the card waits while programs are made, and is asked once when they are', async () => {
+  const { afterPrograms } = await import('../src/meter-probes.js'), { shaderCompile } = await import('../src/shader-compile.js');
+  let n = 0;
+  const again = () => { n++; };
+  assert.deepEqual([afterPrograms(again), n], [false, 0], 'nothing is made: it asks now');
+  const task = shaderCompile.beginTask('programs', 1, { quiet: true });
+  assert.deepEqual([afterPrograms(again), afterPrograms(again), n], [true, true, 0]);
+  task.finish();
+  await new Promise((done) => { setTimeout(done, 5); });
+  assert.deepEqual([n, afterPrograms(again)], [1, false]);
+
+  const other = busyCard();
+  assert.deepEqual([afterPrograms(again), n], [true, 1], 'nor while the card is at the first draw with one, for whichever canvas');
+  other.through = true;
+  await new Promise((done) => { setTimeout(done, 60); });
+  assert.deepEqual([n, afterPrograms(again)], [2, false]);
+});
+
+/** Another canvas of the page, with a program's first draw at the card until `through`. */
+function busyCard() {
+  const card = { through: false };
+  turnsOf({ SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, ALREADY_SIGNALED: 3, fenceSync: () => ({}), clientWaitSync: () => (card.through ? 3 : 2), deleteSync() {}, flush() {} }).sent();
+  return card;
+}
+
+test('the card\'s own copy is not asked for while the card is at the first draw of another canvas, and no new one is begun', (t) => {
+  const S = screen(t), gl = card(S), seen = [], look = createCardLook(gl);
+  gl.gray = 30; look.look((p) => seen.push(p[0]));
+  const other = busyCard(), wait = gl.clientWaitSync, had = gl.alive.size;
+  let asked = 0;
+  gl.clientWaitSync = (...a) => { asked++; return wait.apply(gl, a); };
+  for (let i = 0; i < 20; i++) S.frame();
+  assert.ok(look.look(assert.fail), 'let go');
+  assert.deepEqual([asked, seen, gl.alive.size], [0, [], had]);
+  other.through = true;
+  for (let i = 0; i < 4; i++) S.frame();
+  assert.deepEqual([seen, asked], [[30], 1]);
 });

@@ -5,6 +5,8 @@ import { isFrameHandoverPending } from './ahead.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { loop, later } from './loop.js';
 import { createLooker, createShrinker } from './canvas-probe.js';
+import { shaderCompile } from './shader-compile.js';
+import { cardIsBusy } from './first-draw.js';
 import { createDiscRimTracker, paintRim, rimRegion } from './disc-rim-gap.js';
 import { chartDiscMask } from './fidelity.js';
 import { looksInARow } from './plan-pattern.js';
@@ -23,6 +25,22 @@ const CHANGES = ['renderPathChanged', 'motionOnset', 'restSnap', 'blurChanged', 
 
 /** Is the page inside a frame, or is one still to be handed over? What reads pixels back waits until it is not. */
 export const inFrame = (deps) => loop.isInTick() || deps.isInTick() || isFrameHandoverPending();
+
+const waiting = new Set();
+/**
+ * Are programs being made, or is the card at the first draw with one? Then what it is asked now it answers when it is through, and the
+ * page stands until then: a second, where it knows none of them. `again` is run once they are made.
+ */
+export function afterPrograms(again) {
+  const making = shaderCompile.isActive();
+  if (!making && !cardIsBusy()) return false;
+  if (!waiting.size) {
+    const go = () => { const all = [...waiting]; waiting.clear(); for (const run of all) run(); };
+    if (making) shaderCompile.whenIdle().then(go); else setTimeout(go, 40);
+  }
+  waiting.add(again);
+  return true;
+}
 
 function makeProbeCanvas(size, willReadFrequently = true) {
   const c = document.createElement('canvas');
@@ -190,6 +208,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     const glActive = !!disc.isGlActive?.();
     let took = false;
     if (glActive || disc.hasGlProbePending?.()) {
+      if (afterPrograms(runNonFluidProbe)) return false;
       for (const item of disc.pollGlProbe?.()?.results || []) {
         // (its bytes are lent: the next strip is written over them)
         if (!(item.meta?.here || inTurn())(() => takeGlLook(item, source, isHypDisc))) item.buf = item.buf.slice();

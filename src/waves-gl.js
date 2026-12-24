@@ -26,12 +26,13 @@ import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
-  createGlBuffer, createColorTex, attachTex2D, sizeCanvas,
+  createGlBuffer, createColorTex, attachTex2D, sizeCanvas, askAhead
 } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
 import { shaderCompile } from './shader-compile.js';
+import { drawFirst, nameOfTexts } from './first-draw.js';
 import { UHP_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 const MAX_WALLS = 48;
@@ -770,6 +771,29 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       stagedBlur[kind] = null;
     }
   }
+  /**
+   * The first draws with the programs of a ground (first-draw.js), each in a turn of its own. With the rings' that onto the canvas, as long
+   * as none are there: their first picture waits for it, and for no more. With the blur's, which is made once they are up, both into a
+   * picture of the screen's kind, as they draw while the pattern moves: the first move of a hand made these two in one picture, and the
+   * blur's onto the canvas, some 280 ms on an iPad.
+   */
+  function firstDrawsOf(kind, made, isMain) {
+    const first = (srcText, into, program) => ({
+      key: nameOfTexts(VS, srcText) + (into ? 'shown' : 'canvas'), weight: VS.length + srcText.length,
+      draw() {
+        const p = program();
+        if (!p || (!into && log.frames)) return false;
+        [wallUbo, srcUbo, frameUbo].forEach((rows, i) => gl.bindBufferBase(gl.UNIFORM_BUFFER, i, rows));
+        drawFirst(gl, vao, p, { into });
+      },
+    });
+    if (isMain) {
+      bindUbo(gl, made.prog, 'SrcBlock', 1); bindUbo(gl, made.prog, 'SrcFrameBlock', 2);
+      return [first(SOURCES[kind], null, () => made)];
+    }
+    const shown = { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE };
+    return [first(SOURCES[kind], shown, () => progs[kind]), first(BLUR_SOURCES[kind], shown, () => made)];
+  }
   function compileCached(kind, cache, srcText, isMain) {
     if (cache[kind] !== undefined) return cache[kind];
     if (asyncCompile) {
@@ -786,6 +810,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
         label: isMain ? 'Compiling ripples shader' : 'Compiling ripples motion shader',
         priority: isMain ? 2 : 0,
         isCancelled: () => lost || !gl || !ready,
+        firstDraws: (i, made) => firstDrawsOf(kind, made, isMain),
         onDone([p]) {
           delete cmap[kind];
           if (lost || !gl || !ready) return;
@@ -872,7 +897,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
   function init() {
     if (tried) return ready;
     tried = true;
-    gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    gl = askAhead(canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }));
     if (!gl) { log.failed = 'no WebGL2'; return false; }
     parallelExt = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
     vao = gl.createVertexArray();

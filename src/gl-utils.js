@@ -418,7 +418,36 @@ export function fitTarget(gl, T, w, h) {
 
 /** The bound texture read along up to `most` places of a slant, where the card can (`ext`: its EXT_texture_filter_anisotropic, or null). */
 export function setAnisotropy(gl, target, ext, most) {
-  if (ext) gl.texParameterf(target, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(most, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1));
+  if (ext) gl.texParameterf(target, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(most, limitsOf(gl).slant));
+}
+
+/** What the page's painters ask a card to turn on, whichever of them a context is for. */
+const EXTENSIONS = ['KHR_parallel_shader_compile', 'EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear', 'EXT_disjoint_timer_query_webgl2'];
+const limits = new WeakMap();
+
+export const slantExtOf = (gl) => gl.getExtension?.('EXT_texture_filter_anisotropic') || gl.getExtension?.('MOZ_EXT_texture_filter_anisotropic')
+  || gl.getExtension?.('WEBKIT_EXT_texture_filter_anisotropic') || null;
+
+/** A card's own limits, asked once: the longest side of a texture, and along how many places of a slant one can be read (1: along none). */
+export function limitsOf(gl) {
+  if (!limits.has(gl)) {
+    const ask = (what) => (typeof gl.getParameter === 'function' ? Number(gl.getParameter(what)) : 0), ext = slantExtOf(gl);
+    limits.set(gl, { side: ask(gl.MAX_TEXTURE_SIZE) || 2048, slant: (ext && ask(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) || 1 });
+  }
+  return limits.get(gl);
+}
+
+/**
+ * A context that has just been opened is asked all that any painter will want of it. The browser answers such a question when
+ * the card's process is through with everything that any canvas of the page has sent it: asked at a painter's first use, while
+ * programs were being made, one of them held the page for a second (Chrome, a card that knew none of them, Thu 24 Dec 2026).
+ * The opening has had that wait, and what was asked once the browser answers by itself.
+ */
+export function askAhead(gl) {
+  if (!gl || typeof gl.getExtension !== 'function' || gl.isContextLost?.()) return gl;
+  for (const name of EXTENSIONS) gl.getExtension(name);
+  limitsOf(gl);
+  return gl;
 }
 
 /** Begin a picture in `fbo`, w x h: bound and clear, with no scissor and no blending. */

@@ -6,7 +6,7 @@
 
 import { nowMs } from './browser.js';
 import { stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms } from './gl-utils.js';
-import { turnsOf } from './first-draw.js';
+import { cardIsBusy, turnsOf } from './first-draw.js';
 
 function getParallelExt(gl) {
   if (!gl || typeof gl.getExtension !== 'function') return null;
@@ -126,6 +126,9 @@ export function createShaderCompileManager({
     return () => { listeners.delete(fn); };
   }
 
+  /** Whether any program is being made, or made ready by its first draw: a question to the card waits until it is through. */
+  const isActive = () => activeJobs.size > 0;
+
   function whenIdle() {
     if (activeJobs.size === 0) return Promise.resolve(getState());
     return new Promise((resolve) => { idleWaiters.push(resolve); });
@@ -197,7 +200,8 @@ export function createShaderCompileManager({
    * Compile and link a batch of `[vsSrc, fsSrc, uboOpts]` program specs asynchronously
    * without blocking the browser UI thread.
    * `firstDraws(idx, program)`: the draws by which the driver builds what the idx-th program draws with, as first-draw.js
-   * takes them (its turnsOf). They are made while the others still link, and the batch is done when the card is through with all.
+   * takes them (its turnsOf). They are made while the others still link, and the batch is done when the card is through with all of
+   * its own.
    */
   function compileBatchAsync(gl, specs, {
     label = 'Compiling shaders',
@@ -237,6 +241,7 @@ export function createShaderCompileManager({
     let resolvePromise = null;
     const promise = new Promise((resolve) => { resolvePromise = resolve; });
     const turns = firstDraws ? turnsOf(gl) : null;
+    let owed = 0;                              // (first draws of this batch that the card has not been given)
 
     function clearTimer() {
       if (timerId) {
@@ -248,15 +253,17 @@ export function createShaderCompileManager({
     /** A program that linked: it is done when it has been drawn with, where it is to be. */
     function take(idx, compiled) {
       results[idx] = compiled;
-      const draws = turns ? firstDraws(idx, compiled) : [], last = draws.length - 1;
+      const draws = turns ? firstDraws(idx, compiled) : [], end = draws.length - 1;
+      owed += draws.length;
       draws.forEach(({ draw, ...one }, i) => turns.add({
         ...one,
         draw() {
-          if (finished) return;
-          try { draw(); } finally { if (i === last) task.advance(1); }
+          if (finished) return false;
+          owed -= 1;
+          try { return draw(); } finally { if (i === end) task.advance(1); }
         },
       }));
-      if (last < 0) task.advance(1);
+      if (end < 0) task.advance(1);
       if (typeof onItem === 'function') onItem(idx, compiled, null);
     }
 
@@ -269,6 +276,16 @@ export function createShaderCompileManager({
       const held = turns.isHeld();
       if (held) task.finish();
       scheduleNext(held ? 50 : 4);
+      return true;
+    }
+
+    /** Every program is there, and the card is through with the first draws of them all. (Those that nobody waits for may still be to come.) */
+    const allDrawn = () => !staged.length && stageIdx >= list.length && !owed && (!turns || turns.isThrough());
+
+    /** The card is at a first draw, whichever context's: a question would wait there with the page. */
+    function cardAway() {
+      if (!cardIsBusy()) return false;
+      scheduleNext(4);
       return true;
     }
 
@@ -378,9 +395,12 @@ export function createShaderCompileManager({
           }
         }
 
-        if (drawing()) return;
+        if (allDrawn()) { completeAll(); return; }
+        if (cardAway()) return;
 
-        // Phase 2: poll COMPLETION_STATUS_KHR and finalize only completed programs (zero blocking).
+        // Phase 2: poll COMPLETION_STATUS_KHR and finalize only completed programs (zero blocking). All that are complete, and then the
+        // card's next first draws: a card that knows the programs has them all linked at once, and where it was given a few first draws
+        // between every few questions the second visit's picture came 270 ms later than before (Thu 24 Dec 2026).
         const tFin = now();
         let anyReady = false;
         let i = 0;
@@ -412,17 +432,17 @@ export function createShaderCompileManager({
           }
         }
 
-        if (staged.length === 0 && stageIdx >= list.length) {
-          if (!drawing()) completeAll();
-          return;
-        }
-        scheduleNext(anyReady ? 0 : pollIntervalMs);
+        if (allDrawn()) { completeAll(); return; }
+        if (drawing()) return;
+        if (staged.length) scheduleNext(anyReady ? 0 : pollIntervalMs);
+        else completeAll();
         return;
       }
 
       // Fallback when KHR_parallel_shader_compile is unavailable: compile one program per macrotask
       // (or a short time slice for tiny shaders) so the browser paints progress and processes input.
-      if (drawing()) return;
+      if (allDrawn()) { completeAll(); return; }
+      if (cardAway()) return;
       const t0 = now();
       while (stageIdx < list.length) {
         if (checkAborted()) return;
@@ -443,7 +463,7 @@ export function createShaderCompileManager({
           }
         }
       }
-      if (!drawing()) completeAll();
+      if (allDrawn() || !drawing()) completeAll();
     }
 
     // Start staging immediately when parallel compile is available (submit is ~0.1 ms so GPU worker threads
@@ -570,6 +590,7 @@ export function createShaderCompileManager({
   return {
     getState,
     subscribe,
+    isActive,
     whenIdle,
     beginTask,
     compileBatchAsync,

@@ -169,6 +169,9 @@ export function* planStrands(v) {
 }
 planStrands.asks = done(['collarGL', 'outlineOnly', 'effTravelE', 'effTravelPsu']);
 
+/** The shutter that a picture of the plane goes through in chain-gl while it moves, by the name of its program there: the flat plane's, the disc's, or the one that every other hyperbolic chart has. */
+export const strandsShutter = (kind, chart) => (kind === 'E' ? 'flowPlaneFast' : kind !== 'H' ? '' : chart === 'disc' ? 'flowDiscFast' : 'flowChart');
+
 /**
  * Whether the plane's picture, where no GL row drew it, is painted on the pool for chain-gl's 2D shutter (wants2DBlur:
  * the row '2d-blur'; the row 'pool' shows it as it is where the shutter could not take it), or on #c2 (twoD: the row

@@ -22,6 +22,9 @@ const plan_ = plan;
 import * as legacy from './legacy/pane-walk.mjs';
 import { cutFaults, repoOf, sameValue, show, seeded } from '../tools/lib/plan-proof.mjs';
 import { isRingOrder } from '../src/marks.js';
+import { chartGeomAt } from '../src/chart.js';
+import { RADIAL_CHARTS } from '../src/radial-chart.js';
+import { DISC_ID } from '../src/chart-ids.js';
 
 export const CHANGES_NOTHING = {
   'planStrands: || -> ?? #2': "the default stands for a frame with no zoom's step: withZoomStep sets zoomTravelPx only at 1.5 px and more (src/disc.js:482 at BASE), so it is undefined or at the onset, and `??` and `||` differ only at a zoomTravelPx of 0, under the 1.5 px onset either way",
@@ -444,6 +447,14 @@ test('the plane\'s 2D shutter: planShutter against the old condition, over the f
     seen.add(`${old.wants2DBlur} ${old.twoD}`);
   }
   assert.deepEqual([...seen].sort(), ['false false', 'false true', 'true false', 'undefined false', 'undefined true']);
+});
+
+// (src/chain-gl.js goes by G.chartId where it draws)
+test('strandsShutter: the flat plane has a shutter of its own and the disc one, and every other hyperbolic chart has the one that goes by the chart\'s own law', () => {
+  for (const chart of ['disc', 'uhp', 'klein', 'band', ...RADIAL_CHARTS]) {
+    assert.equal(plan_.strandsShutter('H', chart), chartGeomAt(chart, 900, 700, 0, 450, 350, 330).chartId === DISC_ID ? 'flowDiscFast' : 'flowChart', chart);
+  }
+  assert.deepEqual([plan_.strandsShutter('E', 'plane'), plan_.strandsShutter('')], ['flowPlaneFast', ''], 'and a picture that has nothing of it none');
 });
 
 test('planPlane, planStrands and planShutter read the facts they are said to read, and no others; they write none', () => {

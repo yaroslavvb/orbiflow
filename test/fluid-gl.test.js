@@ -3211,7 +3211,7 @@ test('EXT_disjoint_timer_query_webgl2 zero-stall polling, getGpuMetrics zero-all
   env.gl.getExtension = (name) => (name === 'EXT_disjoint_timer_query_webgl2' ? timerExt : origGetExt(name));
   env.gl.getParameter = (pname) => {
     if (pname === timerExt.GPU_DISJOINT_EXT) return disjoint;
-    return origGetParam(pname);
+    return origGetParam?.(pname);
   };
   env.gl.createQuery = () => ({ id: nextQ++ });
   env.gl.beginQuery = () => {};

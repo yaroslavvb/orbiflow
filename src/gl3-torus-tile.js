@@ -1,7 +1,7 @@
 // gl3-torus-tile.js — the pattern's tile as the torus wears it: a texture copied from the pane's canvas or from the
 // fluid.
 
-import { createTex2D } from './gl-utils.js';
+import { createTex2D, setAnisotropy, slantExtOf } from './gl-utils.js';
 import { bytesOf } from './canvas-bytes.js';
 
 // The shutter uses units 0 and 1. Keep the print on its own unit for every moment, including the sharp
@@ -9,8 +9,7 @@ import { bytesOf } from './canvas-bytes.js';
 export const TORUS_UNIT = 2;
 export const fluidTile = source => !!source?.classList?.contains('fluid-gl');
 
-/** `slant`: along how many places of a slant this card can read, where it has been asked; a card that has not is asked once, at the first picture. */
-export function createTorusTile(gl, changed, slant = 0) {
+export function createTorusTile(gl, changed) {
   let source = null, tex = null, w = 0, h = 0;
   function upload() {
     const width = source ? source.width : 1, height = source ? source.height : 1;
@@ -22,9 +21,7 @@ export function createTorusTile(gl, changed, slant = 0) {
         tex = createTex2D(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT, gl.LINEAR);
         // Enable anisotropic filtering for every curved-surface texture (not just fluid tiles) so handles viewed
         // at grazing angles stay sharp (n-1220-112257, n-1219-151116, n-1220-114849).
-        const ext = gl.getExtension?.('EXT_texture_filter_anisotropic');
-        if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT,
-          Math.min(8, slant ||= gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+        setAnisotropy(gl, gl.TEXTURE_2D, slantExtOf(gl), 8);
       } else gl.bindTexture(gl.TEXTURE_2D, tex);
       if (source && tex) {
         // The first row is y = 0. The same canvas can carry a fresh picture every frame.

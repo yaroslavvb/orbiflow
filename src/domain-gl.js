@@ -15,9 +15,10 @@ import { isDiscChart, chartTravelPx } from './e-chart-motion.js';
 import { bandMaxTravelPx, blurOnsetRamp, exposureSpan, parseCssColor, rampedMotion, uhpMaxTravelPx } from './chain-gl-geom.js';
 import { mirrorInk4 } from './marks.js';
 import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
-import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas } from './gl-utils.js';
+import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, limitsOf, slantExtOf } from './gl-utils.js';
 import { touchScreen, density } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
+import { drawFirst, nameOfTexts } from './first-draw.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, wholePlane, printCell, lawOf } from './domain-bake.js';
 import { straightId, flatCell, homeVi, discCell, atlasStretch, bandLaw, mirrorOf, packBands, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
@@ -132,18 +133,34 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
 
   const cache = new DomainBakeCache(DOMAIN_CACHE_SLOTS, deleteBakeEntry);
 
+  /**
+   * The first draws with a program of this painter's: onto the canvas as long as nothing is shown there, and into the picture in light that
+   * the shutter reads. Where the picture at hand is one it takes over they are made before it does, and behind those that a picture waits
+   * for, if the strands are on the screen until then, painted one by one. Else the painter of the strands has them, for a page that rests
+   * (chain-gl.js, firstDraw). (Its first picture made both, and those of its atlas besides.)
+   */
+  function firstDrawsOf(kind, made) {
+    if (!chainGL || !chainGL.willFold) return [];
+    const [vs, fs] = kind === 'H' ? [DOMAIN_H_VS, DOMAIN_H_FS] : [DOMAIN_E_VS, DOMAIN_E_FS], turn = chainGL.willFold(kind);
+    const draws = ['canvas', 'light'].map((way) => ({
+      name: 'fold' + kind, way, key: nameOfTexts(vs, fs) + way, weight: vs.length + fs.length, last: turn !== 'first',
+      draw() {
+        if (lost || disposed || (way === 'canvas' && chainGL.isActive())) return false;
+        gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, wallUbo);
+        drawFirst(gl, chainGL.getEmptyVao(), made, { into: way === 'canvas' ? null : { internal: gl.SRGB8_ALPHA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE } });
+      },
+    }));
+    if (turn) return draws;
+    chainGL.keepForRest(draws);
+    return [];
+  }
+
   const init = () => {
     if (compileJob) { compileJob.cancel(); compileJob = null; }
     try {
-      maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
-      anisoExt = gl.getExtension('EXT_texture_filter_anisotropic')
-        || gl.getExtension('MOZ_EXT_texture_filter_anisotropic')
-        || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic')
-        || null;
-      if (anisoExt) {
-        const hwMax = gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1;
-        maxAniso = Math.max(1, Math.min(DOMAIN_ANISO_MAX, hwMax));
-      }
+      maxTexSize = limitsOf(gl).side;
+      anisoExt = slantExtOf(gl);
+      maxAniso = Math.min(DOMAIN_ANISO_MAX, limitsOf(gl).slant);
       wallUbo = createGlBuffer(gl, gl.UNIFORM_BUFFER, wallBuf.byteLength, gl.DYNAMIC_DRAW);
       wallDomain = null;
       wallCountCached = 0;
@@ -164,6 +181,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           label: 'Compiling folding shaders',
           priority: 1,
           isCancelled: () => lost || disposed,
+          firstDraws: (idx, made) => firstDrawsOf(idx ? 'E' : 'H', made),
           onDone([pH, pE]) {
             compileJob = null;
             if (lost || disposed) return;

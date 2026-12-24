@@ -7,7 +7,7 @@
 // drawn are those of the strands it stands for (chain-gl-ribbons.js): the soft edge round a piece, the width a line has on the
 // screen and how it fades, the fade toward the scene's end. tile-sheet.js says why, with his notes.
 //
-//   createTileSheets() -> { draw(ctx, frame), lays(ctx, collar), warm(ctx), warmPrograms(ctx, common), forget(), last() }
+//   createTileSheets() -> { draw(ctx, frame), lays(ctx, collar), warm(ctx), withCorners(gl, draw), forget(), last() }
 //     draw    lays the frame's layer; false where it is not laid by tiles, or holds a strand that is no part of a sheet
 //     lays    whether it would, so that nobody else tells it where the copies stand (disc.js, copiesByTile)
 //     warm    makes ahead, at rest, every fineness that the layer drawn last can come to need where the picture stands
@@ -381,24 +381,18 @@ export function createTileSheets() {
     drawn.sheets.forEach((sheet, k) => { for (let l = 0; sheet && l <= drawn.top[k]; l++) cardOf(ctx, drawn, k, l); });
   }
 
-  /** Both programs drawn once with a corner of nothing, so that the card has them made before a picture asks (chain-gl.js, drawWarmPrograms). */
-  function warmPrograms(ctx, common) {
-    const { gl } = ctx, bit = [];
-    for (const { prog, u } of [ctx.sheetFillP, ctx.sheetLineP]) {
-      const vao = gl.createVertexArray(), place = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
-      gl.bindVertexArray(vao);
-      const vbo = createGlBuffer(gl, gl.ARRAY_BUFFER, new ArrayBuffer(3 * SHEET_STRIDE), gl.STATIC_DRAW), ibo = createGlBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2]), gl.STATIC_DRAW);
-      layCorner(gl);
-      const at = createGlBuffer(gl, gl.ARRAY_BUFFER, place, gl.STATIC_DRAW);
-      layPlaces(gl);
-      gl.useProgram(prog);
-      common(u);
-      gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
-      gl.bindVertexArray(null);
-      bit.push([vao, [vbo, ibo, at]]);
-    }
-    for (const [vao, bufs] of bit) { safeDel(gl, 'deleteVertexArray', vao); for (const b of bufs) safeDel(gl, 'deleteBuffer', b); }
+  /** The corners that both programs read, three of nothing and one place, for the first draw with either (first-draw.js): draw(vao). They are gone after it. */
+  function withCorners(gl, draw) {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = createGlBuffer(gl, gl.ARRAY_BUFFER, new ArrayBuffer(3 * SHEET_STRIDE), gl.STATIC_DRAW);
+    layCorner(gl);
+    const at = createGlBuffer(gl, gl.ARRAY_BUFFER, new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), gl.STATIC_DRAW);
+    layPlaces(gl);
+    gl.bindVertexArray(null);
+    draw(vao);
+    safeDel(gl, 'deleteVertexArray', vao); safeDel(gl, 'deleteBuffer', vbo); safeDel(gl, 'deleteBuffer', at);
   }
 
-  return { draw, lays: (ctx, collar) => !!(collar.byTile && ctx.sheetFillP && ctx.sheetLineP && layerOf(ctx.gl, collar)), warm, warmPrograms, forget() { layers.clear(); drawn = null; room = 0; }, last: () => ({ ...told }) };
+  return { draw, lays: (ctx, collar) => !!(collar.byTile && ctx.sheetFillP && ctx.sheetLineP && layerOf(ctx.gl, collar)), warm, withCorners, forget() { layers.clear(); drawn = null; room = 0; }, last: () => ({ ...told }) };
 }

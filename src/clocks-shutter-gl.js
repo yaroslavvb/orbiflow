@@ -26,7 +26,7 @@
 
 import { warmClockMesh } from './clocks-mesh-gl.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
-import { SHUTTER_LIGHT_GLSL, setTexParams, attachTex2D, sizeCanvas } from './gl-utils.js';
+import { SHUTTER_LIGHT_GLSL, setTexParams, attachTex2D, sizeCanvas, askAhead } from './gl-utils.js';
 import { onSmallPicture, programsAhead } from './programs-ahead.js';
 import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
 import { cornerFrom } from './chart-common.js';
@@ -277,7 +277,7 @@ export function createClocksShutter(under, ready = null) {
     under.parentElement.insertBefore(cv, under.nextSibling);
     // (the picture is kept between frames: the page's own probe of what is shown looks at this canvas when it has time to)
     const options = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true };
-    gl = cv.getContext('webgl2', options) || cv.getContext('webgl', options);
+    gl = askAhead(cv.getContext('webgl2', options)) || cv.getContext('webgl', options);
     if (!gl) { cv.remove(); return null; }
     fence = createGpuFenceTracker(gl);
     // (made ahead, it can be taken away before its first picture, as an iPad does with a page that was put away: the turning

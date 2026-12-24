@@ -44,8 +44,9 @@ import { setRollUniforms } from './torus-unfold.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
-import { GLSL_HEAD, createGlBuffer, sizeCanvas } from './gl-utils.js';
+import { GLSL_HEAD, createGlBuffer, sizeCanvas, askAhead } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
+import { cardIsBusy, turnsOf } from './first-draw.js';
 import { openCanvasBounds } from './open-space.js';
 import { TORUS_UNIT, fluidTile, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
@@ -147,11 +148,10 @@ const angleBetween = (p, q) => 2 * Math.acos(p && q ? Math.min(1, Math.abs(p[0] 
 export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, onShadersReady = null } = {}) {
   const isDomCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
   const gl = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true }) : null;
-  // What has to be asked of the graphics card is asked here, before anything is being made: the name it goes by, for its class; how
-  // far along a slant it can read the print; and whether it can add up light, a name that blur3.js asks for again and is given at once.
+  // What has to be asked of the graphics card is asked here, before anything is being made (gl-utils.js, askAhead); and the name it
+  // goes by, for its class.
   const stage3GpuClass = gl ? classifyGpu(readGlRenderer(gl), detectGovernorDevice(typeof window !== 'undefined' ? window : undefined, gl)).gpuClass : 'desktop_high';
-  const slanted = gl?.getExtension?.('EXT_texture_filter_anisotropic'), slant = slanted ? gl.getParameter(slanted.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 0;
-  gl?.getExtension?.('EXT_color_buffer_float');
+  askAhead(gl);
   let glFailed = false;
   const S = { ok: !!gl, gl: gl || null, canvas, pose: null, deco: null, tubeLines: [], theme: { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.80, 0.16] }, times: { meshMs: 0, drawMs: 0, labelMs: 0 } };
   // Where the eye is: any view at all (turn.js), and how near. Until Thu 3 Dec 2026 it was an azimuth and an
@@ -270,7 +270,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     () => {                                      // (nothing yet: this one waits for no other)
       gpuFence ??= createGpuFenceTracker(gl);
       if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
-      uploadTorus ??= createTorusTile(gl, () => { tileDirty = true; request(); }, slant);   // (it comes back from a loss by itself)
+      uploadTorus ??= createTorusTile(gl, () => { tileDirty = true; request(); });   // (it comes back from a loss by itself)
       aliasProbe = createSurfaceAliasProbe(gl);
       plainProgs = programs([[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS], (made, errors) => {
         const err = errors[0] || errors[1] || errors[2];
@@ -1597,17 +1597,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     ev.preventDefault(); ev.stopPropagation(); request();
   });
   // One thing made, one program begun, or, once none is being linked, one finished; behind it a fence, which is looked at, and not
-  // waited for, before the next. (WebKit hands a fence over only when its card's process has come to it: there the page stands for
-  // as long as a first draw takes, 150 to 220 ms for the print's on a Mac that never saw it, and hardly at all for the rest.)
+  // waited for, before the next, as every other canvas's is (first-draw.js: the card has one thread for them all). (WebKit hands a fence
+  // over only when its card's process has come to it: there the page stands for as long as a first draw takes, 150 to 220 ms for the
+  // print's on a Mac that never saw it, and hardly at all for the rest.)
   // The programs are begun as soon as nothing is left to ask, those of the surface at hand first, and are linked beside the rest.
   // (torus: it is one, and may wear a rule. The canvas keeps the size it has: the one it stands at while the Pattern alone is up is
-  // another than the figure's. A fence that has not been passed in five seconds is given up.)
-  const fences = createGpuFenceTracker(gl, { staleMs: 5000 });
+  // another than the figure's.)
   const inTurn = (work) => {
     if (glFailed) return false;
-    if (fences.look() < fences.stats().fenceSeq) return true;
+    if (cardIsBusy()) return true;
     const more = work();
-    if (more) fences.push();
+    if (more) turnsOf(gl).sent();
     return more;
   };
   S.warm = (torus = false) => inTurn(() => {
@@ -1621,12 +1621,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   canvas.addEventListener?.('webglcontextlost', (e) => {
     e.preventDefault();
     life = null;
-    gpuFence?.onContextLost(); fences.onContextLost();
+    gpuFence?.onContextLost();
   });
   canvas.addEventListener?.('webglcontextrestored', () => {
     life = {};
     glFailed = false; S.ok = true;               // (a card that is reset says of a program that it did not link, before the page is told of the loss)
-    gpuFence?.reinit(gl); fences.reinit(gl);
+    gpuFence?.reinit(gl);
     ball = patch = bead = printPass = skinPatch = laidBody = null;
     asks = toAsk(); meshes = toMesh(); firsts = toDraw();
     pvbCap = prevPvbCap = pibCap = prevTopo = 0;

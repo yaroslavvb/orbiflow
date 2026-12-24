@@ -139,9 +139,10 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // little room (on Android these are not opened ahead at all: clocks-view.js, prepareAhead).
   const STILL_MS = 1000;
   const up = { kind: '', chart: '', print: '' };
-  let aheadTimer = 0, due = [];
+  let aheadTimer = 0, due = [], isOwn = false;                                  // (isOwn: the next picture may be one that this asked for itself, and no end of the rest)
   function lookAhead() {
-    drawnAt = performance.now();
+    if (!isOwn) drawnAt = performance.now();
+    isOwn = false;
     const kind = disc.kind, chart = kind === 'S' ? disc.sphereChart : kind === 'E' ? disc.euclidChart : disc.chart;
     if (!parts.layout.shown2()) return;
     if (up.kind !== kind || up.chart !== chart || up.print !== print.kind) {
@@ -151,6 +152,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
         () => disc.prepareAhead(),
         () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw'),
         () => { if (kind !== 'S') primsFor(disc.getChainGL()?.peekGL()); },
+        () => disc.firstDraw(),                                                 // (one at a time: as long as it says that there may be more)
       ];
     }
     if (due.length && !aheadTimer) aheadTimer = setTimeout(prepareAhead, STILL_MS);
@@ -162,7 +164,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     let wait = loop.isActive() ? STILL_MS : drawnAt + STILL_MS - performance.now();
     if (!(wait > 0)) {
       wait = 100;                                                               // (first what the picture that is up waits for itself)
-      if (!shaderCompile.getState().active) due.shift()?.();
+      if (!shaderCompile.getState().active && due.length) { if ((isOwn = due[0]() === true)) wait = 24; else due.shift(); }
     }
     if (due.length) aheadTimer = setTimeout(prepareAhead, wait);
   }

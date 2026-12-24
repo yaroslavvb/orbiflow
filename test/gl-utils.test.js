@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
-import { bindTex2D, bindUniforms, compileProgramBatch, deletePrograms, finalizeReadyBatch, stageProgramSpec, stageProgramSpecs } from '../src/gl-utils.js';
+import { askAhead, bindTex2D, bindUniforms, compileProgramBatch, deletePrograms, finalizeReadyBatch, limitsOf, setAnisotropy, stageProgramSpec, stageProgramSpecs } from '../src/gl-utils.js';
 import { createMockGl } from './_gl-mock.js';
 
 function createRecorderGl() {
@@ -168,4 +169,32 @@ test('where one program of a list cannot be begun, those that were begun are let
   const { gl, events } = createMockGl({ parallel: true, completion: true });
   assert.equal(stageProgramSpecs(gl, [spec, spec]).length, 2);
   assert.equal(events.deletedPrograms, 0);
+});
+
+// His ask of Wed 23 Dec 2026, 12:40 ("drops in frames, hitches"): a limit or an extension asked for at a painter's first use waited until
+// the card was through with every program that was being made on any canvas, up to a second.
+test('what a painter wants to know of its card is asked as its context opens, and by no painter after that', () => {
+  const asked = [], { gl } = createMockGl({ own: () => ({
+    MAX_TEXTURE_SIZE: 0x0d33, texParameterf() {},
+    getParameter: (what) => { asked.push(what); return what === 0x0d33 ? 8192 : what === 0x84ff ? 16 : 0; },
+    getExtension: (name) => { asked.push(name); return name === 'EXT_texture_filter_anisotropic' ? { MAX_TEXTURE_MAX_ANISOTROPY_EXT: 0x84ff, TEXTURE_MAX_ANISOTROPY_EXT: 0x84fe } : null; },
+  }) });
+  assert.equal(askAhead(gl), gl);
+  assert.ok(asked.includes('EXT_color_buffer_float') && asked.includes('KHR_parallel_shader_compile') && asked.includes(0x84ff));
+  asked.length = 0;
+  assert.deepEqual(limitsOf(gl), { side: 8192, slant: 16 });
+  setAnisotropy(gl, gl.TEXTURE_2D, { TEXTURE_MAX_ANISOTROPY_EXT: 0x84fe }, 4);
+  assert.deepEqual(asked, []);
+  assert.equal(askAhead(null), null);
+
+  // (with its options a context is opened; without them the one that is there is meant. draw-beside.js is a tool's, for two pictures
+  // side by side, and chain-gl.js looks whether the Surface's is there)
+  const src = new URL('../src/', import.meta.url), left = [];
+  for (const file of fs.readdirSync(src).filter((f) => f.endsWith('.js') && f !== 'draw-beside.js')) {
+    const text = fs.readFileSync(new URL(file, src), 'utf8');
+    for (const { index } of text.matchAll(/getContext\('webgl2', /g)) {
+      if (!/askAhead\(/.test(text.slice(index - 60, index + 900)) && !/canUse = !!/.test(text.slice(index - 30, index))) left.push(file);
+    }
+  }
+  assert.deepEqual(left, []);
 });

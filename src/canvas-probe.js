@@ -20,6 +20,7 @@
 // the handing over and the reading, not the picture made small. So such looks stand one above the other on a strip, and go as
 // one: `last` says that no other follows, and a full strip goes by itself.
 
+import { cardIsBusy } from './first-draw.js';
 import { begunLate } from './rhythm.js';
 
 const SIZE = 32, FIRST = 256, FINE = 4, BYTES = SIZE * SIZE * 4;      // (a picture is drawn FIRST px large, and by halves from there)
@@ -246,7 +247,7 @@ export function createCardLook(gl) {
     if (gl.isContextLost()) { forget(); return false; }
     for (const s of waiting) s.beats++;
     const s = waiting[0];
-    if (!s || s.beats < BEATS) return waiting.length > 0;
+    if (!s || s.beats < BEATS || (cardIsBusy() && s.beats < 120)) return waiting.length > 0;   // (at a program's first draw: the page would stand until that is through)
     const is = gl.clientWaitSync(s.fence, 0, 0);
     if (is === gl.TIMEOUT_EXPIRED && s.beats < 120) return true;
     waiting.shift(); gl.deleteSync(s.fence); s.fence = null; spare.push(s);
@@ -290,8 +291,9 @@ export function createCardLook(gl) {
       const cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight;
       if (!(Math.min(cw, ch) >= SIZE)) return false;
       const fresh = !tex || W !== cw || H !== ch;
+      if (cardIsBusy()) return true;                         // (at a program's first draw: this look is let go)
       if (fresh) close();
-      if (!open && waiting.length >= MOST) return true;      // (the card is far behind: this look is let go)
+      if (!open && waiting.length >= MOST) return true;      // (the card is far behind: so is this one)
       keeping(() => {
         if (fresh) { while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost()) { /* what others left */ } fit(cw, ch); }
         if (!open) {

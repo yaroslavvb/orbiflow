@@ -9,13 +9,13 @@ import { loop } from '../src/loop.js';
 /** The page round a pane of a ball that says what it is asked to begin; its clock goes by `to(ms)`. */
 function page(t) {
   let now = 0;
-  const begun = [], timers = [], is = { front: true, moves: false, asleep: false, making: false }, nothing = new Proxy({}, { get: () => () => null });
+  const begun = [], timers = [], is = { front: true, moves: false, asleep: false, making: false, left: 0 }, nothing = new Proxy({}, { get: () => () => null });
   t.mock.method(performance, 'now', () => now);
   t.mock.method(globalThis, 'setTimeout', (fn, ms) => timers.push({ at: now + ms, fn }));
   t.mock.method(loop, 'isActive', () => is.moves);
   t.mock.method(loop, 'isPaused', () => is.asleep);
   t.mock.method(shaderCompile, 'getState', () => ({ active: is.making }));
-  const disc = { kind: 'S', sphereChart: 'globe', draw() {}, prepareGL: () => begun.push('pane'), prepareAhead: () => begun.push(disc.sphereChart), getChainGL: () => null };
+  const disc = { kind: 'S', sphereChart: 'globe', draw() {}, prepareGL: () => begun.push('pane'), prepareAhead: () => begun.push(disc.sphereChart), getChainGL: () => null, firstDraw: () => is.left > 0 && !!begun.push('draw' + is.left--) };
   const parts = Object.fromEntries(['fluid', 'timeColor', 'play', 'loop', 'meters', 'pacer', 'cuts', 'pick'].map((k) => [k, nothing]));
   createPageCopies({
     page: { print: { kind: 'quotient' }, view: { m: { kind: 'S' } }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false },
@@ -38,6 +38,20 @@ test('what one press can bring is begun once nothing has been drawn for a second
   assert.deepEqual(p.to(9000), ['pane globe', 0], 'the same picture again brings nothing more');
   p.disc.sphereChart = 'lee'; p.draw();
   assert.deepEqual(p.to(12000), ['pane globe pane lee', 0]);
+});
+
+test('then the first draws that another print or chart would wait for, one at a time, for as long as there are more, and at every rest: also of a painter that came long after the page', (t) => {
+  const p = page(t);
+  p.is.left = 3; p.draw();
+  assert.deepEqual(p.to(1410), ['pane globe draw3', 1]);
+  p.is.moves = true;
+  assert.deepEqual(p.to(8000), ['pane globe draw3', 1], 'none under a hand');
+  p.is.moves = false;
+  assert.deepEqual(p.to(8430), ['pane globe draw3 draw2', 1]);
+  p.draw();
+  assert.deepEqual(p.to(8500), ['pane globe draw3 draw2 draw1', 0], 'a picture that they asked for is no end of the rest');
+  p.is.left = 1; p.disc.sphereChart = 'lee'; p.draw();
+  assert.deepEqual(p.to(16000), ['pane globe draw3 draw2 draw1 pane lee draw1', 0]);
 });
 
 test('and nothing is begun while the page moves, sleeps or has the Surface in front; asleep, nothing in it wakes to look', (t) => {
