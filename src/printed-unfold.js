@@ -179,7 +179,7 @@ export function printedUnfold(model, cell) {
   if (isPainted(id)) return wornShape(model, cell);
   if (DISC[id]) return discUnfold(id, model);
   if (id !== 'cylinder') return null;
-  const [a,b,c,d] = cell.inverse;
+  const [a,b,c,d] = cell?.inverse ?? [1,0,0,1];
   // World -> Pattern's saved camera -> CSS (y down) -> UV in the exact
   // colour/time repeat. Adjacent mirror images can carry different inks.
   // (home: from the tile's own plane to the Pattern's with the view taken off, at the copy that was taken, for a print that is

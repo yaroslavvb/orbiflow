@@ -19,7 +19,8 @@
 //        capped         they end before `reach`, for there are `most` of them
 //        about(mid)     all of them at rest, and with them those that are nearest the place `mid`, { count, at, depth, capped }: for a picture that has its middle there
 //   createOpenCopies(…)                  the same at once
-//   waysOf(plane, sides, mirrors, ring)  -> the ways out of the tile, [{ g, seam, key, mirror, over, way(share) }]: seam, the number of the two sides that are one on the surface
+//   waysOf(plane, sides, mirrors, ring)  sides, mirrors: [{ g, long }], the motion over it, and how long it is -> the ways out of the tile, in the order that they are gone,
+//                                        [{ g, seam, key, mirror, over, way(share) }]: seam, the number of the two sides that are one on the surface, and of their colour
 //   seamsOf(plane, sides, ways, ring)    -> that number for each of the sides
 
 import { I3, apply, det, mul, partWay } from './three-planes.js';
@@ -48,19 +49,27 @@ function createSeen(plane) {
 
 /** Do two motions carry the tile to one place? By three of its points. */
 const sameOn = (plane, ring) => { const three = [[0, 0, 1], ring[0], ring[Math.floor(ring.length / 3)]]; return (g, h) => three.every((p) => plane.dist(plane.unit(apply(g, p)), plane.unit(apply(h, p))) < 5e-3); };
-/** The way out of the tile over each of its sides: { g, key }, the ones there and back (and each mirror) by one key. */
+/**
+ * The way out of the tile over each of its sides, the ones there and back (and each mirror) by one key: one turn after the other, the simplest first. His note of Fri 11 Dec 2026, 23:01, on oo: "I should
+ * unfold one edge type at a time. So first, just the pink, starting with the smallest edges … the pink edge, which will give two tiles, then … the lavender, which only has two, and then the gold, which has
+ * four". So a seam that gives one tile (a mirror, half a turn) goes before one that gives two, and of two such the one with the shorter side. They have their colours in that order as well: pink is the first.
+ */
 export function waysOf(plane, sides, mirrors, ring) {
-  const same = sameOn(plane, ring);
-  const ways = [];
-  let keys = 0;
-  sides.forEach(({ g }) => {
-    if (ways.some((w) => same(w.g, g))) return;
-    const back = ways.find((w) => same(w.g, plane.inv(g)));
-    ways.push({ g, key: back ? back.key : 's' + keys++ });
+  const same = sameOn(plane, ring), seams = [];
+  const add = ({ g, long = 0 }, mirror) => {
+    if (seams.some((s) => s.ways.some((w) => same(w, g)))) return;
+    const back = !mirror && seams.find((s) => !s.mirror && s.ways.some((w) => same(w, plane.inv(g))));
+    if (back) { back.ways.push(g); back.long = Math.max(back.long, long); } else seams.push({ ways: [g], long, mirror });
+  };
+  for (const s of sides) add(s, false);
+  for (const m of mirrors) add(m, true);
+  // (two that are as long but for the last digits stay as they stand round the tile)
+  seams.sort((a, b) => a.ways.length - b.ways.length || (Math.abs(a.long - b.long) > 1e-4 * (a.long + b.long) ? a.long - b.long : 0));
+  let glued = 0, last = seams.filter((s) => !s.mirror).length;
+  return seams.flatMap((s, k) => {
+    const seam = s.mirror ? last++ : glued++, key = 's' + (seams.length > TURNS ? Math.floor((k * TURNS) / seams.length) : k);
+    return s.ways.map((g) => ({ g, key, seam, ...(s.mirror && { mirror: true }), over: det(g) < 0, way: plane.kappa < 0 && isOpposite(g) ? throughItself : partWay(plane, g) }));
   });
-  for (const { g } of mirrors) if (!ways.some((w) => same(w.g, g))) ways.push({ g, key: 's' + keys++, mirror: true });
-  for (const w of ways) { w.seam = Number(w.key.slice(1)); if (keys > TURNS) w.key = 's' + Math.floor((w.seam * TURNS) / keys); }
-  return ways.map((w) => ({ ...w, over: det(w.g) < 0, way: plane.kappa < 0 && isOpposite(w.g) ? throughItself : partWay(plane, w.g) }));
 }
 
 /** Does it carry every place of the globe to the one opposite? */

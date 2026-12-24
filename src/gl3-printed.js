@@ -15,7 +15,7 @@ import { GLOBE_LIGHT_GLSL } from './sphere-gl-shaders.js';
 import { globeLightInk, rimInk } from './marks.js';
 import { liftOf, skinParts, skinStart } from './skin-print.js';
 import { WHOLE } from './open-shape.js';
-import { depthOf, layerOf } from './open-edges.js';
+import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
 import { beyondInk } from './open-beyond.js';
 import { PRINT_TONE } from './unfold-look.js';
@@ -144,7 +144,7 @@ out vec3 vN; out vec3 vWorld; out vec4 vCol; out vec2 vT;
 // The place in the flat picture; and as a vector, for a print that is a rule (skin-shaders.js): once for how it changes from
 // pixel to pixel, and once taken inside the triangle, where a pixel on its edge has its middle outside.
 out vec2 vPic; out vec3 vPlace, vNear; centroid out vec3 vInside;
-${POLE_GLSL}
+${POLE_GLSL}${GLOBE_DEPTH_GLSL}
 // Transforms arrive in row-major order. Homogeneous coordinates avoid
 // division by 1-r² near the rim of the Poincaré disc. (uFrame.z: the
 // geometry, 1, 0 or -1. uTurning: a copy that turns over a mirror as a
@@ -177,7 +177,7 @@ void main() {
   if (uFrame.z < 0.) {
     // (the globe is a round body: what is nearer the eye is before what is not, and of copies in one place the earlier before the later)
     vPlace = onBall(aUV); vBall = vPlace*uPlace; vPic = aUV;
-    if (uCopies) { gl_Position = vec4(vBall.xy*uFrame.xy + vec2(uShiftX, 0.), .05*uDepth - .9*vBall.z, 1.); return; }
+    if (uCopies) { gl_Position = vec4(vBall.xy*uFrame.xy + vec2(uShiftX, 0.), globeDepth(uDepth, vBall.z), 1.); return; }
   }
   if (uCopies) {
     // (in the disc a pixel's ink is read off where the pixel lies, as the whole sheet's is: sampleAt. Mixed from the triangle's
@@ -467,7 +467,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
     const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
     seat = t > 0 ? null : { x: w * (1 + f.shiftX) / 2, y: h / 2, unit: (w * f.x / 2) * (copy || !f.kappa ? 1 : shape.copies?.grown?.(0) ?? 1), M: f.kappa || !f.camera ? I3 : f.camera };
     const whole = f.full || frame.lines ? shape.whole?.() ?? shape.copies : null;
-    const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over, over ? whole : shape.copies); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over, f.ball), over }); };
+    const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over, over ? whole : shape.copies); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
     gl.useProgram(p); common(program);
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
     // shrinks with it too. The flat tile before has the page's plain widths)
@@ -590,7 +590,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
       for (let i = still?.count ?? 0; i < copies.count; ++i) {
         const placement = copies.at(i, made);
         // (a copy on its way shows the ink of the place it will land on)
-        if (placement) lay(shape.flat, placement, own ?? copies.at(i, 1), layerOf(i, copies.count, f.ball, placement === copies.at(i, 1)), () => landing(shape, wear.rule, i));
+        if (placement) lay(shape.flat, placement, own ?? copies.at(i, 1), layerOf(i, copies.count), () => landing(shape, wear.rule, i));
       }
     }
     // (from: where the way of its places begins, told in its own disc, for a print that is a rule)

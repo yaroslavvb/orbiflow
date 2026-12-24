@@ -57,6 +57,26 @@ test('the copies come in one motion: the next set off before the last ones are t
   }
 });
 
+test('the edges go one kind at a time, the ones that give the fewest tiles first and then the shortest, and their colours are in that order', () => {
+  // (his note of Fri 11 Dec 2026, 23:01: "I should unfold one edge type at a time ... starting with the smallest edges ... the pink edge, which will give two tiles, then ... the gold, which has four")
+  const plane = PLANES[0], ring = [[-0.5, -0.5, 1], [0.5, -0.5, 1], [0.5, 0.5, 1], [-0.5, 0.5, 1]], by = (x, y, long) => ({ g: [1, 0, x, 0, 1, y, 0, 0, 1], long }), about = (x, y, long) => ({ g: [-1, 0, 2 * x, 0, -1, 2 * y, 0, 0, 1], long }), flip = (x, long) => ({ g: [-1, 0, 2 * x, 0, 1, 0, 0, 0, 1], long });
+  const order = (sides, mirrors = []) => waysOf(plane, sides, mirrors, ring).map(({ g, seam, mirror }) => `${mirror ? 'm' : ''}${seam}:${Math.round(g[0])},${Math.round(g[2])},${Math.round(g[5])}`);
+  // two edges that turn about their middles, one tile each, before the pair that slides, though that is the shortest
+  assert.deepEqual(order([by(0, 1, 1), by(0, -1, 1), about(0.5, 0, 4), about(-0.5, 0, 3)]), ['0:-1,-1,0', '1:-1,1,0', '2:1,0,1', '2:1,0,-1']);
+  // of two pairs the one whose edge is shorter
+  assert.deepEqual(order([by(1, 0, 2), by(-1, 0, 2), by(0, 1, 1), by(0, -1, 1)]), ['0:1,0,1', '0:1,0,-1', '1:1,1,0', '1:1,-1,0']);
+  // edges of one length stay as they stand; and mirrors, whose rims are red, take no edge's colour
+  assert.deepEqual(order([by(1, 0, 1), by(-1, 0, 1), by(0, 1, 1 + 1e-7), by(0, -1, 1 + 1e-7)]), ['0:1,1,0', '0:1,-1,0', '1:1,0,1', '1:1,0,-1']);
+  assert.deepEqual(order([by(0, 1, 1), by(0, -1, 1)], [flip(0.5, 5), flip(-0.5, 5)]), ['m1:-1,1,0', 'm2:-1,-1,0', '0:1,0,1', '0:1,0,-1']);
+  // (on the surfaces themselves: the first copies of 22222 are five of a kind each alone; ooo has nine kinds of two)
+  for (const [name, kinds, each] of [['22222', 5, 1], ['ooo', 9, 2], ['oo', 6, 2]]) {
+    const model = makeModel(parseSignature(name));
+    whole(makeOpen(model));
+    const { ways } = openOf(model);
+    assert.deepEqual(ways.map((w) => w.seam), Array.from({ length: kinds * each }, (_, i) => Math.floor(i / each)), name);
+  }
+});
+
 test('they are told in the order that they come to rest', () => {
   for (const tile of Object.values(TILES)) {
     const c = all(tile());

@@ -25,9 +25,7 @@
 //   tubeSheet(key, pose, tools)  the sheet of what is all funnel, on the page's figure of it: { tube, scene, pos, tri, norm, rails, … }. tools: skin-pillowcase.js
 //   tubePlaces(model, sheet)  the places of its points in the pattern's home frame, three numbers each
 //   openMap(model, W)     -> at(x, y, out, o): the place of the paper's point (x, y) in the pattern's model coordinates; W: the scene's world
-//   lightBand(mesh)       the band of ∞× is lit as one where its two ends meet, turned over
 
-import { closedSeams } from './double-mesh.js';
 import { MOBIUS_FLARE, bandPoint, tubePlace } from './rim.js';
 import { HOME_EYE } from './round-plate.js';
 import { casePlaces, caseSheet } from './skin-pillowcase.js';
@@ -103,22 +101,6 @@ export function openScene(key) {
   const { W } = scene.hyp, along = ALONG[W.shape], paper = along ? evenGrid(boxOf(W), ...(W.along ? [ACROSS, along] : [along, ACROSS])) : W.period ? null : rosettePaper(W.tube);
   if (paper) { const n = paper.xy.length / 2; Object.assign(scene, { M: { ...scene.M, ...paper, cell: new Uint16Array(n) }, n, pos: new Float32Array(3 * n) }); }
   return scene;
-}
-
-/**
- * The two ends of the band of ∞× meet turned over, so there the way out of the one end is the way in of the other. Added up, as the sides of every other seam are (double-mesh.js), they are nothing, and the band had a
- * bright line across it. Here each end takes the other's turned about. mesh: { pos, tri, norm }; its norm is put right.
- */
-export function lightBand({ pos, tri, norm }) {
-  const own = new Float64Array(pos.length), of = (i) => [own[i], own[i + 1], own[i + 2]];
-  for (let t = 0; t < tri.length; t += 3) {
-    const [a, b, c] = [3 * tri[t], 3 * tri[t + 1], 3 * tri[t + 2]], at = (i) => [pos[i], pos[i + 1], pos[i + 2]], n = cross(less(at(b), at(a)), less(at(c), at(a)));
-    for (const i of [a, b, c]) for (let k = 0; k < 3; k++) own[i + k] += n[k];
-  }
-  for (const [i, j] of closedSeams(pos)) {
-    const a = of(i), b = of(j), over = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] < 0, n = unit(over ? less(a, b) : add(a, b));
-    for (let k = 0; k < 3; k++) { norm[i + k] = n[k]; norm[j + k] = over ? -n[k] : n[k]; }
-  }
 }
 
 /** Of each strip: where in a period the middle of its paper lies, and has it one end only? */

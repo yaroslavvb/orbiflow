@@ -5,6 +5,7 @@
 //
 // test/fixtures/figure-sums.json has the lines of the code as it was before the figures were made faster (66cb0e6b, Wed 23 Dec 2026); and those of 632, 442, 333
 // and 2222 as they are since Thu 24 Dec 2026, when these four became painted figures: the same balls, point for point, turned and as large as the page has the others.
+// The light of ×, 2×, 3×, ∗×, 22× and ××× is that of src/seam-light.js, of the same day.
 // A change that is meant to change a figure writes them anew: node test/_figure-sums.js > test/fixtures/figure-sums.json
 import { fileURLToPath } from 'node:url';
 import { CATALOGUE, cross, dot, len, sub } from './_unfold-start-helpers.js';

@@ -574,6 +574,7 @@
     "src/scene-sample.js": "meters",
     "src/screen.js": "ui",
     "src/scroll-frame.js": "scrolls",
+    "src/seam-light.js": "unfold",
     "src/self-cross.js": "unfold",
     "src/shader-compile.js": "quality",
     "src/shader-progress-ui.js": "ui",

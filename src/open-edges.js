@@ -45,6 +45,13 @@ function inksOf(theme) {
   return look;
 }
 
+/**
+ * How deep a place of the globe is: z, how near the eye the globe has it, of its radius; layer, as the copies lie (layerOf). All that is on the near half stands before all that is on the far one, and on
+ * either half the layer alone tells which of two is seen. A sheet is of flat pieces, which hang a little below the globe, and no two copies hang alike: by that depth two that lay in one place, the one on
+ * its way under the other, came through each other in specks (until Thu 24 Dec 2026).
+ */
+export const GLOBE_DEPTH_GLSL = 'float globeDepth(float layer, float z) { return .4*layer - .5*clamp(20.*z, -1., 1.); }';
+
 export const EDGE_VERTEX = `
 layout(location=0) in vec4 aFrom;    // the two ends, as the mesh has them (in a copy: of the flat picture), and how much of the line there is left there
 layout(location=1) in vec4 aTo;
@@ -61,7 +68,7 @@ uniform vec2 uCopy;                  // how far the tile reaches in the disc, or
 uniform float uShiftX, uPole;        // uPole: the disc that the hyperbolic plane is drawn in (disc-pole.js). The mesh on its way has the places of the picture itself
 uniform int uBall;                   // on a round surface: 1, the ends are places of the globe, each as deep as it lies there; 2, and only its near half has edges
 out vec4 vInk; out vec4 vLine;
-${POLE_GLSL}
+${POLE_GLSL}${GLOBE_DEPTH_GLSL}
 vec2 project(vec2 p, mat3 M) {
   if (uFrame.z == 0.) return (vec3(p, 1.)*M).xy;
   float r = uFrame.z*dot(p, p);
@@ -69,7 +76,7 @@ vec2 project(vec2 p, mat3 M) {
   return seenFrom(q, aRow2.w > 0. ? sqrt(max(0., q.z*q.z - uFrame.z*dot(q.xy, q.xy))) : 1. - r, uPole);
 }
 vec3 stand(vec3 p, mat3 M) {
-  if (uBall > 0) { vec3 b = p*M; return vec3(b.xy*uFrame.xy + vec2(uShiftX, 0.), .05*aRow0.w - .9*b.z); }
+  if (uBall > 0) { vec3 b = p*M; return vec3(b.xy*uFrame.xy + vec2(uShiftX, 0.), b.z); }
   vec4 q = vec4(project(p.xy, M)*uFrame.xy + vec2(uShiftX, 0.), aRow0.w, 1.);
   if (uFrame.w < 1.) { vec3 at = uCentre + uAxes*p; q = mix(uVP*vec4(mix(at, uEye, uCopy.y), 1.), q, uFrame.w); }
   return q.xyz/q.w;
@@ -84,9 +91,12 @@ void main() {
   bool far = (gl_VertexID & 2) == 2;
   float side = (gl_VertexID & 1) == 1 ? 1. : -1., w = aInk.w*uPen.w, wide = .5*max(1., w) + 1.;
   vec3 at = far ? b : a;
-  // (on the globe a line stands before its sheet by as much as that slopes away under the half of its width)
-  float up = uBall > 0 ? (.05*aRow0.w - at.z)/.9 : 0.;
-  if (uBall > 0) at.z -= .003 + min(.02, .9*wide*uPen.x/uFrame.x*sqrt(max(0., 1. - up*up))/max(.05, abs(up)));
+  // (on the globe's own rim a line has its sheet rise beside it: it is as near the eye as that is by the half of its width further in)
+  float up = uBall > 0 ? at.z : 0.;
+  if (uBall > 0) {
+    float inner = max(0., sqrt(max(0., 1. - up*up)) - wide*uPen.x/uFrame.x);
+    at.z = globeDepth(aRow0.w, mix(up, max(up, sqrt(1. - inner*inner)), smoothstep(-.06, -.01, up)));
+  }
   gl_Position = vec4(at.xy + ((far ? wide : -wide)*way + side*wide*vec2(-way.y, way.x))*uPen.xy, at.z, 1.);
   vLine = vec4(far ? l + wide : -wide, side*wide, l, max(1., w));
   // (a copy's edges pale with its size on the screen, and never go: so much of a small tile is line, and no more. The net thins toward the rim, and there is no red ring round a pattern of mirrors.
@@ -108,13 +118,10 @@ void main() {
 const STILL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 /** A place of the flat picture as the lines have it: on a round surface, of the globe. */
 const placeAt = (ball, x, y) => { if (!ball) return [x, y, 0]; const r = x * x + y * y; return [(2 * x) / (1 + r), (2 * y) / (1 + r), (1 - r) / (1 + r)]; };
-/**
- * How deep the sheet of copy i lies among the copies, for gl3-printed.js: each under the ones that came before it. On the globe those at rest lie side by side, and the ones on their way pass
- * under them all, so far that no edge of theirs comes through: there an edge has to stand a little before its own sheet, which is of flat pieces and slopes away.
- */
-export const layerOf = (i, count, ball = false, rests = true) => (!ball ? i / count : rests ? (0.1 * i) / count : 0.8 + i / count);
+/** How deep the sheet of copy i lies among the copies, for gl3-printed.js: each under the ones that came before it. */
+export const layerOf = (i, count) => i / count;
 /** And how deep its edges lie: before it, and behind the ones before that. over: all of them lie on the one sheet of the whole print, which is at 0. */
-export const depthOf = (i, count, over, ball, rests) => (over ? -0.9 + (0.8 * i) / count : ball && !i ? -0.1 : layerOf(i - 0.5, count, ball, rests));
+export const depthOf = (i, count, over) => (over ? -0.9 + (0.8 * i) / count : layerOf(i - 0.5, count));
 
 export function createEdgePass(gl, { p, u }) {
   const FLOAT = gl.FLOAT, row = 48;
@@ -204,7 +211,7 @@ export function createEdgePass(gl, { p, u }) {
         const size = Math.abs(M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]));
         if (size < 0.01 && !frame.f.ball) continue;                            // (seen from the side)
         // (each before its own sheet and behind those that lie before that)
-        out.set([M[0], M[1], M[2], depthOf(i, plan.count, over, frame.f.ball, M === plan.at(i, 1)), M[3], M[4], M[5], left, M[6], M[7], M[8], +(frame.f.kappa > 0 && size < 1 - 1e-6)], 12 * held.count++);
+        out.set([M[0], M[1], M[2], depthOf(i, plan.count, over), M[3], M[4], M[5], left, M[6], M[7], M[8], +(frame.f.kappa > 0 && size < 1 - 1e-6)], 12 * held.count++);
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, copies); gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, 12 * held.count), gl.DYNAMIC_DRAW);
     }

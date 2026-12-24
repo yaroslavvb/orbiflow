@@ -795,15 +795,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.disable(gl.BLEND);
         gl.bindVertexArray(null);
       }
-      const { t, shape: { opens, rails, mesh } } = torusUnfold;
-      if (printMotion && opens && rails) {
+      const { t, shape: { opens, mesh, rims, rails = null } } = torusUnfold, along = opens ? rails : rims;
+      if (printMotion && along) {
         // (as it opens they go with it: open-rims.js)
         const unit = linesOnPrint(printMotion.frame, c, _scratchLight, _lineEye), thin = (from, to) => { const x = Math.max(0, Math.min(1, (t - from) / (to - from))); return x * x * (3 - 2 * x); };
         gl.useProgram(patch.p); common(patch);
         gl.uniformMatrix4fv(patch.u.uVP, false, _lineEye.VP); gl.uniform3fv(patch.u.uEye, _lineEye.eye); gl.uniform3fv(patch.u.uLight, _lineEye.light);
         gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        (railPass ??= createRailPass(gl))(rails, mesh.at(t), RAIL * thin(0, 0.7) / unit, SEAM * thin(0.86, 1) / unit, mirrorCol(th));
+        (railPass ??= createRailPass(gl))(along, mesh.at(t), RAIL * thin(0, 0.7) / unit, SEAM * thin(0.86, 1) / unit, mirrorCol(th));
         gl.disable(gl.BLEND);
       }
       if (!bare) return;

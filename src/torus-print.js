@@ -399,7 +399,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   // At the end of Unfold the Pattern itself stands there, on its own canvas ('tiled'), and the stage lies clear over it with the edges of the tile and of its copies.
   // The stage unfolds onto the two discs, the plane and the globe. Where he has the Pattern in another chart, the stage's last picture stands over it a moment longer and goes
-  // (page.css, the same time), and has no edges to show. (o and ** have none either: their last picture is the Pattern's own, and the stage is away at once. It went in the same
+  // (page.css, the same time), and has no edges to show. (o has none either: its last picture is the Pattern's own, and the stage is away at once. It went in the same
   // time as the others, and had the bare donut on it by then)
   let lined = false, going = 0;
   function edgesOver(anew = false) {
@@ -408,9 +408,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (anew && !({ H: ['disc', 'klein'], S: ['globe'] }[model.kind] || ['plane']).includes(ownChart())) { lined = false; going = setTimeout(emptied, GOES); return; }
     zoom = patZoom;
     if (anew) { cell = near = askedAt = laid = worn = rule = tile = ctx = null; stage.setSkin?.(null); stage.setTorusTile?.(null); late.drop(); }
-    const id = printedShape(model);
-    shape = opensOnStage(id) ? printedNow(model) : null; seen = shapeView = view; shapeRoot = model.st.root;
-    const open = shape && opening();
+    const id = printedShape(model), opens = opensOnStage(id);
+    shape = opens || id === 'cylinder' ? printedNow(model) : null; seen = shapeView = view; shapeRoot = model.st.root;
+    // (∗∗ rolls out as it is, and has its edges with it: mirror-cylinder.js)
+    const open = shape && (opens ? opening() : shape);
     lined = !!open;
     stage.setTorusUnfold?.(open ? { t: 0, tile: 1, zoom, cellScale: disc.cellScale, shape: open, lines: true } : null);
   }

@@ -1,7 +1,13 @@
 // ** is a strip bounded by two mirrors, periodic along x. Leave the
 // world coordinates on the paper as it rolls, including both copies
 // of the seam. Only the positions and normals change with the bend.
+//
+//   createCylinder(model, near) -> { mesh, copies, camera, view, turn, uv, edges, brims, rims }
+//        edges   its coloured edges, as any other sheet that opens has them (open-edges.js): the cut along the strip, and its two mirrors
+//        brims   its two mirrors as they run round the closed figure, [[x, y, z]] in the mesh's own units; rims: their red rails while it opens (open-rims.js)
 import { AREA } from './euclidean.js';
+import { edgesOf } from './open-edges.js';
+import { createRails } from './open-rims.js';
 import { cosc, sinc } from './vendor/folding/folds/roll.js';
 import { refl, trans } from './vendor/folding/geom.js';
 import { copyState, replicationPlan } from './vendor/folding/replicate.js';
@@ -94,16 +100,34 @@ export function createCylinder(model, near = (V) => V) {
   const angle = Math.atan2(view[3], view[0]);
   const cx = view[0] * L / 2 + view[1] * h / 2 + view[2];
   const cy = view[3] * L / 2 + view[4] * h / 2 + view[5];
-  function camera(tile) {
+  // (end: how large the picture is drawn at the end. It draws back for the copies, or comes nearer after them, and never the one and then the other, as with every other flat surface: open-unfold.js, openShape)
+  function camera(tile, end = 1) {
     if (tile >= 1) return view;
     // Pan only once the shader covers the whole plane. The strip is already
     // turned as it will lie there: the figure makes that turn as it opens.
-    const u = ease(tile / LANDED), v = ease((tile - LANDED) / (1 - LANDED));
-    const scale = fit * (spread / fit) ** u * (1 / spread) ** v;
+    const rest = end < fit ? Math.max(end, spread) : fit, u = ease(tile / LANDED), nearer = ease((tile - LANDED) / (1 - LANDED)), v = nearer * end ** (1 - nearer);
+    const scale = fit * (rest / fit) ** u * rest ** -nearer;
     const a = scale * Math.cos(angle), c = scale * Math.sin(angle);
     const b = -flip * c, d = flip * a;
     return [a, b, v * cx - (a * L + b * h) / 2,
       c, d, v * cy - (c * L + d * h) / 2, 0, 0, 1];
   }
-  return { mesh: stripMesh(L, h, fit, flip), copies: stripCopies(L, h, cols, rows), camera, view, turn: angle };
+  return { ...bodyOf(L, h, fit, flip, cols, rows), camera, view, turn: angle };
+}
+
+/** The border of the strip, as open-sheet.js tells that of a sheet: along the one mirror, up the cut, back along the other and down. Its corners are all that a copy's edges need. */
+const at = (row, col) => row * (COLUMNS + 1) + col, run = (n, point) => Array.from({ length: n + 1 }, (_, i) => point(i));
+const BORDER = [
+  { side: -1, mirror: 0, points: run(COLUMNS, (i) => at(0, i)) }, { side: 0, mirror: -1, points: run(ROWS, (i) => at(i, COLUMNS)) },
+  { side: -1, mirror: 1, points: run(COLUMNS, (i) => at(ROWS, COLUMNS - i)) }, { side: 1, mirror: -1, points: run(ROWS, (i) => at(ROWS - i, 0)) },
+];
+let edges = null, kept = null;
+/** All of it that does not go by the Pattern's view: the hand that moves the pattern at the end of Unfold asks for it in every frame. */
+function bodyOf(L, h, fit, flip, cols, rows) {
+  if (kept?.L === L && kept.flip === flip) return kept.body;
+  const mesh = stripMesh(L, h, fit, flip), { pos, uv } = mesh.at(1), ring = (row) => run(COLUMNS - 1, (i) => [0, 1, 2].map((k) => pos[3 * at(row, i) + k]));
+  edges ??= edgesOf(BORDER, [0, 0], [at(0, 0), at(0, COLUMNS), at(ROWS, COLUMNS), at(ROWS, 0)]);
+  const body = { mesh, copies: stripCopies(L, h, cols, rows), uv, edges, brims: [ring(0), ring(ROWS)], rims: createRails([BORDER[0], BORDER[2]]) };
+  kept = { L, flip, body };
+  return body;
 }

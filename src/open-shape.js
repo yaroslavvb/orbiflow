@@ -33,6 +33,7 @@ import { edgesOf } from './open-edges.js';
 import { commaIn } from './open-comma.js';
 import { seenAt } from './disc-pole.js';
 import { closedSeams, computeSeamNormals } from './double-mesh.js';
+import { partedBy } from './seam-light.js';
 import { leftAt } from './rim.js';
 import { createRest } from './in-steps.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
@@ -262,10 +263,12 @@ const GONE = 0.01;
 /**
  * The sides, the mirrors and the border of an open sheet, each side and mirror as the pattern has it, without what lies along the rim of an end: there nothing is left to see. At the tip of a horn
  * the figure is as thin as a mirror's rim, and stands as closed as a seam does, and was taken for the one or the other: on o∗23∞ and ∞∗∞ every copy of the tile came twice for it.
- * left: how much is left to see of each point, or null. inTile(q): a side or a mirror in the tile's frame. meant(g): the motion that it is meant to be, null where there is none.
+ * left: how much is left to see of each point, or null. inTile(q): a side or a mirror in the tile's frame. meant(g): the motion that it is meant to be, null where there is none. between(a, b): how far two
+ * points of the sheet are from one another in the pattern. A side is told with how long it is, that they may come one after the other (open-copies.js, waysOf).
  */
-function endsOff(O, left, inTile, meant) {
-  const told = (list) => list.map((q) => { const { g } = inTile(q); return { g: meant(g) ?? g }; }), all = { side: told(O.sides), mirror: told(O.mirrors) };
+function endsOff(O, left, inTile, meant, between) {
+  const long = (of, k) => O.border.reduce((s, b) => (b[of] === k ? b.points.reduce((l, i, j) => l + (j ? between(b.points[j - 1], i) : 0), s) : s), 0);
+  const told = (of) => O[of + 's'].map((q, k) => { const { g } = inTile(q); return { g: meant(g) ?? g, long: long(of, k) }; }), all = { side: told('side'), mirror: told('mirror') };
   const gone = (b) => (b.side >= 0 || b.mirror >= 0) && !!left && b.points.every((i) => left[i] < GONE);
   if (!O.border.some(gone)) return { sides: all.side, mirrors: all.mirror, border: O.border };
   const border = O.border.map((b) => (gone(b) ? { ...b, side: -1, mirror: -1 } : { ...b }));
@@ -349,7 +352,7 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
   const unbend = yield* unbendOf({ closed, open, tri, root: O.root }, rest), seams = closedSeams(closed), left = yield* leftOf(figure, O.closed, rest);
   yield* rest();
   const ring = rimOf(plane, O, P), rim = ring || O.border.map((b) => b.from), ringAt = rim.map((i) => P[i]);
-  const meant = exact ? yield* exact(into, ringAt, rest) : (g) => g, { sides, mirrors, border } = endsOff(O, left, inTile, meant), ways = waysOf(plane, sides, mirrors, ringAt);
+  const meant = exact ? yield* exact(into, ringAt, rest) : (g) => g, { sides, mirrors, border } = endsOff(O, left, inTile, meant, (a, b) => plane.dist(P[a], P[b])), ways = waysOf(plane, sides, mirrors, ringAt);
   yield* rest();
   // (looked for from a few hundred of the tile's points)
   const every = Math.max(1, Math.floor(n / 300)), at = (i) => [uv[2 * i], uv[2 * i + 1]], comma = commaIn(border.flatMap((b) => b.points.slice(0, -1)).map(at), Array.from({ length: Math.floor(n / every) }, (_, i) => at(i * every)), plane.kappa);
@@ -372,22 +375,9 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
   };
 }
 
-/** Which way each of the points that meet in a seam is lit, against the first of them: over a cross-cap's the sheet comes back turned over, and its normals the other way. null where no seam does that. */
-function facingOf(seams, over, along) {
-  if (!over.length) return null;
-  const beside = new Map(), tie = (a, b, s) => { for (const [p, q] of [[a, b], [b, a]]) { const l = beside.get(p); if (l) l.push([q, s]); else beside.set(p, [[q, s]]); } };
-  for (const [a, b] of over) tie(a, b, -1);
-  for (const [a, b] of along) tie(a, b, 1);
-  return seams.map((group) => {
-    const sign = new Map([[group[0] / 3, 1]]), queue = [group[0] / 3];
-    for (const p of queue) for (const [q, s] of beside.get(p) || []) if (!sign.has(q)) { sign.set(q, s * sign.get(p)); queue.push(q); }
-    return group.map((i) => sign.get(i / 3) ?? 1);
-  });
-}
-
 /** The mesh of an open sheet as the printed pass has its meshes: at(1) is the closed figure, at(0) lies flat on its picture, `size` times as large. */
 export function openMesh(opening) {
-  const { n, tri, uv, unbend, seams, unit, left, sheet } = opening, pos = new Float32Array(3 * n), norm = new Float32Array(3 * n), mesh = { pos, norm, uv, tri }, signs = facingOf(seams, sheet.over, sheet.along);
+  const { n, tri, uv, unbend, seams, unit, left, sheet } = opening, pos = new Float32Array(3 * n), norm = new Float32Array(3 * n), mesh = { pos, norm, uv, tri }, lit = sheet.over.length ? partedBy(seams, sheet.over, sheet.along) : { seams, signs: null };   // (over a cross-cap the sheet comes back turned over)
   let last = -1;
   return {
     at(t) {
@@ -395,7 +385,7 @@ export function openMesh(opening) {
       last = t;
       unbend.at(smooth(1 - t), pos);
       for (let i = 0; i < 3 * n; i++) pos[i] /= unit;
-      computeSeamNormals(mesh, seams, signs);
+      computeSeamNormals(mesh, lit.seams, lit.signs);
       // (a normal is as long as there is of its point left to see: gl3-printed.js, endLeft. What fades on the closed figure is all there as soon as it has begun to open)
       if (left && t > 1 - WHOLE) {
         const k = smooth((1 - t) / WHOLE);

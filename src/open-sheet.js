@@ -149,6 +149,9 @@ function* roundOf(tri, n, rest) {
 /** So near to a corner, as a share of the edge, a line that is cut along goes through the corner: it is moved there, and no sliver is left. */
 const SNAP = 0.16;
 
+/** So near to a side of its triangle, as a share of the triangle, a new point is put on that side: else a cut from it through the sliver between began a hair away from it, and the tile had two sides more, too short to be seen. */
+const BESIDE = 0.12;
+
 /** A leaf with a point of its own at the place s of its standard frame: a corner that is there, or one moved there, or a new one. -> its number */
 function pointAt(plane, L, s) {
   const { S, tri, X, P } = L;
@@ -163,11 +166,16 @@ function pointAt(plane, L, s) {
   }
   if (!best || best.least < -0.05) return -1;
   const { w, t } = best, blend = (A) => [0, 1, 2].map((k) => w[0] * A[tri[t]][k] + w[1] * A[tri[t + 1]][k] + w[2] * A[tri[t + 2]][k]), k = w.indexOf(Math.max(...w));
-  const x = blend(X), p = plane.unit(blend(P));
-  if (w[k] > 0.6 && !L.fixed?.has(tri[t + k])) { const i = tri[t + k]; X[i] = x; P[i] = p; S[i] = s; return i; }
-  const i = X.length, [a, b, c] = [tri[t], tri[t + 1], tri[t + 2]];
-  X.push(x); P.push(p); S.push(s); L.from.push(-1);
-  tri.splice(t, 3, a, b, i, b, c, i, c, a, i);
+  const least = w.indexOf(Math.min(...w)), side = !(w[k] > 0.6 && !L.fixed?.has(tri[t + k])) && w[least] < BESIDE;
+  if (side) { const rest = 1 - w[least]; w[least] = 0; for (let i = 0; i < 3; i++) w[i] /= rest; }
+  const x = blend(X), p = plane.unit(blend(P)), at = side ? (L.flat ?? plane).unit(blend(S)) : s;
+  if (w[k] > 0.6 && !L.fixed?.has(tri[t + k])) { const i = tri[t + k]; X[i] = x; P[i] = p; S[i] = at; return i; }
+  const i = X.length, [a, b, c] = [0, 1, 2].map((j) => tri[t + (least + j) % 3]);
+  X.push(x); P.push(p); S.push(at); L.from.push(-1);
+  if (!side) { tri.splice(t, 3, a, b, i, b, c, i, c, a, i); return i; }
+  // (it lies on the side from b to c: the triangle beyond has it as well)
+  for (let u = 0; u < tri.length; u += 3) for (let j = 0; j < 3; j++) if (tri[u + j] === c && tri[u + (j + 1) % 3] === b) { const d = tri[u + (j + 2) % 3]; tri.splice(u, 3, c, i, d); tri.push(i, b, d); u = tri.length; break; }
+  tri.splice(t, 3, a, b, i); tri.push(a, i, c);
   return i;
 }
 
@@ -381,16 +389,18 @@ function* petals(plane, figure, rest) {
   const runs = (yield* runsOf(plane, both, bothP, seam, true, rest)).map((r) => ({ ...r, end: !r.g }));
   const seams = runs.filter((r) => !r.end);
   if (seams.length < 2) return no(`seams: ${seams.length}`);
-  // the ends, between each seam and the next: a tip, or the foremost point of a rim
-  const aims = [];
+  // the ends, between each seam and the next: a tip, or the foremost point of a rim. (A handle's waist is such a rim twice, once from either side, and a cross-cap's line four times: they take one
+  // place. By themselves two sides of a waist whose top is flat took two points beside each other, and the tile had a side between them, a hair long.)
+  const aims = [], taken = [], placeOf = (p) => A.X[p].map((x) => Math.round(1e5 * x)).join();
   runs.forEach((r, i) => {
     if (r.end) return;
     const after = runs[(i + 1) % runs.length];
     if (!after.end) { aims.push({ point: ring[after.at[0]], tip: true }); return; }
-    const pts = [...after.at.map((k) => ring[k]), ring[(after.at[after.at.length - 1] + 1) % N]];
+    const pts = [...after.at.map((k) => ring[k]), ring[(after.at[after.at.length - 1] + 1) % N]], places = pts.map(placeOf), twin = taken.find((t) => places.includes(t.place) && t.places.has(places[pts.length >> 1]));
     let best = pts[0], top = -Infinity;
     // (of two that stand equally far to the front the one nearer the middle of the rim)
-    pts.forEach((p, k) => { const v = A.X[p][2] - 1e-4 * tall * Math.abs(k / (pts.length - 1) - 0.5); if (v > top) { top = v; best = p; } });
+    pts.forEach((p, k) => { const v = twin ? places[k] === twin.place : A.X[p][2] - 1e-4 * tall * Math.abs(k / (pts.length - 1) - 0.5); if (v > top) { top = v; best = p; } });
+    if (!twin) taken.push({ place: placeOf(best), places: new Set(places) });
     aims.push({ point: best, tip: false });
   });
   if (figure.halves) { A.S = yield* roundChart(plane, A, ring, aims.map(({ point }) => ring.indexOf(point)), rest); A.flat = PLANES[0]; }

@@ -84,3 +84,12 @@ test('the copy beyond each side lies beside the tile, and not upon it: at the ti
   assert.deepEqual([border.length, sides.length], [1, 1]);
   sides[0].g.forEach((v, i) => assert.ok(Math.abs(v - (i % 4 ? 0 : -1)) < 1e-6));
 });
+
+test('all the cuts begin at one point, and one cut is one side: no tile has a side too short to be seen', () => {
+  // (the middle of the front stood on a side of the mesh, and was a point of one of its two triangles alone; and a handle's waist was cut to two points beside each other, one from either side: on oooooo, whose waist is flat on top)
+  for (const [name, many] of [['6666666', 14], ['222222322', 10], ['2222222222222', 13], ['33333333333', 22], ['ooii', 16], ['off*', 12], ['oo', 12], ['ooo', 18], ['oooooo', 36]]) {
+    const { sides } = whole(openSheet(figureOf(name)));
+    assert.equal(sides.length, many, name);
+    assert.ok(Math.min(...sides.map((s) => s.length)) > 1, `${name}: the shortest is ${Math.min(...sides.map((s) => s.length))}`);
+  }
+});

@@ -58,6 +58,8 @@ export function computeSeamNormals({ pos, tri, norm }, seams, signs = null) {
       gap = Math.max(gap, dx * dx + dy * dy + dz * dz);
     }
     if (gap >= 1e-4) continue;
+    // (at the tip of a cross-cap two halves fold back on each other: they have no way out in common, and each keeps its own)
+    if (sign && x * x + y * y + z * z < 0.04 * group.reduce((sum, i) => sum + Math.hypot(norm[i], norm[i + 1], norm[i + 2]), 0) ** 2) continue;
     const share = smooth(1 - gap / 1e-4);
     for (let j = 0; j < group.length; j++) {
       const i = group[j], s = sign ? sign[j] : 1;

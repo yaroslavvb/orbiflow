@@ -132,3 +132,14 @@ test('a saved pan waits for the full plane, and the strip lies turned as saved f
     assert.deepEqual(m.st.view, view);
   }
 });
+
+test('it opens like every other surface: its two cut sides coloured, its mirrors red from the closed figure to the end, and no step back on the way', () => {
+  for (const { m, L, h } of strips()) {
+    const { camera, edges, brims, rims } = createCylinder(m), wide = (g) => 1 / Math.hypot(g[0], g[3]);
+    assert.ok(edges.opening && edges.flat && brims.length === 2 && rims.tri.length, 'coloured edges and red rims');
+    assert.deepEqual(brims.map((ring) => new Set(ring.map((p) => p[1])).size), [1, 1], 'each mirror goes round the figure on one level');
+    // (how much of the plane is in the picture: from the sheet to the strip as the page has it, one way alone)
+    const way = [0, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 1].map((t) => wide(camera(t))), up = way.at(-1) >= way[0];
+    for (let i = 1; i < way.length; i++) assert.ok(up ? way[i] >= way[i - 1] - 1e-9 : way[i] <= way[i - 1] + 1e-9, `length ${L}: ${way.map((x) => x.toFixed(2))}`);
+  }
+});

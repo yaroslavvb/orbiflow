@@ -335,9 +335,10 @@ export function createFigureMesh() {
         const red = mirrorCol(th);
         for (const l of printed.rails || []) extrudeCurve(G, l.points, l.closed, RAIL, red, 8, printed.ends?.length ? l.points.map((p) => leftAt(printed.ends, p)) : null);
         for (const l of printed.seams || []) extrudeCurve(G, l.points, l.closed, SEAM, red, 8);
-        // (and the loop about two chosen ends, along which Cut would cut: body-figure.js)
-        const dashes = printed.figure?.dashes() ?? [];
-        if (dashes.length) { const { r, u, e } = standing(printed), thick = LOOP * printed.figure.size; for (const l of dashes) extrudeCurve(G, l.map((p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2])), false, thick, th.hi || th.ink, 8); }
+        // (what is told in the mesh's own units: the two rims of a strip that rolls up, mirror-cylinder.js; and the loop about two chosen ends, along which Cut would cut: body-figure.js)
+        const { r, u, e } = standing(printed), inWorld = (l) => l.map((p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]));
+        for (const l of printed.brims || []) extrudeCurve(G, inWorld(l), true, RAIL, red, 8);
+        for (const l of printed.figure?.dashes() ?? []) extrudeCurve(G, inWorld(l), false, LOOP * printed.figure.size, th.hi || th.ink, 8);
       }
       else emitModel(G, p, deco, th, beads);
     }

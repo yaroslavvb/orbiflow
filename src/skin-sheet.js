@@ -24,13 +24,14 @@
 import { openEndsOf } from './rim.js';
 import { buildUnfold, canUnfold } from './unfold.js';
 import { crossKeyOf, crossPlaces, crossSheet } from './skin-cross.js';
-import { isOpenScene, isTubeKey, lightBand, openKeyOf, openMap, openScene, tubePlaces, tubeSheet } from './skin-open.js';
+import { isOpenScene, isTubeKey, openKeyOf, openMap, openScene, tubePlaces, tubeSheet } from './skin-open.js';
 import { hypUnfoldKey } from './unfold-hyp.js';
 import { sphUnfoldKey } from './unfold-sph.js';
 import { openUnfoldKey } from './unfold-open.js';
 import { placeOnFigure } from './unfold-figure.js';
 import { mapLead } from './unfold-first-leg.js';
 import { closedSeams, computeSeamNormals } from './double-mesh.js';
+import { oneSided, sidesOf } from './seam-light.js';
 import { sigOf, makeModel, piecesOf, cutsOf, madeCut, featuresOf } from './model.js';
 import { build } from './figure-layout.js';
 import { pose } from './figure.js';
@@ -171,8 +172,8 @@ function middleOf(P) {
   return c;
 }
 
-/** The normals of a closed sheet, and its triangles run round as its geometry has them: outward from the figure on a flat surface, inward on the others (gl3-shaders.js, `front`). */
-function lit({ pos, tri }, c, flat) {
+/** The normals of a closed sheet, and its triangles run round as its geometry has them: outward from the figure on a flat surface, inward on the others (gl3-shaders.js, `front`). one: it has one side alone */
+function lit({ pos, tri }, c, flat, one) {
   // (which way they run: by the volume they enclose about the figure's middle c)
   let v = 0;
   for (let t = 0; t < tri.length; t += 3) {
@@ -181,8 +182,8 @@ function lit({ pos, tri }, c, flat) {
   }
   const T = tri.slice();
   if (v > 0 !== flat) for (let t = 0; t < T.length; t += 3) { const x = T[t + 1]; T[t + 1] = T[t + 2]; T[t + 2] = x; }
-  const norm = new Float32Array(pos.length);
-  computeSeamNormals({ pos, tri: T, norm }, closedSeams(pos));
+  const norm = new Float32Array(pos.length), { seams, signs } = one ? sidesOf(pos, T) : { seams: closedSeams(pos), signs: null };
+  computeSeamNormals({ pos, tri: T, norm }, seams, signs);
   return { pos, norm, tri: T };
 }
 
@@ -192,8 +193,7 @@ function meshOf(sheet, at) {
   if (meshes.has(at)) return meshes.get(at);
   // (an open plate has no inside: its front is the side toward the eye, the way out from a point far behind it)
   const { M, hyp } = sheet.scene, c = sheet.centre, open = isOpenScene(sheet.scene), plate = open && (hyp.W.fold === 'disc' || hyp.W.fold === 'fan');
-  const mesh = { tile: M.xy, ...lit({ pos: sheet.pos, tri: sheet.pos.length > 3 * 65535 ? Uint32Array.from(M.tri) : Uint16Array.from(M.tri) }, plate ? [c[0], c[1] - 9 * sheet.radius, c[2]] : c, sheet.home.kind === 'E') };
-  if (open && hyp.W.name === 'ix') lightBand(mesh);
+  const mesh = { tile: M.xy, ...lit({ pos: sheet.pos, tri: sheet.pos.length > 3 * 65535 ? Uint32Array.from(M.tri) : Uint16Array.from(M.tri) }, plate ? [c[0], c[1] - 9 * sheet.radius, c[2]] : c, sheet.home.kind === 'E', oneSided(sheet.home)) };
   return keep(meshes, at, mesh);
 }
 /** The piece of the tile that each point of a flat or a round sheet is on, where its scene tells it. */
@@ -214,7 +214,7 @@ function* cutMesh(sheet, map, sliding, shapes, rest) {
   const deepIn = (u, leaf, id) => { const d = map.deepIn(u, leaf, id); return id !== undefined || !d || sliding.includes(d.id) ? d : null; };
   const cut = yield* evened(cutting.done(), map.place, map.lines, deepIn, shapes, rest);
   yield;
-  return { ...cut, ...lit(cut, sheet.centre, false) };
+  return { ...cut, ...lit(cut, sheet.centre, false, oneSided(sheet.home)) };
 }
 
 /** The surface with something changed in its cuts: change(c) is what of the cut c. (No Twist slides a mirror, a cross-cap or a crown's arc: tree.js, setTwist. An arc has a number there that says how it lies.) */
