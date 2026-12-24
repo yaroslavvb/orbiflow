@@ -67,7 +67,7 @@ function jetsOn(sig, chart, zoom, { size: [W, H], dpr, dark, gpu, flags = null }
  * in final disc radii, Y down. A ninth, [x, y] in CSS px, Y down, is how far that pivot came in each step, as the point
  * between two fingers does: the step that ends u steps back was made about the pivot less u times that, and the sharp
  * pictures follow each step about its own. One row for each pace gives the passes the shutter took, its length
- * in steps beside the rule's, how much more light than the mean of 72 sharp pictures, and how far from that mean it is,
+ * in steps beside the rule's, how much more light than the mean of 72 sharp pictures or more, and how far from that mean it is,
  * beside how far one sharp picture is (as parts of white, and as bytes as they are shown). A row whose sharp pictures are bare
  * ground has nothing to be measured against, and says so. `spot` reads a square off the middle (jetsOn, read): [1, 0] is a sphere's rim.
  * `o.beside`, a patch of flags, draws each of those frames a second way on the same fluid: the row then says, as `beside`, what
@@ -147,7 +147,8 @@ export async function movingAgainstSharp(o) {
       for (let i = 0; i < 120; i++) { J.draw(pose(0, px)); const here = read(); J.draw(pose(1, px)); if (apart(here, read()) > BARE) break; await beat(); }
       moving(2, px); moving(1, px); moving(0, px); st = J.fluid.stats().flowTaps;
       if (!st) { out.push({ name, why: 'no shutter' }); continue; }
-      const got = read(), soft = Math.max(0, (st.steps || 1) - 1), N = 72, sum = new Float32Array(got.length);
+      // (72 sharp pictures, and in a faster stroke as many as leave two px between them: the mean is to have no copies of its own)
+      const got = read(), soft = Math.max(0, (st.steps || 1) - 1), N = zooming || px <= 100 ? 72 : Math.ceil(px * (1 + soft) / 2), sum = new Float32Array(got.length);
       // (the sphere's fine window leaves in a fast drag, by a fade: the sharp pictures are taken without it too)
       const still = K === 'S' ? { motionAlpha: 1 } : null; let all = 0;
       for (let i = 0; i < N; i++) {
