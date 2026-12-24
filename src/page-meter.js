@@ -9,6 +9,7 @@ import { meterParts, placeLine } from './meter-line.js';
 import { createSkipMeterAudit } from './skip-meter-audit.js';
 import { createLatencyMeter, fmtFps, fmtMs } from './latency.js';
 import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, autoDirectPlay, parseSyncConfig, STEADY_SLOW_SHARE, REST_MS } from './vsync.js';
+import { createCoveredClock } from './covered-clock.js';
 import { createScreenLink, screenByDefault } from './screen.js';
 import { createFidelityTracker, fidelityMark, fidelityTitle } from './fidelity.js';
 import { createCanvasProbes, inFrame } from './meter-probes.js';
@@ -142,7 +143,7 @@ export function createPageMeter(deps) {
   let syncTrust = syncCfg.shown || SYNC_ANDROID;                              // (and what it says is the count, not a word beside it)
   setFramesAhead(syncCfg.ahead);        // (each frame is drawn straight after the last was handed over: ahead.js)
 
-  const syncMon = createSyncMonitor({
+  const syncMon = createCoveredClock(createSyncMonitor({
     absSlowShare: STEADY_SLOW_SHARE,
     onColdStartHitch: (ev) => {
       if (!ev || ev.updated) return;
@@ -190,7 +191,7 @@ export function createPageMeter(deps) {
         source: printKind(),
       });
     },
-  });
+  }), { onTold: () => syncChanged() });
   const faceChanged = () => { metaDirty = true; schedulePaintLatency(true); };
   const popsChanged = () => { faceChanged(); deps.getSkipLog()?.onPopsChanged(); };
   const fidelity = createFidelityTracker({
@@ -217,7 +218,7 @@ export function createPageMeter(deps) {
   });
 
   let syncSerial = -1, syncSerialT = 0, beatT = 0, syncDrew2 = -1, syncDrew3 = -1, syncDrew3T = 0, syncRebuildsSeen = 0, syncFade = 0, syncSkipsSeen = 0, syncLostSeen = -Infinity, perfSkipsSeen = 0, syncLag = 0, syncLagT = 0;
-  let overlapTime = -1, priorDraw, priorDrain, frameDrawOverlap, frameDrainOverlap;
+  let overlapTime = -1, priorDraw, priorDrain, frameDrawOverlap, frameDrainOverlap, outOfSight = false;
   let pendingLatencyForce = false;
   let hzPaint = 0;
 
@@ -281,6 +282,7 @@ export function createPageMeter(deps) {
     if (!gm || typeof gm !== 'object') return false;
     // A fallback snapshot can have the same name without a monitor.
     if (!Number.isFinite(gm.gpuSampleSeq) && !Number.isFinite(gm.gpuFenceSeq)) return false;
+    if (syncMon.holding()) { const then = { ...gm }; return syncMon.inTurn(() => noteGpuMetrics(then, now)); }
     const src = String(gm.source || '');
     let cur = gpuCursors.get(src);
     if (!cur) {
@@ -799,6 +801,7 @@ export function createPageMeter(deps) {
     const src = pace || deps.getMotionPacer().snapshot();
     paceOpts.hz = src.hz;
     paceOpts.div = src.div;
+    if (outOfSight) { syncMon.away(); latencyMeter.breakStreak(); }      // (Firefox goes on calling a hidden page, after 1, 2, 4 and 8 s: nobody waits for those pictures)
     const sn = syncMon.frame(stream, t, src.hz, src.div, directDraw);
     if (syncMon.skips() !== syncSkipsSeen || syncMon.lostAt() !== syncLostSeen) syncChanged();      // (a skip that waited for the browser's word and got none is counted with this frame)
     const i = sn & 63;
@@ -822,7 +825,11 @@ export function createPageMeter(deps) {
       if (stream === 'pattern' && syncDrew2 !== sn) patternDrawPerf[i] = performance.now();
       syncDrew2 = sn;
     }
-    const r = latencyMeter.frame(stream, t, paceOpts);
+    if (syncMon.holding()) { const pace = { ...paceOpts }; syncMon.inTurn(() => timeFrame(stream, t, pace)); }
+    else timeFrame(stream, t, paceOpts);
+  }
+  function timeFrame(stream, t, pace) {
+    const r = latencyMeter.frame(stream, t, pace);
     if (r.dt > 0) {
       metaDirty = true;
       if (r.newWorst || t - lastMeterRefresh >= METER_INTERVAL_MS) schedulePaintLatency(r.newWorst);
@@ -839,7 +846,7 @@ export function createPageMeter(deps) {
 
   function endStreak(stream) {
     if (!stream || stream === 'pattern') deps.onEndPatternStreak();
-    latencyMeter.breakStreak(stream);
+    syncMon.inTurn(() => latencyMeter.breakStreak(stream));
     syncMon.rest(stream);
     deps.getSkipLog()?.onMotionEnd();
     if (metaDirty) {
@@ -923,6 +930,7 @@ export function createPageMeter(deps) {
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => {
     skipMeter.cancelPending();
     syncDrawSerial.fill(-1);
+    outOfSight = document.hidden;
     syncMon.away();
   });
 
