@@ -10,7 +10,6 @@ import { roundOutline, noteSpan, edgeInk, outlinesFirst, conesByFeature, collarP
 import { createCopyLabelChooser } from './copy-labels.js';
 import { apply3, mul3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
-import { flatSphereDisc } from './chart-kinds.js';
 
 const TAU = 2 * Math.PI;
 const rpxBaseOf = (W, H, Rpx, zoom) => {
@@ -249,7 +248,7 @@ export function createSpherePainter(labelTracker) {
    * Paint native-DPR 2D overlays (dashed mirrors, glides, cone marks, and feature name pills)
    * on top of the WebGL2 spherical canvas.
    */
-  function paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart, G, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw, hasNamesS, commaStats, markStats }) {
+  function paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart, G, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw, hasNamesS, rim, commaStats, markStats }) {
     const mRef = marksRefSc || refSc;
     if (!skipMarksDraw) {
       if (sphereChart === 'globe') {
@@ -294,9 +293,7 @@ export function createSpherePainter(labelTracker) {
         return;
       }
     }
-    if (skipMarksDraw && flatSphereDisc(sphereChart)) {
-      drawSphereDiscRim(ctx, cx, cy, Rpx, dark, sphereChart === 'projdisc');
-    }
+    if (skipMarksDraw && rim) drawSphereDiscRim(ctx, cx, cy, Rpx, dark, sphereChart === 'projdisc');
     if (!hasNamesS) { labelChooser.clear(); return; }
     const selCS = (o.sel && o.sel.cones) || new Set();
     paintSphereNamePills(ctx, labelChooser, labelTracker, {

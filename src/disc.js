@@ -947,20 +947,22 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   }
   /** ... and #c2 over it (src/plan-pane.js planOverlay): its rim alone, kept from frame to frame, or the names, and the marks unless they are in chain-gl's picture (skipMarksDraw). */
   function layOverSphereGL(o, f, skipMarksDraw) {
-    const { dark, ground, ink, edge, viewS, nS, refSc, marksRefSc, useViewOnRef, Gs } = f;
+    const { dark, ground, ink, edge, isFluid, viewS, nS, refSc, marksRefSc, useViewOnRef, Gs } = f;
     const hasNamesS = hasNames(o);
+    // (chain-gl's picture of a globe has the rim in it. Over a fluid it has the marks alone, and the rim is that of the rest,
+    // rowSphere2D: from 17 to 24 Dec 2026 the globe's went out in every turn, and Lambert's disc, which has none there, got one)
+    const rim = isFluid ? D.sphereChart === 'globe' || D.sphereChart === 'projdisc' : flatSphereDisc(D.sphereChart);
     if (planOverlay('sphere', { skipMarksDraw, hasNamesS }) === 'rim') {
-      const needRim = flatSphereDisc(D.sphereChart);
-      const rimKey = needRim ? sphereRimKey(dark) : `SGL|${W}|${H}|${dpr}`;
+      const rimKey = rim ? sphereRimKey(dark) : `SGL|${W}|${H}|${dpr}`;
       if (c2RimKey !== rimKey) {
         resetBaseCtx();
-        if (needRim) spherePainter.drawSphereDiscRim(baseCtx, cx, cy, Rpx, dark, D.sphereChart === 'projdisc');
+        if (rim) spherePainter.drawSphereDiscRim(baseCtx, cx, cy, Rpx, dark, D.sphereChart === 'projdisc');
         c2RimKey = rimKey;
       }
       return;
     }
     openBase();
-    spherePainter.paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart: D.sphereChart, G: Gs, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw, hasNamesS, commaStats: drew.commaStats, markStats: drew.markStats });
+    spherePainter.paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart: D.sphereChart, G: Gs, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw, hasNamesS, rim, commaStats: drew.commaStats, markStats: drew.markStats });
   }
 
   /**
