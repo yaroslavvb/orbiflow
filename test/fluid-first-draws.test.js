@@ -235,13 +235,13 @@ test('what stood before another print, or a surface of another geometry, stands 
       const stood = v.stage.print;
       v.at.told.length = 0; v.ahead();
       v.put(put);
-      assert.ok(v.loop.isAwaited(), what + ' has programs to be made');
+      assert.deepEqual([v.loop.isAwaited(), v.stage.held], [true, '1'], what + ' has programs to be made');
       assert.deepEqual(v.frames(2).map(({ drew, painted }) => [drew, painted]), [[false, 0], [false, 0]], what);
       await shaderCompile.whenIdle();
       assert.deepEqual([v.stage.print, v.at.told], [stood, []], what + ': the programs are there, and no picture yet');
       if (stood === 'jets') assert.deepEqual(v.ahead().filter(({ into }) => into === 'canvas'), [], what + ': none is drawn with on the canvas that holds the picture');
       const [{ drew, painted }] = v.frames(1);
-      assert.deepEqual([drew, painted, v.loop.isAwaited(), v.stage.print], [true, 1, false, 'jets'], what);
+      assert.deepEqual([drew, painted, v.loop.isAwaited(), v.stage.held, v.stage.print], [true, 1, false, '0', 'jets'], what);
       assert.deepEqual(v.at.told, ['the pane is put away', 'the picture is there'], what + ': what stood before goes in the frame of the picture');
     }
     v.put({ sig: '2345', chart: 'disc' });
@@ -258,7 +258,7 @@ test('a print that is taken back before its picture, or that the card will not h
       v.put({ print: 'jets' });
       assert.deepEqual([v.stage.print, v.loop.isAwaited()], ['weave', true], sig);
       if (refuses) { await shaderCompile.whenIdle(); assert.equal(v.frames(1)[0].drew, false, sig); } else v.put({ print: 'pebbles' });
-      assert.deepEqual([v.stage.print, v.loop.isAwaited(), v.loop.isActive()], [refuses ? 'jets' : 'pebbles', false, refuses], sig);
+      assert.deepEqual([v.stage.print, v.loop.isAwaited(), v.stage.held, v.loop.isActive()], [refuses ? 'jets' : 'pebbles', false, '0', refuses], sig);
       await shaderCompile.whenIdle();
     } finally { v.restore(); }
   }
