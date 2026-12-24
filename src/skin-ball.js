@@ -15,18 +15,19 @@
 //   a handle              each of its two cuffs is a strip of the cell that covers its half of the tube
 //   a cross-cap           a strip too: it is told as half a tube that brings its own shape along (`half`: skin-caps.js)
 //   a funnel              beyond the waist the sheet runs on in a collar, which is the bell
-//   a cusp                the cell's needle goes up the horn, by its width: its mouth is the horn's foot
+//   a cusp                the cell's needle goes up the horn, by its width: its mouth is the horn's foot, and it ends where little of the pattern is left (hornLaw)
 //
-//   ballSheet(pose, W, names, marks, rest) -> in steps (in-steps.js), { scene, pos, rails, stand } | null
+//   ballSheet(pose, W, names, marks, rest, patterns) -> in steps (in-steps.js), { scene, pos, rails, stand, spikes } | null
 
-import { apply, form, dist, footOn, offLine, onSheet } from './vendor/folding/hyperbolic/h2.js';
+import { apply, form, dist, footOn, offLine } from './vendor/folding/hyperbolic/h2.js';
 import { COLLAR } from './vendor/folding/hyperbolic/mesh.js';
 import { isMouth } from './unfold-handle-cell.js';
 import { foldMesh } from './unfold-handle-mesh.js';
 import { ringsFor } from './unfold-handle.js';
 import { tubeHalves } from './unfold-handle-lead.js';
 import { HORN_LOG, HORN_MOUTH, HORN_TOP, ballReach, crownMark, crownWay, neckProfile } from './unfold-lead.js';
-import { TAU, cellOf, clampNum, evenWay, evenWithin, inNeedle, onBell, wrapPi, wrapTau } from './unfold-cell.js';
+import { TAU, acrossNeedle, cellOf, clampNum, evenWay, evenWithin, inNeedle, onBell, wrapPi, wrapTau } from './unfold-cell.js';
+import { towardRim } from './vendor/folding/hyperbolic/kaleido.js';
 import { add3 as add, cross3 as cross, dot3 as dot, norm3 as unit, scale3 as scale } from './gl-math.js';
 import { createRest } from './in-steps.js';
 
@@ -37,6 +38,10 @@ export const TIP_MOUTH = 0.4;
 /** Toward the eye, and the picture's own right and up (figure-homes.js: the ball's ends stand in the plane of the last two, counter-clockwise). */
 const EYE = [0, 1, 0], RIGHT = [-1, 0, 0], UP = [0, 0, 1];
 const round = (a) => [-Math.cos(a), 0, Math.sin(a)], angleOf = (d) => Math.atan2(dot(d, UP), dot(d, RIGHT));
+/** The share f of the way from a to b. */
+const between = (a, b, f) => { const l = dist(a, b), s0 = Math.sinh((1 - f) * l), s1 = Math.sinh(f * l), s = Math.sinh(l); return l > 1e-12 ? [0, 1, 2].map((i) => (s0 * a[i] + s1 * b[i]) / s) : a.slice(); };
+/** How much of the pattern may be left out beyond the end of a cusp's horn or of a corner's at infinity, by its area; and how thin a needle may be made to end for that. */
+const LEFT = 0.05, THINNEST = 0.001;
 /** From 0 to 1, level at either end. */
 const softly = (x) => { const t = clampNum(x, 0, 1); return t * t * (3 - 2 * t); };
 /** From 0 to 1 and level at 1 alone, and nowhere steeper than 1.25: softly is 1.5 in its middle, and where there is little room that is too much. */
@@ -201,36 +206,98 @@ function upEvenly(W, mesh) {
 }
 
 /**
- * The cell twice over as a mesh (unfold-handle-mesh.js, foldMesh). A cusp's needle, and that of a mirror's corner at infinity, is cut off where it is HORN_TOP times as
- * wide as at its mouth: there a horn of the figure ends, and what the needle has beyond would all lie on that one ring. And a point of its rim is on its side to the last
- * digit, so that the two leaves meet there: beside a needle the mesh has it a millionth off. `rows`: how many there are along each half of a handle's tube.
+ * How a needle of the cell goes up its horn. A horn ends where it is HORN_TOP times as wide as at its foot, and the needle with it, as thin: what is beyond is on no part of the figure.
+ * The cell stands for the surface (skin-twin.js), whose own needle may be far wider there, in a crown with large orders fifty times as wide: a tenth of the whole pattern was left out. So
+ * it ends where the pattern beyond it is no more than LEFT, and on the way there it is told to be wider than it is: at its mouth as it is, and more and more so toward its end.
+ *   leaves    the numbers of the cell's leaves
+ *   patterns  the ways the cell may lie in the pattern, of which the one that leaves out most counts, each (u, piece, out): where a point of it is
+ *   reaches   (t): whether the mesh has a point as far up as where the needle is t as wide as its mouth
+ * -> (t) => what stands for t; null for a needle that ends as it is.
  */
-export function cellMesh(W, needles, rows = 1) {
-  const mesh = upEvenly(W, foldMesh(W, ringsFor(W.cell.k), rows)), { normals } = W.cell;
-  if (!needles.length) return mesh;
-  const at = { Q: [0, 0, 0], f: 1 }, to = new Int32Array(mesh.n).fill(-1), beyond = new Uint8Array(mesh.n), tri = [], kept = [];
-  for (let v = 0; v < mesh.n; v++) { for (let i = 0; i < 3; i++) at.Q[i] = mesh.U[3 * v + i]; beyond[v] = needles.some((H) => inNeedle(H, at).t < HORN_TOP) ? 1 : 0; }
-  for (let t = 0; t < mesh.tri.length; t += 3) { const v = [mesh.tri[t], mesh.tri[t + 1], mesh.tri[t + 2]]; if (!v.every((x) => beyond[x])) tri.push(...v); }
-  for (const v of tri) if (to[v] < 0) { to[v] = kept.length; kept.push(v); }
-  const of = (arr, k) => { const out = new arr.constructor(k * kept.length); kept.forEach((v, i) => { for (let j = 0; j < k; j++) out[k * i + j] = arr[k * v + j]; }); return out; };
-  const U = of(mesh.U, 3);
-  for (let v = 0; v < kept.length; v++) {
-    const u = [U[3 * v], U[3 * v + 1], U[3 * v + 2]], [a, b] = normals.map((n, s) => ({ s, d: Math.abs(form(u, n)) })).sort((x, y) => x.d - y.d);
-    if (a.d < 1e-5 * u[2] && a.d < 0.05 * b.d) U.set(footOn(normals[a.s], u), 3 * v);
-  }
-  return { ...mesh, n: kept.length, X: of(mesh.X, 3), U, uv: of(mesh.uv, 2), piece: of(mesh.piece, 1), tri: Uint32Array.from(tri, (v) => to[v]), ...(mesh.fade ? { fade: of(mesh.fade, 1) } : {}) };
+function hornLaw(nd, leaves, patterns, reaches) {
+  const [A, B] = [[nd.n1, nd.n2], [nd.n2, nd.n1]].map(([on, off]) => { const p = footOn(on, [0, 0, 1]); return towardRim(p, nd.xi, Math.log(form(p, off) / nd.mouth)); }), STEPS = 24;
+  /**
+   * The area of the pattern beyond where the needle is t as wide as its mouth, on all the leaves. Seen from its end, a needle is a strip between two lines that stand up, and what is beyond a point at the
+   * height y is 1 / y for each step across; the points that stand as high on the cell do not on the pattern, where one side may be far up while the other is not.
+   */
+  const beyond = (t) => Math.max(...patterns.map((place) => leaves.reduce((sum, leaf) => {
+    const at = (w, more) => { const p = towardRim(between(A, B, w), nd.xi, 0), q = towardRim(p, nd.xi, Math.log(acrossNeedle(nd, { Q: p, f: 1 }).t / t) + more), out = [0, 0, 0]; place(q, leaf, out); return out; };
+    const end = at(0.5, 9), high = (p) => -1 / form(p, end), row = Array.from({ length: STEPS + 1 }, (_, i) => at(i / STEPS, 0));
+    let all = 0;
+    for (let i = 0; i < STEPS; i++) { const p = row[i], q = row[i + 1], y = high(p), z = high(q), d = Math.sinh(dist(p, q) / 2); all += Math.sqrt(Math.max(0, 4 * y * z * d * d - (y - z) ** 2)) * (1 / y + 1 / z) / 2; }
+    return sum + all;
+  }, 0)));
+  let end = HORN_TOP;
+  for (let i = 0; i < 3; i++) { const more = beyond(end); if (more > LEFT || end < HORN_TOP) end = clampNum((end * LEFT) / more, THINNEST, HORN_TOP); }
+  while (end < HORN_TOP && !reaches(end)) end = Math.min(HORN_TOP, 1.1 * end);
+  // (by the logarithm of the width, which is the way up: s of the needle's stands for s / (1 + k s) of the horn's)
+  const all = -Math.log(end), k = (all / HORN_LOG - 1) / all;
+  return end < HORN_TOP ? (t) => { const s = -Math.log(t); return s > 0 ? Math.exp(-s / (1 + k * s)) : t; } : null;
 }
+
+/**
+ * The cell twice over as a mesh (unfold-handle-mesh.js, foldMesh). A cusp's needle, and that of a mirror's corner at infinity, is cut off straight across where its horn
+ * ends. And a point of its rim is on its side to the last digit, so that the two leaves meet there: beside a needle the mesh has it a millionth off. It has fewer rings than
+ * Unfold's (it is cut finer where the figure asks for it: skin-smooth.js). `rows`: how many there are along each half of a handle's tube; `patterns`: hornLaw's.
+ */
+export function cellMesh(W, needles, patterns, rows = 1) {
+  const mesh = upEvenly(W, foldMesh(W, Math.max(8, Math.round(0.7 * ringsFor(W.cell.k))), rows)), { normals } = W.cell;
+  if (!needles.length) return mesh;
+  for (const nd of patterns.length ? needles : []) nd.law = hornLaw(nd, W.leaf ? [0] : [0, 1], patterns, (t) => { for (let v = 0; v < mesh.n; v++) if (inNeedle(nd, { Q: mesh.U.subarray(3 * v, 3 * v + 3), f: 1 }).t < 0.9 * t) return true; return false; });
+  const U = Array.from(mesh.U), piece = Array.from(mesh.piece), fade = mesh.fade ? Array.from(mesh.fade) : null, to = [], tri = [], kept = [], on = new Map(), uOf = (v) => [U[3 * v], U[3 * v + 1], U[3 * v + 2]];
+  /** How much wider the needle is where a point is than where it ends: the least of them all. (A point of the mesh that is as good as there is there: cut beside it, the edges that meet in it would have an end each, a millionth apart.) */
+  const over = (Q) => { let least = Infinity; for (const nd of needles) least = Math.min(least, inNeedle(nd, { Q, f: 1 }).t - HORN_TOP); return least; }, high = Array.from({ length: mesh.n }, (_, v) => { const x = over(uOf(v)); return Math.abs(x) < 0.03 * HORN_TOP ? 0 : x; });
+  /** Where the edge from a (on this side of the end) to b (beyond it) goes over the end: one point for the triangles on both sides of the edge. */
+  const cut = (a, b) => {
+    const key = Math.min(a, b) * mesh.n + Math.max(a, b);
+    if (!on.has(key)) {
+      const A = uOf(a), B = uOf(b);
+      let t0 = 0, t1 = 1;
+      for (let i = 0; i < 48; i++) { const t = (t0 + t1) / 2; if (over(between(A, B, t)) > 0) t0 = t; else t1 = t; }
+      on.set(key, piece.length); U.push(...between(A, B, t0)); piece.push(Math.max(piece[a], piece[b])); if (fade) fade.push(fade[a]);
+    }
+    return on.get(key);
+  };
+  for (let t = 0; t < mesh.tri.length; t += 3) {
+    const v = [mesh.tri[t], mesh.tri[t + 1], mesh.tri[t + 2]], out = [];
+    if (!v.some((a) => high[a] > 0)) continue;
+    v.forEach((a, i) => { const b = v[(i + 1) % 3]; if (high[a] >= 0) out.push(a); if (high[a] * high[b] < 0) out.push(high[a] > 0 ? cut(a, b) : cut(b, a)); });
+    for (let i = 2; i < out.length; i++) tri.push(out[0], out[i - 1], out[i]);
+  }
+  for (const v of tri) if (to[v] === undefined) { to[v] = kept.length; kept.push(v); }
+  const at = new Float64Array(3 * kept.length), X = new mesh.X.constructor(3 * kept.length), uv = new mesh.uv.constructor(2 * kept.length);
+  kept.forEach((v, i) => {
+    let u = uOf(v);
+    const [a, b] = normals.map((n, s) => ({ s, d: Math.abs(form(u, n)) })).sort((x, y) => x.d - y.d);
+    if (a.d < 1e-5 * u[2] && a.d < 0.05 * b.d) u = footOn(normals[a.s], u);
+    const x = apply(W.A, u);
+    if (piece[v]) x[0] = -x[0];
+    at.set(u, 3 * i); X.set(x, 3 * i); uv[2 * i] = x[0] / (1 + x[2]); uv[2 * i + 1] = x[1] / (1 + x[2]);
+  });
+  return { ...mesh, n: kept.length, X, U: at, uv, piece: mesh.piece.constructor.from(kept, (v) => piece[v]), tri: Uint32Array.from(tri, (v) => to[v]), ...(fade ? { fade: mesh.fade.constructor.from(kept, (v) => fade[v]) } : {}) };
+}
+
+/** The spikes of a ball, each with how far up it a point of the figure is: 0 at its foot, less outside, 1 at its tip (a cusp's: where its horn ends). */
+const spikesOn = (ball) => (ball.ends || []).filter((e) => e.kind === 'spike').map((e) => ({
+  up: (p) => {
+    const x = p[0] - ball.c[0], y = p[1] - ball.c[1], z = p[2] - ball.c[2], c = (x * e.dir[0] + y * e.dir[1] + z * e.dir[2]) / Math.sqrt(x * x + y * y + z * z);
+    if (!(c > Math.cos(1.5 * e.th0))) return -0.5;
+    const g = Math.acos(Math.min(1, c));
+    return e.cusp ? Math.log(e.th0 / Math.max(1e-12, g)) / HORN_LOG : 1 - g / e.th0;
+  },
+}));
 
 /** The rims of a sheet's mirrors: for each side of the cell that is a mirror's, on either leaf, the line through the sheet's own points on it, as it runs along the side. */
 export function rimLines(W, { n, U, piece, tri }, pos) {
+  if (!W.mirrors.length && !W.leaf) return [];
   const { normals, verts } = W.cell, k = normals.length, rim = new Map(), out = [], at = (v) => [pos[3 * v], pos[3 * v + 1], pos[3 * v + 2]];
   for (let t = 0; t < tri.length; t += 3) for (let i = 0; i < 3; i++) { const a = tri[t + i], b = tri[t + ((i + 1) % 3)], key = Math.min(a, b) * n + Math.max(a, b); if (rim.has(key)) rim.set(key, null); else rim.set(key, [a, b]); }
   const points = [...new Set([...rim.values()].filter(Boolean).flat())], beside = (v, nm) => Math.abs(form([U[3 * v], U[3 * v + 1], U[3 * v + 2]], nm)) < 1e-9 * U[3 * v + 2];
   W.sides.forEach(({ type }, s) => {
-    if (type !== 'mirror') return;
+    if (type !== 'mirror' && !W.leaf) return;
     // (where the two leaves meet, at the end of a seam that the sheet is not cut along, the one's point is the other's too)
     const nm = normals[s], l = Math.hypot(nm[0], nm[1]), on = points.filter((v) => beside(v, nm)).map((v) => ({ v, t: (nm[0] * U[3 * v + 1] - nm[1] * U[3 * v]) / (l * U[3 * v + 2]) })).sort((a, b) => a.t - b.t), ends = [verts[s], verts[(s + 1) % k]].filter((P) => P && P.every(Number.isFinite)).map((P) => (nm[0] * P[1] - nm[1] * P[0]) / (l * P[2]));
-    for (const leaf of [0, 1]) {
+    for (const leaf of W.leaf ? [0] : [0, 1]) {
       const own = on.filter(({ v }) => (piece[v] ? 1 : 0) === leaf), near = (e) => ({ t }) => Math.abs(e - t) < 1e-9;
       for (const e of ends) if (!own.some(near(e))) own.push(...on.filter(near(e)).slice(0, 1));
       const line = own.sort((a, b) => a.t - b.t).filter(({ t }, i) => !i || t - own[i - 1].t > 1e-9);
@@ -241,64 +308,11 @@ export function rimLines(W, { n, U, piece, tri }, pos) {
 }
 
 /**
- * The mesh of the cell and where its points are, with every edge halved, and halved again, that the figure bends well away from: where the ends stand in rings the seam swings from
- * ring to ring in a few of the mesh's steps. An edge of the rim lies on another, over a seam or round a handle's tube, and both are halved or neither.
- *   stand   (u, piece) => where the point u of the cell is on the leaf `piece`
- */
-function* finer(W, mesh, pos, stand, size, rest) {
-  const { normals } = W.cell, U = [...mesh.U], piece = [...mesh.piece], fade = mesh.fade ? [...mesh.fade] : null, P = pos, on = (v) => normals.findIndex((nm) => Math.abs(form([U[3 * v], U[3 * v + 1], U[3 * v + 2]], nm)) < 1e-9 * U[3 * v + 2]);
-  // (the points stay where they are, and so an edge that is straight enough is so for good: a round looks at what the one before it has cut, and at no other)
-  let tri = [...mesh.tri];
-  const straight = new Set(), whole = [], keyOf = (a, b) => (a < b ? a * 2 ** 26 + b : b * 2 ** 26 + a);
-  for (let round = 0; round < 4; round++) {
-    const edges = new Map(), told = new Map(), spot = (v) => [0, 1, 2].map((i) => Math.round((P[3 * v + i] / size) * 1e6)).join();
-    for (let t = 0; t < tri.length; t += 3) {
-      if (!(t & 511)) yield* rest();
-      for (let i = 0; i < 3; i++) { const a = tri[t + i], b = tri[t + ((i + 1) % 3)], k = keyOf(a, b), e = edges.get(k); if (e) e.rim = false; else edges.set(k, { a, b, rim: true, mid: -1 }); }
-    }
-    let any = false, asked = 0;
-    for (const e of edges.values()) {
-      if (!(asked++ & 15)) yield* rest();
-      const { a, b, rim } = e, long = Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1], P[3 * a + 2] - P[3 * b + 2]);
-      if (!(long > 0.02 * size) || straight.has(keyOf(a, b))) continue;
-      const pair = rim ? [spot(a), spot(b)].sort().join('|') : '';
-      let u = onSheet([0, 1, 2].map((i) => U[3 * a + i] + U[3 * b + i]));
-      if (rim) { const s = on(a); if (s >= 0 && s === on(b)) u = footOn(normals[s], u); }
-      // (the hinge's points are the cell's: an edge from one of them to its mirror image is on that)
-      const leaf = Math.max(piece[a], piece[b]), q = stand(u, leaf), off = Math.hypot(...[0, 1, 2].map((i) => q[i] - (P[3 * a + i] + P[3 * b + i]) / 2)), bends = rim && told.has(pair) ? told.get(pair) : off > 0.08 * long;
-      if (rim) told.set(pair, bends);
-      if (!bends) { straight.add(keyOf(a, b)); continue; }
-      any = true; e.mid = U.length / 3;
-      U.push(...u); P.push(...q); piece.push(leaf); if (fade) fade.push((fade[a] + fade[b]) / 2);
-    }
-    if (!any) break;
-    const out = [];
-    for (let t = 0; t < tri.length; t += 3) {
-      if (!(t & 1023)) yield* rest();
-      const v = [tri[t], tri[t + 1], tri[t + 2]], m = [0, 1, 2].map((i) => edges.get(keyOf(v[i], v[(i + 1) % 3])).mid), many = m.filter((x) => x >= 0).length;
-      if (!many) { whole.push(...v); continue; }
-      if (many === 3) { out.push(v[0], m[0], m[2], m[0], v[1], m[1], m[2], m[1], v[2], m[0], m[1], m[2]); continue; }
-      // (turned so that its first edge is halved, and with two of them its last too)
-      const i = many === 1 ? m.findIndex((x) => x >= 0) : (m.findIndex((x) => x < 0) + 2) % 3, [a, b, c] = [v[i], v[(i + 1) % 3], v[(i + 2) % 3]], ab = m[i], ca = m[(i + 2) % 3];
-      if (many === 1) out.push(a, ab, c, ab, b, c);
-      else out.push(a, ab, ca, ab, b, c, ab, c, ca);
-    }
-    tri = out;
-  }
-  tri = [...whole, ...tri];
-  yield* rest();
-  const n = U.length / 3, X = new Float64Array(3 * n), uv = new Float32Array(2 * n);
-  for (let v = 0; v < n; v++) { if (!(v & 1023)) yield* rest(); const x = apply(W.A, [U[3 * v], U[3 * v + 1], U[3 * v + 2]]); if (piece[v]) x[0] = -x[0]; X.set(x, 3 * v); uv[2 * v] = x[0] / (1 + x[2]); uv[2 * v + 1] = x[1] / (1 + x[2]); }
-  yield* rest();
-  return { ...mesh, n, X, U: Float64Array.from(U), uv, piece: Uint16Array.from(piece), tri: Uint32Array.from(tri), ...(fade ? { fade: Float32Array.from(fade) } : {}) };
-}
-
-/**
- * How far up its needle a point is and which share of the way across it: unfold-cell.js's inNeedle, { t: how wide the needle is there, against its mouth, w }, but from the
+ * How far up its needle a point is and which share of the way across it: unfold-cell.js's inNeedle, by the needle's law too, { t: how wide the needle is there, against its mouth, w }, but from the
  * straight line over the mouth on, and not from the arc across which the needle is as wide as at the mouth's two ends: that one bows into the cell, and evenWithin asks for a rim
  * that does so nowhere. (With the needle's point at infinity in the half plane, 1 / t is a height, and the line stands above the arc by the square root's excess over 1.)
  */
-const upNeedle = (nd, at) => { const { t, w } = inNeedle(nd, at), h = 1 / t + 1 - Math.sqrt(1 + nd.mouth * nd.mouth * w * (1 - w)); return { t: h > 1 ? 1 / h : 1, w }; };
+const upNeedle = (nd, at) => { const { t, w } = acrossNeedle(nd, at), h = 1 / t + 1 - Math.sqrt(1 + nd.mouth * nd.mouth * w * (1 - w)); return { t: h > 1 ? (nd.law ? nd.law(1 / h) : 1 / h) : 1, w }; };
 
 /**
  * The sheet of the cell W (makeWorld) on the ball of the pose.
@@ -306,19 +320,23 @@ const upNeedle = (nd, at) => { const { t, w } = inNeedle(nd, at), h = 1 / t + 1 
  *           { c } a funnel or a mirror. They have to come round the figure in the same order (as tree.js, pieces, lists them for the figure)
  *   marks   for each mirror with corners, by its number: which corner of the crown stands at each corner of the run of sides that is its half toward the eye,
  *           from the run's first corner to its last (null for one that is the middle of a side)
+ *   patterns  how the cell lies in the surface's pattern, for its needles to end where they should (hornLaw)
  * -> scene   what skin-map.js and skin-cut.js read of a scene: { hyp: { mesh, handle: { W } }, M: { xy, tri } }
  *    pos     where every point of the mesh is, in the figure's world
  *    rails   the lines along the mirrors' rims, through the sheet's own points
  *    stand   (u, piece) => where the point u of the cell is, on the leaf `piece`
+ *    spikes  each with how far up it a point of the figure is (spikesOn)
  * null for a figure that is no such ball.
  */
-export function* ballSheet(pose, W, names, marks, rest = createRest()) {
+export function* ballSheet(pose, W, names, marks, rest = createRest(), patterns = []) {
   const ball = pose.pieces.length === 1 ? pose.pieces[0] : null, list = ball && !ball.shape && ball.R > 0 ? paired(endsOfCell(W), names, ball, pose.tubes || []) : null;
   if (!list || list.length < 2) return null;
   const { read, cusps, tips } = readCell(W, undefined, TIP_MOUTH);
   if (!read) return null;
+  yield* rest();
   const { cell, sides, depth } = W, { k, normals } = cell, c0 = ball.c, n = list.length, flat = list.every((a) => Math.abs(a.e.dir[1]) < 1e-6), warp = flat ? null : leaning(list);
   if (!flat && !warp) return null;
+  yield* rest();
 
   // ---- the ends: where each stands on the half (`az`), how wide its opening is there (`rim`), and its own axes on the ball
   const wide = (Math.PI / n) * 0.5;
@@ -376,8 +394,10 @@ export function* ballSheet(pose, W, names, marks, rest = createRest()) {
   yield* rest();
   const reach = ballReach({ R: ball.R, ends: ball.ends.filter((e) => e.kind !== 'crown') }, HORN_LOG);
   if (!reach) return null;
-  const cellOnce = cellMesh(W, [...cusps, ...tips], ports.length ? rowsUp(ports.map((a) => a.tube)) : 1), paper = { n: cellOnce.n, pos: new Float32Array(3 * cellOnce.n) };
-  for (let v = 0; v < cellOnce.n; v++) { const c = 1 / (1 + cellOnce.U[3 * v + 2]); paper.pos[3 * v] = c * cellOnce.U[3 * v]; paper.pos[3 * v + 1] = c * cellOnce.U[3 * v + 1]; }
+  const mesh = cellMesh(W, [...cusps, ...tips], patterns, ports.length ? rowsUp(ports.map((a) => a.tube)) : 1);
+  yield* rest();
+  const paper = { n: mesh.n, pos: new Float32Array(3 * mesh.n) };
+  for (let v = 0; v < mesh.n; v++) { const c = 1 / (1 + mesh.U[3 * v + 2]); paper.pos[3 * v] = c * mesh.U[3 * v]; paper.pos[3 * v + 1] = c * mesh.U[3 * v + 1]; }
   for (const a of crowns) {
     const run = read.mouths.find((x) => x.side === a.side), on = marks[a.mirror];
     if (!run || !on) return null;
@@ -400,7 +420,6 @@ export function* ballSheet(pose, W, names, marks, rest = createRest()) {
     const next = mouths.find((x) => x.side === s % k), last = mouths.find((x) => (x.side + x.sides) % k === s % k);
     return next ? next.az - next.rim : last ? last.az + last.rim : NaN;
   };
-  const between = (a, b, f) => { const l = dist(a, b), s0 = Math.sinh((1 - f) * l), s1 = Math.sinh(f * l), s = Math.sinh(l); return l > 1e-12 ? [0, 1, 2].map((i) => (s0 * a[i] + s1 * b[i]) / s) : a.slice(); };
   /** A side's own ends for the sheet's body: from the strip of a cuff beside it, from the mouth of a needle beside it. */
   const seams = [];
   for (let s = 0; s < k; s++) {
@@ -510,8 +529,8 @@ export function* ballSheet(pose, W, names, marks, rest = createRest()) {
   };
 
   const at = [];
-  for (let v = 0; v < cellOnce.n; v++) { if (!(v & 31)) yield* rest(); at.push(...stand([cellOnce.U[3 * v], cellOnce.U[3 * v + 1], cellOnce.U[3 * v + 2]], cellOnce.piece[v])); }
+  for (let v = 0; v < mesh.n; v++) { if (!(v & 31)) yield* rest(); at.push(...stand([mesh.U[3 * v], mesh.U[3 * v + 1], mesh.U[3 * v + 2]], mesh.piece[v])); }
   if (!at.every(Number.isFinite)) return null;
-  const mesh = flat ? cellOnce : yield* finer(W, cellOnce, at, stand, ball.R, rest), pos = Float32Array.from(at);
-  return { scene: { n: mesh.n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos, rails: rimLines(W, mesh, pos), stand };
+  const pos = Float32Array.from(at);
+  return { scene: { n: mesh.n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos, rails: rimLines(W, mesh, pos), stand, spikes: spikesOn(ball) };
 }

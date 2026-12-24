@@ -435,6 +435,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedNow(model) : null;
     cell = own ? ownCell(own, printKind, disc) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) || ownPlane(id) : null;
     shape = cell ? own || printedNow(model, cell) : null;
+    // (a surface that is said to wear its print and has no figure for it after all is drawn bare. The donut has no shape of its own: the stage knows it by its cell)
+    if (!shape && isPainted(id)) cell = null;
     shapeView = seen = model.st?.view; shapeRoot = model.st?.root;
     near = askedAt = laid = worn = null;
     const bare = dress() || !cell || !painted;

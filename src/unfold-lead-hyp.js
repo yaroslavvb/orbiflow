@@ -331,13 +331,14 @@ export function mirrorsStart(scene, pose, face, frame, onto, toWorld) {
  * A corner at infinity is a needle of the sheet and a horn of the plate. A mirror that runs there is measured to the
  * needle's mouth, the needle's mouth goes across the horn's, and the needle up the horn by the length of both. A cusp is
  * a needle too, and goes up the plate's spike by its width.
+ *   lift   (u, v) => how high the plate stands there, for a sheet that is cut finer than the stage's mesh of it; without it, as that mesh has it (plateFace)
  */
-export function conedPlan(scene, pose, frame) {
+export function conedPlan(scene, pose, frame, lift = null) {
   const p = pose.pieces.length === 1 ? pose.pieces[0] : null, pl = p && p.plate, ics = (pl && pl.interiorCones) || [], H = scene.hyp, cell = ics.length === 1 ? cellOf(H) : null;
   if (!cell || pl.round || !pl.contour || pl.contour.length < 3 || cell.mouths.length !== 1 || (pl.halfFunnels || []).length) return null;
   const { k, sides } = cell, run = cell.mouths[0], m = run.sides, jC = (run.side + m + 1) % k, cone = cell.feature(jC), ic = ics[0], far = cell.ideal(jC);
   if (m !== k - 2 || run.flare || !cone || cone.kind !== 'cone' || (far ? ic.order !== Infinity : ic.order !== cone.order)) return null;
-  const rim = rimOfPlate(pl), n = rim ? rim.length : 0, face = n && n === run.corners.length ? plateFace(pose, p, frame) : null, cusp = far ? (H.cusps || []).find((c) => c.cls === cell.bv[jC]) : null;
+  const rim = rimOfPlate(pl), n = rim ? rim.length : 0, face = n && n === run.corners.length ? (lift ? { lift } : plateFace(pose, p, frame)) : null, cusp = far ? (H.cusps || []).find((c) => c.cls === cell.bv[jC]) : null;
   if (!face || (far && !cusp)) return null;
   // Where on the plate's rim the front leaf's run of mirrors begins, the corners of the rim counted: at a corner, or half way between two.
   const on = run.at.map((f, q) => cell.feature(run.side + q)), step = (q) => (n / 2) * run.at[q], mod = (i) => ((Math.round(i) % n) + n) % n;

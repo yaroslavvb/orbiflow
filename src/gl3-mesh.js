@@ -428,6 +428,28 @@ function plateContour(pl, hasMouths, tilt) {
   return { contour, mouthN };
 }
 
+/**
+ * How high a plate stands over (u, v), a share r of the way from its middle out to its contour: its `sheet` or its dome, and the cone point at its middle if it has one; and how far down that one's
+ * thorn it is (1 at the foot, and beyond). (skin-twin.js lays the painted sheet by it.)
+ */
+export function plateLaw(pl, contour, sheet, centerCone) {
+  let maxR2 = 0.25;
+  for (const q of contour) maxR2 = Math.max(maxR2, q.u * q.u + q.v * q.v);
+  return (u, v, r) => {
+    let tv = 1;
+    let h = sheet ? sheet(u, v) : pl.dome * Math.max(0, 1 - 0.55 * ((u * u + v * v) / maxR2)) * (1 - Math.pow(r, 3.2));
+    if (centerCone) {
+      const d = Math.hypot(u, v);
+      if (d < centerCone.r0) {
+        const frac = d / Math.max(1e-5, centerCone.r0);
+        h += centerCone.h * Math.pow(1 - frac, 1.5);
+        tv = frac;
+      }
+    }
+    return { h, tv };
+  };
+}
+
 /** The plate's dome, with the cone point at its middle if it has one: a grid of rows from the middle out to the contour. */
 function emitDome(G, pl, { contour, mouthN }, { toW, sheet, tilt, hasMouths }, centerCone, bodyCol) {
   const N = contour.length;
@@ -442,21 +464,7 @@ function emitDome(G, pl, { contour, mouthN }, { toW, sheet, tilt, hasMouths }, c
   const gridT = Array.from({ length: M + 1 }, () => new Array(N));
   const gridN = ball ? Array.from({ length: M + 1 }, () => new Array(N)) : null;
   const thMax = 1.28, sinMax = Math.sin(thMax), Rcap = 1 / sinMax, zOff = Rcap * Math.cos(thMax);
-  let maxR2 = 0.25;
-  for (const q of contour) maxR2 = Math.max(maxR2, q.u * q.u + q.v * q.v);
-  const evalPlateH = (u, v, r) => {
-    let tv = 1;
-    let h = sheet ? sheet(u, v) : pl.dome * Math.max(0, 1 - 0.55 * ((u * u + v * v) / maxR2)) * (1 - Math.pow(r, 3.2));
-    if (centerCone) {
-      const d = Math.hypot(u, v);
-      if (d < centerCone.r0) {
-        const frac = d / Math.max(1e-5, centerCone.r0);
-        h += centerCone.h * Math.pow(1 - frac, 1.5);
-        tv = frac;
-      }
-    }
-    return { h, tv };
-  };
+  const evalPlateH = plateLaw(pl, contour, sheet, centerCone);
 
   for (let i = 0; i <= M; i++) {
     const s = i / M;

@@ -8,7 +8,9 @@ import { cutsOf, doCut, madeCut, makeModel, parseSignature, setLen, setTw } from
 import { PAINTED, sheetKeyOf, unfoldKeyOf, wearsPrint, wornShape, wornUnderScissors } from '../src/skin-sheet.js';
 import { makeOpen, openOf } from '../src/open-unfold.js';
 import { whole } from '../src/in-steps.js';
-import { cornersAstray, faultsOf, tipsOf } from './_worn-places.js';
+import { ROWS, slidesOf } from '../src/skin-map.js';
+import { cornersAstray, faultsOf, tipsOf, turnedOver } from './_worn-places.js';
+import { apartOn, sewnPairs } from './_skin-helpers.js';
 
 const model = (sig) => makeModel(parseSignature(sig));
 /** The first cut 1.3 times as long and the last one twisted by a fifth of a turn; one made by hand round the first two points where the surface has none and has room for it. */
@@ -48,7 +50,20 @@ test('and so are the figures of the other kinds that the made sheets lie on', ()
   for (const name of ['oo', '2345', 'o*', 'o*22', '22*33', '***', 'oof', 'o54f', 'iii', '23i', 'o*i', '333*i']) check(moved(model(name)), name);
   // (corners at infinity far out in the pattern, where digits are lost, and triangles are very flat)
   for (const name of ['24*23ii', '466*33ii', '466*4ii', '*2*3i5i']) check(moved(model(name)), name);
+  // (and corners at infinity whose end falls together with a row of the sheet: it had points there a hair apart, which stand in one place, and the triangles between them lay any way round)
+  for (const name of ['i*23i', '26*23i', 'oo*23ii']) check(model(name), name);
   check(model('39*239ii*'), '39*239ii*', figureOf('39*239ii*'));
+});
+
+test('a horn and a corner\'s open end show the pattern as far as anybody sees it, however large the orders beside them, and end straight across', () => {
+  // (by the area that is on no part of the figure, which is as long as the horocycle where the needle ends. In a crown with large orders the pattern\'s needle is far wider than the one of the cell that stands
+  //  for it: 5*i3488 had 6 % of its pattern nowhere, 3*i6789 7 %. One end may leave 0.05, and the sheet\'s straight edges a little more)
+  for (const [name, ends] of [['iiii', 4], ['iiiiiiii', 8], ['oi', 1], ['3ii', 2], ['22*i', 1], ['2*iii', 3], ['3*i6789', 1], ['5*i3488', 1]]) {
+    const m = model(name), shape = figureOf(name), { area, expected } = faultsOf(m, shape);
+    assert.ok(expected - area < 0.075 * ends && expected - area > 0, `${name}: ${(expected - area).toFixed(3)} of its ${expected.toFixed(2)} is on no part of the figure`);
+    // (cut slantwise, the ring at an end had points of several rows of the needle on it, and so two that stand together had two places)
+    for (const [a, b] of sewnPairs(shape, 1e6)) assert.ok(apartOn(m, shape, a, b) < 6e-3, `${name}: points ${a} and ${b} stand together and are ${apartOn(m, shape, a, b).toFixed(3)} apart in the pattern`);
+  }
 });
 
 test('a tube with corners on both its mirrors is the surface that was typed, and not the one with the lower mirror read backwards', () => {
@@ -137,6 +152,39 @@ test('a Twist or a Length moves the places as smoothly as itself: the way the sh
       }
       assert.ok(most < 1.5 * usual + 1e-9 && most < 1, `${name}: a place moves by ${most.toFixed(3)}, and by ${usual.toFixed(3)} at first`);
       go(0);
+    }
+  }
+});
+
+test('a collar slides by the whole at its cut and not at all at its rim, evenly where that can be, and nowhere by more than a triangle bears', () => {
+  for (const shift of [0.1, 0.6, 1, 1.2, 1.75, 3.5, 7]) {
+    const by = slidesOf(shift), back = slidesOf(-shift);
+    assert.ok(Math.abs(by(0) - shift) < 1e-9 && Math.abs(by(1)) < 1e-12, `${shift}: ${by(0)} at the cut and ${by(1)} at the rim`);
+    let most = 0;
+    for (let r = 0.01; r < 1; r += 0.01) {
+      assert.ok(by(r) <= by(r - 0.01) + 1e-12, `${shift}: less the farther from the cut`);
+      assert.equal(back(r), -by(r));
+      most = Math.max(most, (by(r) - by(r + 1e-6)) / Math.log((r + 1e-6) / r));
+    }
+    assert.ok(most < 0.66, `${shift}: ${most.toFixed(2)} to the unit of the logarithm`);
+    // (a slider that is drawn a hair moves every place by a hair)
+    const next = slidesOf(shift * (1 + 1e-4));
+    for (let r = 0; r <= 1; r += 0.03) assert.ok(Math.abs(next(r) - by(r)) < 3e-4 * shift, `${shift} at ${r.toFixed(2)}`);
+  }
+  // (where little is slid it is as it always was: by one share of it on each row, and in proportion between two)
+  const by = slidesOf(0.9), row = (k) => 0.9 * (1 - ((k / ROWS) * (3 - (k / ROWS) ** 2)) / 2);
+  for (let k = 0; k < ROWS; k++) for (const f of [0, 0.5]) assert.ok(Math.abs(by((k + f) / ROWS) - ((1 - f) * row(k) + f * row(k + 1))) < 1e-12);
+});
+
+test('at the far end of both sliders the print is drawn out, and no part of it that could be seen is turned over', () => {
+  // (a Length of 7 and half a turn. The pattern slides by 1.75 on either side of a cut, and by all of 3.5 where one side is a pair of points of order 2, which has nothing in it: 22*i had 15 % of
+  // its figure turned over there, 22*2 16 %, 22*22 12 %)
+  for (const [name, most] of [['22*i', 0.002], ['22*2', 0.002], ['22*22', 0.005], ['32*3', 0.001], ['64*2', 0.001], ['33*23', 0.008], ['o*642', 0.008], ['oo33', 0.001], ['7777777', 0.001]]) {
+    for (const [len, turn, share] of [[7, 0.5, most], [7, -0.5, most], [5.5, 0.5, most / 2], [7, 0, 0.002]]) {
+      const m = model(name);
+      for (const c of cutsOf(m)) { setLen(m, c.id, len); setTw(m, c.id, turn); }
+      const over = turnedOver(wornShape(m));
+      assert.ok(over < share, `${name} at Length ${len} and Twist ${turn}: ${(100 * over).toFixed(2)} % is turned over`);
     }
   }
 });
