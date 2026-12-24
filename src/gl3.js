@@ -369,14 +369,18 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const LEAVES_MS = 340;
   let leftAt = -1;
   const foldedPrint = frame => frame?.t === 1 && !frame.tile ? frame.shape : undefined;
-  /** The closed shape that the figure's own mesh is made of. (One that opens in its own figure's place, open-unfold.js, has it still: no mesh is made as it begins to open, nor as it has shut) */
-  const closedPrint = frame => (frame?.bare ? undefined : frame?.shape?.closed ?? foldedPrint(frame)), bodyOf = (frame) => (frame?.bare ? 'bare' : closedPrint(frame)?.mesh);
+  /** The closed shape that the figure's own mesh is made of. (One that opens in its own figure's place, open-unfold.js, has it still: no mesh is made as it begins to open, nor as it has shut. The donut and
+   *  the strip, which open by formulas of their own, have it for as long as the closed figure's lines stand: STILL_SHUT) */
+  const closedPrint = frame => (frame?.bare ? undefined : frame?.shape?.closed ?? (frame?.t > 1 - STILL_SHUT && !frame.tile ? frame.shape : undefined)), bodyOf = (frame) => (frame?.bare ? 'bare' : closedPrint(frame)?.mesh);
   /** Does the figure wear the print of its own shape (gl3-printed.js)? Or is it a torus that wears a rule (skin-print.js)? */
   const printed = () => !!torusUnfold?.shape && torusUnfold.shape.id === S.pose?.model;
   const ruled = () => !!wear?.on && S.pose?.model === 'torus';
   /** Plain, the page's own figure is drawn bare (S.pose.named), and has a sheet only for as long as it opens (torus-print.js). How much of the bare one is there still as that begins, and again as it is shut:
    *  what it alone has, the tips' colours and the necks' rims, has gone before anything has moved far, and the press itself changes nothing. */
   const BARE_TILL = 0.02, bareLeft = () => { const x = torusUnfold?.bare && S.pose?.named ? Math.max(0, 1 - (1 - torusUnfold.t) / BARE_TILL) : 0; return x * x * (3 - 2 * x); };
+  /** The closed figure's own lines, its mirrors' rails, stand on it as it begins to open, for so much of the way: a rail is a tube of eight sides, and those of the opening's stand another way round. There was a
+   *  hair along ∗22∗'s, 2∗∞∞'s and ∗∗'s at the press. */
+  const STILL_SHUT = 0.002;
   /**
    * Are the programs there that this figure is drawn with? Those that are not are asked for, all at once. Until they have come
    * the stage goes on showing what it shows: the page does not wait, and no plain figure is seen before the painted one. (One
@@ -820,7 +824,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     printMotion = null;
     if (printed() && printPass && bare < 1) {
       printMotion = printPass(torusUnfold, c, rectW, rectH, common, openW, { ...wearing(small), over: bare });
-      if (!printMotion && foldedPrint(torusUnfold) && fig.linesFrom >= 0 && fig.piSolid > fig.linesFrom) {
+      const lines = fig.linesFrom >= 0 && fig.piSolid > fig.linesFrom, still = printMotion && !bare && torusUnfold.t > 1 - STILL_SHUT;
+      if (lines && (still || (!printMotion && foldedPrint(torusUnfold)))) {
         gl.useProgram(patch.p); common(patch);
         gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
         gl.bindVertexArray(pvao);
@@ -831,7 +836,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.bindVertexArray(null);
       }
       const { t, shape: { opens, mesh, rims, rails = null, crossing = null } } = torusUnfold, along = opens ? rails : rims;
-      if (printMotion && along) {
+      if (printMotion && along && !(lines && still)) {
         // (as it opens they go with it: open-rims.js. And the line where the sheet passes through itself, where that is by now)
         crossing?.lay(t);
         const unit = linesOnPrint(printMotion.frame, c, _scratchLight, _lineEye), thin = (from, to) => { const x = Math.max(0, Math.min(1, (t - from) / (to - from))); return x * x * (3 - 2 * x); };
