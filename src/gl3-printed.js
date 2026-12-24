@@ -272,6 +272,10 @@ uniform vec4 uEndAt[ENDS], uEndWay[ENDS];
 // (so much of the bare figure is to stand over this one: gl3.js, bareLeft. Where that is half gone itself the two would be there twice)
 uniform float uOver;
 uniform vec4 uPale;                                       // the colour that a flat surface's end pales into under Plain, and how far
+uniform mat3 uPlace;
+// Is it the front of the sheet that is seen here? A copy that lies on the globe shows it on the near half, or its back if it came over a mirror, and so says the place itself. (Along a copy's border there are
+// triangles that are as thin as a hair and stand steep. Near the globe's rim they turned their back to the eye, and there were hairs of the other colour)
+bool foreseen() { return uCopies && uFrame.z < 0. ? (vBall.z > 0.) == (determinant(uPlace) > 0.) : gl_FrontFacing; }
 vec3 paled(vec3 c) { return mix(c, uPale.rgb, uPale.a*(1. - min(1., vT.x))); }
 float endLeft(vec3 p) {
   if (uEndPart == 0) return 1.;

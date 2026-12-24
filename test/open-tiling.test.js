@@ -55,10 +55,16 @@ test('the copies at rest lie side by side: every place that they reach is on one
 
 // His note of Fri 11 Dec 2026, 20:35: "When I spin the sphere, I see the unevenness, so I need a better rendering of the sphere there". (Two copies whose borders had their points at other places
 // left a hair's breadth between them, and near the globe's rim its far side was to be seen there in rows of dashes: 60 pixels of 532 at the iPad's size.)
-test('on the globe two copies have the points of the side between them in common, and no crack is left there', () => {
-  for (const name of ['532', '432', '332', '3*2', '2*3', '222', '3x', '55']) {
+// (And the same day the copies' chords were .13 radians long, and at that size the globe's outline, its edges and Plain's comma had corners to be seen.)
+test('on the globe a copy is round, two copies have the points of the side between them in common, and no crack is left there', () => {
+  for (const name of ['532', '432', '332', '3*2', '2*3', '222', '3x', '55', '22', 'x', '*532', '*222', '*22']) {
     const { o } = opening(name), { flat: { uv, tri }, plane, ways } = o, at = Array.from({ length: uv.length / 2 }, (_, i) => plane.lift(uv[2 * i], uv[2 * i + 1])), sides = new Map();
+    // (all its sides, by the globe's radius: a chord of so much lies under half a thousandth below it. And the whole globe is no more than a phone draws in a picture)
+    const long = Math.max(...Array.from(tri, (a, t) => { const b = tri[t % 3 === 2 ? t - 2 : t + 1]; return Math.hypot(...at[a].map((v, k) => v - at[b][k])); }));
+    assert.ok(long < 0.0601 && (o.copies.count * tri.length) / 3 < 70000, `${name}: a side of ${long.toFixed(3)}, ${(o.copies.count * tri.length) / 3} triangles in all`);
     for (let t = 0; t < tri.length; t++) { const a = tri[t], b = tri[t % 3 === 2 ? t - 2 : t + 1], key = a < b ? `${a},${b}` : `${b},${a}`; sides.set(key, (sides.get(key) || 0) + 1); }
+    // (over a mirror a copy is the tile's own image, and has its points as they are)
+    if (name[0] === '*') continue;
     const border = [...sides].filter(([, n]) => n === 1).map(([key]) => key.split(',').map(Number)), points = [...new Set(border.flat())];
     let asked = 0;
     for (const { g } of ways) {

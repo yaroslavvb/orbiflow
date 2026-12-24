@@ -121,7 +121,7 @@ void figure() {
   else if (vT.y > 5.5) {
     ${printed ? 'if (uCuff.a > 0.) { if (dot(n, uEye - vWorld) < 0.) n = -n; o = vec4(shade(uCuff.rgb, n, vWorld), 1.)*uCuff.a; return; }' : ''}
     vec4 tile = ${printed ? 'printTile()' : skinned ? 'torusSkin(vCol.rg)' : 'torusInk(vCol.rg)'};
-    bool front = ${printed ? 'uSide > 0 ? (uSheet || (uCopies && uMotif < 0.) || gl_FrontFacing) == (uSide == 1) : uCopies || uSheet || (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'gl_FrontFacing'};
+    bool front = ${printed ? 'uSide > 0 ? (uSheet || (uCopies && uMotif < 0.) || foreseen()) == (uSide == 1) : uCopies || uSheet || (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'gl_FrontFacing'};
     base = mix(front ? uFront : uBack, tile.rgb, tile.a);
     if (dot(n, uEye - vWorld) < 0.0) n = -n;
     // Keep some of the print's original light even on the inner wall. An empty tile has the figure's full shading.
