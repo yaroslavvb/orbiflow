@@ -74,9 +74,18 @@ export function createPageSceneReach({
     const whole = Number.isFinite(corner) ? corner + reach + 0.65 : 0;
     // (an open funnel is listed by its cuff, and is all that lies beyond it: past 16 times the picture may stand in one whole, and the cuff farther
     // away than the window reaches)
-    const cuff = disc.deep && disc.deep() ? funnelDepth(m) + 0.1 : 0;
-    return Math.min(7.4, Math.max(whole, cuff, disc.radius() + Math.max(glPad, strandy() ? reach - 0.65 : 0)));
+    const deep = disc.deep && disc.deep(), cuff = deep ? funnelDepth(m) + 0.1 : 0;
+    const before = deep && deep.mode !== 2 && toldFromAfar(m) ? 6.6 : 0;
+    return Math.min(7.4, Math.max(whole, cuff, before, disc.radius() + Math.max(glPad, strandy() ? reach - 0.65 : 0)));
   }
+
+  /**
+   * Is something that shows in a window in the list by a place that may lie far out of it? Past 16 times the walk ends with the window (hyp-deep-zoom.js,
+   * deepViewRadius), and for these it goes as far out as it did before, 6.6 (far inside, in mode 2, it always ended there): what runs into a cusp, for
+   * the outlines of the tiles round it and the stretches of the mirrors are cut off on the way there, and in a window past the cut every mirror went at
+   * one stroke, and the cusp's own tint (a print that wants the tiles alone has their arms, tile-walk.js, cuspArms).
+   */
+  const toldFromAfar = (m) => cusped(m.st) && !tilesAlone(m);
 
   /**
    * A radial view (radial-chart.js) is not the disc: its rim is a circle of the plane, where a tile is as large as any and is

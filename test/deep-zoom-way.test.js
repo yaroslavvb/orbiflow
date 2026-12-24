@@ -9,7 +9,7 @@ import { createPageCamera } from '../src/page-camera.js';
 import { makeModel, settle } from '../src/model.js';
 import { protoStats, scene } from '../src/pattern.js';
 import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
-import { ORIGIN, apply, dist } from '../src/hyp.js';
+import { ORIGIN, apply, dist, mcross, mdot } from '../src/hyp.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { leastOn, sheetOf } from '../src/tile-sheet.js';
@@ -219,4 +219,39 @@ test('past 16 times a picture that stands in a funnel has the funnel in its list
     } finally { pic.end(); }
   }
   assert.ok(whole >= 8, `${whole} pictures stood whole in a funnel`);
+});
+
+// (Nor had it anything where the window stood past the cut of a cusp: the tiles round it are listed by their outlines, a mirror by the ends of its
+// stretches, and both are cut off inside the cusp. Zoomed in towards one, every mirror of ∗23∞ went at one stroke as the picture passed 16 times:
+// seen on Thu 24 Dec 2026, before the shorter walk went out.)
+test('past 16 times a picture that stands in a cusp has the mirrors that run through it in its list; one that is laid by its tiles alone walks no farther than the window', () => {
+  const [W, H] = [1376, 894], no = () => false;
+  let marks = true, lost = 0;
+  for (const [sig, chart] of [['*23∞', 'disc'], ['3*∞', 'disc'], ['*∞∞∞∞', 'disc'], ['*∞∞∞∞', 'klein']]) for (const which of [0, 1]) {
+    const pic = picture(sig, chart, W, H), { m, disc } = pic, page = { view: pic.view, print: { kind: 'jets', size: [], cornerSize: [] }, pane: { collar: null }, layout: {}, choice: { sel: [], active: null, pv: null }, hand: { probe: null } };
+    const { sceneRadius } = createPageSceneReach({ page, getDisc: () => disc, strandy: no, figured: no, marksOn: () => marks });
+    try {
+      // (towards one of the two cusps nearest by, as far out as the rim is not in the picture yet)
+      const home = scene(m, 3.4, { cache: false }), X = home.ideal.concat(home.tips).map((c) => c.X).sort((a, b) => a[2] - b[2])[which], k = 0.9 * disc.Rpx() / X[2], ax = W / 2 + k * X[0], ay = H / 2 - k * X[1];
+      for (const z of [17, 30]) {
+        while (pic.z() < z) pic.camera.zoomPattern(1.12, ax, ay, Math.log(1.12));
+        const G = disc.hypGeom(), R = sceneRadius(), at = `${sig}, ${chart} at ${pic.z().toFixed(0)} times about ${ax.toFixed(0)}, ${ay.toFixed(0)}`, seen = [];
+        for (let i = 0; i <= 12; i++) for (let j = 0; j <= 8; j++) seen.push(unproject(G, (W * i) / 12, (H * j) / 8).p);
+        // (a stretch shows where the window lies on both sides of its line, and one of its places in it)
+        const shows = ([a, b]) => {
+          const n = mcross(a, b);
+          if (!seen.some((p) => mdot(p, n) > 0) || !seen.some((p) => mdot(p, n) < 0)) return false;
+          for (let i = 0, L = dist(a, b); i <= 60; i++) { const s = Math.sinh((1 - i / 60) * L) / Math.sinh(L), t = Math.sinh((i / 60) * L) / Math.sinh(L), q = disc.toScreen([0, 1, 2].map((c) => a[c] * s + b[c] * t)); if (q && q[0] > 0 && q[1] > 0 && q[0] < W && q[1] < H) return true; }
+          return false;
+        };
+        const mirrors = (r) => scene(m, r, { cache: false }).segs.filter(shows).length, all = mirrors(6.9);
+        assert.equal(mirrors(R), all, `${at}: the mirrors that show, walked ${R.toFixed(2)} out`);
+        if (mirrors(viewRadius(G)) < all) lost++;
+        page.pane.collar = Object.assign([], { byTile: true }); marks = false;
+        assert.equal(sceneRadius(), viewRadius(G), `${at}: the tiles alone`);
+        page.pane.collar = null; marks = true;
+      }
+    } finally { pic.end(); }
+  }
+  assert.ok(lost >= 6, `${lost} pictures lost mirrors to a walk that ends with the window`);
 });
