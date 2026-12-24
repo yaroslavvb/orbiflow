@@ -17,12 +17,11 @@
 
 import { apply, form } from './vendor/folding/hyperbolic/h2.js';
 import { makeWorld } from './unfold-handle-cell.js';
-import { sidePoints } from './unfold-handle-mesh.js';
 import { conedPlan, sleevePlan } from './unfold-lead-hyp.js';
 import { wrapPi } from './unfold-cell.js';
 import { cross3 as cross, dot3 as dot } from './gl-math.js';
 import { cornerSpots } from './rim.js';
-import { ballSheet, cellMesh, readCell } from './skin-ball.js';
+import { TIP_MOUTH, ballSheet, cellMesh, readCell, rimLines } from './skin-ball.js';
 import { frontOf, partCrown, ringOf } from './skin-map.js';
 
 /** The order of a corner of the cell that is a corner of the order a on the one leaf and of the order b on the other: its angle is the mean of the two, so that the cell is as large as the surface's own. */
@@ -71,10 +70,10 @@ function partsOf(home, front) {
   return { parts, ways, names };
 }
 
-/** The sheet on a ball. Round the figure's crown its corners come the other way than along the front, so that the half toward the eye is the back of the pairs of pants: with a crown and without, for a Twist to turn every print the same way. */
+/** The sheet on a ball. Round the figure's crown its corners come the other way than along the front, so that the half toward the eye is the back of the pairs of pants, and the cell, behind, their front: with a crown and without, for a Twist to turn every print the same way. */
 function onBall(W, pose, names, ways) {
   const sheet = ballSheet(pose, W, names, ways.map((w) => w && [w.q, ...w.two, w.p].map((x) => (x === null ? null : x - w.first))));
-  return sheet && { ...sheet, flip: 1, halves: ways.map((w) => w && [w.two, w.one]) };
+  return sheet && { ...sheet, flip: 0, halves: ways.map((w) => w && [w.one, w.two]) };
 }
 
 /** Every turn that brings the corners round a mouth onto the rim's, { turn, order } both; null for a mouth with none, which may stand any way. */
@@ -105,24 +104,26 @@ function byPlan(W, pose, ways, orderOf) {
   const p = pose.pieces[0], signs = new Map(), signOf = (r, x) => 1000 + 50 * r + x;
   ways.forEach((w, r) => { if (w) [w.q, ...w.one, w.p].forEach((x, i) => { for (const c of [x, i && i <= w.two.length ? w.two[i - 1] : null]) if (c !== null) signs.set(c, orderOf(c) === Infinity ? Infinity : signOf(r, i)); }); });
   const M = W.mirrors, cornerSign = (s) => { const r = M.findIndex((x) => s >= x.firstSide && s <= x.lastSide + 1), i = s - M[r].firstSide, w = ways[r], c = i === 0 ? w.q : i > w.one.length ? w.p : w.one[i - 1]; return signs.get(c); };
-  const { H, cusps, tips } = readCell(W, cornerSign), mesh = cellMesh(W, [...cusps, ...tips]), n = mesh.n, pos = new Float32Array(3 * n);
+  const { H, cusps, tips } = readCell(W, cornerSign, p.tube ? TIP_MOUTH : 1), mesh = cellMesh(W, [...cusps, ...tips]), n = mesh.n, pos = new Float32Array(3 * n);
   for (let v = 0; v < n; v++) { const c = 1 / (1 + mesh.U[3 * v + 2]); pos[3 * v] = c * mesh.U[3 * v]; pos[3 * v + 1] = c * mesh.U[3 * v + 1]; }
   // (the page's tube has the crowns in the order the surface lists them, whichever of them the front comes to first)
   const [first, second] = ways.filter(Boolean).sort((a, b) => a.crown - b.crown), signed = (w, list) => (w ? list.map((_, i) => signs.get(w.first + i)) : list);
   const q = p.plate ? { ...p, plate: { ...p.plate, cornerPts: p.plate.cornerPts.map((c) => ({ ...c, order: signs.get(c.idx) })) } } : { ...p, tube: { ...p.tube, corners: signed(first, p.tube.corners || []), corners2: signed(second, p.tube.corners2 || []) } };
   const asked = { n, pos, hyp: H }, posed = { ...pose, pieces: [q] }, plan = p.plate ? conedPlan(asked, posed, { U: [-1, 0, 0], V: [0, 0, 1], N: [0, 1, 0] }) : sleevePlan(asked, posed, { onto: alike });
   if (!plan) return null;
-  const start = plan.make(), out = [0, 0, 0], stand = (u, piece) => { const c = 1 / (1 + u[2]); start(c * u[0], c * u[1], 0, piece ? -1 : 1, out); return out.slice(); };
-  const at = new Float32Array(3 * n);
+  const start = plan.make(), out = [0, 0, 0], onLeaf = (u, side) => { const c = 1 / (1 + u[2]); start(c * u[0], c * u[1], 0, side, out); return out.slice(); };
+  // (the cell goes behind, as on a ball; and a plan may have turned the tube half round)
+  let ahead = 0;
+  for (let v = 0; p.tube && v < n; v += 8) { const u = [mesh.U[3 * v], mesh.U[3 * v + 1], mesh.U[3 * v + 2]]; ahead += onLeaf(u, 1)[1] - onLeaf(u, -1)[1]; }
+  const side = ahead > 0 ? -1 : 1, stand = (u, piece) => onLeaf(u, piece ? -side : side), at = new Float32Array(3 * n);
   for (let v = 0; v < n; v++) at.set(stand([mesh.U[3 * v], mesh.U[3 * v + 1], mesh.U[3 * v + 2]], mesh.piece[v]), 3 * v);
   // which of the two stands on which leaf: the nearer
   const spots = cornerSpots(p, true), nearest = (P, among) => among.reduce((best, c) => { const s = spots.find((x) => x.idx === c), d = s ? Math.hypot(s.at[0] - P[0], s.at[1] - P[1], s.at[2] - P[2]) : Infinity; return !best || d < best.d ? { c, d } : best; }, null).c;
   const halves = ways.map((w, r) => w && [0, 1].map((leaf) => w.one.map((x, i) => nearest(stand(cornerAt(W, M[r].firstSide + 1 + i), leaf), [x, w.two[i]]))));
-  const rails = M.flatMap((m) => m.sides.flatMap((s) => [0, 1].map((leaf) => sidePoints(W, s, 40).map((u) => stand(u, leaf)))));
   // which half of the surface the cell goes on, where no corner says it: the one that has the print turned as on every other figure, a Twist too
   let outward = 0;
   for (let t = 0; t < mesh.tri.length; t += 3) { const [a, b, c] = [0, 1, 2].map((i) => [0, 1, 2].map((j) => at[3 * mesh.tri[t + i] + j] - pose.centre[j])); outward += dot(a, cross(b, c)); }
-  return { scene: { n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos: at, rails, flip: outward > 0 === ccw(mesh) ? 1 : 0, halves };
+  return { scene: { n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos: at, rails: rimLines(W, mesh, at), flip: outward > 0 === ccw(mesh) ? 1 : 0, halves };
 }
 /** Does the cell's own leaf run counter-clockwise in its mesh? */
 const ccw = ({ tri, U, piece }) => { for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [tri[t], tri[t + 1], tri[t + 2]].map((v) => [U[3 * v], U[3 * v + 1], U[3 * v + 2]]), s = dot(a, cross(b, c)); if (!piece[tri[t]] && !piece[tri[t + 1]] && !piece[tri[t + 2]] && Math.abs(s) > 1e-6) return s > 0; } return true; };

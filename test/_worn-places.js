@@ -161,7 +161,8 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
     return false;
   };
   let glued = 0, free = 0, many = 0, apart = 0;
-  const far = (e) => Math.max(P[e.a][2], P[e.b][2]), rows = [...by.values()].map((l) => ({ l, far: Math.max(...l.map(far)) })).sort((a, b) => a.far - b.far).map((x) => x.l);
+  // (the nearest first, and of those that are equally far the longest: which way a seam or a mirror runs is told by the length of its edge, and the short ones beside it go by the motion of the long one)
+  const far = (e) => Math.max(P[e.a][2], P[e.b][2]), rows = [...by.values()].map((l) => ({ l, far: Math.ceil(Math.log2(Math.max(...l.map(far)))), long: dist(P[l[0].a], P[l[0].b]) })).sort((a, b) => a.far - b.far || b.long - a.long).map((x) => x.l);
   for (const l of rows) {
     if (l.length > 2) { many++; continue; }
     const [e, o] = l, A = P[e.a], B = P[e.b], long = dist(A, B);

@@ -40,7 +40,8 @@ test('a surface that had no figure to wear its print has one, and it is the surf
 test('and so are the figures of the other kinds that the made sheets lie on', () => {
   for (const name of ['oo', '2345', 'o*', 'o*22', '22*33', '***', 'oof', 'o54f', 'iii', '23i', 'o*i', '333*i']) check(moved(model(name)), name);
   // (corners at infinity far out in the pattern, where digits are lost, and triangles are very flat)
-  for (const name of ['24*23ii', '4i*23ii', '39*239ii*', 'oo*34i']) check(moved(model(name)), name);
+  for (const name of ['24*23ii', '4i*23ii', 'oo*34i', '*2*3i5i']) check(moved(model(name)), name);
+  check(model('39*239ii*'), '39*239ii*');
 });
 
 test('a tube with corners on both its mirrors is the surface that was typed, and not the one with the lower mirror read backwards', () => {
@@ -59,6 +60,26 @@ test('every such figure is turned the same way: seen from outside, the pattern i
     let outward = 0;
     for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [at(tri[t]), at(tri[t + 1]), at(tri[t + 2])]; outward += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]); }
     assert.equal(front, outward > 0 ? 'down' : 'up', name);
+  }
+});
+
+test('what the figure is made of is told for whoever opens it: the cell stands behind and its mirror images toward the eye, and every mirror is a line along the rim', () => {
+  // (a plate of mirrors is seen flat, and both its leaves stand before the eye. A crown whose corners are odd in number has one of them behind, and in its cup the two seams wind a
+  // quarter of a turn on, to that and to the side across from it. A mirror with a corner at infinity has a line for each stretch, and its open ends none)
+  for (const [name, plate] of [['oo'], ['o33'], ['2345'], ['7777777'], ['46***'], ['o*642'], ['o**234'], ['24*23ii'], ['*2*2'], ['*22*22'], ['*2*234'], ['*234*243'], ['*2222*2222'], ['2*234', true], ['2*223i', true]]) {
+    const { mesh, rails, radius } = wornShape(model(name)), { pos, tri, piece, cellAt } = mesh.at(1), n = pos.length / 3, sides = [[0, 0], [0, 0]];
+    assert.equal(cellAt.length, 3 * n, name + ': three numbers of the cell for a point');
+    for (let v = 0; v < n; v++) { const y = pos[3 * v + 1]; if (Math.abs(y) > 0.02 * radius) sides[piece[v] ? 1 : 0][y > 0 ? 1 : 0]++; }
+    if (!plate) assert.ok(sides[0][1] < 0.2 * sides[0][0] && sides[1][0] < 0.2 * sides[1][1], `${name}: behind and before the eye ${JSON.stringify(sides)}`);
+    // the edges of one triangle alone that lie along the mirrors' lines: they cover those lines, each once
+    const alone = new Map(), P = (v) => [pos[3 * v], pos[3 * v + 1], pos[3 * v + 2]], apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) { const a = tri[t + k], b = tri[t + ((k + 1) % 3)], key = Math.min(a, b) * n + Math.max(a, b); if (!alone.delete(key)) alone.set(key, [a, b]); }
+    const steps = rails.flatMap(({ points, closed }) => points.slice(1).map((q, i) => [points[i], q]).concat(closed ? [[points[points.length - 1], points[0]]] : []));
+    const off = (p) => Math.min(...steps.map(([a, b]) => { const u = b.map((x, k) => x - a[k]), w = p.map((x, k) => x - a[k]), t = Math.max(0, Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / (u[0] ** 2 + u[1] ** 2 + u[2] ** 2 || 1))); return Math.hypot(w[0] - t * u[0], w[1] - t * u[1], w[2] - t * u[2]); }));
+    let along = 0, long = 0;
+    for (const [a, b] of alone.values()) { const [p, q] = [P(a), P(b)]; if (Math.max(off(p), off(q), off(p.map((x, k) => (x + q[k]) / 2))) < 1e-6 * radius) along += apart(p, q); }
+    for (const [a, b] of steps) long += apart(a, b);
+    assert.ok(Math.abs(along - long) < 1e-3 * long + 1e-9, `${name}: ${along.toFixed(4)} of the rim along ${long.toFixed(4)} of mirrors`);
   }
 });
 

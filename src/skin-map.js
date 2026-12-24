@@ -138,9 +138,8 @@ export function partCrown(ring, H, { q, p, halves: [one, two], named = null }, a
   const r = one.length, m = 2 * r + (q ? 1 : 0) + (p ? 1 : 0);
   if (m !== ring.m || two.length !== r) return null;
   let best = null;
-  for (let j = -m; j <= m; j++) {
+  for (let j = as ?? -m; j <= (as ?? m); j++) {
     // (j: the corner q itself, or the one before the side whose middle q is)
-    if (as !== null && j !== as) continue;
     const o = (n) => ring.around(j + n).order;
     if ((q && o(0) !== q) || !one.every((x, n) => o(n + 1) === x) || (p && o(r + 1) !== p) || !two.every((x, n) => o(m - (q ? 1 : 0) - n) === x)) continue;
     const is = (n, x) => x === null || ring.around(j + n).k === x;
@@ -233,13 +232,14 @@ const asWalked = ({ q, p, halves, named }, turn, flip) => { const [a, b] = flip 
  * How the cell's ends go on the front's: { at: for each end of the front the cell's, turn: 1 the same way round, −1 the other, flip: 1 where the cell itself
  * goes on the back, and its mirror image on the front }. A handle's two ends go to one handle's. costOf(a, b, turn, flip): what it costs to lay the crown b on a
  * (Infinity: they do not go together); prefer(a, b), 0 to 1: how well the front's end a and the cell's b go together beyond their kind. A surface with a
- * mirror has both hands in its pattern, and may be laid out by either. flips: which leaves may be the front, the likelier first.
+ * mirror has both hands in its pattern, and may be laid out by either. flips: which leaves may be the front: the first of them that will do, whatever it costs.
  */
 function matchEnds(F, C, costOf, prefer, flips) {
-  const n = F.length, hands = F.some((a) => a.kind === 'mirror' || a.kind === 'crown' || a.kind === 'cross');  let best = null;
-  for (const turn of [1, -1]) for (const flip of flips) for (let r = 0; r < n; r++) {
+  const n = F.length, hands = F.some((a) => a.kind === 'mirror' || a.kind === 'crown' || a.kind === 'cross');
+  let best = null;
+  for (const flip of flips) for (const turn of best ? [] : [1, -1]) for (let r = 0; r < n; r++) {
     const at = F.map((_, i) => (((turn * i + r) % n) + n) % n), unit = new Map();
-    let score = (turn > 0 ? (hands ? 0.05 : 4) : 0) - 1e-3 * flips.indexOf(flip);
+    let score = turn > 0 ? (hands ? 0.05 : 4) : 0;
     const all = F.every((a, i) => {
       const b = C[at[i]];
       if (a.kind !== b.kind || (a.kind === 'point' && a.order !== b.order)) return false;
@@ -410,6 +410,12 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
   // ---- where each patch stands in the pattern, on the front and on the back
   /** The patch over the cut at the side i of the patch q, or −1. */
   const next = (q, i) => (patches[q].from && patches[q].from.j === i ? patches[q].from.q : patches.findIndex((g) => g.from && g.from.q === q && g.from.i === i));
+  // (a crown can be turned to its place the one way or the other, a whole turn apart. Of the two of a tube the waist slides by both turns together, and that is to be the least)
+  const [one, two] = patches.flatMap(({ crown }, q) => (crown < 0 ? [] : [q]));
+  if (!as && two !== undefined && next(one, 0) === two) {
+    const whole = geo.hex[patches[two].y].end[0].len, n = Math.round((turned[one] + turned[two]) / whole), end = ends.find((e) => e.q === two && e.kind === 'crown'), x = parted(end, cell.ends[at[ends.indexOf(end)]], turn, flip);
+    if (n) { x.turned -= n * whole; x.j += n * st.crowns[patches[two].crown].corners.length; turned[two] = x.turned; }
+  }
   /** The twist of that cut in turns, less what the crowns on either side of it were turned by. */
   const twistAt = (q, i) => { const c = st.cuts[st.pants[patches[q].y][i].c], r = next(q, i); return (c.tw || 0) - (r < 0 ? 0 : (turned[q] + turned[r]) / c.len); };
   /** From where one patch stands to where the next does: `way` 1 on the front, −1 on the back, where the twist runs the other way. */

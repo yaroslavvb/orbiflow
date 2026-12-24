@@ -35,7 +35,7 @@ import { hasFront, twinSheet } from './skin-twin.js';
 import { createSheet } from './skin-cut.js';
 import { evened, onLines, withRimsSewn } from './skin-even.js';
 import { flatMap, roundMap } from './skin-rigid.js';
-import { geometry, isGeoStale } from './tree.js';
+import { geometry, isArc, isCross, isGeoStale, isMirror } from './tree.js';
 import { I3, apply, dist, inv, mdot, mul, toOrigin, unitPt } from './hyp.js';
 import { det3, transpose3 } from './gl-math.js';
 
@@ -181,9 +181,9 @@ function meshOf(sheet, at, map = null, sliding = [], shapes = []) {
   return keep(meshes, at, { ...cut, ...lit(cut, sheet.centre, false) });
 }
 
-/** The surface with something changed in its cuts: change(c) is what of the cut c. */
+/** The surface with something changed in its cuts: change(c) is what of the cut c. (No Twist slides a mirror, a cross-cap or a crown's arc: tree.js, setTwist. An arc has a number there that says how it lies.) */
 function recut(m, change) {
-  const st = { ...m.st, cuts: Object.fromEntries(Object.entries(m.st.cuts).map(([c, x]) => [c, { ...x, ...change(x) }])) };
+  const { cuts } = m.st, st = { ...m.st, cuts: Object.fromEntries(Object.entries(cuts).map(([c, x]) => { const now = { ...x, ...change(x) }; return [c, isArc(m.st, c) || isMirror(m.st, c) || isCross(m.st, c) ? { ...now, tw: x.tw } : now]; })) };
   return { ...m, st, geo: geometry(st) };
 }
 /** With no twist in any cut: where the sheet's triangles are cut to, for a twist shears them. */
@@ -196,7 +196,7 @@ const others = (m) => {
 /**
  * The places of the sheet's points in the pattern: { mesh: { pos, norm, uv, places, tri, tile, fade, piece, cellAt }, home, sheet }; `home` carries a place of the
  * mesh's flat picture (uv), as a vector, into the pattern's home frame; `places`: those vectors in full, three numbers a point; `tile`: where each point is on
- * Unfold's own flat tile; `piece`: the piece of the tile it is on, 0 the cell and the others its mirror images, and `cellAt` its place in the cell. Null where there is no such map.
+ * Unfold's own flat tile; `piece`: the piece of the tile it is on, 0 the cell, which stands behind on a figure with a front and a back, and the others its mirror images; `cellAt`: its place in the cell, three numbers a point. Null where there is no such map.
  */
 const placed = {
   H(model, sheet, key) {
@@ -214,7 +214,7 @@ const placed = {
       const f = first(), alike = f && f.sliding.join() === map.sliding.join(), on = !alike ? untwisted(m) : foundKeyOf(sheet.home, key) === cuts ? sheet.home : m;
       return meshOf(sheet, at, alike ? f : skinMap(on, sheet.scene, prefer, as) || map, map.sliding, others(on).map((x) => skinMap(x, sheet.scene, prefer, as)).filter(Boolean).map((x) => x.place));
     };
-    const at = [cuts, map.sliding.join(), left.join()].join('|'), mesh = meshes.get(at) || made(), n = mesh.piece.length, places = mesh.U.map((u, i) => map.place(u, mesh.piece[i], [0, 0, 0], mesh.deep ? mesh.deep[i] : undefined)), W = toOrigin(middleOf(places)), uv = new Float32Array(2 * n);
+    const at = [cuts, map.sliding.join(), left.join()].join('|'), mesh = meshes.get(at) || made(), n = mesh.piece.length, places = Array.from({ length: n }, (_, i) => map.place(mesh.U.subarray(3 * i, 3 * i + 3), mesh.piece[i], [0, 0, 0], mesh.deep ? mesh.deep[i] : undefined)), W = toOrigin(middleOf(places)), uv = new Float32Array(2 * n);
     if (!places.every((p) => Number.isFinite(p[0] + p[1] + p[2]))) return null;
     const whole = new Float64Array(3 * n);
     for (let i = 0; i < n; i++) { const p = apply(W, places[i]), k = 1 / (1 + p[2]); uv[2 * i] = p[0] * k; uv[2 * i + 1] = p[1] * k; whole.set(p, 3 * i); }

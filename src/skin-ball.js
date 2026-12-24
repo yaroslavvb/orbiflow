@@ -1,10 +1,11 @@
 // skin-ball.js — a sheet that lies on the page's figure of a hyperbolic surface where the figure is one ball, whatever stands on it: cone points and
 // cusps, handles, funnels, mirrors plain and with corners. Pure: no DOM, no WebGL.
 //
-// The sheet is a cell twice over (unfold-handle-cell.js, makeWorld: a polygon with a corner for every cone point and a run of sides for every opening), one
-// leaf on the half of the ball toward the eye and its mirror image on the half behind, joined all round along the ball's seam. Unfold lays its own sheets on
-// the same figures, from the shape its cell has when it is shut; here a point goes from the cell to the figure and past no shape between, so that the cell
-// only has to have the surface's ends and not its orders (skin-twin.js), and nothing is asked of a kaleidoscope.
+// The sheet is a cell twice over (unfold-handle-cell.js, makeWorld: a polygon with a corner for every cone point and a run of sides for every opening), the
+// cell on the half of the ball behind and its mirror image on the half toward the eye, joined all round along the ball's seam: as Unfold has it, whose tile
+// keeps the cell whole and opens the front. Unfold lays its own sheets on the same figures, from the shape its cell has when it is shut; here a point goes
+// from the cell to the figure and past no shape between, so that the cell only has to have the surface's ends and not its orders (skin-twin.js), and nothing
+// is asked of a kaleidoscope.
 //
 //   the rim of the cell   goes once round the half: a seam along the great circle from one end to the next, evenly by its length on the figure; an opening
 //                         along the half of its neck's rim
@@ -19,7 +20,7 @@
 
 import { apply, form, dist, footOn, offLine, onSheet } from './vendor/folding/hyperbolic/h2.js';
 import { COLLAR } from './vendor/folding/hyperbolic/mesh.js';
-import { foldMesh, sidePoints } from './unfold-handle-mesh.js';
+import { foldMesh } from './unfold-handle-mesh.js';
 import { ringsFor } from './unfold-handle.js';
 import { tubeHalves } from './unfold-handle-lead.js';
 import { HORN_LOG, HORN_MOUTH, HORN_TOP, ballReach, crownMark, crownWay, neckProfile } from './unfold-lead.js';
@@ -28,8 +29,8 @@ import { add3 as add, cross3 as cross, dot3 as dot, norm3 as unit, scale3 as sca
 
 /** A needle is no wider at its mouth than this share of its width at the foot of the cell's middle on either of its sides. */
 const NEARER = 0.75;
-/** The needle of a mirror's corner has a mouth this much narrower than a cusp's: a horn's foot takes a good part of the ball, but an open end only a little of its crown's rim, and the sheet is not to be drawn together there. */
-const TIP_MOUTH = 0.4;
+/** The needle of a mirror's corner has a mouth this much narrower than a cusp's: a horn's foot takes a good part of the ball, but an open end only a little of its crown's rim, and the sheet is not to be drawn together there. (On a tube too: and the surface's own corner is cut across the deeper, on whose two sides the cut stands higher and lower.) */
+export const TIP_MOUTH = 0.4;
 /** Toward the eye, and the picture's own right and up (figure-homes.js: the ball's ends stand in the plane of the last two, counter-clockwise). */
 const EYE = [0, 1, 0], RIGHT = [-1, 0, 0], UP = [0, 0, 1];
 const round = (a) => [-Math.cos(a), 0, Math.sin(a)], angleOf = (d) => Math.atan2(dot(d, UP), dot(d, RIGHT));
@@ -215,6 +216,25 @@ export function cellMesh(W, needles, rows = 1) {
   return { ...mesh, n: kept.length, X: of(mesh.X, 3), U, uv: of(mesh.uv, 2), piece: of(mesh.piece, 1), tri: Uint32Array.from(tri, (v) => to[v]), ...(mesh.fade ? { fade: of(mesh.fade, 1) } : {}) };
 }
 
+/** The rims of a sheet's mirrors: for each side of the cell that is a mirror's, on either leaf, the line through the sheet's own points on it, as it runs along the side. */
+export function rimLines(W, { n, U, piece, tri }, pos) {
+  const { normals, verts } = W.cell, k = normals.length, rim = new Map(), out = [], at = (v) => [pos[3 * v], pos[3 * v + 1], pos[3 * v + 2]];
+  for (let t = 0; t < tri.length; t += 3) for (let i = 0; i < 3; i++) { const a = tri[t + i], b = tri[t + ((i + 1) % 3)], key = Math.min(a, b) * n + Math.max(a, b); if (rim.has(key)) rim.set(key, null); else rim.set(key, [a, b]); }
+  const points = [...new Set([...rim.values()].filter(Boolean).flat())], beside = (v, nm) => Math.abs(form([U[3 * v], U[3 * v + 1], U[3 * v + 2]], nm)) < 1e-9 * U[3 * v + 2];
+  W.sides.forEach(({ type }, s) => {
+    if (type !== 'mirror') return;
+    // (where the two leaves meet, at the end of a seam that the sheet is not cut along, the one's point is the other's too)
+    const nm = normals[s], l = Math.hypot(nm[0], nm[1]), on = points.filter((v) => beside(v, nm)).map((v) => ({ v, t: (nm[0] * U[3 * v + 1] - nm[1] * U[3 * v]) / (l * U[3 * v + 2]) })).sort((a, b) => a.t - b.t), ends = [verts[s], verts[(s + 1) % k]].filter((P) => P && P.every(Number.isFinite)).map((P) => (nm[0] * P[1] - nm[1] * P[0]) / (l * P[2]));
+    for (const leaf of [0, 1]) {
+      const own = on.filter(({ v }) => (piece[v] ? 1 : 0) === leaf), near = (e) => ({ t }) => Math.abs(e - t) < 1e-9;
+      for (const e of ends) if (!own.some(near(e))) own.push(...on.filter(near(e)).slice(0, 1));
+      const line = own.sort((a, b) => a.t - b.t).filter(({ t }, i) => !i || t - own[i - 1].t > 1e-9);
+      if (line.length > 1) out.push(line.map(({ v }) => at(v)));
+    }
+  });
+  return out;
+}
+
 /**
  * The mesh of the cell and where its points are, with every edge halved, and halved again, that the figure bends well away from: where the ends stand in rings the seam swings from
  * ring to ring in a few of the mesh's steps. An edge of the rim lies on another, over a seam or round a handle's tube, and both are halved or neither.
@@ -235,7 +255,7 @@ function finer(W, mesh, pos, stand, size) {
       const pair = rim ? [spot(a), spot(b)].sort().join('|') : '';
       let u = onSheet([0, 1, 2].map((i) => U[3 * a + i] + U[3 * b + i]));
       if (rim) { const s = on(a); if (s >= 0 && s === on(b)) u = footOn(normals[s], u); }
-      // (the hinge's points are the front leaf's: an edge from one of them to the back is on the back)
+      // (the hinge's points are the cell's: an edge from one of them to its mirror image is on that)
       const leaf = Math.max(piece[a], piece[b]), q = stand(u, leaf), off = Math.hypot(...[0, 1, 2].map((i) => q[i] - (P[3 * a + i] + P[3 * b + i]) / 2)), bends = rim && told.has(pair) ? told.get(pair) : off > 0.08 * long;
       if (rim) told.set(pair, bends);
       if (!bends) { straight.add(keyOf(a, b)); continue; }
@@ -276,7 +296,7 @@ const upNeedle = (nd, at) => { const { t, w } = inNeedle(nd, at), h = 1 / t + 1 
  *           from the run's first corner to its last (null for one that is the middle of a side)
  * -> scene   what skin-map.js and skin-cut.js read of a scene: { hyp: { mesh, handle: { W } }, M: { xy, tri } }
  *    pos     where every point of the mesh is, in the figure's world
- *    rails   the lines along the mirrors' rims, a few points each
+ *    rails   the lines along the mirrors' rims, through the sheet's own points
  *    stand   (u, piece) => where the point u of the cell is, on the leaf `piece`
  * null for a figure that is no such ball.
  */
@@ -421,9 +441,9 @@ export function ballSheet(pose, W, names, marks) {
   // ---- a point of the sheet
   for (const a of ports) { const halves = tubeHalves(a.tube, c0); if (!halves) return null; a.half = halves(a.role === 'a'); a.cuff = strip.get(a.side); }
   const waists = mouths.filter((a) => a.type === 'funnel'), needles = crowns.flatMap((a) => a.needles.map((nd) => ({ a, nd }))), ab = [0, 0];
-  /** Where the point u of the cell is on the leaf `piece` (0 toward the eye, 1 behind), in the world. */
+  /** Where the point u of the cell is on the leaf `piece` (0 behind, 1 toward the eye), in the world. */
   const stand = (u, piece) => {
-    const s = piece ? -1 : 1, at = { Q: u, f: 1 };
+    const s = piece ? 1 : -1, at = { Q: u, f: 1 };
     // in a handle's tube
     for (const a of ports) {
       const m = a.cuff, d = Math.asinh(form(u, m.n));
@@ -474,6 +494,5 @@ export function ballSheet(pose, W, names, marks) {
   for (let v = 0; v < cellOnce.n; v++) at.push(...stand([cellOnce.U[3 * v], cellOnce.U[3 * v + 1], cellOnce.U[3 * v + 2]], cellOnce.piece[v]));
   if (!at.every(Number.isFinite)) return null;
   const mesh = flat ? cellOnce : finer(W, cellOnce, at, stand, ball.R), pos = Float32Array.from(at);
-  const rails = mouths.filter((a) => a.type === 'mirror' || a.type === 'crown').flatMap((a) => Array.from({ length: a.sides }, (_, q) => [0, 1].map((piece) => sidePoints(W, a.side + q, 40).map((u) => stand(u, piece)))).flat());
-  return { scene: { n: mesh.n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos, rails, stand };
+  return { scene: { n: mesh.n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos, rails: rimLines(W, mesh, pos), stand };
 }

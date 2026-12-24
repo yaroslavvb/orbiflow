@@ -20,8 +20,8 @@
 // At last the sheet is proofed at other shapes of the surface (`shapes`), for a Length or a Twist changes the places and never the sheet: a triangle that goes over at
 // one of them, or comes near to it, is given another diagonal, or one of its corners is moved a little way along an edge.
 //
-//   evened(cut, place, lines, deepIn, shapes)  -> a sheet of the same form, and `deep`: how deep in a collar each of its points is, for the map (skin-map.js, place)
-//                                         cut: what skin-cut.js made ({ U, piece, pos, tile, tri, fade }); place(u, piece, out, deep): the map; lines: its creases;
+//   evened(cut, place, lines, deepIn, shapes)  -> a sheet of the same form, its U three numbers a point, and `deep`: how deep in a collar each of its points is, for the map (skin-map.js, place)
+//                                         cut: what skin-cut.js made ({ U, piece, pos, tile, tri, fade }, its U a list of points or of numbers); place(u, piece, out, deep): the map; lines: its creases;
 //                                         deepIn(u, piece, id): how deep in a collar a point is; shapes: the map's place at other shapes of the same surface
 //   withRimsSewn(mesh)                 -> its triangles, those along a rim given the points of a rim that lies on theirs
 //   onLines(scene, pos, lines)         -> { scene, pos } for skin-cut.js: the points that stand very near one of the lines put on it
@@ -135,7 +135,7 @@ export function onLines(scene, pos, lines) {
 
 /** The sheet that skin-cut.js made, evened out for the map (the head of this file says how, and what it is handed). */
 export function evened(cut, place, lines = [], deepIn = null, shapes = []) {
-  const flat = cut.U.length === 3 * cut.piece.length, U = flat ? Array.from(cut.U) : cut.U.flat(), piece = Array.from(cut.piece), pos = Array.from(cut.pos), tile = Array.from(cut.tile), fade = cut.fade ? Array.from(cut.fade) : null;
+  const U = cut.U.length === cut.piece.length ? cut.U.flat() : Array.from(cut.U), piece = Array.from(cut.piece), pos = Array.from(cut.pos), tile = Array.from(cut.tile), fade = cut.fade ? Array.from(cut.fade) : null;
   const T = Array.from(cut.tri), twin = new Array(T.length).fill(-1), P = [], u = [0, 0, 0], p = [0, 0, 0];
   let n = piece.length, size = 0;
   const map = (v, leaf) => { u[0] = U[3 * v]; u[1] = U[3 * v + 1]; u[2] = U[3 * v + 2]; return place(u, leaf, p); };
@@ -553,7 +553,7 @@ export function evened(cut, place, lines = [], deepIn = null, shapes = []) {
   for (let v = 0; v < n; v++) if (!to[v]) { to[v] = kept.length; kept.push(v); }
   const of = (list, k) => kept.flatMap((v) => list.slice(k * v, k * v + k));
   return {
-    U: flat ? Float64Array.from(of(U, 3)) : kept.map((v) => U.slice(3 * v, 3 * v + 3)), piece: flat ? Int32Array.from(of(piece, 1)) : of(piece, 1), pos: Float32Array.from(of(pos, 3)), tile: Float32Array.from(of(tile, 2)),
+    U: Float64Array.from(of(U, 3)), piece: Int32Array.from(of(piece, 1)), pos: Float32Array.from(of(pos, 3)), tile: Float32Array.from(of(tile, 2)),
     tri: (kept.length > 65535 ? Uint32Array : Uint16Array).from(T, (v) => to[v]), fade: fade && Float32Array.from(of(fade, 1)),
     deep: deep && kept.map(deepOf),
   };
