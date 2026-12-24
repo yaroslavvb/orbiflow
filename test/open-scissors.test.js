@@ -28,6 +28,13 @@ function cutBy(name, changes) {
 }
 const found = new Map(), foundOf = (name) => { if (!found.has(name)) found.set(name, whole(openParts(paperOf(printedUnfold(makeModel(sigOf(model(name)))))))); return found.get(name); };
 
+/** The areas of the triangles that lie with their front up in the pattern, and of the others. */
+function areasOf(places, tri) {
+  let up = 0, down = 0;
+  for (let t = 0; t < tri.length; t += 3) { const a = triArea(at(places, tri[t]), at(places, tri[t + 1]), at(places, tri[t + 2])); if (a > 0) up += a; else down -= a; }
+  return [up, down];
+}
+
 const KLEIN = `k=ooo&p=adC.beA.cfB.def&c=${['1_o0', '2_o1', '3_o2', '4', '5', '6'].map((c) => '3.93594624883_0.375_' + c).join('/')}`;
 const STATES = [
   ['xxx', [], [long(1.5)]], ['ox', [turned(0.3)]], ['oof', [cut('ab')]], ['o82', [cut('0a')]], ['225ix', [cut('0a')]], ['ooo', [cut('ac')]], ['oo33', [cut('ab'), long(1.4), cut('01')]], [KLEIN, []],
@@ -38,11 +45,11 @@ test('cut, slid or both, a surface opens in the petals and with the sides of the
     const { m, figure } = cutBy(name, changes), was = foundOf(name), shape = whole(figure.whole(m)), now = whole(openParts(paperOf(shape))), { places, tri } = shape.mesh.at(1), why = `${name}, state ${k}`;
     assert.ok(was.petals > 2, `${why}: the figure he found falls open in petals`);
     assert.deepEqual([now.petals, now.border.length], [was.petals, was.border.length], `${why}: petals, and the sides of the tile`);
-    // (what runs on without end has no such area, how much of a funnel is drawn is the picture's own affair; and the tip of a cusp is cut off)
+    // (what runs on without end has no such area, how much of a funnel is drawn is the picture's own affair)
     if (Object.values(m.st.cuts).some((c) => c.open)) return;
-    let up = 0, down = 0;
-    for (let t = 0; t < tri.length; t += 3) { const a = triArea(at(places, tri[t]), at(places, tri[t + 1]), at(places, tri[t + 2])); if (a > 0) up += a; else down -= a; }
-    assert.ok(Math.abs(Math.max(up, down) / areaOfState(m.st) - 1) < 1e-3 && Math.min(up, down) < 1e-4, `${why}: its area, ${Math.max(up, down) / areaOfState(m.st)} of what it is to be, ${Math.min(up, down)} of it turned over`);
+    // (and the tip of a cusp is cut off: as much of it as on the figure he found, whose sheets all end a horn there, those of 225i and of 225i× alike)
+    const [up, down] = areasOf(places, tri), all = m.st.orders.includes(Infinity) ? Math.max(...areasOf(was.places, was.tri)) : areaOfState(m.st);
+    assert.ok(all > 0.99 * areaOfState(m.st) && Math.abs(Math.max(up, down) / all - 1) < 1e-3 && Math.min(up, down) < 1e-4, `${why}: its area, ${Math.max(up, down) / all} of what it is to be, ${Math.min(up, down)} of it turned over`);
   });
 });
 

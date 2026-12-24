@@ -43,7 +43,9 @@ const ONE = 0.25, SLACK = [1e-3, 0.03];
 function apartOf(plane, ways) {
   const O = [0, 0, 1], far = (g) => plane.dist(O, plane.unit(apply(g, O))), near = ways.filter((w) => far(w.g) < 1.5);
   let least = Infinity;
-  for (const w of ways) least = Math.min(least, far(w.g));
+  // (a side whose way over goes so far that its numbers have given out tells of no distance. One such made the least of them no number, no copy was then found to be there already, and the search never came to
+  // an end: a Möbius band with four corners at its shortest Lengths, Thu 24 Dec 2026)
+  for (const w of ways) { const d = far(w.g); if (d < least) least = d; }
   for (const a of near) for (const b of near) { const d = far(mul(a.g, b.g)); if (d > 4 * SLACK[0]) least = Math.min(least, d); }
   return least;
 }
@@ -109,7 +111,8 @@ const throughItself = (s) => { const c = Math.cos(Math.PI * s), n = Math.sin(Mat
 /** The number of the seam that each glued side is one side of. */
 export function seamsOf(plane, sides, ways, ring) {
   const same = sameOn(plane, ring);
-  return sides.map(({ g }) => ways.find((w) => same(w.g, g)).seam);
+  // (one that goes so far that its numbers have given out is not even the same as itself, by where it carries a place)
+  return sides.map(({ g }) => ways.find((w) => w.g === g || same(w.g, g)).seam);
 }
 
 export const createOpenCopies = (tile) => whole(openCopies(tile, function* () {}));
