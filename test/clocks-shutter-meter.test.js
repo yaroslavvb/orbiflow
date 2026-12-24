@@ -220,7 +220,7 @@ test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full vi
     createProgram: () => ({}), createShader: () => ({}), createBuffer: () => ({}),
     createTexture: () => ({}), createVertexArray: () => ({}), createFramebuffer: () => ({}),
     shaderSource() {}, compileShader() {}, attachShader() {}, bindAttribLocation() {}, deleteShader() {}, deleteProgram() {},
-    linkProgram() {}, getProgramParameter: () => true, getUniformLocation: (_p, name) => name, getAttribLocation: () => 0,
+    linkProgram() {}, getProgramParameter: () => true, getActiveUniform: () => ({ name: 'uLift' }), getUniformLocation: (_p, name) => name, getAttribLocation: () => 0,
     texStorage2D() {}, deleteTexture() {}, deleteFramebuffer() {},
     bindBuffer() {}, bufferData() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
     bindFramebuffer() {}, checkFramebufferStatus: () => 1, framebufferTexture2D() {},
