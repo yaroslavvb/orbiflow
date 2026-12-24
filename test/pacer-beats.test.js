@@ -321,7 +321,8 @@ test('whoever asks the browser for frames is known: it draws in the pacer\'s fra
   // rule of their own for when to draw, or none, and drew in other frames than the page. A new file that asks for frames fails
   // here until it has its place: it asks pictureDue(t) (src/loop.js), or the list says why it need not.
   // (draw-view.js: the Draw print, Sun 13 Dec 2026. Its wheels turn and its balls fly while the pattern stands)
-  const ASKS = ['clocks-view.js', 'draw-view.js', 'tc-over.js', 'unfoldview.js', 'zipview-hand.js', 'zipview.js'];
+  // (and a generator over the pattern, tc-over.js, asks for none since 24 Dec 2026: the page's loop draws it with the picture under it)
+  const ASKS = ['clocks-view.js', 'draw-view.js', 'unfoldview.js', 'zipview-hand.js', 'zipview.js'];
   const NEED_NOT = {
     'page-ui-input.js': 'coalesces cursor hit tests on pointer hover without drawing a picture',
     'surface-alias.js': 'polls an existing GPU readback without drawing or advancing the camera',

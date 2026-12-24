@@ -4,6 +4,7 @@
 // blur is not quite correct."
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 import { createTcOverlay, wentPx } from '../src/tc-over.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
@@ -53,15 +54,13 @@ function marksIn(filled, n) {
 function bench(m, pane) {
   const base = baseFluidDomain(m), grp = base && tcGroup(base), pen = sketch();
   if (!grp) return null;
-  let cb = null, t = 1000;
+  let t = 1000;
   globalThis.window = { devicePixelRatio: 2 };
-  globalThis.requestAnimationFrame = (f) => { cb = f; return 1; };
-  globalThis.cancelAnimationFrame = () => { cb = null; };
   const over = createTcOverlay({
     canvas: { getContext: () => pen.ctx, clientWidth: W, clientHeight: H, width: 2 * W, height: 2 * H, hidden: true },
     getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix,
   });
-  const picture = () => { t += 1000 / 60; const f = cb; cb = null; f(t); };
+  const picture = () => over.frame(t += 1000 / 60);
   return {
     base, grp, over, pen, picture, turns: () => tcGenSets(base).flat().filter((g) => g.what.type === 'turn'),
     light(M) { over.show(M); for (let i = 0; i < 8; i++) picture(); },      // (at rest: a row that is pointed at is drawn a few pictures on)
@@ -148,6 +147,18 @@ function turnsOf(m, base) {
     return { M: mul3(from, mul3(T, to)), n };
   });
 }
+// (his iPad's screen has 120 refreshes a second and the page draws at every other one, ahead: while the overlay had a loop of its own it
+//  was a picture behind at each refresh between. test/pacer-beats.test.js holds that tc-over.js asks the browser for no frame)
+test('what is lit is drawn by the page\'s loop, in the frame of the pattern under it and after it', () => {
+  const order = Object.fromEntries([...fs.readFileSync(new URL('../src/page-loop.js', import.meta.url), 'utf8').matchAll(/registerStage\('([\w.]+)'[\s\S]*?order: (\d+)/g)].map((m) => [m[1], Number(m[2])]));
+  const names = Object.keys(order).sort((a, b) => order[a] - order[b]);
+  assert.deepEqual(names.slice(names.indexOf('pattern.render')), ['pattern.render', 'pattern.lit', 'surface.torus']);
+  // (a picture of a view that stands draws nothing, and one that is asked for twice in a frame neither)
+  const { pen, picture, play } = lit3333();
+  play(1); pen.take(); picture(); picture();
+  assert.equal(pen.take().length, 0);
+});
+
 // Every turn of these surfaces, in every chart that shows them: the plane's groups, the friezes and rosettes among them, the ball's and the hyperbolic plane's.
 const TURNS = '3333 442 *642 237 *632 2222 532 *332 632 333 *442 4*2 3*3 2*22 22* 22x 432 *532 3*2 225 *225 2*3 5* *237 2223 *2223 *3333 4*3 222x 23i *23i 2345 24i 33* 3*33 22i 2*i 3. *3.'.split(' ');
 test('lighting a generator turns no mark: it lies as the pane\'s own mark of that point does, the generator\'s and every copy\'s, in every chart', () => {

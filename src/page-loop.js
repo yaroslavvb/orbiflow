@@ -7,6 +7,7 @@
 //   surface.render  30   the Surface (page-draw3.js)
 //   fluid.step      40   the painted fluid (page-fluid-step.js)
 //   pattern.render  50   the Pattern (page-draw2.js), or what stands over the fluid (page-bare-fluid.js, or draw2 again)
+//   pattern.lit     52   the generator that is lit, over the Pattern just drawn (tc-over.js)
 //   surface.torus   55   the donut, painted with the Pattern just drawn (torus-print.js)
 
 import { loop, request } from './loop.js';
@@ -67,6 +68,7 @@ export function createPageLoop(deps) {
     panePush,
     touch,
     landed,
+    drawLit,
     getTimes,
     onPaint,
     busy,
@@ -354,6 +356,10 @@ export function createPageLoop(deps) {
   }, { order: 30, perfSpan: false });
   loop.registerStage('fluid.step', (ctx) => asSeen(() => stepFluid(ctx)), { order: 40, perfSpan: false });
   loop.registerStage('pattern.render', () => asSeen(renderPattern), { order: 50, perfSpan: false });
+  // (the pattern stands while a fluid that was put on is awaited, renderPattern, and what is lit over it stands too)
+  loop.registerStage('pattern.lit', (ctx) => {
+    if (page.view.m && shown2() && !fluid.isAwaited?.()) drawLit(ctx.t);
+  }, { order: 52, perfSpan: false });
   // The donut needs the just-painted layers before WebGL discards them.
   // A camera-only turn can reuse the tile already uploaded.
   function paintSurface(ctx) {

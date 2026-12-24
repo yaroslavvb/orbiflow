@@ -21,7 +21,6 @@ import { marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRad
 import { layDeepSide } from './hyp-deep-zoom.js';
 import { nowMs, density } from './browser.js';
 import { combine3, smoothstep } from './gl-math.js';
-import { pictureDue } from './loop.js';
 import { walkPlaces } from './clocks.js';
 import { walkOf, fewCopies, copiesInView, figureOf, headFigure, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH, headingAt } from './tc-copies.js';
 import { markHeadingAt } from './commas.js';
@@ -450,13 +449,14 @@ function cutByGap(rows, globe, gap, bins, heads) {
  * The overlay. deps: { canvas, getModel(), getDomain() (the fluid's), getGroup() (tcGroup of the surface: kind, p0,
  * faces), getDisc() (toScreen), getTheta() (how far each feature's figure is turned), picToDom(model, domain), ink() → { home, image, halo } colours, defer(fn): fn in the slack
  * after a picture (loop.js, later), and again after the next while it answers true }.
- * show(M) draws the generator M (a matrix in the frame of the fluid's domain) until hide().
+ * show(M) draws the generator M (a matrix in the frame of the fluid's domain) until hide(). It has no loop of its own: the
+ * page's calls frame() when it has drawn the pattern (page-loop.js, 'pattern.lit'), so that the two are of one picture.
  */
 export function createTcOverlay(deps) {
   const canvas = deps.canvas;
-  if (!canvas || typeof canvas.getContext !== 'function') return { show() {}, hide() {}, isOn: () => false, carry: () => null, omitFilter: () => null, drew: () => null, state: () => ({ on: false }) };
+  if (!canvas || typeof canvas.getContext !== 'function') return { show() {}, hide() {}, frame() {}, isOn: () => false, carry: () => null, omitFilter: () => null, drew: () => null, state: () => ({ on: false }) };
   const ctx = canvas.getContext('2d');
-  let shown = null, raf = 0, last = null, t0 = 0, drawnKey = '', omitCache = null;
+  let shown = null, last = null, t0 = 0, drawnKey = '', omitCache = null;
   let stood = new Map();                 // (where each thing of the last picture stood: wentPx)
   let walk = { grp: null, key: '', most: 0, list: [] };   // (the copies of the piece in the view: the same ones for every generator)
   const MOST = 900;                      // (how many copies of the piece are walked to, at the most)
@@ -937,14 +937,18 @@ export function createTcOverlay(deps) {
     deps.onChange?.();
     return false;
   }
-  // (in the frames that are pictures by the page's pacer, as the pattern under it. A generator that is not drawn after six of
-  //  them is drawn in the next: on a screen of 120 Hz a print that takes all of its time leaves no slack, loop.js)
-  const tick = (now) => {
-    raf = 0;
+  /**
+   * The page has drawn a picture of the pattern, of the time t: what is lit is drawn over it. (One that is not drawn after six
+   * pictures is drawn in the next: on a screen of 120 Hz a print that takes all of its time leaves no slack, loop.js)
+   *
+   * Until 24 Dec 2026 the overlay asked the browser for frames itself. The page draws its pictures ahead, in the task after
+   * the browser's callbacks (ahead.js), so on a screen of 120 Hz, his iPad's, the lit marks were one picture behind the
+   * pattern at every other refresh: at 18 px a picture two marks for one (his note of Wed 23 Dec 2026, 17:29).
+   */
+  function frame(t) {
     if (!shown) return;
-    if (pictureDue(now)) { if (shown.drawn) draw(now); else if (++shown.waited > 6) while (first()); }
-    raf = requestAnimationFrame(tick);
-  };
+    if (shown.drawn) draw(t); else if (++shown.waited > 6) while (first());
+  }
   function show(M, look = {}) {
     if (!M) { hide(); return; }
     if (shown && shown.M.length === M.length && shown.M.every((x, i) => x === M[i]) && shown.fillHome === look.fillHome && shown.fillImage === look.fillImage) return;
@@ -953,12 +957,10 @@ export function createTcOverlay(deps) {
     t0 = nowMs();
     canvas.hidden = false;
     deps.defer?.(first);
-    if (!raf) raf = requestAnimationFrame(tick);
   }
   function hide() {
     if (!shown) return;
     shown = null;
-    if (raf) { cancelAnimationFrame(raf); raf = 0; }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     canvas.hidden = true;
@@ -983,7 +985,7 @@ export function createTcOverlay(deps) {
     return P ? { key: omit.key, omit, fromMat: fromPicture(kind, m, d, P) } : null;
   }
   return {
-    show, hide, isOn: () => !!shown, carry, omitFilter,
+    show, hide, frame, isOn: () => !!shown, carry, omitFilter,
     /** For the meter of ghosts (pattern-ghost.js): how far, px, what the last picture had of the lit generator sharp went since the one before. Null: nothing is lit. */
     drew: () => (shown && last ? { sharpPx: last.sharpPx } : null),
     /**
