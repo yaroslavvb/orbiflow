@@ -1,5 +1,6 @@
 import { contextOf, pick } from '../../lib/devices.mjs';
 import { base, errors, ok, openBare, rest, section, waitFrames } from '../harness.mjs';
+import { linesAt, sidesOf } from '../helpers/open-seams.mjs';
 
 // n-1214-091733 / n-1214-131537. The same Cut can expose one or both
 // canvases. The fullscreen class can cover a pane that is still drawing.
@@ -127,33 +128,42 @@ section('Conformal ring join telemetry for Jets and Fluid', async () => {
   }
 });
 
-// n-1215-095544. The overlay draws its own WebGL surface. Even a still
-// with zero animation beats should supply a fresh draw and contrast.
-section('Unfold seam submissions and screen contrast on the guest canvas', async () => {
+// n-1215-095544, his note of Tue 15 Dec 2026, 09:55, on ∞∞∞ in the Jets: "some of the seams are not visible, so I think maybe I
+// need to improve my rendering so that the seams are always visible when unfolding".
+// (Until Thu 24 Dec 2026 a sheet of paper opened, on a canvas of its own, and what was asked was the reading that the page's meter
+// took of its lines: none missing, none faint, some looked at. The page's own figure opens now, and the card draws its edges
+// (src/open-edges.js). So the same is asked of the picture: every side of the tile, and of the copies beside it, has a line that is
+// told from what lies on either side of it. And one check asks for the reading itself, in an episode of a still too, for the daily
+// page looks for a faint seam there: tools/jerk-daily, unfold-seams)
+section('Unfold seams: every side of the open tile and of the copies beside it has a line that is seen, and an episode has a reading of them', async () => {
   if (!['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw new Error('Local build required');
-  const err0 = errors.length;
-  for (const [device, start] of [
-    ['laptop', 'k=iii&p=012&c=&print=jets&eye=-0.234_0.127_1_0.014'],
-    ['pixel-10', 'k=*iii&p=k0-k1-k2&c=&print=jets'],
-    ['pixel-9', 'k=2222&print=chain&sv=figure'],
-    ['ipad-chrome', 'k=532&print=chain'],
+  const err0 = errors.length, read = [];
+  for (const [device, sig, start] of [
+    ['laptop', 'iii', 'k=iii&p=012&c=&print=jets&eye=-0.234_0.127_1_0.014'],
+    ['pixel-10', '*iii', 'k=*iii&p=k0-k1-k2&c=&print=jets'],
+    ['pixel-9', '2222', 'k=2222&print=chain&sv=figure'],
+    ['ipad-chrome', '532', 'k=532&print=chain'],
   ]) {
     const { ctx, page } = await openBare(contextOf(pick(device)[0]), start + '&tab=surface&unf=1', true, { shipped: true });
     try {
-      await page.waitForFunction(() => window.orbiflow.unfold.state().drawn);
+      await page.waitForFunction(() => { const u = window.orbiflow.unfold.state(); return u.drawn && !u.holding; }, null, { timeout: 60000 });
       const tile = await page.evaluate(() => window.orbiflow.unfold.state().a);
       for (const [j, phase] of [[null, 3], [tile, 2], [1, 3]]) {
         if (j !== null) await page.evaluate(pos => window.orbiflow.unfold.to(pos), j);
         await waitFrames(page, 14);
+        // (the tile's own sides are 2.8 px wide, in the colours of the seams; those of the copies are of 1.1 px, gray, and go over the print as it comes: on a band that is as light as they are a place of one is weak)
+        const { own, copies } = await sidesOf(sig, phase === 3 ? 1 : 0), all = [...own, ...copies], weak = ({ on }) => on.filter((v) => v < 18).length;
+        const its = await linesAt(page, own, all), next = phase === 3 ? await linesAt(page, copies, all) : { sides: 0, of: 0, on: [] };
+        ok(its.sides === own.length && weak(its) === 0 && (phase === 2 || (next.on.length >= next.of / 3 && weak(next) <= 0.05 * next.on.length)),
+          device + ' checks the ' + (j === null ? 'initial pattern' : phase === 2 ? 'domain' : 'retiled pattern') + ': the sides of the tile' + (phase === 3 ? ', and of its neighbours,' : '') + ' are seen',
+          `(the tile's: on ${its.sides} sides of ${own.length}, at ${its.on.length} places of ${its.of}, ${weak(its)} weak, the least ${its.on[0]} of 255${phase === 3 ? `; its neighbours': at ${next.on.length} of ${next.of}, ${weak(next)} weak, the least ${next.on[0]}` : ''})`);
         const reading = await page.evaluate(() => {
           const log = window.orbiflow.skipLog;
           if (log.getEndpoint()) throw new Error('Expected local telemetry only');
           log.flush('marker');
           return log.list().filter(e => e.mode === 'unfold' && e.diagnostics?.unfoldSeams).at(-1)?.diagnostics.unfoldSeams;
         });
-        ok(reading && reading.phase === phase && reading.at === Math.round((j ?? 1) * 1000) &&
-          reading.expected > 0 && !reading.missing && !reading.faint && reading.sampled > 0,
-          device + ' checks the ' + (j === null ? 'initial pattern' : phase === 2 ? 'domain' : 'retiled pattern'), JSON.stringify(reading));
+        if (!(reading && reading.phase === phase && reading.at === Math.round((j ?? 1) * 1000) && reading.expected > 0 && !reading.missing && !reading.faint && reading.sampled > 0)) read.push(`${device} at ${j ?? 'its address'}: ${JSON.stringify(reading) || 'none'}`);
       }
       const after = await page.evaluate(() => {
         const o = window.orbiflow;
@@ -164,8 +174,9 @@ section('Unfold seam submissions and screen contrast on the guest canvas', async
       ok(after[0] !== 'unfold' && !after[1], device + ' leaves seam readings with the outgoing guest', JSON.stringify(after));
     } finally { await ctx.close(); }
   }
+  ok(read.length === 0, 'an episode of an unfolding has a reading of its seams, of the place where it stands, with none missing and none faint: at the pattern of an address, on the tile and at the pattern again', read.join('; '));
   ok(errors.length === err0, 'Unfold meter produced no page errors');
-});
+}, 10, { id: 'sec:a9be5986a9c5' });
 
 // The pole is visible in both saved rotations. Jets exposes the former
 // flat cap. The still Weave can average to one color at this scale, so
