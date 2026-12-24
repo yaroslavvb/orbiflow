@@ -461,7 +461,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     // the atlas there, and are nowhere narrower than its own, which they hide)
     const uhp = straightRim(bakeInputOpts.chart);   // (the band's too: both have a unit from no pixels to hundreds)
     const fields = mayField(bakeInputOpts, domain);
-    const wantBands = fields && !!fieldBandsOf({ ...bakeInputOpts, cones: null }, !uhp) && canRenderField();
+    // (the Rings' too in the half-plane, which rests with the other painter. The band rests with this one, from the atlas)
+    const rings = bakeInputOpts.chart === 'uhp', bandsIn = (o) => fieldBandsOf(o, !uhp, rings);
+    const wantBands = fields && !!bandsIn({ ...bakeInputOpts, cones: null }) && canRenderField();
     // (and the half-plane's thin lines: the atlas then goes without them)
     const wantLines = fields && uhp && !wantBands && !!fieldLinesOf(bakeInputOpts) && canRenderField();
     const key = buildDomainBakeKey(bakeInputOpts, domain, bakeSize, bakeZoom) + (wantBands ? (uhp ? '|bands' : '|field') : wantLines ? '|lines' : '');
@@ -479,7 +481,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     let bakeOpts = domain.kind === 'E' ? flatCell(bakeInputOpts, domain, bakeSize, entry.isSrgb) : discCell(bakeInputOpts, domain, bakeSize, entry.isSrgb, bakeZoom);
     if (domain.kind === 'E') entry.bakeScaleE = bakeOpts.scaleE * bakeOpts.dpr;
 
-    const bands = wantBands ? fieldBandsOf(bakeOpts, !uhp) : null;
+    const bands = wantBands ? bandsIn(bakeOpts) : null;
     if (bands && (entry.fields = bakeField(bakeOpts, bands))) {
       entry.bands = packBands(bands, entry.isSrgb);
       entry.atlasRpx = bakeOpts.Rpx;
@@ -615,7 +617,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       [u.uField, u.uField2, u.uField3, u.uField4].forEach((at, i) => gl.uniform1i(at, bands && entry.fields[i] ? 1 + i : 0));
     }
     if (bands) {
-      gl.uniform2fv(u.uBand, bands.law);
+      gl.uniform3fv(u.uBand, bands.law);
       gl.uniform3fv(u.uBandInk, bands.ink);
       gl.uniform1f(u.uBandLeast, bands.least);
       gl.uniform4fv(u.uBandLaw, p.bandLaw);
