@@ -204,7 +204,7 @@ export function createPathPop(deps) {
     return el;
   })();
   let ticks = [], lineTicks = [], raf = 0;
-  let pressed = false;        // (the last press was on the card, and the Tab key has not been used since: leftOn)
+  let pressed = false;        // (the last press opened the card or was on it, and the Tab key has not been used since: leftOn)
 
   const getPath = () => deps.getPath();
   const set = (next) => { deps.setPath({ ...deps.getPath(), ...next }); sync(); };
@@ -269,7 +269,7 @@ export function createPathPop(deps) {
   }
   function openPop() {
     if (frame.isOpen()) return;
-    pressed = false;
+    pressed = true;
     frame.show();
     pace.reset(); ways.reset(); dirs.reset();
     sync(); place();
@@ -290,7 +290,7 @@ export function createPathPop(deps) {
   }
   return {
     open: openPop, close, sync, isOpen: frame.isOpen,
-    /** The keyboard is at `el` since a press on the card, which leaves it on the key that was clicked, or in Safari on none; and not because the Tab key took it there. */
+    /** The keyboard is at `el` since the card opened, which puts it on the pace, or since a press on the card, which leaves it on the key that was clicked, or in Safari on none; and not because the Tab key took it there. */
     leftOn: (el) => frame.isOpen() && pressed && (!el || el === doc.body || pop.contains(el)),
     state: () => ({
       open: frame.isOpen(),

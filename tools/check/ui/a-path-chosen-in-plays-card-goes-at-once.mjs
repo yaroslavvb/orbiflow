@@ -96,6 +96,15 @@ section('his note of Wed 23 Dec 2026, 10:54: a path chosen in Play\'s card start
       await P.keyboard.press('Space');
       await waitFrames(P, 4);
       const space2 = await told(P);
+      // (the card just opened, which puts the keyboard on the pace by itself)
+      await fresh(P);
+      await P.evaluate(() => { window.orbiflow.path.close(); window.orbiflow.goOn(true); });
+      await hold(P, false);
+      await waitFrames(P, 4);
+      const held = await told(P);
+      await P.keyboard.press('Space');
+      await waitFrames(P, 4);
+      const space3 = await told(P);
       await fresh(P);
       await P.click('#path-ticks [data-rate="4"]');
       await P.keyboard.press('Tab');
@@ -112,9 +121,9 @@ section('his note of Wed 23 Dec 2026, 10:54: a path chosen in Play\'s card start
       await P.keyboard.press('ArrowRight');
       await waitFrames(P, 4);
       const arrow = await told(P);
-      ok(space === 'orbit.6 on away' && space2 === 'orbit.6 off away' && tabSpace === 'orbit.4 on up' && tabEnter === 'orbit.4 on up' && /^\d+ on up$/.test(arrow),
-        device.name + ': Space after a click on ∗6 is Play\'s key and does not press ∗6 again; on ∗4, reached with the Tab key, Space chooses it and so does Enter; an arrow key on the dial aims Play and starts it',
-        JSON.stringify({ space, space2, tabSpace, tabEnter, arrow }));
+      ok(space === 'orbit.6 on away' && space2 === 'orbit.6 off away' && held === 'none on up' && space3 === 'none off away' && tabSpace === 'orbit.4 on up' && tabEnter === 'orbit.4 on up' && /^\d+ on up$/.test(arrow),
+        device.name + ': Space after a click on ∗6 is Play\'s key and does not press ∗6 again, and so it is with the card just opened; on ∗4, reached with the Tab key, Space chooses it and so does Enter; an arrow key on the dial aims Play and starts it',
+        JSON.stringify({ space, space2, held, space3, tabSpace, tabEnter, arrow }));
     }
     await ctx.close();
   }

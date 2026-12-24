@@ -124,7 +124,7 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
   });
   /**
    * Play's key: it starts Play and stops it, and puts the card away. Where a path was chosen in the card, Play goes by it
-   * already, and the key puts the card away alone. Until Sat 19 Dec 2026 a path was chosen and then Play pressed, and on
+   * already, and the key puts the card away alone. Until Sun 20 Dec 2026 a path was chosen and then Play pressed, and on
    * his phone (his note of Wed 23 Dec 2026, 10:54) that second press, half a second after the choice, stopped what the
    * choice had begun. The next press, with the card away, stops Play.
    */

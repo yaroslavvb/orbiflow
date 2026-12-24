@@ -483,7 +483,7 @@ test('n-1219-125855 and n-1223-105453: a mouse\'s right press on a path centres 
   }
 });
 
-test('n-1223-105453: Space after a click on a path is Play\'s key, and is the path\'s own where the Tab key went to it', () => {
+test('n-1223-105453: Space after a click on a path is Play\'s key, as it is with the card just opened, and is the path\'s own where the Tab key went to it', () => {
   for (const focus of [true, false]) {
     const c = cardOverPlay(), where = focus ? 'Chrome, the keyboard on the chip' : 'Safari, the keyboard on none';
     try {
@@ -494,12 +494,16 @@ test('n-1223-105453: Space after a click on a path is Play\'s key, and is the pa
       c.dom.doc.activeElement = c.dom.doc.body;
       c.key(' ', 'Space');
       assert.equal(c.now(), 'orbit.6 off away', `${where}: the next Space stops Play`);
-      // (the Tab key takes the keyboard to a chip: Space and Enter are the browser's there, a click)
-      c.pathPop.open();
-      c.dom.doc.activeElement = c.chip('orbit.4');
-      c.key('Tab');
-      assert.ok(!c.key(' ', 'Space') && !c.key('Enter'), `${where}: a chip that the Tab key went to keeps both`);
-      assert.equal(c.now(), 'orbit.6 off up');
+      // (the Tab key takes the keyboard to a chip: Space and Enter are the browser's there, a click; with the card just
+      //  opened, and after a press on it)
+      for (const pressed of [false, true]) {
+        c.pathPop.open();
+        if (pressed) c.press(c.dom.rate, { focus });
+        c.key('Tab');
+        c.dom.doc.activeElement = c.chip('orbit.4');
+        assert.ok(!c.key(' ', 'Space') && !c.key('Enter'), `${where}: a chip that the Tab key went to keeps both`);
+        assert.equal(c.now(), 'orbit.6 off up');
+      }
       // (the card up, the hand on the picture: Space is as it is with the card away. It pauses, and starts nothing)
       c.press(c.dom.doc.body);
       c.key(' ', 'Space');
@@ -512,6 +516,13 @@ test('n-1223-105453: Space after a click on a path is Play\'s key, and is the pa
       c.press(c.dom.key); c.pathPop.open(); c.press(c.dom.rate, { focus });
       assert.ok(c.key(' ', 'Space'));
       assert.equal(c.now(), 'orbit.6 off away', `${where}: with nothing chosen in the card, Space stops Play and the card goes`);
+      // (the card just opened puts the keyboard on the pace by itself: Play's key too, and with Play off nothing starts)
+      c.press(c.dom.key); c.pathPop.open(); c.dom.doc.activeElement = c.dom.rate;
+      assert.ok(c.key(' ', 'Space'));
+      assert.equal(c.now(), 'orbit.6 off away', `${where}: Space stops Play right after the card has opened`);
+      c.pathPop.open(); c.dom.doc.activeElement = c.dom.rate;
+      assert.ok(c.key(' ', 'Space'));
+      assert.equal(c.now(), 'orbit.6 off up', `${where}: and starts nothing there`);
     } finally { c.end(); }
   }
 });

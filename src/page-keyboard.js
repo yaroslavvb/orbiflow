@@ -26,7 +26,7 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   const bookOpen = () => catalog.famous.isOpen();
   /** The figure has the keys, and not the pattern. */
   const onFigure = () => shown3() && (document.activeElement === $('c3') || (!both() && page.layout.mainTab === 'surface'));
-  /** The keyboard is where a press on Play's card left it (path-pop.js), and not where the Tab key took it. */
+  /** The keyboard is where Play's card, or a press on it, left it (path-pop.js), and not where the Tab key took it. */
   const leftOnCard = () => parts.paths.pathPop.leftOn(document.activeElement);
 
   window.addEventListener('keydown', (ev) => {
@@ -58,7 +58,7 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   }
   /** Space stops and goes on with what is in front: Play's card, the guest view that is open, the figure's own guest, the pattern. */
   function whatSpaceDoes() {
-    // (after a press on the card, while Play goes, it is Play's key: page-pops.js, press)
+    // (with the card up, while Play goes, it is Play's key: page-pops.js, press)
     if (leftOnCard() && parts.play.isOn()) return parts.paths.press;
     const guest = unfNow() || zipNow();
     if (guest) return () => guest.toggle();
