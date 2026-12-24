@@ -23,7 +23,7 @@ import { createDrawUi } from './draw-ui.js';
  * Lay a view of copies round the pane. While the view is on, the pane paints its copies under the marks, through its own
  * shutter when the picture moves (disc.js, underPaint); and whenever the pane has drawn, the view is told in that very
  * frame, after `between`: marks and copies are one picture. (underSharp: a view that has no shutter on a flat surface's whole
- * plane, so that the marks over it stand sharp there too. underRim: a view whose picture has a line round it on Lambert's disc.)
+ * plane, so that the marks over it stand sharp there too.)
  */
 function layRound(disc, view, between = () => {}) {
   const paneDraw = disc.draw, paneBlur = disc.blurInfo, panePath = disc.renderPath, under = (g) => view.paintInto(g);
@@ -33,7 +33,6 @@ function layRound(disc, view, between = () => {}) {
       o.underPaint = under;
       o.underMesh = view.paintMesh;
       o.underSharp = !!view.sharpOnBall;
-      o.underRim = !!view.lambertRim;
     }
     const r = paneDraw.call(disc, o);
     between(o);
@@ -46,7 +45,7 @@ function layRound(disc, view, between = () => {}) {
     const b = paneBlur.call(disc), taps = view.shuttered();
     if (!taps) return b;
     // (the moments stand over the exposure's whole length, so over one step there are that many fewer)
-    const marked = view.exposedMarks() || disc.marksOnly(), steps = view.shutterSteps() || 1;
+    const marked = view.exposedMarks(), steps = view.shutterSteps() || 1;
     return { ...b, blurActive: true, blurTaps: taps, effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: view.shutterPasses(), blurSteps: steps, marksInTex: marked, drewCones: marked };
   };
   disc.renderPath = () => (view.shuttered() ? '2d-blur' : panePath.call(disc));
@@ -183,9 +182,9 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // (the Clocks first, and Draw round them: while Draw is on they are off, and hand its `o` on as it is, and they give the
   // sphere its overlay for either)
   layRound(disc, clocksView, (o) => {
-    // The marks that stand on the sphere's canvas above the scrolls are exposed along with them. Where chain-gl has them, in an
-    // exposure of its own over the print (marksOnly), nothing on that canvas moves: the rim and the names stay as they are.
-    if (o?.kind === 'S' && o.underPaint && o.marks && !disc.marksOnly()) o.sphereOverlay = $('c2');
+    // The sphere's canvas above the scrolls contains only the transparent
+    // marks, names and rim. Expose them along with the scrolls.
+    if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = $('c2');
     clocksSync();
   });
   layRound(disc, drawView);

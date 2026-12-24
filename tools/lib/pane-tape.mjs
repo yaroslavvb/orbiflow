@@ -729,7 +729,6 @@ export async function recordRun({ root: rootGiven, run = null, script: given = n
     exposedMarks: () => !!(A().clocks && A().clocks.exposed),
     shutterSteps: () => (A().clocks && A().clocks.steps) || 0,
     shutterPasses: () => (A().clocks && A().clocks.passes) || 2,
-    lambertRim: true,
     setOn: (on, scrolls) => tape.ev(`clocks setOn ${on ? 1 : 0} ${scrolls ? 1 : 0}`),
     sync: (o) => tape.ev(`clocks sync ${o ? `under=${o.underPaint ? (LABELS.get(o.underPaint) || o.underPaint.name || 'fn') : '-'} mesh=${o.underMesh ? (LABELS.get(o.underMesh) || o.underMesh.name || 'fn') : '-'} overlay=${o.sphereOverlay ? (LABELS.get(o.sphereOverlay) || '?') : '-'}` : 'none'}`),
   };

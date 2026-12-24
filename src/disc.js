@@ -32,7 +32,7 @@ import { setUhpViewport, setUhpCollarForTiles } from './pattern.js';
 import { uhpCollarInfo } from './disc-uhp-collar.js';
 import { createDrew, blurInfoOf, lodStateOf } from './pane-report.js';
 import { createPainters } from './pane-painters.js';
-import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay, planSphereRim } from './plan-pane.js';
+import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay } from './plan-pane.js';
 import { flag } from './flags.js';
 import { setTexParams, sizeCanvas } from './gl-utils.js';
 import { nowMs, density } from './browser.js';
@@ -977,8 +977,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.pendingMarkStats = null;
     drew.markStats = { n: {}, big: {}, dots: 0 };
   }
-  /** What #c2 depends on where it has the sphere's rim and nothing else, or nothing at all (`rim`: planSphereRim). */
-  const sphereRimKey = (dark, rim) => (rim ? `${D.sphereChart}|${W}|${H}|${dpr}|${cx.toFixed(1)}|${Rpx.toFixed(2)}|${dark}` : `SGL|${W}|${H}|${dpr}`);
+  /** What the kept rim of the sphere's round charts depends on. */
+  const sphereRimKey = (dark) => `${D.sphereChart}|${W}|${H}|${dpr}|${cx.toFixed(1)}|${Rpx.toFixed(2)}|${dark}`;
   /**
    * chain-gl has drawn the sphere (the two rows below ask it, each in its own words): its marks shown and counted, from
    * the picture's scene, or from the canon's, which the view still has to turn (f.useViewOnRef).
@@ -998,9 +998,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** ... and #c2 over it (src/plan-pane.js planOverlay): its rim alone, kept from frame to frame, or the names, and the marks unless they are in chain-gl's picture (skipMarksDraw). */
   function layOverSphereGL(o, f, skipMarksDraw) {
     const { dark, ground, ink, edge, viewS, nS, refSc, marksRefSc, useViewOnRef, Gs } = f;
-    const hasNamesS = hasNames(o), needRim = planSphereRim(D.sphereChart, f.isFluid, o.underRim);
+    const hasNamesS = hasNames(o);
     if (planOverlay('sphere', { skipMarksDraw, hasNamesS }) === 'rim') {
-      const rimKey = sphereRimKey(dark, needRim);
+      const needRim = flatSphereDisc(D.sphereChart);
+      const rimKey = needRim ? sphereRimKey(dark) : `SGL|${W}|${H}|${dpr}`;
       if (c2RimKey !== rimKey) {
         resetBaseCtx();
         if (needRim) spherePainter.drawSphereDiscRim(baseCtx, cx, cy, Rpx, dark, D.sphereChart === 'projdisc');
@@ -1009,7 +1010,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       return;
     }
     openBase();
-    spherePainter.paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart: D.sphereChart, G: Gs, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw, hasNamesS, needRim, commaStats: drew.commaStats, markStats: drew.markStats });
+    spherePainter.paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart: D.sphereChart, G: Gs, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw, hasNamesS, commaStats: drew.commaStats, markStats: drew.markStats });
   }
 
   /**
@@ -1072,7 +1073,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // The globe (or projective/Lambert disc) turns under a fixed rim. When the print has its own canvas
     // and no marks or names are visible, the rim (or empty overlay) is cached across frames.
     const isDiscRimChart = isSphereDiscChart(D.sphereChart);
-    const rimKey = isDiscRimChart && isFluid && !o.fluidOverlaySkip && marksOff && !hasNames(o) ? sphereRimKey(dark, planSphereRim(D.sphereChart, isFluid, o.underRim)) : '';
+    const rimKey = isDiscRimChart && isFluid && !o.fluidOverlaySkip && marksOff && !hasNames(o) ? sphereRimKey(dark) : '';
     if (rimKey && c2RimKey === rimKey) { setSphereShown(f, scSMarks); return true; }
     openBase();
     if (D.sphereChart !== 'globe') {

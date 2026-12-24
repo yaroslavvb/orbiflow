@@ -376,8 +376,6 @@ test('the page is wired for the print: its entry in the list, its canvas under t
   assert.ok(html.includes('data-print="scrolls"') && html.indexOf('data-print="clocks"') > html.indexOf('data-print="scrolls"') && html.indexOf('data-print="clocks"') < html.indexOf('data-print="weave"') && html.indexOf('data-print="draw"') < html.indexOf('id="print-visc"'), 'grouped on the Scrolls line');
   assert.match(html, /<canvas id="clocks" class="clocks" aria-hidden="true" hidden><\/canvas>/);
   assert.match(css, /\.clocks \{ z-index: 1; pointer-events: none; \}/, 'under the marks (which are at 2), and it takes no touch');
-  // (at rest the marks are on #c2; while the picture moves chain-gl has them on the sphere, and it lay under this one until Thu 24 Dec 2026)
-  assert.match(css, /\.chain-gl, #c2 \{ z-index: 2; \}/, 'and under the moving marks too, on every chart');
   assert.ok(PRINTS.includes('clocks'), 'a print of the page');
   assert.ok(takesTc('clocks') && page.includes('tcSetLiveTest(() => takesTc(print.kind));'), 'an assignment is live for it');
   assert.ok(page.includes('if (d && d.tc && d.tc.base === base && d.tc.uid === uid) return { tc: d.tc };'), 'where the Jets\' fluid holds this assignment, the Clocks count the copies by it');

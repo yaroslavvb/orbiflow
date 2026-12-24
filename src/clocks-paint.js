@@ -6,6 +6,7 @@ import { clockInk } from './ink-palette.js';
 import { SIZES, FADES, FLAT_PX, sizeOf, sizePx } from './clocks-layout.js';
 import { band, canonPoints } from './clocks-outline.js';
 import { sized } from './print-canvas.js';
+import { drawSphereDiscRim } from './sphere-draw.js';
 
 const TAU = 2 * Math.PI;
 const css = (c, a = 1) => `rgba(${Math.round(255 * c[0])},${Math.round(255 * c[1])},${Math.round(255 * c[2])},${a})`;
@@ -359,7 +360,12 @@ export function createClocksPaint(canvas) {
       }
     }
     if (kept) g.drawImage(over, 0, 0, W, H); else strokeEdges(g, laid, dark);
-    if (clipDisc) g.restore();
+    if (clipDisc) {
+      g.restore();
+      if (onScreen) {
+        drawSphereDiscRim(g, pr.discClip.cx, pr.discClip.cy, pr.discClip.R, pr.dark, pr.chart === 'projdisc');
+      }
+    }
     if (onScreen) laid.frames++;
     return kept;
   };
