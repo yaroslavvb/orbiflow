@@ -33,13 +33,13 @@ function page({ parallel = true, refuses = '' } = {}) {
   const compiler = createShaderCompileManager({ schedule: (fn) => { timers.push(fn); return timers.length; }, clearSchedule: () => {}, now: () => 0 });
   const turn = () => {
     const [key, fn] = between.entries().next().value || [];
-    if (fn) { between.delete(key); if (fn() === true && !between.has(key)) between.set(key, fn); return true; }   // (as loop.js, later: true comes again)
+    if (fn) { between.delete(key); if (fn() === true && !between.has(key)) between.set(key, fn); return true; }   // (as loop.js, soon: true comes again)
     const t = timers.shift();
     if (t) t();
     return !!t;
   };
   return {
-    gl: card.gl, calls, compiler, with: { compiler, later: (key, fn) => { between.set(key, fn); } }, turn,
+    gl: card.gl, calls, compiler, with: { compiler, soon: (key, fn) => { between.set(key, fn); } }, turn,
     /** The card is through with all it was given. */
     linked() { card.done = true; },
     rest(most = 40) { while (most-- > 0 && turn()); return most; },

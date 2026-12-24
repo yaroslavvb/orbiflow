@@ -16,6 +16,8 @@ import { createPageState } from '../src/page-state.js';
 import { createPagePrint } from '../src/page-print.js';
 import { createPageDraw3 } from '../src/page-draw3.js';
 import { createTorusPrint } from '../src/torus-print.js';
+import { loop } from '../src/loop.js';
+import { requestFrame, cancelFrame } from '../src/ahead.js';
 
 const model = (sig) => makeModel(parseSignature(sig)), CELL = { inverse: [0.5, 0.11, -0.07, -0.5] };
 
@@ -106,13 +108,33 @@ test('the next letter drops what was being made for the last; and whoever needs 
   open('o66');
   print.syncTorus();                                                            // (another tab, a cut, Unfold: any of them)
   assert.equal(page.print.torusMode, 'paint');
-  await new Promise((done) => { setTimeout(done, 20); });
+  await new Promise((done) => { setTimeout(done, 80); });
   assert.deepEqual(did, ['paint on painted', 'paint on painted'], 'and it is not dressed again after');
   // in the Pattern nothing of it is made; and beside the pattern, with the scissors on, it is there at once
   page.layout.mainTab = 'pattern'; open('o77');
   assert.equal(page.print.torusMode, '');
   page.layout.mainTab = 'surface'; page.layout.decomposing = true; open('o88');
   assert.equal(page.print.torusMode, 'paint');
+});
+
+// What waits for time that the pictures leave (loop.js) has its turn, on a screen of 120 Hz, in a beat without a picture; and a phone on which one picture in
+// sixteen is late has none. The Jets never rest: under them the surface before would have stood for ever, had it no turn of its own (soon).
+test('pictures that leave no time over do not keep the new figure away', async () => {
+  const { page, did, open } = pageOf('o');
+  let t = 0, frame = 0;
+  loop.configure({
+    pacer: { div: () => 2 }, beforeFrame: () => ({ run: true, keepGoing: true }),
+    requestFrame: (cb) => { frame = setTimeout(() => cb(t += 25), 1); return 1; }, cancelFrame: () => clearTimeout(frame),
+  });
+  loop.request('the Jets');
+  try {
+    open('o56');
+    await made(page);
+    assert.deepEqual(did, ['paint on painted']);
+  } finally {
+    loop.close();
+    loop.configure({ pacer: null, beforeFrame: null, requestFrame, cancelFrame });
+  }
 });
 
 test('in Plain the figure stands bare, and no sheet is made of it', () => {

@@ -26,7 +26,7 @@ uniform int uSkin;                    // the rule (skin-print.js, SKIN); 0: none
 uniform float uSkinK;                 // the geometry: 1, 0, -1
 uniform mat3 uSkinFrom, uSkinGroup;   // from the vectors of a picture to the frame the way begins in; from there to the group's triangle
 uniform vec4 uSkinDisc;               // the first of the two again, on the hyperbolic plane, as a motion of the disc (a, b) ...
-uniform bool uSkinOver;               // ... that turns it over first
+uniform int uSkinOver;                // 1: ... that turns it over first; 2: it is no motion (a copy on its way over a mirror, as a card turns: gl3-printed.js), and the vectors tell the place
 uniform ivec4 uSkinAt;                // the pair of pants there, whether it is turned over, whether it is the back (+ 2: an odd count of mirrors), mirrors to fold by
 uniform vec2 uSkinPx;                 // pixels to a CSS pixel; how many times its most a line may be wide
 uniform vec4 uSkinRim;                // the disc's rim: from where to where the pieces go into the ground (cosh of the way from the middle), half the line, px, and how much of it there is
@@ -46,8 +46,8 @@ vec3 skinLift(vec2 p) {
 }
 /** A place of a flat picture, told in the frame its way begins in. (Near the disc's rim a vector is long, and its last digits are a pixel; the disc's own motion keeps them.) */
 vec3 skinAt(vec2 p) {
-  if (uSkinK <= 0.) return skinLift(p)*uSkinFrom;
-  if (uSkinOver) p.y = -p.y;
+  if (uSkinK <= 0. || uSkinOver > 1) return skinLift(p)*uSkinFrom;
+  if (uSkinOver > 0) p.y = -p.y;
   vec2 a = uSkinDisc.xy, b = uSkinDisc.zw, n = vec2(a.x*p.x - a.y*p.y, a.x*p.y + a.y*p.x) + b, d = vec2(b.x*p.x + b.y*p.y + a.x, b.x*p.y - b.y*p.x - a.y);
   return skinLift(vec2(dot(n, d), n.y*d.x - n.x*d.y)/dot(d, d));
 }
@@ -267,6 +267,7 @@ export function createSkinWear(gl) {
       gl.uniformMatrix3fv(u.uSkinGroup, false, start.R);
       gl.uniform4iv(u.uSkinAt, start.at);
       if (rule.kappa <= 0) return;
+      if (start.turning) { gl.uniform1i(u.uSkinOver, 2); return; }
       const [a, b, c, d, over] = start.disc ??= so21ToPSU(start.M);
       gl.uniform4f(u.uSkinDisc, a, b, c, d);
       gl.uniform1i(u.uSkinOver, over ? 1 : 0);

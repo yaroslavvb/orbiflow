@@ -422,6 +422,10 @@ export function createClocksView(deps) {
     const marksOverlay = o.marks && (o.chart === 'ring' ? hasRingOrd : (o.kind !== 'H' || o.orders?.some(isRingOrder)));
     if (!sphere && ((o.kind !== 'H' && o.chart !== 'plane' && o.chart !== 'ring') || o.over || marksOverlay || hasRungs || o.preview ||
         (o.kind !== 'H' && o.names?.some(Boolean)) || o.sel?.cones?.size || o.sel?.cuts?.size || o.mark?.size || (o.scene?.funnels?.length && !folded))) return;
+    // (a painter that is still being made tells the page when it is there: the pane draws anew then, and comes here again. It is
+    // begun by the first picture at rest, in no turn of its own: Play pressed as the page came to rest began with six pictures
+    // from the canvas, at 0.55 of their size on a laptop, the coarse start of his note of Mon 14 Dec 2026, 22:36)
+    if (!(sphere ? shutter.prepare(meshOf()) : (folded ? foldPainter : clockMesh)(chain.peekGL?.(), redrawn))) return;
     const source = sphere ? canvas : disc.canvas;
     const { width, height } = source;
     const mesh = !sphere || width * height >= 1_000_000;
@@ -432,8 +436,6 @@ export function createClocksView(deps) {
       if (!on || baked || !chain.isReady() || disc.moving() || disc.holding() ||
           width !== source.width || height !== source.height || canvas.checkVisibility?.() === false) return;
       try {
-        // (a painter that is still being made tells the page when it is there: the pane draws anew then, and comes here again)
-        if (!(sphere ? shutter.prepare(meshOf()) : (folded ? foldPainter : clockMesh)(chain.peekGL?.(), redrawn))) return;
         if (step === 2) {
           rehearsed = { set, scene };
           if (sphere) shutter.rehearse(width, height, rehearse, disc.sphereChart === 'globe', size.W, size.H); else chain.prepareMeshTarget(width, height, rehearse);

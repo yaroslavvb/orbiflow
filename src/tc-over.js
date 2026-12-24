@@ -875,18 +875,18 @@ export function createTcOverlay(deps) {
     deps.onChange?.();
     return false;
   }
-  // (in the frames that are pictures by the page's pacer, as the pattern under it. A generator that is not drawn after six of
-  //  them is drawn in the next: on a screen of 120 Hz a print that takes all of its time leaves no slack, loop.js)
+  // (in the frames that are pictures by the page's pacer, as the pattern under it. A generator that the slack has not drawn
+  //  within 50 ms takes its steps in the pictures: a print that takes all of its time on a screen of 120 Hz leaves none, loop.js)
   const tick = (now) => {
     raf = 0;
     if (!shown) return;
-    if (pictureDue(now)) { if (shown.drawn) draw(now); else if (++shown.waited > 6) while (first()); }
+    if (pictureDue(now)) { if (shown.drawn) draw(now); else if (now - t0 > 50) first(); }
     raf = requestAnimationFrame(tick);
   };
   function show(M, look = {}) {
     if (!M) { hide(); return; }
     if (shown && shown.M.length === M.length && shown.M.every((x, i) => x === M[i]) && shown.fillHome === look.fillHome && shown.fillImage === look.fillImage) return;
-    shown = { M: Array.from(M), shapes: null, fig: null, copies: null, grp: null, drawn: false, waited: 0, fillHome: look.fillHome, fillImage: look.fillImage };
+    shown = { M: Array.from(M), shapes: null, fig: null, copies: null, grp: null, drawn: false, fillHome: look.fillHome, fillImage: look.fillImage };
     drawnKey = '';
     t0 = nowMs();
     canvas.hidden = false;

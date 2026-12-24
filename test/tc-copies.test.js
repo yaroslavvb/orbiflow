@@ -243,14 +243,18 @@ test('a row the pointer has left before it was drawn is not drawn', () => {
   assert.deepEqual(got, over.state(), 'the second row\'s');
 });
 
-test('a row is drawn all the same where the page has no time between two pictures', () => {
-  // (a print that takes all of its time on a screen of 120 Hz: no slack is handed out until it stops, test/loop.test.js,
+test('a row is drawn all the same where the page has no time between two pictures', (t) => {
+  // (a print that takes all of its time on a screen of 120 Hz: hardly any slack is handed out while it moves, test/loop.test.js,
   //  "when every callback draws on a 120 Hz screen", his iPad's Clocks of Fri 11 Dec 2026)
+  let at = 0;
+  t.mock.method(performance, 'now', () => at);
   for (const s of surfaces(['*642', 'oo', '333'])) {
     const { over, calls, rest, picture } = overlayOf(s.m, s.base, paneOf(s.kind, { scale: scaleFor(s.grp) }));
-    over.show(s.gens[0].M);
-    for (let i = 0; i < 12; i++) picture();
-    assert.deepEqual([over.state().type, calls.clear, calls.told], [s.gens[0].what.type, 1, 1], `${s.sig}: drawn once, and the page told`);
+    at = 0; over.show(s.gens[0].M);
+    for (at of [0, 17, 33, 50]) picture();
+    assert.equal(calls.clear, 0, `${s.sig}: the slack has some pictures' time to do it`);
+    for (at of [67, 83, 100]) picture();
+    assert.deepEqual([over.state().type, calls.clear, calls.told], [s.gens[0].what.type, 1, 1], `${s.sig}: then it is drawn, once, and the page told`);
     // (the slack comes after all)
     while (rest()); picture();
     assert.deepEqual([calls.clear, calls.told], [1, 1], `${s.sig}: and not once more`);

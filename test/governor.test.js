@@ -1439,6 +1439,7 @@ const CARDS = Object.freeze({
   adreno650Firefox: { renderer: 'Adreno (TM) 650, or similar', isPhone: true, isTouch: true },
   maliG615Tablet: { renderer: 'ANGLE (ARM, Mali-G615, OpenGL ES 3.2)', isPhone: false, isTouch: true },
   arc140T: { renderer: 'ANGLE (Intel, Intel(R) Arc(TM) 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)', isPhone: false, isTouch: false },
+  arcFirefox: { renderer: 'ANGLE (Intel, Intel(R) Arc(TM) Graphics Direct3D11 vs_5_0 ps_5_0), or similar', isPhone: false, isTouch: false },
   geforceFirefox: { renderer: 'ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar', isPhone: false, isTouch: false },
   // (his own: the laptop in two browsers, an iPad, the two Pixels)
   m5Chrome: { renderer: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)', isPhone: false, isTouch: false },
@@ -1646,22 +1647,28 @@ test('what was late while a trial had to wait, or before the page was out of sig
   m.gov.dispose();
 });
 
-test('a strong desk has its lock back after a new print in the middle of a trial, and after two visits to level 2', () => {
+test('a strong desk has its lock back after a new print in the middle of a trial', () => {
   // (a clock held at 30 Hz: the trial would have shown that it is not the card)
-  let m = moving(CARDS.geforceFirefox, () => 5, { tells: false, by: 'clock', held: 0.5 });
+  const m = moving(CARDS.geforceFirefox, () => 5, { tells: false, by: 'clock', held: 0.5 });
   while (!m.moves.length) m.run(0.5);
   m.run(1); m.newPrint();
   assert.deepEqual([m.gov.tier, m.gov.mode, m.gov.snapshot().gpuClass], [0, 'locked', 'desktop_high'], JSON.stringify(m.moves));
   m.gov.dispose();
-  // a print too dear for it at every level, and then one that costs it little
-  let ms = [60, 30, 8, 5];
-  m = moving(CARDS.geforceFirefox, (level) => ms[level], { tells: false, by: 'clock' });
-  m.run(60);
-  assert.ok(m.moves.filter((x) => x[1] === 2).length >= 2, JSON.stringify(m.moves));
-  ms = [5, 4, 3, 2];
-  m.run(600);
-  assert.deepEqual([m.gov.tier, m.gov.mode], [0, 'locked'], JSON.stringify(m.moves));
-  m.gov.dispose();
+});
+
+test('a desk that was let go and is in time at level 2 alone stays there after two visits: its level does not go up and down under a print', () => {
+  // ("I don't want to have these sharp transitions between qualities while I'm looking at the picture", his note of Mon 7 Dec 2026)
+  for (const [who, card, tells] of [['an Arc in Firefox', CARDS.arcFirefox, false], ['an Arc 140T in Chrome', CARDS.arc140T, true]]) for (const table of [[60, 14, 10, 5], [60, 16, 11, 5], [60, 13, 9, 5]]) {
+    let ms = table;
+    const m = moving(card, (level) => ms[level], { tells, by: tells ? 'shown' : 'clock' });
+    m.run(600);
+    assert.ok(m.moves.length <= 4 && m.gov.tier === 2, `${who}, ${table}: ${m.moves.length} moves in ten minutes, ${JSON.stringify(m.moves.slice(0, 9))}`);
+    // the next print begins anew, and one that costs the card little gives it back its lock
+    ms = [2.2, 1, 1, 1];
+    m.newPrint(); m.run(120);
+    assert.deepEqual([m.gov.tier, m.gov.mode], [0, 'locked'], `${who}, ${table}: ${JSON.stringify(m.moves)}`);
+    m.gov.dispose();
+  }
 });
 
 test('a strong desk keeps its lock in Chrome where the painter in sight does not ask the card for its time', () => {
@@ -1691,6 +1698,14 @@ test('a new print or surface gives a card at level 3 the level above, and it sho
   assert.deepEqual(levelsOf(again), [3], JSON.stringify(again));
   assert.ok(again[0][0] - 20 < at3 - at2, JSON.stringify([first, again]));
   m.gov.dispose();
+  // (and as the page asks for it, print-apply.js: a window begun again and a second and a half of peace come with the new print)
+  for (const [card, tells] of [[CARDS.uhd600, true], [CARDS.hdFirefox, false]]) {
+    const late = moving(card, (level) => [110, 55, 55, 21][level], { tells, by: tells ? 'shown' : 'clock' });
+    late.run(120); late.newPrint();
+    assert.equal(late.gov.tier, 2);
+    assert.deepEqual(late.run(2.5).map(([at, level]) => [at, level]), [[122.5, 3]], JSON.stringify(late.moves));
+    late.gov.dispose();
+  }
   // (the last level of its class, that is: a card that its class locks at level 2 is locked there as before, and a tablet's ends at 1)
   for (const [device, tier, mode] of [[CARDS.maliG78, 2, 'locked'], [CARDS.maliG615Tablet, 1, 'auto']]) {
     const low = moving(device, (level) => [60, 26, 25, 11][level]);

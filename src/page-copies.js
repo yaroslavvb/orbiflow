@@ -133,20 +133,23 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   function lookAhead() {
     drawnAt = performance.now();
     const kind = disc.kind, chart = kind === 'S' ? disc.sphereChart : kind === 'E' ? disc.euclidChart : disc.chart;
-    if (!parts.layout.shown2() || (up.kind === kind && up.chart === chart && up.print === print.kind)) return;
-    up.kind = kind; up.chart = chart; up.print = print.kind;
-    due = kind === 'B' ? [] : [
-      () => disc.prepareGL(),
-      () => disc.prepareAhead(),
-      () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw'),
-      () => { if (kind !== 'S') primsFor(disc.getChainGL()?.peekGL()); },
-    ];
-    if (!aheadTimer) aheadTimer = setTimeout(prepareAhead, STILL_MS);
+    if (!parts.layout.shown2()) return;
+    if (up.kind !== kind || up.chart !== chart || up.print !== print.kind) {
+      up.kind = kind; up.chart = chart; up.print = print.kind;
+      due = kind === 'B' ? [] : [
+        () => disc.prepareGL(),
+        () => disc.prepareAhead(),
+        () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw'),
+        () => { if (kind !== 'S') primsFor(disc.getChainGL()?.peekGL()); },
+      ];
+    }
+    if (due.length && !aheadTimer) aheadTimer = setTimeout(prepareAhead, STILL_MS);
   }
   function prepareAhead() {
     aheadTimer = 0;
     if (!parts.layout.shown2()) { up.kind = ''; return; }
-    let wait = loop.isActive() || loop.isPaused() ? STILL_MS : drawnAt + STILL_MS - performance.now();      // (paused: the page sleeps)
+    if (loop.isPaused()) return;                                                // (the page sleeps, and nothing in it wakes by itself: its next picture asks again)
+    let wait = loop.isActive() ? STILL_MS : drawnAt + STILL_MS - performance.now();
     if (!(wait > 0)) {
       wait = 100;                                                               // (first what the picture that is up waits for itself)
       if (!shaderCompile.getState().active) due.shift()?.();

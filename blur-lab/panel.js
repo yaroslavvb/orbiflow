@@ -227,7 +227,7 @@ export function panel(lab) {
     if (!it) return 'Your own mix.';
     if (point && !point[2]) {
       if (openIn(shutter()) === 'follow') return 'Here even 2 frames leave ghosts for an eye that rests.';
-      return (shutter().crisp ? 'With crisp, even' : 'Even') + ' 2 frames leave ghosts at this speed.' + (model.isFlat() || shutter().follow ? '' : ' “Sharp where I look” has fewer while you track.');
+      return (shutter().crisp ? 'With crisp, even' : 'Even') + ' 2 frames leave ghosts here.' + (model.isFlat() || shutter().follow ? '' : ' “Sharp where I look” has fewer while you track.');
     }
     if (it.id === 'today') return it.says + (model.rateFor(state.side) > 60 ? ' The other rows are for 120 fps.' : '');
     return openIn(shutter()) && state.mine.length ? 'It goes by the numbers you found.' : it.says;

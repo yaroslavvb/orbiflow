@@ -26,6 +26,9 @@ const walks = {
     should('rows without a number', rows.filter((row) => !full(row)).map((row) => row.textContent), []);
     should('stars', document.querySelectorAll('aside .list i').length, 2);
     should('what they mean', text('aside .legend'), '★ sharpest,up to 8 ghostsForget');
+    lab.change({ mine: [[480, 2], [3840, 9]] }); // prettier-ignore
+    const [key, panel] = [hand.find('Forget'), document.querySelector('aside')].map((it) => it.getBoundingClientRect());
+    should('Forget is in the panel', key.right <= panel.right - 14, true);
   },
   async 'the keys at 120 Hz'() {
     const { run, should, key, state = lab.state } = hand;
@@ -234,6 +237,12 @@ const walks = {
           }
       }
     }
+    // One that is only for slides is still there on a wheel.
+    press('Slide');
+    [...panel.querySelectorAll('[aria-label=Method] button')].find((row) => row.textContent.startsWith('Just enough, crisp')).click();
+    press('Spin');
+    await run(1);
+    read();
     should('too long for its two lines', [...long], []);
     // The pointer is still on what it has pressed.
     lab.change({ kind: 'spin', speed: 900, mine: [], b: { ...state.b, rate: 60, blur: 1 } });
@@ -292,6 +301,67 @@ const walks = {
     await run(1);
     should('it moves the mark', state.speed < speed, true);
     should('and the address knows', new URLSearchParams(location.hash.slice(1)).get('v'), String(state.speed));
+  },
+  async 'a row at the foot of the panel'() {
+    const { run, should, press } = hand;
+    await run(1);
+    press('Settings');
+    const panel = document.querySelector('aside');
+    const y = panel.getBoundingClientRect().bottom - 8;
+    for (const by of [0, 40, 80]) {
+      panel.scrollTop = by;
+      await run(0.2);
+      const row = document.elementFromPoint(150, y).closest('button');
+      await touch('touchStart', 150, y);
+      await run(0.07);
+      await touch('touchEnd');
+      await run(0.2);
+      should(`a tap on ${row.textContent}`, [row.closest('[aria-label=Method]') !== null, row.ariaChecked], [true, 'true']);
+    }
+  },
+  async 'a tap on a phone that hurries'() {
+    const { run, should, find, screen, state = lab.state } = hand;
+    await run(2);
+    const { left, top, width, height } = find('Pause (Space)').getBoundingClientRect();
+    await touch('touchStart', left + width / 2, top + height / 2);
+    screen(120);
+    await run(0.1);
+    await touch('touchEnd');
+    screen(60);
+    await run(4);
+    should('it stops', state.playing, false);
+    should('and the address knows', new URLSearchParams(location.hash.slice(1)).get('play'), '0');
+  },
+  async 'a wheel after the finder'() {
+    const { run, should, near, key, press, look, apart, state = lab.state } = hand;
+    lab.change({ lines: true, view: 'b', kind: 'spin', dot: 'stays', playing: false });
+    await run(1);
+    const before = look();
+    press('Find my numbers');
+    await run(0.5);
+    key('Escape');
+    await run(1);
+    should('it is the same wheel', [state.kind, state.playing], ['spin', false]);
+    near('about the same hub', apart(before, look()), 0, 3);
+  },
+  async 'a wheel beside the panel'() {
+    const { run, should, press } = hand;
+    press('Spin');
+    await run(1);
+    const turn = () => lab.state.speed / lab.live.look().rim;
+    const before = turn();
+    press('Settings');
+    await run(1);
+    should('it turns as fast', turn(), before);
+  },
+  async 'a frame without a size at first'() {
+    const { run, should, drawn } = hand;
+    should('no word about it', document.querySelector('body > output').textContent, '');
+    document.adoptedStyleSheets = [];
+    await new Promise((go) => new ResizeObserver(go).observe(document.querySelector('canvas')));
+    await run(1);
+    should('then it has a picture', drawn(), true);
+    should('and its numbers', document.querySelector('aside [aria-label=Method] button').children[1].textContent !== '', true);
   },
   async 'a copied link'() {
     const { run, should, press, text } = hand;
@@ -694,6 +764,15 @@ const walks = {
       await hand.refresh();
     }
     should('Play and Eye view go the way of the last one', state.angle, 270);
+    lab.change({ kind: 'slide', angle: 0 });
+    lab.change({ kind: 'hand' });
+    for (let i = 0; i < 30; i++) {
+      scroll(0, -20, 4);
+      await hand.refresh();
+    }
+    lab.change({ kind: 'slide' });
+    await run(1);
+    should('but a slide goes its own', state.angle, 0);
   },
   async 'another screen'() {
     const { run, refresh, should, near, screen, text, state = lab.state } = hand;
@@ -722,6 +801,9 @@ const walks = {
     const [[slow, more], [fast, less]] = await Promise.all(seen);
     near('the picture has what 60 fps needs', apart(slow, fast), 0, 3);
     should('and the numbers are for 120', less < more - 0.1, true);
+    should('one alone needs no rate', hand.text('.tag.b'), 'BJust enough');
+    lab.change({ eye: true });
+    should('Eye view is named by what it shows', hand.text('.tag.b'), 'B120 fps · Just enough');
   },
   async 'a phone that hurries under a finger'() {
     const { run, refresh, should, screen, drawn, pointer, text, state = lab.state } = hand;
@@ -939,6 +1021,10 @@ const setups = {
   'a phone that hurries under a finger': { ...phone, cost: 10 },
   'a key under a finger': phone,
   'a finger on the map': phone,
+  'a row at the foot of the panel': phone,
+  'a tap on a phone that hurries': phone,
+  'a wheel beside the panel': { ...pad, size: [894, 1376] },
+  'a frame without a size at first': { hidden: true, hash: '#b=bleast' },
   'the names on a phone': phone,
   'the names on an iPad': { ...pad, size: [894, 1376] },
   'the names on a laptop': { size: [1440, 789] },
@@ -969,9 +1055,16 @@ const { chromium } = await loadPlaywright();
 const args = process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : [];
 const browser = await chromium.launch({ headless: true, executablePath: resolveChromeBin(), args });
 /** A page at an address, and what it says and asks for that it should not. */
-async function open(hash, { size = [1100, 700], hz = 120, cost = 2, safari, ...how } = {}) {
+async function open(hash, { size = [1100, 700], hz = 120, cost = 2, safari, hidden, ...how } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...how });
   await context.addInitScript(stand, { hz, cost, safari });
+  if (hidden) {
+    await context.addInitScript(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('html { display: none }');
+      document.adoptedStyleSheets = [sheet];
+    });
+  }
   const page = await context.newPage();
   await page.exposeFunction('mouse', (what, ...at) => page.mouse[what](...at));
   const browserItself = await context.newCDPSession(page);
@@ -991,7 +1084,8 @@ function tell(name, wrong) {
 }
 const fault = (e) => [e.message.split('\n')[0]];
 async function walk(name) {
-  const { page, said, close } = await open('', setups[name]);
+  const { hash = '', ...setup } = setups[name] ?? {};
+  const { page, said, close } = await open(hash, setup);
   const wrong = [];
   for (const [i, part] of [walks[name]].flat().entries()) {
     if (i) await page.reload();

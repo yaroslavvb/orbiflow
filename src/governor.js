@@ -224,9 +224,11 @@ export function createGovernor(opts = {}) {
 
   // ---- a look at the meter
 
+  // (what was late before does not count as much as what is late now; the half that a card which needed level 3 is given for a new print
+  // stays: resetForSwitch, which the page calls just before this)
   function resetWindow(t) {
     win.reset({ resetPct: true, unsync: true });
-    behind = 0;
+    behind = Math.min(behind, 0.5);
     graceUntil = Math.max(graceUntil, timeOf(t) + C.GRACE_MS);
   }
 
@@ -328,8 +330,7 @@ export function createGovernor(opts = {}) {
     win.calmFrames = calm ? win.calmFrames + look.dFrames : 0;
     if (!calm || win.calmFrames < C.STEP_UP_CALM_FRAMES) return false;
     if (isPast) return ts >= lateUntil && stepBack('calm-recovery', ts);
-    // (a desk that was let go is not latched: it goes up as it went down, to the first level of an integrated card, and then has its lock back)
-    if ((latched && !device.small) || ts < cooldownUntil || pruneAutoTransitions(ts) >= 2) return false;
+    if (latched || ts < cooldownUntil || pruneAutoTransitions(ts) >= 2) return false;
     suppressLearnedUntil = Math.max(suppressLearnedUntil, ts + 8000);
     if (tier - 1 <= floorTier) hardWorkloads.delete(curWorkloadKey);
     return moveTo(tier - 1, 'calm-recovery', ts);

@@ -36,16 +36,17 @@ export function pastClass({ isPhone, gpuClass }, renderer) {
  * picture (cardMs, 0 where the browser does not tell it: Firefox, WebKit). A twelfth of the pictures may be lost: that is any
  * browser's, on any card. A card that tells its time is behind only while it is long: 10 ms and more, for with a picture every
  * 16.7 ms the browser needs its share of the card too (a UHD 600 lost a quarter of its pictures at 14.9 ms, and a few in a hundred
- * under 8.6), and on a locked desk the whole 16.7; and where fewer pictures come, near half the time that each of them stands: a card
- * that takes 12 ms while a battery saver holds the clock at 30 Hz is idle for most of it. One that does not tell its time may be held
- * up by anything (a print that lost one picture in twenty over a minute lost a quarter for three seconds of it), so it has to lose
- * more: .15 of them, and on a locked desk a quarter. Where the browser could tell and the painter in sight does not ask (`canTell`:
- * the Clocks, the Ripples, a figure alone, in Chrome), the lock holds.
+ * under 8.6), and on a locked desk the whole 16.7; and where fewer pictures come, only while it is at work for more than half of the
+ * look: one that takes 12 ms while a battery saver holds the clock at 30 Hz, or while something else in the machine takes a quarter of
+ * the pictures, is idle for most of it (a card that needs 60 ms and more is behind whatever the pictures are). One that does not tell
+ * its time may be held up by anything (a print that lost one picture in twenty over a minute lost a quarter for three seconds of it),
+ * so it has to lose more: .15 of them, and on a locked desk a quarter. Where the browser could tell and the painter in sight does not
+ * ask (`canTell`: the Clocks, the Ripples, a figure alone, in Chrome), the lock holds.
  */
 export function arrears({ gpuClass }, { dFrames, dLost, cardMs, canTell = false }) {
   const locked = gpuClass === 'desktop_high', told = cardMs > 0;
-  const spare = told ? 0.08 : locked ? 0.25 : 0.15, standMs = LOOK_MS / Math.max(1, dFrames);
-  if (told ? cardMs < Math.max(locked ? 16.7 : 10, 0.45 * standMs) : locked && canTell) return -spare;
+  const spare = told ? 0.08 : locked ? 0.25 : 0.15, halfTheLook = 0.54 * LOOK_MS / Math.max(1, dFrames);
+  if (told ? cardMs < Math.max(locked ? 16.7 : 10, Math.min(60, halfTheLook)) : locked && canTell) return -spare;
   return Math.min(0.5, dLost / Math.max(1, dFrames + dLost)) - spare;
 }
 

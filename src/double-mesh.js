@@ -31,8 +31,11 @@ export function closedSeams(pos) {
   return seams;
 }
 
-/** The normals of a closed sheet, its two sides of a cut lit as one. */
-export function computeSeamNormals({ pos, tri, norm }, seams) {
+/**
+ * The normals of a closed sheet, its two sides of a cut lit as one. (signs: for each seam, which of its points have their normal the other way about: over the
+ * rim of a cross-cap a sheet comes back turned over. Without them the two there would undo one another, and the seam be lit at random)
+ */
+export function computeSeamNormals({ pos, tri, norm }, seams, signs = null) {
   norm.fill(0);
   for (let j = 0; j < tri.length; j += 3) {
     const a = 3 * tri[j], b = 3 * tri[j + 1], c = 3 * tri[j + 2];
@@ -46,20 +49,22 @@ export function computeSeamNormals({ pos, tri, norm }, seams) {
   }
   // As a cut closes, blend the area-weighted normals across the last
   // one percent of the radius. Keep all the UVs on their own sheet.
-  for (const group of seams) {
-    const first = group[0];
+  for (let k = 0; k < seams.length; k++) {
+    const group = seams[k], first = group[0], sign = signs && signs[k];
     let x = 0, y = 0, z = 0, gap = 0;
-    for (const i of group) {
-      x += norm[i]; y += norm[i + 1]; z += norm[i + 2];
+    for (let j = 0; j < group.length; j++) {
+      const i = group[j], s = sign ? sign[j] : 1;
+      x += s * norm[i]; y += s * norm[i + 1]; z += s * norm[i + 2];
       const dx = pos[i] - pos[first], dy = pos[i + 1] - pos[first + 1], dz = pos[i + 2] - pos[first + 2];
       gap = Math.max(gap, dx * dx + dy * dy + dz * dz);
     }
     if (gap >= 1e-4) continue;
     const share = smooth(1 - gap / 1e-4);
-    for (const i of group) {
-      norm[i] += share * (x - norm[i]);
-      norm[i + 1] += share * (y - norm[i + 1]);
-      norm[i + 2] += share * (z - norm[i + 2]);
+    for (let j = 0; j < group.length; j++) {
+      const i = group[j], s = sign ? sign[j] : 1;
+      norm[i] += share * (s * x - norm[i]);
+      norm[i + 1] += share * (s * y - norm[i + 1]);
+      norm[i + 2] += share * (s * z - norm[i + 2]);
     }
   }
   for (let j = 0; j < norm.length; j += 3) {
@@ -74,10 +79,11 @@ export function computeSeamNormals({ pos, tri, norm }, seams) {
  * Shared reusable folded 3D surface mesh: at(1) is closed, at(0) lies flat on its disc texture. fillAt(t) gives every point
  * of the sheet where it is at t, getFrame(t) the ball it is seen in; seams: the sets of points that are one when it is shut;
  * size: how much larger than in the disc the flat sheet lies (1: just so). shut: an object that holds the closed sheet, { pos, norm },
- * for all the meshes that differ in their uv alone; the first of them that closes fills it.
+ * for all the meshes that differ in their uv alone; the first of them that closes fills it. leaves: what the sheet is made of, for the way it opens (open-shape.js):
+ * { places: every point's place in the pattern as a vector, piece: the piece it is on, 0 the whole back leaf, cellAt: its place there, the front laid on the back }.
  */
-export function createFoldedSurfaceMesh({ pos, uv, tri, seams, fillAt, getFrame, size = 1, shut = null }) {
-  const mesh = { pos, norm: new Float32Array(pos.length), uv, tri: indicesOf(tri, pos.length / 3), body: shut };
+export function createFoldedSurfaceMesh({ pos, uv, tri, seams, fillAt, getFrame, size = 1, shut = null, leaves = {} }) {
+  const mesh = Object.defineProperties({ pos, norm: new Float32Array(pos.length), uv, tri: indicesOf(tri, pos.length / 3), body: shut }, Object.getOwnPropertyDescriptors(leaves));
   let last = -1;
   function at(t) {
     t = clamp01(t);
@@ -149,7 +155,12 @@ export function* foldOf(family) {
 /** Reusable handle-fold mesh of a family (oo, ooo), in the domain's own pattern. */
 export function createHandleFoldMesh(family, domain) {
   const { sheet, ...fold } = whole(foldOf(family));
-  return createFoldedSurfaceMesh({ ...fold, pos: new Float32Array(3 * sheet.n), uv: domain.uv(sheet), tri: sheet.tri });
+  let places = null;
+  return createFoldedSurfaceMesh({
+    ...fold, pos: new Float32Array(3 * sheet.n), uv: domain.uv(sheet), tri: sheet.tri,
+    // (told when they are asked for: a slider makes a mesh in every frame)
+    leaves: { get places() { return places ??= domain.places(sheet); }, piece: sheet.piece, cellAt: sheet.V },
+  });
 }
 
 const tiles = new Map();

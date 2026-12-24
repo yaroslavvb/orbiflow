@@ -268,6 +268,43 @@ test('a pending GPU poll gets one slice per turn even when the clock stands stil
   }
 });
 
+// Found while the telemetry's fixes were joined (24 Dec 2026): a painter's programs waited for a turn that a screen of 120 Hz never gave them
+// while the pictures were late, and they were late for want of these programs.
+test('what has to come has a turn of its own where the pictures leave no time over, and is done once', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const BEAT = 1000 / 120, h = makeHarness(0), did = [];
+  const pacer = attachFastStepUpPacer(createMotionPacer({ rate: '60hz', now: h.now }), { maxClockHz: 120 });
+  const lp = createFrameLoop({ ...h.opts, pacer, beforeFrame: (at) => { const s = pacer.step(at); return { run: s.draw, pace: s, keepGoing: true }; } });
+  let at = 0;
+  const beats = (n, gaps) => { for (let i = 0; i < n; i++) { const ms = gaps[i % gaps.length] * BEAT; at += ms; h.advance(ms); t.mock.timers.tick(ms); h.stepFrame(at); h.flushFrameEnd(); } };
+  const steps = (name, n) => () => { did.push(name + n); return --n > 0; };
+  try {
+    lp.request('play');
+    beats(120, [1]);                                                    // (light pictures, on the screen's own 120 Hz)
+    assert.equal(pacer.div(), 2);
+    lp.soon('light', steps('a', 3));
+    beats(9, [1]);
+    assert.deepEqual(did, ['a3', 'a2', 'a1'], 'the beats without a picture are its turns, as they are of later()');
+    const LATE = [...new Array(15).fill(2), 3];                         // (every callback a picture, one in sixteen a beat late)
+    did.length = 0; beats(32, LATE);
+    lp.later('waits', () => { did.push('waited'); });
+    lp.soon('comes', steps('b', 3));
+    beats(5, LATE); assert.deepEqual(did, ['b3'], 'after 50 ms its first step, without a beat to spare');
+    beats(64, LATE); assert.deepEqual(did, ['b3', 'b2', 'b1'], 'the others in their turns; and what can wait still does');
+    beats(90, [1]); assert.deepEqual(did, ['b3', 'b2', 'b1', 'waited'], 'which comes when there is time again; and nothing is done twice');
+    beats(32, LATE);
+    // (one that is asked for again starts anew, one that is taken back never comes, and nothing comes from a loop that is closed)
+    lp.soon('again', () => { did.push('old'); }); beats(2, LATE); lp.soon('again', () => { did.push('new'); }); lp.soon('gone', () => { did.push('gone'); }); lp.cancelLater('gone');
+    did.length = 0; beats(16, LATE); assert.deepEqual(did, ['new']);
+    lp.soon('from within', () => { lp.soon('from within', () => { did.push('second'); }); });
+    beats(16, LATE); assert.deepEqual(did, ['new', 'second'], 'a step that asks for another under its own name');
+    lp.soon('closed', () => { did.push('closed'); }); lp.close();
+    t.mock.timers.tick(1000); assert.equal(did.includes('closed'), false);
+  } finally {
+    lp.close();
+  }
+});
+
 test('loop.js later() supports continuation slices returning true', async () => {
   const h = makeHarness(0);
   const lp = createFrameLoop({ ...h.opts, perf: createPerf({ now: h.now }) });
