@@ -49,6 +49,8 @@ test('and so are the figures of the other kinds that the made sheets lie on', ()
   for (const name of ['oo', '2345', 'o*', 'o*22', '22*33', '***', 'oof', 'o54f', 'iii', '23i', 'o*i', '333*i']) check(moved(model(name)), name);
   // (corners at infinity far out in the pattern, where digits are lost, and triangles are very flat)
   for (const name of ['24*23ii', '466*33ii', '466*4ii', '*2*3i5i']) check(moved(model(name)), name);
+  // (and corners at infinity whose end falls together with a row of the sheet: it had points there a hair apart, which stand in one place, and the triangles between them lay any way round)
+  for (const name of ['i*23i', '26*23i', 'oo*23ii']) check(model(name), name);
   check(model('39*239ii*'), '39*239ii*', figureOf('39*239ii*'));
 });
 

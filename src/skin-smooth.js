@@ -21,6 +21,7 @@
 //   lightOf(pos, tri, together, up, rest)  -> in steps too, the way out at every point, for the light
 
 import { apply, footOn, form, onSheet } from './vendor/folding/hyperbolic/h2.js';
+import { windOf } from './hyp.js';
 import { createRest } from './in-steps.js';
 
 /** The middle of an edge may be so far off the figure, and what it shows so far beside its place there: shares of the figure's size. It is a pixel of his tablet's, where a ball has 460 from its middle to its rim. */
@@ -120,19 +121,14 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
   const sideOf = [], edgeOf = new Array(T.length);
   yield* rest();
   for (let h = 0; h < T.length; h++) if (twin[h] < h) { edgeOf[h] = sideOf.length; if (twin[h] >= 0) edgeOf[twin[h]] = sideOf.length; sideOf.push(h); }
-  /** Six times the volume under the places of three points, at the shape Q: which way round they run there. */
-  const round = (Q, a, b, c) => {
-    const x = Q[3 * a], y = Q[3 * a + 1], z = Q[3 * a + 2], x1 = Q[3 * b] - x, y1 = Q[3 * b + 1] - y, z1 = Q[3 * b + 2] - z, x2 = Q[3 * c] - x, y2 = Q[3 * c + 1] - y, z2 = Q[3 * c + 2] - z;
-    return x * (y1 * z2 - z1 * y2) + y * (z1 * x2 - x1 * z2) + z * (x1 * y2 - y1 * x2);
-  };
   let sum = 0;
   yield* rest();
-  for (let t = 0; t < T.length; t += 3) sum += Math.sign(round(seen[0], T[t], T[t + 1], T[t + 2]));
+  for (let t = 0; t < T.length; t += 3) sum += Math.sign(windOf(seen[0], T[t], T[t + 1], T[t + 2]));
   const sense = Math.sign(sum) || 1, hands = [0, 0];
   // (and on the cell: there the two leaves run round opposite ways)
-  for (let t = 0; t < T.length; t += 3) hands[Math.max(piece[T[t]], piece[T[t + 1]], piece[T[t + 2]])] += Math.sign(round(U, T[t], T[t + 1], T[t + 2]));
+  for (let t = 0; t < T.length; t += 3) hands[Math.max(piece[T[t]], piece[T[t + 1]], piece[T[t + 2]])] += Math.sign(windOf(U, T[t], T[t + 1], T[t + 2]));
   /** Does the triangle a b c run the right way round on the cell, and is it any wider than a line there? */
-  const onCell = (a, b, c) => { const A = 3 * a, B = 3 * b, C = 3 * c, k = Math.sign(hands[Math.max(piece[a], piece[b], piece[c])]), wide = Math.max(...[[A, B], [B, C], [C, A]].map(([p, q]) => (U[p] / U[p + 2] - U[q] / U[q + 2]) ** 2 + (U[p + 1] / U[p + 2] - U[q + 1] / U[q + 2]) ** 2)); return k * round(U, a, b, c) > 1e-7 * wide * U[A + 2] * U[B + 2] * U[C + 2]; };
+  const onCell = (a, b, c) => { const A = 3 * a, B = 3 * b, C = 3 * c, k = Math.sign(hands[Math.max(piece[a], piece[b], piece[c])]), wide = Math.max(...[[A, B], [B, C], [C, A]].map(([p, q]) => (U[p] / U[p + 2] - U[q] / U[q + 2]) ** 2 + (U[p + 1] / U[p + 2] - U[q + 1] / U[q + 2]) ** 2)); return k * windOf(U, a, b, c) > 1e-7 * wide * U[A + 2] * U[B + 2] * U[C + 2]; };
   /** The middle of the edge from a to b on the cell, and the leaf it is on. (The hinge's points are listed as the cell's: an edge from one of them to its mirror image is on that. On the rim it is put on its side to the last digit, by which `stand` knows it.) */
   const middle = (a, b, rim, t = 0.5) => {
     let u = onSheet([0, 1, 2].map((k) => (1 - t) * U[3 * a + k] + t * U[3 * b + k]));
@@ -181,7 +177,7 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
    * Is the edge e to be halved? The middle of it, as { at (as `middle` has it), p: where that stands }, and of the one that it is sewn to, `more`; or null. Two things are asked of the figure's place p of the middle: how far the
    * edge runs beside it, off the figure (`off`); and how far beside it on the figure either triangle shows the place of the pattern that belongs there (`wide`).
    */
-  const asked = (e) => {
+  const four = new Float64Array(12), asked = (e) => {
     const h = sideOf[e], g = twin[h], a = T[h], b = T[next(h)], long = apart(a, b);
     const back = g >= 0 && long > 0.002 * size && facesAway(h, g, long);
     if (!(back || long > SHORT * size) || atTip(h)) return null;
@@ -196,14 +192,16 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
     });
     const l = Math.hypot(...N) || 1, off = Math.abs([0, 1, 2].reduce((sum, k) => sum + (p[k] - (pos[3 * a + k] + pos[3 * b + k]) / 2) * N[k], 0)) / l, d = depthOf(a, b, at);
     // (the place that belongs there, and where a triangle on the edge has it drawn: straight between its corners)
-    const P = seen[0], S = [0, 0, 0], det = (r, s, t) => r[0] * (s[1] * t[2] - s[2] * t[1]) - r[1] * (s[0] * t[2] - s[2] * t[0]) + r[2] * (s[0] * t[1] - s[1] * t[0]);
+    const P = seen[0], S = [0, 0, 0];
     let wide = 0;
     for (const x of [h, g, m]) {
       if (x < 0) continue;
       if (x === h) places[0](at.u, at.leaf, S, d); else if (x === m) places[0](more.u, more.leaf, S, depthOf(T[m], T[next(m)], more));
-      const [A, B, C] = [T[x], T[next(x)], T[last(x)]].map((y) => 3 * y), X = [P[A], P[A + 1], P[A + 2]], b1 = [P[B] - X[0], P[B + 1] - X[1], P[B + 2] - X[2]], c1 = [P[C] - X[0], P[C + 1] - X[1], P[C + 2] - X[2]], s1 = [S[0] - X[0], S[1] - X[1], S[2] - X[2]], D = det(X, b1, c1);
+      const [A, B, C] = [T[x], T[next(x)], T[last(x)]].map((y) => 3 * y);
+      for (let k = 0; k < 3; k++) { four[k] = P[A + k]; four[3 + k] = P[B + k]; four[6 + k] = P[C + k]; four[9 + k] = S[k]; }
+      const D = windOf(four, 0, 1, 2);
       if (!(Math.abs(D) > 1e-300)) continue;
-      const f = det(X, s1, c1) / D, r = det(X, b1, s1) / D, w = [0, 1, 2].map((k) => pos[A + k] + f * (pos[B + k] - pos[A + k]) + r * (pos[C + k] - pos[A + k]) - p[k]), up = (w[0] * N[0] + w[1] * N[1] + w[2] * N[2]) / l;
+      const f = windOf(four, 0, 3, 2) / D, r = windOf(four, 0, 1, 3) / D, w = [0, 1, 2].map((k) => pos[A + k] + f * (pos[B + k] - pos[A + k]) + r * (pos[C + k] - pos[A + k]) - p[k]), up = (w[0] * N[0] + w[1] * N[1] + w[2] * N[2]) / l;
       wide = Math.max(wide, Math.sqrt(Math.max(0, w[0] * w[0] + w[1] * w[1] + w[2] * w[2] - up * up)));
     }
     // (an edge that no other triangle is on is the figure's own outline: there it counts how far the figure is beside the edge, whichever way)
@@ -225,7 +223,7 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
   };
   const drop = () => { n--; U.length = pos.length = 3 * n; tile.length = 2 * n; piece.length = one.length = n; if (spikes.length) spike.length = high.length = n; if (fade) fade.length = n; if (deep) deep.length = n; for (const Q of seen) Q.length = 3 * n; };
   /** Would the triangle on the side h, with its new corner v, be two that run the right way round wherever it does, at every shape? */
-  const holds = (h, v) => { const a = T[h], b = T[next(h)], c = T[last(h)]; return seen.every((Q) => { const was = sense * round(Q, a, b, c), least = 0.02 * was; return !(was > 0) || (sense * round(Q, a, v, c) > least && sense * round(Q, v, b, c) > least); }) && onCell(a, v, c) && onCell(v, b, c); };
+  const holds = (h, v) => { const a = T[h], b = T[next(h)], c = T[last(h)]; return seen.every((Q) => { const was = sense * windOf(Q, a, b, c), least = 0.02 * was; return !(was > 0) || (sense * windOf(Q, a, v, c) > least && sense * windOf(Q, v, b, c) > least); }) && onCell(a, v, c) && onCell(v, b, c); };
   const pair = (h, g) => { twin[h] = g; if (g >= 0) twin[g] = h; }, own = (h, e) => { edgeOf[h] = e; sideOf[e] = h; };
   /** The triangle on the side h in two, by the point v on it: h is what runs to v, and → the side that runs on from it. The edge from v to the corner across is new. */
   const touched = new Set(), part = (h, v, fresh) => {
@@ -274,7 +272,7 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
     const v = T[h], ring = [h];
     for (let g = twin[last(h)]; g !== h; g = twin[last(g)]) { if (g < 0 || ring.length > 60) { ring.length = 0; break; } ring.push(g); }
     if (ring.length && !heldAt(v) && !(deep && deep[v]) && at.leaf === piece[v]) {
-      const was = U.slice(3 * v, 3 * v + 3), had = seen.map((Q) => Q.slice(3 * v, 3 * v + 3)), rounds = () => seen.map((Q) => ring.map((g) => sense * round(Q, T[g], T[next(g)], T[last(g)]))), before = rounds();
+      const was = U.slice(3 * v, 3 * v + 3), had = seen.map((Q) => Q.slice(3 * v, 3 * v + 3)), rounds = () => seen.map((Q) => ring.map((g) => sense * windOf(Q, T[g], T[next(g)], T[last(g)]))), before = rounds();
       for (let k = 0; k < 3; k++) U[3 * v + k] = at.u[k];
       places.forEach((_, i) => put(i, v, at, undefined));
       if (rounds().every((all, i) => all.every((x, j) => x > 0.2 * before[i][j])) && ring.every((g) => onCell(T[g], T[next(g)], T[last(g)]))) {
@@ -332,7 +330,7 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
     if ([a, b, c, d].some((v) => piece[v] !== leaf && !(heldAt(v) & 1))) return false;
     const ad = twin[ng], bc = twin[nh];
     if ((ad >= 0 && T[last(ad)] === c) || (bc >= 0 && T[last(bc)] === d)) return false;
-    if (!seen.every((Q) => { const least = 0.02 * Math.min(sense * round(Q, a, b, c), sense * round(Q, b, a, d)); return sense * round(Q, a, d, c) > Math.max(0, least) && sense * round(Q, d, b, c) > Math.max(0, least); }) || !onCell(a, d, c) || !onCell(d, b, c)) return false;
+    if (!seen.every((Q) => { const least = 0.02 * Math.min(sense * windOf(Q, a, b, c), sense * windOf(Q, b, a, d)); return sense * windOf(Q, a, d, c) > Math.max(0, least) && sense * windOf(Q, d, b, c) > Math.max(0, least); }) || !onCell(a, d, c) || !onCell(d, b, c)) return false;
     const mbc = mate[nh], mad = mate[ng], ebc = edgeOf[nh], ead = edgeOf[ng], sbc = same.get(nh), sad = same.get(ng);
     T[nh] = d; T[ng] = c;
     const put1 = (x, tw, mt, ed, sm) => { pair(x, tw); mate[x] = mt; if (mt >= 0) { mate[mt] = x; same.set(x, sm); } own(x, ed); };

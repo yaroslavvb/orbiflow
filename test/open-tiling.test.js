@@ -55,7 +55,9 @@ test('the copies at rest lie side by side: every place that they reach is on one
 
 test('each copy lies on the pattern as the tile does, and shows its mirror image where it was turned over', () => {
   for (const name of NAMES) {
-    const { model, o } = opening(name), { home } = shapeOf(model), rule = skinPrint(model, 'quotient'), next = rnd(3), some = Array.from({ length: 6 }, () => { const i = 3 * Math.floor(next() * o.n); return o.places.slice(i, i + 3); });
+    const { model, o } = opening(name), { home } = shapeOf(model), rule = skinPrint(model, 'quotient'), next = rnd(3), at = (i) => o.places.subarray(3 * i, 3 * i + 3);
+    // (the middles of six of its triangles. A corner of one may lie on the very line between two inks, and falls on either side of it in every copy: one of the sheet's points in eighty does)
+    const some = Array.from({ length: 6 }, () => { const t = 3 * Math.floor((next() * o.tri.length) / 3), [a, b, c] = [0, 1, 2].map((k) => at(o.tri[t + k])); return o.plane.unit([0, 1, 2].map((k) => a[k] + b[k] + c[k])); });
     const inks = (g) => some.map((p) => skinInk(rule, mul3(mul(home, g), p)).slice(0, 3)), own = inks(I3), like = (a, b) => a.filter((c, i) => c.every((v, k) => Math.abs(v - b[i][k]) < 1e-6)).length;
     let same = 0, over = 0, all = 0, turned = 0;
     for (const g of restOf(o)) { if (g[8] > 400) continue; const n = like(inks(g), own); if (det(g) > 0) { same += n; all += some.length; } else { over += n; turned += some.length; } }

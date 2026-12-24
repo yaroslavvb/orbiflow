@@ -104,15 +104,19 @@ test('the sheet is cut along the foot of every spike and thorn, where the light 
 test('it has no more points than a step of a slider can place in time, and is made in short steps', () => {
   // (each has its place told anew at every step, in 0.25 µs on his laptop; the sheet of oooo had 32,689)
   for (const name of ['oooo', 'o*642', '22222222222222222', '666666666666666666', '3333333333333333333']) { const n = shapeOf(name).mesh.at(1).pos.length / 3; assert.ok(n < 33500, `${name}: ${n} points`); }
-  // (as the page first meets one, with nothing of the program warm yet: in a process of its own, by the processor's own time, so that a busy machine does not count, and the lesser of two)
+  // (as the page first meets one, with nothing of the program warm yet: in a process of its own, by the processor's own time, so that a busy machine does not count, and the lesser of two. The page has
+  // asked before whether there is a figure, which is most of what the first step would be)
   const first = (name) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `
-    const { makeModel, parseSignature } = await import('${new URL('../src/model.js', import.meta.url)}'), { placesOf } = await import('${new URL('../src/skin-sheet.js', import.meta.url)}');
-    const cpu = () => { const { user, system } = process.threadCpuUsage ? process.threadCpuUsage() : process.cpuUsage(); return (user + system) / 1000; }, steps = placesOf(makeModel(parseSignature('${name}'))), long = [];
+    const { makeModel, parseSignature } = await import('${new URL('../src/model.js', import.meta.url)}'), { placesOf, wearsPrint } = await import('${new URL('../src/skin-sheet.js', import.meta.url)}');
+    const cpu = () => { const { user, system } = process.threadCpuUsage ? process.threadCpuUsage() : process.cpuUsage(); return (user + system) / 1000; }, m = makeModel(parseSignature('${name}')), t0 = cpu();
+    wearsPrint(m);
+    const asked = cpu() - t0, steps = placesOf(m), long = [];
     for (let done = false; !done;) { const t = cpu(); ({ done } = steps.next()); long.push(cpu() - t); }
-    console.log(JSON.stringify([Math.max(...long), long.reduce((a, b) => a + b, 0)]));`], { encoding: 'utf8' }));
+    console.log(JSON.stringify([Math.max(...long), long.reduce((a, b) => a + b, 0), asked]));`], { encoding: 'utf8' }));
   for (const name of ['2*234', '4*3333', 'oooo']) {
-    const [most, all] = [0, 1].map(() => first(name)).sort((a, b) => a[0] - b[0])[0];
+    const [most, all, asked] = [0, 1].map(() => first(name)).sort((a, b) => a[0] - b[0])[0];
     // (a quarter of the whole was one step on 2*234)
     assert.ok(most < Math.max(0.06 * all, 9), `${name}: the longest step takes ${most.toFixed(1)} of ${all.toFixed(0)} ms`);
+    assert.ok(asked < Math.max(0.12 * all, 12), `${name}: whether it has a figure is said in ${asked.toFixed(1)} ms, and the figure is made in ${all.toFixed(0)}`);
   }
 });

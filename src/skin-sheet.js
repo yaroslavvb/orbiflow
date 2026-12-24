@@ -36,7 +36,7 @@ import { sigOf, makeModel, piecesOf, cutsOf, madeCut, featuresOf } from './model
 import { build } from './figure-layout.js';
 import { pose } from './figure.js';
 import { skinMap } from './skin-map.js';
-import { hasFront, twinSheet } from './skin-twin.js';
+import { hasSheet, twinSheet } from './skin-twin.js';
 import { createSheet } from './skin-cut.js';
 import { evened, onLines, withRimsSewn } from './skin-even.js';
 import { lightOf, smoothed } from './skin-smooth.js';
@@ -69,7 +69,7 @@ export function sheetKeyOf(m) {
   if (key || !m || m.kind !== 'H' || m.st.X || m.st.elementary) return key;
   if (!twins.has(m.st)) {
     const sig = sigOf(m), word = TWIN + JSON.stringify(sig, (_, x) => (x === Infinity ? 'i' : x));
-    if (!twinKeys.has(word)) twinKeys.set(word, hasFront(makeModel(sig)) ? word : null);
+    if (!twinKeys.has(word)) twinKeys.set(word, hasSheet(makeModel(sig)) ? word : null);
     twins.set(m.st, twinKeys.get(word));
   }
   return twins.get(m.st);
@@ -138,7 +138,7 @@ function* sheetOf(model, rest) {
         on = scene && (scene.edges.length || !isOpenScene(scene) ? yield* laid(scene, P, feats) : { pos: scene.pos, featOf: () => null, rails: [], seams: [] });
       }
       const own = on ? null : twin || (made && !MADE_FIRST ? yield* twinSheet(m, P, rest) : null);
-      if (own) { scene = own.scene; on = { pos: own.pos, featOf: (cls) => ({ f: cls }), rails: joined(own.rails), seams: [], stand: own.stand, folds: own.folds, spikes: own.spikes }; }
+      if (own) { scene = own.scene; on = { pos: own.pos, featOf: own.featOf, rails: joined(own.rails), seams: [], stand: own.stand, folds: own.folds, spikes: own.spikes }; }
       if (on) sheet = { scene, home: m, pose: P, ...on, centre: P.centre, radius: P.radius, ends: openEndsOf(P) };
     }
   } catch { sheet = null; }
@@ -253,7 +253,7 @@ const others = (m) => {
 function* sheetPlaces(model, sheet, key, rest) {
   if (!sheet.scene.hyp || !sheet.scene.hyp.mesh) return null;
   const m = isGeoStale(model) ? { ...model, geo: geometry(model.st) } : model, cuts = foundKeyOf(model, key);
-  const prefer = (a, b) => { const f = b.cls === undefined ? null : sheet.featOf(b.cls); return f && a.f !== undefined && f.f === a.f ? 1 : 0; };
+  const prefer = (a, b) => { const f = b.cls === undefined ? null : sheet.featOf(b.cls); return f && ((a.f !== undefined && f.f === a.f) || (a.k !== undefined && f.k === a.k)) ? 1 : 0; };
   // (which end goes on which is settled once, for a surface cut as it is at home by its shape there, else by the first shape asked for)
   const from = foundKeyOf(sheet.home, key) === cuts ? sheet.home : m, first = () => skinMap(from, sheet.scene, prefer, folds.get(cuts) || null);
   if (!folds.has(cuts)) { const f = first(); folds.set(cuts, f && f.fit); }

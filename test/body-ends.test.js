@@ -21,13 +21,25 @@ const endsOf = (m) => new Map(m.st.pants.flat().filter((e) => e.k === undefined 
 const alone = ({ tri, n, X }, one) => [...sidesOver(tri, n, one)].flatMap((o, i) => { const a = tri[i], b = tri[i % 3 === 2 ? i - 2 : i + 1]; return o < 0 && one[a] !== one[b] ? [dist3(p3(X, a), p3(X, b))] : []; });
 const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
+/** How long each of the rings is that those sides make, end to end. */
+function openRings({ tri, n, X }, one) {
+  const to = new Map(), find = (a) => { while (to.has(a)) a = to.get(a); return a; }, long = new Map();
+  const sides = [...sidesOver(tri, n, one)].flatMap((o, i) => { const a = tri[i], b = tri[i % 3 === 2 ? i - 2 : i + 1]; return o < 0 && one[a] !== one[b] ? [[one[a], one[b], dist3(p3(X, a), p3(X, b))]] : []; });
+  for (const [a, b] of sides) if (find(a) !== find(b)) to.set(find(a), find(b));
+  for (const [a, , l] of sides) long.set(find(a), (long.get(find(a)) || 0) + l);
+  return [...long.values()];
+}
+
 test('the sheet is sewn as the pattern has it, whatever ends the surface has, and is whole again when the hexagons are cut out of it', () => {
-  // a cusp's tip is left open by the page's figure, by the four sides of its last triangles (one of oiii's is parted by two lines of the pattern more); a mirror and a funnel end the sheet. ox and oxx
-  // pass through themselves at the cross-cap
-  for (const [sig, open] of [['iii', 12], ['oii', 8], ['oiii', 14], ['o3i', 4], ['o222', 0], ['oxx', 0], ['oo', 0], ['oo33', 0], ['oooo33', 0], ['3333', 0], ['22222', 0]]) {
+  // each cusp's tip is left open by the page's figure, by one small ring, of however many sides; a mirror and a funnel end the sheet. ox and oxx pass through themselves at the
+  // cross-cap
+  for (const [sig, tips] of [['iii', 3], ['oii', 2], ['oiii', 3], ['o3i', 1], ['o222', 0], ['oxx', 0], ['oo', 0], ['oo33', 0], ['oooo33', 0], ['3333', 0], ['22222', 0]]) {
     const m = makeModel(parseSignature(sig)), B = bodyFor(m), { base } = B;
-    assert.equal(alone(base, base.weld).length, open, `${sig}: the closed body`);
-    assert.equal(alone(B, B.twin).length, open, `${sig}: the body on its reference`);
+    for (const [mesh, one, what] of [[base, base.weld, 'the closed body'], [B, B.twin, 'the body on its reference']]) {
+      const rings = openRings(mesh, one);
+      assert.equal(rings.length, tips, `${sig}: ${what}`);
+      for (const l of rings) assert.ok(l < 0.15, `${sig}: ${what} is open along ${l.toFixed(3)}`);
+    }
   }
 });
 

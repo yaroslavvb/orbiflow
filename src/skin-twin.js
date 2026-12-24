@@ -12,12 +12,12 @@
 //
 //   twinSheet(home, pose, rest) -> in steps (in-steps.js), { scene, pos, rails, stand } | null     home: the surface as it opens; pose: the page's figure of it; stand: skin-ball.js, ballSheet
 //
-// The figure is a ball (skin-ball.js), a plate with a cone point or a cusp on it, or a tube; of the last two the ways onto the figure are Unfold's own
-// (unfold-lead-hyp.js, conedPlan and sleevePlan), asked with this cell.
+// The figure is a ball (skin-ball.js), a plate, bare or with a cone point or a cusp on it, or a tube; of the last two the ways onto the figure are Unfold's own
+// (unfold-lead-hyp.js, mirrorsStart, conedPlan and sleevePlan), asked with this cell. A bare plate is a polygon of mirrors, which has one leaf (`leaf`).
 
 import { apply, form, unit } from './vendor/folding/hyperbolic/h2.js';
 import { makeWorld } from './unfold-handle-cell.js';
-import { conedPlan, sleevePlan } from './unfold-lead-hyp.js';
+import { conedPlan, mirrorsStart, sleevePlan } from './unfold-lead-hyp.js';
 import { plateLaw } from './gl3-mesh.js';
 import { plateSheet } from './open-end.js';
 import { wrapPi } from './unfold-cell.js';
@@ -31,12 +31,18 @@ import { frontOf, partCrown, ringOf, skinMap } from './skin-map.js';
 const between = (a, b) => (a === b ? a : 2 / (1 / a + 1 / b));
 
 /**
+ * How far from its neck a crown may reach, by the logarithm of twice a corner's height in the neck's own coordinates. Those grow as the distance's exponential, and what lies between two corners is a small
+ * difference of them: a little farther out there are two that the numbers no longer tell apart. (A name has to have nine corners in one mirror, or nearly, to come as far.)
+ */
+const REACH = 13;
+/**
  * The ways to part a crown in two halves, each { q, p, one, two, cost }, the best first: q and p the crown's corners there (null: the middle of a side), one and
  * two the corners from q to p, on the front of the surface's own pairs of pants and on its back. A corner at infinity stands only opposite another, for the
- * sheet has a needle there.
+ * sheet has a needle there. None for a crown that reaches farther than REACH.
  */
 export function partings(ring, H, orderOf) {
   const { m } = ring, out = [], k = (j) => ring.around(j).k;
+  for (let j = 0; j < m; j++) if (Math.log(2 * Math.abs(ring.around(j).P[2])) > REACH) return out;
   for (let j = -m; j < m; j++) for (const atCorner of [true, false]) {
     const r = Math.floor((m - (atCorner ? 1 : 0)) / 2), end = m - (atCorner ? 1 : 0) - 2 * r, q = atCorner ? k(j) : null, p = end ? k(j + r + 1) : null;
     const one = Array.from({ length: r }, (_, n) => k(j + 1 + n)), two = Array.from({ length: r }, (_, n) => k(j + m - (atCorner ? 1 : 0) - n)), of = (list) => list.map(orderOf);
@@ -57,9 +63,10 @@ function partsOf(home, front) {
     const e = front.ends[(Math.max(0, start) + i) % n], now = stageOf(Math.max(0, start) + i);
     if (now === undefined || now < stage) return null;
     stage = now;
-    names.push(e.kind === 'point' ? { f: e.f } : e.kind === 'cuff' ? { c: e.c, s: e.s } : { c: e.kind === 'crown' ? st.crowns[front.patches[e.q].crown].neck : e.c });
+    names.push(e.kind === 'point' ? (e.k === undefined ? { f: e.f } : { k: e.k }) : e.kind === 'cuff' ? { c: e.c, s: e.s } : { c: e.kind === 'crown' ? st.crowns[front.patches[e.q].crown].neck : e.c });
     if (e.kind === 'cuff') parts.handles += e.s ? 0 : 1;
-    if (e.kind === 'point') { if (e.f !== parts.cones.length) return null; parts.cones.push(e.order); }
+    // (the corners of a polygon of mirrors go round it from any of them on)
+    if (e.kind === 'point') { if (e.k === undefined && e.f !== parts.cones.length) return null; parts.cones.push(e.order); }
     if (e.kind === 'open') parts.funnels++;
     if (e.kind === 'mirror') { parts.mirrors.push([]); parts.axes.push({ q: 2, p: 2, side: [] }); ways.push(null); }
     if (e.kind === 'crown') {
@@ -133,14 +140,38 @@ function* byPlan(W, pose, ways, orderOf, rest, patterns) {
   return { scene: { n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos: at, rails: rimLines(W, mesh, at), folds: p.plate && read ? raysOf(W, read) : [], stand, spikes: thorns(p), flip: outward > 0 === ccw(mesh) ? 1 : 0, halves };
 }
 /**
- * How high the page's plate stands over (u, v), by its own law (gl3-mesh.js, plateLaw): the stage's mesh of it has 24 rows, and between them a sheet with others would lie on flats. Null where its cone
+ * The sheet of a polygon of mirrors, on its plate. The surface is one leaf of the pillow with the same points, each side of it a mirror, as it is in Unfold, whose own way onto the plate it goes
+ * (unfold-lead-hyp.js, mirrorsStart): the sides along the plate's, a needle up each horn, and the inside evenly from them. (Unfold has such a tile for a few corners of small orders only.)
+ */
+function* onLeaf(W, pose, names, rest, patterns) {
+  const p = pose.pieces[0], pl = p.plate, { H, cusps } = readCell(W);
+  if ((pl.interiorCones || []).length || (pl.halfFunnels || []).length || pl.round) return null;
+  yield* rest();
+  const two = cellMesh(W, cusps, patterns), kept = [], to = new Int32Array(two.n).fill(-1), tri = [];
+  for (let t = 0; t < two.tri.length; t += 3) { const v = [two.tri[t], two.tri[t + 1], two.tri[t + 2]]; if (v.every((x) => !two.piece[x])) tri.push(...v); }
+  for (const v of tri) if (to[v] < 0) { to[v] = kept.length; kept.push(v); }
+  const n = kept.length, some = (arr, k) => { const out = new arr.constructor(k * n); kept.forEach((v, i) => { for (let j = 0; j < k; j++) out[k * i + j] = arr[k * v + j]; }); return out; };
+  const mesh = { ...two, n, X: some(two.X, 3), U: some(two.U, 3), uv: some(two.uv, 2), piece: some(two.piece, 1), tri: Uint32Array.from(tri, (v) => to[v]) }, pos = new Float32Array(3 * n), out = [0, 0, 0];
+  yield* rest();
+  const paper = (u, i) => u[i] / (1 + u[2]);
+  for (let v = 0; v < n; v++) { const u = mesh.U.subarray(3 * v, 3 * v + 3); pos[3 * v] = paper(u, 0); pos[3 * v + 1] = paper(u, 1); }
+  const start = mirrorsStart({ n, pos, hyp: { ...H, O: { ...H.O, glued: W.sides.map(() => false) }, tips: cusps, cusps: [] } }, pose, { lift: heightOf(pl) }, { U: [-1, 0, 0], V: [0, 0, 1], N: [0, 1, 0] }, (s) => pl.cornerPts.findIndex((c) => c.idx === names[W.sides[s].cone].k), () => p.c);
+  if (!start) return null;
+  yield* rest();
+  const stand = (u) => { start(paper(u, 0), paper(u, 1), 0, 1, out); return out.slice(); }, at = new Float32Array(3 * n);
+  for (let v = 0; v < n; v++) { if (!(v & 63)) yield* rest(); at.set(stand(mesh.U.subarray(3 * v, 3 * v + 3)), 3 * v); }
+  return { scene: { n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos: at, rails: rimLines(W, mesh, at), folds: [], stand, spikes: [], flip: 0, halves: [] };
+}
+/**
+ * How high the page's plate stands over (u, v), by its own law (gl3-mesh.js, plateLaw): the stage's mesh of it has 24 rows, and between them a sheet with others would lie on flats. Null where a cone
  * point is not at its middle: that one's thorn is a mesh of its own.
  */
 function heightOf(pl) {
   const [cone] = pl.interiorCones || [], ring = pl.contour, n = ring && ring.length;
-  if (!cone || pl.interiorCones.length > 1 || Math.hypot(cone.u, cone.v) > 1e-4 || pl.round || pl.hemisphere || (pl.halfFunnels || []).length) return null;
+  if ((cone && (pl.interiorCones.length > 1 || Math.hypot(cone.u, cone.v) > 1e-4)) || pl.round || pl.hemisphere || (pl.halfFunnels || []).length) return null;
   const open = pl.horns && pl.horns.length, law = plateLaw(pl, ring, open ? plateSheet(pl) : null, cone);
   if (open) return (u, v) => law(u, v, 0).h;
+  if (!cone) return roundedHeight(pl, law);
   /** The share of the way out to the contour: the ray through the point meets it on the side j. */
   const past = (j, u, v) => ring[j].u * v - ring[j].v * u, way = Math.sign(ring.reduce((sum, q, j) => sum + past(j, ring[(j + 1) % n].u, ring[(j + 1) % n].v), 0));
   let j = 0;
@@ -152,6 +183,32 @@ function heightOf(pl) {
     return law(u, v, Math.min(1, Math.max(0, (u * dv - v * du) / (a.u * dv - a.v * du)))).h;
   };
 }
+/**
+ * The same for a plate with no cone point. Its law has an edge from each corner in to the middle, for it goes by the share of the way out to the contour, and the sheet has no line there: the light would
+ * break up along it. So that share is the mean of those on either side, as far as ROUND says: by as much less as the plate is narrower there, and by nothing on its rim.
+ */
+function roundedHeight(pl, law) {
+  const past = (a, b) => a.u * b.v - a.v * b.u, all = pl.contour, turns = all.reduce((sum, q, j) => sum + past(q, all[(j + 1) % all.length]), 0) > 0, ring = turns ? all : all.slice().reverse(), n = ring.length;
+  const wide = plateSheet(pl), size = ring.reduce((sum, q) => sum + Math.hypot(q.u, q.v), 0) / n;
+  // (one over the way out to the contour, and its sum over the angle from the first corner on: on a straight piece of the contour it goes as a sine)
+  const from = [Math.atan2(ring[0].v, ring[0].u)], sums = [0], lines = ring.map((a, j) => { const b = ring[(j + 1) % n], d = past(a, b); return [(b.v - a.v) / d, (a.u - b.u) / d]; });
+  const sumTo = (j, th) => lines[j][0] * (Math.sin(th) - Math.sin(from[j])) - lines[j][1] * (Math.cos(th) - Math.cos(from[j]));
+  for (let j = 0; j < n; j++) { const a = ring[j], b = ring[(j + 1) % n]; from.push(from[j] + Math.atan2(past(a, b), a.u * b.u + a.v * b.v)); sums.push(sums[j] + sumTo(j, from[j + 1])); }
+  const upTo = (th) => {
+    const turn = Math.floor((th - from[0]) / (2 * Math.PI)), x = th - 2 * Math.PI * turn;
+    let i = 0, k = n;
+    while (k - i > 1) { const m = (i + k) >> 1; if (from[m] <= x) i = m; else k = m; }
+    return turn * sums[n] + sums[i] + sumTo(i, x);
+  };
+  return (u, v) => {
+    const r = Math.hypot(u, v), w = (ROUND * size * wide(u, v)) / pl.dome;
+    if (r < 1e-9) return law(u, v, 0).h;
+    const th = Math.atan2(v, u), by = Math.max(1e-5, w / (r + w));
+    return law(u, v, Math.min(1, (r * (upTo(th + by) - upTo(th - by))) / (2 * by))).h;
+  };
+}
+/** How round a plate is made where two of its mirrors meet, as a share of its size in its middle. */
+const ROUND = 0.2;
 /** The thorns of a plate, each with how far up it a point of the figure is (skin-ball.js, spikesOn). */
 const thorns = (p) => ((p.plate && p.plate.interiorCones) || []).map(({ u, v, r0 }) => ({ up: ([x, , z]) => Math.max(-0.5, 1 - Math.hypot(p.c[0] - x - u, z - p.c[2] - v) / r0) }));
 /** A plate is laid by the rays from its cone point to its rim (conedPlan), and beside one that ends in a corner of the rim the way over the plate turns: these rays, as lines of the cell. The sheet is to have edges along them, and none across. */
@@ -165,33 +222,43 @@ const ccw = ({ tri, U, piece }) => { for (let t = 0; t < tri.length; t += 3) { c
 /** The cell's corner s, or a point well down the needle that ends there. */
 const cornerAt = ({ cell }, s) => cell.verts[s % cell.k];
 
-/** Has the surface a front with something in it, for a sheet to lie on? (22f has none: two points of order 2 and a waist; nor has a tube without a corner) */
-export function hasFront(home) {
+/** What a surface's sheet is made from: { parts, ways, names } (partsOf), its cell W, and whether it is a polygon of mirrors (leaf), which is one leaf of the cell, with all the sides mirrors. null for a surface that has none. */
+function cellFor(home, front) {
+  const had = front && partsOf(home, front), W = had && makeWorld('twin', had.parts);
+  if (!W || W.sides.some((s, i) => !(form([0, 0, 1], W.cell.normals[i]) > 0))) return null;
+  const leaf = had.names.every((x) => x.k !== undefined);
+  if (leaf) W.leaf = true;
+  return { ...had, W, leaf };
+}
+/**
+ * Can a sheet be made for the surface? Asked once for each, without the figure. 22f has none, whose front has nothing in it (two points of order 2 and a waist), nor has a tube without a corner; nor
+ * a crown whose corners at infinity cannot stand opposite each other, as ∞6∗∞48∞∞2's, or one that reaches too far (partings).
+ */
+export function hasSheet(home) {
   const front = frontOf(home);
-  return !!front && front.patches.some(({ y, crown }) => crown >= 0 || !home.geo.hex[y].flat);
+  return !!front && front.patches.some(({ y, crown }) => crown >= 0 || !home.geo.hex[y].flat) && !!cellFor(home, front);
 }
 /** The sheet of a surface made for it, from a cell with as many corners as it has ends. */
 export function* twinSheet(home, pose, rest = createRest()) {
-  const front = frontOf(home), p = pose.pieces.length === 1 ? pose.pieces[0] : null, had = front && p && partsOf(home, front);
-  if (!had) return null;
+  const p = pose.pieces.length === 1 ? pose.pieces[0] : null, had = p && cellFor(home, frontOf(home));
+  if (!had || (had.leaf && !p.plate)) return null;
   yield* rest();
-  const { parts, ways, names } = had, orderOf = (k) => home.st.corners[k], W = makeWorld('twin', parts);
-  if (!W || W.sides.some((s, i) => !(form([0, 0, 1], W.cell.normals[i]) > 0))) return null;
-  yield* rest();
+  const { parts, ways, names, W, leaf } = had, orderOf = (k) => home.st.corners[k];
   const read = ({ q, p }, halves, as) => ({ q: q === null ? as(null) : as(q), p: p === null ? as(null) : as(p), halves: halves.map((list) => list.map(as)) });
   /** What the cell stands for (skin-map.js, cellOf), its own leaf on the half `flip` of the surface, the corners of its mirrors on the two leaves as `halves` has them. */
   const toldOf = (flip, halves) => ({ points: parts.cones, flip, crowns: new Map(W.mirrors.flatMap((M, r) => (ways[r] ? [[M.firstSide, { ...read(ways[r], halves[r], (k) => (k === null ? 0 : orderOf(k))), named: read(ways[r], halves[r], (k) => k) }]] : []))) });
   // (for an end without end, how the pattern lies in it, which the sheet has to know as it is made. How a plate or a tube has the surface's halves on its two leaves is seen only then: every way that may be)
   const patterns = [];
-  for (const [flip, over] of !W.cell.hasIdeal ? [] : p.shape ? [[0, 0], [0, 1], [1, 0], [1, 1]] : [[0, 0]]) {
+  for (const [flip, over] of !W.cell.hasIdeal ? [] : p.shape && !leaf ? [[0, 0], [0, 1], [1, 0], [1, 1]] : [[0, 0]]) {
     const map = skinMap(home, { hyp: { mesh: W, handle: { W } }, told: toldOf(flip, ways.map((w) => w && (over ? [w.two, w.one] : [w.one, w.two]))) });
     if (map) patterns.push(map.place);
     yield* rest();
   }
-  const sheet = p.shape ? (p.plate || p.tube ? yield* byPlan(W, pose, ways, orderOf, rest, patterns) : null) : yield* onBall(W, pose, names, ways, rest, patterns);
+  const sheet = leaf ? yield* onLeaf(W, pose, names, rest, patterns) : p.shape ? (p.plate || p.tube ? yield* byPlan(W, pose, ways, orderOf, rest, patterns) : null) : yield* onBall(W, pose, names, ways, rest, patterns);
   if (!sheet || !sheet.pos.every(Number.isFinite)) return null;
   // (its cone points, as Unfold's own scenes list theirs: where each is on the flat tile, and its number)
   sheet.scene.cones = W.sides.flatMap((x, s) => (x.cone >= 0 ? [{ q: apply(W.A, W.cell.verts[s % W.cell.k]), order: parts.cones[x.cone], cls: x.cone }] : []));
   sheet.scene.told = toldOf(sheet.flip, sheet.halves);
+  sheet.featOf = (cls) => (names[cls] && names[cls].k !== undefined ? { k: names[cls].k } : { f: cls });
   return sheet;
 }

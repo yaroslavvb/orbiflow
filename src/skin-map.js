@@ -111,9 +111,11 @@ export function ringOf(st, geo, y, k) {
   }).sort((a, b) => b.u - a.u);
   const m = Q.length, around = (j) => { const n = Math.floor(j / m), c = Q[j - n * m]; return n ? { k: c.k, order: c.order, u: c.u - n * turn, P: apply(by(-n * turn), c.P) } : c; };
   const line = (j) => across2(around(j).P, around(j + 1).P);
-  /** Where a seam from the neck meets the side after the corner j: at the foot of the perpendicular from the neck, but well inside the side. */
+  /** Where a seam from the neck meets the side after the corner j: at the foot of the perpendicular from the neck, but well inside the side. null where the two corners of the side are as good as one, seen from the neck. */
   const middle = (j) => {
-    const a = around(j).u, b = around(j + 1).u, n = line(j), room = 0.1 * (a - b), p = cone || cusp ? null : across2(end.n, n), x = cone ? footOn(end.P, n) : cusp ? horoNearOn(n, end.X) : p && unitPt(mcross(n, p));
+    const a = around(j).u, b = around(j + 1).u, n = line(j);
+    if (!n) return null;
+    const room = 0.1 * (a - b), p = cone || cusp ? null : across2(end.n, n), x = cone ? footOn(end.P, n) : cusp ? horoNearOn(n, end.X) : p && unitPt(mcross(n, p));
     let u = x ? uOf(x) : (a + b) / 2;
     u = Math.max(b + room, Math.min(a - room, u + turn * Math.round(((a + b) / 2 - u) / turn)));
     // (the line square to the cuff or to the horocycle at u, or the ray from the cone point)
@@ -131,7 +133,8 @@ export function ringOf(st, geo, y, k) {
  * way, by the least that has the seams run straight out to q and p: what it is turned by is made good inside the neck's collar, as a twist is.
  * -> { front, back, corners, turned, cost }: the lines of the crown's two polygons in its pair of pants' own coordinates less that turn, [the neck if it is a cuff,
  * the seam to q, the sides from q to p, the seam from p], the back's mirrored onto the front's own side; `turned` along u; `cost` in turns: how much
- * it is turned and the seams still lean. `as`: which corner q is, where that is settled (j below). null where the crown's corners do not go so.
+ * it is turned and the seams still lean. `as`: which corner q is, where that is settled (j below). null where the crown's corners do not go so, or a half has so much
+ * more of the crown than the other that it is no polygon with one side after another.
  * `named`: the corners' own numbers in the same places (null for the middle of a side), for a crown that reads the same from several of its corners.
  */
 export function partCrown(ring, H, { q, p, halves: [one, two], named = null }, as = null) {
@@ -144,7 +147,9 @@ export function partCrown(ring, H, { q, p, halves: [one, two], named = null }, a
     if ((q && o(0) !== q) || !one.every((x, n) => o(n + 1) === x) || (p && o(r + 1) !== p) || !two.every((x, n) => o(m - (q ? 1 : 0) - n) === x)) continue;
     const is = (n, x) => x === null || ring.around(j + n).k === x;
     if (named && !(is(0, named.q) && is(r + 1, named.p) && named.halves[0].every((x, n) => is(n + 1, x)) && named.halves[1].every((x, n) => is(m - (q ? 1 : 0) - n, x)))) continue;
-    const Q = q ? ring.around(j) : ring.middle(j), P = p ? ring.around(j + r + 1) : ring.middle(j + r), turned = (Q.u - ring.turn / 2 + P.u) / 2;
+    const Q = q ? ring.around(j) : ring.middle(j), P = p ? ring.around(j + r + 1) : ring.middle(j + r);
+    if (!Q || !P) continue;
+    const turned = (Q.u - ring.turn / 2 + P.u) / 2;
     const cost = ((ring.free ? 0.1 : 1) * Math.abs(turned) + Math.abs(Q.u - P.u - ring.turn / 2)) / ring.turn;
     if (!best || cost < best.cost - 1e-9) best = { j, Q, P, turned, cost };
   }
@@ -155,8 +160,9 @@ export function partCrown(ring, H, { q, p, halves: [one, two], named = null }, a
   if (!front.every(Boolean) || !back.every(Boolean)) return null;
   // (the corners are known, and are told with the lines: a seam may run in to q along the mirror, and where two such lines cross is not to be seen from the lines)
   const around = (n) => ring.around(n).P, at = ring.neck ? 1 : 0, first = at ? [null, null] : [ring.foot1], corners = (list) => [...first, ...list.map(place)];
-  const ahead = corners([Q.P, ...one.map((_, n) => around(j + 1 + n)), P.P]), behind = corners([far, ...two.map((_, n) => around(s + r - n)), P.P]);
-  return { front: [...neck, ...front], back: [...neck, ...back.map((v) => apply(over, v))], corners: { front: ahead, back: behind.map((x, k) => (x && k > at ? apply(over, x) : x)) }, turned, cost, j };
+  const ahead = corners([Q.P, ...one.map((_, n) => around(j + 1 + n)), P.P]), behind = corners([far, ...two.map((_, n) => around(s + r - n)), P.P]), halves = [[...neck, ...front], [...neck, ...back.map((v) => apply(over, v))]];
+  if (!halves.every(middleOf)) return null;
+  return { front: halves[0], back: halves[1], corners: { front: ahead, back: behind.map((x, k) => (x && k > at ? apply(over, x) : x)) }, turned, cost, j };
 }
 
 // ---- Unfold's cell ------------------------------------------------------------------------------------------------------
@@ -177,7 +183,7 @@ export function cellOf(scene) {
   let k, normals, kindOf, cornerAt, words;
   if (h.handle) {
     const { cell } = h.handle.W, { sides } = cell;
-    k = cell.k; normals = cell.normals; words = [[], [cell.hinge]];
+    k = cell.k; normals = cell.normals; words = h.handle.W.leaf ? [[]] : [[], [cell.hinge]];
     kindOf = (s) => (sides[s].type === 'outer' || sides[s].type === 'inner' ? '' : sides[s].type);
     cornerAt = (s) => (sides[s].cone >= 0 ? { order: sides[s].start, cls: sides[s].cone } : sides[s].cornerOrder ? { order: sides[s].cornerOrder } : null);
   } else {
@@ -220,7 +226,7 @@ export function cellOf(scene) {
   }
   const { told } = scene;
   if (told) for (const e of ends) Object.assign(e, e.kind === 'crown' ? told.crowns.get(e.sides[0]) : e.kind === 'point' && told.points ? { order: told.points[e.cls] } : null);
-  return { ends, seamAt, seam: seamAt.map((s) => normals[s]), normals, words, flips: told ? [told.flip, 1 - told.flip] : [0] };
+  return { ends, seamAt, seam: seamAt.map((s) => normals[s]), normals, words, flips: told && words.length > 1 ? [told.flip, 1 - told.flip] : [0] };
 }
 const twice = (list) => [list, list];
 /** The crown b of the cell as the front has it, whose ends it is walked along (turn) and whose mirror image it may be (flip): from q to p, on the front and on the back. */
