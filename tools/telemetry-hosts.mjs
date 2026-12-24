@@ -70,7 +70,9 @@ async function appFrame(page, ms) {
 
 async function visit(browser, target, deadline) {
   const seen = { state: null, episodes: [], asked: false, errors: [] };
-  const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 });
+  // (a headless Chrome says so in its own name too, and for such a one the page sends nothing: src/skip-log-format.js, isDriven)
+  const userAgent = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${browser.version().split('.')[0]}.0.0.0 Safari/537.36`;
+  const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1, userAgent });
   await context.addInitScript(() => {
     try { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true }); } catch { /* as it is */ }
   });

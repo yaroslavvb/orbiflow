@@ -58,8 +58,12 @@ test('each screen draws as it did: every picture stands for the same number of r
       assert.equal(r.swings, 0);
       // (until Sat 12 Dec 2026 a picture on a screen of 90, 165, 180, 200 or 240 Hz moved on by one refresh's time though it stood for two, three or four: Play went at a half to a quarter of its pace)
       if (hz > 58) assert.ok(Math.abs(r.speed - 1) < 0.01, `${hz} Hz, ${name}: motion goes at ${r.speed.toFixed(3)} of the time`);
-      // (a screen of 90, 100 or 165 Hz shows 45, 50 or 55 of the sixty, and the page says so: what it lacks of sixty are skips)
-      assert.ok(Math.abs(mon.stats().lostPictures - r.lost) <= 2 + 0.1 * r.lost && Math.abs(r.lost / 20 + r.fps - 1000 / pictureTime(hz)) < 0.6, `${hz} Hz, ${name}: ${r.fps.toFixed(1)} a second, ${r.lost.toFixed(1)} short, the page says ${mon.stats().lostPictures.toFixed(1)}`);
+      // (a screen of 90, 100 or 165 Hz shows 45, 50 or 55 pictures a second at best, and an even stream of them has lost none. Until
+      // Wed 23 Dec 2026 what it lacks of sixty were skips, for ever. In WebKit they are yet, until a motion ends and the clock is heard
+      // with nothing drawn for it: a card that is full gives beats as steady there. test/screen-pace.test.js)
+      const short = o.webkit && hz > 58 && pictureTime(hz) > 17.5 ? 20 * (60 - r.fps) : r.lost;
+      assert.equal(r.lost, 0, `${hz} Hz, ${name}`);
+      assert.ok(Math.abs(mon.stats().lostPictures - short) <= 2 + 0.1 * short && Math.abs(r.fps - 1000 / pictureTime(hz)) < 0.6, `${hz} Hz, ${name}: ${r.fps.toFixed(1)} a second, the page says ${mon.stats().lostPictures.toFixed(1)} lost`);
     }
   }
 });
@@ -329,6 +333,7 @@ test('whoever asks the browser for frames is known: it draws in the pacer\'s fra
     'vendor/folding/timeline.js': 'the frames that unfoldview.js gives it', 'vendor/zipper/render3d.js': 'setTurn: the stage is told whose turn it is',
     'vendor/zipper/stage.js': 'glides that the page plays itself (zipview.js, animatePhase)',
     'canvas-probe.js': 'reads 32 px of a picture some frames after it was drawn, for the meter',
+    'page-meter.js': 'hears the browser\'s clock for ten frames with nothing drawn in them, when a motion with a slow beat has ended',
     'print-canvas.js': 'hands the page\'s frames to the loops of clocks-view.js and draw-view.js, which ask pictureDue',
     'vendor/motion/motion-60hz.js': 'the pacer looks at the first frames', 'vendor/motion/pattern-ext.js': 'the commas\' pane, drawn by the page\'s loop (externalPacer)',
   };

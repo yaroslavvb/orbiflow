@@ -85,6 +85,7 @@
     "src/color-sym.js": "model",
     "src/commas.js": "ripples",
     "src/copy-labels.js": "pane",
+    "src/covered-clock.js": "meters",
     "src/cut-band-jagged.js": "sphere3d",
     "src/cut-card.js": "ui",
     "src/describe.js": "model",
