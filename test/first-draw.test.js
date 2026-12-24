@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTurns, drawFirst, forgetTurns, turnsOf } from '../src/first-draw.js';
 import { createShaderCompileManager } from '../src/shader-compile.js';
+import { createZoomRuntime } from '../src/fluid-zoom-runtime.js';
 import { createMockGl } from './_gl-mock.js';
 
 /** A stand-in card with a clock of its own, which is through with its work when `card.through` says so. khr: whether it says when a program is linked. */
@@ -173,4 +174,20 @@ test('a batch that is let go draws with nothing more', () => {
   card.through = true;
   while (turnsOf(gl).busy());
   assert.deepEqual(drawn, [0]);
+});
+
+// (On a phone the window of finer ink of a curved surface has another size in the half-plane, and is made anew as the chart changes: 24 Dec 2026.)
+test('nor does a window of finer ink that is let go', () => {
+  const { gl, card } = slowCard(), drawn = [], deleted = new Set(), kind = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR };
+  gl.deleteProgram = (prog) => { deleted.add(prog); };
+  const rt = createZoomRuntime(gl, {
+    label: 'window', coreFsList: ['a', 'b', 'c'], getSplatFsList: () => [], staggered: true, onAssignCore() {}, onAssignSplat() {}, onSplatReady: () => true,
+    firstDraws: (_, { prog }) => [{ weight: 1, running: true, draw() { drawn.push(deleted.has(prog) ? 'with one that is deleted' : 'first'); card.through = false; } }],
+    simRes: 8, dyeRes: 8, velFmt: kind, dyeFmt: kind, scalarFmt: kind, multiscale: false,
+  });
+  for (let n = 0; n < 40 && !drawn.length; n++) rt.warmStep(1, true);
+  assert.deepEqual(drawn, ['first'], 'the other two wait for the card');
+  rt.dispose();
+  for (let n = 0; n < 9; n++) { card.through = true; turnsOf(gl).busy(); }
+  assert.deepEqual([drawn, deleted.size], [['first'], 3]);
 });

@@ -232,10 +232,10 @@ function createZoomPrograms(gl, {
     if (firstDraws) undrawn.push([item.spec, made]);
     return made;
   }
-  /** Whether the card is through with the first draws of all that was linked; they are asked for here. */
+  /** Whether the card is through with the first draws of all that was linked; they are asked for here. (Of one whose turn comes when the window is gone, nothing.) */
   function drawnFirst() {
     if (!firstDraws) return true;
-    for (const [spec, made] of undrawn.splice(0)) firstDraws(spec, made).forEach(turnsOf(gl).add);
+    for (const [spec, made] of undrawn.splice(0)) for (const { draw, ...one } of firstDraws(spec, made)) turnsOf(gl).add({ ...one, draw() { if (!gone) draw(); } });
     return !turnsOf(gl).busy();
   }
 
@@ -249,6 +249,7 @@ function createZoomPrograms(gl, {
   let allPrograms = [];
   let pendingSplatBatch = null;
   let splatFailed = false;
+  let gone = false;
 
   function cleanupCorePending() {
     if (pendingBatch) {
@@ -395,6 +396,7 @@ function createZoomPrograms(gl, {
     hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, ensureSplatProgs, isReady,
     splatFailed: () => splatFailed || failed,
     dispose(extraPrograms) {
+      gone = true;
       cleanupCorePending();
       if (pendingSplatBatch) { cleanupStagedPrograms(gl, pendingSplatBatch); pendingSplatBatch = null; }
       for (const p of allPrograms) { if (p && p.prog) gl.deleteProgram(p.prog); }
