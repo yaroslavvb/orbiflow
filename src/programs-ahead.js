@@ -11,6 +11,12 @@ import { attachTex2D, compileProgramBatch, createColorTex } from './gl-utils.js'
 import { later as laterInTheLoop } from './loop.js';
 
 const NO_MORE = () => [];
+/**
+ * How long a step waits for a turn between two pictures. Where each takes longer than the screen's own beat there may be none (WebKit
+ * begins the next frame before the turn that comes after this one), and all of them go on being drawn the slower way for want of
+ * these programs. So from then on the steps have turns of their own.
+ */
+const PATIENCE_MS = 120;
 let makings = 0;
 /**
  * o: { context()    the WebGL2 context they are for. In a turn of its own, for it may open one; null: there is none
@@ -36,6 +42,13 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { later = l
     if (now === it) console.warn('A painter was not made:', err && err.message);
     settle(it, false);
   }
+  /** `fn` between the pictures, and again while it answers true; or in turns of its own, once they have left it none for PATIENCE_MS. */
+  function inTurns(fn) {
+    let more = true, timer = setTimeout(own, PATIENCE_MS);
+    const turn = () => (more = more && fn() === true);
+    function own() { if (turn()) timer = setTimeout(own, 0); }
+    later(key, () => { clearTimeout(timer); if (turn()) timer = setTimeout(own, PATIENCE_MS); return more; });
+  }
   /** One step more. True while there is another: so the queue takes it in a later turn. (Handed to it anew, it would come in this one.) */
   function step(it, programs) {
     if (now !== it) { settle(it, false); return false; }
@@ -58,7 +71,7 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { later = l
     compiler.compileBatchAsync(gl, specs, {
       label, quiet: true, stageSliceMs: 0,               // (one to a turn)
       isCancelled: () => now !== it,
-      onDone: (programs) => later(key, () => step(it, programs)),
+      onDone: (programs) => inTurns(() => step(it, programs)),
       onError: (err) => refuse(it, err),
       onCancel: () => settle(it, false),
     });
@@ -67,7 +80,7 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { later = l
     ask(told = null) {
       if (!now) {
         const it = now = { gl: null, programs: null, steps: null, told: new Set(), task: compiler.beginTask(label, 1, { quiet: true }) };
-        later(key, () => begin(it));
+        inTurns(() => begin(it));
       }
       if (told && now.programs === null) now.told.add(told);
       return now.programs;
