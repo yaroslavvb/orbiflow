@@ -217,6 +217,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   let generation = 0, account = 0, eventSeq = 0, lostRefreshes = 0, hitches = 0;
   let n = 0, shown = 0, runs = 0, slow = 0, clockSkips = 0, lastSlowAt = -Infinity, worstWork = 0;
   let onsetSkips = 0, onsetWorstMs = 0, webkitBegunLate = 0, freezeStalls = 0, freezeMaxMs = 0;
+  let onsetPictures = 0, freezePictures = 0, toldTo = 0;      // (what is in no count of skips, summed: the pictures' times lost among a motion's first, and in stops of over a second)
   let inTime = 0, gpuShown = 0, resetSerial = -1;
   let causeCounts = emptyCauseCounts();
   let genHasHandover = false, genHandoverMaxMs = 0, genHasWork = false, genWorkMaxMs = 0;
@@ -226,7 +227,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   // the account, and what of it is written down: the log's entries of lost time too small for a run, the entry of the
   // newest loss, the lost time of the page that waits for the browser's word, and where the account's stretch began
   const acc = createSkipAccount({ ring }), wait = new Float64Array(ring), place = new Float64Array(ring), card = createCardPace();
-  let small = [], newest = null, nth = 0, lostAt = -Infinity, onlyScreen = 0, waited = -1, stretchFrom = 0, unasked = false;
+  let small = [], newest = null, nth = 0, lostAt = -Infinity, onlyScreen = 0, waited = -1, stretchFrom = 0, unasked = false, goneT = 0;
   let handT = 0, beatA = 0, beatB = 0, stillBeat = 0, pacedBeat = 0;
   // (of each picture, what else the account was told of it: the last beat before it at which nothing had moved, and the one that handed it over, and how late)
   const stillAt = new Float64Array(ring), handAt = new Float64Array(ring), handOver = new Float64Array(ring);
@@ -310,9 +311,18 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     if (windowCheckpoints.size > 24) windowCheckpoints.delete(windowCheckpoints.keys().next().value);
   }
 
-  function recordOnsetSkip(s, excessMs) {
+  /** The pictures' times from `from` to `to` that no witness has told of: the script, the handover and the clock each tell of the same stop. */
+  function untold(from, to) {
+    const ms = Math.max(0, to - Math.max(from, toldTo));
+    toldTo = Math.max(toldTo, to);
+    return ms / acc.place();
+  }
+
+  /** One of a motion's first pictures came `excessMs` late, at the time `at`. */
+  function recordOnsetSkip(s, excessMs, at) {
     if (!has(s)) return;
     const i = s % ring, ms = Number.isFinite(excessMs) && excessMs > 0 ? excessMs : 0;
+    onsetPictures += untold(at - ms, at);
     const isNew = !onsetSeen[i];
     if (isNew) { onsetSeen[i] = 1; onsetSkips += 1; }
     if (ms > onsetWorstMs) onsetWorstMs = ms;
@@ -350,8 +360,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     onLateStart?.(at, startDelay, handedMs, limit);
   }
 
-  function recordFreezeStall(at, dtMs, kind = 'freeze-stall') {
+  function recordFreezeStall(at, dtMs, kind = 'freeze-stall', from = at - dtMs) {
     if (!(dtMs > BREAK_MS) || dtMs > FREEZE_MAX_MS) return;
+    freezePictures += untold(from + acc.place(), from + dtMs);
     freezeStalls += 1;
     if (dtMs > freezeMaxMs) freezeMaxMs = dtMs;
     for (const cp of windowCheckpoints.values()) {
@@ -608,21 +619,25 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     } else if (!has(a) || !(tPres[a % ring] > 0)) {
       return;
     }
+    // (drawn before the page went out of sight and shown when it came back: the one before it was looked at until the page
+    // went, and no longer. His phone had a freeze of some seconds at every return to the tab, 53 of the 55 that its browser
+    // told of from 12 to 23 Dec 2026)
+    const gone = tRaf[ib] <= goneT && tPres[ib] > goneT, dP = (gone ? goneT : tPres[ib]) - tPres[a % ring], over = dP - want;
+    if (gone && !(over > SHOWN_LATE_MS + coarsePresMs)) return;
     judged[ib] = 1;
     shown++;
-    const dP = tPres[ib] - tPres[a % ring], over = dP - want;
     if (shownGap && pos[ib] > GRACE_FRAMES) tell(onShownGap, { at: tRaf[ib], frame: b, missedFrames: b - a - 1, dP, over });
     if (pos[ib] <= GRACE_FRAMES) {
       if (dP <= BREAK_MS) {
-        if (dP <= 1 && !(floorMs > 0 && (tRaf[ib] - tRaf[a % ring]) < 0.75 * floorMs)) recordOnsetSkip(a, want);
-        else if (over > SHOWN_LATE_MS + coarsePresMs) recordOnsetSkip(b, over);
+        if (dP <= 1 && !(floorMs > 0 && (tRaf[ib] - tRaf[a % ring]) < 0.75 * floorMs)) recordOnsetSkip(a, want, tRaf[a % ring] + want);
+        else if (over > SHOWN_LATE_MS + coarsePresMs) recordOnsetSkip(b, over, tRaf[a % ring] + dP);
       } else if (!unasked && dP <= FREEZE_MAX_MS) {
-        recordFreezeStall(tRaf[ib], dP, 'shown-freeze');
+        recordFreezeStall(tRaf[ib], dP, 'shown-freeze', tRaf[a % ring]);
       }
       return;
     }
     if (dP > BREAK_MS) {
-      if (!unasked && dP <= FREEZE_MAX_MS) recordFreezeStall(tRaf[ib], dP, 'shown-freeze');
+      if (!unasked && dP <= FREEZE_MAX_MS) recordFreezeStall(tRaf[ib], dP, 'shown-freeze', tRaf[a % ring]);
       if (shownGap && trust) bookWaiting(a + 1, b - 1);
       return;
     }
@@ -722,7 +737,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
         lose('late', serial, lostMs, info);
         if (!trust && pos[i] > GRACE_FRAMES + 1 && serial - stretchFrom > GRACE_FRAMES + 1) acc.stand(acc.stoodMs(serial - 1));
       } else {
-        if (clockGap >= clockLimit) recordOnsetSkip(serial, clockGap - effBeat);
+        if (clockGap >= clockLimit) recordOnsetSkip(serial, clockGap - effBeat, t);
         if (clockGap >= 45) recordColdStartHitch({ at: t, frame: serial, pos: pos[i], kind: 'clock', clockMs: clockGap });
       }
     }
@@ -849,7 +864,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     lastHanded = serial;
     recordCoarseSample(isIntMs(t) && isIntMs(lateMs));
     if (pos[i] <= GRACE_FRAMES) {
-      if (lateMs > limit) recordOnsetSkip(serial, lateMs);
+      if (lateMs > limit) recordOnsetSkip(serial, lateMs, t + lateMs);
       if (lateMs >= 25) recordColdStartHitch({ at: t, frame: serial, pos: pos[i], kind: 'handed', handedMs: lateMs });
       return false;
     }
@@ -1072,7 +1087,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       if (unasked || w > FREEZE_MAX_MS) return false;
       noteWork(s, i, w);
       noteSlowFrame(s, i, w, note);
-      recordFreezeStall(tRaf[i], w, 'work-freeze');
+      recordFreezeStall(tRaf[i], w, 'work-freeze', tRaf[i]);
       return true;
     }
     noteWork(s, i, w);
@@ -1082,7 +1097,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     if (w > beatBudget && drawT === tRaf[i] && drawT <= start && start <= end && end <= tEnd) {
       drawTimes[i] = { before: start - drawT, draw: end - start, after: tEnd - end };
     }
-    if (pos[i] <= GRACE_FRAMES && overBudget) recordOnsetSkip(s, w - beatBudget);
+    if (pos[i] <= GRACE_FRAMES && overBudget) recordOnsetSkip(s, w - beatBudget, tEnd);
     const settled = usualWork.count() >= 20;
     if ((pos[i] <= GRACE_FRAMES || !settled) && w >= 35) {
       recordColdStartHitch({ at: tRaf[i], frame: s, pos: pos[i], kind: 'work', workMs: w, cause: noteText(note) });
@@ -1126,6 +1141,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     presentation.reset(serial);
     n = 0; shown = 0; runs = 0; slow = 0; clockSkips = 0; lastSlowAt = -Infinity; worstWork = 0;
     onsetSkips = 0; onsetWorstMs = 0; webkitBegunLate = 0; freezeStalls = 0; freezeMaxMs = 0;
+    onsetPictures = 0; freezePictures = 0;
     events = []; beside = []; besideN = 0; slowFrames = []; notes.clear(); heavy.fill(0);
     onsetSeen.fill(0); begunLateSeen.fill(0);
     coldStartHitches = 0; coldStartEvents = [];
@@ -1143,7 +1159,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   }
 
   /** The page went out of sight, or came back: what was not drawn meanwhile nobody missed. The account begins a new stretch. */
-  function away() { unasked = true; }
+  function away(now = performance.now()) { unasked = true; if (lastT > goneT) goneT = now; }      // (`goneT`: when it went)
 
   function setTrust(v) { if (!!v !== trust) streakFrom = Math.max(0, serial); trust = !!v; }
   function setTargetHz(hzNext) {
@@ -1256,7 +1272,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       pageLate: trust ? { frames: besideN, events: beside.map(told) } : null,
       browser: coming ? { frames: shown, counted: trust, reports: trust ? 0 : besideN, latencyMs, events: trust ? [] : beside.map(told) } : null,
       usualMs: usual, worstMs: worstWork, latencyMs,
-      onsetSkips, onsetWorstMs, webkitBegunLate, measuresLateStarts: byBeginning, freezeStalls, freezeMaxMs,
+      onsetSkips, onsetWorstMs, webkitBegunLate, measuresLateStarts: byBeginning, freezeStalls, freezeMaxMs, onsetPictures, freezePictures,
       events: entries().map(told), slowFrames: slowFrames.map((f) => ({ ...f })),
     };
   }

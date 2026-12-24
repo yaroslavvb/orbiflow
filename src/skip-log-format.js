@@ -535,6 +535,7 @@ export function compactReportForStorage(entry) {
     fidPpt: entry.fidPpt ?? null,
     by: entry.by, fps: entry.fps, hz: entry.hz, slowFrames: entry.slowFrames,
     ...(entry.stood ? { skipRule: entry.skipRule, skipRuns: entry.skipRuns, lostPictures: entry.lostPictures, fpsMotion: entry.fpsMotion, stood: entry.stood } : {}),
+    ...Object.fromEntries([...UNCOUNTED, 'pictureMs'].filter((key) => Number.isFinite(entry[key])).map((key) => [key, entry[key]])),
     handoverUsualMs: entry.handoverUsualMs, handoverMaxMs: entry.handoverMaxMs, maxHandoverMs: entry.maxHandoverMs,
     frameWorkUsualMs: entry.frameWorkUsualMs, frameWorkMaxMs: entry.frameWorkMaxMs, primaryAction: entry.primaryAction,
     actions: Array.isArray(entry.actions) ? entry.actions.slice(0, 6) : [],
@@ -781,6 +782,32 @@ export function formatSkipAccount(st, before = null, deltaFrames = null) {
     },
     note: lost > 0 || runs > 0 ? `stood (steps of ${hz} a second) ${table || 'none'}; lost ${round1(lost)}; runs ${runs}`.slice(0, 96) : '',
     counts,
+  };
+}
+
+const UNCOUNTED = ['onsetPictures', 'freezePictures', 'coveredPictures'];
+/**
+ * What no count of skips holds, in the same pictures' times and each a number of its own, so that an episode can be added
+ * up: `lostPictures` and the first two of these are all that a person could have seen go. (Until Wed 23 Dec 2026 they stood
+ * in it as the worst of them and one by one: a week's freezes were 5,500 pictures, and no total had them.)
+ *   onsetPictures     lost among the first pictures of its motions (`onsetSkips` is how many of those came late)
+ *   freezePictures    lost in its stops of more than a second
+ *   coveredPictures   not drawn for a window that another one covered: nobody lost those (covered-clock.js)
+ *   pictureMs         the time that a picture has: a sixtieth of a second, or what the screen can do (clock-rate.js)
+ * `before` is what this gave as `counts` for the report before (null: from nothing), and `note` the same in one line, where
+ * there is something to say: a collector that knows none of these fields keeps its notes.
+ */
+export function formatUncounted(st, before = null) {
+  const fields = {}, counts = {};
+  for (const key of UNCOUNTED) if (Number.isFinite(st?.[key])) {
+    counts[key] = st[key];
+    fields[key] = round2(grownBy(st[key], before?.[key] ?? 0));
+  }
+  const { onsetPictures: first = 0, freezePictures: frozen = 0, coveredPictures: covered = 0 } = fields, said = first + frozen + covered >= 0.05;
+  if (Number.isFinite(st?.onsetPictures) && st.fpsFull > 0) fields.pictureMs = round2(1000 / st.fpsFull);
+  return {
+    fields, counts,
+    note: said ? `in no count: ${[[first, 'lost in first pictures'], [frozen, 'in freezes'], [covered, 'not drawn while covered']].filter(([k]) => k >= 0.05).map(([k, what]) => `${round1(k)} ${what}`).join(', ')}` : '',
   };
 }
 

@@ -14,7 +14,7 @@ import {
   round1, round2, round3, round1OrNull, round2OrNull, wholeMs, wholeCount, wholeOr, pptOr, firstPositive, newSeries, grownBy, handoverOf, ghostGenOf, ghostMaxOf,
   shortGpuLabel, collectDeviceInfo, deviceViewport, normalizeViewSnapshot,
   formatUiEventStep, formatTopStages, resolvePrimaryAction, relMsFromEventTime, countsSince, latestHandover, formatSwipeEntry, formatTierEventEntry,
-  createSlowNotesCollector, formatSkipEventsBatch, formatSkipAccount, formatPopAndNearMissBatch, gpuSkipTimerMs,
+  createSlowNotesCollector, formatSkipEventsBatch, formatSkipAccount, formatUncounted, formatPopAndNearMissBatch, gpuSkipTimerMs,
   formatAnomaliesBatch, resolutionWindow, zoomWindow, formatFidelityAndDiagnostics, summarizeSkipReports, limitWheelPaths,
 } from './skip-log-format.js';
 import { GRADE_RANK, GHOST_COUNTED, ghostGradeOf } from './meter-words.js';
@@ -164,7 +164,7 @@ export function createSkipLogger(deps = {}) {
   const sealedJsonByEntry = new WeakMap();
   let lastReportedSyncGen = null, lastReportedAccount = null, heldAccount = null, lastReportedFrames = 0, lastReportedSkips = 0, lastReportedLostRefreshes = 0, lastReportedSlowFrames = 0;
   let lastReportedHitches = 0, lastReportedOnsetSkips = 0, lastReportedWebkitBegunLate = 0;
-  let lastReportedSyncSerial = -1, lastReportedSyncEventSeq = 0, lastReportedCounts = null;
+  let lastReportedSyncSerial = -1, lastReportedSyncEventSeq = 0, lastReportedCounts = null, lastReportedUncounted = null;
   let lastReportedCauseCounts = {};
   let lastReportedFidGen = null, lastReportedPops = 0, lastReportedBlankFrames = 0, lastReportedBlankProbes = 0, lastReportedReadbacks = 0;
   let lastReportedAnomalies = 0;
@@ -729,7 +729,7 @@ export function createSkipLogger(deps = {}) {
       lastReportedOnsetSkips = Number(st.onsetSkips) || 0;
       lastReportedHitches = Number(st.hitches) || 0;
       lastReportedWebkitBegunLate = Number(st.webkitBegunLate) || 0;
-      lastReportedCounts = formatSkipAccount(st).counts;
+      lastReportedCounts = formatSkipAccount(st).counts; lastReportedUncounted = formatUncounted(st).counts;
       lastReportedCauseCounts = st.causeCounts && typeof st.causeCounts === 'object' ? { ...st.causeCounts } : {};
       if (Number.isFinite(st.eventSeq)) lastReportedSyncEventSeq = st.eventSeq;
       syncRingCursor(eventCursor, st.events); syncRingCursor(slowCursor, st.slowFrames);
@@ -775,7 +775,7 @@ export function createSkipLogger(deps = {}) {
   function forgetSync() {
     forgetAccount();
     lastReportedFrames = lastReportedSlowFrames = lastReportedOnsetSkips = lastReportedHitches = lastReportedWebkitBegunLate = 0;
-    lastReportedSyncSerial = -1;
+    lastReportedSyncSerial = -1; lastReportedUncounted = null;
     resetRingCursor(slowCursor);
     epPendingSlowFrames.length = 0;
   }
@@ -980,6 +980,8 @@ export function createSkipLogger(deps = {}) {
     const { slowNotes, addSlowNote } = createSlowNotesCollector(), account = formatSkipAccount(st, lastReportedCounts, hasExplicitFrames ? deltaFrames : null);
     if (presentation && account.fields.stood) account.fields.stood.presentation = presentation;
     lastReportedCounts = account.counts;
+    const uncounted = formatUncounted(st, lastReportedUncounted);
+    lastReportedUncounted = uncounted.counts;
     const {
       causes: batchCauses, skipBreakdown, maxHandoverMs: rawMaxHandoverMs,
       maxShownLateMs, maxSlowFrameMs, lostRefreshes: batchLostRefreshes, skipEvents,
@@ -1107,7 +1109,7 @@ export function createSkipLogger(deps = {}) {
       ...(schedLagCount > 0 ? { schedLagCount, schedLagMaxMs } : {}),
     };
 
-    if (account.note) slowNotes.push(account.note);      // (one more than the notes' own number, so that it pushes none of them out)
+    slowNotes.push(...[account.note, uncounted.note].filter(Boolean));      // (beyond the notes' own number, so that they push none of them out)
     const traceOut = episodeTrace.concat(openMotions.slice(0, maxPointerObservations - pointerObservations));
     // An entire later gesture can fall outside the cap. No unmatched
     // contact remains in that case to tell the reader what is missing.
@@ -1162,7 +1164,7 @@ export function createSkipLogger(deps = {}) {
       ...fdFields, anomalies: anomaliesOut, fidelity: fidelitySummary, diagnostics,
       solver: solverSummary,
       ...(gpuMetricsSummary ? { gpuMetrics: gpuMetricsSummary } : {}),
-      by, fps: round1OrNull(fps), hz: Math.round(pace.hz), slowFrames, ...account.fields,
+      by, fps: round1OrNull(fps), hz: Math.round(pace.hz), slowFrames, ...account.fields, ...uncounted.fields,
       handoverUsualMs: round2(handoverOf(st)?.usual ?? 0), handoverMaxMs: slowest.handover, maxHandoverMs: slowest.handover,
       frameWorkUsualMs: round2(st.usualMs ?? 0), frameWorkMaxMs: slowest.work,
       ...intervalsOf(zeroFrames ? { n: 0 } : epLat, lat, stalls.maxStallMs),
