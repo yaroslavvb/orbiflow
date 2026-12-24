@@ -287,12 +287,12 @@ test('a printed mesh goes to the card in parts: every triangle once, the numbers
     const names = (tri) => { const out = []; for (let i = 0; i < tri.length; i += 3) out.push(`${tri[i]},${tri[i + 1]},${tri[i + 2]}`); return out.sort().join(' '); };
     assert.equal(names(made.tri), names(mesh.tri), `${sig}: the same triangles, turned the same way`);
     assert.equal(made.parts.reduce((s, p) => { assert.equal(p.first, s); return s + p.count; }, 0), mesh.tri.length);
-    made.parts.forEach(({ first, count, start }, k) => {
+    made.parts.forEach(({ first, count, start, from }, k) => {
       for (let j = 0; j < 12; j++) {
         // (a point inside a triangle, by its corners' vectors as the card mixes them, and by the disc)
         const i = first + 3 * Math.floor((count / 3) * g()), w = [g(), g(), g()], s = w[0] + w[1] + w[2], near = [0, 0, 0], home = [0, 0, 0];
         for (let c = 0; c < 3; c++) {
-          const v = made.tri[i + c], o = 3 * (n * k + v), lift = apply(shape.home, liftOf(rule.kappa, mesh.uv[2 * v], mesh.uv[2 * v + 1]));
+          const v = made.tri[i + c], o = 3 * (from + v), lift = apply(shape.home, liftOf(rule.kappa, mesh.uv[2 * v], mesh.uv[2 * v + 1]));
           assert.ok(made.places[o + 2] < most, `${sig}: a vector ${made.places[o + 2]} long`);
           for (let e = 0; e < 3; e++) { near[e] += (w[c] / s) * made.places[o + e]; home[e] += (w[c] / s) * lift[e]; }
         }

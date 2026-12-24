@@ -420,32 +420,38 @@ export function skinStart(rule, M = I3, c = [0, 0, 1]) {
  * A printed mesh for the card: its places as vectors, in parts, each told in the frame its way begins in (skinStart), and
  * its triangles sorted by part. On a surface with pairs of pants a part is what lies in one hexagon; elsewhere the mesh is one.
  * uv: a place of the mesh's own picture to each corner; home: from there to the model's home frame.
- *   -> { tri, places, parts: [{ first, count, start }] }: part k's places begin at 3 n k, n the count of corners
+ *   -> { tri, places, parts: [{ first, count, start, from }] }: in a part the place of corner i is at 3 (from + i)
+ * (A slider asks for it in every frame. So a part has places for its own corners alone, from the first to the last of them: on
+ * ooo with three twists there are 18 parts, and 3.3 MB went to the card for a frame where 0.6 do.)
  */
 export function skinParts(rule, { uv, tri }, home = I3) {
   const T = reader(rule), K = rule.kappa, n = uv.length / 2, at = new Float64Array(3 * n), parts = [], of = new Uint16Array(tri.length / 3);
-  for (let i = 0; i < n; i++) at.set(liftOf(K, uv[2 * i], uv[2 * i + 1]), 3 * i);
-  const walls = (start) => { const r = 2 + start.at[0], out = []; for (let j = 0; j < 6; j++) { const w = T(j, r); if (j < 3 || (w[3] > 0.5 && w[3] !== END.open)) out.push(mulRow(w, start.M)); } return out; };
-  const newPart = (c) => { const start = skinStart(rule, home, onSheet(K, c)); parts.push({ first: 0, count: 0, start, walls: rule.rule === SKIN.walk ? walls(start) : [] }); return parts.length - 1; };
+  for (let i = 0; i < n; i++) { const v = liftOf(K, uv[2 * i], uv[2 * i + 1]); at[3 * i] = v[0]; at[3 * i + 1] = v[1]; at[3 * i + 2] = v[2]; }
+  /** The lines a part's triangles lie within, three numbers to each. */
+  const walls = (start) => { const r = 2 + start.at[0], out = []; for (let j = 0; j < 6; j++) { const w = T(j, r); if (j < 3 || (w[3] > 0.5 && w[3] !== END.open)) out.push(...mulRow(w, start.M)); } return out; };
+  const newPart = (c) => { const start = skinStart(rule, home, onSheet(K, c)); parts.push({ start, walls: rule.rule === SKIN.walk ? walls(start) : [], count: 0, low: n, high: 0 }); return parts.length - 1; };
+  const within = ({ walls: w }, x, y, z) => { for (let i = 0; i < w.length; i += 3) if (w[i] * x + w[i + 1] * y + w[i + 2] * z > 1e-9 * z) return false; return true; };
   let now = -1;
   for (let k = 0; k < of.length; k++) {
-    const a = 3 * tri[3 * k], b = 3 * tri[3 * k + 1], c = 3 * tri[3 * k + 2], x = at[a] + at[b] + at[c], y = at[a + 1] + at[b + 1] + at[c + 1], z = at[a + 2] + at[b + 2] + at[c + 2];
-    const within = (q) => q.walls.every((w) => w[0] * x + w[1] * y + w[2] * z <= 1e-9 * z);
-    if (now < 0 || !within(parts[now])) { now = parts.findIndex(within); if (now < 0) now = newPart([x, y, z]); }
-    of[k] = now; parts[now].count += 3;
+    const i = tri[3 * k], j = tri[3 * k + 1], l = tri[3 * k + 2], a = 3 * i, b = 3 * j, c = 3 * l, x = at[a] + at[b] + at[c], y = at[a + 1] + at[b + 1] + at[c + 1], z = at[a + 2] + at[b + 2] + at[c + 2];
+    if (now < 0 || !within(parts[now], x, y, z)) { now = parts.findIndex((q) => within(q, x, y, z)); if (now < 0) now = newPart([x, y, z]); }
+    const part = parts[now];
+    of[k] = now; part.count += 3; part.low = Math.min(part.low, i, j, l); part.high = Math.max(part.high, i, j, l);
   }
-  const out = new tri.constructor(tri.length), places = new Float32Array(3 * n * parts.length), put = [];
-  let first = 0;
-  parts.forEach((part, k) => {
-    part.first = put[k] = first; first += part.count;
-    const M = part.start.M;
-    for (let i = 0, o = 3 * n * k; i < 3 * n; i += 3, o += 3) {
-      const x = at[i], y = at[i + 1], z = at[i + 2];
-      places[o] = M[0] * x + M[1] * y + M[2] * z; places[o + 1] = M[3] * x + M[4] * y + M[5] * z; places[o + 2] = M[6] * x + M[7] * y + M[8] * z;
-    }
-  });
-  for (let k = 0; k < of.length; k++) { const o = put[of[k]]; out[o] = tri[3 * k]; out[o + 1] = tri[3 * k + 1]; out[o + 2] = tri[3 * k + 2]; put[of[k]] += 3; }
-  return { tri: out, places, parts: parts.map(({ first: f, count, start }) => ({ first: f, count, start })) };
+  let first = 0, room = 0;
+  for (const part of parts) {
+    part.first = part.put = first; first += part.count;
+    part.from = Math.max(0, room - part.low); room = part.from + part.high + 1;
+  }
+  const out = new tri.constructor(tri.length), places = new Float32Array(3 * room), told = new Uint8Array(room);
+  for (let k = 0; k < tri.length; k++) {
+    const part = parts[of[(k / 3) | 0]], i = tri[k], o = part.from + i, M = part.start.M, x = at[3 * i], y = at[3 * i + 1], z = at[3 * i + 2];
+    out[part.put++] = i;
+    if (told[o]) continue;
+    told[o] = 1;
+    places[3 * o] = M[0] * x + M[1] * y + M[2] * z; places[3 * o + 1] = M[3] * x + M[4] * y + M[5] * z; places[3 * o + 2] = M[6] * x + M[7] * y + M[8] * z;
+  }
+  return { tri: out, places, parts: parts.map(({ first: f, count, start, from }) => ({ first: f, count, start, from })) };
 }
 /** A line told before the matrix M is applied. */
 const mulRow = (w, M) => [w[0] * M[0] + w[1] * M[3] + w[2] * M[6], w[0] * M[1] + w[1] * M[4] + w[2] * M[7], w[0] * M[2] + w[1] * M[5] + w[2] * M[8]];

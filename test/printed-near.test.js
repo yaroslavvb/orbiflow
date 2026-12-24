@@ -41,7 +41,7 @@ test('every triangle is read where the pattern is the same, and once; on oo and 
     assert.equal(near.parts.reduce((s, p) => s + p.count, 0), mesh.tri.length, sig);
     let tried = 0, off = 0, reach = 1;
     for (const p of near.parts) for (let i = p.first; i < p.first + p.count; i += 3 * 29) {
-      const at = [0, 1, 2].map((c) => 3 * (n * p.part + near.tri[i + c])), P = at.map((o) => [near.places[o], near.places[o + 1], near.places[o + 2]]);
+      const at = [0, 1, 2].map((c) => 3 * (p.from + near.tri[i + c])), P = at.map((o) => [near.places[o], near.places[o + 1], near.places[o + 2]]);
       const U = [0, 1, 2].map((c) => liftOf(1, mesh.uv[2 * near.tri[i + c]], mesh.uv[2 * near.tri[i + c] + 1])), mid = (V) => [0, 1, 2].map((e) => (V[0][e] + V[1][e] + V[2][e]) / 3);
       const read = apply(p.at, mid(P)), own = apply(shape.home, mid(U)), a = skinInk(rule, read), b = skinInk(rule, own);
       reach = Math.max(reach, apply(m.st.view, read)[2]);
