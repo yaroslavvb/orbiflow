@@ -26,6 +26,7 @@ section('his note of Sun 6 Dec 2026, 12:53: on the Peirce map Play slides the ma
   const run = async (pg, until, speed) => { await pg.evaluate(([u, v]) => window.orbiflow.goOn(true, u, v), [until, speed]); await pg.waitForFunction(() => !window.orbiflow.play(), null, { timeout: 30000 }); await rest(pg); };
   let { ctx, page: S } = await openBare({ viewport: { width: 1100, height: 800 } }, 'k=532&chart=peirce&print=commas');
   await S.evaluate(() => window.orbiflow.perf.tier(0));      // (the level held, for on a slow card it goes down between two pictures that are compared)
+  await S.evaluate(() => window.orbiflow.waitShaders());     // (until the ball's programs are made a 2D canvas draws it, with other edges: 5 % of the picture)
   await rest(S);
   const a0 = await at(S), px = 120, Spx = (0.39 * Math.min(a0.W, a0.H)) / K, d = px / Spx;
   ok(a0.chart === 'peirce' && a0.line && a0.line.pan === true && !a0.line.axis && Math.abs(a0.line.len - 4 * K) < 1e-9 && a0.line.t && a0.line.t[0] === -1 && a0.line.t[1] === 0 && a0.label === 'Let the map slide on' && /map slide on, across the picture/.test(a0.title) && a0.pressed === 'false',
