@@ -303,8 +303,11 @@ test('the chooser: what is in front, a choice kept for its surface, the figure w
   assert.equal(sv.set('roman'), true);
   assert.equal(sv.set('figure'), true);
   assert.deepEqual([sv.now(), sv.front(), took()], ['', 'painted-round', 'redraw changed surface-view:roman redraw changed surface-view:figure']);
-  // a surface with features on it has the figure alone, and one that never opens into a tile wears nothing
+  // a surface with features on it has the figure alone; the bare sphere has no sheet, and wears nothing (until Thu 24 Dec 2026 nor did the strips)
   m = makeModel(parseSignature('2*i'));
+  sv.load(null);
+  assert.deepEqual([sv.front(), sv.coated(), sv.drawing().pose.model], ['painted-flat', 'painted-flat', 'painted-flat']);
+  m = makeModel(parseSignature('1'));
   sv.load(null);
   assert.deepEqual([sv.front(), sv.coated(), sv.drawing().pose], ['figure', '', null]);
   m = makeModel(parseSignature('*632'));
