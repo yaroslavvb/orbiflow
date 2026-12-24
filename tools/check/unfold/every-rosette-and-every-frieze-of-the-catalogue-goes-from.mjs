@@ -139,9 +139,9 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   // telemetry once (principle 6). Since his note of Mon 14 Dec 2026, 10:00, one key carries Unfold and Zip it up: where
   // there is something to zip that key brings Zip it up, and the gray Unfold is the switch at the end of the zipper's
   // strip; where there is not, the key itself. An address opens the view on neither.
-  // (o∗234 and 2345678 were the two whose unfolding was not made yet until Thu 24 Dec 2026)
+  // (o∗234 and 2345678 were the two whose unfolding was not made yet until Thu 24 Dec 2026, and ∗2345678 for some hours more. Nine cross-caps and more are what is left)
   const gray = [], graySaid = [];
-  for (const [sig, why] of [['.', 'No symmetry to unfold'], ['1', 'No symmetry to unfold'], ['ff', 'All funnel: no tile to unfold'], ['22f', 'All funnel: no tile to unfold'], ['23', 'No pattern to unfold into'], ['*2345678', 'No unfolding yet'], ['xxxxxxxxxxx', 'No unfolding yet']]) {
+  for (const [sig, why] of [['.', 'No symmetry to unfold'], ['1', 'No symmetry to unfold'], ['ff', 'All funnel: no tile to unfold'], ['22f', 'All funnel: no tile to unfold'], ['23', 'No pattern to unfold into'], ['xxxxxxxxx', 'No unfolding yet'], ['xxxxxxxxxxx', 'No unfolding yet']]) {
     await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=0.5'); await P.reload();
     await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }); await waitFrames(P, 2);
     // (one that comes with the scissors on has the key when they are put away)

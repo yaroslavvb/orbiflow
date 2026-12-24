@@ -69,7 +69,8 @@ section('Unfold on o takes the live donut through the tube and flat tile to the 
           }
         }
         if (j === 0.999) { edge = await picture(page); continue; }
-        if (j === 1 && still) end = await picture(page);
+        // (the stage's last picture goes from over the Pattern in .34 s: torus-print.js, edgesOver)
+        if (j === 1 && still) { await page.waitForTimeout(500); end = await picture(page); }
         const s = await read(), tiled = !plane && j === 1;
         const phase = j === 0 ? s.stop === 'surface' : j === 0.25 ? s.t === 0.5
           : j === 0.5 ? s.stop === 'tile' : j === 0.75 ? s.tile === 0.5 : s.stop === 'pattern';

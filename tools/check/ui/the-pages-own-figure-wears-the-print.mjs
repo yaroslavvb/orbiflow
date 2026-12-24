@@ -21,7 +21,7 @@ const up = (page) => page.evaluate(() => {
 });
 /** The figure's own pixels, as the stage draws it now: a list of colours, all of them where the figure is. */
 const figure = (page) => page.evaluate(() => {
-  window.orbiflow.stage.render(performance.now());
+  window.orbiflow.stage.dropLast?.(); window.orbiflow.stage.render(performance.now());
   const t = document.createElement('canvas'), n = 160; t.width = t.height = n;
   const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(document.getElementById('c3'), 0, 0, n, n);
   const d = g.getImageData(0, 0, n, n).data, px = [];
