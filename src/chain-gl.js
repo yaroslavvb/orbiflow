@@ -947,7 +947,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     one ||= take((it) => isFolding(it.name) && isFree(it)) || take(isFree);
     if (!one) return false;
     turns.add(one);
-    return turns.busy();
+    if (!turns.busy()) gl.flush?.();     // (the card made it on an earlier visit, and nobody waits for it. Whether more wait behind it is asked in the next call)
+    return true;
   }
   /** A picture begins, whole, on the canvas. */
   function beginPicture(isMoving) {
