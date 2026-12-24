@@ -41,7 +41,7 @@ const press = (P) => P.evaluate(() => { const S = window.__spy; window.__at = pe
 const after = (P, frames) => P.evaluate(async (frames) => {
   await window.__step.frames(frames);
   const c3 = document.getElementById('c3'), u = window.orbiflow.unfold.state(), z = window.orbiflow.zip.state(), strip = document.getElementById(z.open ? 'zip-range' : 'unf-range').getBoundingClientRect();
-  const said = { ms: performance.now() - window.__at, unf: { open: u.open, holding: !!u.holding, playing: !!u.playing, j: u.j }, zip: { open: z.open, busy: z.busy, auto: z.auto, pos: z.pos }, ...window.__spy, page: Number(getComputedStyle(c3).opacity), strip: strip.width > 40 && strip.height > 0 };
+  const said = { ms: performance.now() - window.__at, unf: { open: u.open, holding: !!u.holding, playing: !!u.playing, j: u.j }, zip: { open: z.open, busy: z.busy, auto: z.auto, pos: z.pos }, ...window.__spy, page: Number(getComputedStyle(c3).opacity), strip: strip.width > 40 && strip.height > 0, prints: document.getElementById('print-pick').getClientRects().length > 0 };
   window.orbiflow.stage.render(performance.now());
   const t = document.createElement('canvas'), n = 120; t.width = t.height = n;
   const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(c3, 0, 0, n, n);
@@ -96,11 +96,13 @@ section('the first press of Unfold and of Zip asks the card for nothing: the pag
   }
 
   // ---- Zip; and before the patch is there its key pressed, a hand on it, or two fingers over it
+  const keys = [];
   for (const [what, hash] of [['the projective plane', 'k=x&print=quotient&gk=zip'], ['the torus', 'k=oo&print=quotient&gk=zip'], ['a pillow', 'k=2222&print=quotient&gk=zip']]) {
     const { ctx, P } = await openHeld(hash);
     const before = await after(P, 0), asked = await press(P);
     ok(asked === 0, `Zip on ${what}: the press asks the card nothing`, `(${asked} questions)`);
     const wait = await after(P, WAIT);
+    keys.push([what, before.prints, wait.prints]);
     ok(wait.zip.open && wait.zip.busy && wait.strip && wait.guest === 0 && wait.page === 1 && same(before, wait),
       `Zip on ${what}: while the programs are made the strip is up, the page's own figure stands there with its print, and nothing of the patch is drawn`, `(${wait.ms.toFixed(0)} ms after the press: ${wait.guest} draws, the figure at ${wait.page})`);
     if (/k=x/.test(hash)) {
@@ -134,6 +136,9 @@ section('the first press of Unfold and of Zip asks the card for nothing: the pag
     }
     await ctx.close();
   }
+
+  // (the patch wears no print: the prints' key is gone with the press, though the painted figure still stands there. It went when the patch came, under the finger)
+  ok(keys.some(([, had]) => had) && keys.every(([, , has]) => !has), 'the prints\' key, which Zip it up has none of, goes with the press and not when the patch comes', `(${keys.map(([what, had, has]) => `${what}: ${had ? 'there' : 'none'} before, ${has ? 'there' : 'none'} after`).join('; ')})`);
 
   // ---- the Pattern's painter: a new rule on the figure, and Unfold at once; then shut, and all at rest
   {
