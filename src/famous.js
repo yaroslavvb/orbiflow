@@ -144,17 +144,17 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   const catOf = () => (at ? tree.cats.find((c) => c.id === at) || null : null);
   /** What a hand can press on the board: a bag's symbols and its sign (where it opens), an open bag's keys. */
   const items = () => [...board.querySelectorAll('.famous-mini, .famous-sign:not(:disabled), .famous-tile')];
-  /** The room the board has: the body's, less its own padding. Cached across opens at the same viewport size to avoid forced sync layout. */
+  /** The room the board has: the body's, less its own padding. Kept for each of the two books, whose heads are of two heights, across opens at the same viewport size to avoid forced sync layout. */
   const room = (force = false) => {
     const vw = typeof window !== 'undefined' ? window.innerWidth : 0;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 0;
-    if (!force && lastRoom && lastRoom.vw === vw && lastRoom.vh === vh && lastRoom.w > 0 && lastRoom.h > 0) {
+    if (!force && lastRoom && lastRoom.mode === mode && lastRoom.vw === vw && lastRoom.vh === vh && lastRoom.w > 0 && lastRoom.h > 0) {
       return lastRoom;
     }
     const cs = getComputedStyle(els.body), px = (v) => parseFloat(v) || 0;
     const w = els.body.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight);
     const h = els.body.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom);
-    if (w > 0 && h > 0) lastRoom = { vw, vh, w, h };
+    if (w > 0 && h > 0) lastRoom = { mode, vw, vh, w, h };
     return { w, h };
   };
   const syncKeyHere = (b, e, now, miniHue = null) => {

@@ -76,6 +76,7 @@ export const FILES = [
   'pane/on-the-projective-chart-and-riemanns-sphere-the-domain-prints.mjs',
   'pane/the-commas-drawn-round.mjs',
   'ui/the-famous-ones-desktop-phone-toy-dark.mjs',
+  'ui/nothing-of-the-catalogue-is-cut-at-an-edge.mjs',
   'ui/what-a-surface-opens-with.mjs',
   'model/where-a-kaleidoscope-stands.mjs',
   'pane/the-marks-of-the-group-shown-and-hidden-by-the-letter-g.mjs',
