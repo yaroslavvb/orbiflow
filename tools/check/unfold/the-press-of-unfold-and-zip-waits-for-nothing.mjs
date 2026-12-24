@@ -104,11 +104,12 @@ section('the first press of Unfold and of Zip asks the card for nothing: the pag
     ok(wait.zip.open && wait.zip.busy && wait.strip && wait.guest === 0 && wait.page === 1 && same(before, wait),
       `Zip on ${what}: while the programs are made the strip is up, the page's own figure stands there with its print, and nothing of the patch is drawn`, `(${wait.ms.toFixed(0)} ms after the press: ${wait.guest} draws, the figure at ${wait.page})`);
     if (/k=x/.test(hash)) {
-      await P.evaluate(() => { document.getElementById('zip-next').click(); });
+      // (pressed, taken back, and pressed again)
+      const says = await P.evaluate(() => { const key = document.getElementById('zip-next'); return [1, 2, 3].map(() => { key.click(); return key.dataset.state; }); });
       const kept = await after(P, 4);
       await release(P);
       const at = await going(P), went = await after(P, 1);
-      ok(kept.guest === 0 && at > 0 && went.guest > 0, `Zip on ${what}: its key pressed before the patch is there plays it when it comes`, `(${at.toFixed(0)} ms after the press)`);
+      ok(says.join() === 'pause,zip,pause' && kept.guest === 0 && at > 0 && went.guest > 0, `Zip on ${what}: its key pressed before the patch is there says at once that it plays, and plays it when it comes`, `(the key: ${says.join(', ')}; ${at.toFixed(0)} ms after the press)`);
     } else if (/k=2222/.test(hash)) {
       const had = await P.evaluate(() => {
         const c = document.getElementById('zipc'), r = c.getBoundingClientRect(), zip = window.orbiflow.zip;

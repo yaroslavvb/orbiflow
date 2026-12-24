@@ -534,8 +534,8 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   const stops = () => !!flag('zip.through');
   /** Does one press play all that is left? Not where nothing moves: there a press is a step. */
   const through = () => stops() && !!stage && stage.R.ok && !stage.R.reducedMotion;
-  /** Is a play on: a step in motion, or the rest before the next of the key's? */
-  const playing = () => auto || !!busy;
+  /** Is a play on: a step in motion, the rest before the next of the key's, or one that begins when the patch comes? */
+  const playing = () => auto || !!busy || !!(making && goesOn);
   function stopAuto() { auto = false; if (restTimer) { clearTimeout(restTimer); restTimer = 0; } }
   const stepAfter = (ms) => { restTimer = setTimeout(() => { restTimer = 0; if (open && auto) step(1); else stopAuto(); }, ms); };
   /** A step of the key's play has landed: the next one after a moment, until none is left. rested: the step's own motion ended in a rest. */
@@ -546,7 +546,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   }
   /** The key: plays what is left; with a play on, stops it where it is; with all of it zipped, begins again from the pieces. */
   function toggle() {
-    if (making) { goesOn = true; return; }                    // (pressed before the patch is there: it plays when it comes)
+    if (making) { goesOn = !goesOn; panel(); return; }        // (pressed before the patch is there: it plays when it comes, and the key says so)
     if (!open || !all || !N()) return;
     if (!stops()) { go(1); return; }                          // (the flag off: one step a press, and a step on its way lands first)
     if (playing()) { pause(); return; }
