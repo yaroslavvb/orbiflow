@@ -540,14 +540,18 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = []) {
   };
   /**
    * A triangle that no other diagonal sets right lies the wrong way round because its longest side is bent, on the map, by more than the triangle is high. Cut in the middle, the side's halves
-   * are bent by a quarter of that each, and the triangle is as high as before. (On the cell it lies the right way round, and so it comes right in a few rounds.)
+   * are bent by a quarter of that each, and the triangle is as high as before. (On the cell it lies the right way round, and so it comes right in a few rounds: all but where its corners are
+   * as good as in a row there too. So a side is not cut whose two ends are one corner too many already.)
    */
   const straighten = () => {
     for (let r = 0; r < 8; r++) {
       const touched = [], bent = [];
       for (let t = 0; t < T.length; t += 3) if (!(sense * round(T[t], T[t + 1], T[t + 2]) > 0)) bent.push({ t, was: [T[t], T[t + 1], T[t + 2]] });
       if (!bent.length) return;
-      for (const { t, was } of bent) { const { k, far } = longest(t); if (far > LEAST * LEAST && was.every((v, i) => T[t + i] === v)) cutSewn(t + k, 0.5, touched); }
+      for (const { t, was } of bent) {
+        const { k, far } = longest(t), short = far < BESIDE_WIDE ** 2 && onFigure(T[t + k], T[next(t + k)]) < (BESIDE * size) ** 2;
+        if (!short && was.every((v, i) => T[t + i] === v)) cutSewn(t + k, 0.5, touched);
+      }
       if (!touched.length) return;
       turn([...new Set(touched)]);
     }
@@ -636,6 +640,8 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = []) {
   // (what cannot go for the corners round it may once some of those have gone)
   for (let r = 0; r < 3 && thin(r > 0); r++) yield;
   for (let r = 0; r < 6 && mend(); r++) yield;
+  // (nor does the mending, which moves corners and cuts sides, leave them all apart)
+  if (thin(true)) { yield; for (let r = 0; r < 3 && mend(); r++) yield; }
 
   // (the points that are on no triangle any more are left out)
   const to = new Int32Array(n).fill(-1), kept = [];
