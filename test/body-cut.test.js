@@ -21,9 +21,11 @@ const ONE = 'k=ooo&p=cCd.Abe.aef.dfB&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/7.1315
 const TWO = 'k=ooo&p=cCd.bBe.Aef.afd&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_7/6.04712_0_0';
 const NONE = 'k=ooo&p=Bcd.bde.Caf.efA&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/7.1315_0_6/6.04712_0_0/7.1315_0_7';
 
-const kept = new Map();
+const kept = new Map(), opened = new Map();
 /** { m, B }: the model of an address and its body, made once. */
 const at = (address) => { if (!kept.has(address)) kept.set(address, (() => { const m = decode(address); return { m, B: bodyFor(m) }; })()); return kept.get(address); };
+/** That body opened along the cuts of its model, made once too. */
+const cutAt = (address) => { if (!opened.has(address)) { const { m, B } = at(address); opened.set(address, cutBody(B, m)); } return opened.get(address); };
 const p3 = (A, i) => A.subarray(3 * i, 3 * i + 3);
 const places = (B, m, whole = false) => placesOf(B, m, { places: new Float64Array(3 * B.n), whole }).places;
 
@@ -90,7 +92,7 @@ test('the places are those of the pattern: one place for every point of the body
     assert.ok(Math.abs(sum - areaOfState(m.st)) < 1e-6, `${address}: the area is ${sum}`);
     assert.ok(copies > 100 && off < 1e-6, `${address}: the copies of a point are ${off} apart`);
     assert.equal(cracks(B), 0, `${address}: the body has cracks`);
-    assert.equal(cracks(cutBody(B, m)), 0, `${address}: the body with its cuffs has cracks`);
+    assert.equal(cracks(cutAt(address)), 0, `${address}: the body with its cuffs has cracks`);
   }
 });
 
@@ -135,7 +137,7 @@ test('the reference itself is not moved, and plain oo and ooo are their own refe
 
 test('the cuts: closed lines of the mesh, each on its own axis, with as many pieces as he sees', () => {
   for (const [address, cuts, pieces] of [['k=oo', 2, 1], [HIS, 3, 2], [KLEIN, 6, 4], ['k=ooo', 3, 1], [ONE, 4, 2], [NONE, 5, 3]]) {
-    const { m, B } = at(address), C = cutBody(B, m), P = places(C, m, true), edges = new Set();
+    const { m } = at(address), C = cutAt(address), P = places(C, m, true), edges = new Set();
     assert.equal(shownCuts(m.st).length, cuts, address);
     assert.equal(C.open.pieces.length, pieces, address);
     for (let j = 0; j < C.tri.length; j++) { const a = C.twin[C.tri[j]], b = C.twin[C.tri[j % 3 === 2 ? j - 2 : j + 1]]; edges.add(a < b ? a + ',' + b : b + ',' + a); }
@@ -225,19 +227,19 @@ test('after a cut of his own every point keeps the place it has: nothing moves',
 });
 
 test('a cut 7 long may be twisted by nearly half a turn before the next: the body is carried on; and where it cannot be, it says so', () => {
-  const start = () => { const m = makeModel(parseSignature('ooo')); return { m, B: bodyFor(m) }; }, cutAt = (at, a, b) => { const { m } = at, before = { ...m }, tok = endTokens(m), { id } = doCut(m, tok.end(a), tok.end(b)); at.B = bodyAfter(at.B, before, m); return id; };
+  const start = () => { const m = makeModel(parseSignature('ooo')); return { m, B: bodyFor(m) }; }, press = (at, a, b) => { const { m } = at, before = { ...m }, tok = endTokens(m), { id } = doCut(m, tok.end(a), tok.end(b)); at.B = bodyAfter(at.B, before, m); return id; };
   const whole = ({ m, B }) => { const { sum } = areas(B, m); return fits(B, m) && cracks(B) === 0 && Math.abs(sum - areaOfState(m.st)) < 1e-6; };
-  const one = start(), id = cutAt(one, 'A', 'b');
+  const one = start(), id = press(one, 'A', 'b');
   setTw(one.m, id, 0.45);
   doJoin(one.m, id);
-  cutAt(one, 'a', 'B');
+  press(one, 'a', 'B');
   assert.ok(!one.B.afresh && whole(one));
   // (three hidden cuts twisted that he has no sliders for, two of them 7 and 9 long, the print would be folded over a fiftieth of itself)
   const two = start();
   setLen(two.m, 1, 1.748); setTw(two.m, 5, -0.16);
-  doJoin(two.m, cutAt(two, 'B', 'c'));
+  doJoin(two.m, press(two, 'B', 'c'));
   for (const [c, tw] of [[1, -0.38], [3, -0.31], [7, 0.35], [8, 0.28]]) setTw(two.m, c, tw);
-  cutAt(two, 'b', 'c');
+  press(two, 'b', 'c');
   assert.ok(two.B.afresh && whole(two));
 });
 
@@ -245,15 +247,15 @@ test('a cut that stays lies where it lay, though its Length was moved before the
   const rimOf = (C, c) => C.sides.find((x) => x.c === Number(c) && x.s === 0).rim.map((i) => p3(C.X, i));
   /** The sharpest corner of a closed curve, in degrees. */
   const sharpest = (rim) => { const n = rim.length, ways = rim.map((p, k) => { const v = [0, 1, 2].map((q) => rim[(k + 1) % n][q] - p[q]), l = Math.hypot(...v); return v.map((x) => x / l); }); return Math.max(...ways.map((v, k) => { const w = ways[(k + 1) % n]; return (180 / Math.PI) * Math.acos(Math.min(1, v[0] * w[0] + v[1] * w[1] + v[2] * w[2])); })); };
-  const m = makeModel(parseSignature('ooo')), cutAt = (B, a, b) => { const before = { ...m }, tok = endTokens(m), { id } = doCut(m, tok.end(a), tok.end(b)); return { id, B: bodyAfter(B, before, m) }; };
-  const one = cutAt(bodyFor(m), 'A', 'b'), was = rimOf(cutBody(one.B, m), one.id);
+  const m = makeModel(parseSignature('ooo')), press = (B, a, b) => { const before = { ...m }, tok = endTokens(m), { id } = doCut(m, tok.end(a), tok.end(b)); return { id, B: bodyAfter(B, before, m) }; };
+  const one = press(bodyFor(m), 'A', 'b'), was = rimOf(cutBody(one.B, m), one.id);
   // (its two sides are stretched differently by that: told by the pattern alone, the line would cross every edge of the mesh a hair from where it did)
   setLen(m, one.id, 4.5); setTw(m, one.id, 0.2);
-  const two = cutAt(one.B, 'c', 'C'), C = cutBody(two.B, m), now = new Set(rimOf(C, one.id).map((p) => p.join())), { sum, turned } = areas(two.B, m);
+  const two = press(one.B, 'c', 'C'), C = cutBody(two.B, m), now = new Set(rimOf(C, one.id).map((p) => p.join())), { sum, turned } = areas(two.B, m);
   assert.ok(!two.B.afresh && was.every((p) => now.has(p.join())), 'the first cut has moved on the body');
   assert.ok(turned === 0 && cracks(two.B) === 0 && Math.abs(sum - areaOfState(m.st)) < 1e-6);
   for (const { c } of C.sides) assert.ok(sharpest(rimOf(C, c)) < 20, `cut ${c} after two: ${sharpest(rimOf(C, c))}`);
-  for (const address of ['k=oo', HIS, 'k=ooo', ONE, TWO, NONE, KLEIN]) { const { m: own, B } = at(address), D = cutBody(B, own); for (const { c } of D.sides) assert.ok(sharpest(rimOf(D, c)) < 20, `${address}, cut ${c}: ${sharpest(rimOf(D, c))}`); }
+  for (const address of ['k=oo', HIS, 'k=ooo', ONE, TWO, NONE, KLEIN]) { const D = cutAt(address); for (const { c } of D.sides) assert.ok(sharpest(rimOf(D, c)) < 20, `${address}, cut ${c}: ${sharpest(rimOf(D, c))}`); }
 });
 
 test('three cuts 7 to 9 long have a body, though the page tells their lengths only to a thousandth there', () => {
@@ -264,7 +266,7 @@ test('three cuts 7 to 9 long have a body, though the page tells their lengths on
 
 test('the pieces stand apart by an even gap, and closed they are the body', () => {
   for (const [address, cuts] of [[HIS, [1, 2, 3]], ['k=oo', [1, 2]], [KLEIN, [1, 2, 3, 4, 5, 6]], [ONE, [1, 2, 3, 5]]]) {
-    const { m, B } = at(address), C = cutBody(B, m), shut = standAt(C, C.open, 0, new Float64Array(3 * C.n)), open = standAt(C, C.open, 1, new Float64Array(3 * C.n));
+    const C = cutAt(address), shut = standAt(C, C.open, 0, new Float64Array(3 * C.n)), open = standAt(C, C.open, 1, new Float64Array(3 * C.n));
     assert.ok(shut.every((x, i) => x === C.X[i]));
     for (const { c, normal } of C.open.planes) {
       // (point by point the one rim stands over the other)
@@ -340,7 +342,7 @@ test('the loop about two ends is the curve his Cut cuts along', () => {
 });
 
 test('names, numbers, and what is under a finger', () => {
-  const { m, B } = at(HIS), C = cutBody(B, m), names = namesOn(C), numbers = numbersOn(C), { eye } = C.base;
+  const C = cutAt(HIS), names = namesOn(C), numbers = numbersOn(C), { eye } = C.base;
   assert.deepEqual(names.map((x) => x.key + (x.key.length > 2 ? '' : x.s)).sort(), ['c1+', 'c1-', 'c2+', 'c2-', 'c30', 'c31']);
   assert.deepEqual(numbers.map((x) => x.c), [1, 2, 3]);
   for (const { points } of numbers) assert.equal(C.twin[points[0]], C.twin[points[1]]);
@@ -354,14 +356,14 @@ test('names, numbers, and what is under a finger', () => {
   }
   assert.ok(Math.abs(Math.hypot(...eye) - 1) < 1e-9);
   // (a curve between two pairs of pants that is not shown has neither name nor number)
-  const plain = at('k=oo'), D = cutBody(plain.B, plain.m);
+  const D = cutAt('k=oo');
   assert.deepEqual(namesOn(D).map((x) => x.key).sort(), ['c1+', 'c1-', 'c2+', 'c2-']);
   assert.deepEqual(numbersOn(D).map((x) => x.c), [1, 2]);
 });
 
 test('dressed in the Quotient or in the Pants it shows the print that lies there, with a Twist too', () => {
   for (const [address, twists] of [['k=oo', [0.31, -0.42, 0.5]], [HIS, [0.1, -0.37, 0.25]], [KLEIN, null], ['k=o33', [0.4, -0.2]]]) {
-    const { B } = at(address), m = decode(address), C = cutBody(B, m);
+    const m = decode(address), C = cutAt(address);
     if (twists) Object.keys(m.st.cuts).forEach((c, k) => setTw(m, c, twists[k]));
     // its triangles stand hexagon by hexagon, those that wear the print first
     assert.equal(C.hexagons.reduce((from, x) => { assert.equal(x.from, from); assert.equal(x.side < 0, from < C.print); return from + x.count; }, 0), C.triTile.length);
@@ -383,7 +385,7 @@ test('dressed in the Quotient or in the Pants it shows the print that lies there
 });
 
 test('dressed fills the row that it filled before, and makes one where it has none of its size', () => {
-  const { m, B } = at(HIS), C = cutBody(B, m), rule = skinPrint(m, 'quotient'), { places } = dressed(C, m, rule), kept = places.slice();
+  const { m } = at(HIS), C = cutAt(HIS), rule = skinPrint(m, 'quotient'), { places } = dressed(C, m, rule), kept = places.slice();
   places.fill(0);
   assert.equal(dressed(C, m, rule, places).places, places);
   assert.deepEqual(places, kept);
