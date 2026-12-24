@@ -1568,6 +1568,8 @@ test('a desk that its card\'s name locks at level 0 gets the levels of an integr
   assert.deepEqual(moves[0].slice(1), [1, 'card-late']);
   assert.ok(moves[0][0] <= 5, JSON.stringify(moves));
   assert.deepEqual(levelsOf(moves), [1, 2, 3], 'and from there on it is a small card like any other');
+  // (and as soon: levels 1 and 2 cost it the same, and in the telemetry the one who had such a card was gone after 19 s)
+  assert.ok(moves[2][0] - moves[0][0] <= 5, JSON.stringify(moves));
   assert.deepEqual([m.gov.mode, m.gov.snapshot().gpuClass], ['auto', 'desktop_igpu']);
   assert.deepEqual(m.run(600), []);
   m.gov.dispose();
@@ -1590,6 +1592,10 @@ test('a desk that its card\'s name locks at level 0 gets the levels of an integr
   m.gov.dispose();
   m = moving(CARDS.geforceFirefox, (level) => [60, 10, 10, 5][level], { tells: false, by: 'clock' });
   assert.deepEqual(levelsOf(m.run(600)), [1]);
+  m.gov.dispose();
+  // (one that is still late with it goes on to level 3 when the trial of the first step is over)
+  m = moving(CARDS.geforceFirefox, (level) => [90, 40, 40, 11][level], { tells: false, by: 'clock' });
+  assert.deepEqual(levelsOf(m.run(18)), [1, 2, 3], JSON.stringify(m.moves));
   m.gov.dispose();
   m = moving(CARDS.geforceFirefox, () => 5, { tells: false, by: 'clock', held: 0.5 });
   const tried = m.run(600);

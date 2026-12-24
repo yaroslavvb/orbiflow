@@ -127,9 +127,9 @@ export function createGovernor(opts = {}) {
   // When the governor moved the level of its own accord, lately: two such moves are enough (THRASH_GUARD_WINDOW_MS).
   const recentAutoTransitions = [];
   // A card that stays late is given what lies past its class (stepPast): how far behind it is, by the looks at the meter (at 1 it is
-  // given it); how often it was, and until when it is not given or taken back again; and where the card does not tell its time, the
-  // trial of it: the looks to go, and what was lost for every picture drawn before.
-  let behind = 0, timesLate = 0, lateUntil = -Infinity, trialLooks = 0, trialLost = 0;
+  // given it); how often it was, and until when it keeps it; and where the card does not tell its time, the trial of it: the looks to
+  // go, what was lost for every picture drawn before, and from when on it is given again what a trial has taken back.
+  let behind = 0, timesLate = 0, lateUntil = -Infinity, trialLooks = 0, trialLost = 0, againFrom = -Infinity;
 
   /** The level stands where it is: somebody holds it, the card's class locks it, or the governor is off. */
   const isHeld = () => mode === 'manual' || mode === 'locked' || flag('perf.governor') !== true;
@@ -261,7 +261,7 @@ export function createGovernor(opts = {}) {
     if (trialLooks > 0) return judgeTrial(ts);
     // (level 3 has nothing for a print that is no fluid under a finger: plan-late.js, paneShare)
     const hasMore = device.past === 'small' || (isSmall && tier === 2 && (isFluid || !device.isTouch()));
-    if (isLate && hasMore && ts >= lateUntil) return stepPast(ts);
+    if (isLate && hasMore && ts >= againFrom) return stepPast(ts);
     return why ? stepDown(why, ts) : stepUpIfCalm(ts);
   }
 
@@ -292,7 +292,8 @@ export function createGovernor(opts = {}) {
   }
 
   // What lies past the class of a card that stays late: level 3, or for a desk that its card's name had locked at level 0 the class
-  // of an integrated card. Each time it is so, it stays so for twice as long at least: the level may not go up and down.
+  // of an integrated card, and level 3 after those if it is still late. Each time it is so, it stays so for twice as long at least: the
+  // level may not go up and down.
   function stepPast(ts) {
     lateUntil = ts + C.LATE_WAIT_MS * 2 ** timesLate++;
     trialLooks = look.cardMs > 0 ? 0 : C.TRIAL_LOOKS;
@@ -305,12 +306,15 @@ export function createGovernor(opts = {}) {
     return tier === 3 ? moveTo(2, why, ts) : applyClass(device.showSmall(false), why).changedState;
   }
   // Late pictures alone do not say that the card is late: the clock may be held (a battery saver's 30 Hz), or the machine busy. With .38
-  // of the pixels a card is late far less often, and what is no less late after four seconds gets its picture back.
+  // of the pixels a card is late far less often, and what is no less late after four seconds gets its picture back, for the rest of the
+  // time that it would have gone without.
   function judgeTrial(ts) {
-    return --trialLooks === 0 && look.winLost > C.TRIAL_LEFT * trialLost * look.winFrames && stepBack('card-not-late', ts);
+    if (--trialLooks > 0 || look.winLost <= C.TRIAL_LEFT * trialLost * look.winFrames) return false;
+    againFrom = lateUntil;
+    return stepBack('card-not-late', ts);
   }
   function forgetLateness() {
-    behind = 0; timesLate = 0; lateUntil = -Infinity; trialLooks = 0;
+    behind = 0; timesLate = 0; lateUntil = againFrom = -Infinity; trialLooks = 0;
   }
 
   // The slow step up: after 900 frames of calm motion, unless two drops latched the level or it flips to and fro. What was given past

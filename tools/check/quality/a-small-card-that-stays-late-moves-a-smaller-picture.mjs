@@ -10,8 +10,10 @@ import { steppedAt } from '../helpers/stepped-at.mjs';
 //   2. The prints that are no fluid have .7 of it while they move, the Clocks as long as they go, and all of it when they
 //      have stood for 0.7 s. Under a finger they keep all of it: a canvas that changes its size in a drag comes up blank
 //      for a frame.
-//   3. The page goes there by itself where a small card's pictures come late, and on his own devices never.
-const UHD = 'ANGLE (Intel, Mesa Intel(R) UHD Graphics 600 (GLK 2), OpenGL ES 3.2)', M5 = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)';
+//   3. The page goes there by itself where a small card's pictures come late, and on his own devices never. A small card is also
+//      one in a laptop whose name is on no list, and which the page therefore holds at its first level until it is plainly late.
+const UHD = 'ANGLE (Intel, Mesa Intel(R) UHD Graphics 600 (GLK 2), OpenGL ES 3.2)', ARC = 'ANGLE (Intel, Intel(R) Arc(TM) 140T GPU (16GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)';
+const M5 = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)';
 
 /** How wide the pane's canvases are that show something, and the level. */
 const widths = (page) => page.evaluate(() => {
@@ -26,6 +28,7 @@ section('a small card that stays late is given a smaller picture to move, and gi
   // (his laptop's window on a screen of one pixel to a CSS pixel, as a small laptop has)
   const small = { ...desk, dpr: 1 }, whole = small.viewport.width, off = [], said = [];
   const like = (got, want) => Math.abs(got / want - 1) < 0.01;
+  let least = 0;                                                                // how wide the Jets' picture is on a small card at the lowest level
 
   for (const [name, hash] of [['Jets on the disc', 'k=*642&chart=disc&print=jets'], ['Jets on the globe', 'k=*222&chart=globe&print=jets']]) {
     const at = {};
@@ -42,6 +45,7 @@ section('a small card that stays late is given a smaller picture to move, and gi
     }
     said.push(`${name} ${at[2].join(' and ')} px at level 2, ${at[3].join(' and ')} at 3`);
     if (!at[3].every((w, i) => like(w, 0.62 * at[2][i]))) off.push(said.at(-1));
+    least ||= at[3][1];
   }
   ok(off.length === 0 && said.length === 2, 'at the lowest level the picture of the Jets has .62 of its size, at rest and under Play', (off.length ? off : said).join('; '));
 
@@ -78,11 +82,12 @@ section('a small card that stays late is given a smaller picture to move, and gi
     ok(b.moving && b.tier === 3 && a.print.length === 1 && b.print.join() === a.print.join(), 'and under a finger it keeps its size', JSON.stringify([a, b]));
   }
 
-  // The page's own walk, on a clock that a busy machine cannot disturb: three of every four pictures are lost, and half of them at
-  // the lowest level, whose picture takes the card half the time.
+  // The page's own walk, on a clock that a busy machine cannot disturb: three of every four pictures are lost at the first level, two
+  // of three at the next two, and half of them at the lowest.
   off.length = 0; said.length = 0;
   for (const [name, device, hash, card, most] of [
     ['a small card, the Jets', small, 'k=*642&chart=disc&print=jets', UHD, 3], ['a small card, the Quotient', small, 'k=*642&chart=disc&print=quotient', UHD, 3],
+    ['a small card that its name does not tell, the Jets', small, 'k=*642&chart=disc&print=jets', ARC, 3],
     ['his laptop', small, 'k=*642&chart=disc&print=jets', M5, 0], ['his iPad', { ...ipad, dpr: 1 }, 'k=*642&chart=disc&print=jets', 'Apple GPU', 2], ['his Pixel 9', { ...pixel, dpr: 1 }, 'k=*642&chart=disc&print=jets', 'Mali-G715', 2],
   ]) {
     const { ctx, page } = await steppedAt(device, hash, 'tier=auto', true, card);
@@ -94,16 +99,17 @@ section('a small card that stays late is given a smaller picture to move, and gi
       for (const from = performance.now(); performance.now() - from < 10000;) {
         const { tier } = window.orbiflow.perf.tier();
         if (!out.length || out.at(-1)[0] !== tier) out.push([tier, Math.round((performance.now() - from) / 100) / 10]);
-        S.ms = tier === 3 ? 100 / 3 : 200 / 3;
+        S.ms = [200 / 3, 50, 50, 100 / 3][tier];
         await S.frame();
       }
       return out;
     });
+    const { fluid } = await widths(page);
     await ctx.close();
-    said.push(`${name}: ${walk.map(([t, s]) => `level ${t} at ${s} s`).join(', ')}`);
+    said.push(`${name}: ${walk.map(([t, s]) => `level ${t} at ${s} s`).join(', ')}${fluid ? `, and the picture ${fluid} px wide` : ''}`);
     const top = Math.max(...walk.map(([t]) => t));
-    if (most === 3 ? walk.at(-1)[0] !== 3 : top > most) off.push(said.at(-1));
+    if (most === 3 ? walk.at(-1)[0] !== 3 || (fluid && !like(fluid, least)) : top > most) off.push(said.at(-1));
   }
-  ok(off.length === 0 && said.length === 5, 'a small card whose pictures come late is given the lowest level within ten seconds and stays there; his laptop stays at the first, and his iPad and his Pixel are given nothing below the levels they had', (off.length ? off : said).join('; '));
+  ok(off.length === 0 && said.length === 6, 'a small card whose pictures come late is given the lowest level within ten seconds and stays there, whatever its name says; his laptop stays at the first, and his iPad and his Pixel are given nothing below the levels they had', (off.length ? off : said).join('; '));
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
 }, 30);
