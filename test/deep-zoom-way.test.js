@@ -6,11 +6,12 @@ import assert from 'node:assert/strict';
 import { createDisc } from '../src/disc.js';
 import { createHandChart } from '../src/hand-chart.js';
 import { createPageCamera } from '../src/page-camera.js';
-import { makeModel, settle } from '../src/model.js';
+import { featuresOf, makeModel, settle } from '../src/model.js';
 import { protoStats, scene } from '../src/pattern.js';
 import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
-import { ORIGIN, apply, dist } from '../src/hyp.js';
+import { ORIGIN, apply, dist, inv, mcross, mdot, mul } from '../src/hyp.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
+import { createPageWeave } from '../src/page-weave.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { leastOn, sheetOf } from '../src/tile-sheet.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
@@ -219,4 +220,69 @@ test('past 16 times a picture that stands in a funnel has the funnel in its list
     } finally { pic.end(); }
   }
   assert.ok(whole >= 8, `${whole} pictures stood whole in a funnel`);
+});
+
+// (Nor had it anything where the window stood past the cut of a cusp: the tiles round it are listed by their outlines, a mirror by the ends of its
+// stretches, and both are cut off inside the cusp. Zoomed in towards one, every mirror of ∗23∞ went at one stroke as the picture passed 16 times:
+// seen on Thu 24 Dec 2026, before the shorter walk went out.)
+test('past 16 times a picture that stands in a cusp has the mirrors that run through it in its list, and the tiles, one at every place', () => {
+  const [W, H] = [1376, 894], no = () => false;
+  let lost = 0, bare = 0;
+  for (const [sig, chart] of [['*23∞', 'disc'], ['3*∞', 'disc'], ['*∞∞∞∞', 'disc'], ['*∞∞∞∞', 'klein']]) for (const which of [0, 1]) {
+    const pic = picture(sig, chart, W, H), { m, disc } = pic, page = { view: pic.view, print: { kind: 'jets', size: [], cornerSize: [] }, pane: { collar: null }, layout: {}, choice: { sel: [], active: null, pv: null }, hand: { probe: null } };
+    const { sceneRadius } = createPageSceneReach({ page, getDisc: () => disc, strandy: no, figured: no, marksOn: no });
+    try {
+      // (towards one of the two cusps nearest by, as far out as the rim is not in the picture yet)
+      const home = scene(m, 3.4, { cache: false }), X = home.ideal.concat(home.tips).map((c) => c.X).sort((a, b) => a[2] - b[2])[which], k = 0.9 * disc.Rpx() / X[2], ax = W / 2 + k * X[0], ay = H / 2 - k * X[1];
+      for (const z of [17, 30]) {
+        while (pic.z() < z) pic.camera.zoomPattern(1.12, ax, ay, Math.log(1.12));
+        const G = disc.hypGeom(), R = sceneRadius(), at = `${sig}, ${chart} at ${pic.z().toFixed(0)} times about ${ax.toFixed(0)}, ${ay.toFixed(0)}`, seen = [];
+        for (let i = 0; i <= 12; i++) for (let j = 0; j <= 8; j++) seen.push(unproject(G, (W * i) / 12, (H * j) / 8).p);
+        // (a stretch shows where the window lies on both sides of its line, and one of its places in it)
+        const shows = ([a, b]) => {
+          const n = mcross(a, b);
+          if (!seen.some((p) => mdot(p, n) > 0) || !seen.some((p) => mdot(p, n) < 0)) return false;
+          for (let i = 0, L = dist(a, b); i <= 60; i++) { const s = Math.sinh((1 - i / 60) * L) / Math.sinh(L), t = Math.sinh((i / 60) * L) / Math.sinh(L), q = disc.toScreen([0, 1, 2].map((c) => a[c] * s + b[c] * t)); if (q && q[0] > 0 && q[1] > 0 && q[0] < W && q[1] < H) return true; }
+          return false;
+        };
+        const mirrors = (r) => scene(m, r, { cache: false }).segs.filter(shows).length, all = mirrors(6.9);
+        assert.equal(mirrors(R), all, `${at}: the mirrors that show, walked ${R.toFixed(2)} out`);
+        if (mirrors(viewRadius(G)) < all) lost++;
+        // (the Quotient without the marks: the tiles alone, with the arms of those round the cusp. A tile holds a place that is within all its sides
+        // but the chord by which it is cut off)
+        page.pane.collar = Object.assign([], { byTile: true });
+        const bareFrom = (r) => { const tiles = scene(m, r, { onlyLines: true, skipSegs: true, arms: Math.min(r, 3.6) }).tiles.map((t) => ({ back: inv(mul(t.Mc, m.geo.Ci[t.y])), sides: m.geo.hex[t.y].sides.filter((s) => s.chord === undefined) })); return seen.filter((p) => !tiles.some(({ back, sides }) => { const q = apply(back, p); return sides.every((s) => mdot(q, s.n) < 1e-6 * q[2]); })).length; };
+        assert.equal(bareFrom(sceneRadius()), 0, `${at}: the places on no tile`);
+        if (bareFrom(viewRadius(G))) bare++;
+        page.pane.collar = null;
+      }
+    } finally { pic.end(); }
+  }
+  assert.ok(lost >= 6 && bare >= 1, `a walk that ends with the window lost mirrors in ${lost} pictures and tiles in ${bare}`);
+});
+
+// (A weave tells each band its colour by the points on its two sides, once, and keeps it. From the few points about a window some bands got another one,
+// and kept it when the zoom was over: the Weave chosen on o33 at 16.4 times had 9 of its 75 bands orange, and not gray, with the whole picture back.
+// On Klein's disc none of 3333's could be told, all were gray, and there was no Kagome.)
+test('a weave that is chosen past 16 times has the colours of the whole picture', () => {
+  const [W, H] = [1705, 1026], no = () => false;
+  for (const [sig, chart, ax, ay, z] of [['o33', 'disc', 0.74, 0.35, 16.4], ['3333', 'klein', 0.7, 0.4, 25]]) {
+    const pic = picture(sig, chart, W, H), { m, disc } = pic, feats = featuresOf(m), points = feats.filter((x) => x.kind === 'cone');
+    const page = { view: { ...pic.view, feats, featAt: new Map(feats.map((x) => [x.key, x])) }, print: { kind: 'weave', size: [], cornerSize: [] }, pane: { collar: null } };
+    const { sceneRadius } = createPageSceneReach({ page, getDisc: () => disc, strandy: no, figured: no, marksOn: no });
+    /** The colour of each band that comes near the window, of a weave just chosen, by its line: told from a scene that goes r out. */
+    const coloursFrom = (r, near) => {
+      const { wv, weaveOf } = createPageWeave({ page, getDisc: () => ({ sightOf: () => Infinity }), getTimes: () => ({}), ensureGeoFresh: noop, woven: no, say: noop, markDirty2AndRequest: noop }, { sceneRadius: () => r }), out = {};
+      Object.assign(wv, { pointAt: new Map(points.map((x, j) => [x.i, j])), nF: points.length, colors: points.map((x) => x.color) });
+      for (const g of weaveOf(scene(m, r, { cache: false }), new Set())) for (const { n } of g.lines) if (Math.abs(n[2]) < Math.sinh(near)) out[n.map((v) => (v * Math.sign(n[0])).toFixed(4))] = g.color;
+      return out;
+    };
+    try {
+      while (pic.z() < z) { const by = Math.min(Math.log(1.12), Math.log(z / pic.z()) + 1e-9); pic.camera.zoomPattern(Math.exp(by), ax * W, ay * H, by); }
+      const short = viewRadius(disc.hypGeom()), whole = coloursFrom(6.9, short - 0.1), at = `${sig}, ${chart} at ${pic.z().toFixed(1)} times`;
+      assert.ok(Object.keys(whole).length > 9, `${at}: ${Object.keys(whole).length} bands`);
+      assert.deepEqual(coloursFrom(sceneRadius(), short - 0.1), whole, `${at}: the bands' colours, told ${sceneRadius().toFixed(2)} out`);
+      assert.notDeepEqual(coloursFrom(short, short - 0.1), whole, `${at}: from a walk that ends with the window`);
+    } finally { pic.end(); }
+  }
 });
