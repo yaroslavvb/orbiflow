@@ -180,8 +180,8 @@ export function* makeOpen(model, pole = 1) {
   if (opened.has(form)) return;
   const rest = createRest(), w = figure ? yield* figure.whole(model) : printedUnfold(model);
   yield* rest();
-  // (the sheet is cut once for both discs, where the places it was cut by are still the figure's)
-  const told = w?.mesh.at(1).places, other = opened.get(formOf(model, 1 - pole)), sheet = told && other?.told === told ? other.sheet : null;
+  // (the sheet is cut once for both discs, where the places it was cut by are still the figure's. One that he has slid far may have more points when it is opened than it is known by: body-open.js)
+  const told = w && (figure?.record(model) ?? w).mesh.at(1).places, other = opened.get(formOf(model, 1 - pole)), sheet = told && other?.told === told ? other.sheet : null;
   const o = w ? yield* openParts(paperOf(w), { pole: model.kind === 'H' ? pole : 1, sheet, rest }) : null;
   if (!o) { keep(opened, form, null); return; }
   const { plane } = o, O = [0, 0, 1], near = (g) => plane.dist(O, plane.unit(apply(g, O)));
@@ -192,7 +192,7 @@ export function* makeOpen(model, pole = 1) {
   const { turn3: Q } = o, axes = [0, 1, 2].map((r) => [0, 1, 2].map((d) => (Q ? Q[3 * r] * PAPER.r[d] + Q[3 * r + 1] * PAPER.u[d] + Q[3 * r + 2] * PAPER.e[d] : [PAPER.r, PAPER.u, PAPER.e][r][d])));
   yield* rest();
   // (a drawing's body says itself how it stands: printed-unfold.js, `stand`)
-  const made = { ...o, told, shut: { closed: o.closed, unit: o.unit }, get flat() { return o.flat; }, copiesTo: o.copiesTo, steps: far, turnOver: over.length ? over[0].g : null, start: w.radius ? fromAxes(...axes) : null, spots: spotsOf(plane, w.mesh.at(1).places), mesh: openMesh(o), rails: createRails(o.rims, seamsOf(o)), worn: null };
+  const made = { ...o, told, shut: { closed: o.closed, unit: o.unit }, get flat() { return o.flat; }, copiesTo: o.copiesTo, steps: far, turnOver: over.length ? over[0].g : null, start: w.radius ? fromAxes(...axes) : null, spots: spotsOf(plane, told), mesh: openMesh(o), rails: createRails(o.rims, seamsOf(o)), worn: null };
   yield* rest();
   made.trim = yield* trimOf(o, made.start, rest);
   made.copies = yield* copiesOf(o);
