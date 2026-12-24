@@ -14,7 +14,7 @@ import { baseFluidDomain } from '../src/fluid-domain.js';
 import { tcGroup, tcGenSets, tcRows, tcCheck, TC_MAX_INDEX } from '../src/tc-kernel.js';
 import { offsetsOpen, imageOf, permId, permIsId, permMul } from '../src/tc-group.js';
 import { tcClear } from '../src/tc-store.js';
-import { openingOf, plainHalf } from '../src/tc-ui.js';
+import { openingOf, plainHalf, tcKeyOff } from '../src/tc-ui.js';
 
 const COLORS = [2, 3, 4, 5, 6, 7, 8], PARTS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];   // (the period is cut in twelve at most: tc-store.js)
 // (surfaces that only a hand types: cone points whose orders share nothing, and some that share a 7, a 9 or an 11)
@@ -90,6 +90,23 @@ test('the counts are those that the solver gives an offset, on every surface and
   }
   assert.deepEqual(memo.get('(11).').at[0].open.parts, [2, 3, 4, 5, 6, 8, 11, 12], 'an eleventh of a turn: elevenths, with the parts the card lists');
   assert.equal(memo.get('(11).').at[0].open.turn, 0, 'and no coloring: the card has eight colors');
+});
+
+// His ask of Wed 23 Dec 2026, 12:40: "look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches". The key was told by the
+// group's own generators and relations, in the task of the letter that was typed: 575 ms on oooo and 185 on ooo, in Node on the lab's Intel.
+test('the bar\'s key is gray where the group leaves nothing open, on every surface, and asks no group for it', () => {
+  const ENDS = ['2.3.i', '5.7.i', '2.3f', '7ff', '5.ii', '13.13.2', '26.39.5', 'ff', '3.5x', 'o2.3.5', '2.3.5*', 'x', '2.3.7*2'];   // (what no surface of the catalogue has: open ends beside orders that share nothing)
+  let gray = 0;
+  for (const { sig, it } of all(precoded().concat(TYPED, ENDS))) {
+    if (!it) continue;
+    const m = makeModel(sig), base = baseFluidDomain(m), o = it.at[0].open;
+    if (m.st.colorSym) continue;                                                // (it has a coloring of its own, and says so)
+    assert.equal(tcKeyOff(m, base), o.part || o.turn ? '' : 'No offsets here', sig);
+    assert.equal(tcKeyOff(m, base, { still: true }), o.turn ? '' : 'No offsets here', `${sig}, in a print that stands still`);
+    assert.equal(base._tcGroup, undefined, `${sig}: its group is not made for it`);
+    if (!o.part) gray++;
+  }
+  assert.ok(gray > 4);
 });
 
 test('a count of colors is said to have no coloring where every permutation of every generator was tried and none fits', () => {
