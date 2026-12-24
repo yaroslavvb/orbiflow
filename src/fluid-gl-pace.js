@@ -2,6 +2,7 @@
 // engine's own scale where there is no governor, the cusps' cadence, and how long the fluid stays awake.
 
 import { flag } from './flags.js';
+import { onItsWay } from './canvas-bytes.js';
 import * as fluidPlan from './plan-fluid.js';
 import { readCuspCadence } from './fluid-gl-cusps.js';
 
@@ -28,6 +29,10 @@ export function installPace(ctx) {
       ctx.gpuHotCoolFrames = 0;
       return ctx.gpuHot;
     }
+    // (a figure takes this picture as bytes, in WebKit. Until Wed 23 Dec 2026 the page waited there for the card in every
+    // picture, and never found it behind; now one hiccup would do, and with no timer nothing cools the latch: his Jets on the
+    // surface would be softer from then on)
+    if (onItsWay(ctx.canvas)) return ctx.gpuHot;
     const gm = ctx.gpuMonitor.snapshot(false);
     hot.ms = gm ? (gm.gpuMs || 0) : 0; hot.qMs = gm ? (gm.gpuQueueMs || 0) : 0;
     hot.gpuHot = ctx.gpuHot; hot.gpuHotCoolFrames = ctx.gpuHotCoolFrames;

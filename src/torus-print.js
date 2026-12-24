@@ -16,7 +16,8 @@ import { radialPainter, radialViewDraws } from './plan-views.js';
 import { coatPixels } from './plan-surface.js';
 import { density, nowMs, screenDensity, setCoatDensity } from './browser.js';
 import { begunLate } from './rhythm.js';
-import { engineDraws, takesTc } from './print-kinds.js';
+import { createCanvasBytes } from './canvas-bytes.js';
+import { engineDraws, isFlow, takesTc } from './print-kinds.js';
 import { tcApplies } from './tc-kernel.js';
 import { tcSigOf } from './fluid-domain.js';
 import { skinPrint } from './skin-print.js';
@@ -90,15 +91,21 @@ function ownCell(shape, printKind, cellScale) {
   return { disc: true, own: true, lens: Math.max(1, Math.min(60, fill * (shape.kappa ? 1 : 2.35 / cellScale))), ...(shape.kappa < 0 ? { ball: true } : shape.kappa ? null : { plane: true }) };
 }
 
+/** A canvas of the stage that an engine draws in WebGL: the Jets', the Ripples', the strands'. */
+const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => layer.classList.contains(c));
+
 // The same painters and living simulation that supply Pattern draw on the
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
-// No readPixels, style/label overlays, extra solver step or page screenshot.
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, onPaint = () => {}, busy = () => false }) {
+// No style/label overlays, extra solver step or page screenshot, and no pixel read back but in WebKit (canvas-bytes.js).
+// fluidAlone: does the fluid have the Pattern to itself, with nothing drawn above it?
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, onPaint = () => {}, busy = () => false }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, shown = null, journey = null, zoom = 1, rule = null, drawnAt = 0, seenFrom = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
   // copy then; laid: how the disc stands on the stage for the picture that is drawn next.
   let near = null, askedAt = null, same = true, laid = null;
+  // (in WebKit a picture that runs is worn when the page has its bytes, with the next one)
+  const late = createCanvasBytes();
   /** The stage has as many pixels as the card can afford (plan-surface.js) while the figure alone reads it, and the screen's own else: with the scissors on it is in sight, a print that is a rule reads none, and a fluid on the donut makes its tile itself (torus-raster.js). True where that has changed, and what stands on the stage is to be drawn anew. */
   let coat = 0, read = false;
   function fill(anew = false) {
@@ -237,6 +244,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (seenFrom && !own) { seenFrom = null; page.pane.scStale = true; }
     near = laid = null;
     const bare = dress() || !cell || !painted;
+    // (a slider that is drawn slowly makes a new drawing in every second or third frame: what the card has for its picture stays)
+    late.drop(!bare && isFlow(printKind));
     if (bare) { stage.setTorusTile?.(null); tile = ctx = null; }
     if (cell && painted) {
       if (cell.disc && !cell.own && !cell.ball) {
@@ -270,7 +279,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (rule) warmLater();
     /** What the next picture is to be is settled last: this one has been drawn as the stage stood. */
     const settle = () => { const filled = fill(); if ((laid && lay()) || filled) onCellChange?.(); };
-    if (!(rule || drawn)) { settle(); return; }
+    if (!(rule || drawn)) { late.rest(); settle(); return; }
     if (stale()) {
       reset(page.print.torusMode, zoom);
       onCellChange?.();
@@ -287,10 +296,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (laid && shape && same !== alike(page.view.m)) { standNear(); updateRoll(); }
     // The fluid display pass has already made the complete tile. Upload
     // before WebGL discards it, with no intermediate Canvas2D resampling.
+    const dark = isDark();
     if (fluidCell()) {
       const source = stage2.querySelector('.fluid-gl');
       if (source && !source.hidden && source.style.visibility !== 'hidden' && source.width && source.height) {
-        stage.setTorusTile?.(source);
+        const wear = () => stage.setTorusTile?.(source);
+        if (!late.take(source, source, null, [dark], wear)) wear();
         settle();
         return;
       }
@@ -304,25 +315,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     }
     if (!ctx) return;
     if (tile.width !== size || tile.height !== size) tile.width = tile.height = size;
-    ctx.resetTransform();
-    ctx.fillStyle = isDark() ? '#141418' : '#ffffff';
-    ctx.fillRect(0, 0, size, size);
-    if (cell.disc) {
-      const s = size / Math.min(box.width, box.height);
-      ctx.setTransform(s, 0, 0, s, size / 2, size / 2);
-    } else {
-      const [a,b,c,d] = cell.inverse, scale = size / disc.scaleE;
-      ctx.setTransform(a*scale, b*scale, c*scale, d*scale, size/2, size/2);
-    }
-    ctx.translate(-box.width/2, -box.height/2);
     let pitch = Infinity;
     const layers = [...stage2.querySelectorAll('canvas:not(#tc-over)')];
     const hasGlLayer = cell.disc && layers.some((l) => {
       if (l.hidden || !l.width || !l.height) return false;
-      if (!l.classList.contains('chain-gl') && !l.classList.contains('fluid-gl') && !l.classList.contains('waves-gl')) return false;
+      if (!drawnInGl(l)) return false;
       const st = getComputedStyle(l);
       return st.display !== 'none' && st.visibility !== 'hidden';
     });
+    const pieces = [];                                                         // (what the picture is made of: a canvas, and where it stands on the stage)
     for (const layer of layers) {
       if (hasGlLayer && layer.id === 'c2') continue;
       if (layer.hidden || !layer.width || !layer.height) continue;
@@ -331,13 +332,28 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       const r = layer.getBoundingClientRect();
       if (!r.width || !r.height) continue;
       if (layer.classList.contains('fluid-gl')) pitch = Math.min(layer.width/r.width, layer.height/r.height) * disc.scaleE;
-      ctx.drawImage(layer, r.left - box.left, r.top - box.top, r.width, r.height);
+      pieces.push([layer, r.left - box.left, r.top - box.top, r.width, r.height]);
     }
+    const scale = size / (cell.disc ? Math.min(box.width, box.height) : disc.scaleE), to = (cell.disc ? [1, 0, 0, 1] : cell.inverse).map((v) => v * scale);
     const [a,b,c,d] = cell.basis ?? [1,0,0,1];
-    stage.setTorusTile?.(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d));
-    if (drawnAs && (cell.chart !== drawnAs.chart || cell.reach !== drawnAs.reach || cell.lens !== drawnAs.lens)) { readAs(drawnAs); updateRoll(); }
-    drawnAt++;
-    onPaint();
+    const wear = () => {
+      stage.setTorusTile?.(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d));
+      if (drawnAs && (cell.chart !== drawnAs.chart || cell.reach !== drawnAs.reach || cell.lens !== drawnAs.lens)) { readAs(drawnAs); updateRoll(); }
+      drawnAt++;
+      onPaint();
+    };
+    // (a print that runs, in one canvas in WebGL with nothing over it: the card can lay it on the tile itself. The other prints are drawn anew where a hand has asked for another picture, and it is not to wait)
+    const [one, more] = pieces.filter(([l]) => !(l.id === 'c2' && fluidAlone())), [layer, ...where] = one && !more && isFlow(page.print.kind) && drawnInGl(one[0]) ? one : [];
+    const how = layer && { size, to, mid: [box.width/2, box.height/2], where, ground: dark ? [20/255, 20/255, 24/255] : [1, 1, 1] };
+    if (!late.take(tile, layer, how, [dark, page.view.m.st.view, near, drawnAs], wear)) {
+      ctx.resetTransform();
+      ctx.fillStyle = dark ? '#141418' : '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.setTransform(...to, size/2, size/2);
+      ctx.translate(-box.width/2, -box.height/2);
+      for (const piece of pieces) ctx.drawImage(...piece);
+      wear();
+    }
     settle();
   }
   /** The chart of the stage, for the painters; '' where it stands in no chart of its own. */
@@ -347,6 +363,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   return {
     reset, paint, unfold, chart, through,
+    /** The print has been stopped: the figure takes its last picture now, and not a tenth of a second after (canvas-bytes.js). */
+    rest: () => late.rest(),
     get fluidCell() { return fluidCell(); },
     get tiled() { return journey?.tile === 1; },
     /** What the page's own figure wears, for Unfold's sheet to wear it too: null where another drawing is in front, or none is painted. `key` changes with anything of it. */

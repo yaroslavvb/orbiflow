@@ -328,5 +328,6 @@ export const FILES = [
   'ui/no-address-is-written-while-a-picture-moves.mjs',
   'unfold/the-press-of-unfold-and-zip-waits-for-nothing.mjs',
   'quality/a-small-card-that-stays-late-moves-a-smaller-picture.mjs',
+  'sphere3d/in-webkit-the-figure-takes-the-jets-as-bytes-a-picture-late.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

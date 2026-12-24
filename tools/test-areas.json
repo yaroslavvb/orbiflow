@@ -44,6 +44,7 @@
     "src/browser.js": "ui",
     "src/build-watch.js": "ui",
     "src/camera-accumulator.js": "motion",
+    "src/canvas-bytes.js": "sphere3d",
     "src/canvas-probe.js": "meters",
     "src/card-pace.js": "meters",
     "src/cards-data.js": "ui",
