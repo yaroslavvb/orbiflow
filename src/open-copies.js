@@ -14,7 +14,7 @@
 //        landed(share)  how many of them are at rest by then: they are told in the order that they come to it, the tile itself first
 //        depth(i)       how many sides lie between it and the tile
 //        cover(share)   how far from the middle those at rest cover the plane by then
-//        far(share)     how far out they reach that have set off by then
+//        far(share)     how far out they reach that have set off by then;   begun(share): so many of them, from the first on, the tile with them;   ring: the places round the tile
 //        steps          when the copies of each turn come, [{ t0, t1, far }] in shares of the way, and how far out they and those before them reach
 //        capped         they end before `reach`, for there are `most` of them
 //        about(mid)     all of them at rest, and with them those that are nearest the place `mid`, { count, at, depth, capped }: for a picture that has its middle there
@@ -213,5 +213,5 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, me
     }
     return (gathered = { mid, count: copies.length + more.length, at: (i) => (i < copies.length ? copies[i].g : more[i - copies.length]), depth: (i) => copies[i]?.depth ?? Infinity, capped: heap.length > 0 && heap[0].near <= reach });
   }
-  return { count: N, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), steps, capped: beyond < reach, about };
+  return { count: N, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), begun: (made) => copies.reduce((n, c) => n + (c.index === 0 || c.t0 < made), 0), ring, steps, capped: beyond < reach, about };
 }

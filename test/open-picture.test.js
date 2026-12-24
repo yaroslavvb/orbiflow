@@ -8,7 +8,7 @@ import { roundPicture } from '../src/open-picture.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
 import { whole } from '../src/in-steps.js';
 
-const shapes = new Map(['*642', '237', '532', '*332', '3*2', 'x', '22', '2x'].map((name) => { const m = makeModel(parseSignature(name)); whole(makeOpen(m)); return [name, { o: openOf(m), shape: openShape(m, printedUnfold(m, { inverse: [1, 0, 0, 1] }), false) }]; }));
+const shapes = new Map(['*642', '237', '532', '*532', '332', '*332', '3*2', 'x', '22', '2x'].map((name) => { const m = makeModel(parseSignature(name)); whole(makeOpen(m)); return [name, { o: openOf(m), shape: openShape(m, printedUnfold(m, { inverse: [1, 0, 0, 1] }), false) }]; }));
 /** So much of the copies' way is made, and will be in a picture or two from now, when the one that is asked for is worn. */
 const share = (kappa, tile, soon = 0) => Math.min(1, tile / (kappa > 0 ? 0.8 : 1) + soon);
 const SOON = 1 / 30;
@@ -23,11 +23,21 @@ test('every copy that is on its way or at rest lies in the picture', () => {
   }
 });
 
-test('a pixel of the picture covers no more than two and a third of the screen, in the middle of the tile', () => {
+test('a pixel of the picture covers no more than two and a fifth of the screen, in the middle of the tile', () => {
   for (const [name, { shape }] of shapes) for (let k = 0; k <= 60; k++) {
     // (screen and picture as large as each other: the disc's radius is 0.47 of the picture, times the lens, and f.x of half the screen's width. The globe is twice as large on the screen as in the picture)
     const tile = k / 60, more = (shape.kappa < 0 ? 2 : 1) * printFrame({ shape, t: 0, tile, zoom: 1, cellScale: 1 }, 1000, 1000).x / (0.94 * roundPicture(shape, tile).zoom);
-    assert.ok(more < 2.34, `${name} at ${tile}: ${more}`);
+    assert.ok(more < 2.2, `${name} at ${tile}: ${more}`);
+  }
+});
+
+test('while a few copies are out the globe\'s picture has its middle in the middle of them all, and holds them more closely than round the tile', () => {
+  // (3∗2 goes over its shortest edge first, and the copy there ends nearly three times as far from the tile's middle as the tile itself)
+  for (const [name, most] of [['3*2', 0.75], ['*532', 0.72], ['532', 0.85]]) {
+    const { shape } = shapes.get(name), { cell } = roundPicture(shape, 1 / 60), alone = 0.96 / Math.sin(shape.copies.far(1 / 60 + 0.04) / 2);
+    assert.ok(alone / cell.lens < most, `${name}: ${alone / cell.lens} of what it would take in round the tile`);
+    const last = roundPicture(shape, 0.9);
+    last.cell.seen.forEach((v, i) => assert.ok(Math.abs(v - shape.camera(0.9)[i]) < 1e-9, `${name}: and once there are many, what the eye has`));
   }
 });
 
