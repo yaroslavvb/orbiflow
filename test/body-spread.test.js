@@ -70,14 +70,27 @@ test('a cut opens as wide everywhere, wherever it goes on the body, and no part 
 });
 
 test('a cut in a plane parts the body into two that stay as they are; a cut that is not among those to open stays shut', () => {
-  const { C, id } = cutBy('oo', 3.6), { D, pieceOf, gap } = spreadOf(C, { cuts: [id] }), mean = [[0, 0, 0, 0], [0, 0, 0, 0]], piece = (i) => pieceOf[C.tiles.list[C.tile[i]].y];
-  for (let i = 0; i < C.n; i++) { const s = mean[piece(i)]; p3(D, i).forEach((v, k) => { s[k] += v; }); s[3]++; }
-  const [a, b] = mean.map((s) => s.slice(0, 3).map((v) => v / s[3]));
-  assert.ok(Math.abs(len(sub(a, b)) - gap) < 0.02 * gap, `the pieces are ${len(sub(a, b)) / gap} of the gap apart`);
-  let off = 0;
-  for (let i = 0; i < C.n; i++) off = Math.max(off, len(sub(p3(D, i), piece(i) ? b : a)));
-  assert.ok(off < 0.03 * gap, `a point goes ${off / gap} of the gap elsewhere than its piece`);
-  for (const s of C.sides) if (s.c !== id) s.rim.forEach((i, k) => assert.ok(len(sub(p3(D, i), p3(D, C.sides[s.other].rim[k]))) < 1e-12));
+  // (the spikes of iiii hang on the rest by a narrow neck: when it was told until little was left of the pulls, and no longer, they stayed behind by .39 of the gap)
+  for (const [sig, long, as] of [['oo', 3.6, 0.02], ['iiii', 3.53, 0.05]]) {
+    const { C, id } = cutBy(sig, long), { D, pieceOf, gap } = spreadOf(C, { cuts: [id] }), mean = [[0, 0, 0, 0], [0, 0, 0, 0]], piece = (i) => pieceOf[C.tiles.list[C.tile[i]].y], used = new Set(C.tri);
+    for (const i of used) { const s = mean[piece(i)]; p3(D, i).forEach((v, k) => { s[k] += v; }); s[3]++; }
+    const [a, b] = mean.map((s) => s.slice(0, 3).map((v) => v / s[3]));
+    assert.ok(Math.abs(len(sub(a, b)) - gap) < 0.02 * gap, `${sig}: the pieces are ${len(sub(a, b)) / gap} of the gap apart`);
+    let off = 0;
+    for (const i of used) off = Math.max(off, len(sub(p3(D, i), piece(i) ? b : a)));
+    assert.ok(off < as * gap, `${sig}: a point goes ${off / gap} of the gap elsewhere than its piece`);
+    for (const s of C.sides) if (s.c !== id) s.rim.forEach((i, k) => assert.ok(len(sub(p3(D, i), p3(D, C.sides[s.other].rim[k]))) < 1e-12));
+  }
+});
+
+test('all cuts open together as each of them does alone, whatever was asked before', () => {
+  // (the page opens a new cut by itself while the ones before it stand open; and how they stand is not to hang on which came first)
+  for (const [sig, long] of [['oo', 6.42], ['ooo', 8.59], ['o33', 5.26], ['oo33', 7.11]]) {
+    const { m, C } = cutBy(sig, long), all = shownCuts(m.st), alone = all.map((c) => spreadOf(C, { cuts: [c] }).D), most = (D) => { let off = 0; for (let i = 0; i < C.n; i++) off = Math.max(off, len(sub(p3(D, i), p3(C.open.D, i)))); return off / C.open.gap; };
+    assert.ok(all.length > 1);
+    const sum = most(alone.reduce((a, b) => a.map((v, k) => v + b[k]))), again = most(spreadOf(C, { cuts: all }).D);
+    assert.ok(sum < 2e-3 && again < 2e-3, `${sig}, ${long} long: ${sum} of the gap elsewhere than the ${all.length} cuts alone, ${again} when asked again`);
+  }
 });
 
 test('a cut about two cone points of order 2 opens too: a slit from the one to the other', () => {
