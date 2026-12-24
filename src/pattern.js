@@ -1442,14 +1442,11 @@ export function scene(model, R, opts = null) {
   // (funnels: the cuffs of the open funnels, each { c, n }: n towards the pattern)
   const out = { kind: 'H', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], tiles: null, funnels: [] };
   if (useCache) {
-    // (the copies walked and what was found in them are kept from frame to frame. A walk for the marks alone over another
-    // painter's moving picture, page-scene-reach.js, keeps its few apart: narrowed to them, the whole picture's thousands were
-    // thrown out one by one in the first frame of a drag, and walked again when it stopped)
-    const kept = opts && opts.uhpCull && opts.uhpCull.apart ? (model._apart || (model._apart = {})) : model;
-    const { tiles, relView: rv } = walkKept(kept, geo, reach.rWalk, win.tileFrustum, onlyLines);
+    // (the copies walked and what was found in them are kept from frame to frame, with the model)
+    const { tiles, relView: rv } = walkKept(model, geo, reach.rWalk, win.tileFrustum, onlyLines);
     out.tiles = tiles;
-    if (onlyLines) keptLines(out, kept, geo, st, tiles, rv, reach);
-    else keptMarks(out, kept, geo, st, tiles, rv, win, reach, skipSegs);
+    if (onlyLines) keptLines(out, model, geo, st, tiles, rv, reach);
+    else keptMarks(out, model, geo, st, tiles, rv, win, reach, skipSegs);
   } else {
     const tiles = out.tiles = tilesNear(geo, reach.rWalk, { from: tileHere(geo) || undefined, dirCull: reach.dirCull, uhpFrustum: win.tileFrustum });
     if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);

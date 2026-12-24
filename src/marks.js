@@ -5,7 +5,7 @@ import { projectEuclidInto } from './euclid-chart.js';
 import { bandCurve, bandLineScale, markAngleChart, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { unitPt } from './hyp.js';
 import { lightOut, smooth, wrapPi } from './gl-math.js';
-import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
 /** Max mark screen radius (px). */
@@ -84,6 +84,15 @@ export function markLocalRadius(k, kRef, unit = MARK_UNIT, opts = null) {
   if (rawR >= fadeHi) return { r: rawR, rawR, alpha: 1 };
   const t = Math.max(0, Math.min(1, (rawR - fadeLo) / Math.max(1e-6, fadeHi - fadeLo)));
   return { r: Math.max(minR, rawR), rawR, alpha: t * (0.4 + 0.6 * t) };
+}
+
+/**
+ * The cosh of how far from the picture's middle a mark is seen at all, in Poincaré's disc and in Klein's: past it one of any unit
+ * is under MARK_FADE_LO (markLocalRadius). Undefined in the other charts, where it is not told by the distance alone.
+ */
+export function marksSeenTo(G) {
+  const kRef = markRefScale('H', G), k = (MARK_FADE_LO * kRef) / Math.min(MARK_MAX, MARK_UNIT * kRef);
+  return G.chartId === DISC_ID ? G.Rpx / k - 1 : G.chartId === KLEIN_ID ? Math.pow(G.Rpx / k, 2 / 3) : undefined;
 }
 
 /** That size for a mark drawn large, as a cut's own features are (o.mark), and for the others: smaller `beside` large ones. pen: what a pixel of the picture at zoom 1 is there. */
@@ -842,19 +851,26 @@ export function getHypLineAnchors(sc, model) {
     SC_ANCHOR_CACHE.set(sc, out);
     return out;
   }
-  for (const line of sc.lines || []) {
-    if (!line?.dashOrigin) continue;
-    const len = line.loopLen || st.cuts?.[line.c]?.len || 0;
-    const stepL = len > 0 ? len * (line.arc ? 0.25 : 0.5) : 0;
-    out.set(line, { q: unitPt(line.dashOrigin), stepL });
-  }
-  for (const fn of sc.funnels || []) {
-    if (!fn?.dashOrigin) continue;
-    const len = st.cuts?.[fn.c]?.len || 0;
-    out.set(fn, { q: unitPt(fn.dashOrigin), stepL: len > 0 ? 0.5 * len : 0 });
-  }
+  for (const list of [sc.lines || [], sc.funnels || []]) for (const l of list) if (l?.dashOrigin) out.set(l, { q: unitPt(l.dashOrigin), stepL: dashStep(st, l) });
   SC_ANCHOR_CACHE.set(sc, out);
   return out;
+}
+
+/** The step of the tiles along a line, or along a funnel's cuff: the origins that two copies have for its dashes lie a whole number of them apart. */
+function dashStep(st, l) {
+  const len = l.loopLen || st.cuts?.[l.c]?.len || 0;
+  return len > 0 ? len * (l.arc ? 0.25 : 0.5) : 0;
+}
+/**
+ * The origin of the dashes of l, told from another copy than before, by which its arrows keep the numbers that they had from the
+ * origin `was`: where they stand close they fade by how often their number can be halved (arrowCrowdFade; past two times
+ * none is large enough to be drawn), and one that was odd and is even now would come and go.
+ */
+export function keptDashOrigin(st, l, was) {
+  const step = dashStep(st, l), s = hypLinePhase(l.n, l.dashOrigin, 0).s0, k = step > 0 ? Math.round((hypLinePhase(l.n, was, 0).s0 - s) / step) & 3 : 0;
+  if (k === 0) return l.dashOrigin;
+  const [n0, n1, n2] = l.n, w = Math.hypot(n0, n1);
+  return geodesicPoint([(n2 * n0) / w, (n2 * n1) / w, w], [n1 / w, -n0 / w, 0], s + (k === 3 ? -1 : k) * step);
 }
 
 /**

@@ -11,7 +11,8 @@ import { cutsOf, featuresOf, fence, makeModel, parseSignature, setLen, setTw, sh
 import { funnelAt, funnelled } from '../src/tree.js';
 import { planPainter, settle } from '../src/plan-pattern.js';
 import { usesScrollLayout } from '../src/print-kinds.js';
-import { rims, scene, setUhpViewport } from '../src/pattern.js';
+import { protoStats, rims, scene, setUhpViewport } from '../src/pattern.js';
+import { createKeptMarks } from '../src/marks-kept.js';
 import { rimsMapToCollar } from '../src/page-scene.js';
 import { bandMaxTravelPx, uhpMob4 } from '../src/chain-gl-geom.js';
 import { I3, ORIGIN, apply, dist, frameAt, inv, matDiff, mdot, mul, rot, ty } from '../src/hyp.js';
@@ -225,9 +226,10 @@ test('the copies that are walked for the band\'s picture have every band, mark a
         const got = scene(m, R, { uhpCull: { band: true, cosA: 1, sinA: 0, maxDen: Math.max(10, G.S * er), uMax: G.W / (2 * G.S) + er * 0.65 + 1.5 } }), have = list(got), haveSides = sides(got).map(mid);
         seen += want.length + wantSides.length;
         // (and the walk for the marks alone, over the other painter's moving picture: every mark of 11.25 px and more)
-        const few = scene(m, R, { uhpCull: { band: true, cosA: 1, sinA: 0, maxDen: Math.max(10, (G.S * Math.exp(0.27)) / 8), uMax: G.W / (2 * G.S) + Math.exp(0.27) * 0.65 + 1.5, reach: 0.12, marksOnly: true, apart: true } });
+        const was = protoStats.addedTiles, few = createKeptMarks()(m, { rBase: R, uhpCull: { band: true, cosA: 1, sinA: 0, maxDen: Math.max(10, (G.S * Math.exp(0.27)) / 8), uMax: G.W / (2 * G.S) + Math.exp(0.27) * 0.65 + 1.5, reach: 0.12, marksOnly: true } }, feats, new Map(feats.map((x) => [x.key, x])));
+        const walked = protoStats.addedTiles - was;
         for (const c of whole.cones) { projectInto(G, c.p, at); if (c.port || at[2] < 11.25 || at[0] < 0 || at[0] > G.W || at[1] < 0 || at[1] > G.H) continue; marks++; if (!few.cones.some((q) => q.f === c.f && dist(q.p, c.p) < 1e-4)) missing.push(`the mark ${c.f} at ${at.slice(0, 2).map(Math.round)} (${along}, ${depth}), of the marks' own walk`); }
-        assert.ok(few.tiles.length <= got.tiles.length, `${sig}: the marks alone walk ${few.tiles.length} copies, the picture ${got.tiles.length}`);
+        assert.ok(walked > 0 && walked <= got.tiles.length, `${sig}: the marks alone walk ${walked} copies, the picture ${got.tiles.length}`);
         for (const c of want) if (!have.some((q) => q.f === c.f && dist(q.p, c.p) < 1e-4)) missing.push(`the feature ${c.f} at ${project(G, c.p).slice(0, 2).map(Math.round)} (${along}, ${depth})`);
         for (const s of wantSides) { const c = mid(s); if (!haveSides.some((q) => dist(q, c) < 1e-3)) missing.push(`a side at ${project(G, c).slice(0, 2).map(Math.round)} (${along}, ${depth})`); }
       }
