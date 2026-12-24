@@ -9,6 +9,7 @@ import { PAINTED, sheetKeyOf, unfoldKeyOf, wearsPrint, wornShape, wornUnderSciss
 import { makeOpen, openOf } from '../src/open-unfold.js';
 import { whole } from '../src/in-steps.js';
 import { cornersAstray, faultsOf, tipsOf } from './_worn-places.js';
+import { apartOn, sewnPairs } from './_skin-helpers.js';
 
 const model = (sig) => makeModel(parseSignature(sig));
 /** The first cut 1.3 times as long and the last one twisted by a fifth of a turn; one made by hand round the first two points where the surface has none and has room for it. */
@@ -49,6 +50,17 @@ test('and so are the figures of the other kinds that the made sheets lie on', ()
   // (corners at infinity far out in the pattern, where digits are lost, and triangles are very flat)
   for (const name of ['24*23ii', '466*33ii', '466*4ii', '*2*3i5i']) check(moved(model(name)), name);
   check(model('39*239ii*'), '39*239ii*', figureOf('39*239ii*'));
+});
+
+test('a horn and a corner\'s open end show the pattern as far as anybody sees it, however large the orders beside them, and end straight across', () => {
+  // (by the area that is on no part of the figure, which is as long as the horocycle where the needle ends. In a crown with large orders the pattern\'s needle is far wider than the one of the cell that stands
+  //  for it: 5*i3488 had 6 % of its pattern nowhere, 3*i6789 7 %. One end may leave 0.05, and the sheet\'s straight edges a little more)
+  for (const [name, ends] of [['iiii', 4], ['iiiiiiii', 8], ['oi', 1], ['3ii', 2], ['22*i', 1], ['2*iii', 3], ['3*i6789', 1], ['5*i3488', 1]]) {
+    const m = model(name), shape = figureOf(name), { area, expected } = faultsOf(m, shape);
+    assert.ok(expected - area < 0.075 * ends && expected - area > 0, `${name}: ${(expected - area).toFixed(3)} of its ${expected.toFixed(2)} is on no part of the figure`);
+    // (cut slantwise, the ring at an end had points of several rows of the needle on it, and so two that stand together had two places)
+    for (const [a, b] of sewnPairs(shape, 1e6)) assert.ok(apartOn(m, shape, a, b) < 6e-3, `${name}: points ${a} and ${b} stand together and are ${apartOn(m, shape, a, b).toFixed(3)} apart in the pattern`);
+  }
 });
 
 test('a tube with corners on both its mirrors is the surface that was typed, and not the one with the lower mirror read backwards', () => {

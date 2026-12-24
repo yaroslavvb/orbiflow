@@ -21,7 +21,9 @@
 // corners a hair apart, and triangles as thin as that: all of these corners but one are taken out. A triangle that goes over at one of the shapes, or comes near to it, is given another
 // diagonal, or one of its corners is moved a little way along an edge, or taken out, or its longest side is cut.
 //
-//   evened(cut, place, lines, deepIn, shapes, rest)  -> in steps (in-steps.js, whose `rest` goes with the work from hand to hand), a sheet of the same form and `deep`: how deep in a collar each of its points is, for the map (skin-map.js, place)
+//   evened(cut, place, lines, deepIn, shapes, rest)  -> in steps (in-steps.js, whose `rest` goes with the work from hand to hand), a sheet of the same form and `deep`: how deep in a collar each of its points is, for the map (skin-map.js, place);
+//                                         and for skin-smooth.js `sides`: { twin, mate }, for each side of a triangle, by its first corner's number in `tri`, the same edge as the triangle beside it has it, or on the rim −1 and in `mate`
+//                                         the side that it is sewn to on the figure (−1: none; −2: more than one stands there), and `seen`: the places of its points in the pattern, here and at each of the shapes
 //                                         cut: what skin-cut.js made ({ U, piece, pos, tile, tri, fade }); place(u, piece, out, deep): the map; lines: its creases;
 //                                         deepIn(u, piece, id): how deep in a collar a point is; shapes: the map's place at other shapes of the same surface
 //   withRimsSewn(mesh)                 -> its triangles, those along a rim given the points of a rim that lies on theirs
@@ -700,9 +702,12 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = [], rest
   for (let v = 0; v < n; v++) if (!to[v]) { to[v] = kept.length; kept.push(v); }
   yield* rest();
   const of = (list, k, Row) => { const out = new Row(k * kept.length); kept.forEach((v, i) => { for (let j = 0; j < k; j++) out[k * i + j] = list[k * v + j]; }); return out; };
+  yield* rest();
+  const mate = new Int32Array(T.length).fill(-1);
+  for (const [key, h] of open) { const o = still.has(key) ? null : sewn.get(key); mate[h] = still.has(key) ? -2 : o ? open.get(way(o[0], o[1])) ?? open.get(way(o[1], o[0])) ?? -1 : -1; }
   return {
     U: of(U, 3, Float64Array), piece: of(piece, 1, Int32Array), pos: of(pos, 3, Float32Array), tile: of(tile, 2, Float32Array),
     tri: (kept.length > 65535 ? Uint32Array : Uint16Array).from(T, (v) => to[v]), fade: fade && of(fade, 1, Float32Array),
-    deep: deep && kept.map(deepOf),
+    deep: deep && kept.map(deepOf), sides: { twin: Int32Array.from(twin), mate }, seen: [P, ...proofs].map((Q) => of(Q, 3, Float64Array)),
   };
 }

@@ -88,7 +88,7 @@ export function cellOf(H) {
 }
 /** The needles of some corners at infinity, each with its two sides in the order round T: { j, n1, n2, mouth, xi }. */
 function needlesOf(tips, bv, forward) {
-  return tips.map((x) => ({ j: bv.indexOf(x.cls), n1: forward ? x.n1 : x.n2, n2: forward ? x.n2 : x.n1, mouth: x.mouth, xi: x.xi }));
+  return tips.map((x) => ({ j: bv.indexOf(x.cls), n1: forward ? x.n1 : x.n2, n2: forward ? x.n2 : x.n1, mouth: x.mouth, xi: x.xi, law: x.law }));
 }
 
 /**
@@ -175,9 +175,15 @@ export function paperOf(x, y, z, at, klein = false) {
   return at;
 }
 /** Where a point (paperOf) is in a needle: t, its width over the width of the needle's mouth; w, 0 on its first side, 1 on its second. */
-export function inNeedle(nd, { Q, f }) {
+export function acrossNeedle(nd, { Q, f }) {
   const a = Math.max(0, form(Q, nd.n1)), b = Math.max(0, form(Q, nd.n2));
   return { t: f > 0 ? (a + b) / nd.mouth : 0, w: a + b > 1e-300 ? a / (a + b) : 0.5 };
+}
+/** The same as a figure has it, whose horn may show more of the needle than Unfold's does: t by the needle's own `law` (skin-ball.js, hornLaw), where it has one. */
+export function inNeedle(nd, at) {
+  const x = acrossNeedle(nd, at);
+  if (nd.law) x.t = nd.law(x.t);
+  return x;
 }
 /** A point of a funnel's collar (hyperbolic/mesh.js): { sd: the waist it is beyond, tau: its place along it, far: its share of the collar's width }, or null for a point within T. */
 export function inCollar(waists, P) {

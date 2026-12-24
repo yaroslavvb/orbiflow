@@ -602,6 +602,7 @@
     "src/skin-rigid.js": "sphere3d",
     "src/skin-shaders.js": "sphere3d",
     "src/skin-sheet.js": "sphere3d",
+    "src/skin-smooth.js": "sphere3d",
     "src/skin-twin.js": "sphere3d",
     "src/skip-account.js": "meters",
     "src/skip-log-capture.js": "meters",
