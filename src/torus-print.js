@@ -714,6 +714,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       const open = !lined && !journey ? null : shape && opensOnStage(shape.id) ? opening() : lined ? shape : donut() ?? shape;
       return open?.edges ? countOf(open, lined ? 0 : journey.t, lined ? 1 : journey.tile) : null;
     },
+    /** How many times nearer than at home the Pattern stands that the sheet comes to lie on: so far back the picture goes before the copies fold up (unfoldview.js, foldUp). */
+    nearer: () => endOf().zoom,
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.view[8])) : 0; },
     /**

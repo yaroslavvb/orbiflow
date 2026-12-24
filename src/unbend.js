@@ -32,8 +32,8 @@ const LEAF = 12;
 const LOT = 3e4;
 /** How much it counts that the border bends on its way as it does at the two ends, where a side of a triangle counts one. */
 const HELD = 30;
-/** A bend of more than this at either end, radians, is a corner; and where the turns about a point differ by more than this from their mean they have none to speak of. Neither is held. */
-const CORNER = 0.5, UNLIKE = 1;
+/** A bend of more than this at either end, radians, is a corner, and is not held. Where the turns about a point differ by more than UNLIKE from their mean, as at the tip of a horn, they have none to speak of: only a line that is all but straight there is held, which is so however it is turned. */
+const CORNER = 0.5, UNLIKE = 1, STRAIGHT = 0.12;
 
 // ---- the matrix ----------------------------------------------------------------------------------------------------------
 
@@ -290,12 +290,12 @@ function* rimOf({ closed, open, tri, n }, first, then, rest) {
   }
   yield* rest();
   const at = (P, i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]], long = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), v = [0, 0, 0];
-  /** Where on the way from A to C the point B is, by the two lengths; null at a corner, and where two of them are one point. */
-  const shareOf = (P, a, b, c) => { const A = at(P, a), B = at(P, b), C = at(P, c), u = long(A, B), w = long(B, C), l = long(A, C); return u > 1e-9 && w > 1e-9 && (l * l - u * u - w * w) / (2 * u * w) > Math.cos(CORNER) ? u / (u + w) : null; };
+  /** Where on the way from A to C the point B is, by the two lengths; null where it bends by more than `most`, and where two of them are one point. */
+  const shareOf = (P, a, b, c, most) => { const A = at(P, a), B = at(P, b), C = at(P, c), u = long(A, B), w = long(B, C), l = long(A, C); return u > 1e-9 && w > 1e-9 && (l * l - u * u - w * w) / (2 * u * w) > Math.cos(most) ? u / (u + w) : null; };
   for (let b = 0; b < n; b++) {
-    const a = before[b], c = after[b];
-    if (many[b] !== 2 || a < 0 || c < 0 || a === c || !(off[b] < UNLIKE * size[b])) continue;
-    const p = shareOf(closed, a, b, c), q = shareOf(open, a, b, c);
+    const a = before[b], c = after[b], most = off[b] < UNLIKE * size[b] ? CORNER : STRAIGHT;
+    if (many[b] !== 2 || a < 0 || c < 0 || a === c) continue;
+    const p = shareOf(closed, a, b, c, most), q = shareOf(open, a, b, c, most);
     if (p === null || q === null) continue;
     const k = (p + q) / 2, from = (P) => [0, 1, 2].map((i) => P[3 * b + i] - (1 - k) * P[3 * a + i] - k * P[3 * c + i]), turn = mean.slice(6 * b, 6 * b + 6);
     turnedBy(turn, 3, -1, ...from(open), v); turnedBy(turn, 0, -1, ...v, v);

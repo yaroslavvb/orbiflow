@@ -13,6 +13,7 @@
 //        pole      the disc it opens into
 //        opens     it opens in its own figure's place: centre, out (gl3-printed.js, `sizeOf`)
 //        near      from a place of the tile to where it lies in the pattern as that is looked at; seenIn(cell): to where it lies in the picture that the cell tells of
+//        tall      how far the open tile goes down and up from its middle in the picture (printed-unfold.js, clearOf)
 //        from, wide, reach   where a picture of the tile alone is seen from, and how far the tile reaches in it; broad: and in the disc it opens into
 //        side      1 the front of its triangles is the figure's outside, 2 its inside;   turns: copies of it come over a mirror, or slid along one, and show the other
 //        closed    the closed shape; leans: the whole figure turns in space to face the eye
@@ -316,6 +317,17 @@ export function pictureOf(cell, shut = false) {
   return [a, -c, 0.5, b, -d, 0.5, 0, 0, 1];
 }
 
+/** How far the open tile goes down from its middle in the picture, turned as it lies there, and how far up: of half the picture. For the strip of keys to hide none of it (printed-unfold.js, clearOf). */
+function tallOf(o, turn) {
+  if (!o.rimAt) { const { pos } = o.mesh.at(0), ends = o.edges.opening.ends; o.rimAt = Float32Array.from({ length: 2 * ends.length }, (_, k) => pos[3 * ends[k >> 1] + (k & 1)]); }
+  if (o.tall?.turn === turn) return o.tall.of;
+  const c = Math.cos(turn), s = Math.sin(turn), at = o.rimAt;
+  let low = 0, high = 0;
+  for (let i = 0; i < at.length; i += 2) { const y = s * at[i] + c * at[i + 1]; if (y < low) low = y; if (y > high) high = y; }
+  o.tall = { turn, of: [-low, high] };
+  return o.tall.of;
+}
+
 export function openShape(model, w, same = true, pole = 1) {
   const o = openOf(model, pole);
   if (!o || !w) return null;
@@ -327,7 +339,7 @@ export function openShape(model, w, same = true, pole = 1) {
   const shape = {
     id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => one,
     flat: o.flat, fine: o.fine(), copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
-    from, wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
+    from, wide: o.wide, broad: o.broad, reach: o.reach, tall: tallOf(o, turn), seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };
   /** The place of the plane that lies in the pane's middle: where he has the picture, `mid` of the disc; else the disc's own middle. */
   const paneMiddle = (mid) => (mid ? apply(o.plane.inv(near), mid) : [-near[6], -near[7], near[8]]);

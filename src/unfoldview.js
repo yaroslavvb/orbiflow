@@ -3,7 +3,7 @@
 import { createRenderer } from './vendor/zipper/render3d.js';
 import { FOV_Y, FIT_MARGIN, ZOOM_MIN, ZOOM_MAX } from './vendor/zipper/render3d-camera.js';
 import { smearOf } from './vendor/zipper/render3d-shutter.js';
-import { journeyLayout, journeyStops, stopOf, nextTarget, segmentSeconds, ALL_OUT, AT_STOP } from './vendor/folding/journey.js';
+import { journeyLayout, journeyStops, stateOf, stopOf, nextTarget, segmentSeconds, ALL_OUT, AT_STOP } from './vendor/folding/journey.js';
 import { createTimeline } from './vendor/folding/timeline.js';
 import { wheelSlide, railTrack } from './wheel-slide.js';
 import { requestBeat, requestFrame, cancelFrame } from './ahead.js';
@@ -83,8 +83,11 @@ export function scrubRest(onRest, beat = requestBeat, cancel = cancelFrame) {
 }
 const HAND_WHEEL_MS = 150;           // a wheel turned over the Surface no longer ago than this is a hand on the picture
 const SHUT_MS = 220;
-/** So long the way back takes when another key asks for the closed shape, s: the copies to the tile, and the tile to the shape. */
-const BACK = { copies: 0.35, tile: 0.8 };
+/**
+ * So long the way back takes when another key asks for the closed shape, s: the copies to the tile, and the tile to the shape; and first, where he has brought the Pattern nearer, so long home for each time that it is e times
+ * as near, but no longer than `most`. FEW: up to this share of the copies' way the tile does not wait for them.
+ */
+const BACK = { copies: 0.35, tile: 0.8, near: 0.35, most: 1.6 }, FEW = 0.2;
 const RN = { fovY: FOV_Y, margin: FIT_MARGIN, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX };
 const hexRgb = (h) => { const v = String(h || '').replace('#', ''), n = parseInt(v, 16); return v.length === 6 && Number.isFinite(n) ? [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255] : null; };
 const css = (c) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
@@ -113,6 +116,7 @@ const focusQuiet = (el) => { if (el && typeof el.focus === 'function') try { el.
  *          drawn with it); theme() -> the figure's colours; zoomBy(f), resetView(): the stage's own
  *          (figure() is asked once, as the view opens: nothing of the figure changes under an open view)
  *          picture() -> a canvas with what the Surface shows at this moment, as the view is shut
+ *          nearer() -> how many times nearer than at home the Pattern stands at the end
  */
 export function createUnfoldView(els, { isDark = () => false, host = {}, onChange = () => {}, onFrame = null, onStill = null, onIdle = null } = {}) {
   let R = null, timeline = null, scene = null, L = null, lay = null, place = null, id = '', open = false, back = null, help = null;
@@ -629,7 +633,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     // (the thumb let go, or a key on the slider: the address follows where it rests)
     els.range.addEventListener('change', () => { if (!timeline.isPlaying()) rest(); });
     els.range.addEventListener('keyup', () => { if (!timeline.isPlaying()) rest(); });
-    const handOn = () => { if (cancelHold()) { dropRoute(); syncTransport(); } };
+    // (and in a play that goes on by itself: a press on the very place where a leg of it ends was taken for that end)
+    const handOn = () => { if (cancelHold() || folded) { dropRoute(); syncTransport(); } };
     els.scrub.addEventListener('pointerdown', handOn);
     wheelSlide(els.range, { over: els.nav || els.scrub, track: () => railTrack(els.scrub), onStart: handOn });
     if (els.nav) {
@@ -845,7 +850,13 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (folded || making || !scene.printed || still() || j <= AT_STOP) { api.close({ focus: false }); then(); return; }
       cancelHold();
       if (timeline.isPlaying()) pausePlay();
-      playRoute([...(j > a + AT_STOP ? [{ j: a, within: BACK.copies }] : []), ...(a > 0 ? [{ j: 0, within: BACK.tile * Math.min(1, Math.max(0.4, j / a)) }] : [])], 'surface', then);
+      const { tile } = stateOf(lay, j), home = Math.max(0, (tile - ALL_OUT) / (1 - ALL_OUT)) * Math.abs(Math.log(host.nearer?.() || 1)), few = a > 0 && tile < FEW, legs = [];
+      // (first home, from wherever he has brought the Pattern: that all lies in the last of the way, where the copies are all out, and went by in four pictures)
+      if (home > 0.1) legs.push({ j: a + (lay.out ?? ALL_OUT) * (1 - a), within: Math.min(BACK.most, BACK.near * Math.max(1, home)) });
+      // (where hardly a copy is out yet, the shape begins to fold up at once)
+      if (j > a + AT_STOP && !few) legs.push({ j: a, within: BACK.copies });
+      if (a > 0) legs.push({ j: 0, within: BACK.tile * Math.max(0.4, few ? j / a : 1) });
+      playRoute(legs, 'surface', then);
     },
     isOpen: () => open,
     onTorus: () => open && !!scene?.printed,

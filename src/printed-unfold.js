@@ -202,16 +202,17 @@ function middleOf([x, y], zoom, pole = 1) {
 export const LANDS = Object.freeze({ 1: ALL_OUT, 0: ALL_OUT, '-1': 1 });
 
 /**
- * The strip of keys stands at the pane's foot, over the picture, and hid the lowest corner of an open tile. So the tile is drawn that much smaller and higher, as it opens, that all of it stands above the strip; and as
- * the copies come it goes to where the Pattern has it. foot: what the strip takes, of the pane's height. -> { size, up: of half the pane's height }
+ * The strip of keys stands at the pane's foot, over the picture, and hid the lowest corner of an open tile. So a tile that goes down so far is drawn higher, as it opens, that all of it stands above the strip, and
+ * smaller where there is no room for that; and as the copies come it goes to where the Pattern has it. foot: what the strip takes, of the pane's height. The shape's `tall`: how far the tile goes down from its middle, and
+ * how far up, of half the picture (all of it where that is not known). -> { size, up: of half the pane's height }
  */
-const AT_ITS_PLACE = 0.6, FREE = Object.freeze({ size: 1, up: 0 });
-export function clearOf({ t, tile, foot = 0 }, width, height, openW = width) {
-  // (all of the pane's height: how far the tile goes from its middle, how much is free over it, and how far it may go from the middle of what is free)
-  const half = 0.47*Math.min(openW > 2 ? openW : width, height)/height, over = 0.5 - half, room = (1 - foot - over)/2;
-  if (!(foot > 0) || room >= half) return FREE;
-  const much = tile > 0 ? 1 - ease(tile/AT_ITS_PLACE) : ease((1 - t)/0.7);
-  return { size: 1 + much*(room/half - 1), up: 2*much*(0.5 - over - room) };
+const AT_ITS_PLACE = 0.6, FREE = Object.freeze({ size: 1, up: 0 }), ALL = Object.freeze([1, 1]);
+export function clearOf({ t, tile, foot = 0, shape = null }, width, height, openW = width) {
+  // (all of the pane's height)
+  const half = 0.47*Math.min(openW > 2 ? openW : width, height)/height, [low, high] = (shape?.tall || ALL).map((v) => half*Math.min(1, v));
+  if (!(foot > 0) || low <= 0.5 - foot) return FREE;
+  const size = Math.min(1, (0.5 + half - foot)/(low + high)), much = tile > 0 ? 1 - ease(tile/AT_ITS_PLACE) : ease((1 - t)/0.7);
+  return { size: 1 + much*(size - 1), up: 2*much*Math.max(0, foot - 0.5 + size*low) };
 }
 
 // Read each copy where it will land, including its colour and time phase.
@@ -227,7 +228,7 @@ export function printFrame({ shape, t, tile, zoom, cellScale, whole = 0, cover =
   const target = zoom * (disc ? 1 : flatFit(held ? fw : width, height, { whole, cover, cellScale })/(0.47*Math.min(fw, height)));
   const box = 0.94*Math.min(fw, height), e = ease((tile - ALL_OUT) / (1 - ALL_OUT)), grows = Math.pow(target, e), scale = box*grows;
   // (a small tile is drawn large, and the disc round it comes to its own size as the copies fill it)
-  const clear = clearOf({ t, tile, foot }, width, height, openW), grown = clear.size * (tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1);
+  const clear = clearOf({ t, tile, foot, shape }, width, height, openW), grown = clear.size * (tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1);
   const camera = shape.camera(tile, target);
   const shift = fw / width - 1;
   // (it goes there as it did under his hand: one place of the pane stands still)

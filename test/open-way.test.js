@@ -140,6 +140,14 @@ test('the open tile stands above the strip of keys, and neither the closed figur
       for (let i = 0; i < pos.length; i += 3) { const y = apply(round, [pos[i], pos[i + 1], 1])[1] * f.y + f.shift[1]; low = Math.min(low, y); high = Math.max(high, y); }
       assert.ok(low > 2 * foot - 1 - 1e-6 && high < top + 1e-6, `${name} in ${W} by ${H}: from ${low.toFixed(3)} to ${high.toFixed(3)}, and the strip ends at ${(2 * foot - 1).toFixed(3)}`);
     }
+    // (a tile that ends above the strip as it is stays where it is, as large as it is; and one that does not is no higher than it has to be)
+    for (const name of ['*2222', '*642', '2*2', '632', '432', '333']) {
+      const { model } = opening(name), shape = shapeOf(model), at = (strip) => printFrame({ shape, t: 0, tile: 0, zoom: 1, cellScale: 1, foot: strip }, W, H), f = at(0), { pos } = shape.mesh.at(0), round = rot(f.turn), now = at(foot);
+      let low = 1;
+      for (let i = 0; i < pos.length; i += 3) low = Math.min(low, apply(round, [pos[i], pos[i + 1], 1])[1] * f.y + f.shift[1]);
+      if (low > 2 * foot - 1) assert.deepEqual([now.y, now.shift[1]], [f.y, f.shift[1]], `${name} in ${W} by ${H} ends at ${low.toFixed(3)} without the strip, which ends at ${(2 * foot - 1).toFixed(3)}`);
+      else assert.ok(low * (now.y / f.y) + now.shift[1] < 2 * foot - 1 + 1e-3, `${name} in ${W} by ${H}: higher than it has to be`);
+    }
     // (evenly: so much of the picture's height in a sixtieth of the way, at the most)
     const way = [...Array.from({ length: 61 }, (_, k) => [1 - k / 60, 0]), ...Array.from({ length: 60 }, (_, k) => [0, (k + 1) / 60])].map(([t, tile]) => clearOf({ t, tile, foot }, W, H));
     way.slice(1).forEach((c, k) => assert.ok(Math.abs(c.up - way[k].up) < 0.006 && Math.abs(c.size - way[k].size) < 0.006, `in ${W} by ${H}, step ${k}`));

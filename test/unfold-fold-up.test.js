@@ -21,12 +21,12 @@ function element(own = {}) {
   };
 }
 /** Unfold as the page has it for a figure that its stage opens (page-guests.js), at the place `at` of its way. */
-async function opened(at, whole = false, picture = () => null) {
+async function opened(at, whole = false, picture = () => null, nearer = 1) {
   const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']);
   const page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => calm } });
   const next = element(), scrub = element(), range = element({ min: 0, max: 1, value: 0 }), figure = element(), seen = [];
   const view = createUnfoldView({ root: element({ append() {} }), canvas: element(), nav: element(), next, scrub, range, under: [figure] }, {
-    host: { torus: () => 'quotient', own: () => ({ ready: true, copies: 3, more: 1, whole, told: { geo: 'h' } }), makeOwn: () => false, canUnroll: () => true, picture, unroll: (j) => { if (j) seen.push(j.t > 0 ? 1 - j.t : 1 + j.tile); } },
+    host: { torus: () => 'quotient', own: () => ({ ready: true, copies: 3, more: 1, whole, told: { geo: 'h' } }), makeOwn: () => false, canUnroll: () => true, picture, nearer: () => nearer, unroll: (j) => { if (j) seen.push(j.t > 0 ? 1 - j.t : 1 + j.tile); } },
   });
   const beat = async () => { clock.frame(); while (isFrameHandoverPending()) await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r)); };
   assert.equal(view.open('h:3.3.3.3', { at }), true);
@@ -114,5 +114,50 @@ test('what hides the page\'s figure while the last picture of Unfold fades has t
     u.figure.style.opacity = '0';
     for (let i = 0; i < 60; i++) await u.beat();
     assert.deepEqual([gone, u.figure.style.opacity], [1, '0']);
+  } finally { u.close(); }
+});
+
+// (Three things that a reader found, Thu 24 Dec 2026. The whole of the zoom lies in the last fifth of the copies' way: from 11 times as near the picture went 2.5 times smaller from one frame to the next)
+test('a Pattern that he has brought nearer goes home by small steps before it folds up', async () => {
+  const smooth = (x) => { const v = Math.max(0, Math.min(1, x)); return v * v * (3 - 2 * v); };
+  for (const near of [3.3, 11, 0.4]) {
+    const u = await opened(1, false, () => null, near);
+    try {
+      let done = 0;
+      u.seen.length = 0;
+      u.view.foldUp(() => { done++; });
+      const n = await u.until(() => done), size = u.seen.map((v) => Math.pow(near, smooth((v - 1 - 0.8) / 0.2))), most = Math.max(...size.slice(1).map((v, i) => Math.abs(Math.log(v / size[i]))));
+      assert.equal(done, 1);
+      assert.ok(most < 0.2, `${near} times as near: ${Math.exp(most).toFixed(2)} times from one picture to the next`);
+      assert.ok(n <= 170, `${near} times as near: ${n} pictures`);
+    } finally { u.close(); }
+  }
+});
+
+test('where hardly a copy is out yet the shape begins to fold up at once', async () => {
+  for (const at of [0.501, 0.52, 0.54]) {
+    const u = await opened(at);
+    try {
+      let done = 0;
+      u.seen.length = 0;
+      u.view.foldUp(() => { done++; });
+      const first = await u.until(() => u.seen.some((v) => v < 1));
+      assert.ok(first <= 14, `${at}: ${first} pictures`);
+      await u.until(() => done);
+      assert.equal(done, 1);
+    } finally { u.close(); }
+  }
+});
+
+test('a hand on the rail stops it, and be it at the very place where a leg of the way ends', async () => {
+  const u = await opened(1);
+  try {
+    let done = 0;
+    u.view.foldUp(() => { done++; });
+    for (let i = 0; i < 8; i++) await u.beat();
+    u.scrub.fire('pointerdown', { button: 0, isPrimary: true, pointerId: 1, clientX: 400 });
+    u.view.to(0.5);
+    for (let i = 0; i < 200; i++) await u.beat();
+    assert.deepEqual([done, u.view.isOpen(), u.view.pos()], [0, true, 0.5]);
   } finally { u.close(); }
 });

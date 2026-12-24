@@ -176,6 +176,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
             parts.loop.torusPrint.unfold(journey);
             parts.print.syncTorus();
           },
+          nearer: () => parts.loop.torusPrint.nearer(),
           // (undefined: the page has gone on to another surface, and the sheet is still the last one's)
           picture: inSight,
           wear: (key) => (key !== unfoldKey() ? undefined : coat() ? parts.loop.torusPrint.worn() : null),

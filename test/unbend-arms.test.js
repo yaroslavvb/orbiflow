@@ -86,8 +86,8 @@ function ragged({ closed, tri, n, unbend }, s) {
   return 1000 * most;
 }
 test('a cut that is one smooth line closed and flat is one on its way: not drawn to and fro by the slivers beside it', () => {
-  // (until Thu 24 Dec 2026, 15:00: 10.7, 2.4, 0.64, 4.6 and 6.6)
-  for (const [name, most] of [['i*i', 2], ['i*3', 1], ['oo', 0.4], ['225ix', 3], ['xxx', 5]]) {
+  // (until Thu 24 Dec 2026, 15:00: 10.7, 2.4, 0.64, 6.6, 12.3 and 12.9)
+  for (const [name, most] of [['i*i', 2], ['i*3', 1], ['oo', 0.4], ['xxx', 3], ['3*2', 2], ['iiix', 4]]) {
     const o = made(name), found = [0.25, 0.5, 0.75].map((s) => ragged(o, s));
     assert.ok(Math.max(...found) < most, `${name}: ${found.map((v) => v.toFixed(2)).join(', ')}`);
   }
