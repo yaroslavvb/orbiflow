@@ -2,6 +2,10 @@
 // runs through its generator once in the same time. A link calls the pace its rate.
 import { clamp } from './math.js';
 
+// The pictures in a second: 60, or 120 where the query of the page asks for hz=120, as the
+// iPad app does. The fluid takes as many steps.
+export const pictureHz = /[?&]hz=120\b/.test(globalThis.location?.search) ? 120 : 60;
+
 export const PERIOD = 6;
 // The jets have rhythms of their own. All of them come round after so many periods, an
 // age. A shader counts in seven digits, too few for a day of seconds. So let the clock go

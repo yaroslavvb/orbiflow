@@ -36,6 +36,9 @@ test('no two places on the way of a point are more than two pixels apart, howeve
   display.configure(state);
   const moving = picture(state);
   const { over } = moving.smear;
+  // The first picture also builds what a moving one needs: three passes more.
+  display.draw({ ...moving, smear: null });
+  assert.equal(drawn(), 4);
   // One pass draws the instants, a gap of so many pixels apart. On this screen a CSS
   // pixel has two.
   function passes(pixels, fades) {

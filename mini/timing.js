@@ -1,4 +1,5 @@
 // Which frames of the browser get a picture, and when in them it is drawn.
+import { pictureHz } from './clock.js';
 import { total } from './math.js';
 
 // A screen refreshes at one of these rates. A page that is held back beats
@@ -7,8 +8,8 @@ const rates = [60, 72, 75, 90, 100, 120, 144, 165, 240];
 const closest = (hz) => rates.reduce((a, b) => (Math.abs(b - hz) < Math.abs(a - hz) ? b : a));
 
 // Count the refreshes of the screen over all callbacks, even those that draw
-// nothing, and draw at every div-th, as close to 60 a second as it gets. Each
-// moves time on by the same step, and a picture that comes late never leaps.
+// nothing, and draw at every div-th, as close to `pictureHz` a second as it
+// gets. Each moves time on by the same step, and a picture that comes late never leaps.
 export function pacing() {
   let previous, grid, guess;
   let hz = 60;
@@ -60,7 +61,7 @@ export function pacing() {
       learn(now - previous);
       previous = now;
       refresh += count(now);
-      const div = Math.round(hz / 60);
+      const div = Math.max(1, Math.round(hz / pictureHz));
       const draw = refresh >= due;
       if (draw) due = refresh + div;
       return { draw, at: grid, refresh, div, hz, drawHz: hz / div, nominalMs: 1000 / hz, dt: div / hz };

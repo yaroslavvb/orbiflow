@@ -3,13 +3,14 @@
 // shutter that stays open for longer fails here, and so do copies that stand apart in a
 // fast scroll. That goes as far as 440 px from one picture to the next.
 //   node test/mini-exposure.browser.mjs [page.html]
+//   HZ=120 DPR=2 node test/mini-exposure.browser.mjs    as in the iPad app
 import assert from 'node:assert/strict';
-import { probe } from './mini-probe.mjs';
+import { hz, probe } from './mini-probe.mjs';
 
-function measure(steps) {
+function measure([steps, hz]) {
   const canvas = document.querySelector('canvas'),
     gl = canvas.getContext('webgl2');
-  draw(120);
+  draw(2 * hz);
   mini.change({ paused: true });
   draw(3);
   // The canvas has its size only now. Take in the whole width of a disc.
@@ -32,7 +33,7 @@ function measure(steps) {
       deltaX: -0.8 * dx,
       deltaY: -0.6 * dx,
     });
-    Object.defineProperty(event, 'timeStamp', { value: performance.now() + 1000 / 60 });
+    Object.defineProperty(event, 'timeStamp', { value: performance.now() + 1000 / hz });
     canvas.dispatchEvent(event);
     return draw();
   }
@@ -113,9 +114,9 @@ const views = [
 ];
 await probe(async (open) => {
   const all = [];
-  for (const [hash, steps, deviceScaleFactor = 1] of views) {
+  for (const [hash, steps, deviceScaleFactor = Number(process.env.DPR ?? 1)] of views) {
     const page = await open('#' + hash, { deviceScaleFactor });
-    const results = await page.evaluate(measure, steps);
+    const results = await page.evaluate(measure, [steps, hz]);
     console.log(hash);
     console.table(results);
     // In the plane every point goes as far as the hand.

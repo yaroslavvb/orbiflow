@@ -5,7 +5,13 @@ import { destination, randomId } from './delivery.js';
 import { total } from '../math.js';
 
 const systems = { iOS: /iPhone/, Android: /Android/, macOS: /Mac/, Windows: /Windows/, Linux: /Linux/ };
-const browsers = { Edge: /Edg/, Firefox: /Firefox|FxiOS/, Chrome: /Chrome|CriOS/, Safari: /Safari/ };
+const browsers = {
+  App: /OrbiflowMini/,
+  Edge: /Edg/,
+  Firefox: /Firefox|FxiOS/,
+  Chrome: /Chrome|CriOS/,
+  Safari: /Safari/,
+};
 const motions = ['drag', 'wheel', 'zoom', 'turn', 'play'];
 
 function deviceInfo(env) {

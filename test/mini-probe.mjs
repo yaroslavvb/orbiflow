@@ -1,6 +1,7 @@
 // A real browser on Orbiflow Mini. A probe builds the tree that it stands in and opens that, so a page that was
 // built before the last edit cannot pass for it. Name another .html to look at that one instead.
 //   node test/mini-<name>.browser.mjs [page.html]
+// With HZ=120 before it the page draws 120 pictures a second, as in the iPad app.
 // node --test runs every file of this folder, and gets nothing here.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -13,7 +14,7 @@ import { loadPlaywright, resolveChromeBin } from '../tools/lib/playwright.mjs';
 
 // Give the controller and the synthetic contacts the same clock. A slow
 // frame on the test machine must not turn a fling into a stationary lift.
-function clock() {
+function clock(hz) {
   let now = 1000;
   const pending = [];
   // Without this the page draws in a task after the frame, and draw() below
@@ -23,13 +24,14 @@ function clock() {
   window.requestAnimationFrame = (fn) => pending.push(fn);
   window.draw = (n = 1) => {
     while (n-- > 0) {
-      now += 1000 / 60;
+      now += 1000 / hz;
       for (const fn of pending.splice(0)) fn(now);
     }
     return mini.frame();
   };
 }
 
+export const hz = +(process.env.HZ ?? 60);
 const args = ['--enable-webgl', '--ignore-gpu-blocklist', '--use-angle=metal'];
 export async function probe(check) {
   if (process.env.NODE_TEST_CONTEXT) return;
@@ -44,8 +46,8 @@ export async function probe(check) {
   async function open(hash, { device = 'laptop', running = false, ...options } = {}) {
     const page = await browser.newPage({ viewport: pick(device)[0].viewport, offline: true, ...options });
     page.on('pageerror', (e) => errors.push(e.message));
-    if (!running) await page.addInitScript(clock);
-    await page.goto(pathToFileURL(file).href + hash);
+    if (!running) await page.addInitScript(clock, hz);
+    await page.goto(pathToFileURL(file).href + (hz === 120 ? '?hz=120' : '') + hash);
     return page;
   }
   try {

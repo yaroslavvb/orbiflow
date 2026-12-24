@@ -20,9 +20,12 @@ export default `
   }
   void main() {
     vec2 here = through(lens);
-    vec3 point = toModel(here), still = texture(light,uv).rgb;
+    float rim = chartEdge(here)*lens.z;
+    vec3 still = texture(light,uv).rgb;
+    // The rim itself stands still, and beyond it there is nothing to spread.
+    if (rim <= .5) { result = more == 1 ? vec4(still,1.) : develop(still); return; }
+    vec3 point = toModel(here);
     vec4 sum = vec4(still,1.)+lightAt(here,point,back,old)+lightAt(here,point,forth,2.*lens-old);
-    // The rim itself stands still.
-    vec3 mean = mix(still,sum.rgb/sum.a,smoothstep(.5,3.,chartEdge(here)*lens.z));
+    vec3 mean = mix(still,sum.rgb/sum.a,smoothstep(.5,3.,rim));
     result = more == 1 ? vec4(mean,1.) : develop(mean);
   }`;

@@ -3,15 +3,15 @@
 // time round, a copy has to run backwards. A fluid that loses its motion and its ink
 // cannot, but the film can. The clocks of two copies that run opposite ways have a
 // constant sum, so what one has to show now, the other showed before.
-import { PERIOD } from '../../clock.js';
+import { PERIOD, pictureHz } from '../../clock.js';
 import { clamp, mod, range } from '../../math.js';
 import { most, touch } from './atlas.js';
 
 // A step in seconds, and two times in steps: the period of the clock, and how long a
 // flow settles before its film is repeated for good. After two periods its first repeat
 // would show, so let a solve go on past it.
-export const dt = 1 / 60;
-const period = 60 * PERIOD;
+export const dt = 1 / pictureHz;
+const period = pictureHz * PERIOD;
 export const solve = 2.2 * period;
 
 export const filmGLSL = `
@@ -77,7 +77,7 @@ export const filmGLSL = `
 export function filmOf(scene, tc, sheets, flowField) {
   const { turned, first, divisions, planes, sideOf, sheet, write } = sheets;
   const tick = period / divisions;
-  const perTick = Math.round(tick / (turned ? 10 : 6));
+  const perTick = Math.round(tick / ((turned ? 1 / 6 : 1 / 10) / dt));
   const perPeriod = perTick * divisions;
   const shots = turned ? perTick + 2 : perTick;
   const [columns, rows] = sideOf(planes);

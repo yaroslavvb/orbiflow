@@ -26542,3 +26542,23 @@ By principle:
 **Not tried.** His devices, and Safari.
 
 **Waiting for his look** · the laptop and the iPad on its side: [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/).
+
+## Wed 23 Dec 2026, about 17:35, typed · Orbiflow Mini as an iPad app at 120 Hz · Hub #546
+
+*"Take the Orbiflow Mini implementation and turn it into a standalone iPad app which runs at 120 Hz on my attached Ipad and deploy it to the Ipad. Make sure telemetry keeps working"*
+
+Then, with the first builds in his hand: *"The frame rate dropped below 120 frames per second, i could see obvious jerks."* and *"Looks better, but now I see ghosting, so something is wrong with the motion blur."*
+
+**Class.** Every view of Mini at 120 pictures a second, at rest, under a slow finger and under a flick, and at the first touch of each.
+
+**Built.** [`mini-ipad/`](mini-ipad/README.md), an app with Mini's page inside, and a rate of 120 in Mini for a page that asks for it. The published pages do not ask and stay at 60.
+
+- The jerks came from pictures that cost more than 8.3 ms, and from passes that the graphics card built under the first touch (up to 53 ms). The fluid, the ink and the exposure cost less now, and the first picture builds the passes.
+- The ghosting was a build that drew the passes of the blur at three quarters of the size. It dimmed a moving picture by 4 % and went from sharp to soft and back at the speed of a finger. Now only a flick of more than 20 pixels a picture does so, at the same brightness. That this is what he saw is read from the numbers, not confirmed.
+- The app reports as `orbiflow-mini` from the host `ipad-app`.
+
+**How it was checked.** On his iPad Pro with M4, 14 views at three speeds with made-up touches: 119 to 120 pictures a second in all 42, the longest wait 13 ms, and between none and three skips in each. The whole exposure check in headless Chrome at 60, at 120, and at 120 with the iPad's two pixels to a point: a moving picture shows what sharp ones along its way add up to, as bright within 0.3 %. The report of a visit, printed on the iPad and not sent.
+
+**Not tried.** The iPad Pro with M1, a long session that warms the iPad, and Play for longer than a minute. The published pages of Mini were not built again.
+
+**Waiting for his look** · the app Orbiflow Mini on the M4 iPad, dragged and flicked by finger: no jerks, no ghosts.
