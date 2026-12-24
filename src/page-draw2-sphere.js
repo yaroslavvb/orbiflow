@@ -147,7 +147,7 @@ export function createPageDraw2Sphere(deps, {
     const box = disc.rect();
     const dpr = density();
     // (on a flat chart a mark has the size that the chart gives it, and on a sheet that of the place it stands at: sphere-gl.js, sheetInk)
-    const stands = sphereChart === 'globe' ? '' : '|' + (isSheetChart(sphereChart) ? drawOpts.sphereView.map((x) => x.toFixed(2)).join() : '') + '|' + Math.round(20 * Math.log(patZoom));
+    const stands = sphereChart === 'globe' ? '' : '|' + (isSheetChart(sphereChart) ? drawOpts.sphereView.map((x) => x.toFixed(3)).join() : '') + '|' + patZoom.toFixed(3);
     // (the zoom by halves: the marks of a zoomed globe are cut anew at each, sphere-gl.js)
     const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${Math.round(patZoom * 2)}${stands}`;
     if (!firstRestOf(warmKey)) return;

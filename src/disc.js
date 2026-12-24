@@ -1788,7 +1788,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return !!chainGL.warmSphereMarks({
       o: { ...o, ground, edge, ink, mirrorInk: o.mirrorInk || mirrorInk(dark, false) },
       canonScene: o.sphereCanonScene, viewS: o.sphereView || (o.scene && o.scene.view) || null,
-      W, H, dpr, Rpx, RpxBase,
+      W, H, fitW: fitWidth(), dpr, Rpx, RpxBase,
       sphereChart: D.sphereChart,
       peircePan: o.peircePan || D.peircePan,
       zoom: o.zoom || D.zoom,

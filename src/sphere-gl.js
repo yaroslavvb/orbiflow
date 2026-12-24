@@ -138,6 +138,7 @@ function markPieces(o, canonScene, rDash, rSeg) {
  *             star of six, and one point of the six faces (`texel`) is as wide as the mark: the dot is no smaller than
  *             that, and paler for it. Null where the sheet has no place for the mark (an end of the strip)
  *   in(p)     no dash is laid that near a knot
+ *   size, at  what the marks' sizes go by: px to a radian (to a unit of the sheet), and the view where the place on it counts
  * Lambert's disc and the projective one have the ball at one scale of a mark, however it is turned. (Until Thu 24 Dec
  * 2026 they, Peirce's square and the stereographic chart had none of this: Lambert's marks were half as large in motion,
  * and gray.) Null for the globe, whose marks are the ball's own.
@@ -149,15 +150,15 @@ export function sheetInk(G, view, texel) {
     // (a turn takes the stereographic chart's marks from its middle, where a radian is S/2 px, out to where it is many times that, and no
     // face can be painted anew at each frame: there they keep the ball's one size, and have their ink)
     const k = G.chartId === LAMBERT_ID ? 0.5 * G.Rpx : G.Rpx, ang = chartMarkSize(k, kRef).r / k;
-    return { key: `${G.chartId}:${Math.round(20 * Math.log(Math.max(1, G.Rpx)))}`, px: () => k, in: () => true, mark: () => ({ ang, dot: false, fade }) };
+    return { key: `${G.chartId}:${Math.round(20 * Math.log(Math.max(1, G.Rpx)))}`, size: G.Rpx, at: '', px: () => k, in: () => true, mark: () => ({ ang, dot: false, fade }) };
   }
-  const at = (p) => apply3(view, p), px = (p) => Math.max(1, G.S * T.scaleAt(at(p), 1e-5));
+  const at = (p) => apply3(view, p), px = (p) => Math.max(1, G.S * T.scaleAt(at(p), 1e-5)), stands = view.map((x) => x.toFixed(3)).join();
   // (near a knot a place is as far from it on the sheet as the root of the angle: the factor, told a hundredth of a radian away)
   const a = 0.01, k = T.knots[0], d = norm3(cross3(k, Math.abs(k[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
   const root = T.half ? 2 * Math.sqrt(a) * G.S * T.scaleAt([0, 1, 2].map((i) => Math.cos(a) * k[i] + Math.sin(a) * d[i])) : 0;
   return {
     // (by twentieths of the size: a mark is within a twentieth of what it is at rest, and a small zoom has no faces painted anew)
-    key: `${G.chartId}:${Math.round(20 * Math.log(Math.max(1, G.S)))}:${view.map((x) => x.toFixed(3)).join()}`, px,
+    key: `${G.chartId}:${Math.round(20 * Math.log(Math.max(1, G.S)))}:${stands}`, size: G.S, at: stands, px,
     in: (p) => !onKnot(G.chartId, at(p), 8 * texel * texel),
     mark: (c) => {
       const p = at(c.p), knot = onKnot(G.chartId, p, 1e-5);
@@ -1285,13 +1286,18 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     };
   }
 
-  // (the sizes of a sheet's marks, as the picture stood when the motion began: held through it, in which a pinch changes them
-  // a little at every frame, and the six faces are not painted again before the next rest)
+  // (the sizes of a flat chart's marks, as the picture stood when the motion began: held through it, in which a pinch changes them
+  // a little at every frame, and the six faces are not painted again before the next rest. A motion that begins before that rest
+  // has the marks there are, up to a quarter off, and no faces made for it: they are up to 54 MB, and its first picture came late.
+  // Under a print with a canvas of its own no rest makes any: there the marks stay until they are a quarter off)
   let heldInk = null, markedAt = -1e9;                       // (markedAt: when a moving frame last had its marks in the texture)
-  function inkFor(G, canonScene, viewS, faceSize, began) {
-    const of = `${G.chartId}|${canonScene ? canonScene.key : ''}|${faceSize}`;
-    if (began || !heldInk || heldInk.of !== of) heldInk = { of, sized: sheetInk(G, viewS, 2 / faceSize) };
-    return heldInk.sized;
+  function inkFor(G, canonScene, viewS, faceSize, began, made) {
+    const of = `${G.chartId}|${canonScene ? canonScene.key : ''}|${faceSize}`, was = heldInk && heldInk.of === of ? heldInk.sized : null;
+    if (was && !began) return was;
+    const sized = sheetInk(G, viewS, 2 / faceSize);
+    if (was && was.at === sized.at && Math.abs(Math.log(sized.size / was.size)) < 0.23 && made(was) && !made(sized)) return was;
+    heldInk = { of, sized };
+    return sized;
   }
 
   function buildBakeKey(o, canonScene, faceSize, rBucket, marksInTex, sized = null) {
@@ -1418,10 +1424,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const zMarkBucket = Math.max(1, Math.round(zoom * 2) / 2);
     patchMarksR = wantZoomPatch && o.marks !== false ? refBase * zMarkBucket : 0;
     patchMarksBucket = zMarkBucket;
-    const sized = marksInTex && chartId !== GLOBE_ID ? inkFor(G, canonScene, viewS, faceSize, drawnAt - markedAt > 200) : null;
+    const markedKey = (sized) => buildBakeKey(o, canonScene, faceSize, rBucket, true, sized);
+    const sized = marksInTex && chartId !== GLOBE_ID ? inkFor(G, canonScene, viewS, faceSize, drawnAt - markedAt > 200, (s) => cubeCache.has(markedKey(s))) : null;
     markedAt = marksInTex ? drawnAt : -1e9;
-    const key = marksInTex && !wantZoomPatch
-      ? buildBakeKey(o, canonScene, faceSize, rBucket, true, sized) : m0Key;
+    const key = marksInTex && !wantZoomPatch ? markedKey(sized) : m0Key;
     const { tex: cubeTex, entry: cubeEntry, hit } = acquireCubeTex(key, faceSize, maxCache);
     if (!hit) {
       const isBareKey = !fluidMarks && key === m0Key;
@@ -1624,13 +1630,13 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   }
 
   function warmMarks({
-    o, canonScene, viewS = null, W, H, dpr, Rpx, RpxBase = 0,
+    o, canonScene, viewS = null, W, H, fitW = 0, dpr, Rpx, RpxBase = 0,
     sphereChart = 'globe', peircePan = null, zoom = 1,
     isPhone = false,
   } = {}) {
     if (!o || !canonScene || o.marks === false) return false;
     // Also build the zoom VBO off-frame at rest so zooming past 1.05 * faceSize never triangulates mid-gesture.
-    const G = sphereChartGeom(sphereChart, W, H, peircePan, zoom), refBase = RpxBase > 0 ? RpxBase : G.RpxBase;
+    const G = sphereChartGeom(sphereChart, W, H, peircePan, zoom, fitW || W), refBase = RpxBase > 0 ? RpxBase : G.RpxBase;
     const { faceSize, rBucket, key: m0Key, maxCache } = resolveCubeTarget(o, canonScene, refBase, Rpx, dpr, isPhone);
     ensureEntryZoomMesh(cubeCache.get(m0Key));
     // A deep zoom has its marks from triangles of their own, cut for the zoom: up to 14 ms of work, and it stood in

@@ -52,7 +52,7 @@ function cardPass(caps = {}) {
   const gl = createTapeGL({ tape, caps });
   const programs = new Map(), held = new Map();
   const faceTargets = new Set([0, 1, 2, 3, 4, 5].map((i) => gl.TEXTURE_CUBE_MAP_POSITIVE_X + i));
-  let events = [], prog = null, color = [0, 0, 0, 0];
+  let events = [], prog = null, cube = null, color = [0, 0, 0, 0];
   const wrap = (name, after) => {
     const f = gl[name];
     gl[name] = function (...a) { const r = f.apply(this, a); after(a); return r; };
@@ -69,9 +69,10 @@ function cardPass(caps = {}) {
     programs.set(p, { kind: (KINDS.find(([, u]) => names.has(u)) || ['other'])[0], fs: fs ? fs.src : '' });
   });
   wrap('useProgram', ([p]) => { prog = p; });
+  wrap('bindTexture', ([target, tex]) => { if (target === gl.TEXTURE_CUBE_MAP && tex) cube = tex; });
   wrap('clearColor', (a) => { color = a; });
   wrap('clear', () => events.push({ clear: color, ...landing() }));
-  wrap('drawArrays', () => events.push({ kind: programs.get(prog).kind, u: new Map(held.get(prog)), ...landing() }));
+  wrap('drawArrays', () => events.push({ kind: programs.get(prog).kind, u: new Map(held.get(prog)), cube, ...landing() }));
   wrap('texImage2D', ([target]) => { if (faceTargets.has(target)) events.push({ face: true }); });
   for (const k of Object.keys(gl)) {
     if (!/^uniform(Matrix)?[1-4]/.test(k)) continue;
@@ -727,6 +728,26 @@ test('sphere-gl: a flat chart\'s marks are made at rest for the place and the zo
     c.frame({ sphereChart: S, zoom: 2.4 }, (ms += 500));
     c.warmMarks({ sphereChart: S, zoom: 2.4 }, (ms += 20));
     assert.equal(c.frame({ sphereChart: S, zoom: 2.4, motion: slid }, (ms += 200)).faces, 0);
+    // (a hand that goes on before that rest, a drag at once after a zoom or a pinch whose blur goes and comes, has the marks there are, up to
+    // a quarter off: six faces in its first moving picture took 79 ms of the page's thread in WebKit on the mini, for 17 without them)
+    const go = (zoom, more) => { c.frame({ sphereChart: S, zoom }, (ms += 16)); const f = c.frame({ sphereChart: S, zoom, motion: slid, ...more }, (ms += 16)); return { faces: f.faces, cube: f.draws.find((d) => d.kind === 'chartBlur').cube }; };
+    const soon = go(2.4 * 1.2);
+    assert.equal(soon.faces, 0, `${S}: a fifth larger`);
+    assert.equal(go(2.4 / 1.2).faces, 0, `${S}: a fifth smaller`);
+    // (after the rest it has the right ones)
+    c.warmMarks({ sphereChart: S, zoom: 2.4 * 1.2 }, (ms += 200));
+    const rested = go(2.4 * 1.2);
+    assert.equal(rested.faces, 0); assert.notEqual(rested.cube, soon.cube, `${S}: the marks made at rest`);
+    assert.equal(go(2.4 * 1.8).faces, 6, `${S}: half as large again, and the marks are made`);
+    assert.equal(go(2.4 * 1.8).faces, 0, `${S}: and are there`);
+    if (isSheetChart(S)) assert.equal(go(2.4 * 1.8, { viewS: rodriguesSO3(0.5, -0.2, 0.1) }).faces, 6, `${S}: a turned ball has other sizes in other places`);
+  }
+  // Lambert's disc and the projective one are fitted to the width that the controls leave (`fitW`): their marks are made at rest for that size too.
+  for (const sphereChart of ['lambert', 'projdisc']) {
+    const R = 0.47 * 640, beside = { sphereChart, fitW: 640, cx: 320, Rpx: R, RpxBase: R }, c = cardPass();
+    c.frame(beside);
+    c.warmMarks(beside);
+    assert.equal(c.frame({ ...beside, motion: { kind: 'S', omega: turnOf(0, 0, 3), open: 1 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 1 } }, 1016).faces, 0, sphereChart);
   }
 });
 
