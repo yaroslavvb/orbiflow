@@ -23,7 +23,7 @@ function fixture(t) {
   function add(ts, i = 0) {
     return insert.run(ts, now, 's' + i % 5, 'd' + i % 3, 'b' + i % 7,
       ['*642', 'o', '23x', '**'][i % 4], i % 4, 57.5 + i % 3, i % 2 ? 120 : 60, i % 5,
-      JSON.stringify({ metricVersion: 1 + i % 2, webkitBegunLate: i % 3, gpuMetrics: {
+      JSON.stringify({ metricVersion: 1 + i % 2, webkitBegunLate: i % 3, ...(i % 7 > 4 && { popRule: 2 }), gpuMetrics: {
         gpuMsP50: 1.25, gpuMsP95: i % 8, gpuQueueMsMax: i % 6, simRes: 512, renderW: 800,
       } })).lastInsertRowid;
   }
@@ -81,6 +81,7 @@ test('cold and warm rollups match the whole week including boundaries, future cl
   const expected = await summary(false);
   const direct = trace.stats;
   assert.equal(expected.kpis.totalEpisodes, 13 * 84 + 4);
+  assert.equal(expected.kpis.popRule, 'mixed', 'two builds of seven count pops by the new rule');
   assert.deepEqual(await summary(true), expected);
   const cold = trace.stats;
   assert.equal(trace.decoded, expected.kpis.totalEpisodes);

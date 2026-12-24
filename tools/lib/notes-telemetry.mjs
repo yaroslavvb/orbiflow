@@ -374,7 +374,8 @@ export function summarize(episodes, win, { named = [] } = {}) {
       g = {
         device: devLabel, gpu: e.gpu || '', vp: vpStr, buildId: e.buildId || 'untagged', host: e.host || '?', origin: e.origin || '', page: e.page || '',
         sig: e.sig || '?', print: e.print || '?', chart: e.chart || '?',
-        episodes: 0, skips: 0, pops: 0, frames: 0, ghostMax: 0, grade: 'sharp',
+        // (a group is of one build, and a build counts pops by one rule)
+        episodes: 0, skips: 0, pops: 0, popRule: e.popRule, frames: 0, ghostMax: 0, grade: 'sharp',
         fpsMin: Infinity, min1sFps: Infinity, hz: 0, pacerDiv: 0,
         intervalP95Max: 0, intervalWorstMax: 0, workMax: 0, hoMax: 0, gpuQueueMax: 0,
         slowFrames: 0, onsetSkips: 0, webkitBegunLate: 0, maxStallMs: 0,
@@ -447,6 +448,8 @@ export function summarize(episodes, win, { named = [] } = {}) {
 const HOSTS = { spacesheep: 'on Spacesheep', 'github-pages': 'on GitHub Pages', localhost: 'on a local server' };
 const num = (x) => (Math.round(x * 100) / 100).toString();
 const many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// Pops are counted by a new rule since Thu 24 Dec 2026 (popRule, collector/README.md), and an old count says that it is one.
+const manyPops = ({ pops, popRule }) => many(Number(pops) || 0, 'pop') + (pops > 0 && !popRule ? ' by the old count' : '');
 
 function formatSlownessMetrics(m) {
   const parts = [];
@@ -632,7 +635,7 @@ export function formatNote(note, summary, { tz = DEFAULT_TZ, padSec = DEFAULT_PA
     const perf = formatSlownessMetrics(g);
     const acts = g.actions.length ? `; ${g.actions.slice(0, 5).join(', ')}${g.attended ? '' : ' (nobody at it)'}` : '';
     const pic = g.canvas.length ? `, picture ${g.canvas.slice(0, 2).join(' and ')}` : '';
-    lines.push(fold(`- ${g.device}, build \`${g.buildId}\`${whose}, ${where}: \`${g.sig}\` · ${g.print} · ${g.chart}${zoom}${pic}; ${many(g.episodes, 'episode')}, ${many(g.skips, 'skip')}, ${many(g.pops, 'pop')}${ghost}${grade}${perf}${acts}`, width));
+    lines.push(fold(`- ${g.device}, build \`${g.buildId}\`${whose}, ${where}: \`${g.sig}\` · ${g.print} · ${g.chart}${zoom}${pic}; ${many(g.episodes, 'episode')}, ${many(g.skips, 'skip')}, ${manyPops(g)}${ghost}${grade}${perf}${acts}`, width));
   }
   if (summary.groups.length > 6) lines.push(`- and ${many(summary.groups.length - 6, 'more view')}`);
   const n = summary.nearest;
@@ -687,7 +690,7 @@ export function formatNote(note, summary, { tz = DEFAULT_TZ, padSec = DEFAULT_PA
       anomalyCount: Number(n.anomalyCount) || (Array.isArray(n.anomalies) ? n.anomalies.length : 0),
       anomalyKinds: Array.isArray(n.anomalies) ? [...new Set(n.anomalies.map((a) => (typeof a === 'string' ? a : a?.kind)).filter(Boolean))] : [],
     });
-    lines.push(fold(`- nearest to the note: episode ${n.id} on ${n.deviceLabel || n.deviceName || '?'}, ended ${clock(Number(n.ts), tz)}, \`${n.sig}\` · ${n.print} · ${n.chart}, ${many(Number(n.skips) || 0, 'skip')} and ${many(Number(n.pops) || 0, 'pop')} in ${many(Number(n.frames) || 0, 'frame')}${nearPerf}. His view: ${LIVE_PAGE}#${n.urlHash || ''} . Replay: \`node tools/repro-episode.mjs ${n.id}\``, width));
+    lines.push(fold(`- nearest to the note: episode ${n.id} on ${n.deviceLabel || n.deviceName || '?'}, ended ${clock(Number(n.ts), tz)}, \`${n.sig}\` · ${n.print} · ${n.chart}, ${many(Number(n.skips) || 0, 'skip')} and ${manyPops(n)} in ${many(Number(n.frames) || 0, 'frame')}${nearPerf}. His view: ${LIVE_PAGE}#${n.urlHash || ''} . Replay: \`node tools/repro-episode.mjs ${n.id}\``, width));
   }
   lines.push(fold(`- the record: \`${queryUrl(w, { api, now })}\``, width));
   return lines.join('\n') + '\n';

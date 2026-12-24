@@ -475,7 +475,8 @@ test('zero-skip replay reports visual observations separately from unmeasured or
     surfaceAliasQueued: 3, surfaceAliasChecks: 2, surfaceAliasRisks: 0 });
   assert.equal((await go()).replay.visual.resetDuringRun, true);
   const text = formatReproReport(1, 1, record, first);
-  assert.match(text, /Recorded visual checks .*42 pops.*scrolls-copies/);
+  assert.match(text, /Recorded visual checks .*42 pops.*scrolls-copies.*\nThe recorded pops are of the old rule\. .*do not compare/);
+  assert.doesNotMatch(formatReproReport(1, 1, { ...record, popRule: 2 }, first), /old rule/);
   assert.ok(text.includes('17 copy comparisons (2 unaligned), 8 with visible copies'));
   assert.ok(text.includes('upper outline · 2/3 crops read · 0 with aliasing risk'));
   assert.match(text, /Replay visual checks .*confirmed viewport fits · Pattern 2 · Surface 0/);
