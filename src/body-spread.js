@@ -8,9 +8,9 @@
 //
 // Pure: no DOM, no WebGL.
 //
-//   wayOut(x, n, { closed, size })     -> { J, R }     for a line on the body, its points x and the normals n there, in order: J the way out to the left of it at each point, so long that
+//   wayOut(x, n, { closed, size }, pause)  in steps (in-steps.js) -> { J, R }     for a line on the body, its points x and the normals n there, in order: J the way out to the left of it at each point, so long that
 //                                         the part of it square to the line is 1; R what the point goes besides, for the line to have no corners
-//   createOpening(cut, lines) -> (which, wide) => D     where the points of a cut body go, three numbers each, when these of its cuts stand open by so much: see below
+//   openingOf(cut, lines, pause) -> (which, wide, pause) => D     both in steps (in-steps.js): where the points of a cut body go, three numbers each, when these of its cuts stand open by so much: see below
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -38,7 +38,7 @@ function evened(row, closed, odd) {
   return out;
 }
 
-export function wayOut(x, n, { closed = true, size = 1 } = {}) {
+export function* wayOut(x, n, { closed = true, size = 1 } = {}, pause) {
   const m = x.length / 3, far = [0], last = closed ? m : m - 1, p = (A, i) => { const k = 3 * (i % m); return [A[k], A[k + 1], A[k + 2]]; };
   for (let i = 0; i < last; i++) { const a = p(x, i), b = p(x, i + 1); far.push(far[i] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
   const all = far[last], step = all / (closed ? PLACES : PLACES - 1);
@@ -74,9 +74,10 @@ export function wayOut(x, n, { closed = true, size = 1 } = {}) {
     }
     return any;
   };
-  if (drawnBack()) for (let k = 0; k < EVENED; k++) { ways = evened(ways, closed, false); drawnBack(); }
+  if (drawnBack()) for (let k = 0; k < EVENED; k++) { if (k % 32 === 0) yield* pause(); ways = evened(ways, closed, false); drawnBack(); }
   for (let q = 0; q < PLACES; q++) { const d = [ways[3 * q], ways[3 * q + 1], ways[3 * q + 2]], c = dot(d, T[q]), l = 1 / Math.sqrt(1 - c * c); for (let k = 0; k < 3; k++) ways[3 * q + k] *= l; }
   for (let k = 0; k < 8; k++) ways = evened(ways, closed, false);
+  yield* pause();
   // the line with its corners rounded: evened out over that much of it, and what a wide bend has lost by it put back
   let plain = new Float64Array(3 * PLACES);
   for (let q = 0; q < PLACES; q++) plain.set(along(x, q * step), 3 * q);
@@ -92,6 +93,8 @@ export function wayOut(x, n, { closed = true, size = 1 } = {}) {
 
 // ---- the sheet at rest --------------------------------------------------------------------------------------------------
 
+/** So many sides of the sheet are gone through before the clock is looked at (in-steps.js). */
+const EVERY = 2048;
 /** At most so many rounds, or until no more than this is left of the pulls. */
 const ROUNDS = 20, ENOUGH = 1e-3;
 /** Told by few points the sheet is stiffer than it is: what they say is taken so many times. */
@@ -146,9 +149,10 @@ function coarser({ V, start, to, by }) {
  * triangles as flat as 179 degrees where their edges run over the even rows of points.) They lie in the sheet as it is, over its old edges: told by the lengths of their sides alone, `long`.
  * from: the points of the sheet, of the three of each triangle the one its side begins at; flips: how it came to that, six sides each time (across).
  */
-function evenly({ X, tri }, of) {
+function* evenly({ X, tri }, of, pause) {
   const m = tri.length, from = Int32Array.from(tri, (v) => of[v]), long = new Float64Array(m), mate = new Int32Array(m).fill(-1), sides = new Map(), next = (h) => (h % 3 === 2 ? h - 2 : h + 1), flips = [];
   for (let h = 0; h < m; h++) {
+    if (h % EVERY === 0) yield* pause();
     const a = 3 * tri[h], b = 3 * tri[next(h)], v = from[h], w = from[next(h)], key = v < w ? v * 4194304 + w : w * 4194304 + v;
     long[h] = Math.hypot(X[a] - X[b], X[a + 1] - X[b + 1], X[a + 2] - X[b + 2]);
     const o = sides.get(key);
@@ -162,7 +166,8 @@ function evenly({ X, tri }, of) {
   /** Half the cotangent of the angle across from the side h. */
   const part = (h) => { const a = long[h], b = long[next(h)], c = long[next(next(h))], s = (a + b + c) / 2, area = Math.sqrt(Math.max(1e-300, s * (s - a) * (s - b) * (s - c))); return (b * b + c * c - a * a) / (8 * area); };
   const todo = Array.from({ length: m }, (_, h) => h);
-  while (todo.length) {
+  for (let k = 0; todo.length; k++) {
+    if (k % EVERY === 0) yield* pause();
     const h = todo.pop(), g = mate[h];
     if (g < 0 || !(part(h) + part(g) < -1e-9)) continue;
     // a → b is to be c → d: the triangles a b c and b a d are a d c and d b c then
@@ -190,16 +195,17 @@ function across(gone, flips) {
  * triangles drawn evenly, each of whose sides pulls by half the cotangent of the angle across from it (part): so the sheet pulls alike everywhere.
  *   settle(b) -> where each of the V points goes, three numbers, when it is pulled by b: so that the sides of the triangles are stretched as little as can be. Together the points stay where they are
  */
-function createRest({ X, tri, weld }) {
+function* createRest({ X, tri, weld }, pause) {
   const number = new Int32Array(weld.length).fill(-1);
   let V = 0;
-  const of = Int32Array.from(weld, (t) => { if (number[t] < 0) number[t] = V++; return number[t]; }), area = new Float64Array(V), sides = evenly({ X, tri }, of);
+  const of = Int32Array.from(weld, (t) => { if (number[t] < 0) number[t] = V++; return number[t]; }), area = new Float64Array(V), sides = yield* evenly({ X, tri }, of, pause);
   for (let j = 0; j < tri.length; j += 3) {
     const [a, b, c] = [3 * tri[j], 3 * tri[j + 1], 3 * tri[j + 2]], s = Math.hypot(...cross([X[b] - X[a], X[b + 1] - X[a + 1], X[b + 2] - X[a + 2]], [X[c] - X[a], X[c + 1] - X[a + 1], X[c + 2] - X[a + 2]]));
     for (let k = 0; k < 3; k++) area[of[tri[j + k]]] += s;
   }
+  yield* pause();
   const levels = [gathered(V, (f) => { const { from, to, part } = sides; for (let h = 0; h < from.length; h++) if (from[h] !== to[h]) f(from[h], to[h], part[h]); })];
-  while (levels.at(-1).V > 60) { const next = coarser(levels.at(-1)); if (next.V > 0.8 * levels.at(-1).V) break; levels.push(next); }
+  while (levels.at(-1).V > 60) { yield* pause(); const next = coarser(levels.at(-1)); if (next.V > 0.8 * levels.at(-1).V) break; levels.push(next); }
   const room = levels.map(({ V: n }) => ({ r: new Float64Array(3 * n), z: new Float64Array(3 * n), left: new Float64Array(3 * n) })), known = [];
   /** Each point goes where those that pull on it have it, one after another; back: from the last to the first. */
   const sweep = ({ V: n, start, to, by, own }, r, z, back) => {
@@ -234,7 +240,7 @@ function createRest({ X, tri, weld }) {
     sweep(level, r, z, true);
   }
   const times = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
-  function settle(b) {
+  function* settle(b, pause) {
     const U = new Float64Array(3 * V), r = Float64Array.from(b), first = Math.sqrt(times(b, b));
     // (what is known of it already, from the answers before)
     for (const { b: had, U: was } of known) {
@@ -244,6 +250,7 @@ function createRest({ X, tri, weld }) {
     const { z } = room[0], A = new Float64Array(3 * V);
     let way = null, last = 0, rounds = 0;
     for (; rounds < ROUNDS && Math.sqrt(times(r, r)) > ENOUGH * first; rounds++) {
+      yield* pause();
       ease(0, r, z);
       const now = times(r, z), on = last ? now / last : 0;
       if (way) for (let i = 0; i < way.length; i++) way[i] = z[i] + on * way[i]; else way = z.slice();
@@ -260,7 +267,8 @@ function createRest({ X, tri, weld }) {
   }
   return { of, V, sides, settle };
 }
-const rests = new WeakMap(), restOf = (sheet) => { if (!rests.has(sheet)) rests.set(sheet, createRest(sheet)); return rests.get(sheet); };
+const rests = new WeakMap();
+function* restOf(sheet, pause) { if (!rests.has(sheet)) rests.set(sheet, yield* createRest(sheet, pause)); return rests.get(sheet); }
 
 // ---- a cut body opened ---------------------------------------------------------------------------------------------------
 
@@ -274,8 +282,8 @@ const COLLAR = 0.22, ROUND_AT_ALL = 1e-3;
  * It is told by the closed body's own triangles, the facets of the sheet, for that is what a cut body is: every point of it lies in one of them, and its place there says how it goes with their corners. So
  * nothing that the cuts have added to the mesh, however thin, is bent or turned over. In a facet that a cut goes through, the corners beyond the cut are taken as they would stand on this side of it.
  */
-export function createOpening({ X, n, tri, node, twin, facet, corner, base: { sheet, size } }, lines) {
-  const { of, V, sides: { from, to, part, flips }, settle } = restOf(sheet), K = lines.length, lead = new Int32Array(n).fill(-1), rimCut = new Int8Array(n).fill(-1), rimSide = new Int8Array(n), touched = new Uint8Array(sheet.tri.length / 3);
+export function* openingOf({ X, n, tri, node, twin, facet, corner, base: { sheet, size } }, lines, pause) {
+  const { of, V, sides: { from, to, part, flips }, settle } = yield* restOf(sheet, pause), K = lines.length, lead = new Int32Array(n).fill(-1), rimCut = new Int8Array(n).fill(-1), rimSide = new Int8Array(n), touched = new Uint8Array(sheet.tri.length / 3);
   lines.forEach(({ sides }, c) => sides.forEach((its, s) => its.forEach((i) => { rimCut[i] = c; rimSide[i] = s; })));
   for (let i = 0; i < tri.length; i++) { const v = node[tri[i]], j = (i - (i % 3)) / 3; if (lead[v] < 0) lead[v] = j; if (rimCut[v] >= 0) touched[facet[j]] = 1; }
   // (where the corners of the facets are: a line that came close by one of them has drawn it onto itself)
@@ -309,7 +317,9 @@ export function createOpening({ X, n, tri, node, twin, facet, corner, base: { sh
   // facet by facet of those that a line goes through or touches: on which side of it each part of the facet lies, and its corners
   const own = new Map(), over = lines.map(() => null), steps = lines.map(() => []);
   for (let j = 0; j < facet.length; j++) if (touched[facet[j]]) { if (!own.has(facet[j])) own.set(facet[j], []); own.get(facet[j]).push(j); }
+  let count = 0;
   for (const [F, js] of own) {
+    if (count++ % 32 === 0) yield* pause();
     // over how many lines the way goes from the first of its triangles to each other one, counted from side 0 to side 1
     const beside = new Map(), gone = new Map([[js[0], new Int8Array(K)]]), todo = [js[0]], key = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
     for (const j of js) for (let k = 0; k < 3; k++) { const e = key(twin[tri[3 * j + k]], twin[tri[3 * j + ((k + 1) % 3)]]); if (!beside.has(e)) beside.set(e, []); beside.get(e).push(j); }
@@ -342,26 +352,31 @@ export function createOpening({ X, n, tri, node, twin, facet, corner, base: { sh
     }
   }
   // how the sheet is pulled by each line: along every side that goes over it
-  const pull = over.map((many, c) => {
-    const b = new Float64Array(3 * V);
-    if (many) across(many, flips).forEach((times, h) => {
-      if (!times || from[h] === to[h]) return;
+  const pull = [];
+  for (const [c, many] of over.entries()) {
+    const b = new Float64Array(3 * V), gone = many ? across(many, flips) : [];
+    yield* pause();
+    for (let h = 0; h < gone.length; h++) {
+      const times = gone[h];
+      if (!times || from[h] === to[h]) continue;
       const i = 3 * from[h], j = 3 * to[h], w = outAt(c, (place[i] + place[j]) / 2, (place[i + 1] + place[j + 1]) / 2, (place[i + 2] + place[j + 2]) / 2), p = times * part[h];
       for (let q = 0; q < 3; q++) { b[3 * to[h] + q] += p * w[q]; b[3 * from[h] + q] -= p * w[q]; }
-    });
-    return b;
-  });
+    }
+    pull.push(b);
+  }
   /** What rounds the corners of a line, and less and less of it with the way from there: [[point, three numbers], …]. */
-  const rounds = lines.map(({ x: L, R, closed }) => {
+  const rounds = [];
+  for (const { x: L, R, closed } of lines) {
     const m = L.length / 3, wide = COLLAR * size, places = [];
     let most = 0;
     for (let q = 0; q < m; q++) most = Math.max(most, Math.hypot(R[3 * q], R[3 * q + 1], R[3 * q + 2]));
-    if (most < ROUND_AT_ALL * size) return [];
+    if (most < ROUND_AT_ALL * size) { rounds.push([]); continue; }
     // (each point of the line stands for the stretch about it)
     for (let q = 0; q < m; q++) { const a = 3 * (closed ? (q + m - 1) % m : Math.max(0, q - 1)), b = 3 * (closed ? (q + 1) % m : Math.min(m - 1, q + 1)); places.push([L[3 * q], L[3 * q + 1], L[3 * q + 2], Math.hypot(L[b] - L[a], L[b + 1] - L[a + 1], L[b + 2] - L[a + 2]), R[3 * q], R[3 * q + 1], R[3 * q + 2]]); }
     const cells = new Map(), cell = (v) => Math.floor(v / wide), name = (a, b, c) => (a + 512) * 1048576 + (b + 512) * 1024 + c + 512, list = [], tiny = (0.004 * size) ** 2;
     for (const p of places) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) { const e = name(cell(p[0]) + a, cell(p[1]) + b, cell(p[2]) + c); if (!cells.has(e)) cells.set(e, []); cells.get(e).push(p); }
     for (let i = 0; i < n; i++) {
+      if (i % 512 === 0) yield* pause();
       if (node[i] !== i) continue;
       const px = X[3 * i], py = X[3 * i + 1], pz = X[3 * i + 2], near = cells.get(name(cell(px), cell(py), cell(pz)));
       if (!near) continue;
@@ -370,14 +385,15 @@ export function createOpening({ X, n, tri, node, twin, facet, corner, base: { sh
       const t = least / (wide * wide);
       if (t < 1 && all > 0) { const w = (1 - t) ** 2 / all; list.push([i, w * x, w * y, w * z]); }
     }
-    return list;
-  });
+    rounds.push(list);
+  }
   // (a slit's lips begin and end in one point each, where nothing opens)
   const at = lines.map(({ closed, sides }) => sides[0].map((_, q) => (closed ? q : q + 1)));
-  return (which, wide) => {
+  return function* open(which, wide, pause) {
     const b = new Float64Array(3 * V), D = new Float64Array(3 * n);
     for (const c of which) for (let i = 0; i < b.length; i++) b[i] += wide * pull[c][i];
-    const S = settle(b);
+    const S = yield* settle(b, pause);
+    yield* pause();
     for (let i = 0; i < n; i++) if (node[i] === i && lead[i] >= 0) { const F = facet[lead[i]], s = sharesOf(F, i); for (let k = 0; k < 3; k++) { const v = 3 * F3[3 * F + k]; D[3 * i] += s[k] * S[v]; D[3 * i + 1] += s[k] * S[v + 1]; D[3 * i + 2] += s[k] * S[v + 2]; } }
     for (const c of which) { for (const [i, x, y, z] of steps[c]) { D[3 * i] += wide * x; D[3 * i + 1] += wide * y; D[3 * i + 2] += wide * z; } for (const [i, x, y, z] of rounds[c]) { D[3 * i] += x; D[3 * i + 1] += y; D[3 * i + 2] += z; } }
     // (the two rims of a cut, told by facets of their own, stand apart by the way out to the last digit, or not at all)

@@ -5,7 +5,7 @@
 // there twice, at one place of the body and at two places of the pattern, which a motion of the pattern carries onto each other.
 // Pure: no DOM, no WebGL.
 //
-//   closedBody(model)  -> { X, N, P, tri, n, size, middle, smooth, eye, up } | null     the figure of the surface as it opens, kept for each surface
+//   closedBody(model), closing(model, pause) in steps  -> { X, N, P, tri, n, size, middle, smooth, eye, up } | null     the figure of the surface as it opens, kept for each surface
 //        X, N     each point of the body and its normal, outward; oo and ooo as the page's own mesh has them (double-mesh.js, at(1)), the others in
 //                 the figure's own world
 //        P        its place (a vector of the hyperboloid) about the middle of the sheet: so the numbers stay short
@@ -30,6 +30,7 @@ import { handleShape } from './handle-shape.js';
 import { createHypPillowMesh, drawsHypPillow, hypPillowDomain } from './hyp-pillow-domain.js';
 import { apply, det, dist, FLIP_Y, inv, mul, toOrigin, unitPt } from './hyp.js';
 import { sewnAsLaid, sidesOver, tilesUnder } from './body-tiles.js';
+import { createRest, whole } from './in-steps.js';
 import { makeModel, sigOf, sigToken } from './model.js';
 import { printedUnfold } from './printed-unfold.js';
 import { HOME_EYE } from './round-plate.js';
@@ -386,7 +387,7 @@ function stoodAs(id, stand) {
 }
 
 /** A surface of cone points alone: the page's cushion, its front and its back sewn along the rim. */
-function pillowBody(home) {
+function* pillowBody(home, pause) {
   const domain = drawsHypPillow(home) ? hypPillowDomain(home) : null;
   if (!domain) return null;
   const { X: places } = domain.base.mesh, m = createHypPillowMesh(domain).at(1), P = Float64Array.from(places), tri = Uint32Array.from(m.tri);
@@ -395,7 +396,8 @@ function pillowBody(home) {
   if (det(centre) < 0) { for (let i = 0; i < P.length; i += 3) P.set(apply(FLIP_Y, P.subarray(i, i + 3)), i); centre = mul(centre, FLIP_Y); }
   if (turnsLeft(P, tri) < 0) for (let j = 0; j < tri.length; j += 3) { const x = tri[j + 1]; tri[j + 1] = tri[j + 2]; tri[j + 2] = x; }
   const body = { X: Float64Array.from(m.pos), P, tri, size: 1, middle: [0, 0, 0], centre, smooth: false, ...stoodAs('hyp-pillow', printedUnfold(home).stand) };
-  return { ...body, weld: sewnAsLaid(body, tilesUnder(home, centre)) };
+  yield* pause();
+  return { ...body, weld: yield* sewnAsLaid(body, tilesUnder(home, centre), pause) };
 }
 /** Do the triangles run counter-clockwise in the pattern (more than 0) or the other way? */
 function turnsLeft(P, tri) {
@@ -422,8 +424,9 @@ function middleOf(P) {
  * there. Its light is its own too: where a cross-cap is sewn the sheet comes back with its other side out, and a sheet has more of such places than its edges can tell (seam-light.js). (There the
  * normals point inward.)
  */
-function paintedBody(home) {
+function* paintedBody(home, pause) {
   const worn = wornShape(home), mesh = worn && worn.kappa === 1 ? worn.mesh.at(1) : null;
+  yield* pause();
   if (!mesh || !mesh.places) return null;
   const P = Float64Array.from(mesh.places), tri = Uint32Array.from(mesh.tri);
   let back = worn.home;
@@ -434,20 +437,26 @@ function paintedBody(home) {
   const eye = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)), about = toOrigin(middleOf(P)), centre = mul(back, inv(about));
   for (let i = 0; i < P.length; i += 3) P.set(unitPt(apply(about, P.subarray(i, i + 3))), i);
   const body = { X: Float64Array.from(mesh.pos), N: Float64Array.from(mesh.norm, (v) => -v), P, tri, size: worn.radius, middle: worn.centre.slice(), centre, smooth: false, eye: eye.e, up: eye.u };
-  return { ...body, weld: sewnAsLaid(body, tilesUnder(home, centre)) };
+  yield* pause();
+  return { ...body, weld: yield* sewnAsLaid(body, tilesUnder(home, centre), pause) };
 }
 
 const bodies = new Map();
 /** The closed figure of the model's surface as it opens; null where its figure has no places in a hyperbolic pattern. */
-export function closedBody(model) {
+export const closedBody = (model) => whole(closing(model, createRest()));
+/** The same in steps (in-steps.js). */
+export function* closing(model, pause) {
   if (!model || model.kind !== 'H' || !model.st || model.st.elementary) return null;
   const key = sigToken(model);
   if (bodies.has(key)) return bodies.get(key);
   const home = makeModel(sigOf(model)), { st } = home;
   let body = null;
-  try { body = (st.H === 2 || st.H === 3) && st.pants.length === 2 * (st.H - 1) ? smoothBody(home) : pillowBody(home) ?? paintedBody(home); } catch { body = null; }
+  yield* pause();
+  try { body = (st.H === 2 || st.H === 3) && st.pants.length === 2 * (st.H - 1) ? smoothBody(home) : (yield* pillowBody(home, pause)) ?? (yield* paintedBody(home, pause)); } catch { body = null; }
+  yield* pause();
   if (body) {
     const weld = body.weld ?? sewn(body.X, NEARBY);
+    yield* pause();
     body = { ...body, home, n: body.X.length / 3, weld, sheet: { X: body.X, tri: body.tri, weld }, N: body.N ?? litAsOne(body.X, body.tri, weld, wayOf(body.X, body.tri)) };
   }
   bodies.set(key, body);

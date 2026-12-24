@@ -17,6 +17,7 @@
 //                                                      closed figure in a hyperbolic pattern, or its model has mirrors with corners, crowns or arcs (body-chain.js)
 //   bodyAfter(body, before, after)  -> body | null     the body after a cut that he makes: every point keeps the place it has, so that nothing moves. Where the Twists
 //                                                      before it had wound the print past all following it is bodyFor(after), and says so (afresh: true): the print jumps
+//   bodyOf(model, pause), bodyNext(body, before, after, pause)     the same two in steps (in-steps.js), for the page to make them ahead
 //   fits(body, model)               -> is it still the body of this model: are its pairs of pants joined as they were? A slider leaves it so, a new cut does not
 //   placesOf(body, model, { uv, places, whole }) -> { uv, places, home }     the map: what a slider's step costs (see below)
 //   inHexagons(body, model)         -> the places again, each in the frame of its own hexagon, where no number is long
@@ -44,9 +45,9 @@
 import { apply, det, dist, footOn, I3, inv, mcross, mdot, mul, unitLn, unitPt } from './hyp.js';
 import { cloneState, geometry, isGeoStale, keyOf, LEN_MAX, LEN_MIN, stepOf } from './tree.js';
 import { likeCut } from './body-chain.js';
-import { areaOf, closedBody, createKnife, partedAt } from './body-mesh.js';
+import { areaOf, closing, createKnife, partedAt } from './body-mesh.js';
 import { createTiles } from './body-tiles.js';
-import { whole } from './in-steps.js';
+import { createRest, whole } from './in-steps.js';
 export { createTiles };
 
 // ---- one hexagon on the other -------------------------------------------------------------------------------------------
@@ -196,7 +197,8 @@ function ringsBeside(geo, c, x, side) {
  * The body laid on a reference: base (body-mesh.js), its places P about the middle of the sheet, the motion `centre` that carries them into the home frame of the
  * state st0, and the surface's own ends near that middle, known to the last digit (endsNear).
  */
-export function layOn(base, st0, P, centre, known) {
+export const layOn = (base, st0, P, centre, known) => whole(layingOn(base, st0, P, centre, known, createRest()));
+function* layingOn(base, st0, P, centre, known, pause) {
   const st = cloneState(st0);
   st.view = I3.slice();
   const geo = geometry(st), out = createTiles(geo, st.root), under = out.list[out.find([centre[2], centre[5], centre[8]])];
@@ -206,7 +208,7 @@ export function layOn(base, st0, P, centre, known) {
   /** The hexagon each triangle's middle lies in, looked for from where it was, or from the one before. */
   let triTile = [], last = 0;
   const facet = Array.from(base.facet ?? Array(base.tri.length / 3).keys());
-  const retile = () => { for (let j = 0; j < knife.count; j++) triTile[j] = last = tiles.find(third(j), triTile[j] ?? last); };
+  const retile = function* () { for (let j = 0; j < knife.count; j++) { if (j % 1024 === 0) yield* pause(); triTile[j] = last = tiles.find(third(j), triTile[j] ?? last); } };
   const handOn = (parts) => { for (const j of parts) { triTile.push(triTile[j]); facet.push(facet[j]); } };
   const cut = (f, name, which) => { const parts = knife.cut(f, which, name); handOn(parts); return parts.length; }, mend = () => handOn(knife.mend());
   // (a point of a sewn edge is there twice, and stays where it is; and so does one of a curve that was a cut before and is one still)
@@ -226,7 +228,7 @@ export function layOn(base, st0, P, centre, known) {
   let ruled = null;
   for (let more = true; more;) {
     more = false;
-    retile();
+    yield* retile();
     for (const t of new Set(triTile)) {
       const { y, M } = tiles.list[t];
       for (let i = 0; i < 3; i++) {
@@ -237,9 +239,11 @@ export function layOn(base, st0, P, centre, known) {
         if (!(isJoint(x) || x.open)) { if (!ends.some((l) => sameLine(l.n, n))) ends.push({ n, c: Number(c) }); continue; }
         if (cuts.some((l) => sameLine(l.n, n))) continue;
         cuts.push({ n, c: Number(c) }); more = true;
+        yield* pause();
         rule(n, Number(c));
       }
     }
+    yield* pause();
     if (more) continue;
     // (whole edge for edge over the sewn edges, as the next body's own mesh has to be: after some cuts a line comes to such an edge a hair elsewhere on either side of it)
     if (!ruled) { mend(); ruled = { n: knife.n, tri: knife.tri.slice(0, 3 * knife.count), facet: facet.slice() }; }
@@ -248,12 +252,13 @@ export function layOn(base, st0, P, centre, known) {
     for (const t of new Set(triTile)) {
       const { y, M } = tiles.list[t], s = tiles.sheetOf(t), own = seams.get(s) || [];
       seams.set(s, own);
-      geo.hex[y].w.forEach((w, k) => {
+      for (const [k, w] of geo.hex[y].w.entries()) {
         const n = apply(M, w);
-        if (own.some((x) => sameLine(x, n))) return;
+        if (own.some((x) => sameLine(x, n))) continue;
         own.push(n);
+        yield* pause();
         if (cut(far(n), `seam ${y} ${k}`, (j) => tiles.sheetOf(triTile[j]) === s)) more = true;
-      });
+      }
     }
   }
   // beside the cuts that shear the most, along the lines at some distances from them
@@ -266,14 +271,16 @@ export function layOn(base, st0, P, centre, known) {
         const s = tiles.sheetOf(t), n = apply(tiles.list[t].M, geo.hex[y].end[i].n);
         if (seen.some((x) => sameLine(x, n))) continue;
         seen.push(n);
-        rings.forEach((r, k) => cut(far(n, Math.sinh(r), Math.min(BY_RING, rings[0] / 10)), `ring ${c} ${side} ${k}`, (j) => tiles.sheetOf(triTile[j]) === s));
+        for (const [k, r] of rings.entries()) { yield* pause(); cut(far(n, Math.sinh(r), Math.min(BY_RING, rings[0] / 10)), `ring ${c} ${side} ${k}`, (j) => tiles.sheetOf(triTile[j]) === s); }
       }
     }
   }
   // (and where a seam has parted a line of a cut, that point is on it too)
   for (let i = ruled.n; i < knife.n; i++) { const p = knife.pt(i); for (const { n, c } of cuts) if (Math.abs(mdot(p, n)) < ON_LINE) on[i] = c; }
+  yield* pause();
   mend();
-  retile();
+  yield* retile();
+  yield* pause();
   if (ends.length) for (let i = 0; i < knife.n; i++) { const p = knife.pt(i); for (const { n, c } of ends) if (Math.abs(mdot(p, n)) < BY_END) on[i] = c; }
   return { ...finish(knife, triTile, { tiles, ref: { st, geo }, root, near, base, on, facet, corner: base.corner ?? Array(base.n).keys() }), ruled };
 }
@@ -434,7 +441,7 @@ const SHARE = 8, FOR_SLIDERS = 1.3, MOST = 48000;
  * The body made finer where the map onto the model asks for it: where it draws an edge out long, and where a flat triangle would miss its bend by so much
  * as to be turned over, at the model's own Lengths and Twists or with one slider elsewhere.
  */
-function ready(body, model) {
+function* ready(body, model, pause) {
   const { st, geo } = model, own = [{ hexagons: hexagonsOf(body, model), pants: st.pants.map((_, y) => y) }], at = (c, r) => {
     const other = cloneState(st), x = other.cuts[c];
     if (r.len) x.len = Math.max(LEN_MIN, Math.min(Math.max(LEN_MAX, x.len), r.len * x.len)); else x.tw = r.tw;
@@ -442,21 +449,22 @@ function ready(body, model) {
     return { hexagons: hexagonsOf(body, { st: other, geo: geometry(other) }), pants: [...new Set(geo.sides[c].map((q) => q.y))] };
   };
   let well = null;
-  const joints = Object.keys(st.cuts).filter((c) => isJoint(st.cuts[c])), { n } = body, go = (settings) => {
+  const joints = Object.keys(st.cuts).filter((c) => isJoint(st.cuts[c])), { n } = body, go = function* (settings) {
     // (no finer since it was last looked at)
     if (settings === own && well === body) return;
     for (let round = 0, fresh = null; round < ROUNDS; round++) {
-      const marked = tooCoarse(body, settings, fresh, settings === own && round < 2);
+      const marked = yield* tooCoarse(body, settings, fresh, settings === own && round < 2, pause);
       if (!marked.size || body.n + marked.size > (settings === own ? MOST : FOR_SLIDERS * body.base.n) || (settings !== own && marked.size * SHARE > body.n)) break;
+      yield* pause();
       ({ body, fresh } = halve(body, marked));
     }
     if (settings === own) well = body;
   };
-  go(own);
+  yield* go(own);
   // (its own setting again after the others: a triangle that was well as a whole need not be so in its parts)
   const hard = body.n > n || joints.some((c) => straightAt(geo, c, st.cuts[c].len) > 0);
   // (a curve that is not shown has no slider, though a famous shape may set it elsewhere: it gets what the others leave)
-  for (const cuts of [joints.filter((c) => st.cuts[c].vis), joints.filter((c) => !st.cuts[c].vis)]) for (const l of hard ? REACHES : REACHES.slice(1)) { if (!cuts.length) break; go(cuts.flatMap((c) => l.map((r) => at(c, r)))); go(own); }
+  for (const cuts of [joints.filter((c) => st.cuts[c].vis), joints.filter((c) => !st.cuts[c].vis)]) for (const l of hard ? REACHES : REACHES.slice(1)) { if (!cuts.length) break; yield* pause(); yield* go(cuts.flatMap((c) => l.map((r) => at(c, r)))); yield* go(own); }
   return body;
 }
 
@@ -478,7 +486,7 @@ function squeezed({ tri, twin, P }, js, about, area0, img, sum, marked) {
 }
 
 /** The edges (edgeOf) that are to be halved, of the triangles `fresh`, or of all. long: those that are too long in the model's own pattern, too. */
-function tooCoarse(body, settings, fresh, long) {
+function* tooCoarse(body, settings, fresh, long, pause) {
   const { n, tri, triTile, twin, P, tiles: { list } } = body, count = triTile.length, marked = new Set(), isFresh = new Uint8Array(count);
   if (fresh) for (const j of fresh) isFresh[j] = 1; else isFresh.fill(1);
   // for each pair of pants the triangles to be looked at, and those about them, to be compared with
@@ -495,8 +503,9 @@ function tooCoarse(body, settings, fresh, long) {
       img[j] = side * areaOf(places, 3 * a, 3 * b, 3 * c);
     }
   };
-  settings.forEach(({ hexagons, pants }, time) => {
+  for (const [time, { hexagons, pants }] of settings.entries()) {
     for (const y of pants) {
+      yield* pause();
       map(hexagons[y], look[y], time);
       // (few are so small at all: only then what is about them is worth the asking)
       const small = look[y].filter((j) => img[j] < SQUEEZED * area0[j]);
@@ -505,7 +514,7 @@ function tooCoarse(body, settings, fresh, long) {
       const most = Math.cosh(LONG), far = (p, q) => places[3 * p + 2] * places[3 * q + 2] - places[3 * p] * places[3 * q] - places[3 * p + 1] * places[3 * q + 1];
       for (const j of look[y]) for (let k = 0; k < 3; k++) { const a = tri[3 * j + k], b = tri[3 * j + ((k + 1) % 3)]; if (far(a, b) > most) marked.add(edgeOf(twin, a, b)); }
     }
-  });
+  }
   return marked;
 }
 
@@ -530,18 +539,23 @@ export function fits(body, model) {
  * The body of a model, found by the model alone: the surface's closed body, told in the model's words (body-chain.js), and made as fine as the map onto the model asks. A
  * model far from that reference has it laid on itself: else each of its points would be drawn out and slid along by every cut at each step of a slider.
  */
-export function bodyFor(model) {
+export const bodyFor = (model) => whole(bodyOf(model, createRest()));
+/** The same in steps (in-steps.js). */
+export function* bodyOf(model, pause) {
   model = asItStands(model);
   // (22f: its one pair of pants is squeezed onto its waist)
   if (model.st.pants.length === 1 && model.geo.hex[0].flat) return null;
-  const base = closedBody(model), own = base?.laid && Object.entries(model.st.cuts).some(([c, x]) => x.len !== base.home.st.cuts[c]?.len || x.tw !== base.home.st.cuts[c].tw) && base.laid(model);
+  const base = yield* closing(model, pause);
+  yield* pause();
+  const own = base?.laid && Object.entries(model.st.cuts).some(([c, x]) => x.len !== base.home.st.cuts[c]?.len || x.tw !== base.home.st.cuts[c].tw) && base.laid(model);
   // (with no cut of his yet the page's own closed figure shows the print where its own map has it, at any Lengths and Twists: it stays there when the figure is this body)
-  if (own) { const body = ready(layOn({ ...base, ...own }, model.st, own.P, own.centre, []), model); if (holds(body)) return body; }
+  if (own) { const body = yield* ready(yield* layingOn({ ...base, ...own }, model.st, own.P, own.centre, [], pause), model, pause); if (holds(body)) return body; }
   const like = base && likeCut(base.home, model);
   if (!like) return null;
   const { st, geo } = base.home;
   base.ends ??= endsNear(geo, st.root, 0, mul(inv(base.centre), mul(inv(st.view), geo.M[st.root])));
-  const laid = layOn(base, like.st, base.P, mul(like.from, base.centre), base.ends), body = (isFar(like.st, model.st) && laidOn(laid, model, model)) || ready(laid, model);
+  yield* pause();
+  const laid = yield* layingOn(base, like.st, base.P, mul(like.from, base.centre), base.ends, pause), body = (isFar(like.st, model.st) && (yield* laidOn(laid, model, model, pause))) || (yield* ready(laid, model, pause));
   return holds(body) ? body : null;
 }
 /** Is a model so far from its reference: a cut's Twist by more than this, or its Length by more than so many times? */
@@ -553,11 +567,13 @@ const isFar = (a, b) => Object.keys(b.cuts).some((c) => isJoint(b.cuts[c]) && (M
  * before doCut; after: as it is with it; the page's Cut leaves the picture where it is, and so each point of the body keeps the place it has there. (With `afresh` it does
  * not: that is the body of the model alone, bodyFor.)
  */
-export function bodyAfter(body, before, after) {
+export const bodyAfter = (body, before, after) => whole(bodyNext(body, before, after, createRest()));
+/** The same in steps. */
+export function* bodyNext(body, before, after, pause) {
   before = asItStands(before); after = asItStands(after);
-  const next = laidOn(body, before, after);
+  const next = yield* laidOn(body, before, after, pause);
   if (next) return next;
-  const fresh = bodyFor(after);
+  const fresh = yield* bodyOf(after, pause);
   return fresh && { ...fresh, afresh: true };
 }
 /** A side drawn flat may be so far from the print at its middle, in the pattern: a hair of the picture. Shorter sides than LOOK are taken to be well. */
@@ -602,25 +618,28 @@ export function* foundFor(body, model) {
 }
 
 /** A body laid anew, on the pattern of `after`, with every point at the place that `before` has drawn it to. Null where too much of the print is folded over there. */
-function laidOn(body, before, after) {
+function* laidOn(body, before, after, pause) {
   // the closed body with the lines of its cuts in the mesh, each point where the last cuts have drawn it to, for there it has the place it has; made finer where a
   // slider has sheared it. (Told anew by the closed body's own points, a curve that stays would come out toothed once its Length had been moved: the pattern is drawn
   // out more on one side of it than on the other, and the line would pass between two points of the mesh elsewhere than it did)
   const { n, tri, facet } = body.ruled, first = (A, w) => A.slice(0, w * n);
   let mesh = { ...body, n, X: first(body.X, 3), N: first(body.N, 3), P: first(body.P, 3), W: first(body.W, 6), S: first(body.S, 3), deep: body.deep && first(body.deep, 2), tile: first(body.tile, 1), tri, facet, on: first(body.on, 1), corner: first(body.corner, 1), twin: first(body.twin, 1), triTile: null, kept: undefined }, told = null;
-  const many = closedBody(after).n;
+  const many = (yield* closing(after, pause)).n;
   for (let round = 0, fresh = null; round < ROUNDS; round++) {
-    told = toldAnew(mesh, before, fresh);
+    yield* pause();
+    told = yield* toldAnew(mesh, before, fresh, pause);
     const { marked, missed } = told, room = FINER * many - mesh.n - marked.size;
     // (what is on the way to being turned over goes first, and then where the print is off by the most)
     if (room > 0) for (const [e] of missed.sort((a, b) => b[1] - a[1]).slice(0, room)) marked.add(e);
     if (!marked.size || mesh.n + marked.size > CARRIED * many) break;
+    yield* pause();
     ({ body: mesh, fresh } = halve(mesh, marked));
   }
   if (told.folded > FOLDED) return null;
   // (own: the mesh of the shape he found, with its places now. It goes along from body to body: foundOn)
-  const { places: P, ...found } = whole(foundFor(body, before)), own = { ...found, P };
-  const { y, par, M } = body.tiles.list[0], next = ready(layOn({ ...told.base, own }, after.st, told.base.P, mul(mul(inv(after.st.view), before.st.view), told.home), endsNear(before.geo, y, par, M)), after);
+  yield* pause();
+  const { places: P, ...found } = yield* foundFor(body, before), own = { ...found, P };
+  const { y, par, M } = body.tiles.list[0], next = yield* ready(yield* layingOn({ ...told.base, own }, after.st, told.base.P, mul(mul(inv(after.st.view), before.st.view), told.home), endsNear(before.geo, y, par, M), pause), after, pause);
   return holds(next) ? next : null;
 }
 /**
@@ -642,7 +661,7 @@ const _middle = { W: new Float64Array(6), S: new Float64Array(3), deep: null }, 
  *      print is turned over }
  * fresh: the triangles that the last halving has made; how far the map bends on the others is known already.
  */
-function toldAnew(mesh, model, fresh = null) {
+function* toldAnew(mesh, model, fresh, pause) {
   const { tiles, tile, twin } = mesh, { list } = tiles, { at, home } = standOn(mesh, model), Q = inHexagons(mesh, model), at3 = (A, v) => [A[3 * v], A[3 * v + 1], A[3 * v + 2]];
   /** Where the tile b stands when a stands where it is told: by the shortest way over the tiles between them. */
   const ways = new Map(), beside = (a, b) => {
@@ -659,6 +678,7 @@ function toldAnew(mesh, model, fresh = null) {
   };
   const tri = new Uint32Array(mesh.tri.length), from = [], P = [], weld = [], firsts = new Map(), had = new Map();
   for (let j = 0; j < tri.length; j++) {
+    if (j % 1024 === 0) yield* pause();
     const lead = tile[mesh.tri[j - (j % 3)]], v = mesh.tri[j], p = apply(beside(lead, tile[v]), at3(Q, v)), key = twin[v] * 1024 + 2 * list[lead].y + list[lead].par;
     if (!had.has(key)) had.set(key, []);
     // (its places in one lift are far apart, or one)
@@ -673,10 +693,14 @@ function toldAnew(mesh, model, fresh = null) {
   }
   const base = { ...mesh.base, n: from.length, X: Float64Array.from(from.flatMap((v) => at3(mesh.X, v))), N: Float64Array.from(from.flatMap((v) => at3(mesh.N, v))), P: Float64Array.from(P), tri, facet: mesh.facet, weld: Int32Array.from(weld), on: Int32Array.from(from, (v) => mesh.on[v]), corner: Int32Array.from(from, (v) => mesh.corner[v]) };
   const js = Array.from({ length: tri.length / 3 }, (_, j) => j), areas = ({ P }, t) => Float64Array.from(js, (j) => areaOf(P, 3 * t[3 * j], 3 * t[3 * j + 1], 3 * t[3 * j + 2])), now = areas(base, tri), marked = new Set(), missed = [];
+  yield* pause();
   squeezed(mesh, js, js, areas(mesh, mesh.tri), now, new Float64Array(2 * mesh.n), marked);
+  yield* pause();
   // (a hexagon with the Lengths and the Twists it had is as it was, and nothing bends there)
   const hexagons = hexagonsOf(mesh, model), bends = hexagons.map((H) => !!H && (H.last >= 0 || H.keep.some((k) => k !== null))), back = new Map(), seen = new Set(), size = mesh.base.size;
+  let count = 0;
   if (bends.includes(true)) for (const j of fresh ?? js) for (let k = 0; k < 3; k++) {
+    if (count++ % 512 === 0) yield* pause();
     const v = mesh.tri[3 * j + k], w = mesh.tri[3 * j + ((k + 1) % 3)], e = edgeOf(twin, v, w);
     if ((!bends[list[tile[v]].y] && !bends[list[tile[w]].y]) || marked.has(e) || seen.has(e) || (mesh.deep && (mesh.deep[2 * v] > 0 || mesh.deep[2 * w] > 0))) continue;
     seen.add(e);
