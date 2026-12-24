@@ -18,7 +18,7 @@
 //        rails     the mirrors' rails that go with it (open-rims.js), `thick` of the figure's own world, and the line where the sheet passes through itself: crossing (open-crossing.js),
 //                  which is found when all else is made
 //        edges, uv its border's stretches and where its points lie in the flat picture (open-edges.js); runsOut: the tile itself goes out to the rim
-//        whole()   on a hyperbolic surface, the copies that the picture shows at the end, whose middle is not the tile's (open-copies.js, about)
+//        whole(mid)  on a hyperbolic surface, the copies that the picture shows at the end, whose middle is not the tile's (open-copies.js, about). mid: the place that the pane has in its middle, if not that
 //        shut      { closed, unit }: where its points are when it is shut, in the mesh's own units times `unit` (gl3-printed.js, sheetOnScreen)
 //        partsOf   a rule's parts of the mesh (skin-print.js, skinParts), kept; partsIn: the same in steps
 //        landed    in the disc: the copies that have come to rest, as one mesh (open-landed.js); funnel: the colour of its open funnels (open-beyond.js)
@@ -306,7 +306,7 @@ export function openShape(model, w, same = true, pole = 1) {
     flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
     from: o.plane.inv(home), wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };
-  if (H) return { ...shape, view: near, whole: () => (o.left ? o.copies : o.copies.about([-near[6], -near[7], near[8]])), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, funnel: funnelInk(model) };
+  if (H) return { ...shape, view: near, whole: (mid) => (o.left ? o.copies : o.copies.about(mid ? apply(o.plane.inv(near), mid) : [-near[6], -near[7], near[8]])), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, funnel: funnelInk(model) };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };
   return { ...shape, view: near, camera: flatCamera(o.size, near, turn, !!o.left) };
 }

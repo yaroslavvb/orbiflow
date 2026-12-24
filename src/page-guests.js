@@ -18,7 +18,7 @@ import { createZipView } from './zipview.js';
 import { createUnfoldView } from './unfoldview.js';
 import { gatherOf } from './unfold-gather.js';
 import { printedShape } from './printed-shapes.js';
-import { opensKeyOf, unfoldKeyOf, wornShape } from './skin-sheet.js';
+import { isPainted, opensKeyOf, unfoldKeyOf, wornShape } from './skin-sheet.js';
 import { longerBy, makeSome, openOf, opensOnStage } from './open-unfold.js';
 import { poleOf } from './disc-pole.js';
 import { createGuestKinds } from './page-guest-kinds.js';
@@ -120,8 +120,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
    * The page's own figure where Unfold opens it as it stands, in the print it wears (open-unfold.js): { ready: all of it is made, whole: mirrors go all round it, and it
    * is its own tile }; null where the sheet of paper opens: where a surface has none. (Plain, it opens so too, in its two colours)
    */
+  const rollsOut = (id) => !!id && !isPainted(id) && !opensOnStage(id);       // (o and ∗∗, by formulas of their own: torus-unfold.js, mirror-cylinder.js)
   function ownOpening() {
-    const m = page.view.m, id = printedShape(m), shown = parts.surfaceViews.coat() || (opensOnStage(id) && parts.surfaceViews.now() === id);
+    const m = page.view.m, id = printedShape(m), shown = parts.surfaceViews.coat() || (opensOnStage(id) && !isPainted(id));
     const made = !stage.setTorusUnfold || !shown ? null : openOf(m, poleOf(page.view.chartKind));
     if (made === null) return null;
     const s = sigOf(m), copies = made?.copies.seconds, more = made ? longerBy(parts.loop.torusPrint.toGo(), copies) : 0;
@@ -150,7 +151,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
         host: {
           chart: () => page.view.chartKind,
           inspectSeams: parts.meters.inspectUnfoldSeams,
-          torus: () => (ownOpening() || (stage.setTorusUnfold && parts.surfaceViews.now() && parts.surfaceViews.now() === printedShape(page.view.m))) && (print.unpainted ? 'plane' : print.kind),
+          torus: () => (ownOpening() || (stage.setTorusUnfold && rollsOut(printedShape(page.view.m)))) && (print.unpainted ? 'plane' : print.kind),
           own: ownOpening,
           makeOwn: (ms) => makeSome(page.view.m, ms, poleOf(page.view.chartKind)),
           // (what the stage has of the open tile and its copies, and where a place of the picture that it opens into stands: for unfold.state())
@@ -186,8 +187,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
             if (!f || !had) { page.pane.dirty3 = true; request(); }
           },
           theme: () => stage.theme,
-          zoomBy: (k) => { if (stage.zoomBy) stage.zoomBy(k); },
-          resetView: () => stage.resetView(),
+          // (at the end the Pattern itself stands there, and is what a key brings nearer, or home)
+          zoomBy: (k) => { if (parts.print.lent()) parts.disc.zoomBy(Math.log(k)); else if (stage.zoomBy) stage.zoomBy(k); },
+          resetView: () => parts.layout.resetFigure(),
         },
         onChange: () => {
           const nowOpen = !!unfNow();

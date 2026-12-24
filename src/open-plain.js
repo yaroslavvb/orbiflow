@@ -23,7 +23,8 @@ layout(location=2) in vec3 aRow1;
 layout(location=3) in vec3 aRow2;
 uniform mat3 uPlace;
 uniform vec4 uFrame;
-uniform float uShiftX, uPole, uDepth;
+uniform vec2 uShift;
+uniform float uPole, uDepth;
 out vec2 vPic;
 out mat3 vBack;                      // from the picture to the tile: the same at the three corners (and not said to be "flat": for that a driver may have to turn every triangle)
 ${POLE_GLSL}
@@ -34,7 +35,7 @@ void main() {
   vPic = uFrame.z == 0. ? (vec3(aUV, 1.)*M).xy : seenFrom(vec3(2.*aUV, 1. + r)*M, 1. - r, uPole);
   if (uFrame.z == 0.) vBack = inverse(M);
   else { vBack = transpose(M); vBack[0].z *= -1.; vBack[1].z *= -1.; vBack[2].xy *= -1.; }
-  gl_Position = vec4(vPic*uFrame.xy + vec2(uShiftX, 0.), uDepth, 1.);
+  gl_Position = vec4(vPic*uFrame.xy + uShift, uDepth, 1.);
 }`;
 export const PLAIN_FRAGMENT = `
 in vec2 vPic;
@@ -90,7 +91,7 @@ export function createPlainPass(gl, { p, u }) {
       }
       if (held.from !== from) rowsFrom(from);
       gl.uniformMatrix3fv(u.uPlace, false, camera);
-      gl.uniform4f(u.uFrame, f.x, f.y, f.kappa, 1); gl.uniform1f(u.uShiftX, f.shiftX); gl.uniform1f(u.uPole, f.pole); gl.uniform1f(u.uDepth, depth);
+      gl.uniform4f(u.uFrame, f.x, f.y, f.kappa, 1); gl.uniform2f(u.uShift, ...f.shift); gl.uniform1f(u.uPole, f.pole); gl.uniform1f(u.uDepth, depth);
       gl.uniform3fv(u.uFront, front); gl.uniform3fv(u.uBack, back); gl.uniform3fv(u.uComma, comma || NONE);
       gl.uniform1i(u.uOutside, +(side === 1)); gl.uniform1f(u.uGone, gone);
       gl.drawElementsInstanced(gl.TRIANGLES, flat.tri.length, flat.tri.BYTES_PER_ELEMENT === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0, to - from);

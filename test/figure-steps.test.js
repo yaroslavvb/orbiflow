@@ -66,7 +66,7 @@ function pageOf(sig, fluid = {}) {
   page.print.kind = 'jets';
   page.choice.printExplicit = true;
   const parts = {
-    disc: { setChart() {}, setZoom() {} }, fluid, guests: { unfNow: () => null }, cuts: { ensureGeoFresh() {} }, meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} },
+    disc: { setChart() {}, takeBack() {} }, fluid, guests: { unfNow: () => null }, cuts: { ensureGeoFresh() {} }, meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} },
     timeColor: { tcDialog: { close() {}, sync() {} } }, copies: { clocksSync() {} }, charts: { syncRingCopies() {} }, play: { syncAnimPause() {} },
     surfaceViews: { front: () => printedShape(page.view.m) || 'figure' }, body: { take: () => false, toCome: () => null, makeAhead: () => { did.push('the scissors\' figure is begun'); } },
     loop: { torusPrint: { tiled: false, reset: (mode) => { did.push(`${mode} on ${printedShape(page.view.m)}`); } } },

@@ -66,7 +66,8 @@ uniform vec3 uCentre, uEye;
 uniform vec4 uFrame;
 uniform vec4 uPen;                   // a pixel across and up in the picture's own units; the pixels of the screen to it; how much of their width all the lines have
 uniform vec2 uCopy;                  // how far the tile reaches in the disc, or 0: its copies' edges are as strong wherever they are; how much of the way to the eye a line stands before its sheet
-uniform float uShiftX, uPole;        // uPole: the disc that the hyperbolic plane is drawn in (disc-pole.js). The mesh on its way has the places of the picture itself
+uniform vec2 uShift;                 // where the picture's middle is, on the screen
+uniform float uPole;                 // uPole: the disc that the hyperbolic plane is drawn in (disc-pole.js). The mesh on its way has the places of the picture itself
 uniform int uBall;                   // on a round surface: 1, the ends are places of the globe, each as deep as it lies there; 2, and only its near half has edges
 out vec4 vInk; out vec4 vLine;
 ${POLE_GLSL}${GLOBE_DEPTH_GLSL}
@@ -77,8 +78,8 @@ vec2 project(vec2 p, mat3 M) {
   return seenFrom(q, aRow2.w > 0. ? sqrt(max(0., q.z*q.z - uFrame.z*dot(q.xy, q.xy))) : 1. - r, uPole);
 }
 vec3 stand(vec3 p, mat3 M) {
-  if (uBall > 0) { vec3 b = p*M; return vec3(b.xy*uFrame.xy + vec2(uShiftX, 0.), b.z); }
-  vec4 q = vec4(project(p.xy, M)*uFrame.xy + vec2(uShiftX, 0.), aRow0.w, 1.);
+  if (uBall > 0) { vec3 b = p*M; return vec3(b.xy*uFrame.xy + uShift, b.z); }
+  vec4 q = vec4(project(p.xy, M)*uFrame.xy + uShift, aRow0.w, 1.);
   if (uFrame.w < 1.) { vec3 at = uCentre + uAxes*p; q = mix(uVP*vec4(mix(at, uEye, uCopy.y), 1.), q, uFrame.w); }
   return q.xyz/q.w;
 }
@@ -148,7 +149,7 @@ export function createEdgePass(gl, { p, u }) {
     gl.useProgram(p);
     gl.uniform4f(u.uFrame, f.x, f.y, f.kappa, f.face);
     gl.uniform1i(u.uBall, f.ball && !place ? (over ? 2 : 1) : 0);
-    gl.uniform1f(u.uShiftX, f.shiftX);
+    gl.uniform2f(u.uShift, ...f.shift);
     gl.uniform1f(u.uPole, place ? 1 : f.pole);
     gl.uniform4f(u.uPen, 2 / w, 2 / h, px, left);
     gl.uniform2f(u.uCopy, reach, 0.006);

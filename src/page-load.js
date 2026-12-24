@@ -41,6 +41,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     parts.loop.invalidateBareFluidRimKey(); page.pane.scStale = true; page.pane.scOnlyLines = false; page.pane.tagsSeeded = false;
     parts.loop.invalidateMarkUnits();
     fluid.resetOnLoad(look?.wells ?? null); parts.scene.resetKagome(); parts.printMenu.closePrintMenu(false);
+    // (Unfold is shut while its surface is still there. Shut afterwards it asked the new one for the old one's tile, and the load broke off half way)
+    if (parts.guests?.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
   }
 
   /** Play's path, its pause and the place Reload goes to: an address's; else they stay while the surface is the same one. */
@@ -83,6 +85,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     disc.setCellScale(cellScale);
     parts.charts.syncRingCopies();
     disc.setChart(activeChart(), page.view.uhpAngle);
+    disc.takeBack(page.view.patZoom);
     disc.setDeep(null);
     disc.setViewOffset(...(look?.viewOffset ?? []));
     if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
@@ -181,7 +184,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   /** Which picture is in front, the scissors and the (i) card, as an address has them. */
   function takeLayout(look) {
     const m = page.view.m;
-    if (look) { parts.layout.setMain(look.tab, true); parts.layout.setDecompose(look.dec, true); parts.about.setInfo(look.info, true, look.infoAt); page.layout.tabForBad = m.kind === 'B' && !look.tabNamed && look.tab === 'surface'; }
+    // (scissors that go, go first: else the picture in front would be made with them, and at once without)
+    if (look) { if (!look.dec) parts.layout.setDecompose(false, true); parts.layout.setMain(look.tab, true); parts.layout.setDecompose(look.dec, true); parts.about.setInfo(look.info, true, look.infoAt); page.layout.tabForBad = m.kind === 'B' && !look.tabNamed && look.tab === 'surface'; }
     else if (page.layout.tabForBad && m.kind !== 'B') parts.layout.setMain('pattern', true);
   }
 
