@@ -97,6 +97,9 @@ export function createPageLoop(deps) {
 
   // What the last picture was: exposed to its motion, the sharp one moved (planReproject), and in which theme.
   const last = { blurred: false, reproj: false, dark: isDark() };
+  // What the Pattern is drawn for, where the Surface wears it. apart: outside of a frame, for a picture that the Surface alone has (drawApart, below;
+  // 'plain': with no names). px: how wide its painters' px is there (torus-print.js, penOf).
+  const coat = { apart: '', px: null };
   const { keepPlayExposure, easePlayExposure } = createPagePlayExposure({ page, still, shown2, disc, playCtrl, activeChart, fstate, last });
   let animatedScrollFallback = false;
   let frameDrawCount = 0;
@@ -126,7 +129,7 @@ export function createPageLoop(deps) {
   });
   const answers = createPageAnswers({ page, disc, fluid, playCtrl, pageFidelity, marksOn, fluidHasStructuralOverlay });
   const { protoStats, invalidateMarkUnits, invalidateSphereCaches, isInLodStill, setInLodStill, draw2 } = createPageDraw2(deps, {
-    fstate, lodGov, last, wv, answers, finishRestTimer, scheduleRestRedraw, tendTiler, chartOnDisc, turnOnDisc, tellDisc, invalidateBareFluidRimKey,
+    fstate, lodGov, last, coat, wv, answers, finishRestTimer, scheduleRestRedraw, tendTiler, chartOnDisc, turnOnDisc, tellDisc, invalidateBareFluidRimKey,
   });
   const { shot } = createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFluidBare, draw2, draw2BareFluid });
 
@@ -339,7 +342,7 @@ export function createPageLoop(deps) {
   }
 
   /** All that draws the Pattern draws it so: the picture that a painted figure wears is seen from a place of its own, and stands still there whatever the view does (torus-print.js, through). */
-  const asSeen = (draw) => { fstate.px = torusPrint.px(); return torusPrint.through(draw, standing); };
+  const asSeen = (draw) => { coat.px = torusPrint.px(); return torusPrint.through(draw, standing); };
   function standing(draw) {
     const { motion, didMove, zoomChanged, preScene } = fstate;
     fstate.motion = fstate.preScene = null; fstate.didMove = fstate.zoomChanged = false;
@@ -351,11 +354,11 @@ export function createPageLoop(deps) {
    * names), or what the stage showed before that. false: there is none to be had.
    */
   function drawApart(plain) {
-    if (!page.view.m || fluid.isAwaited?.() || fstate.apart) return false;
+    if (!page.view.m || fluid.isAwaited?.() || coat.apart) return false;
     let drawn = true;
     const once = () => { if (fluidy() && fluid.hasDomain() && fluid.isActive()) drawn = fluid.drawAgain(); else draw2(null, null); };
-    fstate.apart = plain ? 'plain' : 'again';
-    try { asSeen(plain ? () => disc.apart(once) : once); } finally { fstate.apart = ''; }
+    coat.apart = plain ? 'plain' : 'again';
+    try { asSeen(plain ? () => disc.apart(once) : once); } finally { coat.apart = ''; }
     return drawn;
   }
 

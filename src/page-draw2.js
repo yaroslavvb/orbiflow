@@ -13,7 +13,7 @@ import { createPageDraw2Sphere } from './page-draw2-sphere.js';
 import { createPageDraw2Plane } from './page-draw2-plane.js';
 
 export function createPageDraw2(deps, {
-  fstate, lodGov, last, wv, answers, finishRestTimer, scheduleRestRedraw, tendTiler,
+  fstate, lodGov, last, coat, wv, answers, finishRestTimer, scheduleRestRedraw, tendTiler,
   chartOnDisc, turnOnDisc, tellDisc, invalidateBareFluidRimKey,
 }) {
   const {
@@ -33,7 +33,7 @@ export function createPageDraw2(deps, {
   };
   const { drawSphere, invalidateSphereCaches } = createPageDraw2Sphere(deps, shared, { wv });
   const { protoStats, drawPlane, invalidateMarkUnits } = createPageDraw2Plane(deps, shared, {
-    lodGov, last, scheduleRestRedraw, tendTiler, chartOnDisc, turnOnDisc,
+    lodGov, last, coat, scheduleRestRedraw, tendTiler, chartOnDisc, turnOnDisc,
   });
 
   function draw2(preRaw = null, motion = null, allowOnlyLines = false) {
