@@ -245,14 +245,19 @@ function rimOf(plane, O, P) {
   return out;
 }
 
-/** Is the front of the sheet's triangles the outside of the closed figure? By the volume they enclose. */
+/**
+ * Is the front of the sheet's triangles the outside of the closed figure? By the volume they enclose. A flat plate (∗n•) encloses none: its outside is the side that it shows the eye, as the page's own figure has
+ * it, along the third axis that it is told in. (Until Thu 24 Dec 2026 a digit's last place said it there, and under Plain the plate changed from the one colour to the other at the press)
+ */
 function outwardOf(X, tri) {
-  let v = 0;
+  let v = 0, up = 0, far = 0;
+  for (let i = 0; i < X.length; i++) far = Math.max(far, Math.abs(X[i]));
   for (let t = 0; t < tri.length; t += 3) {
     const a = 3 * tri[t], b = 3 * tri[t + 1], c = 3 * tri[t + 2];
     v += X[a] * (X[b + 1] * X[c + 2] - X[b + 2] * X[c + 1]) - X[a + 1] * (X[b] * X[c + 2] - X[b + 2] * X[c]) + X[a + 2] * (X[b] * X[c + 1] - X[b + 1] * X[c]);
+    up += (X[b] - X[a]) * (X[c + 1] - X[a + 1]) - (X[b + 1] - X[a + 1]) * (X[c] - X[a]);
   }
-  return v > 0;
+  return Math.abs(v) > 1e-3 * far ** 3 ? v > 0 : up > 0;
 }
 /** What the closed figure has of each point, where an end of it runs on for ever and fades (rim.js); null where none does. */
 function* leftOf({ ends, world }, closed, rest) {
@@ -295,31 +300,57 @@ function rimsOf(border) {
   return out;
 }
 
-/** A copy on the globe has corners so near one another, radians: its chords then lie no farther below the globe than a pixel of a large screen. */
-const CHORD = 0.13;
-/** The same tile in triangles that are small enough to lie round: every side longer than that is halved, for the two triangles that have it alike. null where that takes more than `most` points. */
+/**
+ * The border of a tile of the globe, with a point wherever the copy over that side has one of its own. Without them what two copies share is two rows of chords whose corners stand at other places, and between
+ * the two the globe's far side was to be seen, near its rim, in rows of hairs. (His note of Fri 11 Dec 2026, 20:35: "When I spin the sphere, I see the unevenness")
+ */
+function metBy(plane, ring, sides) {
+  const out = ring.slice(), next = (k) => out[(k + 1) % out.length], NEAR = 2e-3, OFF = 3e-3;
+  for (const { g } of sides) {
+    for (const p of ring) {
+      const q = plane.unit(apply(g, p)), k = out.findIndex((a, i) => { const b = next(i), l = plane.dist(a, b); return plane.dist(a, q) < l && plane.dist(q, b) < l && Math.abs(plane.off(q, plane.line(a, b))) < OFF; });
+      if (k >= 0 && plane.dist(out[k], q) > NEAR && plane.dist(next(k), q) > NEAR) out.splice(k + 1, 0, q);
+    }
+  }
+  return out;
+}
+
+/**
+ * A copy on the globe has corners so near one another, radians: its chords then lie no farther below the globe than half a pixel of a large screen, and the globe's outline, the edges on it and Plain's comma are round.
+ * (They were twice as long until Thu 24 Dec 2026, and had corners to be seen.) The whole globe is of 30,000 to 60,000 triangles so, however many copies it takes.
+ */
+const CHORD = 0.06;
+/** The same tile in triangles that are small enough to lie round: every side longer than that is halved, for the two triangles that have it alike. null where that takes more than `most` points, or a side goes half round the globe. */
 function curved({ uv, tri }, most) {
-  const { lift, flat, unit, dist } = PLANES[-1], at = Array.from({ length: uv.length / 2 }, (_, i) => lift(uv[2 * i], uv[2 * i + 1])), half = new Map();
+  const at = [], half = new Map(), long = (2 * Math.sin(CHORD / 2)) ** 2, out = [], todo = Array.from(tri);
+  for (let i = 0; i < uv.length; i += 2) at.push(...PLANES[-1].lift(uv[i], uv[i + 1]));
   const mid = (a, b) => {
-    const key = a < b ? a * 65536 + b : b * 65536 + a;
-    if (!half.has(key)) half.set(key, dist(at[a], at[b]) > CHORD ? at.push(unit([0, 1, 2].map((k) => at[a][k] + at[b][k]))) - 1 : -1);
-    return half.get(key);
+    const key = a < b ? a * 65536 + b : b * 65536 + a, had = half.get(key);
+    if (had !== undefined) return had;
+    let of = -1;
+    const i = 3 * a, j = 3 * b;
+    if ((at[i] - at[j]) ** 2 + (at[i + 1] - at[j + 1]) ** 2 + (at[i + 2] - at[j + 2]) ** 2 > long) {
+      const x = at[i] + at[j], y = at[i + 1] + at[j + 1], z = at[i + 2] + at[j + 2], l = Math.hypot(x, y, z);
+      of = l > 0.05 ? at.length / 3 : NaN;
+      at.push(x / l, y / l, z / l);
+    }
+    half.set(key, of);
+    return of;
   };
-  let now = Array.from({ length: tri.length / 3 }, (_, i) => [tri[3 * i], tri[3 * i + 1], tri[3 * i + 2]]);
-  for (let more = true; more;) {
-    if (at.length > most) return null;
-    more = false;
-    now = now.flatMap(([a, b, c]) => {
-      const p = mid(a, b), q = mid(b, c), r = mid(c, a), n = (p >= 0) + (q >= 0) + (r >= 0);
-      if (!n) return [[a, b, c]];
-      more = true;
-      if (n === 3) return [[a, p, r], [p, b, q], [r, q, c], [p, q, r]];
+  while (todo.length) {
+    const c = todo.pop(), b = todo.pop(), a = todo.pop(), p = mid(a, b), q = mid(b, c), r = mid(c, a), n = (p >= 0) + (q >= 0) + (r >= 0);
+    if (at.length > 3 * most || p !== p || q !== q || r !== r) return null;
+    if (!n) out.push(a, b, c);
+    else if (n === 3) todo.push(a, p, r, p, b, q, r, q, c, p, q, r);
+    else {
       // (turned so that the side that is whole, or the only one that is halved, is the last)
       const [x, y, z, s, t] = n === 2 ? (r < 0 ? [a, b, c, p, q] : p < 0 ? [b, c, a, q, r] : [c, a, b, r, p]) : (r >= 0 ? [a, b, c, r] : p >= 0 ? [b, c, a, p] : [c, a, b, q]);
-      return n === 2 ? [[s, y, t], [x, s, t], [x, t, z]] : [[x, y, s], [y, z, s]];
-    });
+      if (n === 2) todo.push(s, y, t, x, s, t, x, t, z); else todo.push(x, y, s, y, z, s);
+    }
   }
-  return { uv: Float32Array.from(at.flatMap(flat)), tri: Uint16Array.from(now.flat()) };
+  const flat = new Float32Array((2 * at.length) / 3);
+  for (let i = 0, k = 0; i < at.length; i += 3) { const [x, y] = PLANES[-1].flat([at[i], at[i + 1], at[i + 2]]); flat[k++] = x; flat[k++] = y; }
+  return { uv: flat, tri: Uint16Array.from(out) };
 }
 
 export function* openParts(figure, { pole = 1, sheet = null, rest = createRest(), exact = null } = {}) {
@@ -370,9 +401,10 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
     get flat() {
       if (!tile) {
         // (in triangles as it lies in the picture that it opens into)
-        tile = ring ? { uv: Float32Array.from(rim.flatMap((i) => plane.flat(P[i]))), tri: Uint16Array.from(earsOf(rim.map((i) => seen(P[i])))) } : { uv, tri };
+        const line = ring && (round ? metBy(plane, ringAt, sides) : ringAt);
+        tile = line ? { uv: Float32Array.from(line.flatMap((p) => plane.flat(p))), tri: Uint16Array.from(earsOf(line.map(seen))) } : { uv, tri };
         // (a tile that goes half round the globe is as light as its own mesh)
-        if (round) tile = curved(tile, n / 2) ?? { uv, tri };
+        if (round) tile = curved(tile, n) ?? curved({ uv, tri }, 65535) ?? { uv, tri };
       }
       return tile;
     },

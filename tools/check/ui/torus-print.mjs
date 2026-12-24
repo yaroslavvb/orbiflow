@@ -277,15 +277,19 @@ section('3D view defaults newly opened printed shapes to Quotient while keeping 
 });
 
 section('Plain uses two-sided front/back colouring across o, oo, **, dark/light themes, closed and unfolding (n-1216-110837)', async () => {
+  // (Since Thu 24 Dec 2026 they open as every other surface does. oo and o lie before the eye sooner, and turned to it with their inside: by the places that were asked till then, .35 and .15 of the way,
+  // there is no more of the outside to see. And a copy of the strip that came over a mirror shows its other side, as a card does that is turned over, and so in every kaleidoscope: until then the strip's
+  // copies all had the one colour)
   const cases = [
     ['** closed', 'k=**&tab=surface&coat=plane', true, true],
     ['** unfolding', 'k=**&tab=surface&coat=plane&unf=0.15', true, true],
-    ['** tiling', 'k=**&tab=surface&coat=plane&unf=0.7', true, false],
+    ['** open', 'k=**&tab=surface&coat=plane&unf=0.5', true, false],
+    ['** tiling', 'k=**&tab=surface&coat=plane&unf=0.7', true, true],
     ['oo closed', 'k=oo&tab=surface&coat=plane', true, false],
-    ['oo unfolding', 'k=oo&tab=surface&coat=plane&unf=0.35&eye=1.0_0.4_1', true, true],
+    ['oo unfolding', 'k=oo&tab=surface&coat=plane&unf=0.15&eye=1.0_0.4_1', true, true],
     ['oo tiling', 'k=oo&tab=surface&coat=plane&unf=0.7', false, true],
     ['o closed', 'k=o&tab=surface&coat=plane', true, false],
-    ['o unfolding', 'k=o&tab=surface&coat=plane&unf=0.15&eye=1.3_0.3_1', true, true],
+    ['o unfolding', 'k=o&tab=surface&coat=plane&unf=0.1&eye=1.3_0.3_1', true, true],
   ];
   const bad = [];
   for (const theme of ['dark', 'light']) {

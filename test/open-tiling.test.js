@@ -52,6 +52,35 @@ test('the copies at rest lie side by side: every place that they reach is on one
   }
 });
 
+// His note of Fri 11 Dec 2026, 20:35: "When I spin the sphere, I see the unevenness, so I need a better rendering of the sphere there". (Two copies whose borders had their points at other places
+// left a hair's breadth between them, and near the globe's rim its far side was to be seen there in rows of dashes: 60 pixels of 532 at the iPad's size.)
+// (And the same day the copies' chords were .13 radians long, and at that size the globe's outline, its edges and Plain's comma had corners to be seen.)
+test('on the globe a copy is round, two copies have the points of the side between them in common, and no crack is left there', () => {
+  for (const name of ['532', '432', '332', '3*2', '2*3', '222', '3x', '55', '22', 'x', '*532', '*222', '*22']) {
+    const { o } = opening(name), { flat: { uv, tri }, plane, ways } = o, at = Array.from({ length: uv.length / 2 }, (_, i) => plane.lift(uv[2 * i], uv[2 * i + 1])), sides = new Map();
+    // (all its sides, by the globe's radius: a chord of so much lies under half a thousandth below it. And the whole globe is no more than a phone draws in a picture)
+    const long = Math.max(...Array.from(tri, (a, t) => { const b = tri[t % 3 === 2 ? t - 2 : t + 1]; return Math.hypot(...at[a].map((v, k) => v - at[b][k])); }));
+    assert.ok(long < 0.0601 && (o.copies.count * tri.length) / 3 < 70000, `${name}: a side of ${long.toFixed(3)}, ${(o.copies.count * tri.length) / 3} triangles in all`);
+    for (let t = 0; t < tri.length; t++) { const a = tri[t], b = tri[t % 3 === 2 ? t - 2 : t + 1], key = a < b ? `${a},${b}` : `${b},${a}`; sides.set(key, (sides.get(key) || 0) + 1); }
+    // (over a mirror a copy is the tile's own image, and has its points as they are)
+    if (name[0] === '*') continue;
+    const border = [...sides].filter(([, n]) => n === 1).map(([key]) => key.split(',').map(Number)), points = [...new Set(border.flat())];
+    let asked = 0;
+    for (const { g } of ways) {
+      const there = border.map(([a, b]) => [plane.unit(apply(g, at[a])), plane.unit(apply(g, at[b]))]);
+      for (const p of points.map((i) => at[i])) {
+        // (is it on the border of the copy over that side? By the chords, as they are drawn)
+        let off = Infinity, corner = Infinity;
+        for (const [a, b] of there) { const v = b.map((x, k) => x - a[k]), u = p.map((x, k) => x - a[k]), s = Math.max(0, Math.min(1, (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (v[0] ** 2 + v[1] ** 2 + v[2] ** 2))); off = Math.min(off, Math.hypot(...u.map((x, k) => x - s * v[k]))); corner = Math.min(corner, Math.hypot(...u), Math.hypot(...p.map((x, k) => x - b[k]))); }
+        if (off > 0.005) continue;
+        asked++;
+        assert.ok(corner < 2.5e-3, `${name}: a point of its border with none of the next copy's beside it for ${corner.toFixed(4)}, ${off.toFixed(4)} off its side`);
+      }
+    }
+    assert.ok(asked >= 10, `${name}: ${asked} asked`);
+  }
+});
+
 test('each copy lies on the pattern as the tile does, and shows its mirror image where it was turned over', () => {
   for (const name of NAMES) {
     const { model, o } = opening(name), { home } = shapeOf(model), rule = skinPrint(model, 'quotient'), next = rnd(3), at = (i) => o.places.subarray(3 * i, 3 * i + 3);
@@ -143,6 +172,7 @@ test('where the numbers of a tile give out it does not open, and the sheet of pa
   // (with the joint between its handles at an end as well, which has a slider once a cut has been made anew. The copies lay on one another there by scores, and most of the disc on none: three hundred of four hundred places)
   for (const [len, tw, opens] of [[0.6, 0.45, false], [2, 0.45, true], [4, 0.45, true], [7, 0.49, false], [12.5, 0.49, false]]) {
     const model = makeModel('oo'), say = console.error;
+    // (set behind the page's back, which keeps the place of the surface that is looked at near)
     for (const c of Object.values(model.st.cuts)) Object.assign(c, { len, tw });
     refresh(model);
     console.error = () => {};

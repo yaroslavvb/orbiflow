@@ -1,5 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, baseFor, open, rest } from '../harness.mjs';
+import { boxOf } from '../helpers/opens.mjs';
 
 section('his notes of Fri 11 Dec 2026, 18:10 to 18:15, from the iPad: the title\'s row holds the title alone ("The two left and right arrows and the question mark in the main interface should be removed"); a surface that is its own tile goes on from the tile with no rest ("drop the little pause ... the pause only needs for the surfaces where I need to do some cuts"); the unfolded globe turns about itself ("the sphere is not centered, so it\'s wobbling"); the cuts\' cards are tabs wherever there is more than one ("I have to scroll to select the cuts. I want the tabbed interface like it\'s done on the phone")', async () => {
   const err0 = errors.length;
@@ -54,7 +55,8 @@ section('his notes of Fri 11 Dec 2026, 18:10 to 18:15, from the iPad: the title\
           if (Math.abs(u.j - u.a) < 0.02) sawTile = true;
           if (u.j < last - 1e-9) back++;
           last = u.j;
-          cut = u.foldSeconds > u.leadSeconds + 1e-9;
+          // (is it cut? It is where a side of the tile is no mirror)
+          cut = u.edges > u.mirrors;
           if (u.stop === 'pattern' && !u.playing && !u.holding && !u.resting) { done({ ok: true, rested, atTile, sawTile, back, frames, cut, plays: u.plays, ms: performance.now() - t0, lead: u.leadSeconds, fold: u.foldSeconds, tile: u.tileSeconds, key: u.id }); return; }
         }
         if (performance.now() - t0 > 60000) { done({ ok: false, rested, atTile, sawTile, back, frames, cut, plays: u.plays || 0, ms: 60000, key: u.id || '' }); return; }
@@ -81,10 +83,11 @@ section('his notes of Fri 11 Dec 2026, 18:10 to 18:15, from the iPad: the title\
   // is the globe's own (unfold-sph.js; test/unfold-sph.test.js holds its middle to the globe's on every such surface);
   // here, by the picture: a drag of the pointer turns it, and the middle of its ink stays where it was. On the build
   // before (9e5d1d7) the same four drags moved it 15 to 55 px, 4 to 12 % of its width.
+  // (Since Thu 24 Dec 2026 the globe at the end is the Pattern's own, in the Surface's box, and a hand on it is a hand on the Pattern's)
   {
     const { ctx: xc, page: P } = await open({ viewport: { width: 1000, height: 760 } }, 'k=*532&tab=surface&unf=1', true, true);
     const inkBox = async () => {
-      const shot = (await P.locator('#stage3').screenshot()).toString('base64');
+      const shot = await boxOf(P);
       return P.evaluate(async (b64) => {
         const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
         const W = img.width, H = img.height, o = document.createElement('canvas'); o.width = W; o.height = H;
@@ -101,7 +104,7 @@ section('his notes of Fri 11 Dec 2026, 18:10 to 18:15, from the iPad: the title\
       await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1'); await P.reload();
       await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 });
       await P.waitForFunction(() => !window.orbiflow.state().moving, null, { timeout: 15000 }).catch(() => null); await waitFrames(P, 4);
-      const box = await P.locator('#unfc').boundingBox(), mx = box.x + box.width / 2, my = box.y + box.height * 0.45, a = await inkBox();
+      const box = await P.locator('#stage3').boundingBox(), mx = box.x + box.width / 2, my = box.y + box.height * 0.45, a = await inkBox();
       let worst = 0, turned = false;
       const eye0 = await P.evaluate(() => window.orbiflow.state().address);
       for (const [dx, dy] of [[160, 0], [0, 120], [-220, 60], [90, -150]]) {

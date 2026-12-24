@@ -6,10 +6,11 @@
 // through itself (open-crossing.js); until that has been found it is the closed figure's, and is gone as soon as the sheets that crossed there have parted.
 //
 //   createRails(rims, seams)   rims: [{ points (of a mesh), closed }], seams: [{ points: [[x, y, z]], closed, much }] (where they are now; much: how thick, of 1, which it is without)
-//        -> { verts, tri, lay(mesh, rail, seam, color, over), pales }, or null where there is neither. verts: laid out as the figure's own (gl3.js, STRIDE), for its own program;
+//        -> { verts, tri, lay(mesh, rail, seam, color, over, whole), pales }, or null where there is neither. verts: laid out as the figure's own (gl3.js, STRIDE), for its own program;
 //                                 pales: is less than all of it to be seen somewhere, as it was laid last?
 //                                 over: how much of the bare figure, which has its own, is to stand over them (0: it has gone)
-//   createRailPass(gl)         -> draw(rails, mesh, t, rail, seam, color, over): the buffers on the card; the program is the caller's
+//                                 whole: they run on to their ends in one colour, as a flat surface's do under Plain, and do not fade there with the sheet
+//   createRailPass(gl)         -> draw(rails, mesh, t, rail, seam, color, over, whole): the buffers on the card; the program is the caller's
 
 /** Sides of a rail, and numbers to a point: its place, its normal, its colour with how much of it there is, and what the program is to make of it (a solid colour). */
 const SIDES = 8, WIDE = 12, SOLID = 3;
@@ -30,7 +31,7 @@ export function createRails(rims, seams = []) {
   for (let i = 0; i < verts.length; i += WIDE) { verts[i + 10] = 1; verts[i + 11] = SOLID; }
 
   /** Thickness and colour as they are now, in the units of the mesh. */
-  function lay({ pos: P, norm: N }, rail, seam, color, over = 0) {
+  function lay({ pos: P, norm: N }, rail, seam, color, over = 0, whole = false) {
     const p = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0];
     let o = 0;
     rails.pales = false;
@@ -50,7 +51,7 @@ export function createRails(rims, seams = []) {
         ux /= l; uy /= l; uz /= l;
         const vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
         // (a normal of the mesh is as long as there is left to see of its point: open-shape.js, openMesh)
-        const k = held ? 0 : 3 * points[i], left = held ? 1 : Math.min(1, Math.hypot(N[k], N[k + 1], N[k + 2])), there = left < 1 ? (left * (1 - over)) / Math.max(1e-4, 1 - over * left) : 1;
+        const k = held ? 0 : 3 * points[i], left = held || whole ? 1 : Math.min(1, Math.hypot(N[k], N[k + 1], N[k + 2])), there = left < 1 ? (left * (1 - over)) / Math.max(1e-4, 1 - over * left) : 1;
         if (there < 1) rails.pales = true;
         for (let j = 0; j < SIDES; j++, o += WIDE) {
           const nx = CS[j] * ux + SN[j] * vx, ny = CS[j] * uy + SN[j] * vy, nz = CS[j] * uz + SN[j] * vz;
@@ -74,11 +75,11 @@ export function createRailPass(gl) {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces);
   gl.bindVertexArray(null);
   /** t: how far shut the mesh is. (While that and the lines' looks stay, as under the Jets on a sheet that stands half open, they are on the card already) */
-  return (rails, mesh, t, rail, seam, color, over) => {
-    const now = [t, rail, seam, over, ...color].join();
+  return (rails, mesh, t, rail, seam, color, over, whole) => {
+    const now = [t, rail, seam, over, whole, ...color].join();
     gl.bindVertexArray(vao);
     if (last !== rails || laid !== now) {
-      rails.lay(mesh, rail, seam, color, over);
+      rails.lay(mesh, rail, seam, color, over, whole);
       gl.bindBuffer(gl.ARRAY_BUFFER, points);
       gl.bufferData(gl.ARRAY_BUFFER, rails.verts, gl.DYNAMIC_DRAW);
       if (last !== rails) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, rails.tri, gl.STATIC_DRAW);

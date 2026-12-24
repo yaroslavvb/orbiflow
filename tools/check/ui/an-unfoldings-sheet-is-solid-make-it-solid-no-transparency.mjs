@@ -1,5 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, settled, baseFor, open, state, rest } from '../harness.mjs';
+import { clearOf } from '../helpers/opens.mjs';
 
 section('his notes of Fri 11 Dec 2026, 20:22 to 22:06, from the iPad and the Pixel 10: an unfolding\'s sheet is solid ("make it, solid, no transparency"); what stands behind the figure is not seen ("if they\'re behind, I shouldn\'t be able to see them"); D shows the debug bar; a press outside Time + Color shuts it; a permutation\'s wire begins at either row; a line that a finger brought up goes by itself; a cut\'s slider leaves the pattern where it is ("don\'t do it automatically"); Play\'s card is a pace and a dial ("it\'s too wordy")', async () => {
   const err0 = errors.length;
@@ -13,35 +14,41 @@ section('his notes of Fri 11 Dec 2026, 20:22 to 22:06, from the iPad and the Pix
     await P.waitForTimeout(250); await P.mouse.up(); await P.waitForTimeout(900);
   };
 
-  // ---- 22:06: the sheet of an unfolding is solid. One of each engine and kind of sheet (a kaleidoscope, a pillow,
+  // ---- 22:06: the sheet of an unfolding is solid. One of each kind of sheet (a kaleidoscope, a pillow,
   // a torus, a tube, a band, a pouch with a cone point, handles, funnels, a rosette, of the sphere, the plane and the
-  // hyperbolic plane), at its fold and at its pattern: the view says so, and the renderer drew it so, the nearest
-  // sheet alone with nothing sorted behind it. The two that pass through themselves keep their clear sheet.
+  // hyperbolic plane), at its fold and as its copies come: the view says so, and by the picture nothing shows through it.
+  // (Until Thu 24 Dec 2026 a sheet of paper opened them, whose renderer told how it had drawn it, and the Klein bottle and
+  // the cross-caps, which pass through themselves, kept a clear one. "Solid shapes, no opacity", he asked on Wed 23 Dec: the
+  // page's own figure opens now, all of them solid, with a red line where one passes through itself,
+  // unfold/where-an-unfolding-sheet-passes-through-itself-a-red-line.mjs)
   {
     const { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=*532&tab=surface&unf=1', true, true);
     const us = () => P.evaluate(() => window.orbiflow.unfold.state());
     const bad = [], said = [];
-    for (const [sig, solid] of [['*532', true], ['532', true], ['2222', true], ['o', true], ['**', true], ['*x', true], ['237', true], ['*237', true], ['3*4', true], ['o2', true], ['fff', true], ['5.', true], ['*5.', true], ['xx', false], ['22x', false], ['x', false], ['2x', false], ['3x', false]]) {
-      for (const at of [0.2, 1]) {
-        // Exercise the unfolding sheet renderer for the handle and the pillow. What opens in its print uses the surface renderer.
-        await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=' + at + (['o', '**', '2222', '333', '442', '632', '237'].includes(sig) ? '&sv=figure' : '')); await P.reload();
+    for (const sig of ['*532', '532', '2222', 'o', '**', '*x', '237', '*237', '3*4', 'o2', 'fff', '5.', '*5.', 'xx', '22x', 'x', '2x', '3x']) {
+      const clear = [];
+      for (const at of [0.2, 0.95]) {
+        await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=' + at); await P.reload();
         if (!(await upUnfold(P))) { bad.push(`${sig} at ${at}: the view did not open`); continue; }
         await waitFrames(P, 3);
         const u = await us();
-        if (!(u.solid === solid && !!u.stats && u.stats.solid === solid && u.nonFinite === 0 && (solid ? u.stats.sortMs === 0 : true))) bad.push(`${sig} at ${at}: solid ${u.solid}, drawn so ${u.stats && u.stats.solid}, ${u.stats && u.stats.sortMs} ms of sorting`);
+        if (!(u.page === 1 && u.guest === 0 && u.solid === true && u.nonFinite === 0)) bad.push(`${sig} at ${at}: the page's own figure ${u.page}, another ${u.guest}, solid ${u.solid}, ${u.nonFinite} bad points`);
+        const c = await clearOf(P, at); clear.push(c.clear);
+        if (!(c.all > 5000 && c.clear < 5)) bad.push(`${sig} at ${at}: the ground shows through ${c.clear.toFixed(1)} in a thousand of its ${c.all} places`);
       }
-      said.push(sig);
+      said.push(`${sig} ${Math.max(0, ...clear).toFixed(1)}`);
     }
-    ok(bad.length === 0 && said.length === 18, 'the sheet of an unfolding is solid, at its fold and at its pattern, and is drawn so, the nearest sheet alone with nothing sorted behind it: a kaleidoscope, a pillow, a torus, a tube, a band, a pouch, handles, funnels and a rosette, of the sphere, the plane and the hyperbolic plane; the Klein bottle and the cross-caps, which pass through themselves, keep their clear sheet', bad.length ? bad.join('; ') : `(${said.join(' ')})`);
-    // (the globe of ∗532 turned half round: the tile it began with is at the back, and its three marks with it)
-    await P.goto(baseFor() + '#k=*532&tab=surface&unf=1'); await P.reload(); await upUnfold(P); await waitFrames(P, 4);
-    const m0 = await us();
-    const seen = [];
-    for (let i = 0; i < 6; i++) { await turn(P, 100); seen.push((await us()).marks.length); }
-    await P.click('#reset2'); await P.waitForTimeout(900); await waitFrames(P, 3);
-    const m2 = await us();
-    ok(m0.marksOf === 3 && m0.marks.length === 3 && Math.min(...seen) === 0 && Math.max(...seen) <= 3 && m2.marks.length === 3,
-      'a mark behind the sheet is not seen: the three marks of ∗532\'s first tile are there as the globe opens, none of them while that tile is at the back of the globe, and all three again when the view is put back', `(seen ${m0.marks.length} of ${m0.marksOf}; turned on by a hundred pixels six times: ${seen.join(' ')}; put back: ${m2.marks.length})`);
+    ok(bad.length === 0 && said.length === 18, 'the sheet of an unfolding is solid, at its fold and as its copies come, and is drawn so: nothing shows through a kaleidoscope, a pillow, a torus, a tube, a band, a pouch, handles, funnels and a rosette, of the sphere, the plane and the hyperbolic plane, nor through the Klein bottle and the cross-caps, which pass through themselves', bad.length ? bad.join('; ') : `(clear, in a thousand places: ${said.join('; ')})`);
+    // (the closed ball of 532 turned about: two of its three cone points stand out to its sides, go behind it one after the other, and come again; the third is below it. At the end of the way the marks are the Pattern's, on the side of the globe that is seen)
+    const marksOf = () => P.evaluate(() => [...document.querySelectorAll('#labels3 > .fig-label')].filter((el) => el.querySelector('.fig-mark') && getComputedStyle(el).visibility !== 'hidden')
+      .map((el) => ({ o: Number(getComputedStyle(el).opacity), of: el.querySelector('.fig-mark path').getAttribute('d') })).filter((m) => m.o > 0.02));
+    await P.goto(baseFor() + '#k=532&tab=surface&unf=0.02'); await P.reload(); await upUnfold(P); await rest(P); await waitFrames(P, 4);
+    const m0 = await marksOf(), seen = [], faint = [], gone = new Set();
+    for (let i = 0; i < 9; i++) { await turn(P, 100, '#c3', 0.4); await rest(P); const m = await marksOf(); seen.push(m.length); faint.push(...m.map((q) => q.o).filter((o) => o < 0.99)); for (const q of m0) if (!m.some((p) => p.of === q.of)) gone.add(q.of); }
+    await P.click('#reset2'); await P.waitForTimeout(900); await rest(P); await waitFrames(P, 3);
+    const m2 = await marksOf();
+    ok(m0.length === 3 && gone.size === 2 && Math.max(...seen) <= 3 && !faint.length && m2.length === 3,
+      'a mark behind the sheet is not seen: the three marks of 532 are there as its ball begins to open, the two at its sides gone in turn while they are at the back of it, none ever faint, and all three again when the view is put back', `(seen ${m0.length}; turned on by a hundred pixels nine times: ${seen.join(' ')}, ${gone.size} of them gone in turn; put back: ${m2.length}${faint.length ? '; faint ' + faint.slice(0, 4).join(' ') : ''})`);
     await xc.close();
   }
 

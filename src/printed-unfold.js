@@ -188,11 +188,7 @@ export function printedUnfold(model, cell) {
   // (home: from the tile's own plane to the Pattern's with the view taken off, at the copy that was taken, for a print that is
   // a rule: skin-print.js)
   const strip = createCylinder(model, alike() ? nearestFlat : undefined), home = mul(inversePlane(model.st.view), strip.view), view = mul([a,-c,0.5, b,-d,0.5, 0,0,1], strip.view);
-  // Once flat, every strip copy is affine. Four corners suffice even
-  // during the projected half-turn about a mirror.
-  const { uv } = strip.mesh.at(0), L = model.st.len, h = uv[uv.length-1];
-  const flat = { uv: new Float32Array([0,0, L,0, 0,h, L,h]), tri: new Uint16Array([0,1,2, 2,1,3]) };
-  return { id, ...strip, home, view, flat };
+  return { id, ...strip, home, view };
 }
 
 const NOWHERE = [0, 0, 0], MIDDLE = Object.freeze([0, 0]);
