@@ -29,7 +29,7 @@ const ACTIVE = [
 ];
 const LATER = { shift: CUSP_SHIFT_FS, syncVel: CUSP_SYNC_VEL_FS, syncDye: CUSP_SYNC_DYE_FS };
 // (and in the page with them the slider's: made when a slider first moved a cusp, it was linked, and drawn with twice, in that frame)
-const IN_PAGE = [...ACTIVE, ['shift', CUSP_SHIFT_FS, false, 'vel dye']];
+const IN_PAGE = [...ACTIVE, ['shift', CUSP_SHIFT_FS, false, '', 'vel dye']];
 
 /**
  * Gives { p, … }: `p` the programs that are made, by their names. `onCompiled`: told once the batch of an async solver is made, or
@@ -49,7 +49,7 @@ export function createCuspPrograms(gl, { asyncCompile, firstDraws = null, onComp
   };
 
   if (asyncCompile) {
-    const specs = IN_PAGE.map(([, fs, wall, into]) => [QUAD_VS, fs, { wall, into }]);
+    const specs = IN_PAGE.map(([, fs, wall, into, moved]) => [QUAD_VS, fs, { wall, into, moved }]);
     job = shaderCompile.compileBatchAsync(gl, specs, {
       label: 'Compiling cusp fluid shaders',
       priority: 2,
@@ -79,6 +79,7 @@ export function createCuspPrograms(gl, { asyncCompile, firstDraws = null, onComp
   return {
     p,
     isReady: () => ready && !stopped,
+    isMaking: () => !!job || staged.length > 0,
     /** One of the three that wait, made now where it is not yet. */
     later(name) {
       if (!p[name]) {

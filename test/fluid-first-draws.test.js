@@ -12,12 +12,13 @@ import assert from 'node:assert/strict';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { FLUID_SHADERS } from '../src/fluid-gl.js';
 import { shaderCompile } from '../src/shader-compile.js';
-import { makeModel, parseSignature, refresh } from '../src/model.js';
+import { cutsOf, doCut, makeModel, parseSignature, refresh, setTw } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
 import { tcSigOf } from '../src/fluid-domain.js';
 import { tcParse, tcSet, tcClear } from '../src/tc-store.js';
 import { resetFlags } from '../src/flags.js';
 import { setKnobs } from '../src/knobs.js';
+import { cancelFrame, onClock, requestFrame } from '../src/ahead.js';
 import { tierPreset } from '../src/plan-governor.js';
 import { createMockGl, mountCanvas } from './_gl-mock.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
@@ -31,10 +32,11 @@ const STEP = {
   H: [Math.cosh(0.06), 0, Math.sinh(0.06), 0, 1, 0, Math.sinh(0.06), 0, Math.cosh(0.06)],
 };
 
-/** The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name. */
-function visit({ khr = true, card = 'Apple M4' } = {}) {
+/** The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links none. */
+function visit({ khr = true, card = 'Apple M4', refuses = false } = {}) {
   let frame = 0, inFrame = false, onto = null, corners = null, painted = 0;
-  const at = { model: null, chart: 'disc', zoom: 1, riemann: null };
+  // (what the page has up: its print, whether the pattern is in sight, and what the loop has told it of the picture that stood before)
+  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, told: [] }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
     shaders: [FLUID_SHADERS],
     own: () => ({
@@ -48,7 +50,7 @@ function visit({ khr = true, card = 'Apple M4' } = {}) {
     }),
   });
   const query = gl.getProgramParameter, asked = { links: 0, targets: 0, made: 0 }, status = gl.checkFramebufferStatus, make = gl.createFramebuffer;
-  gl.getProgramParameter = (p, key) => { if (key === 0x91B1) return true; if (key === gl.LINK_STATUS) asked.links++; return query(p, key); };
+  gl.getProgramParameter = (p, key) => { if (key === 0x91B1) return true; if (key === gl.LINK_STATUS) { asked.links++; if (refuses) return false; } return query(p, key); };
   gl.checkFramebufferStatus = (...a) => { asked.targets++; return status(...a); };
   gl.createFramebuffer = (...a) => { asked.made++; return make(...a); };
   const draw = gl.drawArrays;
@@ -62,21 +64,35 @@ function visit({ khr = true, card = 'Apple M4' } = {}) {
     rect: () => ({ width: W, height: H }), stop() {}, paintView: () => ({ W, H, targetPx: 20, originScale: 200 }),
   };
   const loop = createFluidLoop({
-    canvas: canvas.overlayCanvas, asyncCompile: true, getModel: () => at.model, getPrintKind: () => 'jets', getChartKind: () => at.chart,
-    getUhpAngle: () => 0, isDark: () => true, isShown2: () => true, isDecomposing: () => true, getDisc: () => disc, getRiemannView: () => at.riemann,
+    canvas: canvas.overlayCanvas, stage2, asyncCompile: true, getModel: () => at.model, getPrintKind: () => at.print, getChartKind: () => at.chart,
+    getUhpAngle: () => 0, isDark: () => true, isShown2: () => at.shown, isDecomposing: () => true, getDisc: () => disc, getRiemannView: () => at.riemann,
     getMotionShutter: () => 1, request() {}, later() {}, cancelLater() {},
+    onPaneOff() { if (!loop.isAwaited?.()) at.told.push('the pane is put away'); }, onArrive() { at.told.push('the picture is there'); },
   });
+  const stand = (sig, chart) => {
+    at.model = makeModel(parseSignature(sig)); at.chart = chart; at.zoom = 1;
+    at.riemann = chart === 'riemann' ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : null;
+  };
   const pace = { openSec: 1 / 60, stepSec: 1 / 60 };
   return {
-    at, loop, events,
+    at, loop, events, stage: stage2.dataset,
     /** The surface, in its chart, with a law of colours where `tc` names one; and the pictures that are drawn before it, until the page says that it is ready. */
     async open(sig, chart, { tc = '', load = false } = {}) {
-      at.model = makeModel(parseSignature(sig)); at.chart = chart; at.zoom = 1;
-      at.riemann = chart === 'riemann' ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : null;
+      stand(sig, chart);
       tcClear();
       if (tc) tcSet({ ...tcParse(tc), sig: tcSigOf(at.model) });
       if (load) loop.applyOnLoad(); else loop.ensureDomain(false);
       await shaderCompile.whenIdle();
+    },
+    /** Another surface, or another print on the same one, as the page puts it on; nothing is waited for. */
+    put({ sig, chart, print = at.print }) {
+      const was = at.print;
+      at.print = print;
+      if (!sig) { loop.applyOnPrintChange(print, was === 'jets'); return; }
+      loop.resetOnLoad();
+      stand(sig, chart);
+      if (print === 'jets') loop.setJetsLook('glow', true);                   // (as an address does that names the print: page-load.js, takeFluid)
+      loop.applyOnLoad();
     },
     /** The same piece in another chart. */
     turnTo(chart) { at.chart = chart; at.riemann = chart === 'riemann' ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : null; },
@@ -107,7 +123,8 @@ function visit({ khr = true, card = 'Apple M4' } = {}) {
 /**
  * No frame of a running picture draws with anything for the first time, begins two programs or asks after more than `links` links;
  * and it asks a target's status only as the picture stands, or as `targets` allows. `window`: the picture is drawn with a window of finer ink, whose
- * programs are made beside the frames: each is drawn with first in a corner of a small picture, one in a frame.
+ * programs are made beside the frames: each is drawn with first in a corner of a small picture, one in a frame. As the picture stands (`still`) so is
+ * what a slider will draw with.
  */
 function holds(name, frames, { window = false, still = false, links: mostLinks = 1, targets: mostTargets = 0 } = {}) {
   frames.forEach(({ drew, painted, begun, links, targets, first }, i) => {
@@ -117,7 +134,7 @@ function holds(name, frames, { window = false, still = false, links: mostLinks =
     assert.ok(begun <= 1, at + `begins ${begun} programs`);
     assert.ok(links <= mostLinks, at + `asks after ${links} links`);
     assert.ok(still || targets <= mostTargets, at + `asks after ${targets} targets`);
-    if (!window) assert.equal(first.length, 0, at + `draws for the first time with ${first.length}: ${told}`);
+    if (!window && !still) assert.equal(first.length, 0, at + `draws for the first time with ${first.length}: ${told}`);
     assert.ok(first.length <= 1 && first.every(({ clipped }) => clipped), at + `draws for the first time with ${first.length}, in the picture: ${told}`);
   });
 }
@@ -182,6 +199,113 @@ test('another surface, in another geometry too, has it as well when it is shown;
       holds(sig + ' under a hand', v.frames(6, { move: true }));
     }
   } finally { v.restore(); }
+});
+
+test('what only a slider or a cut draws with is drawn with where the picture stands, now and then, and both find it there', async () => {
+  const v = visit(), names = (list) => list.map(({ prog, into }) => `${prog.tag} into ${into}`);
+  try {
+    // (the fields are carried over to the piece as it now is, the pressure and the specks among them, and the ink is made whole again)
+    const slid = /^(REMAP_FS into (33325|34836)|SYNC_DYE_FS)/;
+    await v.open('2345', 'disc', { load: true });
+    assert.deepEqual(names(v.ahead()).filter((what) => slid.test(what)), [], 'the first picture does not wait for it');
+    const stood = v.frames(180), at = stood.flatMap(({ first }, i) => (names(first).some((what) => slid.test(what)) ? [i] : []));
+    holds('2345 at rest', stood, { still: true });
+    assert.equal(at.length, 3, `at the pictures ${at}`);
+    assert.ok(at.every((i, k) => !k || i - at[k - 1] >= 30), `not side by side: at the pictures ${at}`);
+    const { model } = v.at;
+    for (const [what, move] of [['cut', () => doCut(model, { f: 0 }, { f: 1 })], ['twisted', () => setTw(model, cutsOf(model)[0].id, 0.1)], ['twisted on', () => setTw(model, cutsOf(model)[0].id, 0.2)]]) {
+      const before = v.loop.captureOldPicToDom();
+      move();
+      v.loop.ensureDomain(true, before);
+      await new Promise((done) => setTimeout(done, 30));                      // (the piece under a slider is built between two frames)
+      assert.deepEqual(names(v.frames(3).flatMap(({ first }) => first)), [], `2345 as it is ${what}`);
+    }
+  } finally { v.restore(); }
+});
+
+test('what stood before another print, or a surface of another geometry, stands until the first picture is drawn', async () => {
+  // (an address changes both at once. For as long as the programs were made, 0.3 to 3 s on a card that never saw them, the Jets stood
+  //  there as a bare ground; main had them linked in half of that and stood still for the rest)
+  const v = visit();
+  try {
+    v.at.print = 'weave';
+    v.put({ sig: '3333', chart: 'disc' });
+    assert.deepEqual([v.stage.print, v.loop.isAwaited()], ['weave', false]);
+    for (const [what, put] of [['the Jets for the Weave', { print: 'jets' }], ['a flat surface', { sig: '632', chart: 'plane' }], ['a ball', { sig: '*532', chart: 'globe' }]]) {
+      const stood = v.stage.print;
+      v.at.told.length = 0; v.ahead();
+      v.put(put);
+      assert.ok(v.loop.isAwaited(), what + ' has programs to be made');
+      assert.deepEqual(v.frames(2).map(({ drew, painted }) => [drew, painted]), [[false, 0], [false, 0]], what);
+      await shaderCompile.whenIdle();
+      assert.deepEqual([v.stage.print, v.at.told], [stood, []], what + ': the programs are there, and no picture yet');
+      if (stood === 'jets') assert.deepEqual(v.ahead().filter(({ into }) => into === 'canvas'), [], what + ': none is drawn with on the canvas that holds the picture');
+      const [{ drew, painted }] = v.frames(1);
+      assert.deepEqual([drew, painted, v.loop.isAwaited(), v.stage.print], [true, 1, false, 'jets'], what);
+      assert.deepEqual(v.at.told, ['the pane is put away', 'the picture is there'], what + ': what stood before goes in the frame of the picture');
+    }
+    v.put({ sig: '2345', chart: 'disc' });
+    assert.deepEqual([v.loop.isAwaited(), v.frames(1)[0].drew], [false, true], 'a surface whose programs are there is drawn at once');
+  } finally { v.restore(); }
+});
+
+test('a print that is taken back before its picture, or that the card will not have, or that is put on out of sight, leaves nothing standing', async () => {
+  for (const [sig, chart, refuses] of [['3333', 'disc', false], ['3333', 'disc', true], ['23∞', 'disc', true], ['632', 'plane', true], ['*532', 'globe', true]]) {
+    const v = visit({ refuses });
+    try {
+      v.at.print = 'weave';
+      v.put({ sig, chart });
+      v.put({ print: 'jets' });
+      assert.deepEqual([v.stage.print, v.loop.isAwaited()], ['weave', true], sig);
+      if (refuses) { await shaderCompile.whenIdle(); assert.equal(v.frames(1)[0].drew, false, sig); } else v.put({ print: 'pebbles' });
+      assert.deepEqual([v.stage.print, v.loop.isAwaited(), v.loop.isActive()], [refuses ? 'jets' : 'pebbles', false, refuses], sig);
+      await shaderCompile.whenIdle();
+    } finally { v.restore(); }
+  }
+  const v = visit();
+  try {
+    v.at.print = 'weave';
+    v.put({ sig: '3333', chart: 'disc' });
+    v.at.shown = false;
+    v.put({ print: 'jets' });
+    assert.deepEqual([v.stage.print, v.loop.isAwaited(), v.loop.apiSlice().fluid().awaited], ['jets', false, false], 'behind the Surface');
+    v.at.shown = true;
+    assert.equal(v.loop.apiSlice().fluid().awaited, true, 'in sight its picture is still to come');
+    await shaderCompile.whenIdle();
+    for (let i = 0; i < 200 && v.loop.state().compiling; i++) await new Promise((done) => setTimeout(done, 10));
+    assert.deepEqual([v.frames(1)[0].drew, v.loop.apiSlice().fluid().awaited], [true, false]);
+  } finally { v.at.shown = true; v.restore(); }
+});
+
+test('behind the Surface the programs are drawn with while the page stands still, or as soon as the pattern is painted', async () => {
+  // (the Unfold and Zip play there, and until Wed 23 Dec 2026 nothing was drawn with first behind them: one that takes the card a
+  //  second is a picture of theirs a second long)
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms)), frames = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame];
+  globalThis.requestAnimationFrame = () => 1; globalThis.cancelAnimationFrame = () => {};
+  onClock(() => {});
+  for (const rests of [true, false]) {
+    const v = visit();
+    try {
+      v.at.shown = false;
+      const plays = requestFrame(() => {});
+      v.put({ sig: '632', chart: 'plane' });
+      await wait(250);
+      assert.deepEqual([v.events.programsCompiled > 15, v.loop.state().compiling, v.ahead().length], [true, true, 0], 'they are linked, and none is drawn with');
+      assert.ok(!shaderCompile.getState().active, 'and the page does not say that it is at them for as long as it plays');
+      if (rests) {
+        cancelFrame(plays);
+        await wait(250);
+        assert.equal(v.ahead().length, 0, 'a quarter of a second is no rest: a hand comes back');
+      } else v.at.shown = true;
+      for (let i = 0; i < 200 && v.loop.state().compiling; i++) await wait(10);
+      assert.ok(v.ahead().length > 15, 'they are drawn with');
+      v.at.shown = true;
+      cancelFrame(plays);
+      holds(`632 after ${rests ? 'a rest' : 'a play'} of the Surface`, v.frames(4), { still: true });
+    } finally { v.at.shown = true; v.restore(); }
+  }
+  onClock(null);
+  [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = frames;
 });
 
 test('another chart of the same piece has what it draws with made beside the frames, and shows without it until then', async () => {

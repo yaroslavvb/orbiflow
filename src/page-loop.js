@@ -274,7 +274,7 @@ export function createPageLoop(deps) {
   }
 
   function syncPane(ctx) {
-    if (!page.view.m) return;
+    if (!page.view.m || fluid.isAwaited?.()) return;
     if (paneBridge.on && shown2() && (fstate.didMove || fstate.zoomChanged || fstate.restSnap)) {
       panePush(fstate.didMove || !!fstate.motion, fstate.motion, ctx.t);
       fstate.drewPattern2 = true;
@@ -319,6 +319,8 @@ export function createPageLoop(deps) {
     if (!page.view.m) return;
     // (the Surface wears the print as a rule, and no small pane has the pattern in sight beside it: torus-print.js)
     if (torusPrint.ruled && !page.layout.decomposing) { page.pane.dirty2 = false; page.pane.scStale = true; return; }
+    // (another print stands here until the fluid that was put on has a picture: fluid-loop.js, arrive)
+    if (fluid.isAwaited?.()) { page.pane.scStale = true; return; }
     if (fluidy() && fluid.hasDomain() && fluid.isActive()) {
       renderOverFluid();
     } else if ((page.pane.dirty2 || fstate.restSnap) && shown2()) {
@@ -368,7 +370,7 @@ export function createPageLoop(deps) {
     isFluidBare,
     isBareFluidRimCurrent,
     fluidHasStructuralOverlay,
-    draw2: (...how) => asSeen(() => draw2(...how)), draw2In: draw2,
+    draw2: (...how) => { if (!fluid.isAwaited?.()) asSeen(() => draw2(...how)); }, draw2In: draw2,
     shot: (...how) => asSeen(() => shot(...how)),
     invalidateBareFluidRimKey,
     invalidateMarkUnits,

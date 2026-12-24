@@ -97,13 +97,16 @@ export function createTurns(gl, { now = nowMs } = {}) {
   const fence = createGpuFenceTracker(gl, { maxInFlight: 2, staleMs: 8000, now }), waiting = [];
   // (what this turn was given, and when, and whether under a picture that moves; and how much source fits in TURN_MS by the time the
   // last took: a card, or a system, that kept what it built before takes next to nothing)
-  let sent = 0, sentAt = 0, alone = false, room = 0;
+  let sent = 0, sentAt = 0, alone = false, room = 0, held = () => false;
   return {
     /**
      * A first draw, for its turn: { draw(), weight, running }. weight: how long the program's source is, by which its time goes
      * closely. running: a picture moves meanwhile.
      */
     add(one) { waiting.push(one); },
+    /** They wait, though the card is free, for as long as `fn` says so: where nobody sees the picture that needs them, and another moves. */
+    holdWhile(fn) { held = fn; },
+    isHeld: () => waiting.length > 0 && held(),
     /**
      * Whether the card is still at them. Where it is through with those it had, it is given the next: one, and before the picture as
      * many more as the turn has room for. While this is true nobody asks the card anything else, for the answer waits.
@@ -113,7 +116,7 @@ export function createTurns(gl, { now = nowMs } = {}) {
       // (under a running picture the end of a turn is seen with the next frame, and tells nothing of how long it was)
       if (sent && !alone) room = sent * Math.min(8, TURN_MS / Math.max(1, now() - sentAt));
       sent = 0; sentAt = now(); alone = false;
-      while (waiting.length && !alone) {
+      while (waiting.length && !alone && !held()) {
         const { draw, weight, running = false } = waiting[0];
         if (sent && (running || sent + weight > room)) break;
         waiting.shift();
@@ -121,7 +124,7 @@ export function createTurns(gl, { now = nowMs } = {}) {
         try { draw(); } catch { /* then the picture that needs it makes its first draw */ }
         sent += weight;
       }
-      return !!sent && (fence.push() || waiting.length > 0);
+      return (!!sent && fence.push()) || waiting.length > 0;
     },
   };
 }

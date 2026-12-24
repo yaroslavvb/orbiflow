@@ -53,6 +53,22 @@ test('under a picture that moves it makes one at a time, however quick it is', (
   assert.equal(card.made.length, 4, 'what was asked for before a picture comes after them');
 });
 
+test('they wait for as long as the page says so, though the card is free, and go on after that', () => {
+  const { gl, card, now } = slowCard(), turns = createTurns(gl, { now });
+  let moves = true;
+  turns.holdWhile(() => moves);
+  assert.deepEqual([turns.isHeld(), turns.busy()], [false, false], 'nothing waits');
+  for (const one of some(card, 3)) turns.add(one);
+  assert.deepEqual([turns.busy(), turns.busy(), turns.isHeld(), card.made.length], [true, true, true, 0]);
+  moves = false;
+  assert.deepEqual([turns.busy(), turns.isHeld(), card.made.length], [true, false, 1]);
+  moves = true; card.at += 400;
+  assert.deepEqual([turns.busy(), card.made.length], [true, 1], 'a hand has come between two of them');
+  moves = false;
+  while (turns.busy()) card.at += 400;
+  assert.deepEqual(card.made, [0, 1, 2]);
+});
+
 test('a card without fences has them one after another too; one that fails is passed over; and a lost context has none', () => {
   const { gl, card } = slowCard({ fences: false }), turns = createTurns(gl);
   for (const one of some(card, 3, { running: true })) turns.add(one);

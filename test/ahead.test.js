@@ -11,7 +11,7 @@ const frame = (t) => { const list = waiting; waiting = []; for (const w of list)
 //  about one run in three on a loaded machine, 11 Dec 2026.)
 const task = () => new Promise((r) => setTimeout(() => setImmediate(() => setTimeout(r, 0)), 5));
 
-const { requestFrame, requestBeat, cancelFrame, setFramesAhead, framesAhead, onHandover, onClock, isFrameHandoverPending } = await import('../src/ahead.js');
+const { requestFrame, requestBeat, cancelFrame, setFramesAhead, framesAhead, onHandover, onClock, restedFor, isFrameHandoverPending } = await import('../src/ahead.js');
 
 test('a frame asked for through requestFrame is drawn in a task after the browser\'s frame, with that frame\'s time', async () => {
   assert.equal(framesAhead(), true);
@@ -198,9 +198,11 @@ test('onClock is told how long no loop had waited for a frame: a rest is told fr
   frame(6000);
   await task();
   await wait(60);                        // nobody waits for a frame: the page rests
+  assert.ok(restedFor() >= 55, `${restedFor()} ms of rest so far`);
   const slept = performance.now() - began;   // (what that came to: a busy machine makes more of 60 ms)
   requestFrame(() => { requestFrame(() => {}); });
   await wait(60);                        // the browser is slow to call it, and that is no rest
+  assert.equal(restedFor(), 0);
   frame(6130);
   await task();
   await wait(60);                        // the loop asked again at once: the page waits all the while

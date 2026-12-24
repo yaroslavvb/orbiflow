@@ -88,10 +88,10 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   const handW = formats.mrtWidth(), itsHand = asyncCompile ? handPrograms(piece, formats.vecFmt, handW) : [];
   const programs = createSpherePrograms(gl, {
     formats, parallelExt, asyncCompile, vao: ownedVao, beside: asyncCompile ? [...tentPrograms(gl, formats.vecFmt), ...itsHand] : [],
-    onCompiled([pass1, pass2, handP]) {
-      tent.give(pass1, pass2);
-      if (itsHand.length) hand.give(handW, handP);
-      if (pendingDomainArgs) {
+    onCompiled(made) {
+      if (made) tent.give(made[0], made[1]);
+      if (made && itsHand.length) hand.give(handW, made[2]);
+      if (made && pendingDomainArgs) {
         const { domain, opts } = pendingDomainArgs;
         pendingDomainArgs = null;
         api.setDomain(domain, opts);
@@ -162,7 +162,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     format: formats.name,
     isFloat: formats.isFloat,
     hwMrtWidth: formats.hwMrtWidth,
-    isReady: programs.isReady,
+    isReady: programs.isReady, isMaking: programs.isMaking,
     mrtWidth: () => formats.mrtWidth(),
     lastWrittenFbo: () => ball.lastFbo,
     velTex: () => { targets.ensureSim(); return ball.velCube.read.tex; },

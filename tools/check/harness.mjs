@@ -163,12 +163,12 @@ export const waitFrames = (page, n = 2) => page.evaluate((k) => new Promise((r) 
 // (the ⓘ's card comes up from the foot in a quarter of a second: where it stands is read once it has come to rest)
 export const aboutRest = (page) => page.evaluate(() => { const d = document.getElementById('about'); return d ? Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))).then(() => true) : true; });
 /**
- * The Jets or the Fluid, where one of them is in front, have their picture. Since Wed 23 Dec 2026 each of their programs is
- * drawn with once before the first one (src/first-draw.js), and what stood before stands until then: a fifth of a second, and
- * seconds where the card is software.
+ * The Jets, the Fluid or the Ripples, where one of them is in front, have their picture. Since Wed 23 Dec 2026 each program of
+ * the first two is drawn with once before that (src/first-draw.js), and what stood before stands until then (src/fluid-loop.js,
+ * arrive): a fifth of a second, and seconds where the card is software.
  */
 export const pictured = async (page) => {
-  const made = () => { const fl = window.orbiflow.fluid(); return !fl.active || (fl.ready && !fl.compiling); };
+  const made = () => !window.orbiflow.fluid().awaited;
   if (await page.evaluate(made)) return;
   await page.waitForFunction(made, null, { timeout: 30000 }).catch(() => null);
   await waitFrames(page, 2);
@@ -285,6 +285,7 @@ export const pickPrint = async (page, k) => {
   } else {
     await page.evaluate((k) => window.orbiflow.setPrint(k), k);
   }
+  await pictured(page);
 };
 /**
  * The pencil on the picture, in Fluid and in the Jets (his notes of Fri 4 Dec 2026, 20:17 and 22:37: "a single small

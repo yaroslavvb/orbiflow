@@ -279,6 +279,7 @@ export function createFluidCuspGL(gl, { dev = deviceView(), velFmt, dyeFmt, scal
   const api = {
     count: () => (disposed || (asyncCompile && !programs.isReady()) ? 0 : cusps.active.length),
     isReady: (poll = false) => (!asyncCompile && poll ? pollReady() : programs.isReady()),
+    isMaking: programs.isMaking,
     pollReady,
     pressureIters: PRESSURE_ITERS,
     lastWrittenFbo: () => cusps.lastFbo,

@@ -66,6 +66,8 @@ export function steppedClock() {
   S.now = () => now;
   S.frame = async (act = null) => { after = 0; const a = real(); if (act) act(); advance(1000 / 60); const d = real() - a; await S.tick(); await S.tick(); await through(); return d + after; };
   S.frames = async (n) => { for (let i = 0; i < n; i++) await S.frame(); };
+  // (the Jets put on have their picture: what stood before stands until each of their programs has been drawn with, src/fluid-loop.js)
+  S.pictured = async () => { const until = real() + 20000; while (real() < until && window.orbiflow.fluid().awaited) await S.frame(); };
   // (a change of address is told by the browser in a task of its own, and a worker answers in one)
   S.breathe = async (n = 20) => { for (let i = 0; i < n; i++) await S.tick(); };
 }

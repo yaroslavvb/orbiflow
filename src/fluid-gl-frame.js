@@ -314,7 +314,9 @@ export function installFrame(ctx) {
       countFrame();
       chooseLevels(args);
       if (frame.kindNow !== 'H' || frame.G?.chartId !== UHP_ID) frame.foldDomain = -1;
-      return frame.kindNow === 'S' ? renderSphericalBranch(ctx, frame) : drawTwoD(args);
+      const done = frame.kindNow === 'S' ? renderSphericalBranch(ctx, frame) : drawTwoD(args);
+      if (done && canvas.style.visibility) canvas.style.visibility = '';
+      return done;
     } finally {
       ctx.gpuMonitor.snapshot(true);
       if (!args.seeding) ctx.updateGpuHot();

@@ -36,7 +36,7 @@ const batchOf = (list, w) => list.map((source) => specOf(source, w));
 /**
  * `parallelExt`: KHR_parallel_shader_compile, or null. An async engine's first batch makes besides what its other parts ask for,
  * `beside`: { spec, into }, `into` what each draws into; each program of it is drawn with once, on `vao`; and `onCompiled` is told
- * then, with those besides.
+ * then, with those besides; with null where the card would not have one that no ball can do without.
  */
 export function createSpherePrograms(gl, { formats, parallelExt, asyncCompile, vao = null, beside = [], onCompiled }) {
   const simSets = { 1: null, 3: null, 6: null }, dyeSets = { 1: null, 3: null, 6: null };
@@ -104,13 +104,14 @@ export function createSpherePrograms(gl, { formats, parallelExt, asyncCompile, v
         firstDraws: (i, made) => (into[i] ? [{ weight: all[i][0].length + all[i][1].length, draw: () => drawFirst(gl, vao, made, { into: into[i] }) }] : []),
         onDone(compiled) {
           job = null;
-          if (stopped || specs.some((_, i) => !compiled[i])) return;       // (one is missing that no ball can do without)
-          take(compiled);
-          ready = true;
-          onCompiled(compiled.slice(specs.length));
+          if (stopped) return;
+          ready = specs.every((_, i) => compiled[i]);
+          if (ready) take(compiled);
+          onCompiled(ready ? compiled.slice(specs.length) : null);
         },
         onError() {
           job = null;
+          if (!stopped) onCompiled(null);
         },
       });
     } else if (parallelExt) {
@@ -125,6 +126,7 @@ export function createSpherePrograms(gl, { formats, parallelExt, asyncCompile, v
 
   return {
     isReady: () => ready && !stopped,
+    isMaking: () => !!job,
     display: () => display,
     /** The programs for passes of w faces: of the flow, and of the ink. */
     sim: (w) => simSets[w] || putSimSet(w, compileProgramBatch(gl, batchOf(SIM, w))),

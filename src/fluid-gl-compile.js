@@ -30,11 +30,12 @@ const under = (head, specs) => Object.fromEntries(Object.entries(specs).map(([na
 
 /**
  * Every program by its name: the sources of its two shaders, the blocks it reads (gl-utils.js, stageProgramSpec), and what it draws into
- * (`into`: fluid-gl-warm.js), which it is drawn into once before a frame needs it.
+ * (`into`: fluid-gl-warm.js), which it is drawn into once before a frame needs it. `moved`: what it draws into only where a slider or
+ * a cut moves the piece under its fluid; most visits touch neither, and the first picture does not wait for that (drawPutOff).
  */
 const SPECS = {
   bakeFoldP: [QUAD_VS, BAKE_FOLD_LUT_FS, { wall: true, into: 'table' }],
-  remapP: [QUAD_VS, REMAP_FS, { wall: true, into: 'dye vel table' }],
+  remapP: [QUAD_VS, REMAP_FS, { wall: true, into: 'dye vel', moved: 'scalar table' }],
   batchSplatVelP: [QUAD_VS, BATCH_SPLAT_VEL_FS, { splat: true, into: 'vel' }],
   batchSplatDyeP: [QUAD_VS, BATCH_SPLAT_DYE_FS, { splat: true, into: 'dye' }],
   inkHP: [INK_H_VS, INK_H_FS, { wall: true, into: 'ink', label: 'fluid-gl ink H' }],
@@ -42,7 +43,7 @@ const SPECS = {
   splatVelP: [QUAD_VS, SPLAT_VEL_FS, { into: 'vel' }],
   splatDyeP: [QUAD_VS, SPLAT_DYE_FS, { into: 'dye' }],
   syncVelP: [QUAD_VS, SYNC_VEL_FS, { into: 'vel' }],
-  syncDyeP: [QUAD_VS, SYNC_DYE_FS, { into: 'dye' }],
+  syncDyeP: [QUAD_VS, SYNC_DYE_FS, { moved: 'dye' }],
   curlP: [QUAD_VS, CURL_FS, { into: 'scalar' }],
   vorticityP: [QUAD_VS, VORTICITY_FS, { into: 'vel' }],
   divP: [QUAD_VS, DIVERGENCE_FS, { into: 'scalar' }],
@@ -126,6 +127,8 @@ export function installPrograms(ctx) {
   // the bloom's where it is alone, and whether a sphere waits for that; and the frame in which a program was begun last)
   let compiling2DJob = null, compile2DFailed = false, bloomJob = null, bloomAwaited = false, begunAt = -1;
   const compilingCoreJobs = new Map();
+  // (the first draws that wait for a rest: what the programs that are there have as `moved`)
+  const putOff = [];
 
   const gone = () => ctx.lost || !ctx.gl || !ctx.ready;
   const stage = (key) => stageProgramSpec(ctx.gl, SPECS[key]);
@@ -135,6 +138,14 @@ export function installPrograms(ctx) {
   const put = (key, p) => { programs[key] = isInk(key) ? bindInkBlock(ctx.gl, p) : p; };
   /** Whether one may be begun in this frame, which is then the one that is: a running picture begins no two. */
   const mayBegin = () => begunAt !== ctx.renderCount && ((begunAt = ctx.renderCount), true);
+
+  /** A program is there: what only a slider or a cut draws with it is put off. */
+  const putOffOf = (spec, made) => { putOff.push(...firstDrawsOf(ctx, [spec], { ways: 'moved', running: true })(0, made)); };
+  /** One of those, where the picture stands and nothing else is to be made: one in 30 pictures, so that no two stand side by side. */
+  function drawPutOff() {
+    const turns = turnsOf(ctx.gl);
+    if (putOff.length && ctx.renderCount % 30 === 0 && !turns.busy()) { turns.add(putOff.shift()); turns.busy(); }
+  }
 
   /** Take a program the card has begun; one that does not link is null, or thrown. */
   function takeStaged(st, key, throwOnErr = false) {
@@ -203,9 +214,10 @@ export function installPrograms(ctx) {
       //  had ten to begin. One that failed is not begun again)
       const next = LAZY_WARM_LIST.find((entry) => !lazyBegun.has(entry.key) && !programs[entry.key] && !notNow(entry) && !lazyPending.some((it) => it.key === entry.key));
       if (next && mayBegin()) { lazyBegun.add(next.key); lazyPending.push({ key: next.key, st: stage(next.key), made: null }); }
+      if (!next) drawPutOff();
       return;
     }
-    if (ctx.asyncCompile) return;
+    if (ctx.asyncCompile) { drawPutOff(); return; }
     const next = LAZY_WARM_LIST.find((entry) => !programs[entry.key] && !notNow(entry));
     if (next) {
       try {
@@ -357,7 +369,7 @@ export function installPrograms(ctx) {
   /** What a batch gave, each under its key. false where one is missing that no picture can be drawn without. */
   function takeCompiled(keys, compiled) {
     if (keys.some((key, i) => !compiled[i] && !canSpare(key))) return false;
-    keys.forEach((key, i) => { if (compiled[i]) put(key, compiled[i]); else spare(key); });
+    keys.forEach((key, i) => { if (compiled[i]) { put(key, compiled[i]); putOffOf(SPECS[key], compiled[i]); } else spare(key); });
     return true;
   }
 
@@ -372,7 +384,7 @@ export function installPrograms(ctx) {
       onDone(compiled) {
         compiling2DJob = null;
         if (gone()) return;
-        if (!takeCompiled(keys, compiled)) { compile2DFailed = true; return; }
+        if (!takeCompiled(keys, compiled)) { compile2DFailed = true; if (ctx.onShadersReady) ctx.onShadersReady(); return; }   // (nobody is at them any more: the page lets go of the picture that stands meanwhile)
         corePending.push(...later);
         if (sparks.length) ctx.sparks.applyCompiledPrograms(compiled.slice(keys.length, keys.length + sparks.length));
         if (bloom.length) ctx.giveBloom(compiled.slice(-bloom.length));
@@ -380,7 +392,7 @@ export function installPrograms(ctx) {
         ctx.setPendingDomain();
         if (ctx.onShadersReady) ctx.onShadersReady();
       },
-      onError() { compiling2DJob = null; compile2DFailed = true; },
+      onError() { compiling2DJob = null; compile2DFailed = true; if (ctx.onShadersReady) ctx.onShadersReady(); },
       onCancel() { compiling2DJob = null; },
     });
     awaitCusps(piece);
@@ -442,15 +454,16 @@ export function installPrograms(ctx) {
    */
   function cuspFirstDraws(specs) {
     const running = !ctx.cuspsAwaited, own = firstDrawsOf(ctx, specs, { running }), uv = programs.bakeDisplayUvP;
-    if (!running || !uv) return own;
-    const kept = firstDrawsOf(ctx, [SPECS.bakeDisplayUvP], { piece: ctx.currentDomain, running })(0, uv);
-    return (idx, made) => (idx ? own(idx, made) : [...own(idx, made), ...kept]);
+    const kept = running && uv ? firstDrawsOf(ctx, [SPECS.bakeDisplayUvP], { piece: ctx.currentDomain, running })(0, uv) : [];
+    return (idx, made) => { putOffOf(specs[idx], made); return idx ? own(idx, made) : [...own(idx, made), ...kept]; };
   }
 
   // ---- how it stands, and letting go
 
   const unready = (solver) => solver && typeof solver.isReady === 'function' && !solver.isReady();
-  const isCompilingNow = () => Boolean(compiling2DJob || compilingCoreJobs.size > 0 || bloomAwaited || unready(ctx.sphereGL) || unready(ctx.cuspGL));
+  // (one whose programs the card would not have is not at them any more, and never ready)
+  const making = (solver) => unready(solver) && solver.isMaking?.() !== false;
+  const isCompilingNow = () => Boolean(compiling2DJob || compilingCoreJobs.size > 0 || bloomAwaited || making(ctx.sphereGL) || making(ctx.cuspGL));
   const isKindShadersReady = (kind = ctx.currentDomain ? ctx.currentDomain.kind : null) => {
     if (!ctx.ready || ctx.lost) return false;
     if (!ctx.asyncCompile) return true;
@@ -473,6 +486,7 @@ export function installPrograms(ctx) {
       list.length = 0;
     }
     lazyBegun.clear();
+    putOff.length = 0;
     forgetTurns(ctx.gl);
   }
 

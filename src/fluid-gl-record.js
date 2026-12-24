@@ -42,6 +42,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     classGiven: !!(opts && opts.gpuClass),
     asyncCompile: !!(opts && opts.asyncCompile),
     onShadersReady: opts && typeof opts.onReady === 'function' ? opts.onReady : null,
+    holdOff: opts && typeof opts.holdOff === 'function' ? opts.holdOff : null,   // (whether the programs' first draws wait, though the card is free: first-draw.js)
     onGlChange: opts && typeof opts.onGl === 'function' ? opts.onGl : null,
     knobsGetter: opts && typeof opts.getKnob === 'function' ? opts.getKnob : null,
     perfHooks: opts && opts.perf ? opts.perf : null,

@@ -55,6 +55,7 @@ export function createPaneBridge(deps) {
   const finishPaneGl = () => finishGlSync(paneGl || (realPane ? ensurePaneGl() : null));
 
   function paneOff() {
+    if (deps.isAwaited?.()) return;                                               // (it stands until the fluid that was put on has a picture: fluid-loop.js, arrive)
     if (api.on) {
       api.on = false;
       try { if (realPane) realPane.set(null); } catch { /* it draws nothing either way */ }

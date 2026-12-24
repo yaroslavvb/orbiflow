@@ -38,11 +38,11 @@ const WAYS = {
 
 /**
  * The first draws of a batch of programs, for compileBatchAsync (its `firstDraws`). specs: what the batch was begun with. piece:
- * the piece of surface they are for. running: a picture moves meanwhile (first-draw.js, turnsOf).
+ * the piece of surface they are for. running: a picture moves meanwhile (first-draw.js, turnsOf). ways: 'into', or 'moved'.
  */
-export const firstDrawsOf = (ctx, specs, { piece = null, running = false } = {}) => (idx, made) => {
+export const firstDrawsOf = (ctx, specs, { piece = null, running = false, ways = 'into' } = {}) => (idx, made) => {
   const [vs, fs, opts] = specs[idx], out = [];
-  for (const name of opts?.into ? opts.into.split(' ') : []) {
+  for (const name of opts?.[ways] ? opts[ways].split(' ') : []) {
     const way = WAYS[name](ctx, piece);
     if (way.into === undefined) continue;
     out.push({ weight: vs.length + fs.length, running, draw() { way.before?.(made); drawFirst(ctx.gl, ctx.emptyVao, made, way); } });

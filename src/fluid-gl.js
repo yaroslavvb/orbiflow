@@ -228,7 +228,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     canvas: ctx.canvas,
     get gl() { return onCard() ? ctx.gl : null; },
     isReady: onCard,
-    isShadersReady: () => ctx.isKindShadersReady(),
+    isShadersReady: (kind) => ctx.isKindShadersReady(kind),
     isCompiling: ctx.isCompilingNow,
     isActive: () => ctx.active && onCard(),
     setPerf: ctx.bindPerf,

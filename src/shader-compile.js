@@ -256,10 +256,15 @@ export function createShaderCompileManager({
       if (typeof onItem === 'function') onItem(idx, compiled, null);
     }
 
-    /** Whether the card is still at the first draws: the batch comes back in a moment, which the browser has for its own pictures. */
+    /**
+     * Whether the card is still at the first draws, or they are held: the batch comes back in a moment, which the browser has for its own
+     * pictures. (Of those that are held the progress bar says no more, and nobody waits for them: a Surface may play for an hour.)
+     */
     function drawing() {
       if (!turns || !turns.busy()) return false;
-      scheduleNext(4);
+      const held = turns.isHeld();
+      if (held) task.finish();
+      scheduleNext(held ? 50 : 4);
       return true;
     }
 

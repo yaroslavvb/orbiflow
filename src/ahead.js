@@ -12,6 +12,8 @@ let restFrom = 0, restedMs = 0;   // (since when no loop of the page waits for a
 let inputRescueBound = false;
 function beat(t) { if (clock && t !== clockT) { clockT = t; clock(t, restedMs); restedMs = 0; } }
 function noteRest() { if (clock && !waiting.size) restFrom = performance.now(); }
+/** How long no loop of the page has waited for a frame, ms; 0 while one does. */
+export const restedFor = () => (waiting.size || !restFrom ? 0 : performance.now() - restFrom);
 function hasPostTask() {
   return typeof scheduler === 'object' && scheduler !== null && typeof scheduler.postTask === 'function';
 }

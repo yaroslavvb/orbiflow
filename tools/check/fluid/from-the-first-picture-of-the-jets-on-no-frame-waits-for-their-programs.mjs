@@ -22,24 +22,30 @@ const watchFluid = () => {
   };
 };
 
+/** An iPad's page on an address, its clock stepped a frame at a time. khr: whether the browser says when a program is linked. */
+const opened = async (hash, khr) => {
+  const ctx = await browser.newContext({ ...contextOf(pickDevices('ipad-chrome')[0]), serviceWorkers: 'block' });
+  await ctx.addInitScript(steppedInit, { card: 'Apple GPU', ipad: true, alike: !khr });
+  await ctx.addInitScript({ content: `window.__watchFirstDraws = ${watchFirstDraws};` });
+  await ctx.addInitScript(watchFluid);
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${base}${base.includes('?') ? '&' : '?'}tier=0#${hash}`, { waitUntil: 'load' });
+  return { ctx, page };
+};
+
 // The list: a hyperbolic surface in the Poincaré disc (the address he opens, with an offset on two generators), one with a cusp, a
 // flat one in the plane, then on Riemann's sphere, then one of another geometry, a ball; and three of them as a browser has them that
 // does not say when a program is linked (Firefox), which had it worst. On each: the first frames at rest, a hand, and Play.
 section('his ask of Wed 23 Dec 2026, 12:40 ("Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches"; of the 19 visits since 20 Dec that opened the Jets 9 had one step of 0.2 to 2.5 s in their first seconds, and all seven in Firefox stopped for 0.7 to 2.6 s): from their first picture on, no frame of the Jets begins two of their programs, or draws with one for the first time in the picture', async () => {
-  const err0 = errors.length, ipad = pickDevices('ipad-chrome')[0], rows = [], said = [];
+  const err0 = errors.length, rows = [], said = [];
   const names = Object.entries({ ...sim, ...display, ...bent, ...ball }).filter(([, source]) => typeof source === 'string');
   for (const [name, hash, then, khr] of [
     ['*642 with an offset', 'k=*642&tc=c2.0.0.1_t2.0.0.1', [], true], ['*23∞', 'k=*23i', [], true], ['532', 'k=532', [], true],
     ['632', 'k=632', [['on Riemann\'s sphere', 'k=632&chart=riemann', false], ['then 3333', 'k=3333', true]], true],
     ['3333', 'k=3333', [], false], ['*442 on Riemann\'s sphere', 'k=*442&chart=riemann', [], false], ['*532', 'k=*532', [], false],
   ]) {
-    const ctx = await browser.newContext({ ...contextOf(ipad), serviceWorkers: 'block' });
-    await ctx.addInitScript(steppedInit, { card: 'Apple GPU', ipad: true, alike: !khr });
-    await ctx.addInitScript({ content: `window.__watchFirstDraws = ${watchFirstDraws};` });
-    await ctx.addInitScript(watchFluid);
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${base}${base.includes('?') ? '&' : '?'}tier=0#${hash}&print=jets`, { waitUntil: 'load' });
+    const { ctx, page } = await opened(`${hash}&print=jets`, khr);
     const got = await page.evaluate(async ({ then, meters, names }) => {
       const S = window.__step, f = window.orbiflow, drawn = () => f.fluid().frames || 0, source = ({ prog }) => S.sources.get(prog)?.[1];
       const nameOf = (one) => (names.find(([, s]) => s === source(one)) || ['a program of ' + (source(one) || '').length + ' characters'])[0];
@@ -87,5 +93,26 @@ section('his ask of Wed 23 Dec 2026, 12:40 ("Look at the fn-telemetry to see pro
   }
   ok(rows.length === 0 && said.length === 9, 'in the plane, on Riemann\'s sphere, on the disc, with a cusp and on the ball, at rest, under a hand and under Play, a frame begins at most one of the Jets\' programs, and one that none has drawn with is drawn with in a corner of a small picture first, alone',
     rows.length ? rows.join(' | ') : `(the most that a frame began, and drew with first: ${said.join('; ')})`);
+  // (another surface and the Jets put on at once, where the Weave of the first one stands: as many frames as their programs take an
+  //  empty picture would stand in its place, a flash)
+  const { ctx, page } = await opened('k=2345&print=weave', true);
+  const put = await page.evaluate(async () => {
+    const S = window.__step, f = window.orbiflow, stage = document.getElementById('stage2'), c2 = document.getElementById('c2'), chain = stage.querySelector('.chain-gl');
+    const small = document.createElement('canvas'), g = small.getContext('2d', { willReadFrequently: true });
+    small.width = small.height = 64;
+    const stands = () => { g.clearRect(0, 0, 64, 64); g.drawImage(c2, 0, 0, 64, 64); return [stage.dataset.print, chain && getComputedStyle(chain).visibility, g.getImageData(0, 0, 64, 64).data.join()].join(); };
+    for (let i = 0; i < 40; i++) await S.frame();
+    const was = stands(), out = { waited: 0, gone: 0, then: '' };
+    location.hash = '#k=2222&print=jets';
+    for (let i = 0; i < 6000 && !out.then; i++) {
+      await S.frame();
+      if (f.fluid().frames) out.then = stage.dataset.print;
+      else if (f.state().print === 'jets') { out.waited++; if (stands() !== was) out.gone++; }
+    }
+    return out;
+  });
+  await ctx.close();
+  ok(put.waited > 0 && put.gone === 0 && put.then === 'jets', 'what stood before stands, as it was, until the Jets that are put on in its place have their first picture',
+    `(they were waited for through ${put.waited} frames, of which ${put.gone} did not show the Weave as it stood; then ${put.then || 'no picture'})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 40);

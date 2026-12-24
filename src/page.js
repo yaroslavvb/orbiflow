@@ -146,6 +146,7 @@ parts.pane = createPaneBridge({
   canvas: p2El, stage2, perf, spanPanePush: spans.spanPanePush, finishGlSync: finishGl,
   getDisc: () => parts.disc, getTimes: () => times, getLastFrameBlurred: () => (parts.loop ? parts.loop.getLastFrameBlurred() : false),
   marksOn, ensureCommas: () => parts.figures.ensureCommas(), ensureGeoFresh: () => parts.cuts.ensureGeoFresh(),
+  isAwaited: () => parts.fluid.isAwaited(),
   page,
 });
 parts.meters = createPageMeters({ ...all, times });
