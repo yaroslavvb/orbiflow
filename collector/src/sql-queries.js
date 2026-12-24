@@ -21,12 +21,15 @@ import {
   sanitizeHash,
 } from './stats-ingest.js';
 import {
+  addPopRule,
   ambiguousAppSql,
   buildEpisodePredicate,
   buildReproUrls,
   episodeIsDeltaBlankSql,
   episodeMetricVersionSql,
   episodeSlowOrStalledSql,
+  joinPopRules,
+  popRuleSql,
   visualPrioritySql,
   longDrawGapSql,
 } from './stats-episodes.js';
@@ -299,6 +302,7 @@ function formatSlotBase(raw) {
     webkitBegunLate: raw.webkitBegunLate ?? null,
     skips,
     pops,
+    popRule: raw.popRule ?? null,
     tierChanges: Number(raw.tierChanges || 0),
     popReadbacks: Number(raw.popReadbacks || 0),
     totalAnomalies: Number(raw.totalAnomalies || 0),
@@ -553,7 +557,8 @@ export async function querySummaryFromDb(db, filters, options = {}) {
             '$.onsetSkips',
             '$.stood.presentation.held',
             '$.stood.presentation.lost',
-            '$.verySlowFrames'
+            '$.verySlowFrames',
+            '$.popRule'
           )
         END AS dj,
         e.causes_json
@@ -570,6 +575,7 @@ export async function querySummaryFromDb(db, filters, options = {}) {
     SELECT
       sig, print, chart, mode, primary_action, device_id, build_id, actions_key, hz_bucket,
       ${djMetricVersion} AS metric_version,
+      ${popRuleSql("json_extract(dj, '$[12]')", 'app')} AS pop_rule,
       COUNT(*) AS episodes,
       SUM(CASE WHEN skips > 0 THEN 1 ELSE 0 END) AS skipped_ep,
       SUM(CASE WHEN pops > 0 THEN 1 ELSE 0 END) AS popped_ep,
@@ -821,7 +827,7 @@ export async function querySummaryFromDb(db, filters, options = {}) {
     episodes: 0, skippedEpisodes: 0, smoothEpisodes: 0, poppedEpisodes: 0,
     tierChangedEpisodes: 0, softEpisodes: 0, blurryEpisodes: 0, ghostedEpisodes: 0,
     severeGhostEpisodes: 0, anomalyEpisodes: 0, slowEpisodes: 0, longDrawGapEpisodes: 0, webkitBegunLate: null,
-    skips: 0, pops: 0, tierChanges: 0, popReadbacks: 0,
+    skips: 0, pops: 0, popRule: null, tierChanges: 0, popReadbacks: 0,
     totalAnomalies: 0, totalBlankFrames: 0, frames: 0,
     fpsSum: 0, fpsCount: 0,
     hzSum: 0, hzCount: 0, drawHzSum: 0, drawHzCount: 0, maxPacerDiv: 0,
@@ -849,6 +855,7 @@ export async function querySummaryFromDb(db, filters, options = {}) {
     if (r.webkit_late != null) dst.webkitBegunLate = (dst.webkitBegunLate ?? 0) + Number(r.webkit_late);
     dst.skips += Number(r.skips || 0);
     dst.pops += Number(r.pops || 0);
+    dst.popRule = joinPopRules(dst.popRule, r.pop_rule);
     dst.tierChanges += Number(r.tier_changes || 0);
     dst.popReadbacks += Number(r.pop_readbacks || 0);
     dst.totalAnomalies += Number(r.total_anomalies || 0);
@@ -903,6 +910,7 @@ export async function querySummaryFromDb(db, filters, options = {}) {
   let legacyBlankFramesMax = 0;
   let ambiguousAppEpisodes = 0;
   const metricVersionMap = new Map();
+  const popRules = {};
   let hz60Episodes = 0;
   let hz120Episodes = 0;
   let hzOtherEpisodes = 0;
@@ -972,6 +980,7 @@ export async function querySummaryFromDb(db, filters, options = {}) {
     ambiguousAppEpisodes += Number(r.ambig_app_ep || 0);
     const mvKey = String(Number(r.metric_version || 1));
     metricVersionMap.set(mvKey, (metricVersionMap.get(mvKey) || 0) + eps);
+    addPopRule(popRules, r.pop_rule, { episodes: eps, frames: Number(r.frames || 0), pops: Number(r.pops || 0), firstTs: rMinTs, lastTs: rMaxTs });
     hz60Episodes += Number(r.hz_60_ep || 0);
     hz120Episodes += Number(r.hz_120_ep || 0);
     hzOtherEpisodes += Number(r.hz_other_ep || 0);
@@ -1018,7 +1027,7 @@ export async function querySummaryFromDb(db, filters, options = {}) {
     if (!bld) {
       bld = {
         buildId, episodes: 0, skippedEpisodes: 0, smoothEpisodes: 0, poppedEpisodes: 0,
-        anomalyEpisodes: 0, skips: 0, pops: 0, frames: 0, totalAnomalies: 0,
+        anomalyEpisodes: 0, skips: 0, pops: 0, popRule: null, frames: 0, totalAnomalies: 0,
         maxDelayMs: 0, maxHandoverMs: 0, maxWorkMs: 0, gpuMsP95Max: null, fboPassesMax: 0,
         devSet: new Set(), skipBreakdown: emptySkipBreakdown(), firstTs: Infinity, lastTs: 0,
       };
@@ -1032,6 +1041,7 @@ export async function querySummaryFromDb(db, filters, options = {}) {
     bld.anomalyEpisodes += Number(r.anom_ep || 0);
     bld.skips += Number(r.skips || 0);
     bld.pops += Number(r.pops || 0);
+    bld.popRule = joinPopRules(bld.popRule, r.pop_rule);
     bld.frames += Number(r.frames || 0);
     bld.totalAnomalies += Number(r.total_anomalies || 0);
     if (Number(r.max_delay || 0) > bld.maxDelayMs) bld.maxDelayMs = Number(r.max_delay || 0);
@@ -1623,6 +1633,7 @@ export async function querySummaryFromDb(db, filters, options = {}) {
       anomalyEpisodes: obj.anomalyEpisodes,
       skips: obj.skips,
       pops: obj.pops,
+      popRule: obj.popRule,
       frames: obj.frames,
       totalAnomalies: obj.totalAnomalies,
       skipRatePer1kFrames: obj.frames > 0 ? round2((obj.skips * 1000) / obj.frames) : 0,
@@ -1641,7 +1652,7 @@ export async function querySummaryFromDb(db, filters, options = {}) {
   const emptyDeviceSlot = {
     episodes: 0, skippedEpisodes: 0, smoothEpisodes: 0, poppedEpisodes: 0,
     tierChangedEpisodes: 0, softEpisodes: 0, blurryEpisodes: 0, ghostedEpisodes: 0,
-    severeGhostEpisodes: 0, anomalyEpisodes: 0, slowEpisodes: 0, longDrawGapEpisodes: 0, webkitBegunLate: null, skips: 0, pops: 0, tierChanges: 0,
+    severeGhostEpisodes: 0, anomalyEpisodes: 0, slowEpisodes: 0, longDrawGapEpisodes: 0, webkitBegunLate: null, skips: 0, pops: 0, popRule: null, tierChanges: 0,
     popReadbacks: 0, totalAnomalies: 0, totalBlankFrames: 0, frames: 0,
     skipRatePer1kFrames: 0, popRatePer1kFrames: 0, avgFps: 0, avgHz: 0, avgDrawHz: 0, maxPacerDiv: 0,
     maxHandoverMs: 0, maxWorkMs: 0, maxIntervalMs: 0, maxShownLateMs: 0, maxDelayMs: 0,
@@ -1763,6 +1774,8 @@ export async function querySummaryFromDb(db, filters, options = {}) {
       ambiguousBlankAnomalyEpisodes,
       totalSkips,
       totalPops,
+      popRule: kpiAcc.popRule,
+      popRules,
       totalTierChanges: kpiAcc.tierChanges,
       totalPopReadbacks: kpiAcc.popReadbacks,
       totalAnomalies: kpiAcc.totalAnomalies,
@@ -1977,7 +1990,10 @@ export async function querySwipesFromDb(db, filters, options = {}) {
         : 'FROM swipes s INNER JOIN episodes e ON e.id = s.episode_id')
     : `FROM (SELECT * FROM swipes ${whereSql}) s INNER JOIN episodes e ON e.id = s.episode_id`;
   const mainWhereSql = useJoined ? whereSql : '';
-  const mainSql = `SELECT s.*, e.app AS ep_app, e.host AS ep_host, e.build_id AS ep_build_id, e.ts AS ep_ts ${fromJoinSql} ${mainWhereSql} ORDER BY s.ts DESC, s.id DESC LIMIT ?`;
+  // A swipe's pops are of its episode's rule. Only a swipe that has any reads the episode's diagnostics for it.
+  const swipeCols = `s.*, e.app AS ep_app, e.host AS ep_host, e.build_id AS ep_build_id, e.ts AS ep_ts,
+    CASE WHEN s.pops > 0 THEN ${popRuleSql("CASE WHEN json_valid(e.diagnostics_json) THEN json_extract(e.diagnostics_json, '$.popRule') END", 'e.app')} END AS ep_pop_rule`;
+  const mainSql = `SELECT ${swipeCols} ${fromJoinSql} ${mainWhereSql} ORDER BY s.ts DESC, s.id DESC LIMIT ?`;
 
   // Orphan swipes (no matching parent episode row) within the same time/swipe scope.
   const orphanClauses = [];
@@ -2055,7 +2071,7 @@ export async function querySwipesFromDb(db, filters, options = {}) {
         .bind(...whereParams)
         .first(),
       needSeparatePage
-        ? db.prepare(`SELECT s.*, e.app AS ep_app, e.host AS ep_host, e.build_id AS ep_build_id, e.ts AS ep_ts ${fromJoinSql} ${mainWhereSql} ORDER BY ${joinedSortSql} LIMIT ? OFFSET ?`)
+        ? db.prepare(`SELECT ${swipeCols} ${fromJoinSql} ${mainWhereSql} ORDER BY ${joinedSortSql} LIMIT ? OFFSET ?`)
             .bind(...whereParams, pageLimit, pageOffset)
             .all()
         : Promise.resolve(null),
@@ -2081,6 +2097,7 @@ export async function querySwipesFromDb(db, filters, options = {}) {
   let ghostedSwipes = 0;
   let totalSkips = 0;
   let totalPops = 0;
+  let popRule = null;
   let ambiguousAppSwipes = 0;
 
   const dtBuf = new Float64Array(n); let dtLen = 0;
@@ -2134,6 +2151,7 @@ export async function querySwipesFromDb(db, filters, options = {}) {
     if (ghostMax >= 0.40) ghostedSwipes++;
     totalSkips += skips;
     totalPops += pops;
+    popRule = joinPopRules(popRule, r.ep_pop_rule);
 
     if (dtMs > 0) dtBuf[dtLen++] = dtMs;
     if (dist > 0) distBuf[distLen++] = dist;
@@ -2175,7 +2193,7 @@ export async function querySwipesFromDb(db, filters, options = {}) {
       // rows are ordered ts DESC, id DESC so first row seen is the newest sampleSwipe
       c = {
         sig, kind, print, chart, mode: r.mode || '',
-        swipes: 0, flicks: 0, surrogateSwipes: 0, skips: 0, pops: 0,
+        swipes: 0, flicks: 0, surrogateSwipes: 0, skips: 0, pops: 0, popRule: null,
         ghostMax: 0, handedMaxMs: 0,
         vertCnt: 0, horizCnt: 0, diagCnt: 0,
         dts: [], dists: [], vMeans: [],
@@ -2188,6 +2206,7 @@ export async function querySwipesFromDb(db, filters, options = {}) {
     if (isSurr) c.surrogateSwipes++;
     c.skips += skips;
     c.pops += pops;
+    c.popRule = joinPopRules(c.popRule, r.ep_pop_rule);
     if (ghostMax > c.ghostMax) c.ghostMax = ghostMax;
     if (handedMaxMs > c.handedMaxMs) c.handedMaxMs = handedMaxMs;
     if (dir === 'vert') c.vertCnt++;
@@ -2271,6 +2290,7 @@ export async function querySwipesFromDb(db, filters, options = {}) {
       surrogateSwipes: c.surrogateSwipes,
       skips: c.skips,
       pops: c.pops,
+      popRule: c.popRule,
       vMeanP50: medianFromArray(c.vMeans, 3),
       distP50: medianFromArray(c.dists, 3),
       dtP50: medianFromArray(c.dts, 0),
@@ -2345,6 +2365,7 @@ export async function querySwipesFromDb(db, filters, options = {}) {
     ghostedSwipes,
     totalSkips,
     totalPops,
+    popRule,
     quantiles,
     byDir,
     byPtr,
@@ -2402,6 +2423,7 @@ export async function querySwipesFromDb(db, filters, options = {}) {
         flicks: c.flicks,
         skips: c.skips,
         pops: c.pops,
+        popRule: c.popRule,
         skipRate: c.swipes > 0 ? round3(c.skips / c.swipes) : 0,
         dominantDir: c.dominantDir,
         ghostMax: round3(c.ghostMax),

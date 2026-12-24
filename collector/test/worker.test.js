@@ -3580,6 +3580,121 @@ test('the pictures that no count of skips holds, and the time that a picture has
   assert.deepEqual(kept, [uncounted, {}, uncounted, { onsetPictures: 0, coveredPictures: 1000000 }]);
 });
 
+// Since Thu 24 Dec 2026 the page's meter counts a pop by another rule, many times fewer for the same picture. The collector dropped the
+// field that says so, and an old count stood beside a new one as if they were one unit.
+const popsOf = (now, i, extra) => ({
+  ts: now - 60000 + i * 1000, sessionId: 'ses_pops', deviceId: 'dev_pops', host: 'github-pages', app: 'orbiflow',
+  sig: '3333', kind: 'H', print: 'jets', chart: 'disc', primaryAction: 'drag', frames: 1000, skips: 0, pops: 0, ...extra,
+});
+const postEpisodes = async (worker, env, episodes) => (await (await callApi(worker, env, '/api/ingest', {
+  method: 'POST', body: JSON.stringify({ episodes }),
+})).json()).ids;
+
+test('the rule by which pops were counted stays with the episode, in every answer that tells its pops', async () => {
+  const { worker, env, now } = makeTestEnv();
+  const popEvents = [{ kind: 'luma-pop', score: 2, tRelMs: 40 }];
+  const sent = [{ popRule: 2 }, {}, { popRule: 3 }, { diagnostics: { popRule: 2 } }, { popRule: 'many' }, { popRule: 0 }, { popRule: 1e6 }];
+  const told = [2, undefined, 3, 2, undefined, 1, 99];
+  const ids = await postEpisodes(worker, env, sent.map((x, i) => popsOf(now, i, { pops: 1, popEvents, buildId: 'abc000' + i, ...x })));
+  const read = async (path) => (await callApi(worker, env, path)).json();
+  const rules = (rows, get) => ids.map((id) => get(rows.find((e) => e.id === id)));
+  const single = [];
+  for (const id of ids) single.push(await read('/api/episodes/' + id));
+  assert.deepEqual(single.map((e) => e.popRule), told, 'the single episode');
+  assert.deepEqual(single.map((e) => e.diagnostics.popRule), told, 'its diagnostics, which the tracker reads');
+  assert.deepEqual(rules((await read('/api/episodes?compact=1')).episodes, (e) => e.popRule), told, 'the compact list');
+  assert.deepEqual(rules((await read('/api/episodes')).episodes, (e) => e.popRule), told, 'the full list');
+  assert.deepEqual(rules((await read('/api/export')).episodes, (e) => e.popRule), told, 'the export');
+  const agent = await read('/agent.json');
+  for (const list of ['worstPoppedEpisodes', 'recentPoppedEpisodes', 'recentIssueEpisodes']) {
+    assert.deepEqual(rules(agent[list], (e) => e.metrics.popRule), told, list);
+  }
+  const [head, ...rows] = (await (await callApi(worker, env, '/api/export?format=csv')).text()).trim().split('\n').map((l) => l.split(','));
+  const at = head.indexOf('popRule');
+  assert.deepEqual(ids.map((id) => rows.find((r) => r[0] === String(id))[at]), ['2', '1', '3', '2', '1', '1', '99'], 'the table spells the first rule out');
+  const md = async (id) => (await callApi(worker, env, `/api/episodes/${id}?format=md`)).text();
+  assert.match(await md(ids[0]), /Visual Pops:\*\* \*\*1\*\* \(rule 2, /);
+  assert.match(await md(ids[1]), /Visual Pops:\*\* \*\*1\*\* \(rule 1, /);
+});
+
+test("the page's own meter, its logger, the collector and the daily tracker call the rule of the pops by one name", async () => {
+  const { worker, env, now } = makeTestEnv();
+  const fidelity = createFidelityTracker({ nowFn: () => 5000 }), sync = { frames: 0, skips: 0, clockHz: 60, events: [] }, sent = [];
+  const logger = createSkipLogger({
+    hostname: 'yaroslavvb.github.io', defaultEndpoint: 'https://fn-telemetry.test/api/ingest',
+    now: () => now - 1000, attachLifecycle: false, flushDelayMs: 0, batchDelayMs: 0,
+    getView: () => ({ sig: '442', kind: 'E', chart: 'plane', print: 'weave' }), getSync: () => sync,
+    getFidelity: () => fidelity.get({ episode: true }), send: (_, body) => sent.push(body),
+  });
+  try {
+    logger.recordAction('wheel');
+    sync.frames = 72;
+    fidelity.injectPop({ kind: 'luma-pop' });
+    logger.flush('manual');
+  } finally { logger.close(); }
+  await callApi(worker, env, '/api/ingest', { method: 'POST', body: sent[0] });
+  const read = async (path) => (await (await callApi(worker, env, path)).json()).episodes[0];
+  for (const path of ['/api/episodes?compact=1', '/api/export']) {
+    const ep = slim(await read(path), { app: { split: 'one' } });
+    assert.deepEqual([ep.pops, ep.popRule], [1, fidelity.get().popRule], path);
+  }
+  assert.equal(fidelity.get().popRule, 2);
+});
+
+test('a selection that holds both counts of pops says so, and gives each rule its own numbers', async () => {
+  const { sqlite, worker, env, now } = makeTestEnv();
+  const swipes = [{ op: 'drag', target: 'pattern', t: 5, dt: 90, x0: 0.1, y0: 0.25, x1: 0.6, y1: 0.7, dist: 0.7, pops: 1 }];
+  await postEpisodes(worker, env, [
+    popsOf(now, 0, { buildId: '0ld0ld0', pops: 40, swipes }), popsOf(now, 1, { buildId: '0ld0ld0', print: 'weave' }),
+    popsOf(now, 2, { buildId: 'ne3ne3e', popRule: 2, pops: 3, frames: 3000, swipes }), popsOf(now, 3, { buildId: 'ne3ne3e', popRule: 2, print: 'kagome' }),
+    popsOf(now, 4, { app: 'orbiflow-mini', buildId: 'a1a1a1a', print: 'drops' }),   // (it counts no pops, and has no rule)
+  ]);
+  const read = async (path) => (await callApi(worker, env, path)).json();
+  const sum = await read('/api/summary');
+  assert.deepEqual([sum.kpis.popRule, sum.kpis.totalPops], ['mixed', 43]);
+  assert.deepEqual(sum.kpis.popRules, {
+    1: { episodes: 2, frames: 2000, pops: 40, popRatePer1kFrames: 20, firstTs: now - 60000, lastTs: now - 59000 },
+    2: { episodes: 2, frames: 4000, pops: 3, popRatePer1kFrames: 0.75, firstTs: now - 58000, lastTs: now - 57000 },
+  });
+  const rules = (rows, name) => Object.fromEntries(rows.map((r) => [r[name], r.popRule]));
+  assert.deepEqual(rules(sum.byBuildId, 'buildId'), { '0ld0ld0': 1, ne3ne3e: 2, a1a1a1a: null }, 'a build has one rule');
+  assert.deepEqual(rules(sum.byPrint, 'print'), { jets: 'mixed', weave: 1, kagome: 2, drops: null });
+  assert.deepEqual([sum.byHz[0].popRule, sum.byAction[0].popRule, sum.devices[0].popRule], ['mixed', 'mixed', 'mixed']);
+  assert.deepEqual(rules(sum.byCombo, 'print'), { jets: 'mixed', weave: 1, kagome: 2, drops: null });
+  assert.equal(sum.byCombo[0].print, 'jets', 'the rank of the views goes on');
+  // The twin in JavaScript, which the exports use.
+  const js = buildSummary({ window: '7d', windowStartTs: now - 7 * 86400000, windowEndTs: now,
+    episodeRows: sqlite.prepare('SELECT * FROM episodes ORDER BY ts, id').all(), deviceRows: sqlite.prepare('SELECT * FROM devices').all() });
+  assert.deepEqual(sum.kpis, js.kpis);
+  for (const k of ['byBuildId', 'byPrint', 'byHz', 'byAction', 'byCombo', 'devices']) assert.deepEqual(sum[k], js[k], k);
+
+  const corpus = await read('/api/swipes?includeCorpus=1');
+  assert.deepEqual([corpus.totalPops, corpus.popRule, corpus.byCombo[0].popRule, corpus.corpus.combos[0].popRule], [2, 'mixed', 'mixed', 'mixed']);
+  assert.deepEqual(corpus.swipes.map((s) => s.popRule), [2, 1]);
+
+  const agent = await read('/agent.json');
+  assert.deepEqual([agent.kpis.popRule, agent.kpis.popRules[2].pops, agent.hotspots[0].popRule], ['mixed', 3, 'mixed']);
+  assert.match(agent.service.metricDefinitions.popRule, /never compare/i);
+  const md = await (await callApi(worker, env, '/agent.md')).text();
+  assert.match(md, /\*\*3 pops\*\* by rule 2 in 4000 frames and \*\*40 pops\*\* by rule 1 in 2000 frames/);
+  assert.doesNotMatch(md, /43 pops/);
+  assert.match(md, /Two counts of pops\./);
+  assert.match(md, /\| 43 \(both rules\) \|/);
+  assert.match(md, /\| `0ld0ld0` \| 2 \| 0 \| 0 \| 40 \| 20 \| rule 1 \|/);
+  assert.match(md, /\| `ne3ne3e` \| 2 \| 0 \| 0 \| 3 \| 0\.75 \| rule 2 \|/);
+  assert.match(md, /\| `a1a1a1a` \| 1 \| 0 \| 0 \| 0 \| 0 \| not counted \|/);
+  assert.match(await (await callApi(worker, env, '/api/export?format=md')).text(), /\*\*3 pops\*\* by rule 2 in 4000 frames and \*\*40 pops\*\* by rule 1/);
+
+  // One build, or a later window, has one count, and says which. A rule that nobody has heard of yet is one more.
+  const one = await read('/api/summary?buildId=ne3ne3e');
+  assert.deepEqual([one.kpis.popRule, Object.keys(one.kpis.popRules)], [2, ['2']]);
+  assert.match(await (await callApi(worker, env, '/agent.md?buildId=ne3ne3e')).text(), /\*\*3 pops\*\* by rule 2 \(/);
+  assert.doesNotMatch(await (await callApi(worker, env, '/agent.md?buildId=ne3ne3e')).text(), /Two counts of pops/);
+  assert.deepEqual([(await read('/api/summary?buildId=none')).kpis.popRule], [null]);
+  await postEpisodes(worker, env, [popsOf(now, 5, { buildId: 'n3xtn3x', popRule: 3, pops: 1 })]);
+  assert.deepEqual((await read('/api/summary?window=30d')).kpis.popRules[3], { episodes: 1, frames: 1000, pops: 1, popRatePer1kFrames: 1, firstTs: now - 55000, lastTs: now - 55000 });
+});
+
 test('Orbiflow is a page of its own: app orbiflow, and links and replay commands to its own addresses', async () => {
   // His words, Fri 11 Dec 2026, of the collector: "the telemetry links to the old [Fenchel] Nielsen page that should
   // be linking to the OrbiFlow page"; and then: "Yes, the report Orbiflow has a page of its own, so the collector
@@ -6599,7 +6714,7 @@ test('a pop without a skip remains in both briefs among newer anomalies, with it
     const md = await (await callApi(worker, env, path)).text();
     assert.match(md, /## Recent Pop Episodes/);
     assert.ok(md.includes('**#' + ids[0] + '**'));
-    assert.match(md, /0 skips\/80f, 1 pop, 0 anomaly records, drawing=boy/);
+    assert.match(md, /0 skips\/80f, 1 pop \(rule 1\), 0 anomaly records, drawing=boy/);
     assert.match(md, /dInk=-0\.055/);
     assert.match(md, /topBlackFrac=0\.85/);
     assert.doesNotMatch(md, /near-miss-only|bad\?</);
