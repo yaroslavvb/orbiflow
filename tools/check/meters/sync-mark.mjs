@@ -193,6 +193,17 @@ section('sync mark', async () => {
   await B.waitForTimeout(2200);
   const b1 = await B.evaluate(() => ({ ...window.orbiflow.sync.get(), el: !!document.querySelector('.sync-probe'), title: (document.getElementById('fps-meter').dispatchEvent(new Event('pointerenter')), document.getElementById('fps-meter').title) }));
   ok(b1.ahead === true && b1.probe === true && b1.by === 'handover' && (chromium ? b1.el && b1.browser && b1.browser.frames >= 0.8 * b1.frames && b1.browser.latencyMs > 0 && /sync=probe.*not counted/.test(b1.title) : !b1.el && b1.browser === null), chromium ? 'sync=probe in the address also asks the browser when each frame was shown, and keeps that beside the count' : 'sync=probe does nothing where the browser gives no such times', `(${b1.browser ? `${b1.browser.frames} of ${b1.frames} frames given a time, ${Math.round(b1.browser.latencyMs)} ms after their drawing began, ${b1.browser.reports} called late or lost` : 'no times'}; skips ${b1.skips})`);
+  // What the question costs, by the browser's own trace: until Wed 23 Dec 2026 it painted a tile and listed the page's layers
+  // again for every picture, on his phones alone, where the mark stands. (The line of the meter is written a few times a second
+  // and has a tile painted then: hence a quarter and not none.)
+  if (chromium) {
+    const n0 = b1.frames;
+    await browser.startTracing(B, { categories: ['cc', 'blink', 'devtools.timeline', 'disabled-by-default-devtools.timeline'] });
+    await B.waitForTimeout(1500);
+    const events = JSON.parse((await browser.stopTracing()).toString()).traceEvents, times = (name) => events.filter((e) => e.name === name && e.ph === 'X').length;
+    const drawn = times('FireAnimationFrame'), tiles = times('RasterTask'), lists = times('PaintArtifactCompositor::Update'), n1 = await B.evaluate(() => window.orbiflow.sync.get().frames);
+    ok(drawn >= 15 && n1 > n0 && tiles < drawn / 4 && lists < drawn / 4, 'and asking costs the browser neither a tile nor a new list of layers for a picture', `(${tiles} tiles and ${lists} lists in ${drawn} frames)`);
+  }
   const b2 = await B.evaluate(() => window.orbiflow.sync.set({ probe: false }));
   await B.waitForTimeout(600);
   const b3 = await B.evaluate(() => ({ ...window.orbiflow.sync.get(), el: !!document.querySelector('.sync-probe') }));

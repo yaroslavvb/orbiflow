@@ -1393,11 +1393,13 @@ export function createPresentationProbe(shown, { doc = typeof document !== 'unde
     host = doc.createElement('div');
     host.setAttribute('aria-hidden', 'true');
     host.className = 'sync-probe';
-    host.style.cssText = 'position:fixed;left:0;top:0;width:8px;height:8px;overflow:hidden;contain:strict;pointer-events:none;z-index:2147483000';
+    // (turned away from the screen, so never drawn: the browser still tells when the mark was painted, and paints no tile for it)
+    host.style.cssText = 'position:fixed;left:0;top:0;width:8px;height:8px;overflow:hidden;contain:strict;pointer-events:none;z-index:2147483000;transform:rotateY(180deg);backface-visibility:hidden';
     for (let i = 0; i < 8; i++) {
       const el = doc.createElement('span');
       el.textContent = '.';
-      el.style.cssText = `position:absolute;left:0;top:0;font:6px/6px ui-monospace,Menlo,monospace;color:${color}`;
+      // (one over the other in the flow: a positioned mark is a layer of its own, and with each new one the browser lists the whole page's layers again)
+      el.style.cssText = `display:block;height:6px;margin-bottom:-6px;font:6px/6px ui-monospace,Menlo,monospace;color:${color}`;
       pool.push(el);
     }
     doc.body.appendChild(host);
