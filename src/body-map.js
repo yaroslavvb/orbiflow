@@ -637,8 +637,9 @@ export function standOn(body, model, whole = false) {
   const { tiles: { list }, near, root } = body, { st, geo } = model, M = new Array(list.length), best = new Map();
   // (the hexagon under the middle stays where it is, and every other goes by its word from there)
   const word = (t) => (M[t] ??= list[t].up < 0 ? list[t].M : mul(word(list[t].up), stepOf(geo, list[list[t].up].y, list[list[t].up].par, list[t].via).M));
-  // (the root's hexagon stands where the model's tree of pants has it)
-  const home = mul(mul(inv(st.view), geo.M[st.root]), inv(word(root)));
+  // (the sheet's own root is where the model's tree of pants has that hexagon. The model itself goes on to stand on another one as the pattern is moved, reroot: st.root is
+  // the one under the middle of the picture now, and no longer the one that this tile was laid for)
+  const home = mul(mul(inv(st.view), geo.M[list[root].y]), inv(word(root)));
   function told(t) {
     const { y, par } = list[t], key = 2 * y + par;
     if (!best.has(key)) best.set(key, (near.get(key) || [t]).map(word).map((A) => ({ A, far: apply(A, geo.hex[y].centre)[2] })).reduce((a, b) => (b.far < a.far - 1e-9 ? b : a)).A);

@@ -138,7 +138,7 @@ out vec3 vBall;                      // on a round surface: where on the globe t
 out vec3 vN; out vec3 vWorld; out vec4 vCol; out vec2 vT;
 // The place in the flat picture; and as a vector, for a print that is a rule (skin-shaders.js): once for how it changes from
 // pixel to pixel, and once taken inside the triangle, where a pixel on its edge has its middle outside.
-out vec2 vPic; out vec3 vPlace; centroid out vec3 vInside;
+out vec2 vPic; out vec3 vPlace, vNear; centroid out vec3 vInside;
 
 // Transforms arrive in row-major order. Homogeneous coordinates avoid
 // division by 1-r² near the rim of the Poincaré disc. (uFrame.z: the
@@ -156,7 +156,7 @@ void main() {
   vT = vec2(0., 6.);
   vN = vec3(0.,0.,1.);
   vWorld = vec3(0.);
-  vPlace = vInside = vBall = vec3(0.,0.,1.);
+  vPlace = vNear = vInside = vBall = vec3(0.,0.,1.);
   if (uSheet) {
     vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1)*2.-1.;
     gl_Position = vec4(p,0.,1.);
@@ -166,8 +166,8 @@ void main() {
   }
   // Where the print is read, a picture of it: where the place lies in it; and where the copy of it does that stands nearest the
   // picture's middle (printed-near.js), which comes as a vector, in the frame of the hexagon it lies in.
-  vec3 near = aPlace*uNearest;
-  vCol = vec4(project(aUV, uSource), near.xy/(near.z + 1.));
+  vNear = aPlace*uNearest;
+  vCol = vec4(project(aUV, uSource), 0., 1.);
   if (uFrame.z < 0.) {
     // (the globe is a round body: what is nearer the eye is before what is not, and of copies in one place the earlier before the later)
     vPlace = onBall(aUV); vBall = vPlace*uPlace; vPic = aUV;
@@ -199,7 +199,8 @@ export const PRINTED_FRAGMENT = `
 uniform vec4 uFrame;
 uniform bool uSheet, uCopies, uTurning;
 uniform mat3 uSource;
-uniform float uDiscReach, uLens, uNear;
+uniform float uDiscReach, uLens, uNear, uFineLens;
+uniform highp sampler2D uFine;
 vec2 sampleAt(vec2 p) {
   if (uFrame.z == 0.) return uSheet ? (vec3(p,1.) * uSource).xy : p;
   // (a copy on the globe has where it is read from its own corners, near one another as they are)
@@ -224,7 +225,7 @@ vec2 sampleAt(vec2 p) {
   return vec2(0.5) + vec2(0.47,-0.47)*uLens*p;
 }
 ${SKIN_GLSL}
-in vec2 vPic; in vec3 vPlace; centroid in vec3 vInside; in vec3 vBall;
+in vec2 vPic; in vec3 vPlace, vNear; centroid in vec3 vInside; in vec3 vBall;
 // On a round surface: how much of the Pattern's own light lies on the globe (sphere-gl-shaders.js), whether the page is dark, half the line of its rim, px, and how much of that line there is;
 // the light's colour, and the rim's.
 uniform vec4 uGlobe;
@@ -300,7 +301,11 @@ vec4 printTile() {
   if (uSkin > 0) return skinTile();
   vec3 q = uSheet && uFrame.z < 0. ? ballAt(vPic) : vec3(0.);
   vec4 there = texture(uTorus, sampleAt(uSheet && uFrame.z < 0. ? q.xy/(1. + q.z) : vCol.rg));
-  return uNear > 0. ? mix(there, texture(uTorus, sampleAt(vCol.ba)), uNear) : there;
+  if (uNear <= 0.) return there;
+  // (a triangle's inside is a mix of its corners' vectors here as well: of their places in the picture, a line had teeth far from the picture's middle, one to a triangle)
+  vec2 near = vNear.xy/(vNear.z + sqrt(max(0., vNear.z*vNear.z - dot(vNear.xy, vNear.xy))));
+  // (once it rests, off one of several pictures, each from nearer by: fine-coat.js)
+  return mix(there, uFineLens > 0. ? texture(uFine, vec2(.5) + vec2(.47,-.47)*uFineLens*near) : texture(uTorus, sampleAt(near)), uNear);
 }
 /** The colour of a pixel of an open sheet, that no light of the figure's falls on any more. The globe has its own, and a rim. */
 vec3 openInk(vec3 c) {
@@ -407,7 +412,8 @@ export function createPrintPass(gl, program, unit, edges = null) {
   // pixel; and how much nearer than at home the eye is, for the most that a line may be wide. behind: how a painted figure's sides are seen (uBehind), where not as it stands.
   // theme: the figure's colours, by which its edges have theirs. (frame.lines: only the edges are drawn, over the Pattern itself, which stands behind the stage: torus-print.js, edgesOver)
   // chosen: which ends of a figure that is cut are chosen: their cuffs are lit.
-  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false } = {}) {
+  // sharp: the textures of the pictures that a figure at rest is read off (frame.fine: which part of it is read in which, and how)
+  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null } = {}) {
     const { shape, t, tile } = frame, copy = tile > 0, opens = !!shape.opens;
     const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
     const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
@@ -422,6 +428,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
     if (u.uSide) gl.uniform1i(u.uSide, shape.side || 0);
     if (u.uTurning) gl.uniform1i(u.uTurning, 0);
     gl.uniform1i(u.uTorus, unit);
+    if (u.uFine) { gl.uniform1i(u.uFine, unit); gl.uniform1f(u.uFineLens, 0); }
     gl.uniform4f(u.uRoll, 0, 1-f.face, 0, 0);
     gl.uniform4f(u.uFrame, f.x, f.y, f.kappa, f.face);
     if (f.ball && u.uGlobe) {
@@ -458,7 +465,13 @@ export function createPrintPass(gl, program, unit, edges = null) {
       const ends = t === 1 ? (shape.ends || []).slice(0, ENDS) : [], fading = ends.length > 0 || (opens && shape.fades && t > 1 - WHOLE);
       const all = () => {
         if (worn) drawParts(dress(m, shape, wear.rule), ({ start }) => wear.from(u, start));
-        else if (frame.near) {
+        else if (frame.fine && sharp?.sound(frame.fine.pictures.length)) {
+          const { pictures } = frame.fine;
+          let on = -1;
+          gl.uniform1i(u.uFine, sharp.unit); gl.uniform1f(u.uNear, smooth((t - 0.35)/0.4));
+          drawParts(frame.fine, ({ read, picture: k }) => { if (k !== on) { sharp.bind(on = k); gl.uniform1f(u.uFineLens, pictures[k].lens); } put(u.uNearest, read); });
+          gl.uniform1f(u.uNear, 0); gl.uniform1f(u.uFineLens, 0); gl.uniform1i(u.uFine, unit);
+        } else if (frame.near) {
           gl.uniform1f(u.uNear, smooth((t - 0.35)/0.4));
           drawParts(frame.near, ({ at }) => put(u.uNearest, product(frame.view, at)));
           gl.uniform1f(u.uNear, 0);

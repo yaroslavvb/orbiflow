@@ -6,6 +6,7 @@ import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
 import { ringStep } from './paint-2d.js';
 import { radialDr } from './radial-chart.js';
+import { DISC_ID, RADIAL_ID } from './chart-ids.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
 
 const DEFAULT_CENTER_PT = [0, 0, 1];
@@ -200,6 +201,8 @@ function runRibbonPassList(ctx, frame, batches, look, minAdd, mulAdd, r, g, b, a
   }
 }
 
+/** How many px the plane's unit has in the middle of a round picture; 0 of any other. */
+export const middleScale = ({ chartId, Rpx, rk, ra }) => (chartId === DISC_ID ? Rpx / 2 : chartId === RADIAL_ID ? Rpx * radialDr(rk, ra, 0) : 0);
 /** The light about the bands of a chosen end is so wide at the least, px. */
 const LIT_LEAST = 0.8;
 /**
@@ -208,7 +211,7 @@ const LIT_LEAST = 0.8;
  * teeth, wherever one of them met the next: Pebbles on oo with two ends chosen for Cut.)
  */
 function runLitPassList(ctx, frame, batches, look, px, mulAdd, [r, g, b, a]) {
-  const { G, isDisc, isRadial, chartRpx, ribbon } = frame, middle = isDisc ? chartRpx / 2 : isRadial ? chartRpx * radialDr(G.rk, G.ra, 0) : 0;
+  const { ribbon } = frame, middle = frame.pxUnit > 0 ? 1 / frame.pxUnit : frame.isEuclid ? 0 : middleScale(frame.G);
   for (const q of batches) if (q.look === look) drawRibbonBatchPass(ctx, frame, q, middle ? LIT_LEAST : px, middle ? Math.max(mulAdd, (px * (frame.pen || 1)) / (2 * (q.poly.rib || ribbon) * middle)) : mulAdd, r, g, b, a, 0);
 }
 

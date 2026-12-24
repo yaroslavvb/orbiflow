@@ -9,6 +9,10 @@
 //   S.view                    where the eye is, in the numbers the page's address holds: { az, el, zoom, roll } (read whole, or set whole)
 //   S.frame(centre, radius, immediate)   what must stay in view (eased)
 //   S.render()                draw now;  S.resetView();  S.ok (false without WebGL2)
+//   S.setFine(k, canvas)      one of the sharp pictures that a figure at rest is read off (fine-coat.js); null gives back the k-th and all after it
+//   S.figurePx()              how many pixels of the canvas the figure's own radius has, as the eye stands
+//   S.whenLarger(px, fn)      fn is called once, when the figure is drawn with more of them than that
+//   S.side()                  the shorter side of the stage, CSS px
 //   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now, or, while a sheet covers it, as that goes (null for the unpainted surface)
 //   S.setSkin(rule, world)    the print as a rule (skin-print.js) in the tile's place (null: none); world: from the torus's own
 //                             two coordinates to the model's home frame (a printed shape brings its own, shape.home)
@@ -50,7 +54,7 @@ import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js
 import { GLSL_HEAD, createGlBuffer, sizeCanvas } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { openCanvasBounds } from './open-space.js';
-import { TORUS_UNIT, fluidTile, createTorusTile } from './gl3-torus-tile.js';
+import { TORUS_UNIT, fluidTile, createFineTiles, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
 import { createSkinWear } from './skin-shaders.js';
 import { skinStart } from './skin-print.js';
@@ -209,7 +213,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.getGpuMetrics = () => null;
   S.resetGpuMonitor = () => {};
   S.setTheme = (t) => { Object.assign(S.theme, t); };
-  S.setTorusTile = S.setSkin = () => {};
+  S.setTorusTile = S.setSkin = S.setFine = () => {};
+  S.figurePx = S.side = () => 0; S.whenLarger = () => {};
   S.card = () => '';
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
@@ -385,6 +390,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     //  canvas keeps its picture, and is taken as the veil lifts, below. The fluid's own does not, and is taken at once)
     if (veiled && uploadTorus && source && !fluidInk) tileLate = source; else takeTile(source);
   };
+  let sharp = null;
+  S.setFine = (k, picture) => { if (picture) { if (ensureGl()) (sharp ??= createFineTiles(gl, slant)).put(k, picture); } else sharp?.drop(k); };
+  S.figurePx = () => { ensureSize(); return (canvas.height / 2) * zoom * Math.cos(FOV / 2) / 1.02 / Math.max(1, 1 / Math.min(1, openW > 2 && rectH > 2 ? openW / rectH : canvas.width / Math.max(1, canvas.height))); };
+  S.side = () => { ensureSize(); return Math.min(rectW, rectH); };
+  let larger = null;
+  S.whenLarger = (px, fn) => { larger = { px, fn }; };
   function takeTile(source) {
     tileLate = null;
     if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
@@ -401,7 +412,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     request();
   };
   /** What the program that wears the print is told of it: the pixels of the picture being drawn to a CSS pixel, and the most that a line may be wide, which grows as the figure is brought near and does not shrink with it, as in the Pattern. */
-  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key) });
+  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key), sharp });
   // The figure's sheets that are no balls, coarse (gl3-mesh.js, shadeOf). One hides a point when it is nearer to the eye by
   // more than a corner's bead stands out of its own sheet.
   let shade = null;
@@ -1198,6 +1209,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     gpuFence.push();
     gpuFrameSeq += 1;
     smeared = !!start;
+    if (larger && S.figurePx() > larger.px) { const { fn } = larger; larger = null; fn(); }
     if (smeared && pace) before = { K, small, large: small && blur.large };
     keepFrame(at, shut);
     const tLabel0 = performance.now();

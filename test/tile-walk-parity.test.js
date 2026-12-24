@@ -15,7 +15,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CARDS } from '../src/cards-data.js';
-import { makeModel, parseSignature, shift, fence, settle } from '../src/model.js';
+import { makeModel, parseSignature, shift, fence, settle, refreshView } from '../src/model.js';
 import { TileSet } from '../src/tile-set.js';
 import { tilesNear, tilesWithin, tilesAroundPoint } from '../src/tile-walk.js';
 import { fullRebuild, makeAhead, createIncrementalTiler, AHEAD_MARGIN } from '../src/tiler.js';
@@ -154,5 +154,25 @@ test('the tiler, moved along a slide and back, holds the tiles tilesNear takes w
       }
     }
     assert.ok(incremental > 0, `${sig}: every step walked the tiles afresh`);
+  }
+});
+
+test('a view that is left by a jump and come back to has its own tiles, and not those of the place the page had jumped to', () => {
+  // (a printed figure is read off pictures that are each drawn from a place of their own, one after another, and the page's own view is back in between: torus-print.js, through)
+  const named = (tiles) => tiles.map((t) => `${t.y}|${t.par}|${[2, 5, 8].map((k) => t.Mc[k].toFixed(5)).join()}`.replaceAll('-0.00000', '0.00000')).sort();
+  for (const sig of ['oo', 'ooo', '3333', '237', '*642']) {
+    const m = makeModel(parseSignature(sig)), V = m.st.view.slice(), kept = createIncrementalTiler(), R = 3;
+    const near = mul(tx(0.7), V), far = mul(rot(1), mul(tx(2.4), V)), back = mul(tx(-0.5), V);
+    const seen = (view) => {
+      m.st.view = view.slice(); refreshView(m);
+      const { tiles } = kept.update(m.geo, R), epoch = m.geo.camEpoch;
+      // (asked twice where nothing has moved it hands out the same, and tells nobody that the view was set anew)
+      assert.deepEqual(named(kept.update(m.geo, R).tiles), named(tiles), sig);
+      assert.equal(m.geo.camEpoch, epoch, sig);
+      const alone = makeModel(parseSignature(sig));
+      alone.st.root = m.st.root; alone.st.view = view.slice(); refreshView(alone);
+      assert.deepEqual(named(tiles), named(createIncrementalTiler().update(alone.geo, R).tiles), sig);
+    };
+    for (const view of [V, near, far, near, V, near, back, far, back, V]) seen(view);
   }
 });

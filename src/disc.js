@@ -625,6 +625,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.settleNames = () => { tags.force = true; };
   /** Is a name still coming up or going? Is a pick still owed (the pattern has moved and not yet rested)? */
   D.fading = () => tags.list.some((t) => t.a !== t.goal);
+  let apart = false;
+  /** `draw`, for a picture that is no frame of the page's (torus-print.js, paintFine): the names, and what a frame goes by of the last one, are as they were when it is done. */
+  D.apart = (draw) => {
+    const { list, ...had } = tags, names = list.map((t) => ({ ...t }));
+    apart = true;
+    try { return draw(); } finally { apart = false; Object.assign(tags, had, { list: names }); }
+  };
   D.namesPending = () => !tags.picked || tags.force || tags.list.some((t) => t.a !== t.goal);
 
   /** What the last picture marked (for the checks): { n: { order: how many shapes }, big: { order: the largest, { x, y, r, ang } in CSS px }, dots }. */
@@ -663,6 +670,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * stood sharp and soft by turns as a zoom began.
    */
   function withZoomStep(motion, shuts, kind, chartKey, model) {
+    if (apart) return motion;
     const at = nowMs();
     let out = motion;
     // Subtract intentional off-center pinch center drift (D.setZoomAbout) so only pane/layout shifts suppress zoom blur.
@@ -1413,7 +1421,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
         gap: o.gap || 0.5, levelGap: o.levelGap || 0,
         chart, uhpAngle, lod, drsTier, sceneR: o.sceneR || 0, magnify: o.kind === 'E' && D.euclidSubtype === 'wallpaper',
-        captureSharp: !!o.captureSharp,
+        captureSharp: !!o.captureSharp, px: o.px || null,
       };
       f.commonGLOpts = commonGLOpts;
       if (plan.folding) {

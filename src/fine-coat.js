@@ -1,0 +1,119 @@
+// fine-coat.js — a printed surface that has come to rest wears its print sharp.
+//
+// While anything moves the figure is read off one picture of the print, drawn anew in every frame (torus-print.js). Once the page has
+// stood still for a moment the print is painted a few times more, each time about another place of the surface and from nearer by
+// (fine-pictures.js says where, and has the numbers), one picture at a time in the page's spare time, and the figure is read off all
+// of them. It turns so too, and opens so (Unfold). As soon as the print is another one it is read off the one picture again, and
+// the others come anew at the next rest.
+//
+//   createFineCoat({ stage, page, busy, subject, paint, tell }) -> {
+//     behind()       the print looks another way now, or runs: what was painted is no good any more. It comes again at the next rest
+//     again()        the same print, but the figure may be another: seen to at the next rest
+//     of(key, open)  what the stage is told of it (torus-print.js, updateRoll), for the closed figure `key` or the one that opens: null while it is read off the one picture
+//     drop()         none are wanted: the card has its room back
+//   }
+//     subject()      the figure as it stands: null where none is to be read so; else { model, key, mesh, made(), open(), side }. key: what the
+//                    places on it go by; made(): the closed mesh in parts (skin-print.js, skinParts); open(): the opened one's, or null as long as that is not made
+//     paint(p, k, back)  paints the k-th picture, seen from p.from and p.lens times nearer, and hands it to the stage. back: and then what the stage showed before
+//     tell()         the stage is to be told anew
+
+import { afterPicture } from './loop.js';
+import { nowMs } from './browser.js';
+import { inv, mul } from './hyp.js';
+import { finePlaces, fineParts } from './fine-pictures.js';
+
+/** How long the page has stood still, ms, before the first of them is painted (the names have come to rest by then, page-lod.js). */
+const REST = 230;
+/** No more of them than this: of the largest pictures, 22 MB to each on the card, and of smaller ones. */
+const MOST = 6, MOST_SMALL = 8, LARGE = 1600;
+/** A figure that is shown so many times larger than the pictures were chosen for has others. */
+const NEARER = 1.6;
+/** So long at a time, ms, the places are looked for. */
+const SPARE = 4;
+
+export function createFineCoat({ stage, page, busy, subject, paint, tell, inSight = () => false }) {
+  // set: { key, root, figure px, places: [{ from, lens }], closed, open: the two meshes in parts, painted: how many of the pictures are }
+  let set = null, steps = null, on = false, timer = 0, since = 0;
+
+  function wait(ms = REST) {
+    if (timer) return;
+    timer = setTimeout(() => { timer = 0; begin(); }, ms);
+    timer.unref?.();
+  }
+  function behind() {
+    since = nowMs();
+    if (set?.closed) set.painted = 0;
+    if (on) { on = false; tell(); }
+    wait();
+  }
+  function again() {
+    if (!timer) { since = nowMs(); wait(); }
+  }
+  function begin() {
+    const left = REST - (nowMs() - since);
+    if (left > 8) { wait(left); return; }
+    if (!subject()) return;
+    if (busy()) { wait(120); return; }
+    afterPicture('fine coat', turn, SPARE);
+  }
+  /** The view of a picture, told for the pair of pants that the model stands on now (tree.js, reroot): any copy of the place does. */
+  function seenNow({ st, geo }, from, root) {
+    return st.root === root ? from : mul(from, inv(mul(inv(st.view), geo.M[root])));
+  }
+  function* laidFor(it) {
+    const made = it.made(), px = stage.figurePx();
+    yield;
+    let r = 0;
+    const { pos } = it.mesh, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < pos.length; i++) { const k = i % 3; if (pos[i] < lo[k]) lo[k] = pos[i]; if (pos[i] > hi[k]) hi[k] = pos[i]; }
+    for (let i = 0; i < pos.length; i += 3) r = Math.max(r, Math.hypot(pos[i] - (lo[0] + hi[0]) / 2, pos[i + 1] - (lo[1] + hi[1]) / 2, pos[i + 2] - (lo[2] + hi[2]) / 2));
+    const places = yield* finePlaces(it.model, made, it.mesh, { scale: px / r, side: it.side, most: it.side >= LARGE ? MOST : MOST_SMALL });
+    const closed = places && (yield* fineParts(it.model, made, places.pictures));
+    return closed && { key: it.key, root: it.model.st.root, side: it.side, px, closed, open: null, opened: null, painted: 0, blur: places.blur, one: places.one };
+  }
+  /** One turn of the page's spare time. true: there is more to do. */
+  function turn(left = SPARE) {
+    const it = subject();
+    if (!it) { steps = null; return false; }
+    if (busy() || nowMs() - since < REST - 8) { wait(120); return false; }
+    // Where they are to stand. (A figure brought much nearer wants more of them.)
+    if (!set || set.key !== it.key || set.side !== it.side || !(stage.figurePx() < NEARER * set.px)) {
+      if (steps?.key !== it.key) steps = { key: it.key, go: laidFor(it) };
+      const end = nowMs() + Math.max(1, Math.min(left, SPARE));
+      do {
+        const { done, value } = steps.go.next();
+        if (!done) continue;
+        steps = null; set = value || { key: it.key, side: it.side, px: Infinity, closed: null };
+        if (set.closed) { stage.setFine(set.closed.pictures.length, null); stage.whenLarger?.(NEARER * set.px, again); }
+        break;
+      } while (nowMs() < end);
+      return true;
+    }
+    if (!set.closed) return false;
+    const { pictures } = set.closed;
+    if (set.painted < pictures.length) {
+      const k = set.painted, last = k === pictures.length - 1;
+      if (!paint({ from: seenNow(it.model, pictures[k].from, set.root), lens: pictures[k].lens }, k, last || inSight())) return false;
+      set.painted++;
+      if (last) { on = true; tell(); }
+      return true;
+    }
+    if (!on) { on = true; tell(); }
+    // And the figure that opens is read off them as well, once it is made.
+    const mesh = it.open();
+    if (mesh && set.opened !== mesh) {
+      set.going ??= fineParts(it.model, mesh, pictures.map(({ from, lens }) => ({ from: seenNow(it.model, from, set.root), lens })), true);
+      const { done, value } = set.going.next();
+      if (done) { set.going = null; set.opened = mesh; set.open = value; }
+      return !done;
+    }
+    return false;
+  }
+  return {
+    behind, again,
+    of: (key, open) => (!on || set?.key !== key ? null : open ? set.open : set.closed),
+    drop() { clearTimeout(timer); timer = 0; steps = set = null; if (on) { on = false; tell(); } stage.setFine?.(0, null); },
+    /** For the checks: how many pictures there are and are painted, and how many of the screen's pixels one of theirs has, with them and with the one alone. */
+    state: () => ({ on, pictures: set?.closed?.pictures.length ?? 0, painted: set?.painted ?? 0, blur: set?.blur ?? null, one: set?.one ?? null }),
+  };
+}

@@ -121,6 +121,10 @@ export function createFrameState() {
     drewPattern2: false,
     drewSurface3: false,
     notifiedSurface3: false,
+    // (the Pattern is drawn outside of a frame, for a picture that the Surface alone wears: page-loop.js, drawApart. 'plain': with no names)
+    apart: '',
+    // (and how wide its painters' px is there: torus-print.js, penOf)
+    px: null,
     consumedInputSeq: 0,
     hasConsumedInputSeq: false,
     fastCollar: false,

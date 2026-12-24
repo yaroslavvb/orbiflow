@@ -15,6 +15,9 @@ export const AHEAD_MARGIN = 0.3;
  * re-anchoring when relView[8] > cosh(3.0) or topology changes, evicting trailing tiles with hysteresis R + 0.15,
  * and seeding BFS only from leading-hemisphere boundary tiles.
  */
+/** Is the page's view the one that geo.cam was last said to be the camera of? */
+const standsAsSaid = (geo) => geo._expectedRoot === geo.st.root && sameMat9(geo._expectedView, geo.st.view);
+
 export function createIncrementalTiler() {
   let activeSet = new TileSet(1024);
   let active = [];
@@ -135,6 +138,13 @@ export function createIncrementalTiler() {
     const start = tileHere(geo) || rootTile(geo);
     walk(geo, start, R, max, needM, activeSet, active, uf);
     if (!geo.cam) geo.cam = I3.slice();
+    // (from here on geo.cam is where the tiles count the camera while the page's view is this one. That it was so for another view, before the page jumped here, is no longer true, and
+    // whoever goes by geo.cam is told so by the epoch. Until Thu 24 Dec 2026 a view that was left by a jump and come back to was taken for one that had not moved, and had the
+    // tiles of the place that the page had jumped to: the pictures that a figure wears are drawn each from a place of its own, torus-print.js)
+    if (!relViewIn && !standsAsSaid(geo)) {
+      geo._expectedView = geo.st.view.slice(); geo._expectedRoot = geo.st.root;
+      geo.camEpoch = (geo.camEpoch || 0) + 1; geo.camPrev = null;
+    }
     anchorNo++;
     anchorCam = geo.cam.slice();
     prevCam = anchorCam.slice();
@@ -342,7 +352,7 @@ export function createIncrementalTiler() {
       if (ahead) ahead.cam = tidy(mul(ahead.cam, invP));
       prevEpoch = ep;
     }
-    if (geo._expectedRoot === geo.st.root && sameMat9(geo._expectedView, geo.st.view)) return geo.cam;
+    if (standsAsSaid(geo)) return geo.cam;
     if (geo.st.root !== prevRoot || !prevRootM) return 'the view was set anew';
     mulInto(stepMat, geo.st.view, invInto(_inv, prevRootM));
     if (!(stepMat[8] <= Math.cosh(1.2) && det(stepMat) > 0)) return 'the view jumped';

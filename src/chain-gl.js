@@ -1303,7 +1303,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       motion = null, cones = null, mark = null, ink = null, mirrorInk = null, funnels = null, orders = null, frames = null, markUnit = null,
       lines = null, segs = null, glides = null, ideal = null, sceneIdeal = null, marksOff = false,
       weave = null, woven = false, gap = 0.5, levelGap = 0, commas = null,
-      chart = 'disc', uhpAngle = 0, zoom = 1, deep = null, magnify = false, lod = 0, drsTier = 0, sceneR = 0,
+      chart = 'disc', uhpAngle = 0, zoom = 1, deep = null, magnify = false, lod = 0, drsTier = 0, sceneR = 0, px = null,
     } = args;
     const isEuclid = kind === 'E';
     const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom, isEuclid ? null : deep);
@@ -1357,7 +1357,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       lines, segs, glides, ideal, sceneIdeal: sceneIdeal || ideal, weave, woven, gap, levelGap, commas,
       scaleE, zoom, magnify, scene: args.scene || null, model: args.model || null, view: args.view || null,
       lod, sceneR, useBlur, travel,
-      drawGround: true, drawCones: true, drawLines: true, useCull: true, wholeBands: false, bandField: null, lineField: null, noLines: false, marksOff: !!marksOff,
+      drawGround: true, drawCones: true, drawLines: true, useCull: true, wholeBands: false, px, bandField: null, lineField: null, noLines: false, marksOff: !!marksOff,
     });
     const sceneRes = renderSceneContent(layerCtx, sceneParams);
     if (asShown) layAsLight(keptSlot);
@@ -1472,7 +1472,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       lod: opts.lod || 0, sceneR: opts.sceneR || 0, useBlur: false, travel: 0,
       drawGround: opts.drawGround !== false, drawCones: !!opts.drawCones,
       drawLines: opts.drawLines !== false, useCull: opts.useCull !== false,
-      wholeBands: !!opts.wholeBands, bandField: field, lineField: lines, noLines: !!opts.noLines, marksOff: !!opts.marksOff, noFunnelFill: !!opts.noFunnelFill,
+      wholeBands: !!opts.wholeBands, px: null, bandField: field, lineField: lines, noLines: !!opts.noLines, marksOff: !!opts.marksOff, noFunnelFill: !!opts.noFunnelFill,
     });
     renderSceneContent(layerCtx, sceneParams);
 

@@ -404,6 +404,14 @@ export function createFluidLoop(deps) {
     fluidGL.redraw();
   }
 
+  /** The picture as it stands, once more, for where the view and the pane stand now: the print takes no step (page-loop.js, drawApart). false: there is none. */
+  function drawAgain() {
+    if (!isFluidPrint() || !engineLive() || !loop.fluidDomain || loop.fluidNeedsRender || loop.seedRemaining > 0) return false;
+    const m = deps.getModel(), disc = deps.getDisc(), r = disc.rect(), dpr = density();
+    if (isWaves()) return !!wavesGL.render(wavesFrame(r.width, r.height, dpr));
+    return fluidGL.render(torusRaster(buildRenderOpts(r.width, r.height, dpr, picToDomMatrix(m, loop.fluidDomain), Number.isFinite(disc.zoom) ? disc.zoom : 1, m, disc, { dyeOnly: false, overlay: false, seeding: false }), deps.getTorusCell?.())) !== false;
+  }
+
   // ---- a print comes and goes
 
   /**
@@ -580,7 +588,7 @@ export function createFluidLoop(deps) {
     getNeedsRender: () => loop.fluidNeedsRender, setNeedsRender: (v) => { loop.fluidNeedsRender = !!v; },
     markDirty() { loop.fluidOverlayDirty = true; loop.fluidNeedsRender = true; },
     invalidateSize: () => fluidGL.invalidateSize(), captureOldPicToDom: domain.captureOldPicToDom, ensureDomain: ensureFluidDomain,
-    feedJets: feed.run, stepAndRender, stepForShot, burst: fluidBurst,
+    feedJets: feed.run, stepAndRender, stepForShot, drawAgain, burst: fluidBurst,
     resetOnLoad, applyOnLoad, applyOnPrintChange, syncUI: ui.sync, onPaintStart: paint.onPaintStart, onPaintMove: paint.onPaintMove, onPaintEnd: paint.onPaintEnd,
     stats: engineStats, state: fluidState,
     getFidelityMetrics: () => glCall('getFidelityMetrics'),

@@ -104,7 +104,7 @@ export function createPageLoop(deps) {
   let slideSettleFrames = 0;
 
   // (the donut, painted: its print has a chart of its own)
-  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, busy, ownChart: activeChart });
+  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, busy, drawApart: (plain) => drawApart(plain), ownChart: activeChart });
   const chartOnDisc = () => torusPrint.chart() || activeChart();
   const turnOnDisc = (uhpAngle) => (torusPrint.chart() ? 0 : uhpAngle);
   /** The pane is told what it is about to draw: the surface's kind, the chart and its turn, and what the view is by. */
@@ -339,11 +339,24 @@ export function createPageLoop(deps) {
   }
 
   /** All that draws the Pattern draws it so: the picture that a painted figure wears is seen from a place of its own, and stands still there whatever the view does (torus-print.js, through). */
-  const asSeen = (draw) => torusPrint.through(draw, standing);
+  const asSeen = (draw) => { fstate.px = torusPrint.px(); return torusPrint.through(draw, standing); };
   function standing(draw) {
     const { motion, didMove, zoomChanged, preScene } = fstate;
     fstate.motion = fstate.preScene = null; fstate.didMove = fstate.zoomChanged = false;
     try { return camAcc.stood(draw); } finally { Object.assign(fstate, { motion, didMove, zoomChanged, preScene }); }
+  }
+
+  /**
+   * The Pattern once more, as the stage is laid for it now, and outside of any frame: a picture that the Surface alone wears (plain: with no
+   * names), or what the stage showed before that. false: there is none to be had.
+   */
+  function drawApart(plain) {
+    if (!page.view.m || fluid.isAwaited?.() || fstate.apart) return false;
+    let drawn = true;
+    const once = () => { if (fluidy() && fluid.hasDomain() && fluid.isActive()) drawn = fluid.drawAgain(); else draw2(null, null); };
+    fstate.apart = plain ? 'plain' : 'again';
+    try { asSeen(plain ? () => disc.apart(once) : once); } finally { fstate.apart = ''; }
+    return drawn;
   }
 
   const paintingTorus = () => page.print.torusMode === 'paint';
