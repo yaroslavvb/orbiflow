@@ -862,8 +862,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       fitCanvas(wPx, hPx);
     }
 
-    // (the ball's shade stands still while the pattern goes by under it: the shutter lays it, where the card has made that program)
-    const shadeLater = !!(useBlur && echart && !alone && chainGL.prepareChartShutter && chainGL.prepareChartShutter());
+    // (the ball's shade stands still while the pattern goes by under it: the shutter lays it, where the card has made that program.
+    // The projective chart's disc has no shade: for a day, until Wed 23 Dec 2026, it got the ball's as a hand began to move it, a sixth
+    // darker at the lower rim, and lost it as the hand let go)
+    const shadeLater = !!(useBlur && echart && echart.id === RIEMANN_ID && !alone && chainGL.prepareChartShutter && chainGL.prepareChartShutter());
 
     const fboDpr = dpr * (targetW / wPx);
     const invPxScaleX = W / targetW;
