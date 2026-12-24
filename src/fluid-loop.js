@@ -22,7 +22,7 @@ import { createWavesGL } from './waves-gl.js';
 import { perf as defaultPerf, readRealNow } from './perf.js';
 import { defineFlag, flag } from './flags.js';
 import { defineKnob, knob, knobDefs, onKnobsChange } from './knobs.js';
-import { request as defaultRequest, later as defaultLater, cancelLater as defaultCancelLater } from './loop.js';
+import { request as defaultRequest, soon as defaultSoon, cancelLater as defaultCancelLater } from './loop.js';
 import { deviceView } from './device-profile.js';
 import { motionTarget, motionAlphaNext, enterBurst } from './plan-fluid-loop.js';
 import { createLoopState } from './fluid-loop-state.js';
@@ -155,7 +155,8 @@ export function createFluidLoop(deps) {
 
   const host = {
     perf, spans, reqFrame, isPrintPaused,
-    scheduleLater: typeof deps.later === 'function' ? deps.later : (typeof window !== 'undefined' ? defaultLater : null),
+    // (at 120 Hz with late pictures there is no time over, and the ink of a surface under a slider would keep the old one's walls: loop.js, soon)
+    scheduleLater: typeof deps.later === 'function' ? deps.later : (typeof window !== 'undefined' ? (key, fn, budgetMs) => defaultSoon(key, fn, 50, budgetMs) : null),
     unscheduleLater: typeof deps.cancelLater === 'function' ? deps.cancelLater : (typeof window !== 'undefined' ? defaultCancelLater : null),
   };
   const ask = { inkMode, isWaves, pencilHere, styledJets, isFluidPrint, isClocksOverlay, usesFluidLayer, overlayEngaged, isJetsOn, turnWanted, engineLive };
