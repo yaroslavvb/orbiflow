@@ -154,10 +154,10 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     const hand = hands.size > 0 || performance.now() - wheelAt < HAND_WHEEL_MS || goesOn();
     return hand && (turned || !(stepped || inFrame || timeline.isPlaying())) ? 'move' : undefined;
   };
-  /** What the stage itself opens of a surface now: { fold, shape, seconds }, its own figure's with `own` (copies: the seconds that they take); null where the sheet of paper is to open. */
+  /** What the stage itself opens of a surface now: { fold, shape, seconds }, its own figure's with `own` (copies: the seconds that they take; more: and those that the pattern then takes over its share, journey.js); null where the sheet of paper is to open. */
   function ofStage(key) {
     const own = host.own?.();
-    if (own) return { ...(own.whole ? OWN_TILE : OWN), own: true, ready: own.ready, copies: own.copies };
+    if (own) return { ...(own.whole ? OWN_TILE : OWN), own: true, ready: own.ready, copies: own.copies, more: own.more };
     const drawing = drawingOf(key);
     return drawing && host.torus?.() ? drawing : null;
   }
@@ -684,7 +684,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   /** The journey from there, and the scrubber's stops. */
   function layScene() {
     if (scene.printed) {
-      const trip = journeyLayout(scene.duration, ofStage(id)?.copies || 3);
+      const { copies = 3, more = 0 } = ofStage(id) || {}, trip = journeyLayout(scene.duration, copies, more);
       trip.exactPattern = true;
       L = { lay: trip, stops: journeyStops(trip, scene.drawing === 'torus' ? [{t: 0.5, label: 'tube'}] : []), lam: 0 };
       points = []; crossNow = null; shownFrame = null;

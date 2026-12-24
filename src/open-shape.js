@@ -249,8 +249,8 @@ function rimsOf(border) {
 
 /** A copy on the globe has corners so near one another, radians: its chords then lie no farther below the globe than a pixel of a large screen. */
 const CHORD = 0.13;
-/** The same tile in triangles that are small enough to lie round: every side longer than that is halved, for the two triangles that have it alike. */
-function curved({ uv, tri }) {
+/** The same tile in triangles that are small enough to lie round: every side longer than that is halved, for the two triangles that have it alike. null where that takes more than `most` points. */
+function curved({ uv, tri }, most) {
   const { lift, flat, unit, dist } = PLANES[-1], at = Array.from({ length: uv.length / 2 }, (_, i) => lift(uv[2 * i], uv[2 * i + 1])), half = new Map();
   const mid = (a, b) => {
     const key = a < b ? a * 65536 + b : b * 65536 + a;
@@ -258,7 +258,8 @@ function curved({ uv, tri }) {
     return half.get(key);
   };
   let now = Array.from({ length: tri.length / 3 }, (_, i) => [tri[3 * i], tri[3 * i + 1], tri[3 * i + 2]]);
-  for (let more = true; more && at.length < 20000;) {
+  for (let more = true; more;) {
+    if (at.length > most) return null;
     more = false;
     now = now.flatMap(([a, b, c]) => {
       const p = mid(a, b), q = mid(b, c), r = mid(c, a), n = (p >= 0) + (q >= 0) + (r >= 0);
@@ -319,7 +320,8 @@ export function* openParts(figure) {
       if (!tile) {
         const at = rim.map((i) => plane.flat(P[i]));
         tile = ring ? { uv: Float32Array.from(at.flat()), tri: Uint16Array.from(earsOf(at)) } : { uv, tri };
-        if (round) tile = curved(tile);
+        // (a tile that goes half round the globe is as light as its own mesh)
+        if (round) tile = curved(tile, n / 2) ?? { uv, tri };
       }
       return tile;
     },

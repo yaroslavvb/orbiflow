@@ -140,18 +140,21 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // a rule nothing has been painted by then. So they are, once for a surface and a print, when all of the page has stood still for a
   // while, and each only if it does then. (Until Wed 23 Dec 2026 it drew for 700 ms, and asked the figure alone whether it stood
   // still: under an Unfold that played, at 44 ms a picture, his phone lost 60 pictures in two seconds)
+  // Where the key was pressed before that they are drawn while the tile rests on its way, and nothing moves then either.
   let warmed = '', toWarm = 0, due = false, timer = 0, lastFrame = 0;
+  const resting = () => journey?.t === 0 && journey.tile === 0, still = () => resting() || !busy();
   const warmIn = () => { timer = setTimeout(warm, REST); timer.unref?.(); };
   function warmLater() {
     lastFrame = nowMs();
     if (warmed !== rule.key) { warmed = rule.key; toWarm = WARM; due = false; }
-    if (due) due = !busy() && --toWarm > 0;
+    if (due) due = still() && --toWarm > 0;
     if (due) onCellChange?.(); else if (toWarm && !timer) warmIn();
   }
   function warm() {
+    clearTimeout(timer);
     timer = 0;
     if (!rule || page.print.torusMode !== 'paint') return;
-    if (nowMs() - lastFrame < REST || busy()) { warmIn(); return; }
+    if (!resting() && (nowMs() - lastFrame < REST || busy())) { warmIn(); return; }
     due = true;
     onCellChange?.();
   }
@@ -159,7 +162,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function painterCame() {
     if (!rule || toWarm > 0) return;
     toWarm = 1;
-    if (!timer) warmIn();
+    if (resting()) warm(); else if (!timer) warmIn();
   }
   /** Has the page's own figure, painted, a picture of its own now? (Not with the scissors on, nor where the companion pane draws the print, which knows the Pattern's own view alone.) */
   const owns = () => !page.layout.decomposing && page.print.torusMode === 'paint' && !paneDraws();
@@ -203,6 +206,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   function unfold(frame) {
     journey = frame;
+    if (toWarm && !due && resting()) warm();
     // (the stage has the edges alone over the Pattern, until the way goes back from its end)
     if (lined && frame?.tile === 1) return;
     if (frame) standShape();
@@ -443,6 +447,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     /** Has the stage lines to show over the Pattern? And they go with it, where it is moved or brought nearer under them. */
     get lined() { return lined; },
     follow() { if (lined && page.print.torusMode === 'tiled') edgesOver(); },
+    /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
+    toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.view[8])) : 0; },
     /** What the page's own figure wears, for Unfold's sheet to wear it too: null where another drawing is in front, or none is painted. `key` changes with anything of it. */
     worn() {
       if (!isPainted(shape?.id) || !page.print.torusMode || page.print.torusMode === 'plane' || !(rule || tile)) return null;
@@ -450,6 +456,6 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       return { shape: s, rule, cell, picture: rule ? null : tile, key: `${s.id}|${unfoldKeyOf(page.view.m)}|${page.view.m.st._cutsVer || 0}|${rule ? rule.key : 'picture ' + drawnAt}` };
     },
     /** The print is worn as a rule: the Pattern need not be drawn for it (but to warm its painter). */
-    get ruled() { return !!rule && page.print.torusMode === 'paint' && (!due || busy()); },
+    get ruled() { return !!rule && page.print.torusMode === 'paint' && !(due && still()); },
   };
 }

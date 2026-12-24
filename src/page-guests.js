@@ -123,8 +123,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     const m = page.view.m, id = printedShape(m), shown = parts.surfaceViews.coated() || (!print.unpainted && opensOnStage(id) && parts.surfaceViews.now() === id);
     const made = page.view.chartKind === 'klein' || !stage.setTorusUnfold || !shown ? null : openOf(m);
     if (made === null) return null;
-    const s = sigOf(m);
-    return { ready: !!made, copies: made?.copies.seconds, whole: (s.mirrors || []).length === 1 && !((s.orders || []).length || s.handles || s.cross || s.funnels) };
+    // (the pattern slides on to where the page has it, once it is all there: no faster than the eye can follow)
+    const s = sigOf(m), copies = made?.copies.seconds, more = made ? Math.min(1.4, parts.loop.torusPrint.toGo() - 0.2 * (copies ?? 3)) : 0;
+    return { ready: !!made, copies, more, whole: (s.mirrors || []).length === 1 && !((s.orders || []).length || s.handles || s.cross || s.funnels) };
   }
   function unfoldUp(at = null, quiet = false) {
     const root = $('unfview'), key = unfoldKey();
