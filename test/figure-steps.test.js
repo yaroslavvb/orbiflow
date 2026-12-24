@@ -77,7 +77,7 @@ function pageOf(sig, fluid = {}) {
   const print = createPagePrint({ page, ask, parts, dom: { stage2: {}, stage3El: {}, workEl, slotMain: {}, slotSmall: {} } });
   const stage = { asked: false, loopState: () => ({ wantTick: stage.asked }), tick() { did.push('the figure before is drawn'); } };
   const surface = createPageDraw3({
-    page, stage, still: false, RGB: [], spans: {}, shown3: () => true, pageFidelity: { getLastGlRendererSeen: () => true }, fstate: {},
+    page, stage, still: false, RGB: [], spans: {}, shown3: () => true, pageFidelity: { getLastGlRendererSeen: () => true },
     ensureLayoutFresh() { say('the figure is posed')(); throw new Error('that far'); },
   });
   const draw = () => { try { surface.renderSurface({ t: 0, pace: null }); } catch (e) { if (e.message !== 'that far') throw e; } };

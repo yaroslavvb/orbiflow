@@ -282,7 +282,8 @@ export function createPageFidelity(deps) {
   /** Everything that is measured of a flow's picture in one frame. */
   function sampleFlow(f) {
     const { t, fluid, exposurePx, gpuMFrame, isWavesNow, fm } = f;
-    if (!isWavesNow) ensureFidelityGlAttached(fluid);
+    // (a flow says how its picture is made once it has one: the programs of the look at it would be made before the flow's own)
+    if (fm) ensureFidelityGlAttached(fluid);
     if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
     if (fm) fidelity.sampleMetrics(fm, exposurePx);
     else if (isWavesNow) waves.sample(fluid, exposurePx);
@@ -307,14 +308,18 @@ export function createPageFidelity(deps) {
     } else if (shown2Now && (activeDraw || fstate.drewNonFluid2)) {
       if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
       f.sampled = patternQuality.sampleNonFluidFidelity(f);
-    } else if (shown3Now && !shown2Now && (activeDraw || fstate.drewSurface3 || fidelity.ppt() === null)) {
+    } else if (shown3Now && !shown2Now && (activeDraw || fstate.drewSurface3 || fstate.notifiedSurface3 || fidelity.ppt() === null)) {
       if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
       surfaceQuality.sample(f);
     } else return;
     schedulePaintLatency(false);
   }
 
-  /** Which panes drew a picture, told to the episode with what the renderer counted; the loop's marks of it are taken down. */
+  /**
+   * Which panes drew a picture, told to the episode with what the renderer counted; the loop's marks of it are taken down. drewSurface3: the
+   * stage drew onto its canvas (page-stage.js), which can be read now and in no turn after it; notifiedSurface3: a picture of the Surface was
+   * told by recordFrame as it was made, the stage's or, under a guest's sheet, the guest's.
+   */
   function noteDrawn(f) {
     const { fstate, gpuMFrame, activeDraw } = f;
     // The offscreen flat tile is an input to a single visible Surface frame.
@@ -324,14 +329,15 @@ export function createPageFidelity(deps) {
     // (the count goes with one pane, the pattern's where both drew)
     const count = drewPattern ? null : gpuMFrame;
     if (drewPattern) log?.noteFrameRendered(gpuMFrame, { pane: 'pattern', ...seq });
-    if (drewSurface && isTold) { if (count) log?.sampleGpuMetrics(count); }
+    if (isTold) { if (count) log?.sampleGpuMetrics(count); }
     else if (drewSurface || (count && f.shown3Now && activeDraw)) log?.noteFrameRendered(count, { pane: 'surface', ...seq });
     f.drewSurface3ThisFrame = drewSurface;
   }
 
   /** A look at the canvas of each pane that drew (a flow's own was looked at as it was sampled). */
   function lookAtPanes(f) {
-    if (f.shown3Now && f.drewSurface3ThisFrame) surfaceQuality.look(f);
+    const step = surfaceGhosts.takeStep();
+    if (f.shown3Now && f.drewSurface3ThisFrame) surfaceQuality.look(f, step);
     if (f.isFluidNow || !f.shown2Now) return;
     if (f.sampled) patternQuality.look(f);
     f.disc.clearGlFrameDrawn?.();

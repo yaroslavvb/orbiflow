@@ -11,16 +11,6 @@ import { DEVICE_ROWS } from '../src/device-profile.js';
 // The spoilings of the plan that change nothing (node tools/plan-mutate.mjs src/plan-fluid-render.js), each by its id,
 // with the reason.
 export const CHANGES_NOTHING = {
-  // bloomFast: the last clause, `mAlphaR > 0.35 && wPx * hPx > 2.0e6`, holds only where mAlphaR is over 0.35, and
-  // there `mAlphaR > 0.20` before it has made the answer true already (the lever's `odd`). A spoiling that keeps its
-  // first term at a bound of 0.34 or more, or changes only the area's term, changes nothing.
-  'bloomFast: > -> >= #3': 'mAlphaR >= 0.35 holds only where mAlphaR > 0.20, which is asked before it and makes the answer true',
-  'bloomFast: 0.35 -> 0.34 #1': 'mAlphaR > 0.34 holds only where mAlphaR > 0.20, which is asked before it and makes the answer true',
-  'bloomFast: 0.35 -> 0.36 #1': 'mAlphaR > 0.36 holds only where mAlphaR > 0.20, which is asked before it and makes the answer true',
-  'bloomFast: > -> < #4': 'the area is asked only where mAlphaR > 0.35, and there mAlphaR > 0.20 has made the answer true already',
-  'bloomFast: > -> >= #4': 'the area is asked only where mAlphaR > 0.35, and there mAlphaR > 0.20 has made the answer true already',
-  'bloomFast: 2.0e6 -> 1.9e6 #1': 'the area is asked only where mAlphaR > 0.35, and there mAlphaR > 0.20 has made the answer true already',
-  'bloomFast: 2.0e6 -> 2.1e6 #1': 'the area is asked only where mAlphaR > 0.35, and there mAlphaR > 0.20 has made the answer true already',
   // flatFlowBudget: `flowXE.k || 0` against `flowXE.k ?? 0`. They part only on a k that is falsy and not null or
   // undefined (0, -0, NaN, '', false), which ?? keeps; Math.abs of each is 0 or NaN, and neither is over 1e-4, as 0 is not.
   'flatFlowBudget: || -> ?? #1': 'the falsy values ?? keeps instead of 0 (0, -0, NaN, \'\', false) are each 0 or NaN under Math.abs, never over 1e-4',
@@ -59,7 +49,11 @@ proveLevers(test, {
   plan,
   // The device budget stays identical. Travel no longer depends on the
   // budget. fluid-soft-end proves the distance from the exposed step.
-  legacy: { ...legacy, hypChildEnterPpt(cell) {
+  legacy: { ...legacy, bloomFast({ ctx, frame }) {
+    // (Wed 23 Dec 2026: the glow is the same in motion and at rest, so a motion is no reason any more. On a tablet the answer
+    //  had no use left: its glow has two mips, fast or not, test/plan-fluid-parts.test.js)
+    return ctx.isPhone && frame.tierR >= 1;
+  }, hypChildEnterPpt(cell) {
     // For a high-wall disc on a full-quality desktop, expect the same
     // thresholds as the ordinary disc. Keep the historical inputs and
     // thresholds for every other combination.

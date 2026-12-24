@@ -51,7 +51,7 @@ section('his notes on Clocks shutter black level (*532, n-1212-194952), × Clock
         const move = measure(light);
         const cl = f.clocks();
         if (btn) btn.click();
-        await S.frames(20);
+        await S.frames(26);      // (a look at a picture that moves is judged with the looks after it, or 400 ms later)
         const fid = f.fidelity.get();
         const maxD = Math.max(Math.abs(move[0] - rest[0]), Math.abs(move[1] - rest[1]), Math.abs(move[2] - rest[2]));
         return { rest, move, maxD, shutter: cl.shutter, pops: fid.pops };

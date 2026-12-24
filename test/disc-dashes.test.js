@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, shift, pan, fence, settle } from '../src/model.js';
+import { makeModel, parseSignature, shift, pan, fence, settle } from '../src/model.js';
 import { scene, setSceneDefer } from '../src/pattern.js';
-import { chartGeom, project, unproject } from '../src/chart.js';
+import { chartGeom, project, unproject, viewRadius } from '../src/chart.js';
+import { enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
 import { apply, inv, mul, mdot, rot, tx, unitPt, fromDisc } from '../src/hyp.js';
 import {
   hypDashBucket, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashBucket, euclidDashSpec, euclidArrowSpec, euclidLineCoord,
-  getHypLineAnchors, hypLinePhase, traceHypDashedLine, hypLineArrowPlacements, euclidLineArrowPlacements, euclidCurveArrowPlacements,
+  getHypLineAnchors, hypLinePhase, traceHypDashedLine, hypLineArrowPlacements, euclidLineArrowPlacements, euclidCurveArrowPlacements, markArrowOpts,
 } from '../src/marks.js';
 import { lineRecords } from './_line-records.js';
 
@@ -199,6 +200,51 @@ test('arc and crosscap dashes stay on every line as prepared tiles take over, in
       }
     }
   } finally { setSceneDefer(null); }
+});
+
+test('a line\'s arrows are looked for where one is large enough to be drawn and not along all of it, and none is lost by that, in every hyperbolic chart', () => {
+  // (the Quotient of oo in the band draws some four hundred lines, and seventy arrows: until 24 Dec 2026 up to 128 places of each line were
+  // projected to find them, 2 ms of every picture of his iPad's)
+  const cosh = Math.cosh;
+  let steps = 0;
+  const counted = (fn) => { steps = 0; Math.cosh = (x) => { steps++; return cosh(x); }; try { return fn(); } finally { Math.cosh = cosh; } };
+  for (const sig of ['oo', 'ooo', '34*∞×']) {
+    const m = makeModel(parseSignature(sig));
+    shift(m, tx(0.4));
+    const sc = scene(m, 5.4), anchors = getHypLineAnchors(sc, m), lines = [...(sc.lines || []), ...(sc.funnels || [])].filter((l) => anchors.get(l));
+    assert.ok(lines.length > 15, `${sig}: ${lines.length} lines with arrows`);
+    for (const chart of ['disc', 'uhp', 'klein', 'band', 'equi', 'log', 'area', 'soft']) for (const zoom of [0.8, 1, 3]) {
+      const G = chartGeom(chart, 1376, 894, 0, zoom), flags = { W: 1376, H: 894, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isUhp: chart === 'uhp', isBand: chart === 'band', isKlein: chart === 'klein' };
+      const opts = markArrowOpts('H', G, 0, 6.2, 1.1), all = { ...opts, leastScale: 0 };
+      let placed = 0, tried = 0, before = 0;
+      for (const l of lines) {
+        const { q, stepL } = anchors.get(l), spec = hypArrowSpec(hypBasePx(G), stepL, 85), { s0 } = hypLinePhase(l.n, q, spec.periodH), at = [G, flags, l.n, l.orient || 1, spec, s0];
+        const list = counted(() => hypLineArrowPlacements(...at, opts));
+        tried += steps;
+        assert.deepEqual(list, counted(() => hypLineArrowPlacements(...at, all)), `${sig}, ${chart}, zoom ${zoom}`);
+        before += steps;
+        placed += list.length;
+      }
+      // (three places for an arrow that is drawn, and up to two beyond the last at either end of a line that has some)
+      if (['disc', 'uhp', 'klein', 'band'].includes(chart)) assert.ok(tried <= 3 * placed + 8 * lines.length, `${sig}, ${chart}, zoom ${zoom}: ${tried} places tried for ${placed} arrows on ${lines.length} lines (all along them: ${before})`);
+    }
+  }
+  // (past 16 times the lines stand in the frame of the deep camera, where the chart's own sizes say nothing: all of a line is tried)
+  const m = makeModel('xxx'), far = chartGeom('band', 1376, 894, 0, 17);
+  shift(m, mul(rot(3.6), tx(1.2)));
+  const { deep, T_enter } = enterDeepFromChart(far, 1376, 894, Math.log(17));
+  shift(m, inv(T_enter));
+  const G = chartGeom('band', 1376, 894, 0, 17, 1376, 0, 0, deep), sc = scene(m, viewRadius(G)), anchors = getHypLineAnchors(sc, m);
+  let placed = 0;
+  for (const l of sc.lines) {
+    const { q, stepL } = anchors.get(l) || {};
+    if (!q) continue;
+    const spec = hypArrowSpec(hypBasePx(G), stepL, 85), at = [G, { W: 1376, H: 894, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isBand: true }, l.n, l.orient || 1, spec, hypLinePhase(l.n, q, spec.periodH).s0];
+    const opts = markArrowOpts('H', G, 0, 6.2, 1.1), all = hypLineArrowPlacements(...at, { ...opts, leastScale: 0 });
+    assert.deepEqual(hypLineArrowPlacements(...at, opts), all, 'xxx, band, zoom 17');
+    placed += all.length;
+  }
+  assert.ok(placed > 0, 'an arrow of the deep camera');
 });
 
 test('getHypLineAnchors and hypLineArrowPlacements pin arrows to surface features across all hyperbolic charts (incl. band and radials)', () => {

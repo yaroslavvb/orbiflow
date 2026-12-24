@@ -1,6 +1,10 @@
 // chain-gl-probe.js — the small copy of the picture that the page judges itself by: the frame just drawn on the chain
 // renderer's canvas (chain-gl.js) is shrunk on the GPU, copied into a buffer, and read there once a fence says it has
 // come, so that no frame waits for it. disc.js asks for a copy (kickGlProbe) and collects it (pollGlProbe).
+//
+// Since Thu 24 Dec 2026 the meter looks at pictures that come one after the other (fidelity.js), and what a look costs is for
+// the most part its fence and the reading back, not the picture made small. So such looks stand one behind the other in one
+// buffer, behind one fence (canvas-probe.js does the same with the canvases that this painter does not draw).
 
 import { rimRects } from './disc-rim-gap.js';
 import { createGlBuffer, createColorTex, attachTex2D, safeDel } from './gl-utils.js';
@@ -11,8 +15,11 @@ import { createGlBuffer, createColorTex, attachTex2D, safeDel } from './gl-utils
 // and the same detector thresholds for all the others.
 const PROBE_SIZE = 32, LINE_PROBE_SIZE = 64;
 const PROBE_MIP_SIZES = [256, 128, LINE_PROBE_SIZE];
-const PROBE_BYTES = LINE_PROBE_SIZE * LINE_PROBE_SIZE * 4;
 const probeSize = meta => meta?.source === 'chain' ? LINE_PROBE_SIZE : PROBE_SIZE;
+// A strip of looks: sixteen places of 32 by 32 px, for eight looks of that size and the close-ups of the rim beside them, or for
+// four at 64. None waits longer than STRIP_MS for the others, nor is the card asked for a strip before READ_MS are over: each
+// question makes the page wait for what the card's process is at, and by then one is enough.
+const PLACE = PROBE_SIZE * PROBE_SIZE * 4, STRIP_BYTES = 16 * PLACE, STRIP_LOOKS = 8, STRIPS = 3, STRIP_MS = 100, READ_MS = 40;
 
 /**
  * The probe of one canvas.
@@ -22,15 +29,11 @@ const probeSize = meta => meta?.source === 'chain' ? LINE_PROBE_SIZE : PROBE_SIZ
 export function createPixelProbe({ canvas, getGl, isReady, isActive }) {
   const probeMipTex = PROBE_MIP_SIZES.map(() => null);
   const probeMipFbo = PROBE_MIP_SIZES.map(() => null);
-  let probeFbo = null, probeTex = null;
-  const probePbos = [null, null], probeSyncs = [null, null];
-  const probePending = [false, false], probeMeta = [null, null], probeSeq = [0, 0];
-  let nextProbeSeq = 1, probeWriteSlot = 0, probeFailed = false, drewDefaultFboThisFrame = false;
-  const lineBufs = [new Uint8Array(PROBE_BYTES), new Uint8Array(PROBE_BYTES)];
-  const probeBufs = lineBufs.map(buf => buf.subarray(0, PROBE_SIZE * PROBE_SIZE * 4));
-  // The normal 32-square view fills one quarter of the existing line
-  // buffer. Two close-ups of the moving rim fit in the next quarter.
-  const rimBufs = lineBufs.map(buf => buf.subarray(0, 2 * PROBE_SIZE * PROBE_SIZE * 4));
+  let probeFbo = null, probeTex = null, probeFailed = false, drewDefaultFboThisFrame = false;
+  // Each strip: its buffer on the card, its bytes here, and its looks: { at, bytes, size, meta, rim }. It is free, open (the looks
+  // of now go in) or waits for the card.
+  const strips = Array.from({ length: STRIPS }, () => ({ pbo: null, bytes: new Uint8Array(STRIP_BYTES), looks: [], used: 0, at: 0, sync: null }));
+  let free = strips.slice(), open = null, waiting = [];
 
   function disposePixelProbe() {
     const gl = getGl();
@@ -42,24 +45,23 @@ export function createPixelProbe({ canvas, getGl, isReady, isActive }) {
     safeDel(gl, 'deleteFramebuffer', probeFbo);
     safeDel(gl, 'deleteTexture', probeTex);
     probeFbo = probeTex = null;
-    for (let i = 0; i < 2; i++) {
-      safeDel(gl, 'deleteSync', probeSyncs[i]);
-      safeDel(gl, 'deleteBuffer', probePbos[i]);
-      probePbos[i] = null;
+    for (const strip of strips) {
+      safeDel(gl, 'deleteSync', strip.sync);
+      safeDel(gl, 'deleteBuffer', strip.pbo);
+      strip.pbo = strip.sync = null;
     }
   }
 
   function resetPixelProbe() {
     const gl = getGl();
     drewDefaultFboThisFrame = false;
-    for (let i = 0; i < 2; i++) {
-      safeDel(gl, 'deleteSync', probeSyncs[i]);
-      probeSyncs[i] = null; probePending[i] = false; probeMeta[i] = null; probeSeq[i] = 0;
-      probePbos[i] = null;
+    for (const strip of strips) {
+      safeDel(gl, 'deleteSync', strip.sync);
+      strip.pbo = strip.sync = null;
     }
+    free = strips.slice(); open = null; waiting = [];
     for (let i = 0; i < PROBE_MIP_SIZES.length; i++) probeMipTex[i] = probeMipFbo[i] = null;
     probeFbo = probeTex = null;
-    probeWriteSlot = 0;
     probeFailed = false;
   }
 
@@ -75,7 +77,7 @@ export function createPixelProbe({ canvas, getGl, isReady, isActive }) {
   function ensurePixelProbe() {
     const gl = getGl();
     if (probeFailed || !gl || !isReady()) return false;
-    if (probeFbo && probeTex && probePbos[0] && probePbos[1]) return true;
+    if (probeFbo && probeTex && strips.every(strip => strip.pbo)) return true;
     if (typeof gl.blitFramebuffer !== 'function' || typeof gl.fenceSync !== 'function'
       || typeof gl.clientWaitSync !== 'function' || typeof gl.getBufferSubData !== 'function'
       || !gl.PIXEL_PACK_BUFFER || !gl.READ_FRAMEBUFFER || !gl.DRAW_FRAMEBUFFER || !gl.SYNC_GPU_COMMANDS_COMPLETE) {
@@ -90,12 +92,9 @@ export function createPixelProbe({ canvas, getGl, isReady, isActive }) {
         probeMipFbo[i] = mip.fbo;
       }
       const fin = makeProbeTarget(gl, PROBE_SIZE);
-      const usage = gl.STREAM_COPY || gl.STREAM_READ;
-      const p0 = createGlBuffer(gl, gl.PIXEL_PACK_BUFFER, PROBE_BYTES, usage);
-      const p1 = createGlBuffer(gl, gl.PIXEL_PACK_BUFFER, PROBE_BYTES, usage);
-      if (!fin || !p0 || !p1) {
-        if (fin) { safeDel(gl, 'deleteFramebuffer', fin.fbo); safeDel(gl, 'deleteTexture', fin.tex); }
-        safeDel(gl, 'deleteBuffer', p0); safeDel(gl, 'deleteBuffer', p1);
+      if (fin) { probeTex = fin.tex; probeFbo = fin.fbo; }
+      for (const strip of strips) strip.pbo = createGlBuffer(gl, gl.PIXEL_PACK_BUFFER, STRIP_BYTES, gl.STREAM_COPY || gl.STREAM_READ);
+      if (!fin || !strips.every(strip => strip.pbo)) {
         disposePixelProbe();
         probeFailed = true;
         return false;
@@ -103,7 +102,6 @@ export function createPixelProbe({ canvas, getGl, isReady, isActive }) {
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.bindTexture(gl.TEXTURE_2D, null);
-      probeTex = fin.tex; probeFbo = fin.fbo; probePbos[0] = p0; probePbos[1] = p1;
       return true;
     } catch {
       disposePixelProbe();
@@ -112,14 +110,32 @@ export function createPixelProbe({ canvas, getGl, isReady, isActive }) {
     }
   }
 
+  /** No other look goes into the open strip: from here on it waits for the card. */
+  function closeStrip() {
+    if (!open) return;
+    const gl = getGl();
+    open.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    open.at = performance.now();
+    waiting.push(open);
+    open = null;
+  }
+
+  /**
+   * Take a look at the picture that was just drawn. `meta` comes back with its pixels. The looks of a picture that moves go
+   * into one strip, until it is full or meta.last says that the next picture is not looked at.
+   */
   function kickPixelProbe(meta = null) {
     if (!isReady() || !isActive() || probeFailed || !drewDefaultFboThisFrame) return false;
     const gl = getGl(), w = canvas.width, h = canvas.height;
-    const size = probeSize(meta);
+    const size = probeSize(meta), bytes = size * size * 4, withRim = Boolean(meta?.rimRegion) && size === PROBE_SIZE;
     if (!(w >= size && h >= size) || !ensurePixelProbe()) return false;
-    const slot = probeWriteSlot;
-    if (probePending[slot]) return false;
     try {
+      if (open && open.used + bytes + (withRim ? PLACE : 0) > STRIP_BYTES) closeStrip();
+      if (!open) {
+        open = free.shift() || null;
+        if (!open) return false;      // (the card is far behind: this look is let go)
+        open.looks = []; open.used = 0; open.at = performance.now();
+      }
       let readFbo = null, rw = w, rh = h;
       for (let i = 0; i < PROBE_MIP_SIZES.length; i++) {
         const sz = PROBE_MIP_SIZES[i];
@@ -139,9 +155,11 @@ export function createPixelProbe({ canvas, getGl, isReady, isActive }) {
       gl.blitFramebuffer(0, 0, rw, rh, 0, 0, size, size, gl.COLOR_BUFFER_BIT, gl.LINEAR);
       if (readFbo === null) drewDefaultFboThisFrame = false;
       gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, probePbos[slot]);
-      gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, 0);
-      if (meta?.rimRegion && size === PROBE_SIZE) {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, open.pbo);
+      const look = { size, meta, at: open.used, rim: 0 };
+      gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, look.at);
+      open.used += bytes;
+      if (withRim) {
         // Reuse the completed downsample target, buffer and fence.
         // Stack the opposite arcs with their outsides first.
         const a = rimRects(meta.rimRegion, w, h);
@@ -149,16 +167,15 @@ export function createPixelProbe({ canvas, getGl, isReady, isActive }) {
         gl.blitFramebuffer(a.x, h - a.y, a.x + a.w, h - a.y - a.h, 0, 0, 32, 16, gl.COLOR_BUFFER_BIT, gl.LINEAR);
         gl.blitFramebuffer(a.x, a.y, a.x + a.w, a.y + a.h, 0, 16, 32, 32, gl.COLOR_BUFFER_BIT, gl.LINEAR);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target);
-        gl.readPixels(0, 0, 32, 32, gl.RGBA, gl.UNSIGNED_BYTE, probeBufs[slot].length);
+        look.rim = open.used;
+        gl.readPixels(0, 0, 32, 32, gl.RGBA, gl.UNSIGNED_BYTE, look.rim);
+        open.used += PLACE;
       }
+      open.looks.push(look);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      probeSyncs[slot] = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (!meta?.moving || meta.last || open.looks.length === STRIP_LOOKS) closeStrip();
       if (meta && meta.flush === true && typeof gl.flush === 'function') gl.flush();
-      probeMeta[slot] = meta;
-      probeSeq[slot] = nextProbeSeq++;
-      probePending[slot] = true;
-      probeWriteSlot = 1 - slot;
       return true;
     } catch {
       try { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); } catch {}
@@ -168,43 +185,35 @@ export function createPixelProbe({ canvas, getGl, isReady, isActive }) {
     }
   }
 
-  const hasPixelProbePending = () => Boolean(probePending[0] || probePending[1]);
+  const hasPixelProbePending = () => Boolean(open || waiting.length);
 
+  /** The looks whose pixels have come, in the order of their pictures: { buf, w, h, meta, rim }. A strip's bytes stand until it is read again. */
   function pollPixelProbe() {
-    const gl = getGl();
-    if (!isReady() || !gl || probeFailed) {
-      return { buf: null, w: PROBE_SIZE, h: PROBE_SIZE, pending: false, meta: null, results: [] };
-    }
-    const results = [], order = probeSeq[0] <= probeSeq[1] ? [0, 1] : [1, 0];
-    for (const slot of order) {
-      if (!probePending[slot] || !probeSyncs[slot]) continue;
-      const st = gl.clientWaitSync(probeSyncs[slot], 0, 0);
-      if (st === gl.TIMEOUT_EXPIRED) continue;
-      gl.deleteSync(probeSyncs[slot]);
-      probeSyncs[slot] = null; probePending[slot] = false;
-      const slotMeta = probeMeta[slot];
-      probeMeta[slot] = null; probeSeq[slot] = 0;
-      if (st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED) {
-        try {
-          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, probePbos[slot]);
-          const size = probeSize(slotMeta), buf = size === LINE_PROBE_SIZE ? lineBufs[slot] : probeBufs[slot];
-          const withRim = slotMeta?.rimRegion && size === PROBE_SIZE;
-          gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, withRim ? rimBufs[slot] : buf);
-          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-          const result = { buf, w: size, h: size, meta: slotMeta };
-          if (withRim) result.rim = rimBufs[slot].slice(buf.length);
+    const gl = getGl(), results = [];
+    if (!isReady() || !gl || probeFailed) return { pending: false, results };
+    const now = performance.now();
+    if (open && now - open.at >= STRIP_MS) closeStrip();
+    while (waiting.length && now - waiting[0].at >= READ_MS) {
+      const strip = waiting[0], st = gl.clientWaitSync(strip.sync, 0, 0);
+      if (st === gl.TIMEOUT_EXPIRED) break;
+      waiting.shift(); free.push(strip);
+      gl.deleteSync(strip.sync);
+      strip.sync = null;
+      if (st !== gl.ALREADY_SIGNALED && st !== gl.CONDITION_SATISFIED) continue;
+      try {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, strip.pbo);
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, strip.bytes.subarray(0, strip.used));
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        for (const { size, meta, at, rim } of strip.looks) {
+          const result = { buf: strip.bytes.subarray(at, at + size * size * 4), w: size, h: size, meta };
+          if (rim) result.rim = strip.bytes.slice(rim, rim + PLACE);
           results.push(result);
-        } catch {
-          try { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); } catch {}
         }
+      } catch {
+        try { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); } catch {}
       }
     }
-    const last = results.length > 0 ? results[results.length - 1] : null;
-    return {
-      buf: last ? last.buf : null, w: last?.w || PROBE_SIZE, h: last?.h || PROBE_SIZE,
-      pending: hasPixelProbePending(),
-      meta: last ? last.meta : null, results,
-    };
+    return { pending: hasPixelProbePending(), results };
   }
 
   return {

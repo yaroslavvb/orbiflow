@@ -1,19 +1,46 @@
-// meter-probes.js: the small looks the page's meter takes at its two panes, 32 px a side: when one is due, which
-// canvas it is taken of, and what the fidelity tracker is told with it.
+// meter-probes.js: the small looks the page's meter takes at its two panes, 32 px a side: which pictures are looked at, which
+// canvas a look is taken of, and what the fidelity tracker is told with it.
 
 import { isFrameHandoverPending } from './ahead.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { loop, later } from './loop.js';
-import { createLooker } from './canvas-probe.js';
+import { createLooker, createShrinker } from './canvas-probe.js';
+import { shaderCompile } from './shader-compile.js';
+import { cardIsBusy } from './first-draw.js';
 import { createDiscRimTracker, paintRim, rimRegion } from './disc-rim-gap.js';
-import { discMaskFor } from './fidelity.js';
+import { chartDiscMask } from './fidelity.js';
+import { looksInARow } from './plan-pattern.js';
+import { detectDevice } from './device-profile.js';
 
-const IDLE_PROBE_MS = 1500;
+// Which pictures are looked at. A step of one picture shows between that picture and the next to it, and until Thu 24 Dec 2026 the
+// pictures looked at stood seven or eleven apart: what moved in that time was a pop, and a step that the time went over was none
+// (fidelity.js). So a computer looks at every picture that a hand moves, where a look costs little. A picture that moves by itself,
+// and one where a look is dear (the Surface, the Ripples, a 2D canvas in WebKit: canvas-probe.js has what each costs), it looks at
+// in runs of RUN pictures, one every RUN_MS. An iPad and a phone have a run every half second, and a longer one where a look costs little
+// (plan-pattern.js, looksInARow). Whatever stands is looked at about as often. Every switch that the page knows of is looked at, and the
+// two pictures after it.
+const RUN = 3, RUN_MS = 180, MOBILE_RUN_MS = 500, REST_MS = 480, IDLE_PROBE_MS = 1500;
 // What may have changed with a draw. Where its look still waits when the next is asked for, that one is told of both.
-const CHANGES = ['renderPathChanged', 'motionOnset', 'restSnap', 'blurChanged', 'drsChanged', 'lodChanged', 'zoomSettled', 'lateFrame'];
+const CHANGES = ['renderPathChanged', 'motionOnset', 'restSnap', 'blurChanged', 'drsChanged', 'lodChanged', 'zoomSettled'];
 
 /** Is the page inside a frame, or is one still to be handed over? What reads pixels back waits until it is not. */
 export const inFrame = (deps) => loop.isInTick() || deps.isInTick() || isFrameHandoverPending();
+
+const waiting = new Set();
+/**
+ * Are programs being made, or is the card at the first draw with one? Then what it is asked now it answers when it is through, and the
+ * page stands until then: a second, where it knows none of them. `again` is run once they are made.
+ */
+export function afterPrograms(again) {
+  const making = shaderCompile.isActive();
+  if (!making && !cardIsBusy()) return false;
+  if (!waiting.size) {
+    const go = () => { const all = [...waiting]; waiting.clear(); for (const run of all) run(); };
+    if (making) shaderCompile.whenIdle().then(go); else setTimeout(go, 40);
+  }
+  waiting.add(again);
+  return true;
+}
 
 function makeProbeCanvas(size, willReadFrequently = true) {
   const c = document.createElement('canvas');
@@ -35,33 +62,71 @@ function groundOf(el) {
   return '';
 }
 
+/** The pixels of a WebGL canvas, whose colours are already times their alpha, on the opaque colour [r, g, b]. */
+function layOn(pixels, ground) {
+  for (let i = 0; i < pixels.length; i += 4) {
+    const gone = 1 - pixels[i + 3] / 255;
+    if (gone > 0) for (let k = 0; k < 4; k++) pixels[i + k] = Math.round(pixels[i + k] + gone * (k < 3 ? ground[k] : 255));
+  }
+}
+
 /**
  * The looks of one page. `sample(pixels, w, h, opts)` hands one on; `readBack()` asks for the fluid's own measurements,
  * which stand in for a look where the fluid is what the pane shows.
  */
-export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind, isMobile, isIdleMobile }) {
-  let lastNonFluidProbeAt = 0, lastSurfaceProbeAt = 0, wantNonFluidProbe = false;
+export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind, isMobile, isIdleMobile, device = detectDevice() }) {
+  let wantNonFluidProbe = false;
   // (the picture is looked at without holding the page: canvas-probe.js. Such a look is there some frames after its picture, the
   // disc's own probe one frame after, and the meter compares each with the one before: a change of painter shows between two
   // pictures. So looks are handed on in the order of their pictures. One that is there too soon waits for those before it, for
   // none longer than LOOK_WAITS_MS; a change of view empties the line)
-  const looker = deps.looker || createLooker({ onFailure: () => triggerImmediateProbe() }), LOOK_WAITS_MS = 250, line = [];
-  /** A place in the line for the picture of now: here(f), once its pixels are there, and f() when its turn has come. */
+  const looker = deps.looker || createLooker({ onFailure: () => triggerImmediateProbe() }), LOOK_WAITS_MS = 300, line = [], shrink = createShrinker();
+  /** A place in the line for the picture of now: here(f), once its pixels are there, and f() when its turn has come. -> is that over? */
   function inTurn() {
     const own = { at: performance.now(), give: null }, generation = fidelity.canvasGeneration();
     line.push(own);
     return (f) => {
-      if (!line.includes(own)) return;
+      if (!line.includes(own)) return true;
       own.give = () => { if (generation === fidelity.canvasGeneration()) f(); };
       while (line.length && (line[0].give || performance.now() - line[0].at > LOOK_WAITS_MS)) line.shift().give?.();
+      return !line.includes(own);
     };
   }
+
+  /**
+   * Which of a pane's pictures are looked at: due(now, { moving, held, known, dear }), once for each that it draws. `held`: a hand
+   * moves it, or did (a coast). `picture` counts them; `last`: the picture after this one is not looked at, as far as anybody knows.
+   */
+  function createRuns() {
+    const longRun = looksInARow(device);
+    let left = 0, at = -Infinity;
+    const runs = {
+      picture: 0, last: true,
+      due(now, { moving = false, held = false, known = false, dear = false }) {
+        runs.picture++;
+        const mobile = isMobile(), wait = !moving ? (isIdleMobile() ? IDLE_PROBE_MS : REST_MS) : mobile ? MOBILE_RUN_MS : RUN_MS;
+        if (moving && held && !dear && !mobile) { left = 2; at = now; }
+        else if (!left && now - at >= wait) { left = moving && mobile && !dear ? longRun : RUN; at = now; }
+        if (known) left = Math.max(left, RUN);
+        if (!left) return false;
+        left--;
+        runs.last = !moving || !left;
+        return true;
+      },
+    };
+    return runs;
+  }
+  const patternRuns = createRuns(), surfaceRuns = createRuns();
+  let surfaceMoved = false;
+
   const discRim = createDiscRimTracker();
   let lastRimRef = -Infinity, lastRimRead = -Infinity;
-  let probe2dCtx = null, probe2dMidCanvas = null, probe2dMidCtx = null, probe3dCtx = null;
+  let probe2dCtx = null, probe3dCtx = null;
   // What the look that is still to be taken, after the frame, will be told: the pattern's and the surface's.
   let pending2dProbeCtx = null, pendingSurfaceProbeCtx = null;
-  const timers = { p2d: 0, p3d: 0, gl: 0, post: 0 };
+  const timers = { tail: 0, post: 0, ahead: 0 };
+  let looksAhead = 0;
+  const readied = new Set();
 
   function clearProbeTimer(key) {
     if (timers[key]) { clearTimeout(timers[key]); timers[key] = 0; }
@@ -74,31 +139,57 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
   }
   const probeAfterFrame = () => later('fidelity.canvasProbe', runNonFluidProbe, 1.5);
 
+  // Looks go in strips, and the last of a motion may wait for one that does not come. Where no frame asks for them any more this does.
+  let lookedAt = -Infinity;
+  const isWaiting = () => Boolean(pending2dProbeCtx || pendingSurfaceProbeCtx || deps.getDisc()?.hasGlProbePending?.());
+  function lookSoon() {
+    lookedAt = performance.now();
+    probeAfterFrame();
+    if (!timers.tail) armProbeTimer('tail', 60, tail);
+  }
+  function tail() {
+    const since = performance.now() - lookedAt;
+    // (one that is not there a second after the last was asked for does not come: its pane is hidden, or another painter draws there)
+    if (since >= 50) { looker.close?.(); if (isWaiting() && since < 1000) runNonFluidProbe(); else return; }
+    armProbeTimer('tail', 50, tail);
+  }
+
   function dropHidden2dProbes() {
     if (deps.isShown2()) return false;
     pending2dProbeCtx = null;
-    clearProbeTimer('p2d');
-    clearProbeTimer('gl');
     return true;
   }
   function clearSurfaceProbe() {
     line.length = 0;
     pendingSurfaceProbeCtx = null;
-    clearProbeTimer('p3d');
   }
   /** Another view: the looks that wait are of the one before it. */
   function viewChanged() {
     line.length = 0;
     pending2dProbeCtx = null;
-    clearProbeTimer('p2d');
     wantNonFluidProbe = true;
     armProbeTimer('post', 465, () => {
       wantNonFluidProbe = true;
       if (!loop.isActive() && !deps.fluidy() && deps.isShown2() && !deps.getDisc()?.isGlActive?.()) maybeScheduleNonFluidProbe({ rest0: true });
     });
+    readied.clear(); looksAhead = 0;
+    armProbeTimer('ahead', 300, lookAhead);
+  }
+  /**
+   * The canvases of the sphere's own shutters are hidden while nothing moves. What a look at one needs of the card is made as soon as it
+   * stands ready, some tenths of a second after the view (clocks-view.js, warmAtRest), and not in the hand's first picture: the card
+   * is asked once whether it took it, and the page waits for the answer.
+   */
+  function lookAhead() {
+    const c2El = deps.getC2El(), all = c2El?.parentElement?.querySelectorAll?.('canvas.clocks-gl[hidden]') || [];
+    for (const el of all) {
+      if (readied.has(el) || el.width !== c2El.width || el.height !== c2El.height) continue;
+      if (looker.lookAt(el, null, () => {})) readied.add(el);
+    }
+    if (++looksAhead < 8) armProbeTimer('ahead', 100, lookAhead);
   }
   function reset() {
-    for (const k of ['p2d', 'p3d', 'gl', 'post']) clearProbeTimer(k);
+    for (const k of Object.keys(timers)) clearProbeTimer(k);
     pending2dProbeCtx = null;
     pendingSurfaceProbeCtx = null;
   }
@@ -110,14 +201,12 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
 
   function runNonFluidProbe() {
     if (inFrame(deps)) return false;
-    const now = performance.now();
     if (pendingSurfaceProbeCtx && probe3dCtx) {
       const ctx3d = pendingSurfaceProbeCtx;
       clearSurfaceProbe();
       if (isSurfaceGuestNow()) return false;
       try {
         const img3 = probe3dCtx.getImageData(0, 0, 32, 32);
-        lastSurfaceProbeAt = now;
         sample(img3.data, 32, 32, { source: 'surface', isHyperbolicDisc: false, flipY: false, ...ctx3d });
         return true;
       } catch { /* ignore */ }
@@ -127,67 +216,63 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     const isWavesNow = !!(deps.fluidy() && fluid && fluid.isWaves && fluid.isWaves());
     if (deps.fluidy() && !isWavesNow && fluid.hasDomain() && fluid.isActive() && deps.isShown2()) return false;
     const disc = deps.getDisc(), source = printKind(), isHypDisc = hypOn('disc');
-    const glActive = !!disc.isGlActive?.(), glPending = !!disc.hasGlProbePending?.();
-    if (glPending || glActive) {
-      const glProbe = disc.pollGlProbe ? disc.pollGlProbe() : null;
-      const items = glProbe && Array.isArray(glProbe.results) && glProbe.results.length > 0
-        ? glProbe.results
-        : (glProbe && glProbe.buf ? [glProbe] : null);
-      if (items) {
-        clearProbeTimer('gl');
-        lastNonFluidProbeAt = now;
-        inTurn()(() => takeGlLooks(items, source, isHypDisc));
-        return true;
+    const glActive = !!disc.isGlActive?.();
+    let took = false;
+    if (glActive || disc.hasGlProbePending?.()) {
+      if (afterPrograms(runNonFluidProbe)) return false;
+      for (const item of disc.pollGlProbe?.()?.results || []) {
+        // (its bytes are lent: the next strip is written over them)
+        if (!(item.meta?.here || inTurn())(() => takeGlLook(item, source, isHypDisc))) item.buf = item.buf.slice();
+        took = true;
       }
-      if (glActive || !pending2dProbeCtx) return false;
     }
-    if (!pending2dProbeCtx) return false;
+    if (glActive || !pending2dProbeCtx) return took;
     const ctx2d = pending2dProbeCtx;
     pending2dProbeCtx = null;
-    clearProbeTimer('p2d');
     if (ctx2d.generation !== fidelity.canvasGeneration() || (ctx2d.source && ctx2d.source !== source)) {
       wantNonFluidProbe = true;
       return false;
     }
-    return look2d(ctx2d, now, disc, source, isHypDisc, isWavesNow);
+    return look2d(ctx2d, disc, source, isHypDisc, isWavesNow);
+  }
+
+  /**
+   * The stage's own colour, that the Clocks and the Scrolls stand on, as CSS says it and as [r, g, b]. Asked once a second, since the
+   * page may have to lay itself out for it, and anew for every view: a switch of the theme changes it.
+   */
+  let ground = { at: -Infinity, css: '', rgb: null };
+  function stageGround(host) {
+    const now = performance.now(), generation = fidelity.canvasGeneration();
+    if (host && typeof getComputedStyle === 'function' && (ground.host !== host || ground.generation !== generation || !(now - ground.at < 1000))) {
+      const css = groundOf(host);
+      ground = { host, generation, at: now, css, rgb: /^rgb/.test(css) ? css.match(/[\d.]+/g).slice(0, 3).map(Number) : null };
+    }
+    return ground;
   }
 
   /**
    * What the disc's own WebGL painter read of its pictures. A look is of the view it was taken of: one that came after a change
    * of view was the first of the new one to the meter, and the next, the first of another surface, was a pop beside it.
    */
-  function takeGlLooks(items, source, isHypDisc) {
+  function takeGlLook(item, source, isHypDisc) {
     const now = fidelity.canvasGeneration();
-    for (const item of items) {
-      if (!item || !item.buf || (item.meta && item.meta.generation !== now)) continue;
-      if (item.rim && isHypDisc && source === item.meta?.source && now === item.meta?.rimRegion?.generation) {
-        const gap = discRim.measure(item.rim, item.meta.rimRegion, item.meta.t);
-        if (gap) fidelity.recordAnomaly('disc-rim-gap', { ...gap, t: item.meta.t,
-          source, drsScale: item.meta.drsScale, cooldownMs: 2000 });
-      }
-      sample(item.buf, item.w, item.h, {
-        source, isHyperbolicDisc: isHypDisc, flipY: true, ...(item.meta || {}),
-      });
+    if (!item.buf || (item.meta && item.meta.generation !== now)) return;
+    if (item.rim && isHypDisc && source === item.meta?.source && now === item.meta?.rimRegion?.generation) {
+      const gap = discRim.measure(item.rim, item.meta.rimRegion, item.meta.t);
+      if (gap) fidelity.recordAnomaly('disc-rim-gap', { ...gap, t: item.meta.t,
+        source, drsScale: item.meta.drsScale, cooldownMs: 2000 });
     }
-  }
-
-  /** A layer of the pane on `g`, 32 px a side: by way of 128 where it is over 256 px. */
-  function drawLayer(g, layerEl) {
-    if (!layerEl || !(layerEl.width >= 2) || !(layerEl.height >= 2)) return;
-    if (layerEl.width > 256 || layerEl.height > 256) {
-      if (!probe2dMidCanvas) ({ canvas: probe2dMidCanvas, ctx: probe2dMidCtx } = makeProbeCanvas(128, false));
-      if (probe2dMidCtx) {
-        probe2dMidCtx.clearRect(0, 0, 128, 128);
-        probe2dMidCtx.drawImage(layerEl, 0, 0, 128, 128);
-        layerEl = probe2dMidCanvas;
-      }
-    }
-    g.drawImage(layerEl, 0, 0, 32, 32);
+    // (the pane's shutter leaves their ground clear. Beside a look at the page as it stands it was black, look2d)
+    const under = usesScrollLayout(item.meta?.source) && stageGround(deps.getC2El()?.parentElement).rgb;
+    if (under) layOn(item.buf, under);
+    sample(item.buf, item.w, item.h, {
+      source, isHyperbolicDisc: isHypDisc, flipY: true, ...(item.meta || {}),
+    });
   }
 
   /** A look at the pattern's pane as it stands on the page: its canvas, over the one below it and the ground. */
-  function look2d(ctx2d, now, disc, source, isHypDisc, isWavesNow) {
-    const c2El = deps.getC2El(), host = c2El?.parentElement;
+  function look2d(ctx2d, disc, source, isHypDisc, isWavesNow) {
+    const c2El = deps.getC2El(), host = c2El?.parentElement, now = performance.now();
     const wavesEl = isWavesNow ? within(host, 'canvas.waves-gl') : null;
     // (the Clocks have a canvas of their own under the marks, clocks-view.js: the probe looks at it as it looks at the Ripples')
     const clocksHost = !wavesEl && usesScrollLayout(source) ? host : null;
@@ -205,28 +290,24 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     const paint = (g) => {
       g.clearRect(0, 0, 32, 32);
       // (the Clocks stand on the stage's own ground, and go through the pane's shutter on it: the probe sees them on it too)
-      if (clocksEl && !shutter && clocksEl.parentElement && typeof getComputedStyle === 'function') {
-        const ground = groundOf(clocksEl.parentElement);
-        if (ground) { rimGround = ground; g.fillStyle = ground; g.fillRect(0, 0, 32, 32); }
+      if (clocksEl && !shutter) {
+        const { css } = stageGround(clocksEl.parentElement);
+        if (css) { rimGround = css; g.fillStyle = css; g.fillRect(0, 0, 32, 32); }
       }
-      drawLayer(g, baseEl);
-      if (linesEl && baseEl === clocksEl) drawLayer(g, linesEl);
-      if (isOver()) drawLayer(g, c2El);
+      shrink(g, baseEl);
+      if (linesEl && baseEl === clocksEl) shrink(g, linesEl);
+      if (isOver()) shrink(g, c2El);
     };
     const meta = { source, isHyperbolicDisc: isHypDisc, flipY: false, ...ctx2d }, here = inTurn();
     const got = (pixels) => here(() => {
       if (deps.isShown2() && source === deps.getPrint()?.kind) sample(pixels, 32, 32, meta);
     });
     const glUnder = Boolean((shutter && baseEl === shutter) || (wavesEl && baseEl === wavesEl));
-    const over = isOver() ? (g) => { g.clearRect(0, 0, 32, 32); drawLayer(g, c2El); } : null;
+    const over = isOver() ? (g) => { g.clearRect(0, 0, 32, 32); shrink(g, c2El); } : null;
     try {
-      if ((glUnder && looker.lookAt(baseEl, null, got, over)) || looker.look(paint, got)) {
+      if ((glUnder && looker.lookAt(baseEl, null, got, over, ctx2d.last)) || looker.look(paint, got, ctx2d.last)) {
         if (rimGround && isHypDisc && !ctx2d.moving && !ctx2d.zooming && !ctx2d.sliding && clocksEl && !shutter) {
-          // The initial, settled look has no camera movement metadata.
-          // Recover its radius from the disc's cached geometry.
-          const radius = disc.Rpx?.(), box = !ctx2d.discMask && disc.rect?.();
-          const mask = ctx2d.discMask || (box && discMaskFor(radius, box.width, box.height, 1, disc.fitW?.()));
-          const region = rimRegion(mask, radius, ctx2d.generation, source);
+          const region = rimRegion(ctx2d.discMask, disc.Rpx?.(), ctx2d.generation, source);
           if (region && (!discRim.ready(region, now) || now - lastRimRef >= 4000)) {
             // A second, infrequent asynchronous look. Never force a read
             // or change the timing of the ordinary fidelity measurement.
@@ -238,15 +319,12 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
             } catch { /* unavailable */ }
           }
         }
-        lastNonFluidProbeAt = now;
         return true;
       }
       if (!probe2dCtx) ({ ctx: probe2dCtx } = makeProbeCanvas(32, true));
       if (probe2dCtx) {
         paint(probe2dCtx);
-        const img = probe2dCtx.getImageData(0, 0, 32, 32);
-        lastNonFluidProbeAt = now;
-        got(img.data);
+        got(probe2dCtx.getImageData(0, 0, 32, 32).data);
         return true;
       }
     } catch { /* ignore tainted/empty canvas */ }
@@ -254,62 +332,59 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     return false;
   }
 
+  /** The pattern's pane drew a picture: is it looked at? */
   function maybeScheduleNonFluidProbe(ctx = {}) {
     if (!deps.isShown2()) return false;
-    const disc = deps.getDisc();
-    const nowMs = performance.now();
-    const probeMinMs = ctx.moving ? (isMobile() ? 500 : 90) : (isIdleMobile() ? IDLE_PROBE_MS : 480);
-    const triggerNow = Boolean(
+    const disc = deps.getDisc(), glActive = !!(disc.isGlActive?.() && disc.kickGlProbe), nowMs = performance.now();
+    const known = Boolean(
       wantNonFluidProbe || ctx.force || ctx.renderPathChanged || ctx.motionOnset || ctx.restSnap
       || ctx.blurChanged || ctx.drsChanged || ctx.lodChanged || ctx.zoomSettled || ctx.causeHint
     );
-    if (triggerNow || nowMs - lastNonFluidProbeAt >= probeMinMs) {
-      const probeMeta = {
-        source: ctx.source || '', renderPath: ctx.renderPath || '',
-        renderPathChanged: !!ctx.renderPathChanged, motionOnset: !!ctx.motionOnset,
-        restSnap: !!ctx.restSnap, blurChanged: !!ctx.blurChanged, drsChanged: !!ctx.drsChanged,
-        lodChanged: !!ctx.lodChanged, zoomSettled: !!ctx.zoomSettled,
-        causeHint: ctx.causeHint ? String(ctx.causeHint) : '',
-        moving: !!ctx.moving, blurActive: !!ctx.blurActive,
-        drsScale: Number.isFinite(ctx.drsScale) ? ctx.drsScale : 1.0,
-        ...(Number.isFinite(ctx.ppt) ? { ppt: ctx.ppt } : {}),
-        discMask: ctx.discMask || null, isHyperbolicDisc: !!ctx.isHyperbolicDisc,
-        isUhPlane: !!ctx.isUhPlane, isCircularOrRosette: !!ctx.isCircularOrRosette,
-        stepPx: Number.isFinite(ctx.stepPx) ? ctx.stepPx : 0,
-        zooming: !!ctx.zooming, sliding: !!ctx.sliding, lateFrame: !!ctx.lateFrame,
-        flush: !loop.isActive(), t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
-        generation: fidelity.canvasGeneration(), marksOnly: !!disc.marksOnly?.(),
-      };
-      wantNonFluidProbe = false;
-      if (disc.isGlActive?.() && disc.kickGlProbe) {
-        if (usesScrollLayout(ctx.source) && ctx.isHyperbolicDisc && ctx.moving && !ctx.zooming &&
-            !ctx.sliding && ctx.renderPath === '2d-blur' && nowMs - lastRimRead >= 240) {
-          const region = rimRegion(ctx.discMask, disc.Rpx?.(), fidelity.canvasGeneration(), ctx.source);
-          if (region && discRim.ready(region, nowMs)) {
-            probeMeta.rimRegion = region;
-            lastRimRead = nowMs;
-          }
-        }
-        disc.kickGlProbe(probeMeta);
-        disc.clearGlFrameDrawn?.();
-        probeAfterFrame();
-        if ((triggerNow || !loop.isActive()) && disc.hasGlProbePending?.()) {
-          armProbeTimer('gl', 32, () => { if (disc.hasGlProbePending?.()) runNonFluidProbe(); });
-        }
-      } else {
-        if (pending2dProbeCtx?.generation === probeMeta.generation && pending2dProbeCtx.source === probeMeta.source) {
-          for (const k of CHANGES) probeMeta[k] = probeMeta[k] || !!pending2dProbeCtx[k];
-          if (!probeMeta.causeHint && pending2dProbeCtx.causeHint) probeMeta.causeHint = pending2dProbeCtx.causeHint;
-        }
-        pending2dProbeCtx = probeMeta;
-        probeAfterFrame();
-        if (triggerNow || !loop.isActive()) {
-          armProbeTimer('p2d', 32, () => { if (pending2dProbeCtx) runNonFluidProbe(); });
+    if (!patternRuns.due(nowMs, { moving: !!ctx.moving, held: !!ctx.held, known, dear: !glActive && (isMobile() || !!looker.dear) })) {
+      if (disc.hasGlProbePending?.()) probeAfterFrame();
+      return;
+    }
+    const probeMeta = {
+      source: ctx.source || '', renderPath: ctx.renderPath || '',
+      renderPathChanged: !!ctx.renderPathChanged, motionOnset: !!ctx.motionOnset,
+      restSnap: !!ctx.restSnap, blurChanged: !!ctx.blurChanged, drsChanged: !!ctx.drsChanged,
+      lodChanged: !!ctx.lodChanged, zoomSettled: !!ctx.zoomSettled,
+      causeHint: ctx.causeHint ? String(ctx.causeHint) : '',
+      moving: !!ctx.moving, blurActive: !!ctx.blurActive,
+      drsScale: Number.isFinite(ctx.drsScale) ? ctx.drsScale : 1.0,
+      ...(Number.isFinite(ctx.ppt) ? { ppt: ctx.ppt } : {}),
+      discMask: ctx.discMask || null, isHyperbolicDisc: !!ctx.isHyperbolicDisc,
+      isUhPlane: !!ctx.isUhPlane, isCircularOrRosette: !!ctx.isCircularOrRosette,
+      stepPx: Number.isFinite(ctx.stepPx) ? ctx.stepPx : 0,
+      zooming: !!ctx.zooming, sliding: !!ctx.sliding,
+      flush: !loop.isActive(), t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
+      picture: patternRuns.picture, last: patternRuns.last,
+      generation: fidelity.canvasGeneration(), marksOnly: !!disc.marksOnly?.(),
+    };
+    wantNonFluidProbe = false;
+    if (pending2dProbeCtx?.generation === probeMeta.generation && pending2dProbeCtx.source === probeMeta.source) {
+      for (const k of CHANGES) probeMeta[k] = probeMeta[k] || !!pending2dProbeCtx[k];
+      if (!probeMeta.causeHint && pending2dProbeCtx.causeHint) probeMeta.causeHint = pending2dProbeCtx.causeHint;
+    }
+    pending2dProbeCtx = null;
+    if (glActive) {
+      if (usesScrollLayout(ctx.source) && ctx.isHyperbolicDisc && ctx.moving && !ctx.zooming &&
+          !ctx.sliding && ctx.renderPath === '2d-blur' && nowMs - lastRimRead >= 240) {
+        const region = rimRegion(ctx.discMask, disc.Rpx?.(), fidelity.canvasGeneration(), ctx.source);
+        if (region && discRim.ready(region, nowMs)) {
+          probeMeta.rimRegion = region;
+          lastRimRead = nowMs;
         }
       }
-    } else if (disc.hasGlProbePending?.()) probeAfterFrame();
+      looker.close?.();      // (no look at another painter's picture follows)
+      probeMeta.here = inTurn();
+      if (disc.kickGlProbe(probeMeta) === false) probeMeta.here(() => {});
+      disc.clearGlFrameDrawn?.();
+    } else pending2dProbeCtx = probeMeta;
+    lookSoon();
   }
 
+  /** The Surface drew a picture: is it looked at? */
   function maybeScheduleSurfaceProbe(ctx = {}) {
     if (!onlySurfaceShown()) return false;
     if (isSurfaceGuestNow()) {
@@ -317,21 +392,24 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
       return false;
     }
     if (!ctx.drawn) return false;
-    const nowMs = performance.now();
-    const minGap = ctx.moving ? 180 : 480;
-    if (!wantNonFluidProbe && !ctx.force && nowMs - lastSurfaceProbeAt < minGap) return false;
     const c3El = deps.getC3El?.();
     if (!canBeProbed(c3El) || typeof document === 'undefined') return false;
+    const nowMs = performance.now(), moving = !!ctx.moving, turned = moving !== surfaceMoved;
+    surfaceMoved = moving;
+    if (!surfaceRuns.due(nowMs, { moving, known: wantNonFluidProbe || !!ctx.force || turned, dear: true })) return false;
     const dark = !!deps.isDark?.();
-    const paint = (g) => { g.fillStyle = dark ? '#000000' : '#f3faf8'; g.fillRect(0, 0, 32, 32); g.drawImage(c3El, 0, 0, 32, 32); };
-    const meta = { source: 'surface', moving: !!ctx.moving, t: Number.isFinite(ctx.t) ? ctx.t : nowMs };
+    const paint = (g) => { g.fillStyle = dark ? '#000000' : '#f3faf8'; g.fillRect(0, 0, 32, 32); shrink(g, c3El); };
+    const meta = {
+      source: 'surface', moving, motionOnset: turned && moving, restSnap: turned && !moving, picture: surfaceRuns.picture,
+      stepPx: ctx.stepPx, zooming: !!ctx.zooming, sliding: !!ctx.sliding, alive: !!ctx.alive, t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
+    };
     const here = inTurn(), got = (pixels) => here(() => {
       if (!onlySurfaceShown() || isSurfaceGuestNow()) return;
       sample(pixels, 32, 32, { isHyperbolicDisc: false, flipY: false, ...meta });
     });
     let asked;
     try {
-      asked = looker.lookAt(c3El, dark ? [23, 34, 32] : [243, 250, 248], got) || looker.look(paint, got);
+      asked = looker.lookAt(c3El, dark ? [23, 34, 32] : [243, 250, 248], got, null, surfaceRuns.last) || looker.look(paint, got, surfaceRuns.last);
       if (!asked) {
         if (!probe3dCtx) ({ ctx: probe3dCtx } = makeProbeCanvas(32, true));
         if (!probe3dCtx) return false;
@@ -339,12 +417,20 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
       }
     } catch { return false; }
     wantNonFluidProbe = false;
-    lastSurfaceProbeAt = nowMs;
-    if (asked) return true;
-    pendingSurfaceProbeCtx = meta;
-    probeAfterFrame();
-    armProbeTimer('p3d', 32, () => { if (pendingSurfaceProbeCtx) runNonFluidProbe(); });
+    if (!asked) pendingSurfaceProbeCtx = meta;
+    lookSoon();
     return true;
+  }
+
+  /**
+   * The disc that the picture ends at, for a look that no frame describes: the first of a view. Without it that look was measured over the
+   * whole pane and the hand's first picture over its disc alone: a Scrolls print stepped by a third of its ink where nothing had.
+   */
+  function discMaskNow() {
+    const disc = deps.getDisc(), m = deps.getModel(), radius = disc.Rpx?.(), box = disc.rect?.();
+    // (a deep view of the hyperbolic plane has no rim)
+    if (!(radius > 0 && box?.width > 0 && box.height > 0) || (m?.kind === 'H' && disc.deep?.())) return null;
+    return chartDiscMask(m?.kind, deps.activeChart(), radius, box.width, box.height, disc.fitW?.());
   }
 
   function triggerImmediateProbe() {
@@ -354,13 +440,13 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
       if (deps.fluidy() && fluid?.hasDomain?.() && fluid.isActive?.()) {
         if (fidelity.hasPendingReadback()) readBack();
       } else if (!loop.isActive()) {
-        maybeScheduleNonFluidProbe({ source: printKind(), moving: false, isHyperbolicDisc: hypOn('disc'), isUhPlane: hypOn('uhp') });
+        maybeScheduleNonFluidProbe({ source: printKind(), moving: false, isHyperbolicDisc: hypOn('disc'), isUhPlane: hypOn('uhp'), discMask: discMaskNow() });
       }
     } else if (deps.isShown3?.() && !isSurfaceGuestNow()) deps.requestSurfaceRedraw?.();
   }
 
   return {
-    looker, inTurn, viewChanged, reset, runNonFluidProbe, maybeScheduleNonFluidProbe, maybeScheduleSurfaceProbe,
+    looker, inTurn, createRuns, shrink, lookSoon, viewChanged, reset, runNonFluidProbe, maybeScheduleNonFluidProbe, maybeScheduleSurfaceProbe,
     clearSurfaceProbe, triggerImmediateProbe,
   };
 }

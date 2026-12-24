@@ -140,7 +140,7 @@ test('timing and visual coverage survive both metadata fallbacks for upload and 
     const ep = { ...entry('timed'), ...image, markFace: '60 fps* · 9 hitches · 2 pops', skips: 0, pops: 0, anomalies: [], popEvents: [], anomalyCount: 0,
       fidGrade: 'soft', fidWorstGrade: 'blurry', dyeFootprintCssPx: 1.6, peakDyeFootprintCssPx: 2.112,
       fidelity: { regionPpt: { top: 1.6, right: 0.753 }, peakRegionPpt: { top: 2.112, right: 1.96 } },
-      by: 'shown', drawHz: 60, skipRule: 2, skipRuns: 1, lostPictures: 0.5, fpsMotion: 59.6,
+      by: 'shown', drawHz: 60, skipRule: 2, skipRuns: 1, lostPictures: 0.5, fpsMotion: 59.6, popRule: 2,
       stood: { hz: 120, by: [0, 0, 94, 2, 0], ms: 1617,
         presentation: { pairs: 96, ms: 1617, held: 2, lost: 0, gaps: 0, missing: 0, pending: 0, maxHeldMs: 25,
           spacing: { intervals: 1, within1s: 1, maxMs: 800 },
@@ -188,7 +188,7 @@ test('timing and visual coverage survive both metadata fallbacks for upload and 
       assert.equal(out.device.vp, ep.device.vp);
       for (const [k, v] of Object.entries(image)) assert.equal(out[k], v, k);
       for (const [k, v] of Object.entries(ep.diagnostics)) assert.deepEqual(out.diagnostics[k], v, k);
-      for (const k of ['skips', 'by', 'drawHz', 'skipRule', 'skipRuns', 'lostPictures', 'fpsMotion', 'stood',
+      for (const k of ['skips', 'by', 'drawHz', 'skipRule', 'skipRuns', 'lostPictures', 'fpsMotion', 'stood', 'popRule',
         'zoom', 'jetsLook', 'decomposing', 'playing', 'actions', 'generatorMarks', 'startUrlHash', 'url'])
         assert.deepEqual(out[k], ep[k]);
       const result = normalizeIngestPayload(raw);

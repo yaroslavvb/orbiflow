@@ -324,6 +324,8 @@ test('the shade of Riemann\'s sphere is laid once: by the painter on a picture t
     assert.deepEqual(shades({ chart: 'riemann', motion }), has ? [0, true] : [1, false], `in motion, the shutter's program ${has}`);
     assert.deepEqual(shades({ chart: 'riemann', motion, print: 'quotient' }), has ? [0, true] : [1, false], 'a print that has a law');
     assert.deepEqual(shades({ chart: 'riemann', motion, fluid: true, marksAlone: true }), [1, null], 'the marks alone have none, and go through no shutter');
+    // (the projective chart's disc is no ball: the painter's shader gives it no shade, and the shutter is to give it none)
+    assert.deepEqual([shades({ chart: 'proj' }), shades({ chart: 'proj', motion })], [[1, null], [1, false]], 'on the projective chart');
     pass.destroy();
   }
 });

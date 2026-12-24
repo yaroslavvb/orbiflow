@@ -136,7 +136,7 @@ if (opt.json) {
   const finOrNull = (v) => (Number.isFinite(v) ? v : null);
   const slim = (e) => e && ({
     id: e.id, ts: e.ts, page: e.page, sig: e.sig, print: e.print, chart: e.chart, zoom: e.zoom,
-    skips: e.skips, pops: e.pops, frames: e.frames, fps: e.fps, hz: e.hz, pacerDiv: e.pacerDiv,
+    skips: e.skips, pops: e.pops, popRule: e.popRule, frames: e.frames, fps: e.fps, hz: e.hz, pacerDiv: e.pacerDiv,
     intervalP95Ms: e.intervalP95Ms, intervalWorstMs: e.intervalWorstMs,
     frameWorkMaxMs: e.frameWorkMaxMs, handoverMaxMs: e.handoverMaxMs, slowFrames: e.slowFrames,
     ...(e.min1sFps !== undefined ? { min1sFps: e.min1sFps } : {}),

@@ -14,22 +14,29 @@
 //
 // HOW FINE. A side of a piece is a line of the plane, and a chart that keeps angles bends it: a chord h long stands
 // off it by no more than k h² / 8 px where the picture has k px to the unit (on the disc, in the half-plane, and in the
-// radial views too, though those keep no angles). So a sheet has levels: at level 0 every side is one chord, at each next
-// one no chord is longer than half the length before. The painter gives a copy the first level whose chords stand off by
-// less than a fifth of a pixel (sheetLevelFor); a copy of a few pixels has the corners of its pieces and no more. What is
+// radial views too, though those keep no angles). So a sheet has levels: at level 0 every side is one chord, and at each
+// next one the longest chord there may be stands off half as far. The painter gives a copy the first level whose chords stand
+// off by less than a fifth of a pixel (sheetLevelFor); a copy of a few pixels has the corners of its pieces and no more. What is
 // drawn is the same picture at any level.
 //
-// The cutting. A piece is convex. Its corners are cut into triangles, a side that is halved halves the one triangle that has it, and
-// the inside is then cut anew so that no triangle's circle holds another corner (Delaunay's rule, in the plane's own
-// measure: `evenIn`). No corner ever stands inside a piece, so its triangles are as many as its rim has steps; and a
+// A side takes as many equal steps as its length asks for and no more. Until Thu 24 Dec 2026 a side was halved, and so was the chord from
+// one level to the next: the one and the other round up to a power of two, and together they laid twice the corners that a
+// fifth of a pixel needs, six million a picture for oo in the band on his iPad.
+//
+// The cutting. A piece is convex. Its corners are cut into triangles; then the middle one of the steps that a side has still to take halves
+// the one triangle that lies along it, all round the rim and round again; and after each the triangles beside it are laid along
+// the other diagonal where they must be, so that no triangle's circle holds another corner (Delaunay's rule, in the
+// plane's own measure: `cutPiece`). No corner ever stands inside a piece, so its triangles are as many as its rim has steps; and a
 // triangle under that rule has a circle no larger than the piece has room for, so no chart and no motion turns it over
 // (chain-gl-geom.js, evenTris, says why).
 //
 //   sheetOf(entry)             the entry's sheet, made once for the entry; null where it holds a strand that is none of these
 //   sheetLevelFor(sheet, kPx)  the level for a copy with kPx device px to the unit where it is largest
+//   stepAt(sheet, level)       how long a chord may be there
 //   leastOn(sheet.hull, a, b, c, of)  how near a copy comes: the least of a x + b y + c z on the tile (below)
 //   levelMesh(sheet, level)    { bytes, index, corners, fills, thin, bold }: SHEET_STRIDE bytes a corner (see `emit`), and how many
 //                              of the index's numbers are the pieces', the thin lines' and the bold lines', in that order
+//   indexAt(sheet, level)      { fills, lines }: those counts, before the mesh is made
 
 import { dist, unitPt } from './hyp.js';
 import { sampleHypSeg, madeOf, normalsOf } from './hyp-pieces.js';
@@ -41,9 +48,11 @@ export const SHEET_STRIDE = 28;
 export const SHEET_INKS = 16, SHEET_LOOKS = 4;
 /** How far a chord may stand off the side it stands for, device px. */
 const OFF_PX = 0.2;
-/** No chord is ever cut shorter than this, and no sheet has more levels. */
-const FINEST = 0.01;
-export const SHEET_LEVELS = 12;
+/** A sheet's last level is the first with no chord longer than this, and no sheet has more levels. */
+const FINEST = 0.005;
+export const SHEET_LEVELS = 24;
+/** A side that is no line of the plane (a funnel's cuff) is bent there already: it stands off its chord as a line 1.8 times as long would. */
+const ROUND = 1.8;
 
 const sheets = new WeakMap();
 /** An entry's sheet (above), or null. */
@@ -69,8 +78,7 @@ function makeSheet(entry) {
       const piece = pieceOf(of, inkOf('fill', s.color), inkOf('fill', flip));
       if (!piece) continue;
       pieces.push(piece);
-      piece.P.forEach(rises);
-      for (const e of piece.rim) longest = Math.max(longest, e.len * (e.t1 - e.t0));
+      for (const e of piece.rim) { rises(e.from); longest = Math.max(longest, e.size); }
       if (of.some((side) => !side.straight)) straight = false;
     } else if (s.look === 'edge' || s.look === 'plain') {
       const [a, b] = of, len = dist(a, b);
@@ -81,17 +89,36 @@ function makeSheet(entry) {
   }
   if (inks.length > SHEET_INKS || looks.length > SHEET_LOOKS) return null;
   lines.sort((p, q) => p.bold - q.bold);
+  coverSides(pieces);
   // (a side that is no line of the plane can stand out beyond the line between its ends)
   const round = pieces.flatMap((p) => p.rim.filter((e) => !e.side.straight).flatMap((e) => [0.25, 0.5, 0.75].map((u) => e.side.at(e.t0 + u * (e.t1 - e.t0)))));
-  const maxR = Math.acosh(top), grow = Math.exp(maxR), corners = pieces.flatMap((p) => p.P).concat(lines.flatMap((l) => [l.a, l.b]), round);
+  const maxR = Math.acosh(top), grow = Math.exp(maxR), corners = pieces.flatMap((p) => p.rim.map((e) => e.from)).concat(lines.flatMap((l) => [l.a, l.b]), round);
+  const most = longest > FINEST ? Math.min(SHEET_LEVELS - 1, Math.ceil(2 * Math.log2(longest / FINEST))) : 0;
   return {
-    inks, looks, pieces, lines, longest, straight,
-    most: longest > FINEST ? Math.min(SHEET_LEVELS - 1, Math.ceil(Math.log2(longest / FINEST))) : 0,
+    inks, looks, pieces, lines, longest, straight, most,
+    // (how many times the fifth of a pixel a chord as long as the longest side stands off, for each px to the unit)
+    over: (longest * longest) / (8 * OFF_PX),
     // (how far it goes from its tile's place, by the names the painter's cull reads: chain-gl-insts.js, cullHypBall)
     bounds: { maxR, maxScaleMul: grow, expNegMaxR: 1 / grow, coshMaxR: top, sinhMaxR: Math.sinh(maxR) },
     hull: hullOf(corners),
-    cut: -1, levels: [],
+    counts: [], levels: [],
   };
+}
+
+/**
+ * Where two pieces of a sheet have a side in common, the one that is laid first needs no soft edge along it (`covered`): the other piece is
+ * laid over all of that edge.
+ */
+function coverSides(pieces) {
+  const later = new Map(), near = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 1e-6 * p[2];
+  for (let i = pieces.length - 1; i >= 0; i--) {
+    const { rim } = pieces[i];
+    rim.forEach((e, k) => {
+      if (!e.side.straight) return;
+      const a = e.from, b = rim[(k + 1) % rim.length].from, key = Math.round(1e5 * (a[0] + b[0])) * 1e7 + Math.round(1e5 * (a[1] + b[1])), other = later.get(key);
+      if (!other) later.set(key, [a, b]); else e.covered = near(a, other[1]) && near(b, other[0]);
+    });
+  }
 }
 
 /** The smallest convex tile that holds the points: its corners and its sides' normals, by their coordinates, and the cosh of how long each side is. null for fewer than three. */
@@ -102,7 +129,7 @@ function hullOf(points) {
   const ring = half(all).concat(half(all.reverse())).map((q) => q.p);
   if (ring.length < 3) return null;
   const n = ring.length, N = normalsOf(ring), at = (list, i) => Float64Array.from({ length: n + 1 }, (_, k) => list[k % n][i]);
-  return { n, x: at(ring, 0), y: at(ring, 1), z: at(ring, 2), nx: at(N, 0), ny: at(N, 1), nz: at(N, 2), long: Float64Array.from(ring, (p, k) => Math.cosh(dist(p, ring[(k + 1) % n]))), h: new Float64Array(n + 1) };
+  return { n, x: at(ring, 0), y: at(ring, 1), z: at(ring, 2), nx: at(N, 0), ny: at(N, 1), nz: at(N, 2), long: Float64Array.from(ring, (p, k) => Math.cosh(dist(p, ring[(k + 1) % n]))) };
 }
 
 /**
@@ -112,62 +139,61 @@ function hullOf(points) {
  * through it). At a corner, or where the perpendicular meets a side, if it does so between the side's ends
  * (tile-walk.js, coshGapRow, asks the first of these of a hexagon).
  */
-export function leastOn({ n, x, y, z, nx, ny, nz, long, h }, a, b, c, of) {
-  let least = Infinity, inside = true;
-  for (let k = 0; k < n; k++) { const v = (h[k] = a * x[k] + b * y[k] + c * z[k]); if (v < least) least = v; }
-  if (of < 0 && least < 0) {
-    for (let k = 0; k < n; k++) if (h[k] > 0) return 0;
-    return leastOn({ n, x, y, z, nx, ny, nz, long, h }, -a, -b, -c, of);
-  }
-  h[n] = h[0];
-  for (let k = 0; k < n; k++) {
-    const s = -(a * nx[k] + b * ny[k] + c * nz[k]), w2 = of + s * s;
+export function leastOn({ n, x, y, z, nx, ny, nz, long }, a, b, c, of) {
+  const first = a * x[0] + b * y[0] + c * z[0], sign = of < 0 && first < 0 ? -1 : 1;
+  a *= sign; b *= sign; c *= sign;
+  let least = sign * first, inside = true;
+  for (let k = 0, here = least; k < n; k++) {
+    const next = a * x[k + 1] + b * y[k + 1] + c * z[k + 1], s = -(a * nx[k] + b * ny[k] + c * nz[k]), w2 = of + s * s;
+    if (next < least) { if (of < 0 && next < 0) return 0; least = next; }
     if (s > 1e-12) inside = false;
-    if (!(w2 > 0)) continue;
-    const w = Math.sqrt(w2), most = long[k] * w * (1 + 1e-12);
-    if (w < least && h[k] <= most && h[k + 1] <= most) least = w;
+    if (w2 > 0 && w2 < least * least) {
+      const w = Math.sqrt(w2), most = long[k] * w * (1 + 1e-12);
+      if (here <= most && next <= most) least = w;
+    }
+    here = next;
   }
   return inside && of > 0 ? 1 : least;
 }
 
-export function sheetLevelFor(sheet, kPx) {
-  const x = (kPx * sheet.longest * sheet.longest) / (8 * OFF_PX);
-  return x <= 1 ? 0 : x === Infinity ? sheet.most : Math.min(sheet.most, Math.ceil(0.5 * Math.log2(x)));
+export function sheetLevelFor({ over, most }, kPx) {
+  // (the first level l with 2^l no less than x)
+  const x = kPx * over;
+  return x <= 1 ? 0 : x < 1 << most ? 32 - Math.clz32(Math.ceil(x) - 1) : most;
 }
+export const stepAt = (sheet, level) => sheet.longest / 2 ** (level / 2);
+/** In how many steps no longer than h a side is laid. */
+const stepsOf = (size, h) => Math.max(1, Math.ceil(size / h - 1e-9));
 
-export function levelMesh(sheet, level) {
-  while (sheet.cut < level) {
-    const l = ++sheet.cut, h = sheet.longest / 2 ** l;
-    if (l > 0) for (const piece of sheet.pieces) refine(piece, h);
-    sheet.levels[l] = emit(sheet, h);
-  }
-  return sheet.levels[level];
+export const levelMesh = (sheet, level) => (sheet.levels[level] ||= emit(sheet, stepAt(sheet, level)));
+
+export function indexAt(sheet, level) {
+  const got = sheet.counts[level];
+  if (got) return got;
+  const h = stepAt(sheet, level);
+  let fills = 0, lines = 0;
+  for (const { rim } of sheet.pieces) { fills -= 6; for (const e of rim) fills += (e.covered ? 3 : 9) * stepsOf(e.size, h); }
+  for (const l of sheet.lines) lines += 6 * stepsOf(l.len, h);
+  return (sheet.counts[level] = { fills, lines });
 }
 
 // ---- a piece, cut into triangles
 
 /**
- * A piece as its rim stands at the coarsest: P its corners, rim the stretches of its sides from one corner to the
- * next ({ side, len, t0, t1, a }: a the corner it starts at), T its triangles, three corners each. A side that is no line
- * of the plane starts with its middle as a corner.
+ * A piece by its rim: the stretches of it from one corner to the next, { side, t0, t1, from: the corner it starts at, size: how long it is }.
+ * A side that is no line of the plane has its middle as a corner too.
  */
 function pieceOf(sides, ink, flip) {
-  const P = [], rim = [];
+  const rim = [];
   for (const side of sides) {
     if (!(side.len > 0) || !Number.isFinite(side.len) || side.point) continue;
     const from = side.from || side.at(0);
-    if (side.straight) { rim.push({ side, len: side.len, t0: 0, t1: 1, a: P.push(from) - 1 }); continue; }
-    rim.push({ side, len: side.len, t0: 0, t1: 0.5, a: P.push(from) - 1 });
-    rim.push({ side, len: side.len, t0: 0.5, t1: 1, a: P.push(side.at(0.5)) - 1 });
+    if (side.straight) { rim.push({ side, t0: 0, t1: 1, from, size: side.len, covered: false }); continue; }
+    rim.push({ side, t0: 0, t1: 0.5, from, size: 0.5 * ROUND * side.len, covered: false }, { side, t0: 0.5, t1: 1, from: side.at(0.5), size: 0.5 * ROUND * side.len, covered: false });
   }
-  const n = P.length;
-  if (n < 3) return null;
-  if (clockwise(P)) return pieceOf(turnedRound(sides), ink, flip);
-  // (convex: the triangles from one corner to every side it is not on)
-  const T = [];
-  for (let i = 1; i + 1 < n; i++) T.push(0, i, i + 1);
-  evenIn(T, P);
-  return { P, rim, T, ink, flip };
+  if (rim.length < 3) return null;
+  if (clockwise(rim.map((e) => e.from))) return pieceOf(turnedRound(sides), ink, flip);
+  return { rim, ink, flip };
 }
 
 /** Does the outline run clockwise, seen from above? On Klein's disc, where the plane's lines are straight. */
@@ -182,79 +208,93 @@ function clockwise(P) {
  */
 const turnedRound = (sides) => sides.map((s) => ({ ...s, from: s.at(1), at: (t) => s.at(1 - t) })).reverse();
 
-/** Is d under the plane through a, b and c, which run anticlockwise seen from above, by more than rounding? */
-function under(a, b, c, d) {
-  const u0 = b[0] - a[0], u1 = b[1] - a[1], u2 = b[2] - a[2], v0 = c[0] - a[0], v1 = c[1] - a[1], v2 = c[2] - a[2], w0 = d[0] - a[0], w1 = d[1] - a[1], w2 = d[2] - a[2];
+/** Is corner d under the plane through a, b and c, which run anticlockwise seen from above, by more than rounding? */
+function under(P, a, b, c, d) {
+  const x = P[3 * a], y = P[3 * a + 1], z = P[3 * a + 2], u0 = P[3 * b] - x, u1 = P[3 * b + 1] - y, u2 = P[3 * b + 2] - z;
+  const v0 = P[3 * c] - x, v1 = P[3 * c + 1] - y, v2 = P[3 * c + 2] - z, w0 = P[3 * d] - x, w1 = P[3 * d + 1] - y, w2 = P[3 * d + 2] - z;
   const vol = u0 * (v1 * w2 - v2 * w1) - u1 * (v0 * w2 - v2 * w0) + u2 * (v0 * w1 - v1 * w0);
   return vol < 0 && vol * vol > 1e-20 * (u0 * u0 + u1 * u1 + u2 * u2) * (v0 * v0 + v1 * v1 + v2 * v2) * (w0 * w0 + w1 * w1 + w2 * w2);
 }
+const next = (e) => (e % 3 === 2 ? e - 2 : e + 1);
 
 /**
- * The side between two triangles laid along the other diagonal of the two, as long as a corner of the one lies inside the
+ * A piece with its sides in equal steps no longer than h: P its corners in their order round it, three numbers each; T its triangles, three
+ * corners each; first[i] the corner that stretch i of the rim starts at, and after the last of them how many there are.
+ *
+ * Side e of the triangles runs from corner T[e] to corner T[next(e)]. `across` has the same side of the triangle beyond it, or -1 at the
+ * rim, and `along` the side that runs from each corner along the rim.
+ *
+ * The side between two triangles is laid along the other diagonal of the two as long as a corner of the one lies inside the
  * circle through the other three (Lawson's turns). On the hyperboloid the points of a circle lie in one plane, and those
  * inside it are cut off below that plane, so the question is a determinant, and it is asked right however a chart would bend the
  * two: evenTris (chain-gl-geom.js) asks it in the disc, where a long thin triangle can already lie turned over.
  */
-function evenIn(T, P) {
-  const E = T.length, n = P.length, nb = new Int32Array(E).fill(-1), seen = new Map(), next = (e) => (e % 3 === 2 ? e - 2 : e + 1);
-  for (let e = 0; e < E; e++) {
-    const a = T[e], b = T[next(e)], key = a < b ? a * n + b : b * n + a, f = seen.get(key);
-    if (f === undefined) seen.set(key, e); else { nb[e] = f; nb[f] = e; }
+export function cutPiece({ rim }, h) {
+  const m = rim.length, first = new Int32Array(m + 1);
+  for (let i = 0; i < m; i++) first[i + 1] = first[i] + stepsOf(rim[i].size, h);
+  const n = first[m], P = new Float64Array(3 * n), T = new Int32Array(3 * n - 6), across = new Int32Array(3 * n - 6).fill(-1), along = new Int32Array(n), todo = [];
+  for (let i = 0; i < m; i++) {
+    const { side, t0, t1, from } = rim[i], k = first[i + 1] - first[i];
+    P.set(from, 3 * first[i]);
+    for (let j = 1; j < k; j++) P.set(unitPt(side.at(t0 + ((t1 - t0) * j) / k)), 3 * (first[i] + j));
   }
-  const todo = [], join = (e, f) => { nb[e] = f; if (f >= 0) nb[f] = e; };
-  for (let e = 0; e < E; e++) if (nb[e] > e) todo.push(e);
-  for (let guard = 64 * E + 64; todo.length && guard > 0; guard--) {
-    const e = todo.pop(), f = nb[e];
-    if (f < 0) continue;
-    const e1 = next(e), e2 = next(e1), f1 = next(f), f2 = next(f1), a = T[e], b = T[e1], c = T[e2], d = T[f2];
-    if (T[f] !== b || T[f1] !== a) continue;
-    if (!under(P[a], P[b], P[c], P[d])) continue;
-    const nf1 = nb[f1], ne2 = nb[e2], ne1 = nb[e1], nf2 = nb[f2], t = e - (e % 3), s = f - (f % 3);
-    T[t] = a; T[t + 1] = d; T[t + 2] = c;
-    T[s] = b; T[s + 1] = c; T[s + 2] = d;
-    join(t, nf1); join(t + 1, s + 1); join(t + 2, ne2); join(s, ne1); join(s + 2, nf2);
-    todo.push(t, t + 2, s, s + 2);
+  const join = (e, f) => { across[e] = f; if (f >= 0) across[f] = e; else along[T[e]] = e; };
+  const settle = () => {
+    for (let guard = 64 * T.length + 64; todo.length && guard > 0; guard--) {
+      const e = todo.pop(), f = across[e];
+      if (f < 0) continue;
+      const e1 = next(e), e2 = next(e1), f1 = next(f), f2 = next(f1), a = T[e], b = T[e1], c = T[e2], d = T[f2];
+      if (!under(P, a, b, c, d)) continue;
+      const nf1 = across[f1], ne2 = across[e2], ne1 = across[e1], nf2 = across[f2], t = e - (e % 3), s = f - (f % 3);
+      T[t] = a; T[t + 1] = d; T[t + 2] = c;
+      T[s] = b; T[s + 1] = c; T[s + 2] = d;
+      join(t, nf1); join(t + 1, s + 1); join(t + 2, ne2); join(s, ne1); join(s + 2, nf2);
+      todo.push(t, t + 2, s, s + 2);
+    }
+  };
+  // (convex: the triangles from one corner to every side it is not on)
+  let E = 0;
+  for (let i = 1; i + 1 < m; i++, E += 3) {
+    T[E + 1] = first[i]; T[E + 2] = first[i + 1];
+    along[first[i]] = E + 1;
+    if (E) { join(E, E - 1); todo.push(E); }
   }
-  return T;
-}
-
-/** Every stretch of the rim longer than h is halved, and the triangle that has it with it; the inside is then cut anew (evenIn). */
-function refine(piece, h) {
-  const { P, rim } = piece, cut = new Map(), out = [], n = P.length;
-  for (let i = 0; i < rim.length; i++) {
-    const e = rim[i], b = rim[(i + 1) % rim.length].a;
-    if (!(e.len * (e.t1 - e.t0) > h * (1 + 1e-9))) { out.push(e); continue; }
-    const t = 0.5 * (e.t0 + e.t1), m = P.push(unitPt(e.side.at(t))) - 1;
-    cut.set(e.a * n + b, m);
-    out.push({ ...e, t1: t }, { ...e, t0: t, a: m });
+  along[first[m - 1]] = E - 1;
+  settle();
+  const wide = [];
+  for (let i = 0; i < m; i++) if (first[i + 1] - first[i] > 1) wide.push(first[i]);
+  for (let q = 0; q < wide.length; q++, E += 3) {
+    const a = wide[q], e = along[a], e1 = next(e), e2 = next(e1), b = T[e1], c = T[e2], end = b || n, mid = (a + end) >> 1, beyond = across[e1];
+    T[e1] = mid;
+    T[E] = mid; T[E + 1] = b; T[E + 2] = c;
+    along[mid] = E;
+    join(E + 1, beyond); join(e1, E + 2);
+    if (mid - a > 1) wide.push(a);
+    if (end - mid > 1) wide.push(mid);
+    todo.push(e2, E + 1);
+    settle();
   }
-  if (!cut.size) return;
-  const T = [], put = (...q) => T.push(...q);
-  for (let k = 0; k < piece.T.length; k += 3) {
-    let [a, b, c] = [piece.T[k], piece.T[k + 1], piece.T[k + 2]], x = cut.get(a * n + b), y = cut.get(b * n + c), z = cut.get(c * n + a);
-    const cuts = (x !== undefined) + (y !== undefined) + (z !== undefined);
-    if (cuts === 0) { put(a, b, c); continue; }
-    if (cuts === 3) { put(a, x, z, x, b, y, z, y, c, x, y, z); continue; }
-    // (turned so that a side that is cut is the first, and with two of them the other is the second)
-    while (x === undefined || (cuts === 2 && y === undefined)) { [a, b, c] = [b, c, a]; [x, y, z] = [y, z, x]; }
-    if (cuts === 1) put(a, x, c, x, b, c); else put(x, b, y, a, x, y, a, y, c);
-  }
-  piece.rim = out;
-  piece.T = evenIn(T, P);
+  return { P, T, first };
 }
 
 // ---- a level, as the card takes it
 
 /**
- * The sheet as it is cut now, its lines in steps no longer than h. A corner is SHEET_STRIDE bytes: its place; the way; and
+ * The sheet with its sides and its lines in steps no longer than h. A corner is SHEET_STRIDE bytes: its place; the way; and
  * four small numbers. A piece's rim is laid twice, for the soft edge a pixel wide round it: once as it is (0) and once to be drawn
  * out along the way (1), which is a place a little beyond the rim. A line's corners come in pairs, one for either side of it
  * (0 and 2), and the way is the line's own direction there.
  */
 function emit(sheet, h) {
-  const { pieces, lines } = sheet, steps = lines.map((l) => 2 ** Math.max(0, Math.ceil(Math.log2(l.len / h) - 1e-9)));
+  const { pieces, lines } = sheet, cut = pieces.map((p) => cutPiece(p, h)), steps = lines.map((l) => stepsOf(l.len, h));
   let corners = 0, fills = 0, thin = 0, bold = 0;
-  for (const p of pieces) { corners += p.P.length + p.rim.length; fills += p.T.length + 6 * p.rim.length; }
+  pieces.forEach(({ rim }, i) => {
+    const { T, first } = cut[i];
+    corners += first[rim.length];
+    fills += T.length;
+    // (a stretch with a soft edge has its corners drawn out, and the next one's first corner where that stretch has none)
+    rim.forEach((e, k) => { if (!e.covered) { const n = first[k + 1] - first[k]; fills += 6 * n; corners += n + (rim[(k + 1) % rim.length].covered ? 1 : 0); } });
+  });
   lines.forEach((l, i) => { corners += 2 * (steps[i] + 1); if (l.bold) bold += 6 * steps[i]; else thin += 6 * steps[i]; });
   const bytes = new ArrayBuffer(corners * SHEET_STRIDE), num = new Float32Array(bytes), small = new Uint8Array(bytes);
   const index = new (corners > 65535 ? Uint32Array : Uint16Array)(fills + thin + bold);
@@ -265,18 +305,21 @@ function emit(sheet, h) {
     small[s] = what; small[s + 1] = ink; small[s + 2] = flip; small[s + 3] = look;
     return v++;
   };
-  for (const { P, rim, T, ink, flip } of pieces) {
-    const at = v, m = rim.length;
-    for (const p of P) put(p, p, 0, ink, flip, 0);
+  const here = [0, 0, 0], before = [0, 0, 0], after = [0, 0, 0];
+  pieces.forEach(({ rim, ink, flip }, i) => {
+    const { P, T, first } = cut[i], at = v, n = P.length / 3, out = new Int32Array(n).fill(-1);
+    const corner = (k, to) => { to[0] = P[3 * k]; to[1] = P[3 * k + 1]; to[2] = P[3 * k + 2]; return to; };
+    for (let k = 0; k < n; k++) put(corner(k, here), here, 0, ink, flip, 0);
     for (const t of T) index[q++] = at + t;
-    const out = v;
-    for (let i = 0; i < m; i++) put(P[rim[i].a], hypOutwardPt(P[rim[i].a], P[rim[(i + m - 1) % m].a], P[rim[(i + 1) % m].a], 1), 1, ink, flip, 0);
-    for (let i = 0; i < m; i++) {
-      const j = (i + 1) % m, a = at + rim[i].a, b = at + rim[j].a;
-      index[q++] = a; index[q++] = b; index[q++] = out + j;
-      index[q++] = a; index[q++] = out + j; index[q++] = out + i;
-    }
-  }
+    const drawnOut = (k) => (out[k] >= 0 ? out[k] : (out[k] = put(corner(k, here), hypOutwardPt(here, corner((k || n) - 1, before), corner((k + 1) % n, after), 1), 1, ink, flip, 0)));
+    rim.forEach((e, r) => {
+      for (let k = first[r]; !e.covered && k < first[r + 1]; k++) {
+        const l = (k + 1) % n, a = drawnOut(k), b = drawnOut(l);
+        index[q++] = at + k; index[q++] = at + l; index[q++] = b;
+        index[q++] = at + k; index[q++] = b; index[q++] = a;
+      }
+    });
+  });
   lines.forEach(({ a, b, len, look, ink, flip }, i) => {
     const n = steps[i], pts = sampleHypSeg(a, b, n), at = v, sh = Math.sinh(len);
     for (let k = 0; k <= n; k++) {

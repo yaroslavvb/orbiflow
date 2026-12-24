@@ -24,7 +24,7 @@ section('his notes of Fri 4 Dec and Tue 8 Dec 2026: the marks of the group, show
       print: s.print, pane: s.pane, sig: s.sig, main: s.main, dec: s.dec, focus: document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : '' };
   });
   /** What the picture marked: the shapes and dots it drew at points, and what of the group it was handed to draw. */
-  const drawn = (pg) => pg.evaluate(() => { window.orbiflow.shot(); const m = window.orbiflow.marks(), sh = window.orbiflow.marksShown(); return { shapes: Object.values(m.n).reduce((a, b) => a + b, 0), dots: m.dots, ...sh }; });
+  const drawn = (pg) => pg.evaluate(() => { window.orbiflow.shot(); const m = window.orbiflow.marks(), sh = window.orbiflow.marksShown(); return { shapes: Object.values(m.n).reduce((a, b) => a + b, 0), dots: m.dots, folds: window.orbiflow.disc.renderPath() === 'domain-gl', ...sh }; });
   const none = (d) => d.off && d.shapes === 0 && d.dots === 0 && d.cones === 0 && d.mirrors === 0 && d.crosses === 0 && d.segs === 0 && d.glides === 0 && d.ideal === 0;
   /** The pane's own inks in the picture: the blue of its gyration points' marks and the red of its mirrors' lines. */
   const inks = (pg) => pg.evaluate(() => { const d = window.orbiflow.shot().data; let blue = 0, red = 0; for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; if (r + Math.abs(g - 114) + Math.abs(b - 178) < 40) blue++; else if (Math.abs(r - 213) + Math.abs(g - 94) + b < 40) red++; } return { blue, red }; });
@@ -92,7 +92,8 @@ section('his notes of Fri 4 Dec and Tue 8 Dec 2026: the marks of the group, show
         await snap(D, 'mc');
         got.push({ sig, has, n: a[has], a, off: none(b), f, back: await diff(D, 'ma', 'mc'), word: kb.word });
       }
-      ok(got.every((x) => x.n > 0 && !x.a.off && x.a.cones > 0 && x.off && x.f > 0 && x.back === 0 && x.word === 'marks=0'),
+      // (the painter that folds the plane has the marks of one cell in its own picture, and lists none)
+      ok(got.every((x) => (x.a.folds || (x.n > 0 && x.a.cones > 0)) && !x.a.off && x.off && x.f > 0 && x.back === 0 && x.word === 'marks=0'),
         'the mirrors\' lines go with them, on the plane, the hyperbolic plane and the sphere, and so do a glide\'s dashes, a crown\'s stretches of mirror and the dots of points at infinity; each picture comes back to the pixel',
         `(${got.map((x) => `${x.sig}: ${x.n} ${x.has}, ${x.a.cones} points, ${pct(x.f)} changed${x.off ? '' : ' NOT BARE'}${x.back === 0 ? '' : ' NOT BACK'}`).join('; ')})`);
     }

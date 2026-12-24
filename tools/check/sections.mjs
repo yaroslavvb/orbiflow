@@ -345,6 +345,8 @@ export const FILES = [
   'fluid/from-the-first-picture-of-the-jets-on-no-frame-waits-for-their-programs.mjs',
   'ui/a-chip-writes-its-card-once-and-a-row-is-drawn-between-pictures.mjs',
   'fluid/black-stays-black-under-a-fast-scroll.mjs',
+  'meters/a-picture-that-only-moves-is-no-pop-and-one-that-steps-is.mjs',
+  'pane/a-moving-picture-has-the-light-and-the-lines-of-the-one-at-rest.mjs',
   'unfold/zip-landing.mjs',
   'unfold/zip-corners.mjs',
 ];

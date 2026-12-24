@@ -86,7 +86,7 @@ import { isRingOrder } from '../src/marks.js';
 import { startsOf } from '../src/page-scene.js';
 import { mirrorCorners, ordersOf, ordersWith } from '../src/scene-by-feature.js';
 import { untilRest } from '../src/page-lod.js';
-import { standOf } from '../src/sphere.js';
+import { isSheetChart } from '../src/sphere-chart.js';
 import { pageOf, withPage } from './support/page-of.js';
 
 // PLAN_PATTERN_DEEP=1: every walk at its full width and six million combinations at random, for a machine with minutes to spare
@@ -1342,8 +1342,8 @@ function noteWeave({ encKey, times }, sphereWeave, kagome) {
 function warmMarks({ encKey, print, sphereChart, patZoom }, omitGen, drawOpts) {
   const box = disc.rect();
   const dpr = density();
-  // (on Lee's triangle and on Mercator's strip a mark has the size of the place it stands at: sphere-gl.js, sheetInk)
-  const stands = standOf(sphereChart) === 'ball' ? '' : '|' + drawOpts.sphereView.map((x) => x.toFixed(2)).join();
+  // (on a sheet a mark has the size of the place it stands at: sphere-gl.js, sheetInk)
+  const stands = isSheetChart(sphereChart) ? '|' + drawOpts.sphereView.map((x) => x.toFixed(3)).join() : '';
   // (each zoom that comes to rest: whether the marks' size has changed by it the painter says, and has nothing to do where it has not. By halves of the zoom, as
   // it was until Thu 24 Dec 2026, a smaller one left the marks to the first picture of the next turn)
   const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${patZoom.toFixed(3)}${stands}`;

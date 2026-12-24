@@ -3985,3 +3985,26 @@ test('skip-log: zoom cadence telemetry preserves effectiveFps, staleFrames, and 
   assert.equal(c1.cadenceDrop, true);
   logger.close();
 });
+
+test('an episode says what its pops count, and how long lay between the two pictures of each', async () => {
+  const { createFidelityTracker } = await import('../src/fidelity.js');
+  let clock = 900_000;
+  const fidelity = createFidelityTracker({ nowFn: () => clock - 800_000 });
+  assert.equal(fidelity.get().popRule, 2, 'pictures that step out of their own motion');
+  const sync = { frames: 0, skips: 0, fps: 60, clockHz: 60, events: [], slowFrames: [] }, sent = [];
+  const logger = createSkipLogger({
+    storage: makeMemoryStorage(), now: () => clock, perfNow: () => clock - 800_000,
+    flushDelayMs: 0, idleFlushDelayMs: 0, batchDelayMs: 0, attachLifecycle: false,
+    getSync: () => sync, getFidelity: () => fidelity.get({ episode: true }),
+    getView: () => ({ sig: '237', kind: 'H', print: 'chain', chart: 'disc', zoom: 1, tier: 0, playing: false, url: '#k=237' }),
+    search: '?skiplog=https://collector.test/ingest', send: (ep, body) => sent.push(JSON.parse(body)),
+  });
+  logger.onViewChange('init');
+  sync.frames += 15; clock += 500;
+  fidelity.injectPop({ kind: 'chroma-pop', dtMs: 16.66667 });
+  const ep = logger.flush('manual');
+  assert.deepEqual([ep.pops, ep.popRule, ep.popEvents[0].dtMs], [1, 2, 16.667]);
+  assert.deepEqual([sent.at(-1).popRule, sent.at(-1).popEvents[0].dtMs], [2, 16.667]);
+  const kept = compactReportForStorage(ep);
+  assert.deepEqual([kept.popRule, kept.popEvents[0].dtMs], [2, 16.667]);
+});

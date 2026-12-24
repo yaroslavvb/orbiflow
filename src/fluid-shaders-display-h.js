@@ -8,7 +8,7 @@ import {
   FOLD_H_DISPLAY_GLSL, foldHomeGLSL, HYP_CHILD_UNIFORMS_GLSL, HYP_CHILD_SAMPLE_GLSL, H_SCREEN_UNIFORMS_GLSL, COLOR_SYM_H_GLSL,
   SAMPLE_TAP_H_GLSL, MOBIUS_H_APPLY_GLSL, rimSetupH, HYP_RIM_FINISH_GLSL,
 } from './fluid-shaders-parts-h.js';
-import { SHADE_FLUID_GLSL } from './fluid-shaders-shade.js';
+import { SHADE_FLUID_H_GLSL } from './fluid-shaders-shade.js';
 
 // What both pictures of a frame are told, the exact one and the quick.
 const DISPLAY_H_HEADER_GLSL = GLSL_HDR + WALL_UBO_GLSL + `
@@ -41,7 +41,7 @@ const blendTapH = (qExpr, permExpr) =>
       vec4 tapInk = blendCuspInkH(tapRaw, ${qExpr});
       dye += uColorSym != 0 ? applyColorSym3(tapInk, ${permExpr}) : tapInk;`;
 
-const DISPLAY_H_COMMON_GLSL = HYP_MINKOWSKI_GLSL + FOLD_H_DISPLAY_GLSL + COLOR_SYM_H_GLSL + SHADE_FLUID_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + TAP_PHASE_GLSL + HYP_RIM_FINISH_GLSL + SAMPLE_TAP_H_GLSL + MOBIUS_H_APPLY_GLSL;
+const DISPLAY_H_COMMON_GLSL = HYP_MINKOWSKI_GLSL + FOLD_H_DISPLAY_GLSL + COLOR_SYM_H_GLSL + SHADE_FLUID_H_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + TAP_PHASE_GLSL + HYP_RIM_FINISH_GLSL + SAMPLE_TAP_H_GLSL + MOBIUS_H_APPLY_GLSL;
 
 // Where a point q that is home lies in the piece's pictures; a funnel's ends beyond them.
 const DOM_UV_OF_Q = 'uHasFunnel != 0 ? ((toDisc(q) - uDomCenter) / (2.0 * uDomHalf) + 0.5) : zToUv(toDisc(q), uDomCenter, uDomHalf)';
@@ -55,8 +55,10 @@ const makeDisplayHRestGlsl = (linearOut = false) => `
     float ppt = uFilter == 0 ? viewPptFromUv(uvDom, float(uDyeRes)) : 0.0;
     float lod = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvDom, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
     gHypSparkUv = uvDom;
-    dye = blendCuspInkH(sampleDyeClampedLod(uDye, uvDom, float(uDyeRes), uFilter, mag, ppt, uSimTime, lod, uUseMip), q);
-    dye = applyHypChild(dye, pos, mag);
+    if (!(onlyLightH(lod) && uCuspCount == 0 && uColorSym == 0)) {
+      dye = blendCuspInkH(sampleDyeClampedLod(uDye, uvDom, float(uDyeRes), uFilter, mag, ppt, uSimTime, lod, uUseMip), q);
+      dye = applyHypChild(dye, pos, mag);
+    }
     if (uColorSym != 0) {
       dye = applyColorSym3(dye, permRest);
       float symHorizon = smoothstep(float(uDyeRes > 512 ? 7.2 : 6.2), float(uDyeRes > 512 ? 9.4 : 8.4), lod);
@@ -303,14 +305,17 @@ uniform float uSimTime;
 uniform float uUseMip;
 ` + CUSP_DISPLAY_UNIFORMS_GLSL + HYP_CHILD_UNIFORMS_GLSL + `
 out vec4 o;
-` + SCREEN_TO_QPIC_GLSL + SHADE_FLUID_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + HYP_RIM_FINISH_GLSL + `
+` + SCREEN_TO_QPIC_GLSL + SHADE_FLUID_H_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + HYP_RIM_FINISH_GLSL + `
 void main() {` + rimSetupH(false, true) + `
   vec4 uvRec = texelFetch(uDisplayUv, ivec2(gl_FragCoord.xy), 0);
   float mag = uFilter == 0 ? viewMagFromUv(uvRec.xy, float(uDyeRes)) : 0.0;
   float ppt = uFilter == 0 ? viewPptFromUv(uvRec.xy, float(uDyeRes)) : 0.0;
   float lod = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvRec.xy, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
-  vec4 dye;
-  if (uCuspCount > 0 && uvRec.z >= 0.0) {
+  vec4 dye = vec4(0.0);
+  bool farInk = onlyLightH(lod) && (uCuspCount == 0 || (uCuspCount > 0 && uvRec.z < 0.0));
+  if (farInk) {
+    // (nothing of it is seen: applyHyperbolicRimAndMip)
+  } else if (uCuspCount > 0 && uvRec.z >= 0.0) {
     int cIdx = clamp(int(floor(uvRec.z)), 0, 3);
     float uCusp = clamp(uvRec.z - float(cIdx), 0.0, 0.99999);
     float bestS = uvRec.w;
@@ -334,7 +339,7 @@ void main() {` + rimSetupH(false, true) + `
     if (uCuspCount < 0) { gCuspWCount = 1.0; dye = veilInkH(dye, uvRec.xy); }
   }
   gHypSparkUv = uvRec.xy;
-  dye = applyHypChild(dye, pos, mag);
+  if (!farInk) dye = applyHypChild(dye, pos, mag);
   float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
   float cuspShare = gCuspWCount > 0.0 ? clamp(gCuspWSum / gCuspWCount, 0.0, 1.0) : 0.0;
   o = applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, mag, lod), uvRec.xy, lod, distRim, rimCov, cuspShare, 0, 0);

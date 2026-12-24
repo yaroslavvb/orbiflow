@@ -179,6 +179,7 @@ section('his notes of Fri 18 and Mon 21 Dec 2026: on Riemann\'s sphere every han
   for (const print of ['jets', 'fluid']) {
     const { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0]), `k=*632&chart=riemann&print=${print}&marks=1&ball=${FAR_IN.ball}&z=600&pan=${FAR_IN.pan}`);
     await rest(P);
+    await P.evaluate(() => window.orbiflow.waitShaders()); await waitFrames(P, 2);      // (on a first visit the canvas has them until that painter is made)
     const said = await P.evaluate(() => { const o = window.orbiflow, D = o.disc; return { zoom: o.state().zoom, over: D.marksOver(), lines: D.marksShown().lines }; });
     ok(said.zoom === 600 && said.over && said.lines > 0, `∗632, ${print}: opened at 600 times its mirrors are those of the painter that has the whole plane, before a hand has touched it`, JSON.stringify(said));
     await ctx.close();

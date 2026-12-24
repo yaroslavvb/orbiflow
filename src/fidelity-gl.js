@@ -5,6 +5,7 @@ import { compileProgramBatch, stageProgramSpec, stageProgramSpecs, finalizeStage
 import { LOOK_BYTES, PICTURE_COUNT, PICTURE_BYTES } from './jet-motion.js';
 import { BAND_MAX, bandBytes } from './jet-bands.js';
 import { programsAhead } from './programs-ahead.js';
+import { drawFirst } from './first-draw.js';
 
 export const CADENCE_BURST_LEN = 12;
 
@@ -54,20 +55,27 @@ export function createFidelityGL({
   onRedBytes = () => {},
   onStatsBytes = () => {},
   onCadenceBytes = () => {},
+  asyncCompile = false,
 } = {}) {
   let glCtx = null, failedGl = null, vao = null, ownsVao = false, gpuReady = false;
   let ahead = null;   // { gl, made }: the programs, on their way for this context
   /**
-   * The programs: null while they are made, then once, for they are the meter's from then on. Where the browser says when one is
-   * done they are made between the pictures, and the meter, which is asked for at every picture of a flow, is attached when they
-   * are there: linked in the Jets' first picture they held it up to 180 ms (his ask of Wed 23 Dec 2026, 12:40: "drops in frames,
-   * hitches"). Of a card that refuses one: it throws.
+   * The programs: null while they are made, then once, for they are the meter's from then on. In the page, and where the browser says
+   * when one is done, they are made between the pictures, and the meter, which is asked for at every picture of a flow, is attached when
+   * they are there: linked in the Jets' first picture they held it up to 180 ms (his ask of Wed 23 Dec 2026, 12:40: "drops in frames,
+   * hitches"). Each has its first draw then too, in a turn of its own: they came in two pictures one after the other, the comparison's
+   * twice, for it is laid over the last as well. Of a card that refuses one: it throws.
    */
-  function programsOf(gl) {
+  function programsOf(gl, corners) {
     const specs = [[QUAD_VS, DOWNSAMPLE_FS, { label: 'fidelity-ds' }], [QUAD_VS, REDUCE_FS, { label: 'fidelity-red' }]];
     if (useSpatialStats) specs.push([QUAD_VS, STATS_FS, { label: 'fidelity-stats' }]);
-    if (!gl.getExtension?.('KHR_parallel_shader_compile')) return compileProgramBatch(gl, specs);
-    if (ahead?.gl !== gl) { ahead?.made.forget(); ahead = { gl, made: programsAhead({ context: () => gl, specs }) }; }
+    if (!asyncCompile && !gl.getExtension?.('KHR_parallel_shader_compile')) return compileProgramBatch(gl, specs);
+    if (ahead?.gl !== gl) {
+      ahead?.made.forget();
+      const into = { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE }, over = { into, blend: ['ONE', 'ONE'], max: true };
+      ahead = { gl, made: programsAhead({ context: () => gl, specs,
+        furnish: ([small, change, stats]) => [[small], [change], [change, over], [stats]].filter(([made]) => made).map(([made, how = { into }]) => () => drawFirst(gl, corners, made, how)) }) };
+    }
     const programs = ahead.made.ask();
     if (programs === false) throw new Error('refused');
     if (programs) ahead = null;
@@ -192,7 +200,7 @@ export function createFidelityGL({
       return false;
     }
     let programs = null;
-    try { programs = programsOf(gl); } catch { failedGl = gl; return false; }
+    try { programs = programsOf(gl, emptyVao); } catch { failedGl = gl; return false; }
     if (!programs) return false;
     const prevFbo = safeGetParam(gl, gl.FRAMEBUFFER_BINDING);
     const prevTex = safeGetParam(gl, gl.TEXTURE_BINDING_2D);

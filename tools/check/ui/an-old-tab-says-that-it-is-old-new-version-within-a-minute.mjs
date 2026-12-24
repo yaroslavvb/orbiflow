@@ -14,7 +14,14 @@ section('an old tab says that it is old: "New version" within a minute of a newe
   const text = await (await fetch(base)).text(), made = { A: ['aaaaaaa', '2026-12-12T17:36:49.290Z'], B: ['bbbbbbb', '2026-12-12T21:05:07.000Z'] };
   const pageOf = (k) => text.replace(/(__ORBIFLOW_BUILD__=)"[^"]*"/g, `$1"${made[k][0]}"`).replace(/(__ORBIFLOW_BUILD_TS__=)"[^"]*"/g, `$1"${made[k][1]}"`);
   const pages = { A: pageOf('A'), B: pageOf('B') };
-  const boot = (f) => f.evaluate(async () => { const S = window.__screen, b = () => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig; for (let i = 0; i < 900 && !(i > 90 && b()); i++) await S.refresh(1000 / 60); return window.orbiflow.state().sig; });
+  // (the page is up, and has made everything: the pattern is drawn again as each of its painters' programs comes, and that is
+  // no picture drawn for the question)
+  const boot = (f) => f.evaluate(async () => {
+    const S = window.__screen, b = () => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig;
+    for (let i = 0; i < 900 && !(i > 90 && b()); i++) await S.refresh(1000 / 60);
+    await S.made(1000 / 60);
+    return window.orbiflow.state().sig;
+  });
   const markIn = (f) => f.evaluate(() => { const b = document.getElementById('new-build'), r = b ? b.getBoundingClientRect() : null; return { shown: !!r && r.width > 0 && r.height > 0, says: b ? b.textContent.trim() : '', x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, inside: !!r && r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight }; });
 
   /** A tab on build A, at one of the two hosts; `host.live` is the build that host serves now, and `host.asks` what the page asked it for. */

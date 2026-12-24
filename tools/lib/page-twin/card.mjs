@@ -29,7 +29,7 @@ const TYPES = {
   float: 'FLOAT', vec2: 'FLOAT_VEC2', vec3: 'FLOAT_VEC3', vec4: 'FLOAT_VEC4', int: 'INT', ivec2: 'INT_VEC2', ivec3: 'INT_VEC3',
   ivec4: 'INT_VEC4', uint: 'UNSIGNED_INT', uvec2: 'UNSIGNED_INT_VEC2', uvec3: 'UNSIGNED_INT_VEC3', uvec4: 'UNSIGNED_INT_VEC4', bool: 'BOOL',
   bvec2: 'BOOL_VEC2', bvec3: 'BOOL_VEC3', bvec4: 'BOOL_VEC4', mat2: 'FLOAT_MAT2', mat3: 'FLOAT_MAT3', mat4: 'FLOAT_MAT4',
-  sampler2D: 'SAMPLER_2D', samplerCube: 'SAMPLER_CUBE', sampler2DArray: 'SAMPLER_2D_ARRAY', sampler3D: 'SAMPLER_3D',
+  sampler2D: 'SAMPLER_2D', samplerCube: 'SAMPLER_CUBE', sampler2DArray: 'SAMPLER_2D_ARRAY', sampler3D: 'SAMPLER_3D', usampler2D: 'UNSIGNED_INT_SAMPLER_2D',
 };
 const typeOf = (type) => GL[TYPES[type]] ?? refuse(`a type it does not know: ${type}`);
 const refuse = (words) => { throw new Error(words); };

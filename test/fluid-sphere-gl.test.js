@@ -1313,16 +1313,14 @@ test('fluid-sphere shaders, zoom composite, and fluid-sphere-gl support projdisc
   const Vid = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const frame = (chart, more = {}) => ({ wPx: 800, hPx: 600, W: 800, H: 600, cx: 400, cy: 300, Rpx: 260, chart, picToDom: { view: Vid, peircePan: [0, 0] }, tier: 0, ...more });
   const CHARTS = { globe: 0, stereo: 1, peirce: 2, projdisc: 3, lambert: 4 };
-  // fluid-sphere-gl clears the screen for the disc charts 0, 3, 4 (the globe, the projective disc, Lambert's), and
-  // neither for the others nor for a frame it is asked to draw into a target of its own
-  for (const [chart, id] of Object.entries(CHARTS)) {
-    clears.length = 0;
-    assert.equal(solver.render(frame(chart)), true, `${chart}: drawn`);
-    const onScreen = clears.filter((c) => c.fbo === null && c.bits === gl.COLOR_BUFFER_BIT).length;
-    assert.equal(onScreen, id === 0 || id === 3 || id === 4 ? 1 : 0, `${chart}: ${onScreen} clears of the screen`);
-    clears.length = 0;
-    assert.equal(solver.render(frame(chart, { targetFbo: { fbo: { id: 'target' } } })), true, `${chart}: drawn into a target`);
-    assert.equal(clears.filter((c) => c.bits === gl.COLOR_BUFFER_BIT).length, 0, `${chart}: a target of its own is not cleared`);
+  // in every chart the picture begins on an empty target, the screen or one of its own, though most cover all of it: a card that draws by tiles
+  // else reads back what is about to be painted over (drawFullscreen, gl-utils.js)
+  for (const chart of Object.keys(CHARTS)) {
+    for (const targetFbo of [null, { fbo: { id: 'target' } }]) {
+      clears.length = 0;
+      assert.equal(solver.render(frame(chart, { targetFbo })), true, `${chart}: drawn`);
+      assert.deepEqual(clears, [{ bits: gl.COLOR_BUFFER_BIT, fbo: targetFbo && targetFbo.fbo }], `${chart}, into ${targetFbo ? 'a target of its own' : 'the screen'}: emptied once`);
+    }
   }
   // under a turn every chart but a panning Peirce takes the two-pass tent (canTentChart: projdisc (3) and lambert (4)
   // too), and its sheet is the chart's own: only the globe narrows its sheet to the turn

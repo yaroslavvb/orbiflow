@@ -26,13 +26,14 @@ import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
 import {
-  GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
-  createGlBuffer, createColorTex, attachTex2D, sizeCanvas,
+  GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
+  createGlBuffer, createColorTex, attachTex2D, sizeCanvas, askAhead,
 } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
 import { shaderCompile } from './shader-compile.js';
+import { drawFirst, nameOfTexts } from './first-draw.js';
 import { UHP_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 const MAX_WALLS = 48;
@@ -470,13 +471,7 @@ uniform vec2 uInvPxScale;
 uniform vec2 uCenter;
 uniform float uRpx;
 out vec4 o;
-vec3 srgbToLin(vec3 c) {
-  vec3 x = max(c, vec3(0.0));
-  return x * (x * (0.305306011 * x + 0.682171111) + 0.012522878);
-}
-vec3 linToSrgb(vec3 c) {
-  return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2));
-}
+${SHUTTER_LIGHT_GLSL}
 float tapPhase() {
   if (uJitter <= 0.5) return 0.5;
   return ${tapNoiseGlsl('uTurn')};
@@ -490,16 +485,16 @@ vec4 sampleShutAt(vec2 posAt, out float valid) {
 `;
 
 // The shutter's blur, one shader for the three geometries: at a pixel of the picture it looks back along the frame's
-// step, takes the source picture at `taps` moments of it, and averages them as light. What is each chart's own, as
-// GLSL text that is put in where it stands:
+// step, takes the source picture at `taps` moments of it, and averages them as light. (There and back by the pair that
+// the Clocks' shutter has, gl-utils.js. A plain power out of the cubic took dark water of 9 of 255 to 16 in two passes:
+// until Wed 23 Dec 2026 the whole ground of the Ripples grew lighter in the one picture in which a hand began to move
+// it, and dark again in the one after it stopped, on every chart but the globe.) What is each chart's own, as GLSL text
+// that is put in where it stands:
 //   uniforms  its declarations, and the GLSL they call (after BLUR_HEAD)
 //   setup     in main(), before the taps: where the pixel is on the surface, and where that stood a step before
 //   at        in the loop: where it stands at the moment tau
 //   place     in the loop: its place on the screen then (posAt), and whether that is on the picture (ok)
-//   light     after the loop: the taps' light back to the colour `acc` (the sphere's has its own; the matched light
-//             pairs, CC-4, wait with the fixes)
-const BLUR_LIGHT = `  vec3 acc = wSum > 0.0 ? linToSrgb(accLin / wSum) : baseCol;`;
-const blurShader = ({ uniforms, setup, at, place, light = BLUR_LIGHT }) => `${BLUR_HEAD}
+const blurShader = ({ uniforms, setup, at, place }) => `${BLUR_HEAD}
 ${uniforms}
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
@@ -520,9 +515,9 @@ ${at}
 ${place}
     float v;
     vec4 s = ok > 0.5 ? sampleShutAt(posAt, v) : vec4(0.0);
-    if (ok > 0.5 && v > 0.5 && s.a > 0.02) { accLin += srgbToLin(s.a < 0.996 ? (s.rgb / s.a) : s.rgb); wSum += 1.0; }
+    if (ok > 0.5 && v > 0.5 && s.a > 0.02) { accLin += lightIn(s.a < 0.996 ? (s.rgb / s.a) : s.rgb); wSum += 1.0; }
   }
-${light}
+  vec3 acc = wSum > 0.0 ? lightOut(accLin / wSum) : baseCol;
   o = vec4(acc * base.a, base.a);
 }`;
 
@@ -564,7 +559,7 @@ uniform vec4 uEuclidParam;
 uniform vec4 uPrevVi0;
 uniform vec4 uPrevVi1;
 uniform mat3 uRiemannT;
-uniform mat3 uPrevRiemannT;
+uniform mat3 uPrevFromNow;
 ${RIEMANN_GLSL}`,
   setup: `  vec2 wp = vec2(0.0);
   vec3 pScreen = vec3(0.0, 0.0, 1.0);
@@ -598,10 +593,12 @@ ${RIEMANN_GLSL}`,
     } else if (uEuclidChart == 2) {
       vec2 wN = wpAt / max(1e-3, uEuclidParam.x);
       float w2 = dot(wN, wN);
-      vec3 qPrev = vec3(2.0 * wN, 1.0 - w2) / (1.0 + w2);
-      vec3 psPrev = uPrevRiemannT * qPrev;
-      if (psPrev.z <= 0.01) ok = 0.0;
-      posAt = uCenter + vec2(psPrev.x, -psPrev.y) * uRpx;
+      // (the ball's turn goes by the moment, as the pan does, and back along it. Until Thu 24 Dec 2026 every moment had the
+      // whole turn, and the wrong way: a picture two steps ahead of the ball and sharp, which fell back as the hand let go)
+      vec3 psAt = (vec3(2.0 * wN, 1.0 - w2) / (1.0 + w2)) * uRiemannT;
+      psAt = normalize(mix(psAt, uPrevFromNow * psAt, tau));
+      if (psAt.z <= 0.01) ok = 0.0;
+      posAt = uCenter + vec2(psAt.x, -psAt.y) * uRpx;
     } else if (uEuclidChart == 3) {
       float r = uEuclidParam.y * exp(wpAt.y / max(1e-3, uEuclidParam.x));
       float th = wpAt.x / max(1e-3, uEuclidParam.x);
@@ -670,16 +667,6 @@ ${INSIDE_GLSL}    pScreen = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 
       vec2 zAt = (baseZ - uPeircePan) + dz + panAt;
       posAt = uCenter + vec2(zAt.x, -zAt.y) * uSphereScale;
     }`,
-  light: `  vec3 linear = accLin / max(1.0, wSum);
-  vec3 acc = linToSrgb(linear);
-  // The fast cubic on the way in is not the inverse of pow(1/2.2).
-  // Refine its inverse so a switch between one and two passes does
-  // not brighten the dark water by several byte levels.
-  if (uSphereChart == 0) {
-    vec3 slope = acc * (0.915918033 * acc + 1.364342222) + 0.012522878;
-    acc -= (srgbToLin(acc) - linear) / slope;
-  }
-  if (wSum <= 0.0) acc = baseCol;`,
 });
 
 // h = 1 - dot(source, point). A source at depth z reaches a dot of
@@ -771,6 +758,29 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       stagedBlur[kind] = null;
     }
   }
+  /**
+   * The first draws with the programs of a ground (first-draw.js), each in a turn of its own. With the rings' that onto the canvas, as long
+   * as none are there: their first picture waits for it, and for no more. With the blur's, which is made once they are up, both into a
+   * picture of the screen's kind, as they draw while the pattern moves: the first move of a hand made these two in one picture, and the
+   * blur's onto the canvas, some 280 ms on an iPad.
+   */
+  function firstDrawsOf(kind, made, isMain) {
+    const first = (srcText, into, program) => ({
+      key: nameOfTexts(VS, srcText) + (into ? 'shown' : 'canvas'), weight: VS.length + srcText.length,
+      draw() {
+        const p = program();
+        if (!p || (!into && log.frames)) return false;
+        [wallUbo, srcUbo, frameUbo].forEach((rows, i) => gl.bindBufferBase(gl.UNIFORM_BUFFER, i, rows));
+        drawFirst(gl, vao, p, { into });
+      },
+    });
+    if (isMain) {
+      bindUbo(gl, made.prog, 'SrcBlock', 1); bindUbo(gl, made.prog, 'SrcFrameBlock', 2);
+      return [first(SOURCES[kind], null, () => made)];
+    }
+    const shown = { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE };
+    return [first(SOURCES[kind], shown, () => progs[kind]), first(BLUR_SOURCES[kind], shown, () => made)];
+  }
   function compileCached(kind, cache, srcText, isMain) {
     if (cache[kind] !== undefined) return cache[kind];
     if (asyncCompile) {
@@ -787,6 +797,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
         label: isMain ? 'Compiling ripples shader' : 'Compiling ripples motion shader',
         priority: isMain ? 2 : 0,
         isCancelled: () => lost || !gl || !ready,
+        firstDraws: (i, made) => firstDrawsOf(kind, made, isMain),
         onDone([p]) {
           delete cmap[kind];
           if (lost || !gl || !ready) return;
@@ -873,7 +884,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
   function init() {
     if (tried) return ready;
     tried = true;
-    gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    gl = askAhead(canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }));
     if (!gl) { log.failed = 'no WebGL2'; return false; }
     parallelExt = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
     vao = gl.createVertexArray();
@@ -1057,8 +1068,9 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       const iDx = -(iv0 * Vi[2] + iv1 * Vi[5]), iDy = -(iv3 * Vi[2] + iv4 * Vi[5]);
       gl.uniform4f(bu.uPrevVi0, iv0 * Vb[0] + iv1 * Vb[3], iv0 * Vb[1] + iv1 * Vb[4], iv0 * Vb[2] + iv1 * Vb[5] + iDx, 0);
       gl.uniform4f(bu.uPrevVi1, iv3 * Vb[0] + iv4 * Vb[3], iv3 * Vb[1] + iv4 * Vb[4], iv3 * Vb[2] + iv4 * Vb[5] + iDy, 0);
-      const rvPrev = bef.riemannView || DEFAULT_RIEMANN;
-      gl.uniformMatrix3fv(bu.uPrevRiemannT, false, toColMajor3(rvPrev, mat2));
+      // (and of Riemann's sphere, as of the sphere below)
+      const rvNow = (Ge && Ge.riemannView) || DEFAULT_RIEMANN, rvPrev = bef.riemannView || DEFAULT_RIEMANN;
+      gl.uniformMatrix3fv(bu.uPrevFromNow, false, mul3(rvPrev, toColMajor3(rvNow, scratchA), mat2));
       const scE = (Ge && Ge.chartId === RIEMANN_ID && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
       const dPan = Math.hypot(Vi[2] - Vb[2], Vi[5] - Vb[5]) * scE;
       const dRot = Math.abs(Math.atan2(Vi[3], Vi[0]) - Math.atan2(Vb[3], Vb[0])) * 0.4 * Math.hypot(W, H);
@@ -1121,7 +1133,8 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       sizeCanvas(canvas, wPx, hPx);
       const u = p.u;
       const shut = args.shut;
-      const canShut = !!(shut && shut.open > 0 && shut.taps > 1 && shut.before);
+      // (the blur knows the charts and not the deep camera: past 16 times a moving picture has none, and is painted on the canvas itself)
+      const canShut = !!(shut && shut.open > 0 && shut.taps > 1 && shut.before) && !(K === 'H' && view.geom.deep);
       const useShut = !!(canShut && blurProgramFor(K));
       const bwPx = useShut ? Math.max(2, Math.round(wPx * shutSlow)) : wPx;
       const bhPx = useShut ? Math.max(2, Math.round(hPx * shutSlow)) : hPx;
@@ -1147,7 +1160,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       let shutTaps = 0, shutN1 = 0, shutN2 = 0, blurPasses = 0, blurJitter = false;
-      if (fbo && !(K === 'H' && view.geom.deep)) {
+      if (fbo) {
         const bp = blurProgramFor(K);
         const bu = bp.u;
         shutTurn = (shutTurn + 1) % 1024;

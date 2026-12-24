@@ -22,22 +22,25 @@ export function qualityProbe(changed) {
 
   // End the warmup and clear the previous pop's cooldown. A fresh source
   // keeps the first sample from being compared with the last painted frame.
+  // A picture that moves is judged with the ones beside it (src/fidelity.js):
+  // two pictures before the switch, the switch, and three after it.
   skipLog.flush('marker');
   fidelity.reset();
-  const before = fidelity.get(), t = performance.now();
+  const before = fidelity.get(), t = performance.now(), P = 1000 / 60;
   const meta = { source: 'canary-' + before.generation, renderPath: 'domain-gl', moving: true };
-  fidelity.sampleCanvasPixels(sharp, side, side, { ...meta, t: t - 80, drsScale: 1, ppt: 1 });
-  fidelity.noteTransition('lod-switch', { fromReduced: false, toReduced: true, fromScale: 1, toScale: 0.72 });
-  fidelity.sampleCanvasPixels(changed ? coarse : sharp, side, side, {
-    ...meta, t, drsScale: 0.72, ppt: 1.39, lodChanged: true,
-  });
+  for (let k = 0; k < 6; k++) {
+    if (k === 2) fidelity.noteTransition('lod-switch', { fromReduced: false, toReduced: true, fromScale: 1, toScale: 0.72 });
+    fidelity.sampleCanvasPixels(changed && k >= 2 ? coarse : sharp, side, side, {
+      ...meta, t: t - (5 - k) * P, ...(k < 2 ? { drsScale: 1, ppt: 1 } : { drsScale: 0.72, ppt: 1.39 }), lodChanged: k === 2,
+    });
+  }
 
   const after = fidelity.get(), episode = skipLog.flush('marker');
   const readbacks = after.readbacks - before.readbacks, pops = after.pops - before.pops;
   const reported = episode?.pops ?? null, events = episode?.popEvents ?? [];
   const switches = events.filter((event) => event.kind === 'lod-switch').length;
   const expected = changed ? 1 : 0;
-  const ok = readbacks === 2 && pops === expected && reported === expected
+  const ok = readbacks === 6 && pops === expected && reported === expected
     && events.length === expected && switches === expected;
   return { ok, pops, reported, switches, readbacks };
 }

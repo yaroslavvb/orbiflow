@@ -156,3 +156,31 @@ test('the tiler, moved along a slide and back, holds the tiles tilesNear takes w
     assert.ok(incremental > 0, `${sig}: every step walked the tiles afresh`);
   }
 });
+
+test('a step of the kept walk looks up the tiles that come and go, and not those that stay', () => {
+  // (the telemetry of 16 to 23 Dec 2026: the Quotient under a finger spent 4 ms a picture in the walk alone, most of it in 27 thousand look-ups
+  // for 4 thousand tiles that were all there already. A tile that comes is looked up by each tile it touches, about four times;
+  // until then it was 20 look-ups and more for each, and hundreds in a slow slide)
+  const P = TileSet.prototype, probe = P._probeXYZ;
+  let asked = 0;
+  P._probeXYZ = function (...a) { asked++; return probe.apply(this, a); };
+  try {
+    for (const sig of SURFACES) {
+      const m = makeModel(parseSignature(sig)), tiler = createIncrementalTiler();
+      let looks = 0, moved = 0, steps = 0;
+      assert.ok(m.geo.nb.flat().every((list) => list.length < 31), `${sig}: a tile has more neighbours than a whole number has bits for (tiler.js, near)`);
+      for (let k = 0; k < 24; k++) {
+        const ang = 0.3 + 0.02 * k;
+        shift(m, mul(mul(rot(ang), tx(0.03)), rot(-ang)));
+        fence(m);
+        const before = asked, res = tiler.update(m.geo, 4.4, null, null, { needM: false });
+        if (res.rebuilt) continue;
+        steps++;
+        looks += asked - before;
+        moved += res.added + res.evicted;
+      }
+      assert.ok(steps > 12, `${sig}: only ${steps} of 24 steps kept the walk`);
+      assert.ok(looks <= 8 * moved + steps, `${sig}: ${looks} look-ups in ${steps} steps in which ${moved} tiles came or went`);
+    }
+  } finally { P._probeXYZ = probe; }
+});

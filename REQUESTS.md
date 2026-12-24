@@ -27023,13 +27023,248 @@ Each was made on a branch of its own and tried again by somebody who had not wri
 
 **Tests ran on his laptop** all that night, by his word of 22:38. What the telemetry has of it until the morning of 24 Dec is no measure of the page.
 
+### 15. The iPad's card did a fifth of its work on the Jets for nothing
+
+**Telemetry.** On ∗642's band, one level down and at rest, his iPad Pro M4 lost 1,799 of 36,132 pictures. Dragged there it lost 1,028 of 5,523, with the fastest place going by about 820 px a step.
+
+**Cause.**
+
+- 29 of the 34 passes of a resting frame on the band were painted onto a target whose old content nobody needed, and the card had not been told so. It fetched 53 MB for nothing, 60 times a second.
+- Narrow jets take two steps of the fluid in a frame, and the second laid its ink in a pass of its own.
+- The glow was taken and laid over the whole canvas, though a disc covers less than half of it.
+- Where only the average of the ink's light is seen, near the rim, the ink itself was read and shaded all the same: three quarters of the painted pixels on ∗642's disc.
+- Under a long smear the sharp picture had 78 % of its side as its least, however long the smear was.
+- And one fault of the light came to view. Where many copies fall on a pixel the average of the ink's light is seen, and it is brighter than thin ink. How much of it is seen went by the picture's own pixels, so a moving picture that is painted smaller was brighter than the one at rest: by 3 to 7 % on a tablet and a laptop, by up to 13 % on a phone.
+
+**Built.**
+
+- Every pass that paints its whole target says so first. The ink of the second step goes in with the pass that moves it. The glow keeps to the box of a round picture. The ink is not read where only its average shows ([`src/gl-utils.js`](src/gl-utils.js), [`src/fluid-gl-splats.js`](src/fluid-gl-splats.js), [`src/fluid-bloom-gl.js`](src/fluid-bloom-gl.js), [`src/fluid-shaders-parts-h.js`](src/fluid-shaders-parts-h.js)).
+- On a tablet that has gone down a level, and nowhere else, the smeared picture goes smoothly down to 62 % of its side as the smear grows from 10 to 60 px ([`src/fluid-quality.js`](src/fluid-quality.js)).
+- The average of the light is weighed by the window's pixels, whatever size the picture has ([`src/fluid-display-uniforms.js`](src/fluid-display-uniforms.js)).
+
+**How it was checked.** Whole frames on the mini's M4, the iPad's kind of card, at the iPad's size and one level down, old and new by turns, read by the builder and again by a second reader, whose numbers these are:
+
+| | before | now | run against run |
+|---|---|---|---|
+| ∗642 on the band, at rest | 3.91 ms | 3.65 ms | 9 % less |
+| 3333 on the band, at rest | 3.93 ms | 3.67 ms | 6 % |
+| ∗732 on the band, at rest | 3.92 ms | 3.48 ms | 11 % |
+| ∗642 on the disc, at rest | 3.52 ms | 2.86 ms | 18 % |
+| 3333 on the disc, at rest | 3.44 ms | 2.96 ms | 13 % |
+| his flick on ∗642's band, the quick half | 7.35 ms | 5.96 ms | 19 % |
+| his flick on 3333's band, the quick half | 7.16 ms | 6.10 ms | 15 % |
+
+- The memory that the card fetches for a resting frame of ∗642's band: 69.6 MB before, 8.6 now.
+- At rest the picture is the same: of 28 looks 25 are equal to the bit, and three differ by 1 of 255 in up to four pixels.
+- In motion it has the light of the mean of 96 sharp pictures to within 2 %, in all fifteen views that were measured, in the dark theme.
+- In the light theme the first form of this left the moving Jets 4 to 10 % too light. They are within 1.5 % of the light at rest now on most charts and sizes, under a slow hand and a fast one. Under a fast one 3333's half-plane and ∗2223's disc are 2 to 3 % too dark, where the page before had them 3 to 9 % too dark.
+- Under the flick the small copies near the rim are a little softer. The size changes with the smear and never by a step, but for the moment in which the page itself goes a level down.
+
+**Left.** The band at rest gains less than the discs, so an iPad one level down may go on losing some pictures there.
+
+**Not tried.** The iPad itself.
+
+**Waiting for his look** · on the iPad, a quick flick along the band and then a minute at rest: [∗642 in the Jets on the band](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&chart=band).
+
+### 16. What was still slow of the telemetry's worst views
+
+**Telemetry.** The hundred episodes that lost the most since 12 Dec, played again on the joined tree at their own devices' sizes. Most of them are inside a picture's time now. Two things were still slow through the page's own script: the Quotient on hyperbolic surfaces under a finger, a wheel or a slider, and every print of the disc pinched past 16 times. In that last view he had lost 88 pictures over 28 visits.
+
+**Cause.**
+
+- The walk over the tiles keeps them from picture to picture, and still looked up every neighbour of every tile at the rim again each time: 26,629 look-ups for oo on the band.
+- A line's arrows were tried along the whole line, out to where none is large enough to be drawn: 4,587 places for 54 arrows.
+- The Quotient's sheets had twice the corners that a fifth of a pixel needs.
+- Under a slider each step's tiles and marks were laid out to be kept, though the next step is another surface.
+- Past 16 times each picture of a pinch walked up to 13,000 tiles afresh, as far as if the rim were in sight.
+
+**Built.** Each of these is asked for once, or only as far as the picture reaches ([`src/tiler.js`](src/tiler.js), [`src/marks.js`](src/marks.js), [`src/tile-sheet.js`](src/tile-sheet.js), [`src/chain-gl-sheets.js`](src/chain-gl-sheets.js), [`src/pattern.js`](src/pattern.js), [`src/page-camera.js`](src/page-camera.js), [`src/hyp-deep-zoom.js`](src/hyp-deep-zoom.js)). Past 16 times the walk goes no farther than the picture does, but for two kinds of view that need the tiles outside it. On a surface with a cusp the mirrors of a window in the cusp are told from there, and a weave has the colors of its strands from there. Both walk as far as before, and gain nothing there.
+
+Two faults of the picture came to light and are mended: the Quotient's sides far in on Klein's disc stood up to 31 px off their lines at a zoom of 60, and zoomed in on a surface with handles the Commas lost some of their commas.
+
+**How it was checked.** The page's script and the card for one picture, at the median, on the mini's M4 with nothing of ours beside it, old and new by turns, measured again by a second reader:
+
+| | the script, before | now | the card, before | now |
+|---|---|---|---|---|
+| oo in the Quotient on the band, a drag | 5.7 ms | 3.4 ms | 12.1 ms | 10.4 ms |
+| ∗642 there, a drag | 3.6 ms | 1.8 ms | 7.7 ms | 5.2 ms |
+| ooo in the Quotient, three sliders | 7.3 ms | 5.1 ms | 9.1 ms | 6.2 ms |
+| ooo in the Quotient, three sliders and a wheel | 4.7 ms | 3.5 ms | 12.8 ms | 7.0 ms |
+| ∗642 in the Quotient at 32 times, a pinch | 12.5 ms | 5.8 ms | | |
+
+- The Quotient on ooo's disc under a wheel gains nothing on the card: 22 ms of an M4, before and now.
+- 28 random walks over the tiles, 4.7 million of them, and 532,188 arrows: none differs. The other prints are equal to the last bit, and the Quotient's edges move by a fifth of a pixel at the most.
+
+**Left.** The dearest single picture of a gesture is hardly better. When the rim comes into the window past 16 times, one picture still makes all its tiles anew (`QUEUE.md`).
+
+**Not tried.** The iPad.
+
+**Waiting for his look** · on the iPad, a pinch far in and a drag there: [∗642 in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=*642&print=quotient).
+
+### 17. A first visit stood for a second while the card built the painter's programs
+
+**Telemetry.** A new visitor has it, and so has he on each of his devices after a build that changes a program. Parts 3 and 12 had moved this work out of the pictures. What was left stood in one row.
+
+**Cause.** The card builds a program at its first draw, on the one thread that also puts every page's pictures on the screen. The painter of the Quotient, the Clocks and the strands sent some two dozen such draws in one go: 0.8 to 1.2 s on an M4 in which no picture could change. Its slices counted the script's time, which is nothing, and not the card's. And the row had built the wrong kind for a picture at rest, so 3333's Quotient built its programs once more in its first picture.
+
+**Built.**
+
+- The page has one line to its card, for all of its canvases. A program's first draw takes a turn there: one at a time under a moving picture, and those first that a picture waits for ([`src/first-draw.js`](src/first-draw.js)).
+- Nobody asks the card anything while it is at such a draw. What a painter has to ask it asks as its context opens ([`src/gl-utils.js`](src/gl-utils.js)).
+- What only another chart or print would need is made at rest, a second after the hand has gone.
+- The browser keeps a list of the programs that its card has built before (short sums of their text, in the page's own storage), so that a second visit gives them all at once and waits for none.
+
+**How it was checked.** A first visit at the iPad's size on the mini's M4, with programs that the card had never met and a finger on the picture from 0.4 s on, two loads each, old and new by turns:
+
+| | the card held at once, before | now | pictures lost in 3 s, before | now | the painter's first picture, before | now |
+|---|---|---|---|---|---|---|
+| 3333 in the Quotient | 883, 920 ms | 81, 129 ms | 90, 74 | 19, 16 | 2.2, 1.9 s | 1.4, 1.2 s |
+| ∗642 in the Clocks on the band | 1,155, 766 | 175, 160 | 82, 73 | 33, 23 | 2.1, 1.9 | 1.6, 1.3 |
+| ∗332 in the Quotient on the globe | 1,114, 902 | 163, 171 | 92, 90 | 10, 11 | 2.0, 1.9 | 0.9, 1.0 |
+| 3333 in the Chains | 1,065, 1,049 | 136, 122 | 75, 68 | 13, 5 | 1.9, 1.7 | 0.9, 0.8 |
+| the page as it opens, the Jets | 428, 459 | 426, 480 | 43, 32 | 30, 23 | | |
+
+- Read again by a second reader on the last build, the machine full of other work: 3333's Quotient held the card 1,116 ms and now 130, with 122 pictures lost and now 34; ∗642's Clocks on the band 2,296 ms and now 327, with 166 and now 71.
+- In Safari's engine on the same machine, the Quotient pressed: the page stood 1,052 ms before and 80 now.
+- A second visit is as quick as before or quicker: the painter was there after 0.58 to 0.66 s, before 0.64 to 0.77.
+
+**Left** (`QUEUE.md`). Three programs of the Jets take 0.2 to 0.6 s each by themselves on a card that never saw them, and no turn can cut one. The Jets opened on the Surface are no better on a first visit. Another chart or print pressed within a second, or under Play, still has its first draws inside its picture.
+
+**Not tried.** His devices.
+
+**Waiting for his look** · in a browser that has not opened the page since this build: [3333 in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=3333&print=quotient), with a finger on it at once.
+
+### 18. A drawing context that the browser takes away comes back
+
+**How it was found.** Not by a visit. A browser takes a page's drawing contexts away when the graphics card is reset or short of memory. Random walks through the built page took them away on purpose, and the Surface stayed blank until a reload.
+
+**Cause.** The Surface never asked for its context back. The Commas asked and were then never handed their pattern again. The pattern's painter and the page's own meter threw their old textures away only when the new context was there, which the card refuses, and the meter took the refusals for faults of a picture.
+
+**Built.** Every canvas in sight asks for its context back and makes its programs again. What was made on the old one is let go of while it is away ([`src/gl3.js`](src/gl3.js), [`src/page-meter.js`](src/page-meter.js), [`src/domain-gl.js`](src/domain-gl.js), [`src/vendor/motion/pattern-gl.js`](src/vendor/motion/pattern-gl.js)). Jets that are stopped have their ink grown anew up to the moment they stopped at. While a context is away the page asks for no frame.
+
+**How it was checked.** The contexts of some thirty views were taken away and given back in Chrome for Testing and in Safari's engine on the M5, after 0.1 and 2 s and five times in a row. The Surface, the Quotient, the Ripples, the Commas and the other prints come back the same bit for bit. In the Clocks a few edges are redrawn as at rest. Stopped Jets are the same jets, but not the same picture.
+
+**Left.** A visit opens five to eight contexts (seven on ooo and eight on ∗332 with Unfold, at the phone's size), and by the page's source it could be a dozen. The page lets none go, and Chrome on Android keeps eight (`QUEUE.md`).
+
+**Not tried.** An iPad, a phone, and a real reset of a card.
+
+### The four together, with the pops
+
+Parts 15 to 18 and the pops (the next entry) went out as one release. Each was made on a branch of its own and tried again by somebody who had not written it. That second reading found and mended some seventeen faults more; the join itself brought four, each in a place where two of them met, and each with a test:
+
+- With the context of the Surface lost, the page went on asking a list that another branch had taken away, and the Surface would have stayed blank.
+- A context that was lost with a first draw at its card kept its place in the page's one line.
+- Two faults of light had partly hidden each other: the glow held down in motion, and the smaller picture that was too bright.
+- One file of tests waited fifteen minutes for a stand-in card that never said it was through.
+
+Two more that the last readers of the seven before had left:
+
+- **A page that sleeps woke itself two to five times a second** by the timers of the catalog and of Time + Color, for as long as it was left alone. Asleep it sets no timer now.
+- **A right click over the marks of the Jets or the Clocks listed the whole scene inside the press**: 10 to 21 ms for ∗732, and now about 1. Only the few copies round the press are laid ([`src/page-scene.js`](src/page-scene.js)). 300,000 presses beside the whole scene found the same place each time.
+
+**Read once more, joined.** Four readers then took the joined page beside the live one, each a part of it: the programs, the copies and marks, the light, and the page as a whole under walks that nobody aimed. Each finding was tried again by somebody else. What they found is mended, with a test for each:
+
+- Past 16 times, in a window that stands in a cusp, every mirror and every tint was gone, and a weave chosen there had wrong colors. This came from part 16.
+- In the light theme the moving Jets were 4 to 10 % too light. This came from part 15.
+- From the second visit on, the row of first draws ended at the first program that this card had built before. This came from part 17.
+- The shutter of a chart that has just come up was made at the next rest, so the first turn of the Clocks in Klein's chart stood for 275 ms. It is made as the chart comes up now. The price is 149 and 126 ms right after the press, once in a browser.
+- After a context was lost and given back, nothing was made ahead any more.
+- The meter made a small texture of its own in the first picture of a hand: the longest gap of a first turn was 26 to 35 ms, and is 21 to 23.
+
+Two that they found are older than this release and are mended as well:
+
+- **Past 16 times the Ripples stood still under a hand**, since Fri 18 Dec.
+- **With the Quotient or the Pants on, a flick and then the Surface left the page drawing sixty frames a second for nothing**, for as long as the Surface was up. Each was counted as a picture. So builds before this one say too many frames there, and too few skips per thousand.
+
+**The same fault, mended twice.** Under the Clocks, the Scrolls and Draw the marks of a ball went out while a hand turned it. This branch and the requests of 23 December (n-1223-125114) both mended it in the same night. Theirs is kept, and with it their size of a mark at every zoom. From here come the ink of the marks on the flat charts, and the light of the three prints on a turning ball.
+
+**How it was checked.**
+
+- The whole unit suite on that tree: 6,334 tests, 22 fail. 21 of them fail on main as well, and one that waits for a timer passes three times of three by itself.
+- All 383 browser sections on the joined branch, some 3,700 checks. Some 175 fail, and each of them fails on the page before as well, or failed once at a load of 150 and passes again, but for a dozen that looked before the page had made its programs. A check that turns the clock itself runs past the graphics card, and what the page makes ahead had not come. The clocks of the checks and the harness's `rest` wait for it now.
+- 169 of the sections once more on the branch joined with the requests of 23 December: 1,751 checks pass and 54 fail, none of them for this branch.
+- 262 random walks through the built page beside the page before, in Node. What parts is known: the Quotient's leaner sheets, painters that are ready some pictures earlier or later, and a Surface that comes back after its context was lost.
+- 100 stills at his five screens beside the page before: the same but for ink that flows. In Safari's engine every print draws in every chart that it has.
+
+**Not tried.** His devices.
+
 ## Wed 23 Dec 2026, 22:53, typed · The common causes of the hitches and of the pops · Hub #544
 
 *"Also, go through the telemetry and look at the hitches and pops. Try to come up with some common causes and go ahead and fix them."*
 
 **Class.** Every hitch and every pop that his devices reported since 19 Dec, sorted by cause and not by view.
 
-**Being worked on.** What the telemetry says of the hitches is the entry above and its parts to come. Of the 1,128 pops since 22 Dec about two thirds look to be the meter's own: it compares pictures that stand too far apart in a motion and takes the motion for a jump. The others are steps that an eye can see.
+**Telemetry.** A hitch is a picture that came late or not at all, a pop one that looks different from the one before it by more than its motion explains. The pictures lost on his devices since 20 Dec, by cause:
+
+| cause | pictures lost | mended |
+|---|---|---|
+| the window lay behind another one, and macOS slowed it | 3,534 | they are counted no more (part 14 of the entry above) |
+| the address was written after a motion | 2,960 | part 1 |
+| the page's script was longer than a picture's time | 1,120 | parts 5, 9, 10, 11, 13 and 16 |
+| the script was short and the graphics card was behind | 988 | parts 2, 4, 6, 8 and 15 |
+| a texture or a program was made for the first time | 303 | parts 3, 12 and 17 |
+| the picture was handed over late | 228 | part 7, in part |
+| no one cause | 1,514 | |
+
+Since 22 Dec his devices counted 1,128 pops in 2,034 episodes: 875 in the Quotient (327 of them under a wheel, 208 on the turned Surface, 133 on Unfold's way, 71 under a drag), 142 in the Jets, 30 in the Clocks, 25 in the Weave and 56 in the other prints.
+
+### Most pops were the meter's
+
+**Cause.** The meter took a small look at the picture two or three times a second and held each look against the one before it. In between lay seven to thirteen pictures of motion, and what those add up to was called a jump. A look also averages the values as the screen stores them, where the blur averages light. So every start, stop and change of pace read as a lighter picture, though no eye could see one.
+
+**Built.**
+
+- Looks come one after the other now, and one picture has to step out of the motion on both sides of it to be a pop ([`src/fidelity.js`](src/fidelity.js), [`src/meter-probes.js`](src/meter-probes.js)).
+- The Surface is looked at only where it was drawn. 98 of 182 looks there had found an empty canvas.
+- A figure on its way through Unfold or under a slider is known to move. The two ways in which the page can show the same picture again count as one.
+- An episode says `popRule: 2`, so that the two counts are never set side by side unawares.
+
+**How it was checked.** 224 scenes, his own views among them, on a clock that steps picture by picture, every picture read. A second reader tried it again on sixty scenes of its own:
+
+| | old meter | new meter |
+|---|---|---|
+| pops counted in the 224 scenes | 321 | 13 |
+| of these with a step from one picture to the next | 30 | 11 |
+| counted in the rhythm in which a phone looks | 248 | 18 |
+| a hand that goes unevenly, 50 scenes | 89 | 4 |
+| nothing changed on purpose, 52 runs | 778 | 0 |
+| 288 steps put in on purpose, and found (by chance left out) | 36 | 92 |
+
+**What to know when builds are compared.** For the same use a build with this counts about 46 pops where the ones before counted 1,128.
+
+**Left.** Two in three of the steps put in on purpose are still missed. The weak places are Unfold's slider, where the Surface is looked at in three pictures of eleven, and the first and the last blurred picture of a motion, where a look of 32 px cannot tell a step from the blur (`QUEUE.md`).
+
+### The steps that an eye can see
+
+**Cause.** The page draws a picture in motion by other means than one at rest. Where the two do not agree in light, width or sharpness, the picture steps as a hand begins and again as it lets go.
+
+**Built.** Each of these was measured with the same picture drawn both ways:
+
+| | the step before | now |
+|---|---|---|
+| the Ripples' ground, as a hand begins, on twelve charts | 12 to 53 % lighter | at most 2.5 % darker |
+| every print on the projective chart | 2.4 to 4.4 % darker | none |
+| the Jets' glow, at both ends of a drag | 1.7 to 4.8 % of the light | 0.1 to 3.4 % |
+| the Weave under a finger that stops, on a phone one level down | 8.4 % darker, until it was lifted | none |
+| the Rings in the half-plane | up to five times as wide | as wide |
+| the marks on Lambert's chart | half as large, and gray | as at rest |
+| the Clocks, the Scrolls and Draw on a turning ball | 1 to 7 % darker | 0.1 to 0.7 % |
+| the Ripples on Riemann's sphere | two steps ahead of the ball | with it |
+| the Weave under a slow finger | every third picture 13 % softer | all as sharp |
+| a pinch | about half of its pictures without a blur | only the slow ones at both ends |
+| the Clocks, the Scrolls and Draw as a slow hand begins | some pictures at two thirds of the sharpness | none |
+| the Jets with a time reversal, at a zoom past 1.75 | one picture with half of the ink gone | none |
+| the arrows on a cut, under a hand | a dozen and more turned round at once | none |
+
+A new browser section moves one finger by one step between two rests on 36 views, at his iPad's and his phone's size, and asks that the picture of the step has the light, the lines and the marks of the two that it lies between ([`tools/check/pane/a-moving-picture-has-the-light-and-the-lines-of-the-one-at-rest.mjs`](tools/check/pane/a-moving-picture-has-the-light-and-the-lines-of-the-one-at-rest.mjs)). On the page before it 6 of its 8 checks fail.
+
+**What it costs.** Under the Clocks, the Scrolls and Draw a turning ball takes the card 2.4 ms at the iPad's size where it took 2.1.
+
+**Left** (`QUEUE.md`). On the stereographic chart a mark still changes its size at both ends of a motion. And where the governor takes the size of the moving Jets a level down in the middle of a stroke, their light can step by up to 24 % in one picture, on the page before as well. The meter mostly misses it, so fewer pops of that kind say nothing about it.
+
+**Not tried.** His devices themselves. The old meter ran on them, so the next days' telemetry is the first look.
+
+**Waiting for his look** · on the iPad and the phone, a finger set down, moved a little and lifted: [the Weave of 632](https://yaroslavvb.github.io/orbiflow/#k=632&print=weave), [the Ripples on the band](https://yaroslavvb.github.io/orbiflow/#k=3333&print=waves&chart=band), [the Clocks on the globe](https://yaroslavvb.github.io/orbiflow/#k=*532&print=clocks&chart=globe).
 
 ### A flick hopped as it came to rest
 

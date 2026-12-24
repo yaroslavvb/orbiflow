@@ -4,6 +4,12 @@
 import { density, densityShare } from './browser.js';
 
 const above0 = (v) => Number.isFinite(v) && v > 0;
+/**
+ * Whose picture it is. The last one shown again, moved (plan-pattern.js, planReproject), is no other painter's, and no coarser: beside the
+ * same place drawn, a point of it is a fifth of a unit of CIELAB away. Until Wed 23 Dec 2026 it was told as another painter at a lower
+ * level, to and fro with every second or third picture of a drag, and each time the meter took a look at once and judged it as a switch.
+ */
+const isAgain = (path) => path === 'reproj', painterOf = (path) => (isAgain(path) ? 'chain-gl' : path);
 
 export function createPatternQuality({
   page, meter, tell, c2El, getDisc, getFstate, getLodGov, getLastFrameBlurred, getSkipLog, noteResChanged,
@@ -38,11 +44,12 @@ export function createPatternQuality({
     const simPpt = above0(ls?.simPpt) ? ls.simPpt : ppt;
     tell.metrics({ ppt, simPpt, drsScale: drs, source: print, canvasW: c2El?.width || 0, canvasH: c2El?.height || 0, dyeRes: faceSize }, exposurePx);
 
+    if (isAgain(path) && last?.print === print) return { ppt, simPpt, drsScale: drs, transitionKind: '' };
     const collar = !!(ls?.coarseCollar || fstate.fastCollar), still = !!fstate.inLodStill;
     const now = {
-      print, path, drs, ppt, collar, still,
-      reduced: collar || still || !!(ls ? ls.reduced : drs < 0.97 || ppt > 1.12 || path === 'reproj'),
-      source: ls?.source || (collar ? 'coarse-collar' : still ? 'lod-still' : path === 'reproj' ? 'reproj' : drs < 0.97 ? 'drs' : 'full'),
+      print, path: painterOf(path), drs, ppt, collar, still,
+      reduced: collar || still || !!(ls ? ls.reduced : drs < 0.97 || ppt > 1.12),
+      source: ls?.source || (collar ? 'coarse-collar' : still ? 'lod-still' : drs < 0.97 ? 'drs' : 'full'),
     };
     const transitionKind = last?.print === print ? noteSwitch(now, last, fstate, slidingNow, t) : '';
     last = now;
@@ -95,14 +102,14 @@ export function createPatternQuality({
     }
   }
 
-  /** What changed since the last look, handed to the probe that reads the canvas (page-meter.js): it looks at once after a switch, and else now and then. */
+  /** What changed since the last picture, handed to the probe that reads the canvas (meter-probes.js says which pictures). */
   function look(f) {
-    const { ctx, disc, fstate, blurNow, slidingNow, nonFluidZoomSettled, sampled } = f, source = page.print.kind;
+    const { disc, fstate, blurNow, slidingNow, nonFluidZoomSettled, sampled } = f, source = page.print.kind;
     const cStats = disc.commaStats?.();
     if (Number.isFinite(cStats?.maxSpanFrac) && cStats.maxSpanFrac > 0.85) {
       fidelity.recordAnomaly('comma-screen-fill', { maxSpanFrac: +cStats.maxSpanFrac.toFixed(3), severity: 'high', source });
     }
-    const renderPath = activeRenderPath(disc, source) || '2d';
+    const renderPath = painterOf(activeRenderPath(disc, source) || '2d');
     watchAtlas(renderPath, disc.blurInfo?.(), source);
     const moving = !!(fstate.didMove || fstate.zoomChanged || fstate.hadSlide || fstate.hadPhase), drsScale = sampled.drsScale;
     const renderPathChanged = lookedPath !== '' && renderPath !== lookedPath, motionOnset = moving && !lookedMoving;
@@ -115,8 +122,7 @@ export function createPatternQuality({
       causeHint: sampled.transitionKind || (nonFluidZoomSettled ? 'quality-switch' : ''),
       blurActive: blurNow, drsScale, ppt: fidelity.ppt() || (1 / drsScale),
       discMask: f.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isCircularOrRosette: f.isCircularOrRosette,
-      stepPx: f.stepPx, zooming: f.fidZoomingNow, sliding: slidingNow,
-      lateFrame: ctx.handoverMs >= 4 || ctx.dtSec > 0.025, t: f.t,
+      stepPx: f.stepPx, zooming: f.fidZoomingNow, sliding: slidingNow, held: f.playCtrl.getPlay()?.kind !== 'go', t: f.t,
     });
   }
 

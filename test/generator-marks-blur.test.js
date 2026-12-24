@@ -31,6 +31,9 @@ function makeGLMock() {
     getProgramInfoLog: () => '',
     checkFramebufferStatus: () => 0x8cd5,
     FRAMEBUFFER_COMPLETE: 0x8cd5,
+    // (it is through at once with what it is given: first-draw.js waits for that)
+    ALREADY_SIGNALED: 0x911a,
+    clientWaitSync: () => 0x911a,
   };
   return new Proxy(base, {
     get(t, k) {
