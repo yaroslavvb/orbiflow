@@ -22,7 +22,7 @@
 import { I3, PLANES, apply, det, mul, onto, partWay } from './three-planes.js';
 import { PAPER, openMesh, openParts, paperOf } from './open-shape.js';
 import { createRails } from './open-rims.js';
-import { isPainted, placesOf, unfoldKeyOf } from './skin-sheet.js';
+import { isPainted, placesOf, sheetKeyOf } from './skin-sheet.js';
 import { LANDS, TURN_COST, discView, groundOf, nearestCopy, nearestFlat, printedUnfold, turnIn } from './printed-unfold.js';
 import { isDiscShape, printedShape } from './printed-shapes.js';
 import { shapeKey } from './hyp-pieces.js';
@@ -45,7 +45,7 @@ const SPREAD = 0.38, LANDED = ALL_OUT;
 const MOST = 40;
 
 /** All of a surface that its opening depends on, in a word: not where the page stands on it, nor where it is looked at from. */
-const formOf = (m) => `${m.kind}|${unfoldKeyOf(m)}|${m.kind === 'H' ? shapeKey(m.st) : m.kind === 'E' ? `${m.st.len}|${m.st.tw || 0}` : ''}`;
+const formOf = (m) => `${m.kind}|${sheetKeyOf(m)}|${m.kind === 'H' ? shapeKey(m.st) : m.kind === 'E' ? `${m.st.len}|${m.st.tw || 0}` : ''}`;
 const opened = new Map();
 
 /** Three places of the figure to know its frame by again: one near the middle, and two about it. */

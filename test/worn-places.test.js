@@ -6,6 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cutsOf, doCut, madeCut, makeModel, parseSignature, setLen, setTw } from '../src/model.js';
 import { PAINTED, sheetKeyOf, unfoldKeyOf, wearsPrint, wornShape, wornUnderScissors } from '../src/skin-sheet.js';
+import { makeOpen, openOf } from '../src/open-unfold.js';
+import { whole } from '../src/in-steps.js';
 import { cornersAstray, faultsOf, tipsOf } from './_worn-places.js';
 
 const model = (sig) => makeModel(parseSignature(sig));
@@ -81,6 +83,12 @@ test('what the figure is made of is told for whoever opens it: the cell stands b
     for (const [a, b] of steps) long += apart(a, b);
     assert.ok(Math.abs(along - long) < 1e-3 * long + 1e-9, `${name}: ${along.toFixed(4)} of the rim along ${long.toFixed(4)} of mirrors`);
   }
+});
+
+test('each of them opens as itself: an opening is remembered by the sheet that lies on the figure', () => {
+  const opened = ['2*234', '2*243', '2*324'].map((name) => { const m = model(name); whole(makeOpen(m)); return openOf(m); });
+  assert.ok(opened.every((o) => o && o.n > 0), 'each opens');
+  assert.equal(new Set(opened).size, 3, 'and each another');
 });
 
 test('whether a surface wears its print is told without the sheet, and what has nothing on its front wears none', () => {
