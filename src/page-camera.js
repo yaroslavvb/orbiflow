@@ -397,8 +397,13 @@ export function createPageCamera({ page, ask, parts }) {
 
   // Past 16 times the picture has a camera of its own, the deep one (hyp-deep-zoom.js).
 
-  /** The picture is the same, seen from another frame: S brings it back to the old one. */
-  function applyDeepShift(S_picToOld) {
+  /**
+   * The picture is the same, seen from another frame: S brings it back to the old one. onward: that frame is a step of a zoom away
+   * from the old one, and the tiles are walked on from there as after any step of a hand. (Until Thu 24 Dec 2026 every step let the
+   * kept camera go, and at 32 times on ∗642 each picture of a pinch walked its thirteen thousand tiles afresh.) The way into the deep
+   * camera and out of it is a leap.
+   */
+  function applyDeepShift(S_picToOld, onward = false) {
     const m = page.view.m;
     if (!m || m.kind !== 'H' || !S_picToOld || !S_picToOld.every(Number.isFinite)) return;
     const S = inv(S_picToOld);
@@ -408,7 +413,7 @@ export function createPageCamera({ page, ask, parts }) {
     carryMarks(S);
     disc.carry(S);
     parts.pane.settleAll();
-    forgetCam(m);
+    if (!onward) forgetCam(m);
     page.view.moves++;
   }
   /** Go in at the view as it is. */
@@ -422,7 +427,7 @@ export function createPageCamera({ page, ask, parts }) {
   function stepDeep(d, by, at) {
     while (Math.abs(by) > 1e-12) {
       const part = atMost(by, DEEP_STEP), { deep, S_picToOld } = stepDeepZoom(d, at.W, at.H, part, at.ax, at.ay, at.RpxBase, at.SBase);
-      applyDeepShift(S_picToOld);
+      applyDeepShift(S_picToOld, true);
       d = deep;
       by -= part;
     }

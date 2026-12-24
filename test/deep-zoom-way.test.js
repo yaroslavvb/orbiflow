@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import { createDisc } from '../src/disc.js';
 import { createHandChart } from '../src/hand-chart.js';
 import { createPageCamera } from '../src/page-camera.js';
-import { makeModel } from '../src/model.js';
-import { scene } from '../src/pattern.js';
+import { makeModel, settle } from '../src/model.js';
+import { protoStats, scene } from '../src/pattern.js';
+import { viewRadius } from '../src/chart.js';
 import { ORIGIN, apply, dist } from '../src/hyp.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
 
@@ -29,7 +30,7 @@ function picture(sig, chart, W, H) {
     ask: { activeSphereChart: noop, activeEuclidChart: noop, lockedRosette: () => false, patZoomMin: () => 0.35, patZoomMax: () => Infinity, clampPatZoom: (z) => Math.max(0.35, z) },
     parts: {
       disc, fluid: none, url: none, cuts: none, play: { getPlay: () => null, ride: (S) => steps.push(S) }, charts: { bandNow: () => view.bandDepth },
-      pane: { pane: none, settleAll: noop, panePush: noop }, meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop },
+      pane: { pane: none, settleAll: () => settle(m), panePush: noop }, meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop },
       aim: { railUhp: (a, b) => b, aimedDisc: () => null, railAlong: () => null, aims: () => false, aim: {}, aimKept: noop, aimNow: noop },
     },
   });
@@ -131,4 +132,31 @@ test('past 16 times every hand holds the place it took: a finger, a swipe on a t
     const s = pic.disc.toScreen(pic.carried(p));
     assert.ok(Math.hypot(s[0] - rx + 20, s[1] - y - 14) < 4, `beyond the rim: a place inside went ${(s[0] - rx).toFixed(1)},${(s[1] - y).toFixed(1)}`);
   } finally { pic.end(); }
+});
+
+// (Each of its steps let the kept camera go, until Thu 24 Dec 2026: the tiles of every picture were walked afresh, and what stands
+// in them listed anew.)
+test('a pinch past 16 times walks on from the tiles it has: they are walked afresh on the way into a deep camera and out of it, and at no step between', () => {
+  const [W, H] = [1376, 894], near = 1.8;
+  for (const [sig, chart] of [['*642', 'disc'], ['*2223', 'disc'], ['oo', 'disc'], ['3333', 'klein'], ['*642', 'band'], ['23∞', 'uhp']]) {
+    const pic = picture(sig, chart, W, H);
+    try {
+      const list = (cache) => scene(pic.m, viewRadius(pic.disc.hypGeom()), { cache, skipSegs: true }), key = (t) => `${t.y} ${t.par} ${[2, 5, 8].map((i) => (t.Mc[i]).toFixed(4))}`;
+      const middles = (sc) => new Set(sc.tiles.filter((t) => t.Mc[8] < Math.cosh(near)).map(key));
+      let leaps = 0, steps = 0, mode = pic.mode(), walks = 0;
+      list(true);
+      for (let i = 0; i < 60; i++) {
+        const by = i < 40 ? 0.1 : -0.06, was = protoStats.fullRebuilds;
+        pic.camera.zoomPattern(Math.exp(by), 0.36 * W, 0.55 * H, by);
+        const sc = list(true), afresh = protoStats.fullRebuilds - was;
+        if (pic.mode() !== mode || !mode) { mode = pic.mode(); leaps++; continue; }
+        steps++; walks += afresh;
+        if (i % 7) continue;
+        const have = middles(sc), want = middles(list(false));
+        assert.deepEqual([...have].sort(), [...want].sort(), `${sig}, ${chart}, at ${pic.z().toFixed(0)} times: the tiles about the middle are those of a walk afresh`);
+      }
+      assert.ok(steps > 12, `${sig}, ${chart}: ${steps} steps inside a deep camera, ${leaps} on the way there`);
+      assert.ok(walks <= 2, `${sig}, ${chart}: the tiles were walked afresh at ${walks} of ${steps} steps of the zoom`);
+    } finally { pic.end(); }
+  }
 });
