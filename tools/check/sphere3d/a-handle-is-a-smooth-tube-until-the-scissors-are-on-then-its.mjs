@@ -4,17 +4,20 @@ import { base, section, browser, ok, waitFrames, open, rest } from '../harness.m
 section('his note of Sat 5 Dec 2026, 00:02: a handle is a smooth tube until the scissors are on; then its cuffs come smoothly, and go again', async () => {
   const { ctx, page: R } = await open({ viewport: { width: 1100, height: 800 } }, 'k=o33&tab=surface&coat=plane', true, true);
   await rest(R);
-  // (what is drawn within 7 px of the handle's waist: the darkest of it and the least like the sheet, how much of it is
+  // (where the waist is, in the stage's world: the middle of the bare figure's tube, as the page opens in Plain with the scissors off. The shape that the scissors cut since Thu 24 Dec 2026, body-figure.js,
+  //  stands where that stood, and has its gap there)
+  const mid = await R.evaluate(() => window.orbiflow.stage.pose.tubes[0].mid);
+  // (what is drawn within 14 px of the handle's waist: the darkest of it and the least like the sheet, how much of it is
   //  in the rims' ink, and how much is bare. The ink is the page's, light on the dark page that he has and dark on the
   //  light one that an address can ask for: till Sat 12 Dec 2026 the rims were looked for as dark pixels alone, on a page
-  //  that had been dark since Fri 11 Dec, 14:26)
-  const waist = (pg = R) => pg.evaluate(() => {
+  //  that had been dark since Fri 11 Dec, 14:26. It was 7 px till Thu 24 Dec 2026: the gap of the shape is wider than the bare figure's, 0.12 of its size, and its two rims are 8 px from the middle)
+  const waist = (pg = R) => pg.evaluate((mid) => {
     const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas');
     o.width = c.width; o.height = c.height;
     const g = o.getContext('2d', { willReadFrequently: true });
     S.expose({ ...S.view });
     g.drawImage(c, 0, 0);
-    const k = c.width / c.getBoundingClientRect().width, t = S.pose.tubes[0], q = S.project(t.mid), n = Math.round(7 * k), d = g.getImageData(Math.round(q.x * k) - n, Math.round(q.y * k) - n, 2 * n + 1, 2 * n + 1).data;
+    const k = c.width / c.getBoundingClientRect().width, q = S.project(mid), n = Math.round(14 * k), d = g.getImageData(Math.round(q.x * k) - n, Math.round(q.y * k) - n, 2 * n + 1, 2 * n + 1).data;
     const ink = S.theme.ink.map((v) => 255 * v);
     let dark = 255, warm = 0, rim = 0, bare = 0;                            // (warm: what is redder than green, as the tube's inside is where a gap shows it; the sheet never is)
     for (let i = 0; i < d.length; i += 4) {
@@ -23,7 +26,7 @@ section('his note of Sat 5 Dec 2026, 00:02: a handle is a smooth tube until the 
       if (Math.max(...ink.map((v, k) => Math.abs(d[i + k] - v))) < 40) rim++;
     }
     return { dark, warm, rim, bare, of: d.length / 4, cuff: S.cuff(), pressed: document.getElementById('dec').getAttribute('aria-pressed') };
-  });
+  }, mid);
   const says = (w) => `${w.rim} px of the rims' ink and ${w.bare} bare, of ${w.of}`;
   // (the cuffs' way at a press: read at every frame, from before the press until they stand, for eight seconds at most. Read
   //  from after it, most of the way was over on a busy machine)
