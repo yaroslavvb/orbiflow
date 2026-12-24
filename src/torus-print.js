@@ -33,6 +33,7 @@ import { inv3, mul3 } from './gl-math.js';
 import { createFineCoat } from './fine-coat.js';
 import { turnsInk } from './pebbles.js';
 import { torusSheet } from './torus-unfold.js';
+import { weaveKeeps } from './weave-copies.js';
 
 // True when all hexagons of the oo/ooo fundamental domain sit inside 92% of the equidistant disc radius,
 // so switching the offscreen texture to `equi` gives uniform texel density on all handles without clipping
@@ -332,9 +333,13 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (askedAt && !rule && (!rooted || slid(view, askedAt) > slackOf(near ? near.reach : Infinity))) standNear();
     updateRoll();
   }
-  /** Is the pattern the same in every copy of the surface? (Not where an assignment gives the copies colours and times of their own.) */
+  /**
+   * Is the pattern the same in every copy of the surface? Not where an assignment gives the copies colours and times of their own. And a Kagome has the same bands in other colours in some: there it is a
+   * question to ask of the motion that carries one to another (weave-copies.js).
+   */
   function alike(model) {
-    return !model.st.colorSym && !(takesTc(page.print.kind) && tcApplies(tcSigOf(model)));
+    if (model.st.colorSym || (takesTc(page.print.kind) && tcApplies(tcSigOf(model)))) return false;
+    return (page.print.kind === 'kagome' && weaveKeeps(model)) || true;
   }
   /** Has the print other colours in a copy that is a mirror image? (Pebbles, where two of them that touch over a mirror are not to have one colour) It is told by the list that was drawn last. */
   let inkOf = null, inked = false;
@@ -347,7 +352,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function standNear() {
     const model = page.view.m, mesh = shape.mesh.at(1), plain = skinPrint(model, 'quotient', { dark: true });
     same = alike(model); handed = otherInk(); askedAt = model.st.view;
-    near = plain && same ? nearCopies(model, plain, mesh, shape.home, shape.figure && shape.partsOf(plain), handed) : null;
+    near = plain && same === true ? nearCopies(model, plain, mesh, shape.home, shape.figure && shape.partsOf(plain), handed) : null;
     if (near && !(near.reach < reachOf(mesh, mul(model.st.view, shape.home)) - 0.05)) near = null;
   }
   /**
@@ -544,7 +549,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** The figure as it is read so: closed, on the hyperbolic plane, with a print that is a picture and the same in every copy. */
   function subject() {
     const { print, view: { m: model } } = page;
-    if (!shape || rule || !tile || !worn || shape.kappa !== 1 || print.torusMode !== 'paint' || paneDraws() || !drawApart || isAwaited() || !alike(model)) return null;
+    if (!shape || rule || !tile || !worn || shape.kappa !== 1 || print.torusMode !== 'paint' || paneDraws() || !drawApart || isAwaited() || alike(model) !== true) return null;
     if (journey && (journey.t < 1 || journey.tile > 0)) return null;
     const mesh = shape.mesh.at(1);
     return {
