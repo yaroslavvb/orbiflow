@@ -19,15 +19,14 @@ import { gvCorner } from './gv-corner.mjs';
 /** What lies over the picture and is no part of it: the keys, the strip, the words, and the card of the title in a wide window's corner. */
 const KEYS = '#stage3 > :not(canvas, .labels, .unfview), #unfview > :not(canvas, .labels), .win-bar, .app > .top, .app::after, .fps-row, #ctrl-bar, #shader-progress { opacity: 0 !important; transition: none !important; }';
 
-/** The Surface's box as it stands on the screen, whatever is drawn there and without what lies over it: a PNG (base64). */
-export const boxOf = async (P, o = {}) => (await P.locator('#stage3').screenshot({ style: KEYS, ...o })).toString('base64');
-
 /** As Unfold begins and ends the stage lays its last picture over the next ones, less of it in each, for a third of a second (src/last-picture.js). A jump would not be seen under it: it is let go at once. */
-export async function bare(P) { await P.evaluate(() => window.orbiflow.stage.dropLast?.()); await waitFrames(P, 2); }
+async function bare(P) { await P.evaluate(() => window.orbiflow.stage.dropLast?.()); await waitFrames(P, 2); }
+
+/** The Surface's box as it stands on the screen, whatever is drawn there and without what lies over it, the last picture too: a PNG (base64). */
+export async function boxOf(P, o = {}) { await bare(P); return (await P.locator('#stage3').screenshot({ style: KEYS, ...o })).toString('base64'); }
 
 /** The Surface's picture above the strip, without the keys and the last picture, 240 px wide, kept in the page under a name; marks: with those of its points. (A canvas of WebGL cannot be read once it has been shown) */
 export async function take(P, name, marks = true) {
-  await bare(P);
   const shot = await boxOf(P, marks ? {} : { style: `${KEYS} .labels { visibility: hidden !important; }` });
   await P.evaluate(async ([name, b64]) => {
     const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
@@ -101,7 +100,7 @@ export async function shownAt(P, places) {
 
 /** At how many places of the flat picture (as above) the stage has drawn nothing, and the ground is seen: by its own canvas, which is clear there, read in the task that draws it. `seen`: how many of them are on the picture */
 export const clearAt = (P, places) => P.evaluate((places) => {
-  window.orbiflow.stage.render(performance.now());
+  window.orbiflow.stage.dropLast?.(); window.orbiflow.stage.render(performance.now());
   const c = document.getElementById('c3'), o = document.createElement('canvas'), k = c.width / c.getBoundingClientRect().width; o.width = c.width; o.height = c.height;
   const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0);
   const { data: d } = g.getImageData(0, 0, o.width, o.height), seen = places.map((p) => window.orbiflow.unfold.probe(p).screen).filter(Boolean).map(([x, y]) => [Math.round(x * k), Math.round(y * k)]).filter(([x, y]) => x >= 0 && y >= 0 && x < o.width && y < o.height);
@@ -113,7 +112,7 @@ export const clearAt = (P, places) => P.evaluate((places) => {
  * through by a fiftieth or more. By its own canvas, read in the task that draws it. all: how many places were looked at
  */
 export const clearOf = (P, j, by = 4) => P.evaluate(([j, by]) => {
-  window.orbiflow.unfold.to(j); window.orbiflow.stage.render(performance.now());
+  window.orbiflow.unfold.to(j); window.orbiflow.stage.dropLast?.(); window.orbiflow.stage.render(performance.now());
   const c = document.getElementById('c3'), w = c.width, h = c.height, o = document.createElement('canvas'); o.width = w; o.height = h;
   const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0);
   const { data: d } = g.getImageData(0, 0, w, h), at = (x, y) => d[4 * (y * w + x) + 3];
@@ -151,9 +150,10 @@ export const noteOf = (P) => P.evaluate(() => {
 /** Unfold, up and drawn, by the address or by a press. -> is it? */
 export const isUp = (P, timeout = 40000) => P.waitForFunction(() => { const s = window.orbiflow?.unfold?.state?.(); return !!s && s.open && s.drawn && !s.holding; }, null, { timeout }).then(() => true, () => false);
 
-/** The page at an address, loaded anew. */
+/** The page at an address, loaded anew: from an empty one. (An address that differs after its # alone is read by the page that is there. That was loaded again while it was at it, had written an address of its own by then,
+ *  and o came up in the Jets where Plain had been asked for, once in some times on a busy machine) */
 export async function load(P, hash) {
-  await P.goto(baseFor() + '#' + hash); await P.reload();
+  await P.goto('about:blank'); await P.goto(baseFor() + '#' + hash);
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 40000 }).catch(() => null);
 }
 

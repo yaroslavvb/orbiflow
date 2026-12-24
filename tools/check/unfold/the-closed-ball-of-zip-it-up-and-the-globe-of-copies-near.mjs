@@ -68,7 +68,7 @@ section('his note of Fri 11 Dec 2026, 20:35, where he was ("When I spin the sphe
       const O = window.orbiflow, home = O.stage.view, R = 6; let all = 0, near = 0, far = 0;
       for (const [az, el] of [[-2.689, -0.439], [0.239, -0.145], [1.4, 0.5], [2.9, 0.1], [-1.1, -0.7]]) {
         O.stage.view = { az, el }; await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
-        O.unfold.to(O.unfold.state().j); O.stage.render(performance.now()); const { w, h, d } = window.__read('c3');
+        O.unfold.to(O.unfold.state().j); O.stage.dropLast?.(); O.stage.render(performance.now()); const { w, h, d } = window.__read('c3');
         const teal = (i) => d[i + 3] > 250 && d[i + 1] - d[i] > 24 && d[i + 2] - d[i] > 12, sand = (i) => d[i + 3] > 250 && d[i] - d[i + 2] > 30, kind = (i) => (teal(i) ? 1 : sand(i) ? 2 : d[i + 3] < 128 ? 3 : 0);
         let teals = 0, sands = 0;
         for (let y = R; y < h - R; y++) for (let x = R; x < w - R; x++) {

@@ -35,7 +35,7 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
     await P.evaluate(() => window.orbiflow.unfold.open(0.25)); const up = await isUp(P); await waitFrames(P, 3);
     const way = await us(); await to(P, 1); const end = await us(); await shut(P); await take(P, 'again');
     const back = await apart(P, 'drawing', 'again');
-    if (!(up && way.page === 1 && way.guest === 0 && way.lead === lead && way.print === 'plane' && way.nonFinite === 0 && end.copies === copies && end.shown === copies && end.stop === 'pattern' && isSame(back))) other.push(`${sig}: ${way.lead}, the page's own at ${way.page} and a guest at ${way.guest}, ${end.shown} of ${end.copies} copies at its end, ${back.mean.toFixed(2)} of 255 when it is shut`);
+    if (!(up && way.page === 1 && way.guest === 0 && way.lead === lead && way.print === 'plane' && way.nonFinite === 0 && end.copies === copies && end.shown === copies && end.stop === 'pattern' && isSame(back))) other.push(`${sig}: ${up ? '' : 'not up, '}${way.lead}, the page's own at ${way.page} and a guest at ${way.guest} under ${way.print}, ${way.nonFinite} bad points, ${end.shown} of ${end.copies} copies at its end (${end.stop}), ${back.mean.toFixed(2)} of 255, ${back.off.toFixed(1)} in a thousand places, when it is shut`);
   }
   ok(other.length === 0, 'and where o stands as a ball with a handle, and ∗∗ as a ball with a tube (sv=figure), it is the page\'s own donut and tube that open to the pattern, and no sheet of paper; shut, the drawing stands there as it did', other.join('; '));
   const none = [];

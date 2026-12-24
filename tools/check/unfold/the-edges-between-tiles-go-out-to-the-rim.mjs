@@ -8,8 +8,8 @@ import { isUp, load, shownAt } from '../helpers/opens.mjs';
 // with a cone point, a handle, a funnel; the disc and Klein's chart; his screens. A tile that reaches the rim keeps
 // its cut: his note of Mon 14 Dec 2026, 22:13, on 24∞, asked that its edges be "essentially invisible" after a couple
 // of recursions.
-// (Since Thu 24 Dec 2026 the stage draws them, each side of each copy as wide as it looks there, and none paler than another: src/open-edges.js. So what was asked of the palest line is asked of the
-// picture; and how far out they go is asked of the side where they go least far, and not only of the one where they go farthest. A pattern has at most 1200 copies there, and the smallest triangles
+// (Since Thu 24 Dec 2026 the stage draws them, each side of each copy as wide as any other, and paler toward the rim by the place where it is: src/open-edges.js. So what was asked of the palest line is asked
+// of the picture; and how far out they go is asked of the side where they go least far, and not only of the one where they go farthest. A pattern has at most 1200 copies there, and the smallest triangles
 // come to 0.945 of the way with those. So the edges of a small tile are a net of thousands more: open-copies.js)
 section('his note of Fri 18 Dec 2026, 13:32, on 732 unfolded ("I want the edges between tiles to extend all the way to infinity"): at the pattern the edges between the copies go out to the rim on every hyperbolic surface whose tile does not reach it', async () => {
   const err0 = errors.length;
