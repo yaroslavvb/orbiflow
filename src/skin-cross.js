@@ -16,17 +16,19 @@
 //   crossPlaces(model, sheet, …)  where its points lie in the pattern: { mesh, P, from }, or null
 // (Both are made in steps: in-steps.js)
 
+import { asItStands, placesOf, pointsOn } from './body-map.js';
 import { build } from './figure-layout.js';
 import { pose } from './figure.js';
-import { ORIGIN, apply, dist, footOn, inv, mcross, mdot, mul, toOrigin, unitPt } from './hyp.js';
+import { I3, ORIGIN, apply, dist, footOn, inv, mcross, mdot, mul, toOrigin, unitPt } from './hyp.js';
 import { cutsOf, makeModel, piecesOf, sigOf } from './model.js';
 import { bandEndsOf, leftAt, openEndsOf } from './rim.js';
 import { bodySheet } from './skin-caps.js';
 import { bandOn, crownChart, cupOn, rimLines, ringOn } from './skin-crown.js';
 import { createSheet } from './skin-cut.js';
 import { cellOf, frontOf, skinMap } from './skin-map.js';
-import { createRelaxer } from './skin-relax.js';
-import { geometry, isGeoStale } from './tree.js';
+import { partedOnCuts } from './skin-lines.js';
+import { createRelaxer, turnedOver } from './skin-relax.js';
+import { geometry, keyOf } from './tree.js';
 import { hypUnfoldKey } from './unfold-hyp.js';
 import { canUnfold } from './unfold.js';
 
@@ -41,6 +43,9 @@ const GONE = 1e-3;
 
 /** Two neighbours that stand closer than this on the figure, as a share of its size (a tenth of a dot on a screen), are one point; but not where they lie farther apart in the pattern than that, as they do round a needle. */
 const SPOT = 1e-4, SAME = 0.05;
+
+/** Less than this share of a print turned over is no dot on the screen; and from the other on it is as much as anyone would see (loosened). */
+const SPECK = 1e-6, MUCH = 1e-3;
 
 /** So many points are laid in the pattern before the page may have a picture. */
 const AT_ONCE = 6000;
@@ -216,14 +221,18 @@ function halvesOf(neck, ring, feet, P) {
   });
 }
 
-/** What the sheet of a band is made of: { pos, tri, n, relaxer, place(m, P) }, place writing where its points lie in the pattern of the surface m, in steps too: a slider asks for no more than that. */
+/**
+ * What the sheet of a band is made of: { pos, tri, relaxer, piece, lay }. A band is laid in the pattern as its ring has it, at every state anew, and is not made even: lay(m) -> { places, home } for the surface m, as placesOf
+ * (body-map.js) gives them, in the frame of the crown's neck, which is the line along the band's middle.
+ * It is so narrow for all that the pattern has across it that the print is drawn out many times along it; there the middle of its neighbours takes a point farther still from where it belongs, and with corners enough and
+ * short Lengths the slivers of the mesh turned over, in shards along the rim. Laid, no triangle ever turns over, and the print is drawn out half as much (seen by a reader on ∗22222×, Thu 24 Dec 2026).
+ */
 function* bandMesh({ shape }, m) {
   const ring = ringOn(shape), chart = crownChart(m, 0), ways = chart ? [1, -1].map((dir) => ring.fit(chart, 0, dir)).filter(Boolean) : [], fit = ways.find((w) => w.own) || ways[0];
   if (!fit) return null;
   yield;
   const pos = Float32Array.from(ring.pos), tri = Uint16Array.from(ring.tri), relaxer = yield* createRelaxer({ pos, tri, sewn: ring.sewn, mirrors: ring.sides.map((s) => s.points), still: ring.still });
-  // (its frame is the crown's neck, which is the line along its middle)
-  return { pos, tri, relaxer, n: ring.points.length, piece: ring.points.map((p) => p.h), * place(m, P) { const c = crownChart(m, 0); ring.places(c, fit, mul(inv(m.st.view), mul(m.geo.M[c.y], c.N)), null, P, 0); return true; } };
+  return { pos, tri, relaxer, piece: ring.points.map((p) => p.h), lay(m) { const c = crownChart(m, 0); return c && { places: ring.places(c, fit, I3, null, new Float64Array(3 * ring.points.length), 0), home: mul(inv(m.st.view), mul(m.geo.M[c.y], c.N)) }; } };
 }
 
 /**
@@ -280,7 +289,7 @@ function* ringed(sheet, m, parts, map, as) {
     for (const side of ring.sides) rims.push(side.points.map(on));
     for (const v of ring.still) still.add(on(v));
     pos.push(ring.pos); piece.push(...ring.points.map((p) => p.h));
-    rings.push({ ring, k: neck.k, s: neck.s, fit, base });
+    rings.push({ ring, neck, fit, halves, base });
     n += ring.points.length;
     yield;
   }
@@ -289,53 +298,82 @@ function* ringed(sheet, m, parts, map, as) {
     const T = n > 65535 ? Uint32Array.from(tri) : Uint16Array.from(tri), one = spotsOf(all, tri, still, sheet.radius, P);
     yield;
     const relaxer = yield* createRelaxer({ pos: all, tri: T, sewn, mirrors: [...rims, ...crossed], creases, still, one });
-    return {
-      pos: all, tri: T, relaxer, n, piece, rings, sewn,
-      * place(m, P) {
-        const parts = bodyOf(m), map = skinMap(parts.body, scene, () => 0, as);
-        if (!map) return false;
-        yield;
-        yield* lay(parts, map, P);
-        yield;
-        const necks = necksOf(m, parts, map);
-        if (!necks) return false;
-        for (const { ring, k, s, fit, base } of rings) { const neck = necks.find((x) => x.k === k); if (!neck || neck.s !== s) return false; ring.places(neck.chart, fit, null, halvesOf(neck, ring, feet.get(s), P), P, base); }
-        return true;
-      },
-    };
+    const places = new Float64Array(3 * n);
+    places.set(P);
+    for (const { ring, neck, fit, halves, base } of rings) ring.places(neck.chart, fit, null, halves, places, base);
+    return { pos: all, tri: T, relaxer, piece, P: places };
   } };
 }
 
-const made = new WeakMap();
+const rested = new WeakMap();
+/**
+ * The sheet with its print at rest, for the surface as it opens: { pos, norm, tri, piece, P (where its points lie, about a middle), centre (carries that middle's frame into the pattern's home frame), told (what crossPlaces
+ * keeps: the same points in the words of other cuts) }; or of a band { pos, norm, tri, piece, lay }; or null. Made once for a sheet, in steps.
+ */
+function* atRest(sheet, middleOf, pause) {
+  if (rested.has(sheet)) return rested.get(sheet);
+  const mesh = yield* (sheet.shape ? bandMesh : bodyMesh)(sheet, sheet.home);
+  let out = null;
+  yield;
+  if (mesh && (mesh.lay || mesh.P.every(Number.isFinite))) {
+    const { pos, relaxer, piece, P, lay } = mesh;
+    relaxer.weld(pos);
+    yield;
+    const tri = relaxer.drawn();
+    yield;
+    const norm = relaxer.normals();
+    yield;
+    if (lay) out = { pos, norm, tri, piece, lay };
+    else {
+      const centre = inv(about(P, middleOf)), even = { pos, norm, tri, piece, P: yield* relaxer.settle(P) };
+      yield;
+      out = { ...(yield* partedOnCuts(even, yield* pointsOn(sheet.home, even.P, centre, sheet.home, pause))), centre, relaxer, told: new Map() };
+    }
+  }
+  rested.set(sheet, out);
+  return out;
+}
+/** The places P told about their own middle, where they have the most digits; the motion that carries them there. */
+function about(P, middleOf) {
+  const W = toOrigin(middleOf(P));
+  for (let i = 0; i < P.length; i += 3) { const [x, y] = apply(W, [P[i], P[i + 1], P[i + 2]]); P[i] = x; P[i + 1] = y; P[i + 2] = Math.hypot(1, x, y); }
+  return W;
+}
+/**
+ * The places that a slider has carried the print to, and where a little of it is turned over there (at the very end of several sliders at once) after a few rounds more, of which each goes the farther the more that is: so
+ * the print goes over from the one to the other as evenly as the slider goes. The points on the lines of the cuts go with the two that they lie between.
+ */
+function* loosened({ relaxer, tri, ends }, places) {
+  const n = places.length / 3 - ends.length, ended = (i) => (i < n ? relaxer.ended(i) : ended(ends[i - n][0]) && ended(ends[i - n][1])), over = turnedOver(places, tri, ended);
+  if (!(over > SPECK)) return places;
+  yield;
+  const part = Math.min(1, over / MUCH), out = new Float64Array(places.length);
+  out.set(yield* relaxer.loosen(places.subarray(0, 3 * n), part));
+  ends.forEach(([i, j, t], k) => {
+    const v = 3 * (n + k), mid = (A) => unitPt([0, 1, 2].map((q) => A[3 * i + q] + t * (A[3 * j + q] - A[3 * i + q]))), was = mid(places);
+    out.set(unitPt(mid(out).map((x, q) => x + (1 - part) * (places[v + q] - was[q]))), v);
+  });
+  return out;
+}
+/** How the surface is cut, in a word: its pairs of pants, and by what name each of their ends goes. */
+const cutsWord = ({ st }) => st.pants.map((p) => p.map(keyOf).join()).join(';');
 /**
  * Where every point of the sheet lies in the pattern: { mesh: { pos, norm, tri, piece }, P (three numbers a point), from }, or null. The places are told in a frame of their own, with their middle at its origin, for there
- * they have the most digits; `from` carries the pattern's home frame to it. cutsOf(model): a word for the way a surface is cut. For each way the sheet is made and settled once: for a surface cut as it is at home by
- * its shape there, else by the first shape asked for. middleOf(places): the middle of the disc that holds them.
+ * they have the most digits; `from` carries the pattern's home frame to it. middleOf(places): the middle of the disc that holds them.
+ *
+ * The print is made even once, on the surface as it opens. A Length, a Twist and a cut of his carry it on by the map that the scissors have (body-map.js), so it is the same print whether they are up or not, it goes from
+ * step to step as evenly as the slider does, and what was on the screen before is nobody's business.
  */
-export function* crossPlaces(model, sheet, { cutsOf, middleOf }) {
-  const m = isGeoStale(model) ? { ...model, geo: geometry(model.st) } : model, cuts = cutsOf(m);
-  if (!made.has(sheet)) made.set(sheet, new Map());
-  const kept = made.get(sheet), placed = function* (mesh, m) {
-    const P = new Float64Array(3 * mesh.n);
-    if (!(yield* mesh.place(m, P)) || !P.every(Number.isFinite)) return null;
-    yield;
-    const W = toOrigin(middleOf(P));
-    for (let i = 0; i < P.length; i += 3) { const [x, y] = apply(W, [P[i], P[i + 1], P[i + 2]]); P[i] = x; P[i + 1] = y; P[i + 2] = Math.hypot(1, x, y); }
-    return { P, W };
-  };
-  if (!kept.has(cuts)) {
-    const first = cutsOf(sheet.home) === cuts ? sheet.home : m, mesh = yield* (sheet.shape ? bandMesh : bodyMesh)(sheet, first);
-    yield;
-    const at = mesh && (yield* placed(mesh, first));
-    if (at) mesh.relaxer.weld(mesh.pos);
-    yield;
-    const tri = at && mesh.relaxer.drawn();
-    yield;
-    const norm = at && mesh.relaxer.normals();
-    yield;
-    kept.set(cuts, at ? { ...mesh, tri, norm, bent: yield* mesh.relaxer.settle(at.P) } : null);
-    yield;
-  }
-  const mesh = kept.get(cuts), at = mesh && (yield* placed(mesh, m));
-  return at ? { mesh, P: yield* mesh.relaxer.relax(at.P, mesh.bent), from: at.W } : null;
+export function* crossPlaces(model, sheet, { middleOf, pause }) {
+  const mesh = yield* atRest(sheet, middleOf, pause), own = (p) => (p && p.places.every(Number.isFinite) ? { mesh, P: p.places, from: mul(about(p.places, middleOf), inv(p.home)) } : null);
+  if (!mesh) return null;
+  if (mesh.lay) return own(mesh.lay(asItStands(model)));
+  const { told } = mesh, word = cutsWord(model);
+  if (!told.has(word)) told.set(word, yield* pointsOn(sheet.home, mesh.P, mesh.centre, model, pause));
+  const points = told.get(word);
+  if (!points) return null;
+  yield;
+  const { places, home } = placesOf(points, model, { places: new Float64Array(3 * points.n), whole: true });
+  yield;
+  return own({ places: yield* loosened(mesh, places), home });
 }

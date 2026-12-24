@@ -597,6 +597,7 @@
     "src/skin-cut.js": "sphere3d",
     "src/skin-even.js": "sphere3d",
     "src/skin-hand.js": "sphere3d",
+    "src/skin-lines.js": "sphere3d",
     "src/skin-map.js": "sphere3d",
     "src/skin-open.js": "sphere3d",
     "src/skin-pillowcase.js": "sphere3d",

@@ -185,7 +185,7 @@ export function* tubeSheet(key, P, tools) {
  */
 export function* tubePlaces(model, sheet) {
   const { tube, round, out } = sheet, { st } = model;
-  if (tube === '22f') return yield* casePlaces(model, sheet);
+  if (tube === '22f') return casePlaces(model, sheet);
   const L = st.cuts[1].len, P = new Float64Array(3 * round.length), way = tube === 'ff' ? -1 : 1, once = tube === 'fx' ? L / 2 : L;
   for (let i = 0; i < round.length; i++) {
     const x = -way * once * (round[i] - 0.5), y = way * (tube === 'fx' ? (once / 2) * out[i] : out[i]), c = Math.cosh(y);

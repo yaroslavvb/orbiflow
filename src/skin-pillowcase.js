@@ -7,7 +7,7 @@
 //
 // The page draws it as every surface with two cone points and a funnel: a round body, two spikes and a bell. So Unfold's closed sheet of another of those lies on it,
 // with all its triangles. A point of that sheet is laid on the half strip by how far it is from the three sides of the sheet's cell, which is only near enough; then
-// all of them are made even at once (skin-relax.js). The neck of the bell is where the Pattern's tile of the surface ends (collars-h.js, stripHeight). The bell alone is
+// all of them are made even at once (skin-relax.js), for the Length that the page opens the surface with. At any other the strip is as much wider or narrower, and every point has its place on it. The neck of the bell is where the Pattern's tile of the surface ends (collars-h.js, stripHeight). The bell alone is
 // laid by its own shape: it is a true funnel, and wears the print in proportion.
 //
 //   caseSheet(pose, { laid, feats })   the sheet on the page's figure, as tubeSheet has it (skin-open.js), or null. laid(scene, pose, feats): Unfold's sheet on a figure
@@ -54,8 +54,9 @@ export function* caseSheet(P, { laid, feats }) {
   const relaxer = yield* createRelaxer({ pos, tri, sewn: petalsSewn({ U, piece, tri }, C.words.findIndex((w) => !w.length), onBell), still });
   relaxer.weld(pos);
   yield;
-  const lay = (L) => { const out = new Float64Array(pos.length); for (let i = 0; i < n; i++) out.set(placeOf([at[2 * i], at[2 * i + 1]], L), 3 * i); return out; };
-  return { ...on, tube: '22f', scene: null, pos, tri: relaxer.drawn(), norm: relaxer.normals(), piece, relaxer, bent: yield* relaxer.settle(lay(HOME)), lay };
+  const lay = (L) => { const out = new Float64Array(pos.length); for (let i = 0; i < n; i++) out.set(placeOf([at[2 * i], at[2 * i + 1]], L), 3 * i); return out; }, rest = yield* relaxer.settle(lay(HOME));
+  for (let i = 0; i < n; i++) at.set(spotOf(rest.subarray(3 * i, 3 * i + 3), HOME), 2 * i);
+  return { ...on, tube: '22f', scene: null, pos, tri: relaxer.drawn(), norm: relaxer.normals(), piece, lay };
 }
 
 /**
@@ -66,6 +67,8 @@ function placeOf([x, far], L) {
   const neck = stripHeight(L), out = Math.abs(far), y = Math.sign(far) * (out < 1 ? out * neck : neck + out - 1), a = (x * L) / 2, h = Math.cosh(y);
   return [h * Math.sinh(a), Math.sinh(y), h * Math.cosh(a)];
 }
+/** And back: [x, far] of a place in the home frame. */
+function spotOf([p, q, r], L) { const neck = stripHeight(L), y = Math.asinh(q), out = Math.abs(y); return [(2 * Math.atanh(p / r)) / L, Math.sign(y) * (out < neck ? out / neck : 1 + out - neck)]; }
 
 /**
  * The half strip, as Unfold's sheet tells it. inCell(u): where the point u of the sheet's cell lies on it, [how much of the way from the first cone point to the second, how much of the way from there to the neck], near
@@ -124,4 +127,4 @@ function petalsSewn({ U, piece, tri }, front, onBell) {
   return sewn;
 }
 
-export const casePlaces = ({ st }, { relaxer, bent, lay }) => relaxer.relax(lay(st.cuts[1].len), bent);
+export const casePlaces = ({ st }, { lay }) => lay(st.cuts[1].len);

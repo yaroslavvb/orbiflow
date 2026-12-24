@@ -67,6 +67,8 @@ export const SKIN = Object.freeze({ walk: 1, fold: 2, tube: 3, cells: 4 });
 export const WIDE = 32, ROWS = 32;
 /** How many steps a point may take to its hexagon, or into the bigger group's piece. */
 export const STEPS = 48;
+/** How long a frame's axes are, at most, that are put square again on the way (squared). */
+const NEAR = 64;
 /** What tells light from deep in a hexagon: the mirrors on the way and its own rays or lines; its front from its back; the bigger group's fold. */
 export const BY = Object.freeze({ flips: 0, side: 1, fold: 2 });
 /** What lies at an end of a hexagon: nothing (a point), another hexagon, a mirror, itself half a turn on, an open funnel, the end's own mirror image. */
@@ -336,6 +338,14 @@ export function onSheet(kappa, [x, y, z]) {
   const k = kappa > 0 ? 1 / Math.sqrt(Math.max(1e-12, z * z - x * x - y * y)) : kappa < 0 ? 1 / Math.hypot(x, y, z) : 1 / z;
   return [x * k, y * k, z * k];
 }
+/** The same for a place on the sheet that a motion has carried, by its first two numbers alone: far out the third is no longer than they are, to the last digit, and how far the vector is off the sheet cannot be told from it. */
+const landedOn = (kappa, p) => (kappa > 0 ? [p[0], p[1], Math.hypot(1, p[0], p[1])] : onSheet(kappa, p));
+/** The three axes of a frame, square to each other again: for a frame near the root, whose numbers are short. A step out over a cut and the next one back leave the difference of long ones in them. */
+function squared([a, b, c]) {
+  const by = (u, v) => u[0] * v[0] + u[1] * v[1] - u[2] * v[2], unit = (v) => { const k = 1 / Math.sqrt(Math.abs(by(v, v))); return v.map((x) => x * k); }, less = (v, u, k) => v.map((x, i) => x - k * u[i]);
+  const w = unit(c), u = unit(less(a, w, -by(a, w)));
+  return [u, unit(less(less(b, w, -by(b, w)), u, by(b, u))), w];
+}
 /** The vector of a place of a picture: Poincaré's disc, the plane, the sphere seen from its pole. */
 export function liftOf(kappa, x, y) {
   if (kappa === 0) return [x, y, 1];
@@ -389,6 +399,7 @@ function walkHome(T, g, at) {
     const over = (c) => [way * (c[0] * ch + c[2] * sh), -c[1], c[0] * sh + c[2] * ch];
     const out = (c) => [H[0] * c[0] - N[0] * c[1] - Q[0] * c[2], H[1] * c[0] - N[1] * c[1] - Q[1] * c[2], -H[2] * c[0] + N[2] * c[1] + Q[2] * c[2]];
     g.v = g.v.map((v) => out(over([dot(h, v), -dot(w, v), dot(a, v)])));
+    if (g.v.length > 2 && Math.abs(g.v[2][2]) < NEAR) g.v = squared(g.v);
     g.p = out([off * Math.sinh(to), far, off * Math.cosh(to)]);
     at.y = y2;
   }
@@ -404,12 +415,12 @@ const colsOf = (M) => [[M[0], M[3], M[6]], [M[1], M[4], M[7]], [M[2], M[5], M[8]
  *   R    from there into the group's own triangle, near it (Klein's shape and Bolza's)
  */
 export function skinStart(rule, M = I3, c = [0, 0, 1]) {
-  const T = reader(rule), K = rule.kappa, [y0, flip0, n] = rule.at, P = mul(rule.pre, M), g = { p: onSheet(K, apply(P, c)), v: colsOf(P) }, at = { y: y0, back: 0, flip: flip0 };
+  const T = reader(rule), K = rule.kappa, [y0, flip0, n] = rule.at, P = mul(rule.pre, M), at0 = onSheet(K, c), g = { p: landedOn(K, apply(P, at0)), v: colsOf(P) }, at = { y: y0, back: 0, flip: flip0 };
   if (rule.rule === SKIN.walk) {
     walkHome(T, g, at);
     const from = ofCols(g.v);
     if (!n) return { M: from, at: [at.y, at.flip, at.back, 0], R: I3 };
-    const F = mul(rule.pre2, M), f = { p: onSheet(K, apply(F, c)), v: colsOf(F) }, odd = foldHome(T, K, f, n);
+    const F = mul(rule.pre2, M), f = { p: landedOn(K, apply(F, at0)), v: colsOf(F) }, odd = foldHome(T, K, f, n);
     return { M: from, at: [at.y, at.flip, at.back + 2 * odd, n], R: mul(ofCols(f.v), inv(from)) };
   }
   if (rule.rule === SKIN.fold && K === 0) {
@@ -422,16 +433,17 @@ export function skinStart(rule, M = I3, c = [0, 0, 1]) {
 /**
  * A printed mesh for the card: its places as vectors, in parts, each told in the frame its way begins in (skinStart), and
  * its triangles sorted by part. On a surface with pairs of pants a part is what lies in one hexagon; elsewhere the mesh is one.
- * uv: a place of the mesh's own picture to each corner; home: from there to the model's home frame.
+ * uv: a place of the mesh's own picture to each corner; places, where the mesh has them: those places in full, in doubles (uv has 24 bits, and in a disc that is not enough from twelve on from its middle, which a
+ * band with five corners has at short Lengths); home: from there to the model's home frame.
  *   -> { tri, places, parts: [{ first, count, start, from }] }: in a part the place of corner i is at 3 (from + i)
  * (A slider asks for it in every frame. So a part has places for its own corners alone, from the first to the last of them: on
  * ooo with three twists there are 18 parts, and 3.3 MB went to the card for a frame where 0.6 do.)
  * In steps (in-steps.js), and at once.
  */
 export const skinParts = (rule, mesh, home = I3) => whole(partsInSteps(rule, mesh, home, function* () {}));
-export function* partsInSteps(rule, { uv, tri }, home, rest) {
-  const T = reader(rule), K = rule.kappa, n = uv.length / 2, at = new Float64Array(3 * n), parts = [], of = new Uint16Array(tri.length / 3);
-  for (let i = 0; i < n; i++) { const v = liftOf(K, uv[2 * i], uv[2 * i + 1]); at[3 * i] = v[0]; at[3 * i + 1] = v[1]; at[3 * i + 2] = v[2]; if (!(i & 255)) yield* rest(); }
+export function* partsInSteps(rule, { uv, tri, places: full }, home, rest) {
+  const T = reader(rule), K = rule.kappa, n = uv.length / 2, at = full || new Float64Array(3 * n), parts = [], of = new Uint16Array(tri.length / 3);
+  if (!full) for (let i = 0; i < n; i++) { const v = liftOf(K, uv[2 * i], uv[2 * i + 1]); at[3 * i] = v[0]; at[3 * i + 1] = v[1]; at[3 * i + 2] = v[2]; if (!(i & 255)) yield* rest(); }
   /** The lines a part's triangles lie within, three numbers to each. */
   const walls = (start) => { const r = 2 + start.at[0], out = []; for (let j = 0; j < 6; j++) { const w = T(j, r); if (j < 3 || (w[3] > 0.5 && w[3] !== END.open)) out.push(...mulRow(w, start.M)); } return out; };
   const newPart = (c) => { const start = skinStart(rule, home, onSheet(K, c)); parts.push({ start, walls: rule.rule === SKIN.walk ? walls(start) : [], count: 0, low: n, high: 0 }); return parts.length - 1; };

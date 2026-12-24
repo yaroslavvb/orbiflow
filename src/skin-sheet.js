@@ -123,7 +123,7 @@ function* sheetOf(model, rest) {
   let sheet = null;
   yield;
   try {
-    if (crossKeyOf(model)) sheet = yield* crossSheet(model, { laid, joined });
+    if (crossKeyOf(model)) sheet = yield* crossSheet(model, { joined });
     else {
       const m = makeModel(sigOf(model)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, feats = featuresOf(m), P = pose(build(view), view);
       yield;
@@ -275,7 +275,7 @@ function* sheetPlaces(model, sheet, key, rest) {
 const placed = {
   * H(model, sheet, key, rest) {
     // (a sheet of skin-cross.js tells its places in a frame of their own, `from`)
-    const got = sheet.cross ? yield* crossPlaces(model, sheet, { cutsOf: (m) => foundKeyOf(m, key), middleOf }) : sheet.tube ? { mesh: sheet, P: yield* tubePlaces(model, sheet) } : yield* sheetPlaces(model, sheet, key, rest);
+    const got = sheet.cross ? yield* crossPlaces(model, sheet, { middleOf, pause: rest }) : sheet.tube ? { mesh: sheet, P: yield* tubePlaces(model, sheet) } : yield* sheetPlaces(model, sheet, key, rest);
     if (!got || !got.P.every(Number.isFinite)) return null;
     yield;
     const { mesh, P, from, frame = I3 } = got, n = P.length / 3, W = from ? I3 : toOrigin(middleOf(P)), uv = new Float32Array(2 * n), places = new Float64Array(3 * n);

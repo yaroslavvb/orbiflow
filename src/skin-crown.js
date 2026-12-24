@@ -16,7 +16,8 @@
 
 import { cupOf, bandPoint, bandRim } from './rim.js';
 import { HORN_LEN, endHalf } from './open-end.js';
-import { FLIP_Y, ORIGIN, apply, dist, footOn, inv, mcross, mdot, mul, tx, unitLn, unitPt } from './hyp.js';
+import { FLIP_Y, I3, ORIGIN, apply, dist, footOn, inv, mdot, mul, tx, unitPt } from './hyp.js';
+import { geometry } from './tree.js';
 
 const TAU = 2 * Math.PI, wrap = (x, one) => x - one * Math.floor(x / one);
 
@@ -28,6 +29,22 @@ const between = (p, q, t) => { const d = dist(p, q); if (!(d > 1e-9)) return t <
 /** How wide the mouth of a corner at infinity is in the pattern, along the horocycle there. */
 const MOUTH = 0.3;
 
+/** The point of the line n that runs out to the ideal point p, on the horocycle of the level b about it. */
+const onLine = (n, p, b) => { const f = footOn(ORIGIN, n), l = -mdot(p, f), s = Math.log(l / b), c = Math.cosh(s), t = Math.sinh(s) / l, h = c - Math.sinh(s); return [t * p[0] + h * f[0], t * p[1] + h * f[1], t * p[2] + h * f[2]]; };
+/** The two mirrors that run out to a corner at infinity, X, in its pair of pants: two of the pair's seams; but in a crown's top pair, whose two halves are each other's image, the line midway and that one over the seam from the neck to the corner. */
+function mirrorsAt(X, { sides, end }, top) {
+  const [m, n] = sides.map(({ n: w }) => ({ w, off: Math.abs(mdot(w, X)) })).sort((a, b) => a.off - b.off).map(({ w }) => w);
+  if (!top) return [m, n];
+  const neck = [end[0].K[1], end[0].K[4], end[0].K[7]], seam = Math.abs(mdot(m, neck)) < Math.abs(mdot(n, neck)) ? m : n, mid = [1, 0, 0], a = 2 * mdot(mid, seam);
+  return [mid, [0, 1, 2].map((q) => mid[q] - a * seam[q])];
+}
+/** The mouth of a corner at infinity, X, between two mirrors: (x, how far out) -> the point, carried by the motion `out` to where uOf grows with x. */
+function mouthOf(X, [m, n], out, uOf) {
+  const arc = (b) => { const A = onLine(m, X, b), B = onLine(n, X, b); return { A, B, k: mdot(A, B) }; }, level = MOUTH / Math.sqrt(2 * Math.max(1e-12, -arc(1).k - 1)), { A, B } = arc(level);
+  if (uOf(apply(out, A)) > uOf(apply(out, B))) [m, n] = [n, m];
+  // (a horocycle from A to B: a parabola along the ideal point's own direction)
+  return (x, up) => { const b = level * Math.exp(-up), { A, B, k } = arc(b), w = (1 + x) / 2, z = ((1 + k) / b) * w * (1 - w); return apply(out, [0, 1, 2].map((q) => (1 - w) * A[q] + w * B[q] + z * X[q])); };
+}
 /**
  * The crown k of the surface, in the frame of its neck: the neck runs along the x axis, `turn` once round, and the crown lies on the side y > 0. A place is told by u, how
  * far along the neck, and d, how far out from it. Its corners are numbered along the neck, on and on: the corner i + many is the corner i once more round.
@@ -38,28 +55,19 @@ const MOUTH = 0.3;
  *   at(u, d)      the point
  *   mouth(i, x, on)   the point of the open end of the corner i: x from −1 to 1 across it, toward greater u, and `on` further out than its mouth
  * null where the crown stands on no closed line.
+ * (A crown with five corners and short Lengths goes seventeen away from its neck, where a place is told in numbers of ten million. So the surface is told from the crown's top pair, whatever pair the picture has in its
+ * middle, and what is as small as a corner is made at home there, in the corner's own pair, and carried out: worked out in the neck's frame, the line through two such corners was wrong by its own length.)
  */
 export function crownChart({ st, geo }, k) {
   const neck = st.crowns[k].neck, y = st.pants.findIndex((p) => p[0].c === neck && p[1].twin), end = y < 0 ? null : geo.hex[y].end[0];
   if (!end || end.kind !== 'cuff') return null;
-  const N = end.K, turn = end.len, own = mul(inv(N), inv(geo.M[y])), uOf = (p) => Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, p[0] / p[2])));
+  const N = end.K, turn = end.len, told = geometry({ ...st, root: y, view: I3 }), uOf = (p) => Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, p[0] / p[2])));
   const round = st.crowns[k].corners.map((j) => {
-    const { y: z, i } = geo.corner[j], e = geo.hex[z].end[i], p = apply(mul(own, geo.M[z]), e.kind === 'cusp' ? e.X : e.P), n = Math.floor(uOf(p) / turn);
-    return { j, order: st.corners[j], u: uOf(p) - n * turn, p: n ? apply(tx(-n * turn), p) : p };
+    const { y: z, i } = told.corner[j], e = told.hex[z].end[i], X = e.kind === 'cusp' ? e.X : null, own = mul(inv(N), told.M[z]), p = apply(own, X || e.P), n = Math.floor(uOf(p) / turn), out = n ? mul(tx(-n * turn), own) : own;
+    return { j, order: st.corners[j], u: uOf(p) - n * turn, p: n ? apply(tx(-n * turn), p) : p, across: X && mouthOf(X, mirrorsAt(X, told.hex[z], z === y), out, uOf) };
   }).sort((a, b) => a.u - b.u), many = round.length;
   if (!many || !round.every((c) => c.p[1] > 0)) return null;
   const on = (n, v) => (n ? apply(tx(n * turn), v) : v), split = (i) => { const n = Math.floor(i / many); return [n, i - n * many]; };
-  const pointOf = (i) => { const [n, r] = split(i); return on(n, round[r].p); };
-  /** The mirror between the corner i and the next, turned so that y is up in it. */
-  const lines = round.map((_, i) => { const n = unitLn(mcross(pointOf(i), pointOf(i + 1))); return n[1] > 0 ? n : [-n[0], -n[1], -n[2]]; }), line = (i) => { const [n, r] = split(i); return on(n, lines[r]); };
-  /** The point of a line that runs out to the ideal point p, on the horocycle of the level b about it. */
-  const onLine = (n, p, b) => { const f = footOn(ORIGIN, n), l = -mdot(p, f), s = Math.log(l / b), c = Math.cosh(s), t = Math.sinh(s) / l, h = c - Math.sinh(s); return [t * p[0] + h * f[0], t * p[1] + h * f[1], t * p[2] + h * f[2]]; };
-  round.forEach((c, i) => {
-    if (Number.isFinite(c.order)) return;
-    const arc = (b) => { const A = onLine(line(i - 1), c.p, b), B = onLine(line(i), c.p, b); return { A, B, k: mdot(A, B) }; }, level = MOUTH / Math.sqrt(2 * Math.max(1e-12, -arc(1).k - 1));
-    // (a horocycle from A to B: a parabola along the ideal point's own direction)
-    c.across = (x, out) => { const b = level * Math.exp(-out), { A, B, k: m } = arc(b), w = (1 + x) / 2, z = ((1 + m) / b) * w * (1 - w); return [0, 1, 2].map((q) => (1 - w) * A[q] + w * B[q] + z * c.p[q]); };
-  });
   const corner = (i) => { const [n, r] = split(i), c = round[r]; return { j: c.j, order: c.order, u: c.u + n * turn, at: on(n, c.p) }; }, nearest = (j, u) => { const r = round.findIndex((c) => c.j === j); return r + many * Math.round((u - round[r].u) / turn); };
   return { y, N, turn, many, tw: st.cuts[neck].tw || 0, corner, nearest, at: (u, d) => { const c = Math.cosh(d); return [Math.sinh(u) * c, Math.sinh(d), Math.cosh(u) * c]; }, mouth: (i, x, out) => { const [n, r] = split(i); return on(n, round[r].across(x, out)); } };
 }

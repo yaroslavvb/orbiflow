@@ -14,12 +14,13 @@
 // Pure: no DOM, no WebGL.
 //
 //   bodyFor(model)                  -> body | null     the body of a model whose cuts' history is not known: an address, a famous shape. Null where the surface has no
-//                                                      closed figure in a hyperbolic pattern, or its model has mirrors with corners, crowns or arcs (body-chain.js)
+//                                                      closed figure in a hyperbolic pattern
 //   bodyAfter(body, before, after)  -> body | null     the body after a cut that he makes: every point keeps the place it has, so that nothing moves. Where the Twists
 //                                                      before it had wound the print past all following it is bodyFor(after), and says so (afresh: true): the print jumps
 //   bodyOf(model, pause), bodyNext(body, before, after, pause)     the same two in steps (in-steps.js), for the page to make them ahead
 //   fits(body, model)               -> is it still the body of this model: are its pairs of pants joined as they were? A slider leaves it so, a new cut does not
 //   placesOf(body, model, { uv, places, whole }) -> { uv, places, home }     the map: what a slider's step costs (see below)
+//   pointsOn(home, P, centre, model, pause)      -> what placesOf asks of a body, for points of a figure that is not cut (skin-cross.js). In steps
 //   inHexagons(body, model)         -> the places again, each in the frame of its own hexagon, where no number is long
 //   standOn(body, model, whole)     -> { at(t), home }     where the tiles of the sheet stand in the model's pattern
 //   foundOn(body)                   the mesh of the shape that the surface opens with, on this body, whatever he has cut it by since: what Unfold opens (body-open.js). In steps
@@ -43,10 +44,10 @@
 //                that a curve that stays a cut stays where it is on the body, point for point
 
 import { apply, det, dist, footOn, I3, inv, mcross, mdot, mul, unitLn, unitPt } from './hyp.js';
-import { acrossCut, cloneState, geometry, isGeoStale, keyOf, LEN_MAX, LEN_MIN, stepOf } from './tree.js';
+import { acrossCut, cloneState, geometry, inCollar, isGeoStale, keyOf, LEN_MAX, LEN_MIN, stepOf } from './tree.js';
 import { liking } from './body-chain.js';
 import { areaOf, closing, createKnife, partedAt } from './body-mesh.js';
-import { createTiles } from './body-tiles.js';
+import { createTiles, handOf } from './body-tiles.js';
 import { createRest, whole } from './in-steps.js';
 export { createTiles };
 
@@ -88,14 +89,15 @@ function weigh({ m, lines, slots, cuffs }, q, W, at, S, s) {
 }
 
 /**
- * How far from a cut, into its pair of pants, a twist is felt: up to the nearest of the other ends and of the seam between them. As far as that the lines
- * at one distance from the cut run round it without meeting themselves, so that what stands on one can slide along it, and no two points meet.
+ * How far from a cut, into its pair of pants y, a twist is felt: up to the nearest of the other ends and of the seam between them. As far as that the lines
+ * at one distance from the cut run round it without meeting themselves, so that what stands on one can slide along it, and no two points meet. (Between the
+ * neck of a crown and its mirror image is the mirror, half way, and that stays where it is.)
  */
-export function roomAt(H, i) {
-  const end = H.end[i];
+export function roomAt({ hex, st }, { y, i }) {
+  const H = hex[y], end = H.end[i];
   if (end.kind !== 'cuff' || H.flat) return 0;
   const apart = (n) => Math.acosh(Math.max(1, Math.abs(mdot(end.n, n))));
-  return Math.min(apart(H.w[i]), ...H.end.flatMap((e, j) => (j === i || e.kind === 'cusp' ? [] : [e.kind === 'cuff' ? apart(e.n) : Math.asinh(Math.abs(mdot(e.P, end.n)))])));
+  return Math.min(apart(H.w[i]), ...H.end.flatMap((e, j) => (j === i || e.kind === 'cusp' ? [] : [e.kind === 'cuff' ? apart(e.n) / (st.pants[y][j].twin ? 2 : 1) : Math.asinh(Math.abs(mdot(e.P, end.n)))])));
 }
 /**
  * How straight a twist of the cut dies away with the way from it: 0, with an even bend, level where it ends; 1, in proportion to the way. Where there is much room
@@ -103,21 +105,24 @@ export function roomAt(H, i) {
  * fault line however it is drawn, and in proportion it turns no triangle over, not even a wide one.
  */
 export function straightAt(geo, c, len) {
-  const [a, b] = geo.sides[c].map((q) => roomAt(geo.hex[q.y], q.i)), u = Math.max(0, Math.min(1, (len / 2 / (a + b) - 3) / 9));
+  const [a, b] = geo.sides[c].map((q) => roomAt(geo, q)), u = Math.max(0, Math.min(1, (len / 2 / (a + b) - 3) / 9));
   return u * u * (3 - 2 * u);
 }
 /** Has the cut a pair of pants on either side of it? (Not a mirror, a cross-cap, a funnel's waist.) */
-export const isJoint = (c) => c.tw !== undefined && c.mir === undefined && c.cross === undefined && !c.open && c.crown === undefined && c.arc === undefined;
+export const isJoint = (c) => c.tw !== undefined && c.mir === undefined && c.cross === undefined && !c.open;
+/** ... and is it a closed curve, so that the one can slide by along the other, and the body be opened there? (Not an arc, which goes from mirror to mirror between corners and has a Length alone.) */
+export const isRound = (c) => isJoint(c) && c.arc === undefined;
 
 // ---- the body on its reference ------------------------------------------------------------------------------------------
 
 /** A line of the pattern, whichever way its normal points. */
 const sameLine = (a, b) => { const e = 1e-6 * (1 + Math.abs(a[2])); return (Math.abs(a[0] - b[0]) < e && Math.abs(a[1] - b[1]) < e && Math.abs(a[2] - b[2]) < e) || (Math.abs(a[0] + b[0]) < e && Math.abs(a[1] + b[1]) < e && Math.abs(a[2] + b[2]) < e); };
-/** What an end of the surface itself is in the pattern: the line of its cuff, or its cone point. Null for a curve between two pairs of pants, which another way of cutting need not have, and for a cusp. */
+/** What an end of the surface itself is in the pattern: the line of its cuff (a crown's neck too, and the arcs beyond it), or its cone point. Null for a curve between two pairs of pants, which another way of cutting need not have, and for a cusp. */
 function ownEnd(geo, y, i) {
   const { st } = geo, e = st.pants[y][i], E = geo.hex[y].end[i];
   if (E.kind === 'cone') return E.P;
-  return E.kind === 'cuff' && e.c !== undefined && (st.cuts[e.c].o !== undefined || !isJoint(st.cuts[e.c])) ? E.n : null;
+  const own = ({ o, crown, arc }) => o !== undefined || crown !== undefined || arc !== undefined;
+  return E.kind === 'cuff' && e.c !== undefined && (own(st.cuts[e.c]) || !isJoint(st.cuts[e.c])) ? E.n : null;
 }
 /** The surface's own ends near the middle, in a pattern whose hexagon y, par stands at M: their vectors. */
 function endsNear(geo, y, par, M) {
@@ -183,7 +188,7 @@ const SHEAR = 1.6, RINGS = 24;
  * from the one to the other). So they stand the closer the more they bend, which is far from the cut, and the steeper the slide is, which is near it.
  */
 function ringsBeside(geo, c, x, side) {
-  const rooms = geo.sides[c].map((q) => roomAt(geo.hex[q.y], q.i)), all = rooms[0] + rooms[1], shear = (0.75 * x.len) / all, w = rooms[side], far = ((0.5 + Math.abs(x.tw)) * x.len * w) / all;
+  const rooms = geo.sides[c].map((q) => roomAt(geo, q)), all = rooms[0] + rooms[1], shear = (0.75 * x.len) / all, w = rooms[side], far = ((0.5 + Math.abs(x.tw)) * x.len * w) / all;
   if (!x.vis || !(shear > SHEAR)) return [];
   // (many: how many lines there are to be up to each of STEPS places on the way, counted together)
   const STEPS = 120, even = straightAt(geo, c, x.len), few = even > 0.9 ? 1 : Math.min(4, Math.ceil(shear / SHEAR)), many = [0], out = [];
@@ -232,8 +237,9 @@ function* layingOn(base, st0, P, centre, known, pause) {
     for (const t of new Set(triTile)) {
       const { y, M } = tiles.list[t];
       for (let i = 0; i < 3; i++) {
-        const { c } = st.pants[y][i], x = c === undefined ? null : st.cuts[c];
-        if (!x || geo.hex[y].end[i].kind !== 'cuff') continue;
+        const { c, twin } = st.pants[y][i], x = c === undefined ? null : st.cuts[c];
+        // (the mirror image of a crown's neck lies beyond the mirror)
+        if (!x || twin || geo.hex[y].end[i].kind !== 'cuff') continue;
         const n = apply(M, geo.hex[y].end[i].n);
         // (a mirror and a cross-cap are the end of the sheet: there is nothing to be cut)
         if (!(isJoint(x) || x.open)) { if (!ends.some((l) => sameLine(l.n, n))) ends.push({ n, c: Number(c) }); continue; }
@@ -263,7 +269,7 @@ function* layingOn(base, st0, P, centre, known, pause) {
   }
   // beside the cuts that shear the most, along the lines at some distances from them
   for (const [c, x] of Object.entries(st.cuts)) {
-    if (!isJoint(x)) continue;
+    if (!isRound(x)) continue;
     for (const [side, { y, i }] of geo.sides[c].entries()) {
       const rings = ringsBeside(geo, c, x, side), seen = [];
       for (const t of rings.length ? new Set(triTile) : []) {
@@ -285,13 +291,16 @@ function* layingOn(base, st0, P, centre, known, pause) {
   return { ...finish(knife, triTile, { tiles, ref: { st, geo }, root, near, base, on, facet, corner: base.corner ?? Array(base.n).keys() }), ruled };
 }
 
-/** For each hexagon, front or back, some of its tiles in the reference, the nearest to the middle first: the ones it may be told by (standOn). */
+/**
+ * For each hexagon, front or back, some of its tiles in the reference, the nearest to the middle first: the ones it may be told by (standOn). None that is seen in a mirror or over a cross-cap: the
+ * print is the same there, and the model's tree of pants leads to no such tile.
+ */
 function nearOnes(tiles) {
   const { geo, list } = tiles, seen = new Set([0]), todo = [0], found = new Map(), want = 2 * geo.hex.filter((H) => !H.flat).length, far = (t) => apply(list[t].M, geo.hex[list[t].y].centre)[2];
   let full = 0;
   for (let k = 0; k < todo.length && k < 400 && !(full === want && k > 24); k++) {
     const t = list[todo[k]], key = 2 * t.y + t.par;
-    if (!t.flat) { if (!found.has(key)) found.set(key, []); const own = found.get(key); own.push(todo[k]); if (own.length === COPIES) full++; }
+    if (!t.flat && handOf(t) === tiles.hand) { if (!found.has(key)) found.set(key, []); const own = found.get(key); own.push(todo[k]); if (own.length === COPIES) full++; }
     for (const { id } of tiles.next(todo[k])) if (!seen.has(id)) { seen.add(id); todo.push(id); }
   }
   for (const [key, own] of found) found.set(key, own.sort((a, b) => far(a) - far(b)).slice(0, COPIES));
@@ -335,6 +344,25 @@ function weighed({ tiles, polys, ref }, P, tile) {
     weigh(polys[t.y], q, W, 6 * i, S, 3 * i);
   }
   return { W, S, deep };
+}
+
+/**
+ * The map for points that are of no body: a painted figure stands as it is, at any Length and Twist and however the surface is cut, and only the places of its points are asked for. P: their places in the
+ * pattern of `home`, a model of the surface as it opens, three numbers each, about a middle that `centre` carries into its home frame. Null where that pattern cannot be told in the model's words
+ * (body-chain.js). Once for each way of cutting the surface; placesOf does the rest.
+ */
+export function* pointsOn(home, P, centre, model, pause) {
+  const { st, geo } = home, like = fits({ ref: home }, model) ? { st, from: I3 } : yield* liking(home, asItStands(model), pause);
+  if (!like) return null;
+  yield* pause();
+  const at = cloneState(like.st);
+  at.view = I3.slice();
+  const known = like.st === st ? [] : endsNear(geo, st.root, 0, mul(inv(centre), mul(inv(st.view), geo.M[st.root]))), ref = { st: at, geo: geometry(at) }, to = mul(like.from, centre), out = createTiles(ref.geo, at.root), under = out.list[out.find([to[2], to[5], to[8]])];
+  const tiles = createTiles(ref.geo, under.y, under.par, stoodBy(ref.geo, under, mul(inv(to), under.M), known)), near = nearOnes(tiles), root = (near.get(2 * at.root) ?? near.get(2 * ref.geo.hex.findIndex((H) => !H.flat)))[0], polys = ref.geo.hex.map((H) => (H.flat ? null : polygonOf(H)));
+  const n = P.length / 3, tile = new Uint16Array(n), body = { n, P, tile, tiles, polys, ref, root, near };
+  for (let i = 0, t = 0; i < n; i++) { if (i % 1024 === 0) yield* pause(); tile[i] = t = tiles.find([P[3 * i], P[3 * i + 1], P[3 * i + 2]], t); }
+  yield* pause();
+  return { ...body, ...weighed(body, P, tile) };
 }
 
 const sheets = new WeakMap();
@@ -463,8 +491,8 @@ function* ready(body, model, pause) {
   yield* go(own);
   // (its own setting again after the others: a triangle that was well as a whole need not be so in its parts)
   const hard = body.n > n || joints.some((c) => straightAt(geo, c, st.cuts[c].len) > 0);
-  // (a curve that is not shown has no slider, though a famous shape may set it elsewhere: it gets what the others leave)
-  for (const cuts of [joints.filter((c) => st.cuts[c].vis), joints.filter((c) => !st.cuts[c].vis)]) for (const l of hard ? REACHES : REACHES.slice(1)) { if (!cuts.length) break; yield* pause(); yield* go(cuts.flatMap((c) => l.map((r) => at(c, r)))); yield* go(own); }
+  // (a curve that is not shown has no slider, though a famous shape may set it elsewhere: it gets what the others leave. An arc has none for a Twist)
+  for (const cuts of [joints.filter((c) => st.cuts[c].vis), joints.filter((c) => !st.cuts[c].vis)]) for (const l of hard ? REACHES : REACHES.slice(1)) { if (!cuts.length) break; yield* pause(); yield* go(cuts.flatMap((c) => l.filter((r) => r.len || isRound(st.cuts[c])).map((r) => at(c, r)))); yield* go(own); }
   return body;
 }
 
@@ -725,12 +753,19 @@ function* toldAnew(mesh, model, fresh, pause) {
  * Does every hexagon of the pattern lie on the body once, front and back? Its triangles have the hexagon's own area then: π less π / k for a cone point of order k. (One
  * with an open funnel has no such area.) After three long cuts the page's arithmetic leaves up to 0.004 of it to the neighbour; a hexagon that is not there, or is there
  * twice, is off by all of it. A horn ends where it has faded away, and a cusp's hexagon lacks what lies beyond: up to HORN, and no less than nothing.
+ * Of a mirror with corners the pants are there once in all, as front and back together: the mirror runs down the middle of the ones at its neck, and round the edge of the others.
+ * And do they all lie the same way up (body-tiles.js, hand)? The sheet of a surface with both a mirror with corners and a cross-cap alone (∗23×) goes on over the cross-cap: there is no body for that yet.
  */
 const WHOLE = 0.02, HORN = 0.12;
-function holds({ tri, triTile, P, tiles: { list }, ref: { st, geo } }) {
+function holds({ tri, triTile, P, tiles: { list, hand }, ref: { st, geo } }) {
   const sum = new Float64Array(2 * st.pants.length);
+  if ([...new Set(triTile)].some((t) => handOf(list[t]) !== hand)) return false;
   for (let j = 0; j < triTile.length; j++) { const t = list[triTile[j]]; sum[2 * t.y + t.par] += 2 * Math.atan(areaOf(P, 3 * tri[3 * j], 3 * tri[3 * j + 1], 3 * tri[3 * j + 2]) / 2); }
-  return st.pants.every((p, y) => geo.hex[y].flat || p.some((e) => e.c !== undefined && st.cuts[e.c].open) || [0, 1].every((par) => { const { end } = geo.hex[y], over = sum[2 * y + par] - end.reduce((s, E, i) => s - (E.kind === 'cone' ? Math.PI / st.orders[p[i].f] : 0), Math.PI); return over < WHOLE && over > -WHOLE - HORN * end.filter((E) => E.kind === 'cusp').length; }));
+  return st.pants.every((p, y) => {
+    if (geo.hex[y].flat || p.some((e) => e.c !== undefined && st.cuts[e.c].open)) return true;
+    const { end } = geo.hex[y], area = end.reduce((s, E, i) => s - (E.kind === 'cone' ? Math.PI / (p[i].f === undefined ? st.corners[p[i].k] : st.orders[p[i].f]) : 0), Math.PI), [front, back] = [sum[2 * y], sum[2 * y + 1]];
+    return (st.mirrorDouble || inCollar(p) ? [front + back] : [front, back]).every((there) => there - area < WHOLE && there - area > -WHOLE - HORN * end.filter((E) => E.kind === 'cusp').length);
+  });
 }
 
 // ---- the map ------------------------------------------------------------------------------------------------------------
@@ -786,9 +821,10 @@ function hexagonsOf({ ref }, { st, geo }) {
     for (const { e: i, len: D } of poly.cuffs) {
       const c = p[i].c, x = st.cuts[c];
       if (Math.abs((2 * D) / H0.end[i].len - 1) > 1e-13) keep[i] = { E: Math.exp(D), two: 2 * D };
-      const d = isJoint(x) ? x.tw - ref.st.cuts[c].tw : 0;
+      // (beyond the mirror a crown's neck has its image, which no part of the surface slides along)
+      const d = isJoint(x) && !p[i].twin ? x.tw - ref.st.cuts[c].tw : 0;
       if (Math.abs(d) < 1e-13) continue;
-      const o = geo.sides[c].find((q) => q.y !== y || q.i !== i), here = roomAt(H, i), there = roomAt(geo.hex[o.y], o.i), { K, n } = H.end[i], Q = inv(K), even = straightAt(geo, c, 2 * D);
+      const o = geo.sides[c].find((q) => q.y !== y || q.i !== i), here = roomAt(geo, { y, i }), there = roomAt(geo, o), { K, n } = H.end[i], Q = inv(K), even = straightAt(geo, c, 2 * D);
       slide[i] = { shift: (d * 2 * D * here) / (here + there), width: here, first: 1.5 - even / 2, then: (1 - even) / 2, reach: Math.sinh(here), n, a: [K[0], K[3], K[6]], b: [K[2], K[5], K[8]], p: [Q[0], Q[1], Q[2]], v: [Q[6], Q[7], Q[8]] };
     }
     return { T, keep, slide, last: slide.findLastIndex((s) => s !== null), seams: H.w, out: p.map((e, i) => (e.c !== undefined && st.cuts[e.c].open ? H.end[i].n : null)), word: [...T, ...slide.map((s) => (s ? s.shift : 0))].join() };
