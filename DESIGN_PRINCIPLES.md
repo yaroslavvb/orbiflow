@@ -800,6 +800,8 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
+- **A softer picture sooner on the iPad, or a sharp one that stutters.** Found on Wed 23 Dec 2026 for his typed ask *"Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches"* (Hub #544). Where the iPad loses one picture in five of the Jets, the page could draw them at 1594 by 1035 pixels in place of 2237 by 1453 for as long as that view is up. On the band this takes a picture from 15 to 9 ms and should end the stutter; on the disc it does little. At rest on the band his iPad lost 1,799 of 36,132 pictures at the level it keeps and 2 of 6,857 at the softer one. It would have happened about once a day in his use of 14 to 23 Dec. Against it stands his word of Mon 7 Dec, *"I don't want to have these sharp transitions between qualities while I'm looking at the picture"*; for it, the same evening, *"soft while scrolling is still fine"*. Not built (`QUEUE.md`, item 42).
+- **Two Orbiflow windows at once.** On his M5 the window in front loses 24 pictures a minute while a second one draws beside it, and 6 alone. May a window that is in sight but not in front draw 30 pictures a second?
 - **The Quotient, redone: what was taken as said, and what is still his.** Typed, 20 Dec: *"Implement fixes for
   quotient. … Choice 2, use hues for different pants. Choice 3. mirror can give different shade"*, of six steps picked
   on the page "A pattern for famous orbifolds: your choices", and while it was made: *"Some of these look quite bad,
