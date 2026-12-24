@@ -32,6 +32,8 @@
 
 import { I3, apply, det, mul } from './hyp.js';
 import { PLANES, onto } from './three-planes.js';
+import { halved, roundChart } from './open-halves.js';
+import { straightened } from './open-straight.js';
 
 const mix = (a, b, t) => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
 
@@ -189,7 +191,8 @@ function refined(plane, P, tri, split, as = (i) => i) {
   const out = [];
   for (let f = 0; f < tri.length / 3; f++) {
     const cuts = split.get(f), round = [0, 1, 2].flatMap((k) => [tri[3 * f + k], ...((cuts || []).find((c) => c.k === k)?.on || [])]).map(as);
-    if (!cuts) { out.push(round[0], round[1], round[2]); continue; }
+    // (two of its corners may have become one point: it is a line then)
+    if (!cuts) { if (round[0] !== round[1] && round[1] !== round[2] && round[2] !== round[0]) out.push(round[0], round[1], round[2]); continue; }
     // (ear by ear, each time the one with the widest corners; three points on one side are none)
     const T = plane.toOrigin(P[round[0]]), at = new Map(round.map((i) => { const q = apply(T, P[i]); return [i, [q[0], q[1]]]; }));
     const least = (i, j, k) => { const [a, b, c] = [at.get(i), at.get(j), at.get(k)], area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])), u = Math.hypot(b[0] - a[0], b[1] - a[1]), v = Math.hypot(c[0] - b[0], c[1] - b[1]), w = Math.hypot(a[0] - c[0], a[1] - c[1]); return area / (Math.max(u, v, w) ** 2 || 1); };
@@ -268,6 +271,8 @@ function evened(plane, figure) {
   // the edge of a chain on which the length t is, and how far along it; and where that stands
   const on = (c, t) => { let lo = 0, hi = c.at.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c.at[m] <= t) lo = m; else hi = m; } const d = c.at[lo + 1] - c.at[lo]; return [lo, d > 0 ? Math.max(0, Math.min(1, (t - c.at[lo]) / d)) : 0]; };
   const where = (c, t) => { const [k, f] = on(c, t), i = c.points[k], j = c.points[k + 1]; return [0, 1, 2].map((q) => X[3 * i + q] + f * (X[3 * j + q] - X[3 * i + q])); };
+  // (where the figure bends sharply its steps are long, and go straight past each other's points by as much as a share of a step)
+  const step = (c, t) => { const [k] = on(c, t), i = 3 * c.points[k], j = 3 * c.points[k + 1]; return Math.hypot(X[i] - X[j], X[i + 1] - X[j + 1], X[i + 2] - X[j + 2]); };
   const stands = new Map(), found = [];
   chains.forEach((c, u) => c.points.forEach((p, i) => { const l = stands.get(idOf[p]); if (l) l.push([u, i]); else stands.set(idOf[p], [[u, i]]); }));
   for (const l of stands.values()) for (const [u, i] of l) for (const [w, j] of l) for (const along of [false, true]) {
@@ -276,7 +281,7 @@ function evened(plane, figure) {
     if (!(most > 1e-6) || (u === w && along && s0 <= t0 + 1e-9)) continue;
     const steps = [...c.at.map((t) => t - t0), ...d.at.map((t) => (along ? t - s0 : s0 - t))].filter((t) => t > 1e-9 && t <= most + 1e-7).sort((x, y) => x - y);
     let good = 0;
-    for (const t of steps) { const p = where(c, t0 + t), q = where(d, along ? s0 + t : s0 - t), off = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); if (off > APART * size) break; if (off < 60 * near) good = t; }
+    for (const t of steps) { const p = where(c, t0 + t), q = where(d, along ? s0 + t : s0 - t), off = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); if (off > APART * size && off > 0.25 * Math.max(step(c, t0 + t), step(d, along ? s0 + t : s0 - t))) break; if (off < 60 * near) good = t; }
     if (good > 1e-6 && !(u === w && (along ? t0 + good > s0 + 1e-6 : t0 < s0 && t0 + good > s0 - good + 1e-6))) found.push({ u, w, t0, s0, along, long: good });
   }
   if (!found.length) return figure;
@@ -446,9 +451,9 @@ function pointAt(plane, L, s) {
 
 /** A leaf cut along the straight way (in its standard frame) from its point `pole` as far as it goes through its point `aim`: no triangle has points on both sides of it. -> the points on it */
 function cutAlong(plane, L, pole, aim) {
-  const { S, X, P, from } = L, line = plane.line(S[pole], S[aim]), T = plane.toOrigin(S[pole]), way = apply(T, S[aim]), on = new Set([pole]);
+  const { S, X, P, from } = L, flat = L.flat ?? plane, line = flat.line(S[pole], S[aim]), T = flat.toOrigin(S[pole]), way = apply(T, S[aim]), on = new Set([pole]);
   // how far each point is off the way, and how far along it (both are sums over a vector's numbers, so between two points they go straight)
-  const d = S.map((p) => { const v = plane.off(p, line); return Math.abs(v) < 1e-9 ? 0 : v; }), along = S.map((p) => { const q = apply(T, p); return q[0] * way[0] + q[1] * way[1]; });
+  const d = S.map((p) => { const v = flat.off(p, line); return Math.abs(v) < 1e-9 ? 0 : v; }), along = S.map((p) => { const q = apply(T, p); return q[0] * way[0] + q[1] * way[1]; });
   d[pole] = d[aim] = 0;
   const crossing = (a, b) => { if (!(d[a] * d[b] < 0)) return -1; const s = d[a] / (d[a] - d[b]); return along[a] + s * (along[b] - along[a]) > 0 ? s : -1; };
   // corners that are nearly on it are moved onto it, each along the edge that crosses it nearest to it
@@ -459,22 +464,28 @@ function cutAlong(plane, L, pole, aim) {
     if (s < 0) continue;
     for (const [i, j, x] of [[a, b, s], [b, a, 1 - s]]) if (x < SNAP && !L.fixed.has(i) && (!nearest.has(i) || nearest.get(i).x > x)) nearest.set(i, { x, j });
   }
+  const about = new Map([...nearest.keys()].map((i) => [i, []]));
+  for (let t = 0; t < L.tri.length; t += 3) for (let k = 0; k < 3; k++) about.get(L.tri[t + k])?.push(L.tri[t + (k + 1) % 3], L.tri[t + (k + 2) % 3]);
   for (const [i, { x, j }] of nearest) {
-    // (one that is on the border stays on it: it is moved along a border edge alone)
+    // (one that is on the border stays on it: it is moved along a border edge alone. And none is moved past the line between two of its neighbours: that triangle would be turned over)
     if ((L.edge.has(i) && !L.edge.has(j)) || d[j] === 0) continue;
-    X[i] = mix(X[i], X[j], x); P[i] = plane.unit(mix(P[i], P[j], x)); S[i] = plane.unit(mix(S[i], S[j], x)); along[i] += x * (along[j] - along[i]); d[i] = 0; on.add(i); L.fixed.add(i);
+    const p = plane.unit(mix(P[i], P[j], x)), u = about.get(i);
+    let over = false;
+    for (let k = 0; k < u.length && !over; k += 2) over = wayOf(plane, P[i], P[u[k]], P[u[k + 1]]) * wayOf(plane, p, P[u[k]], P[u[k + 1]]) < 0;
+    if (over) continue;
+    X[i] = mix(X[i], X[j], x); P[i] = p; S[i] = flat.unit(mix(S[i], S[j], x)); along[i] += x * (along[j] - along[i]); d[i] = 0; on.add(i); L.fixed.add(i);
   }
   const made = new Map(), out = [];
   const between = (a, b) => {
     const key = a < b ? `${a},${b}` : `${b},${a}`, had = made.get(key);
     if (had !== undefined) return had;
     const s = d[a] / (d[a] - d[b]), i = X.length;
-    X.push(mix(X[a], X[b], s)); P.push(plane.unit(mix(P[a], P[b], s))); S.push(plane.unit(mix(S[a], S[b], s))); from.push(-1); d.push(0); along.push(along[a] + s * (along[b] - along[a])); on.add(i); L.fixed.add(i);
+    X.push(mix(X[a], X[b], s)); P.push(plane.unit(mix(P[a], P[b], s))); S.push(flat.unit(mix(S[a], S[b], s))); from.push(-1); d.push(0); along.push(along[a] + s * (along[b] - along[a])); on.add(i); L.fixed.add(i);
     if (L.edge.has(a) && L.edge.has(b)) L.edge.add(i);
     made.set(key, i);
     return i;
   };
-  const gap = (p, q) => plane.dist(S[p], S[q]);
+  const gap = (p, q) => flat.dist(S[p], S[q]);
   for (let t = 0; t < L.tri.length; t += 3) {
     const v = [L.tri[t], L.tri[t + 1], L.tri[t + 2]], crossed = [0, 1, 2].filter((k) => crossing(v[k], v[(k + 1) % 3]) >= 0);
     if (!crossed.length) { out.push(...v); continue; }
@@ -558,16 +569,35 @@ function alike(plane, P, S) {
   return true;
 }
 
+/** The triangle that the axis of the eye goes through, of those that stand higher than `least`; −1 where it meets none. */
+function overAxis(X, tri, least) {
+  for (let t = 0; t < tri.length; t += 3) {
+    const a = 3 * tri[t], b = 3 * tri[t + 1], c = 3 * tri[t + 2];
+    if (X[a + 2] < least || X[b + 2] < least || X[c + 2] < least) continue;
+    const u = X[a] * X[b + 1] - X[a + 1] * X[b], v = X[b] * X[c + 1] - X[b + 1] * X[c], w = X[c] * X[a + 1] - X[c + 1] * X[a];
+    if ((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0)) return t / 3;
+  }
+  return -1;
+}
+
 /** The cut of a figure with a front and a back: the whole back and the front's petals about it; null where the figure is of another kind. */
 function* petals(plane, figure) {
-  const { X, tri, near, pinch } = figure, n0 = X.length / 3;
-  let low = 0, high = 0;
+  const { near, pinch } = figure;
+  let { X, tri } = figure, n0 = X.length / 3, low = 0, high = 0;
   for (let i = 2; i < X.length; i += 3) { low = Math.min(low, X[i]); high = Math.max(high, X[i]); }
   const tall = high - low;
   if (!(low < -0.12 * tall && high > 0.12 * tall)) return no('one leaf');
-  const two = sidesOfEye(plane, figure, tall);
+  let two = sidesOfEye(plane, figure, tall);
   yield;
-  if (!two) return no('no front and back');
+  if (!two) {
+    // (one sheet all round: it is cut in two first. Not a band, which the axis of the eye goes through the hole of: it has no middle to be cut from, and opens as it is)
+    if (overAxis(X, tri, 0.3 * high) < 0) return no('no middle');
+    const cuts = borderOf(tri, n0), half = yield* halved(plane, figure, cuts, gluedOf(X, cuts, near, pinch, figure.folded ? figure.standard : null, figure.known), tall);
+    if (!half) return no('no front and back');
+    ({ X, tri } = figure = half); n0 = X.length / 3; two = sidesOfEye(plane, figure, tall);
+    yield;
+    if (!two) return no('no front and back');
+  }
   const [front, back] = two, isFront = new Uint8Array(tri.length / 3);
   for (const f of front) isFront[f] = 1;
   // what lies beside each triangle where the sheet is cut
@@ -617,6 +647,7 @@ function* petals(plane, figure) {
     pts.forEach((p, k) => { const v = A.X[p][2] - 1e-4 * tall * Math.abs(k / (pts.length - 1) - 0.5); if (v > top) { top = v; best = p; } });
     aims.push({ point: best, tip: false });
   });
+  if (figure.halves) { A.S = yield* roundChart(plane, A, ring, aims.map(({ point }) => ring.indexOf(point))); A.flat = PLANES[0]; yield; }
   // the middle of the front: over the middle of the back
   A.fixed = new Set(ring); A.edge = new Set(ring);
   let pole = -1, least = Infinity;
@@ -632,7 +663,7 @@ function* petals(plane, figure) {
       const D = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
       if (Math.abs(D) < 1e-12) continue;
       const u = ((q[0]) * (r[1]) - (q[1]) * (r[0])) / D, v = ((r[0]) * (p[1]) - (r[1]) * (p[0])) / D, w = 1 - u - v;
-      if (u >= -1e-9 && v >= -1e-9 && w >= -1e-9) s = plane.unit([0, 1, 2].map((k) => u * A.S[a][k] + v * A.S[b][k] + w * A.S[c][k]));
+      if (u >= -1e-9 && v >= -1e-9 && w >= -1e-9) s = (A.flat ?? plane).unit([0, 1, 2].map((k) => u * A.S[a][k] + v * A.S[b][k] + w * A.S[c][k]));
     }
     if (s) { const i = pointAt(plane, A, s); if (i >= 0) pole = i; }
   }
@@ -688,18 +719,18 @@ function* petals(plane, figure) {
   let root = 0, best = Infinity;
   for (let t = 0; t < B.tri.length; t += 3) { let x = 0, y = 0; for (let k = 0; k < 3; k++) { x += B.X[B.tri[t + k]][0] / 3; y += B.X[B.tri[t + k]][1] / 3; } const z = B.X[B.tri[t]][2], v = Math.hypot(x, y) - 0.02 * Math.abs(z); if (z < 0 && v < best) { best = v; root = t / 3; } }
   why.last = '';
-  return { ...out, root, about, petals: K, aims: aims.length, lines, runs: runs.map((r) => [r.end ? 'end' : 'seam', r.at.length]) };
+  return { ...out, root, about, petals: K, first: figure.first, aims: aims.length, lines, runs: runs.map((r) => [r.end ? 'end' : 'seam', r.at.length]) };
 }
 
 /** The sheet as the figure has it cut: for a plate, a hat, a donut, a band. */
-function asCut(plane, { X, places, tri }) {
+function asCut(plane, { X, places, tri, first }) {
   // the middle: of the places, weighed by how much of the figure lies about each
   const n = places.length, w = new Float64Array(n);
   for (let t = 0; t < tri.length; t += 3) {
     const [a, b, c] = [3 * tri[t], 3 * tri[t + 1], 3 * tri[t + 2]], ux = X[b] - X[a], uy = X[b + 1] - X[a + 1], uz = X[b + 2] - X[a + 2], vx = X[c] - X[a], vy = X[c + 1] - X[a + 1], vz = X[c + 2] - X[a + 2], area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
     for (let k = 0; k < 3; k++) w[tri[t + k]] += area;
   }
-  return { closed: Array.from(X), places: places.slice(), tri: Array.from(tri), from: places.map((_, i) => i), root: -1, petals: 0, weights: w };
+  return { closed: Array.from(X), places: places.slice(), tri: Array.from(tri), from: places.map((_, i) => i), first, root: -1, petals: 0, weights: w };
 }
 
 /** The middle of the smallest disc that holds the places, near enough (Badoiu and Clarkson: a step toward the farthest, shorter each time). */
@@ -765,10 +796,14 @@ export function* openSheet({ plane, pos, places, standard = places, tri, fade = 
   yield;
   figure.tri = cleaned(plane, figure);
   yield;
-  const sheet = (yield* petals(plane, figure)) || asCut(plane, figure);
+  let sheet = (yield* petals(plane, figure)) || asCut(plane, figure);
   yield;
-  const found = sidesOf(plane, sheet, figure), n = sheet.places.length;
+  let found = sidesOf(plane, sheet, figure);
   yield;
+  // (a cut that goes over from one piece of the sheet to another is not straight yet)
+  const straight = sheet.petals ? yield* straightened(plane, sheet, found) : null;
+  if (straight) { sheet = straight; found = sidesOf(plane, sheet, figure); yield; }
+  const n = sheet.places.length;
   let middle;
   if (sheet.petals) {
     // the place of the back's middle: where the axis of the eye goes through its triangle
@@ -781,8 +816,8 @@ export function* openSheet({ plane, pos, places, standard = places, tri, fade = 
     let best = Infinity;
     for (let t = 0; t < sheet.tri.length; t += 3) { const d = plane.dist(middle, sheet.places[sheet.tri[t]]) + plane.dist(middle, sheet.places[sheet.tri[t + 1]]) + plane.dist(middle, sheet.places[sheet.tri[t + 2]]); if (d < best) { best = d; sheet.root = t / 3; } }
   }
-  const from = figure.first ? sheet.from.map((i) => (i < 0 ? -1 : figure.first[i])) : sheet.from;
+  const from = sheet.first ? sheet.from.map((i) => (i < 0 ? -1 : sheet.first[i])) : sheet.from;
   return { n, closed: Float64Array.from(sheet.closed), places: sheet.places, tri: sheet.tri, fade: fade && Float32Array.from(from, (i) => (i < 0 ? 0 : fade[i])), from, root: sheet.root, middle, petals: sheet.petals, runs: sheet.runs, about: sheet.about, ...found };
 }
 
-export const inner = { leafOf, borderOf, gluedOf, roundOf, runsOf, sidesOfEye, NEAR };
+export const inner = { leafOf, borderOf, gluedOf, roundOf, runsOf, sidesOfEye, cleaned, stitched, evened, NEAR };

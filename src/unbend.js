@@ -57,7 +57,7 @@ function halved(n, start, near, xy) {
 const STEP = 3e6;
 
 /** The factor of a symmetric matrix, in steps (in-steps.js): by rows, each from the ones that reach it in the tree of what depends on what (Davis, "Direct Methods for Sparse Linear Systems", section 4). */
-function* factorOf(n, start, near, value, diag, xy) {
+export function* factorOf(n, start, near, value, diag, xy) {
   const order = halved(n, start, near, xy), at = new Int32Array(n);
   yield;
   for (let k = 0; k < n; k++) at[order[k]] = k;
