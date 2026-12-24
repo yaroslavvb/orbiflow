@@ -3,13 +3,16 @@
 // The press made it all in one piece until Wed 23 Dec 2026: a second WebGL2 context, seven programs one after another, each
 // with its questions to the card, and the paper's own print, which a painted figure never shows. The page stood still for 80
 // to 150 ms of it on his laptop and up to 420 ms on his phone.
-// Held here: the programs are begun together and nothing is asked of the card while it makes them; the paper's print is worked
-// out when it is read.
+// Held here: the programs are begun together and nothing is asked of the card while it makes them; what is left is made a piece
+// a frame; the paper's print is worked out when it is read. The press itself is held to it in the browser
+// (tools/check/unfold/the-press-of-unfold-and-zip-waits-for-nothing.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createProxyMockGl } from './_gl-mock.js';
 import { createRenderer } from '../src/vendor/zipper/render3d.js';
 import { createSkinBake } from '../src/skin-bake.js';
+import { inTurns } from '../src/guesthelp.js';
+import { setFramesAhead } from '../src/ahead.js';
 import { bakeDiscs } from '../src/vendor/folding/hyperbolic/print.js';
 import { bakeShapes } from '../src/vendor/folding/shapes.js';
 import { buildUnfold } from '../src/unfold.js';
@@ -111,6 +114,25 @@ test('the program that lays the figure\'s print on the sheet is begun with its m
   assert.deepEqual([bake.ready(), card.askedSince()], [false, []]);
   card.made = true;
   assert.equal(bake.ready(), true);
+});
+
+test('what a guest takes to make goes a piece a frame, or all at once for a hand that will not wait', (t) => {
+  const frame = frames(t), did = [];
+  setFramesAhead(false); t.after(() => setFramesAhead(true));
+  function* work() { let now = false; for (const k of 'abcd') { did.push(k + (now ? '!' : '')); now = yield; } }
+  inTurns(work());
+  assert.deepEqual(did, [], 'nothing of it in the press');
+  frame(); assert.deepEqual(did, ['a']);
+  frame(); frame(); frame(); assert.deepEqual(did, ['a', 'b', 'c', 'd']);
+  frame(); assert.equal(frame(), 0, 'and no frame is asked for when all is made');
+  did.length = 0;
+  const quick = inTurns(work());
+  frame(); quick.now();
+  assert.deepEqual([did, frame()], [['a', 'b!', 'c!', 'd!'], 0]);
+  did.length = 0;
+  const gone = inTurns(work());
+  frame(); gone.drop();
+  assert.deepEqual([frame(), did], [0, ['a']]);
 });
 
 test('the paper\'s own print is worked out when it is read: a sheet that wears the figure\'s never shows it', () => {
