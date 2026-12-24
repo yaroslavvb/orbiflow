@@ -152,12 +152,15 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     return look2d(ctx2d, now, disc, source, isHypDisc, isWavesNow);
   }
 
-  /** What the disc's own WebGL painter read of its pictures. */
+  /**
+   * What the disc's own WebGL painter read of its pictures. A look is of the view it was taken of: one that came after a change
+   * of view was the first of the new one to the meter, and the next, the first of another surface, was a pop beside it.
+   */
   function takeGlLooks(items, source, isHypDisc) {
+    const now = fidelity.canvasGeneration();
     for (const item of items) {
-      if (!item || !item.buf) continue;
-      if (item.rim && isHypDisc && source === item.meta?.source &&
-          fidelity.canvasGeneration() === item.meta?.rimRegion?.generation) {
+      if (!item || !item.buf || (item.meta && item.meta.generation !== now)) continue;
+      if (item.rim && isHypDisc && source === item.meta?.source && now === item.meta?.rimRegion?.generation) {
         const gap = discRim.measure(item.rim, item.meta.rimRegion, item.meta.t);
         if (gap) fidelity.recordAnomaly('disc-rim-gap', { ...gap, t: item.meta.t,
           source, drsScale: item.meta.drsScale, cooldownMs: 2000 });
@@ -275,6 +278,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
         stepPx: Number.isFinite(ctx.stepPx) ? ctx.stepPx : 0,
         zooming: !!ctx.zooming, sliding: !!ctx.sliding, lateFrame: !!ctx.lateFrame,
         flush: !loop.isActive(), t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
+        generation: fidelity.canvasGeneration(),
       };
       wantNonFluidProbe = false;
       if (disc.isGlActive?.() && disc.kickGlProbe) {
@@ -293,7 +297,6 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
           armProbeTimer('gl', 32, () => { if (disc.hasGlProbePending?.()) runNonFluidProbe(); });
         }
       } else {
-        probeMeta.generation = fidelity.canvasGeneration();
         if (pending2dProbeCtx?.generation === probeMeta.generation && pending2dProbeCtx.source === probeMeta.source) {
           for (const k of CHANGES) probeMeta[k] = probeMeta[k] || !!pending2dProbeCtx[k];
           if (!probeMeta.causeHint && pending2dProbeCtx.causeHint) probeMeta.causeHint = pending2dProbeCtx.causeHint;

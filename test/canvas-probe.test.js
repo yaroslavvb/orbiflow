@@ -101,6 +101,35 @@ test('a parked measurement cannot mix new pixels with a previous view or reset',
   assert.equal(reads, 1);
 });
 
+// (442's Kagome after 2222's, his own turn from the one to the other: the last look at the first came with the second up, and the
+// second's own first look was a pop beside it, now and then, on main too)
+test('nor can one that the pane\'s own card read: a look of the view before is not the first of the next', async (t) => {
+  const { createPageMeter } = await import('../src/page-meter.js');
+  t.mock.method(globalThis, 'setTimeout', () => 0);
+  const asked = [], buf = new Uint8Array(32 * 32 * 4).fill(120);
+  const meter = createPageMeter({
+    rootEl: { classList: { toggle() {}, add() {} } }, getFrameDrawCount: () => 0,
+    getModel: () => ({ kind: 'E' }), getPrint: () => ({ kind: 'kagome' }), getFluid: () => null,
+    getDisc: () => ({
+      isGlActive: () => true, kickGlProbe: (meta) => asked.push(meta), hasGlProbePending: () => asked.length > 0,
+      pollGlProbe: () => ({ results: asked.splice(0).map((meta) => ({ buf, w: 32, h: 32, meta })) }),
+    }),
+    isShown2: () => true, isInTick: () => false, activeChart: () => 'plane', fluidy: () => false, getC2El: () => null,
+  });
+  const looks = () => meter.fidelity.get().readbacks, look = () => meter.maybeScheduleNonFluidProbe({ force: true, source: 'kagome' });
+  const another = () => { meter.fidelity.resetMetrics(); meter.markViewSwitch(); };      // (as src/page-meters.js tells of another view)
+  for (const change of [another, meter.fidelity.reset, meter.fidelity.suppress]) {
+    look();
+    assert.equal(asked.length, 1);
+    change();
+    const had = looks();
+    meter.runNonFluidProbe();
+    assert.equal(looks(), had, 'of the view before');
+    look(); meter.runNonFluidProbe();
+    assert.equal(looks(), had + 1, 'and one of the view that is up is taken');
+  }
+});
+
 // ---- the looks that wait for the card (the reason for each way stands at the top of src/canvas-probe.js)
 
 /** A page that gives a frame when it is told to, and 2D canvases whose picture is one gray. */
