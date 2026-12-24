@@ -7,7 +7,7 @@
 // Which kinds of way a surface has, and what each is called, is in play-way-list.js.
 
 import { isHalfPlane } from './plan-pattern.js';
-import { featuresOf, refreshView } from './model.js';
+import { featuresOf, recentre } from './model.js';
 import { scene } from './pattern.js';
 import { namedPlaces, tellApart } from './gen-names.js';
 import { namerOf } from './play-iso.js';
@@ -15,13 +15,13 @@ import { addCuts, addGlides, addHandles, addHoros, addMirrors, addOrbits, addSli
 
 /** A way that follows no generator of its own. */
 const move = (id, title, kind, label) => ({ id, title, kind, name: plain(label, kind === 'orbit' ? 'turn' : 'slide') });
-/** The surface as the picture showed it when it stood `at` { view, root }: its numbers are the same. */
-const stoodAt = (m, at) => (at.root === m.st.root && at.view.every((x, i) => x === m.st.view[i]) ? m : refreshView({ ...m, st: { ...m.st, ...at } }));
+/** The surface as it stands at home. */
+const atHome = (m) => { const home = { ...m, st: { ...m.st } }; recentre(home); return home; };
 /** What finds the ways of each kind (the word an id begins with); a slide's needs the handles', for it is none of theirs. */
 const FINDS = { orbit: [addOrbits], horo: [addHoros], mirror: [addMirrors], handle: [addHandles], slide: [addHandles, addSlides], trans: [addHandles, addSlides], glide: [addGlides], cut: [addCuts] };
 
 export function createPlayWays({ deps, view, weaves, getTcBase }) {
-  let kept = { key: '', at: null, ways: {} };
+  let kept = { key: '', home: null, ways: {} };
 
   // Play's list of paths. Each way has the name of the generator it follows (gen-names.js: the Fenchel–Nielsen name of
   // the feature it belongs to), so that a point reads the same here, in Reload's list of places and beside a generator of
@@ -38,22 +38,15 @@ export function createPlayWays({ deps, view, weaves, getTcBase }) {
   // for the others: until Wed 23 Dec 2026 the first press on Reload of a visit to ∗642 had the whole list made, though
   // where the point ∗6 is takes none of it. `named`: with their names, which ask the picture's scene what feature each
   // generator belongs to; Play itself reads `meta` alone.
-  // All that is asked of one surface is told from where the picture stood when the first was asked: which lines are near
-  // its middle decides a name or a number on a wide surface (ffff has a slide.0 from one side and none from another), and
-  // a way must not become another one when the list is opened.
+  // All of them are told from home, wherever the picture stands: the lines near its middle decide a way's name, and its
+  // number too on a wide surface (ffff has a slide.0 from one side and none from another), and deep in a cusp the numbers
+  // run out (ten deep in o∞ the slides could not be told, and the list did not open).
   function buildOrbifoldWays(m, kind = '', named = true) {
     if (!m || m.kind === 'B') return { list: [], meta: null };
-    const key = view.playViewKey(m), bare = `${kind} unnamed`, first = kept.key !== key;
-    if (first) kept = { key, at: { view: m.st.view.slice(), root: m.st.root }, ways: {} };
-    const { at, ways } = kept, had = ways[''] || ways[kind] || (!named && ways[bare]);
-    if (had) return had;
-    try { return (ways[named ? kind : bare] = makeWays(stoodAt(m, at), kind, named)); } catch (e) {
-      // (ten deep in a cusp of o∞, in the half-plane, the numbers run out and the slides cannot be told: nothing is kept
-      //  of it, so that the list opens again once the picture is somewhere else)
-      kept = { key: '', at: null, ways: {} };
-      if (first) throw e;
-      return buildOrbifoldWays(m, kind, named);
-    }
+    const key = view.playViewKey(m), bare = `${kind} unnamed`;
+    if (kept.key !== key) kept = { key, home: atHome(m), ways: {} };
+    const { home, ways } = kept;
+    return ways[''] || ways[kind] || (!named && ways[bare]) || (ways[named ? kind : bare] = makeWays(home, kind, named));
   }
 
   function makeWays(m, kind, named) {
@@ -82,8 +75,8 @@ export function createPlayWays({ deps, view, weaves, getTcBase }) {
   }
 
   /**
-   * The list in the making: the surface as the picture shows it, its places, its group with its names, and what each kind
-   * of way adds to. The group and the scene are made for the first who reads them: the ways round the points need neither.
+   * The list in the making: the surface at home, its places, its group with its names, and what each kind of way adds to.
+   * The group and the scene are made for the first who reads them: the ways round the points need neither.
    */
   function begin(m, named) {
     const places = namedPlaces(m);

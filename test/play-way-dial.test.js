@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { playState } from './support/play-state.js';
-import { makeModel, parseSignature, featuresOf, shift, pan, settle, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, encode, cutsOf, setLen, recentre } from '../src/model.js';
+import { makeModel, parseSignature, featuresOf, shift, pan, settle, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, encode, cutsOf, setLen } from '../src/model.js';
 import { I3, ORIGIN, apply, mul, inv, slide, tidy, turnAbout } from '../src/hyp.js';
 import { chartGeom } from '../src/chart.js';
 import { sphereChartGeom } from '../src/sphere-chart.js';
@@ -857,31 +857,20 @@ test('what is asked of one way, or of one place, is answered the same with the l
   assert.ok(asked > 1000, `${asked} asked`);
 });
 
-test('a way keeps its number and its name, whatever was asked first and wherever the picture stands when the list is opened', () => {
-  // (surfaces so wide that a mirror's corners, or a funnel's waist, are near the middle of the picture from one side and not from another)
-  for (const sig of ['33*234567', 'ffff', 'ff∞', '*642']) {
-    const home = makeRig(sig).ctrl.pathWays();
-    for (const first of [home[0].id, home.at(-1).id]) for (const [d, a] of [[0.7, 0.9], [3, 0.4]]) {
-      const { ctrl, m } = makeRig(sig);
-      ctrl.wayMatrix(first);
-      shift(m, slide(ORIGIN, [Math.sinh(d) * Math.cos(a), Math.sinh(d) * Math.sin(a), Math.cosh(d)]));
-      settle(m);
-      assert.deepEqual(ctrl.pathWays(), home, `${sig}, ${first} asked first and the picture ${d} away`);
+test('a way keeps its number and its name, whatever was asked first and wherever the picture stood then: dragged aside, or deep in a cusp', () => {
+  // (Which lines are near the middle hangs on the side on a surface as wide as 33*234567, and deep in a cusp none of them is. About
+  //  ten deep, which the half-plane alone allows, the numbers run out: until Wed 23 Dec 2026 Play's list of o∞ did not open there.)
+  const cuspOf = (m) => { const { ideal, tips } = scene(m, 5, { cache: false }); return [...ideal, ...tips].map((x) => x.X).sort((a, b) => a[2] - b[2])[0]; };
+  for (const [sig, ...away] of [['33*234567', 0.7, 3], ['ffff', 0.7, 3], ['ff∞', 3, 9], ['*642', 3], ['o∞', 6, 10, 12], ['o∞∞', 6, 11], ['o*2∞', 4, 8], ['*23∞', 6, 9, 12]]) {
+    const home = makeRig(sig, { chartKind: 'uhp' }).ctrl.pathWays();
+    for (const first of ['', home[0].id, home.at(-1).id]) for (const far of away) {
+      const { ctrl, m } = makeRig(sig, { chartKind: 'uhp' }), X = cuspOf(m), a = X ? Math.atan2(X[1], X[0]) : 0.4, d = far / 24;
+      for (let k = 0; k < 24; k++) { shift(m, slide([Math.sinh(d) * Math.cos(a), Math.sinh(d) * Math.sin(a), Math.cosh(d)], ORIGIN)); settle(m); }
+      const { view, root } = m.st;
+      if (first) ctrl.wayMatrix(first);
+      assert.deepEqual(ctrl.pathWays(), home, `${sig}, ${first || 'the list'} asked first, and the picture ${far} away`);
+      assert.deepEqual([m.st.view, m.st.root], [view, root], `${sig}: the picture stands where it stood`);
     }
-  }
-});
-
-test('Play\'s list opens once the picture is home, though it could not be told from deep in a cusp', () => {
-  // (about ten deep, which the half-plane alone allows, the numbers run out: which slides there are cannot be told, and the
-  //  one who asks is told so by an error. What was asked first there says where the later answers are told from.)
-  for (const sig of ['o∞', 'o∞∞']) for (const first of ['the list', 'horo', 'handle.0']) for (let deep = 8; deep <= CUSP_DEPTH_MAX_UHP; deep++) {
-    const { ctrl, m } = makeRig(sig, { chartKind: 'uhp' });
-    const X = scene(m, 5, { cache: false }).ideal.map((x) => x.X).sort((a, b) => a[2] - b[2])[0], a = Math.atan2(X[1], X[0]), d = (deep + Math.log(X[2])) / 24;
-    for (let k = 0; k < 24; k++) { shift(m, slide([Math.sinh(d) * Math.cos(a), Math.sinh(d) * Math.sin(a), Math.cosh(d)], ORIGIN)); settle(m); }
-    try { if (first === 'the list') ctrl.pathWays(); else ctrl.wayMatrix(first); } catch { /* as said */ }
-    recentre(m);
-    const ids = ctrl.pathWays().map((w) => w.id);
-    assert.ok(ids.includes('handle.0') && ids.includes('handle.1'), `${sig}, ${first} asked first, ${deep} deep: ${ids}`);
   }
 });
 
