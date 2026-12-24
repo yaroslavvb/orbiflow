@@ -1786,9 +1786,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.warmSphereMarks = (o) => {
     if (!o || !chainGL || !chainGL.warmSphereMarks || !o.sphereCanonScene) return false;
     ensureSize();
-    const { dark, ground, ink, edge } = themePalette(o);
-    return !!chainGL.warmSphereMarks({
-      o: { ...o, ground, edge, ink, mirrorInk: o.mirrorInk || mirrorInk(dark, false) },
+    const { dark, ground, ink, edge } = themePalette(o), over = o.fluid ? { fluidMarks: true } : null;
+    return chainGL.warmSphereMarks({
+      o: { ...o, ...over, ground, edge, ink, mirrorInk: o.mirrorInk || mirrorInk(dark, !!over) },
       canonScene: o.sphereCanonScene, viewS: o.sphereView || (o.scene && o.scene.view) || null,
       W, H, dpr, Rpx, RpxBase,
       sphereChart: D.sphereChart,

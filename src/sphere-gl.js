@@ -128,8 +128,8 @@ function markPieces(o, canonScene, rDash, rSeg) {
 }
 
 /**
- * How large the marks of a sheet, Peirce's square, Lee's triangle or Mercator's strip, stand on the ball, so that they are as
- * large while the sheet slides as at rest: so many px, wherever they are. A sheet's scale goes from one to many times as large (the
+ * How large the marks of Lee's triangle and of Mercator's strip stand on the ball, so that they are as large while the
+ * sheet slides as at rest: so many px, wherever they are. A sheet's scale goes from one to many times as large (the
  * strip's towards its ends, the triangle's round its knots), and marks of one size on the ball grew and shrank by it at
  * the first frame of every drag, and back at the last. Told of the picture as a motion begins, and kept through it.
  *   px(p)     px of the picture to a radian of the ball at its point p
@@ -138,10 +138,11 @@ function markPieces(o, canonScene, rDash, rSeg) {
  *             star of six, and one point of the six faces (`texel`) is as wide as the mark: the dot is no smaller than
  *             that, and paler for it. Null where the sheet has no place for the mark (an end of the strip)
  *   in(p)     no dash is laid that near a knot
- * Null for the other charts (ballInk).
+ * Null for the other charts (ballInk), Peirce's square among them: there one size is within a fifth of right wherever a mark stands, and
+ * those of their places are no nearer to it once the ball has turned.
  */
 export function sheetInk(G, view, texel) {
-  if (!isSheetChart(G.chartId)) return null;
+  if (!isSheetChart(G.chartId) || G.chartId === PEIRCE_ID) return null;
   const T = sheetOf(G.chartId), kRef = markRefScale('S', G), at = (p) => apply3(view, p), px = (p) => Math.max(1, G.S * T.scaleAt(at(p), 1e-5));
   // (near a knot a place is as far from it on the sheet as the root of the angle: the factor, told a hundredth of a radian away)
   const a = 0.01, k = T.knots[0], d = norm3(cross3(k, Math.abs(k[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
@@ -174,7 +175,7 @@ export function ballInk(G, fluid) {
   let n = 0, lnMark = 0, lnPx = 0;
   for (let i = 0; i < N * N; i++) {
     const at = unprojectSphere(G, (((i % N) + 0.5) * G.W) / N, ((Math.floor(i / N) + 0.5) * G.H) / N);
-    if (!at) continue;
+    if (!at || (isSheetChart(G.chartId) && onKnot(G.chartId, at.p, 0.25))) continue;      // (at the knots of Peirce's square the scale is any)
     const k = sphereScaleAt(G, at.p);
     n++; lnPx += Math.log(k);
     lnMark += Math.log(Math.max(0.5, globe ? globeMarkRadius(G.Rpx) : chartMarkSize(k, kRef).r) / k);
@@ -423,8 +424,8 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // (`like`: the key without the size of its marks. A pattern has them at one size at a time: the faces that had them at another
     // are painted over, for a set of six takes 30 to 75 MB of the card's memory)
     const like = sized ? key.slice(0, -sized.key.length) : '';
-    let tex = null, old = hit ? key : '';
-    if (like && !hit) for (const [k, e] of cubeCache) if (e.like === like && e.faceSize === faceSize) old = k;
+    let tex = null, old = hit ? key : '', whole = false;
+    if (like && !hit) for (const [k, e] of cubeCache) if (e.like === like && e.faceSize === faceSize) { old = k; whole = !e.left || e.whole; }
     if (!old && cubeCache.size >= maxEntries) old = cubeCache.keys().next().value;
     if (old) {
       const was = cubeCache.get(old);
@@ -438,7 +439,8 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       setTrilinear(gl.TEXTURE_CUBE_MAP);
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
     }
-    const entry = { tex, faceSize, like, zoomVbo: null, zoomVertCount: 0, groundLin: [0.95, 0.98, 0.97, 1], groundSrgb: [0.95, 0.98, 0.97] };
+    // (`left`: the faces that are still to be painted, `whole`: meanwhile the texture has all six with the marks at another size; warmMarks)
+    const entry = { tex, faceSize, like, sized, whole, left: null, paint: null, zoomVbo: null, zoomVertCount: 0, groundLin: [0.95, 0.98, 0.97, 1], groundSrgb: [0.95, 0.98, 0.97] };
     cubeCache.set(key, entry);
     return { tex, entry, hit: false };
   }
@@ -1226,6 +1228,13 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
    * the ball (sheetInk, whose marks stand there as they do over a fluid, sphere-draw.js; or ballInk), where they are in it.
    */
   function bakeCubemap(targetTex, o, canonScene, S, RpxRef, marksInTex, buildMesh, sized = null) {
+    const paint = facesOf(o, canonScene, S, RpxRef, marksInTex, sized);
+    paint.faces(targetTex, [0, 1, 2, 3, 4, 5]);
+    if (buildMesh && paint.layers) return buildZoomMeshFromLayers(o, paint.layers);
+    return { zoomVbo: null, zoomVertCount: 0, groundLin: parseColorLin4(groundOf(o), 1), groundSrgb: parseHexRgb(groundOf(o)) };
+  }
+  /** What a bake paints, worked out once: { layers, faces(targetTex, list) }, the second paints some of the six (CUBE_FACES). */
+  function facesOf(o, canonScene, S, RpxRef, marksInTex, sized) {
     const isFluid = !!o.fluidMarks;
     const dark = !!o.dark, ground = groundOf(o), ink = inkOf(o);
     const rRef = Math.max(80, RpxRef || 220);
@@ -1252,61 +1261,64 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       if (!sized.sheet) pale = Math.min(1, halfAt(null) / 0.0012);
     }
 
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_CUBE_MAP, targetTex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, isFluid);
+    function faces(targetTex, list) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP, targetTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, isFluid);
 
-    for (let fi = 0; fi < 6; fi++) {
-      const face = CUBE_FACES[fi];
-      const { canvas, ctx } = isFluid ? fluidPage : marksInTex ? markedPage : barePages[fi];
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalAlpha = 1;
-      if (isFluid) {
-        ctx.clearRect(0, 0, S, S);
-      } else if (reuseBare) {
-        ctx.drawImage(barePages[fi].canvas, 0, 0);
-      } else {
-        ctx.fillStyle = ground;
-        ctx.fillRect(0, 0, S, S);
-        paintWeave(ctx, face, S, layers);
-        if (layers.collarsFirst) paintCollars(ctx, face, S, layers);
-        paintCommas(ctx, face, S, o.sphereCommas, layers);
-        if (!layers.collarsFirst) paintCollars(ctx, face, S, layers);
-      }
-      if (marks) {
-        paintDashes(ctx, face, S, marks.mirrors, sized.sheet ? mirrorInk(dark, true) : o.mirrorInk || mirrorInk(dark, isFluid), pale);
-        paintDashes(ctx, face, S, marks.glides, glideInk(dark, asFluid), pale);
-        for (const { c, ord } of marks.cones) {
-          const as = sized.mark(c);
-          if (as) drawFaceMark(ctx, c, ord, as.ang, ink, ground, face, S, as.fade, asFluid ? o.colors || [] : null, as.dot);
+      for (const fi of list) {
+        const face = CUBE_FACES[fi];
+        const { canvas, ctx } = isFluid ? fluidPage : marksInTex ? markedPage : barePages[fi];
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+        if (isFluid) {
+          ctx.clearRect(0, 0, S, S);
+        } else if (reuseBare) {
+          ctx.drawImage(barePages[fi].canvas, 0, 0);
+        } else {
+          ctx.fillStyle = ground;
+          ctx.fillRect(0, 0, S, S);
+          paintWeave(ctx, face, S, layers);
+          if (layers.collarsFirst) paintCollars(ctx, face, S, layers);
+          paintCommas(ctx, face, S, o.sphereCommas, layers);
+          if (!layers.collarsFirst) paintCollars(ctx, face, S, layers);
         }
+        if (marks) {
+          paintDashes(ctx, face, S, marks.mirrors, sized.sheet ? mirrorInk(dark, true) : o.mirrorInk || mirrorInk(dark, isFluid), pale);
+          paintDashes(ctx, face, S, marks.glides, glideInk(dark, asFluid), pale);
+          for (const { c, ord } of marks.cones) {
+            const as = sized.mark(c);
+            if (as) drawFaceMark(ctx, c, ord, as.ang, ink, ground, face, S, as.fade, asFluid ? o.colors || [] : null, as.dot);
+          }
+        }
+        gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + fi, 0, isFluid ? gl.RGBA8 : gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
       }
-      gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + fi, 0, isFluid ? gl.RGBA8 : gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+
+      if (isFluid) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      if (!isFluid && !marksInTex) lastBareKey = bareKey;
+      gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
     }
-
-    if (isFluid) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    if (!isFluid && !marksInTex) lastBareKey = bareKey;
-    gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
-    gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
-
-    if (buildMesh && layers) return buildZoomMeshFromLayers(o, layers);
-    return {
-      zoomVbo: null,
-      zoomVertCount: 0,
-      groundLin: parseColorLin4(ground, 1),
-      groundSrgb: parseHexRgb(ground),
-    };
+    return { layers, faces };
   }
 
   // (the sizes of the marks, as the picture stood when the motion began: held through it, in which a pinch changes them
   // a little at every frame, and the six faces are not painted again before the next rest)
   let heldInk = null, markedAt = -1e9;                       // (markedAt: when a moving frame last had its marks in the texture)
   const inkOn = (G, viewS, faceSize, fluid) => sheetInk(G, viewS, 2 / faceSize) || ballInk(G, fluid);
-  function inkFor(G, canonScene, viewS, faceSize, fluid, began) {
+  /**
+   * `keyFor(sized)`: the key of the faces with marks of such a size. A turn that begins before the rest after a zoom has laid its marks (warmMarks) takes the
+   * faces that are there, with the size of the zoom before: painted in the turn's first picture they were 77 to 200 ms of it in WebKit, after every zoom.
+   */
+  function inkFor(G, canonScene, viewS, faceSize, fluid, began, keyFor) {
     const of = `${G.chartId}|${canonScene ? canonScene.key : ''}|${faceSize}|${fluid}`;
-    if (began || !heldInk || heldInk.of !== of) heldInk = { of, sized: inkOn(G, viewS, faceSize, fluid) };
-    return heldInk.sized;
+    if (!began && heldInk && heldInk.of === of) return heldInk.sized;
+    let sized = inkOn(G, viewS, faceSize, fluid);
+    const key = keyFor(sized), like = key.slice(0, -sized.key.length);
+    if (!sized.sheet && !cubeCache.has(key)) for (const e of cubeCache.values()) if (e.like === like && e.faceSize === faceSize) sized = e.sized;
+    heldInk = { of, sized };
+    return sized;
   }
 
   function buildBakeKey(o, canonScene, faceSize, rBucket, marksInTex, sized = null) {
@@ -1433,7 +1445,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const zMarkBucket = Math.max(1, Math.round(zoom * 2) / 2);
     patchMarksR = wantZoomPatch && o.marks !== false ? refBase * zMarkBucket : 0;
     patchMarksBucket = zMarkBucket;
-    const sized = marksInTex && !wantZoomPatch ? inkFor(G, canonScene, viewS, faceSize, fluidMarks, drawnAt - markedAt > 200) : null;
+    const sized = marksInTex && !wantZoomPatch ? inkFor(G, canonScene, viewS, faceSize, fluidMarks, drawnAt - markedAt > 200, (ink) => buildBakeKey(o, canonScene, faceSize, rBucket, true, ink)) : null;
     markedAt = marksInTex ? drawnAt : -1e9;
     const key = marksInTex && !wantZoomPatch
       ? buildBakeKey(o, canonScene, faceSize, rBucket, true, sized) : m0Key;
@@ -1442,7 +1454,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       const isBareKey = !fluidMarks && key === m0Key;
       Object.assign(cubeEntry, bakeCubemap(cubeTex, o, canonScene, faceSize, rBucket, !isBareKey, wantZoomPatch, sized));
       cubeEntry.meshArgs = (isBareKey && !wantZoomPatch) ? { o, canonScene, rRef: rBucket } : null;
-    }
+    } else if (cubeEntry.left) paintLeft(cubeEntry, cubeEntry.whole ? 1 : 6);
     // (a cube baked before a patch was wanted has its triangles made now)
     if (wantZoomPatch) ensureEntryZoomMesh(cubeEntry);
 
@@ -1655,10 +1667,17 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       return true;
     }
     const sized = inkOn(G, viewS || [1, 0, 0, 0, 1, 0, 0, 0, 1], faceSize, !!o.fluidMarks);
-    const key = buildBakeKey(o, canonScene, faceSize, rBucket, true, sized);
-    const acq = acquireCubeTex(key, faceSize, maxCache, sized);
-    if (!acq.hit) Object.assign(acq.entry, bakeCubemap(acq.tex, o, canonScene, faceSize, rBucket, true, false, sized));
-    return true;
+    const { tex, entry, hit } = acquireCubeTex(buildBakeKey(o, canonScene, faceSize, rBucket, true, sized), faceSize, maxCache, sized);
+    if (!hit && !o.fluidMarks) Object.assign(entry, bakeCubemap(tex, o, canonScene, faceSize, rBucket, true, false, sized));
+    // (over a fluid the picture goes on while the view rests: one face now, and the others by and by)
+    if (!hit && o.fluidMarks) { entry.left = [0, 1, 2, 3, 4, 5]; entry.paint = facesOf(o, canonScene, faceSize, rBucket, true, sized); }
+    if (entry.left) paintLeft(entry, 1);
+    return entry.left ? 'more' : true;
+  }
+  /** `count` of the faces that a set still lacks. */
+  function paintLeft(entry, count) {
+    entry.paint.faces(entry.tex, entry.left.splice(0, count));
+    if (!entry.left.length) { entry.left = null; entry.paint = null; }
   }
 
   function warmPipelines({ lowTier = false, isPhone = false, onBall = false } = {}) {
