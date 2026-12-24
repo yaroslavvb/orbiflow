@@ -8,7 +8,7 @@
 //   tcCardBase()           the piece whose generators the card lists
 //   clocksPlan(m, base)    the assignment's plan on such a piece, and currentLoopProblem(), why it has none
 
-import { request } from './loop.js';
+import { request, later } from './loop.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { rosetteFlows } from './print-on.js';
 import { isRosette } from './euclid-chart.js';
@@ -54,6 +54,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     //  mouse on my computer it does nothing", was the Weave, not the mouse)
     canvas: $('tc-over'), getModel: () => page.view.m, getDomain: () => tcFluidDomain() || (fluidy() ? null : tcCardBase()), getDisc: () => disc, picToDom: picToDomMatrix,
     getGroup: () => { const b = tcCardBase(); return b ? tcGroup(b) : null; },
+    defer: (fn) => later('tc-over', fn),
     onChange: () => { page.pane.dirty2 = true; if (fluid && (fluidy() || fluid.hasOverlay?.())) fluid.setOverlayDirty(true); request('tc-over'); },
   });
   const tcDialog = createTcDialog({

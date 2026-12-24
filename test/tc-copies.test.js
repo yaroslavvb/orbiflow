@@ -29,13 +29,17 @@ function paneOf(kind, { scale = 160 } = {}) {
     toScreen: (p) => [cx + (R * p[0]) / (1 + p[2]), cy - (R * p[1]) / (1 + p[2])] };
 }
 
-/** The overlay over a still picture of the surface, and a way to draw a frame of it. `calls`: what the canvas was asked. */
+/**
+ * The overlay over a still picture of the surface: `picture()` is a frame of it, `rest()` one turn of the slack that the
+ * page hands it between two of them, and `frame()` all the slack there is and then a frame. `calls`: what the canvas was
+ * asked, the turns of slack taken (`turns`), and how often the page was told of a change (`told`).
+ */
 function overlayOf(model, base, pane) {
-  let cb = null;
+  let cb = null, slack = null;
   globalThis.window = { devicePixelRatio: 1 };
   globalThis.requestAnimationFrame = (f) => { cb = f; return 1; };
   globalThis.cancelAnimationFrame = () => { cb = null; };
-  const calls = { clear: 0, fill: 0, stroke: 0, lineTo: 0 };
+  const calls = { clear: 0, fill: 0, stroke: 0, lineTo: 0, turns: 0, told: 0 };
   const ctx = new Proxy({}, {
     get: (t, k) => (k in t ? t[k] : k === 'clearRect' ? () => { calls.clear++; } : k in calls ? () => { calls[k]++; } : () => {}),
     set: (t, k, v) => { t[k] = v; return true; },
@@ -43,9 +47,11 @@ function overlayOf(model, base, pane) {
   const over = createTcOverlay({
     canvas: { getContext: () => ctx, clientWidth: W, clientHeight: H, width: W, height: H, hidden: true },
     getModel: () => model, getDomain: () => base, getGroup: () => tcGroup(base), getDisc: () => pane,
-    picToDom: picToDomMatrix,
+    picToDom: picToDomMatrix, defer: (f) => { slack = f; }, onChange: () => { calls.told++; },
   });
-  return { over, calls, frame: () => { const f = cb; cb = null; if (f) f(performance.now()); } };
+  const rest = () => { const f = slack; slack = null; if (!f) return false; calls.turns++; if (f() === true) slack = f; return true; };
+  const picture = () => { const f = cb; cb = null; if (f) f(performance.now()); };
+  return { over, calls, rest, picture, frame: () => { while (rest()); picture(); } };
 }
 
 const FLAT = ['o', '2222', '333', '442', '632', '*632', '*442', '*333', '*2222', '2*22', '4*2', '3*3', '22*', '22x', '**', '*x', 'xx'];
@@ -189,6 +195,52 @@ test('the drawing stands still with the picture: a frame of the same view draws 
   assert.deepEqual(over.state().mark, st.mark, 'and what was drawn is still said');
   over.show(s.gens[1].M); frame();
   assert.equal(calls.clear, was + 1, 'another generator is drawn');
+});
+
+// Until 23 Dec 2026 a row of Time + Color, of Play's list or of Reload's that the pointer came to had the generator's
+// copies found and drawn inside a picture's own callback, 3 to 9 ms of it for *642 on an M4 where a picture has 16.7:
+// his ask of that day, "drops in frames, hitches".
+test('a row the pointer comes to is drawn between two pictures and never inside one, and the next row walks to no copies again', () => {
+  for (const s of surfaces(['*642', 'oo', '3333', '*532', '333', 'o'])) {
+    const pane = paneOf(s.kind, { scale: scaleFor(s.grp) });
+    let asked = 0;
+    const { over, calls, rest, picture } = overlayOf(s.m, s.base, { ...pane, toScreen: (p) => { asked++; return pane.toScreen(p); } });
+    const cost = [];
+    for (const g of s.gens.slice(0, 2)) {
+      const was = { ...calls }, label = `${s.sig}, ${g.name}`;
+      over.show(g.M);
+      assert.equal(calls.told, was.told, `${label}: the picture is not told yet`);
+      assert.equal(over.omitFilter(), null, `${label}: and keeps the generator's own marks until they stand on this canvas`);
+      picture(); picture();
+      assert.equal(calls.clear, was.clear, `${label}: a picture that comes first draws none of it`);
+      asked = 0;
+      while (rest()) picture();
+      cost.push(asked);
+      assert.deepEqual([calls.clear - was.clear, calls.turns - was.turns, calls.told - was.told], [1, 2, 1], `${label}: one drawing, in the second slack, and the page told once`);
+      assert.equal(over.state().type, g.what.type, label);
+      if (g.what.type === 'mirror' || g.what.type === 'turn') assert.ok(over.omitFilter(), `${label}: and from then on the picture leaves those marks out`);
+      picture(); picture();
+      assert.equal(calls.clear - was.clear, 1, `${label}: nothing is drawn again while the view stands`);
+    }
+    if (s.kind === 'H') assert.ok(cost[1] < 0.6 * cost[0], `${s.sig}: the second row asks the chart for ${cost[1]} points, the first for ${cost[0]}`);
+    over.hide();
+  }
+});
+
+test('a row the pointer has left before it was drawn is not drawn', () => {
+  const s = [...surfaces(['*642'])][0], { over, calls, rest, picture, frame } = overlayOf(s.m, s.base, paneOf('H'));
+  over.show(s.gens[0].M); rest();
+  over.hide();
+  const was = { ...calls };
+  while (rest()); picture();
+  assert.deepEqual(calls, { ...was, turns: was.turns + 1 }, 'its slack comes, finds nothing pointed at, and asks for no other');
+  // (and where the pointer went on to the next row at once, that one alone is drawn)
+  over.show(s.gens[0].M); rest();
+  over.show(s.gens[1].M); frame();
+  assert.equal(calls.clear - was.clear, 1, 'one drawing for the two');
+  const got = over.state();
+  over.hide(); over.show(s.gens[1].M); frame();
+  assert.deepEqual(got, over.state(), 'the second row\'s');
 });
 
 test('a curve is followed as the chart has it: cut at the limb, whole to the rim, and not across a tear', () => {
