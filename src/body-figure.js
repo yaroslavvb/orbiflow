@@ -27,6 +27,8 @@ import { bodyAfter, bodyNext, bodyOf, fits, foundOn, isJoint, placesOf } from '.
 import { arcsOn, cutBody, cutting, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreading, spreadOf } from './body-cut.js';
 import { dressed } from './body-print.js';
 import { openedAs } from './body-open.js';
+import { coarse, dashed } from './body-draw.js';
+import { isPillow, makingPillow, pillowWord } from './body-pillow.js';
 import { createRest, whole as atOnce } from './in-steps.js';
 import { doCut, makeModel, sigOf } from './model.js';
 import { cloneState, geometry } from './tree.js';
@@ -36,17 +38,15 @@ import { makeUnfold, printedUnfold, turnIn } from './printed-unfold.js';
 
 /** So long a cut takes to open, or to close, ms. */
 const OPENS = 900;
-/** The loop about two chosen ends is drawn in dashes: how long one is, and the gap after it, in radii of the body. */
-const DASH = 0.1, GAP = 0.055;
 /** A tap means an end that lies so near, in the pattern; farther from all of them it means none. */
 const NEAR_END = 1.15;
 
-export const printedNow = (model, cell) => figureOf(model)?.record(model) ?? printedUnfold(model, cell);
+export const printedNow = (model, cell) => figureOf(model)?.record(model, cell) ?? printedUnfold(model, cell);
 
 let count = 0;
 const smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 /** Everything of a model that the places of its points go by; a slide of the pattern is none of it. */
-export const wordOf = ({ st }) => `${st.root}|${st.pants.map((p) => p.map((e) => [e.f, e.c, e.s].join('.')).join()).join(';')}|${Object.entries(st.cuts).map(([c, x]) => [c, x.len, x.tw].join(':')).join()}`;
+export const wordOf = ({ st }) => (st.pair ? pillowWord({ st }) : `${st.root}|${st.pants.map((p) => p.map((e) => [e.f, e.c, e.s].join('.')).join()).join(';')}|${Object.entries(st.cuts).map(([c, x]) => [c, x.len, x.tw].join(':')).join()}`);
 
 /** For each of the points `at` the number of the mesh's point nearest to it. */
 function nearestOf({ X, n }, at) {
@@ -56,26 +56,16 @@ function nearestOf({ X, n }, at) {
     return best;
   });
 }
-/** The mesh with few points, for what stands behind it (render3d-mesh.js, hiddenBehind): one for each little box of space. -> { of: the mesh's points it has, tri } */
-function coarse({ X, n, tri, piece }, box) {
-  const cells = new Map(), of = [], to = new Int32Array(n), out = [];
-  for (let i = 0; i < n; i++) {
-    const key = (((Math.floor(X[3 * i] / box) + 512) * 1024 + Math.floor(X[3 * i + 1] / box) + 512) * 1024 + Math.floor(X[3 * i + 2] / box) + 512) * 64 + piece[i];
-    if (!cells.has(key)) { cells.set(key, of.length); of.push(i); }
-    to[i] = cells.get(key);
-  }
-  for (let j = 0; j < tri.length; j += 3) { const a = to[tri[j]], b = to[tri[j + 1]], c = to[tri[j + 2]]; if (a !== b && b !== c && c !== a) out.push(a, b, c); }
-  return { of: Int32Array.from(of), tri: Uint32Array.from(out) };
-}
-
 /** The model as it stands now, whatever becomes of it. */
 const still = (m) => { const st = cloneState(m.st); return { ...m, st, geo: geometry(st) }; };
 /** How the one stands to the other in the home frame: a cut may tell the pattern by another of its hexagons. */
 const turnOf = (before, now) => mul(inv(now.st.view), before.st.view);
 
 export const createBodyFigure = (model) => atOnce(making(model, createRest()));
-export function* figureAhead(model) { return yield* making(still(model), createRest()); }
+export function* figureAhead(model) { return yield* making(isPillow(model) ? { ...model, st: { ...model.st } } : still(model), createRest()); }
 function* making(model, pause) {
+  // (the one flat surface that a hand can cut)
+  if (isPillow(model)) return yield* makingPillow(model, pause);
   // (a pair of pants with nothing to cut on it, as 237 is: the page's own figure stays, and it is that shape. A plate, as ∗642 is, has corners to be named and tapped, and wears its print meanwhile)
   if (!Object.keys(model.st?.cuts ?? {}).length && !model.st?.mirrorDouble) return null;
   // (the page's own sheet first, in the steps it has: begun with the body, it was all made in the second of them, .1 to .8 s where nothing was made yet)
@@ -264,32 +254,14 @@ function* making(model, pause) {
   function dashes() {
     if (!loop) return [];
     const { tri } = cut, n = loop.tri.length;
-    return dashed(Array.from({ length: n + 1 }, (_, k) => { const j = loop.tri[k % n], w = 3 * (k % n); return [0, 1, 2].map((q) => { let x = 0; for (let c = 0; c < 3; c++) x += loop.at[w + c] * pos[3 * tri[3 * j + c] + q]; return x; }); }));
+    return dashed(Array.from({ length: n + 1 }, (_, k) => { const j = loop.tri[k % n], w = 3 * (k % n); return [0, 1, 2].map((q) => { let x = 0; for (let c = 0; c < 3; c++) x += loop.at[w + c] * pos[3 * tri[3 * j + c] + q]; return x; }); }), size);
   }
   /** The arcs that the scissors show (body-cut.js, arcsOn), in dashes: [{ c, lines }]. */
-  const arcs = () => (apart ? cut.arcs.map(({ c, line }) => ({ c, lines: dashed(line.map((i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]])) })) : []);
+  const arcs = () => (apart ? cut.arcs.map(({ c, line }) => ({ c, lines: dashed(line.map((i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]), size) })) : []);
   /** The cut whose card is chosen, or null: an arc is drawn in another colour then. */
   function choose(c) {
     if (c !== active && cut.arcs.some((x) => x.c === Number(c ?? NaN) || x.c === Number(active ?? NaN))) { token = {}; if (m) m.body = token; }
     active = c;
-  }
-  /** A line in dashes. P: its points in turn, and the first once more at the end of a closed one. */
-  function dashed(P) {
-    const n = P.length - 1, at = [0];
-    for (let k = 1; k <= n; k++) at.push(at[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1], P[k][2] - P[k - 1][2]));
-    const all = at[n], count = Math.max(4, Math.round(all / ((DASH + GAP) * size))), each = all / count, dash = (each * DASH) / (DASH + GAP), out = [];
-    const point = (s, k) => { const u = (s - at[k]) / Math.max(1e-12, at[k + 1] - at[k]); return P[k].map((v, q) => v + u * (P[k + 1][q] - v)); };
-    for (let d = 0, k = 0; d < count; d++) {
-      const from = d * each, to = from + dash, line = [];
-      while (k < n - 1 && at[k + 1] <= from) k++;
-      line.push(point(from, k));
-      // (as fine as a dash needs, and no finer: the line has a point on every edge it goes over)
-      for (let e = k + 1, last = from; e < n && at[e] < to; e++) if (at[e] - last > 0.012 * size) { line.push(P[e]); last = at[e]; }
-      let e = k; while (e < n - 1 && at[e + 1] <= to) e++;
-      line.push(point(to, e));
-      out.push(line);
-    }
-    return out;
   }
 
   /**

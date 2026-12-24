@@ -140,7 +140,7 @@ function slitOf(body, side, node) {
  * From every rim on over the triangles, on its own side of the cut and over the curves that are not cut, as far as the next rim: so a cuff goes over a hidden
  * curve that runs beside it, and two cuffs that meet are one.
  */
-function fromRims({ n, tri, X }, node, sides, wide) {
+export function fromRims({ n, tri, X }, node, sides, wide) {
   // the triangles about each point
   const start = new Int32Array(n + 1), about = new Int32Array(tri.length), d = new Float64Array(n).fill(Infinity), whose = new Int8Array(n).fill(-1);
   for (let j = 0; j < tri.length; j++) start[node[tri[j]] + 1]++;
@@ -242,7 +242,7 @@ export function* cutting(body, model, { cuts = shownCuts(model.st), gap = GAP, c
 /**
  * The lines the body is cut along, as they open: for each cut { c, closed, x, J, R, sides } (body-spread.js, wayOut and openingOf), sides: the numbers of its rim's points on either side.
  */
-function* coursesOf({ X, N, sides, base: { size }, ref: { st } }, pause) {
+export function* coursesOf({ X, N, sides, base: { size }, ref: { st } }, pause) {
   const courses = [];
   for (const side of sides.filter((x) => x.s === 0)) {
     yield* pause();
