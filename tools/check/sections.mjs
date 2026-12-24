@@ -296,6 +296,7 @@ export const FILES = [
   'fluid/shock-filter-paused-zoom.mjs',
   'ui/one-name-for-a-generator.mjs',
   'ui/hover-lights-the-generator-in-play-and-reload.mjs',
+  'ui/the-lit-generator-moves-with-the-picture.mjs',
   'ui/reload-list-at-its-key.mjs',
   'ui/reload-keeps-its-place.mjs',
   'ui/after-cut-nothing-is-chosen.mjs',
