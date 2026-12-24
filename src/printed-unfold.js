@@ -210,7 +210,7 @@ export function clearOf({ t, tile, foot = 0 }, width, height, openW = width) {
   // (all of the pane's height: how far the tile goes from its middle, how much is free over it, and how far it may go from the middle of what is free)
   const half = 0.47*Math.min(openW > 2 ? openW : width, height)/height, over = 0.5 - half, room = (1 - foot - over)/2;
   if (!(foot > 0) || room >= half) return FREE;
-  const much = tile > 0 ? 1 - ease(tile/AT_ITS_PLACE) : ease(1 - t);
+  const much = tile > 0 ? 1 - ease(tile/AT_ITS_PLACE) : ease((1 - t)/0.7);
   return { size: 1 + much*(room/half - 1), up: 2*much*(0.5 - over - room) };
 }
 
