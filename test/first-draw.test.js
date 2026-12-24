@@ -92,6 +92,16 @@ test('one that was not made after all is not known on the next visit', () => {
   assert.deepEqual(JSON.parse(box.kept['orbiflow.card']).met, ['made']);
 });
 
+test('what the card was at when its context was lost is not known on the next visit', () => {
+  const box = drawer(), { gl, card, now } = slowCard(), turns = createTurns(gl, { now, card: new Set(), met: createMet({ storage: () => box, browser: 'one' }) });
+  const [a, b] = some(card, 2);
+  turns.add({ ...a, key: 'made' }); turns.add({ ...b, key: 'at it' });
+  turns.busy(); card.at += 60; turns.busy();
+  gl.isContextLost = () => true;                // (its fence is over at once, whatever the card had come to)
+  assert.ok(turns.isThrough());
+  assert.deepEqual(JSON.parse(box.kept['orbiflow.card']).met, ['made']);
+});
+
 test('under a picture that moves it makes one at a time, however quick it is', () => {
   const { gl, card, now } = slowCard(), turns = createTurns(gl, { now });
   for (const one of [...some(card, 3, { running: true }), ...some(card, 2)]) turns.add(one);

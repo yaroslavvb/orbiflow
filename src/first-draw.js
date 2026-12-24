@@ -142,7 +142,8 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore }
   const atCard = [];                           // (the keys of those that it was given)
   const through = () => {
     if (fence.poll().inFlight) return false;
-    if (atCard.length) met.add(atCard.splice(0));
+    const made = atCard.splice(0);
+    if (made.length && !gl.isContextLost?.()) met.add(made);   // (a card that went away meanwhile: nobody knows what it had built)
     return true;
   };
   const send = () => {
