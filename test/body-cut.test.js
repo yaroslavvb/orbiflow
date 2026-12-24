@@ -7,8 +7,10 @@ import { parseSignature } from '../src/signature.js';
 import { areaOfState } from '../src/tree.js';
 import { likeCut } from '../src/body-chain.js';
 import { closedBody } from '../src/body-mesh.js';
-import { bodyAfter, bodyFor, createTiles, fits, inHexagons, isJoint, placesOf } from '../src/body-map.js';
+import { bodyAfter, bodyFor, createTiles, fits, inHexagons, isJoint, placesOf, standOn } from '../src/body-map.js';
 import { cutBody, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreadOf, standAt } from '../src/body-cut.js';
+import { dressed } from '../src/body-print.js';
+import { skinInk, skinPrint } from '../src/skin-print.js';
 
 const SYSTOLE = '3.93594624883_0.375';
 const HIS = 'k=oo&p=Abc.acB&c=2_0_1_o0/2_-0.11_2_o1/4.78619_0_3';
@@ -296,4 +298,27 @@ test('names, numbers, and what is under a finger', () => {
   const plain = at('k=oo'), D = cutBody(plain.B, plain.m);
   assert.deepEqual(namesOn(D).map((x) => x.key).sort(), ['c1+', 'c1-', 'c2+', 'c2-']);
   assert.deepEqual(numbersOn(D).map((x) => x.c), [1, 2]);
+});
+
+test('dressed in the Quotient or in the Pants it shows the print that lies there, with a Twist too', () => {
+  for (const [address, twists] of [['k=oo', [0.31, -0.42, 0.5]], [HIS, [0.1, -0.37, 0.25]], [KLEIN, null], ['k=o33', [0.4, -0.2]]]) {
+    const { B } = at(address), m = decode(address), C = cutBody(B, m);
+    if (twists) Object.keys(m.st.cuts).forEach((c, k) => setTw(m, c, twists[k]));
+    // its triangles stand hexagon by hexagon, those that wear the print first
+    assert.equal(C.hexagons.reduce((from, x) => { assert.equal(x.from, from); assert.equal(x.side < 0, from < C.print); return from + x.count; }, 0), C.triTile.length);
+    const { at: stand, home } = standOn(C, m);
+    for (const kind of ['quotient', 'pants']) {
+      const rule = skinPrint(m, kind), { tri, places, parts, cuffs } = dressed(C, m, rule), hues = new Set();
+      let all = 0, other = 0;
+      [...parts, ...cuffs].forEach(({ part, first, count, start }, k) => {
+        const M = mul(home, stand(C.hexagons[k].tile));
+        for (let i = first; i < first + count; i += 21) {
+          const sum = [0, 1, 2].map((q) => [0, 1, 2].reduce((s, c) => s + places[3 * (part * C.n + tri[i + c]) + q], 0)), l = Math.sqrt(-mdot(sum, sum)), p = sum.map((x) => x / l), ink = skinInk(rule, p, null, start).join();
+          all++; hues.add(ink);
+          if (ink !== skinInk(rule, apply(M, p)).join()) other++;
+        }
+      });
+      assert.ok(all > 300 && hues.size > 1 && other < 0.003 * all, `${address}, ${kind}: ${other} of ${all} places have another colour, of ${hues.size}`);
+    }
+  }
 });
