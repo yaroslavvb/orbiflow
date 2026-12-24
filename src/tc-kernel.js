@@ -61,20 +61,28 @@ function symPlane(d, s) {
   return [A[0], A[1], t0 * d.e1[0] + t1 * d.e2[0], A[2], A[3], t0 * d.e1[1] + t1 * d.e2[1], 0, 0, 1];
 }
 
+// (the groups of the last few hyperbolic pieces, by their walls. The fluid makes its piece anew at each press on a chip
+//  of the card, and it is the same piece to the bit: its generators, its relations and its smaller sets, 60 ms of work
+//  on `oo` and 150 on `ooo` on an Intel Mac, were found again for each, until 23 Dec 2026)
+const groups = new Map(), GROUPS_KEPT = 6;
+
 /**
  * The group of a surface as the fluid's own domain `base` has it (not a kernel's): its point p0, the symmetries
- * across the walls of the piece round p0 (`faces`), and the standard generators. Kept on the domain.
+ * across the walls of the piece round p0 (`faces`), and the standard generators. Kept on the domain; a hyperbolic
+ * piece built again has the group it had.
  *   { kind, p0, scale, reach, els (E: the elements near p0, S: all; H: null), faces: [M…], std: [{ M, what, move }…] }
  */
 export function tcGroup(base) {
   if (!base || base.tc) return null;
   if (base._tcGroup) return base._tcGroup;
   const kind = base.kind;
-  let p0, scale = 1, reach = Infinity, els = null, faces;
+  let p0, scale = 1, reach = Infinity, els = null, faces, walls = '';
   if (kind === 'H') {
     if (!base.walls || !base.walls.length) return null;
     p0 = [0, 0, 1];
     faces = base.walls.map((w) => Array.from(w.g));
+    walls = String(faces);
+    if (groups.has(walls)) return keptOn(base, groups.get(walls));
     let far = 0;
     for (const M of faces) far = Math.max(far, moveOf('H', M, p0));
     reach = Math.min(13, 2.5 * far + 2);
@@ -128,9 +136,13 @@ export function tcGroup(base) {
   const grp = { kind, p0, scale, reach, els, faces, small: undefined, rows: new Map(), words: null };
   let std = null;
   Object.defineProperty(grp, 'std', { enumerable: true, configurable: true, get: () => (std || (std = standardGens(kind, p0, faces, { scale, reach }))) });
-  Object.defineProperty(base, '_tcGroup', { value: grp, enumerable: false, writable: true });
-  return grp;
+  if (walls) {
+    groups.set(walls, grp);
+    if (groups.size > GROUPS_KEPT) groups.delete(groups.keys().next().value);
+  }
+  return keptOn(base, grp);
 }
+const keptOn = (base, grp) => { Object.defineProperty(base, '_tcGroup', { value: grp, enumerable: false, writable: true }); return grp; };
 
 /**
  * Each wall of the surface's piece in the letters of the standard generators (null for one that was not found). They are

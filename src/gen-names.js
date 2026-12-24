@@ -186,7 +186,12 @@ export function namesOf(namer, gens) {
 // ---------------------------------------------------------------------------------------------------------------
 // which feature a generator belongs to
 
-const SCENE_R = { H: 6, E: 9, S: 2 };
+/**
+ * How far from the middle of the picture the marks are looked for that tell a name: on the hyperbolic plane near it
+ * first, and farther only where a mark farther out could change the name. (Until 23 Dec 2026 it was 6 at once: seventeen
+ * thousand tiles of ∗237, while a hand waited for the names of three generators that all stand by the middle.)
+ */
+const REACHES = { H: [2, 2.8, 3.6, 4.6, 6], E: [9], S: [2] };
 
 /** The scene's points, each with the place it is a copy of: { id, p } (a point of the model) or { id, X } (a point at infinity). */
 function taggedPoints(m, sc, feats, byCut) {
@@ -253,13 +258,17 @@ export function createGenNamer(m, base, p0 = null) {
   }
   const feats = featuresOf(m), byCut = new Map();
   for (const ft of feats) if (ft.cut !== undefined && (ft.kind === 'mirror' || ft.kind === 'funnel' || ft.kind === 'cross' || ft.kind === 'halfFunnel')) byCut.set(ft.cut, ft.key);
-  let pts = null, sc = null;
-  const points = () => {
-    if (!pts) {
-      try { sc = scene(m, SCENE_R[kind], { cache: false }); } catch { sc = null; }
-      pts = sc ? taggedPoints(m, sc, feats, byCut).filter((t) => byId.has(t.id)) : [];
+  // The marks within each reach, listed when they are asked for; and `holds(z)`: whether every mark as high on the
+  // hyperboloid as z is among them. (The widest holds all that is looked at.)
+  const reaches = kind === 'H' && m.st.elementary ? REACHES.H.slice(-1) : REACHES[kind], lists = [];
+  const marksWithin = (i) => {
+    if (!lists[i]) {
+      let sc;
+      try { sc = scene(m, reaches[i], { cache: false, skipSegs: true }); } catch { sc = null; }
+      const far = i === reaches.length - 1 ? Infinity : Math.cosh(reaches[i] - 0.01);
+      lists[i] = { sc, pts: sc ? taggedPoints(m, sc, feats, byCut).filter((t) => byId.has(t.id)) : [], holds: (z) => far === Infinity || z < far };
     }
-    return pts;
+    return lists[i];
   };
   const scale = kind === 'E' ? Math.max(1e-9, Math.hypot(base.e1 ? base.e1[0] : 1, base.e1 ? base.e1[1] : 0)) : 1;
   const EPS = 2e-5;
@@ -269,8 +278,12 @@ export function createGenNamer(m, base, p0 = null) {
     : kind === 'S' ? 1 - Math.abs(dot3(p, c))
     : Math.max(0, -mdot(p, c) - 1));
   /** On the sphere: the circle, a mirror's or a crosscap's (`of`), whose pole is v or the point opposite. */
-  const circleOf = (of, v) => points().find((t) => t.pole && byId.get(t.id).kind === of && offCentre(t.pole, v) < EPS);
-  /** A line of the model as { off(p), t(p), tInf(X) }: how far p is from it, and where along it p stands, counted from the foot of the piece's own point. */
+  const circleOf = (pts, of, v) => pts.find((t) => t.pole && byId.get(t.id).kind === of && offCentre(t.pole, v) < EPS);
+  /**
+   * A line of the model as { off(p), t(p), tInf(X), zInf(X) }: how far p is from it, and where along it p stands, counted
+   * from the foot of the piece's own point; and how high it stands where it comes to the point X at infinity's own
+   * horocycle, inside which no mirror has a corner.
+   */
   function lineOf(what) {
     if (kind === 'E') {
       const at = what.axis.at, u = what.axis.dir, q = [at[0] + ((oPic[0] - at[0]) * u[0] + (oPic[1] - at[1]) * u[1]) * u[0], at[1] + ((oPic[0] - at[0]) * u[0] + (oPic[1] - at[1]) * u[1]) * u[1]];
@@ -304,6 +317,7 @@ export function createGenNamer(m, base, p0 = null) {
       off: (p) => Math.abs(mdot(p, n)) / (1 + Math.abs(p[2])),
       t: (p) => Math.asinh(mdot(p, u)),
       tInf: (X) => (Math.abs(mdot(X, n)) / (1e-12 + Math.abs(X[2])) < 10 * EPS ? Math.sign(mdot(X, u)) * Infinity : null),
+      zInf: (X) => { const t = Math.max(0, Math.log(-mdot(q, X))); return Math.cosh(t) * q[2] + Math.sinh(t) * Math.sign(mdot(X, u)) * u[2]; },
     };
   }
 
@@ -311,23 +325,28 @@ export function createGenNamer(m, base, p0 = null) {
     if (!G) return null;
     let what;
     try { what = describeIso(kind, toPic(G)); } catch { return null; }
-    const all = points();
+    for (let i = 0; i < reaches.length; i++) { const got = nameBy(what, marksWithin(i)); if (got !== undefined) return got; }
+    return null;
+  }
+  /** What the marks of one reach say: the name, null where it has none, or undefined where a mark farther out could change that. */
+  function nameBy(what, { sc, pts, holds }) {
     if (what.type === 'roto') {
       // (a round surface's crosscap: the turn with a reflection whose axis is the pole of the crosscap's circle, and
       //  the map to the point opposite, which is the crosscap of × itself)
       const xs = places.filter((p) => p.kind === 'cross');
-      const hit = what.antipodal || !what.centre ? null : circleOf('cross', what.centre);
+      const hit = what.antipodal || !what.centre ? null : circleOf(pts, 'cross', what.centre);
       const pl = hit ? byId.get(hit.id) : xs.length === 1 ? xs[0] : null;
       return pl ? nameFrom('glide', [pl]) : null;
     }
     if (what.type === 'turn') {
       if (!what.centre) return null;
+      if (!holds(what.centre[2])) return undefined;
       // (a turn of the sphere keeps two points, each the other's opposite, and they may be of two features: P3 and Q3
       //  of 332, the two ends of one axis of the tetrahedron. It is the turn of the one it goes round counter-clockwise,
       //  seen from outside, as Play's orbit of that point goes; a half turn is both's, and the first of the places has it.)
       const c = what.centre, side = kind === 'S' && Math.abs(Math.abs(what.angle) - Math.PI) > 1e-6 ? Math.sign(what.angle) : 0;
       let best = null, bi = Infinity;
-      for (const t of all) {
+      for (const t of pts) {
         if (!t.p || offCentre(t.p, c) >= EPS) continue;
         if (side && Math.sign(t.p[0] * c[0] + t.p[1] * c[1] + t.p[2] * c[2]) !== side) continue;
         const pl = byId.get(t.id), i = places.indexOf(pl);
@@ -337,14 +356,14 @@ export function createGenNamer(m, base, p0 = null) {
     }
     if (what.type === 'limit') {
       const at = what.at;
-      for (const t of all) {
+      for (const t of pts) {
         if (!t.X) continue;
         // (two vectors of the light cone are one point at infinity where one is a multiple of the other)
         const k = at[2] / t.X[2], d = Math.hypot(at[0] - k * t.X[0], at[1] - k * t.X[1]) / (1e-12 + Math.abs(at[2]));
         const pl = d < 10 * EPS ? byId.get(t.id) : null;
         if (pl) return nameFrom('limit', [pl]);
       }
-      return null;
+      return holds(Infinity) ? null : undefined;
     }
     if (what.type !== 'mirror' && what.type !== 'glide' && what.type !== 'slide') return null;
     if (what.type === 'slide' && kind === 'E') {
@@ -361,9 +380,9 @@ export function createGenNamer(m, base, p0 = null) {
       return null;
     }
     const line = lineOf(what), on = [];
-    for (const t of all) {
-      if (t.p) { if (line.off(t.p) < EPS) on.push({ pl: byId.get(t.id), t: line.t(t.p) }); }
-      else if (t.X) { const ti = line.tInf(t.X); if (ti !== null) on.push({ pl: byId.get(t.id), t: ti }); }
+    for (const t of pts) {
+      if (t.p) { if (line.off(t.p) < EPS) on.push({ pl: byId.get(t.id), t: line.t(t.p), z: t.p[2] }); }
+      else if (t.X) { const ti = line.tInf(t.X); if (ti !== null) on.push({ pl: byId.get(t.id), t: ti, z: line.zInf(t.X) }); }
     }
     // (a line is a feature's own where two of the feature's points lie on it: a line that only crosses the feature
     //  has one. The slide across a handle met its waist at a listed point, and was named the waist.)
@@ -378,12 +397,16 @@ export function createGenNamer(m, base, p0 = null) {
       return null;
     };
     if (what.type === 'glide') {
-      const x = twoOf(['cross']);
+      // (what stands on one step of the glide stands on every other: when a whole step is seen, no crosscap on it is
+      //  none at all, and one alone is the only one)
+      const x = twoOf(['cross']), has = new Set(on.filter((e) => e.pl.kind === 'cross').map((e) => e.pl.id)).size;
+      if (!holds(Infinity) && !(holds(Math.hypot(1, what.axis[2]) * Math.cosh(what.length / 2)) && (x ? has === 1 : !has))) return undefined;
       return x ? nameFrom('glide', [x]) : null;
     }
     if (what.type === 'slide') {
       // (a hyperbolic slide's line against the scene's own lines of each cut: a handle's waist, a funnel's)
       const n = what.axis;
+      if (!holds(Math.hypot(1, n[2]))) return undefined;
       for (const l of [...((sc && sc.lines) || []), ...((sc && sc.funnels) || [])]) {
         if (l.c === undefined || !l.n || l.mirror) continue;
         const k = 1 / Math.sqrt(Math.max(1e-300, mdot(l.n, l.n))), tol = 10 * EPS * (1 + Math.abs(n[2]));
@@ -401,7 +424,7 @@ export function createGenNamer(m, base, p0 = null) {
     // that is a feature meets no other mirror, or it would have a corner: one of its points on the line is enough.)
     const mirrors = places.filter((p) => p.kind === 'mirror');
     if (kind === 'S') {
-      const hit = circleOf('mirror', what.axis);
+      const hit = circleOf(pts, 'mirror', what.axis);
       if (hit) return nameFrom('mirror', [byId.get(hit.id)]);
     }
     const own = on.find((e) => e.pl.kind === 'mirror');
@@ -412,6 +435,8 @@ export function createGenNamer(m, base, p0 = null) {
       if (e.t < 0) { if (!a || e.t > a.t) a = e; }
       else if (!b || e.t < b.t) b = e;
     }
+    // (the line is seen from one of the two to the other, so no corner between them is missing)
+    if (!(a && b && holds(a.z) && holds(b.z)) && !holds(Infinity)) return undefined;
     // (no corner on it and none of a mirror's listed points, a frieze's upright mirror: the surface's one mirror, if it has one)
     if (!a && !b) return mirrors.length === 1 ? nameFrom('mirror', [mirrors[0]]) : null;
     if (!a || !b || a.pl.id === b.pl.id) {
