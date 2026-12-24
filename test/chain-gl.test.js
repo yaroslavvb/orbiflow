@@ -1107,7 +1107,7 @@ test('the last picture is shown again, moved, only under a blur that hides it, a
   const drawn = (chart, zoom, motion, captureSharp) => {
     clock += 1000 / 60;
     disc.draw({
-      kind: 'H', chart, print: 'chain', model: '3333', colors: ['#18a'], names: null, marks: false, collar, zoom, motion, captureSharp,
+      kind: 'H', chart, print: 'chain', model: null, colors: ['#18a'], names: null, marks: false, collar, zoom, motion, captureSharp,
       scene: { cones: [], lines: [], rims: [], funnels: [] },
     });
     return !!disc.blurInfo()?.blurActive;
