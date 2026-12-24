@@ -1,5 +1,5 @@
 // The page's own figure wears the print where it had none until Thu 24 Dec 2026: a hyperbolic surface with a cross-cap among other ends (src/skin-cross.js,
-// skin-crown.js, skin-relax.js), and the flat surfaces that run on without end, strips and rosettes (src/skin-open.js).
+// skin-crown.js, skin-relax.js), and what runs on without end and has nothing else to it: strips and rosettes, and what is all funnel (src/skin-open.js).
 // What makes the print a picture of the surface: each triangle of the sheet runs the same way round in the pattern as all the others; together they are as large as the
 // surface; where two edges of the sheet lie on each other on the figure, they are one line of the surface, and an edge with no other on it lies on a mirror,
 // or has faded with an end that runs on; and a cone point stands on the cone point of its own name.
@@ -191,6 +191,38 @@ test('beside its mirror, or on its middle line, a strip has the proportions of i
       own += w; its += w; along += w * Math.hypot(...X); across += w * Math.hypot(...Y);
     }
     assert.ok(own > 0 && across / along > 0.6 && across / along < 1.7, `${s}: ${(across / along).toFixed(2)}`);
+  }
+});
+
+test('what is all funnel wears its pattern: f f and f∗ in true size, every length of it right, and the band of f× by its glide', () => {
+  for (const s of ['ff', 'f*', 'fx']) {
+    const m = model(s), shape = wornShape(m), { pos, tri } = shape.mesh.at(1), L = m.st.cuts[1].len, P = (sh, i) => { const [x, y, z] = placeOf(sh, i); return [Math.atanh(x / z), Math.asinh(y)]; };
+    assert.equal(wearsPrint(m), PAINTED.H, s);
+    assert.equal(areas(shape)[0], 0, `${s}: nothing is turned over`);
+    assert.equal(shape.rails.length, s === 'f*' ? 1 : 0, s);
+    // the sheet is cut open along one line, and there it comes back by the one motion that the pattern has
+    const said = { seam: 0, mirror: 0, out: 0 }, far = Math.max(...Array.from({ length: pos.length / 3 }, (_, i) => Math.abs(P(shape, i)[1])));
+    const rim = rimOf(shape.mesh.at(1)), on = (i, j) => [0, 1, 2].every((k) => Math.abs(pos[3 * i + k] - pos[3 * j + k]) < 1e-5);
+    for (const e of rim) {
+      const o = rim.find((f) => f !== e && ((on(e.a, f.a) && on(e.b, f.b)) || (on(e.a, f.b) && on(e.b, f.a)))), [x, y] = P(shape, e.a), [, z] = P(shape, e.b);
+      if (!o) { const at = Math.abs(y) < 1e-6 && Math.abs(z) < 1e-6 && s === 'f*' ? 'mirror' : 'out'; assert.ok(at === 'mirror' ? fromLines(shape.rails, e.m) < 1e-5 : Math.abs(Math.abs(y) - far) < 1e-6 && Math.abs(Math.abs(z) - far) < 1e-6, `${s}: an edge goes on nowhere`); said[at]++; continue; }
+      const [u, v] = P(shape, on(e.a, o.a) ? o.a : o.b);
+      assert.ok(Math.abs(Math.abs(u - x) - (s === 'fx' ? L / 2 : L)) < 1e-6 && Math.abs(v - (s === 'fx' ? -y : y)) < 1e-6, `${s}: across the cut from ${[x, y]} to ${[u, v]}`);
+      said.seam++;
+    }
+    assert.ok(said.seam > 40 && said.out > 90 && said.mirror > 0 === (s === 'f*'), `${s}: ${JSON.stringify(said)}`);
+    // a side of a triangle is as long on the figure as in the pattern
+    const size = (2 * Math.PI * shape.sheet.pose.pieces[0].tube.waistR) / L;
+    if (s !== 'fx') for (let t = 0; t < tri.length; t += 57) {
+      const a = tri[t], b = tri[t + 1], own = Math.hypot(...[0, 1, 2].map((k) => pos[3 * a + k] - pos[3 * b + k])) / size, its = Math.acosh(Math.max(1, -mdot(placeOf(shape, a), placeOf(shape, b))));
+      assert.ok(Math.abs(own / its - 1) < 0.01, `${s}: ${own.toFixed(4)} on the figure and ${its.toFixed(4)} in the pattern`);
+    }
+    // the first funnel, whose bell hangs down on f f, has the half of the pattern above the axis
+    if (s === 'ff') assert.ok(Array.from({ length: pos.length / 3 }, (_, i) => i).filter((i) => Math.abs(P(shape, i)[1]) > 1).every((i) => P(shape, i)[1] > 0 === pos[3 * i + 2] < 0), 'which funnel is which');
+    setLen(m, 1, 1.4 * L);
+    const long = wornShape(m);
+    assert.equal(long.mesh.at(1).pos, pos, `${s}: the figure stands`);
+    for (const i of [0, 700, 2100]) { const [x, y] = P(shape, i), [u, v] = P(long, i); assert.ok(Math.abs(u - 1.4 * x) < 1e-6 && Math.abs(v - (s === 'fx' ? 1.4 * y : y)) < 1e-6, `${s}: and the pattern goes with the Length`); }
   }
 });
 

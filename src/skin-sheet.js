@@ -11,7 +11,7 @@
 // draws them out (skin-cut.js).
 //
 // On a flat or a round surface the tile is a piece of the pattern itself, moved and at most stretched (skin-rigid.js); on a strip and a rosette, which run on
-// without end, it is told by skin-open.js. And a hyperbolic surface with a cross-cap among other ends has a sheet of its own (skin-cross.js).
+// without end, and on what is all funnel, it is told by skin-open.js. And a hyperbolic surface with a cross-cap among other ends has a sheet of its own (skin-cross.js).
 //
 //   unfoldKeyOf(model)      the key of its unfolding (unfold.js), or null
 //   wearsPrint(model)       is there such a sheet for it: the drawing's id, one for each geometry (PAINTED), or '' (asked often, and mostly answered without the sheet)
@@ -20,7 +20,7 @@
 import { openEndsOf } from './rim.js';
 import { buildUnfold, canUnfold } from './unfold.js';
 import { crossKeyOf, crossPlaces, crossSheet } from './skin-cross.js';
-import { isOpenScene, openKeyOf, openMap, openScene } from './skin-open.js';
+import { isOpenScene, isTubeKey, openKeyOf, openMap, openScene, tubePlaces, tubeSheet } from './skin-open.js';
 import { hypUnfoldKey } from './unfold-hyp.js';
 import { sphUnfoldKey } from './unfold-sph.js';
 import { openUnfoldKey } from './unfold-open.js';
@@ -95,8 +95,8 @@ function sheetOf(model) {
   try {
     if (crossKeyOf(model)) sheet = crossSheet(model, { laid, joined });
     else {
-      const m = makeModel(sigOf(model)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, P = pose(build(view), view), scene = m.kind === 'E' ? openScene(key) : buildUnfold(key, { bare: true });
-      const on = scene && (scene.edges.length || !isOpenScene(scene) ? laid(scene, P, featuresOf(m)) : { pos: scene.pos, featOf: () => null, rails: [], seams: [] });
+      const m = makeModel(sigOf(model)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, P = pose(build(view), view), scene = isTubeKey(key) ? null : m.kind === 'E' ? openScene(key) : buildUnfold(key, { bare: true });
+      const on = isTubeKey(key) ? tubeSheet(key, P) : scene && (scene.edges.length || !isOpenScene(scene) ? laid(scene, P, featuresOf(m)) : { pos: scene.pos, featOf: () => null, rails: [], seams: [] });
       if (on) sheet = { scene, home: m, pose: P, ...on, centre: P.centre, radius: P.radius, ends: openEndsOf(P) };
     }
   } catch { sheet = null; }
@@ -184,7 +184,7 @@ function sheetPlaces(model, sheet, key) {
  */
 const placed = {
   H(model, sheet, key) {
-    const got = sheet.cross ? crossPlaces(model, sheet, { cutsOf: (m) => foundKeyOf(m, key), middleOf }) : sheetPlaces(model, sheet, key);
+    const got = sheet.cross ? crossPlaces(model, sheet, { cutsOf: (m) => foundKeyOf(m, key), middleOf }) : sheet.tube ? { mesh: sheet, places: tubePlaces(model, sheet) } : sheetPlaces(model, sheet, key);
     if (!got) return null;
     const { mesh, places } = got, n = places.length / 3, W = got.from || toOrigin(middleOf(places)), uv = new Float32Array(2 * n), at = new Float64Array(3 * n);
     let far = 1;
@@ -245,7 +245,7 @@ function wayRound({ mesh: { uv, tri }, home }) {
 
 function placesOf(model) {
   const key = sheetKeyOf(model);
-  if (!key || (model.kind === 'H' && model.st.elementary)) return null;
+  if (!key) return null;
   const at = shapeKeyOf(model, key);
   if (worn.has(at)) return worn.get(at);
   const sheet = sheetOf(model);
@@ -261,7 +261,7 @@ function placesOf(model) {
  * sheet where that can be: with the cuts a surface has at home it does. With cuts made by hand the sheet is asked.
  */
 export function wearsPrint(model) {
-  const key = model && model.st && !model.st.elementary && PAINTED[model.kind] ? sheetKeyOf(model) : null;
+  const key = model && model.st && PAINTED[model.kind] ? sheetKeyOf(model) : null;
   if (!key) return '';
   const at = foundKeyOf(model, key), id = PAINTED[model.kind];
   if (found.has(at)) return found.get(at) ? id : '';
