@@ -16,7 +16,7 @@
 //   crossPlaces(model, sheet, …)  where its points lie in the pattern: { mesh, P, from }, or null
 // (Both are made in steps: in-steps.js)
 
-import { asItStands, placesOf, pointsOn } from './body-map.js';
+import { asItStands, placesOf, pointsOn } from './body-places.js';
 import { build } from './figure-layout.js';
 import { pose } from './figure.js';
 import { I3, ORIGIN, apply, dist, footOn, inv, mcross, mdot, mul, toOrigin, unitPt } from './hyp.js';

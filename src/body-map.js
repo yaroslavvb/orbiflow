@@ -43,144 +43,25 @@
 //     ruled      { n, tri }: that closed body with the lines of the cuts in its mesh and nothing more, its points the first n of these. The next body is made from it, so
 //                that a curve that stays a cut stays where it is on the body, point for point
 
-import { apply, det, dist, footOn, I3, inv, mcross, mdot, mul, unitLn, unitPt } from './hyp.js';
-import { acrossCut, cloneState, geometry, inCollar, isGeoStale, keyOf, LEN_MAX, LEN_MIN, stepOf } from './tree.js';
+import { apply, dist, footOn, I3, inv, mdot, mul, unitPt } from './hyp.js';
+import { cloneState, geometry, inCollar, LEN_MAX, LEN_MIN, stepOf } from './tree.js';
 import { liking } from './body-chain.js';
 import { areaOf, closing, createKnife, partedAt } from './body-mesh.js';
 import { createTiles, handOf } from './body-tiles.js';
+import { polygonOf, weigh, roomAt, straightAt, isJoint, isRound, sameLine, endsNear, stoodBy, ON_LINE, nearOnes, weighed, asItStands, standOn, hexagonsOf, inHexagons, placesOf, pointIn } from './body-places.js';
 import { createRest, whole } from './in-steps.js';
 export { createTiles };
-
-// ---- one hexagon on the other -------------------------------------------------------------------------------------------
-
-/**
- * A hexagon as a polygon: its lines counter-clockwise, their normals to the inside; its corners T, each as long as the sine of its angle, which is what
- * makes Wachspress' coordinates give back the point; `slots`: where a corner's weight is kept, two for each end (a cuff's in-foot and its out-foot; a
- * point takes the first), nought: how many are never used; cuffs: the sides that are cuffs, k their number, e the end, len their length.
- */
-function polygonOf(H) {
-  const sides = H.sides.filter((s) => s.chord === undefined), m = sides.length, lines = sides.map((s) => s.n.map((v) => -v)), slots = [], cuffs = [];
-  const T = lines.map((n, k) => { const c = mcross(lines[(k + m - 1) % m], n); return c[2] < 0 ? c.map((v) => -v) : c; });
-  sides.forEach((s, k) => {
-    const before = sides[(k + m - 1) % m];
-    if (s.cuff !== undefined) { cuffs.push({ e: s.cuff, k, len: H.end[s.cuff].len / 2, ch: Math.cosh(H.end[s.cuff].len / 2), sh: Math.sinh(H.end[s.cuff].len / 2) }); slots.push(2 * s.cuff); } else slots.push(before.cuff !== undefined ? 2 * before.cuff + 1 : 2 * ((s.seam + 1) % 3));
-  });
-  return { m, lines, T, slots, cuffs, nought: 6 - new Set(slots).size };
-}
-const _l = new Float64Array(8), _w = new Float64Array(8);
-/**
- * The weights of the point q of a hexagon, by slots, in W from `at` on; and in S from `s` on, for each cuff, how much of the way along its side the point has
- * gone. (A point a little way out of the hexagon has a weight below nothing, and is given back as exactly.)
- */
-function weigh({ m, lines, slots, cuffs }, q, W, at, S, s) {
-  let total = 0;
-  for (let k = 0; k < m; k++) _l[k] = mdot(q, lines[k]);
-  for (let k = 0; k < m; k++) { let x = 1; for (let j = 0; j < m; j++) if (j !== k && j !== (k + m - 1) % m) x *= _l[j]; _w[k] = x; total += x; }
-  if (!(total > 1e-280)) {
-    // (on a corner, to the last bit of it)
-    let best = 0;
-    for (let k = 1; k < m; k++) if (_l[k] + _l[(k + m - 1) % m] < _l[best] + _l[(best + m - 1) % m]) best = k;
-    for (let k = 0; k < m; k++) _w[k] = k === best ? 1 : 0;
-    total = 1;
-  }
-  for (let k = 0; k < m; k++) W[at + slots[k]] = _w[k] / total;
-  // (on a side only its two corners count, and their weighted sum is the point atanh(b sinh d / (a + b cosh d)) from the first)
-  for (const { e, k, len, ch, sh } of cuffs) { const a = _w[k], b = _w[(k + 1) % m]; S[s + e] = a + b > 0 ? Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, (b * sh) / (a + b * ch)))) / len : 0; }
-}
-
-/**
- * How far from a cut, into its pair of pants y, a twist is felt: up to the nearest of the other ends and of the seam between them. As far as that the lines
- * at one distance from the cut run round it without meeting themselves, so that what stands on one can slide along it, and no two points meet. (Between the
- * neck of a crown and its mirror image is the mirror, half way, and that stays where it is.)
- */
-export function roomAt({ hex, st }, { y, i }) {
-  const H = hex[y], end = H.end[i];
-  if (end.kind !== 'cuff' || H.flat) return 0;
-  const apart = (n) => Math.acosh(Math.max(1, Math.abs(mdot(end.n, n))));
-  return Math.min(apart(H.w[i]), ...H.end.flatMap((e, j) => (j === i || e.kind === 'cusp' ? [] : [e.kind === 'cuff' ? apart(e.n) / (st.pants[y][j].twin ? 2 : 1) : Math.asinh(Math.abs(mdot(e.P, end.n)))])));
-}
-/**
- * How straight a twist of the cut dies away with the way from it: 0, with an even bend, level where it ends; 1, in proportion to the way. Where there is much room
- * the bend is what looks well. A long cut has next to none (7 long: 0.06 on either side), and half a turn shears the print there a hundredfold: that is a
- * fault line however it is drawn, and in proportion it turns no triangle over, not even a wide one.
- */
-export function straightAt(geo, c, len) {
-  const [a, b] = geo.sides[c].map((q) => roomAt(geo, q)), u = Math.max(0, Math.min(1, (len / 2 / (a + b) - 3) / 9));
-  return u * u * (3 - 2 * u);
-}
-/** Has the cut a pair of pants on either side of it? (Not a mirror, a cross-cap, a funnel's waist.) */
-export const isJoint = (c) => c.tw !== undefined && c.mir === undefined && c.cross === undefined && !c.open;
-/** ... and is it a closed curve, so that the one can slide by along the other, and the body be opened there? (Not an arc, which goes from mirror to mirror between corners and has a Length alone.) */
-export const isRound = (c) => isJoint(c) && c.arc === undefined;
+// (the map itself, which a painted figure asks for too)
+export { roomAt, straightAt, isJoint, isRound, trueMotion, ON_LINE, pointsOn, asItStands, fits, standOn, inHexagons, placesOf } from './body-places.js';
 
 // ---- the body on its reference ------------------------------------------------------------------------------------------
 
-/** A line of the pattern, whichever way its normal points. */
-const sameLine = (a, b) => { const e = 1e-6 * (1 + Math.abs(a[2])); return (Math.abs(a[0] - b[0]) < e && Math.abs(a[1] - b[1]) < e && Math.abs(a[2] - b[2]) < e) || (Math.abs(a[0] + b[0]) < e && Math.abs(a[1] + b[1]) < e && Math.abs(a[2] + b[2]) < e); };
-/** What an end of the surface itself is in the pattern: the line of its cuff (a crown's neck too, and the arcs beyond it), or its cone point. Null for a curve between two pairs of pants, which another way of cutting need not have, and for a cusp. */
-function ownEnd(geo, y, i) {
-  const { st } = geo, e = st.pants[y][i], E = geo.hex[y].end[i];
-  if (E.kind === 'cone') return E.P;
-  const own = ({ o, crown, arc }) => o !== undefined || crown !== undefined || arc !== undefined;
-  return E.kind === 'cuff' && e.c !== undefined && (own(st.cuts[e.c]) || !isJoint(st.cuts[e.c])) ? E.n : null;
-}
-/** The surface's own ends near the middle, in a pattern whose hexagon y, par stands at M: their vectors. */
-function* endsNear(geo, y, par, M, pause) {
-  const tiles = createTiles(geo, y, par, M), todo = [0], seen = new Set(todo), out = [];
-  for (let k = 0; k < todo.length && k < 90; k++) {
-    yield* pause();
-    const t = tiles.list[todo[k]];
-    for (let i = 0; i < 3; i++) { const v = ownEnd(geo, t.y, i), u = v && apply(t.M, v); if (u && Math.abs(u[2]) < 8 && !out.some((x) => Math.abs(x[0] - u[0]) + Math.abs(x[1] - u[1]) + Math.abs(x[2] - u[2]) < 1e-6)) out.push(u); }
-    for (const { id } of tiles.next(todo[k])) if (!seen.has(id)) { seen.add(id); todo.push(id); }
-  }
-  return out;
-}
-/**
- * Where a hexagon of the state stands, to the last digit. `rough` says it to a few: a way through a hexagon as long as a cut 9 long loses the others. Whatever a
- * surface is cut by, its own ends stay where they are: `known` has them, and two that the hexagon knows its way to say how it stands. (All about the hexagon's middle: its own
- * frame begins far from it, and what is off by a hair there is off by a thousandth here.)
- */
-function stoodBy(geo, { y, par }, roughly, known) {
-  const rough = mul(roughly, geo.C[y]), tiles = createTiles(geo, y, par, geo.Ci[y]), todo = [0], seen = new Set(todo), pairs = [];
-  for (let k = 0; k < todo.length && k < 90; k++) {
-    const t = tiles.list[todo[k]];
-    for (let i = 0; i < 3; i++) {
-      const e = ownEnd(geo, t.y, i), v = e && apply(t.M, e), u = v && apply(rough, v);
-      if (!u || Math.abs(u[2]) > 6) continue;
-      let near = 0.05, to = null, way = 1;
-      for (const x of known) for (const s of [1, -1]) { const d = Math.abs(x[0] - s * u[0]) + Math.abs(x[1] - s * u[1]) + Math.abs(x[2] - s * u[2]); if (d < near) { near = d; to = x; way = s; } }
-      if (to) pairs.push({ v: v.map((a) => way * a), to });
-    }
-    for (const { id } of tiles.next(todo[k])) if (!seen.has(id)) { seen.add(id); todo.push(id); }
-  }
-  // (of all the pairs of ends the two that lie nearest the middle and do not nearly coincide)
-  let best = null, least = Infinity;
-  for (const p of pairs) for (const q of pairs) { const x = Math.abs(mdot(p.to, q.to)), far = Math.abs(p.to[2]) + Math.abs(q.to[2]) + x; if (x > 1.05 && far < least) { least = far; best = [p, q]; } }
-  if (!best) return mul(trueMotion(rough), geo.Ci[y]);
-  const [p, q] = best, turn = det(rough) < 0 ? -1 : 1, A = [p.to, q.to, mcross(p.to, q.to).map((x) => turn * x)], B = [p.v, q.v, mcross(p.v, q.v)];
-  // (the motion that takes the one's three vectors to the other's; the three rows of `back` give 1 for one of B's and 0 for the two others)
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], back = [cross(B[1], B[2]), cross(B[2], B[0]), cross(B[0], B[1])], size = B[0][0] * back[0][0] + B[0][1] * back[0][1] + B[0][2] * back[0][2];
-  return mul(trueMotion([0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => (A[0][r] * back[0][c] + A[1][r] * back[1][c] + A[2][r] * back[2][c]) / size))), geo.Ci[y]);
-}
-
-/** A product of motions made a motion again to the last digit: its columns square to each other and of length 1. */
-export function trueMotion(M) {
-  const p = unitPt([M[2], M[5], M[8]]), a = [M[0], M[3], M[6]], d = mdot(a, p), u = unitLn(a.map((v, k) => v + d * p[k])), n = mcross(p, u), s = mdot(n, [M[1], M[4], M[7]]) < 0 ? -1 : 1;
-  return [u[0], s * n[0], p[0], u[1], s * n[1], p[1], u[2], s * n[2], p[2]];
-}
-/**
- * Nearer than this to a cut or a seam (the sinh of the distance) a point is taken to be on it: a new point a hair from one that is there already would make a
- * sliver, and after some cuts of his a place has an error of a millionth. A ring beside a cut, there for the sake of small triangles alone, goes through what
- * lies much farther from it. (By the distance alone, which is the same on both sides of a sewn edge.)
- */
-export const ON_LINE = 1e-5;
+/** A ring beside a cut is there for the sake of small triangles alone: it goes through a point that lies this near to it, which is much farther off than one that is taken to be on a line (ON_LINE, body-places.js). */
 const BY_RING = 2e-3;
 /** The points of a mirror and of a cross-cap: the sheet ends there, and its next row of points is far from this near. */
 const BY_END = 1e-4;
 /** So far from its line a point of a curve that was a cut before may lie, in the pattern told anew; and so far one that was put on the curve, as another hexagon beside it has it. */
 export const SLIPPED = 2e-3;
-/** How many copies of a hexagon there are to choose from, for it to stand near the middle of the picture whatever the Twists are. */
-const COPIES = 6;
 /** Beside a cut that he has a slider for, and that a half turn would shear by more than this, the mesh is cut along lines at some distances from it, up to RINGS of them on either side: a wide triangle would miss the bend of the slide. */
 const SHEAR = 1.6, RINGS = 24;
 /**
@@ -198,7 +79,6 @@ function ringsBeside(geo, c, x, side) {
   for (let k = 1; k <= STEPS; k++) while (out.length < n - 1 && many[k] >= due(out.length + 1)) out.push((w * (k - (many[k] - due(out.length + 1)) / (many[k] - many[k - 1]))) / STEPS);
   return [...out, w];
 }
-
 /**
  * The body laid on a reference: base (body-mesh.js), its places P about the middle of the sheet, the motion `centre` that carries them into the home frame of the
  * state st0, and the surface's own ends near that middle, known to the last digit (endsNear).
@@ -291,23 +171,6 @@ function* layingOn(base, st0, P, centre, known, pause) {
   if (ends.length) for (let i = 0; i < knife.n; i++) { const p = knife.pt(i); for (const { n, c } of ends) if (Math.abs(mdot(p, n)) < BY_END) on[i] = c; }
   return { ...finish(knife, triTile, { tiles, ref: { st, geo }, root, near, base, on, facet, corner: base.corner ?? Array(base.n).keys() }), ruled };
 }
-
-/**
- * For each hexagon, front or back, some of its tiles in the reference, the nearest to the middle first: the ones it may be told by (standOn). None that is seen in a mirror or over a cross-cap: the
- * print is the same there, and the model's tree of pants leads to no such tile.
- */
-function nearOnes(tiles) {
-  const { geo, list } = tiles, seen = new Set([0]), todo = [0], found = new Map(), want = 2 * geo.hex.filter((H) => !H.flat).length, far = (t) => apply(list[t].M, geo.hex[list[t].y].centre)[2];
-  let full = 0;
-  for (let k = 0; k < todo.length && k < 400 && !(full === want && k > 24); k++) {
-    const t = list[todo[k]], key = 2 * t.y + t.par;
-    if (!t.flat && handOf(t) === tiles.hand) { if (!found.has(key)) found.set(key, []); const own = found.get(key); own.push(todo[k]); if (own.length === COPIES) full++; }
-    for (const { id } of tiles.next(todo[k])) if (!seen.has(id)) { seen.add(id); todo.push(id); }
-  }
-  for (const [key, own] of found) found.set(key, own.sort((a, b) => far(a) - far(b)).slice(0, COPIES));
-  return found;
-}
-
 /**
  * The mesh as it comes from the knife, made a body: every hexagon is given points of its own, so that a point of a cut or of a seam is there once for either side,
  * and each point its weights. polys: the reference's hexagons, where they are known already; on: the cut that each of the first points is on, or none.
@@ -325,47 +188,6 @@ export function finish(knife, triTile, { tiles, ref, root, near, base, on, facet
   const X = grown(m.X), N = grown(m.N), P = grown(m.P);
   return { n, X, N, P, tri, tile: Uint16Array.from(tile, (t) => Math.max(0, t)), triTile: Uint16Array.from(triTile), twin: Int32Array.from({ length: n }, (_, i) => m.weld[i < m.n ? i : more[i - m.n]]), on: Int32Array.from({ length: n }, (_, i) => on[i < m.n ? i : more[i - m.n]] ?? -1), corner: Int32Array.from({ length: n }, (_, i) => corners[i < m.n ? i : more[i - m.n]] ?? -1), ...weighed({ tiles, polys, ref }, P, tile), facet: Int32Array.from(facet), tiles, polys, ref, root, near, base };
 }
-
-/** How the points at the places P go with their hexagons, the numbers of whose tiles are in `tile`: { W, S, deep }. */
-function weighed({ tiles, polys, ref }, P, tile) {
-  const n = P.length / 3, W = new Float64Array(6 * n), S = new Float64Array(3 * n), back = new Map();
-  let deep = null;
-  for (let i = 0; i < n; i++) {
-    const t = tiles.list[tile[i]];
-    if (!t) continue;
-    if (!back.has(tile[i])) back.set(tile[i], inv(t.M));
-    let q = apply(back.get(tile[i]), [P[3 * i], P[3 * i + 1], P[3 * i + 2]]);
-    // (beyond a funnel's waist the sheet runs on, square to it: such a point goes by its foot on the waist)
-    for (let e = 0; e < 3; e++) {
-      const c = ref.st.pants[t.y][e].c;
-      if (c === undefined || !ref.st.cuts[c].open) continue;
-      const h = mdot(q, ref.geo.hex[t.y].end[e].n);
-      if (h < -ON_LINE) { deep ??= new Float64Array(2 * n); deep[2 * i] = Math.asinh(-h); deep[2 * i + 1] = e; q = footOn(q, ref.geo.hex[t.y].end[e].n); }
-    }
-    weigh(polys[t.y], q, W, 6 * i, S, 3 * i);
-  }
-  return { W, S, deep };
-}
-
-/**
- * The map for points that are of no body: a painted figure stands as it is, at any Length and Twist and however the surface is cut, and only the places of its points are asked for. P: their places in the
- * pattern of `home`, a model of the surface as it opens, three numbers each, about a middle that `centre` carries into its home frame. Null where that pattern cannot be told in the model's words
- * (body-chain.js). Once for each way of cutting the surface; placesOf does the rest.
- */
-export function* pointsOn(home, P, centre, model, pause) {
-  const { st, geo } = home, like = fits({ ref: home }, model) ? { st, from: I3 } : yield* liking(home, asItStands(model), pause);
-  if (!like) return null;
-  yield* pause();
-  const at = cloneState(like.st);
-  at.view = I3.slice();
-  const known = like.st === st ? [] : endsNear(geo, st.root, 0, mul(inv(centre), mul(inv(st.view), geo.M[st.root]))), ref = { st: at, geo: geometry(at) }, to = mul(like.from, centre), out = createTiles(ref.geo, at.root), under = out.list[out.find([to[2], to[5], to[8]])];
-  const tiles = createTiles(ref.geo, under.y, under.par, stoodBy(ref.geo, under, mul(inv(to), under.M), known)), near = nearOnes(tiles), root = (near.get(2 * at.root) ?? near.get(2 * ref.geo.hex.findIndex((H) => !H.flat)))[0], polys = ref.geo.hex.map((H) => (H.flat ? null : polygonOf(H)));
-  const n = P.length / 3, tile = new Uint16Array(n), body = { n, P, tile, tiles, polys, ref, root, near };
-  for (let i = 0, t = 0; i < n; i++) { if (i % 1024 === 0) yield* pause(); tile[i] = t = tiles.find([P[3 * i], P[3 * i + 1], P[3 * i + 2]], t); }
-  yield* pause();
-  return { ...body, ...weighed(body, P, tile) };
-}
-
 const sheets = new WeakMap();
 /**
  * The mesh of the shape that the surface opens with (body-mesh.js, closedBody), on this body: { n, X, N, P, tri, twin, ends }, and what placesOf and standOn ask of a body. In steps (in-steps.js),
@@ -391,16 +213,13 @@ export function* foundOn(body) {
   sheets.set(body, found);
   return found;
 }
-
 /** The number of an edge of the closed body: the same on every side of a sewn edge and of a cut. */
 const SPAN = 4194304, edgeOf = (twin, a, b) => { const p = twin[a], q = twin[b]; return p < q ? p * SPAN + q : q * SPAN + p; };
-
 /** Which edge of the triangle is the longest in the pattern: 0 from its first point to its second, and so on. */
 function longestOf(P, a, b, c) {
   const far = (p, q) => P[3 * p + 2] * P[3 * q + 2] - P[3 * p] * P[3 * q] - P[3 * p + 1] * P[3 * q + 1], x = far(a, b), y = far(b, c), z = far(c, a);
   return y > x + 1e-12 ? (z > y + 1e-12 ? 2 : 1) : z > x + 1e-12 ? 2 : 0;
 }
-
 /**
  * The body with the marked edges halved (edgeOf), and every triangle that has one parted there: at its longest edge first, so that its parts are no thinner than it
  * was. Without `triTile` (the closed body's own mesh, whose triangles lie over the hexagons as they please) a new point is told in the hexagon that holds it.
@@ -447,7 +266,6 @@ function halve(body, marked) {
   const total = n + X.length / 3, told = weighed(body, P, own), join = (A, B, w) => { const C = new Float64Array(w * total); if (A) C.set(A); if (B) C.set(B, w * n); return C; };
   return { fresh, ends, body: { ...body, n: total, X: join(body.X, X, 3), N: join(body.N, N, 3), P: join(body.P, P, 3), W: join(body.W, told.W, 6), S: join(body.S, told.S, 3), deep: body.deep || told.deep ? join(body.deep, told.deep, 2) : null, tri: outTri.slice(0, 3 * to), triTile: outTile && outTile.slice(0, to), facet: outFacet && outFacet.slice(0, to), kept: undefined, tile: Uint16Array.from([...tile, ...own]), twin: Int32Array.from([...twin, ...ownTwin]), on: on && Int32Array.from([...on, ...ownOn]), corner: corner && Int32Array.from({ length: total }, (_, i) => corner[i] ?? -1) } };
 }
-
 /** An edge is no longer than this in the pattern of the model, where halving it twice can see to that: a line of the print is drawn by pieces as long as the edges. */
 const LONG = 0.3;
 /** A triangle that the map leaves this much smaller than those about it is on the way to being turned over. */
@@ -465,7 +283,6 @@ const REACHES = [[{ tw: -0.25 }, { tw: 0.25 }, { len: 0.85 }, { len: 1.2 }], [{ 
  * its own setting not beyond MOST points.
  */
 const SHARE = 8, FOR_SLIDERS = 1.3, MOST = 48000;
-
 /**
  * The body made finer where the map onto the model asks for it: where it draws an edge out long, and where a flat triangle would miss its bend by so much
  * as to be turned over, at the model's own Lengths and Twists or with one slider elsewhere.
@@ -496,7 +313,6 @@ function* ready(body, model, pause) {
   for (const cuts of [joints.filter((c) => st.cuts[c].vis), joints.filter((c) => !st.cuts[c].vis)]) for (const l of hard ? REACHES : REACHES.slice(1)) { if (!cuts.length) break; yield* pause(); yield* go(cuts.flatMap((c) => l.filter((r) => r.len || isRound(st.cuts[c])).map((r) => at(c, r)))); yield* go(own); }
   return body;
 }
-
 /**
  * The edges (edgeOf) of the triangles `js` that the map leaves much smaller than those about them, put with `marked`. area0, img: how large every triangle of `about`
  * is in the reference and as it is mapped, less than nothing if it is turned over; sum: room for two numbers a point.
@@ -513,7 +329,6 @@ function squeezed({ tri, twin, P }, js, about, area0, img, sum, marked) {
     if (2 * area0[j] > THIN * Math.acosh(Math.max(...w))) w.forEach((x, k) => { if (x > least) marked.add(edgeOf(twin, tri[3 * j + k], tri[3 * j + ((k + 1) % 3)])); });
   }
 }
-
 /** The edges (edgeOf) that are to be halved, of the triangles `fresh`, or of all. long: those that are too long in the model's own pattern, too. */
 function* tooCoarse(body, settings, fresh, long, pause) {
   const { n, tri, triTile, twin, P, tiles: { list, hand } } = body, count = triTile.length, marked = new Set(), isFresh = new Uint8Array(count);
@@ -546,24 +361,6 @@ function* tooCoarse(body, settings, fresh, long, pause) {
   }
   return marked;
 }
-
-/** (The last geometry made so, for its state: a step of a slider asks for it more than once. The view may have gone on without a change of the cuts.) */
-const madeUp = new WeakMap();
-export function asItStands(model) {
-  if (!isGeoStale(model)) return model;
-  const { st } = model, word = [st._cutsVer, st.root, ...st.view].join(), had = madeUp.get(st);
-  if (had?.word === word) return had.model;
-  const now = { ...model, geo: geometry(st) };
-  madeUp.set(st, { word, model: now });
-  return now;
-}
-
-/** Are the model's pairs of pants joined as the body's are? (Its Lengths, its Twists and which of its cuts are shown are nobody's business here.) */
-export function fits(body, model) {
-  const word = (st) => st.pants.map((p) => p.map(keyOf).join()).join(';');
-  return !!body && !!model && model.kind === 'H' && word(body.ref.st) === word(model.st);
-}
-
 /**
  * The body of a model, found by the model alone: the surface's closed body, told in the model's words (body-chain.js), and made as fine as the map onto the model asks. A
  * model far from that reference has it laid on itself: else each of its points would be drawn out and slid along by every cut at each step of a slider.
@@ -590,7 +387,6 @@ export function* bodyOf(model, pause) {
 /** Is a model so far from its reference: a cut's Twist by more than this, or its Length by more than so many times? */
 const FAR = { tw: 0.25, len: 1.5 };
 const isFar = (a, b) => Object.keys(b.cuts).some((c) => isJoint(b.cuts[c]) && (Math.abs(b.cuts[c].tw - a.cuts[c].tw) > FAR.tw || Math.abs(Math.log(b.cuts[c].len / a.cuts[c].len)) > Math.log(FAR.len)));
-
 /**
  * The body after a cut of his own (or after one is joined again, with other pairs of pants than before). before: the model as it was at that moment, `{ ...model }` taken
  * before doCut; after: as it is with it; the page's Cut leaves the picture where it is, and so each point of the body keeps the place it has there. (With `afresh` it does
@@ -645,7 +441,6 @@ export function* foundFor(body, model) {
   const { n, X, N, tri, twin, ends } = mesh;
   return { n, X, N, tri, twin, ends, places };
 }
-
 /** A body laid anew, on the pattern of `after`, with every point at the place that `before` has drawn it to. Null where too much of the print is folded over there. */
 function* laidOn(body, before, after, pause) {
   // the closed body with the lines of its cuts in the mesh, each point where the last cuts have drawn it to, for there it has the place it has; made finer where a
@@ -749,7 +544,6 @@ function* toldAnew(mesh, model, fresh, pause) {
   }
   return { base, home, marked, missed, folded: now.reduce((s, a) => s + Math.max(0, -a), 0) / now.reduce((s, a) => s + Math.abs(a), 0) };
 }
-
 /**
  * Does every hexagon of the pattern lie on the body once, front and back? Its triangles have the hexagon's own area then: π less π / k for a cone point of order k. (One
  * with an open funnel has no such area.) After three long cuts the page's arithmetic leaves up to 0.004 of it to the neighbour; a hexagon that is not there, or is there
@@ -767,130 +561,4 @@ function holds({ tri, triTile, P, tiles: { list, hand }, ref: { st, geo } }) {
     const { end } = geo.hex[y], area = end.reduce((s, E, i) => s - (E.kind === 'cone' ? Math.PI / (p[i].f === undefined ? st.corners[p[i].k] : st.orders[p[i].f]) : 0), Math.PI), [front, back] = [sum[2 * y], sum[2 * y + 1]];
     return (st.mirrorDouble || inCollar(p) ? [front + back] : [front, back]).every((there) => there - area < WHOLE && there - area > -WHOLE - HORN * end.filter((E) => E.kind === 'cusp').length);
   });
-}
-
-// ---- the map ------------------------------------------------------------------------------------------------------------
-
-/**
- * Where the tiles of the body stand in the model's pattern, about the middle of the sheet: at(t); and `home`, the motion from there into the model's home frame.
- *
- * The print is the same at every copy of a place. So each hexagon, front or back, is told by the copy of it that stands nearest the middle: a sheet in one lift
- * would run far out as the Twists wind it up, where the print is small and numbers are short. `whole`: in one lift all the same, for whoever lays the sheet out
- * (Unfold): neighbours on it are then neighbours in the pattern, over the cuts and seams too.
- */
-export function standOn(body, model, whole = false) {
-  const { tiles: { list }, near, root } = body, { st, geo } = asItStands(model), Mc = new Array(list.length), best = new Map();
-  // (the hexagon under the middle stays where it is, and every other goes by its word from there: from middle to middle, where no number is long)
-  const mid = (t) => (Mc[t] ??= list[t].up < 0 ? mul(list[t].M, geo.C[list[t].y]) : mul(mid(list[t].up), stepOf(geo, list[list[t].up].y, list[list[t].up].par, list[t].via).Mc)), word = (t) => mul(mid(t), geo.Ci[list[t].y]);
-  // (the sheet's own root is where the model's tree of pants has that hexagon. The model itself goes on to stand on another one as the pattern is moved, reroot: st.root is
-  // the one under the middle of the picture now, and no longer the one that this tile was laid for)
-  const home = mul(fromRoot(geo, st, list[root].y), inv(word(root)));
-  function told(t) {
-    const { y, par } = list[t], key = 2 * y + par;
-    if (!best.has(key)) best.set(key, word((near.get(key) || [t]).reduce((a, b) => (mid(b)[8] < mid(a)[8] - 1e-9 ? b : a))));
-    return best.get(key);
-  }
-  return { at: whole ? word : told, home };
-}
-
-/**
- * Where the pair of pants y stands in the model's home frame, which is that of its root: by the way that the page's own tree takes to it (tree.js, geometry), and so the copy that the page has (geo.M).
- * It is not asked through the picture, by inv(st.view) and geo.M: sliders that have been to their ends and back leave the middle of the picture ten lengths away from the root, and what had gone
- * there and come back was off by a hundredth, a step in each line of the print where two hexagons meet.
- */
-function fromRoot(geo, st, y) {
-  const stands = new Map([[st.root, I3]]);
-  for (const [z, M] of stands) st.pants[z].forEach((e, i) => {
-    if (e.c === undefined || e.twin || !isJoint(st.cuts[e.c])) return;
-    const { y: next } = acrossCut(geo.sides, e.c, z, i);
-    if (!stands.has(next)) stands.set(next, mul(M, geo.glueOf[z + ':' + i]));
-  });
-  return stands.get(y);
-}
-
-/**
- * What the map does with each hexagon of the reference to have the model's: [{ T (its corners, by slots), keep (for each end, if its Length has changed, what carries
- * the way along it), slide (for each end, if its Twist has, what slides along it), last (the last of these), seams, word (all of it in a word: the same as long as
- * nothing of it changes) }], null for a flat one.
- */
-function hexagonsOf({ ref }, { st, geo }) {
-  return st.pants.map((p, y) => {
-    const H = geo.hex[y], H0 = ref.geo.hex[y];
-    if (H.flat) return null;
-    const poly = polygonOf(H), T = new Float64Array(18), keep = [null, null, null], slide = [null, null, null];
-    poly.slots.forEach((s, k) => T.set(poly.T[k], 3 * s));
-    for (const { e: i, len: D } of poly.cuffs) {
-      const c = p[i].c, x = st.cuts[c];
-      if (Math.abs((2 * D) / H0.end[i].len - 1) > 1e-13) keep[i] = { E: Math.exp(D), two: 2 * D };
-      // (beyond the mirror a crown's neck has its image, which no part of the surface slides along)
-      const d = isJoint(x) && !p[i].twin ? x.tw - ref.st.cuts[c].tw : 0;
-      if (Math.abs(d) < 1e-13) continue;
-      const o = geo.sides[c].find((q) => q.y !== y || q.i !== i), here = roomAt(geo, { y, i }), there = roomAt(geo, o), { K, n } = H.end[i], Q = inv(K), even = straightAt(geo, c, 2 * D);
-      slide[i] = { shift: (d * 2 * D * here) / (here + there), width: here, first: 1.5 - even / 2, then: (1 - even) / 2, reach: Math.sinh(here), n, a: [K[0], K[3], K[6]], b: [K[2], K[5], K[8]], p: [Q[0], Q[1], Q[2]], v: [Q[6], Q[7], Q[8]] };
-    }
-    return { T, keep, slide, last: slide.findLastIndex((s) => s !== null), seams: H.w, out: p.map((e, i) => (e.c !== undefined && st.cuts[e.c].open ? H.end[i].n : null)), word: [...T, ...slide.map((s) => (s ? s.shift : 0))].join() };
-  });
-}
-
-/** Where each point of the body lies in its own hexagon, in that hexagon's frame, as the model has it: three numbers a point. (They are kept, and are the body's own.) */
-export function inHexagons(body, model) {
-  const { tiles: { list }, tile, n } = body, hexagons = hexagonsOf(body, asItStands(model)), kept = (body.kept ??= { words: [], Q: new Float64Array(3 * n) }), words = hexagons.map((H) => H && H.word), anew = words.map((w, y) => w !== kept.words[y]);
-  // (a slider changes the hexagons beside its cut: of the others it is known from the step before)
-  if (anew.includes(true)) for (let i = 0; i < n; i++) { const { y, par } = list[tile[i]]; if (anew[y]) pointIn(body, hexagons[y], par ? -1 : 1, i, kept.Q, 3 * i); }
-  kept.words = words;
-  return kept.Q;
-}
-
-/**
- * The places of the body's points in the model's pattern.
- *   uv      two numbers a point: its place in the Poincaré disc about the middle of the sheet
- *   places  if it is given: instead, three numbers a point, the place itself as a vector, about that middle too
- *   home    the motion that carries such a place into the model's home frame (the page's world with the view taken off)
- *   whole   in one lift (standOn)
- */
-export function placesOf(body, model, { uv = null, places = null, whole = false } = {}) {
-  const Q = inHexagons(body, model), { at, home } = standOn(body, model, whole), { tile, n } = body;
-  if (!places) uv ??= new Float32Array(2 * n);
-  let last = -1, M = null;
-  for (let i = 0, k = 0; i < n; i++, k += 3) {
-    if (tile[i] !== last) M = at(last = tile[i]);
-    const x = Q[k], y = Q[k + 1], z = Q[k + 2], X = M[0] * x + M[1] * y + M[2] * z, Y = M[3] * x + M[4] * y + M[5] * z, Z = M[6] * x + M[7] * y + M[8] * z;
-    if (places) { places[k] = X; places[k + 1] = Y; places[k + 2] = Z; } else { const q = 1 / (1 + Z); uv[2 * i] = X * q; uv[2 * i + 1] = Y * q; }
-  }
-  return { uv, places, home };
-}
-/** The seams that a point goes over on its way (pointIn). */
-const _over = new Int8Array(16);
-/** Where the point i lies in its hexagon, as the model has that hexagon (hexagonsOf), into Q from o on. side: 1 on a front hexagon, −1 on a back one, whose cuffs run the other way. */
-function pointIn({ W, S, deep }, { T, keep, slide, last, seams, out }, side, i, Q, o) {
-  let x = 0, y = 0, z = 0, gone = 0;
-  for (let e = 0, t = 0, j = 6 * i; e < 3; e++, t += 6, j += 2) {
-    let a = W[j], b = W[j + 1];
-    const s = keep[e];
-    // (the same share of the new side as of the old; what is put right fades with the side's own weight)
-    if (s !== null && a + b > 0) { const { E } = s, w = Math.exp(s.two * S[3 * i + e]), sum = a + b, d = sum * (sum * ((E * E - w) / ((E - 1) * (E + w))) - a); a += d; b -= d; }
-    x += a * T[t] + b * T[t + 3]; y += a * T[t + 1] + b * T[t + 4]; z += a * T[t + 2] + b * T[t + 5];
-  }
-  const r = 1 / Math.sqrt(Math.max(1e-300, z * z - x * x - y * y));
-  x *= r; y *= r; z *= r;
-  // (one slide after another, each by where the last has left the point: each keeps the lines at one distance from its cut, and so no two points ever meet)
-  for (let e = 0; e <= last; e++) {
-    const s = slide[e];
-    if (s === null) continue;
-    const h = x * s.n[0] + y * s.n[1] - z * s.n[2];
-    if (!(Math.abs(h) < s.reach)) continue;
-    // (it dies away as steeply on this side of the cut as on the other: straightAt)
-    const r1 = Math.abs(h), u = Math.log(r1 + Math.sqrt(r1 * r1 + 1)) / s.width, d = side * s.shift * (1 - u * (s.first - s.then * u * u)), p = s.p[0] * x + s.p[1] * y + s.p[2] * z, v = s.v[0] * x + s.v[1] * y + s.v[2] * z;
-    // (by d along the cut: sh is sinh d, ch is cosh d less 1, both from one power)
-    const w = Math.exp(d / 2), half = (w - 1 / w) / 2, sh = half * (w + 1 / w), ch = 2 * half * half, p1 = ch * p + sh * v, v1 = sh * p + ch * v;
-    x += s.a[0] * p1 + s.b[0] * v1; y += s.a[1] * p1 + s.b[1] * v1; z += s.a[2] * p1 + s.b[2] * v1;
-    // (it may have gone over a seam, where the next cut to slide by is the neighbour's own: so it is told in that hexagon, the mirror image of this one)
-    for (let k = 0; e < last && k < 3 && gone < 16; k++) {
-      const m = seams[k], b = 2 * (x * m[0] + y * m[1] - z * m[2]);
-      if (b > 0) { x -= b * m[0]; y -= b * m[1]; z -= b * m[2]; side = -side; _over[gone++] = k; k = -1; }
-    }
-  }
-  while (gone > 0) { const m = seams[_over[--gone]], b = 2 * (x * m[0] + y * m[1] - z * m[2]); x -= b * m[0]; y -= b * m[1]; z -= b * m[2]; }
-  if (deep !== null && deep[2 * i] > 0) { const m = out[deep[2 * i + 1]], ch = Math.cosh(deep[2 * i]), sh = Math.sinh(deep[2 * i]); x = ch * x - sh * m[0]; y = ch * y - sh * m[1]; z = ch * z - sh * m[2]; }
-  Q[o] = x; Q[o + 1] = y; Q[o + 2] = z;
 }

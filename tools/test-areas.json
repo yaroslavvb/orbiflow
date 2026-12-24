@@ -49,6 +49,7 @@
     "src/body-map.js": "sphere3d",
     "src/body-mesh.js": "sphere3d",
     "src/body-open.js": "unfold",
+    "src/body-places.js": "sphere3d",
     "src/body-print.js": "sphere3d",
     "src/body-spread.js": "sphere3d",
     "src/body-tiles.js": "sphere3d",
