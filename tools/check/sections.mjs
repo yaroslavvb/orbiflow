@@ -326,5 +326,6 @@ export const FILES = [
   'pane/the-ball-on-lees-triangle-and-mercators-strip.mjs',
   'ui/three-yeses-the-front-the-scissors-and-plain.mjs',
   'ui/no-address-is-written-while-a-picture-moves.mjs',
+  'fluid/from-the-first-picture-of-the-jets-on-no-frame-waits-for-their-programs.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);
