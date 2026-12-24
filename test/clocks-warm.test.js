@@ -347,16 +347,16 @@ for (const [sig, chart, wantMode, wantMoreTaps] of [
   ['*532', 'projdisc', 3, true],
   ['532', 'lambert', 4, false],
 ]) {
-  test(`${sig} ${chart} Clocks clips 2D disc, draws rim/antipodal arrows, and runs sphereShutter with uMode=${wantMode}`, async t => {
+  test(`${sig} ${chart} Clocks clips 2D disc, leaves the line round it to the pane, and runs sphereShutter with uMode=${wantMode}`, async t => {
     const { sphere, ctx, view, sync, run, sg } = await setup(t, sig, chart);
     sync();
     assert.ok(ctx.ops.some((op) => op[0] === 'clip'), `${chart} 2D draw clips to disc`);
-    const arcs = ctx.ops.filter((op) => op[0] === 'arc' && Math.abs(op[3] - sg.Rpx) < 1e-6);
-    assert.ok(arcs.length >= 2, `${chart} clips and strokes circular disc rim`);
-    const topArrow = ctx.ops.some((op) => op[0] === 'lineTo' && Math.abs(op[1] - (sg.cx + 3.0)) < 1e-6 && Math.abs(op[2] - (sg.cy - sg.Rpx)) < 1e-6);
-    const botArrow = ctx.ops.some((op) => op[0] === 'lineTo' && Math.abs(op[1] - (sg.cx - 3.0)) < 1e-6 && Math.abs(op[2] - (sg.cy + sg.Rpx)) < 1e-6);
-    assert.equal(topArrow, chart === 'projdisc', `${chart} top antipodal chevron`);
-    assert.equal(botArrow, chart === 'projdisc', `${chart} bottom antipodal chevron`);
+    // (until Thu 24 Dec 2026 the line was stroked here too, over their canvas at rest alone: on Lambert's disc it went out as a hand
+    // went down, on the projective disc it lay twice at rest. The pane has it, at rest and as the picture moves: plan-pane.js, planSphereRim)
+    const paths = ctx.ops.filter((op) => ['arc', 'clip', 'fill', 'stroke'].includes(op[0])), round = (op) => op && op[0] === 'arc' && Math.abs(op[3] - sg.Rpx) < 1e-6;
+    assert.ok(paths.some(round), `${chart}: the clip's circle`);
+    assert.ok(!paths.some((op, i) => op[0] === 'stroke' && round(paths[i - 1])), `${chart}: no line round it`);
+    assert.equal(view.lambertRim, true, 'the pane is told to lay it on Lambert\'s disc');
 
     run(); run();
     sync({ rest: false, motion: { kind: 'S', open: 1 / 60, omega: { wx: 1, wy: 0, wz: 0, radPerSec: 2.5 } } });

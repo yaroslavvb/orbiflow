@@ -515,6 +515,8 @@ export function createClocksView(deps) {
   }
   return {
     setOn, paintMesh, isOn: () => on,
+    /** On Lambert's disc there is a line round the scrolls, as round the other prints. The pane lays it, at rest and as the picture moves (plan-pane.js, planSphereRim). */
+    lambertRim: true,
     foldsMirrors,
     /** What one press can ask of this view on the surface that is up, made before it (page-copies.js). `laid`: its print is up, and the press can be a change of chart. */
     prepareAhead(laid) {

@@ -188,6 +188,13 @@ export function* planShutter(v) {
 planShutter.asks = done(['shutterOpens']);
 
 /**
+ * Is the line round the sphere's picture #c2's to lay, whether it stands or moves? The projective disc's always, with its two
+ * arrows. The globe's over a print that has a canvas of its own (chain-gl's picture and the 2D one have theirs). Lambert's round
+ * every print but the fluids and Draw, which have none there: `underRim`, the print under the pane has one.
+ */
+export const planSphereRim = (chart, isFluid, underRim) => chart === 'projdisc' || (chart === 'globe' ? isFluid : chart === 'lambert' && (!isFluid || !!underRim));
+
+/**
  * What #c2 keeps over the picture a GL row drew: 'rim', its rim alone (kept from the frame before where its key is the
  * same), or 'full', the marks, names and the rest laid over the picture.
  * The sphere (d): skipMarksDraw (the marks are off, or in chain-gl's shutter with the picture), hasNamesS (a name is

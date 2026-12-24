@@ -902,7 +902,7 @@ function drawStereo(ctx, p) {
     chart: chartId === PROJDISC_ID ? 'projdisc' : (chartId === LAMBERT_ID ? 'lambert' : 'stereo'), G, W, H, cx, cy, Rpx, viewS, o, nS, selCS, dark, ink, byFS,
   });
   ctx.restore();
-  if (isDisc && (!isFluid || chartId === PROJDISC_ID)) drawSphereDiscRim(ctx, cx, cy, Rpx, dark, chartId === PROJDISC_ID);
+  if (isDisc && (!isFluid || chartId === PROJDISC_ID || o.underRim)) drawSphereDiscRim(ctx, cx, cy, Rpx, dark, chartId === PROJDISC_ID);
 }
 
 // ===============================================================================================================

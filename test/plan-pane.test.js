@@ -126,6 +126,14 @@ test('what #c2 keeps over the sphere chain-gl drew: planOverlay against the old 
   assert.throws(() => plan.planOverlay('nowhere', {}), /no overlay is planned for the world nowhere/);
 });
 
+test('the line round the sphere\'s picture is on #c2 for the same prints whether the ball stands or turns: planSphereRim, over the charts and the kinds of print', () => {
+  // [a print chain-gl draws, a fluid (the Jets) or Draw, a print with an edge of its own under the pane (the Clocks, the Scrolls)]
+  const want = { globe: [false, true, true], projdisc: [true, true, true], lambert: [true, false, true], stereo: [false, false, false], peirce: [false, false, false], mercator: [false, false, false], lee: [false, false, false] };
+  for (const [chart, row] of Object.entries(want)) {
+    assert.deepEqual([[false, false], [true, undefined], [true, true]].map(([fluid, underRim]) => plan.planSphereRim(chart, fluid, underRim)), row, chart);
+  }
+});
+
 test('planPane reads the facts it is said to read, and no others; it writes none', () => {
   const read = new Set();
   const watch = (v) => new Proxy(v, {
