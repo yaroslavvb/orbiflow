@@ -25,7 +25,7 @@ import { begunLate } from './rhythm.js';
 import { nowMs } from './browser.js';
 import { GLSL_HEAD, QUAD_VS, cleanupStagedPrograms, createGlBuffer, deletePrograms, finalizeReadyBatch, fitTarget, safeDel, stageProgramSpecs } from './gl-utils.js';
 
-const RUN_MS = 100;        // pictures no farther apart than this are a run, and with no other for so long the last one is fetched by itself
+const RUN_MS = 100;        // pictures no farther apart than this are a run, and with no other for so long the last one is fetched by itself (no sooner: the page draws the print once more in the frame that this wakes, and were that still the run, it would wake itself for ever)
 
 const held = new WeakMap();
 /** The bytes that stand for what `canvas` shows, from its upper left corner; null: read the canvas itself. */
@@ -57,7 +57,7 @@ void main() {
  *                  lay    null where worn is the layer itself; else how the layer lies on it (placeOf), and `ground`, [r, g, b] of 0..1, under it
  *                  by     what else the picture goes by: where one of these is not what it was a picture ago, the figure is not to wait
  *   rest()       a frame without a picture: the one on its way is put on
- *   drop()       it is not wanted any more, and what was made for its size goes
+ *   drop(keep)   it is not wanted any more, and what was made for its size goes (keep: it stays, for the next is of that size)
  * What it holds: a texture and a buffer on the card and an array of the tile's size, and one more texture where the layer has to be
  * laid. 20 MB for the 856 by 1927 of his torus, 22 for 1160 by 1160.
  */
@@ -67,11 +67,12 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
   let staged = null, program = null, vao = null, off = !webkit;
   let coming = null, stood = null, last = 0, timer = 0;                         // the picture on its way; what the one before stood by, and when it came
 
-  function drop() {
+  function drop(keep = false) {
     clearTimeout(timer);
     coming = stood = null;
     if (!gl) return;
     held.delete(gl.canvas);
+    if (keep) return;
     for (const t of [turned, tile]) if (t) { safeDel(gl, 'deleteTexture', t.tex); safeDel(gl, 'deleteFramebuffer', t.fbo); }
     safeDel(gl, 'deleteBuffer', buffer);
     turned = tile = buffer = px = null;

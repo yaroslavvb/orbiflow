@@ -34,7 +34,8 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
     onPrintPause: (on, time) => {
       parts.copies.clocksView.pause(on, time);
       parts.copies.drawView.pause(on, time);
-      if (!on) {
+      if (on) parts.loop.torusPrint.rest();
+      else {
         if (parts.fluid && (fluidy() || parts.fluid.isOverlayActive?.())) parts.fluid.setNeedsRender(true);
         request('print-resume');
       }

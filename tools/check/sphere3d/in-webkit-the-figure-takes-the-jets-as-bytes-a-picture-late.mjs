@@ -14,7 +14,7 @@ import { stepped } from '../helpers/stepped.mjs';
 // torus stands at the size of his iPad, and the others at a phone's, where they are drawn in less time.
 //   1. While it runs no canvas is taken, and every picture is fetched once, whatever wears it.
 //   2. What the figure wears is the picture before, as the canvas itself gives it: on a texel by at most two steps of 255.
-//   3. Where the print stops, and where the theme changes, the figure ends in the last picture.
+//   3. Where the print stops the figure has the last picture at once, and it ends in it, there and where the theme changes.
 //   4. In Chrome nothing is fetched, and every picture is taken by the canvas at once.
 const VIEWS = [
   ['o, the torus', 'k=o&print=jets', 'ipad-chrome'],
@@ -93,7 +93,7 @@ function worn() {
     if (canvas) W.canvas++; else W.bytes++;
     if (!W.read) return;
     W.last = canvas ? read(this, from.width, from.height) : read(this, a[4], a[5]);
-    if (bytes && due) W.pairs.push({ before: apart(W.last, due), now: apart(W.last, asked).most });      // (none for the first: it was asked for before the reading began)
+    if (bytes && due) W.pairs.push({ before: apart(W.last, due), now: apart(W.last, asked) });      // (none for the first: it was asked for before the reading began)
   };
   /** The texture that was given last, beside the last picture of the engine's canvas. */
   W.end = () => apart(W.last, layer && byCanvas());
@@ -114,10 +114,11 @@ async function run(hash, device, webkit) {
       W.read = true;
       await S.frames(4);
       const pairs = W.pairs.slice();
-      O.setPrintPaused(true); await S.frames(10);
-      const stopped = W.end();
-      O.setTheme(O.theme() === 'dark' ? 'light' : 'dark'); await S.frames(10);
-      return { ...n, pairs, ends: [stopped, W.end()] };
+      O.setPrintPaused(true);
+      const ends = [W.pairs.at(-1).now];
+      await S.frames(10); ends.push(W.end());
+      O.setTheme(O.theme() === 'dark' ? 'light' : 'dark'); await S.frames(10); ends.push(W.end());
+      return { ...n, pairs, ends };
     }, { webkit, RUN });
   } finally { await ctx.close(); }
 }
@@ -131,12 +132,12 @@ section('his ask of Wed 23 Dec 2026, 12:40 ("problems with rendering speed, drop
     if (!(W.canvas === 0 && W.fetched === RUN && W.bytes === C.canvas)) runs.push(`${name}: ${W.canvas} by the canvas, ${W.fetched} fetched, ${W.bytes} worn, in ${RUN} frames`);
     if (!(C.bytes === 0 && C.fetched === 0 && C.canvas >= RUN)) chrome.push(`${name}: ${C.canvas} by the canvas, ${C.fetched} fetched, ${C.bytes} worn`);
     // (and it is the picture before, not this one: the Jets have gone on)
-    if (!(W.pairs.length >= 3 && W.pairs.every((d) => right(d.before)) && W.pairs.some((d) => d.now > 8))) same.push(`${name}: ${W.pairs.length} read; ${W.pairs.map((d) => `${tell(d.before)}, from the one of its own frame ${d.now}`).join('; ')}`);
-    if (!W.ends.every(right)) ends.push(`${name}: stopped, ${tell(W.ends[0])}; in the other theme, ${tell(W.ends[1])}`);
+    if (!(W.pairs.length >= 3 && W.pairs.every((d) => right(d.before)) && W.pairs.some((d) => d.now.most > 8))) same.push(`${name}: ${W.pairs.length} read; ${W.pairs.map((d) => `${tell(d.before)}, from the one of its own frame ${d.now.most}`).join('; ')}`);
+    if (!W.ends.every(right)) ends.push(`${name}: stopped, ${tell(W.ends[0])}; then ${tell(W.ends[1])}; in the other theme, ${tell(W.ends[2])}`);
   }
   ok(!runs.length, 'in WebKit a print that runs is never taken by its canvas, and each picture is fetched once, for the figure and for Unfold\'s sheet together', runs.length ? runs.join(' | ') : `(${said.join('; ')}, in ${RUN} frames)`);
   ok(!same.length, 'the figure wears the picture before, as the canvas itself gives it', same.join(' | '));
-  ok(!ends.length, 'where the print stops, and where the theme changes, it ends in the last picture', ends.join(' | '));
+  ok(!ends.length, 'where the print stops it has the last picture at once, and it ends in it, there and where the theme changes', ends.join(' | '));
   ok(!chrome.length, 'in Chrome every picture is taken by its canvas, at once, and nothing is fetched', chrome.join(' | '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);

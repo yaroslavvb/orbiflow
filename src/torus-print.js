@@ -17,7 +17,7 @@ import { coatPixels } from './plan-surface.js';
 import { density, nowMs, screenDensity, setCoatDensity } from './browser.js';
 import { begunLate } from './rhythm.js';
 import { createCanvasBytes } from './canvas-bytes.js';
-import { engineDraws, takesTc } from './print-kinds.js';
+import { engineDraws, isFlow, takesTc } from './print-kinds.js';
 import { tcApplies } from './tc-kernel.js';
 import { tcSigOf } from './fluid-domain.js';
 import { skinPrint } from './skin-print.js';
@@ -240,7 +240,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (seenFrom && !own) { seenFrom = null; page.pane.scStale = true; }
     near = laid = null;
     const bare = dress() || !cell || !painted;
-    late.drop();
+    // (a slider that is drawn slowly makes a new drawing in every second or third frame: what the card has for its picture stays)
+    late.drop(!bare && isFlow(printKind));
     if (bare) { stage.setTorusTile?.(null); tile = ctx = null; }
     if (cell && painted) {
       if (cell.disc && !cell.own && !cell.ball) {
@@ -337,10 +338,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       drawnAt++;
       onPaint();
     };
-    // (one canvas in WebGL and nothing over it: the card can lay it on the tile itself)
-    const [one, more] = pieces.filter(([l]) => !(l.id === 'c2' && fluidAlone())), [layer, ...where] = one && !more && drawnInGl(one[0]) ? one : [];
+    // (a print that runs, in one canvas in WebGL with nothing over it: the card can lay it on the tile itself. The other prints are drawn anew where a hand has asked for another picture, and it is not to wait)
+    const [one, more] = pieces.filter(([l]) => !(l.id === 'c2' && fluidAlone())), [layer, ...where] = one && !more && isFlow(page.print.kind) && drawnInGl(one[0]) ? one : [];
     const how = layer && { size, to, mid: [box.width/2, box.height/2], where, ground: dark ? [20/255, 20/255, 24/255] : [1, 1, 1] };
-    if (!late.take(tile, layer, how, [dark, page.view.m.st.view, near], wear)) {
+    if (!late.take(tile, layer, how, [dark, page.view.m.st.view, near, drawnAs], wear)) {
       ctx.resetTransform();
       ctx.fillStyle = dark ? '#141418' : '#ffffff';
       ctx.fillRect(0, 0, size, size);
@@ -358,6 +359,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   return {
     reset, paint, unfold, chart, through,
+    /** The print has been stopped: the figure takes its last picture now, and not a tenth of a second after (canvas-bytes.js). */
+    rest: () => late.rest(),
     get fluidCell() { return fluidCell(); },
     get tiled() { return journey?.tile === 1; },
     /** What the page's own figure wears, for Unfold's sheet to wear it too: null where another drawing is in front, or none is painted. `key` changes with anything of it. */

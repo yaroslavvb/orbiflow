@@ -172,6 +172,8 @@ test('the last picture of a run comes by itself when no frame follows it', () =>
     due.f();
     assert.equal(s.say().at(-1), '3 at 3 by bytes');
     assert.deepEqual(s.wears.at(-1)[3], rowsOf(5, 4, picture(3)));
+    // (the page draws the print once more in the frame that this wakes: that one is taken at once, or a print that is paused would wake the page for ever)
+    assert.equal(s.next(due.ms), false);
   } finally { globalThis.setTimeout = own; }
 });
 
@@ -292,14 +294,14 @@ test('no other browser is asked for anything', () => {
 });
 
 /** The painter of the figure (torus-print.js) with a stage, a disc and canvases that write down what they are told; `above`: is something drawn over the fluid? */
-function painter(sig, { above = false } = {}) {
+function painter(sig, { above = false, kind = 'jets', by = 'fluid-gl' } = {}) {
   const drawn = [], worn = [], told = { paints: 0 }, box = { left: 10, top: 20, width: 60, height: 60 }, size = () => box;
   const layer = (canvas, id, name) => Object.assign(canvas, { id, hidden: false, style: { display: 'block', visibility: 'visible' }, classList: { contains: (c) => c === name }, getBoundingClientRect: size });
-  const c = card(60, 60, { lays: false }), fluid = layer(c.canvas, '', 'fluid-gl'), marks = layer({ width: 60, height: 60 }, 'c2', '');
+  const c = card(60, 60, { lays: false }), fluid = layer(c.canvas, '', by), marks = layer({ width: 60, height: 60 }, 'c2', '');
   const ctx = new Proxy({}, { get: (t, k) => (...a) => { drawn.push([k, ...a.map((x) => (x === fluid ? 'the fluid' : x === marks ? 'the marks' : x))]); }, set: (t, k, v) => { drawn.push([k, v]); return true; } });
   globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
   globalThis.getComputedStyle = (e) => e.style;
-  const page = { view: { m: decode(`k=${sig}`), chartKind: 'disc' }, print: { kind: 'jets', cut: 'own', torusMode: 'paint' }, layout: { decomposing: false, mainTab: 'surface' } };
+  const page = { view: { m: decode(`k=${sig}`), chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: false, mainTab: 'surface' } };
   const disc = { cellScale: 1, scaleE: 20, setChart() {}, setZoom() {}, invalidateSize() {} };
   const stage = { setTorusUnfold() {}, setSkin() {}, setTorusTile: (t, w, h) => { if (t) worn.push([bytesOf(t) ? 'bytes' : 'canvas', t === fluid ? 'the fluid' : 'the tile', w, h]); }, card: () => 'desktop_high' };
   const stage2 = { querySelectorAll: () => [fluid, marks], querySelector: () => fluid, getBoundingClientRect: size };
@@ -307,7 +309,7 @@ function painter(sig, { above = false } = {}) {
   print.reset('paint', 1);
   let k = 0;
   const next = () => { c.show(picture(++k)); drawn.length = worn.length = told.paints = 0; print.paint(true); c.over(); return { drawn: drawn.slice(), worn: worn.slice(), paints: told.paints }; };
-  const rest = () => { drawn.length = worn.length = told.paints = 0; print.paint(false); return { drawn: drawn.slice(), worn: worn.slice(), paints: told.paints }; };
+  const rest = (by = () => print.paint(false)) => { drawn.length = worn.length = told.paints = 0; by(); return { drawn: drawn.slice(), worn: worn.slice(), paints: told.paints }; };
   return { print, next, rest, c };
 }
 
@@ -333,11 +335,30 @@ test('the figure\'s painter: an engine\'s canvas that has the picture to itself 
       const [[, what, ...pitch]] = once.worn, one = ['bytes', what, ...pitch];
       assert.deepEqual([...runs, end].map((r) => r.worn), [[], [one], [one], [one]], sig);
       assert.deepEqual([...runs, end].map((r) => r.paints), [0, 1, 1, 1].map((n) => n * once.paints), sig);
-      // (another drawing on the stage: what was on its way is not its picture)
+      // (the print is stopped, and no frame is sure to come: the last one is worn there and then)
       s.next(); s.next();
+      assert.deepEqual([s.rest(s.print.rest).worn, s.rest().worn], [[one], []], sig);
+      // (another drawing on the stage, as a slider asks for one after another: what was on its way is not its picture, and the card makes nothing anew for it; with no picture to come all of it goes)
+      s.next(); s.next();
+      s.c.calls.length = 0;
       s.print.reset('paint', 1);
       assert.deepEqual(s.rest().worn, [], sig);
-      assert.deepEqual(s.next().worn.map(([how]) => how), ['canvas'], sig);
+      assert.deepEqual([s.next(), s.next(), s.next()].map((r) => r.worn.map(([how]) => how)), [['canvas'], [], ['bytes']], sig);
+      const made = () => s.c.calls.filter((x) => /^(create|delete)/.test(x));
+      assert.deepEqual(made(), [], sig);
+      s.print.reset('', 1);
+      assert.deepEqual(made(), Array(sig === 'o' ? 1 : 2).fill(['deleteTexture', 'deleteFramebuffer']).flat(), sig);
+      s.print.reset('paint', 1);
+      if (sig !== '3333') continue;
+      // (the stage laid anew, as Unfold's sheet comes to lie among its copies: the picture that stands on it as it is laid now is worn at once)
+      s.next(); s.next();
+      s.print.unfold({ t: 0, tile: 0.2 });
+      assert.deepEqual([s.next(), s.next(), s.next()].map((r) => r.worn.map(([how]) => how)), [['canvas'], [], ['bytes']], sig);
+    }
+    // (the Ripples run too, by an engine of theirs; the strands are drawn anew only where a hand has asked for another picture, and it is not to wait)
+    for (const [kind, by, how] of [['waves', 'waves-gl', ['canvas', undefined, 'bytes']], ['pebbles', 'chain-gl', ['canvas', 'canvas', 'canvas']]]) {
+      const s = painter('3333', { kind, by });
+      assert.deepEqual([s.next(), s.next(), s.next()].map((r) => r.worn[0]?.[0]), how, kind);
     }
   } finally {
     if (vendor) Object.defineProperty(globalThis.navigator, 'vendor', vendor); else delete globalThis.navigator.vendor;
