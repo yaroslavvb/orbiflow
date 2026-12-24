@@ -868,15 +868,21 @@ export function createTcOverlay(deps) {
    * Until 23 Dec 2026 a row's entry did both inside a picture's own callback, 3 to 9 ms of it for ∗642 on an M4.
    */
   function first() {
-    if (!shown) return false;
+    if (!shown || shown.drawn) return false;
     if (!shown.copies) { const v = viewNow(); if (v.mp && walkOf(v.grp).walls.length) { copiesFor(v); return true; } }
     draw(nowMs());
     shown.drawn = true;
     deps.onChange?.();
     return false;
   }
-  // (in the frames that are pictures by the page's pacer, as the pattern under it)
-  const tick = (now) => { raf = 0; if (!shown) return; if (shown.drawn && pictureDue(now)) draw(now); raf = requestAnimationFrame(tick); };
+  // (in the frames that are pictures by the page's pacer, as the pattern under it. A generator that the slack has not drawn
+  //  within 50 ms takes its steps in the pictures: a print that takes all of its time on a screen of 120 Hz leaves none, loop.js)
+  const tick = (now) => {
+    raf = 0;
+    if (!shown) return;
+    if (pictureDue(now)) { if (shown.drawn) draw(now); else if (now - t0 > 50) first(); }
+    raf = requestAnimationFrame(tick);
+  };
   function show(M, look = {}) {
     if (!M) { hide(); return; }
     if (shown && shown.M.length === M.length && shown.M.every((x, i) => x === M[i]) && shown.fillHome === look.fillHome && shown.fillImage === look.fillImage) return;
