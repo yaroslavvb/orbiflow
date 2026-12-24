@@ -93,6 +93,7 @@ export function createPageBody({ page, parts }) {
     const decomposing = page.layout.decomposing, sel = page.choice.sel;
     // (where the page has just looked for that cut and found none, it is not looked for once more: on a surface drawn out by far each time takes seconds)
     if (figure.loopAbout(m, decomposing && sel.length === 2 && page.choice.pv?.ok !== false ? sel : [])) foresee(figure, m, sel);
+    figure.choose(page.choice.active);
     const wide = decomposing && figure.cuts.length ? ROOM : 1;
     if (poses?.figure !== figure || poses.wide !== wide || poses.of !== p) poses = { figure, wide, of: p, pose: { ...p, radius: p.radius * wide, named: named(figure) } };
     return poses.pose;
@@ -102,7 +103,7 @@ export function createPageBody({ page, parts }) {
     const { r, u, e } = standing(figure.stance), out = (p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]), back = (v) => [r, u, e].map((a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]);
     let hides = null, step = -1;
     /** An end as the page's cuts name it. */
-    const endOf = (q) => (q.f !== undefined ? { key: q.key, f: q.f } : q.s !== undefined ? { key: q.key, c: q.c, s: q.s } : { key: q.key, c: q.c });
+    const endOf = (q) => (q.f !== undefined ? { key: q.key, f: q.f } : q.k !== undefined ? { key: q.key, k: q.k, kind: 'corner' } : q.s !== undefined ? { key: q.key, c: q.c, s: q.s } : { key: 'c' + q.c, c: q.c });
     return {
       pieces: [], tubes: [],
       /** The names of its ends and the numbers of its cuts, as the eye sees them: gl3-names.js, place. */

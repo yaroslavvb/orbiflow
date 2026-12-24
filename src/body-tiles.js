@@ -16,6 +16,8 @@ const SAME_TILE = 1e-3;
 /** And so many hexagons are looked at for a place where the way from neighbour to neighbour does not lead to it. */
 const WALK = 2000;
 
+/** Does a tile lie as the pattern does (1), or as its mirror image (−1): is its front hexagon seen as such? */
+export const handOf = ({ M, par }) => ((det(M) < 0) === (par === 1) ? 1 : -1);
 /**
  * The hexagons of a pattern that a walk has met, each known by the word of steps that leads to it from the first (tree.js, stepOf): such a word stands for
  * one tile whatever the Lengths and the Twists are. The first is the hexagon of the pants y0, front (par 0) or back (1), and stands at M0, near the middle.

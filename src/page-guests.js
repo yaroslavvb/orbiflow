@@ -18,7 +18,7 @@ import { createZipView } from './zipview.js';
 import { createUnfoldView } from './unfoldview.js';
 import { gatherOf } from './unfold-gather.js';
 import { figureOf, printedShape } from './printed-shapes.js';
-import { isPainted, opensKeyOf, unfoldKeyOf, wornShape } from './skin-sheet.js';
+import { isPainted, opensKeyOf, sheetKeyOf, unfoldKeyOf, wornShape } from './skin-sheet.js';
 import { longerBy, makeSome, openOf, opensOnStage } from './open-unfold.js';
 import { poleOf } from './disc-pole.js';
 import { createGuestKinds } from './page-guest-kinds.js';
@@ -80,8 +80,11 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     parts.meters.getSkipLog()?.recordEvent('zip', { to: 'open' });
     return zipView.isOpen();
   }
-  /** (a stage that opens no figure has the sheets of paper alone) */
-  const unfoldKey = () => (stage.setTorusUnfold ? opensKeyOf : unfoldKeyOf)(page.view.m);
+  /**
+   * (a stage that opens no figure has the sheets of paper alone. A surface that is cut opens from the shape it is cut on, though the page's own figure
+   * may wear no print once it is cut another way: oo∗642 about two of its ends)
+   */
+  const unfoldKey = () => { const m = page.view.m; return !stage.setTorusUnfold ? unfoldKeyOf(m) : figureOf(m) ? unfoldKeyOf(m) ?? sheetKeyOf(m) : opensKeyOf(m); };
   /**
    * Why this surface has no unfolding, in a few words ('' where it has one). One predicate: the key's look, its press,
    * the page's state and the checks read it.

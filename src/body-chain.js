@@ -8,6 +8,8 @@
 //
 // A model says how its pairs of pants hang together, and not which hole of the body is which: any handle may stand for any other,
 // with its two ends one way round or the other. Of all the ways, the one is taken whose Lengths and Twists are nearest the model's.
+// What lies between a crown's neck and its mirror with corners the page never cuts: it goes with the neck as it is (body-crown.js), and a
+// surface that has nothing else (∗642, ∗2223, 2∗32) is cut as it opens.
 // Pure: no DOM, no WebGL.
 //
 //   likeCut(home, model) -> { st, geo, from, ends, cost } | null
@@ -17,27 +19,30 @@
 //        from   carries a place of the home model's home frame into this one's
 //        ends   which end of the home each end of the model is, by their keys (tree.js, keyOf)
 
-import { apply, dist, I3, inv, mul, mulAll, tx } from './hyp.js';
+import { apply, det, dist, I3, inv, mul, mulAll, tx } from './hyp.js';
 import { cut, findArc } from './carve.js';
 import { createRest, whole } from './in-steps.js';
-import { cloneState, geometry, incidence, keyOf, wrapTw } from './tree.js';
+import { cloneState, geometry, incidence, inCollar, keyOf, wrapTw } from './tree.js';
+import { collarOf, withCollars } from './body-crown.js';
 
 /** Is this cut an end of the surface (one of a handle's, a mirror, a cross-cap, a funnel), and no curve between two pairs of pants the page can make? */
 const isEnd = (c) => c.o !== undefined || c.mir !== undefined || c.cross !== undefined || c.crown !== undefined || c.arc !== undefined || !!c.open;
-/** Has the cut a Twist: is there a pair of pants on either side of it? */
-const hasTwist = (c) => c.tw !== undefined && (!isEnd(c) || c.o !== undefined);
-/** What an end of a pair of pants is, for telling which ends may stand for each other; null where this file has no words for it (the corners of a mirror). */
+/** Has the cut a Twist: is there a pair of pants on either side of it, and is it no arc from mirror to mirror? */
+const hasTwist = (c) => c.tw !== undefined && (!isEnd(c) || c.o !== undefined || c.crown !== undefined);
+/** An end by its key; and the mirror image of a cone point, where one stands alone in a mirror with corners, by another than the point itself. */
+const nameOf = (e) => keyOf(e) + (e.twin && e.f !== undefined ? '~' : '');
+/** What an end of a pair of pants is, for telling which ends may stand for each other. Where mirrors with corners are all there is, each stands for itself. */
 function sortOf(st, e) {
-  if (e.k !== undefined || e.twin) return null;
+  if (st.mirrorDouble) return nameOf(e);
   if (e.f !== undefined) return 'cone ' + st.orders[e.f];
   const c = st.cuts[e.c];
   if (c.o !== undefined) return 'handle';
-  return c.open ? 'funnel' : c.mir !== undefined ? 'mirror' : c.cross !== undefined ? 'cross' : c.crown !== undefined || c.arc !== undefined ? null : 'cut';
+  return c.open ? 'funnel' : c.mir !== undefined ? 'mirror' : c.cross !== undefined ? 'cross' : c.crown !== undefined ? 'crown ' + collarOf(st, e.c).word : 'cut';
 }
 
-/** Which of its ends each step cuts about: the pants of a model taken off one at a time, each at the one cut it has left. */
+/** Which of its ends each step cuts about: the pants of a model taken off one at a time, each at the one cut it has left. (Nothing beyond the neck of a crown is cut.) */
 function peel(st) {
-  const known = new Set(), left = new Set(st.pants.keys()), steps = [];
+  const known = new Set(), left = new Set([...st.pants.keys()].filter((y) => !st.mirrorDouble && !inCollar(st.pants[y]))), steps = [];
   const isKnown = (e) => (e.c === undefined || isEnd(st.cuts[e.c]) ? true : known.has(e.c));
   while (left.size > 1) {
     let best = null;
@@ -66,20 +71,20 @@ const TRIES = 60, WALK = 2000;
 /** What is worked out for a home but once: its ends, the ways it is like itself, and the states made by cutting it, by the curves cut. */
 const known = new WeakMap();
 
-/** The ends of the surface that a state's pants have, each { e, key, sort }; null where this file has no words for one. */
+/** The ends of the surface that a state's pants have, each { e, key, sort }: a crown is one of them, by its neck. Of a surface that is all mirrors with corners, every end there is, once. */
 function endsOf(st) {
   const out = [];
   for (const p of st.pants) for (const e of p) {
+    if (st.mirrorDouble ? out.some((x) => x.key === nameOf(e)) : inCollar(p)) continue;
     const sort = sortOf(st, e);
-    if (!sort) return null;
-    if (sort !== 'cut') out.push({ e, key: keyOf(e), sort });
+    if (sort !== 'cut') out.push({ e, key: nameOf(e), sort });
   }
   return out;
 }
 
 /** Every way the end e of the state st can go on one of `homeEnds` that `as` has left: [as with it, …], itself first. A handle's two ends go together. */
 function waysOf(st, homeEnds, as, e) {
-  const key = keyOf(e);
+  const key = nameOf(e);
   if (as.has(key)) return [as];
   const taken = new Set(as.values()), sort = sortOf(st, e), out = [];
   for (const x of homeEnds) {
@@ -98,12 +103,13 @@ function waysOf(st, homeEnds, as, e) {
  */
 function likenesses(h0, homeEnds) {
   const geo = geometry(h0), steps = peel(h0), out = [], r = h0.root, H = geo.hex[r], even = Object.values(h0.cuts).every((c) => !c.tw || Math.abs(Math.abs(c.tw) - 0.5) < 1e-12);
-  const mirror = even ? mulAll(geo.M[r], H.refl[0], inv(geo.M[r])) : null, plain = { ends: new Map(homeEnds.map((x) => [x.key, x.key])), move: I3 };
-  if (!steps || homeEnds.length > 8 || !even) return { all: [plain], mirror };
+  const mirror = even && !h0.mirrorDouble ? mulAll(geo.M[r], H.refl[0], inv(geo.M[r])) : null, plain = { ends: new Map(homeEnds.map((x) => [x.key, x.key])), move: I3 };
+  if (!steps || homeEnds.length > 8 || !even || h0.mirrorDouble) return { all: [plain], mirror };
   let ways = [new Map()];
   for (const x of homeEnds) ways = ways.flatMap((as) => waysOf(h0, homeEnds, as, x.e));
   const keys = h0.pants.map((p) => p.map(keyOf));
-  for (const as of ways) {
+  for (const own of ways) {
+    const as = withCollars(h0, h0, own);
     // the cuts between the pants, one after another as the pants are taken off; and is the turn of every pair of pants kept, or every one turned about?
     const to = new Map(as);
     let turn = 0, all = true;
@@ -121,7 +127,7 @@ function likenesses(h0, homeEnds) {
     }
     if (!all || !Object.keys(h0.cuts).every((c) => { const x = to.get('c' + c) || to.get('c' + c + '-') || to.get('c' + c + '+') || ''; const d = h0.cuts[x.replace(/[^0-9]/g, '')]; return d && Math.abs(d.len - h0.cuts[c].len) < 1e-9; })) continue;
     const ids = new Map([...to].filter(([k]) => !as.has(k)).map(([k, x]) => [Number(k.slice(1)), { id: Number(x.slice(1)) }])), told = tellIn(h0, h0, as, ids);
-    if (told) out.push({ ends: as, move: mul(told.root, inv(geo.M[r])) });
+    if (told) out.push({ ends: own, move: mul(told.root, inv(geo.M[r])) });
   }
   return { all: out.length ? out : [plain], mirror };
 }
@@ -178,7 +184,7 @@ export function* liking(home, model, pause) {
   const done = () => best && best.cost < 1e-9;
   /** Of the ways to go on, one for each that no likeness of home (of those that leave the ends chosen before where they are) carries onto another. */
   function apart(ways, before, e) {
-    const key = keyOf(e), still = likes.filter((g) => [...before.values()].every((x) => g.ends.get(x) === x)), out = [], seen = new Set();
+    const key = nameOf(e), still = likes.filter((g) => [...before.values()].every((x) => g.ends.get(x) === x)), out = [], seen = new Set();
     for (const as of ways) {
       if (seen.has(as.get(key))) continue;
       out.push(as);
@@ -186,7 +192,7 @@ export function* liking(home, model, pause) {
     }
     return out;
   }
-  const choose = (as, e) => (as.has(keyOf(e)) ? [as] : apart(waysOf(st, homeEnds, as, e), as, e));
+  const choose = (as, e) => (as.has(nameOf(e)) ? [as] : apart(waysOf(st, homeEnds, as, e), as, e));
   /** Go on from `at` (home cut so far) with the model's step k, the ends told apart as `as`, and `ids`: the model's cuts there. */
   function* go(k, at, as, ids, cost) {
     if (done() || (best && cost >= best.cost)) return;
@@ -214,7 +220,7 @@ export function* liking(home, model, pause) {
     let all = [as0];
     for (const x of ends) all = all.flatMap((as) => choose(as, x.e));
     for (const as of all) {
-      const told = tellIn(at.st, st, as, ids);
+      const told = tellIn(at.st, st, withCollars(st, h0, as), ids);
       if (!told) continue;
       for (const over of mirror ? [false, true] : [false]) {
         let cost = 0;
@@ -231,6 +237,9 @@ export function* liking(home, model, pause) {
       }
     }
   }
+  // (cut as it opens, only longer, shorter or turned, it has every cut already, and by its own name: the page's Cut makes none longer than 7, and a cushion with thirteen cone points opens with such)
+  const joined = (x) => x.pants.map((p) => p.map(nameOf).join()).join(';');
+  if (joined(st) === joined(h0)) settle({ st: h0 }, new Map(ends.map((x) => [x.key, x.key])), new Map(Object.keys(st.cuts).filter((c) => !isEnd(st.cuts[c])).map((c) => [Number(c), { id: Number(c) }])));
   yield* go(0, { st: h0, word: '', ids: new Map() }, new Map(), new Map(), 0);
   if (!best) return null;
   let { told: { st: out, root }, over, like } = best;
@@ -249,11 +258,11 @@ export function* liking(home, model, pause) {
  * -> { st, root: where the first hexagon of st's root lies in the picture of `at` }
  */
 function tellIn(at, st, as, ids) {
-  const keyAt = (e) => (e.c !== undefined && ids.has(e.c) ? 'c' + ids.get(e.c).id : as.get(keyOf(e))), geo = geometry(at), where = [];
+  const keyAt = (e) => (e.c !== undefined && ids.has(e.c) ? 'c' + ids.get(e.c).id : as.get(nameOf(e))), geo = geometry(at), where = [];
   for (const p of st.pants) {
-    const want = p.map(keyAt), y = at.pants.findIndex((q) => want.every((k) => q.some((e) => keyOf(e) === k)));
+    const want = p.map(keyAt), y = at.pants.findIndex((q) => want.every((k) => q.some((e) => nameOf(e) === k)));
     if (y < 0) return null;
-    const turn = want.map((k) => at.pants[y].findIndex((e) => keyOf(e) === k));
+    const turn = want.map((k) => at.pants[y].findIndex((e) => nameOf(e) === k));
     where.push({ y, turn, over: (turn[1] - turn[0] + 3) % 3 === 2 });
   }
   const out = cloneState(st), { sides } = incidence(st);
@@ -277,13 +286,16 @@ function ontoEnds(A, B, turn, over) {
   return mul(to, [e * i - f * h, c * h - b * i, b * f - c * e, f * g - d * i, a * i - c * g, c * d - a * f, d * h - e * g, b * g - a * h, a * e - b * d].map((v) => v / D));
 }
 
-/** Where the front hexagon of the pants y lies in the picture, of its copies one near the middle: the one the tree of pants leads to may lie far beyond a long cut, and a motion from there has lost its last digits. */
+/**
+ * Where the front hexagon of the pants y lies in the picture, of its copies one near the middle: the one the tree of pants leads to may lie far beyond a long cut, and a motion from there has lost its
+ * last digits. (Not one that is seen in a mirror, as the pants of a crown's neck are from beyond it: there its front is where its back should be.)
+ */
 function nearestOf(geo, y) {
-  const r = geo.st.root, todo = [{ y: r, par: 0, M: geo.M[r] }], seen = [], far = (t) => apply(t.M, geo.hex[t.y].centre)[2];
+  const r = geo.st.root, todo = [{ y: r, par: 0, M: geo.M[r] }], seen = [], far = (t) => apply(t.M, geo.hex[t.y].centre)[2], turned = det(geo.M[r]) < 0;
   let best = null, least = Infinity;
   for (let k = 0; k < todo.length && (k < 60 || !best) && k < 2000; k++) {
     const t = todo[k];
-    if (t.y === y && t.par === 0 && far(t) < least - 1e-9) { best = t.M; least = far(t); }
+    if (t.y === y && t.par === 0 && far(t) < least - 1e-9 && det(t.M) < 0 === turned) { best = t.M; least = far(t); }
     for (const n of geo.nb[t.y][t.par]) {
       const M = mul(t.M, n.M), c = apply(M, geo.hex[n.y].centre), name = `${n.y},${n.par}`;
       if (seen.some((x) => x.name === name && dist(x.c, c) < 1e-4)) continue;
