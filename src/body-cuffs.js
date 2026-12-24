@@ -11,8 +11,8 @@
 
 /** So many widths of a cuff from the rim the points beyond it are as they were. */
 const FADE = 2;
-/** So many points of the rim to either side of the one that a point is nearest to, closed, are looked at for the one that it is nearest to when it is open. */
-const ABOUT = 12;
+/** So many points of the rim to either side of the one that a point is nearest to, closed, are looked at for the one that it is nearest to when it is open. (Where the line went aside at a seam they stand close: with 12 one of them was missed on o∗∗234, and the cuff had a notch.) */
+const ABOUT = 32;
 /** A point is moved by all of it where another rim is farther from it than the nearest by this share of a cuff's width: half way between two rims it goes by neither. */
 const APART = 0.5;
 /**
