@@ -295,6 +295,21 @@ function rimsOf(border) {
   return out;
 }
 
+/**
+ * The border of a tile of the globe, with a point wherever the copy over that side has one of its own. Without them what two copies share is two rows of chords whose corners stand at other places, and between
+ * the two the globe's far side was to be seen, near its rim, in rows of hairs. (His note of Fri 11 Dec 2026, 20:35: "When I spin the sphere, I see the unevenness")
+ */
+function metBy(plane, ring, sides) {
+  const out = ring.slice(), next = (k) => out[(k + 1) % out.length], NEAR = 2e-3, OFF = 3e-3;
+  for (const { g } of sides) {
+    for (const p of ring) {
+      const q = plane.unit(apply(g, p)), k = out.findIndex((a, i) => { const b = next(i), l = plane.dist(a, b); return plane.dist(a, q) < l && plane.dist(q, b) < l && Math.abs(plane.off(q, plane.line(a, b))) < OFF; });
+      if (k >= 0 && plane.dist(out[k], q) > NEAR && plane.dist(next(k), q) > NEAR) out.splice(k + 1, 0, q);
+    }
+  }
+  return out;
+}
+
 /** A copy on the globe has corners so near one another, radians: its chords then lie no farther below the globe than a pixel of a large screen. */
 const CHORD = 0.13;
 /** The same tile in triangles that are small enough to lie round: every side longer than that is halved, for the two triangles that have it alike. null where that takes more than `most` points. */
@@ -370,7 +385,8 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
     get flat() {
       if (!tile) {
         // (in triangles as it lies in the picture that it opens into)
-        tile = ring ? { uv: Float32Array.from(rim.flatMap((i) => plane.flat(P[i]))), tri: Uint16Array.from(earsOf(rim.map((i) => seen(P[i])))) } : { uv, tri };
+        const line = ring && (round ? metBy(plane, ringAt, sides) : ringAt);
+        tile = line ? { uv: Float32Array.from(line.flatMap((p) => plane.flat(p))), tri: Uint16Array.from(earsOf(line.map(seen))) } : { uv, tri };
         // (a tile that goes half round the globe is as light as its own mesh)
         if (round) tile = curved(tile, n / 2) ?? { uv, tri };
       }
