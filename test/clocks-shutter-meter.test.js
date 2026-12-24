@@ -139,6 +139,21 @@ test('clocks-shutter-gl uses exact inverse SHUTTER_LIGHT_GLSL (lightIn/lightOut)
   }
 });
 
+test('a pop of the ground is one that the barest cells of a look show too: exposed, the marks go over more of it than they do at rest (n-1223-125114)', () => {
+  // a look of 32 cells a side over the page's dark ground: at rest every second column has a mirror's line in it, and in a turn nine in ten have a part of one
+  const look = (lined, ground = 19) => Uint8Array.from({ length: 4 * 32 * 32 }, (_, i) => (i % 4 === 3 ? 255 : ground + (lined((i >> 2) % 32) ? 7 : 0)));
+  const second = (x) => x % 2, nineInTen = (x) => x % 10;
+  for (const [what, turning, pops] of [['the marks in a blur', look(nineInTen), 0], ['a ground that went darker under them', look(second, 14), 2]]) {
+    let t = 1000;
+    const tr = createFidelityTracker({ nowFn: () => t });
+    for (const [pixels, renderPath] of [[look(second), '2d'], [turning, '2d-blur'], [look(second), '2d']]) {
+      tr.sampleCanvasPixels(pixels, 32, 32, { t, source: 'clocks', renderPath, moving: renderPath !== '2d', stepPx: renderPath === '2d' ? 0 : 12 });
+      t += 100;
+    }
+    assert.deepEqual(tr.get().events.map((e) => e.channel), Array(pops).fill('ground-luma'), what);
+  }
+});
+
 test('overlayUploadBounds crops circular sphere charts and downsamples >1.2 MP HiDPI overlays while preserving small/1x canvases (n-1212-195231)', () => {
   // 1) Full-bleed laptop (1705x1082 @ 2x = 3410x2164), *532 globe z=0.92 (Rpx=490): cropped + 1x CSS px
   const globe = overlayUploadBounds(0, 1705, 1082, 3410, 2164, [852.5, 541, 490]);

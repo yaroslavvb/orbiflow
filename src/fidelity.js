@@ -604,7 +604,10 @@ export function createFidelityTracker({
     const groundVisible = (!Number.isFinite(st.fgCov) || st.fgCov < 0.75) && (!Number.isFinite(prevApp.fgCov) || prevApp.fgCov < 0.75);
     const samePolarity = hasBg && ((st.lumaMean < 0.5) === (prevApp.lumaMean < 0.5));
     const dBgL = hasBg ? st.bgLuma - prevApp.bgLuma : 0;
-    const bgGroundPop = groundVisible && samePolarity && Math.abs(dBgL) >= 0.012;
+    // (a ground that changed did so in the barest cells of the look too. The group's marks do not change it: exposed, their lines
+    // go over more of the cells than they do at rest, and lift the ones that the ground is read from)
+    const bared = !Number.isFinite(st.bareLuma) || !Number.isFinite(prevApp.bareLuma) || Math.abs(st.bareLuma - prevApp.bareLuma) >= 0.012;
+    const bgGroundPop = groundVisible && samePolarity && Math.abs(dBgL) >= 0.012 && bared;
     const lastPopOfEither = () => (lastAppPop ? Math.max(lastAppPop.t, lastPopAt) : lastPopAt);
     const emitBgGroundPop = () => {
       const score = Math.abs(dBgL), thresh = 0.012;
