@@ -6,7 +6,7 @@ export function whole(steps) {
   for (;;) { const { done, value } = steps.next(); if (done) return value; }
 }
 
-/** What was made is kept, of the last few of its kind: the figure of a surface with four holes is some 25 MB. */
+/** What was made is kept, of the last few of its kind: the figure of a surface with four holes is some 28 MB. */
 const KEPT = 6;
 export function keep(map, key, value) {
   map.set(key, value);

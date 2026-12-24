@@ -71,7 +71,7 @@ export const noColoring = (a) => (a.generic ? !(a.perms || []).some((q) => Array
  * and a mirror have one in halves, whatever stands beside them. Without those the offsets of the cone points and of the open ends add up to
  * nothing, so it takes two of them that p divides (an open end has no order: every p does).
  * (The card asks the group itself, once it is open. The key was told by the same work until Wed 23 Dec 2026, in the task of the letter that
- * was typed: half a second for oooo's generators, in Node on the lab's Intel.)
+ * was typed: half a second for oooo's generators, in Node on the Intel.)
  */
 function takesOffsets(m, still) {
   const { orders, handles, mirrors, cross = 0, funnels = 0, halfFunnels = 0, rosette } = sigOf(m);

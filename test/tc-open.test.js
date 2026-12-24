@@ -93,7 +93,7 @@ test('the counts are those that the solver gives an offset, on every surface and
 });
 
 // His ask of Wed 23 Dec 2026, 12:40: "look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches". The key was told by the
-// group's own generators and relations, in the task of the letter that was typed: 575 ms on oooo and 185 on ooo, in Node on the lab's Intel.
+// group's own generators and relations, in the task of the letter that was typed: 575 ms on oooo and 185 on ooo, in Node on the Intel.
 test('the bar\'s key is gray where the group leaves nothing open, on every surface, and asks no group for it', () => {
   const ENDS = ['2.3.i', '5.7.i', '2.3f', '7ff', '5.ii', '13.13.2', '26.39.5', 'ff', '3.5x', 'o2.3.5', '2.3.5*', 'x', '2.3.7*2'];   // (what no surface of the catalogue has: open ends beside orders that share nothing)
   let gray = 0;
