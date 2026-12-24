@@ -12,7 +12,8 @@ import { createFluidGL } from '../src/fluid-gl.js';
 import { createSphereFluidGL, softSphereTentPlan, SPHERE_FLUID_MAX_TAPS } from '../src/fluid-sphere-gl.js';
 import { shutterMoments } from '../src/plan-fluid-sphere.js';
 import { deviceView } from '../src/device-profile.js';
-import { bandCubics, bandInnerSpan, bandOuterPairs, invO21Mul, fillFlowTapMatsH } from '../src/fluid-gl-programs.js';
+import { bandCubics, bandInnerSpan, bandOuterPairs, invO21Mul, fillFlowTapMatsH, motionInto } from '../src/fluid-gl-programs.js';
+import { psuMul } from '../src/vendor/psu.js';
 import { FLOW_FLUID_H_FS } from '../src/fluid-shaders-display.js';
 import { FLOW_MAX_TAPS } from '../src/chain-gl-shaders.js';
 import { TAP_PITCH_PX } from '../src/chain-gl-geom.js';
@@ -529,7 +530,7 @@ test('the hyperbolic charts: the passes\' moments and the last one\'s weights ma
         return f.stats().flowTaps;
       };
       const rest = () => assert.equal(f.render({ W, H, dpr: 2, chart, picToDom: { kind: 'H', M: I3, flip: false }, before: null, open: 0, taps: 0 }), true);
-      const held = (S, ft, soft, label, exposed = 1, changedDirection = false) => {
+      const held = (S, ft, soft, label, exposed = 1, changedDirection = false, came = null) => {
         const flow = draws.filter((d) => d.src.includes('uTapsMat') && d.u.uTapsMat), counts = ft.n0 > 1 ? [ft.n0, ft.n1, ft.n2] : [ft.n1, ft.n2];
         assert.deepEqual(flow.map((d) => d.u.uTaps), counts, `${label}: a pass for each count`);
         for (const d of flow.slice(0, -1)) assert.ok(!(d.u.uShaped > 0.5), `${label}: the passes before the last are even`);
@@ -537,10 +538,18 @@ test('the hyperbolic charts: the passes\' moments and the last one\'s weights ma
         // sharp picture, the middle one: none is read further from it than half of the exposure
         const X = genLog(so21StepToPSU(invO21Mul(I3, S)), 1), reach = exposed * (1 + soft), want = new Float64Array(4 * FLOW_MAX_TAPS);
         const taken = whenTaken(draws, piece, X), spans = [[-reach / 2, reach / 2]];
+        // (beyond this step the picture is followed as it came, `came`, where that was another way or another pace: up to half as
+        //  fast again as this step, and the passes before the last then fill as much more between two moments)
+        const longer = came && soft > 0 ? Math.hypot(came.br, came.bi) / Math.hypot(X.br, X.bi) : 1, pace = Math.min(1, 1.5 / longer), more = Math.max(1, pace * longer);
         assert.ok(Math.abs(taken - reach / 2) < 1e-3, `${label}: the sharp picture stood ${taken.toFixed(4)} steps ago, the middle of ${reach.toFixed(4)}`);
         for (let k = counts.length - 1; k > 0; k--) { const p = (spans[0][1] - spans[0][0]) / counts[k]; spans.unshift([-0.5 * p, 0.5 * p]); }
         flow.forEach((d, p) => {
-          fillFlowTapMatsH(want, X, ...spans[p], counts[p], chart === 'uhp', 1, 0);
+          const isLast = p === flow.length - 1;
+          fillFlowTapMatsH(want, X, ...spans[p].map((t) => (isLast ? t : t * more)), counts[p], chart === 'uhp', 1, 0);
+          if (came && isLast) for (let j = 0; j < counts[p]; j++) {
+            const t = (j + 0.5) * reach / counts[p]; if (t <= 1) continue;
+            const g = psuMul(genExp(X, 1 - reach / 2), genExp(came, (t - 1) * pace)); motionInto(want, 4 * j, g[0], g[1], g[2], g[3], chart === 'uhp', 1, 0);
+          }
           for (let i = 0; i < 4 * counts[p]; i++) assert.ok(Math.abs(d.u.uTapsMat[i] - want[i]) < 1e-4 * (1 + Math.abs(want[i])), `${label}, pass ${p + 1} (${spans[p]}): number ${i} is ${d.u.uTapsMat[i]}, not ${want[i]}`);
         });
         const moments = counts.map((n, p) => weightsOf(flow[p].u, n).map((w, j) => [spans[p][0] + (j + 0.5) * (spans[p][1] - spans[p][0]) / n, w]));
@@ -616,7 +625,17 @@ test('the hyperbolic charts: the passes\' moments and the last one\'s weights ma
         const S = boost(0.4, angle), changed = draw(S);
         const along = angle < Math.PI / 2 ? prior.tentTravel * Math.cos(angle) : 0;
         assert.ok(Math.abs(changed.prevTravel - along) < 1e-7);
-        held(S, changed, softEnd(changed.tentTravel, 2, along, Math.min(W, H)), 'pan with a bend');
+        const soft = softEnd(changed.tentTravel, 2, along, Math.min(W, H));
+        held(S, changed, soft, 'pan with a bend', 1, false, { k: 0, br: 0.06, bi: 0 });
+      }
+      // His wheel slows down by a tenth to a third a picture, and turns: the soft end lies along the step before, as fast as that
+      // was. Along this step again, as it lay until Thu 24 Dec 2026, it lit 50 places of a thousand wrongly under his own scrolls.
+      for (const [far, angle] of [[0.44, 0], [0.5, 0.2], [0.5, -0.9], [1.2, 0.1]]) {
+        rest();
+        const prior = draw(boost(far, 0)), S = boost(0.4, angle), slower = draw(S);
+        const soft = softEnd(slower.tentTravel, 2, prior.tentTravel * Math.cos(angle), Math.min(W, H));
+        assert.ok(soft > 0.4, `${device}, ${chart}: a soft end of ${soft.toFixed(2)}`);
+        held(S, slower, soft, `${device}, ${chart}, a slide of ${far} and then 0.4, ${angle} rad aside`, 1, false, { k: 0, br: far / 2, bi: 0 });
       }
       const slide = boost(0.3, 0), reflection = [-1, 0, 0, 0, 1, 0, 0, 0, 1];
       draw(slide);
@@ -674,7 +693,7 @@ test('the hyperbolic charts: the passes\' moments and the last one\'s weights ma
         const along = slow * share;
         assert.ok(Math.abs(up.prevTravel - along) < 1e-7);
         const cut = softEnd(up.tentTravel, 2, along, Math.min(W, H));
-        held(S, up, cut, `${label}, from a step of ${slow.toFixed(0)} px`);
+        held(S, up, cut, `${label}, from a step of ${slow.toFixed(0)} px`, 1, false, { k: 0, br: chart === 'uhp' ? 0.06 : 0.05, bi: 0 });
         assert.ok(cut <= slow / up.tentTravel + 1e-9);
       }
     } finally { resetFlags(); restore(); }

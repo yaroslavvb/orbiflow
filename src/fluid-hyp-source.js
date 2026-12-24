@@ -6,6 +6,7 @@ import { unproject, projectInto } from './chart.js';
 import { exposureShare } from './exposure.js';
 import { psuToSO21Mat } from './fidelity-math.js';
 import { genExp } from './vendor/motion/motion-60hz.js';
+import { psuMul4 } from './chain-gl-geom.js';
 import { bestFoldWall } from './fluid-domain-fold.js';
 import { applyColorSwap } from './tree.js';
 import { I3, mul3 } from './gl-math.js';
@@ -77,6 +78,16 @@ function carry(S, p, i) {
   moved[2] = S[6] * x + S[7] * y + S[8] * z;
 }
 
+// ---- the way there
+
+/**
+ * Where a place of the window lay `t` steps ago, in the picture of `back` steps ago (one at the most): along the flow X of the
+ * frame's own step and, beyond it, along `before`, that of the step before (null: it went as X goes).
+ */
+export function wayBack(X, before, t, back) {
+  return before && t > 1 ? psuMul4(genExp(X, 1 - back), genExp(before, t - 1)) : genExp(X, t - back);
+}
+
 // ---- when it is taken, and what it shows
 
 // (written again at each frame. `back` steps ago; E, the way there, in the picture's own coordinates; M and perm, the picture
@@ -87,10 +98,10 @@ const poseA = new Float64Array(9), poseB = new Float64Array(9);
 
 /**
  * The sharp picture of a frame whose pose is M, in the piece with these `walls` (its colours turned by `perm`): the one
- * that stood in the window, W by H, `back` steps ago, on the way of the flow X. `half`: how many steps of that way are read
- * on either side of it, 0 where it shows the window alone.
+ * that stood in the window, W by H, `back` steps ago, on the way of the flows X and `before` (wayBack). `half`: how many steps
+ * of that way are read on either side of it, 0 where it shows the window alone.
  */
-export function sourceAt(G, W, H, walls, M, perm, X, back, half) {
+export function sourceAt(G, W, H, walls, M, perm, X, back, half, before = null) {
   const s = source;
   s.back = back; s.l = s.t = 0; s.W = W; s.H = H; s.wide = false;
   s.E = I3; s.M = M; s.perm = perm;
@@ -105,17 +116,17 @@ export function sourceAt(G, W, H, walls, M, perm, X, back, half) {
     if (perm && wall.colorSwap) s.perm = applyColorSwap(s.perm, wall.colorSwap);
   }
   s.M = pose;
-  if (half > 0) widen(G, W, H, X, half, s);
+  if (half > 0) widen(G, W, H, X, half, s, before);
   return s;
 }
 
 /** The box: as far past the window as the places of its border are read, but WIDEST times the window at the most. */
-function widen(G, W, H, X, half, s) {
+function widen(G, W, H, X, half, s, before) {
   layPlaces(G, W, H);
   let l = 0, r = 0, t = 0, b = 0;
   for (let j = -BOUND; j <= BOUND; j++) {
     if (!j) continue;
-    const S = psuToSO21Mat(genExp(X, j / BOUND * half));
+    const S = psuToSO21Mat(wayBack(X, before, s.back + j / BOUND * half, s.back));
     for (let i = 0; i < places.edge; i++) {
       carry(S, places.e, i);
       projectInto(G, moved, at);
@@ -139,16 +150,16 @@ const share = (a, b, most) => (a + b > most ? most / (a + b) : 1);
 
 /**
  * The part of a frame's light, 0 to 1, that its sharp picture cannot give. The window, W by H, shows the chart G; the
- * exposure lies along the flow X, `reach` steps long with a soft end of `soft` steps (exposure.js); the sharp picture is
- * the one that stood there `back` steps ago, over the `box` of sourceAt (none: the window).
+ * exposure lies along the flows X and `before` (wayBack), `reach` steps long with a soft end of `soft` steps (exposure.js); the
+ * sharp picture is the one that stood there `back` steps ago, over the `box` of sourceAt (none: the window).
  */
-export function strayLight(G, W, H, X, reach, soft, back = 0, box = null) {
+export function strayLight(G, W, H, X, reach, soft, back = 0, box = null, before = null) {
   layPlaces(G, W, H);
   const { n, p, scale } = places, x0 = box ? -box.l : 0, y0 = box ? -box.t : 0, x1 = box ? x0 + box.W : W, y1 = box ? y0 + box.H : H;
   let stray = 0, upTo = 0;
   for (let j = 0; j < MOMENTS; j++) {
-    const S = psuToSO21Mat(genExp(X, (j + 0.5) / MOMENTS * reach - back));
-    const before = upTo;
+    const S = psuToSO21Mat(wayBack(X, before, (j + 0.5) / MOMENTS * reach, back));
+    const was = upTo;
     upTo = exposureShare((j + 1) / MOMENTS * reach, soft);
     let lost = 0;
     for (let i = 0; i < n; i++) {
@@ -156,7 +167,7 @@ export function strayLight(G, W, H, X, reach, soft, back = 0, box = null) {
       projectInto(G, moved, at);
       if (!(at[0] >= x0 && at[0] <= x1 && at[1] >= y0 && at[1] <= y1 && at[2] * PRESSED >= scale[i])) lost++;
     }
-    stray += (upTo - before) * lost;
+    stray += (upTo - was) * lost;
   }
   return n > 0 ? stray / n : 0;
 }

@@ -16,6 +16,7 @@ import {
   bandInnerSpan,
   bandOuterPairs,
   fillFlowTapMatsH,
+  motionInto,
   hypFlowTravelPx,
 } from './fluid-gl-programs.js';
 import * as plan from './plan-fluid-render.js';
@@ -24,7 +25,7 @@ import { bindLinMipUniforms } from './fluid-display-mip.js';
 import { uhpPeriodPx } from './fluid-display-hyp-uv.js';
 import { frameShutStep, softEndOf, bindTapLight } from './fluid-display-exposure.js';
 import { countPasses } from './fluid-display-metrics.js';
-import { sourceAt, strayLight } from './fluid-hyp-source.js';
+import { sourceAt, strayLight, wayBack } from './fluid-hyp-source.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 
 const ZERO_FLOW_X = Object.freeze({ k: 0, br: 0, bi: 0 });
@@ -104,10 +105,11 @@ function drawDisplayHPass(ctx, frame, F, dispH, p) {
 
 // ---- the way of the picture over the exposure
 
-// (written again at each frame: the isometry of the step as a flow, flowX, the log of a zoom about a point beside it, radial,
-//  and the picture's way over the part of the step that is exposed, stepOpen; the shutter's two targets are baseW x baseH,
-//  of which this frame paints shutW x shutH)
-const hypFlow = { stepOpen: 0, radial: 0, flowX: null, flowTravelPx: 0, tabletUhpFlow: false, shortPasses: false, lowBlur: false, baseW: 0, baseH: 0, shutW: 0, shutH: 0 };
+// (written again at each frame: the isometry of the step as a flow, flowX, and that of the step before where it went another
+//  way or at another pace, before, with how much longer than this one it is, 1 or more, longer; the log of a zoom about a point
+//  beside it, radial; and the picture's way over the part of the step that is exposed, stepOpen; the shutter's two targets are
+//  baseW x baseH, of which this frame paints shutW x shutH)
+const hypFlow = { stepOpen: 0, radial: 0, flowX: null, before: null, longer: 1, flowTravelPx: 0, tabletUhpFlow: false, shortPasses: false, lowBlur: false, baseW: 0, baseH: 0, shutW: 0, shutH: 0 };
 
 // In the common disc coordinates the velocity is b + 2ikz - conj(b)z²,
 // plus a radial term r*z. Averaging the dot product over the unit disc
@@ -117,11 +119,16 @@ function flowDot(a, r, b, s) {
   return 8 * (a.br * b.br + a.bi * b.bi) + 12 * a.k * b.k + 3 * r * s;
 }
 
-// The passes can extrapolate only along the current step. Use the part
-// of the preceding travel in that direction. A reversal has none.
+// How far back the soft end may go: the part of the preceding travel in
+// this step's direction. A reversal has none.
 // A mirror crossing alone is harmless: the common reflection cancels
 // in M⁻¹ * before.M, leaving both generators in picture coordinates.
-function previousFlowTravel(ctx, frame, X, radial) {
+// Where the step before went another way or at another pace, f.before is
+// its flow: beyond this step the last pass follows that, up to half as
+// fast again as this one, and the earlier passes fill as much more
+// between two moments. (A zoom goes on as it does.)
+function previousFlowTravel(ctx, frame, f) {
+  const { flowX: X, radial } = f;
   const p = ctx.lastHypFlow;
   if (!(frame.stepBeforePx > 0) || p.at !== ctx.renderCount - 1 || p.domain !== ctx.domainSeq
       || p.chart !== frame.G.chartId || p.angle !== frame.uhpAngle) return 0;
@@ -134,10 +141,15 @@ function previousFlowTravel(ctx, frame, X, radial) {
     pivotBaseY - (frame.before.zoomOffsetY || 0) - p.pivotY, radial)) return 0;
   const dot = flowDot(X, radial, p.X, p.radial);
   if (!(dot > 0)) return 0;
-  const scale = Math.sqrt(flowDot(X, radial, X, radial) * flowDot(p.X, p.radial, p.X, p.radial));
-  const alignment = dot / scale;
+  const now = flowDot(X, radial, X, radial), was = flowDot(p.X, p.radial, p.X, p.radial);
+  const alignment = dot / Math.sqrt(now * was), alike = alignment >= 1 - 1e-12;
   if (!(alignment > 1e-12)) return 0;
-  return alignment >= 1 - 1e-12 ? frame.stepBeforePx : alignment * frame.stepBeforePx;
+  if (!radial && !p.radial && !(alike && Math.abs(was - now) <= 1e-9 * now)) {
+    const longer = Math.sqrt(was / now), pace = Math.min(1, 1.5 / longer);
+    f.before = { k: pace * p.X.k, br: pace * p.X.br, bi: pace * p.X.bi };
+    f.longer = Math.max(1, pace * longer);
+  }
+  return alike ? frame.stepBeforePx : alignment * frame.stepBeforePx;
 }
 
 // (what the levers read, filled before each call)
@@ -157,7 +169,8 @@ function measureHypFlow(frame, M, f) {
   sShort.G = G; sShort.fastTouchShut = frame.fastTouchShut;
   const { tabletUhpFlow, shortPasses } = plan.flowShortPasses(frame.devNow, sShort, flowShortPassesOut);
   f.tabletUhpFlow = tabletUhpFlow; f.shortPasses = shortPasses;
-  f.flowX = null;
+  f.flowX = f.before = null;
+  f.longer = 1;
   f.flowTravelPx = 0;
   if (shut && useFastShutter && G.deep && radial) {
     f.flowX = ZERO_FLOW_X;
@@ -213,8 +226,9 @@ function planHypPasses(ctx, frame, f) {
   const fPasses = plan.flowPasses(ctx.dev, sPasses, flowPassesOut);
   let n0 = fPasses.n0, n1 = fPasses.n1, n2 = fPasses.n2;
   const couldExtend = frame.shutFrames > 1 && frame.stepBeforePx > 0;
-  frame.stepBeforePx = previousFlowTravel(ctx, frame, flowX, radial);
+  frame.stepBeforePx = previousFlowTravel(ctx, frame, f);
   const soft = softEndOf(ctx, frame, tentTravel), reachT = tentT * (1 + soft);
+  if (!(soft > 0)) { f.before = null; f.longer = 1; }
   // Keep the sample spacing through a reversal, even on a long swipe.
   // The first swipe after rest keeps the touch budget of flowPasses.
   if (soft > 0 || ((!shortPasses || couldExtend) && tentTravel > n0 * n1 * n2 * TAP_PITCH_PX)) {
@@ -301,6 +315,13 @@ function runHypPasses(ctx, frame, F, f, p, source) {
     const dt = (tau1 - tau0) / tapsCount;
     gl.uniform1f(fu.uFirstSpan, Math.min(2, dt / Math.abs(tau0 + dt / 2)));
     fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA);
+    if (rim && f.before) {
+      // (beyond this step the picture is followed along the one before, as it really came)
+      for (let j = Math.ceil(1 / dt - 0.5); j < tapsCount; j++) {
+        const g = wayBack(flowX, f.before, (j + 0.5) * dt, source.back);
+        motionInto(flowTapsBuf, 4 * j, g[0], g[1], g[2], g[3], isUhpF, G.cosA, G.sinA);
+      }
+    }
     if (G.chartId === BAND_ID) {
       // Combining samples requires bilinear filtering in linear light,
       // equal weights and matching source and destination texel centres.
@@ -326,8 +347,10 @@ function runHypPasses(ctx, frame, F, f, p, source) {
   // centred on its midpoint. The n0 * n1 * n2 moments then cover [0, reachT] evenly, none
   // ahead of this pose, and none beyond the previous one but the soft end's, whose shape the
   // last pass's weights are: each is told by its way from the source's own moment.
+  // (An earlier pass fills its intervals along this step, those of the step before too: a
+  // seventh of a step at the most, or as much more as that one is longer.)
   // Reuse the same two offscreen textures.
-  const span1 = reachT / n2;
+  const span1 = reachT / n2 * f.longer;
   let src = shutSharpFbo, dst = shutTmpFbo;
   if (n0 > 1) {
     const span0 = span1 / n1;
@@ -346,7 +369,7 @@ function runHypPasses(ctx, frame, F, f, p, source) {
 function sourceOf(ctx, frame, F, f, p) {
   const { W, H, G } = frame, { flowX } = f, half = p.reachT / 2;
   const own = G.deep || f.radial || (G.chartId === BAND_ID && !(p.soft > 0) && Math.abs(flowX.bi) + Math.abs(flowX.k) <= 1e-12);
-  return sourceAt(G, W, H, ctx.currentDomain.walls || [], F.M, frame.picToDom?.colorPerm || null, flowX, own ? 0 : half, own ? 0 : half * (1 - 0.15 * p.soft));
+  return sourceAt(G, W, H, ctx.currentDomain.walls || [], F.M, frame.picToDom?.colorPerm || null, flowX, own ? 0 : half, own ? 0 : half * (1 - 0.15 * p.soft), f.before);
 }
 
 // The frame, by the passes along its flow.
@@ -378,7 +401,7 @@ function exposeHypFlow(ctx, frame, F, f) {
   history.pivotY = (G.deep ? H * 0.5 : cy) - (before.zoomOffsetY || 0);
   countPasses(ctx, p.passes);
   // (a view deep in the plane has a flow of its own, along a radius, and so has a zoom: their pictures are right as they are)
-  tellStray(ctx, F, G.deep || f.radial ? 0 : strayLight(G, W, H, f.flowX, p.reachT, p.soft, source.back, source));
+  tellStray(ctx, F, G.deep || f.radial ? 0 : strayLight(G, W, H, f.flowX, p.reachT, p.soft, source.back, source, f.before));
 }
 
 // How much of the frame's light belongs elsewhere (ghost-model.js, STRAY_SEEN): the shutter's part of it, `share`, or the
