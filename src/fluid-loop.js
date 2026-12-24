@@ -119,6 +119,8 @@ export function createFluidLoop(deps) {
     getKnob: getKnobForGl,
     asyncCompile: !!deps.asyncCompile,
     onReady: handleShadersReady,
+    // (a context that was taken away comes back without the ink. A print that runs grows it again; one that is stopped is made anew, as where its piece changes)
+    onGl: (gl) => { if (gl && isPrintPaused() && isJetsOn() && !isWaves()) loop.needsSeed = true; },
     holdOff: () => !deps.isShown2() && restedFor() < STILL_MS,
   });
   const wavesGL = createWavesGL(deps.canvas, {

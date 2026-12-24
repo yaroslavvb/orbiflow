@@ -7,7 +7,8 @@ import { makeModel, settle } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
 import { tileOf } from '../src/pane.js';
 import { createPattern } from '../src/vendor/motion/pattern-ext.js';
-import { createProxyMockGl } from './_gl-mock.js';
+import { createFluidLoop } from '../src/fluid-loop.js';
+import { createMockGl, createProxyMockGl } from './_gl-mock.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 
 test('while its context is away the commas\' pane draws on the canvas over it, and once it is back all of the pattern goes up again', (t) => {
@@ -39,4 +40,31 @@ test('while its context is away the commas\' pane draws on the canvas over it, a
   assert.deepEqual(shows(), [true, true, false]);
   assert.deepEqual(calls, first, 'the same goes up as at first, and is drawn');
   assert.deepEqual(pane.getView(), view, 'in the same place');
+});
+
+// (and the Jets: the ink is on the card alone. They came back, and ran on from an empty pane; stopped, they stood without ink until they ran)
+test('Jets that are stopped have their ink again once their context is back: it is grown anew, and then they stand as before', (t) => {
+  const { gl } = createMockGl({ shaders: null }), heard = [], model = makeModel(parseSignature('3333')), dt = 1 / 60;
+  const page = swapGlobals({ document: { createElement: () => fakeCanvas({ gl, addEventListener: (what, f) => heard.push([what, f]) }) } });
+  t.after(() => page.restore());
+  const lose = () => { for (const now of ['webglcontextlost', 'webglcontextrestored']) for (const [what, f] of heard) if (what === now) f({ preventDefault() {} }); };
+  const disc = { zoom: 1, Rpx: () => 300, scaleE: 200, rect: () => ({ width: 800, height: 600 }), stop() {}, paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) };
+  let paused = false, steps = 0;
+  const jets = createFluidLoop({
+    canvas: fakeCanvas(), getModel: () => model, getPrintKind: () => 'jets', getChartKind: () => 'disc', getUhpAngle: () => 0, isDark: () => true,
+    isPrintPaused: () => paused, isShown2: () => true, isDecomposing: () => false, getDisc: () => disc, getMotionShutter: () => 1, request() {},
+  });
+  const step = jets.gl.step; jets.gl.step = (...a) => { steps++; return step(...a); };
+  const pictures = (most) => { let n = 0; for (steps = 0; n < most && jets.isRunning(); n++) jets.stepAndRender(dt, { openSec: dt, stepSec: dt }); return n; };
+  jets.applyOnLoad();
+  assert.equal(pictures(30), 30, 'they run');
+  paused = true;
+  assert.equal(pictures(30), 0, 'they stand');
+  for (const again of ['once', 'twice']) {
+    lose();
+    const n = pictures(500);
+    assert.ok(n > 1 && n < 500 && steps >= 60, `${again}: ${steps} steps of the ink in ${n} pictures, and then none`);
+  }
+  paused = false; lose();
+  assert.ok(pictures(5) === 5 && steps <= 5, 'and those that run go on, a step to a picture');
 });
