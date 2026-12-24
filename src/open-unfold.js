@@ -86,6 +86,18 @@ function* copiesOf(o) {
 }
 /** So many seconds the copies take, and one more for every time that the picture is drawn back by a factor of e while they come. */
 const COPIES_S = 3;
+/** The picture sets off for where the page has it while the last of the copies still come: when so much of the way is made. */
+const SETS_OFF = 0.6;
+/**
+ * So many seconds longer that way is than the copies' share leaves it, where the tile's middle has `far` to go in the hyperbolic plane: no faster than the eye can follow, a second for each
+ * unit of it. seconds: those of the copies (journey.js, journeyLayout: `more`)
+ */
+export const longerBy = (far, seconds = COPIES_S) => Math.max(0, Math.min(1.4, far - (1 - SETS_OFF) * seconds));
+/** How much of that way is made: evenly by the clock, which gives what is left once the copies are all out those seconds more. */
+function setOff(tile, seconds = COPIES_S, more = 0) {
+  const out = (ALL_OUT - SETS_OFF) * seconds, rest = (1 - ALL_OUT) * seconds + more, past = tile < ALL_OUT ? (tile - SETS_OFF) * seconds : out + (rest * (tile - ALL_OUT)) / (1 - ALL_OUT);
+  return ease(past / (out + rest));
+}
 /**
  * How many times nearer than at the end the picture is, from `begin` (its logarithm) at the tile alone: by the time that the copies of each step come it is to hold them ([the share of the
  * way, the logarithm that does]). In one even pull: each moment has the mean of what those about it ask.
@@ -179,7 +191,9 @@ export function* makeOpen(model) {
   yield* rest();
   made.trim = yield* trimOf(o, made.start, rest);
   made.copies = yield* copiesOf(o);
-  if (plane.kappa < 0) made.steps = Array.from({ length: made.copies.count }, (_, i) => made.copies.at(i, 1)).filter((g) => det(g) > 0);
+  // (on the globe and in the plane all the copies that are planned are tried for the one that has least to go. By single steps across a side and back the tile of 22× came to lie below the picture's edge:
+  // onto a nearer copy that is not turned round there are four half turns to do)
+  if (plane.kappa <= 0) made.steps = Array.from({ length: made.copies.count }, (_, i) => made.copies.at(i, 1)).filter((g) => det(g) > 0);
   yield* rest();
   o.flat;
   yield* rest();
@@ -245,7 +259,7 @@ export function openShape(model, w, same = true) {
     flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, edges: o.edges, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home),
     from: o.plane.inv(home), wide: o.wide, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : near),
   };
-  if (H) return { ...shape, view: near, camera: (tile) => discView(near, ease((tile - ALL_OUT) / (1 - ALL_OUT))), ground: (made) => groundOf(o.copies, made), landed: o.landed };
+  if (H) return { ...shape, view: near, camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };
   const { size } = o;
   return {
@@ -253,7 +267,10 @@ export function openShape(model, w, same = true) {
     // (end: how large the picture is drawn at the end. It draws back for the copies, or comes nearer after them, and never the one and then the other)
     camera(tile, end = 1) {
       if (tile >= 1) return near;
-      const rest = end < size ? Math.max(end, size * SPREAD) : size, u = smoother(tile / LANDED), v = smoother((tile - LANDED) / (1 - LANDED)), s = size * (rest / size) ** u * rest ** -v, co = s * Math.cos(turn), si = s * Math.sin(turn);
+      // (nearer: by the same law as the picture's own size goes to the Pattern's, printFrame)
+      const rest = end < size ? Math.max(end, size * SPREAD) : size, u = smoother(tile / LANDED), nearer = ease((tile - LANDED) / (1 - LANDED)), s = size * (rest / size) ** u * rest ** -nearer, co = s * Math.cos(turn), si = s * Math.sin(turn);
+      // (and the place that it goes to is one of the Pattern's own size)
+      const v = setOff(tile) * end ** (1 - nearer);
       return [co, -si, v * near[2], si, co, v * near[5], 0, 0, 1];
     },
   };

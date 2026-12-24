@@ -7,6 +7,10 @@ import { PLANES, apply, mul } from '../src/three-planes.js';
 import { whole } from '../src/in-steps.js';
 import { rot, tx } from '../src/hyp.js';
 import { EDGE_VERTEX } from '../src/open-edges.js';
+import { longerBy, makeOpen, openOf, openShape } from '../src/open-unfold.js';
+import { printedUnfold } from '../src/printed-unfold.js';
+import { makeModel, parseSignature } from '../src/model.js';
+import { ALL_OUT } from '../src/vendor/folding/journey.js';
 
 const noRest = function* () {}, all = (what) => whole(openCopies(what, noRest));
 /** A square of the plane that slides onto its four neighbours; and one of the hyperbolic plane that slides along its two axes, whose copies never meet again. */
@@ -86,3 +90,23 @@ test('no more of a small tile is line than of a large one, or not much, and the 
   }
 });
 
+const shapeOf = (name) => { const m = makeModel(parseSignature(name)); whole(makeOpen(m)); return { o: openOf(m), shape: openShape(m, printedUnfold(m, { inverse: [1, 0, 0, 1] })) }; };
+
+test('the picture sets off for the page\'s own view while the last copies come, and gets there without a jerk', () => {
+  for (const name of ['*642', '3*3']) {
+    const { o, shape } = shapeOf(name), H = o.plane.kappa > 0, seconds = o.copies.seconds ?? 3, more = H ? longerBy(Math.acosh(shape.near[8]), seconds) : 0, last = (1 - ALL_OUT) * seconds + more, all = ALL_OUT * seconds + last, N = 2400;
+    // (what the clock gives each share of the way: journey.js)
+    const at = (k) => { const t = (all * k) / N; return shape.camera(Math.min(1, t < ALL_OUT * seconds ? t / seconds : ALL_OUT + ((1 - ALL_OUT) * (t - ALL_OUT * seconds)) / last), 0.8); };
+    const place = (M) => [M[2] / M[8], M[5] / M[8], Math.log(Math.hypot(M[0], M[3]))], speed = [];
+    for (let k = 0; k < N; k++) { const a = place(at(k)), b = place(at(k + 1)); speed.push(a.map((v, i) => ((b[i] - v) * N) / all)); }
+    let moved = false;
+    for (let k = 1; k < N; k++) speed[k].slice(0, 2).forEach((v, i) => { assert.ok(Math.abs(v - speed[k - 1][i]) < 0.015, `${name}: it jumps from ${speed[k - 1][i]} to ${v} a second at ${k / N}`); if (k < (0.99 * N * ALL_OUT * seconds) / all && Math.abs(v) > 0.05) moved = true; });
+    assert.ok(moved, `${name}: it waits until all of them are there`);
+    at(N).forEach((v, i) => assert.ok(Math.abs(v - shape.near[i]) < 1e-9));
+  }
+});
+
+test('in the plane the tile goes to a place of the pattern that is in the picture', () => {
+  // (a small picture reaches some 2.4 to each side of its middle)
+  for (const name of ['22x', '3*3', '22*', '632']) { const { near } = shapeOf(name).shape, far = Math.hypot(near[2], near[5]); assert.ok(far < 1.6, `${name}: ${far}`); }
+});

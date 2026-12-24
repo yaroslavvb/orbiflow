@@ -23,7 +23,7 @@ import { sphUnfoldKey } from './unfold-sph.js';
 import { openUnfoldKey } from './unfold-open.js';
 import { printedShape } from './printed-shapes.js';
 import { wornShape } from './skin-sheet.js';
-import { makeSome, openOf, opensOnStage } from './open-unfold.js';
+import { longerBy, makeSome, openOf, opensOnStage } from './open-unfold.js';
 import { createGuestKinds } from './page-guest-kinds.js';
 
 export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El, decBtn } }) {
@@ -123,8 +123,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     const m = page.view.m, id = printedShape(m), shown = parts.surfaceViews.coated() || (!print.unpainted && opensOnStage(id) && parts.surfaceViews.now() === id);
     const made = page.view.chartKind === 'klein' || !stage.setTorusUnfold || !shown ? null : openOf(m);
     if (made === null) return null;
-    // (the pattern slides on to where the page has it, once it is all there: no faster than the eye can follow)
-    const s = sigOf(m), copies = made?.copies.seconds, more = made ? Math.min(1.4, parts.loop.torusPrint.toGo() - 0.2 * (copies ?? 3)) : 0;
+    const s = sigOf(m), copies = made?.copies.seconds, more = made ? longerBy(parts.loop.torusPrint.toGo(), copies) : 0;
     return { ready: !!made, copies, more, whole: (s.mirrors || []).length === 1 && !((s.orders || []).length || s.handles || s.cross || s.funnels) };
   }
   function unfoldUp(at = null, quiet = false) {
