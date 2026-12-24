@@ -28,7 +28,33 @@ test('a mark stands along the slider where its zoom does, and is away where the 
   assert.equal(detentAt(8, 0.35, 3.2), null);
   assert.ok(detentAt(2, 0.35, 3.2) < 1);
   // (the marks, in order, each once)
-  assert.deepEqual([...VIEW_ZOOM_DETENTS], [0.5, 1, 2, 4, 8]);
+  assert.deepEqual([...VIEW_ZOOM_DETENTS], [0.5, 1, 2, 4, 8, 100, 1000]);
+});
+
+test('on Riemann\'s sphere the slider goes on to a thousand: its scale and its marks stand still however far in the place in the middle lets one go, no mark lies on another, and where the picture ends the slider stands', () => {
+  const part = (more) => ({ style: { at: null, setProperty(name, v) { this.at = Number(v); } }, addEventListener() {}, setAttribute() {}, hidden: false, value: '0', min: '0', max: '0', ...more });
+  const marks = VIEW_ZOOM_DETENTS.map((z) => part({ dataset: { zoom: String(z) } })), heard = {}, slider = part({ addEventListener(type, f) { heard[type] = f; } });
+  let zs = null;
+  const row = createZoomRow({ row: part(), zoomIn: slider, out: part({ textContent: '' }), ticks: part({ children: marks }), zoom: () => zs, zoomBy(d) { zs.z *= Math.exp(d); } });
+  const shown = (max, min = 0.35) => { zs = { z: 1, min, max }; row.sync(true); return marks.filter((b) => !b.hidden); };
+  assert.deepEqual(shown(8).map((b) => b.dataset.zoom), ['0.5', '1', '2', '4', '8']);
+  assert.deepEqual(shown(1000).map((b) => b.dataset.zoom), ['1', '8', '100', '1000']);
+  // (the marks lie on 180 px of the card, and each is 26 wide)
+  for (const max of [3.2, 8, 1000]) { const at = shown(max).map((b) => 180 * b.style.at); for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 26, `to ${max}: ${at.map((x) => x.toFixed(0))}`); }
+  // (the ball turns under Play, and the place in the middle is another: nothing of the slider moves)
+  const stands = () => JSON.stringify([slider.min, slider.max, slider.value, marks.map((b) => [b.hidden, b.style.at])]);
+  zs = { z: 1, min: 0.35, max: 1000, end: 8 }; row.sync();
+  const was = stands(); for (const end of [17, 53, 300, 1000, 56, 8]) { zs = { ...zs, end }; row.sync(); assert.equal(stands(), was, `where one goes in to ${end}`); }
+  // (a hand draws it to its end where the picture ends at 53, and back: the picture comes out where the slider passes 53, and no sooner)
+  const draw = (z) => { slider.value = String(sliderOfZoom(z)); heard.input(); };
+  zs.end = 53; heard.pointerdown();
+  for (const [z, stand] of [[20, 20], [1000, 53], [100, 53], [54, 53], [40, 40], [0.35, 0.35]]) { draw(z); assert.ok(Math.abs(zs.z / stand - 1) < 1e-9 && Math.abs(zoomOfSlider(slider.value) / stand - 1) < 1e-9, `the hand at ${z}: the picture stands at ${zs.z}, the slider at ${zoomOfSlider(slider.value)}`); }
+  heard.pointerup();
+  // (a picture that a pointer has taken to 500 where its middle ends at 56: the slider takes it out by its own scale, 14 px of the 180 to 268)
+  zs = { z: 500, min: 0.35, max: 1000, get end() { return Math.max(56, this.z); } }; row.sync();
+  const at500 = Number(slider.value), span = Number(slider.max) - Number(slider.min);
+  heard.pointerdown(); for (let px = 2; px <= 14; px += 2) { slider.value = String(at500 - (px / 180) * span); heard.input(); }
+  assert.ok(Math.abs(zs.z - 500 * 2 ** (-(14 / 180) * span)) < 1e-6 && zs.z > 260, `14 px back: ${zs.z}`);
 });
 
 test('a zoom is written as its number alone: a half as a fraction, no "×", and as few digits as say it', () => {

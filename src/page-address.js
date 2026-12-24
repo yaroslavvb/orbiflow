@@ -206,7 +206,7 @@ export function fullAddress(state) {
 
 /** What an address says beyond the shape: the print, the eye, the figure, what is chosen. */
 export function lookOf(hash, model, opts) {
-  const { prints, eye0, flatChartOf, clampPatZoom, defaultTabOf } = opts;
+  const { prints, eye0, flatChartOf, defaultTabOf } = opts;
   const q = new URLSearchParams(String(hash || '').replace(/^#/, '')), n = featuresOf(model).length;
   const a = (q.get('a') || '').split(/[,_]/).map(Number), eye = (q.get('eye') || '').split('_').map(Number);
   const zv = Number(q.get('z'));
@@ -222,7 +222,7 @@ export function lookOf(hash, model, opts) {
     chartParam: (() => { const c = chartOf(hash); if (!isRadialChart(c)) return null; const v = Number(q.get(c === 'soft' ? 'pull' : 'reach') || NaN); return Number.isFinite(v) ? v : null; })(),
     viewed: q.has('v') && q.get('v') !== '',
     euclidChart: eSub ? flatChartOf(hash, eSub) : null,
-    zoom: Number.isFinite(zv) && zv > 0 ? clampPatZoom(zv, model.kind) : 1,
+    zoom: Number.isFinite(zv) && zv > 0 ? zv : 1,                             // (its chart's own ends: page-load.js, openZoom)
     viewOffset: pan.length === 2 && pan.every(x => Math.abs(x) < (model.kind === 'H' ? 1e12 : 1e4)) ? pan : [0, 0],
     deep,
     sphereChart: sphereChartOf(hash, sphereSubtype(model)),

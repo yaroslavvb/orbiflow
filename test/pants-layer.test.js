@@ -292,7 +292,7 @@ test('the cut is in the address under the Pants alone, by its name, and read bac
     zipPos: null, unfPos: null, playPath: null, isPlayingGo: false,
   };
   const said = (a) => { const hit = /(?:^|[#&?])cut=([^&]*)/.exec(a); return hit ? hit[1] : null; };
-  const opts = { prints: ['jets', 'chain', 'pants'], eye0: base.eye0, flatChartOf: () => 'plane', clampPatZoom: (z) => z, defaultTabOf: () => 'pattern' };
+  const opts = { prints: ['jets', 'chain', 'pants'], eye0: base.eye0, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
   assert.equal(said(fullAddress(base)), null, 'the surface\'s own cut: nothing said');
   assert.match(fullAddress(base), /(^|&)print=pants(&|$)/);
   for (const name of ['linked', 'paired', 'chain', 'chain2', 'cross']) {

@@ -8,6 +8,7 @@ import { createWavesGL, shortGlobeTaps, behindGlobe } from '../src/waves-gl.js';
 import { buildWaves } from '../src/waves.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
+import { euclidChartGeom, defaultRiemannView, spinRiemannView } from '../src/euclid-chart.js';
 import { swapGlobals } from './_dom.js';
 
 function makeMockGLCanvasEnv() {
@@ -213,6 +214,23 @@ test('waves-gl keeps canvas dimensions constant across tier switches, slices UBO
     }
     assert.equal(env.fboCreates.length, createsAfterWarm, 'FBO pool reuses all 3 tier blur sizes without re-creating');
     assert.equal(env.fboDeletes.length, 0);
+  } finally {
+    env.restore();
+  }
+});
+
+test('far in on Riemann\'s sphere the shutter is as long as the way that the picture shows of a turn, and not as the ball\'s far edge goes', () => {
+  const W = 1705, H = 1082, env = makeMockGLCanvasEnv();
+  try {
+    const wgl = createWavesGL(env.overlay), m = makeModel(parseSignature('442')), domain = buildFluidDomain(m), set = buildWaves(m, domain), Vi = [1, 0, 0, 0, 1, 0], ball = defaultRiemannView('wallpaper');
+    wgl.setVisible(true);
+    const taps = (zoom, angle) => {
+      const G = euclidChartGeom('riemann', W, H, { zoom, riemannView: spinRiemannView(ball, angle) });
+      assert.equal(wgl.render({ W, H, dpr: 1, dark: true, set, domain, picToDom: { kind: 'E', Vi }, view: { chart: 'riemann', euclidGeom: G, cx: G.cx, cy: G.cy, Rpx: G.Rpx, scaleE: G.scaleE }, shut: { open: 1, exposed: 1, taps: 16, before: { kind: 'E', Vi, riemannView: ball } }, tier: 0 }), true);
+      return wgl.stats().shutTaps;
+    };
+    // (a hundredth of a turn's radian about the middle takes the corners 10 px, whatever the zoom; the ball's edge goes 5 px at 1, and 5,000 at a thousand times)
+    assert.ok(taps(1, 0.02) > 1 && taps(1000, 0.01) <= taps(1, 0.02) && taps(1, 0.4) > 2 * taps(1000, 0.01), `${taps(1000, 0.01)} moments a thousand times in, ${taps(1, 0.02)} at 1 for as long a way, ${taps(1, 0.4)} for a long one`);
   } finally {
     env.restore();
   }

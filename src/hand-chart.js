@@ -203,7 +203,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   };
   const panMultiStep = (sx, sy, source = 'drag') => {
     const d = Math.hypot(sx, sy);
-    if (!(d > 1e-6)) return;
+    if (!(d > 0)) return;
     const parts = Math.max(1, Math.ceil(d / 0.45));
     for (let i = 0; i < parts; i++) onPan([0, 0], [sx / parts, sy / parts], i + 1 < parts, false, source);
   };
@@ -335,7 +335,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   /**
    * The picture goes by (dx, dy) px of the screen, at once: as a swipe's step does (the middle of the picture goes as
    * far as the fingers went), without the swipe's filter. Each is a plain slide of the middle along its own line; or, in the
-   * deep camera, of the place (x, y) between the fingers.
+   * deep camera and on Riemann's sphere, of the place (x, y) between the fingers.
    */
   const slideBy = (dx, dy, x = NaN, y = NaN) => {
     if (D.lockY) dy = 0;
@@ -348,6 +348,8 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
     }
     if (D.kind !== 'H') {
       const Ge = bentGeom(), sc = planePx(Ge);
+      // (Riemann's sphere goes with the place between the fingers, which away from its middle goes less far for the same turn)
+      if (Ge && Ge.chartId === RIEMANN_ID && Number.isFinite(x + y)) { stepAnchoredS2(true, Ge, x, y, dx, dy, 'drag'); return; }
       onPan([0, 0], Ge && Ge.chartId === RING_ID ? [dx / ringMid(Ge), 0] : [dx / sc, -dy / sc], true);
       return;
     }

@@ -290,7 +290,7 @@ test('clampZoom, chartGeom, viewRadius, projectInto/unproject round-trip and UHP
   assert.equal(ZOOM_MIN, 0.35);
   assert.equal(ZOOM_MAX, 8.0);
   assert.equal(clampZoom(0.1), ZOOM_MIN);
-  assert.equal(clampZoom(20), ZOOM_MAX);
+  assert.equal(clampZoom(20), 20, 'how far in one may go is the page\'s to say');
   assert.equal(clampZoom(2.5), 2.5);
   assert.equal(clampZoom(NaN), 1);
   assert.equal(clampZoom(0), 1);

@@ -211,7 +211,7 @@ test('an address says tc= while an assignment is on under the Jets, and reads it
   // (only letters, digits, the dot and the underline: what an address inside a frame may carry)
   assert.match(base.tc, /^[a-z0-9._]+$/);
 
-  const opts = { prints: ['jets', 'chain'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', clampPatZoom: (z) => z, defaultTabOf: () => 'pattern' };
+  const opts = { prints: ['jets', 'chain'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
   assert.equal(lookOf('#k=3333&print=jets', m, opts).tc, '', 'an address that says nothing');
   assert.equal(lookOf('#' + on, m, opts).tc, 'g1_c3.1.0_t2.1.1', 'what the page writes, it reads');
   assert.equal(lookOf('#k=3333&print=jets&tc=p3.102.012', m, opts).tc, 'p3.102.012');
