@@ -11,11 +11,12 @@ export function createPassPrograms(gl, specs, { off = false } = {}) {
   // (the card's word that a program is made, where it gives one; where it gives none, to ask is to wait)
   const said = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
   const ext = said && typeof said.COMPLETION_STATUS_KHR === 'number' ? said : null;
-  let pending = null, programs = null, failed = off;
+  let pending = null, programs = null, failed = off, error = null;
   try {
     if (!failed) pending = stageProgramSpecs(gl, specs);
-  } catch {
+  } catch (err) {
     failed = true;
+    error = err;
   }
 
   function poll(wait = false) {
@@ -24,8 +25,9 @@ export function createPassPrograms(gl, specs, { off = false } = {}) {
     try {
       programs = finalizeReadyBatch(gl, pending, wait ? null : ext);
       if (programs) pending = null;
-    } catch {
+    } catch (err) {
       failed = true;
+      error = err;
       cleanupStagedPrograms(gl, pending);
       pending = null;
     }
@@ -37,6 +39,8 @@ export function createPassPrograms(gl, specs, { off = false } = {}) {
     poll,
     ready: () => !!programs,
     failed: () => failed,
+    /** What the card said of a program that it could not make, or null. */
+    why: () => error,
     list: () => programs,
     /** Whether another program that was begun can be taken without waiting for it. */
     linked: (st) => !ext || !!gl.getProgramParameter(st.prog, ext.COMPLETION_STATUS_KHR),

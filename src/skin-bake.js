@@ -7,13 +7,15 @@
 // and, by the painted figure, a place of the pattern: the program that paints the figure draws it here once more, lying flat.
 //
 //   const bake = createSkinBake(gl, { gone, back })    gone: the context was lost, and every picture with it; back: it has come again, and a picture can be laid anew
+//   bake.ready()      has the card made its program? (begun with the bake; a picture laid before that waits for it)
 //   bake.lay({ shape, rule, picture, cell, front, back }, size, px)  -> { tex, box, sides }   the picture, and where it lies on the tile:
 //                     a point p of the tile is at (p − box.xy) box.zw of it. rule: the print as a rule (skin-print.js), or null and `picture`
 //                     the canvas the Pattern has drawn; front, back: the figure's own colours, where a print ends; px: pixels of it to a CSS pixel.
 //                     sides: 2 where the back of the sheet's triangles stands beside their front: a rule has each piece in its other tone
 //                     there, as the Pattern has a mirror image. (A drawn print is one ink, seen from either side)
 
-import { GLSL_HEAD, compileProgramWithUniforms } from './gl-utils.js';
+import { GLSL_HEAD } from './gl-utils.js';
+import { createPassPrograms } from './fluid-pass-gl.js';
 import { createPrintPass, PRINTED_VERTEX } from './gl3-printed.js';
 import { patchFragment } from './gl3-shaders.js';
 import { TORUS_UNIT, createTorusTile } from './gl3-torus-tile.js';
@@ -51,22 +53,30 @@ export function skirtOf({ tile, uv, tri }, far) {
 }
 
 export function createSkinBake(gl, { gone = () => {}, back = () => {} } = {}) {
-  let made = null, flat = null;
+  let made = null, flat = null, ext = null, most = 1, program = null;
+  /** What the card can do is asked before it is given the program to make: an answer waits for all that it has in hand. */
+  function begin() {
+    ext = gl.getExtension('EXT_texture_filter_anisotropic');
+    most = ext ? Math.min(16, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
+    program = createPassPrograms(gl, [[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true), { label: 'skin-bake' }]]);
+  }
+  begin();
   gl.canvas.addEventListener?.('webglcontextlost', () => { made = null; gone(); });
-  gl.canvas.addEventListener?.('webglcontextrestored', () => back());
+  gl.canvas.addEventListener?.('webglcontextrestored', () => { begin(); back(); });
 
   function make(size, sides) {
     if (made && made.size === size && made.sides === sides) return made;
-    const old = made, tex = gl.createTexture(), fbo = gl.createFramebuffer(), ext = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (!program.poll(true)) throw program.why();
+    const old = made, tex = gl.createTexture(), fbo = gl.createFramebuffer();
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(size)) + 1, gl.RGBA8, sides * size, size);
     for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, most);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     if (old) { gl.deleteTexture(old.tex); gl.deleteFramebuffer(old.fbo); }
-    const program = old ? null : (({ prog, u }) => ({ p: prog, u }))(compileProgramWithUniforms(gl, GLSL_HEAD + PRINTED_VERTEX, patchFragment(true), 'skin-bake'));
-    made = { size, sides, tex, fbo, passes: old ? old.passes : [createPrintPass(gl, program, TORUS_UNIT), createPrintPass(gl, program, TORUS_UNIT)], wear: old ? old.wear : createSkinWear(gl), tile: old ? old.tile : createTorusTile(gl, () => {}) };
+    const [{ prog: p, u }] = program.list(), pass = () => createPrintPass(gl, { p, u }, TORUS_UNIT);
+    made = { size, sides, tex, fbo, passes: old ? old.passes : [pass(), pass()], wear: old ? old.wear : createSkinWear(gl), tile: old ? old.tile : createTorusTile(gl, () => {}) };
     return made;
   }
   /** The skirt and the sheet as they lie on the tile, their places in the pattern as the figure has them: two meshes, and a shape for the printed pass of each. */
@@ -88,6 +98,7 @@ export function createSkinBake(gl, { gone = () => {}, back = () => {} } = {}) {
   }
 
   return {
+    ready: () => program.poll() || program.failed(),
     lay({ shape, rule = null, picture = null, cell = null, front, back }, size = 2048, px = 1) {
       // (between two of its pictures the renderer has its canvas bound, blending and depth on, and sets the rest at the head of each: render3d-passes.js,
       // drawScene. So it is left so below, and nothing of it is asked for here. A question to the card waits for all it has in hand: with the Jets on *632, 14 ms of a frame of 16)
