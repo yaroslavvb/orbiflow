@@ -17,10 +17,11 @@
 //     crowns   for each crown { s: the side of the cell that its neck is on, end: the figure's }
 //     rails    the rims of the plain mirrors, as lines; seams: the lines that the cross-caps are pinched along
 
-import { form } from './vendor/folding/hyperbolic/h2.js';
+import { apply, footOn, form, onSheet } from './vendor/folding/hyperbolic/h2.js';
 import { crosscapPoint } from './gl3-mesh.js';
 import { add3 as add, cross3 as cross, dot3 as dot, norm3 as unit, scale3 as scale } from './gl-math.js';
 import { ballSheet } from './skin-ball.js';
+import { createRest } from './in-steps.js';
 import { isMouth, makeWorld } from './unfold-handle-cell.js';
 import { HORN_LOG, ballReach } from './unfold-lead.js';
 
@@ -52,6 +53,60 @@ function capOn(ball, e) {
 /** A circle on the ball's end e: its neck's rim, once round. */
 const ringOf = (ball, e, many = 96) => { const { E, N } = axesOf(e.dir); return Array.from({ length: many + 1 }, (_, i) => { const a = (2 * Math.PI * (i % many)) / many, x = e.rimR * Math.cos(a), y = e.rimR * Math.sin(a); return [0, 1, 2].map((k) => ball.c[k] + e.dir[k] * e.rimH + x * E[k] + y * N[k]); }); };
 
+/**
+ * The mesh of the cell and where its points are, with every edge halved, and halved again, that the figure bends well away from: where the ends stand in rings the seam swings from
+ * ring to ring in a few of the mesh's steps. An edge of the rim lies on another, over a seam or round a handle's tube, and both are halved or neither.
+ *   stand   (u, piece) => where the point u of the cell is on the leaf `piece`
+ */
+function* finer(W, { scene: { hyp: { mesh } }, pos, stand }, size, rest) {
+  const { normals } = W.cell, U = [...mesh.U], piece = [...mesh.piece], fade = mesh.fade ? [...mesh.fade] : null, P = [...pos], on = (v) => normals.findIndex((nm) => Math.abs(form([U[3 * v], U[3 * v + 1], U[3 * v + 2]], nm)) < 1e-9 * U[3 * v + 2]);
+  // (the points stay where they are, and so an edge that is straight enough is so for good: a round looks at what the one before it has cut, and at no other)
+  let tri = [...mesh.tri];
+  const straight = new Set(), whole = [], keyOf = (a, b) => (a < b ? a * 2 ** 26 + b : b * 2 ** 26 + a);
+  for (let round = 0; round < 4; round++) {
+    const edges = new Map(), told = new Map(), spot = (v) => [0, 1, 2].map((i) => Math.round((P[3 * v + i] / size) * 1e6)).join();
+    for (let t = 0; t < tri.length; t += 3) {
+      if (!(t & 511)) yield* rest();
+      for (let i = 0; i < 3; i++) { const a = tri[t + i], b = tri[t + ((i + 1) % 3)], k = keyOf(a, b), e = edges.get(k); if (e) e.rim = false; else edges.set(k, { a, b, rim: true, mid: -1 }); }
+    }
+    let any = false, asked = 0;
+    for (const e of edges.values()) {
+      if (!(asked++ & 15)) yield* rest();
+      const { a, b, rim } = e, long = Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1], P[3 * a + 2] - P[3 * b + 2]);
+      if (!(long > 0.02 * size) || straight.has(keyOf(a, b))) continue;
+      const pair = rim ? [spot(a), spot(b)].sort().join('|') : '';
+      let u = onSheet([0, 1, 2].map((i) => U[3 * a + i] + U[3 * b + i]));
+      if (rim) { const s = on(a); if (s >= 0 && s === on(b)) u = footOn(normals[s], u); }
+      // (the hinge's points are the cell's: an edge from one of them to its mirror image is on that)
+      const leaf = Math.max(piece[a], piece[b]), q = stand(u, leaf), off = Math.hypot(...[0, 1, 2].map((i) => q[i] - (P[3 * a + i] + P[3 * b + i]) / 2)), bends = rim && told.has(pair) ? told.get(pair) : off > 0.08 * long;
+      if (rim) told.set(pair, bends);
+      if (!bends) { straight.add(keyOf(a, b)); continue; }
+      any = true; e.mid = U.length / 3;
+      U.push(...u); P.push(...q); piece.push(leaf); if (fade) fade.push((fade[a] + fade[b]) / 2);
+    }
+    if (!any) break;
+    const out = [];
+    for (let t = 0; t < tri.length; t += 3) {
+      if (!(t & 1023)) yield* rest();
+      const v = [tri[t], tri[t + 1], tri[t + 2]], m = [0, 1, 2].map((i) => edges.get(keyOf(v[i], v[(i + 1) % 3])).mid), many = m.filter((x) => x >= 0).length;
+      if (!many) { whole.push(...v); continue; }
+      if (many === 3) { out.push(v[0], m[0], m[2], m[0], v[1], m[1], m[2], m[1], v[2], m[0], m[1], m[2]); continue; }
+      // (turned so that its first edge is halved, and with two of them its last too)
+      const i = many === 1 ? m.findIndex((x) => x >= 0) : (m.findIndex((x) => x < 0) + 2) % 3, [a, b, c] = [v[i], v[(i + 1) % 3], v[(i + 2) % 3]], ab = m[i], ca = m[(i + 2) % 3];
+      if (many === 1) out.push(a, ab, c, ab, b, c);
+      else out.push(a, ab, ca, ab, b, c, ab, c, ca);
+    }
+    tri = out;
+  }
+  tri = [...whole, ...tri];
+  yield* rest();
+  const n = U.length / 3, X = new Float64Array(3 * n), uv = new Float32Array(2 * n);
+  for (let v = 0; v < n; v++) { if (!(v & 1023)) yield* rest(); const x = apply(W.A, [U[3 * v], U[3 * v + 1], U[3 * v + 2]]); if (piece[v]) x[0] = -x[0]; X.set(x, 3 * v); uv[2 * v] = x[0] / (1 + x[2]); uv[2 * v + 1] = x[1] / (1 + x[2]); }
+  yield* rest();
+  const fine = { ...mesh, n, X, U: Float64Array.from(U), uv, piece: Uint16Array.from(piece), tri: Uint32Array.from(tri), ...(fade ? { fade: Float32Array.from(fade) } : {}) };
+  return { scene: { n, hyp: { mesh: fine, handle: { W } }, M: { xy: uv, tri: fine.tri } }, pos: Float32Array.from(P), stand };
+}
+
 export function* bodySheet(ends, tagOf, P) {
   const ball = P.pieces.length === 1 ? P.pieces[0] : null, list = inTurn(ends), many = (kind) => list.filter((e) => e.kind === kind).length;
   if (!list || !ball || ball.shape || !(ball.R > 0)) return null;
@@ -60,8 +115,13 @@ export function* bodySheet(ends, tagOf, P) {
   if (!W || W.sides.some((_, s) => !(form([0, 0, 1], W.cell.normals[s]) > 0))) return null;
   yield;
   const caps = ball.ends.filter((e) => e.kind === 'cross').map((e) => capOn(ball, e)), own = ball.ends.map((e) => (e.kind === 'crown' ? { ...e, kind: 'mirror' } : e.kind === 'cross' ? caps.find((x) => x.tube.c === e.c).port : e));
-  const sheet = yield* ballSheet({ ...P, pieces: [{ ...ball, ends: own }], tubes: [...(P.tubes || []), ...caps.map((x) => x.tube)] }, W, list.map(({ kind, f, c, s }) => (kind === 'point' ? { f } : kind === 'cuff' ? { c, s } : { c })), plain.map(() => null));
-  if (!sheet || !sheet.pos.every(Number.isFinite)) return null;
+  // (with as many rings as Unfold's own, and a horn's end in whole triangles: this sheet is laid on the figure here, and neither made finer for it nor rid of its slivers by skin-smooth.js and
+  // skin-even.js. A coarse one has parts turned over as soon as a Length is pulled out)
+  const rest = createRest(), laid = yield* ballSheet({ ...P, pieces: [{ ...ball, ends: own }], tubes: [...(P.tubes || []), ...caps.map((x) => x.tube)] }, W, list.map(({ kind, f, c, s }) => (kind === 'point' ? { f } : kind === 'cuff' ? { c, s } : { c })), plain.map(() => null), rest, [], { share: 1, across: false });
+  if (!laid || !laid.pos.every(Number.isFinite)) return null;
+  yield;
+  // (where all the ends stand in the picture's plane the mesh is fine enough as it is)
+  const sheet = own.every((e) => Math.abs(e.dir[1]) < 1e-6) ? laid : yield* finer(W, laid, ball.R, rest);
   yield;
   // (the cell's ends in their order, as the front's are: a cone point is known by its number, every other end by its side)
   const tags = new Map(), at = [], key = (e) => (e.kind === 'point' ? 'f' + e.cls : 's' + e.side);
