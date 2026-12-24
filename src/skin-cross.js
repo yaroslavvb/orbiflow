@@ -132,7 +132,7 @@ function sewnOf({ U, piece, pos, tri }, scene) {
   const leafOf = (a, b, c) => piece[[a, b, c].reduce((x, y) => (off(y, hinge) > off(x, hinge) ? y : x))];
   /** The side of the cell that the edge from a to b lies on, −1: none. (The points of Unfold's mesh are told to some seven digits.) */
   const sideOf = (a, b) => { let least = 1e-6, at = -1; for (let j = 0; j < k; j++) { const d = Math.max(off(a, j), off(b, j)); if (d < least) { least = d; at = j; } } return at; };
-  const groups = new Map(), still = new Set(), sewn = [], mirrors = [], feet = new Map();
+  const groups = new Map(), still = new Set(), sewn = [], mirrors = [], crossed = [], creases = [], feet = new Map();
   for (const e of rimOf(tri, n, leafOf)) {
     const s = sideOf(e.a, e.b), key = s + '/' + e.leaf;
     if (s < 0) { still.add(e.a); still.add(e.b); continue; }
@@ -171,11 +171,12 @@ function sewnOf({ U, piece, pos, tri }, scene) {
     } else if (type === 'cross') {
       if (leaf) continue;
       const both = far(end((s + k - 1) % k, s)) + far(end(s, (s + 1) % k));
+      crossed.push([...new Set(g.edges.flatMap((e) => [e.a, e.b]))].sort((i, j) => at(i) - at(j)));
       sew(g, groups.get(s + '/1') || none, (i) => both - at(i), at, onLine, 1e-6);
     } else if (type === 'open') for (const e of g.edges) { still.add(e.a); still.add(e.b); }
-    else if (!leaf) sew(g, groups.get(s + '/1') || none, at, at, onLine, 1e-6);
+    else if (!leaf) { creases.push([...new Set(g.edges.flatMap((e) => [e.a, e.b]))].sort((i, j) => at(i) - at(j))); sew(g, groups.get(s + '/1') || none, at, at, onLine, 1e-6); }
   }
-  return { sewn, mirrors, still, feet };
+  return { sewn, mirrors, crossed, creases, still, feet };
 }
 
 // ---- the sheet, whole ---------------------------------------------------------------------------------------------------
@@ -261,7 +262,7 @@ function* ringed(sheet, m, parts, map, as) {
   yield;
   cutting.refine(map.place, LONGEST);
   yield;
-  const cut = cutting.done(), { sewn, mirrors, still, feet } = sewnOf(cut, scene), necks = necksOf(m, parts, map), body = cut.piece.length, P = new Float64Array(3 * body);
+  const cut = cutting.done(), { sewn, mirrors, crossed, creases, still, feet } = sewnOf(cut, scene), necks = necksOf(m, parts, map), body = cut.piece.length, P = new Float64Array(3 * body);
   const u = [0, 0, 0], p = [0, 0, 0], lay = function* (parts, map, P) { const W = mul(parts.from, map.frame); for (let i = 0; i < body; i++) { if (i && !(i % AT_ONCE)) yield; for (let k = 0; k < 3; k++) u[k] = cut.U[3 * i + k]; P.set(apply(W, map.place(u, cut.piece[i], p)), 3 * i); } };
   yield;
   yield* lay(parts, map, P);
@@ -289,7 +290,7 @@ function* ringed(sheet, m, parts, map, as) {
   const all = new Float32Array(3 * n); { let o = 0; for (const x of pos) { all.set(x, o); o += x.length; } }
   const T = n > 65535 ? Uint32Array.from(tri) : Uint16Array.from(tri), one = spotsOf(all, tri, still, sheet.radius, P);
   yield;
-  const relaxer = yield* createRelaxer({ pos: all, tri: T, sewn, mirrors: rims, still, one });
+  const relaxer = yield* createRelaxer({ pos: all, tri: T, sewn, mirrors: [...rims, ...crossed], creases, still, one });
   return {
     pos: all, tri: T, relaxer, n, piece, rings, sewn,
     * place(m, P) {

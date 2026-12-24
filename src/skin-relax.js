@@ -18,10 +18,14 @@
 // A long slider lays the far side of a surface so far out in the pattern that a motion of the whole of it has no digits left to tell how two points there lie to each other: seams would open and
 // triangles turn over by rounding alone. So no motion of the whole is told here. The sheet is taken in patches, and every place, every seam and every mirror is told from a point near it.
 //
-//   createRelaxer({ pos, tri, sewn, mirrors, still, one })  (in steps: in-steps.js)  -> { settle(places), relax(places, bent, rounds), weld(pos), drawn(), normals(), many }
+// Where a figure is its own mirror image, front to back, the pattern on it is too, and the crease between the two is one of the pattern's straight lines. A sheet is not quite alike on both sides, nor is it ever quite at
+// rest: so its crease would come to lie beside that line, by a ten-thousandth here and there. It is laid on it, so that the figure can be cut there along the pattern's line (body-map.js) and nothing is left over.
+//
+//   createRelaxer({ pos, tri, sewn, mirrors, creases, still, one })  (in steps: in-steps.js)  -> { settle(places), relax(places, bent, rounds), weld(pos), drawn(), normals(), many }
 //       sewn     [{ a, b, turn }]   the points a[k] and b[k] of the sheet are one point of the surface. One motion of the pattern carries every place of b
 //                                   to that of a: with the pattern's own hand (turn 1), or as a mirror image (turn −1)
 //       mirrors  [[points]]         each list lies along one mirror
+//       creases  [[points]]         each list may lie along one line of the pattern: it is held there where it is laid straight, and comes to rest beside that line of its own accord
 //       still    [points]           these stay
 //       one      [[i, j]]           neighbours in one place on the figure: they are one point, and have one place in the pattern
 //       settle(places)              places: Float64Array, three numbers a point (the hyperboloid). How every point's place at rest stands to its first one
@@ -31,7 +35,7 @@
 //       drawn()                     the sheet's triangles without those that have no size, two of their corners being one point
 //       normals()                   the sheet's normals, lit as one over every seam, also where the sheet comes back to it with its other side
 
-import { I3, apply, inv, mul } from './hyp.js';
+import { I3, apply, inv, mcross, mul, unitPt } from './hyp.js';
 
 /** No neighbour weighs less than this part of its mean value weight. */
 const LEAST = 0.05;
@@ -49,6 +53,8 @@ const AT_ONCE = 1e5, READ = 12000;
 const FAR = 1.02;
 /** The cosh of how far a point is at the most from the one that its place is told from, and of how far two points are apart that tell which way a seam goes on. */
 const WIDE = 1.8, APART = 1.005;
+/** So far off a straight line, as a sine, may a crease go on from a point of it and be laid straight; and so far from its line it may come to rest and be taken to belong there. */
+const STRAIGHT = 1e-6, BESIDE = 2e-3;
 
 /**
  * The frame at a place has its first axis straight outward from the middle of the picture and its second to the left of that; its third is the place. This is the frame at the place b of P as the one
@@ -70,7 +76,7 @@ const D = new Float64Array(9);
 const seen = (P, i, j) => { between(P, 3 * i, 3 * j, D); return [...D]; };
 const wayTo = (P, i, j) => { between(P, 3 * i, 3 * j, D); const l = Math.hypot(D[2], D[5]); return l > 0 ? [D[2] / l, D[5] / l] : [1, 0]; };
 
-export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], one = [] }) {
+export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], creases = [], still = [], one = [] }) {
   const n = pos.length / 3;
   // ---- the points of the surface: each with the sheet's points that are it, and the seams crossed from the first of them to every other (its word)
   const near = new Map(), cls = new Int32Array(n).fill(-1), word = new Int32Array(n), first = [], led = [], loops = [], words = [{ from: -1, seam: -1, back: false }], made = new Map();
@@ -160,7 +166,14 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], 
     return best;
   }
 
-  let stay = null, corner = null;
+  /** Whether a crease is laid along one line: from each of its points the ways to the two beside it run opposite. */
+  const isStraight = (P, list) => list.every((i, x) => { if (!x || x + 1 === list.length) return true; const [a, b] = wayTo(P, i, list[x - 1]), [c, d] = wayTo(P, i, list[x + 1]); return a * c + b * d < 0 && Math.abs(a * d - b * c) < STRAIGHT; });
+  /** The line of a mirror or of a crease, as its point x has it: told in the frame of that point's hub. */
+  const lineAt = (P, frameOf, list, x) => { const [e, f] = wayTo(P, list[x], list[onward(P, list, x)]); return apply(frameOf(list[x]), [-f, e, 0]); };
+  const apartFrom = (line, c, [u, v, w]) => Math.abs(Math.abs(u * line[3 * c] + v * line[3 * c + 1] - w * line[3 * c + 2]) - 1) > 1e-6;
+
+  // (straight: the creases that belong on a line. Told by settle)
+  let stay = null, corner = null, straight = [];
   /**
    * Everything that a state of the surface settles. P: the laid places. A point's place is told in the frame at a laid one near it, the hub of its patch: so every number here is small, however far out the sheet lies.
    * Within a patch neighbours have one frame, and the few that lie over a seam or in the next patch are each seen through a motion of its own.
@@ -201,16 +214,22 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], 
     }
 
     yield;
-    // (the line of a mirror, as each of its points has it)
     const line = new Float64Array(3 * many), on = new Uint8Array(many), met = corner || new Uint8Array(many);
     for (const list of mirrors) list.forEach((i, x) => {
-      const c = cls[i], [e, f] = wayTo(P, i, list[onward(P, list, x)]), [u, v, w] = apply(frameOf(i), [-f, e, 0]);
+      const c = cls[i], l = lineAt(P, frameOf, list, x);
       // (a point on two mirrors is a corner, and stays. Told once as well)
-      if (!corner && on[c] && Math.abs(Math.abs(u * line[3 * c] + v * line[3 * c + 1] - w * line[3 * c + 2]) - 1) > 1e-6) met[c] = 1;
-      if (!on[c] || first[c] === i) { on[c] = 1; line.set([u, v, w], 3 * c); }
+      if (!corner && on[c] && apartFrom(line, c, l)) met[c] = 1;
+      if (!on[c] || first[c] === i) { on[c] = 1; line.set(l, 3 * c); }
     });
     corner = met;
-    return { P, hub, frameOf, N: Float64Array.from(N), by, line, on, stays: stay.map((v, c) => v || corner[c]) };
+    const stays = stay.map((v, c) => v || corner[c]);
+    // (a crease is a line as long as no Twist turns the two sides against each other: so what it meets is asked each time. It belongs there where the two cross: the point may have been laid a little short of the mirror, with a neighbour that it is one with)
+    const crossing = new Map();
+    for (const list of straight) if (isStraight(P, list)) list.forEach((i, x) => {
+      const c = cls[i], l = lineAt(P, frameOf, list, x);
+      if (!on[c]) { on[c] = 1; line.set(l, 3 * c); } else if (!stays[c] && apartFrom(line, c, l)) { const q = mcross([line[3 * c], line[3 * c + 1], line[3 * c + 2]], l); stays[c] = 1; crossing.set(c, unitPt(q[2] < 0 ? q.map((v) => -v) : q)); }
+    });
+    return { P, hub, frameOf, N: Float64Array.from(N), by, line, on, stays, crossing };
   }
   /** The rounds: each point in turn to the middle of its neighbours, and past it. X: the places of the first points, and is changed. */
   function* go(X, { N, by, line, stays, on }, rounds) {
@@ -240,9 +259,10 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], 
     }
   }
   /** The places that the first points of all classes are laid at, each as its hub sees it. */
-  function start({ P, hub }) {
+  function start({ P, hub, crossing }) {
     const X = new Float64Array(3 * many);
     for (let c = 0; c < many; c++) { between(P, 3 * hub[c], 3 * first[c], D); X[3 * c] = D[2]; X[3 * c + 1] = D[5]; X[3 * c + 2] = D[8]; }
+    for (const [c, at] of crossing) X.set(at, 3 * c);
     return X;
   }
   /** The places of all the sheet's points in the pattern, from those of the first ones. */
@@ -282,6 +302,7 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], 
     yield;
     yield* rested(X, state, ROUNDS);
     yield;
+    straight = creases.filter((list) => isStraight(places, list) && list.every((i, x) => { const j = 3 * cls[i], [u, v, w] = lineAt(places, state.frameOf, list, x); return Math.abs(X[j] * u + X[j + 1] * v - X[j + 2] * w) < BESIDE; }));
     for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) for (const q of [1, 2]) {
       const i = tri[t + k], j = tri[t + ((k + q) % 3)], c = cls[i];
       if (first[c] !== i) continue;
