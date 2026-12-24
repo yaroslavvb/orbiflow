@@ -48,6 +48,7 @@ uniform float uTaps;
 uniform int uPass;       // 0 direct, 1 short exposure, 2 collect the short exposures
 uniform vec2 uPixels;    // native backing pixels
 uniform float uSoft;     // the exposure's soft end, in steps (0: the even step); a short exposure has none
+uniform float uLift;     // the marks' layer: what shows through it is taken to this power (COPY_LIFT_BY_NIGHT)
 varying vec2 vUv;
 // the exposure's light at u steps back from the frame's own moment: it rises over uSoft, holds to 1, falls to 1 + uSoft
 float shutW(float u) { return uSoft > 1e-4 ? clamp(min(u, 1.0 + uSoft - u) / uSoft, 0.0, 1.0) : 1.0; }
@@ -59,7 +60,11 @@ vec4 stored(vec4 c) { return vec4(clamp(lightOut(c.rgb), 0.0, 1.0), c.a); }
 void main() {
   // Draw the transparent layer once into the mesh texture. Texture row
   // zero is the top of the canvas and the bottom row of the framebuffer.
-  if (uMode == -1) { gl_FragColor = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y)); return; }
+  if (uMode == -1) {
+    vec4 c = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y));
+    gl_FragColor = c.a > 0.0 ? c * ((1.0 - pow(1.0 - min(c.a, 1.0), uLift)) / c.a) : c;
+    return;
+  }
   // Sharp WebGL2 mesh copy for unblurred motion frames (keeps the GL layer active without 2D fallback).
   if (uMode == -2) { gl_FragColor = texture2D(uTex, vUv); return; }
   // Texture row zero is the top of the picture. A short exposure is drawn
@@ -243,10 +248,20 @@ export function overlayUploadBounds(mode, W, H, w, h, geom) {
 }
 
 /**
+ * A mirror's line is 1.1 px wide. In a copy of the marks at a pixel to a CSS pixel a pixel of it has a part of the line's ink,
+ * and over a dark ground a part of the stored value is less than that part of the light: the marks of a ball that turned had
+ * 0.65 to 0.8 of the light that they have at rest. With what shows through the copy taken to this power they have 0.9 to 1 of
+ * it, and 1.1 on Peirce's square, whose marks stand on #c2 as a tile that was brought down once already. Over a light ground
+ * the two are alike.
+ */
+export const COPY_LIFT_BY_NIGHT = 1.3;
+
+/**
  * `under`: the Clocks' own canvas; the shutter's canvas is laid right over it, and shown only while a blurred
  * picture is on it.
  *   blur({ src, W, H, mode, geom: [cx, cy, scale], axis, angle, slide, taps, soft })   true if the picture was drawn
- *     (`soft`: the exposure's soft end, in steps; `taps` are laid over the whole of it)
+ *     (`soft`: the exposure's soft end, in steps; `taps` are laid over the whole of it. With `paintMesh` in place of a painted
+ *     `src`: `overlay`, the canvas of the marks, and `dark`, the theme it is seen in)
  *   hide()                                                                       the canvas put away
  *   isShown()
  */
@@ -282,7 +297,7 @@ export function createClocksShutter(under) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
     loc = {};
-    for (const name of ['uTex', 'uSize', 'uGeom', 'uMode', 'uAxis', 'uAngle', 'uSlide', 'uTaps', 'uPixels', 'uPass', 'uSoft']) loc[name] = gl.getUniformLocation(prog, name);
+    for (const name of ['uTex', 'uSize', 'uGeom', 'uMode', 'uAxis', 'uAngle', 'uSlide', 'uTaps', 'uPixels', 'uPass', 'uSoft', 'uLift']) loc[name] = gl.getUniformLocation(prog, name);
     fence = createGpuFenceTracker(gl);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; gl = null; shown = false; cv.hidden = true; overlayTex = null; overlayTexW = 0; overlayTexH = 0; if (fence) fence.onContextLost(); });
     return true;
@@ -391,6 +406,7 @@ export function createClocksShutter(under) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform1i(loc.uTex, 0);
     gl.uniform1i(loc.uMode, -1);
+    gl.uniform1f(loc.uLift, o.dark && ovW < vw ? COPY_LIFT_BY_NIGHT : 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

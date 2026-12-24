@@ -358,7 +358,7 @@ export function createClocksView(deps) {
     // multisampled buffer cost more than the upload on the Pixel. The
     // iPads benefit from avoiding the full image transfer above 1 MP.
     if (canvas.width * canvas.height >= 1_000_000 &&
-        shutter.blur({ ...opts, src: canvas, paintMesh, overlay })) return onShutter(opts.soft, overlay);
+        shutter.blur({ ...opts, src: canvas, paintMesh, overlay, dark: isDark() })) return onShutter(opts.soft, overlay);
     const pr = prepare(size);
     if (!pr || typeof document === 'undefined') return false;
     srcCv = sized(srcCv, canvas.width, canvas.height);

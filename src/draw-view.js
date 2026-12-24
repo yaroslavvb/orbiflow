@@ -409,7 +409,7 @@ export function createDrawView(deps) {
     const opts = exposeSphere({ W: size.W, H: size.H, mode: plan.mode, geom: null, axis, angle, slide, taps: 0, soft: 0 }, G, motion, travel, stepBefore);
     // (laid by the chip straight into the shutter's own source where it can be, the pane's marks over it there:
     // draw-chip.js. Else painted on a canvas first and handed over, as before.)
-    let done = shutter.blur({ ...opts, src: canvas, paintMesh: (gl, dst, w, h, flip) => meshFrame(gl, dst, w, h, flip, pr, t, dt), overlay });
+    let done = shutter.blur({ ...opts, src: canvas, paintMesh: (gl, dst, w, h, flip) => meshFrame(gl, dst, w, h, flip, pr, t, dt), overlay, dark: pr.dark });
     if (done) chipFrames++;
     else {
       srcCv = sized(srcCv, canvas.width, canvas.height);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createFidelityTracker } from '../src/fidelity.js';
 import { lightIn, lightOut } from '../src/gl-math.js';
-import { overlayUploadBounds, createClocksShutter } from '../src/clocks-shutter-gl.js';
+import { overlayUploadBounds, createClocksShutter, COPY_LIFT_BY_NIGHT } from '../src/clocks-shutter-gl.js';
 import { withPage } from './support/page-of.js';
 
 function makeCanvasFrame(w, h, bg, scrollRects, scrollRgb = [40, 175, 251]) {
@@ -175,7 +175,7 @@ test('overlayUploadBounds crops circular sphere charts and downsamples >1.2 MP H
 
 test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full viewport after bounded overlay composite (n-1212-195231)', (t) => {
   const viewports = [];
-  const uploads = { full: 0, sub: 0 };
+  const uploads = { full: 0, sub: 0 }, lifts = [];
   const drawCalls = [];
   const gl = {
     canvas: null, FRAMEBUFFER_COMPLETE: 1, FRAMEBUFFER: 2, TEXTURE_2D: 3, TEXTURE0: 4,
@@ -191,7 +191,7 @@ test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full vi
     bindBuffer() {}, bufferData() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
     bindFramebuffer() {}, checkFramebufferStatus: () => 1, framebufferTexture2D() {},
     bindTexture() {}, texParameteri() {}, useProgram() {}, activeTexture() {}, pixelStorei() {},
-    enable() {}, disable() {}, blendFunc() {}, uniform1i() {}, uniform1f() {}, uniform2f() {}, uniform3f() {},
+    enable() {}, disable() {}, blendFunc() {}, uniform1i() {}, uniform1f(at, v) { if (at === 'uLift') lifts.push(v); }, uniform2f() {}, uniform3f() {},
     viewport(x, y, w, h) { viewports.push([x, y, w, h]); },
     texImage2D(_t, _l, _if, _w, _h, _b, _f, _ty, data) { if (data !== null) uploads.full++; },
     texSubImage2D() { uploads.sub++; },
@@ -227,6 +227,32 @@ test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full vi
   assert.deepEqual(drawCalls[0], [exp.x0, exp.y0, exp.sw, exp.sh]);
   assert.deepEqual(drawCalls[0], [708, 86, 1994, 1992]);
   assert.deepEqual(drawCalls[1], [0, 0, 3410, 2164]);
+  // The copy is laid as light over a dark page alone, and only where it was brought down.
+  shutter.blur({ ...opts, dark: true });
+  shutter.blur({ ...opts, dark: true, src: { width: 896, height: 896 }, W: 448, H: 448, mode: 1, geom: [224, 224, 200], overlay: { tagName: 'CANVAS', width: 896, height: 896 } });
+  assert.deepEqual(lifts, [1, 1, COPY_LIFT_BY_NIGHT, 1]);
+});
+
+test("a mirror's line has the light of the rest in the shutter's copy of the marks, by night and by day", () => {
+  // one row of pixels across a line 1.1 px wide, at rest at two pixels to a CSS pixel, and as the copy has it: the mean of
+  // two and two, read between its pixels, and laid over the ground with the shader's power
+  const lineIn = (ink, alpha, ground, lift) => {
+    let rest = 0, copied = 0;
+    const seen = (a) => lightIn(a * ink + (1 - a) * ground) - lightIn(ground);
+    for (let at = 20; at < 22; at += 0.05) {
+      const full = Array.from({ length: 44 }, (_, i) => alpha * Math.max(0, Math.min(i + 1, at + 2.2) - Math.max(i, at))), half = Array.from({ length: 22 }, (_, i) => (full[2 * i] + full[2 * i + 1]) / 2);
+      for (let i = 2; i < 42; i++) {
+        const u = (i + 0.5) / 2 - 0.5, j = Math.floor(u);
+        rest += seen(full[i]);
+        copied += seen(1 - (1 - (half[j] * (1 - u + j) + half[j + 1] * (u - j))) ** lift);
+      }
+    }
+    return copied / rest;
+  };
+  const night = [0.87, 0.44, 0.078], day = [0.25, 0.4, 0.97];          // (marks.js, MIRROR_INK over a print, on the page's own grounds)
+  assert.ok(lineIn(...night, 1) < 0.75, `as it was: ${lineIn(...night, 1).toFixed(2)}`);
+  assert.ok(Math.abs(lineIn(...night, COPY_LIFT_BY_NIGHT) - 1) < 0.1, `by night: ${lineIn(...night, COPY_LIFT_BY_NIGHT).toFixed(2)}`);
+  assert.ok(Math.abs(lineIn(...day, 1) - 1) < 0.1, `by day, as it is: ${lineIn(...day, 1).toFixed(2)}`);
 });
 
 test('mr-05: clocks-ball-gl reports renderPath clocks-ball-gl (not 2d-blur), ignores late-frame rotational pops on moving ball, and still catches forced quality steps (n-1213-091017)', async () => {
