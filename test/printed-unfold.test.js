@@ -241,7 +241,7 @@ test('the final sheet keeps its scale and orientation on each screen, and return
 
 /** The pass's draws of a frame, each with what the program was told by then: `copies` or the whole `sheet`, where its print is read, and how much of it is gone. */
 function drawsOf(frame, width = 800, height = 600) {
-  const now = {}, draws = [], hear = (key, ...v) => { now[key] = v.at(-1); }, put = (kind) => () => draws.push({ kind, sheet: now.uSheet, source: now.uSource && [...now.uSource], gone: now.uGone || 0, seen: now.seen !== false });
+  const now = {}, draws = [], hear = (key, ...v) => { now[key] = v.at(-1); }, put = (kind) => () => draws.push({ kind, sheet: now.uSheet, source: now.uSource && [...now.uSource], place: now.uPlace && [...now.uPlace], gone: now.uGone || 0, seen: now.seen !== false });
   const gl = new Proxy({ uniformMatrix3fv: hear, uniform1f: hear, uniform1i: hear, colorMask: (on) => { now.seen = on; }, drawElements: put('mesh'), drawArrays: put('sheet') }, { get: (obj, key) => obj[key] ?? (() => {}) });
   createPrintPass(gl, { u: new Proxy({}, { get: (_, name) => name }) }, 0)({ zoom: 1, cellScale: 1, t: 0, ...frame }, { q: [0, 0, 0, 1] }, width, height, () => {});
   return draws;
@@ -270,6 +270,24 @@ test('the copies under the last picture of a surface that goes on without end ar
     assert.ok(sheet && lie.length > 1, sig);
     // (all of them are at rest: a place of the screen is one place of the pattern, whether a copy shows it or the sheet)
     for (const d of lie) assert.ok(d.source.every((v, i) => Math.abs(v - sheet.source[i]) < 1e-6 * Math.max(1, Math.abs(v))), `${sig} at ${tile}: ${d.source}, and the sheet at ${sheet.source}`);
+  }
+});
+
+test('beside a strip and round a rosette the pattern\'s own ground comes up over the last picture of the copies, and does not stand there at a stroke', () => {
+  // (the Pebbles lie on a ground of their own, 20 levels from the page's: over a third of the pane went black in one picture as the last copies came)
+  for (const sig of ['ii', 'ix', '2*i', '*22i', '4.', '*4.']) {
+    const shape = shapeOf(opening(sig).model, 1, false), last = drawsOf({ shape, tile: 0.7999 });
+    assert.ok(last.length && last.every((d) => d.kind === 'mesh'), sig);
+    let left = 1;
+    for (const tile of [0.8001, 0.82, 0.84, 0.86, 0.88, 0.9]) {
+      const draws = drawsOf({ shape, tile }), sheet = draws.filter((d) => d.kind === 'sheet'), lie = draws.filter((d) => d.kind === 'mesh');
+      assert.equal(sheet.length, 1, `${sig} at ${tile}`);
+      const { gone } = sheet[0];
+      assert.ok(tile > 0.899 ? gone === 0 : gone < left && left - gone < 0.4 && lie.length >= last.length, `${sig} at ${tile}: ${gone} of it is still to come, over ${lie.length} pieces`);
+      // (a place of the screen is one place of the print, whether a copy shows it or the sheet)
+      for (const d of lie) assert.ok(d.gone === 0 && mul(d.source, inv3(d.place)).every((v, i) => Math.abs(v - sheet[0].source[i]) < 1e-6 * Math.max(1, Math.abs(v))), `${sig} at ${tile}: ${mul(d.source, inv3(d.place))} and not ${sheet[0].source}`);
+      left = gone;
+    }
   }
 });
 

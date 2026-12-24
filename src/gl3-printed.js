@@ -498,12 +498,13 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
     seat = t > 0 ? null : { x: w * (1 + f.shift[0]) / 2, y: h * (1 - f.shift[1]) / 2, unit: (w * f.x / 2) * (copy || !f.kappa ? 1 : shape.copies?.grown?.(0) ?? 1), M: f.kappa || !f.camera ? I3 : f.camera };
     // (a strip and a rosette do not fill the plane: what is there beside them is no sheet, and a rule says where the strip's print ends)
-    const alone = !!shape.fades && !f.disc && (plain || !!wear?.on);
+    const alone = !!shape.fades && !f.disc && (plain || !!wear?.on), beside = !!shape.fades && !f.disc && !alone;
     // (at the end: the copies whose edges are drawn, of a small tile a net of thousands; and those that are drawn themselves, where the whole print is on no one sheet)
     const last = f.ball && tile >= LANDS[-1], all = f.full || last || frame.lines, net = (all && shape.net?.(f.mid)) || null, whole = all && !(net && !plain) ? shape.whole?.(f.mid) ?? shape.copies : null;
-    const late = f.full && f.disc && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1;
-    // (past the waist of a funnel no copy lies, however many there are: what the pattern has there comes up over the last picture of them)
-    const past = late < 1 && shape.edges?.goesOn;
+    const comes = f.full && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1, late = f.disc ? comes : 1;
+    // (past the waist of a funnel no copy lies, however many there are, nor beside a strip: what the pattern has there comes up over the last picture of them. Beside a strip of stones that is their
+    // ground, and until Thu 24 Dec 2026 a third of the pane went black at a stroke)
+    const past = comes < 1 && (f.disc ? shape.edges?.goesOn : beside);
     const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over, over ? net ?? whole : shape.copies, late); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
     gl.useProgram(p); common(program);
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
@@ -546,7 +547,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     put(u.uSource, plain ? I3 : f.read);
     if (frame.lines && !(frame.gone < 1)) { if (pen) edging(true, 1); return; }
     if (f.full) {
-      const gone = past ? 1 - late : frame.gone > 0 ? frame.gone : 0;
+      const gone = past ? 1 - comes : frame.gone > 0 ? frame.gone : 0;
       if (past) { gl.depthMask(false); gl.uniform1i(u.uSheet, 0); copiesOver(1); gl.uniform1i(u.uSheet, 1); gl.depthMask(true); put(u.uSource, plain ? I3 : f.read); motif(shape.turns ? 0.5 : 0, NONE); }
       if (gone) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, gone); }
       if (worn) {
