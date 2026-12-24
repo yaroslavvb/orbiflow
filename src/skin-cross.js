@@ -196,7 +196,7 @@ function necksOf(m, { body, at, from }, map) {
     const e = corners.length ? map.ends.find((x) => x.kind === 'mirror' && x.c === neck) : null, chart = e && crownChart(m, k);
     if (!chart) return [];
     const y = map.patches[e.q].y, { refl } = body.geo.hex[y], over = mul(m.geo.glueOf[at[y] + ':' + e.i], chart.N);
-    return [{ k, chart, s: e.to.side, F: map.lifts.slice(0, 2).map(({ back, at: M }) => mul(from, mul(back ? mul(M[e.q], refl[(e.i + 1) % 3]) : M[e.q], over))) }];
+    return [{ k, chart, s: e.to.side, F: map.lifts.slice(0, 2).map(({ back, at: M }) => mul(mul(from, map.frame), mul(back ? mul(M[e.q], refl[(e.i + 1) % 3]) : M[e.q], over))) }];
   });
 }
 
@@ -262,7 +262,7 @@ function* ringed(sheet, m, parts, map, as) {
   cutting.refine(map.place, LONGEST);
   yield;
   const cut = cutting.done(), { sewn, mirrors, still, feet } = sewnOf(cut, scene), necks = necksOf(m, parts, map), body = cut.piece.length, P = new Float64Array(3 * body);
-  const u = [0, 0, 0], p = [0, 0, 0], lay = function* (parts, map, P) { for (let i = 0; i < body; i++) { if (i && !(i % AT_ONCE)) yield; for (let k = 0; k < 3; k++) u[k] = cut.U[3 * i + k]; P.set(apply(parts.from, map.place(u, cut.piece[i], p)), 3 * i); } };
+  const u = [0, 0, 0], p = [0, 0, 0], lay = function* (parts, map, P) { const W = mul(parts.from, map.frame); for (let i = 0; i < body; i++) { if (i && !(i % AT_ONCE)) yield; for (let k = 0; k < 3; k++) u[k] = cut.U[3 * i + k]; P.set(apply(W, map.place(u, cut.piece[i], p)), 3 * i); } };
   yield;
   yield* lay(parts, map, P);
   yield;

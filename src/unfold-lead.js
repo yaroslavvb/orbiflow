@@ -589,7 +589,8 @@ function bottlePlan(scene, pose) {
 // ---- a ball with necks, of the hyperbolic plane: a mirror's rim or a funnel beside cone points and cusps -----------------
 
 /** How far a crown's points stand round its neck from where the sheet's corners would come (turnOnto). */
-const crownTurn = (a, e) => turnOnto(a.corners, e.corners.map((order, i) => ({ turn: ((i + 0.5) * TAU) / e.corners.length + Math.PI / 2 + (e.roll || 0), order })));   // (round the neck as the mouth's own angle goes: gl3.js's radAt, from `front`)
+export const crownMark = (e, i) => ((i + 0.5) * TAU) / e.corners.length + Math.PI / 2 + (e.roll || 0);   // (round the neck as the mouth's own angle goes: gl3.js's radAt, from `front`)
+const crownTurn = (a, e) => turnOnto(a.corners, e.corners.map((order, i) => ({ turn: crownMark(e, i), order })));
 /**
  * The way along a crown for the points of the sheet near its mouth: a.put(d, ...) for a direction d from the ball's
  * middle. The neck, the gap and the cup are one surface of revolution in the picture, but the cup widens, so a ray from
@@ -598,9 +599,10 @@ const crownTurn = (a, e) => turnOnto(a.corners, e.corners.map((order, i) => ({ t
  *
  * The cup is the page's own (rim.js, cupOf): a tooth of its rim for every corner, an open end for one at infinity. There
  * the sheet has a needle, which goes up the end by the length of both (a.up), from the needle's mouth across the end's.
+ * a.turn: how far the crown's corners stand round the neck from the sheet's, where that is known (skin-ball.js) and not to be found by their orders.
  */
-function crownWay(a, scene, ball, ends, cell, N) {
-  const e = a.to.e, R = ball.R, cup = cupOf({ ...ball, c: [0, 0, 0] }, e), { rim } = cup, prof = a.prof, turn = crownTurn(a, e);
+export function crownWay(a, scene, ball, ends, cell, N) {
+  const e = a.to.e, R = ball.R, cup = cupOf({ ...ball, c: [0, 0, 0] }, e), { rim } = cup, prof = a.prof, turn = a.turn === undefined ? crownTurn(a, e) : a.turn;
   const D = e.dir, ey = cross(N, D), foot = (x) => (x.kind === 'spike' ? x.th0 : x.thB), wide = rim.wide[0];
   // how far round the crown's axis the ball is its own
   let far = 1.35;

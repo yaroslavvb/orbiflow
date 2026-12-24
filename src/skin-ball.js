@@ -1,0 +1,501 @@
+// skin-ball.js — a sheet that lies on the page's figure of a hyperbolic surface where the figure is one ball, whatever stands on it: cone points and
+// cusps, handles, funnels, mirrors plain and with corners. Pure: no DOM, no WebGL.
+//
+// The sheet is a cell twice over (unfold-handle-cell.js, makeWorld: a polygon with a corner for every cone point and a run of sides for every opening), the
+// cell on the half of the ball behind and its mirror image on the half toward the eye, joined all round along the ball's seam: as Unfold has it, whose tile
+// keeps the cell whole and opens the front. Unfold lays its own sheets on the same figures, from the shape its cell has when it is shut; here a point goes
+// from the cell to the figure and past no shape between, so that the cell only has to have the surface's ends and not its orders (skin-twin.js), and nothing
+// is asked of a kaleidoscope.
+//
+//   the rim of the cell   goes once round the half: a seam along the great circle from one end to the next, evenly by its length on the figure; an opening
+//                         along the half of its neck's rim
+//   the inside            evenly from its rim (unfold-cell.js, evenWithin), on the half as it is seen from the pole behind it, its openings pressed flat (pressing)
+//   a crown               along its neck, over the gap and up its cup (unfold-lead.js, crownWay); its corners stand round the neck where the figure has
+//                         them, a quarter turn from where the seams meet it, and the turn is made on the way down the neck
+//   a handle              each of its two cuffs is a strip of the cell that covers its half of the tube
+//   a funnel              beyond the waist the sheet runs on in a collar, which is the bell
+//   a cusp                the cell's needle goes up the horn, by its width: its mouth is the horn's foot
+//
+//   ballSheet(pose, W, names, marks) -> in steps (in-steps.js), { scene, pos, rails, stand } | null
+
+import { apply, form, dist, footOn, offLine, onSheet } from './vendor/folding/hyperbolic/h2.js';
+import { COLLAR } from './vendor/folding/hyperbolic/mesh.js';
+import { foldMesh } from './unfold-handle-mesh.js';
+import { ringsFor } from './unfold-handle.js';
+import { tubeHalves } from './unfold-handle-lead.js';
+import { HORN_LOG, HORN_MOUTH, HORN_TOP, ballReach, crownMark, crownWay, neckProfile } from './unfold-lead.js';
+import { TAU, cellOf, clampNum, evenWay, evenWithin, inNeedle, onBell, wrapPi, wrapTau } from './unfold-cell.js';
+import { add3 as add, cross3 as cross, dot3 as dot, norm3 as unit, scale3 as scale } from './gl-math.js';
+
+/** A needle is no wider at its mouth than this share of its width at the foot of the cell's middle on either of its sides. */
+const NEARER = 0.75;
+/** The needle of a mirror's corner has a mouth this much narrower than a cusp's: a horn's foot takes a good part of the ball, but an open end only a little of its crown's rim, and the sheet is not to be drawn together there. (On a tube too: and the surface's own corner is cut across the deeper, on whose two sides the cut stands higher and lower.) */
+export const TIP_MOUTH = 0.4;
+/** Toward the eye, and the picture's own right and up (figure-homes.js: the ball's ends stand in the plane of the last two, counter-clockwise). */
+const EYE = [0, 1, 0], RIGHT = [-1, 0, 0], UP = [0, 0, 1];
+const round = (a) => [-Math.cos(a), 0, Math.sin(a)], angleOf = (d) => Math.atan2(dot(d, UP), dot(d, RIGHT));
+/** From 0 to 1, level at either end. */
+const softly = (x) => { const t = clampNum(x, 0, 1); return t * t * (3 - 2 * t); };
+/** The direction at the angle g from D, at the angle chi round it from E toward N. */
+const turnFrom = (D, E, N, g, chi) => { const c = Math.cos(g), x = Math.sin(g) * Math.cos(chi), y = Math.sin(g) * Math.sin(chi); return [0, 1, 2].map((i) => c * D[i] + x * E[i] + y * N[i]); };
+
+/** The cell's ends in their order round it: { type, at: the corner it stands at, or side, sides: the run of sides it is, role: which end of a handle, mirror: its number }. */
+function endsOfCell({ sides }) {
+  const out = [], k = sides.length;
+  for (let s = 0; s < k; s++) {
+    const { type, cone, role, mirror, start } = sides[s];
+    if (cone >= 0) out.push({ type: start === Infinity ? 'cusp' : 'cone', at: s });
+    if (type === 'cuff') out.push({ type: 'port', side: s, sides: 1, role });
+    if (type === 'open') out.push({ type: 'funnel', side: s, sides: 1 });
+    if (type !== 'mirror' || (s && sides[s - 1].type === 'mirror' && sides[s - 1].mirror === mirror)) continue;
+    let n = 1;
+    while (s + n < k && sides[s + n].type === 'mirror' && sides[s + n].mirror === mirror) n++;
+    out.push({ type: n > 1 || sides[s].cornerOrder || sides[(s + n) % k].cornerOrder ? 'crown' : 'mirror', side: s, sides: n, mirror });
+  }
+  return out;
+}
+
+/** The cell's ends, each with the ball's end of its name (`e`), and a handle's with the tube; null where the ball has others. */
+function paired(list, names, ball, tubes) {
+  const ends = ball.ends || [], on = list.map((a, i) => {
+    const { f, c, s } = names[i] || {}, tube = a.type === 'port' ? tubes.find((t) => t.c === c) : null, e = ends.find((x) => (f !== undefined ? x.kind === 'spike' && x.f === f : x.c === c && x.s === s));
+    return e && e.dir && (!tube || tube[a.role] === e) ? { ...a, e, tube } : null;
+  });
+  const kinds = { cone: (e) => e.kind === 'spike' && !e.cusp, cusp: (e) => e.kind === 'spike' && !!e.cusp, port: (e) => e.kind === 'port', funnel: (e) => !!e.flare && !!e.bell && !!e.bell.rings && e.bell.rings.length > 1, mirror: (e) => e.kind === 'mirror' && !e.flare, crown: (e) => e.kind === 'crown' };
+  return ends.length === list.length && on.every((a) => a && kinds[a.type](a.e) && (a.type !== 'port' || a.tube) && (a.side === undefined || Number.isFinite(a.e.thB + a.e.rimH + a.e.rimR))) ? on : null;
+}
+
+/**
+ * The cell as unfold-cell.js reads one, whose helpers go by it: `read` its sides, its mouths with the corners of their mirrors and its needles, H the scene's part
+ * that it was read from, which Unfold's own plans ask for. signOf(s): what stands for the order of the mirror's corner s, where a plan goes by it (skin-twin.js);
+ * tip: how wide the mouths of the mirrors' needles are, against a cusp's.
+ */
+export function readCell(W, signOf = (s) => W.sides[s].cornerOrder, tip = 1) {
+  const { cell, sides } = W, { k, normals, verts, ideal, xi } = cell, seam = (s) => sides[s].type === 'outer' || sides[s].type === 'inner';
+  const features = sides.map((sd, s) => (sd.cone >= 0 ? { kind: 'cone', order: sd.start, ideal: ideal[s] } : sd.cornerOrder ? { kind: 'corner', order: signOf(s), ideal: ideal[s] } : null));
+  const tips = [], cusps = [];
+  sides.forEach((sd, s) => {
+    if (!ideal[s]) return;
+    // (its mouth is a share of its width at the middle of the cell, and on the nearer half of either side: where many cusps stand side by side their mouths would run into one another)
+    const n1 = normals[(s + k - 1) % k], n2 = normals[s], mid = [0, 0, 1];
+    (sd.cone >= 0 ? cusps : tips).push({ cls: s, xi: xi[s], n1, n2, mouth: (sd.cone >= 0 ? 1 : tip) * Math.min(HORN_MOUTH * (form(mid, n1) + form(mid, n2)), NEARER * form(footOn(n2, mid), n1), NEARER * form(footOn(n1, mid), n2)) });
+  });
+  const H = { O: { K: { k, normals, verts, ideal, xi }, glued: sides.map((_, s) => seam(s)), features, opens: sides.map((sd) => sd.type === 'open' || sd.type === 'cuff') }, mesh: { pieces: [{ M: [1, 0, 0, 0, 1, 0, 0, 0, 1] }], root: 0 }, tips, cusps };
+  return { read: cellOf(H), cusps, tips, H };
+}
+
+/**
+ * Where the ball's directions go when more ends stand on it than have room in the picture's plane: they stand in rings before the plane and behind it
+ * (figure-homes.js, placeHomes), and the seam goes to and fro between them. The directions are told as the half sees them where all the ends stand evenly in
+ * the plane; each keeps its place in the row from end to end, leans before the plane or behind it as the ends beside it do, and goes round as far as the ends
+ * of the rings it is between. The seam's to and fro is gone twice as far above it as the rings are from the plane (any
+ * sooner, and it would fold the half over), and toward the pole the way round is even again: the middle of the half knows nothing of it.
+ * null where the ends of a ring do not come in their order round it.
+ */
+function leaning(list) {
+  const n = list.length, latOf = (d) => Math.asin(clampNum(d[1], -1, 1)), full = Math.PI / 2;
+  list.forEach((a) => { a.lat = latOf(a.e.dir); });
+  // (a ring: the ends that stand as high as the next lower one, or a little higher, where they have pushed one another off their places)
+  const levels = [], high = Math.max(...list.map((a) => Math.abs(a.lat)));
+  list.map((a, i) => ({ i, lat: a.lat, az: angleOf(a.e.dir) })).sort((a, b) => a.lat - b.lat).forEach((x) => { const L = levels[levels.length - 1]; if (L && x.lat - L.hi < 0.15) { L.on.push(x); L.hi = x.lat; } else levels.push({ lo: x.lat, hi: x.lat, on: [x] }); });
+  for (const L of levels) L.on.sort((a, b) => a.i - b.i);
+  // (each ring's way round, once more than whole: from the place in the row of all the ends to the angle)
+  for (const L of levels) {
+    let az = L.on[0].az, all = 0;
+    L.way = L.on.map((x, j) => { const step = j ? wrapTau(x.az - L.on[j - 1].az) : 0; az += step; all += step; return [x.i, az]; });
+    const m = L.on.length, last = m > 1 ? wrapTau(L.on[0].az - L.on[m - 1].az) : TAU;
+    if (Math.abs(all + last - TAU) > 1e-6) return null;
+    L.way.push([L.on[0].i + n, L.way[0][1] + TAU]);
+    // (how fast it goes round at each end: between the stretches before it and after it, and nearer the slower, so that it never turns back)
+    const pace = L.way.slice(1).map(([x, y], j) => (y - L.way[j][1]) / (x - L.way[j][0]));
+    L.pace = pace.map((after, j) => { const before = pace[(j + m - 1) % m]; return (2 * before * after) / (before + after); });
+    L.pace.push(L.pace[0]);
+    L.off = L.on.reduce((sum, x, j) => sum + (L.way[j][1] - (TAU * x.i) / n) / m, 0);
+  }
+  /** A ring's angle at the place x of the row. */
+  const angleAt = ({ way, pace }, x) => {
+    const x0 = way[0][0], turns = Math.floor((x - x0) / n), y = x - turns * n;
+    let j = 0;
+    while (j < way.length - 2 && way[j + 1][0] <= y) j++;
+    const [a, p] = way[j], [b, q] = way[j + 1], h = b - a, t = (y - a) / h, u = 1 - t;
+    return turns * TAU + p * u * u * (1 + 2 * t) + q * t * t * (3 - 2 * t) + h * t * u * (pace[j] * u - pace[j + 1] * t);
+  };
+  return (d) => {
+    const x = ((angleOf(d) + TAU) / TAU) * n, i = Math.floor(x), s = softly(x - i), lean = list[((i % n) + n) % n].lat * (1 - s) + list[(((i + 1) % n) + n) % n].lat * s;
+    const up = latOf(d), lat = up + lean * (1 - softly(Math.abs(up) / (2 * high)));
+    // between which two rings, and how far (told by the first, the other brought within half a turn of it); beyond the last of them, how far toward the pole
+    let j = 0;
+    while (j < levels.length - 1 && levels[j + 1].lo < lat) j++;
+    const A = levels[j], B = levels[Math.min(levels.length - 1, j + 1)], a = angleAt(A, x), over = Math.max(0, lat - levels[levels.length - 1].hi, levels[0].lo - lat);
+    const az = over ? a + ((TAU * x) / n + A.off - a) * softly(over / (0.75 * (full - high))) : A === B ? a : a + wrapPi(angleAt(B, x) - a) * softly((lat - A.hi) / (B.lo - A.hi)), c = Math.cos(lat);
+    return [-Math.cos(az) * c, Math.sin(lat), Math.sin(az) * c];
+  };
+}
+
+/**
+ * The half of the ball less its openings, with every opening pressed flat against the half's rim, so that what is left is a whole disc. Seen from the pole behind (as x + iy in
+ * the unit disc) an opening's rim is a circle square to the disc's; in the half plane that has the opening's middle at 0 and the point opposite it at infinity it is half the circle
+ * |h| = r, and h - r r / h takes what is outside it onto the whole half plane and keeps every angle. The openings are pressed one after another, each where the ones before it have
+ * put it. The rim of a disc bows in nowhere, which evenWithin asks for: beside a rim that does it may fold the inside over.
+ *   openings   { az: the opening's middle on the rim, rim: how far it reaches to either side of it }
+ * -> { flat, back }: each (x, y) => [x, y]
+ */
+function pressing(openings) {
+  const steps = [], over = (a, b, c, d) => { const q = c * c + d * d; return [(a * c + b * d) / q, (b * c - a * d) / q]; };
+  /** From the disc to the half plane of the step or, since the map is its own inverse, back; less the turn. */
+  const plane = (x, y) => over(1 - x, -y, 1 + x, y);
+  const turn = (x, y, c, s) => [x * c - y * s, x * s + y * c];
+  const flat = (x, y) => {
+    let p = [x, y];
+    for (const { c, s, r } of steps) {
+      // (there and back in one, with h = N / D: the point opposite the opening's middle, where D is nought, stays where it is)
+      const [u, v] = turn(...p, c, -s), a = 1 - u, b = 1 + u, nd = [a * b + v * v, v * a - v * b], e = [a * a - v * v - r * r * (b * b - v * v), -2 * v * (a + r * r * b)];
+      p = turn(...over(nd[0] - e[0], nd[1] - e[1], nd[0] + e[0], nd[1] + e[1]), c, s);
+    }
+    return p;
+  };
+  const back = (x, y) => {
+    let p = [x, y];
+    for (let i = steps.length - 1; i >= 0; i--) {
+      const { c, s, r } = steps[i], [a, b] = plane(...turn(...p, c, -s)), re = a * a - b * b + 4 * r * r, im = 2 * a * b, l = Math.hypot(re, im), u = Math.sqrt(Math.max(0, (l + re) / 2)), v = Math.sqrt(Math.max(0, (l - re) / 2)) * (b < 0 ? -1 : 1);
+      p = turn(...plane((a + u) / 2, (b + v) / 2), c, s);
+    }
+    return p;
+  };
+  for (const { az, rim } of openings) {
+    const [a, b] = [az - rim, az + rim].map((x) => { const p = flat(Math.cos(x), Math.sin(x)); return Math.atan2(p[1], p[0]); }), half = wrapTau(b - a) / 2;
+    steps.push({ c: Math.cos(a + half), s: Math.sin(a + half), r: Math.tan(half / 2) });
+  }
+  return { flat, back };
+}
+
+/** How far a handle's tube is come up at the distance d from its cuff, `deep` the strip's own, evenly as a tube of one width has it; and how far from the cuff that is. */
+const upTube = (d, deep) => 1 - Math.atan(Math.tanh(Math.max(0, d) / 2)) / Math.atan(Math.tanh(deep / 2)), downTube = (up, deep) => 2 * Math.atanh(Math.tan((1 - up) * Math.atan(Math.tanh(deep / 2))));
+/** By how much a handle's tube may bend from one row of the mesh to the next, for its outline to look round; and how many rows a half of the handle that bends the most needs for that. */
+const TUBE_BEND = 0.105;
+const rowsUp = (tubes) => Math.max(12, ...tubes.map(({ path }) => {
+  let all = 0;
+  for (let i = 2; i < path.length; i++) { const [a, b] = [i - 1, i].map((j) => unit([0, 1, 2].map((x) => path[j][x] - path[j - 1][x]))); all += Math.acos(clampNum(dot(a, b), -1, 1)); }
+  return Math.ceil(all / 2 / TUBE_BEND);
+}));
+/** The mesh with the rows of its cuffs' strips evenly up the tube: foldMesh has them the closer the nearer the cuff, for a sheet that is cut there. */
+function upEvenly(W, mesh) {
+  const { A, depth, mouths } = W, { n, X, U, uv, piece } = mesh;
+  for (let v = 0; mouths.length && v < n; v++) {
+    const u = [U[3 * v], U[3 * v + 1], U[3 * v + 2]];
+    for (const m of mouths) {
+      const d = Math.asinh(form(u, m.n));
+      if (!(d < depth - 1e-9)) continue;
+      const to = offLine(footOn(m.n, u), m.n, downTube(1 - Math.sqrt(Math.max(0, d) / depth), depth)), x = apply(A, to);
+      if (piece[v]) x[0] = -x[0];
+      U.set(to, 3 * v); X.set(x, 3 * v); uv[2 * v] = x[0] / (1 + x[2]); uv[2 * v + 1] = x[1] / (1 + x[2]);
+      break;
+    }
+  }
+  return mesh;
+}
+
+/**
+ * The cell twice over as a mesh (unfold-handle-mesh.js, foldMesh). A cusp's needle, and that of a mirror's corner at infinity, is cut off where it is HORN_TOP times as
+ * wide as at its mouth: there a horn of the figure ends, and what the needle has beyond would all lie on that one ring. And a point of its rim is on its side to the last
+ * digit, so that the two leaves meet there: beside a needle the mesh has it a millionth off. `rows`: how many there are along each half of a handle's tube.
+ */
+export function cellMesh(W, needles, rows = 1) {
+  const mesh = upEvenly(W, foldMesh(W, ringsFor(W.cell.k), rows)), { normals } = W.cell;
+  if (!needles.length) return mesh;
+  const at = { Q: [0, 0, 0], f: 1 }, to = new Int32Array(mesh.n).fill(-1), beyond = new Uint8Array(mesh.n), tri = [], kept = [];
+  for (let v = 0; v < mesh.n; v++) { for (let i = 0; i < 3; i++) at.Q[i] = mesh.U[3 * v + i]; beyond[v] = needles.some((H) => inNeedle(H, at).t < HORN_TOP) ? 1 : 0; }
+  for (let t = 0; t < mesh.tri.length; t += 3) { const v = [mesh.tri[t], mesh.tri[t + 1], mesh.tri[t + 2]]; if (!v.every((x) => beyond[x])) tri.push(...v); }
+  for (const v of tri) if (to[v] < 0) { to[v] = kept.length; kept.push(v); }
+  const of = (arr, k) => { const out = new arr.constructor(k * kept.length); kept.forEach((v, i) => { for (let j = 0; j < k; j++) out[k * i + j] = arr[k * v + j]; }); return out; };
+  const U = of(mesh.U, 3);
+  for (let v = 0; v < kept.length; v++) {
+    const u = [U[3 * v], U[3 * v + 1], U[3 * v + 2]], [a, b] = normals.map((n, s) => ({ s, d: Math.abs(form(u, n)) })).sort((x, y) => x.d - y.d);
+    if (a.d < 1e-5 * u[2] && a.d < 0.05 * b.d) U.set(footOn(normals[a.s], u), 3 * v);
+  }
+  return { ...mesh, n: kept.length, X: of(mesh.X, 3), U, uv: of(mesh.uv, 2), piece: of(mesh.piece, 1), tri: Uint32Array.from(tri, (v) => to[v]), ...(mesh.fade ? { fade: of(mesh.fade, 1) } : {}) };
+}
+
+/** The rims of a sheet's mirrors: for each side of the cell that is a mirror's, on either leaf, the line through the sheet's own points on it, as it runs along the side. */
+export function rimLines(W, { n, U, piece, tri }, pos) {
+  const { normals, verts } = W.cell, k = normals.length, rim = new Map(), out = [], at = (v) => [pos[3 * v], pos[3 * v + 1], pos[3 * v + 2]];
+  for (let t = 0; t < tri.length; t += 3) for (let i = 0; i < 3; i++) { const a = tri[t + i], b = tri[t + ((i + 1) % 3)], key = Math.min(a, b) * n + Math.max(a, b); if (rim.has(key)) rim.set(key, null); else rim.set(key, [a, b]); }
+  const points = [...new Set([...rim.values()].filter(Boolean).flat())], beside = (v, nm) => Math.abs(form([U[3 * v], U[3 * v + 1], U[3 * v + 2]], nm)) < 1e-9 * U[3 * v + 2];
+  W.sides.forEach(({ type }, s) => {
+    if (type !== 'mirror') return;
+    // (where the two leaves meet, at the end of a seam that the sheet is not cut along, the one's point is the other's too)
+    const nm = normals[s], l = Math.hypot(nm[0], nm[1]), on = points.filter((v) => beside(v, nm)).map((v) => ({ v, t: (nm[0] * U[3 * v + 1] - nm[1] * U[3 * v]) / (l * U[3 * v + 2]) })).sort((a, b) => a.t - b.t), ends = [verts[s], verts[(s + 1) % k]].filter((P) => P && P.every(Number.isFinite)).map((P) => (nm[0] * P[1] - nm[1] * P[0]) / (l * P[2]));
+    for (const leaf of [0, 1]) {
+      const own = on.filter(({ v }) => (piece[v] ? 1 : 0) === leaf), near = (e) => ({ t }) => Math.abs(e - t) < 1e-9;
+      for (const e of ends) if (!own.some(near(e))) own.push(...on.filter(near(e)).slice(0, 1));
+      const line = own.sort((a, b) => a.t - b.t).filter(({ t }, i) => !i || t - own[i - 1].t > 1e-9);
+      if (line.length > 1) out.push(line.map(({ v }) => at(v)));
+    }
+  });
+  return out;
+}
+
+/**
+ * The mesh of the cell and where its points are, with every edge halved, and halved again, that the figure bends well away from: where the ends stand in rings the seam swings from
+ * ring to ring in a few of the mesh's steps. An edge of the rim lies on another, over a seam or round a handle's tube, and both are halved or neither.
+ *   stand   (u, piece) => where the point u of the cell is on the leaf `piece`
+ */
+function* finer(W, mesh, pos, stand, size) {
+  const { normals } = W.cell, U = [...mesh.U], piece = [...mesh.piece], fade = mesh.fade ? [...mesh.fade] : null, P = pos, on = (v) => normals.findIndex((nm) => Math.abs(form([U[3 * v], U[3 * v + 1], U[3 * v + 2]], nm)) < 1e-9 * U[3 * v + 2]);
+  // (the points stay where they are, and so an edge that is straight enough is so for good: a round looks at what the one before it has cut, and at no other)
+  let tri = [...mesh.tri];
+  const straight = new Set(), whole = [], keyOf = (a, b) => (a < b ? a * 2 ** 26 + b : b * 2 ** 26 + a);
+  for (let round = 0; round < 4; round++) {
+    const edges = new Map(), told = new Map(), spot = (v) => [0, 1, 2].map((i) => Math.round((P[3 * v + i] / size) * 1e6)).join();
+    for (let t = 0; t < tri.length; t += 3) for (let i = 0; i < 3; i++) { const a = tri[t + i], b = tri[t + ((i + 1) % 3)], k = keyOf(a, b), e = edges.get(k); if (e) e.rim = false; else edges.set(k, { a, b, rim: true, mid: -1 }); }
+    let any = false;
+    for (const e of edges.values()) {
+      const { a, b, rim } = e, long = Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1], P[3 * a + 2] - P[3 * b + 2]);
+      if (!(long > 0.02 * size) || straight.has(keyOf(a, b))) continue;
+      const pair = rim ? [spot(a), spot(b)].sort().join('|') : '';
+      let u = onSheet([0, 1, 2].map((i) => U[3 * a + i] + U[3 * b + i]));
+      if (rim) { const s = on(a); if (s >= 0 && s === on(b)) u = footOn(normals[s], u); }
+      // (the hinge's points are the cell's: an edge from one of them to its mirror image is on that)
+      const leaf = Math.max(piece[a], piece[b]), q = stand(u, leaf), off = Math.hypot(...[0, 1, 2].map((i) => q[i] - (P[3 * a + i] + P[3 * b + i]) / 2)), bends = rim && told.has(pair) ? told.get(pair) : off > 0.08 * long;
+      if (rim) told.set(pair, bends);
+      if (!bends) { straight.add(keyOf(a, b)); continue; }
+      any = true; e.mid = U.length / 3;
+      U.push(...u); P.push(...q); piece.push(leaf); if (fade) fade.push((fade[a] + fade[b]) / 2);
+    }
+    if (!any) break;
+    yield;
+    const out = [];
+    for (let t = 0; t < tri.length; t += 3) {
+      const v = [tri[t], tri[t + 1], tri[t + 2]], m = [0, 1, 2].map((i) => edges.get(keyOf(v[i], v[(i + 1) % 3])).mid), many = m.filter((x) => x >= 0).length;
+      if (!many) { whole.push(...v); continue; }
+      if (many === 3) { out.push(v[0], m[0], m[2], m[0], v[1], m[1], m[2], m[1], v[2], m[0], m[1], m[2]); continue; }
+      // (turned so that its first edge is halved, and with two of them its last too)
+      const i = many === 1 ? m.findIndex((x) => x >= 0) : (m.findIndex((x) => x < 0) + 2) % 3, [a, b, c] = [v[i], v[(i + 1) % 3], v[(i + 2) % 3]], ab = m[i], ca = m[(i + 2) % 3];
+      if (many === 1) out.push(a, ab, c, ab, b, c);
+      else out.push(a, ab, ca, ab, b, c, ab, c, ca);
+    }
+    tri = out;
+  }
+  tri = [...whole, ...tri];
+  const n = U.length / 3, X = new Float64Array(3 * n), uv = new Float32Array(2 * n);
+  for (let v = 0; v < n; v++) { const x = apply(W.A, [U[3 * v], U[3 * v + 1], U[3 * v + 2]]); if (piece[v]) x[0] = -x[0]; X.set(x, 3 * v); uv[2 * v] = x[0] / (1 + x[2]); uv[2 * v + 1] = x[1] / (1 + x[2]); }
+  return { ...mesh, n, X, U: Float64Array.from(U), uv, piece: Uint16Array.from(piece), tri: Uint32Array.from(tri), ...(fade ? { fade: Float32Array.from(fade) } : {}) };
+}
+
+/**
+ * How far up its needle a point is and which share of the way across it: unfold-cell.js's inNeedle, { t: how wide the needle is there, against its mouth, w }, but from the
+ * straight line over the mouth on, and not from the arc across which the needle is as wide as at the mouth's two ends: that one bows into the cell, and evenWithin asks for a rim
+ * that does so nowhere. (With the needle's point at infinity in the half plane, 1 / t is a height, and the line stands above the arc by the square root's excess over 1.)
+ */
+const upNeedle = (nd, at) => { const { t, w } = inNeedle(nd, at), h = 1 / t + 1 - Math.sqrt(1 + nd.mouth * nd.mouth * w * (1 - w)); return { t: h > 1 ? 1 / h : 1, w }; };
+
+/**
+ * The sheet of the cell W (makeWorld) on the ball of the pose.
+ *   names   for each end of the cell in its order (handles, cone points, funnels, mirrors) the figure's that it goes on: { f } a cone point, { c, s } a handle's one end,
+ *           { c } a funnel or a mirror. They have to come round the figure in the same order (as tree.js, pieces, lists them for the figure)
+ *   marks   for each mirror with corners, by its number: which corner of the crown stands at each corner of the run of sides that is its half toward the eye,
+ *           from the run's first corner to its last (null for one that is the middle of a side)
+ * -> scene   what skin-map.js and skin-cut.js read of a scene: { hyp: { mesh, handle: { W } }, M: { xy, tri } }
+ *    pos     where every point of the mesh is, in the figure's world
+ *    rails   the lines along the mirrors' rims, through the sheet's own points
+ *    stand   (u, piece) => where the point u of the cell is, on the leaf `piece`
+ * null for a figure that is no such ball.
+ */
+export function* ballSheet(pose, W, names, marks) {
+  const ball = pose.pieces.length === 1 ? pose.pieces[0] : null, list = ball && !ball.shape && ball.R > 0 ? paired(endsOfCell(W), names, ball, pose.tubes || []) : null;
+  if (!list || list.length < 2) return null;
+  const { read, cusps, tips } = readCell(W, undefined, TIP_MOUTH);
+  if (!read) return null;
+  const { cell, sides, depth } = W, { k, normals } = cell, c0 = ball.c, n = list.length, flat = list.every((a) => Math.abs(a.e.dir[1]) < 1e-6), warp = flat ? null : leaning(list);
+  if (!flat && !warp) return null;
+
+  // ---- the ends: where each stands on the half (`az`), how wide its opening is there (`rim`), and its own axes on the ball
+  const wide = (Math.PI / n) * 0.5;
+  list.forEach((a, i) => {
+    const D = a.e.dir, N = unit(add(EYE, scale(D, -dot(EYE, D))));
+    a.D = D; a.N = N; a.E = cross(N, D);                                       // (E: across the end, the way the ends go round)
+    a.az = flat ? angleOf(D) : (TAU * i) / n;
+    a.mouth = a.side !== undefined;
+    if (a.mouth) { a.prof = neckProfile(ball.R, a.e); a.rim = flat ? a.prof.rim : Math.min(a.prof.rim, wide); a.D0 = round(a.az); a.E0 = cross(EYE, a.D0); a.reach = 1.7 * wide; }
+  });
+  for (let i = 0; i < n; i++) if (!(wrapTau(list[(i + 1) % n].az - list[i].az) - (list[i].rim || 0) - (list[(i + 1) % n].rim || 0) > 1e-3)) return null;
+  if (Math.abs(list.reduce((sum, a, i) => sum + wrapTau(list[(i + 1) % n].az - a.az), 0) - TAU) > 1e-6) return null;
+  // (a horn is an opening too, whose rim is its foot: where many stand side by side their feet touch, and a seam needs some way between them)
+  list.forEach((a, i) => {
+    if (a.type !== 'cusp') return;
+    const room = Math.min(wrapTau(list[(i + 1) % n].az - a.az), wrapTau(a.az - list[(i + n - 1) % n].az));
+    a.rim = Math.min(a.e.th0, (flat ? 0.42 : 0.3) * room); a.D0 = round(a.az); a.E0 = cross(EYE, a.D0); a.reach = 0.49 * room;
+    a.prof = { rim: flat ? a.rim : a.e.th0 };
+    a.needle = cusps.find((c) => c.cls === a.at);
+  });
+  const mouths = list.filter((a) => a.mouth), horns = list.filter((a) => a.type === 'cusp'), crowns = list.filter((a) => a.type === 'crown'), ports = list.filter((a) => a.type === 'port');
+  /**
+   * A direction of the half, as the ball has it. Where the ends lean this is done in three steps, each of them one to one: an opening is shrunk to its middle, on the half; that goes
+   * to the end's own place, on the ball; and there everything near it makes room again for the opening, away from the end's axis. (`even`: how much the way round it is drawn out
+   * on its way, which the first step makes good, for the opening's rim to go evenly round. The second step keeps the ends apart, so there is room between them.)
+   */
+  const openings = [...mouths, ...horns], onBall = (d) => {
+    if (flat) return d;
+    let chi = 0, p = d;
+    for (const a of openings) {
+      const g = Math.acos(clampNum(dot(d, a.D0), -1, 1));
+      if (g >= a.reach) continue;
+      const b = softly((a.reach - g) / (a.reach - a.rim));
+      chi = Math.atan2(dot(d, EYE), dot(d, a.E0));
+      p = turnFrom(a.D0, a.E0, EYE, g - b * a.rim, chi + b * (Math.atan2(a.even * Math.sin(chi), Math.cos(chi)) - chi));
+      break;
+    }
+    const q = warp(p);
+    for (const a of openings) {
+      const x = dot(q, a.E), y = dot(q, a.N), r = Math.hypot(x, y), g = Math.atan2(r, dot(q, a.D));
+      if (g < a.room) return turnFrom(a.D, a.E, a.N, g + a.prof.rim * (1 - softly(g / a.room)), r > 1e-6 ? Math.atan2(y, x) : chi);
+    }
+    return q;
+  };
+  if (!flat) for (const a of openings) {
+    a.even = Math.acos(clampNum(dot(warp(turnFrom(a.D0, a.E0, EYE, 1e-3, 0)), a.D), -1, 1)) / 1e-3;
+    a.room = 0.5 * Math.min(...list.filter((b) => b !== a).map((b) => Math.acos(clampNum(dot(a.D, b.D), -1, 1))));
+    if (!(a.room > 1.6 * a.prof.rim)) return null;
+  }
+
+  // ---- the crowns
+  const reach = ballReach({ R: ball.R, ends: ball.ends.filter((e) => e.kind !== 'crown') }, HORN_LOG);
+  if (!reach) return null;
+  const cellOnce = cellMesh(W, [...cusps, ...tips], ports.length ? rowsUp(ports.map((a) => a.tube)) : 1), paper = { n: cellOnce.n, pos: new Float32Array(3 * cellOnce.n) };
+  for (let v = 0; v < cellOnce.n; v++) { const c = 1 / (1 + cellOnce.U[3 * v + 2]); paper.pos[3 * v] = c * cellOnce.U[3 * v]; paper.pos[3 * v + 1] = c * cellOnce.U[3 * v + 1]; }
+  for (const a of crowns) {
+    const run = read.mouths.find((x) => x.side === a.side), on = marks[a.mirror];
+    if (!run || !on) return null;
+    Object.assign(a, { at: run.at, corners: run.corners, to: { e: a.e } });
+    // (every corner of the half toward the eye says how far the crown stands turned from the sheet, and they agree)
+    const turns = on.flatMap((x, q) => (x === null ? [] : [wrapPi(crownMark(a.e, x) - Math.PI * (1 - run.at[q]))]));
+    if (!turns.length || turns.some((x) => Math.abs(wrapPi(x - turns[0])) > 1e-6)) return null;
+    a.turn = turns[0];
+    if (!crownWay(a, paper, ball, ball.ends, read, a.N)) return null;
+  }
+  const c1 = [0, 0, 0];
+  /** The figure's point under the direction d of the ball, from the ball's middle: on it, on a neck, or on a crown. */
+  const outTo = (d, s) => { for (const a of crowns) if (a.put(d, s, c1)) return c1; return scale(d, reach(d)); };
+
+  // ---- the rim of the cell: where each seam goes, and each opening
+  const atCorner = new Map(list.filter((a) => !a.mouth).map((a) => [a.at, a])), isCuff = (s) => sides[(s + k) % k].type === 'cuff', cornerAz = (s) => {
+    const a = atCorner.get(s % k);
+    if (a) return a.az;
+    const next = mouths.find((x) => x.side === s % k), last = mouths.find((x) => (x.side + x.sides) % k === s % k);
+    return next ? next.az - next.rim : last ? last.az + last.rim : NaN;
+  };
+  const between = (a, b, f) => { const l = dist(a, b), s0 = Math.sinh((1 - f) * l), s1 = Math.sinh(f * l), s = Math.sinh(l); return l > 1e-12 ? [0, 1, 2].map((i) => (s0 * a[i] + s1 * b[i]) / s) : a.slice(); };
+  /** A side's own ends for the sheet's body: from the strip of a cuff beside it, from the mouth of a needle beside it. */
+  const seams = [];
+  for (let s = 0; s < k; s++) {
+    if (sides[s].type !== 'outer' && sides[s].type !== 'inner') continue;
+    let { va, vb } = read.sides[s];
+    const l = dist(va, vb);
+    if (isCuff(s - 1)) va = between(va, vb, depth / l);
+    if (isCuff(s + 1)) vb = between(read.sides[s].va, vb, 1 - depth / l);
+    const a = atCorner.get(s), b = atCorner.get((s + 1) % k), wa = (a && a.rim) || 0, wb = (b && b.rim) || 0;
+    const from = cornerAz(s) + wa, span = wrapTau(cornerAz(s + 1) - cornerAz(s)) - wa - wb;
+    if (!(span > 0) || !(dist(va, vb) > 1e-9)) return null;
+    seams.push({ s, va, vb, len: dist(va, vb), from, span, pace: evenWay((x) => outTo(onBall(round(from + span * x)), 1).slice()) });
+  }
+  /** How far along the seam a point of its line is: by the straight line, as the sheet's own points stand. */
+  const shareOf = ({ va, vb }, P) => { const ax = va[0] / va[2], ay = va[1] / va[2], bx = vb[0] / vb[2] - ax, by = vb[1] / vb[2] - ay; return clampNum(((P[0] / P[2] - ax) * bx + (P[1] / P[2] - ay) * by) / (bx * bx + by * by), 0, 1); };
+  const seamDir = (m, P) => round(m.from + m.span * m.pace(shareOf(m, P)));
+  /** The opening a's own rim on the half s, the share tau of the way along it. */
+  const rimDir = (a, tau, s) => { const D = flat ? a.D : a.D0, E = flat ? a.E : a.E0, cs = -Math.cos(Math.PI * tau) * Math.sin(a.rim), sn = Math.sin(Math.PI * tau) * Math.sin(a.rim) * s, cg = Math.cos(a.rim); return [0, 1, 2].map((i) => cg * D[i] + cs * E[i] + sn * EYE[i]); };
+  /** Where along the opening's rim the point P of its side (the q-th of the run) stands. */
+  const along = (a, q, P) => {
+    const sd = read.sides[a.side + q], x = shareOf(sd, P);
+    if (a.wall) return a.wall[q](x);
+    const x0 = dist(sd.va, P), x1 = dist(sd.vb, P);
+    return x0 <= sd.len && x1 <= sd.len ? x0 / sd.len : x0 < x1 ? 0 : 1;
+  };
+
+  // ---- the inside, from its rim
+  // (each place of it once: from two that stand together to the last digit evenWithin would tell the inside by the angle between them)
+  const press = pressing(openings), ring = [], seen = (P, d) => {
+    const c = 1 / (1 + dot(d, EYE)), x = P[0] / P[2], y = P[1] / P[2], q = ring[ring.length - 1];
+    if (!q || Math.hypot(x - q[0], y - q[1]) > 1e-9) ring.push([x, y, ...press.flat(c * dot(d, RIGHT), c * dot(d, UP))]);
+  };
+  // (a stretch of it in steps short enough for the straight lines between them to stand for it)
+  const strip = new Map(W.mouths.map((m) => [m.side, m])), stepsOf = (angle) => Math.max(10, Math.ceil(angle / 0.035));
+  /** The point of a cuff's strip at the distance d from it, the share sig of the way from the handle's inner side to its outer. */
+  const onStrip = (m, sig, d) => { const p = between(m.Pin, m.Pout, sig), ch = Math.cosh(d), sh = Math.sinh(d); return [0, 1, 2].map((i) => ch * p[i] + sh * m.n[i]); };
+  /** The rim over the mouth of the needle x at the corner j, onto where dirAt(w) has the share w of the way across it. */
+  const over = (x, j, dirAt) => {
+    for (let i = 0; i < 12; i++) { const C = between(read.sides[(j + k - 1) % k].vb, read.sides[j].va, i / 12); seen(C, dirAt(inNeedle(x, { Q: C, f: 1 }).w)); }
+  };
+  for (let s = 0; s < k; s++) {
+    const m = seams.find((x) => x.s === s), horn = horns.find((a) => a.at === s);
+    if (horn) over(horn.needle, s, (w) => rimDir(horn, w, 1));
+    if (m) { const M = stepsOf(m.span); for (let i = 0; i < M; i++) { const P = between(m.va, m.vb, i / M); seen(P, seamDir(m, P)); } continue; }
+    const a = mouths.find((x) => s >= x.side && s < x.side + x.sides), q = s - a.side, M = stepsOf((Math.PI * Math.sin(a.rim)) / a.sides);
+    if (a.type === 'port') { const cuff = strip.get(s), back = cuff.role === 'a'; for (let i = 0; i < M; i++) seen(onStrip(cuff, back ? 1 - i / M : i / M, depth), rimDir(a, i / M, 1)); continue; }
+    const nd = (a.needles || []).find((x) => x.q === q), sd = read.sides[s], across = (x) => over(x, x.j, (w) => rimDir(a, a.across(x, w), 1));
+    if (nd) across(nd);
+    for (let i = 0; i < M; i++) { const P = between(sd.va, sd.vb, i / M); seen(P, rimDir(a, along(a, q, P), 1)); }
+    const end = q === a.sides - 1 && (a.needles || []).find((x) => x.q === a.sides);
+    if (end) { const P = sd.vb; seen(P, rimDir(a, along(a, q, P), 1)); across(end); }
+  }
+  const even = evenWithin(ring);
+
+  // ---- a point of the sheet
+  for (const a of ports) { const halves = tubeHalves(a.tube, c0); if (!halves) return null; a.half = halves(a.role === 'a'); a.cuff = strip.get(a.side); }
+  const waists = mouths.filter((a) => a.type === 'funnel'), needles = crowns.flatMap((a) => a.needles.map((nd) => ({ a, nd }))), ab = [0, 0];
+  /** Where the point u of the cell is on the leaf `piece` (0 behind, 1 toward the eye), in the world. */
+  const stand = (u, piece) => {
+    const s = piece ? 1 : -1, at = { Q: u, f: 1 };
+    // in a handle's tube
+    for (const a of ports) {
+      const m = a.cuff, d = Math.asinh(form(u, m.n));
+      if (!(d < depth - 1e-9)) continue;
+      const foot = footOn(m.n, u), sig = clampNum(dist(m.Pin, foot) / m.len, 0, 1), up = upTube(d, depth), p = a.half(up, sig, s > 0 ? 1 : 0), w = clampNum(1 - up / 0.2, 0, 1);
+      if (!w) return p;
+      const chi = a.role === 'a' ? Math.PI * sig : Math.PI * (1 - sig), q = [0, 1, 2].map((i) => c0[i] + a.D[i] * a.e.rimH + a.e.rimR * (Math.cos(chi) * a.E[i] + s * Math.sin(chi) * a.N[i])), t0 = a.half(0, sig, s > 0 ? 1 : 0);
+      // (the tube's first ring and the neck's rim are one circle, but for the last digits of them)
+      return [0, 1, 2].map((i) => p[i] + w * (q[i] - t0[i]));
+    }
+    // beyond a waist
+    for (const a of waists) {
+      const sd = read.sides[a.side], v = form(u, normals[a.side]);
+      if (!(v < -1e-9)) continue;
+      const foot = footOn(normals[a.side], u), x0 = dist(sd.va, foot), x1 = dist(sd.vb, foot), tau = x0 <= sd.len && x1 <= sd.len ? x0 / sd.len : x0 < x1 ? 0 : 1, bell = onBell(a.e.bell.rings, clampNum(Math.asinh(-v) / COLLAR, 0, 1));
+      const h = a.e.rimH + a.e.rimR * bell.A, r = a.e.rimR * bell.B, cs = -Math.cos(Math.PI * tau), sn = Math.sin(Math.PI * tau) * s;
+      return [0, 1, 2].map((i) => c0[i] + a.D[i] * h + r * (cs * a.E[i] + sn * a.N[i]));
+    }
+    // up a horn, whose own width falls as the needle's does
+    for (const a of horns) {
+      const { t, w } = upNeedle(a.needle, at);
+      if (!(t < 1)) continue;
+      const g = a.prof.rim * Math.max(HORN_TOP, t), cs = -Math.cos(Math.PI * w) * Math.sin(g), sn = Math.sin(Math.PI * w) * Math.sin(g) * s, cg = Math.cos(g);
+      return add(c0, outTo([0, 1, 2].map((i) => cg * a.D[i] + cs * a.E[i] + sn * a.N[i]), s));
+    }
+    // up a crown's open end
+    for (const { a, nd } of needles) { const { t, w } = upNeedle(nd, at); if (t < 1) { a.up(nd, t, w, s, c1); return add(c0, c1); } }
+    // on the rim, or within
+    const on = normals.findIndex((nm, j) => sides[j].type !== 'cuff' && Math.abs(form(u, nm)) < 1e-9 * u[2]);
+    let d;
+    if (on >= 0) {
+      const m = seams.find((x) => x.s === on);
+      if (m) d = seamDir(m, u);
+      else { const a = mouths.find((x) => on >= x.side && on < x.side + x.sides); d = rimDir(a, along(a, on - a.side, u), s); }
+    } else {
+      const a = ports.find((x) => Math.asinh(form(u, x.cuff.n)) < depth + 1e-9);
+      if (a) { const m = a.cuff, sig = clampNum(dist(m.Pin, footOn(m.n, u)) / m.len, 0, 1); d = rimDir(a, a.role === 'a' ? 1 - sig : sig, s); }
+      else {
+        even(u, ab);
+        const [x, y] = press.back(ab[0], ab[1]), q = 2 / (1 + x * x + y * y);
+        d = [0, 1, 2].map((i) => q * (x * RIGHT[i] + y * UP[i]) + s * (q - 1) * EYE[i]);
+      }
+    }
+    return add(c0, outTo(flat ? d : onBall(d), s));
+  };
+
+  yield;
+  const at = [];
+  for (let v = 0; v < cellOnce.n; v++) at.push(...stand([cellOnce.U[3 * v], cellOnce.U[3 * v + 1], cellOnce.U[3 * v + 2]], cellOnce.piece[v]));
+  if (!at.every(Number.isFinite)) return null;
+  yield;
+  const mesh = flat ? cellOnce : yield* finer(W, cellOnce, at, stand, ball.R), pos = Float32Array.from(at);
+  return { scene: { n: mesh.n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos, rails: rimLines(W, mesh, pos), stand };
+}
