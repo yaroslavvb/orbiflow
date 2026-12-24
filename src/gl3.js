@@ -811,7 +811,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.uniformMatrix4fv(patch.u.uVP, false, _lineEye.VP); gl.uniform3fv(patch.u.uEye, _lineEye.eye); gl.uniform3fv(patch.u.uLight, _lineEye.light);
         gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        (railPass ??= createRailPass(gl))(along, mesh.at(t), RAIL * thin(0, 0.7) / unit, SEAM * (crossing ? 1 : thin(0.86, 1)) / unit, mirrorCol(th), bare);
+        (railPass ??= createRailPass(gl))(along, mesh.at(t), t, RAIL * thin(0, 0.7) / unit, SEAM * (crossing ? 1 : thin(0.86, 1)) / unit, mirrorCol(th), bare);
         gl.disable(gl.BLEND);
       }
       if (!bare) return;

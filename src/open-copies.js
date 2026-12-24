@@ -5,7 +5,7 @@
 // Ring after ring they make the pattern. One plan for every surface: until 24 Dec 2026 there were three, of the flat pillows, of the bent ones
 // and of the two handled surfaces, and every other surface had the paper sheet's.
 //
-//   openCopies({ plane, sides, mirrors, ring, reach, most }, rest)  in steps (in-steps.js)  -> { count, at, landed, depth, cover, far, steps, capped, about }
+//   openCopies({ plane, sides, mirrors, ring, reach, most }, rest)  in steps (in-steps.js)  -> { count, at, landed, depth, cover, far, steps, capped, about, net }
 //        ring           points round the tile's border, as places of the tile's own frame (its middle at the origin)
 //        reach          how far from the middle the copies have to come: a distance of the plane
 //        meant(g, p)    the motion that g is meant to be, to the last digit (open-exact.js); p: the place of the tile that it leaves nearest the middle
@@ -18,6 +18,8 @@
 //        steps          when the copies of each turn come, [{ t0, t1, far }] in shares of the way, and how far out they and those before them reach
 //        capped         they end before `reach`, for there are `most` of them
 //        about(mid)     all of them at rest, and with them those that are nearest the place `mid`, { count, at, depth, capped }: for a picture that has its middle there
+//        net(mid)       a small tile's, for their edges alone, which go on to the rim: { of, count, at, by, mine(i), capped }. of: the same for as long as they are; at(i): where they stand round the tile itself; by: the motion that puts them
+//                       round the tile that `mid` lies in; mine(i): is it one of those of the way? null for a tile that is not so small
 //   createOpenCopies(…)                  the same at once
 //   waysOf(plane, sides, mirrors, ring)  sides, mirrors: [{ g, long }], the motion over it, and how long it is -> the ways out of the tile, in the order that they are gone,
 //                                        [{ g, seam, key, mirror, over, way(share) }]: seam, the number of the two sides that are one on the surface, and of their colour
@@ -32,6 +34,8 @@ import { whole } from './in-steps.js';
 const TURNS = 6;
 /** So many copies there are at the most in a picture that has its middle elsewhere than the tile; and so far may that middle go before they are gathered anew. */
 const ALL = 1200, STILL = 0.25;
+/** And so many whose edges alone are drawn. (Of the triangle ∗732 it takes them all to come to 0.98 of the way to the rim: his note of Fri 18 Dec 2026, on 732, "I want the edges between tiles to extend all the way to infinity") */
+const NET = 8000;
 
 /** Two copies have their middles no nearer than so much of what the nearest two are apart, and one that is come to by two ways is no farther than that from itself: with a Length near its end the pattern holds to a few parts in ten thousand. */
 const ONE = 0.25, SLACK = [1e-3, 0.03];
@@ -43,19 +47,30 @@ function apartOf(plane, ways) {
   for (const a of near) for (const b of near) { const d = far(mul(a.g, b.g)); if (d > 4 * SLACK[0]) least = Math.min(least, d); }
   return least;
 }
-/** The tiles that are there already, by where each has the middle: found through a grid of what of it is no longer than one. */
+/** The tiles that are there already, by where each has the middle: found through a grid of what of it is no longer than one. (p) -> is one there? It is there from now on. .at(p): the place of the one that is there, or null */
 function createSeen(plane, ways) {
   // (in the hyperbolic plane by the place in the disc, and told apart there by the chord. Two cells of the grid may have one number: the distance tells)
   const grid = new Map(), key = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) | 0, deep = plane.kappa < 0 ? 1 : 0;
   const least = plane.kappa > 0 ? Math.max(SLACK[0], Math.min(SLACK[1], ONE * apartOf(plane, ways))) : SLACK[0], slack = (p) => (plane.kappa > 0 ? Math.max(least, 1e-9 * p[2] * p[2]) : least);
   const Q = Math.min(256, Math.floor(1 / least));
-  return (p) => {
-    const k = plane.kappa > 0 ? 1 / (1 + p[2]) : 1, x = Math.floor(p[0] * k * Q), y = Math.floor(p[1] * k * Q), z = deep ? Math.floor(p[2] * Q) : 0, s = slack(p);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let h = -deep; h <= deep; h++) { const l = grid.get(key(x + i, y + j, z + h)); if (l) for (const q of l) if (plane.dist(p, q) < s) return true; }
-    const h = key(x, y, z), l = grid.get(h);
+  const cell = (p) => { const k = plane.kappa > 0 ? 1 / (1 + p[2]) : 1; return [Math.floor(p[0] * k * Q), Math.floor(p[1] * k * Q), deep ? Math.floor(p[2] * Q) : 0]; };
+  const find = (p, [x, y, z], s) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let h = -deep; h <= deep; h++) { const l = grid.get(key(x + i, y + j, z + h)); if (l) for (const q of l) if (plane.dist(p, q) < s) return q; } return null; };
+  const seen = (p) => {
+    const at = cell(p);
+    if (find(p, at, slack(p))) return true;
+    const h = key(...at), l = grid.get(h);
     if (l) l.push(p); else grid.set(h, [p]);
     return false;
   };
+  seen.at = (p) => find(p, cell(p), slack(p));
+  return seen;
+}
+/** What is put in comes out the nearest first, by its `near`: a heap. */
+function createQueue() {
+  const heap = [];
+  const push = (c) => { let i = heap.push(c) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].near <= heap[i].near) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; for (let i = 0; ;) { let k = i; for (const j of [2 * i + 1, 2 * i + 2]) if (j < heap.length && heap[j].near < heap[k].near) k = j; if (k === i) break; [heap[k], heap[i]] = [heap[i], heap[k]]; i = k; } } return top; };
+  return { heap, push, pop };
 }
 
 /** Do two motions carry the tile to one place? By three of its points. */
@@ -167,11 +182,8 @@ function planned(copies, ways) {
 
 export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, meant = (g) => g }, rest) {
   const ways = waysOf(plane, sides, mirrors, ring), seen = createSeen(plane, ways), O = [0, 0, 1], few = ring.filter((_, i) => !(i % Math.max(1, Math.floor(ring.length / FIRST)))), span = spanOf(plane, ring, reach);
-  const copies = [{ g: I3, depth: 0, pair: -1, near: 0, far: span(I3)[1] }], heap = [], over = [];
+  const copies = [{ g: I3, depth: 0, pair: -1, near: 0, far: span(I3)[1] }], { heap, push, pop } = createQueue(), over = [];
   seen(O);
-  // (the nearest first: a heap by `near`)
-  const push = (c) => { let i = heap.push(c) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].near <= heap[i].near) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; for (let i = 0; ;) { let k = i; for (const j of [2 * i + 1, 2 * i + 2]) if (j < heap.length && heap[j].near < heap[k].near) k = j; if (k === i) break; [heap[k], heap[i]] = [heap[i], heap[k]]; i = k; } } return top; };
   function expand(parent) {
     ways.forEach((w, pair) => {
       const g = mul(parent.g, w.g);
@@ -227,5 +239,30 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, me
     }
     return (gathered = { mid, count: copies.length + more.length, at: (i) => (i < copies.length ? copies[i].g : more[i - copies.length]), depth: (i) => copies[i]?.depth ?? Infinity, capped: heap.length > 0 && heap[0].near <= reach });
   }
-  return { count: N, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), begun: (made) => copies.reduce((n, c) => n + (c.index === 0 || c.t0 < made), 0), ring, steps, capped: beyond < reach, about };
+  // The edges go on to the rim, and a small tile has thousands of copies on the way there: too many to look for anew as the picture slides. But the pattern is the same about each of its tiles. So they
+  // are found once, round the tile itself, and stand round the one that has the picture's middle by the motion onto that: on the card they stay as they are.
+  const wide = plane.kappa > 0 && beyond < reach && (N * (Math.cosh(reach) - 1)) / (Math.cosh(beyond) - 1) > ALL ? yield* widely() : null;
+  function* widely() {
+    const found = createSeen(plane, ways), { heap: left, push: put, pop: next } = createQueue(), list = [], within = reach + 2 * copies[0].far;
+    const add = (g) => { const p = plane.unit(apply(g, O)); if (!(g[8] > 1e5) && !found(p)) put({ g, p, near: plane.dist(O, p) }); };
+    add(I3);
+    while (left.length && list.length < NET && left[0].near <= within) { const { g, p } = next(); p.i = list.length; list.push(g); for (const w of ways) add(mul(g, w.g)); yield* rest(); }
+    return { list, found, capped: left.length > 0 && left[0].near <= within };
+  }
+  let netted = null;
+  function net(mid) {
+    if (!wide) return null;
+    // (from tile to tile, over the side beyond which the middle is nearer: a picture slides by little)
+    const off = (g) => plane.dist(mid, plane.unit(apply(g, O)));
+    let by = netted?.by ?? I3, least = off(by);
+    for (let going = true; going;) { going = false; for (const w of ways) { const g = mul(by, w.g), d = off(g); if (d < least - 1e-6) { least = d; by = g; going = true; break; } } }
+    if (netted?.by === by) return netted;
+    const { list, found, capped } = wide;
+    let own = null;
+    return (netted = {
+      of: list, by, capped, count: list.length, at: (i) => list[i],
+      mine(i) { if (!own) { const back = plane.inv(by); own = new Uint8Array(list.length); for (const c of copies) { const p = found.at(plane.unit(apply(mul(back, c.g), O))); if (p?.i !== undefined) own[p.i] = 1; } } return !!own[i]; },
+    });
+  }
+  return { net, count: N, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), begun: (made) => copies.reduce((n, c) => n + (c.index === 0 || c.t0 < made), 0), ring, steps, capped: beyond < reach, about };
 }

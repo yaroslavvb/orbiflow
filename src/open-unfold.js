@@ -105,7 +105,7 @@ function* copiesOf(o) {
   if (!plane.kappa) return yield* flatCopies(o);
   // (on the sphere they are all that there are, and the globe comes to its own size with them)
   const round = plane.kappa < 0, c = yield* o.copiesTo(round ? 2 * Math.PI : farIn(pole)), seen = (far) => (round ? Math.sin(Math.min(far, Math.PI / 2)) : seenFar(far, pole));
-  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, begun: c.begun, ring: c.ring, about: c.about, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
+  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, begun: c.begun, ring: c.ring, about: c.about, net: c.net, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
 }
 /** So many seconds the copies take, and one more for every time that the picture is drawn back by a factor of e while they come. */
 const COPIES_S = 3;
@@ -306,7 +306,7 @@ export function openShape(model, w, same = true, pole = 1) {
     flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
     from: o.plane.inv(home), wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };
-  if (H) return { ...shape, view: near, whole: () => (o.left ? o.copies : o.copies.about([-near[6], -near[7], near[8]])), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, funnel: funnelInk(model) };
+  if (H) return { ...shape, view: near, whole: () => (o.left ? o.copies : o.copies.about([-near[6], -near[7], near[8]])), net: () => (o.left ? null : o.copies.net([-near[6], -near[7], near[8]])), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, funnel: funnelInk(model) };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };
   return { ...shape, view: near, camera: flatCamera(o.size, near, turn, !!o.left) };
 }
