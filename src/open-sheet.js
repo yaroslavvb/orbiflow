@@ -287,11 +287,13 @@ function* sidesOfEye(plane, { X, standard, tri, piece, folded }, tall, rest) {
 
 /**
  * The front and the back, with the few triangles of the one that stand alone among those of the other counted to where they stand: where a figure's sheet is
- * folded over, or a triangle is as thin as a line, the way that it runs round says nothing of its side.
+ * folded over, or a triangle is as thin as a line, the way that it runs round says nothing of its side. And at the tip of a cross-cap's line a triangle may lie in the
+ * plane between front and back: there the sheet goes on over the line, from the one side to the other. inPlane: does a triangle lie so?
  */
-function* gathered(two, tri, mates, beside, rest) {
+function* gathered(two, tri, mates, beside, inPlane, rest) {
   const m = tri.length / 3, up = Int32Array.from({ length: m }, (_, f) => f), find = (f) => { while (up[f] !== f) f = up[f] = up[up[f]]; return f; }, isFront = new Uint8Array(m), size = new Int32Array(m);
   for (const f of two[0]) isFront[f] = 1;
+  for (const [x, o] of beside) { const f = Math.floor(x / 3); if (o.over && isFront[f] === isFront[o.f] && inPlane(f)) isFront[f] = 1 - isFront[f]; }
   for (let x = 0; x < 3 * m; x++) {
     const f = Math.floor(x / 3), over = mates[x] < 0 ? beside.get(x) : null, g = mates[x] >= 0 ? Math.floor(mates[x] / 3) : over && !over.over ? over.f : -1;
     if (g >= 0 && isFront[g] === isFront[f]) up[find(f)] = find(g);
@@ -329,6 +331,7 @@ function overAxis(X, tri, least) {
 function* petals(plane, figure, rest) {
   const { near, pinch } = figure;
   let { X, tri } = figure, n0 = X.length / 3, low = 0, high = 0;
+  const long = (e) => plane.dist(figure.places[e.a], figure.places[e.b]);
   for (let i = 2; i < X.length; i += 3) { low = Math.min(low, X[i]); high = Math.max(high, X[i]); }
   const tall = high - low;
   if (!(low < -0.12 * tall && high > 0.12 * tall)) return no('one leaf');
@@ -336,18 +339,19 @@ function* petals(plane, figure, rest) {
   yield* rest();
   // (one sheet all round is cut in two first. Not a band, which the axis of the eye goes through the hole of: it has no middle to be cut from, and opens as it is)
   if (!two && overAxis(X, tri, 0.3 * high) < 0) return no('no middle');
-  let mates = yield* matesOf(tri, n0, rest), cuts = aloneOf(tri, mates), glued = yield* gluedOf(X, cuts, near, pinch, figure.folded ? figure.standard : null, figure.known, rest);
+  let mates = yield* matesOf(tri, n0, rest), cuts = aloneOf(tri, mates), glued = yield* gluedOf(X, cuts, near, pinch, figure.folded ? figure.standard : null, figure.known, rest, long);
   if (!two) {
     const half = yield* halved(plane, figure, cuts, glued, tall, rest);
     if (!half) return no('no front and back');
     ({ X, tri } = figure = half); n0 = X.length / 3; two = yield* sidesOfEye(plane, figure, tall, rest);
     if (!two) return no('no front and back');
-    mates = yield* matesOf(tri, n0, rest); cuts = aloneOf(tri, mates); glued = yield* gluedOf(X, cuts, near, pinch, null, figure.known, rest);
+    mates = yield* matesOf(tri, n0, rest); cuts = aloneOf(tri, mates); glued = yield* gluedOf(X, cuts, near, pinch, null, figure.known, rest, long);
   }
   // what lies beside each triangle where the sheet is cut
   const beside = new Map();
   for (const [e, o] of glued) beside.set(3 * e.f + e.k, o);
-  const [front, back] = yield* gathered(two, tri, mates, beside, rest), isFront = new Uint8Array(tri.length / 3);
+  const inPlane = (f) => [0, 1, 2].every((k) => Math.abs(X[3 * tri[3 * f + k] + 2]) < 1e-6 * tall);
+  const [front, back] = yield* gathered(two, tri, mates, beside, inPlane, rest), isFront = new Uint8Array(tri.length / 3);
   for (const f of front) isFront[f] = 1;
   const sheet = { mates, beside, sides: cuts.map((e) => 3 * e.f + e.k) };
   // the middle of the back: where the axis of the eye comes out of it
@@ -509,9 +513,9 @@ function runsBy(motion, loop) {
 }
 
 function* sidesOf(plane, sheet, { near, rails, pinch, known }, rest) {
-  const { closed, places, tri } = sheet, edges = sheet.edges ?? aloneOf(tri, yield* matesOf(tri, places.length, rest)), found = sheet.about ? null : yield* gluedOf(closed, edges, near, pinch, null, known, rest), about = new Map(edges.map((e) => [e, sheet.about ? sheet.about.get(3 * e.f + e.k) : found.get(e)]).filter(([, o]) => o)), next = new Map(edges.map((e) => [e.a, e]));
+  const { closed, places, tri } = sheet, edges = sheet.edges ?? aloneOf(tri, yield* matesOf(tri, places.length, rest)), long = (e) => plane.dist(places[e.a], places[e.b]), found = sheet.about ? null : yield* gluedOf(closed, edges, near, pinch, null, known, rest, long), about = new Map(edges.map((e) => [e, sheet.about ? sheet.about.get(3 * e.f + e.k) : found.get(e)]).filter(([, o]) => o)), next = new Map(edges.map((e) => [e.a, e]));
   yield* rest();
-  const long = (e) => plane.dist(places[e.a], places[e.b]), sum = (list) => list.reduce((s, e) => s + long(e), 0), c = middleOfPlaces(plane, places);
+  const sum = (list) => list.reduce((s, e) => s + long(e), 0), c = middleOfPlaces(plane, places);
   // (two motions are one where they carry three places of the tile alike)
   const three = [c, places[edges[0].a], places[edges[Math.floor(edges.length / 3)].a], places[edges[Math.floor((2 * edges.length) / 3)].a]], same = (g, h) => three.every((p) => plane.dist(plane.unit(apply(g, p)), plane.unit(apply(h, p))) < 2e-3);
   const sides = [], mirrors = [], border = [], done = new Set(), over = [], along = [], rounds = [];

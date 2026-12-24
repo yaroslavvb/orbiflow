@@ -48,7 +48,7 @@ test('a few triangles that stand alone among those of the other side are counted
   const { tri } = sheetOf(40, 20, (i, j) => [i, j, 0]), m = tri.length / 3, none = function* () {}, mates = whole(inner.matesOf(tri, 800, none));
   const isFront = (f) => tri[3 * f] % 40 >= 20, alone = new Set([2 * (39 * 10 + 5), 2 * (39 * 10 + 30), 2 * (39 * 10 + 30) + 1]), two = [[], []];
   for (let f = 0; f < m; f++) two[isFront(f) !== alone.has(f) ? 0 : 1].push(f);
-  const [front, back] = whole(inner.gathered(two, tri, mates, new Map(), none));
+  const [front, back] = whole(inner.gathered(two, tri, mates, new Map(), () => false, none));
   assert.ok(front.every(isFront) && !back.some(isFront) && front.length + back.length === m);
 });
 
@@ -59,4 +59,28 @@ test('no triangle of a tile whose sides were made straight is left without a siz
     assert.equal(none, 0, name);
     assert.ok(Math.min(up, down) <= Math.min(was[0], was[2]), `${name}: ${up} and ${down}, where the figure has ${was[2]} and ${was[0]}`);
   }
+});
+
+test('the copy beyond each side lies beside the tile, and not upon it: at the tip of a cross-cap\'s line four edges stand at one place', () => {
+  // the share of the tile's triangles whose middle a side's motion lays on another triangle of it
+  const upon = ({ plane }, { places, tri }, g) => {
+    const flat = places.map(plane.flat), cells = new Map(), key = (x, y) => Math.floor(40 * x) * 1000 + Math.floor(40 * y), off = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    for (let t = 0; t < tri.length; t += 3) { const v = [0, 1, 2].map((k) => flat[tri[t + k]]), lo = [0, 1].map((d) => Math.floor(40 * Math.min(...v.map((q) => q[d])))), hi = [0, 1].map((d) => Math.floor(40 * Math.max(...v.map((q) => q[d])))); for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) { const c = x * 1000 + y, l = cells.get(c); if (l) l.push(t); else cells.set(c, [t]); } }
+    let on = 0, asked = 0;
+    for (let t = 0; t < tri.length; t += 111) {
+      const p = plane.flat(plane.unit(apply(g, plane.unit([0, 1, 2].map((k) => places[tri[t]][k] + places[tri[t + 1]][k] + places[tri[t + 2]][k])))));
+      asked++;
+      if ((cells.get(key(...p)) || []).some((u) => { const [a, b, c] = [0, 1, 2].map((k) => flat[tri[u + k]]), all = off(a, b, c), w = [off(a, b, p), off(b, c, p), off(c, a, p)].map((x) => x / all); return w.every((x) => x > 0.02); })) on++;
+    }
+    return on / asked;
+  };
+  for (const [name, many] of [['xxxx', 8], ['xxx', 6], ['2222x', 6]]) {
+    const figure = figureOf(name), sheet = whole(openSheet(figure)), { petals, border, sides } = sheet;
+    assert.deepEqual([petals, border.length, sides.length], [many, many, many], `${name} falls into a petal and a side for each half of a line, and each point where cuts meet`);
+    for (const { g } of sides) assert.equal(upon(figure, sheet, g), 0, name);
+  }
+  // the cross-cap alone has one side, all round, and what lies beyond a place of it is the place across the globe
+  const { border, sides } = whole(openSheet(figureOf('x')));
+  assert.deepEqual([border.length, sides.length], [1, 1]);
+  sides[0].g.forEach((v, i) => assert.ok(Math.abs(v - (i % 4 ? 0 : -1)) < 1e-6));
 });

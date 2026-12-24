@@ -2,7 +2,7 @@
 //
 // What Unfold's cut (open-sheet.js) asks of the closed figure. All that goes through a whole border is in steps (in-steps.js): `rest` is what a step ends by.
 //
-//   gluedOf(X, edges, near, pinch, cell, known, rest)   edge -> the edge that stands where it does
+//   gluedOf(X, edges, near, pinch, cell, known, rest, long)   edge -> the edge that stands where it does
 //   across(plane, tri, P, Q, pairs)                      the motion over the edges `pairs`
 //   runsOf(plane, tri, P, pairs, round, rest)            a border part by part, a motion each
 //   sewn(X, some, near)                                  points that stand at one place have one number
@@ -45,6 +45,9 @@ export function wayOf(plane, a, b, c) {
   return a[0] * (uy * vz - uz * vy) + a[1] * (uz * vx - ux * vz) + a[2] * (ux * vy - uy * vx);
 }
 
+/** So far off, as a share of an edge's length, may a point lie where a motion puts it, and the motion still be the edge's own: a turn about its end, even a fortieth of a full one, moves it farther. */
+export const FITS = 0.06;
+
 /** So far apart, as a share of its size, may the two sides of a seam stand on a figure and be glued: beside a mirror with an odd number of corners. */
 const ODD = 0.09;
 
@@ -53,14 +56,18 @@ const ODD = 0.09;
  * order. Four stand together where a cross-cap passes through itself (`pinch`: those lines), and each goes with the one that runs the same way round; `over`: there the
  * sheet comes back turned over. At the end of a horn more stand together than belong together. There the cell tells: a seam of the front lies upon the back's in the
  * cell's own frame (`cell`: the points' places in it, where the sheet is a cell and its mirror images). And where front and back do not quite meet on the figure it
- * tells too: beside a mirror with an odd number of corners. known: what `evened` (open-even.js) has told already: `a,b` -> [a, b] on the other side.
+ * tells too: beside a mirror with an odd number of corners. known: what `evened` (open-even.js) has told already: `a,b` -> [a, b] on the other side. long(edge): how
+ * long it is in the pattern. At the tip of a cross-cap's line, where the front goes over into the back, points as good as at one place may belong to edges a good way along in the
+ * pattern: there those that are one are as long as each other.
  */
-export function* gluedOf(X, edges, near, pinch, cell, known, rest) {
+export function* gluedOf(X, edges, near, pinch, cell, known, rest, long = () => 0) {
   const n = X.length / 3, id = sewn(X, new Set(edges.flatMap((e) => [e.a, e.b])), near), by = new Map(), out = new Map(), after = new Map(edges.map((e) => [e.a, e])), before = new Map(edges.map((e) => [e.b, e]));
   yield* rest();
   const at = (i) => [X[3 * i], X[3 * i + 1], X[3 * i + 2]], apart = (i, j) => Math.hypot(X[3 * i] - X[3 * j], X[3 * i + 1] - X[3 * j + 1], X[3 * i + 2] - X[3 * j + 2]);
   // full: edge -> { o, along (the two run the same way round, and not against each other), over }
   const full = new Map(), glue = (e, o, along, over = false) => { full.set(e, { o, along, over }); full.set(o, { o: e, along, over }); };
+  const onPinch = (e) => pinch.some((r) => fromLine(at(e.a), r) + fromLine(at(e.b), r) < 1e4 * near);
+  const asLong = (e, o) => { const x = long(e), y = long(o); return Math.abs(x - y) <= FITS * Math.max(x, y); };
   // the gluing goes on as it came: past a glued edge, with the next one of the side it is glued to. (Along a seam that the cell tells of, as far as it runs straight there)
   const upon = cell ? yield* cellPairs(cell, edges, rest) : new Map(), lies = (e, o) => !!upon.get(e)?.includes(o);
   const straight = (a, b, c) => { const l = PLANES[1].line(cell[a], cell[b]), p = cell[c]; return Math.abs(p[0] * l[0] + p[1] * l[1] - p[2] * l[2]) < 0.2 * chord(cell[b], p); };
@@ -72,7 +79,7 @@ export function* gluedOf(X, edges, near, pinch, cell, known, rest) {
         const x = ahead ? after.get(e.b) : before.get(e.a), y = along === ahead ? after.get(o.b) : before.get(o.a);
         if (!x || !y || x === y || full.has(x) || full.has(y)) continue;
         const far = along ? Math.max(apart(x.a, y.a), apart(x.b, y.b)) : Math.max(apart(x.a, y.b), apart(x.b, y.a));
-        if (seam ? !(lies(x, y) && far < ODD * (near / NEAR) && (ahead ? straight(e.a, e.b, x.b) : straight(e.b, e.a, x.a))) : far > 40 * near) continue;
+        if (seam ? !(lies(x, y) && far < ODD * (near / NEAR) && (ahead ? straight(e.a, e.b, x.b) : straight(e.b, e.a, x.a))) : far > 40 * near || (over && !asLong(x, y))) continue;
         glue(x, y, along, over); queue.push(x);
       }
     }
@@ -80,11 +87,11 @@ export function* gluedOf(X, edges, near, pinch, cell, known, rest) {
   if (known) {
     const run = new Map(edges.map((e) => [`${e.a},${e.b}`, e]));
     let c = 0;
-    for (const e of edges) { const o = known.get(`${e.a},${e.b}`), y = o && (run.get(`${o[1]},${o[0]}`) || run.get(`${o[0]},${o[1]}`)); if (y && y !== e && !full.has(e) && !full.has(y)) glue(e, y, y.a === o[0]); if (!(++c & 63)) yield* rest(); }
+    for (const e of edges) { const o = known.get(`${e.a},${e.b}`), y = o && (run.get(`${o[1]},${o[0]}`) || run.get(`${o[0]},${o[1]}`)); if (y && y !== e && !full.has(e) && !full.has(y)) glue(e, y, y.a === o[0], y.a === o[0] && onPinch(e)); if (!(++c & 63)) yield* rest(); }
   }
   for (const e of edges) { if (full.has(e)) continue; const a = id[e.a], b = id[e.b]; if (a === b) continue; const key = a < b ? a * n + b : b * n + a, l = by.get(key); if (l) l.push(e); else by.set(key, [e]); }
   yield* rest();
-  for (const l of by.values()) if (l.length === 4 && pinch.some((r) => fromLine(at(l[0].a), r) + fromLine(at(l[0].b), r) < 1e4 * near)) for (const e of l) { const same = l.filter((o) => o !== e && id[o.a] === id[e.a]); if (same.length === 1) glue(e, same[0], true, true); }
+  for (const l of by.values()) if (l.length === 4 && onPinch(l[0])) for (const e of l) { const same = l.filter((o) => o !== e && id[o.a] === id[e.a]); if (same.length === 1 && asLong(e, same[0])) glue(e, same[0], true, true); }
   yield* goOn([...full].filter(([, { over }]) => over).map(([e]) => e));
   // (two that stand together where all is so near together that the cell has to say yes to it: not said, not glued)
   const crowded = (e, o) => !lies(e, o) && (upon.get(e) || []).some((u) => Math.max(apart(e.a, u.b), apart(e.b, u.a)) < 40 * near), fresh = [];
@@ -146,8 +153,6 @@ export function across(plane, tri, P, Q, pairs) {
   return both[over < 0 ? 0 : 1];
 }
 
-/** So far off, as a share of an edge's length, may a point lie where a motion puts it, and the motion still be the edge's own: a turn about its end, even a fortieth of a full one, moves it farther. */
-export const FITS = 0.06;
 /** An edge as short as this tells no motion. */
 const DOT = 2e-4;
 
