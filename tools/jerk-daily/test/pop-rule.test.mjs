@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { aggregate, annotateAttended, slim } from '../lib/telemetry.mjs';
 import { joinNotes, visualBaselines } from '../lib/notes.mjs';
+import { returnMeasurement } from '../lib/return-reading.mjs';
 import { fixQueue, POPS_CHANGED, popWords, score } from '../lib/score.mjs';
 import { renderPage } from '../lib/page.mjs';
 import { visualAlerts } from '../lib/visual-alerts.mjs';
@@ -53,6 +54,7 @@ test('a pop is held against the usual rate of its own rule, never of the other',
   const { pops, 'pops by rule 2': newer, blur } = usual.m5.families;
   assert.deepEqual([pops.n, pops.p75, newer.n, newer.p75], [30, 5, 30, 0]);
   assert.equal(blur.n, 60, 'a family without pops has one usual rate, as before');
+  assert.equal(usual.m5.families.clip.n, 60, 'and so has one of the layout, whose pops are counted as they were');
 
   const say = (rows, vis = usual) => joinNotes([{ id: 'n-1224-120000', ts, text: 'Feedback for Orbiflow. The picture pops when I drag.' }],
     rows, config, { visualBaselines: vis })[0];
@@ -64,6 +66,7 @@ test('a pop is held against the usual rate of its own rule, never of the other',
   const beside = say([ep(1, 1, NEW), ep(2, 40, { ts: ts - MIN })]);
   assert.match(beside.why, /luma-pop ×1 in/);
   assert.doesNotMatch(beside.why, /×4[01]/);
+  assert.match(beside.popEvidence[0].others[0].detail, /^luma-pop ×40 · old count/);
   // On the first day the new count has no usual rate yet, and the old one does not stand in for it.
   const first = say([ep(1, 1, NEW)], visualBaselines(week, config));
   assert.equal(first.caught, 'partly');
@@ -72,6 +75,20 @@ test('a pop is held against the usual rate of its own rule, never of the other',
   const missed = say([ep(1, 0, NEW)]);
   assert.equal(missed.caught, 'no');
   assert.match(fixQueue({ notes: { items: [missed] }, devices: {}, date }, config)[0].prompt, /popRule 2 and pops without it are two different counts/);
+});
+
+test('an uneven step of the camera is no pop any more, and answers his note as it did', () => {
+  const step = { primaryAction: 'wheel', actions: ['wheel'], anomalyCount: 1, anomalies: [{ kind: 'wheel-cadence-jerk', mode: 'wheel' }] };
+  const say = (e) => joinNotes([{ id: 'n-1224-120000', ts, text: 'Feedback for Orbiflow. The picture jumps when I scroll.' }], [e], config)[0].why;
+  assert.match(say(ep(1, 1, { ...step, popEvents: [{ kind: 'wheel-jerk-pop', mode: 'wheel' }] })), /^wheel-jerk-pop ×1 in/);
+  assert.match(say(ep(1, 0, { ...step, ...NEW })), /^wheel-cadence-jerk in 1 episode in/);
+});
+
+test('a later visit by the other count is not set beside the first recording', () => {
+  const back = (first, later) => returnMeasurement({ category: 'visual', symptoms: ['pops'] }, first, [later], null).detail;
+  assert.equal(back(ep(1, 40), ep(2, 1, NEW)), 'luma-pop ×1 · new count, not to be compared with the first recording');
+  assert.equal(back(ep(1, 1, NEW), ep(2, 9)), 'luma-pop ×9 · old count, not to be compared with the first recording');
+  assert.equal(back(ep(1, 40), ep(2, 9)), 'luma-pop ×9');
 });
 
 test('the meter table keeps the hits and the false alarms of the new count in a row of their own', () => {

@@ -200,7 +200,7 @@ export function noteClock(note, config) {
 }
 
 // Pops have been counted by a new rule since (popRule, CONTRACT.md). His page says so once, and an old count says that it is one.
-export const POPS_CHANGED = 'Since 24 December 2026 the meter leaves out most false pops, so the new count is far lower and is never compared with the old one.';
+export const POPS_CHANGED = 'Pops are counted a new way since 24 December 2026. Most false alarms are gone, so do not compare the old count with the new one.';
 export const popWords = (c) => `${fmtInt(c.pops)} ${c.pops === 1 ? 'pop' : 'pops'}${c.pops && !(c.popRule > 1) ? (c.popRule ? ', old and new count' : ', old count') : ''}`;
 
 export function popSourceText(e, config) {

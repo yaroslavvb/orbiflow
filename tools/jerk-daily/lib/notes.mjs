@@ -1825,14 +1825,18 @@ export function handleAlert(e) {
     ? `Handle outline short by ${e.facetPeakPx} CSS px` : 'Handle outline alert, size unavailable';
 }
 
+// An uneven step of the camera was a pop and an alert. Since the new count (popRule 2) it is an alert alone, and answers a note of a pop
+// or a jump as its pop did.
+const CAMERA_STEPS = ['wheel-cadence-jerk', 'zoom-cadence-jerk', 'motion-cadence-jerk'];
+
 // Some transitions arrive as both an event and an anomaly. Count and describe each only once.
 function anomalyHits(e, fam) {
-  const kinds = anomKinds(e);
+  const kinds = anomKinds(e), steps = popRuleOf(e) > 1 && fam.pops.includes('cadence-jerk-pop') ? CAMERA_STEPS : [];
   // A second hit can be inside the alert cooldown, or the history trimmed.
   // Keep the existing unit of one firing per episode for this family.
   if (fam === VISUAL_FAMILIES.surfaceAlias && e.surfaceAliasRisks > 0 && allowsPane(e, 'surface')) return ['surface-alias-risk'];
   if (fam === VISUAL_FAMILIES.cutBand && e.cutBands?.jagged > 0 && allowsPane(e, 'surface')) return ['cut-band-jagged'];
-  return fam.anom.filter(k => kinds.includes(k) && allowsSignal(e, k) && !(fam.pops.includes(k) && e.popKinds?.[k] > 0)
+  return [...fam.anom, ...steps].filter(k => kinds.includes(k) && allowsSignal(e, k) && !(fam.pops.includes(k) && e.popKinds?.[k] > 0)
     && (k !== 'disc-rim-gap' || rimHit(e)));
 }
 function firings(e, fam) {
@@ -1883,10 +1887,16 @@ function peakRim(eps) {
 // A window holds too few others to say what is usual below this many.
 const MIN_WINDOWS = 20;
 
-// Pops are counted by a new rule since Thu 24 Dec 2026 (popRule 2, CONTRACT.md), many times fewer for the same picture. A family of
-// pops has a usual rate for each rule, and a window is held against that of its own.
+// Pops are counted by a new rule since Thu 24 Dec 2026 (popRule 2, CONTRACT.md), many times fewer for the same picture. A family that
+// the page's looks at the picture feed has a usual rate for each rule, and a window is held against that of its own. The layout's
+// pops (a clip, a label that jumps, a missing copy) are counted as they were.
 const popRuleOf = (e) => e?.popRule ?? 1;
-const usualKey = (key, rule) => (rule > 1 && FAMILIES_WITH_GRADE[key].pops?.length ? `${key} by rule ${rule}` : key);
+const BY_LOOKS = new Set(['switch', 'stop', 'flicker', 'blank', 'pops', 'any']);
+const samePopRule = (key, a, b) => !BY_LOOKS.has(key) || popRuleOf(a) === popRuleOf(b);
+const usualKey = (key, e) => (popRuleOf(e) > 1 && BY_LOOKS.has(key) ? `${key} by rule ${e.popRule}` : key);
+// What stands beside an episode's pops where those of another one, counted by the other rule, are told with them.
+export const otherCount = (key, e, than) => (samePopRule(key, e, than) || !VISUAL_FAMILIES[key].pops.some((k) => e.popKinds?.[k]) ? ''
+  : popRuleOf(e) > 1 ? ' · new count' : ' · old count');
 
 // How often each family fires in an ordinary window on each of his devices (visual-quality.md §4, baseline.py): one
 // window of the notes' shape, [end - beforeMin, end + afterMin], per episode he was there for; in it, the family's
@@ -1933,8 +1943,8 @@ export function visualBaselines(slimEpisodes = [], config) {
           (figureReading(e) && figureCompared(e)))) continue;
         const eligible = k === 'clip' || geometry[k] ? drawing.filter(e => settledAlert(e, k)) : drawing;
         const extra = still.filter(e => settledAlert(e, k));
-        const rule = popRuleOf(r), like = [...eligible, ...extra].filter(e => !fam.pops?.length || popRuleOf(e) === rule);
-        (counts[usualKey(k, rule)] ??= []).push(round1(sumOf(like, e => firings(e, fam))));
+        const like = [...eligible, ...extra].filter(e => samePopRule(k, e, r));
+        (counts[usualKey(k, r)] ??= []).push(round1(sumOf(like, e => firings(e, fam))));
       }
     }
     const families = {};
@@ -2009,11 +2019,12 @@ export function matchingPops(e, actHint, parts = {}) {
   for (const k of ['cadence-jerk-pop', 'wheel-jerk-pop']) {
     if (popKinds[k] && actHint) popKinds[k] = BASELINES?.matchingMotionCount(e, k, actHint, popKinds[k]) ?? 0;
   }
+  const anom = anomKinds(e).filter((k) => !CAMERA_STEPS.includes(k) || BASELINES?.matchingMotionCount(e, k, actHint));
   const required = Object.values(parts).filter(Boolean).length;
   for (const print of ['clocks', 'scrolls']) {
     if ((e.print && e.print !== print) || viewMatch(e, parts) !== required) delete popKinds[print + '-copies'];
   }
-  return { ...e, popKinds };
+  return { ...e, popKinds, anom };
 }
 
 // The percentile is calibrated on windows. Show the readings behind
@@ -2031,7 +2042,7 @@ function popEvidence(key, pool, ctx) {
   function record(x, suffix = '') {
     if (x.id == null || x.id === e.id) return;
     const hits = firedText([x], family);
-    if (hits) others.push({ id: x.id, ts: x.ts, build: x.build, detail: hits + missingEvidence([x], family, key) + suffix,
+    if (hits) others.push({ id: x.id, ts: x.ts, build: x.build, detail: hits + otherCount(key, x, e) + missingEvidence([x], family, key) + suffix,
       ...(x.loadContext && { loadContext: x.loadContext }) });
   }
   for (const x of pool) record(x);
@@ -2089,13 +2100,13 @@ function compareVisual(key, pool, ctx) {
     return visibleReading(e) && (legacy || group === 'cut') &&
       (!handle || e.cutBands?.jaggedEnds > 0) && matchesCutSelection(e, cut, param(e.url, 's'));
   });
-  const rule = popRuleOf(ctx.best ?? pool[0]);
-  if (fam.pops?.length) matching = matching.filter((e) => popRuleOf(e) === rule);
+  const own = ctx.best ?? pool[0];
+  matching = matching.filter((e) => samePopRule(key, e, own));
   const n = round1(sumOf(matching, (e) => firings(e, fam)));
   const sharpness = key === 'blur' || key === 'grade';
   if (sharpness && !pool.length) return { caught: 'no', text: 'No visible, attended frame for this sharpness reading' };
   const where = sharpness && ctx.qualityComparison ? `episode ${ctx.best.id}` : `the ${W} minutes around the note`;
-  const base = vis?.[dev]?.families?.[usualKey(key, rule)];
+  const base = vis?.[dev]?.families?.[usualKey(key, own)];
   const known = base && base.n >= MIN_WINDOWS && Number.isFinite(base.p75) && Number.isFinite(base.share);
   const p75 = known ? round1(base.p75) : null;
   const anyway = known ? `; a ${fam.noun} fires in ${pct(base.share)} of ${W}-minute windows on ${name} anyway` : '';
