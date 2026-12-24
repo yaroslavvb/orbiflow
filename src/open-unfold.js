@@ -43,13 +43,12 @@ import { cloneState } from './tree.js';
 import { wrapPi } from './gl-math.js';
 import { rot } from './hyp.js';
 import { seenFar } from './disc-pole.js';
-import { smooth as ease, smoother } from './vendor/zipper/geo/vec.js';
+import { COPIES_S, SETS_OFF, flatCamera, flatCopies, setOff } from './open-flat.js';
+import { smooth as ease } from './vendor/zipper/geo/vec.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
-/** The copies come so far out: in the disc, all but the last pixels of it, which the pattern itself fills (groundOf); in the plane, so many half heights of the picture when the tile has come to its smallest. (In Klein's disc the tiles by the rim are thin slivers along it: out to 0.998 of it there are a quarter as many as to 0.985 of Poincaré's) */
-const farIn = (pole) => (pole ? 2 * Math.atanh(0.985) : Math.atanh(0.998)), FAR_FLAT = 3.6;
-/** On the plane the tile is drawn SPREAD as large at the least while its copies come, all of which have landed when so much of the way is made. */
-const SPREAD = 0.38, LANDED = ALL_OUT;
+/** The copies come so far out: in the disc, all but the last pixels of it, which the pattern itself fills (groundOf); in the plane, open-flat.js. (In Klein's disc the tiles by the rim are thin slivers along it: out to 0.998 of it there are a quarter as many as to 0.985 of Poincaré's) */
+const farIn = (pole) => (pole ? 2 * Math.atanh(0.985) : Math.atanh(0.998));
 /** Of the motions onto the tile's neighbours, so many are tried for the copy that has least to go (printed-unfold.js, nearestCopy). */
 const MOST = 40;
 
@@ -100,25 +99,6 @@ function movedTo(o, places) {
   return M;
 }
 
-/** The copies of a tile of the plane that is drawn `size` large: out to where the picture ends when it is drawn smallest, and all at rest when so much of the way is made. */
-export function* flatCopies({ size, copiesTo }) {
-  const c = yield* copiesTo(FAR_FLAT / (SPREAD * size));
-  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED), landed: (tile) => c.landed(tile / LANDED) };
-}
-/**
- * The eye's way over them, to the Pattern's own view: `near`, where the tile lies in that, and `turn`, how it is turned there. (end: how large the picture is drawn at the end. It draws back for the copies, or
- * comes nearer after them, and never the one and then the other)
- * thin: a strip and a rosette have an axis or a point that all their copies lie about, and do not fill the picture. There the eye is where the Pattern has it, and as far off, as the last of them lands:
- * with it on the tile till then, half of them came to lie below the picture's edge.
- */
-export const flatCamera = (size, near, turn, thin = false) => (tile, end = 1) => {
-  if (tile >= 1) return near;
-  // (nearer: by the same law as the picture's own size goes to the Pattern's, printFrame)
-  const rest = thin ? end : end < size ? Math.max(end, size * SPREAD) : size, u = smoother(tile / LANDED), nearer = ease((tile - LANDED) / (1 - LANDED)), s = size * (rest / size) ** u * rest ** -nearer, co = s * Math.cos(turn), si = s * Math.sin(turn);
-  // (and the place that it goes to is one of the Pattern's own size)
-  const v = (thin ? u : setOff(tile)) * end ** (1 - nearer);
-  return [co, -si, v * near[2], si, co, v * near[5], 0, 0, 1];
-};
 /** The copies of the open tile, and how much larger than at the end it is drawn while they come. */
 function* copiesOf(o) {
   const { plane, size, pole } = o;
@@ -127,20 +107,11 @@ function* copiesOf(o) {
   const round = plane.kappa < 0, c = yield* o.copiesTo(round ? 2 * Math.PI : farIn(pole)), seen = (far) => (round ? Math.sin(Math.min(far, Math.PI / 2)) : seenFar(far, pole));
   return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, begun: c.begun, ring: c.ring, about: c.about, net: c.net, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
 }
-/** So many seconds the copies take, and one more for every time that the picture is drawn back by a factor of e while they come. */
-const COPIES_S = 3;
-/** The picture sets off for where the page has it while the last of the copies still come: when so much of the way is made. */
-const SETS_OFF = 0.6;
 /**
  * So many seconds longer that way is than the copies' share leaves it, where the tile's middle has `far` to go in the hyperbolic plane: no faster than the eye can follow, a second for each
  * unit of it. seconds: those of the copies (journey.js, journeyLayout: `more`)
  */
 export const longerBy = (far, seconds = COPIES_S) => Math.max(0, Math.min(1.4, far - (1 - SETS_OFF) * seconds));
-/** How much of that way is made: evenly by the clock, which gives what is left once the copies are all out those seconds more. */
-function setOff(tile, seconds = COPIES_S, more = 0) {
-  const out = (ALL_OUT - SETS_OFF) * seconds, rest = (1 - ALL_OUT) * seconds + more, past = tile < ALL_OUT ? (tile - SETS_OFF) * seconds : out + (rest * (tile - ALL_OUT)) / (1 - ALL_OUT);
-  return ease(past / (out + rest));
-}
 /**
  * How many times nearer than at the end the picture is, from `begin` (its logarithm) at the tile alone: by the time that the copies of each step come it is to hold them ([the share of the
  * way, the logarithm that does]). In one even pull: each moment has the mean of what those about it ask.
