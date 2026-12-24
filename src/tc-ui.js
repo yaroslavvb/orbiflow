@@ -21,6 +21,8 @@
 // group into a group of two, so a switch that the relations tie to others takes those with it. The offsets on offer
 // are then the ones that fit the relations as the turned generators change them (tcRows with the turnings).
 
+import { requestBeat } from './ahead.js';
+import { loop } from './loop.js';
 import { tcListen, tcInfo } from './tc-store.js';
 import { permCycles, wordText } from './tc-group.js';
 import { outsideOf, watchBar } from './float-place.js';
@@ -163,6 +165,7 @@ export function createTcDialog(deps) {
     clearTimeout(resting);
     resting = setTimeout(() => {
       if (deps.atRest()) deps.defer((ms) => { if (deps.atRest()) return ready(ms); readyAtRest(500); return false; }, 2);
+      else if (loop.isPaused()) requestBeat(() => readyAtRest(500));            // (the page sleeps: this waits for its first frame, with no timer)
       else readyAtRest(500);
     }, wait);
   }

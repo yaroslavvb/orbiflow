@@ -1,5 +1,6 @@
 // famous-warm.js — the catalogue's sheets are made before it is opened, a slice at a time, while the page is at rest.
 
+import { requestBeat } from './ahead.js';
 import { loop, later } from './loop.js';
 import { lastExposed } from './pane-report.js';
 
@@ -14,11 +15,11 @@ export function warmFamous(famous, { page, parts, activeAllPtrs }) {
     return (now - Math.max(page.view.movedAt, page.hand.lastInputAt, parts.meters.getLastActiveAt())) < 600;
   };
   const isOver = () => done || famous.isOpen();
-  /** Is no slice to be made now? Where the page is busy it is asked again a little later. */
+  /** Is no slice to be made now? Where the page is busy it is asked again a little later; where it has fallen asleep so, after its first frame, with no timer. */
   const notNow = () => {
     if (isOver()) return true;
     if (!isBusy()) return false;
-    schedule(350);
+    if (loop.isPaused()) requestBeat(() => schedule(350)); else schedule(350);
     return true;
   };
   const enqueue = () => {

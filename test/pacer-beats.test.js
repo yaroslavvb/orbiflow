@@ -335,6 +335,7 @@ test('whoever asks the browser for frames is known: it draws in the pacer\'s fra
     'canvas-probe.js': 'reads 32 px of a picture some frames after it was drawn, for the meter',
     'page-meter.js': 'hears the browser\'s clock for ten frames with nothing drawn in them, when a motion with a slow beat has ended',
     'page-boot.js': 'waits for the first frame after the page has slept, to go on making the Surface ready',
+    'famous-warm.js': 'waits for that frame too, to go on with the catalog\'s sheets', 'tc-ui.js': 'and the card of Time + Color, to make itself ready',
     'print-canvas.js': 'hands the page\'s frames to the loops of clocks-view.js and draw-view.js, which ask pictureDue',
     'vendor/motion/motion-60hz.js': 'the pacer looks at the first frames', 'vendor/motion/pattern-ext.js': 'the commas\' pane, drawn by the page\'s loop (externalPacer)',
   };
