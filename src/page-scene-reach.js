@@ -82,11 +82,11 @@ export function createPageSceneReach({
   /**
    * Is something of the window told by what may lie far out of it? Past 16 times the walk ends with the window (hyp-deep-zoom.js, deepViewRadius), and for
    * these it goes as far out as it did before, 6.6 (far inside, in mode 2, it always ended there): what runs into a cusp, for the outlines of the tiles
-   * round it and the stretches of the mirrors are cut off on the way there, and in a window past the cut every mirror went at one stroke, and the cusp's
-   * own tint (a print that wants the tiles alone has their arms, tile-walk.js, cuspArms); and a weave, whose bands have each a colour by the points on
-   * its two sides, told once and kept (weaving.js, partOf): from a few points about the window some got another, and kept it.
+   * round it and the stretches of the mirrors are cut off on the way there, and in a window past the cut every tile and every mirror went at one stroke,
+   * and the cusp's own tint; and a weave, whose bands have each a colour by the points on its two sides, told once and kept (weaving.js, partOf): from
+   * a few points about the window some got another, and kept it.
    */
-  const toldFromAfar = (m) => isWoven(page.print.kind) || (cusped(m.st) && !tilesAlone(m));
+  const toldFromAfar = (m) => cusped(m.st) || isWoven(page.print.kind);
 
   /**
    * A radial view (radial-chart.js) is not the disc: its rim is a circle of the plane, where a tile is as large as any and is

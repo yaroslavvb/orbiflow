@@ -9,7 +9,7 @@ import { createPageCamera } from '../src/page-camera.js';
 import { featuresOf, makeModel, settle } from '../src/model.js';
 import { protoStats, scene } from '../src/pattern.js';
 import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
-import { ORIGIN, apply, dist, mcross, mdot } from '../src/hyp.js';
+import { ORIGIN, apply, dist, inv, mcross, mdot, mul } from '../src/hyp.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { createPageWeave } from '../src/page-weave.js';
 import { subtilingOf } from '../src/subtiling.js';
@@ -225,12 +225,12 @@ test('past 16 times a picture that stands in a funnel has the funnel in its list
 // (Nor had it anything where the window stood past the cut of a cusp: the tiles round it are listed by their outlines, a mirror by the ends of its
 // stretches, and both are cut off inside the cusp. Zoomed in towards one, every mirror of ∗23∞ went at one stroke as the picture passed 16 times:
 // seen on Thu 24 Dec 2026, before the shorter walk went out.)
-test('past 16 times a picture that stands in a cusp has the mirrors that run through it in its list; one that is laid by its tiles alone walks no farther than the window', () => {
+test('past 16 times a picture that stands in a cusp has the mirrors that run through it in its list, and the tiles, one at every place', () => {
   const [W, H] = [1376, 894], no = () => false;
-  let marks = true, lost = 0;
+  let lost = 0, bare = 0;
   for (const [sig, chart] of [['*23∞', 'disc'], ['3*∞', 'disc'], ['*∞∞∞∞', 'disc'], ['*∞∞∞∞', 'klein']]) for (const which of [0, 1]) {
     const pic = picture(sig, chart, W, H), { m, disc } = pic, page = { view: pic.view, print: { kind: 'jets', size: [], cornerSize: [] }, pane: { collar: null }, layout: {}, choice: { sel: [], active: null, pv: null }, hand: { probe: null } };
-    const { sceneRadius } = createPageSceneReach({ page, getDisc: () => disc, strandy: no, figured: no, marksOn: () => marks });
+    const { sceneRadius } = createPageSceneReach({ page, getDisc: () => disc, strandy: no, figured: no, marksOn: no });
     try {
       // (towards one of the two cusps nearest by, as far out as the rim is not in the picture yet)
       const home = scene(m, 3.4, { cache: false }), X = home.ideal.concat(home.tips).map((c) => c.X).sort((a, b) => a[2] - b[2])[which], k = 0.9 * disc.Rpx() / X[2], ax = W / 2 + k * X[0], ay = H / 2 - k * X[1];
@@ -248,13 +248,17 @@ test('past 16 times a picture that stands in a cusp has the mirrors that run thr
         const mirrors = (r) => scene(m, r, { cache: false }).segs.filter(shows).length, all = mirrors(6.9);
         assert.equal(mirrors(R), all, `${at}: the mirrors that show, walked ${R.toFixed(2)} out`);
         if (mirrors(viewRadius(G)) < all) lost++;
-        page.pane.collar = Object.assign([], { byTile: true }); marks = false;
-        assert.equal(sceneRadius(), viewRadius(G), `${at}: the tiles alone`);
-        page.pane.collar = null; marks = true;
+        // (the Quotient without the marks: the tiles alone, with the arms of those round the cusp. A tile holds a place that is within all its sides
+        // but the chord by which it is cut off)
+        page.pane.collar = Object.assign([], { byTile: true });
+        const bareFrom = (r) => { const tiles = scene(m, r, { onlyLines: true, skipSegs: true, arms: Math.min(r, 3.6) }).tiles.map((t) => ({ back: inv(mul(t.Mc, m.geo.Ci[t.y])), sides: m.geo.hex[t.y].sides.filter((s) => s.chord === undefined) })); return seen.filter((p) => !tiles.some(({ back, sides }) => { const q = apply(back, p); return sides.every((s) => mdot(q, s.n) < 1e-6 * q[2]); })).length; };
+        assert.equal(bareFrom(sceneRadius()), 0, `${at}: the places on no tile`);
+        if (bareFrom(viewRadius(G))) bare++;
+        page.pane.collar = null;
       }
     } finally { pic.end(); }
   }
-  assert.ok(lost >= 6, `${lost} pictures lost mirrors to a walk that ends with the window`);
+  assert.ok(lost >= 6 && bare >= 1, `a walk that ends with the window lost mirrors in ${lost} pictures and tiles in ${bare}`);
 });
 
 // (A weave tells each band its colour by the points on its two sides, once, and keeps it. From the few points about a window some bands got another one,
