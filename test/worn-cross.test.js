@@ -17,6 +17,7 @@ import { leftAt } from '../src/rim.js';
 import { crossKeyOf } from '../src/skin-cross.js';
 import { bandOn, cupOn } from '../src/skin-crown.js';
 import { PAINTED, wearsPrint, wornShape } from '../src/skin-sheet.js';
+import { createTorusPrint } from '../src/torus-print.js';
 import { areaOfState, conePoint } from '../src/tree.js';
 
 const model = (sig) => makeModel(parseSignature(sig));
@@ -307,4 +308,19 @@ test('the surfaces that wore their print before are none of these', () => {
   for (const s of ['o2', 'o*642', '*237', 'xxx', 'xxxx', 'ox', 'i*i']) if (s !== 'ox') assert.equal(crossKeyOf(model(s)), null, s);
   for (const s of ['x', 'xx', '*x', '22x']) assert.equal(crossKeyOf(model(s)), null, s);
   for (const s of CROSS) assert.ok(crossKeyOf(model(s)), s);
+});
+
+test('a strip and a rosette read a flat picture, with every kind of print: their own of a picture, and the Pattern as it stands beside a rule', () => {
+  globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
+  for (const s of ['ii', '22i', '2*i', 'ix', '5.', '*5.', '*.']) for (const kind of ['jets', 'clocks', 'quotient']) {
+    const told = { charts: new Set(), zoom: 1, frames: [], rule: null }, m = model(s);
+    const page = { view: { m, chartKind: 'plane' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: false, mainTab: 'surface' }, pane: {} };
+    const disc = { cellScale: 1, whole: true, cover: 1, scaleE: 200, setChart: (c) => { told.charts.add(c); }, setZoom: (z) => { told.zoom = z; }, invalidateSize: () => {} };
+    const stage = { setTorusUnfold: (f) => told.frames.push(f), setSkin: (r) => { told.rule = r; }, setTorusTile: () => {}, card: () => 'desktop_high' };
+    createTorusPrint({ stage, stage2: { querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 580, height: 580 }) }, disc, page, isDark: () => true }).reset('paint', 1);
+    // (the quotient print is a rule on a strip, and a picture on a rosette)
+    const { cell, shape } = told.frames.at(-1), ruled = kind === 'quotient' && STRIPS.includes(s);
+    assert.deepEqual([shape?.id, cell?.plane, !!cell?.own, !!told.rule, [...told.charts]], [PAINTED.E, true, !ruled, ruled, ['plane']], `${s}, ${kind}`);
+    assert.ok(cell.lens >= 0.5 && told.zoom === cell.lens, `${s}, ${kind}: seen at ${told.zoom}, and read at ${cell.lens}`);
+  }
 });

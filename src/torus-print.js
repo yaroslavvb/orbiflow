@@ -243,7 +243,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const bare = dress() || !cell || !painted;
     if (bare) { stage.setTorusTile?.(null); tile = ctx = null; }
     if (cell && painted) {
-      if (cell.disc && !cell.own && !cell.ball) {
+      if (cell.disc && !cell.own && !cell.ball && !cell.plane) {
         if (shape) { if (!rule) standNear(); lay(true); readAs(laid); }
       } else {
         disc.setChart(chart(), 0);
