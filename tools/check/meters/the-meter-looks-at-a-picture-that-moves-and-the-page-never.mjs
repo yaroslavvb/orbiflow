@@ -29,15 +29,30 @@ section('the meter looks at a picture that moves and the page never waits for it
         // (which frame the picture on a small canvas is of: one small canvas drawn on another hands it on)
         const of = new WeakMap(), small = (c) => !!c && c.width <= 256 && c.height <= 256;
         const isGlLayer = (c) => !!c && c.tagName === 'CANVAS' && (c.classList?.contains?.('clocks-gl') || c.classList?.contains?.('waves-gl'));
-        // (a worker reads a look 45 ms of the machine's time after it came, and a page that draws faster than a screen shows has
-        // four on their way before the first is read, where the meter lets the worker go for good: it is waited for)
-        const post = Worker.prototype.postMessage, heard = new Set();
-        let out = 0;
+        // (the meter's worker reads a look 45 ms after it came, by the machine's time and not by this screen's. Where the page draws
+        // faster than a screen shows, four looks are on their way before one is read, and the meter lets the worker go for good;
+        // where it draws slower the answers come too soon, and there are more looks. So the worker goes by this screen too)
+        const post = Worker.prototype.postMessage, heard = new Set(), out = [];
         Worker.prototype.postMessage = function (m, ...a) {
-          if (m instanceof ImageBitmap) { out++; if (!heard.has(this)) { heard.add(this); this.addEventListener('message', () => { out--; }); } }
+          if (m instanceof ImageBitmap) {
+            if (!heard.has(this)) {
+              const say = this.onmessage;
+              heard.add(this);
+              this.onmessage = (e) => { const look = out.find((l) => !l.come); if (look) Object.assign(look, { come: true, tell: () => say(e) }); else say(e); };
+            }
+            out.push({ due: performance.now() + 45, come: false });
+          }
           return post.call(this, m, ...a);
         };
-        S.refresh = async (...a) => { W.frame++; for (let i = 0; i < 200 && out > 1; i++) await S.breathe(5); return refresh(...a); };
+        S.refresh = async (...a) => {
+          W.frame++;
+          const drawn = await refresh(...a);
+          while (out.length && out[0].due <= performance.now()) {
+            for (let i = 0; i < 400 && !out[0].come; i++) await S.breathe(5);
+            out.shift().tell?.();
+          }
+          return drawn;
+        };
         G.drawImage = function (src, ...a) { if (isGlLayer(src) && a.length <= 4) W.gl2d++; if (small(this.canvas)) of.set(this.canvas, small(src) && of.has(src) ? of.get(src) : W.frame); return draw.call(this, src, ...a); };
         G.getImageData = function (...a) { if (of.has(this.canvas)) { W.here++; if (W.frame - of.get(this.canvas) < 3) W.young.push(W.frame - of.get(this.canvas)); } return get.apply(this, a); };
         GL.readPixels = function (x, y, w, h, f, t, to, ...a) { if (typeof to !== 'number' && w * h > 1) W.whole.push(`${w} by ${h}`); return read.call(this, x, y, w, h, f, t, to, ...a); };
