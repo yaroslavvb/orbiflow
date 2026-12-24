@@ -57,7 +57,7 @@ function openSurface(t, { sig = 'ooo', linked = () => true } = {}) {
   const stage = parts.stage = createPageStage({ page, parts, dom: { $: (id) => (id === 'c3' ? canvas : null) } });
   const surface = createPageDraw3({
     page, stage, still: false, RGB: [[1, 0, 0]], spans: {}, ensureLayoutFresh() {}, viewOf, cutNo: () => '', getDrawing: null, shown3: () => true, touch() {},
-    pageFidelity: { getLastGlRendererSeen: () => true }, fstate,
+    pageFidelity: { getLastGlRendererSeen: () => true },
   });
   const fire = (type, own) => { for (const f of heard.get(type) || []) f({ type, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, timeStamp: clock.now(), preventDefault() {}, stopPropagation() {}, ...own }); };
   function turn(hand = null) {
