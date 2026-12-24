@@ -25,7 +25,7 @@ import { walkPlaces } from './clocks.js';
 import { walkOf, fewCopies, copiesInView, figureOf, headFigure, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH, headingAt } from './tc-copies.js';
 import { markHeadingAt } from './commas.js';
 import { appendSphereMark, sphereMarkPieces, sphereMarkAxes, rotatedAxes } from './sphere-marks.js';
-import { openShutter, offRow } from './lit-exposure.js';
+import { openShutter } from './lit-exposure.js';
 import { riemannLineRadius } from './euclid-chart.js';
 import { isSheetChart, sheetOf, sheetLift, sheetCopies, sheetNear, onKnot, PEIRCE_TILE } from './sphere-chart.js';
 import { UHP_ID, BAND_ID, PROJ_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
@@ -348,6 +348,16 @@ export function tcGenShapes(kind, p0, faces, M) {
   };
 }
 
+/** How far the point p stands from a row of points, px, the row's two ends drawn on. */
+function offRow(p, row) {
+  let best = Infinity;
+  for (let i = 1, last = row.length - 1; i <= last; i++) {
+    const [ax, ay] = row[i - 1], ux = row[i][0] - ax, uy = row[i][1] - ay, l2 = ux * ux + uy * uy;
+    const t = l2 > 0 ? ((p[0] - ax) * ux + (p[1] - ay) * uy) / l2 : 0, s = Math.max(i > 1 ? 0 : -Infinity, Math.min(i < last ? 1 : Infinity, t));
+    best = Math.min(best, Math.hypot(p[0] - ax - s * ux, p[1] - ay - s * uy));
+  }
+  return best;
+}
 /**
  * How far a thing of the drawing went between two pictures, px. A thing stands at `at`, the middles of its mark (a sheet of
  * the ball shows it more than once: the nearest two are taken), and along `rows`, its line, which goes as far as it goes
@@ -974,10 +984,11 @@ export function createTcOverlay(deps) {
       }
     }
     const mark = ownMarks[0] || null;
-    // (of many things some forty, evenly: the way of one takes a few hundred steps of reckoning)
+    // (of many things some forty, evenly: the way of one takes a few hundred steps of reckoning. A mark is held against the nearest that was lit in the picture
+    // before, as an eye does: when the surface's own piece is told anew under Play the generator's own mark is at the place of another copy, which stood there)
     let sharpPx = 0, i = 0;
-    const every = Math.ceil(sharp.size / 40);
-    for (const of of sharp) if (i++ % every === 0 && stood.has(of)) sharpPx = Math.max(sharpPx, wentPx(stood.get(of), here.get(of)));
+    const every = Math.ceil(sharp.size / 40), were = [...stood.values()].flatMap((p) => p.at);
+    for (const of of sharp) if (i++ % every === 0 && stood.has(of)) sharpPx = Math.max(sharpPx, wentPx({ at: were, rows: stood.get(of).rows }, here.get(of)));
     stood = here;
     last = { sharpPx, exposed: !!shutter && shutter.laid(), stepPx: shutter ? shutter.stepPx : 0, steps: shutter ? shutter.steps : 0, at: o, to: e, type: shapes.what.type, t: now - t0, long, arrows, copies: tally, mark: mark ? { order: n, sense: mark.sense, tails: mark.tails.length, x: mark.x, y: mark.y, turn: Math.atan2(mark.axes[1], mark.axes[0]) } : null };
     } finally {

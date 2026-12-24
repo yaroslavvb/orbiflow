@@ -17,7 +17,7 @@ import { exposureShare } from './exposure.js';
 
 /** A colour is filled at so many heights as make about CORNERS corners of outlines in all, and between these numbers of heights. What goes no
  *  further than SLOW_PX has its heights within that, and needs few; and where there are many things those no larger than SMALL_PX have the least. */
-const CORNERS = 7000, MOST_HEIGHTS = 24, MOST_OF_EDGES = 8, LEAST_HEIGHTS = 4, SLOW_HEIGHTS = 5;
+const CORNERS = 11000, MOST_HEIGHTS = 24, MOST_OF_EDGES = 8, LEAST_HEIGHTS = 4, SLOW_HEIGHTS = 5;
 export const SLOW_PX = 5, SMALL_PX = 60;
 
 /** For how much of the exposure the middle of a smear is covered by a thing `o` times as wide as its way is long. */

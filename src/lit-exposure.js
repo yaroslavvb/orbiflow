@@ -33,20 +33,16 @@ const STANDS_PX = 0.7;
 /** At so many places of its way back, evenly spaced, it is looked up where a mark stood, and a place of a line; between two of
  *  them it went straight. */
 const MARK_PLACES = 4, LINE_PLACES = 2;
-/** A line is laid straight from one of its places to the next: no further than this beside itself, px, and further where there are MANY of them; and no longer than REACH_PX, for its way is not the same everywhere. */
+/** A line is laid straight from one of its places to the next: no further than this beside itself, px, and further where there are MANY of them; and no longer than
+ *  REACH_PX, for its way is not the same everywhere. */
 const BEND_PX = 0.15, BEND_OF_MANY_PX = 0.35, MANY = 40, REACH_PX = 64;
 
-/** How far the point p stands from a row of points, px, the row's two ends drawn on. */
-export function offRow(p, row) {
-  let best = Infinity;
-  for (let i = 1, last = row.length - 1; i <= last; i++) {
-    const [ax, ay] = row[i - 1], ux = row[i][0] - ax, uy = row[i][1] - ay, l2 = ux * ux + uy * uy;
-    const t = l2 > 0 ? ((p[0] - ax) * ux + (p[1] - ay) * uy) / l2 : 0, s = Math.max(i > 1 ? 0 : -Infinity, Math.min(i < last ? 1 : Infinity, t));
-    best = Math.min(best, Math.hypot(p[0] - ax - s * ux, p[1] - ay - s * uy));
-  }
-  return best;
+/** How much a row of points bends at its k-th, in turns of a radian a px, towards its left where that is positive (0 where it has no two neighbours). */
+function bendAt(row, k) {
+  if (!row[k - 1] || !row[k + 1]) return 0;
+  const [p, v, q] = [row[k - 1], row[k], row[k + 1]], ax = v[0] - p[0], ay = v[1] - p[1], bx = q[0] - v[0], by = q[1] - v[1];
+  return (2 * Math.atan2(ax * by - ay * bx, ax * bx + ay * by)) / (Math.hypot(ax, ay) + Math.hypot(bx, by) || 1);
 }
-
 /** How far the point p is beside the straight way from a to b, px. */
 const beside = (p, a, b) => { const ux = b[0] - a[0], uy = b[1] - a[1], l = Math.hypot(ux, uy); return l > 1e-9 ? Math.abs((p[0] - a[0]) * uy - (p[1] - a[1]) * ux) / l : Math.hypot(p[0] - a[0], p[1] - a[1]); };
 
@@ -213,8 +209,9 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
     return out;
   }
   /**
-   * A stretch of a line `width` px wide as a thing, or null: it stands, or it cannot be told where it was. How far a place of it went is how far it stands
-   * now from where the line was: one that goes along itself shows no motion, though its places go. At its ends, where they are in the window, it does.
+   * A stretch of a line `width` px wide as a thing, or null: it stands, or it cannot be told where it was. A place of it went as far as it went across the line: one
+   * that goes along itself shows no motion, though its places go. At its ends, where they are in the window, it does. (Not as far as it is now from where the
+   * line was: a small circle that goes as far as it is large would seem to stand where its places land on its other side.)
    */
   function lineOf(at, width, edge) {
     const K = at.length, end = 2 * LINE_PLACES - 2, d = at.map(() => null);
@@ -223,18 +220,31 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
     for (let k = 1; k < K; k++) d[k] ||= d[k - 1];
     for (let k = K - 2; k >= 0; k--) d[k] ||= d[k + 1];
     if (!d[0]) return null;
-    const places = [];
+    // (how each place lies along the line and went, along it and across; and by how much of that it only followed the line's own bend)
+    const long = at.reduce((n, v, k) => n + (k ? Math.hypot(v[0] - at[k - 1][0], v[1] - at[k - 1][1]) : 0), 0) || 1, ways = at.map((v, k) => {
+      // (at an end the way to its neighbour is not yet the line's own way there: that is by half of the bend between them off it)
+      const p = at[Math.max(0, k - 1)], q = at[Math.min(K - 1, k + 1)], bend = bendAt(at, clamp(k, 1, K - 2)), a = Math.atan2(q[1] - p[1], q[0] - p[0]) + (((k === K - 1) - (k === 0)) * bend * Math.hypot(q[0] - p[0], q[1] - p[1])) / 2;
+      const tx = Math.cos(a), ty = Math.sin(a), x = d[k][end], y = d[k][end + 1], along = x * tx + y * ty;
+      return { tx, ty, along, across: y * tx - x * ty, bent: (bend * along * along) / 2, least: Math.abs(along) * Math.max(0, Math.sqrt(width * Math.abs(bend)) / 2 - width / long) };
+    });
+    // (a line that slides in itself all along it, one that Play runs along or a circle that turns about its middle; and one that comes round to its beginning has no ends)
+    const round = Math.hypot(at[0][0] - at[K - 1][0], at[0][1] - at[K - 1][1]) < 4, itself = ways.every((w) => Math.abs(w.across - w.bent) < STANDS_PX + 0.3 * Math.abs(w.across)), places = [];
+    // (the dark lies under the line where that stands. Where it goes further than it is wide the line hides it no longer, and there is as much of it as there is beside the line)
+    const h = width / 2, darkAt = (go) => h + edge / 2 - h * clamp(Math.abs(go) / (width + edge) - 1, 0, 1);
     let most = 0, slip = 0, size = 0;
     at.forEach((v, k) => {
-      const p = at[Math.max(0, k - 1)], q = at[Math.min(K - 1, k + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / l, ty = (q[1] - p[1]) / l, x = d[k][end], y = d[k][end + 1];
-      const go = Math.sign(y * tx - x * ty) * offRow([v[0] + x, v[1] + y], at), b = places[places.length - 1];
-      // (the dark lies under the line where that stands. Where it goes further than it is wide the line hides it no longer, and there is as much of it as there is beside the line)
-      const h = width / 2, H = h + edge / 2 - h * clamp(Math.abs(go) / (width + edge) - 1, 0, 1), c = { x: v[0], y: v[1], nx: -ty, ny: tx, go, h, q: partOf(h, go), H, Q: partOf(H, go), d: d[k] };
+      // (where a bent line goes along itself it leaves its own tangent all the same: that is covered for no longer than the line is within its width of it, which makes the
+      // least that it goes there. A short one has ended before)
+      const { tx, ty, along, across, bent, least } = ways[k], go = itself ? across - bent : Math.sign(across || 1) * Math.max(Math.abs(across), least), b = places[places.length - 1];
+      const H = darkAt(go), c = { x: v[0], y: v[1], nx: -ty, ny: tx, go, h, q: partOf(h, go), H, Q: partOf(H, go), d: d[k] };
       most = Math.max(most, Math.abs(go));
       if (b) size += Math.hypot(v[0] - b.x, v[1] - b.y);
-      if ((k === 0 || k === K - 1) && inside(v)) slip = Math.max(slip, Math.abs(x * tx + y * ty));
-      // (where it goes the other way from: a place that stands)
-      if (b && b.go * go < 0) { const m = between(b, c, b.go / (b.go - go)); m.go = 0; m.H = h + edge / 2; m.q = partOf(h, 0); m.Q = partOf(m.H, 0); places.push(m); }
+      if ((k === 0 || k === K - 1) && !round && inside(v)) slip = Math.max(slip, Math.abs(along));
+      // (where it goes the other way from: a place that stands, or on a bent line one that goes the least, both ways)
+      if (b && b.go * go < 0) {
+        const t = b.go / (b.go - go), low = itself ? 0 : lerp(ways[k - 1].least, least, t);
+        for (const go of low > STANDS_PX ? [Math.sign(b.go) * low, -Math.sign(b.go) * low] : [0]) places.push({ ...between(b, c, t), go, H: darkAt(go), q: partOf(h, go), Q: partOf(darkAt(go), go) });
+      }
       places.push(c);
     });
     // (a small one goes about as far everywhere, and is laid so: with few heights there would be a patch wherever one of them ends)
