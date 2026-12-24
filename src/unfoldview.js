@@ -156,6 +156,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   const still = () => scene?.printed ? calmMotion() : !!R?.reducedMotion;
   // (still to be made: it is taken to be able)
   const canDraw = () => scene?.printed || !R || R.ok !== false;
+  /** Has the stage the program that a surface opens with? (Closed, in its two colours, and as a donut in a print that is a rule, it is drawn with another: at the first press of a page load this one may still be on its way) */
+  const stageReady = () => host.canUnroll?.() !== false;
   const exposure = () => scene?.printed ? host.exposure?.() : R?.blurInfo?.() ?? null;
   const lookNow = () => pageLook((host.theme && host.theme()) || { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16] }, !!isDark());
   const boxOf = () => ({ w: els.canvas.clientWidth || 1, h: els.canvas.clientHeight || 1 });
@@ -736,7 +738,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (!now && place) frameOverPattern(scene, place, roomWanted(), 0);
       while (!R.ready(now) || !(now || !bake || bake.ready())) now = (yield) || performance.now() - asked > PROGRAMS_WITHIN_MS;
       R.resize(); R.setMarkers([]);
-    }
+    } else while (!now && !stageReady()) now = (yield) || performance.now() - asked > PROGRAMS_WITHIN_MS;
     making = null;
     applyJourney(timeline.get());
     say();
@@ -793,7 +795,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       layStops();
       timeline.set(goesOn || !Number.isFinite(Number(at)) ? 0 : Math.max(0, Math.min(1, Number(at))));
       making = inTurns(comeUp(asked, goesOn));
-      if ((printed && !drawing.own) || drawing?.ready || !goesOn) making.now();   // (the stage draws a printed one, and has all it needs. And a place on the way is wanted as it is)
+      if ((printed && (drawing.ready || !drawing.own) && stageReady()) || !goesOn) making.now();   // (the stage draws a printed one, and has all it needs. And a place on the way is wanted as it is)
       else { syncTransport(); setAlpha(0, 1, 0); }
       onChange();
       focusQuiet(els.next);

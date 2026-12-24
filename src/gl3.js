@@ -20,6 +20,7 @@
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //   S.warm(torus)             a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more
 //   S.awaiting()              the figure to be drawn waits for its programs, and the canvas shows what it showed
+//   S.canOpen()               is the program there that a surface opens with (it is asked for where it is not)
 //   S.firstDraw(torus)        once all of it is there: the first draw with one of its programs, with nothing to see; true while there may be more
 //
 // A ball is one unit sphere mesh, moved and scaled; where an end stands on it the fragments are dropped (a clean
@@ -378,6 +379,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const plain = plainProgs.want(), worn = printed() ? printProg.want() : !ruled() || skinProg.want();
     return plain && worn;
   };
+  /** Is the program there that a surface opens with? It is asked for where it is not: before the first figure in a print it may not have come yet. */
+  S.canOpen = () => ensureGl() && printProg.want();
   // A fully open printed sheet and all of its tiles use screen coordinates.
   // No eye turns them, and a hand on them is not the eye's: until Thu 24 Dec 2026 it turned the closed figure and brought it nearer, unseen, and that one stood so as it was folded back.
   const screenFixed = () => printed() && (torusUnfold.t === 0 || torusUnfold.tile > 0);
