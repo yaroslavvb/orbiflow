@@ -27,7 +27,8 @@ section('the pattern of a closed tile is a whole disc from the place on where it
     await rest(P); await P.evaluate((theme) => window.orbiflow.theme(theme), theme);
     const { a, out } = await P.evaluate(() => window.orbiflow.unfold.state()), all = a + (1 - a) * out, bare = [];
     let seen = 360;
-    for (const j of [a + 0.75 * (all - a), all + 1e-4, (1 + all) / 2, 0.999]) { await to(P, j, 6); const r = await ringOf(P); bare.push(r.bare); seen = Math.min(seen, r.seen); }
+    // (while the copies come the picture still draws back, and for a small tile a part of the circle is out of it: ∗237. From there on all of it is to be there)
+    for (const j of [a + 0.75 * (all - a), all + 1e-4, (1 + all) / 2, 0.999]) { await to(P, j, 6); const r = await ringOf(P); bare.push(r.bare); if (j > all) seen = Math.min(seen, r.seen); }
     const before = await P.evaluate(() => window.orbiflow.unfold.state());
     // (a tap right at the end must work even when the nearby thumb is inside the rail's grab zone)
     const box = await P.locator('#unf-scrub').boundingBox();
