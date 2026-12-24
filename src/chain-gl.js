@@ -800,18 +800,12 @@ export function createChainGL(overlayCanvas, opts = {}) {
     gl.bindVertexArray(null);
 
     flowBlur = null;
-    if (spherePass) { try { spherePass.dispose(); } catch {} spherePass = null; }
     lastSphereArgs = null;
     meshCopy = gather = flowEChartP = null;
     chartSlots.length = meshSlots.length = chartUploadSlots.length = sharpDrsSlots.length = ringAnchorSlots.length = 0;
     activeChartSlot = null; chartSrcFlipped = false; clearAnchor(); clearRingAnchor();
     lastPreparedW = lastPreparedH = 0;
     commaCache = new WeakMap();
-    if (externalTmpSlot) {
-      safeDel(gl, 'deleteTexture', externalTmpSlot.tex);
-      safeDel(gl, 'deleteFramebuffer', externalTmpSlot.fbo);
-      externalTmpSlot = null;
-    }
     srgbFboCap = null;
     isSrgbFboSupported();
     polyCache.clear(); fillPolyCache.clear(); stripPool.length = 0;
@@ -1081,12 +1075,13 @@ export function createChainGL(overlayCanvas, opts = {}) {
       e.preventDefault();
       cancelAsyncJobs();
       lost = true; ready = false; active = false;
-      srgbLinSlot = shownTarget = null;
+      srgbLinSlot = shownTarget = externalTmpSlot = null;
       clearAnchor();
       clearRingAnchor();
       resetPixelProbe();
       gpuTimer.onContextLost();
       glCanvas.style.visibility = 'hidden';
+      spherePass?.dispose(); spherePass = null;  // (now, and not once the context is back: then it refuses even to delete what was made before)
     });
     glCanvas.addEventListener('webglcontextrestored', () => {
       lost = false;

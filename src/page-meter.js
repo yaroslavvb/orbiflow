@@ -371,10 +371,16 @@ export function createPageMeter(deps) {
     }
   }
 
+  // (of: the fluid's own empty vertex array. A context that the browser took away and gave back has another one, and what the meter had made there, or had
+  //  begun, is gone with the first: until Thu 24 Dec 2026 it went on with that, some twenty refused calls a picture, or read nothing until a reload)
+  let fidelityGlOf = null;
   function ensureFidelityGlAttached(fluid) {
-    if (fidelityGlAttached) return;
     const ctxGl = fluid.getGlContext();
-    if (!ctxGl?.gl) return;
+    if (!ctxGl?.gl || (fidelityGlAttached && ctxGl.emptyVao === fidelityGlOf)) return;
+    if (ctxGl.emptyVao !== fidelityGlOf) {       // (let go of while it is lost: once it is back it refuses even to delete what was made before)
+      fidelityGlOf = ctxGl.emptyVao;
+      ctxGl.gl.canvas?.addEventListener?.('webglcontextlost', () => fidelity.dispose(), { once: true });
+    }
     fidelityGlAttached = fidelity.attachGL(ctxGl.gl, ctxGl.emptyVao);
     deps.onGlReady?.(ctxGl.gl);
   }

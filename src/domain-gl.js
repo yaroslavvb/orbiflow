@@ -204,6 +204,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     });
     gl.canvas.addEventListener('webglcontextrestored', () => {
       lost = false;
+      emptyVao = gl.createVertexArray();         // (the one that was handed over went with the context)
       cache.clear();
       init();
     });

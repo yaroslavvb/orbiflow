@@ -249,24 +249,28 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // The programs: those of every figure and its shutter (plainProgs); the one of a figure that wears the print of its own shape
   // (printProg: gl3-printed.js) and the one of a torus that wears a rule (skinProg: skin-print.js). Those two are large, a tenth
   // to a quarter of a second on a machine that sees them first. awaited: the last frame was turned away for want of one of them.
-  let plainProgs = null, printProg = null, skinProg = null, awaited = false;
-  const programs = (specs, take) => shaderCompile.compileAside(gl, specs.map(([vs, fs]) => [vs, fs, { label: 'gl3' }]), {
-    label: 'Compiling 3D surface shaders',
-    priority: 0,
-    onReady(made, errors) {
-      take(made.map((c) => c && { p: c.prog, u: c.u }), errors);
-      if (!awaited || glFailed) return;
-      request();
-      if (typeof onShadersReady === 'function') onShadersReady();
-    },
-  });
+  // life: the context's, between two losses of it (null while it is lost). What was being linked as it went is nobody's.
+  let plainProgs = null, printProg = null, skinProg = null, awaited = false, life = {};
+  const programs = (specs, take) => {
+    const of = life;
+    return shaderCompile.compileAside(gl, specs.map(([vs, fs]) => [vs, fs, { label: 'gl3' }]), {
+      label: 'Compiling 3D surface shaders',
+      priority: 0,
+      onReady(made, errors) {
+        if (of !== life) return;
+        take(made.map((c) => c && { p: c.prog, u: c.u }), errors);
+        if (!awaited || glFailed) return;
+        request();
+        if (typeof onShadersReady === 'function') onShadersReady();
+      },
+    });
+  };
   // Before any of them is begun: what has to be asked.
-  const asks = [
+  const toAsk = () => [
     () => {                                      // (nothing yet: this one waits for no other)
-      gpuFence = createGpuFenceTracker(gl);
-      if (canvas && typeof canvas.addEventListener === 'function') canvas.addEventListener('webglcontextlost', () => gpuFence.onContextLost());
+      gpuFence ??= createGpuFenceTracker(gl);
       if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
-      uploadTorus = createTorusTile(gl, () => { tileDirty = true; request(); }, slant);
+      uploadTorus ??= createTorusTile(gl, () => { tileDirty = true; request(); }, slant);   // (it comes back from a loss by itself)
       aliasProbe = createSurfaceAliasProbe(gl);
       plainProgs = programs([[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS], (made, errors) => {
         const err = errors[0] || errors[1] || errors[2];
@@ -281,7 +285,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     () => { blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
   ];
   // While they are being linked: what asks nothing.
-  const meshes = [
+  const toMesh = () => [
     () => { beadMesh = mkMesh(icosphere(2)); },
     () => { hullMesh = mkMesh(icosphere(3)); },
     () => { ico = icosphere(4); ballMesh = mkMesh(ico); },
@@ -313,7 +317,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     gl.disable(gl.BLEND); gl.bindVertexArray(null);
   };
   const firstWith = ({ p }, vao) => { gl.useProgram(p); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, 0); };
-  const firsts = [                               // (those of a torus last: it takes them from the end)
+  const toDraw = () => [                         // (those of a torus last: it takes them from the end)
     first(() => printPass?.first(wearing(false).wear)),
     first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); }),   // (the lines on a print)
     first(() => firstWith(ball, ballMesh.vao)),
@@ -321,9 +325,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     first(() => firstWith(patch, pvao)),
     first(() => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
   ];
+  let asks = toAsk(), meshes = toMesh(), firsts = toDraw();
   const step = (list, fromEnd = false) => list.length > 0 && ((fromEnd ? list.pop() : list.shift())(), true);
-  /** All of it is there, but for the programs, which are asked for. false where they cannot be made. */
+  /** All of it is there, but for the programs, which are asked for. false where they cannot be made, and while the context is lost. */
   const ensureGl = () => {
+    if (!life) return false;
     while (step(asks) || step(meshes));
     plainProgs.want();
     return !glFailed;
@@ -1609,6 +1615,24 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return step(asks) || progs.some((p) => p.begin()) || step(meshes) || progs.some((p) => p.linking()) || progs.some((p) => p.finish());
   });
   S.firstDraw = (torus = false) => inTurn(() => step(firsts, torus));
+  // The browser takes a page's context away when the card is reset or short of memory, an iPad's also while the page is put away. It gives one back only
+  // where it is asked to (preventDefault), and empty: all of the above is made again, and the figure drawn as soon as its programs are there. Until Thu 24 Dec
+  // 2026 nobody asked, and the Surface stayed blank until the page was loaded anew.
+  canvas.addEventListener?.('webglcontextlost', (e) => {
+    e.preventDefault();
+    life = null;
+    gpuFence?.onContextLost(); fences.onContextLost();
+  });
+  canvas.addEventListener?.('webglcontextrestored', () => {
+    life = {};
+    glFailed = false; S.ok = true;               // (a card that is reset says of a program that it did not link, before the page is told of the loss)
+    gpuFence?.reinit(gl); fences.reinit(gl);
+    ball = patch = bead = printPass = skinPatch = laidBody = null;
+    asks = toAsk(); meshes = toMesh(); firsts = toDraw();
+    pvbCap = prevPvbCap = pibCap = prevTopo = 0;
+    meshDirty = tileDirty = viewSet = warm = true;
+    request();
+  });
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeDirty = true; rectDirty = true; request(); }).observe(canvas);
   return S;
 }

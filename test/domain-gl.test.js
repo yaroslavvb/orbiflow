@@ -144,6 +144,7 @@ function createMockGL() {
     clearColor: () => {},
     clear: () => {},
     useProgram: () => {},
+    createVertexArray: () => ({ id: nextId++ }),
     bindVertexArray: () => {},
     uniform1i: () => {},
     uniform1f: (loc, v) => { if (loc) uniform1fCalls.push([loc.name, v]); },
@@ -597,6 +598,20 @@ test('createDomainGLPass bakes once, hits LRU cache across pan/charts, blurs wit
   assert.equal(gl._stats().deletedFbos.length, 3);
   assert.equal(gl._stats().deletedProgs.length, 2);
   assert.equal(gl._stats().deletedBufs.length, 1);
+});
+
+// (Thu 24 Dec 2026: the chain's vertex array was kept by value, and after a loss of their context every picture of the pebbles or the drops had a refused call)
+test('once the context was lost and is back, nothing is bound that was made before', () => {
+  resetFlags();
+  const gl = createMockGL(), heard = { webglcontextlost: [], webglcontextrestored: [] }, bound = [], old = { id: 77 };
+  gl.canvas.addEventListener = (what, f) => heard[what].push(f);
+  gl.bindVertexArray = (v) => { if (v) bound.push(v); };
+  const chain = { isReady: () => true, setVisible: () => {}, noteSharpFrame: () => {}, renderToFbo: () => true };
+  const pass = createDomainGLPass(gl, old, chain), model = makeModel(parseSignature('*238'));
+  const draw = () => { bound.length = 0; return pass.render({ kind: 'H', model, W: 800, H: 800, dpr: 2, chart: 'disc', dark: true, colors: ['#e06040', '#40a0e0', '#60c060'] }).rendered; };
+  assert.ok(draw() && bound.length && bound.every((v) => v === old));
+  for (const what of ['webglcontextlost', 'webglcontextrestored']) for (const f of heard[what]) f({});
+  assert.ok(draw() && bound.length && !bound.includes(old));
 });
 
 test('a wallpaper is baked at the screen\'s own scale: one bake for every zoom, and its bands, marks and mirrors as wide in it as the other painter draws them', () => {

@@ -681,6 +681,33 @@ test('late shader warm-up preserves the chart targets prepared for motion, inclu
   }
 });
 
+// (Thu 24 Dec 2026, the second reader of the Surface's own loss, test/stage-warm.test.js: fourteen to sixteen such refusals in Chrome and in WebKit at every
+// return, and the page's own look for errors, page-meter.js glErrorCheckTask, takes one that nobody has asked for as a fault of the picture)
+test('what the painter made before a loss is let go of while the context is away: once it is back, not even a delete of it is asked', async (t) => {
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  const { canvas, overlayCanvas } = makeChainMock(), gl = canvas.getContext('webgl2'), heard = {}, made = [], old = new Set(), refused = [];
+  for (const kind of ['Program', 'VertexArray', 'Buffer', 'Texture', 'Framebuffer']) {
+    const make = gl[`create${kind}`];
+    gl[`create${kind}`] = (...a) => { const it = make(...a); made.push(it); return it; };
+    gl[`delete${kind}`] = (it) => { if (old.has(it)) refused.push(kind); };
+  }
+  canvas.addEventListener = (what, f) => { heard[what] = f; };
+  const page = swapGlobals({ document: { createElement: () => canvas } });
+  t.after(page.restore);
+  const chain = createChainGL(overlayCanvas, { asyncCompile: true });
+  const there = async () => { for (let i = 0; i < 8; i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); } };
+  const ball = () => chain.warmSpherePass({ W: 900, H: 700, dpr: 1, onBall: true });
+  chain.prepare2DTargets(900, 700, 900, 700, 1);
+  await there(); ball(); await there();
+  assert.equal(ball(), true);
+
+  heard.webglcontextlost({ preventDefault() {} });                         // (while it is away a delete is asked of nobody, and says nothing)
+  for (const it of made) old.add(it);
+  heard.webglcontextrestored();
+  await there(); ball(); await there();
+  assert.deepEqual([ball(), refused], [true, []]);
+});
+
 // A ball that is on the screen while the programs are still being made (Tue 22 Dec 2026): its picture comes to rest 180 ms
 // after the load, the page asks once for what the ball's other views need, and on a slow start that was before any program
 // was there. Nobody asked again: the first press on Peirce's square, Lee's triangle or Mercator's strip showed a frame or

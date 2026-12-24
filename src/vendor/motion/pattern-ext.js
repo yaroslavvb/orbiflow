@@ -337,7 +337,7 @@ export function tilesPSU(D, A, { focus, radius, max, extraSamples, ms = 1500 }) 
 
 export function createPattern(canvas, opts = {}) {
   const baseCtx = canvas.getContext('2d');
-  const gl = createHyperbolicGL(canvas);
+  const gl = createHyperbolicGL(canvas, () => { if (model) api.set(model, { keepView: true }); });
   let blurSrcCanvas = null, blurSrcCtx = null;
   const initMotionCfg = (typeof location !== 'undefined' && !opts.externalPacer)
     ? parseMotionConfig(location.search, location.hash)
