@@ -70,3 +70,16 @@ test('a surface that does not pass through itself has none, and nothing is looke
   assert.equal(whole(crossingOf({ at() { asked++; } }, [], function* () {})), null);
   assert.equal(asked, 0);
 });
+
+test('it is found in short steps, between which the page may draw the sheet as it likes', () => {
+  // (one moment of ×× was one step of 8 ms: a picture of a print that plays was late for each of the first dozen)
+  for (const name of ['x', 'xx']) {
+    const { o } = shapeOf(name), always = function* () { yield; }, plain = whole(crossingOf(o.mesh, o.pinched, always)), steps = crossingOf(o.mesh, o.pinched, always);
+    let n = 0, got;
+    for (;;) { const s = steps.next(); if (s.done) { got = s.value; break; } o.mesh.at((n++ % 7) / 7); }
+    assert.ok(n > 6 * 32, `${name}: ${n} steps`);
+    assert.deepEqual(got.ways, plain.ways, `${name}: the same lines, whatever was drawn meanwhile`);
+    const { tri, pos } = o.mesh.at(0.9), finder = createSelfCross(tri, pos.length / 3), places = pos.slice();
+    assert.deepEqual(whole(finder.steps(places, always)), finder.at(places), `${name}: and in steps the finder says what it says at once`);
+  }
+});

@@ -71,12 +71,14 @@ export function* crossingOf(mesh, seams, rest) {
   if (!own.length) return null;
   const { pos, tri } = mesh.at(1), low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < pos.length; i++) { low[i % 3] = Math.min(low[i % 3], pos[i]); high[i % 3] = Math.max(high[i % 3], pos[i]); }
-  const size = Math.max(...high.map((h, k) => h - low[k])), finder = createSelfCross(tri, pos.length / 3), ways = [];
+  const size = Math.max(...high.map((h, k) => h - low[k])), finder = createSelfCross(tri, pos.length / 3), here = new Float32Array(pos.length), ways = [];
   // (on the figure the two sheets only touch along the line, and it is told by whoever drew it: gl3-figure.js)
   let now = own.map((s) => { const way = { from: 0, at: [evenly(Float32Array.from(s.points.flat()))] }; ways.push(way); return way; });
   for (let k = 1, none = 0; k <= MOMENTS * (1 - LAST) && none < 4; k++) {
     yield* rest();
-    const found = joined(finder.at(mesh.at(1 - k / MOMENTS).pos), GAP * size).filter((l) => longOf(l) > SHORT * size).map(evenly), pairs = [];
+    // (its places in an array of its own: the page may draw the sheet between two steps)
+    here.set(mesh.at(1 - k / MOMENTS).pos);
+    const found = joined(yield* finder.steps(here, rest), GAP * size).filter((l) => longOf(l) > SHORT * size).map(evenly), pairs = [];
     none = found.length ? 0 : none + 1;
     now.forEach((way, i) => found.forEach((l, j) => { const [d, laid] = apart(way.at[way.at.length - 1], l); if (d < NEAR * size) pairs.push({ i, j, d, laid }); }));
     const next = [], taken = new Set(), kept = new Set();
