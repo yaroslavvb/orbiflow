@@ -223,6 +223,22 @@ test('another surface, in another geometry too, has it as well when it is shown;
   } finally { v.restore(); }
 });
 
+test('a flat surface that has stood for a moment has begun all that the first hyperbolic one after it waits for', async () => {
+  // (the light of the ink was on no list: from 2222 to oo the Jets waited for that one program, 0.3 s and more on a card that never saw
+  //  it, however long the pillow had stood)
+  for (const [sig, chart] of [['2222', 'plane'], ['*442', 'riemann'], ['∞×', 'ring']]) {
+    const v = visit();
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(24);
+      const was = v.events.programsCompiled;
+      await v.open('oo', 'disc');
+      assert.equal(v.events.programsCompiled - was, 0, `from ${sig} in ${chart} to oo: programs that are begun by the letter`);
+      holds(`oo after ${sig}`, v.frames(6), { still: true });
+    } finally { v.restore(); }
+  }
+});
+
 test('what only a slider or a cut draws with is drawn with where the picture stands, now and then, and both find it there', async () => {
   const v = visit(), names = (list) => list.map(({ prog, into }) => `${prog.tag} into ${into}`);
   try {

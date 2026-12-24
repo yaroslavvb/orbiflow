@@ -23,9 +23,9 @@ const FLUID = 'canvas(#stage2>2)', RIPPLES = 'canvas(#stage2>3)';   // (the two 
  */
 const onStage = (line) => /^(data #stage2 (print|fluidMode|programme|pane) |style (canvas\(#stage2>\d\)|#c2|#p2) visibility = hidden|set (canvas\(#stage2>\d\)|#c2|#p2)\.|paint (canvas\(#stage2>4\)|#c2|#p2) )/.test(line);
 
-/** From the opened page `at`, by way of `first` where there is one, through `change`: the frames that what stood before stands for, what is changed on the stage in them, and whether the frame that ends it has a picture. */
-async function through(file, at, change, comes, first = null) {
-  const before = first ? [...rest(40), first, ...rest(30)] : rest(40);
+/** From the opened page `at`, by way of `first` where there is one, through `change` after `n` frames: the frames that what stood before stands for, what is changed on the stage in them, and whether the frame that ends it has a picture. */
+async function through(file, at, change, comes, first = null, n = 40) {
+  const before = first ? [...rest(n), first, ...rest(30)] : rest(n);
   const walk = { id: 'what stands', device: 'laptop', address: at, theme: 'dark', steps: [...before, { act: 'mark', words: 'the change' }, change, ...rest(24)] };
   const { lines, fell } = await playApart({ file, walk });
   assert.equal(fell, undefined);
@@ -56,12 +56,13 @@ test('by an address and by the menu, nothing on the stage changes until the Jets
     const WAYS = [
       ['#k=2345&print=weave', address('k=2222&print=jets'), FLUID, 'the Weave, and an address with the Jets on another surface'],
       ['#k=632&print=waves', address('k=632&print=jets'), FLUID, 'the Ripples, and an address with the Jets'],
-      ['#k=632&print=jets', address('k=3333&print=jets'), FLUID, 'the Jets on a flat surface, and an address with one of negative curvature'],
+      // (as soon as that: a flat surface that has stood for a moment has begun all of it, fluid-first-draws.test.js)
+      ['#k=632&print=jets', address('k=3333&print=jets'), FLUID, 'the Jets on a flat surface just opened, and an address with one of negative curvature', null, 3],
       ['#k=3333&print=chain', menu('jets'), FLUID, 'the Chains, and the Jets from the menu'],
       ['#k=3333&print=jets', menu('waves'), RIPPLES, 'the Jets, and the Ripples from the menu'],
       ['#k=3333&print=jets', address('k=532&print=jets'), FLUID, 'the Jets, then the Clocks on a ball, and an address with the Jets there', address('k=532&print=clocks')],
     ];
-    const told = await Promise.all(WAYS.map(([at, change, comes, , first]) => through(file, at, change, comes, first)));
+    const told = await Promise.all(WAYS.map(([at, change, comes, , first, n]) => through(file, at, change, comes, first, n)));
     WAYS.forEach(([, , , name, first], i) => {
       const { stood, away, changed, pictured } = told[i];
       if (first) assert.ok(away, `${name}: the Jets' canvas was put away with a picture on it, or nothing is tried here`);

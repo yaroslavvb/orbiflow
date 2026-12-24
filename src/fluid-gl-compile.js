@@ -111,6 +111,9 @@ export function installPrograms(ctx) {
   const warmFallbackShutter = () => !isTouch && !flag('fluid.fastShutter');
   /** The programs that are begun at idle, one after another, or by whoever asks first. */
   const LAZY_WARM_LIST = [
+    // (the light of the ink, for the first hyperbolic piece after a flat one: the rest of what that one is drawn with is put off and begun
+    //  first (stageOnePending), and for this alone a letter waited 0.3 s and more, however long the flat piece had stood)
+    { key: 'mip.light', when: (d) => d?.kind === 'E' },
     { key: 'splatVelP', when: warmFallbackSplat }, { key: 'splatDyeP', when: warmFallbackSplat },
     { key: 'clearP', when: warmFallbackFuse }, { key: 'seepDyeP', when: warmFallbackFuse },
     { key: 'displayHP', when: warmFallbackShutter },
