@@ -68,7 +68,7 @@ const sharpGLSL = `
     s.xy = tangent(local*s.p);
     s.uv = toPage(project(s.p));
     s.shift = there.x; s.clock = there.yz; s.hand = there.w; s.phase = 0.;
-    result = vec4(cover*lightOf(lines == 1 ? wall(s) : paint(s)),1.);
+    result = vec4(cover*lightOf(lines == 1 ? wall(s) : paint(s)),cover);
   }`;
 
 // The exact way of a place is worked out at eight moments, four over one step and four over the next. In between it is a
@@ -82,7 +82,6 @@ const shutterGLSL = `
   uniform float stretch, soft;     // how long the smear is in steps, and how much of a step its ends fade
   uniform float centre;            // where it begins, as a part of its length
   uniform float gap, layer, slack;
-  uniform float away;              // how far the eye goes meanwhile
   uniform int taps, last, cut;
   uniform vec2 around;             // the bleed of the pictures
 
@@ -116,7 +115,7 @@ const shutterGLSL = `
         vec2 left = min(spot,1.-spot)/max(abs(spot-before),1e-5);
         share *= clamp(min(left.x,left.y),0.,1.);
       }
-      sum += share*vec4(textureLod(light,spot,0.).rgb,1.);
+      sum += share*textureLod(light,spot,0.); // beyond the rim of the disc a texel has nothing, and counts for nothing
       before = spot;
     }
     return sum.a > 1e-3 ? sum.rgb/sum.a : still;
@@ -132,8 +131,9 @@ const shutterGLSL = `
   void main() {
     if (beyond(pixelAt(uv),slack)) discard;
     vec2 w = through(uv);
-    // Outside of the disc is nothing but its rim, drawn out by the way of the eye.
-    if (curvature < 0. && length(w) > 1.+away+2./(lens.z*dpr)) { result = vec4(0.,0.,0.,1.); return; }
+    // The rim of the disc stands still, also where the smear goes by the way past an eye.
+    float cover = curvature < 0. ? clamp((1.-length(w))*lens.z*dpr,0.,1.) : 1.;
+    if (cover == 0.) { result = vec4(0.,0.,0.,last); return; }
     near = cubic(0,w);
     far = cubic(4,w);
     // The way over one step, in pixels, says how long this place is exposed.
@@ -141,10 +141,11 @@ const shutterGLSL = `
     float open = stretch*max(0.,1.-gap/max(pace,1e-3)), reach = open*pace*dpr, from = centre*open;
     near = onto(near);
     far = onto(far);
-    vec3 still = textureLod(sharp,place(0.),0.).rgb, mean = still;
+    vec4 now = textureLod(sharp,place(0.),0.);
+    vec3 still = now.rgb/max(now.a,1e-3), mean = still;
     if (reach > .2) mean = mix(still,smear(from,open,still),smoothstep(.2,1.2,reach));
-    mean = mix(mean,still,layer);
-    result = last == 1 ? inked(mean) : vec4(mean,1.);
+    mean = cover*mix(mean,still,layer);
+    result = last == 1 ? inked(mean) : vec4(mean,cover);
   }`;
 
 // The mean of a picture over a straight way across it, in parts of its size. Nothing comes from beyond its edge.
@@ -296,11 +297,11 @@ export function painter(canvas) {
 
   /** Expose it onto the board, or into light for a retina. `how` is a shutter as aim.js sets it. */
   function expose(look, how, { seam, light }) {
-    const { ahead, stretch, soft, gap, layer, crisp, reach, whole, eye, away } = how;
+    const { ahead, stretch, soft, gap, layer, crisp, reach, whole, eye } = how;
     const taps = Math.min(most, how.moments);
     const inner = Math.min(most, Math.ceil(how.moments / taps));
     const around = inPixels(look.size);
-    const values = { ...looking(look), gap, seam, around, away, cut: +cut, sharp: wide('sharp') };
+    const values = { ...looking(look), gap, seam, around, cut: +cut, sharp: wide('sharp') };
     // The first pass spreads the light of each place over the gap between two taps of the second.
     if (inner > 1)
       within(() =>

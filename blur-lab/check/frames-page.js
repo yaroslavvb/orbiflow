@@ -1,7 +1,9 @@
 // The browser's half of frames.mjs. It draws with the lab's own painter and works out the right picture by itself.
+import { csf, sinc } from '../../src/ghost-model.js';
 import { surface } from '../../mini/surface.js';
 import { assign } from '../../mini/time-color.js';
 import { aim } from '../aim.js';
+import { ghostsOf } from '../eye.js';
 import { after, exp, move } from '../flow.js';
 import { motion, steady, wheel } from '../motion.js';
 import { painter } from '../picture.js';
@@ -64,6 +66,14 @@ function compare({ kind = 'slide', px, before, angle = 20, dot = 'moves', hand =
   const rim = Math.ceil(fastest * Math.max(crisp && 0.5, follow * (open + 0.5))) + 2;
   const [W, H] = [w + 2 * rim, h + 2 * rim];
   const sum = new Float64Array(3 * W * H);
+  // How much of a pixel lies within the disc, and the mean of that over the smear. What is beyond the rim has no light to
+  // give and does not count.
+  const [cx, cy] = [look.lens[0] * look.dpr, canvas.height - look.lens[1] * look.dpr];
+  const within = Float64Array.from({ length: W * H }, (_, i) => {
+    const far = Math.hypot(x - rim + (i % W) + 0.5 - cx, y - rim + Math.floor(i / W) + 0.5 - cy);
+    return k ? Math.max(0, Math.min(1, look.lens[2] * look.dpr - far)) : 1;
+  });
+  const covered = new Float64Array(W * H);
   const frozen = aim({ ...plain, blur: 0 }, { now: [0, 0, 0], dot: at }, look);
   function add(t, share) {
     paint.sharp(view(paths.seen(ago(t))), false, [frozen]);
@@ -75,12 +85,13 @@ function compare({ kind = 'slide', px, before, angle = 20, dot = 'moves', hand =
     const [i0, j0] = off.map(Math.floor);
     const [u, v] = [off[0] - i0, off[1] - j0];
     for (let r = 0; r < H; r++)
-      for (let c = 0; c < W; c++)
-        for (let p = 0; p < 3; p++) {
-          const take = (dc, dr) => light[got[4 * (Math.min(H - 1, Math.max(0, r + j0 + dr)) * W + Math.min(W - 1, Math.max(0, c + i0 + dc))) + p]];
-          const l = follow ? (1 - v) * ((1 - u) * take(0, 0) + u * take(1, 0)) + v * ((1 - u) * take(0, 1) + u * take(1, 1)) : light[got[4 * (r * W + c) + p]];
-          sum[3 * (r * W + c) + p] += share * l;
-        }
+      for (let c = 0; c < W; c++) {
+        const here = r * W + c;
+        const four = [0, 0, 1, 1].map((dr, i) => Math.min(H - 1, Math.max(0, r + j0 + dr)) * W + Math.min(W - 1, Math.max(0, c + i0 + (i % 2))));
+        const mean = (of) => (follow ? (1 - v) * ((1 - u) * of(four[0]) + u * of(four[1])) + v * ((1 - u) * of(four[2]) + u * of(four[3])) : of(here));
+        for (let p = 0; p < 3; p++) sum[3 * here + p] += share * mean((i) => light[got[4 * i + p]]);
+        covered[here] += share * mean((i) => within[i]);
+      }
   }
   const n = open ? count : 1;
   const all = Array.from({ length: n }, (_, i) => ((i + 0.5) / n) * open);
@@ -88,8 +99,8 @@ function compare({ kind = 'slide', px, before, angle = 20, dot = 'moves', hand =
   const total = shares.reduce((a, b) => a + b);
   all.forEach((s, i) => add(middle - open / 2 + s, ((1 - layer) * shares[i]) / total));
   if (layer) add(at0, layer);
-  let right = sum;
-  if (crisp) right = crispened(sum, W, H, eye.map((x) => x * look.dpr), crisp);
+  let right = sum.map((l, i) => (l * within[Math.floor(i / 3)]) / Math.max(1e-6, covered[Math.floor(i / 3)]));
+  if (crisp) right = crispened(right, W, H, eye.map((x) => x * look.dpr), crisp);
 
   paint.sharp(view(), false, [how]);
   paint.expose(view(), how, { seam });
@@ -154,27 +165,20 @@ function added({ px, moves, ...more }, crop) {
   return { rms: Math.hypot(...errors) / Math.sqrt(errors.length), most: errors[Math.floor(0.99 * errors.length)] };
 }
 
-/** The brightest that is left outside of the disc by a fast motion, after a picture that filled the window. */
-function outside({ kind = 'slide', px, hand = false, ...shutter }, before) {
+/** The brightest that is left beyond the rim of the disc, after a picture that filled the window. */
+function beyond({ kind = 'slide', px, hand = false, ...shutter }, before) {
   const { size, dpr } = look;
-  const draw = () => {
-    const at = kind === 'spin' ? [0, (wheel * look.rim) / look.unit] : [0, 0];
+  const at = kind === 'spin' ? [0, (wheel * look.rim) / look.unit] : [0, 0];
+  for (const zoom of [before, 1]) {
+    fit(size, dpr, zoom);
     const how = aim({ ...plain, ...shutter }, { now: steady({ kind, speed: px, angle: 20 }, look), dot: at, moves: true, ahead: !hand }, look);
     paint.sharp(view(), false, [how]);
     paint.expose(view(), how, { seam });
-    return how;
-  };
-  fit(size, dpr, before);
-  draw();
-  fit(size, dpr, 1);
-  const { away } = draw();
+  }
   const got = read([0, 0, canvas.width, canvas.height]);
+  const far = (i) => Math.hypot((i % canvas.width) + 0.5 - canvas.width / 2, Math.floor(i / canvas.width) + 0.5 - canvas.height / 2);
   let most = 0;
-  for (let r = 0; r < canvas.height; r++)
-    for (let c = 0; c < canvas.width; c++) {
-      if (Math.hypot(c + 0.5 - canvas.width / 2, r + 0.5 - canvas.height / 2) < (1 + away) * look.unit * dpr + 4) continue;
-      for (let p = 0; p < 3; p++) most = Math.max(most, got[4 * (r * canvas.width + c) + p]);
-    }
+  for (let i = 0; i < canvas.width * canvas.height; i++) if (far(i) > look.unit * dpr + 1) for (let p = 0; p < 3; p++) most = Math.max(most, got[4 * i + p]);
   return most;
 }
 
@@ -201,6 +205,48 @@ function crispened(f, W, H, [x, y], crisp) {
   return out;
 }
 
+/**
+ * The ghosts that drawn pictures of slides leave in an eye at rest, by the waves in them, and those that the model says:
+ * [pictures, model] for each. The ink changes all the time, so it is the mean of `moments` two seconds apart.
+ */
+function ghosts(slides, moments) {
+  const n = 1024; // device pixels of a row, for one look at its waves
+  const bell = Float64Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * (i + 0.5)) / n));
+  const wave = (q, f) => bell.map((b, i) => (b * f((2 * Math.PI * q * i) / n)) / n);
+  const waves = Array.from({ length: n / 2 / look.dpr + 1 }, (_, q) => [wave(q, Math.cos), wave(q, Math.sin)]);
+  const sums = slides.map(() => 0);
+  for (let moment = 0; moment < moments; moment++) {
+    for (let i = 0; i < 120; i++) paint.flow(1 / 60, look);
+    slides.forEach(({ px, lines = false, ...shutter }, at) => {
+      const how = aim({ ...plain, ...shutter }, { now: steady({ kind: 'slide', speed: px, angle: 0 }, look), dot: [0, 0], ahead: true }, look);
+      paint.sharp(view(), lines, [how]);
+      paint.expose(view(), how, { seam });
+      const rows = Array.from({ length: 36 }, (_, i) => {
+        const got = read([0, Math.round(((i + 0.5) / 36) * canvas.height), canvas.width, 1]);
+        return Float64Array.from({ length: canvas.width }, (_, x) => [0.2126, 0.7152, 0.0722].reduce((sum, part, p) => sum + part * light[got[4 * x + p]], 0));
+      });
+      const around = rows.reduce((sum, row) => sum + row.reduce((a, b) => a + b) / row.length, 0) / rows.length;
+      const parts = rows.flatMap((row) => [0, 0.5, 1].map((t) => row.subarray(...[0, n].map((x) => x + Math.floor(t * (row.length - n)))).map((l) => l - around)));
+      let seen = 0;
+      waves.forEach(([cos, sin], q) => {
+        const u = (q * look.dpr) / n;
+        const near = Math.round(u * px);
+        if (u * px < 0.75) return;
+        let weight = 0;
+        for (const k of [near - 1, near, near + 1]) if (k) weight += (sinc(u * px - k) * csf(45 * u, (u * px - k) * shutter.rate)) ** 2;
+        const strong = parts.reduce((sum, part) => sum + [cos, sin].reduce((all, w) => all + part.reduce((a, l, i) => a + l * w[i], 0) ** 2, 0), 0);
+        seen += ((4 * strong) / parts.length / 0.375) * weight;
+      });
+      sums[at] += Math.sqrt(seen) / Math.max(0.05, around) / moments;
+    });
+  }
+  const size = (Math.SQRT2 * look.unit) / 2 / 125; // of a cell beside one of ∗632 on a laptop
+  return slides.map(({ px, lines, rate, ...shutter }, i) => {
+    const how = aim({ ...plain, ...shutter }, { now: steady({ kind: 'slide', speed: px, angle: 0 }, look), dot: [0, 0], ahead: true }, look);
+    return [sums[i], ghostsOf(how, { step: px, rate, size, print: lines ? 'lines' : 'jets' })];
+  });
+}
+
 /** What it costs the graphics card to expose the whole window once, in ms: the least of some runs. */
 function cost({ kind = 'slide', px, sharp = false, ...shutter }) {
   const now = steady({ kind, speed: px, angle: 20 }, look);
@@ -222,4 +268,4 @@ function cost({ kind = 'slide', px, sharp = false, ...shutter }) {
   };
   return { ms: Math.min(...Array.from({ length: 12 }, run)), moments: how.moments };
 }
-window.check = { open, compare, added, outside, cost };
+window.check = { open, compare, added, beyond, ghosts, cost };

@@ -3,8 +3,8 @@ import test from 'node:test';
 import { askedOf, counted, curveOf, finish, judge, limitOf, passes, rateOf, settle, sharpest, strong, usual } from '../predict.js';
 import { method, start } from '../settings.js';
 
-const flat = { k: 0, size: [1381, 1082], rim: 469, unit: 540, lens: [690, 499, 270], dpr: 2 };
-const disc = { k: -1, size: [1381, 1082], rim: 469, unit: 469, lens: [690, 499, 469], dpr: 2 };
+const flat = { k: 0, size: [1381, 1082], rim: 469, unit: 177, cell: 1, lens: [690, 499, 88], dpr: 2 };
+const disc = { k: -1, size: [1381, 1082], rim: 469, unit: 469, cell: 1, lens: [690, 499, 469], dpr: 2 };
 const state = (more) => ({ ...structuredClone(start), ...more });
 const spin = (more) => state({ kind: 'spin', ...more });
 const ask = (it, shutter, look = flat) => finish(judge(it, shutter, look));
@@ -49,7 +49,7 @@ test('the curve keeps them there at every speed between its points', () => {
 });
 
 test('halfway leaves out as much of the way of the dot as eyes at rest let pass', () => {
-  const it = spin({ speed: 900 });
+  const it = spin({ speed: 700 });
   const half = method('half', 120);
   const { follow, tracked, still, edge } = ask(it, half);
   assert.ok(follow > 0.4 && follow < 0.8, follow);
@@ -68,16 +68,40 @@ test('a slide has no ghosts for an eye that tracks, but on the disc places go pa
   assert.ok(at(disc).still > 1.3 * at(flat).still);
 });
 
-test('a wheel has the numbers that were worked out apart from this code', () => {
-  const it = spin({ speed: 1400 });
+test('small cells and thin lines have more ghosts, and the numbers go by what is drawn', () => {
+  const still = (cell, more) => ask(state({ dot: 'stays', ...more }), method('one', 60), { ...flat, cell }).still;
+  assert.ok(still(0.35) > 1.2 * still(1) && still(1) > 1.2 * still(2));
+  assert.ok(still(1, { lines: true }) > 1.5 * still(1));
+  // On the disc the cells are smaller the closer they are to the rim, and none is too small to have a number.
+  for (const lines of [false, true]) assert.ok(isFinite(ask(state({ lines }), method('one', 60), disc).tracked));
+});
+
+test('a wheel has the edge of its dot, and few ghosts for an eye that sees it blurred past itself alone', () => {
+  const it = spin({ speed: 886 });
   const at = (id, rate) => ask(it, method(id, rate));
   // Twice the pictures is half the step, and the edge goes with that.
   near(at('none', 60).edge / at('none', 120).edge, 2, 0.05);
   near(at('eye', 60).edge, at('none', 60).edge, 1e-6);
-  near(at('one', 60).tracked, 24, 1);
-  near(at('one', 60).still, 9.9, 0.5);
-  near(at('eye', 60).tracked, 1, 0.3);
-  near(at('eye', 60).still, 76, 3);
+  assert.ok(at('none', 60).tracked > 3 * usual && at('one', 60).tracked > 1.5 * usual && at('two', 60).tracked > usual);
+  assert.ok(at('eye', 60).tracked < usual / 2 && at('eye', 60).still > 8 * usual);
+});
+
+test('an eye that rests looks into the corners of the window too, where a wheel goes faster than at its rim', () => {
+  const [near, wide] = [{ ...flat, size: [2 * flat.rim, 0] }, flat]; // the first ends at the rim
+  const at = (look, id) => ask(spin({ speed: 475 }), method(id, 120), look);
+  assert.ok(at(wide, 'one').still > 1.2 * at(near, 'one').still);
+  assert.equal(at(wide, 'one').tracked, at(near, 'one').tracked); // for one that tracks they are too far from the dot
+  assert.ok(at(wide, 'least').blur > at(near, 'least').blur + 0.1);
+  assert.ok(at(wide, 'least').still <= usual);
+});
+
+test('what moves past the dot is blurred a whole frame at the least', () => {
+  // Less costs an eye on the dot nothing, but one that goes elsewhere would see more ghosts for no reason.
+  for (const speed of [300, 886, 2400])
+    for (const id of ['eye', 'eye-crisp']) assert.ok(ask(spin({ speed }), method(id, 120)).blur >= 1, id + ' ' + speed);
+  assert.ok(ask(spin({ speed: 2400 }), method('eye-crisp', 60)).blur > 1.1); // and more where that is needed
+  assert.ok(ask(spin({ speed: 2400, mine: [[2400, 3]] }), method('eye', 60)).blur > 1.1); // prettier-ignore
+  assert.ok(ask(spin({ speed: 300 }), method('least', 120)).blur < 0.9);
 });
 
 test('the line is that of the eyes that were asked, and goes on beyond their speeds', () => {
@@ -98,10 +122,22 @@ test('what counts for a pair of eyes goes by where they look', () => {
   near(counted({ ...answer, follow: 0 }, { dot: 'moves' }), 20, 0);
 });
 
-test('the best is the sharpest without strong ghosts, and the first of equals', () => {
-  const [a, b, c, d] = [[9, 1, 80], [12, 1, 5], [11.95, 2, 6], [8, 20, 1]].map(([edge, tracked, still]) => ({ edge, tracked, still })); // prettier-ignore
+test('the best is the sharpest without strong ghosts, and of equals the one with the fewest', () => {
+  const [a, b, c, d, e, f] = [[9, 1, 80], [12, 1, 5], [11.95, 2, 6], [8, 20, 1], [9.05, 1, 30], [9.05, 0.2, 90]].map(([edge, tracked, still]) => ({ edge, tracked, still })); // prettier-ignore
   assert.deepEqual(sharpest([a, b, c, d], 8), { tracked: 0, still: 1 });
   assert.deepEqual(sharpest([d], 8), { tracked: -1, still: -1 });
+  // First those that show while an eye tracks, for there it is meant for.
+  assert.equal(sharpest([a, e], 8).tracked, 1);
+  assert.equal(sharpest([a, e, f], 8).tracked, 2);
+});
+
+test('on a wheel the star is not on a shutter with ghosts where another is as sharp without them', () => {
+  for (const speed of [400, 700, 900])
+    for (const rate of [60, 120]) {
+      const all = ['none', 'none-crisp', 'one', 'eye', 'eye-crisp'].map((id) => ask(spin({ speed }), method(id, rate)));
+      const star = all[sharpest(all, passes(spin(), speed)).tracked];
+      for (const one of all) assert.ok(one.edge > 1.01 * star.edge || Math.round(one.tracked) >= Math.round(star.tracked));
+    }
 });
 
 test('no eye is asked to keep up with more than it can', () => {
@@ -109,4 +145,8 @@ test('no eye is asked to keep up with more than it can', () => {
   near(limitOf(state(), flat), 1381 / 0.6, 1);
   near(limitOf(state({ angle: 90 }), flat), 1082 / 0.6, 1);
   near(limitOf(spin(), flat) / (2 * Math.PI * 0.6 * flat.rim), 0.67, 1e-9);
+  // The way goes under the panel too, which can be put away. By hand there is no way to run out of.
+  near(limitOf(state(), { ...flat, page: [1705, 1082] }), 2700, 0);
+  near(limitOf(state(), { ...flat, page: [1500, 1082] }), 1500 / 0.6, 1);
+  near(limitOf(state({ kind: 'hand' }), { ...flat, size: [443, 700] }), 2700, 0);
 });

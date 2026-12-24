@@ -228,7 +228,10 @@ resting eye sees of the page and of the motion; `REQUESTS.md`, the entry of Fri 
   disc, the plane, the half-plane, the ring) and the other prints at 12 to 100 px a frame; a tent against an
   exposure of three steps above 100 px, where a tent of two still reads 3 jnd by the model; and his word on
   where it should begin (`DESIGN_PRINCIPLES.md`, "His to decide": `msoft=0` in the address shows the tent at
-  every pace).
+  every pace). **A part of it is there since Wed 23 Dec 2026:** the [Motion Blur Lab](blur-lab/README.md) has the
+  Jets of `∗632` and `∗642` under a blur of any length, on a slide, on a wheel and under the hand. By its model,
+  which was held against pictures that it drew, a slide of `∗632` at 60 frames a second on a laptop needs one step up
+  to 18 px a frame, 1.3 steps at 24, 1.5 at 48 and never more than 1.6. The soft end gives it 2 from 24 on.
 - **Three shutters still expose an even step:** the Ripples' (`waves-gl.js`), Unfold's and Zip's, and the
   Surface's. The soft end is in the pane, on the globe, in the sphere's flat views, in the Clocks' own shutter on
   the sphere and, since Sun 13 Dec 2026, in the fluid's (`REQUESTS.md`, his note of 08:16 that day). By the frames,
@@ -314,6 +317,12 @@ done:
   only where that is cut. The Jets and the Fluid were read on Sun 13 Dec 2026 (0.8 and 0.37 of the Voronoi's),
   from an even step made of the tool's sharp pictures, the only reading item 19 allows them; the Ripples'
   0.25 was set from two windows, and the same reckoning over them gives 0.29 to 0.33.
+- **The Jets have more ghosts than their weight says.** Pictures of `∗632` that the [Motion Blur
+  Lab](blur-lab/README.md) drew at 1,400 px/s (Wed 23 Dec 2026, `node blur-lab/check/frames.mjs --ghosts`) leave 1.4
+  times what the model tells of at 60 frames a second and 1.8 times at 120, at every length of the exposure: an even
+  step at 60 leaves 9.4 jnd where the model has 6.7. The waves of their borders fall with the square of how fine they
+  are and not with the cube (`waves` in `blur-lab/eye.js`), so a weight alone does not mend it. These are the Jets of
+  Orbiflow Mini: read the full app's own first.
 - **The comb's old guess stands for an even exposure.** Since Sun 13 Dec 2026 the gaps between the moments of an
   exposure with a soft end are read by the model of the eye, set by eleven readings of the Jets' own frames
   (`COMB_SEEN` in `ghost-model.js`), and where they are closer than the eye can tell (`GAP_SEEN_PX`, 1.4 px) they

@@ -41,7 +41,7 @@ export function panel(lab) {
   const detail = (side) => {
     const { rate, blur, follow } = state[side];
     const now = [isNaN(blur) && 'blur ' + round(used[side].blur, 2), isNaN(follow) && 'past ' + percent(used[side].follow)];
-    return [round(askedOf({ rate }, live.hz())) + ' fps', ...now.filter(Boolean)].join(' · ');
+    return [round(askedOf({ rate }, lab.hz())) + ' fps', ...now.filter(Boolean)].join(' · ');
   };
   const sideRow = (side) =>
     el(
@@ -57,39 +57,42 @@ export function panel(lab) {
     );
   const methodRow = ({ id, name, says }) => {
     const row = () => rows.find((m) => m.id === id);
+    const picked = () => methodOf(shutter())?.id === id;
     return el(
       'button.line',
-      { role: 'radio', ariaChecked: () => String(methodOf(shutter())?.id === id), hidden: () => !row(), onclick: () => change({ [state.side]: row().shutter }), 'data-says': says },
+      { role: 'radio', ariaChecked: () => String(picked()), hidden: () => !row(), onclick: () => change({ [state.side]: row().shutter }), 'data-says': () => (picked() ? about() : says) },
       el('span.name', name),
       ...cells(() => row()?.shutter, id),
     );
   };
-  const table = el(
-    'section',
-    el(
-      'div.line.head',
-      el('span', 'By a model', { 'data-says': 'Nobody’s eye was asked, and a panel with slow pixels shows wider edges.' }),
-      el('span', 'Edge', el('br'), 'px', { 'data-says': 'How wide a sharp edge gets for an eye that tracks it. Less is sharper.' }),
-      el('span', 'Ghosts', el('br'), 'tracking', {
-        'data-says': () => `Ghosts while your eye tracks. Over ${round(line(), 1)} is marked.` + (lost() ? ' This speed is hard to track.' : ''),
-      }),
-      el('span', 'Ghosts', el('br'), 'eye still', { 'data-says': () => `Ghosts while your eye rests and the picture goes by. Over ${round(line(), 1)} is marked.` }),
-    ),
-    el('div.list', { role: 'radiogroup', ariaLabel: 'Side to change' }, sideRow('a'), sideRow('b')),
+  const head = el(
+    'div.line.head',
+    el('span', 'By a model', {
+      'data-says': () => (state.mine.length ? 'The line is by your eyes, the numbers by a model.' : 'Nobody’s eye was asked.') + ' Slow pixels show wider edges.',
+    }),
+    el('span', 'Edge', el('br'), 'px', {
+      'data-says': () => (model.isFlat() ? 'How wide a sharp edge gets while your eye tracks it. Less is sharper.' : 'How wide a sharp edge at the dot gets while your eye tracks it. Elsewhere it is softer.'),
+    }),
+    el('span', 'Ghosts', el('br'), 'tracking', {
+      'data-says': () => `Ghosts while your eye tracks. Over ${round(line(), 1)} is marked.` + (lost() ? ' This speed is hard to track.' : ''),
+    }),
+    el('span', 'Ghosts', el('br'), 'eye still', { 'data-says': () => `Ghosts while your eye rests and the picture goes by. Over ${round(line(), 1)} is marked.` }),
   );
+  const sides = el('div.list', { role: 'radiogroup', ariaLabel: 'Side to change' }, sideRow('a'), sideRow('b'));
+  const isSlow = () => lab.hz() < 100;
   const rate = keys(
     'Frames a second',
     [
-      [120, '120 fps', { className: () => (live.hz() < 100 ? 'off' : ''), 'data-says': 'If this looks like 60, turn Low Power Mode off, and stop what moves on a second screen.' }],
-      [60, '60 fps', { 'data-says': 'On a 120 Hz screen every frame stands for two refreshes, as on a 60 Hz one.' }],
-      [30, '30 fps', { hidden: () => live.hz() > 100 && shutter().rate !== 30, 'data-says': 'Every frame stands for two refreshes of a 60 Hz screen.' }],
+      [120, '120 fps', { className: () => (isSlow() ? 'off' : ''), 'data-says': () => (isSlow() ? `This screen shows ${round(lab.hz())} a second now. The numbers are for 120 all the same.` : 'If this looks like 60, turn Low Power Mode off, and stop what moves on a second screen.') }],
+      [60, '60 fps', { 'data-says': 'Each frame stays about as long as on a 60 Hz screen.' }],
+      [30, '30 fps', { hidden: () => !isSlow() && shutter().rate !== 30, 'data-says': 'Each frame stays about twice as long as on a 60 Hz screen.' }],
     ],
     () => shutter().rate,
     (rate) => set({ rate }),
   );
   const legend = el(
     'div.legend',
-    el('span', '★ sharpest', el('br'), 'without ghosts', { 'data-says': 'Left for an eye that tracks, right for one that may rest as well.' }),
+    el('span', '★ sharpest,', el('br'), el('span', () => `up to ${round(line(), 1)} ghosts`), { 'data-says': 'Left for an eye that tracks, right for one that may rest as well.' }),
     el('button', 'Forget', { hidden: () => !state.mine.length, onclick: () => change({ mine: [] }), 'data-says': 'The line goes by the numbers you found. This brings back that of a model.' }),
   );
   const list = el('div.list', { role: 'radiogroup', ariaLabel: 'Method' }, ...methods.map(methodRow));
@@ -97,19 +100,21 @@ export function panel(lab) {
   // ---- the sliders
 
   const hundred = { to: (x) => 100 * x, from: (x) => x / 100, hold };
-  const needs = () => (used[state.side].blur ? '' : 'needs blur');
+  // Where all goes with the dot, and that is left out of the blur, there is nothing to blur.
+  const none = () => (model.isFlat() && state.dot === 'moves' && shutter().follow === 1 ? 'none passes' : '');
+  const needs = () => (used[state.side].blur ? none() : 'needs blur');
   const part = (label, key, high, says, more = {}) =>
     slider(label, [0, high, 5], { read: () => used[state.side][key], write: (x) => set({ [key]: x }), show: percent, ...hundred, says, ...more });
   const speed = slider('Speed', [0, 1000, 5], {
     ...{ read: () => state.speed, write: (speed) => change({ speed }), show: (v) => round(v) + ' px/s', hold },
     ...{ to: (v) => 1000 * speedScale.to(v), from: (x) => speedScale.from(x / 1000) },
-    says: () => (state.kind === 'spin' ? `The dot goes round ${round(state.speed / (2 * Math.PI * wheel * live.look().rim), 2)} times a second.` : 'How far the dot goes in a second.'),
+    says: () => (state.kind === 'spin' ? `It turns ${round(state.speed / (2 * Math.PI * wheel * live.look().rim), 2)} times a second.` : 'How far the pattern goes in a second.'),
   });
   const sliders = el(
     'section',
-    part('Blur', 'blur', 100 * most.blur, 'How far back a frame is blurred. 1 reaches to the last one, and more makes the ends soft.', { show: frames }),
-    part('Crisp', 'crisp', 200, 'Sharpens a frame by what the screen will take from an eye that tracks. Edges can get rims.'),
-    part('Past the dot', 'follow', 100, 'How much of the motion of the dot, or of your finger, is left out of the blur.', { idle: () => (state.dot === 'stays' ? 'dot stays' : '') }),
+    part('Blur', 'blur', 100 * most.blur, 'How long the blur is. 1 reaches from one frame to the next, and more makes the ends soft.', { show: frames, idle: none }),
+    part('Crisp', 'crisp', 200, 'Sharpens a frame to make up for the blur that the screen adds while you track. Edges can get rims.'),
+    part('Past the dot', 'follow', 100, 'How much of the motion of the dot, or of your finger, is left out of the blur.', { idle: () => (state.dot === 'stays' ? 'dot stays' : shutter().blur || none() ? '' : 'needs blur') }),
   );
   const spins = () => state.kind === 'spin';
   const more = el(
@@ -127,17 +132,21 @@ export function panel(lab) {
   // ---- the map
 
   const map = pad({
-    now: () => ({ state, look: live.look(), sides: Object.fromEntries(['a', 'b'].map((side) => [side, { blur: used[side].blur, rate: askedOf(state[side], live.hz()), curve: model.enough(state[side]) }])) }),
-    set: (speed, blur) => change({ speed, [state.side]: { ...shutter(), blur } }),
-    hover(speed, blur) {
-      over = speed && [speed, { ...shutter(), blur }];
-      lab.consider(over);
-      tell();
+    now: () => ({ state, look: live.look(), sides: Object.fromEntries(['a', 'b'].map((side) => [side, { blur: used[side].blur, rate: askedOf(state[side], lab.hz()), curve: model.enough(state[side]) }])) }),
+    set(speed, blur) {
+      if (over) hover(speed, blur); // a mouse that drags is there too
+      change({ speed, [state.side]: { ...shutter(), blur } });
     },
+    hover,
     hold,
   });
   map.node.setAttribute('data-says', 'Press to set the speed and the blur.');
   let over; // what the pointer is on there
+  function hover(speed, blur) {
+    over = speed && [speed, { ...shutter(), blur }];
+    lab.consider(over ?? null);
+    tell();
+  }
   const seen = () => {
     const [speed, it] = over;
     const now = model.of(it, speed);
@@ -160,26 +169,36 @@ export function panel(lab) {
     el('div.keys', el('button', 'Eye view', { ariaPressed: () => String(state.eye), onclick: () => change({ eye: !state.eye }), 'data-says': 'Stops, and shows what your eye adds up in a tenth of a second.' })),
     el('div.keys', el('button', 'Find my numbers', { onclick: lab.find.start })),
   );
+  /** The old way, for a page over plain http has no clipboard. */
+  function copyMarked(text) {
+    const field = el('input', { value: text, readOnly: true });
+    document.body.append(field);
+    field.select();
+    const copied = document.execCommand('copy');
+    field.remove();
+    return copied;
+  }
   const copy = el('button', 'Copy link', {
     async onclick() {
-      const link = lab.link();
+      const link = lab.link(true);
+      let copied = true;
       try {
         await navigator.clipboard.writeText(link);
-        said = 'Copied. It opens this view.';
       } catch {
-        said = el('input', { value: link, readOnly: true, ariaLabel: 'Link to this view' });
+        copied = copyMarked(link);
       }
+      said = copied ? 'Copied. It opens this view.' : 'The browser does not let the page copy. The address of this page has all of it too.';
       tell();
-      said.select?.();
     },
     'data-says': 'A link to all of this as it is set now.',
   });
   const there = () => inOrbiflow(shutter(), used[state.side].blur, state, { look: live.look(), hub: live.hub() });
   const orbiflow = el('a.button', () => (there() ? 'Open in Orbiflow' : 'Not in Orbiflow'), {
     target: '_blank',
+    style: 'flex-basis: 128px', // for both of its names
     className: () => 'button' + (there() ? '' : ' off'),
     live: () => (there() ? (orbiflow.href = there().href) : orbiflow.removeAttribute('href')),
-    'data-says': () => there()?.says ?? 'Orbiflow has the blur, from 60 fps on, but no crisp, no gap and nothing past the dot.',
+    'data-says': () => there()?.says ?? 'Orbiflow has blur alone, from 60 fps on. It has no Crisp, Past the dot, Gap or Sharp on top.',
   });
   const last = el(
     'div.keys.last',
@@ -199,21 +218,26 @@ export function panel(lab) {
 
   let said; // what has just been told
   let pointed;
-  const note = el('p.note', () => said ?? (over && seen()) ?? pointed?.dataset.says ?? about());
+  const word = () => said ?? (over && seen()) ?? pointed?.dataset.says;
+  const note = el('p', { className: () => 'note' + (word() ? '' : ' own') }, () => word() ?? about());
   const tell = () => refresh(note);
   function about() {
     const it = methodOf(shutter());
     const point = model.of(shutter())?.point;
     if (!it) return 'Your own mix.';
-    if (point && !point[2]) return openIn(shutter()) === 'follow' ? 'Here even all of 2 frames shows ghosts to an eye that rests.' : 'Even 2 frames leave ghosts at this speed.' + (model.isFlat() ? '' : ' “Sharp where I look” has fewer while you track.');
+    if (point && !point[2]) {
+      if (openIn(shutter()) === 'follow') return 'Here even 2 frames leave ghosts for an eye that rests.';
+      return (shutter().crisp ? 'With crisp, even' : 'Even') + ' 2 frames leave ghosts at this speed.' + (model.isFlat() || shutter().follow ? '' : ' “Sharp where I look” has fewer while you track.');
+    }
     if (it.id === 'today') return it.says + (model.rateFor(state.side) > 60 ? ' The other rows are for 120 fps.' : '');
-    return it.says + (openIn(shutter()) && state.mine.length ? ' It goes by the numbers you found.' : '');
+    return openIn(shutter()) && state.mine.length ? 'It goes by the numbers you found.' : it.says;
   }
   function point(target) {
     pointed = target?.closest('[data-says]');
     if (pointed) said = undefined;
     tell();
   }
+  const scroll = el('div.scroll', el('section', speed), what, slim, el('section', head, sides, el('div.rates', rate, legend), list), note, sliders, map.node, more, last);
   const node = el(
     'aside',
     {
@@ -224,17 +248,26 @@ export function panel(lab) {
       onpointerleave: (e) => e.pointerType !== 'touch' && point(null),
     },
     el('header', el('h1', 'Motion Blur Lab'), el('a.button.icon', '?', { href: help, target: '_blank', ariaLabel: 'How it works', 'data-says': 'How it works, and what to expect.' }), el('button.icon', icon('again'), { ariaLabel: 'Start over', onclick: lab.restart, 'data-says': 'Start over. The numbers you found stay.' })),
-    el('div.scroll', el('section', speed), slim, table, el('section', el('div.rates', rate, legend), list), note, sliders, map.node, what, more, last),
+    scroll,
   );
   document.body.append(node);
+
+  // The rows of the table come and go with the pattern and the motion. What is pressed stays under the hand all the same.
+  let before;
+  const top = ({ target }) => target.getBoundingClientRect().top;
+  node.addEventListener('click', (e) => (before = top(e)), true);
+  node.addEventListener('click', (e) => {
+    if (e.target.checkVisibility()) for (const it of [scroll, node]) it.scrollTop += top(e) - before;
+  });
 
   let later;
   function sync() {
     rows = model.rows();
-    const known = rows.map(({ shutter }) => model.of(shutter));
+    const own = rows.filter((m) => !m.guest);
+    const known = own.map(({ shutter }) => model.of(shutter));
     if (known.every(Boolean)) {
       const { tracked, still } = sharpest(known, line());
-      stars = { tracked: rows[tracked]?.id, still: rows[still]?.id };
+      stars = { tracked: own[tracked]?.id, still: own[still]?.id };
     }
     node.dataset.side = state.side;
     refresh(node);
