@@ -15,7 +15,7 @@ import { journeyLayout, journeyStops, stateOf } from './vendor/folding/journey.j
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { clamp01, frameOf, UNFOLD_WIDTHS, CREASE_GONE, pushBaseEdges } from './unfold-scene.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
-import { canUnfoldHyp, buildUnfoldHyp, mapUnfoldHyp, tilingOfHyp, mapTilingHyp, tilingLinesHyp, wordsAtHyp } from './unfold-hyp.js';
+import { canUnfoldHyp, buildUnfoldHyp, mapUnfoldHyp, planOfHyp, tilingOfHyp, mapTilingHyp, tilingLinesHyp, wordsAtHyp } from './unfold-hyp.js';
 import { PATTERN_LABELS, ZWSP, PATTERN_TAG, tagOf, CREASE_RGB, COPY_RGB, DAY_LOOK, axisIsCrossing, creaseAlpha, unfoldMarkers, linesThrough } from './unfold-look.js';
 
 /** The seventeen, in The Folding's order. */
@@ -273,7 +273,7 @@ export function tilingMarkers(scene, k = 1, look = DAY_LOOK) {
  * its right end; a kaleidoscope's tile is its surface, at the left end. { lay, stops } for timeline.js.
  */
 export function layoutOf(scene, lead = 0) {
-  const { plan } = tilingOf(scene), leg = lead > 0 ? lead : 0, seconds = Math.max(0, scene.duration) + leg, lay = journeyLayout(seconds, plan.T);
+  const plan = scene.hyp ? planOfHyp(scene) : tilingOf(scene).plan, leg = lead > 0 ? lead : 0, seconds = Math.max(0, scene.duration) + leg, lay = journeyLayout(seconds, plan.T);
   if (plan.fill) lay.exactPattern = true;
   // With a first leg (the page's figure becomes the surface that is cut) the surface's half of the scrubber holds
   // the leg and then the fold, each as long as it takes; a kaleidoscope, which has no fold, has the leg alone, and

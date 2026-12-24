@@ -3,12 +3,16 @@
 // The press made it all in one piece until Wed 23 Dec 2026: a second WebGL2 context, seven programs one after another, each
 // with its questions to the card, and the paper's own print, which a painted figure never shows. The page stood still for 80
 // to 150 ms of it on his laptop and up to 420 ms on his phone.
-// Held here: the programs are begun together and nothing is asked of the card while it makes them.
+// Held here: the programs are begun together and nothing is asked of the card while it makes them; the paper's print is worked
+// out when it is read.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createProxyMockGl } from './_gl-mock.js';
 import { createRenderer } from '../src/vendor/zipper/render3d.js';
 import { createSkinBake } from '../src/skin-bake.js';
+import { bakeDiscs } from '../src/vendor/folding/hyperbolic/print.js';
+import { bakeShapes } from '../src/vendor/folding/shapes.js';
+import { buildUnfold } from '../src/unfold.js';
 
 const DONE = 0x91b1;                       // COMPLETION_STATUS_KHR
 /**
@@ -107,4 +111,19 @@ test('the program that lays the figure\'s print on the sheet is begun with its m
   assert.deepEqual([bake.ready(), card.askedSince()], [false, []]);
   card.made = true;
   assert.equal(bake.ready(), true);
+});
+
+test('the paper\'s own print is worked out when it is read: a sheet that wears the figure\'s never shows it', () => {
+  let read = 0;
+  const discs = new Proxy([0.1, 0.2, 0.3, -0.4, 0.1, 0.2], { get(t, k) { if (typeof k === 'string' && /^\d+$/.test(k)) read++; return t[k]; } });
+  const print = bakeDiscs(discs, [-1, -1, 2], 64);
+  assert.deepEqual([read, print.discs, print.tex.size], [0, 2, 64]);
+  const data = print.tex.data;
+  assert.ok(read > 0 && data.length === 64 * 64 && data.some((v) => v > 128) && data.some((v) => v < 128));
+  assert.equal(print.tex.data, data, 'once');
+  // (and so on a sheet of each kind: flat, hyperbolic, with a handle, of the sphere)
+  for (const key of ['2222', '*632', '**', 'h:2.3.7', 'h:*6.4.2', 'h:o2', 's:5.3.2', 's:x']) {
+    const own = buildUnfold(key, {}).print, tex = own.tex ?? bakeShapes(own);
+    assert.equal(typeof Object.getOwnPropertyDescriptor(tex, 'data').get, 'function', key);
+  }
 });

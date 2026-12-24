@@ -279,10 +279,11 @@ export function mapUnfoldHyp(scene, t) {
 }
 
 // ---- the pattern -----------------------------------------------------------------------------------------------------
-export function tilingOfHyp(scene) {
-  if (scene.tiling) return scene.tiling;
-  if (scene.hyp.own) return scene.hyp.own.tilingOf(scene);
-  const { O, D, mesh, flat } = scene.hyp, viewChart = drawnIn(scene), chart = viewChart === 'klein' ? 'klein' : 'disc';
+/** Which copies of the tile are made, and when: all that the scrubber's stops need of the pattern (unfold.js, layoutOf), and a third of its making. */
+export function planOfHyp(scene) {
+  if (scene.hyp.own) return tilingOfHyp(scene).plan;
+  if (scene.hyp.plan) return scene.hyp.plan;
+  const { O, D } = scene.hyp, chart = drawnIn(scene) === 'klein' ? 'klein' : 'disc';
   const limits = scene.hyp.limits || {};
   const plan = buildPlan(O, D, { ...limits, chart });
   // Closed and closed-core cusped book/handle tilings use limits.grow (out to SHOW in the Poincaré disc) so
@@ -293,7 +294,14 @@ export function tilingOfHyp(scene) {
     const inner = D.cusped ? rimPic - 1.1 * NEEDLE : rimPic - 0.015;
     if (inner > 0.6) plan.fill = { inner };
   }
-  const T = buildTiling(O, D, plan, { tileMesh: mesh, tileDisc: [flat.center[0], flat.center[1], flat.radius], meshOf: scene.hyp.meshOf, chart });
+  return (scene.hyp.plan = plan);
+}
+
+export function tilingOfHyp(scene) {
+  if (scene.tiling) return scene.tiling;
+  if (scene.hyp.own) return scene.hyp.own.tilingOf(scene);
+  const { O, D, mesh, flat } = scene.hyp, plan = planOfHyp(scene);
+  const T = buildTiling(O, D, plan, { tileMesh: mesh, tileDisc: [flat.center[0], flat.center[1], flat.radius], meshOf: scene.hyp.meshOf, chart: plan.chart });
   T.radius = flat.radius;
   T.copies = plan.copies; T.layers = plan.layers;
   scene.tiling = T;
