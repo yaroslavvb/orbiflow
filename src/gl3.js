@@ -535,6 +535,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return { x: (x / w * 0.5 + 0.5) * rectW, y: (1 - (y / w * 0.5 + 0.5)) * rectH, w };
   }
   S.project = project;
+  /** css px of a place of the flat picture that a printed surface opens into, as it was last drawn (gl3-printed.js, `spot`). */
+  S.spot = (p) => (printed() ? printPass?.spot(p) : null) ?? null;
 
   const WHEEL_TAU = 26, WHEEL_EPS = 1e-4;
   // (what is still to be played out: H, the front of the figure to the right; V, down; Ro, the picture turned

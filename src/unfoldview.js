@@ -3,7 +3,7 @@
 import { createRenderer } from './vendor/zipper/render3d.js';
 import { FOV_Y, FIT_MARGIN, ZOOM_MIN, ZOOM_MAX } from './vendor/zipper/render3d-camera.js';
 import { smearOf } from './vendor/zipper/render3d-shutter.js';
-import { journeyLayout, journeyStops, stopOf, nextTarget, segmentSeconds, AT_STOP } from './vendor/folding/journey.js';
+import { journeyLayout, journeyStops, stopOf, nextTarget, segmentSeconds, ALL_OUT, AT_STOP } from './vendor/folding/journey.js';
 import { createTimeline } from './vendor/folding/timeline.js';
 import { wheelSlide, railTrack } from './wheel-slide.js';
 import { requestBeat, requestFrame, cancelFrame } from './ahead.js';
@@ -398,8 +398,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   /** What is being done, for a screen reader (nothing of it is seen: the page's rule since Zip it up lost its words). */
   function say() {
     if (!els.cap || !scene) return;
-    const at = stopOf(lay, timeline.get());
-    let text = scene.printed ? (state.t === 0.5 && scene.drawing === 'torus' ? 'The tube.' : '') : state.w < 1 ? '' : wordsAt(scene, state);
+    const at = stopOf(lay, timeline.get()), own = scene.own && !at && state.tile > 0 ? host.count?.() : null;
+    let text = own ? 'layer ' + own.layer + ' of ' + own.layers : scene.own ? (at || !(state.t < 1) ? '' : scene.whole ? 'The surface comes to lie as its tile.' : 'The surface opens along its seams.') : scene.printed ? (state.t === 0.5 && scene.drawing === 'torus' ? 'The tube.' : '') : state.w < 1 ? '' : wordsAt(scene, state);
     if (!text) text = at === 'surface' ? 'The surface.' : at === 'tile' ? (isCut() ? 'The ' + tileWords() + '.' : 'The tile, which is the surface.') : at === 'pattern' ? 'The pattern.' : state.w < 1 ? '' : state.t === 1 ? 'The surface, as a ' + scene.group.shape + '.' : '';
     if (!canDraw()) text = 'This device does not draw it. ' + text;
     if (els.cap.textContent !== text) els.cap.textContent = text;
@@ -895,17 +895,18 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     /** For the checks: where it stands and what it shows. */
     state() {
       if (!scene || !lay || !timeline) return { open, id: '' };
-      const j = timeline.get(), T = scene.tiling, box = boxOf();
+      // (own: of a figure that the stage opens, what that has to say: open-count.js)
+      const j = timeline.get(), T = scene.tiling, box = boxOf(), own = (scene.own && !making && host.count?.()) || null;
       const marks = markEls.filter((el) => el._c.vis).map((el) => { const r = el.getBoundingClientRect(), c = els.canvas.getBoundingClientRect(); return { order: Number(el.dataset.order), mirror: el.dataset.mirror === '1', cls: Number(el.dataset.cls), alpha: el.style.opacity === '' ? 1 : Number(el.style.opacity), x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top, fill: el.firstChild ? el.firstChild.style.fill : '' }; });
       const word = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
       return {
-        open, id, j, t: state.t, tile: state.tile, w: state.w, a: lay.a, lam: L.lam, lead: leadName(), fit: place ? place.err : 0, stop: stopOf(lay, j), playing: timeline.isPlaying(), holding: !!(holdTimer || making), resting, through: !!flag('unfold.through'), going, plays, draws,
+        open, id, own: !!scene.own, j, t: state.t, tile: state.tile, w: state.w, a: lay.a, out: lay.out ?? ALL_OUT, lam: L.lam, lead: leadName(), fit: place ? place.err : 0, stop: stopOf(lay, j), playing: timeline.isPlaying(), holding: !!(holdTimer || making), resting, through: !!flag('unfold.through'), going, plays, draws,
         fold: els.fold ? word(els.fold.dataset.state) : '', next: word(els.next.dataset.state),
         foldOff: els.fold ? !!els.fold.disabled : true, foldQuiet: els.fold ? els.fold.hasAttribute('data-quiet') : true, nextQuiet: els.next.hasAttribute('data-quiet'),
         shape: scene.group.shape, foldType: scene.group.fold, chart: scene.printed ? (host.chart?.() || 'disc') : chartShown(), seconds: lay.seconds, foldSeconds: lay.fold, tileSeconds: lay.tile, leadSeconds: leadSecondsFor(scene, place), leadExact: !!(place && place.exact), gather: gather ? state.g : 1, gatherSeconds: gather ? gather.seconds : 0,
-        print: scene.printed ? host.torus() : scene.print ? scene.print.kind : '', nonFinite: scene.printed ? 0 : scene.nonFinite, vertices: scene.n,
-        edges: scene.edges.length, mirrors: scene.edges.filter((e) => e.mirror).length, cones: scene.cones.length,
-        copies: T ? T.copies.length : 0, shown: T && state.t === 0 && state.tile > 0 ? T.shown : 0, layers: T ? T.layers : 0,
+        print: scene.printed ? host.torus() : scene.print ? scene.print.kind : '', nonFinite: own ? own.bad : scene.printed ? 0 : scene.nonFinite, vertices: own ? own.points : scene.n,
+        edges: own ? own.sides : scene.edges.length, mirrors: own ? own.mirrors : scene.edges.filter((e) => e.mirror).length, cones: scene.cones.length,
+        copies: own ? own.copies : T ? T.copies.length : 0, shown: own ? own.shown : T && state.t === 0 && state.tile > 0 ? T.shown : 0, layers: own ? own.layers : T ? T.layers : 0,
         frameRadius: R && loaded && loaded.frame ? loaded.frame.radius : 0, tileRadius: T ? T.radius : 0,
         frame: shownFrame ? { c: shownFrame.c.slice(), r: shownFrame.r } : null, home: place ? { c: place.home.c.slice(), r: place.home.r } : null, room: padFull,
         guest: alpha.guest, page: alpha.page, box: [box.w, box.h],
@@ -920,6 +921,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
         //  out the farthest goes in the pattern's own disc of radius 1; whole: every edge of every copy is among them, out
         //  to the rim (tiling.js, OUTLINE_FAINT). Counted when asked for: a pattern has thousands)
         get outlines() {
+          if (own) return own.outlines;
           const T = submitted && submitted.tiling, list = T && Array.isArray(T.outlines) ? T.outlines : null;
           if (!list) return { n: 0, of: 0, far: 0, faintest: 0, whole: false, capped: false };
           let n = 0, far = 0, faintest = 1;
@@ -931,13 +933,16 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
           }
           return { n, of: list.length, far, faintest: n ? faintest : 0, whole: !!T.whole, capped: !!T.capped };
         },
-        view: scene.printed ? host.camera() : R ? R.getView() : null, stats: !scene.printed && R && R.stats ? { triangles: R.stats.triangles, vertices: R.stats.vertices, frames: R.stats.frames, printUploads: R.stats.printUploads, solid: !!R.stats.solid, sortMs: R.stats.sortMs || 0, moments: R.stats.moments || 0, cpuMs: R.stats.cpuMs || 0 } : null,
+        view: scene.printed ? host.camera() : R ? R.getView() : null, stats: own ? { triangles: own.triangles } : !scene.printed && R && R.stats ? { triangles: R.stats.triangles, vertices: R.stats.vertices, frames: R.stats.frames, printUploads: R.stats.printUploads, solid: !!R.stats.solid, sortMs: R.stats.sortMs || 0, moments: R.stats.moments || 0, cpuMs: R.stats.cpuMs || 0 } : null,
         // (blur: the shutter's word on the frame shown: render3d.js, R.blurInfo; marksSmeared: the marks that frame drew over their ways)
         blur: exposure(), marksSmeared,
       };
     },
-    /** For the checks: where the renderer sees a point of The Folding's world, and where the world's point it lies on is. */
-    probe(p) { return { screen: R ? R.project(p) : null, world: place ? place.toWorld(p) : null }; },
+    /** For the checks: where the renderer sees a point of The Folding's world, and where the world's point it lies on is; and, of a figure that the stage opens, where a place of the flat picture stands. */
+    probe(p) {
+      if (scene?.printed) { const at = host.spot?.(p); return { screen: at ? [at.x, at.y, 1] : null, world: null }; }
+      return { screen: R ? R.project(p) : null, world: place ? place.toWorld(p) : null };
+    },
   };
   return api;
 }

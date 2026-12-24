@@ -550,15 +550,20 @@ function* sidesOf(plane, sheet, { near, rails, pinch, known }, rest) {
       const isRim = (e) => rails.some((r) => fromLine([closed[3 * e.a], closed[3 * e.a + 1], closed[3 * e.a + 2]], r) + fromLine([closed[3 * e.b], closed[3 * e.b + 1], closed[3 * e.b + 2]], r) < 3e-3 * (near / NEAR));
       let line = null;
       for (const e of own) {
-        const rim = isRim(e), last = border[border.length - 1], l = long(e);
-        if (line && last === line && rim === line.rim && (!rim || l < 1e-6 || Math.abs(plane.off(places[e.b], line.l)) < FITS * l)) { line.edges.push(e); line.to = e.b; if (rim && (plane.kappa >= 0 || plane.dist(places[line.from], places[e.b]) < Math.PI / 2)) line.l = plane.line(places[line.from], places[e.b]); continue; }
-        border.push(line = { from: e.a, to: e.b, side: -1, mirror: -1, rim, edges: [e], l: rim && l > 1e-6 ? plane.line(places[e.a], places[e.b]) : [0, 0, 0] });
+        // (a sharp corner of a closed plate is round, and a little off its rail there: what goes on along the mirror's own line is that mirror's. ∗632 and ∗442 had a gap in their red so)
+        const on = isRim(e), last = border[border.length - 1], l = long(e), straightOn = line && last === line && line.rim && (l < 1e-6 || Math.abs(plane.off(places[e.b], line.l)) < FITS * l);
+        if (line && last === line && (line.rim ? straightOn : !on)) {
+          line.edges.push(e); line.to = e.b;
+          if (on) { line.sure = e.b; if (plane.kappa >= 0 || plane.dist(places[line.from], places[e.b]) < Math.PI / 2) line.l = plane.line(places[line.from], places[e.b]); }
+          continue;
+        }
+        border.push(line = { from: e.a, to: e.b, sure: e.b, side: -1, mirror: -1, rim: on, edges: [e], l: on && l > 1e-6 ? plane.line(places[e.a], places[e.b]) : [0, 0, 0] });
       }
     }
   }
   // (a loop may have begun in the middle of a mirror)
   // (on the sphere it may go half round, or all round: its line is told by the point of it that stands the most across from where it begins)
-  const across = (r) => (plane.kappa < 0 ? r.edges.map((e) => places[e.b]).reduce((m, p) => (Math.abs(plane.dot(places[r.from], p)) < Math.abs(plane.dot(places[r.from], m)) ? p : m)) : places[r.to]);
+  const across = (r) => (plane.kappa < 0 ? r.edges.map((e) => places[e.b]).reduce((m, p) => (Math.abs(plane.dot(places[r.from], p)) < Math.abs(plane.dot(places[r.from], m)) ? p : m)) : places[r.sure]);
   for (const r of border) if (r.rim) { const a = places[r.from], b = across(r); if (plane.dist(a, b) > 1e-6) r.mirror = note(mirrors, onto(plane, a, b, a, b, -1), r.edges); }
   // (the border as one round of its points, where it is one)
   return { sides, mirrors, border: border.map(({ from, to, side, mirror, spare = [0, 0], edges: own }) => ({ from, to, side, mirror, spare, length: sum(own), points: [own[0].a, ...own.map((e) => e.b)] })), over, along, round: rounds.length === 1 && rounds[0][rounds[0].length - 1].b === rounds[0][0].a ? rounds[0].map((e) => e.a) : null };
