@@ -27942,3 +27942,51 @@ The sweep found one more: the ring of the long book's three arrows was cut too. 
 **Not tried.** Nothing of this night has run on his laptop, his iPads or his phones, in Safari itself or on a screen of 120 Hz. The iPad app of Orbiflow Mini carries a copy of the page: it has the new prints, marks and buttons when it is deployed from the M5 again.
 
 **His to decide**, each told in its entry: whether Mini should have the turning figure of `ooo` too; whether its thin mirror lines should stand out more, and its marks start larger; whether the keyboard's ring on the catalogue's chosen sign should go when a hand opens the book in WebKit; whether Zip it up should end on the bell of a funnel, as it ends on the corners of a mirror now; what the plane's infinity itself should show on Riemann's sphere.
+
+## Wed 23 Dec 2026, about 23:15, and Thu 24 Dec, about 10:00, typed · Orbiflow Mini: another pass for simplicity · Hub #561
+
+*"Do another pass for simplicity. Check if there is any redundant functionality or code that can be factored out."* · and after two features that do a thing twice on purpose, each with its price in lines: *"To answer the original question, yes: keep the full view and drop the special opening view for funnels"*
+
+**Class and result.** Every file of [`mini/`](mini/README.md), read for what is said or done twice. It has 9,425 lines, where it had 9,665 with the rest of that morning's work in it, and 90,832 syntax tokens after 92,615 ([`SIZE.md`](mini/SIZE.md)). But for what went at his word, the page does what it did.
+
+**What went, at his word.** The full app opens a surface with funnels along a short closed line, which stands upright in the middle. Mini did that too, in 63 lines. Such a surface opens like any other now, in the middle of its first piece. That moves or turns the opening of nine surfaces of the catalog: `*_*_*`, `fff`, `ffff`, `2f*`, `23f`, `222f`, `of`, `off` and `oof`. (He was told eight. `oof` was missed, for it had only turned, and it moves with the last of the rule gone.) Their cells, generators, marks, places and paths are the same, and a link with a camera opens where it did.
+
+**What stays, at his word.** The full app's words for where the view stands, `v`, beside Mini's own, `camera`. So Full still opens the same view.
+
+**What was there twice, and is there once.**
+
+- **Groups.** Each flat and each spherical group had a block of its own. They are the rows of two tables now.
+- **Motions.** A turn, a slide or a crosscap about any point is one function, `about`. The hyperbolic plane had its own way to write a motion in four numbers, beside the one that the shaders use. The axis of a closed line was worked out by hand, where `describeIso` finds that of any motion.
+- **Corners.** The angle of a corner was worked out in three places, for the area, the marks and the relations. A corner knows it now.
+- **Messages.** An error that nobody had caught showed in a box of its own at the bottom. It shows under the toolbar now, where all others do.
+- **Keys.** Colors and ticks share their two handlers in the sheet of Time + Color, and its arrow keys are those of every menu. Places and motions share the press of their chips. The raised look of a key is written once. The bar of a solve is a plain box, and no `<progress>` with rules for three browsers.
+- **Checks.** The pace and the exposure of a link, and the entries of an assignment, were checked when they were read and again when they were used.
+
+**What nobody used.** The distance to the nearest wall, worked out for every pixel. The center of a path, the list of prints in the state, and the free entries of an assignment, which only two tests had. And the rounding of a cut to five decimals. It was there for the Quotient of before, which looked for symmetries. Without it the generators of the 78 hyperbolic surfaces that both apps list alike agree with the full app's to nine digits. Before, 15 of them were some millionths off.
+
+**What looks redundant and is not.** `unit` before `norm` in `corner`, the two ways to put a frame right in `plane.js`, and the hair on one side of the flat square. Where two walls or stones are equally far, the last digit there puts them in their order.
+
+**What one can notice.** The title says 9k lines, and an uncaught error shows in another place.
+
+**How it was checked.** Against the page of before:
+
+- 433 surfaces and assignments, from the catalog, typed and random: the same names, words, places, paths and openings, before the funnels' own went. After that, the opening alone differs, on those nine and on typed names with funnels. All nine were looked at.
+- Twelve visits in a simulated browser, with hands, keys, links, typing, a slow graphics card and two random visitors: 290,423 lines of draws, uniforms, texts and reports. All the same, but for the count in the title and some digits after the eleventh.
+- 30 views in Chrome. 29 are within one level of 256 at every pixel, and one is off at some seven pixels on the edges of stones. Ten more for the cuts without their rounding: two pixels at the most, or some fourteen where Jets flow. After the join with that morning's other release the 30 were compared once more, with the same cameras: two are off at a few such pixels.
+- Nine views in the Mac's own WebKit, at the sizes of his laptop, his iPad and his Pixel 10: eight within one level at every pixel. In the Jets of `3333` one pixel in a thousand is off after a second, for its cuts have more digits.
+- Every panel, message and menu in 75 pairs of stills at five sizes of the window: the interface is the same to the pixel.
+- 494 style declarations, each taken out by itself at six sizes of the window. None is left that does nothing. (The sweep cannot see 52 of them at work, such as those for a pointer over a key. These were looked at one by one.)
+- A surface opens as fast as before, within what a busy machine can tell.
+- Mini's unit tests, 184 of them, and its six browser probes.
+- The Motion Blur Lab draws with Mini's shaders, and its lines used the distance that went. It works that out by itself now. Its 86 tests pass, a walk through its page finds all as it should be, and seven pictures of it are the same.
+
+By principle:
+
+- 0 and 1. The lists were Mini's own: every surface of its catalog, every print, chart, panel, hand and key.
+- 5. An old link opens what it opened, but for those nine without a camera.
+- 8. A picture is made of the same draws.
+- 10. A report has the same numbers under the same names.
+
+**Not tried.** His iPad, his phones, and Safari under a hand. The iPad app carries a copy of the page and is as it was.
+
+**Waiting for his look** · [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets), which should look and feel as it did, and how [`fff`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=fff&print=quotient), [`off`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=off&print=quotient) and [`oof`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=oof&print=quotient) open.
