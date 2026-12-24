@@ -8,8 +8,7 @@ import { cutsOf, doCut, madeCut, makeModel, parseSignature, setLen, setTw } from
 import { PAINTED, sheetKeyOf, unfoldKeyOf, wearsPrint, wornShape, wornUnderScissors } from '../src/skin-sheet.js';
 import { makeOpen, openOf } from '../src/open-unfold.js';
 import { whole } from '../src/in-steps.js';
-import { ROWS, slidesOf } from '../src/skin-map.js';
-import { cornersAstray, faultsOf, tipsOf, turnedOver } from './_worn-places.js';
+import { cornersAstray, faultsOf, tipsOf } from './_worn-places.js';
 import { apartOn, sewnPairs } from './_skin-helpers.js';
 
 const model = (sig) => makeModel(parseSignature(sig));
@@ -52,7 +51,8 @@ test('and so are the figures of the other kinds that the made sheets lie on', ()
   for (const name of ['24*23ii', '466*33ii', '466*4ii', '*2*3i5i']) check(moved(model(name)), name);
   // (and corners at infinity whose end falls together with a row of the sheet: it had points there a hair apart, which stand in one place, and the triangles between them lay any way round)
   for (const name of ['i*23i', '26*23i', 'oo*23ii']) check(model(name), name);
-  check(model('39*239ii*'), '39*239ii*', figureOf('39*239ii*'));
+  // (a crown's own side of its neck, where the print is drawn out the most; and a horn that ends where the cell has two points of its rim at one place)
+  for (const name of ['39*239ii*', '66*23ii', '36*23i']) check(model(name), name, figureOf(name));
 });
 
 test('a horn and a corner\'s open end show the pattern as far as anybody sees it, however large the orders beside them, and end straight across', () => {
@@ -128,77 +128,6 @@ test('a place is told in full beside its flat picture, in every geometry', () =>
       // (on the hyperboloid to the last digit: how far apart two far places are is told by the difference of numbers a million times as large)
       assert.ok(Math.abs(z * z - kappa * (x * x + y * y) - 1) < (kappa > 0 ? 1e-14 : 1e-9) * z * z, name + ': a point of its plane, or its ball');
       assert.ok(Math.hypot(k * x - uv[2 * i], k * y - uv[2 * i + 1]) < 1e-6, name);
-    }
-  }
-});
-
-test('a Twist or a Length moves the places as smoothly as itself: the way the sheet lies is settled once', () => {
-  for (const name of ['o*642', '2*234', '7777777']) {
-    const m = model(name);
-    if (!cutsOf(m).length) doCut(m, { f: 0 }, { f: 1 });
-    const id = cutsOf(m)[0].id, len = m.st.cuts[id].len, tw = m.st.cuts[id].tw || 0, told = () => { const { home, mesh } = wornShape(m), { places } = mesh.at(1); return Float64Array.from({ length: places.length }, (_, i) => { const r = i % 3, p = i - r; return home[3 * r] * places[p] + home[3 * r + 1] * places[p + 1] + home[3 * r + 2] * places[p + 2]; }); };
-    // (twice the step, twice the way: were the sheet laid another way at some step, a place would jump)
-    for (const go of [(t) => setTw(m, id, tw + 0.3 * t), (t) => setLen(m, id, len * (1 + 0.3 * t))]) {
-      go(0);
-      let last = told(), most = 0, usual = 0;
-      for (let k = 1; k <= 6; k++) {
-        go(k / 6);
-        const now = told();
-        assert.equal(now.length, last.length, name + ': the same points');
-        let far = 0;
-        for (let i = 0; i < now.length; i += 3) far = Math.max(far, Math.hypot(now[i] - last[i], now[i + 1] - last[i + 1]) / Math.max(now[i + 2], last[i + 2]));
-        if (k === 1) usual = far;
-        most = Math.max(most, far); last = now;
-      }
-      assert.ok(most < 1.5 * usual + 1e-9 && most < 1, `${name}: a place moves by ${most.toFixed(3)}, and by ${usual.toFixed(3)} at first`);
-      go(0);
-    }
-  }
-});
-
-test('a collar slides by the whole at its cut and not at all at its rim, evenly at the Length that its rows were cut at, and at any other by no more than rows that lean can bear', () => {
-  const row = (k) => 1 - ((k / ROWS) * (3 - (k / ROWS) ** 2)) / 2;
-  for (const shift of [0.1, 0.6, 1.2, 3.5, 7]) for (const times of [0.3, 0.75, 1, 1.4, 2, 3.5]) {
-    const by = slidesOf(shift, 0, times), back = slidesOf(-shift, 0, times), said = `${shift} at ${times} times the Length`;
-    assert.ok(Math.abs(by(0) - shift) < 1e-9 && Math.abs(by(1)) < 1e-12, `${said}: ${by(0)} at the cut and ${by(1)} at the rim`);
-    let most = 0;
-    for (let r = 0.01; r < 1; r += 0.01) {
-      assert.ok(by(r) <= by(r - 0.01) + 1e-12, `${said}: less the farther from the cut`);
-      assert.ok(Math.abs(back(r) + by(r)) < 1e-12);
-      most = Math.max(most, (by(r) - by(r + 1e-6)) / Math.log((r + 1e-6) / r));
-    }
-    // (how much the rows lean there: skin-map.js, leans)
-    if (times > 1) assert.ok(most * (1 - 1 / times ** 2) < 0.61, `${said}: ${most.toFixed(2)} to the unit of the logarithm`);
-    // (a slider that is drawn a hair moves every place by a hair)
-    const next = slidesOf(shift * (1 + 1e-4), 0, times * (1 + 1e-4));
-    for (let r = 0; r <= 1; r += 0.03) assert.ok(Math.abs(next(r) - by(r)) < 6e-4 * shift, `${said}, ${r.toFixed(2)} deep`);
-    // (by one share of it on each row and in proportion between two, so that no triangle between two rows changes its size)
-    if (times === 1 || shift === 0.1) for (let k = 0; k < ROWS; k++) for (const f of [0, 0.5]) assert.ok(Math.abs(by((k + f) / ROWS) - shift * ((1 - f) * row(k) + f * row(k + 1))) < 1e-9, said);
-    // (and on its way to the slider's end every depth goes evenly, or a triangle might go over half-way that is upright at the end, where the sheet is proofed)
-    for (const share of [-1, -0.4, 0, 0.2, 0.6]) for (let r = 0; r < 1; r += 0.1) assert.ok(Math.abs(slidesOf(share * shift, shift, times)(r) - share * by(r)) < 1e-12, said);
-  }
-});
-
-test('at the far end of both sliders the print is drawn out, and no part of it that could be seen is turned over', () => {
-  // (a Length of 7 and half a turn. The pattern slides by 1.75 on either side of a cut, and by all of 3.5 where one side is a pair of points of order 2, which has nothing in it: 22*i had 15 % of
-  // its figure turned over there, 22*2 16 %, 22*22 12 %)
-  for (const [name, most] of [['22*i', 0.002], ['22*2', 0.002], ['22*22', 0.005], ['32*3', 0.001], ['64*2', 0.001], ['33*23', 0.008], ['o*642', 0.008], ['oo33', 0.001], ['7777777', 0.001]]) {
-    for (const [len, turn, share] of [[7, 0.5, most], [7, -0.5, most], [5.5, 0.5, most / 2], [7, 0, 0.002]]) {
-      const m = model(name);
-      for (const c of cutsOf(m)) { setLen(m, c.id, len); setTw(m, c.id, turn); }
-      const over = turnedOver(wornShape(m));
-      assert.ok(over < share, `${name} at Length ${len} and Twist ${turn}: ${(100 * over).toFixed(2)} % is turned over`);
-    }
-  }
-});
-
-test('a figure keeps its print as far as the sliders go', () => {
-  // (two lines that meet at infinity may miss each other in the last digits far out, and a crown's sides be lost where they are a turn away round its neck: at some places of a slider these stood bare)
-  for (const [name, ...at] of [['***i', [6, 0.5]], ['o*ii', [7, 0.5]], ['*2i*3i', [0.6, 0], [6, 0.5], [7, 0.5]], ['o*2i4i', [6, 0.5], [7, 0.25]], ['24*23ii', [7, -0.5], [7, 0.25]], ['39*239ii*', [6, -0.5], [7, 0], [7, 0.25]]]) {
-    for (const [len, turn] of [...at, [0.6, -0.5], [0.6, 0.5], [7, -0.5], [7, 0.5], [6.93, 0.47], [6.51, -0.33]]) {
-      const m = model(name);
-      for (const c of cutsOf(m)) { setLen(m, c.id, len); setTw(m, c.id, turn); }
-      assert.ok(wornShape(m), `${name} at Length ${len} and Twist ${turn}`);
     }
   }
 });

@@ -133,9 +133,9 @@ export function ringOf(st, geo, y, k) {
  * for the middle of a side), and `halves`, the corners between them from q to p, on the front and on the back: as many on the one as on the other. In
  * Unfold's own cells the two read the same; where the sheet is a look-alike's they need not (skin-twin.js). The crown may be turned about its neck on the
  * way, by the least that has the seams run straight out to q and p: what it is turned by is made good inside the neck's collar, as a twist is.
- * -> { front, back, corners, turned, cost }: the lines of the crown's two polygons in its pair of pants' own coordinates less that turn, [the neck if it is a cuff,
+ * -> { front, back, corners, turned, cost, uneven }: the lines of the crown's two polygons in its pair of pants' own coordinates less that turn, [the neck if it is a cuff,
  * the seam to q, the sides from q to p, the seam from p], the back's mirrored onto the front's own side; `turned` along u; `cost` in turns: how much
- * it is turned and the seams still lean. `as`: which corner q is, where that is settled (j below). null where the crown's corners do not go so, or a half has so much
+ * it is turned and the seams still lean (`uneven`: the same, where a turn costs less that could go either way). `as`: which corner q is, where that is settled (j below). null where the crown's corners do not go so, or a half has so much
  * more of the crown than the other that it is no polygon with one side after another.
  * `named`: the corners' own numbers in the same places (null for the middle of a side), for a crown that reads the same from several of its corners.
  */
@@ -151,12 +151,12 @@ export function partCrown(ring, H, { q, p, halves: [one, two], named = null }, a
     if (named && !(is(0, named.q) && is(r + 1, named.p) && named.halves[0].every((x, n) => is(n + 1, x)) && named.halves[1].every((x, n) => is(m - (q ? 1 : 0) - n, x)))) continue;
     const Q = q ? ring.around(j) : ring.middle(j), P = p ? ring.around(j + r + 1) : ring.middle(j + r);
     if (!Q || !P) continue;
-    const turned = (Q.u - ring.turn / 2 + P.u) / 2;
-    const cost = ((ring.free ? 0.1 : 1) * Math.abs(turned) + Math.abs(Q.u - P.u - ring.turn / 2)) / ring.turn;
-    if (!best || cost < best.cost - 1e-9) best = { j, Q, P, turned, cost };
+    const turned = (Q.u - ring.turn / 2 + P.u) / 2, lean = Math.abs(Q.u - P.u - ring.turn / 2) / ring.turn, far = Math.abs(turned) / ring.turn;
+    const cost = (ring.free ? 0.1 : 1) * far + lean;
+    if (!best || cost < best.cost - 1e-9) best = { j, Q, P, turned, cost, uneven: far + lean };
   }
   if (!best) return null;
-  const { j, Q, P, turned, cost } = best, far = apply(ring.by(-ring.turn), Q.P), s = j + r + (p ? 1 : 0), over = H.refl[1], neck = ring.neck ? [ring.neck] : [], home = ring.by(-turned);
+  const { j, Q, P, turned, cost, uneven } = best, far = apply(ring.by(-ring.turn), Q.P), s = j + r + (p ? 1 : 0), over = H.refl[1], neck = ring.neck ? [ring.neck] : [], home = ring.by(-turned);
   const place = (X) => apply(home, X), sides = (from, way) => Array.from({ length: r + 1 }, (_, n) => ring.line(from + way * n)).map((v) => v && place(v)), last = across2(place(P.P), ring.foot1);
   const front = [across2(ring.foot2, place(Q.P)), ...sides(j, 1), last], back = [across2(apply(over, ring.foot2), place(far)), ...sides(s + r, -1), last];
   if (!front.every(Boolean) || !back.every(Boolean)) return null;
@@ -165,7 +165,7 @@ export function partCrown(ring, H, { q, p, halves: [one, two], named = null }, a
   const ahead = corners([Q.P, ...one.map((_, n) => around(j + 1 + n)), P.P]), behind = corners([far, ...two.map((_, n) => around(s + r - n)), P.P]), halves = [[...neck, ...front], [...neck, ...back.map((v) => apply(over, v))]];
   const after = behind.map((x, k) => (x && k > at ? apply(over, x) : x));
   if (!middleOf(halves[0], ahead) || !middleOf(halves[1], after)) return null;
-  return { front: halves[0], back: halves[1], corners: { front: ahead, back: after }, turned, cost, j };
+  return { front: halves[0], back: halves[1], corners: { front: ahead, back: after }, turned, cost, uneven, j };
 }
 
 // ---- Unfold's cell ------------------------------------------------------------------------------------------------------
@@ -315,10 +315,11 @@ const SHORT_OF = 0.95;
 const SLIDES = Array.from({ length: ROWS + 1 }, (_, k) => 1 - ((k / ROWS) * (3 - (k / ROWS) ** 2)) / 2);
 /**
  * But a row runs as far from the cut all along only where the cut is as long as it was when the sheet was cut in rows. At another Length how far it runs grows or falls along the cut, and the logarithm of
- * that by up to so much for each unit of the way, where the cut is `times` as long as it was (as measured on 22*i, 22*2 and o33: 0.42 at 1.4 times, 0.71 at 2, 0.9 at 3, and 0.45 at 0.75). Beside a
- * seam that leans itself, as in o*642 and in crowns whose ends are not alike, it is more in places, and there a little of the print still goes over at the far end of both sliders.
+ * that by up to so much for each unit of the way, where the cut is `times` as long as it was (as measured on 22*i, 22*2 and o33: 0.42 at 1.4 times, 0.71 at 2, 0.9 at 3, and 0.45 at 0.75).
+ * In a crown it goes on growing with the Length, with every corner after the first (2.5 at 3 times on 64*333) and most where its ends are not alike (6 to 12 with one corner at infinity, 22*23ii,
+ * 23*46i): `extra`, by which it does so, is 0.1 a corner and what the crown is uneven by (partCrown), in turns.
  */
-const leans = (times) => (times > 1 ? 1 - 1 / (times * times) : 0.6 * (1 / (times * times) - 1));
+const leans = (times, extra = 0) => (times > 1 ? (1 - 1 / (times * times)) * (1 + extra * Math.max(0, times * times - 2)) : 0.6 * (1 / (times * times) - 1)), A_CORNER = 0.1;
 /**
  * Two rows that lean and slide against one another by more, over that, than the logarithm of how many times as far from the cut the one runs as the other turn over what lies between them. So they
  * slide by no more than this share of it, and what is too much for the ones farther out is slid nearer the cut, which is straight itself. A Length of 7 and half a turn, all of it on one side (beside a
@@ -326,13 +327,18 @@ const leans = (times) => (times > 1 ? 1 - 1 / (times * times) : 0.6 * (1 / (time
  */
 const EASE = 0.6;
 /**
+ * Of the two sides of a crown's neck the crown's own bears the less, then, the more uneven the crown is (up to 0.65 of a turn where one of its corners is at infinity, and 0.03 on o*642), and the other
+ * takes the most of a slide. (Shared as the collars are wide, 7 % of 23*46i was turned over at the far end of both sliders.)
+ */
+const UNEVEN = 16;
+/**
  * By how much a collar slides at each depth of it, from 0 on the cut to 1 at the rim: (r) -> that much, which is `shift` on the cut and nothing at the rim. `most`: how far the slider takes it at its
  * end. The law is the one for that, and a Twist slides every depth by its share of it: so a triangle that keeps its way round at one Twist keeps it at all the lesser ones too, where the sheet is not
- * proofed (skin-sheet.js, others). `times`: how many times as long the cut is as it was when the sheet was cut in rows.
+ * proofed (skin-sheet.js, others). `times`: how many times as long the cut is as it was when the sheet was cut in rows; `extra`: how much more its rows lean for that than a plain neck's (leans).
  */
-export function slidesOf(shift, most = 0, times = 1) {
+export function slidesOf(shift, most = 0, times = 1, extra = 0) {
   if (!shift) return () => 0;
-  const S = Math.max(most, Math.abs(shift)), last = ROWS - 1, steep = (more, k) => more * S * ROWS * (SLIDES[k] - SLIDES[k + 1]), ease = EASE / leans(times);
+  const S = Math.max(most, Math.abs(shift)), last = ROWS - 1, steep = (more, k) => more * S * ROWS * (SLIDES[k] - SLIDES[k + 1]), ease = EASE / leans(times, extra);
   /** What lies between the depths a and b, both in one row: as steep as the row is, or as `ease` has it. */
   const between = (g, a, b) => (g * b <= ease ? g * (b - a) : g * a >= ease ? ease * Math.log(b / a) : ease - g * a + ease * Math.log((g * b) / ease));
   const sum = (more) => { let s = 0; for (let k = 0; k <= last; k++) s += between(steep(more, k), k / ROWS, (k + 1) / ROWS); return s; };
@@ -428,7 +434,7 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
     return [wrap(b + 1), wrap(a - 1)];
   };
   const own = (q, i) => { const [a] = beyond(q, i); return ends[a].q === q && ends[a].i === i ? a : -1; };
-  const tables = [], doors = patches.map(() => []), mouths = patches.map(() => []), turned = patches.map(() => 0);
+  const tables = [], doors = patches.map(() => []), mouths = patches.map(() => []), turned = patches.map(() => 0), uneven = patches.map(() => 0);
   for (let q = 0; q < patches.length; q++) {
     const { y, shape, from } = patches[q], H = geo.hex[y];
     if (flat(q)) { tables.push(null); continue; }
@@ -452,7 +458,7 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
     }
     const A = two ? tableOf(src, two.front, even, two.corners.front) : tableOf(src, dst, even), B = two ? tableOf(src, two.back, even, two.corners.back) : A;
     if (!A || !B) return null;
-    if (two) { weighAlike(A, B, cut[0] === undefined ? 0 : 1); turned[q] = two.turned; }
+    if (two) { weighAlike(A, B, cut[0] === undefined ? 0 : 1); turned[q] = two.turned; uneven[q] = two.uneven; }
     tables.push([A, B]);
     if (from) doors[q].push({ n: A.src[cut[from.j]], to: from.q });
     patches.forEach((g, r) => { if (g.from && g.from.q === q) doors[q].push({ n: A.src[cut[g.from.i]], to: r }); });
@@ -520,7 +526,7 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
   }
 
   // ---- the twists: along each cut inside a collar on either side of it, each side's share as its collar is wide (all of it on this side, where
-  // there is nothing on the other). A collar stays clear of everything else the patch has: well short of half-way to another cut, of a cone point and of a mirror.
+  // there is nothing on the other), and the less the more uneven a crown it has. A collar stays clear of everything else the patch has: well short of half-way to another cut, of a cone point and of a mirror.
   /** How wide the collar at the side i of the patch q may be; 0 on a patch with nothing in it. */
   const room = (q, i) => {
     if (flat(q)) return 0;
@@ -529,16 +535,17 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
       : H.end.flatMap((e, j) => (j === i || e.kind === 'cusp' ? [] : [e.kind === 'cuff' ? apart(e.n) / 2 : Math.asinh(Math.abs(mdot(e.P, end.n)))]));
     return Math.min(Math.asinh(1 / Math.sinh(end.len / 2)), SHORT_OF * Math.min(...others));
   };
+  const bears = (q, i) => room(q, i) / (1 + UNEVEN * uneven[q]);
   let many = 0;
   const all = patches.map(({ y, shape }, q) => (flat(q) ? [] : shape.sides.flatMap((i) => {
     const end = i === 'ring' ? null : geo.hex[y].end[i], c = end && end.kind === 'cuff' ? st.pants[y][i].c : null, over = c === null ? null : geo.sides[c].find((x) => x.y !== y || x.i !== i);
     if (!over || st.cuts[c].mir !== undefined || st.cuts[c].cross !== undefined) return [];
-    const width = room(q, i), r = patches.findIndex((g) => g.y === over.y), part = (end.len * width) / (width + room(r, over.i)), twist = twistAt(q, i);
+    const width = room(q, i), r = patches.findIndex((g) => g.y === over.y), extra = shape === CROWN ? A_CORNER * (st.crowns[patches[q].crown].corners.length - 1) + uneven[q] : 0, part = (end.len * bears(q, i)) / (bears(q, i) + bears(r, over.i)), twist = twistAt(q, i);
     // (what turns the pattern there: a slider, a twist left in a cut that was joined again, or a crown beside it, by as much as its shape asks)
-    return [{ id: many++, K: end.K, Ki: inv(end.K), n: end.n, turn: part, shift: twist * part, len: end.len, width, slides: !!st.cuts[c].vis || Math.abs(twist) > 1e-9 || shape === CROWN || patches[r].shape === CROWN }];
+    return [{ id: many++, K: end.K, Ki: inv(end.K), n: end.n, turn: part, shift: twist * part, len: end.len, extra, width, slides: !!st.cuts[c].vis || Math.abs(twist) > 1e-9 || shape === CROWN || patches[r].shape === CROWN }];
   }))), collars = all.map((list) => list.filter((x) => Math.abs(x.shift) > 1e-12 * x.turn));
   /** How the collar x slides a sheet that was cut in rows where the cut was `len` long. (The slider goes half a turn either way.) */
-  const by = (x, len) => { if (x.of !== len) { x.of = len; x.by = slidesOf(x.shift, x.turn / 2, x.len / len); } return x.by; };
+  const by = (x, len) => { if (x.of !== len) { x.of = len; x.by = slidesOf(x.shift, x.turn / 2, x.len / len, x.extra); } return x.by; };
   const twisted = (q, p, back, deep) => {
     for (const x of collars[q]) {
       const r = deep === undefined ? Math.abs(Math.asinh(mdot(p, x.n))) / x.width : deep && deep.id === x.id ? deep.r : 1;
