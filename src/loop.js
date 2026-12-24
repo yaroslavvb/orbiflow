@@ -303,12 +303,13 @@ export function createFrameLoop(initialOpts = {}) {
 
   /**
    * As later(), for what a timer calls for: while pictures are being drawn it waits for the end of the next one, when the one
-   * after it is furthest off. Where a timer's work ran at once it came at any moment of a frame (23 Dec 2026). What a hand
-   * asks for goes by later(), and is not put off.
+   * after it is furthest off, and a second at most (soon(), below). Where a timer's work ran at once it came at any moment of a
+   * frame (23 Dec 2026); by later() alone the telemetry's report never came while pictures were late on a screen of 120 Hz. What
+   * a hand asks for goes by later(), and is not put off.
    */
   function afterPicture(key, fn, budgetMs) {
     if (raf && !slackScheduled) slackWaitingNextFrame = true;
-    return later(key, fn, budgetMs);
+    return soon(key, fn, 1000, budgetMs);
   }
 
   /**
