@@ -10,6 +10,7 @@ import { makeModel, settle } from '../src/model.js';
 import { protoStats, scene } from '../src/pattern.js';
 import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
 import { ORIGIN, apply, dist } from '../src/hyp.js';
+import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { leastOn, sheetOf } from '../src/tile-sheet.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
@@ -196,4 +197,26 @@ test('past 16 times the walk goes as far as the window does: every tile that sho
     assert.equal(unproject(pic.disc.hypGeom(), W / 2, H), null, 'the rim is in the picture');
     assert.equal(viewRadius(pic.disc.hypGeom()), 6.6); assert.equal(cornerRadius(pic.disc.hypGeom()), Infinity);
   } finally { pic.end(); }
+});
+
+// (An open funnel is listed by its cuff, and is all that lies beyond it. With a walk no longer than the window, a picture that stood whole in a
+// funnel had none in its list, for a tap or a name to find: seen on Thu 24 Dec 2026, before the shorter walk went out.)
+test('past 16 times a picture that stands in a funnel has the funnel in its list, however far away the cuff is', () => {
+  const [W, H] = [1376, 894], no = () => false;
+  let whole = 0;
+  for (const [sig, chart] of [['22f', 'disc'], ['33f', 'disc'], ['22f', 'klein'], ['oof', 'disc']]) for (const [ax, ay] of [[0.5, 0.15], [0.5, 0.9], [0.26, 0.3], [0.34, 0.15]]) {
+    const pic = picture(sig, chart, W, H), page = { view: pic.view, print: { kind: 'quotient', size: [], cornerSize: [] }, pane: { collar: null } };
+    const { sceneRadius } = createPageSceneReach({ page, getDisc: () => pic.disc, strandy: no, figured: no });
+    try {
+      for (const z of [17, 40]) {
+        while (pic.z() < z) pic.camera.zoomPattern(1.12, ax * W, ay * H, Math.log(1.12));
+        const G = pic.disc.hypGeom(), R = sceneRadius(), seen = [[0, 0], [W, 0], [0, H], [W, H], [W / 2, H / 2]].map(([x, y]) => unproject(G, x, y)?.p).filter(Boolean);
+        const over = (r) => scene(pic.m, r, { cache: false, onlyLines: true }).funnels.filter((f) => seen.some((p) => p[0] * f.n[0] + p[1] * f.n[1] < p[2] * f.n[2]));
+        const all = over(7.4), at = `${sig}, ${chart} at ${pic.z().toFixed(0)} times about ${ax}, ${ay}`;
+        assert.equal(over(R).length, all.length, `${at}: the walk goes to ${R.toFixed(2)}, and the cuffs lie ${all.map((f) => Math.asinh(Math.abs(f.n[2])).toFixed(2)).join(' and ')} away`);
+        if (all.some((f) => Math.asinh(Math.abs(f.n[2])) > viewRadius(G))) whole++;
+      }
+    } finally { pic.end(); }
+  }
+  assert.ok(whole >= 8, `${whole} pictures stood whole in a funnel`);
 });

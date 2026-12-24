@@ -7,7 +7,7 @@
 //                   picture is let go toward the rim (rFade), the rest by the names scene() reads it by, and whether there is
 //                   nothing to walk for (empty)
 
-import { cutsOf } from './model.js';
+import { cutsOf, funnelDepth } from './model.js';
 import { chartGeom, isRadialChart, radialSeen } from './chart.js';
 import { radialAcross } from './radial-chart.js';
 import { riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
@@ -72,7 +72,10 @@ export function createPageSceneReach({
     if (figured(print.kind)) reach = 0.83 * [...print.size, ...print.cornerSize].reduce((most, size) => (size > most ? size : most), 0);
     const corner = reach > 0 && disc.cornerAt ? disc.cornerAt() : Infinity;
     const whole = Number.isFinite(corner) ? corner + reach + 0.65 : 0;
-    return Math.min(7.4, Math.max(whole, disc.radius() + Math.max(glPad, strandy() ? reach - 0.65 : 0)));
+    // (an open funnel is listed by its cuff, and is all that lies beyond it: past 16 times the picture may stand in one whole, and the cuff farther
+    // away than the window reaches)
+    const cuff = disc.deep && disc.deep() ? funnelDepth(m) + 0.1 : 0;
+    return Math.min(7.4, Math.max(whole, cuff, disc.radius() + Math.max(glPad, strandy() ? reach - 0.65 : 0)));
   }
 
   /**
