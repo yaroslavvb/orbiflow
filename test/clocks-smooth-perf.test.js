@@ -18,6 +18,7 @@ import { scene } from '../src/pattern.js';
 import { chartGeom, project, unproject, scaleAt } from '../src/chart.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
 import { resetFlags } from '../src/flags.js';
+import { made } from './support/made.js';
 
 tcSetRetryMs(0);
 
@@ -114,6 +115,7 @@ function makeWebGL2Mock(extra = {}) {
     deleteProgram: () => {},
     createShader: (type) => ({ id: nextId++, type }),
     deleteShader: () => {},
+    getAttribLocation: () => 0,
     shaderSource: () => {},
     compileShader: () => {},
     getShaderParameter: () => true,
@@ -194,7 +196,7 @@ function makeWebGL2Mock(extra = {}) {
   return { gl, texSizes, fboBinds, scissors, draws, uniform1fCalls, uniform1iCalls };
 }
 
-test('clocks-ball-gl reuses pre-allocated buffers and cell textures across repeated draws', (t) => {
+test('clocks-ball-gl reuses pre-allocated buffers and cell textures across repeated draws', async (t) => {
   const oneCopy = scaleOf(3410, 2164, 4, 2, 0, 1);
   const eightCopy = scaleOf(2752, 1788, 6, 2, 0, 1.35);
   assert.ok(eightCopy < oneCopy && eightCopy > 0.25 && eightCopy <= 1, `expected scaled multi-copy factor, got ${eightCopy} vs ${oneCopy}`);
@@ -208,6 +210,7 @@ test('clocks-ball-gl reuses pre-allocated buffers and cell textures across repea
   const cell = flatCell(set);
   assert.ok(cell && cell.poses.length >= 4);
   const painter = createBallPainter({ parentElement: { insertBefore() {} }, nextSibling: null });
+  assert.equal(await made(painter.prepare), true);
   const G = euclidChartGeom('riemann', 1376, 894);
   const V = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const kinds = Array.from({ length: set.N }, () => ({ ph: 0.25, ink: [0.2, 0.7, 0.9], part: 0.5, span: [] }));
@@ -223,13 +226,14 @@ test('clocks-ball-gl reuses pre-allocated buffers and cell textures across repea
   assert.equal(painter.stats().frames, 4);
 });
 
-test('clocks-shutter-gl rehearse pre-warms FRAG on default FBO inside a 1x1 scissor for globe and projdisc', (t) => {
+test('clocks-shutter-gl rehearse pre-warms FRAG on default FBO inside a 1x1 scissor for globe and projdisc', async (t) => {
   const prevDoc = globalThis.document;
   const mock = makeWebGL2Mock();
   globalThis.document = { createElement: () => mock.gl.canvas };
   t.after(() => { if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc; });
 
   const shutter = createClocksShutter({ parentElement: { insertBefore() {} }, nextSibling: null });
+  assert.equal(await made(shutter.prepare), true);
   for (const globe of [false, true]) {
     const beforeDraws = mock.draws.length;
     const ok = shutter.rehearse(2752, 1788, (_gl, fbo) => Boolean(fbo), globe);

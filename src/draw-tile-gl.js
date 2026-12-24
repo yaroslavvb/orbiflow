@@ -21,7 +21,8 @@
 
 import { nowMs } from './browser.js';
 import { TILE_WALLS_MOST, TILE_BAND_PX } from './draw-tile.js';
-import { linkProgram, setTexParams, setAnisotropy, fitTarget, sizeCanvas } from './gl-utils.js';
+import { setTexParams, setAnisotropy, fitTarget, sizeCanvas } from './gl-utils.js';
+import { onSmallPicture, programsAhead } from './programs-ahead.js';
 
 const VERT = `#version 300 es
 layout(location=0) in vec2 aPos;
@@ -145,8 +146,12 @@ void main() {
   o = col * (w * rim);
 }`;
 
+const named = (spec) => [...spec, { label: 'draw-tile-gl' }];
+
 /**
- * { ok() (whether the chip can be asked: makes the context the first time),
+ * { ok(), canPole() (whether the chip can be asked for tiles, and for the pole's cell: false where it cannot; null while
+ *     the context and the programs are made between the pictures, which the first to ask begins, programs-ahead.js.
+ *     `ready()` is called once they are there. ok(true): made at once, where nothing is begun),
  *   setTiles(cell, layers, paint) (the tiles' pictures: `paint(v, g)` paints the layer v on the 2D context g of a
  *     canvas `cell` px a side, cleared; false where it could not be done),
  *   draw(list, { W, H, pxW, pxH, walls, bias }) (the meshes of the list (draw-tile.js, createTileList) into a canvas
@@ -156,20 +161,35 @@ void main() {
  *   lost(), counts() }
  * `ext`: a WebGL 2 context of another module's to make the tiles in, where this one's own canvas is not wanted.
  */
-export function createTileGl(doc = typeof document !== 'undefined' ? document : null, ext = null) {
-  let cv = null, gl = null, dead = false, tried = false, prog = null, U = null, vao = null, vbo = null, ibo = null;
+export function createTileGl(doc = typeof document !== 'undefined' ? document : null, ext = null, ready = null) {
+  let cv = null, gl = null, dead = false, prog = null, U = null, vao = null, vbo = null, ibo = null;
   let overP = null, overU = null, overVao = null, madeIn = null;
-  let poleP = null, poleU = null, poleVao = null, poleVbo = null, poleTex = null, poleDead = false;
+  let poleP = null, poleU = null, poleVao = null, poleVbo = null, poleTex = null, poleSide = 0;
   let tex = null, texCell = 0, texLayers = 0, vCap = 0, iCap = 0, scratch = null, made = 0, uploads = 0, draws = 0, aniso = null;
   const layer = { tex: null, fbo: null, w: 0, h: 0 };
   const wallBuf = new Float32Array(4 * TILE_WALLS_MOST), poleVerts = new Float32Array(8), poleR = new Float32Array(9);
 
-  function init() {
-    try { prog = linkProgram(gl, VERT, FRAG); } catch { prog = null; return false; }
-    U = {
-      scale: gl.getUniformLocation(prog, 'uScale'), tex: gl.getUniformLocation(prog, 'uTex'), wall: gl.getUniformLocation(prog, 'uWall[0]'),
-      walls: gl.getUniformLocation(prog, 'uWalls'), band: gl.getUniformLocation(prog, 'uBand'), bias: gl.getUniformLocation(prog, 'uBias'), up: gl.getUniformLocation(prog, 'uUp'),
-    };
+  const tilesMade = programsAhead({
+    context: open, specs: [[VERT, FRAG], ...(ext ? [[OVER_VERT, OVER_FRAG]] : [])].map(named), furnish: ([tile, over]) => [() => furnish(tile, over), firstTile],
+  });
+  const poleMade = programsAhead({ context: () => gl, specs: [named([POLE_VERT, POLE_FRAG])], furnish: ([pole]) => [() => furnishPole(pole), firstPole] });
+  function open() {
+    if (ext) {
+      // (another module's context: made there, lost and found again with it)
+      if (typeof ext.createVertexArray !== 'function' || ext.isContextLost()) return null;
+      ext.canvas?.addEventListener?.('webglcontextlost', forget, { once: true });
+      return (gl = ext);
+    }
+    const c = cv = doc.createElement('canvas');
+    c.width = 2; c.height = 2;
+    gl = c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
+    c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); forget(); dead = true; });
+    c.addEventListener('webglcontextrestored', () => { dead = false; });
+    return gl;
+  }
+  function furnish(tile, over) {
+    prog = tile.prog;
+    U = { scale: tile.u.uScale, tex: tile.u.uTex, wall: tile.u.uWall, walls: tile.u.uWalls, band: tile.u.uBand, bias: tile.u.uBias, up: tile.u.uUp };
     vao = gl.createVertexArray(); vbo = gl.createBuffer(); ibo = gl.createBuffer();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
@@ -178,52 +198,48 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 24, 20);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
     gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
     vCap = 0; iCap = 0;
     aniso = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (ext) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, null);
-      try { overP = linkProgram(gl, OVER_VERT, OVER_FRAG); } catch { overP = null; return false; }
-      overU = { layer: gl.getUniformLocation(overP, 'uLayer'), cut: gl.getUniformLocation(overP, 'uCut'), cutOn: gl.getUniformLocation(overP, 'uCutOn') };
+    if (over) {
+      overP = over.prog; overU = { layer: over.u.uLayer, cut: over.u.uCut, cutOn: over.u.uCutOn };
       overVao = gl.createVertexArray();
-      return true;
+    } else {
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     }
-    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    return true;
+    made++;
+  }
+  /** A first draw, which has the driver build what the program draws with, onto a picture of 2 by 2 that nobody sees. */
+  const hidden = (draw) => { if (ext) onSmallPicture(gl, draw); else { gl.viewport(0, 0, 2, 2); draw(null); } };
+  function firstTile() {
+    tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, 1, 1, 1);
+    const list = { nv: 3, ni: 3, verts: new Float32Array(18), idx: new Uint32Array(3) }, o = { W: 2, H: 2, pxW: 2, pxH: 2 };
+    hidden((dst) => { if (ext) layOver(list, o, dst); else lay(list, o); });
+    gl.deleteTexture(tex); tex = null;
+  }
+  function firstPole() {
+    poleTex = newPoleTex();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    const o = { W: 2, H: 2, pxW: 2, pxH: 2, geom: [1, 1, 1, 1], R: [1, 0, 0, 0, 1, 0, 0, 0, 1], span: 1, pxLo: 1, pxHi: 2, pieceA: [1, 0, 0], pieceB: [0, 1, 0], cellO: [0, 0], cellLi: [1, 0, 0, 1], mean: [0, 0, 0, 0], maxLod: 0 };
+    hidden((dst) => { if (ext) poleOver(o, dst); else layPole(o); });
   }
   /** The context is lost, and what was made in it. */
   function forget() {
-    gl = null; prog = null; overP = null; poleP = null; poleTex = null; poleVao = null; poleVbo = null; poleDead = false;
+    gl = null; prog = null; overP = null; poleP = null; poleTex = null; poleVao = null; poleVbo = null;
     tex = null; texCell = 0; texLayers = 0; layer.tex = null; layer.fbo = null; layer.w = 0; layer.h = 0; vCap = 0; iCap = 0;
+    poleSide = 0;
+    tilesMade.forget(); poleMade.forget();
   }
-  function ok() {
-    if (dead) return false;
-    if (gl) return !gl.isContextLost();
-    if (tried || !doc) return false;
-    tried = true;
-    if (ext) {
-      // (another module's context: made there, lost and found again with it)
-      try {
-        if (typeof ext.createVertexArray !== 'function' || ext.isContextLost()) { tried = false; return false; }
-        gl = ext;
-        if (!init()) { dead = true; gl = null; return false; }
-        if (gl.canvas && gl.canvas.addEventListener) gl.canvas.addEventListener('webglcontextlost', () => { forget(); tried = false; }, { once: true });
-        made++;
-        return true;
-      } catch { dead = true; gl = null; return false; }
-    }
-    try {
-      cv = doc.createElement('canvas');
-      cv.width = 2; cv.height = 2;
-      gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
-      if (!gl) { dead = true; return false; }
-      cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); forget(); dead = true; });
-      cv.addEventListener('webglcontextrestored', () => { dead = false; tried = false; });
-      if (!init()) { dead = true; gl = null; return false; }
-      made++;
-      return true;
-    } catch { dead = true; gl = null; return false; }
-  }
+  /**
+   * An upload went well. The card is asked whether it had room for a texture that is new or of another size, and not at the
+   * others: it answers only when it is through with all it was told, and under Play the pole's cell is new in every picture.
+   */
+  const wentWell = (fresh) => !gl.isContextLost() && (!fresh || gl.getError() === gl.NO_ERROR);
+  const ok = (atOnce = false) => (dead || !doc || (ext && ext.isContextLost()) ? false : tilesMade.ask(ready, atOnce) && !gl.isContextLost());
+  const canPole = () => ok() && poleMade.ask(ready) && true;
 
   /** Another module's context as an upload finds it: the unit that is up, how pictures are unpacked, and what is bound on the first unit, where the upload goes. null in this module's own. */
   function keep(binding) {
@@ -244,8 +260,8 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     sizeCanvas(scratch, cell, cell);
     const g = scratch.getContext('2d');
     if (!g) return false;
-    const was = keep(gl.TEXTURE_BINDING_2D_ARRAY);
-    if (!tex || texCell !== cell || texLayers !== layers) {
+    const was = keep(gl.TEXTURE_BINDING_2D_ARRAY), fresh = !tex || texCell !== cell || texLayers !== layers;
+    if (fresh) {
       if (tex) gl.deleteTexture(tex);
       tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
@@ -272,7 +288,9 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     madeIn = { paint: tp, upload: tu, mips: nowMs() - c };
     putBack(gl.TEXTURE_2D_ARRAY, was);
-    return !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+    const well = wentWell(fresh);
+    if (!well) texCell = 0;                              // (asked again at the next)
+    return well;
   }
 
   /** The meshes into the framebuffer that is bound, cleared first, the blend MAX. `up`: -1 where the target is kept upside down. */
@@ -320,12 +338,12 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     lay(list, o);
     return gl.isContextLost() ? null : cv;
   }
-  function layOnto(list, o, dst) {
-    if (!ext || !ok() || !tex || !(o.pxW > 0) || !(o.pxH > 0)) return false;
+  const layOnto = (list, o, dst) => !!ext && ok() && !!tex && o.pxW > 0 && o.pxH > 0 && layOver(list, o, dst);
+  function layOver(list, o, dst) {
     const unit = gl.getParameter(gl.ACTIVE_TEXTURE);
     gl.activeTexture(gl.TEXTURE0);
     const was2d = gl.getParameter(gl.TEXTURE_BINDING_2D), wasArr = gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY);
-    if (!fitTarget(gl, layer, o.pxW, o.pxH)) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, was2d); gl.activeTexture(unit); return false; }
+    fitTarget(gl, layer, o.pxW, o.pxH);
     gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, layer.fbo);
     lay(list, o, o.flip ? -1 : 1);
@@ -357,47 +375,45 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     return !gl.isContextLost();
   }
 
-  function ensurePole() {
-    if (poleP) return true;
-    if (poleDead || !ok()) return false;
-    try { poleP = linkProgram(gl, POLE_VERT, POLE_FRAG); } catch { poleP = null; poleDead = true; return false; }
+  function furnishPole({ prog: p, u }) {
+    poleP = p;
     poleU = {
-      scale: gl.getUniformLocation(poleP, 'uScale'), up: gl.getUniformLocation(poleP, 'uUp'), tex: gl.getUniformLocation(poleP, 'uTex'),
-      geom: gl.getUniformLocation(poleP, 'uGeom'), px: gl.getUniformLocation(poleP, 'uPx'), R: gl.getUniformLocation(poleP, 'uR'),
-      pieceA: gl.getUniformLocation(poleP, 'uPieceA'), pieceB: gl.getUniformLocation(poleP, 'uPieceB'),
-      cellO: gl.getUniformLocation(poleP, 'uCellO'), cellLi: gl.getUniformLocation(poleP, 'uCellLi'),
-      mean: gl.getUniformLocation(poleP, 'uMean'), maxLod: gl.getUniformLocation(poleP, 'uMaxLod'),
+      scale: u.uScale, up: u.uUp, tex: u.uTex, geom: u.uGeom, px: u.uPx, R: u.uR, pieceA: u.uPieceA, pieceB: u.uPieceB,
+      cellO: u.uCellO, cellLi: u.uCellLi, mean: u.uMean, maxLod: u.uMaxLod,
     };
-    const wasVao = ext ? gl.getParameter(gl.VERTEX_ARRAY_BINDING) : null;
-    const wasBuf = ext ? gl.getParameter(gl.ARRAY_BUFFER_BINDING) : null;
     poleVao = gl.createVertexArray(); poleVbo = gl.createBuffer();
     gl.bindVertexArray(poleVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, poleVbo);
     gl.bufferData(gl.ARRAY_BUFFER, 32, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindVertexArray(wasVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, wasBuf);
-    return true;
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    made++;
+  }
+  /** A texture for the pole's cell, bound. */
+  function newPoleTex() {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, gl.REPEAT);
+    setAnisotropy(gl, gl.TEXTURE_2D, aniso, 4);
+    return t;
   }
 
   function setPole(canvas) {
     const side = canvas ? canvas.width : 0;
-    if (!ok() || !(side > 0) || canvas.height !== side || !ensurePole()) return false;
+    if (!(side > 0) || canvas.height !== side || !canPole()) return false;
     if (side > gl.getParameter(gl.MAX_TEXTURE_SIZE)) return false;
     const was = keep(gl.TEXTURE_BINDING_2D);
-    if (!poleTex) {
-      poleTex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, poleTex);
-      setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, gl.REPEAT);
-      setAnisotropy(gl, gl.TEXTURE_2D, aniso, 4);
-    } else gl.bindTexture(gl.TEXTURE_2D, poleTex);
+    gl.bindTexture(gl.TEXTURE_2D, poleTex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
     gl.generateMipmap(gl.TEXTURE_2D);
     uploads++;
     putBack(gl.TEXTURE_2D, was);
-    return !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+    const well = wentWell(side !== poleSide);
+    poleSide = well ? side : 0;
+    return well;
   }
 
   function layPole(o, up = 1) {
@@ -447,8 +463,8 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     return gl.isContextLost() ? null : cv;
   }
 
-  function layPoleOnto(o, dst) {
-    if (!ext || !ok() || !poleP || !poleTex || !(o.pxW > 0) || !(o.pxH > 0)) return false;
+  const layPoleOnto = (o, dst) => !!ext && ok() && !!poleP && !!poleTex && o.pxW > 0 && o.pxH > 0 && poleOver(o, dst);
+  function poleOver(o, dst) {
     const unit = gl.getParameter(gl.ACTIVE_TEXTURE);
     gl.activeTexture(gl.TEXTURE0);
     const was2d = gl.getParameter(gl.TEXTURE_BINDING_2D);
@@ -477,5 +493,5 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     setTimeout(() => { try { e.restoreContext(); } catch { /* gone for good */ } }, 0);
     return true;
   }
-  return { ok, setTiles, draw, layOnto, setPole, drawPole, layPoleOnto, lose, lost: () => dead, counts: () => ({ made, uploads, draws, cell: texCell, layers: texLayers, madeIn }) };
+  return { ok, canPole, setTiles, draw, layOnto, setPole, drawPole, layPoleOnto, lose, lost: () => dead, counts: () => ({ made, uploads, draws, cell: texCell, layers: texLayers, madeIn }) };
 }

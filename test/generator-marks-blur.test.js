@@ -200,6 +200,7 @@ test('rowSphere2D routes fluid moving spheres (including cone-only 432) through 
   const sphereCalls = [];
   chain.renderSphere = (args) => { sphereCalls.push(args); return true; };
   chain.blurInfo = () => ({ blurActive: true, blurTaps: 12, blurPasses: 2, marksInTex: true, drewCones: true });
+  chain.isActive = () => true;
 
   for (const chart of ['globe', 'stereo', 'projdisc', 'lambert', 'peirce']) {
     const genEvents = [];
@@ -213,6 +214,7 @@ test('rowSphere2D routes fluid moving spheres (including cone-only 432) through 
     assert.equal(D.renderPath(), 'sphere-gl', `${chart} fluid blurred path`);
     assert.equal(sphereCalls.at(-1).o.fluidMarks, true, `${chart} passed fluidMarks: true`);
     assert.deepEqual(genEvents, [{ drawn: true, exposed: true }], `${chart} marked exposed`);
+    assert.equal(D.marksOnly(), true, `${chart}: and the pane says that its canvas has these alone`);
   }
 
   // Fallback to 2D when sphere-gl returns false (below blur threshold / rest)
@@ -227,6 +229,7 @@ test('rowSphere2D routes fluid moving spheres (including cone-only 432) through 
     onGeneratorDraw: (drawn, exposed) => fallbackEvents.push({ drawn, exposed }),
   });
   assert.equal(D.renderPath(), '2d');
+  assert.equal(D.marksOnly(), false);
   assert.deepEqual(fallbackEvents, [{ drawn: true, exposed: false }]);
 });
 

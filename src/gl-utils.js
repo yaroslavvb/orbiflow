@@ -404,18 +404,16 @@ export function attachTex2D(gl, fbo, tex) {
 }
 
 /** The target `T` ({ tex, fbo, w, h }) at w x h, RGBA8 and read pixel for pixel: made at the first call, and given a new picture at a change of
- *  size. false where the card will not draw into it; it is left bound. */
+ *  size; it is left bound then. Every card draws into RGBA8: this one is not asked, for it answers only when it is through with all it was told. */
 export function fitTarget(gl, T, w, h) {
-  if (T.tex && T.w === w && T.h === h) return true;
+  if (T.tex && T.w === w && T.h === h) return;
   if (!T.tex) T.tex = gl.createTexture();
   if (!T.fbo) T.fbo = gl.createFramebuffer();
   gl.bindTexture(gl.TEXTURE_2D, T.tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   setTexParams(gl, gl.TEXTURE_2D, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
   attachTex2D(gl, T.fbo, T.tex);
-  const whole = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-  T.w = whole ? w : 0; T.h = whole ? h : 0;
-  return whole;
+  T.w = w; T.h = h;
 }
 
 /** The bound texture read along up to `most` places of a slant, where the card can (`ext`: its EXT_texture_filter_anisotropic, or null). */

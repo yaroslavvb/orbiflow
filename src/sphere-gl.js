@@ -11,14 +11,17 @@
 //      4x RGSSAA at rest. On the globe sample the turn directly, in the visible 12-gon, using the 2-pass SO(3)
 //      shutter for long turns (30..132 moments, evenly along the previous step). Single-pass over the same step on
 //      Stereographic & Peirce Quincuncial.
-//   4. Parallel 2-pass shader compilation + 1x1 scissor PSO pre-warm at rest eliminate first-drag stalls.
+//   4. Parallel 2-pass shader compilation + 1x1 scissor PSO pre-warm at rest eliminate first-drag stalls. The flat charts'
+//      programs and tables are made apart, ahead of the picture that needs them (programs-ahead.js).
 
 import { MARK_FADE, mirrorInk, glideInk, glowInk, rimInk, globeLightInk, dashPen, markRefScale } from './marks.js';
-import { createPeirceLut, createSheetLut, isSheetChart, sheetOf, onKnot, sphereChartGeom } from './sphere-chart.js';
+import { createSheetLut, LUT_SPECS, SPHERE_CHART_IDS, isSheetChart, sheetOf, onKnot, sphereChartGeom } from './sphere-chart.js';
 import { apply3, colorAt, parseHexRgb, rgbToLin, toColMajor3, transpose3, cross3, dot3, norm3 } from './gl-math.js';
 import { compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms } from './gl-utils.js';
 import { nowMs } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
+import { programsAhead, programsAtOnce, onSmallPicture } from './programs-ahead.js';
+import { later } from './loop.js';
 import { blurOnsetRamp, exposureSpan } from './chain-gl-geom.js';
 import { softEnd } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
@@ -216,22 +219,31 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   const onShadersReady = opts && typeof opts.onReady === 'function' ? opts.onReady : null;
 
   let restP = null, pass1P = null, pass2P = null, zoomPatchP = null;
-  let chartRestP = null, chartBlurP = null;
-  let chartWarmed = false;
-  // (one pixel of a warm-up went onto the canvas itself: the browser keeps nothing of the picture that stood on it)
-  let wiped = false;
   let shadersReady = !asyncCompile;
   let disposed = false;
   let compileJob = null;
-  let chartCompileJob = null;
-  let peirceLut = null;
-  let peirceLutTried = false;
-  function ensurePeirceLut() {
-    if (peirceLutTried) return peirceLut;
-    peirceLutTried = true;
-    peirceLut = createPeirceLut(gl, emptyVao);
-    return peirceLut;
+  // The flat charts': a program for the picture at rest and one with the shutter, and the table that the sheet among them
+  // reads (Peirce's square; Lee's triangle). Not every ball needs them: they are made when one first rests, or when such a
+  // chart is first in front, and the canvas's painter draws it until then.
+  const flat = chartPrograms(CHART_SPECS, PEIRCE_ID), sheets = chartPrograms(SHEET_SPECS, LEE_ID);
+  function chartPrograms(specs, tableId) {
+    const it = { rest: null, blur: null, lut: null };
+    const made = (asyncCompile ? programsAhead : programsAtOnce)({
+      context: () => gl, specs: [...specs, LUT_SPECS[tableId]],
+      furnish([rest, blur, table]) {
+        Object.assign(it, { rest, blur, lut: createSheetLut(gl, tableId, emptyVao, table.prog) });
+        return [rest, blur].map((P) => () => onSmallPicture(gl, (fbo) => {
+          setQuadState();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.viewport(0, 0, 2, 2);
+          drawChartQuad(P, ensureDummyCubeTex(), it.lut ? it.lut.tex : null, it.lut ? it.lut.useLut() : 0, tableId, I3_F32, 1, 1, 1, 0, 0, 2, 2, 2, 2, 1, 1, null, null, 0);
+          gl.bindVertexArray(null);
+        }));
+      },
+    });
+    return Object.assign(it, { ask: () => made.ask(onShadersReady), forget: made.forget });
   }
+  const programsOf = (chartId) => (chartId === LEE_ID || chartId === MERCATOR_ID ? sheets : flat);
   if (asyncCompile) {
     compileJob = shaderCompile.compileBatchAsync(gl, GLOBE_SPECS, {
       label: 'Compiling sphere pattern shaders',
@@ -354,97 +366,6 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
   }
 
-  function ensureChartProgs(cubeTex, W, H, wPx, hPx, cx, cyUp, scale) {
-    if (chartRestP && chartBlurP) return true;
-    if (asyncCompile) {
-      if (chartCompileJob) return false;
-      chartCompileJob = shaderCompile.compileBatchAsync(gl, CHART_SPECS, {
-        label: 'Compiling sphere chart shaders',
-        priority: 1,
-        isCancelled: () => disposed,
-        onDone([cr, cb]) {
-          chartCompileJob = null;
-          if (disposed) return;
-          chartRestP = cr;
-          chartBlurP = cb;
-          if (onShadersReady) onShadersReady();
-        },
-        onError() {
-          chartCompileJob = null;
-          chartRestP = null;
-          chartBlurP = null;
-        },
-        onCancel() {
-          chartCompileJob = null;
-        },
-      });
-      return false;
-    }
-    try {
-      [chartRestP, chartBlurP] = compileProgramBatch(gl, CHART_SPECS);
-      if (!chartWarmed && cubeTex) {
-        chartWarmed = wiped = true;
-        gl.enable(gl.SCISSOR_TEST);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.viewport(0, 0, wPx, hPx);
-        gl.scissor(0, 0, 1, 1);
-        gl.bindVertexArray(emptyVao);
-        drawChartQuad(chartBlurP, cubeTex, null, 0, 1, I3_F32, cx, cyUp, scale, 0, 0, W, H, wPx, hPx, 1, 1, null, null, 0);
-        gl.disable(gl.SCISSOR_TEST);
-      }
-      return true;
-    } catch {
-      chartRestP = null;
-      chartBlurP = null;
-      return false;
-    }
-  }
-
-  // The same for Lee's triangle and Mercator's strip: programs of their own (sphere-gl-shaders.js, SHEET_SPECS), compiled
-  // while a ball first rests, or when one of the two is first in front, and Lee's table.
-  let sheetRestP = null, sheetBlurP = null, sheetCompileJob = null, leeLut = null, leeLutTried = false;
-  function ensureSheetProgs(cubeTex, chartId, W, H, wPx, hPx, cx, cyUp, scale) {
-    if (chartId === LEE_ID && !leeLutTried) { leeLutTried = true; leeLut = createSheetLut(gl, chartId, emptyVao); }
-    if (sheetRestP && sheetBlurP) return true;
-    if (asyncCompile) {
-      if (sheetCompileJob) return false;
-      sheetCompileJob = shaderCompile.compileBatchAsync(gl, SHEET_SPECS, {
-        label: 'Compiling sphere sheet shaders',
-        priority: 1,
-        isCancelled: () => disposed,
-        onDone([sr, sb]) {
-          sheetCompileJob = null;
-          if (disposed) return;
-          sheetRestP = sr;
-          sheetBlurP = sb;
-          if (onShadersReady) onShadersReady();
-        },
-        onError() { sheetCompileJob = null; sheetRestP = null; sheetBlurP = null; },
-        onCancel() { sheetCompileJob = null; },
-      });
-      return false;
-    }
-    try {
-      [sheetRestP, sheetBlurP] = compileProgramBatch(gl, SHEET_SPECS);
-      if (cubeTex) {
-        // (one pixel of a moving frame, so that the first drag finds its program ready)
-        wiped = true;
-        gl.enable(gl.SCISSOR_TEST);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.viewport(0, 0, wPx, hPx);
-        gl.scissor(0, 0, 1, 1);
-        gl.bindVertexArray(emptyVao);
-        drawChartQuad(sheetBlurP, cubeTex, leeLut ? leeLut.tex : null, leeLut ? leeLut.useLut() : 0, chartId, I3_F32, cx, cyUp, scale, 0, 0, W, H, wPx, hPx, 1, 1, null, null, 0);
-        gl.disable(gl.SCISSOR_TEST);
-      }
-      return true;
-    } catch {
-      sheetRestP = null;
-      sheetBlurP = null;
-      return false;
-    }
-  }
-
   const maxTexSize = Math.max(512, (typeof gl.getParameter === 'function' ? Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) : 2048) || 2048);
   const upTo = (side) => Math.min(side, maxTexSize);
   const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
@@ -507,7 +428,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   let tmpSide = 0;             // the texture's side, and how much of it this frame's map takes
   let tmpUse = 0;
   let tmpSrgb = true;
-  let srgbFboCap = null;
+  // (chain-gl.js has asked whether the card draws in display colours, when it opened the context. Asked again in the ball's
+  // first picture it answered when the card was through with all it had been told: 40 ms, and once 760)
+  let srgbFboCap = typeof opts.srgb === 'boolean' ? opts.srgb : null;
+  let screenWarmed = false;
   let warmed = false;
   let zoomWarmed = false;
   const turn = sphereTurnBank();
@@ -592,9 +516,9 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
     zoomFbo = gl.createFramebuffer();
     attachTex2D(gl, zoomFbo, zoomTex);
-    const completeSrgb = typeof gl.checkFramebufferStatus === 'function'
-      ? gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
-      : true;
+    // (the page does not ask: both targets are complete by the specification, and the answer comes when the card is through)
+    const complete = () => asyncCompile || typeof gl.checkFramebufferStatus !== 'function' || gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    const completeSrgb = complete();
     if (wantSrgb && srgbFboCap === null) srgbFboCap = completeSrgb;
     if (wantSrgb && !completeSrgb) {
       gl.bindTexture(gl.TEXTURE_2D, zoomTex);
@@ -615,7 +539,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
         const mfbo = gl.createFramebuffer();
         gl.bindFramebuffer(gl.FRAMEBUFFER, mfbo);
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
-        if (typeof gl.checkFramebufferStatus !== 'function' || gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+        if (complete()) {
           zoomMsaaFbo = mfbo;
           zoomMsaaRb = rb;
         } else {
@@ -775,7 +699,9 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   function submitPass2(cubeTex, wPx, hPx, useMesh, meshR, vMat, sRot, tRot, taps, cx, cyUp, Rpx, W, H, dpr, dark, hiTintLin, rimColLin, invSpan, boxX = 0, boxY = 0, invHalf = 0, w2 = null) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, wPx, hPx);
-    if (!warmed) { gl.scissor(0, 0, 1, 1); wiped = true; } else { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    screenWarmed = true;
     gl.useProgram(pass2P.prog);
     bindZoomUniforms(pass2P.u);
     gl.uniform1i(pass2P.u.uMeshMode, useMesh);
@@ -815,43 +741,58 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
   // Trigger Metal/ANGLE PSO compilation and FBO/MSAA target allocation at rest so the user's
   // very first sphere drag, switch, or deep zoom never hits a pipeline or buffer allocation stall.
-  function warmMotionPipelines(side, wantZoomSize, cubeTex, W, H, wPx, hPx, cx, cyUp, Rpx, dpr) {
-    if (warmed && zoomWarmed) return;
-    ensureTmpFbo(side);
-    const hasZoom = !!(zoomPatchP && wantZoomSize >= 512 && ensureZoomFbo(wantZoomSize));
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.CULL_FACE);
-    gl.disable(gl.BLEND);
-    gl.enable(gl.SCISSOR_TEST);
+  // One of the two at a time, the turn's and the deep zoom's, and true while one is left: each has a turn of its own on the
+  // page (later). The ball's first picture made both, and stood for it.
+  function warmMotionPipelines(side, wantZoomSize, cubeTex = null) {
+    if (disposed || (warmed && zoomWarmed)) return false;
+    setQuadState();
     if (!warmed) {
-      gl.bindVertexArray(emptyVao);
-      gl.scissor(0, 0, 1, 1);
-      submitPass1(cubeTex, I3_F32, I3_F32, 1, GLOBE_MAP_RMAX);
-      submitPass2(cubeTex, wPx, hPx, 0, Rpx + 4, I3_F32, I3_F32, I3_F32, 1, cx, cyUp, Rpx, W, H, dpr, 0, [0.9, 0.9, 0.9], [0.5, 0.5, 0.5], 0.5 / GLOBE_MAP_RMAX);
       warmed = true;
-    }
-    if (!zoomWarmed && hasZoom && zoomVao) {
-      if (!warmZoomVbo) {
-        warmZoomVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, new Float32Array([
-          0, 0, 1, 1, 1, 1, 1,
-          0.01, 0, 1, 1, 1, 1, 1,
-          0, 0.01, 1, 1, 1, 1, 1,
-        ]), gl.STATIC_DRAW);
-      }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, zoomMsaaFbo || zoomFbo);
-      gl.viewport(0, 0, zoomSize, zoomSize);
+      ensureTmpFbo(side);
+      gl.enable(gl.SCISSOR_TEST);
       gl.scissor(0, 0, 1, 1);
-      useZoomPatch(I3_F32, 1.0);
-      gl.bindVertexArray(zoomVao);
-      bindPatchVerts(warmZoomVbo);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindBuffer(gl.ARRAY_BUFFER, null);
-      resolveZoomPatch();
-      gl.bindVertexArray(null);
+      submitPass1(cubeTex || ensureDummyCubeTex(), I3_F32, I3_F32, 1, GLOBE_MAP_RMAX);
+    } else {
       zoomWarmed = true;
+      if (zoomPatchP && wantZoomSize >= 512 && ensureZoomFbo(wantZoomSize) && zoomVao) {
+        if (!warmZoomVbo) {
+          warmZoomVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, new Float32Array([
+            0, 0, 1, 1, 1, 1, 1,
+            0.01, 0, 1, 1, 1, 1, 1,
+            0, 0.01, 1, 1, 1, 1, 1,
+          ]), gl.STATIC_DRAW);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, zoomMsaaFbo || zoomFbo);
+        gl.viewport(0, 0, zoomSize, zoomSize);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(0, 0, 1, 1);
+        useZoomPatch(I3_F32, 1.0);
+        gl.bindVertexArray(zoomVao);
+        bindPatchVerts(warmZoomVbo);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindBuffer(gl.ARRAY_BUFFER, null);
+        resolveZoomPatch();
+      }
     }
     gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.flush?.();                                        // (sent now: it stayed with the page until the next picture, the first of the motion)
+    return !zoomWarmed;
+  }
+  function warmMotion(side, wantZoomSize, cubeTex) {
+    if (warmed && zoomWarmed) return;
+    if (asyncCompile) later('sphere-motion', () => warmMotionPipelines(side, wantZoomSize));
+    else while (warmMotionPipelines(side, wantZoomSize, cubeTex));
+  }
+
+  /** The second pass's first draw: on the screen, where it goes, one pixel under the still picture that is drawn next. */
+  function warmOnScreen(cubeTex, W, H, wPx, hPx, cx, cyUp, Rpx, dpr) {
+    if (screenWarmed) return;
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, 0, 1, 1);
+    submitPass2(cubeTex, wPx, hPx, 0, Rpx + 4, I3_F32, I3_F32, I3_F32, 1, cx, cyUp, Rpx, W, H, dpr, 0, [0.9, 0.9, 0.9], [0.5, 0.5, 0.5], 0.5 / GLOBE_MAP_RMAX);
     gl.disable(gl.SCISSOR_TEST);
   }
 
@@ -1521,7 +1462,8 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
     // Pre-warm motion PSOs & full-capacity FBOs once on first static sphere load to eliminate
     // 50+ ms first-drag and mid-zoom buffer/pipeline stalls on Metal.
-    if (!warmed || !zoomWarmed) { fluidMarksNow = false; warmMotionPipelines(maxTmpSide, wantZoomSize, cubeTex, W, H, wPx, hPx, cx, cyUp, Rpx, dpr); }
+    fluidMarksNow = false;
+    warmMotion(maxTmpSide, wantZoomSize, cubeTex);
     fluidMarksNow = fluidMarks;
     const effectiveMarksInTex = marksInTex && (!wantZoomPatch || zoomActiveNow);
 
@@ -1582,7 +1524,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
       // (a still globe has the texture of its next turn ready, at the size this view asks for: after a zoom, or a
       // change of the picture's size, the first frame of the turn would make it)
-      if (!hasMotion) ensureTmpFbo(mapWindow(FAST_TURN).side);
+      if (!hasMotion) {
+        if (warmed) ensureTmpFbo(mapWindow(FAST_TURN).side);
+        warmOnScreen(cubeTex, W, H, wPx, hPx, cx, cyUp, Rpx, dpr);
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, wPx, hPx);
       gl.clearColor(0, 0, 0, 0);
@@ -1628,10 +1573,11 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       };
     }
 
-    // Stereographic (chartId === 1), Peirce Quincuncial (chartId === 2), Projective disc (chartId === 3), & Equal-area disc (chartId === 4) — lazily compile chart shaders on first use
-    const ownSheet = chartId === LEE_ID || chartId === MERCATOR_ID;
-    if (!(ownSheet ? ensureSheetProgs(cubeTex, chartId, W, H, wPx, hPx, cx, cyUp, G.S) : ensureChartProgs(cubeTex, W, H, wPx, hPx, cx, cyUp, G.S))) return null;
-    const lut = chartId === PEIRCE_ID ? ensurePeirceLut() : chartId === LEE_ID ? leeLut : null;
+    // Stereographic (chartId === 1), Peirce Quincuncial (chartId === 2), Projective disc (chartId === 3), & Equal-area disc (chartId === 4),
+    // and Lee's triangle and Mercator's strip, whose programs are their own
+    const by = programsOf(chartId);
+    if (!by.ask()) return null;
+    const lut = chartId === PEIRCE_ID || chartId === LEE_ID ? by.lut : null;
 
     setQuadState();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1649,9 +1595,9 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       const oz = omega ? omega.wz * effTentT : 0;
       const px = peirceVel ? peirceVel[0] * effTentT : 0;
       const py = peirceVel ? peirceVel[1] * effTentT : 0;
-      drawChartQuad(ownSheet ? sheetBlurP : chartBlurP, cubeTex, lut ? lut.tex : null, lut ? lut.useLut() : 0, chartId, viewTMat, cx, cyUp, G.S, G.ox, G.oy, W, H, wPx, hPx, dpr, taps, [ox, oy, oz], [px, py], blurTurn, rimColLin, softNow);
+      drawChartQuad(by.blur, cubeTex, lut ? lut.tex : null, lut ? lut.useLut() : 0, chartId, viewTMat, cx, cyUp, G.S, G.ox, G.oy, W, H, wPx, hPx, dpr, taps, [ox, oy, oz], [px, py], blurTurn, rimColLin, softNow);
     } else {
-      drawChartQuad(ownSheet ? sheetRestP : chartRestP, cubeTex, lut ? lut.tex : null, lut ? lut.useLut() : 0, chartId, viewTMat, cx, cyUp, G.S, G.ox, G.oy, W, H, wPx, hPx, dpr, 0, null, null, 0, rimColLin);
+      drawChartQuad(by.rest, cubeTex, lut ? lut.tex : null, lut ? lut.useLut() : 0, chartId, viewTMat, cx, cyUp, G.S, G.ox, G.oy, W, H, wPx, hPx, dpr, 0, null, null, 0, rimColLin);
     }
     gl.bindVertexArray(null);
     return {
@@ -1691,28 +1637,17 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     return true;
   }
 
-  /** All of the above, made while the page rests. `onWiped`: draws what stood on the canvas again, in the same task, so that nobody sees it empty. */
-  function warmPipelines({ W = 1280, H = 900, dpr = 2, cx = 0, cy = 0, Rpx = 0, lowTier = false, isPhone = false, onBall = false, onWiped = null } = {}) {
+  function warmPipelines({ lowTier = false, isPhone = false, onBall = false } = {}) {
     if (!shadersReady || disposed || !restP) return false;
-    wiped = false;
-    const wPx = Math.max(2, Math.round(W * dpr));
-    const hPx = Math.max(2, Math.round(H * dpr));
-    const r = Rpx > 0 ? Rpx : 0.47 * Math.min(W, H);
-    const cX = cx || 0.5 * W;
-    const cYUp = cy ? H - cy : 0.5 * H;
-    const cubeTex = ensureDummyCubeTex();
-    warmMotionPipelines(mapSideMost(lowTier, isPhone), zoomSideWanted(lowTier, isPhone), cubeTex, W, H, wPx, hPx, cX, cYUp, r, dpr);
-    ensurePeirceLut();
-    ensureChartProgs(cubeTex, W, H, wPx, hPx, cX, cYUp, 0.5 * r);
-    // (and the two sheets', where a ball is up: until they are there the canvas's painter draws the sheet, with other widths,
+    warmMotion(mapSideMost(lowTier, isPhone), zoomSideWanted(lowTier, isPhone));
+    // (and the flat charts', where a ball is up: until they are there the canvas's painter draws the sheet, with other widths,
     // and the first press on Mercator's strip showed one picture and then the other)
-    if (onBall) ensureSheetProgs(cubeTex, MERCATOR_ID, W, H, wPx, hPx, cX, cYUp, 0.5 * r);
+    if (onBall) { flat.ask(); sheets.ask(); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindVertexArray(null);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
     gl.bindTexture(gl.TEXTURE_2D, null);
-    if (wiped && onWiped) onWiped();
     return true;
   }
 
@@ -1732,8 +1667,6 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     disposed = true;
     shadersReady = false;
     if (compileJob) { compileJob.cancel(); compileJob = null; }
-    if (chartCompileJob) { chartCompileJob.cancel(); chartCompileJob = null; }
-    if (sheetCompileJob) { sheetCompileJob.cancel(); sheetCompileJob = null; }
     invalidate();
     if (marksZoomVbo && typeof gl.deleteBuffer === 'function') { gl.deleteBuffer(marksZoomVbo); marksZoomVbo = null; }
     if (warmZoomVbo && typeof gl.deleteBuffer === 'function') { gl.deleteBuffer(warmZoomVbo); warmZoomVbo = null; }
@@ -1743,15 +1676,16 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     if (dummyCubeTex && typeof gl.deleteTexture === 'function') { gl.deleteTexture(dummyCubeTex); dummyCubeTex = null; }
     if (tmpFbo) gl.deleteFramebuffer(tmpFbo);
     if (tmpTex) gl.deleteTexture(tmpTex);
-    deletePrograms(gl, [restP, pass1P, pass2P, zoomPatchP, chartRestP, chartBlurP, sheetRestP, sheetBlurP]);
-    if (leeLut) { leeLut.dispose(); leeLut = null; }
-    if (peirceLut) { peirceLut.dispose(); peirceLut = null; }
+    deletePrograms(gl, [restP, pass1P, pass2P, zoomPatchP]);
+    for (const it of [flat, sheets]) { it.forget(); deletePrograms(gl, [it.rest, it.blur]); it.lut?.dispose(); }
   }
 
   return {
     render,
     warmMarks,
     warmPipelines,
+    /** The programs of the flat chart that is up, asked for before the first picture that needs them. */
+    prepareChart: (chart) => { const id = SPHERE_CHART_IDS[chart]; if (id) programsOf(id).ask(); },   // (the globe itself has none of its own)
     invalidate,
     dispose,
     get faceSize() { return lastFaceSize; },

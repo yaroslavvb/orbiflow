@@ -410,6 +410,26 @@ test('the first picture submits all meter shaders before waiting for a link', ()
   }
 });
 
+// (his ask of Wed 23 Dec 2026, 12:40, "drops in frames, hitches": attached in the Jets' first picture, the meter linked its programs
+// there and waited for them, up to 180 ms)
+test('where the browser says when a program is done, the picture that attaches the meter links nothing and waits for nothing', async () => {
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  const gl = createMockWebGL2(), param = gl.getProgramParameter, ext = gl.getExtension, DONE = 0x91B1;
+  let done = false, links = 0, early = 0;
+  gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: DONE } : ext?.(name) ?? null);
+  gl.linkProgram = () => { links++; };
+  gl.getProgramParameter = (p, key) => { if (key === DONE) return done; if (!done) early++; return param(p, key); };
+  const pipe = createFidelityGL({ useSpatialStats: true });
+  assert.deepEqual([pipe.attachGL(gl, {}), pipe.attachGL(gl, {}), links, early], [false, false, 0, 0], 'two pictures of the flow');
+  for (let i = 0; i < 40 && links < 3; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual([links, early, pipe.attachGL(gl, {})], [3, 0, false], 'linked between the pictures, and not asked whether they are done');
+  done = true;
+  await shaderCompile.whenIdle();
+  assert.deepEqual([pipe.attachGL(gl, {}), pipe.isGpuReady(), links], [true, true, 3]);
+  pipe.disposeGL();
+  assert.equal(gl.stats.programsDeleted, 3);
+});
+
 test('an allocation failure midway through meter setup releases earlier programs', () => {
   const gl = createMockWebGL2(), create = gl.createProgram;
   gl.createProgram = () => gl.stats.programsCreated === 1 ? null : create();

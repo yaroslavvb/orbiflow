@@ -335,5 +335,6 @@ export const FILES = [
   'ui/the-surface-is-made-ready-a-little-at-a-time.mjs',
   'meters/a-report-is-made-right-after-a-picture.mjs',
   'ui/a-print-chosen-on-the-surface-finds-its-program-built.mjs',
+  'pane/no-picture-makes-what-it-is-drawn-with.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

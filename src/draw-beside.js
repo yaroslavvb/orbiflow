@@ -2,6 +2,7 @@
 // pictures are.
 
 import { layGround } from './print-canvas.js';
+import { shaderCompile } from './shader-compile.js';
 
 /** How far apart two pictures of w by h pixels are, four bytes a pixel each, k pixels to a css pixel: { mean, most, over, block } (drawBeside says what they are). */
 function gapOf(A, B, w, h, k) {
@@ -31,8 +32,21 @@ function gapOf(A, B, w, h, k) {
  *
  * `state`, and the parts of the view it is asked of (createDrawView): prepare, time, canvas, groundBehind, pole, tiles, meshFrame.
  * `o`: { dt (how long the frame before lasted, seconds), pictures }.
+ *
+ * The chip's picture is laid in a context of its own, whose painters are made in turns of their own once a picture asks for
+ * them (programs-ahead.js): so a promise, of the first moment at which there is nothing left to make.
  */
-export function drawBeside(state, { prepare, time, canvas, groundBehind, pole, tiles, meshFrame }, o) {
+export async function drawBeside(state, view, o) {
+  const gl = document.createElement('canvas').getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
+  try {
+    for (let tries = 0; ; tries++) {
+      const out = sideBySide(state, view, o, gl);
+      if (tries > 4 || !out.mesh?.making) return out;
+      await shaderCompile.whenIdle();
+    }
+  } finally { gl?.getExtension('WEBGL_lose_context')?.loseContext(); }
+}
+function sideBySide(state, { prepare, time, canvas, groundBehind, pole, tiles, meshFrame }, o, gl) {
   const shown = state.last;           // (the record of the frame on the screen: it comes back whatever is laid here)
   const pr = prepare();
   if (!pr) { state.last = shown; return { ok: false, why: 'nothing to draw' }; }
@@ -47,9 +61,7 @@ export function drawBeside(state, { prepare, time, canvas, groundBehind, pole, t
   tiles.paintFrame(g, pr, t, dt);
   const { last, lastTiles } = state, byCanvas = { ms: last.ms - keep.ms, tiles: !!(lastTiles && lastTiles.on), madeMs: lastTiles && lastTiles.madeMs, madeIn: tiles.gl.counts().madeIn };
   state.last = { ...keep };
-  const gc = document.createElement('canvas');
-  gc.width = w; gc.height = h;
-  const gl = gc.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
+  if (gl) { gl.canvas.width = w; gl.canvas.height = h; }
   let out;
   try {
     const laid = !!gl && meshFrame(gl, null, w, h, true, pr, t, dt);
@@ -69,8 +81,6 @@ export function drawBeside(state, { prepare, time, canvas, groundBehind, pole, t
     }
   } finally {
     state.last = shown; state.lastMesh = km; state.lastTiles = kt;
-    const lose = gl && gl.getExtension('WEBGL_lose_context');
-    if (lose) lose.loseContext();
   }
   return out;
 }

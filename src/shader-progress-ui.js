@@ -5,7 +5,8 @@
 // A source of progress is { subscribe(fn, { immediate }), getState() }, and a state { active, label, total, done,
 // elapsedMs } with, where the source is not the shaders' compiler: doneLabel (what the bar says when it is done),
 // counts: false (a part of a hundred alone, where `done` of `total` are no things a reader counts), aria (the
-// bar's name for a screen reader) and dropped (the work was given up and not done: the bar goes without a word).
+// bar's name for a screen reader), dropped (the work was given up and not done: the bar goes without a word) and
+// quiet (all that is busy is made ahead of any picture, programs-ahead.js: the bar stays away).
 
 const formatElapsed = (ms) => {
   if (!(ms >= 1500)) return '';
@@ -193,7 +194,7 @@ export function firstBusy(...sources) {
   const getState = () => {
     for (const s of list) {
       const st = s.getState();
-      if (st && st.active) { lastBusy = s; return st; }
+      if (st && st.active && !st.quiet) { lastBusy = s; return st; }
     }
     const st = (lastBusy || list[0])?.getState();
     return st ? { ...st, active: false } : { active: false, label: '', total: 0, done: 0, elapsedMs: 0 };

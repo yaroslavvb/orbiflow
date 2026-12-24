@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClocksView } from '../src/clocks-view.js';
 import { globeExposure } from '../src/clocks-shutter-gl.js';
-import { warmClockMesh, CLOCK_DOT_BATCH } from '../src/clocks-mesh-gl.js';
+import { clockMesh, warmClockMesh, CLOCK_DOT_BATCH } from '../src/clocks-mesh-gl.js';
+import { shaderCompile } from '../src/shader-compile.js';
 import { createSphereDrawer, drawSphereDiscRim } from '../src/sphere-draw.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
 import { makeModel } from '../src/model.js';
@@ -14,20 +15,23 @@ import { sceneSphere } from '../src/sphere.js';
 import { pick } from '../tools/lib/devices.mjs';
 import { softEnd } from '../src/exposure.js';
 import { pageSrc } from './support/page-src.js';
+import { made } from './support/made.js';
+import { uniformNamesOf } from './_gl-mock.js';
 
 /** The painter of a hyperbolic surface at every pixel (clocks-fold-gl.js) is not built by these cards: what they are asked for is the older one's work. */
 const folds = (p) => !!p?.of?.some((src) => src.includes('uSeeds'));
 function graphics() {
   const canvas = Object.assign(new EventTarget(), { setAttribute() {}, remove() {}, getContext: () => gl });
   const calls = { links: 0, sizes: [], draws: 0, uploads: 0 };
-  const uniforms = {};
+  const uniforms = {}, namesOf = (p) => (p.of || []).flatMap(uniformNamesOf);
   let dst;
   const gl = {
-    canvas, calls, uniforms, FRAMEBUFFER_COMPLETE: 1, FRAMEBUFFER: 2, DRAW_FRAMEBUFFER: 3,
+    canvas, calls, uniforms, FRAMEBUFFER_COMPLETE: 1, FRAMEBUFFER: 2, DRAW_FRAMEBUFFER: 3, ACTIVE_UNIFORMS: 4,
     createProgram: () => ({}), createShader: () => ({}), createBuffer: () => ({}),
     createTexture: () => ({}), createVertexArray: () => ({}), createRenderbuffer: () => ({}), createFramebuffer: () => ({}),
     shaderSource(sh, src) { sh.src = src; }, compileShader() {}, attachShader(p, sh) { (p.of ||= []).push(sh.src); }, bindAttribLocation() {}, deleteShader() {}, deleteProgram() {},
-    linkProgram(p) { if (!folds(p)) calls.links++; }, getProgramParameter: (p) => !folds(p), getUniformLocation: (_p, name) => name,
+    linkProgram(p) { if (!folds(p)) calls.links++; }, getProgramParameter: (p, what) => (what === 4 ? namesOf(p).length : !folds(p)), getUniformLocation: (_p, name) => name,
+    getActiveUniform: (p, i) => ({ name: namesOf(p)[i] }), getAttribLocation: () => 0, deleteTexture() {}, deleteFramebuffer() {},
     bindBuffer() {}, bufferData() {}, bindVertexArray() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
     vertexAttribDivisor() {}, bindRenderbuffer() {}, bindFramebuffer(_, target) { dst = target; }, framebufferRenderbuffer() {},
     checkFramebufferStatus: () => 1, framebufferTexture2D() {}, bindTexture() {}, texParameteri() {},
@@ -44,13 +48,14 @@ function graphics() {
   return gl;
 }
 
-function setup(t, sig, chart, profile = 'ipad-safari', assignment = null) {
+/** The view with a surface up. Its painters are made (src/programs-ahead.js) and nothing is counted yet; `bare`: they are not, and the page's own timers run. */
+async function setup(t, sig, chart, profile = 'ipad-safari', assignment = null, bare = false) {
   const { viewport, dpr } = pick(profile)[0];
   // The phone's pattern pane is square. Even its full available width is under 1 MP.
   const W = viewport.width, H = profile === 'pixel-9' ? W : viewport.height;
   const width = W * Math.min(dpr, 2), height = H * Math.min(dpr, 2);
   const m = makeModel(sig), base = baseFluidDomain(m), gl = graphics(), sphere = graphics();
-  const lenses = [], pending = new Set(), ready = t.mock.fn(() => true);
+  const lenses = [], pending = new Set(), ready = t.mock.fn(() => true), empty = { links: 0, sizes: [], draws: 0, uploads: 0 };
   const prepareMeshTarget = t.mock.fn((w, h, warm) => warm?.(gl, {}, w, h));
   const ctxOps = [];
   const ctx = {
@@ -85,17 +90,15 @@ function setup(t, sig, chart, profile = 'ipad-safari', assignment = null) {
     t.after(() => { if (before === undefined) delete globalThis[key]; else globalThis[key] = before; });
     globalThis[key] = value;
   }
-  t.mock.method(globalThis, 'setTimeout', fn => { pending.add(fn); return fn; });
-  t.mock.method(globalThis, 'clearTimeout', fn => pending.delete(fn));
   const run = () => { for (const cb of [...pending]) { pending.delete(cb); cb(); } };
-  const chain = { getGL: () => gl, isReady: ready, prepareMeshTarget };
+  const chain = { getGL: () => gl, peekGL: () => gl, isReady: ready, prepareMeshTarget };
   const G = chartGeom(chart, W, H);
   const rawSg = sphereChartGeom(chart, W, H);
   const sg = rawSg.chartId === 0 && (chart === 'projdisc' || chart === 'lambert')
     ? { ...rawSg, chart, chartId: chart === 'projdisc' ? 3 : 4, originScale: rawSg.Rpx * 0.5, rVis: 1, zCut: chart === 'projdisc' ? 0 : -0.995 }
     : rawSg;
   const disc = {
-    canvas: { width, height }, chart, euclidChart: chart, sphereChart: chart, getChainGL: () => chain,
+    kind: m.kind, canvas: { width, height }, chart, euclidChart: chart, sphereChart: chart, getChainGL: () => chain,
     rect: () => ({ width: W, height: H }), moving: () => false, holding: () => false,
     hypGeom: () => G, sphereGeom: () => sg,
     toScreen: p => m.kind === 'H' ? project(G, p) : [W/2 + 100*p[0], H/2 - 100*p[1]],
@@ -111,12 +114,19 @@ function setup(t, sig, chart, profile = 'ipad-safari', assignment = null) {
     foldedToPiece: () => picToDomMatrix(m, base).M,
   });
   view.setOn(true);
+  if (!bare) {
+    view.prepareAhead(false);
+    await shaderCompile.whenIdle();
+    for (const card of [gl, sphere]) Object.assign(card.calls, { ...empty, sizes: [] });
+    t.mock.method(globalThis, 'setTimeout', fn => { pending.add(fn); return fn; });
+    t.mock.method(globalThis, 'clearTimeout', fn => pending.delete(fn));
+  }
   const sync = opts => view.sync({ kind: m.kind, chart, sphereChart: chart, marks: false, rest: true, ...opts });
   return { gl, sphere, ctx, lenses, disc, sg, ready, prepareMeshTarget, view, sync, run, width, height };
 }
 
-test('∗2223 warms the combined dot batch across time and colour classes', t => {
-  const { gl, sync, run, view } = setup(t, '*2223', 'disc', 'laptop', 'g1_p4.1032.0213.2310_t2.1.1.1');
+test('∗2223 warms the combined dot batch across time and colour classes', async t => {
+  const { gl, sync, run, view } = await setup(t, '*2223', 'disc', 'laptop', 'g1_p4.1032.0213.2310_t2.1.1.1');
   sync({ marks: true, orders: [2, 2, 2, 3] });
   const sharp = view.state();
   assert.ok(sharp.index > 1 && sharp.dots >= CLOCK_DOT_BATCH, JSON.stringify([sharp.index, sharp.dots]));
@@ -126,8 +136,8 @@ test('∗2223 warms the combined dot batch across time and colour classes', t =>
 });
 
 for (const chart of [...CHARTS, 'plane']) {
-  test(`Clocks ${chart} prepares the first drag offscreen without changing the sharp frame`, t => {
-    const { gl, lenses, prepareMeshTarget, view, sync, run, width, height } = setup(t, chart === 'plane' ? '*442' : '222x', chart);
+  test(`Clocks ${chart} prepares the first drag offscreen without changing the sharp frame`, async t => {
+    const { gl, lenses, prepareMeshTarget, view, sync, run, width, height } = await setup(t, chart === 'plane' ? '*442' : '222x', chart);
     sync();
     const sharp = view.state();
     assert.equal(prepareMeshTarget.mock.callCount(), 0);
@@ -136,17 +146,17 @@ for (const chart of [...CHARTS, 'plane']) {
     assert.equal(gl.calls.links, 0);
     run();
     const batches = sharp.dots >= CLOCK_DOT_BATCH ? 2 : 1;
-    assert.deepEqual(gl.calls, { links: 1, sizes: [[4, width, height]], draws: batches, uploads: 0 });
+    assert.deepEqual(gl.calls, { links: 0, sizes: [[4, width, height]], draws: batches, uploads: 0 });
     assert.deepEqual(view.state(), sharp);
     assert.ok(view.paintMesh(gl, {}, width, height));
-    assert.deepEqual(gl.calls, { links: 1, sizes: [[4, width, height]], draws: 2 * batches, uploads: 0 });
+    assert.deepEqual(gl.calls, { links: 0, sizes: [[4, width, height]], draws: 2 * batches, uploads: 0 });
     assert.equal(lenses.length, 0, 'the plane and disc share the pane context');
   });
 }
 
 for (const chart of CHARTS) {
-  test(`Clocks ${chart} also prepares the shutter beneath labels`, t => {
-    const { gl, sync, run, view } = setup(t, '222x', chart);
+  test(`Clocks ${chart} also prepares the shutter beneath labels`, async t => {
+    const { gl, sync, run, view } = await setup(t, '222x', chart);
     sync({ names: ['A'], marks: true, orders: [2, 12] }); run(); run();
     assert.equal(gl.calls.draws, 0);
     sync({ names: ['A'], marks: true, orders: [2, 2, 2, 3] }); run(); run();
@@ -159,8 +169,8 @@ for (const chart of CHARTS) {
 // His note of Fri 11 Dec 2026, 11:24, from the iPad: "I rotated and there was some jitteriness in the beginning". The
 // first laying of the moving picture took 10 to 15 ms more than the next ones: it is made in an idle turn, unseen.
 for (const [sig, chart] of [...CHARTS.map((c) => ['222x', c]), ['*442', 'plane'], ['532', 'globe'], ['532', 'stereo'], ['332', 'peirce']]) {
-  test(`Clocks ${sig} ${chart} rehearses its moving picture once, in a third idle turn, and nothing of what stands changes`, t => {
-    const { gl, sphere, disc, view, sync, run } = setup(t, sig, chart), on = ['globe', 'stereo', 'peirce'].includes(chart) ? sphere : gl;
+  test(`Clocks ${sig} ${chart} rehearses its moving picture once, in a third idle turn, and nothing of what stands changes`, async t => {
+    const { gl, sphere, disc, view, sync, run } = await setup(t, sig, chart), on = ['globe', 'stereo', 'peirce'].includes(chart) ? sphere : gl;
     sync();
     const still = view.state();
     run(); run();
@@ -179,8 +189,8 @@ for (const [sig, chart] of [...CHARTS.map((c) => ['222x', c]), ['*442', 'plane']
   });
 }
 
-test('Clocks cancels idle work for an overlay, new gesture, resize or print change', t => {
-  const { gl, disc, prepareMeshTarget, sync, view, run } = setup(t, '*442', 'plane');
+test('Clocks cancels idle work for an overlay, new gesture, resize or print change', async t => {
+  const { gl, disc, prepareMeshTarget, sync, view, run } = await setup(t, '*442', 'plane');
   for (const opts of [{ marks: true }, { preview: {} }, { names: ['x'] }, { over: true }, { rest: false },
     { sel: { cuts: new Set([1]) } }, { scene: { funnels: [{}] } }, { motion: {} }, { chart: 'proj' }]) {
     sync(opts); run();
@@ -194,19 +204,35 @@ test('Clocks cancels idle work for an overlay, new gesture, resize or print chan
   assert.equal(gl.calls.links, 0);
 });
 
-test('the sphere shutter stays hidden while warming and reuses its context and targets at the first turn', t => {
-  const { gl, sphere, lenses, view, sync, run, width, height } = setup(t, '532', 'globe');
+test('the sphere shutter stays hidden while warming and reuses its context and targets at the first turn', async t => {
+  const { gl, sphere, lenses, view, sync, run, width, height } = await setup(t, '532', 'globe');
   sync(); run(); run();
   assert.equal(gl.calls.links, 0);
   assert.deepEqual(lenses, [sphere.canvas]);
   assert.equal(sphere.canvas.hidden, true);
   assert.equal(view.state().baked, false);
-  assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 1, uploads: 1 });
+  assert.deepEqual(sphere.calls, { links: 0, sizes: [[4, width, height]], draws: 1, uploads: 1 });
   sync({ rest: false, motion: { kind: 'S', open: 1/60, omega: { wx: 1, wy: 0, wz: 0, radPerSec: 1 } } });
   assert.equal(view.state().shutter, 'own');
   assert.equal(sphere.canvas.hidden, false);
-  assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 3, uploads: 1 });
+  assert.deepEqual(sphere.calls, { links: 0, sizes: [[4, width, height]], draws: 3, uploads: 1 });
   assert.equal(lenses.length, 1);
+});
+
+test('the sphere shutter\'s context taken away and given back: the turning sphere is sharp meanwhile, and exposed again after', async t => {
+  const { sphere, view, sync, run } = await setup(t, '532', 'globe');
+  const turned = () => { sync({ rest: false, motion: { kind: 'S', open: 1/60, omega: { wx: 1, wy: 0, wz: 0, radPerSec: 1 } } }); return [view.state().shutter, sphere.canvas.hidden]; };
+  const later = async () => { for (let i = 0; i < 40; i++) { run(); await new Promise(setImmediate); } };
+  sync(); run(); run();
+  assert.deepEqual(turned(), ['own', false]);
+  sphere.isContextLost = () => true; sphere.canvas.dispatchEvent(new Event('webglcontextlost'));
+  turned(); await later();
+  assert.deepEqual(turned(), ['', true]);
+  sphere.isContextLost = () => false; sphere.canvas.dispatchEvent(new Event('webglcontextrestored'));
+  const targets = t.mock.method(sphere, 'createFramebuffer');
+  turned(); await later();
+  assert.deepEqual(turned(), ['own', false]);
+  assert.ok(targets.mock.callCount() > 0, 'into targets of the new context');
 });
 
 test('each long globe shutter spans the whole frame in evenly spaced midpoint samples', () => {
@@ -224,8 +250,8 @@ test('each long globe shutter spans the whole frame in evenly spaced midpoint sa
   }
 });
 
-test('short and long generator turns expose the same overlay and reuse the intermediate target', t => {
-  const { sphere, view, sync, run, width, height, sg } = setup(t, '*532', 'globe', 'ipad-chrome');
+test('short and long generator turns expose the same overlay and reuse the intermediate target', async t => {
+  const { sphere, view, sync, run, width, height, sg } = await setup(t, '*532', 'globe', 'ipad-chrome');
   sync(); run(); run();
   const ctx = { save() {}, resetTransform() {}, clearRect: t.mock.fn(), restore() {} };
   const sphereOverlay = { width, height, getContext: () => ctx };
@@ -254,14 +280,22 @@ test('short and long generator turns expose the same overlay and reuse the inter
 });
 
 for (const [sig, chart, size] of [['532', 'globe', 'pixel-9'], ['2*', 'globe', 'pixel-9'], ['532', 'stereo', 'pixel-9'], ['332', 'peirce', 'pixel-9']]) {
-  test(`${sig} ${chart} on ${size} uses no extra canvas without GL and skips the mesh on the fallback path`, t => {
-    const { sphere, lenses, ready, sync, run } = setup(t, sig, chart, size);
+  test(`${sig} ${chart} on ${size} uses no extra canvas without GL and skips the mesh on the fallback path`, async t => {
+    const { sphere, lenses, ready, sync, view } = await setup(t, sig, chart, size, null, true);
+    const rests = () => new Promise((done) => { setTimeout(done, 150); });
     ready.mock.mockImplementation(() => false);
-    sync(); run(); run();
+    sync(); await rests();
     assert.equal(lenses.length, 0);
     ready.mock.mockImplementation(() => true);
-    sync(); run(); run();
-    assert.deepEqual(sphere.calls, { links: 1, sizes: [], draws: 0, uploads: chart === 'globe' ? 1 : 0 });
+    sync(); await rests();
+    assert.equal(lenses.length, 1);
+    assert.equal(sphere.calls.links, 1);
+    assert.deepEqual(sphere.calls.sizes, []);
+    // (the pane is told that the shutter is there, draws once more, and what the first turn needs is made in the rest after it)
+    const were = { ...sphere.calls };
+    sync(); await rests();
+    assert.deepEqual([sphere.calls.links, sphere.calls.sizes, sphere.calls.uploads - were.uploads], [1, [], chart === 'globe' ? 1 : 0]);
+    view.setOn(false);
   });
 }
 
@@ -270,22 +304,26 @@ for (const [sig, chart, motion, expectSplit] of [
   ['532', 'stereo', { kind: 'S', open: 1/60, omega: { wx: 1, wy: 0, wz: 0, radPerSec: 1 } }, true],
   ['332', 'peirce', { kind: 'S', open: 1/60, peirceVel: [1, 0] }, false],
 ]) {
-  test(`${sig} ${chart} at >= 1 MP warms and uses the sphere mesh`, t => {
-    const { gl, sphere, lenses, view, sync, run, width, height } = setup(t, sig, chart);
+  test(`${sig} ${chart} at >= 1 MP warms and uses the sphere mesh`, async t => {
+    const { gl, sphere, lenses, view, sync, run, width, height } = await setup(t, sig, chart);
     sync(); run(); run();
     assert.equal(gl.calls.links, 0);
     assert.deepEqual(lenses, [sphere.canvas]);
     assert.equal(sphere.canvas.hidden, true);
-    assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 1, uploads: 1 });
+    assert.deepEqual(sphere.calls, { links: 0, sizes: [[4, width, height]], draws: 1, uploads: 1 });
     sync({ rest: false, motion });
     assert.equal(view.state().shutter, 'own');
     assert.equal(sphere.canvas.hidden, false);
-    assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: expectSplit ? 4 : 3, uploads: expectSplit ? 2 : 1 });
+    assert.deepEqual(sphere.calls, { links: 0, sizes: [[4, width, height]], draws: expectSplit ? 4 : 3, uploads: expectSplit ? 2 : 1 });
   });
 }
 
-test('mesh preparation resizes once and forgets stale resources after context loss', () => {
+test('mesh preparation resizes once and forgets stale resources after context loss', async () => {
   const gl = graphics(), [a, b] = pick('ipad-safari,ipad-frame').map(d => d.viewport);
+  assert.equal(warmClockMesh(gl, {}, a.width, a.height), false, 'never in the turn that asks for it first');
+  assert.equal(gl.calls.links, 0);
+  assert.ok(await made(() => clockMesh(gl)));
+  gl.calls.sizes.length = 0;
   assert.equal(warmClockMesh(gl, null, a.width, a.height), false, 'never warm into the default framebuffer');
   for (const size of [a, b]) {
     assert.equal(warmClockMesh(gl, {}, size.width, size.height), true);
@@ -297,6 +335,8 @@ test('mesh preparation resizes once and forgets stale resources after context lo
   gl.isContextLost = () => true;
   assert.equal(warmClockMesh(gl, {}, b.width, b.height), false);
   gl.isContextLost = () => false;
+  assert.ok(await made(() => clockMesh(gl)));
+  gl.calls.sizes.length = 2;
   assert.ok(warmClockMesh(gl, {}, b.width, b.height));
   assert.equal(gl.calls.links, 2);
   assert.equal(gl.calls.sizes.length, 3);
@@ -306,8 +346,8 @@ for (const [sig, chart, wantMode, wantMoreTaps] of [
   ['*532', 'projdisc', 3, true],
   ['532', 'lambert', 4, false],
 ]) {
-  test(`${sig} ${chart} Clocks clips 2D disc, draws rim/antipodal arrows, and runs sphereShutter with uMode=${wantMode}`, t => {
-    const { sphere, ctx, view, sync, run, sg } = setup(t, sig, chart);
+  test(`${sig} ${chart} Clocks clips 2D disc, draws rim/antipodal arrows, and runs sphereShutter with uMode=${wantMode}`, async t => {
+    const { sphere, ctx, view, sync, run, sg } = await setup(t, sig, chart);
     sync();
     assert.ok(ctx.ops.some((op) => op[0] === 'clip'), `${chart} 2D draw clips to disc`);
     const arcs = ctx.ops.filter((op) => op[0] === 'arc' && Math.abs(op[3] - sg.Rpx) < 1e-6);
@@ -338,8 +378,8 @@ for (const [sig, chart, wantMode, wantMoreTaps] of [
 // animation". The Clocks' frames on the globe read as an even step's (11.6 jnd against the ideal's 11.1; a tent of
 // two steps 2.1: tools/perf/motion-naturalness.mjs, view clocks16).
 for (const [sig, chart, mode] of [['532', 'globe', 0], ['*532', 'globe', 0], ['532', 'stereo', 1], ['*532', 'projdisc', 3], ['532', 'lambert', 4], ['332', 'peirce', 2]]) {
-  test(`${sig} ${chart}: the Clocks' own shutter gives a fast frame its soft end, as the rule says and never after rest`, t => {
-    const { sphere, view, sync, run, sg, disc } = setup(t, sig, chart);
+  test(`${sig} ${chart}: the Clocks' own shutter gives a fast frame its soft end, as the rule says and never after rest`, async t => {
+    const { sphere, view, sync, run, sg, disc } = await setup(t, sig, chart);
     let clock = 5000;
     t.mock.method(globalThis.performance, 'now', () => clock);
     sync(); run(); run();
@@ -585,6 +625,7 @@ test('moving Clocks send each small dot only once with its radius and fading col
   const writes = [], draws = [];
   gl.bufferData = (_, bytes) => writes.push(bytes.slice());
   gl.drawArraysInstanced = (_, first, n, count) => draws.push([first, n, count]);
+  await made(() => clockMesh(gl));                      // (the disk is sent as the painter's first draw is rehearsed)
   const { width, height } = pick('pixel-10')[0].viewport;
   const pr = { W: width, H: height, dark: false };
   // Pixel 10 episode 11063 has about 500 dots, and compact triangles
@@ -620,8 +661,8 @@ test('moving Clocks send each small dot only once with its radius and fading col
 });
 
 for (const chart of ['globe', 'stereo', 'projdisc', 'lambert', 'peirce']) {
-  test(`*432 ${chart} stays on WebGL2 via shutter.present during sharp spherical motion without toggling 2D canvas (n-1213-144541)`, t => {
-    const { sphere, lenses, view, sync, run, width, height } = setup(t, '*432', chart, 'ipad-chrome', 'g1_c2.1.0_t2.1.0');
+  test(`*432 ${chart} stays on WebGL2 via shutter.present during sharp spherical motion without toggling 2D canvas (n-1213-144541)`, async t => {
+    const { sphere, lenses, view, sync, run, width, height } = await setup(t, '*432', chart, 'ipad-chrome', 'g1_c2.1.0_t2.1.0');
     assert.ok(width * height >= 1_000_000);
     sync({ rest: true });
     run(); run();

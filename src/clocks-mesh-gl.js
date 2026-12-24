@@ -2,16 +2,12 @@
 // source. Uploading a whole 2D canvas forces WebKit to finish all its paths
 // synchronously. Here only positions and colours cross that boundary.
 import { SCROLLS, clockBody, clockEdge, clockRimColor, emptyRgbOf, CLOCK_FAINT, clockStrength, clockMixRgb } from './clocks.js';
-import { linkProgram } from './gl-utils.js';
+import { onSmallPicture, painterAhead } from './programs-ahead.js';
 
-const contexts = new WeakMap();
 // A separate draw repays its submission cost in a dense rim. At 256 dots
 // it saves 53 KiB of vertex data per frame. Keep small batches in the strip.
 export const CLOCK_DOT_BATCH = 256;
-function makeRenderer(gl) {
-  let program;
-  try {
-    program = linkProgram(gl, `#version 300 es
+const MESH_VS = `#version 300 es
     layout(location=0) in vec2 p;
     layout(location=1) in vec4 ink;
     layout(location=2) in vec3 rowX;
@@ -23,13 +19,12 @@ function makeRenderer(gl) {
       vec2 pixel = vec2(dot(rowX, v), dot(rowY, v));
       gl_Position = vec4(pixel * scale - sign(scale), 0., 1.);
       colour = ink;
-    }`, `#version 300 es
+    }`, MESH_FS = `#version 300 es
     precision highp float;
     in vec4 colour;
     out vec4 result;
-    void main() { result = colour; }`);
-  } catch { return null; }
-  const scale = gl.getUniformLocation(program, 'scale');
+    void main() { result = colour; }`;
+function makeRenderer(gl, { prog: program, u: { scale } }) {
   const vao = gl.createVertexArray(), vbo = gl.createBuffer();
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
@@ -104,24 +99,24 @@ function makeRenderer(gl) {
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * disk.length, count);
   }
   const rb = gl.createRenderbuffer(), ms = gl.createFramebuffer();
-  let w = 0, h = 0, ready = false, drawn = false;
+  let w = 0, h = 0, drawn = false;
   const mesh = createClockMesh();
-  function prepare(width, height) {
+  const samplesOf = (width, height) => (width * height > 5_000_000 ? 2 : 4);
+  // (its status is not asked for: every WebGL2 can draw into this kind at four samples, and the browser keeps the answer
+  // until all it was told before is done. Asked in the first turn of the hand it held that picture up to 38 ms)
+  function prepare(width, height, samples = samplesOf(width, height)) {
     if (width !== w || height !== h) {
       w = width; h = height; drawn = false;
-      const msaa = w * h > 5_000_000 ? 2 : 4;
       gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
-      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, msaa, gl.RGBA8, w, h);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, w, h);
       gl.bindFramebuffer(gl.FRAMEBUFFER, ms);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
-      ready = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
       gl.bindRenderbuffer(gl.RENDERBUFFER, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
-    return ready;
   }
   function render(dst, width, height, flip, pr, layout, classes, bg, warmDots = false) {
-    if (!prepare(width, height)) return false;
+    prepare(width, height);
     gl.bindFramebuffer(gl.FRAMEBUFFER, ms);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.SCISSOR_TEST);
@@ -164,32 +159,35 @@ function makeRenderer(gl) {
   // A link alone can leave the first draw and multisample resolve cold.
   // Exercise both once on an unused offscreen texture, never on the pane.
   function warm(dst, width, height, warmDots) {
-    if (!dst || !prepare(width, height) || (drawn && (!warmDots || dotVao))) return false;
+    prepare(width, height);
+    if (drawn && (!warmDots || dotVao)) return false;
     const layout = { items: [[]], flats: [[]], slid: [[]], dotList: [[1, 1, 1, 1]] };
     const classes = [{ ink: [0, 0, 0], part: 1, span: [] }];
     // A different vertex format can trigger a separate pipeline compile.
     // Exercise both formats here, on the same unused offscreen target.
     return render(dst, width, height, false, { W: width, H: height }, layout, classes, [0, 0, 0], warmDots);
   }
-  return { warm, render };
+  /** The same into a small picture, with the samples of one as large as the context's own canvas, which are a part of what the driver builds. */
+  function rehearse(dst, side, dots) {
+    prepare(side, side, samplesOf(gl.canvas.width, gl.canvas.height));
+    warm(dst, side, side, dots);
+  }
+  return { warm, render, rehearse };
 }
 
-function renderer(gl) {
-  if (!gl?.createVertexArray) return null;
-  if (!contexts.has(gl)) {
-    contexts.set(gl, makeRenderer(gl));
-    gl.canvas.addEventListener('webglcontextlost', () => contexts.delete(gl), { once: true });
-  }
-  return contexts.get(gl);
-}
+/** The renderer of a context: null while it is made, which the first to ask begins (programs-ahead.js), false where the context cannot have it. */
+export const clockMesh = painterAhead({
+  specs: [[MESH_VS, MESH_FS, { label: 'clocks-mesh-gl' }]], make: (gl, [P]) => makeRenderer(gl, P),
+  rehearse: [false, true].map((dots) => (renderer, gl) => onSmallPicture(gl, (dst) => renderer.rehearse(dst, 2, dots))),
+});
 
 export function warmClockMesh(gl, dst, width, height, warmDots = false) {
-  if (!dst || !(width >= 2 && height >= 2) || gl?.isContextLost?.()) return false;
-  return !!renderer(gl)?.warm(dst, width, height, warmDots);
+  if (!dst || !(width >= 2 && height >= 2)) return false;
+  return !!(clockMesh(gl) || null)?.warm(dst, width, height, warmDots);
 }
 
 export function drawClockMesh(gl, dst, width, height, flip, pr, layout, classes, bg) {
-  return !!bg && !!renderer(gl)?.render(dst, width, height, flip, pr, layout, classes, bg);
+  return !!bg && !!(clockMesh(gl) || null)?.render(dst, width, height, flip, pr, layout, classes, bg);
 }
 
 const pack = (r, g, b, a) => r | (g << 8) | (b << 16) | (Math.round(a * 255) << 24);

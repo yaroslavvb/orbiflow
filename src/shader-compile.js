@@ -50,6 +50,7 @@ export function createShaderCompileManager({
   const idleWaiters = [];
 
   // Session counters stay monotonic while overlapping jobs run so the progress bar never jumps backward.
+  // (a quiet job is in none of them: what is made ahead of any picture is nobody's to wait for, and the bar says nothing of it)
   let sessionActive = false;
   let sessionTotal = 0;
   let sessionDone = 0;
@@ -60,6 +61,7 @@ export function createShaderCompileManager({
   function pickLabel() {
     let best = null;
     for (const j of activeJobs.values()) {
+      if (j.quiet) continue;
       if (!best || j.priority > best.priority || (j.priority === best.priority && j.id < best.id)) {
         best = j;
       }
@@ -69,7 +71,7 @@ export function createShaderCompileManager({
   }
 
   function getState() {
-    const active = activeJobs.size > 0;
+    const active = activeJobs.size > 0, quiet = active && !sessionActive;
     const total = sessionTotal;
     const done = Math.min(total, sessionDone);
     const failed = sessionFailed;
@@ -85,9 +87,10 @@ export function createShaderCompileManager({
         done: j.done,
         failed: j.failed,
         priority: j.priority,
+        quiet: j.quiet,
       });
     }
-    return { active, total, done, failed, percent, label, startedAt: sessionStartedAt, elapsedMs, jobs };
+    return { active, quiet, total, done, failed, percent, label, startedAt: sessionStartedAt, elapsedMs, jobs };
   }
 
   function notify() {
@@ -111,9 +114,8 @@ export function createShaderCompileManager({
   }
 
   function endJobIfEmpty() {
-    if (activeJobs.size === 0) {
-      sessionActive = false;
-    }
+    for (const j of activeJobs.values()) if (!j.quiet) return;
+    sessionActive = false;
   }
 
   function subscribe(fn, { immediate = false } = {}) {
@@ -129,15 +131,16 @@ export function createShaderCompileManager({
   }
 
   /**
-   * Track a custom multi-step GPU compilation or warmup task in the shared progress state.
+   * Track a custom multi-step GPU compilation or warmup task in the shared progress state. `quiet`: whenIdle() waits for
+   * it as for any other, and the progress bar is not told (shader-progress-ui.js, firstBusy).
    */
-  function beginTask(label = 'Compiling shaders', total = 1, { priority = 1 } = {}) {
+  function beginTask(label = 'Compiling shaders', total = 1, { priority = 1, quiet = false } = {}) {
     const count = Math.max(1, Math.round(Number(total) || 1));
     const id = nextJobId++;
-    startSessionIfNeeded(label);
-    const job = { id, label: String(label || 'Compiling shaders'), total: count, done: 0, failed: 0, priority };
+    if (!quiet) startSessionIfNeeded(label);
+    const job = { id, label: String(label || 'Compiling shaders'), total: count, done: 0, failed: 0, priority, quiet: !!quiet };
     activeJobs.set(id, job);
-    sessionTotal += count;
+    if (!quiet) sessionTotal += count;
     let closed = false;
     notify();
 
@@ -146,13 +149,13 @@ export function createShaderCompileManager({
       closed = true;
       const rem = Math.max(0, job.total - job.done);
       if (cancelled) {
-        sessionTotal = Math.max(sessionDone, sessionTotal - rem);
+        if (!quiet) sessionTotal = Math.max(sessionDone, sessionTotal - rem);
       } else {
         job.done = job.total;
-        sessionDone += rem;
+        if (!quiet) sessionDone += rem;
         if (markFailed) {
           job.failed += Math.max(1, rem);
-          sessionFailed += Math.max(1, rem);
+          if (!quiet) sessionFailed += Math.max(1, rem);
         }
       }
       activeJobs.delete(id);
@@ -165,10 +168,10 @@ export function createShaderCompileManager({
       const step = Math.max(0, Math.min(job.total - job.done, Math.round(Number(n) || 0)));
       if (!step) return;
       job.done += step;
-      sessionDone += step;
+      if (!quiet) sessionDone += step;
       if (failed) {
         job.failed += step;
-        sessionFailed += step;
+        if (!quiet) sessionFailed += step;
       }
       notify();
     };
@@ -196,6 +199,7 @@ export function createShaderCompileManager({
   function compileBatchAsync(gl, specs, {
     label = 'Compiling shaders',
     priority = 1,
+    quiet = false,
     stageSliceMs = 4,
     finalizeSliceMs = 6,
     pollIntervalMs = 16,
@@ -218,7 +222,7 @@ export function createShaderCompileManager({
 
     const parallelExt = getParallelExt(gl);
     const hasParallel = Boolean(parallelExt);
-    const task = beginTask(label, list.length, { priority });
+    const task = beginTask(label, list.length, { priority, quiet });
     const results = new Array(list.length).fill(null);
     const errors = new Array(list.length).fill(null);
     const staged = [];
