@@ -1,8 +1,8 @@
 import { MENU_IDS } from '../helpers/print-menu.mjs';
 import {
-  section, ok, waitFrames, settled, open, state, pickPrint, pick, discAt, snap, diff, rest,
+  section, ok, waitFrames, settled, open, state, pickPrint, pick, discAt, snap, diff, rest, mainTab,
 } from '../harness.mjs';
-import { pointOn, stands, turnedApart, pieceOf } from '../helpers/cut-shape.mjs';
+import { pointOn, onScreen, stands, turnedApart, pieceOf } from '../helpers/cut-shape.mjs';
 
 section('six cone points: taps on the surface, a cut of a cut', async () => {
   const { ctx, page } = await open({ viewport: { width: 1440, height: 900 } });
@@ -110,5 +110,28 @@ section('six cone points: taps on the surface, a cut of a cut', async () => {
   const menu = await page.locator('#print-menu .print-opt').evaluateAll((rows) => rows.map((b) => b.dataset.print));
   ok(!(await page.$('#belts')) && !(await page.$('#chain')) && menu.join() === [...MENU_IDS, 'drops'].join(),
     'the cuts and chainmail boxes are gone. The active Commas appear after the default prints.', `(${menu.join(', ')})`);
+  // (on the bare figure a cone point was tapped within 18 px of its spike, 24 for a finger. On the page's own shape its tip is as thin, on a pillow, on a ball and on a plate: a tap that is on it to the
+  //  eye, or a little beside it, means it)
+  {
+    const wrong = [];
+    let taps = 0;
+    await mainTab(page, 'surface');
+    for (const sig of ['222222', '333*', 'o33', '*3333']) {
+      await page.evaluate((h) => { location.hash = h; }, `k=${sig}&print=chain&dec=1&tab=surface`);
+      await page.waitForFunction((sig) => window.orbiflow.state().sig.replace(/∗/g, '*') === sig, sig); await rest(page);
+      const { names } = await stands(page);
+      for (const k of Object.keys(names).filter((k) => /^[fk]\d/.test(k))) {
+        const p = await onScreen(page, names[k].x);
+        for (const [dx, dy] of [[0, 0], [8, 0], [0, 8], [-8, 0], [0, -8]]) {
+          await page.evaluate(() => window.orbiflow.choose(null));
+          await page.mouse.click(p[0] + dx, p[1] + dy);
+          taps++;
+          const sel = (await state(page)).sel.join();
+          if (sel !== k) wrong.push(`${sig}, ${dx || dy ? `8 px beside the tip of ${k}` : `on the tip of ${k}`}: ${sel || 'nothing'}`);
+        }
+      }
+    }
+    ok(!wrong.length && taps === 5 * (6 + 3 + 2 + 4), 'with the Surface in front a tap on the tip of a cone point or of a corner, or 8 px beside it, chooses it', wrong.length ? `${wrong.length} of ${taps} taps choose something else: ${wrong.slice(0, 5).join('; ')}` : `(${taps} taps)`);
+  }
   await ctx.close();
-}, 19);
+}, 24);
