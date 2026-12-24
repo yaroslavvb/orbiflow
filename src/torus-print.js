@@ -2,6 +2,7 @@
 // needed to get back to the same colour and time. Keep the visible camera
 // and its URL independent of the plane used to supply the texture.
 import { printedNow } from './body-figure.js';
+import { printedUnfold } from './printed-unfold.js';
 import { isDiscShape, printedShape } from './printed-shapes.js';
 import { PAINTED, isPainted, sheetKeyOf } from './skin-sheet.js';
 import { sameView } from './three-planes.js';
@@ -470,10 +471,14 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     follow() { if (lined && page.print.torusMode === 'tiled') edgesOver(); },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.view[8])) : 0; },
-    /** What the page's own figure wears, for Unfold's sheet to wear it too: null where another drawing is in front, or none is painted. `key` changes with anything of it. */
+    /**
+     * What the page's own figure wears, for Unfold's sheet of paper to wear it too: null where another drawing is in front, or none is painted, or where its sheet is not Unfold's own (skin-cross.js). `key` changes with anything of it.
+     * The figure that the scissors cut lies on no flat tile (body-figure.js): then the paper takes the print from the figure as he found it, for they wear the same.
+     */
     worn() {
       if (!isPainted(shape?.id) || !page.print.torusMode || page.print.torusMode === 'plane' || !(rule || tile)) return null;
-      const s = inPicture(shape);
+      const s = inPicture(shape.mesh.at(1).tile || cell?.own ? shape : printedUnfold(page.view.m, cell));
+      if (!s?.mesh.at(1).tile) return null;
       return { shape: s, rule, cell, picture: rule ? null : tile, key: `${s.id}|${sheetKeyOf(page.view.m)}|${page.view.m.st._cutsVer || 0}|${rule ? rule.key : 'picture ' + drawnAt}` };
     },
     /** The print is worn as a rule: the Pattern need not be drawn for it (but to warm its painter). */
