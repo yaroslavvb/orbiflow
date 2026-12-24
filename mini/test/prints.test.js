@@ -6,11 +6,13 @@ import { catalog } from '../catalog.js';
 import { charts } from '../charts.js';
 import { PERIOD } from '../clock.js';
 import { homeOf } from '../fold.js';
-import { apply, compose, dot, mul, near } from '../math.js';
+import { apply, compose, dot, mix, mul, near } from '../math.js';
 import { describeIso } from '../motions.js';
-import { COLORS } from '../palette.js';
+import { COLORS, INKS } from '../palette.js';
 import { prints } from '../prints.js';
 import pebbles from '../prints/pebbles.js';
+import quotient from '../prints/quotient.js';
+import marks, { dark, light } from '../render/marks.js';
 import { surface } from '../surface.js';
 import { pictureOf } from '../viewer/picture.js';
 import { update } from '../viewer/state.js';
@@ -24,20 +26,22 @@ test('each registered view and pattern supplies one exposure to its visible laye
       const state = update(start, { print: id });
       assert.equal(state.chart.id, chart.id);
       assert.equal(state.print.id, id);
-      const still = { views: [{}], step: 0, exposure: { instants: 1, pixels: 0 } };
+      const scale = 200;
+      const still = { views: [{}], step: 0, scale, exposure: { instants: 1, pixels: 0 } };
       const rest = pictureOf(state, still, { delta: 0 });
-      assert.deepEqual(rest.uniforms, { ...state.chart.uniforms, show: 0, highlight: 0 });
+      assert.deepEqual(rest.uniforms, { ...state.chart.uniforms, show: 0, highlight: 0, unit: scale });
       assert.equal(rest.active, false);
 
       const views = [{}, {}, {}];
       const exposure = { instants: 3, pixels: 5 };
       for (const marks of [false, true]) {
-        const f = pictureOf({ ...state, marks, preview: 0 }, { views, step: 5, exposure }, { delta: 0 });
+        const shot = { views, step: 5, scale, exposure };
+        const f = pictureOf({ ...state, marks, preview: 0 }, shot, { delta: 0 });
         assert.equal(f.views, views);
         assert.equal(f.active, true);
         assert.equal(f.view.print, id);
         assert.equal(f.exposure, exposure);
-        assert.deepEqual(f.uniforms, { ...state.chart.uniforms, show: +marks, highlight: 1 });
+        assert.deepEqual(f.uniforms, { ...state.chart.uniforms, show: +marks, highlight: 1, unit: scale });
       }
     }
   }
@@ -168,6 +172,25 @@ test('every generator has its number on the picture, at a point, a line or a cus
     }
     assert.equal(cusps.length, vertices.filter((v) => v.ideal).length, sig);
   }
+});
+
+test('the mark of a point stands out from every ink, and from a line on the ground', () => {
+  const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const lightness = (color) => 116 * Math.cbrt(dot(color.map(linear), [0.2126, 0.7152, 0.0722])) - 16;
+  const over = ([r, g, b, share], color) => [r, g, b].map((v, i) => mix(color[i], v, share));
+  const marked = (color) => over(light, over(dark, color));
+  // The lists of colors in the shaders, and those of the jets.
+  const told = [pebbles, quotient].flatMap(({ glsl }) => [
+    ...glsl.matchAll(/vec3\(([01][\d.]*,[\d.]+,[\d.]+)\)/g),
+  ]);
+  const inks = [...told.map(([, color]) => color.split(',').map(Number)), ...INKS.flatMap(Object.values)];
+  assert.ok(inks.length > 40);
+  for (const ink of [[0, 0, 0], ...inks])
+    assert.ok(lightness(marked(ink)) - lightness(over(dark, ink)) > 60, `it is lost on ${ink}`);
+  const line = [0.82, 0.87, 0.91, 0.54];
+  assert.ok(marks.glsl(surface('*642')).includes(`vec4(${line.map((v) => `${v}`.slice(1))})`));
+  const ground = [19, 19, 23].map((v) => v / 255);
+  assert.ok(lightness(marked(ground)) - lightness(over(line, ground)) > 35);
 });
 
 test('the axis of a slide or a glide runs through the picture without a gap', () => {

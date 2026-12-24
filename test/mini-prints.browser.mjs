@@ -3,8 +3,9 @@
 import assert from 'node:assert/strict';
 import { charts } from '../mini/charts.js';
 import { homeOf } from '../mini/fold.js';
-import { mul, range } from '../mini/math.js';
+import { apply, mul, range } from '../mini/math.js';
 import { COLORS } from '../mini/palette.js';
+import { prints } from '../mini/prints.js';
 import pebbles from '../mini/prints/pebbles.js';
 import { surface } from '../mini/surface.js';
 import { pieceAt, stoneAt } from '../mini/test/kit.js';
@@ -77,5 +78,37 @@ await probe(async (open) => {
       },
       [black, ...inks],
     );
-  console.log('Mini prints OK. Quotient paints the pieces of the surface, and Pebbles its stones.');
+
+  // The mark of a point is light with a dark line around it over every print, on a phone too.
+  const lightness = (color) => {
+    const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const [r, g, b] = color.map((v) => linear(v / 255));
+    return 116 * Math.cbrt(Math.max(0.0089, 0.2126 * r + 0.7152 * g + 0.0722 * b)) - 16;
+  };
+  const phone = await open('#k=*642&marks=1', { device: 'pixel-10', deviceScaleFactor: 2 });
+  for (const sig of ['*642', '*237', '3333', '442', '*532'])
+    for (const { id: print } of prints) {
+      // The jets need a while before they reach the marks.
+      const show = (patch) => (mini.change(patch), draw(patch.print === 'jets' ? 240 : 3).views[0]);
+      const { matrix, center, radius } = await phone.evaluate(show, { sig, print });
+      const { G, kind, marks } = surface(sig);
+      const { fromModel, edge } = charts.find((c) => c.kind === kind);
+      const back = G.inverse(matrix);
+      const spots = marks.points
+        .map(({ at }) => fromModel(apply(back, at)))
+        .filter((z) => z && edge(z) > 0.4 && Math.hypot(...z) * radius < 200)
+        .map(([x, y]) => [center[0] + radius * x, center[1] - radius * y]);
+      assert.ok(spots.length > 0, sig);
+      for (const [x, y] of spots) {
+        const around = range(33 * 33).map((i) => [(i % 33) / 2 - 8, Math.floor(i / 33) / 2 - 8]);
+        const pixels = await phone.evaluate(read, around.map(([dx, dy]) => [x + dx, y + dy]));
+        const tones = pixels.map(lightness);
+        const within = (r) => tones.filter((_, i) => Math.hypot(...around[i]) < r);
+        const step = Math.max(...within(3)) - Math.min(...within(8));
+        const light = tones.filter((t) => t > 85).length / 4;
+        assert.ok(step > 50, `a mark on ${print} of ${sig} is only ${step} lighter than its line`);
+        assert.ok(light > 16, `a mark on ${print} of ${sig} has ${light} square pixels`);
+      }
+    }
+  console.log('Mini prints OK. Quotient paints the pieces of the surface, Pebbles its stones, and all show the marks.');
 });
