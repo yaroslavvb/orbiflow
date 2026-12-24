@@ -40,9 +40,9 @@ section('the meter looks at a picture that moves and the page never waits for it
         Object.assign(G, { drawImage: draw, getImageData: get }); GL.readPixels = read; S.refresh = refresh;
         return { ...W, pictures: s.pictures, errs: s.errs };
       }, { id, P, webkit: !!vendor });
-      // (a worker answers in its own time)
+      // (a worker answers in its own time: until none has come for a tenth of a second)
       let looks = 0;
-      for (let i = 0; i < 60 && looks < 3; i++) { looks = (await page.evaluate(() => window.orbiflow.fidelity.get().readbacks)) - r.from; if (looks < 3) await page.waitForTimeout(50); }
+      for (let i = 0, still = 0; i < 60 && still < 3; i++) { const n = (await page.evaluate(() => window.orbiflow.fidelity.get().readbacks)) - r.from; still = n > looks || n < 3 ? 0 : still + 1; looks = n; await page.waitForTimeout(40); }
       said.push(`${name} ${looks}`);
       (seen[name] = seen[name] || []).push(looks);
       const ofItself = vendor ? r.young.length : r.here;
@@ -52,8 +52,10 @@ section('the meter looks at a picture that moves and the page never waits for it
     }
     ok(bad.length === 0, `${engine}: ${vendor ? 'no picture is read before the third frame after it, and no WebGL layer is copied to 2D' : 'the page itself reads no picture'}, and the meter has its looks`, bad.length ? `${bad.length} of ${VIEWS.length}: ${bad.join('; ')}` : `(looks in a second and a half: ${said.join(', ')})`);
   }
-  // (the Clocks go through the shutter and out of it where the hand turns back: the look at that one picture came after the next one's, and was let go)
-  const fewer = Object.entries(seen).filter(([, [one, two]]) => two < one - 1).map(([name, [one, two]]) => `${name}: ${two} for ${one}`);
-  ok(fewer.length === 0, 'as WebKit the meter has as many looks as it has as Chromium, but for the last', fewer.join('; ') || `(${Object.keys(seen).length} views)`);
+  // (a step is told from the motion by three pictures one after the other: this iPad has them twice a second at the least. The Jets are
+  // compared on the card, each picture with the one before it, and 24 of those go as one. As Chromium the pictures of this check follow
+  // each other faster than the card draws them, and the looks that it is behind with are let go)
+  const fewer = Object.entries(seen).filter(([name, [, looks]]) => !/jets, the disc/.test(name) && looks < 9).map(([name, [, looks]]) => `${name}: ${looks}`);
+  ok(fewer.length === 0, 'as WebKit the meter has three looks one after the other at least twice a second', fewer.join('; ') || `(${Object.keys(seen).length} views)`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);

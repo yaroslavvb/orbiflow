@@ -49,6 +49,7 @@ section('his note of Sat 12 Dec 2026 on Scrolls 30 fps in laptop Safari and boun
         n++;
       }
       const ink = 1 - Math.max(...seen.values()) / Math.max(1, n);
+      await S.frames(25);      // (a look at a picture that moves is judged with the looks after it)
       const fid = f.fidelity.get();
       return {
         shutter: cl.shutter,
