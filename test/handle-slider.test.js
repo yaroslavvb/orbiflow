@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { toDisc } from '../src/hyp.js';
 import { makeModel, setLen, setTw } from '../src/model.js';
 import { whole } from '../src/in-steps.js';
+import { onOpening, openingSheet } from '../src/handle-domain.js';
 import { DOUBLE, doubleDomain } from '../src/double-domain.js';
 import { TRIPLE, tripleDomain } from '../src/triple-domain.js';
 import { createFoldedSurfaceMesh, foldOf } from '../src/double-mesh.js';
@@ -43,18 +44,21 @@ test('the sheet, laid once, has each point where it is by itself, however the sl
 test('a hexagon whose Lengths stand as they were goes the short way, to where the long one leads', () => {
   for (const [sig, family, domainOf] of FAMILIES) {
     const { sheet } = whole(foldOf(family));
-    let maps = 0;
-    const told = { ...sheet, shares() { maps++; return sheet.shares(); } };
+    const mapped = [], told = { ...sheet, shares(h) { mapped.push(h); return sheet.shares(h); } };
     for (const tw of [0, 0.17, -0.38]) {
       const twists = Object.fromEntries([1, 2, 3].map((c) => [c, [null, tw * (4 - c) / 3]])), at = domainOf(moved(sig, twists)).uv(told);
-      assert.equal(maps, 0, `${sig}, twisted by ${tw}: no Length has changed, and no hexagon is mapped`);
+      assert.deepEqual(mapped, [], `${sig}, twisted by ${tw}: no Length has changed, and no hexagon is mapped`);
       // (every Length longer by a hair, which no number of the mesh is fine enough to hold: and the whole map is made)
       const m = moved(sig, twists);
       for (const c of Object.keys(m.st.cuts)) setLen(m, +c, m.st.cuts[c].len + 1e-9);
       assert.ok(farthest(at, domainOf(m).uv(told)) < 1e-6, `${sig}, twisted by ${tw}`);
-      assert.equal(maps, 1);
-      maps = 0;
+      assert.deepEqual(mapped.splice(0), [...new Set(sheet.hex)].sort());
     }
+    // (the Length of one handle is its own hexagon's business: for the points of the others nothing is worked out)
+    const fresh = onOpening({ ...sheet }, openingSheet(family));
+    domainOf(moved(sig, { 2: [2.6, null] })).uv(fresh);
+    const { w } = fresh.shares(1);
+    assert.ok(fresh.hex.every((h, i) => w.subarray(6 * i, 6 * i + 6).some((x) => x > 0) === (h === 1)), sig);
   }
 });
 
