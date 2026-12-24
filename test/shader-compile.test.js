@@ -128,6 +128,7 @@ function makeMockGl({ parallel = true, failFragment = null, onCompileMs = 0, clo
       if (!parallel) p.complete = true;
     },
     getProgramParameter(p, param) {
+      if (deletedPrograms.includes(p.id)) return null;            // (as a browser answers of a program that was taken away)
       if (param === COMPLETION_STATUS_KHR) return !!p.complete;
       if (param === gl.LINK_STATUS) {
         if (parallel && !p.complete) linkStatusBeforeComplete.push(p.id);
@@ -414,7 +415,9 @@ test('programs made aside: one that will not link leaves the others, in their pl
     const { sched, gl, told, aside } = makeAside({ parallel: true, failFragment: (src) => src === 'f1' });
     while (aside.begin());
     gl.markAllComplete();
-    if (wanted) { aside.want(); sched.flushAll(); } else while (aside.finish());
+    let turns = 0;
+    if (wanted) { aside.want(); sched.flushAll(); } else while (turns < 9 && (aside.linking() || aside.finish())) turns++;
+    assert.ok(turns < 9, 'and the spare turns come to an end');
     assert.equal(told.length, 1);
     const [made, errors] = told[0];
     assert.deepEqual(made.map((c) => c && c.prog.id), [1, null, 3]);

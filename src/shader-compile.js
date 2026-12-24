@@ -452,7 +452,7 @@ export function createShaderCompileManager({
       gl.flush?.();                            // (the card's process has it now, and not all of them at the next question)
       return true;
     }
-    const linking = () => !rests() && !!ext && staged.some((st, i) => st && !made[i] && !gl.getProgramParameter(st.prog, ext.COMPLETION_STATUS_KHR));
+    const linking = () => !rests() && !!ext && staged.slice(made.length).some((st) => st && !gl.getProgramParameter(st.prog, ext.COMPLETION_STATUS_KHR));
     function finish() {
       const k = made.length;
       if (rests() || !ext || k === staged.length) return false;
