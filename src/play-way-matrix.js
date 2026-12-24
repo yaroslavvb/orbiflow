@@ -11,12 +11,12 @@ import { frameOfLine } from './play-line.js';
 import { parseWayDir } from './play-path.js';
 import { FLIP_Y, footOn, ORIGIN, horoFoot, slide, slideOn, turnAbout, unitPt, mul, tx, slideRound } from './hyp.js';
 import { isCorner } from './model.js';
-import { scene } from './pattern.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { describeIso, mul3, invIso, onH } from './tc-group.js';
 import { namesOf, namedPlaces } from './gen-names.js';
 import { genSetsOf, namerOf, seenIso, toDomIso } from './play-iso.js';
 import { cuspNear, horoFeature, itemOf, nearestOf } from './play-way-near.js';
+import { copyNear } from './place-target.js';
 
 /** Target point (and hyperbolic centering slide) for a described isometry (`describeIso`). */
 export function isoTargetOf(kind, what, { withLimit = false } = {}) {
@@ -93,11 +93,10 @@ function slideAlong(m, cut) {
 
 /** The horocycle about the cusp nearest the middle, the feature f's or any. */
 function horoAt(m, f) {
-  const sc = scene(m, 6, { cache: false });
-  let at = cuspNear(sc, f);
+  let at = cuspNear(m, f);
   // (no cusp, and the way is listed all the same: the surface's point at infinity is a mirror's corner, ∗∞ of ∗23∞)
-  if (!at && f === null) at = nearestOf([...(sc.ideal || []).filter((c) => c.tip), ...(sc.tips || [])], (c) => (c.X && c.X.every(Number.isFinite) ? c.X[2] : Infinity));
-  return at && at.X ? slideRound(at.X, 1) : null;
+  if (!at && f === null && (m.st.corners || []).includes(Infinity)) at = copyNear(m, 6, (sc) => nearestOf(sc.tips, (c) => (c.X.every(Number.isFinite) ? c.X[2] : Infinity)));
+  return at ? slideRound(at.X, 1) : null;
 }
 
 /** Does the group of the generators `gens` carry the reflection A to the reflection B? Looked for among A's images whose lines come about as near the middle as B's. */

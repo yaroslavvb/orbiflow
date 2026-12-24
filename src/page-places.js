@@ -10,7 +10,6 @@
 
 import { request } from './loop.js';
 import { pan, recentre, forgetCam } from './model.js';
-import { scene } from './pattern.js';
 import { uhpBorelMotion, toUhp, chartGeom } from './chart.js';
 import { standOnBand, nearerWayUp, layPart } from './band-line.js';
 import { euclidSubtype, isFrieze, defaultRiemannView } from './euclid-chart.js';
@@ -20,6 +19,8 @@ import { picToDomMatrix } from './fluid-domain.js';
 import { tcGens } from './tc-kernel.js';
 import { describeIso, invIso, mul3 } from './tc-group.js';
 import { isoTargetOf } from './play-way-matrix.js';
+import { copyNear } from './place-target.js';
+import { nearestOf } from './play-way-near.js';
 import { aimedStep } from './page-views.js';
 import { findSpecialTarget, specialPointsOf } from './centre-pop.js';
 
@@ -78,12 +79,9 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     parts.cuts.finishMoves(); page.hand.glide = null; parts.play.stopPlay();
     page.hand.farCut = null;
     parts.scene.ensureScene();
-    const of = (list) => list.filter((l) => String(l.c) === String(id));
-    let lines = page.pane.sc ? of(page.pane.sc.lines) : [];
-    if (!lines.length) lines = of(scene(page.view.m, 7, { cache: false }).lines);
-    if (!lines.length) { parts.words.say(`No line of ${parts.words.cutName(id)} is within reach of the picture here: drag the pattern towards it.`, 'warn'); return; }
-    let best = lines[0];
-    for (const l of lines) if (Math.abs(l.n[2]) < Math.abs(best.n[2])) best = l;
+    const its = (sc) => nearestOf(sc.lines, (l) => (String(l.c) === String(id) ? Math.abs(l.n[2]) : Infinity));
+    const best = (page.pane.sc && its(page.pane.sc)) || copyNear(page.view.m, 7, its);
+    if (!best) { parts.words.say(`No line of ${parts.words.cutName(id)} is within reach of the picture here: drag the pattern towards it.`, 'warn'); return; }
     const foot = footOn(ORIGIN, best.n), d = dist(ORIGIN, foot) - 0.002;
     const name = parts.words.cutName(id), Name = name[0].toUpperCase() + name.slice(1);
     // (on the band the cut's waist is laid level in the middle as well: the chart then shows what goes round that cut, and
@@ -178,8 +176,7 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     //  give the place where it was seen from there, so that a place chosen twice, or from a view dragged aside, came
     //  to another spot on a flat or a round surface. The address does not change with the view, so the scene is told.)
     page.pane.scStale = true;
-    const scNow = page.view.m.kind === 'H' ? scene(page.view.m, 8, { cache: false }) : parts.scene.ensureScene();
-    moveToTarget(findSpecialTarget(page.view.m, pt, scNow));
+    moveToTarget(findSpecialTarget(page.view.m, pt, page.view.m.kind === 'H' ? null : parts.scene.ensureScene()));
     afterCentreOn(keepGo);
   }
   /**
