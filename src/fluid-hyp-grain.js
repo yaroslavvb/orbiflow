@@ -21,7 +21,7 @@ export const ownInkTo = (finest, unitPx) => Math.max(1.5 * finest, unitPx > 0 ? 
 export const OWN_FADE = 4 / 3;
 
 /** Ink counts as coarse where a texel of it is wider on the screen than so many times what may be kept, in the window's middle. */
-export const COARSE = 10 / 3;
+const COARSE = 10 / 3;
 // (the grid's places to a side: the coarse ink comes out of the window's corners, which a grid of 24 passes over)
 const SIDE = 40;
 

@@ -348,7 +348,8 @@ function runHypPasses(ctx, frame, F, f, p, source) {
   // ahead of this pose, and none beyond the previous one but the soft end's, whose shape the
   // last pass's weights are: each is told by its way from the source's own moment.
   // (An earlier pass fills its intervals along this step, those of the step before too: a
-  // seventh of a step at the most, or as much more as that one is longer.)
+  // seventh of a step at the most, or as much more as that one is longer. Then the first of
+  // them begins ahead of this pose, by a quarter of an interval at the most.)
   // Reuse the same two offscreen textures.
   const span1 = reachT / n2 * f.longer;
   let src = shutSharpFbo, dst = shutTmpFbo;

@@ -27,7 +27,7 @@ import { BAND_ID } from './chart-ids.js';
 // draws up to five whole pictures along the way, which here would be five folds of every pixel.)
 
 /** How many times smaller than in the window a place may stand in the sharp picture and still give its own light. */
-export const PRESSED = 3.5;
+const PRESSED = 3.5;
 /** How much wider or higher than the window the sharp picture is at the most. */
 export const WIDEST = 2.2;
 // (the light is reckoned on SIDE x SIDE places of the window, at MOMENTS moments of the exposure; what comes from past the
