@@ -21,8 +21,8 @@ export function createSkipWindow(C) {
     // what came since the look before, and the meter's word for who counts it
     curBy: '', dFrames: 0, dShown: 0, dSkips: 0, dGpuShownSkips: 0, dClockSkips: 0,
     // the pictures lost in it (a run of late frames is one skip above, however many pictures it cost), and what the card took for a
-    // picture, on the average: 0 where the browser does not tell
-    dLost: 0, cardMs: 0,
+    // picture, on the average: 0 where the browser does not tell, or the painter in sight does not ask it (`canTell`: it could)
+    dLost: 0, cardMs: 0, canTell: false,
     // which of it counts, and as what (skipEvidence)
     byShown: false, byHandover: false, touchNow: false, isDesktopIgpu: false, allowClock: false, bucketDenom: 0, bucketClockSkips: 0, bucketGpuSkips: 0,
     // the window's sums, this look included, and the share of its frames that came late by the card
@@ -92,9 +92,11 @@ export function createSkipWindow(C) {
     // vsync.js can decrement gpuShownSkips by 1 when a late/heavy witness merges into an existing skip.
     look.dGpuShownSkips = Math.max(0, now.gpuShownSkips - last.gpuShownSkips);
     look.dClockSkips = now.clockSkips - last.clockSkips;
-    // (and it takes losses back, where a screen's beat turns out to be another than the one they were counted by)
-    look.dLost = Math.max(0, now.lost - last.lost);
+    // (and it takes losses back, where a screen's beat turns out to be another than the one they were counted by. What the screen itself
+    // takes from every picture is not lost by the card: vsync.js, runStats)
+    look.dLost = Math.max(0, now.lost - last.lost - (st.short || 0) * look.dFrames);
     look.cardMs = st.cardMs > 0 ? st.cardMs : 0;
+    look.canTell = !!st.canTell;
     keepCounters(ts);
     return look.dFrames > 0 || look.dShown > 0;
   }

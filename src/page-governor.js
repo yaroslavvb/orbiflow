@@ -47,8 +47,10 @@ export function createPageGovernor({
   tierNow = Number.isFinite(getQualityNow()?.tier) ? getQualityNow().tier : 0;
 
   // (it goes by the runs of late frames, the count its limits were set by; the line's skips are the pictures left out: vsync.js.
-  // It asks at each look, every half second, and so is told what the card took for a picture in that time)
-  const skipRuns = { stats: () => Object.assign(syncMon.runStats(), { cardMs: meter.takeCardMs() }) };
+  // It asks at each look, every half second, and so is told what the card took for a picture in that time. `canTell`: this browser
+  // has a timer for its card, though not every painter asks it. Not asked of an Apple card, which is given nothing by it: plan-late.js)
+  let canTell = false;
+  const skipRuns = { stats: () => Object.assign(syncMon.runStats(), { cardMs: meter.takeCardMs(), canTell }) };
 
   function holdTier(next) {
     const snap = governor.setTier(next);
@@ -67,6 +69,7 @@ export function createPageGovernor({
     const renderer = readGlRenderer(gl);
     if (!renderer) return;
     lastGlRendererSeen = renderer;
+    canTell = !/apple/i.test(renderer) && !!gl.getExtension('EXT_disjoint_timer_query_webgl2');
     governor.reclassify(gl); governor.reclassify(renderer);
     try { setQualityNow(governor.snapshot()); } catch { /* ignore */ }
     page.pane.knobsSnap = getKnobs();

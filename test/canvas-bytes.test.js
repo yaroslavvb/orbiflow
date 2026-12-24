@@ -284,6 +284,21 @@ test('a card that refuses a step gets the canvas, that time and from then on', (
   assert.equal(s.c.calls.filter((x) => x === 'readPixels').length, 1);
 });
 
+test('a card that refuses on one surface leaves no old picture to the figure of another', () => {
+  // 3333, whose figure wears a tile of its own; then o, whose figure wears the engine's canvas, and the card has no room for its bytes
+  const s = print({ lay: { size: 6, to: [1, 0, 0, 1], mid: [3, 3], where: [0, 0, 6, 6], ground: [0, 0, 0] } }), tile = { lay: s.lay, worn: s.worn };
+  for (let k = 0; k < 4; k++) s.next();
+  assert.ok(bytesOf(tile.worn), 'the tile is worn as bytes');
+  Object.assign(s, { lay: null, worn: s.c.canvas });
+  const { readPixels } = s.c.gl;
+  s.c.gl.readPixels = (...a) => { readPixels(...a); s.c.state.error = 0x505; };
+  for (let k = 0; k < 4; k++) s.next();
+  // and 3333 again: the tile as it is painted, not the bytes it had
+  Object.assign(s, tile);
+  s.next();
+  assert.deepEqual([s.took.at(-1), bytesOf(tile.worn), s.say().at(-1)], [false, null, '9 at 9 by canvas']);
+});
+
 test('a card that will not have the program gets the canvas from then on, and one that was lost meanwhile is asked again', () => {
   for (const lost of [false, true]) {
     const s = print({ lay: { size: 6, to: [1, 0, 0, 1], mid: [3, 3], where: [0, 0, 6, 6], ground: [0, 0, 0] } }), n = (name) => s.c.calls.filter((x) => x === name).length;

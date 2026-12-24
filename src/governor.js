@@ -226,6 +226,7 @@ export function createGovernor(opts = {}) {
 
   function resetWindow(t) {
     win.reset({ resetPct: true, unsync: true });
+    behind = 0;
     graceUntil = Math.max(graceUntil, timeOf(t) + C.GRACE_MS);
   }
 
@@ -252,7 +253,8 @@ export function createGovernor(opts = {}) {
     win.add();
     look.gpuInfo = device.gpuInfo;
     look.isFluid = isFluid;
-    behind = Math.max(0, behind + arrears(device.view, look));
+    // (never by more than it takes to act: what was late while a trial had to wait is not held against a card that has caught up since)
+    behind = Math.min(1, Math.max(0, behind + arrears(device.view, look)));
     const isLate = behind >= 1, isSmall = device.past === 'least';
     // (a small card gets level 2 for its lateness too, where the runs of late frames do not say it: late frames side by side are one
     // run, which can keep a tablet under the rate that opens level 2 to it, and at a few pictures a second the window never fills.
@@ -322,11 +324,12 @@ export function createGovernor(opts = {}) {
   function stepUpIfCalm(ts) {
     const { floorTier } = device.gpuInfo;
     const isPast = tier === 3 || (device.small && tier === floorTier);
-    const calm = isPast ? hasRoom(tier, look, C.STEP_UP_MAX_RATE) : tier > floorTier && look.gpuSkipRate < C.STEP_UP_MAX_RATE;
+    const calm = isPast ? hasRoom(tier, look) : tier > floorTier && look.gpuSkipRate < C.STEP_UP_MAX_RATE;
     win.calmFrames = calm ? win.calmFrames + look.dFrames : 0;
     if (!calm || win.calmFrames < C.STEP_UP_CALM_FRAMES) return false;
     if (isPast) return ts >= lateUntil && stepBack('calm-recovery', ts);
-    if (latched || ts < cooldownUntil || pruneAutoTransitions(ts) >= 2) return false;
+    // (a desk that was let go is not latched: it goes up as it went down, to the first level of an integrated card, and then has its lock back)
+    if ((latched && !device.small) || ts < cooldownUntil || pruneAutoTransitions(ts) >= 2) return false;
     suppressLearnedUntil = Math.max(suppressLearnedUntil, ts + 8000);
     if (tier - 1 <= floorTier) hardWorkloads.delete(curWorkloadKey);
     return moveTo(tier - 1, 'calm-recovery', ts);
@@ -413,7 +416,10 @@ export function createGovernor(opts = {}) {
     anticipatedDuringMotion = false; motionOnlyDrop = false;
     recentAutoTransitions.length = 0;
     win.reset({ resetPct: true });
+    // (a desk that is just being tried among the integrated cards goes back to its lock: nothing is known of it yet)
+    const isTrial = trialLooks > 0 && device.small && tier !== 3;
     forgetLateness();
+    if (isTrial) return applyClass(device.showSmall(false), 'switch-reset').changedState;
     if (wasLeast) behind = 0.5;
     if ((isHeld() && !wasLeast) || tier <= next) return false;
     tier = next;

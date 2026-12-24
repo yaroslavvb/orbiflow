@@ -1453,10 +1453,11 @@ const lostAt = (ms) => Math.max(0, 1 - 11.3 / ms);
 /**
  * A governor on a device whose card takes ms(level) for a picture, and minutes of motion under it, a look at the meter every half second.
  *   run(seconds)   goes on for so long, and gives the moves of the level in it: [the second, the level, the reason]
- * `tells`: the browser has a timer of the card (Firefox and WebKit have none). `by`: the meter's word. `held`: pictures lost whatever the
+ *   rest(seconds)  draws nothing for so long
+ * `tells`: the browser has a timer of the card (Firefox and WebKit have none), and the painter in sight asks it (`canTell`: or could). `by`: the meter's word. `held`: pictures lost whatever the
  * card takes, as a share: a clock held at 30 Hz loses half of them (`load`: the same in a record, for a share that changes on the way).
  */
-function moving(device, ms, { tells = true, by = 'shown', held = 0, load = { held }, isFluid = true, search = '' } = {}) {
+function moving(device, ms, { tells = true, canTell = tells, by = 'shown', held = 0, load = { held }, isFluid = true, search = '' } = {}) {
   resetFlags();
   registerStandardKnobs();
   const st = { frames: 0, shown: 0, skips: 0, gpuShownSkips: 0, clockSkips: 0, lost: 0, by }, moves = [];
@@ -1465,6 +1466,11 @@ function moving(device, ms, { tells = true, by = 'shown', held = 0, load = { hel
   return {
     gov, moves,
     get reads() { return reads; },
+    rest(seconds) { second += seconds; },
+    /** The page is out of sight, or in sight again. */
+    turned() { gov.resetWindow(1000 * second); },
+    /** A new print: src/print-apply.js. */
+    newPrint() { gov.resetForSwitch(); gov.resetWindow(1000 * second); gov.suppressMotionAdaptation(1500, 1000 * second); },
     run(seconds) {
       const from = moves.length;
       for (const end = second + seconds; second < end;) {
@@ -1475,7 +1481,7 @@ function moving(device, ms, { tells = true, by = 'shown', held = 0, load = { hel
         st.frames += drawn; st.lost += lost; st.skips += runs; st.clockSkips += runs;
         if (by === 'shown') { st.shown += drawn; st.gpuShownSkips += runs; }
         gov.noteMotion(1000 * second, { workloadKey: 'a', hardMotion: true, isFluid });
-        gov.sample(1000 * second, { stats: () => { reads++; return { ...st, cardMs: tells ? card : 0 }; } }, { isFluid });
+        gov.sample(1000 * second, { stats: () => { reads++; return { ...st, cardMs: tells ? card : 0, canTell }; } }, { isFluid });
       }
       return moves.slice(from);
     },
@@ -1619,6 +1625,51 @@ test('a strong desk in Firefox that something else held up for a few seconds has
     assert.deepEqual(m.run(600), [], said);
     m.gov.dispose();
   }
+});
+
+test('what was late while a trial had to wait, or before the page was out of sight, is not held against a card that has been on time since', () => {
+  for (const [who, card] of [['a strong desk', CARDS.geforceFirefox], ['an integrated card', CARDS.hdFirefox]]) {
+    // half of the pictures are lost at any level: the trial is over after four seconds. It goes on for eleven seconds more, and is over
+    const load = { held: 0.5 }, m = moving(card, () => 5, { tells: false, by: 'clock', load });
+    while (!m.moves.some((x) => x[2] === 'card-not-late')) { assert.ok(m.moves.length < 9, who); m.run(0.5); }
+    m.run(11);
+    load.held = 0;
+    assert.deepEqual(m.run(60).filter((x) => x[2] === 'card-late'), [], `${who}: ${JSON.stringify(m.moves)}`);
+    m.gov.dispose();
+  }
+  // a second and a half before the tab is left for ten minutes, and half a second after: not two seconds of a card that stays late
+  const load = { held: 0.8 }, m = moving(CARDS.geforceFirefox, () => 5, { tells: false, by: 'clock', load });
+  m.run(1.5); m.turned(); m.rest(600); m.turned();
+  load.held = 0; m.run(1);
+  load.held = 0.8; m.run(0.5);
+  assert.deepEqual(m.moves, []);
+  m.gov.dispose();
+});
+
+test('a strong desk has its lock back after a new print in the middle of a trial, and after two visits to level 2', () => {
+  // (a clock held at 30 Hz: the trial would have shown that it is not the card)
+  let m = moving(CARDS.geforceFirefox, () => 5, { tells: false, by: 'clock', held: 0.5 });
+  while (!m.moves.length) m.run(0.5);
+  m.run(1); m.newPrint();
+  assert.deepEqual([m.gov.tier, m.gov.mode, m.gov.snapshot().gpuClass], [0, 'locked', 'desktop_high'], JSON.stringify(m.moves));
+  m.gov.dispose();
+  // a print too dear for it at every level, and then one that costs it little
+  let ms = [60, 30, 8, 5];
+  m = moving(CARDS.geforceFirefox, (level) => ms[level], { tells: false, by: 'clock' });
+  m.run(60);
+  assert.ok(m.moves.filter((x) => x[1] === 2).length >= 2, JSON.stringify(m.moves));
+  ms = [5, 4, 3, 2];
+  m.run(600);
+  assert.deepEqual([m.gov.tier, m.gov.mode], [0, 'locked'], JSON.stringify(m.moves));
+  m.gov.dispose();
+});
+
+test('a strong desk keeps its lock in Chrome where the painter in sight does not ask the card for its time', () => {
+  // (the Clocks, the Ripples, a figure alone: two and a half seconds of something else in the machine let such a desk go)
+  const load = { held: 0.5 }, m = moving(CARDS.arc140T, () => 4, { tells: false, canTell: true, by: 'handover', load });
+  m.run(10);
+  assert.deepEqual(m.moves, []);
+  m.gov.dispose();
 });
 
 test('his own devices are given nothing past their class, however late they are; and the laptop\'s meter is not even read', () => {

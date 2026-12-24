@@ -23,6 +23,8 @@
 // M5", "Apple GPU"), nor is a phone's of the middle class (his Pixels). This file imports nothing, and touches no canvas, no GL, no
 // DOM and no clock.
 
+const LOOK_MS = 500;                 // the governor looks at the meter twice a second (governor.js, SAMPLE_INTERVAL_MS)
+
 export function pastClass({ isPhone, gpuClass }, renderer) {
   if (!renderer || /apple/i.test(renderer)) return '';
   if (gpuClass === 'desktop_high') return 'small';
@@ -34,23 +36,28 @@ export function pastClass({ isPhone, gpuClass }, renderer) {
  * picture (cardMs, 0 where the browser does not tell it: Firefox, WebKit). A twelfth of the pictures may be lost: that is any
  * browser's, on any card. A card that tells its time is behind only while it is long: 10 ms and more, for with a picture every
  * 16.7 ms the browser needs its share of the card too (a UHD 600 lost a quarter of its pictures at 14.9 ms, and a few in a hundred
- * under 8.6), and on a locked desk the whole 16.7. One that does not tell it may be held up by anything (a print that lost one picture
- * in twenty over a minute lost a quarter for three seconds of it), so it has to lose more: .15 of them, and on a locked desk a quarter.
+ * under 8.6), and on a locked desk the whole 16.7; and where fewer pictures come, near half the time that each of them stands: a card
+ * that takes 12 ms while a battery saver holds the clock at 30 Hz is idle for most of it. One that does not tell its time may be held
+ * up by anything (a print that lost one picture in twenty over a minute lost a quarter for three seconds of it), so it has to lose
+ * more: .15 of them, and on a locked desk a quarter. Where the browser could tell and the painter in sight does not ask (`canTell`:
+ * the Clocks, the Ripples, a figure alone, in Chrome), the lock holds.
  */
-export function arrears({ gpuClass }, { dFrames, dLost, cardMs }) {
+export function arrears({ gpuClass }, { dFrames, dLost, cardMs, canTell = false }) {
   const locked = gpuClass === 'desktop_high', told = cardMs > 0;
-  const spare = told ? 0.08 : locked ? 0.25 : 0.15;
-  if (told && cardMs < (locked ? 16.7 : 10)) return -spare;
+  const spare = told ? 0.08 : locked ? 0.25 : 0.15, standMs = LOOK_MS / Math.max(1, dFrames);
+  if (told ? cardMs < Math.max(locked ? 16.7 : 10, 0.45 * standMs) : locked && canTell) return -spare;
   return Math.min(0.5, dLost / Math.max(1, dFrames + dLost)) - spare;
 }
 
 /**
  * Level 2 has 2.6 times the pixels of level 3, so a card that takes under 4 ms there will take some 10 at the most. A desk's level 0
  * draws the whole window, up to eight times the pixels of its level 1, and can cost six times as much. A card that does not tell its
- * time can only be tried: it gets the level above again when it is calm (`calmRate`: the governor's, for every step up), after a longer
- * while each time. A desk too: in Firefox two seconds of something else in the machine are enough to let a strong one go.
+ * time can only be tried: it gets the level above again when it has lost no more than a card may (a twelfth, as in `arrears`) for as
+ * long as the governor wants for every step up, after a longer while each time. A desk too: in Firefox two seconds of something else
+ * in the machine are enough to let a strong one go.
  */
-export const hasRoom = (tier, { cardMs, gpuSkipRate }, calmRate) => (cardMs > 0 ? cardMs < (tier === 3 ? 4 : 2.5) : gpuSkipRate < calmRate);
+export const hasRoom = (tier, { cardMs, winLost = 0, winFrames = 0 }) => (cardMs > 0 ? cardMs < (tier === 3 ? 4 : 2.5)
+  : winLost <= 0.08 * (winLost + winFrames));
 
 /**
  * The fluid prints have their picture's size from the level itself (fluid.drsScale, plan-governor.js); the others are drawn at the

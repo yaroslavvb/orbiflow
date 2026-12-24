@@ -184,7 +184,7 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
   }
 
   function take(worn, layer, lay, by, wear) {
-    if (off) return false;
+    if (off) { held.delete(worn); return false; }
     const t = now(), stands = [layer, layer?.width, layer?.height, lay?.size, ...by];
     const runs = layer && stood && t - last < RUN_MS && stands.every((x, i) => x === stood[i]) && ready(layer, lay);
     last = t; stood = stands;
