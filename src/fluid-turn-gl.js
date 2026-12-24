@@ -188,7 +188,7 @@ export function createTurnGL({ gl, program, createFbo }) {
   let clock = 0, gain = 0, flip = 0, nozzle = 0, on = false, baked = false, stuck = false, problem = '', filmKey = '';
   let shown = 0, bakes = 0, misses = 0;
   const band = { ...BAND }, mat3 = new Float32Array(9);
-  // (the film's layer: made once for each step of the fluid, at the ink's own size)
+  // (the film's layer: made once for each step of the fluid, at the size the mark and the table have)
   let layerFbo = null, showDims = '', serial = 0, shownOf = -1, shownOk = false;
   const layerOut = { mark: null, layer: null, res: 0, gain: 0, flip: 0, key: '' };
   const ring = createRing({ gl, createFbo, forgotten() { serial++; shownOk = false; } });
@@ -413,13 +413,20 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   // ---- a frame
 
-  /** The film's layer, at the ink's own size and of its kind: the one picture the two exposures keep. */
+  /**
+   * The film's layer, of the ink's kind: the one picture the two exposures keep. It is as large as the mark and the
+   * table, which are baked together in a step at the ink's own size. A frame that gives the ink another grid
+   * (fluid-gl-frame.js, fitGrids) comes between two steps, so for one picture theirs is the size from before, and the
+   * table is read cell by cell: a layer of the ink's new size stood beside a table of the old one, and the half that
+   * runs backwards was a flat colour or the wrong place, for one picture, at each zoom in and each zoom out (the pops
+   * named "dye-res" on `*642`, Tue 22 Dec 2026). What shows the layer reads it by its place, whatever its size.
+   */
   function ensureLayer(ctx, isE) {
-    const DYE = ctx.DYE_RES, df = ctx.dyeFmt, dims = df ? `${DYE}|${df.internal}|${df.type}|${isE ? 'r' : 'c'}` : '';
+    const df = ctx.dyeFmt, dims = df ? `${maskRes}|${df.internal}|${df.type}|${isE ? 'r' : 'c'}` : '';
     if (!df) return false;
     if (layerFbo && dims === showDims) return true;
     freeTargets(gl, [layerFbo]); shownOk = false;
-    layerFbo = pictureOf(DYE, df.internal, df.format, df.type, isE);
+    layerFbo = pictureOf(maskRes, df.internal, df.format, df.type, isE);
     showDims = layerFbo ? dims : '';
     return !!showDims;
   }
@@ -427,9 +434,9 @@ export function createTurnGL({ gl, program, createFbo }) {
   const hueBuf = new Float32Array(16);
   /** The film's ink at the clock's time, by the pictures round it, carried over and turned, and its colours with it. */
   function drawLayer(ctx, turn, domain, { b1, b2, w2 }) {
-    const { prog, u } = programs.get('layer'), DYE = ctx.DYE_RES;
+    const { prog, u } = programs.get('layer'), res = layerFbo.w;
     gl.useProgram(prog);
-    setPlace(u, turn, domain, DYE, lutDye);
+    setPlace(u, turn, domain, res, lutDye);
     const ia = ring.ink(b1.a).attach(3), ib = ring.ink(b1.b).attach(4), va = ring.vel(b1.a).attach(5), vb = ring.vel(b1.b).attach(6);
     gl.uniform1i(u.uIA, ia); gl.uniform1i(u.uIB, ib); gl.uniform1i(u.uVA, va); gl.uniform1i(u.uVB, vb);
     gl.uniform1i(u.uIA2, b2 ? ring.ink(b2.a).attach(7) : ia); gl.uniform1i(u.uIB2, b2 ? ring.ink(b2.b).attach(8) : ib);
@@ -449,7 +456,7 @@ export function createTurnGL({ gl, program, createFbo }) {
       for (let i = 0; i < hn; i++) { hueBuf[2 * i] = hues[i][0]; hueBuf[2 * i + 1] = hues[i][1]; }
       gl.uniform2fv(u.uHue, hueBuf);
     }
-    ctx.blit(layerFbo.fbo, DYE, DYE);
+    ctx.blit(layerFbo.fbo, res, res);
     shownOk = true; shownOf = serial;
     shown++;
   }
@@ -484,7 +491,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     gl.uniform1f(u.uGain, share);
     gl.uniform1f(u.uFlip, flip);
     ctx.blit(out.fbo, DYE, DYE);
-    layerOut.mark = mask; layerOut.layer = layerFbo; layerOut.res = DYE; layerOut.gain = share; layerOut.flip = flip; layerOut.key = maskKey;
+    layerOut.mark = mask; layerOut.layer = layerFbo; layerOut.res = layerFbo.w; layerOut.gain = share; layerOut.flip = flip; layerOut.key = maskKey;
     return out;
   }
 

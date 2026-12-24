@@ -15,7 +15,7 @@ import {
   turnNeed, turnFor, turnSolveSteps, createTurnPace, turnSeams, turnSeamDist, turnShare, turnVis, turnZone, turnReach, turnOverOf,
 } from '../src/tc-turn.js';
 import { TURN_OVER_GLSL } from '../src/fluid-shaders-common.js';
-import { turnInkRes } from '../src/fluid-turn-gl.js';
+import { turnInkRes, createTurnGL } from '../src/fluid-turn-gl.js';
 import { buildJets, jetPackets, tcClock, tcInk, tcRecolour } from '../src/jets.js';
 import { apply3, valMul, valInv, valKey } from '../src/tc-group.js';
 
@@ -534,4 +534,74 @@ test('under a shown film a shared site lays what the copies that run forwards br
     }
   }
   assert.ok(sitesBoth + sitesBackOnly > 0, 'some sites are reached from copies that run backwards');
+});
+
+/**
+ * The film's engine on a card that draws nothing and writes down each pass: its program, the size of what it draws into,
+ * and the uniforms, with the picture that stands behind each one that names a picture.
+ */
+function filmOnPaper(d, { sim = 128, dye = 512 } = {}) {
+  const units = [], passes = [];
+  let prog = '', set = {};
+  const gl = new Proxy({}, {
+    get(_, k) {
+      if (/^[A-Z][A-Z0-9_]*$/.test(k)) return k;
+      if (k === 'useProgram') return (p) => { prog = p; set = {}; };
+      if (/^uniform/.test(k)) return (at, ...v) => { set[at] = v.length === 1 ? v[0] : v; };
+      return () => ({});
+    },
+  });
+  const names = new Proxy({}, { get: (_, k) => k });
+  const createFbo = (w, h) => { const f = { w, h, tex: {}, fbo: null, attach(unit) { units[unit] = f; return unit; } }; f.fbo = f; return f; };
+  const pair = (n) => { const f = { read: createFbo(n, n), write: createFbo(n, n), swap() { [f.read, f.write] = [f.write, f.read]; } }; return f; };
+  const fmt = (internal, type) => ({ internal, format: 'RGBA', type });
+  const c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9];
+  const ctx = {
+    SIM_RES: sim, DYE_RES: dye, inradiusCosh: 1.2, dev: { isTouch: false },
+    lutFmt: fmt('RGBA32F', 'FLOAT'), displayUvFmt: fmt('RGBA16F', 'HALF_FLOAT'), dyeFmt: fmt('RGBA16F', 'HALF_FLOAT'), velFmt: fmt('RGBA16F', 'HALF_FLOAT'),
+    domainBox: () => ({ cx: c[0], cy: c[1], hx: h[0], hy: h[1] }),
+    foldSimFbo: createFbo(sim, sim), velFbo: pair(sim), dyeFbo: pair(dye), dyeTmpFbo: createFbo(dye, dye),
+    blit(target, w, h2) {
+      const pictures = Object.fromEntries(Object.entries(set).filter(([, v]) => Number.isInteger(v) && units[v]).map(([k, v]) => [k, units[v]]));
+      passes.push({ prog, target, w, h: h2, set: { ...set }, pictures });
+    },
+  };
+  const film = createTurnGL({ gl, program: (name) => ({ prog: name, u: names }), createFbo }), turn = turnFor(d);
+  film.setNozzle(0.05); film.setGain(1);
+  let clock = 0;
+  return {
+    film, ctx,
+    step(dt = 1 / 60) { clock += dt; film.setClock(clock); film.flow(ctx, turn, d); return film.ink(ctx, turn, d); },
+    /** A frame's picture: what was shown, and the passes it took. */
+    frame() { passes.length = 0; const shown = film.show(ctx, turn, d, ctx.dyeFbo.read); return { shown, passes: passes.slice() }; },
+    /** The ink's grid is another, as a frame that zooms past 1.75, or back, has it (fluid-gl-frame.js, fitGrids). */
+    dyeGrid(n) { ctx.DYE_RES = n; ctx.dyeFbo = pair(n); ctx.dyeTmpFbo = createFbo(n, n); },
+  };
+}
+
+test('the film in the frame that gives the ink another grid: its layer is drawn as large as the table it reads cell by cell', () => {
+  for (const [sig, text] of [['*642', 'c2.0.0.1_t2.r0.0.1'], ['fff', 't2.r0'], ['*442', 't4.r1.0.r2']]) {
+    const { d } = lay(sig, text), p = filmOnPaper(d), isE = d.kind === 'E';
+    for (let k = 0; k < 60 * (turnFor(d).period * 1.6 + 1) && !p.film.stats().ready; k++) p.step();
+    assert.ok(p.film.stats().ready, `${sig}: a period of the film is kept`);
+    const look = (what) => {
+      const { shown, passes } = p.frame();
+      assert.equal(shown, p.ctx.dyeTmpFbo, `${sig}, ${what}: the picture has the film in it`);
+      const layer = passes.find((x) => x.prog === 'layer');
+      assert.ok(layer, `${sig}, ${what}: the film's layer is made`);
+      assert.equal(layer.target.w, layer.w, `${sig}, ${what}: the pass covers its picture`);
+      assert.equal(layer.set.uRes, layer.w, `${sig}, ${what}: and measures its places by it`);
+      if (!isE) assert.equal(layer.pictures.uLut.w, layer.w, `${sig}, ${what}: a cell of the layer has a cell of the table`);
+      assert.equal(p.film.layer().res, layer.w, `${sig}, ${what}: a zoom window is told the layer's own size`);
+      const last = passes[passes.length - 1];
+      assert.deepEqual([last.prog, last.w, last.pictures.uLayer], ['show', p.ctx.DYE_RES, layer.target], `${sig}, ${what}: what is shown is as fine as the ink`);
+      return layer.w;
+    };
+    p.step(); assert.equal(look('as it was'), 512);
+    for (const n of [1024, 512]) {
+      p.step(); p.dyeGrid(n); look(`the frame that goes to ${n}`);
+      p.step(); assert.equal(look(`the next at ${n}`), n, `${sig}: the next step bakes for the new grid`);
+    }
+  }
+  tcClear();
 });
