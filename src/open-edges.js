@@ -82,10 +82,10 @@ void main() {
   vec3 at = far ? b : a;
   gl_Position = vec4(at.xy + ((far ? wide : -wide)*way + side*wide*vec2(-way.y, way.x))*uPen.xy, at.z, 1.);
   vLine = vec4(far ? l + wide : -wide, side*wide, l, max(1., w));
-  // (a copy's edges pale with its size, and never go: the net thins toward the rim)
-  float size = uCopy.x > 0. ? uCopy.x*2./(1. + abs(M[2][2])) : 1.;
+  // (a copy's edges pale with its size on the screen, and never go: so much of a small tile is line, and no more. The net thins toward the rim, and there is no red ring round a pattern of mirrors)
+  float size = uCopy.x > 0. ? uCopy.x*2./(1. + abs(M[2][2]))*uFrame.x/uPen.x : 1e3, pale = clamp(size/(26.*aInk.w), .3, 1.)*min(1., size/6.);
   if (uBall == 2) w *= smoothstep(-.02, .1, (at.z + .006 - .05*aRow0.w)/-.9);
-  vInk = vec4(aInk.rgb, min(1., w)*aRow1.w*(far ? aTo.w : aFrom.w)*max(.3, min(1., size/.09)));
+  vInk = vec4(aInk.rgb, min(1., w)*aRow1.w*(far ? aTo.w : aFrom.w)*pale);
 }`;
 export const EDGE_FRAGMENT = `
 in vec4 vInk; in vec4 vLine;

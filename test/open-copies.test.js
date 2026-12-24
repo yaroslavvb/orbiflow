@@ -6,6 +6,7 @@ import { landedOf } from '../src/open-landed.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
 import { whole } from '../src/in-steps.js';
 import { rot, tx } from '../src/hyp.js';
+import { EDGE_VERTEX } from '../src/open-edges.js';
 
 const noRest = function* () {}, all = (what) => whole(openCopies(what, noRest));
 /** A square of the plane that slides onto its four neighbours; and one of the hyperbolic plane that slides along its two axes, whose copies never meet again. */
@@ -74,3 +75,14 @@ test('those at rest are one mesh, and so many of its numbers draw them', () => {
     assert.ok(mesh.tri.subarray(0, indices).every((v) => v < 4 * count));
   }
 });
+
+test('no more of a small tile is line than of a large one, or not much, and the edges never go', () => {
+  const line = EDGE_VERTEX.match(/pale = (.*);/)[1], clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  // (how strong the shader draws an edge of a tile that is `size` px large on the screen: read from the program itself)
+  const of = new Function('size', 'aInk', 'clamp', 'min', `return ${line};`);
+  for (const wide of [1.1, 1.5]) {
+    const share = (size) => (2 * wide * of(size, { w: wide }, clamp, Math.min)) / size;
+    for (let size = 400; size > 0.5; size *= 0.9) { assert.ok(share(size) < 0.16, `${size} px: ${share(size)}`); assert.ok(of(size, { w: wide }, clamp, Math.min) > 0.02); }
+  }
+});
+
