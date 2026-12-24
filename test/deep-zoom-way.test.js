@@ -8,8 +8,10 @@ import { createHandChart } from '../src/hand-chart.js';
 import { createPageCamera } from '../src/page-camera.js';
 import { makeModel, settle } from '../src/model.js';
 import { protoStats, scene } from '../src/pattern.js';
-import { viewRadius } from '../src/chart.js';
+import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
 import { ORIGIN, apply, dist } from '../src/hyp.js';
+import { subtilingOf } from '../src/subtiling.js';
+import { leastOn, sheetOf } from '../src/tile-sheet.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
 
 const noop = () => {}, quiet = () => new Proxy({}, { get: () => noop });
@@ -159,4 +161,39 @@ test('a pinch past 16 times walks on from the tiles it has: they are walked afre
       assert.ok(walks <= 2, `${sig}, ${chart}: the tiles were walked afresh at ${walks} of ${steps} steps of the zoom`);
     } finally { pic.end(); }
   }
+});
+
+// (By the rim the walk went 6.6 out wherever the window stood, until Thu 24 Dec 2026. Zoomed in between the middle of the disc and its rim, where
+// the picture shows four tiles of ∗642, thirteen thousand were walked, listed and sent to the card, each as fine as those four.)
+test('past 16 times the walk goes as far as the window does: every tile that shows is listed, and where the rim is out of the picture a few hundred in all', () => {
+  const [W, H] = [1376, 894], places = [];
+  for (let i = 0; i <= 12; i++) for (let j = 0; j <= 8; j++) places.push([(W * i) / 12, (H * j) / 8]);
+  for (const [sig, chart] of [['*642', 'disc'], ['3333', 'disc'], ['ooo', 'disc'], ['*642', 'klein'], ['*642', 'band'], ['*642', 'uhp']]) {
+    const pic = picture(sig, chart, W, H), collar = subtilingOf(pic.m);
+    try {
+      for (const z of [17, 32, 62]) {
+        while (pic.z() < z) pic.camera.zoomPattern(1.12, 0.65 * W, 0.5 * H, Math.log(1.12));
+        const G = pic.disc.hypGeom(), R = viewRadius(G), corner = cornerRadius(G), at = `${sig}, ${chart} at ${pic.z().toFixed(0)} times (camera ${pic.mode()})`;
+        const list = scene(pic.m, R, { skipSegs: true, cache: false }).tiles.map((t) => t.Mc), seen = places.map(([x, y]) => unproject(G, x, y).p);
+        for (const p of seen) assert.ok(Math.acosh(p[2]) < corner + 1e-3 && corner <= R, `${at}: a place of the window lies ${Math.acosh(p[2]).toFixed(2)} out, the corner is at ${corner.toFixed(2)} and the walk goes to ${R.toFixed(2)}`);
+        const most = { '*642': 3000, 3333: 1000, ooo: 500 }[sig];
+        assert.ok(list.length < most, `${at}: ${list.length} tiles are listed`);
+        // (of all the tiles that lie farther out than the walk goes, none reaches into the window)
+        for (const t of scene(pic.m, R + 1, { skipSegs: true, cache: false }).tiles) {
+          const { hull } = sheetOf(collar[t.y]), T = t.Mc;
+          if (!list.some((q) => q === T || q.every((v, i) => Math.abs(v - T[i]) < 1e-6 * T[8]))) for (const p of seen) {
+            const row = [0, 1, 2].map((i) => p[2] * T[6 + i] - p[0] * T[i] - p[1] * T[3 + i]);
+            assert.ok(leastOn(hull, ...row, 1) > 1 + 1e-9, `${at}: a tile that shows is not in the list`);
+          }
+        }
+      }
+    } finally { pic.end(); }
+  }
+  // (the rim in the picture: the walk goes on to the smallest tiles that can be told apart, as before)
+  const pic = picture('3333', 'disc', W, H);
+  try {
+    while (pic.z() < 40) pic.camera.zoomPattern(1.12, W / 2, H / 2 + pic.disc.Rpx(), Math.log(1.12));
+    assert.equal(unproject(pic.disc.hypGeom(), W / 2, H), null, 'the rim is in the picture');
+    assert.equal(viewRadius(pic.disc.hypGeom()), 6.6); assert.equal(cornerRadius(pic.disc.hypGeom()), Infinity);
+  } finally { pic.end(); }
 });
