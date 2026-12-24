@@ -29,7 +29,7 @@ section('a letter typed on the Surface\'s tab does not wait for the figure: the 
       if (open !== sig || !waits || others || now[0].model !== kind || !now[1] || now[1] === was[1]) out.push(`${sig}: ${open} is open, ${waits ? `${others} of ${pictures} pictures of another figure` : 'the letter made the figure'}, then ${now[0].model}${now[1] && now[1] !== was[1] ? '' : ' without its print'}`);
     }
     return out;
-  }, [['oo', 'double'], ['ooo', 'triple'], ['oooo', 'painted'], ['777', 'hyp-pillow'], ['2222', 'pillow'], ['*532', 'painted-round'], ['*333', 'painted-flat']]);
+  }, [['oo', 'double'], ['ooo', 'triple'], ['oooo', 'painted'], ['777', 'hyp-pillow'], ['2222', 'painted-flat'], ['*532', 'painted-round'], ['*333', 'painted-flat']]);
   ok(!wrong.length, 'seven surfaces typed, a figure of every kind: each is open when the letter\'s task ends, and its figure comes after, all at once', wrong.join(' | '));
 
   const at = await page.evaluate(() => {

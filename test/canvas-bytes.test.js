@@ -14,6 +14,8 @@ import { installPace } from '../src/fluid-gl-pace.js';
 import { deviceView } from '../src/device-profile.js';
 import { createTorusTile } from '../src/gl3-torus-tile.js';
 import { createTorusPrint } from '../src/torus-print.js';
+import { makeOpen } from '../src/open-unfold.js';
+import { whole } from '../src/in-steps.js';
 import { decode } from '../src/model.js';
 import { createMockGl } from './_gl-mock.js';
 
@@ -347,8 +349,8 @@ test('the figure\'s painter: an engine\'s canvas that has the picture to itself 
   const vendor = Object.getOwnPropertyDescriptor(globalThis.navigator, 'vendor'), had = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle };
   const inWebKit = (on) => Object.defineProperty(globalThis.navigator, 'vendor', { value: on ? 'Apple Computer, Inc.' : 'Google Inc.', configurable: true });
   try {
-    // o: the fluid makes the whole tile itself, and nothing is painted; 2222: a flat cell, with the canvas of the marks under it; 3333: a disc
-    for (const [sig, layers] of [['o', []], ['2222', ['the fluid', 'the marks']], ['3333', ['the fluid']]]) for (const above of sig === '2222' ? [false, true] : [false]) {
+    // o: the fluid makes the whole tile itself, and nothing is painted; **: a flat cell, with the canvas of the marks under it; 3333: a disc
+    for (const [sig, layers] of [['o', []], ['**', ['the fluid', 'the marks']], ['3333', ['the fluid']]]) for (const above of sig === '**' ? [false, true] : [false]) {
       inWebKit(false);
       const then = painter(sig, { above }), once = then.next(), was = [once, then.next(), then.next()];
       assert.deepEqual(once.drawn.filter(([f]) => f === 'drawImage').map(([, l, ...where]) => [l, ...where]), layers.map((l) => [l, 0, 0, 60, 60]), sig);
@@ -380,9 +382,10 @@ test('the figure\'s painter: an engine\'s canvas that has the picture to itself 
       assert.deepEqual(made(), Array(sig === 'o' ? 1 : 2).fill(['deleteTexture', 'deleteFramebuffer']).flat(), sig);
       s.print.reset('paint', 1);
       if (sig !== '3333') continue;
-      // (the stage laid anew, as Unfold's sheet comes to lie among its copies: the picture that stands on it as it is laid now is worn at once)
+      // (the stage laid anew, as the figure begins to open and goes over to the picture of its one tile: the picture that stands on it as it is laid now is worn at once)
+      whole(makeOpen(decode('k=3333')));
       s.next(); s.next();
-      s.print.unfold({ t: 0, tile: 0.2 });
+      s.print.unfold({ t: 1, tile: 0 });
       assert.deepEqual([s.next(), s.next(), s.next()].map((r) => r.worn.map(([how]) => how)), [['canvas'], [], ['bytes']], sig);
     }
     // (the Ripples run too, by an engine of theirs; the strands are drawn anew only where a hand has asked for another picture, and it is not to wait)

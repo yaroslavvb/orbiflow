@@ -3,12 +3,11 @@
 // a second simulation or step it just to draw another copy.
 import { isDiscShape, printedShape } from './printed-shapes.js';
 import { DOUBLE, doubleDomain } from './double-domain.js';
-import { createDoubleCopies, doublePairs } from './double-copies.js';
-import { createDoubleMesh, foldOf, handleTile } from './double-mesh.js';
-import { TRIPLE, tripleDomain, createTripleCopies, createTripleMesh, triplePairs } from './triple-domain.js';
-import { hypPillowDomain, createHypPillowCopies, createHypPillowMesh, hypPillowFlat, hypPillowSteps } from './hyp-pillow-domain.js';
+import { doubleSteps } from './double-steps.js';
+import { bodyOf, createDoubleMesh } from './double-mesh.js';
+import { TRIPLE, tripleDomain, createTripleMesh, tripleSteps } from './triple-domain.js';
+import { hypPillowDomain, createHypPillowMesh, hypPillowSteps } from './hyp-pillow-domain.js';
 import { createCylinder } from './mirror-cylinder.js';
-import { createPillow, pillowBody } from './unfold-pillow.js';
 import { isPainted, placesOf, wornShape } from './skin-sheet.js';
 import { keep } from './in-steps.js';
 import { makeModel, sigOf } from './model.js';
@@ -17,7 +16,7 @@ import { shapeKey } from './hyp-pieces.js';
 import { centreView, cloneState, geometry, homeRoot } from './tree.js';
 import { tcEffective, tcGet } from './tc-store.js';
 import { transpose3, wrapPi } from './gl-math.js';
-import { inv, mul, rot, tx, toOrigin } from './hyp.js';
+import { I3, inv, mul, rot, tx, toOrigin } from './hyp.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -98,24 +97,23 @@ export function inversePlane([a,b,x,c,d,y]) {
  * by side; ooo with one hole below two, as its tile lies in the pattern from the page's own view. A pillow has none: it stands as
  * its tile lies there, whatever that is.
  */
-const across = (pairs) => pairs.map((p) => p.step);
 const DISC = {
-  double: { stand: 0, fold: DOUBLE, domainOf: doubleDomain, make: (m, d, pairs = doublePairs(m, d)) => ({ mesh: createDoubleMesh(d), steps: across(pairs), flat: () => handleTile(DOUBLE, d), copies: () => createDoubleCopies(m, d, pairs) }) },
-  triple: { stand: -Math.PI / 2, fold: TRIPLE, domainOf: tripleDomain, make: (m, d, pairs = triplePairs(m, d)) => ({ mesh: createTripleMesh(d), steps: across(pairs), flat: () => handleTile(TRIPLE, d), copies: () => createTripleCopies(m, d, pairs) }) },
-  'hyp-pillow': { stand: null, domainOf: hypPillowDomain, make: (m, d) => ({ mesh: createHypPillowMesh(d), steps: hypPillowSteps(d), flat: () => hypPillowFlat(d), copies: () => createHypPillowCopies(d) }) },
+  double: { stand: 0, family: DOUBLE, domainOf: doubleDomain, make: (m, d) => ({ mesh: createDoubleMesh(d), steps: doubleSteps(m, d) }) },
+  triple: { stand: -Math.PI / 2, family: TRIPLE, domainOf: tripleDomain, make: (m, d) => ({ mesh: createTripleMesh(d), steps: tripleSteps(m, d) }) },
+  'hyp-pillow': { stand: null, domainOf: hypPillowDomain, make: (m, d) => ({ mesh: createHypPillowMesh(d), steps: hypPillowSteps(d) }) },
 };
 /** The tile's own disc in the Pattern's world with the view taken off: what the pattern's view V is set before. */
 const homeOf = (domain) => inv(domain.view);
 
-/** What a surface's shape makes of itself, its mesh and its copies, is kept, of the last few of them: a slide of the pattern moves only the eye. */
+/** What a surface's shape makes of itself is kept, of the last few of them: a slide of the pattern moves only the eye. */
 const kept = new Map();
 // (shapeKey says how it is cut, and not of what orders its cone points are: 237 and 334 are cut alike)
 const keptAt = (id, { st }) => [id, st.orders, shapeKey(st)].join('|');
 function discOf(id, model, domain) {
   const key = keptAt(id, model);
   if (kept.has(key)) return kept.get(key);
-  const { mesh, steps, flat, copies } = DISC[id].make(model, domain);
-  let tile = null, tiles = null, { stand } = DISC[id];
+  const { mesh, steps } = DISC[id].make(model, domain);
+  let { stand } = DISC[id];
   if (stand === null) {
     // (as the page opens on the surface: model.js, home)
     const st = cloneState(model.st);
@@ -123,7 +121,7 @@ function discOf(id, model, domain) {
     centreView(st);
     stand = turnIn(nearestCopy(mul(st.view, homeOf(DISC[id].domainOf({ kind: 'H', st, geo: geometry(st) }))), steps));
   }
-  return keep(kept, key, { mesh, steps, stand, get flat() { return tile ??= flat(); }, get copies() { return tiles ??= copies(); } });
+  return keep(kept, key, { mesh, steps, stand });
 }
 
 /** Is the picture the same at every copy of the tile: no colours and no timing go with the motions (tc-store.js)? */
@@ -151,22 +149,15 @@ export function groundOf(copies, made) {
   return { uv, tri: Uint16Array.from(tri) };
 }
 
+/** The closed figure of one of them, worn as the pattern stands now. (How it opens is open-unfold.js's, by this shape) */
 function discUnfold(id, model) {
   const domain = DISC[id].domainOf(model);
   if (!domain) return null;
-  const made = discOf(id, model, domain), { st } = model, { stand } = made;
+  const { mesh, steps, stand } = discOf(id, model, domain), { st } = model;
   // (where a coloring tells the copies apart the figure wears the tile it is made of, wherever that one lies)
-  const V = mul(st.view, homeOf(domain)), view = alike() ? nearestCopy(V, made.steps, stand) : V;
-  return {
-    id, kappa: 1, mesh: made.mesh, view, stand, turn: turnIn(view),
-    // (home: from this disc to the Pattern's world with the view taken off, at the copy that was taken)
-    home: mul(inv(st.view), view),
-    camera: (tile) => discView(view, ease((tile - ALL_OUT) / (1 - ALL_OUT))),
-    alike,
-    get copies() { return made.copies; },
-    get flat() { return made.flat; },
-    ground: (share) => groundOf(made.copies, share),
-  };
+  const V = mul(st.view, homeOf(domain)), view = alike() ? nearestCopy(V, steps, stand) : V;
+  // (home: from this disc to the Pattern's world with the view taken off, at the copy that was taken)
+  return { id, kappa: 1, mesh, view, camera: () => I3, stand, turn: turnIn(view), home: mul(inv(st.view), view) };
 }
 
 /**
@@ -176,9 +167,8 @@ function discUnfold(id, model) {
 export function* makeUnfold(model) {
   const id = printedShape(model), m = makeModel(sigOf(model));
   if (isPainted(id)) yield* placesOf(m);
-  else if (id === 'pillow') yield* pillowBody(m);
   else if (DISC[id] && !kept.has(keptAt(id, m))) {
-    if (DISC[id].fold) yield* foldOf(DISC[id].fold);
+    if (DISC[id].family) yield* bodyOf(DISC[id].family);
     yield;
     discOf(id, m, DISC[id].domainOf(m));
   }
@@ -188,20 +178,18 @@ export function printedUnfold(model, cell) {
   const id = printedShape(model);
   if (isPainted(id)) return wornShape(model, cell);
   if (DISC[id]) return discUnfold(id, model);
-  if (id !== 'cylinder' && id !== 'pillow') return null;
+  if (id !== 'cylinder') return null;
   const [a,b,c,d] = cell.inverse;
   // World -> Pattern's saved camera -> CSS (y down) -> UV in the exact
   // colour/time repeat. Adjacent mirror images can carry different inks.
   // (home: from the tile's own plane to the Pattern's with the view taken off, at the copy that was taken, for a print that is
   // a rule: skin-print.js)
-  const seen = (shape) => ({ ...shape, home: mul(inversePlane(model.st.view), shape.view), view: mul([a,-c,0.5, b,-d,0.5, 0,0,1], shape.view) }), near = alike() ? nearestFlat : undefined;
-  if (id === 'pillow') return { id, ...seen(createPillow(model, near)) };
-  const cylinder = seen(createCylinder(model, near));
+  const strip = createCylinder(model, alike() ? nearestFlat : undefined), home = mul(inversePlane(model.st.view), strip.view), view = mul([a,-c,0.5, b,-d,0.5, 0,0,1], strip.view);
   // Once flat, every strip copy is affine. Four corners suffice even
   // during the projected half-turn about a mirror.
-  const { uv } = cylinder.mesh.at(0), L = model.st.len, h = uv[uv.length-1];
+  const { uv } = strip.mesh.at(0), L = model.st.len, h = uv[uv.length-1];
   const flat = { uv: new Float32Array([0,0, L,0, 0,h, L,h]), tri: new Uint16Array([0,1,2, 2,1,3]) };
-  return { id, ...cylinder, flat };
+  return { id, ...strip, home, view, flat };
 }
 
 const NOWHERE = [0, 0, 0];

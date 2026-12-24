@@ -6,11 +6,15 @@
 // wherever the pattern has been slid; every triangle once; none farther out than it lay, and on oo and ooo much nearer. And
 // the stage: as near as the places read let it come; the whole disc once the sheet lies among its copies; as it was with the
 // scissors on, when it is in sight as the small pane; and no other copies where an assignment gives them colours of their own.
+// (As it opens the figure reads a picture of its one tile, from the press on, and its copies read that too: until Thu 24 Dec
+// 2026 it went over from the nearest copies to its own places on the way, and the whole disc was laid with the first copy.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, decode, shift, settle } from '../src/model.js';
-import { apply, mul, rot, tx } from '../src/hyp.js';
+import { apply, inv, matDiff, mul, rot, tx } from '../src/hyp.js';
 import { printedUnfold } from '../src/printed-unfold.js';
+import { makeOpen, openShape } from '../src/open-unfold.js';
+import { whole } from '../src/in-steps.js';
 import { isDiscShape, printedShape } from '../src/printed-shapes.js';
 import { skinPrint, skinInk, liftOf } from '../src/skin-print.js';
 import { nearCopies, reachOf } from '../src/printed-near.js';
@@ -61,7 +65,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContex
 function stand(hash, kind, { dec = false, theme = true } = {}) {
   const m = decode(hash), told = { chart: '', zoom: 1, frames: [], rule: null, resized: 0, redraws: 0 };
   startRadialParams(areaOfState(m.st), true);
-  const page = { view: { m, chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: dec, mainTab: 'surface' } };
+  const page = { view: { m, chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: dec, mainTab: 'surface' }, pane: {} };
   const disc = { cellScale: 1, setChart: (c) => { told.chart = c; }, setZoom: (z) => { told.zoom = z; }, invalidateSize: () => { told.resized++; } };
   const stage = { setTorusUnfold: (f) => told.frames.push(f), setSkin: (r) => { told.rule = r; }, setTorusTile: (t) => { told.tile = t; }, card: () => 'desktop_high' };
   const stage2 = { querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 580, height: 580 }) };
@@ -90,23 +94,33 @@ test('oo is read off its nearest copies, and a unit of its worst place has 120 p
   assert.ok(was < 30 && now > 120, `${was.toFixed(0)} → ${now.toFixed(0)}`);
 });
 
-test('among its copies the sheet is read off the whole disc; with the scissors on the stage stays as the small pane has it', () => {
-  const { print, told, frame, page } = stand(HIS_OO, 'jets');
+test('as it opens the stage has the one tile, and the whole disc once most of the copies are out; with the scissors on it stays as the small pane has it', () => {
+  const { print, told, frame, page, m } = stand(HIS_OO, 'jets');
   const zoom = told.zoom, redraws = told.redraws;
   assert.ok(zoom > 1);
-  // (while it opens the tile goes over from the nearest copies to its own places, which reach farther: room is made for them)
-  print.unfold({ t: 0.99, tile: 0 });
-  const laid = reachOf(frame().shape.mesh.at(1), mul(frame().view, frame().shape.home));
-  assert.ok(told.zoom < zoom && told.zoom > 1 && standsAt(told, laid) < 0.94 && told.redraws === redraws + 1 && frame().near, 'on its way to its tile');
-  const open = told.zoom;
-  for (const t of [0.7, 0.3, 0]) print.unfold({ t, tile: 0 });
-  assert.ok(told.zoom === open && told.redraws === redraws + 1, 'nothing more changes on that way');
-  print.unfold({ t: 0, tile: 0.2 });
-  assert.deepEqual([told.chart, told.zoom, told.redraws], ['disc', 1, redraws + 2], 'the first copy: the whole disc, drawn again');
+  // (until its opening is made the closed figure stands as it stood)
+  print.unfold({ t: 1, tile: 0 });
+  assert.ok(told.zoom === zoom && told.redraws === redraws && frame().near && !frame().shape.opens, 'nothing is made of how it opens yet');
+  whole(makeOpen(m));
+  print.unfold({ t: 1, tile: 0 });
+  // (a surface whose tile runs far out: the equidistant disc has the more of its pixels there, and all of the tile lies in it)
+  const { reach, home } = openShape(m, printedUnfold(m, { disc: true })), as = [told.chart, told.zoom];
+  assert.deepEqual([...as, told.redraws], ['equi', 1, redraws + 1], 'the press: a picture of the tile is asked for');
+  assert.ok(reach < radialParam('equi') && reach > 0.5 * radialParam('equi'), 'and has room for all of it');
+  // (the closed figure shows its old picture until there is one of the tile, which is drawn from the tile's own middle: the page's view is back after it)
+  assert.ok(frame().near && !frame().shape.opens);
+  const view = m.st.view, from = print.through(() => null, (draw) => (draw(), m.st.view));
+  assert.ok(matDiff(from, inv(home)) < 1e-6 && m.st.view === view, 'seen from its own middle');
+  print.paint(true);
+  assert.ok(frame().shape.opens && !frame().near, 'and then it is the figure that opens that stands there');
+  for (const [t, tile] of [[0.7, 0], [0.3, 0], [0, 0], [0, 0.2], [0, 0.5]]) { print.unfold({ t, tile }); print.paint(true); }
+  assert.deepEqual([told.chart, told.zoom, told.redraws], [...as, redraws + 1], 'nothing more changes on that way, nor with the first copies');
+  print.unfold({ t: 0, tile: 0.6 });
+  assert.deepEqual([told.chart, told.zoom, told.redraws], ['disc', 1, redraws + 2], 'most of the copies are out: the whole disc, drawn again, for what fills the picture between them');
   print.unfold({ t: 0.5, tile: 0 });
-  assert.ok(told.zoom === open && told.redraws === redraws + 3, 'and back');
-  print.unfold(null); print.paint(true);
-  assert.ok(told.zoom === zoom, 'closed again: as near as it was');
+  assert.deepEqual([told.chart, told.zoom, told.redraws], [...as, redraws + 3], 'and back');
+  print.unfold(null); print.paint(true); print.paint(true);
+  assert.ok(told.zoom === zoom && frame().near && !frame().shape.opens, 'closed again: as near as it was');
   const drawn = told.redraws;
   page.layout.decomposing = true;
   print.paint(false);
@@ -152,15 +166,15 @@ test('a slide of the pattern moves the places read with it, and other copies are
 
 test('slid while it stood closed, the figure opens onto the pattern as it stands now, and not as it stood before', () => {
   for (const hash of [HIS_OO, HIS_OOO, 'k=3333', 'k=237']) for (const kind of ['quotient', 'pants', 'jets', 'chain']) {
-    const { print, frame, page, m } = stand(hash, kind), next = decode(hash), made = frame().shape;
-    shift(next, tx(0.12));
-    page.view.m = { ...m, st: { ...m.st, view: next.st.view } }; print.paint(true);
+    const { print, frame, m } = stand(hash, kind), made = frame().shape, opens = () => openShape(m, printedUnfold(m, { disc: true }));
+    whole(makeOpen(m));
+    const before = opens().near;
+    shift(m, tx(0.12)); print.paint(true);
     // (closed, a rule and the nearest copies do not go by the view, and no mesh is made for it)
     if (kind === 'quotient' || frame().near) assert.equal(frame().shape, made, `${hash} ${kind}: no mesh is made while it is closed`);
-    print.unfold({ t: 0.5, tile: 0 });
-    const ends = printedUnfold(page.view.m, { disc: true }).view;
-    frame().shape.view.forEach((v, i) => assert.ok(Math.abs(v - ends[i]) < 1e-9, `${hash} ${kind}: its way ends at the pattern's own view`));
+    print.unfold({ t: 0.5, tile: 0 }); print.paint(true);
     const opened = frame().shape;
+    assert.ok(opened.opens && matDiff(opened.near, opens().near) < 1e-9 && matDiff(opened.near, before) > 0.1, `${hash} ${kind}: its way ends at the pattern's own view`);
     print.paint(true); print.unfold({ t: 0.4, tile: 0 });
     assert.equal(frame().shape, opened, `${hash} ${kind}: and is not made again while nothing moves`);
   }

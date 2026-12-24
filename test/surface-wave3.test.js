@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, refresh } from '../src/model.js';
-import { apply, dist, inv, mul, mdot, lineThrough, mcross, unitLn, unitPt, toDisc, rot, tx } from '../src/hyp.js';
+import { apply, dist, inv, mul, mdot, lineThrough, mcross, unitLn, unitPt, rot, tx } from '../src/hyp.js';
 import { handleWorld } from '../src/unfold-handle-cell.js';
-import { buildUnfoldHandle } from '../src/unfold-handle.js';
-import { isStandardTriple, tripleDomain, createTripleMesh, createTripleCopies } from '../src/triple-domain.js';
-import { isHypPillow, hypPillowDomain, createHypPillowMesh, createHypPillowCopies } from '../src/hyp-pillow-domain.js';
+import { isStandardTriple, tripleDomain, createTripleMesh } from '../src/triple-domain.js';
+import { isHypPillow, hypPillowDomain, createHypPillowMesh } from '../src/hyp-pillow-domain.js';
 import { isDiscShape, printedShape } from '../src/printed-shapes.js';
 import { printedUnfold } from '../src/printed-unfold.js';
 import { fitsEqui } from '../src/torus-print.js';
@@ -22,7 +21,7 @@ const close = (a, b, tol = 1e-6, msg = '') => {
 
 test('isDiscShape classifies disc-backed printed shapes', () => {
   for (const id of ['double', 'triple', 'hyp-pillow']) assert.equal(isDiscShape(id), true, id);
-  for (const id of ['torus', 'cylinder', 'pillow', '', 'figure']) assert.equal(isDiscShape(id), false, id);
+  for (const id of ['torus', 'cylinder', 'painted-flat', '', 'figure']) assert.equal(isDiscShape(id), false, id);
 });
 
 test('ooo tripleDomain glues all 4 hexagons across waists and hinge seam at default and deformed lengths/twists', () => {
@@ -100,7 +99,7 @@ test('ooo tripleDomain glues all 4 hexagons across waists and hinge seam at defa
 
 // The mesh is a sheet of its own since Tue 22 Dec 2026 (handle-sheet.js; his note of 12:04, "a more aesthetically pleasing
 // shape"), cut evenly over the closed surface, where it was Unfold's fold mesh of 9716 points and 18648 triangles.
-test('ooo createTripleMesh and createTripleCopies produce finite closed geometry with UVs inside the disc', () => {
+test('ooo createTripleMesh produces finite closed geometry with UVs inside the disc', () => {
   const m = makeModel('ooo');
   const d = tripleDomain(m);
   const meshCtrl = createTripleMesh(d);
@@ -128,15 +127,6 @@ test('ooo createTripleMesh and createTripleCopies produce finite closed geometry
   assert.equal(posTri, closed.tri.length / 3, `posTri=${posTri}`);
   assert.equal(negTri, 0, `negTri=${negTri}`);
 
-  const flat = meshCtrl.at(0);
-  assert.ok(Number.isFinite(flat.pos[0]));
-
-  const copies = createTripleCopies(m, d);
-  assert.ok(copies.count >= 1 && copies.count <= 121, `copies=${copies.count}`);
-  for (let i = 0; i < copies.count; i++) {
-    const g = copies.at(i, 1);
-    assert.ok(g && g.every(Number.isFinite), `copy ${i} finite`);
-  }
   assert.equal(typeof fitsEqui(m, 3), 'boolean');
   assert.ok(printedUnfold(m, { disc: true }));
 });
@@ -174,9 +164,6 @@ test('all 17 finite-cone hyperbolic pillows match exactly and produce valid clos
       if (r > maxR) maxR = r;
     }
     assert.ok(maxR < 0.90, `${sig} maxR=${maxR}`);
-    // (a pillow opens in its print since his note of Tue 22 Dec 2026, 12:28: there was one copy here, a stand-in)
-    const copies = createHypPillowCopies(d);
-    assert.ok(copies.count > 40 && copies.count <= 3001, `${sig} copies ${copies.count}`);
   }
   for (const excluded of ['*642', 'o**', '*632', 'o2', 'x', '23i', '222i']) {
     assert.notEqual(printedShape(makeModel(excluded)), 'hyp-pillow', excluded);

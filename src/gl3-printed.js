@@ -1,4 +1,4 @@
-// A single changing vertex buffer for the live double torus or cylinder.
+// A single changing vertex buffer for the figure that wears its print.
 // Static UVs and indices are uploaded only when switching meshes. Tiles
 // use the smaller flat mesh. The original figure pipeline owns the eye,
 // exposure and material (gl3.js).
@@ -253,9 +253,7 @@ vec3 globeLit(vec3 c, vec3 q) {
 // The page's own figure, painted (skin-sheet.js), has two sides, and the other one has each piece in its other tone, as the pattern has a
 // mirror image: 0, all is seen as the pattern is; 2, all as its mirror image; 1 and 3, the front of a triangle so and its back the other way.
 uniform int uBehind;
-// Is the open tile seen from within the closed figure? Then its ground is the figure's inside, on the copies too (a flat pillow: unfold-pillow.js).
-uniform bool uWithin;
-// And for the page's own figure as it opens (open-unfold.js): 1, the front of its open tile is the figure's outside; 2, its inside; 0, it is another shape.
+// For a figure as it opens (open-unfold.js): 1, the front of its open tile is the figure's outside; 2, its inside; 0, it is another shape.
 uniform int uSide;
 // The page's own figure has ends that run on for ever and fade: a cusp's horn, a corner at infinity (rim.js, openEndsOf; leftAt is this). uEndPart: 0 there is
 // none; 1 only what has not begun to fade; 2 only what has, which is drawn after the rest and over it. (uEnds -1: the figure opens, and a normal is as long as there is
@@ -444,7 +442,6 @@ export function createPrintPass(gl, program, unit, edges = null) {
     const e = smooth((tile - ALL_OUT) / (1 - ALL_OUT)), most = (near + (1 - near)*f.face)**(1 - e) * (f.disc ? Math.max(1, frame.zoom) : frame.zoom)**e;
     const worn = wear?.on, undo = f.kappa > 0 ? inv : inv3;
     wear?.look(u, px, most);
-    if (u.uWithin) gl.uniform1i(u.uWithin, +!!shape.within);
     if (u.uBehind) gl.uniform1i(u.uBehind, behind ?? (opens ? +(!copy && !!shape.closed.front) : { up: 1, down: 3 }[shape.front] ?? 0));
     if (u.uSide) gl.uniform1i(u.uSide, shape.side || 0);
     if (u.uTurning) gl.uniform1i(u.uTurning, 0);

@@ -27,7 +27,6 @@ export const movingShapes = {
   double: 'Double torus',
   triple: 'Triple torus',
   cylinder: 'Cylinder',
-  pillow: 'Pillow',
   'hyp-pillow': 'Pillow',
 };
 
@@ -58,7 +57,7 @@ export function drawMovingShape(g, id, px, ink) {
       g.arc(x, y, 0.075, 0, 2*Math.PI, true);
     }
     g.fill();
-  } else if (id === 'pillow' || id === 'hyp-pillow') {
+  } else if (id === 'hyp-pillow') {
     g.arc(0.5, 0.5, 0.34, 0, 2*Math.PI);
     g.fill();
   } else {

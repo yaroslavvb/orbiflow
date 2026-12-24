@@ -11,8 +11,9 @@ import { whole } from '../src/in-steps.js';
 import { onOpening, openingSheet } from '../src/handle-domain.js';
 import { DOUBLE, doubleDomain } from '../src/double-domain.js';
 import { TRIPLE, tripleDomain } from '../src/triple-domain.js';
-import { createFoldedSurfaceMesh, foldOf } from '../src/double-mesh.js';
+import { bodyOf } from '../src/double-mesh.js';
 import { printedUnfold } from '../src/printed-unfold.js';
+import { makeOpen, openShape } from '../src/open-unfold.js';
 import { modelPose } from '../src/gl3-model.js';
 import { skinPrint } from '../src/skin-print.js';
 import { nearCopies } from '../src/printed-near.js';
@@ -27,13 +28,15 @@ function moved(sig, by = {}) {
   for (const [c, [len, tw]] of Object.entries(by)) { if (len !== null) setLen(m, +c, len); if (tw !== null) setTw(m, +c, tw); }
   return m;
 }
+/** It on its way open. */
+const opening = (m, closed) => { whole(makeOpen(m)); return openShape(m, closed); };
 const farthest = (a, b) => { assert.equal(a.length, b.length); let most = 0; for (let i = 0; i < a.length; i++) most = Math.max(most, Math.abs(a[i] - b[i])); return most; };
 
 test('the sheet, laid once, has each point where it is by itself, however the sliders were moved before', () => {
   // (Lengths before Twists and after them: what a point brings to the map is kept from the first Length on)
   const WAYS = [{ 1: [null, 0.21] }, {}, { 2: [2.7, null] }, { 1: [null, 0.21] }, { 1: [2.4, -0.16], 2: [1.7, 0.23], 3: [3.3, -0.11] }, { 3: [null, 0.4] }, {}];
   for (const [sig, family, domainOf] of FAMILIES) {
-    const { sheet } = whole(foldOf(family));
+    const { sheet } = whole(bodyOf(family));
     for (const by of WAYS) {
       const d = domainOf(moved(sig, by)), uv = d.uv(sheet);
       for (let i = 0; i < sheet.n; i += 23) {
@@ -46,7 +49,7 @@ test('the sheet, laid once, has each point where it is by itself, however the sl
 
 test('a hexagon whose Lengths stand as they were goes the short way, to where the long one leads', () => {
   for (const [sig, family, domainOf] of FAMILIES) {
-    const { sheet } = whole(foldOf(family));
+    const { sheet } = whole(bodyOf(family));
     const mapped = [], told = { ...sheet, shares(h) { mapped.push(h); return sheet.shares(h); } };
     for (const tw of [0, 0.17, -0.38]) {
       const twists = Object.fromEntries([1, 2, 3].map((c) => [c, [null, tw * (4 - c) / 3]])), at = domainOf(moved(sig, twists)).uv(told);
@@ -65,21 +68,12 @@ test('a hexagon whose Lengths stand as they were goes the short way, to where th
   }
 });
 
-test('one closed body for every Length and Twist, and each mesh folds by itself', () => {
-  for (const [sig, family, domainOf] of FAMILIES) {
-    const of = (by) => printedUnfold(moved(sig, by), { disc: true }).mesh, a = of({}), b = of({ 1: [null, 0.3], 2: [2.6, null] });
-    const A = a.at(1), B = b.at(1), pos = A.pos.slice(), norm = A.norm.slice();
-    assert.ok(A.body && A.body === B.body, sig);
-    assert.ok(A.pos !== B.pos && farthest(A.pos, B.pos) === 0 && farthest(A.norm, B.norm) === 0, sig);
+test('one closed body for every Length and Twist, and only the pattern lies elsewhere on it', () => {
+  for (const [sig] of FAMILIES) {
+    const of = (by) => printedUnfold(moved(sig, by), { disc: true }).mesh.at(1), A = of({}), B = of({ 1: [null, 0.3], 2: [2.6, null] });
+    assert.ok(A.body && A.body === B.body && A.pos === B.pos && A.norm === B.norm && A.tri === B.tri, sig);
+    assert.ok(A.pos === A.body.pos && A.norm === A.body.norm, `${sig}: what the card keeps is what it is told`);
     assert.ok(farthest(A.uv, B.uv) > 0.05, `${sig}: the pattern lies elsewhere on it`);
-    // (made from nothing it is the same; and one of them opened leaves the other shut, and shuts again as it was)
-    const { sheet, ...fold } = whole(foldOf(family)), own = createFoldedSurfaceMesh({ ...fold, shut: null, pos: new Float32Array(3 * sheet.n), uv: A.uv, tri: sheet.tri }).at(1);
-    assert.ok(farthest(own.pos, pos) === 0 && farthest(own.norm, norm) === 0, sig);
-    a.at(0.4);
-    assert.ok(farthest(A.pos, pos) > 0.05 && farthest(B.pos, pos) === 0, sig);
-    a.at(1);
-    assert.ok(farthest(A.pos, pos) === 0 && farthest(A.norm, norm) === 0, sig);
-    assert.equal(domainOf(moved(sig)).uv(sheet).length, A.uv.length);
   }
 });
 
@@ -108,9 +102,9 @@ test('while a slider moves, the card is sent where the pattern lies and nothing 
   try {
     const sent = [], read = [], stage = stageOf(sent, read);
     let at = 1000;
-    /** What is sent for one picture of the closed figure (t: Unfold's own way, for a sheet that is on its way open; parts: read off the nearest copies). */
+    /** What is sent for one picture of the closed figure (t: under 1 it is on its way open, by a shape of its own; parts: read off the nearest copies). */
     const show = (sig, by, t = 1, parts = false) => {
-      const m = moved(sig, by), shape = printedUnfold(m, { disc: true }), { uv, tri } = shape.mesh.at(t);
+      const m = moved(sig, by), closed = printedUnfold(m, { disc: true }), shape = t < 1 ? opening(m, closed) : closed, { uv, tri } = shape.mesh.at(t);
       const near = parts ? nearCopies(m, skinPrint(m, 'quotient'), { uv, tri }, shape.home) : null;
       sent.length = read.length = 0;
       stage.setTorusUnfold({ t, tile: 0, shape, view: m.st.view, near });
@@ -129,7 +123,7 @@ test('while a slider moves, the card is sent where the pattern lies and nothing 
         assert.ok(all === 1 && sent[0] === uv, `${sig} ${JSON.stringify(by)}: ${all} arrays sent`);
       }
     }
-    // (open a little and shut again: the body goes with it, and comes back)
+    // (open a little and shut again: it opens by a sheet of its own, and the body comes back)
     assert.ok(show('ooo', {}, 0.9).body.length > 1);
     assert.ok(show('ooo', {}, 1).body.length > 1);
     assert.equal(show('ooo', { 1: [null, 0.2] }).all, 1);

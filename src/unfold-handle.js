@@ -128,19 +128,6 @@ function put(W, rec, st, out, o) {
   out[o] = X * kk; out[o + 1] = Y * kk; out[o + 2] = Z * kk;
 }
 
-/**
- * The fold of any points of the sheet: U their places in the cell's own frame, piece the leaf each is on. -> (t, out), which
- * puts them into out where they are at t. (A drawing with a mesh of its own folds by it: double-mesh.js.)
- */
-export function foldPoints(W, U, piece) {
-  const recs = Array.from(piece, (p, v) => recOf(W, [U[3 * v], U[3 * v + 1], U[3 * v + 2]], p)), st = newState();
-  return (t, out) => {
-    stateAt(W, t, st);
-    for (let v = 0; v < recs.length; v++) put(W, recs[v], st, out, 3 * v);
-    return out;
-  };
-}
-
 // ---- the print -------------------------------------------------------------------------------------------------------
 /** The disc of the Poincaré picture of the hyperbolic disc about c of the radius R: [x, y, r]. */
 function roundOf(c, R) {
