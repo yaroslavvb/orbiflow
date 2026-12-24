@@ -16,6 +16,7 @@ export const filmGLSL = `
   uniform float pull;
   vec2 blown(vec2 p) { return read(shot,pageAt(p,ahead,1.,0)).xy; }
   vec2 caught(vec2 p) { return -read(mirrored,pageAt(p,sum,-1.,0)).xy; }
+  vec2 both(vec2 p) { return flow(p)+caught(p); }
   // Small differences grow in a fluid, so it never comes round to a hair. Pull it toward
   // the film of the last tick.
   vec3 hold(vec2 p) { return vec3(mix(flow(p),blown(p),pull),pressure(p)); }`;
@@ -52,10 +53,8 @@ export function filmOf({ turned, first, divisions, write }, m, flowField) {
 
   // Take a shot of the flow. The more of them are left, the less each is pulled. So the way
   // to the film of the last tick gets shorter in even steps, and the end leads to the start.
-  // Without a second kind of jets a steady pull keeps the plumes calm.
-  const steady = turned ? 0 : 0.09;
   function take(i, velocity, spare) {
-    const pull = i < tick ? 0 : Math.max(steady, 1 / (end - i));
+    const pull = i < tick ? 0 : 1 / (end - i);
     write(spare, 'hold(p)', { velocity, ...shotOf(i), pull });
     write(film[mod(i, tick)], 'flow(p)', { velocity: spare });
     taken = i;

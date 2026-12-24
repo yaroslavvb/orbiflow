@@ -6,29 +6,21 @@ import { pressureOf } from './pressure.js';
 
 export const flowGLSL = (aspect) => `
   uniform sampler2D velocity;
-  uniform vec2 aspect;
   uniform float dt, seconds; // a step and the time
-  // The look of the flow, by the second: what it loses, and how much it is smoothed and
-  // swirled.
-  const float DRAG = .846, SMOOTH = 7., SWIRL = 3.;
+  // What the flow loses by the second, and how far it spreads, in areas of a texel.
+  const float DRAG = .846, SPREAD = 15.;
   vec2 flux(vec2 p) { return read(velocity,p).xy; }
   vec2 flow(vec2 p) { return flux(p)/scale(p); }
   float pressure(vec2 p) { return read(velocity,p).z; }
   // How far a velocity at p takes a point of the page in so many seconds.
   vec2 drift(vec2 v, vec2 p, float seconds) { return seconds*v/(scale(p)*span*side); }
-  float curl(vec2 p) {
-    mat2 d = mat2(flux(p+dx)-flux(p-dx),flux(p+dy)-flux(p-dy));
-    return .5*(aspect.x*d[0].y-aspect.y*d[1].x)/(scale(p)*scale(p));
-  }
-  vec2 stir(vec2 p) {
-    vec2 mean = .25*(flow(p+dx)+flow(p-dx)+flow(p+dy)+flow(p-dy));
-    vec2 v = mix(flow(p),mean,1.-exp(-SMOOTH*dt));
-    // Where time turns round the pressure is a better one, and the plumes roll up by themselves.
-    if (phases > divisions) return v;
-    // On the ridge of a curl its slope has no direction. So the swirl goes out there,
-    // or it would fray the edges of the ink.
-    vec2 g = aspect*vec2(abs(curl(p+dx))-abs(curl(p-dx)),abs(curl(p+dy))-abs(curl(p-dy)));
-    return v+SWIRL*dt*curl(p)*vec2(g.y,-g.x)/(length(g)+.5*abs(curl(p))+1e-6);
+  // The flow after what its thickness spreads in a step. A look between two texels, a part f of
+  // the way, spreads it by f(1-f) already. Take that off, or a fast stream would be thicker than
+  // a slow one. A page has as many texels up as across, so on a long one they are long too. On one
+  // of more than four squares five looks could not spread so far across, and next to nothing along.
+  vec2 smoothed(vec2 p) {
+    vec2 f = fract(p/(dx+dy)-.5), s = .5*(SPREAD*dt*clamp(span.yx/span,.25,4.)-f*(1.-f));
+    return (1.-2.*(s.x+s.y))*flow(p)+s.x*(flow(p+dx)+flow(p-dx))+s.y*(flow(p+dy)+flow(p-dy));
   }
   // What goes straight from a to b in the disc turns by along(a,b), for a straight line is
   // an arc there.
@@ -36,12 +28,12 @@ export const flowGLSL = (aspect) => `
     vec2 way = normalize(vec2(1.,0.)+.25*curvature*times(bar(a),b));
     return times(way,way);
   }
-  // The flow after a wind has carried it along.
-  vec2 moved(vec2 p, vec2 wind) {
-    vec2 q = p-drift(wind,p,dt);
-    return exp(-DRAG*dt)*times(along(fromPage(fract(q*side)),fromPage(fract(p*side))),stir(q));
+  // The flow after a wind has carried it along, the one in the middle of the way.
+  vec2 moved(vec2 p, vec2 middle, vec2 wind) {
+    vec2 q = p-drift(wind,middle,dt);
+    return exp(-DRAG*dt)*times(along(fromPage(fract(q*side)),fromPage(fract(p*side))),smoothed(q));
   }
   ${pressureOf(aspect)}
   // The pressure half way, and the flow without its divergence with the whole of it.
   vec3 press(vec2 p) { return vec3(flow(p),early(p).z); }
-  vec3 project(vec2 p) { vec3 all = late(p); return vec3((flux(p)-all.xy)/scale(p),all.z); }`;
+  vec3 freed(vec2 p) { vec3 all = late(p); return vec3((flux(p)-all.xy)/scale(p),all.z); }`;

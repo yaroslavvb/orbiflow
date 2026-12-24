@@ -1,6 +1,6 @@
 // Every feature of a surface carries jets. A jet starts beside its feature and blows
 // away from it, so a corner wears a flower and a cone a pinwheel. The numbers are those
-// of the full app.
+// of the full app, but for the pinwheels.
 import { identity } from '../../copies.js';
 import { fold, homeOf } from '../../fold.js';
 import { TAU, apply, clamp, compose, dot, flip, horo, minus, mul, rotation, sum, unit } from '../../math.js';
@@ -19,28 +19,27 @@ function jetsOf({ G, kind, cost, walls, features }, tc, radius) {
     const frame = compose(from, rotation(turn), G.slide(out), rotation(tilt));
     return { frame, own: 0, radius, sway: 0.5, wander: 0, ...more };
   }
-  // Six radii between the streams about a point leave room for the fluid to
-  // come back. Those about a point of high order are thinner.
-  const slim = (order) => radius * clamp(3.2 / order, 0.45, 1);
+  // Six radii between the streams about a point leave room for the fluid to come back.
   function apart(r, angle) {
     const out = (3 * r) / Math.sin(angle);
     return kind === 'H' ? Math.asinh(out) : out;
   }
 
+  // The streams about a cone are tilted, so that it wears a pinwheel. Their whirl grows with
+  // the square of their number, and a strong one would swallow its own ink.
   function cone({ home, order }, i) {
     const wedge = TAU / 2 / order;
-    const r = slim(order);
     const turn = (i % 2 ? 0.75 : 0.25) * wedge;
-    return [jet(home, turn, apart(r, wedge), 0.9, { radius: r, sway: 0.4, wander: 0.25 })];
+    return [jet(home, turn, apart(radius, wedge), 3.6 / order ** 2, { sway: 0.4, wander: 0.25 })];
   }
   // Run along a mirror, so that a jet and its image are one plume. A mirror
   // that moves the clock or the inks would split it. Between two of those
   // keep to the middle. On a sphere the four petals of a right angle would
-  // close into two, so spread them.
+  // close into two, so spread them. The streams about a corner of high order are thinner.
   function corner({ home, order }) {
     const point = apply(home, G.origin);
     const wedge = TAU / 2 / order;
-    const r = slim(order);
+    const r = radius * clamp(3.2 / order, 0.45, 1);
     const [a, b] = ['from', 'to'].map((end) =>
       walls.findIndex((w) => w.what.type === 'mirror' && w[end] && G.dist(w[end], point) < 1e-3),
     );
