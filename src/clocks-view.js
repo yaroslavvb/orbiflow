@@ -255,7 +255,7 @@ export function createClocksView(deps) {
   /** One frame of a flat surface on Riemann's sphere or the projective disc, on the ball's own canvas. true if it was drawn there. */
   function drawBall(size) {
     const m = deps.getModel(), disc = deps.getDisc();
-    if (!m || m.kind !== 'E' || !disc || (disc.euclidChart !== 'riemann' && disc.euclidChart !== 'proj') || typeof disc.euclidGeom !== 'function' || !ball.prepare()) return false;
+    if (!m || m.kind !== 'E' || !disc || (disc.euclidChart !== 'riemann' && disc.euclidChart !== 'proj') || typeof disc.euclidGeom !== 'function' || !ball.prepare(disc.zoom > 8)) return false;   // (farther in than that, with the plane's infinity in sight, the canvas's walk has no copy large enough to draw)
     const t1 = nowMs(), dark = isDark(), bg = groundRgb(dark), at = bg && scene(size);
     if (!at) return false;
     const t = still ? CLOCK_PERIOD / 2 : time(), cls = kindsAt(set, still, t), tLay = nowMs();

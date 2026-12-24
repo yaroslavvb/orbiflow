@@ -11,6 +11,7 @@ import { planeSublatticeVectors } from './plane-sublattice.js';
 import { I3, apply, inv, mul } from './hyp.js';
 import { doubleDomain } from './double-domain.js';
 import { tripleDomain } from './triple-domain.js';
+import { ZOOM_MAX } from './chart-common.js';
 import { radialParam } from './radial-chart.js';
 import { radialPainter, radialViewDraws } from './plan-views.js';
 import { coatGround, coatPixels } from './plan-surface.js';
@@ -253,7 +254,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** What the figure is told of the picture it reads: the one that stands as `how` says. */
   const readAs = ({ chart, reach, lens }) => { cell = { disc: true, chart, reach, lens }; };
   function reset(mode, patZoom) {
-    zoom = patZoom;
+    // (a flat surface ends as the plane has it, no nearer than the plane goes: on Riemann's sphere the zoom is the ball's)
+    zoom = page.view.m?.kind === 'E' ? Math.min(ZOOM_MAX, patZoom) : patZoom;
     // (Plain, the page's own figure is drawn bare, and no sheet is made of it)
     const model = page.view.m, on = mode && mode !== 'tiled' && printedShape(model), id = mode === 'plane' && isPainted(on) ? '' : on, painted = mode === 'paint', printKind = page.print.kind;
     const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedUnfold(model) : null;

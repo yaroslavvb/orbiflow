@@ -706,7 +706,7 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     }
     for (let j = 0; j < 3; j++) { Ts[2 * j] = pRaw[2 * j] - fx; Ts[2 * j + 1] = pRaw[2 * j + 1] - fy; }
   }
-  const canDraw = () => !!made.ask(ready) && !gl.isContextLost();
+  const canDraw = (now = false) => !!made.ask(ready, now === true) && !gl.isContextLost();
   function draw(o) {
     const { W, H, dpr, G } = o, w = Math.round(W * dpr), h = Math.round(H * dpr);
     if (!G || (G.chartId !== PROJ_ID && G.chartId !== RIEMANN_ID) || !(w > 2 && h > 2) || !canDraw() || !lay(o.set)) return false;
