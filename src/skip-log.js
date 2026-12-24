@@ -10,7 +10,7 @@ import {
   METRIC_VERSION, INTERACTION_ACTIONS, paneForAction,
   MAX_ACTIONS_PER_EPISODE, MAX_TRACE_STEPS, MAX_SWIPES_PER_EPISODE, MAX_TIER_EVENTS,
   safeStorageGet, safeStorageSet, readParam, normalizeEndpoint, classifyHost, randomToken,
-  episodeProducer, eligibleForCollector,
+  episodeProducer, isDriven, eligibleForCollector,
   round1, round2, round3, round1OrNull, round2OrNull, wholeMs, wholeCount, wholeOr, pptOr, firstPositive, newSeries, grownBy, handoverOf, ghostGenOf, ghostMaxOf,
   shortGpuLabel, collectDeviceInfo, deviceViewport, normalizeViewSnapshot,
   formatUiEventStep, formatTopStages, resolvePrimaryAction, relMsFromEventTime, countsSince, latestHandover, formatSwipeEntry, formatTierEventEntry,
@@ -112,7 +112,7 @@ export function createSkipLogger(deps = {}) {
   const hostname = String(deps.hostname !== undefined ? deps.hostname : (loc?.hostname || ''));
   const protocol = String(deps.protocol !== undefined ? deps.protocol : (loc?.protocol || ''));
   const origin = String(deps.origin !== undefined ? deps.origin : (loc?.origin && loc.origin !== 'null' ? loc.origin : '') || '');
-  const isWebdriver = !!(deps.webdriver !== undefined ? deps.webdriver : nav?.webdriver), attachLifecycle = deps.attachLifecycle !== false;
+  const isWebdriver = deps.webdriver !== undefined ? !!deps.webdriver : isDriven(nav), attachLifecycle = deps.attachLifecycle !== false;
   const host = classifyHost(hostname, protocol), app = String(deps.app || 'orbiflow');
   const searchStr = deps.search !== undefined ? deps.search : (typeof loc?.search === 'string' ? loc.search : '');
   const hashStr = deps.hash !== undefined ? deps.hash : (typeof loc?.hash === 'string' ? loc.hash : '');

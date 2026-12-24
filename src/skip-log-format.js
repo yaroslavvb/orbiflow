@@ -86,11 +86,17 @@ export function readParam(name, search = '', hash = '') {
   return q !== null ? q : fromQuery(hash);
 }
 
+// A browser that a machine drives says so in navigator.webdriver, or in its own name: a headless Chrome that was started
+// with no word of it, the browser pane of a desktop assistant, a robot that reads the web ("compatible;", or where to ask
+// about it). From 16 to 23 Dec 2026 one in eight of the pictures that the telemetry called lost was lost in such a browser.
+const MACHINES = /HeadlessChrome|Lighthouse|\bClaude\/|\bcompatible;|\+https?:/;
+export const isDriven = (nav) => !!nav?.webdriver || MACHINES.test(String(nav?.userAgent || ''));
+
 // Producer describes the run. A human visit can be idle, and synthetic
 // input can look exactly like a real drag. Never infer it from actions.
-export function episodeProducer(search, hash, webdriver) {
+export function episodeProducer(search, hash, driven) {
   if (readParam('lab', search, hash) === 'budget') return 'lab';
-  if (webdriver || readParam('repro', search, hash)) return 'agent';
+  if (driven || readParam('repro', search, hash)) return 'agent';
   return 'human';
 }
 
