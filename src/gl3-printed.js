@@ -386,6 +386,8 @@ const GATHERS = 0.5;
  * shows its other side here and there: so the tile comes over the figure in the first hundredth of the way, and goes as it shuts. (The bare figures have the same: gl3.js, bareLeft)
  */
 const SHUT_TILL = 0.02;
+/** The copies fewer sides away from the tile than this are the near ones. */
+const NEAR = 3;
 /** How far a flat surface's end pales in the bare figure (gl3-shaders.js, vT.y 2). */
 const PALE = 0.72;
 function shutLeft({ shape, t, plain }) {
@@ -695,8 +697,12 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       for (let i = still?.count ?? resting; i < copies.count; ++i) {
         const placement = copies.at(i, made);
         if (late < 1 && i === shape.copies.count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, 1 - late); }
+        if (!placement) continue;
+        // (one that turns over a mirror stands upright first, a sliver along an arc, and in long triangles it went out over that: the near ones, large as they are, are drawn in small ones, open-fine.js)
+        const single = shape.landed?.worn?.[i] === 2, m = shape.fine && !single && copies.depth(i) < NEAR && Math.abs(det(placement)) < 1 - 1e-6 ? shape.fine : shape.flat;
+        upload(m, t);
         // (a copy on its way shows the ink of the place it will land on)
-        if (placement) lay(shape.flat, placement, own ?? copies.at(i, 1), layerOf(i, copies.count), () => landing(shape, wear.rule, i), undefined, shape.landed?.worn?.[i] === 2);
+        lay(m, placement, own ?? copies.at(i, 1), layerOf(i, copies.count), () => landing(shape, wear.rule, i), undefined, single);
       }
       if (late < 1) { gl.disable(gl.BLEND); gl.uniform1f(u.uGone, 0); }
     }
