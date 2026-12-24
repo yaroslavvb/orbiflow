@@ -20,8 +20,8 @@ import { emitModel, SEAM } from './gl3-model.js';
 import { emitPrintedHull, standing } from './gl3-printed.js';
 import { leftAt } from './rim.js';
 
-/** Half as thick as this the loop about two chosen ends is drawn, in radii of a figure that is cut. */
-const LOOP = 0.0115;
+/** Half as thick as this the loop about two chosen ends is drawn, in radii of a figure that is cut: in the colour of what is chosen, which stands out from any print. */
+const LOOP = 0.015;
 /** The most ends a ball can have (the balls' shader has room for as many). */
 export const MAXE = 48;
 
@@ -337,7 +337,7 @@ export function createFigureMesh() {
         for (const l of printed.seams || []) extrudeCurve(G, l.points, l.closed, SEAM, red, 8);
         // (and the loop about two chosen ends, along which Cut would cut: body-figure.js)
         const dashes = printed.figure?.dashes() ?? [];
-        if (dashes.length) { const { r, u, e } = standing(printed), thick = LOOP * printed.figure.size; for (const l of dashes) extrudeCurve(G, l.map((p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2])), false, thick, th.cut || th.ink, 8); }
+        if (dashes.length) { const { r, u, e } = standing(printed), thick = LOOP * printed.figure.size; for (const l of dashes) extrudeCurve(G, l.map((p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2])), false, thick, th.hi || th.ink, 8); }
       }
       else emitModel(G, p, deco, th, beads);
     }

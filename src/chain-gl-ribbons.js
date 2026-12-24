@@ -5,6 +5,7 @@ import { scaleMax } from './chart.js';
 import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
 import { ringStep } from './paint-2d.js';
+import { radialDr } from './radial-chart.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
 
 const DEFAULT_CENTER_PT = [0, 0, 1];
@@ -199,6 +200,18 @@ function runRibbonPassList(ctx, frame, batches, look, minAdd, mulAdd, r, g, b, a
   }
 }
 
+/** The light about the bands of a chosen end is so wide at the least, px. */
+const LIT_LEAST = 0.8;
+/**
+ * That light: `px` wide in the middle of a round picture, and farther out as much narrower as the bands themselves are. So it has one width in every copy of the pattern, as the
+ * pattern measures. (Until Thu 24 Dec 2026 it had `px` at every place of the picture. A closed surface reads its print off several copies, and the light had a step, or a row of
+ * teeth, wherever one of them met the next: Pebbles on oo with two ends chosen for Cut.)
+ */
+function runLitPassList(ctx, frame, batches, look, px, mulAdd, [r, g, b, a]) {
+  const { G, isDisc, isRadial, chartRpx, ribbon } = frame, middle = isDisc ? chartRpx / 2 : isRadial ? chartRpx * radialDr(G.rk, G.ra, 0) : 0;
+  for (const q of batches) if (q.look === look) drawRibbonBatchPass(ctx, frame, q, middle ? LIT_LEAST : px, middle ? Math.max(mulAdd, (px * (frame.pen || 1)) / (2 * (q.poly.rib || ribbon) * middle)) : mulAdd, r, g, b, a, 0);
+}
+
 const strandsOf = (got) => (got.strands ? got : [got]);
 const cosetColsOf = (got) => (Array.isArray(got.cosetColors) && got.cosetColors.length ? got.cosetColors : null);
 /** How far a strand goes from its tile's place, for the test of its size: 0 is no test (the plane). An open one is as long as it is drawn. */
@@ -283,9 +296,9 @@ export function drawRibbonsLayer(ctx, frame) {
         for (let bi = 0; bi < tierBatches[t].length; bi++) batches.push(tierBatches[t][bi]);
       }
       if (batches.length && !tileMode && litBands.has(f)) {
-        runRibbonPassList(ctx, frame, batches, 'mail', 4.0, 0.9, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
-        runRibbonPassList(ctx, frame, batches, 'edge', 5.0, 0.0, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
-        runRibbonPassList(ctx, frame, batches, 'plain', 4.0, 0.0, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
+        runLitPassList(ctx, frame, batches, 'mail', 4.0, 0.9, hiCol);
+        runLitPassList(ctx, frame, batches, 'edge', 5.0, 0.0, hiCol);
+        runLitPassList(ctx, frame, batches, 'plain', 4.0, 0.0, hiCol);
       }
       drawFillStrandList(ctx, frame, groupFill, f, baseList, extraList, totalAt, cLin, cullPxMin, flipFilter, tierTotals[3], cosetFilter);
       if (!batches.length) return;

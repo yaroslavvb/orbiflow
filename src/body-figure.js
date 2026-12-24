@@ -18,11 +18,13 @@
 //     after(before, model)     the model has been cut another way: the body goes on from where it is
 //     stand(apart, at)         how far the cuffs are out, 0 to 1, at that time: puts the points where they stand. true while a cut is on its way
 //     loopAbout(model, ends)   the loop that Cut would cut along, about two ends; none for fewer
+//     whole(model)             in steps: its closed shape as Unfold opens it (open-unfold.js), and formOf(model): what that opening is known by
 
 import { I3, inv, mul } from './hyp.js';
-import { bodyAfter, bodyFor, fits, placesOf } from './body-map.js';
+import { bodyAfter, bodyFor, fits, isJoint, placesOf } from './body-map.js';
 import { cutBody, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreadOf } from './body-cut.js';
 import { dressed } from './body-print.js';
+import { openedAs, placesOn } from './body-open.js';
 import { wornShape, PAINTED } from './skin-sheet.js';
 import { figureOf } from './printed-shapes.js';
 import { printedUnfold, turnIn } from './printed-unfold.js';
@@ -36,6 +38,7 @@ const NEAR_END = 1.15;
 
 export const printedNow = (model, cell) => figureOf(model)?.record(model) ?? printedUnfold(model, cell);
 
+let count = 0;
 const smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 /** Everything of a model that the places of its points go by; a slide of the pattern is none of it. */
 const wordOf = ({ st }) => `${st.root}|${st.pants.map((p) => p.map((e) => [e.f, e.c, e.s].join('.')).join()).join(';')}|${Object.entries(st.cuts).map(([c, x]) => [c, x.len, x.tw].join(':')).join()}`;
@@ -71,6 +74,9 @@ export function createBodyFigure(model) {
   /** A cut on its way: { from, to: the cuts that are open before and after, at: when it began (−1: with the next picture), done: 0 to 1 }. */
   let way = null, shade = null, lines = null, loop = null, loopFor = '';
   let said = '', m = null, toHome = null, parts = null, latest = model;
+  /** Which figure this is, and the how manieth body of it: an opening is made for one of them. */
+  const name = ++count;
+  let bodies = 0, lift = null;
 
   /** The mesh is opened along these cuts, and maybe along others that stay closed. */
   function lay(cuts) {
@@ -89,7 +95,19 @@ export function createBodyFigure(model) {
     said = word;
     const { uv, home: h } = placesOf(cut, now, { uv: new Float32Array(2 * cut.n) });
     toHome = h; parts = null; loopFor = '';
-    m = { pos, norm, uv, tri: cut.tri, body: token, step };
+    let told = null;
+    m = { pos, norm, uv, tri: cut.tri, body: token, step, get places() { return (told ??= placesOn(body, lifted(now, word))); } };
+  }
+  /** Where the points of the closed body lie in the pattern, all in one lift: Unfold lays them out so, and knows by them how the model's own frame has moved since. */
+  function lifted(now, word = wordOf(now)) {
+    if (lift?.word !== word || lift.body !== body) lift = { word, body, places: placesOf(body, now, { places: new Float64Array(3 * body.n), whole: true }).places };
+    return lift.places;
+  }
+  const formOf = ({ st }) => `${name}.${bodies}|${Object.entries(st.cuts).map(([c, x]) => [c, x.len, x.tw].join(':')).join()}`;
+  function* whole(now) {
+    const shape = record(now), places = lifted(now);
+    // (its lines as they lie on the closed shape, wherever its pieces stand now)
+    return yield* openedAs(body, worn ? { ...shape, rails: worn.rails, seams: worn.seams, ends: worn.ends } : shape, places);
   }
   function record(now) {
     tell(now);
@@ -191,7 +209,8 @@ export function createBodyFigure(model) {
     if (!h) return null;
     const e = endAt(cut, h.tri, h.at), band = cut.band[h.tri], side = band >= 0 ? cut.sides[band] : null;
     if (side) return { key: side.key, c: side.c, s: side.key.endsWith('-') ? 0 : side.key.endsWith('+') ? 1 : undefined, t: h.t };
-    if (!(e.off < NEAR_END)) return { t: h.t, none: true };
+    // (nor does a cut that is not shown: it is no end he could choose)
+    if (!(e.off < NEAR_END) || (e.c !== undefined && isJoint(latest.st.cuts[e.c]) && !latest.st.cuts[e.c].vis)) return { t: h.t, none: true };
     return { key: e.key, c: e.c, f: e.f, s: e.key.endsWith('-') ? 0 : e.key.endsWith('+') ? 1 : undefined, t: h.t };
   }
   /** The rims of its open cuts where they stand, some 48 points of each: [{ key, c, s, points }]. */
@@ -234,7 +253,7 @@ export function createBodyFigure(model) {
     if (!fits(body, now)) {
       const next = bodyAfter(body, before, now) || bodyFor(now);
       if (!next) return false;
-      body = next; cut = null; way = null;
+      body = next; cut = null; way = null; bodies++;
     }
     cutAs(now);
     if (!cut) lay(open);
@@ -242,7 +261,7 @@ export function createBodyFigure(model) {
   }
 
   const figure = {
-    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, after,
+    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, after, whole, formOf,
     /** Does it go with this model as it stands? (One that was cut or joined with no word to the figure has another body.) */
     fits: (now) => fits(body, now),
     get step() { return step; }, get apart() { return apart; }, get moving() { return !!way; }, get cuts() { return open; },
