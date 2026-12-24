@@ -6,11 +6,12 @@ import assert from 'node:assert/strict';
 import { createDisc } from '../src/disc.js';
 import { createHandChart } from '../src/hand-chart.js';
 import { createPageCamera } from '../src/page-camera.js';
-import { makeModel, settle } from '../src/model.js';
+import { featuresOf, makeModel, settle } from '../src/model.js';
 import { protoStats, scene } from '../src/pattern.js';
 import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
 import { ORIGIN, apply, dist, mcross, mdot } from '../src/hyp.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
+import { createPageWeave } from '../src/page-weave.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { leastOn, sheetOf } from '../src/tile-sheet.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
@@ -254,4 +255,30 @@ test('past 16 times a picture that stands in a cusp has the mirrors that run thr
     } finally { pic.end(); }
   }
   assert.ok(lost >= 6, `${lost} pictures lost mirrors to a walk that ends with the window`);
+});
+
+// (A weave tells each band its colour by the points on its two sides, once, and keeps it. From the few points about a window some bands got another one,
+// and kept it when the zoom was over: the Weave chosen on o33 at 16.4 times had 9 of its 75 bands orange, and not gray, with the whole picture back.
+// On Klein's disc none of 3333's could be told, all were gray, and there was no Kagome.)
+test('a weave that is chosen past 16 times has the colours of the whole picture', () => {
+  const [W, H] = [1705, 1026], no = () => false;
+  for (const [sig, chart, ax, ay, z] of [['o33', 'disc', 0.74, 0.35, 16.4], ['3333', 'klein', 0.7, 0.4, 25]]) {
+    const pic = picture(sig, chart, W, H), { m, disc } = pic, feats = featuresOf(m), points = feats.filter((x) => x.kind === 'cone');
+    const page = { view: { ...pic.view, feats, featAt: new Map(feats.map((x) => [x.key, x])) }, print: { kind: 'weave', size: [], cornerSize: [] }, pane: { collar: null } };
+    const { sceneRadius } = createPageSceneReach({ page, getDisc: () => disc, strandy: no, figured: no, marksOn: no });
+    /** The colour of each band that comes near the window, of a weave just chosen, by its line: told from a scene that goes r out. */
+    const coloursFrom = (r, near) => {
+      const { wv, weaveOf } = createPageWeave({ page, getDisc: () => ({ sightOf: () => Infinity }), getTimes: () => ({}), ensureGeoFresh: noop, woven: no, say: noop, markDirty2AndRequest: noop }, { sceneRadius: () => r }), out = {};
+      Object.assign(wv, { pointAt: new Map(points.map((x, j) => [x.i, j])), nF: points.length, colors: points.map((x) => x.color) });
+      for (const g of weaveOf(scene(m, r, { cache: false }), new Set())) for (const { n } of g.lines) if (Math.abs(n[2]) < Math.sinh(near)) out[n.map((v) => (v * Math.sign(n[0])).toFixed(4))] = g.color;
+      return out;
+    };
+    try {
+      while (pic.z() < z) { const by = Math.min(Math.log(1.12), Math.log(z / pic.z()) + 1e-9); pic.camera.zoomPattern(Math.exp(by), ax * W, ay * H, by); }
+      const short = viewRadius(disc.hypGeom()), whole = coloursFrom(6.9, short - 0.1), at = `${sig}, ${chart} at ${pic.z().toFixed(1)} times`;
+      assert.ok(Object.keys(whole).length > 9, `${at}: ${Object.keys(whole).length} bands`);
+      assert.deepEqual(coloursFrom(sceneRadius(), short - 0.1), whole, `${at}: the bands' colours, told ${sceneRadius().toFixed(2)} out`);
+      assert.notDeepEqual(coloursFrom(short, short - 0.1), whole, `${at}: from a walk that ends with the window`);
+    } finally { pic.end(); }
+  }
 });
