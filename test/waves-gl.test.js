@@ -9,6 +9,7 @@ import { createWavesGL, shortGlobeTaps, behindGlobe } from '../src/waves-gl.js';
 import { buildWaves } from '../src/waves.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
+import { RIEMANN_ID } from '../src/chart-ids.js';
 import { swapGlobals } from './_dom.js';
 
 function makeMockGLCanvasEnv() {
@@ -290,6 +291,39 @@ test('only short turns on an orthographic globe take one unjittered pass, withou
         if (step !== 1) assert.equal(log.compiles + log.fboAllocs,0);
       }
     }
+  } finally { env.restore(); }
+});
+
+// (the Ripples under a turn of Riemann's sphere: the blur's program had the turn as it was before, laid whole on every moment of the
+// exposure, and so drew a sharp picture two steps ahead of the ball, which fell back as the hand let go. The sweep of Thu 24 Dec 2026)
+test('the Ripples blur a turn of Riemann\'s sphere back along it, each moment with its own share', () => {
+  const env = makeMockGLCanvasEnv(), sent = [], shaders = [];
+  const turn = (w) => { const [c, s] = [Math.cos(w), Math.sin(w)]; return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+  const at = (M, p) => [0, 3, 6].map((i) => M[i] * p[0] + M[i + 1] * p[1] + M[i + 2] * p[2]);   // (by rows, as the page holds a view)
+  const inShader = (M, p) => [0, 1, 2].map((i) => M[i] * p[0] + M[i + 3] * p[1] + M[i + 6] * p[2]); // (by columns, as a shader reads what it is sent)
+  Object.assign(env.gl, {
+    getProgramParameter: (p, what) => (what === env.gl.ACTIVE_UNIFORMS ? 1 : true),
+    getActiveUniform: () => ({ name: 'uPrevFromNow' }),
+    getUniformLocation: (p, name) => name,
+    uniformMatrix3fv: (where, flip, M) => { if (where === 'uPrevFromNow') sent.push([...M]); },
+    shaderSource: (s, text) => shaders.push(text),
+  });
+  try {
+    const wgl = createWavesGL(env.overlay);
+    wgl.setVisible(true);
+    const model = makeModel(parseSignature('442')), domain = buildFluidDomain(model), now = turn(0.5), before = turn(0.42);
+    const euclidGeom = { chartId: RIEMANN_ID, cx: 200, cy: 200, Rpx: 180, stereoR: 2, riemannView: now };
+    assert.equal(wgl.render({
+      W: 400, H: 400, dpr: 2, dark: true, set: buildWaves(model, domain), domain, picToDom: { kind: 'E', Vi: [1, 0, 0, 0, 1, 0] },
+      view: { chart: 'riemann', cx: 200, cy: 200, Rpx: 180, scaleE: 80, euclidGeom }, tier: 0,
+      shut: { open: 1, exposed: 1, taps: 16, before: { Vi: [1, 0, 0, 0, 1, 0], riemannView: before } },
+    }), true);
+    assert.ok(sent.length > 0, 'the step is told');
+    for (const q of [[0, 0, 1], [0.6, 0, 0.8], [0, -0.6, 0.8], [0.48, 0.64, 0.6]]) {
+      const found = inShader(sent.at(-1), at(before, q)), stands = at(now, q);
+      for (const i of [0, 1, 2]) assert.ok(Math.abs(found[i] - stands[i]) < 1e-6, 'what stood at a place a frame ago is looked for where it stands now');
+    }
+    assert.ok(shaders.some((s) => s.includes('mix(psAt, uPrevFromNow * psAt, tau)')), 'and a moment between, between them');
   } finally { env.restore(); }
 });
 

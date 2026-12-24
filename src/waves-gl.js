@@ -557,7 +557,7 @@ uniform vec4 uEuclidParam;
 uniform vec4 uPrevVi0;
 uniform vec4 uPrevVi1;
 uniform mat3 uRiemannT;
-uniform mat3 uPrevRiemannT;
+uniform mat3 uPrevFromNow;
 ${RIEMANN_GLSL}`,
   setup: `  vec2 wp = vec2(0.0);
   vec3 pScreen = vec3(0.0, 0.0, 1.0);
@@ -591,10 +591,12 @@ ${RIEMANN_GLSL}`,
     } else if (uEuclidChart == 2) {
       vec2 wN = wpAt / max(1e-3, uEuclidParam.x);
       float w2 = dot(wN, wN);
-      vec3 qPrev = vec3(2.0 * wN, 1.0 - w2) / (1.0 + w2);
-      vec3 psPrev = uPrevRiemannT * qPrev;
-      if (psPrev.z <= 0.01) ok = 0.0;
-      posAt = uCenter + vec2(psPrev.x, -psPrev.y) * uRpx;
+      // (the ball's turn goes by the moment, as the pan does, and back along it. Until Thu 24 Dec 2026 every moment had the
+      // whole turn, and the wrong way: a picture two steps ahead of the ball and sharp, which fell back as the hand let go)
+      vec3 psAt = (vec3(2.0 * wN, 1.0 - w2) / (1.0 + w2)) * uRiemannT;
+      psAt = normalize(mix(psAt, uPrevFromNow * psAt, tau));
+      if (psAt.z <= 0.01) ok = 0.0;
+      posAt = uCenter + vec2(psAt.x, -psAt.y) * uRpx;
     } else if (uEuclidChart == 3) {
       float r = uEuclidParam.y * exp(wpAt.y / max(1e-3, uEuclidParam.x));
       float th = wpAt.x / max(1e-3, uEuclidParam.x);
@@ -1040,12 +1042,13 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       const iDx = -(iv0 * Vi[2] + iv1 * Vi[5]), iDy = -(iv3 * Vi[2] + iv4 * Vi[5]);
       gl.uniform4f(bu.uPrevVi0, iv0 * Vb[0] + iv1 * Vb[3], iv0 * Vb[1] + iv1 * Vb[4], iv0 * Vb[2] + iv1 * Vb[5] + iDx, 0);
       gl.uniform4f(bu.uPrevVi1, iv3 * Vb[0] + iv4 * Vb[3], iv3 * Vb[1] + iv4 * Vb[4], iv3 * Vb[2] + iv4 * Vb[5] + iDy, 0);
-      const rvPrev = bef.riemannView || DEFAULT_RIEMANN;
-      gl.uniformMatrix3fv(bu.uPrevRiemannT, false, toColMajor3(rvPrev, mat2));
+      // (and of Riemann's sphere, as of the sphere below)
+      const rvNow = (Ge && Ge.riemannView) || DEFAULT_RIEMANN, rvPrev = bef.riemannView || DEFAULT_RIEMANN;
+      gl.uniformMatrix3fv(bu.uPrevFromNow, false, mul3(rvPrev, toColMajor3(rvNow, scratchA), mat2));
       const scE = (Ge && Ge.chartId === RIEMANN_ID && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
       const dPan = Math.hypot(Vi[2] - Vb[2], Vi[5] - Vb[5]) * scE;
       const dRot = Math.abs(Math.atan2(Vi[3], Vi[0]) - Math.atan2(Vb[3], Vb[0])) * 0.4 * Math.hypot(W, H);
-      return Math.max(dPan + dRot, turnAngle((Ge && Ge.riemannView) || DEFAULT_RIEMANN, rvPrev) * ((Ge && Ge.Rpx) || view.Rpx || 0));
+      return Math.max(dPan + dRot, turnAngle(rvNow, rvPrev) * ((Ge && Ge.Rpx) || view.Rpx || 0));
     }
     const Gs = view.sphereGeom, V = picToDom.view, Vb = bef.view || V;
     setSphereUniforms(bu, Gs);
