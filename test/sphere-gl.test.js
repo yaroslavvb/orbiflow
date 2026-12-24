@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 
 import { mulSO3, transpSO3, rodriguesSO3, logSO3, sphereDeltaOmega, chooseSphereBlurPlan, directSphereTaps, directSphereRotations, sphereTurnBank, globeMapWindow, chooseChartBlurTaps, sphereShutterMoments, SPHERE_MAX_TAPS, SPHERE_CHART_MAX_TAPS } from '../src/sphere-shutter.js';
 import { traceSphereRibbonOnFace, buildDashedRibbons } from '../src/sphere-cube-faces.js';
-import { createSphereCubemapPass, sheetInk } from '../src/sphere-gl.js';
+import { createSphereCubemapPass, sheetInk, ballInk } from '../src/sphere-gl.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { collarsSphere, sceneSphere } from '../src/sphere.js';
-import { sphereChartGeom, sheetOf } from '../src/sphere-chart.js';
+import { sphereChartGeom, sheetOf, sphereScaleAt, unprojectSphere } from '../src/sphere-chart.js';
 import { standSphere } from '../src/sphere.js';
-import { chartMarkSize } from '../src/sphere-marks.js';
+import { chartMarkSize, globeMarkRadius } from '../src/sphere-marks.js';
 import { markRefScale } from '../src/marks.js';
 import { apply3 } from '../src/gl-math.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
@@ -677,8 +677,8 @@ test('sphere-gl: a turn\'s marked texture is made at rest, off the frame (warmMa
 // The marks of Lee's triangle and of Mercator's strip (his note of Sat 12 Dec 2026, 21:42; the maps of Tue 22 Dec). At rest a
 // mark has its size in pixels of the picture; the moving picture reads the marks off the ball, and at one size on the ball a
 // mark near the end of the strip was 13 px in radius for 5, one on its middle line 2 for 4, one on a knot of Lee's 29.
-test('sphere-gl: on Lee\'s triangle and Mercator\'s strip a mark of the moving picture is as large as the one at rest, at each of his screens, and one on a knot is a dot', () => {
-  for (const chart of ['lee', 'mercator']) for (const { viewport: v } of DEVICES) for (const zoom of [0.6, 1, 3]) {
+test('sphere-gl: on Lee\'s triangle, Mercator\'s strip and Peirce\'s square a mark of the moving picture is as large as the one at rest, at each of his screens, and one on a knot is a dot', () => {
+  for (const chart of ['lee', 'mercator', 'peirce']) for (const { viewport: v } of DEVICES) for (const zoom of [0.6, 1, 3]) {
     const G = sphereChartGeom(chart, v.width, v.height, [0, 0], zoom), T = sheetOf(chart), texel = 2 / 1024;
     for (const sig of ['532', '*432', '3*2', '222', '22']) {
       const m = makeModel(parseSignature(sig));
@@ -694,7 +694,45 @@ test('sphere-gl: on Lee\'s triangle and Mercator\'s strip a mark of the moving p
       }
     }
   }
-  for (const chart of ['globe', 'stereo', 'peirce', 'lambert']) assert.equal(sheetInk(sphereChartGeom(chart, 1705, 1082, [0, 0], 1), VIEW, 2 / 1024), null, chart);
+  for (const chart of ['globe', 'stereo', 'projdisc', 'lambert']) assert.equal(sheetInk(sphereChartGeom(chart, 1705, 1082, [0, 0], 1), VIEW, 2 / 1024), null, chart);
+});
+
+// The other charts of the ball: a mark goes all over the picture as the ball turns, and there is one size for all. It was that of
+// zoom 1 at every zoom: on a globe at zoom 4 a mark of 5 px was one of 19 in every picture of a turn (his note of Wed 23 Dec
+// 2026, 12:51: the marks are to stay as they are "when I'm moving"; found beside it).
+test('sphere-gl: on the globe and the other charts of the ball a mark of the moving picture is as large as the one at rest at every zoom, and so is the pen of the dashes', () => {
+  const said = [];
+  for (const chart of ['globe', 'projdisc', 'lambert', 'stereo']) for (const { viewport: v } of DEVICES) for (const zoom of [0.6, 1, 1.5, 2.5, 4]) for (const fluid of [true, false]) {
+    const G = sphereChartGeom(chart, v.width, v.height, [0, 0], zoom), ink = ballInk(G, fluid), { ang, dot } = ink.mark(null);
+    const off = [];
+    for (let i = 0; i < 20; i++) for (let j = 0; j < 14; j++) {
+      const at = unprojectSphere(G, ((i + 0.5) * v.width) / 20, ((j + 0.5) * v.height) / 14);
+      if (!at) continue;
+      const k = sphereScaleAt(G, at.p), { r } = chart === 'globe' ? { r: globeMarkRadius(G.Rpx) } : chartMarkSize(k, markRefScale('S', G));
+      off.push((ang * k) / r);
+    }
+    assert.equal(dot, false);
+    const mean = Math.exp(off.reduce((a, x) => a + Math.log(x), 0) / off.length), most = Math.max(...off), least = Math.min(...off);
+    if (Math.abs(mean - 1) > 0.05) said.push(`${chart} at ${v.width}, zoom ${zoom}: ${mean.toFixed(2)} of its size on the average`);
+    if (chart !== 'stereo' && !(most < 1.05 && least > 0.95)) said.push(`${chart} at ${v.width}, zoom ${zoom}: ${least.toFixed(2)} to ${most.toFixed(2)} of its size`);
+  }
+  assert.deepEqual(said, []);
+});
+
+test('sphere-gl: a zoom has the marks laid into the faces once more, at the first turn after it, and in the place of those of another zoom', () => {
+  const turning = { kind: 'S', omega: turnOf(0, 2, 0), open: 1 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 1 }, o = { ...PRINT, fluidMarks: true };
+  const c = cardPass();
+  let ms = 1000;
+  const faces = (zoom, more = {}) => c.frame({ o, zoom, Rpx: LAPTOP.Rpx * zoom, motion: turning, ...more }, (ms += 500)).faces;
+  assert.equal(faces(1), 6);
+  assert.equal(faces(1), 0, 'the next turn finds them');
+  assert.equal(faces(1.01), 0, 'and after a zoom of a hundredth');
+  assert.equal(faces(1.6), 6);
+  assert.equal(faces(1.6), 0);
+  // (a pinch within a turn: they stay as they were when it began)
+  let painted = 0;
+  for (let i = 1; i <= 20; i++) painted += c.frame({ o, zoom: 1.6 * 1.03 ** i, Rpx: LAPTOP.Rpx * 1.6 * 1.03 ** i, motion: turning }, (ms += 16)).faces;
+  assert.equal(painted, 0);
 });
 
 test('sphere-gl: a sheet\'s marks are made at rest for the place and the zoom it stands at, and a drag, Play, a pinch and a turn of the ball paint no face again', () => {
