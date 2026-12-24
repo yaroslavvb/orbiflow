@@ -196,6 +196,17 @@ test('a strip and a rosette wear all of their print: once round the figure is on
   }
 });
 
+test('the print of a strip that is drawn flat ends straight across the figure, as it does in the Pattern', () => {
+  for (const s of ['*ii', '*22i', '2*i']) {
+    const m = model(s), shape = wornShape(m), { pos } = shape.mesh.at(1), L = modelOfEuclid(m.st).L, at = Array.from({ length: pos.length / 3 }, (_, i) => ({ x: pos[3 * i], z: pos[3 * i + 2], y: Math.abs(placeOf(shape, i)[1]) / L }));
+    const end = Math.min(...at.map((p) => p.x)), long = Math.max(...at.map((p) => p.x)) - end, wide = Math.max(...at.map((p) => p.z));
+    // (over the third of the figure beside its end: a point is as far along the pattern as the figure's middle line is beside it)
+    const middle = at.filter((p) => Math.abs(p.z) < 0.1 * wide).sort((a, b) => a.x - b.x), beside = (x) => { const k = middle.findIndex((p) => p.x > x), a = middle[Math.max(0, k - 1)], b = middle[k], d = b.x - a.x; return d > 1e-9 ? a.y + ((b.y - a.y) * (x - a.x)) / d : b.y; };
+    const off = at.filter((p) => p.x < end + long / 3).map((p) => Math.abs(p.y - beside(p.x)));
+    assert.ok(off.length > 100 && Math.max(...off) < 0.03, `${s}: of ${off.length} points one lies ${Math.max(...off).toFixed(3)} of a period behind the middle line`);
+  }
+});
+
 test('beside its mirror, or on its middle line, a strip has the proportions of its pattern', () => {
   // (the band of ∞× is five times as long as it is wide, and its pattern three times as wide as it is long)
   for (const s of STRIPS.filter((x) => x !== 'ix')) {

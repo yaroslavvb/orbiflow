@@ -128,14 +128,30 @@ function bendFor(k) {
   return lo;
 }
 
+/**
+ * The paper of 2∗∞ lies on the figure as a fan about the cone point (unfold-open.js, fanWorld), and its mirror runs round the near end. So a line straight across the paper lies on the figure behind itself at the mirror, by as
+ * much as the round is longer than the way straight through; and the print's far end, which is such a line, had its corners cut off. Here what is far from the round lies as far along the strip as it does along the figure.
+ * (x, y) of the paper -> how far along the strip it is.
+ */
+function straightened([x0, , x1, L]) {
+  const w = x1 - x0, corner = Math.atan2(w, L);
+  return (x, y) => {
+    const dx = x1 - x, dy = Math.abs(y), de = Math.atan2(dx, dy);
+    if (de <= corner) return y;
+    // (its way from the cone point, on the figure: between the corner and the near end)
+    const a = corner + ((de - corner) / (Math.PI / 2 - corner)) * (Math.PI - corner), far = (dx / w) * (a <= Math.PI / 2 ? w / Math.tan(a) : w * Math.cos(a)), t = Math.max(0, Math.min(1, far / (0.75 * L))), k = t * t * (3 - 2 * t);
+    return Math.sign(y) * (dy + k * (far - dy));
+  };
+}
+
 function stripMap(model, W) {
   const [middle, one] = STRIPS[W.name], { L } = modelOfEuclid(model.st), [x0, y0, x1, y1] = boxOf(W), s = L / W.period, half = FRIEZE_STRIP_SCALE * L;
   // (a strip that runs up its paper, along 1, lies along the pattern by a quarter turn; b0: its mirror, its seam or its middle line)
   const up = !!W.along, a0 = up ? (y0 + y1) / 2 : (x0 + x1) / 2, [lo, hi] = up ? [x0, x1] : [y0, y1], b0 = one ? lo : (lo + hi) / 2, D = one ? hi - lo : (hi - lo) / 2;
-  const c = bendFor((s * D) / half), across = c > 1e-6 ? (b) => (half * Math.sinh((c * b) / D)) / Math.sinh(c) : (b) => (half * b) / D;
+  const c = bendFor((s * D) / half), across = c > 1e-6 ? (b) => (half * Math.sinh((c * b) / D)) / Math.sinh(c) : (b) => (half * b) / D, along = W.fold === 'fan' ? straightened([x0, y0, x1, y1]) : (x, y) => y - b0;
   return (x, y, out, o = 0) => {
     out[o] = L * middle + s * (up ? a0 - y : x - a0);
-    out[o + 1] = across(up ? x - b0 : y - b0);
+    out[o + 1] = across(up ? x - b0 : along(x, y));
   };
 }
 
