@@ -28,7 +28,7 @@ export const nextChart = (kind) => {
   const at = CHARTS_OFFERED.indexOf(kind);
   return CHARTS_OFFERED[(at + 1) % CHARTS_OFFERED.length];
 };
-/** The chart the key steps to on a ball: the next one of its short list (from Lee's triangle, which the card alone offers, the globe). */
+/** The chart the key steps to on a ball: the next one of its short list (from one that the card alone offers, the globe). */
 export const nextSphereChart = (kind, subtype = 'noncentro') => {
   const list = sphereChartsListed(subtype);
   const cur = normSphereChart(kind, subtype);

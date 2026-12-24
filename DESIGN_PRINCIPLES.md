@@ -255,7 +255,7 @@ nothing (principle 1).
 |---|---|---|
 | surface | 153 pre-coded; the catalogue; by kind: hyperbolic, flat (wallpaper, frieze, rosette), spherical (centrosymmetric, non-centrosymmetric); with cusps, mirrors, handles, cross-caps | `precoded()` in `tools/jets-list.mjs`; `FAMOUS.entries` in `src/famous-data.js`; on the page `orbiflow.famous.tree().entries` |
 | print | the ids in `PRINTS`; 8 of them listed on an ordinary surface (the print named Ripples has the id `waves`) | `PRINTS` in `src/print-kinds.js`, one row a print; on the page `orbiflow.state().prints` and `.listed` |
-| chart | `disc`, `uhp`, `klein`; `globe`, `stereo`, `peirce`, `mercator`, `projdisc` (centrosymmetric S), `lambert` (non-centrosymmetric S), `lee` (the view's card alone); `plane`, `proj`, `riemann`, `ring` | `CHARTS` in `src/chart.js`, `SPHERE_CENTRO_CHARTS` / `SPHERE_NONCENTRO_CHARTS` / `SPHERE_CHARTS` (`sphereSubtype`, `sphereChartsFor`) in `src/sphere-chart.js`, `EUCLID_*_CHARTS` (`euclidSubtype`, `euclidChartsFor`) in `src/euclid-chart.js` |
+| chart | `disc`, `uhp`, `klein`; `globe`, `stereo`, `peirce`, `mercator`, `projdisc` (centrosymmetric S), `lambert` (non-centrosymmetric S), `lee` (the last two in the view's card alone); `plane`, `proj`, `riemann`, `ring` | `CHARTS` in `src/chart.js`, `SPHERE_CENTRO_CHARTS` / `SPHERE_NONCENTRO_CHARTS` / `SPHERE_CHARTS` (`sphereSubtype`, `sphereChartsFor`) in `src/sphere-chart.js`, `EUCLID_*_CHARTS` (`euclidSubtype`, `euclidChartsFor`) in `src/euclid-chart.js` |
 | pane, sheet | Pattern, Surface, Zip it up, Unfold; the catalogue, the ⓘ cards, Time + Color, the view selector | `src/pattern-gestures.js`, `gl3.js`, `zipview.js`, `unfoldview.js`; `famous.js`, `about.js`, `tc-ui.js`, `page-views.js` |
 | pointer | mouse, wheel, a trackpad's two fingers (Safari sends its own events), one finger, two fingers, the Pencil, keys | no list: each pane reads `pointerType` for itself (principle 2) |
 | motion | drag, fling, pinch, turn, zoom, a Length or a Twist, Play, a generator's click, a switch of print, chart or surface | no list |
@@ -883,7 +883,9 @@ stands and say so.
   (b) **more views in the card than in the short list**: the half-plane (off the list at his word of 17 Dec; a link
   still opens it), and what waits on unlanded branches, paused at his word of 13 Dec (the Drum, Klein's prints). Of the
   ball's two maps that waited there, Mercator's strip is in the short list since Tue 22 Dec 2026 (he asked for it by its
-  name three times) and Lee's triangle is in the card alone: his to say if he wants either elsewhere;
+  name three times) and Lee's triangle is in the card alone: his to say if he wants either elsewhere. The equal-area disc
+  of a ball went from the short list to the card at his word of Wed 23 Dec 2026, 17:31 (*"on a single click it will not
+  show, but on a long press it will show"*);
   (c) **a view's own settings**: which line a band lies along, the far side of a ball seen through it, how a globe is
   tilted, how wide a ring is;
   (d) **keeping a view**: a name for it, a list of kept ones, a link to copy.
@@ -1169,7 +1171,7 @@ Settled by a later note, and kept here because the earlier one is still in the r
 - **A surface that opens with the scissors on: answered.** Asked whether it should wear its print too; *"answer is yes for all"* (typed, Wed 23 Dec 2026). `××`, `2∗22`, `∗2222` and the others wear it since that day, with their names and with their ends to tap. With no print chosen it is the Pebbles, the print of the scissors by his earlier word. The figure is bare while there is a cut to see on it: two ends chosen, the pieces on their way, and cut another way than it opens.
 - **Is Plain kept for the next surface: answered**, by the same yes. It goes on as a print does, until another is chosen or the Pattern is put in front.
 - **The zoom after a right click on a mark.** The mark comes to the middle at a zoom of 1, as its row in the lists and Reload do. From a picture at 60 times that leaves the zoom. Stay, or go? And should another view, under 16 times too, open on what stood in the middle of the picture (fs-40 of [the faults found](docs/reports/fixes-that-wait/found-while-simplifying.md))?
-- **Where Lee's triangle is offered.** Mercator's strip is in the short list of a ball's views, Lee's triangle on the view's card alone.
+- **Where Lee's triangle is offered.** Mercator's strip is in the short list of a ball's views, Lee's triangle on the view's card alone, as the equal-area disc is by his word of Wed 23 Dec 2026, 17:31.
 
 ## How this was counted
 

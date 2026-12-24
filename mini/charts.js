@@ -330,6 +330,7 @@ export const charts = [
     id: 'lambert',
     name: 'Equal-area disc',
     kind: 'S',
+    aside: true,
     ...discEdge,
     opposite: false,
     toModel([x, y]) {

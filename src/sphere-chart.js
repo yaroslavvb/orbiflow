@@ -28,7 +28,7 @@ defineFlag('peirce.lut', true, { desc: 'Pre-baked 512x512 RGBA16F periodic looku
 //   - lee      (5): Lee's conformal triangle, the ball on a tetrahedron's faces: sphere-sheet.js.
 //   - mercator (6): Mercator's strip, the ball unrolled from its upright axis: sphere-sheet.js.
 
-// The charts a ball has, by its kind, in the order of the view's card: those of the short list, then Lee's.
+// The charts a ball has, by its kind, in the order of the view's card.
 export const SPHERE_CENTRO_CHARTS = ['globe', 'stereo', 'peirce', 'mercator', 'projdisc', 'lee'];
 export const SPHERE_NONCENTRO_CHARTS = ['globe', 'stereo', 'peirce', 'mercator', 'lambert', 'lee'];
 export const SPHERE_CHARTS = ['globe', 'stereo', 'peirce', 'projdisc', 'lambert', 'lee', 'mercator'];
@@ -38,9 +38,10 @@ export const SPHERE_CHARTS = ['globe', 'stereo', 'peirce', 'projdisc', 'lambert'
  * three times (Sun 13 Dec 2026, typed, "Implement mercator strip view for spherical"; Tue 15 Dec, 14:10, "I still don't
  * have a mercator view for spherical orbifolds"; Sat 19 Dec, 22:52, "like the Mercator projection"). Lee's triangle is
  * one of the "couple of other flat visualizations" of his note of Sat 12 Dec, 21:42, never asked for by a name: it
- * stands where the less used views stand, and in the short list while it is the one in front.
+ * stands where the less used views stand. So does the equal-area disc since his note of Wed 23 Dec, 17:31: "on a single
+ * click it will not show, but on a long press it will show". Each is in the short list while it is the one in front.
  */
-export const SPHERE_CHARTS_MORE = ['lee'];
+export const SPHERE_CHARTS_MORE = ['lambert', 'lee'];
 
 export const SPHERE_CHART_IDS = {
   globe: GLOBE_ID,

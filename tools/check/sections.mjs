@@ -308,6 +308,7 @@ export const FILES = [
   'fluid/slider-follows-every-frame.mjs',
   'fluid/resting-jets-sharp-on-a-desk.mjs',
   'ui/the-views-key-held-opens-its-card.mjs',
+  'ui/the-equal-area-disc-is-one-hold-away.mjs',
   'ui/the-radial-views.mjs',
   'pane/the-light-of-a-radial-view-and-of-the-band-is-one-at-rest.mjs',
   'pane/the-pants-layer-each-pair-of-pants-in-its-own-colour-a-slider.mjs',
