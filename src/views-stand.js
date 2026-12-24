@@ -3,8 +3,8 @@
 
 import { footOf, scrollIntoSight } from './float-place.js';
 
-/** note: the list; isOpen(): is it up; measureFoot(): the page measures what a viewer lays over the window's foot. */
-export function createViewsStand({ note, still, isOpen, measureFoot }) {
+/** note: the list; key: the key that opens it; isOpen(): is it up; measureFoot(): the page measures what a viewer lays over the window's foot. */
+export function createViewsStand({ note, key, still, isOpen, measureFoot }) {
   let slideTimer = 0;
   let formAt = '', formCould = false;                        // (how the note stood as its form was chosen: flip, '' where it is to be chosen; and hasStrip)
 
@@ -48,9 +48,11 @@ export function createViewsStand({ note, still, isOpen, measureFoot }) {
    *  scissors on) it lies over what is under the bar, and is to end inside the screen. Where it does not fit it is the
    *  strip: the views' drawings in a row, and the name of the one in front. It is measured under the bar, whichever side
    *  it stood on the last time: measured over the bar it always fits, and the second press gave another form than the
-   *  first. A ball has five views since Tue 22 Dec 2026, and six with Lee's triangle in front: where they have no room
-   *  one under another, two columns of three have, each view with its name and a finger's height as before (his Pixel 10
-   *  in Spacesheep's frame is such a screen, by 4 px), and the strip comes after that. */
+   *  first. A ball has four views or five since Tue 22 Dec 2026, and one more while a view of the card's own is in front:
+   *  where so many have no room one under another two columns have, each view with its name and a finger's height as
+   *  before, and the strip comes after that. Two columns too where the page would slide up by more than half the key for
+   *  one: the key goes up with it, "3D globe" came to stand under the finger, and a second tap, or a hold after a tap,
+   *  chose the globe (∗532 on his Pixel 10, by 57 px; four views in Spacesheep's frame, by 61). */
   function chooseForm() {
     note.removeAttribute('data-form'); note.removeAttribute('data-drop'); note.removeAttribute('data-cols');
     formAt = flip(); formCould = hasStrip();
@@ -63,9 +65,9 @@ export function createViewsStand({ note, still, isOpen, measureFoot }) {
     const top = formAt === 'flow' ? document.getElementById('slot-main').getBoundingClientRect().top : 0;
     // (the prints' list is a drawer over this one in the page, and may be on its way out yet: its room is not counted)
     const prints = document.getElementById('print-menu'), room = getComputedStyle(prints).position === 'static' ? prints.getBoundingClientRect().height : 0;
-    const over = () => note.getBoundingClientRect().bottom - room - top + 6 > window.innerHeight - footOf(document);
-    if (over() && note.dataset.many === '1') note.dataset.cols = '2';
-    if (over()) { note.removeAttribute('data-form'); note.removeAttribute('data-cols'); }
+    const over = (slid) => note.getBoundingClientRect().bottom - room - slid + 6 > window.innerHeight - footOf(document);
+    if (note.querySelectorAll('.views-row').length > 3 && over(Math.min(top, key.offsetHeight / 2))) note.dataset.cols = '2';
+    if (over(top)) { note.removeAttribute('data-form'); note.removeAttribute('data-cols'); }
   }
 
   /** The drawer goes from `from` pixels to all of its height, or shut. */

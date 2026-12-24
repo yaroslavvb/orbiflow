@@ -12,8 +12,9 @@
 //   a mirror that is a feature                          its name                          ∗, ∗₁
 //   a mirror along a side between two corners           the two corners                   ∗6–∗4
 //   a glide along a crosscap                            the crosscap's name               ×
-//   a slide round a handle's waist, or a funnel's       the handle's name, the funnel's   o, f
-// A generator that belongs to no feature (a glide of ∗642, a slide across a handle) keeps the word for what it is.
+//   a translation round a handle's waist, or a funnel's  the handle's name, the funnel's   o, f
+// A generator that belongs to no feature (a glide reflection of 23∗, a translation through a handle) is called by the word
+// for its kind, KIND_WORDS, which a row of Time + Color says of every generator.
 //
 // Which feature a generator belongs to is read off the picture's own scene: the points it lists for each feature, and
 // which of them the generator keeps in place. Pure: no page, no canvas.
@@ -155,22 +156,29 @@ export function tellApart(list) {
   return list;
 }
 
-/** The word for a generator that belongs to no feature: what it is. */
-const WORDS = { mirror: 'Mirror', turn: 'Turn', roto: 'Rotoreflection', slide: 'Slide', glide: 'Glide', limit: 'Horocycle' };
 /**
- * The name of a generator of no feature: the word for its kind (describeIso's type), with its number `n` where the
- * list has several (0: the only one). A turn of a known `order` has that order's mark, in no feature's colour.
+ * The one word for each kind of generator (describeIso's type), wherever one is named or told of. Until his note of Wed 23
+ * Dec 2026, 11:01, there were two tables, and a row of o∗∞∞ read "Slide translation" over "o translation": "I have slide and
+ * I have translation, but I think they're both translations". The word is his. ("Slide", "roll" and "turn" are still said
+ * of what the picture does as Play goes: along a mirror, a cut or a strip, and round the middle of a rosette.)
+ */
+export const KIND_WORDS = { mirror: 'mirror', turn: 'rotation', roto: 'rotoreflection', slide: 'translation', glide: 'glide reflection', limit: 'rotation about a cusp' };
+/** With a capital, as a name or a sentence begins. */
+export const capital = (s) => s[0].toUpperCase() + s.slice(1);
+/**
+ * The name of a generator of no feature: the word for its kind, with its number `n` where the list has several (0: the
+ * only one). A turn of a known `order` has that order's mark, in no feature's colour.
  */
 export function wordName(type, n = 0, order = 0) {
-  const word = WORDS[type] || 'Generator', label = n > 0 ? `${word} ${n}` : word;
+  const word = capital(KIND_WORDS[type] || 'generator'), label = n > 0 ? `${word} ${n}` : word;
   const icon = type === 'turn' && Number.isFinite(order) && order >= 2 ? { shape: 'mark', order, colors: [] } : { shape: SHAPES[type] || 'spot', colors: [] };
-  return { kind: type, label, parts: [{ text: label, color: null }], icon, ends: [] };
+  return { kind: type, label, parts: [{ text: label, color: null }], icon, ends: [], n };
 }
 
 /**
  * The names of a list of generators ([{ M, what }], as tcGroup and tcGenSets give them), one for each: its feature's
  * name, and where it belongs to none the word for what it is, numbered where the list has several of that kind
- * (Slide 1, Slide 2). Play's list and Time + Color name the standard generators by this, and so alike.
+ * (Translation 1, Translation 2). Play's list and Time + Color name the standard generators by this, and so alike.
  */
 export function namesOf(namer, gens) {
   const got = gens.map((g) => { try { return namer.name(g.M); } catch { return null; } });

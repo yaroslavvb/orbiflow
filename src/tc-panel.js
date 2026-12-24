@@ -15,7 +15,8 @@
 import { tcIsPlain } from './tc-store.js';
 import { tcValidPerms } from './tc-kernel.js';
 import { offsetsOpen, permId, permCycles, permCycleGroups } from './tc-group.js';
-import { genChipHtml } from './gen-chip.js';
+import { genChipHtml, genIconHtml } from './gen-chip.js';
+import { capital } from './gen-names.js';
 import { permAt, shown } from './tc-look.js';
 import { COLOR_COUNTS, TIME_PARTS, plainHalf } from './tc-open.js';
 import { partWord, esc, fracText, timeDirSvg, genLabel, setLabel, setDiagramHtml, inkCss } from './tc-marks.js';
@@ -126,9 +127,11 @@ function gensHtml(v, which, ctx) {
   const row = which === 'time' ? timeRow : v.a.generic ? permRow : colorRow;
   return `<div class="tc-gens${which === 'time' ? ' tc-gens-time' : ''}" role="group" aria-label="The generators">` + v.gens.map((g, i) => {
     // (the generator's one chip, gen-chip.js: its mark and its name, as Play's list and Reload's show it; then what
-    //  it is in a word or three, on every row, as before: a hand and the checks find a row by it)
-    const nm = shown(v, i), name = nm.label, lab = genLabel(g.what), [more, body] = row(v, i, name, ctx);
-    const head = `<span class="tc-name" title="${esc(name + ': ' + genLabel(g.what) + ' · right-click to centre')}">${genChipHtml(nm)}</span><span class="tc-what">${esc(lab)}</span>`;
+    //  it is in a word or three, on every row, as before: a hand and the checks find a row by it. One that belongs to no
+    //  feature is called by that word itself: it has its mark alone, and its number after the word)
+    const nm = shown(v, i), name = nm.label, own = nm.ends.length > 0, lab = genLabel(g.what) + (own || !nm.n ? '' : ' ' + nm.n), [more, body] = row(v, i, name, ctx);
+    const chip = own ? genChipHtml(nm) : `<span class="gen-chip">${genIconHtml(nm.icon)}</span>`;
+    const head = `<span class="tc-name" title="${esc((own ? name + ': ' + lab : capital(lab)) + ' · right-click to centre')}">${chip}</span><span class="tc-what">${esc(lab)}</span>`;
     return `<div class="tc-gen${i === ctx.pinned ? ' pinned' : ''}${more}" data-gen="${i}">${head}${body}</div>`;
   }).join('') + `</div>`;
 }

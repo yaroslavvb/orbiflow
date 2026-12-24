@@ -4,7 +4,7 @@
 import { PERIOD } from '../clock.js';
 import { TAU, apply, azimuth, compose, dot, horo, inv, rotation, sum, times } from '../math.js';
 import { describeIso, fixes } from '../motions.js';
-import { numbered } from '../names.js';
+import { motionName, motionTitle, numbered } from '../names.js';
 import { pointOf } from './places.js';
 
 // Stand on the axis where it is nearest to the center of the cell, and look along it.
@@ -35,22 +35,23 @@ export function pathsOf(scene) {
     const own = generators[place.generator];
     const step = own && fixes(own.matrix, pointOf(frame, order)) && measure(frame, own);
     const generator = step ? place.generator : undefined;
-    if (order === Infinity) add('horo', 'Horocycle', frame, horo, step ? step[2] : 1, generator, place);
+    if (order === Infinity) add('horo', motionName('limit').label, frame, horo, step ? step[2] : 1, generator, place);
     else {
       const angle = step ? azimuth([step[0], step[3]]) : TAU / order;
-      add('orbit.' + order, 'Orbit ' + order, frame, rotation, angle, generator, place);
+      const name = motionTitle({ type: 'turn', center: place, order });
+      add('orbit.' + order, name, frame, rotation, angle, generator, place);
     }
   }
   generators.forEach((g, i) => {
     if (list.some((p) => p.generator === i)) return;
     const { type, center, angle, length, at } = g.what;
-    if (center) add('turn', 'Turn ' + g.name, G.lift(center), rotation, angle, i);
+    const name = motionName(type).label + ' ' + g.name;
+    if (center) add('turn', name, G.lift(center), rotation, angle, i);
     else if (at) {
       const frame = G.frame(scene.center, at, TAU / 4);
-      add('horo', 'Horocycle ' + g.name, frame, horo, measure(frame, g)[2], i);
+      add('horo', name, frame, horo, measure(frame, g)[2], i);
     } else {
       const id = type === 'slide' && sig.includes('o') ? 'handle' : type;
-      const name = id[0].toUpperCase() + id.slice(1) + ' ' + g.name;
       // Go twice the length of a mirror. One that runs up a cusp has none.
       const { from, to } = walls[g.wall];
       const span = from?.ideal || to?.ideal ? 2 * radius : from && to ? G.dist(from, to) : radius;
@@ -61,7 +62,7 @@ export function pathsOf(scene) {
   if (kind === 'H' && generators.length === 3 && generators.every((g) => g.what.type === 'mirror')) {
     const matrix = compose(...generators.map((g) => g.matrix));
     const what = describeIso(G, matrix);
-    add('glide', 'Glide', axisFrame(scene, { matrix, what }), G.slide, 2 * what.length);
+    add('glide', motionName('glide').label, axisFrame(scene, { matrix, what }), G.slide, 2 * what.length);
   }
   add('spin', 'Spin', world, rotation, TAU);
   // Paths that share an id get a number after it.

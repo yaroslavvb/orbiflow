@@ -265,9 +265,11 @@ html.no-topline .fps-row { display: none; }
   .views-note[data-drop="up"] { top: auto; bottom: calc(100% + 6px); }
   .views-note:not([data-form="list"]) { padding: 8px 10px; }
   .views-note:not([data-form="list"]) .views-in { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 0; }
-  /* (five or six views in two columns of three, down the one and then down the other, where one column has no room:
-     views-stand.js. The row in front is told by its ground and its drawing's rim, as it is in one column) */
-  .views-note[data-cols="2"] .views-rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); grid-auto-columns: minmax(0, 1fr); gap: 2px 4px; }
+  /* (four views in two columns of two, five or six in two of three, down the one and then down the other, where one
+     column has no room or would slide the key from under the finger: views-stand.js. The row in front is told by its
+     ground and its drawing's rim, as it is in one column) */
+  .views-note[data-cols="2"] .views-rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: minmax(0, 1fr); gap: 2px 4px; }
+  .views-note[data-cols="2"][data-many="1"] .views-rows { grid-template-rows: repeat(3, auto); }
   .views-note[data-cols="2"] .views-row { padding: 5px 6px; gap: 8px; }
   .views-note[data-cols="2"] .views-name { font-size: 14px; }
   .views-note[data-cols="2"] .views-chk { display: none; }
@@ -791,7 +793,10 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
    on a disc each, in the kind's own hue; the one that is open is filled as a bag's sign is and stands on its low
    edge, the other two are flat and pale. Under them is one board of trays, an open bag's own less their signs, in the tab's hue, and
    the sheet glows in that hue as it does over an open bag. (His words, Mon 21 Dec 2026: "keep them wordless sign
-   discs. Basically ignore the current design and do new one from scratch".) */
+   discs. Basically ignore the current design and do new one from scratch".) The sheet cuts what stands past its edge,
+   so the head is as tall as the grown disc and its ring need, with ground round them: until his note of Wed 23 Dec,
+   17:30, it was the long book's 48 px, and the open disc, 47.96 px, lay on the edge ("the very top is cut off"). */
+.famous[data-mode="tabs"] .famous-head { height: 64px; }
 .famous[data-mode="tabs"] .famous-head .famous-down { grid-column: 3; justify-self: end; }
 .famous-tabs { grid-column: 2; grid-row: 1; justify-self: center; display: flex; align-items: center; gap: 14px; min-width: 0; }
 .famous-tabs[hidden] { display: none; }
@@ -800,7 +805,6 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .famous-tab[aria-selected="true"] { opacity: 1; transform: scale(1.09); background: linear-gradient(145deg, hsl(var(--h), var(--f-on-s), calc((var(--on-l, 40%) + 5%) * (1 - var(--f-dark)) + var(--f-on-a) * var(--f-dark))), hsl(calc(var(--h) + 14), var(--f-on-s), calc((var(--on-l, 40%) - 5%) * (1 - var(--f-dark)) + var(--f-on-b) * var(--f-dark)))); color: hsl(var(--h), 70%, calc(var(--on-ink, 100%) * (1 - var(--f-dark)) + 7% * var(--f-dark))); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.3), 0 2.5px 0 hsl(var(--h), var(--f-on-s), calc((var(--on-l, 40%) - 16%) * (1 - var(--f-dark)) + var(--f-on-low) * var(--f-dark))), 0 9px 14px -7px hsla(var(--h), 80%, 35%, 0.75); }
 @media (hover: hover) { .famous-tab:not([aria-selected="true"]):hover { opacity: 1; transform: translateY(-1.5px); box-shadow: inset 0 0 0 1.5px hsla(var(--h), 70%, 55%, 0.8); } }
 .famous-tab:not([aria-selected="true"]):active { transform: translateY(1.5px); }
-.famous .famous-tab:focus-visible { outline: 2.5px solid hsl(var(--h), 80%, 46%); outline-offset: 3px; }
 .famous[data-mode="tabs"] .famous-sheet { background: radial-gradient(120% 62% at 50% 0%, hsla(var(--h), 95%, 58%, calc(var(--f-glow) * 1.5)), transparent 72%), linear-gradient(var(--f-top), var(--f-low)); }
 .famous-board[data-level="tabs"] { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 /* (its trays are coloured groups with no sign over them: famous-trays.js, TRAY_PLAIN) */
@@ -808,6 +812,8 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .famous-tray[data-plain="1"] { padding-top: 9px; }
 @media (prefers-reduced-motion: reduce) { .famous-tab { transition: none; } }
 .famous-head .btn-icon { width: 44px; height: 44px; border-radius: 50%; background: transparent; color: var(--ink); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+/* (the arrows of the long book stand 2 px under the edge that cuts: their ring is drawn on them, not round them) */
+.famous-head .btn-icon:focus-visible { outline-offset: -2.5px; }
 @media (hover: hover) { .famous-head .famous-step:not(:disabled):hover { background: var(--card); } }
 .famous-back { grid-column: 2; grid-row: 1; }
 /* (the two arrows are the head's own items, one at each end: their span is not a box) */
@@ -1237,7 +1243,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 
 /* Play's path popover (path-pop.js) */
 #go2, #reset2 { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
-.path-pop { position: fixed; z-index: 40; box-sizing: border-box; width: min(336px, calc(100vw - 16px)); padding: 10px 14px 10px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--ground); color: var(--ink); box-shadow: 0 10px 32px rgba(0,0,0,0.22); font-size: 14.5px; }
+.path-pop { position: fixed; z-index: 40; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; width: min(336px, calc(100vw - 16px)); padding: 10px 14px 10px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--ground); color: var(--ink); box-shadow: 0 10px 32px rgba(0,0,0,0.22); font-size: 14.5px; }
 .path-bar { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin: -4px -6px 0 0; }
 .path-help, .path-shut { width: 28px; height: 28px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .path-help::after, .path-shut::after { inset: -4px; }
@@ -1259,6 +1265,8 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 @media (pointer: coarse) { .path-ticks { height: 40px; } .path-detent { align-items: center; padding-top: 8px; font-size: 13px; } }
 .path-dial { flex: none; touch-action: none; cursor: pointer; border-radius: 50%; }
 .path-dial[hidden] { display: none; }
+/* (where Play's list is longer than its card it scrolls past the dial, which stays in sight) */
+#path-dial { position: sticky; top: 8px; bottom: 8px; }
 .path-dir { justify-content: center; gap: 10px; padding: 4px 0 0; }
 .path-dir[hidden] { display: none; }
 .path-dir.no-dial { justify-content: flex-start; }
@@ -1279,7 +1287,6 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 .path-pop :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* The card of the view (view-pop.js): the views' key held. Play's card's rows, with a wider name for "Centre". */
-.view-pop { overflow-y: auto; overscroll-behavior: contain; }
 .view-pop .path-lab { width: 46px; }
 .view-pop .path-ticks { margin-left: 54px; }
 .view-views { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 34px 0 0; }
@@ -1409,6 +1416,10 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   .tc-gen-four { row-gap: 4px; padding-bottom: 5px; }
   .tc-gen-four > .tc-chips { grid-column: 1 / -1; max-width: none; }
 }
+/* (and three or four of them anywhere, where a word would be cut short beside them: on his laptop "translation" had 49 px
+   of 62 beside the names of o∗∞∞. tc-stand.js, giveWordsRoom) */
+.tc-gens-tight > .tc-gen:has(.tc-chip:nth-child(3)) { row-gap: 4px; padding-bottom: 5px; }
+.tc-gens-tight > .tc-gen > .tc-chips:has(.tc-chip:nth-child(3)) { grid-column: 1 / -1; max-width: none; }
 /* (a generator's switch for the way its time runs. It looks as a chip looks and is none: a chip in a generator's row is
    a value on offer, and the arrow keys, the checks and the tools that count a row's chips go by that) */
 .tc-dir { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 30px; min-height: 30px; margin-right: 2px; padding: 0 6px; border: 0; border-radius: 8px; background: var(--card); color: var(--muted); box-shadow: inset 0 0 0 1px var(--hairline); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }

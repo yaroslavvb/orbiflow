@@ -21,7 +21,7 @@ export function installViewCard({ page, ask, parts, dom: { $ } }) {
       const v = parts.views.viewsNow();
       // (each view keeps its place in the card whichever is in front: the list's own, then the four radial ones in
       //  their order. The list has the radial one in front as its last line; here it stands among the four.)
-      // (a ball's card has Lee's triangle beside the list's: sphere-chart.js, SPHERE_CHARTS_MORE)
+      // (a ball's card has the equal-area disc and Lee's triangle beside the list's: sphere-chart.js, SPHERE_CHARTS_MORE)
       const ids = v.family === 'H' ? [...CHARTS_OFFERED, ...CHARTS_MORE, ...(v.now === 'uhp' ? ['uhp'] : [])]
         : isKind('S') ? sphereChartsFor(sphereSubtype(page.view.m) || 'noncentro') : v.ids;
       return { ...v, ids, picOf: (id) => parts.views.viewPic(v.family, id), whyNot: parts.charts.whyNotView };

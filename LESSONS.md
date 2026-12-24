@@ -210,6 +210,11 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   `fff` still replaced the whole picture in one frame. Set the frame before a press beside the one after it.
 - **Read the thing he presses, and open it twice.** Three sections read a hidden element that only stores a key's drawing. And
   a list's form was measured where the list had stood the last time: the first press was right and every later one wrong.
+- **Press one spot twice, as a finger does.** A check asks the page where a key is before each press; a finger does not. With one
+  view fewer the views' list went from two columns to one on his phone in Spacesheep's frame (23 Dec), the page slid up 61 px for
+  it, and "3D globe" came under the finger: the second tap, meant to shut the list, chose the globe. Thirteen new checks had
+  passed. And they failed on a busy machine, for they measured the key while the page was still sliding back: measure a thing once
+  it has stood still for a few frames.
 - **A check that presses and then looks is too late on a busy machine.** Begin the look inside the page before the press, and
   read it afterwards. Give events the check makes a time of their own: by the machine's clock a quick hand was a slow one.
 - **The browser can give two frames one time.** After a slow first drawing Chrome called the page twice with the same time. A

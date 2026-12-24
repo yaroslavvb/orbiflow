@@ -137,19 +137,23 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     return row('Generators', 'set', range(sets.length), state.tc.set, look);
   }
   // A generator lights up its wall and leads to its axis. Then come its
-  // reversal and its entry.
+  // reversal and its entry. One that keeps no place is called by what it is, so
+  // it has its icon alone, and its number after the word.
   function generator(draft, { what, word }, i) {
     const name = names[state.tc.set][i];
-    const title = motionTitle(what);
+    const own = name.icon.colors.length > 0;
+    const kind = motionTitle(what) + (name.number ?? '');
+    const title = own ? name.label + ': ' + kind : kind;
+    const tag = own ? nameTag(name) : featureIcon(name.icon);
     const index = word.length === 1 ? word[0] - 1 : -1;
     const path = state.scene.paths.find((p) => p.generator === index);
     return el(
       'div.tc-gen.row',
       lit((on) => preview(on ? index : -1)),
       path
-        ? el('button.tc-name', nameTag(name), { title: path.name, onclick: () => follow(path.id) })
-        : el('span', nameTag(name), { title }),
-      el('span.tc-what.muted.grow', { title }, title),
+        ? el('button.tc-name', tag, { title, onclick: () => follow(path.id) })
+        : el('span', tag, { title }),
+      el('span.tc-what.muted.grow', { title }, kind),
       ...(tab === 'time' ? [direction(draft, name.label, i)] : []),
       entry(draft, name.label, i),
     );

@@ -25,7 +25,7 @@ section('his notes of Thu 10 Dec 2026, 12:44 ("I don\'t need explanation for the
       return out;
     };
     const rows = [...note.querySelectorAll('.views-row')].map((b) => b.getBoundingClientRect());
-    return { open: window.orbiflow.views().open, list: wordsOf(note), key: wordsOf(key), tips: [key, ...note.querySelectorAll('*')].map((e) => e.getAttribute('title')).filter(Boolean), low: Math.min(...rows.map((r) => r.height)), under: rows.every((r, i) => i === 0 || r.top >= rows[i - 1].bottom - 0.5 || (rows.length > 4 && i === 3 && note.dataset.cols === '2' && Math.abs(r.top - rows[0].top) < 1 && r.left >= rows[0].right)), in: rows.every((r) => r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5) };
+    return { open: window.orbiflow.views().open, list: wordsOf(note), key: wordsOf(key), tips: [key, ...note.querySelectorAll('*')].map((e) => e.getAttribute('title')).filter(Boolean), low: Math.min(...rows.map((r) => r.height)), under: rows.every((r, i) => i === 0 || r.top >= rows[i - 1].bottom - 0.5 || (rows.length > 3 && i === Math.ceil(rows.length / 2) && note.dataset.cols === '2' && Math.abs(r.top - rows[0].top) < 1 && r.left >= rows[0].right)), in: rows.every((r) => r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5) };
   });
   const bad = [], told = new Set(); let n = 0;
   for (const device of pickDevices('all')) {
@@ -65,7 +65,7 @@ section('his notes of Thu 10 Dec 2026, 12:44 ("I don\'t need explanation for the
     }
     await xc.close();
   }
-  ok(bad.length === 0 && n === KINDS.length * pickDevices('all').length && n === 54, 'in the hyperbolic plane, on the sphere (its two kinds), a wallpaper, a frieze and a rosette, at each of his five screens and in Spacesheep\'s frame: the views stand one under another (the ball\'s five, since Mercator\'s strip is among them, in two columns where his Pixel 10 in that frame has no room for one), each row a finger\'s height and whole in the window, and what is to be read there is the views\' names and nothing else; the key has the name of the view in front; and a reader of the screen is told those names, how many there are and that one is in front, with no description of any',
+  ok(bad.length === 0 && n === KINDS.length * pickDevices('all').length && n === 54, 'in the hyperbolic plane, on the sphere (its two kinds), a wallpaper, a frieze and a rosette, at each of his five screens and in Spacesheep\'s frame: the views stand one under another (the ball\'s four or five in two columns where one would slide the page up from under the finger, as on his Pixel 10), each row a finger\'s height and whole in the window, and what is to be read there is the views\' names and nothing else; the key has the name of the view in front; and a reader of the screen is told those names, how many there are and that one is in front, with no description of any',
     bad.length ? `${bad.length} of ${n} wrong: ${bad.slice(0, 4).join('; ')}` : `(${n} lists; all that is told: ${[...told].join(', ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 30);

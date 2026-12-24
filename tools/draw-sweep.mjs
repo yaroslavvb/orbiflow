@@ -209,11 +209,13 @@ try {
     };
 
     await open(`k=${encodeURIComponent(sig)}&print=draw&marks=0`);
-    // (the charts: the page's own View list, which it writes when the list is opened)
+    // (the charts: the page's own View list, which it writes when the list is opened, and the equal-area disc of a ball
+    //  that has it, which the view's card alone offers since Wed 23 Dec 2026)
     const head = await page.evaluate(async () => {
       const o = window.orbiflow, s = o.state(), key = document.getElementById('views-key');
       let charts = o.views().rows.map((r) => r.id);
       if (!charts.length && key) { key.click(); await new Promise((r) => setTimeout(r, 120)); charts = o.views().rows.map((r) => r.id); key.click(); await new Promise((r) => setTimeout(r, 120)); }
+      if (s.kind === 'S' && !charts.includes('lambert')) { o.setChart('lambert'); if (o.state().chart === 'lambert') charts.push('lambert'); o.setChart(s.chart); }
       return { sig: s.sig, kind: s.kind, print: s.print, charts, chart: s.chart, dec: !!s.dec };
     });
     if (head.print !== 'draw') {

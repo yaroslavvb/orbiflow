@@ -57,6 +57,8 @@ for (const sig of opt.sigs) {
     for (let i = 0; i < 8; i++) { O.nextView(); const c = O.state().chart; if (c === first) break; seen.push(c); }
     // (the half-plane is out of the page's steps since Thu 17 Dec 2026, and a link still opens it: it is swept where it stood)
     if (O.state().kind === 'H' && !seen.includes('uhp')) seen.splice(Math.min(1, seen.length), 0, 'uhp');
+    // (so is the equal-area disc since Wed 23 Dec 2026, on a ball that has it: the page puts another view in front on one that has not)
+    if (O.state().kind === 'S' && !seen.includes('lambert')) { O.setChart('lambert'); if (O.state().chart === 'lambert') seen.push('lambert'); }
     const options = [...document.querySelectorAll('.print-opt[data-print]')];
     const active = options.filter(b => !b.hidden && b.getAttribute('aria-disabled') !== 'true');
     return { prints: [...new Set(active.map(b => b.dataset.print))], supported: O.state().prints, charts: seen };
