@@ -16,7 +16,7 @@
 //   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now, or, while a sheet covers it, as that goes (null for the unpainted surface)
 //   S.setSkin(rule, world)    the print as a rule (skin-print.js) in the tile's place (null: none); world: from the torus's own
 //                             two coordinates to the model's home frame (a printed shape brings its own, shape.home)
-//   S.keepLast(moving)        what stands there is to give way to other pictures of the figure, and (moving) to another pane: not at a stroke;  S.dropLast()  it is, after all
+//   S.keepLast(moving, goes)  what stands there is to give way to other pictures of the figure, and (moving) to another pane: not at a stroke;  S.dropLast()  it is, after all
 //   S.card()                  the class of the graphics card (device-profile.js)
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //   S.warm(torus)             a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more
@@ -458,7 +458,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     stands = moves?.since >= 0 ? onItsWay(moves.from, to, s) : to;
     if (!kept) return;
     if (kept.since < 0) kept.since = at;
-    kept.much = 1 - share(kept.since, GOES_OVER_MS);
+    kept.much = 1 - share(kept.since, kept.goes);
     // (a hand that turns the figure meanwhile turns the new one alone)
     if (!kept.much || kept.q !== turner.q) letGo();
   }
@@ -471,9 +471,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
   /**
    * What stands on the stage is about to become another picture of the figure: the one of now goes over the next ones, and does not make place for them at a stroke. moving: its pane becomes another one, too,
-   * and the figure goes from here to its place in that. It is asked before anything is changed, and may be asked again while the last one goes: the two together are the picture that goes then.
+   * and the figure goes from here to its place in that. It is asked before anything is changed, and may be asked again while the last one goes: the two together are the picture that goes then. goes: the ms
+   * that it takes to go, less where the copies are on their way, which would be seen twice.
    */
-  S.keepLast = (moving = false) => {
+  S.keepLast = (moving = false, goes = GOES_OVER_MS) => {
     if (!cam || !S.pose || veiled || awaited || glFailed || gl.isContextLost() || calmMotion()) return;
     ensureSize();
     if (!(rectW > 2 && rectH > 2)) return;
@@ -486,7 +487,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     paintSharp();
     if (kept) layLast();
     lastPicture.take(canvas.width, canvas.height);
-    kept = { box: { left: rectLeft, top: rectTop, width: rectW, height: rectH }, stood: stands, q: turner.q, since: -1, much: 1 };
+    kept = { box: { left: rectLeft, top: rectTop, width: rectW, height: rectH }, stood: stands, q: turner.q, since: -1, much: 1, goes };
     request();
   };
   S.dropLast = () => { letGo(); moves = null; request(); };

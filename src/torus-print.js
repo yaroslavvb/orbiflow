@@ -107,6 +107,8 @@ function cellOf(model, print, a, b) {
 
 /** From here on in the copies' way so many of them are out that the pattern itself is soon to fill what they leave (printed-unfold.js, groundOf; gl3-printed.js draws it alone from 0.8 on). */
 const MOST_OUT = 0.56;
+/** Where the print is another then, it goes over from the one picture to the other in so many ms: half a dozen pictures, in which a copy that is still on its way goes no farther than its own edge is wide. */
+const HANDS_OVER = 100;
 /** How far the pattern may slide before the surface is read off other copies and the stage laid anew for them, where the farthest place read lies D from the middle. */
 const slackOf = (D) => Math.min(0.3, 0.2 * D);
 /** So long the stage's last picture takes to go, ms; and where the Pattern stands in another chart than the one it unfolded onto, so long it first stands there while that comes up round it. */
@@ -670,7 +672,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const [a,b,c,d] = as.cell.basis ?? [1,0,0,1];
     const wear = () => {
       // (one picture gives way to another: a copy may have other colours, and the tile that opens is cut elsewhere than the closed figure's sheet)
-      if (isShut() ? waits || worn?.opens !== as.opens || (plainly && nowMs() < changing) : handsOver(worn, as)) stage.keepLast?.();
+      if (isShut()) { if (waits || worn?.opens !== as.opens || (plainly && nowMs() < changing)) stage.keepLast?.(); } else if (handsOver(worn, as)) stage.keepLast?.(false, HANDS_OVER);
       plainly = false;
       stage.setTorusTile?.(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d));
       const had = cell, anew = waits;

@@ -177,7 +177,7 @@ function figureOf(t, sig, { cut = true, kind = 'clocks' } = {}) {
   const said = [], of = () => said.splice(0);
   const stage = {
     setTorusUnfold: (way) => said.push(way ? way.cell : 'bare'), setSkin() {}, setTorusTile: (tile) => said.push(tile ? 'a picture' : 'bare'), setFine() {}, card: () => 'desktop_high', side: () => 1100,
-    keepLast: (moving) => said.push(moving ? 'the last picture stays, and the figure is to go elsewhere' : 'the last picture stays'),
+    keepLast: (moving, goes) => said.push(moving ? 'the last picture stays, and the figure is to go elsewhere' : goes < 150 ? 'the last picture stays for a moment' : 'the last picture stays'),
   };
   const disc = { cellScale: 1, whole: true, cover: 1, scaleE: 200, setChart() {}, setZoom() {}, putAside() {}, invalidateSize() {} };
   const print = createTorusPrint({ stage, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [layer] }, disc, page, isDark: () => true });
@@ -227,7 +227,7 @@ test('as Unfold begins and ends, whatever stood there goes over what comes after
     // It opens. No picture of the way is laid over the next one, but for a print that is another at another size (a scroll that is far off is a dot, a jet's glow is so many px wide): that goes over once where the Pattern's own picture takes the
     // place of the tile's, and once where it gives it back.
     const over = [];
-    for (const [t, tile] of [[0.98, 0], [0.4, 0], [0, 0], [0, 0.4], [0, 0.5], [0, 0.6], [0, 0.7], [0, 1], [0, 0.7], [0, 0.5], [0, 0.3], [0.6, 0]]) { print.unfold({ t, tile }); print.paint(); if (of().some((s) => String(s).startsWith('the last picture'))) over.push(tile); }
+    for (const [t, tile] of [[0.98, 0], [0.4, 0], [0, 0], [0, 0.4], [0, 0.5], [0, 0.6], [0, 0.7], [0, 1], [0, 0.7], [0, 0.5], [0, 0.3], [0.6, 0]]) { print.unfold({ t, tile }); print.paint(); const now = of(); assert.ok(!now.includes('the last picture stays'), `${sig}: no picture of the way is laid over the next ones for long, where the copies move`); if (now.includes('the last picture stays for a moment')) over.push(tile); }
     assert.deepEqual(over, kind === 'clocks' || kind === 'jets' ? [0.6, 0.5] : [], `${sig}: nothing else of that on the way`);
     // Shut again, and the view with the copies goes.
     print.unfold({ t: 1, tile: 0 }); of();

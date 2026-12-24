@@ -8,9 +8,10 @@
 // words of that evening: "I want to make sure that the patterns are consistent and also maybe redo the unfolding animations to be more
 // pretty".)
 //
-//   unbendOf({ closed, open, tri, root }, rest)  in steps (in-steps.js)  -> { at(s, out, every), n, most, jump, size }
+//   unbendOf({ closed, open, tri, root, alone }, rest)  in steps (in-steps.js)  -> { at(s, out, every), n, most, jump, arms, size }
 //        closed, open   the points, three numbers each (Float64Array)
 //        root           the triangle that stays about where it is: the turns are counted from it out
+//        alone          no part of the sheet turns before the rest, though neighbours' turns differ by a whole one; arms: some do (unbend-arms.js)
 //        at(s, out, every)   the points at s (0 closed, 1 open) in `out`, a Float32Array; every: 1 all of them, k each k-th and no other
 //        most           the largest turn of a triangle (radians); jump: the largest difference between two neighbours'
 //   createUnbend(…)     the same at once
