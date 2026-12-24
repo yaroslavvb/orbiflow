@@ -26,6 +26,7 @@ import { drawingsOf, figureName, orbifoldKey, surfaceOf } from './surface-views.
 import { seamsOf } from './surface-mesh.js';
 import { modelPose, posedAs } from './gl3-model.js';
 import { isPainted, wornShape, wornUnderScissors } from './skin-sheet.js';
+import { skinPrint } from './skin-print.js';
 import { createSurfacePics } from './surface-view-pics.js';
 import { dismissOutside } from './float-place.js';
 import { focusQuiet, walkList } from './pop-card.js';
@@ -260,9 +261,10 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   // (a drawing keeps its print under the scissors: his note of Sat 19 Dec 2026, 15:17. The page's own figure is what they cut: it comes apart there, with its names and its
   // points to tap, and so stands bare)
   // (since his note of that night, 23:06, every closed shape that can be cut as it stands is: it comes apart along its cuts, in its print, with its names and its points to tap, and with
-  // the loop on it. What is left are the shapes that nobody can cut, 532 and 23∞ and ×: they keep their print as well, his yes of the same day, with two points chosen too. Till Thu 24 Dec 2026 they
-  // went bare at the second tap)
-  const figureKeeps = () => !page.figure.phases.length && wornUnderScissors(page.view.m);
+  // the loop on it. What is left are the shapes that nobody can cut, 442 and 23∞: they keep their print as well, his yes of the same day, with two points chosen too. Till Thu 24 Dec 2026 they went
+  // bare at the second tap. A round one, 532 or ×, has it where the print is a rule: a picture is drawn for the small pane then, from where the Pattern stands, and has one half of the globe, while the
+  // tile that the ball wears may lie on the other: it was torn there)
+  const figureKeeps = () => !page.figure.phases.length && wornUnderScissors(page.view.m) && (page.view.m.kind !== 'S' || !!skinPrint(page.view.m, print.kind, { cut: print.cut, dark: true }));
   const keepPrintOnDec = () => page.layout.decomposing && !!printedShape(page.view.m) && (parts.body.has() || (page.layout.mainTab === 'surface' && !print.unpainted && (!isPainted(printedShape(page.view.m)) || figureKeeps())));
   return createSurfaceViews({
     key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark, asCut: parts.body.pose,
