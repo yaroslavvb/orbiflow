@@ -847,6 +847,8 @@
     "sec:d67a0473c482": ["meters"],
     "sec:e3eab64bdb7e": ["ui"],
     "sec:06ba37984ef5": ["model"],
+    "sec:5b68a9caeabb": ["pane", "draw", "sphere3d"],
+    "sec:d16587f46ec1": ["pane", "sphere3d"],
     "sec:f28e57cc6399": ["fluid"],
     "sec:56c4f55b45b2": ["model", "motion", "pane"],
     "sec:17fdc319b0c4": ["model", "motion", "pane"],

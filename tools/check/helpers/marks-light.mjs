@@ -45,7 +45,11 @@ export const marksLight = (page, hash, hand) => page.evaluate(async ([hash, hand
   };
 }, [hash, hand]);
 
-/** Whether the marks stay as the picture moves: about as much light as at rest in every frame that was read, and nothing counted. */
-export const marksStay = (r) => Math.abs(r.rest) > 0.1 && r.moving >= 12 && r.apart === 0 && r.low >= 0.6 && r.high <= 1.4 && r.pops.length === 0 && r.vanished === 0 && r.hidden === 0;
+/**
+ * Whether the marks stay as the picture moves: about as much light as at rest in every frame that was read, and nothing counted.
+ * (The views that ask here have 0.8 of it at the least. Where the shutter takes the marks from a smaller copy, and does not lift them
+ * by night, clocks-shutter-gl.js's COPY_LIFT_BY_NIGHT, most of them have 0.58 to 0.69.)
+ */
+export const marksStay = (r) => Math.abs(r.rest) > 0.1 && r.moving >= 12 && r.apart === 0 && r.low >= 0.75 && r.high <= 1.4 && r.pops.length === 0 && r.vanished === 0 && r.hidden === 0;
 /** What a line of the check says of it. */
 export const marksSay = (name, r) => `${name}: ${r.low} to ${r.high} of their light at rest (${r.rest}) in ${r.moving} moving frames${r.apart ? `, THE TWO PICTURES APART in ${r.apart}` : ''}${r.pops.length ? `, pops: ${r.pops.join(', ')}` : ''}${r.vanished ? `, vanished ${r.vanished}` : ''}${r.hidden ? `, hidden ${r.hidden}` : ''}`;

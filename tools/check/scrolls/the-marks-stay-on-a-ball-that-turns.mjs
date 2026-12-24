@@ -24,7 +24,7 @@ section('his note of Wed 23 Dec 2026, 12:51 ("the generators disappear while I\'
     for (const [name, hash, hand] of cases) rows.push({ name, ...(await marksLight(page, hash, hand)) });
     await ctx.close();
     const bad = rows.filter((r) => !marksStay(r));
-    ok(bad.length === 0, `${what}: the marks add to a moving picture six to fourteen tenths of the light that they add at rest, and nothing is counted as a pop or as gone`, (bad.length ? bad : rows).map((r) => marksSay(r.name, r)).join('; '));
+    ok(bad.length === 0, `${what}: the marks add to a moving picture 0.75 to 1.4 of the light that they add at rest, and nothing is counted as a pop or as gone`, (bad.length ? bad : rows).map((r) => marksSay(r.name, r)).join('; '));
   }
   ok(errors.length === err0, 'and no page logged an error', errors.slice(err0).join('; '));
 }, 60);

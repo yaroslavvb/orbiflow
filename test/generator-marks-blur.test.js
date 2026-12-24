@@ -9,6 +9,7 @@ import { euclidChartGeom } from '../src/euclid-chart.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
 import { FLOW_ECHART_FS } from '../src/chain-gl-shaders.js';
+import { COPY_LIFT_BY_NIGHT } from '../src/clocks-shutter-gl.js';
 import { createSphereCubemapPass } from '../src/sphere-gl.js';
 import { SPHERE_CHARTS } from '../src/sphere-chart.js';
 import { PRINTS, usesScrollLayout } from '../src/print-kinds.js';
@@ -140,13 +141,15 @@ async function withMockDisc(t, gl, rec2d = null) {
  *   turn(w)   a frame of a ball that turns w radians a second, 0: at rest. { ops (what was drawn on #c2), kept (nothing was
  *             cleared there), told (what was said of the marks, in order), way (how far the picture went, px), card
  *             (chain-gl's canvas is up), covered (the print's own is up over it, which is opaque), shut (its shutter
- *             exposed the marks) }
+ *             exposed the marks), lift (the power that it was told for them) }
  */
 async function ballOf(t, print, chart, pane = () => {}) {
   const gl = makeGLMock(), rec = make2DRecorder(), D = await withMockDisc(t, gl, rec), chain = D.getChainGL();
   gl.canvas = new EventTarget();
-  let kept = true;
+  let lift = null, kept = true;
+  Object.assign(gl, { getActiveUniform: () => ({ name: 'uLift' }), getUniformLocation: (_, name) => name, uniform1f: (at, v) => { if (at === 'uLift') lift = v; } });
   rec.ctx.clearRect = () => { kept = false; };
+  D.canvas.tagName = 'CANVAS';                                                 // (a canvas, to the shutter: it takes its marks by a smaller copy)
   for (const [k, v] of Object.entries({ requestAnimationFrame: () => 1, cancelAnimationFrame: () => {}, getComputedStyle: () => ({ backgroundColor: 'rgb(19, 19, 23)' }) })) {
     const was = globalThis[k];
     t.after(() => { if (was === undefined) delete globalThis[k]; else globalThis[k] = was; });
@@ -178,7 +181,7 @@ async function ballOf(t, print, chart, pane = () => {}) {
   const slides = ['peirce', 'lee', 'mercator'].includes(chart);
   const turn = (w, marks = true, names = [null, null, null]) => {
     const told = [];
-    rec.ops.length = 0; kept = true;
+    rec.ops.length = 0; kept = true; lift = null;
     D.draw({
       kind: 'S', sphereChart: chart, scene: canon, sphereCanonScene: canon, sphereView: m.st.view, peircePan: [0, 0],
       colors: ['#4af', '#fa4', '#4fa'], orders: [3, 3, 2], collar: [], names, fluid: true, dark: true, marks, rest: !w,
@@ -186,7 +189,7 @@ async function ballOf(t, print, chart, pane = () => {}) {
       onGeneratorDraw: (drawn, exposed) => told.push(drawn === 'hidden' ? drawn : !drawn ? 'empty' : exposed ? 'exposed' : 'sharp'),
     });
     const G = chart === 'globe' ? null : D.sphereGeom();
-    return { ops: rec.ops.slice(), kept, told, way: (w / 60) * (G ? G.originScale || D.Rpx() / 2 : D.Rpx()), card: D.isGlActive(), covered: made.some((c) => /clocks-gl/.test(c.className) && !c.hidden), shut: D.renderPath() === '2d-blur' && D.blurInfo().marksInTex };
+    return { ops: rec.ops.slice(), kept, told, way: (w / 60) * (G ? G.originScale || D.Rpx() / 2 : D.Rpx()), card: D.isGlActive(), covered: made.some((c) => /clocks-gl/.test(c.className) && !c.hidden), shut: D.renderPath() === '2d-blur' && D.blurInfo().marksInTex, lift };
   };
   return Object.assign(turn, { wear });
 }
@@ -231,7 +234,7 @@ test('a print that lays its own copies keeps the marks of a ball that turns on #
       assert.equal(f.card, false, `${at}: the card's canvas is down`);
       assert.deepEqual(f.told, ['sharp'], `${at}: painted sharp, for the print's shutter to take`);
       assert.deepEqual(f.ops, [...marks, ...(f.shut ? ['wiped'] : []), ...rim], `${at}: the strokes of the rest, off #c2 again where the shutter has them, and the rim as it was`);
-      if (f.shut) shut++;
+      if (f.shut) { shut++; assert.equal(f.lift, COPY_LIFT_BY_NIGHT, `${at}: the shutter has been told that it is night`); }
     }
     assert.deepEqual([turn(0, false).ops, turn(3, false).ops], [rim, []], `${print} on ${chart}, the marks off: the rim alone, and it is left as it is while the ball turns`);
     if (chart === 'lambert') { turn.wear('jets'); turn(0, false); turn.wear(print); assert.deepEqual(turn(0, false).ops, rim, `${print} on ${chart}: its rim is there after the Jets, which have none on this chart`); }
