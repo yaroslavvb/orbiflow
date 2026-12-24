@@ -561,13 +561,18 @@ export function createKeptMarks() {
    * (page-scene-reach.js, walkOf: how far out, in what window, whether the mirrors are left out; seenTo: the cosh of how far a mark is seen).
    */
   return function marksScene(m, walk, given, featAt) {
-    const g = m.geo, skip = !!walk.skipSegs, win = windowOf(g, walk), reach = reachOf(g, walk.rBase, walk, win.hasUhp), zMarks = Math.min(reach.zFeatMax, walk.seenTo || Infinity);
-    let why = '';
+    const g = m.geo, skip = !!walk.skipSegs, win = windowOf(g, walk), reach = reachOf(g, walk.rBase, walk, win.hasUhp);
+    let why = '', zMarks = reach.zFeatMax;
     if (geo !== g || feats !== given || skipSegs !== skip) {
       why = geo ? 'the shape changed' : 'the first walk';
       geo = g; feats = given; skipSegs = skip;
       told = kindsOf(g, g.st, given, featAt, skip);
-    } else why = now.follow(g);
+    } else {
+      why = now.follow(g);
+      // (not in the first list of a surface: from that one the page takes how large the mark of each point is, by the point nearest it,
+      // marks.js, markUnits, and where Lengths are long that may stand farther out than any mark is seen)
+      if (walk.seenTo < zMarks) zMarks = walk.seenTo;
+    }
     const R = Math.min(reach.rWalk, told.alone ? Math.acosh(zMarks) : Infinity), box = win.hasUhp && !!win.tileFrustum;
     let taken = 0;                                                                     // (how many copies are taken in for this picture)
     if (!why) {

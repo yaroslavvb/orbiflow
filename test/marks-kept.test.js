@@ -4,7 +4,8 @@
 // Jets on the iPad: "it was really slow".
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature, featuresOf, shift, settle, standAt, rootAt, cuspDepth, ROOT_NEAR } from '../src/model.js';
+import { makeModel, parseSignature, featuresOf, refresh, shift, settle, standAt, rootAt, cuspDepth, ROOT_NEAR } from '../src/model.js';
+import { setLength } from '../src/tree.js';
 import { createSceneHelper } from '../src/page-scene.js';
 import { setUhpViewport, protoStats } from '../src/pattern.js';
 import { ordersWith, mirrorCorners } from '../src/scene-by-feature.js';
@@ -17,9 +18,11 @@ import { pick } from '../tools/lib/devices.mjs';
 const no = () => false, yes = () => true, noop = () => {};
 const { width: W, height: H } = pick('ipad-chrome')[0].viewport;
 
-/** The page as far as the scene's builder asks it, with the Jets on this surface and the group's marks over them. */
-function jetsOver(sig, chart, { zoom = 1, print = 'jets', deps = {} } = {}) {
-  const m = makeModel(parseSignature(sig)), feats = featuresOf(m), G = chartGeom(chart, W, H, 0, zoom), fluid = print === 'jets';
+/** The page as far as the scene's builder asks it, with the Jets on this surface (its cuts all `len` long) and the group's marks over them. */
+function jetsOver(sig, chart, { zoom = 1, print = 'jets', len = 0, deps = {} } = {}) {
+  const m = makeModel(parseSignature(sig));
+  if (len) { for (const id of Object.keys(m.st.cuts)) setLength(m.st, Number(id), len); refresh(m); }
+  const feats = featuresOf(m), G = chartGeom(chart, W, H, 0, zoom), fluid = print === 'jets';
   const disc = { Rpx: () => G.Rpx, radius: () => viewRadius(G), cornerAt: () => cornerRadius(G), chainGL: yes, hasChainGL: yes, rect: () => ({ width: W, height: H }), cellScale: 1 };
   const page = {
     view: { m, moves: 0, feats, featAt: new Map(feats.map((x) => [x.key, x])), chartKind: chart, uhpAngle: 0, patZoom: zoom },
@@ -43,7 +46,7 @@ function jetsOver(sig, chart, { zoom = 1, print = 'jets', deps = {} } = {}) {
     step(d, dir) { shift(m, mul(rot(dir), mul(tx(d), rot(-dir)))); if (!(rootAt(m)[2] < ROOT_NEAR)) settle(m); page.view.moves++; return make(true, false); },
     /** All that stands in the same view, on a page that knows nothing yet. */
     fromNothing() {
-      const other = jetsOver(sig, chart, { zoom, print, deps });
+      const other = jetsOver(sig, chart, { zoom, print, len, deps });
       other.m.st.root = m.st.root; standAt(other.m, m.st.view.slice());
       return other.make(false, true);
     },
@@ -175,6 +178,13 @@ test('a mark goes on turned as it was from picture to picture: in Klein\'s disc 
       was = now;
     }
     assert.ok(looked > 2000, `${sig} on the ${chart}: ${looked} marks followed`);
+  }
+});
+
+test('the first list of a surface says how large each mark is as the whole scene does, where its Lengths are long and the nearest point stands farther out than marks are seen', () => {
+  for (const [sig, chart, len] of [['433', 'disc', 0], ['22222', 'klein', 7], ['22222', 'disc', 10], ['23*', 'klein', 7]]) {
+    const v = jetsOver(sig, chart, { len }), units = (sc) => markUnits(sc.cones, v.orders.length, true).map((u) => u.toFixed(6));
+    assert.deepEqual(units(v.make(false, false)), units(v.fromNothing()), `${sig} on the ${chart}, its Lengths ${len || 'as they open'}`);
   }
 });
 
