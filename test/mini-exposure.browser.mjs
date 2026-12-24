@@ -100,6 +100,13 @@ const views = [
   ['k=332&print=quotient&chart=stereo', [10, 60]],
   ['k=532&print=pebbles&chart=globe', [100]],
   ['k=532&print=quotient&chart=peirce', [100]],
+  // Pebbles near this rim are smaller than a pixel, and flicker.
+  ['k=2222&print=quotient&chart=proj', [30, 100]],
+  ['k=2222&print=pebbles&chart=riemann', [30, 100]],
+  ['k=332&print=pebbles&chart=lambert', [100]],
+  ['k=*532&print=quotient&chart=projdisc', [100]],
+  ['k=332&print=pebbles&chart=mercator', [100]],
+  ['k=332&print=pebbles&chart=lee', [30, 100]],
   // Far tiles at a rim, and a chart that grows very fast there.
   ['k=*642&print=pebbles', [30], 2],
   ['k=*642&chart=soft&pull=4&print=quotient', [2, 100], 2],
@@ -112,7 +119,7 @@ await probe(async (open) => {
     console.log(hash);
     console.table(results);
     // In the plane every point goes as far as the hand.
-    if (hash.startsWith('k=2222')) for (const { dx, step } of results) assert.ok(Math.abs(step - dx) < 1e-6);
+    if (hash === 'k=2222&print=pebbles') for (const { dx, step } of results) assert.ok(Math.abs(step - dx) < 1e-6);
     all.push(...results);
     await page.close();
   }

@@ -8,7 +8,7 @@ import { total } from '../math.js';
 import { prints } from '../prints.js';
 import { renderer } from '../render.js';
 import { update } from '../viewer/state.js';
-import { example, load } from './kit.js';
+import { load, sampleFor } from './kit.js';
 import { picture, screen } from './webgl.js';
 
 test('every shader has a value for each uniform that it reads, and none that is too long', () => {
@@ -19,8 +19,9 @@ test('every shader has a value for each uniform that it reads, and none that is 
     display.configure(state);
     for (const moving of ways) display.draw(picture(state, moving));
   }
-  for (const { id, kind } of charts)
-    for (const print of prints) show(`#k=${example[kind]}&chart=${id}&print=${print.id}`, true, false);
+  for (const chart of charts)
+    for (const print of prints)
+      show(`#k=${sampleFor(chart)}&chart=${chart.id}&print=${print.id}`, true, false);
   for (const tc of ['c8.0.0.1', 't2.0.0.1', 'c2.0.0.1_t2.0.0.r0'])
     for (const print of ['jets', 'clocks']) show(`#k=**&print=${print}&tc=${tc}`, true);
   // What a print knows of a surface can grow with its walls. The jets are counted.

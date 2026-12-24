@@ -16,7 +16,7 @@ const offers = (scene) => ({
   scene,
   dir: null,
   placeId: null,
-  charts: charts.filter((c) => c.kind === scene.kind),
+  charts: charts.filter((c) => c.kind === scene.kind && [undefined, scene.opposite].includes(c.opposite)),
   prints: prints.map((p) => (p.nameFor ? { ...p, name: p.nameFor(scene) } : p)),
 });
 
@@ -50,7 +50,10 @@ export function update(old, patch) {
   next.shutter = clamp(+next.shutter, 0, 100);
   next.path = pathOf(next);
   next.place = find(next.scene.places, next.placeId);
-  next.chart = find(next.charts, chart) ?? (fresh && !patch.chart && next.charts[0]);
+  // The two discs that hold a ball stand in for each other.
+  const twin = { projdisc: 'lambert', lambert: 'projdisc' }[chart];
+  next.chart =
+    find(next.charts, chart) ?? find(next.charts, twin) ?? (fresh && !patch.chart && next.charts[0]);
   next.print = find(next.prints, print);
   if (!next.path) throw Error('No such trajectory on this surface.');
   if (!next.chart) throw Error('View unavailable on this geometry.');

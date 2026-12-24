@@ -20,9 +20,9 @@ export function sheets({ state }, choose, adjust) {
     const keys = state.prints.map(({ id, name }) => choice('print', id, state.print.id, name));
     return [el('div.keys', ...keys)];
   }
-  // The first three of a geometry, and the one in front. The card has them all.
+  // The usual ones and the one in front. The card has them all.
   function charts() {
-    const offered = state.charts.filter(({ id }, i) => i < 3 || id === state.chart.id);
+    const offered = state.charts.filter(({ id, aside }) => !aside || id === state.chart.id);
     const keys = offered.map(({ id, name }) => {
       const key = choice('chart', id, state.chart.id, icon(id), name, { title: 'Hold for settings' });
       return hold(key, () => choose({ chart: id }, adjust));

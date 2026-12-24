@@ -10,15 +10,20 @@
 // A drag moves the model straight from one point to another. A chart can also have
 //   slide      its own motion of the model for a drag from a to b
 //   pans       a drag that moves the picture and leaves the model alone
+//   tall       how far up and down it pans
+//   fits       a zoom at the start that shows a few cells, where others show a whole ball
 //   centered   a turn and a zoom about its middle, wherever the hand is
 //   level      no turning
 //   inset      how far inside its edge the pivot of a drag has to stay
 //   least      the start of its zoom slider, if a smaller zoom shows no more
 //   zoom       limits of its own, inside zoomRange
 //   setting    a number of its own, whose name is its key in a link. See tune below
-// A surface opens in the first chart of its geometry, and the first three are in the menu.
-import { fromSphere, peirceBackGLSL, peirceGLSL, toSphere } from './charts/peirce.js';
-import { clamp, compose, horo, mix, mul, times, transpose } from './math.js';
+//   aside      no place in the menu, only in the card
+//   opposite   surfaces only with, or only without, a symmetry to the opposite point
+// A surface opens in the first chart of its geometry.
+import * as lee from './charts/lee.js';
+import * as peirce from './charts/peirce.js';
+import { apply, clamp, compose, horo, mix, mul, times, transpose } from './math.js';
 
 // The zooms that a link can hold, and a chart without limits of its own.
 export const zoomRange = [0.18, 128];
@@ -27,6 +32,20 @@ const length = (p) => Math.hypot(...p);
 const along = (p, r) => times(r / (length(p) || 1), p);
 const discEdge = { edge: (p) => 1 - length(p), edgeGLSL: '1.-length(z)' };
 const infinite = { edge: () => 1, edgeGLSL: '1.' };
+
+// The ball of the Riemann sphere leans back by 32°, so that its pole of far points is behind.
+const [c, s] = [Math.cos, Math.sin].map((f) => f((32 * Math.PI) / 180));
+const tilt = [1, 0, 0, 0, c, s, 0, -s, c];
+const tiltGLSL = `mat3(${transpose(tilt)})`;
+const radian = 2.35; // of the ball, to a view radius in Mercator's map
+const stereographic = {
+  kind: 'S',
+  toModel([x, y]) {
+    const k = 2 / (1 + x * x + y * y);
+    return [k * x, k * y, k - 1];
+  },
+  glsl: 'float k = 2./(1.+dot(z,z)); return vec3(k*z,k-1.);',
+};
 
 // A radial chart has a law for the distance d shown at radius r, given by d(r) and
 // r(d), and by the formulas for d and for r in GLSL.
@@ -41,6 +60,7 @@ const disc = (id, name, [formula, back], more) => ({
   id,
   name,
   kind: 'H',
+  aside: !['disc', 'log'].includes(id),
   ...discEdge,
   ...more,
   glsl: `float r = min(length(z),.99997);
@@ -123,9 +143,7 @@ export const charts = [
     fromModel: ([x, y]) => [Math.asinh(x / Math.hypot(1, y)) / quarter, Math.atan(y) / quarter],
     glsl: `vec2 a = z*PI*.5;
       return vec3(sinh(a.x),sin(a.y),cosh(a.x))/max(.0001,cos(a.y));`,
-    // A card can lose the asinh of a large negative number.
-    backGLSL: `float x = p.x/length(vec2(1.,p.y));
-      return vec2(sign(x)*asinh(abs(x)),atan(p.y))*2./PI;`,
+    backGLSL: 'return vec2(arsinh(p.x/length(vec2(1.,p.y))),atan(p.y))*2./PI;',
     // Horizontal position is distance along the central geodesic. Move to
     // the matching foot, change height there, then move back along the band.
     slide([x, y], [u, v]) {
@@ -176,6 +194,7 @@ export const charts = [
     id: 'uhp',
     name: 'Upper half-plane',
     kind: 'H',
+    aside: true,
     least: 1,
     edge: ([, y]) => 1 + y,
     edgeGLSL: '1.+z.y',
@@ -200,13 +219,53 @@ export const charts = [
   },
   {
     id: 'plane',
-    name: 'Plane',
+    name: 'Flat plane',
     kind: 'E',
     ...infinite,
+    fits: true,
     toModel: (z) => [...z, 1],
     fromModel: (p) => p.slice(0, 2),
     glsl: 'return vec3(z,1.);',
     backGLSL: 'return p.xy;',
+  },
+  // The plane seen from a ball that lies on it, straight through its middle. Leave out the
+  // last thousandth, where cells are too far away for the fold and too small to see.
+  {
+    id: 'proj',
+    name: 'Projective disc',
+    kind: 'E',
+    ...discEdge,
+    centered: true,
+    inset: 0.02,
+    toModel: ([x, y]) => [...times(5.2 / Math.sqrt(1 - Math.min(0.998, x * x + y * y)), [x, y]), 1],
+    fromModel: ([x, y]) => times(1 / Math.hypot(5.2, x, y), [x, y]),
+    glsl: 'return vec3(5.2*z/sqrt(1.-min(.998,dot(z,z))),1.);',
+    backGLSL: 'return p.xy/length(vec3(p.xy,5.2));',
+  },
+  // The plane on a ball, by stereographic projection from a pole that is tilted out of sight.
+  {
+    id: 'riemann',
+    name: 'Riemann sphere',
+    kind: 'E',
+    ...discEdge,
+    centered: true,
+    inset: 0.02,
+    toModel([x, y]) {
+      const [u, v, w] = apply(transpose(tilt), [x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y))]);
+      return [(4.2 * u) / (1 + w), (4.2 * v) / (1 + w), 1];
+    },
+    fromModel([x, y]) {
+      const [u, v] = [x / 4.2, y / 4.2];
+      const k = 2 / (1 + u * u + v * v);
+      const [X, Y, Z] = apply(tilt, [k * u, k * v, k - 1]);
+      return Z >= 0 ? [X, Y] : null;
+    },
+    glsl: `vec3 p = vec3(z,sqrt(max(0.,1.-dot(z,z))))*${tiltGLSL};
+      return vec3(4.2*p.xy/(1.+p.z),1.);`,
+    backGLSL: `vec2 u = p.xy/4.2;
+      float k = 2./(1.+dot(u,u));
+      vec3 seen = ${tiltGLSL}*vec3(k*u,k-1.);
+      return seen.z > 0. ? seen.xy : vec2(2.);`,
   },
   {
     id: 'globe',
@@ -221,14 +280,9 @@ export const charts = [
   {
     id: 'stereo',
     name: 'Stereographic',
-    kind: 'S',
+    ...stereographic,
     ...infinite,
-    toModel([x, y]) {
-      const k = 2 / (1 + x * x + y * y);
-      return [k * x, k * y, k - 1];
-    },
     fromModel: ([x, y, t]) => [x / (1 + t), y / (1 + t)],
-    glsl: 'float k = 2./(1.+dot(z,z)); return vec3(k*z,k-1.);',
     backGLSL: 'return p.xy/(1.+p.z);',
   },
   {
@@ -237,15 +291,72 @@ export const charts = [
     kind: 'S',
     pans: true,
     ...infinite,
-    toModel: toSphere,
-    fromModel: fromSphere,
-    glsl: peirceGLSL,
-    backGLSL: peirceBackGLSL,
+    toModel: peirce.toSphere,
+    fromModel: peirce.fromSphere,
+    glsl: peirce.peirceGLSL,
+    backGLSL: peirce.peirceBackGLSL,
+  },
+  {
+    id: 'mercator',
+    name: 'Mercator',
+    kind: 'S',
+    pans: true,
+    tall: 0.94,
+    ...infinite,
+    toModel([x, y]) {
+      const c = 1 / Math.cosh(radian * y);
+      return [Math.sin(radian * x) * c, Math.tanh(radian * y), Math.cos(radian * x) * c];
+    },
+    fromModel: ([x, y, t]) =>
+      times(1 / radian, [Math.atan2(x, t), Math.asinh(y / Math.max(1e-9, Math.hypot(x, t)))]),
+    glsl: `vec2 a = z*${radian};
+      return vec3(sin(a.x),sinh(clamp(a.y,-30.,30.)),cos(a.x))/cosh(clamp(a.y,-30.,30.));`,
+    backGLSL: `float x = atan(p.x,p.z);
+      x += TAU*floor((z.x*${radian}-x)/TAU+.5);
+      return vec2(x,arsinh(p.y/max(1e-9,length(p.xz))))/${radian};`,
+  },
+  // A symmetry that takes each point to the opposite one makes half of a ball enough.
+  {
+    id: 'projdisc',
+    name: 'Projective disc',
+    ...stereographic,
+    ...discEdge,
+    opposite: true,
+    fromModel: ([x, y, t]) => (t >= 0 ? [x / (1 + t), y / (1 + t)] : null),
+    backGLSL: 'return p.z > 0. ? p.xy/(1.+p.z) : vec2(2.);',
+  },
+  {
+    id: 'lambert',
+    name: 'Equal-area disc',
+    kind: 'S',
+    ...discEdge,
+    opposite: false,
+    toModel([x, y]) {
+      const r = Math.min(1, x * x + y * y);
+      return [...times(2 * Math.sqrt(1 - r), [x, y]), 1 - 2 * r];
+    },
+    fromModel: ([x, y, t]) => times(1 / Math.sqrt(Math.max(1e-12, 2 + 2 * t)), [x, y]),
+    glsl: 'float r = min(1.,dot(z,z)); return vec3(2.*sqrt(1.-r)*z,1.-2.*r);',
+    backGLSL: 'return p.xy/sqrt(max(1e-7,2.+2.*p.z));',
+  },
+  {
+    id: 'lee',
+    name: 'Lee tetrahedral',
+    kind: 'S',
+    aside: true,
+    pans: true,
+    ...infinite,
+    toModel: lee.toSphere,
+    fromModel: lee.fromSphere,
+    glsl: lee.leeGLSL,
+    backGLSL: lee.leeBackGLSL,
   },
 ];
 
 export const chartGLSL = ({ edgeGLSL, glsl, backGLSL }) => `
   uniform vec2 setting; // the number of the chart, and the scale of its law there
+  // A card can lose the asinh of a large negative number.
+  float arsinh(float x) { return sign(x)*asinh(abs(x)); }
   float chartEdge(vec2 z) { return ${edgeGLSL}; }
   vec3 toModel(vec2 z) { ${glsl} }
   vec2 fromModel(vec3 p, vec2 z, vec3 q) { ${backGLSL} }`;

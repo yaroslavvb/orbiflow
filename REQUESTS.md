@@ -26327,6 +26327,24 @@ By principle:
 
 **Waiting for his look** · in Chrome on the M5, with Play on for some minutes: [∗642 along a mirror](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&dir=mirror.0&play=1), [∗iii along a mirror that runs up a cusp](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*iii&print=clocks&dir=mirror.0&play=1&rate=8) and [ooooooo](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=ooooooo&print=clocks&play=1).
 
+## Wed 23 Dec 2026, about 17:35, typed · Orbiflow Mini: the same perspectives as the full version · Hub #547
+
+*"Ensure feature parity for the perspective part, ie Log-radial disk and Pierce QUincunial shoudl be present in the Orbiflow Mini perspective menu"*
+
+**Class.** The menu and the card of the view, in each of the three geometries, beside the full version.
+
+**Found.** The two that he names were in Mini's menu already, the log-radial disc on hyperbolic surfaces and Peirce's on spherical ones. A flat surface had the plane alone, and a ball three maps of six.
+
+**Built.** On a flat surface the projective disc and the Riemann sphere. On a ball Mercator, Lee's tetrahedral map in the card, and the projective disc or, where no symmetry takes a point to the opposite one, the equal-area disc. The menu and the card show the same ones in the same order as the full version, and a test compares them. The upper half-plane stays in Mini's card.
+
+**What stays different.** A hand slides the pattern over the Riemann sphere, where in the full version it rolls the ball. The full version stands a ball upright for Mercator and Lee, and Mini leaves it as it was. At the rim of the projective disc cells are smaller than a pixel, and fine prints flicker there in a scroll.
+
+**How it was checked.** Each map beside that of the full version at 20 places. Pictures of ten views beside it. The blur of a fast scroll in the six maps, and the probes of the view and the input, in Chrome on the mini. The unit tests of Mini.
+
+**Not tried.** His iPad, his phones and Safari itself.
+
+**Waiting for his look** · [∗442 on the Riemann sphere](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&print=jets&chart=riemann), [∗532 in Mercator's map](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*532&print=jets&chart=mercator) and [332 in Peirce's](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=332&print=jets&chart=peirce).
+
 ## Wed 23 Dec 2026, 11:12, typed · n-1223-111200 · Orbiflow Mini: noise in wide cells, and how generators show · Hub #542
 
 *"there are some bugs in how generators are showing, [his view of ooo](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=ooo&print=clocks&chart=disc&marks=1&camera=0.9740369435_-0.0007383866_0.0006691628_3.2291508326_1.3859358259_3.3687138812_-0.1032280585_1.0487698816_0.3325271367_3.0721443865_1.4215260736_3.5297036008_0_0_1_1), noisy parts on the top"* With a picture of loose pixels in the upper part of the disc.

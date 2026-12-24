@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { DEVICES } from '../tools/lib/devices.mjs';
-import { chartGeom, project, unproject } from '../src/chart.js';
+import { CHARTS_MORE, CHARTS_OFFERED, chartGeom, project, unproject } from '../src/chart.js';
 import { baseFluidDomain, picToDomMatrix, scrollLayoutDomain } from '../src/fluid-domain.js';
 import { CATALOG_TABS, famousTree, quickTrays } from '../src/famous.js';
 import { LOOKS } from '../src/famous-signs.js';
@@ -18,7 +18,21 @@ import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
 import { RADIAL_CHARTS, RADIAL_RANGE, resetRadialParams, setRadialParam } from '../src/radial-chart.js';
 import { COLORS, FRIEZE_INFO, WALLPAPER_INFO, parseSignature as fullSignature } from '../src/signature.js';
 import { SKIP_LOG_DISABLED_KEY, SKIP_LOG_MAX_ENTRIES } from '../src/skip-log-format.js';
-import { PEIRCE_K, peirceToS2 } from '../src/sphere-chart.js';
+import {
+  PEIRCE_K,
+  peirceToS2,
+  projectSphere,
+  sphereChartGeom,
+  sphereChartsFor,
+  sphereChartsListed,
+  unprojectSphere,
+} from '../src/sphere-chart.js';
+import {
+  EUCLID_WALLPAPER_CHARTS,
+  euclidChartGeom,
+  projectEuclid,
+  unprojectEuclid,
+} from '../src/euclid-chart.js';
 import { gapOf, invIso, valDir, valMul, valTime } from '../src/tc-group.js';
 import { tcGens, tcGroup } from '../src/tc-kernel.js';
 import { TC_PERIOD, tcImages } from '../src/tc-store.js';
@@ -155,6 +169,47 @@ test('Peirce covers neighbouring squares, the poles and their shared edges', () 
       close(p, peirceToS2(x * PEIRCE_K, y * PEIRCE_K), '', 4e-8);
       close(p, chart.toModel(chart.fromModel(p)), '', 4e-8);
     }
+});
+
+test('the perspectives, their order and what the menu shows of them are those of the full app', () => {
+  const ids = (sig, all) => load('#k=' + sig).charts.flatMap((c) => (all || !c.aside ? [c.id] : []));
+  assert.deepEqual(ids('*642'), CHARTS_OFFERED);
+  // Only Mini has the upper half-plane in its card at all times.
+  assert.deepEqual(ids('*642', true), [...CHARTS_OFFERED, ...CHARTS_MORE, 'uhp']);
+  assert.deepEqual(ids('*442', true), EUCLID_WALLPAPER_CHARTS);
+  for (const [sig, kind] of [
+    ['332', 'noncentro'],
+    ['*532', 'centro'],
+    ['2*3', 'centro'],
+    ['1', 'noncentro'],
+    ['x', 'centro'],
+  ]) {
+    assert.deepEqual(ids(sig), sphereChartsListed(kind), sig);
+    assert.deepEqual(ids(sig, true), sphereChartsFor(kind), sig);
+  }
+  // A link to the disc of the other balls opens the one that this ball has.
+  assert.equal(load('#k=332&chart=projdisc').chart.id, 'lambert');
+});
+
+test('the maps of a ball and the two balls of a plane are those of the full app', () => {
+  const places = [-0.6, -0.2, 0, 0.3, 0.7].flatMap((x) => [-0.55, -0.1, 0.25, 0.6].map((y) => [x, y]));
+  for (const id of ['mercator', 'projdisc', 'lambert', 'lee', 'proj', 'riemann']) {
+    const chart = charts.find((c) => c.id === id);
+    const flat = chart.kind === 'E';
+    // Both apps choose how large a unit looks. Find that from a place near the middle.
+    const G = flat ? euclidChartGeom(id, 1000, 1000) : sphereChartGeom(id, 1000, 1000);
+    const [read, write] = flat ? [unprojectEuclid, projectEuclid] : [unprojectSphere, projectSphere];
+    const unit = { lee: G.S * 1.5 * Math.SQRT2 * 1.4021821053254543, mercator: G.S * 2.35 }[id] ?? G.Rpx;
+    const size = flat ? chart.toModel([0.1, 0])[0] / read(G, G.cx + 0.1 * unit, G.cy).p[0] : 1;
+    for (const [x, y] of places) {
+      const p = chart.toModel([x, y]);
+      const full = read(G, G.cx + x * unit, G.cy - y * unit).p;
+      close(p, flat ? [size * full[0], size * full[1], 1] : full, id, 1e-6);
+      const [u, v] = write(G, full);
+      close(chart.toModel([(u - G.cx) / unit, (G.cy - v) / unit]), p, id, 1e-6);
+      close(chart.toModel(chart.fromModel(p)), p, id, 1e-6);
+    }
+  }
 });
 
 test('every radial chart maps the screen as the full app does', (t) => {

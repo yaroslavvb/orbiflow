@@ -52,6 +52,36 @@ test('the globe opens where the endless squares of Peirce were left', () => {
   close(homeOf(scene, copy), world, 'a motion of the group', 1e-6);
 });
 
+test('a plane and the balls it goes on show the pattern as near as the other did', () => {
+  const state = load('#k=*442&paused=1');
+  const { eye } = stand(state);
+  const start = eye.view().zoom;
+  eye.zoom(2, [30, 40]);
+  eye.expose(20, 1 / 60, () => 1);
+  for (const [id, zoom, middle] of [
+    ['proj', 2, true],
+    ['riemann', 2, true],
+    ['plane', 2 * start],
+  ]) {
+    const last = state.chart;
+    Object.assign(state, update(state, { chart: id }));
+    eye.refit(last);
+    close(eye.pose().zoom, zoom, id);
+    if (middle) assert.deepEqual(eye.pose().pan, [0, 0], id);
+  }
+});
+
+test("Mercator's map keeps its equator on the screen", () => {
+  const { eye } = stand(load('#k=*532&chart=mercator&paused=1'));
+  for (let i = 0; i < 20; i++) {
+    eye.shift(100, 100, 'drag');
+    eye.expose(20 * i, 1 / 60, () => 1);
+  }
+  const { pan } = eye.pose();
+  close(pan[1], 0.94);
+  assert.ok(pan[0] > 2);
+});
+
 test('dial bearings move in screen coordinates after a turn on each geometry', () => {
   for (const sig of Object.values(example))
     for (const dir of [0, 45, 90, 180, 315]) {
@@ -142,14 +172,16 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
   const { width, height } = wide;
   const across = range(49).map((i) => (i + 0.5) / 49);
   // A small chart in the middle of the screen or far to its side, and a close look.
-  for (const { id, kind } of charts)
+  for (const { id, kind, pans, opposite } of charts)
     for (const [zoom, pan] of [
       [0.3, [0, 0]],
       [0.3, [1.2, -0.6]],
       [1, [0, 0]],
       [4, [0, 0]],
     ]) {
-      const state = load(`#k=${{ H: '*642', E: '2222', S: '332' }[kind]}&chart=${id}&play=1&rate=2`);
+      const state = load(
+        `#k=${{ H: '*642', E: '2222', S: opposite ? '*532' : '332' }[kind]}&chart=${id}&play=1&rate=2`,
+      );
       // Without walls the pose stays in one tile.
       state.scene = { ...state.scene, walls: [] };
       const {
@@ -177,8 +209,8 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
         .map(([z, old]) => (old ? radius * Math.hypot(z[0] - old[0], z[1] - old[1]) : 0))
         .sort((a, b) => a - b);
       const step = ways[Math.floor(0.8 * ways.length)];
-      // Peirce repeats its square, and fromModel knows the first one only.
-      if (id !== 'peirce')
+      // Some maps repeat the ball, and fromModel knows the first one only.
+      if (!pans)
         assert.ok(
           shot.step > 0.7 * step && shot.step < 1.4 * step,
           `${id} at ${zoom}: ${shot.step} for ${step}`,

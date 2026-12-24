@@ -7,11 +7,12 @@ import { trail } from '../input/trail.js';
 import { apply, mul, total } from '../math.js';
 import { pacing } from '../timing.js';
 import { decode, encode } from '../viewer/link.js';
-import { close, dice, example, load, screens, stand, tick } from './kit.js';
+import { close, dice, load, sampleFor, screens, stand, tick } from './kit.js';
 
 test('wheel and trackpad actions stay distinct across all projections', () => {
-  for (const { id, kind } of charts) {
-    const { eye, step, send } = stand(load(`#k=${example[kind]}&chart=${id}&paused=1`));
+  for (const chart of charts) {
+    const { id } = chart;
+    const { eye, step, send } = stand(load(`#k=${sampleFor(chart)}&chart=${id}&paused=1`));
     const start = eye.pose();
     send('wheel', { deltaX: 12, deltaY: 3 });
     step(1);
@@ -37,12 +38,13 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
 });
 
 test('a scroll twice as long goes twice as far, in every chart', () => {
-  for (const { id, kind, pans } of charts) {
+  for (const chart of charts) {
+    const { id, kind, pans } = chart;
     if (pans) continue;
     // How far one scroll of so many pixels takes the middle of the view. The course is
     // that of the hand alone, over all walls.
     function way(deltaX, deltaY) {
-      const state = load(`#k=${example[kind]}&chart=${id}&paused=1`);
+      const state = load(`#k=${sampleFor(chart)}&chart=${id}&paused=1`);
       const { eye, step, send } = stand(state);
       const { G } = state.scene;
       const before = eye.pose().course;
@@ -77,8 +79,9 @@ test('a card knows where a glide will end, and a new start forgets the turns', (
 
 test('a point stays under the finger that drags it, in every chart', () => {
   const { width, height } = screens[0];
-  for (const { id, kind } of charts) {
-    const state = load(`#k=${example[kind]}&chart=${id}&paused=1`);
+  for (const chart of charts) {
+    const { id } = chart;
+    const state = load(`#k=${sampleFor(chart)}&chart=${id}&paused=1`);
     // Without walls the pose stays in one tile.
     state.scene = { ...state.scene, walls: [] };
     const { eye, step, send } = stand(state);

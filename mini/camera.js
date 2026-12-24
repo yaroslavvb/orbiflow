@@ -4,7 +4,7 @@ import { zoomRange } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
-import { ORIGIN, apply, bearingOf, clamp, minus, mix, mul, sum } from './math.js';
+import { ORIGIN, apply, bearingOf, clamp, minus, mix, mul, sum, times } from './math.js';
 import { shutter } from './shutter.js';
 
 // Only the surface knows what the numbers of a saved view mean, the v of a link. One
@@ -58,6 +58,11 @@ export function camera(canvas, state, changed) {
   let unit;
   let lastInput = 0;
   const zoomFor = (z) => clamp(z, ...(state.chart.zoom ?? zoomRange));
+  const startOf = (chart) => (chart.fits ? 1 / (state.scene.radius * 3.4) : 1);
+  function panFor([x, y], zoom) {
+    const most = (state.chart.tall ?? Infinity) * zoom;
+    return [x, clamp(y, -most, most)];
+  }
 
   function view(p = move?.end ?? pose) {
     const center = size.map((s, i) => s / 2 + p.pan[i] * unit);
@@ -75,15 +80,16 @@ export function camera(canvas, state, changed) {
     const { G } = state.scene;
     const [x, y] = pose.pan;
     const at = (dx) => last.toModel([(dx - x) / pose.zoom, y / pose.zoom]);
-    if (last?.pans && !state.chart.pans) {
+    if ((last?.pans && !state.chart.pans) || (last?.fits && !state.chart.fits)) {
       const M = G.frame(at(0), at(1e-4));
       pose = { ...pose, matrix: mul(pose.matrix, M), course: mul(pose.course, M), pan: [0, 0] };
       pose = fold(state.scene, state.tc, pose);
       followed = null;
     }
     // With a nearer zoom limit a panned disc could end up entirely off-screen.
-    const zoom = zoomFor(pose.zoom);
-    if (zoom !== pose.zoom) pose = { ...pose, zoom, pan: pose.pan.map((x) => (x * zoom) / pose.zoom) };
+    const zoom = zoomFor(last ? (pose.zoom * startOf(state.chart)) / startOf(last) : pose.zoom);
+    const pan = pose.pan.map((x) => (x * zoom) / pose.zoom);
+    pose = { ...pose, zoom, pan: panFor(pan, zoom) };
     blur.clear();
   }
   // Take up a saved pose, stand in a given frame or at the start of a named
@@ -91,11 +97,10 @@ export function camera(canvas, state, changed) {
   function reset({ pose: saved, frame, dir, v, zoom, pan } = {}) {
     const { scene, path } = state;
     const matrix = frame || (dir && !v && path.frame) || openingOf(scene, v);
-    const fit = scene.kind === 'E' ? 1 / (scene.radius * 3.4) : 1;
     pose = {
       matrix,
       copy: identity.with(3, scene.G.hand(matrix)),
-      zoom: zoom ?? fit,
+      zoom: zoom ?? startOf(state.chart),
       pan: pan ?? [0, 0],
       way: 1,
       turned: 0,
@@ -135,7 +140,7 @@ export function camera(canvas, state, changed) {
     edit((p, t) => ({ ...p, turned: p.turned - t * angle }), 'turn');
   }
   function shift(dx, dy, action) {
-    const slide = (p, t) => ({ ...p, pan: [p.pan[0] + (t * dx) / unit, p.pan[1] + (t * dy) / unit] });
+    const slide = (p, t) => ({ ...p, pan: panFor(sum(p.pan, times(t / unit, [dx, dy])), p.zoom) });
     edit(slide, action);
   }
   // Optical zoom changes only the lens. Pin the chosen pixel throughout.
@@ -147,7 +152,7 @@ export function camera(canvas, state, changed) {
       const scale = ratio ** t;
       const { center } = view(p);
       const pan = p.pan.map((v, i) => v + ((1 - scale) * (at[i] - center[i])) / unit);
-      return { ...p, zoom: p.zoom * scale, pan };
+      return { ...p, zoom: p.zoom * scale, pan: panFor(pan, p.zoom * scale) };
     };
     edit(magnify, 'zoom');
   }
