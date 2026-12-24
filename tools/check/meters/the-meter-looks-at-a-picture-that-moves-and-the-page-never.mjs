@@ -56,6 +56,15 @@ section('the meter looks at a picture that moves and the page never waits for it
         G.drawImage = function (src, ...a) { if (isGlLayer(src) && a.length <= 4) W.gl2d++; if (small(this.canvas)) of.set(this.canvas, small(src) && of.has(src) ? of.get(src) : W.frame); return draw.call(this, src, ...a); };
         G.getImageData = function (...a) { if (of.has(this.canvas)) { W.here++; if (W.frame - of.get(this.canvas) < 3) W.young.push(W.frame - of.get(this.canvas)); } return get.apply(this, a); };
         GL.readPixels = function (x, y, w, h, f, t, to, ...a) { if (typeof to !== 'number' && w * h > 1) W.whole.push(`${w} by ${h}`); return read.call(this, x, y, w, h, f, t, to, ...a); };
+        // (a look at the picture at rest that comes once the hand has begun is none of the hand's: they are through first)
+        for (let i = 0, still = 0; i < 40 && still < 8; i++) {
+          await S.refresh(P, { webkit });
+          await S.breathe(4);
+          const now = F.get().readbacks;
+          still = now === W.from ? still + 1 : 0;
+          W.from = now;
+        }
+        Object.assign(W, { here: 0, gl2d: 0, young: [], whole: [] });
         S.down(id);
         const s = await S.go({ P, ms: 1500, webkit });
         S.up();
