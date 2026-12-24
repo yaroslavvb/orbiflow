@@ -1,9 +1,10 @@
 // fidelity-gl.js — WebGL2 downsample/reduce with ordered, asynchronous readback.
 
 import { QUAD_VS, DOWNSAMPLE_FS, REDUCE_FS, STATS_FS, TC_INK_FS, CADENCE_FS } from './fidelity-math.js';
-import { compileProgramBatch, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms } from './gl-utils.js';
+import { compileProgramBatch, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, finalizeReadyBatch, cleanupStagedPrograms } from './gl-utils.js';
 import { LOOK_BYTES, PICTURE_COUNT, PICTURE_BYTES } from './jet-motion.js';
 import { BAND_MAX, bandBytes } from './jet-bands.js';
+import { programsAhead } from './programs-ahead.js';
 
 export const CADENCE_BURST_LEN = 12;
 
@@ -34,10 +35,7 @@ function makeTexFbo(gl, size, height = size) {
   if (!fbo) { gl.deleteTexture(tex); return null; }
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-    gl.deleteFramebuffer(fbo); gl.deleteTexture(tex);
-    return null;
-  }
+  // (RGBA8 is complete by the specification. Asked, in a picture, the card answered when it was through with all it was told)
   return { tex, fbo };
 }
 
@@ -58,10 +56,27 @@ export function createFidelityGL({
   onCadenceBytes = () => {},
 } = {}) {
   let glCtx = null, failedGl = null, vao = null, ownsVao = false, gpuReady = false;
+  let ahead = null;   // { gl, made }: the programs, on their way for this context
+  /**
+   * The programs: null while they are made, then once, for they are the meter's from then on. Where the browser says when one is
+   * done they are made between the pictures, and the meter, which is asked for at every picture of a flow, is attached when they
+   * are there: linked in the Jets' first picture they held it up to 180 ms (his ask of Wed 23 Dec 2026, 12:40: "drops in frames,
+   * hitches"). Of a card that refuses one: it throws.
+   */
+  function programsOf(gl) {
+    const specs = [[QUAD_VS, DOWNSAMPLE_FS, { label: 'fidelity-ds' }], [QUAD_VS, REDUCE_FS, { label: 'fidelity-red' }]];
+    if (useSpatialStats) specs.push([QUAD_VS, STATS_FS, { label: 'fidelity-stats' }]);
+    if (!gl.getExtension?.('KHR_parallel_shader_compile')) return compileProgramBatch(gl, specs);
+    if (ahead?.gl !== gl) { ahead?.made.forget(); ahead = { gl, made: programsAhead({ context: () => gl, specs }) }; }
+    const programs = ahead.made.ask();
+    if (programs === false) throw new Error('refused');
+    if (programs) ahead = null;
+    return programs;
+  }
   let dsProg = null, dsLocSrc = null, dsLocTexel = null;
   let redProg = null, redLocCurr = null, redLocPrev = null, redLocShift = null, redLocZoom = null, redLocDiscMask = null, redLocRot = null, redLocAspect = null;
   let statsProg = null, statsLocCurr = null;
-  let cadenceProg = null, cadenceFailed = false;
+  let cadenceProg = null, cadencePrograms = null, cadenceFailed = false;
   let cadLocCurr = null, cadLocPrev = null, cadLocShift = null, cadLocZoom = null, cadLocDiscMask = null, cadLocRot = null, cadLocAspect = null;
   let cadenceTarget = null;
   const cadenceSlots = [], cadencePending = [];
@@ -139,12 +154,14 @@ export function createFidelityGL({
       if (redProg) { try { g.deleteProgram(redProg); } catch {} redProg = null; }
       if (statsProg) { try { g.deleteProgram(statsProg); } catch {} statsProg = null; }
       if (cadenceProg) { try { g.deleteProgram(cadenceProg); } catch {} cadenceProg = null; }
+      cleanupStagedPrograms(g, cadencePrograms);
       if (tcPending) cleanupStagedPrograms(g, [tcPending]);
       if (tcInk) { try { g.deleteProgram(tcInk.program); } catch {} }
       if (ownsVao && vao) { try { g.deleteVertexArray(vao); } catch {} }
     }
     tcPending = null;
     tcInk = undefined;
+    cadencePrograms = null;
     cadenceFailed = false;
     glCtx = null; vao = null; ownsVao = false; gpuReady = false; prevValid = false; hasMaxBlend = false;
     resetBatch();
@@ -174,6 +191,9 @@ export function createFidelityGL({
       gpuReady = false;
       return false;
     }
+    let programs = null;
+    try { programs = programsOf(gl); } catch { failedGl = gl; return false; }
+    if (!programs) return false;
     const prevFbo = safeGetParam(gl, gl.FRAMEBUFFER_BINDING);
     const prevTex = safeGetParam(gl, gl.TEXTURE_BINDING_2D);
     const prevPbo = safeGetParam(gl, gl.PIXEL_PACK_BUFFER_BINDING);
@@ -182,20 +202,10 @@ export function createFidelityGL({
     if (emptyVao) { vao = emptyVao; ownsVao = false; }
     else if (typeof gl.createVertexArray === 'function') { vao = gl.createVertexArray(); ownsVao = true; }
 
-    try {
-      // Submit all first-frame probes before asking the driver to wait
-      // for any one of them. Keep measuring from the first picture.
-      const specs = [
-        [QUAD_VS, DOWNSAMPLE_FS, { label: 'fidelity-ds' }],
-        [QUAD_VS, REDUCE_FS, { label: 'fidelity-red' }],
-      ];
-      if (useSpatialStats) specs.push([QUAD_VS, STATS_FS, { label: 'fidelity-stats' }]);
-      const [ds, red, stats] = compileProgramBatch(gl, specs);
-      dsProg = ds.prog;
-      redProg = red.prog;
-      statsProg = stats?.prog || null;
-      if (!dsProg || !redProg || (useSpatialStats && !statsProg) || !vao) { failedGl = gl; disposeGL(); return false; }
-    } catch { failedGl = gl; disposeGL(); return false; }
+    dsProg = programs[0].prog;
+    redProg = programs[1].prog;
+    statsProg = programs[2]?.prog || null;
+    if (!vao) { failedGl = gl; disposeGL(); return false; }
 
     dsLocSrc = gl.getUniformLocation(dsProg, 'uSrc'); dsLocTexel = gl.getUniformLocation(dsProg, 'uTexel');
     redLocCurr = gl.getUniformLocation(redProg, 'uCurr'); redLocPrev = gl.getUniformLocation(redProg, 'uPrev');
@@ -573,9 +583,14 @@ export function createFidelityGL({
     const prevTex = safeGetParam(g, g.TEXTURE_BINDING_2D);
     try {
       if (!cadenceProg) {
-        const [cad] = compileProgramBatch(g, [[QUAD_VS, CADENCE_FS, { label: 'fidelity-cadence' }]]);
-        cadenceProg = cad?.prog || null;
-        if (!cadenceProg) { cadenceFailed = true; return false; }
+        // Begun by the first burst, and taken by the first that finds it linked: those between are not read. Asked for at
+        // once, the running picture stood until it was, 16 to 260 ms, a second after the page's first (his ask of Wed 23
+        // Dec 2026: "drops in frames, hitches").
+        cadencePrograms ??= stageProgramSpecs(g, [[QUAD_VS, CADENCE_FS, { label: 'fidelity-cadence' }]]);
+        const made = finalizeReadyBatch(g, cadencePrograms, g.getExtension?.('KHR_parallel_shader_compile'));
+        if (!made) return false;
+        cadencePrograms = null;
+        cadenceProg = made[0].prog;
         cadLocCurr = g.getUniformLocation(cadenceProg, 'uCurr');
         cadLocPrev = g.getUniformLocation(cadenceProg, 'uPrev');
         cadLocShift = g.getUniformLocation(cadenceProg, 'uShiftUv');
@@ -588,7 +603,8 @@ export function createFidelityGL({
       if (!cadenceTarget) { cadenceFailed = true; return false; }
       return true;
     } catch {
-      cadenceFailed = true;
+      cleanupStagedPrograms(g, cadencePrograms);
+      cadencePrograms = null; cadenceFailed = true;
       return false;
     } finally {
       if (prevFbo !== undefined) g.bindFramebuffer(g.FRAMEBUFFER, prevFbo);
@@ -705,7 +721,7 @@ export function createFidelityGL({
   }
 
   return {
-    attachGL, detachGL() { failedGl = null; disposeGL(); }, disposeGL, sampleFrame, pollReadback,
+    attachGL, detachGL() { failedGl = null; ahead?.made.forget(); ahead = null; disposeGL(); }, disposeGL, sampleFrame, pollReadback,
     onSuppress(epoch) { prevValid = false; resetBatch(epoch); cadenceMeta.length = 0; cadenceEpoch = epoch; },
     clearBatch() { resetBatch(getEpoch()); },
     isGpuReady: () => gpuReady, sampleDye, sampleBackbuffer,
