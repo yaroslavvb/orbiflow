@@ -27,13 +27,14 @@ section('the same two notes, what else his view of them showed: with the far poi
 
   // ---- the address: the ball as the hand left it
   {
-    // (the ball's own painter is made between the pictures, and until it is there the scrolls are laid by the canvas: the two stills are its)
-    const bad = [], said = [], made = async (pg) => { await pg.evaluate(() => window.orbiflow.waitShaders()); await rest(pg); };
+    // (the two stills are the ball's own painter's, which is made between the pictures, and without the bar that tells of the programs:
+    // it fades out over the foot of the picture once they are there, and was 0.6 to 1.0 in a hundred of a still that had it)
+    const bad = [], said = [], made = async (pg) => { await pg.evaluate(() => window.orbiflow.waitShaders()); await pg.waitForFunction(() => document.getElementById('shader-progress').hidden); await rest(pg); };
     for (const sig of ['*2222', '442', '5.', '*3.']) {
       const { ctx, page: P } = await openBare(flat, `k=${sig}&chart=riemann&print=clocks&marks=0&paused=1&time=2`);
       await made(P);
       const adr = (pg) => pg.evaluate(() => window.orbiflow.state().address), a0 = await adr(P), b = await P.locator('#stage2').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
-      await P.mouse.move(x, y - 90); await P.mouse.down(); for (let i = 1; i <= 10; i++) await P.mouse.move(x + 6 * i, y - 90 + 15 * i); await P.waitForTimeout(180); await P.mouse.up(); await rest(P);
+      await P.mouse.move(x, y - 90); await P.mouse.down(); for (let i = 1; i <= 10; i++) await P.mouse.move(x + 6 * i, y - 90 + 15 * i); await P.waitForTimeout(180); await P.mouse.up(); await made(P);
       const a1 = await adr(P), bar = await P.evaluate(() => location.hash);
       await still(P, 'a');
       const shown = await P.evaluate(() => Array.from(window.__stills.a)); await ctx.close();
