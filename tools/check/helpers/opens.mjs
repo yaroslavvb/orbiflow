@@ -22,9 +22,13 @@ const KEYS = '#stage3 > :not(canvas, .labels, .unfview), #unfview > :not(canvas,
 /** The Surface's box as it stands on the screen, whatever is drawn there and without what lies over it: a PNG (base64). */
 export const boxOf = async (P, o = {}) => (await P.locator('#stage3').screenshot({ style: KEYS, ...o })).toString('base64');
 
-/** The Surface's picture above the strip as it is seen, without the keys, 240 px wide, kept in the page under a name. (A canvas of WebGL cannot be read once it has been shown) */
-export async function take(P, name) {
-  const shot = await boxOf(P);
+/** As Unfold begins and ends the stage lays its last picture over the next ones, less of it in each, for a third of a second (src/last-picture.js). A jump would not be seen under it: it is let go at once. */
+export async function bare(P) { await P.evaluate(() => window.orbiflow.stage.dropLast?.()); await waitFrames(P, 2); }
+
+/** The Surface's picture above the strip, without the keys and the last picture, 240 px wide, kept in the page under a name; marks: with those of its points. (A canvas of WebGL cannot be read once it has been shown) */
+export async function take(P, name, marks = true) {
+  await bare(P);
+  const shot = await boxOf(P, marks ? {} : { style: `${KEYS} .labels { visibility: hidden !important; }` });
   await P.evaluate(async ([name, b64]) => {
     const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
     const box = document.getElementById('stage3').getBoundingClientRect(), nav = document.getElementById('unf-nav').getBoundingClientRect();
