@@ -17,6 +17,7 @@ import { nearCopies } from '../src/printed-near.js';
 import { skinPrint } from '../src/skin-print.js';
 import { axesOf, viewOf } from '../src/turn.js';
 import { flatFit } from '../src/euclid-rosette.js';
+import { chartGeom } from '../src/chart.js';
 import { pick } from '../tools/lib/devices.mjs';
 
 /** The inverse of a motion of the plane (row-major, affine). */
@@ -64,7 +65,7 @@ test('folded motion triangles use the colour pass orientation, normals and index
 /** What the colour pass tells its program of a frame, by the uniforms' names. */
 function toldOf(frame, camera, width, height, openW = width) {
   const said = {}, hear = (key, ...v) => { said[key] = v.at(-1); };
-  const gl = new Proxy({ uniformMatrix3fv: hear, uniform3fv: hear, uniform1f: hear, uniform4f: (key, ...v) => { said[key] = v; } }, { get: (obj, key) => obj[key] ?? (() => {}) });
+  const gl = new Proxy({ uniformMatrix3fv: hear, uniform3fv: hear, uniform1f: hear, uniform2f: (key, ...v) => { said[key] = v; }, uniform4f: (key, ...v) => { said[key] = v; } }, { get: (obj, key) => obj[key] ?? (() => {}) });
   createPrintPass(gl, { u: new Proxy({}, { get: (_, name) => name }) }, 0)(frame, camera, width, height, () => {}, openW);
   return said;
 }
@@ -83,7 +84,7 @@ test('partly unfolded motion follows the printed vertices through alignment and 
     for (const shape of shapes) for (const t of [0.9, 0.5, 0.2, 0.126]) {
       const frame = { shape, t, tile: 0, zoom: 1, cellScale: 1 }, f = printFrame(frame, width, height, openW), of = `${shape.id} of ${shape.kappa}, t=${t}`;
       // (as PRINTED_VERTEX has it, of what it is told)
-      const { uAxes: axes, uCentre: centre, uPlace: way, uFrame: [x, y, , face], uShiftX: shift } = toldOf(frame, camera, width, height, openW), size = Math.hypot(axes[0], axes[1], axes[2]);
+      const { uAxes: axes, uCentre: centre, uPlace: way, uFrame: [x, y, , face], uShift: shift } = toldOf(frame, camera, width, height, openW), size = Math.hypot(axes[0], axes[1], axes[2]);
       const turned = (p) => [0,1,2].map((i) => axes[i]*p[0] + axes[i+3]*p[1] + axes[i+6]*p[2]);
       const { pos, norm } = shape.mesh.at(t);
       assert.equal(printedHullCamera(f, camera, out), out);
@@ -92,7 +93,7 @@ test('partly unfolded motion follows the printed vertices through alignment and 
         const p = pos.subarray(i, i+3), n = norm.subarray(i, i+3);
         // It mixes in homogeneous clip space, before perspective division.
         // (the sheet lies down turned as it will stand in the pattern: his note of Tue 22 Dec 2026, 12:02)
-        const flat = [(way[0]*p[0] + way[1]*p[1])*x + shift, (way[3]*p[0] + way[4]*p[1])*y, 0, 1];
+        const flat = [(way[0]*p[0] + way[1]*p[1])*x + shift[0], (way[3]*p[0] + way[4]*p[1])*y + shift[1], 0, 1];
         const actual = clip(out.VP, p);
         clip(VP, turned(p).map((v, k) => v + centre[k])).forEach((v, k) => {
           assert.ok(Math.abs(actual[k] - (v*(1-face) + flat[k]*face)) < 1e-5, of + ' component ' + k);
@@ -236,6 +237,81 @@ test('the final sheet keeps its scale and orientation on each screen, and return
     // CSS y points down. The inverse basis also reverses y, so both axes grow here.
     else apply(f.read, [0.5,0.25,1]).forEach((v, i) => assert.ok(Math.abs(v - [0.75,0.625,1][i]) < 1e-9));
   }
+});
+
+/** The pass's draws of a frame, each with what the program was told by then: `copies` or the whole `sheet`, where its print is read, and how much of it is gone. */
+function drawsOf(frame, width = 800, height = 600) {
+  const now = {}, draws = [], hear = (key, ...v) => { now[key] = v.at(-1); }, put = (kind) => () => draws.push({ kind, sheet: now.uSheet, source: now.uSource && [...now.uSource], gone: now.uGone || 0, seen: now.seen !== false });
+  const gl = new Proxy({ uniformMatrix3fv: hear, uniform1f: hear, uniform1i: hear, colorMask: (on) => { now.seen = on; }, drawElements: put('mesh'), drawArrays: put('sheet') }, { get: (obj, key) => obj[key] ?? (() => {}) });
+  createPrintPass(gl, { u: new Proxy({}, { get: (_, name) => name }) }, 0)({ zoom: 1, cellScale: 1, t: 0, ...frame }, { q: [0, 0, 0, 1] }, width, height, () => {});
+  return draws;
+}
+
+test('the last picture of a globe is of its copies as they lie, where the print is a picture of the one tile', () => {
+  for (const sig of ['532', '22', 'x', '3*2']) {
+    const shape = shapeOf(opening(sig).model), own = { cell: { disc: true, own: true, ball: true, lens: 1.4 } }, count = shape.copies.count;
+    // (a rule, and Plain, have the whole of the globe at once)
+    assert.ok(printFrame({ shape, t: 0, tile: 1, zoom: 1, cellScale: 1 }, 800, 600).full);
+    assert.ok(!printFrame({ shape, t: 0, tile: 1, zoom: 1, cellScale: 1, ...own }, 800, 600).full);
+    const last = drawsOf({ shape, tile: 0.999, ...own }), end = drawsOf({ shape, tile: 1, ...own }), going = drawsOf({ shape, tile: 1, gone: 0.4, ...own });
+    assert.equal(end.length, count, sig);
+    assert.ok([...last, ...end, ...going].every((d) => d.kind === 'mesh' && !d.sheet), `${sig}: no sheet lies over them`);
+    assert.deepEqual(end.map((d) => d.source), last.map((d) => d.source), `${sig}: and they are read where they were`);
+    // (as it goes: its depth alone, and then its colours)
+    assert.deepEqual([going.length, going.filter((d) => d.seen).length], [2 * count, count]);
+    assert.ok(going.filter((d) => d.seen).every((d) => d.gone === 0.4));
+  }
+});
+
+test('the copies under the last picture of a surface that goes on without end are read where they lie', () => {
+  // (22∗∞ has horns: past their ends no copy lies, and the pattern comes up over the last picture of them. The Pebbles were seen twice there, once turned)
+  for (const sig of ['22*i', 'iiii', '2ff']) for (const tile of [0.81, 0.88]) {
+    const shape = shapeOf(opening(sig).model, 1, false), draws = drawsOf({ shape, tile }), sheet = draws.find((d) => d.kind === 'sheet'), lie = draws.filter((d) => d.kind === 'mesh');
+    assert.ok(sheet && lie.length > 1, sig);
+    // (all of them are at rest: a place of the screen is one place of the pattern, whether a copy shows it or the sheet)
+    for (const d of lie) assert.ok(d.source.every((v, i) => Math.abs(v - sheet.source[i]) < 1e-6 * Math.max(1, Math.abs(v))), `${sig} at ${tile}: ${d.source}, and the sheet at ${sheet.source}`);
+  }
+});
+
+test('a rosette ends where the page has it, and as large: in the middle of the room beside the panel', () => {
+  for (const sig of ['7.', '*4.', '*8.']) for (const [fit, zoom] of [[{ cover: 2.88 }, 1], [{ whole: 3.2 }, 1], [{ cover: 2.88 }, 1.7]]) {
+    const { model } = opening(sig), shape = shapeOf(model), [w, h, room] = [1000, 800, 745], f = printFrame({ shape, t: 0, tile: 1, zoom, cellScale: 1, ...fit }, w, h, room);
+    assert.ok(Math.abs(f.x * w - 2 * zoom * flatFit(room, h, fit)) < 1e-6 && Math.abs(f.y * h - 2 * zoom * flatFit(room, h, fit)) < 1e-6, sig);
+    assert.ok(Math.abs(f.shift[0] - (room / w - 1)) < 1e-9 && !f.shift[1]);
+    // (and its point is there as soon as the last copy has landed, not only at the end)
+    const centre = apply(inv3(shape.view), [0, 0, 1]);
+    for (const tile of [0.8, 0.9, 1]) { const at = apply(shape.camera(tile, zoom), centre); assert.ok(Math.hypot(at[0], at[1]) < 1e-9, `${sig} at ${tile}: ${at}`); }
+  }
+  // (a wallpaper fills the window behind the panel, and comes to the middle of that)
+  const f = printFrame({ shape: shapeOf(opening('632').model), t: 0, tile: 1, zoom: 1, cellScale: 1 }, 1000, 800, 745);
+  assert.ok(Math.abs(f.shift[0]) < 1e-9 && Math.abs(f.x * 1000 - 2 * flatFit(1000, 800, { cellScale: 1 })) < 1e-6);
+});
+
+test('the sheet comes to lie where he has brought the Pattern nearer, about the place that stood still under his hand', () => {
+  // (it ended about the middle of the pane, whatever the wheel had done: the picture jumped by as much as its own width, and the edges of the tiles stood beside the tiles)
+  const [w, h, room] = [1376, 894, 1010], R = 0.47 * Math.min(room, h);
+  for (const [sig, pole, chart] of [['*642', 1, 'disc'], ['oo', 1, 'disc'], ['237', 0, 'klein']]) {
+    const shape = shapeOf(opening(sig, pole).model, pole);
+    for (const zoom of [1, 2.4, 9]) for (const off of [[0.4, -0.7], [-2.6, 1.1]]) {
+      const frame = { shape, t: 0, zoom, cellScale: 1, off }, G = chartGeom(chart, w, h, 0, zoom, room, off[0] * R, off[1] * R), of = `${sig} at ${zoom} from ${off}`;
+      const at = (tile) => { const f = printFrame({ ...frame, tile }, w, h, room); return { f, cx: w * (1 + f.shift[0]) / 2, cy: h * (1 - f.shift[1]) / 2, r: f.x * w / 2 }; };
+      const end = at(1);
+      for (const [a, b] of [[end.cx, G.cx], [end.cy, G.cy], [end.r, G.Rpx], [end.f.y * h / 2, G.Rpx]]) assert.ok(Math.abs(a - b) < 1e-6, `${of}: ${a}, and the Pattern has ${b}`);
+      // (and nothing of it before the copies have come)
+      const before = at(0.8);
+      assert.ok(Math.abs(before.cx - room / 2) < 1e-6 && Math.abs(before.cy - h / 2) < 1e-6 && !before.f.mid, of);
+      if (zoom > 1) {
+        const still = off.map((v) => v * R / (1 - zoom)), read = ({ cx, cy, r }) => [(room / 2 + still[0] - cx) / r, (h / 2 + still[1] - cy) / r], [x, y] = read(before);
+        for (const tile of [0.84, 0.9, 0.96, 1]) { const now = read(at(tile)); assert.ok(Math.hypot(now[0] - x, now[1] - y) < 1e-9, `${of}: at ${tile} another place stands there`); }
+      }
+      // (the edges are of the copies that the pane shows)
+      const { mid } = end.f, near = (copies) => { let least = Infinity; for (let i = 0; i < copies.count; i++) { const c = apply(mul(shape.view, copies.at(i, 1)), [0, 0, 1]); least = Math.min(least, Math.acosh(Math.max(1, (mid[2] * c[2] - mid[0] * c[0] - mid[1] * c[1]) / Math.sqrt(c[2] ** 2 - c[0] ** 2 - c[1] ** 2)))); } return least; };
+      assert.ok(Math.abs(mid[2] ** 2 - mid[0] ** 2 - mid[1] ** 2 - 1) < 1e-6 && near(shape.whole(mid)) < 2 * Math.atanh(shape.wide) + 1e-6, `${of}: the nearest copy is ${near(shape.whole(mid))} from the middle of the pane, and the tile reaches ${2 * Math.atanh(shape.wide)}`);
+    }
+  }
+  // (a rosette, which the page has in the middle of the room and lets him bring nearer about any place, too)
+  const shape = shapeOf(opening('7.').model), f = printFrame({ shape, t: 0, tile: 1, zoom: 2, cellScale: 1, whole: 3.2, off: [0.5, 0.25] }, w, h, room);
+  assert.ok(Math.abs(w * (1 + f.shift[0]) / 2 - (room / 2 + 0.5 * R)) < 1e-6 && Math.abs(h * (1 - f.shift[1]) / 2 - (h / 2 + 0.25 * R)) < 1e-6);
 });
 
 test('the pattern grows from under the last copies to the rim, so that nothing stands there at a stroke', () => {

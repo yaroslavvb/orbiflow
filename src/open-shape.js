@@ -13,7 +13,7 @@
 //        sheet            the open sheet of the same figure, where it is there already (of the other disc's opening)
 //        exact            function* (into, ring, rest) -> (g, p) => what the motion g is meant to be, or null where the pattern has no such motion (open-exact.js)
 //        -> { plane, n, tri, uv, places, closed, into, wide, broad, reach, size, unit, turn3, petals, outward, ways, ring, unbend, seams, left, rims, comma, flat, copiesTo(far), … } or null.
-//           uv: where a point lies in Poincaré's disc, `wide` how far that goes out; broad: how far it goes out in the disc it opens into;
+//           beyond: the tile is not the one that the closed figure wears, but its mirror image; uv: where a point lies in Poincaré's disc, `wide` how far that goes out; broad: how far it goes out in the disc it opens into;
 //           into: from the tile's frame to the figure's places; outward: is the front of a triangle the figure's outside; left: how much there is left to see of a point
 //           where an end runs on for ever (null: of all of it all); rims: its mirrors' rims and the lines it passes through itself along, as points of the tile; edges: its border, stretch by
 //           stretch (open-edges.js, edgesOf); comma: where its motif lies (open-comma.js)
@@ -30,7 +30,7 @@ import { wayOf } from './open-glue.js';
 import { turnsOf, unbendOf } from './unbend.js';
 import { openCopies, seamsOf, waysOf } from './open-copies.js';
 import { edgesOf } from './open-edges.js';
-import { commaIn } from './open-comma.js';
+import { commaSought } from './open-comma.js';
 import { seenAt } from './disc-pole.js';
 import { closedSeams, computeSeamNormals } from './double-mesh.js';
 import { partedBy } from './seam-light.js';
@@ -168,9 +168,12 @@ function* layOf(plane, O, pole, rest) {
   if (petals) {
     // each side of the back's triangles, as it lies in the figure seen from the eye, against its own in the tile: laid down as it is, or turned over
     let a = 0, b = 0, a2 = 0, b2 = 0;
-    for (const [i, j, k] of use) for (const [p, q] of [[i, j], [j, k], [k, i]]) {
-      const dx = X[3 * q] - X[3 * p], dy = X[3 * q + 1] - X[3 * p + 1], fx = flat[q][0] - flat[p][0], fy = flat[q][1] - flat[p][1];
-      a += fx * dx + fy * dy; b += fx * dy - fy * dx; a2 += fx * dx - fy * dy; b2 += fx * dy + fy * dx;
+    for (let t = 0; t < use.length; t++) {
+      if (!(t & 255)) yield* rest();
+      for (let k = 0; k < 3; k++) {
+        const p = use[t][k], q = use[t][(k + 1) % 3], dx = X[3 * q] - X[3 * p], dy = X[3 * q + 1] - X[3 * p + 1], fx = flat[q][0] - flat[p][0], fy = flat[q][1] - flat[p][1];
+        a += fx * dx + fy * dy; b += fx * dy - fy * dx; a2 += fx * dx - fy * dy; b2 += fx * dy + fy * dx;
+      }
     }
     const over = Math.hypot(a2, b2) > Math.hypot(a, b), l = over ? Math.hypot(a2, b2) : Math.hypot(a, b), co = (over ? a2 : a) / l, si = (over ? b2 : b) / l;
     return { lay: mul(turnBy(co, si, over), T), turn3: null, scale };
@@ -269,7 +272,9 @@ const GONE = 0.01;
 function endsOff(O, left, inTile, meant, between) {
   const long = (of, k) => O.border.reduce((s, b) => (b[of] === k ? b.points.reduce((l, i, j) => l + (j ? between(b.points[j - 1], i) : 0), s) : s), 0);
   const told = (of) => O[of + 's'].map((q, k) => { const { g } = inTile(q); return { g: meant(g) ?? g, long: long(of, k) }; }), all = { side: told('side'), mirror: told('mirror') };
-  const gone = (b) => (b.side >= 0 || b.mirror >= 0) && !!left && b.points.every((i) => left[i] < GONE);
+  // (what is no motion of the pattern, and runs into where an end has faded, is that end's own rim, though its last point be a little more than gone)
+  const none = Object.fromEntries(['side', 'mirror'].map((of) => [of, O[of + 's'].map((q) => meant(inTile(q).g) === null)])), false_ = (b) => (b.side >= 0 ? none.side[b.side] : none.mirror[b.mirror]);
+  const gone = (b) => (b.side >= 0 || b.mirror >= 0) && !!left && (b.points.every((i) => left[i] < GONE) || (false_(b) && b.points.some((i) => left[i] < GONE)));
   if (!O.border.some(gone)) return { sides: all.side, mirrors: all.mirror, border: O.border };
   const border = O.border.map((b) => (gone(b) ? { ...b, side: -1, mirror: -1 } : { ...b }));
   const kept = (of) => { const at = all[of].map(() => -1), out = []; for (const b of border) if (b[of] >= 0) { if (at[b[of]] < 0) at[b[of]] = out.push(all[of][b[of]]) - 1; b[of] = at[b[of]]; } return out; };
@@ -320,10 +325,11 @@ function curved({ uv, tri }, most) {
 export function* openParts(figure, { pole = 1, sheet = null, rest = createRest(), exact = null } = {}) {
   const { plane } = figure, O = sheet ?? (yield* openSheet(figure, rest)), G = yield* backTo(plane, O, figure.places, rest);
   if (!G) return null;
-  let { lay, turn3, scale } = yield* layOf(plane, O, pole, rest), into = G;
-  // The tile shows the pattern as it is. Where it would show its mirror image, it is told as another tile of the pattern, which has a mirror between the two.
+  let { lay, turn3, scale } = yield* layOf(plane, O, pole, rest), into = G, over = null;
+  // The tile shows the pattern as it is. Where it would show its mirror image, it is told as another tile of the pattern, which has a mirror between the two. (None of the page's own figures
+  // needs that any more: skin-hand.js. A print that has other colours in a mirror image changes them there as the figure opens)
   if (det(figure.home) * det(G) * det(lay) < 0) {
-    let least = Infinity, over = null;
+    let least = Infinity;
     for (const { g } of [...O.sides, ...O.mirrors]) if (det(g) < 0) { const d = plane.dist(O.middle, plane.unit(apply(g, O.middle))); if (d < least) { least = d; over = g; } }
     if (!over) return null;
     into = mul(G, over);
@@ -339,7 +345,7 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
   yield* rest();
   // the triangles run round as the eye sees them in the flat tile
   let sum = 0;
-  const tri = n > 65535 ? Uint32Array.from(O.tri) : Uint16Array.from(O.tri);
+  const tri = n > 65535 ? new Uint32Array(O.tri) : new Uint16Array(O.tri);
   for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [2 * tri[t], 2 * tri[t + 1], 2 * tri[t + 2]]; sum += (flat[b] - flat[a]) * (flat[c + 1] - flat[a + 1]) - (flat[b + 1] - flat[a + 1]) * (flat[c] - flat[a]); }
   if (sum < 0) for (let t = 0; t < tri.length; t += 3) { const x = tri[t + 1]; tri[t + 1] = tri[t + 2]; tri[t + 2] = x; }
   yield* rest();
@@ -355,11 +361,11 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
   const meant = exact ? yield* exact(into, ringAt, rest) : (g) => g, { sides, mirrors, border } = endsOff(O, left, inTile, meant, (a, b) => plane.dist(P[a], P[b])), ways = waysOf(plane, sides, mirrors, ringAt);
   yield* rest();
   // (looked for from a few hundred of the tile's points)
-  const every = Math.max(1, Math.floor(n / 300)), at = (i) => [uv[2 * i], uv[2 * i + 1]], comma = commaIn(border.flatMap((b) => b.points.slice(0, -1)).map(at), Array.from({ length: Math.floor(n / every) }, (_, i) => at(i * every)), plane.kappa);
+  const every = Math.max(1, Math.floor(n / 300)), at = (i) => [uv[2 * i], uv[2 * i + 1]], comma = yield* commaSought(border.flatMap((b) => b.points.slice(0, -1)).map(at), Array.from({ length: Math.floor(n / every) }, (_, i) => at(i * every)), plane.kappa, rest);
   yield* rest();
   let tile = null, copies = null;
   return {
-    comma, plane, pole, n, tri, uv, places, closed, into, outward: outwardOf(closed, tri), wide, broad, reach, size, unit: long / size, turn3, petals: O.petals, border, ways, ring: ringAt, unbend, seams, fade: O.fade, left, rims: rimsOf(border), edges: edgesOf(border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
+    comma, plane, pole, beyond: !!over, n, tri, uv, places, closed, into, outward: outwardOf(closed, tri), wide, broad, reach, size, unit: long / size, turn3, petals: O.petals, border, ways, ring: ringAt, unbend, seams, fade: O.fade, left, rims: rimsOf(border), edges: edgesOf(border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
     /** The tile alone, light enough to be drawn for every copy. */
     get flat() {
       if (!tile) {

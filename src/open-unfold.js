@@ -18,7 +18,7 @@
 //        rails     the mirrors' rails that go with it (open-rims.js), `thick` of the figure's own world, and the line where the sheet passes through itself: crossing (open-crossing.js),
 //                  which is found when all else is made
 //        edges, uv its border's stretches and where its points lie in the flat picture (open-edges.js); runsOut: the tile itself goes out to the rim
-//        whole()   on a hyperbolic surface, the copies that the picture shows at the end, whose middle is not the tile's (open-copies.js, about)
+//        whole(mid)  on a hyperbolic surface, the copies that the picture shows at the end, whose middle is not the tile's (open-copies.js, about). mid: the place that the pane has in its middle, if not that
 //        shut      { closed, unit }: where its points are when it is shut, in the mesh's own units times `unit` (gl3-printed.js, sheetOnScreen)
 //        partsOf   a rule's parts of the mesh (skin-print.js, skinParts), kept; partsIn: the same in steps
 //        landed    in the disc: the copies that have come to rest, as one mesh (open-landed.js); funnel: the colour of its open funnels (open-beyond.js)
@@ -83,18 +83,20 @@ function movedTo(o, places) {
 /** The copies of a tile of the plane that is drawn `size` large: out to where the picture ends when it is drawn smallest, and all at rest when so much of the way is made. */
 export function* flatCopies({ size, copiesTo }) {
   const c = yield* copiesTo(FAR_FLAT / (SPREAD * size));
-  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED) };
+  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED), landed: (tile) => c.landed(tile / LANDED) };
 }
 /**
  * The eye's way over them, to the Pattern's own view: `near`, where the tile lies in that, and `turn`, how it is turned there. (end: how large the picture is drawn at the end. It draws back for the copies, or
  * comes nearer after them, and never the one and then the other)
+ * thin: a strip and a rosette have an axis or a point that all their copies lie about, and do not fill the picture. There the eye is where the Pattern has it, and as far off, as the last of them lands:
+ * with it on the tile till then, half of them came to lie below the picture's edge.
  */
-export const flatCamera = (size, near, turn) => (tile, end = 1) => {
+export const flatCamera = (size, near, turn, thin = false) => (tile, end = 1) => {
   if (tile >= 1) return near;
   // (nearer: by the same law as the picture's own size goes to the Pattern's, printFrame)
-  const rest = end < size ? Math.max(end, size * SPREAD) : size, u = smoother(tile / LANDED), nearer = ease((tile - LANDED) / (1 - LANDED)), s = size * (rest / size) ** u * rest ** -nearer, co = s * Math.cos(turn), si = s * Math.sin(turn);
+  const rest = thin ? end : end < size ? Math.max(end, size * SPREAD) : size, u = smoother(tile / LANDED), nearer = ease((tile - LANDED) / (1 - LANDED)), s = size * (rest / size) ** u * rest ** -nearer, co = s * Math.cos(turn), si = s * Math.sin(turn);
   // (and the place that it goes to is one of the Pattern's own size)
-  const v = setOff(tile) * end ** (1 - nearer);
+  const v = (thin ? u : setOff(tile)) * end ** (1 - nearer);
   return [co, -si, v * near[2], si, co, v * near[5], 0, 0, 1];
 };
 /** The copies of the open tile, and how much larger than at the end it is drawn while they come. */
@@ -103,7 +105,7 @@ function* copiesOf(o) {
   if (!plane.kappa) return yield* flatCopies(o);
   // (on the sphere they are all that there are, and the globe comes to its own size with them)
   const round = plane.kappa < 0, c = yield* o.copiesTo(round ? 2 * Math.PI : farIn(pole)), seen = (far) => (round ? Math.sin(Math.min(far, Math.PI / 2)) : seenFar(far, pole));
-  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, begun: c.begun, ring: c.ring, about: c.about, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
+  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, begun: c.begun, ring: c.ring, about: c.about, net: c.net, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
 }
 /** So many seconds the copies take, and one more for every time that the picture is drawn back by a factor of e while they come. */
 const COPIES_S = 3;
@@ -265,7 +267,10 @@ let under = null;
  */
 export function makeSome(model, ms, pole = 1) {
   if (!model || !model.st) return false;
-  const form = formOf(model, pole), rule = wornRule(model), till = nowMs() + ms;
+  const form = formOf(model, pole), rule = wornRule(model), till = nowMs() + ms, had = opened.get(form);
+  // (What is made stays made. The page asks for the disc in use and then for the other one, in one breath, and until Thu 24 Dec 2026 each of the two questions threw away what the other had begun:
+  // with Unfold standing open on a hyperbolic surface the page was at work without end, and the other disc never came to be made)
+  if (under?.form !== form && had !== undefined && (!had || (had.crossing !== undefined && (!rule || had.worn?.rule === rule)))) return false;
   if (under?.form !== form || under.rule !== rule) {
     const own = { ...model, st: model.kind === 'H' ? cloneState(model.st) : { ...model.st } }, figure = figureOf(model);
     if (figure) giveFigure(own, figure);
@@ -301,7 +306,9 @@ export function openShape(model, w, same = true, pole = 1) {
     flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
     from: o.plane.inv(home), wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };
-  if (H) return { ...shape, view: near, whole: () => (o.left ? o.copies : o.copies.about([-near[6], -near[7], near[8]])), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, funnel: funnelInk(model) };
+  /** The place of the plane that lies in the pane's middle: where he has the picture, `mid` of the disc; else the disc's own middle. */
+  const paneMiddle = (mid) => (mid ? apply(o.plane.inv(near), mid) : [-near[6], -near[7], near[8]]);
+  if (H) return { ...shape, view: near, whole: (mid) => (o.left ? o.copies : o.copies.about(paneMiddle(mid))), net: (mid) => (o.left ? null : o.copies.net(paneMiddle(mid))), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, funnel: funnelInk(model) };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };
-  return { ...shape, view: near, camera: flatCamera(o.size, near, turn) };
+  return { ...shape, view: near, camera: flatCamera(o.size, near, turn, !!o.left) };
 }

@@ -1,8 +1,10 @@
 // page-body.js — the shape on the page is the one that the scissors cut (body-figure.js): when a surface gets it, and what the page and the stage tell each other of it.
 //
-//   parts.body.take(look)         the surface on the page has the figure it is cut on, if it needs one, with the cuts it shows. true: the print has to be laid on it anew.
+//   parts.body.take(look, later)  the surface on the page has the figure it is cut on, if it needs one, with the cuts it shows. true: the print has to be laid on it anew.
 //                                 look: what an address asks (page-address.js), while it is taken up: the page's own layout is still the one before
-//   parts.body.changed(before)    a cut was made, or one was joined. before: the model as it was, { kind, st, geo }
+//                                 later: one that is not made yet is only begun
+//   parts.body.toCome()           the figure that the surface needs and has not, in steps (in-steps.js); null where there is none to be made
+//   parts.body.changed(before, joined)  a cut was made, or one was joined. before: the model as it was, { kind, st, geo }
 //   parts.body.has()              is the surface shown on such a figure?
 //   parts.body.pose(pose)         its drawing as the stage has it: with the names of its ends and the numbers of its cuts, and with what a tap on it means
 //   parts.body.makeAhead()        the surface stands: the figure it would be cut on is made in the page's spare time, for the scissors to find it
@@ -14,7 +16,7 @@ import { createBodyFigure, figureAhead, wordOf } from './body-figure.js';
 import { figureOf, giveFigure, homeShape, ownShape, printedShape } from './printed-shapes.js';
 import { whole } from './in-steps.js';
 import { nowMs } from './browser.js';
-import { afterPicture } from './loop.js';
+import { afterPicture, reportErr } from './loop.js';
 import { standing } from './gl3-printed.js';
 import { rayAt } from './gl3-pick.js';
 
@@ -23,66 +25,80 @@ const ROOM = 1.05;
 /** So near a rim, px, a tap means the end that it is of. */
 const NEAR = { mouse: 14, touch: 24 };
 
-/** A turn of the page's spare time is so long, ms; and so long a slider is to have stood still. */
-const TURN = 3, STILL = 250;
+/** A turn of the page's spare time is so long, ms, and one for the cut whose two ends he has chosen; and so long a slider is to have stood still. */
+const TURN = 5, NEXT = 8, STILL = 250;
 
 export function createPageBody({ page, parts }) {
   const none = new WeakSet();
   let shown = null, poses = null;
 
   /** What is made ahead, a little at a time: { of, word, steps, made }. `of` and `word`: what for, and for which state of it. */
-  const some = (job, ms) => { const until = nowMs() + ms; for (;;) { const { done, value } = job.steps.next(); if (done) { job.steps = null; job.made = value; return false; } if (nowMs() >= until) return true; } };
+  const some = (job, ms) => tried(job, () => { const until = nowMs() + ms; for (;;) { const { done, value } = job.steps.next(); if (done) { job.steps = null; job.made = value; return false; } if (nowMs() >= until) return true; } });
   /** All of it, now. */
-  const all = (job) => { if (job.steps) { job.made = whole(job.steps); job.steps = null; } return job.made; };
+  const all = (job) => { tried(job, () => { if (job.steps) { job.made = whole(job.steps); job.steps = null; } }); return job.made; };
+  /**
+   * A surface may be cut and slid in ways that nobody has tried, and what is made for it fail. Then it is said, and the page goes on: with the figure made afresh, or with the bare one. A press of Cut
+   * that stopped there had cut the surface and shown nothing of it, and an address that did had opened another surface.
+   */
+  const tried = (job, work, or = false) => { try { return work(); } catch (e) { if (job) { job.steps = null; job.made = null; } reportErr(e); return or; } };
   // The figure of a surface that is shown and has not been cut: the scissors ask for it, and it takes a tenth to a quarter of a second
   let coming = null;
+  function begin(m) { if (coming?.of !== m.st || coming.word !== wordOf(m)) coming = { of: m.st, word: wordOf(m), steps: figureAhead(m), made: null }; return coming; }
   function makeAhead() {
     const m = page.view.m;
     if (!m || m.kind !== 'H' || figureOf(m) || none.has(m.st) || !printedShape(m)) return;
-    if (coming?.of !== m.st || coming.word !== wordOf(m)) coming = { of: m.st, word: wordOf(m), steps: figureAhead(m), made: null };
-    if (coming.steps) afterPicture('figure ahead', () => (coming?.of === page.view.m?.st && !page.figure.phases.length && coming.steps ? some(coming, TURN) : false), TURN);
+    if (begin(m).steps) afterPicture('figure ahead', () => (coming?.of === page.view.m?.st && !page.figure.phases.length && coming.steps ? some(coming, TURN) : false), TURN);
   }
-  const figureFor = (m) => { const had = coming?.of === m.st && coming.word === wordOf(m) ? coming : null; coming = null; return had ? all(had) : createBodyFigure(m); };
+  const figureFor = (m) => { const had = coming?.of === m.st && coming.word === wordOf(m) ? coming : null; coming = null; return had ? all(had) : tried(null, () => createBodyFigure(m), null); };
   // The body after the cut about two chosen ends: made while he looks at the loop, and there when he presses Cut
   let next = null, wait = 0;
   function foresee(figure, m, ends) {
     const same = next?.of === figure && next.ends.every((e, i) => e === ends[i]);
     if (same && next.word === wordOf(m)) return;
     const job = (next = { of: figure, word: wordOf(m), ends: ends.slice(), steps: figure.foresee(m, ends), made: null });
-    const begin = () => afterPicture('cut ahead', () => (next === job && job.steps ? some(job, TURN) : false), TURN);
+    const go = () => afterPicture('cut ahead', () => (next === job && job.steps ? some(job, NEXT) : false), NEXT);
     clearTimeout(wait);
     // (the same two ends again: a slider moves, and all of it would be for nothing with its next step)
-    if (same) wait = setTimeout(begin, STILL); else begin();
+    if (same) wait = setTimeout(go, STILL); else go();
   }
 
-  function take(look = null) {
-    const m = page.view.m, { tab, dec } = look ?? { tab: page.layout.mainTab, dec: page.layout.decomposing };
+  /** Is the surface to be shown on a figure that it has not? (It has a cut to show on it, or has not the drawing that it opens with. Beside the Pattern it is in sight only where there is room for the two: page-layout.js, both) */
+  const lacks = (m, { tab, dec }, look) => m?.kind === 'H' && !figureOf(m) && !none.has(m.st) && (tab === 'surface' ? dec || ownShape(m) !== homeShape(m) : dec && !look && parts.layout.both());
+  const laid = () => ({ tab: page.layout.mainTab, dec: page.layout.decomposing });
+  function toCome() {
+    const m = page.view.m;
+    return lacks(m, laid()) && begin(m).steps ? (function* (job) { while (job.steps && some(job, 0)) yield; })(coming) : null;
+  }
+  function take(look = null, later = false) {
+    const m = page.view.m, how = look ?? laid(), { dec } = how;
     if (!m || m.kind !== 'H') { shown = null; return false; }
-    // (it has a cut to show on it, or has not the drawing that it opens with. Beside the Pattern it is in sight only where there is room for the two: page-layout.js, both)
-    if (!figureOf(m) && !none.has(m.st) && (tab === 'surface' ? dec || ownShape(m) !== homeShape(m) : dec && !look && parts.layout.both())) {
+    if (lacks(m, how, look)) {
+      if (later) { begin(m); return false; }
       const figure = figureFor(m);
       if (figure) { giveFigure(m, figure); parts.surfaceViews.drawn(); } else none.add(m.st);
     }
     const figure = figureOf(m);
-    if (figure && dec) figure.cutAs(m);
+    if (figure && dec) tried(null, () => figure.cutAs(m));
     const now = figure ? figure.cut : null, anew = now !== shown;
     shown = now;
     return anew && !!now;
   }
-  function changed(before) {
+  function changed(before, joined = false) {
     const m = page.view.m, figure = figureOf(before), job = next;
     next = null;
     if (!figure) return;
-    if (job?.of === figure && job.word === wordOf(before)) all(job);
-    if (figure.after(before, m)) giveFigure(m, figure);
+    if (!joined && job?.of === figure && job.word === wordOf(before)) all(job);
+    if (tried(null, () => figure.after(before, m))) giveFigure(m, figure);
   }
 
   /** The drawing `pose` (gl3-model.js, posedAs) while the surface is shown on its figure. */
   function pose(p) {
     const m = page.view.m, figure = figureOf(m);
     if (!figure || !p || p.model !== figure.id) return p;
-    const { decomposing } = page.layout, { sel } = page.choice;
-    if (figure.loopAbout(m, decomposing && sel.length === 2 ? sel : [])) foresee(figure, m, sel);
+    const decomposing = page.layout.decomposing, sel = page.choice.sel;
+    // (where the page has just looked for that cut and found none, it is not looked for once more: on a surface drawn out by far each time takes seconds)
+    if (figure.loopAbout(m, decomposing && sel.length === 2 && page.choice.pv?.ok !== false ? sel : [])) foresee(figure, m, sel);
+    figure.choose(page.choice.active);
     const wide = decomposing && figure.cuts.length ? ROOM : 1;
     if (poses?.figure !== figure || poses.wide !== wide || poses.of !== p) poses = { figure, wide, of: p, pose: { ...p, radius: p.radius * wide, named: named(figure) } };
     return poses.pose;
@@ -92,7 +108,7 @@ export function createPageBody({ page, parts }) {
     const { r, u, e } = standing(figure.stance), out = (p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]), back = (v) => [r, u, e].map((a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]);
     let hides = null, step = -1;
     /** An end as the page's cuts name it. */
-    const endOf = (q) => (q.f !== undefined ? { key: q.key, f: q.f } : q.s !== undefined ? { key: q.key, c: q.c, s: q.s } : { key: q.key, c: q.c });
+    const endOf = (q) => (q.f !== undefined ? { key: q.key, f: q.f } : q.k !== undefined ? { key: q.key, k: q.k, kind: 'corner' } : q.s !== undefined ? { key: q.key, c: q.c, s: q.s } : { key: 'c' + q.c, c: q.c });
     return {
       pieces: [], tubes: [],
       /** The names of its ends and the numbers of its cuts, as the eye sees them: gl3-names.js, place. */
@@ -121,5 +137,5 @@ export function createPageBody({ page, parts }) {
     };
   }
 
-  return { take, changed, pose, makeAhead, has: () => !!figureOf(page.view.m) };
+  return { take, toCome, changed, pose, makeAhead, has: () => !!figureOf(page.view.m) };
 }

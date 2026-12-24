@@ -66,11 +66,11 @@ function pageOf(sig, fluid = {}) {
   page.print.kind = 'jets';
   page.choice.printExplicit = true;
   const parts = {
-    disc: { setChart() {}, setZoom() {} }, fluid, guests: { unfNow: () => null }, cuts: { ensureGeoFresh() {} }, meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} },
+    disc: { setChart() {}, takeBack() {} }, fluid, guests: { unfNow: () => null, guestKinds: { sync() {} } }, cuts: { ensureGeoFresh() {} }, meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} },
     timeColor: { tcDialog: { close() {}, sync() {} } }, copies: { clocksSync() {} }, charts: { syncRingCopies() {} }, play: { syncAnimPause() {} },
-    surfaceViews: { front: () => printedShape(page.view.m) || 'figure' }, body: { take: () => false },
+    surfaceViews: { front: () => printedShape(page.view.m) || 'figure' }, body: { take: () => false, toCome: () => null, makeAhead: () => { did.push('the scissors\' figure is begun'); } },
     loop: { torusPrint: { tiled: false, reset: (mode) => { did.push(`${mode} on ${printedShape(page.view.m)}`); } } },
-    layout: { both: () => false, invalidateLayouts() {}, redrawAll() { page.pane.dirty3 = true; } },
+    layout: { both: () => false, roomy: () => false, invalidateLayouts() {}, redrawAll() { page.pane.dirty3 = true; } },
     printMenu: { syncPrintUI() {}, closePrintMenu() {}, applyPrint: (kind) => { page.print.kind = kind; return true; } },
   };
   const ask = { paintingTorus: () => page.print.torusMode === 'paint', activeChart: () => 'disc', radialRefused: () => false }, workEl = { dataset: {} };
@@ -197,12 +197,34 @@ test('pictures that leave no time over do not keep the new figure away', async (
   }
 });
 
+test('with the Pattern in front the figure is made in spare time, for the tab to find it, and it is one thing in every picture of a drag', async () => {
+  const { page, did, print } = pageOf('o');
+  const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+  page.layout.mainTab = 'pattern';
+  page.view.m = model('o47'); print.takeUp(true); print.makeFigure();
+  assert.equal(makeUnfold(model('o48')).next().done, false);
+  for (let i = 0; i < 300 && !makeUnfold(page.view.m).next().done; i++) await pause(10);
+  assert.equal(makeUnfold(page.view.m).next().done, true, 'the tab would wait for it');
+  assert.deepEqual(did, [], 'and nothing has been put on the stage');
+  // (the next surface drops it; and one that is shown makes its own)
+  page.view.m = model('o49'); page.layout.mainTab = 'surface'; print.makeFigure();
+  await pause(60);
+  assert.equal(makeUnfold(model('o49')).next().done, false);
+  // (a slide gives another way into the picture, and not another mesh to be sent to the card)
+  const m = model('o47'), { mesh, view } = printedUnfold(m);
+  moveView(m, 0.3);
+  const slid = printedUnfold(m);
+  assert.equal(slid.mesh, mesh);
+  assert.notDeepEqual(slid.view, view);
+});
+
 test('in Plain the figure stands bare, and no sheet is made of it', () => {
   const page = createPageState(), told = [];
   Object.assign(page.print, { torusMode: 'plane', kind: 'quotient' });
   const wear = createTorusPrint({ stage: { setTorusUnfold: (frame) => { told.push(frame); } }, stage2: {}, disc: { cellScale: 1 }, page, isDark: () => false });
   for (const sig of ['o7', '*444', '*432']) { page.view.m = model(sig); wear.reset('plane', 1); assert.equal(makeUnfold(page.view.m).next().done, false, sig); }
-  assert.deepEqual(told, [null, null, null]);
+  // (what the stage is told is that it stands shut and bare: from the press of Unfold on the page has given it the figure that opens, whose drawing is the bare one until there is something to open)
+  assert.deepEqual(told, Array.from({ length: 3 }, () => ({ t: 1, tile: 0, bare: true })));
 });
 
 test('a figure that is up before the first picture of a fluid wears the ground: neither the picture of the surface before, nor nothing', () => {

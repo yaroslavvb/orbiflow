@@ -110,6 +110,7 @@ const focusQuiet = (el) => { if (el && typeof el.focus === 'function') try { el.
  *          frame while the view is open (null: its own again; shown: the page's figure is in sight and is to be
  *          drawn with it); theme() -> the figure's colours; zoomBy(f), resetView(): the stage's own
  *          (figure() is asked once, as the view opens: nothing of the figure changes under an open view)
+ *          picture() -> a canvas with what the Surface shows at this moment, as the view is shut
  */
 export function createUnfoldView(els, { isDark = () => false, host = {}, onChange = () => {}, onFrame = null, onStill = null, onIdle = null } = {}) {
   let R = null, timeline = null, scene = null, L = null, lay = null, place = null, id = '', open = false, back = null, help = null;
@@ -155,6 +156,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   const still = () => scene?.printed ? calmMotion() : !!R?.reducedMotion;
   // (still to be made: it is taken to be able)
   const canDraw = () => scene?.printed || !R || R.ok !== false;
+  /** Has the stage the program that a surface opens with? (Closed, in its two colours, and as a donut in a print that is a rule, it is drawn with another: at the first press of a page load this one may still be on its way) */
+  const stageReady = () => host.canUnroll?.() !== false;
   const exposure = () => scene?.printed ? host.exposure?.() : R?.blurInfo?.() ?? null;
   const lookNow = () => pageLook((host.theme && host.theme()) || { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16] }, !!isDark());
   const boxOf = () => ({ w: els.canvas.clientWidth || 1, h: els.canvas.clientHeight || 1 });
@@ -735,7 +738,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (!now && place) frameOverPattern(scene, place, roomWanted(), 0);
       while (!R.ready(now) || !(now || !bake || bake.ready())) now = (yield) || performance.now() - asked > PROGRAMS_WITHIN_MS;
       R.resize(); R.setMarkers([]);
-    }
+    } else while (!now && !stageReady()) now = (yield) || performance.now() - asked > PROGRAMS_WITHIN_MS;
     making = null;
     applyJourney(timeline.get());
     say();
@@ -744,14 +747,16 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   /**
    * The view is shut: its picture gives way to the page's own figure, which comes up as it goes (shut part-way
    * through, one picture would else take the other's place at a stroke). The strip goes at once. The picture still
-   * follows the camera while it fades, as the stage eases back to the frame of its figure.
+   * follows the camera while it fades, as the stage eases back to the frame of its figure. What the stage itself had opened
+   * is off it at once: `last`, the last picture of it on a canvas of its own, fades over the closed figure (host.picture).
    */
-  function giveBack(now) {
+  function giveBack(now, last) {
     const under = (els.under || []).filter(Boolean), mine = [els.canvas, els.labels];
-    const done = () => { endFade = null; closing = false; if (open) return; els.root.hidden = true; delete els.root.dataset.closing; for (const el of mine) if (el) el.style.opacity = ''; alpha = { guest: 1, page: 1 }; };
+    const done = () => { endFade = null; closing = false; last?.remove(); if (open) return; els.root.hidden = true; delete els.root.dataset.closing; for (const el of mine) if (el) el.style.opacity = ''; alpha = { guest: 1, page: 1 }; };
     closing = true;
     els.root.dataset.closing = '1';
-    endFade = fade([{ els: mine, from: alpha.guest, to: 0 }, { els: under, from: alpha.page, to: 1 }], now || still() || alpha.guest < 0.02 ? 0 : SHUT_MS, done);
+    if (last) { last.className = 'unf-last'; els.root.append(last); }
+    endFade = fade([{ els: mine, from: alpha.guest, to: 0 }, { els: under, from: alpha.page, to: 1 }, { els: [last], from: 1, to: 0 }], now || still() || (alpha.guest < 0.02 && !last) ? 0 : SHUT_MS, done);
   }
 
   const api = {
@@ -790,7 +795,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       layStops();
       timeline.set(goesOn || !Number.isFinite(Number(at)) ? 0 : Math.max(0, Math.min(1, Number(at))));
       making = inTurns(comeUp(asked, goesOn));
-      if ((printed && !drawing.own) || drawing?.ready || !goesOn) making.now();   // (the stage draws a printed one, and has all it needs. And a place on the way is wanted as it is)
+      if ((printed && (drawing.ready || !drawing.own) && stageReady()) || !goesOn) making.now();   // (the stage draws a printed one, and has all it needs. And a place on the way is wanted as it is)
       else { syncTransport(); setAlpha(0, 1, 0); }
       onChange();
       focusQuiet(els.next);
@@ -811,8 +816,9 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (els.host && els.host.dataset.guest === 'unf') delete els.host.dataset.guest;
       if (els.bar && els.bar.dataset.guest === 'unf') delete els.bar.dataset.guest;
       if (els.key) els.key.setAttribute('aria-pressed', 'false');
+      const last = scene.printed && !now && !still() && timeline.get() > 0 ? host.picture?.() ?? null : null;
       if (scene.printed) host.unroll(null);
-      giveBack(now);
+      giveBack(now, last);
       shownFrame = null;
       if (gather) { gather = null; host.figureAt(null); }
       if (host.frame) host.frame(null, true);
@@ -896,7 +902,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     state() {
       if (!scene || !lay || !timeline) return { open, id: '' };
       // (own: of a figure that the stage opens, what that has to say: open-count.js)
-      const j = timeline.get(), T = scene.tiling, box = boxOf(), own = (scene.own && !making && host.count?.()) || null;
+      const j = timeline.get(), T = scene.tiling, box = boxOf(), own = (scene.printed && !making && host.count?.()) || null;
       const marks = markEls.filter((el) => el._c.vis).map((el) => { const r = el.getBoundingClientRect(), c = els.canvas.getBoundingClientRect(); return { order: Number(el.dataset.order), mirror: el.dataset.mirror === '1', cls: Number(el.dataset.cls), alpha: el.style.opacity === '' ? 1 : Number(el.style.opacity), x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top, fill: el.firstChild ? el.firstChild.style.fill : '' }; });
       const word = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
       return {

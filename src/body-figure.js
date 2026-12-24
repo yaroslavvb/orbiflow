@@ -19,12 +19,12 @@
 //     after(before, model)     the model has been cut another way: the body goes on from where it is
 //     foresee(model, ends)     in steps: what `after` will ask for when the model as it stands is cut about these two ends. wordOf(model): what it is known by
 //     stand(apart, at)         how far the cuffs are out, 0 to 1, at that time: puts the points where they stand. true while a cut is on its way
-//     loopAbout(model, ends)   the loop that Cut would cut along, about two ends; none for fewer
+//     loopAbout(model, ends)   the loop that Cut would cut along, about two ends; none for fewer. choose(c): the cut whose card is chosen
 //     whole(model)             in steps: its closed shape as Unfold opens it (open-unfold.js), and formOf(model): what that opening is known by
 
 import { I3, inv, mul } from './hyp.js';
 import { bodyAfter, bodyNext, bodyOf, fits, foundOn, isJoint, placesOf } from './body-map.js';
-import { cutBody, cutting, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreading, spreadOf } from './body-cut.js';
+import { arcsOn, cutBody, cutting, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreading, spreadOf } from './body-cut.js';
 import { dressed } from './body-print.js';
 import { openedAs } from './body-open.js';
 import { createRest, whole as atOnce } from './in-steps.js';
@@ -76,8 +76,8 @@ const turnOf = (before, now) => mul(inv(now.st.view), before.st.view);
 export const createBodyFigure = (model) => atOnce(making(model, createRest()));
 export function* figureAhead(model) { return yield* making(still(model), createRest()); }
 function* making(model, pause) {
-  // (a pair of pants with nothing to cut on it, as 237 is: the page's own figure stays, and it is that shape)
-  let body = Object.keys(model.st?.cuts ?? {}).length ? yield* bodyOf(model, pause) : null;
+  // (a pair of pants with nothing to cut on it, as 237 is: the page's own figure stays, and it is that shape. A plate, as ∗642 is, has corners to be named and tapped, and wears its print meanwhile)
+  let body = Object.keys(model.st?.cuts ?? {}).length || model.st?.mirrorDouble ? yield* bodyOf(model, pause) : null;
   if (!body) return null;
   // (the cuts it shows are in the mesh from the first, closed: the scissors open them)
   const first = yield* cutting(body, model, { cuts: shownCuts(model.st) }, pause);
@@ -86,16 +86,16 @@ function* making(model, pause) {
   const stance = round ? { id, stand: base.stand } : { id, start: worn.start };
   // The mesh that is shown: opened along the cuts `open`. `pos` is where its points stand, and `step` says that they have moved; `token` is another when they have come to rest elsewhere.
   let cut = null, open = [], pos = null, norm = null, step = 0, token = {}, stood = '', apart = 0;
-  /** A cut on its way: { from, to: the cuts that are open before and after, at: when it began (−1: with the next picture), done: 0 to 1 }. */
+  /** The pieces on their way to where `open` has them: { from: where they stood, [[the cuts they were apart along, how much of the way that was], …], had: how much of each cut's cuffs was there, at: when it began (−1: with the next picture), done: 0 to 1 }. */
   let way = null, shade = null, lines = null, loop = null, loopFor = '';
-  let said = '', m = null, toHome = null, parts = null, latest = model;
+  let said = '', m = null, toHome = null, parts = null, latest = model, active = null;
   /** Which figure this is, and the how manieth body of it: an opening is made for one of them. */
   const name = ++count;
   let bodies = 0, lift = null;
 
   /** The mesh is this one now, of the body as it is. spreads: how its points stand apart with some of its cuts open, as far as that is known (spread). */
   function use(made, spreads = new Map()) {
-    cut = Object.assign(made, { of: body, spreads, named: null, held: null });
+    cut = Object.assign(made, { of: body, spreads, named: null, held: null, arcs: arcsOn(made) });
     pos = Float32Array.from(cut.X); norm = Float32Array.from(cut.N);
     step++; token = {}; stood = said = ''; shade = lines = parts = null; loopFor = ''; loop = null;
   }
@@ -148,13 +148,26 @@ function* making(model, pause) {
   function spread(cuts) { const word = cuts.join(); if (!cut.spreads.has(word)) cut.spreads.set(word, cuts.length === cut.cuts.length ? cut.open : spreadOf(cut, { cuts })); return cut.spreads.get(word); }
   const union = (a, b) => [...new Set([...a, ...b])].sort((x, y) => x - y);
   function cutAs(now) {
-    const cuts = shownCuts(now.st), from = open.filter((c) => now.st.cuts[c]);
+    const cuts = shownCuts(now.st);
     latest = now;
     if (open.join() === cuts.join()) return;
-    // (every cut of the one and of the other: what is open in only one of them opens or closes, where they stand open at all)
-    lay(union(from, cuts));
-    way = apart && from.join() !== cuts.join() ? { from, to: cuts, at: -1, done: 0 } : null;
+    // (from where they stand: apart along these cuts, or, on their way from one such state to another, between the two. A second Join within the second leapt by what was still to go of the first)
+    const from = new Map();
+    for (const [list, w] of way ? [...way.from.map(([list, w]) => [list, w * (1 - way.done)]), [open, way.done]] : [[open, 1]]) {
+      const left = list.filter((c) => now.st.cuts[c]), word = left.join();
+      if (w > 1e-3) from.set(word, [left, w + (from.get(word)?.[1] ?? 0)]);
+    }
+    const had = new Map([...(way ? way.had.keys() : []), ...open, ...cuts].map((c) => [c, bared(c)])), all = [...from.values()];
+    way = apart && !(all.length === 1 && all[0][0].join() === cuts.join()) ? { from: all, had, at: -1, done: 0 } : null;
     open = cuts; stood = '';
+    layAll();
+  }
+  /** The mesh has every cut that is open and every one that was: what is open in only one of them opens or closes, where they stand open at all. */
+  const layAll = () => lay(way ? way.from.reduce((s, [list]) => union(s, list), open) : open);
+  /** How much of a cut's cuffs is there, on its way or at rest. */
+  function bared(c) {
+    const now = +open.includes(c), before = way ? way.had.get(c) ?? 0 : now;
+    return now >= before ? before + (now - before) * smooth(1.6 * (way ? way.done : 1)) : before * (1 - smooth(1.6 * way.done - 0.6));
   }
   function stand(share, at) {
     if (way) {
@@ -164,8 +177,9 @@ function* making(model, pause) {
     }
     const word = `${share}|${way ? way.done : ''}`;
     if (word === stood) return !!way;
-    const rest = !way && (share === 0 || share === 1), { X } = cut, A = way ? spread(way.from).D : null, B = share ? spread(open).D : null, b = way ? share * way.done : share, a = way ? share - b : 0;
-    if (A && B) for (let i = 0; i < pos.length; i++) pos[i] = X[i] + a * A[i] + b * B[i]; else if (B) for (let i = 0; i < pos.length; i++) pos[i] = X[i] + b * B[i]; else pos.set(X);
+    const rest = !way && (share === 0 || share === 1), { X } = cut, B = share ? spread(open).D : null, b = way ? share * way.done : share;
+    if (B) for (let i = 0; i < pos.length; i++) pos[i] = X[i] + b * B[i]; else pos.set(X);
+    if (way && share) for (const [list, w] of way.from) { const A = spread(list).D, a = w * (share - b); for (let i = 0; i < pos.length; i++) pos[i] += a * A[i]; }
     stood = word; apart = share; step++; lines = null;
     // (what the stage has laid of it, the lines on it among them, is good till this is another)
     if (rest || lined || loop) token = {};
@@ -187,26 +201,28 @@ function* making(model, pause) {
   function cuffs(theme, chosen) {
     if (!apart || !cut.sides.length) return [];
     return cut.sides.map((x) => {
-      const now = open.includes(x.c), before = way ? way.from.includes(x.c) : now, share = now === before ? +now : now ? smooth(1.6 * way.done) : 1 - smooth(1.6 * way.done - 0.6);
-      return { first: 3 * x.from, count: 3 * x.count, share: share * smooth(1.4 * apart), rgb: chosen(x.key) ? theme.hi || theme.ink : theme.ink };
+      return { first: 3 * x.from, count: 3 * x.count, share: bared(x.c) * smooth(1.4 * apart), rgb: chosen(x.key) ? theme.hi || theme.ink : theme.ink };
     }).filter((x) => x.share > 0.002);
   }
   /**
-   * The names of the ends and the numbers of the cuts, for the eye `eye` (a way, in the body's own frame): [{ key, c, s, f, number, whole, x, at }], x the point it marks, at
-   * where it stands. A name keeps its place on the body as the eye goes round; a number goes round its cut and stands where the cut is nearest the eye.
+   * The names of the ends and the numbers of the cuts, for the eye `eye` (a way, in the body's own frame): [{ key, c, s, f, k, order, number, whole, x, at }], x the point it marks, at
+   * where it stands. (order: it is no name, but the sign of a crown's corner.) A name keeps its place on the body as the eye goes round; a number goes round its cut and stands where the cut is nearest the eye.
    */
   function marks(eye) {
     const at3 = (i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], off = (x, out, d) => x.map((v, k) => v + d * size * out[k]);
-    // (a cut between two pairs of pants has no name, but its number)
-    cut.named ??= namesOn(cut).filter((q) => q.key !== 'c' + q.c);
-    const names = cut.named.map((q) => { const x = at3(q.point); return { key: q.key, c: q.c, s: q.s, f: q.f, x, at: off(x, q.out, 0.085) }; });
+    // (a side of a cut between two pairs of pants has no name, but its number. A mirror and a cross-cap are no such side)
+    cut.named ??= namesOn(cut).filter((q) => q.key !== 'c' + q.c || q.s === undefined);
+    const names = cut.named.map((q) => ({ key: q.key, c: q.c, s: q.s, f: q.f, k: q.k, order: q.order, x: at3(q.by), at: off(at3(q.point), q.out, 0.085) }));
     const numbers = (apart ? numbersOn(cut, { eye }) : []).filter((q) => open.includes(q.c)).map((q) => {
       const [a, b] = q.points.map(at3), x = a.map((v, k) => (v + b[k]) / 2);
-      // (a cut between two pairs of pants is an end of each, and is chosen by its number: `whole`. One round a handle has two ends with names of their own)
-      const whole = cut.sides.some((y) => y.key === 'c' + q.c);
-      return { key: whole ? 'c' + q.c : 'w' + q.c, c: q.c, number: true, whole, x, at: off(x, q.out, 0.02) };
+      // (a cut between two pairs of pants is an end of each, and is chosen by its number: `whole`. One round a handle has two ends with names of their own; and the neck of a crown has the crown's
+      // name besides its number, two marks of one end: the stage tells its marks apart by their keys)
+      const whole = cut.sides.some((y) => y.key === 'c' + q.c), alone = whole && !names.some((y) => y.key === 'c' + q.c);
+      return { key: alone ? 'c' + q.c : 'w' + q.c, c: q.c, number: true, whole, x, at: off(x, q.out, 0.02) };
     });
-    return [...names, ...numbers];
+    // (an arc has its number half way along it, and there it stays: on a plate every place of it is as near to the eye as another)
+    const arcs = (apart ? cut.arcs : []).map(({ c, line }) => { const i = line[line.length >> 1], x = at3(i); return { key: 'w' + c, c, number: true, whole: false, x, at: off(x, [0, 1, 2].map((k) => norm[3 * i + k]), 0.02) }; });
+    return [...names, ...numbers, ...arcs];
   }
   /** The body with few points, for hiding what stands behind it. */
   function hides() {
@@ -219,7 +235,7 @@ function* making(model, pause) {
     if (shade.step !== step) { shade.of.forEach((i, k) => { for (let q = 0; q < 3; q++) shade.pos[3 * k + q] = pos[3 * i + q]; }); shade.step = step; }
     return { pos: shade.pos, n: shade.of.length, tri: shade.tri, m: shade.tri.length / 3 };
   }
-  /** What the ray `way` from the point `from` meets: the end it means, { c, s } or { f }, how far off (0: on the cuff or by it), or null where it meets nothing or nothing of an end. */
+  /** What the ray `way` from the point `from` meets: the end it means, { c, s }, { f } or { k }, how far off (0: on the cuff or by it), or null where it meets nothing or nothing of an end. */
   function hit(from, ray) {
     const h = hitOn(cut, pos, from, ray);
     if (!h) return null;
@@ -227,7 +243,7 @@ function* making(model, pause) {
     if (side) return { key: side.key, c: side.c, s: side.key.endsWith('-') ? 0 : side.key.endsWith('+') ? 1 : undefined, t: h.t };
     // (nor does a cut that is not shown: it is no end he could choose)
     if (!(e.off < NEAR_END) || (e.c !== undefined && isJoint(latest.st.cuts[e.c]) && !latest.st.cuts[e.c].vis)) return { t: h.t, none: true };
-    return { key: e.key, c: e.c, f: e.f, s: e.key.endsWith('-') ? 0 : e.key.endsWith('+') ? 1 : undefined, t: h.t };
+    return { key: e.key, c: e.c, f: e.f, k: e.k, s: e.key.endsWith('-') ? 0 : e.key.endsWith('+') ? 1 : undefined, t: h.t };
   }
   /** The rims of its open cuts where they stand, some 48 points of each: [{ key, c, s, points }]. */
   function rims() {
@@ -244,8 +260,19 @@ function* making(model, pause) {
   /** Those dashes where the pieces stand now. */
   function dashes() {
     if (!loop) return [];
-    const { tri } = cut, n = loop.tri.length, P = Array.from({ length: n + 1 }, (_, k) => { const j = loop.tri[k % n], w = 3 * (k % n); return [0, 1, 2].map((q) => { let x = 0; for (let c = 0; c < 3; c++) x += loop.at[w + c] * pos[3 * tri[3 * j + c] + q]; return x; }); });
-    const at = [0];
+    const { tri } = cut, n = loop.tri.length;
+    return dashed(Array.from({ length: n + 1 }, (_, k) => { const j = loop.tri[k % n], w = 3 * (k % n); return [0, 1, 2].map((q) => { let x = 0; for (let c = 0; c < 3; c++) x += loop.at[w + c] * pos[3 * tri[3 * j + c] + q]; return x; }); }));
+  }
+  /** The arcs that the scissors show (body-cut.js, arcsOn), in dashes: [{ c, lines }]. */
+  const arcs = () => (apart ? cut.arcs.map(({ c, line }) => ({ c, lines: dashed(line.map((i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]])) })) : []);
+  /** The cut whose card is chosen, or null: an arc is drawn in another colour then. */
+  function choose(c) {
+    if (c !== active && cut.arcs.some((x) => x.c === Number(c ?? NaN) || x.c === Number(active ?? NaN))) { token = {}; if (m) m.body = token; }
+    active = c;
+  }
+  /** A line in dashes. P: its points in turn, and the first once more at the end of a closed one. */
+  function dashed(P) {
+    const n = P.length - 1, at = [0];
     for (let k = 1; k <= n; k++) at.push(at[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1], P[k][2] - P[k - 1][2]));
     const all = at[n], count = Math.max(4, Math.round(all / ((DASH + GAP) * size))), each = all / count, dash = (each * DASH) / (DASH + GAP), out = [];
     const point = (s, k) => { const u = (s - at[k]) / Math.max(1e-12, at[k + 1] - at[k]); return P[k].map((v, q) => v + u * (P[k + 1][q] - v)); };
@@ -293,16 +320,16 @@ function* making(model, pause) {
       const next = had ? had.body : bodyAfter(body, before, now);
       if (!next) return false;
       if (next !== body) { body = next; bodies++; }
-      cut = null; way = ahead = null;
+      cut = ahead = null;
       if (had) use(had.made, had.spreads);
     }
     cutAs(now);
-    if (!cut) lay(open);
+    layAll();
     return true;
   }
 
   const figure = {
-    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, after, foresee, whole, formOf,
+    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, arcs, choose, after, foresee, whole, formOf,
     /** Does it go with this model as it stands? (One that was cut or joined with no word to the figure has another body.) */
     fits: (now) => fits(body, now),
     get step() { return step; }, get apart() { return apart; }, get moving() { return !!way; }, get cuts() { return open; },

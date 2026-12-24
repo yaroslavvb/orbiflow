@@ -5,6 +5,12 @@ import { dot3, cross3, norm3 } from './gl-math.js';
 import { COLORS } from './signature.js';
 import { sceneSphere, softenLoop, TAU } from './sphere.js';
 
+/** Has any of them another colour in a copy that is a mirror image? list: the strands of a print by feature (page-scene.js, chainOf). */
+export function turnsInk(list) {
+  const other = (s) => !!s?.flipColor && s.flipColor !== s.color;
+  return !!list?.some((got) => other(got) || (got?.strands && got.some(other)));
+}
+
 function rotate(p, angle) {
   const c = Math.cos(angle), s = Math.sin(angle);
   return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]];
@@ -45,74 +51,44 @@ function s2EdgeTouches(pts, i, j) {
   return hi - lo > 1e-5;
 }
 
-function colorSpherePebbles(stones, copies) {
+/**
+ * The stones' colours: no two that touch have the same one. `own`: which stone of the surface each of them is. A turn of the group carries a stone to others that are the same one
+ * on the surface, and so does the glide of a one-sided surface: they have one colour, so that the closed shape has every stone in one, and so has every copy of its tile. A mirror's
+ * other side may have another. (Until Thu 24 Dec 2026 each stone of the globe had a colour for itself: on the closed shape of 2× or 44 a stone was of two halves, and the
+ * copies changed their colours as Unfold came to its end.)
+ */
+function colorSpherePebbles(stones, copies, oneSided) {
   if (!stones.length) return;
-  const byF = [];
-  for (const s of copies) {
-    if (!byF[s.f]) byF[s.f] = [];
-    byF[s.f].push(s);
-  }
-  const nodes = [], pts = [];
+  const pts = [], of = [], up = [], find = (k) => { while (up[k] !== k) k = up[k] = up[up[k]]; return k; }, at = new Map();
   for (const st of stones) {
-    const frames = byF[st.f] || [{ T: I3 }];
-    let posFrame = null, negFrame = null;
-    for (const fr of frames) {
-      if (det(fr.T) < 0) { if (!negFrame) negFrame = fr; }
-      else if (!posFrame) posFrame = fr;
-    }
-    if (!posFrame) posFrame = frames[0];
-    st.posIdx = nodes.length;
-    nodes.push({ st, flip: false });
-    pts.push(norm3(apply(posFrame.T, st.center)));
-    if (negFrame) {
-      st.negIdx = nodes.length;
-      nodes.push({ st, flip: true });
-      pts.push(norm3(apply(negFrame.T, st.center)));
-    } else {
-      st.negIdx = -1;
+    st.kinds = [2 * st.own, 2 * st.own + (oneSided ? 0 : 1)];
+    for (const k of st.kinds) up[k] ??= k;
+    for (const { T } of copies.filter((c) => c.f === st.f)) {
+      const p = norm3(apply(T, st.center)), k = st.kinds[det(T) < 0 ? 1 : 0], word = p.map((v) => Math.round(v * 1e4)).join();
+      // (a stone that lies on a mirror is its own image)
+      if (at.has(word)) up[find(k)] = find(at.get(word)); else { at.set(word, k); pts.push(p); of.push(k); }
     }
   }
-  const N = nodes.length;
-  const adj = Array.from({ length: N }, () => []);
-  const dotMin = N > 160 ? 0.25 : -2;
-  for (let i = 0; i < N; i++) {
-    const pi = pts[i];
-    for (let j = i + 1; j < N; j++) {
-      if (dotMin > -1 && dot3(pi, pts[j]) < dotMin) continue;
-      if (s2EdgeTouches(pts, i, j)) {
-        adj[i].push(j);
-        adj[j].push(i);
-      }
-    }
+  const kinds = new Map();
+  of.forEach((k, i) => { const own = find(k); if (!kinds.has(own)) kinds.set(own, { i, near: new Set(), taken: new Set(), colour: -1 }); });
+  const dotMin = pts.length > 160 ? 0.25 : -2;
+  for (const [k, { i, near }] of kinds) for (let j = 0; j < pts.length; j++) {
+    const other = find(of[j]);
+    if (other === k || near.has(other) || dot3(pts[i], pts[j]) < dotMin || !s2EdgeTouches(pts, i, j)) continue;
+    near.add(other); kinds.get(other).near.add(k);
   }
-  const col = new Int32Array(N).fill(-1);
-  const sat = Array.from({ length: N }, () => new Set());
-  for (let step = 0; step < N; step++) {
-    let best = -1;
-    for (let i = 0; i < N; i++) {
-      if (col[i] >= 0) continue;
-      if (best < 0 || sat[i].size > sat[best].size || (sat[i].size === sat[best].size && adj[i].length > adj[best].length)) {
-        best = i;
-      }
-    }
-    const used = new Set();
-    for (const nb of adj[best]) if (col[nb] >= 0) used.add(col[nb]);
-    let c = 0;
-    while (used.has(c)) c++;
-    col[best] = c;
-    for (const nb of adj[best]) if (col[nb] < 0) sat[nb].add(c);
+  // (the one with the fewest colours left to it comes next)
+  for (const left = new Set(kinds.values()); left.size;) {
+    let next = null;
+    for (const q of left) if (!next || q.taken.size > next.taken.size || (q.taken.size === next.taken.size && q.near.size > next.near.size)) next = q;
+    left.delete(next); next.colour = 0;
+    while (next.taken.has(next.colour)) next.colour++;
+    for (const k of next.near) kinds.get(k).taken.add(next.colour);
   }
-  for (const st of stones) {
-    const cPos = COLORS[col[st.posIdx] % COLORS.length];
-    st.fill.color = cPos;
-    st.edge.color = cPos;
-    if (st.negIdx >= 0) {
-      const cNeg = COLORS[col[st.negIdx] % COLORS.length];
-      if (cNeg !== cPos) {
-        st.fill.flipColor = cNeg;
-        st.edge.flipColor = cNeg;
-      }
-    }
+  const ink = (k) => COLORS[(kinds.get(find(k))?.colour ?? 0) % COLORS.length];
+  for (const { fill, edge, kinds: [here, over], f } of stones) {
+    const own = ink(here), turned = copies.some((c) => c.f === f && det(c.T) < 0) ? ink(over) : own;
+    for (const x of [fill, edge]) { x.color = own; if (turned !== own) x.flipColor = turned; }
   }
 }
 
@@ -150,6 +126,8 @@ export function spherePebbles(st, inset) {
   const n = spec.n || 1, single = copies.every(s => s.f === 0);
   const out = Array.from({ length: single ? 1 : 2 }, () => Object.assign([], { strands: true, reach: Math.PI }));
   const seeds = [], sites = [];
+  // (two at least of a ring's stones to a sector, else all the ring would be one stone of the surface. With more than thirty sectors there would be too many)
+  const least = n > 4 && n <= 30 ? 2 : 1;
   function seed(p, f, orbit = n) {
     // The first copy's frame is the identity, except at the other pole
     // of a lune where it is a half-turn (its own inverse).
@@ -168,16 +146,16 @@ export function spherePebbles(st, inset) {
     seed([0, 0, z], single ? 0 : side, 1);
     // More rows for high orders, where the stones get narrower. Measure
     // only a single sector then rotate the resulting loops into place.
-    const rows = Math.max(2, Math.round(n / 6));
+    const rows = Math.max(2, Math.round(least * n / 6));
     for (let row = 0; row < rows; row++) {
-      const perSector = Math.max(1, Math.round((row ? 12 : 6) / n));
+      const perSector = Math.max(least, Math.round((row ? 12 : 6) / n));
       const step = TAU / (perSector * n);
       const phase = family === '*nn' ? 0.5 * ((row + side) % 2) : 0.37 * row + 0.58 * side;
       for (let i = 0; i < perSector; i++) {
         const a = (i + phase) * step, wave = Math.cos(n * a);
         const phi = a + 0.10 * step * Math.sin(n * a);
         const theta = rows === 2
-          ? (row ? 1.23 : 0.60) + 0.085 * z * wave + 0.045 * Math.cos(2 * n * a)
+          ? (row ? 1.23 : 0.60) + (0.085 / least ** 2) * z * wave + 0.045 * Math.cos(2 * n * a)
           : 0.46 + (Math.PI / 2 - 0.46) * (row + 0.5) / rows;
         const r = Math.sin(theta);
         const other = perSector === 1 ? row % 2 === 0 : row ? wave < 0.15 : wave > 0.45;
@@ -187,16 +165,16 @@ export function spherePebbles(st, inset) {
     }
   }
   const stones = [];
-  for (const { f, p, frame, orbit } of seeds) {
+  for (const [own, { f, p, frame, orbit }] of seeds.entries()) {
     const rim = sphereStone(p, sites, n, inset);
     const h = Math.hypot(...rim[0].map((x, j) => x - rim[1][j]));
     for (let k = 0; k < orbit; k++) {
       const ang = k * TAU / orbit;
       const pair = addStone(out[f], rim.map(q => apply(frame, rotate(q, ang))), h);
-      stones.push({ f, center: apply(frame, rotate(p, ang)), fill: pair.fill, edge: pair.edge });
+      stones.push({ f, own, center: apply(frame, rotate(p, ang)), fill: pair.fill, edge: pair.edge });
     }
   }
-  colorSpherePebbles(stones, copies);
+  colorSpherePebbles(stones, copies, family.endsWith('x'));
   return out;
 }
 

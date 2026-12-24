@@ -21,14 +21,14 @@ const COMPLETION = 0x91B1;
  * A context whose programs are linked once they have been asked three times whether they are, and whose card's process is
  * `card.behind` looks from the last fence. `waits`: whatever else was asked while one was not, or while that process was behind;
  * `early`: the programs that were finished before they were linked; `beside`: how many were begun when each mesh was handed over;
- * `ways`: each draw onto the canvas, by its program, the slots of its corners, and whether it is laid over what is there.
+ * `ways`: each draw onto the canvas, by its program, the slots of its corners, whether it is laid over what is there, and whether it has colour.
  */
 function makeGl(canvas, { parallel = true } = {}) {
   const names = new Map(), given = new Set(), log = [], waits = [], early = [], begun = [], beside = [], ways = [], asked = new Map(), card = { behind: 0 };
   const linked = (p) => !parallel || asked.get(p) >= 3, busy = () => begun.some((p) => !linked(p));
-  let using = null, onto = null, corners = null, laid = false;
+  let using = null, onto = null, corners = null, laid = false, colour = true;
   const ask = (what) => { log.push(what); if (busy() || card.behind) waits.push(what); };
-  const draw = () => { if (!onto) { log.push('drawn by ' + using.id); ways.push(`${using.id}: ${[...corners?.slots ?? []].sort()}${laid ? ', laid over' : ''}`); } };
+  const draw = () => { if (!onto) { log.push('drawn by ' + using.id); ways.push(`${using.id}: ${[...corners?.slots ?? []].sort()}${laid ? ', laid over' : ''}${colour ? '' : ', with no colour'}`); } };
   const own = {
     canvas, log, waits, early, begun, beside, ways, ask, card,
     isContextLost: () => false,
@@ -55,7 +55,7 @@ function makeGl(canvas, { parallel = true } = {}) {
     bindFramebuffer: (_, f) => { onto = f; },
     bindVertexArray: (v) => { corners = v; },
     enableVertexAttribArray: (i) => { (corners.slots ??= new Set()).add(i); }, disableVertexAttribArray: (i) => { corners.slots.delete(i); },
-    enable: (what) => { if (what === gl.BLEND) laid = true; }, disable: (what) => { if (what === gl.BLEND) laid = false; },
+    enable: (what) => { if (what === gl.BLEND) laid = true; }, disable: (what) => { if (what === gl.BLEND) laid = false; }, colorMask: (r) => { colour = r; },
     drawElements: draw, drawArrays: draw, drawArraysInstanced: draw, drawElementsInstanced: draw,
   };
   for (const make of ['VertexArray', 'Buffer', 'Texture', 'Framebuffer', 'Renderbuffer']) own['create' + make] = () => ({ make });
@@ -71,7 +71,11 @@ function openStage(t, glOpts) {
     get width() { return this.#size.width; } set width(v) { this.#size.width = v; gl.ask('canvas'); }
     get height() { return this.#size.height; } set height(v) { this.#size.height = v; gl.ask('canvas'); }
     style = {}; parentElement = null;
-    addEventListener() {} setAttribute() {}
+    setAttribute() {}
+    heard = new Map();
+    addEventListener(what, tell) { this.heard.set(what, [...this.heard.get(what) ?? [], tell]); }
+    /** What the browser tells the canvas: does the page keep it from what it would do by itself? */
+    tell(what) { let kept = false; for (const tell of this.heard.get(what) ?? []) tell({ preventDefault() { kept = true; } }); return kept; }
     getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 600 }; }
     getContext() { return gl; }
   }
@@ -97,12 +101,12 @@ test('the stage is made a little at a time, and the card is asked nothing while 
     assert.ok(now.length <= 1, `turn ${turns} begins one program, or finishes one: ${now}`);
   }
   assert.ok(turns < 200, 'and it comes to an end');
-  assert.equal(gl.begun.length, 10, 'the figure, its shutter, the print it may wear with the edges of its open tile, and the rule a torus may');
-  assert.equal(gl.log.filter((x) => x === 'finished').length, 10);
+  assert.equal(gl.begun.length, 11, 'the figure, its shutter, the print it may wear with the edges of its open tile and the copies of it that wear none, and the rule a torus may');
+  assert.equal(gl.log.filter((x) => x === 'finished').length, 11);
   assert.deepEqual([gl.waits, gl.early], [[], []]);
   const size = (p) => p.shaders.reduce((n, { src }) => n + src.length, 0), sizes = gl.begun.map(size);
-  assert.ok(Math.min(sizes[0], sizes[8]) > Math.max(...sizes.slice(1, 8), sizes[9]), `the large one that a torus wears is begun first, and last the one that it does not, with its edges: ${sizes}`);
-  assert.equal(Math.min(...gl.beside), 10, 'before the meshes, all of them: they are linked beside that');
+  assert.ok(Math.min(sizes[0], sizes[8]) > Math.max(...sizes.slice(1, 8), ...sizes.slice(9)), `the large one that a torus wears is begun first, and last the one that it does not, with its edges: ${sizes}`);
+  assert.equal(Math.min(...gl.beside), 11, 'before the meshes, all of them: they are linked beside that');
   assert.deepEqual([...new Set(gl.log.slice(opened))], ['framebuffer', 'begun', 'finished'], 'what else there is to ask was asked as the page was made; the canvas has its size when a figure is drawn, and not the one it stands at now');
 });
 
@@ -123,7 +127,7 @@ test('where its pane has another size, the picture that stands keeps its shape u
 test('where the browser cannot say whether a program is linked, none is asked for before a figure is to be seen', async (t) => {
   const { stage, gl } = openStage(t, { parallel: false });
   let turns = 0; while ((stage.warm(true) || stage.firstDraw(true)) && turns < 200) turns++;
-  assert.equal(gl.begun.length, 10);
+  assert.equal(gl.begun.length, 11);
   assert.ok(!gl.log.includes('finished') && !gl.ways.length, 'nor drawn with');
   stage.setPose(modelPose('torus')); stage.render(900);
   await settled();
@@ -169,7 +173,7 @@ for (const [what, [pose, dress]] of Object.entries(WEARS)) test(`a figure is not
   stage.setPose(pose); dress(stage);
   assert.equal(stage.awaiting(), true, 'a figure is due, and there is nothing to draw it with');
   for (let at = 900; at < 1000; at += 16) stage.render(at);
-  assert.equal(gl.begun.length, what.startsWith('the print') ? 9 : 8, 'the figure\'s own programs, the shutter\'s and the print\'s (its edges\' with it) are begun side by side');
+  assert.equal(gl.begun.length, what.startsWith('the print') ? 10 : 8, 'the figure\'s own programs, the shutter\'s and the print\'s (its edges\' and its bare copies\' with it) are begun side by side');
   assert.deepEqual(drawn(), [], 'and what the canvas shows goes on standing');
   assert.equal(stage.awaiting(), true, 'which the page is told, and does not take for its rest');
   stage.veil(true); assert.equal(stage.awaiting(), false, 'under a sheet nobody waits for it'); stage.veil(false);
@@ -178,4 +182,28 @@ for (const [what, [pose, dress]] of Object.entries(WEARS)) test(`a figure is not
   assert.equal(stage.awaiting(), false);
   assert.equal(drawn()[0], 'drawn by 8', 'the first picture has the print on it');
   assert.deepEqual([gl.waits.filter((x) => x !== 'finished'), gl.early], [[], []], 'and nobody has waited for it');
+});
+
+test('a context that the card takes away is asked back, and the stage makes all of itself again in it', async (t) => {
+  // (a driver that starts anew, or a phone with more contexts than it keeps. The Surface was empty from then on until the page was loaded again)
+  for (const [what, [pose, dress]] of Object.entries(WEARS)) for (const early of [false, true]) {
+    const { stage, gl } = openStage(t), drawn = () => gl.log.filter((x) => x.startsWith('drawn')), { canvas } = gl;
+    stage.setPose(pose); dress(stage); stage.render(900);
+    if (!early) await settled();                                                 // (early: while its programs are being linked)
+    const { length } = gl.begun, before = drawn().length;
+    assert.equal(before > 0, !early, what);
+    gl.isContextLost = () => true;
+    assert.equal(canvas.tell('webglcontextlost'), true, 'without that the browser never gives it back');
+    stage.render(916); await settled(); stage.render(932);
+    gl.isContextLost = () => false;
+    canvas.tell('webglcontextrestored');
+    const at = gl.ways.length;
+    assert.equal(stage.awaiting(), true, 'the figure is due once more');
+    for (let now = 948; now < 1000; now += 16) stage.render(now);
+    await settled();
+    assert.equal(gl.begun.length - length, what.startsWith('the print') ? 10 : 8, `${what}: every program that it is drawn with is made again`);
+    const with_ = gl.ways.slice(at).map((way) => Number(way.split(':')[0]));
+    assert.ok(with_.length > 0 && with_.every((id) => id > length), `${what}: and it is drawn with those, and with none of the old: ${with_}`);
+    assert.equal(stage.ok, true); assert.equal(stage.awaiting(), false);
+  }
 });

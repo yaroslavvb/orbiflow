@@ -12,7 +12,7 @@
 //     of(key, open)  what the stage is told of it (torus-print.js, updateRoll), for the closed figure `key` or the one that opens: null while it is read off the one picture
 //     drop()         none are wanted: the card has its room back
 //   }
-//     subject()      the figure as it stands: null where none is to be read so; else { model, key, mesh, made(), open(), side }. key: what the
+//     subject()      the figure as it stands: null where none is to be read so; else { model, key, mesh, made(), open(), side, handed }. key: what the
 //                    places on it go by; made(): the closed mesh in parts (skin-print.js, skinParts); open(): the opened one's, { mesh, parts() in steps }, or null as long as that is not made
 //     paint(p, k, back)  paints the k-th picture, seen from p.from and p.lens times nearer, and hands it to the stage. back: and then what the stage showed before
 //     tell()         the stage is to be told anew
@@ -67,14 +67,14 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     const { pos } = it.mesh, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < pos.length; i++) { const k = i % 3; if (pos[i] < lo[k]) lo[k] = pos[i]; if (pos[i] > hi[k]) hi[k] = pos[i]; }
     for (let i = 0; i < pos.length; i += 3) r = Math.max(r, Math.hypot(pos[i] - (lo[0] + hi[0]) / 2, pos[i + 1] - (lo[1] + hi[1]) / 2, pos[i + 2] - (lo[2] + hi[2]) / 2));
-    const places = yield* finePlaces(it.model, made, it.mesh, { scale: px / r, side: it.side, most: it.side >= LARGE ? MOST : MOST_SMALL });
-    const closed = places && (yield* fineParts(it.model, made, places.pictures));
-    return closed && { key: it.key, root: it.model.st.root, side: it.side, px, closed, open: null, opened: null, painted: 0, blur: places.blur, one: places.one };
+    const places = yield* finePlaces(it.model, made, it.mesh, { scale: px / r, side: it.side, most: it.side >= LARGE ? MOST : MOST_SMALL, handed: it.handed });
+    const closed = places && (yield* fineParts(it.model, made, places.pictures, false, it.handed));
+    return closed && { key: it.key, handed: it.handed, root: it.model.st.root, side: it.side, px, closed, open: null, opened: null, painted: 0, blur: places.blur, one: places.one };
   }
-  function* openFor(model, sheet, pictures) {
+  function* openFor(model, sheet, pictures, handed) {
     const made = yield* sheet.parts();
     yield;
-    return yield* fineParts(model, made, pictures, true);
+    return yield* fineParts(model, made, pictures, true, handed);
   }
   /** One turn of the page's spare time. true: there is more to do. */
   function turn(left = SPARE) {
@@ -82,13 +82,13 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     if (!it) { steps = null; return false; }
     if (busy() || nowMs() - since < REST - 8) { wait(120); return false; }
     // Where they are to stand. (A figure brought much nearer wants more of them.)
-    if (!set || set.key !== it.key || set.side !== it.side || !(stage.figurePx() < NEARER * set.px)) {
-      if (steps?.key !== it.key) steps = { key: it.key, go: laidFor(it) };
+    if (!set || set.key !== it.key || set.handed !== it.handed || set.side !== it.side || !(stage.figurePx() < NEARER * set.px)) {
+      if (steps?.key !== it.key || steps.handed !== it.handed) steps = { key: it.key, handed: it.handed, go: laidFor(it) };
       const end = nowMs() + Math.max(1, Math.min(left, SPARE));
       do {
         const { done, value } = steps.go.next();
         if (!done) continue;
-        steps = null; set = value || { key: it.key, side: it.side, px: Infinity, closed: null };
+        steps = null; set = value || { key: it.key, handed: it.handed, side: it.side, px: Infinity, closed: null };
         if (set.closed) { stage.setFine(set.closed.pictures.length, null); stage.whenLarger?.(NEARER * set.px, again); }
         break;
       } while (nowMs() < end);
@@ -107,7 +107,7 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     // And the figure that opens is read off them as well, once it is made.
     const sheet = it.open();
     if (sheet && set.opened !== sheet.mesh) {
-      if (set.going?.mesh !== sheet.mesh) set.going = { mesh: sheet.mesh, go: openFor(it.model, sheet, pictures.map(({ from, lens }) => ({ from: seenNow(it.model, from, set.root), lens }))) };
+      if (set.going?.mesh !== sheet.mesh) set.going = { mesh: sheet.mesh, go: openFor(it.model, sheet, pictures.map(({ from, lens }) => ({ from: seenNow(it.model, from, set.root), lens })), it.handed) };
       const { done, value } = set.going.go.next();
       if (done) { set.going = null; set.opened = sheet.mesh; set.open = value; }
       return !done;

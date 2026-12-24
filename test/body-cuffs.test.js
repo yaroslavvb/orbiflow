@@ -1,0 +1,58 @@
+// The cuffs of a cut body as they stand open: as wide all along the rim as on the closed body (body-cuffs.js). Without that the cuff of a crown's neck was 27 to 54 thousandths of the body wide, where 45
+// are meant, because its rim opens with the bends of the exact cut rounded and the other edge of the cuff kept them: seen on the first pictures of 333∗∞, Thu 24 Dec 2026.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { doCut, endTokens, makeModel } from '../src/model.js';
+import { parseSignature } from '../src/signature.js';
+import { bodyAfter, bodyFor } from '../src/body-map.js';
+import { cutBody, spreadOf } from '../src/body-cut.js';
+import { evenCuffs } from '../src/body-cuffs.js';
+import { whole } from '../src/in-steps.js';
+
+const of = (sig) => makeModel(parseSignature(sig)), p3 = (A, i) => [A[3 * i], A[3 * i + 1], A[3 * i + 2]];
+/** How far the point p is from the closed line L. */
+function toLine(p, L) {
+  let least = Infinity;
+  for (let i = 0; i < L.length; i++) {
+    const a = L[i], b = L[(i + 1) % L.length], u = [0, 1, 2].map((k) => b[k] - a[k]), w = [0, 1, 2].map((k) => p[k] - a[k]), t = Math.max(0, Math.min(1, (w[0] * u[0] + w[1] * u[1] + w[2] * u[2]) / (u[0] * u[0] + u[1] * u[1] + u[2] * u[2] || 1)));
+    least = Math.min(least, Math.hypot(w[0] - t * u[0], w[1] - t * u[1], w[2] - t * u[2]));
+  }
+  return least;
+}
+/** The points of the other edge of the cuff k: on it, and on a triangle beside it that is none of its. */
+function otherEdge(C, k) {
+  const its = new Set(), rest = new Set(), rim = new Set(C.sides[k].rim.map((i) => C.node[i]));
+  C.tri.forEach((i, j) => (C.band[(j / 3) | 0] === k ? its : rest).add(C.node[i]));
+  return [...its].filter((i) => rest.has(i) && !rim.has(i));
+}
+/** The widths of the cuff k, in thousandths of the body, at the points of its other edge, where the points of the body stand as P has them. */
+function widths(C, k, P) { const rim = C.sides[k].rim.map((i) => p3(P, i)); return otherEdge(C, k).map((i) => (1000 * toLine(p3(P, i), rim)) / C.base.size); }
+
+test('a cuff that stands open is as wide everywhere as on the closed body: on the neck of a crown, about a slit, on a neck between two pairs of pants and on a curve that he cuts', () => {
+  for (const [sig, two] of [['333*i', ''], ['oo*642', ''], ['o**234', 'Ab'], ['22*22', ''], ['o33', 'a0']]) {
+    const m = of(sig);
+    let body = bodyFor(m);
+    if (two) { const before = { ...m }, tok = endTokens(m); doCut(m, ...[...two].map((x) => tok.end(x))); body = bodyAfter(body, before, m); }
+    const C = cutBody(body, m), { D } = spreadOf(C), open = Float64Array.from(C.X, (x, i) => x + D[i]);
+    assert.ok(C.sides.length, sig);
+    C.sides.forEach((side, k) => {
+      if (!side.rim.length) return;
+      const shut = widths(C, k, C.X), now = widths(C, k, open), most = Math.max(...now.map((w, i) => Math.abs(w - shut[i])));
+      assert.ok(shut.length > 8 && most < 9, `${sig} ${two}: the cuff ${side.key} is ${Math.min(...now).toFixed(1)} to ${Math.max(...now).toFixed(1)} wide, and closed ${Math.min(...shut).toFixed(1)} to ${Math.max(...shut).toFixed(1)}`);
+    });
+    // (and no triangle beside a rim lies the other way round for anyone to see: at most a point of the picture high)
+    let high = 0;
+    for (let j = 0; j < C.tri.length; j += 3) {
+      const turn = (P) => { const [a, b, c] = [0, 1, 2].map((k) => p3(P, C.tri[j + k])), u = b.map((v, k) => v - a[k]), v = c.map((x, k) => x - a[k]); return { n: [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], side: Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(...u.map((x, k) => x - v[k]))) }; };
+      const was = turn(C.X), now = turn(open);
+      if (was.n[0] * now.n[0] + was.n[1] * now.n[1] + was.n[2] * now.n[2] < 0) high = Math.max(high, Math.hypot(...now.n) / now.side / C.base.size);
+    }
+    assert.ok(high < 4e-3, `${sig} ${two}: a triangle ${(1000 * high).toFixed(1)} thousandths high is turned over`);
+  }
+});
+
+test('a body whose pieces have not moved is left as it is', () => {
+  const m = of('333*i'), C = cutBody(bodyFor(m), m), D = new Float64Array(C.X.length);
+  for (const c of C.cuts) whole(evenCuffs(C, D, c, function* () {}));
+  assert.ok(D.every((v) => Math.abs(v) < 1e-9 * C.base.size));
+});

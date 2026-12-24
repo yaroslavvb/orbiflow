@@ -7,8 +7,11 @@
 //
 //   commaIn(ring, spots, kappa)   -> [x, y, k], where it lies in the tile's flat picture and how many times larger than there it is drawn, for commaAt, in whose own frame its arc has
 //                             the radius 1. ring: the tile's outline there, [[x, y], …]; spots: places in it to look from; kappa -1: the picture is a globe's, and is larger the farther out
+//   commaSought(ring, spots, kappa, rest)   the same in steps (in-steps.js): every place is asked for every side of the outline, some 6 ms of work on a large tile
 //   roomAt(ring, p)        how far the outline is from p, less than 0 outside it
 //   COMMA_GLSL             commaAt(p, at): how much of the pixel at p of that picture the comma covers
+
+import { whole } from './in-steps.js';
 
 /** Its head's radius, how far round its tail goes, and the circle that holds it all: x, y, radius (its arc is 1 about the origin, the head at the angle 0). */
 export const HEAD = 0.38, SWEEP = 2, HELD = [0.46, 0.3, 1.02];
@@ -25,14 +28,15 @@ export function roomAt(ring, [x, y]) {
   return (inside ? 1 : -1) * Math.sqrt(least);
 }
 
-export function commaIn(ring, spots, kappa = 0) {
+export function* commaSought(ring, spots, kappa, rest) {
   const roomOf = (p) => roomAt(ring, p) / (kappa < 0 ? 1 + p[0] * p[0] + p[1] * p[1] : 1);
   let at = null, room = 0;
-  for (const p of spots) { const r = roomOf(p); if (r > room) { room = r; at = p; } }
+  for (const p of spots) { const r = roomOf(p); if (r > room) { room = r; at = p; } yield* rest(); }
   if (!at) return null;
   // (from the best of the places uphill, in ever smaller steps, and looking about in other ways each time: along the middle of two sides there is but one way up)
   for (let step = room / 2, turn = 0; step > room / 200; step /= 2, turn += 0.17) for (let again = true; again;) {
     again = false;
+    yield* rest();
     for (let k = 0; k < 16; k++) {
       const a = turn + (k * Math.PI) / 8, p = [at[0] + step * Math.cos(a), at[1] + step * Math.sin(a)], r = roomOf(p);
       if (r > room * 1.0005) { room = r; at = p; again = true; }
@@ -40,6 +44,7 @@ export function commaIn(ring, spots, kappa = 0) {
   }
   return [...at, HELD[2] / (SHARE * roomAt(ring, at))];
 }
+export const commaIn = (ring, spots, kappa = 0) => whole(commaSought(ring, spots, kappa, function* () {}));
 
 export const COMMA_GLSL = `
 float commaAt(vec2 p, vec3 at) {

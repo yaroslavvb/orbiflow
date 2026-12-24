@@ -238,7 +238,7 @@ export function createPageCuts({ page, ask, parts }) {
     letGo();
     const before = { kind: page.view.m.kind, st: page.view.m.st, geo: page.view.m.geo }, oldPicToDom = fluid.captureOldPicToDom();
     doJoin(page.view.m, id);
-    parts.body.changed(before);
+    parts.body.changed(before, true);
     if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
     page.figure.phases = planJoin(page.figure.L, viewOf(), id); page.figure.phaseAt = 0;
     page.choice.sel = page.choice.sel.filter((e) => !(e.c !== undefined && e.c === id));
