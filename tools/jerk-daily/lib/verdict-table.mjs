@@ -1,12 +1,12 @@
 // The daily page supplies the section and its heading. Only the comparison
 // fields below go into the tables, never the text of the notes.
-import { fmtInt, longDate, shortDate } from './score.mjs';
+import { fmtInt, longDate, POPS_CHANGED, shortDate } from './score.mjs';
 import { cleanWithReading, pressureCounts, verdictPressure } from './verdicts.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const meters = new Map([['ghosts', 'Ghosts'], ['skips', 'Skips'], ['pops', 'Pops'], ['blur', 'Blur']]);
-const meterName = meter => meters.get(meter) || esc(meter);
+const meterName = ({ meter, popRule }) => (meters.get(meter) || esc(meter)) + (popRule ? ', new count' : '');
 const outcomes = [
   ['hits', 'Hits', 'green'], ['misses', 'Misses', 'red'], ['overcounts', 'Overcounts', 'amber'],
   ['falseAlarms', 'False alarms', 'amber'],
@@ -47,7 +47,7 @@ function observation(row, unrecorded) {
   return `<tr>
 <th scope="row">${esc(shortDate(row.date))}<br><code>${esc(row.id)}</code></th>
 <td>${esc(row.device)}<br>${esc(row.view)}<br><span class="meta">${build}${episode}</span></td>
-<td>${meterName(row.meter)}<br>${verdict}</td>
+<td>${meterName(row)}<br>${verdict}</td>
 <td>${reading}<br><span class="meta">${source}${value}${figure}</span></td>
 <td><strong>${results.get(row.outcome) || 'Unknown'}</strong><br><span class="meta">CPU pressure · ${esc(peak)}</span></td>
 </tr>`;
@@ -95,8 +95,8 @@ ${period}
 ${pressureNote}
 <div class="scroll" tabindex="0" role="region" aria-label="By meter and print"><table class="grid" aria-label="Agreement by meter and print">
 <thead><tr><th scope="col">Meter and print</th>${columns.map(([, label]) => `<th scope="col">${label}</th>`).join('')}</tr></thead>
-<tbody>${groups.map(g => `<tr><th scope="row">${meterName(g.meter)}<br><span class="meta" style="overflow-wrap:anywhere">${esc(g.print)}</span></th>${counts(g)}</tr>`).join('\n')}</tbody>
+<tbody>${groups.map(g => `<tr><th scope="row">${meterName(g)}<br><span class="meta" style="overflow-wrap:anywhere">${esc(g.print)}</span></th>${counts(g)}</tr>`).join('\n')}</tbody>
 <tfoot><tr><th scope="row">Total</th>${counts(totals)}</tr></tfoot></table></div>
-<p class="note-why">These comparisons use an automatic reading of your notes. Your description of the meter takes priority, including undercounts. Otherwise the table uses the matched episode. A count there may come from a different moment in the gesture.${overcountNote} False alarms require a report of a clean picture. Unknown readings stay out of the agreement count. These notes mostly describe faults, so the counts cannot estimate overall accuracy. The report leaves ghost and pop thresholds unchanged.</p>
+<p class="note-why">These comparisons use an automatic reading of your notes. Your description of the meter takes priority, including undercounts. Otherwise the table uses the matched episode. A count there may come from a different moment in the gesture.${overcountNote} False alarms require a report of a clean picture. Unknown readings stay out of the agreement count. These notes mostly describe faults, so the counts cannot estimate overall accuracy. The report leaves ghost and pop thresholds unchanged.${groups.some(g => g.popRule) ? ' ' + POPS_CHANGED : ''}</p>
 ${details}`;
 }

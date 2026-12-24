@@ -186,6 +186,11 @@ annotated.
   with runs, frames, rate per 1000 and omitted frames. The run series excludes a picture-counted episode
   with a known hiding tail because the events cannot identify its hidden runs. Trends and regression
   flags compare like units only. An unstamped historical rate has no assumed conversion.
+- `popRule` is what `pops` and `popKinds` count: 2, the pictures that step out of their own motion (since Thu 24 Dec 2026).
+  An episode without it is of rule 1: whatever was another than it had been some pictures before, many times as many. The sum of
+  a device or of a view has it too, `mixed` where it holds both. No baseline, alert, trend or tally holds pops of one rule against
+  the other: `visualBaselines` keeps a family of pops apart for each rule, `compareVisual` takes that of the note's own episode,
+  and the meter table has a row for the new count. History keeps no pops.
 - `url` is the page's state hash only, as the telemetry has it.
 - `sess` is a hash of the session id, never the raw id.
 - Optional `frameClock` summarizes up to 32 stored events. `runs` counts

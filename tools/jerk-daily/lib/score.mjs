@@ -199,6 +199,10 @@ export function noteClock(note, config) {
   return '';
 }
 
+// Pops have been counted by a new rule since (popRule, CONTRACT.md). His page says so once, and an old count says that it is one.
+export const POPS_CHANGED = 'Since 24 December 2026 the meter leaves out most false pops, so the new count is far lower and is never compared with the old one.';
+export const popWords = (c) => `${fmtInt(c.pops)} ${c.pops === 1 ? 'pop' : 'pops'}${c.pops && !(c.popRule > 1) ? (c.popRule ? ', old and new count' : ', old count') : ''}`;
+
 export function popSourceText(e, config) {
   return [noteClock(e, config), e.detail, e.loadContext && episodeLoad(e.loadContext)].filter(Boolean).join(' · ');
 }
@@ -1305,7 +1309,7 @@ function viewLine(summary, devKey, view, label, fallback = null) {
   if (!c || !Number.isFinite(c.per1k)) return null;
   const t = summary.devices?.[devKey]?.target ?? {};
   const skips = Number.isFinite(c.skips) ? c.skips : Math.round((c.per1k * (c.frames ?? 0)) / 1000);
-  const pops = Number.isFinite(c.pops) ? `, ${fmtInt(c.pops)} pops` : '';
+  const pops = Number.isFinite(c.pops) ? `, ${popWords(c)}` : '';
   return `In this view on the ${label} today: ${fmtRate(c.per1k)} skips per 1000 frames (${fmtInt(skips)} skips in ${fmtInt(c.frames)} frames${pops}; target ${t.greenPer1k}, red line ${t.redPer1k}).`;
 }
 export const targetWords = (t) => (t?.greenPer1k === 0 ? 'no skips at all' : `at most ${t?.greenPer1k} ${t?.greenPer1k === 1 ? 'skip' : 'skips'} per 1000 frames`);
@@ -1892,7 +1896,7 @@ function promptFor(it, rank, summary, config) {
     return ids.length ? ids.map(replayFor).join('. ') : 'Find a matching episode first. No episode was selected for this symptom';
   };
   const gate = `Run focused unit checks. For src/ changes, check affected sections before pushing with node ${toolPath(dir, 'ratchet.mjs')} --filter '<section name>' on the mini. Reuse matching results. Coordinate one shared npm run gate across several changes at the integration checkpoint in Hub Discussion. Commit with a Checks: line listing counts, devices and gaps and an Answers: line naming his note or its REQUESTS.md entry.`;
-  const telemetryEnds = `Performance work begins and ends in the telemetry (AGENTS.md): once your build is live and he has used it, set its skips and pops per 1000 frames beside those of the build he spoke on, on the same device and view, and write both numbers in the REQUESTS.md entry.`;
+  const telemetryEnds = `Performance work begins and ends in the telemetry (AGENTS.md): once your build is live and he has used it, set its skips and pops per 1000 frames beside those of the build he spoke on, on the same device and view, and write both numbers in the REQUESTS.md entry. Pops with popRule 2 and pops without it are two different counts: never set them side by side.`;
   if (it.kind === 'load-check') {
     steps.push('Check the same device, browser, build, view and action with nominal or fair CPU pressure observed. A missing pressure reading is unknown. ' + replay + ' for diagnosis only.');
     steps.push('Compare the counted skips per 1000 frames and the sample sizes. System CPU pressure may include this page. Timer lag and long tasks alone cannot identify the cause. Keep any visual fault or user complaint open independently.');

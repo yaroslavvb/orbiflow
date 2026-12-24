@@ -1883,6 +1883,11 @@ function peakRim(eps) {
 // A window holds too few others to say what is usual below this many.
 const MIN_WINDOWS = 20;
 
+// Pops are counted by a new rule since Thu 24 Dec 2026 (popRule 2, CONTRACT.md), many times fewer for the same picture. A family of
+// pops has a usual rate for each rule, and a window is held against that of its own.
+const popRuleOf = (e) => e?.popRule ?? 1;
+const usualKey = (key, rule) => (rule > 1 && FAMILIES_WITH_GRADE[key].pops?.length ? `${key} by rule ${rule}` : key);
+
 // How often each family fires in an ordinary window on each of his devices (visual-quality.md §4, baseline.py): one
 // window of the notes' shape, [end - beforeMin, end + afterMin], per episode he was there for; in it, the family's
 // firings over that device's attended episodes. {<devKey>: {windows, windowMin, families: {<family>: {n, p50, p75,
@@ -1928,7 +1933,8 @@ export function visualBaselines(slimEpisodes = [], config) {
           (figureReading(e) && figureCompared(e)))) continue;
         const eligible = k === 'clip' || geometry[k] ? drawing.filter(e => settledAlert(e, k)) : drawing;
         const extra = still.filter(e => settledAlert(e, k));
-        counts[k].push(round1(sumOf(eligible, e => firings(e, fam)) + sumOf(extra, e => firings(e, fam))));
+        const rule = popRuleOf(r), like = [...eligible, ...extra].filter(e => !fam.pops?.length || popRuleOf(e) === rule);
+        (counts[usualKey(k, rule)] ??= []).push(round1(sumOf(like, e => firings(e, fam))));
       }
     }
     const families = {};
@@ -2083,11 +2089,13 @@ function compareVisual(key, pool, ctx) {
     return visibleReading(e) && (legacy || group === 'cut') &&
       (!handle || e.cutBands?.jaggedEnds > 0) && matchesCutSelection(e, cut, param(e.url, 's'));
   });
+  const rule = popRuleOf(ctx.best ?? pool[0]);
+  if (fam.pops?.length) matching = matching.filter((e) => popRuleOf(e) === rule);
   const n = round1(sumOf(matching, (e) => firings(e, fam)));
   const sharpness = key === 'blur' || key === 'grade';
   if (sharpness && !pool.length) return { caught: 'no', text: 'No visible, attended frame for this sharpness reading' };
   const where = sharpness && ctx.qualityComparison ? `episode ${ctx.best.id}` : `the ${W} minutes around the note`;
-  const base = vis?.[dev]?.families?.[key];
+  const base = vis?.[dev]?.families?.[usualKey(key, rule)];
   const known = base && base.n >= MIN_WINDOWS && Number.isFinite(base.p75) && Number.isFinite(base.share);
   const p75 = known ? round1(base.p75) : null;
   const anyway = known ? `; a ${fam.noun} fires in ${pct(base.share)} of ${W}-minute windows on ${name} anyway` : '';
