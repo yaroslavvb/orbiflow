@@ -57,8 +57,9 @@ export function createSkinBake(gl, { aniso = null, gone = () => {}, back = () =>
   let made = null, flat = null, program = null;
   const begin = () => { program = createPassPrograms(gl, [[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true), { label: 'skin-bake' }]]); };
   begin();
-  gl.canvas.addEventListener?.('webglcontextlost', () => { made = null; gone(); });
-  gl.canvas.addEventListener?.('webglcontextrestored', () => { begin(); back(); });
+  // (a print that comes while the context is gone is refused, by programs that are begun again and fail: laid by the old ones it left the maker with dead textures, which it went on using)
+  gl.canvas.addEventListener?.('webglcontextlost', () => { made = null; begin(); gone(); });
+  gl.canvas.addEventListener?.('webglcontextrestored', () => { made = null; begin(); back(); });
 
   function make(size, sides) {
     if (made && made.size === size && made.sides === sides) return made;

@@ -121,6 +121,36 @@ test('the program that lays the figure\'s print on the sheet is begun with its m
   assert.equal(bake.ready(), true);
 });
 
+/** A card whose context goes and comes back: what it makes knows the context it was made in, and what is used of an earlier one is refused. nulls: what it makes while it is gone is nothing (else a dead object). */
+function cardThatGoes(nulls) {
+  const { gl } = cardOf(), heard = {}, card = { lost: false, of: 0, refused: new Set(), drawn: 0, uses: null };
+  const make = (k) => (...a) => (card.lost && nulls ? null : Object.assign(gl[k](...a) ?? {}, { of: card.lost ? -1 : card.of }));
+  const use = (k) => (...a) => { const x = a.at(-1); if (x && typeof x === 'object' && !card.lost && x.of !== card.of) card.refused.add(k); if (k === 'useProgram') card.uses = x; };
+  const own = { isContextLost: () => card.lost, getExtension: () => null, getShaderParameter: () => (card.lost ? null : true), getProgramParameter: (p, what) => (card.lost ? null : gl.getProgramParameter(p, what)) };
+  for (const k of ['createProgram', 'createShader', 'createTexture', 'createFramebuffer', 'createBuffer', 'createVertexArray']) own[k] = make(k);
+  for (const k of ['useProgram', 'bindTexture', 'bindFramebuffer']) own[k] = use(k);
+  own.drawElements = () => { if (!card.lost && card.uses?.of === card.of) card.drawn++; };
+  const canvas = { width: 400, height: 300, addEventListener: (type, f) => (heard[type] ||= []).push(f) };
+  card.gl = new Proxy(gl, { get: (t, k) => (k === 'canvas' ? canvas : own[k] ?? t[k]) });
+  card.goes = () => { card.lost = true; for (const f of heard.webglcontextlost) f({}); };
+  card.comes = () => { card.lost = false; card.of++; for (const f of heard.webglcontextrestored) f({}); };
+  return card;
+}
+const SQUARE = { uv: Float32Array.of(-.3, -.3, .3, -.3, .3, .3, -.3, .3), tile: Float32Array.of(-1, -1, 1, -1, 1, 1, -1, 1), tri: Uint16Array.of(0, 1, 2, 0, 2, 3) }, STRAIGHT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const WORN = { shape: { id: 'painted', view: STRAIGHT, front: 'up', turn: 0, camera: () => STRAIGHT, mesh: { at: () => SQUARE } }, picture: { width: 64, height: 64 }, front: [1, 1, 1], back: [0, 0, 0] };
+
+test('a print that comes while the context is gone leaves nothing of it with the maker: the print is laid again by what the new one made', () => {
+  for (const nulls of [true, false]) {
+    const card = cardThatGoes(nulls), bake = createSkinBake(card.gl), lay = () => { try { return bake.lay(WORN, 256).tex; } catch { return null; } };
+    assert.ok(lay() && card.drawn > 0, 'it is laid');
+    card.goes();
+    lay();                                                                      // (the Jets' next picture, or a play's next step)
+    card.comes(); card.drawn = 0;
+    const tex = lay();
+    assert.deepEqual([[...card.refused], card.drawn > 0, tex?.of], [[], true, 1], nulls ? 'nothing made meanwhile' : 'dead objects made meanwhile');
+  }
+});
+
 test('what a guest takes to make goes a piece a frame, or all at once for a hand that will not wait', (t) => {
   const frame = frames(t), did = [];
   setFramesAhead(false); t.after(() => setFramesAhead(true));
@@ -218,4 +248,37 @@ test('nothing is painted for it under an Unfold that plays, nor in a frame that 
   assert.equal(w.painted.length, 5);
   w.busy = false; w.go(3000);
   assert.equal(w.painted.length, 6);
+});
+
+test('programs that the warming began, and that come when it is over, have a picture painted with them at the next rest', (t) => {
+  // (page-disc.js: the painter says that they are there, and a frame is asked for, which the loop leaves out where the print is a rule)
+  const come = (w) => { w.print.painterCame(); w.asked = true; };
+  for (const after of [20, 160, 400]) {
+    const w = pageOf(t, 'k=2222');
+    while (!w.painted.length) w.go(20);
+    w.go(after);
+    const { length } = w.painted;
+    come(w); w.go(4000);
+    assert.equal(w.painted.length, length + 1, `${after} ms after they were begun`);
+    // (the globe's come after the painter's own)
+    w.busy = true; come(w); w.go(4000);
+    assert.equal(w.painted.length, length + 1, 'none under a play or a hand');
+    w.busy = false; w.go(4000);
+    assert.equal(w.painted.length, length + 2);
+    t.mock.reset(); t.mock.timers.reset();
+  }
+  // (before the warming they add nothing to it, and a print that is painted all the time needs none)
+  const early = pageOf(t, 'k=2222'); early.go(100); come(early); early.go(4000);
+  assert.equal(early.painted.length, 2);
+  t.mock.reset(); t.mock.timers.reset();
+  const weave = pageOf(t, 'k=2222', 'weave'); weave.go(100); come(weave); weave.go(4000);
+  assert.equal(weave.print.ruled, false);
+});
+
+test('the other theme has the painter warmed again, though one frame shows it and no more is asked for', (t) => {
+  const w = pageOf(t, 'k=*642');
+  w.go(4000);
+  assert.equal(w.painted.length, 2);
+  w.dark = false; w.asked = true; w.go(4000);
+  assert.equal(w.painted.length, 4);
 });

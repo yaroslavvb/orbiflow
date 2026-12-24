@@ -46,3 +46,21 @@ test('a film where time turns round gets its solve, and then a step to a picture
   for (let i = 0; i < 720; i++) draw({ delta: 1 / 120 });
   assert.equal(steps, 720);
 });
+
+test('on a screen of 60 Hz the same page keeps the time from its first pictures on', () => {
+  for (const first of [0, 116]) {
+    const pacer = pacing();
+    const at = [
+      5000,
+      5000 + first,
+      ...Array.from({ length: 60 }, (_, k) => 5000 + first + ((k + 1) * 1000) / 60),
+    ];
+    const beats = at.slice(first ? 0 : 1).map((now) => pacer.step(Math.floor(now)));
+    const time = beats.reduce((sum, { dt }) => sum + dt, 0);
+    assert.ok(
+      Math.abs(time - 1) < 0.1 + first / 1000,
+      `${time} s of one, behind a first picture of ${first} ms`,
+    );
+    assert.equal(beats.at(-1).hz, 60);
+  }
+});

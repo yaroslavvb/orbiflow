@@ -6,7 +6,7 @@
 //   grid        texels across the flow, from { scene, side }
 //   sheet       texels across the ink, from { scene, side, pixels, present }
 //   force, stir, pressure, advect, ink    a step of the fluid, see step() in fluid.js
-//   shutter     the instants of an exposure, from { pixels, suggested }
+//   shutter     how many instants of an exposure to draw, from { pixels, suggested }
 //   display     device pixels to a CSS pixel, from { size, ratio }
 export function compute({ available = () => Infinity, alternatives = {} } = {}) {
   return (stage, input, standard) => {

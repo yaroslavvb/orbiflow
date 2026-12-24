@@ -3,9 +3,9 @@
 // stays, so what can change in it is a function. Each row remembers what it needs.
 import './cards.css';
 import { exactRate, roundRate } from '../clock.js';
-import { bearingOf } from '../math.js';
+import { bearingOf, degrees } from '../math.js';
 import { motionName, namesOf, placeName } from '../names.js';
-import { compass, degrees, dial, slider, wheel } from './controls.js';
+import { compass, dial, slider, wheel } from './controls.js';
 import { each, el, lit, refresh } from './elements.js';
 import { icon, nameTag } from './icons.js';
 
@@ -112,7 +112,7 @@ function zoomRow({ state, hand }) {
   function read() {
     const { zoom } = hand.goal();
     const value = +Math.log2(zoom).toFixed(6);
-    const min = Math.min(Math.log2(state.chart.least ?? 0.35), Math.floor(value));
+    const min = Math.min(Math.log2(state.chart.zoom?.[0] ?? 0.35), Math.floor(value));
     const max = Math.max(3, Math.ceil(value));
     return { name: 'Zoom', min, max, step: 0.01, value, text: zoomText(zoom), near: 0.072 };
   }

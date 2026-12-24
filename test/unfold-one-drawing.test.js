@@ -43,9 +43,10 @@ function element(own = {}) {
   };
 }
 /** A canvas whose WebGL counts: arrays sent (geometry, and the latest of them), pictures taken, mipmaps, and which picture the last drawing onto the canvas was made with. */
-function countingCanvas() {
+function countingCanvas(refuses = false) {
   const gl = createProxyMockGl(), n = { geometry: 0, sent: null, taken: 0, mipmaps: 0, last: null, shown: null };
   let target = null;
+  if (refuses) { const { getProgramParameter } = gl; gl.getProgramParameter = (p, what) => what !== gl.LINK_STATUS && getProgramParameter(p, what); }
   gl.bindFramebuffer = (_, f) => { target = f; };
   gl.bufferData = (to, data, usage, from = 0, length) => { n.geometry++; n.sent = data?.slice?.(from, from + (length ?? data.length)); };
   gl.generateMipmap = () => { n.mipmaps++; };
@@ -69,14 +70,14 @@ const documentWith = (bars) => ({
 const figureOf = (m) => { const v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }; return pose(build(v), v); };
 
 /** Unfold open on a surface, with the page's loop beside it: beat() is one beat of the page. bars: with the page's card beside the picture, its marks over it, and the page's own stage under it. */
-function openSheet(sig, { at = 1, bars = null } = {}) {
+function openSheet(sig, { at = 1, bars = null, refuses = false } = {}) {
   const { clock, restore } = pageClock(bars && documentWith(bars));
   const m = makeModel(parseSignature(sig)), shape = wornShape(m), fig = { pose: shape?.sheet.pose ?? figureOf(m), feats: featuresOf(m) };
-  const { canvas, n } = countingCanvas(), range = element({ min: 0, max: 1, value: 0 }), picture = { picture: 0, width: 64, height: 64 }, told = [];
+  const { canvas, n } = countingCanvas(refuses), figure = element(), range = element({ min: 0, max: 1, value: 0 }), picture = { picture: 0, width: 64, height: 64 }, told = [];
   let angle = 0, jumps = 0, want = {}, turnOf = 0, inLoop = 0, looks = 0, framed = null, stage = null;
   const marks = [];
   const meter = createUnfoldSeamMeter({ inspect: () => ({ expected: 1, missing: 0, faint: 0, sites: [{}] }), probe: (gl, w, h, sites, done) => { looks++; done({ sampled: 1, weak: 0 }); } });
-  const view = createUnfoldView({ root: element(), canvas, labels: bars && element({ appendChild: (el) => marks.push(el) }), nav: element(), next: element(), scrub: element(), range, under: [element()] }, {
+  const view = createUnfoldView({ root: element(), canvas, labels: bars && element({ appendChild: (el) => marks.push(el) }), nav: element(), next: element(), scrub: element(), range, under: [figure] }, {
     onFrame: (t) => told.push(t),
     host: {
       figure: () => fig, frame: (f) => { framed = f; if (f) stage?.frame(f.c, f.r, true, { defer: true, cut: true }); }, inspectSeams: meter.frame, moving: () => !!want.coast,
@@ -99,14 +100,17 @@ function openSheet(sig, { at = 1, bars = null } = {}) {
     const loop = () => { if (mine !== turnOf) return; requestFrame(loop); const was = told.length; view.once(paint); inLoop = told.length - was; };
     requestFrame(loop);
   }
-  /** One beat: what the hand does (asked.strip: the thumb to that place; asked.coast: the turn goes on by itself; asked.jump: the view is set, by a key or an address; asked.away: the page's bars, away or back), then both loops in one task, in the order in which they asked. -> what it cost, and what the shutter said */
-  async function beat(asked = {}) {
+  async function step(asked = {}) {
     want = asked;
-    const before = { ...n, frames: view.state().stats.frames, told: told.length, looks };
     if (asked.strip !== undefined) { range.value = String(asked.strip); range.fire('input'); }
     if (asked.away !== undefined) { bars.away = asked.away; stage.invalidateRect(); }
     clock.frame();
     while (isFrameHandoverPending()) await new Promise((r) => setImmediate(r));
+  }
+  /** One beat: what the hand does (asked.strip: the thumb to that place; asked.coast: the turn goes on by itself; asked.jump: the view is set, by a key or an address; asked.away: the page's bars, away or back), then both loops in one task, in the order in which they asked. -> what it cost, and what the shutter said */
+  async function beat(asked = {}) {
+    const before = { ...n, frames: view.state().stats.frames, told: told.length, looks };
+    await step(asked);
     const { stats, blur } = view.state();
     return { drawings: stats.frames - before.frames, geometry: n.geometry - before.geometry, taken: n.taken - before.taken, mipmaps: n.mipmaps - before.mipmaps,
       why: blur.why, moments: stats.moments, told: told.length - before.told, inLoop, looks: looks - before.looks, newest: !shape || n.shown === picture.picture };
@@ -115,7 +119,7 @@ function openSheet(sig, { at = 1, bars = null } = {}) {
   assert.equal(view.open(unfoldKeyOf(m), { at }), true, sig);
   /** Where the sheet and its marks stand. */
   const stands = () => { const { view: eye, room } = view.state(); return { eye, room, marks: marks.filter((el) => el.style.visibility !== 'hidden').map((el) => el.style.transform) }; };
-  return { view, beat, beats, run, wears: !!shape, canvas, stands, sent: () => n.sent, close() { turnOf++; view.close({ now: true }); restore(); } };
+  return { view, beat, step, beats, run, wears: !!shape, canvas, figure, stands, sent: () => n.sent, close() { turnOf++; view.close({ now: true }); restore(); } };
 }
 /** test() over surfaces, each with a sheet of its own. */
 const onEach = (sigs, name, opts, run) => test(name, async () => { for (const sig of sigs) { const u = openSheet(sig, opts); try { await run(u, sig); } finally { u.close(); } } });
@@ -357,4 +361,22 @@ onEach(['*642', '22x'], 'a view shut in the middle of a play follows the eye as 
   u.canvas.fire('webglcontextrestored');
   const [first, ...rest] = await u.beats(4, both);
   assert.ok(first.newest && rest.every((b) => b.drawings === 1 && b.newest && b.taken === 1), `${sig}: the print and the sheet are there again, drawn once a beat`);
+});
+
+test('on a card that does not make the sheet\'s programs the page\'s own figure stays in sight, wherever the thumb stands', async (t) => {
+  const said = [];
+  t.mock.method(console, 'error', (...a) => said.push(String(a[0])));
+  for (const sig of SURFACES) for (const at of [null, 0, 0.3, 1]) {
+    const u = openSheet(sig, { at, refuses: true });
+    try {
+      u.run();
+      for (let i = 0; i < 8; i++) await u.step();
+      for (const strip of [undefined, 0.2, 0.7, 1, 0]) {
+        await u.step({ strip, print: true, turn: true });
+        const { drawn, playing } = u.view.state();
+        assert.deepEqual([u.canvas.style.opacity, u.figure.style.opacity, drawn, playing], ['0', '', false, false], `${sig}, opened at ${at}, the thumb at ${strip}`);
+      }
+    } finally { u.close(); }
+  }
+  assert.equal(said.length, SURFACES.length * 4, 'and it is said once for each');
 });

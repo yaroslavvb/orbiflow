@@ -40,7 +40,7 @@ test('a camera and an assignment go round through the same link, and a usual val
   const state = load('#k=**&tc=t6.0.0.1&shutter=35&marks=1');
   const { eye } = stand(state);
   eye.turn([0.3, 0.2, 1], 1);
-  eye.expose(500, 1 / 60, () => 1);
+  eye.expose(1 / 60, () => 1);
   const { matrix } = eye.pose();
   const link = encode(state, eye.pose());
   close(decode(link).pose.matrix, matrix, link);
@@ -111,15 +111,23 @@ function open(hash, { configure = () => true } = {}) {
   const complaint = app.open();
   app.show();
   let now = 1000;
-  const step = (ms) => app.step((now += ms), { at: now, dt: 1 / 60 }, () => 1);
+  function step(ms) {
+    const picture = app.step((now += ms), { at: now, dt: 1 / 60 }, () => 1);
+    app.told();
+    return picture;
+  }
   return { app, complaint, told, step };
 }
 
 test('a change moves the link and the address, and one that fails moves nothing', () => {
-  const { app, told } = open('#k=*442&print=pebbles');
+  const { app, told, step } = open('#k=*442&print=pebbles');
   assert.match(location.hash, /k=\*442.*print=pebbles/);
   app.change({ sig: '3333', chart: 'log' });
   const link = app.link();
+  // Once the picture rests, for a slider makes a change for every picture.
+  step(10);
+  assert.notEqual(location.hash, link);
+  step(300);
   assert.equal(location.hash, link);
   assert.match(link, /k=3333.*chart=log/);
   const bad = [{ sig: '23' }, { print: 'none' }, { chart: 'plane' }, { dir: 'orbit.9' }, { tc: 'garbled' }];
@@ -153,6 +161,8 @@ test('an address that cannot be opened stays until something else is chosen', ()
   step(1000);
   assert.equal(location.hash, bad);
   app.change({ marks: true });
+  step(10);
+  step(300);
   assert.equal(location.hash, app.link());
   // A symbol that is none leads to the landing.
   assert.match(open('#k=23').complaint, /constant-curvature.*Showing \*642/);
@@ -185,4 +195,18 @@ test('the address follows a hand once the view is at rest', () => {
   step(300);
   assert.notEqual(location.hash, before);
   assert.equal(location.hash, app.link());
+});
+
+test('the address follows a choice while Play runs, and then rests', () => {
+  const { app, step } = open('#k=*642&play=1&chart=disc');
+  const rest = () => {
+    for (let ms = 0; ms < 500; ms += 10) step(10);
+    return location.hash;
+  };
+  rest();
+  app.change({ sig: '3333', chart: 'log' });
+  const link = rest();
+  assert.match(link, /k=3333.*chart=log/);
+  assert.match(link, /play=1/);
+  assert.equal(rest(), link);
 });

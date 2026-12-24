@@ -3,6 +3,7 @@
 import { camera } from './camera.js';
 import { PERIOD } from './clock.js';
 import { input } from './input.js';
+import { degrees, shortest } from './math.js';
 import { decode, encode, fullLink } from './viewer/link.js';
 import { pictureOf } from './viewer/picture.js';
 import { update } from './viewer/state.js';
@@ -12,7 +13,7 @@ import { update } from './viewer/state.js';
 export function viewer(canvas, display, { rebuilt, changed }) {
   const state = {};
   const eye = camera(canvas, state, happened);
-  const hand = input(canvas, state, eye, reset);
+  const hand = input(canvas, state, eye, { reset, aim });
 
   // The last thing that happened is the action of the next picture.
   let action = '';
@@ -21,14 +22,20 @@ export function viewer(canvas, display, { rebuilt, changed }) {
   }
   const link = () => encode(state, eye.pose());
 
-  // The address follows the view once it comes to rest. The browser redraws its
-  // own bar for each new address, which would show in a moving picture. An
+  // The address follows the view once it comes to rest, here and after a slider. The browser
+  // redraws its own bar for each new address, which would show in a moving picture. An
   // address that could not be opened stays for the user to correct, until they
   // choose something else.
   let moved = 0;
+  let stale; // whether the address is behind
   let complaint = '';
   function save() {
-    if (!complaint && location.hash !== link()) history.replaceState(null, '', link());
+    if (complaint || location.hash === link()) return;
+    try {
+      history.replaceState(null, '', link());
+    } catch {
+      /* Safari takes a hundred of them in ten seconds. The next rest is soon enough. */
+    }
   }
 
   // Replace the view only when its surface, constraints and shader all work.
@@ -39,7 +46,7 @@ export function viewer(canvas, display, { rebuilt, changed }) {
     Object.assign(state, next);
     const assigned = tc?.shifts !== next.tc.shifts;
     const refit = chart?.id !== next.chart.id || 'chartParam' in patch;
-    if (assigned || refit || 'dir' in patch || 'playing' in patch) hand.stop();
+    if (assigned || refit || patch.playing) hand.stop();
     if (scene !== next.scene) eye.reset(patch);
     else if (assigned) {
       // The camera stays where it is, now in the copy that has no shift and no delay.
@@ -67,10 +74,7 @@ export function viewer(canvas, display, { rebuilt, changed }) {
     }
     return complaint;
   }
-  function show() {
-    changed(complaint);
-    save();
-  }
+  const show = () => changed(complaint);
 
   // What the controls can ask for.
   function change(patch) {
@@ -86,6 +90,10 @@ export function viewer(canvas, display, { rebuilt, changed }) {
   function follow(dir) {
     change({ dir, placeId: null });
     if (state.path.bearing == null) reset(dir && eye.pose().zoom);
+  }
+  // A flick aims Play, unless that only turns the picture.
+  function aim(angle) {
+    if (Math.abs(shortest(angle - (eye.bearing() ?? angle))) > 6) follow(String(degrees(angle)));
   }
   function lookAt(placeId) {
     change({ placeId });
@@ -103,11 +111,15 @@ export function viewer(canvas, display, { rebuilt, changed }) {
   function step(now, beat, choose) {
     const delta = state.paused ? 0 : beat.dt;
     time = (time + delta) % PERIOD; // every copy has come round by then
+    const chosen = action; // since the last picture, and not by Play
     const navigating = hand.step(beat.at, beat.dt);
     const instants = delta && state.print.instants;
-    const shot = eye.expose(beat.at, beat.dt, choose, { navigating, instants });
-    if (action) moved = now;
-    else if (now - moved > 220) save();
+    const shot = eye.expose(beat.dt, choose, { navigating, instants });
+    if (chosen || navigating) [moved, stale] = [now, true];
+    else if (stale && now - moved > 220) {
+      save();
+      stale = false;
+    }
     return pictureOf(state, shot, {
       id: ++id,
       now,

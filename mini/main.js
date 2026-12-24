@@ -2,7 +2,7 @@
 import { compute } from './compute.js';
 import { meter } from './meter.js';
 import { renderer } from './render.js';
-import { sampling } from './shutter.js';
+import { counting } from './shutter.js';
 import { handover, pacing } from './timing.js';
 import { ui } from './ui.js';
 import { viewer } from './viewer.js';
@@ -11,18 +11,11 @@ const canvas = document.querySelector('canvas');
 const run = compute();
 const pacer = pacing();
 const display = renderer(canvas, run);
-let sampler;
-const account = meter(__BUILD__, (picture) => {
-  sampler.observe(picture);
-  page.report(picture);
-});
+const choose = counting(run);
+const account = meter(__BUILD__, (picture) => page.report(picture));
 const app = viewer(canvas, display, {
-  // New shaders take a while to build, and that is no skip. They can cost more or
-  // less, so find the number of instants again.
-  rebuilt() {
-    account.rest();
-    sampler = sampling(run);
-  },
+  // New shaders take a while to build, and that is no skip.
+  rebuilt: account.rest,
   changed: (complaint) => page.sync(complaint),
 });
 
@@ -48,12 +41,18 @@ function recount() {
 window.addEventListener('pagehide', () => leave('pagehide'));
 document.addEventListener('visibilitychange', () => {
   pacer.rest();
-  app.hand.stop();
+  app.hand.stop(true);
   app.eye.resize(); // and forget the step before
   account.listen();
   leave('hidden');
 });
 new ResizeObserver(fit).observe(canvas);
+// The system can take the graphics context away with every texture in it, for instance from an
+// app in the background. Open the page again at the same view, but not over and over.
+canvas.addEventListener('webglcontextlost', () => {
+  app.save();
+  if (performance.now() > 5000) location.reload();
+});
 
 const schedule = handover(draw, account.handed);
 let picture;
@@ -66,7 +65,7 @@ function tick(now) {
 function draw(now, beat) {
   if (document.hidden) return;
   const start = performance.now();
-  picture = app.step(now, beat, sampler.choose);
+  picture = app.step(now, beat, choose);
   Object.assign(picture, display.draw(picture));
   picture.cpuMs = performance.now() - start;
   picture.watched = account.watched();

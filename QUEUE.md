@@ -871,6 +871,78 @@ Found on Tue 22 Dec 2026 while the top line was taught to see a late card (`src/
 - The prints that stay a picture in the Surface are still soft at a handle's far end: 6 px to a texel on oo, 11 on ooo. One small picture for each hexagon, drawn about its own middle, would give a unit there 250 px on oo (now 120) and 170 on ooo (now 21); or a print at a time drawn as a rule, as the Quotient is.
 - On a round name outside the catalogue, such as `∗88` or `2.2.10`, two generators stand equally far, and the last digit of a number puts them in order (`standardGens` in `src/tc-group.js`). Orbiflow Mini has the two the other way round on 15 of 368 such names, so a link with Time + Color says something else there. A tolerance in that sort would settle it, and would change what a link with colours means now on such a name.
 
+### 42. The iPad keeps the Jets at a level that its card cannot hold
+
+Found on Wed 23 Dec 2026 in the telemetry (Hub #544). Since 14 Dec his iPads lost 21,630 pictures in 21 hours of the Jets. An iPad has an extreme level, 2, for a card that is late in 18 % of its frames. The governor counts runs of late frames, and that share cannot pass 16 to 20 %, so it hardly ever goes there. Counted in lost pictures, the rule would have come true in eight more views out of 1,120 and sooner in others, and 5,300 more of the lost pictures came after it.
+
+On the band at rest his iPad lost 1,799 of 36,132 pictures at level 1 (4.7 %, in ten and a half minutes) and 2 of 6,857 at level 2.
+
+What level 2 takes off, on the mini's M4 at the iPad's size, by turns:
+
+| | level 1 | level 2 |
+|---|---|---|
+| ∗642 on the band, his flicks | 15.3 ms | 8.9 ms |
+| 3333 on the band, his flicks | 19.5 ms | 14.9 ms |
+| ∗642 on the band, at rest | 9.5 ms | 6.6 ms |
+| 432 on the globe, at rest | 7.3 ms | 5.6 ms |
+| ∗642 and 433 on the disc, under a hand | 7.9 and 10.0 ms | 8.4 and 7.7 ms |
+
+(Means, with other work on the machine.) It helps on the band and hardly on the disc, and it is seen: 1594 by 1035 pixels in place of 2237 by 1453, for as long as the view is up. So it waits on his word (`DESIGN_PRINCIPLES.md`, "His to decide"). If yes: `winLost / (winFrames + winLost)` in `tierCeiling` (`src/plan-governor.js`) in place of the share of runs, on the charts where it helps.
+
+Beside it, no word needed: the iPad's heat mark never goes out in WebKit. `gpuHotNext` (`src/plan-fluid.js`) cools only where the card's time is told, and WebKit tells none. Once the queue has passed 14.5 ms the solver stays at 6 turns until another surface is opened (85 of 174 visits, 14 s in at the median).
+
+### 43. In WebKit a fence waits for the card
+
+`fenceSync` in the Jets' frame takes 2 to 3 ms at the median on the mini's M4, and up to 13 ms in one frame of twenty (3333 on the band). The page asks for one after each picture to know how long the card's queue is, and the meter for two (`src/gpu-monitor.js`): without those two a picture at rest took 3.4 ms of the page's thread where it takes 5. Set at the start of the next picture, after its script, a fence might wait for nothing. To measure in WebKit, by turns, before anything is changed.
+
+### 44. The phone's late pictures that have a cause
+
+From his Pixel 10, 14 to 23 Dec, the Jets on the Pattern (Hub #544):
+
+- When a finger comes down Android turns the screen's clock from 60 to 120 Hz, and a beat goes missing. 285 of 491 drags lost a picture in their first 100 ms: 657 of the 3,601 pictures lost on GitHub Pages. `judge()` in `src/vendor/motion/motion-60hz.js` lets the beat before go by as too early. Taking a beat that comes early when a finger has just come down would save the picture.
+- Inside the Spacesheep frame the browser calls the page late eight times as often as on GitHub Pages. A rule of Chrome fits: it tells Android which threads make the picture for the page in the address bar only, or for the one under a finger. To confirm on the phone, with it on its cable.
+- The Surface's labels (`.fig-label`, `src/gl3-names.js`) get a new transform with every picture, so the page's list of layers is made again each time: 250 times in 251 frames on `∗642` under a finger. The scrubbers of Unfold and Zip have a tile painted for nearly every picture. What it costs on the phone is not known.
+- Two numbers would tell the rest: late pictures counted apart while a finger is on the glass, and the usual and the 95th percentile of the time from the frame's start to the page's script.
+
+### 45. Lost pictures that nobody has explained yet
+
+What the ranking of 23 Dec left (24,756 episodes of a week, 126 devices), the largest first. Each needs its cause before a change.
+
+- **The M5 with small script and no beat**: 95 an hour, and 35 more where the card's queue is over 25 ms. The Quotient loses 6.3 a minute this way, the Jets 1.6. Judge it again on builds from `9205c859` on, for the stall every half second was in it.
+- **The first pictures of a motion**, which no count of skips holds: 123 an hour on the M5, 151 on the iPad, 422 on the phone.
+- **The press of any other key** on the phone: full screen costs five pictures, a card a half to two, with 1 to 2 ms of script.
+- **iPad, the first five seconds after a load**: 160 an hour over all prints.
+- **iPad, the band and the ball at rest**: 142 pictures a minute on `∗642`'s band (4 %, 9 minutes) and 119 a minute on the globes (3 %, 39 minutes), where the discs lose 7. The band's may be item 42's.
+- **Zip it up under a finger on the phone**: `oooo` takes 17 ms of script a picture.
+- **Visitors**: a Samsung tablet (Mali-G615) lost 1,316 pictures in 2.4 minutes, 420 of them on the home view; iPhones at 60 Hz lost 183 a minute.
+- **Steps that are uneven with nothing lost**: 553 reports, 445 of them on the M5, 406 under the wheel.
+- **The time before the first picture**: no count tells of it. The longest single task of a visitor's landing is 87 ms at the median and 2.3 s in one of ten.
+
+### 46. The tiler on the band under a hand
+
+`src/tiler.js` lays the copies anew from the side the view moves to on the disc, and from everywhere on the band. `642` on the band spends 9.6 ms of its 18 on a frame's scene there, 4.9 of them in the tiler's `update`. Seeding from one side would spare most of that, and can leave holes at the band's ends. 46 of the 985 pictures that his devices lost on the evening of 23 Dec were of this kind.
+
+### 47. What the fixes of 23 Dec left beside them
+
+Each was seen while something else was mended (Hub #544), and none is large in the telemetry.
+
+- **A card's name is a guess.** An Intel Arc 140T took 51 to 84 ms for a picture that costs an Arc B390 2, and the page goes by the name until the card has told its time. The Surface, Unfold and Zip have one size at every level, so a small card gets nothing back there.
+- **Waiting reads of the card that are left**, each rare: `src/fidelity-gl.js` (three), `src/chain-gl-probe.js`, `src/canvas-probe.js`, `src/edge-color-band.js`, `src/surface-alias.js` and `src/paint-pick.js` fetch what a fence has let through, and in Chrome 150 to 160 such a fetch still waits.
+- **The first press of Unfold with programs that no cache holds**: one block of 53 to 139 ms stands in half of the loads (`checkFramebufferStatus` in `src/vendor/zipper/render3d-exposure.js`, the Pattern painter's first `getExtension`, the meter's `getError`). And if a piece of the making throws, the wait lasts until the view is shut.
+- **`∗642` with Unfold open halfway and the print paused** draws every frame without end.
+- **`onIdle` in `src/page-stage.js`** ends the Surface's streak in the meter while Unfold plays under a still print.
+- **The way home**: 25 ms a press with the commas chosen; a walk of up to 47,000 tiles on 33∗234567; a search of 4,000 tiles in vain where the middle stands on a border (`tileHere`); Play along the first handle from ten deep in a cusp of o∞ throws.
+- **The first Play in the half-plane** takes 233 ms on 23∗∞ (`widerWeave`), and `findGeodesicPeriod` 0.5 to 1.4 s on the longest cuts of 222∗∞, 33∗∞, o∗∞ and 2222∗∞.
+- **A screen of 85 Hz** gets half the pictures it could show: the pacer counts every beat as one it draws in, and draws in every second.
+
+### 48. A quick drag in the Jets on the iPad: the flow in one picture, its ink in the next
+
+Found on Wed 23 Dec 2026 (Hub #544). Under a quick finger the fluid steps in every second picture, on a phone and on a tablet that has gone down a level. On `∗642` the picture with the step has 39 passes and the one between has 9; on the band the mini's M4 takes about 6.4 and 4.5 ms for them. From 16 to 23 Dec his iPad lost 1,581 pictures in 4.3 minutes of such drags at level 1, and 384 in 13.4 minutes at the full level.
+
+The branch `claude/jets-step-in-two` makes the flow of a step in the one picture and lays and carries its ink in the other: the same passes on the same data, 30 and 18 of them. In software every state that a step leaves was the old page's bit for bit (5,120 of 5,120 on 19 views). The ink stands one picture later in such a drag, never under the pencil.
+
+It is not landed. "Jets print" ran out of its 30 seconds for the next surface after a drag in 3 of 5 runs on a card drawn in software, and in none of 17 without the change; the code shows no cause. And it has no quiet timing. Next: that section three times on a real card, with what the page says of itself when the wait runs out (`moving`, `active`, the frames drawn); then old and new by turns at the iPad's size, a finger's drag at level 1 and a globe turned at level 2.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the

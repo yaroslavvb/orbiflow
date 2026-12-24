@@ -173,7 +173,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   let bake = null, worn = null, papers = 0;
   const baker = () => (bake ??= createSkinBake(R.gl, { aniso: R.aniso, gone: () => { worn = null; paperKey = printKey = ''; R.setStyle({ print: null }); }, back: () => { if (open) draw(); } }));
   function wearNow() {
-    const w = !open ? undefined : scene && !scene.printed && R && R.gl && host.wear ? host.wear(id) : null;
+    const w = !open ? undefined : scene && !scene.printed && R && R.gl && canDraw() && host.wear ? host.wear(id) : null;
     if (w === undefined) return worn;                                         // (shut, or another surface's by now: the sheet goes in the print it has)
     if (!w) { worn = null; return null; }
     if (worn && worn.key === w.key && worn.scene === scene) return worn;
@@ -322,6 +322,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       host.unroll({ t: state.t, tile: state.tile });
       return;
     }
+    // (a card that does not make the sheet's programs, which is known when they are taken up: the page's own figure stays, wherever the thumb stands)
+    if (R.ok === false) { setAlpha(0, 1, 0); return; }
     const { w, h } = boxOf(), k = lineScale(w, h), look = lookNow(), ll = leadLook(place, state.w);
     const zip = place && place.carry ? smooth((state.w - 0.24) / 0.26) : 1;
     try {

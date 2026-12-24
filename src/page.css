@@ -212,7 +212,8 @@ html.no-topline .fps-row { display: none; }
 .print-menu :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* Only the bare o borrows the pattern stage as a texture source.
    It stays outside the viewport, inert, with its own painter visibility. */
-#work[data-torus] #print-pick { display: inline-grid; }
+/* (Zip it up wears no print. Its key goes as the view opens, and not when the patch has come, for which the painted figure stands a moment longer) */
+#work[data-torus] .win-bar:not([data-guest="zip"]) #print-pick { display: inline-grid; }
 .work[data-torus="tiled"] #stage3 > :is(#c3, #labels3) { opacity: 0; }
 .work[data-torus="tiled"] #stage2 { pointer-events: none; }
 .work[data-torus="tiled"] #stage2 > :not(canvas) { display: none; }

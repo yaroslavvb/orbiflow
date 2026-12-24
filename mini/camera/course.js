@@ -1,7 +1,8 @@
 // The way that Play goes: the selected path as the viewer sees it. A path repeats all
 // over the tiling, and Play follows one copy of it. The course of a pose is the view from
-// that copy, the identity for a view that stands on the path and looks along it. Only the
-// hand changes it. A step along the path does not.
+// that copy, the identity for a view that stands on the path and looks along it. The hand
+// changes it, and so does what is left of another way, see pace.js. A step along the path
+// does not.
 import { PERIOD } from '../clock.js';
 import { homeOf } from '../fold.js';
 import { I3, ORIGIN, apply, compose, dot, minus, mul, sum, times, transpose } from '../math.js';
@@ -24,8 +25,10 @@ const limit = 2;
 const strayOf = (state, course) => size(change(state, course)) / size(change(state, I3));
 
 // The motion along the path for some seconds, for a viewer on this course. Slow down
-// where every copy is far, as in a funnel.
-export function headingOf(state, course) {
+// where every copy is far, as in a funnel. A bearing is fixed to the view.
+export function headingOf({ path, scene }, course) {
+  const state = { path, scene }; // as they are now, for the motion is asked for later too
+  if (path.bearing != null) course = I3;
   const slow = Math.max(1, strayOf(state, course) / limit);
   return (seconds) => sum(I3, change(state, course, seconds / slow));
 }
@@ -89,7 +92,6 @@ function strandsOf(state) {
 // way at the usual pace.
 export function courseOf(state, { matrix, course }, most = limit) {
   const { path, scene } = state;
-  // A bearing is fixed to the view.
   if (path.bearing != null) return I3;
   const { G, walls } = scene;
   const tiles = [matrix];

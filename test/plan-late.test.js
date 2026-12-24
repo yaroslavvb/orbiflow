@@ -66,6 +66,8 @@ test('a card is behind while it is the card that is late, sooner the later it is
     ['the same with more lost, by what else goes on in the machine', 'desktop_igpu', 0.5, 8.6, Infinity],
     ['a UHD 620 that waits for the page\'s script', 'desktop_igpu', 0.5, 5, Infinity],
     ['a UHD 620 while a battery saver holds the clock at 30 Hz', 'desktop_igpu', 0.5, 12, Infinity],
+    ['a UHD 620 while something else in the machine takes a third of its pictures', 'desktop_igpu', 1 / 3, 12, Infinity],
+    ['one that needs a quarter of a second for a picture, and draws two in a look', 'desktop_igpu', 0.9, 260, 3],
     ['an HD Graphics in Firefox', 'desktop_igpu', 0.4, 0, 4],
     ['an HD Graphics in Firefox, a quarter lost', 'desktop_igpu', 0.25, 0, 10],
     ['an HD Graphics in Firefox, one picture in eight lost', 'desktop_igpu', 1 / 8, 0, Infinity],

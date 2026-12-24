@@ -25235,6 +25235,7 @@ Typed in session `745a4b97` at 18:41 PT, 25 minutes after build `c64a8c0` (the f
 - **Built (`b3b40c4f`, check updated in `40e51889`)**: `H_unf` now offers `chartsListed(now)` (`disc`, `log`, `band`, plus active View Card chart: `klein`, `equi`, `area`, `soft`, `uhp`); Unfold projects flat sheets/tilings smoothly (`1 - t`) into conformal band, UHP, and radial discs with horizontal strip rims for `band`. Bolza (`oo`) and Klein (`ooo`) Quotient hexagon seams also inked (`src/famous-shapes.js:239`). Follow-up outside this slice: `src/page.js:951` `stepView` toolbar cycling.
 - **Not tried**: physical iPad/Safari hardware.
 - **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=237&tab=surface&unf=1&chart=band and https://yaroslavvb.github.io/orbiflow/#k=237&tab=surface&unf=1&chart=log (M5/desktop).
+- **Mended Wed 23 Dec 2026 (`903ceadf`)**: since `b3b40c4f` a play that went all the way ended on an empty or torn picture in the band, the half-plane and the logarithmic, equidistant, equal-area and soft discs, because the copies at rest were put into the chart again at every drawing. A pattern opened by its address was whole, so no check saw it. **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&chart=band&print=quotient&tab=surface (press Unfold, on his laptop).
 
 ### Sat 19 Dec 2026, 16:27 (`n-1219-162710`) — Rotational ghosting eye model (`ghost-model.js`)
 - **His words**: *"I want to catch, things like ghosting; it's to catch it when it appears during rotational things, for instance."*
@@ -26527,6 +26528,237 @@ By principle:
 
 **His verdict**, Wed 23 Dec 2026, about 18:00, typed after a summary that asked for this look: *"The surface looks good"*.
 
+**In use.** Until 21:19 that day his laptop's Chrome showed 14,877 pictures on this build and lost 104. None of them is on the beat of half a second, where 48 of the 88 stood that the build before had lost. 91 of the 104 went in one visit to ooo in the Quotient, most of them under a cut's slider, which is another cause and is being mended.
+
+**Since then** (`8f2de31b`). While an address waited to be written, the meters had it put together at every question, 3.0 ms of a slider's step on 77777777 in the Clocks. Now its words stand for a quarter of a second.
+
+### 2. On the iPad a figure waited for the card to draw the Jets it wears
+
+**Telemetry.** On the iPads, 12 to 23 Dec, the Jets on the Surface lost some 2,900 pictures in 62 minutes, nearly all of them on o. The page's own work was 13 to 25 ms for each.
+
+**Cause.** The figure takes the Jets from the canvas they are drawn on. In Safari's engine, which every browser on an iPad has, that one call does not return until the card has drawn that canvas and its pixels have come over: 12 to 20 ms of a picture's 16.7. In Chrome the card makes the copy and nothing waits.
+
+**Built.**
+
+- In Safari's engine alone the card copies a running picture into a buffer, and the page fetches it with the next one ([`src/canvas-bytes.js`](src/canvas-bytes.js)). The print is then a sixtieth of a second behind its figure.
+- A still, a first picture, and one after a change of theme, view, size or print are put on at once, as before. So is the last picture of a run.
+- A card that will not do it has the old way.
+
+**How it was checked.** WebKit on the mini's M4, off the screen, at the iPad's size, old and new by turns, two runs of 3 s for each view:
+
+| Jets on the Surface | pictures a second, before | now | took longer than a frame, before | now |
+|---|---|---|---|---|
+| o, at rest | 51 | 60 | 71 of 303 | 2 of 355 |
+| o, turned | 43 | 56 | 79 of 255 | 7 of 336 |
+| 2222, at rest | 46 | 56 | 146 of 273 | 37 of 334 |
+| 2222, turned | 43 | 54 | 146 of 256 | 20 of 325 |
+
+- Fifteen more views (o, 2222, 3333, 246 and ∗642, at rest, turned and unfolded) take a third to a half of the page's thread that they took.
+- Each picture on the figure is the old page's, or the old page's of the frame before. The end of every run is the same to the pixel, and so is Chrome.
+- A second reader found five faults in the first version and mended them: two pictures that came late or wrong, a print that lagged behind the hand, a slider that made its textures anew at each step, and a rule that took the card for hot and kept the Jets softer for the rest of a visit.
+
+**Left.** In Safari's engine the Clocks, Draw, a hand that slides the pattern under a figure, and a figure with marks or cut lines over the Jets still go the old way.
+
+**Not tried.** The iPads, Safari itself, and 120 Hz.
+
+**Waiting for his look** · on the iPad, at rest, turned and unfolded: [o in the Jets on the Surface](https://yaroslavvb.github.io/orbiflow/#k=o&print=jets&tab=surface).
+
+### 3. The first press of Unfold or Zip made everything at once
+
+**Telemetry.** The first Unfold of a visit held the page still for 83 to 150 ms on the M5, and on the Pixel 10 for 236 ms at the 75th percentile and 422 ms at the worst. On the Pixel 10 one Unfold pressed just after the Quotient was chosen lost 60 pictures in two seconds.
+
+**Cause.** The press made a drawing context, eight programs one after another, the sheet's place on the figure and every copy of the tile, before it returned. Each program ended in a question to the card, and an answer waits for all that was begun before it. With warm caches half of the press was the page's own script, a third of that for a paper's print that nobody sees. The 60 pictures went to the Pattern's painter, which was warmed for 0.7 s under the playing Unfold.
+
+**Built.**
+
+- The programs are begun together and the card is asked nothing while it makes them ([`src/vendor/zipper/render3d-passes.js`](src/vendor/zipper/render3d-passes.js)).
+- The press brings up the strip. The rest is made a piece a frame under the page's own figure, within the 450 ms for which the figure stood there anyway ([`src/guesthelp.js`](src/guesthelp.js), [`src/unfoldview.js`](src/unfoldview.js), [`src/zipview.js`](src/zipview.js)). A key, a hand or an address on the way has it made at once.
+- The paper's print is worked out only where it is read.
+- The Pattern's painter draws two pictures to be warm, and one more when its programs have come, and only while the whole page rests.
+- On a card that will not make the sheet's programs the page's own figure stays, under Unfold and under Zip. The sheet would have been empty there.
+
+**How it was checked.** The mini's M4, a new browser for each load, ten loads of each by turns, by a second reader on the finished change:
+
+| first press after a load | the press, before | now | pictures lost, before | now |
+|---|---|---|---|---|
+| Unfold on ∗642 | 135 ms | 16 ms | 7.7 | 0.4 |
+| Unfold on 532 | 67 ms | 15 ms | 3.7 | 0.2 |
+| Zip on × | 32 ms | 7 ms | 0.7 | 0.7 |
+| Zip on ○○ | 38 ms | 6 ms | 1.5 | 0.4 |
+| Unfold on ∗642, processor slowed four times | 462 ms | 44 ms | 32.5 | 15.4 |
+| Unfold on ∗642, programs that no cache holds | 491 ms | 13 ms | 30 | 13.5 |
+
+- WebKit on the mini at the iPad's size: 143 to 197 ms on ∗642 before, 13 and 14 ms now. The 16 stills are the same.
+- Surfaces that the page's own stage unrolls (○, 632, 246) make no programs, and nothing changed for them.
+- 432 stills of 144 surfaces under Unfold and 441 of 148 under Zip are the same picture as before, but for one or two pixels in four of them. Some 120 journeys beside the old page (three sizes of screen, a hidden tab, a lost context, a refused program, reduced motion) differ only in what stands during the wait.
+
+**Found on the way.** Since `b3b40c4f` (Sun 20 Dec) a play of Unfold in the band, the half-plane and the logarithmic, equidistant, equal-area and soft discs ended on an empty or torn picture: the copies at rest were put into the chart again at every drawing. Mended in `903ceadf` (327,000 to 977,000 pixels apart before, none now), and laying the copies costs a tenth there.
+
+**What it costs.** On the 25 kaleidoscopes the page's own figure stands until the programs are made, where the sheet took its place at once. Zip's patch comes sooner than before.
+
+**Left.** With programs that no cache holds one block of 53 to 139 ms stands after the press in half of the loads. Nothing moves then.
+
+**Not tried.** The phones, the M5's own screens, the iPads, Safari and Firefox.
+
+**Waiting for his look** · on the Pixel 10, the first press of Unfold after a load: [∗642 on the Surface](https://yaroslavvb.github.io/orbiflow/#k=*642&print=quotient&tab=surface). And on his laptop, a whole play of Unfold in the band: [∗642](https://yaroslavvb.github.io/orbiflow/#k=*642&chart=band&print=quotient&tab=surface).
+
+### 4. One picture of Unfold was up to three drawings of the sheet
+
+**Telemetry.** On the M5, on the day of this ask, one play of Unfold over the Jets, 11 s long, lost pictures at a rate of 890 a minute (episodes 39466 to 39472). One drawing of the sheet took 10 ms there, so one a picture holds 60 a second and two do not.
+
+**Cause.** The print brought a new picture, the hand a new view, and the play the next step of the sheet, and each had it drawn at once: two or three drawings for one picture on the screen. Each sent the sheet's unchanged shape to the card again, and the print was taken twice, the second time for the figure that was hidden. A new print also counted as a jump, so a turn under the Jets was a row of sharp copies.
+
+**Built.**
+
+- What is new is marked, and one drawing settles it at the end of the frame ([`src/unfoldview.js`](src/unfoldview.js)). A new print alone sends no shape and no lines.
+- The hidden figure takes the print when it comes back ([`src/gl3.js`](src/gl3.js)).
+- The page looks at Unfold's lines once in a rest ([`src/unfold-seam-meter.js`](src/unfold-seam-meter.js)). Under the Jets every picture had passed for a rest, and a look waited for the card, 176 ms at the worst.
+- A turn by the hand is exposed under the Jets as it is under a still print. A view that a key or an address sets is drawn sharp, in a play and in a coast too.
+
+**How it was checked.** ∗642 in the Jets at the laptop's size, on the mini's M4, alone, old and new by turns, two runs of each:
+
+| | pictures drawn, before | now | pictures lost, before | now | the page's calls to the card in a picture, before | now |
+|---|---|---|---|---|---|---|
+| at rest, 3 s | 123, 125 | 157, 156 | 84, 84 | 31, 28 | 6.2 ms | 1.1 ms |
+| two fingers over the pattern, 3 s | 141, 153 | 162, 166 | 53, 43 | 19, 18 | 1.2 ms | 0.6 ms |
+| a play under two fingers, 5 s | 265, 266 | 285, 282 | 49, 49 | 34, 32 | 0.9 ms | 0.9 ms |
+| a plain play, 8 s | 364, 369 | 355, 345 | 134, 122 | 139, 139 | 4.1 ms | 1.1 ms |
+
+- **The plain play, the scene of the telemetry above, shows no gain there.** The M4's card is the limit, and the page spends what it saves on a higher level of the Jets. On the M5 the wait was the page's own, 10 ms a drawing, and only the M5 can show whether that is gone.
+- At rest and at the steps of the journey the pictures are the same to the last pixel, on ten surfaces in the Jets and on four in the Weave and the Quotient. Dashed lines now have the dashes of the picture they are in, not of the one before.
+- A second reader found three jumps that were drawn as motions (the page's bars put away, a key that sets the view in a play, and the same in a coast) and mended them.
+
+**Not tried.** The M5, the iPads, the phones and Safari.
+
+**Waiting for his look** · on the M5, Unfold pressed and the sheet turned while it plays: [∗642 in the Jets on the Surface](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tab=surface&unf=1).
+
+### 5. The way home walked 52,000 tiles
+
+**Telemetry.** On the Pixel 10 since 16 Dec, 12 of 21 presses on a way home came late, by 75 ms at the median, all of them with a generator or a place chosen. On the iPad it was 7 of 23 and on the M5 11 of 112.
+
+**Cause.** To find the copy of that place nearest the middle, Reload, the keys 0 and Home and a way of Play's list walked every tile within 8 of the middle, inside the press: 52,548 on ∗642. The press also drew its picture twice, and made the whole list of the surface's ways to learn the name of one. While Play went along a way under a slider, that list was made again for every picture.
+
+**Built.**
+
+- The walk goes to 2, then 3, then 4 and on, and stops when what it found lies within the reach it has walked ([`src/place-target.js`](src/place-target.js)).
+- Reload draws the picture once, where it ends ([`src/page-places.js`](src/page-places.js)), and the band's own line is looked up once.
+- Play asks after the one way that is on, at the press and under a slider ([`src/play-ways.js`](src/play-ways.js)). The ways are told from home, so an address that opens deep in a cusp gives Play's list its right names. It did not always.
+
+**How it was checked.** The press's own task on the mini's M4, alone, old and new by turns, twelve presses of each (the longest in brackets):
+
+| Reload, with this chosen | before | now | pictures lost, before | now |
+|---|---|---|---|---|
+| ∗642, an orbit of 6 | 33.7 ms (74.8) | 2.3 ms (5.4) | 10 | 0 |
+| 246, an orbit of 6 | 29.8 ms (51.6) | 2.8 ms (7.8) | 3 | 1 |
+| 3333, an orbit of 3 | 16.6 ms (49.0) | 3.3 ms (7.6) | 2 | 0 |
+| ooo, at a port | 15.5 ms (19.5) | 4.3 ms (9.8) | 0 | 0 |
+| 23∞, its cusp's horocycle | 22.2 ms (42.6) | 3.0 ms (6.6) | 0 | 1 |
+| ∗642, processor slowed four times | 110.6 ms (200.3) | 6.6 ms (10.7) | 62 | 0 |
+
+- In WebKit at the iPad's size the press takes 1 to 3 ms, where it took 14 to 35.
+- A picture of Play along a way while a slider moves: 23.0 ms and now 2.5 on ∗2223, 115.7 and 5.2 on oo, 132.2 and 6.9 on oo∞.
+- 221,593 of 221,611 places and ways of 311 surfaces have the answers of before, to the last bit. The other 18 differ in the 13th digit.
+
+**Left.** With the commas chosen a press still costs about 25 ms. Play's list, opened just after such a press, is made then: 11 ms at the median, 245 on the worst surface.
+
+**Not tried.** His devices.
+
+**Waiting for his look** · on the phone, Reload pressed, the picture dragged away, and Reload again: [∗642 with an orbit of 6 chosen](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&dir=orbit.6).
+
+### 6. A small graphics card had no level of quality that it could hold
+
+**Telemetry.** A Chromebook with an Intel UHD 600 lost three of every four pictures of the Jets for as long as its visitor stayed. A laptop with an Intel Arc 140T lost more than half and was never given a smaller picture.
+
+**Cause.** The last level cost such a card as much as the one above it. The rule that chooses the level counted runs of late frames, and frames that are late one after another are one run, so it never saw more than a fifth of them. The Arc's name was on no list, and a desk with such a name was held at the full picture.
+
+**Built.**
+
+- A fourth level for small cards alone: a picture with .38 of the pixels ([`src/plan-late.js`](src/plan-late.js)). It is given when the other levels have been tried and the card is still late, and kept for at least 20 seconds, longer each time.
+- A desk that is plainly late by its card's own time is let go of the full picture.
+- The rule is told how many pictures were lost ([`src/governor.js`](src/governor.js)).
+
+**How it was checked.** No such card was here. The week's own frame times were walked through both rules, with the new level taken at .45 of the cost of the one above it:
+
+| lost of 100 pictures, reckoned | before | now |
+|---|---|---|
+| Chromebook, UHD 600 | 35 | 15 |
+| HD Graphics in Firefox | 21 and 20 | 9 and 9 |
+| Adreno 650 in Firefox | 21 | 13 |
+| Arc 140T | 56 | 29 |
+
+A real browser with its card drawn in software, the page of main beside the new one:
+
+| pictures a second (lost of 100) | before | now |
+|---|---|---|
+| Jets, Chrome with the Arc's name | 13 (73) | 30 (49) |
+| Jets, Firefox | 29 (54) | 40 (35) |
+| Voronoi, Chrome | 53 (18) | 60 (2) |
+
+- Two more readings found ten cases where the rule went wrong, and each is mended with a test. A strong desk held up by something else than its card keeps its full picture, or gets it back. A card that tells no time is given the lowest level only when it loses more than 15 of 100 pictures. A screen of 90 or 100 Hz, where some pictures have to wait for the next refresh, is not taken for a card that is late.
+- Of 15.7 million plans compared with the old ones, only those of the new level differ, and none of his devices is given it: the M5, the iPads and the Pixels draw what they drew.
+
+**Not tried.** A real small card. `tier=3` in the address shows the new level on any device.
+
+**Waiting for the telemetry** of the next visitor with such a card.
+
+### 7. What the page's own meter cost the phone
+
+**Telemetry.** On the Pixel 10 the Jets show 24 late pictures in 1,000 on GitHub Pages and 86 inside Spacesheep's page. Inside Spacesheep, with no finger on the glass, Chrome calls the page late eight times as often. With a finger held down it does not.
+
+**Cause.** Two, and one of them is ours. On Android the page puts a small mark on every picture so that Chrome tells when it was shown. Each mark cost a tile painted by another thread, which the picture waits for, and a new list of all the page's layers. The other cause is likely Chrome's: it tells Android which threads make the pictures of the page in the address bar, and a page inside another is left out. That is read in Chrome's source and not yet seen on the phone.
+
+**Built.** The marks are turned away from the screen and lie in the flow ([`src/vsync.js`](src/vsync.js)). Chrome still tells when each picture was shown, and paints nothing for it.
+
+**How it was checked.** The mini's M4, the Jets at the Pixel 10's size, old and new by turns:
+
+| | before | now |
+|---|---|---|
+| tiles painted, in 17 runs | 4,206 | 211 |
+| new lists of layers, in the same runs | 4,012 | 308 |
+| from the frame asked for to its commit | 1.14 ms | 0.92 ms |
+| pictures whose time Chrome told | 3,870 of 3,870 | 3,871 of 3,871 |
+
+- **This is a cost taken away, and not shown to be a cure.** In the lab as many pictures are lost with it as without: 71 of 1,404 before, 69 of 1,419 now.
+- What to look for in the phone's next episodes: 95 of 100 pictures still told, and the time from the frame to the screen near today's 46 ms.
+
+**Not tried.** The phone.
+
+**What he can do.** On the phone the page's own address, [yaroslavvb.github.io/orbiflow](https://yaroslavvb.github.io/orbiflow/), has about a quarter of the late pictures that the Spacesheep page has.
+
+**Waiting for his look** · on the Pixel 10: [the page](https://yaroslavvb.github.io/orbiflow/). Nothing should look different.
+
+### The seven together
+
+Each was made on a branch of its own, and somebody who had not written it read it and tried it again. Then the join of all seven was read:
+
+- **For the devices.** Two rules that were right alone were wrong together. Part 6 goes by the pictures lost, and the meter counts them in another way since: a page on time could pass for one that is late, on a screen of 90 Hz, under a battery saver, or on a card that tells no time. Eight cases, seven of them mended, each with a test that fails without it. The eighth stands as it was, by his own rule of 7 Dec (no sharp transitions while he looks): a desk that is in time at level 2 alone stays there for as long as the print does. Let back up, its level went up and down 22 times in ten minutes.
+- **For the order in which a hand does things.** The built page was played beside main's in plain Node, through some three hundred random orders on 19 surfaces. The painter that Unfold ends on was still cold, and a print that came while Unfold's drawing context was gone left the sheet without one until the next load. Both are mended, each with a test.
+- **By the browser suite.** The key of the prints stayed in Zip's bar until the patch came, up to a second and a half after the press. It goes with the press.
+
+**How it was checked.** The whole unit suite on the M5: 5,854 tests, 24 fail, all of them on main too. The browser suite, 359 of its 364 sections, in a Linux Chrome that draws in software, and 73 sections on the M5's real card, those in doubt and those too long for the first run among them: no failure is left that main does not have. Unfold under the Jets in the M5's own WebKit at the iPad's size, beside the live page: the same twelve pictures.
+
+**Tests ran on his laptop**, by his word of 22:38 (*"feel free to use m5 for tests when intel is loaded"*), so what the telemetry has of that laptop from 22:40 on is no measure of the page.
+
+**His to decide** (both in `DESIGN_PRINCIPLES.md`): a softer picture sooner on the iPad, and a second window that draws 30 pictures a second.
+
+## Wed 23 Dec 2026, 22:53, typed · The common causes of the hitches and of the pops · Hub #544
+
+*"Also, go through the telemetry and look at the hitches and pops. Try to come up with some common causes and go ahead and fix them."*
+
+**Class.** Every hitch and every pop that his devices reported since 19 Dec, sorted by cause and not by view.
+
+**Being worked on.** What the telemetry says of the hitches is the entry above and its parts to come. Of the 1,128 pops since 22 Dec about two thirds look to be the meter's own: it compares pictures that stand too far apart in a motion and takes the motion for a jump. The others are steps that an eye can see.
+
+## Wed 23 Dec 2026, 23:08, typed · Traces of liquid in the black areas of the Jets under a fast scroll · Hub #560
+
+*"After this is done, also address the fact that there's something wrong with the turbulence visualizer in the main app. ie, https://yaroslavvb.github.io/orbiflow/#k=iii&p=012&c=&print=jets&v=0_-2.5665517605_2.1228480365_3.1158679361 if I scroll fast with my fingers, then the black areas end up being filled with some traces of liquid. In the Orbiflow Mini, I don't have this problem, so maybe port the solutions of Orbiflow Mini to this."*
+
+**Class.** A picture of the Jets that moves far between two frames, on every chart, with a hand, a wheel or two fingers.
+
+**Telemetry.** Sixteen episodes, 23:08:13 to 23:09:44, Chrome on a Mac at 1572 × 934 at two pixels to a point, build 9205c85, a wheel at 346 to 658 px a picture. The page's own meter saw nothing: one copy, no ghost.
+
+**Being worked on.** It is reproduced: at 160 px a picture the full version has broad smears and thin bright arcs across the black, and Mini only faint hairs. Both are clean at rest.
+
 ## Wed 23 Dec 2026, about 18:00, typed · Orbiflow Mini: a disc stands beside the toolbar, as in the full version · Hub #548
 
 *"The answer is waiting on me - The surface looks good, and Minia should center in the same way as the full app."*
@@ -26562,6 +26794,8 @@ Then, with the first builds in his hand: *"The frame rate dropped below 120 fram
 **Not tried.** The iPad Pro with M1, a long session that warms the iPad, and Play for longer than a minute. The published pages of Mini were not built again.
 
 **Waiting for his look** · the app Orbiflow Mini on the M4 iPad, dragged and flicked by finger: no jerks, no ghosts.
+
+**His verdict** · Wed 23 Dec 2026, 19:27, typed: not gone. *"The manipulation with two fingers looks off. And also, the motion is not smooth."* The entry of 19:27 has what followed.
 
 ## Wed 23 Dec 2026, 13:02, typed · Motion Blur Lab: ways to blur the Jets beside each other, at 60 and 120 Hz · Hub #545
 
@@ -26613,3 +26847,75 @@ By principle:
 **Not tried.** His own eyes on any screen. His iPads, his phones and Safari itself. Commas, Clocks and the other prints are not in the lab.
 
 **Waiting for his look** · in Chrome on the M5, on its own panel at 120 Hz, and on the Dell: [a slide](https://yaroslavvb.github.io/orbiflow/motion-blur-lab/), [spokes, Orbiflow today beside **Sharp where I look**](https://yaroslavvb.github.io/orbiflow/motion-blur-lab/#m=spin&v=886&d=0&view=both&a=r60_btoday&b=bleast_e100), and **Find my numbers** once on each screen.
+
+## Wed 23 Dec 2026, 19:27, typed · n-1223-192747-1 · Orbiflow Mini on the iPad: the hand and the motion of the full app · Hub #546
+
+<!-- orbiflow-report jerk 2026-12-23T19:27:47-08:00 40123 3f437be5 -->
+> The manipulation with two fingers looks off. And also, the motion is not smooth. Maybe it's the motion blur that's missing.
+
+Half a minute later: *"Triple-check that the iPad app has the same smoothness as the orbiflow full. Currently, the controls are off, so things just feel different."*
+
+Notes of his that asked for the same: *"reuse the navigation from the main … app"* (20 Dec, of Mini), *"if I drag with two fingers on my trackpad, the pointer stays in the center. So I should calculate the motions relative to the pointer"* (n-1217-113747), *"When I let go, I expect things to go in the same direction"* (n-1215-141253), *"the inertia should be identical to using one finger in regular mode"* (5 Dec, of two fingers).
+
+**Class.** Every way that a hand moves a picture in Mini: one finger, two, a pencil, a mouse, and on a trackpad a scroll, a pinch and a twist. While they move, as they let go and in the run after that, on each of the eighteen charts, at rest and under Play. And every picture meanwhile, at 120 a second. The full app is the measure for all of it.
+
+**Two readings.** His two fingers can have been on the glass or on the trackpad. The zoom was exactly 1 in every episode of that visit, which two fingers on the glass hardly leave, so it was probably the trackpad. Both are mended.
+
+**Telemetry.** iPad M4 · the app · build `3f437be5` · ∗642 in the Jets on the disc, under Play at ×4. Episode 40123, the 60 s until 16 s before his message: 34 skips in 7,192 pictures by the app's own count. Episode 40124, the 8 s after it: 13 in 949. `node tools/repro-episode.mjs 40123`
+
+**Cause.** He was right in all three points.
+
+- *Two fingers.* On a trackpad a slide did nothing, and a pinch enlarged the page and not the picture. On the glass they took the picture too far and turned it, and after the lift it ran on four times as far as in the full app.
+- *The motion.* The app drew each picture inside the browser's frame, where it came too late for the screen again and again. Its own line counts too few of these, because WebKit has no timer for the graphics chip: in a hard pinch it said none. Apple's Instruments sees the screen, and there 142 refreshes in 8 s got no new picture.
+- *The blur.* A picture was exposed for a 120th of a second, half as long as in the full app.
+
+And one finger was off as well. The picture had none of the full app's softness, a rest before the lift did not stop it, a stroke turned the disc, and near the rim a flick grew faster and leapt.
+
+**Built.** In the code that Mini's web page shares, so the page has it too.
+
+- *The hand* does what the full app's does. How far ∗642's disc runs on after the same touches, by the code of both apps:
+
+| | Full Orbiflow | The app he had | Now |
+| --- | ---: | ---: | ---: |
+| A flick of 60 ms | 735 px | 1,650 | 736 |
+| A steady drag, let go | 492 px | 1,268 | 487 |
+| A finger that rests for 40 ms before it lifts | 9 px | 477 | 15 |
+| Two fingers slide | 287 px | 1,216 | 288 |
+| The same, lifted 20 ms apart | 295 px | 726, and 10° aside | 285 |
+| A quick pinch, lifted 20 ms apart | ×4.76 | ×2.39, and 176 px aside | ×4.71 |
+| How much a stroke across, 200 px above the middle, turns the disc | 11° | 183° | 10° |
+
+- *A picture is drawn right after the frame*, not in it. *It is exposed for a 60th of a second*, at 120 a second too: one exact instant, spread along the real way of every point by passes of five places. That comes as close to the ideal and costs less than the two or three instants it was made of.
+- *Two fingers cost less while the picture grows.* The larger sheet of ink is made over four pictures, not in one, and the line with the skips no longer repaints the toolbar.
+- *The shell* hands the page what WebKit keeps for itself: a scroll, a pinch and a twist on a trackpad, and the keys before the first touch. An iPad sends no momentum after a slide on the trackpad, as a Mac does, so there the picture would stop where the fingers left. The shell says when they do, and the picture runs on as after one finger.
+- *Play goes on under the hand*, takes a new direction from a flick and bends into it. Along a direction it goes as fast as along a path.
+- *Two tools.* [`tools/mini-feel.mjs`](tools/mini-feel.mjs) sends the same fingers through the code of both apps. [`mini-ipad/screen.mjs`](mini-ipad/screen.mjs) records the screen of the iPad and counts what it did not get.
+
+**How it was checked, in three ways.**
+
+1. *The same touches into both apps*, without a screen: the twenty gestures of [`mini/test/gestures.js`](mini/test/gestures.js), and 48 with the unevenness of real fingers. On ∗642's disc every run is within 5 % or 10 px of the full app's, and its direction within 1°.
+2. *The screen of his iPad*, recorded by Instruments. The hard pinch thirteen times, also after rests of four minutes: 2 to 15 of the 1,200 refreshes in 10 s got no new picture, five at the median, where the app he had left out 142 in 8 s. One finger at fourteen speeds, from 2 to 67 pixels a picture: none in 22 s. Sixteen slides on the trackpad, by the system's own scroll events: none in 22 s. Seventeen heavy views, each at three speeds of a finger and under a pinch: 59 of the 68 runs got every picture, and the other nine missed 1 to 3 refreshes. The iPad's own test touches, which go the way of a real finger, with flicks, drags and pinches: 2 of 2,261 refreshes.
+3. *The picture beside its ideal*, the mean of hundreds of sharp ones along the way: 21 views, at 60 a second with one and with two pixels to a point, and at 120 with two. Also ∞∞∞ in the Jets, up to 350 px a picture: the black stays as black as in the ideal, which he had praised in Mini that evening (Hub #560).
+
+Beside these: 150 unit tests. Mini's browser checks in headless Chrome, of the hand on eighteen charts, the view, the exposure, the Jets, the shutter and time backwards. Play along every path of the catalog for six minutes at eight times its pace, and 60 long drags in seven directions. The web page in Safari's engine on the Mac at 60. The keyboard of the simulator, under which the page keeps still. And slides on the trackpad, there and on the iPad: one that flies off runs on, and one that stood for 0.1 s does not.
+
+Six readers went over the change, each with one question, and six others tried to refute what they had found. That brought up some twenty faults. All but one are mended, most of them with a test that fails without the mend. The worst: a press in the middle of a trackpad's pinch left the hand dead, a quick scroll at the rim broke the view, a band that was pushed up again and again broke too, and a finger that was down went dead when Play started.
+
+By principle:
+
+- 0. Eighteen charts, every kind of pointer, down, moving, lifted and after, at rest and under Play.
+- 2. One hand for all of them. What a trackpad does goes through the same code as two fingers.
+- 3. One way to blur, for every print and chart. The quality stays the same while the picture moves, but for a flick of more than 25 pixels a picture.
+- 6. A finger that is down goes on when Play starts, and so does a press in the middle of a trackpad's pinch.
+- 7. A straight stroke no longer turns the picture, and a flick no longer leaps at the rim.
+- 8. In 120 pictures a second there are 8.3 ms for each. The hard pinch keeps the chip busy for 65 to 85 % of them, one finger for about 60 %.
+- 10. The app's own count missed what he saw, and no page in WebKit can see it. Instruments is the witness now, and the README of `mini-ipad/` says when to ask it.
+- 11. What the full app does under seventeen gestures stands as numbers in a test of Mini.
+
+**Beside it.** The [Motion Blur Lab](blur-lab/README.md) takes the Jets, the trail of the hand and the count of skips from Mini. It keeps the values it had, and its tests, its walk and its pictures beside the ideal are as before. The map of tests knows `mini-ipad/` now.
+
+**What still differs from the full app**, on purpose or because nobody asked: a tap does not play the turn under it, a ball does not roll in Riemann's chart, Shift does not turn, the picture zooms up to 128 times on balls and flat surfaces too, and the opening sizes are Mini's own. A trackpad's pinch that closes to less than a sixth in one go stops there, which is the one fault that is left.
+
+**Not tried.** A person's fingers. Nor a real trackpad: slides were the system's own scroll events, a pinch and a twist were made up in the simulator, for no tool can make them, and nothing could stand for two fingers that only rest. The iPad Pro with M1. Half an hour in the hand, when the iPad is warm.
+
+**Waiting for his look** · the app Orbiflow Mini on the M4 iPad: two fingers on the glass, two on the trackpad, a flick, and Play at ×4 beside the full app.

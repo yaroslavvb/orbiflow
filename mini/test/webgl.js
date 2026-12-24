@@ -3,7 +3,6 @@
 // driver lists them, and refuses a value that does not fit, a texture that is read
 // while it is drawn into, and more textures than a card may have.
 import assert from 'node:assert/strict';
-import { maxInstants } from '../shutter.js';
 import { pictureOf } from '../viewer/picture.js';
 import { stand } from './kit.js';
 
@@ -109,8 +108,6 @@ export function screen() {
 export function picture(state, moving = true) {
   Object.assign(state, { playing: moving, rate: 16, marks: true, preview: 0 });
   const { eye } = stand(state);
-  const shot = eye.expose(500, 1 / 60, (_, least = 1) => (moving ? maxInstants : least), {
-    instants: state.print.instants,
-  });
+  const shot = eye.expose(1 / 60, (_, asked) => asked, { instants: state.print.instants });
   return pictureOf(state, shot, { delta: 1 / 60, time: 1, zoom: 1, hash: '' });
 }

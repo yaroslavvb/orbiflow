@@ -75,7 +75,7 @@ test('the features take the inks in the order of the symbol, wherever the polygo
 });
 
 test('three inks take more pages of the ink and none of the flow', () => {
-  const grid = (hash) => jets(hash).draw({ delta: 0, pixels: 240 }).grid;
+  const grid = (hash) => jets(hash).settle({ delta: 0, pixels: 240 }).grid;
   const plain = grid('#k=**&tc=t6.0.0.1');
   const color = grid('#k=**&tc=c3.0.0.1_t6.0.0.1');
   assert.equal(color.simRes, plain.simRes);
@@ -117,11 +117,19 @@ test('a pressure alternative can change on the next step without rebuilding eith
 });
 
 test('the sheet of ink follows the view, and a coarser one waits for a margin', () => {
-  const { draw, live } = jets('#k=*642');
+  const { draw, settle, live } = jets('#k=*642');
   const count = live();
+  // A sheet has four textures. Each picture makes one, and the last shows it.
+  const { dye } = draw({ pixels: 900 });
+  assert.equal(live(), count + 1);
+  for (const more of [2, 3]) {
+    assert.equal(draw({ pixels: 900 }).dye, dye);
+    assert.equal(live(), count + more);
+  }
+  assert.deepEqual([draw({ pixels: 900 }).grid.dyeRes, live()], [1024, count]);
   const sizes = [];
   for (const pixels of [300, 630, 650, 600, 520, 500, 900, 1100, 1500, 9000, 1500, 1000, 800, 100]) {
-    const { grid, dye } = draw({ pixels });
+    const { grid, dye } = settle({ pixels });
     assert.equal(dye.width, grid.dyeRes);
     // A sheet that is out of use gives its memory back.
     assert.equal(live(), count);
@@ -129,7 +137,7 @@ test('the sheet of ink follows the view, and a coarser one waits for a margin', 
   }
   assert.deepEqual(sizes, [640, 640, 800, 800, 800, 640, 1024, 1280, 1600, 2048, 2048, 1280, 1024, 640]);
   // While the fluid stands still a zoom has nothing to add.
-  const rest = (pixels) => draw({ delta: 0, paused: true, pixels }).grid.dyeRes;
+  const rest = (pixels) => settle({ delta: 0, paused: true, pixels }).grid.dyeRes;
   assert.deepEqual([rest(9000), rest(100)], [640, 640]);
 });
 
@@ -179,7 +187,7 @@ test('a new sheet starts from the ink of the last one, and a delayed page follow
   const plain = jets('#k=*642', { seen });
   const { dye } = plain.draw();
   draws.length = 0;
-  const next = plain.draw({ pixels: 900 }).dye;
+  const next = plain.settle({ pixels: 900 }).dye;
   assert.notEqual(next, dye);
   assert.ok(draws.some(([target, inputs]) => target === next && inputs.dye === dye));
 

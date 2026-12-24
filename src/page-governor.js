@@ -46,7 +46,7 @@ export function createPageGovernor({
   setQualityNow(governor.snapshot());
   tierNow = Number.isFinite(getQualityNow()?.tier) ? getQualityNow().tier : 0;
 
-  // (it goes by the runs of late frames, the count its limits were set by; the line's skips are the pictures left out: vsync.js.
+  // (its levels go by the runs of late frames, the count its limits were set by; the line's skips are the pictures left out: vsync.js.
   // It asks at each look, every half second, and so is told what the card took for a picture in that time. `canTell`: this browser
   // has a timer for its card, though not every painter asks it. Not asked of an Apple card, which is given nothing by it: plan-late.js)
   let canTell = false;

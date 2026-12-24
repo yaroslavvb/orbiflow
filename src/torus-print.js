@@ -148,6 +148,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     due = true;
     onCellChange?.();
   }
+  /** The Pattern's painter has got its programs (page-disc.js). The pictures it was warmed by are what began them, and stood on the 2D canvas until they came: one more picture, with them, at the next rest. */
+  function painterCame() {
+    if (!rule || toWarm > 0) return;
+    toWarm = 1;
+    if (!timer) warmIn();
+  }
   /** Has the page's own figure, painted, a picture of its own now? (Not with the scissors on, nor where the companion pane draws the print, which knows the Pattern's own view alone.) */
   const owns = () => !page.layout.decomposing && page.print.torusMode === 'paint' && !paneDraws();
   /** The shape as its own picture has it (ownCell): a place of the sheet is a place of the picture, `k` of it to a unit. */
@@ -291,7 +297,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     standShape();
     if (shape && shown !== shapeNow()) updateRoll();
     const had = rule?.key;
-    if (rule && dress()) { if (rule.key !== had) onPaint(); settle(); return; }
+    if (rule && dress()) { if (rule.key !== had) { onPaint(); warmLater(); } settle(); return; }
     // (an assignment has come, or gone)
     if (laid && shape && same !== alike(page.view.m)) { standNear(); updateRoll(); }
     // The fluid display pass has already made the complete tile. Upload
@@ -362,7 +368,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return cell.ball ? 'projdisc' : laid ? laid.chart : cell.disc && !cell.plane ? (cell.reach !== undefined ? 'equi' : 'disc') : 'plane';
   }
   return {
-    reset, paint, unfold, chart, through,
+    reset, paint, unfold, chart, through, painterCame,
     /** The print has been stopped: the figure takes its last picture now, and not a tenth of a second after (canvas-bytes.js). */
     rest: () => late.rest(),
     get fluidCell() { return fluidCell(); },
