@@ -4,7 +4,8 @@
 // Two counts are made here from the same witnesses. The SKIPS, and the frames a second that go with them, are the
 // account's (skip-account.js, where it says what a skip is): what the line at the top shows and the telemetry reports.
 // The RUNS are the count there was until Sat 12 Dec 2026: late frames within four frames of each other made one. They
-// are still what the governor lowers the level of detail by (governor.js), so nothing is drawn otherwise than before.
+// are still what the governor moves between the levels of a card's class by (governor.js). Whether a card is behind even
+// at the last of them it judges by the pictures lost (runStats, plan-late.js).
 
 import { createSkipAccount, wholeRate, normalizeCause } from './skip-account.js';
 import { SIXTIETH, PRIMARY_CAUSES, emptyCauseCounts } from './meter-words.js';
@@ -890,7 +891,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
 
   // How soon the card is through with each picture, where a painter has fences and nothing better (card-pace.js). In WebKit
   // alone: it was tried there, and Chrome holds its own frames back for a card that is behind, so its clock tells. It is
-  // the account's alone too: the governor goes by the runs it went by before, and draws nothing otherwise for this.
+  // the account's alone too, and no run of late frames; an Apple card's levels go by those alone (plan-late.js, pastClass).
   /** The picture drawn last has gone to the card as the `seq`th of the painter `source`. */
   function cardGiven(source, seq, now) {
     if (!byBeginning || serial < 0 || !inStreak || trusted()) card.reset();
@@ -1145,7 +1146,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   const witness = () => (trusted() ? 'shown' : serial - lastHanded <= 90 ? 'handover' : 'clock');
   const fpsLine = (now = 0) => (serial < 0 ? 0 : wholeRate(now - lostAt > RECENT_MS ? acc.full() : acc.fps(known())));
   /**
-   * The counts by runs, as they were before the account: what the governor goes by. And of the account the pictures lost but for
+   * The counts by runs, as they were before the account: what the governor's levels go by. And of the account the pictures lost but for
    * those the page's own script cost: late frames side by side are one run, however many pictures each of them costs (plan-late.js, arrears).
    * `short`: what share of a picture's time the screen itself takes from each: at 90 Hz one is drawn in every second refresh, 22.2 ms, and
    * the account counts a third of a picture lost with it, by no fault of the card.

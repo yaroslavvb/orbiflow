@@ -26731,7 +26731,7 @@ A real browser with its card drawn in software, the page of main beside the new 
 
 Each was made on a branch of its own, and somebody who had not written it read it and tried it again. Then the join of all seven was read:
 
-- **For the devices.** Two rules that were right alone were wrong together. Part 6 goes by the pictures lost, and the meter counts them in another way since: a page on time could pass for one that is late, on a screen of 90 Hz, under a battery saver, or on a card that tells no time. Eight cases, each mended with a test that fails without it.
+- **For the devices.** Two rules that were right alone were wrong together. Part 6 goes by the pictures lost, and the meter counts them in another way since: a page on time could pass for one that is late, on a screen of 90 Hz, under a battery saver, or on a card that tells no time. Eight cases, seven of them mended, each with a test that fails without it. The eighth stands as it was, by his own rule of 7 Dec (no sharp transitions while he looks): a desk that is in time at level 2 alone stays there for as long as the print does. Let back up, its level went up and down 22 times in ten minutes.
 - **For the order in which a hand does things.** The built page was played beside main's in plain Node, through some three hundred random orders on 19 surfaces. The painter that Unfold ends on was still cold, and a print that came while Unfold's drawing context was gone left the sheet without one until the next load. Both are mended, each with a test.
 - **By the browser suite.** The key of the prints stayed in Zip's bar until the patch came, up to a second and a half after the press. It goes with the press.
 
