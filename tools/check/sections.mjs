@@ -338,5 +338,6 @@ export const FILES = [
   'pane/no-picture-makes-what-it-is-drawn-with.mjs',
   'fluid/from-the-first-picture-of-the-jets-on-no-frame-waits-for-their-programs.mjs',
   'ui/a-chip-writes-its-card-once-and-a-row-is-drawn-between-pictures.mjs',
+  'pane/a-moving-picture-has-the-light-and-the-lines-of-the-one-at-rest.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);
