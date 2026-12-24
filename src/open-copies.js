@@ -183,14 +183,18 @@ function planned(copies, ways) {
 export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, meant = (g) => g }, rest) {
   const ways = waysOf(plane, sides, mirrors, ring), seen = createSeen(plane, ways), O = [0, 0, 1], few = ring.filter((_, i) => !(i % Math.max(1, Math.floor(ring.length / FIRST)))), span = spanOf(plane, ring, reach);
   const copies = [{ g: I3, depth: 0, pair: -1, near: 0, far: span(I3)[1] }], { heap, push, pop } = createQueue(), over = [];
-  seen(O);
+  // (`stands`: by where the pattern itself has them. Two ways to one copy may differ by more than the slack where the ways are 10 long, and are one motion once they are told exactly)
+  const stands = createSeen(plane, ways);
+  seen(O); stands(O);
   function expand(parent) {
     ways.forEach((w, pair) => {
       const g = mul(parent.g, w.g);
       if (plane.kappa > 0 && g[8] > 1e5) return;                              // (so far out a tile is no pixel, and its numbers are worn)
       if (seen(plane.unit(apply(g, O)))) return;
       const [near, far, at] = span(g);
-      if (near <= reach) push({ g: meant(g, at) ?? g, near, far, parent, pair, depth: parent.depth + 1 }); else over.push({ g });
+      if (near > reach) { over.push({ g }); return; }
+      const told = meant(g, at) ?? g;
+      if (!stands(plane.unit(apply(told, O)))) push({ g: told, near, far, parent, pair, depth: parent.depth + 1 });
     });
   }
   expand(copies[0]);

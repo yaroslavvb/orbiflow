@@ -16,7 +16,7 @@ import { shapeKey } from './hyp-pieces.js';
 import { centreView, cloneState, geometry, homeRoot } from './tree.js';
 import { tcEffective, tcGet } from './tc-store.js';
 import { transpose3, wrapPi } from './gl-math.js';
-import { I3, inv, mul, rot, tx, toOrigin } from './hyp.js';
+import { I3, inv, mul, rot, tidy, tx, toOrigin } from './hyp.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -39,21 +39,24 @@ export function discView(V, s) {
   return mul(rot(angle), mul(tx(Math.asinh(Math.hypot(p[0], p[1])) * s), mul(rot(-angle), turn)));
 }
 
+/** Is it a motion still? (Two that carry the middle 9 and 12 off have a product with few digits left, and one whose place is on no plane any more was the nearest of all: the opened shape was gone from the stage) */
+const isMotion = (M) => M[8] > 0.999 && Math.abs(M[8] * M[8] - M[2] * M[2] - M[5] * M[5] - 1) < 0.01 * M[8];
 /** A radian of turn is worth so much slide. */
 export const TURN_COST = 0.45;
 /**
  * The pattern looks the same from V and from V·g for every motion g of the surface's group: the tile lies in it once for every
  * copy. The one is taken that the open tile has least to go to: near the middle of the picture (where a print that is a texture
- * is sharpest too), and turned little from how the figure stands (stand). steps: the motions onto the tile's neighbours.
+ * is sharpest too), and turned little from how the figure stands (stand). steps: the motions onto the tile's neighbours; far: those that it is brought near by, if there are more. (A tile that a cut of
+ * his and a slider have drawn out has its own neighbours far off, and none of them nearer than it is: that of ooo cut about a and c, with its Length at 3, stood 8.6 from the picture's middle)
  */
-export function nearestCopy(V, steps, stand = 0) {
-  // down to the copy whose middle is nearest: each step takes the neighbour that comes nearest, while one does
+export function nearestCopy(V, steps, stand = 0, far = steps) {
+  // down to the copy whose middle is nearest: each step takes the one that comes nearest, while one does
   let near = V;
   for (let i = 0; i < 400; i++) {
     let next = near;
-    for (const s of steps) { const M = mul(near, s); if (M[8] < next[8] - 1e-9 * next[8]) next = M; }
+    for (const s of far) if (near[6] * s[2] + near[7] * s[5] + near[8] * s[8] < next[8] - 1e-9 * next[8]) { const M = mul(near, s); if (isMotion(M)) next = M; }
     if (next === near) break;
-    near = next;
+    near = tidy(next);
   }
   const cost = (M) => Math.acosh(Math.max(1, M[8])) + TURN_COST * Math.abs(wrapPi(turnIn(M) - stand));
   const most = Math.cosh(Math.acosh(Math.max(1, near[8])) + Math.PI * TURN_COST);
@@ -63,7 +66,7 @@ export function nearestCopy(V, steps, stand = 0) {
     const next = [];
     for (const M of ring) for (const s of steps) {
       const N = mul(M, s);
-      if (N[8] > most) continue;
+      if (N[8] > most || !isMotion(N)) continue;
       next.push(N);
       const c = cost(N);
       if (c < least - 1e-6) { least = c; best = N; }

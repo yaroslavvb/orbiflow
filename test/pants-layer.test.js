@@ -192,8 +192,10 @@ test('ooo: `linked` is the cut of the figure of Klein\'s surface (any two of its
 });
 
 test('a cut the surface has not got is refused soon, and the layer then shows the surface\'s own', () => {
-  const m = makeModel('oooo'), t0 = performance.now();
-  assert.equal(pantsCutState(m, 'chain2'), null, 'oooo has no `chain2`: its ends are too far apart for the cut');
+  // (oooo had none until Thu 24 Dec 2026: the cut is 11 long and could be made all along, but the check that the pattern had stayed where it was failed by its own rounding)
+  assert.ok(pantsCutState(makeModel('oooo'), 'chain2'));
+  const m = makeModel('ooooooo'), t0 = performance.now();
+  assert.equal(pantsCutState(m, 'chain2'), null, 'ooooooo has no `chain2`: its ends are too far apart for the cut');
   assert.ok(performance.now() - t0 < 5000, `said within the walk it may take (${Math.round(performance.now() - t0)} ms; the scissors' own walk took 35 s)`);
   assert.ok(!pantsCutNames(m).includes('chain2'));
   const out = pantsOf(m, 'chain2');
@@ -201,7 +203,7 @@ test('a cut the surface has not got is refused soon, and the layer then shows th
   assert.equal(pantsOf(m, 'no-such-cut').cut, 'own');
   assert.equal(pantsCutState(m, 'no-such-cut'), null);
   // the scissors themselves still take their whole walk unless told otherwise
-  assert.equal(WALK_MAX, 80000);
+  assert.equal(WALK_MAX, 12000);
   assert.throws(() => cut(m.st, { c: 1, s: 0 }, { c: 4, s: 1 }, { walkMax: 5 }), /too far apart|no shortest arc/, 'a walk of five tiles finds nothing');
 });
 

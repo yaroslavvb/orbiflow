@@ -298,7 +298,8 @@ function* layingOn(base, st0, P, centre, known, pause) {
 function nearOnes(tiles) {
   const { geo, list } = tiles, seen = new Set([0]), todo = [0], found = new Map(), want = 2 * geo.hex.filter((H) => !H.flat).length, far = (t) => apply(list[t].M, geo.hex[list[t].y].centre)[2];
   let full = 0;
-  for (let k = 0; k < todo.length && k < 400 && !(full === want && k > 24); k++) {
+  // (400 of them, and on until each kind of hexagon has been met: on oooo after some cuts and slides the front of the first was none of the 400)
+  for (let k = 0; k < todo.length && (k < 400 || (found.size < want && k < 8000)) && !(full === want && k > 24); k++) {
     const t = list[todo[k]], key = 2 * t.y + t.par;
     if (!t.flat && handOf(t) === tiles.hand) { if (!found.has(key)) found.set(key, []); const own = found.get(key); own.push(todo[k]); if (own.length === COPIES) full++; }
     for (const { id } of tiles.next(todo[k])) if (!seen.has(id)) { seen.add(id); todo.push(id); }

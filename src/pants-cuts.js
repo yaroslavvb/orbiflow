@@ -41,7 +41,8 @@ export const PANTS_CUTS = Object.freeze(['own', 'linked', 'paired', 'chain', 'ch
 /**
  * How many tiles one of these searches may walk (carve.js, WALK_MAX). On the surfaces tried (handles alone up to five,
  * cone points up to seven, cusps, a funnel, Klein's surface) every cut that is made is made within 800; one between
- * ends too far apart for any cut walked the scissors' 80 000 before it said so, for 35 s (oooo, `chain2`).
+ * ends too far apart for any cut walked the 80 000 that the scissors had then before it said so, for 35 s (oooo, `chain2`,
+ * which is made since a tile is known again by its middle: carve.js, isNew).
  */
 export const PANTS_WALK = 2000;
 

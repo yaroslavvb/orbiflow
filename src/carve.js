@@ -51,14 +51,14 @@ class Heap {
  * How many tiles a search for the nearest copy of an end walks before it gives up. The scissors take all of it: a
  * hand asked for that cut, and waits. A caller that tries cuts nobody asked for one by one (pants-cuts.js, the Pants
  * layer's ready-made cuts) passes less as `walkMax`: between ends far apart the search took 35 s to say no (oooo,
- * a long cut to the far handle's end, Sat 19 Dec 2026).
+ * a long cut to the far handle's end, Sat 19 Dec 2026). Where there is an arc it is found within the first 1,434 (in 5,000 searches on nine surfaces, cut and slid at random).
  */
-export const WALK_MAX = 80000;
+export const WALK_MAX = 12000;
 /**
  * And how many it walks for the tile that holds a point it knows. A tile that is there is found among the first few (1269 at most, in 2600 of them); but where the shape
  * is stretched none may hold the point to the last digits, and the walk goes on to its end: 2 to 5 s for all of these. A caller that tries many cuts passes less as `lookMax`.
  */
-const LOOK_MAX = 30000;
+const LOOK_MAX = 4000;
 
 /** The piece that has both x and y as ends. */
 export function canCut(st, x, y) {
@@ -119,8 +119,11 @@ function horoStart(F, X) { return { kind: 'horo', F, Fi: inv(F), X, len: 1, mid:
 const middleOf = (start) => (start.kind === 'seg' ? pointOn(start.F, start.len / 2) : start.kind === 'horo' ? start.mid : start.p);
 /** A start carried by the motion M. */
 const carried = (M, start) => (start.kind === 'seg' ? segStart(mul(M, start.F), start.len) : start.kind === 'horo' ? horoStart(mul(M, start.F), apply(M, start.X)) : { kind: 'pt', p: apply(M, start.p) });
-/** Does the place s along a start that is one turn of a closed curve lie on another turn? */
-const offTurn = (start, s) => s < -1e-12 || s >= start.len - 1e-12;
+/**
+ * Does the place s along a start that is one turn of a closed curve lie on another turn? (Where the turn begins both of its copies are taken, the one at either end: they are one arc. With no more room
+ * than the last digits rounding put one a billionth before the turn and the other a billionth behind it, and the cut that was found was the next longer one: 11.91 for 8.59, on ooo with its Twists at a half.)
+ */
+const offTurn = (start, s) => s < -1e-5 || s > start.len + 1e-5;
 /** What an end of a tile is to a search: a point P, a line n, or a cusp's horocycle X. */
 const targetOf = (E, M) => (E.kind === 'cone' ? { P: apply(M, E.P) } : E.kind === 'cusp' ? { X: apply(M, E.X) } : { n: apply(M, E.n) });
 
@@ -162,6 +165,12 @@ function reach(start, target, anywhere = false) {
   return { d: Math.acosh(g), a, b };
 }
 
+/**
+ * Is a tile met for the first time? It is known again by where its middle lies, and is walked to from middle to middle (Mc). In the hexagons' own frames, whose origins lie far off where a hexagon is long
+ * and thin, the digits were gone after a few steps: of the first 4,000 tiles kept in one search on Klein's surface 3,836 were there already. And a way that leads by a middle 11 off comes back a
+ * hundred-thousandth beside another, while no two copies of a hexagon have their middles so near as LOOSE.
+ */
+const LOOSE = 1e-4, isNew = (seen, { y, par, Mc }) => seen.add(y, par, [Mc[2], Mc[5], Mc[8]], Math.max(LOOSE, TileSet.slack(Mc[8])));
 /** No walk crosses a mirror or a crosscap, nor a cut that is not allowed(c). */
 const shut = (via, allowed) => via.mirror !== undefined || via.cross !== undefined || (via.cut !== undefined && !allowed(via.cut));
 
@@ -172,8 +181,8 @@ const shut = (via, allowed) => via.mirror !== undefined || via.cross !== undefin
  */
 function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max = WALK_MAX) {
   const seen = new TileSet(), heap = new Heap();
-  const add = (t) => { const H = geo.hex[t.y]; if (!seen.add(t.y, t.par, apply(t.M, H.centre))) return; t.lb = gapTo(start, H, t.M); if (t.lb <= limit) heap.push(t); };
-  add({ y: from.y, par: from.par, M: from.M });
+  const add = (t) => { if (!isNew(seen, t)) return; t.lb = gapTo(start, geo.hex[t.y], t.M); if (t.lb <= limit) heap.push(t); };
+  add({ y: from.y, par: from.par, M: from.M, Mc: mul(from.M, geo.C[from.y]) });
   let best = null, count = 0;
   while (heap.size) {
     const t = heap.pop();
@@ -188,7 +197,8 @@ function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max =
     }
     for (const r of geo.nb[t.y][t.par]) {
       if (shut(r.via, allowed)) continue;
-      add({ y: r.y, par: r.par, M: mul(t.M, r.M) });
+      const Mc = mul(t.Mc, r.Mc);
+      add({ y: r.y, par: r.par, M: mul(Mc, geo.Ci[r.y]), Mc });
     }
   }
   return best;
@@ -336,7 +346,11 @@ function refine(st, geo, fr, start, hit, accept, cross) {
     }
     return -1;
   };
-  const tb = locate(geo, b2, fr.from, fr.look, (q) => (!accept || accept(q)) && pick(q) >= 0, 1e-5, true, cross);
+  // (the arc itself leads there, over a few tiles. By the nearest middles first, as locate goes, there were thousands before it where a cut is 9 long and more: the middle of such a hexagon lies far from
+  // most of what it holds, and to choose two ends on Klein's surface stopped the page for seconds)
+  const holds = (q) => { const v = apply(inv(q.M), b2); return geo.hex[q.y].sides.every((s) => s.chord !== undefined || mdot(v, s.n) <= 1e-5); };
+  const from = { from: fr.from, look: Math.min(fr.look, TWIN_MAX) }, tb = tilesAlong(geo, segStart(frameToward(apply(Li, hit.a), b2), hit.d), from, cross, accept, 1e-5).find((q) => pick(q) >= 0 && holds(q))
+    ?? locate(geo, b2, fr.from, from.look, (q) => (!accept || accept(q)) && pick(q) >= 0, 1e-5, true, cross);
   if (!tb) return { start: start2, hit: { ...hit, a: apply(Li, hit.a), b: b2, tile: { y: hit.tile.y, par: hit.tile.par, M: mul(Li, hit.tile.M) } }, Li };
   const i = pick(tb), E = geo.hex[tb.y].end[i];
   const r = reach(start2, targetOf(E, tb.M), true);
@@ -646,14 +660,17 @@ function snapView(st, geo, out) {
  */
 function tilesTouching(g, R, max = 6000) {
   const here = { kind: 'pt', p: [0, 0, 1] }, start = rootTile(g);
-  const seen = new TileSet(), out = [start];
-  seen.add(start.y, start.par, apply(start.M, g.hex[start.y].centre));
-  for (let q = 0; q < out.length && out.length < max; q++) {
-    const t = out[q];
+  const seen = new TileSet(), heap = new Heap(), out = [];
+  // (those first whose middles are nearest, so that each is told by a way that leads to it from the middle, and is as exact as its place can be. In the order of the steps one line of ooooooo was listed
+  // several times over, a little beside itself; the cut that had moved nothing was refused for it)
+  const add = (t) => { if (isNew(seen, t)) { t.lb = t.Mc[8]; heap.push(t); } };
+  add({ y: start.y, par: start.par, M: start.M, Mc: mul(start.M, g.C[start.y]) });
+  while (heap.size && out.length < max) {
+    const t = heap.pop();
+    out.push(t);
     for (const r of g.nb[t.y][t.par]) {
-      const Mn = mul(t.M, r.M), Hn = g.hex[r.y];
-      if (!(gapTo(here, Hn, Mn) <= R)) continue;
-      if (seen.add(r.y, r.par, apply(Mn, Hn.centre))) out.push({ y: r.y, par: r.par, M: Mn });
+      const Mc = mul(t.Mc, r.Mc), M = mul(Mc, g.Ci[r.y]);
+      if (gapTo(here, g.hex[r.y], M) <= R) add({ y: r.y, par: r.par, M, Mc });
     }
   }
   return out;
@@ -683,7 +700,8 @@ export function landmarks(state, g, R, pairMax = 4) {
   }
   // (a line with normal n passes asinh |n_z| from the centre: only those within R are sure to be listed in both pictures)
   lines.sort((a, b) => Math.abs(a.n[2]) - Math.abs(b.n[2]));
-  const near = lines.filter((l) => Math.abs(l.n[2]) < Math.sinh(R) * 0.999).slice(0, 9);
+  // (the nine nearest, and all that are as near as the ninth: which of those came first is chance, and another in the other picture)
+  const near = lines.filter((l) => Math.abs(l.n[2]) < Math.sinh(R) * 0.999).filter((l, k, all) => k < 9 || Math.abs(l.n[2]) < Math.abs(all[8].n[2]) + 1e-3);
   for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
     const a = near[i], b = near[j], gg = Math.abs(mdot(a.n, b.n));
     if (!(gg > 1 + 1e-9) || Math.acosh(gg) > pairMax) continue;
@@ -698,7 +716,7 @@ export function landmarks(state, g, R, pairMax = 4) {
   }
   // a cusp and a cone point near it: where the line from the point to the cusp crosses that horocycle
   for (const a of cusps) for (const q of pts.slice()) { if (q.tag[0] !== 'f') continue; const d = horoDist(q.p, a.X); if (d < pairMax) pts.push({ tag: 'h' + a.f + '|' + q.tag, p: horoFoot(q.p, a.X) }); }
-  return pts.sort((a, b) => a.p[2] - b.p[2]);
+  return pts.filter((q) => q.p.every(Number.isFinite)).sort((a, b) => a.p[2] - b.p[2]);
 }
 
 /** Hide a cut again: the pieces on its two sides are one piece, and its numbers stay as hidden coordinates. */
