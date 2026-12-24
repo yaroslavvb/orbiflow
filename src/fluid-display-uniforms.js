@@ -84,7 +84,8 @@ export function bindHypChildDisplay(ctx, u, hypOn, nTaps, mAlphaR, activePlay, E
 export function bindHypScreenUniforms(ctx, frame, F, u, outW, outH, box = null) {
   const { wPx, cx, cy, Rpx, curDpr, G } = frame;
   const gl = ctx.gl, l = box ? box.l : 0, t = box ? box.t : 0, W = box ? box.W : frame.W, H = box ? box.H : frame.H;
-  const meshYMax = box && F.isUhp ? Math.min(H, G.y0 + t + 3.0 / curDpr) : box ? H : F.meshYMax;
+  // (the half-plane and a level strip end at y0; an upright strip goes on past the window's foot, as far as the box does)
+  const meshYMax = !box ? F.meshYMax : F.isUhp && !G.upright ? Math.min(H, G.y0 + t + 3.0 / curDpr) : H;
   setMeshUniforms(gl, u, cx + l, cy + t, W, H, G.deep ? 0 : F.meshMode, F.meshR, meshYMax);
   gl.uniform1i(u.uChart, G.chartId);
   gl.uniform4f(u.uUhp, G.y0 + t, G.S, G.cosA, G.sinA);

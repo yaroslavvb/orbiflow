@@ -729,6 +729,28 @@ test('a slide as fast as his hand: the sharp picture stands in the middle of the
   } finally { restore(); }
 });
 
+test('the sharp picture is painted over all of its box where the plane goes on: an upright strip has no foot', () => {
+  // (a strip on a screen held upright runs from top to bottom and on; the half-plane and a strip that lies end at a line)
+  for (const [device, chart] of [['phone', 'band'], ['tablet', 'band'], ['desktop', 'band'], ['phone', 'uhp'], ['desktop', 'uhp']]) {
+    const { f, draws, size: [W, H], restore } = flatEngine(device);
+    try {
+      resetFlags();
+      f.setDomain(buildFluidDomain(makeModel(parseSignature('∞∞∞'))), { preserve: false, burst: false });
+      const G = chartGeom(chart, W, H, 0, 1, W);
+      let below = 0;
+      for (const way of [90, 270]) {
+        draws.length = 0;
+        assert.ok(f.render({ W, H, dpr: 2, chart, cx: G.cx, cy: G.cy, Rpx: G.Rpx, picToDom: { kind: 'H', M: I3, flip: false }, before: { kind: 'H', M: boost(0.3, way * Math.PI / 180), flip: false }, open: 2, exposed: 1, taps: 8, shutter: 2 }));
+        const { uMeshYMax, uSize: [, boxH], uUhp: [y0] } = draws.find((d) => d.u.uOpaqueRim > 0.5).u, label = `${device}, ${chart}, towards ${way} degrees`;
+        below = Math.max(below, boxH - H);
+        if (chart === 'band' && H > W) assert.equal(uMeshYMax, boxH, `${label}: down to the foot of the box`);
+        else assert.ok(Math.abs(uMeshYMax - Math.min(boxH, y0 + 1.5)) < 1e-6, `${label}: down to the plane's edge at ${y0}, not ${uMeshYMax}`);
+      }
+      if (chart === 'band' && H > W) assert.ok(below > 20, `${device}: the box goes ${below.toFixed(0)} px past the window`);
+    } finally { restore(); }
+  }
+});
+
 test('the flat plane, the strip and its ring: the same, and a rosette\'s soft end shares the 1.85 rad turn cap', () => {
   const E = (a, x, y) => [Math.cos(a), -Math.sin(a), x, Math.sin(a), Math.cos(a), y];
   for (const device of ['phone', 'tablet', 'desktop']) {
