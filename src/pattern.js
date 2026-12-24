@@ -411,8 +411,13 @@ function apply3(a, v) {
 // A walk made ahead of a pan starts from an earlier camera. Reconstructing
 // this point later from the camera at draw time would move the dashes.
 const cuffOrigin = (em, par) => (par === 0 ? em.Kp0 || em.end.a : em.Kp1 || (em.end.a && apply3(em.refl, em.end.a)));
+/**
+ * The line of an end as a copy has it. orient: which way its arrows point, the same whichever copy on it says so. The two halves of a
+ * pair of pants run along a cut opposite ways, and so do its two sides: until Thu 24 Dec 2026 each told its own, and where the copies
+ * were told anew under a hand, a dozen arrows and more turned round at once.
+ */
 export function tileLine(em, Ma, par, flip, n) {
-  const line = { c: em.c, orient: flip * (em.baseOrient || 1), n };
+  const line = { c: em.c, orient: flip * (em.baseOrient || 1) * (em.isLoop || par === (em.s || 0) ? 1 : -1), n };
   if (em.isMirror) line.mirror = true;
   if (em.isCross || em.isArc || em.isTrans) {
     const p = em.isLoop ? em.loopOrigin : em.isTrans && em.s === 1 && em.transP0 ? (par === 0 ? em.transP0 : em.transP1) : cuffOrigin(em, par);
@@ -426,7 +431,7 @@ export function tileLine(em, Ma, par, flip, n) {
 }
 
 export function tileFunnel(em, Ma, par, flip, n) {
-  const fn = { c: em.c, orient: flip, n }, p = cuffOrigin(em, par);
+  const fn = { c: em.c, orient: par ? -flip : flip, n }, p = cuffOrigin(em, par);
   if (p) fn.dashOrigin = apply3(Ma, p);
   return fn;
 }

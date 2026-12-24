@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature, featuresOf, refresh, shift, settle, standAt, rootAt, cuspDepth, ROOT_NEAR } from '../src/model.js';
 import { setLength } from '../src/tree.js';
 import { createSceneHelper } from '../src/page-scene.js';
-import { scene, setUhpViewport, protoStats } from '../src/pattern.js';
+import { FUNNEL, LINE, getSceneMeta, protoStats, scene, setUhpViewport, tileFunnel, tileLine } from '../src/pattern.js';
 import { ordersWith, mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { framesOf } from '../src/commas.js';
 import { chartGeom, cornerRadius, projectIdeal, projectInto, viewRadius } from '../src/chart.js';
 import { MARK_SHAPE_MIN, MARK_UNIT, hypLinePhase, isBend, isPort, markRefScale, markTurn, markUnits, marked, plainMarkSize } from '../src/marks.js';
-import { apply, dist, mcross, mdot, mul, rot, tx, unitPt } from '../src/hyp.js';
+import { apply, det, dist, mcross, mdot, mul, rot, tx, unitPt } from '../src/hyp.js';
 import { pick } from '../tools/lib/devices.mjs';
 
 const no = () => false, yes = () => true, noop = () => {};
@@ -165,6 +165,35 @@ test('the arrows and the dashes of a line go on as they went from picture to pic
     assert.ok(looked > 2000, `${sig} on the ${chart}: ${looked} lines followed`);
   }
   setUhpViewport(null);
+});
+
+test('the arrows of a cut and of a cuff point the same way along it whichever copy on it says so, and so they stand when the copies are told anew', () => {
+  for (const sig of ['oo', 'ooo', '23×', '×××', '34*oox', 'o*×', 'oof', 'fff']) {
+    const m = makeModel(parseSignature(sig)), meta = getSceneMeta(m.geo, m.st), ways = new Map();
+    let again = 0;
+    for (const t of scene(m, 3.2, { cache: false }).tiles) for (const em of meta[t.y].lineEnds || []) {
+      const n = apply(t.M, em.n), l = (em.kind === FUNNEL ? tileFunnel : tileLine)(em, t.M, t.par, det(t.M) < 0 ? -1 : 1, n);
+      if (em.kind === LINE && !l.cross && !l.trans) continue;                                                    // (the others have no arrows)
+      const side = Math.sign(n.find((x) => Math.abs(x) > 1e-6)), at = `${l.loop ? 'handle ' : ''}${l.c} ${n.map((x) => Math.round(x * side * 1e4) || 0)}`, way = side * l.orient;
+      if (ways.has(at)) { again++; assert.equal(way, ways.get(at), `${sig}: two copies on the line ${at} point its arrows opposite ways`); }
+      ways.set(at, way);
+    }
+    assert.ok(again > 5, `${sig}: ${again} lines told by more than one copy`);
+  }
+  // (and under a hand, over a print whose marks are the scene's own: pattern.js, scene)
+  for (const [sig, chart] of [['ooo', 'disc'], ['×××', 'disc'], ['oo', 'equi']]) {
+    const v = jetsOver(sig, chart, { print: 'quotient' }), S = mul(rot(0.4), mul(tx(0.17), rot(-0.4))), told = (sc) => sc.lines.filter((l) => l.cross || l.trans).map((l) => ({ c: l.c, orient: l.orient, n: l.n.slice() }));
+    let was = told(v.make(false, false)), looked = 0;
+    for (let k = 0; k < 120; k++) {
+      const now = told(v.step(0.17, 0.4));
+      for (const l of was) {
+        const n = apply(S, l.n), same = now.find((x) => x.c === l.c && Math.abs(Math.abs(mdot(x.n, n)) - 1) < 1e-6);
+        if (same) { looked++; assert.equal(same.orient * Math.sign(mdot(same.n, n)), l.orient, `${sig} on the ${chart}, picture ${k}: the arrows of a line turned round`); }
+      }
+      was = now;
+    }
+    assert.ok(looked > 1500, `${sig} on the ${chart}: ${looked} lines followed`);
+  }
 });
 
 test('a mark goes on turned as it was from picture to picture: in Klein\'s disc its polygon lies otherwise by which of the copies round it tells its frame', () => {
