@@ -116,7 +116,7 @@ function* byPlan(W, pose, ways, orderOf, rest, patterns) {
   const M = W.mirrors, cornerSign = (s) => { const r = M.findIndex((x) => s >= x.firstSide && s <= x.lastSide + 1), i = s - M[r].firstSide, w = ways[r], c = i === 0 ? w.q : i > w.one.length ? w.p : w.one[i - 1]; return signs.get(c); };
   const { read, H, cusps, tips } = readCell(W, cornerSign, p.tube ? TIP_MOUTH : 1);
   yield* rest();
-  const mesh = cellMesh(W, [...cusps, ...tips], patterns), n = mesh.n, pos = new Float32Array(3 * n);
+  const mesh = yield* cellMesh(W, [...cusps, ...tips], patterns, 1, {}, rest), n = mesh.n, pos = new Float32Array(3 * n);
   yield* rest();
   for (let v = 0; v < n; v++) { const c = 1 / (1 + mesh.U[3 * v + 2]); pos[3 * v] = c * mesh.U[3 * v]; pos[3 * v + 1] = c * mesh.U[3 * v + 1]; }
   // (the page's tube has the crowns in the order the surface lists them, whichever of them the front comes to first)
@@ -147,7 +147,7 @@ function* onLeaf(W, pose, names, rest, patterns) {
   const p = pose.pieces[0], pl = p.plate, { H, cusps } = readCell(W);
   if ((pl.interiorCones || []).length || (pl.halfFunnels || []).length || pl.round) return null;
   yield* rest();
-  const two = cellMesh(W, cusps, patterns), kept = [], to = new Int32Array(two.n).fill(-1), tri = [];
+  const two = yield* cellMesh(W, cusps, patterns, 1, {}, rest), kept = [], to = new Int32Array(two.n).fill(-1), tri = [];
   for (let t = 0; t < two.tri.length; t += 3) { const v = [two.tri[t], two.tri[t + 1], two.tri[t + 2]]; if (v.every((x) => !two.piece[x])) tri.push(...v); }
   for (const v of tri) if (to[v] < 0) { to[v] = kept.length; kept.push(v); }
   const n = kept.length, some = (arr, k) => { const out = new arr.constructor(k * n); kept.forEach((v, i) => { for (let j = 0; j < k; j++) out[k * i + j] = arr[k * v + j]; }); return out; };

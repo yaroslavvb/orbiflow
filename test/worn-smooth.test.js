@@ -114,9 +114,9 @@ test('it has no more points than a step of a slider can place in time, and is ma
     const asked = cpu() - t0, steps = placesOf(m), long = [];
     for (let done = false; !done;) { const t = cpu(); ({ done } = steps.next()); long.push(cpu() - t); }
     console.log(JSON.stringify([Math.max(...long), long.reduce((a, b) => a + b, 0), asked]));`], { encoding: 'utf8' }));
-  for (const name of ['2*234', '4*3333', 'oooo']) {
+  for (const name of ['2*234', '4*3333', 'oooo', 'oo*23ii']) {
     const [most, all, asked] = [0, 1].map(() => first(name)).sort((a, b) => a[0] - b[0])[0];
-    // (a quarter of the whole was one step on 2*234)
+    // (a quarter of the whole was one step on 2*234, and the cell's mesh one of 19 ms on oo*23ii)
     assert.ok(most < Math.max(0.06 * all, 9), `${name}: the longest step takes ${most.toFixed(1)} of ${all.toFixed(0)} ms`);
     assert.ok(asked < Math.max(0.12 * all, 12), `${name}: whether it has a figure is said in ${asked.toFixed(1)} ms, and the figure is made in ${all.toFixed(0)}`);
   }

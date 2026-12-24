@@ -238,15 +238,19 @@ function hornLaw(nd, leaves, patterns, reaches) {
 }
 
 /**
- * The cell twice over as a mesh (unfold-handle-mesh.js, foldMesh). A cusp's needle, and that of a mirror's corner at infinity, is cut off straight across where its horn
+ * The cell twice over as a mesh (unfold-handle-mesh.js, foldMesh), in steps (in-steps.js). A cusp's needle, and that of a mirror's corner at infinity, is cut off straight across where its horn
  * ends. And a point of its rim is on its side to the last digit, so that the two leaves meet there: beside a needle the mesh has it a millionth off, and where it has two so, they are one. It has
  * fewer rings than Unfold's (it is cut finer where the figure asks for it: skin-smooth.js). `rows`: how many there are along each half of a handle's tube; `patterns`: hornLaw's; `share`: how many
  * rings it has of the number that Unfold's has; `across`: false where a needle ends with whole triangles instead. (Cut across, some of them are a hair wide, and skin-even.js takes those out.)
  */
-export function cellMesh(W, needles, patterns, rows = 1, { share = SHARE, across = true } = {}) {
-  const mesh = upEvenly(W, foldMesh(W, Math.max(8, Math.round(share * ringsFor(W.cell.k))), rows)), { normals } = W.cell;
+export function* cellMesh(W, needles, patterns, rows = 1, { share = SHARE, across = true } = {}, rest = createRest()) {
+  const folded = foldMesh(W, Math.max(8, Math.round(share * ringsFor(W.cell.k))), rows);
+  yield* rest();
+  const mesh = upEvenly(W, folded), { normals } = W.cell;
+  yield* rest();
   if (!needles.length) return mesh;
-  for (const nd of patterns.length ? needles : []) nd.law = hornLaw(nd, W.leaf ? [0] : [0, 1], patterns, (t) => { for (let v = 0; v < mesh.n; v++) if (inNeedle(nd, { Q: mesh.U.subarray(3 * v, 3 * v + 3), f: 1 }).t < 0.9 * t) return true; return false; });
+  for (const nd of patterns.length ? needles : []) { yield* rest(); nd.law = hornLaw(nd, W.leaf ? [0] : [0, 1], patterns, (t) => { for (let v = 0; v < mesh.n; v++) if (inNeedle(nd, { Q: mesh.U.subarray(3 * v, 3 * v + 3), f: 1 }).t < 0.9 * t) return true; return false; }); }
+  yield* rest();
   const U = Array.from(mesh.U), piece = Array.from(mesh.piece), fade = mesh.fade ? Array.from(mesh.fade) : null, to = [], tri = [], kept = [], on = new Map(), uOf = (v) => [U[3 * v], U[3 * v + 1], U[3 * v + 2]];
   /** How much wider the needle is where a point is than where it ends: the least of them all. (A point of the mesh that is as good as there is there: cut beside it, the edges that meet in it would have an end each, a millionth apart.) */
   const over = (Q) => { let least = Infinity; for (const nd of needles) least = Math.min(least, inNeedle(nd, { Q, f: 1 }).t - HORN_TOP); return least; }, high = Array.from({ length: mesh.n }, (_, v) => { const x = over(uOf(v)); return Math.abs(x) < 0.03 * HORN_TOP ? 0 : x; });
@@ -262,6 +266,7 @@ export function cellMesh(W, needles, patterns, rows = 1, { share = SHARE, across
     return on.get(key);
   };
   for (let t = 0; t < mesh.tri.length; t += 3) {
+    if (!(t & 511)) yield* rest();
     const v = [mesh.tri[t], mesh.tri[t + 1], mesh.tri[t + 2]], out = [];
     if (!v.some((a) => high[a] > 0)) continue;
     if (!across) { tri.push(...v); continue; }
@@ -269,14 +274,20 @@ export function cellMesh(W, needles, patterns, rows = 1, { share = SHARE, across
     for (let i = 2; i < out.length; i++) tri.push(out[0], out[i - 1], out[i]);
   }
   const stands = [], one = [], placeOf = (v) => {
-    const u = uOf(v), [a, b] = normals.map((n, s) => ({ s, d: Math.abs(form(u, n)) })).sort((x, y) => x.d - y.d);
-    return a.d < 1e-5 * u[2] && a.d < 0.05 * b.d ? footOn(normals[a.s], u) : u;
+    // (its nearest side, and how far off the next one is)
+    const u = uOf(v);
+    let near = Infinity, then = Infinity, side = null;
+    for (const n of normals) { const d = Math.abs(form(u, n)); if (d < near) { then = near; near = d; side = n; } else if (d < then) then = d; }
+    return near < 1e-5 * u[2] && near < 0.05 * then ? footOn(side, u) : u;
   }, whole = (v) => { while (one[v] !== v) v = one[v]; return v; };
+  yield* rest();
   for (const v of tri) if (!stands[v]) { stands[v] = placeOf(v); one[v] = v; }
+  yield* rest();
   tri.forEach((a, h) => { const b = tri[h % 3 === 2 ? h - 2 : h + 1], p = stands[a], q = stands[b]; if (Math.hypot(p[0] / p[2] - q[0] / q[2], p[1] / p[2] - q[1] / q[2]) * p[2] * p[2] < 1e-5) one[Math.max(whole(a), whole(b))] = Math.min(whole(a), whole(b)); });
   const left = [];
   for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [whole(tri[t]), whole(tri[t + 1]), whole(tri[t + 2])]; if (a !== b && b !== c && c !== a) left.push(a, b, c); }
   for (const v of left) if (to[v] === undefined) { to[v] = kept.length; kept.push(v); }
+  yield* rest();
   const at = new Float64Array(3 * kept.length), X = new mesh.X.constructor(3 * kept.length), uv = new mesh.uv.constructor(2 * kept.length);
   kept.forEach((v, i) => {
     const u = stands[v], x = apply(W.A, u);
@@ -403,7 +414,7 @@ export function* ballSheet(pose, W, names, marks, rest = createRest(), patterns 
   yield* rest();
   const reach = ballReach({ R: ball.R, ends: ball.ends.filter((e) => e.kind !== 'crown') }, HORN_LOG);
   if (!reach) return null;
-  const mesh = cellMesh(W, [...cusps, ...tips], patterns, ports.length ? rowsUp(ports.map((a) => a.tube)) : 1, made);
+  const mesh = yield* cellMesh(W, [...cusps, ...tips], patterns, ports.length ? rowsUp(ports.map((a) => a.tube)) : 1, made, rest);
   yield* rest();
   const paper = { n: mesh.n, pos: new Float32Array(3 * mesh.n) };
   for (let v = 0; v < mesh.n; v++) { const c = 1 / (1 + mesh.U[3 * v + 2]); paper.pos[3 * v] = c * mesh.U[3 * v]; paper.pos[3 * v + 1] = c * mesh.U[3 * v + 1]; }
