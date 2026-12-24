@@ -1,8 +1,18 @@
 // The copies that an open tile makes of itself (src/open-copies.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { waysOf } from '../src/open-copies.js';
-import { PLANES, apply } from '../src/three-planes.js';
+import { openCopies, waysOf } from '../src/open-copies.js';
+import { PLANES, apply, mul } from '../src/three-planes.js';
+import { whole } from '../src/in-steps.js';
+import { rot, tx } from '../src/hyp.js';
+
+const noRest = function* () {}, all = (what) => whole(openCopies(what, noRest));
+/** A square of the plane that slides onto its four neighbours; and one of the hyperbolic plane that slides along its two axes, whose copies never meet again. */
+const TILES = {
+  flat: () => ({ plane: PLANES[0], mirrors: [], reach: 6, sides: [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => ({ g: [1, 0, x, 0, 1, y, 0, 0, 1] })), ring: [[-0.5, -0.5, 1], [0.5, -0.5, 1], [0.5, 0.5, 1], [-0.5, 0.5, 1]] }),
+  bent: () => ({ plane: PLANES[1], mirrors: [], reach: 4, sides: [0, 1, 2, 3].map((k) => ({ g: mul(rot((k * Math.PI) / 2), mul(tx(1.8), rot((-k * Math.PI) / 2))) })), ring: [1, 3, 5, 7].map((k) => PLANES[1].unit(apply(rot((k * Math.PI) / 4), [Math.sinh(1), 0, Math.cosh(1)]))) }),
+};
+const movedBy = (M, N, ring) => Math.max(...ring.map((p) => { const a = apply(M, p), b = apply(N, p); return Math.hypot(a[0] / a[2] - b[0] / b[2], a[1] / a[2] - b[1] / b[2]); }));
 
 test('the cross-cap\'s one copy goes through the plane of the tile\'s rim, and the rim stays in it', () => {
   const plane = PLANES[-1], ring = Array.from({ length: 24 }, (_, i) => [Math.cos((i * Math.PI) / 12), Math.sin((i * Math.PI) / 12), 0]), opposite = [-1, 0, 0, 0, -1, 0, 0, 0, -1];
@@ -17,4 +27,34 @@ test('the cross-cap\'s one copy goes through the plane of the tile\'s rim, and t
     before = top[2];
   }
   assert.ok(Math.abs(before + 1) < 1e-12);
+});
+
+test('the copies come in one motion: the next set off before the last ones are there, they go with the copy they hang on, and none jumps', () => {
+  for (const [name, tile] of Object.entries(TILES)) {
+    const what = tile(), c = all(what), { steps } = c;
+    assert.ok(steps.length > 3 && steps[0].t0 === 0 && Math.abs(steps.at(-1).t1 - 1) < 1e-12, name);
+    for (let k = 1; k < steps.length; k++) assert.ok(steps[k].t0 < steps[k - 1].t1 - 0.2 * (steps[k - 1].t1 - steps[k - 1].t0) && steps[k].t0 > steps[k - 1].t0 && steps[k].t1 > steps[k - 1].t1, `${name}, turn ${k}`);
+    const N = 400;
+    for (let s = 0; s < N; s++) {
+      let most = 0;
+      for (let i = 1; i < c.count; i++) {
+        const a = c.at(i, s / N), b = c.at(i, (s + 1) / N);
+        if (!b) continue;
+        // (one that comes in now comes from where another copy is)
+        if (!a) { assert.ok(Array.from({ length: c.count }, (_, k) => c.at(k, (s + 1) / N)).some((M, k) => M && k !== i && movedBy(M, b, what.ring) < 0.06), `${name}: copy ${i} comes in from nowhere at ${s / N}`); continue; }
+        const by = movedBy(a, b, what.ring);
+        assert.ok(by < 0.12, `${name}: copy ${i} jumps by ${by} at ${s / N}`);
+        most = Math.max(most, by);
+      }
+      assert.ok(s < 0.02 * N || s > 0.9 * N || most > 1e-4, `${name}: all of them stand at ${s / N}`);
+    }
+  }
+});
+
+test('they are told in the order that they come to rest', () => {
+  for (const tile of Object.values(TILES)) {
+    const c = all(tile());
+    assert.equal(c.landed(0), 1); assert.equal(c.landed(1), c.count);
+    for (const share of [0, 0.1, 0.33, 0.5, 0.77, 0.9, 1]) for (let i = 0; i < c.count; i++) assert.equal(c.at(i, share) === c.at(i, 1), i < c.landed(share), `copy ${i} at ${share}`);
+  }
 });
