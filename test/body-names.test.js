@@ -2,7 +2,7 @@
 // (What a reader of the first body-cut.js saw, Thu 24 Dec 2026: each of these failed then.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decode, doCut, makeModel, preview } from '../src/model.js';
+import { decode, doCut, encode, makeModel, preview, setLen, setTw } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
 import { keyOf } from '../src/tree.js';
 import { bodyAfter, bodyFor } from '../src/body-map.js';
@@ -59,4 +59,22 @@ test('while he turns the body a name keeps its place until another is better by 
     was = now;
   }
   assert.ok([...hops.values()].every((n) => n <= 1), JSON.stringify([...hops]));
+});
+
+test('an address brings a cut back where he left it, with every name at its own point, however far he has slid it', () => {
+  // (until Thu 24 Dec 2026, 15:00, the body was told by whichever naming of its points came nearest to the Lengths and Twists: from about twice its Length a cut round two points of 22222 came back round two others)
+  for (const [sig, ...pair] of [['22222', { f: 0 }, { f: 1 }], ['22222', { f: 0 }, { f: 2 }], ['2223', { f: 1 }, { f: 2 }], ['oo']]) {
+    const start = makeModel(parseSignature(sig)), B = bodyFor(start), m = makeModel(parseSignature(sig)), before = { ...m }, holes = start.st.pants.flat().filter((e) => e.c !== undefined && start.st.cuts[e.c].o !== undefined);
+    const [a, b] = pair.length ? pair : holes.flatMap((x, i) => holes.slice(i + 1).filter((y) => y.c !== x.c).map((y) => [x, y])).find(([x, y]) => preview(m, x, y).ok), says = `${sig} about ${JSON.stringify([a, b])}`;
+    assert.ok(preview(m, a, b).ok, says);
+    const { id } = doCut(m, a, b), body = bodyAfter(B, before, m), L = m.st.cuts[id].len, t = m.st.cuts[id].tw;
+    for (const [by, turn] of [[1, 0], [1.9, 0.2], [2.2, -0.2], [0.6, 0.15]]) {
+      setLen(m, id, L * by); setTw(m, id, t + turn);
+      const again = decode(encode(m)), C = cutBody(body, m), D = cutBody(bodyFor(again), again), { size } = C.base;
+      const at = new Map(namesOn(C).filter((x) => x.f !== undefined).map((x) => [x.key, x.x]));
+      for (const x of namesOn(D)) if (at.has(x.key)) assert.ok(off(x.x, at.get(x.key)) < 0.02 * size, `${says}, ${by} times as long: ${x.key} stands ${(off(x.x, at.get(x.key)) / size).toFixed(2)} away`);
+      const rims = (X) => X.sides.flatMap((q) => q.rim.map((i) => p3(X.X, i))), now = rims(D);
+      for (const q of C.sides.filter((x) => String(x.c) === String(id)).flatMap((x) => x.rim).filter((_, i) => i % 7 === 0).map((i) => p3(C.X, i))) assert.ok(Math.min(...now.map((r) => off(q, r))) < 0.05 * size, `${says}, ${by} times as long: the cut runs elsewhere`);
+    }
+  }
 });

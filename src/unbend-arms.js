@@ -8,9 +8,10 @@
 // the shortest way, and first (OUT): the leaves of the cross-caps come out from one another. Then all neighbours have the same turn before them, or nearly, and the sheet lies down as one. Its triangles have
 // the size of the open tile by then too, and it only bends.
 //
-//   armsOf({ open, tri, W, R, most }, turnVector, rest)  in steps (in-steps.js)  -> { body, at(s, A, O, rest) }
+//   armsOf({ open, tri, W, R, most }, turnVector, rest)  in steps (in-steps.js)  -> { body, first, share(s), at(s, A, O, rest) }
 //        W, R     each triangle's turn, as an axis times its angle and as a matrix (unbend.js)
 //        body     the smooth turn, three numbers a triangle: it is made evenly over the way
+//        first    what is left of a triangle's own beside it, and share(s) how much of that is made at s
 //        at       the triangles' sides at s with the smooth turn still to come: A as they are closed, O as they are open with their whole turn undone (six numbers each)
 //
 // Pure: no DOM, no WebGL.
@@ -111,7 +112,7 @@ export function* armsOf({ open, tri, W, R }, turnVector, rest) {
 
   let out = null, last = null;
   return {
-    body,
+    body, first: left, share: early,
     * at(s, A, O, rest) {
       const share = early(s);
       if (share === 1 && last) return last;

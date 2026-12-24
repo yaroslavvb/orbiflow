@@ -59,8 +59,12 @@ function peel(st) {
   return steps;
 }
 
-/** How far a way of cutting is from the model's: by the logarithm of each Length, by each Twist, and a little for every end that would change its name. */
-const WIDE = 1, TURNED = 1.5, RENAMED = 0.01;
+/**
+ * How far a way of cutting is from the model's: by the logarithm of each Length, by each Twist, for every end that would change its name, and a little for the mirror image of all the curves. An end changes its name only where
+ * there is no other way: the address of a page tells nothing of how its cuts came about, and what he has cut and slid is to stand on the shape where he left it when he comes back. (Until Thu 24 Dec 2026, 15:00, a name
+ * cost next to nothing. From about twice its Length on, a cut round P and Q of 22222 came back round two other tips, P and Q with it: so did 18 of 42 cuts by a random hand, and 1 of them now)
+ */
+const WIDE = 1, TURNED = 1.5, RENAMED = 2, REFLECTED = 0.2;
 const farLength = (L, L0) => WIDE * Math.log(L / L0) ** 2, farTwist = (d) => TURNED * d * d;
 /**
  * The most cuts that are tried for one model: ooo asked for 20 at most and five cone points for 40; genus 4 has more ways than this, and the best of the first is taken.
@@ -223,7 +227,7 @@ export function* liking(home, model, pause) {
       const told = tellIn(at.st, st, withCollars(st, h0, as), ids);
       if (!told) continue;
       for (const over of mirror ? [false, true] : [false]) {
-        let cost = 0;
+        let cost = over ? REFLECTED : 0;
         for (const [c, x] of Object.entries(st.cuts)) {
           const y = told.st.cuts[c];
           cost += farLength(x.len, y.len);

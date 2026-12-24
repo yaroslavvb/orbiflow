@@ -124,3 +124,20 @@ test('a tap means the cone point that is near, the cut where its cuffs are, and 
   assert.equal(p.figure.rims().length, 2);
   assert.deepEqual(p.figure.marks([0, -1, 0]).map((q) => q.key), ['f0', 'f1', 'f2', 'f3', 'c1']);
 });
+
+test('its address brings a cut back where he left it, however far he has slid it', () => {
+  // (until Thu 24 Dec 2026, 15:00, the mark was the one that draws the pattern out the least at the Length and Twist of the address: from about Length 2.9 a level cut came back winding round the shape)
+  for (const [a, b] of PAIRS.flatMap(([x, y]) => [[x, y], [y, x]])) {
+    const p = pillow(); p.cut(a, b);
+    for (const [len, tw] of [[2, 0], [0.8, 0.5], [3, 0.2], [4, -0.3], [5, 0.45], [5, -0.5]]) {
+      setLen(p.m, 1, len); setTw(p.m, 1, tw); p.shape();
+      const again = decode(encode(p.m)), figure = createBodyFigure(again), says = `${a} and ${b}, Length ${len}, Twist ${tw}`;
+      figure.cutAs(again);
+      // (the same line on the shape; and the same print there, which an address may show from another place: as far from point to point)
+      const rim = (f) => f.cut.sides[0].rim.map((v) => [0, 1, 2].map((k) => f.cut.X[3 * v + k])), now = rim(figure);
+      for (const q of rim(p.figure).filter((_, i) => i % 5 === 0)) assert.ok(Math.min(...now.map((r) => Math.hypot(...r.map((v, k) => v - q[k])))) < 0.05 * p.figure.size, `${says}: the cut runs elsewhere`);
+      const far = (f, m) => { const { places } = f.record(m).mesh.at(1); return Array.from({ length: 12 }, (_, i) => Math.hypot(places[3 * (40 * i + 40)] - places[3 * 7], places[3 * (40 * i + 40) + 1] - places[3 * 7 + 1])); }, were = far(p.figure, p.m);
+      far(figure, again).forEach((d, i) => assert.ok(Math.abs(d - were[i]) < 1e-3, `${says}: the print is another one, ${d} and ${were[i]}`));
+    }
+  }
+});

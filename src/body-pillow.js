@@ -48,10 +48,11 @@ const stepsOf = ({ len, tw }) => ({ w: len / 2, s: (tw || 0) * len, h: AREA / le
 const marked = ([a, b, c, d, x, y], u, v) => [a * u + b * v + x, c * u + d * v + y];
 /**
  * The mark of a pillow whose cuts' history is not known, as an address has it: its cone points say which steps are odd and which even, and of all marks that fit, it is the one that draws the pattern out the
- * least from where the square pillow has it.
+ * least from where the square pillow has it. By the Length and Twist, that is, which such a cut has as it comes out of the square pillow, and not by those that he has slid it to: else the cut would be
+ * another on the shape when he comes back to it by its address. (It was at 60 of 165 places of the two sliders: a level cut came back winding round the pillow. A reader found it, Thu 24 Dec 2026)
  */
 function markOf(st) {
-  const to = [], { w, s, h } = stepsOf(st), even = (v) => v % 2 === 0;
+  const [p, q] = st.pair, to = [], { w, s, h } = stepsOf((p + q) % 2 ? { len: 2, tw: 0 } : { len: 2 * Math.SQRT2, tw: p < q ? 0.25 : -0.25 }), even = (v) => v % 2 === 0;
   to[st.pair[0]] = [0, 0]; to[st.pair[1]] = [1, 0]; to[st.other[0]] = [0, 1]; to[st.other[1]] = [1, 1];
   const [x, y] = to[0];
   let best = [1, 0, 0, 1, x, y], least = Infinity;

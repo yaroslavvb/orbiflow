@@ -30,6 +30,10 @@ const ASKEW = 120;
 const LEAF = 12;
 /** So many products of numbers are done between two looks at the clock. */
 const LOT = 3e4;
+/** How much it counts that the border bends on its way as it does at the two ends, where a side of a triangle counts one. */
+const HELD = 30;
+/** A bend of more than this at either end, radians, is a corner; and where the turns about a point differ by more than this from their mean they have none to speak of. Neither is held. */
+const CORNER = 0.5, UNLIKE = 1;
 
 // ---- the matrix ----------------------------------------------------------------------------------------------------------
 
@@ -252,6 +256,55 @@ function* countedOut({ R, thin }, tri, n, root, rest) {
   return { W, most, jump };
 }
 
+/** The vector (x, y, z) turned round w (an axis times its angle) by the share s of it. */
+function turnedBy(w, o, s, x, y, z, out) {
+  const l = Math.hypot(w[o], w[o + 1], w[o + 2]), k = l || 1, a = w[o] / k, b = w[o + 1] / k, c = w[o + 2] / k, co = Math.cos(s * l), si = Math.sin(s * l), d = (1 - co) * (a * x + b * y + c * z);
+  out[0] = co * x + si * (b * z - c * y) + d * a; out[1] = co * y + si * (c * x - a * z) + d * b; out[2] = co * z + si * (a * y - b * x) + d * c;
+  return out;
+}
+
+/**
+ * The border held to its own bends. A cut runs as near as a hair along a row of the closed figure's points, and leaves slivers beside it that tell next to nothing of how the sheet turns: they drew the cut's line to and
+ * fro on its way, by up to a hundredth of the figure's size (the cusp's horn on ∞∗∞, a quarter of the way), where closed and flat it is one smooth line. So each point of the border is to stand off the line between the one
+ * before it and the one after it as it does at the two ends: so much of the one and so much of the other, turned with the sheet about it.
+ *   first, then   the two turns that a triangle makes, one after the other (unbend-arms.js); first: null where there is one alone
+ *   -> [{ a, b, c, k, first, then, shut, flat }]: b between a and c, at the share k of the line between them; its two turns; how far off that line it is closed, and flat with the turns undone
+ */
+function* rimOf({ closed, open, tri, n }, first, then, rest) {
+  const mates = yield* matesOf(tri, n, rest), before = new Int32Array(n).fill(-1), after = new Int32Array(n).fill(-1), many = new Uint8Array(n), out = [], m = tri.length / 3;
+  for (let x = 0; x < 3 * m; x++) if (mates[x] < 0) { const a = tri[x], b = tri[x % 3 === 2 ? x - 2 : x + 1]; after[a] = b; before[b] = a; many[a]++; many[b]++; }
+  yield* rest();
+  // how the sheet turns about each of them: by the triangles there, each as much as it is large
+  const mean = new Float64Array(6 * n), size = new Float64Array(n), off = new Float64Array(n), big = new Float64Array(m);
+  const two = (P, a, b, c) => { const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2]; return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx); };
+  for (let f = 0; f < m; f++) {
+    if (!(f & 511)) yield* rest();
+    if (!many[tri[3 * f]] && !many[tri[3 * f + 1]] && !many[tri[3 * f + 2]]) continue;
+    const a = 3 * tri[3 * f], b = 3 * tri[3 * f + 1], c = 3 * tri[3 * f + 2], w = big[f] = two(closed, a, b, c) + two(open, a, b, c);
+    for (let k = 0; k < 3; k++) { const v = tri[3 * f + k]; size[v] += w; for (let i = 0; i < 3; i++) { if (first) mean[6 * v + i] += w * first[3 * f + i]; mean[6 * v + 3 + i] += w * then[3 * f + i]; } }
+  }
+  for (let v = 0; v < n; v++) if (size[v] > 0) for (let i = 6 * v; i < 6 * v + 6; i++) mean[i] /= size[v];
+  for (let f = 0; f < m; f++) if (big[f]) for (let k = 0; k < 3; k++) {
+    const v = tri[3 * f + k], o = 6 * v;
+    off[v] += big[f] * (Math.hypot(then[3 * f] - mean[o + 3], then[3 * f + 1] - mean[o + 4], then[3 * f + 2] - mean[o + 5]) + (first ? Math.hypot(first[3 * f] - mean[o], first[3 * f + 1] - mean[o + 1], first[3 * f + 2] - mean[o + 2]) : 0));
+  }
+  yield* rest();
+  const at = (P, i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]], long = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), v = [0, 0, 0];
+  /** Where on the way from A to C the point B is, by the two lengths; null at a corner, and where two of them are one point. */
+  const shareOf = (P, a, b, c) => { const A = at(P, a), B = at(P, b), C = at(P, c), u = long(A, B), w = long(B, C), l = long(A, C); return u > 1e-9 && w > 1e-9 && (l * l - u * u - w * w) / (2 * u * w) > Math.cos(CORNER) ? u / (u + w) : null; };
+  for (let b = 0; b < n; b++) {
+    const a = before[b], c = after[b];
+    if (many[b] !== 2 || a < 0 || c < 0 || a === c || !(off[b] < UNLIKE * size[b])) continue;
+    const p = shareOf(closed, a, b, c), q = shareOf(open, a, b, c);
+    if (p === null || q === null) continue;
+    const k = (p + q) / 2, from = (P) => [0, 1, 2].map((i) => P[3 * b + i] - (1 - k) * P[3 * a + i] - k * P[3 * c + i]), turn = mean.slice(6 * b, 6 * b + 6);
+    turnedBy(turn, 3, -1, ...from(open), v); turnedBy(turn, 0, -1, ...v, v);
+    out.push({ a, b, c, k, turn, shut: from(closed), flat: v.slice() });
+    if (!(b & 255)) yield* rest();
+  }
+  return out;
+}
+
 export function* unbendOf({ closed, open, tri, root = 0, alone = false }, rest) {
   const n = closed.length / 3, m = tri.length / 3;
   // from closed to open: each triangle's turn, as a matrix and as a vector
@@ -285,6 +338,8 @@ export function* unbendOf({ closed, open, tri, root = 0, alone = false }, rest) 
     }
     if (!(f & 127)) yield* rest();
   }
+  const rim = yield* rimOf({ closed, open, tri, n }, arms && arms.first, way, rest);
+  for (const { a, b, c } of rim) { count[a] += 2; count[b] += 2; count[c] += 2; }
   // the matrix, a row a point: twice listed neighbours are added up
   const from = new Int32Array(n + 1);
   for (let i = 0; i < n; i++) from[i + 1] = from[i] + count[i];
@@ -296,6 +351,8 @@ export function* unbendOf({ closed, open, tri, root = 0, alone = false }, rest) 
     }
     if (!(f & 511)) yield* rest();
   }
+  const tied = (i, j, w) => { list[put[i]] = j; values[put[i]++] = w; list[put[j]] = i; values[put[j]++] = w; };
+  for (const { a, b, c, k } of rim) { tied(a, b, HELD * (k - 1)); tied(b, c, -HELD * k); tied(a, c, HELD * k * (1 - k)); diag[a] += HELD * (1 - k) ** 2; diag[b] += HELD; diag[c] += HELD * k * k; }
   const start = new Int32Array(n + 1);
   let size = 0;
   for (let i = 0; i < n; i++) {
@@ -313,7 +370,7 @@ export function* unbendOf({ closed, open, tri, root = 0, alone = false }, rest) 
   const factor = yield* factorOf(n, start, list, values, diag, xy, rest);
 
   // The places of the way: its two ends are known.
-  const b = new Float64Array(3 * n), x = new Float64Array(3 * n), made = [Float32Array.from(closed)];
+  const b = new Float64Array(3 * n), x = new Float64Array(3 * n), v = [0, 0, 0], made = [Float32Array.from(closed)];
   for (let key = 1; key < keys - 1; key++) {
     const s = key / (keys - 1), D = arms && (yield* arms.at(s, A, O, rest));
     b.fill(0);
@@ -331,6 +388,11 @@ export function* unbendOf({ closed, open, tri, root = 0, alone = false }, rest) 
       b[v] += g0 * (p0 - q0) + g2 * p0; b[v + 1] += g0 * (p1 - q1) + g2 * p1; b[v + 2] += g0 * (p2 - q2) + g2 * p2;
       b[w] += g1 * q0 - g0 * (p0 - q0); b[w + 1] += g1 * q1 - g0 * (p1 - q1); b[w + 2] += g1 * q2 - g0 * (p2 - q2);
       if (!(f & 255)) yield* rest();
+    }
+    const share = arms ? arms.share(s) : s;
+    for (const { a, b: q, c, k, turn, shut, flat } of rim) {
+      turnedBy(turn, 0, share, ...shut.map((v, i) => v + share * (flat[i] - v)), v); turnedBy(turn, 3, s, ...v, v);
+      for (let i = 0; i < 3; i++) { b[3 * q + i] += HELD * v[i]; b[3 * a + i] += HELD * (k - 1) * v[i]; b[3 * c + i] -= HELD * k * v[i]; }
     }
     for (let y = 0; y < 3; y++) b[3 * pin + y] += hold * ((1 - s) * closed[3 * pin + y] + s * open[3 * pin + y]);
     yield* factor.solve(b, x);

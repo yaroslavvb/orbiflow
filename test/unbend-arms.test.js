@@ -69,3 +69,26 @@ test('a sheet that has no such line opens as it did; and ×, whose untwisting is
     if (name !== 'x') assert.ok(jump < PARTED - 0.5, `${name}: ${jump.toFixed(2)}`);
   }
 });
+
+/** How far the border goes to and fro on the way at s, where closed and flat it is one smooth line: the least of two neighbours that stand off it to opposite sides, in thousandths of the figure's size. */
+function ragged({ closed, tri, n, unbend }, s) {
+  const mates = whole(matesOf(tri, n, never)), after = new Map(), flat = Float64Array.from(unbend.at(1)), now = unbend.at(s), long = (a) => Math.hypot(...a);
+  for (let x = 0; x < tri.length; x++) if (mates[x] < 0) after.set(tri[x], tri[x % 3 === 2 ? x - 2 : x + 1]);
+  const at = (P, i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]], less = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((t, v, i) => t + v * b[i], 0);
+  const smooth = (P, a, b, c) => { const u = less(at(P, b), at(P, a)), v = less(at(P, c), at(P, b)), l = long(u) * long(v); return l > 1e-12 && dot(u, v) / l > Math.cos(0.5); };
+  let most = 0;
+  for (const [a, b] of after) {
+    const c = after.get(b), d = after.get(c);
+    if (c === undefined || d === undefined || ![closed, flat].every((P) => smooth(P, a, b, c) && smooth(P, b, c, d))) continue;
+    const off = (p, q, r) => { const way = less(at(now, r), at(now, p)), from = less(at(now, q), at(now, p)), k = dot(from, way) / (dot(way, way) || 1); return less(from, way.map((v) => k * v)); }, one = off(a, b, c), two = off(b, c, d);
+    if (dot(one, two) < 0) most = Math.max(most, Math.min(long(one), long(two)));
+  }
+  return 1000 * most;
+}
+test('a cut that is one smooth line closed and flat is one on its way: not drawn to and fro by the slivers beside it', () => {
+  // (until Thu 24 Dec 2026, 15:00: 10.7, 2.4, 0.64, 4.6 and 6.6)
+  for (const [name, most] of [['i*i', 2], ['i*3', 1], ['oo', 0.4], ['225ix', 3], ['xxx', 5]]) {
+    const o = made(name), found = [0.25, 0.5, 0.75].map((s) => ragged(o, s));
+    assert.ok(Math.max(...found) < most, `${name}: ${found.map((v) => v.toFixed(2)).join(', ')}`);
+  }
+});
