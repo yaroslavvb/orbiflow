@@ -24,7 +24,7 @@ test('n-1220-112153: src/page.js defaults newly opened 3D printed shapes to quot
   assert.match(src, /else if \(targetTab === 'surface' && printedShape\(m\) && !\(cutting && isPainted\(printedShape\(m\)\)\) && !print\.unpainted && !page\.choice\.printExplicit && !noPrintOn\(m, SURFACE_PRINT\)\) \{\s*(?:\/\/[^\n]*\s*)+print\.kind = SURFACE_PRINT;\s*\}/);
   assert.match(src, /if \(printedShape\(page\.view\.m\) && surfaceViews\.front\(\) === printedShape\(page\.view\.m\) && !print\.unpainted && !page\.choice\.printExplicit && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
   assert.match(src, /if \(allowDefault && available && !print\.unpainted && !page\.choice\.printExplicit && !page\.layout\.decomposing && printedShape\(page\.view\.m\) && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
-  const setPrintBlock = src.slice(src.indexOf('function setPrint('), src.indexOf('function setPrint(') + 700);
+  const setPrintBlock = src.slice(src.indexOf('function setPrint('), src.indexOf('function setPrint(') + 1100);
   const explicitIdx = setPrintBlock.indexOf('if (explicit) page.choice.printExplicit = true;');
   const syncIdx = setPrintBlock.indexOf('if (print.torusMode) takeUp();');
   assert.ok(explicitIdx > 0 && syncIdx > explicitIdx, 'setPrint sets printExplicit before the figure takes the print up');
@@ -33,8 +33,8 @@ test('n-1220-112153: src/page.js defaults newly opened 3D printed shapes to quot
 test('n-1216-110837: gl3 and gl3-printed shaders expose two-sided Plain front/back orientation across o, oo, and **', () => {
   const gl3Src = fs.readFileSync(path.join(REPO, 'src', 'gl3-shaders.js'), 'utf8');
   assert.match(PRINTED_FRAGMENT, /\buCopies\b/);
-  assert.match(gl3Src, /const TORUS_FRAGMENT = `[\s\S]*?\buniform vec4 uTiles;/);
-  assert.match(gl3Src, /bool front = \$\{printed \? '[^']+' : 'uTiles\.x > 0\.0 \|\| gl_FrontFacing'\};/);
+  // (the donut's own shader has it closed alone: it rolls out as every other surface opens, by the printed pass)
+  assert.match(gl3Src, /bool front = \$\{printed \? '[^']+' : 'gl_FrontFacing'\};/);
   // Which side is seen, by the program's own words, of a drawing that stands closed (the triangles of a hyperbolic one run the other way round), and of a figure as it opens: uSide 1, the front of its
   // open tile is the figure's outside, 2 its inside. Flat, the tile and its copies show the side that it opened to; under Plain a copy that has come over a mirror shows its other one.
   const [, said] = /bool front = ([^;]+);/.exec(patchFragment(true)), front = new Function('uSide', 'uSheet', 'uCopies', 'uMotif', 'uFrame', 'gl_FrontFacing', `return ${said};`);

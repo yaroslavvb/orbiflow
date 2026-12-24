@@ -10,8 +10,8 @@
 // 2026 it went over from the nearest copies to its own places on the way, and the whole disc was laid with the first copy.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, decode, shift, settle } from '../src/model.js';
-import { apply, inv, matDiff, mul, rot, tx } from '../src/hyp.js';
+import { makeModel, decode, refreshView, shift, settle } from '../src/model.js';
+import { apply, det, inv, matDiff, mul, rot, tx } from '../src/hyp.js';
 import { printedUnfold } from '../src/printed-unfold.js';
 import { makeOpen, openShape } from '../src/open-unfold.js';
 import { whole } from '../src/in-steps.js';
@@ -58,6 +58,19 @@ test('every triangle is read where the pattern is the same, and once; on oo and 
     if (sig === 'oo' || sig === 'ooo') { assert.ok(near.reach < laid - (sig === 'oo' ? 0.3 : 0.1), `${sig}, slid ${far}: ${near.reach.toFixed(2)}, laid ${laid.toFixed(2)}`); said.push(`${sig} ${laid.toFixed(2)} → ${near.reach.toFixed(2)}`); }
   }
   assert.ok(said.length === 8, said.join('; '));
+});
+
+test('where a print has other colours in a mirror image, none of those is read', () => {
+  let turned = 0;
+  // (as a hand slides the pattern, before the model has settled on the pair of pants that has come to the middle)
+  for (const sig of ['22*i', '22*22', '33*3', '22*2', '32*3', '3*4', '2*32']) for (const far of [0.9, 1.5]) for (const way of [0.2, 1.25, 2.3, 3.35, 4.4, 5.45]) {
+    const home = makeModel(sig), m = refreshView({ ...home, st: { ...home.st, view: mul(mul(mul(rot(way), tx(far)), rot(-way)), home.st.view) }, geo: null }), shape = printedUnfold(m, { disc: true, lens: 1 }), rule = skinPrint(m, 'quotient');
+    // (a part's own frame is taken to its hexagon as it stands by start.M: the copy that is read has the same hand as that, or is a mirror image)
+    const over = (handed) => nearCopies(m, rule, shape.mesh.at(1), shape.home, null, handed).parts.filter((p) => det(mul(m.st.view, p.at)) * det(p.start.M) < 0).length;
+    turned += over(false);
+    assert.equal(over(true), 0, `${sig}, slid ${far}`);
+  }
+  assert.ok(turned > 10, `${turned} parts are read in a mirror image where that does not matter`);
 });
 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };

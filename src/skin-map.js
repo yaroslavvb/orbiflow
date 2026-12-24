@@ -25,6 +25,7 @@
 
 import { apply, applyInto, inv, mcross, mdot, mul, tx, rot, horo, horoNearOn, unitPt, dist, footOn, reflect, I3, ROT_PI } from './hyp.js';
 import { glue } from './pants.js';
+import { homeRoot } from './tree.js';
 
 const len2 = (v) => mdot(v, v), less = (v) => [-v[0], -v[1], -v[2]];
 const unitLine = (v) => { const l = Math.sqrt(Math.abs(len2(v))) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -88,7 +89,7 @@ export function frontOf(model) {
       patches[q].span[i] = [at, ends.length - 1];
     }
   };
-  const first = plain(st.root) ? st.root : st.pants.findIndex((_, y) => plain(y));
+  const own = homeRoot(st), first = plain(own) ? own : st.pants.findIndex((_, y) => plain(y));
   walk(first < 0 ? [...crowned.keys()][0] : first, -1, null);
   return bad || patches.length !== st.pants.filter((_, y) => isPatch(y)).length ? null : { ends, patches };
 }

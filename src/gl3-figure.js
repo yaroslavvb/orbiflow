@@ -339,6 +339,7 @@ export function createFigureMesh() {
         const { r, u, e } = standing(printed), inWorld = (l) => l.map((p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]));
         for (const l of printed.brims || []) extrudeCurve(G, inWorld(l), true, RAIL, red, 8);
         for (const l of printed.figure?.dashes() ?? []) extrudeCurve(G, inWorld(l), false, LOOP * printed.figure.size, th.hi || th.ink, 8);
+        for (const { c, lines } of printed.figure?.arcs() ?? []) for (const l of lines) extrudeCurve(G, inWorld(l), false, LOOP * printed.figure.size, chosen(deco, 'c' + c) ? th.hi || th.ink : th.cut || th.ink, 8);
       }
       else emitModel(G, p, deco, th, beads);
     }

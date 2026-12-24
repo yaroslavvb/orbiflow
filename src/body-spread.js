@@ -8,8 +8,8 @@
 //
 // Pure: no DOM, no WebGL.
 //
-//   wayOut(x, n, { closed, size }, pause)  in steps (in-steps.js) -> { J, R }     for a line on the body, its points x and the normals n there, in order: J the way out to the left of it at each point, so long that
-//                                         the part of it square to the line is 1; R what the point goes besides, for the line to have no corners
+//   wayOut(x, n, { closed, size, ofCircle }, pause)  in steps (in-steps.js) -> { J, R }     for a line on the body, its points x and the normals n there, in order: J the way out to the left of it at each point,
+//                                         so long that the part of it square to the line is 1; R what the point goes besides, for the line to have no corners. ofCircle: how much is rounded (OF_CIRCLE)
 //   openingOf(cut, lines, pause) -> (which, wide, pause) => D     both in steps (in-steps.js): where the points of a cut body go, three numbers each, when these of its cuts stand open by so much: see below
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -38,7 +38,7 @@ function evened(row, closed, odd) {
   return out;
 }
 
-export function* wayOut(x, n, { closed = true, size = 1 } = {}, pause) {
+export function* wayOut(x, n, { closed = true, size = 1, ofCircle = OF_CIRCLE } = {}, pause) {
   const m = x.length / 3, far = [0], last = closed ? m : m - 1, p = (A, i) => { const k = 3 * (i % m); return [A[k], A[k + 1], A[k + 2]]; };
   for (let i = 0; i < last; i++) { const a = p(x, i), b = p(x, i + 1); far.push(far[i] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
   const all = far[last], step = all / (closed ? PLACES : PLACES - 1);
@@ -81,7 +81,7 @@ export function* wayOut(x, n, { closed = true, size = 1 } = {}, pause) {
   // the line with its corners rounded: evened out over that much of it, and what a wide bend has lost by it put back
   let plain = new Float64Array(3 * PLACES);
   for (let q = 0; q < PLACES; q++) plain.set(along(x, q * step), 3 * q);
-  const wide = Math.min(ROUNDED * size, (OF_CIRCLE * all * (closed ? 1 : 2)) / (2 * Math.PI)), times = Math.max(1, Math.round(2 * (wide / step) ** 2));
+  const wide = Math.min(ROUNDED * size, (ofCircle * all * (closed ? 1 : 2)) / (2 * Math.PI)), times = Math.max(1, Math.round(2 * (wide / step) ** 2));
   let once = plain;
   for (let k = 0; k < times; k++) once = evened(once, closed, true);
   let twice = once;
@@ -95,8 +95,9 @@ export function* wayOut(x, n, { closed = true, size = 1 } = {}, pause) {
 
 /** So many sides of the sheet are gone through before the clock is looked at (in-steps.js). */
 const EVERY = 2048;
-/** At most so many rounds, or until no more than this is left of the pulls. */
-const ROUNDS = 20, ENOUGH = 1e-3;
+/** At most so many rounds, or until one of them moves no point by more than this, in radii of the body. (What is left of the pulls does not tell it. Beside a line they are so strong that the spikes of a
+ *  ball with four cusps stood .06 radii off their places when half a hundredth of them was left, and bent as the cut opened.) */
+const ROUNDS = 60, ENOUGH = 1e-4;
 /** Told by few points the sheet is stiffer than it is: what they say is taken so many times. */
 const STIFF = 1.6;
 /** A point pulls well on another that it pulls on by this share of its strongest pull. */
@@ -126,6 +127,8 @@ function coarser({ V, start, to, by }) {
   const into = new Int32Array(V).fill(-1), seeds = [], well = new Float64Array(V);
   for (let v = 0; v < V; v++) { for (let q = start[v]; q < start[v + 1]; q++) well[v] = Math.max(well[v], by[q]); well[v] *= WELL; }
   for (let v = 0; v < V; v++) {
+    // (one that nothing pulls on stays where it is, and may go by any)
+    if (start[v] === start[v + 1]) into[v] = 0;
     let free = into[v] < 0;
     for (let q = start[v]; q < start[v + 1] && free; q++) free = by[q] < well[v] || into[to[q]] < 0;
     if (!free) continue;
@@ -142,6 +145,20 @@ function coarser({ V, start, to, by }) {
     if (into[v] < 0) { into[v] = seeds.length; seeds.push(v); }
   }
   return { ...gathered(seeds.length, (f) => { for (let v = 0; v < V; v++) for (let q = start[v]; q < start[v + 1]; q++) if (to[q] > v && into[to[q]] !== into[v]) f(into[v], into[to[q]], by[q]); }), into };
+}
+/** A sheet of few points solved once for all: { V, reach }, reach[i * V + j] how far the point i goes for a pull of 1 at the point j, with the last of them held. */
+function outright({ V, start, to, by, own }) {
+  const reach = new Float64Array(V * V);
+  for (let v = 0; v < V - 1; v++) { reach[v * V + v] = own[v]; for (let q = start[v]; q < start[v + 1]; q++) if (to[q] < V - 1) reach[v * V + to[q]] -= by[q]; }
+  for (let p = 0; p < V - 1; p++) {
+    const its = reach[p * V + p];
+    // (the last of a part that hangs on nothing is held too)
+    if (!(its > 1e-12 * own[p])) { for (let i = 0; i < V; i++) reach[i * V + p] = reach[p * V + i] = 0; continue; }
+    for (let j = 0; j < V; j++) if (j !== p) reach[p * V + j] /= its;
+    for (let i = 0; i < V; i++) { const f = reach[i * V + p]; if (i === p || f === 0) continue; for (let j = 0; j < V; j++) if (j !== p) reach[i * V + j] -= f * reach[p * V + j]; reach[i * V + p] = -f / its; }
+    reach[p * V + p] = 1 / its;
+  }
+  return { V, reach };
 }
 
 /**
@@ -193,7 +210,8 @@ function across(gone, flips) {
 /**
  * The closed body's sheet, that can be asked how it comes to rest: { of, V, sides, settle }. of: for each of its points the number of the one it is of the surface, V: how many there are. sides: the
  * triangles drawn evenly, each of whose sides pulls by half the cotangent of the angle across from it (part): so the sheet pulls alike everywhere.
- *   settle(b) -> where each of the V points goes, three numbers, when it is pulled by b: so that the sides of the triangles are stretched as little as can be. Together the points stay where they are
+ *   settle(b, near) -> where each of the V points goes, three numbers, when it is pulled by b, told until a round of it moves none by more than `near`: so that the sides of the triangles are stretched as
+ * little as can be. Together the points stay where they are
  */
 function* createRest({ X, tri, weld }, pause) {
   const number = new Int32Array(weld.length).fill(-1);
@@ -226,36 +244,51 @@ function* createRest({ X, tri, weld }, pause) {
     }
     return out;
   };
-  /** Near enough where the pulls r lead to: first the points of a level, then the ones that stand for many, and the points once more. */
+  const { V: few, reach } = outright(levels.at(-1));
+  /**
+   * Near enough where the pulls r lead to: first the points of a level, then the ones that stand for many, and the points once more. The levels between take two turns at it, and the last is solved
+   * outright: a handle, or the spike of a cusp, hangs on the rest by a narrow neck, and comes along with it only as far as the few points of those levels say.
+   */
   function ease(l, r, z) {
-    const level = levels[l];
+    const level = levels[l], { left } = room[l];
     z.fill(0);
-    if (l === levels.length - 1) { for (let k = 0; k < 12; k++) sweep(level, r, z, k % 2 === 1); return; }
-    sweep(level, r, z, false);
-    const { into } = levels[l + 1], { r: below, z: found } = room[l + 1], left = pulls(level, z, room[l].left);
-    below.fill(0);
-    for (let v = 0; v < level.V; v++) for (let k = 0; k < 3; k++) below[3 * into[v] + k] += r[3 * v + k] - left[3 * v + k];
-    ease(l + 1, below, found);
-    for (let v = 0; v < level.V; v++) for (let k = 0; k < 3; k++) z[3 * v + k] += STIFF * found[3 * into[v] + k];
-    sweep(level, r, z, true);
+    if (l === levels.length - 1) { for (let i = 0; i < few; i++) for (let j = 0; j < few; j++) for (let k = 0; k < 3; k++) z[3 * i + k] += reach[i * few + j] * r[3 * j + k]; return; }
+    const { into } = levels[l + 1], { r: below, z: found } = room[l + 1];
+    for (let turn = l ? 0 : 1; turn < 2; turn++) {
+      sweep(level, r, z, false);
+      pulls(level, z, left);
+      below.fill(0);
+      for (let v = 0; v < level.V; v++) for (let k = 0; k < 3; k++) below[3 * into[v] + k] += r[3 * v + k] - left[3 * v + k];
+      ease(l + 1, below, found);
+      for (let v = 0; v < level.V; v++) for (let k = 0; k < 3; k++) z[3 * v + k] += STIFF * found[3 * into[v] + k];
+      sweep(level, r, z, true);
+    }
   }
   const times = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
-  function* settle(b, pause) {
-    const U = new Float64Array(3 * V), r = Float64Array.from(b), first = Math.sqrt(times(b, b));
-    // (what is known of it already, from the answers before)
-    for (const { b: had, U: was } of known) {
-      const share = times(r, had) / times(had, had), less = Math.sqrt(Math.max(0, times(r, r) - share * share * times(had, had)));
-      if (less < 0.5 * Math.sqrt(times(r, r))) for (let i = 0; i < r.length; i++) { r[i] -= share * had[i]; U[i] += share * was[i]; }
+  function* settle(b, near, pause) {
+    const U = new Float64Array(3 * V), r = Float64Array.from(b), A = new Float64Array(3 * V), { z } = room[0];
+    // (what is known of it already, from the answers before, the one that says the most of it first. The same question has the same answer; and one to nearly the same makes room for this one)
+    for (const others = known.slice(); others.length; ) {
+      const all = times(r, r), told = others.map((one) => { const had = times(one.b, one.b), share = times(r, one.b) / had; return { one, share, less: all - share * share * had }; }), { one, share, less } = told.reduce((p, q) => (q.less < p.less ? q : p));
+      if (!(less < 0.25 * all)) break;
+      for (let i = 0; i < r.length; i++) { r[i] -= share * one.b[i]; U[i] += share * one.U[i]; }
+      if (less < 1e-10 * times(b, b)) return U;
+      if (less < 1e-4 * times(b, b)) known.splice(known.indexOf(one), 1);
+      others.splice(others.indexOf(one), 1);
     }
-    const { z } = room[0], A = new Float64Array(3 * V);
+    // (and what those left undone does not add up from answer to answer)
+    pulls(levels[0], U, A);
+    for (let i = 0; i < r.length; i++) r[i] = b[i] - A[i];
     let way = null, last = 0, rounds = 0;
-    for (; rounds < ROUNDS && Math.sqrt(times(r, r)) > ENOUGH * first; rounds++) {
+    for (let moved = Infinity; rounds < ROUNDS && moved > near; rounds++) {
       yield* pause();
       ease(0, r, z);
       const now = times(r, z), on = last ? now / last : 0;
+      if (!(now > 0)) break;
       if (way) for (let i = 0; i < way.length; i++) way[i] = z[i] + on * way[i]; else way = z.slice();
       const step = now / times(way, pulls(levels[0], way, A));
-      for (let i = 0; i < U.length; i++) { U[i] += step * way[i]; r[i] -= step * A[i]; }
+      moved = 0;
+      for (let i = 0; i < U.length; i++) { const by = step * way[i]; U[i] += by; r[i] -= step * A[i]; moved = Math.max(moved, by, -by); }
       last = now;
     }
     const mid = [0, 0, 0];
@@ -392,7 +425,7 @@ export function* openingOf({ X, n, tri, node, twin, facet, corner, base: { sheet
   return function* open(which, wide, pause) {
     const b = new Float64Array(3 * V), D = new Float64Array(3 * n);
     for (const c of which) for (let i = 0; i < b.length; i++) b[i] += wide * pull[c][i];
-    const S = yield* settle(b, pause);
+    const S = yield* settle(b, ENOUGH * size, pause);
     yield* pause();
     for (let i = 0; i < n; i++) if (node[i] === i && lead[i] >= 0) { const F = facet[lead[i]], s = sharesOf(F, i); for (let k = 0; k < 3; k++) { const v = 3 * F3[3 * F + k]; D[3 * i] += s[k] * S[v]; D[3 * i + 1] += s[k] * S[v + 1]; D[3 * i + 2] += s[k] * S[v + 2]; } }
     for (const c of which) { for (const [i, x, y, z] of steps[c]) { D[3 * i] += wide * x; D[3 * i + 1] += wide * y; D[3 * i + 2] += wide * z; } for (const [i, x, y, z] of rounds[c]) { D[3 * i] += x; D[3 * i + 1] += y; D[3 * i + 2] += z; } }

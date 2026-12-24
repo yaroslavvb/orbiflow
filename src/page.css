@@ -217,8 +217,9 @@ html.no-topline .fps-row { display: none; }
 .work[data-torus="tiled"] #stage3 > #labels3, .work[data-torus="tiled"]:not([data-lines]) #stage3 > #c3 { opacity: 0; }
 /* (the Pattern in another chart than the one it unfolded onto: the stage's last picture goes from before it, and torus-print.js empties the stage then) */
 .work[data-torus="tiled"][data-goes] #stage3 > #c3 { transition: opacity 0.4s ease-in-out; }
-/* (its canvases stand one over the other, and all of them under the stage, which has the edges of the tiles) */
-.work[data-torus="tiled"] #stage2 { pointer-events: none; isolation: isolate; }
+/* (its canvases stand one over the other, and all of them under the stage, which has the edges of the tiles. The hand goes through that to the Pattern) */
+.work[data-torus="tiled"] #stage2 { isolation: isolate; }
+.work[data-torus="tiled"] #stage3, .work[data-torus="tiled"] #stage3 > #c3 { pointer-events: none; }
 .work[data-torus="tiled"] #stage2 > :not(canvas) { display: none; }
 /* (--worn: as large as the pane that the Pattern will stand in, torus-print.js, widen) */
 .work[data-torus="paint"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--is); visibility: visible; opacity: 0; }
@@ -1090,6 +1091,8 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .guest .labels > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
 .guest-cap { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .unfview > canvas, .unfview > .labels { pointer-events: none; }
+/* (the last picture of an Unfold that is shut: unfoldview.js, giveBack. The pane may take another shape under it, with the scissors) */
+.unfview > .unf-last { object-fit: contain; }
 .unf-mark, .zip-mark { transition: none; }
 .unf-mark .fig-mark, .zip-mark .fig-mark { opacity: 1; stroke: var(--ground); stroke-width: 1.4; paint-order: stroke; stroke-linejoin: round; }
 .zip-stage { position: absolute; inset: 0; pointer-events: auto; }

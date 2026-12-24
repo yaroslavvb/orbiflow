@@ -24,11 +24,12 @@
 //        pieces  [{ pants, shift }], pieceOf: for each pair of pants the number of its piece, piece: for each triangle; gap: how wide the cuts open, every one as wide
 //        With a part of its cuts the rest stay closed: so a new cut can open while those before it stand open already.
 //   standAt(cut, spread, apart, out) -> out     the positions, three numbers a point
-//   namesOn(cut, { eye, up, was })  -> [{ key, c, s, f, y, i, point, x, out }]   where each end's name stands: beside the point, and the way out from there. A point has a
+//   namesOn(cut, { eye, up, was })  -> [{ key, c, s, f, y, i, point, by, x, out }]   where each end's name stands: beside the point, and the way out from there (by: the point that is to be seen for the name to be shown). A point has a
 //                          number of the cut body, so with standAt it goes with its piece; x is where it is on the closed body. eye, up: where the eye is, as two
 //                          vectors square to each other; the home eye if nothing is said. was: what it said last, where he turns the body: a name stays where it stands until
 //                          another place is better by far
 //   numbersOn(cut, { eye })    -> [{ c, points, x, out }]    where each cut's number stands: on the two points of its rims nearest the eye
+//   arcsOn(cut)                -> [{ c, line }]    the arcs across a plate that are shown: the points of each in turn, on the mesh. Nothing opens along them
 //   loopOn(body, model, [a, b]) -> { len, tri, at, x, n } | null     the closed curve that the page's Cut would cut along, about the ends a and b
 //   hitOn(mesh, positions, from, way) -> { tri, at, t } | null       what a ray meets first
 //   endAt(cut, tri, at) -> { piece, y, i, key, c, f, s, off }        the piece a point of the body belongs to, and the end of that piece that is nearest (off: how far, in the pattern)
@@ -37,9 +38,11 @@ import { apply, dist, horoDist, I3, inv, mcross, mdot, mul, tx, unitLn, unitPt }
 import { findArc } from './carve.js';
 import { keyOf, stepOf } from './tree.js';
 import { createKnife } from './body-mesh.js';
-import { finish, inHexagons, isJoint, ON_LINE, SLIPPED, trueMotion } from './body-map.js';
+import { finish, inHexagons, isJoint, isRound, ON_LINE, SLIPPED, trueMotion } from './body-map.js';
 import { openingOf, wayOut } from './body-spread.js';
 import { createTiles, sidesOver } from './body-tiles.js';
+import { crownNames, crownOver, pastEdge } from './body-crown.js';
+import { evenCuffs } from './body-cuffs.js';
 import { createRest, whole } from './in-steps.js';
 
 /** How far the pieces stand apart, and how wide a cuff is: in radii of the body. */
@@ -49,21 +52,26 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const at3 = (A, i) => [A[3 * i], A[3 * i + 1], A[3 * i + 2]];
 
+/** The neck of a crown is a short way round, and the page's sheet has a seam there that sets the cut aside by up to a quarter of the neck's radius: its bends are rounded over this share of the radius (body-spread.js, OF_CIRCLE). */
+const NECK = 0.7;
 /** A point nearer to the edge of a cuff than this share of its width is taken to be on it: no sliver is left there. */
 const BY_EDGE = 0.006;
 
-/** The cuts of the model that are shown, and part the body: with a pair of pants on either side. */
-export const shownCuts = (st) => Object.keys(st.cuts).filter((c) => st.cuts[c].vis && isJoint(st.cuts[c])).map(Number);
+/** The cuts of the model that are shown, and part the body: with a pair of pants on either side, and closed. */
+export const shownCuts = (st) => Object.keys(st.cuts).filter((c) => st.cuts[c].vis && isRound(st.cuts[c])).map(Number);
 
 // ---- the rims and their cuffs -------------------------------------------------------------------------------------------
 
-/** The frame of a side: how far a place q of its hexagon (q in the hexagon's own frame) lies from the cut, and how far along it. par: is it the back hexagon? */
-function sideFrame({ ref: { geo } }, { y, i }) {
+/**
+ * The frame of a side: how far a place q of its hexagon (q in the hexagon's own frame) lies from the cut, and how far along it. par: is it the back hexagon? The way along goes by side 0 of the cut on
+ * its right and side 1 on its left, seen from outside; so where the pattern lies on the body as its own mirror image (body-tiles.js, hand) it is told backwards.
+ */
+function sideFrame({ tiles: { hand }, ref: { geo } }, { y, i }) {
   const { n, K, len } = geo.hex[y].end[i], k = inv(K);
   return {
     len,
     from: (q) => q[0] * n[0] + q[1] * n[1] - q[2] * n[2],
-    along: (q, par) => { const s = Math.atanh((k[0] * q[0] + k[1] * q[1] + k[2] * q[2]) / (k[6] * q[0] + k[7] * q[1] + k[8] * q[2])) * (par ? -1 : 1); return s - len * Math.floor(s / len); },
+    along: (q, par) => { const s = Math.atanh((k[0] * q[0] + k[1] * q[1] + k[2] * q[2]) / (k[6] * q[0] + k[7] * q[1] + k[8] * q[2])) * (par ? -hand : hand); return s - len * Math.floor(s / len); },
   };
 }
 /** The points of the pants y, each once, with its place in its own hexagon: f(i, q, par). */
@@ -221,7 +229,7 @@ export function* cutting(body, model, { cuts = shownCuts(model.st), gap = GAP, c
   });
   let from = cut.print;
   sides.forEach((side, k) => { side.from = from; side.count = band.filter((b) => b === k).length; from += side.count; });
-  cut.cuts = cuts.map(Number); cut.sides = sides; cut.gap = gap;
+  cut.cuts = cuts.map(Number); cut.sides = sides; cut.gap = gap; cut.wide = wide;
   // (a point that the cuffs' edges have made is on no rim)
   cut.node = Int32Array.from(cut.twin, (t, i) => (i < body.n ? node[i] : t));
   yield* pause();
@@ -234,7 +242,7 @@ export function* cutting(body, model, { cuts = shownCuts(model.st), gap = GAP, c
 /**
  * The lines the body is cut along, as they open: for each cut { c, closed, x, J, R, sides } (body-spread.js, wayOut and openingOf), sides: the numbers of its rim's points on either side.
  */
-function* coursesOf({ X, N, sides, base: { size } }, pause) {
+function* coursesOf({ X, N, sides, base: { size }, ref: { st } }, pause) {
   const courses = [];
   for (const side of sides.filter((x) => x.s === 0)) {
     yield* pause();
@@ -242,7 +250,7 @@ function* coursesOf({ X, N, sides, base: { size } }, pause) {
     // (a slit is a line from the one cone point to the other, and its two lips are the two halves of the rim)
     const half = lips ? rim.findIndex((i, q) => q > 0 && lips[q] === i) : -1, line = lips ? rim.slice(0, half + 1) : rim, x = new Float64Array(3 * line.length), n = new Float64Array(3 * line.length), far = [0];
     line.forEach((i, q) => { x.set(at3(X, i), 3 * q); n.set(at3(N, i), 3 * q); if (q) far.push(far[q - 1] + Math.hypot(...sub(at3(X, i), at3(X, line[q - 1])))); });
-    const { J, R } = yield* wayOut(x, n, { closed: !lips, size }, pause);
+    const { J, R } = yield* wayOut(x, n, { closed: !lips, size, ...(st.cuts[side.c].crown !== undefined && { ofCircle: NECK }) }, pause);
     // (it opens like a mouth, most in its middle)
     if (lips) far.forEach((f, q) => { const wide = Math.sqrt(Math.max(0, Math.sin((Math.PI * f) / far.at(-1)))); for (let k = 0; k < 3; k++) J[3 * q + k] *= wide; });
     // (the way out is to the left of the line as the rim runs: into the piece of side 1, and out of the piece a slit is in, on the lip that it runs along)
@@ -261,11 +269,19 @@ export function* spreading(cut, { cuts = cut.cuts, gap = cut.gap } = {}, pause) 
     for (const z of pants) for (const e of st.pants[z]) if (e.c !== undefined && isJoint(st.cuts[e.c]) && !open.has(Number(e.c))) for (const o of geo.sides[e.c]) if (pieceOf[o.y] < 0) { pieceOf[o.y] = pieces.length; pants.push(o.y); }
     pieces.push({ pants, shift: [0, 0, 0] });
   }
-  let D = new Float64Array(3 * n);
+  const D = new Float64Array(3 * n);
   if (open.size) {
     cut.courses ??= yield* coursesOf(cut, pause);
     cut.opening ??= yield* openingOf(cut, cut.courses, pause);
-    D = yield* cut.opening(cut.courses.flatMap(({ c }, k) => (open.has(c) ? [k] : [])), wide, pause);
+    // (each cut by itself, once for a mesh, and they add up: one that opens leaves those that stand open as they are, and their cuffs)
+    cut.alone ??= new Map();
+    for (const [k, { c }] of cut.courses.entries()) {
+      if (!open.has(c)) continue;
+      const word = `${c} ${wide}`;
+      if (!cut.alone.has(word)) { const its = yield* cut.opening([k], wide, pause); yield* evenCuffs(cut, its, c, pause); cut.alone.set(word, its); }
+      const its = cut.alone.get(word);
+      for (let i = 0; i < D.length; i++) D[i] += its[i];
+    }
     yield* pause();
     // (how far each piece goes as a whole)
     const many = pieces.map(() => 0);
@@ -287,18 +303,22 @@ function pointsOfEnd(cut, y, i) {
   const { ref: { st, geo } } = cut, H = geo.hex[y], E = H.end[i];
   if (E.kind === 'cuff') return rimOf(cut, { y, i, c: Number(st.pants[y][i].c) }).map((p) => p.i);
   let best = -1, least = Infinity;
+  // (a cone point alone in a mirror with corners has its image beyond the mirror, and the body has one of the two: whichever half of the pattern its sheet is)
+  const own = st.pants[y].flatMap((e, j) => (keyOf(e) === keyOf(st.pants[y][i]) ? [j] : []));
   // (two cone points of order 2 and their cut are a segment, with no point of the body of its own: they are on that cut, and there with the pair of pants beyond it)
   if (H.flat) {
-    const c = Number(st.pants[y].find((e) => e.c !== undefined).c), side = { ...geo.sides[c].find((x) => !geo.hex[x.y].flat), c }, F = sideFrame(cut, side), at = conesAlong(cut, y, F)[i];
-    for (const p of rimOf(cut, side)) { const d = Math.abs(p.s - at), off = Math.min(d, F.len - d); if (off < least) { least = off; best = p.i; } }
+    const c = Number(st.pants[y].find((e) => e.c !== undefined).c), side = { ...geo.sides[c].find((x) => !geo.hex[x.y].flat), c }, F = sideFrame(cut, side), along = conesAlong(cut, y, F);
+    for (const p of rimOf(cut, side)) for (const j of own) { const d = Math.abs(p.s - along[j]), off = Math.min(d, F.len - d); if (off < least) { least = off; best = p.i; } }
   // (a cusp is as near as its horocycle is small: a pair of pants may have two, or three)
-  } else { const to = E.kind === 'cusp' ? E.X : E.P; eachPointOf(cut, y, (k, q) => { const d = -mdot(q, to); if (d < least) { least = d; best = k; } }); }
+  } else { const to = own.map((j) => (H.end[j].kind === 'cusp' ? H.end[j].X : H.end[j].P)); eachPointOf(cut, y, (k, q) => { for (const x of to) { const d = -mdot(q, x); if (d < least) { least = d; best = k; } } }); }
   return best < 0 ? [] : [best];
 }
 
 /** The eye's view of the body with its pieces apart, coarsely, is told in so many cells each way; a name is as wide as so many of them, and one that stands in front of the body is so well seen. */
 const CELLS = 128, LETTER = 5, IN_FRONT = 0.3;
-/** How well an eye sees a name at the place x, from 0 to 1: all of it where nothing of the body is before or behind it, and not at all behind the body. */
+/** So far behind the front of the body, in its radii, a place of it is not seen. */
+const BEHIND = 0.05;
+/** { clear, hidden }: how well an eye sees a name at the place p, from 0 to 1: all of it where nothing of the body is before or behind it, and not at all behind the body; and whether a place p of the body is hidden. */
 function clearOf({ X, n, tri, base: { middle, size }, open: { D } }, eye, up) {
   const wide = (2.8 * size) / CELLS, right = cross(up, eye), near = new Float32Array(CELLS * CELLS).fill(-Infinity), U = new Float64Array(n), V = new Float64Array(n), W = new Float64Array(n);
   for (let i = 0; i < n; i++) {
@@ -314,13 +334,21 @@ function clearOf({ X, n, tri, base: { middle, size }, open: { D } }, eye, up) {
       if (u >= 0 && v >= 0 && w >= 0) { const at = u * W[a] + v * W[b] + w * W[c]; if (at > near[y * CELLS + x]) near[y * CELLS + x] = at; }
     }
   }
+  /** May the place p of the body itself be hidden by the body? From 0 to 1, by how many of the cells about it have more of the body before it. */
+  const hidden = (p) => {
+    const d = sub(p, middle), a = Math.floor(dot(d, right) / wide + CELLS / 2), b = Math.floor(dot(d, up) / wide + CELLS / 2), at = dot(d, eye) + BEHIND * size;
+    let sum = 0;
+    for (let k = -1; k <= 1; k++) for (let l = -1; l <= 1; l++) sum += +(near[(b + k) * CELLS + a + l] > at);
+    return Math.min(1, sum / 3);
+  };
   // (a cell at the edge of the name counts by the part of it that the name is on: so it is seen better or worse by little and little as he turns the body)
-  return (p) => {
+  const clear = (p) => {
     const d = sub(p, middle), x = dot(d, right) / wide + (CELLS - LETTER) / 2, y = dot(d, up) / wide + (CELLS - LETTER) / 2, a = Math.floor(x), b = Math.floor(y), at = dot(d, eye), share = (k, f) => (k === 0 ? 1 - f : k === LETTER ? f : 1);
     let sum = 0;
     for (let k = 0; k <= LETTER; k++) for (let l = 0; l <= LETTER; l++) { const u = a + l, v = b + k, z = u >= 0 && v >= 0 && u < CELLS && v < CELLS ? near[v * CELLS + u] : -Infinity; sum += share(l, x - a) * share(k, y - b) * (z === -Infinity ? 1 : z < at ? IN_FRONT : 0); }
     return sum / (LETTER * LETTER);
   };
+  return { clear, hidden };
 }
 /** How far from its rim a name stands; so near to another it can hardly be read, and so near it is a crowd; and by so much another place is to be better for a name to leave the one it has: in radii of the body. */
 const BY_NAME = 0.09, READ = 0.14, CROWDED = 0.22, STAYS = 0.6;
@@ -330,7 +358,7 @@ const BY_NAME = 0.09, READ = 0.14, CROWDED = 0.22, STAYS = 0.6;
  * from the other names, and from the middle. The two names of a cut stand at one point of it, each on its own side of the gap. (Of a slit's one side is nothing: its one name is beside it.)
  */
 export function namesOn(cut, { eye, up, was = [] } = cut.base) {
-  const { ref: { st }, base: { middle, size }, open: { D }, X, N, sides } = cut, clear = clearOf(cut, eye, up), flat = (x) => { const a = dot(x, eye); return x.map((v, q) => v - a * eye[q]); }, things = [], seen = new Set();
+  const { ref: { st }, base: { middle, size }, open: { D }, X, N, sides } = cut, { clear, hidden } = clearOf(cut, eye, up), flat = (x) => { const a = dot(x, eye); return x.map((v, q) => v - a * eye[q]); }, things = [], seen = new Set();
   // a cut has two ends there, and any other end of the surface is by itself
   sides.forEach((side) => { if (side.s === 0) things.push([side, sides[side.other]].filter((x) => x.rim.length)); });
   st.pants.forEach((p, y) => p.forEach((e, i) => {
@@ -340,8 +368,11 @@ export function namesOn(cut, { eye, up, was = [] } = cut.base) {
     seen.add(key);
     things.push([{ key, c: e.c, s: e.s, f: e.f, y, i, rim: pointsOfEnd(cut, y, i) }]);
   }));
+  // (a mirror with corners, and its corners: past the body's edge there)
+  const crowns = crownNames(cut, (y, i) => pointsOfEnd(cut, y, i)), edge = pastEdge(cut, crowns.flatMap((x) => x.rim));
+  for (const x of crowns) things.push([{ ...x, edge }]);
   /** The way out from the k-th point of a rim: away from the body, and to the side's own piece. */
-  const outOf = (x, k) => { const n = at3(N, x.rim[k]); return x.count === undefined ? n : unit(inward(cut, x, k).map((t, q) => n[q] + 0.8 * t)); };
+  const outOf = (x, k) => { const n = at3(N, x.rim[k]); return x.edge ? x.edge.get(x.rim[k]) : x.count === undefined ? n : unit(inward(cut, x, k).map((t, q) => n[q] + 0.8 * t)); };
   const spot = (x, k) => { const v = x.rim[k], o = outOf(x, k); return [0, 1, 2].map((q) => X[3 * v + q] + D[3 * v + q] + BY_NAME * size * o[q]); };
   const apart = (p, o) => Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]) / size, close = (d) => 40 * Math.max(0, READ - d);
   // where each stood when it was asked last: two sides of one cut, and two cuts, may have the same name
@@ -361,12 +392,19 @@ export function namesOn(cut, { eye, up, was = [] } = cut.base) {
     at[t] = best;
     names[t] = best < 0 ? [] : places[best].spots;
   });
-  return things.flatMap((ends, t) => (at[t] < 0 ? [] : ends.map((x) => ({ key: x.key, c: x.c, s: x.s, f: x.f, y: x.y, i: x.i, point: x.rim[at[t]], x: at3(X, x.rim[at[t]]), out: outOf(x, at[t]) }))));
+  // (the stage shows a name while the place that it is for is seen: gl3-names.js, place. The far rim of a crown is behind the near one, and may be nearer to the name: which is for all of that mirror, so
+  // it goes by the nearest place of it that is seen)
+  const goesBy = (x, k) => {
+    if (!x.edge || x.order) return x.rim[k];
+    const name = flat(spot(x, k)), far = x.rim.map((v) => { const p = [0, 1, 2].map((q) => X[3 * v + q] + D[3 * v + q]); return apart(flat(p), name) + 3 * hidden(p); });
+    return x.rim[far.indexOf(Math.min(...far))];
+  };
+  return things.flatMap((ends, t) => (at[t] < 0 ? [] : ends.map((x) => ({ key: x.key, c: x.c, s: x.s, f: x.f, k: x.k, order: x.order, y: x.y, i: x.i, point: x.rim[at[t]], by: goesBy(x, at[t]), x: at3(X, x.rim[at[t]]), out: outOf(x, at[t]) }))));
 }
 /** The way from the rim into the side's own piece, along the body, at the k-th of its points. */
 function inward({ X, N }, { rim, s, lips }, k) {
   const m = rim.length, a = at3(X, rim[(k + m - 1) % m]), b = at3(X, rim[(k + 1) % m]), t = unit(sub(b, a)), n = at3(N, rim[k]);
-  // (a rim is told in the order of side 0, which has its pants on the left of it, seen from outside; the page's body is seen from inside by its pattern)
+  // (a rim is told in the order that has side 0 on the right of it and side 1 on the left, seen from outside: sideFrame)
   const w = unit(cross(n, t));
   return s === 0 || lips ? w.map((v) => -v) : w;
 }
@@ -381,6 +419,26 @@ export function numbersOn(cut, { eye } = cut.base) {
     side.rim.forEach((v, k) => { const x = at3(X, v), d = ends.length ? Math.min(...ends.map((e) => Math.hypot(...sub(x, e)))) : dot(sub(x, middle), eye) + 0.2 * Math.min(0, dot(at3(N, v), eye)); if (d > most) { most = d; best = k; } });
     const points = [side.rim[best], (side.lips ?? sides[side.other].rim)[best]];
     return { c: side.c, points, x: at3(X, points[0]), out: at3(N, points[0]) };
+  });
+}
+
+/**
+ * The arcs that are shown, from mirror to mirror between two corners (∗2223 has one): each a line of the mesh, along which nothing opens: [{ c, line: its points in turn }].
+ */
+export function arcsOn(cut) {
+  const { ref: { st, geo } } = cut;
+  return Object.keys(st.cuts).filter((c) => st.cuts[c].vis && st.cuts[c].arc !== undefined).map(Number).map((c) => {
+    // (a pair of pants with two corners of order 2, or with a cone point of order 2 and its image in the mirror, is squeezed to a segment and holds none of the points)
+    const flat = geo.sides[c].find((q) => geo.hex[q.y].flat), side = { ...geo.sides[c].find((q) => q !== flat), c }, rim = rimOf(cut, side), { len } = st.cuts[c];
+    if (flat && st.pants[flat.y].some((e) => e.twin)) {
+      // (from the mirror it runs to the cone point, and back along itself. The body has one of the two that stand there)
+      const far = (s, x) => Math.abs(s - x - len * Math.round((s - x) / len)), least = (x) => Math.min(...rim.map(({ s }) => far(s, x)));
+      const [cone] = conesAlong(cut, flat.y, sideFrame(cut, side)).filter((x) => x !== undefined).sort((x, y) => least(x) - least(y));
+      return { c, line: rim.sort((a, b) => far(b.s, cone) - far(a.s, cone)).map((p) => p.i) };
+    }
+    // (they are told round the whole curve, of which the arc is a half: it begins after the widest gap)
+    const gap = (k) => (rim[k].s - rim.at(k - 1).s + len) % len || len, first = rim.reduce((best, _, k) => (gap(k) > gap(best) ? k : best), 0);
+    return { c, line: rim.map((_, k) => rim[(first + k) % rim.length].i) };
   });
 }
 
@@ -407,12 +465,13 @@ const LOOKED_AT = 600;
 /**
  * The end of its piece that a point of the body is nearest to, at the shares `at` of the corners of the triangle j. A curve that is not shown is no end, and the page's Cut does not take it for one: so
  * the way goes on over it, from hexagon to hexagon, the nearest first, to a cone point, a cusp, a mirror, a cross-cap, a funnel, or a side of a cut that is open. (From a cusp the way is
- * counted to its horocycle of length 1: carve.js)
+ * counted to its horocycle of length 1: carve.js.) All that hangs on the neck of a crown is the crown, and its corners mean nothing by themselves.
  */
 export function endAt(cut, j, at) {
   const { tiles: { list }, triTile, tri, P, ref: { st, geo } } = cut, own = list[triTile[j]], v = [0, 1, 2].map((k) => 3 * tri[3 * j + k]), shown = new Set(cut.cuts || []);
   const p = [0, 1, 2].map((k) => at[0] * P[v[0] + k] + at[1] * P[v[1] + k] + at[2] * P[v[2] + k]), l = Math.sqrt(-mdot(p, p)), q = apply(inv(own.M), p.map((x) => x / l));
-  const tiles = createTiles(geo, own.y, own.par), todo = [{ t: 0, far: 0 }], seen = new Set([0]);
+  const tiles = createTiles(geo, own.y, own.par), todo = [{ t: 0, far: 0 }], seen = new Set([0]), crown = crownOver(st)[own.y];
+  if (crown !== undefined) return { piece: cut.open ? cut.open.pieceOf[own.y] : 0, y: own.y, i: 0, key: 'c' + crown, c: crown, off: 0 };
   let best = null, off = Infinity;
   for (let count = 0; todo.length && count < LOOKED_AT; count++) {
     // (the nearest of those that are left; it is no farther than the farthest of its sides that the point is beyond)
@@ -420,7 +479,7 @@ export function endAt(cut, j, at) {
     if (far > off) break;
     geo.hex[y].end.forEach((E, i) => {
       const { c } = st.pants[y][i];
-      if (c !== undefined && isJoint(st.cuts[c]) && !shown.has(Number(c))) return;
+      if (c !== undefined && isJoint(st.cuts[c]) && st.cuts[c].crown === undefined && !shown.has(Number(c))) return;
       const d = E.kind === 'cuff' ? Math.abs(Math.asinh(mdot(x, E.n))) : E.kind === 'cusp' ? Math.max(0, horoDist(x, E.X)) : dist(x, E.P);
       if (d < off - 1e-12) { off = d; best = { y, i }; }
     });
@@ -429,8 +488,9 @@ export function endAt(cut, j, at) {
       seen.add(id); todo.push({ t: id, far: Math.asinh(Math.max(0, tiles.beyond(id, q))) });
     }
   }
-  const e = st.pants[best.y][best.i], side = cut.sides && cut.sides.find((x) => x.y === best.y && x.i === best.i);
-  return { piece: cut.open ? cut.open.pieceOf[own.y] : 0, ...best, key: keyOf(e), c: e.c, f: e.f, s: side ? side.s : e.s, off };
+  // (the image of a mirror or of a cone point beyond the mirror is itself)
+  const { twin, ...e } = st.pants[best.y][best.i], side = cut.sides && cut.sides.find((x) => x.y === best.y && x.i === best.i);
+  return { piece: cut.open ? cut.open.pieceOf[own.y] : 0, ...best, key: keyOf(e), c: e.c, f: e.f, k: e.k, s: side ? side.s : e.s, off };
 }
 
 // ---- the loop about two ends --------------------------------------------------------------------------------------------

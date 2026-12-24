@@ -16,18 +16,18 @@
 // the surface and as near as what is read there lets it be, and each triangle is read in the picture that has the most pixels for
 // it. (Where every copy of the surface is alike: printed-near.js. While a print runs, or a slider is held, the one picture does.)
 //
-//   finePlaces(model, made, mesh, { scale, side, most })   steps -> { pictures, blur, one } or null: where the pictures are to stand
+//   finePlaces(model, made, mesh, { scale, side, most, handed })   steps -> { pictures, blur, one } or null: where the pictures are to stand
 //                      made: the mesh in parts (skin-print.js, skinParts, for the Quotient); scale: the screen's pixels to a unit of the
-//                      figure's own; side: the picture's, px; most: no more pictures than this.
+//                      figure's own; side: the picture's, px; most: no more pictures than this; handed: no copy is read that is a mirror image, for the print has other colours there (pebbles.js, turnsInk).
 //                      pictures: [{ from, lens }], from: the view that the print is painted by, lens: how many times nearer than the whole disc.
 //                      blur: the screen's pixels to one of the pictures', by and large (none counts for less than SHARP); one: with one picture
-//   fineParts(model, made, pictures, painted)              steps -> { tri, places, parts: [{ first, count, start, from, picture, read }], pictures }
+//   fineParts(model, made, pictures, painted, handed)      steps -> { tri, places, parts: [{ first, count, start, from, picture, read }], pictures }
 //                      the triangles sorted by the picture and the copy they are read in. read: from the part's own frame to that picture.
 //                      The pictures come back with the lens that takes in all that is read there (painted: they stand as they are, and another mesh is read in them)
 //
 // Pure: no DOM, no GL.
 
-import { inv, mul } from './hyp.js';
+import { det, inv, mul } from './hyp.js';
 import { geoMaxHexR, tilesWithin } from './tile-walk.js';
 import { areaOfState } from './tree.js';
 
@@ -56,11 +56,11 @@ export function toMiddle([x, y, z]) {
 const lensOf = (h) => Math.min(20, Math.sqrt((h + 1) / Math.max(1e-6, h - 1)));
 
 /** For each part, the copies of its hexagon whose middle stands within R of the picture's, as the view stands: nine numbers to each. null: one of them has none so near. */
-function copiesOf(model, parts, R) {
+function copiesOf(model, parts, R, handed) {
   const { geo } = model, by = new Map(parts.map((p) => [keyOf(p), []]));
   const most = Math.acosh(1 + (COPIES * areaOfState(model.st)) / geo.hex.length / (2 * Math.PI));
   for (const t of tilesWithin(geo, Math.cosh(Math.min(R, most)), { max: 2 * COPIES })) if (t && t.y >= 0) by.get(2 * t.y + (t.par ? 1 : 0))?.push(t.M);
-  const out = parts.map((p) => by.get(keyOf(p)));
+  const out = parts.map((p) => { const l = by.get(keyOf(p)); return handed ? l.filter((M) => det(M) * det(p.start.M) > 0) : l; });
   return out.every((l) => l.length) ? out : null;
 }
 
@@ -96,9 +96,9 @@ function lowest({ p, at: [x, y, z] }, copies, c) {
   return [best, [M0[0] * x + M0[1] * y + M0[2] * z, M0[3] * x + M0[4] * y + M0[5] * z, M0[6] * x + M0[7] * y + M0[8] * z]];
 }
 
-export function* finePlaces(model, made, mesh, { scale, side, most }) {
+export function* finePlaces(model, made, mesh, { scale, side, most, handed = false }) {
   let copies = null;
-  for (const R of [3.6, 4.6, 5.6, 6.6]) if ((copies = copiesOf(model, made.parts, R))) break;
+  for (const R of [3.6, 4.6, 5.6, 6.6]) if ((copies = copiesOf(model, made.parts, R, handed))) break;
   if (!copies) return null;
   const px = RADIUS * side, manyOf = () => copies.reduce((s, l) => s + l.length, 0) / copies.length;
   let samples = samplesOf(made, mesh.pos, scale, ASKED), looks = 0;
@@ -146,7 +146,7 @@ export function* finePlaces(model, made, mesh, { scale, side, most }) {
   // (one for the whole surface: about its own middle, as near as it can be)
   let whole = 1;
   for (const s of samples) { const [h, x] = lowest(s, copies, [0, 0, 1]); s.x = x; s.k = 0; whole = Math.max(whole, h); if (tired(s)) yield; }
-  copies = copiesOf(model, made.parts, Math.acosh(whole) + Math.min(Math.acosh(whole), 2.6) + 0.5) || copies;
+  copies = copiesOf(model, made.parts, Math.acosh(whole) + Math.min(Math.acosh(whole), 2.6) + 0.5, handed) || copies;
   yield;
   const every = Math.max(1, Math.ceil((samples.length * manyOf()) / LOOKS));
   samples = samples.filter((_, i) => i % every === 0);
@@ -173,12 +173,12 @@ export function* finePlaces(model, made, mesh, { scale, side, most }) {
   return { pictures: got.pictures.map(({ middle, lens }) => ({ from: mul(toMiddle(middle), model.st.view), lens })), blur: Math.exp(got.sum / all) * SHARP, one: Math.exp(first / all) * SHARP };
 }
 
-export function* fineParts(model, made, pictures, painted = false) {
+export function* fineParts(model, made, pictures, painted = false, handed = false) {
   const { tri, places, parts } = made, { geo, st: { view } } = model, home = inv(view), K = pictures.length;
   // (the pictures' middles as the view stands now, and how high over them the farthest place stood that they are to have)
   const middles = pictures.map(({ from }) => { const M = mul(view, inv(from)); return [M[2], M[5], M[8]]; }), high = pictures.map(({ lens }) => { const l = lens * lens; return (l + 1) / Math.max(1e-9, l - 1); });
   const far = Math.max(...middles.map((c, k) => Math.acosh(Math.max(1, c[2])) + Math.acosh(Math.min(80, high[k]))));
-  const copies = copiesOf(model, parts, far + 0.5) || copiesOf(model, parts, far + 2);
+  const copies = copiesOf(model, parts, far + 0.5, handed) || copiesOf(model, parts, far + 2, handed);
   if (!copies) return null;
   yield;
   const n = tri.length / 3, of = new Uint32Array(n), runs = [], tops = pictures.map(() => 1 + 1e-6), wide = geoMaxHexR(geo);

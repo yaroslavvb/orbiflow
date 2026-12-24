@@ -24,8 +24,10 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   const { disc, stage, cuts, catalog, timeColor: { tcDialog }, guests: { unfOpenBtn, guestKinds, zipNow, unfNow } } = parts;
   const { layout: { both, shown2, shown3, resetFigure }, printMenu: { isPrintMenuOpen, closePrintMenu }, chrome: { isFull, setFull }, about: { infoUp } } = parts;
   const bookOpen = () => catalog.famous.isOpen();
+  /** Is the pattern in sight: under its own tab, or at the end of Unfold? */
+  const seesPattern = () => shown2() || parts.print.lent();
   /** The figure has the keys, and not the pattern. */
-  const onFigure = () => shown3() && (document.activeElement === $('c3') || (!both() && page.layout.mainTab === 'surface'));
+  const onFigure = () => !parts.print.lent() && shown3() && (document.activeElement === $('c3') || (!both() && page.layout.mainTab === 'surface'));
 
   window.addEventListener('keydown', (ev) => {
     if ((ev.key === 'z' || ev.key === 'Z') && !ev.metaKey && !ev.ctrlKey && !ev.altKey && !isTypingTarget(document.activeElement) && !bookOpen() && !infoUp()) {
@@ -75,7 +77,7 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   /** What a key does to the picture that has the keys: nearer, farther, or back to the view that it opens with. */
   function whatPictureDoes(key) {
     const figure = onFigure();
-    if (!figure && !shown2()) return null;
+    if (!figure && !seesPattern()) return null;
     // (a figure that cannot be drawn, with no WebGL, has no zoomBy)
     if (key === '+' || key === '=') return () => (figure ? stage.zoomBy?.(1.2) : disc.zoomBy(Math.log(1.2)));
     if (key === '-' || key === '_') return () => (figure ? stage.zoomBy?.(1 / 1.2) : disc.zoomBy(-Math.log(1.2)));
@@ -97,7 +99,7 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
     // and G to turn it off again, but I don't need a button for it". Not while a field has the keyboard (above); a key
     // held down says it once; and only while the pattern is in sight: under the Surface's tab a press would change a
     // picture that is not there to be seen.)
-    if (ev.key === 'g' || ev.key === 'G') { if (!ev.repeat && shown2()) parts.print.setMarks(!ask.marksOn()); ev.preventDefault(); return; }
+    if (ev.key === 'g' || ev.key === 'G') { if (!ev.repeat && seesPattern()) parts.print.setMarks(!ask.marksOn()); ev.preventDefault(); return; }
     const act = whatPictureDoes(ev.key);
     if (act) { act(); ev.preventDefault(); }
   });
