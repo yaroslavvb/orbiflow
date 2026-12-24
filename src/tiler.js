@@ -9,6 +9,8 @@ import { cusped } from './tree.js';
 import { tileHere } from './tile-locate.js';
 
 export const AHEAD_MARGIN = 0.3;
+/** Farther out than this (a cosh) the camera of a page is counted anew at the next walk, as the hand's own is (model.js, advanceCam). */
+const CAM_FAR = 50;
 
 /**
  * Incremental directional-frontier tiler. Maintains active tiles + boundary frontier in an anchor frame,
@@ -151,9 +153,12 @@ export function createIncrementalTiler() {
     // (from here on geo.cam is where the tiles count the camera while the page's view is this one. That it was so for another view, before the page jumped here, is no longer true, and
     // whoever goes by geo.cam is told so by the epoch. Until Thu 24 Dec 2026 a view that was left by a jump and come back to was taken for one that had not moved, and had the
     // tiles of the place that the page had jumped to: the pictures that a figure wears are drawn each from a place of its own, torus-print.js)
-    if (!relViewIn && !standsAsSaid(geo)) {
+    // And it is counted from here: a view that goes out by a step and comes back by a jump, over and over, as from one of those pictures to the pane's own, took the camera a step farther each time and never back. After a
+    // dozen rests it stood so far out that its numbers had no digit left for where it stands to the tiles, and those were lost, or walked again beside themselves up to the last one there is room for: pictures of o∗642 with
+    // nothing on them (found the same day)
+    if (!relViewIn && (!standsAsSaid(geo) || geo.cam[8] > CAM_FAR)) {
       geo._expectedView = geo.st.view.slice(); geo._expectedRoot = geo.st.root;
-      geo.camEpoch = (geo.camEpoch || 0) + 1; geo.camPrev = null;
+      geo.cam = I3.slice(); geo.camEpoch = (geo.camEpoch || 0) + 1; geo.camPrev = null;
     }
     anchorNo++;
     anchorCam = geo.cam.slice();
