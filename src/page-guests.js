@@ -17,7 +17,7 @@ import { patchOf } from './zipword.js';
 import { createZipView } from './zipview.js';
 import { createUnfoldView } from './unfoldview.js';
 import { gatherOf } from './unfold-gather.js';
-import { printedShape } from './printed-shapes.js';
+import { figureOf, printedShape } from './printed-shapes.js';
 import { isPainted, opensKeyOf, unfoldKeyOf, wornShape } from './skin-sheet.js';
 import { longerBy, makeSome, openOf, opensOnStage } from './open-unfold.js';
 import { poleOf } from './disc-pole.js';
@@ -129,8 +129,8 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     const ends = [...(s.orders || []), ...(s.mirrors || []).flat()];
     return {
       ready: !!made, copies, more, whole: (s.mirrors || []).length === 1 && !((s.orders || []).length || s.handles || s.cross || s.funnels),
-      // (for the words of the note: the geometry, whether it has a point at infinity, whether it runs on without end)
-      told: { geo: m.kind.toLowerCase(), far: ends.includes(Infinity), endless: !!(s.funnels || s.halfFunnels || s.rosette || s.frieze) },
+      // (for the words of the note: the geometry, whether it has a point at infinity, whether it runs on without end. The ∞ of a frieze is no such point: its strip is as wide out there)
+      told: { geo: m.kind.toLowerCase(), far: m.kind === 'H' && ends.includes(Infinity), endless: !!(s.funnels || s.halfFunnels || s.rosette || s.frieze) },
     };
   }
   function unfoldUp(at = null, quiet = false) {
@@ -154,6 +154,8 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           torus: () => (ownOpening() || (stage.setTorusUnfold && rollsOut(printedShape(page.view.m)))) && (print.unpainted ? 'plane' : print.kind),
           own: ownOpening,
           makeOwn: (ms) => makeSome(page.view.m, ms, poleOf(page.view.chartKind)),
+          // (a surface that the scissors had apart comes together first, as when they are put away by themselves)
+          canUnroll: () => { const { at, to } = stage.cuff?.() ?? {}; return (stage.canOpen?.() ?? true) && (at === to || !figureOf(page.view.m)?.cuts.length); },
           // (what the stage has of the open tile and its copies, and where a place of the picture that it opens into stands: for unfold.state())
           count: () => parts.loop.torusPrint.count(),
           spot: (p) => stage.spot?.(p) ?? null,

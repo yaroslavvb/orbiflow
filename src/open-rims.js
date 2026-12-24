@@ -8,7 +8,7 @@
 //   createRails(rims, seams)   rims: [{ points (of a mesh), closed }], seams: [{ points: [[x, y, z]], closed, much }] (where they are now; much: how thick, of 1, which it is without)
 //        -> { verts, tri, lay(mesh, rail, seam, color, over) }, or null where there is neither. verts: laid out as the figure's own (gl3.js, STRIDE), for its own program
 //                                 over: how much of the bare figure, which has its own, is to stand over them (0: it has gone)
-//   createRailPass(gl)         -> draw(rails, mesh, rail, seam, color, over): the buffers on the card; the program is the caller's
+//   createRailPass(gl)         -> draw(rails, mesh, t, rail, seam, color, over): the buffers on the card; the program is the caller's
 
 /** Sides of a rail, and numbers to a point: its place, its normal, its colour with how much of it there is, and what the program is to make of it (a solid colour). */
 const SIDES = 8, WIDE = 12, SOLID = 3;
@@ -63,18 +63,23 @@ export function createRails(rims, seams = []) {
 
 export function createRailPass(gl) {
   const vao = gl.createVertexArray(), points = gl.createBuffer(), faces = gl.createBuffer();
-  let last = null;
+  let last = null, laid = '';
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, points);
   [3, 3, 4, 2].reduce((from, wide, slot) => { gl.enableVertexAttribArray(slot); gl.vertexAttribPointer(slot, wide, gl.FLOAT, false, 4 * WIDE, 4 * from); return from + wide; }, 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces);
   gl.bindVertexArray(null);
-  return (rails, mesh, rail, seam, color, over) => {
-    rails.lay(mesh, rail, seam, color, over);
+  /** t: how far shut the mesh is. (While that and the lines' looks stay, as under the Jets on a sheet that stands half open, they are on the card already) */
+  return (rails, mesh, t, rail, seam, color, over) => {
+    const now = [t, rail, seam, over, ...color].join();
     gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, points);
-    gl.bufferData(gl.ARRAY_BUFFER, rails.verts, gl.DYNAMIC_DRAW);
-    if (last !== rails) { gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, rails.tri, gl.STATIC_DRAW); last = rails; }
+    if (last !== rails || laid !== now) {
+      rails.lay(mesh, rail, seam, color, over);
+      gl.bindBuffer(gl.ARRAY_BUFFER, points);
+      gl.bufferData(gl.ARRAY_BUFFER, rails.verts, gl.DYNAMIC_DRAW);
+      if (last !== rails) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, rails.tri, gl.STATIC_DRAW);
+      last = rails; laid = now;
+    }
     gl.drawElements(gl.TRIANGLES, rails.tri.length, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(null);
   };

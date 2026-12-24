@@ -17,6 +17,7 @@
 
 import { pageLook } from './unfold-look.js';
 import { POLE_GLSL } from './disc-pole.js';
+import { mul } from './three-planes.js';
 
 export const MIRROR = -1;
 /** How wide the lines are, CSS px: the tile's own, those of its copies, and a mirror's among those. */
@@ -58,14 +59,15 @@ layout(location=0) in vec4 aFrom;    // the two ends, as the mesh has them (in a
 layout(location=1) in vec4 aTo;
 layout(location=2) in vec4 aInk;     // the colour, and how wide, CSS px
 layout(location=3) in vec4 aRow0;    // where the copy stands, row by row; and how deep,
-layout(location=4) in vec4 aRow1;    // how much of its edges there is left,
+layout(location=4) in vec4 aRow1;    // how much of its edges there is left (-1: they come with the end of the way),
 layout(location=5) in vec4 aRow2;    // and whether it is on its way over a mirror
 uniform mat4 uVP;
 uniform mat3 uAxes, uPlace;
 uniform vec3 uCentre, uEye;
 uniform vec4 uFrame;
 uniform vec4 uPen;                   // a pixel across and up in the picture's own units; the pixels of the screen to it; how much of their width all the lines have
-uniform vec2 uCopy;                  // how far the tile reaches in the disc, or 0: its copies' edges are as strong wherever they are; how much of the way to the eye a line stands before its sheet
+uniform vec3 uCopy;                  // how far the tile reaches in the disc, or 0: its copies' edges are as strong wherever they are; how much of the way to the eye a line stands before its sheet;
+                                     // and how much there is of the edges that come with the end of the way
 uniform vec2 uShift;                 // where the picture's middle is, on the screen
 uniform float uPole;                 // uPole: the disc that the hyperbolic plane is drawn in (disc-pole.js). The mesh on its way has the places of the picture itself
 uniform int uBall;                   // on a round surface: 1, the ends are places of the globe, each as deep as it lies there; 2, and only its near half has edges
@@ -105,7 +107,7 @@ void main() {
   // In Klein's disc a copy is not as deep as it is wide, and its size is between the two)
   float high = abs(M[2][2]), size = uCopy.x > 0. ? uCopy.x*(1. + uPole)*sqrt((uPole*high + 1.)/(high + uPole))/(high + uPole)*uFrame.x/uPen.x : 1e3, pale = clamp(size/(26.*aInk.w), .3, 1.)*min(1., size/6.);
   if (uBall == 2) w *= smoothstep(-.12, -.02, up);
-  vInk = vec4(aInk.rgb, min(1., w)*aRow1.w*(far ? aTo.w : aFrom.w)*pale);
+  vInk = vec4(aInk.rgb, min(1., w)*(aRow1.w < 0. ? uCopy.z : aRow1.w)*(far ? aTo.w : aFrom.w)*pale);
 }`;
 export const EDGE_FRAGMENT = `
 in vec4 vInk; in vec4 vLine;
@@ -140,19 +142,19 @@ export function createEdgePass(gl, { p, u }) {
   gl.bindBuffer(gl.ARRAY_BUFFER, copies); attr(3, 4, row, 0, 1); attr(4, 4, row, 16, 1); attr(5, 4, row, 32, 1);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, order);
   gl.bindVertexArray(null);
-  const held = { opening: null, inks: null, flat: null, flatInks: null, plan: null, made: -1, over: false, late: 1, count: 0 };
+  const held = { opening: null, inks: null, ends: null, at: null, flat: null, flatInks: null, plan: null, some: null, made: -1, over: false, count: 0 };
   let ends = new Float32Array(0);
 
   const inkOf = (look, kind, copy) => (kind === MIRROR ? [...look.mirror, copy ? WIDE.copyMirror : WIDE.own] : copy ? [...look.copy, WIDE.copy] : [...look.seams[kind % look.seams.length], WIDE.own]);
-  /** What does not change from the one draw to the other, and what is of the frame. left: how much of their width these lines have; place: the figure in the world; copies, reach: they are the copies'. */
-  function begin({ f, w, h, px }, camera, { left = 1, place = null, copies = false, reach = 0, over = false }) {
+  /** What does not change from the one draw to the other, and what is of the frame. left: how much of their width these lines have; place: the figure in the world; copies, reach: they are the copies'; late: so much there is of those that come with the end. */
+  function begin({ f, w, h, px }, camera, { left = 1, place = null, copies = false, reach = 0, over = false, late = 1 }) {
     gl.useProgram(p);
     gl.uniform4f(u.uFrame, f.x, f.y, f.kappa, f.face);
     gl.uniform1i(u.uBall, f.ball && !place ? (over ? 2 : 1) : 0);
     gl.uniform2f(u.uShift, ...f.shift);
     gl.uniform1f(u.uPole, place ? 1 : f.pole);
     gl.uniform4f(u.uPen, 2 / w, 2 / h, px, left);
-    gl.uniform2f(u.uCopy, reach, 0.006);
+    gl.uniform3f(u.uCopy, reach, 0.006, late);
     gl.uniformMatrix3fv(u.uPlace, false, camera);
     if (place) { gl.uniformMatrix4fv(u.uVP, false, place.VP); gl.uniform3fv(u.uEye, place.eye); gl.uniform3fv(u.uCentre, place.at); gl.uniformMatrix3fv(u.uAxes, false, place.axes); }
     // (the copies' lay their depth as well: an edge is drawn by the two that have it, and only the first is to be seen. Where the pieces of one line meet, that made beads
@@ -163,21 +165,25 @@ export function createEdgePass(gl, { p, u }) {
   const end = () => { gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null); };
 
   /**
-   * Round the sheet: `mesh`, as it stands now, with place, the figure in the world, and left, how much there is of the line yet; or (no mesh) as it lies in the picture of its places, so deep.
+   * Round the sheet: `mesh`, as it stands now, t shut, with place, the figure in the world, and left, how much there is of the line yet; or (no mesh) as it lies in the picture of its places, so deep.
    * frame: { f, w, h, px, theme }, the frame of the printed pass (printFrame), the picture's size, CSS px, and the pixels of the screen to one.
    */
-  function onSheet(frame, { edges: { opening }, uv }, camera, { mesh = null, place = null, left = 1, depth = 0, over = false }) {
-    const n = opening.kind.length;
+  function onSheet(frame, { edges: { opening }, uv }, camera, { mesh = null, t = 0, place = null, left = 1, depth = 0, over = false }) {
+    const n = opening.kind.length, at = mesh ? t : `flat ${frame.f.ball}`;
     if (!n || !(left > 0)) return;
-    if (ends.length < 8 * n) ends = new Float32Array(8 * n);
     const { pos, norm } = mesh || {}, look = inksOf(frame.theme);
-    for (let i = 0, k = 0; i < 2 * n; i++, k += 4) {
-      const v = opening.ends[i];
-      if (pos) { ends[k] = pos[3 * v]; ends[k + 1] = pos[3 * v + 1]; ends[k + 2] = pos[3 * v + 2]; ends[k + 3] = Math.min(1, Math.hypot(norm[3 * v], norm[3 * v + 1], norm[3 * v + 2])); }
-      else { ends.set(placeAt(frame.f.ball, uv[2 * v], uv[2 * v + 1]), k); ends[k + 3] = 1; }
-    }
     gl.bindVertexArray(onWay);
-    gl.bindBuffer(gl.ARRAY_BUFFER, lines); gl.bufferData(gl.ARRAY_BUFFER, ends.subarray(0, 8 * n), gl.DYNAMIC_DRAW);
+    // (where nothing has moved they are on the card already)
+    if (held.ends !== opening || held.at !== at) {
+      held.ends = opening; held.at = at;
+      if (ends.length < 8 * n) ends = new Float32Array(8 * n);
+      for (let i = 0, k = 0; i < 2 * n; i++, k += 4) {
+        const v = opening.ends[i];
+        if (pos) { ends[k] = pos[3 * v]; ends[k + 1] = pos[3 * v + 1]; ends[k + 2] = pos[3 * v + 2]; ends[k + 3] = Math.min(1, Math.hypot(norm[3 * v], norm[3 * v + 1], norm[3 * v + 2])); }
+        else { ends.set(placeAt(frame.f.ball, uv[2 * v], uv[2 * v + 1]), k); ends[k + 3] = 1; }
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, lines); gl.bufferData(gl.ARRAY_BUFFER, ends.subarray(0, 8 * n), gl.DYNAMIC_DRAW);
+    }
     if (held.opening !== opening || held.inks !== look) {
       held.opening = opening; held.inks = look;
       gl.bindBuffer(gl.ARRAY_BUFFER, inks); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from([...opening.kind].flatMap((k) => inkOf(look, k, false))), gl.STATIC_DRAW);
@@ -188,7 +194,11 @@ export function createEdgePass(gl, { p, u }) {
     end();
   }
 
-  /** Round the copies, when the share `made` of them is made. over: they lie on the one sheet that has the whole print, and not each on its own; plan: which copies; late: how much there is yet of those that the opening had not planned. */
+  /**
+   * Round the copies, when the share `made` of them is made. over: they lie on the one sheet that has the whole print, and not each on its own; plan: which copies (all those that are on the way,
+   * and with them those that are nearest the picture's middle; or the net of a small tile's, which stays on the card as it is and is moved as one, `by`); late: how much there is yet of those that the
+   * opening had not planned
+   */
   function onCopies(frame, shape, camera, made, over, plan = shape.copies, late = 1) {
     const { edges: { flat: list }, uv } = shape, n = list.kind.length, look = inksOf(frame.theme);
     if (!n) return;
@@ -204,12 +214,15 @@ export function createEdgePass(gl, { p, u }) {
       gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri, gl.STATIC_DRAW);
     }
-    if (held.plan !== plan || held.made !== made || held.over !== over || held.late !== late) {
-      Object.assign(held, { plan, made, over, late, count: 0 });
+    const { by = null } = plan, from = by ? 0 : 1, mine = by ? plan.mine : (i) => i < shape.copies.count;
+    // (a net that is there already is there about every tile. While part of it comes it has to be said which)
+    const set = plan.of ?? plan, some = late < 1 ? by ?? plan : null;
+    if (held.plan !== set || held.made !== made || held.over !== over || (some && held.some !== some)) {
+      Object.assign(held, { plan: set, some, made, over, count: 0 });
       const out = new Float32Array(12 * plan.count);
-      for (let i = 1; i < plan.count; i++) {
-        const M = plan.at(i, made), left = shape.runsOut ? AWAY[plan.depth(i)] ?? 0 : i < shape.copies.count ? 1 : late;
-        if (!M || !(left > 0)) continue;
+      for (let i = from; i < plan.count; i++) {
+        const M = plan.at(i, made), left = shape.runsOut ? AWAY[plan.depth(i)] ?? 0 : some && !mine(i) ? -1 : 1;
+        if (!M || !left) continue;
         const size = Math.abs(M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]));
         if (size < 0.01 && !frame.f.ball) continue;                            // (seen from the side)
         // (each before its own sheet and behind those that lie before that)
@@ -218,7 +231,7 @@ export function createEdgePass(gl, { p, u }) {
       gl.bindBuffer(gl.ARRAY_BUFFER, copies); gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, 12 * held.count), gl.DYNAMIC_DRAW);
     }
     if (held.count) {
-      begin(frame, camera, { copies: true, reach: frame.f.kappa > 0 && !shape.runsOut ? shape.broad : 0, over });
+      begin(frame, by ? mul(camera, by) : camera, { copies: true, reach: frame.f.kappa > 0 && !shape.runsOut ? shape.broad : 0, over, late });
       gl.drawElementsInstanced(gl.TRIANGLES, 6 * n, gl.UNSIGNED_INT, 0, held.count);
     }
     end();
@@ -233,7 +246,7 @@ export function createEdgePass(gl, { p, u }) {
       gl.bindVertexArray(copied ? flat : onWay);
       for (const b of copied ? [corners, copies] : [lines, inks]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, 4 * row, gl.STATIC_DRAW); }
       if (copied) { gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, 24, gl.STATIC_DRAW); gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0, 1); } else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
-      Object.assign(held, { opening: null, flat: null, plan: null });
+      Object.assign(held, { opening: null, ends: null, flat: null, plan: null });
       end();
     },
   };

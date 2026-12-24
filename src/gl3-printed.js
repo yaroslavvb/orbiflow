@@ -493,13 +493,14 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     }
     const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
     seat = t > 0 ? null : { x: w * (1 + f.shift[0]) / 2, y: h * (1 - f.shift[1]) / 2, unit: (w * f.x / 2) * (copy || !f.kappa ? 1 : shape.copies?.grown?.(0) ?? 1), M: f.kappa || !f.camera ? I3 : f.camera };
-    const last = f.ball && tile >= LANDS[-1], whole = f.full || last || frame.lines ? shape.whole?.(f.mid) ?? shape.copies : null;
     // (a strip and a rosette do not fill the plane: what is there beside them is no sheet, and a rule says where the strip's print ends)
     const alone = !!shape.fades && !f.disc && (plain || !!wear?.on);
+    // (at the end: the copies whose edges are drawn, of a small tile a net of thousands; and those that are drawn themselves, where the whole print is on no one sheet)
+    const last = f.ball && tile >= LANDS[-1], all = f.full || last || frame.lines, net = (all && shape.net?.(f.mid)) || null, whole = all && !(net && !plain) ? shape.whole?.(f.mid) ?? shape.copies : null;
     const late = f.full && f.disc && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1;
     // (past the waist of a funnel no copy lies, however many there are: what the pattern has there comes up over the last picture of them)
     const past = late < 1 && shape.edges?.goesOn;
-    const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over, over ? whole : shape.copies, late); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
+    const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over, over ? net ?? whole : shape.copies, late); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
     gl.useProgram(p); common(program);
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
     // shrinks with it too. The flat tile before has the page's plain widths)
@@ -610,7 +611,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
         gl.uniform4f(u.uCuff, 0, 0, 0, 0);
         gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
       }
-      if (pen && t < 1) edges.onSheet(pen, shape, way, { mesh: m, place: { VP: c.VP, eye: c.eye, at, axes }, left: edges.comes(t), depth: -0.001 });
+      if (pen && t < 1) edges.onSheet(pen, shape, way, { mesh: m, t, place: { VP: c.VP, eye: c.eye, at, axes }, left: edges.comes(t), depth: -0.001 });
       if (t > 0 && t < 1) {
         motion.frame = f;
         return motion;

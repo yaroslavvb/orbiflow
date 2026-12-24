@@ -67,6 +67,8 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     // (the pattern that paints the surface is in sight beside it while the scissors are on: a hand may slide it there)
     slotSmall.inert = mode === 'paint' && !parts.layout.both();
     const previous = print.torusMode;
+    // (by now it is known whether the surface has a figure that can open: where it has none the key to Unfold goes gray before it is pressed)
+    if (force || mode !== previous) parts.guests.guestKinds.sync();
     if (mode === previous) back = false;
     if (mode === previous && (!mode || !force)) return;
     if (previous === 'tiled' && (mode === 'paint' || mode === 'plane') && !inTurn && parts.guests.unfNow()) { back = page.pane.dirty2 = page.pane.dirty3 = true; request(); return; }

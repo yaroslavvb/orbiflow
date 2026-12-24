@@ -90,7 +90,7 @@ export function createPageBody({ page, parts }) {
   function pose(p) {
     const m = page.view.m, figure = figureOf(m);
     if (!figure || !p || p.model !== figure.id) return p;
-    const { decomposing } = page.layout, { sel } = page.choice;
+    const decomposing = page.layout.decomposing, sel = page.choice.sel;
     // (where the page has just looked for that cut and found none, it is not looked for once more: on a surface drawn out by far each time takes seconds)
     if (figure.loopAbout(m, decomposing && sel.length === 2 && page.choice.pv?.ok !== false ? sel : [])) foresee(figure, m, sel);
     const wide = decomposing && figure.cuts.length ? ROOM : 1;

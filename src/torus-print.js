@@ -296,7 +296,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const frame = { t: 1, tile: 0, ...way, cell, zoom, off, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, plain: plain(), bare: plain() && isPainted(shape?.id) && !shape.figure, lit: +(plain() || onGlobe(page.print.kind)) };
     if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
     if (shape) frame.fine = fine.of(shape.mesh.at(1), !!shown?.opens);
-    stage.setTorusUnfold?.(told = shape || shown ? { ...frame, shape: shown } : null);
+    // (Plain, and nothing to open yet: the bare figure stands there, though the page has given the stage the one that opens, from the press of Unfold on)
+    const closed = plain() && isPainted(printedShape(page.view.m)) ? { t: 1, tile: 0, bare: true } : null;
+    stage.setTorusUnfold?.(told = shape || shown ? { ...frame, shape: shown } : closed);
   }
   function unfold(frame) {
     journey = frame;
@@ -654,8 +656,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     /** Does its last picture stand over a Pattern in another chart, and go? */
     get goes() { return !!going && !lined; },
     follow() { if (page.print.torusMode === 'tiled') { if (lined || !going) edgesOver(); } else if (plain() && journey) { ({ zoom, off } = endOf()); standShape(); } },
-    /** What there is of the open tile and of its copies now (open-count.js), for the page to say of itself; null where no figure of its own is open. */
-    count() { const open = lined ? opening() : journey && shape && opensOnStage(shape.id) ? opening() : null; return open && countOf(open, lined ? 0 : journey.t, lined ? 1 : journey.tile); },
+    /** What there is of the open tile and of its copies now (open-count.js), for the page to say of itself; null where none is open. */
+    count() {
+      const open = !lined && !journey ? null : shape && opensOnStage(shape.id) ? opening() : lined ? shape : donut() ?? shape;
+      return open?.edges ? countOf(open, lined ? 0 : journey.t, lined ? 1 : journey.tile) : null;
+    },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.view[8])) : 0; },
     /**
