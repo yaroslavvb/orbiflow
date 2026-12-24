@@ -1,7 +1,7 @@
 // page-play.js — Play (play-controller.js) as the page has it: what it asks of the page, and what its start, its stop and a
 // pause of the print do to it.
 //   createPagePlay(…) → what createPlayController hands out
-//   createPlayWarm(…) → { schedulePlayWarm }: Play's line is looked for ahead of the press
+//   createPlayWarm(…) → { schedulePlayWarm, busy }: Play's line is looked for ahead of the press; does anything on the page move
 
 import { request, later } from './loop.js';
 import { ORIGIN } from './hyp.js';
@@ -65,5 +65,5 @@ export function createPlayWarm({ page, ask: { hasPattern }, parts, dom: { active
     if (needless()) return;
     playWarmTimer = setTimeout(() => { playWarmTimer = 0; look(); }, delayMs);
   }
-  return { schedulePlayWarm };
+  return { schedulePlayWarm, busy };
 }

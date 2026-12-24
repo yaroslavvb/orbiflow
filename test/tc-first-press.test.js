@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 
 import { makeModel, pan, setLen, cutsOf } from '../src/model.js';
 import { baseFluidDomain, buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
-import { tcGroup, tcGenSets, tcTurnings } from '../src/tc-kernel.js';
+import { tcAhead, tcGroup, tcGenSets, tcTurnings } from '../src/tc-kernel.js';
 import { wordText } from '../src/tc-group.js';
 import { createGenNamer, namesOf } from '../src/gen-names.js';
 import { tcSet, tcClear } from '../src/tc-store.js';
@@ -109,37 +109,78 @@ test('a press on a chip leaves the piece of surface as it is, and Play\'s list s
   tcClear();
 });
 
-test('what the card has to work out for a surface is worked out while the pointer is on its key, a piece at a time, and the press finds it done', (t) => {
+/** The card on a page of stand-ins: `turn(ms)` is one turn of the loop between two pictures (loop.js, later), with that much time to spare. */
+function cardWithLoop(t, more = {}) {
+  const { pop, key, come } = cardPage(t), page = { view: {} }, queue = [], at = { base: null, made: 0 };
+  const card = createTcDialog({ pop, key, page, getBase: () => at.base, overlay: null, still: () => false, defer: (f) => { queue[0] = f; }, ...more });
+  const turn = (ms = 0) => { const f = queue.shift(); if (f && f(ms) === true) queue[0] = f; };
+  return {
+    key, come, card, queue, turn,
+    /** A surface with nothing worked out for it yet: in another shape than the last time, where it has a cut. */
+    show(sig) { const m = makeModel(sig), cut = cutsOf(m)[0]; if (cut) setLen(m, cut.id, 1.1 + 0.1 * at.made++); page.view.m = m; at.base = baseFluidDomain(m); },
+    /** The calls of Math of each turn from now until there is nothing left to do. */
+    turns() { const out = []; while (queue.length) out.push(callsOf(Math, MATH, turn)); return out; },
+    /** Those of a press that opens the card. */
+    toOpen() { const n = callsOf(Math, MATH, () => card.open('color')); card.close(); return n; },
+  };
+}
+const sum = (list) => list.reduce((a, x) => a + x, 0);
+
+test('what the card has to work out for a surface is worked out while the pointer is on its key, in short steps, and the press finds it done', (t) => {
   // (a first press took 19 ms on an M4 with all of the above, and a later one 6: more than one picture's time still.
-  //  A mouse comes to the key before it presses it, and a finger is on it for some 80 ms)
-  const { pop, key, come } = cardPage(t), page = { view: {} }, queue = [];
-  let base = null;
-  const card = createTcDialog({ pop, key, page, getBase: () => base, overlay: null, still: () => false, defer: (f) => queue.push(f) });
-  const turn = () => { const f = queue.shift(); if (f && f() === true) queue.push(f); };   // (as the loop does it: loop.js, later)
-  /** The calls of Math of each turn that follows. */
-  const pieces = () => { const out = []; while (queue.length) out.push(callsOf(Math, MATH, turn)); return out; };
-  const toOpen = () => { const n = callsOf(Math, MATH, () => card.open('color')); card.close(); return n; };
+  //  A mouse comes to the key before it presses it, and a finger is on it for some 80 ms. The work goes between two
+  //  pictures, so no step of it may be long: `ooo` takes 1.3 million calls of Math in all, some 30 ms on that M4)
+  const { key, come, queue, show, turn, turns, toOpen } = cardWithLoop(t);
   tcClear();
-  for (const sig of ['*642', 'oo', '*2223', '333', '3333', '*632']) {
-    // (another piece of the surface, in another shape where it has a cut: nothing is worked out for it yet)
-    let n = 0;
-    const anew = () => { const m = makeModel(sig), cut = cutsOf(m)[0]; if (cut) setLen(m, cut.id, 1.1 + 0.1 * n++); page.view.m = m; base = baseFluidDomain(m); };
-    anew();
+  for (const sig of ['*642', 'oo', 'ooo', '*2223', '333', '3333', '*632', 'oiii']) {
+    show(sig);
     const alone = toOpen();
-    anew();
+    show(sig);
     come('pointerenter');
-    assert.equal(pieces().length, 4, `${sig}: the smaller sets, the names, and what each tab says`);
+    const steps = turns();
+    assert.ok(Math.max(...steps) < 40000, `${sig}: the longest of ${steps.length} steps has ${Math.max(...steps)} calls of Math, all of them ${sum(steps)}`);
     const pressed = toOpen();
     assert.ok(pressed < 0.1 * alone, `${sig}: the press has ${pressed} calls of Math to make, ${alone} with nothing ready`);
     // (a finger on the same key, or the mouse once more: there is nothing left to do)
     come('pointerenter'); come('pointerdown');
-    assert.equal(pieces().reduce((a, x) => a + x, 0), 0, `${sig}: it is done once`);
+    assert.equal(sum(turns()), 0, `${sig}: it is done once`);
   }
+  // (a press that comes before the end goes on from there, and a turn takes as many steps as it has time for)
+  show('oo');
+  const alone = toOpen();
+  show('oo'); come('pointerdown');
+  const before = sum([callsOf(Math, MATH, turn), ...Array.from({ length: 49 }, () => callsOf(Math, MATH, turn))]), left = toOpen();
+  assert.ok(before > 0.2 * alone && left < alone - 0.9 * before, `oo: ${before} calls of Math ahead of the press, ${left} in it, ${alone} with nothing ready`);
+  turns(); show('oo'); come('pointerenter'); turn(1e6);
+  assert.equal(queue.length, 0, 'one long turn is enough');
   // (a gray key opens no card, and nothing is worked out for it)
   key.dataset.none = '1';
-  page.view.m = makeModel('*2224'); base = baseFluidDomain(page.view.m);
-  come('pointerenter');
-  assert.equal(pieces().reduce((a, x) => a + x, 0), 0, 'the key is gray');
+  show('*2224'); come('pointerenter');
+  assert.equal(sum(turns()), 0, 'the key is gray');
+  tcClear();
+});
+
+test('it is worked out as well once the page has rested with a new surface, and waits where something moves or a hand comes', (t) => {
+  // (a finger is on the key for 80 ms, and on a slow phone the work is more than that)
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let still = true;
+  const { card, queue, show, turn, turns, toOpen } = cardWithLoop(t, { atRest: () => still });
+  tcClear();
+  show('oo'); const alone = toOpen();
+  show('oo'); card.sync();
+  t.mock.timers.tick(1400);
+  assert.equal(queue.length, 0, 'the surface has just come');
+  still = false; t.mock.timers.tick(200);
+  assert.equal(queue.length, 0, 'it moves');
+  still = true; t.mock.timers.tick(500);
+  assert.equal(queue.length, 1, 'it rests');
+  assert.ok(callsOf(Math, MATH, turn) > 0, 'the first step is made');
+  still = false;
+  assert.equal(sum(turns()), 0, 'a hand has come, and it is left');
+  still = true; t.mock.timers.tick(500);
+  assert.ok(sum(turns()) > 0.8 * alone, 'the hand is gone, and it is gone on with');
+  const pressed = toOpen();
+  assert.ok(pressed < 0.1 * alone, `the press has ${pressed} calls of Math to make, ${alone} with nothing ready`);
   tcClear();
 });
 
@@ -156,6 +197,8 @@ test('the sets of generators and their names are those of Wed 23 Dec 2026 on 201
     const said = (m) => {
       const base = baseFluidDomain(m), grp = base && tcGroup(base);
       if (!grp) return [];
+      // (some steps of the search made ahead, on each surface another number of them: it is gone on with from there)
+      for (let s = 0; s < (7 * i) % 60; s++) tcAhead(base);
       const gens = tcGenSets(base), names = namesFor(m, base, gens);
       return gens.map((set, s) => set.map((g, j) => `${wordText(g.word)}: ${names[s][j]}`).join(', '));
     };

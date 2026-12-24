@@ -2,7 +2,7 @@
 // that open the card (src/tc-ui.js) and press in it.
 
 /**
- * The stand-ins, which are put back after the test `t`: `pop`, the card's element; `key`, the key that opens it; `writes()`,
+ * The stand-ins, which are put back after the test `t`: `pop`, the card's element; `key`, the key that opens it, which is shown; `writes()`,
  * how often the card was written since it was last asked; `press(data)`, a click on a control of the card that has that
  * data; and `come(type)`, a pointer that comes to the key ('pointerenter') or goes down on it ('pointerdown').
  */
@@ -21,7 +21,7 @@ export function cardPage(t) {
   const pop = el(), key = el(), tellPop = heardBy(pop), tellKey = heardBy(key);
   let html = '', n = 0;
   Object.defineProperty(pop, 'innerHTML', { get: () => html, set: (v) => { html = v; n++; } });
-  pop.ownerDocument = doc;
+  pop.ownerDocument = doc; key.hidden = false;
   return {
     pop, key, writes: () => { const w = n; n = 0; return w; },
     press: (dataset) => { const chip = Object.assign(new Element(), { dataset, closest: () => chip, getAttribute: () => null }); tellPop('click', { target: chip }); },

@@ -32,8 +32,8 @@ import { createTcEdit } from './tc-edit.js';
 import { createTcHover, rowOf } from './tc-hover.js';
 import { createTcStand } from './tc-stand.js';
 import { noColoring } from './tc-open.js';
-import { tcGenSets } from './tc-kernel.js';
 import { genLabel, setLabel } from './tc-marks.js';
+import { nowMs } from './browser.js';
 
 export { fracText, timeDirSvg, genLabel, setLabel, genDiagramSvg, setDiagramHtml, parseCycles, inkCss } from './tc-marks.js';
 export { permCycleGroups } from './tc-group.js';
@@ -76,7 +76,9 @@ const nameOf = (g, set) => (set ? wordText(g.word).replace(/ /g, '') : g.name);
  *   getBase()  the surface's own domain for the fluid (not a kernel's), or null while there is none
  *   overlay    tc-over.js's overlay: show(M), hide()
  *   still()    it stands still (the Scrolls): the card has the colours alone, and no tab for time
- *   defer?(f)  f is called between two pictures, and once more after a later one as long as it returns true
+ *   defer?(f, ms)  f is called between two pictures with the time it may take, `ms` at the most, and again after a later one
+ *              as long as it returns true
+ *   atRest?()  nothing on the page moves, and no hand has been on it for a while
  *   onBeforeOpen?(), onOpen(), onClose(), onChange(), onTabSwitch({ from, to, offsetPx }), onCentreGen(base, set, i)
  */
 export function createTcDialog(deps) {
@@ -91,7 +93,7 @@ export function createTcDialog(deps) {
   /** It stands still (the Scrolls): there is nothing for an offset in time to do, and the card offers none. */
   const still = () => typeof deps.still === 'function' && !!deps.still();
   const isOpen = () => open, viewNow = () => view;
-  const { look, countsOf } = createTcLook({ page, getBase: deps.getBase });
+  const { look, lookBy, countsOf } = createTcLook({ page, getBase: deps.getBase });
   const { stand, lockSheetHeight, free } = createTcStand({
     pop, isOpen, view: viewNow, still, otherTab: () => panelHtml(view, tab === 'color' ? 'time' : 'color', lastPanelCtx).html,
   });
@@ -136,20 +138,34 @@ export function createTcDialog(deps) {
     lit.show();
   }
 
-  // What the first press on a surface has to work out: the smaller sets of generators, their names, and the counts that each
-  // tab has anything to set in. It was half of that press still on 23 Dec 2026. A mouse comes to the key before it presses it,
-  // and a finger is on it for some 80 ms: it is worked out then, a piece between two pictures, and the press finds it done.
-  let readied = { base: null, step: 0 };
-  function ready() {
-    const base = open || deps.key.dataset.none === '1' ? null : deps.getBase();
-    if (!base) return false;
-    if (readied.base !== base) readied = { base, step: 0 };
-    const step = readied.step++;
-    if (step === 0) tcGenSets(base);
-    else if (step < 4) { const v = look(); if (step > 1) panelHtml(v, step === 2 ? 'color' : 'time', told(v)); }
-    return step < 3;
+  // What the first press on a surface has to work out: the generators and their relations, the smaller sets, the names of them
+  // all, and the counts that each tab has anything to set in. It was half of that press still on 23 Dec 2026. It is worked out
+  // ahead, some steps between two pictures, and the press finds it done.
+  function* ahead(base) {
+    const v = yield* lookBy(base);
+    for (const which of ['color', 'time']) { yield; panelHtml(v, which, told(v)); }
   }
+  let readied = { base: null, steps: null };
+  /** Some more of it, for `ms`: whether there is more to come. */
+  function ready(ms = 0) {
+    const base = open || deps.key.hidden || deps.key.dataset.none === '1' ? null : deps.getBase(), until = nowMs() + ms;
+    if (!base) return false;
+    if (readied.base !== base) readied = { base, steps: ahead(base) };
+    do if (readied.steps.next().done) return false; while (nowMs() < until);
+    return true;
+  }
+  // (a mouse comes to the key before it presses it, and a finger is on it for some 80 ms)
   if (deps.key && deps.defer) for (const on of ['pointerenter', 'pointerdown']) deps.key.addEventListener(on, () => deps.defer(ready));
+  // (80 ms are not enough on a phone: it is begun as well once the page has rested for a while with a new surface up, and it
+  //  waits again where something moves or a hand comes)
+  let resting = 0;
+  function readyAtRest(wait) {
+    clearTimeout(resting);
+    resting = setTimeout(() => {
+      if (deps.atRest()) deps.defer((ms) => { if (deps.atRest()) return ready(ms); readyAtRest(500); return false; }, 2);
+      else readyAtRest(500);
+    }, wait);
+  }
 
   /** What a press does, and the card written for it, once: the assignment that it puts on would have it written as well. */
   function press(does) {
@@ -315,7 +331,9 @@ export function createTcDialog(deps) {
   }
 
   return {
-    open: openPop, close, toggle: (which) => (open ? close(true) : openPop(which)), isOpen, sync: (force = false) => render(!!force),
+    open: openPop, close, toggle: (which) => (open ? close(true) : openPop(which)), isOpen,
+    /** Another surface is up, or another print: the card is looked at again, or made ready for its next opening. */
+    sync: (force = false) => { render(!!force); if (!open && deps.atRest) readyAtRest(1500); },
     /** For the checks: what the card shows. */
     state: () => {
       if (!open || !view) return { open: false };

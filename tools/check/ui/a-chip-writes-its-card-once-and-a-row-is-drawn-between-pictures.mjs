@@ -8,7 +8,7 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 // 9 ms of it for *642 on an M4. The class: every kind of chip on the card, and the three lists that light a generator
 // over the picture.
 // And the first press on the key for a surface: its generators' names were found inside it, where a mouse that comes to
-// the key or a finger that goes down on it leaves the time for them before the press.
+// the key or a finger that goes down on it leaves the time for them before the press, and a page at rest the more.
 // Counts alone, no times: they are the same on every machine.
 
 /** From now on: how often the card is written, and how often the generator's canvas is drawn, inside a frame's callback and outside one. */
@@ -34,15 +34,15 @@ section('a press on a chip writes Time + Color once, and the generator of the ro
     await rest(P);
     await watch(P);
 
-    // 1. The card.
-    await P.hover('#print-tc');
-    await waitFrames(P, 30);
+    // 1. The card: with a mouse that comes to its key, and with no hand before the press on a page that has rested.
+    const mouse = sig === '*642' || sig === '333';
+    if (mouse) { await P.hover('#print-tc'); await waitFrames(P, 30); } else await P.waitForTimeout(6000);
     await take(P);
-    await P.click('#print-tc');
+    if (mouse) await P.click('#print-tc'); else await P.evaluate(() => document.getElementById('print-tc').click());
     await P.waitForSelector('#tc-pop .tc-gen');
     const first = await take(P);
     ok(first.writes === 1, sig + ': the card opens with one writing');
-    ok(first.sums < 500, sig + ': and what it says of the surface was worked out while the pointer was on the key', first.sums + ' calls of Math');
+    ok(first.sums < 500, `${sig}: and what it says of the surface was worked out ${mouse ? 'while the pointer was on the key' : 'while the page rested'}`, first.sums + ' calls of Math');
     const presses = [];
     for (const [tab, acts] of [['color', ['n', 'col', 'none', 'set']], ['time', ['m', 'time', 'dir', 'none']]]) {
       await P.click('#tc-tab-' + tab);
