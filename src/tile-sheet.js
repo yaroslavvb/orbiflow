@@ -151,7 +151,7 @@ export function hullOf(points) {
   const ring = half(all).concat(half(all.reverse())).map((q) => q.p);
   if (ring.length < 3) return null;
   const n = ring.length, N = normalsOf(ring), at = (list, i) => Float64Array.from({ length: n + 1 }, (_, k) => list[k % n][i]);
-  return { n, x: at(ring, 0), y: at(ring, 1), z: at(ring, 2), nx: at(N, 0), ny: at(N, 1), nz: at(N, 2), long: Float64Array.from(ring, (p, k) => Math.cosh(dist(p, ring[(k + 1) % n]))), h: new Float64Array(n + 1) };
+  return { n, x: at(ring, 0), y: at(ring, 1), z: at(ring, 2), nx: at(N, 0), ny: at(N, 1), nz: at(N, 2), long: Float64Array.from(ring, (p, k) => Math.cosh(dist(p, ring[(k + 1) % n]))) };
 }
 
 /**

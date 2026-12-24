@@ -254,6 +254,20 @@ test('no picture of a hand\'s way walks the surface anew, however far it goes, a
 
 // (o2222 on the half-plane at zoom 8 was one flat grey until the second reading of 24 Dec 2026, and 234567 one flat brown: a large star that covered the middle of
 // the picture was called out of it. 642, whose stars are small, was all that was asked here)
+// (a copy that has gone out is found again beside those that stayed)
+test('a hand that goes there and straight back has the list that it began with', () => {
+  for (const [sig, chart] of [['642', 'band'], ['237', 'uhp'], ['335', 'disc'], ['433', 'klein'], ['24i', 'band'], ['3333', 'uhp'], ['*2223', 'band']]) for (const a of [0.2, 1.6]) {
+    const v = quotient(sig, chart), at = (list) => [...list].map(({ y, par, Mc: c }) => `${y}/${par} ${(c[2] / c[8] + 1e-9).toFixed(5)} ${(c[5] / c[8] + 1e-9).toFixed(5)}`), step = (d) => v.step(mul(rot(a), mul(tx(d), rot(-a))));
+    const was = at(v.make(false).tiles), walked = protoStats.fullRebuilds;
+    for (let k = 0; k < 9; k++) step(0.09);
+    for (let k = 0; k < 9; k++) step(-0.09);
+    const now = new Set(at(v.make(false).tiles));
+    assert.equal(protoStats.fullRebuilds, walked, `${sig} on the ${chart}: made anew`);
+    assert.equal(was.filter((t) => !now.has(t)).length, 0, `${sig} on the ${chart}: tiles that were there before, of ${was.length}`);
+  }
+  setUhpViewport(null);
+});
+
 test('zoomed in and out again, and in a window of another size, the list is the picture\'s', () => {
   const views = [1.3, 3, 11].flatMap((zoom) => ['band', 'uhp', 'disc'].map((chart) => ['642', chart, zoom])).concat(['o2222', '234567', '22*i', 'o22', '3333', '2,3,30'].flatMap((sig) => [5, 8, 15].map((zoom) => [sig, 'uhp', zoom])), ['3333', '234567', 'o2222'].flatMap((sig) => [3, 8].map((zoom) => [sig, 'band', zoom])), [['237', 'klein', 6], ['433', 'disc', 14]]);
   for (const [sig, chart, zoom] of views) {
@@ -270,6 +284,12 @@ test('zoomed in and out again, and in a window of another size, the list is the 
     }
     assert.ok(asked > 40, `${sig} on the ${chart}, ${zoom} times: ${asked} places`);
   }
+  // (a star that holds the whole picture is in it, though all of its outline lies outside: else the list is lost as the last one beside it leaves, and made anew)
+  const v = quotient('3333', 'uhp', IPAD, { zoom: 15 }); v.make(false);
+  const walked = protoStats.fullRebuilds;
+  let least = Infinity;
+  for (let k = 0; k < 60; k++) { const a = 0.4 + 0.3 * Math.floor(k / 12); least = Math.min(least, v.step(mul(rot(a), mul(tx(0.05), rot(-a)))).n); }
+  assert.ok(least === 1 && protoStats.fullRebuilds === walked, `3333 in the half-plane, 15 times: ${least} at the least, the list made anew ${protoStats.fullRebuilds - walked} times`);
   setUhpViewport(null);
 });
 

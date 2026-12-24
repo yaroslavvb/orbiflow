@@ -301,7 +301,7 @@ export function createTileSheets() {
   let counts = new Int32Array(0), starts = new Int32Array(0), goes = new Int16Array(0), drawn = null;
   // (mergeLevels: of each level of a kind that has copies, which it is, how many copies up to it, the least they all cost, and the first that goes with it)
   const at = new Int32Array(LEVELS), upTo = new Int32Array(LEVELS), least = new Float64Array(LEVELS), from = new Int32Array(LEVELS);
-  const one = new Float64Array(9), means = new WeakMap();
+  const one = [0, 0, 0, 0, 0, 0, 0, 0, 0], means = new WeakMap();
   const told = { tiles: 0, draws: 0, corners: 0 }, ink = new Float32Array(3 * SHEET_INKS), looks = new Float32Array(4 * SHEET_LOOKS);
 
   function free({ gl, cards }) {
@@ -320,22 +320,22 @@ export function createTileSheets() {
     layers.trim(key);
     return whole ? layer : null;
   }
-  /**
-   * The frame's list as the painter goes over it, twice: how many copies it has, which sheet copy i has (`of`: by its kind; -1 for none), and where it
-   * stands. A list of tiles; or one of stars, which are kept as numbers (stars-kept.js, Stars).
-   */
+  /** The frame's list as the painter goes over it, twice: `n` copies, of tiles, or of stars, which are kept as numbers (stars-kept.js, Stars: `kind` and `place`); `of`: which sheet a kind has. */
   function listOf({ collar, model }, tiles, of) {
-    if (tiles.place) {
-      const { n, kind, place } = tiles;
-      return { n, sheetAt: (i) => of[kind[i]], frameAt: (i) => { for (let c = 0, o = 9 * i; c < 9; c++) one[c] = place[o + c]; return one; } };
-    }
+    const { kind = null, place = null } = tiles;
+    return { n: place ? tiles.n : tiles.length, of, tiles, kind, place, back: collar.byPar | 0, C: model && model.geo ? model.geo.C : null, made: [] };
+  }
+  /** Which sheet copy i of it has (-1: none), and where the copy stands. (One function for both kinds of list, and one kind of array: called through the list the two took the tiles a fifth longer.) */
+  function sheetAt({ of, tiles, kind, back }, i) {
+    if (kind) return of[kind[i]];
+    const t = tiles[i], k = !t || t.y < 0 ? -1 : back && t.par ? t.y + back : t.y;
+    return k >= 0 && k < of.length ? of[k] : -1;
+  }
+  function frameAt({ tiles, place, C, made }, i) {
+    if (place) { for (let c = 0, o = 9 * i; c < 9; c++) one[c] = place[o + c]; return one; }
     // (a tile that comes without the frame at its middle: a scene that was not walked by the tiler)
-    const back = collar.byPar | 0, C = model && model.geo ? model.geo.C : null, made = [], held = (t, i) => made[i] || (made[i] = t.M && C && C[t.y] ? mul(t.M, C[t.y]) : null);
-    return {
-      n: tiles.length,
-      sheetAt: (i) => { const t = tiles[i], k = !t || t.y < 0 ? -1 : back && t.par ? t.y + back : t.y; return k >= 0 && k < of.length ? of[k] : -1; },
-      frameAt: (i) => tiles[i].Mc || held(tiles[i], i),
-    };
+    const t = tiles[i];
+    return t.Mc || made[i] || (made[i] = t.M && C && C[t.y] ? mul(t.M, C[t.y]) : null);
   }
 
   /** A sheet at one fineness, on the card. */
@@ -382,7 +382,7 @@ export function createTileSheets() {
     for (let k = 0; k < kinds; k++) top[k] = Math.max(top[k], sheetLevelFor(sheets[k], mostOf(picture, sheets[k]) * fboDpr));
     let n = 0;
     for (let i = 0; i < list.n; i++) {
-      const k = list.sheetAt(i), T = k < 0 ? null : list.frameAt(i), level = T ? levelOf(frame, sheets[k], T, picture) : -1;
+      const k = sheetAt(list, i), T = k < 0 ? null : frameAt(list, i), level = T ? levelOf(frame, sheets[k], T, picture) : -1;
       group[i] = -1;
       if (level < 0) continue;
       group[i] = k * LEVELS + level;
@@ -398,7 +398,7 @@ export function createTileSheets() {
     const { gl, sheetInstVbo } = ctx, G = frame.isUhp ? frame.G : null;
     for (let g = 0, at = 0; g < counts.length; g++) { starts[g] = at; at += counts[g]; }
     if (places.length < 9 * n) places = new Float32Array(Math.max(2 * places.length, 9 * n));
-    for (let i = 0; i < list.n; i++) if (group[i] >= 0) writeInstMat3(places, starts[goes[group[i]]]++, list.frameAt(i), G);
+    for (let i = 0; i < list.n; i++) if (group[i] >= 0) writeInstMat3(places, starts[goes[group[i]]]++, frameAt(list, i), G);
     for (let g = 0; g < counts.length; g++) starts[g] -= counts[g];
     gl.bindBuffer(gl.ARRAY_BUFFER, sheetInstVbo);
     if (room < places.length) { room = places.length; gl.bufferData(gl.ARRAY_BUFFER, places.byteLength, gl.DYNAMIC_DRAW); }

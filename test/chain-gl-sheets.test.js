@@ -80,6 +80,10 @@ test('a frame writes one place for a tile that is in sight, sends them once, and
     // (the pieces of every kind lie under every line: no neighbour's piece covers half of one)
     const first = did.draws.findIndex((d) => d.prog === 'line');
     assert.ok(first > 0 && did.draws.slice(first).every((d) => d.prog === 'line'), `${name}, ${chart}: the lines come after the pieces`);
+    // (a tile may come by its place alone, without the frame at its middle: a scene that was not walked by the tiler)
+    const bare = createTileSheets(), was = sheets.last();
+    bare.draw(card().ctx, { ...f, scene: { tiles: f.scene.tiles.map(({ y, par, Mc }) => (y < 0 ? { y } : { y, par, M: mul(Mc, m.geo.Ci[y]) })) } });
+    assert.ok(bare.last().tiles === was.tiles && Math.abs(bare.last().corners / was.corners - 1) < 0.01, `${name}, ${chart}: ${bare.last().tiles} tiles by their places, and ${was.tiles}`);
   }
 });
 
@@ -98,6 +102,32 @@ test('a drag of the Quotient on his iPad asks the card for half the corners it a
     }
     assert.equal(did.made, 0, `${name}, ${chart}`);
   }
+});
+
+// (A few copies that want a fineness of their own are laid with those of the next finer one. Their places go there too: sent where their own group had stood they lay among
+// others, and nothing here said so until 24 Dec 2026.)
+test('every copy is drawn once, where it stands, with the mesh of its own kind, and with none that is coarser than it asks for', () => {
+  let merged = 0;
+  for (const [name, model, print] of [['642 in the Quotient', () => makeModel('642'), subtilingOf], ...CASES.slice(1)]) for (const chart of ['disc', 'band', 'klein']) {
+    const m = model(), collar = print(m), sheets = createTileSheets(), { ctx } = card(), f = frameOf(m, collar, { chart, R: 5 }), back = collar.byPar | 0, groups = [], said = `${name}, ${chart}`;
+    let sent = null, first = 0;
+    ctx.gl.bufferSubData = (_w, _o, v) => { sent = v.slice(); }; ctx.gl.drawElementsInstanced = (_m, many, _t, from, n) => { if (from === 0) groups.push([many, first, n]); };
+    ctx.bindCommaInstAttrib = (_slot, _vbo, offset) => { first = offset / 36; };
+    sheets.draw(ctx, f);
+    // (a frame is sent by its columns: chain-gl-insts.js, writeInstMat3)
+    const at = new Map(), key = (x, y, z) => [x, y, z].map(Math.fround).join(' ');
+    for (const t of f.scene.tiles) if (t.y >= 0) { const sheet = sheetOf(collar[back && t.par ? t.y + back : t.y]); if (sheet) at.set(key(t.Mc[2], t.Mc[5], t.Mc[8]), { sheet, level: levelOf(f, sheet, t.Mc), drawn: 0 }); }
+    for (const [many, start, n] of groups) for (let i = start; i < start + n; i++) {
+      const c = at.get(key(...sent.slice(9 * i + 6, 9 * i + 9)));
+      assert.ok(c, `${said}: something is drawn where no copy stands`);
+      // (in Klein's chart the pieces are their corners, for every copy)
+      const l = chart === 'klein' ? 0 : c.sheet.counts.findIndex((q, k) => k >= c.level && q && q.fills === many);
+      assert.ok(l >= 0 && indexAt(c.sheet, l).fills === many, `${said}: a copy that asks for level ${c.level} is drawn with ${many} numbers, no mesh of its own that is as fine`);
+      c.drawn++; if (l > c.level) merged++;
+    }
+    for (const c of at.values()) assert.equal(c.drawn, c.level < 0 ? 0 : 1, `${said}: a copy at level ${c.level} is drawn ${c.drawn} times`);
+  }
+  assert.ok(merged > 300, `${merged} copies went with a finer group`);
 });
 
 test('while the picture moves nothing is made: what a view can come to need is made at rest', () => {
