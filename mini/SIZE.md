@@ -47,5 +47,6 @@ The build script adds 51 lines and `test/` about 4,000. Package metadata, docume
 | 23 Dec 2026 | 8,919 | | A disc or a ball stands in the middle of the room beside the toolbar, as in the full app |
 | 23 Dec 2026 | 8,974 | | 120 pictures a second in the [iPad app](../mini-ipad/README.md), and the passes of the blur built with the first picture |
 | 24 Dec 2026 | 9,352 | | The hand of the full app, for one finger, two, a pencil, a mouse and a trackpad: soft, holding its point over the rim and back, and letting go as fast as it was. 337 of the 378 lines more are for that. A picture is one exact instant, spread by passes of five places, and as soft at 120 a second as at 60 |
+| 24 Dec 2026 | 9,368 | | In the iPad app a slide on the trackpad runs on when the fingers have left |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

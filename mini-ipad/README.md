@@ -20,6 +20,7 @@ The app opens the page as `orbiflow-mini://app/?hz=120`. Mini reads `hz` in [clo
 The hand is Mini's own, and [it feels as in the full app](../mini/README.md#how-a-picture-moves). The shell adds what WebKit keeps from a page:
 
 - Two fingers that slide on a trackpad reach the page only while the scroll view of the web view may scroll. There is nowhere to scroll to.
+- A Mac sends momentum after such a slide. An iPad sends none, and a page does not hear when the fingers leave the trackpad. So the app tells it with a `slideend`, and the picture runs on as after a finger on the glass. A `slidestart` stops it, when they rest there again.
 - Two fingers that part or turn on a trackpad are no touches, and no page on an iPad hears of them. The app does, and tells the page with the `gesturestart`, `gesturechange` and `gestureend` of Safari on a Mac.
 - The keys of a keyboard go to the page from the start. Else they would wait for the first touch.
 
@@ -46,7 +47,7 @@ node screen.mjs                               # while a finger moves the picture
 node screen.mjs --probe probes/pinch.js       # two made-up fingers, the hardest for the chip
 ```
 
-Run the second one after every change of a shader. A `break` out of a loop of four had passed all checks in a browser, and cost 27 to 54 refreshes in eight seconds here. On 24 December 2026 the pinch showed 118 to 120 new pictures in every second, with the chip busy for 66 to 85 % of the time (`*642` with flowing Jets).
+Run the second one after every change of a shader. A `break` out of a loop of four had passed all checks in a browser, and cost 27 to 54 refreshes in eight seconds here. On 24 December 2026 the pinch missed 2 to 15 of the 1,200 refreshes in ten seconds, five at the median of thirteen recordings, with the chip busy for 66 to 85 % of the time (`*642` with flowing Jets).
 
 ## Telemetry
 

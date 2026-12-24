@@ -3,7 +3,7 @@
 // does after a finger, and so it does after what a card asks for.
 import { clamp, minus, sum } from '../math.js';
 import { follower, pixels, still, trail } from './trail.js';
-import { locate, reducedMotion } from './contacts.js';
+import { glide, locate, reducedMotion, throwOf, wayOf } from './contacts.js';
 
 const turnPerPixel = Math.PI / 520;
 
@@ -21,14 +21,14 @@ function wheelAction(e, sliding) {
 export function wheel(canvas, emit, touch, midpoint) {
   const slide = trail();
   const soft = follower();
-  let asked, pivot, pinch, slideEnd, quietEnd;
+  let asked, pivot, pinch, coast, slideEnd, quietEnd;
   const left = () => sum(asked, soft.left());
   const ask = (turn, zoom) => (asked = sum(asked, [0, 0, turn, zoom]));
   function stop() {
     asked = still;
     soft.clear();
-    slide.start(0, [0, 0]);
-    pinch = null;
+    slide.start(0, still);
+    pinch = coast = null;
     slideEnd = quietEnd = 0;
   }
   stop();
@@ -51,6 +51,7 @@ export function wheel(canvas, emit, touch, midpoint) {
     const x = e.deltaX * unit;
     const y = e.deltaY * unit;
     if (!x && !y) return;
+    coast = null;
     const sliding = t <= slideEnd;
     const action = wheelAction(e, sliding);
     slideEnd = action === 'pan' ? t + 120 : 0;
@@ -63,8 +64,21 @@ export function wheel(canvas, emit, touch, midpoint) {
       // The fingers went the way of the first event in the time before it.
       const { place } = slide.marks().at(-1);
       if (!sliding) slide.add(t - 8, place);
-      slide.add(t, minus(place, [x, y]));
+      slide.add(t, minus(place, [x, y, x, y]));
     }
+  }
+
+  // On an iPad no momentum comes after a slide, and a page does not hear when the fingers come
+  // down on the trackpad or leave it. Our app tells its own. The picture then runs on as after a
+  // finger, unless they stood, and stops where they rest again.
+  function rest({ timeStamp }) {
+    if (timeStamp > quietEnd) coast = null;
+  }
+  function lift({ timeStamp }) {
+    const { t } = slide.marks().at(-1);
+    if (timeStamp - t > 80 || touch.held() || reducedMotion()) return;
+    coast = throwOf(slide, t)?.velocity;
+    [slideEnd, quietEnd] = [0, timeStamp + 70];
   }
 
   // WebKit tells how far two fingers on a trackpad have parted and turned since they began.
@@ -105,12 +119,14 @@ export function wheel(canvas, emit, touch, midpoint) {
   }
 
   function step(now, dt) {
-    const [a, b] = slide.read(now);
-    const way = sum(asked, [...minus(b, a), 0, 0]);
-    asked = still;
-    const shown = soft.step(way, 1000 * dt, reducedMotion() ? 0 : 24);
+    const ms = 1000 * dt;
+    const [from, to, took] = slide.read(now);
+    const further = glide(coast, ms - took);
+    const way = [asked, wayOf(from, to), further.way].reduce(sum);
+    [asked, coast] = [still, further.rest];
+    const shown = soft.step(way, ms, reducedMotion() ? 0 : 24);
     if (pixels(shown)) emit({ at: pivot, way: shown, holds: true, runs: true }, 'wheel');
-    return !soft.rests();
+    return !!coast || !soft.rests();
   }
   function zoomBy(logScale) {
     pivot = midpoint();
@@ -122,6 +138,8 @@ export function wheel(canvas, emit, touch, midpoint) {
   }
 
   canvas.addEventListener('wheel', scroll, { passive: false });
+  canvas.addEventListener('slidestart', rest);
+  canvas.addEventListener('slideend', lift);
   for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
     canvas.addEventListener(type, native, { passive: false });
   return { step, stop, zoomBy, turnBy, left };

@@ -26887,17 +26887,17 @@ And one finger was off as well. The picture had none of the full app's softness,
 
 - *A picture is drawn right after the frame*, not in it. *It is exposed for a 60th of a second*, at 120 a second too: one exact instant, spread along the real way of every point by passes of five places. That comes as close to the ideal and costs less than the two or three instants it was made of.
 - *Two fingers cost less while the picture grows.* The larger sheet of ink is made over four pictures, not in one, and the line with the skips no longer repaints the toolbar.
-- *The shell* hands the page what WebKit keeps for itself: a scroll, a pinch and a twist on a trackpad, and the keys before the first touch.
+- *The shell* hands the page what WebKit keeps for itself: a scroll, a pinch and a twist on a trackpad, and the keys before the first touch. An iPad sends no momentum after a slide on the trackpad, as a Mac does, so there the picture would stop where the fingers left. The shell says when they do, and the picture runs on as after one finger.
 - *Play goes on under the hand*, takes a new direction from a flick and bends into it. Along a direction it goes as fast as along a path.
 - *Two tools.* [`tools/mini-feel.mjs`](tools/mini-feel.mjs) sends the same fingers through the code of both apps. [`mini-ipad/screen.mjs`](mini-ipad/screen.mjs) records the screen of the iPad and counts what it did not get.
 
 **How it was checked, in three ways.**
 
 1. *The same touches into both apps*, without a screen: the twenty gestures of [`mini/test/gestures.js`](mini/test/gestures.js), and 48 with the unevenness of real fingers. On ∗642's disc every run is within 5 % or 10 px of the full app's, and its direction within 1°.
-2. *The screen of his iPad*, recorded by Instruments. The hard pinch seven times: 2 to 11 refreshes in 9 to 10 s got no new picture, five as a rule, where the app he had left out 142 in 8 s. One finger at twelve speeds, from 3 to 65 pixels a picture: none. Seventeen heavy views, each at three speeds of a finger and under a pinch: 59 of the 68 runs got every picture, and the other nine missed 1 to 3 refreshes. The iPad's own test touches, which go the way of a real finger, with flicks, drags and pinches: 2 of 2,261 refreshes.
+2. *The screen of his iPad*, recorded by Instruments. The hard pinch thirteen times, also after rests of four minutes: 2 to 15 of the 1,200 refreshes in 10 s got no new picture, five at the median, where the app he had left out 142 in 8 s. One finger at fourteen speeds, from 2 to 67 pixels a picture: none in 22 s. Seventeen heavy views, each at three speeds of a finger and under a pinch: 59 of the 68 runs got every picture, and the other nine missed 1 to 3 refreshes. The iPad's own test touches, which go the way of a real finger, with flicks, drags and pinches: 2 of 2,261 refreshes.
 3. *The picture beside its ideal*, the mean of hundreds of sharp ones along the way: 21 views, at 60 a second with one and with two pixels to a point, and at 120 with two. Also ∞∞∞ in the Jets, up to 350 px a picture: the black stays as black as in the ideal, which he had praised in Mini that evening (Hub #560).
 
-Beside these: 149 unit tests. Mini's browser checks in headless Chrome, of the hand on eighteen charts, the view, the exposure, the Jets, the shutter and time backwards. Play along every path of the catalog for six minutes at eight times its pace, and 60 long drags in seven directions. The web page in Safari's engine on the Mac at 60. And the keyboard of the simulator, under which the page keeps still.
+Beside these: 150 unit tests. Mini's browser checks in headless Chrome, of the hand on eighteen charts, the view, the exposure, the Jets, the shutter and time backwards. Play along every path of the catalog for six minutes at eight times its pace, and 60 long drags in seven directions. The web page in Safari's engine on the Mac at 60. The keyboard of the simulator, under which the page keeps still. And slides on its trackpad: one that flies off runs on, and one that stood for 0.1 s does not.
 
 Six readers went over the change, each with one question, and six others tried to refute what they had found. That brought up some twenty faults. All but one are mended, most of them with a test that fails without the mend. The worst: a press in the middle of a trackpad's pinch left the hand dead, a quick scroll at the rim broke the view, a band that was pushed up again and again broke too, and a finger that was down went dead when Play started.
 
@@ -26916,6 +26916,6 @@ By principle:
 
 **What still differs from the full app**, on purpose or because nobody asked: a tap does not play the turn under it, a ball does not roll in Riemann's chart, Shift does not turn, the picture zooms up to 128 times on balls and flat surfaces too, and the opening sizes are Mini's own. A trackpad's pinch that closes to less than a sixth in one go stops there, which is the one fault that is left.
 
-**Not tried.** A person's fingers. A real pinch or twist on a trackpad, which no tool can make: the simulator got made-up ones. The iPad Pro with M1. Half an hour in the hand, when the iPad is warm.
+**Not tried.** A person's fingers. A real trackpad: the simulator got the system's own scroll events, but made-up ones for a pinch and a twist, which no tool can make, and none for two fingers that only rest. The iPad Pro with M1. Half an hour in the hand, when the iPad is warm.
 
 **Waiting for his look** · the app Orbiflow Mini on the M4 iPad: two fingers on the glass, two on the trackpad, a flick, and Play at ×4 beside the full app.

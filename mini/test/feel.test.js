@@ -530,3 +530,51 @@ test('two fingers on a trackpad move what is under the pointer, and a pinch and 
   step(300);
   assert.ok(seen()[0] > 1.15 * size && seen()[1] < 1.5 * turned, `${[size, turned]}, then ${seen()}`);
 });
+
+test('in the app a slide on the trackpad runs on as far as a flick, unless the fingers stood', () => {
+  const {
+    ways: [to],
+    lifts,
+  } = gestures['a flick'];
+  const start = to(0);
+  const flick = glass(plane);
+  const point = flick.under(start);
+  flick.play(fingers([to], lifts), 4000);
+  const landed = flick.placeOf(point);
+  assert.ok(apart(landed, to(lifts)) > 700);
+  for (const rest of [1, 11]) {
+    const { send, step, placeOf } = glass(plane);
+    let [x, y] = start;
+    for (let ms = 8; ms <= lifts; ms += 8) {
+      const [u, v] = to(ms);
+      send('wheel', { at: start, deltaX: x - u, deltaY: y - v });
+      [x, y] = [u, v];
+      step();
+    }
+    step(rest - 1);
+    send('slideend');
+    step(500);
+    const goal = rest > 1 ? [x, y] : landed;
+    const said = `a rest of ${8 * rest} ms: ${placeOf(point)}, and not ${goal}`;
+    assert.ok(apart(placeOf(point), goal) < 0.05 * apart(goal, start), said);
+  }
+  // Fingers that only rest there stop it, and so do a new slide and a finger on the glass.
+  for (const [type, news] of Object.entries({
+    slidestart: {},
+    wheel: { deltaX: 0.5 },
+    pointerdown: { pointerId: 1, button: 0 },
+  })) {
+    const { send, step, eye } = glass(plane);
+    for (let i = 0; i < 12; i++) {
+      send('wheel', { deltaX: 9 });
+      step();
+    }
+    send('slideend');
+    step(20);
+    send(type, news);
+    step(60);
+    const { matrix } = eye.pose();
+    step(60);
+    assert.deepEqual(eye.pose().matrix, matrix, type);
+  }
+});

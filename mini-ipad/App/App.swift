@@ -69,7 +69,9 @@ final class PageController: UIViewController, WKNavigationDelegate, UIGestureRec
     page.scrollView.contentInsetAdjustmentBehavior = .never
     let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
     let twist = UIRotationGestureRecognizer(target: self, action: #selector(twisted))
-    for hand in [pinch, twist] {
+    let slide = UIPanGestureRecognizer(target: self, action: #selector(slid))
+    slide.allowedScrollTypesMask = .continuous
+    for hand in [pinch, twist, slide] {
       hand.delegate = self
       page.addGestureRecognizer(hand)
     }
@@ -94,7 +96,10 @@ final class PageController: UIViewController, WKNavigationDelegate, UIGestureRec
   // Two fingers that part or turn on a trackpad are no touches, and WebKit keeps them to
   // itself. Tell the page of them as Safari on a Mac does. See mini/input/wheel.js.
   func gestureRecognizer(_ hand: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
-    event.type == .transform
+    guard hand is UIPanGestureRecognizer else { return event.type == .transform }
+    guard event.type == .scroll else { return false }
+    say("slidestart")
+    return true
   }
   func gestureRecognizer(
     _ hand: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
@@ -119,6 +124,15 @@ final class PageController: UIViewController, WKNavigationDelegate, UIGestureRec
         new Event("gesture\(act)", { cancelable: true }),
         { scale: \(scale), rotation: \(rotation), clientX: \(at.x), clientY: \(at.y) }));
       """)
+  }
+
+  // The page hears two fingers slide on a trackpad, but not when they come down or leave it.
+  @objc private func slid(_ hand: UIPanGestureRecognizer) {
+    if hand.state == .ended { say("slideend") }
+  }
+  private func say(_ act: String) {
+    (view as? WKWebView)?.evaluateJavaScript(
+      "document.querySelector('canvas')?.dispatchEvent(new Event('\(act)'))")
   }
 
   // Links to other pages open in the browser.

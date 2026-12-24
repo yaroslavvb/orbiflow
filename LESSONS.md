@@ -596,6 +596,7 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **Record the screen again after every change of a shader.** A `break` out of a loop of four passed all checks in a browser and cost 27 to 54 refreshes in the same eight seconds. Record both versions by turns in the hardest view. How long the chip is busy tells them apart only near the limit, because it slows its clock when it has time to spare.
 - **At 120 Hz in WebKit, draw right after the frame and not in it** (`ahead` in `mini/timing.js`). In the frame the same pictures came too late 49 times in 4.6 s, and after it at most twice.
 - **Compare where a picture goes after the fingers lift**, and not only how it follows them. The same flick ran on more than twice as far in Mini as in the full app, and two fingers four times as far. He felt it at once, and no check had looked. `node tools/mini-feel.mjs` sends the same fingers through the code of both.
+- **A slide on an iPad's trackpad ends without momentum, and no page hears of its end.** WebKit's code for iPads always gives the momentum phase as none, and keeps an event back that goes nowhere. In an app a pan recognizer for scrolls (`allowedScrollTypesMask`) tells of the end. It says `.changed` for every frame, also while the fingers stand, so take the time that they stood from the page's own `wheel` events.
 
 ## 4. Numbers on the hyperbolic plane
 

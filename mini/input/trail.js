@@ -4,7 +4,7 @@
 import { blend, minus, mix, near, sum, times } from '../math.js';
 
 // A mark has a time and a place, a list of numbers, in pixels. Keep those of the last `kept` ms.
-export function trail(kept = 70) {
+export function trail(kept = 100) {
   let marks = [];
   let shown, heard, before; // what was read last, the newest mark then, and when that was
   let lag = 0;

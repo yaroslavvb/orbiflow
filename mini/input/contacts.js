@@ -20,7 +20,7 @@ function whole([x, y, u, v]) {
 }
 // The way from grip to grip. Less than 24 px apart two fingers have no reliable angle or
 // spread.
-function wayOf(from, to) {
+export function wayOf(from, to) {
   const [x, y, r, a] = whole(from);
   const [u, v, s, b] = whole(to);
   const apart = Math.min(r, s) > 12;
@@ -46,7 +46,7 @@ function slopeAtEnd(marks) {
 // point of the picture, and for two fingers the place that they turned and zoomed about. The
 // velocity is the mean of the last 90 ms.
 const least = 0.08; // px in a millisecond
-function throwOf(path, t, pen) {
+export function throwOf(path, t, pen) {
   // The last report of two fingers may be of one alone, if the other has just left.
   const marks = path.marks().filter(({ place, t: at }) => !isPair(place) || at < t);
   if (marks.length < 2) return null;
@@ -94,11 +94,12 @@ function throwOf(path, t, pen) {
   const z = parted < arc / 2 || far * Math.abs(zoom) < least ? 0 : clamp(zoom, -most[1], most[1]);
   return w || z ? { velocity: [0, 0, w, z], holds: false, about: [px - u, py - v] } : null;
 }
-// Let it go on for some milliseconds: the way that it takes, and the velocity that is
-// left. That fades away, and a little friction brings it to an end.
+// Let a velocity go on for some milliseconds: the way that it takes, and what is left of it.
+// It fades away, and a little friction brings it to an end.
 const decay = [500, 500, 500, 250];
 const friction = 0.01; // px in a millisecond
-function glide(velocity, ms) {
+export function glide(velocity, ms) {
+  if (!velocity || ms <= 0) return { way: still, rest: velocity };
   const rub = friction / pixels(velocity);
   const time = decay.map((d) => Math.min(ms, d * Math.log(1 + 1 / rub))); // until it stands
   const left = decay.map((d, i) => (1 + rub) * Math.exp(-time[i] / d) - rub);
@@ -110,7 +111,7 @@ function glide(velocity, ms) {
 export function contacts(canvas, emit) {
   const points = new Map();
   const soft = follower();
-  let path = trail(100);
+  let path = trail();
   let next; // the trail of a finger that stays when the other one lifts
   let lifted, thrown; // when that was, and what the two let go of
   let heard = 0; // the time of the last event
@@ -211,7 +212,7 @@ export function contacts(canvas, emit) {
     [lifted, thrown] = [heard, motion && { ...motion, at }];
     if (motion) {
       release(motion);
-      next = trail(100);
+      next = trail();
       next.start(heard, grip());
     } else begin();
   }
@@ -227,12 +228,9 @@ export function contacts(canvas, emit) {
       if (about) thrown = { ...thrown, velocity: coast };
       hold(from);
     }
-    let way = wayOf(from, to);
-    if (coast && ms > took) {
-      const { way: further, rest } = glide(coast, ms - took);
-      way = sum(way, further);
-      coast = rest;
-    }
+    const { way: further, rest } = glide(coast, ms - took);
+    const way = sum(wayOf(from, to), further);
+    coast = rest;
     const runs = !points.size || !!next;
     if (!runs) slow = mix(slow, steady(), -Math.expm1(-ms / 80));
     const shown = soft.step(way, ms, slow);
