@@ -945,6 +945,7 @@ export function createPageMeter(deps) {
     skipMeter.cancelPending();
     syncDrawSerial.fill(-1);
     syncMon.away();
+    latencyMeter.breakStreak();      // (Firefox's last call to the hidden page can be 8 s old when it comes back)
   });
 
   // (the tooltip's refresh rate depends on that probe until something moves: written once it is done, and once more for a slow start)

@@ -76,6 +76,13 @@ test('a page that nobody sees does not freeze: Firefox calls a hidden one after 
   assert.deepEqual([ep.freezePictures, ep.stallCount, ep.maxStallMs, ep.anomalies.length], [0, 0, 0, 0]);
 });
 
+test('nor has it stood since the last of those calls when it comes back', (t) => {
+  const page = pageOnBeats(t, FIREFOX).play(steady(40));
+  page.hide(5);
+  const ep = page.play([1000, 2000]).show(3000).play(steady(40)).sent('visit');
+  assert.deepEqual([ep.skips, ep.freezePictures, ep.stallCount, ep.intervalWorstMs, ep.anomalies.map((a) => a.kind)], [0, 0, 0, 16.67, []]);
+});
+
 test('nor does one that was opened out of sight, as a link in a tab behind this one is: no word comes that it went', (t) => {
   const ep = pageOnBeats(t, { ...FIREFOX, hidden: true }).play([1000, 2000, 4000, 8000]).sent('visit');
   assert.deepEqual([ep.skips, ep.hitches, ep.freezePictures, ep.stallCount, ep.maxStallMs, ep.anomalies.length], [0, 0, 0, 0, 0, 0]);

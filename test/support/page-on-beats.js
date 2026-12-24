@@ -50,9 +50,9 @@ export function monitorOnBeats(mon, { hz = 60, div = 1, direct = false } = {}) {
 
 /**
  * The page's own meter (src/page-meter.js) on them, on stand-ins for as long as the test `t` runs, and the episode that the
- * page would send: sent(reason), or hide(ms), which says 'hidden' so long after the last beat. byHand(ms): a picture that the
- * hand draws at its own event, so long after the last beat (the scrubber of the Unfold). asked(): how many frames the meter
- * itself waits for; they come with the beats.
+ * page would send: sent(reason), or hide(ms), which says 'hidden' so long after the last beat; show(ms): it is in sight again.
+ * byHand(ms): a picture that the hand draws at its own event, so long after the last beat (the scrubber of the Unfold).
+ * asked(): how many frames the meter itself waits for; they come with the beats.
  */
 export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.', inFocus = true, hidden = false, hz = 60, div = 1 } = {}) {
   let now = 1000, handover, clock, draw, end, frames = [];
@@ -97,6 +97,11 @@ export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.',
   loop.request('play');
   /** Its numbers, those that stand among the diagnostics too. */
   const sent = (reason) => { const ep = logger.flush(reason); return { ...ep, ...ep.diagnostics }; };
+  const sight = (hidden, ms) => {
+    now += ms;
+    Object.assign(stubs.document, { hidden, visibilityState: hidden ? 'hidden' : 'visible' });
+    for (const fn of heard.visibilitychange) fn();
+  };
   const page = {
     meter, sent, asked: () => frames.length,
     play(beats) {
@@ -122,12 +127,11 @@ export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.',
       return page;
     },
     hide(ms) {
-      now += ms;
-      stubs.document.hidden = true; stubs.document.visibilityState = 'hidden';
-      for (const fn of heard.visibilitychange) fn();
+      sight(true, ms);
       meter.endStreak();                                     // (as the page does when it hears it: page-boot.js, onHide)
       return sent('hidden');
     },
+    show(ms) { sight(false, ms); return page; },
   };
   return page;
 }
