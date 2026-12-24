@@ -103,7 +103,7 @@ void main() {
   // (a copy's edges pale with its size on the screen, and never go: so much of a small tile is line, and no more. The net thins toward the rim, and there is no red ring round a pattern of mirrors.
   // In Klein's disc a copy is not as deep as it is wide, and its size is between the two)
   float high = abs(M[2][2]), size = uCopy.x > 0. ? uCopy.x*(1. + uPole)*sqrt((uPole*high + 1.)/(high + uPole))/(high + uPole)*uFrame.x/uPen.x : 1e3, pale = clamp(size/(26.*aInk.w), .3, 1.)*min(1., size/6.);
-  if (uBall == 2) w *= smoothstep(-.02, .1, up);
+  if (uBall == 2) w *= smoothstep(-.12, -.02, up);
   vInk = vec4(aInk.rgb, min(1., w)*aRow1.w*(far ? aTo.w : aFrom.w)*pale);
 }`;
 export const EDGE_FRAGMENT = `

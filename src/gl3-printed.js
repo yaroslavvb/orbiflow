@@ -266,6 +266,8 @@ uniform int uSide;
 // left to see of its point: open-shape.js, openMesh)
 uniform int uEnds, uEndPart;
 uniform vec4 uEndAt[ENDS], uEndWay[ENDS];
+// (so much of the bare figure is to stand over this one: gl3.js, bareLeft. Where that is half gone itself the two would be there twice)
+uniform float uOver;
 float endLeft(vec3 p) {
   if (uEndPart == 0) return 1.;
   float left = uEnds < 0 && vT.x < .998 ? vT.x : 1.;
@@ -278,7 +280,7 @@ float endLeft(vec3 p) {
     } else if (t > 0. && dot(v, v)*r*r - t*t < 0.16) left = min(left, 1. - smoothstep(uEndAt[i].w, 1., pow(t, k)));
   }
   if ((left < 1.) != (uEndPart == 2) || left < 0.004) discard;
-  return left;
+  return left < 1. ? left*(1. - uOver)/max(1e-4, 1. - uOver*left) : left;
 }
 // The figure wears no print: how much of its motif there is on it (less than 0: it wears one), and where that lies on the tile (open-comma.js; uComma.z 0: it has none, and uMotif is
 // how much of the other side's colour is mixed in). A copy that has come over a mirror shows its other side then, as a card does. Of the rim that the whole sheet has round a disc then, half its line, px, and how much of that there is.
@@ -366,6 +368,15 @@ function middleOf(kappa, uv) {
  * Until Thu 24 Dec 2026 the outermost ring of 237, 500 tiles with their edges, stood there at a stroke.
  */
 const GATHERS = 0.5;
+/**
+ * How much of the closed figure is there still. The figure that the scissors cut (body-figure.js) has its outside's colour all round under Plain, and the open tile of a surface with one side
+ * shows its other side here and there: so the tile comes over the figure in the first hundredth of the way, and goes as it shuts. (The bare figures have the same: gl3.js, bareLeft)
+ */
+const SHUT_TILL = 0.02;
+function shutLeft({ shape, t, plain }) {
+  const x = plain && shape.opens && shape.turns && shape.closed?.figure ? 1 - (1 - t) / SHUT_TILL : 0;
+  return x > 0 ? x * x * (3 - 2 * x) : 0;
+}
 /** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. */
 export function createPrintPass(gl, program, unit, edges = null) {
   const { p, u } = program;
@@ -470,8 +481,14 @@ export function createPrintPass(gl, program, unit, edges = null) {
   // and, while the last picture goes, that under them: so much of it has gone, frame.gone)
   // chosen: which ends of a figure that is cut are chosen: their cuffs are lit.
   // sharp: the textures of the pictures that a figure at rest is read off (frame.fine: which part of it is read in which, and how)
-  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null } = {}) {
-    const { shape, t, tile, plain } = frame, copy = tile > 0, opens = !!shape.opens;
+  // over: how much of the bare figure is to stand over this one
+  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null, over = 0 } = {}) {
+    const { shape, t, tile, plain } = frame, copy = tile > 0, opens = !!shape.opens, shut = shutLeft(frame);
+    if (shut) {
+      draw({ ...frame, shape: shape.closed, t: 1 }, c, w, h, common, openW, { wear, px, near, theme, chosen });
+      if (shut === 1) return;
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+    }
     const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
     seat = t > 0 ? null : { x: w * (1 + f.shiftX) / 2, y: h / 2, unit: (w * f.x / 2) * (copy || !f.kappa ? 1 : shape.copies?.grown?.(0) ?? 1), M: f.kappa || !f.camera ? I3 : f.camera };
     const whole = f.full || frame.lines ? shape.whole?.() ?? shape.copies : null;
@@ -562,9 +579,14 @@ export function createPrintPass(gl, program, unit, edges = null) {
         } else motion.draw();
       };
       if (fading) {
-        gl.uniform1i(u.uEndPart, 1);
+        gl.uniform1i(u.uEndPart, 1); gl.uniform1f(u.uOver, over);
         gl.uniform1i(u.uEnds, ends.length || -1);
         if (ends.length) { gl.uniform4fv(u.uEndAt, ends.flatMap((x) => [...x.at, x.from])); gl.uniform4fv(u.uEndWay, ends.flatMap((x) => [...x.way, x.round ? -1/x.round : 1/x.pow])); }
+      }
+      if (shut) {
+        // (it comes as one thing, and no part of it shows through another: its depth is laid first)
+        gl.colorMask(false, false, false, false); all(); gl.colorMask(true, true, true, true);
+        gl.uniform1f(u.uGone, shut); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       }
       all();
       if (fading) {
@@ -576,6 +598,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
         gl.depthFunc(gl.LESS);
         gl.uniform1i(u.uEndPart, 0);
       }
+      if (shut) { gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform1f(u.uGone, 0); }
       const cuffs = (t === 1 && theme && shape.figure?.cuffs(theme, chosen)) || [];
       if (cuffs.length) {
         gl.bindVertexArray(vao);

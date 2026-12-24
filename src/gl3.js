@@ -788,7 +788,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     };
     printMotion = null;
     if (printed() && printPass && bare < 1) {
-      printMotion = printPass(torusUnfold, c, rectW, rectH, common, openW, wearing(small));
+      printMotion = printPass(torusUnfold, c, rectW, rectH, common, openW, { ...wearing(small), over: bare });
       if (!printMotion && foldedPrint(torusUnfold) && fig.linesFrom >= 0 && fig.piSolid > fig.linesFrom) {
         gl.useProgram(patch.p); common(patch);
         gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
@@ -808,7 +808,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.uniformMatrix4fv(patch.u.uVP, false, _lineEye.VP); gl.uniform3fv(patch.u.uEye, _lineEye.eye); gl.uniform3fv(patch.u.uLight, _lineEye.light);
         gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        (railPass ??= createRailPass(gl))(along, mesh.at(t), RAIL * thin(0, 0.7) / unit, SEAM * (crossing ? 1 : thin(0.86, 1)) / unit, mirrorCol(th));
+        (railPass ??= createRailPass(gl))(along, mesh.at(t), RAIL * thin(0, 0.7) / unit, SEAM * (crossing ? 1 : thin(0.86, 1)) / unit, mirrorCol(th), bare);
         gl.disable(gl.BLEND);
       }
       if (!bare) return;
