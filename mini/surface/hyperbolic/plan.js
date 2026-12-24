@@ -9,8 +9,6 @@ const kinds = { o: 'port', m: 'mirror', h: 'halfFunnel', x: 'cross' };
 const points = (letter, kind, orders) =>
   orders.map((order, i) => ({ name: letter + i, kind, order, cusp: order === Infinity }));
 const sideOf = (end, side, kind = end.kind) => ({ ...end, name: end.name + side, side, kind });
-// Lengths have five decimals. In exact ones Quotient would find more symmetries.
-const round = (n) => Math.round(n * 1e5) / 1e5;
 
 // Start with sides that touch a common incircle. Each vertex accounts for
 // two equal arcs between adjacent contact points. The radius then gives the
@@ -36,7 +34,7 @@ function workshop(funnels) {
   const cuts = [];
   function cut(name = '', length = 2.4, twist = 0) {
     const open = name[0] === 'm' && name.slice(1) < funnels;
-    cuts.push({ name, length: round(length), twist });
+    cuts.push({ name, length, twist });
     return { name, kind: open ? 'funnel' : kinds[name[0]], cut: cuts.at(-1) };
   }
   // Trade a run of ends for one cut, with a pair of pants at each junction.
