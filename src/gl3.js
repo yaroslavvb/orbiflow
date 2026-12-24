@@ -809,10 +809,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.useProgram(patch.p); common(patch);
         gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
         gl.bindVertexArray(pvao);
-        // (a mirror fades where its corner is at infinity: a line has how much of it is left for its alpha)
+        // (a mirror fades where its corner is at infinity: a line has how much of it is left for its alpha. Its depth is laid first then, for only its near side is to be seen: open-rims.js)
+        const lines = () => gl.drawElements(gl.TRIANGLES, fig.piSolid - fig.linesFrom, gl.UNSIGNED_INT, 4 * fig.linesFrom), pale = !!torusUnfold.shape.ends?.length;
+        if (pale) { gl.colorMask(false, false, false, false); lines(); gl.colorMask(true, true, true, true); gl.depthFunc(gl.LEQUAL); }
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        gl.drawElements(gl.TRIANGLES, fig.piSolid - fig.linesFrom, gl.UNSIGNED_INT, 4 * fig.linesFrom);
-        gl.disable(gl.BLEND);
+        lines();
+        gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
         gl.bindVertexArray(null);
       }
       const { t, shape: { opens, mesh, rims, rails = null, crossing = null } } = torusUnfold, along = opens ? rails : rims;

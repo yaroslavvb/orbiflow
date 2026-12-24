@@ -6,7 +6,8 @@
 // through itself (open-crossing.js); until that has been found it is the closed figure's, and is gone as soon as the sheets that crossed there have parted.
 //
 //   createRails(rims, seams)   rims: [{ points (of a mesh), closed }], seams: [{ points: [[x, y, z]], closed, much }] (where they are now; much: how thick, of 1, which it is without)
-//        -> { verts, tri, lay(mesh, rail, seam, color, over) }, or null where there is neither. verts: laid out as the figure's own (gl3.js, STRIDE), for its own program
+//        -> { verts, tri, lay(mesh, rail, seam, color, over), pales }, or null where there is neither. verts: laid out as the figure's own (gl3.js, STRIDE), for its own program;
+//                                 pales: is less than all of it to be seen somewhere, as it was laid last?
 //                                 over: how much of the bare figure, which has its own, is to stand over them (0: it has gone)
 //   createRailPass(gl)         -> draw(rails, mesh, t, rail, seam, color, over): the buffers on the card; the program is the caller's
 
@@ -32,6 +33,7 @@ export function createRails(rims, seams = []) {
   function lay({ pos: P, norm: N }, rail, seam, color, over = 0) {
     const p = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0];
     let o = 0;
+    rails.pales = false;
     for (const { points, closed, much = 1 } of lines) {
       const n = points.length, held = typeof points[0] !== 'number', thick = held ? seam * much : rail;
       const take = (i, out) => { if (held) { out[0] = points[i][0]; out[1] = points[i][1]; out[2] = points[i][2]; } else { const k = 3 * points[i]; out[0] = P[k]; out[1] = P[k + 1]; out[2] = P[k + 2]; } };
@@ -49,6 +51,7 @@ export function createRails(rims, seams = []) {
         const vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
         // (a normal of the mesh is as long as there is left to see of its point: open-shape.js, openMesh)
         const k = held ? 0 : 3 * points[i], left = held ? 1 : Math.min(1, Math.hypot(N[k], N[k + 1], N[k + 2])), there = left < 1 ? (left * (1 - over)) / Math.max(1e-4, 1 - over * left) : 1;
+        if (there < 1) rails.pales = true;
         for (let j = 0; j < SIDES; j++, o += WIDE) {
           const nx = CS[j] * ux + SN[j] * vx, ny = CS[j] * uy + SN[j] * vy, nz = CS[j] * uz + SN[j] * vz;
           verts[o] = p[0] + thick * nx; verts[o + 1] = p[1] + thick * ny; verts[o + 2] = p[2] + thick * nz;
@@ -58,7 +61,8 @@ export function createRails(rims, seams = []) {
       }
     }
   }
-  return { verts, tri: Uint32Array.from(tri), lay };
+  const rails = { verts, tri: Uint32Array.from(tri), lay, pales: false };
+  return rails;
 }
 
 export function createRailPass(gl) {
@@ -80,7 +84,11 @@ export function createRailPass(gl) {
       if (last !== rails) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, rails.tri, gl.STATIC_DRAW);
       last = rails; laid = now;
     }
-    gl.drawElements(gl.TRIANGLES, rails.tri.length, gl.UNSIGNED_INT, 0);
+    const all = () => gl.drawElements(gl.TRIANGLES, rails.tri.length, gl.UNSIGNED_INT, 0);
+    // (where it pales only the side towards the eye is to be seen, or the other shows through here and there as its sides happen to be drawn, and the line fades out in rungs: its depth is laid first)
+    if (rails.pales) { gl.colorMask(false, false, false, false); all(); gl.colorMask(true, true, true, true); gl.depthFunc(gl.LEQUAL); }
+    all();
+    if (rails.pales) gl.depthFunc(gl.LESS);
     gl.bindVertexArray(null);
   };
 }

@@ -22,19 +22,24 @@
 // sheet is not quite alike on both sides, nor is it ever quite at rest: so its crease would come to lie beside that line, by a ten-thousandth here and there. It is laid on it, so that the figure can be cut there along
 // the pattern's line (body-map.js) and nothing is left over.
 //
-//   createRelaxer({ pos, tri, sewn, mirrors, creases, still, one })  (in steps: in-steps.js)  -> { settle(places), relax(places, bent, rounds), weld(pos), drawn(), normals(), many }
+// It is done once for a surface, with the cuts and the sliders that it opens with. From there the print is carried to every other state as the scissors carry it (body-map.js): that goes from step to step of a slider
+// as evenly as the slider does, and the scissors change nothing by being taken up. (Until Thu 24 Dec 2026 each step was made even anew, by so many rounds, and by more where a triangle was still turned over: at the step
+// where the first one was, a third of the picture changed at a stroke.)
+//
+//   createRelaxer({ pos, tri, sewn, mirrors, creases, still, one })  (in steps: in-steps.js)  -> { settle(places), loosen(places, part), weld(pos), drawn(), normals(), ended(i), many }
 //       sewn     [{ a, b, turn }]   the points a[k] and b[k] of the sheet are one point of the surface. One motion of the pattern carries every place of b
 //                                   to that of a: with the pattern's own hand (turn 1), or as a mirror image (turn −1)
 //       mirrors  [[points]]         each list lies along one mirror
 //       creases  [[points]]         each list may lie along one line of the pattern: it is held there where it is laid straight, and comes to rest beside that line of its own accord
 //       still    [points]           these stay
 //       one      [[i, j]]           neighbours in one place on the figure: they are one point, and have one place in the pattern
-//       settle(places)              places: Float64Array, three numbers a point (the hyperboloid). How every point's place at rest stands to its first one
-//       relax(places, bent, rounds) the places of the same sheet after a Length or a Twist has moved them: each is led by what settle found, and a few rounds do the rest.
-//                                   So a slider's step costs little, and the print depends on where the slider stands and not on how it came there. (Both are made in steps: in-steps.js)
+//       settle(places)              places: Float64Array, three numbers a point (the hyperboloid). -> the same at rest (made in steps: in-steps.js)
+//       loosen(places, part)        the places that a slider has carried them to, after a few rounds more (made in steps as well)
 //       weld(pos)                   the points of the sheet that are one point of the surface, put in one place on the figure to the last digit
 //       drawn()                     the sheet's triangles without those that have no size, two of their corners being one point
+//       ended(i)                    is the point i one that stays because the sheet ends there?
 //       normals()                   the sheet's normals, lit as one over every seam, also where the sheet comes back to it with its other side
+//   turnedOver(P, tri, ended)  the share of a mesh that is turned over at the places P: of its triangles in the pattern, those that run the other way round from the most. ended(i): is the point i not to be asked?
 
 import { I3, apply, inv, mcross, mul, unitPt } from './hyp.js';
 
@@ -44,8 +49,8 @@ const LEAST = 0.05;
 const PAST = 1.97, LAST = 1.3, WARM = 8, COOL = 20;
 /** A point with mixed weights goes only this part of the way that is past the middle, and in the last rounds none of it: what it weighs for a neighbour is not what the neighbour weighs for it, and then a few points may go round and round, or run away. */
 const PART = 0.7;
-/** The rounds that a sheet settles in, and those of a slider's step, where the way is known. */
-const ROUNDS = 180, STEP = 45;
+/** The rounds that a sheet settles in, and those after its creases are put on their lines. */
+const ROUNDS = 180, AGAIN = 45;
 /** Then twice as many, and twice that, up to so many times, for as long as more than this share of the print is turned over and it gets less: a millionth of the print is no larger than a dot on the screen. */
 const MORE = 3, SPECK = 1e-6;
 /** So many points go to the middle of their neighbours at once, and so many numbers of the triangles are read at once, before the page may have a picture. */
@@ -73,6 +78,19 @@ function between(P, a, b, D) {
   D[6] = sh + r * w * k; D[7] = r * s; D[8] = ch + r * l * k;
 }
 const D = new Float64Array(9);
+/** How much of a mesh is turned over at the places P of its points: of all that its triangles cover in the pattern, the share of those that run the other way round from the most of it. ended(i): is the point i not to be asked? */
+export function turnedOver(P, tri, ended) {
+  let up = 0, down = 0;
+  for (let t = 0; t < tri.length; t += 3) {
+    if (ended(tri[t]) || ended(tri[t + 1]) || ended(tri[t + 2])) continue;
+    between(P, 3 * tri[t], 3 * tri[t + 1], D);
+    const x = D[2], y = D[5];
+    between(P, 3 * tri[t], 3 * tri[t + 2], D);
+    const d = x * D[5] - y * D[2];
+    if (d > 0) up += d; else down -= d;
+  }
+  return Math.min(up, down) / (up + down);
+}
 /** The frame at the point j as the one at the point i sees it, and the way from i to j there: a cosine and a sine. */
 const seen = (P, i, j) => { between(P, 3 * i, 3 * j, D); return [...D]; };
 const wayTo = (P, i, j) => { between(P, 3 * i, 3 * j, D); const l = Math.hypot(D[2], D[5]); return l > 0 ? [D[2] / l, D[5] / l] : [1, 0]; };
@@ -145,9 +163,6 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], creases = []
     mixed[c] = 1;
     for (let e = room[c]; e < end[c]; e++) weight[e] += mix * (mean[e] - weight[e]);
   }
-  /** For each a point of the sheet beside its first one: it tells the way there. */
-  const beside = new Int32Array(many).fill(-1);
-
   /** What the caller holds as it is laid: the last rows of what runs on. */
   const last = new Uint8Array(many);
   for (const i of still) last[cls[i]] = 1;
@@ -239,8 +254,8 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], creases = []
     });
     return { P, hub, frameOf, N: Float64Array.from(N), by, line, on, stays, crossing };
   }
-  /** The rounds: each point in turn to the middle of its neighbours, and past it. X: the places of the first points, and is changed. */
-  function* go(X, { N, by, line, stays, on }, rounds) {
+  /** The rounds: each point in turn to the middle of its neighbours, and past it; or with a `part` under 1 only so much of that. X: the places of the first points, and is changed. */
+  function* go(X, { N, by, line, stays, on }, rounds, part = 1) {
     const some = Math.max(1, Math.round(AT_ONCE / many));
     for (let s = 0; s < rounds; s++) {
       if (s && !(s % some)) yield;
@@ -259,7 +274,7 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], creases = []
         const f = 1 / Math.sqrt(l);
         x *= f; y *= f; z *= f;
         // (past it, along the same way; a long step goes there and no farther)
-        const o = z * d - x * a - y * b > FAR ? 1 : mixed[c] ? less : past;
+        const o = part * (z * d - x * a - y * b > FAR ? 1 : mixed[c] ? less : past);
         x = a + o * (x - a); y = b + o * (y - b); z = d + o * (z - d);
         const g = 1 / Math.sqrt(z * z - x * x - y * y);
         X[j] = x * g; X[j + 1] = y * g; X[j + 2] = z * g;
@@ -285,60 +300,46 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], creases = []
     }
     return out;
   }
-  /** How much of the print is turned over: the share of the triangles that run the other way round from the most of it. (Those at a last row are not asked: there the figure has faded, or ends.) */
-  function turned(P) {
-    let up = 0, down = 0;
-    for (let t = 0; t < tri.length; t += 3) {
-      if (last[cls[tri[t]]] || last[cls[tri[t + 1]]] || last[cls[tri[t + 2]]]) continue;
-      between(P, 3 * tri[t], 3 * tri[t + 1], D);
-      const x = D[2], y = D[5];
-      between(P, 3 * tri[t], 3 * tri[t + 2], D);
-      const d = x * D[5] - y * D[2];
-      if (d > 0) up += d; else down -= d;
-    }
-    return Math.min(up, down) / (up + down);
-  }
+  /** How much of the print is turned over (turnedOver, below). Those at a last row are not asked: there the figure has faded, or ends. */
+  const ended = (i) => last[cls[i]] > 0, turned = (P) => turnedOver(P, tri, ended);
   /** At rest: the places after so many rounds, and after as many more as it takes until nothing of the print is turned over that one could see. */
   function* rested(X, state, rounds) {
     yield* go(X, state, rounds);
     let P = spread(X, state), now = turned(P);
-    for (let k = 1, was = Infinity; k <= MORE && now > SPECK && now < was; k++) { was = now; yield* go(X, state, STEP << k); P = spread(X, state); now = turned(P); }
+    for (let k = 1, was = Infinity; k <= MORE && now > SPECK && now < was; k++) { was = now; yield* go(X, state, AGAIN << k); P = spread(X, state); now = turned(P); }
     return P;
   }
   function* settle(places) {
-    const state = yield* held(places), X = start(state), bent = new Float64Array(3 * many), far = new Float64Array(many);
+    let state = yield* held(places);
+    const X = start(state);
     yield;
     yield* rested(X, state, ROUNDS);
     yield;
     straight = creases.map((list) => straightPart(places, list)).filter((list) => list.length > 2 && list.every((i, x) => { const j = 3 * cls[i], [u, v, w] = lineAt(places, state.frameOf, list, x); return Math.abs(X[j] * u + X[j + 1] * v - X[j + 2] * w) < BESIDE; }));
-    for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) for (const q of [1, 2]) {
-      const i = tri[t + k], j = tri[t + ((k + q) % 3)], c = cls[i];
-      if (first[c] !== i) continue;
-      const d = places[3 * i + 2] * places[3 * j + 2] - places[3 * i] * places[3 * j] - places[3 * i + 1] * places[3 * j + 1];
-      if (beside[c] < 0 || d > far[c]) { far[c] = d; beside[c] = j; }
-    }
-    // (where a point has come to, in the frame at its laid place that looks toward the point beside it)
+    // (the creases that belong on a line are put on it, and what is about them comes to rest once more)
+    state = yield* held(places);
+    const { on, line, stays, crossing } = state, laid = start(state);
     for (let c = 0; c < many; c++) {
-      bent[3 * c + 2] = 1;
-      if (state.stays[c] || beside[c] < 0) continue;
-      const [e, f] = wayTo(places, first[c], beside[c]), [x, y, z] = apply(seen(places, first[c], state.hub[c]), [X[3 * c], X[3 * c + 1], X[3 * c + 2]]);
-      bent[3 * c] = e * x + f * y; bent[3 * c + 1] = e * y - f * x; bent[3 * c + 2] = z;
+      const j = 3 * c;
+      if (stays[c]) { for (let k = 0; k < 3; k++) X[j + k] = laid[j + k]; continue; }
+      if (!on[c]) continue;
+      const u = line[j], v = line[j + 1], w = line[j + 2], h = X[j] * u + X[j + 1] * v - X[j + 2] * w, p = X[j] - h * u, q = X[j + 1] - h * v, r = X[j + 2] - h * w, g = 1 / Math.sqrt(r * r - p * p - q * q);
+      X[j] = p * g; X[j + 1] = q * g; X[j + 2] = r * g;
     }
-    return bent;
-  }
-  function* relax(places, bent, rounds = STEP) {
-    const state = yield* held(places), X = start(state), { stays, on, line, hub } = state;
-    for (let c = 0; c < many; c++) {
-      if (stays[c] || beside[c] < 0) continue;
-      const [e, f] = wayTo(places, first[c], beside[c]), x = e * bent[3 * c] - f * bent[3 * c + 1], y = f * bent[3 * c] + e * bent[3 * c + 1], z = bent[3 * c + 2];
-      between(places, 3 * hub[c], 3 * first[c], D);
-      let p = D[0] * x + D[1] * y + D[2] * z, q = D[3] * x + D[4] * y + D[5] * z, r = D[6] * x + D[7] * y + D[8] * z;
-      if (on[c]) { const u = line[3 * c], v = line[3 * c + 1], w = line[3 * c + 2], h = p * u + q * v - r * w; p -= h * u; q -= h * v; r -= h * w; }
-      const g = 1 / Math.sqrt(r * r - p * p - q * q);
-      X[3 * c] = p * g; X[3 * c + 1] = q * g; X[3 * c + 2] = r * g;
-    }
+    for (const [c, at] of crossing) X.set(at, 3 * c);
     yield;
-    return yield* rested(X, state, rounds);
+    return yield* rested(X, state, AGAIN);
+  }
+
+  /**
+   * A few rounds for places that a slider has carried here, each point going only so much of its way: `part`, from nothing to 1. At the very end of a Length and of a Twist a cut slides along itself by more than its way round
+   * within a strip far narrower than that, and the sheet has not so many points there that none of it would turn over.
+   */
+  function* loosen(places, part) {
+    const state = yield* held(places), X = start(state);
+    yield;
+    yield* go(X, state, AGAIN, part);
+    return spread(X, state);
   }
 
   /** The triangles to draw: one point for all that are one point of the sheet, and no triangle that has two corners there. */
@@ -367,5 +368,5 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], creases = []
     }
     return norm;
   }
-  return { settle, relax, weld, drawn, normals, many };
+  return { settle, loosen, weld, drawn, normals, ended, many };
 }
