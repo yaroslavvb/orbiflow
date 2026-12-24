@@ -7,7 +7,12 @@ section('∞ after a ∗ (his ask, Tue 1 Dec 2026: "follow this advice of Neon t
   let ks = await state(K);
   ok(ks.sig === '22*∞' && ks.print === 'chain' && !ks.pane && (await inked(K, 'c2')) > 12 && (await K.inputValue('#custom-in')) === '22∗∞' && (await K.getAttribute('#custom-in', 'data-on')) === '1', 'the address k=22*i opens 22∗∞, drawn in the chainmail, and the field says it, with the star the page writes');
   ok(ks.feats.join() === 'f0,f1,c1' && ks.cuts.length === 1 && ks.cuts[0].crown === 0 && ks.cuts[0].corners.join() === 'Infinity' && (await K.locator('.feat').allTextContents()).join(' ') === 'P2 Q2 ∗∞' && (await K.locator('.card input[type=range]').count()) === 2, 'two cone points and a crown ∗∞, whose neck has the one Length and Twist there is');
-  ok(await K.evaluate(() => { const sc = window.orbiflow.scene(), e = window.orbiflow.stage.pose.pieces[0].ends.find((q) => q.kind === 'crown'); return sc.segs.length >= 20 && sc.segs.every((g) => g.length === 4 && g[3].length >= 1 && g[2] > 0) && sc.ideal.some((q) => q.tip) && !!e && e.corners.join() === 'Infinity'; }), 'every stretch of its mirror runs to a corner at infinity, which is a dot on the rim; on the surface the cup has a tongue');
+  // (the page's own figure, bare or under its print, has a cup with a tongue; the shape that the scissors cut, body-figure.js, has the crown's name there, and no sign)
+  const cup = await K.evaluate(() => {
+    const P = window.orbiflow.stage.pose, own = P.named ?? P, on = own.marks?.({ f: [0, 0, -1] }).filter((q) => q.end?.key === 'c1' && !q.number), e = own.pieces.flatMap((p) => p.ends ?? []).find((q) => q.kind === 'crown');
+    return on ? (on.length === 1 && !on[0].order ? 'named' : '') : e?.corners.join() === 'Infinity' ? 'a tongue' : '';
+  });
+  ok(cup && await K.evaluate(() => { const sc = window.orbiflow.scene(); return sc.segs.length >= 20 && sc.segs.every((g) => g.length === 4 && g[3].length >= 1 && g[2] > 0) && sc.ideal.some((q) => q.tip); }), 'every stretch of its mirror runs to a corner at infinity, which is a dot on the rim; on the surface the cup has a tongue, or on the shape that is cut its name', `(${cup || 'neither'})`);
   ok(await K.evaluate(() => {
     const sc = window.orbiflow.scene(), cut = window.orbiflow.state().cuts[0], want = Math.asinh(1 / Math.sinh(cut.len / 2)), necks = sc.lines.filter((l) => !l.mirror && String(l.c) === String(cut.id));
     const nOf = ([a, b]) => { const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], -(a[0] * b[1] - a[1] * b[0])], k = 1 / Math.sqrt(n[0] * n[0] + n[1] * n[1] - n[2] * n[2]); return n.map((x) => x * k); };

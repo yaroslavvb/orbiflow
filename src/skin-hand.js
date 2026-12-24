@@ -60,11 +60,12 @@ function onMirror({ pos, places, tri }, { rails, radius }, plane) {
 }
 
 export function asItOpens(out, model) {
-  const { mesh, sheet, home, from } = out, plane = PLANES[model.kind === 'H' ? 1 : model.kind === 'E' ? 0 : -1];
-  if (!(sheet.rails?.length || oneSided(model)) || !seenOver(mesh, sheet)) return out;
+  // (the rims as the mesh has them, where it has been put on the figure itself: skin-smooth.js)
+  const { mesh, sheet, home, from, rails = sheet.rails } = out, plane = PLANES[model.kind === 'H' ? 1 : model.kind === 'E' ? 0 : -1];
+  if (!(rails?.length || oneSided(model)) || !seenOver(mesh, sheet)) return out;
   // the motion that turns the pattern over: on a flat or a round surface it is one of the few that the group has, and on a hyperbolic one the mirror that the rim lies on
   let g = null;
-  if (model.kind === 'H') { const l = onMirror(mesh, sheet, plane); g = l && mul(mul(home, onto(plane, l[0], l[1], l[0], l[1], -1)), from); }
+  if (model.kind === 'H') { const l = onMirror(mesh, { rails, radius: sheet.radius }, plane); g = l && mul(mul(home, onto(plane, l[0], l[1], l[0], l[1], -1)), from); }
   else g = overIn(model, [home[2], home[5], home[8]]);
   if (!g || !(det(g) < 0)) return out;
   const uv = mesh.uv.slice(), places = mesh.places.slice();

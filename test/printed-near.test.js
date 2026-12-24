@@ -46,13 +46,13 @@ test('every triangle is read where the pattern is the same, and once; on oo and 
     let tried = 0, off = 0, reach = 1;
     for (const p of near.parts) for (let i = p.first; i < p.first + p.count; i += 3 * 29) {
       const at = [0, 1, 2].map((c) => 3 * (p.from + near.tri[i + c])), P = at.map((o) => [near.places[o], near.places[o + 1], near.places[o + 2]]);
-      const U = [0, 1, 2].map((c) => liftOf(1, mesh.uv[2 * near.tri[i + c]], mesh.uv[2 * near.tri[i + c] + 1])), mid = (V) => [0, 1, 2].map((e) => (V[0][e] + V[1][e] + V[2][e]) / 3);
+      const U = [0, 1, 2].map((c) => liftOf(1, mesh.uv[2 * near.tri[i + c]], mesh.uv[2 * near.tri[i + c] + 1])), mid = (V) => [0, 1, 2].map((e) => 0.4 * V[0][e] + 0.33 * V[1][e] + 0.27 * V[2][e]);
       const read = apply(p.at, mid(P)), own = apply(shape.home, mid(U)), a = skinInk(rule, read), b = skinInk(rule, own);
       reach = Math.max(reach, apply(m.st.view, read)[2]);
       tried++; if (a.some((v, k) => Math.abs(v - b[k]) > 2e-3)) off++;
     }
-    // (a middle that lies on a line may fall to either side of it)
-    assert.ok(tried > 100 && off <= 0.02 * tried, `${sig}, slid ${far}: ${off} of ${tried} read another piece`);
+    // (a place within the triangle, and not its middle, which lies on a line where the triangle is its own mirror image: on 3333 eleven of 362 fell to one side or the other by their last digit)
+    assert.ok(tried > 100 && off <= 0.01 * tried, `${sig}, slid ${far}: ${off} of ${tried} read another piece`);
     assert.ok(Math.acosh(reach) <= near.reach + 1e-6, sig);
     // (the pillows' tiles are laid about the middle as they are: there the page keeps the places it has, where they are nearer)
     if (sig === 'oo' || sig === 'ooo') { assert.ok(near.reach < laid - (sig === 'oo' ? 0.3 : 0.1), `${sig}, slid ${far}: ${near.reach.toFixed(2)}, laid ${laid.toFixed(2)}`); said.push(`${sig} ${laid.toFixed(2)} → ${near.reach.toFixed(2)}`); }

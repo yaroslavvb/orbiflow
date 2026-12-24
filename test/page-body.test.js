@@ -5,9 +5,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPageBody } from '../src/page-body.js';
 import { figureOf, giveFigure } from '../src/printed-shapes.js';
-import { doCut, doJoin, makeModel, setLen } from '../src/model.js';
+import { canCutM, doCut, doJoin, makeModel, piecesOf, setLen } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
 import { whole } from '../src/in-steps.js';
+import { wearsPrint } from '../src/skin-sheet.js';
 
 const model = (name) => makeModel(parseSignature(name));
 /** The page as far as it is asked here. */
@@ -43,6 +44,43 @@ test('a surface has the figure that is cut while the scissors are on, and from t
   assert.equal(body.take(), false); assert.ok(body.has());
   const cut = before(m); doJoin(m, id); body.changed(cut, true);
   assert.equal(figureOf(m), figure, 'and a cut that is joined');
+});
+
+/** The ends of a surface as Cut is asked for them, by name: f0 the first cone point, c1 the end that the curve 1 is the rim of, c1+ and c1- the two sides of a handle's. */
+const endsOf = (m) => new Map(piecesOf(m).flatMap((p) => p.ends).map(({ f, c, s }) => (f !== undefined ? ['f' + f, { f }] : s === undefined ? ['c' + c, { c }] : ['c' + c + (s ? '+' : '-'), { c, s }])));
+/** The processor's own time that something takes this thread, ms. */
+function spent(work) { const now = () => { const { user, system } = process.threadCpuUsage ? process.threadCpuUsage() : process.cpuUsage(); return (user + system) / 1000; }, t = now(); work(); return now() - t; }
+
+test('about whichever two ends a surface is cut it stays on its figure, and so it does when they are joined again', () => {
+  // (a sheet of the surface's own is laid by the cuts that it opens with. For any other cut one was laid anew: none came of it for most of these, and the figure stood bare, after the Join too;
+  // and on the pillow of seventeen points it took five seconds, in the midst of the press)
+  for (const [name, a, b] of [['2345', 'f0', 'f2'], ['23456', 'f0', 'f3'], ['o33', 'c1+', 'f1'], ['oo33', 'c1+', 'f0'], ['oooo', 'c1+', 'c2+'], ['oo*642', 'c1+', 'c3'], ['46***', 'f1', 'c2'], ['22**', 'f0', 'c1'], ['7777777', 'f5', 'f1'], ['22222222222222222', 'f3', 'f8']]) {
+    const m = model(name), { body } = pageOf(m), named = endsOf(m), ends = [named.get(a), named.get(b)];
+    assert.ok(ends.every(Boolean), `${name} has ${a} and ${b} among ${[...named.keys()].join(' ')}`);
+    body.take();
+    const figure = figureOf(m), was = before(m);
+    assert.ok(figure && canCutM(m, ...ends).ok, name);
+    const { id } = doCut(m, ...ends);
+    let says = '?';
+    const asked = spent(() => { says = wearsPrint(m); });
+    assert.equal(says, '', `${name}: it has no sheet of its own any more`); assert.ok(asked < 30, `${name}: and that is said in ${asked.toFixed(0)} ms`);
+    body.changed(was); body.take();
+    assert.ok(figureOf(m) === figure && figure.cut, `${name} cut about ${a} and ${b}`);
+    const cut = before(m);
+    doJoin(m, id); body.changed(cut, true); body.take();
+    assert.equal(figureOf(m), figure, `${name} joined again`);
+    // (and as an address has it, with the scissors off)
+    const other = pageOf(model(name), { decomposing: false });
+    doCut(other.page.view.m, ...ends);
+    assert.ok(other.body.take() && other.body.has(), `${name} cut about ${a} and ${b}, from an address`);
+  }
+});
+
+test('a pillow with three points has nothing to cut, and opens with the scissors on all the same', (t) => {
+  // (it threw there, on the branch that this was made on: a surface that is one pair of pants has no curve to lay its body by)
+  const heard = hears(t);
+  for (const name of ['23i', '24i', '237', 'iii', '334']) { const { body } = pageOf(model(name)); assert.equal(body.take(), false, name); assert.equal(body.take(), false, name); }
+  assert.deepEqual(heard, []);
 });
 
 test('beside the Pattern the figure is made only where there is room for the two of them', () => {

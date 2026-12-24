@@ -212,6 +212,12 @@ export function createGenOmit(kind, grp, M) {
   };
 }
 
+/**
+ * Every mirror left out, and nothing else: at the end of Unfold they lie over the Pattern as the edges of its tiles, in the figure's own red (open-edges.js), and none is to be drawn twice. Until Thu 24 Dec 2026
+ * the Pattern's own came up under them in the half second after the last copy had landed, and stood by the rim as one pale ring, where the red ones thin with the tiles.
+ */
+export const everyMirror = Object.freeze({ key: 'every mirror', every: true });
+
 /** The marks of a scene of the sphere without those of `omit` (filterMarksForOmit), and the scene with no other marks than these. */
 export const sphereMarksWithout = (sc, omit, fromMat) => filterMarksForOmit(omit, fromMat, { cones: sc.cones, segs: sc.segs, glides: sc.glides, mirrors: sc.mirrors });
 export const sphereSceneWithout = (sc, omit, fromMat) => ({ ...sc, ...sphereMarksWithout(sc, omit, fromMat) });
@@ -223,6 +229,7 @@ export const sphereSceneWithout = (sc, omit, fromMat) => ({ ...sc, ...sphereMark
  */
 export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, segs = null, glides = null, mirrors = null, selC = null, selK = null, lit = null } = {}) {
   if (!omit) return { cones, lines, segs, glides, mirrors };
+  if (omit.every) return { cones, lines: lines && lines.filter((l) => !l?.mirror || !!selK?.has(l.c)), segs: segs && [], glides, mirrors: mirrors && [] };
   const M = fromMat;
   const kind = omit.kind;
   const xformPt = (p) => {

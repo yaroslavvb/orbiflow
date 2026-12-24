@@ -13,9 +13,13 @@
 //   crownOver(st)              for each pair of pants the neck that it hangs on, or undefined
 //   crownNames(cut, pointsOf)  the things of these mirrors that have a name or a sign: [{ key, c, k, order, y, i, rim }]
 //   pastEdge(cut, points)      for each of these points of a mirror the way out of the body there, past its edge
+//   ringNear(x)                the plain ring that a closed line goes round nearly: how the thin neck of a crown stands open
 
 import { inCollar, keyOf } from './tree.js';
 import { sidesOver } from './body-tiles.js';
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a) => Math.hypot(a[0], a[1], a[2]);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
 /**
  * The pants beyond the neck of a crown, their ends by their keys as a walk from the neck meets them, and a word, the same for two crowns that may stand for each other. (The first has [the neck, its
@@ -78,4 +82,24 @@ export function pastEdge({ tri, X }, points) {
   }
   for (const o of out.values()) { const l = Math.hypot(...o) || 1; for (let k = 0; k < 3; k++) o[k] /= l; }
   return out;
+}
+
+/**
+ * The plain ring that a closed line goes round nearly, an ellipse in space: x, the line's points in order, three numbers each, with each of them moved to its own place on it, by the way it is seen from
+ * the middle. None comes to stand behind the one before it, though the line may turn back there.
+ */
+export function ringNear(x) {
+  const m = x.length / 3, at = (i) => { const k = 3 * ((i + m) % m); return [x[k], x[k + 1], x[k + 2]]; }, long = Array.from({ length: m }, (_, i) => len(sub(at(i + 1), at(i)))), all = long.reduce((a, b) => a + b, 0), middle = [0, 0, 0];
+  let area = [0, 0, 0];
+  for (let i = 0; i < m; i++) for (let k = 0; k < 3; k++) middle[k] += ((long[i] + long[(i - 1 + m) % m]) / (2 * all)) * at(i)[k];
+  for (let i = 0; i < m; i++) { const c = cross(sub(at(i), middle), sub(at(i + 1), middle)); area = area.map((v, k) => v + c[k]); }
+  const axis = unit(area), own = sub(at(0), middle), one = unit(sub(own, axis.map((v) => v * dot(own, axis)))), two = cross(axis, one), near = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+  // how far round each point is, from the first; a quarter as far on as along the line at least
+  const turn = new Float64Array(m + 1), seen = (i) => { const p = sub(at(i), middle); return Math.atan2(dot(p, two), dot(p, one)); };
+  for (let i = 0; i < m; i++) turn[i + 1] = turn[i] + Math.max(near(seen(i + 1) - seen(i)), (Math.PI * long[i]) / (2 * all));
+  const over = (2 * Math.PI) / turn[m], sums = [0, 1, 2].map(() => [0, 0, 0]);
+  for (let i = 0; i <= m; i++) turn[i] *= over;
+  // (the mean of the line, and of its first turn round, by the angle)
+  for (let i = 0; i < m; i++) { const w = (turn[i + 1] - (i ? turn[i - 1] : turn[m - 1] - 2 * Math.PI)) / (4 * Math.PI), p = at(i); for (let k = 0; k < 3; k++) { sums[0][k] += w * p[k]; sums[1][k] += 2 * w * p[k] * Math.cos(turn[i]); sums[2][k] += 2 * w * p[k] * Math.sin(turn[i]); } }
+  return Float64Array.from(x, (_, q) => { const i = (q - (q % 3)) / 3, k = q % 3; return sums[0][k] + sums[1][k] * Math.cos(turn[i]) + sums[2][k] * Math.sin(turn[i]); });
 }

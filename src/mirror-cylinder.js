@@ -2,18 +2,24 @@
 // world coordinates on the paper as it rolls, including both copies
 // of the seam. Only the positions and normals change with the bend.
 //
-//   createCylinder(model, near) -> { mesh, copies, camera, view, turn, uv, edges, brims, rims }
+//   createCylinder(model, near) -> { mesh, flat, copies, camera, view, turn, side, turns, uv, edges, brims, rims, comma }
+//        flat    the open strip as its copies are drawn: four corners
 //        edges   its coloured edges, as any other sheet that opens has them (open-edges.js): the cut along the strip, and its two mirrors
 //        brims   its two mirrors as they run round the closed figure, [[x, y, z]] in the mesh's own units; rims: their red rails while it opens (open-rims.js)
+//        copies, camera   as every other tile of the plane has them (open-flat.js), told of the strip's own places
+//        comma   the motif that it has under Plain (open-comma.js)
 import { AREA } from './euclidean.js';
+import { commaIn } from './open-comma.js';
+import { openCopies } from './open-copies.js';
 import { edgesOf } from './open-edges.js';
+import { flatCamera, flatCopies } from './open-flat.js';
 import { createRails } from './open-rims.js';
+import { whole } from './in-steps.js';
+import { I3, PLANES, apply, mul } from './three-planes.js';
 import { cosc, sinc } from './vendor/folding/folds/roll.js';
-import { refl, trans } from './vendor/folding/geom.js';
-import { copyState, replicationPlan } from './vendor/folding/replicate.js';
 import { smoother as ease } from './vendor/zipper/geo/vec.js';
 
-const COLUMNS = 160, ROWS = 12, LANDED = 0.8;
+const COLUMNS = 160, ROWS = 12;
 
 function stripMesh(L, h, fit, flip) {
   const stride = COLUMNS + 1, n = stride * (ROWS + 1);
@@ -59,29 +65,20 @@ function stripMesh(L, h, fit, flip) {
   return { at };
 }
 
-function stripCopies(L, h, cols, rows) {
-  // Use the same half-turns and slides as Unfold. Here the two mirror
-  // lines are y=0 and y=h, regardless of where Pattern's camera stands.
-  const edges = [
-    { g: refl(0, h, 0), nx: 0, ny: 1, kind: 'mirror', partner: 0 },
-    { g: refl(0, 0, 0), nx: 0, ny: -1, kind: 'mirror', partner: 1 },
-    { g: trans(-L, 0), nx: -1, ny: 0, cls: 0, partner: 3 },
-    { g: trans(L, 0), nx: 1, ny: 0, cls: 0, partner: 2 },
-  ];
-  const region = { cx: L / 2, cy: h / 2, hw: cols * L, hh: rows * h };
-  const plan = replicationPlan({ domainArea: AREA }, { seed: [L / 2, h / 2], edges },
-    { region, reach: Math.min(L, h) / 2 });
-  const matrix = g => [g.a, g.b, g.tx, g.c, g.d, g.ty, 0, 0, 1];
-  const rest = plan.copies.map(c => matrix(c.g));
-  function at(index, tile) {
-    const c = plan.copies[index];
-    if (!c) return null;
-    const time = tile / LANDED * plan.landed;
-    if (!index || time >= c.t1) return rest[index];
-    if (!(time > c.t0)) return null;
-    return matrix(copyState(plan, c, time).A);
-  }
-  return { count: rest.length, at };
+/**
+ * Its copies, over the one mirror and the other, and along it. In the tile's own frame, whose middle is at 0 and whose up is the picture's (`frame` takes the strip's own places there), so that they
+ * come in the same order wherever the page looks at the pattern from; and told back in the strip's own, as the pass that draws them reads it.
+ * They are made when it first opens: a hand on its Length makes a new strip in every picture, and a closed one has none.
+ */
+function stripCopies(L, h, fit, frame, back) {
+  const move = (x, y) => [1, 0, x, 0, 1, y, 0, 0, 1], sides = [L, -L].map((x) => ({ g: move(x, 0), long: h })), mirrors = [h, -h].map((y) => ({ g: [1, 0, 0, 0, -1, y, 0, 0, 1], long: L }));
+  const ring = [[0, 0], [L, 0], [L, h], [0, h]].map(([x, y]) => apply(frame, [x, y, 1])), copiesTo = (far) => openCopies({ plane: PLANES[0], sides, mirrors, ring, reach: far }, function* () {});
+  let copies = null, rest = null;
+  const own = (g) => g && mul(back, mul(g, frame)), all = () => copies ?? (copies = whole(flatCopies({ size: fit, copiesTo })), rest = Array.from({ length: copies.count }, (_, i) => ({ g: copies.at(i, 1), own: i ? own(copies.at(i, 1)) : I3 })), copies);
+  return {
+    get count() { return all().count; }, get steps() { return all().steps; }, depth: (i) => all().depth(i), landed: (tile) => all().landed(tile),
+    at: (i, tile) => { const g = all().at(i, tile); return g === rest[i]?.g ? rest[i].own : own(g); },
+  };
 }
 
 /** near(V, motions, middle, stand): the copy of the tile in the pattern's view V to open onto (printed-unfold.js, nearestFlat); without it the tile's own. */
@@ -92,27 +89,10 @@ export function createCylinder(model, near = (V) => V) {
   const view = near(model.st.view, [1, 8, 64, 512].flatMap((n) => [move(n * L, 0), move(-n * L, 0), move(0, 2 * n * h), move(0, -2 * n * h)]), [L / 2, h / 2], 0);
   const flip = view[0] * view[4] < view[1] * view[3] ? -1 : 1;
   const fit = Math.min(1.64 / Math.max(L, h), 2 / Math.hypot(L, h));
-  // Keep roughly the same number of copies across the length slider.
-  // Give the short side more rows so a narrow strip still fills the view.
-  const cols = Math.max(2, Math.round(5 * Math.sqrt(h / L)));
-  const rows = Math.max(2, Math.round(5 * Math.sqrt(L / h)));
-  const spread = Math.max(fit * 0.4, 1 / Math.min(cols * L, rows * h));
-  const angle = Math.atan2(view[3], view[0]);
-  const cx = view[0] * L / 2 + view[1] * h / 2 + view[2];
-  const cy = view[3] * L / 2 + view[4] * h / 2 + view[5];
-  // (end: how large the picture is drawn at the end. It draws back for the copies, or comes nearer after them, and never the one and then the other, as with every other flat surface: open-unfold.js, openShape)
-  function camera(tile, end = 1) {
-    if (tile >= 1) return view;
-    // Pan only once the shader covers the whole plane. The strip is already
-    // turned as it will lie there: the figure makes that turn as it opens.
-    const rest = end < fit ? Math.max(end, spread) : fit, u = ease(tile / LANDED), nearer = ease((tile - LANDED) / (1 - LANDED)), v = nearer * end ** (1 - nearer);
-    const scale = fit * (rest / fit) ** u * rest ** -nearer;
-    const a = scale * Math.cos(angle), c = scale * Math.sin(angle);
-    const b = -flip * c, d = flip * a;
-    return [a, b, v * cx - (a * L + b * h) / 2,
-      c, d, v * cy - (c * L + d * h) / 2, 0, 0, 1];
-  }
-  return { ...bodyOf(L, h, fit, flip, cols, rows), camera, view, turn: angle };
+  const { frame, back, ...body } = bodyOf(L, h, fit, flip), angle = Math.atan2(view[3], view[0]), way = flatCamera(fit, mul(view, back), angle);
+  // (the strip is already turned as it will lie there: the figure makes that turn as it opens)
+  // (side: it rolls out with its outside to the eye, and a copy that comes over a mirror shows the other)
+  return { ...body, camera: (tile, end) => (tile >= 1 ? view : mul(way(tile, end), frame)), view, turn: angle, side: 1, turns: true };
 }
 
 /** The border of the strip, as open-sheet.js tells that of a sheet: along the one mirror, up the cut, back along the other and down. Its corners are all that a copy's edges need. */
@@ -123,11 +103,17 @@ const BORDER = [
 ];
 let edges = null, kept = null;
 /** All of it that does not go by the Pattern's view: the hand that moves the pattern at the end of Unfold asks for it in every frame. */
-function bodyOf(L, h, fit, flip, cols, rows) {
+function bodyOf(L, h, fit, flip) {
   if (kept?.L === L && kept.flip === flip) return kept.body;
+  // (from the strip's own places to the tile's, and back)
+  const frame = [1, 0, -L / 2, 0, flip, (-flip * h) / 2, 0, 0, 1], back = [1, 0, L / 2, 0, flip, h / 2, 0, 0, 1];
+  // (each copy lies flat, on its half turn about a mirror too: four corners are enough. They go round as the closed figure's own triangles do, so that a pass that tells the two sides apart has the
+  // outside of the tile and of its slides before the eye, and the inside of what has come over a mirror: open-plain.js)
+  const flat = { uv: Float32Array.of(0, 0, L, 0, 0, h, L, h), tri: flip < 0 ? Uint16Array.of(0, 2, 1, 1, 2, 3) : Uint16Array.of(0, 1, 2, 2, 1, 3) };
   const mesh = stripMesh(L, h, fit, flip), { pos, uv } = mesh.at(1), ring = (row) => run(COLUMNS - 1, (i) => [0, 1, 2].map((k) => pos[3 * at(row, i) + k]));
   edges ??= edgesOf(BORDER, [0, 0], [at(0, 0), at(0, COLUMNS), at(ROWS, COLUMNS), at(ROWS, 0)]);
-  const body = { mesh, copies: stripCopies(L, h, cols, rows), uv, edges, brims: [ring(0), ring(ROWS)], rims: createRails([BORDER[0], BORDER[2]]) };
+  const comma = commaIn([[0, 0], [L, 0], [L, h], [0, h]], [[L / 2, h / 2]]);
+  const body = { mesh, flat, copies: stripCopies(L, h, fit, frame, back), uv, edges, brims: [ring(0), ring(ROWS)], rims: createRails([BORDER[0], BORDER[2]]), comma, frame, back };
   kept = { L, flip, body };
   return body;
 }

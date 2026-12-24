@@ -501,6 +501,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.takeBack = (zoom) => {
     const was = aside;
     aside = null;
+    prevDrawZoom = 0;                                                         // (the last picture was the figure's: from its zoom to the Pattern's is no step of a zoom)
     if (was) { D.setViewOffset(...was.off); if (was.deep) { D.setDeep(was.deep); return; } }
     if (!deepState) D.setZoom(zoom);
   };
@@ -722,6 +723,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    */
   function withZoomStep(motion, shuts, kind, chartKey, model) {
     if (apart) return motion;
+    // (put aside, the disc is laid nearer or farther for the figure that reads it, and no hand has zoomed: until Thu 24 Dec 2026 the Pebbles and the Kagome were smeared from the middle outward for one
+    // picture, at the place of Unfold where the figure goes over from the tile's own picture to the Pattern's)
+    if (aside) shuts = false;
     const at = nowMs();
     let out = motion;
     // Subtract intentional off-center pinch center drift (D.setZoomAbout) so only pane/layout shifts suppress zoom blur.

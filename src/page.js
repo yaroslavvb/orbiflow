@@ -217,7 +217,8 @@ parts.places = createPagePlaces(all);
     getSphereChart: () => parts.loop?.torusPrint.chart() || renderSphereChart(), getPatZoom: renderZoom,
     getDrawing: () => surfaceViews.drawing(),
     getActiveTouchPtrs: () => activeTouchPtrs,
-    getOmitGen: () => (parts.timeColor.tcOverlay && parts.timeColor.tcOverlay.omitFilter ? parts.timeColor.tcOverlay.omitFilter() : null),
+    // (and at the end of Unfold the mirrors are drawn over the Pattern: torus-print.js, omits)
+    getOmitGen: () => parts.timeColor.tcOverlay?.omitFilter?.() ?? parts.loop?.torusPrint.omits ?? null,
     drawLit: (t, motion, sharp) => parts.timeColor.tcOverlay.frame(t, motion, sharp),
     ensureGeoFresh, ensureLayoutFresh, ensureCommas, figureTheta, viewOf,
     activeChart: renderChart, activeEuclidChart: renderFlatChart, isFrieze, isRosette, isDark, shown2: patternNeeded, shown3,

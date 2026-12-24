@@ -77,7 +77,8 @@ export function plateCorners({ feats, corners, one }) {
 }
 /** The sheet's corners on the figure's, each on its like: `kind` 'morph' or 'plate', dst: ballSpikes' or plateCorners'. Null where they do not go together. */
 export function onCorners(on, kind, dst) {
-  const { scene, corners, one, match } = on, M = dst && bestMatch(corners, dst);
+  // (a ball's sheet is laid by its sectors, whichever way they have to go, and ballStart sees whether the corners go round alike: a long thin one, 22n of a large n, fits no ball's three spikes)
+  const { scene, corners, one, match } = on, M = dst && bestMatch(corners, dst, kind === 'morph' ? 1 : undefined);
   if (!M) return null;
   const f = M.fit, o = one.c, to = M.perm.map((j) => dst[j]);
   on.err = f.err;

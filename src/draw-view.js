@@ -474,7 +474,7 @@ export function createDrawView(deps) {
     setOn, isOn: () => on, time,
     /** Whether the mirrors' lines of the surface that is up can be this view's to draw, and whether they are in the picture the pane is about to draw (as the Clocks': clocks-view.js). */
     foldsMirrors: () => on && lines.takes(deps) && !!ground() && canFold(state.set, deps.getDisc().hypGeom()),
-    beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder; },
+    beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder && !o.omitGen?.omit?.every; },
     /** The pane has drawn: this print for that same frame. */
     sync: (o) => {
       if (!on) return;

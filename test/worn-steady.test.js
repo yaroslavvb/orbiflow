@@ -15,7 +15,7 @@ import { makeOpen, openOf } from '../src/open-unfold.js';
 import { createPageGuests } from '../src/page-guests.js';
 import { cornerSpots } from '../src/rim.js';
 import { openScene } from '../src/skin-open.js';
-import { wearsPrint, wornShape } from '../src/skin-sheet.js';
+import { wornShape } from '../src/skin-sheet.js';
 
 const model = (sig) => makeModel(parseSignature(sig));
 /** The surface with every one of its Lengths, or the cut `id` alone, so long. */
@@ -72,17 +72,19 @@ test('the scissors change nothing of the print by being taken up, at whatever Le
   }
 });
 
-test('cut by hand it wears its print, and what was shown before has no part in it', () => {
+test('cut by hand it wears its print on the shape that is cut, and what was shown before has no part in it', () => {
+  // (one that is cut another way than it opens has no sheet of its own, and the page shows it on that shape: body-figure.js)
   const cut = (sig, ...ways) => { const m = model(sig); for (const [x, y] of ways) doCut(m, x, y); return m; }, A = [{ f: 0 }, { f: 1 }], B = [{ f: 2 }, { c: 1 }];
-  const first = wornShape(cut('2223x', B)), then = wornShape(cut('2223x', A, B));
-  assert.ok(first && then, 'the cut about the third cone and the cross-cap, and that one with one about the two others');
-  const again = wornShape(cut('2223x', B)).mesh.at(1).places;
-  assert.deepEqual(again, first.mesh.at(1).places);
-  for (const [sig, x, y] of [['2223x', { f: 1 }, { f: 2 }], ['2223x', { f: 0 }, { f: 3 }], ['**2*x', { c: 1 }, { c: 2 }], ['**2*x', { c: 2 }, { c: 4 }]]) {
-    const m = cut(sig, [x, y]), shape = wornShape(m), name = `${sig} cut about ${JSON.stringify([x, y])}`;
-    assert.ok(wearsPrint(m) && shape, name);
-    assert.ok(turned(shape.mesh.at(1)) < 1e-4, name);
-  }
+  const lies = (m, name) => {
+    assert.ok(createBodyFigure(m), name);
+    const body = bodyFor(m), { places } = placesOf(body, m, { places: new Float64Array(3 * body.n), whole: true });
+    assert.ok(turned({ places, tri: body.tri }) < 1e-4, name);
+    return places;
+  };
+  const about = 'the cut about the third cone and the cross-cap', first = lies(cut('2223x', B), about);
+  lies(cut('2223x', A, B), about + ', and one about the two others before it');
+  assert.deepEqual(lies(cut('2223x', B), about + ' again'), first);
+  for (const [sig, x, y] of [['2223x', { f: 1 }, { f: 2 }], ['2223x', { f: 0 }, { f: 3 }], ['**2*x', { c: 1 }, { c: 2 }], ['**2*x', { c: 2 }, { c: 4 }], ['o2x', { f: 0 }, { c: 2 }], ['222fx', { f: 0 }, { f: 2 }]]) lies(cut(sig, [x, y]), `${sig} cut about ${JSON.stringify([x, y])}`);
 });
 
 test('each mirror stands at its own hole of the body, each cone at its own tip, and no triangle runs from the one to another, however many there are', () => {

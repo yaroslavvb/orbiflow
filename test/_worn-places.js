@@ -8,7 +8,7 @@
 //   an edge that lies on no other is on a mirror of the pattern, or is the rim of a funnel's bell, or crosses the end of a cusp: and each such end is cut across once;
 //   round a point of the figure the places' angles add up to a whole turn, to a turn over n at a cone point of the order n, to half of that on a mirror; and
 //     the cone point of the name f stands at the tip of its own spike.
-import { apply, dist, frameToward, fromOrigin, inv, mdot, mul, tidy, toOrigin, triArea, turnAbout, unitPt, FLIP_X, I3, ORIGIN } from '../src/hyp.js';
+import { apply, frameToward, inv, mdot, mul, tidy, turnAbout, windOf, FLIP_X, I3, ORIGIN } from '../src/hyp.js';
 import { areaOfState, conePoint, geometry, inCollar, seamsMirror } from '../src/tree.js';
 import { cornerSpots } from '../src/rim.js';
 import { COLLAR } from '../src/vendor/folding/hyperbolic/mesh.js';
@@ -23,17 +23,28 @@ const DIGITS = 2e-8;
 /** The room of a cusp: as far down as a horocycle of this length its horn may be cut across. (The end of a needle is not cut along one: at a corner of a mirror one side may reach farther up than the other.) */
 const ROOM = 2;
 
-// A motion of the plane is kept as two frames, the one it carries to the other, and never multiplied out: far from the middle (places reach z = 1,000 and more) the entries of the
-// product are the difference of numbers a million times as large, and a point carried by it would come out a thousandth off.
-/** The frame at a whose first axis points toward b: what carries it to the origin, what carries it back, and the turn there. */
+// Far out a place's numbers are large (a corner on a crown's long arm reaches z = 1,000,000 and more), and what lies between two places there is a small difference of them. So nothing is told by such
+// differences: a point is told along the way from the middle of things to a and across it, by v = z + the part along, whose terms do not cancel, and the part across (as `windOf` in hyp.js has it).
+/** How the plane is seen from a, which is carried to the middle along the way between them: `at(x)`: [along, across, height] of the point x; `back(t)`: the point again. */
+function seenFrom(a) {
+  const r = Math.hypot(a[0], a[1]), [e, f] = r > 1e-12 ? [a[0] / r, a[1] / r] : [1, 0], v = Math.hypot(1, r) + r, of = (v, s) => { const u = (1 + s * s) / v; return [(v - u) / 2, s, (v + u) / 2]; };
+  return { at: (x) => of((x[2] + e * x[0] + f * x[1]) / v, e * x[1] - f * x[0]), back: ([x, y, z]) => { const [t, s, h] = of((z + x) * v, y); return [e * t - f * s, f * t + e * s, h]; } };
+}
+/** A point put back on the plane by its height: its other two numbers say where it is to the last digit, and by its square, the difference of numbers as large as the height's, it would come off by a thousandth far out. */
+const upright = ([x, y]) => [x, y, Math.hypot(1, x, y)];
+/** The distance between two points of the plane. */
+const dist = (a, b) => { const [x, y] = seenFrom(a).at(b); return Math.asinh(Math.hypot(x, y)); };
+// A motion of the plane is kept as two frames, the one it carries to the other, and never multiplied out: far from the middle the entries of the product are the difference of numbers a million
+// times as large, and a point carried by it would come out a thousandth off.
+/** The frame at a whose first axis points toward b: how the plane is seen from it, and the turn there. */
 function stand(a, b) {
-  const W = toOrigin(a), t = apply(W, b), l = Math.hypot(t[0], t[1]);
-  return { W, V: fromOrigin(a), c: t[0] / l, s: t[1] / l };
+  const { at, back } = seenFrom(a), t = at(b), l = Math.hypot(t[0], t[1]);
+  return { at, back, c: t[0] / l, s: t[1] / l };
 }
 /** The motion h = { from, to, way } (way -1: turned over the first axis) at the point x. */
 function carry({ from, to, way }, x) {
-  const p = apply(from.W, x), u = from.c * p[0] + from.s * p[1], v = way * (from.c * p[1] - from.s * p[0]);
-  return unitPt(apply(to.V, [to.c * u - to.s * v, to.s * u + to.c * v, p[2]]));
+  const p = from.at(x), u = from.c * p[0] + from.s * p[1], v = way * (from.c * p[1] - from.s * p[0]);
+  return to.back([to.c * u - to.s * v, to.s * u + to.c * v, p[2]]);
 }
 
 /**
@@ -63,7 +74,7 @@ function reducer(m, home) {
   // (the points are told in a frame that may lie far from the first pair of pants: that way is gone once, with the whole frame, and straightened at its end)
   const own = { y: geo.st.root, par: 0, u: apply(home, ORIGIN), H: home }, t0 = walk(own, (t, r) => { const H = mul(inv(r.M), t.H); return { H, u: apply(H, ORIGIN) }; });
   const first = t0 && !t0.funnel ? { y: t0.y, par: t0.par, H: tidy(t0.H) } : own;
-  const reduce = (x) => walk({ y: first.y, par: first.par, u: unitPt(apply(first.H, x)) }, (t, r) => ({ u: unitPt(apply(inv(r.M), t.u)) }));
+  const reduce = (x) => walk({ y: first.y, par: first.par, u: upright(apply(first.H, upright(x))) }, (t, r) => ({ u: upright(apply(inv(r.M), t.u)) }));
   // (a crown's pairs of pants are their own mirror images: the top one, with the neck twice, from side to side, the others front to back)
   const twin = (y) => geo.st.pants[y].some((e) => e.twin), flat = (y) => one || (inCollar(geo.st.pants[y]) && !twin(y));
   /** A point in a funnel by the waist it is beyond: how far round it, and how far beyond. */
@@ -82,6 +93,19 @@ function reducer(m, home) {
   return { geo, reduce, same };
 }
 
+/** The share of the figure whose print is turned over: the triangles whose places run the other way round than most, by how much of the figure they are. */
+export function turnedOver(shape) {
+  const { pos, tri, places } = shape.mesh.at(1), at = (v) => pos.subarray(3 * v, 3 * v + 3);
+  let all = 0, one = 0, other = 0;
+  for (let t = 0; t < tri.length; t += 3) {
+    const [a, b, c] = [at(tri[t]), at(tri[t + 1]), at(tri[t + 2])], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const area = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]), way = windOf(places, tri[t], tri[t + 1], tri[t + 2]);
+    all += area;
+    if (way > 1e-13) one += area; else if (way < -1e-13) other += area;
+  }
+  return Math.min(one, other) / all;
+}
+
 /** Of the points `some`, those that stand together on the figure have one number. */
 function sewn(pos, some, near) {
   const id = new Int32Array(pos.length / 3).fill(-1), grid = new Map(), k = 1 / (4 * near);
@@ -98,7 +122,7 @@ function sewn(pos, some, near) {
 
 /** The angle at a of the triangle a b c of the plane, a carried to the middle: from the products of far places the angle of a flat corner would have lost half its digits. */
 function angleAt(a, b, c) {
-  const W = toOrigin(a), u = apply(W, b), v = apply(W, c);
+  const W = seenFrom(a), u = W.at(b), v = W.at(c);
   return Math.atan2(Math.abs(u[0] * v[1] - u[1] * v[0]), u[0] * v[0] + u[1] * v[1]);
 }
 
@@ -119,9 +143,9 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
   // ---- no fold, and the area
   let up = 0, down = 0, turned = 0, worst = 0;
   const signs = new Int8Array(tri.length / 3);
-  // (which way round one runs is told by the volume under it, from the differences of its corners: far out, where the angles that the area goes by have no digits left, that has)
-  const volume = (a, b, c) => { const u = b.map((x, i) => x - a[i]), v = c.map((x, i) => x - a[i]); return a[0] * (u[1] * v[2] - u[2] * v[1]) - a[1] * (u[0] * v[2] - u[2] * v[0]) + a[2] * (u[0] * v[1] - u[1] * v[0]); }, size = Float64Array.from({ length: tri.length / 3 }, (_, t) => volume(P[tri[3 * t]], P[tri[3 * t + 1]], P[tri[3 * t + 2]]) / 2);
-  for (let t = 0; t < tri.length; t += 3) { const a = Math.abs(triArea(P[tri[t]], P[tri[t + 1]], P[tri[t + 2]])); signs[t / 3] = Math.sign(size[t / 3]); if (signs[t / 3] > 0) up += a; else down += a; }
+  // (tan(area / 2) = the places' determinant over 1 + the cosh of the three sides)
+  const cosh = (a, b) => seenFrom(a).at(b)[2], size = Float64Array.from({ length: tri.length / 3 }, (_, t) => windOf(places, tri[3 * t], tri[3 * t + 1], tri[3 * t + 2]) / 2);
+  for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [P[tri[t]], P[tri[t + 1]], P[tri[t + 2]]], area = 2 * Math.atan2(2 * Math.abs(size[t / 3]), 1 + cosh(a, b) + cosh(b, c) + cosh(c, a)); signs[t / 3] = Math.sign(size[t / 3]); if (signs[t / 3] > 0) up += area; else down += area; }
   const way = up >= down ? 1 : -1, area = Math.abs(up - down), over = Math.min(up, down);
   for (let t = 0; t < tri.length; t += 3) if (signs[t / 3] === -way) { const a = Math.abs(size[t / 3]); if (a > 1e-9) turned++; worst = Math.max(worst, a); }
   if (turned) say(`${turned} triangles are turned over, the largest ${worst.toExponential(1)}, ${((100 * over) / (up + down)).toFixed(3)} % of the area`);
@@ -169,7 +193,7 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
   const inGroup = (h, off) => {
     let yes = 0, no = 0;
     for (const [x, y] of [[0.13, 0.21], [0.31, -0.17], [-0.22, 0.16], [0.07, -0.3], [0.2, 0.27]]) {
-      const { V, c, s } = h.from, at = unitPt(apply(V, [c * x - s * y, s * x + c * y, Math.hypot(1, x, y)]));
+      const { back, c, s } = h.from, at = back([c * x - s * y, s * x + c * y, Math.hypot(1, x, y)]);
       if (same(at, carry(h, at), 2e-5 + 0.7 * off)) yes++; else no++;
       if (yes === 3) return true;
       if (no === 3) return false;

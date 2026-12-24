@@ -215,8 +215,11 @@ html.no-topline .fps-row { display: none; }
 /* (Zip it up wears no print. Its key goes as the view opens, and not when the patch has come, for which the painted figure stands a moment longer) */
 #work[data-torus] .win-bar:not([data-guest="zip"]) #print-pick { display: inline-grid; }
 .work[data-torus="tiled"] #stage3 > #labels3, .work[data-torus="tiled"]:not([data-lines]) #stage3 > #c3 { opacity: 0; }
-/* (the Pattern in another chart than the one it unfolded onto: the stage's last picture goes from before it, and torus-print.js empties the stage then) */
-.work[data-torus="tiled"][data-goes] #stage3 > #c3 { transition: opacity 0.4s ease-in-out; }
+/* (the Pattern in another chart than the one it unfolded onto: it comes up from the ground round the stage's last picture, and that goes from before it, and torus-print.js empties the stage then.
+   Until Thu 24 Dec 2026 it was there at a stroke, and filled the pane round a disc or a globe that still stood) */
+.work[data-torus="tiled"][data-goes] #stage3 > #c3 { transition: opacity 0.4s ease-in-out 0.15s; }
+.work[data-torus="tiled"][data-goes] #stage2 { animation: comes-up 0.25s ease-out; }
+@keyframes comes-up { from { opacity: 0; } }
 /* (its canvases stand one over the other, and all of them under the stage, which has the edges of the tiles. The hand goes through that to the Pattern) */
 .work[data-torus="tiled"] #stage2 { isolation: isolate; }
 .work[data-torus="tiled"] #stage3, .work[data-torus="tiled"] #stage3 > #c3 { pointer-events: none; }
@@ -236,6 +239,9 @@ html.no-topline .fps-row { display: none; }
 #views-key .views-keypic-now { display: block; width: 21px; height: 21px; }
 @media (min-width: 900px) { .work[data-main="surface"][data-dec="1"] #views-key { display: inline-grid; } }
 .work[data-main="surface"][data-kind="H"] .win-bar[data-guest="unf"] #views-key { display: inline-grid; }
+/* (the views come in at the left of the row as Unfold opens, and no key that stood there moves or goes. His note of Thu 24 Dec 2026, 11:03, on 3333: "When I start unfolding, the cut button disappears
+   and is replaced by the layers. I need a better location for the cut button, so I can always activate it") */
+.work[data-main="surface"][data-dec="0"] .win-bar > :is(#print-pick, #print-tc, #dec, #info-btn) { order: 1; }
 .views-note { --views-flip: up; position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; box-sizing: border-box; width: min(224px, calc(100% - 12px)); max-height: min(360px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
 .views-head { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .views-rows { display: flex; flex-direction: column; gap: 2px; }
@@ -676,8 +682,7 @@ html.toy .draw-bar { flex: none; }
 .guest:has(.jkind:not([hidden])) .jbar { right: 94px; }
 #stage3[data-guest="unf"] > #cut, #stage3[data-guest="unf"] > .hint,
 #stage3[data-guest="zip"] > #cut, #stage3[data-guest="zip"] > .hint,
-.win-bar[data-guest="unf"] > .btn-scissors, .win-bar[data-guest="zip"] > .btn-scissors,
-html.unf-open .btn-scissors, html.unf-open #cut, html.unf-open .bench, html.unf-open .cards { display: none; }
+html.unf-open #cut, html.unf-open .bench, html.unf-open .cards { display: none; }
 /* (a surface with no unfolding yet and nothing to zip: the key is gray, and a press says why in a few words,
    .key-note. So is the key to Unfold on Zip's strip, where the unfolding is not made yet) */
 .guest-keys [data-none="1"] svg { opacity: 0.38; color: var(--ink); }
