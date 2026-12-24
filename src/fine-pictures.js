@@ -55,12 +55,16 @@ export function toMiddle([x, y, z]) {
 /** How many times nearer than the whole disc a picture is that ends at a place so high over its middle (the cosh of its distance). */
 const lensOf = (h) => Math.min(20, Math.sqrt((h + 1) / Math.max(1e-6, h - 1)));
 
-/** For each part, the copies of its hexagon whose middle stands within R of the picture's, as the view stands: nine numbers to each. null: one of them has none so near. */
+/**
+ * For each part, the copies of its hexagon whose middle stands within R of the picture's, as the view stands: nine numbers to each. null: one of them has none so near.
+ * handed: those alone that lie as the surface's own does. Where its way begins says how that is (skinStart), with the view in it as the copies have it. The frame that a part is told in does not say it: that of a
+ * surface which is cut is its hexagon's own, and until Thu 24 Dec 2026 half of 22∗i was read in mirror images for it, and its points changed their colours as the page came to rest.
+ */
 function copiesOf(model, parts, R, handed) {
   const { geo } = model, by = new Map(parts.map((p) => [keyOf(p), []]));
   const most = Math.acosh(1 + (COPIES * areaOfState(model.st)) / geo.hex.length / (2 * Math.PI));
   for (const t of tilesWithin(geo, Math.cosh(Math.min(R, most)), { max: 2 * COPIES })) if (t && t.y >= 0) by.get(2 * t.y + (t.par ? 1 : 0))?.push(t.M);
-  const out = parts.map((p) => { const l = by.get(keyOf(p)); return handed ? l.filter((M) => det(M) * det(p.start.M) > 0) : l; });
+  const out = parts.map((p) => { const l = by.get(keyOf(p)); return handed ? l.filter((M) => det(M) < 0 === !!p.start.at[1]) : l; });
   return out.every((l) => l.length) ? out : null;
 }
 
