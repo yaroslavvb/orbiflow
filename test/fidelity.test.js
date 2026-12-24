@@ -430,6 +430,37 @@ test('where the browser says when a program is done, the picture that attaches t
   assert.equal(gl.stats.programsDeleted, 3);
 });
 
+// (random walks through the built page, Thu 24 Dec 2026: after a loss the meter went on with programs of the lost life, or, lost while they
+// were being linked, read nothing until a reload)
+test('a context that was taken away and given back is taken hold of anew, one too that went while the programs were being linked', async () => {
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  const { createPageMeter } = await import('../src/page-meter.js');
+  for (const linking of [false, true]) {
+    const gl = createMockWebGL2(), param = gl.getProgramParameter, DONE = 0x91B1;
+    let done = !linking, lost = false, emptyVao = { life: 1 };
+    if (linking) gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: DONE } : null);
+    gl.getProgramParameter = (p, key) => (key === DONE ? done : param(p, key));
+    gl.isContextLost = () => lost;
+    const meter = createPageMeter({ getMotionPacer: () => ({ snapshot: () => ({ hz: 60, div: 1 }), hz: () => 60, div: () => 1, drawHz: () => 60 }), isDark: () => false, getSkipLog: () => null, getTimes: () => null });
+    const picture = () => meter.ensureFidelityGlAttached({ getGlContext: () => ({ gl, emptyVao }) }), begun = async (n) => { for (let i = 0; i < 60 && gl.stats.programsCreated < n; i++) await new Promise((r) => setTimeout(r, 5)); return gl.stats.programsCreated; };
+    picture();
+    const programs = await begun(3);
+    picture(); picture();
+    assert.equal(gl.stats.programsCreated, programs, 'once for one life of the context');
+    assert.equal(meter.fidelity.get().gpuReady, !linking);
+    lost = true;
+    await shaderCompile.whenIdle();
+    lost = false; emptyVao = { life: 2 };
+    picture();
+    assert.equal(await begun(2 * programs), 2 * programs, 'and once more for the next');
+    done = true;
+    await shaderCompile.whenIdle();
+    picture();
+    assert.equal(meter.fidelity.get().gpuReady, true);
+    meter.fidelity.dispose();
+  }
+});
+
 test('an allocation failure midway through meter setup releases earlier programs', () => {
   const gl = createMockWebGL2(), create = gl.createProgram;
   gl.createProgram = () => gl.stats.programsCreated === 1 ? null : create();
@@ -3674,7 +3705,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
     writable: true,
   });
   try {
-    const gl = createMockWebGL2({ maxBlend: true });
+    const gl = createMockWebGL2({ maxBlend: true }); const emptyVao = { id: 1 };
     let flushes = 0;
     gl.flush = () => { flushes += 1; };
     gl.MAX_TEXTURE_SIZE = 0x0D33;
@@ -3725,7 +3756,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
         isWaves: () => false,
         isPainting: () => false,
         isRunning: () => true,
-        getGlContext: () => ({ gl, emptyVao: { id: 1 } }),
+        getGlContext: () => ({ gl, emptyVao }),
         getSceneTex: () => { sceneReads++; return { id: 42 }; },
         getFidelityMetrics: () => ({ ppt: 0.88, worstPpt: 0.88, simPpt: 4.1, wPx: 1024, hPx: 768, bloomLevels, displayFilter: 'catmull', source: 'fluid-s' }),
         getGpuMetrics: () => ({ source: 'fluid-gl', gpuMs: 0, fboPasses: 27, drawCalls: 30, timerSupported: false, renderW: 1024, renderH: 768 }),
