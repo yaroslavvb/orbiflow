@@ -15,7 +15,7 @@ import { shockForceSyncNow, sceneFboOf, beginTwoDBloomScene } from './fluid-disp
 import { setMipFilter, prepareLinMip } from './fluid-display-mip.js';
 import { frameShutStep, softEndOf } from './fluid-display-exposure.js';
 import { placeFlatWindow, syncFlatWindow } from './fluid-display-flat-child.js';
-import { measureFlatFlow, exposeFlatFlow, drawFlatDisplay } from './fluid-display-flat-shut.js';
+import { measureFlatFlow, exposeFlatFlow, drawFlatDisplay, flatSmear } from './fluid-display-flat-shut.js';
 import { chartShut, euclidChartTravelPx, bindChartShut, finishScaledOut } from './fluid-display-chart-shut.js';
 import { ensureRiemannSheetP, releaseRiemannSheet, refitRiemannSheets, drawRiemannSheet } from './fluid-riemann-sheet-gl.js';
 import { setFidelityOut } from './fluid-display-metrics.js';
@@ -124,6 +124,8 @@ function exposeChart(ctx, frame, F, fbOpenE, fbSweep, chartTravelPx) {
     const S = chartShut;
     S.shutChartP = shutChartP; S.up = up; S.fbOpenE = fbOpenE; S.chartTravelPx = chartTravelPx;
     drawChartShut(ctx, frame, F, S, sheetP, fbSweep);
+    // (not for Riemann's sphere: a ball's shaded ground wears the glow as its ink does, and a smear makes no more of it)
+    if (euclidChartId !== RIEMANN_ID) ctx.smear = flatSmear(S.cReachPx, frame.scaleE);
     return true;
   }
   if (sheetP && !shut && !zooming && !ctx.activeMovingTouch) refitRiemannSheets(ctx, frame, F, sheetP);

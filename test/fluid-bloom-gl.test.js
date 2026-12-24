@@ -147,6 +147,13 @@ test('createFluidBloomPass manages sceneFbo, 4-level mip pyramid, dark/light int
   const motionIntensity = env.events.uniformHistory.find(([n]) => n === 'uIntensity')[1];
   assert.ok(Math.abs(motionIntensity - 0.36) < 1e-6, `as strong in motion as at rest: expected 0.36, got ${motionIntensity}`);
 
+  // On the light ground a smear makes more light of the same glow, and it is divided by as much; on the dark one it is not
+  const glowOf = (o) => { env.events.uniformHistory.length = 0; bloom.beginScene(800, 600); bloom.endAndComposite({ wPx: 800, hPx: 600, ...o }); return env.events.uniformHistory.find(([n]) => n === 'uIntensity')[1]; };
+  const light = [0, 0.02, 0.1, 0.6, 1e6].map((smear) => glowOf({ dark: false, smear }));
+  assert.ok(Math.abs(light[0] - 0.10) < 1e-9, 'a picture at rest has its whole glow');
+  for (let i = 1; i < light.length; i++) assert.ok(light[i] < light[i - 1] && light[i] > 0.10 / 1.86, `the longer the smear, the less of it: ${light}`);
+  assert.ok(Math.abs(glowOf({ dark: true, smear: 0.6 }) - 0.36) < 1e-9);
+
   // Flag off returns false from beginScene
   setFlags({ 'fluid.bloom': false });
   assert.equal(bloom.beginScene(800, 600), false);

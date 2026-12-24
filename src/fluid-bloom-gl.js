@@ -272,7 +272,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
     sceneFbo: () => scene,
     sceneTex: () => (scene ? scene.tex : null),
 
-    endAndComposite({ dark = false, wPx = 0, hPx = 0, targetFbo = null, sceneTex = null, intensityScale = 1.0, levels = undefined, paintShine = null, fast = false, box = null } = {}) {
+    endAndComposite({ dark = false, wPx = 0, hPx = 0, targetFbo = null, sceneTex = null, intensityScale = 1.0, levels = undefined, paintShine = null, fast = false, box = null, smear = 0 } = {}) {
       if (!scene || mips.length !== 4) return false;
       const [prefilterP, downsampleP, upsampleP, compositeP] = programs.list();
       const srcSceneTex = sceneTex || scene.tex;
@@ -321,8 +321,12 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
       // 4. Composite scene + mips[startIdx] -> targetFbo (default null). The glow is the picture's own, and as strong in
       // motion as at rest: until Wed 23 Dec 2026 a motion took up to 65 % of it at its first picture and gave it back
       // over the 220 ms after its last, so that the Jets' light fell by 5 % as a hand began and rose under a picture
-      // that stood
-      const intensity = (dark ? 0.36 : 0.10) * scale;
+      // that stood.
+      // On the light ground it is divided by what a smear makes of it (`smear`: how far the exposure goes, in the plane's own
+      // unit). The glow is laid wherever there is ink, and a smear spreads thin ink over the pale ground: as strong there as
+      // at rest, it made the Jets 1 to 9 % lighter under a hand than when it stood. The two numbers are those that bring
+      // them nearest to the mean, as light, of many sharp pictures, on three charts and at three sizes (Thu 24 Dec 2026)
+      const intensity = (dark ? 0.36 : 0.10 / (1 + 0.85 * smear / (smear + 0.22))) * scale;
       const maxRatio = Math.max(outW / top.w, outH / top.h);
       const useCompositeTent = (endIdx <= startIdx + 1) || maxRatio > 2.2;
       gl.useProgram(compositeP.prog);

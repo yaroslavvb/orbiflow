@@ -246,6 +246,8 @@ function planHypPasses(ctx, frame, f) {
     n0, n1, n2, total: (n0 > 1 ? n0 : 0) + n1 + n2, effective: Math.floor(n0 * n1 * n2 / reachT + 1e-9), passes, jitter: false,
     tentTravel, prevTravel: frame.stepBeforePx, steps: reachT,
   };
+  // (the middle's way, or its turn or its zoom where that is more: the fastest place of a half-plane goes ten times as far)
+  ctx.smear = reachT * Math.max(2 * Math.hypot(flowX.br, flowX.bi), 2 * Math.abs(flowX.k), Math.abs(radial));
   const p = passesOut;
   p.n0 = n0; p.n1 = n1; p.n2 = n2; p.passes = passes; p.reachT = reachT; p.soft = soft;
   return p;

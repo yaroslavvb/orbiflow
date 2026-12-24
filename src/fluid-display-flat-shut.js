@@ -185,6 +185,9 @@ const flatFlowTapsOut = { n1: 0, n2: 0, useJitE: false, few: false };
 // (the frame's passes, first to last n0, n1 and n2 moments, over reachE steps of which `soft` are the soft end)
 const passesOut = { n0: 1, n1: 0, n2: 0, passesE: 2, reachE: 0, soft: 0, useJitE: false };
 
+/** How far a flat picture's exposure of `px` goes, as its glow takes it (fluid-bloom-gl.js): a unit of a flat pattern is a quarter of the curved plane's, beside its streams. */
+export const flatSmear = (px, scaleE) => px / (4 * scaleE);
+
 // How many moments the frame has, in how many passes, and over how much of the way: told to the meter (ctx.lastFlowTaps).
 function planFlatPasses(ctx, frame, lowTierE, f) {
   const { flowXE, flowTravelE, shutOpenE, latticeE, sweepStepsE } = f;
@@ -246,6 +249,7 @@ function planFlatPasses(ctx, frame, lowTierE, f) {
     // camera span separate from the normalized profile above.
     tentTravel: tentTravelE, prevTravel, steps: 1 + soft, coveredSteps: reachE,
   };
+  ctx.smear = flatSmear(tentTravelE * (1 + soft), frame.scaleE);
   const p = passesOut;
   p.n0 = n0; p.n1 = n1; p.n2 = n2; p.passesE = passesE; p.reachE = reachE; p.soft = soft; p.useJitE = useJitE;
   return p;
