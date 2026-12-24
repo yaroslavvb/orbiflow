@@ -17,6 +17,7 @@
 //
 //   unfoldKeyOf(model)      the key of its unfolding (unfold.js), or null
 //   sheetKeyOf(model)       the key of the sheet that its painted figure is made of, or null: no two surfaces with figures unlike each other have the same
+//   opensKeyOf(model)       the key that it unfolds by, or null: that of its unfolding, or of its painted figure, which opens as it stands (open-unfold.js)
 //   wearsPrint(model)       is there such a sheet for it: the drawing's id, one for each geometry (PAINTED), or '' (asked often, and mostly answered without the sheet)
 //   wornShape(model, cell)  what the printed pass draws (gl3-printed.js), or null
 
@@ -70,6 +71,12 @@ export function sheetKeyOf(m) {
   }
   return twins.get(m.st);
 }
+
+/**
+ * The key that a surface unfolds by. Where no sheet of paper is made for it (o∗642, his note of Wed 23 Dec 2026; 783 of the 6,008 with up to five features) it is that of the painted figure,
+ * which opens as it stands. null where there is no tile to lay flat: what is all funnel, and the plane with no symmetry.
+ */
+export const opensKeyOf = (m) => unfoldKeyOf(m) ?? (openKeyOf(m) || !wearsPrint(m) ? null : sheetKeyOf(m));
 
 /** The page's own figure, painted: its id among the Surface's drawings, by the surface's geometry. */
 export const PAINTED = Object.freeze({ H: 'painted', E: 'painted-flat', S: 'painted-round' });

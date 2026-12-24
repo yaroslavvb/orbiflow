@@ -1146,6 +1146,7 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .unfview[data-fold="disc"] [data-when="fold"], .unfview:not([data-fold="disc"]) [data-when="disc"] { display: none; }
 .unfview[data-fold="handle"] [data-when="fold"], .unfview:not([data-fold="handle"]) [data-when="handle"] { display: none; }
 .unfview[data-fold="projective"] [data-doubled], .unfview:not([data-fold="projective"]) [data-when="projective"] { display: none; }
+.unfview[data-fold="petals"] [data-sheet], .unfview:not([data-fold="petals"]) [data-when="petals"] { display: none; }
 .unfview[data-geo="h"] [data-geo]:not([data-geo="h"]), .unfview[data-geo="s"] [data-geo]:not([data-geo="s"]), .unfview:not([data-geo="h"]):not([data-geo="s"]) [data-geo]:not([data-geo="e"]) { display: none; }
 .unfview:not([data-far="1"]) [data-far] { display: none; }
 .unfview:not([data-open="1"]) [data-open], .unfview[data-open="1"] [data-shut] { display: none; }
