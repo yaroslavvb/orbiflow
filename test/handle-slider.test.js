@@ -14,6 +14,7 @@ import { createFoldedSurfaceMesh, foldOf } from '../src/double-mesh.js';
 import { printedUnfold } from '../src/printed-unfold.js';
 import { modelPose } from '../src/gl3-model.js';
 import { createStage3 } from '../src/gl3.js';
+import { shaderCompile } from '../src/shader-compile.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 
 const FAMILIES = [['oo', DOUBLE, doubleDomain, 'double'], ['ooo', TRIPLE, tripleDomain, 'triple']];
@@ -93,7 +94,7 @@ function stageOf(sent) {
   return createStage3(canvas, { appendChild() {}, removeChild() {}, style: {} }, { pacer: createMotionPacer({}), loop: { request() {} } });
 }
 
-test('while a slider moves, the card is sent where the pattern lies and nothing of the body; another figure is laid whole', () => {
+test('while a slider moves, the card is sent where the pattern lies and nothing of the body; another figure is laid whole', async () => {
   const were = { window: globalThis.window, document: globalThis.document };
   globalThis.window = { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
   globalThis.document = { addEventListener() {}, createElement: () => ({ style: {}, getContext: () => null, addEventListener() {}, setAttribute() {}, remove() {} }) };
@@ -109,6 +110,9 @@ test('while a slider moves, the card is sent where the pattern lies and nothing 
       stage.render(at += 17);
       return { uv: shape.mesh.at(t).uv, body: sent.filter((a) => a !== shape.mesh.at(t).uv), all: sent.length };
     };
+    // (the first figure that wears a print asks for the print's program, and is laid once that has come)
+    show('oo', {});
+    do await new Promise((r) => setTimeout(r, 20)); while (shaderCompile.getState().active);
     for (const sig of ['oo', 'ooo']) {
       const first = show(sig, {});
       assert.ok(sent.includes(first.uv) && first.body.length > 3, `${sig} is laid: ${first.all} arrays`);
