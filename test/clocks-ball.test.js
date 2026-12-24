@@ -143,7 +143,7 @@ test('with no page there is no painter, and the Clocks are drawn as they were', 
   assert.ok(SCROLL.total > 3 && frameAt('E', [0, 0, 1]).length === 2);
 });
 
-test('where there is no WebGL2 the old painter draws the ball, and it is not dark with the far point in the middle of the picture', async (t) => {
+test('where there is no WebGL2 the old painter draws the ball, and up to 8 times it is not dark with the far point in the middle of the picture', async (t) => {
   const { createClocksView } = await import('../src/clocks-view.js');
   const { euclidChartGeom, unprojectEuclid, projectEuclid } = await import('../src/euclid-chart.js');
   for (const [key, value] of Object.entries({ requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} })) {
