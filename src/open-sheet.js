@@ -156,13 +156,14 @@ const BESIDE = 0.12;
 function pointAt(plane, L, s) {
   const { S, tri, X, P } = L;
   let best = null;
+  // (every triangle of the leaf is asked, some ten thousand: so with no arrays of their own)
+  const on = (p, q) => s[0] * (p[1] * q[2] - p[2] * q[1]) + s[1] * (p[2] * q[0] - p[0] * q[2]) + s[2] * (p[0] * q[1] - p[1] * q[0]);
   for (let t = 0; t < tri.length; t += 3) {
-    const v = [S[tri[t]], S[tri[t + 1]], S[tri[t + 2]]];
     // (s as a sum of the three corners' vectors: all of one sign inside)
-    const c = [0, 1, 2].map((k) => { const p = v[(k + 1) % 3], q = v[(k + 2) % 3]; return s[0] * (p[1] * q[2] - p[2] * q[1]) + s[1] * (p[2] * q[0] - p[0] * q[2]) + s[2] * (p[0] * q[1] - p[1] * q[0]); }), sum = c[0] + c[1] + c[2];
+    const a = S[tri[t]], b = S[tri[t + 1]], c = S[tri[t + 2]], u = on(b, c), v = on(c, a), w = on(a, b), sum = u + v + w;
     if (!(Math.abs(sum) > 1e-14)) continue;
-    const w = c.map((x) => x / sum), least = Math.min(...w);
-    if (!best || least > best.least) best = { least, w, t };
+    const least = Math.min(u / sum, v / sum, w / sum);
+    if (!best || least > best.least) best = { least, w: [u / sum, v / sum, w / sum], t };
   }
   if (!best || best.least < -0.05) return -1;
   const { w, t } = best, blend = (A) => [0, 1, 2].map((k) => w[0] * A[tri[t]][k] + w[1] * A[tri[t + 1]][k] + w[2] * A[tri[t + 2]][k]), k = w.indexOf(Math.max(...w));
