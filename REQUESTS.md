@@ -27183,10 +27183,53 @@ Two that they found are older than this release and are mended as well:
 - The whole unit suite on that tree: 6,334 tests, 22 fail. 21 of them fail on main as well, and one that waits for a timer passes three times of three by itself.
 - All 383 browser sections on the joined branch, some 3,700 checks. Some 175 fail, and each of them fails on the page before as well, or failed once at a load of 150 and passes again, but for a dozen that looked before the page had made its programs. A check that turns the clock itself runs past the graphics card, and what the page makes ahead had not come. The clocks of the checks and the harness's `rest` wait for it now.
 - 169 of the sections once more on the branch joined with the requests of 23 December: 1,751 checks pass and 54 fail, none of them for this branch.
+- The other 217 on the page as it went out: 2,424 pass and 117 fail, 115 of them on the page before as well. The last two, on a trackpad's gestures, failed once under a high load and pass again on both pages.
 - 262 random walks through the built page beside the page before, in Node. What parts is known: the Quotient's leaner sheets, painters that are ready some pictures earlier or later, and a Surface that comes back after its context was lost.
 - 100 stills at his five screens beside the page before: the same but for ink that flows. In Safari's engine every print draws in every chart that it has.
 
+**In use.** The first hour on this build (`b6d41f6`), until 13:12 on Thu 24 Dec, by the new count of pops:
+
+| | pictures shown | lost | pops |
+|---|---|---|---|
+| his laptop, in a window of 2646 by 1541 | 4,331 | 59 | 0 |
+| a visitor's laptop, Linux with an Intel card | 29,839 | 104 | 1 |
+
+Of the 59 on his laptop 29 went on Riemann's sphere, far in (part 19). 20 went in half a second of Unfold, in which the browser said that the whole laptop was under critical load. 9 went in one gap of a tenth of a second in which the page had nothing to do.
+
 **Not tried.** His devices.
+
+### 19. Far in on Riemann's sphere a moving picture was more than the card could do
+
+**Telemetry.** 632 in the Quotient on Riemann's sphere, a hundred to a thousand times in, dragged in his laptop's large window: 29 lost pictures in the first hour of the build before this one, more than in any other view. One can go that far in only since Thu 24 Dec. The page's timer, which also counts the wait for the picture before, said 36 to 40 ms of the card for one picture.
+
+**Cause.** A moving picture there is the mean of some twenty moments, taken twice over. For each moment of each of 16 million pixels the shutter worked out the way from the ball to the plane and back anew, with four sines, an exponential and two maps. The projective chart has the same shutter.
+
+**Built.** A step of the plane is a linear map as either sphere shows it, and so is a turn of the ball. The page now makes one matrix for each of five moments. The shutter finds a pixel's place at those five and lays a smooth curve through them, and a moment costs a few sums and one look at the picture ([`src/e-chart-motion.js`](src/e-chart-motion.js), `FLOW_ECHART_FS` in [`src/chain-gl-shaders.js`](src/chain-gl-shaders.js)). A pixel whose whole way is on the picture, which is nearly every one, is asked nothing more.
+
+**How it was checked.** Each pass alone on the mini's M4, the least of 80 times:
+
+| the card, for one moving picture of 632 in the Quotient | before | now |
+|---|---|---|
+| his laptop's window, 185 times in | 52 ms | 19 ms |
+| his laptop's window, the whole ball | 23 ms | 9 ms |
+| the iPad's size, 185 times in | 18 ms | 7 ms |
+
+- The picture is the same. Fourteen views were dragged, thrown and played at ×16 beside the page before, five pictures of each: at most 5 of 255 apart, but for a dozen pixels in a throw.
+- The old and the new shutter drew 72 random motions on both charts, in Chrome and in Safari's engine, some of them two thirds of the ball's radius in one picture. In the mean they are 0.0001 to 0.012 of 255 apart.
+- A new unit test follows the curve in the card's own digits, and is within a fiftieth of a pixel of the exact way, a hundred times in too. Seven spoiled copies fail it.
+- 23 browser sections that show these charts: 167 checks pass and nine fail. Eight fail on the page before as well. The ninth, on a zoom of the Scrolls, failed once under a high load and passes again.
+
+By principle:
+
+- 0. Both charts that show a flat pattern on a round disc, every print that the pattern's painter draws there, at every zoom. The Jets and the Clocks have shutters of their own.
+- 3. The one shutter's rule is untouched: as many moments at the same places.
+- 7. No picture is another.
+- 8. A third of the card's time.
+- 10. The meter was right to call these pictures lost, and its 36 ms was no measure of one of them.
+
+**Not tried.** His laptop, the iPads and the phones.
+
+**Waiting for his look** · on the laptop, in the large window, a quick drag: [632 on Riemann's sphere, 185 times in](https://yaroslavvb.github.io/orbiflow/#k=632&chart=riemann&print=quotient&marks=0&ball=-0.7656526_-0.63644_-0.0111545_0.0927138&z=185.54&pan=-13.3669386_-29.2437766).
 
 ## Wed 23 Dec 2026, 22:53, typed · The common causes of the hitches and of the pops · Hub #544
 

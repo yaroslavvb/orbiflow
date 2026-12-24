@@ -936,12 +936,9 @@ Each was seen while something else was mended (Hub #544), and none is large in t
 
 ### 50. What is still made in the first picture that needs it
 
-Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in a count of first uses:
+Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in a count of first uses. (The painter's row of first draws, the meter's own programs and the Ripples' went with the big release of that day.)
 
-- On a cold card the Quotient's painter (`drawWarmPrograms`, `src/chain-gl.js`) sends some 24 first draws in one go: 1.0 to 1.5 s in which no page's picture can change. The queue there counts the script's time and not the card's. In hand on Thu 24 Dec (`claude/telemetry-speed-cold`).
-- The page's own meter draws with its programs for the first time inside the running picture, about 140 ms in the first second. In hand there too.
 - Peirce's and Lee's charts make their table in their first frame (`createSheetLut`, `src/sphere-chart.js`).
-- The Ripples' own programs are linked ahead and not drawn with.
 - On Riemann's sphere five large programs take 50 to 100 ms each at their first draw, on a card that never saw them.
 - The ball's first picture can stand for 150 ms where nothing could be made ahead, under Play from the first moment.
 - Draw with more than 24,000 parts links inside a picture.
@@ -956,7 +953,6 @@ Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in 
 - **On a clock of 30 Hz the Jets run at half their pace**, and Safari at 55 and 56 Hz still counts a few losses that nobody saw.
 - **With a mark chosen, the scissors on or a slider in hand**, over the Jets, the Fluid or the Clocks, the wedge of mirrors beside a cusp still goes out (`windowOf`, `src/tile-walk.js` and `src/tiler.js`).
 - **With Play on, each step of a new figure is one late picture.** The longest single steps are 117 ms for oooo and 165 for ooooo.
-- **The ball's marks do not count for the page's meter** under the Clocks, the Scrolls and Draw while the ball turns, and nor does what covers them there.
 - **`stepInParts`** (`src/fluid-gl-step.js`) adds only its first half to the fluid's own clock.
 - **The check "no ball with necks begins with a fade"** reads the figure three frames after Unfold is shut, while the ink of the way home still settles.
 
