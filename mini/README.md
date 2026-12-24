@@ -2,7 +2,7 @@
 
 [Open it](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-mini) · [its size](SIZE.md)
 
-A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of eighteen charts. Move it by hand or let it play, and give it symmetries of time and color. The ⓘ key lists the gestures. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. It is also [an app for the iPad](../mini-ipad/README.md), at 120 pictures a second. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
+A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of eighteen charts. Move it by hand or let it play, and give it symmetries of time and color. [How a picture moves](#how-a-picture-moves) tells the gestures and the four keys. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. It is also [an app for the iPad](../mini-ipad/README.md), at 120 pictures a second. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
 
 Everything it needs is in this folder. It runs on browser APIs and WebGL 2, and esbuild makes one HTML file of it.
 
@@ -210,7 +210,7 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | `play`, `paused`, `marks` | `1` for on | `0` |
 | `rate`, `shutter` | Pace, and the open part of an exposure in percent | `1`, `100` |
 | `camera` | The whole pose, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |
-| `v`, `z`, `pan` | The place in a link of the full app, read and never written | |
+| `v`, `z`, `pan` | The place in a link of the full app, read and never written. With a `ball` of its own, `v` alone | |
 
 ## What is left out
 
