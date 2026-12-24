@@ -221,6 +221,14 @@ test('the document: selectors, HTML in and out, what the style sheet hides, and 
   ]);
 });
 
+test('the ground is the style sheet\'s: one colour is told as a browser tells it, and any other is clear', async () => {
+  const css = ':root { --ground: #131317 } html, body { background: var(--ground) } .short { background: #0af } .said { background-color: rgb(1, 2, 3) } .none { background: linear-gradient(red, blue) }';
+  const body = '<p id="p" class="short"></p><p id="q" class="said"></p><p id="r" class="none"></p><p id="s" style="background: #ffffff"></p><p id="t"></p>';
+  assert.deepEqual(await saidBy(`const ground = (e) => getComputedStyle(e).backgroundColor;
+    console.log(ground(document.body), '|', ['p', 'q', 'r', 's', 't'].map((id) => ground(document.getElementById(id))).join(' | '));`, {}, { css, body }),
+  ['rgb(19, 19, 23) | rgb(0, 170, 255) | rgb(1, 2, 3) | rgba(0, 0, 0, 0) | rgb(255, 255, 255) | rgba(0, 0, 0, 0)']);
+});
+
 test('the card and the screen are those of the device: what a shader declares, what the card can, what the browser says it is', async () => {
   const script = `const g = document.getElementById('c2').getContext('webgl2'), p = g.createProgram();
     const add = (type, source) => { const s = g.createShader(type); g.shaderSource(s, source); g.compileShader(s); g.attachShader(p, s); };
@@ -242,6 +250,20 @@ test('the card and the screen are those of the device: what a shader declares, w
   assert.deepEqual((await saidBy(script, { device: 'pixel-9', theme: 'light' })).slice(3), ['true true 2.25 448', 'Android Google Inc.']);
   assert.deepEqual((await saidBy(script, { device: 'ipad-chrome' })).slice(2), ['Apple GPU false', 'false false 2 1376', 'iPad Apple Computer, Inc.']);
   assert.deepEqual((await saidBy(script, { safari: true })).slice(2), ['Apple GPU false', 'false false 2 1705', 'Macintosh Apple Computer, Inc.']);
+});
+
+// (Until Thu 24 Dec 2026 it knew no usampler2D: the painter of the Clocks on a hyperbolic surface was never made in the twin.)
+test('the card knows every kind of uniform that a shader of the page declares', async () => {
+  const kinds = new Set(), dir = path.join(REPO, 'src'), declared = /\buniform\s+(?:(?:highp|mediump|lowp)\s+)?((?:[iu]?sampler|[biu]?vec|mat)\w+|float|u?int|bool)\b/g;
+  for (const name of fs.readdirSync(dir)) if (name.endsWith('.js')) for (const [, kind] of fs.readFileSync(path.join(dir, name), 'utf8').matchAll(declared)) kinds.add(kind);
+  assert.ok(kinds.size > 10, [...kinds].join(' '));
+  const known = await saidBy(`const g = document.getElementById('c2').getContext('webgl2');
+    for (const kind of ${JSON.stringify([...kinds])}) {
+      const p = g.createProgram(), s = g.createShader(g.FRAGMENT_SHADER);
+      g.shaderSource(s, 'uniform ' + kind + ' x;'); g.compileShader(s); g.attachShader(p, s); g.linkProgram(p);
+      try { console.log(kind, g.getProgramParameter(p, g.ACTIVE_UNIFORMS), g.getActiveUniform(p, 0).type > 0); } catch (e) { console.log(kind, e.message); }
+    }`);
+  assert.deepEqual(known, [...kinds].map((kind) => `${kind} 1 true`));
 });
 
 test('the time: a frame a step at 60 beats, two on an iPad\'s 120; a page that stumbles loses two of three now and then', async () => {
@@ -495,4 +517,15 @@ test('this tree\'s page: against itself the same; with one number changed, told,
     'the pane': /^paint #c2 \d+ /, 'its card': /^paint canvas\(\S+\) \d+ /, 'the surface': /^paint #c3 \d+ /, 'its state': /^says state\.sig "2222"$/,
     'the second visit': /^== the page opens at \S+#\S*k=2222/,
   })) assert.ok(a.lines.some((l) => re.test(l)), what);
+  // The Clocks and Draw by the painters that a browser has them from: at every pixel on a hyperbolic surface, on a ball, and laid by the
+  // card while they move. (Until Thu 24 Dec 2026 all of it was laid on a plain canvas here: the card did not know a texture of theirs,
+  // and no ground was known. Both sides of a comparison did that alike, so none told of it.)
+  const state = { act: 'run', js: 'const c = o.clocks(), d = o.draw(); return d.on ? "drawn " + d.mesh.on : [c.fold ? "pixels" : c.ball ? "ball" : "laid", c.shutter, c.mesh].join(" ")' };
+  const wheel = Array.from({ length: 4 }, () => ({ act: 'wheel', ...place, dx: 24, dy: 12 }));
+  const painters = Object.entries({
+    '3333&print=clocks': ['pixels  false', 'pixels pane true'], '333&print=clocks&chart=riemann': ['ball  true', 'ball  true'],
+    '532&print=clocks': ['laid  false', 'laid own true'], '3333&print=draw': ['drawn false', 'drawn true'],
+  });
+  const by = await Promise.all(painters.map(([address]) => playApart({ file: at('index.html'), walk: { ...walk, id: 'the painters', address: `#k=${address}`, steps: [...rest(90), state, ...wheel, state] } })));
+  painters.forEach(([address, want], i) => assert.deepEqual(by[i].lines.filter((l) => l.startsWith('  gives ')), want.map((w) => `  gives "${w}"`), address));
 }));

@@ -211,24 +211,27 @@ test('D.reprojectGL is the row reproject: the same answer, the path it keeps wri
 // (Until Tue 22 Dec 2026 the two rows that hand a finished picture to chain-gl's shutter did not say that the picture stood in the deep
 // camera, past 16 times. That camera has no shutter; it was exposed along the plain disc's way instead, and under a hand a deep picture
 // of the Clocks was smeared across the way it went.)
-test('past 16 times both rows that ask the shutter for a finished picture hand it the deep camera; it refuses, and the picture is painted sharp', async (t) => {
+// (Since Thu 24 Dec 2026 the row that paints the picture itself is not come to there: the shutter says first that it stays shut.)
+test('past 16 times the pane hands the shutter the deep camera, with a print\'s own mesh and when it asks whether it opens; it stays shut, and the picture is painted sharp, on the pane\'s own canvas', async (t) => {
   const D = await withDisc(t, makeGL()), chain = D.getChainGL(), asked = [];
   Object.assign(chain, { isReady: () => true, setVisible() {}, prepare2DTargets() {}, blurInfo: () => ({ blurActive: false }) });
   chain.blurCanvas2D = (a) => { asked.push([a.paintMesh ? 'mesh' : '2d-blur', a.deep ?? null]); return !a.deep; };
+  chain.opens2D = (a) => { asked.push(['opens', a.deep ?? null]); return !a.deep; };
   D.kind = 'H'; D.setChart('disc', 0);
   const deep = { chartId: 0, mode: 1, nx: 0, ny: 1, h0Px: 500, kap: 1e-4, logZ: Math.log(20), vRefPx: 400, logScalePx: 6, scalePx: 400 };
+  let painted = 0;
   const draw = () => {
     asked.length = 0;
     D.draw({ kind: 'H', chart: 'disc', colors: ['#345'], names: null, collar: [], scene: { cones: [], lines: [], segs: [], glides: [], rims: [] }, useDomainGL: false,
-      fluid: true, underPaint() {}, underMesh: () => true, motion: { kind: 'H', X: { k: 0, br: 2, bi: 0 }, open: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 } });
+      fluid: true, underPaint() { painted++; }, underMesh: () => true, motion: { kind: 'H', X: { k: 0, br: 2, bi: 0 }, open: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 } });
     return D.renderPath();
   };
   assert.equal(draw(), ROWS.mesh.path);
   assert.deepEqual(asked, [['mesh', null]]);
   D.setDeep(deep);
-  const path = draw();
-  assert.deepEqual(asked, [['mesh', deep], ['2d-blur', deep]]);
-  assert.notEqual(path, ROWS['2d-blur'].path);
+  assert.equal(draw(), ROWS['2d'].path);
+  assert.deepEqual(asked, [['mesh', deep], ['opens', deep]]);
+  assert.equal(painted, 0, 'nothing is painted for a shutter that stays shut');
 });
 
 // His ask of Wed 23 Dec 2026, 12:40: "problems with rendering speed, drops in frames, hitches". The globe's programs are made warm while a picture rests, by a
@@ -252,4 +255,15 @@ test('a picture that rests is on its canvas still after the globe is made warm t
   assert.deepEqual(take(), [], 'what is made ahead is drawn elsewhere');
   D.prepareGLTargets();
   assert.deepEqual(take(), [], 'once: at the next rest nothing is drawn');
+});
+
+// The same ask. At the first rest of a view what its first move draws with is made (chain-gl.js, prepareShutter): each kind of surface and chart that has come up says which shutter that is.
+test('at the first rest of a view the pane has the shutter of the chart that is up made, and on a round flat chart that one\'s own', async (t) => {
+  const D = await withDisc(t, makeGL()), chain = D.getChainGL(), asked = [];
+  Object.assign(chain, { prepareShutter: (...a) => { asked.push(a); }, prepareChartShutter: () => { asked.push('round'); } });
+  D.kind = 'H';
+  for (const chart of ['disc', 'klein']) { D.setChart(chart, 0); D.prepareGLTargets(); }
+  D.kind = 'E'; D.euclidChart = 'plane'; D.prepareGLTargets();
+  D.euclidChart = 'riemann'; D.prepareGLTargets();
+  assert.deepEqual([asked[0], asked[1], asked[2][0], asked[3], asked.length], [['H', 'disc'], ['H', 'klein'], 'E', 'round', 4]);
 });

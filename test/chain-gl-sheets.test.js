@@ -8,14 +8,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, decode } from '../src/model.js';
 import { scene } from '../src/pattern.js';
-import { chartGeom } from '../src/chart.js';
+import { chartGeom, scaleMax } from '../src/chart.js';
 import { apply, mul } from '../src/hyp.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { pantsOf } from '../src/pants-print.js';
 import { cullHypBall } from '../src/chain-gl-insts.js';
 import { createTileSheets, levelOf } from '../src/chain-gl-sheets.js';
 import { enterDeepFromChart, deepProjectInto, deepViewRadius } from '../src/hyp-deep-zoom.js';
-import { sheetOf } from '../src/tile-sheet.js';
+import { radialEnds } from '../src/radial-chart.js';
+import { indexAt, sheetOf, sheetLevelFor, stepAt } from '../src/tile-sheet.js';
 import { createProxyMockGl } from './_gl-mock.js';
 
 const KLEIN = 'k=ooo&p=adC.beA.cfB.def&c=3.93594624883_0.375_1_o0/3.93594624883_0.375_2_o1/3.93594624883_0.375_3_o2/3.93594624883_0.375_0/3.93594624883_0.375_0/3.93594624883_0.375_0';
@@ -81,6 +82,23 @@ test('a frame writes one place for a tile that is in sight, sends them once, and
   }
 });
 
+// (the drags of Sat 19 Dec 2026 on his iPad, where these views lost a picture in three, and the same on his laptop. Before, at this size and reach: 30 draws and
+// 2.80 million corners; 117 and 2.58; 129 and 1.00; 96 and 4.93)
+test('a drag of the Quotient on his iPad asks the card for half the corners it asked for until 24 Dec 2026, and for few draws', () => {
+  for (const [name, model, chart, mostDraws, mostCorners] of [['oo', () => makeModel('oo'), 'band', 40, 1.6e6], ['ooooooo', () => makeModel('ooooooo'), 'disc', 110, 1.8e6], ['ooooooo', () => makeModel('ooooooo'), 'klein', 50, 0.8e6], ['Klein\'s shape', () => decode(KLEIN), 'disc', 100, 3.2e6]]) {
+    const m = model(), collar = subtilingOf(m), sheets = createTileSheets(), { ctx, did, clear } = card(), at = { chart, R, W: 1376, H: 894 };
+    sheets.draw(ctx, frameOf(m, collar, at));
+    sheets.warm(ctx);
+    clear();
+    for (let i = 1; i <= 4; i++) {
+      did.draws = [];
+      sheets.draw(ctx, frameOf(m, collar, { ...at, V: mul(turn(0.2 * i), slide(0.1 * i)) }));
+      assert.ok(did.draws.length <= mostDraws && sheets.last().corners < mostCorners, `${name}, ${chart}: ${did.draws.length} draws and ${(sheets.last().corners / 1e6).toFixed(2)} million corners for ${sheets.last().tiles} tiles`);
+    }
+    assert.equal(did.made, 0, `${name}, ${chart}`);
+  }
+});
+
 test('while the picture moves nothing is made: what a view can come to need is made at rest', () => {
   for (const [name, model, print] of CASES) for (const chart of ['disc', 'klein']) {
     const m = model(), collar = print(m), sheets = createTileSheets(), { ctx, did, clear } = card();
@@ -108,26 +126,51 @@ test('a copy is as fine as it is large: the far ones are the corners of their pi
   assert.ok(sheets.last().corners < 300 * sheets.last().tiles, `${(sheets.last().corners / sheets.last().tiles).toFixed(0)} corners a copy`);
 });
 
+test('in a radial view a copy is as fine as the largest scale at any of its places asks for, though that is read off a table', () => {
+  const m = makeModel('ooo'), collar = subtilingOf(m);
+  for (const chart of ['equi', 'log', 'area', 'soft']) {
+    // (three of the four end at a rim, and what lies beyond it is not seen)
+    const f = frameOf(m, collar, { chart, R: 5 }), seen = radialEnds(f.G.rk) ? Math.cosh(f.G.ra) : Infinity, px = (p) => (p[2] <= seen ? scaleMax(f.G, p) : 0);
+    let many = 0, finer = 0;
+    for (const t of f.scene.tiles) {
+      const sheet = t.y < 0 ? null : sheetOf(collar[t.y]), level = sheet ? levelOf(f, sheet, t.Mc) : -1;
+      if (level < 0) continue;
+      const most = sheet.pieces.reduce((k, p) => p.rim.reduce((q, e) => [0, 0.25, 0.5, 0.75].reduce((r, u) => Math.max(r, px(apply(t.Mc, e.side.at(e.t0 + (e.t1 - e.t0) * u)))), q), k), 0), asked = sheetLevelFor(sheet, most * f.fboDpr);
+      many++;
+      if (level > asked) finer++;
+      assert.ok(level >= asked, `${chart}: level ${level} at ${most.toFixed(1)} px to the unit, which asks for ${asked}`);
+      if (chart !== 'area') assert.ok(level <= asked + 1, `${chart}: level ${level}, and ${asked} would do`);
+    }
+    assert.ok(many > 100 && (chart === 'area' || finer < 0.2 * many), `${chart}: ${finer} of ${many} copies are finer than they need to be`);
+  }
+});
+
 test('zoomed in past 16 a copy is as fine as it is large there, a tile that runs out to the rim too', () => {
-  for (const [name, model, print] of [CASES[2], CASES[3]]) for (const chart of ['disc', 'uhp', 'band']) for (const [zoom, dir] of [[24, 1.6], [300, 1.6]]) {
+  for (const [name, model, print] of [CASES[2], CASES[3]]) for (const chart of ['disc', 'uhp', 'band', 'klein']) for (const [zoom, dir] of [[24, 1.6], [300, 1.6]]) {
     const m = model(), collar = print(m), W = 1212, H = 1082, { deep, T_enter } = enterDeepFromChart(chartGeom(chart, W, H), W, H, Math.log(zoom));
     // (the hand has gone some way before it zoomed: to a place of the plane that lies `dir` round)
     const f = frameOf(m, collar, { chart, R: 6.4, V: mul(T_enter, mul(turn(dir), mul(slide(1.1), turn(0.7 - dir)))) }), G = chartGeom(chart, W, H, 0, zoom, W, 0, 0, deep);
-    const back = collar.byPar | 0, entryOf = (t) => (t.y < 0 ? null : collar[back && t.par ? t.y + back : t.y]), sheets = createTileSheets(), { ctx } = card();
+    const back = collar.byPar | 0, entryOf = (t) => (t.y < 0 ? null : collar[back && t.par ? t.y + back : t.y]), sheets = createTileSheets(), { ctx, did } = card();
     // (the walk goes as far as the window sees: page-scene-reach.js)
     f.scene.tiles = f.scene.tiles.filter((t) => entryOf(t) && Math.acosh(Math.max(1, t.Mc[8])) < deepViewRadius(deep, W, H) + sheetOf(entryOf(t)).bounds.maxR);
     assert.equal(sheets.draw(ctx, { ...f, G }), true);
     // (the old mesh had 1848 corners to a copy of ∗842 and eleven thousand to one of 23∞, whatever its size)
     const { corners, tiles } = sheets.last();
     assert.ok(tiles > 0 && corners < 9e6, `${name}, ${chart} at ${zoom}, ${dir}: ${(corners / 1e6).toFixed(1)} million corners for ${tiles} copies`);
+    // (Klein's chart bends no line, and its pieces are their corners alone; but far inside the deep camera shows it by a disc about its own middle, and
+    // until 24 Dec 2026 they were drawn from their corners there too)
+    const straight = chart === 'klein' && deep.mode !== 2, finest = new Map();
+    if (chart === 'klein') assert.equal(deep.mode, zoom === 24 ? 3 : 2, 'by the rim, and far inside');
+    for (const t of f.scene.tiles) { const sheet = sheetOf(entryOf(t)), level = levelOf({ ...f, G }, sheet, t.Mc); if (level >= 0) finest.set(sheet, Math.max(level, finest.get(sheet) || 0)); }
+    for (const [sheet, level] of finest) assert.ok(did.draws.some((d) => d.prog === 'fill' && d.many === indexAt(sheet, straight && sheet.straight ? 0 : level).fills), `${name}, ${chart} at ${zoom}: pieces of level ${level}`);
     // no chord of a copy stands off its side by more than a quarter of a pixel where it is seen
     const asked = [];
     for (const t of f.scene.tiles) {
       const T = t.Mc, sheet = sheetOf(entryOf(t)), level = levelOf({ ...f, G }, sheet, T);
       if (level < 0 || sheet.pieces.length > 12 || (asked[level] = (asked[level] || 0) + 1) > 5) continue;       // (some copies of each fineness)
-      const h = sheet.longest / 2 ** level, out = [0, 0, 0], xy = (p) => { deepProjectInto(deep, W, H, p, out); return [out[0], out[1], out[2]]; };
+      const h = stepAt(sheet, level), out = [0, 0, 0], xy = (p) => { deepProjectInto(deep, W, H, p, out); return [out[0], out[1], out[2]]; };
       for (const p of sheet.pieces) for (const e of p.rim) {
-        const n = Math.max(1, Math.ceil((e.len * (e.t1 - e.t0)) / h));
+        const n = Math.max(1, Math.ceil(e.size / h));
         for (let i = 0; i < Math.min(n, 12); i++) {
           const u = (q) => e.t0 + ((e.t1 - e.t0) * q) / n, a = xy(apply(T, e.side.at(u(i)))), b = xy(apply(T, e.side.at(u(i + 1)))), c = xy(apply(T, e.side.at(u(i + 0.5)))), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
           if (!(c[0] > 0 && c[0] < W && c[1] > 0 && c[1] < H)) continue;

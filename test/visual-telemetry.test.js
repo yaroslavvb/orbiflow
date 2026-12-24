@@ -659,7 +659,7 @@ function play(steps, {hz = 60, div = 1, ...opts} = {}) {
   return throughCollector(entry);
 }
 
-test('a reversal leaves its cause on both histories even if the companion is sampled out', () => {
+test('a reversal leaves its cause on the history, and is no pop: it reads no picture', () => {
   for (const spin of [true, false]) {
     const v = visit();
     try {
@@ -668,10 +668,10 @@ test('a reversal leaves its cause on both histories even if the companion is sam
           stepPx: Math.abs(step), ...(spin ? { turnPx: step } : { dxPx: step }) });
       }
       const ep = throughCollector(v.logger.flush('manual'));
-      for (const history of [ep.popEvents, ep.anomalies]) {
-        assert.equal(history[0].headingJump, true);
-        assert.equal(history[0].prevStepPx, 2);
-      }
+      assert.equal(ep.anomalies[0].kind, 'motion-cadence-jerk');
+      assert.equal(ep.anomalies[0].headingJump, true);
+      assert.equal(ep.anomalies[0].prevStepPx, 2);
+      assert.equal(ep.pops, 0);
     } finally { v.logger.close(); }
   }
 });
@@ -680,7 +680,8 @@ test('steady Play at small steps counts recovered steps on 60 Hz and divided 120
   for (const [hz, div] of [[60,1], [120,2]]) for (const step of [1.35, 2, 3, 6]) for (const held of [1,2,3]) {
     const result = play([...Array(14).fill(step), ...Array(held).fill(0), step * (held + 1)], {hz, div});
     assert.equal(result.skips, held, [hz, div, step, held].join('/'));
-    assert.equal(result.pops, 1);
+    assert.equal(result.anomalies.filter(a => a.kind === 'motion-cadence-jerk').length, 1);
+    assert.equal(result.pops, 0, 'the picture stood, and then went as far as it had to: that is a skip, not a pop');
   }
 });
 

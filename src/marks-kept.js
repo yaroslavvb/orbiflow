@@ -445,7 +445,7 @@ function createSet() {
     linePlace(n[0], n[1], n[2]);
     const i = lines.hold(lineTag(em, n), mark3[0], mark3[1], mark3[2]);
     if (!lines.isNew) return i;
-    // (where the set before has it, its arrows and dashes go on as they went: the copies on a line do not agree which way its arrows point)
+    // (where the set before has it, its arrows and dashes go on as they went, by the normal that it had there)
     const there = before && apply(toBefore, n), was = there && before.lineAt(em, there), l = lineThing[i] = lineOf(em, k, was && mdot(there, was.n) < 0 ? neg(n) : n);
     if (was) {
       l.orient = was.orient;

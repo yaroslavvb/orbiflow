@@ -7,6 +7,7 @@
 // begun in the turns between pictures (loop.js, soon), by the first who asks, be it that draw or whoever saw it coming.
 
 import { shaderCompile } from './shader-compile.js';
+import { cardIsBusy, nameOfTexts, turnsOf } from './first-draw.js';
 import { attachTex2D, compileProgramBatch, createColorTex } from './gl-utils.js';
 import { soon as soonInTheLoop } from './loop.js';
 
@@ -40,12 +41,15 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { soon = so
   /** One step more. True while there is another: so the queue takes it in a later turn. (Handed to it anew, it would come in this one.) */
   function step(it, programs) {
     if (now !== it) { settle(it, false); return false; }
+    if (cardIsBusy()) return true;                       // (at the first draw of the step before, or of another painter: what is asked of it now, it answers after that)
     try {
-      it.steps ??= furnish(programs);
-      if (it.steps.length && it.steps[0]() !== true) it.steps.shift();
+      if (!it.steps) it.steps = furnish(programs);
+      else if (it.steps.length && it.steps[0]() !== true) it.steps.shift();
       // (sent, each in its own turn: what a canvas that nobody sees is told stays with the page until its first picture, and
-      // the driver built there what these steps had been to build before it, 125 to 145 ms on an M4)
-      it.gl.flush?.();
+      // the driver built there what these steps had been to build before it, 125 to 145 ms on an M4. What the card made on an
+      // earlier visit takes next to nothing, and no step waits for it: the look at the card comes a picture later, for each)
+      const turns = turnsOf(it.gl);
+      if (turns.isMet(it.name)) it.gl.flush?.(); else turns.sent(it.steps.length ? '' : it.name);
     } catch (err) { refuse(it, err); return false; }
     if (it.steps.length) return true;
     settle(it, programs);
@@ -56,6 +60,7 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { soon = so
     try { if (now === it) gl = context(); } catch { /* as if there were none */ }
     if (!gl) { settle(it, false); return; }
     it.gl = gl;
+    it.name = nameOfTexts(...specs.flat().filter((text) => typeof text === 'string'));
     compiler.compileBatchAsync(gl, specs, {
       label, quiet: true, stageSliceMs: 0,               // (one to a turn)
       isCancelled: () => now !== it,
@@ -124,9 +129,9 @@ export function painterAhead({ specs, before = () => {}, make, rehearse }) {
   };
 }
 
-/** A small picture of the pane's own kind (RGBA8) for such a draw: draw(target, texture), and it is gone after it. */
-export function onSmallPicture(gl, draw, side = 2) {
-  const tex = createColorTex(gl, side, side), fbo = gl.createFramebuffer();
+/** A small picture of the pane's own kind (RGBA8; `srgb`: one kept as light) for such a draw: draw(target, texture), and it is gone after it. */
+export function onSmallPicture(gl, draw, side = 2, srgb = false) {
+  const tex = createColorTex(gl, side, side, srgb), fbo = gl.createFramebuffer();
   attachTex2D(gl, fbo, tex);
   gl.bindTexture(gl.TEXTURE_2D, null);
   try { draw(fbo, tex); } finally { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fbo); gl.deleteTexture(tex); }

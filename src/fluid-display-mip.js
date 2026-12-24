@@ -70,8 +70,11 @@ function linMipTarget(ctx, linMip, wrapMode) {
   return linMip.fbo;
 }
 
-/** The small picture of the light of the ink in `srcObj`, with its coarser copies; null where there is none yet. */
-export function prepareLinMip(ctx, srcObj, darkMode, wrapMode, restoreFbo, wPx, hPx) {
+/**
+ * The small picture of the light of the ink in `srcObj`, with its coarser copies; null where there is none yet. It has a target of its
+ * own, and leaves it bound: make it before the frame's scene is begun (beginTwoDBloomScene), and not between that and its picture.
+ */
+export function prepareLinMip(ctx, srcObj, darkMode, wrapMode) {
   const gl = ctx.gl;
   if (!gl || !srcObj?.tex || !gl.LINEAR_MIPMAP_LINEAR || typeof gl.generateMipmap !== 'function') return null;
   const linMip = ctx.lateProgram('mip.light');
@@ -82,6 +85,7 @@ export function prepareLinMip(ctx, srcObj, darkMode, wrapMode, restoreFbo, wPx, 
     target = linMipTarget(ctx, linMip, wrapMode);
     ctx.setPassState();
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+    gl.clear(gl.COLOR_BUFFER_BIT);
     ctx.syncViewport(LIN_MIP_RES, LIN_MIP_RES);
     gl.useProgram(prog);
     gl.uniform1i(u.uSrc, srcObj.attach(0));
@@ -97,8 +101,6 @@ export function prepareLinMip(ctx, srcObj, darkMode, wrapMode, restoreFbo, wPx, 
     linMip.failed = true;
     target = null;
   }
-  gl.bindFramebuffer(gl.FRAMEBUFFER, restoreFbo);
-  ctx.syncViewport(wPx, hPx);
   return target;
 }
 export function bindLinMipUniforms(gl, u, linMipObj, dyeRes, unit) {

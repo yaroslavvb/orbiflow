@@ -7,7 +7,7 @@ const BLOCK = 12 * 3600_000;
 const WEEK = 14 * BLOCK;
 const BOUNDED = 'WHERE ts >= ? AND ts < ?';
 export const ROLLUP_GROUP = [
-  'sig', 'print', 'chart', 'mode', 'primary_action', 'device_id', 'build_id', 'actions_key', 'hz_bucket', 'metric_version',
+  'sig', 'print', 'chart', 'mode', 'primary_action', 'device_id', 'build_id', 'actions_key', 'hz_bucket', 'metric_version', 'pop_rule',
 ];
 
 function defaultWeek(f) {

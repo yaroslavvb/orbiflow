@@ -271,7 +271,7 @@ export function renderSphericalBranch(ctx, frame) {
   const laid = ok && layWindow(ctx, frame, F);
   if (ok) {
     if (sphereOut.shockActive) paintShockVelocity(ctx, frame, F, sphereOut.shockPassRef);
-    endScene(ctx, frame, sphereOut, sphereChildOn);
+    endScene(ctx, frame, sphereOut);
   }
   if (ok && !shut && !zooming && !activeMovingTouch && renderCount >= 2 && typeof sg.warmStep === 'function' && typeof sg.isTentReady === 'function' && !sg.isTentReady()) {
     sg.warmStep(ctx.hasParallelCompile && !ctx.dev.isPhone ? 2 : 1);

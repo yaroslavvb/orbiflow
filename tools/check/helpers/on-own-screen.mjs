@@ -18,6 +18,7 @@ export async function onOwnScreen(device, hash, { hz, shipped = false, rate = ''
     const S = window.__screen;
     for (let i = 0; i < 900 && !(i * P > 700 && window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig); i++) await S.refresh(P);
     if (rate) window.orbiflow.motion.set({ rate });
+    await S.made(P);
   }, { P, rate });
   return { ctx, page, go };
 }

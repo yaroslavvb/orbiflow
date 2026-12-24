@@ -24,7 +24,7 @@ import { packDomainWalls } from './domain-bake.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { WALL_UBO_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
-import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, bindTex2D, createGlBuffer, setTexParams, sizeCanvas } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, bindTex2D, createGlBuffer, setTexParams, sizeCanvas, askAhead } from './gl-utils.js';
 import { onSmallPicture, painterAhead, programsAhead } from './programs-ahead.js';
 import { loop } from './loop.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
@@ -438,7 +438,7 @@ export function createFoldStage(under, redraw = null, lines = false) {
     if (typeof document === 'undefined' || !under || !under.parentElement) return null;
     cv = document.createElement('canvas');
     cv.className = lines ? 'clocks clocks-lines' : 'clocks clocks-fold'; cv.setAttribute('aria-hidden', 'true'); cv.hidden = true;
-    g = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });   // (kept between pictures: the page's probe of what is shown looks when it has time)
+    g = askAhead(cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }));   // (kept between pictures: the page's probe of what is shown looks when it has time)
     if (!g) return null;
     under.parentElement.insertBefore(cv, under.nextSibling);
     fence = createGpuFenceTracker(g);

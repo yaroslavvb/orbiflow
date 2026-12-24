@@ -215,7 +215,7 @@ function runLitPassList(ctx, frame, batches, look, px, mulAdd, [r, g, b, a]) {
   for (const q of batches) if (q.look === look) drawRibbonBatchPass(ctx, frame, q, middle ? LIT_LEAST : px, middle ? Math.max(mulAdd, (px * (frame.pen || 1)) / (2 * (q.poly.rib || ribbon) * middle)) : mulAdd, r, g, b, a, 0);
 }
 
-const strandsOf = (got) => (got.strands ? got : [got]);
+export const strandsOf = (got) => (got.strands ? got : [got]);
 const cosetColsOf = (got) => (Array.isArray(got.cosetColors) && got.cosetColors.length ? got.cosetColors : null);
 /** How far a strand goes from its tile's place, for the test of its size: 0 is no test (the plane). An open one is as long as it is drawn. */
 function cullReachOf(got, poly, entry, open, isEuclid) {

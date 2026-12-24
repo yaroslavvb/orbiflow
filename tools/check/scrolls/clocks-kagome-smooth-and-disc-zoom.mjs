@@ -34,7 +34,8 @@ section('his notes of Sun 13 Dec 2026 (n-1213-113603, n-1213-160748): 2222 Kagom
           window.__made.take();
         }, hash);
         const turn = await FRAMES.turnRead(page, cdp);
-        const fid = await page.evaluate(() => window.orbiflow.fidelity.get());
+        // (a look at a picture that moves is judged with the looks after it, or 400 ms later)
+        const fid = await page.evaluate(async () => { await window.__step.frames(26); return window.orbiflow.fidelity.get(); });
         notes.push(`${label}: top=${Math.max(...turn.ms).toFixed(1)}ms prog=${turn.programs} tex=${turn.textures} pops=${fid.pops}`);
         if (turn.programs !== 0 || turn.textures !== 0 || (fid.pops || 0) !== 0) {
           bad.push(`${label}: prog=${turn.programs} tex=${turn.textures} pops=${fid.pops}`);
@@ -67,8 +68,9 @@ section('his notes of Sun 13 Dec 2026 (n-1213-113603, n-1213-160748): 2222 Kagom
           window.__made.take();
         });
         const turn = await FRAMES.turnRead(page, cdp);
-        const res = await page.evaluate(() => {
+        const res = await page.evaluate(async () => {
           const cl = window.orbiflow.clocks();
+          await window.__step.frames(26);
           const fid = window.orbiflow.fidelity.get();
           return { ball: !!cl.ball, drawn: cl.drawn, pops: fid.pops || 0, lost: cl.lost || 0 };
         });

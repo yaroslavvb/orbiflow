@@ -107,12 +107,37 @@ await probe(async (open) => {
   assert.equal(await page.locator('.place').count(), 3);
   await page.locator('.place').first().click();
   await page.click('#play', { delay: 620 });
-  await page.click('#play-card [data-way="mirror.1"]');
+  // Setting the pace starts nothing. A motion starts as it is chosen, in one press, also the
+  // one that is lit. The key then puts the card away, and Play goes on.
+  const plays = async () => (await page.getAttribute('#play', 'aria-pressed')) === 'true';
+  const way = '#play-card [data-way="mirror.1"]';
   await page.click('#play-card [title="Pace 8"]');
-  assert.match(await page.evaluate(() => mini.link()), /dir=mirror.1.*rate=8/);
-  assert.equal(await page.getAttribute('#play', 'aria-pressed'), 'false');
+  assert.equal(await plays(), false);
+  await page.click(way);
+  assert.match(await page.evaluate(() => mini.link()), /dir=mirror.1.*play=1.*rate=8/);
+  await page.click('#play');
+  assert.ok((await page.isHidden('#sheet')) && (await plays()));
+  await page.click('#play');
+  assert.equal(await plays(), false);
+  await page.click('#play', { delay: 620 });
+  await page.click(way);
+  assert.ok((await plays()) && (await page.getAttribute(way, 'aria-pressed')) === 'true');
+  // While Play runs, a press on it lets it go, and Play goes its own way. The dial starts it too.
+  await page.click(way);
+  assert.ok((await plays()) && (await page.getAttribute(way, 'aria-pressed')) === 'false');
   await page.keyboard.press('Escape');
   await page.click('#play');
+  assert.equal(await plays(), false);
+  await page.click('#play', { delay: 620 });
+  await page.click('#direction', { position: { x: 100, y: 56 } });
+  assert.ok((await plays()) && /dir=0&/.test(await page.evaluate(() => mini.link())));
+  await page.click(way);
+  await page.keyboard.press('Escape');
+  await page.click('#play');
+  assert.equal(await plays(), false);
+  await page.click('#play', { delay: 620 });
+  await page.click('#play');
+  assert.ok((await page.isHidden('#sheet')) && (await plays()));
   await page.waitForFunction(() => mini.frame().exposure.pixels > 1);
   const frame = await page.evaluate(() => mini.frame());
   assert.ok(frame.view.paused && frame.view.playing);
@@ -165,17 +190,17 @@ await probe(async (open) => {
   await page.click('#tc');
   // A mirror can translate the clock by half a turn, never a third.
   await page.click('#tc-tab-time');
-  await page.click('[data-act=m][data-val="3"]');
+  await page.click('[data-act=size][data-val="3"]');
   const saved = await page.evaluate(() => mini.link());
-  await page.click('[data-act=time][data-gen="0"][data-val="1"]');
+  await page.click('[data-act=entry][data-gen="0"][data-val="1"]');
   assert.match(await page.innerText('#tc-note'), /No solution/);
   assert.equal(await page.evaluate(() => mini.link()), saved);
-  await page.click('[data-act=m][data-val="2"]');
-  await page.click('[data-act=time][data-gen="2"][data-val="1"]');
+  await page.click('[data-act=size][data-val="2"]');
+  await page.click('[data-act=entry][data-gen="2"][data-val="1"]');
   assert.match(await page.evaluate(() => mini.link()), /t2.0.0.1/);
   await page.click('#tc-tab-color');
-  await page.click('[data-act=n][data-val="4"]');
-  await page.click('[data-act=col][data-gen="0"][data-val="2"]');
+  await page.click('[data-act=size][data-val="4"]');
+  await page.click('[data-act=entry][data-gen="0"][data-val="2"]');
   assert.match(await page.evaluate(() => mini.link()), /c4\.2.*_t2.0.0.1/);
   // The address follows once nothing has changed for a moment.
   await page.waitForFunction(() => location.hash === mini.link());
@@ -184,9 +209,9 @@ await probe(async (open) => {
   assert.match(await page.evaluate(() => mini.link()), /c4\.2.*_t2.0.0.1/);
   await page.evaluate(() => mini.change({ sig: '*2223', tc: 'g1_c2.0.1.1_t2.1.1.0' }));
   await page.click('#tc');
-  assert.equal(await page.locator('[data-act=col][aria-checked=true]').count(), 3);
+  assert.equal(await page.locator('[data-act=entry][aria-checked=true]').count(), 3);
   await page.keyboard.press('Escape');
-  assert.equal(await page.innerText('body > output'), '');
+  assert.equal(await page.innerText('#notice'), '');
   // The generators are thin out to the rim. With them only a few pixels differ.
   const marked = await page.evaluate(async () => {
     const gl = document.querySelector('canvas').getContext('webgl2');

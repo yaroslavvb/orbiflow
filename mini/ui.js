@@ -9,7 +9,7 @@ import { placeList, playCard, viewCard } from './ui/cards.js';
 import { el, refresh } from './ui/elements.js';
 import { icon } from './ui/icons.js';
 import { hold, panels } from './ui/panels.js';
-import { price, sheets } from './ui/sheets.js';
+import { sheets } from './ui/sheets.js';
 import { status } from './ui/status.js';
 import { symbolForm } from './ui/symbol.js';
 import { timeColorSheet } from './ui/time-color.js';
@@ -18,10 +18,9 @@ export function ui(viewer, recount) {
   const { state, change, reset, lookAt, fullAddress } = viewer;
   const flip = (name) => change({ [name]: !state[name] });
 
-  const notice = el('div#notice', { role: 'alert', hidden: true });
+  const notice = document.querySelector('#notice');
   function error(text) {
     notice.textContent = text;
-    notice.hidden = !text;
   }
   const { sheet, show, dismiss, menu, behind } = panels(viewer, () => error(''));
   // A choice shuts its sheet unless it fails.
@@ -34,7 +33,7 @@ export function ui(viewer, recount) {
     }
   }
   const catalog = book(viewer, choose, dismiss);
-  const { prints, charts } = sheets(viewer, choose, () => show(settings));
+  const menus = sheets(viewer, choose, () => show(settings));
   const { line, solve, report, solving } = status(recount);
 
   // The link is made when it is used, so that it opens the view as it is.
@@ -50,8 +49,10 @@ export function ui(viewer, recount) {
   const lines = 'Source lines including dependencies, rounded to the nearest thousand';
   const title = el('h1', 'Orbiflow Mini', el('small.muted', { title: lines }, ' · __SOURCE_SIZE__'), fullApp);
 
-  const cost = el('span#cost.muted', { title: 'Conway cost', hidden: () => state.scene.sig.length > 6 }, () =>
-    price(state.scene.cost),
+  const cost = el(
+    'span#cost.muted',
+    { title: 'Conway cost', hidden: () => state.scene.sig.length > 6 },
+    () => '$' + state.scene.cost.toFixed(2),
   );
   const bookKey = el('button#book', icon('book'), {
     label: 'Famous orbifolds · Hold for the whole catalog',
@@ -62,7 +63,7 @@ export function ui(viewer, recount) {
   const play = el('button#play', () => icon(state.playing ? 'stop' : 'go'), {
     label: () => (state.playing ? 'Stop' : 'Play') + ' · Hold for pace and direction',
     ariaPressed: () => state.playing,
-    onclick: () => choose({ playing: !state.playing }),
+    onclick: () => (chosen && play.ariaExpanded === 'true' ? dismiss() : choose({ playing: !state.playing })),
   });
   const centre = el('button#centre', icon('center'), {
     label: 'Centre (R) · Hold to choose a place',
@@ -75,8 +76,8 @@ export function ui(viewer, recount) {
     label: 'Picture only (Esc to return)',
     onclick: () => pictureOnly(true),
   });
-  const layers = menu('layers', icon('layers'), 'Layers', prints);
-  const view = menu('view', () => icon(state.chart.id), 'View', charts, {
+  const layers = menu('layers', icon('layers'), 'Layers', menus.layers);
+  const view = menu('view', () => icon(state.chart.id), 'View', menus.charts, {
     title: 'View · Hold for settings',
   });
   const time = menu('tc', icon('time'), 'Time + Color', (close) => [timeColorSheet(viewer, close)], {
@@ -85,8 +86,19 @@ export function ui(viewer, recount) {
 
   // What a key keeps behind it.
   hold(bookKey, () => catalog.open(bags));
-  const pace = playCard(viewer);
-  behind(play, 'Pace and direction', (close) => [close, ...pace]);
+  // What is chosen in its card starts Play at once. The key then only puts the card away, or
+  // a hand that is used to press it next would stop Play again.
+  let chosen;
+  function go(dir) {
+    chosen = true;
+    viewer.follow(dir);
+    if (!state.playing) change({ playing: true });
+  }
+  const pace = playCard({ ...viewer, go });
+  behind(play, 'Pace and direction', (close) => {
+    chosen = false;
+    return [close, ...pace];
+  });
   const places = placeList(viewer, (id) => {
     dismiss();
     lookAt(id);

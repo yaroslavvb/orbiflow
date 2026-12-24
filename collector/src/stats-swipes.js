@@ -11,7 +11,7 @@ import {
   round3,
   sanitizeStr,
 } from './stats-ingest.js';
-import { buildEpisodePredicate, parseQueryFilters } from './stats-episodes.js';
+import { buildEpisodePredicate, joinPopRules, parseQueryFilters } from './stats-episodes.js';
 
 export const SWIPE_TIME_ANCHOR = 'episode_ts';
 const VALID_SWIPE_FILTER_OPS = new Set(['drag', 'paint', 'surface-drag', 'surface-turn', 'wheel', 'zoom', 'zoom-pinch', 'pinch']);
@@ -79,6 +79,7 @@ export function rowToSwipe(row, deviceMap = null) {
     frames: Number(row.frames || 0),
     skips: Number(row.skips || 0),
     pops: Number(row.pops || 0),
+    ...(row.ep_pop_rule != null ? { popRule: row.ep_pop_rule } : {}),
     tierChanges: Number(row.tier_changes || 0),
     ghostMax: round3(row.ghost_max || 0),
     firstFrameMs: row.first_frame_ms !== null && row.first_frame_ms !== undefined ? round1(row.first_frame_ms) : null,
@@ -255,6 +256,7 @@ export function buildSwipesReport(swipeRows = [], deviceRows = [], { limit = 50 
   let ghostedSwipes = 0;
   let totalSkips = 0;
   let totalPops = 0;
+  let popRule = null;
 
   const dtArr = [];
   const distArr = [];
@@ -287,6 +289,7 @@ export function buildSwipesReport(swipeRows = [], deviceRows = [], { limit = 50 
     if (s.ghostMax >= 0.40) ghostedSwipes++;
     totalSkips += s.skips;
     totalPops += s.pops;
+    popRule = joinPopRules(popRule, s.popRule);
 
     if (s.dtMs > 0) dtArr.push(s.dtMs);
     if (s.dist > 0) distArr.push(s.dist);
@@ -329,6 +332,7 @@ export function buildSwipesReport(swipeRows = [], deviceRows = [], { limit = 50 
         surrogateSwipes: 0,
         skips: 0,
         pops: 0,
+        popRule: null,
         ghostMax: 0,
         handedMaxMs: 0,
         dts: [],
@@ -344,6 +348,7 @@ export function buildSwipesReport(swipeRows = [], deviceRows = [], { limit = 50 
     if (s.surrogate) c.surrogateSwipes++;
     c.skips += s.skips;
     c.pops += s.pops;
+    c.popRule = joinPopRules(c.popRule, s.popRule);
     if (s.ghostMax > c.ghostMax) c.ghostMax = s.ghostMax;
     if (s.handedMaxMs > c.handedMaxMs) c.handedMaxMs = s.handedMaxMs;
     if (s.dtMs > 0) c.dts.push(s.dtMs);
@@ -370,6 +375,7 @@ export function buildSwipesReport(swipeRows = [], deviceRows = [], { limit = 50 
         surrogateSwipes: c.surrogateSwipes,
         skips: c.skips,
         pops: c.pops,
+        popRule: c.popRule,
         vMeanP50: quantilesOf(c.vMeans, 3).p50,
         distP50: quantilesOf(c.dists, 3).p50,
         dtP50: quantilesOf(c.dts, 0).p50,
@@ -399,6 +405,7 @@ export function buildSwipesReport(swipeRows = [], deviceRows = [], { limit = 50 
     ghostedSwipes,
     totalSkips,
     totalPops,
+    popRule,
     quantiles: {
       dtMs: quantilesOf(dtArr, 0),
       dist: quantilesOf(distArr, 3),
@@ -484,6 +491,7 @@ export function buildSwipeCorpus(swipeRows = [], deviceRows = [], { maxTemplates
       flicks: c.flicks,
       skips: c.skips,
       pops: c.pops,
+      popRule: c.popRule,
       skipRate: c.swipes > 0 ? round3(c.skips / c.swipes) : 0,
       dominantDir: c.dominantDir,
       ghostMax: round3(c.ghostMax),

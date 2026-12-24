@@ -26,7 +26,7 @@
 
 import { warmClockMesh } from './clocks-mesh-gl.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
-import { SHUTTER_LIGHT_GLSL, setTexParams, attachTex2D, sizeCanvas } from './gl-utils.js';
+import { SHUTTER_LIGHT_GLSL, SRGB_GLSL, setTexParams, attachTex2D, clearTarget, sizeCanvas, askAhead } from './gl-utils.js';
 import { onSmallPicture, programsAhead } from './programs-ahead.js';
 import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
 import { cornerFrom } from './chart-common.js';
@@ -49,6 +49,7 @@ uniform float uTaps;
 uniform int uPass;       // 0 direct, 1 short exposure, 2 collect the short exposures
 uniform vec2 uPixels;    // native backing pixels
 uniform float uSoft;     // the exposure's soft end, in steps (0: the even step); a short exposure has none
+uniform float uLit;      // 1: the picture that is read is kept as light, 0: as the screen has it (WebGL1)
 uniform float uLift;     // the marks' layer: what shows through it is taken to this power (COPY_LIFT_BY_NIGHT)
 varying vec2 vUv;
 // the exposure's light at u steps back from the frame's own moment: it rises over uSoft, holds to 1, falls to 1 + uSoft
@@ -56,8 +57,12 @@ float shutW(float u) { return uSoft > 1e-4 ? clamp(min(u, 1.0 + uSoft - u) / uSo
 vec3 turned(vec3 p, float a) { float c = cos(a), s = sin(a); return p * c + cross(uAxis, p) * s + uAxis * dot(uAxis, p) * (1.0 - c); }
 // (light for the average, and back: exact inverse cubic pair from gl-utils.js so dark ground and tones round-trip to the last bit across 1-pass and 2-pass turns; n-1212-194952)
 ${SHUTTER_LIGHT_GLSL}
-vec4 light(vec4 c) { return vec4(lightIn(c.rgb), c.a); }
-vec4 stored(vec4 c) { return vec4(clamp(lightOut(c.rgb), 0.0, 1.0), c.a); }
+// (kept as light, what the card reads between four of its pixels is the mean of their light. Until Thu 24 Dec 2026 it was the mean of what
+// the screen has: half a thin line's edge is stored as half and is a fifth of its light, so a drawing on the stereographic chart had 7 %
+// less light as a hand turned it than at rest, on Lambert's 3, on Lee's and Peirce's 2, and all of it back as the hand let go)
+${SRGB_GLSL}
+vec4 light(vec4 c) { return uLit > 0.5 ? c : vec4(lightIn(c.rgb), c.a); }
+vec4 stored(vec4 c) { return uLit < 0.5 ? vec4(clamp(lightOut(c.rgb), 0.0, 1.0), c.a) : uPass == 1 ? c : vec4(linToSrgb(c.rgb), c.a); }
 void main() {
   // Draw the transparent layer once into the mesh texture. Texture row
   // zero is the top of the canvas and the bottom row of the framebuffer.
@@ -66,6 +71,8 @@ void main() {
     gl_FragColor = c.a > 0.0 ? c * ((1.0 - pow(1.0 - min(c.a, 1.0), uLift)) / c.a) : c;
     return;
   }
+  // The picture put into light, in a texture of the same orientation that keeps it so.
+  if (uMode == -3) { gl_FragColor = vec4(srgbToLin(texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y)).rgb), 1.0); return; }
   // Sharp WebGL2 mesh copy for unblurred motion frames (keeps the GL layer active without 2D fallback).
   if (uMode == -2) { gl_FragColor = texture2D(uTex, vUv); return; }
   // Texture row zero is the top of the picture. A short exposure is drawn
@@ -91,7 +98,7 @@ void main() {
     float r = length(d);
     float here = abs(uAngle) * r;
     if (r < 1.5 || (uPass == 0 && here < 0.5)) {
-      gl_FragColor = texture2D(uTex, uv);
+      gl_FragColor = stored(light(texture2D(uTex, uv)));
       gl_FragColor.a = 1.0;
       return;
     }
@@ -120,7 +127,7 @@ void main() {
       }
       w = vec2(w.x * cStep - w.y * sStep, w.x * sStep + w.y * cStep);
     }
-    gl_FragColor = n > 1e-5 ? stored(acc / n) : texture2D(uTex, uv);
+    gl_FragColor = stored(n > 1e-5 ? acc / n : light(texture2D(uTex, uv)));
     gl_FragColor.a = uPass == 1 ? (n > 1e-5 ? n / taps : 1.0) : 1.0;
     return;
   }
@@ -129,7 +136,7 @@ void main() {
   float r2 = dot(q, q);
   vec3 p;
   if (uMode == 0 || uMode == 3 || uMode == 4) {
-    if (r2 >= 1.0) { gl_FragColor = texture2D(uTex, uv); return; }
+    if (r2 >= 1.0) { gl_FragColor = stored(light(texture2D(uTex, uv))); return; }
   }
   if (uMode == 0) {
     p = vec3(q, sqrt(1.0 - r2));
@@ -200,7 +207,7 @@ void main() {
     }
     w = w * cStep + cross(uAxis, w) * sStep + uAxis * (dot(uAxis, w) * oneMc);
   }
-  gl_FragColor = n > 1e-5 ? stored(acc / n) : texture2D(uTex, uv);
+  gl_FragColor = stored(n > 1e-5 ? acc / n : light(texture2D(uTex, uv)));
   // A short exposure straddling the limb contributes only its visible part.
   gl_FragColor.a = uPass == 1 ? n / taps : 1.0;
 }`;
@@ -274,11 +281,11 @@ export function createClocksShutter(under, ready = null) {
   let fence = null, frameSeq = 0;
   let overlayTex = null, overlayTexW = 0, overlayTexH = 0, overlayCv = null, overlayCtx = null;
   let target = null, targetW = 0, targetH = 0;
-  let shortTex = null, shortTarget = null, shortW = 0, shortH = 0, passes = 1, moments = 0;
+  let lit = null, short = null, passes = 1, moments = 0;       // (the picture as light, and the short exposures: lightTarget)
   let layer = null;                                      // (the painter that lays its picture: begun once there is a context for it)
   const made = programsAhead({
     context: open, specs: [[VERT, FRAG, { label: 'clocks-shutter' }]],
-    furnish: ([P]) => [() => furnish(P), firstDraw, intoPicture(firstDraw), intoPicture(overPicture), () => { layer?.(gl, ready); }],
+    furnish: ([P]) => [() => furnish(P), firstDraw, intoPicture(firstDraw, true), intoPicture(overPicture), () => { layer?.(gl, ready); }],
   });
   const canDraw = () => !!made.ask(ready);
   const prepare = (mesh = null) => { layer = mesh || layer; return canDraw() && (!mesh || mesh(gl, ready) !== null); };
@@ -292,13 +299,13 @@ export function createClocksShutter(under, ready = null) {
     under.parentElement.insertBefore(cv, under.nextSibling);
     // (the picture is kept between frames: the page's own probe of what is shown looks at this canvas when it has time to)
     const options = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true };
-    gl = cv.getContext('webgl2', options) || cv.getContext('webgl', options);
+    gl = askAhead(cv.getContext('webgl2', options)) || cv.getContext('webgl', options);
     if (!gl) { cv.remove(); return null; }
     fence = createGpuFenceTracker(gl);
     // (made ahead, it can be taken away before its first picture, as an iPad does with a page that was put away: the turning
     // sphere is sharp until it is given back)
     const anew = () => { made.forget(); if (ready) ready(); };
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; target = shortTex = shortTarget = overlayTex = null; shortW = shortH = 0; fence.onContextLost(); anew(); });
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; target = lit = short = overlayTex = null; fence.onContextLost(); anew(); });
     cv.addEventListener('webglcontextrestored', () => { fence.reinit(gl); anew(); });
     return gl;
   }
@@ -314,7 +321,7 @@ export function createClocksShutter(under, ready = null) {
     setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   }
-  // (its first draws, two pixels wide and a turn to each: on the hidden canvas, into a picture, and as the marks go over one)
+  // (its first draws, two pixels wide and a turn to each: on the hidden canvas, into a picture kept as light, and as the marks go over one)
   function firstDraw() {
     gl.useProgram(prog); gl.uniform1i(loc.uTex, 0); gl.uniform1i(loc.uMode, -2);
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.viewport(0, 0, 2, 2);
@@ -325,7 +332,7 @@ export function createClocksShutter(under, ready = null) {
     firstDraw();
     gl.disable(gl.BLEND);
   }
-  const intoPicture = (draw) => () => { if (gl.createVertexArray) onSmallPicture(gl, draw); };
+  const intoPicture = (draw, srgb = false) => () => { if (gl.createVertexArray) onSmallPicture(gl, draw, 2, srgb); };
   const DEFAULT_AXIS = [0, 0, 1];
   const hide = () => { if (cv && shown) { cv.hidden = true; shown = false; } };
   // (no target here is asked whether it is complete: every WebGL2 can draw into this kind, and the browser keeps the answer
@@ -346,19 +353,28 @@ export function createClocksShutter(under, ready = null) {
     }
     return true;
   }
-  function prepareShort(w, h) {
-    if (!gl.createVertexArray) return false;
-    if (shortW === w && shortH === h) return true;
-    if (!shortTex) shortTex = gl.createTexture();
-    if (!shortTarget) shortTarget = gl.createFramebuffer();
-    if (!shortTex || !shortTarget) return false;
-    gl.bindTexture(gl.TEXTURE_2D, shortTex);
+  /** The picture `t` ({ tex, fbo, w, h }; null: a new one) at w x h, kept as light: the card writes and reads light in it. null in WebGL1, which has none. */
+  function lightTarget(t, w, h) {
+    if (!gl.createVertexArray) return null;
+    if (t && t.w === w && t.h === h) return t;
+    const { tex: into, fbo } = t || { tex: gl.createTexture(), fbo: gl.createFramebuffer() };
+    if (!into || !fbo) return null;
+    gl.bindTexture(gl.TEXTURE_2D, into);
     setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    attachTex2D(gl, shortTarget, shortTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    attachTex2D(gl, fbo, into);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    shortW = w; shortH = h;
+    return { tex: into, fbo, w, h };
+  }
+  /** The picture in the source laid once more, as light, and read from there. false in WebGL1: it is read as the screen has it. */
+  function layAsLight(w, h) {
+    lit = lightTarget(lit, w, h);
+    if (!lit) return false;
+    clearTarget(gl, lit.fbo, w, h);
+    gl.uniform1i(loc.uMode, -3);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindTexture(gl.TEXTURE_2D, lit.tex);
     return true;
   }
   function shortSize(w, h, W, H) {
@@ -448,6 +464,7 @@ export function createClocksShutter(under, ready = null) {
       try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o.src); } catch { return false; }
     }
     gl.uniform1i(loc.uTex, 0);
+    gl.uniform1f(loc.uLit, layAsLight(w, h) ? 1 : 0);
     gl.uniform2f(loc.uSize, o.W, o.H);
     gl.uniform2f(loc.uPixels, w, h);
     gl.uniform3f(loc.uGeom, o.geom[0], o.geom[1], o.geom[2]);
@@ -460,21 +477,22 @@ export function createClocksShutter(under, ready = null) {
     // (the moments stand over the whole exposure: the step and, behind it, its soft end)
     const soft = o.soft > 0 ? Math.min(1, o.soft) : 0, reach = (o.angle || 0) * (1 + soft);
     const [sw, sh] = shortSize(w, h, o.W, o.H);
-    const canSplit = ((o.mode >= 0 && o.mode <= 4) || (o.mode === 5 && !(soft > 0))) && taps >= 16 && prepareShort(sw, sh);
-    const split = canSplit ? globeExposure(taps, soft) : null;
+    const long = ((o.mode >= 0 && o.mode <= 4) || (o.mode === 5 && !(soft > 0))) && taps >= 16;
+    if (long && lit) { short = lightTarget(short, sw, sh); gl.bindTexture(gl.TEXTURE_2D, lit.tex); }
+    const split = long && short ? globeExposure(taps, soft) : null;
     if (split) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, shortTarget);
-      if (sw !== w || sh !== h) gl.viewport(0, 0, sw, sh);
+      clearTarget(gl, short.fbo, sw, sh);
       gl.uniform1i(loc.uPass, 1);
       gl.uniform1f(loc.uSoft, 0);
       gl.uniform1f(loc.uAngle, reach / split.groups);
       gl.uniform2f(loc.uSlide, (sx * (1 + soft)) / split.groups, (sy * (1 + soft)) / split.groups);
       gl.uniform1f(loc.uTaps, split.inner);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      if (sw !== w || sh !== h) gl.viewport(0, 0, w, h);
-      gl.bindTexture(gl.TEXTURE_2D, shortTex);
+      gl.bindTexture(gl.TEXTURE_2D, short.tex);
     }
+    // (each of these passes paints its picture whole, and clears it first all the same: the card would else fetch what was there,
+    // a fifth of a millisecond a picture at the iPad's size on an M4)
+    clearTarget(gl, null, w, h);
     gl.uniform1i(loc.uPass, split ? 2 : 0);
     gl.uniform1f(loc.uSoft, soft);
     gl.uniform1f(loc.uAngle, reach);
@@ -499,15 +517,18 @@ export function createClocksShutter(under, ready = null) {
   }
   function warm(w, h, mesh, globe = false, W = 0, H = 0) {
     if (shown || !sizeTo(w, h, mesh)) return false;
-    if (globe) { const [sw, sh] = shortSize(w, h, W, H); prepareShort(sw, sh); }   // (the target between a long turn's two passes: where a mesh is laid, rehearse() makes it)
+    lit = lightTarget(lit, w, h);
+    if (globe) { const [sw, sh] = shortSize(w, h, W, H); short = lightTarget(short, sw, sh); }   // (where a mesh is laid, rehearse() makes it)
     const laid = !mesh || warmClockMesh(gl, target, w, h);
     gl.flush?.();                                        // (and sent, as the steps of programs-ahead.js are)
     return laid;
   }
-  /** The moving picture once, onto the shutter's own source, while nothing of it shows; on a globe with the target between a long turn's two passes. */
+  /** The moving picture once, onto the shutter's own source, while nothing of it shows, with the picture as light and the short exposures beside it. */
   function rehearse(w, h, paintMesh, globe = false, W = 0, H = 0) {
     const [sw, sh] = shortSize(w, h, W, H);
-    if (shown || !sizeTo(w, h, true) || !prepareShort(sw, sh) || !paintMesh(gl, target, w, h)) return false;
+    if (shown || !sizeTo(w, h, true)) return false;
+    lit = lightTarget(lit, w, h); short = lightTarget(short, sw, sh);
+    if (!short || !paintMesh(gl, target, w, h)) return false;
     if (typeof gl.scissor === 'function' && gl.SCISSOR_TEST !== undefined) {
       // Compile and execute FRAG's GPU pipeline during idle turn 3 (cv stays hidden) so first motion never stalls.
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -516,8 +537,9 @@ export function createClocksShutter(under, ready = null) {
       gl.scissor(0, 0, 1, 1);
       gl.useProgram(prog);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.bindTexture(gl.TEXTURE_2D, lit.tex);
       gl.uniform1i(loc.uTex, 0);
+      gl.uniform1f(loc.uLit, 1);
       gl.uniform2f(loc.uSize, w, h);
       gl.uniform2f(loc.uPixels, w, h);
       gl.uniform3f(loc.uGeom, 0.5 * w, 0.5 * h, 0.4 * Math.min(w, h));

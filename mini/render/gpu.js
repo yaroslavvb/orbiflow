@@ -73,13 +73,8 @@ export function gpu(canvas) {
     gl.generateMipmap(T);
   }
 
-  const setters = {
-    [gl.FLOAT]: 'uniform1fv',
-    [gl.INT]: 'uniform1iv',
-    [gl.FLOAT_VEC2]: 'uniform2fv',
-    [gl.FLOAT_VEC3]: 'uniform3fv',
-    [gl.FLOAT_VEC4]: 'uniform4fv',
-  };
+  const floats = [gl.FLOAT, gl.FLOAT_VEC2, gl.FLOAT_VEC3, gl.FLOAT_VEC4];
+  const setterOf = (type) => (type === gl.INT ? 'uniform1iv' : `uniform${floats.indexOf(type) + 1}fv`);
   function attach(program, type, code) {
     const shader = own('Shader', type);
     gl.shaderSource(shader, code);
@@ -116,7 +111,7 @@ export function gpu(canvas) {
           gl.bindTexture(T, value.texture);
           gl.uniform1i(at, unit++);
         } else if (type === gl.FLOAT_MAT3) gl.uniformMatrix3fv(at, true, value.flat());
-        else gl[setters[type]](at, value.length ? value : [value]);
+        else gl[setterOf(type)](at, value.length ? value : [value]);
       }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };

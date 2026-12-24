@@ -37,7 +37,7 @@ const sampleGLSL = `
     vec2 clock;        // the delay of this copy in periods, and the direction of its time
     float phase;       // its own clock, modulo one
     float shift, hand; // of its inks in turns, and the side it shows
-    float pixel, edge; // footprint and distance to a wall, in cell inradii
+    float pixel;       // its footprint, in cell inradii
     // For the marks: the steps from p for a CSS pixel of the screen, the motion that takes
     // the model of the chart to the cell, and the place in the chart with the radius of the view.
     vec3 right, up;
@@ -75,7 +75,7 @@ const pictureGLSL = `
     else { frame = start; way = here; }
     last = start;
     Sample s;
-    fold(frame,way,s.edge);
+    fold(frame,way);
     vec4 copy = act(copies[i],way);
     mat3 there = base*matrixOf(frame,copy.w);
     s.p = there[2];
@@ -83,7 +83,6 @@ const pictureGLSL = `
     s.view = there*matrixOf(undo(stand(q)),1.);
     s.spot = vec3(z,lens[i].z);
     s.pixel = sqrt(max(1e-12,.5*(dot(right,right)+dot(up,up))))/inradius;
-    s.edge = edgeDistance(s.edge)/inradius;
     s.xy = tangent(local*s.p);
     s.uv = toPage(project(s.p));
     s.shift = copy.x; s.clock = copy.yz; s.hand = copy.w;

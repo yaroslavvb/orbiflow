@@ -12,7 +12,7 @@ import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTi
 import { createCoveredClock } from './covered-clock.js';
 import { createScreenLink, screenByDefault } from './screen.js';
 import { createFidelityTracker, fidelityMark, fidelityTitle } from './fidelity.js';
-import { createCanvasProbes, inFrame } from './meter-probes.js';
+import { afterPrograms, createCanvasProbes, inFrame } from './meter-probes.js';
 import { OWNER_DEVICE_IDS, SKIP_LOG_DEVICE_ID_KEY, readParam, gpuTimerMs } from './skip-log-format.js';
 import { yesOrNo } from './url-param-store.js';
 
@@ -195,7 +195,7 @@ export function createPageMeter(deps) {
   const faceChanged = () => { metaDirty = true; schedulePaintLatency(true); };
   const popsChanged = () => { faceChanged(); deps.getSkipLog()?.onPopsChanged(); };
   const fidelity = createFidelityTracker({
-    spatialStats: true,
+    spatialStats: true, asyncCompile: true,
     onPop: popsChanged,
     onAnomaly: () => { faceChanged(); deps.getSkipLog()?.onAnomalyChanged?.(); },
   });
@@ -251,7 +251,7 @@ export function createPageMeter(deps) {
 
   const glErrorCheckTask = () => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    if (inMotion()) return;
+    if (inMotion() || afterPrograms(glErrorCheckTask)) return;
     const shown2 = deps.isShown2 ? !!deps.isShown2() : true, shown3 = !!deps.isShown3?.();
     const fluid = shown2 ? deps.getFluid() : null;
     const g2 = shown2 ? (fluid?.getGlContext?.()?.gl || fluid?.gl?.gl || deps.getChainGl()) : null;
@@ -371,17 +371,24 @@ export function createPageMeter(deps) {
     }
   }
 
+  // (of: the fluid's own empty vertex array. A context that the browser took away and gave back has another one, and what the meter had made there, or had
+  //  begun, is gone with the first: until Thu 24 Dec 2026 it went on with that, some twenty refused calls a picture, or read nothing until a reload)
+  let fidelityGlOf = null;
   function ensureFidelityGlAttached(fluid) {
-    if (fidelityGlAttached) return;
     const ctxGl = fluid.getGlContext();
-    if (!ctxGl?.gl) return;
+    if (!ctxGl?.gl || (fidelityGlAttached && ctxGl.emptyVao === fidelityGlOf)) return;
+    if (ctxGl.emptyVao !== fidelityGlOf) {       // (let go of while it is lost: once it is back it refuses even to delete what was made before)
+      fidelityGlOf = ctxGl.emptyVao;
+      ctxGl.gl.canvas?.addEventListener?.('webglcontextlost', () => fidelity.dispose(), { once: true });
+    }
     fidelityGlAttached = fidelity.attachGL(ctxGl.gl, ctxGl.emptyVao);
     deps.onGlReady?.(ctxGl.gl);
   }
 
+  const readAgain = () => { runFidelityReadback(true); };
   function runFidelityReadback(flushStale = false) {
     if (!fidelityGlAttached || !fidelity.hasPendingReadback()) return false;
-    if (inFrame(deps)) return false;
+    if (inFrame(deps) || afterPrograms(readAgain)) return false;
     const now = performance.now();
     const gradeBefore = fidelity.grade();
     // A short gesture can stop before the batch fills. Let a quiet batch
@@ -1043,6 +1050,9 @@ export function createPageMeter(deps) {
     fidelity,
     looker: probes.looker,
     inTurn: probes.inTurn,
+    createRuns: probes.createRuns,
+    shrink: probes.shrink,
+    lookSoon: probes.lookSoon,
     screenLink,
     markViewSwitch,
     checkViewSwitch,

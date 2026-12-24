@@ -12,7 +12,7 @@ export function readWavesGl(fluid) {
 }
 
 export function createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHiddenNow, getSkipLog }) {
-  const { inTurn, fidelity, looker } = meter;
+  const { inTurn, fidelity, looker, shrink, lookSoon } = meter;
 
   /** Their resolution: by the scale that their renderer draws at, or by the size of its picture on the canvas. */
   function sample(fluid, exposurePx = 0) {
@@ -26,15 +26,17 @@ export function createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHidd
     }, exposurePx);
   }
 
-  let lastFrame = -1, lastAt = -1e9, own = null;
-  /** Their canvas is looked at in the frame that drew it, now and then, and oftener while the picture moves. */
+  const runs = meter.createRuns();
+  let lastFrame = -1, own = null;
+  /** Their canvas is looked at in the frame that drew it, as the other prints' are after it (meter-probes.js says which pictures). */
   function look(f) {
     const { t, fstate, slidingNow } = f, drsScale = fidelity.drsScale() || 1, ppt = fidelity.ppt() || 1;
     if (isPageHiddenNow() || !isShown2() || typeof document === 'undefined' || !c2El || c2El.width < 32 || c2El.height < 32) return;
     const { wGl, wStats, wBlur } = readWavesGl(f.fluid);
     if (!(wGl?.frames > 0) || wGl.frames === lastFrame) return;
+    lastFrame = wGl.frames;
     const moving = !!(fstate.didMove || fstate.zoomChanged || slidingNow || fstate.fluidRunning);
-    if (t - lastAt < (moving ? 180 : 480)) return;
+    if (!runs.due(t, { moving, dear: true })) return;
     const wavesEl = c2El.parentElement?.querySelector?.('canvas.waves-gl') || null;
     if (!wavesEl || wavesEl.width < 32 || wavesEl.height < 32) return;
     const kind = page.print.kind, here = inTurn();
@@ -42,7 +44,7 @@ export function createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHidd
       source: kind, renderPath: 'waves-gl', moving,
       blurActive: !!(fstate.fluidShutNow || f.blurNow || wBlur?.blurActive || wStats?.blurActive),
       drsScale, ppt, discMask: f.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isCircularOrRosette: f.isCircularOrRosette,
-      stepPx: f.stepPx, zooming: f.fidZoomingNow, sliding: slidingNow, t, flipY: false,
+      stepPx: f.stepPx, zooming: f.fidZoomingNow, sliding: slidingNow, picture: runs.picture, t, flipY: false,
     };
     const take = (pixels) => here(() => {
       if (isPageHiddenNow() || !isShown2() || page.print.kind !== kind) return;
@@ -53,19 +55,18 @@ export function createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHidd
     });
     // Look at waves-gl in this very frame: the compositor's swap clears its preserveDrawingBuffer:false backbuffer.
     // (with no ground under it: where a piece of the picture is missing the meter finds black, and on the dark page's ground it would not)
-    const marks = (g) => { g.drawImage(c2El, 0, 0, 32, 32); };
-    const paint = (g) => { g.clearRect(0, 0, 32, 32); g.drawImage(wavesEl, 0, 0, 32, 32); marks(g); };
+    const marks = (g) => { g.clearRect(0, 0, 32, 32); shrink(g, c2El); };
+    const paint = (g) => { g.clearRect(0, 0, 32, 32); shrink(g, wavesEl); shrink(g, c2El); };
     let asked = false;
     try {
-      asked = looker.lookAt(wavesEl, null, take, (g) => { g.clearRect(0, 0, 32, 32); marks(g); }) || looker.look(paint, take);
+      asked = looker.lookAt(wavesEl, null, take, marks, runs.last) || looker.look(paint, take, runs.last);
       if (!asked) {
         own ||= smallCanvas();
         if (!own) return here(() => {});
         paint(own);
       }
     } catch { return here(() => {}); }
-    lastFrame = wGl.frames;
-    lastAt = t;
+    lookSoon();
     if (!asked) later('fidelity.wavesProbe', () => { try { take(own.getImageData(0, 0, 32, 32).data); } catch { /* ignore */ } }, 1.5);
   }
 

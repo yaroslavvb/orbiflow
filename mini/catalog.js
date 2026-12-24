@@ -53,7 +53,7 @@ export const bags = [
     { sign: 'crosscap', name: 'Mirrors and crosscaps', lines: '*22* 23*/23x xxx' },
   ]),
 ];
-const symbolsOf = ({ trays }) => trays.flatMap(({ lines }) => lines.match(/[^ /-]+/g));
+export const symbolsOf = ({ trays }) => trays.flatMap(({ lines }) => lines.match(/[^ /-]+/g));
 export const catalog = bags.flatMap(symbolsOf);
 
 // The famous ones stand behind three tabs, in trays without a sign.

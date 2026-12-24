@@ -177,6 +177,7 @@ export function createMockGl({
     framebufferTexture2D: () => {},
     checkFramebufferStatus: () => GL_ENUMS.FRAMEBUFFER_COMPLETE,
     viewport: () => {},
+    scissor: () => {},
     clearColor: () => {},
     clear: () => {},
     enable: () => {},
@@ -211,6 +212,30 @@ export function createMockGl({
   }
   if (own) Object.assign(gl, own(gl, events));
   return { gl, events, finishCompile() { compileDone = true; } };
+}
+
+/**
+ * What `gl` is asked to draw from now on, as the passes a card that draws by tiles makes of it: one begins with the first clear or draw into
+ * a target, and ends where another target is bound or coarser copies are made of a picture. take() hands over those since the last call:
+ * { fbo, size: [w, h], cleared: it begins with a clear, draws: [{ tag, over: it is laid over what is there, box: [x, y, w, h] or null }] }.
+ */
+export function watchPasses(gl) {
+  let passes = [], pass = null, fbo = null, size = null, tag = 'unknown', over = false, boxed = false, box = null;
+  const lay = (name, fn) => { const was = gl[name]; gl[name] = (...a) => { fn(...a); return was ? was(...a) : undefined; }; };
+  const now = () => { if (!pass) passes.push(pass = { fbo, size, cleared: false, draws: [] }); pass.size = size; return pass; };
+  const draw = () => { now().draws.push({ tag, over, box: boxed ? box : null }); };
+  const turn = (on) => (what) => { if (what === gl.BLEND) over = on; if (what === gl.SCISSOR_TEST) boxed = on; };
+  lay('bindFramebuffer', (target, to) => { if (to !== fbo) { fbo = to; pass = null; } });
+  lay('generateMipmap', () => { pass = null; });
+  lay('useProgram', (p) => { tag = p && p.tag ? p.tag : 'unknown'; });
+  lay('enable', turn(true));
+  lay('disable', turn(false));
+  lay('viewport', (x, y, w, h) => { size = [w, h]; });
+  lay('scissor', (...a) => { box = a; });
+  lay('clear', () => { if (!now().draws.length) pass.cleared = true; });
+  lay('drawArrays', draw);
+  lay('drawArraysInstanced', draw);
+  return { take() { const all = passes; passes = []; pass = null; return all; } };
 }
 
 /** Lightweight Proxy WebGL2 stub that synthesizes enum constants and create* handles (viscosity.test, waves.test). */

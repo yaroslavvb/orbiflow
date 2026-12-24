@@ -86,7 +86,7 @@ function space(kind, k, sine, cosine) {
     },
     mix(p, q, t) {
       const d = G.dist(p, q);
-      if (!d) return p.slice();
+      if (!d) return p;
       if (k > 0 && Math.PI - d < 1e-7) return apply(G.frame(p, q), G.polar(t * d, 0));
       return sum(times(sine((1 - t) * d) / sine(d), p), times(sine(t * d) / sine(d), q));
     },
@@ -111,17 +111,19 @@ function space(kind, k, sine, cosine) {
 
     // A motion in four numbers, two complex ones a and b. In the conformal disc it takes
     // w = (x + iy) / (1 + z) to (a w + b) / (a̅ − k b̅ w), or the mirror image of w for one that
-    // turns the space over. A matrix holds products of these numbers, and in the floats of a
-    // shader they reach twice as far.
+    // turns the space over. A matrix holds products of these numbers. So far out they keep more
+    // digits than it does, and in the floats of a shader they reach twice as far.
     spinor(m) {
-      const [a, b, x, c, d, y, , , z] = mul(m, flip(1, G.hand(m)));
+      const [a, b, x, c, d, y, , , z] = m;
+      const hand = G.hand(m);
       const beyond = z < 0; // on the far half of a sphere a could vanish, and b cannot
-      const square = beyond ? [d - a, -b - c] : [a + d, c - b];
-      const size = Math.hypot(...square);
+      const square = beyond ? [hand * d - a, -hand * b - c] : [a + hand * d, c - hand * b];
       const half = azimuth(square) / 2;
-      const [u, v] = times(Math.sqrt(size / 2), [Math.cos(half), Math.sin(half)]);
-      const other = [(x * u + y * v) / size, (y * u - x * v) / size];
-      return beyond ? [...other, u, v] : [u, v, ...other];
+      const [u, v] = [Math.cos(half), Math.sin(half)];
+      const size = Math.sqrt((1 + Math.abs(z)) / 2);
+      const one = [size * u, size * v];
+      const other = [(u * x + v * y) / (2 * size), (u * y - v * x) / (2 * size)];
+      return beyond ? [...other, ...one] : [...one, ...other];
     },
 
     // Move the north pole to p without adding any rotation there.
@@ -140,14 +142,13 @@ function space(kind, k, sine, cosine) {
       const A = G.lift(p);
       return mul(A, rotation(azimuth(apply(G.inverse(A), toward)) + turn));
     },
+    // A motion about the pole, from the frame A instead.
+    about: (A, M) => compose(A, M, G.inverse(A)),
+    rotate: (p, angle) => G.about(G.lift(p), rotation(angle)),
+    turn: (p, order = 2) => G.rotate(p, TAU / order),
     translate(p, q) {
       const A = G.lift(p);
-      const B = G.inverse(A);
-      return compose(A, G.lift(apply(B, q)), B);
-    },
-    rotate(p, angle) {
-      const A = G.lift(p);
-      return compose(A, rotation(angle), G.inverse(A));
+      return G.about(A, G.lift(apply(G.inverse(A), q)));
     },
     // Remove accumulated drift, keeping the side of a reflected camera.
     fix: (m) => mul(G.frame(G.norm([m[2], m[5], m[8]]), [m[0], m[3], m[6]]), flip(1, G.hand(m))),

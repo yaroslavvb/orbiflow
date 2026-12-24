@@ -1,6 +1,7 @@
 // programs-ahead.test.js: a painter's programs are made between the pictures, and a picture that asks for them is answered at once (src/programs-ahead.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { turnsOf } from '../src/first-draw.js';
 import { painterAhead, programsAhead } from '../src/programs-ahead.js';
 import { createShaderCompileManager } from '../src/shader-compile.js';
 import { firstBusy } from '../src/shader-progress-ui.js';
@@ -71,8 +72,23 @@ test('one step to a turn, sent in that turn, and one that answers true comes aga
   ahead.ask();
   const each = [];
   while (p.turn()) { if (ran.length) each.push(ran.splice(0).join('')); }
-  assert.deepEqual(each, ['a!', 'b!', 'b!', 'b!', 'c!']);
+  assert.deepEqual(each, ['!', 'a!', 'b!', 'b!', 'b!', 'c!'], 'what they are furnished with has a turn of its own too: a table is drawn there');
   assert.ok(ahead.ask());
+});
+
+test('each step waits until the card is through with the one before; those that it made on an earlier visit do not', () => {
+  for (const isMet of [false, true]) {
+    const p = page(), ran = [];
+    let through = false;
+    p.linked();
+    Object.assign(p.gl, { SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, ALREADY_SIGNALED: 3, fenceSync: () => ({}), clientWaitSync: () => (through ? 3 : 2), deleteSync() {}, flush() {} });
+    turnsOf(p.gl).isMet = (key) => isMet && !!key;
+    const ahead = programsAhead({ context: () => p.gl, specs: SPECS, furnish: () => [() => { ran.push('a'); }, () => { ran.push('b'); }] }, p.with);
+    ahead.ask(); p.rest();
+    assert.deepEqual([ran.join(''), !!ahead.ask()], isMet ? ['ab', true] : ['', false]);
+    through = true; p.rest();
+    assert.deepEqual([ran.join(''), !!ahead.ask()], ['ab', true]);
+  }
 });
 
 test('and in the page\'s own queue: a task to each step, so that a picture can come between two of them', async () => {

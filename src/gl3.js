@@ -52,8 +52,9 @@ import { createPlainPass, PLAIN_FRAGMENT, PLAIN_VERTEX } from './open-plain.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
-import { GLSL_HEAD, createGlBuffer, sizeCanvas } from './gl-utils.js';
+import { GLSL_HEAD, createGlBuffer, sizeCanvas, askAhead } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
+import { cardIsBusy, turnsOf } from './first-draw.js';
 import { openCanvasBounds } from './open-space.js';
 import { TORUS_UNIT, fluidTile, createFineTiles, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
@@ -155,11 +156,10 @@ const angleBetween = (p, q) => 2 * Math.acos(p && q ? Math.min(1, Math.abs(p[0] 
 export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, onShadersReady = null } = {}) {
   const isDomCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
   const gl = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true }) : null;
-  // What has to be asked of the graphics card is asked here, before anything is being made: the name it goes by, for its class; how
-  // far along a slant it can read the print; and whether it can add up light, a name that blur3.js asks for again and is given at once.
+  // What has to be asked of the graphics card is asked here, before anything is being made (gl-utils.js, askAhead); and the name it
+  // goes by, for its class.
   const stage3GpuClass = gl ? classifyGpu(readGlRenderer(gl), detectGovernorDevice(typeof window !== 'undefined' ? window : undefined, gl)).gpuClass : 'desktop_high';
-  const slanted = gl?.getExtension?.('EXT_texture_filter_anisotropic'), slant = slanted ? gl.getParameter(slanted.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 0;
-  gl?.getExtension?.('EXT_color_buffer_float');
+  askAhead(gl);
   let glFailed = false;
   const S = { ok: !!gl, gl: gl || null, canvas, pose: null, deco: null, tubeLines: [], theme: { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.80, 0.16] }, times: { meshMs: 0, drawMs: 0, labelMs: 0 } };
   // Where the eye is: any view at all (turn.js), and how near. Until Thu 3 Dec 2026 it was an azimuth and an
@@ -201,7 +201,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (with no WebGL, or shaders that will not compile, the page still asks these of the stage)
   S.rect = () => ({ left: 0, top: 0, width: 2, height: 2 }); S.wheeling = S.awaiting = () => false; S.invalidateRect = () => {};
   S.blurInfo = () => ({ ok: false, blurActive: false, travel: 0, taps: 0, shutter: 0, draws: 0, smears: 0 }); S.setMotion = () => null;
-  S.loopState = () => ({ wantTick: false, dirty: false, animating: false, autonomous: false, smeared: false, grace: false });
+  S.loopState = () => ({ wantTick: false, dirty: false, animating: false, autonomous: false, smeared: false, grace: false, shaping: false });
   S.tick = () => false;
   S.stop = () => {};
   S.camera = () => null;                // (a stage that cannot draw has no eye to lend: unfoldview.js then looks from its own)
@@ -228,8 +228,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
   let gpuFence = null, gpuFrameSeq = 0;
-  /** Those of what is made ahead, a step at a time (S.warm). */
-  const fences = createGpuFenceTracker(gl, { staleMs: 5000 });
   let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null;
   let ico = null, ballMesh = null, hullMesh = null, beadMesh = null, everywhere = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
@@ -262,25 +260,28 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // The programs: those of every figure and its shutter (plainProgs); the one of a figure that wears the print of its own shape
   // (printProg: gl3-printed.js) and the one of a torus that wears a rule (skinProg: skin-print.js). Those two are large, a tenth
   // to a quarter of a second on a machine that sees them first. awaited: the last frame was turned away for want of one of them.
-  // (lives: how often the context was taken away. What was being linked in it comes to nothing, and says so when it is over: anew, below)
-  let plainProgs = null, printProg = null, skinProg = null, awaited = false, lives = 0;
-  const programs = (specs, take, life = lives) => shaderCompile.compileAside(gl, specs.map(([vs, fs]) => [vs, fs, { label: 'gl3' }]), {
-    label: 'Compiling 3D surface shaders',
-    priority: 0,
-    onReady(made, errors) {
-      if (life !== lives || gl.isContextLost()) return;
-      take(made.map((c) => c && { p: c.prog, u: c.u }), errors);
-      if (!awaited || glFailed) return;
-      request();
-      if (typeof onShadersReady === 'function') onShadersReady();
-    },
-  });
+  // life: the context's, between two losses of it (null while it is lost). What was being linked as it went is nobody's.
+  let plainProgs = null, printProg = null, skinProg = null, awaited = false, life = {};
+  const programs = (specs, take) => {
+    const of = life;
+    return shaderCompile.compileAside(gl, specs.map(([vs, fs]) => [vs, fs, { label: 'gl3' }]), {
+      label: 'Compiling 3D surface shaders',
+      priority: 0,
+      onReady(made, errors) {
+        if (of !== life) return;
+        take(made.map((c) => c && { p: c.prog, u: c.u }), errors);
+        if (!awaited || glFailed) return;
+        request();
+        if (typeof onShadersReady === 'function') onShadersReady();
+      },
+    });
+  };
   // Before any of them is begun: what has to be asked.
-  const asks = [
+  const toAsk = () => [
     () => {                                      // (nothing yet: this one waits for no other)
-      gpuFence = createGpuFenceTracker(gl);
+      gpuFence ??= createGpuFenceTracker(gl);
       if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
-      uploadTorus ??= createTorusTile(gl, () => { tileDirty = true; request(); }, slant);   // (it looks after its picture itself where a context is given back)
+      uploadTorus ??= createTorusTile(gl, () => { tileDirty = true; request(); });   // (it comes back from a loss by itself)
       aliasProbe = createSurfaceAliasProbe(gl);
       plainProgs = programs([[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS], (made, errors) => {
         const err = errors[0] || errors[1] || errors[2];
@@ -295,7 +296,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     () => { blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
   ];
   // While they are being linked: what asks nothing.
-  const meshes = [
+  const toMesh = () => [
     () => { beadMesh = mkMesh(icosphere(2)); everywhere = mkMesh({ pos: Float32Array.of(-1, -1, 1, 3, -1, 1, -1, 3, 1), idx: Uint32Array.of(0, 1, 2) }); },   // (and one triangle that has all of the picture, behind all there is: paleBeside)
     () => { hullMesh = mkMesh(icosphere(3)); },
     () => { ico = icosphere(4); ballMesh = mkMesh(ico); },
@@ -327,7 +328,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     gl.disable(gl.BLEND); gl.bindVertexArray(null);
   };
   const firstWith = ({ p }, vao) => { gl.useProgram(p); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, 0); };
-  const firsts = [                               // (those of a torus last: it takes them from the end)
+  const toDraw = () => [                         // (those of a torus last: it takes them from the end)
     ...[0, 1, 2, 3, 4, 5, 6].map((n) => first(() => printPass?.first(wearing(false).wear, n))),
     first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); }),   // (the lines on a print)
     first(() => firstWith(ball, ballMesh.vao)),
@@ -336,27 +337,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     first(() => firstWith(patch, pvao)),
     first(() => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
   ];
+  let asks = toAsk(), meshes = toMesh(), firsts = toDraw();
   const step = (list, fromEnd = false) => list.length > 0 && ((fromEnd ? list.pop() : list.shift())(), true);
-  /**
-   * A graphics card that starts anew, or a phone on which a page has more contexts than are kept, takes one away; and the browser gives it back to a page that has asked for that. Then nothing of what
-   * stood on the card is there, and all of it is made again for the next figure, as it was for the first. Until Thu 24 Dec 2026 the stage did not ask: the Surface stood empty until the page was loaded
-   * anew, and since that day Unfold and Cut are on this canvas too.
-   */
-  const toMake = [asks, meshes, firsts].map((list) => [list, list.slice()]);
-  function anew() {
-    lives++;
-    for (const [list, all] of toMake) list.splice(0, list.length, ...all);
-    ball = patch = bead = printPass = railPass = skinPatch = null;
-    glFailed = false; S.ok = true; S.error = '';
-    pvbCap = prevPvbCap = pibCap = prevTopo = prevPn = prevPi = 0;
-    meshDirty = tileDirty = awaited = true; laidBody = null;
-    fences.reinit(gl);
-    request();
-  }
-  canvas.addEventListener?.('webglcontextlost', (ev) => { ev.preventDefault(); gpuFence?.onContextLost(); fences.onContextLost(); });
-  canvas.addEventListener?.('webglcontextrestored', anew);
-  /** All of it is there, but for the programs, which are asked for. false where they cannot be made. */
+  /** All of it is there, but for the programs, which are asked for. false where they cannot be made, and while the context is lost. */
   const ensureGl = () => {
+    if (!life) return false;
     while (step(asks) || step(meshes));
     plainProgs.want();
     return !glFailed;
@@ -397,7 +382,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * that cannot be made leaves the figure plain.)
    */
   const dressed = () => {
-    const plain = plainProgs.want() && !!ball, worn = printed() ? printProg.want() : !ruled() || skinProg.want();   // (none, where the context went while they were being made)
+    const plain = plainProgs.want(), worn = printed() ? printProg.want() : !ruled() || skinProg.want();
     return plain && worn;
   };
   /** Is the program there that a surface opens with? It is asked for where it is not: before the first figure in a print it may not have come yet. */
@@ -409,6 +394,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!journey && !torusUnfold) return;
     // (a slide of the pattern moves the print on the same mesh)
     if (bodyOf(journey) !== bodyOf(torusUnfold)) meshDirty = true;
+    if (journey?.t !== torusUnfold?.t || journey?.tile !== torusUnfold?.tile) openedOn = true;
     torusUnfold = journey;
     leftAt = -1;
     tileDirty = true;
@@ -425,7 +411,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (veiled && uploadTorus && source && !fluidInk) tileLate = source; else takeTile(source);
   };
   let sharp = null;
-  S.setFine = (k, picture) => { if (picture) { if (ensureGl()) (sharp ??= createFineTiles(gl, slant)).put(k, picture); } else sharp?.drop(k); };
+  S.setFine = (k, picture) => { if (picture) { if (ensureGl()) (sharp ??= createFineTiles(gl)).put(k, picture); } else sharp?.drop(k); };
   S.figurePx = () => { ensureSize(); return (canvas.height / 2) * zoom * Math.cos(FOV / 2) / 1.02 / Math.max(1, 1 / Math.min(1, openW > 2 && rectH > 2 ? openW / rectH : canvas.width / Math.max(1, canvas.height))); };
   S.side = () => { ensureSize(); return Math.min(rectW, rectH); };
   let larger = null;
@@ -1071,6 +1057,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const isHeld = () => pts.size > 0 && moved > 5;
   const isAnim = () => wheeling || !!run || isEasing() || isHeld();
 
+  // Does the figure itself move, whatever the eye does: a cut under its slider, a cut that opens or closes, the way of Unfold on a printed
+  // shape? Its shape was another one in two pictures within SHAPING_MS, and the last of them is no older. (One change is a step and no way.)
+  const SHAPING_MS = 120;
+  let shapedAt = -Infinity, shapedBefore = -Infinity, openedOn = false;
+  const isShaping = (at) => at - shapedAt < SHAPING_MS && shapedAt - shapedBefore < SHAPING_MS;
+
   const endPoseGrace = () => { lastPoseAt = 0; poseIdleTicks = 0; };
   const idleSurface = () => {
     endPoseGrace();
@@ -1271,6 +1263,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (cutOn.step !== was) tileDirty = meshDirty = true;
     }
     const hadMesh = freshMesh(at, pace);
+    if ((hadMesh || openedOn) && at > shapedAt) { shapedBefore = shapedAt; shapedAt = at; }
+    openedOn = false;
     const tDraw0 = performance.now();
     const { start, K, taps, small, posed, warming } = openShutter(at, pace, hadMesh, moving);
     gpuFence.poll();
@@ -1322,6 +1316,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     autonomous: !!run && pts.size === 0,
     smeared,
     grace: poseGraceActive(at),
+    shaping: isShaping(at),
   });
   S.tick = (now, pace) => {
     if (!wantTick) return false;
@@ -1695,16 +1690,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     ev.preventDefault(); ev.stopPropagation(); request();
   });
   // One thing made, one program begun, or, once none is being linked, one finished; behind it a fence, which is looked at, and not
-  // waited for, before the next. (WebKit hands a fence over only when its card's process has come to it: there the page stands for
-  // as long as a first draw takes, 150 to 220 ms for the print's on a Mac that never saw it, and hardly at all for the rest.)
+  // waited for, before the next, as every other canvas's is (first-draw.js: the card has one thread for them all). (WebKit hands a fence
+  // over only when its card's process has come to it: there the page stands for as long as a first draw takes, 150 to 220 ms for the
+  // print's on a Mac that never saw it, and hardly at all for the rest.)
   // The programs are begun as soon as nothing is left to ask, those of the surface at hand first, and are linked beside the rest.
   // (torus: it is one, and may wear a rule. The canvas keeps the size it has: the one it stands at while the Pattern alone is up is
-  // another than the figure's. A fence that has not been passed in five seconds is given up.)
+  // another than the figure's.)
   const inTurn = (work) => {
     if (glFailed) return false;
-    if (fences.look() < fences.stats().fenceSeq) return true;
+    if (cardIsBusy()) return true;
     const more = work();
-    if (more) fences.push();
+    if (more) turnsOf(gl).sent();
     return more;
   };
   S.warm = (torus = false) => inTurn(() => {
@@ -1712,6 +1708,24 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return step(asks) || progs.some((p) => p.begin()) || step(meshes) || progs.some((p) => p.linking()) || progs.some((p) => p.finish());
   });
   S.firstDraw = (torus = false) => inTurn(() => step(firsts, torus));
+  // The browser takes a page's context away when the card is reset or short of memory, an iPad's also while the page is put away. It gives one back only
+  // where it is asked to (preventDefault), and empty: all of the above is made again, and the figure drawn as soon as its programs are there. Until Thu 24 Dec
+  // 2026 nobody asked, and the Surface stayed blank until the page was loaded anew.
+  canvas.addEventListener?.('webglcontextlost', (e) => {
+    e.preventDefault();
+    life = null;
+    gpuFence?.onContextLost();
+  });
+  canvas.addEventListener?.('webglcontextrestored', () => {
+    life = {};
+    glFailed = false; S.ok = true;               // (a card that is reset says of a program that it did not link, before the page is told of the loss)
+    gpuFence?.reinit(gl);
+    ball = patch = bead = printPass = railPass = skinPatch = laidBody = null;
+    asks = toAsk(); meshes = toMesh(); firsts = toDraw();
+    pvbCap = prevPvbCap = pibCap = prevTopo = 0;
+    meshDirty = tileDirty = viewSet = warm = true;
+    request();
+  });
   // (it is told between the layout and the painting of one frame, and the stage draws in the next: where Unfold puts the scissors away, or a phone is turned, one picture stood drawn out)
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeDirty = true; rectDirty = true; standAsDrawn(true); request(); }).observe(canvas);
   return S;

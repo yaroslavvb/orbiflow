@@ -8,7 +8,8 @@ import { scene, ribOf } from './pattern.js';
 import { weave } from './weave.js';
 import { commasSphere } from './commas.js';
 import { I3 } from './hyp.js';
-import { sceneSphere, standOf } from './sphere.js';
+import { sceneSphere } from './sphere.js';
+import { isSheetChart } from './sphere-chart.js';
 import { ordersOf } from './scene-by-feature.js';
 import { ask, planSphere, planSphereRest, planSphereWarm } from './plan-pattern.js';
 import { NAME_REST } from './page-lod.js';
@@ -146,8 +147,8 @@ export function createPageDraw2Sphere(deps, {
   function warmMarks({ encKey, print, sphereChart, patZoom }, omitGen, drawOpts) {
     const box = disc.rect();
     const dpr = density();
-    // (on Lee's triangle and on Mercator's strip a mark has the size of the place it stands at: sphere-gl.js, sheetInk)
-    const stands = standOf(sphereChart) === 'ball' ? '' : '|' + drawOpts.sphereView.map((x) => x.toFixed(2)).join();
+    // (on a sheet a mark has the size of the place it stands at: sphere-gl.js, sheetInk)
+    const stands = isSheetChart(sphereChart) ? '|' + drawOpts.sphereView.map((x) => x.toFixed(3)).join() : '';
     // (each zoom that comes to rest: whether the marks' size has changed by it the painter says, and has nothing to do where it has not. By halves of the zoom, as
     // it was until Thu 24 Dec 2026, a smaller one left the marks to the first picture of the next turn)
     const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${patZoom.toFixed(3)}${stands}`;

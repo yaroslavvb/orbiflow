@@ -3,7 +3,7 @@
 // the number of its generator, or 0. A place has two coordinates in the frame of a mark, one
 // along its line or its first corner, and one across.
 import { homeOf } from '../fold.js';
-import { TAU, apply, clamp, mul, near, rows, sum, times, unit } from '../math.js';
+import { TAU, apply, mul, near, rows, sum, times, unit } from '../math.js';
 import { axisFrame } from './paths.js';
 
 // A wall has the number of its generator, also where it is a copy of one, as in the word
@@ -53,8 +53,7 @@ function pointsOf({ G, walls }, numbers) {
     if (type === 'turn') mark(center, G.lift(center), order, numbers[i]);
     const next = walls.find((w) => to && w.from === to);
     if (type !== 'mirror' || next?.what.type !== 'mirror' || to.ideal) return;
-    const angle = Math.acos(clamp(-G.form(normal, next.normal), -1, 1));
-    mark(to, G.frame(to, sum(to, G.dual(normal)), TAU / 4), Math.round(Math.PI / angle), 0);
+    mark(to, G.frame(to, sum(to, G.dual(normal)), TAU / 4), Math.round(Math.PI / to.angle), 0);
   });
   return points;
 }

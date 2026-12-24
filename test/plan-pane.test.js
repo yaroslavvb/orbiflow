@@ -22,6 +22,9 @@ const plan_ = plan;
 import * as legacy from './legacy/pane-walk.mjs';
 import { cutFaults, repoOf, sameValue, show, seeded } from '../tools/lib/plan-proof.mjs';
 import { isRingOrder } from '../src/marks.js';
+import { chartGeomAt } from '../src/chart.js';
+import { RADIAL_CHARTS } from '../src/radial-chart.js';
+import { DISC_ID } from '../src/chart-ids.js';
 
 export const CHANGES_NOTHING = {
   'planStrands: || -> ?? #2': "the default stands for a frame with no zoom's step: withZoomStep sets zoomTravelPx only at 1.5 px and more (src/disc.js:482 at BASE), so it is undefined or at the onset, and `??` and `||` differ only at a zoomTravelPx of 0, under the 1.5 px onset either way",
@@ -171,7 +174,7 @@ test('the projected chart\'s folding pass: planFlat against the old GL try, over
     const heard = [];
     // (in the ring: on the charts that show the whole plane the Weave goes through the folding pass too, the next test)
     const v = flatViewOf({ ...c, euclidChart: 'ring', o });
-    const p = plan.settle(plan.planFlat(v), { collarGL: c.collarGL, 'folding.pass': undefined, 'folding.asks': !!(c.pass && c.pass.canRender && c.pass.render), ringOuter: 0 }, (q) => heard.push(q));
+    const p = plan.settle(plan.planFlat(v), { collarGL: c.collarGL, 'folding.pass': undefined, 'folding.asks': !!(c.pass && c.pass.canRender && c.pass.render), ringOpens: false }, (q) => heard.push(q));
     assert.equal(p.folding, tried, show(c));
     assert.deepEqual(heard.filter((q) => IN_ORDER.has(q)), asked, `${show(c)}: the questions`);
     assert.equal(p.ring, false);
@@ -183,12 +186,14 @@ test('the projected chart\'s folding pass: planFlat against the old GL try, over
 
 test('the Weave goes through the folding pass on the charts that show the whole plane, where the page asks for that pass, and in the ring it does not', () => {
   for (const c of grid({ euclidChart: ['proj', 'riemann', 'ring'], useDomainGL: [undefined, true, false], hasAnyCollarE: [false, true] })) {
-    const p = plan.settle(plan.planFlat(flatViewOf({ ...c, hasAnyWeaveE: true, o: { useDomainGL: c.useDomainGL } })), { collarGL: true, 'folding.pass': undefined, 'folding.asks': true, ringOuter: 0 });
+    const p = plan.settle(plan.planFlat(flatViewOf({ ...c, hasAnyWeaveE: true, o: { useDomainGL: c.useDomainGL } })), { collarGL: true, 'folding.pass': undefined, 'folding.asks': true, ringOpens: false });
     assert.equal(p.folding, c.useDomainGL === true && c.euclidChart !== 'ring', show(c));
   }
 });
 
-test('the ring\'s rows in turn where the folding pass did not draw: planFlat against the old lines, over the chart, the fluid, the print under the pane, the motion, chain-gl and the marks', () => {
+// (the shutter itself says whether it opens, since Thu 24 Dec 2026. The old lines went by the travel alone, from 1.5 px on, and are held to
+// here with that for the shutter's answer. Where it says no, whatever the travel, no picture is painted for it)
+test('the ring\'s rows in turn where the folding pass did not draw: planFlat against the old lines, over the chart, the fluid, the print under the pane, the motion, chain-gl, the shutter and the marks', () => {
   const chains = [null, { isReady: () => false }, { isReady: () => true }];
   const motions = [null, { open: 0, X: { k: 1 } }, { open: 1 / 30, X: { k: 0 } }, { open: 1 / 30, X: { k: 0.5 } }, { open: 1 / 30, X: { k: -0.5 } }, { open: 1 / 30, X: { k: 2 } }];
   // (a ring 45 px out, turned 0.5 at an exposure of 1/30, travels 1.5 px: the onset, and a hair either side of it)
@@ -204,13 +209,14 @@ test('the ring\'s rows in turn where the folding pass did not draw: planFlat aga
       marksOff: c.marksOff, f: { chosen: c.chosen }, ringOuterPx: (G, y) => { radii.push(y); return c.outer; }, Ge: {}, viewE: null,
     });
     const heard = [];
-    const p = plan.settle(plan.planFlat(flatViewOf({ ...c, o })), { ringOuter: c.outer }, (q) => heard.push(q));
+    const p = plan.settle(plan.planFlat(flatViewOf({ ...c, o })), { ringOpens: old.ringTravel >= 1.5 }, (q) => heard.push(q));
     const tries = [...(p.ring && p.mesh ? ['mesh'] : []), ...(p.ring ? ['2d-blur'] : [])];
     assert.ok(sameValue(tries, old.tries), `${show(c)}: ${show(tries)} against ${show(old.tries)}`);
     assert.equal(p.last, old.last, show(c));
-    assert.ok(Object.is(p.ringTravel, old.ringTravel), `${show(c)}: travel ${p.ringTravel} against ${old.ringTravel}`);
     assert.equal(p.folding, false);
-    assert.deepEqual(heard, radii.map(() => 'ringOuter'), 'the radius asked where the old lines asked it');
+    assert.deepEqual(heard, radii.map(() => 'ringOpens'), 'the shutter asked where the old lines asked for the radius');
+    const shut = plan.settle(plan.planFlat(flatViewOf({ ...c, o })), { ringOpens: false });
+    assert.deepEqual([shut.ring, shut.mesh, shut.last], [false, false, 'flat-2d'], `${show(c)}: a shutter that stays shut`);
     seen.add(`${old.tries.join('+') || '-'} ${old.last}`);
   }
   assert.deepEqual([...seen].sort(), ['- flat-2d', '2d-blur flat-2d', '2d-blur pool', 'mesh+2d-blur pool']);
@@ -234,7 +240,7 @@ test('the group\'s marks over a print that has a canvas of its own: the folding 
   const cells = grid({ euclidChart: ['proj', 'riemann', 'ring'], isFluid: [false, true], over: [false, true], wallpaper: [false, true], marksShown: [false, true], asks: [false, true] });
   let drawn = 0;
   for (const c of cells) {
-    const heard = [], p = plan.settle(plan.planFlat({ ...flatViewOf({ ...c, o: { useDomainGL: false } }), wallpaper: c.wallpaper, marksShown: c.marksShown }), { 'folding.pass': undefined, 'folding.asks': c.asks, ringOuter: 0 }, (q) => heard.push(q));
+    const heard = [], p = plan.settle(plan.planFlat({ ...flatViewOf({ ...c, o: { useDomainGL: false } }), wallpaper: c.wallpaper, marksShown: c.marksShown }), { 'folding.pass': undefined, 'folding.asks': c.asks, ringOpens: false }, (q) => heard.push(q));
     const want = c.isFluid && !c.over && c.wallpaper && c.marksShown && c.euclidChart !== 'ring';
     assert.equal(p.marks, want && c.asks, show(c));
     assert.equal(p.folding, false, show(c));
@@ -249,10 +255,10 @@ test('planFlat reads the facts it is said to read, and no others; it writes none
   const watch = (v) => new Proxy(v, { get(t, k) { read.add(k); return t[k]; }, set() { throw new Error('the plan wrote a fact'); } });
   for (const c of grid({ euclidChart: ['ring', 'proj'], isFluid: [false, true], underPaint: [false, true], hasAnyCollarE: [false, true], marksOff: [false, true] })) {
     const o = { motion: { open: 1 / 30, X: { k: 2 } }, underMesh: () => true, useDomainGL: true };
-    plan.settle(plan.planFlat(watch(flatViewOf({ ...c, o, chainGL: { isReady: () => true } }))), { collarGL: true, 'folding.pass': undefined, 'folding.asks': true, ringOuter: 400 });
+    plan.settle(plan.planFlat(watch(flatViewOf({ ...c, o, chainGL: { isReady: () => true } }))), { collarGL: true, 'folding.pass': undefined, 'folding.asks': true, ringOpens: true });
   }
   assert.deepEqual([...read].sort(), ['chainReady', 'chosen', 'euclidChart', 'hasAnyCollarE', 'hasAnyWeaveE', 'hasNames', 'isFluid', 'marksOff', 'marksShown', 'motion', 'over', 'preview', 'underMesh', 'underPaint', 'useDomainGL']);
-  assert.deepEqual([...plan.planFlat.asks], ['collarGL', 'folding.pass', 'folding.asks', 'ringOuter']);
+  assert.deepEqual([...plan.planFlat.asks], ['collarGL', 'folding.pass', 'folding.asks', 'ringOpens']);
 });
 
 // ---------------------------------------------------------------------------------------------- the plane
@@ -421,29 +427,41 @@ test('what #c2 keeps over the plane the GL drew: planOverlay against the old con
   assert.deepEqual([...seen].sort(), ['full', 'rim']);
 });
 
-test('the plane\'s 2D shutter: planShutter against the old condition, over the fluid, the print under the pane, the generators, the GL, the motion, chain-gl and the travel', () => {
+// (as in the ring: the old condition with its own measure of the travel for the shutter's answer, and then a shutter that stays shut whatever
+// the travel. Until Thu 24 Dec 2026 such a picture was painted for it all the same, 1.1 pixels to the CSS pixel, and shown soft)
+test('the plane\'s 2D shutter: planShutter against the old condition, over the fluid, the print under the pane, the generators, the GL, the motion, chain-gl and the shutter', () => {
   const cells = grid({ isFluid: [false, true], underPaint: [false, true], exposeGenerators: [undefined, false, true], usedGL: [false, true],
     over: [false, true], motion: [null, { open: 0, X: {} }, { open: 1 / 30, X: {} }], chainGL: [null, { isReady: () => false }, { isReady: () => true }],
     kind: ['E', 'H'], travelE: [1.49, 1.5, 3], travelPsu: [0.0149, 0.015, 0.03], isUhp: [false, true] });
   const seen = new Set();
   for (const c of cells) {
-    const asked = [];
+    let asked = 0;
     const o = { kind: c.kind, exposeGenerators: c.exposeGenerators, motion: c.motion };
     const old = legacy.planeShutterOld({
       isUhp: c.isUhp, G: { S: 100 }, Rpx: 50, isFluid: c.isFluid, underPaint: c.underPaint ? () => {} : null, o, usedGL: c.usedGL, over: c.over,
-      chainGL: c.chainGL, eMaxTravelPx: () => { asked.push('travelE'); return c.travelE; }, psuMaxTravel: () => { asked.push('travelPsu'); return c.travelPsu; },
+      chainGL: c.chainGL, eMaxTravelPx: () => { asked++; return c.travelE; }, psuMaxTravel: () => { asked++; return c.travelPsu; },
       W: 900, H: 700, cx: 450, cy: 350, D: { scaleE: 1 },
     });
     const v = { isFluid: c.isFluid, underPaint: c.underPaint, exposeGenerators: o.exposeGenerators, usedGL: c.usedGL, over: c.over, motion: o.motion,
-      chainReady: !!(c.chainGL && c.chainGL.isReady()), kind: c.kind, chartScale: c.isUhp ? 100 : 50 };
+      chainReady: !!(c.chainGL && c.chainGL.isReady()) };
     const heard = [];
-    const p = plan_.settle(plan_.planShutter(v), { travelE: c.travelE, travelPsu: c.travelPsu }, (q) => heard.push(q));
+    const p = plan_.settle(plan_.planShutter(v), { shutterOpens: !!old.wants2DBlur }, (q) => heard.push(q));
     assert.ok(Object.is(p.wants2DBlur, old.wants2DBlur), `${show(c)}: ${show(p.wants2DBlur)} against ${show(old.wants2DBlur)}`);
     assert.equal(p.twoD, old.twoD, `${show(c)}: the row 2d`);
-    assert.deepEqual(heard, asked, `${show(c)}: the travel asked where the old lines read it`);
+    assert.deepEqual(heard, asked ? ['shutterOpens'] : [], `${show(c)}: the shutter asked where the old lines read the travel`);
+    const shut = plan_.settle(plan_.planShutter(v), { shutterOpens: false });
+    assert.deepEqual([!!shut.wants2DBlur, shut.twoD], [false, !c.usedGL], `${show(c)}: a shutter that stays shut`);
     seen.add(`${old.wants2DBlur} ${old.twoD}`);
   }
   assert.deepEqual([...seen].sort(), ['false false', 'false true', 'true false', 'undefined false', 'undefined true']);
+});
+
+// (src/chain-gl.js goes by G.chartId where it draws)
+test('strandsShutter: the flat plane has a shutter of its own and the disc one, and every other hyperbolic chart has the one that goes by the chart\'s own law', () => {
+  for (const chart of ['disc', 'uhp', 'klein', 'band', ...RADIAL_CHARTS]) {
+    assert.equal(plan_.strandsShutter('H', chart), chartGeomAt(chart, 900, 700, 0, 450, 350, 330).chartId === DISC_ID ? 'flowDiscFast' : 'flowChart', chart);
+  }
+  assert.deepEqual([plan_.strandsShutter('E', 'plane'), plan_.strandsShutter('')], ['flowPlaneFast', ''], 'and a picture that has nothing of it none');
 });
 
 test('planPlane, planStrands and planShutter read the facts they are said to read, and no others; they write none', () => {
@@ -453,7 +471,7 @@ test('planPlane, planStrands and planShutter read the facts they are said to rea
   for (let i = 0; i < 4000; i++) {
     const c = planeCell(rnd);
     const v = { ...planeViewOf(c), marksOff: rnd() < 0.5, underPaint: rnd() < 0.5, underMesh: true, motionOpen: true, motion: { open: 1 / 30, X: {} }, exposeGenerators: true, usedGL: rnd() < 0.5 };
-    const answers = { 'folding.pass': undefined, collarGL: c.collarGL, 'folding.ready': passOf(c.pass), outlineOnly: c.outline, effTravelE: 3, effTravelPsu: 0.03, travelE: 3, travelPsu: 0.03 };
+    const answers = { 'folding.pass': undefined, collarGL: c.collarGL, 'folding.ready': passOf(c.pass), outlineOnly: c.outline, effTravelE: 3, effTravelPsu: 0.03, shutterOpens: true };
     plan_.settle(plan_.planPlane(watch(v)), answers);
     plan_.settle(plan_.planStrands(watch(v)), answers);
     plan_.settle(plan_.planShutter(watch(v)), answers);
@@ -463,5 +481,5 @@ test('planPlane, planStrands and planShutter read the facts they are said to rea
     'showRungs', 'tags', 'underMesh', 'underPaint', 'useDomainGL', 'usedGL', 'weaveGl', 'woven']);
   assert.deepEqual([...plan_.planPlane.asks], ['folding.pass', 'collarGL', 'folding.ready']);
   assert.deepEqual([...plan_.planStrands.asks], ['collarGL', 'outlineOnly', 'effTravelE', 'effTravelPsu']);
-  assert.deepEqual([...plan_.planShutter.asks], ['travelE', 'travelPsu']);
+  assert.deepEqual([...plan_.planShutter.asks], ['shutterOpens']);
 });

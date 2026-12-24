@@ -37,13 +37,15 @@ section('lines stay round while the picture moves', async () => {
     await rest(Lp);
     const g = await levels(Lp, [[0, 0], [0.25, 0], [0.6, 1], [1, 2]]);
     ok(g && g.sig === 'oo**' && g.print === 'chain' && g.mirrors > 20 && g.ink > 2000 && g.again === 0 && g.differ.every((n) => n === 0), `${what}: the mirrors are the same lines at rest and at every level of a moving picture's detail, pixel for pixel`, g ? `(${g.mirrors} mirrors in the scene, ${g.ink} px of line; pixels that differ from the picture at rest: ${g.differ.join(', ')}, and ${g.again} when it is drawn at rest again)` : '(no still picture)');
-    // -- how small a moving frame is drawn. The frame the blur reads from is shown through a slide too small to see
-    // (a quarter of a pixel), at rest's level and at the two faster tiers, and the frame of a picture that moves
+    // -- how small a moving frame is drawn. The frame is shown through a short slide (four pixels: enough for the
+    // shutter to open), at rest's level and at the two faster tiers, and the frame of a picture that moves
     // without blur beside them: how many pixels to the CSS pixel each was drawn at, and how far the fastest is from
     // the slowest, pixel by pixel. The fresh page stands on a plain screen here (one pixel to the CSS pixel), his
     // address on the iPad's (two). (Until Sat 12 Dec 2026 this asked for one pixel to the CSS pixel at every tier of a
     // blurred frame, as it was on Thu 3 Dec: since chain-gl-geom.js, tier0BlurCapOf, the slowest has the screen's own,
-    // so that a line is as thick and as bright in motion as at rest.)
+    // so that a line is as thick and as bright in motion as at rest. And until Thu 24 Dec 2026 a frame without blur was as small
+    // as a blurred one of its tier: darker and thinner than the picture at rest for as long as a finger stood on it. The slide
+    // here was a quarter of a pixel, which no shutter opens for since it opens at a length: all of these were sharp frames.)
     const tiers = await Lp.evaluate(() => {
       const gl = document.querySelector('canvas.chain-gl');
       if (!gl) return null;
@@ -51,7 +53,7 @@ section('lines stay round while the picture moves', async () => {
       const g = o.getContext('2d', { willReadFrequently: true }), W = o.width, H = o.height;
       const lum = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(gl, 0, 0); const d = g.getImageData(0, 0, W, H).data, L = new Float32Array(W * H); for (let i = 0, k = 0; i < d.length; i += 4, k++) L[k] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; return L; };
       const dist = (A, B) => { let s = 0; for (let i = 0; i < A.length; i++) s += Math.abs(A[i] - B[i]); return s / A.length; };
-      const mo = (more) => ({ kind: 'H', X: { k: 0, br: 0.07, bi: 0.02 }, open: 1 / 30, frameT: 1 / 60, taps: 8, ...more });
+      const mo = (more) => ({ kind: 'H', X: { k: 0, br: 0.6, bi: 0.2 }, open: 1 / 30, frameT: 1 / 60, taps: 8, ...more });
       const px = () => +(window.orbiflow.motion.blurInfo().pxPerCss || 0).toFixed(3);
       const out = { px: {} };
       window.orbiflow.lodStill(0, 0, null); const rest = lum(); out.px.rest = px();
@@ -66,8 +68,8 @@ section('lines stay round while the picture moves', async () => {
     const plain = hash === 'k=oo**', near = (a, b) => Math.abs(a - b) < 0.02;
     ok(tiers && (plain
       ? Object.values(tiers.px).every((v) => near(v, 1)) && tiers.blurFar < 0.5 && tiers.sharpFar < 0.1
-      : near(tiers.px.rest, 2) && near(tiers.px.blur0, 2) && near(tiers.px.blur1, 1.5) && near(tiers.px.blur2, 1.1) && near(tiers.px.sharp1, 1.5) && near(tiers.px.sharp2, 1.1) && tiers.blurFar < 1.1 && tiers.blurFar < 1.1 * tiers.sharpFar),
-    plain ? `${what} (a plain screen): a moving frame is drawn at the picture's own size at every tier, blurred or not, and the fastest is the picture the slowest is` : `${what}: a blurred frame is drawn at as many pixels as a sharp one of its tier, all of the screen's at the slowest and never under one to the CSS pixel (it was 0.75 and 0.55), and the fastest is near the slowest, the blur putting nothing of its own between them`,
+      : near(tiers.px.rest, 2) && near(tiers.px.blur0, 2) && [tiers.px.blur1, tiers.px.blur2].every((v) => v >= 1 && v <= 1.5) && near(tiers.px.sharp1, 2) && near(tiers.px.sharp2, 2) && tiers.blurFar < 2 /* (1.42 on Thu 24 Dec; painted in the larger pixels it was 2.7) */ && tiers.sharpFar < 0.1),
+    plain ? `${what} (a plain screen): a moving frame is drawn at the picture's own size at every tier, blurred or not, and the fastest is the picture the slowest is` : `${what}: a blurred frame is drawn at all of the screen's pixels at the slowest and never under one to the CSS pixel (it was 0.75 and 0.55), and the fastest is near the slowest; one that is not blurred is the picture at rest at every tier`,
     tiers ? `(pixels to the CSS pixel: ${Object.entries(tiers.px).map(([k, v]) => k + ' ' + v).join(', ')}; the fastest blurred frame ${tiers.blurFar.toFixed(3)} from the slowest, the fastest sharp one ${tiers.sharpFar.toFixed(3)} from the picture at rest)` : '');
     if (hash === 'k=oo**') {
       // -- the blur of a fast frame. One frame is asked for with the shutter open along a fast slide (2100 px a second

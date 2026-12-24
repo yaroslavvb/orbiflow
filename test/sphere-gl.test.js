@@ -6,9 +6,9 @@ import { traceSphereRibbonOnFace, buildDashedRibbons } from '../src/sphere-cube-
 import { createSphereCubemapPass, sheetInk, ballInk } from '../src/sphere-gl.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { collarsSphere, sceneSphere } from '../src/sphere.js';
-import { sphereChartGeom, sheetOf, sphereScaleAt, unprojectSphere, onKnot } from '../src/sphere-chart.js';
+import { sphereChartGeom, sphereScaleAt, sheetOf, isSheetChart, unprojectSphere, onKnot } from '../src/sphere-chart.js';
 import { standSphere } from '../src/sphere.js';
-import { chartMarkSize, globeMarkRadius } from '../src/sphere-marks.js';
+import { chartMarkSize, sphereMarkFade, globeMarkRadius } from '../src/sphere-marks.js';
 import { markRefScale } from '../src/marks.js';
 import { apply3 } from '../src/gl-math.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
@@ -52,7 +52,7 @@ function cardPass(caps = {}) {
   const gl = createTapeGL({ tape, caps });
   const programs = new Map(), held = new Map();
   const faceTargets = new Set([0, 1, 2, 3, 4, 5].map((i) => gl.TEXTURE_CUBE_MAP_POSITIVE_X + i));
-  let events = [], prog = null, color = [0, 0, 0, 0];
+  let events = [], prog = null, cube = null, color = [0, 0, 0, 0];
   const wrap = (name, after) => {
     const f = gl[name];
     gl[name] = function (...a) { const r = f.apply(this, a); after(a); return r; };
@@ -69,9 +69,10 @@ function cardPass(caps = {}) {
     programs.set(p, { kind: (KINDS.find(([, u]) => names.has(u)) || ['other'])[0], fs: fs ? fs.src : '' });
   });
   wrap('useProgram', ([p]) => { prog = p; });
+  wrap('bindTexture', ([target, tex]) => { if (target === gl.TEXTURE_CUBE_MAP && tex) cube = tex; });
   wrap('clearColor', (a) => { color = a; });
   wrap('clear', () => events.push({ clear: color, ...landing() }));
-  wrap('drawArrays', () => events.push({ kind: programs.get(prog).kind, u: new Map(held.get(prog)), ...landing() }));
+  wrap('drawArrays', () => events.push({ kind: programs.get(prog).kind, u: new Map(held.get(prog)), cube, ...landing() }));
   wrap('texImage2D', ([target]) => { if (faceTargets.has(target)) events.push({ face: true }); });
   for (const k of Object.keys(gl)) {
     if (!/^uniform(Matrix)?[1-4]/.test(k)) continue;
@@ -663,6 +664,10 @@ test('sphere-gl: a turn\'s marked texture is made at rest, off the frame (warmMa
   const moved = warm.frame({ motion: turning });
   assert.equal(moved.faces, 0, 'the turn finds its marked texture made');
   assert.equal(moved.info.marksInTex, true);
+  // asked before the ball's first picture, which waits for its programs: that picture finds its faces painted too
+  const early = cardPass();
+  assert.equal(early.warmMarks(), true);
+  assert.deepEqual([early.frame().faces, early.frame({ motion: turning }).faces], [0, 0]);
   const cold = cardPass();
   cold.frame();
   const first = cold.frame({ motion: turning });
@@ -776,9 +781,27 @@ test('sphere-gl: a turn that comes while a fluid\'s faces are being laid: a set 
   assert.equal(c.warm(at(1.5), (ms += 500)).said, true);
 });
 
-test('sphere-gl: a sheet\'s marks are made at rest for the place and the zoom it stands at, and a drag, Play, a pinch and a turn of the ball paint no face again', () => {
-  const slid = { kind: 'S', peirceVel: [1.5, 0], open: 1 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 1 };
-  for (const sphereChart of ['lee', 'mercator']) {
+// (the class of the case above. Until Thu 24 Dec 2026 a mark on Lambert's disc was half as large in motion as at rest, and on it, on
+// the projective disc, on Peirce's square and on the stereographic chart it had the ink of the globe's, .5 of it for .78)
+test('sphere-gl: on the ball\'s flat charts a mark has the ink that it has at rest, under every print, and on the round ones its size wherever the ball is turned', () => {
+  for (const fluid of [false, true]) {
+    assert.equal(ballInk(sphereChartGeom('globe', 1376, 894, [0, 0], 1), fluid).mark(null).fade, sphereMarkFade(fluid), 'the globe\'s marks have the ball\'s own ink');
+    for (const chart of ['lambert', 'projdisc', 'stereo', 'peirce']) assert.equal(ballInk(sphereChartGeom(chart, 1376, 894, [0, 0], 1), fluid).mark(null).fade, sphereMarkFade(true), chart);
+  }
+  for (const chart of ['lambert', 'projdisc', 'stereo']) for (const { viewport: v } of DEVICES) for (const zoom of [0.6, 1, 3]) for (const view of [VIEW, rodriguesSO3(0.9, -0.6, 0.4)]) {
+    const G = sphereChartGeom(chart, v.width, v.height, [0, 0], zoom), ink = ballInk(G, false);
+    for (const c of sceneSphere({ ...makeModel(parseSignature('*532')).st, view: [1, 0, 0, 0, 1, 0, 0, 0, 1] }).cones) {
+      const p = apply3(view, c.p), k = sphereScaleAt(G, p), at = ink.mark(c), { r } = chartMarkSize(k, markRefScale('S', G));
+      assert.deepEqual([at.dot, at.fade], [false, sphereMarkFade(true)]);
+      // (the stereographic chart's scale goes with the place, and a turn takes a mark through all of them)
+      if (chart !== 'stereo' && !(chart === 'projdisc' && p[2] < 0)) assert.ok(Math.abs((at.ang * k) / r - 1) < 1e-9, `${chart} at ${v.width}, zoom ${zoom}: ${at.ang * k} px for ${r}`);
+    }
+  }
+});
+
+test('sphere-gl: a flat chart\'s marks are made at rest for the place and the zoom it stands at, and a drag, Play, a pinch and a turn of the ball paint no face again', () => {
+  for (const sphereChart of ['lee', 'mercator', 'peirce', 'lambert', 'projdisc', 'stereo']) {
+    const slid = { kind: 'S', ...(isSheetChart(sphereChart) ? { peirceVel: [1.5, 0] } : { omega: turnOf(0, 0, 3) }), open: 1 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 1 };
     const c = cardPass(), S = sphereChart;
     assert.equal(c.frame({ sphereChart: S }).faces, 6);
     assert.equal(c.warmMarks({ sphereChart: S }), true);
@@ -791,6 +814,27 @@ test('sphere-gl: a sheet\'s marks are made at rest for the place and the zoom it
     c.frame({ sphereChart: S, zoom: 2.4 }, (ms += 500));
     c.warmMarks({ sphereChart: S, zoom: 2.4 }, (ms += 20));
     assert.equal(c.frame({ sphereChart: S, zoom: 2.4, motion: slid }, (ms += 200)).faces, 0);
+    // (a hand that goes on before that rest, a drag at once after a zoom or a pinch whose blur goes and comes, has the marks there are, up to
+    // a quarter off: six faces in its first moving picture took 79 ms of the page's thread in WebKit on the mini, for 17 without them)
+    const go = (zoom, more) => { c.frame({ sphereChart: S, zoom }, (ms += 16)); return c.frame({ sphereChart: S, zoom, motion: slid, ...more }, (ms += 16)); };
+    assert.equal(go(2.4 * 1.2).faces, 0, `${S}: a fifth larger`);
+    assert.equal(go(2.4 / 1.2).faces, 0, `${S}: a fifth smaller`);
+    // (after the rest it has the right ones, laid in the place of those)
+    assert.equal(c.warm({ sphereChart: S, zoom: 2.4 * 1.2 }, (ms += 200)).faces, 6, `${S}: the marks made at rest`);
+    assert.equal(go(2.4 * 1.2).faces, 0, `${S}: and found by the hand`);
+    // (half as large again: on Lee's triangle and Mercator's strip, whose marks have each the size of its place, they are made at once, and once. The other
+    // charts have one size for all, and wait for the rest with those there are)
+    const placed = S === 'lee' || S === 'mercator';
+    assert.equal(go(2.4 * 1.8).faces, placed ? 6 : 0, `${S}: half as large again`);
+    assert.equal(go(2.4 * 1.8).faces, 0, `${S}: and are there`);
+    if (placed) assert.equal(go(2.4 * 1.8, { viewS: rodriguesSO3(0.5, -0.2, 0.1) }).faces, 6, `${S}: a turned ball has other sizes in other places`);
+  }
+  // Lambert's disc and the projective one are fitted to the width that the controls leave (`fitW`): their marks are made at rest for that size too.
+  for (const sphereChart of ['lambert', 'projdisc']) {
+    const R = 0.47 * 640, beside = { sphereChart, fitW: 640, cx: 320, Rpx: R, RpxBase: R }, c = cardPass();
+    c.frame(beside);
+    c.warmMarks(beside);
+    assert.equal(c.frame({ ...beside, motion: { kind: 'S', omega: turnOf(0, 0, 3), open: 1 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 1 } }, 1016).faces, 0, sphereChart);
   }
 });
 

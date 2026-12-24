@@ -2,12 +2,16 @@
 // preserveDrawingBuffer, tier-stable canvas sizing, partial UBO uploads, and sRGB LUT math.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import { pick } from '../tools/lib/devices.mjs';
 import { createWavesGL, shortGlobeTaps, behindGlobe } from '../src/waves-gl.js';
 import { buildWaves } from '../src/waves.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
+import { RIEMANN_ID } from '../src/chart-ids.js';
+import { chartGeom } from '../src/chart.js';
+import { enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { euclidChartGeom, defaultRiemannView, spinRiemannView } from '../src/euclid-chart.js';
 import { swapGlobals } from './_dom.js';
 
@@ -308,4 +312,72 @@ test('only short turns on an orthographic globe take one unjittered pass, withou
       }
     }
   } finally { env.restore(); }
+});
+
+// (the Ripples under a turn of Riemann's sphere: the blur's program had the turn as it was before, laid whole on every moment of the
+// exposure, and so drew a sharp picture two steps ahead of the ball, which fell back as the hand let go. The sweep of Thu 24 Dec 2026)
+test('the Ripples blur a turn of Riemann\'s sphere back along it, each moment with its own share', () => {
+  const env = makeMockGLCanvasEnv(), sent = [], shaders = [];
+  const turn = (w) => { const [c, s] = [Math.cos(w), Math.sin(w)]; return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+  const at = (M, p) => [0, 3, 6].map((i) => M[i] * p[0] + M[i + 1] * p[1] + M[i + 2] * p[2]);   // (by rows, as the page holds a view)
+  const inShader = (M, p) => [0, 1, 2].map((i) => M[i] * p[0] + M[i + 3] * p[1] + M[i + 6] * p[2]); // (by columns, as a shader reads what it is sent)
+  Object.assign(env.gl, {
+    getProgramParameter: (p, what) => (what === env.gl.ACTIVE_UNIFORMS ? 1 : true),
+    getActiveUniform: () => ({ name: 'uPrevFromNow' }),
+    getUniformLocation: (p, name) => name,
+    uniformMatrix3fv: (where, flip, M) => { if (where === 'uPrevFromNow') sent.push([...M]); },
+    shaderSource: (s, text) => shaders.push(text),
+  });
+  try {
+    const wgl = createWavesGL(env.overlay);
+    wgl.setVisible(true);
+    const model = makeModel(parseSignature('442')), domain = buildFluidDomain(model), now = turn(0.5), before = turn(0.42);
+    const euclidGeom = { chartId: RIEMANN_ID, cx: 200, cy: 200, Rpx: 180, stereoR: 2, riemannView: now };
+    assert.equal(wgl.render({
+      W: 400, H: 400, dpr: 2, dark: true, set: buildWaves(model, domain), domain, picToDom: { kind: 'E', Vi: [1, 0, 0, 0, 1, 0] },
+      view: { chart: 'riemann', cx: 200, cy: 200, Rpx: 180, scaleE: 80, euclidGeom }, tier: 0,
+      shut: { open: 1, exposed: 1, taps: 16, before: { Vi: [1, 0, 0, 0, 1, 0], riemannView: before } },
+    }), true);
+    assert.ok(sent.length > 0, 'the step is told');
+    for (const q of [[0, 0, 1], [0.6, 0, 0.8], [0, -0.6, 0.8], [0.48, 0.64, 0.6]]) {
+      const found = inShader(sent.at(-1), at(before, q)), stands = at(now, q);
+      for (const i of [0, 1, 2]) assert.ok(Math.abs(found[i] - stands[i]) < 1e-6, 'what stood at a place a frame ago is looked for where it stands now');
+    }
+    assert.ok(shaders.some((s) => s.includes('mix(psAt, uPrevFromNow * psAt, tau)')), 'and a moment between, between them');
+  } finally { env.restore(); }
+});
+
+// (from Fri 18 to Thu 24 Dec 2026 it was painted there for a blur that the deep camera has not, and nothing brought it to the canvas: the
+// Ripples stood still under a hand, and jumped to their place as it stopped)
+test('past 16 times a moving picture of the Ripples is painted on the canvas itself, for no blur brings it there', () => {
+  const env = makeMockGLCanvasEnv(), onto = [];
+  let target = null;
+  Object.assign(env.gl, { bindFramebuffer: (_, fbo) => { target = fbo; }, drawArrays: () => onto.push(target) });
+  try {
+    const wgl = createWavesGL(env.overlay), W = 1200, H = 900, c = Math.cosh(0.1), s = Math.sinh(0.1);
+    wgl.setVisible(true);
+    const model = makeModel(parseSignature('3333')), domain = buildFluidDomain(model), set = buildWaves(model, domain);
+    const shut = { open: 1, exposed: 1, taps: 16, before: { M: [c, 0, s, 0, 1, 0, s, 0, c] } };
+    for (const chart of ['disc', 'klein', 'uhp', 'band']) {
+      const near = chartGeom(chart, W, H, 0, 16), { deep } = enterDeepFromChart(near, W, H, Math.log(16)), far = chartGeom(chart, W, H, 0, 16, W, 0, 0, deep);
+      for (const [geom, passes] of [[near, 2], [far, 0]]) for (const isMoving of [true, false]) {
+        onto.length = 0;
+        assert.equal(wgl.render({ W, H, dpr: 2, dark: true, set, domain, picToDom: { M: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, view: { chart, geom }, shut: isMoving ? shut : null, tier: 0 }), true);
+        assert.equal(onto.at(-1), null, `${chart}${geom.deep ? ', the deep camera' : ''}, ${isMoving ? 'moving' : 'at rest'}: the last thing painted is the canvas`);
+        assert.equal(wgl.stats().blurPasses, isMoving ? passes : 0);
+      }
+    }
+  } finally { env.restore(); }
+});
+
+// (what stands under a shutter comes out of it as it went in: the way into light and the way out are one pair, in gl-utils.js for the
+// shaders and in gl-math.js for the script. The Ripples had the cubic in and a plain power out on every chart but the globe, and
+// their dark water went from 9 of 255 to 16 as a hand began to move it: his note of Sat 12 Dec 2026, 19:49, and the sweep of Wed 23 Dec)
+test('no shader has a way into light, or out of it, of its own', () => {
+  const src = new URL('../src/', import.meta.url), own = [];
+  for (const f of readdirSync(src)) {
+    if (!f.endsWith('.js') || f === 'gl-utils.js' || f === 'gl-math.js') continue;
+    if (/0\.305306011|1\.0 \/ 2\.2|vec3\(2\.2\)/.test(readFileSync(new URL(f, src), 'utf8'))) own.push(f);
+  }
+  assert.deepEqual(own, []);
 });

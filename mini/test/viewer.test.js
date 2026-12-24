@@ -48,8 +48,10 @@ test('a camera and an assignment go round through the same link, and a usual val
   assert.equal(load(link).tc.token, 't6.0.0.1');
   assert.equal(encode(load('#k=o&rate=1&shutter=100&play=0')), '#k=o&print=jets&chart=plane');
   // What is out of range is not taken.
-  const { rate, shutter, zoom, pan, pose } = decode('#k=o&rate=99&shutter=101&z=1e9&pan=1_x&camera=1_2');
-  assert.deepEqual([rate, shutter, zoom, pan, pose], [16, 100, undefined, undefined, undefined]);
+  const { zoom, pan, pose } = decode('#k=o&z=1e9&pan=1_x&camera=1_2');
+  assert.deepEqual([zoom, pan, pose], [undefined, undefined, undefined]);
+  const { rate, shutter } = load('#k=o&rate=99&shutter=101');
+  assert.deepEqual([rate, shutter], [16, 100]);
   // Nor is a place on a ball that the full app has turned, however deep it lies.
   const turned = decode('#k=442&chart=riemann&ball=0.983_0_-0.1526_0.1017&z=300&pan=-106.5_74.4');
   assert.deepEqual([turned.zoom, turned.pan], [undefined, undefined]);

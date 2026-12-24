@@ -31,10 +31,19 @@ export const SPHERE_CHILD_PPT_THRESHOLD = 1.60;
  * eye ("I don't want to have these sharp transitions between qualities while I'm looking at the picture", 7 Dec 2026,
  * 14:31). By the smear it is whole before the shutter closes. Every device goes by this rule: a phone (0.67) and the
  * laptop (0.78) went by the speed of the hand, and were still small in their last moving frame.
+ *
+ * `far`: the size under a long smear, where that is less than `least` (a tablet at a lowered level: movingLeastNext,
+ * plan-fluid.js). A quick finger smears the picture over 100 to 800 px, and what 10 px of smear hide at 0.78 of the size a
+ * long one hides at much less. The size goes on from `least` at 10 px to `far` at FAR_SMEAR, by the smear alone, so that a
+ * stroke that slows down gives the picture back as it slows. `long`: the smear this second part goes by, which is less than
+ * `smear` where the middle of the picture hardly moves (sizeHypShutter, fluid-display-hyp-shut.js).
  */
-export function movingScale(smear, least) {
-  const t = Math.max(0, Math.min(1, (smear - 2) / 8));
-  return 1 - (1 - least) * t * t * (3 - 2 * t);
+const FAR_SMEAR = 60;
+export function movingScale(smear, least, far = 1, long = smear) {
+  const t = Math.max(0, Math.min(1, (smear - 2) / 8)), near = 1 - (1 - least) * t * t * (3 - 2 * t);
+  if (!(far < least)) return near;
+  const u = Math.max(0, Math.min(1, (long - 10) / (FAR_SMEAR - 10)));
+  return near - (least - far) * u * u * (3 - 2 * u);
 }
 
 // The adaptive velocity/pressure simulation grid resolution for a domain & chart, and the adaptive dye texture

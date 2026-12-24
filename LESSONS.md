@@ -629,6 +629,11 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **A smear made of one sharp picture is taken from the middle of the way**, and that picture has to hold everything the way passes (`src/fluid-hyp-source.js`). From the end of the way, the light of the far half lay a few pixels wide at the rim. Judge a smear by the exact average of many sharp pictures along its own way, in points of a thousand that are plainly off, and not by its look.
 - **A still taken as a page comes to rest may be the stand-in's.** Until a painter's programs are made, the 2D canvas draws its picture, with other edges. A check that compares its first still with a later one waits for `orbiflow.waitShaders()` first. Peirce's failed for this when the programs moved out of the first picture, and it looked like a fault of the page (Thu 24 Dec 2026).
 - **"Mini does not have this" may mean that Mini lacks the part.** The liquid came from a finer picture of the ink that only the full version draws. Find the cause in the full version before you port anything.
+- **A pop is one picture that steps out of its own motion on both sides.** Two looks that stand seven pictures apart measure the motion between them. The old meter had 291 of its 321 pops from that (Thu 24 Dec 2026). Look at pictures that come one after the other, and try a meter in the rhythm in which a phone or an iPad looks as well, not only with every picture looked at.
+- **A recording made to try a rule on holds the looks of its hour.** When the look changes, record again before you explain a pop.
+- **A moving picture that is painted smaller weighs its averages by the window's pixels** and not by its own, or its light changes with its size. Measure the light with the glow off as well: a glow held down in motion hid half of it.
+- **A change to a page's first seconds is timed on the visit after as well**, for every painter. A wait that costs nothing beside a first draw costs a picture's time at each step once the card knows them all.
+- **A stand-in card has to say that a fence has passed.** One that answered with an empty object let every first draw wait out its limit of eight seconds, and one file of tests took fifteen minutes. A file that is suddenly slow is read before the suite is run again.
 
 ## 4. Numbers on the hyperbolic plane
 

@@ -82,6 +82,22 @@ export const ownScreen = () => {
     for (const gl of gls) { try { if (!gl.isContextLost()) { gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } } catch { /* a lost context */ } }
     return drew;
   };
+  /**
+   * On until the page has made everything: the programs and their first draws wait for the card, which goes by the machine's own time and not
+   * by this screen, and as each painter's come the picture is drawn once more. A page at rest draws nothing after that, and one whose print flows
+   * goes on. (Twice on a busy machine a second's count of pictures was off by one, while that work still fell in it.)
+   */
+  S.made = async (ms) => {
+    for (let i = 0, still = 0, drawn = 0; i < 1200; i++) {
+      await S.breathe(8);
+      const is = await S.refresh(ms);
+      if (window.orbiflow.shaders().active) { still = drawn = 0; continue; }
+      if (is) drawn++;
+      if (++still < 90) continue;
+      if (!drawn || drawn >= 20) return;
+      still = drawn = 0;
+    }
+  };
   /** A hand that goes to and fro over a canvas, 6 px a picture's time; `down` and `up` are its ends, `hold` keeps it where it is. */
   const hand = { on: false, x: 0, y: 0, dir: 1, x0: 0 };
   const point = (type, id, buttons) => { const el = document.getElementById(id); el.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons, isPrimary: true, clientX: hand.x, clientY: hand.y, bubbles: true, cancelable: true })); };
