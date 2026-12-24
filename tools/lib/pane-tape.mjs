@@ -53,6 +53,7 @@
 //   prep2D #…, prewarm #…             chain-gl's prepare2DTargets, prewarmAll, with their arguments
 //   try <painter> #… -> drew|no       a try and its answer: strands-gl (render), 2d-blur and mesh (blurCanvas2D),
 //                                     sphere-gl (renderSphere), reproj (reproject), folding (the pass's render)
+//   ask opens2D #… -> yes|no          whether the shutter for a finished picture would open on this motion
 //   ask blurInfo                      chain-gl's blurInfo asked by the pane (after its try)
 //   ask folding.can #… -> yes|no      the pass's canRender
 //   ask canUseChainGL #… -> yes|no    canUseChainGL (disc.js), which walks the collar: it has no effect, but it
@@ -604,6 +605,13 @@ function scriptChain(chain, { tape, page, A, glCanvas }) {
     st.drew = { drewCones: m ? !!m.cones : true, drewLines: m ? !!m.lines : false, drewSegs: m ? !!m.segs : false, drewIdeal: m ? !!m.ideal : false, drewOverlay: !!m, drsScale: args.patScale === undefined ? 1 : args.patScale };
     st.pxPerCss = mesh ? Math.max(2, Math.round(args.W * args.dpr)) / Math.max(1, args.W) : (args.sourceCanvas ? args.sourceCanvas.width : 0) / Math.max(1, args.W);
     return answer(true);
+  };
+  // (whether its shutter would open, asked before a picture is painted for it since Thu 24 Dec 2026: the script's `reach` of that try)
+  chain.opens2D = (args) => {
+    tape.ev('ask opens2D ' + tape.val(args));
+    const opens = !!(A().ready && (A().blur || {}).reach);
+    tape.ev(opens ? '-> yes' : '-> no');
+    return opens;
   };
   chain.renderSphere = (args) => {
     tape.ev('try sphere-gl ' + tape.val(args));

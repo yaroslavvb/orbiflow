@@ -24,6 +24,7 @@ import { straightId, flatCell, homeVi, discCell, atlasStretch, bandLaw, mirrorOf
 import { flatMarksOf } from './flat-marks.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID } from './chart-ids.js';
 import { straightRim } from './chart-kinds.js';
+import { isHalfPlane } from './plan-pattern.js';
 
 /**
  * Tight per-domain/per-chart hyperbolic Dirichlet fold step budget.
@@ -462,7 +463,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const uhp = straightRim(bakeInputOpts.chart);   // (the band's too: both have a unit from no pixels to hundreds)
     const fields = mayField(bakeInputOpts, domain);
     // (the Rings' too in the half-plane, which rests with the other painter. The band rests with this one, from the atlas)
-    const rings = bakeInputOpts.chart === 'uhp', bandsIn = (o) => fieldBandsOf(o, !uhp, rings);
+    const rings = isHalfPlane(bakeInputOpts.chart), bandsIn = (o) => fieldBandsOf(o, !uhp, rings);
     const wantBands = fields && !!bandsIn({ ...bakeInputOpts, cones: null }) && canRenderField();
     // (and the half-plane's thin lines: the atlas then goes without them)
     const wantLines = fields && uhp && !wantBands && !!fieldLinesOf(bakeInputOpts) && canRenderField();

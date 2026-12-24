@@ -17,7 +17,7 @@ import { apply, mdot, mul } from './hyp.js';
 import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart, isRadialChart } from './chart.js';
 import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt, isSheetChart, sheetScreen } from './sphere-chart.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, ringRadius, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
-import { flatFit, BAND, ringOuterPx } from './euclid-rosette.js';
+import { flatFit, BAND } from './euclid-rosette.js';
 import { createEuclidDrawer } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
 import { ringTravelPx } from './chain-gl-geom.js';
@@ -742,22 +742,25 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /**
    * The questions the pane's plan asks (src/plan-pane.js), each answered of the frame in hand where the old lines asked
    * it: whether chain-gl can draw the collar's strands (canUseChainGL walks it); the folding pass made, the first time it
-   * is asked for; whether it can be asked and render, or render and is ready (the row's caps); the ring's outer radius;
-   * whether the collar is outlines alone; how far the frame's motion, with its zoom's step or as the page handed it,
-   * carries a point (px on a flat plane, the chart's unit on the hyperbolic one).
+   * is asked for; whether it can be asked and render, or render and is ready (the row's caps); whether the shutter for a
+   * finished picture opens on the ring's turn, or on the plane's motion; whether the collar is outlines alone; how far the
+   * frame's motion, with its zoom's step, carries a point (px on a flat plane, the chart's unit on the hyperbolic one).
    */
   const questions = {
     collarGL: () => canUseChainGL(f.o.collar),
     'folding.pass': () => { ensureDomainGLPass(); },
     'folding.asks': () => !!(domainGLPass && domainGLPass.canRender && domainGLPass.render),
-    ringOuter: () => ringOuterPx(f.Ge, f.viewE?.[5]),
+    ringOpens: () => chainGL.opens2D(ringShutter(f.o)),
     'folding.ready': () => P.get('folding').caps(),
     outlineOnly: () => isOutlineOnlyCollar(f.o.collar),
     effTravelE: () => eMaxTravelPx(f.effMotion.X, f.effMotion.open, W, H, cx, cy, D.scaleE),
     effTravelPsu: () => psuMaxTravel(f.effMotion.X, f.effMotion.open),
-    travelE: () => eMaxTravelPx(f.o.motion.X, f.o.motion.open, W, H, cx, cy, D.scaleE),
-    travelPsu: () => psuMaxTravel(f.o.motion.X, f.o.motion.open),
+    shutterOpens: () => chainGL.opens2D(planeShutter(f.o)),
   };
+  /** What chain-gl's shutter for a finished picture (blurCanvas2D, opens2D) is told of the frame in hand: on the plane, and in the ring. */
+  const planeShutter = (o) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, deep: deepState, drsTier: f.drsTier, kind: o.kind, chart: f.chart, uhpAngle: f.uhpAngle, motion: o.motion });
+  const ringShutter = (o) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: 'E', chart: 'plane', euclidChart: 'ring', euclidGeom: f.Ge, uhpAngle: 0,
+    motion: o.motion, travelPx: ringTravelPx(o.motion.X, o.motion.open, f.Ge, W, H, cx, cy, 1.5, f.viewE?.[5] || 0) });
   /** The pane's painters, one row each (src/pane-painters.js; their rows are added at the end of createDisc). */
   const P = createPainters();
   D.painters = P;
@@ -1123,32 +1126,27 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       // the screen centre using the same angular shutter on either path.
       // Clocks render mesh + analytic ring marks directly into the shutter FBO;
       // static frieze prints anchor once at rest and rotate purely on GPU.
-      const ringTravel = ringTravelPx(o.motion.X, o.motion.open, Ge, W, H, cx, cy, 1.5, ringY);
-      if (ringTravel >= 1.5) {
-        const blur = { W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: 'E', chart: 'plane',
-          euclidChart: 'ring', euclidGeom: Ge, uhpAngle: 0, motion: o.motion, travelPx: ringTravel };
-        const canMeshMarksRing = marksOff ? !f.chosen : (!hasRingOrdE && !hasRingSel);
-        f.blur = blur; f.emptyRingOverlay = emptyRingOverlay; f.hasRingNames = hasRingNames;
-        f.ringMarksOpts = marksOff ? null : {
-          ground, edge, dark, ribbon: RIB, byF, colors: o.colors, selC, selK, n,
-          cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
-          orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
-          lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null, lod: 0, sceneR: o.sceneR || 0,
-          onGeneratorDraw: o.onGeneratorDraw,
-        };
-        if (plan.mesh && P.get('mesh').draw(o, f)) return;
-        if (underPaint && o.underMesh && canMeshMarksRing && !hasRingPreview && meshRing(o, f)) return;
-        if (P.get('2d-blur').draw(o, f)) return;
-      }
+      const canMeshMarksRing = marksOff ? !f.chosen : (!hasRingOrdE && !hasRingSel);
+      f.blur = ringShutter(o); f.emptyRingOverlay = emptyRingOverlay; f.hasRingNames = hasRingNames;
+      f.ringMarksOpts = marksOff ? null : {
+        ground, edge, dark, ribbon: RIB, byF, colors: o.colors, selC, selK, n,
+        cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
+        orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
+        lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null, lod: 0, sceneR: o.sceneR || 0,
+        onGeneratorDraw: o.onGeneratorDraw,
+      };
+      if (plan.mesh && P.get('mesh').draw(o, f)) return;
+      if (underPaint && o.underMesh && canMeshMarksRing && !hasRingPreview && meshRing(o, f)) return;
+      if (P.get('2d-blur').draw(o, f)) return;
     }
     if (isFluid && !underPaint && !over && !marksOff && !o.fluidOverlaySkip && o.exposeGenerators !== false && !o.captureSharp && o.motion && o.motion.open > 0 && chainGL && chainGL.isReady()) {
       const hasOverlayExtras = hasRingNames || hasRingSel || hasRingPreview;
       if (D.euclidChart === 'ring') {
-        const ringTravel = ringTravelPx(o.motion.X, o.motion.open, Ge, W, H, cx, cy, 1.5, ringY);
-        if (ringTravel >= 1.5) {
+        const blur = ringShutter(o);
+        if (chainGL.opens2D(blur)) {
           const patScaleFluid = prep2DPool(lod, drsTier);
           const genRes = drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: true, overlayOnly: false, skipRim: true, skipNames: true, wantGenResult: true, onGeneratorDraw: null });
-          if (genRes.genDrawn && chainGL.blurCanvas2D({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, drsTier, kind: 'E', chart: 'plane', euclidChart: 'ring', euclidGeom: Ge, uhpAngle: 0, motion: o.motion, travelPx: ringTravel, sourceCanvas: pat2d, patScale: patScaleFluid }) && chainGL.blurInfo()?.blurActive) {
+          if (genRes.genDrawn && chainGL.blurCanvas2D({ ...blur, drsTier, sourceCanvas: pat2d, patScale: patScaleFluid }) && chainGL.blurInfo()?.blurActive) {
             resetBaseCtx();
             ctx = baseCtx;
             if (hasOverlayExtras) {
@@ -1504,7 +1502,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * it where they can be. D.draw's lines as they stood; true where the shutter took it.
    */
   function meshPlane(o, f) {
-    const { lod, drsTier, chart, uhpAngle, dark, ground, ink, edge, marksOff, n, selC, selK, byF, conesShown, linesShown } = f;
+    const { lod, dark, ground, ink, edge, marksOff, n, selC, selK, byF, conesShown, linesShown } = f;
     const { segsShown, glidesShown, idealShown, RIB } = f;
     const marksOnly = !o.underMesh && !!o.exposeGenerators;
     const marksOpts = marksOff ? null : {
@@ -1515,8 +1513,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
       lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, funnels: f.funnels, lod, sceneR: o.sceneR || 0,
     };
-    const usedGL = chainGL.blurCanvas2D({ paintMesh: o.underMesh, marks: marksOpts, W, H, dpr, cx, cy, Rpx,
-      scaleE: D.scaleE, zoom: D.zoom, deep: deepState, drsTier, kind: o.kind, chart, uhpAngle, motion: o.motion });
+    const usedGL = chainGL.blurCanvas2D({ ...planeShutter(o), paintMesh: o.underMesh, marks: marksOpts });
     if (usedGL) drew.renderPath = ROWS.mesh.path;
     return usedGL;
   }
@@ -1600,14 +1597,14 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
 
     const chartScale = isUhp || isBand ? G.S : Rpx;
     // the picture through chain-gl's 2D shutter, or on #c2 (src/plan-pane.js planShutter)
-    view.exposeGenerators = o.exposeGenerators; view.usedGL = usedGL; view.motion = o.motion; view.chartScale = chartScale;
+    view.exposeGenerators = o.exposeGenerators; view.usedGL = usedGL; view.motion = o.motion;
     const { wants2DBlur, twoD } = ask(planShutter(view), questions);
     if (twoD) {
       P.get('2d').draw(o, f);
     }
     let patScale = 1.0;
     if (wants2DBlur) {
-      // (a print of thin lines on a canvas of its own, the Clocks: at its full size always. Its drawing is cheap,
+      // (a print of thin lines on a canvas of its own, the Clocks: at the pool's full size always. Its drawing is cheap,
       // and a smaller picture stretched back would thin its outlines for as long as the hand moves.)
       patScale = underPaint ? prep2DPool(0, 0) : prep2DPool(lod, drsTier);
       ctx = pat2dCtx;
@@ -1666,8 +1663,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * where the shutter took it.
    */
   function blurPlane(o, f) {
-    const { drsTier, chart, uhpAngle, patScale, p2d } = f;
-    const blurred2D = chainGL.blurCanvas2D({ sourceCanvas: pat2d, W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, deep: deepState, drsTier, kind: o.kind, chart, uhpAngle, motion: o.motion, patScale });
+    const { patScale, p2d } = f;
+    const blurred2D = chainGL.blurCanvas2D({ ...planeShutter(o), sourceCanvas: pat2d, patScale });
     if (blurred2D && (!o.exposeGenerators || chainGL.blurInfo()?.blurActive)) {
       p2d.marksExposed = true;
       drew.renderPath = ROWS['2d-blur'].path;

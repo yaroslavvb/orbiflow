@@ -870,6 +870,51 @@ test('flat Clocks keep drawing the moving mesh without clearing the empty overla
   assert.equal(underMesh.mock.callCount(), 5);
 });
 
+// (his ask of Wed 23 Dec 2026, 22:53, "common causes of hitches and pops": the pane painted the picture for a shutter that then stayed shut, and
+// showed what it had painted: 1.1 pixels to the CSS pixel on a wide pane, stretched. A slow hand went over that length and back with every step)
+test('a print under the pane is painted for the shutter only where the shutter opens on it: a picture without a blur is the one of rest', async (t) => {
+  const { createDisc } = await import('../src/disc.js');
+  const { canvas, overlayCanvas } = makeChainMock();
+  const drawImage = t.mock.fn(), underPaint = t.mock.fn();
+  const ctx = {
+    setTransform() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, closePath() {}, rect() {}, clip() {}, fill() {}, stroke() {}, fillRect() {},
+    moveTo() {}, lineTo() {}, arc() {}, setLineDash() {}, measureText: () => ({ width: 14 }), fillText() {}, drawImage,
+  };
+  overlayCanvas.getContext = () => ctx;
+  overlayCanvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 900, height: 700 });
+  const getGL = canvas.getContext;
+  canvas.getContext = (kind) => (kind === '2d' ? { ...ctx, drawImage() {} } : getGL(kind));
+  const page = swapGlobals({
+    document: { createElement: () => canvas },
+    window: { devicePixelRatio: 2, addEventListener() {}, matchMedia: () => ({ matches: false }) },
+    Path2D: class { moveTo() {} lineTo() {} arc() {} rect() {} closePath() {} },
+  });
+  t.after(page.restore);
+  const disc = createDisc(overlayCanvas), deep = { chartId: 0, mode: 1, nx: 0, ny: 1, h0Px: 500, kap: 1e-4, logZ: Math.log(20), vRefPx: 400, logScalePx: 6, scalePx: 400 };
+  const steps = Array.from({ length: 61 }, (_, i) => 0.05 * i);                  // (how far the picture goes in this frame, CSS px)
+  for (const [chart, camera] of [['disc'], ['klein'], ['uhp'], ['band'], ['log'], ['disc', deep], ['plane'], ['ring']]) {
+    const flat = chart === 'plane' || chart === 'ring', ways = new Set(), kind = flat ? 'E' : 'H';
+    disc.kind = kind;
+    if (flat) disc.setEuclidSubtype(chart === 'ring' ? 'frieze' : 'wallpaper');
+    disc.setChart(chart);
+    disc.setDeep(camera || null);
+    const scale = chart === 'ring' ? 2 * Math.hypot(450, 350) : flat ? disc.scaleE : disc.Rpx();   // (a ring turns about the middle: its way is a corner's)
+    for (const px of steps) {
+      underPaint.mock.resetCalls(); drawImage.mock.resetCalls();
+      const v = 60 * px / scale;
+      disc.draw({
+        kind, chart, ...(flat ? { euclidSubtype: chart === 'ring' ? 'frieze' : 'wallpaper' } : null), fluid: true, marks: false, print: 'clocks',
+        scene: { cones: [], lines: [], segs: [], glides: [], rims: [] }, colors: [], collar: [], underPaint,
+        motion: { kind, X: chart === 'ring' ? { k: v, br: 0, bi: 0 } : { k: 0, br: v, bi: 0 }, open: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 },
+      });
+      const way = [disc.renderPath(), underPaint.mock.callCount(), drawImage.mock.callCount()].join(' ');
+      assert.ok(way === '2d 0 0' || way === '2d-blur 1 0', `${chart}${camera ? ', past 16 times' : ''}, a step of ${px.toFixed(2)} px: ${way} (the path, how often the print was painted, and how often a canvas was laid on the pane's)`);
+      ways.add(way);
+    }
+    assert.equal(ways.size, camera ? 1 : 2, `${chart}: ${[...ways].join(', ')}`);
+  }
+});
+
 test('unmarked H Clocks paint moving names above both the native mesh and its canvas fallback', async (t) => {
   const { createDisc } = await import('../src/disc.js');
   const { tx } = await import('../src/hyp.js');

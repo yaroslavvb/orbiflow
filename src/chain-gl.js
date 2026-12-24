@@ -1596,34 +1596,42 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // Separate from sceneParams so an atlas field or magnification cannot
   // be inherited by the next overlay.
   const overlayParams = {};
-  /** Feed a sharp pattern canvas or native ink into the same WebGL2 shutter. */
-  function blurCanvas2D({
-    sourceCanvas, paintMesh, marks = null, W, H, dpr, cx, cy, Rpx, scaleE,
-    kind = 'H', chart = 'disc', euclidChart = 'plane', euclidGeom = null,
-    reuseRingAnchor = false, ringAnchorKey = '', ringAnchorTx = 0,
-    uhpAngle = 0, zoom = 1, deep = null, drsTier = 0, motion = null, travelPx = null, patScale = 1.0,
-  }) {
-    clearAnchor();
-    const failBlur2D = (resetMarks = false) => { resetBlurMeta(); resetDrewMeta(resetMarks || lastMarksInTex); return false; };
+  /**
+   * Does the shutter for a finished picture open on this motion, and how far does the picture go under it? null where it stays shut: no
+   * shutter for the chart, the deep camera, a step too short for one. The pane asks here before it paints a picture for it (opens2D).
+   */
+  function opening2D({ W, H, cx, cy, Rpx, scaleE, kind = 'H', chart = 'disc', euclidChart = 'plane', euclidGeom = null, uhpAngle = 0, zoom = 1, deep = null, motion = null, travelPx = null }) {
+    if (!ready || lost || !motion || !(motion.open > 0) || !W || !H) return null;
     const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom, kind === 'E' ? null : deep);
     const isRingE = kind === 'E' && euclidChart === 'ring' && !!euclidGeom;
-    const useFastBlur = !motion || !(motion.gate > 0), useChartBlur = kind === 'H' && G.chartId !== DISC_ID;
-    const blurCapable = hasShutter(useChartBlur, useFastBlur) && !(kind === 'H' && G.deep);
-    const marksOnly = !!marks?.marksOnly && !paintMesh;
-    const hasRingSlot = !!(reuseRingAnchor && isRingE && ringAnchorKey && ringAnchorMeta && ringAnchorMeta.key === ringAnchorKey && ringAnchorSlots[0]?.sharpTex);
-    const native = !!paintMesh || marksOnly;
-    if (!ready || lost || !blurCapable || (!sourceCanvas && !native && !hasRingSlot) || !motion || !(motion.open > 0) || !W || !H) return failBlur2D();
-
+    const useFastBlur = !(motion.gate > 0), useChartBlur = kind === 'H' && G.chartId !== DISC_ID;
+    if (!hasShutter(useChartBlur, useFastBlur) || (kind === 'H' && G.deep)) return null;
     const rawTravel = travelPx ?? (isRingE
       ? ringTravelPx(motion.X, motion.open, euclidGeom, W, H, G.cx, G.cy)
       : computeMotionTravel(kind, G, W, H, motion, scaleE));
-    if (rawTravel < 1.5) return failBlur2D();
+    if (rawTravel < 1.5) return null;
     const travel = travelPx != null && kind === 'H' ? (G.chartId === UHP_ID ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, motion.X, motion.open) : rawTravel) : rawTravel;
-    const ramp2d = blurOnsetRamp(travel);
-    if (ramp2d <= 0.02) return failBlur2D();
+    const ramp = blurOnsetRamp(travel);
+    return ramp > 0.02 ? { G, isRingE, useFastBlur, useChartBlur, travel, ramp } : null;
+  }
+  /** Feed a sharp pattern canvas or native ink into the same WebGL2 shutter. */
+  function blurCanvas2D(args) {
+    const {
+      sourceCanvas, paintMesh, marks = null, W, H, dpr, scaleE, kind = 'H', euclidChart = 'plane', euclidGeom = null,
+      reuseRingAnchor = false, ringAnchorKey = '', ringAnchorTx = 0, zoom = 1, drsTier = 0, motion = null, patScale = 1.0,
+    } = args;
+    clearAnchor();
+    const failBlur2D = (resetMarks = false) => { resetBlurMeta(); resetDrewMeta(resetMarks || lastMarksInTex); return false; };
+    const opened = opening2D(args);
+    if (!opened) return failBlur2D();
+    const { G, isRingE, useFastBlur, useChartBlur, travel, ramp } = opened;
+    const marksOnly = !!marks?.marksOnly && !paintMesh;
+    const hasRingSlot = !!(reuseRingAnchor && isRingE && ringAnchorKey && ringAnchorMeta && ringAnchorMeta.key === ringAnchorKey && ringAnchorSlots[0]?.sharpTex);
+    const native = !!paintMesh || marksOnly;
+    if (!sourceCanvas && !native && !hasRingSlot) return failBlur2D();
 
-    const motion2d = rampedMotion(motion, ramp2d);
-    const effTravel2d = travel * ramp2d;
+    const motion2d = rampedMotion(motion, ramp);
+    const effTravel2d = travel * ramp;
     const wPx = Math.max(2, Math.round(W * dpr)), hPx = Math.max(2, Math.round(H * dpr));
     ensureCanvasActive(wPx, hPx);
     ensureDrsPools(wPx, hPx, dpr);
@@ -1908,6 +1916,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
         }
       }
     },
+    /** Would blurCanvas2D's shutter open, handed the same? Asked before a picture is painted for it (src/plan-pane.js). */
+    opens2D: (args) => ensureReady() && !!opening2D(args),
     blurCanvas2D(args) {
       if (!ensureReady()) return false;
       lastSphereFaceSize = 0;
