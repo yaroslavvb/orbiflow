@@ -215,7 +215,7 @@ parts.places = createPagePlaces(all);
     getDrawing: () => surfaceViews.drawing(),
     getActiveTouchPtrs: () => activeTouchPtrs,
     getOmitGen: () => (parts.timeColor.tcOverlay && parts.timeColor.tcOverlay.omitFilter ? parts.timeColor.tcOverlay.omitFilter() : null),
-    drawLit: (t) => parts.timeColor.tcOverlay.frame(t),
+    drawLit: (t, motion, sharp) => parts.timeColor.tcOverlay.frame(t, motion, sharp),
     ensureGeoFresh, ensureLayoutFresh, ensureCommas, figureTheta, viewOf,
     activeChart: renderChart, activeEuclidChart: renderFlatChart, isFrieze, isRosette, isDark, shown2: patternNeeded, shown3,
     fluidy, strandy, woven, figured, styleOf, marksOn: renderMarks, cutNo, carvedSide,

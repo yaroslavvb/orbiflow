@@ -393,17 +393,18 @@ export function horoCurve(horo, C = null) {
 /** A short way from a to b (the plane). */
 export const wayCurve = ([a, b]) => ({ f: (t) => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), 1], ts: [0, 0.5, 1] });
 
-const DEEP = 9, FLAT = 0.35;
+const DEEP = 9, FLAT = 0.35, NEAR = 5;
 /**
  * The curve on the canvas: { rows: [[[x, y]…]…], long, size }. The rows are cut where the chart does not show the
  * curve or tears it apart; between two places the curve is followed until it is straight to a third of a pixel.
  * `long`: how many px of it lie on the canvas; `size`: the largest number of px that a unit of the curve's own length
  * takes between two of the places looked at first (`far(t0, t1)`: the curve's length between them, by default t1 − t0).
+ * `out`: how far beside the canvas it is still followed, px.
  */
-export function traceCurve({ f, ts, far }, at, W, H) {
+export function traceCurve({ f, ts, far }, at, W, H, out = 40) {
   const rows = [];
   let row = null, long = 0, size = 0;
-  const out = 40, off = (a, b, m) => (a[0] < -out && b[0] < -out && m[0] < -out) || (a[0] > W + out && b[0] > W + out && m[0] > W + out)
+  const off = (a, b, m) => (a[0] < -out && b[0] < -out && m[0] < -out) || (a[0] > W + out && b[0] > W + out && m[0] > W + out)
     || (a[1] < -out && b[1] < -out && m[1] < -out) || (a[1] > H + out && b[1] > H + out && m[1] > H + out);
   const inside = (p) => p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H;
   const step = (a, b) => {
@@ -415,6 +416,8 @@ export function traceCurve({ f, ts, far }, at, W, H) {
     if (!a && !b) { row = null; return; }
     const gap = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : Infinity;
     if (d >= DEEP) { if (gap < 12) step(a, b); else row = null; return; }
+    // (two places of it that near are joined as they are: of the many small copies towards a rim that is half of the reckoning)
+    if (gap < NEAR && inside(a) && inside(b)) { step(a, b); return; }
     const tm = (ta + tb) / 2, m = at(f(tm));
     if (a && b && m) {
       if (off(a, b, m)) { row = null; return; }
