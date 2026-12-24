@@ -268,10 +268,10 @@ test('the pieces stand apart by an even gap, and closed they are the body', () =
   for (const [address, cuts] of [[HIS, [1, 2, 3]], ['k=oo', [1, 2]], [KLEIN, [1, 2, 3, 4, 5, 6]], [ONE, [1, 2, 3, 5]]]) {
     const C = cutAt(address), shut = standAt(C, C.open, 0, new Float64Array(3 * C.n)), open = standAt(C, C.open, 1, new Float64Array(3 * C.n));
     assert.ok(shut.every((x, i) => x === C.X[i]));
-    for (const { c, normal } of C.open.planes) {
-      // (point by point the one rim stands over the other)
-      const [a, b] = C.sides.filter((x) => x.c === c), off = Math.max(...a.rim.map((i, k) => Math.hypot(...[0, 1, 2].map((q) => open[3 * b.rim[k] + q] - open[3 * i + q] - C.open.gap * normal[q]))));
-      assert.ok(Math.abs(C.open.gap - 0.12 * C.base.size) < 1e-9 && off < 2e-3, `${address}: cut ${c} opens unevenly, by ${off}`);
+    for (const c of cuts) {
+      // (point by point the one rim stands over the other, as far from it everywhere: also where the cut is no plane curve, and goes in at one hole of the body and out at another)
+      const [a, b] = C.sides.filter((x) => x.c === c), off = Math.max(...a.rim.map((i, k) => Math.abs(Math.hypot(...[0, 1, 2].map((q) => open[3 * b.rim[k] + q] - open[3 * i + q])) - C.open.gap)));
+      assert.ok(Math.abs(C.open.gap - 0.12 * C.base.size) < 1e-9 && off < 8e-3, `${address}: cut ${c} opens unevenly, by ${off}`);
     }
     // the two sides of every other edge stay together
     const spots = new Map(), rims = new Set(C.sides.flatMap((s) => s.rim.map((i) => C.twin[i])));

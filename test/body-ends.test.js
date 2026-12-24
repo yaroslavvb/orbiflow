@@ -10,6 +10,8 @@ import { closedBody } from '../src/body-mesh.js';
 import { bodyAfter, bodyFor, createTiles, inHexagons, placesOf, standOn } from '../src/body-map.js';
 import { cutBody, endAt, loopOn, namesOn, standAt } from '../src/body-cut.js';
 import { sidesOver } from '../src/body-tiles.js';
+import { createHypPillowMesh, hypPillowDomain } from '../src/hyp-pillow-domain.js';
+import { printedUnfold } from '../src/printed-unfold.js';
 
 const HIS = 'k=oo&p=Abc.acB&c=2_0_1_o0/2_-0.11_2_o1/4.78619_0_3';
 const p3 = (A, i) => [A[3 * i], A[3 * i + 1], A[3 * i + 2]];
@@ -21,11 +23,25 @@ const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 test('the sheet is sewn as the pattern has it, whatever ends the surface has, and is whole again when the hexagons are cut out of it', () => {
   // a cusp's tip is left open by the page's figure, by the four sides of its last triangles; a mirror and a funnel end the sheet. ox and oxx pass through themselves at the cross-cap
-  for (const [sig, open] of [['iii', 12], ['oii', 8], ['oiii', 12], ['o3i', 4], ['o222', 0], ['oxx', 0], ['oo', 0], ['oo33', 0], ['oooo33', 0]]) {
+  for (const [sig, open] of [['iii', 12], ['oii', 8], ['oiii', 12], ['o3i', 4], ['o222', 0], ['oxx', 0], ['oo', 0], ['oo33', 0], ['oooo33', 0], ['3333', 0], ['22222', 0]]) {
     const m = makeModel(parseSignature(sig)), B = bodyFor(m), { base } = B;
     assert.equal(alone(base, base.weld).length, open, `${sig}: the closed body`);
     assert.equal(alone(B, B.twin).length, open, `${sig}: the body on its reference`);
   }
+});
+
+test('the body is the figure that the page shows when he presses Cut: its cushion where the surface has cone points alone', () => {
+  for (const sig of ['3333', '22222', '2223', '2345', '222222']) {
+    const m = makeModel(parseSignature(sig)), B = bodyFor(m), { base } = B, page = createHypPillowMesh(hypPillowDomain(m)).at(1);
+    assert.deepEqual([base.id, base.stand, base.size], ['hyp-pillow', printedUnfold(m).stand, 1], sig);
+    assert.deepEqual(Array.from(base.sheet.X), Array.from(page.pos), sig);
+    // (and it stays that figure after a cut of his)
+    const [a, b] = [...endsOf(m).values()], before = { ...m };
+    assert.ok(preview(m, a, b).ok, sig);
+    doCut(m, a, b);
+    assert.equal(bodyAfter(B, before, m).base.sheet, base.sheet, sig);
+  }
+  for (const [sig, id, stand] of [['oo', 'double', 0], ['ooo', 'triple', -Math.PI / 2], ['o33', undefined, undefined]]) { const { base } = bodyFor(makeModel(parseSignature(sig))); assert.deepEqual([base.id, base.stand], [id, stand], sig); }
 });
 
 test('on a surface with many handles the mesh is cut along each line once', () => {

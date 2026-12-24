@@ -46,6 +46,7 @@
     "src/body-map.js": "sphere3d",
     "src/body-mesh.js": "sphere3d",
     "src/body-print.js": "sphere3d",
+    "src/body-spread.js": "sphere3d",
     "src/body-tiles.js": "sphere3d",
     "src/browser.js": "ui",
     "src/build-watch.js": "ui",

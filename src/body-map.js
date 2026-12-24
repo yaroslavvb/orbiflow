@@ -199,8 +199,10 @@ export function layOn(base, st0, P, centre, known) {
   const third = (j) => { const t = knife.tri, p = knife.P, a = 3 * t[3 * j], b = 3 * t[3 * j + 1], c = 3 * t[3 * j + 2]; return unitPt([p[a] + p[b] + p[c], p[a + 1] + p[b + 1] + p[c + 1], p[a + 2] + p[b + 2] + p[c + 2]]); };
   /** The hexagon each triangle's middle lies in, looked for from where it was, or from the one before. */
   let triTile = [], last = 0;
+  const facet = Array.from(base.facet ?? Array(base.tri.length / 3).keys());
   const retile = () => { for (let j = 0; j < knife.count; j++) triTile[j] = last = tiles.find(third(j), triTile[j] ?? last); };
-  const cut = (f, name, which, how) => { const parts = knife.cut(f, which, how, name); for (const j of parts) triTile.push(triTile[j]); return parts.length; }, mend = () => { for (const j of knife.mend()) triTile.push(triTile[j]); };
+  const handOn = (parts) => { for (const j of parts) { triTile.push(triTile[j]); facet.push(facet[j]); } };
+  const cut = (f, name, which, how) => { const parts = knife.cut(f, which, how, name); handOn(parts); return parts.length; }, mend = () => handOn(knife.mend());
   // (a point of a sewn edge is there twice, and stays where it is; and so does one of a curve that was a cut before and is one still)
   { const alone = new Uint8Array(base.n).fill(1); base.weld.forEach((w, i) => { if (w !== i) alone[w] = alone[i] = 0; }); base.on?.forEach((c, i) => { if (st.cuts[c]) alone[i] = 0; }); alone.forEach((x, i) => { if (!x) knife.hold(i); }); }
   const far = (n, off = 0, near = ON_LINE) => knife.each((i, p) => { const d = p[3 * i] * n[0] + p[3 * i + 1] * n[1] - p[3 * i + 2] * n[2] - off; return Math.abs(d) < near ? 0 : d; });
@@ -234,7 +236,7 @@ export function layOn(base, st0, P, centre, known) {
     }
     if (more) continue;
     // (whole edge for edge over the sewn edges, as the next body's own mesh has to be: after some cuts a line comes to such an edge a hair elsewhere on either side of it)
-    if (!ruled) { mend(); ruled = { n: knife.n, tri: knife.tri.slice(0, 3 * knife.count) }; }
+    if (!ruled) { mend(); ruled = { n: knife.n, tri: knife.tri.slice(0, 3 * knife.count), facet: facet.slice() }; }
     // (to the point: the maps of the two hexagons at a seam agree on it, and not beside it)
     const seams = new Map();
     for (const t of new Set(triTile)) {
@@ -267,7 +269,7 @@ export function layOn(base, st0, P, centre, known) {
   mend();
   retile();
   if (ends.length) for (let i = 0; i < knife.n; i++) { const p = knife.pt(i); for (const { n, c } of ends) if (Math.abs(mdot(p, n)) < BY_END) on[i] = c; }
-  return { ...finish(knife, triTile, { tiles, ref: { st, geo }, root, near, base, on }), ruled };
+  return { ...finish(knife, triTile, { tiles, ref: { st, geo }, root, near, base, on, facet, corner: base.corner ?? Array(base.n).keys() }), ruled };
 }
 
 /** For each hexagon, front or back, some of its tiles in the reference, the nearest to the middle first: the ones it may be told by (standOn). */
@@ -287,8 +289,8 @@ function nearOnes(tiles) {
  * The mesh as it comes from the knife, made a body: every hexagon is given points of its own, so that a point of a cut or of a seam is there once for either side,
  * and each point its weights. polys: the reference's hexagons, where they are known already; on: the cut that each of the first points is on, or none.
  */
-export function finish(knife, triTile, { tiles, ref, root, near, base, on, polys = ref.geo.hex.map((H) => (H.flat ? null : polygonOf(H))) }) {
-  const m = knife.done(), { tri } = m, tile = Array(m.n).fill(-1), more = [], copies = new Map();
+export function finish(knife, triTile, { tiles, ref, root, near, base, on, facet, corner, polys = ref.geo.hex.map((H) => (H.flat ? null : polygonOf(H))) }) {
+  const m = knife.done(), { tri } = m, corners = Array.from(corner), tile = Array(m.n).fill(-1), more = [], copies = new Map();
   for (let j = 0; j < tri.length; j++) {
     const v = tri[j], t = triTile[(j - (j % 3)) / 3], key = v * 65536 + t;
     if (tile[v] < 0) tile[v] = t; else if (tile[v] !== t) {
@@ -313,7 +315,7 @@ export function finish(knife, triTile, { tiles, ref, root, near, base, on, polys
     }
     weigh(polys[t.y], q, W, 6 * i, S, 3 * i);
   }
-  return { n, X, N, P, tri, tile: Uint16Array.from(tile, (t) => Math.max(0, t)), triTile: Uint16Array.from(triTile), twin: Int32Array.from({ length: n }, (_, i) => m.weld[i < m.n ? i : more[i - m.n]]), on: Int32Array.from({ length: n }, (_, i) => on[i < m.n ? i : more[i - m.n]] ?? -1), W, S, deep, tiles, polys, ref, root, near, base };
+  return { n, X, N, P, tri, tile: Uint16Array.from(tile, (t) => Math.max(0, t)), triTile: Uint16Array.from(triTile), twin: Int32Array.from({ length: n }, (_, i) => m.weld[i < m.n ? i : more[i - m.n]]), on: Int32Array.from({ length: n }, (_, i) => on[i < m.n ? i : more[i - m.n]] ?? -1), corner: Int32Array.from({ length: n }, (_, i) => corners[i < m.n ? i : more[i - m.n]] ?? -1), W, S, deep, facet: Int32Array.from(facet), tiles, polys, ref, root, near, base };
 }
 
 /**
@@ -340,7 +342,7 @@ function longestOf(P, a, b, c) {
  * -> { body, fresh: the numbers of the triangles that are new }
  */
 function halve(body, marked) {
-  const { n, tri, triTile, twin, tile, tiles, polys, on } = body, count = tri.length / 3, X = [], N = [], P = [], W = [], S = [], made = new Map(), firsts = new Map(), own = [], ownTwin = [], ownOn = [];
+  const { n, tri, triTile, facet, twin, tile, tiles, polys, on, corner } = body, count = tri.length / 3, X = [], N = [], P = [], W = [], S = [], made = new Map(), firsts = new Map(), own = [], ownTwin = [], ownOn = [];
   const between = (a, b, t) => {
     const key = a < b ? a * SPAN + b : b * SPAN + a, had = made.get(key);
     if (had !== undefined) return had;
@@ -370,19 +372,19 @@ function halve(body, marked) {
       if (!marked.has(e[longest[j]])) { mark(e[longest[j]]); more = true; }
     }
   }
-  const outTri = new Uint32Array(3 * (count + 3 * many)), outTile = triTile && new Uint16Array(count + 3 * many), fresh = [];
+  const outTri = new Uint32Array(3 * (count + 3 * many)), outTile = triTile && new Uint16Array(count + 3 * many), outFacet = new Int32Array(count + 3 * many), fresh = [];
   let to = 0;
-  const lay = (a, b, c, t) => { outTri[3 * to] = a; outTri[3 * to + 1] = b; outTri[3 * to + 2] = c; if (outTile) outTile[to] = t; to++; };
+  const lay = (a, b, c, t, j) => { outTri[3 * to] = a; outTri[3 * to + 1] = b; outTri[3 * to + 2] = c; if (outTile) outTile[to] = t; outFacet[to] = facet[j]; to++; };
   for (let j = 0; j < count; j++) {
     const a = tri[3 * j], b = tri[3 * j + 1], c = tri[3 * j + 2], t = triTile ? triTile[j] : null;
-    if (longest[j] < 0) { lay(a, b, c, t); continue; }
+    if (longest[j] < 0) { lay(a, b, c, t, j); continue; }
     const v = [a, b, c];
-    for (const p of partedAt(v, v.map((x, k) => (marked.has(edgeOf(twin, x, v[(k + 1) % 3])) ? between(x, v[(k + 1) % 3], t) : -1)), longest[j])) { fresh.push(to); lay(...p, t); }
+    for (const p of partedAt(v, v.map((x, k) => (marked.has(edgeOf(twin, x, v[(k + 1) % 3])) ? between(x, v[(k + 1) % 3], t) : -1)), longest[j])) { fresh.push(to); lay(...p, t, j); }
   }
   const total = n + X.length / 3, join = (A, B, w) => { const C = new Float64Array(w * total); C.set(A); C.set(B, w * n); return C; };
   let { deep } = body;
   if (deep) { const d = new Float64Array(2 * total); d.set(deep); deep = d; }
-  return { fresh, body: { ...body, n: total, X: join(body.X, X, 3), N: join(body.N, N, 3), P: join(body.P, P, 3), W: join(body.W, W, 6), S: join(body.S, S, 3), deep, tri: outTri.slice(0, 3 * to), triTile: outTile && outTile.slice(0, to), kept: undefined, tile: Uint16Array.from([...tile, ...own]), twin: Int32Array.from([...twin, ...ownTwin]), on: on && Int32Array.from([...on, ...ownOn]) } };
+  return { fresh, body: { ...body, n: total, X: join(body.X, X, 3), N: join(body.N, N, 3), P: join(body.P, P, 3), W: join(body.W, W, 6), S: join(body.S, S, 3), deep, tri: outTri.slice(0, 3 * to), triTile: outTile && outTile.slice(0, to), facet: outFacet.slice(0, to), kept: undefined, tile: Uint16Array.from([...tile, ...own]), twin: Int32Array.from([...twin, ...ownTwin]), on: on && Int32Array.from([...on, ...ownOn]), corner: Int32Array.from({ length: total }, (_, i) => corner[i] ?? -1) } };
 }
 
 /** An edge is no longer than this in the pattern of the model, where halving it twice can see to that: a line of the print is drawn by pieces as long as the edges. */
@@ -527,8 +529,8 @@ function laidOn(body, before, after) {
   // the closed body with the lines of its cuts in the mesh, each point where the last cuts have drawn it to, for there it has the place it has; made finer where a
   // slider has sheared it. (Told anew by the closed body's own points, a curve that stays would come out toothed once its Length had been moved: the pattern is drawn
   // out more on one side of it than on the other, and the line would pass between two points of the mesh elsewhere than it did)
-  const { n, tri } = body.ruled, first = (A, w) => A.slice(0, w * n);
-  let mesh = { ...body, n, X: first(body.X, 3), N: first(body.N, 3), P: first(body.P, 3), W: first(body.W, 6), S: first(body.S, 3), deep: body.deep && first(body.deep, 2), tile: first(body.tile, 1), tri, on: first(body.on, 1), twin: first(body.twin, 1), triTile: null, kept: undefined }, told = null;
+  const { n, tri, facet } = body.ruled, first = (A, w) => A.slice(0, w * n);
+  let mesh = { ...body, n, X: first(body.X, 3), N: first(body.N, 3), P: first(body.P, 3), W: first(body.W, 6), S: first(body.S, 3), deep: body.deep && first(body.deep, 2), tile: first(body.tile, 1), tri, facet, on: first(body.on, 1), corner: first(body.corner, 1), twin: first(body.twin, 1), triTile: null, kept: undefined }, told = null;
   for (let round = 0; round < ROUNDS; round++) {
     told = toldAnew(mesh, before);
     if (!told.marked.size || mesh.n + told.marked.size > CARRIED * closedBody(after).n) break;
@@ -578,7 +580,7 @@ function toldAnew(mesh, model) {
     }
     tri[j] = i;
   }
-  const base = { ...mesh.base, n: from.length, X: Float64Array.from(from.flatMap((v) => at3(mesh.X, v))), N: Float64Array.from(from.flatMap((v) => at3(mesh.N, v))), P: Float64Array.from(P), tri, weld: Int32Array.from(weld), on: Int32Array.from(from, (v) => mesh.on[v]) };
+  const base = { ...mesh.base, n: from.length, X: Float64Array.from(from.flatMap((v) => at3(mesh.X, v))), N: Float64Array.from(from.flatMap((v) => at3(mesh.N, v))), P: Float64Array.from(P), tri, facet: mesh.facet, weld: Int32Array.from(weld), on: Int32Array.from(from, (v) => mesh.on[v]), corner: Int32Array.from(from, (v) => mesh.corner[v]) };
   const js = Array.from({ length: tri.length / 3 }, (_, j) => j), areas = ({ P }, t) => Float64Array.from(js, (j) => areaOf(P, 3 * t[3 * j], 3 * t[3 * j + 1], 3 * t[3 * j + 2])), now = areas(base, tri), marked = new Set();
   squeezed(mesh, js, js, areas(mesh, mesh.tri), now, new Float64Array(2 * mesh.n), marked);
   return { base, home, marked, folded: now.reduce((s, a) => s + Math.max(0, -a), 0) / now.reduce((s, a) => s + Math.abs(a), 0) };

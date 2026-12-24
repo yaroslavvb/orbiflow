@@ -1,7 +1,7 @@
 // body-mesh.js — the closed body of a surface as one mesh whose points know their places in the pattern, and the knife that cuts such a mesh finer.
 //
-// The page has a closed figure for a surface as it opens: the smooth bodies with two and with three holes (handle-shape.js), and for the
-// others the ball with its tubes (skin-sheet.js). Each is one sheet laid over the whole surface with its edges sewn: a point of a sewn edge is
+// The page has a closed figure for a surface as it opens: the smooth bodies with two and with three holes (handle-shape.js), the cushion of a surface
+// that has cone points alone (hyp-pillow-domain.js), and for the others the ball with its tubes (skin-sheet.js). Each is one sheet laid over the whole surface with its edges sewn: a point of a sewn edge is
 // there twice, at one place of the body and at two places of the pattern, which a motion of the pattern carries onto each other.
 // Pure: no DOM, no WebGL.
 //
@@ -14,6 +14,7 @@
 //        centre   the motion that carries such a place into the home frame of the surface as it opens
 //        eye, up  where the home eye is seen from the body, and what is up there (unit vectors)
 //        weld     for each point the first that is the same one of the surface: over a sewn edge there are two. home: the model of the surface as it opens
+//        id, stand  which of the page's printed drawings it is (printed-shapes.js), and how that one is turned in the picture (printed-unfold.js); none for the ball with its tubes
 //   createKnife({ X, N, P, tri, weld }) -> { n, count, X, N, P, tri, pt(i), each(of), cut(f, which, how), hold(i), mend(), done() }     the mesh, to be cut finer: see below
 //   partedAt(v, m, first) -> triangles     a triangle parted at points on its edges
 //   sewn(X, eps)       -> for each point the first one that stands where it does
@@ -25,9 +26,11 @@ import { openingSheet } from './handle-domain.js';
 import { handleWorld } from './unfold-handle-cell.js';
 import { evenEnds, handleSheet, laySheet } from './handle-sheet.js';
 import { handleShape } from './handle-shape.js';
-import { apply, dist, inv, toOrigin, unitPt } from './hyp.js';
+import { createHypPillowMesh, hypPillowDomain } from './hyp-pillow-domain.js';
+import { apply, det, dist, FLIP_Y, inv, mul, toOrigin, unitPt } from './hyp.js';
 import { laidByTiles, sewnAsLaid, sidesOver, tilesUnder } from './body-tiles.js';
 import { makeModel, sigOf, sigToken } from './model.js';
+import { printedUnfold } from './printed-unfold.js';
 import { HOME_EYE } from './round-plate.js';
 import { skinMap } from './skin-map.js';
 import { createSheet } from './skin-cut.js';
@@ -340,9 +343,31 @@ function smoothBody(home) {
   let far = 0;
   for (let i = 0; i < X.length; i += 3) far = Math.max(far, Math.hypot(X[i] - c[0], X[i + 1] - c[1], X[i + 2] - c[2]));
   for (let i = 0; i < X.length; i++) X[i] = (X[i] - c[i % 3]) / far;
-  // (and so the home eye sees it: gl3-printed.js, standOf; ooo with one hole below two)
-  const eye = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)), at = axesOf(qmul(rollQ(g === 3 ? Math.PI / 2 : 0), viewOf(HOME_EYE.az + 0.16, HOME_EYE.el + 0.31))), seen = (s) => [dot(s, at.r), dot(s, at.u), dot(s, at.e)];
-  return { X, P, tri: sheet.tri, size: 1, middle: [0, 0, 0], centre: inv(domain.view), smooth: true, eye: seen(eye.e), up: seen(eye.u) };
+  return { X, P, tri: sheet.tri, size: 1, middle: [0, 0, 0], centre: inv(domain.view), smooth: true, ...stoodAs(...(g === 3 ? ['triple', -Math.PI / 2] : ['double', 0])) };
+}
+/** How a printed drawing of the page's stands: as the home eye sees it (gl3-printed.js, standOf; ooo with one hole below two). */
+function stoodAs(id, stand) {
+  const eye = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)), at = axesOf(qmul(rollQ(-stand), viewOf(HOME_EYE.az + 0.16, HOME_EYE.el + 0.31))), seen = (s) => [dot(s, at.r), dot(s, at.u), dot(s, at.e)];
+  return { id, stand, eye: seen(eye.e), up: seen(eye.u) };
+}
+
+/** A surface of cone points alone: the page's cushion, its front and its back sewn along the rim. */
+function pillowBody(home) {
+  const domain = hypPillowDomain(home);
+  if (!domain) return null;
+  const { X: places } = domain.base.mesh, m = createHypPillowMesh(domain).at(1), P = Float64Array.from(places), tri = Uint32Array.from(m.tri);
+  let centre = inv(domain.view);
+  // (a tile that lies in the pattern the other way round is told mirrored: then the pattern lies on it by a motion that turns nothing over)
+  if (det(centre) < 0) { for (let i = 0; i < P.length; i += 3) P.set(apply(FLIP_Y, P.subarray(i, i + 3)), i); centre = mul(centre, FLIP_Y); }
+  if (turnsLeft(P, tri) < 0) for (let j = 0; j < tri.length; j += 3) { const x = tri[j + 1]; tri[j + 1] = tri[j + 2]; tri[j + 2] = x; }
+  const body = { X: Float64Array.from(m.pos), P, tri, size: 1, middle: [0, 0, 0], centre, smooth: false, ...stoodAs('hyp-pillow', printedUnfold(home).stand) };
+  return { ...body, weld: sewnAsLaid(body, tilesUnder(home, centre)) };
+}
+/** Do the triangles run counter-clockwise in the pattern (more than 0) or the other way? */
+function turnsLeft(P, tri) {
+  let sum = 0;
+  for (let j = 0; j < tri.length; j += 3) { const [a, b, c] = [0, 1, 2].map((k) => P.subarray(3 * tri[j + k], 3 * tri[j + k] + 3)); sum += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]); }
+  return sum;
 }
 
 /** An edge of a painted sheet is no longer than this in the pattern, where halving it twice can see to that (as skin-sheet.js has it). */
@@ -374,9 +399,7 @@ function paintedBody(home) {
   const cut = sheetOf.done(), n = cut.piece.length, P = new Float64Array(3 * n), tri = Uint32Array.from(cut.tri);
   for (let i = 0; i < n; i++) P.set(map.place(cut.U[i], cut.piece[i]), 3 * i);
   // counter-clockwise in the pattern
-  let sum = 0;
-  for (let j = 0; j < tri.length; j += 3) { const [a, b, c] = [0, 1, 2].map((k) => P.subarray(3 * tri[j + k], 3 * tri[j + k] + 3)); sum += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]); }
-  if (sum < 0) for (let j = 0; j < tri.length; j += 3) { const x = tri[j + 1]; tri[j + 1] = tri[j + 2]; tri[j + 2] = x; }
+  if (turnsLeft(P, tri) < 0) for (let j = 0; j < tri.length; j += 3) { const x = tri[j + 1]; tri[j + 1] = tri[j + 2]; tri[j + 2] = x; }
   const eye = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)), about = toOrigin(middleOf(P));
   const body = { X: Float64Array.from(cut.pos), P, tri, size: sheet.radius, middle: sheet.centre.slice(), centre: inv(about), smooth: false, eye: eye.e, up: eye.u }, tiles = tilesUnder(home, body.centre);
   // (the points of one piece of the sheet and one pair of pants were laid with one motion)
@@ -393,10 +416,10 @@ export function closedBody(model) {
   if (bodies.has(key)) return bodies.get(key);
   const home = makeModel(sigOf(model)), { st } = home;
   let body = null;
-  try { body = (st.H === 2 || st.H === 3) && st.pants.length === 2 * (st.H - 1) ? smoothBody(home) : paintedBody(home); } catch { body = null; }
+  try { body = (st.H === 2 || st.H === 3) && st.pants.length === 2 * (st.H - 1) ? smoothBody(home) : pillowBody(home) ?? paintedBody(home); } catch { body = null; }
   if (body) {
     const weld = body.weld ?? sewn(body.X, NEARBY);
-    body = { ...body, home, n: body.X.length / 3, weld, N: litAsOne(body.X, body.tri, weld, wayOf(body.X, body.tri)) };
+    body = { ...body, home, n: body.X.length / 3, weld, sheet: { X: body.X, tri: body.tri, weld }, N: litAsOne(body.X, body.tri, weld, wayOf(body.X, body.tri)) };
   }
   bodies.set(key, body);
   // (a few surfaces are kept: he goes to and fro between them)
