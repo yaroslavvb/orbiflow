@@ -204,7 +204,7 @@ export function createPageLoop(deps) {
     },
     afterFrame(ctx) {
       const t = ctx.t;
-      const blurNow = lastExposed(paneBridge.on, pane, disc);
+      const blurNow = !isPrintRuled() && lastExposed(paneBridge.on, pane, disc);
       frameDrawCount++;
       if (blurNow) blurredDrawCount++;
       last.blurred = blurNow || fstate.fluidShutNow;
@@ -316,10 +316,15 @@ export function createPageLoop(deps) {
     }
   }
 
+  /**
+   * The Surface wears the print as a rule, and no small pane has the pattern in sight beside it (torus-print.js): the pattern is not drawn. Its
+   * last picture stays as it is, a blurred one where the Surface came up over a flick, and waits for no rest: until Thu 24 Dec 2026 the page
+   * asked for one with every frame, for as long as the Surface was up.
+   */
+  const isPrintRuled = () => torusPrint.ruled && !page.layout.decomposing;
   function renderPattern() {
     if (!page.view.m) return;
-    // (the Surface wears the print as a rule, and no small pane has the pattern in sight beside it: torus-print.js)
-    if (torusPrint.ruled && !page.layout.decomposing) { page.pane.dirty2 = false; page.pane.scStale = true; return; }
+    if (isPrintRuled()) { page.pane.dirty2 = last.reproj = false; page.pane.scStale = true; return; }
     // (another print stands here until the fluid that was put on has a picture: fluid-loop.js, arrive)
     if (fluid.isAwaited?.()) { page.pane.scStale = true; return; }
     if (fluidy() && fluid.hasDomain() && fluid.isActive()) {
