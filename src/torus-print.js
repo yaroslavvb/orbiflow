@@ -111,6 +111,8 @@ const slackOf = (D) => Math.min(0.3, 0.2 * D);
 const GOES = 420;
 /** How long the page has to have stood still, ms, before the Pattern's painter draws a picture to be warm; and how many it draws. */
 const REST = 600, WARM = 2;
+/** So long after a press of Unfold, ms, the first picture that comes to a bare figure goes over it, and does not take its place at a stroke. */
+const CHANGES = 1500;
 /** The Pattern's middle in the middle of its pane. */
 const MIDDLE = Object.freeze([0, 0]);
 /** How far from the middle of the picture the point stands that the view V had in the middle at V0. */
@@ -265,6 +267,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   const isBare = (mode) => mode === 'plane' || mode === 'beside', plain = () => isBare(page.print.torusMode);
   /** The donut, which the stage draws closed itself, has a shape here from its first move until it is shut (torus-unfold.js). */
   const donut = () => (journey && (journey.t < 1 || journey.tile > 0) && page.view.m.st?.key === 'o' ? torusSheet(page.view.m, cell) : null);
+  const isShut = () => !(journey && (journey.t < 1 || journey.tile > 0));
   /** What the stage is to show: the figure as it opens, from its first move until it is shut, and with a picture for as long as it wears one that was drawn for that; else as it stands. */
   function standing() {
     if (!shape) return donut();
@@ -292,6 +295,13 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   // (waits: the stage is laid for another picture by now, and goes on with the one that it wears until that is drawn: paint)
   let waits = false;
+  // (plainly: the figure has the ground of its print on it as yet, or its two colours, and no picture;  changing: until then it is given others, in another pane)
+  let plainly = false, changing = 0;
+  /**
+   * Unfold has been pressed, or its view goes with the figure shut. In the next moments the figure takes another picture of its print, or its print at all, and its pane another size. None of that is to be
+   * there at a stroke (gl3.js, keepLast): his word, Wed 23 Dec 2026: "when I click unfold it teleports". Asked before anything of it is changed.
+   */
+  function changes() { changing = nowMs() + CHANGES; stage.keepLast?.(true); }
   function updateRoll() {
     if (waits && !(journey && (journey.t < 1 || journey.tile > 0))) return;
     waits = false;
@@ -306,6 +316,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     stage.setTorusUnfold?.(told = shape || shown ? { ...frame, shape: shown } : closed);
   }
   function unfold(frame) {
+    if (!frame && isShut() && journey) changes();
     journey = frame;
     // (Plain, the page's own figure is drawn bare, and has a sheet only while it is open: reset)
     if (plain() && isPainted(printedShape(page.view.m)) && !shape === !!frame) reset(page.print.torusMode, zoom);
@@ -447,6 +458,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const bare = dress() || !cell || !painted;
     // (a slider that is drawn slowly makes a new drawing in every second or third frame: what the card has for its picture stays)
     late.drop(!bare && isFlow(printKind));
+    plainly = true;
     if (bare) { stage.setTorusTile?.(null); tile = ctx = null; } else if (isAwaited()) wearGround(); else waits = wearing && !!tile;
     // (the picture is laid for the stage as large as it is: until Thu 24 Dec 2026 it was measured after, and the lines were of another width till the first press of Unfold laid it anew)
     fill(true);
@@ -629,6 +641,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const scale = size / (as.cell.disc ? Math.min(box.width, box.height) : disc.scaleE), to = (as.cell.disc ? [1, 0, 0, 1] : as.cell.inverse).map((v) => v * scale);
     const [a,b,c,d] = as.cell.basis ?? [1,0,0,1];
     const wear = () => {
+      // (one picture gives way to another: a copy may have other colours, and the tile that opens is cut elsewhere than the closed figure's sheet)
+      if (isShut() && (waits || worn?.opens !== as.opens || (plainly && nowMs() < changing))) stage.keepLast?.();
+      plainly = false;
       stage.setTorusTile?.(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d));
       const had = cell, anew = waits;
       waits = false;
@@ -653,7 +668,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return laid?.chart ?? '';
   }
   return {
-    reset, paint, unfold, chart, through, painterCame,
+    reset, paint, unfold, changes, chart, through, painterCame,
     /** How wide the painters' px is in the picture that is drawn next (penOf). */
     px: () => (cell && !rule && page.print.torusMode === 'paint' && laid?.pen) || null,
     /** For the checks: the sharp pictures of a rest. */

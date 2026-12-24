@@ -370,6 +370,7 @@
     "src/key-note.js": "ui",
     "src/kinds.js": "model",
     "src/knobs.js": "ui",
+    "src/last-picture.js": "unfold",
     "src/latency.js": "motion",
     "src/load-context.js": "meters",
     "src/loop.js": "motion",

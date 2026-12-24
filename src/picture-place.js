@@ -1,4 +1,4 @@
-// picture-place.js — where a canvas shows a picture that was drawn for another size of its pane, until the next one is drawn.
+// picture-place.js — a figure whose pane becomes another one: where a canvas shows the picture that was drawn for the size of before, until the next one is drawn; and how the figure then goes to its new place.
 //
 // The browser draws a canvas out to its box, whatever size it was drawn at. As Unfold puts the scissors away the figure's pane is given the small pane's width as well, and the picture of before stood in the
 // new pane for one picture: drawn out first, and then (24 Dec 2026) in its own shape, but in the middle of the pane, 180 px to the right of where the figure stood before it and after.
@@ -16,4 +16,16 @@ export function heldPlace(was, now, at = [0.5, 0.5]) {
   const x = was.left - now.left + at[0] * was.width * (1 - k), y = was.top - now.top + at[1] * was.height * (1 - k);
   if (Math.abs(a - 1) < 1e-3 && Math.abs(b - 1) < 1e-3 && Math.hypot(x, y) < 0.5) return null;
   return { fit: all ? 'contain' : 'cover', x, y, k };
+}
+
+/**
+ * From where it stood in its pane a figure goes to where it stands in the one that it has now, and is not there at a stroke: on a phone the stage is half as high again without the row of the scissors.
+ * was, now: { x, y, r }, its middle and its radius in px of the page; s: how much of the way is behind it, 0 to 1.
+ */
+export const onItsWay = (was, now, s) => ({ x: now.x + (1 - s) * (was.x - now.x), y: now.y + (1 - s) * (was.y - now.y), r: now.r * (was.r / now.r) ** (1 - s) });
+
+/** A picture of the box `box` in which the figure stood at `was`, laid so that it stands at `at`: that box on the page. */
+export function boxOnItsWay(box, was, at) {
+  const k = at.r / was.r;
+  return { left: at.x + k * (box.left - was.x), top: at.y + k * (box.top - was.y), width: k * box.width, height: k * box.height };
 }

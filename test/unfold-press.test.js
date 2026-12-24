@@ -3,7 +3,7 @@
 // His asks of Wed 23 Dec 2026, 22:45 to 23:08: "when I click unfold it teleports", "like blurriness".
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heldPlace } from '../src/picture-place.js';
+import { boxOnItsWay, heldPlace, onItsWay } from '../src/picture-place.js';
 import { createDisc } from '../src/disc.js';
 import { decode, makeModel, parseSignature } from '../src/model.js';
 import { createPageState } from '../src/page-state.js';
@@ -45,6 +45,22 @@ test('a picture that was drawn for another size of its pane stands where it stoo
   assert.equal(heldPlace(box, { ...box, width: 500.3, left: 3.1 }), null, 'nor of a part of a pixel');
   assert.equal(heldPlace(box, { ...box, width: 0 }), null, 'nor of a pane that is not there');
   assert.ok(heldPlace(box, { ...box, left: 40 }), 'but where the pane has only gone elsewhere the picture stays');
+});
+
+test('to its place in another pane the figure goes, from where it stood and as large, and its last picture goes with it', () => {
+  const was = { x: 508, y: 557, r: 300 }, now = { x: 640, y: 420, r: 510 };
+  assert.deepEqual(onItsWay(was, now, 0), was);
+  assert.deepEqual(onItsWay(was, now, 1), now);
+  let last = was;
+  for (let i = 1; i <= 20; i++) { const at = onItsWay(was, now, i / 20); assert.ok(at.x > last.x && at.y < last.y && Math.abs(at.r / last.r - (510 / 300) ** 0.05) < 1e-9, 'straight there, and larger by as much in each part of the way'); last = at; }
+  // The last picture of before, laid so that the figure in it stands where the new one does.
+  const box = { left: 0, top: 110, width: 1016, height: 894 };
+  assert.deepEqual(boxOnItsWay(box, was, was), box, 'at first where it was');
+  for (const s of [0.3, 1]) {
+    const at = onItsWay(was, now, s), laid = boxOnItsWay(box, was, at), of = (v, from, size, to, wide) => to + ((v - from) / size) * wide;
+    assert.ok(Math.abs(of(was.x, box.left, box.width, laid.left, laid.width) - at.x) < 1e-9 && Math.abs(of(was.y, box.top, box.height, laid.top, laid.height) - at.y) < 1e-9);
+    assert.ok(Math.abs(laid.width / box.width - at.r / was.r) < 1e-12 && Math.abs(laid.height / box.height - at.r / was.r) < 1e-12);
+  }
 });
 
 /** The Pattern's own disc over a card that keeps nothing. draw(): one picture later, was the last one smeared by a zoom? */
@@ -147,40 +163,80 @@ test('at both ends of Unfold the Pattern changes places with the figure in the v
   assert.deepEqual([page.print.torusMode, of()], ['paint', ['the picture is drawn']]);
 });
 
-test('as Unfold puts the scissors away the figure keeps the picture that it wears until the next one is drawn', () => {
+/**
+ * The figure's print, over a stage that only says what it is told. of(): that, since it was asked last; press(): Unfold is pressed, and the scissors are put away as its view comes; box: the pane.
+ */
+function figureOf(t, sig, { cut = true, kind = 'clocks' } = {}) {
+  const canvas = () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) });
+  const had = swapGlobals({ document: { createElement: canvas }, getComputedStyle: () => ({ display: 'block', visibility: 'visible' }) });
+  t.after(had.restore);
+  let clock = 5000;
+  t.mock.method(globalThis.performance, 'now', () => clock);
+  const page = { view: { m: makeModel(parseSignature(sig)), chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: cut, mainTab: 'surface' }, pane: {} };
+  const box = { left: 0, top: 0, width: 334, height: 328 }, layer = Object.assign(canvas(), { width: 668, height: 656, id: 'c2', classList: { contains: () => false }, getBoundingClientRect: () => box });
+  const said = [], of = () => said.splice(0);
+  const stage = {
+    setTorusUnfold: (way) => said.push(way ? way.cell : 'bare'), setSkin() {}, setTorusTile: (tile) => said.push(tile ? 'a picture' : 'bare'), setFine() {}, card: () => 'desktop_high', side: () => 1100,
+    keepLast: (moving) => said.push(moving ? 'the last picture stays, and the figure is to go elsewhere' : 'the last picture stays'),
+  };
+  const disc = { cellScale: 1, whole: true, cover: 1, scaleE: 200, setChart() {}, setZoom() {}, putAside() {}, invalidateSize() {} };
+  const print = createTorusPrint({ stage, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [layer] }, disc, page, isDark: () => true });
+  whole(makeOpen(page.view.m));
+  if (page.view.m.kind === 'H') giveFigure(page.view.m, createBodyFigure(page.view.m));
+  return { page, print, box, of, press() { print.changes(); page.layout.decomposing = false; box.width = box.height = 700; }, later(ms) { clock += ms; } };
+}
+
+test('as Unfold puts the scissors away the figure keeps the picture that it wears until the next one is drawn', (t) => {
   // (the picture of the small pane had just been drawn, 334 px wide with the names of the ends and the marks in it, and for one frame the figure wore all of it, laid as the next was to lie: 134 levels
   // over 16 % of the pane on *2223 in Clocks)
-  const canvas = () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }), had = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle };
-  globalThis.document = { createElement: canvas };
-  globalThis.getComputedStyle = () => ({ display: 'block', visibility: 'visible' });
-  try {
-    for (const sig of ['*2223', '*642', '2222']) {
-      const page = { view: { m: makeModel(parseSignature(sig)), chartKind: 'disc' }, print: { kind: 'clocks', cut: 'own', torusMode: 'paint' }, layout: { decomposing: true, mainTab: 'surface' }, pane: {} };
-      const box = { left: 0, top: 0, width: 334, height: 328 }, layer = Object.assign(canvas(), { width: 668, height: 656, id: 'c2', classList: { contains: () => false }, getBoundingClientRect: () => box });
-      const said = [], of = () => said.splice(0);
-      const stage = { setTorusUnfold: (way) => said.push(way ? way.cell : 'bare'), setSkin() {}, setTorusTile: (tile) => said.push(tile ? 'a picture' : 'bare'), setFine() {}, card: () => 'desktop_high', side: () => 1100 };
-      const disc = { cellScale: 1, whole: true, cover: 1, scaleE: 200, setChart() {}, setZoom() {}, putAside() {}, invalidateSize() {} };
-      const print = createTorusPrint({ stage, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [layer] }, disc, page, isDark: () => true });
-      whole(makeOpen(page.view.m));
-      if (page.view.m.kind === 'H') giveFigure(page.view.m, createBodyFigure(page.view.m));
-      print.reset('paint', 1);
-      const small = of().at(-1);
-      print.paint(); print.paint();
-      assert.deepEqual([...new Set(of())], ['a picture'], `${sig}: cut, the figure wears the small pane's picture`);
-      // The scissors go. The page has drawn the small pane once more, for this very turn.
-      page.layout.decomposing = false; box.width = box.height = 700;
-      print.paint();
-      assert.deepEqual(of(), [], `${sig}: the stage is told of nothing before there is a picture of it`);
-      // The next one has been drawn as the page then stood.
-      print.paint();
-      const [picture, now, ...more] = of();
-      assert.equal(picture, 'a picture');
-      assert.ok(now !== small && now?.lens, `${sig}: and with the new picture where it is read`);
-      assert.deepEqual(more, []);
-      // A press at once: the way is told, whatever the figure wears.
-      page.layout.decomposing = true; print.paint(); print.paint(); page.layout.decomposing = false; print.paint(); of();
-      print.unfold({ t: 0.99, tile: 0 });
-      assert.ok(of().some((s) => s?.lens), `${sig}: an opening is not held back`);
-    }
-  } finally { Object.assign(globalThis, had); }
+  for (const sig of ['*2223', '*642', '2222']) {
+    const { page, print, of, press } = figureOf(t, sig);
+    print.reset('paint', 1);
+    const small = of().at(-1);
+    print.paint(); print.paint();
+    assert.deepEqual([...new Set(of())], ['a picture'], `${sig}: cut, the figure wears the small pane's picture`);
+    // The scissors go. The page has drawn the small pane once more, for this very turn.
+    press();
+    assert.deepEqual(of(), ['the last picture stays, and the figure is to go elsewhere'], sig);
+    print.paint();
+    assert.deepEqual(of(), [], `${sig}: the stage is told of nothing before there is a picture of it`);
+    // The next one has been drawn as the page then stood.
+    print.paint();
+    const [last, picture, now, ...more] = of();
+    assert.deepEqual([last, picture], ['the last picture stays', 'a picture'], `${sig}: what stood there goes over the new one`);
+    assert.ok(now !== small && now?.lens, `${sig}: and with the new picture where it is read`);
+    assert.deepEqual(more, []);
+    // (one that runs on gives way to nothing: it is the same picture a moment later)
+    print.paint(); print.paint();
+    assert.deepEqual([...new Set(of())], ['a picture']);
+    // A press at once: the way is told, whatever the figure wears.
+    page.layout.decomposing = true; print.paint(); print.paint(); page.layout.decomposing = false; print.paint(); of();
+    print.unfold({ t: 0.99, tile: 0 });
+    assert.ok(of().some((s) => s?.lens), `${sig}: an opening is not held back`);
+  }
+});
+
+test('as Unfold begins and ends, whatever stood there goes over what comes after it: a print that a bare figure takes as well, and the figure\'s own picture once it is folded back', (t) => {
+  for (const [sig, kind] of [['2222', 'jets'], ['442', 'kagome'], ['xx', 'clocks'], ['oo', 'pebbles']]) {
+    // The scissors hold the figure apart with nothing on it, or its print has just been told anew: it has no picture as yet.
+    const { print, of, press, later } = figureOf(t, sig, { kind });
+    press();
+    print.reset('paint', 1); of();
+    print.paint();
+    assert.deepEqual(of().slice(0, 2), ['the last picture stays', 'a picture'], `${sig}: its print goes over the bare figure`);
+    // It opens. No picture of the way is laid over the next one.
+    for (const [t, tile] of [[0.98, 0], [0.4, 0], [0, 0], [0, 0.5], [0, 1], [0, 0.3], [0.6, 0]]) { print.unfold({ t, tile }); print.paint(); }
+    assert.ok(!of().some((s) => String(s).startsWith('the last picture')), `${sig}: nothing of that on the way`);
+    // Shut again, and the view with the copies goes.
+    print.unfold({ t: 1, tile: 0 }); of();
+    print.unfold(null);
+    assert.equal(of()[0], 'the last picture stays, and the figure is to go elsewhere', `${sig}: asked before anything is changed`);
+    print.paint(); print.paint(); print.paint();
+    const after = of(), own = after.indexOf('the last picture stays');
+    assert.ok(own < 0 || after[own + 1] === 'a picture', `${sig}: where its own picture is another one, the last goes over that`);
+    // A print of another kind, long after: a choice of his, and no part of an opening.
+    later(4000);
+    print.reset('paint', 1); of(); print.paint();
+    assert.ok(!of().includes('the last picture stays'), `${sig}: long after a press nothing stays`);
+  }
 });
