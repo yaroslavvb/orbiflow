@@ -16,7 +16,7 @@ import { cullHypBall } from '../src/chain-gl-insts.js';
 import { createTileSheets, levelOf } from '../src/chain-gl-sheets.js';
 import { enterDeepFromChart, deepProjectInto, deepViewRadius } from '../src/hyp-deep-zoom.js';
 import { radialEnds } from '../src/radial-chart.js';
-import { sheetOf, sheetLevelFor, stepAt } from '../src/tile-sheet.js';
+import { indexAt, sheetOf, sheetLevelFor, stepAt } from '../src/tile-sheet.js';
 import { createProxyMockGl } from './_gl-mock.js';
 
 const KLEIN = 'k=ooo&p=adC.beA.cfB.def&c=3.93594624883_0.375_1_o0/3.93594624883_0.375_2_o1/3.93594624883_0.375_3_o2/3.93594624883_0.375_0/3.93594624883_0.375_0/3.93594624883_0.375_0';
@@ -146,17 +146,23 @@ test('in a radial view a copy is as fine as the largest scale at any of its plac
 });
 
 test('zoomed in past 16 a copy is as fine as it is large there, a tile that runs out to the rim too', () => {
-  for (const [name, model, print] of [CASES[2], CASES[3]]) for (const chart of ['disc', 'uhp', 'band']) for (const [zoom, dir] of [[24, 1.6], [300, 1.6]]) {
+  for (const [name, model, print] of [CASES[2], CASES[3]]) for (const chart of ['disc', 'uhp', 'band', 'klein']) for (const [zoom, dir] of [[24, 1.6], [300, 1.6]]) {
     const m = model(), collar = print(m), W = 1212, H = 1082, { deep, T_enter } = enterDeepFromChart(chartGeom(chart, W, H), W, H, Math.log(zoom));
     // (the hand has gone some way before it zoomed: to a place of the plane that lies `dir` round)
     const f = frameOf(m, collar, { chart, R: 6.4, V: mul(T_enter, mul(turn(dir), mul(slide(1.1), turn(0.7 - dir)))) }), G = chartGeom(chart, W, H, 0, zoom, W, 0, 0, deep);
-    const back = collar.byPar | 0, entryOf = (t) => (t.y < 0 ? null : collar[back && t.par ? t.y + back : t.y]), sheets = createTileSheets(), { ctx } = card();
+    const back = collar.byPar | 0, entryOf = (t) => (t.y < 0 ? null : collar[back && t.par ? t.y + back : t.y]), sheets = createTileSheets(), { ctx, did } = card();
     // (the walk goes as far as the window sees: page-scene-reach.js)
     f.scene.tiles = f.scene.tiles.filter((t) => entryOf(t) && Math.acosh(Math.max(1, t.Mc[8])) < deepViewRadius(deep, W, H) + sheetOf(entryOf(t)).bounds.maxR);
     assert.equal(sheets.draw(ctx, { ...f, G }), true);
     // (the old mesh had 1848 corners to a copy of ∗842 and eleven thousand to one of 23∞, whatever its size)
     const { corners, tiles } = sheets.last();
     assert.ok(tiles > 0 && corners < 9e6, `${name}, ${chart} at ${zoom}, ${dir}: ${(corners / 1e6).toFixed(1)} million corners for ${tiles} copies`);
+    // (Klein's chart bends no line, and its pieces are their corners alone; but far inside the deep camera shows it by a disc about its own middle, and
+    // until 24 Dec 2026 they were drawn from their corners there too)
+    const straight = chart === 'klein' && deep.mode !== 2, finest = new Map();
+    if (chart === 'klein') assert.equal(deep.mode, zoom === 24 ? 3 : 2, 'by the rim, and far inside');
+    for (const t of f.scene.tiles) { const sheet = sheetOf(entryOf(t)), level = levelOf({ ...f, G }, sheet, t.Mc); if (level >= 0) finest.set(sheet, Math.max(level, finest.get(sheet) || 0)); }
+    for (const [sheet, level] of finest) assert.ok(did.draws.some((d) => d.prog === 'fill' && d.many === indexAt(sheet, straight && sheet.straight ? 0 : level).fills), `${name}, ${chart} at ${zoom}: pieces of level ${level}`);
     // no chord of a copy stands off its side by more than a quarter of a pixel where it is seen
     const asked = [];
     for (const t of f.scene.tiles) {

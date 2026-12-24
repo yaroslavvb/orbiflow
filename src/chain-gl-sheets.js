@@ -163,6 +163,11 @@ function pictureOf({ G, useCull }) {
 }
 /** That largest scale, for the sides of one sheet: Klein's chart bends none that is a line of the plane. */
 const mostOf = ({ most, unbent }, sheet) => (unbent && sheet.straight ? Math.min(KLEIN_PX, most) : most);
+/**
+ * Are the plane's lines straight in the picture, all of them? In Klein's chart they are, and in the deep camera by its rim; the one that stands
+ * far inside shows a disc about its own middle, whatever the chart, and bends them (hyp-deep-zoom.js, modes 3 and 2).
+ */
+const linesStraight = ({ isKlein, G: { deep } }) => isKlein && !(deep && deep.mode === 2);
 
 /** A radial view's scale goes by the height z over the middle alone. Here it is by steps of z, ROUND_STEPS to its doubling, and the most there is in each. */
 const ROUND_STEPS = 32, round = { kind: -1, reach: 0, px: 0, at: new Float64Array(24 * ROUND_STEPS) };
@@ -268,12 +273,12 @@ export function createTileSheets() {
    * Which levels of kind k are drawn: a copy may be finer than it needs to be, so the copies of a level can go with those of the next that
    * is drawn, for the numbers that its mesh has more, and save a group of their own. The least of all the ways to do that.
    */
-  function mergeLevels(sheet, cards, k, inKlein) {
+  function mergeLevels(sheet, cards, k, straight) {
     let m = 0, n = 0;
     for (let l = 0; l < LEVELS; l++) {
       if (!counts[k * LEVELS + l]) continue;
       n += counts[k * LEVELS + l];
-      const { fills, lines } = indexAt(sheet, l), each = inKlein && sheet.straight ? lines : fills + lines;
+      const { fills, lines } = indexAt(sheet, l), each = straight && sheet.straight ? lines : fills + lines;
       let best = Infinity;
       for (let i = 0; i <= m; i++) { const cost = i ? least[i - 1] + each * (n - upTo[i - 1]) : each * n; if (cost < best) { best = cost; from[m] = i; } }
       at[m] = k * LEVELS + l; upTo[m] = n; least[m] = best + GROUP_COST + (cards[l] ? 0 : MAKING_COST * (fills + lines));
@@ -301,7 +306,7 @@ export function createTileSheets() {
       counts[group[i]]++;
       n++;
     }
-    for (let k = 0; k < kinds; k++) if (sheets[k]) mergeLevels(sheets[k], cards[k], k, frame.isKlein);
+    for (let k = 0; k < kinds; k++) if (sheets[k]) mergeLevels(sheets[k], cards[k], k, linesStraight(frame));
     return n;
   }
 
@@ -332,8 +337,8 @@ export function createTileSheets() {
       };
       if (!sheet) continue;
       const g0 = k * LEVELS;
-      // (Klein's chart bends no line: a piece whose sides are all lines is its corners there, for every copy)
-      if (part === 0 && frame.isKlein && sheet.straight) { let n = 0; for (let l = 0; l < LEVELS; l++) n += counts[g0 + l]; lay(0, starts[g0], n); } else for (let l = 0; l < LEVELS; l++) if (counts[g0 + l]) lay(l, starts[g0 + l], counts[g0 + l]);
+      // (where the picture bends no line, a piece whose sides are all lines is its corners, for every copy)
+      if (part === 0 && linesStraight(frame) && sheet.straight) { let n = 0; for (let l = 0; l < LEVELS; l++) n += counts[g0 + l]; lay(0, starts[g0], n); } else for (let l = 0; l < LEVELS; l++) if (counts[g0 + l]) lay(l, starts[g0 + l], counts[g0 + l]);
     }
   }
 
