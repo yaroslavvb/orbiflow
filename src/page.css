@@ -264,9 +264,11 @@ html.no-topline .fps-row { display: none; }
   .views-note[data-drop="up"] { top: auto; bottom: calc(100% + 6px); }
   .views-note:not([data-form="list"]) { padding: 8px 10px; }
   .views-note:not([data-form="list"]) .views-in { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 0; }
-  /* (five or six views in two columns of three, down the one and then down the other, where one column has no room:
-     views-stand.js. The row in front is told by its ground and its drawing's rim, as it is in one column) */
-  .views-note[data-cols="2"] .views-rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); grid-auto-columns: minmax(0, 1fr); gap: 2px 4px; }
+  /* (four views in two columns of two, five or six in two of three, down the one and then down the other, where one
+     column has no room or would slide the key from under the finger: views-stand.js. The row in front is told by its
+     ground and its drawing's rim, as it is in one column) */
+  .views-note[data-cols="2"] .views-rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: minmax(0, 1fr); gap: 2px 4px; }
+  .views-note[data-cols="2"][data-many="1"] .views-rows { grid-template-rows: repeat(3, auto); }
   .views-note[data-cols="2"] .views-row { padding: 5px 6px; gap: 8px; }
   .views-note[data-cols="2"] .views-name { font-size: 14px; }
   .views-note[data-cols="2"] .views-chk { display: none; }

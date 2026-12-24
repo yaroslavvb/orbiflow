@@ -45,7 +45,7 @@ export function createViewsUI(deps) {
   const { stage2, barEl, chartBtn, viewsKey, viewsNote, viewsHeadEl, viewsRowsEl, viewsNowName, still, page } = deps;
 
   let viewsOpen = false, viewsFor = '';
-  const stand = createViewsStand({ note: viewsNote, still, isOpen: () => viewsOpen, measureFoot: deps.hostFoot });
+  const stand = createViewsStand({ note: viewsNote, key: viewsKey, still, isOpen: () => viewsOpen, measureFoot: deps.hostFoot });
   const told = (open) => { if (typeof deps.onViewsNoteChange === 'function') deps.onViewsNoteChange(open); };
 
   /** The views of the surface on the page, in the order the key goes through them, and the one in front. */
@@ -101,7 +101,7 @@ export function createViewsUI(deps) {
     if (viewsFor !== sig) {
       viewsFor = sig;
       fillViews(viewsRowsEl, v, (id) => viewRow(v, id));
-      viewsNote.dataset.many = rows.length > 4 ? '1' : '';   // (page.css: the rows of a phone on its side, and two columns: views-stand.js)
+      viewsNote.dataset.many = rows.length > 4 ? '1' : '';   // (page.css: the rows of a phone on its side, and how tall two columns are)
       stand.formAnew();                                      // (another surface's views: a list of another length)
     }
     viewsHeadEl.textContent = viewsHead(rows.length);
