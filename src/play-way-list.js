@@ -30,7 +30,7 @@ function addLines({ lines }, id, word, names, title) {
   });
 }
 
-export function addOrbits({ m, namer, places, feats, meta, points }) {
+export function addOrbits({ m, byId, places, feats, meta, points }) {
   const items = coneFeaturesOf(m), made = [];
   for (const ord of [...new Set(items.map((x) => x.order))].sort((a, b) => b - a)) {
     const group = items.filter((x) => x.order === ord);
@@ -39,7 +39,7 @@ export function addOrbits({ m, namer, places, feats, meta, points }) {
       const id = group.length === 1 ? `orbit.${ord}` : `orbit.${ord}.${idx}`, no = group.length > 1 ? ` #${idx + 1}` : '';
       // (the point's own place: a cone or a corner of the hyperbolic plane by its number, of the plane and the sphere by its feature)
       const pid = m.kind === 'H' ? (it.source === 'corner' ? 'k' : 'f') + it.key : (feats[it.key] ? feats[it.key].key : null);
-      const pl = pid ? namer.byId.get(pid) : null;
+      const pl = pid ? byId.get(pid) : null;
       const name = pl ? ofPlace(pl, 'turn') : plain(m.kind === 'S' ? `${ord}-fold${no}` : `Orbit ${ord}${no}`, 'turn');
       const title = m.kind === 'S' ? `Turn about the ${ord}-fold axis ${name.label}` : `Orbit the ${ord}-fold point ${name.label}`;
       made.push({ way: { id, title, kind: 'orbit', name }, at: pl ? places.indexOf(pl) : 1e9 });
@@ -49,7 +49,7 @@ export function addOrbits({ m, namer, places, feats, meta, points }) {
   for (const { way } of made) points.push(way);
 }
 
-export function addHoros({ m, onHalfPlane, namer, places, feats, meta, points, moves }) {
+export function addHoros({ m, onHalfPlane, byId, places, feats, meta, points, moves }) {
   if (!cusped(m.st)) {
     if (!onHalfPlane) return;
     meta.horos = [{ f: null }];
@@ -60,7 +60,7 @@ export function addHoros({ m, onHalfPlane, namer, places, feats, meta, points, m
   const cusps = feats.map((ft, f) => (ft.kind === 'cusp' ? f : -1)).filter((f) => f >= 0);
   meta.horos = cusps.length ? cusps.map((f) => ({ f })) : [{ f: null }];
   meta.horos.forEach(({ f }, i) => {
-    const pl = f !== null ? namer.byId.get('f' + f) : (ideals.length === 1 ? ideals[0] : null);
+    const pl = f !== null ? byId.get('f' + f) : (ideals.length === 1 ? ideals[0] : null);
     const name = pl ? ofPlace(pl, 'limit') : plain('Horocycle', 'ideal');
     const title = pl ? `Glide along the horocycle of ${name.label}` : 'Glide along cusp horocycle';
     points.push({ id: meta.horos.length === 1 ? 'horo' : `horo.${i}`, title, kind: onHalfPlane ? 'line' : 'orbit', name });
@@ -68,13 +68,13 @@ export function addHoros({ m, onHalfPlane, namer, places, feats, meta, points, m
 }
 
 export function addMirrors(w) {
-  const { m, grp, sc, meta } = w;
+  const { m, grp, meta } = w;
   // (of a frieze laid flat, the mirror along the strip alone)
   const flat = w.isFrieze && w.laidFlat, along = (t) => !flat || Math.abs(t[1]) < 0.25;
   const own = ofType(grp, 'mirror').filter((g) => !flat || (g.what.axis?.dir && along(g.what.axis.dir)));
   const seen = () => (m.kind === 'H'
-    ? (m.st.B || 0) > (m.st.F || 0) || !!m.st.mirrorDouble || (sc.lines || []).some((l) => l.mirror) || (sc.segs || []).length > 0
-    : m.kind === 'S' ? (sc.mirrors || []).length > 0 : (sc.lines || []).some((l) => l.mirror && along(l.t || [1, 0])));
+    ? (m.st.B || 0) > (m.st.F || 0) || !!m.st.mirrorDouble || (w.sc.lines || []).some((l) => l.mirror) || (w.sc.segs || []).length > 0
+    : m.kind === 'S' ? (w.sc.mirrors || []).length > 0 : (w.sc.lines || []).some((l) => l.mirror && along(l.t || [1, 0])));
   meta.mirrors = own.length > 0 ? own.map((g) => ({ M: g.M })) : seen() ? [{ M: null }] : [];
   const its = w.places.filter((pl) => pl.kind === 'mirror'), only = meta.mirrors.length === 1 && its.length === 1 ? its[0] : null;
   const verb = m.kind === 'S' || w.isRosette ? 'Roll' : 'Slide';
@@ -123,20 +123,22 @@ function linesOfCuts({ m, sc }) {
   return out;
 }
 
-export function addGlides(w, weaveNow) {
-  w.meta.glides = glidesOf(w, weaveNow);
+export function addGlides(w) {
+  w.meta.glides = glidesOf(w);
   addLines(w, 'glide', 'glide', w.meta.glides.map((x) => w.named(x.M)), (label, own) => (own ? `Slide along the crosscap ${label}` : 'Slide along a glide axis'));
 }
 
 /** The group's own glides; where it names none, one for all of them on a hyperbolic surface, one for each heading on the plane (`t`: on the surface itself, for the list stands while the picture is turned). */
-function glidesOf({ m, grp, sc, isFrieze }, weaveNow) {
-  const own = ofType(grp, 'glide').map((g) => ({ M: g.M })), axes = sc.glides || [];
+function glidesOf(w) {
+  const { m, grp, isFrieze } = w;
+  if (m.kind === 'H' && m.st.elementary) return [];
+  const own = ofType(grp, 'glide').map((g) => ({ M: g.M }));
   if (m.kind === 'H') {
-    if (m.st.elementary) return [];
     if (own.length) return own;
-    const W = weaveNow(m);
+    const W = w.weaveNow(m);
     return (m.st.X || 0) > 0 || (W && W.classes && W.classes.some((c) => c.glide)) ? [{ M: null }] : [];
   }
+  const axes = w.sc.glides || [];
   if (isFrieze) return axes.length > 0 ? [{ M: own.length ? own[0].M : null, t: [1, 0] }] : [];
   if (own.length) return own;
   const seen = new Set(), out = [], V = m.st.view;
@@ -152,11 +154,11 @@ function glidesOf({ m, grp, sc, isFrieze }, weaveNow) {
   return out;
 }
 
-export function addCuts({ m, sc, places, meta, lines }) {
-  const cuts = cutsOf(m);
+export function addCuts(w) {
+  const { m, places, meta, lines } = w, cuts = cutsOf(m);
   // (the ids count every cut that could be followed, as they did: dir=cut.1 of an address still means the same cut)
   if (m.kind === 'H') meta.cuts = cuts.filter((c) => !(c.mir !== undefined && !c.open));
-  else if ((sc.lines || []).some((l) => (l.c !== undefined || l.waist) && !l.mirror)) meta.cuts = cuts;
+  else if ((w.sc.lines || []).some((l) => (l.c !== undefined || l.waist) && !l.mirror)) meta.cuts = cuts;
   const has = new Set(lines.map((x) => x.name.label));
   meta.cuts.forEach((c, i) => {
     if (c.arc !== undefined) return;

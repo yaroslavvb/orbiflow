@@ -44,8 +44,8 @@ test('n-1216-141431: Cut lets go of the two it cut between; a tap still points a
 test("Reload's centre-on finds its place in the scene of the home view, not of the view before the move", () => {
   const js = pageSrc();
   const f = js.slice(js.indexOf('function centreOn(pt) {'), js.indexOf('function centreOnWay() {'));
-  const home = f.indexOf('centre(keepGo);'), stale = f.indexOf('scStale = true;'), scene = f.indexOf('ensureScene()');
-  assert.ok(home > 0 && stale > home && scene > stale, 'centre(), then the scene told stale, then the scene asked for');
+  const home = f.indexOf('goHome(keepGo);'), stale = f.indexOf('scStale = true;'), scene = f.indexOf('ensureScene()');
+  assert.ok(home > 0 && stale > home && scene > stale, 'goHome(), then the scene told stale, then the scene asked for');
 });
 
 test('n-1217-135114: every way home is one act (wayHome), and Play goes on through it', () => {
@@ -53,9 +53,9 @@ test('n-1217-135114: every way home is one act (wayHome), and Play goes on throu
   const at = js.indexOf('function wayHome() {');
   assert.ok(at > 0, 'the way home is one function');
   const f = js.slice(at, js.indexOf('\n}\n', at));
-  assert.match(f, /if \(centreOnWay\(\)\) return;/, "a generator of Play's list comes to the middle first");
-  assert.match(f, /const keepGo = play\.asked\(\);\s*centre\(keepGo\);/, 'Play is set aside, not stopped');
-  assert.match(f, /play\.takeUp\(keepGo\)/, 'and taken up again from home');
+  assert.match(f, /if \(!centreOnWay\(\)\) centre\(play\.asked\(\)\);/, "a generator of Play's list comes to the middle first; with none, home, and Play is set aside, not stopped");
+  const arrive = js.slice(js.indexOf('function arrive(keepGo) {'), js.indexOf('function showCut('));
+  assert.match(arrive, /if \(!\(keepGo && play\.takeUp\(keepGo\)\)\)/, 'and taken up again where the picture arrives');
   assert.match(js, /onReset: \(\) => wayHome\(\),/, 'a double click on the picture is the way home');
   // (Reload's press, the keys 0 and Home and the double click over the pane ask for the way home, never for centre() alone)
   const input = ui.slice(ui.indexOf('export function installPageInputListeners('));

@@ -1,9 +1,38 @@
 // place-target.js — where a named place of the surface (gen-names.js, namedPlaces) stands in the picture: its copy nearest
 // the middle, for Reload's list to bring there (page-places.js), and which place stands under a point of the picture.
+// copyNear is the walk that finds such a copy, for the ways of Play as well (play-way-near.js).
 
 import { conePoint } from './tree.js';
 import { isCorner } from './model.js';
+import { scene } from './pattern.js';
+import { tileHere } from './tile-locate.js';
+import { rootTile } from './tile-walk.js';
 import { apply, dist, footOn, horoDist, horoFoot, mcross, mdot, reflect, slide, ORIGIN } from './hyp.js';
+
+/** How far from the middle of the picture: a point p of the plane, a line by its normal n, a cusp by its point X at infinity (as far as its horocycle of length 1). */
+const offMiddle = ({ p, n, X }) => (p ? dist(ORIGIN, p) : n ? Math.asinh(Math.abs(n[2])) : Math.log(X[2]));
+/**
+ * Of the copies of something on the hyperbolic surface m, the one nearest the middle of the picture, as { p }, { n } or
+ * { X }: what find(sc) takes for it out of a scene. Null: there is none within `most`. The scene is walked to 2, to 3, to 4
+ * and on, no farther than the answer needs, for a press or a key waits for it. (Until Wed 23 Dec 2026 Reload walked to 8
+ * whatever it looked for, 52,000 tiles on ∗642: at 12 of 21 such presses his phone was late, by 75 ms at the median.)
+ *
+ * What is found within the R of a walk is the nearest of all. The walk goes from the tile under the middle to its
+ * neighbours, and on from every tile that comes within R (tile-walk.js, tilesNear). It meets all of those, for the
+ * straight way from the middle to any of them keeps within R, and whatever is within R lies on one of them. But of a tile
+ * at its rim a scene lists what is farther out too, a port by half its cut's length and a cusp at any distance: the first
+ * of those need not be the nearest (on ooo and ooxx it was not), and says only how far the next walk has to go at the most.
+ * (A walk of one tile: the middle is out in an open funnel, and the page's own tile, where it began, is not near.)
+ */
+export function copyNear(m, most, find) {
+  if (m.st.elementary) return find(scene(m, most, { cache: false }));
+  const from = tileHere(m.geo) || rootTile(m.geo);
+  for (let R = 2; ;) {
+    const sc = scene(m, R, { cache: false, skipSegs: true, from }), x = find(sc), d = x ? offMiddle(x) : Infinity;
+    if (R >= most || (d < R - 1e-6 && sc.tiles.length > 1)) return x;
+    R = Math.min(most, R + 1, d > R ? d + 1e-5 : most);
+  }
+}
 
 /** Of these points the one with the least far(p), the first of equals; null for none. */
 const least = (pts, far) => pts.reduce((best, p) => (best === null || far(p) < far(best) ? p : best), null);
@@ -43,21 +72,26 @@ function copiesInPlane(pt, sc) {
 }
 function inHyperbolicPlane(m, pt, sc) {
   const isPoint = pt.kind === 'cone' || pt.kind === 'cusp' ? pt.f !== undefined : isCorner(pt) && pt.k !== undefined;
+  /** The nearest of its(scene): in the scene that is given, or in one that is walked for it. */
+  const copy = (its) => {
+    const one = (x) => { const p = nearest(its(x)); return p && { p }; }, at = sc ? one(sc) : copyNear(m, 8, one);
+    return at && at.p;
+  };
   let p = null;
   if (isPoint) {
     p = ownPlace(m, pt);
-    if (!isPlace(p)) p = nearest(copiesInPlane(pt, sc));
+    if (!isPlace(p)) p = copy((x) => copiesInPlane(pt, x));
   } else if (pt.line !== undefined) {
-    if (pt.kind === 'port') p = nearest((sc?.rows || []).filter((r) => r.c === pt.line && (pt.s === undefined || r.s === pt.s)).map((r) => r.p));
-    if (!p) p = nearest([...(sc?.lines || []), ...(sc?.funnels || []), ...(sc?.glides || [])].filter((l) => l.c === pt.line && l.n).map((l) => footOn(ORIGIN, l.n)));
+    if (pt.kind === 'port') p = copy((x) => (x.rows || []).filter((r) => r.c === pt.line && (pt.s === undefined || r.s === pt.s)).map((r) => r.p));
+    if (!p) p = copy((x) => [...(x.lines || []), ...(x.funnels || []), ...(x.glides || [])].filter((l) => l.c === pt.line && l.n).map((l) => footOn(ORIGIN, l.n)));
   }
   return p && { kind: 'H', p, S: slide(p, ORIGIN) };
 }
 
 /**
- * Where is the place `pt` of the model `m`, which stands at home? sc: its scene there (page-scene.js). { kind: 'S' | 'E' |
- * 'H', p }, and on a hyperbolic surface S, the slide that brings it to the middle; null for the origin, and for a place
- * that is not in sight.
+ * Where is the place `pt` of the model `m`, which stands at home? sc: its scene there (page-scene.js); a hyperbolic surface
+ * needs none, and is walked only where its own pieces do not have the place. { kind: 'S' | 'E' | 'H', p }, and on a
+ * hyperbolic surface S, the slide that brings it to the middle; null for the origin, and for a place that is not in sight.
  */
 export function findSpecialTarget(m, pt, sc = null) {
   if (!m || !pt || pt.kind === 'origin') return null;

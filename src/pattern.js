@@ -18,7 +18,6 @@
 import { I3, FLIP_X, mul, apply, det, flipOf, mdot, mcross, dist, neg, tangentToward, frameAt, pointOn, posOf, footOf, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
 import { cuspArms, tilesNear, tilesAroundPoint, cullByDirection, geoMaxHexR } from './tile-walk.js';
-import { tileHere } from './tile-locate.js';
 import { cuspMiddle, twinBorder, seamsMirror } from './tree.js';
 import { TileSet } from './tile-set.js';
 import { createIncrementalTiler } from './tiler.js';
@@ -1451,7 +1450,7 @@ export function scene(model, R, opts = null) {
     if (onlyLines) keptLines(out, kept, geo, st, tiles, rv, reach);
     else keptMarks(out, kept, geo, st, tiles, rv, win, reach, skipSegs);
   } else {
-    const tiles = out.tiles = tilesNear(geo, reach.rWalk, { from: tileHere(geo) || undefined, dirCull: reach.dirCull, uhpFrustum: win.tileFrustum });
+    const tiles = out.tiles = tilesNear(geo, reach.rWalk, { from: opts && opts.from, dirCull: reach.dirCull, uhpFrustum: win.tileFrustum });
     if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);
     else freshMarks(out, geo, st, tiles, win, reach, skipSegs);
   }
