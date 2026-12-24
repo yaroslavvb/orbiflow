@@ -347,6 +347,7 @@ function through({ m, src, T, keep }, U, out) {
  *   lifts                  for each piece of the tile { back, at }: where each patch stands on it (carries the patch's own coordinates to the home frame)
  *   fit                    how the ends were matched: given back as `as`, the same surface at another Length or Twist is laid the same way, whatever
  *                          its new shape would like best, so that a slider moves the print and never makes it jump
+ *                          (one made by hand needs `at`, `turn` and `crowns` only: the rest is found)
  * null where the two do not list the same ends in the same order: a cut made another way (the four pairs of pants of Klein's surface).
  */
 export function skinMap(model, scene, prefer = () => 0, as = null) {
