@@ -230,3 +230,25 @@ test('past 16 times both rows that ask the shutter for a finished picture hand i
   assert.deepEqual(asked, [['mesh', deep], ['2d-blur', deep]]);
   assert.notEqual(path, ROWS['2d-blur'].path);
 });
+
+// His ask of Wed 23 Dec 2026, 12:40: "problems with rendering speed, drops in frames, hitches". The globe's programs are made warm while a picture rests, by a
+// pixel that is drawn on the canvas itself, and a canvas keeps nothing of a picture that has been shown: the pattern was gone from the screen until it was drawn
+// again, 40 to 135 ms later where Chrome draws in software, once in a visit (3333 typed over a flat symbol in the half-plane).
+test('a picture that rests is on its canvas still after the globe is made warm there', async (t) => {
+  const gl = makeGL(), drawn = []; let into = null, cut = false;
+  gl.bindFramebuffer = (_, to) => { into = to; };
+  gl.enable = (what) => { if (what === gl.SCISSOR_TEST) cut = true; };
+  gl.disable = (what) => { if (what === gl.SCISSOR_TEST) cut = false; };
+  gl.drawArrays = gl.drawArraysInstanced = () => { if (!into) drawn.push(cut ? 'a pixel' : 'the picture'); };
+  const D = await withDisc(t, gl), take = () => drawn.splice(0).filter((x, i, all) => x !== all[i - 1]);
+  D.draw({
+    kind: 'H', chart: 'disc', colors: ['#345'], names: null, collar: [Object.assign([Object.assign([], { look: 'mail' })], { strands: true })],
+    scene: { cones: [{ f: 0, p: [0, 0, 1] }], lines: [], segs: [], glides: [], rims: [] }, useDomainGL: false, rest: true,
+  });
+  assert.equal(D.renderPath(), ROWS['strands-gl'].path);
+  assert.equal(take().at(-1), 'the picture');
+  D.prepareGLTargets();
+  assert.deepEqual(take(), ['a pixel', 'the picture']);
+  D.prepareGLTargets();
+  assert.deepEqual(take(), [], 'once: at the next rest nothing is drawn');
+});
