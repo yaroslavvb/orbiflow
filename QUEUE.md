@@ -709,7 +709,9 @@ marks. Which prints, and by which painter, is the table of `src/plan-views.js`.
 - **A cusp's arms on the band.** A tile with a cusp is measured by an outline cut off inside the horoball (`src/pants.js`,
   `CUSP_TRIM`), so the tiles whose arm alone comes into the picture were not walked, and a print laid by tiles had black
   holes beside a cusp that a hand had brought near. The radial views, Poincaré's disc and Klein's have them since Tue 22 Dec
-  2026 (`src/tile-walk.js`, `cuspArms`); the band and the half-plane, whose walk goes by the window's box, were not looked at.
+  2026 (`src/tile-walk.js`, `cuspArms`), the band and the half-plane since Thu 24 Dec 2026 (`src/stars-kept.js`, down to where a unit has
+  3 px). Where the tiles come from the tiler's list there (a slider in the hand, a thing chosen, a view deep in a zoom) the arms are still not
+  walked, and the holes have the print's mean colour in them; on a surface with an open end beside its cusps they show the ground.
 - **Into the sweeps** (principle 1): the four are not in `CHARTS`, so the canaries, the Play, pop and ghost gates,
   golden frames and the night's lab do not open them. A list of every hyperbolic view with the prints each draws
   (the table of `src/plan-views.js`) would let the gates take them; the lab's device code needs his approval to change.

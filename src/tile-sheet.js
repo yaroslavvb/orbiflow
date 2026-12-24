@@ -26,12 +26,13 @@
 // (chain-gl-geom.js, evenTris, says why).
 //
 //   sheetOf(entry)             the entry's sheet, made once for the entry; null where it holds a strand that is none of these
+//   starSheetsOf(collar, stars)   the sheets of the surface's stars (stars-kept.js): what all the tiles round a point hold, as one
 //   sheetLevelFor(sheet, kPx)  the level for a copy with kPx device px to the unit where it is largest
 //   leastOn(sheet.hull, a, b, c, of)  how near a copy comes: the least of a x + b y + c z on the tile (below)
 //   levelMesh(sheet, level)    { bytes, index, corners, fills, thin, bold }: SHEET_STRIDE bytes a corner (see `emit`), and how many
 //                              of the index's numbers are the pieces', the thin lines' and the bold lines', in that order
 
-import { dist, unitPt } from './hyp.js';
+import { apply, det, dist, triArea, unitPt } from './hyp.js';
 import { sampleHypSeg, madeOf, normalsOf } from './hyp-pieces.js';
 import { hypOutwardPt } from './chain-gl-geom.js';
 
@@ -50,23 +51,44 @@ const sheets = new WeakMap();
 export function sheetOf(entry) {
   if (!entry) return null;
   let made = sheets.get(entry);
-  if (made === undefined) sheets.set(entry, (made = entry.strands ? makeSheet(entry) : null));
+  if (made === undefined) sheets.set(entry, (made = entry.strands ? makeSheet([{ entry }]) : null));
   return made;
 }
 
-function makeSheet(entry) {
+const starred = new WeakMap();
+/**
+ * The sheets of the kinds of stars that a surface has, for the print `collar` (an entry for every kind of tile; with byPar one for the
+ * back of a pair of pants too, so many further on), each in its star's own frame. null for one that has nothing to draw; and null for
+ * them all, where a strand of the print is no part of a sheet.
+ */
+export function starSheetsOf(collar, stars) {
+  let got = starred.get(collar);
+  if (!got || got.stars !== stars) {
+    const back = collar.byPar | 0, entryOf = ({ y, par }) => collar[back && par ? y + back : y];
+    const whole = Array.from(collar).every((entry) => !entry || !entry.length || sheetOf(entry));
+    got = { stars, list: whole ? stars.map(({ tiles }) => { const held = tiles.map((t) => ({ entry: entryOf(t), at: t.at })).filter(({ entry }) => entry && entry.length); return held.length ? makeSheet(held) : null; }) : null };
+    starred.set(collar, got);
+  }
+  return got.list;
+}
+/** A side of a piece as the motion `at` has it. */
+const carried = (side, at) => ({ ...side, from: side.from && apply(at, side.from), at: (t) => apply(at, side.at(t)) });
+
+/** One sheet of what the entries hold, each as it stands, or where the motion `at` takes it: a mirror image wears its other ink. */
+function makeSheet(held) {
   const inks = [], looks = [], pieces = [], lines = [];
   // (an ink is a colour and what it is laid as: a thin line's is mixed with the edge's, by the painter)
   const inkOf = (kind, hex) => { let i = inks.findIndex((q) => q.kind === kind && q.hex === hex); if (i < 0) i = inks.push({ kind, hex }) - 1; return i; };
   const lookOf = (s) => { let i = looks.findIndex((q) => q.look === s.look && q.rib === s.rib && q.wmax === s.wmax); if (i < 0) i = looks.push({ look: s.look, rib: s.rib, wmax: s.wmax }) - 1; return i; };
   let top = 1, longest = 0, straight = true;
   const rises = (p) => { if (p[2] > top) top = p[2]; };
-  for (const s of entry) {
-    const of = s && madeOf(s);
-    if (!of || !s.color) return null;
-    const flip = s.flipColor || s.color;
+  for (const { entry, at } of held) for (const s of entry) {
+    const made = s && madeOf(s);
+    if (!made || !s.color) return null;
+    const over = !!at && det(at) < 0, ink = over ? s.flipColor || s.color : s.color, flip = over ? s.color : s.flipColor || s.color;
+    const of = !at ? made : made.map(s.look === 'fill' ? (side) => carried(side, at) : (p) => apply(at, p));
     if (s.look === 'fill') {
-      const piece = pieceOf(of, inkOf('fill', s.color), inkOf('fill', flip));
+      const piece = pieceOf(of, inkOf('fill', ink), inkOf('fill', flip));
       if (!piece) continue;
       pieces.push(piece);
       piece.P.forEach(rises);
@@ -76,7 +98,7 @@ function makeSheet(entry) {
       const [a, b] = of, len = dist(a, b);
       rises(a); rises(b);
       longest = Math.max(longest, len);
-      lines.push({ a, b, len, bold: s.look === 'plain', look: lookOf(s), ink: inkOf(s.look, s.color), flip: inkOf(s.look, flip) });
+      lines.push({ a, b, len, bold: s.look === 'plain', look: lookOf(s), ink: inkOf(s.look, ink), flip: inkOf(s.look, flip) });
     } else return null;
   }
   if (inks.length > SHEET_INKS || looks.length > SHEET_LOOKS) return null;
@@ -85,7 +107,7 @@ function makeSheet(entry) {
   const round = pieces.flatMap((p) => p.rim.filter((e) => !e.side.straight).flatMap((e) => [0.25, 0.5, 0.75].map((u) => e.side.at(e.t0 + u * (e.t1 - e.t0)))));
   const maxR = Math.acosh(top), grow = Math.exp(maxR), corners = pieces.flatMap((p) => p.P).concat(lines.flatMap((l) => [l.a, l.b]), round);
   return {
-    inks, looks, pieces, lines, longest, straight,
+    inks, looks, pieces, lines, longest, straight, many: held.length > 1,
     most: longest > FINEST ? Math.min(SHEET_LEVELS - 1, Math.ceil(Math.log2(longest / FINEST))) : 0,
     // (how far it goes from its tile's place, by the names the painter's cull reads: chain-gl-insts.js, cullHypBall)
     bounds: { maxR, maxScaleMul: grow, expNegMaxR: 1 / grow, coshMaxR: top, sinhMaxR: Math.sinh(maxR) },
@@ -95,7 +117,7 @@ function makeSheet(entry) {
 }
 
 /** The smallest convex tile that holds the points: its corners and its sides' normals, by their coordinates, and the cosh of how long each side is. null for fewer than three. */
-function hullOf(points) {
+export function hullOf(points) {
   // (on Klein's disc, where the plane's lines are straight: from the leftmost point round, below and then above)
   const all = points.map((p) => ({ p, x: p[0] / p[2], y: p[1] / p[2] })).sort((a, b) => a.x - b.x || a.y - b.y);
   const half = (list) => { const out = []; for (const q of list) { while (out.length > 1) { const [a, b] = out.slice(-2); if ((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x) > 1e-12) break; out.pop(); } out.push(q); } return out.slice(0, -1); };
@@ -167,7 +189,9 @@ function pieceOf(sides, ink, flip) {
   const T = [];
   for (let i = 1; i + 1 < n; i++) T.push(0, i, i + 1);
   evenIn(T, P);
-  return { P, rim, T, ink, flip };
+  let area = 0;
+  for (let i = 0; i < T.length; i += 3) area += triArea(P[T[i]], P[T[i + 1]], P[T[i + 2]]);
+  return { P, rim, T, ink, flip, area };
 }
 
 /** Does the outline run clockwise, seen from above? On Klein's disc, where the plane's lines are straight. */

@@ -1,4 +1,5 @@
 import { section, errors, ok } from '../harness.mjs';
+import { GROUNDS, edgeRows } from '../helpers/edge-rows.mjs';
 import { ringLight } from '../helpers/ring-light.mjs';
 import { standAt } from '../helpers/stand-at.mjs';
 import { stepped } from '../helpers/stepped.mjs';
@@ -69,5 +70,31 @@ section('his note of Tue 22 Dec 2026, 12:59, at o2 in the log-radial disc ("I\'m
     ok(Math.abs(g.rest.rim - g.rest.in) < 3, 'his view at rest: the last twentieth of the radius is as light as the picture inside it (it was 20 of 45)', `(L* ${n1(g.rest.rim)} at the rim, ${n1(g.rest.in)} inside)`);
     ok(g.fast.every((x) => x.blur && Math.abs(x.moving - x.still) < 2), 'and at 12 and 60 px a frame the rim is as light as the same place at rest', `(${g.fast.map((x) => `${x.pace} px: ${n1(x.moving)} moving, ${n1(x.still)} at rest`).join('; ')})`);
   }
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 40);
+
+// ---- the edge of the band's picture and of the half-plane's, where a print laid by tiles has more pieces than an eye tells apart. His note of Wed 23 Dec 2026,
+// 17:42, of 642 on the band: "it's not meeting the 60 fps. It's jumpy." A list cut shorter as the picture moves would have mended that, and shown: a
+// strip of 6 to 11 px at the top and the foot would have lost its pieces under the hand and got them back as it let go. So the list is short and one, at rest and
+// in motion (src/stars-kept.js), and here the outermost rows are read in every frame of a slow stroke and of a flick (helpers/edge-rows.mjs).
+section('his note of Wed 23 Dec 2026, 17:42, on the iPad ("I\'m scrolling down in the band view for 642, and it\'s not meeting the 60 fps. It\'s jumpy"): at the edge of the band and of the half-plane no row of pixels of the Quotient changes its light in the frame in which a stroke begins or ends, and no ground of the page shows, to the corners', async () => {
+  const err0 = errors.length, seams = [], bare = [], said = [], n1 = (x) => x.toFixed(1);
+  const SLOW = Array(14).fill(1.5), FLICK = [6, 14, 22, 28, 28, 24, 16];
+  for (const [device, theme, sigs] of [['ipad-chrome', 'dark', ['642', '237', '*642', '3333', 'oo', '23i']], ['ipad-chrome', 'light', ['642', '3333', '23i']], ['pixel-10', 'dark', ['642']]]) for (const chart of ['band', 'uhp']) {
+    const address = (sig) => `k=${sig}&chart=${chart}&print=quotient&marks=0&dec=0&theme=${theme}`, { ctx, page } = await stepped(address(sigs[0]), device);
+    await page.evaluate(edgeRows, GROUNDS);
+    for (const sig of sigs) {
+      if (sig !== sigs[0]) await standAt(page, address(sig));
+      for (const [name, paces] of [['slowly', SLOW], ['a flick', FLICK]]) {
+        const r = await page.evaluate((p) => window.__edge.way(p), paces), line = `${sig} ${chart}, ${name}${device === 'pixel-10' ? ', on the phone' : ''}${theme === 'light' ? ', light' : ''}: ${n1(Math.max(r.begins.most, r.ends.most))} (a frame of the motion ${n1(r.usual)}), ground ${(100 * r.corner).toFixed(1)} %`;
+        said.push(line);
+        if (!(r.paths.length === 1 && r.blurred > (name === 'slowly' ? -1 : 3) && Math.max(r.begins.most, r.ends.most, r.still) < r.usual + 2)) seams.push(line);
+        if (!(r.bare < 0.002 && r.corner < 0.01)) bare.push(line);
+      }
+    }
+    await ctx.close();
+  }
+  ok(!seams.length && said.length === 40, 'the 24 outermost rows of pixels, on six surfaces, two charts, by night and by day, at the size of the iPad and of the phone: none changes by more in the frame in which the exposure begins or ends, or while the picture stands, than in a frame of the motion and 2 of CIELAB', seams.length ? seams.join('; ') : `(${said.join('; ')})`);
+  ok(!bare.length, 'and in no frame is there ground of the page in the outer 8 px, nor in the last 60 px of either end (a hundredth there)', bare.join('; '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 40);

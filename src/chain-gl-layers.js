@@ -33,14 +33,14 @@ for (let i = 0; i <= RING_TINT_SEGS; i++) {
 function drawGroundLayer(ctx, frame) {
   if (!frame.drawGround) return;
   const { gl, groundP, emptyVao } = ctx;
-  const { W, targetW, H, targetH, G, gCol, isEuclid } = frame;
+  const { W, targetW, H, targetH, G, isEuclid } = frame, col = ctx.sheets.ground(ctx, frame) || frame.gCol;
   gl.disable(gl.BLEND);
   bindChartProgram(ctx, frame, groundP, emptyVao);
   gl.uniform2f(groundP.u.uInvPxScale, W / targetW, H / targetH);
   if (groundP.u.uOpaqueRim !== undefined && groundP.u.uOpaqueRim !== null) {
     gl.uniform1f(groundP.u.uOpaqueRim, (frame.useBlur && !isEuclid && G.chartId !== UHP_ID && G.chartId !== BAND_ID) ? 1.0 : 0.0);
   }
-  gl.uniform3f(groundP.u.uGround, gCol[0], gCol[1], gCol[2]);
+  gl.uniform3f(groundP.u.uGround, col[0], col[1], col[2]);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 

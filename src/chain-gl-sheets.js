@@ -1,26 +1,31 @@
 // chain-gl-sheets.js — the layers that are laid tile by tile (the Quotient, the Fan, the Pants) as the chain renderer
-// draws them: the sheet of every kind of tile (tile-sheet.js) at the places of its copies, each as fine as it is large.
+// draws them: the sheet of every kind of tile (tile-sheet.js) at the places of its copies, each as fine as it is large. Where the
+// frame's list tells the tiles by the star (stars-kept.js), a copy is a star, and has the sheet of all its tiles.
 //
-// A frame writes one place for a tile that is in sight, whatever its sheet holds, sends them all at once, and draws the
+// A frame writes one place for a copy that is in sight, whatever its sheet holds, sends them all at once, and draws the
 // copies of one kind and one fineness together: the pieces of every kind first, then the thin lines, then the cuts. The laws of what is
 // drawn are those of the strands it stands for (chain-gl-ribbons.js): the soft edge round a piece, the width a line has on the
 // screen and how it fades, the fade toward the scene's end. tile-sheet.js says why, with his notes.
 //
-//   createTileSheets() -> { draw(ctx, frame), lays(ctx, collar), warm(ctx), warmPrograms(ctx, common), forget(), last() }
+//   createTileSheets() -> { draw(ctx, frame), ground(ctx, frame), lays(ctx, collar), warm(ctx), warmPrograms(ctx, common), forget(), last() }
 //     draw    lays the frame's layer; false where it is not laid by tiles, or holds a strand that is no part of a sheet
+//     ground  the colour of the layer where its pieces are too small to be told apart: what the half-plane's picture and the band's are drawn on
 //     lays    whether it would, so that nobody else tells it where the copies stand (disc.js, copiesByTile)
 //     warm    makes ahead, at rest, every fineness that the layer drawn last can come to need where the picture stands
 //     forget  the card has lost all that was on it
-//     last    what the last frame came to: { tiles, draws, corners }
+//     last    what the last frame came to: { tiles, draws, corners }, of the stars as many as were laid for `tiles`
 
 import { GLSL_HEAD, HYP_EDGE_FADE_GLSL, createGlBuffer, createLruPool, safeDel } from './gl-utils.js';
 import { CHART_RIM_UNIFORMS, CHART_RIM_COV_GLSL, PROJ_GLSL, NDC_GLSL, RIBBON_WIDTH_GLSL } from './chain-gl-shaders.js';
-import { mul } from './hyp.js';
+import { dist, mul } from './hyp.js';
 import { scaleMax } from './chart.js';
-import { rimRgb } from './chain-gl-geom.js';
-import { parseHexRgb } from './gl-math.js';
+import { parseCssColor, rimRgb } from './chain-gl-geom.js';
+import { lightIn, lightOut, parseHexRgb } from './gl-math.js';
 import { toColor3, bindChartProgram, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
-import { SHEET_STRIDE, SHEET_INKS, SHEET_LOOKS, SHEET_LEVELS as LEVELS, sheetOf, sheetLevelFor, leastOn, levelMesh } from './tile-sheet.js';
+import { SHEET_STRIDE, SHEET_INKS, SHEET_LOOKS, SHEET_LEVELS as LEVELS, sheetOf, starSheetsOf, sheetLevelFor, leastOn, levelMesh } from './tile-sheet.js';
+import { HORN } from './hyp-pieces.js';
+import { mirrorInk4, mirrorPen } from './marks.js';
+import { getSceneMeta } from './pattern.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { radialEnds } from './radial-chart.js';
 import { deepPixelScale, deepViewRadius } from './hyp-deep-zoom.js';
@@ -43,6 +48,9 @@ const SHEET_FS_HEAD = `${GLSL_HEAD}flat in vec3 vInk;
 in vec2 vCssPos;
 `;
 
+/** Where a unit has fewer px than the second no line is whole, and from the first down there is none (RIBBON_WIDTH_GLSL); and what the mean of the last of them is taken at, px to the unit: the light of the rows beside it. */
+const LINES_OUT = [1.05, 1.28], MEAN_PX = 2;
+
 /** The pieces: a corner on the soft edge is drawn out 0.65 px beyond the rim, and has faded there (COMMA_VS). */
 export const SHEET_FILL_VS = `${SHEET_VS_HEAD}out float vAlpha;
 void main() {
@@ -63,8 +71,15 @@ export const SHEET_FILL_FS = `${SHEET_FS_HEAD}in float vAlpha;
 ${CHART_RIM_UNIFORMS}uniform vec2 uFadeZ;
 out vec4 o;
 ${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}
+// By the edge of the half-plane and of the band the pieces go out where the lines do, if the ground is their mean (uFadeZ: LINES_OUT): the last
+// pixels were pieces without their lines, a bright row on a dark one.
+float pieceFade() {
+  if ((uChart != 1 && uChart != 4) || !(uFadeZ.y > uFadeZ.x)) return hypEdgeFade();
+  float d = uChart == 1 ? uUhp.x - vCssPos.y : 1.57079632679 * uUhp.y - abs(uSize.y > uSize.x ? vCssPos.x - uCenter.x : vCssPos.y - uCenter.y);
+  return smoothstep(uFadeZ.x, uFadeZ.y, uChart == 1 ? d : uUhp.y * sin(d / uUhp.y));
+}
 void main() {
-  float a = vAlpha * chartRimCov(vCssPos) * hypEdgeFade();
+  float a = vAlpha * chartRimCov(vCssPos) * pieceFade();
   if (a <= 0.002) discard;
   o = vec4(vInk * a, a);
 }`;
@@ -124,6 +139,8 @@ void main() {
 
 /** A tile whose copy has fewer px to the unit than this even where it is largest is not drawn; and how far out of the picture one may stand, px. */
 const LEAST_PX = 0.92, PAD_PX = 24;
+/** A star is small where its nearest place has fewer of the picture's own pixels to the unit. */
+const STAR_SMALL = 64;
 
 /**
  * What of the chart the picture holds: `most`, the largest scale that any place of it has, px to the unit, as the bend of
@@ -172,7 +189,53 @@ export function levelOf(frame, sheet, T, picture = pictureOf(frame.G)) {
   const level = sheetLevelFor(sheet, Math.min(px * bounds.maxScaleMul, picture.most) * fboDpr);
   if (!level || !hull) return level;
   px = nearPx(G, sheet, T, picture);
+  // (of the dozen tiles of a small star one is as near as that, and the others stand off: they are cut by half of it. The chords of
+  // the nearest may then be out by two fifths of a pixel, and those of the others by less than they were)
+  if (sheet.many && px * fboDpr < STAR_SMALL) px *= 0.5;
   return px > 0 ? Math.min(level, sheetLevelFor(sheet, px * fboDpr)) : -1;
+}
+
+/** Does the line from a to b run along a side of the outline (tile-sheet.js, hullOf)? */
+function onOutline({ n, nx, ny, nz }, a, b) {
+  const off = (p, k) => Math.abs(p[0] * nx[k] + p[1] * ny[k] - p[2] * nz[k]) > 1e-6 * p[2];
+  for (let k = 0; k < n; k++) if (!off(a, k) && !off(b, k)) return true;
+  return false;
+}
+/**
+ * What the pieces and the lines of these sheets come to where they are too small to be told apart, a unit being `kPx` px: their mean, as
+ * light. The lines go over the pieces as wide and as faint as they are drawn there (RIBBON_WIDTH_GLSL), and over one another as they fall.
+ */
+export function meanInk(sheets, kPx, { ribbon, zWmax, edgeRgb }, ribbonWmax) {
+  const light = [0, 0, 0], inks = [], step = Math.min(1, Math.max(0, (kPx - LINES_OUT[0]) / (LINES_OUT[1] - LINES_OUT[0]))), seen = step * step * (3 - 2 * step);
+  let area = 0, cover = 0;
+  const over = [0, 0, 0];
+  for (const sheet of sheets) {
+    // (half of a pair of pants that is squeezed onto its waist is a line of its neighbours)
+    if (!sheet || !sheet.pieces.length) continue;
+    // (a tile has its mirror image beside it, in the other inks)
+    for (const piece of sheet.pieces) { area += piece.area; for (const i of [piece.ink, piece.flip]) inks.push([parseHexRgb(sheet.inks[i].hex), piece.area / 2]); }
+    for (const { a, b, len, look, ink } of sheet.lines) {
+      const { look: kind, rib, wmax } = sheet.looks[look], w0 = 2 * (rib || ribbon) * kPx, thin = kind === 'edge', w = Math.min(ribbonWmax({ wmax }, zWmax), Math.max(thin ? 0.8 : 0.5, w0));
+      // (down a cusp's arm the lines close in on one another: from where the arm is as narrow as a line they cover no more of it)
+      const far = len > HORN - 1 ? len - HORN + 2 + Math.max(0, Math.log(kPx / w)) : len;
+      // (a line along the tile's outline is laid a second time by the tile beyond it: half of what the two come to is this one's)
+      const faint = seen * (thin ? Math.min(1, Math.max(0.2, w0) / 0.8) : 1), c = (far * w * faint * (onOutline(sheet.hull, a, b) ? 1 - faint / 2 : 1)) / kPx;
+      const rgb = parseHexRgb(sheet.inks[ink].hex), q = thin ? rimRgb(rgb, edgeRgb) : rgb;
+      cover += c;
+      for (let i = 0; i < 3; i++) over[i] += c * q[i];
+    }
+  }
+  const under = area > 0 ? Math.exp(-cover / area) : 0;
+  for (const [rgb, a] of inks) rgb.forEach((v, i) => { light[i] += (lightIn(under * v + (cover > 0 ? ((1 - under) * over[i]) / cover : 0)) * a) / area; });
+  return area > 0 ? light.map(lightOut) : null;
+}
+
+/** The same where the group's mirrors are shown over them, and lie as close: each stretch once, between a tile and its image (chain-gl-lines.js, layHypSegs). */
+function underMirrors(rgb, sheets, { model, collar, mirrorInk, dark }) {
+  const long = getSceneMeta(model.geo, model.st).reduce((sum, { collarSegs }) => sum + (collarSegs || []).reduce((s, { a, b }) => s + dist(a, b), 0), 0);
+  const area = (collar.byPar ? 1 : 2) * sheets.reduce((sum, sheet) => sum + (sheet ? sheet.pieces.reduce((s, p) => s + p.area, 0) : 0), 0);
+  const ink = parseCssColor(mirrorInk, mirrorInk4(dark)), seen = 1 - Math.exp((-ink[3] * long * mirrorPen(false)) / (area * MEAN_PX));
+  return rgb.map((v, i) => v + (ink[i] - v) * seen);
 }
 
 /** The buffer that is bound holds a sheet's corners (tile-sheet.js, emit); or its copies' places, one for each. */
@@ -190,21 +253,38 @@ export function createTileSheets() {
   const layers = createLruPool(3, free);
   let places = new Float32Array(9 * 1024), group = new Int16Array(1024), room = 0;
   let counts = new Int32Array(0), starts = new Int32Array(0), drawn = null;
+  const listed = { n: 0, kind: new Int32Array(0), place: new Float64Array(0) }, one = new Float64Array(9), means = new WeakMap();
   const told = { tiles: 0, draws: 0, corners: 0 }, ink = new Float32Array(3 * SHEET_INKS), looks = new Float32Array(4 * SHEET_LOOKS);
 
   function free({ gl, cards }) {
     for (const levels of cards) for (const c of levels) if (c) { safeDel(gl, 'deleteVertexArray', c.vao); safeDel(gl, 'deleteBuffer', c.vbo); safeDel(gl, 'deleteBuffer', c.ibo); }
   }
 
-  /** The layer's sheets, with what of them is on the card: null where a strand of it is no part of a sheet. */
-  function layerOf(gl, collar) {
-    let layer = layers.get(collar);
+  /** The layer's sheets, by the tile or by the surface's stars, with what of them is on the card: null where a strand of it is no part of a sheet. */
+  function layerOf(gl, collar, stars = null) {
+    const made = stars ? starSheetsOf(collar, stars) : null, key = made || collar;
+    let layer = layers.get(key);
     if (layer) return layer.sheets ? layer : null;
-    const sheets = Array.from(collar, sheetOf), whole = sheets.every((s, k) => s || !collar[k] || !collar[k].length);
+    if (stars && !made) return null;
+    const sheets = made || Array.from(collar, sheetOf), whole = !!made || sheets.every((s, k) => s || !collar[k] || !collar[k].length);
     layer = { gl, sheets: whole ? sheets : null, cards: sheets.map(() => []), top: sheets.map(() => 0) };
-    layers.set(collar, layer);
-    layers.trim(collar);
+    layers.set(key, layer);
+    layers.trim(key);
     return whole ? layer : null;
+  }
+  /** The frame's list as numbers: of what kind each copy is (-1: of none that has a sheet), and where it stands. One that is kept so (stars-kept.js, Stars) as it is; and one of tiles copied. */
+  function listOf(frame, tiles, kinds) {
+    if (tiles.place) return tiles;
+    const { collar, model } = frame, back = collar.byPar | 0, C = model && model.geo ? model.geo.C : null, n = tiles.length;
+    if (listed.kind.length < n) { listed.kind = new Int32Array(2 * n); listed.place = new Float64Array(18 * n); }
+    for (let i = 0; i < n; i++) {
+      // (a tile that comes without the frame at its middle: a scene that was not walked by the tiler)
+      const t = tiles[i], k = t && t.y >= 0 ? (back && t.par ? t.y + back : t.y) : -1, T = k >= 0 && k < kinds ? t.Mc || (t.M && C && C[t.y] ? mul(t.M, C[t.y]) : null) : null;
+      listed.kind[i] = T ? k : -1;
+      if (T) for (let c = 0; c < 9; c++) listed.place[9 * i + c] = T[c];
+    }
+    listed.n = n;
+    return listed;
   }
 
   /** A sheet at one fineness, on the card. */
@@ -223,19 +303,20 @@ export function createTileSheets() {
     return (layer.cards[k][level] = { vao, vbo, ibo, boundVbo: ctx.sheetInstVbo, boundOff: 0, type: wide === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, wide, parts: [[0, fills], [fills, thin], [fills + thin, bold]] });
   }
 
-  /** Every tile in sight is put in its group, by its kind and by how fine it is wanted: how many are drawn. */
-  function sortTiles(frame, layer, tiles, held) {
-    const { G, collar, fboDpr } = frame, back = collar.byPar | 0, { sheets, top } = layer, kinds = sheets.length, picture = pictureOf(G);
-    if (group.length < tiles.length) group = new Int16Array(2 * tiles.length);
+  /** Every copy in sight is put in its group, by its kind and by how fine it is wanted: how many are drawn. */
+  function sortCopies(frame, layer, list) {
+    const { G, fboDpr } = frame, { sheets, top } = layer, kinds = sheets.length, picture = pictureOf(G), { kind, place } = list;
+    if (group.length < list.n) group = new Int16Array(2 * list.n);
     if (counts.length !== kinds * LEVELS) { counts = new Int32Array(kinds * LEVELS); starts = new Int32Array(kinds * LEVELS); }
     counts.fill(0);
     for (let k = 0; k < kinds; k++) if (sheets[k]) top[k] = Math.max(top[k], sheetLevelFor(sheets[k], picture.most * fboDpr));
     let n = 0;
-    for (let i = 0; i < tiles.length; i++) {
-      const t = tiles[i];
+    for (let i = 0; i < list.n; i++) {
+      const k = kind[i], sheet = k >= 0 ? sheets[k] : null;
       group[i] = -1;
-      if (!t || t.y < 0) continue;
-      const k = back && t.par ? t.y + back : t.y, sheet = k < kinds ? sheets[k] : null, T = sheet ? t.Mc || held(t, i) : null, level = T ? levelOf(frame, sheet, T, picture) : -1;
+      if (!sheet) continue;
+      for (let c = 0; c < 9; c++) one[c] = place[9 * i + c];
+      const level = levelOf(frame, sheet, one, picture);
       if (level < 0) continue;
       group[i] = k * LEVELS + level;
       counts[group[i]]++;
@@ -245,11 +326,15 @@ export function createTileSheets() {
   }
 
   /** Their places, group after group, sent to the card in one go. */
-  function sendPlaces(ctx, frame, tiles, held, n) {
+  function sendPlaces(ctx, frame, list, n) {
     const { gl, sheetInstVbo } = ctx, G = frame.isUhp ? frame.G : null;
     for (let g = 0, at = 0; g < counts.length; g++) { starts[g] = at; at += counts[g]; }
     if (places.length < 9 * n) places = new Float32Array(Math.max(2 * places.length, 9 * n));
-    for (let i = 0; i < tiles.length; i++) if (group[i] >= 0) writeInstMat3(places, starts[group[i]]++, tiles[i].Mc || held(tiles[i], i), G);
+    for (let i = 0; i < list.n; i++) {
+      if (group[i] < 0) continue;
+      for (let c = 0; c < 9; c++) one[c] = list.place[9 * i + c];
+      writeInstMat3(places, starts[group[i]]++, one, G);
+    }
     for (let g = 0; g < counts.length; g++) starts[g] -= counts[g];
     gl.bindBuffer(gl.ARRAY_BUFFER, sheetInstVbo);
     if (room < places.length) { room = places.length; gl.bufferData(gl.ARRAY_BUFFER, places.byteLength, gl.DYNAMIC_DRAW); }
@@ -276,24 +361,22 @@ export function createTileSheets() {
   }
 
   function draw(ctx, frame) {
-    const { collar, scene, model, sharpLinear, edgeRgb, zWmax, ribbon } = frame, tiles = scene && scene.tiles, { gl, sheetFillP, sheetLineP } = ctx;
+    const { collar, scene, sharpLinear, edgeRgb, zWmax, ribbon } = frame, tiles = scene && scene.tiles, { gl, sheetFillP, sheetLineP } = ctx;
     if (!collar.byTile || !tiles || frame.isEuclid || !sheetFillP || !sheetLineP) return false;
-    const layer = layerOf(gl, collar);
+    const layer = layerOf(gl, collar, tiles.stars);
     if (!layer) return false;
     drawn = layer;
-    // (a tile that comes without the frame at its middle: a scene that was not walked by the tiler)
-    const C = model && model.geo ? model.geo.C : null, made = [];
-    const held = (t, i) => made[i] || (made[i] = t.M && C && C[t.y] ? mul(t.M, C[t.y]) : null);
-    const n = sortTiles(frame, layer, tiles, held);
+    const list = listOf(frame, tiles, layer.sheets.length), n = sortCopies(frame, layer, list);
     told.tiles = n; told.draws = told.corners = 0;
     if (!n) return true;
-    sendPlaces(ctx, frame, tiles, held, n);
+    sendPlaces(ctx, frame, list, n);
 
     const inksOf = (u) => (sheet) => {
       sheet.inks.forEach(({ kind, hex }, i) => { const rgb = parseHexRgb(hex); ink.set(toColor3(kind === 'edge' ? rimRgb(rgb, edgeRgb) : rgb, sharpLinear), 3 * i); });
       gl.uniform3fv(u.uInk, ink);
     };
     bindChartProgram(ctx, frame, sheetFillP);
+    if (ground(ctx, frame)) gl.uniform2f(sheetFillP.u.uFadeZ, LINES_OUT[0], LINES_OUT[1]);
     drawPart(ctx, frame, layer, 0, inksOf(sheetFillP.u));
     if (!frame.noLines) {
       bindChartProgram(ctx, frame, sheetLineP);
@@ -307,6 +390,22 @@ export function createTileSheets() {
       drawPart(ctx, frame, layer, 2, before);
     }
     return true;
+  }
+
+  /**
+   * The ground of the half-plane's picture and of the band's: whatever list the tiles come from, along the edge it ends in pieces too small to be
+   * told apart, and what lies under them there is their own colour. null: the page's ground, which an open end parts the tiles to show.
+   */
+  function ground(ctx, frame) {
+    const { collar, model, isUhp, isBand, sharpLinear } = frame;
+    if (!(isUhp || isBand) || !collar || !collar.byTile || !ctx.sheetFillP || !model || model.st.elementary || model.geo.open) return null;
+    let made = means.get(collar);
+    const lines = frame.drawLines && frame.segs && frame.segs.length ? frame.mirrorInk || 'plain' : '', key = `${frame.ribbon}|${frame.zWmax}|${frame.edgeRgb}|${lines}`;
+    if (!made || made.key !== key) {
+      const sheets = Array.from(collar, sheetOf), rgb = meanInk(sheets, MEAN_PX, frame, ctx.ribbonWmax);
+      means.set(collar, (made = { key, rgb: rgb && lines ? underMirrors(rgb, sheets, frame) : rgb }));
+    }
+    return made.rgb && toColor3(made.rgb, sharpLinear);
   }
 
   function warm(ctx) {
@@ -333,5 +432,5 @@ export function createTileSheets() {
     for (const [vao, bufs] of bit) { safeDel(gl, 'deleteVertexArray', vao); for (const b of bufs) safeDel(gl, 'deleteBuffer', b); }
   }
 
-  return { draw, lays: (ctx, collar) => !!(collar.byTile && ctx.sheetFillP && ctx.sheetLineP && layerOf(ctx.gl, collar)), warm, warmPrograms, forget() { layers.clear(); drawn = null; room = 0; }, last: () => ({ ...told }) };
+  return { draw, ground, lays: (ctx, collar) => !!(collar.byTile && ctx.sheetFillP && ctx.sheetLineP && layerOf(ctx.gl, collar)), warm, warmPrograms, forget() { layers.clear(); drawn = null; room = 0; }, last: () => ({ ...told }) };
 }

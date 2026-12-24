@@ -1,0 +1,391 @@
+// stars-kept.js — the surface's copies in sight for a print that is laid tile by tile (the Quotient, the Pants), told by the
+// star and kept from picture to picture. pattern.js, scene(), lists them tile by tile for whoever asks for more than the print.
+//
+// His note of Wed 23 Dec 2026, 17:42, of 642's Quotient on the band, on the iPad: "I'm scrolling down in the band view for 642,
+// and it's not meeting the 60 fps. It's jumpy." Every picture walked 11,900 tiles there, and sorted and sent as many places to
+// the card: 7 and 2 ms of the 11 that its script took. Fewer tiles would have been quicker too, but it is the finest ones, along
+// the picture's edge, that are many, and a picture that leaves them out as it begins to move is another picture. So there is one list, at
+// rest and in motion. On the band and the half-plane it ends where a piece is a pixel and a half wide (page-scene-reach.js, PIECE_DOTS),
+// and beyond that lies the print's own colour (chain-gl-sheets.js, ground).
+//
+// Two things make it short and leave none out:
+//
+//   THE STAR. Tiles are small, and so many, only where the ends of a pair of pants are points of small orders. The tiles round
+//   one such point, the front and the back of the pants by turns, twice its order in all, are one figure: a star. Every tile
+//   that has such a point is in one star, round its point of the highest order. So the stars lay the plane as the tiles do, and
+//   there are 12 times fewer of them on 642, 14 on 237. What a star looks like is one sheet (tile-sheet.js, starSheetsOf), as
+//   what a tile looks like is.
+//   KEPT. As marks-kept.js has the group's marks: the copies stand where one view had them (the anchor), a picture takes in those
+//   that come and lets go of those that leave, and far from the anchor another set is begun, a part at each picture. Here a copy
+//   is told by its whole outline, a cusp's horn with it, and not by its middle, so none that shows is missing; and it is asked
+//   again only when the view has moved as far as that takes.
+//
+//   starsOf(geo)        the surface's kinds of stars: what tiles each has, and which stars lie next to it
+//   createKeptStars()   one for the page: a function that gives the copies in sight (Stars) for a surface as it stands now, or
+//                       null where they cannot be told so: a surface with an open end, whose copies the funnels part
+
+import { I3, mul, mulInto, inv, invInto, apply, fromOrigin } from './hyp.js';
+import { sameMat9 } from './gl-math.js';
+import { TileSet } from './tile-set.js';
+import { tileHere } from './tile-locate.js';
+import { rootTile } from './tile-walk.js';
+import { wholeOf } from './hyp-pieces.js';
+import { hullOf } from './tile-sheet.js';
+import { uhpViewport, protoStats } from './pattern.js';
+
+/** Round a point of a higher order than this the tiles are no star: there would be as many as in the picture. */
+const MOST_ORDER = 12;
+/** The arm of a tile, beyond where its outline is cut off at a cusp (tile-walk.js, cuspArms), is looked for where a unit has so many px and more. Nearer the edge the arms of the tiles that are not listed are thinner than a pixel. */
+const ARM_PX = 3;
+/** How far past the picture a copy is kept, so that a hand that sways does not take the same ones in again and again. */
+const KEEP = 0.15;
+/** How much wider than the picture its window is taken, px: a hand's next step may show it. */
+const PAD_PX = 24;
+/** A step of the view longer than this (its cosh) shows another picture: the copies are walked to from its middle. */
+const JUMP = Math.cosh(1.2);
+/** How far the view may go from the anchor, for a picture that reaches R; and how much sooner the next set is begun, and what part of it a picture takes in (marks-kept.js says why). */
+const farthest = (R) => Math.max(3, Math.min(6, 11.5 - R)), SOONER = 2, PART = 1 / 8, SOME = 60;
+/** So many are the most that are kept. */
+const MOST = 60000;
+
+const kindsOf = new WeakMap();
+/**
+ * The kinds of stars of a surface: { stars, at }. A star is { tiles: [{ y, par, at }], nb: [{ kind, Mc }], hull, most, wide, arms }: its tiles, each
+ * by its frame in the star's own; the stars that share a side with it; its outline, and the cosh and sinh of how far that goes from its middle;
+ * and, by a cusp, the outline with the arms that run to it, or null.
+ * A pair of pants with no such point has its front and its back for stars of one tile. at[2 y + par]: { kind, to }, of which star that
+ * tile is, and how the star's frame comes from the tile's.
+ */
+export function starsOf(geo) {
+  let got = kindsOf.get(geo);
+  if (got) return got;
+  const { hex, nb, Ci } = geo, stars = [], at = [];
+  const across = (y, par, k) => nb[y][par].find((r) => r.via.seam === k).Mc;
+  hex.forEach((H, y) => {
+    let i = -1;
+    H.end.forEach((e, k) => { if (e.kind === 'cone' && e.order <= MOST_ORDER && (i < 0 || e.order > H.end[i].order)) i = k; });
+    if (i < 0) { for (const par of [0, 1]) { at[2 * y + par] = { kind: stars.length, to: I3 }; stars.push({ tiles: [{ y, par, at: I3 }], seams: [] }); } return; }
+    // (the two seams that run to the point are crossed by turns, all the way round it. The star's frame is that of a front tile,
+    // carried to the point: of its turns all are the same star)
+    const seams = [(i + 1) % 3, (i + 2) % 3], to = fromOrigin(apply(Ci[y], H.end[i].P)), tiles = [];
+    at[2 * y] = { kind: stars.length, to }; at[2 * y + 1] = { kind: stars.length, to: mul(across(y, 1, seams[0]), to) };
+    for (let n = 0, Q = inv(to); n < 2 * H.end[i].order; n++) { const par = n % 2; tiles.push({ y, par, at: Q }); Q = mul(Q, across(y, par, seams[par])); }
+    stars.push({ tiles, seams });
+  });
+  stars.forEach((s, kind) => {
+    s.nb = [];
+    for (const t of s.tiles) for (const r of nb[t.y][t.par]) {
+      if (s.seams.includes(r.via.seam)) continue;
+      const to = at[2 * r.y + r.par], Mc = mul(mul(t.at, r.Mc), to.to), same = (k, q) => k === to.kind && Math.abs(Mc[2] - q[2]) + Math.abs(Mc[5] - q[5]) < 1e-6 * (1 + Mc[8]);
+      if (!same(kind, I3) && !s.nb.some((q) => same(q.kind, q.Mc))) s.nb.push({ kind: to.kind, Mc });
+    }
+    const round = (of) => s.tiles.flatMap((t) => { const M = mul(t.at, Ci[t.y]); return of(hex[t.y]).map((v) => apply(M, v)); }), body = round((H) => H.verts);
+    // (a pair of pants squeezed onto its waist has no outline: it is told by how far it goes)
+    s.hull = hullOf(body); s.most = body.reduce((z, p) => Math.max(z, p[2]), 1); s.wide = Math.sqrt(s.most * s.most - 1);
+    s.arms = s.tiles.some((t) => hex[t.y].end.some((e) => e.kind === 'cusp')) ? hullOf(round(wholeOf)) : null;
+  });
+  got = { stars, at, nbs: Math.max(...stars.map((s) => s.nb.length)) };
+  kindsOf.set(geo, got);
+  return got;
+}
+
+/**
+ * What of the plane the picture shows, as the rows by which a place is told, each with the most that it may be there: `row` in the
+ * picture's own coordinates; `sq`, its square: 1, how high a place stands, 0, the same of a point at infinity, -1, how far it is from a line; `lim`; and
+ * `keep`, the same for a copy that is let go. In a round chart (no `vp`) that is a distance from the middle, R. The half-plane's window and
+ * the band's are the pane's, drawn a little wider, down to where a unit has `leastPx`; and what stands over the half-plane's picture, narrower
+ * and narrower, is followed no farther than its corners are. reach: how far from the middle its farthest corner is.
+ */
+function pictureOf(vp, R, leastPx) {
+  const all = (reach, ...rows) => ({
+    reach, n: rows.length, row: Float64Array.from(rows.flatMap(([row]) => row)), size: Float64Array.from(rows, ([row]) => Math.hypot(...row)),
+    sq: Float64Array.from(rows, (r) => r[1]), lim: Float64Array.from(rows, (r) => r[2]), keep: Float64Array.from(rows, (r) => r[3]),
+  });
+  const ball = (r) => [[0, 0, 1], 1, Math.cosh(r), Math.cosh(r + KEEP)], beside = (row, lim = 0) => [row, -1, lim, Math.sinh(Math.asinh(lim) + KEEP)];
+  if (!vp) return all(R, ball(R));
+  const { S, W, H, cx, cy } = vp;
+  if (vp.band) {
+    // (along the strip from one end of the picture to the other, and across it to its edges, or to the picture's where they lie outside)
+    const [a0, a1, c0, c1] = vp.upright ? [cy - H, cy, cx - W, cx] : [-cx, W - cx, cy - H, cy], x0 = (a0 - PAD_PX) / S, x1 = (a1 + PAD_PX) / S;
+    const far = Math.sqrt(Math.max(1, (S / leastPx) ** 2 - 1)), up = (c) => { const y = (c + PAD_PX) / S; return y < 1.55 ? Math.min(far, Math.tan(Math.max(0, y))) : far; };
+    const high = up(c1), deep = up(-c0);
+    return all(
+      Math.acosh(Math.cosh(Math.max(x1, -x0)) * Math.hypot(1, Math.max(high, deep))),
+      beside([0, 1, 0], high), beside([0, -1, 0], deep), beside([Math.cosh(x1), 0, -Math.sinh(x1)]), beside([-Math.cosh(x0), 0, Math.sinh(x0)]),
+    );
+  }
+  const { cosA, sinA, y0 } = vp, x0 = -(cx + PAD_PX) / S, x1 = (W - cx + PAD_PX) / S, low = Math.max(leastPx, y0 - H - PAD_PX) / S, top = Math.max(1, y0 / S);
+  const reach = Math.acosh(Math.max(...[x0, x1].flatMap((u) => [low, top].map((v) => (1 + u * u + v * v) / (2 * v)))));
+  return all(
+    reach, [[-sinA, -cosA, 1], 0, 1 / low, Math.exp(KEEP) / low], ball(reach),
+    beside([cosA + x1 * sinA, x1 * cosA - sinA, -x1]), beside([-cosA - x0 * sinA, sinA - x0 * cosA, x0]),
+  );
+}
+
+/**
+ * The copies in sight as the painter takes them (chain-gl-sheets.js): `n` of them, of what kind each is, and where it stands in the
+ * picture, nine numbers each; and how many px a unit has where the half-plane's list and the band's end. Whoever goes over them is given
+ * their tiles, as scene() lists those.
+ */
+export class Stars {
+  constructor() { this.stars = []; this.leastPx = 0; this.n = 0; this.kind = new Int32Array(0); this.place = new Float64Array(0); }
+  get length() { let sum = 0; for (let i = 0; i < this.n; i++) sum += this.stars[this.kind[i]].tiles.length; return sum; }
+  * [Symbol.iterator]() {
+    for (let i = 0; i < this.n; i++) for (const { y, par, at } of this.stars[this.kind[i]].tiles) yield { y, par, Mc: mul(this.place.subarray(9 * i, 9 * i + 9), at) };
+  }
+}
+
+/** The typed array a with room for n entries of `width` numbers, what is in it kept. */
+const grown = (a, n, width) => { const b = new a.constructor(n * width); b.set(a); return b; };
+
+/** A set of copies: those in the picture, as the view that it was begun in has them. */
+function createSet() {
+  let told = null;                                                                     // the surface's kinds of stars
+  let camWas = null, epoch = 0, rootWas = -1;                                          // the last picture's view, as the surface counts them (geo.cam), and the tile that the page stood on
+  const root = new Float64Array(9), rootNow = new Float64Array(9), step = new Float64Array(9), nine = new Float64Array(9), here = new Float64Array(9);
+  const rv = new Float64Array(9);                                                      // how the picture stands to the anchor
+  let shown = null, shownArms = null, way = 0;                                         // what the picture shows of a tile's body, and of its arms (pictureOf); how far the view has gone, in all
+  const bodyAt = new Float64Array(12), armsAt = new Float64Array(12);                  // the rows of the two as the anchor has them
+
+  // The copies: `frames` where each stands; `stays` the way up to which it is sure to stay in the picture; `comes` the one up to which each of
+  // its neighbours is sure not to come in (Infinity: that one is in), and `alone` the least of those.
+  const at = new TileSet(1024), free = [], queue = [];
+  let top = 0, live = 0, added = 0, gone = 0, room = 256;
+  let frames = new Float64Array(9 * room), stays = new Float64Array(room), alone = new Float64Array(room), comes = null, is = new Uint8Array(room), kind = new Int32Array(room);
+
+  /** The set is begun anew where the view stands, from the copy under its middle: that is in the picture, whatever tend finds round it. */
+  function begin(g, kinds) {
+    if (told !== kinds) { told = kinds; comes = new Float64Array(room * told.nbs); }
+    at.clear(); is.fill(0, 0, top); free.length = 0; top = live = 0;
+    if (!g.cam) { g.cam = I3.slice(); g._expectedView = g.st.view.slice(); g._expectedRoot = g.st.root; }
+    camWas = g.cam; epoch = g.camEpoch || 0; rootWas = g.st.root;
+    rv.set(I3); mulInto(root, g.M[g.st.root], g.C[g.st.root]);
+    shown = shownArms = null; way = 0;
+    const start = tileHere(g) || rootTile(g), to = told.at[2 * start.y + start.par];
+    mulInto(nine, mul(start.M, g.C[start.y]), to.to);
+    copyAt(to.kind);
+  }
+
+  /** How the picture stands to the anchor now, into rv; or why it cannot be told from where it stood. */
+  function follow(g) {
+    if (!g.cam || !(g._expectedRoot === g.st.root && sameMat9(g._expectedView, g.st.view))) return 'the view was set anew';
+    const ep = g.camEpoch || 0;
+    if (ep !== epoch && (ep !== epoch + 1 || !g.camPrev)) return 'the view was set anew';
+    invInto(nine, camWas);
+    if (ep !== epoch) mulInto(nine, g.camPrev, nine);
+    mulInto(step, g.cam, nine);
+    camWas = g.cam; epoch = ep;
+    if (!(step[8] <= JUMP)) return 'the view jumped';
+    // (a step moves a place that stands so high over the middle by no more than that times how far it is from no step; and a few steps, one
+    // after the other, by the product of what each does: so it is the logarithms that are added up, ask)
+    way += Math.log1p(Math.hypot(step[0] - 1, step[1], step[2], step[3], step[4] - 1, step[5], step[6], step[7], step[8] - 1)) + 1e-9;
+    mulInto(rv, step, rv);
+    // (by the very tile that the page stands on, which its other lists are laid from: the hand's steps, added up, part from it by
+    // what each rounds. Where the page has gone over to another tile, that one is noted as the steps have it)
+    mulInto(rootNow, g.M[g.st.root], g.C[g.st.root]);
+    mulInto(nine, invInto(nine, rv), rootNow);
+    if (g.st.root !== rootWas || !oneFrame(nine, root)) { rootWas = g.st.root; root.set(nine); }
+    mulInto(rv, rootNow, invInto(nine, root));
+    return '';
+  }
+  /** Are A and B one tile's frame, but for rounding? */
+  const oneFrame = (A, B) => A[8] * B[8] - A[2] * B[2] - A[5] * B[5] < 1.02 && A[0] * B[0] + A[3] * B[3] - A[6] * B[6] > 0.9 && A[1] * B[1] + A[4] * B[4] - A[7] * B[7] > 0.9;
+
+  // (no two stars of a kind stand so near each other: what rounding leaves of a place, tile-set.js, and more farther out)
+  const near = (z) => Math.max(TileSet.slack(z), 2e-7 * (1 + z));
+  /** The number of the copy of that kind whose frame is `nine`, or -1. */
+  const known = (k) => at.findIdxXYZ(k, 0, nine[2], nine[5], nine[8], near(nine[8]));
+  /** That copy is in the picture from now on, and is to be asked for its neighbours. */
+  function copyAt(k) {
+    const i = free.length ? free.pop() : top++;
+    if (i >= room) { room *= 2; frames = grown(frames, room, 9); stays = grown(stays, room, 1); alone = grown(alone, room, 1); comes = grown(comes, room, told.nbs); is = grown(is, room, 1); kind = grown(kind, room, 1); }
+    at.addIdxXYZ(k, 0, nine[2], nine[5], nine[8], near(nine[8]), i);
+    for (let c = 0, o = 9 * i; c < 9; c++) frames[o + c] = nine[c];
+    is[i] = 1; kind[i] = k; stays[i] = alone[i] = -1;
+    comes.fill(-1, i * told.nbs, (i + 1) * told.nbs);
+    live++; added++;
+    return i;
+  }
+  /** It is not; and may come in again beside each of its neighbours. */
+  function letGo(i) {
+    const { nb } = told.stars[kind[i]], o = 9 * i;
+    at.deleteAt(kind[i], 0, frames[o + 2], frames[o + 5], frames[o + 8], i);
+    is[i] = 0; free.push(i);
+    live--; gone++;
+    for (let c = 0; c < 9; c++) here[c] = frames[o + c];
+    for (let r = 0; r < nb.length; r++) {
+      mulInto(nine, here, nb[r].Mc);
+      const j = known(nb[r].kind);
+      if (j < 0) continue;
+      alone[j] = -1;
+      for (let c = j * told.nbs, to = c + told.nbs; c < to; c++) if (comes[c] === Infinity) comes[c] = -1;
+    }
+  }
+  /** Which of the neighbours of copy i come into the picture: they are added to the queue. */
+  function lookRound(i) {
+    const { nb } = told.stars[kind[i]], first = i * told.nbs;
+    let until = Infinity;
+    for (let c = 0, o = 9 * i; c < 9; c++) here[c] = frames[o + c];
+    for (let r = 0; r < nb.length; r++) {
+      if (!(comes[first + r] > way)) {
+        const k = nb[r].kind;
+        mulInto(nine, here, nb[r].Mc);
+        judge(nine, 0, k, false);
+        if (isIn && known(k) < 0 && live < MOST) queue.push(copyAt(k));
+        comes[first + r] = isIn ? Infinity : way + spare;
+      }
+      if (comes[first + r] < until) until = comes[first + r];
+    }
+    alone[i] = until;
+  }
+
+  /**
+   * How the star of kind k whose frame F has from o on stands to the picture: in it, or not (isIn), and how far the view may still go before
+   * that is another (spare). One that is in (`kept`) is let go only where it is out by KEEP; and by a cusp a copy whose arm shows is in too.
+   */
+  let isIn = false, spare = 0;
+  function judge(F, o, k, kept) {
+    const { hull, most, wide, arms } = told.stars[k];
+    ask(F, o, kept, shown, bodyAt, hull, most, wide);
+    if (!arms) return;
+    const was = isIn, had = spare;
+    ask(F, o, kept, shownArms, armsAt, arms, Infinity, Infinity);
+    // (either will do: it stays as long as the one that lasts, and comes as soon as the first)
+    if (was || isIn) { spare = was && isIn ? Math.max(had, spare) : was ? had : spare; isIn = true; } else spare = Math.min(had, spare);
+  }
+  /**
+   * The same for one outline and the rows of one picture (`rows`: as the anchor has them). A row tells a place p by row · p, and a way w of
+   * the view changes that by no more than |row| |p| (e^w - 1): so of one that is in, the place that is best in is asked; and of one that
+   * is out by a row, how large |p| is beside what the row says there, at the worst of its corners.
+   */
+  function ask(F, o, kept, { n, sq: sqs, lim, keep, size }, rows, hull, most, wide) {
+    const x = F[o + 2], y = F[o + 5], z = F[o + 8], up = rv[6] * x + rv[7] * y + rv[8] * z;
+    let worst = 0, least = Infinity;
+    isIn = true;
+    for (let c = 0; c < n; c++) {
+      const sq = sqs[c], p = rows[3 * c], q = rows[3 * c + 1], r = rows[3 * c + 2], to = kept ? keep[c] : lim[c], v = p * x + q * y + r * z;
+      if (v <= to) { least = Math.min(least, (to - v) / (size[c] * up)); continue; }
+      // (its middle lies out by this row, and some of the star may still come in: no nearer than a disc about it does, and that says it of most)
+      let low = most < Infinity ? most * v - wide * Math.sqrt(v * v - sq) : -Infinity;
+      if (!hull || low > 1.5 * to + 0.2) { thin = low > 0 ? (most * up + wide * Math.sqrt(up * up - 1)) / low : Infinity; lowAt = Infinity; } else {
+        low = lowest(hull, p * F[o] + q * F[o + 3] + r * F[o + 6], p * F[o + 1] + q * F[o + 4] + r * F[o + 7], v, sq,
+          rv[6] * F[o] + rv[7] * F[o + 3] + rv[8] * F[o + 6], rv[6] * F[o + 1] + rv[7] * F[o + 4] + rv[8] * F[o + 7], up);
+      }
+      if (low > to) { isIn = false; worst = Math.max(worst, (1 - to / low) / (size[c] * thin)); } else least = Math.min(least, (to - low) / (size[c] * lowAt));
+    }
+    spare = Math.log1p((isIn ? least : worst) * Math.SQRT1_2);
+  }
+
+  /**
+   * Those that the view has left are let go, and those that it has come to taken in. most: so many are taken in at the most. True when none
+   * is left to be asked for its neighbours.
+   */
+  function tend(picture, forArms, most = Infinity) {
+    const anew = shown !== picture || shownArms !== forArms;                           // (another window, or a zoom: each is asked again)
+    shown = picture; shownArms = forArms;
+    added = gone = 0;
+    for (const [{ n, row }, at] of [[picture, bodyAt], [forArms, armsAt]]) for (let c = 0; c < 3 * n; c += 3) for (let k = 0; k < 3; k++) at[c + k] = row[c] * rv[k] + row[c + 1] * rv[k + 3] + row[c + 2] * rv[k + 6];
+    if (live > 1) {
+      for (let i = 0; i < top; i++) {
+        if (is[i] === 0 || (stays[i] > way && !anew)) continue;
+        judge(frames, 9 * i, kind[i], true);
+        if (isIn) stays[i] = way + spare; else letGo(i);
+      }
+    }
+    queue.length = 0;
+    if (anew) { comes.fill(-1, 0, top * told.nbs); alone.fill(-1, 0, top); }
+    for (let i = 0; i < top; i++) if (is[i] !== 0 && alone[i] <= way) queue.push(i);
+    let q = 0;
+    for (; q < queue.length && added < most; q++) lookRound(queue[q]);
+    return q === queue.length;
+  }
+
+  /** Those in the picture, where they stand in it now, into the list `out`. */
+  function lay(out) {
+    if (out.kind.length < live) { out.kind = new Int32Array(2 * live); out.place = new Float64Array(18 * live); }
+    const { kind: ofKind, place } = out;
+    const r0 = rv[0], r1 = rv[1], r2 = rv[2], r3 = rv[3], r4 = rv[4], r5 = rv[5], r6 = rv[6], r7 = rv[7], r8 = rv[8];
+    let n = 0;
+    for (let i = 0; i < top; i++) {
+      if (is[i] === 0) continue;
+      const o = 9 * i, w = 9 * n;
+      for (let c = 0; c < 3; c++) {
+        const a = frames[o + c], b = frames[o + c + 3], d = frames[o + c + 6];
+        place[w + c] = r0 * a + r1 * b + r2 * d; place[w + c + 3] = r3 * a + r4 * b + r5 * d; place[w + c + 6] = r6 * a + r7 * b + r8 * d;
+      }
+      ofKind[n++] = kind[i];
+    }
+    out.stars = told.stars; out.n = n;
+    return out;
+  }
+
+  return { rv, begin, follow, tend, lay, get live() { return live; }, get added() { return added; }, get gone() { return gone; } };
+}
+
+/**
+ * The least of a x + b y + c z on a star, as leastOn has it (tile-sheet.js); or, where some of it lies on the inner side of a line (of: -1), below 0,
+ * how far the farthest of that does. (u, v, w) tells how high a place stands: lowAt is no less than that where the least is, and thin the
+ * most that it is beside the row's own value at any corner.
+ */
+let lowAt = 0, thin = 0;
+function lowest({ n, x, y, z, nx, ny, nz, long, h }, a, b, c, of, u, v, w) {
+  let least = Infinity, inside = true, most = 0;
+  thin = 0;
+  for (let k = 0; k < n; k++) {
+    const q = (h[k] = a * x[k] + b * y[k] + c * z[k]), up = u * x[k] + v * y[k] + w * z[k];
+    if (q < least) { least = q; lowAt = up; }
+    if (up > most) most = up;
+    if (up > thin * q) thin = q > 0 ? up / q : Infinity;
+  }
+  if (of < 0 && least <= 0) return least;
+  h[n] = h[0];
+  for (let k = 0; k < n; k++) {
+    const s = -(a * nx[k] + b * ny[k] + c * nz[k]), w2 = of + s * s;
+    if (s > 1e-12) inside = false;
+    if (!(w2 > 0)) continue;
+    const foot = Math.sqrt(w2), to = long[k] * foot * (1 + 1e-12);
+    if (foot < least && h[k] <= to && h[k + 1] <= to) { least = foot; lowAt = most; }
+  }
+  return inside && of > 0 ? 1 : least;
+}
+
+export function createKeptStars() {
+  let geo = null, told = null, now = createSet(), next = createSet(), begun = false;   // the set that serves, and the one after it, where that is begun
+  let asked = [], picture = null, forArms = null;                                      // what the picture was made of, and it
+  const list = new Stars();
+
+  /**
+   * The copies in sight for the surface m as it stands. cull: what the walk of the half-plane or the band goes by (page-scene-reach.js,
+   * uhpCullOf), and leastPx, how small a unit is where they are drawn no more; null in a round chart: R, how far out that is drawn, and
+   * `arms`, how far a cusp's arms are looked for.
+   */
+  return function starsNow(m, { cull, R, arms, leastPx }) {
+    const g = m.geo, vp = cull ? uhpViewport() : null;
+    // (the pane tells its window as it draws: one of another chart is no word of this)
+    if (g.open || m.st.elementary || (cull && !(vp && !!vp.band === !!cull.band && Math.abs(vp.cosA - cull.cosA) + Math.abs(vp.sinA - cull.sinA) < 1e-4))) return null;
+    const is = [R, arms, leastPx, ...(vp ? [vp.S, vp.W, vp.H, vp.cx, vp.cy, vp.y0, vp.cosA, vp.sinA, vp.band, vp.upright] : [])];
+    if (is.length !== asked.length || is.some((v, k) => v !== asked[k])) { asked = is; picture = pictureOf(vp, R, leastPx); forArms = pictureOf(vp, arms, Math.max(leastPx, ARM_PX)); }
+    const lim = farthest(picture.reach);
+    let why = '', taken = 0;                                                           // (how many are taken in for this picture)
+    if (geo !== g) { why = geo ? 'the shape changed' : 'the first walk'; geo = g; told = starsOf(g); } else why = now.follow(g);
+    if (!why) { now.tend(picture, forArms); taken = now.added; if (!now.live) why = 'nothing was left'; }
+    if (why) {
+      now.begin(g, told); now.tend(picture, forArms); taken = now.added; begun = false;
+      if (!now.live) { geo = null; return null; }
+    } else {
+      const off = Math.acosh(Math.max(1, now.rv[8]));
+      if (begun && next.follow(g)) begun = false;
+      else if (!begun && off > lim - SOONER) { next.begin(g, told); begun = true; }
+      if (begun) {
+        const filled = next.tend(picture, forArms, off > lim ? Infinity : Math.max(SOME, PART * now.live));
+        taken += next.added;
+        if (filled) { [now, next] = [next, now]; begun = false; }
+      }
+    }
+    protoStats.frames++;
+    if (why) { protoStats.fullRebuilds++; protoStats.lastRebuildWhy = why; }
+    protoStats.addedTiles += taken; protoStats.evictedTiles += now.gone; protoStats.reusedTiles += Math.max(0, now.live - taken);
+    list.leastPx = leastPx;
+    return now.lay(list);
+  };
+}

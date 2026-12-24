@@ -13,9 +13,10 @@ import { apply, mul } from '../src/hyp.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { pantsOf } from '../src/pants-print.js';
 import { cullHypBall } from '../src/chain-gl-insts.js';
-import { createTileSheets, levelOf } from '../src/chain-gl-sheets.js';
+import { createTileSheets, levelOf, meanInk } from '../src/chain-gl-sheets.js';
 import { enterDeepFromChart, deepProjectInto, deepViewRadius } from '../src/hyp-deep-zoom.js';
 import { sheetOf } from '../src/tile-sheet.js';
+import { lightIn, lightOut, parseHexRgb } from '../src/gl-math.js';
 import { createProxyMockGl } from './_gl-mock.js';
 
 const KLEIN = 'k=ooo&p=adC.beA.cfB.def&c=3.93594624883_0.375_1_o0/3.93594624883_0.375_2_o1/3.93594624883_0.375_3_o2/3.93594624883_0.375_0/3.93594624883_0.375_0/3.93594624883_0.375_0';
@@ -147,6 +148,42 @@ test('the pieces fade toward the end of a walked scene, and not in a window deep
   did.fade = null;
   sheets.draw(ctx, { ...f, sceneR: 6, G: chartGeom('disc', W, H, 0, 40, W, 0, 0, deep) });
   assert.deepEqual(did.fade, [0, 0]);
+});
+
+test('the band\'s picture and the half-plane\'s lie on the print\'s own colour, whatever list the tiles come from, and go out into it along the edge: until 24 Dec 2026 it was the page\'s ground there, black by night, white by day', () => {
+  const W = 1376, H = 894, seen = (sig, chart, more = {}) => {
+    const m = makeModel(sig), { ctx, did } = card(), sheets = createTileSheets(), f = { ...frameOf(m, subtilingOf(m), { chart, W, H, R: 3 }), sceneR: 3, edgeRgb: parseHexRgb('#17212b'), noLines: true, ...more };
+    const under = sheets.ground(ctx, f);
+    sheets.draw(ctx, f);
+    return { under, fade: did.fade };
+  };
+  for (const chart of ['band', 'uhp']) for (const sig of ['642', '3333', '23i', '*642']) {
+    const { under, fade } = seen(sig, chart);
+    assert.ok(under && under.every((v) => v > 0 && v < 1), `${sig}, ${chart}: ${under}`);
+    assert.ok(fade[0] > 1 && fade[1] > fade[0] && fade[1] < 1.5, `${sig}, ${chart}: the pieces go out between ${fade}`);
+  }
+  // (with the group's mirrors over it the edge is of their ink, as close as they lie there)
+  const grey = (more) => { const [r, g, b] = seen('*642', 'band', more).under, v = lightOut(0.2126 * r + 0.7152 * g + 0.0722 * b); return v; }, ink = 'rgba(150,160,168,0.62)';
+  assert.ok(grey({ drawLines: true, segs: [[]], mirrorInk: ink }) > 0.5 && grey({ drawLines: true, segs: [], mirrorInk: ink }) < 0.35, `${grey({ drawLines: true, segs: [[]], mirrorInk: ink })} and ${grey({})}`);
+  // (a round picture has its end elsewhere, an open end parts the tiles to show the ground, and the plane is none of this)
+  for (const [sig, chart, more] of [['642', 'disc'], ['642', 'klein'], ['222f', 'band'], ['222f', 'uhp'], ['642', 'band', { isEuclid: true, isBand: false }]]) {
+    const { under, fade } = seen(sig, chart, more);
+    assert.equal(under, null, `${sig}, ${chart}`);
+    assert.ok(!fade || !(fade[0] > 0 && fade[0] < 2), `${sig}, ${chart}: ${fade}`);
+  }
+});
+
+test('the colour of pieces too small to be told apart is the mean of their light, and of the lines over them', () => {
+  const light = (rgb) => rgb.map(lightIn), as = { ribbon: 0.075, zWmax: 1, edgeRgb: [0, 0, 0] }, wmax = (p, z) => (p.wmax || 11) * z, near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+  for (const [sig, print] of [['642', subtilingOf], ['3333', subtilingOf], ['2223', (m) => pantsOf(m, 'own')]]) {
+    const sheets = Array.from(print(makeModel(sig)), sheetOf), pieces = sheets.flatMap((s) => s.pieces.map((p) => ({ ...p, inks: s.inks }))), area = pieces.reduce((a, p) => a + p.area, 0), sum = [0, 0, 0];
+    for (const p of pieces) for (const i of [p.ink, p.flip]) light(parseHexRgb(p.inks[i].hex)).forEach((v, c) => { sum[c] += (v * p.area) / 2 / area; });
+    const bare = meanInk(sheets.map((s) => ({ ...s, lines: [] })), 2, as, wmax), at = (kPx) => meanInk(sheets, kPx, as, wmax), y = (rgb) => { const [r, g, b] = light(rgb); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    assert.ok(near(bare, sum.map(lightOut)), `${sig}: the pieces alone`);
+    // (a line is as wide as it was and a piece half as wide: the smaller, the darker, until the lines go out)
+    assert.ok(y(at(1.3)) < y(at(2)) && y(at(2)) < y(at(8)) && y(at(8)) < y(bare), `${sig}: ${[1.3, 2, 8].map((k) => y(at(k)).toFixed(3))}, and ${y(bare).toFixed(3)}`);
+    assert.ok(near(at(1), bare), `${sig}: there are no lines where a unit has one pixel`);
+  }
 });
 
 test('a layer that is not laid by tiles, one with a strand that is no part of a sheet, the plane, and a card without the programs are left to the painter there was', () => {

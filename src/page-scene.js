@@ -11,6 +11,7 @@ import { createPageSceneReach } from './page-scene-reach.js';
 import { createPageWeave } from './page-weave.js';
 import { sceneByFeature, mirrorCorners } from './scene-by-feature.js';
 import { createKeptMarks } from './marks-kept.js';
+import { createKeptStars } from './stars-kept.js';
 
 export { WEAVE };
 
@@ -48,7 +49,7 @@ export function createSceneHelper(deps) {
     ensureCommas, layCorners, setSceneState,
   } = deps;
   const { sceneRadius, walkOf } = createPageSceneReach(deps);
-  const marksScene = createKeptMarks();
+  const marksScene = createKeptMarks(), starsNow = createKeptStars();
   const { wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf } = createPageWeave(deps, { sceneRadius });
 
   /** The strands of the print that is on, or the outlines of its cells (opts.outlines): an entry for every feature, or for every tile. */
@@ -92,17 +93,22 @@ export function createSceneHelper(deps) {
       setSceneState(sc, false, false, moves, m ? encode(m) : '');
       return { raw: sc, frames: [], euclidCommas: null, onlyLines: false };
     }
-    const walk = walkOf({
+    const want = {
       m, preRaw, sliding, moving, allowOnlyLines, marksAlone, whole,
       disc: getDisc(), fluid: getFluid(), lodGov: getLodGov(), governor: getGovernor(), paneOn: isPaneOn(), inLodStill: isInLodStill(),
-    });
+    };
+    let walk = walkOf(want);
+    // (a print laid by tiles has them from a list of its own. Where that has nothing, for the middle of the view lies out of the picture or
+    // the pane has told no window yet, they are walked with all else)
+    const stars = walk.stars ? starsNow(m, walk.stars) : null;
+    if (walk.stars && !stars) walk = walkOf({ ...want, byTiles: true });
     if (walk.empty) {
       const raw = makeEmptyScene(m.kind);
       setSceneState(raw, true, true, moves, encode(m));
       return { raw, frames: [], euclidCommas: null, onlyLines: true };
     }
     const marks = walk.marksAlone ? marksScene(m, walk, page.view.feats, page.view.featAt) : null;
-    const raw = marks || preRaw || scene(m, walk.rBase, walk.tilesAlone ? { ...walk, onlyLines: true } : walk);
+    const raw = stars ? { ...(marks || makeEmptyScene(m.kind)), tiles: stars } : marks || preRaw || scene(m, walk.rBase, walk.tilesAlone ? { ...walk, onlyLines: true } : walk);
     if (marksAlone === 'ahead') return null;
     if (walk.onlyLines) {
       setSceneState({ ...raw, cones: [], funnels: [], rims: [], ideal: [] }, true, true, moves, encode(m));
@@ -111,7 +117,7 @@ export function createSceneHelper(deps) {
     // Extended Euclidean scene ALREADY merges corners & o's center into raw.cones and keeps band rims in raw.rims!
     const euclidCommas = m.kind === 'E' && m.euclid ? fixedEuclidFigures(m.st, styleOf()) : null;
     const frames = euclidCommas ? euclidCommas.frames : framesOf(m, figureTheta());
-    const sc = euclidCommas || marks ? raw : sceneByFeature(raw, m, page.view.feats, page.view.featAt, frames);
+    const sc = euclidCommas || marks || stars ? raw : sceneByFeature(raw, m, page.view.feats, page.view.featAt, frames);
     if (figured(page.print.kind)) {
       const corners = mirrorCorners(m);
       ensureCommas();
@@ -119,7 +125,7 @@ export function createSceneHelper(deps) {
     }
     sc.mirrorsUnder = !!walk.mirrorsUnder;
     setSceneState(sc, !!marks || !!marksAlone, walk.tilesAlone, moves, encode(m));
-    return { raw, frames, euclidCommas, onlyLines: false, marksAlone: !!marks, rBase: walk.rBase, rFade: walk.rFade };
+    return { raw, frames, euclidCommas, onlyLines: false, kept: !!(marks || stars), rBase: walk.rBase, rFade: walk.rFade };
   }
 
   /** The scene as the pattern stands, made now where the one that is kept is of another surface or place, or of its lines alone. */
