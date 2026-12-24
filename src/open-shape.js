@@ -373,6 +373,8 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
   const uv = new Float32Array(2 * n), flat = new Float64Array(2 * n), places = new Float64Array(3 * n), seen = pole === 1 ? plane.flat : (p) => seenAt(p, pole);
   let wide = 0, reach = 0, most = 0;
   P.forEach((p, i) => { const [x, y] = plane.flat(p), [a, b] = seen(p); uv[2 * i] = x; uv[2 * i + 1] = y; flat[2 * i] = a; flat[2 * i + 1] = b; places.set(p, 3 * i); wide = Math.max(wide, Math.hypot(x, y)); most = Math.max(most, Math.hypot(a, b)); reach = Math.max(reach, plane.dist([0, 0, 1], p)); });
+  // (where a tile runs so far out in the pattern that its numbers have no digit left, it does not open)
+  if (!Number.isFinite(reach)) return null;
   yield* rest();
   // the triangles run round as the eye sees them in the flat tile
   let sum = 0;
@@ -389,6 +391,8 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
   const unbend = yield* unbendOf({ closed, open, tri, root: O.root }, rest), seams = closedSeams(closed), left = yield* leftOf(figure, O.closed, rest);
   yield* rest();
   const ring = rimOf(plane, O, P), rim = ring || O.border.map((b) => b.from), ringAt = rim.map((i) => P[i]);
+  // (nor where one of its sides' motions has none: that one carries no place of the tile to a place of the plane)
+  if (![...O.sides, ...O.mirrors].every((q) => { const { g } = inTile(q); return ringAt.some((p) => plane.unit(apply(g, p)).every(Number.isFinite)); })) return null;
   const meant = exact ? yield* exact(into, ringAt, rest) : (g) => g, { sides, mirrors, border } = endsOff(O, left, inTile, meant, (a, b) => plane.dist(P[a], P[b])), ways = waysOf(plane, sides, mirrors, ringAt);
   yield* rest();
   // (looked for from a few hundred of the tile's points)
