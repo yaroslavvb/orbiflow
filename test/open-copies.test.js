@@ -58,6 +58,48 @@ test('the copies come in one motion: the next set off before the last ones are t
   }
 });
 
+/** The share of what is covered of the picture where the copy in front is on its way and lies over another one, on the mean of the way, and the most kinds of them that are on their way at once. */
+function crossing(name) {
+  const { o } = opening(name), { copies: c, plane } = o, k = plane.kappa, ring = o.ring, end = k ? 1 : ALL_OUT, G = 96, F = 24;
+  let sum = 0;
+  for (let f = 1; f < F; f++) {
+    const shapes = []; let reach = 0;
+    for (let i = 0; i < c.count; i++) {
+      const g = c.at(i, (f / F) * end); if (!g) continue;
+      const P = ring.map((p) => { const q = apply(g, p), w = k > 0 ? 1 + Math.sqrt(1 + q[0] * q[0] + q[1] * q[1]) : k < 0 ? 1 : q[2]; reach = Math.max(reach, Math.hypot(q[0], q[1])); return [q[0] / w, q[1] / w, q[2]]; });
+      if (k >= 0 || P.every((p) => p[2] >= 0)) shapes.push({ P, rests: c.at(i, end) === g });
+    }
+    // (front to back: a place is of the first that holds it)
+    const R = k ? 1 : Math.min(reach, 4 * o.reach), seen = new Uint8Array(G * G);
+    for (const { P, rests } of shapes) for (let y = 0; y < G; y++) {
+      const yy = ((2 * y + 1) / G - 1) * R, xs = [];
+      P.forEach((a, i) => { const b = P[(i + 1) % P.length]; if ((a[1] > yy) !== (b[1] > yy)) xs.push(a[0] + ((yy - a[1]) / (b[1] - a[1])) * (b[0] - a[0])); });
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.max(0, Math.ceil(((xs[i] / R + 1) * G - 1) / 2)); x < G && ((2 * x + 1) / G - 1) * R < xs[i + 1]; x++) { const n = y * G + x; seen[n] = seen[n] ? (seen[n] === 1 ? 1 : 3) : rests ? 1 : 2; }
+    }
+    let all = 0, over = 0; for (const v of seen) { if (v) all++; if (v === 3) over++; }
+    sum += over / all;
+  }
+  return sum / (F - 1);
+}
+
+test('no more than two kinds of edge bring their copies at once, and little of the picture is copies over copies', () => {
+  // (his note of Fri 11 Dec 2026, 23:01, on oo: "it's too crowded. I think I should unfold one edge type at a time". With three turns under way at once a sixth of the picture was that, on the mean, on 442)
+  for (const [name, most] of [['oo', 0.045], ['3333', 0.06], ['442', 0.12], ['532', 0.09]]) {
+    const { steps } = opening(name).o.copies, share = crossing(name);
+    for (let k = 2; k < steps.length; k++) assert.ok(steps[k].t0 >= steps[k - 2].t1 - 1e-9, `${name}: turn ${k} sets off with two on their way`);
+    assert.ok(share < most, `${name}: ${(100 * share).toFixed(1)} % of the picture`);
+  }
+});
+
+test('the copies are not hurried: over each kind of edge they come in half a second or more, as far as three seconds hold it', () => {
+  for (const [name, kinds] of [['oo', 6], ['3333', 3], ['442', 3], ['ooo', 6], ['*642', 3], ['532', 3]]) {
+    const { o } = opening(name), { steps, seconds } = o.copies, all = seconds * (o.plane.kappa < 0 ? 1 : ALL_OUT);
+    for (let k = 0; k < kinds; k++) assert.ok((steps[k].t1 - steps[k].t0) * all > 0.499, `${name}, kind ${k}: ${((steps[k].t1 - steps[k].t0) * all).toFixed(2)} s`);
+    assert.ok(seconds >= 3 && seconds < 5.2, `${name}: ${seconds} s in all`);
+  }
+});
+
 test('the edges go one kind at a time, the ones that give the fewest tiles first and then the shortest, and their colours are in that order', () => {
   // (his note of Fri 11 Dec 2026, 23:01: "I should unfold one edge type at a time ... starting with the smallest edges ... the pink edge, which will give two tiles, then ... the gold, which has four")
   const plane = PLANES[0], ring = [[-0.5, -0.5, 1], [0.5, -0.5, 1], [0.5, 0.5, 1], [-0.5, 0.5, 1]], by = (x, y, long) => ({ g: [1, 0, x, 0, 1, y, 0, 0, 1], long }), about = (x, y, long) => ({ g: [-1, 0, 2 * x, 0, -1, 2 * y, 0, 0, 1], long }), flip = (x, long) => ({ g: [-1, 0, 2 * x, 0, 1, 0, 0, 0, 1], long });

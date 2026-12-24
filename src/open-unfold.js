@@ -84,7 +84,7 @@ function movedTo(o, places) {
 /** The copies of a tile of the plane that is drawn `size` large: out to where the picture ends when it is drawn smallest, and all at rest when so much of the way is made. */
 export function* flatCopies({ size, copiesTo }) {
   const c = yield* copiesTo(FAR_FLAT / (SPREAD * size));
-  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED), landed: (tile) => c.landed(tile / LANDED) };
+  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED), landed: (tile) => c.landed(tile / LANDED), seconds: secondsOf(c.takes, LANDED) };
 }
 /**
  * The eye's way over them, to the Pattern's own view: `near`, where the tile lies in that, and `turn`, how it is turned there. (end: how large the picture is drawn at the end. It draws back for the copies, or
@@ -106,10 +106,12 @@ function* copiesOf(o) {
   if (!plane.kappa) return yield* flatCopies(o);
   // (on the sphere they are all that there are, and the globe comes to its own size with them)
   const round = plane.kappa < 0, c = yield* o.copiesTo(round ? 2 * Math.PI : farIn(pole)), seen = (far) => (round ? Math.sin(Math.min(far, Math.PI / 2)) : seenFar(far, pole));
-  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, begun: c.begun, ring: c.ring, about: c.about, net: c.net, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
+  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, begun: c.begun, ring: c.ring, about: c.about, net: c.net, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: secondsOf(c.takes, LANDS[plane.kappa], size) };
 }
-/** So many seconds the copies take, and one more for every time that the picture is drawn back by a factor of e while they come. */
+/** So many seconds the pattern takes at the least, and one more for every time that the picture is drawn back by a factor of e while the copies come. */
 const COPIES_S = 3;
+/** And so many that its copies are not hurried, which take those seconds of their own (open-copies.js), in that share of the way. */
+const secondsOf = (takes, share, size = 1) => Math.max(takes / share, COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))));
 /** The picture sets off for where the page has it while the last of the copies still come: when so much of the way is made. */
 const SETS_OFF = 0.6;
 /**
