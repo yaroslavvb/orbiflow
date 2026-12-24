@@ -29,9 +29,10 @@ export function createPasses(pane, { fast }) {
     const anMax = an ? +gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 0;
     const stencil = !fast && gl.getParameter(gl.STENCIL_BITS) >= 8, maxTex = +gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0;
     expo.float = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    pane.aniso = an && anMax > 1 ? [an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(MAX_ANISO, anMax)] : null;
     const made = (list) => createPassPrograms(gl, list.map(([vs, fs]) => [vs, fs, { label: 'render3d' }]));
     card = {
-      stencil, maxTex, aniso: an && anMax > 1 ? [an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(MAX_ANISO, anMax)] : null,
+      stencil, maxTex,
       scene: made([[SURF_VS, SURF_FS], [DEPTH_VS, DEPTH_FS], [LINE_VS, LINE_FS], [MARK_VS, MARK_FS], ...(stencil ? [[FULL_VS, DEPTH_FS]] : [])]),
       shutter: made([[FULL_VS, EXPOSE_ADD_FS], [FULL_VS, EXPOSE_OUT_FS]]),
     };
@@ -50,7 +51,7 @@ export function createPasses(pane, { fast }) {
   /** Everything else the renderer keeps on the card, once its programs are made. */
   function initGL() {
     const [surfP, depthP, lineP, markP, fullP] = card.scene.list();
-    const g = { surfP, depthP, lineP, markP, fullP, stencil: card.stencil, maxTex: card.maxTex, aniso: card.aniso };
+    const g = { surfP, depthP, lineP, markP, fullP, stencil: card.stencil, maxTex: card.maxTex };
     // the shutter's two passes, and the one triangle they are drawn with (a context that cannot make them draws sharp)
     [g.addP, g.outP] = card.shutter.list() || [null, null];
     g.triVao = gl.createVertexArray();
@@ -121,7 +122,7 @@ export function createPasses(pane, { fast }) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, tex.size, tex.size, 0, gl.RED, gl.UNSIGNED_BYTE, tex.data);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    if (G.aniso) gl.texParameterf(gl.TEXTURE_2D, G.aniso[0], G.aniso[1]);
+    if (pane.aniso) gl.texParameterf(gl.TEXTURE_2D, ...pane.aniso);
     gl.generateMipmap(gl.TEXTURE_2D);
     G.patTex = t; G.patData = tex.data; G.patSize = tex.size;
     stats.printUploads++;

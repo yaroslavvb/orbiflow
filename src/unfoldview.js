@@ -165,7 +165,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   // The print that the figure wears in the Surface (host.wear, the page's own figure painted: skin-sheet.js), laid out on this sheet's flat
   // tile (skin-bake.js): the sheet and every copy of the tile are in it, in place of the paper's two tones and its motif.
   let bake = null, worn = null;
-  const baker = () => (bake ??= createSkinBake(R.gl, { gone: () => { worn = null; paperKey = printKey = ''; R.setStyle({ print: null }); }, back: () => { if (open) draw(); } }));
+  const baker = () => (bake ??= createSkinBake(R.gl, { aniso: R.aniso, gone: () => { worn = null; paperKey = printKey = ''; R.setStyle({ print: null }); }, back: () => { if (open) draw(); } }));
   function wearNow() {
     const w = !open ? undefined : scene && !scene.printed && R && R.gl && host.wear ? host.wear(id) : null;
     if (w === undefined) return worn;                                         // (shut, or another surface's by now: the sheet goes in the print it has)

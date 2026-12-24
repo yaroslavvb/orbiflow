@@ -121,7 +121,8 @@
 //   R.stats = { triangles, vertices, sortMs, cpuMs, frames, printUploads, moments, solid }
 //     the last drawn frame: its CPU costs in ms (the sort, everything), and was the sheet drawn as a solid one; frames:
 //     how many were drawn so far; printUploads: how often a shape print's texture went to the GPU so far
-//   R.ok (false when WebGL2 is unavailable, or the card cannot make the programs: every method is then a harmless no-op), R.gl
+//   R.ok (false when WebGL2 is unavailable, or the card cannot make the programs: every method is then a harmless no-op), R.gl,
+//   R.aniso (the filter for a picture that is seen aslant: [its name, how much], or null)
 //   createRenderer(canvas, { labelLayer, fast: true })   never run the passes for three sheets (3 passes over the
 //     surface instead of 5 while three sheets are in view): a knob for a GPU that cannot keep up
 //   Labels are <span class="r3d-label"> children of labelLayer (restyle them with CSS; the defaults have zero specificity).
@@ -275,6 +276,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     canvas, gl, labelLayer, style, surf, lineState, markState, cam, M, stats, shot, expo, input,
     G: null,                               // the GL objects (ready); null while the card makes the programs, or the context is lost
     ok: true,                              // false: the card could not make the programs
+    aniso: null,                           // how the card filters a picture that is seen aslant (render3d-passes.js, begin)
     lost: false, inDraw: false, needsDraw: false, rafId: 0,
     cssW: 0, cssH: 0, openW: 0, shiftX: 0, dpr: 1,     // the canvas: its size, what of its width the page leaves open, its density
     camVersion: 1,                         // counts every change of the camera
@@ -433,6 +435,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
 
   return {
     get ok() { return pane.ok; },
+    get aniso() { return pane.aniso; },
     gl, stats,
     ready, setSurface, updatePositions, setLines, setMarkers, setFrame, setStyle,
     render() {

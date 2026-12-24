@@ -111,9 +111,11 @@ test('a lost context begins them again', (t) => {
   assert.deepEqual([card.calls('linkProgram'), R.ok, R.stats.frames], [7, true, 1]);
 });
 
-test('the program that lays the figure\'s print on the sheet is begun with its maker, and waited for by the first who needs it', () => {
-  const card = cardOf(), bake = createSkinBake(card.gl);
-  assert.equal(card.calls('linkProgram'), 1);
+test('the program that lays the figure\'s print on the sheet is begun with its maker, and waited for by the first who needs it', (t) => {
+  frames(t);
+  // (as Unfold makes it: beside a renderer whose own programs the card still has in hand)
+  const card = cardOf(), R = createRenderer(card.canvas, {}), bake = createSkinBake(card.gl, { aniso: R.aniso });
+  assert.equal(card.calls('linkProgram'), 8);
   assert.deepEqual([bake.ready(), card.askedSince()], [false, []]);
   card.made = true;
   assert.equal(bake.ready(), true);
