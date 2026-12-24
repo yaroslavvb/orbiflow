@@ -36,9 +36,9 @@ function reader({ shape, near, view, cell }, size, uv) {
 
 /** Some of the triangles, nine numbers to each: its three corners, and the three places they are read at. */
 function take({ frame, size }) {
-  const { shape, near, view } = frame, { uv, tri } = shape.mesh.at(1), n = uv.length / 2, at = reader(frame, size, uv), step = 3 * Math.max(1, Math.round(tri.length / 3 / SEEN)), out = [];
+  const { shape, near, view } = frame, { uv, tri } = shape.mesh.at(1), at = reader(frame, size, uv), step = 3 * Math.max(1, Math.round(tri.length / 3 / SEEN)), out = [];
   const add = (list, i, base, M) => { const c = [list[i], list[i + 1], list[i + 2]]; out.push(...c, ...c.flatMap((j) => at(j, base + 3 * j, M))); };
-  if (near) for (const p of near.parts) { const M = mul(view, p.at); for (let i = p.first; i < p.first + p.count; i += step) add(near.tri, i, 3 * n * p.part, M); }
+  if (near) for (const p of near.parts) { const M = mul(view, p.at); for (let i = p.first; i < p.first + p.count; i += step) add(near.tri, i, 3 * p.from, M); }
   else for (let i = 0; i < tri.length; i += step) add(tri, i, 0, null);
   return Float64Array.from(out);
 }

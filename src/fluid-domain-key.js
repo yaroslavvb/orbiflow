@@ -26,6 +26,8 @@ export function tcKeySuffix(model) {
   const a = tcGet();
   return tcLive() && a.sig && !tcIsPlain(a) && a.sig === tcSigOf(model) ? '#tc' + tcUid() : '';
 }
+/** A piece's key with that number left out: the surface and its shape alone. */
+export const shapeOfKey = (key) => String(key).replace(/#tc\d+/, '');
 /** The assignment that is on for this surface as the address says it (tc-store.js, tcText), or ''. */
 export function tcAddressText(model) {
   const a = tcGet();

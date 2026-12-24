@@ -121,7 +121,7 @@
 // src/domain-gl.js, the zipper's renderer), and the renderer's name belongs to a GL context: on a machine with two
 // graphics cards the fluid's context ("high-performance") and the Surface's may name different ones. Which browser
 // this is (WebKit or not, Android or not), is another question, asked in src/rhythm.js, src/vsync.js,
-// src/page-meter.js and src/vendor/motion.
+// src/page-meter.js, src/clocks-view.js and src/vendor/motion.
 
 const APPLE_M_RE = /Apple M\d/i;
 const APPLE_GPU_RE = /^Apple GPU$/i;
@@ -148,9 +148,22 @@ export function readMaxTexSize(gl) {
   return 0;
 }
 
+// (what each context answered. To ask again waits for all that was sent to the card's process since: 12 to 60 ms before an
+//  opening's first picture, and once 136, where the same context was asked three times. It is kept only of a context that can
+//  tell that it was lost: it may come back on another card)
+const cardNames = new WeakMap();
 /** Read `UNMASKED_RENDERER_WEBGL` (falling back to `RENDERER`) from an existing WebGL context without creating one. */
 export function readGlRenderer(gl) {
   if (!gl || (typeof gl.isContextLost === 'function' && gl.isContextLost())) return '';
+  if (cardNames.has(gl)) return cardNames.get(gl);
+  const name = askGlRenderer(gl);
+  if (name && typeof gl.canvas?.addEventListener === 'function') {
+    cardNames.set(gl, name);
+    gl.canvas.addEventListener('webglcontextlost', () => cardNames.delete(gl), { once: true });
+  }
+  return name;
+}
+function askGlRenderer(gl) {
   try {
     const ext = typeof gl.getExtension === 'function' ? gl.getExtension('WEBGL_debug_renderer_info') : null;
     const queries = [

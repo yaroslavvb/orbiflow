@@ -25,8 +25,8 @@ test('n-1220-112153: src/page.js defaults newly opened 3D printed shapes to quot
   assert.match(src, /if \(allowDefault && available && !print\.unpainted && !page\.choice\.printExplicit && !page\.layout\.decomposing && printedShape\(page\.view\.m\) && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
   const setPrintBlock = src.slice(src.indexOf('function setPrint('), src.indexOf('function setPrint(') + 700);
   const explicitIdx = setPrintBlock.indexOf('if (explicit) page.choice.printExplicit = true;');
-  const syncIdx = setPrintBlock.indexOf('if (print.torusMode) syncTorus(true);');
-  assert.ok(explicitIdx > 0 && syncIdx > explicitIdx, 'setPrint sets printExplicit before syncTorus(true)');
+  const syncIdx = setPrintBlock.indexOf('if (print.torusMode) takeUp();');
+  assert.ok(explicitIdx > 0 && syncIdx > explicitIdx, 'setPrint sets printExplicit before the figure takes the print up');
 });
 
 test('n-1216-110837: gl3 and gl3-printed shaders expose two-sided Plain front/back orientation across o, oo, and **', () => {

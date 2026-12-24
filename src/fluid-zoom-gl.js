@@ -10,7 +10,7 @@ import {
 } from './fluid-zoom-core.js';
 import { createZoomRuntime, createZoomFilm, setUniform1fIf } from './fluid-zoom-runtime.js';
 import {
-  assignZoomCoreProgs, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
+  zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
 } from './fluid-zoom-step.js';
 import { ZOOM_PASSES, ZOOM_SPLAT_VEL_FS, ZOOM_SPLAT_DYE_FS, ZOOM_INK, ZOOM_TURN_SHOW_FS } from './fluid-flat-zoom-shaders.js';
 export { ZOOM_SHADERS, ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from './fluid-flat-zoom-shaders.js';
@@ -34,6 +34,8 @@ export function snapZoomWindow(camX, camY, wantSpan, simRes, curSpan = 0) {
 const BLEND_TAU = 0.28;
 const MIN_DWELL_S = 0.55;
 const ANCHOR_RATE = 0.85, PARENT_CRISP = 0.45;
+// (the window opens where its ink is so much finer than the piece's)
+const ENTER_GAIN = 1.12;
 // (as many splats as the shaders lay in a pass)
 const MAX_SPLATS = 16;
 
@@ -88,9 +90,10 @@ function createFlatCell(gl) {
 }
 
 /**
- * Create the lazily-allocated nested fine-scale Euclidean wallpaper zoom solver.
+ * Create the lazily-allocated nested fine-scale Euclidean wallpaper zoom solver. `making`: how its programs are made, and the
+ * vertex array and meters it shares (fluid-zoom-runtime.js: staggered, mayBegin, firstDraws; emptyVao, perf).
  */
-export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceView(), dyeRes = null, perf = null, staggered = false } = {}) {
+export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceView(), dyeRes = null, multiscale = true, ...making } = {}) {
   // (the window's view of the device: the one it is handed (src/fluid-gl-children.js hands the view of the engine's
   // detector's two flags), and a desk's where none is handed. Its sizes are flatZoomBase of src/plan-fluid-parts.js, the
   // old lines word for word)
@@ -100,18 +103,18 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   const splats = createZoomInk(gl, { tiles: ZOOM_INK, passes: [ZOOM_SPLAT_VEL_FS, ZOOM_SPLAT_DYE_FS] });
 
   const rt = createZoomRuntime(gl, {
+    ...making,
     label: 'fluid-zoom-gl',
-    coreFsList: ZOOM_PASSES,
+    coreFsList: zoomPasses(ZOOM_PASSES, multiscale),
     simRes: SIM_RES,
     dyeRes: DYE_RES,
     velFmt,
     dyeFmt,
     scalarFmt,
-    perf,
-    staggered,
+    multiscale,
     splatBudget: 2,
     queueSplatEarly: true,
-    onAssignCore: (c) => assignZoomCoreProgs(progs, c),
+    onAssignCore: (made) => Object.assign(progs, made),
     ...splats.list,
   });
   splats.setRuntime(rt);
@@ -174,11 +177,17 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     targetDbl.swap();
   }
 
+  /** How much finer than the piece's ink, parentRes texels to its longer side, the window's is where its side is `side`. */
+  function gainOf(domain, parentRes, side) {
+    const parentDyeDx = Math.max(Math.hypot(domain.e1[0], domain.e1[1]), Math.hypot(domain.e2[0], domain.e2[1])) / Math.max(64, parentRes);
+    return parentDyeDx / Math.max(1e-7, side / DYE_RES);
+  }
+
   /** Whether the window opens, stays, fades or is shut: by its gain, and once it is open by the zoom besides. */
   function askGate(domain, sameDomain, gain, zoom, dt, forceFadeOut) {
     return evaluateSyncGate(st, {
       sameOrFamily: sameDomain,
-      wantEnter: !forceFadeOut && gain >= 1.12,
+      wantEnter: !forceFadeOut && gain >= ENTER_GAIN,
       wantStay: !forceFadeOut && (gain >= 0.88 || (zoom > 1.05 && gain >= 0.82) || (st.stateAge < MIN_DWELL_S && gain >= 0.72)),
       strongOverride: !forceFadeOut && gain >= 1.45,
       sameDomainKey: st.domainKey === domain.key,
@@ -226,6 +235,8 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     ...baseMethods,
     isSplatReady: splats.ready,
     rect: () => ({ originX, originY, span, invSpan: span > 0 ? 1 / span : 0 }),
+    /** Whether the window would open over ink of parentRes texels, asked before it is made. */
+    wouldOpen: (domain, wantSpan, parentRes) => gainOf(domain, parentRes, snapZoomWindow(0, 0, wantSpan, SIM_RES).span) >= ENTER_GAIN,
 
     /**
      * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the
@@ -296,10 +307,8 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
         suppressedByMotion = true;
         return true;
       }
-      const parentDyeDx = Math.max(Math.hypot(domain.e1[0], domain.e1[1]), Math.hypot(domain.e2[0], domain.e2[1])) / Math.max(64, parentDyeRes);
       const snapped = snapZoomWindow(camX, camY, wantSpan, SIM_RES, sameDomain ? span : 0);
-      // (how much finer than the piece's ink the window's is)
-      const gain = parentDyeDx / Math.max(1e-7, snapped.span / DYE_RES);
+      const gain = gainOf(domain, parentDyeRes, snapped.span);
       const gate = askGate(domain, sameDomain, gain, zoom, dt, forceFadeOut);
       if (gate !== 'active') return gate === 'fading';
 

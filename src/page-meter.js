@@ -1,6 +1,6 @@
 // page-meter.js — Top-bar sync/fidelity/latency meter & readback/probe scheduling extracted from page.js.
 
-import { setFramesAhead, framesAhead, isFrameHandoverPending } from './ahead.js';
+import { setFramesAhead, framesAhead, isFrameHandoverPending, requestBeat } from './ahead.js';
 import { loop, later } from './loop.js';
 import { isTypingTarget, nowMs, screenDensity } from './browser.js';
 import { perf } from './perf.js';
@@ -8,7 +8,8 @@ import { protoStats as sceneStats } from './pattern.js';
 import { meterParts, placeLine } from './meter-line.js';
 import { createSkipMeterAudit } from './skip-meter-audit.js';
 import { createLatencyMeter, fmtFps, fmtMs } from './latency.js';
-import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, autoDirectPlay, parseSyncConfig, STEADY_SLOW_SHARE } from './vsync.js';
+import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, autoDirectPlay, parseSyncConfig, STEADY_SLOW_SHARE, REST_MS } from './vsync.js';
+import { createCoveredClock } from './covered-clock.js';
 import { createScreenLink, screenByDefault } from './screen.js';
 import { createFidelityTracker, fidelityMark, fidelityTitle } from './fidelity.js';
 import { createCanvasProbes, inFrame } from './meter-probes.js';
@@ -142,7 +143,7 @@ export function createPageMeter(deps) {
   let syncTrust = syncCfg.shown || SYNC_ANDROID;                              // (and what it says is the count, not a word beside it)
   setFramesAhead(syncCfg.ahead);        // (each frame is drawn straight after the last was handed over: ahead.js)
 
-  const syncMon = createSyncMonitor({
+  const syncMon = createCoveredClock(createSyncMonitor({
     absSlowShare: STEADY_SLOW_SHARE,
     onColdStartHitch: (ev) => {
       if (!ev || ev.updated) return;
@@ -190,7 +191,7 @@ export function createPageMeter(deps) {
         source: printKind(),
       });
     },
-  });
+  }), { onTold: () => syncChanged() });
   const faceChanged = () => { metaDirty = true; schedulePaintLatency(true); };
   const popsChanged = () => { faceChanged(); deps.getSkipLog()?.onPopsChanged(); };
   const fidelity = createFidelityTracker({
@@ -218,7 +219,7 @@ export function createPageMeter(deps) {
     fidelity, sample: sampleCanvasAndSyncMeter, readBack: () => scheduleFidelityReadback(true), printKind, isMobile, isIdleMobile,
   });
 
-  let syncSerial = -1, syncSerialT = 0, syncDrew2 = -1, syncDrew3 = -1, syncDrew3T = 0, syncRebuildsSeen = 0, syncFade = 0, syncSkipsSeen = 0, syncLostSeen = -Infinity, perfSkipsSeen = 0, syncLag = 0, syncLagT = 0;
+  let syncSerial = -1, syncSerialT = 0, beatT = 0, syncDrew2 = -1, syncDrew3 = -1, syncDrew3T = 0, syncRebuildsSeen = 0, syncFade = 0, syncSkipsSeen = 0, syncLostSeen = -Infinity, perfSkipsSeen = 0, syncLag = 0, syncLagT = 0;
   let overlapTime = -1, priorDraw, priorDrain, frameDrawOverlap, frameDrainOverlap;
   let pendingLatencyForce = false;
   let hzPaint = 0;
@@ -283,6 +284,7 @@ export function createPageMeter(deps) {
     if (!gm || typeof gm !== 'object') return false;
     // A fallback snapshot can have the same name without a monitor.
     if (!Number.isFinite(gm.gpuSampleSeq) && !Number.isFinite(gm.gpuFenceSeq)) return false;
+    if (syncMon.holding()) { const then = { ...gm }; return syncMon.inTurn(() => noteGpuMetrics(then, now)); }
     const src = String(gm.source || '');
     let cur = gpuCursors.get(src);
     if (!cur) {
@@ -575,7 +577,15 @@ export function createPageMeter(deps) {
       if (t > syncSerialT && late >= 0) noteFrameStage(syncSerial, t + late, HANDED);
       if (syncMon.handed(t, late, rafLagMs)) syncChanged();
     },
-    onClockEvent: (t, restedMs) => { lookAtCard(); if (syncMon.clock(t, restedMs)) { metaDirty = true; clearTimeout(hzPaint); hzPaint = setTimeout(() => schedulePaintLatency(true), 200); } },
+    onClockEvent: (t, restedMs) => {
+      lookAtCard();
+      // Nothing was due in a rest: the time over it is no picture's. (A picture drawn since the last beat, at the hand's own
+      // event as the Unfold's scrubber draws, has ended the rest: the next one follows that.)
+      const rested = restedMs > REST_MS && !(syncSerialT > beatT);
+      beatT = t;
+      if (syncMon.clock(t, rested ? restedMs : Math.min(restedMs, REST_MS), performance.now() - t)) { metaDirty = true; clearTimeout(hzPaint); hzPaint = setTimeout(() => schedulePaintLatency(true), 200); }
+      if (rested) latencyMeter.breakStreak();
+    },
     onFrameEnd: (n, at, drawT, start, end) => {
       if (syncMon.ended(n, at, frameNote, drawT, start, end)) syncChanged();
       syncRebuildsSeen = sceneStats.fullRebuilds;
@@ -796,6 +806,8 @@ export function createPageMeter(deps) {
     const src = pace || deps.getMotionPacer().snapshot();
     paceOpts.hz = src.hz;
     paceOpts.div = src.div;
+    // (Firefox goes on calling a hidden page, one opened out of sight too, after 1, 2, 4 and 8 s: nobody waits for those pictures)
+    if (typeof document !== 'undefined' && document.hidden) { syncMon.away(); latencyMeter.breakStreak(); }
     const sn = syncMon.frame(stream, t, src.hz, src.div, directDraw);
     if (syncMon.skips() !== syncSkipsSeen || syncMon.lostAt() !== syncLostSeen) syncChanged();      // (a skip that waited for the browser's word and got none is counted with this frame)
     const i = sn & 63;
@@ -819,7 +831,11 @@ export function createPageMeter(deps) {
       if (stream === 'pattern' && syncDrew2 !== sn) patternDrawPerf[i] = performance.now();
       syncDrew2 = sn;
     }
-    const r = latencyMeter.frame(stream, t, paceOpts);
+    if (syncMon.holding()) { const pace = { ...paceOpts }; syncMon.inTurn(() => timeFrame(stream, t, pace)); }
+    else timeFrame(stream, t, paceOpts);
+  }
+  function timeFrame(stream, t, pace) {
+    const r = latencyMeter.frame(stream, t, pace);
     if (r.dt > 0) {
       metaDirty = true;
       if (r.newWorst || t - lastMeterRefresh >= METER_INTERVAL_MS) schedulePaintLatency(r.newWorst);
@@ -836,14 +852,27 @@ export function createPageMeter(deps) {
 
   function endStreak(stream) {
     if (!stream || stream === 'pattern') deps.onEndPatternStreak();
-    latencyMeter.breakStreak(stream);
+    syncMon.inTurn(() => latencyMeter.breakStreak(stream));
     syncMon.rest(stream);
+    hearClock();
     deps.getSkipLog()?.onMotionEnd();
     if (metaDirty) {
       paintAll();
       metaDirty = false;
     }
     scheduleGlErrorCheck(performance.now(), { atRest: true });
+  }
+
+  // A beat too slow for sixty pictures a second is a slow page's, or all that the browser gives: to a page on a phone that
+  // saves its battery, 30 a second. Under the pictures the two are alike, and with nothing drawn they are not (clock-rate.js):
+  // so where a motion ends in which the beat was such a one, a few frames more are asked for, and nothing is drawn in them.
+  // (Not while something else moves on, as the Clocks do when the hand has let go: they ask for their own.)
+  let hearing = 0;
+  function hearClock() {
+    if (hearing || !syncMon.doubtsClock() || typeof requestAnimationFrame !== 'function' || document.hidden) return;
+    let left = 10;
+    const hear = () => { hearing = --left > 0 && syncMon.doubtsClock() ? requestBeat(hear) : 0; };
+    hearing = requestBeat(hear);
   }
 
   function setTopline(on, keep = true) {
@@ -921,6 +950,7 @@ export function createPageMeter(deps) {
     skipMeter.cancelPending();
     syncDrawSerial.fill(-1);
     syncMon.away();
+    latencyMeter.breakStreak();      // (Firefox's last call to the hidden page can be 8 s old when it comes back)
   });
 
   // (the tooltip's refresh rate depends on that probe until something moves: written once it is done, and once more for a slow start)

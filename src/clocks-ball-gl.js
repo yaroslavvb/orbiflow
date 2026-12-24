@@ -28,11 +28,14 @@
 import { SCROLLS, SCROLL, clockCopies, cellOn, cellOfCopies, copiesInCell, placeIn, fillSpan, CLOCK_FAINT } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
 import { unitWay } from './motifs.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, bindTex2D, setTexParams, setAnisotropy, attachTex2D, sizeCanvas } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, bindTex2D, setTexParams, setAnisotropy, attachTex2D, probeFormat, sizeCanvas } from './gl-utils.js';
+import { programsAhead } from './programs-ahead.js';
+import { I3 } from './hyp.js';
 import { softEnd } from './exposure.js';
 import { lightIn } from './gl-math.js';
+import { nowMs } from './browser.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
-import { PLANE_ID, PROJ_ID, RIEMANN_ID } from './chart-ids.js';
+import { PROJ_ID, RIEMANN_ID } from './chart-ids.js';
 
 /** The baked scroll lies on a square this far either way from its middle (it reaches 1), and has so many places a side. */
 export const BAKE_HALF = 1.16;
@@ -97,7 +100,7 @@ let baked = null, baking = null;
  * and (a, b), the way across the band: as long as the band is wide from its middle line to its edge, and at twice the
  * angle. (On the two sides of the middle line the ways out are opposite, and half way between two such places of the bake
  * there would be none. Twice their angles are the same.)
- * `rows`: only so many rows of it now, and null until it is whole: all of it is 40 ms of a page that may be moving (bakeSlices).
+ * `rows`: only so many rows of it now, and null until it is whole: all of it is 40 ms of a page that may be moving (bakeStep).
  */
 export function bakeScroll(n = BAKE_N, rows = n) {
   if (baked && baked.n === n) return baked;
@@ -128,8 +131,17 @@ export function bakeScroll(n = BAKE_N, rows = n) {
   baking = null;
   return (baked = { n, px, total: M.total });
 }
-/** The bake in steps of a few ms, for shader-compile.js, runSlicedAsync. */
-export const bakeSlices = () => Array.from({ length: BAKE_N / 16 }, () => () => { bakeScroll(BAKE_N, 16); });
+let bakedAt = Infinity;
+/**
+ * A few ms of the bake; true while there is more of it (a step of programs-ahead.js). Where a picture takes longer than its time there
+ * are few turns between them, and each goes on for as long as the last picture was late: at 3 ms to a turn the scrolls had 80 slow
+ * pictures to wait for, nine seconds, on a machine 20 times slower than his M5.
+ */
+export function bakeStep() {
+  const t = nowMs(), until = t + Math.max(3, Math.min(40, t - bakedAt - 17));
+  while (!bakeScroll(BAKE_N, 4)) if ((bakedAt = nowMs()) > until) return true;
+  return false;
+}
 /** The baked scroll at a place of its frame: how far outside its edge (between the four places about it). */
 export function edgeAt(x, y, B = bakeScroll()) {
   const n = B.n, u = Math.max(0, Math.min(n - 1.001, (0.5 * n * (x / BAKE_HALF + 1)) - 0.5)), v = Math.max(0, Math.min(n - 1.001, (0.5 * n * (y / BAKE_HALF + 1)) - 0.5));
@@ -477,52 +489,64 @@ function turned(R, axis, w, out, off = 0) {
 }
 
 /**
- * `under`: the Clocks' own canvas; this one is laid right over it and shown only while the ball is on it.
+ * `under`: the Clocks' own canvas; this one is laid right over it and shown only while the ball is on it. `scrolls()`: those of
+ * the surface that is up, { set, kinds }, or null, for the rehearsal; `ready()`: the ball can be drawn now, and could not before.
+ *   prepare()   the ball's context, its programs and its first picture are made ahead, in the turns between pictures
  *   draw({ set, W, H, dpr, G (the chart: euclidGeom), V (the plane's place: the piece's frame to the picture), kinds:
  *          [{ ink, ph }], still, dark, ground: [r, g, b], shutter (the motion setting, in frames: exposure.js), at (the time, ms), tier (the page's quality, 0 the best) })
- *          true if the ball was drawn
+ *          true if the ball was drawn; false too while what it needs is being made, and the first draw has it made
  *   hide(), isShown(), stats(), forget() (the next picture has none before it)
  *   taps(), steps()   of the last picture's exposure: how many sharp pictures would give the same smear, and its length in
  *          steps of the picture, 1 for an even one and up to 2 with its soft end; 0 where it was sharp
  */
-export function createBallPainter(under) {
-  let cv = null, gl = null, dead = false, shown = false, P = null, T = null, cellOf = null, cell = null, cellStamp = null, was = null, taps = 0, steps = 0, side = 0, srgb = true;
+export function createBallPainter(under, { scrolls = () => null, ready = null } = {}) {
+  let cv = null, gl = null, shown = false, P = null, T = null, cellOf = null, cell = null, cellStamp = null, was = null, taps = 0, steps = 0, side = 0, srgb = true;
   let fence = null, frameSeq = 0, lastPasses = 1, kBuf = null, cellKindBuf = null, cellKindLen = 0, wasPhBuf = null, wasPhLen = 0;
   const Rbuf = new Float32Array(27), VsBuf = new Float32Array(12), TsBuf = new Float32Array(6), pRawBuf = new Float64Array(6);
   const lightBuf = new Float32Array(TAPS), atBuf = new Float32Array(TAPS + 1), backBuf = new Float32Array(TAPS + 1), rimBuf = new Float32Array(TAPS + 1);
   const tintBuf = new Float32Array(3), groundLBuf = new Float32Array(3);
   const turnAxisBuf = new Float64Array(4), nowCutDefault = { at: [0, 0], light: [1] }, way = { turn: null, spin: 0, dx: 0, dy: 0, far: 0 };
   const stats = { frames: 0, cells: 0, cellDraws: 0, programs: 0, moments: 0, scale: 1 };
-  function init() {
-    if (gl || dead) return !!gl;
-    dead = true;
-    if (typeof document === 'undefined' || !under || !under.parentElement) return false;
+  // What the ball needs is never made in a picture of it: the context, the two programs, the scroll's bake and the first draw of
+  // both, each in a turn of its own (programs-ahead.js). In the first such picture, all at once, they held it 126 to 224 ms.
+  const made = programsAhead({
+    context: open, specs: [[QUAD_VS, CELL_FS], [QUAD_VS, BALL_FS]],
+    furnish: ([cellP, ballP]) => {
+      P = { cell: { p: cellP.prog, at: cellP.u }, ball: { p: ballP.prog, at: ballP.u } }; stats.programs = 2;
+      return [bakeStep, furnish, ...rehearsals.map(rehearse)];
+    },
+  });
+  function open() {
+    if (gl) return gl.isContextLost() ? null : gl;
+    if (typeof document === 'undefined' || !under || !under.parentElement) return null;
     cv = document.createElement('canvas');
     cv.className = 'clocks clocks-gl clocks-ball'; cv.setAttribute('aria-hidden', 'true'); cv.hidden = true;
-    const g = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });   // (kept between pictures: the page's probe of what is shown looks when it has time)
-    if (!g) return false;
-    const program = (fs) => {
-      try {
-        const compiled = compileProgramWithUniforms(g, QUAD_VS, fs, 'The ball of the Clocks did not build');
-        stats.programs++;
-        return { p: compiled.prog, at: compiled.u };
-      } catch (err) {
-        stats.programs++;
-        if (typeof console !== 'undefined') console.warn('The ball of the Clocks did not build:', err.message);
-        return null;
-      }
-    };
-    P = { cell: program(CELL_FS), ball: program(BALL_FS) };
-    if (!P.cell || !P.ball) return false;
-    const tex = (min, mag, wrap) => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); setTexParams(g, g.TEXTURE_2D, min, mag, wrap); return t; };
-    T = { vao: g.createVertexArray(), fbo: g.createFramebuffer(), scroll: tex(g.LINEAR, g.LINEAR, g.CLAMP_TO_EDGE), spine: tex(g.LINEAR, g.LINEAR, g.CLAMP_TO_EDGE), pose: tex(g.NEAREST, g.NEAREST, g.CLAMP_TO_EDGE), kind: tex(g.NEAREST, g.NEAREST, g.CLAMP_TO_EDGE), grid: tex(g.NEAREST, g.NEAREST, g.CLAMP_TO_EDGE), cell: null, small: null, smallFbo: g.createFramebuffer(), smallW: 0, smallH: 0, tex };
-    fillScrollTextures(g, T.scroll, T.spine);
-    under.parentElement.insertBefore(cv, under.nextSibling);
-    fence = createGpuFenceTracker(g);
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; gl = null; shown = false; cv.hidden = true; cellStamp = null; was = null; if (fence) fence.onContextLost(); });
-    gl = g; dead = false;
-    return true;
+    gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });   // (kept between pictures: the page's probe of what is shown looks when it has time)
+    if (!gl) return null;
+    // (made ahead, it can be taken away before its first picture, as an iPad does with a page that was put away: the scrolls
+    // are laid until it is given back)
+    const anew = () => { cellOf = cellStamp = was = null; made.forget(); if (ready) ready(); };
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; if (fence) fence.onContextLost(); anew(); });
+    cv.addEventListener('webglcontextrestored', anew);
+    return gl;
   }
+  function furnish() {
+    const tex = (min, mag, wrap) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); setTexParams(gl, gl.TEXTURE_2D, min, mag, wrap); return t; };
+    T = { vao: gl.createVertexArray(), fbo: gl.createFramebuffer(), scroll: tex(gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE), spine: tex(gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE), pose: tex(gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE), kind: tex(gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE), grid: tex(gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE), cell: null, small: null, smallFbo: gl.createFramebuffer(), smallW: 0, smallH: 0, tex };
+    fillScrollTextures(gl, T.scroll, T.spine);
+    srgb = probeFormat(gl, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    under.parentElement.insertBefore(cv, under.nextSibling);
+    fence = createGpuFenceTracker(gl);
+  }
+  /** The surface's cell; the ball four pixels wide on the hidden canvas; and the same through the smaller picture. */
+  const rehearsals = [(o) => { drawCell(o, (kBuf = packKinds(o.kinds, true, kBuf)), 0, 0); }, picture, (o) => { makeSmall(4, 4); picture({ ...o, part: 0.5 }); }];
+  const rehearse = (draw) => () => {
+    const now = scrolls();
+    if (!now || !lay(now.set)) return;
+    sizeCanvas(cv, 4, 4);
+    draw({ ...now, W: 4, H: 4, dpr: 1, G: { chartId: RIEMANN_ID, riemannView: I3, Rpx: 2, stereoR: 1, cx: 2, cy: 2 }, V: [1, 0, 0, 0, 1, 0], still: true, ground: [0, 0, 0], shutter: 0, at: 0 });
+    forget();
+  };
   /** The cell of this set of scrolls, on the card. */
   function lay(set) {
     if (cellOf === set) return !!cell;
@@ -541,12 +565,7 @@ export function createBallPainter(under) {
       if (T.cell) gl.deleteTexture(T.cell);
       side = s; T.periodic = cell.periodic; T.cell = T.tex(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, cell.periodic ? gl.REPEAT : gl.CLAMP_TO_EDGE);
       setAnisotropy(gl, gl.TEXTURE_2D, gl.getExtension('EXT_texture_filter_anisotropic'), 8);
-      for (const want of srgb ? [true, false] : [false]) {
-        gl.bindTexture(gl.TEXTURE_2D, T.cell); gl.texImage2D(gl.TEXTURE_2D, 0, want ? gl.SRGB8_ALPHA8 : gl.RGBA8, s, s, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-        attachTex2D(gl, T.fbo, T.cell);
-        const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        srgb = want; if (ok) break;
-      }
+      gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, s, s, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     }
     return true;
   }
@@ -570,14 +589,13 @@ export function createBallPainter(under) {
     // (the strengths as a canvas keeps them, in 255ths: the same colours to the last bit as in the other charts)
     gl.uniform1f(at.uEmpty, Math.round(255 * CLOCK_FAINT) / 255); gl.uniform1f(at.uLineA, (o.dark ? 107 : 128) / 255); gl.uniform1f(at.uSrgb, srgb ? 1 : 0);
   }
-  const hide = () => { if (cv && shown) { cv.hidden = true; shown = false; } was = null; wasPhLen = 0; taps = steps = 0; };
+  const hide = () => { if (cv && shown) { cv.hidden = true; shown = false; } forget(); taps = steps = 0; };
   /** The smaller picture of a fast stroke. */
   function makeSmall(sw, sh) {
     if (T.small) gl.deleteTexture(T.small);
     T.small = T.tex(gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE); T.smallW = sw; T.smallH = sh;
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, sw, sh);
     attachTex2D(gl, T.smallFbo, T.small);
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) T.smallW = -1;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   /** The way from the picture before to `now`: the ball's turn (null: no ball, or nothing before it), the disc's spin and slide, and how
@@ -678,15 +696,24 @@ export function createBallPainter(under) {
     }
     for (let j = 0; j < 3; j++) { Ts[2 * j] = pRaw[2 * j] - fx; Ts[2 * j + 1] = pRaw[2 * j + 1] - fy; }
   }
+  const canDraw = () => !!made.ask(ready) && !gl.isContextLost();
   function draw(o) {
-    const { W, H, dpr, G, V } = o, w = Math.round(W * dpr), h = Math.round(H * dpr);
-    const chartId = G && (G.chartId === PROJ_ID || G.chartId === RIEMANN_ID) ? G.chartId : PLANE_ID;
-    if (!chartId || !(w > 2 && h > 2) || !init() || gl.isContextLost() || !lay(o.set)) return false;
-    if (fence) fence.poll();
+    const { W, H, dpr, G } = o, w = Math.round(W * dpr), h = Math.round(H * dpr);
+    if (!G || (G.chartId !== PROJ_ID && G.chartId !== RIEMANN_ID) || !(w > 2 && h > 2) || !canDraw() || !lay(o.set)) return false;
+    fence.poll();
     sizeCanvas(cv, w, h);
     // (the smaller picture of a fast stroke: made here, with the canvas, and not in the stroke)
-    const sw = Math.ceil(SMALLER * w), sh = Math.ceil(SMALLER * h), few = scaleOf(w, h, TAPS, dpr, 2) < 1;
-    if (few && (T.smallW !== sw || T.smallH !== sh)) makeSmall(sw, sh);
+    const sw = Math.ceil(SMALLER * w), sh = Math.ceil(SMALLER * h);
+    if (scaleOf(w, h, TAPS, dpr, 2) < 1 && (T.smallW !== sw || T.smallH !== sh)) makeSmall(sw, sh);
+    picture(o);
+    fence.push();
+    frameSeq += 1; stats.frames++;
+    if (!shown) { cv.hidden = false; shown = true; }
+    return true;
+  }
+  /** The ball on the canvas as it is laid and sized. `o.part`: through the smaller picture, drawn at that part of the canvas's size (the rehearsal's). */
+  function picture(o) {
+    const { W, H, dpr, G, V } = o, w = cv.width, h = cv.height, chartId = G.chartId;
     gl.bindVertexArray(T.vao); gl.disable(gl.BLEND);
     // -- the disc (Riemann's sphere or the projective disc)
     const isProj = chartId === PROJ_ID, sr = isProj ? G.projR : G.stereoR;
@@ -721,8 +748,8 @@ export function createBallPainter(under) {
     placeBall(now, from, to);
     tell(P.ball, o);
     const at = P.ball.at;
-    const part = far && T.smallW === sw && T.smallH === sh ? scaleOf(w, h, n, dpr, o.tier) : 1;
-    const pw = part < 1 ? Math.min(sw, Math.round(part * w)) : w, ph = part < 1 ? Math.min(sh, Math.round(part * h)) : h;
+    const part = o.part || (far && T.small ? scaleOf(w, h, n, dpr, o.tier) : 1);
+    const pw = part < 1 ? Math.min(T.smallW, Math.round(part * w)) : w, ph = part < 1 ? Math.min(T.smallH, Math.round(part * h)) : h;
     gl.uniform1i(at.uCell, 4); gl.uniform4f(at.uLi, cell.Li[0], cell.Li[1], cell.Li[2], cell.Li[3]); gl.uniform2f(at.uMid, G.cx, H - G.cy);
     gl.uniform1f(at.uDpr, (dpr * pw) / w); gl.uniform1f(at.uStereo, sr); gl.uniform1f(at.uReach, cell.r); gl.uniform1f(at.uPeriodic, cell.periodic ? 1 : 0);
     gl.uniform1i(at.uChart, chartId);
@@ -750,15 +777,12 @@ export function createBallPainter(under) {
     // (told as the number of sharp pictures, three quarters of a pixel apart, that would give the same smear: the meter of
     // ghosts asks how far apart they stand. At any pace: a moment here is a smear itself and leaves no gap. Held to 96, as
     // the shutters of separate pictures are, a glide of 80 px a step and more was counted as a comb, every frame a ghost)
-    was = { ...now, far, frontFar, at: o.at }; steps = far ? 1 + soft : 0; taps = far ? Math.max(6, Math.ceil((far * open * steps) / 0.75)) : 0; stats.frames++; stats.moments = n; stats.scale = pw / w;
+    was = { ...now, far, frontFar, at: o.at }; steps = far ? 1 + soft : 0; taps = far ? Math.max(6, Math.ceil((far * open * steps) / 0.75)) : 0; stats.moments = n; stats.scale = pw / w;
     if (!wasPhBuf || wasPhBuf.length < N) wasPhBuf = new Float64Array(N);
     for (let v = 0; v < N; v++) wasPhBuf[v] = o.kinds[v].ph;
     wasPhLen = N;
-    if (fence) fence.push();
-    frameSeq += 1;
-    if (!shown) { cv.hidden = false; shown = true; }
-    return true;
   }
+  function forget() { was = null; wasPhLen = 0; }
   function getGpuMetrics() {
     if (!shown || !gl || !fence) return null;
     const m = fenceMetrics('clocks-ball-gl', fence, frameSeq);
@@ -766,5 +790,5 @@ export function createBallPainter(under) {
     m.renderW = cv.width; m.renderH = cv.height;
     return m;
   }
-  return { draw, hide, forget: () => { was = null; wasPhLen = 0; }, isShown: () => shown, taps: () => taps, steps: () => steps, getGpuMetrics, stats: () => ({ ...stats, side, copies: cell ? cell.copies : 0, poses: cell ? cell.poses.length : 0, n: cell ? cell.n : 0, crowd: cell ? cell.crowd : 0, srgb }) };
+  return { prepare: canDraw, draw, hide, forget, isShown: () => shown, taps: () => taps, steps: () => steps, getGpuMetrics, stats: () => ({ ...stats, side, copies: cell ? cell.copies : 0, poses: cell ? cell.poses.length : 0, n: cell ? cell.n : 0, crowd: cell ? cell.crowd : 0, srgb }) };
 }

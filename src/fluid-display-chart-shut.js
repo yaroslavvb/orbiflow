@@ -2,12 +2,10 @@
 // Riemann sphere, the ring): one pass that folds every moment into the piece, and the way the picture goes there.
 
 import { unprojectEuclid, projectEuclidInto, euclidScaleAt } from './euclid-chart.js';
-import { createLatePrograms } from './fluid-late-programs.js';
 import { deleteFbo } from './gl-utils.js';
 import { radialTravelPx } from './exposure.js';
 import { turnAngle } from './gl-math.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
-import { E_CHART_SHUT_FS, RIEM_UPSAMPLE_FS } from './fluid-shaders-chart-shut.js';
 import { setMeshUniforms, bindEuclidChartUniforms, bindFlatChild } from './fluid-display-uniforms.js';
 import { bindLinMipUniforms } from './fluid-display-mip.js';
 import { RIEMANN_ID, RING_ID } from './chart-ids.js';
@@ -19,25 +17,15 @@ const _euclidProbes = [
   [0, 0.45], [0, -0.45],
 ];
 
-// A restored context gets a new display program even if the WebGL object
-// survives. All projected Euclidean charts share one shutter per display.
-const chartShutters = createLatePrograms([E_CHART_SHUT_FS], ([program]) => Object.assign(program, { fastFbo: null, up: null }));
-// At rest even a driver without a completion query gets a frame
-// to link. A view already in motion needs the full exposure now.
-export const ensureEuclidChartShutP = (gl, display, exposing) => chartShutters.get(gl, display, exposing);
-
-// Only fast Riemann moves need the upsampler. While it links, the
-// projected shutter can already expose the full-resolution picture.
-const riemUpsamplers = createLatePrograms([RIEM_UPSAMPLE_FS]);
-export function warmRiemUpsampler(gl, program) { program.up = riemUpsamplers.get(gl, program, false); }
-
-function ensureRiemFastFbo(ctx, shutChartP, sw, sh) {
+// The smaller picture of a fast move on Riemann's sphere. (Kept with the program that enlarges it, which is made anew with each
+// life of the context.)
+function ensureRiemFastFbo(ctx, up, sw, sh) {
   const gl = ctx.gl;
-  const have = shutChartP.fastFbo;
+  const have = up.fastFbo;
   if (have && have.w === sw && have.h === sh) return have;
   if (have) deleteFbo(gl, have);
   const f = ctx.createFbo(sw, sh, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
-  shutChartP.fastFbo = f;
+  up.fastFbo = f;
   return f;
 }
 
@@ -80,14 +68,14 @@ export function euclidChartTravelPx(Ge, euclidChartId, Vi, before, open, W, H) {
 /**
  * What one frame's exposure in a chart is made of, for the one pass here and for the sheet of a turning Riemann sphere
  * (fluid-riemann-sheet-gl.js): written again at each frame that has one (fluid-display-flat.js, exposeChart).
- *   shutChartP      the one pass's program              warm      a frame at rest: the programs are warmed, nothing is shown
+ *   shutChartP      the one pass's program              up        the upsampler's, null while the card is still making it
  *   fbOpenE         the part of the step it is exposed over        cSoft      the soft end behind it, in that part's lengths
  *   openAll         the two together                               chartTravelPx, cReachPx     the picture's way over each
  *   cTaps, cNoJit   the one pass's moments, and whether each pixel has them at the same places
  *   fastRiem        painted smaller, into fastTarget, and enlarged       outW, outH, shutOutFbo      what is painted into
  */
 export const chartShut = {
-  shutChartP: null, warm: false, fbOpenE: 0, cSoft: 0, openAll: 0, chartTravelPx: 0, cReachPx: 0, cTaps: 0, cNoJit: false,
+  shutChartP: null, up: null, fbOpenE: 0, cSoft: 0, openAll: 0, chartTravelPx: 0, cReachPx: 0, cTaps: 0, cNoJit: false,
   fastRiem: false, fastTarget: null, outW: 0, outH: 0, shutOutFbo: null,
 };
 
@@ -96,7 +84,7 @@ export function beginScaledOut(ctx, frame, F, S, s) {
   const { wPx, hPx } = frame, gl = ctx.gl;
   S.outW = Math.max(2, Math.round(wPx * s));
   S.outH = Math.max(2, Math.round(hPx * s));
-  S.fastTarget = ensureRiemFastFbo(ctx, S.shutChartP, S.outW, S.outH);
+  S.fastTarget = ensureRiemFastFbo(ctx, S.up, S.outW, S.outH);
   S.shutOutFbo = S.fastTarget ? S.fastTarget.fbo : F.mainOutFbo;
   if (S.fastTarget) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, S.fastTarget.fbo);
@@ -111,24 +99,17 @@ export function beginScaledOut(ctx, frame, F, S, s) {
 /** And that target, where there is one, enlarged into the frame's own. */
 export function finishScaledOut(ctx, frame, F, S) {
   const { W, H, wPx, hPx, cx, cy } = frame, gl = ctx.gl;
-  if (!S.fastTarget || !S.shutChartP.up) return;
+  const { up } = S;
+  if (!S.fastTarget || !up) return;
   gl.bindFramebuffer(gl.FRAMEBUFFER, F.mainOutFbo);
   ctx.setVp(0, 0);
   ctx.syncViewport(wPx, hPx);
-  const up = S.shutChartP.up;
   gl.useProgram(up.prog);
   setMeshUniforms(gl, up.u, cx, cy, W, H, 0, 0, H);
   gl.uniform1i(up.u.uSrc, S.fastTarget.attach(0));
   gl.uniform2f(up.u.uDstInv, 1 / wPx, 1 / hPx);
   gl.bindVertexArray(ctx.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-}
-
-/** A draw that leaves nothing on the picture but one pixel of its corner: it warms the program in the target it will draw to. */
-export function drawClipped(gl) {
-  gl.enable(gl.SCISSOR_TEST);
-  try { gl.scissor(0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-  finally { gl.disable(gl.SCISSOR_TEST); }
 }
 
 /** The chart, the ink, the piece and the exposure, for the program `P`: the one pass's or one of the sheet's four. Gives its uniforms. */

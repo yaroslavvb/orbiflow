@@ -6,6 +6,7 @@
 
 import { nowMs } from './browser.js';
 import { stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms } from './gl-utils.js';
+import { turnsOf } from './first-draw.js';
 
 function getParallelExt(gl) {
   if (!gl || typeof gl.getExtension !== 'function') return null;
@@ -50,6 +51,7 @@ export function createShaderCompileManager({
   const idleWaiters = [];
 
   // Session counters stay monotonic while overlapping jobs run so the progress bar never jumps backward.
+  // (a quiet job is in none of them: what is made ahead of any picture is nobody's to wait for, and the bar says nothing of it)
   let sessionActive = false;
   let sessionTotal = 0;
   let sessionDone = 0;
@@ -60,6 +62,7 @@ export function createShaderCompileManager({
   function pickLabel() {
     let best = null;
     for (const j of activeJobs.values()) {
+      if (j.quiet) continue;
       if (!best || j.priority > best.priority || (j.priority === best.priority && j.id < best.id)) {
         best = j;
       }
@@ -69,7 +72,7 @@ export function createShaderCompileManager({
   }
 
   function getState() {
-    const active = activeJobs.size > 0;
+    const active = activeJobs.size > 0, quiet = active && !sessionActive;
     const total = sessionTotal;
     const done = Math.min(total, sessionDone);
     const failed = sessionFailed;
@@ -85,9 +88,10 @@ export function createShaderCompileManager({
         done: j.done,
         failed: j.failed,
         priority: j.priority,
+        quiet: j.quiet,
       });
     }
-    return { active, total, done, failed, percent, label, startedAt: sessionStartedAt, elapsedMs, jobs };
+    return { active, quiet, total, done, failed, percent, label, startedAt: sessionStartedAt, elapsedMs, jobs };
   }
 
   function notify() {
@@ -111,9 +115,8 @@ export function createShaderCompileManager({
   }
 
   function endJobIfEmpty() {
-    if (activeJobs.size === 0) {
-      sessionActive = false;
-    }
+    for (const j of activeJobs.values()) if (!j.quiet) return;
+    sessionActive = false;
   }
 
   function subscribe(fn, { immediate = false } = {}) {
@@ -129,15 +132,16 @@ export function createShaderCompileManager({
   }
 
   /**
-   * Track a custom multi-step GPU compilation or warmup task in the shared progress state.
+   * Track a custom multi-step GPU compilation or warmup task in the shared progress state. `quiet`: whenIdle() waits for
+   * it as for any other, and the progress bar is not told (shader-progress-ui.js, firstBusy).
    */
-  function beginTask(label = 'Compiling shaders', total = 1, { priority = 1 } = {}) {
+  function beginTask(label = 'Compiling shaders', total = 1, { priority = 1, quiet = false } = {}) {
     const count = Math.max(1, Math.round(Number(total) || 1));
     const id = nextJobId++;
-    startSessionIfNeeded(label);
-    const job = { id, label: String(label || 'Compiling shaders'), total: count, done: 0, failed: 0, priority };
+    if (!quiet) startSessionIfNeeded(label);
+    const job = { id, label: String(label || 'Compiling shaders'), total: count, done: 0, failed: 0, priority, quiet: !!quiet };
     activeJobs.set(id, job);
-    sessionTotal += count;
+    if (!quiet) sessionTotal += count;
     let closed = false;
     notify();
 
@@ -146,13 +150,13 @@ export function createShaderCompileManager({
       closed = true;
       const rem = Math.max(0, job.total - job.done);
       if (cancelled) {
-        sessionTotal = Math.max(sessionDone, sessionTotal - rem);
+        if (!quiet) sessionTotal = Math.max(sessionDone, sessionTotal - rem);
       } else {
         job.done = job.total;
-        sessionDone += rem;
+        if (!quiet) sessionDone += rem;
         if (markFailed) {
           job.failed += Math.max(1, rem);
-          sessionFailed += Math.max(1, rem);
+          if (!quiet) sessionFailed += Math.max(1, rem);
         }
       }
       activeJobs.delete(id);
@@ -165,10 +169,10 @@ export function createShaderCompileManager({
       const step = Math.max(0, Math.min(job.total - job.done, Math.round(Number(n) || 0)));
       if (!step) return;
       job.done += step;
-      sessionDone += step;
+      if (!quiet) sessionDone += step;
       if (failed) {
         job.failed += step;
-        sessionFailed += step;
+        if (!quiet) sessionFailed += step;
       }
       notify();
     };
@@ -192,15 +196,19 @@ export function createShaderCompileManager({
   /**
    * Compile and link a batch of `[vsSrc, fsSrc, uboOpts]` program specs asynchronously
    * without blocking the browser UI thread.
+   * `firstDraws(idx, program)`: the draws by which the driver builds what the idx-th program draws with, as first-draw.js
+   * takes them (its turnsOf). They are made while the others still link, and the batch is done when the card is through with all.
    */
   function compileBatchAsync(gl, specs, {
     label = 'Compiling shaders',
     priority = 1,
+    quiet = false,
     stageSliceMs = 4,
     finalizeSliceMs = 6,
     pollIntervalMs = 16,
     allowItemError = false,
     isCancelled = null,
+    firstDraws = null,
     onItem = null,
     onDone = null,
     onError = null,
@@ -218,7 +226,7 @@ export function createShaderCompileManager({
 
     const parallelExt = getParallelExt(gl);
     const hasParallel = Boolean(parallelExt);
-    const task = beginTask(label, list.length, { priority });
+    const task = beginTask(label, list.length, { priority, quiet });
     const results = new Array(list.length).fill(null);
     const errors = new Array(list.length).fill(null);
     const staged = [];
@@ -228,12 +236,40 @@ export function createShaderCompileManager({
     let cancelled = false;
     let resolvePromise = null;
     const promise = new Promise((resolve) => { resolvePromise = resolve; });
+    const turns = firstDraws ? turnsOf(gl) : null;
 
     function clearTimer() {
       if (timerId) {
         clearSchedule(timerId);
         timerId = 0;
       }
+    }
+
+    /** A program that linked: it is done when it has been drawn with, where it is to be. */
+    function take(idx, compiled) {
+      results[idx] = compiled;
+      const draws = turns ? firstDraws(idx, compiled) : [], last = draws.length - 1;
+      draws.forEach(({ draw, ...one }, i) => turns.add({
+        ...one,
+        draw() {
+          if (finished) return;
+          try { draw(); } finally { if (i === last) task.advance(1); }
+        },
+      }));
+      if (last < 0) task.advance(1);
+      if (typeof onItem === 'function') onItem(idx, compiled, null);
+    }
+
+    /**
+     * Whether the card is still at the first draws, or they are held: the batch comes back in a moment, which the browser has for its own
+     * pictures. (Of those that are held the progress bar says no more, and nobody waits for them: a Surface may play for an hour.)
+     */
+    function drawing() {
+      if (!turns || !turns.busy()) return false;
+      const held = turns.isHeld();
+      if (held) task.finish();
+      scheduleNext(held ? 50 : 4);
+      return true;
     }
 
     function cleanupAll(deleteFinalized = true) {
@@ -316,10 +352,8 @@ export function createShaderCompileManager({
       while (stageIdx < list.length) {
         if (checkAborted()) return false;
         const idx = stageIdx++;
-        const item = list[idx];
         try {
-          const st = (item && !Array.isArray(item) && item.st) ? item.st : stageProgramSpec(gl, item);
-          staged.push({ idx, st });
+          staged.push({ idx, st: stageProgramSpec(gl, list[idx]) });
         } catch (err) {
           if (!handleItemFailure(idx, null, err)) return false;
         }
@@ -344,6 +378,8 @@ export function createShaderCompileManager({
           }
         }
 
+        if (drawing()) return;
+
         // Phase 2: poll COMPLETION_STATUS_KHR and finalize only completed programs (zero blocking).
         const tFin = now();
         let anyReady = false;
@@ -366,10 +402,7 @@ export function createShaderCompileManager({
           staged.splice(i, 1);
           anyReady = true;
           try {
-            const compiled = finalizeStagedProgram(gl, entry.st);
-            results[entry.idx] = compiled;
-            task.advance(1);
-            if (typeof onItem === 'function') onItem(entry.idx, compiled, null);
+            take(entry.idx, finalizeStagedProgram(gl, entry.st));
           } catch (err) {
             if (!handleItemFailure(entry.idx, entry.st, err)) return;
           }
@@ -380,7 +413,7 @@ export function createShaderCompileManager({
         }
 
         if (staged.length === 0 && stageIdx >= list.length) {
-          completeAll();
+          if (!drawing()) completeAll();
           return;
         }
         scheduleNext(anyReady ? 0 : pollIntervalMs);
@@ -389,6 +422,7 @@ export function createShaderCompileManager({
 
       // Fallback when KHR_parallel_shader_compile is unavailable: compile one program per macrotask
       // (or a short time slice for tiny shaders) so the browser paints progress and processes input.
+      if (drawing()) return;
       const t0 = now();
       while (stageIdx < list.length) {
         if (checkAborted()) return;
@@ -396,10 +430,7 @@ export function createShaderCompileManager({
         let st = null;
         try {
           st = stageProgramSpec(gl, list[idx]);
-          const compiled = finalizeStagedProgram(gl, st);
-          results[idx] = compiled;
-          task.advance(1);
-          if (typeof onItem === 'function') onItem(idx, compiled, null);
+          take(idx, finalizeStagedProgram(gl, st));
         } catch (err) {
           if (!handleItemFailure(idx, st, err)) return;
         }
@@ -412,7 +443,7 @@ export function createShaderCompileManager({
           }
         }
       }
-      completeAll();
+      if (!drawing()) completeAll();
     }
 
     // Start staging immediately when parallel compile is available (submit is ~0.1 ms so GPU worker threads
@@ -429,6 +460,54 @@ export function createShaderCompileManager({
       isCancelled: () => cancelled,
       promise,
     };
+  }
+
+  /**
+   * Programs that are made before anybody waits for them, a little in each turn of the page's spare time (loop.js, afterPicture).
+   *   begin()     one more of them is begun; false once all of them are.
+   *   linking()   is one of them still being linked?
+   *   finish()    one more is finished, which is to wait until none is being linked; false when there is nothing left to do.
+   *   want()      somebody waits: what is left is made as fast as it can be beside the page's own work, and told of in the bar
+   *               (compileBatchAsync). true once they are made.
+   * onReady(programs, errors) is told once, when they are. Of a program that is being linked the driver is asked only whether it
+   * is through: any other question waits in the browser's card process behind all that has been begun there, and the page's
+   * pictures wait behind it. Where the browser cannot say that one is linked (Firefox), none is finished before it is wanted.
+   */
+  function compileAside(gl, specs, { onReady, ...opts } = {}) {
+    const ext = getParallelExt(gl), staged = [], made = [], errors = new Array(specs.length).fill(null);
+    let asked = false, over = false;
+    const end = () => { over = true; onReady(made, errors); };
+    const rests = () => over || asked || isGlLost(gl);
+    function begin() {
+      const i = staged.length;
+      if (rests() || i === specs.length) return false;
+      try { staged.push(stageProgramSpec(gl, specs[i])); } catch (err) { staged.push(null); errors[i] = err; }
+      gl.flush?.();                            // (the card's process has it now, and not all of them at the next question)
+      return true;
+    }
+    const linking = () => !rests() && !!ext && staged.slice(made.length).some((st) => st && !gl.getProgramParameter(st.prog, ext.COMPLETION_STATUS_KHR));
+    function finish() {
+      const k = made.length;
+      if (rests() || !ext || k === staged.length) return false;
+      try { made.push(staged[k] && finalizeStagedProgram(gl, staged[k])); } catch (err) {
+        cleanupStagedPrograms(gl, [staged[k]]);
+        made.push(null); errors[k] = err;
+      }
+      if (made.length === specs.length) end();
+      return true;
+    }
+    function want() {
+      if (over || asked) return over;
+      asked = true;
+      const k = made.length;
+      compileBatchAsync(gl, specs.slice(k).map((spec, i) => (staged[k + i] ? { st: staged[k + i] } : spec)), {
+        ...opts,
+        allowItemError: true,
+        onDone(list, errs) { made.push(...list); errs.forEach((err, i) => { errors[k + i] = err; }); end(); },
+      });
+      return over;
+    }
+    return { begin, linking, finish, want };
   }
 
   /**
@@ -494,6 +573,7 @@ export function createShaderCompileManager({
     whenIdle,
     beginTask,
     compileBatchAsync,
+    compileAside,
     runSlicedAsync,
   };
 }

@@ -147,14 +147,20 @@ export const BLOOM_SHADERS = Object.freeze({
   BLOOM_COMPOSITE_FS,
 });
 
+/** The bloom's programs, each with what it draws into (fluid-gl-warm.js), for an engine that has them made before its first picture. */
+export const BLOOM_PROGRAMS = Object.freeze([
+  [BLOOM_PREFILTER_FS, 'shown'], [BLOOM_DOWNSAMPLE_FS, 'shown'], [BLOOM_UPSAMPLE_FS, 'tent'], [BLOOM_COMPOSITE_FS, 'canvas'],
+].map(([fs, into]) => Object.freeze([QUAD_VS, fs, Object.freeze({ into, label: 'fluid-bloom-gl link failed' })])));
+
 // (the 4 mip pyramid dimensions: computeBloomMipSizes moved whole to src/plan-fluid-parts.js, and is exported here
 // again as it was)
 export { computeBloomMipSizes } from './plan-fluid-parts.js';
 
 /**
- * Create the Pavel Dobryakov-style 4-level mip bloom pass.
+ * Create the Pavel Dobryakov-style 4-level mip bloom pass. `made`: BLOOM_PROGRAMS as the card made them; without it the pass has
+ * them made itself.
  */
-export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), perf = null } = {}) {
+export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), perf = null, made = null } = {}) {
   // (the pass's view of the device: the one it is handed (src/fluid-gl-children.js hands the view of the engine's
   // detector's two flags), and a desk's where none is handed. Its decisions by device are src/plan-fluid-parts.js's, the
   // old lines word for word; mipsS is what the mip sizes' lever is handed, frameS and frameOut what the frame's lever is
@@ -164,7 +170,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
   const frameOut = { baseLevels: 4, singleMip: false, activeLevels: 4, startIdx: 0, endIdx: 4 };
   const own = passVao(gl, emptyVao), { vao } = own;
   let perfHooks = perf || null;
-  const programs = createPassPrograms(gl, [BLOOM_PREFILTER_FS, BLOOM_DOWNSAMPLE_FS, BLOOM_UPSAMPLE_FS, BLOOM_COMPOSITE_FS].map((fs) => [QUAD_VS, fs, { label: 'fluid-bloom-gl link failed' }]));
+  const programs = createPassPrograms(gl, BLOOM_PROGRAMS, { made });
 
   const createRgba8Fbo = (w, h) => createFbo(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
 

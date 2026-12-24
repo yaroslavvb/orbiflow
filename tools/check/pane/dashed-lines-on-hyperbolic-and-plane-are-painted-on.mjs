@@ -1,5 +1,5 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
-import { section, browser, errors, ok, waitFrames, base } from '../harness.mjs';
+import { section, browser, errors, ok, waitFrames, rest, base } from '../harness.mjs';
 
 section('his notes of Wed 16 Dec 2026: dashed generator lines stay painted on hyperbolic/Euclidean surfaces and scroll fast', async () => {
   const err0 = errors.length;
@@ -171,7 +171,7 @@ section('his notes of Wed 16 Dec 2026: dashed generator lines stay painted on hy
     await page.goto('about:blank');
     await page.goto(base + hash);
     await page.waitForFunction(() => window.orbiflow?.state().marksOn);
-    await waitFrames(page, 2);
+    await rest(page);
     const box = await page.locator('#c2').boundingBox();
     await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await page.evaluate(() => { window.orbiflow.skipLog.flush('manual'); });

@@ -10,11 +10,11 @@ import {
   METRIC_VERSION, INTERACTION_ACTIONS, paneForAction,
   MAX_ACTIONS_PER_EPISODE, MAX_TRACE_STEPS, MAX_SWIPES_PER_EPISODE, MAX_TIER_EVENTS,
   safeStorageGet, safeStorageSet, readParam, normalizeEndpoint, classifyHost, randomToken,
-  episodeProducer, eligibleForCollector,
+  episodeProducer, isDriven, eligibleForCollector,
   round1, round2, round3, round1OrNull, round2OrNull, wholeMs, wholeCount, wholeOr, pptOr, firstPositive, newSeries, grownBy, handoverOf, ghostGenOf, ghostMaxOf,
   shortGpuLabel, collectDeviceInfo, deviceViewport, normalizeViewSnapshot,
   formatUiEventStep, formatTopStages, resolvePrimaryAction, relMsFromEventTime, countsSince, latestHandover, formatSwipeEntry, formatTierEventEntry,
-  createSlowNotesCollector, formatSkipEventsBatch, formatSkipAccount, formatPopAndNearMissBatch, gpuSkipTimerMs,
+  createSlowNotesCollector, formatSkipEventsBatch, formatSkipAccount, formatUncounted, formatPopAndNearMissBatch, gpuSkipTimerMs,
   formatAnomaliesBatch, resolutionWindow, zoomWindow, formatFidelityAndDiagnostics, summarizeSkipReports, limitWheelPaths,
 } from './skip-log-format.js';
 import { GRADE_RANK, GHOST_COUNTED, ghostGradeOf } from './meter-words.js';
@@ -112,7 +112,7 @@ export function createSkipLogger(deps = {}) {
   const hostname = String(deps.hostname !== undefined ? deps.hostname : (loc?.hostname || ''));
   const protocol = String(deps.protocol !== undefined ? deps.protocol : (loc?.protocol || ''));
   const origin = String(deps.origin !== undefined ? deps.origin : (loc?.origin && loc.origin !== 'null' ? loc.origin : '') || '');
-  const isWebdriver = !!(deps.webdriver !== undefined ? deps.webdriver : nav?.webdriver), attachLifecycle = deps.attachLifecycle !== false;
+  const isWebdriver = deps.webdriver !== undefined ? !!deps.webdriver : isDriven(nav), attachLifecycle = deps.attachLifecycle !== false;
   const host = classifyHost(hostname, protocol), app = String(deps.app || 'orbiflow');
   const searchStr = deps.search !== undefined ? deps.search : (typeof loc?.search === 'string' ? loc.search : '');
   const hashStr = deps.hash !== undefined ? deps.hash : (typeof loc?.hash === 'string' ? loc.hash : '');
@@ -162,9 +162,9 @@ export function createSkipLogger(deps = {}) {
   let reports = transport.loadStoredReports();
   let episodeSeq = 0;
   const sealedJsonByEntry = new WeakMap();
-  let lastReportedSyncGen = null, lastReportedFrames = 0, lastReportedSkips = 0, lastReportedLostRefreshes = 0, lastReportedSlowFrames = 0;
+  let lastReportedSyncGen = null, lastReportedAccount = null, heldAccount = null, lastReportedFrames = 0, lastReportedSkips = 0, lastReportedLostRefreshes = 0, lastReportedSlowFrames = 0;
   let lastReportedHitches = 0, lastReportedOnsetSkips = 0, lastReportedWebkitBegunLate = 0;
-  let lastReportedSyncSerial = -1, lastReportedSyncEventSeq = 0, lastReportedCounts = null;
+  let lastReportedSyncSerial = -1, lastReportedSyncEventSeq = 0, lastReportedCounts = null, lastReportedUncounted = null;
   let lastReportedCauseCounts = {};
   let lastReportedFidGen = null, lastReportedPops = 0, lastReportedBlankFrames = 0, lastReportedBlankProbes = 0, lastReportedReadbacks = 0;
   let lastReportedAnomalies = 0;
@@ -184,8 +184,8 @@ export function createSkipLogger(deps = {}) {
     (document.hidden || document.visibilityState === 'hidden');
   let foregroundSince = isHidden() || paused ? Infinity : episodeStartPerfMs;
   let hiddenHere = null;
-  let currentView = null, currentUiState = null, flushTimer = null, visitTimer = null, periodicTimer = null;
-  const idleTimer = quietTimer(idleFlushDelayMs, () => flush('idle'));
+  let currentView = null, currentUiState = null, flushTimer = null, visitTimer = null, periodicTimer = null, due = null;
+  const idleTimer = quietTimer(idleFlushDelayMs, () => reportSoon('idle'));
   // A final motion callback can already see the incoming controls. Keep
   // the identity at the last boundary independent of these live samples.
   let boundView = null, pendingAddress = false;
@@ -401,7 +401,7 @@ export function createSkipLogger(deps = {}) {
   function scheduleVisitBreadcrumb() {
     if (idleSleeping || visitDwellMs <= 0 || visitLoggedForView) return;
     if (visitTimer !== null) clearTimeout(visitTimer);
-    visitTimer = setTimeout(() => { visitTimer = null; if (!visitLoggedForView) flush('visit'); }, visitDwellMs);
+    visitTimer = setTimeout(() => { visitTimer = null; if (!visitLoggedForView) reportSoon('visit'); }, visitDwellMs);
     visitTimer?.unref?.();
   }
 
@@ -722,13 +722,14 @@ export function createSkipLogger(deps = {}) {
   function syncCursors(st, fid) {
     if (st) {
       if (Number.isFinite(st.generation)) lastReportedSyncGen = st.generation;
+      if (Number.isFinite(st.account)) lastReportedAccount = heldAccount = st.account;
       lastReportedSkips = Number(st.skips) || 0;
       lastReportedFrames = Number(st.frames) || 0;
       lastReportedLostRefreshes = Number(st.lostRefreshes) || 0;
       lastReportedOnsetSkips = Number(st.onsetSkips) || 0;
       lastReportedHitches = Number(st.hitches) || 0;
       lastReportedWebkitBegunLate = Number(st.webkitBegunLate) || 0;
-      lastReportedCounts = formatSkipAccount(st).counts;
+      lastReportedCounts = formatSkipAccount(st).counts; lastReportedUncounted = formatUncounted(st).counts;
       lastReportedCauseCounts = st.causeCounts && typeof st.causeCounts === 'object' ? { ...st.causeCounts } : {};
       if (Number.isFinite(st.eventSeq)) lastReportedSyncEventSeq = st.eventSeq;
       syncRingCursor(eventCursor, st.events); syncRingCursor(slowCursor, st.slowFrames);
@@ -757,6 +758,13 @@ export function createSkipLogger(deps = {}) {
     }
   }
 
+  // The skips' account can begin again, by the screen's own rate (vsync.js, onScreen): the events held back from the one
+  // before are of no count then.
+  function followAccount(st) {
+    if (newSeries(st?.account, heldAccount)) { epPendingSkipEvents.length = 0; resetRingCursor(eventCursor); }
+    if (Number.isFinite(st?.account)) heldAccount = st.account;
+  }
+
   // Nothing reported yet: of the skips' account, of the whole sync meter, of the fidelity tracker.
   function forgetAccount() {
     lastReportedSkips = lastReportedLostRefreshes = lastReportedSyncEventSeq = 0;
@@ -767,7 +775,7 @@ export function createSkipLogger(deps = {}) {
   function forgetSync() {
     forgetAccount();
     lastReportedFrames = lastReportedSlowFrames = lastReportedOnsetSkips = lastReportedHitches = lastReportedWebkitBegunLate = 0;
-    lastReportedSyncSerial = -1;
+    lastReportedSyncSerial = -1; lastReportedUncounted = null;
     resetRingCursor(slowCursor);
     epPendingSlowFrames.length = 0;
   }
@@ -778,11 +786,11 @@ export function createSkipLogger(deps = {}) {
 
   // A meter that began again since the last report, whole or in one of its counts, is read from nothing there. `rewindSync`
   // answers whether the skips' account did.
-  function rewindSync({ syncGen, totalFrames, totalSkips }) {
+  function rewindSync({ syncGen, account, totalFrames, totalSkips }) {
     const syncReset = newSeries(syncGen, lastReportedSyncGen) || totalFrames < lastReportedFrames;
-    const skipReset = syncReset || totalSkips < lastReportedSkips;
+    const skipReset = syncReset || totalSkips < lastReportedSkips || newSeries(account, lastReportedAccount);
     if (syncReset) forgetSync();
-    else if (skipReset) forgetAccount();      // (it began again for a screen of 48 or 50 Hz; its frames go on)
+    else if (skipReset) forgetAccount();      // (it began again by the screen's own rate; its frames go on)
     return skipReset;
   }
   function rewindFidelity({ fidGen, totalPops, totalReadbacks, totalBlankFrames, totalAnomalies, totalBlankProbes }) {
@@ -803,9 +811,10 @@ export function createSkipLogger(deps = {}) {
 
   // `wm` and `gw` are the windows of the sync meter and of the ghosts that the report has read.
   function advanceCursors(st, syncTotals, wm, fid, fidTotals, gw) {
-    const { syncGen, totalFrames, totalSkips, totalLostRefreshes, totalOnsetSkips, totalWebkitBegunLate, totalSlowFrames } = syncTotals;
+    const { syncGen, account, totalFrames, totalSkips, totalLostRefreshes, totalOnsetSkips, totalWebkitBegunLate, totalSlowFrames } = syncTotals;
     if (syncGen !== null) lastReportedSyncGen = syncGen;
     else if (wm && Number.isFinite(wm.generation)) lastReportedSyncGen = wm.generation;
+    lastReportedAccount = account;
     if (Number.isFinite(wm?.serial)) lastReportedSyncSerial = wm.serial;
     lastReportedSyncEventSeq = [wm?.eventSeq, st.eventSeq].find(Number.isFinite) ?? lastReportedSyncEventSeq;
     lastReportedSkips = totalSkips;
@@ -860,6 +869,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   function clearTimers() {
+    due = null;
     if (flushTimer !== null) { clearTimeout(flushTimer); flushTimer = null; }
     idleTimer.cancel();
     if (visitTimer !== null) { clearTimeout(visitTimer); visitTimer = null; }
@@ -867,6 +877,18 @@ export function createSkipLogger(deps = {}) {
   function stopPeriodic() {
     if (periodicTimer !== null) { clearTimeout(periodicTimer); periodicTimer = null; }
   }
+
+  // A report is one piece of work, 3 to 17 ms of the page's thread, and a timer comes at any moment of a frame: on his Pixel
+  // one such report in six cost a picture, on visitors' devices one in twelve (the telemetry of 12 to 23 Dec 2026). So a timer
+  // only says that one is due, and the page has it made right after a picture, when the next is furthest off (report, below),
+  // and a second later at the latest (loop.js, afterPicture).
+  function reportSoon(reason) {
+    if (typeof deps.onReportDue !== 'function' || isHidden()) { flush(reason); return; }
+    due = reason;
+    deps.onReportDue();
+  }
+  /** The page has a moment: the report that is due is made, unless one was made meanwhile. */
+  const report = () => (due === null ? null : flush(due));
 
   function armPeriodic() {
     if (idleSleeping || periodicTimer !== null || maxEpisodeMs <= 0 || !attachLifecycle) return;
@@ -883,13 +905,13 @@ export function createSkipLogger(deps = {}) {
       const hasEvidence = hasPendingVisualEvidence(fid, deltaFrames, fidGenReset);
       const hasGhosting = showsGhosts(readGhosts(fid, true));
       if (deltaSkips > 0 || deltaPops > 0 || episodeTierEvents.length > 0 || hasEvidence || episodeSwipes.length > 0 || hasGhosting || hasTimingIssue(st) || hasDrawGap(deltaFrames) || pendingPresentationIssue() || hasCounterCompletion()) {
-        consecutiveSmoothPeriodic = 0; flush('periodic');
+        consecutiveSmoothPeriodic = 0; reportSoon('periodic');
       } else if (deltaFrames >= 60) {
         const uiSnap = snapshotUiState();
         const isAttendedNow = (uiSnap?.focused !== false) || (now() - lastActivityAt < 60_000);
         const backoffInterval = isAttendedNow ? Math.min(60000, smoothPeriodicMs) : Math.max(smoothPeriodicMs * 3, 180000);
         const smoothInterval = consecutiveSmoothPeriodic < maxConsecutiveSmoothPeriodic ? smoothPeriodicMs : backoffInterval;
-        if (now() - episodeStartMs >= smoothInterval * 0.85) { consecutiveSmoothPeriodic += 1; flush('periodic'); }
+        if (now() - episodeStartMs >= smoothInterval * 0.85) { consecutiveSmoothPeriodic += 1; reportSoon('periodic'); }
       }
       if (snapshotView().playing || deltaFrames > 0) armPeriodic();
     }, maxEpisodeMs);
@@ -911,6 +933,7 @@ export function createSkipLogger(deps = {}) {
     syncTrackedUiChanges({ fromFlush: true, view: viewOverride || currentView });
     if (!st) return null;
 
+    followAccount(st);
     const syncTotals = syncTotalsOf(st), skipReset = rewindSync(syncTotals);
     const { hasExplicitFrames, totalFrames, totalSkips, totalLostRefreshes, totalOnsetSkips, totalWebkitBegunLate, totalSlowFrames } = syncTotals;
     const fid = snapshotFidelity();
@@ -970,6 +993,8 @@ export function createSkipLogger(deps = {}) {
     const { slowNotes, addSlowNote } = createSlowNotesCollector(), account = formatSkipAccount(st, lastReportedCounts, hasExplicitFrames ? deltaFrames : null);
     if (presentation && account.fields.stood) account.fields.stood.presentation = presentation;
     lastReportedCounts = account.counts;
+    const uncounted = formatUncounted(st, lastReportedUncounted);
+    lastReportedUncounted = uncounted.counts;
     const {
       causes: batchCauses, skipBreakdown, maxHandoverMs: rawMaxHandoverMs,
       maxShownLateMs, maxSlowFrameMs, lostRefreshes: batchLostRefreshes, skipEvents,
@@ -1097,7 +1122,7 @@ export function createSkipLogger(deps = {}) {
       ...(schedLagCount > 0 ? { schedLagCount, schedLagMaxMs } : {}),
     };
 
-    if (account.note) slowNotes.push(account.note);      // (one more than the notes' own number, so that it pushes none of them out)
+    slowNotes.push(...[account.note, uncounted.note].filter(Boolean));      // (beyond the notes' own number, so that they push none of them out)
     const traceOut = episodeTrace.concat(openMotions.slice(0, maxPointerObservations - pointerObservations));
     // An entire later gesture can fall outside the cap. No unmatched
     // contact remains in that case to tell the reader what is missing.
@@ -1152,7 +1177,7 @@ export function createSkipLogger(deps = {}) {
       ...fdFields, anomalies: anomaliesOut, fidelity: fidelitySummary, diagnostics,
       solver: solverSummary,
       ...(gpuMetricsSummary ? { gpuMetrics: gpuMetricsSummary } : {}),
-      by, fps: round1OrNull(fps), hz: Math.round(pace.hz), slowFrames, ...account.fields,
+      by, fps: round1OrNull(fps), hz: Math.round(pace.hz), slowFrames, ...account.fields, ...uncounted.fields,
       handoverUsualMs: round2(handoverOf(st)?.usual ?? 0), handoverMaxMs: slowest.handover, maxHandoverMs: slowest.handover,
       frameWorkUsualMs: round2(st.usualMs ?? 0), frameWorkMaxMs: slowest.work,
       ...intervalsOf(zeroFrames ? { n: 0 } : epLat, lat, stalls.maxStallMs),
@@ -1191,7 +1216,7 @@ export function createSkipLogger(deps = {}) {
     if (idleSleeping) return;
     const delay = Number.isFinite(delayOverride) ? delayOverride : flushDelayMs;
     if (flushTimer !== null || delay <= 0) return;
-    flushTimer = setTimeout(() => { flushTimer = null; if (!idleSleeping) flush('burst'); }, delay);
+    flushTimer = setTimeout(() => { flushTimer = null; if (!idleSleeping) reportSoon('burst'); }, delay);
   }
   function scheduleBurstFlush(burstCount) {
     if (idleSleeping || !(flushDelayMs > 0)) return;
@@ -1264,6 +1289,7 @@ export function createSkipLogger(deps = {}) {
         lastCapturedEventIdx = events.length;
       }
     }
+    followAccount(st);
     drainOld(events, eventCursor, epPendingSkipEvents);
     drainOld(st?.slowFrames, slowCursor, epPendingSlowFrames);
     scheduleFlush(); armPeriodic();
@@ -1526,7 +1552,7 @@ export function createSkipLogger(deps = {}) {
     forgetSync(); forgetFidelity();
     lastReportedGhostFidFrames = sameViewAnomOnlyBursts = sameViewGhostOnlyBursts = lastCapturedEventIdx = lastCapturedEventId = 0;
     lastReportedGhostSerial = lastCapturedEventFirst = -1;
-    lastReportedSyncGen = lastReportedFidGen = lastReportedGhostGen = lastReportedGhostFidGen = null;
+    lastReportedSyncGen = lastReportedAccount = heldAccount = lastReportedFidGen = lastReportedGhostGen = lastReportedGhostFidGen = null;
     resetEpisodeWindow(safeGetAddressHash());
   }
 
@@ -1773,7 +1799,7 @@ export function createSkipLogger(deps = {}) {
     recordAction, recordEvent, recordPlayControl, recordPlayMotion, noteNoopClick, recordZoom, recordViscosity, onSkipsChanged, onSkipMeterSubmitted, onPopsChanged, onAnomalyChanged,
     recordGhosting, recordTierChange, recordViewSwitchMs, recordMarker, noteGrade, onMotionEnd, onViewChange, onAddressChange, onSyncReset,
     refreshDevice, tick, sampleGpuMetrics, noteVisiblePanes, noteFrameRendered, noteFrameHanded, noteFrameShown,
-    getInputSeq: () => inputSeq, getPaneDrawSerial, retryEpisode, flush, clear,
+    getInputSeq: () => inputSeq, getPaneDrawSerial, retryEpisode, flush, report, clear,
     setEndpoint: transport.setEndpoint, getEndpoint: transport.getEndpoint,
     hasExplicitEndpointParam: transport.hasExplicitEndpointParam, getTransportState: transport.getTransportState,
     setPaused, isPaused, setIdleSleeping, isIdleSleeping, beginReplay, setDeviceName, getDeviceName, getDeviceId, getSessionId, getHost: () => host,

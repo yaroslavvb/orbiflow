@@ -313,6 +313,20 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   }
 }
 
+const endA = [0, 0, 0], endB = [0, 0, 0];
+
+/** Where the ends of the kept stretches (marks-kept.js, Stretches) stand in the picture, two numbers for each. */
+function endsInPicture(ctx, G, { ends, top }) {
+  if (!(ctx.endPx && ctx.endPx.length >= 2 * top)) ctx.endPx = new Float64Array(4 * top);
+  const { _pA, endPx } = ctx;
+  for (let i = 0; i < top; i++) {
+    endA[0] = ends[3 * i]; endA[1] = ends[3 * i + 1]; endA[2] = ends[3 * i + 2];
+    projectInto(G, endA, _pA);
+    endPx[2 * i] = _pA[0]; endPx[2 * i + 1] = _pA[1];
+  }
+  return endPx;
+}
+
 /** The mirror of a crown: stretches of line from corner to corner, each fading towards the cusps it runs to (`tips`). */
 function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
   const { W, H, G, isDisc, isUhp, isBand, isRadial, chartScale, segs, useCull } = frame;
@@ -333,15 +347,27 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
     tipCache.set(T, tip);
     return tip;
   };
-  for (let i = 0; i < segs.length; i++) {
-    const seg = segs[i], a = seg[0], b = seg[1], spread = seg[2], tips = seg[3];
-    // (a line has nowhere more than four times its spread to itself: one with too little is not drawn at all, nor one off
-    //  the picture, but in the half-plane for those that run to the cusp at infinity)
-    const thin = spread !== undefined && 4 * chartScale * spread <= FADE_LO;
-    if (!isUhp && thin) continue;
-    projectInto(G, a, _pA);
-    projectInto(G, b, _pB);
-    let ax = _pA[0], ay = _pA[1], bx = _pB[0], by = _pB[1];
+  // (the kept marks tell theirs by the numbers of the two ends, and each end, where several stretches meet, is brought into the
+  // picture once. One loop for them and for a list of stretches: with its body as a function that both called, WebKit's engine
+  // laid *642 in 1.2 ms, not .4, for the first 700 pictures)
+  const { ends, pairs, paired = 0, single = segs, length } = segs, endPx = paired ? endsInPicture(ctx, G, segs) : null;
+  for (let i = 0; i < length; i++) {
+    let a = endA, b = endB, thin = false, tips = null, ax, ay, bx, by;
+    if (i < paired) {
+      const A = pairs[2 * i], B = pairs[2 * i + 1];
+      a[0] = ends[3 * A]; a[1] = ends[3 * A + 1]; a[2] = ends[3 * A + 2]; ax = endPx[2 * A]; ay = endPx[2 * A + 1];
+      b[0] = ends[3 * B]; b[1] = ends[3 * B + 1]; b[2] = ends[3 * B + 2]; bx = endPx[2 * B]; by = endPx[2 * B + 1];
+    } else {
+      const seg = single[i - paired], spread = seg[2];
+      a = seg[0]; b = seg[1]; tips = seg[3];
+      // (a line has nowhere more than four times its spread to itself: one with too little is not drawn at all, nor one off
+      //  the picture, but in the half-plane for those that run to the cusp at infinity)
+      thin = spread !== undefined && 4 * chartScale * spread <= FADE_LO;
+      if (!isUhp && thin) continue;
+      projectInto(G, a, _pA);
+      projectInto(G, b, _pB);
+      ax = _pA[0]; ay = _pA[1]; bx = _pB[0]; by = _pB[1];
+    }
     if (!Number.isFinite(ax + ay + bx + by)) continue;
     if (useCull && Math.abs(ax - bx) < 0.35 && Math.abs(ay - by) < 0.35) continue;
     const off = useCull && bothBeyond(ax, ay, bx, by, W, H);

@@ -53,7 +53,7 @@ export function createPlayController(deps) {
   const weaves = createPlayWeave({ deps });
   const cusps = createPlayCusp(weaves);
   const { goLine, hasWarmLine, prewarmPlay } = createOwnLine({ deps, weaves });
-  const { getTcBase } = createPlayIso();
+  const { getTcBase } = createPlayIso(deps.getPageBase);
   const picks = createWayPicks({ deps, view, weaves, getTcBase });
   const { buildOrbifoldWays, pathWays } = createPlayWays({ deps, view, weaves, getTcBase });
   const { wayMatrix, placeMatrix, wayPlace, wayTarget, mirrorWay } = createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays });

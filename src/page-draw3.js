@@ -86,10 +86,11 @@ export function createPageDraw3({
   function renderSurface(ctx) {
     if (!page.view.m || !shown3()) return;
     // (under Unfold's opaque sheet the figure is not worked out anew, and waits, stale, until it is seen again; the
-    // stage has its turn all the same, for the eye: a hand on the sheet turns the stage's camera)
-    const veiled3 = !!page.figure.guestOpaque3;
-    if (page.pane.dirty3 && !veiled3) { page.pane.dirty3 = false; draw3(ctx.t, ctx.pace); fstate.drewSurface3 = true; }
-    else if (stage.loopState(ctx.t).wantTick) {
+    // stage has its turn all the same, for the eye: a hand on the sheet turns the stage's camera. So too while the next
+    // surface's figure is being made: the stage has the one before; where that was never drawn, the canvas keeps its picture)
+    const coming = page.print.torusMode === 'coming', veiled3 = !!page.figure.guestOpaque3 || coming;
+    if (page.pane.dirty3 && !veiled3) { page.pane.dirty3 = page.pane.undrawn3 = false; draw3(ctx.t, ctx.pace); fstate.drewSurface3 = true; }
+    else if (!(coming && page.pane.undrawn3) && stage.loopState(ctx.t).wantTick) {
       perf.startSpan(spanGl3Draw);
       try {
         stage.tick(ctx.t, ctx.pace);

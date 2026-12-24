@@ -12,7 +12,7 @@ const finiteOr0 = (v) => (Number.isFinite(v) ? v : 0);
 export function syncTotalsOf(st) {
   const hasExplicitFrames = st.frames !== undefined && st.frames !== null && Number.isFinite(Number(st.frames));
   return {
-    syncGen: Number.isFinite(st.generation) ? st.generation : null,
+    syncGen: Number.isFinite(st.generation) ? st.generation : null, account: Number.isFinite(st.account) ? st.account : null,
     hasExplicitFrames, totalFrames: hasExplicitFrames ? Number(st.frames) : 0, totalSkips: Number(st.skips) || 0,
     totalLostRefreshes: wholeOr(st.lostRefreshes, null), totalOnsetSkips: wholeOr(st.onsetSkips, 0), totalWebkitBegunLate: wholeOr(st.webkitBegunLate, 0),
     totalSlowFrames: Array.isArray(st.slowFrames) ? null : wholeOr(Number(st.slowFrames), null),

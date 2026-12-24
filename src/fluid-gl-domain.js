@@ -186,9 +186,8 @@ export function installDomain(ctx) {
       ctx.DYE_RES = wantDyeRes;
     }
     setBox(was);
-    if (!ctx.ensure2DResources(domain.kind) || !ctx.ensureKindProgramsAsync(domain.kind)) return false;
+    if (!ctx.ensure2DResources(domain.kind, domain) || !ctx.ensureKindProgramsAsync(domain.kind, domain)) return false;
     ctx.stageCorePending(domain.kind);
-    if (domain.kind === 'E') ctx.stageFlowPlaneFastP();
     ctx.setSimGrid(wantSimRes, preserve);
     ctx.setDyeGrid(wantDyeRes, preserve);
     return true;
@@ -241,7 +240,9 @@ export function installDomain(ctx) {
     const sg = ctx.ensureSphereGL();
     // (src/plan-fluid.js, `sphereLowTier`: both knobs read and handed in, as reading a knob does nothing)
     const lowTier = fluidPlan.sphereLowTier(ctx.dev, { stepRateKnob: ctx.readKnob('fluid.stepRate'), displayFilterKnob: ctx.readKnob('fluid.displayFilter') });
-    if (sg) sg.setDomain(domain, { preserve: kept, lowTier });
+    if (ctx.asyncCompile) seedCanvasDimsFromOverlay();
+    const seen = ctx.asyncCompile && ctx.lastCanvasW > 2 ? { chart: ctx.lastRenderChart, wPx: ctx.lastCanvasW, hPx: ctx.lastCanvasH, tier: ctx.lastRenderTier } : null;
+    if (sg) sg.setDomain(domain, { preserve: kept, lowTier, seen });
     ctx.setVp(0, 0);
     if (!kept) { resetSplatQueues(); if (burst) ctx.burst(); }
   }
@@ -301,7 +302,7 @@ export function installDomain(ctx) {
   }
 
   Object.assign(ctx, {
-    domainBox, modeOfDomain, setDomainModeUniforms, wantAdaptiveSimRes, wantAdaptiveDyeRes, seedCanvasDimsFromOverlay,
+    domainBox, modeOfDomain, setDomainModeUniforms, wantAdaptiveSimRes, wantAdaptiveDyeRes,
     resetSplatQueues, clearLastViews, setDomain, setPendingDomain,
   });
 }

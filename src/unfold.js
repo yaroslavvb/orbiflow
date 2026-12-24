@@ -59,16 +59,16 @@ function coneClasses(group, cones) {
 /**
  * Everything of a flat surface's unfolding that does not depend on the time: the tile of the cut the group opens on
  * in The Folding (its first preset), the mesh, the fold, the print, and the points of every line and mark with the
- * piece each belongs to. null for a surface that is not one of the seventeen.
+ * piece each belongs to. null for a surface that is not one of the seventeen. bare: without the print, and not yet mapped
+ * at any t, for one that is laid on the page's figure next (unfold-figure.js, placeOnFigure, maps it).
  */
 export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc', bare = false } = {}) {
   if (!canUnfold(id)) return null;
   if (canUnfoldHyp(id)) {
     // (a hyperbolic surface: unfold-hyp.js makes the scene; it is left closed, as the view opens on it)
     const sc = buildUnfoldHyp(id, { chart, bare });
-    if (!sc) return null;
+    if (!sc || bare) return sc;
     mapUnfold(sc, 1);
-    if (bare) return sc;
     sc.seenTop = seenTop(sc);
     return sc;
   }
@@ -113,9 +113,10 @@ export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc', bar
     stops: fold.stops, duration: fold.duration,
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,
   };
+  if (bare) return scene;
   // (it is left closed, as the view opens on it)
   mapUnfold(scene, 1);
-  if (!bare) scene.seenTop = seenTop(scene);
+  scene.seenTop = seenTop(scene);
   return scene;
 }
 

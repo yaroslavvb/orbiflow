@@ -710,6 +710,50 @@ test('what a ball asks to have warmed before the programs are there is warmed wh
   assert.equal(left.more, flat.more, 'and a ball that was left before they came makes none either');
 });
 
+// His ask of Wed 23 Dec 2026, 12:40 ("drops in frames, hitches"): the painter's context was opened in the first picture that
+// wanted it, and that waits for whatever the card is at, 5 to 380 ms. The pane is told now, and opens it between two pictures.
+test('the first picture that wants the painter opens no context and links nothing: its owner is told, and opens it in a turn of its own', async (t) => {
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  const { canvas, overlayCanvas } = makeChainMock(), gl = canvas.getContext('webgl2'), link = gl.linkProgram;
+  let opened = 0, links = 0, wanted = 0, drew = 0, unsent = 0;
+  canvas.getContext = () => { opened++; return gl; };
+  gl.linkProgram = (...a) => { links++; return link.apply(gl, a); };
+  for (const name of ['drawArrays', 'drawArraysInstanced']) { const was = gl[name]; gl[name] = (...a) => { drew++; unsent++; return was.apply(gl, a); }; }
+  gl.flush = () => { unsent = 0; };
+  const page = swapGlobals({ document: { createElement: () => canvas }, HTMLCanvasElement: class {}, WebGL2RenderingContext: class {} });
+  t.after(page.restore);
+  Object.setPrototypeOf(overlayCanvas, HTMLCanvasElement.prototype);                 // (the page's own: a test's stand-in has it opened at once)
+  const chain = createChainGL(overlayCanvas, { asyncCompile: true, onWanted: () => { wanted++; } });
+  const picture = [chain.getGL(), chain.getBlurTarget(900, 700, 0, 1), chain.prepareChartShutter(), chain.prepareFields()];
+  assert.deepEqual([picture, opened, links, wanted], [[null, null, false, null], 0, 0, 4]);
+  assert.deepEqual([chain.open(), opened, chain.getGL() === gl], [true, 1, true]);
+  await shaderCompile.whenIdle();
+  await new Promise((done) => { setTimeout(done, 5); });                              // (the turn after it has their first draws)
+  assert.ok(chain.isInitialized() && drew > 10); assert.equal(unsent, 0, 'and sent: a canvas that is not shown yet keeps them until its first picture, and that one waited');
+  // (and of the programs that not every picture needs: they are begun by the picture that asks, and made after it)
+  const core = links;
+  assert.deepEqual([chain.prepareChartShutter(), chain.prepareFields(), links - core], [false, null, 0]);
+  await shaderCompile.whenIdle();
+  assert.deepEqual([chain.prepareChartShutter(), chain.prepareFields(), links - core, wanted], [true, true, 4, 4]);
+});
+
+test('where the pictures leave no turn between them the pane opens its context in a turn of its own', async (t) => {
+  const { loop } = await import('../src/loop.js'), { createDisc } = await import('../src/disc.js');
+  const { canvas, overlayCanvas } = makeChainMock(), gl = canvas.getContext('webgl2');
+  let opened = 0;
+  canvas.getContext = (kind) => { if (kind === 'webgl2') opened++; return gl; };
+  overlayCanvas.getContext = () => ({});
+  const page = swapGlobals({ document: { createElement: () => canvas }, HTMLCanvasElement: class {}, WebGL2RenderingContext: class {}, window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: true }) } });
+  t.after(page.restore);
+  Object.setPrototypeOf(overlayCanvas, HTMLCanvasElement.prototype);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(loop, 'later', () => {});                                             // (the queue between pictures: it comes to nothing)
+  const chain = createDisc(overlayCanvas, { asyncCompile: true }).getChainGL();
+  assert.deepEqual([chain.getGL(), opened], [null, 0]);
+  t.mock.timers.tick(200);
+  assert.deepEqual([chain.getGL() === gl, opened], [true, 1], 'and does not stay with the canvas\'s slower picture, which is what left the queue no turn');
+});
+
 test('moving fluid generators reach the shutter without a canvas upload and empty passes clear the target', async (t) => {
   const { createDisc } = await import('../src/disc.js');
   const { pick } = await import('../tools/lib/devices.mjs');

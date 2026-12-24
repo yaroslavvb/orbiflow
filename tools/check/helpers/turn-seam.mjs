@@ -94,18 +94,22 @@ export async function seamCut(page, { shots = 6, apart = 61, lines = 28 } = {}) 
 
 /**
  * A leak of the film into the fluid. The film's ink is hidden (orbiflow.jetsTurn({ band: { ink: 0 } })): the
- * picture is then the fluid's own ink and nothing else. The fluid is stepped through three periods, a frame drawn
- * every `chunk` steps, and its own picture read at the end of each: after a period with the film hidden, after a
- * second such period, and after a period with the film shown.
+ * picture is then the fluid's own ink and nothing else. The fluid is stepped through seven periods, a frame drawn
+ * every `chunk` steps, and its own picture read at the end of each: four with the film hidden, then three with it shown.
  *
- *   hidden   the mean absolute difference of the colours (0..255) between the first two readings: how far the
- *            fluid is from the same picture a period on, with no film anywhere
- *   shown    the same between the second and the third: the same, after a period with the film shown
- *   lit      the mean colour of the second reading: how much there is to see
+ *   hidden   the mean absolute difference of the colours (0..255) between a reading and the one before it, for the
+ *            second period, the third and the fourth: how far the fluid is from the same picture a period on, with no
+ *            film anywhere
+ *   shown    the same for the three periods after them: the same, after a period with the film shown
+ *   lit      the mean colour of the last reading: how much there is to see
  *
  * A film that never reaches the fluid leaves `shown` what `hidden` is. Measured Sun 20 Dec 2026 on the six views of
  * its section: the first film, laid into the fluid's ink at every step, gave a `shown` of 20.0 to 28.2 against a
  * `hidden` of 4.8 to 8.9; the two exposures 2.1 to 6.8 against 3.3 to 8.5. The film is shown again when this ends.
+ *
+ * Three periods of each kind. A zoom's flat window goes its own way from run to run: over eleven periods of one page its picture
+ * went by 1.0 to 14.3 with the film hidden and by 1.0 to 13.9 with it shown (his two views, two builds, Thu 24 Dec 2026), and a
+ * check of one period of each said now and then that the film leaks. What leaks, leaks in every period.
  */
 export function filmLeak(page, { chunk = 4 } = {}) {
   return page.evaluate(async ({ chunk }) => {
@@ -118,11 +122,17 @@ export function filmLeak(page, { chunk = 4 } = {}) {
       return own();
     };
     const apart = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return s / (3 * a.length / 4); };
-    const a = await period(0), b = await period(0), c = await period(1);
+    const hidden = [], shown = [];
+    let last = await period(0);
+    for (const [ink, into] of [[0, hidden], [0, hidden], [0, hidden], [1, shown], [1, shown], [1, shown]]) {
+      const now = await period(ink);
+      into.push(apart(last, now));
+      last = now;
+    }
     f.jetsTurn({ band: { ink: 1 } });
     await frame();
     let lit = 0;
-    for (let i = 0; i < b.length; i += 4) lit += b[i] + b[i + 1] + b[i + 2];
-    return { hidden: apart(a, b), shown: apart(b, c), lit: lit / (3 * b.length / 4) };
+    for (let i = 0; i < last.length; i += 4) lit += last[i] + last[i + 1] + last[i + 2];
+    return { hidden, shown, lit: lit / (3 * last.length / 4) };
   }, { chunk });
 }

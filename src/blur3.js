@@ -209,6 +209,7 @@ export function createGuard(watch = 60, late = 5, calm = 300) {
  * const B = createBlur3(gl, compile, { card });      compile(vs, fs) -> { p, u } (gl3.js); card: the graphics card's class
  *   B.ok                    false where it cannot be made (the figure is then drawn sharp, as before)
  *   B.small                 can a moment be drawn small? B.many: and several of them added up?
+ *   B.ask()                 what has to be asked of the card is asked now, of frames of a few pixels: nothing is asked of the first smear
  *   B.size(w, h, cw, ch)    the canvas is w by h px (cw by ch CSS px): what is needed for that is made now, not at
  *                           the first swipe
  *   B.pick(large)           the picture that a moment is drawn small in: as large as the card is given (plan-surface.js), or
@@ -303,6 +304,21 @@ export function createBlur3(gl, compile, opts = {}) {
     if (frameOk[name] === undefined) frameOk[name] = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     return frameOk[name] ? f : null;
   };
+  const unbind = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindRenderbuffer(gl.RENDERBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); };
+  const letGo = () => {
+    for (const t of textures) gl.deleteTexture(t);
+    for (const f of frames) gl.deleteFramebuffer(f);
+    for (const r of buffers) gl.deleteRenderbuffer(r);
+    textures = []; frames = []; buffers = [];
+  };
+  B.ask = () => {
+    ensureCaps();
+    frame('way', 4, 4, tex(4, 4, gl.NEAREST), true);
+    frame('ms', 4, 4, null, true, samples);
+    frame('little', 4, 4, tex(4, 4, gl.NEAREST), false);
+    if (fine && frame('sum', 4, 4, tex(4, 4, gl.NEAREST, gl.RGBA16F), false)) frame('waySmall', 4, 4, tex(4, 4, gl.NEAREST), true);
+    letGo(); unbind();
+  };
   /** What moments of mw by mh px are drawn in, made one sample a pixel in, and added up in. */
   const momentSet = ([mw, mh]) => {
     const s = { mw, mh, little: tex(mw, mh, gl.LINEAR), msFbo: null, littleFbo: null, sum: null, sumFbo: null, waySmall: null, waySmallFbo: null };
@@ -330,10 +346,7 @@ export function createBlur3(gl, compile, opts = {}) {
     if (!progsAttached && !deferPrograms) ensureSyncInit();
     if (!progsAttached) { B.w = w; B.h = h; cw0 = cw; ch0 = ch; B.ok = false; return; }
     if (w === B.w && h === B.h && cw === cw0 && ch === ch0) return;
-    for (const t of textures) gl.deleteTexture(t);
-    for (const f of frames) gl.deleteFramebuffer(f);
-    for (const r of buffers) gl.deleteRenderbuffer(r);
-    textures = []; frames = []; buffers = [];
+    letGo();
     B.w = w; B.h = h; cw0 = cw; ch0 = ch;
     sw = Math.max(1, Math.ceil(w / 2)); sh = Math.max(1, Math.ceil(h / 2));
     shot = tex(w, h, gl.LINEAR); way = tex(sw, sh, gl.NEAREST);
@@ -344,7 +357,7 @@ export function createBlur3(gl, compile, opts = {}) {
     largest = most[0] > all[0] ? momentSet(most) : null;
     B.widest = most[0];
     B.pick(true);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindRenderbuffer(gl.RENDERBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null);
+    unbind();
   };
   B.take = () => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

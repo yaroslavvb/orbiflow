@@ -12,6 +12,7 @@ import {
   FLUID_SHADERS,
 } from '../src/fluid-gl.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
+import { loop as pageLoop } from '../src/loop.js';
 import { shaderCompile } from '../src/shader-compile.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import { defineKnob, setKnob, knob, forceKnobs, clearForcedKnobs } from '../src/knobs.js';
@@ -28,13 +29,16 @@ import { readCuspCadence } from '../src/fluid-gl-cusps.js';
 import { createFluidBloomPass } from '../src/fluid-bloom-gl.js';
 import { createHoldGL, createSphereHoldGL } from '../src/fluid-hold-gl.js';
 import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
-import { INK_H_FS, INK_TILE } from '../src/fluid-gl-ink.js';
+import { INK_H_FS, INK_H_VS, INK_TILE } from '../src/fluid-gl-ink.js';
 import { jetWellPresets } from '../src/jet-wells.js';
 import { buildJets, jetPackets, setJetLook, jetLook, TUNE } from '../src/jets.js';
 import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settle } from '../src/model.js';
 import { mul, tx, rot, apply } from '../src/hyp.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
+import { FOLD_AT_HOME_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js';
+import { SPARK_UPDATE_FS, SPARK_LIT_FS } from '../src/fluid-shaders-sparks.js';
 import { createMockGl } from './_gl-mock.js';
+import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 import { deviceView } from '../src/device-profile.js';
 
 function stripComments(src) {
@@ -313,38 +317,50 @@ function isEuclidShutter(program) {
   return program?.uniforms.includes('uEuclidChart') && program.uniforms.includes('uNoJit');
 }
 
-test('3• Riemann and the other projected Euclidean charts prepare the shutter before the first scroll', () => {
+test('3• Riemann and the other projected Euclidean charts have their shutter drawn with before the first picture', async () => {
+  // (since Wed 23 Dec 2026 ahead of the first picture, with the rest of its programs and each in a small picture of its own. Before
+  //  that they were linked and drawn with in the first frames at rest, all of them in one: his ask of that day, "drops in frames, hitches")
   const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-  // (Riemann's sphere twice: with the sheet of a turning sphere, src/riemann-sheet.js, whose four programs are warmed
+  // (Riemann's sphere twice: with the sheet of a turning sphere, src/riemann-sheet.js, whose four programs are drawn with
   //  beside the one pass's, and with its flag off, where the one pass has every frame)
   for (const [sig, chart, sheet] of [['3•', 'riemann', true], ['3•', 'riemann', false], ['2222', 'proj'], ['2222', 'riemann', true], ['2222', 'riemann', false], ['∞×', 'ring'], ['2222', 'plane']]) {
     const env = createMockWebGL2Env();
     try {
       resetFlags();
       if (sheet === false) setFlags({ 'fluid.riemannSheet': false });
-      const gl = env.gl, f = createFluidGL(env.overlayCanvas);
-      let clipped = false, shutter = false;
-      const draws = [], use = gl.useProgram, draw = gl.drawArrays;
-      gl.enable = key => { if (key === gl.SCISSOR_TEST) clipped = true; };
-      gl.disable = key => { if (key === gl.SCISSOR_TEST) clipped = false; };
+      const gl = Object.assign(env.gl, { SRGB8_ALPHA8: 0x8c43 }), watch = watchFirstDraws(gl), f = createFluidGL(env.overlayCanvas, { asyncCompile: true });
+      const status = gl.checkFramebufferStatus, use = gl.useProgram, draw = gl.drawArrays, enable = gl.enable, disable = gl.disable;
+      let clipped = false, shutter = false, asked = 0;
+      const draws = [];
+      gl.enable = key => { if (key === gl.SCISSOR_TEST) clipped = true; enable(key); };
+      gl.disable = key => { if (key === gl.SCISSOR_TEST) clipped = false; disable(key); };
       gl.scissor = () => {};
       gl.useProgram = p => { shutter = isEuclidShutter(p); use(p); };
       gl.drawArrays = (...args) => { if (shutter) draws.push(clipped); draw(...args); };
+      gl.checkFramebufferStatus = (...args) => { asked++; return status(...args); };
       f.setVisible(true);
-      f.setDomain(buildFluidDomain(makeModel(parseSignature(sig))), { preserve: false, burst: false });
+      f.setDomain(buildFluidDomain(makeModel(parseSignature(sig))), { preserve: false, burst: false, chart });
+      await shaderCompile.whenIdle();
+      const warmed = chart === 'plane' ? 0 : sheet ? 5 : 1, ahead = watch.take().filter(({ prog }) => isEuclidShutter(prog));
+      assert.equal(ahead.length, warmed, sig + ' ' + chart + (sheet ? ' with the sheet' : '') + ': each program of its shutter is drawn with');
+      assert.ok(ahead.every(({ into, clipped }) => into !== 'canvas' && clipped), 'in a picture of its own');
+      const programs = env.events.programsCompiled;
+      draws.length = asked = 0;
       const args = { W: 936, H: 864, dpr: 2, chart, picToDom: { kind: 'E', Vi: I }, riemannView: I, dark: true };
       for (let n = 0; n < 4; n++) assert.ok(f.render(args));
-      const warmed = chart === 'plane' ? [] : sheet ? [true, true, true, true, true] : [true];
-      assert.deepEqual(draws, warmed, sig + ' ' + chart + (sheet ? ' with the sheet' : '') + ' warms each program of its shutter with one clipped draw, once');
+      assert.equal(draws.length, 0, 'and none is drawn with again at rest');
       assert.equal(clipped, false);
-      assert.equal(f.stats().flowTaps, null, 'warmup leaves the frame sharp');
+      assert.equal(f.stats().flowTaps, null, 'a frame at rest is sharp');
+      // (the sheets are made at rest, one a frame, and the card is asked for them when it has them)
+      assert.equal(asked, sheet ? 2 : 0);
       if (chart === 'riemann') {
-        const programs = env.events.programsCompiled;
         const c = Math.cos(0.08), s = Math.sin(0.08);
         assert.ok(f.render({ ...args, before: { Vi: I, riemannView: [c, 0, s, 0, 1, 0, -s, 0, c] }, taps: 8, open: 2, movingTouch: true }));
         assert.equal(env.events.programsCompiled, programs, 'no linking under the first touch');
+        assert.deepEqual(watch.take().filter(({ prog }) => isEuclidShutter(prog)), [], 'nor a first draw with any of them');
+        assert.equal(asked, sheet ? 2 : 0, 'nor a question');
         // (the one pass draws the entire picture; the sheet paints its boxes, clipped to them, and then the entire picture)
-        const real = draws.slice(warmed.length);
+        const real = draws;
         assert.ok(real.length >= (sheet ? 2 : 1) && real.length <= (sheet ? 3 : 1) && real.at(-1) === false && real.slice(0, -1).every(Boolean), 'the real exposure uses the warmed programs, the last on the entire picture: ' + JSON.stringify(real));
         assert.ok(f.stats().flowTaps?.effective >= 8);
         assert.equal(f.stats().flowTaps.sheet > 0, !!sheet, 'the sheet has the frame where its flag is on, and the one pass where it is off');
@@ -353,45 +369,58 @@ test('3• Riemann and the other projected Euclidean charts prepare the shutter 
   }
 });
 
-test('an early drag uses the existing exposure while the projected shutter links asynchronously', () => {
-  // (with the sheet of a turning Riemann sphere, whose four programs link the same way after the one pass's, and without)
+test('an early drag uses the existing exposure while the projected shutter links and is drawn with, one program at a time', async () => {
+  // (with the sheet of a turning Riemann sphere, whose four programs come the same way, and without)
   for (const sheet of [true, false]) {
-  const env = createMockWebGL2Env();
-  try {
-    resetFlags();
-    if (!sheet) setFlags({ 'fluid.riemannSheet': false });
-    const gl = env.gl, f = createFluidGL(env.overlayCanvas);
-    gl.scissor = () => {};
-    f.setVisible(true);
-    f.setDomain(buildFluidDomain(makeModel(parseSignature('3•'))), { preserve: false, burst: false });
-    let complete = false, polls = 0, waits = 0, links = 0;
-    const query = gl.getProgramParameter;
-    gl.getExtension = name => name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91B1 } : {};
-    gl.getProgramParameter = (p, key) => {
-      if (isEuclidShutter(p)) {
-        if (key === 0x91B1) { polls++; return complete; }
-        if (key === gl.LINK_STATUS) { if (!complete) waits++; links++; }
-      }
-      return query(p, key);
-    };
-    const I = [1, 0, 0, 0, 1, 0, 0, 0, 1], c = Math.cos(0.1), s = Math.sin(0.1);
-    const args = { W: 936, H: 864, dpr: 2, chart: 'riemann', picToDom: { kind: 'E', Vi: I }, riemannView: I, dark: true };
-    const drag = { ...args, before: { Vi: I, riemannView: [c, 0, s, 0, 1, 0, -s, 0, c] }, taps: 8, open: 2, movingTouch: true };
-    assert.ok(f.render(args));
-    assert.ok(f.render(drag));
-    assert.equal(waits, 0);
-    assert.ok(polls > 0 && f.stats().flowTaps?.effective >= 2);
-    complete = true;
-    assert.ok(f.render(drag));
-    assert.equal(links, 1, 'the one pass is asked once whether it linked, and has the frame');
-    assert.ok(f.stats().flowTaps?.effective > 8 && !(f.stats().flowTaps.sheet > 0));
-    assert.ok(f.render(drag));
-    assert.equal(waits, 0);
-    // (then the sheet's four, each asked once, and the sheet has the frames from there on)
-    assert.equal(links, sheet ? 5 : 1);
-    assert.ok(f.stats().flowTaps?.effective > 8);
-    assert.equal(f.stats().flowTaps.sheet > 0, sheet);
-  } finally { resetFlags(); env.restore(); }
+    const env = createMockWebGL2Env();
+    try {
+      resetFlags();
+      if (!sheet) setFlags({ 'fluid.riemannSheet': false });
+      const gl = env.gl, watch = watchFirstDraws(gl), f = createFluidGL(env.overlayCanvas, { asyncCompile: true });
+      let complete = true, polls = 0, waits = 0, links = 0, frame = 0;
+      const query = gl.getProgramParameter;
+      gl.getExtension = name => name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91B1 } : {};
+      gl.getProgramParameter = (p, key) => {
+        if (key === 0x91B1) { if (isEuclidShutter(p)) polls++; return complete; }
+        if (key === gl.LINK_STATUS && isEuclidShutter(p)) { if (!complete) waits++; links++; }
+        return query(p, key);
+      };
+      // (the card is through with what it was given in a frame by the next one; ahead of the first picture, at once)
+      Object.assign(gl, { scissor() {}, SYNC_GPU_COMMANDS_COMPLETE: 1, ALREADY_SIGNALED: 3, fenceSync: () => ({ frame }), clientWaitSync: (sync) => (!frame || sync.frame < frame ? 3 : 2), deleteSync() {} });
+      f.setVisible(true);
+      f.setDomain(buildFluidDomain(makeModel(parseSignature('3•'))), { preserve: false, burst: false, chart: 'plane' });
+      await shaderCompile.whenIdle();
+      const I = [1, 0, 0, 0, 1, 0, 0, 0, 1], c = Math.cos(0.1), s = Math.sin(0.1);
+      const args = { W: 936, H: 864, dpr: 2, chart: 'plane', picToDom: { kind: 'E', Vi: I }, riemannView: I, dark: true };
+      const drag = { ...args, chart: 'riemann', before: { Vi: I, riemannView: [c, 0, s, 0, 1, 0, -s, 0, c] }, taps: 8, open: 2, movingTouch: true };
+      assert.ok(f.render(args));
+      assert.equal(links, 0, 'the plane has no use for them');
+      complete = false;
+      watch.take();
+      // the chart is changed under the hand: what a frame begins, and what it does with one that is linked
+      const eachFrame = (frames) => {
+        const most = { begun: 0, links: 0, drawn: 0 };
+        for (let i = 0; i < frames; i++) {
+          const was = env.events.programsCompiled, wasLinks = links;
+          frame++;
+          assert.ok(f.render(drag));
+          most.begun = Math.max(most.begun, env.events.programsCompiled - was);
+          most.links = Math.max(most.links, links - wasLinks);
+          most.drawn = Math.max(most.drawn, watch.take().filter(({ clipped }) => clipped).length);
+        }
+        return most;
+      };
+      assert.deepEqual(eachFrame(20), { begun: 1, links: 0, drawn: 0 }, 'one is begun in a frame, and none is waited for');
+      assert.equal(waits, 0);
+      assert.ok(polls > 0 && f.stats().flowTaps?.effective >= 2 && !(f.stats().flowTaps.sheet > 0));
+      complete = true;
+      assert.deepEqual(eachFrame(24), { begun: 0, links: 1, drawn: 1 }, 'then one is taken in a frame, and drawn with');
+      assert.equal(waits, 0);
+      // (the one pass's, the upsampler, and the sheet's four, each asked once; and the sheet has the frames from there on)
+      assert.equal(links, sheet ? 5 : 1);
+      assert.ok(f.stats().flowTaps?.effective > 8);
+      assert.equal(f.stats().flowTaps.sheet > 0, sheet);
+    } finally { resetFlags(); env.restore(); }
   }
 });
 
@@ -428,7 +457,8 @@ test('lazy WebGL2 setup, domain baking, simulation step, render, and context los
     assert.equal(env.events.programsCompiled, 0);
     assert.equal(f.stats().format, 'R16F/RG16F/RGBA16F');
 
-    // Set hyperbolic domain (preserve: false) -> lazily batch-compiles 22 active 2D+remap+spark programs, uploads walls, bakes fold LUTs, triggers fallback burst
+    // Set hyperbolic domain (preserve: false) -> lazily batch-compiles 23 active 2D+remap+spark programs, uploads walls, bakes fold LUTs, triggers fallback burst
+    // (22 until Wed 23 Dec 2026: the ink's folding, which a piece that turns under a hand takes, is one of the first since)
     const wall = {
       w: [0.5, 0, Math.hypot(1, 0.5)],
       g: [1, 0, 0, 0, 1, 0, 0, 0, 1],
@@ -437,7 +467,7 @@ test('lazy WebGL2 setup, domain baking, simulation step, render, and context los
     };
     const hDomain = { kind: 'H', walls: [wall], rBox: 0.9, splatRadius: 0.14 };
     f.setDomain(hDomain, { preserve: false });
-    assert.equal(env.events.programsCompiled, 22);
+    assert.equal(env.events.programsCompiled, 23);
     assert.equal(env.events.uniformBlockBindings, 7, 'the walls, the pushes, and the ink by its tiles');
     assert.deepEqual(f.stats().domHalf, [0.9, 0.9]);
     f.setDomain({ ...hDomain, domCenter: [0.01, 0.3], domHalf: [0.27, 0.64] }, { preserve: true, remapM: [1, 0, 0, 0, 1, 0, 0, 0, 1] });
@@ -641,22 +671,14 @@ test('classifies phone vs iPad/tablet vs desktop resolutions cleanly', () => {
 });
 
 test('a late layout still prepares both H shutter outputs before the first gesture', async () => {
+  // (the light of the two passes, and the picture that is shown. Since Wed 23 Dec 2026 in small pictures of their formats, and
+  //  not on the canvas: a picture that is held there while these are made would go)
   for (const [sig, w, h] of [['3333', 0, 0], ['*642', 44, 44], ['23i', 1524, 929]]) {
     const env = createMockWebGL2Env();
     try {
-      const { gl, overlayCanvas } = env;
-      const draws = [], use = gl.useProgram, draw = gl.drawArrays, bind = gl.bindFramebuffer;
-      let current, clipped = false, dst;
-      gl.enable = key => { if (key === gl.SCISSOR_TEST) clipped = true; };
-      gl.disable = key => { if (key === gl.SCISSOR_TEST) clipped = false; };
+      const { gl, overlayCanvas } = env, watch = watchFirstDraws(gl);
       gl.scissor = () => {};
-      gl.bindFramebuffer = (target, fbo) => { dst = !!fbo; bind(target, fbo); };
-      gl.useProgram = p => { current = p?.uniforms; use(p); };
-      gl.drawArrays = (...args) => {
-        if (clipped && current?.includes('uOpaqueRim')) draws.push(['display', dst]);
-        if (clipped && current?.includes('uRadiusStep')) draws.push(['flow', dst]);
-        draw(...args);
-      };
+      Object.assign(gl, { SRGB8_ALPHA8: 0x8c43 });
       const f = createFluidGL(overlayCanvas, { asyncCompile: true });
       f.setVisible(true);
       const m = makeModel(sig), dom = buildFluidDomain(m);
@@ -664,29 +686,33 @@ test('a late layout still prepares both H shutter outputs before the first gestu
       f.invalidateSize();
       Object.assign(overlayCanvas, { width: w, height: h });
       await shaderCompile.whenIdle();
-      assert.deepEqual(draws, [['display', true], ['display', false], ['flow', true], ['flow', false]], sig);
-      assert.equal(clipped, false);
+      const outputs = () => watch.take().flatMap(({ prog, into, clipped }) => (prog.uniforms.includes('uOpaqueRim') ? [['display', into, clipped]] : prog.uniforms.includes('uRadiusStep') ? [['flow', into, clipped]] : []));
+      assert.deepEqual(outputs(), [['display', String(gl.SRGB8_ALPHA8), true], ['display', String(gl.RGBA8), true], ['flow', String(gl.SRGB8_ALPHA8), true], ['flow', String(gl.RGBA8), true]], sig);
       const opts = { W: 1524, H: 929, dpr: 2, chart: 'disc', picToDom: picToDomMatrix(m, dom) };
       assert.ok(f.render(opts));
       assert.ok(f.render(opts));
-      assert.equal(draws.length, 4, 'no repeated shutter preparation in the live frame');
+      assert.deepEqual(outputs().filter(([, , clipped]) => clipped), [], 'no repeated shutter preparation in the live frame');
     } finally { env.restore(); }
   }
 });
 
-test('async H startup stays busy through the GPU fence and cancels on context loss', async () => {
+test('async H startup stays busy until the card is through with every first draw, and cancels on context loss', async () => {
   for (const loss of [false, true]) {
     const env = createMockWebGL2Env();
     try {
-      let polls = 0, done = 0, released = 0, issued;
-      const sent = new Promise(resolve => { issued = resolve; });
+      let done = 0, told = 0, released = 0, early = 0, issued, f = null;
+      const inFlight = new Set(), sent = new Promise(resolve => { issued = resolve; });
+      const watch = watchFirstDraws(env.gl);
       Object.assign(env.gl, {
-        SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, ALREADY_SIGNALED: 3,
-        fenceSync: () => { issued(); return {}; },
-        clientWaitSync: () => ++polls > 1 ? 3 : 2,
+        SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, ALREADY_SIGNALED: 3, scissor() {},
+        // (each turn of them ends when it has been asked after twice, and nothing else is asked of the card before that)
+        fenceSync: () => { const sync = { polls: 0 }; inFlight.add(sync); told++; issued(); return sync; },
+        clientWaitSync: (sync) => { if (f.isShadersReady()) early++; if (++sync.polls < 2) return 2; inFlight.delete(sync); return 3; },
         deleteSync: () => { released++; },
       });
-      const f = createFluidGL(env.overlayCanvas, { asyncCompile: true, onReady: () => done++ });
+      const query = env.gl.getProgramParameter;
+      env.gl.getProgramParameter = (p, key) => { if (key === env.gl.LINK_STATUS && inFlight.size) early++; return query(p, key); };
+      f = createFluidGL(env.overlayCanvas, { asyncCompile: true, onReady: () => done++ });
       f.setVisible(true);
       f.setDomain(buildFluidDomain(makeModel('3333')), { burst: false });
       const idle = shaderCompile.whenIdle();
@@ -697,8 +723,10 @@ test('async H startup stays busy through the GPU fence and cancels on context lo
       await idle;
       assert.equal(f.isShadersReady(), !loss);
       assert.equal(done, loss ? 0 : 1);
-      assert.equal(polls, loss ? 0 : 2);
-      assert.equal(released, 1);
+      assert.equal(early, 0, 'ready only after the last, and no question while the card is at one');
+      assert.equal(inFlight.size, loss ? 1 : 0);
+      if (!loss) assert.equal(released, told);
+      assert.ok(loss || watch.take().length > 20, 'every program of a first picture has been drawn with');
     } finally { env.restore(); }
   }
 });
@@ -958,6 +986,38 @@ test('general hyperbolic Ripples queue the next search promptly while liquid sim
     }
   } finally {
     resetFlags();
+    env.restore();
+  }
+});
+
+// (On a screen of 120 Hz whose pictures come late no time is left over between them: the ink kept the walls of the surface before the slider, 24 Dec 2026.)
+test('the piece under a slider is made within a time, whether or not the pictures leave any over', (t) => {
+  const env = createMockWebGL2Env(), prevWin = globalThis.window, asked = [];
+  t.mock.method(pageLoop, 'soon', (key, fn, withinMs) => { asked.push({ key, fn, withinMs }); return () => {}; });
+  t.mock.method(pageLoop, 'later', (key) => { asked.push({ key }); return () => {}; });
+  try {
+    resetFlags();
+    globalThis.window = { addEventListener() {}, removeEventListener() {}, devicePixelRatio: 1 };
+    for (const [sig, print] of [['oo', 'jets'], ['3333', 'waves'], ['ff', 'jets']]) {
+      const m = makeModel(parseSignature(sig));
+      const loop = createFluidLoop({
+        canvas: env.overlayCanvas,
+        getModel: () => m, getPrintKind: () => 'jets', getProgramme: () => print,
+        getChartKind: () => 'disc', getUhpAngle: () => 0, isDark: () => false, isShown2: () => true, isDecomposing: () => true,
+        getDisc: () => ({ rect: () => ({ width: 800, height: 600 }), stop() {}, paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }),
+        request() {},
+      });
+      loop.applyOnLoad();
+      for (let w = 0; w < 8; w++) loop.stepAndRender(1 / 60);
+      asked.length = 0;
+      setLen(m, 1, 2.01);
+      loop.ensureDomain(true);
+      assert.deepEqual(asked.map(({ key, withinMs }) => [key, withinMs]), [['fluid.domain', 50]], `${sig} ${print}`);
+      for (let j = 0; j < 4 && asked[0].fn(); j++);
+      assert.equal(loop.getDomainKey(), domainShapeKey(m), `${sig} ${print}: and its slices make it`);
+    }
+  } finally {
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
     env.restore();
   }
 });
@@ -2619,9 +2679,10 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     assert.equal(drawsByTag.get('PRESSURE_FS'), 5, 'Tier 1 retains pressure cap');
     assert.equal(drawsByTag.get('MACCORMACK_DYE_FS') || 0, 0, 'Tier 1 retains semilag');
 
-    // Idle warmup begins only syncDyeP + the 3 hold programs (4 programs), deferring the
+    // Idle warmup begins only the 3 hold programs, deferring the
     // 5 unused flag-off fallbacks (cw-13: splatVelP, splatDyeP, clearP, seepDyeP, displayHP)
     // via KHR_parallel_shader_compile without touching LINK_STATUS.
+    // (syncDyeP was a fourth until Wed 23 Dec 2026: it is one of the first picture's since)
     for (let i = 0; i < 3; i++) f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
     const linksBeforeIdle = linkStatusCalls, begun = [];
     for (let i = 0, was = env.events.programsCompiled; i < 9; i++) {
@@ -2629,19 +2690,21 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
       begun.push(env.events.programsCompiled - was);
       was = env.events.programsCompiled;
     }
-    assert.equal(begun.join(' '), '1 1 1 1 0 0 0 0 0', 'cw-13: begins only syncDyeP + 3 hold programs at idle, skipping the 5 flag-off fallbacks');
+    assert.equal(begun.join(' '), '1 1 1 0 0 0 0 0 0', 'cw-13: begins only the 3 hold programs at idle, skipping the 5 flag-off fallbacks');
     assert.equal(linkStatusCalls, linksBeforeIdle, 'does not call LINK_STATUS while queued');
 
     // While COMPLETION_STATUS_KHR is false, subsequent idle frames never query LINK_STATUS
     f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
     assert.equal(linkStatusCalls, linksBeforeIdle, 'never blocks on LINK_STATUS before COMPLETION_STATUS_KHR');
 
-    // Once compileDone = true, ready cusp batch (<=6) + bloom (4) + 1 core/lazy program finalize cleanly
+    // Once compileDone = true, ready cusp batch (<=6) + bloom (4) finalize cleanly
+    // (since Wed 23 Dec 2026 a program of the other geometry and one of the idle list are begun and no more: whoever asks for one
+    //  takes it. Until then one was taken at each frame, eleven with these and 24 in all)
     compileDone = true;
     f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
-    assert.equal(linkStatusCalls, linksBeforeIdle + 11, 'links up to 6 ready cusp + 4 deferred bloom + 1 core/lazy program when ready');
+    assert.equal(linkStatusCalls, linksBeforeIdle + 10, 'links up to 6 ready cusp + 4 deferred bloom when ready');
     for (let i = 0; i < 10; i++) f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
-    assert.equal(linkStatusCalls, linksBeforeIdle + 24, 'finishes all 13 active cusp + 4 bloom + 3 deferred core + 4 active lazy programs cleanly');
+    assert.equal(linkStatusCalls, linksBeforeIdle + 17, 'finishes all 13 active cusp + 4 bloom, and takes nothing that nobody asked for');
 
     // Turning off fusePasses/batchSplat/fastShutter afterwards compiles the deferred fallback programs on first demand
     const progsAfterWarm = env.events.programsCompiled;
@@ -4379,7 +4442,7 @@ test('iPad tablet_high 4*2 plane keeps fboPasses <= 32 across 1x, shutter pan, a
       });
     }
     assert.equal(deletedFbos, delAfterSetDomain, 'zero Frame-1..5 FBO resize reallocations when chart: plane is passed to setDomain');
-    assert.equal(texDims.some(([w, h]) => w === 2 && h === 2), false, 'warmInitial2DPso allocates shutter FBOs at canvas scale instead of 2x2');
+    assert.equal(texDims.some(([w, h]) => w === 2 && h === 2), false, 'the targets of the shutter are made at the size of the picture, never at 2x2 first');
     assert.equal(fTab.stats().zoomActive, false, 'zoomGL stays off at 1x on 4*2 tablet_high');
     assert.ok(fTab.getGpuMetrics().fboPasses <= 32, `1x 4*2 tablet_high fboPasses <= 32 (got ${fTab.getGpuMetrics().fboPasses})`);
 
@@ -4788,8 +4851,9 @@ test('mobile_low skips bloom/sparks compiles, pools shut/uvCache/grid FBOs acros
     fLow.setDomain(d42, { preserve: false, burst: false });
     const Me = picToDomMatrix(m42, d42);
 
-    // mobile_low compiles <= 18 shaders (skips bloom + sparks) and runs 3 pressure iters at Tier 2
-    assert.ok(env.events.programsCompiled <= 18, `mobile_low skips bloom/sparks compiles (got ${env.events.programsCompiled})`);
+    // mobile_low compiles <= 19 shaders (skips bloom + sparks) and runs 3 pressure iters at Tier 2
+    // (18 until Wed 23 Dec 2026: the ink's folding is one of the first picture's since)
+    assert.ok(env.events.programsCompiled <= 19, `mobile_low skips bloom/sparks compiles (got ${env.events.programsCompiled})`);
     fLow.burst();
     drawsByTag.clear();
     fLow.step(1 / 60, { tier: 2, gpuClass: 'mobile_low' });
@@ -4933,6 +4997,12 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
     for (const gpuClass of ['desktop_high', 'tablet_high']) {
       for (const multiscale of [false, true]) {
         fSph.setTuning({ multiscale });
+        // (a window of finer ink that is told another scale is made anew, by the next picture: since Wed 23 Dec 2026 it has only the
+        //  programs that its scale draws with. Twenty frames open it whole)
+        for (let i = 0; i < 20; i++) {
+          fSph.render({ W: 1280, H: 960, dpr: 2, chart: 'globe', zoom: 3.0, picToDom: mSph, playing: true, tier: 0, gpuClass: 'desktop_high' });
+          fSph.step(1 / 60, { playing: true, tier: 0, gpuClass: 'desktop_high' });
+        }
         const c = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
         for (let i = 0; i < 12; i++) fSph.step(1 / 60, { tier: 0, gpuClass, stepClock: c });
         assert.ok(c.steps > 0 && c.steps < 12, 'no extra full-sphere steps');
@@ -5717,6 +5787,58 @@ test('n-1213-094926: Euclidean wallpaper Riemann pole uses linear-light mip chai
       }
       assert.ok(wraps.includes(gl.REPEAT), `${sig}: linear-light mip FBO uses REPEAT wrapping for wallpaper tiling`);
     }
+  } finally {
+    resetFlags();
+    env.restore();
+  }
+});
+
+// Every pass over the ink reads where its texels come home to. The table held four numbers of 32 bits a texel, twice the ink itself, and
+// a surface with narrow jets carries its ink twice in a step: 64 MB of it for a picture at 1024 (his ask of Wed 23 Dec 2026 about
+// rendering speed). Two numbers say all of it, but for *238c, whose copies are in other colours.
+test('the ink\'s table of the fold holds two numbers a texel, and four for the piece whose copies are in other colours', () => {
+  const readers = { ...FLUID_SHADERS, INK_H_VS, INK_H_FS, SPARK_UPDATE_FS, SPARK_LIT_FS };
+  let reads = 0;
+  for (const [name, src] of Object.entries(readers)) {
+    for (const [, by] of String(src).matchAll(/(\w+\()?tex\w+\(u(?:Old)?FoldDye\b/g)) { reads++; assert.equal(by, 'foldDye(', `${name} reads the table as if it had four numbers`); }
+  }
+  assert.ok(reads >= 11, `${reads} reads found`);
+  // (a texel at home is told by its place in two numbers: one that no piece has, for a piece reaches past its box, and there are places below 0)
+  const written = Number(FOLD_AT_HOME_GLSL.match(/-[\d.]+/)[0]), told = Number(FOLD_DYE_GLSL.match(/f\.x < (-[\d.]+)/)[1]);
+  assert.ok(written < told && told <= -100, `written as ${written}, told below ${told}`);
+
+  const env = createMockWebGL2Env(), { gl } = env, live = new Map();
+  let bound = null;
+  const image = gl.texImage2D, bind = gl.bindTexture;
+  Object.assign(gl, {
+    bindTexture: (target, tex) => { bound = tex; bind(target, tex); },
+    texImage2D: (target, level, internal, w, h, ...rest) => { live.set(bound, { internal, w, h }); image(target, level, internal, w, h, ...rest); },
+    deleteTexture: (tex) => { live.delete(tex); },
+  });
+  try {
+    resetFlags();
+    setFlags({ 'perf.governor': true });
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high' }), names = new Map([[gl.RG32F, 'two'], [gl.RGBA32F, 'four']]);
+    f.setVisible(true);
+    const pieces = Object.fromEntries(['3333', '*642', '*238c'].map((k) => { const m = makeModel(parseSignature(k)); return [k, { m, d: buildFluidDomain(m) }]; }));
+    /** What the table of the ink's size is kept in, once the piece is open and a picture of that level is drawn. */
+    const tableOf = (k, tier) => {
+      const { m, d } = pieces[k];
+      f.setDomain(d, { preserve: false, burst: false, chart: 'disc' });
+      for (let i = 0; i < 2; i++) {
+        f.step(1 / 60, { tier, gpuClass: 'tablet_high' });
+        f.render({ W: 1118, H: 726, dpr: 2, chart: 'disc', picToDom: picToDomMatrix(m, d), tier, gpuClass: 'tablet_high' });
+      }
+      const { dyeRes, simRes } = f.stats();
+      assert.notEqual(dyeRes, simRes);
+      return [...live.values()].filter((t) => t.w === dyeRes && t.h === dyeRes && names.has(t.internal)).map((t) => names.get(t.internal)).join(' and ');
+    };
+    const sizes = new Set();
+    for (const [k, tier] of [['3333', 0], ['*238c', 0], ['*642', 0], ['*238c', 3], ['3333', 3], ['*238c', 3], ['3333', 0], ['*642', 3], ['*238c', 0]]) {
+      assert.equal(tableOf(k, tier), k === '*238c' ? 'four' : 'two', `${k} at level ${tier}, ink of ${f.stats().dyeRes}`);
+      sizes.add(f.stats().dyeRes);
+    }
+    assert.ok(sizes.size > 1, 'the ink had two sizes, one put away while the other was in use');
   } finally {
     resetFlags();
     env.restore();

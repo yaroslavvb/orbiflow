@@ -13,6 +13,9 @@
 // one SKIP: one refresh at 60 Hz, two at 120 Hz. A skip that has begun is a skip: one lost refresh of 120 Hz (a picture
 // that stood for three, 25 ms) counts as one, and the next one lost within a second fills it up. The rate is what is
 // left: 60 less what was lost in the last second. So 59 is one skip in that second, 53 is seven, and 60 is none.
+// (A screen that cannot show sixty a second is owed what the pacer can give it: a picture at every second refresh of 90
+// and 100 Hz, at each one of 48 and 50, and at each of the thirty that a browser gives a page on a phone that saves its
+// battery. The rate there is 45, 50, 48 or 30 less what was lost. clock-rate.js says how such a screen is known.)
 //
 // What is not lost: a frame drawn early at 120 Hz that keeps to the 16.7 ms of the 60 Hz grid ("It's fine to not report
 // skipping, which would not be reported if I actually ran at 60 Hz", Wed 9 Dec 2026, 10:13); a refresh at which nothing
@@ -82,6 +85,9 @@ export function createSkipAccount({ ring = 512 } = {}) {
     if (drift > slack) { drift -= q; n++; }
     return n;
   }
+
+  /** The screen's refresh is another than was thought: the grid begins again at the picture drawn last. */
+  function regrid() { if (last >= 0) gridT = at[last % ring]; drift = 0; }
 
   /** A picture that begins a stretch of motion: nothing was due before it. */
   function start(s, t) {
@@ -216,7 +222,7 @@ export function createSkipAccount({ ring = 512 } = {}) {
   }
 
   return {
-    pace, start, still, frame, handed, take, told, over, beyond, fps, stand, reset,
+    pace, regrid, start, still, frame, handed, take, told, over, beyond, fps, stand, reset,
     /** How long the picture before `s` stood, by the clock and the handovers. */
     stoodMs: (s) => (has(s) ? Math.max(0, gap[s % ring] + late[s % ring] - (has(s - 1) ? late[(s - 1) % ring] : 0)) : 0),
     lostAt: (s) => (has(s) ? lost[s % ring] * place : 0),

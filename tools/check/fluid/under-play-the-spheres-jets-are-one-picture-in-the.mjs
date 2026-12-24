@@ -1,4 +1,4 @@
-import { section, errors, ok, openBare } from '../harness.mjs';
+import { section, errors, ok, openBare, pictured } from '../harness.mjs';
 
 // His note of Fri 11 Dec 2026, 10:27, on `∗223` on his iPad, the stereographic view, the Jets, Play on: "The
 // stereographic view of the jets seems broken. I have a circular thing in the middle and the thing outside. Yeah
@@ -14,6 +14,7 @@ section('his note of Fri 11 Dec 2026, 10:27 ("The stereographic view of the jets
   for (const sig of ['*532', '*223']) {
     const { ctx, page: P } = await openBare(desk, `k=${sig}&chart=stereo&print=jets&play=1`);
     await P.waitForFunction(() => { const s = window.orbiflow.state(); return s.chart === 'stereo' && s.moving; }, null, { timeout: 15000 }).catch(() => null);
+    await pictured(P);
     await P.waitForTimeout(4500);
     const geo = await P.evaluate(() => { const pv = window.orbiflow.disc.paintView(), c = document.getElementById('stage2').getBoundingClientRect(), s = window.orbiflow.state(); return { S: pv.sphereGeom ? pv.sphereGeom.S : 0, w: c.width, h: c.height, chart: s.chart, moving: s.moving }; });
     const got = [];

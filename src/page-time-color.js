@@ -8,11 +8,11 @@
 //   tcCardBase()           the piece whose generators the card lists
 //   clocksPlan(m, base)    the assignment's plan on such a piece, and currentLoopProblem(), why it has none
 
-import { request } from './loop.js';
+import { request, later } from './loop.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { rosetteFlows } from './print-on.js';
 import { isRosette } from './euclid-chart.js';
-import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, picToDomMatrix, tcPlanOn } from './fluid-domain.js';
+import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, shapeOfKey, picToDomMatrix, tcPlanOn } from './fluid-domain.js';
 import { tcListen, tcUid, tcInfo } from './tc-store.js';
 import { tcGroup } from './tc-kernel.js';
 import { createTcDialog } from './tc-ui.js';
@@ -25,9 +25,10 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
 
   // "Time + Color" (his ask of Thu 10 Dec 2026): the card that gives each generator of the surface's group an offset in
   // time and an offset of the colours (tc-ui.js), and the generator under the pointer drawn over the picture (tc-over.js).
-  // The surface's own piece for the fluid, whatever assignment is on: the fluid's own where it is this surface's, else
-  // built here once.
-  let tcBaseMemo = { key: '', base: null };
+  // The surface's own piece for the fluid, whatever assignment is on: the fluid's own where it is this surface's, else the
+  // last one of this shape, else built here once. (Kept by the shape: a piece's key has the assignment's number in it, and
+  // until 23 Dec 2026 every press on a chip built the same piece again, 5 ms of it on ∗642 and 12 on ∗237 on an Intel Mac.)
+  let tcBaseMemo = { shape: '', base: null };
   const tcFluidDomain = () => {
     const d = fluid && fluid.getDomain ? fluid.getDomain() : null;
     if (!d || !page.view.m || page.view.m.kind === 'B' || d.kind !== page.view.m.kind) return null;
@@ -37,10 +38,10 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
   };
   function tcBase() {
     if (!page.view.m || page.view.m.kind === 'B') return null;
-    const d = tcFluidDomain();
-    if (d) return d.tc ? d.tc.base : d;
-    const key = domainShapeKey(page.view.m);
-    if (tcBaseMemo.key !== key) { let base = null; try { base = baseFluidDomain(page.view.m); } catch { /* it has none */ } tcBaseMemo = { key, base }; }
+    const d = tcFluidDomain(), own = d && (d.tc ? d.tc.base : d);
+    if (own) { if (tcBaseMemo.base !== own) tcBaseMemo = { shape: shapeOfKey(own.key), base: own }; return own; }
+    const shape = shapeOfKey(domainShapeKey(page.view.m));
+    if (tcBaseMemo.shape !== shape) { let base = null; try { base = baseFluidDomain(page.view.m); } catch { /* it has none */ } tcBaseMemo = { shape, base }; }
     return tcBaseMemo.base;
   }
   // (the piece whose generators the card lists. A rosette of more symmetries than the fluid has room for has a piece of
@@ -53,10 +54,13 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     //  mouse on my computer it does nothing", was the Weave, not the mouse)
     canvas: $('tc-over'), getModel: () => page.view.m, getDomain: () => tcFluidDomain() || (fluidy() ? null : tcCardBase()), getDisc: () => disc, picToDom: picToDomMatrix,
     getGroup: () => { const b = tcCardBase(); return b ? tcGroup(b) : null; },
+    defer: (fn) => later('tc-over', fn),
     onChange: () => { page.pane.dirty2 = true; if (fluid && (fluidy() || fluid.hasOverlay?.())) fluid.setOverlayDirty(true); request('tc-over'); },
   });
   const tcDialog = createTcDialog({
     pop: $('tc-pop'), key: $('print-tc'), back: $('print-tc'), getBase: tcCardBase, overlay: tcOverlay,
+    defer: (fn, ms) => later('tc-ready', fn, ms),
+    atRest: () => !parts.playWarm.busy() && performance.now() - page.hand.lastInputAt > 1500,
     // (the Scrolls are the Clocks standing still: they take the colours and no times. His note of Sat 12 Dec 2026,
     // 22:00, "the scrolls view should have the color offset editor, just like I have in Clockwork")
     still: () => print.kind === 'scrolls',
@@ -94,10 +98,10 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
   function scrollBase() {
     const frame = print.scrollFrame;
     if (!frame && (!isRosette(page.view.m) || rosetteFlows(page.view.m))) return tcBase();
-    const key = domainShapeKey(page.view.m);
-    if (scrollMemo?.key !== key || scrollMemo.frame !== frame) {
+    const shape = shapeOfKey(domainShapeKey(page.view.m));
+    if (scrollMemo?.shape !== shape || scrollMemo.frame !== frame) {
       const base = scrollLayoutDomain(page.view.m, frame, tcBase());
-      scrollMemo = { key, frame, base: base && tcGroup(base) ? base : tcBase() };
+      scrollMemo = { shape, frame, base: base && tcGroup(base) ? base : tcBase() };
     }
     return scrollMemo.base;
   }

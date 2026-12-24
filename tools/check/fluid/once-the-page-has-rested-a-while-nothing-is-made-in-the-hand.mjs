@@ -5,11 +5,14 @@ import { steppedAt } from '../helpers/stepped-at.mjs';
 section('his note of Sat 12 Dec 2026, 08:30, from the iPad ("It\'s jerky"; its telemetry: 3 programs compiled and 44 framebuffers made in the frame that an assignment was first put on, 17 programs while the print opened): once the page has rested a while, nothing is made in the hand: the first drag, an offset put on a generator and the step of the quality find everything ready', async () => {
   const err0 = errors.length, ipad = pickDevices('ipad-chrome')[0], rows = [], said = [];
   for (const [sig, chart, tc] of [['3333', 'uhp', 't3.1.0.0'], ['33333', 'disc', 't6.2.2.0.0'], ['632', 'plane', 't6.1.2'], ['2222', 'plane', 'c2.1.0.0'], ['332', 'globe', 't3.1.2'], ['23i', 'uhp', '']]) {
-    const { ctx: xc, page: P } = await steppedAt(ipad, `k=${sig}&chart=${chart}&print=jets`, 'tier=0');
+    // (the card makes programs beside the page, as it does on his iPad: where it cannot, nothing is made ahead since Wed 23 Dec
+    //  2026, as the picture would stand for it, and an offset has its own made then, one in a frame)
+    const { ctx: xc, page: P } = await steppedAt(ipad, `k=${sig}&chart=${chart}&print=jets`, 'tier=0', false);
     const r = await P.evaluate(async ({ sig, chart, tc }) => {
       const S = window.__step, sum = (f) => ({ programs: f.reduce((n, x) => n + x.programs, 0), most: Math.max(...f.map((x) => x.framebuffers)) });
-      const out = { quiet: 0 };
-      for (let still = 0; still < 45 && out.quiet < 600; out.quiet++) still = (await S.frame()).programs ? 0 : still + 1;
+      const out = { quiet: 0 }, made = () => { const f = window.orbiflow.fluid(); return f.ready && !f.compiling; };
+      // (over a second: the page's own meter makes one small program a second after the first picture)
+      for (let still = 0; still < 75 && out.quiet < 600; out.quiet++) { const f = await S.frame(); still = f.programs || f.framebuffers || !made() ? 0 : still + 1; }
       S.hand = S.strokes();
       out.drag = sum(await S.frames(40, () => S.hand()));
       S.pointer('pointerup', 0.5, 0.55);
@@ -53,7 +56,7 @@ section('his note of Sat 12 Dec 2026, 08:30, from the iPad ("It\'s jerky"; its t
   ok(rows.length === 0 && said.length === 6, 'in the half-plane, on the disc, on the plane and on the globe no program is made by the first drag, by an offset put on a generator or by the quality\'s step, the flow\'s past is given its pictures one at a time, and the quality\'s step makes nothing at all (on the globe the two pictures of a smaller ink)',
     rows.length ? rows.join('; ') : `(${said.join('; ')})`);
   // Under Play no frame is at rest: what the first picture did without is made then too, and a change of surface in the
-  // middle of it finds the other geometry's programs. (Here the card makes programs beside the page, as it does for him.)
+  // middle of it finds the other geometry's programs.
   const changes = [];
   for (const [from, to] of [['632', '3333'], ['3333', '632']]) {
     const { ctx: xc, page: P } = await steppedAt(ipad, `k=${from}&print=jets&play=1`, '', false);

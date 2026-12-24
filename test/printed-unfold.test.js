@@ -11,6 +11,9 @@ import { tcSet } from '../src/tc-store.js';
 import { wrapPi } from '../src/gl-math.js';
 import { printedShape } from '../src/printed-shapes.js';
 import { createPrintPass, emitPrintedHull, printedHullCamera } from '../src/gl3-printed.js';
+import { patchFragment } from '../src/gl3-shaders.js';
+import { nearCopies } from '../src/printed-near.js';
+import { skinPrint } from '../src/skin-print.js';
 import { axesOf, viewOf } from '../src/turn.js';
 import { flatFit } from '../src/euclid-rosette.js';
 import { pick } from '../tools/lib/devices.mjs';
@@ -256,6 +259,46 @@ test('a mesh of more than 65535 points is drawn with indices of 32 bits, a small
   }
   // (closed, and then two of its three copies)
   assert.deepEqual(kinds, [[3, 5125], [3, 5125], [3, 5125], [3, 5123], [3, 5123], [3, 5123]]);
+});
+
+test('whatever the print\'s program draws has its corners laid out in one way, with something in each slot for each corner', () => {
+  // (to the graphics driver another layout is another program, and it is built at the first draw: under a turning hand, or in the middle of Unfold)
+  const laid = new Map();
+  let vao = null, buffer = null, what = '';
+  function drawn(corners) {
+    const on = [...(vao?.slots ?? [])].filter(([, s]) => s.on).sort(([a], [b]) => a - b), way = on.map(([i, s]) => `${i}: ${s.n} of ${s.step}`).join(', ') || 'no slot';
+    laid.set(way, (laid.get(way) ?? new Set()).add(what));
+    for (const [i, { n, step, at, from }] of on) assert.ok(at + (corners - 1) * step + 4 * n <= from.bytes, `${what}: slot ${i} ends before the last of ${corners} corners`);
+  }
+  const slot = (i) => { if (!vao.slots.has(i)) vao.slots.set(i, {}); return vao.slots.get(i); };
+  const gl = new Proxy({
+    ARRAY_BUFFER: 1, ELEMENT_ARRAY_BUFFER: 2, UNSIGNED_SHORT: 5123, UNSIGNED_INT: 5125,
+    createBuffer: () => ({ bytes: 0 }), createVertexArray: () => ({ slots: new Map(), tri: null }),
+    bindVertexArray(v) { vao = v; }, bindBuffer(to, b) { if (to === 2) vao.tri = b; else buffer = b; },
+    bufferData(to, data) { const b = to === 2 ? vao.tri : buffer; b.data = data; b.bytes = data.byteLength ?? data; },
+    enableVertexAttribArray(i) { slot(i).on = true; }, disableVertexAttribArray(i) { slot(i).on = false; },
+    vertexAttribPointer(i, n, type, norm, step, at) { Object.assign(slot(i), { n, step: step || 4 * n, at, from: buffer }); },
+    drawArrays(kind, first, n) { drawn(first + n); },
+    drawElements(kind, n, type, at) { const { data } = vao.tri; drawn(1 + data.subarray(at / data.BYTES_PER_ELEMENT, at / data.BYTES_PER_ELEMENT + n).reduce((a, b) => Math.max(a, b), 0)); },
+  }, { get: (o, k) => o[k] ?? (() => {}) });
+  const pass = createPrintPass(gl, { u: {} }, 0), camera = { q: viewOf(-0.4, 0.6, 0) };
+  for (const key of ['oo', '3333', '**', '2222']) {
+    const m = makeModel(key), shape = printedUnfold(m, { inverse: [0.5, 0, 0, -0.5] }), rule = skinPrint(m, 'quotient');
+    const near = m.kind === 'H' ? { near: nearCopies(m, rule, shape.mesh.at(1), shape.home), view: m.st.view } : null;
+    for (const [dress, wear, more] of [['a picture', null, null], ['a rule', { on: true, rule, look() {}, from() {}, rim() {} }, null], ...(near ? [['the nearest copies', null, near]] : [])]) {
+      for (const [stands, t, tile] of [['closed', 1, 0], ['half open', 0.5, 0], ['its copies', 0, 0.4], ['the whole sheet', 0, 0.9]]) {
+        what = `${key} in ${dress}, ${stands}`;
+        pass({ shape, t, tile, zoom: 1, cellScale: 1, ...more }, camera, 800, 600, () => {}, 800, { wear });
+      }
+    }
+  }
+  assert.equal([...laid.values()].reduce((n, l) => n + l.size, 0), 40, 'each of them is drawn');
+  assert.deepEqual([...laid.keys()], ['0: 3 of 12, 1: 3 of 12, 2: 2 of 8, 3: 3 of 12']);
+});
+
+test('a print that is a rule is worked out in one place of each program that paints it', () => {
+  // (the compiler lays the function out at each call, and the driver builds each of them, at the first draw)
+  for (const text of [patchFragment(true), patchFragment(false, true)]) assert.equal(text.match(/\bskinInk\(/g).length, 2, 'told once, and called once');
 });
 
 test('all four flat Euclidean pillows wrap the pattern from closed ball to tiled plane', () => {

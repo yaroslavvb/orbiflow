@@ -37,12 +37,14 @@ export function createFluidUi({ deps, loop, ask }) {
     const isJets = isFluid && printKind === 'jets';
     const curMode = inkMode();
     lastUiKey = uiKey();
-    if (stage2) {
+    // (the canvases go by these words, page.css: they stay another print's while it stands for one that has no picture yet)
+    if (stage2 && !loop.awaited) {
       stage2.dataset.print = printKind;
       stage2.dataset.fluidMode = curMode;
       // (which of the two canvases shows: page.css)
       stage2.dataset.programme = isJets && typeof deps.getProgramme === 'function' ? deps.getProgramme() : '';
     }
+    if (stage2) stage2.dataset.held = loop.awaited ? '1' : '0';
     if (fluidBarEl) fluidBarEl.hidden = !(isFluid || isClocks) || !pencilHere();          // (the Jets and Clocks have the pencil too, not pressed until it is; the Ripples have none)
     for (const b of fluidBtns) {
       b.setAttribute('aria-pressed', String(b.dataset.fluidMode === curMode));

@@ -3555,6 +3555,31 @@ test('what a count of skips rests on, and the tree a build was made from, are ke
   for (const k of [...Object.keys(account), 'buildTs', 'buildMark']) assert.ok(!(k in b.diagnostics), k);
 });
 
+test('the pictures that no count of skips holds, and the time that a picture has, are kept with the episode; an older build has neither', async () => {
+  const now = 1798000000000;
+  const { worker, env } = makeTestEnv(now);
+  const ep = { sessionId: 'ses_uncounted', deviceId: 'dev_uncounted', host: 'github-pages', app: 'orbiflow', sig: '3333', kind: 'H', print: 'jets', chart: 'uhp', frames: 356, skips: 0, hz: 100, fps: 50 };
+  const account = { skipRule: 2, skipRuns: 0, lostPictures: 0, fpsMotion: 50, stood: { hz: 100, by: [0, 0, 356, 0, 0], ms: 7120 } };
+  const uncounted = { onsetPictures: 2.5, freezePictures: 119, coveredPictures: 52.01, pictureMs: 20 };
+  const res = await callApi(worker, env, '/api/ingest', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ episodes: [
+      { ...ep, ts: now - 5000, ...account, ...uncounted },
+      { ...ep, ts: now - 4000, ...account },
+      { ...ep, ts: now - 3000, ...uncounted },                          // (a page that sends no table of how long each picture stood)
+      { ...ep, ts: now - 2000, ...account, onsetPictures: -3, freezePictures: 'many', coveredPictures: 1e12, pictureMs: 0 },
+    ] }),
+  });
+  assert.equal(res.status, 200);
+  const { ids } = await res.json(), kept = [];
+  for (const id of ids) {
+    const { skips, diagnostics } = await (await callApi(worker, env, `/api/episodes/${id}`)).json();
+    assert.equal(skips, 0, 'they are in no count of skips');
+    kept.push(Object.fromEntries(Object.keys(uncounted).filter((k) => k in diagnostics).map((k) => [k, diagnostics[k]])));
+  }
+  assert.deepEqual(kept, [uncounted, {}, uncounted, { onsetPictures: 0, coveredPictures: 1000000 }]);
+});
+
 test('Orbiflow is a page of its own: app orbiflow, and links and replay commands to its own addresses', async () => {
   // His words, Fri 11 Dec 2026, of the collector: "the telemetry links to the old [Fenchel] Nielsen page that should
   // be linking to the OrbiFlow page"; and then: "Yes, the report Orbiflow has a page of its own, so the collector

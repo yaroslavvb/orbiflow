@@ -4,15 +4,17 @@
 import assert from 'node:assert/strict';
 import { apply, inv, range } from '../mini/math.js';
 import { load } from '../mini/test/kit.js';
-import { probe } from './mini-probe.mjs';
+import { hz, probe } from './mini-probe.mjs';
 
 const hash =
   '#k=*642&print=jets&chart=disc&tc=c2.0.0.1_t2.0.0.1&camera=2.8591752329_0.040728981_-0.1001976661_-0.4456228028_0.8995354891_0.0879987419_-0.947823826_-0.4398922402_0.3031092017_-0.3113674477_-0.0516650677_1.048627182_0_0_1_1';
 
 // A dark wall would pass any continuity check. Lay a smooth bright spot
 // over the wall, swapping the two ink slots in the second time phase.
-// The real advection passes should carry it as one uninterrupted plume.
-function sample({ uv, points }) {
+// The fluid should carry it as one uninterrupted plume. Six times a second
+// the sheet on show is also the one that the next pictures are drawn from,
+// and the fluid takes its first step when it is made.
+function sample({ uv, points, hz }) {
   const {
     gpu: { dyeRes: w },
     views: [
@@ -21,7 +23,7 @@ function sample({ uv, points }) {
         radius,
       },
     ],
-  } = draw(2);
+  } = draw(hz / 6 - 1);
   const gl = document.querySelector('canvas').getContext('webgl2');
   const program = gl.getParameter(gl.CURRENT_PROGRAM);
   gl.activeTexture(gl.TEXTURE0 + gl.getUniform(program, gl.getUniformLocation(program, 'dye')));
@@ -80,7 +82,7 @@ await probe(async (open) => {
   const uv = scene.project(G.mix(from, to, 0.5)).map((v, i) => (v - low[i]) / span[i]);
   const points = range(400).map((i) => apply(back, G.mix(from, to, (i + 0.5) / 400)));
   const page = await open(hash),
-    stats = await page.evaluate(sample, { uv, points });
+    stats = await page.evaluate(sample, { uv, points, hz });
   await page.close();
   console.log('Jets mirror, 400 pixel pairs', stats);
   assert.equal(stats.error, 0);

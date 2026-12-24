@@ -142,7 +142,7 @@ export function createFidelityTracker({
   let centerSimPpt = null;
   let canvasUpscale = 1, hadValidPpt = false, simRes = 0, dyeRes = 0, drsScale = 1, canvasW = 0, canvasH = 0;
   let displayFilter = '', bloomLevels = 0, childActive = false, childSpan = 0, childBlend = 0, filamentSharpness = null;
-  let source = '', readbacks = 0, lastScore = 0, maxScore = 0, maxDL = 0, maxDHF = 0, maxDFine = 0;
+  let source = '', ofMarks = false, readbacks = 0, lastScore = 0, maxScore = 0, maxDL = 0, maxDHF = 0, maxDFine = 0;
   function raiseMaxima(score, dL = 0, dHF = 0, dFine = 0) {
     if (score > maxScore) maxScore = score;
     if (dL > maxDL) maxDL = dL;
@@ -989,9 +989,11 @@ export function createFidelityTracker({
     readbacks += 1;
     const nowT = Number.isFinite(opts.t) ? opts.t : nowFn();
     if (opts.source) {
-      const nextSrc = String(opts.source || '');
-      if (nextSrc !== source) { prevApp = null; prevApp2 = null; lastAppPop = null; clearPausedStars(); }
-      source = nextSrc;
+      // (and a look at a turning ball's marks alone, on black, disc.js, is compared with its like: beside one at the print the
+      // ground went out, a pop where nothing had changed, and whether it was counted hung on when the card was ready)
+      const nextSrc = String(opts.source || ''), marksOnly = Boolean(opts.marksOnly);
+      if (nextSrc !== source || marksOnly !== ofMarks) { prevApp = null; prevApp2 = null; lastAppPop = null; clearPausedStars(); }
+      source = nextSrc; ofMarks = marksOnly;
     }
     const age = nowT - pendingHintAt;
     const activeHint = opts.causeHint ? String(opts.causeHint) : (age >= 0 && age <= CANVAS_HINT_MS ? pendingHint : '');

@@ -22,7 +22,7 @@ import { createWavesGL } from './waves-gl.js';
 import { perf as defaultPerf, readRealNow } from './perf.js';
 import { defineFlag, flag } from './flags.js';
 import { defineKnob, knob, knobDefs, onKnobsChange } from './knobs.js';
-import { request as defaultRequest, later as defaultLater, cancelLater as defaultCancelLater } from './loop.js';
+import { request as defaultRequest, soon as defaultSoon, cancelLater as defaultCancelLater } from './loop.js';
 import { deviceView } from './device-profile.js';
 import { motionTarget, motionAlphaNext, enterBurst } from './plan-fluid-loop.js';
 import { createLoopState } from './fluid-loop-state.js';
@@ -36,6 +36,7 @@ import { createFluidFeed } from './fluid-feed.js';
 import { createFluidStep } from './fluid-step.js';
 import { createFluidTold } from './fluid-told.js';
 import { density } from './browser.js';
+import { restedFor } from './ahead.js';
 import { engineDraws } from './print-kinds.js';
 
 export { speckCount } from './fluid-feed.js';
@@ -47,6 +48,8 @@ defineFlag('fluid.coalescePaint', true, { desc: 'Coalesce high-rate pointermove 
 defineFlag('pen.ink', 1, { type: 'number', min: 0.3, max: 1, desc: 'The Jets\' pencil: how wide its ink is laid, as a part of the reach of its push (1: as wide, the pencil as it is)' });
 
 const ZOOM_SETTLE_MS = 160;
+/** How long the page has stood still, ms, before the card is given what a picture that nobody sees will need: a hand is back within that between two strokes. */
+const STILL_MS = 500;
 
 /**
  * Create the Fluid & Jets controller.
@@ -54,11 +57,12 @@ const ZOOM_SETTLE_MS = 160;
  * `deps`:
  *   canvas, stage2, fluidBarEl, fluidBtns
  *   getModel(), getPrintKind(), getChartKind(), getUhpAngle(), isDark(), isShown2(), isDecomposing()
+ *   isToBeWorn()?     is the Surface about to wear the print, and the figure for it still to come (page-print.js, takeUp)?
  *   getProgramme()?   what the Jets' engine is fed while getPrintKind() says `jets`: `jets` (where there is none),
  *                     or `waves`, the Ripples print (waves.js), which has the Jets' place on the page and a renderer
  *                     of its own (waves-gl.js): the engine rests
  *   getDisc(), hitAt(p, unit), choose(item), promote(item)
- *   onSetPrint(kind), onPaneOff(), request(reason?), perf?
+ *   onSetPrint(kind), onPaneOff(), onArrive()?, request(reason?), perf?
  */
 export function createFluidLoop(deps) {
   const perf = deps.perf || defaultPerf;
@@ -116,6 +120,7 @@ export function createFluidLoop(deps) {
     getKnob: getKnobForGl,
     asyncCompile: !!deps.asyncCompile,
     onReady: handleShadersReady,
+    holdOff: () => !deps.isShown2() && restedFor() < STILL_MS,
   });
   const wavesGL = createWavesGL(deps.canvas, {
     asyncCompile: !!deps.asyncCompile,
@@ -123,11 +128,11 @@ export function createFluidLoop(deps) {
   });
   /** Whether what draws this print is up: the fluid's engine, or under the Ripples their own renderer. */
   const engineLive = () => (isWaves() ? wavesGL.isActive() : fluidGL.isActive());
-  /** One of the two is shown, or neither. */
+  /** One of the two is shown, or neither. (While the first picture is awaited the other one stands: arrive.) */
   const showEngine = (on) => {
-    const waves = !!on && isWaves();
-    wavesGL.setVisible(waves);
-    fluidGL.setVisible(!!on && !waves);
+    const waves = !!on && isWaves(), fluid = !!on && !waves;
+    if (waves || !loop.awaited) wavesGL.setVisible(waves);
+    if (fluid || !loop.awaited) fluidGL.setVisible(fluid);
   };
 
   // Register policy-free Fluid quality knobs (defaulting to exact current device values)
@@ -150,7 +155,8 @@ export function createFluidLoop(deps) {
 
   const host = {
     perf, spans, reqFrame, isPrintPaused,
-    scheduleLater: typeof deps.later === 'function' ? deps.later : (typeof window !== 'undefined' ? defaultLater : null),
+    // (at 120 Hz with late pictures there is no time over, and the ink of a surface under a slider would keep the old one's walls: loop.js, soon)
+    scheduleLater: typeof deps.later === 'function' ? deps.later : (typeof window !== 'undefined' ? (key, fn, budgetMs) => defaultSoon(key, fn, 50, budgetMs) : null),
     unscheduleLater: typeof deps.cancelLater === 'function' ? deps.cancelLater : (typeof window !== 'undefined' ? defaultCancelLater : null),
   };
   const ask = { inkMode, isWaves, pencilHere, styledJets, isFluidPrint, isClocksOverlay, usesFluidLayer, overlayEngaged, isJetsOn, turnWanted, engineLive };
@@ -246,9 +252,11 @@ export function createFluidLoop(deps) {
     // (their picture is as large as the Jets' is at the level: the knob is 1 but at the lowest)
     const drawn = wavesGL.render(wavesFrame(r.width, r.height, density() * knob('fluid.drsScale'), shut, pic));
     if (!drawn) {
+      if (loop.awaited && wavesGL.stats().failed) arrive();                  // (as below)
       loop.fluidNeedsRender = true;
       return false;
     }
+    if (loop.awaited) arrive();
     loop.fluidNeedsRender = false;
     loop.stepFrame++;
     return true;
@@ -300,6 +308,7 @@ export function createFluidLoop(deps) {
   // how fast the picture moves, the engine's step by all of that, and the picture.
   function renderFluid(stepSec, pace, frameMotion, clocksOver) {
     if (fluidGL.isShadersReady && !fluidGL.isShadersReady()) {
+      if (loop.awaited && !fluidGL.isCompiling()) arrive();                 // (the card would not have them: there will be no picture)
       loop.fluidNeedsRender = true;
       return false;
     }
@@ -352,6 +361,7 @@ export function createFluidLoop(deps) {
       zooming, movingTouch, playing, painting, motionAlpha, tier, dyeOnly: false, overlay: clocksOver, seeding: loop.seedRemaining > 0 || solve.left() > 0, ...(shut || {}),
     });
     const rendered = fluidGL.render(torusRaster(frame, deps.getTorusCell?.()));
+    if (loop.awaited && rendered !== false) arrive();
     lastRenderedShut = !!shut && rendered !== false && (fluidGL.wasShut?.() ?? !!fluidGL.stats?.().shut);
     paint.pickStep(true, r2.width, r2.height);
     loop.fluidNeedsRender = (rendered === false) || loop.seedRemaining > 0 || solve.left() > 0;
@@ -398,6 +408,26 @@ export function createFluidLoop(deps) {
 
   // ---- a print comes and goes
 
+  /**
+   * Whether what the pattern shows is to stand for now: the print that comes has programs to be made yet, for some 0.3 to 3 s on a card
+   * that never saw them, and an empty picture in its place would be a flash. (As the page opens there is nothing yet; and behind a
+   * Surface that does not wear the print, nor is about to, nobody sees it, who would find the old one there as he turns to the pattern.)
+   */
+  function oldStands() {
+    if (!(deps.isShown2() || deps.isToBeWorn?.()) || deps.stage2?.dataset.print === undefined) return false;
+    const kind = deps.getModel()?.kind;
+    return !(isWaves() ? wavesGL.isProgramReady(kind) : fluidGL.isShadersReady(kind));
+  }
+
+  /** The print that came has its first picture, or will have none: what stood before it goes, in this same frame. */
+  function arrive(on = true) {
+    loop.awaited = false;
+    if (deps.onPaneOff) deps.onPaneOff();
+    showEngine(on);
+    ui.sync();
+    deps.onArrive?.();
+  }
+
   function resetFluidState(afresh) {
     step.noClock();
     loop.hasOverlayInk = false;
@@ -441,6 +471,7 @@ export function createFluidLoop(deps) {
       ui.sync();
       return;
     }
+    loop.awaited = oldStands();
     if (deps.onPaneOff) deps.onPaneOff();
     const disc = resetState && kind === 'fluid' && deps.getDisc ? deps.getDisc() : null;
     if (disc) disc.stop();
@@ -450,12 +481,14 @@ export function createFluidLoop(deps) {
     const dom = ensureFluidDomain(false);
     if (isPrintPaused() && loop.jetSet?.waves) loop.jetSet.t = (time ?? 0.75) % loop.jetSet.loop;
     showEngine(!!dom);
+    if (loop.awaited && !(dom && engineLive())) arrive(!!dom);
     enterIn.dom = dom; enterIn.kind = kind;
     if (enterBurst(devLoop, enterIn)) feed.seedBurst(4);
     ui.sync();
   }
 
   function applyOnLoad(time) {
+    loop.awaited = false;
     if (usesFluidLayer()) enterFluidMode(deps.getPrintKind(), false, time);
     else { showEngine(false); ui.sync(); }
   }
@@ -471,6 +504,7 @@ export function createFluidLoop(deps) {
   /** Another print is up (`wasFluid`: after a fluid one). Gives whether it is a fluid itself. */
   function applyOnPrintChange(kind, wasFluid) {
     const isFluid = engineDraws(kind);
+    loop.awaited = false;
     if (isFluid || kind === 'clocks') {
       if (!isFluid) leaveFluid(wasFluid);
       enterFluidMode(kind, true);
@@ -515,6 +549,8 @@ export function createFluidLoop(deps) {
     const pxPerTexel = Number.isFinite(rawPpt) && rawPpt > 0 ? +rawPpt.toFixed(2) : null;
     return {
       ...st,
+      // (the print's picture is still to come, where the pattern is in sight: asked last, for the meters read this before the page has a layout)
+      awaited: (loop.awaited || (fluidGL.isActive() && (fluidGL.isCompiling() || !fluidGL.isShadersReady()))) && deps.isShown2(),
       tier: Number.isFinite(gm?.tier) ? gm.tier : null,
       pxPerTexel,
       tc,
@@ -531,6 +567,8 @@ export function createFluidLoop(deps) {
       (isWaves() ? (!wavesGL.isProgramReady || !loop.fluidDomain || wavesGL.isProgramReady(loop.fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
       ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || loop.needsSeed || loop.seedRemaining > 0 || solve.left() > 0 || loop.brushPending ||
        paint.isDown() || domain.isRebuilding()),
+    /** What stood before a print that has just been put on is still the picture: nobody draws over it. */
+    isAwaited: () => loop.awaited,
     isJetsOn, isPainting, hasDomain: () => !!loop.fluidDomain, getDomain: () => loop.fluidDomain, getDomainKey: () => loop.fluidDomainKey,
     hasActiveBrush: paint.isDown,
     setHold: (k) => fluidGL.setHold(k), holdStats: () => fluidGL.holdStats(),

@@ -101,24 +101,36 @@ export function fingers(ways, lifts, rate = 120) {
 
 // The Jets of a link on a card that draws nothing. It tells of every pass by its
 // target and its inputs, and knows the constants of all and how many fields are in use.
+// Nothing may use a field that was given back.
 export function jets(hash, { seen = () => {}, run = compute() } = {}) {
   const { scene, print, tc } = load(hash);
   let live = 0;
   const uniforms = {};
   const gpu = {
-    field: (width, height, options) => (live++, { width, height, ...options, release: () => live-- }),
+    field(width, height, options) {
+      const own = { live: true }; // a copy of the field shares it
+      return (live++, { width, height, ...options, own, release: () => (live--, (own.live = false)) });
+    },
     mipmap: ({ mipmaps }) => assert.ok(mipmaps, 'only a field with mip levels can be shown'),
     pass(code, constants) {
       Object.assign(uniforms, constants);
-      return (target, inputs) => seen(target, inputs);
+      const [, name] = code.match(/pack\((.*),turn\)/) ?? [];
+      return (target, inputs) => {
+        for (const { own } of [target, ...Object.values(inputs)].filter(Boolean))
+          assert.ok(own?.live ?? true, name);
+        seen(target, inputs, name);
+      };
     },
   };
   const { advance } = print.create(gpu, scene, run, tc);
   // One picture, with the cell so many pixels long.
-  const draw = ({ delta = 1 / 60, paused = false, pixels = 300 } = {}) =>
-    advance({ delta, view: { paused }, scale: pixels / Math.max(...scene.span) });
+  const draw = ({ delta = 1 / 60, paused = false, pixels = 300, step } = {}) => {
+    const shot = advance({ delta, step, view: { paused }, scale: pixels / Math.max(...scene.span) });
+    assert.ok(shot.dye.own.live, 'the picture is gone');
+    return shot;
+  };
   // As many as a new sheet of ink takes.
-  const settle = (picture) => [1, 2, 3, 4].map(() => draw(picture)).at(-1);
+  const settle = (picture) => [1, 2].map(() => draw(picture)).at(-1);
   return { draw, settle, scene, tc, uniforms, live: () => live };
 }
 

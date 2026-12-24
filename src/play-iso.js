@@ -10,7 +10,7 @@
 
 import { inv, tidy, mul } from './hyp.js';
 import { encode } from './model.js';
-import { baseFluidDomain } from './fluid-domain.js';
+import { baseFluidDomain, domainShapeKey, shapeOfKey } from './fluid-domain.js';
 import { tcGenSets, tcGroup } from './tc-kernel.js';
 import { describeIso, invIso, mul3 } from './tc-group.js';
 import { createGenNamer } from './gen-names.js';
@@ -44,8 +44,11 @@ export function genSetsOf(base) {
   try { return tcGenSets(base) || []; } catch { return []; }
 }
 
-export function createPlayIso() {
+/** `pageBase()`: the piece whose generators Time + Color's card lists, or null. Play takes that one where it is this shape's (until 23 Dec 2026 it built its own: 12 ms of ∗237's first list, on an Intel Mac). */
+export function createPlayIso(pageBase = () => null) {
   let tcMemo = { key: '', base: null, grp: null };
+
+  const pieceOf = (m) => { const b = pageBase(); return b && shapeOfKey(b.key) === shapeOfKey(domainShapeKey(m)) ? b : baseFluidDomain(m); };
 
   function getTcBase(m, customBase = null) {
     if (customBase) {
@@ -57,7 +60,7 @@ export function createPlayIso() {
     const key = encode(m);
     if (tcMemo.key !== key) {
       let base, grp;
-      try { base = baseFluidDomain(m); grp = base ? tcGroup(base) : null; } catch { base = null; grp = null; }
+      try { base = pieceOf(m); grp = base ? tcGroup(base) : null; } catch { base = null; grp = null; }
       tcMemo = { key, base, grp };
     }
     return tcMemo;

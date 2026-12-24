@@ -26735,11 +26735,291 @@ Each was made on a branch of its own, and somebody who had not written it read i
 - **For the order in which a hand does things.** The built page was played beside main's in plain Node, through some three hundred random orders on 19 surfaces. The painter that Unfold ends on was still cold, and a print that came while Unfold's drawing context was gone left the sheet without one until the next load. Both are mended, each with a test.
 - **By the browser suite.** The key of the prints stayed in Zip's bar until the patch came, up to a second and a half after the press. It goes with the press.
 
-**How it was checked.** The whole unit suite on the M5: 5,854 tests, 24 fail, all of them on main too. The browser suite, 359 of its 364 sections, in a Linux Chrome that draws in software, and 73 sections on the M5's real card, those in doubt and those too long for the first run among them: no failure is left that main does not have. Unfold under the Jets in the M5's own WebKit at the iPad's size, beside the live page: the same twelve pictures.
+**How it was checked.** The whole unit suite on the M5: 5,855 tests, 24 fail, all of them on main too. The browser suite, 359 of its 364 sections, in a Linux Chrome that draws in software, and 73 sections on the M5's real card, those in doubt and those too long for the first run among them: no failure is left that main does not have. Unfold under the Jets in the M5's own WebKit at the iPad's size, beside the live page: the same twelve pictures.
 
 **Tests ran on his laptop**, by his word of 22:38 (*"feel free to use m5 for tests when intel is loaded"*), so what the telemetry has of that laptop from 22:40 on is no measure of the page.
 
 **His to decide** (both in `DESIGN_PRINCIPLES.md`): a softer picture sooner on the iPad, and a second window that draws 30 pictures a second.
+
+### 8. The Jets on a ball laid copies that nobody sees
+
+**Telemetry.** Of the 24,373 pictures that the iPad Pro M4 lost on the Jets from 12 to 23 Dec, 5,007 went on the globe, in 52 minutes. One visit to 432 ran 38 s without a loss and then lost one picture in five for five minutes, whatever the level did. Each late picture was one that a step of the fluid fell into.
+
+**Cause.** A jet on 432 has up to twelve copies. All of them were laid on all six faces of the ball's map, and every texel asked each copy how far off it was. The faces hold one piece of the surface many times over, so only the copies that come near that piece count: 10 of the 49 laid with the ink, 7 of the 36 pushes. The plane and the disc have left the far copies out for long.
+
+**Built.**
+
+- The ball lays only the copies that reach its piece (`nearBallPiece`, [`src/fluid-sphere-splats.js`](src/fluid-sphere-splats.js)). A card that cannot say which copy a texel belongs to is still given all of them.
+- Under a stroke across the band, four moments of a stretch of the blur are placed exactly and the others on a cubic through them ([`src/fluid-shaders-flow-h.js`](src/fluid-shaders-flow-h.js)).
+- The ink's table of the fold holds two numbers a texel instead of four, 8 MB in place of 16, but for ∗238c, whose copies have colors of their own ([`src/fluid-gl-grids.js`](src/fluid-gl-grids.js)).
+
+**How it was checked.** Script and card together for one picture at the iPad's size, old and new by turns on the mini's M4, by a second reader. Other work was on the card, so compare within a row:
+
+| | before | now |
+|---|---|---|
+| 432 on the globe, at rest | 12.4 ms | 9.3 ms |
+| 432 on the globe, turned | 12.5 ms | 9.3 ms |
+| 432 on the globe, Play | 16.5 ms | 13.4 ms |
+| 3333 on the band, a flick, one level down | 8.3 ms | 7.5 ms |
+
+- The ball's pictures are the same bit for bit in all 41 stories tried: a lost context, a card without float targets, five charts of the ball, a pencil, a turned phone and others. The band's blur differs by two levels of 255 at most, in fewer than one number in a million.
+- The smaller table makes every picture of the Jets at rest 6 to 10 % quicker: 3.8 ms before and 3.5 now on ∗642, 3.7 and 3.4 on 3333, 3.9 and 3.6 on 433, in 80 pairs each on the mini's quiet card (the same page against itself: 1 %). A flick across the band of 3333 takes 12.9 ms where it took 13.7. The picture is the same.
+- Item 40 of [`QUEUE.md`](QUEUE.md) is closed. On a quiet machine every resting frame of the Jets takes the same time, to 0.1 ms. The uneven frames noted there were read beside other work on the card.
+
+**Not tried.** The iPad. A ball's own fine window, from a zoom of 1.48 on, still lays every copy.
+
+**Waiting for his look** · on the iPad, turned for half a minute: [432 in the Jets, on the globe](https://yaroslavvb.github.io/orbiflow/#k=432&print=jets).
+
+### 9. A letter typed on the Surface waited for the whole figure, and so did a slider on a pillow
+
+**Telemetry.** On the Pixel 10 since 20 Dec, 7 changes of surface kept 60 pictures back; on the M5, 32 changes kept 30. On Wed 23 Dec at 17:18, 26 s under the Twist of 2222's pillow on the Surface lost 204 of 408 pictures on the Pixel 10, with 45 to 85 ms of script for each.
+
+**Cause.** Every letter that leaves a legal name opens that surface, and its figure was made inside the key's own event. The figure's sheet is cut and halved until it is fine enough: 640 ms for oooo on the Intel. Typing oooo made four figures. In the Pattern, where no figure is shown, the page made half of one only to learn whether the surface wears its print, and the Time + Color key made the whole group to learn whether it has anything to set (575 ms for oooo). A cut's slider made the whole pillow again at every step, though nothing of a pillow's body depends on its Length and Twist.
+
+**Built.**
+
+- On the Surface a new figure is made in steps, one between two pictures, and the next letter drops it. Until it is whole, the surface before goes on standing there, in its own print ([`src/page-print.js`](src/page-print.js), [`src/in-steps.js`](src/in-steps.js)).
+- The sheet is made in rows of numbers in place of arrays of arrays with keys in words, and each point is asked for once ([`src/skin-sheet.js`](src/skin-sheet.js), [`src/skin-cut.js`](src/skin-cut.js)).
+- A pillow's body is kept, whatever its Length and Twist ([`src/unfold-pillow.js`](src/unfold-pillow.js)), and so are the figures of the last six surfaces.
+- Whether a surface wears its print, and whether Time + Color has anything to set, are told by the symbol.
+- The little picture on the upper left key is drawn in the page's own memory. Read back from the card, it waited for everything the card had still to draw.
+- A picture that rests stays on its canvas while the ball's painters are made ready. It went blank for 40 to 135 ms at the first rest of a visit.
+
+**How it was checked.** oooo typed, a letter every 0.7 s, in Chrome on the mini's M4, old and new by turns, by a second reader. From each key to the next picture:
+
+| | before, letter by letter | now | pictures lost, before | now |
+|---|---|---|---|---|
+| on the Surface, in its own print | 56, 56, 64, 184 ms | 48, 16, 16, 24 ms | 21 | 6 |
+| on the Surface, under the Jets | 136, 216, 224, 416 ms | 64, 112, 48, 32 ms | 87 | 26 |
+| in the Pattern, under the Jets | 56, 96, 120, 216 ms | 40, 40, 32, 32 ms | 23 | 3 |
+| the Pixel 10's size, processor slowed four times, on the Surface | 104, 200, 184, 728 ms | 96, 64, 40, 40 ms | 83 | 41 |
+| the same, in the Pattern under the Jets | 136, 240, 328, 888 ms | 120, 96, 48, 64 ms | 86 | 9 |
+
+- A step of the Twist on 2222's Surface, in a Linux Chrome: 131 ms of script in Pebbles and now 17, 167 in the Quotient and now 36.
+- What a new figure takes of the processor on the Intel, in Node: oooo 952 ms and now 494, 2222 274 and 191, 333 255 and 186. oo, ooo and ×× gain little.
+- The figures' numbers are the old ones: of 160 million over 216 names outside the catalogue 790 differ, by 0.000000000000002 at most.
+- The second reader found that on a screen of 120 Hz whose pictures come late the new figure never came while anything moved. The work waited for time left over between two pictures, and there was none. Now it takes a turn of its own after 50 ms (see "The second seven together", below).
+
+**Left.** With Play on, each step of a figure can still cost one picture. 777 on the Surface loses five pictures as before.
+
+**Not tried.** The phones, the iPads and Safari.
+
+**Waiting for his look** · on the phone, type oooo: [632 on the Surface](https://yaroslavvb.github.io/orbiflow/#k=632&tab=surface). And the Twist slid to and fro: [2222 on the Surface, in the scissors](https://yaroslavvb.github.io/orbiflow/#k=2222&print=pebbles&tab=surface&cut=1).
+
+### 10. Under a cut's slider on oo and ooo the whole figure was made again
+
+**Telemetry.** On Wed 23 Dec, the first evening of the build that mended the address, his laptop lost 104 pictures in 14,877. 91 of them went in one visit to ooo in the Quotient, 64 of these under a cut's slider.
+
+**Cause.** A slider made the closed body anew in every frame, laid it again on the card and worked out the place of all 15,000 points. But the body is the same at every Length and Twist.
+
+**Built.** The body stays on the card. Only where the pattern lies on it is worked out and sent, for the hexagons that a Length has changed ([`src/handle-domain.js`](src/handle-domain.js), [`src/double-mesh.js`](src/double-mesh.js), [`src/gl3-printed.js`](src/gl3-printed.js)). For a step on ooo the card is sent 0.87 MB, where it was 5.45.
+
+**How it was checked.** The page's script for one step, least of four on the Intel, by a second reader:
+
+| | before | now |
+|---|---|---|
+| ooo in the Quotient, his view with both panes open, a Twist | 36.5 ms | 14.1 ms |
+| the same, a Length | 27.8 ms | 13.8 ms |
+| ooo in Pebbles, a Twist | 54.6 ms | 34.0 ms |
+| ooo in Scrolls | 32.1 ms | 16.9 ms |
+| oo in the Quotient, a Twist | 27.5 ms | 18.0 ms |
+| oo in Pebbles, a Twist | 31.5 ms | 21.8 ms |
+
+- In Chrome on the mini, his two views of 20:45, script for a picture under the Twist: 11.8 ms at the median and now 5.6, 13.2 and now 5.9.
+- The picture is the same: 1,070 looks in Chrome on an Apple card and ten in WebKit, old beside new.
+
+**Not tried.** His devices themselves.
+
+**Waiting for his look** · on the M5, his view of ooo in the Quotient with both panes open, a Twist and then a Length slid to and fro: [ooo](https://yaroslavvb.github.io/orbiflow/#k=ooo&c=2_-0.1_1_o0/2_-0.5_2_o1/2_-0.306_3_o2/3.6_0_0/3.6_0_0/3.6_0_0&print=quotient&v=0_-1.7761098031_1.4928847107_-2.5965039328&eye=-0.225_0.209_1_1.786&tab=surface&dec=1).
+
+### 11. The first press on Time + Color did all of its work inside the click
+
+**Telemetry.** From 12 to 23 Dec the first press for a surface lost a picture in 46 of 264 cases on the M5, in 59 of 136 on the iPad and in 26 of 40 on the Pixel 10. Half a second later, as a measure of chance, it was 7, 5 and 4.
+
+**Cause.** The card looked for the surface's smaller sets of generators and read their names off a scene of the whole picture, inside the click. Play's list did the same again on a piece of its own. A press on a chip built the piece anew and wrote the card two or three times.
+
+**Built.**
+
+- The search for generators keeps what it comes to in one table of numbers, and can stop and go on ([`src/tc-group.js`](src/tc-group.js)). A name is read off the marks near the middle, and further out only where a mark there could change it ([`src/gen-names.js`](src/gen-names.js)).
+- The work is done in short steps between two pictures, once the page has rested for a second and a half or as the pointer comes to the key ([`src/tc-ui.js`](src/tc-ui.js)).
+- A press writes the card once, and the piece is kept while its shape stands.
+- The generator of the row under the pointer is drawn between two pictures ([`src/tc-over.js`](src/tc-over.js)). Where a print leaves no time between them, it is drawn inside them after 50 ms.
+
+**How it was checked.** The click's own task, old and new by turns on the mini's M4, four loads each, by a second reader:
+
+| | before | now | pictures lost, before | now |
+|---|---|---|---|---|
+| ∗642 | 39.9 ms | 13.4 ms | 12 | 0 |
+| oo | 28.7 ms | 12.5 ms | 3 | 4 |
+| ooo | 27.5 ms | 13.4 ms | 8 | 0 |
+| ∗642, the processor slowed four times | 84.8 ms | 20.3 ms | 9 | 2 |
+| ∗642 at the Pixel 10's size, slowed four times | 91.8 ms | 30.8 ms | 7 | 1 |
+
+- A chip pressed on ooooooo, with 12 parts of the period: 1,108 ms before and 4.4 now, on the M5.
+- 201 surfaces in plain Node, 13,921 presses at random and 17,928 lines of Play's list: the same words as before.
+- The second reader found three faults and mended them: names lost in an open funnel while a slider was held, a step of 570 ms on 33333333333333, and a row whose generator came a second late over a print that uses all of its time.
+
+**Left.** A later press still loses a picture in a quarter of the cases on the iPad and in half on the Pixel 10. That is the card's own layout.
+
+**Not tried.** His devices.
+
+**Waiting for his look** · on the iPad and on the Pixel 10, the first press on Time + Color: [ooo in the Jets](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=jets).
+
+### 12. What was made for the first time was made in the middle of a picture
+
+**Telemetry.** On his devices since 20 Dec, 221 lost pictures stand in frames that made a texture and 82 in frames that made a program. On his iPad the Quotient's first turn on the Surface stood still for 1.2 s on Wed 23 Dec, 1,220 ms of it in one question to the card.
+
+**Cause.** Each painter opened its drawing context, linked its programs and asked whether they had linked, all inside its first picture. The browser answers such a question only when the graphics card is through with everything it was told before, and in Safari's engine that queue is one for all the page's canvases. And a program that has linked is still not ready: the card's driver builds what it draws with at the first draw, once for each kind of target, of blending and of corners, 20 to 200 ms apiece. The Surface was made ready in one piece, 650 ms after the load, in the middle of the Jets' first seconds.
+
+**Built.**
+
+- Every painter is made ahead, one small step between two pictures: its context, its programs, what is baked for it, and then each first draw where nobody sees it ([`src/programs-ahead.js`](src/programs-ahead.js), [`src/first-draw.js`](src/first-draw.js)). None of these steps waits for the card's answer.
+- A picture that comes before its painter is ready is drawn by what is there: sharp, or by the older painter. A figure is shown once what it wears is ready, never bare.
+- Once the page has stood still for a second, what one press can bring on the chart at hand is made too ([`src/page-copies.js`](src/page-copies.js)).
+- The Jets' own programs are made, and drawn with once out of sight, before the first picture that needs them; after that at most one in a frame ([`src/fluid-gl-warm.js`](src/fluid-gl-warm.js)). Until the Jets have a picture, the print or the surface that stood before stays in sight.
+- The Surface is made ready a little at a time after a picture, and its first draws wait until the page has rested for half a second ([`src/gl3.js`](src/gl3.js), [`src/page-boot.js`](src/page-boot.js)).
+
+**How it was checked.** A count of every first use in the Pattern, ten surfaces by all their charts and prints, come to at rest, in Play and under a hand:
+
+| of 2,244 first uses, the picture | before | now |
+|---|---|---|
+| made a program | 672 | 0 |
+| waited for one | 488 | 0 |
+| opened a drawing context | 411 | 0 |
+| asked what the card can draw into | 515 | 0 |
+
+A visitor's first five seconds in the Jets, on the mini's M4 with programs that the card had never met, medians of three loads:
+
+| | longest stand, before | now | pictures lost, before | now | first picture, before | now |
+|---|---|---|---|---|---|---|
+| the page as it opens, ∗642 | 433 ms | 83 ms | 57 | 9 | 2.4 s | 2.6 s |
+| 3333 | 383 ms | 83 ms | 48 | 8 | 2.4 s | 2.6 s |
+| ∗442 on Riemann's sphere | 700 ms | 100 ms | 139 | 10 | 1.5 s | 2.1 s |
+| 632 | 683 ms | 83 ms | 100 | 9 | 1.4 s | 1.6 s |
+| 532 | 383 ms | 83 ms | 42 | 8 | 1.2 s | 1.6 s |
+
+Another print chosen under Play, nine loads each:
+
+| | longest stand, before | now | pictures lost, before | now |
+|---|---|---|---|---|
+| 442 on Riemann's sphere, Quotient to Clocks | 278 ms | 0 | 18 | 0 |
+| 2222 there, Quotient to Scrolls | 286 ms | 0 | 18 | 1 |
+| a rosette's Scrolls, plane to Riemann's sphere | 280 ms | 90 ms | 19 | 3 |
+
+- Run again on the M5 by a second reader, three loads each by turns: 39 to 143 pictures lost after the first one before, 4 to 10 now. In Safari's engine at the iPad's size 62 and 151 before, 9 and 26 now.
+- A drag begun in the first moment of a visit, in Safari's engine: 74, 116 and 60 pictures lost before; 26, 10 and 6 now.
+- The Surface's tab pressed five seconds after a cold opening, in Chrome on the mini: 13, 8 and 22 pictures lost before on 3333, o and ∗22∗; 0, 0 and 5 now. In Safari's engine at the iPad's size, on four views: 17 to 54 before, 5 to 38 now.
+- The Surface's making ahead, 650 ms after the load: one task of 9 to 28 ms in 23 of 30 loads before, and in 29 loads now no step of 8 ms.
+- In Safari's engine, a turn begun 0.65, 0.9 and 3.5 s after the Quotient is chosen on 3333's Surface: 2.9, 1.9 and 2.1 s of waiting for the card before; 151 ms, none and none now.
+
+**What it costs.**
+
+- On a card that has never met the page the first picture of the Jets comes 0.2 to 0.8 s later, and up to 1.1 s later without the browser extension that Firefox lacks. On a card that knows the page it comes about as soon as before.
+- While the Jets are being made ready the old print stands, and it does not answer the hand.
+- In Firefox the Jets on Riemann's sphere rest softer at the first zoom level, 1.8 pixels of the screen to one of the ink where it was 0.8.
+- With Play on from the first moment some charts are drawn at half their size for up to 0.3 s.
+
+**Left.** On a cold card the painter of the Quotient still sends some two dozen first draws in one go, and the picture stands for a second or more (`QUEUE.md`, item 50).
+
+**Not tried.** His devices, a real Firefox, and an iPad's or a phone's own card.
+
+**Waiting for his look** · in a browser that has not opened the page since this build, and then from the Weave to the Jets: [the page as it opens](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1).
+
+### 13. Marks shown over the Jets were listed anew for every picture
+
+**Telemetry.** On his iPad since 16 Dec, 28 minutes of the Jets with marks shown lost 847 pictures, 588 more than the same charts and gestures lose without marks.
+
+**Cause.** For every moving picture the page asked each of some 4,500 copies in reach (13,500 on ∗732) for its marks and moved each mark ever found, the cone points too small to be drawn among them: 1,431 on 433, of which 420 can show. From time to time all copies were walked anew inside one picture.
+
+**Built.** The copies in sight are kept with the marks that stand on them ([`src/marks-kept.js`](src/marks-kept.js)). A picture takes in the copies that come, lets go of those that leave, and moves only marks that can show. A second set is filled a little at a time where the view is going, before the places lose their digits.
+
+Two things look different, both on purpose:
+
+- On sixteen surfaces whose mirrors run into cusps (∗23∞, ∗∞∞∞, 22∗∞ and their like), the band and the half-plane now show a wedge of mirrors that the page used to leave out, or to show and drop by turns.
+- In Klein's and the log chart a mark no longer turns by itself. It did, by up to 33 degrees, each time the copies were walked anew.
+
+**How it was checked.** The page's whole script for a picture under a drag, Chrome on the mini, the iPad's size, two rounds by turns:
+
+| Jets with marks | before | now |
+|---|---|---|
+| 433 on the disc | 2.7, 2.1 ms | 1.3, .9 ms |
+| ∗642 on the disc | 3.5, 3.0 ms | 2.1, 1.4 ms |
+| ∗732 on the disc | 8.2, 7.6 ms | 3.1, 3.0 ms |
+| ∗238 on the band | 4.1, 4.0 ms | 2.0, 2.0 ms |
+
+Pictures lost there with the processor slowed five times (433 without marks, where nothing changed, went from 5.6 to 8.3 % in Play and from 12.2 to 19.6 % under a hand, which is the size of the noise):
+
+| | before | now |
+|---|---|---|
+| 433, Play | 26.9 % | 5.0 % |
+| 433, a hand | 53.4 % | 28.1 % |
+| ∗642, Play | 42.4 % | 4.0 % |
+| ∗642, a hand | 66.0 % | 36.8 % |
+
+- The slowest picture of a quick drag, the listing alone in Safari's engine: 10.9 ms before and 2.2 now on ∗642, 28.3 and 6.7 on ∗732.
+- The marks' sizes are the old ones in all of 500 views over the hyperbolic surfaces, five charts each. After 24,000 pictures under a random hand no mark is off by more than a millionth of a pixel.
+- The gain is the script's alone: on the disc the card is asked for the same draws as before.
+
+**Left.** The Quotient, the Pants, the strands' prints and the Weave need the whole scene and keep it. So do a zoom deeper than 16, a slider in hand, the scissors and a chosen mark; there the wedge of mirrors beside a cusp still goes out (`QUEUE.md`).
+
+**Not tried.** His iPad and his phones: that they lose fewer pictures is likely and not shown.
+
+**Waiting for his look** · on the iPad, with a quick hand and in Play: [433 with marks](https://yaroslavvb.github.io/orbiflow/#k=433&print=jets&marks=1), and moved up and down: [∗23∞ on the half-plane](https://yaroslavvb.github.io/orbiflow/#k=*23i&print=jets&marks=1&chart=uhp).
+
+### 14. A quarter of the lost pictures in the telemetry were lost by nobody
+
+**Telemetry.** From 16 to 23 Dec the full page called 84,985 pictures lost.
+
+| | pictures | share |
+|---|---|---|
+| in a browser that a machine drives | 10,995 | 13 % |
+| in the last second before Chrome says that a covered window is hidden, at least | 8,180 | 10 % |
+| on two phones whose browser gives a page 30 frames a second | 2,415 | 3 % |
+| the rest | 63,394 | 75 % |
+
+**Cause.**
+
+- macOS slows the frames of a window that another one covers to about eight a second at once. Chrome tells the page a second later.
+- The page asked `navigator.webdriver` alone whether a machine drives it. Headless Chrome and the browser pane of a desktop assistant say so only in their name.
+- Every screen was held to sixty pictures a second, those too that cannot show as many.
+- What was lost among the first pictures of a motion, and in stops of over a second, stood in no sum: at least 5,668 and 5,957 pictures in that week.
+
+**Built.**
+
+- What a slow clock costs waits until it is known whether the window was covered, and is dropped if it was ([`src/covered-clock.js`](src/covered-clock.js)).
+- The browser's name is read as well. A machine's visit is not kept and not sent ([`src/skip-log-format.js`](src/skip-log-format.js)).
+- A picture's time is the best that the pacer can do on the screen it is on ([`src/clock-rate.js`](src/clock-rate.js), [`src/vsync.js`](src/vsync.js)). A page that is evenly slow on a fast screen now counts what it loses; on 144, 200 and 240 Hz it counted nothing.
+- An episode has `onsetPictures`, `freezePictures` and `coveredPictures` beside its skips, never among them. What a skip is has not changed.
+
+**How it was checked.** 621 recorded tapes give the same skips before and after. An even stream of 20 seconds has lost nothing on 18 screens from 24 to 240 Hz, where 100 Hz had 200 skips in a thousand pictures and 30 Hz had 993. 2,445 golden frames are the same. The second reader found five more counts that were false or missing, and mended them: a page opened out of sight in Firefox, a phone's return after a rest, a phone's last picture, the first pictures at 90 Hz, and a tab that comes back between two of Firefox's calls.
+
+**What to know when builds are compared.** For the same use a build with this shows about a quarter fewer lost pictures. Compare by view and device.
+
+**Left.** A motion that never ends on a screen of 24 to 30 Hz is still counted as losing pictures until its first rest.
+
+**Not tried.** A window truly covered on the M5, an iPhone, a screen of 90 to 165 Hz.
+
+**Waiting for his look** · on the M5, with another window laid over the page for two seconds: [∗642 in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&chart=disc&print=jets). The skips in the top line should not go up.
+
+### The second seven together
+
+Each was made on a branch of its own and tried again by somebody who had not written it, as the first seven were. Then five read the join, each a part of the page. What they found of the join's own making is mended, each with a test:
+
+- **What waited for time left over never came.** On a screen of 120 Hz whose pictures come late, every beat brings a picture. The figure of a new surface, a painter's programs and the telemetry's own report each waited for a beat without one. Over 40 seconds of late pictures the page made no report, where the page before it made eight. They take a turn of their own now, the report after a second and the others after 50 ms (`soon`, [`src/loop.js`](src/loop.js)). The Jets' walls under a slider waited in the same way, on the page before too.
+- **A new figure wore the picture of the surface before it, torn at every seam.** It came at the first surface of another geometry in a visit, with the Surface in front, under the Jets, the Ripples or a painting. Two rules met there: the old print stays until the new one is ready, and a figure wears the print that there is. Two readers found it, each alone. A surface that is typed now has its figure as soon as it is made, in the dark ground that the Jets begin with. In a film of Chrome on the M5, on programs that its card had never met, that is 0.2 to 0.45 s after the key; on the page before it was 0.45 to 1.3 s, and from ∗532 to o that one wore a torn picture too. After a change of print alone the figure goes on in the old print until the new one has a picture.
+- **Nine drawing contexts on an Android phone, where Chrome keeps eight.** The Clocks' painters were made ahead for every print, each with a context of its own. After three geometries, the Surface, Unfold and Zip the browser took away the Jets', and they stood dead until a reload. On Android such a painter now comes with the first picture that asks for it.
+- **With a time reversal in Time + Color the Jets lost half of their ink for one picture**, while the finer window of a zoom was being made: on a phone just after the half-plane was opened, on a desk as a zoom came to rest.
+- **Small ones.** Two letters in one frame left the Surface empty for a few pictures. The page did not quite sleep under the Clocks. And while the Clocks or Draw run by themselves a skip was counted that nobody saw, on the page before too.
+
+**How it was checked.**
+
+- The whole unit suite on the M5: 6,071 tests, 24 fail, all of them on main too.
+- The whole browser suite on the M5's card, before these mends: 3,891 of 4,055 checks pass. The page before it fails 146 of the others on the same machine, and the rest were settled one by one: most of them had given the card and the workers no real time.
+- After the mends, the 246 sections that they touch: 2,396 of 2,467 checks pass. The page before it fails all but two of the others too, and those two are the resting pictures of item 49 in [`QUEUE.md`](QUEUE.md).
+- Four hundred random walks through the built page beside the page before it, in plain Node: 23 end otherwise. Those that were looked at are harmless, or belong to a drawing context that was lost.
+- A hundred stills at his five screens, ten prints in both themes, beside the page before it: the same but for the moving ink.
+
+**Tests ran on his laptop** all that night, by his word of 22:38. What the telemetry has of it until the morning of 24 Dec is no measure of the page.
 
 ## Wed 23 Dec 2026, 22:53, typed · The common causes of the hitches and of the pops · Hub #544
 
@@ -26919,3 +27199,75 @@ By principle:
 **Not tried.** A person's fingers. Nor a real trackpad: slides were the system's own scroll events, a pinch and a twist were made up in the simulator, for no tool can make them, and nothing could stand for two fingers that only rest. The iPad Pro with M1. Half an hour in the hand, when the iPad is warm.
 
 **Waiting for his look** · the app Orbiflow Mini on the M4 iPad: two fingers on the glass, two on the trackpad, a flick, and Play at ×4 beside the full app.
+
+## Wed 23 Dec 2026, about 23:15, typed · Orbiflow Mini: is its time reversal the right algorithm, and what Tenet can give it · Hub #562
+
+*"Double-check that orbiflow mini time-reversal uses correct algorithm. I like the quality of fluid navier stokes. See if there is a way to increase the fidelity or quality, or rendering speed of the current orbiflow mini implementation using the lessons of these."*
+
+"These" is [Tenet](tenet/README.md) (Hub #511). What he said there holds here too: *"the core principle is that I want forward and backward time, and they cannot occupy the same space"*, and of two kinds that ignore each other: *"it just looks like two layers superimposed on each other, and it's not interesting."* A day earlier he had asked of Mini whether *"the time flows backwards correctly visually"* (n-1222-110714-1).
+
+**Class and result.** Every view of Mini's Jets in which time turns round: all 112 surfaces of the catalog that allow it, with every offset and coloring. And then the ink of every view of the Jets, for its sharpness and its cost. The clock was right. The fluid was not, and now it is.
+
+| | The page before | Now |
+| --- | --- | --- |
+| Which moment each copy shows, over 15,624 assignments and two million crossings of walls | right | right |
+| A copy that runs backwards beside its neighbor at the mirrored moment, in its ink | 3.5 to 8 % off | .001 to .13 % |
+| The flow of the two kinds where a mirror turns time | 7 to 14 % apart | one flow |
+| The same at a handle, a turn or a glide | 99 to 130 % apart | one flow |
+| Fluid that ran out of the cells of one kind, in parts of their area a second: `*442`, `*642` | 9.1 %, 9.5 % | .3 %, 2.4 % |
+| Light on a wall that turns time, beside the .1 to .2 of the cell | .001, a black band | .05 to .2 |
+
+**What was wrong.** The page solved one fluid forward and laid a film of it over the copies that run backwards. That fluid knew nothing of the film. At a mirror the two were made to agree by hand near the wall, and elsewhere not at all. So on `o` every place showed two inks, one through the other: the two layers that he does not want.
+
+**Built.** One fluid for both directions, as in Tenet ([how it works](mini/README.md#what-one-sample-means)).
+
+- *The flow.* Some jets blow and the others catch, in one flow of Navier and Stokes. The page solves for what the blowing jets do. The clocks of two copies that run opposite ways have a constant sum, so what the catching jets do is the same at a mirrored moment, turned round, and a film of the last tick has it. Both together carry the fluid. After three periods the film is closed.
+- *The pressure* reaches from cell to cell in such a view. Before that all cells of one kind blew into all of the other, and their inks never met.
+- *The ink* is found by a walk along the flow, back to a sheet of a sixth of a second ago, and is no longer carried from sheet to sheet sixty times a second. Ink that will be caught is found by a walk ahead. Two inks never share a place: the one that is nearer in time to its own jet has it, and the kind that is stronger round about has a start.
+- *In every other view* the same walk makes the ink sharper, at half the cost. Momentum goes straight on over a curved surface, where it had bent with the chart. The swirl no longer combs the edges.
+- *Opening a reversed view* takes one second under the bar, and took two. The picture then goes on from where it stands.
+
+**How it looks and what it takes**, on the M5:
+
+| | The page before | Now |
+| --- | ---: | ---: |
+| Width of an edge, mean of 15 views without a reversal | 100 | 69 |
+| Detail finer than 11 pixels, the same views | 100 | 140 |
+| Light, and places of the ink, the same views | | +4.5 %, 7 of 100 apart |
+| Time of the fluid for a picture, `*642`, `*442`, `o` | 1.4, 1.2, 1.3 ms | .6, .5, .4 ms |
+| The same with a reversal, `*642`, `*442`, `o` | 1.8, 1.3, 1.6 ms | .5, .8, 1.0 ms |
+| A whole picture in Chrome at the size of his laptop, mean of nine views | 100 | 90 |
+| Pictures under the bar before a reversed view is ready | 125 | 61 |
+| Memory of the fluid, `*642`, `*442` | 46, 48 MB | 24, 29 MB |
+| Memory with a reversal, the same two | 271, 288 MB | 203, 275 MB |
+
+The look that he chose on 21 December (`*642`) stands: the same jets, moments and colors, only crisper. `332` and `3333` moved a little more than the rest (15 of 100), because there the momentum goes straight on now.
+
+**How it was checked.** On the graphics card of the M5, with Mini's own shaders and no browser, so that a view took a second or two:
+
+- All 224 links with a reversal, two for each surface: the flow stays in bounds on every one. An earlier version ran away on four of them, `*632`, `632` twice and `4*2`, and only this sweep showed it.
+- A page against its partner at the mirrored moment, over a whole period: seven views on the card and twelve in the browser. Were the partner a third of a second off, they would be 39 to 65 % apart.
+- No jump from picture to picture, neither where a sheet changes nor where the film comes round.
+- The free fluid beside the closed film: 1 to 3 % apart after one or two seconds. Beside a fluid that has all of its pressure: 10 to 12 %. With the old pressure it would be 38 to 63 %.
+- Eighteen views beside the page before, at the size of his laptop, by 25 numbers and by eye. All 124 surfaces without a reversal beside it, the 24 that differ most by eye. Twenty-eight reversed views from all over the catalog by eye.
+- The unit tests of Mini (154), those of the Motion Blur Lab, which uses its Jets (86), and 27 faults put in on purpose, all caught.
+- Mini's six browser checks in headless Chrome on the M5, and the Mac's own WebKit at the sizes of his laptop and his iPad.
+
+Seven readers tried to break it, each from a side of its own: the law of time, the catalog, the speed, the code, the eye, the physics and what stands around it. They found some fifteen faults, all mended. The worst: after a solve the page ran at four times its speed for a third of a second, the first zoom stumbled over a shader, ink in very wide cells grew teeth, and at 120 pictures a second one picture came from a sheet that was gone.
+
+By principle:
+
+- 0. The class was every surface that allows a reversal, and offsets in each division of the clock from 2 to 12.
+- 3. The quality is the same at rest, under Play and in the hand.
+- 7. Without a reversal the picture is the one he knows.
+- 8. The cost is above.
+- 10. Whether two copies obey the law of time is a number now, and so is how much fluid a wall lets through.
+- 11. The published page was the measure of before.
+
+**Tried and dropped.** The far pressure at every other step, and added to the pressure that is remembered: it runs away in corners where many cells of the two kinds meet. A stronger filter for ink that the flow has pressed: cleaner by a third, but softer by a third. A swirl added on purpose in reversed views: the plumes roll up by themselves there.
+
+**His to decide.** The views without a reversal keep their look, and part of it is not Navier and Stokes: a swirl is added, and the pressure reaches only a few texels. With the fluid of the reversed views everywhere the curls get neater and the plumes shorter. Nothing of that is built.
+
+**Not tried.** His iPads and phones, and Safari itself. The iPad app carries a copy of the page and has the new Jets when it is built again.
+
+**Waiting for his look** · on the laptop: [`*442`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&print=jets&tc=t2.0.0.r0) · [`o`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=o&print=jets&tc=t2.0.r0) · [`*2222`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*2222&print=jets&tc=t2.0.0.0.r0) · [`*642` with a reversal](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&tc=t2.0.0.r1), and [`*642` as he chose it](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets).

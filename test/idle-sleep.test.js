@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_IDLE_SLEEP_MS,
   DEFAULT_UNFOCUSED_IDLE_MS,
@@ -7,6 +12,9 @@ import {
   createIdleSleepController,
   createUnfocusedIdleController,
 } from '../src/idle-sleep.js';
+import { playApart } from '../tools/lib/page-twin/thread.mjs';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function makeFakeTarget() {
   const listeners = new Map();
@@ -254,4 +262,27 @@ test('createIdleSleepController disables automatic sleep when timeoutMs is 0', (
   assert.equal(sleeps, 0);
   assert.equal(ctrl.isSleeping(), false);
   ctrl.close();
+});
+
+// Found while the telemetry's fixes were joined (24 Dec 2026): under the Clocks, which never rest, and under Play the page that slept asked
+// itself every fifth of a second whether the Surface might be made ready.
+test('a page that sleeps asks nothing of its loop until it is touched, though what was up never rested', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-asleep-')), env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;                              // (the runner would take the build for a test)
+  try {
+    const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env });
+    assert.equal(build.status, 0, build.stderr);
+    const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), mark = (words) => ({ act: 'mark', words }), sleeping = { act: 'run', js: 'return o.idleSleep.get().sleeping' };
+    // (under Play the catalog still looks for its moment, three times a second: famous-warm.js)
+    for (const [address, kinds] of [['#k=532&print=clocks', /^(timeout|interval|task|idle|frame) \d+ runs/], ['#k=*642&print=commas&play=1', /^(task|idle|frame) \d+ runs/]]) {
+      const walk = { id: 'asleep', device: 'laptop', person: true, address: `?idleSleep=5${address}`, theme: 'dark',
+        steps: [...rest(400), sleeping, mark('asleep'), ...rest(180), mark('touched'), sleeping, { act: 'wheel', x: 0.55, y: 0.45, dx: 20, dy: 10 }, ...rest(90), sleeping] };
+      const { lines, fell } = await playApart({ file: path.join(dir, 'index.html'), walk });
+      assert.equal(fell, undefined);
+      assert.deepEqual(lines.filter((l) => l.startsWith('  gives ')), ['  gives true', '  gives true', '  gives false'], address);
+      const asleep = lines.indexOf('-- asleep'), touched = lines.indexOf('-- touched'), runs = (part) => part.filter((l) => kinds.test(l)).length;
+      assert.equal(runs(lines.slice(asleep, touched)), 0, `${address}: in three seconds of sleep`);
+      assert.ok(runs(lines.slice(touched)) > 90, `${address}: awake again`);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

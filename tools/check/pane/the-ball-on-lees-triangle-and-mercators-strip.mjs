@@ -2,7 +2,7 @@
 // print on it, the hand and Play, the marks at rest and in motion, and Time + Color's generator.
 import path from 'node:path';
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
-import { here, section, browser, errors, ok, waitFrames, openBare, baseFor, rest, state } from '../harness.mjs';
+import { here, section, browser, errors, ok, waitFrames, openBare, baseFor, rest, pictured, state } from '../harness.mjs';
 
 // His note of Sat 12 Dec 2026, 21:42: "I kind of like the Pierce Quincuncial. Maybe add a couple of other flat
 // visualizations which, lay out the three-dimensional ball onto a sphere, onto a plane"; Tue 15 Dec, 14:10, "I still don't
@@ -16,6 +16,7 @@ const BALLMAPS = {
     await P.evaluate((h) => { location.hash = h; }, hash);
     const q = new URLSearchParams(hash);
     await P.waitForFunction(([chart, print]) => { const s = window.orbiflow.state(); return s.kind === 'S' && s.chart === chart && s.print === print && !s.moving && !s.settling; }, [q.get('chart') || 'globe', q.get('print')], { timeout: 20000 });
+    await pictured(P);
     if (q.get('print') === 'fluid' || q.get('print') === 'jets' || q.get('print') === 'waves') await P.evaluate(() => window.orbiflow.jetsStep && window.orbiflow.jetsStep(90));
     await waitFrames(P, 4);
   },

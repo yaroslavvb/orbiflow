@@ -4,7 +4,7 @@
 
 import {
   GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, buildCatmull5TapGLSL, worstWallGLSL, overWallXYGLSL, E_SYM_MATS_GLSL,
-  ROSETTE_GLSL, COLOR_TWIST_GLSL,
+  ROSETTE_GLSL, COLOR_TWIST_GLSL, FOLD_AT_HOME_GLSL, FOLD_DYE_GLSL,
 } from './fluid-shaders-common.js';
 
 const WORST_WALL_GLSL = worstWallGLSL('worstWallSim') + overWallXYGLSL('overWallSim');
@@ -39,8 +39,8 @@ const OVER_WALL_KEPT_GLSL = `      mat3 Ginv = mat3(uWallInv0[best].xyz, uWallIn
       Mfold = Ginv * Mfold;
       detSign *= uWallW[best].w;`;
 
-// The two tables of the fold: for the ink, where a texel's own place on the piece is, and the turn of its colours; for the flow,
-// that place (its sign: whether the way there mirrors) and the turn of a vector on the way.
+// The two tables of the fold: for the ink, where a texel's own place on the piece is, and the turn of its colours (foldDye reads
+// it); for the flow, that place (its sign: whether the way there mirrors) and the turn of a vector on the way.
 export const BAKE_FOLD_LUT_FS = GLSL_HDR + WALL_UBO_GLSL + `
 uniform int uMode;
 uniform int uWallCount;
@@ -57,9 +57,9 @@ out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + `
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
   if (uMode == 1) {
-    if (uSymCount <= 1) { o = uIsVel == 0 ? vec4(uv, 1.0, 0.0) : vec4(uv, 0.0, 0.0); return; }` +
+    if (uSymCount <= 1) { o = uIsVel == 0 ? ${FOLD_AT_HOME_GLSL} : vec4(uv, 0.0, 0.0); return; }` +
     euclidVoronoiGLSL('vec2(0.1731, 0.3147)') + `
-    if (bestK == 0) { o = uIsVel == 0 ? vec4(uv, 1.0, 0.0) : vec4(uv, 0.0, 0.0); return; }
+    if (bestK == 0) { o = uIsVel == 0 ? ${FOLD_AT_HOME_GLSL} : vec4(uv, 0.0, 0.0); return; }
     if (uIsVel == 0) { o = vec4(bestUv, 0.0, 0.0); return; }
     vec4 A = uSymA[bestK];
     float detA = A.x * A.w - A.y * A.z;
@@ -93,7 +93,7 @@ ${OVER_WALL_KEPT_GLSL}
     steps++;
   }
   if (uIsVel == 0) {
-    if (steps == 0) { o = vec4(uv, 1.0, 0.0); return; }
+    if (steps == 0) { o = ${FOLD_AT_HOME_GLSL}; return; }
     vec2 uvIn = zToUv(toDisc(q), uDomCenter, uDomHalf);
     int code = perm.x == 0 ? (perm.y == 2 ? 2 : 0) : perm.x == 1 ? (perm.y == 0 ? 1 : 3) : (perm.y == 0 ? 4 : 5);
     o = vec4(uvIn, 0.0, float(code) / 16.0);
@@ -172,7 +172,7 @@ uniform int uMode;
 uniform vec4 uEuclidU;
 uniform mat3 uRemapM;
 uniform mat3 uRemapInv;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + FOLD_DYE_GLSL + `
 vec4 sampleDyeCrispClamp(sampler2D tex, vec2 uv, float res) {
 ` + REMAP_CATMULL_GLSL + `
   return clamp(resCol, vec4(0.0), vec4(1.0));
@@ -193,7 +193,7 @@ ${REMAP_SPARKS_GLSL}
     }
     vec2 uv1 = (toDisc(q) - uOldDomCenter) / (2.0 * uOldDomHalf) + 0.5;
     if (uv1.x >= 0.002 && uv1.x <= 0.998 && uv1.y >= 0.002 && uv1.y <= 0.998) {
-      vec4 f = texture(uOldFoldDye, uv1);
+      vec4 f = foldDye(texture(uOldFoldDye, uv1));
       o = sampleDyeCrispClamp(uSrc, f.z > 0.5 ? uv1 : f.xy, float(uRes));
       return;
     }
@@ -269,7 +269,7 @@ uniform int uRes;
 uniform vec2 uDomCenter;
 uniform vec2 uE1;
 uniform vec2 uE2;
-` + E_SYM_MATS_GLSL + `out vec4 o;` + ROSETTE_GLSL + COLOR_TWIST_GLSL + `
+` + E_SYM_MATS_GLSL + `out vec4 o;` + ROSETTE_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   if (uMode == 1) {
@@ -281,7 +281,7 @@ void main() {
     o = col;
     return;
   }
-  vec4 f = texelFetch(uFoldDye, ij, 0);
+  vec4 f = foldDye(texelFetch(uFoldDye, ij, 0));
   if (f.z > 0.5) { o = texelFetch(uDye, ij, 0); return; }
   o = textureLod(uDye, f.xy, 0.0);
   if (uColorSym != 0) o.rgb = inkTwist(o.rgb, foldCode(f));

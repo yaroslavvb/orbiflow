@@ -374,7 +374,7 @@ export function createSphereHoldGL({ gl, compile, createCube, deleteCube, blitCu
     if (progs.has(w)) return progs.get(w);
     if (!sources.has(w)) sources.set(w, buildFaceShader(HOLD_VEL_S_SPEC, w));
     let p = null;
-    try { p = compile(sources.get(w)); } catch { progs.set(w, null); }
+    try { p = compile(sources.get(w), w); } catch { progs.set(w, null); }
     if (p) progs.set(w, p);
     return p;
   };
@@ -430,6 +430,8 @@ export function createSphereHoldGL({ gl, compile, createCube, deleteCube, blitCu
     step, reset, setClock, setRate, getRate,
     /** Have the card make the program, in its idle time: whether it is there. */
     warm: (mrtW) => !!program(mrtW),
+    /** The program for passes of w faces, made already. */
+    give(w, p) { progs.set(w, p); },
     dispose: () => { hand.drop(); for (const p of progs.values()) if (p && p.prog) gl.deleteProgram(p.prog); progs.clear(); },
     lost: () => { hand.lost(); progs.clear(); },
     stats: () => ({ ...hand.stats(), ready: progs.size > 0, kind: on ? 'S' : '', tables: 0 }),

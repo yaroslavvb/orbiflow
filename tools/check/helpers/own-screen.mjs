@@ -17,7 +17,9 @@
  */
 export const ownScreen = () => {
   let now = 0, looks = 0, next = 1, rafs = [], drew = false, at = 0, dice = 1, frameT = 0;
-  const S = (window.__screen = { errs: [] }), timers = new Map(), epoch = 1796000000000, RawMC = window.MessageChannel;
+  const S = (window.__screen = { errs: [] }), timers = new Map(), epoch = 1796000000000, RawMC = window.MessageChannel, later = window.setTimeout.bind(window);
+  // (the machine's own time, for what does not go by this screen: the card, and a worker)
+  S.breathe = (ms) => new Promise((r) => { later(r, ms); });
   const spent = () => 0.005 * Math.min(1200, looks);
   performance.now = () => { looks++; return now + spent(); };
   const go = (t) => { now = Math.max(t, now + spent()); looks = 0; };
@@ -29,23 +31,30 @@ export const ownScreen = () => {
   window.setInterval = (cb, ms, ...a) => { const every = Math.max(1, Number(ms) || 0); timers.set(next, { at: now + every, cb, a, every }); return next++; };
   window.clearTimeout = window.clearInterval = (id) => { timers.delete(id); };
   const run = (f, ...a) => { try { if (typeof f === 'function') f(...a); } catch (e) { S.errs.push(String((e && e.stack) || e).slice(0, 300)); } };
-  // a picture: something drawn on a canvas that stands on the page (not into a texture, and not the line at the top)
+  // a picture: something drawn on a canvas in sight (not into a texture, not in a pane that is put away, and not the line at the
+  // top). A draw that the page makes ahead, for what the driver builds at a program's first, is none: it lets nothing through
+  // (NEVER, src/gl3.js), or goes into one pixel of a corner that is emptied again (src/first-draw.js)
+  const inSight = (c) => c.isConnected && c.getClientRects().length > 0;
   const gls = [], ask = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, ...a) { const c = ask.call(this, kind, ...a); if (c && /webgl/i.test(String(kind)) && !gls.includes(c)) gls.push(c); return c; };
-  const inTexture = new WeakMap();
+  const inTexture = new WeakMap(), shut = new WeakMap(), corner = new WeakMap();
   for (const G of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
     if (!G) continue;
     const ext = G.prototype.getExtension, bind = G.prototype.bindFramebuffer;
     G.prototype.getExtension = function (name) { return /disjoint_timer_query/.test(String(name)) ? null : ext.call(this, name); };
     G.prototype.bindFramebuffer = function (target, fb) { if (target !== this.READ_FRAMEBUFFER) inTexture.set(this, !!fb); return bind.call(this, target, fb); };
+    const depth = G.prototype.depthFunc, cut = G.prototype.scissor;
+    G.prototype.depthFunc = function (f) { shut.set(this, f === this.NEVER); return depth.call(this, f); };
+    G.prototype.scissor = function (x, y, w, h) { corner.set(this, w * h <= 1); return cut.call(this, x, y, w, h); };
+    const isAhead = (gl) => shut.get(gl) || (corner.get(gl) && gl.isEnabled(gl.SCISSOR_TEST));
     for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
       const f = G.prototype[m];
-      if (f) G.prototype[m] = function (...a) { if (!inTexture.get(this) && this.canvas.isConnected) drew = true; return f.apply(this, a); };
+      if (f) G.prototype[m] = function (...a) { if (!drew && !inTexture.get(this) && !isAhead(this) && inSight(this.canvas)) drew = true; return f.apply(this, a); };
     }
   }
   for (const m of ['fill', 'stroke', 'drawImage', 'putImageData']) {
     const f = CanvasRenderingContext2D.prototype[m];
-    CanvasRenderingContext2D.prototype[m] = function (...a) { if (this.canvas.isConnected && this.canvas.id !== 'fps-c') drew = true; return f.apply(this, a); };
+    CanvasRenderingContext2D.prototype[m] = function (...a) { if (!drew && this.canvas.id !== 'fps-c' && inSight(this.canvas)) drew = true; return f.apply(this, a); };
   }
   const mine = new RawMC(), px = new Uint8Array(4);
   let waiting = null;

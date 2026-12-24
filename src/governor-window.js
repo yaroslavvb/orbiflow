@@ -92,9 +92,8 @@ export function createSkipWindow(C) {
     // vsync.js can decrement gpuShownSkips by 1 when a late/heavy witness merges into an existing skip.
     look.dGpuShownSkips = Math.max(0, now.gpuShownSkips - last.gpuShownSkips);
     look.dClockSkips = now.clockSkips - last.clockSkips;
-    // (and it takes losses back, where a screen's beat turns out to be another than the one they were counted by. What the screen itself
-    // takes from every picture is not lost by the card: vsync.js, runStats)
-    look.dLost = Math.max(0, now.lost - last.lost - (st.short || 0) * look.dFrames);
+    // (and it takes losses back, where a screen's beat turns out to be another than the one they were counted by)
+    look.dLost = Math.max(0, now.lost - last.lost);
     look.cardMs = st.cardMs > 0 ? st.cardMs : 0;
     look.canTell = !!st.canTell;
     keepCounters(ts);

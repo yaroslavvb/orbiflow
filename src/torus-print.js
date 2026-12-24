@@ -13,7 +13,7 @@ import { doubleDomain } from './double-domain.js';
 import { tripleDomain } from './triple-domain.js';
 import { radialParam } from './radial-chart.js';
 import { radialPainter, radialViewDraws } from './plan-views.js';
-import { coatPixels } from './plan-surface.js';
+import { coatGround, coatPixels } from './plan-surface.js';
 import { density, nowMs, screenDensity, setCoatDensity } from './browser.js';
 import { begunLate } from './rhythm.js';
 import { createCanvasBytes } from './canvas-bytes.js';
@@ -98,7 +98,8 @@ const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => la
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
 // No style/label overlays, extra solver step or page screenshot, and no pixel read back but in WebKit (canvas-bytes.js).
 // fluidAlone: does the fluid have the Pattern to itself, with nothing drawn above it?
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, onPaint = () => {}, busy = () => false }) {
+// isAwaited: is what stands on the stage still the print of before (fluid-loop.js, arrive)?
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, busy = () => false }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, shown = null, journey = null, zoom = 1, rule = null, drawnAt = 0, seenFrom = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
@@ -238,11 +239,23 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     disc.setZoom(laid.zoom);
     return true;
   }
+  /** The tile with nothing on it but its ground: the figure is up before its first picture, as where an address opens it. */
+  function wearGround() {
+    tile = document.createElement('canvas');
+    ctx = tile.getContext('2d', { alpha: false });
+    if (!ctx) return;
+    tile.width = tile.height = 8;
+    ctx.fillStyle = coatGround(page.print.kind, isDark());
+    ctx.fillRect(0, 0, 8, 8);
+    stage.setTorusTile?.(tile);
+    drawnAt++;
+  }
   /** What the figure is told of the picture it reads: the one that stands as `how` says. */
   const readAs = ({ chart, reach, lens }) => { cell = { disc: true, chart, reach, lens }; };
   function reset(mode, patZoom) {
     zoom = patZoom;
-    const model = page.view.m, id = mode && mode !== 'tiled' && printedShape(model), painted = mode === 'paint', printKind = page.print.kind;
+    // (Plain, the page's own figure is drawn bare, and no sheet is made of it)
+    const model = page.view.m, on = mode && mode !== 'tiled' && printedShape(model), id = mode === 'plane' && isPainted(on) ? '' : on, painted = mode === 'paint', printKind = page.print.kind;
     const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedUnfold(model) : null;
     cell = own ? ownCell(own, printKind, disc.cellScale) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) : null;
     shape = cell ? own || printedUnfold(model, cell) : null;
@@ -252,7 +265,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const bare = dress() || !cell || !painted;
     // (a slider that is drawn slowly makes a new drawing in every second or third frame: what the card has for its picture stays)
     late.drop(!bare && isFlow(printKind));
-    if (bare) { stage.setTorusTile?.(null); tile = ctx = null; }
+    if (bare) { stage.setTorusTile?.(null); tile = ctx = null; } else if (isAwaited()) wearGround();
     if (cell && painted) {
       if (cell.disc && !cell.own && !cell.ball) {
         if (shape) { if (!rule) standNear(); lay(true); readAs(laid); }

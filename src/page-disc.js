@@ -9,7 +9,9 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
   const print = page.print;
   return createDisc($('c2'), {
     asyncCompile: true,
-    onShadersReady: () => { parts.loop?.torusPrint.painterCame(); page.pane.dirty2 = true; request(); },
+    // (and what is made ahead at rest is made again: a picture that rested before its painter was there had nothing of it, and
+    // the first move of a hand then did. So is the picture by which the painter is warm for the end of Unfold)
+    onShadersReady: () => { if (parts.loop) { parts.loop.draw2In.warmedKey = ''; parts.loop.torusPrint.painterCame(); } page.pane.dirty2 = true; request(); },
     onTap: (p, unit) => { if (!page.layout.decomposing) { if (!page.hand.goCaught) parts.play.playAt(p, unit); return; } const hit = parts.pick.hitAt(p, unit); parts.cuts.choose(hit ? parts.cuts.promote(hit) : null); },
     onPan: (from, to, batch = false, anew = false, source = 'drag') => {
       parts.meters.getSkipLog()?.recordAction(source);

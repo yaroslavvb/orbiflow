@@ -199,8 +199,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   }
 
   /** The print's keys and cards say what is on. */
-  function syncPrintKeys() {
-    parts.print.syncTorus(true);
+  function syncPrintKeys(look) {
+    if (look) parts.print.syncTorus(true); else parts.print.takeUp(true);
     parts.printMenu.syncPrintUI();
     // (the card "Time + Color" stays open from one surface to the next)
     parts.printMenu.syncTimeColorKey();
@@ -269,7 +269,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (radialRefused(page.view.chartKind)) { page.view.chartKind = 'disc'; page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); disc.setChart(activeChart(), page.view.uhpAngle); parts.views.syncChartUI(); }
     parts.printMenu.listed(print.kind);
     takeFluid(look);
-    syncPrintKeys();
+    syncPrintKeys(look);
     if (look) page.choice.marksHis = typeof look.marks === 'boolean' ? look.marks : marksDefault();
     else if (page.choice.marksHis === null) page.choice.marksHis = marksDefault();
     else if (page.choice.marksHis && !jetsWere && !marksDefault()) page.choice.marksHis = false;

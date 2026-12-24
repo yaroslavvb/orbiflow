@@ -17,13 +17,14 @@ import { createGenNamer, namesOf } from '../src/gen-names.js';
 import { genIconHtml, genChipHtml } from '../src/gen-chip.js';
 import { tcGenShapes, motionSteps } from '../src/tc-over.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
-import { tcClear } from '../src/tc-store.js';
-import { baseFluidDomain } from '../src/fluid-domain.js';
+import { tcClear, tcSetInfo } from '../src/tc-store.js';
+import { baseFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { apply3, describeIso, dirichletCell, cellOutline, cellPoint, moveOf } from '../src/tc-group.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
 import { build } from '../src/figure-layout.js';
 import { pageSrc, uiSrc, tcSrc } from './support/page-src.js';
+import { cardPage } from './support/card-page.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -325,14 +326,13 @@ test('p-1921d119-1217-1148 / n-1216-142339: the card names a generator by its ch
   assert.match(src, /else if \(v\.a\.generic && v\.turn\) put\(\{ n: countOpen\(v\.rows, v\.k, v\.n\) \? v\.n : v\.turn, col: new Array\(v\.k\)\.fill\(0\), generic: false, perms: \[\] \}\);/);
 });
 
-test('tcKeyOff avoids tcGenSets and caches across rebuilt base domains of the same surface', () => {
+test('tcKeyOff says the same across rebuilt base domains of the same surface', () => {
   tcClear();
   const sig = '*642';
   const m1 = makeModel(sig), b1 = baseFluidDomain(m1);
   const m2 = makeModel(sig), b2 = baseFluidDomain(m2);
   assert.equal(tcKeyOff(m1, b1, { still: false }), '');
   assert.equal(tcKeyOff(m2, b2, { still: false }), '');
-  // Verify caching didn't alias rigid surfaces vs active surfaces
   const mRigid = makeModel('532'), bRigid = baseFluidDomain(mRigid);
   assert.equal(tcKeyOff(mRigid, bRigid, { still: false }), 'No offsets here');
   const mStillOnly = makeModel('(11).'), bStillOnly = baseFluidDomain(mStillOnly);
@@ -344,16 +344,9 @@ test('the card names a generator by the feature it belongs to now: a slider that
   // (it went by the generators' kinds alone. On ∗3232 four mirrors stay four mirrors all along the slider, and from a length of some 2.3
   //  on the second row is another one of them; and a card written while the piece was a step behind said Mirror 1, Mirror 2 …)
   const { createTcDialog } = await import('../src/tc-ui.js'), { setLen, cutsOf } = await import('../src/model.js'), { createGenNamer, namesOf } = await import('../src/gen-names.js');
-  const el = () => ({
-    style: {}, dataset: {}, innerHTML: '', hidden: true, scrollTop: 0, children: [], classList: { contains: () => false }, setAttribute() {}, getAttribute: () => null, addEventListener() {}, removeEventListener() {},
-    querySelector: () => null, querySelectorAll: () => [], contains: () => false, getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 200, right: 300, bottom: 200 }), focus() {},
-  });
-  const styles = () => ({ maxHeight: 'none', paddingBottom: '0', getPropertyValue: () => '' });
-  const win = { addEventListener() {}, removeEventListener() {}, innerWidth: 1400, innerHeight: 900, getComputedStyle: styles };
-  const doc = { addEventListener() {}, removeEventListener() {}, activeElement: null, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], documentElement: el(), body: el(), defaultView: win };
-  for (const [k, v] of Object.entries({ window: win, document: doc, getComputedStyle: styles })) { const was = Object.getOwnPropertyDescriptor(globalThis, k); globalThis[k] = v; t.after(() => { if (was) Object.defineProperty(globalThis, k, was); else delete globalThis[k]; }); }
+  const { pop } = cardPage(t);
   tcClear();
-  const m = makeModel('*3232'), pop = el(); pop.ownerDocument = doc;
+  const m = makeModel('*3232');
   let base = baseFluidDomain(m);
   const named = (b) => namesOf(createGenNamer(m, b, tcGroup(b).p0), tcGenSets(b)[0]).map((n) => n.label);
   const card = createTcDialog({ pop, page: { view: { m } }, getBase: () => base, overlay: null, still: () => false });
@@ -375,4 +368,40 @@ test('the card names a generator by the feature it belongs to now: a slider that
     assert.notDeepEqual(card.state().gens.map((g) => g.label), first, 'the four are not in the order they were in');
     assert.ok(!pop.innerHTML.includes('Mirror 1'), 'and none is without its name');
   } finally { card.close(); }
+});
+
+test('a press on a chip writes the card once, whatever it changes, and what the fluid then says of its copies does not write it again', async (t) => {
+  // (the assignment that a press puts on had the card written for it, and the press wrote it once more: two layouts of the card
+  //  in one task, and a third a moment later as the fluid told how many copies it runs on, which the card does not say. His ask
+  //  of Wed 23 Dec 2026, "drops in frames, hitches")
+  const { createTcDialog } = await import('../src/tc-ui.js');
+  const { pop, writes, press } = cardPage(t);
+  tcClear();
+  const m = makeModel('*2223'), base = baseFluidDomain(m), sig = tcSigOf(m);
+  const card = createTcDialog({ pop, page: { view: { m } }, getBase: () => base, overlay: null, still: () => false });
+  try {
+    card.open('color');
+    assert.equal(writes(), 1, 'the card opens with one writing');
+    const n = card.state().gens.length;
+    for (const [what, data, now] of [
+      ['a count of colours', { act: 'n', val: '4' }, (s) => s.n === 4],
+      ['a colour of one generator', { act: 'col', gen: '0', val: '2' }, (s) => s.gens[0].col === 2],
+      ['a count of delays', { act: 'm', val: '4' }, (s) => s.m === 4],
+      ['a delay of one generator', { act: 'time', gen: '1', val: '2' }, (s) => s.gens[1].time === 2],
+      ['time turned round in one generator', { act: 'dir', gen: '0' }, (s) => s.gens[0].back],
+      ['the colours cleared', { act: 'none' }, (s) => s.gens.every((g) => !g.col)],
+      ['the other set of generators', { act: 'set', val: '1' }, (s) => s.set === 1 && s.gens.length !== n],
+    ]) {
+      press(data);
+      assert.ok(now(card.state()), `${what}: on the card now, ${JSON.stringify(card.state())}`);
+      assert.equal(writes(), 1, `${what}: one writing`);
+      // (the fluid takes the assignment up a frame or two later, and the card looks again)
+      tcSetInfo({ sig, index: 4 });
+      card.sync();
+      assert.equal(writes(), 0, `${what}: the number of the fluid's copies is nothing that the card says`);
+    }
+    tcSetInfo({ sig, problem: 'It did not close.' });
+    card.sync();
+    assert.ok(writes() === 1 && pop.innerHTML.includes('It did not close.'), 'what the fluid cannot do is, and is written once');
+  } finally { card.close(); tcClear(); tcSetInfo({ sig: '', problem: '', index: 1 }); }
 });

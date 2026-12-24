@@ -36,25 +36,6 @@ export function childBackgroundCompile({ existing, ctx }) {
   return start;
 }
 
-/**
- * The staggered build of a window made now (ensureAndWarmChild). The cell gives no window (`existing` null) and an
- * `ensureFn` that hands back the option it is given, so `z` is the value of `staggered`.
- */
-export function childStaggeredBuild({ existing, ensureFn, ctx }) {
-  //<<< src/fluid-gl-render.js:511
-  const z = existing || ensureFn({ staggered: ctx.isPhone || ctx.isTouch || ctx.hasParallelCompile });
-  //>>>
-  return z;
-}
-
-/** How an unfinished window is advanced (ensureAndWarmChild): whether `z.pollReady()` is called. */
-export function childWarmPoll({ ctx, z, polled }) {
-  //<<< src/fluid-gl-render.js:513
-    if (ctx.hasParallelCompile && !ctx.isPhone && !ctx.isTouch) z.pollReady();
-  //>>>
-  return polled();
-}
-
 /** The idle frames a window is warmed on (warmIdleChild): whether the if's body runs. */
 export function childIdleWarmCadence({ renderCount, hasParallelCompile, zooming, allowShut, activeMovingTouch, isPhone }) {
   let warm = false;
@@ -64,27 +45,6 @@ export function childIdleWarmCadence({ renderCount, hasParallelCompile, zooming,
     warm = true;
   }
   return warm;
-}
-
-/** How a window warmed while idle is advanced (warmIdleChild): whether `z.pollReady()` is called. */
-export function idleWarmPoll({ hasParallelCompile, isPhone, isTouch, z, polled }) {
-  //<<< src/fluid-gl-render.js:551
-      if (hasParallelCompile && !isPhone && !isTouch) z.pollReady();
-  //>>>
-  return polled();
-}
-
-/**
- * The default of stepChildLifecycle's idleStagger: the old line is the function's head, which the lines after the
- * block close; the function is called with `ctx` alone, so every later parameter takes its default.
- */
-export function idleStaggeredBuild({ ctx }) {
-  //<<< src/fluid-gl-render.js:557
-function stepChildLifecycle(ctx, viewKey, existing, ensureFn, wantActive, flagOn, lowTier, tierR, activePlayOrPaint, shut, zooming, activeMovingTouch, needChild = true, allowShutIdle = !shut || activePlayOrPaint, idleStagger = ctx.isPhone || ctx.isTouch || ctx.hasParallelCompile) {
-  //>>>
-    return idleStagger;
-  }
-  return stepChildLifecycle(ctx);
 }
 
 /** The sphere's low level (renderSphericalBranch): a knob and a flag, asked by name. */

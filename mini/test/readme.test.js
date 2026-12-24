@@ -58,16 +58,10 @@ test('its shutter gives more light near the present', () => {
   assert.deepEqual(light, [0.875, 0.625, 0.375, 0.125]);
 });
 
-test('its allowance picks as many sweeps of the pressure as it says', () => {
+test('its allowance picks as fine a flow as it says', () => {
   const run = Function('compute', stages + '; return run')(compute);
-  const sweeps = (run, hash) => {
-    let passes = 0;
-    const { draw } = jets(hash, { run, seen: (_, { retain }) => (passes += retain != null) });
-    passes = 0;
-    draw();
-    return passes / 2; // of a step's halves, each with two sweeps to a pass
-  };
-  assert.deepEqual([sweeps(run, ''), sweeps(run, '#k=*642'), sweeps(compute(), '')], [6, 10, 5]);
+  const texels = (run, hash) => jets(hash, { run }).draw().grid.simRes;
+  assert.deepEqual([texels(run, ''), texels(run, '#k=*642'), texels(compute(), '#k=*642')], [226, 320, 160]);
 });
 
 test('its table of links has every key that a link can have', () => {

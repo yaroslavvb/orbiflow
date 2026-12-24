@@ -133,7 +133,7 @@ export function nozzles(scene, tc) {
 // one of them is enough.
 export function copiesOf(scene, tc, { frame, radius }) {
   const { G, walls, project } = scene;
-  const reach = G.sine(4.5 * radius); // where the shader stops, at d² = 20 r²
+  const reach = G.sine(4.5 * radius); // as far as a texel or a walk over the wall looks
   const point = (M) => apply(M, G.origin);
   const copies = [homeOf(scene, frame)];
   for (const copy of copies)

@@ -20,7 +20,7 @@
 // An end: { kind: 'point' (a cone point, a cusp; a corner of a plate) | 'cuff' (one of a handle's two) | 'mirror' | 'open' (a funnel's
 // waist) | 'cross' | 'crown' (a mirror with corners) }.
 
-import { apply, inv, mcross, mdot, mul, tx, rot, unitPt, dist, footOn, reflect, I3, ROT_PI } from './hyp.js';
+import { apply, applyInto, inv, mcross, mdot, mul, tx, rot, unitPt, dist, footOn, reflect, I3, ROT_PI } from './hyp.js';
 import { glue } from './pants.js';
 
 const len2 = (v) => mdot(v, v), less = (v) => [-v[0], -v[1], -v[2]];
@@ -452,9 +452,10 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
   function patchOf(U) {
     let q = start, from = -1;
     for (let left = patches.length; left > 0; left--) {
-      const d = doors[q].find((x) => x.to !== from && tables[x.to] && mdot(U, x.n) < 0);
-      if (!d) break;
-      from = q; q = d.to;
+      let to = -1;
+      for (const x of doors[q]) if (x.to !== from && tables[x.to] && mdot(U, x.n) < 0) { to = x.to; break; }
+      if (to < 0) break;
+      from = q; q = to;
     }
     return q;
   }
@@ -469,9 +470,7 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
       p = apply(K, [Math.sinh(x) * Math.cosh(h), Math.sinh(h), Math.cosh(x) * Math.cosh(h)]);
       break;
     }
-    const r = apply(M[q], p || twisted(q, through(table, U, tmp), back));
-    out[0] = r[0]; out[1] = r[1]; out[2] = r[2];
-    return out;
+    return applyInto(out, M[q], p || twisted(q, through(table, U, tmp), back));
   }
   const crowns = ends.map((e, i) => (e.kind === 'crown' ? parted(e, cell.ends[at[i]], turn).j : null));
   return { place, patchOf, patches, lines, turn, fit: { at, turn, crowns }, ends: ends.map((e, i) => ({ ...e, to: cell.ends[at[i]] })) };

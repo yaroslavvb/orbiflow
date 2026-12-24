@@ -94,16 +94,21 @@ export function sectorsOf(pts) {
  * closed, about the middle (figure.js). The nearest crossing; 1 where there is none.
  */
 export function rimAlong(contour, theta) {
-  const ux = Math.cos(theta), uy = Math.sin(theta);
-  let best = Infinity;
-  for (let i = 0; i < contour.length; i++) {
-    const p0 = contour[i], p1 = contour[(i + 1) % contour.length];
+  const ux = Math.cos(theta), uy = Math.sin(theta), side = (p) => ux * p.v - uy * p.u;
+  /** How far out the direction crosses the piece from p0 to p1; Infinity where it does not. */
+  const crossing = (p0, p1) => {
     const sx = p1.u - p0.u, sy = p1.v - p0.v, det = sx * uy - sy * ux;
-    if (Math.abs(det) < 1e-12) continue;
+    if (Math.abs(det) < 1e-12) return Infinity;
     // (the middle + t (ux, uy) = p0 + k (sx, sy))
-    const t = (sx * p0.v - sy * p0.u) / det, k = (ux * p0.v - uy * p0.u) / det;
-    if (k < -1e-9 || k > 1 + 1e-9 || !(t > 1e-9)) continue;
-    if (t < best) best = t;
+    const t = (sx * p0.v - sy * p0.u) / det, k = side(p0) / det;
+    return k < -1e-9 || k > 1 + 1e-9 || !(t > 1e-9) ? Infinity : t;
+  };
+  let best = Infinity, from = contour[contour.length - 1], was = from ? side(from) : 0;
+  for (const p of contour) {
+    // (a piece with both its ends well on one side of the direction's line is not crossed. Nearly all are, and every point of a sheet asks.)
+    const now = side(p);
+    if (!(was > 1e-6 && now > 1e-6) && !(was < -1e-6 && now < -1e-6)) best = Math.min(best, crossing(from, p));
+    from = p; was = now;
   }
   return Number.isFinite(best) ? best : 1;
 }

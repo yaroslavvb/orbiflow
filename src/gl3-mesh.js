@@ -486,7 +486,8 @@ function emitDome(G, pl, { contour, mouthN }, { toW, sheet, tilt, hasMouths }, c
       grid[i][j] = toW(uGrid[i][j], vGrid[i][j], hGrid[i][j]);
     }
   }
-  const nAccum = !ball ? Array.from({ length: M + 1 }, () => Array.from({ length: N }, () => [0, 0, 0])) : null;
+  // (the grid's own normals: a ball knows its own, and a sheet with no mouth in it is asked for its tilt)
+  const nAccum = !ball && !(sheet && !hasMouths) ? Array.from({ length: M + 1 }, () => Array.from({ length: N }, () => [0, 0, 0])) : null;
   if (nAccum) {
     const addTriN = (ia, ja, ib, jb, ic, jc) => {
       const c = cross(sub(grid[ib][jb], grid[ia][ja]), sub(grid[ic][jc], grid[ia][ja]));

@@ -5,7 +5,8 @@
 // The first that fits into what is available(stage, input) runs, as run(input, standard).
 //   grid        texels across the flow, from { scene, side }
 //   sheet       texels across the ink, from { scene, side, pixels, present }
-//   force, stir, pressure, advect, ink    a step of the fluid, see step() in fluid.js
+//   blow, pressure    a half step of the flow, see march() in fluid.js
+//   ink         a picture of the ink, see show() in ink.js
 //   shutter     how many instants of an exposure to draw, from { pixels, suggested }
 //   display     device pixels to a CSS pixel, from { size, ratio }
 export function compute({ available = () => Infinity, alternatives = {} } = {}) {

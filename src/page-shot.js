@@ -24,12 +24,14 @@ export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFlui
 
   /** The pane's canvases hold the picture of now, whole: its names where they belong, no motion in it, all its detail. */
   function drawAtRest(preScene, box, k) {
+    if (fluid.isAwaited?.()) return;                                            // (what stood before is the picture until the fluid that was put on has one: fluid-loop.js, arrive)
     if (paneBridge.on) { try { pane.draw(); } catch { /* as it stands */ } }
     if (!isFluidBare() && disc.namesPending()) { disc.settleNames(); page.pane.dirty2 = true; }
     if (resetLodGov()) page.pane.dirty2 = true;
     fluid.stepForShot(box, k);
     if (page.pane.dirty2 || preScene || last.blurred || last.reproj || last.dark !== isDark() || (fluidy() && fluid.getOverlayDirty())) {
-      page.pane.dirty2 = false; fluid.setOverlayDirty(false);
+      // (a Surface that wears the print takes it from the loop's own picture, and has none yet where one was due: it stood bare for good)
+      page.pane.dirty2 &&= page.print.torusMode === 'paint'; fluid.setOverlayDirty(false);
       if (isFluidBare()) draw2BareFluid(); else draw2(preScene, null);
       if (!isFluidBare() && !fluidy()) pageFidelity.sampleNonFluidFidelity();
       last.blurred = false;

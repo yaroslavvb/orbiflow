@@ -22,7 +22,8 @@ test('a screen of 120 Hz gets a picture at every refresh, and a slower one no fe
 test('the fluid takes one step to a picture, of the same time', () => {
   for (const sig of Object.values(example)) {
     let steps = 0;
-    const seen = (_, { dt, prediction }) => prediction && (steps++, assert.equal(dt, 1 / 120));
+    const seen = (_, { dt }, name) =>
+      name?.startsWith('vec3(push') && (steps++, assert.ok(Math.abs(dt - 1 / 120) < 1e-12));
     const { draw } = jets('k=' + sig, { seen });
     draw({ delta: 0 });
     steps = 0;
@@ -33,18 +34,21 @@ test('the fluid takes one step to a picture, of the same time', () => {
   }
 });
 
-test('a film where time turns round gets its solve, and then a step to a picture', () => {
-  let steps = 0;
-  const seen = (_, { prediction }) => (steps += !!prediction);
-  const { draw } = jets('k=*642&tc=t2.0.0.r0', { seen });
-  const solve = 2.2 * 6 * 120; // two periods and a little, at up to eight steps to a picture
-  let pictures = 0;
-  while (draw({ delta: 1 / 120 }).solved < 1) assert.ok(++pictures < solve / 5);
-  assert.ok(pictures > solve / 9);
-  for (let i = 0; i < 40; i++) draw({ delta: 1 / 120 });
-  steps = 0;
-  for (let i = 0; i < 720; i++) draw({ delta: 1 / 120 });
-  assert.equal(steps, 720);
+test('ink is drawn anew for every picture, and for every other one while the picture moves fast', () => {
+  for (const tc of ['', '&tc=t2.0.0.1', '&tc=t2.0.0.r0']) {
+    let inks = 0;
+    const seen = (_, { small }, name) => (inks += !small && /^(laid|meet)/.test(name));
+    const { draw } = jets('k=*642' + tc, { seen });
+    while (draw({ delta: 1 / 120, pixels: 900 }).solved < 1);
+    for (const [step, share] of [
+      [0, 1],
+      [9, 1 / 2],
+    ]) {
+      inks = 0;
+      for (let i = 0; i < 720; i++) draw({ delta: 1 / 120, pixels: 900, step });
+      assert.ok(Math.abs(inks / 720 - share) < 0.06, `${tc} at ${step}: ${inks}`);
+    }
+  }
 });
 
 test('on a screen of 60 Hz the same page keeps the time from its first pictures on', () => {

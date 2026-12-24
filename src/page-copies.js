@@ -8,9 +8,11 @@
 //   painting()     a hand is painting, with Draw or in the fluid
 //   mirrorsUnder() the mirrors' lines are drawn with the print's copies, and not by the pane
 
-import { request, pictureDue } from './loop.js';
+import { loop, request, pictureDue } from './loop.js';
 import { requestFrame, cancelFrame } from './ahead.js';
 import { usesScrollLayout } from './print-kinds.js';
+import { shaderCompile } from './shader-compile.js';
+import { primsFor } from './draw-prims-gl.js';
 import { picToPieceRaw } from './fluid-domain.js';
 import { scrollToPiece } from './scroll-frame.js';
 import { createClocksView } from './clocks-view.js';
@@ -56,15 +58,17 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
 
   /** What either view asks of the page. */
   const asked = {
-    isShown: parts.layout.patternNeeded, pictureDue, requestFrame, cancelFrame,
+    isShown: () => parts.layout.patternNeeded() && !fluid.isAwaited(), pictureDue, requestFrame, cancelFrame,
     paneAnimating: () => disc.moving() || !!page.hand.glide || !!parts.play.getPlay(),
     onIdle: () => parts.meters.endStreak('pattern'),
     getModel: () => page.view.m, getBase: parts.timeColor.scrollBase, getPlan: parts.timeColor.clocksPlan, getDisc: () => disc,
     rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
-    dark: parts.theme.isDark, asSeen: (draw) => parts.loop.asSeen(draw),
+    dark: parts.theme.isDark, asSeen: (draw) => !fluid.isAwaited() && parts.loop.asSeen(draw),
   };
+  let drawnAt = 0;                                                              // (when the pattern was last drawn, by the pane or by a view alone)
   /** A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it. */
   const ownFrame = (view) => (t) => {
+    drawnAt = performance.now();
     if (paintingTorus()) { parts.loop.torusPrint.paint(); return; }
     parts.loop.noteOwnFrame();
     parts.meters.recordFrame('pattern', t);
@@ -72,11 +76,21 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     if (gm) parts.meters.meter.noteGpuMetrics(gm, t);
     parts.meters.getSkipLog()?.noteFrameRendered?.(gm, { pane: 'pattern', drawPerfT: performance.now() });
   };
+  /**
+   * A frame in which the pane drew, where a view was to draw its own things moving on. The page's loop counts the pictures of a
+   * moving pattern and no other: one of a pattern at rest (a painter has come, a mark is lit) is the view's own to the meters.
+   * Uncounted, it stood in them as a beat with no picture and a skip. False where the loop has counted it, and the motion is its.
+   */
+  const paneFrame = (t) => {
+    if (paintingTorus() || parts.meters.getLastActiveAt() === t) return false;
+    parts.meters.recordFrame('pattern', t);
+    return true;
+  };
   const redraw = (why) => { page.pane.dirty2 = true; request(why); };
 
   const clocksView = createClocksView({
     ...asked, canvas: $('clocks'),
-    onFrame: ownFrame(() => clocksView),
+    onFrame: ownFrame(() => clocksView), onPaneFrame: paneFrame,
     shutterFrames: () => parts.pacer.getConfig().shutter, getTier: () => parts.meters.governor.tier,
     // (a copy that came or went at once is a pop, and the page's meter counts it; the larger the copy, the worse)
     copyCheck: (aligned, eligible) => parts.meters.fidelity.noteCopyCheck(aligned, eligible),
@@ -98,7 +112,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   const drawStore = (() => { try { const s = window.localStorage; s.getItem('orbiflow.draw.tool'); return s; } catch { return null; } })();
   const drawView = createDrawView({
     ...asked, canvas: $('drawing'),
-    onFrame: ownFrame(() => drawView),                                          // (its wheels and balls move while the pattern stands)
+    onFrame: ownFrame(() => drawView), onPaneFrame: paneFrame,                  // (its wheels and balls move while the pattern stands)
     redraw: () => redraw('draw'),
     getItems: (fr) => drawUi.itemsFor(fr), getPicked: () => drawUi.picked(), getPickedCopy: () => drawUi.pickedCopy(), onSet: () => drawUi.onSet(),
   });
@@ -117,12 +131,49 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     onAct: (what) => { parts.meters.getSkipLog()?.recordAction('draw-' + what); },
   });
   const painting = () => (print.kind === 'draw' ? drawUi.isPainting() : fluid.isPainting());
+  // What one press can bring is made before it, once nothing has been drawn for a second: the programs of a print's first
+  // picture on a chart were linked in that picture, and it stood for 60 to 225 ms (his ask of Wed 23 Dec 2026, 12:40). One
+  // thing at a time, and none while anything moves, by itself or by a hand: the card is held by every program it has not met,
+  // 20 to 200 ms, and with it each picture of the page. Under Play the press itself has them made. Not what is two presses
+  // away, and nothing while the Surface is in front: the painters of the copies have a WebGL2 context each, and a phone has
+  // little room (on Android these are not opened ahead at all: clocks-view.js, prepareAhead).
+  const STILL_MS = 1000;
+  const up = { kind: '', chart: '', print: '' };
+  let aheadTimer = 0, due = [];
+  function lookAhead() {
+    drawnAt = performance.now();
+    const kind = disc.kind, chart = kind === 'S' ? disc.sphereChart : kind === 'E' ? disc.euclidChart : disc.chart;
+    if (!parts.layout.shown2()) return;
+    if (up.kind !== kind || up.chart !== chart || up.print !== print.kind) {
+      up.kind = kind; up.chart = chart; up.print = print.kind;
+      due = kind === 'B' ? [] : [
+        () => disc.prepareGL(),
+        () => disc.prepareAhead(),
+        () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw'),
+        () => { if (kind !== 'S') primsFor(disc.getChainGL()?.peekGL()); },
+      ];
+    }
+    if (due.length && !aheadTimer) aheadTimer = setTimeout(prepareAhead, STILL_MS);
+  }
+  function prepareAhead() {
+    aheadTimer = 0;
+    if (!parts.layout.shown2()) { up.kind = ''; return; }
+    if (loop.isPaused()) return;                                                // (the page sleeps, and nothing in it wakes by itself: its next picture asks again)
+    let wait = loop.isActive() ? STILL_MS : drawnAt + STILL_MS - performance.now();
+    if (!(wait > 0)) {
+      wait = 100;                                                               // (first what the picture that is up waits for itself)
+      if (!shaderCompile.getState().active) due.shift()?.();
+    }
+    if (due.length) aheadTimer = setTimeout(prepareAhead, wait);
+  }
   let drawWasOn = null;
   function clocksSync() {
+    if (fluid.isAwaited()) return;                                              // (they stand, as they are, until the fluid that was put on has a picture: fluid-loop.js, arrive)
     const laid = usesScrollLayout(print.kind) && !!page.view.m && page.view.m.kind !== 'B', draws = laid && print.kind === 'draw';
     clocksView.setOn(laid && !draws, print.kind === 'scrolls');
     drawView.setOn(draws);
     if (draws !== drawWasOn) { drawWasOn = draws; drawUi.sync(); }
+    lookAhead();
   }
   // (the Clocks first, and Draw round them: while Draw is on they are off, and hand its `o` on as it is, and they give the
   // sphere its overlay for either)
