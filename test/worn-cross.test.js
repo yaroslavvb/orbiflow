@@ -16,7 +16,7 @@ import { apply, inv, mcross, mdot, reflect, triArea, unitLn } from '../src/hyp.j
 import { leftAt } from '../src/rim.js';
 import { crossKeyOf } from '../src/skin-cross.js';
 import { bandOn, cupOn } from '../src/skin-crown.js';
-import { PAINTED, wearsPrint, wornShape } from '../src/skin-sheet.js';
+import { PAINTED, sheetKeyOf, wearsPrint, wornShape } from '../src/skin-sheet.js';
 import { createTorusPrint } from '../src/torus-print.js';
 import { areaOfState, conePoint } from '../src/tree.js';
 
@@ -323,4 +323,11 @@ test('a strip and a rosette read a flat picture, with every kind of print: their
     assert.deepEqual([shape?.id, cell?.plane, !!cell?.own, !!told.rule, [...told.charts]], [PAINTED.E, true, !ruled, ruled, ['plane']], `${s}, ${kind}`);
     assert.ok(cell.lens >= 0.5 && told.zoom === cell.lens, `${s}, ${kind}: seen at ${told.zoom}, and read at ${cell.lens}`);
   }
+});
+
+test('two surfaces that are not the same have two sheets, also where Unfold has a key for neither', () => {
+  // (*234x and *243x are each other's mirror image: the same pieces, of the same Lengths, and other patterns)
+  const names = [...CROSS.filter((s) => s !== '*x2'), ...HANDLES, ...STRIPS, ...ROSETTES, ...MOUTHS, '*243x', '2*243x', '3*234x', '32*x', 'ff', 'f*', 'fx', '22f'], by = new Map();
+  for (const s of names) { const key = sheetKeyOf(model(s)); assert.ok(key && !by.has(key), `${s} and ${by.get(key)} have the key ${key}`); by.set(key, s); }
+  assert.equal(sheetKeyOf(model('*x2')), sheetKeyOf(model('*2x')), 'one surface, however it is written');
 });

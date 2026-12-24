@@ -3,7 +3,7 @@
 // and its URL independent of the plane used to supply the texture.
 import { printedUnfold } from './printed-unfold.js';
 import { isDiscShape, printedShape } from './printed-shapes.js';
-import { PAINTED, isPainted, unfoldKeyOf } from './skin-sheet.js';
+import { PAINTED, isPainted, sheetKeyOf } from './skin-sheet.js';
 import { refreshView } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { flatFit } from './euclid-rosette.js';
@@ -357,7 +357,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     worn() {
       if (!isPainted(shape?.id) || !page.print.torusMode || page.print.torusMode === 'plane' || !(rule || tile)) return null;
       const s = shapeNow();
-      return { shape: s, rule, cell, picture: rule ? null : tile, key: `${s.id}|${unfoldKeyOf(page.view.m)}|${page.view.m.st._cutsVer || 0}|${rule ? rule.key : 'picture ' + drawnAt}` };
+      return { shape: s, rule, cell, picture: rule ? null : tile, key: `${s.id}|${sheetKeyOf(page.view.m)}|${page.view.m.st._cutsVer || 0}|${rule ? rule.key : 'picture ' + drawnAt}` };
     },
     /** The print is worn as a rule: the Pattern need not be drawn for it (but to warm its painter). */
     get ruled() { return !!rule && page.print.torusMode === 'paint' && nowMs() >= warmUntil; },

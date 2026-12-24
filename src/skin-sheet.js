@@ -14,6 +14,7 @@
 // without end, and on what is all funnel, it is told by skin-open.js. And a hyperbolic surface with a cross-cap among other ends has a sheet of its own (skin-cross.js).
 //
 //   unfoldKeyOf(model)      the key of its unfolding (unfold.js), or null
+//   sheetKeyOf(model)       the key of the sheet that its painted figure is made of, or null: no two surfaces with figures unlike each other have the same
 //   wearsPrint(model)       is there such a sheet for it: the drawing's id, one for each geometry (PAINTED), or '' (asked often, and mostly answered without the sheet)
 //   wornShape(model, cell)  what the printed pass draws (gl3-printed.js), or null
 
@@ -49,7 +50,7 @@ export function unfoldKeyOf(m) {
 }
 
 /** The key of the sheet that a surface's painted figure is made of: with a cross-cap among other ends it is one of its own (skin-cross.js), and on the plane with no symmetry (skin-open.js); else Unfold's. */
-const sheetKeyOf = (m) => crossKeyOf(m) || openKeyOf(m) || unfoldKeyOf(m);
+export const sheetKeyOf = (m) => crossKeyOf(m) || openKeyOf(m) || unfoldKeyOf(m);
 
 /** The page's own figure, painted: its id among the Surface's drawings, by the surface's geometry. */
 export const PAINTED = Object.freeze({ H: 'painted', E: 'painted-flat', S: 'painted-round' });
