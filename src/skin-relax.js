@@ -15,7 +15,7 @@
 // no triangle is turned over at rest, on a hyperbolic surface: each point is inside the ring of its neighbours, so round each point the angles make a
 // full turn or more, and all of them together are, by Gauss and Bonnet, no more than that.
 //
-//   createRelaxer({ pos, tri, sewn, mirrors, still, one })  -> { settle(places), relax(places, bent, rounds), weld(pos), normals(), many }
+//   createRelaxer({ pos, tri, sewn, mirrors, still, one })  -> { settle(places), relax(places, bent, rounds), weld(pos), drawn(), normals(), many }
 //       sewn     [{ a, b, turn }]   the points a[k] and b[k] of the sheet are one point of the surface. One motion of the pattern carries every place of b
 //                                   to that of a: with the pattern's own hand (turn 1), or as a mirror image (turn −1)
 //       mirrors  [[points]]         each list lies along one mirror
@@ -25,6 +25,7 @@
 //       relax(places, bent, rounds) the places of the same sheet after a Length or a Twist has moved them: each is led by what settle found, and a few rounds do the rest.
 //                                   So a slider's step costs little, and the print depends on where the slider stands and not on how it came there
 //       weld(pos)                   the points of the sheet that are one point of the surface, put in one place on the figure to the last digit
+//       drawn()                     the sheet's triangles without those that have no size, two of their corners being one point
 //       normals()                   the sheet's normals, lit as one over every seam, also where the sheet comes back to it with its other side
 
 import { I3, apply, inv, mcross, mdot, mul } from './hyp.js';
@@ -33,8 +34,8 @@ import { I3, apply, inv, mcross, mdot, mul } from './hyp.js';
 const LEAST = 0.05;
 /** How far past the middle of its neighbours a point goes in one round. Near 2 the print settles over the whole figure in about as many rounds as it has points across; and it begins and ends with less, for that is how the small unevenness goes. */
 const PAST = 1.97, LAST = 1.3, WARM = 8, COOL = 20;
-/** A point with mixed weights goes only this part of the way that is past the middle: what it weighs for a neighbour is not what the neighbour weighs for it, and then the rounds may run away near 2. */
-const PART = 0.8;
+/** A point with mixed weights goes only this part of the way that is past the middle, and in the last rounds none of it: what it weighs for a neighbour is not what the neighbour weighs for it, and then a few points may go round and round, or run away. */
+const PART = 0.7;
 /** The rounds that a sheet settles in, and those of a slider's step, where the way is known. */
 const ROUNDS = 180, STEP = 45;
 /** Then as many again, up to so many times, for as long as more than this share of the print is turned over: less of it is no larger than a dot on the screen. */
@@ -122,6 +123,10 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
   /** For each a point of the sheet beside its first one: it tells the way there. */
   const beside = new Int32Array(many).fill(-1);
 
+  /** What the caller holds as it is laid: the last rows of what runs on. */
+  const last = new Uint8Array(many);
+  for (const i of still) last[cls[i]] = 1;
+
   let stay = null;
   /** Everything that a state of the surface settles: its seams' motions, its mirrors' lines, and what stays. */
   function held(places) {
@@ -131,8 +136,7 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
     const N = new Float64Array(9 * pairs.length); pairs.forEach((p, k) => { if (p) N.set(mul(M[p[0]], inv(M[p[1]])), 9 * k); });
     // (a cone point and a corner stay: going round one once is a motion of the pattern and not nothing. Told once: no Length and no Twist changes it)
     if (!stay) {
-      stay = new Uint8Array(many);
-      for (const i of still) stay[cls[i]] = 1;
+      stay = last.slice();
       for (const [c, w, v] of loops) { const A = M[w], B = M[v]; let d = 0, s = 1; for (let k = 0; k < 9; k++) { d = Math.max(d, Math.abs(A[k] - B[k])); s = Math.max(s, Math.abs(A[k])); } if (d > 1e-5 * s) stay[c] = 1; }
     }
     const line = new Float64Array(3 * many), stays = Uint8Array.from(stay), on = new Uint8Array(many);
@@ -148,7 +152,7 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
   /** The rounds: each point in turn to the middle of its neighbours, and past it. X: the places of the first points, and is changed. */
   function go(X, { N, line, stays, on }, rounds) {
     for (let s = 0; s < rounds; s++) {
-      const past = LAST + (1 + (PAST - 1) * Math.min(1, s / WARM) - LAST) * Math.min(1, (rounds - s) / COOL), less = 1 + PART * (past - 1);
+      const warm = (PAST - 1) * Math.min(1, s / WARM), cool = Math.min(1, (rounds - s) / COOL), past = LAST + (1 + warm - LAST) * cool, less = 1 + PART * warm * cool;
       for (let c = 0; c < many; c++) {
         if (stays[c]) continue;
         let x = 0, y = 0, z = 0;
@@ -180,11 +184,11 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
     }
     return out;
   }
-  /** How much of the print is turned over: the share of the triangles that run the other way round from the most of it. (Those that stay as they are laid are not asked: far out toward a cusp they are no larger than what the numbers there leave open.) */
-  function turned(P, stays) {
+  /** How much of the print is turned over: the share of the triangles that run the other way round from the most of it. (Those at a last row are not asked: there the figure has faded, or ends.) */
+  function turned(P) {
     let up = 0, down = 0;
     for (let t = 0; t < tri.length; t += 3) {
-      if (stays[cls[tri[t]]] && stays[cls[tri[t + 1]]] && stays[cls[tri[t + 2]]]) continue;
+      if (last[cls[tri[t]]] || last[cls[tri[t + 1]]] || last[cls[tri[t + 2]]]) continue;
       const a = 3 * tri[t], b = 3 * tri[t + 1], c = 3 * tri[t + 2], d = P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]);
       if (d > 0) up += d; else down -= d;
     }
@@ -194,7 +198,7 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
   function rested(X, state, rounds) {
     go(X, state, rounds);
     let P = spread(X, state);
-    for (let k = 0; k < MORE && turned(P, state.stays) > SPECK; k++) { go(X, state, STEP); P = spread(X, state); }
+    for (let k = 0; k < MORE && turned(P) > SPECK; k++) { go(X, state, STEP); P = spread(X, state); }
     return P;
   }
   const frameOf = (places, c) => { const i = 3 * first[c], j = 3 * beside[c]; return frameAt([places[i], places[i + 1], places[i + 2]], [places[j], places[j + 1], places[j + 2]]); };
@@ -224,6 +228,14 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
     return rested(X, state, rounds);
   }
 
+  /** The triangles to draw: one point for all that are one point of the sheet, and no triangle that has two corners there. */
+  function drawn() {
+    const up = Int32Array.from(cls, (_, i) => i), find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, same = new Map(), join = (i, j) => { const a = find(i), b = find(j); up[Math.max(a, b)] = Math.min(a, b); }, out = [];
+    for (let i = 0; i < n; i++) { const key = cls[i] * words.length + word[i]; if (same.has(key)) join(i, same.get(key)); else same.set(key, i); }
+    for (const [i, j] of one) join(i, j);
+    for (let t = 0; t < tri.length; t += 3) { const a = find(tri[t]), b = find(tri[t + 1]), c = find(tri[t + 2]); if (a !== b && b !== c && c !== a) out.push(a, b, c); }
+    return tri.constructor.from(out);
+  }
   function weld(pos) { for (let i = 0; i < n; i++) { const c = 3 * first[cls[i]]; for (let k = 0; k < 3; k++) pos[3 * i + k] = pos[c + k]; } }
 
   /** The sheet's normals. At a seam where the sheet comes back with its other side out the two are told by one normal, one of them turned about. */
@@ -242,5 +254,5 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [], o
     }
     return norm;
   }
-  return { settle, relax, weld, normals, many };
+  return { settle, relax, weld, drawn, normals, many };
 }

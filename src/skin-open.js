@@ -65,10 +65,14 @@ function planeScene() {
   return { M: { xy, tri }, n, pos, edges: [], cones: [], hyp: { geo: 'e', open: true, W: { name: '.', shape: 'plane', fold: 'disc', edges: [], tube: DISC } } };
 }
 
+/** A line of the paper with three more points between each two of its own: Unfold has two dozen round a tube, and a mirror's rail of so few is a polygon. */
+const finer = (pts) => { const out = [pts[0], pts[1]]; for (let i = 2; i < pts.length; i += 2) for (let q = 1; q <= 4; q++) for (let k = 0; k < 2; k++) out.push(pts[i - 2 + k] + (q / 4) * (pts[i + k] - pts[i - 2 + k])); return Float32Array.from(out); };
+
 export function openScene(key) {
   if (key === PLANE) return planeScene();
   const scene = buildUnfold(key, { bare: true });
   if (!isOpenScene(scene)) return scene;
+  scene.edges = scene.edges.map((e) => { if (!e.mirror) return e; const pts = finer(e.pts); return { ...e, pts, out: new Float32Array((3 * pts.length) / 2) }; });
   const { W } = scene.hyp, along = ALONG[W.shape], paper = along ? evenGrid(boxOf(W), ...(W.along ? [ACROSS, along] : [along, ACROSS])) : W.period ? null : rosettePaper(W.tube);
   if (paper) { const n = paper.xy.length / 2; Object.assign(scene, { M: { ...scene.M, ...paper, cell: new Uint16Array(n) }, n, pos: new Float32Array(3 * n) }); }
   return scene;

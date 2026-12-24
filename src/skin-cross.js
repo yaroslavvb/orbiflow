@@ -37,8 +37,8 @@ const LONGEST = 0.2;
 /** Less than this left to see of a point (rim.js, leftAt), and it is gone. */
 const GONE = 1e-3;
 
-/** Two points no farther apart than this part of the figure's size are in one place. */
-const SPOT = 2e-5;
+/** Two neighbours that stand closer than this on the figure, as a share of its size (a tenth of a dot on a screen), are one point; but not where they lie farther apart in the pattern than that, as they do round a needle. */
+const SPOT = 1e-4, SAME = 0.05;
 
 const plainSig = (sig) => ({ ...sig, mirrors: sig.mirrors.map(() => []) });
 
@@ -116,10 +116,14 @@ function rimOf(tri, n, leafOf) {
  */
 function sewnOf({ U, piece, pos, tri }, scene) {
   const { cell } = scene.hyp.handle.W, { sides, normals: N } = cell, k = sides.length, n = U.length, hinge = cell.hinge;
-  const onSide = (i, s) => Math.abs(mdot(U[i], N[s])) < 1e-7 * U[i][2], leafOf = (a, b, c) => piece[[a, b, c].find((i) => !onSide(i, hinge)) ?? a];
+  const off = (i, s) => Math.abs(mdot(U[i], N[s])) / U[i][2];
+  /** Which leaf a triangle is on: a point of the hinge is listed with one of the two, and the corner farthest from it tells. */
+  const leafOf = (a, b, c) => piece[[a, b, c].reduce((x, y) => (off(y, hinge) > off(x, hinge) ? y : x))];
+  /** The side of the cell that the edge from a to b lies on, −1: none. (The points of Unfold's mesh are told to some seven digits.) */
+  const sideOf = (a, b) => { let least = 1e-6, at = -1; for (let j = 0; j < k; j++) { const d = Math.max(off(a, j), off(b, j)); if (d < least) { least = d; at = j; } } return at; };
   const groups = new Map(), still = new Set(), sewn = [], mirrors = [], feet = new Map();
   for (const e of rimOf(tri, n, leafOf)) {
-    const s = N.findIndex((_, j) => onSide(e.a, j) && onSide(e.b, j)), key = s + '/' + e.leaf;
+    const s = sideOf(e.a, e.b), key = s + '/' + e.leaf;
     if (s < 0) { still.add(e.a); still.add(e.b); continue; }
     if (!groups.has(key)) groups.set(key, { s, leaf: e.leaf, type: sides[s].type, unit: sides[s].unit, edges: [] });
     groups.get(key).edges.push(e);
@@ -185,17 +189,18 @@ function necksOf(m, { body, at, from }, map) {
   });
 }
 
-/** Neighbours on the sheet that stand in one place on the figure (where a cross-cap begins there are four or six such pairs): [[i, j]]. Of the points in `still` none is asked. */
-function spotsOf(pos, tri, still, size) {
-  const out = [];
+const placeAt = (P, i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
+/** Neighbours on the sheet that stand in one place on the figure, and in one place in the pattern as it is laid there (P: the body's; where a cross-cap begins there are four or more such pairs): [[i, j]]. Of the points in `still` none is asked. */
+function spotsOf(pos, tri, still, size, P) {
+  const out = [], n = P.length / 3;
   for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) {
     const i = tri[t + k], j = tri[t + ((k + 1) % 3)];
-    if (!still.has(i) && !still.has(j) && Math.hypot(pos[3 * i] - pos[3 * j], pos[3 * i + 1] - pos[3 * j + 1], pos[3 * i + 2] - pos[3 * j + 2]) < SPOT * size) out.push([i, j]);
+    if (i < n && j < n && !still.has(i) && !still.has(j) && Math.hypot(pos[3 * i] - pos[3 * j], pos[3 * i + 1] - pos[3 * j + 1], pos[3 * i + 2] - pos[3 * j + 2]) < SPOT * size && dist(placeAt(P, i), placeAt(P, j)) < SAME) out.push([i, j]);
   }
   return out;
 }
 
-const placeAt = (P, i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]], uOf = (p) => Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, p[0] / p[2])));
+const uOf = (p) => Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, p[0] / p[2])));
 /** For each leaf of the body: where along a crown's neck its seam A stands, and how far along the foot has gone at the angle s of the ring. */
 function halvesOf(neck, ring, feet, P) {
   return [0, 1].map((h) => {
@@ -251,7 +256,7 @@ function ringed(sheet, m, parts, map, as) {
     n += ring.points.length;
   }
   const all = new Float32Array(3 * n); { let o = 0; for (const x of pos) { all.set(x, o); o += x.length; } }
-  const T = n > 65535 ? Uint32Array.from(tri) : Uint16Array.from(tri), relaxer = createRelaxer({ pos: all, tri: T, sewn, mirrors: rims, still, one: spotsOf(all, tri, still, sheet.radius) });
+  const T = n > 65535 ? Uint32Array.from(tri) : Uint16Array.from(tri), relaxer = createRelaxer({ pos: all, tri: T, sewn, mirrors: rims, still, one: spotsOf(all, tri, still, sheet.radius, P) });
   return {
     pos: all, tri: T, relaxer, n, piece, rings, sewn,
     place(m, P) {
@@ -284,7 +289,7 @@ export function crossPlaces(model, sheet, { cutsOf, middleOf }) {
   if (!kept.has(cuts)) {
     const first = cutsOf(sheet.home) === cuts ? sheet.home : m, mesh = (sheet.shape ? bandMesh : bodyMesh)(sheet, first), at = mesh && placed(mesh, first);
     if (at) mesh.relaxer.weld(mesh.pos);
-    kept.set(cuts, at ? { ...mesh, norm: mesh.relaxer.normals(), bent: mesh.relaxer.settle(at.P) } : null);
+    kept.set(cuts, at ? { ...mesh, tri: mesh.relaxer.drawn(), norm: mesh.relaxer.normals(), bent: mesh.relaxer.settle(at.P) } : null);
   }
   const mesh = kept.get(cuts), at = mesh && placed(mesh, m);
   return at ? { mesh, places: mesh.relaxer.relax(at.P, mesh.bent), from: at.W } : null;

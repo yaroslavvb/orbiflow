@@ -169,12 +169,12 @@ float endLeft(vec3 p) {
   if (uEndPart == 0) return 1.;
   float left = 1.;
   for (int i = 0; i < uEnds; i++) {
-    vec3 v = p - uEndAt[i].xyz; float t = dot(v, uEndWay[i].xyz), l = 1./dot(uEndWay[i].xyz, uEndWay[i].xyz), k = uEndWay[i].w;
+    vec3 v = p - uEndAt[i].xyz; float t = dot(v, uEndWay[i].xyz), r = length(uEndWay[i].xyz), k = uEndWay[i].w;
     // (k < 0: out every way at once from a point, or from the ring that has the way for its axis; -1/k so far)
     if (k < 0.) {
-      float r = length(uEndWay[i].xyz), h = r > 0. ? t/r : 0.;
+      float h = r > 0. ? t/r : 0.;
       left = min(left, 1. - smoothstep(uEndAt[i].w, 1., -k*length(vec2(sqrt(max(0., dot(v, v) - h*h)) - r, h))));
-    } else if (t > 0. && dot(v, v) - t*t*l < 0.16*l) left = min(left, 1. - smoothstep(uEndAt[i].w, 1., pow(t, uEndWay[i].w)));
+    } else if (t > 0. && dot(v, v)*r*r - t*t < 0.16) left = min(left, 1. - smoothstep(uEndAt[i].w, 1., pow(t, k)));
   }
   if ((left < 1.) != (uEndPart == 2) || left < 0.004) discard;
   return left;

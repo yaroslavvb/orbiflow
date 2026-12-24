@@ -82,7 +82,7 @@ function rimSaid(m, shape, most) {
     const others = e.m.map((x) => [Math.floor(x / (2e-4 * R)), Math.ceil(x / (2e-4 * R))]), found = others[0].flatMap((x) => others[1].flatMap((y) => others[2].flatMap((z) => near.get([x, y, z].join()) || [])));
     if (found.some((f) => f !== e && ((lies(e.a, f.a) && lies(e.b, f.b) && one(e.a, f.a) && one(e.b, f.b)) || (lies(e.a, f.b) && lies(e.b, f.a) && one(e.a, f.b) && one(e.b, f.a))))) { said.seam++; continue; }
     const [a, b, w] = [e.a, e.b, e.w].map((i) => placeOf(shape, i));
-    if (apartOn(m, shape, w, mirrored(shape, a, b, w)) < 1e-4) { said.mirror++; continue; }
+    if (apartOn(m, shape, w, mirrored(shape, a, b, w)) < 1e-4) { if (!/f/.test(shape.of) && !onRail(e)) return `the mirror at ${e.m.map((x) => x.toFixed(3))} is drawn nowhere`; said.mirror++; continue; }
     // (a funnel's sheet ends at a line of the page's own choosing, which is no line of the pattern)
     if (/f/.test(shape.of) && found.length < 2) { said.out++; continue; }
     return `an edge at ${e.m.map((x) => x.toFixed(3))} goes on nowhere`;

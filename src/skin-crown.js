@@ -88,19 +88,22 @@ export function bandOn(p) {
   };
 }
 
-/** The mirrors of a crown on the figure, as lines (three numbers a point): once round where no corner is at infinity, else each from the end of one open end to the end of the next. */
-export function rimLines({ rim, at, past }) {
-  const corners = Array.from({ length: rim.k }, (_, i) => ({ i, a: wrap(rim.mid(i), TAU), wide: rim.far[i] ? rim.wide[i] : 0 })).sort((p, q) => p.a - q.a), cols = [...rim.cols.map((a) => wrap(a, TAU)), ...corners.map((c) => c.a)].sort((a, b) => a - b).filter((a, i, all) => !i || a - all[i - 1] > 1e-7);
-  const far = corners.filter((c) => c.wide), up = (c, x) => Array.from({ length: OUT + 1 }, (_, r) => past(c.i, r / OUT, x));
-  if (!far.length) return [[...cols, cols[0] + TAU].map((a) => at(1, a))];
-  return far.map((c, n) => {
-    const d = far[(n + 1) % far.length], from = c.a + c.wide, to = d.a - d.wide + (n + 1 < far.length ? 0 : TAU);
-    return [...up(c, 1).reverse(), ...[...cols, ...cols.map((a) => a + TAU)].filter((a) => a > from + 1e-6 && a < to - 1e-6).map((a) => at(1, a)), ...up(d, -1)];
-  });
-}
-
 /** How many rows a ring has from its foot to its rim, and an open end from its mouth to where it is gone; and how many columns a crown has half round, and a band once along. */
 const ROWS = 9, OUT = 12, COLS = 26, ALONG = 72;
+
+/** The angles `must`, in order, with others evenly between them, about `step` apart. */
+const evenly = (must, step) => must.flatMap((s, j) => { if (j + 1 === must.length) return [s]; const d = must[j + 1] - s, n = Math.max(1, Math.round(d / step)); return Array.from({ length: n }, (_, q) => s + (d * q) / n); });
+
+/** The mirrors of a crown on the figure, as lines (three numbers a point): once round where no corner is at infinity, else each from the end of one open end to the end of the next. (Finer than the sheet has its rim, so that they lie on it.) */
+export function rimLines({ rim, at, past }) {
+  const corners = Array.from({ length: rim.k }, (_, i) => ({ i, a: wrap(rim.mid(i), TAU), wide: rim.far[i] ? rim.wide[i] : 0 })).sort((p, q) => p.a - q.a), cols = [...rim.cols.map((a) => wrap(a, TAU)), ...corners.map((c) => c.a)].sort((a, b) => a - b).filter((a, i, all) => !i || a - all[i - 1] > 1e-7);
+  const far = corners.filter((c) => c.wide), up = (c, x) => Array.from({ length: OUT + 1 }, (_, r) => past(c.i, r / OUT, x)), step = Math.PI / (2 * ALONG);
+  if (!far.length) return [evenly([...cols, cols[0] + TAU], step).map((a) => at(1, a))];
+  return far.map((c, n) => {
+    const d = far[(n + 1) % far.length], from = c.a + c.wide, to = d.a - d.wide + (n + 1 < far.length ? 0 : TAU);
+    return [...up(c, 1).reverse(), ...evenly([from, ...[...cols, ...cols.map((a) => a + TAU)].filter((a) => a > from + 1e-6 && a < to - 1e-6), to], step).slice(1, -1).map((a) => at(1, a)), ...up(d, -1)];
+  });
+}
 
 /**
  * The ring that a crown of the figure is, as a part of the sheet. It has two halves, front and back, and in each half its columns stand at the angles s from 0, at the seam A, to
@@ -131,7 +134,7 @@ export function ringOn(shape, foot = null) {
   const columnsOf = (h) => {
     const mine = band ? needed.filter((a) => a >= h * Math.PI && a <= (h + 1) * Math.PI).map((a) => a - h * Math.PI) : needed.filter((a) => (h ? a >= Math.PI : a <= Math.PI)).map((a) => (h ? TAU - a : a));
     const must = [0, Math.PI, ...mine].sort((a, b) => a - b).filter((s, j, all) => !j || s - all[j - 1] > 1e-6), step = Math.PI / (band ? ALONG : COLS);
-    return must.flatMap((s, j) => { if (j + 1 === must.length) return [s]; const d = must[j + 1] - s, n = Math.max(1, Math.round(d / step)); return Array.from({ length: n }, (_, q) => s + (d * q) / n); });
+    return evenly(must, step);
   };
   /** The open end that the angle a is in the mouth of: [the corner, how far across]. */
   const inMouth = (a) => { for (const c of corners) if (c.wide) for (const d of [a - c.a, a - c.a - TAU, a - c.a + TAU]) if (Math.abs(d) <= c.wide * (1 + 1e-7)) return [c, Math.max(-1, Math.min(1, d / c.wide))]; return null; };
