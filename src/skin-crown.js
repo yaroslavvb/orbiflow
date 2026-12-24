@@ -183,9 +183,9 @@ export function ringOn(shape, foot = null) {
 
   /**
    * How the pattern's corners go on the figure's: { j, far, tw, dir, lean, own }. The figure's corners in their order round the ring are the pattern's one after the other, from the corner j on; dir: 1 where u grows from
-   * the seam A by the front to B. u0: where along the neck the seam A is on the front. far: how many turns j is from there, at the Twist tw. Of all the ways that have the same orders, the one that turns the ring least on
-   * its way up; lean: by how much that is. own: has every corner the pattern's one of its own number, by which the page calls it? (A band slides along its own middle line, and nothing is turned by it: there such a way is
-   * taken before any other)
+   * the seam A by the front to B. u0: where along the neck the seam A is on the front. far: how many turns j is from there, at the Twist tw. own: has every corner the pattern's one of its own number, by which the page
+   * calls it? Such a way is taken before any other, though the ring may turn a little more for it where several of its corners are alike. Of the rest that have the same orders, the one that turns the ring least on its
+   * way up; lean: by how much that is.
    */
   function fit(chart, u0, dir) {
     if (chart.many !== k) return null;
@@ -195,7 +195,7 @@ export function ringOn(shape, foot = null) {
       const c = corners.map((_, n) => chart.corner(first + dir * n));
       if (!c.every((x, n) => x.order === corners[n].order)) continue;
       const lean = corners.reduce((s, q, n) => s + (dir * (c[n].u - u0) * TAU) / chart.turn - q.a, 0) / k, own = c.every((x, n) => x.j - low === corners[n].i), less = best ? Math.abs(best.lean) - Math.abs(lean) : Infinity;
-      if (best && own !== best.own && (band || Math.abs(less) < 1e-6) ? own : less > 1e-9) best = { j: c[0].j, far: (c[0].u - u0) / chart.turn, tw: chart.tw, dir, lean, own };
+      if (best && own !== best.own ? own : less > 1e-9) best = { j: c[0].j, far: (c[0].u - u0) / chart.turn, tw: chart.tw, dir, lean, own };
     }
     return best;
   }

@@ -136,7 +136,7 @@ test('a cross-cap among cones, mirrors, cusps, funnels and handles: the figure w
 
 test('of a mirror\'s corners that are alike each wears the pattern\'s one of its own number, by which the page calls it', () => {
   // (a band, whose mirror goes twice round; a crown on a body, one of two crowns, and one beside a handle)
-  for (const s of ['*22x', '*33x', '*222x', '*2323x', '*22ix', '2*22x', '2*33x', '3*44x', '*22xx', '*22*33x', 'o*22x']) { const m = model(s); assert.deepEqual(cornersAstray(m, wornShape(m)), [], s); }
+  for (const s of ['*22x', '*33x', '*222x', '*2323x', '*22ix', '2*22x', '2*33x', '3*44x', '*22xx', '*22*33x', 'o*22x', '2*555x', '**333x', 'o*2222x']) { const m = model(s); assert.deepEqual(cornersAstray(m, wornShape(m)), [], s); }
 });
 
 test('beside a cross-cap the sheet is as round as the body it lies on: no part of it runs flat under the figure, and shines like a pane of glass', () => {
