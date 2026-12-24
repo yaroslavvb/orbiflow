@@ -141,9 +141,10 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore }
   const fence = createGpuFenceTracker(gl, { maxInFlight: 2, staleMs: 8000, now }), waiting = [];
   const atCard = [];                           // (the keys of those that it was given)
   const through = () => {
-    if (fence.poll().inFlight) return false;
-    const made = atCard.splice(0);
-    if (made.length && !gl.isContextLost?.()) met.add(made);   // (a card that went away meanwhile: nobody knows what it had built)
+    const { inFlight } = fence.poll();
+    if (gl.isContextLost?.()) { atCard.length = 0; return true; }   // (it has nothing at the card any more, and nobody knows what of it was built)
+    if (inFlight) return false;
+    if (atCard.length) met.add(atCard.splice(0));
     return true;
   };
   const send = () => {

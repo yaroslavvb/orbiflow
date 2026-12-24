@@ -97,7 +97,7 @@ test('what the card was at when its context was lost is not known on the next vi
   const [a, b] = some(card, 2);
   turns.add({ ...a, key: 'made' }); turns.add({ ...b, key: 'at it' });
   turns.busy(); card.at += 60; turns.busy();
-  gl.isContextLost = () => true;                // (its fence is over at once, whatever the card had come to)
+  gl.isContextLost = () => true;
   assert.ok(turns.isThrough());
   assert.deepEqual(JSON.parse(box.kept['orbiflow.card']).met, ['made']);
 });
@@ -179,6 +179,17 @@ test('the page has one line to its card: a context waits with its first draws wh
   assert.deepEqual([cardIsBusy(one), mine.isThrough()], [true, false]);
   a.card.through = true;
   assert.deepEqual([cardIsBusy(one), mine.isThrough()], [false, true]);
+});
+
+// (by the standard its fence fails at the next look. Where the answer is "not yet" for all that, no other context had a turn, and nobody asked the card anything, for eight seconds)
+test('a context that is lost with a first draw at the card holds nobody up: the others have their turns at once', () => {
+  const a = slowCard(), b = slowCard(), one = new Set(), mine = createTurns(a.gl, { now: a.now, card: one }), other = createTurns(b.gl, { now: b.now, card: one });
+  mine.add(some(a.card, 1)[0]); other.add(some(b.card, 1)[0]);
+  mine.busy();
+  a.card.through = false;
+  assert.deepEqual([cardIsBusy(one), other.busy(), b.card.made.length], [true, true, 0]);
+  a.gl.isContextLost = () => true;
+  assert.deepEqual([cardIsBusy(one), other.busy(), b.card.made.length], [false, true, 1]);
 });
 
 test('a first draw that no picture waits for lets those go first that one waits for, and is not waited for', () => {
