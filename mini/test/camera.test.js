@@ -7,7 +7,7 @@ import { homeOf } from '../fold.js';
 import { apply, compose, inv, mul, range, rotation } from '../math.js';
 import { sampling, shutter } from '../shutter.js';
 import { update } from '../viewer/state.js';
-import { close, example, load, stand } from './kit.js';
+import { close, example, load, sampleFor, stand } from './kit.js';
 
 const wide = { width: 1728, height: 963 };
 
@@ -69,6 +69,32 @@ test('a plane and the balls it goes on show the pattern as near as the other did
     close(eye.pose().zoom, zoom, id);
     if (middle) assert.deepEqual(eye.pose().pan, [0, 0], id);
   }
+});
+
+test('a round picture stands beside the toolbar, and one without an end in the whole window', () => {
+  const beside = 362;
+  for (const { id, kind, opposite, round } of charts) {
+    const { eye, step } = stand(load(`#k=${sampleFor({ kind, opposite })}&chart=${id}&paused=1`), wide);
+    const whole = eye.view();
+    eye.resize(beside);
+    eye.resize(); // as when the page comes back into sight
+    const { center, radius } = eye.view();
+    close(center, [(wide.width - (round ? beside : 0)) / 2, wide.height / 2], id);
+    if (round) assert.ok(center[0] + radius <= wide.width - beside, id);
+    // A zoom holds the point under the pointer there too, and the toolbar can go away.
+    const at = [center[0] + 0.3 * radius, center[1] + 0.2 * radius];
+    const under = ({ center, radius }) => at.map((v, i) => (v - center[i]) / radius);
+    eye.zoom(1.5, at);
+    step();
+    close(under(eye.view()), [0.3, 0.2], id);
+    eye.reset();
+    eye.resize(0);
+    close([...eye.view().center, eye.view().radius], [...whole.center, whole.radius], id);
+  }
+  // A window hardly wider than the toolbar leaves a smaller disc.
+  const { eye } = stand(load('#k=*642'), { width: 956, height: 660 });
+  eye.resize(beside);
+  close(eye.view().radius, 0.47 * (956 - beside));
 });
 
 test("Mercator's map keeps its equator on the screen", () => {

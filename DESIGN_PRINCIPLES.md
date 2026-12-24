@@ -800,11 +800,6 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
-- **Orbiflow Mini: where its picture stands.** Typed, Wed 23 Dec 2026, 09:26: *"Also, match the interface, like the
-  group catalog selector, to the full version."* The controls match since that day (`REQUESTS.md`, Hub #541). In a wide
-  window the full version also puts a disc or a globe in the middle of the room beside the toolbar, where Mini has it
-  in the middle of the window. That would move the picture and not a control, so it stays as it was: it moves over
-  only on his word.
 - **The Quotient, redone: what was taken as said, and what is still his.** Typed, 20 Dec: *"Implement fixes for
   quotient. … Choice 2, use hues for different pants. Choice 3. mirror can give different shade"*, of six steps picked
   on the page "A pattern for famous orbifolds: your choices", and while it was made: *"Some of these look quite bad,
@@ -1110,6 +1105,9 @@ stands and say so.
 
 Settled by a later note, and kept here because the earlier one is still in the record:
 
+- Orbiflow Mini, where its picture stands: 23 Dec 09:26, *"match the interface … to the full version"*, which left the
+  picture itself open; 23 Dec about 18:00: *"Minia should center in the same way as the full app."* A round picture
+  stands in the middle of the room beside the toolbar, and one without an end has the whole window.
 - Inertia on a zoom: 5 Dec 16:45 *"maybe no inertia on the zooming"*; 6 Dec 16:09 asks for it.
 - A cut at the rim of the pattern, under its slider: 30 Nov, *"moving the 2 controls doesn't seem to do
   anything"*, after which the pattern slid to the cut by itself while its slider moved; 11 Dec 21:59: *"don't

@@ -7,6 +7,7 @@
 //              shader, or a place outside the edge. It can start from z, which is not
 //              far away and shows q
 //   edge       the distance to its rim, negative outside, and edgeGLSL, the same
+//   round      an end at a circle. It stands beside the toolbar and not under it
 // A drag moves the model straight from one point to another. A chart can also have
 //   slide      its own motion of the model for a drag from a to b
 //   pans       a drag that moves the picture and leaves the model alone
@@ -30,7 +31,7 @@ export const zoomRange = [0.18, 128];
 const quarter = Math.PI / 2;
 const length = (p) => Math.hypot(...p);
 const along = (p, r) => times(r / (length(p) || 1), p);
-const discEdge = { edge: (p) => 1 - length(p), edgeGLSL: '1.-length(z)' };
+const discEdge = { round: true, edge: (p) => 1 - length(p), edgeGLSL: '1.-length(z)' };
 const infinite = { edge: () => 1, edgeGLSL: '1.' };
 
 // The ball of the Riemann sphere leans back by 32°, so that its pole of far points is behind.

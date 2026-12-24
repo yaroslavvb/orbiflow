@@ -280,7 +280,30 @@ await probe(async (open) => {
   await desk.waitForFunction(() => mini.frame()?.id > 10);
   const view = () => desk.evaluate(() => mini.frame().view);
   const has = (test, value) => desk.waitForFunction(test, value);
-  const center = [desk.viewportSize().width / 2, desk.viewportSize().height / 2];
+  const { width: across, height: down } = desk.viewportSize();
+  const left = await desk.evaluate(() => document.querySelector('#dock').getBoundingClientRect().left);
+  const center = [left / 2, down / 2];
+  // A disc stands beside the toolbar. Alone it has the window, and so has the half-plane.
+  const stands = (at) =>
+    desk.waitForFunction(
+      (at) => mini.frame().views[0].center.every((x, i) => Math.abs(x - at[i]) < 0.01),
+      at,
+    );
+  const middleOfAll = [across / 2, down / 2];
+  await stands(center);
+  await desk.click('#full');
+  await stands(middleOfAll);
+  await desk.keyboard.press('Escape');
+  await stands(center);
+  await desk.evaluate(() => mini.change({ chart: 'uhp' }));
+  await stands(middleOfAll);
+  await desk.evaluate(() => mini.change({ chart: 'disc' }));
+  await stands(center);
+  // An upright window has no room beside the toolbar, and the disc goes along.
+  await desk.setViewportSize({ width: 820, height: 1180 });
+  await stands([410, 590]);
+  await desk.setViewportSize({ width: across, height: down });
+  await stands(center);
   await desk.click('#layers');
   await desk.click('#layers');
   assert.equal(await desk.evaluate(() => document.activeElement.tagName), 'BODY');

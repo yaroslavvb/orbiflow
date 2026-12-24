@@ -55,7 +55,7 @@ export function camera(canvas, state, changed) {
   let followed; // the path of that course, or null once a hand has moved the view
   let move;
   let size;
-  let unit;
+  let beside = 0; // how much of the width the toolbar takes from a round picture
   let lastInput = 0;
   const zoomFor = (z) => clamp(z, ...(state.chart.zoom ?? zoomRange));
   const startOf = (chart) => (chart.fits ? 1 / (state.scene.radius * 3.4) : 1);
@@ -64,13 +64,18 @@ export function camera(canvas, state, changed) {
     return [x, clamp(y, -most, most)];
   }
 
+  // A round picture stands in the middle of the room beside the toolbar, and one without
+  // an end in the middle of the window.
+  const room = () => [size[0] - (state.chart.round ? beside : 0), size[1]];
+  const unit = () => Math.max(10, 0.47 * Math.min(...room()));
+
   function view(p = move?.end ?? pose) {
-    const center = size.map((s, i) => s / 2 + p.pan[i] * unit);
-    return { ...p, center, radius: unit * p.zoom };
+    const center = room().map((s, i) => s / 2 + p.pan[i] * unit());
+    return { ...p, center, radius: unit() * p.zoom };
   }
-  function resize() {
+  function resize(taken = beside) {
+    beside = taken;
     size = [canvas.clientWidth, canvas.clientHeight];
-    unit = Math.max(10, 0.47 * Math.min(...size));
     blur.clear();
   }
   // Another chart keeps the same point in the middle. The last one may have panned far
@@ -140,7 +145,7 @@ export function camera(canvas, state, changed) {
     edit((p, t) => ({ ...p, turned: p.turned - t * angle }), 'turn');
   }
   function shift(dx, dy, action) {
-    const slide = (p, t) => ({ ...p, pan: panFor(sum(p.pan, times(t / unit, [dx, dy])), p.zoom) });
+    const slide = (p, t) => ({ ...p, pan: panFor(sum(p.pan, times(t / unit(), [dx, dy])), p.zoom) });
     edit(slide, action);
   }
   // Optical zoom changes only the lens. Pin the chosen pixel throughout.
@@ -151,7 +156,7 @@ export function camera(canvas, state, changed) {
     const magnify = (p, t) => {
       const scale = ratio ** t;
       const { center } = view(p);
-      const pan = p.pan.map((v, i) => v + ((1 - scale) * (at[i] - center[i])) / unit);
+      const pan = p.pan.map((v, i) => v + ((1 - scale) * (at[i] - center[i])) / unit());
       return { ...p, zoom: p.zoom * scale, pan: panFor(pan, p.zoom * scale) };
     };
     edit(magnify, 'zoom');

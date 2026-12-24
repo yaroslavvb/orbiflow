@@ -26524,3 +26524,21 @@ By principle:
 **Not tried.** The extension itself, his M5, his iPads, his phones and Safari itself.
 
 **Waiting for his look** · in Chrome on the M5, turned without a pause for some seconds: [∗642 on the Surface](https://yaroslavvb.github.io/orbiflow/#k=*642&print=quotient&tab=surface).
+
+**His verdict**, Wed 23 Dec 2026, about 18:00, typed after a summary that asked for this look: *"The surface looks good"*.
+
+## Wed 23 Dec 2026, about 18:00, typed · Orbiflow Mini: a disc stands beside the toolbar, as in the full version · Hub #548
+
+*"The answer is waiting on me - The surface looks good, and Minia should center in the same way as the full app."*
+
+**Class.** Every chart of Mini at every size of window. It settles the question that the entry of 09:26 (Hub #541) left under "His to decide".
+
+**Built.** The rule is that of [`src/open-space.js`](src/open-space.js). In a wide window a picture that ends at a circle (the discs, the globe, Riemann's sphere) stands in the middle of the room left of the toolbar and is no wider than that room allows. The half-plane, the band, the flat plane and the maps without an end keep the whole window. With "Picture only" a disc has the window too. An upright window or phone is as it was.
+
+**Different from the full version.** Mini's toolbar is always 354 px wide, where the other's narrows with the window: in a window of 1114 × 883 the disc has a radius of 353 px here and 383 there. A phone on its side centers a disc beside the toolbar too.
+
+**How it was checked**, on the mini in headless Chrome. Five charts beside the full version: the middles agree within a pixel or so, and the radius of the discs within one, at 1705 × 1082 and at the iPad's 1376 × 894. All 120 unit tests of Mini, a new one over all 18 charts with a zoom at the pointer in each, and those that compare it with the full version. The probes of the view (with new steps for "Picture only", the half-plane and an upright window), the input on 18 charts, the exposure, the Jets and backwards time. Stills looked at on the laptop's size and at 1114 × 883.
+
+**Not tried.** His devices, and Safari.
+
+**Waiting for his look** · the laptop and the iPad on its side: [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/).
