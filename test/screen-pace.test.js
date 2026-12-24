@@ -30,13 +30,15 @@ const motion = (beats) => [...beats, { ms: beats.at(-1).ms ?? beats.at(-1), stil
 /**
  * The page's own pacer and monitor on a screen: `secs` seconds of motion, with `more(k)` refreshes left out after the k-th
  * picture, and its script `script` ms long (or as long as each of those in turn), in which no beat comes; and a rest: its first
- * ten beats are heard, and then nobody asks for a frame for 0.6 s.
+ * ten beats are heard, and then nobody asks for a frame for 0.6 s. `knew`: the pacer had heard the screen before the first
+ * picture; `shown`: the browser says of each picture that it was on the screen so many refreshes later.
  */
-function show(hz, browser, { secs = 6, motions = 2, script = 3, more = () => 0 } = {}) {
+function show(hz, browser, { secs = 6, motions = 2, script = 3, more = () => 0, knew = true, shown = 0 } = {}) {
   const own = 1000 / hz, scripts = [script].flat(), pacer = attachFastStepUpPacer(createMotionPacer({ rate: '60hz', late: BROWSERS[browser].late }), { maxClockHz: 240 });
-  for (let k = 0; k < 14; k++) pacer.observeTs(500 + k * own);
-  const mon = monitor(browser), told = [], apart = [];
+  if (knew) for (let k = 0; k < 14; k++) pacer.observeTs(500 + k * own);
+  const mon = monitor(browser, { trust: shown > 0 }), told = [], apart = [], coming = [];
   let t = 1000, pictures = 0, rested = 0, busy = 0;
+  const tell = () => { while (coming.length && coming[0][1] <= t) mon.presented(...coming.shift()); };
   for (let m = 0; m < motions; m++) {
     const had = mon.stats();
     let last = 0, from = pictures, left = 0;
@@ -44,17 +46,19 @@ function show(hz, browser, { secs = 6, motions = 2, script = 3, more = () => 0 }
       t += own;
       if (left > 0) { left--; continue; }
       if (t < busy) continue;
-      mon.clock(t, rested); rested = 0; mon.handed(t, 0.4, 0.4);
+      mon.clock(t, rested); rested = 0; mon.handed(t, 0.4, 0.4); tell();
       if (!pacer.step(t).draw) { mon.paced(t); continue; }
       busy = t + 0.4 + scripts[pictures % scripts.length];
-      mon.ended(mon.frame('pattern', t, pacer.hz(), pacer.div()), busy);
+      const s = mon.frame('pattern', t, pacer.hz(), pacer.div());
+      mon.ended(s, busy);
+      if (shown) coming.push([s, t + shown * own]);
       if (last) apart.push(Math.round((t - last) / own));
       last = t; left = more(pictures - from); pictures++;
     }
     const st = mon.stats();
     told.push({ pictures: pictures - from, lost: st.lostPictures - (st.lostPictures < had.lostPictures ? 0 : had.lostPictures), line: st.fpsLine, full: st.fpsFull, runs: st.skipRuns - had.skipRuns, skips: st.skips });
     t += own; mon.clock(t); mon.idle(t); mon.rest();
-    for (let k = 0; k < 10; k++) { t += own; mon.clock(t); }
+    for (let k = 0; k < 10; k++) { t += own; mon.clock(t); tell(); }
     told.at(-1).heard = mon.stats().lostPictures;                      // (of all motions so far)
     rested = 600; t += Math.ceil(rested / own) * own;
   }
@@ -96,6 +100,17 @@ test('and a picture that is left out there is counted, on every screen by that s
     // (once in forty pictures so many more refreshes go by. A screen's refresh is as much of a picture as it is of the time that one has there)
     const { told } = show(hz, browser, { secs: 8, more: (k) => (k % 40 === 39 ? (out + 1) * pictureEvery(hz) - 1 : 0) }), last = told[1], times = Math.floor((last.pictures - 5) / 40);
     assert.ok(Math.abs(last.lost - out * times) <= out + 0.6, `${hz} Hz, ${browser}, ${out} at a time: ${last.lost.toFixed(2)} lost, ${out * times} left out`);
+  }
+});
+
+test('nor is there more of it on a phone whose browser tells when it showed each picture, had the pacer heard the screen before or not', () => {
+  // (the first pictures on a screen of 90 Hz, drawn while the pacer took it for one of 60, were two lost)
+  for (const hz of SCREENS) for (const knew of [true, false]) for (const out of [0, 1, 2]) {
+    const { told } = show(hz, 'Android', { secs: 8, knew, shown: 2, more: (k) => (out && k % 40 === 39 ? (out + 1) * pictureEvery(hz) - 1 : 0) });
+    for (const [what, lost, pictures] of [['the first motion', told[0].heard, told[0].pictures], ['the second', told[1].lost, told[1].pictures]]) {
+      const times = Math.floor((pictures - 5) / 40);
+      assert.ok(Math.abs(lost - out * times) <= out + 0.6, `${hz} Hz, ${knew ? 'heard' : 'not heard'} before, ${what}: ${lost.toFixed(2)} lost, ${out * times} left out`);
+    }
   }
 });
 

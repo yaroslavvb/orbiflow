@@ -1188,7 +1188,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     const was = floorMs, shownMs = new Map(), from = Math.max(0, serial - ring + 1);
     setFloor();
     if (floorMs === was && !(clockRate.screenHz() < 58)) return;
-    if (first && trust) for (let s = from; s <= serial; s++) if (judged[s % ring]) shownMs.set(s, Math.max(was, beat[s % ring] * div) + acc.lostAt(s));
+    if (first && trust) for (let s = from; s <= serial; s++) if (judged[s % ring]) shownMs.set(s, Math.min(due[s % ring], Math.max(was, beat[s % ring] * div)) + acc.lostAt(s));
     paceAccount(1000 / hz, div);
     if (!first) { acc.regrid(); return; }
     reopen();
