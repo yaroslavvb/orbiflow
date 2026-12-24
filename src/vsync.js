@@ -1386,20 +1386,21 @@ export function parseSyncConfig(search = '', hash = '') {
 export function createPresentationProbe(shown, { doc = typeof document !== 'undefined' ? document : null, prefix = 'fnsync' } = {}) {
   const PO = typeof PerformanceObserver === 'function' ? PerformanceObserver : null;
   if (!doc || !PO || !(PO.supportedEntryTypes || []).includes('element')) return null;
-  let host = null, on = false, k = 0, color = 'rgb(127,127,127)';
+  let host = null, on = false, k = 0;
   const pool = [];
   function ensure() {
     if (host || !doc.body) return !!host;
     host = doc.createElement('div');
     host.setAttribute('aria-hidden', 'true');
     host.className = 'sync-probe';
-    // (turned away from the screen, so never drawn: the browser still tells when the mark was painted, and paints no tile for it)
+    // (turned away from the screen, so never drawn, and no tile is painted for it. The browser still tells when the mark's frame was
+    // shown, because the picture changes in that frame: for one in which nothing changes it gives the moment it found that out)
     host.style.cssText = 'position:fixed;left:0;top:0;width:8px;height:8px;overflow:hidden;contain:strict;pointer-events:none;z-index:2147483000;transform:rotateY(180deg);backface-visibility:hidden';
     for (let i = 0; i < 8; i++) {
       const el = doc.createElement('span');
       el.textContent = '.';
       // (one over the other in the flow: a positioned mark is a layer of its own, and with each new one the browser lists the whole page's layers again)
-      el.style.cssText = `display:block;height:6px;margin-bottom:-6px;font:6px/6px ui-monospace,Menlo,monospace;color:${color}`;
+      el.style.cssText = 'display:block;height:6px;margin-bottom:-6px;font:6px/6px ui-monospace,Menlo,monospace';
       pool.push(el);
     }
     doc.body.appendChild(host);
@@ -1418,7 +1419,6 @@ export function createPresentationProbe(shown, { doc = typeof document !== 'unde
   return {
     get on() { return on; },
     set(v) { on = !!v; if (!on && host) { host.remove(); host = null; pool.length = 0; } },
-    tint(r, g, b) { color = `rgb(${r},${g},${b > 127 ? b - 1 : b + 1})`; for (const el of pool) el.style.color = color; },
     mark(n) {
       if (!on || !ensure()) return;
       const el = pool[k++ & 7];
