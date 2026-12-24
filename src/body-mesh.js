@@ -49,7 +49,7 @@ const SNUG = 0.18;
  *                   of theirs, so that the mesh stays whole. -> for each triangle added at the end, the number of the one it was a part of
  *                   how: 'exact' the cut is where f is 0, and points close by are drawn onto it, along an edge: the points it runs through are held
  *                   from then on; 'loose' it goes through the points close by as they are
- *   hold(i)         a point that is not to be drawn away: one of a sewn edge
+ *   hold(i)         a point that is to stay where it is, however near a cut comes: one of a sewn edge
  * A new point lies on an edge, flat between its two ends: the body keeps its shape.
  */
 export function createKnife(mesh) {
@@ -70,7 +70,7 @@ export function createKnife(mesh) {
         const q = (k + 1) % 3;
         if (!(d[k] * d[q] < 0)) continue;
         const t = d[k] / (d[k] - d[q]), [a, b, s] = t < 0.5 ? [v[k], v[q], t] : [v[q], v[k], 1 - t], had = best.get(a);
-        if (s < SNUG && (how === 'loose' || !held.a[a]) && (!had || s < had.s)) best.set(a, { b, s });
+        if (s < SNUG && !held.a[a] && (!had || s < had.s)) best.set(a, { b, s });
       }
     }
     const moved = how === 'loose' ? [] : [...best].map(([a, { b, s }]) => [a, partWay(a, b, s)]);

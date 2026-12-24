@@ -1,13 +1,13 @@
 // The closed body of a surface, whatever its model is cut by: its points' places, its cuts, its pieces, the loop about two ends (body-map.js, body-cut.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { apply, dist, inv, mdot, triArea } from '../src/hyp.js';
+import { apply, dist, inv, mdot, mul, triArea } from '../src/hyp.js';
 import { decode, doCut, endTokens, makeModel, preview, setLen, setTw } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
 import { areaOfState } from '../src/tree.js';
 import { likeCut } from '../src/body-chain.js';
 import { closedBody } from '../src/body-mesh.js';
-import { bodyAfter, bodyFor, createTiles, fits, isJoint, placesOf } from '../src/body-map.js';
+import { bodyAfter, bodyFor, createTiles, fits, isJoint, placesOf, standOn } from '../src/body-map.js';
 import { cutBody, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreadOf, standAt } from '../src/body-cut.js';
 
 const SYSTOLE = '3.93594624883_0.375';
@@ -62,7 +62,8 @@ test('the places are those of the pattern: one place for every point of the body
     const { m, B } = at(address), P = places(B, m), { sum, turned, worst } = areas(B, P), { worst: off, copies } = apart(B, m, P);
     assert.equal(turned, 0, `${address}: ${turned} triangles are turned over, the worst by ${worst}`);
     assert.ok(Math.abs(sum - areaOfState(m.st)) < 1e-6, `${address}: the area is ${sum}`);
-    assert.ok(copies > 100 && off < 1e-6, `${address}: the copies of a point are ${off} apart`);
+    // (where a sewn edge was parted from its two sides in another order the two points agree to a few millionths)
+    assert.ok(copies > 100 && off < 2e-5, `${address}: the copies of a point are ${off} apart`);
   }
 });
 
@@ -108,27 +109,31 @@ test('the cuts: closed lines of the mesh, each on its own axis, with as many pie
   }
 });
 
+/** Where each point lies in its own hexagon: what of the print it shows, wherever the hexagon stands. */
+function locals(B, m) {
+  const { at: stand } = standOn(B, m), P = places(B, m), back = new Map(), out = new Float64Array(3 * B.n);
+  for (let i = 0; i < B.n; i++) { if (!back.has(B.tile[i])) back.set(B.tile[i], inv(stand(B.tile[i]))); out.set(apply(back.get(B.tile[i]), p3(P, i)), 3 * i); }
+  return out;
+}
+
 test('a slider of Length or Twist moves the print by small steps, and turns no triangle over', () => {
   for (const [address, only] of [['k=oo'], [HIS], ['k=ooo', [1, 4]], [ONE, [4, 6]]]) {
     const { B } = at(address), m = decode(address);
     for (const c of only || Object.keys(m.st.cuts)) {
       if (!isJoint(m.st.cuts[c])) continue;
       const { len, tw } = m.st.cuts[c];
-      for (const [set, values, back] of [[setLen, [0.7, 0.85, 1.2, 1.5].map((x) => x * len), len], [setTw, [-0.5, -0.25, 0.25, 0.5], tw]]) {
-        let before = null;
+      for (const [set, values, step, back] of [[setLen, [0.7, 0.85, 1.2, 1.5].map((x) => x * len), 0.01 * len, len], [setTw, [-0.5, -0.25, 0.25, 0.49], 0.01, tw]]) {
         for (const v of values) {
+          set(m, c, v + step);
+          const next = locals(B, m);
           set(m, c, v);
-          const P = places(B, m), { sum, turned, worst } = areas(B, P);
+          const now = locals(B, m), { sum, turned, worst } = areas(B, places(B, m));
           assert.equal(turned, 0, `${address}, cut ${c} at ${v}: ${turned} turned over, the worst by ${worst}`);
           assert.ok(Math.abs(sum - areaOfState(m.st)) < 1e-6);
-          // a hundredth of the slider's way on, and no point has gone far
-          set(m, c, v * (set === setLen ? 1.005 : 1) + (set === setTw ? 0.01 * (v > 0 ? -1 : 1) : 0));
-          before = places(B, m, true); set(m, c, v);
-          const now = places(B, m, true);
+          // a hundredth of the cut's length on, or round, no point has slid over the print by more than four times that: none has jumped
           let far = 0;
-          for (let i = 0; i < B.n; i++) far = Math.max(far, dist(p3(before, i), p3(now, i)));
-          // (all is told from the middle of the sheet: a piece beyond the cut goes with it, the farther the more)
-          assert.ok(far < 0.25, `${address}, cut ${c} at ${v}: a point moved by ${far}`);
+          for (let i = 0; i < B.n; i++) far = Math.max(far, dist(p3(next, i), p3(now, i)));
+          assert.ok(far < 0.04 * len, `${address}, cut ${c} at ${v}: a point slid by ${far}`);
         }
         set(m, c, back);
       }
@@ -139,23 +144,19 @@ test('a slider of Length or Twist moves the print by small steps, and turns no t
 test('after a cut of his own every point keeps the place it has: nothing moves', () => {
   const m = makeModel(parseSignature('oo')), tok = endTokens(m);
   setTw(m, 2, -0.11); setLen(m, 1, 2.6);
-  const B = bodyFor(m), was = placesOf(B, m, { places: new Float64Array(3 * B.n), whole: true }), before = { ...m }, view = m.st.view.slice();
+  const B = bodyFor(m), was = placesOf(B, m, { places: new Float64Array(3 * B.n), whole: true }), before = { ...m }, { view } = m.st;
   doCut(m, tok.end('A'), tok.end('b'));
   assert.ok(!fits(B, m));
-  const A = bodyAfter(B, before, m), now = placesOf(A, m, { places: new Float64Array(3 * A.n), whole: true }), go = inv(view), to = inv(m.st.view);
+  const A = bodyAfter(B, before, m), now = placesOf(A, m, { places: new Float64Array(3 * A.n), whole: true });
   assert.ok(fits(A, m));
-  // (both told in the picture, which the page's Cut leaves alone; a point may have another of its copies: so by the tiles of the pattern after the cut)
-  const tiles = createTiles(m.geo, m.st.root, 0, m.geo.M[m.st.root]);
-  let worst = 0;
-  for (let i = 0; i < A.base.n; i += 5) {
-    assert.ok(Math.hypot(...[0, 1, 2].map((k) => A.X[3 * i + k] - B.X[3 * i + k])) < 0.05);
-    // (a point may have been drawn onto a cut: only those that have not)
-    if ([0, 1, 2].some((k) => Math.abs(A.X[3 * i + k] - A.base.X[3 * i + k]) > 1e-12 || Math.abs(B.X[3 * i + k] - B.base.X[3 * i + k]) > 1e-12)) continue;
-    const p = apply(inv(go), apply(was.home, p3(was.places, i))), q = apply(inv(to), apply(now.home, p3(now.places, i))), a = tiles.find(p), b = tiles.find(q), x = tiles.list[a], z = tiles.list[b];
-    if (x.y !== z.y || x.par !== z.par) continue;
-    worst = Math.max(worst, dist(apply(inv(x.M), p), apply(inv(z.M), q)));
+  // (both told in the picture, which the page's Cut leaves alone; and a point is where the last cut had drawn it to, but for those that this one has drawn on)
+  let worst = 0, many = 0;
+  for (let i = 0; i < A.base.n; i++) {
+    if ([0, 1, 2].some((k) => A.X[3 * i + k] !== B.X[3 * i + k])) continue;
+    many++;
+    worst = Math.max(worst, dist(apply(mul(view, was.home), p3(was.places, i)), apply(mul(m.st.view, now.home), p3(now.places, i))));
   }
-  assert.ok(worst < 1e-6, `moved by ${worst}`);
+  assert.ok(many > 0.97 * A.base.n && worst < 1e-7, `moved by ${worst}, ${many} points of ${A.base.n}`);
   assert.equal(areas(A, places(A, m)).turned, 0);
 });
 

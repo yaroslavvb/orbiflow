@@ -106,10 +106,13 @@ function polygonOf(H) {
   return { m, lines, T, slots, cuffs, nought: 6 - new Set(slots).size };
 }
 const _l = new Float64Array(8), _w = new Float64Array(8);
-/** The weights of the point q of a hexagon, by slots, in W from `at` on; and in S from `s` on, for each cuff, how much of the way along its side the point has gone. */
+/**
+ * The weights of the point q of a hexagon, by slots, in W from `at` on; and in S from `s` on, for each cuff, how much of the way along its side the point has
+ * gone. (A point a little way out of the hexagon has a weight below nothing, and is given back as exactly.)
+ */
 function weigh({ m, lines, slots, cuffs }, q, W, at, S, s) {
   let total = 0;
-  for (let k = 0; k < m; k++) _l[k] = Math.max(0, mdot(q, lines[k]));
+  for (let k = 0; k < m; k++) _l[k] = mdot(q, lines[k]);
   for (let k = 0; k < m; k++) { let x = 1; for (let j = 0; j < m; j++) if (j !== k && j !== (k + m - 1) % m) x *= _l[j]; _w[k] = x; total += x; }
   if (!(total > 1e-280)) {
     // (on a corner, to the last bit of it)
@@ -120,7 +123,7 @@ function weigh({ m, lines, slots, cuffs }, q, W, at, S, s) {
   }
   for (let k = 0; k < m; k++) W[at + slots[k]] = _w[k] / total;
   // (on a side only its two corners count, and their weighted sum is the point atanh(b sinh d / (a + b cosh d)) from the first)
-  for (const { e, k, len, ch, sh } of cuffs) { const a = _w[k], b = _w[(k + 1) % m]; S[s + e] = a > 0 || b > 0 ? Math.atanh(Math.min(1 - 1e-15, (b * sh) / (a + b * ch))) / len : 0; }
+  for (const { e, k, len, ch, sh } of cuffs) { const a = _w[k], b = _w[(k + 1) % m]; S[s + e] = a + b > 0 ? Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, (b * sh) / (a + b * ch)))) / len : 0; }
 }
 
 /**
@@ -365,8 +368,10 @@ export function bodyFor(model) {
 
 /** before: the model as it was when the cut was made, after: as it is with it; the page's Cut leaves the picture where it is. */
 export function bodyAfter(body, before, after) {
-  const { places, home } = placesOf(body, before, { places: new Float64Array(3 * body.n), whole: true });
-  return ready(layOn(body.base, after.st, places.slice(0, 3 * body.base.n), mul(mul(inv(after.st.view), before.st.view), home)), after);
+  const { places, home } = placesOf(body, before, { places: new Float64Array(3 * body.n), whole: true }), count = 3 * body.base.n;
+  // (each point where the last cuts have drawn it to, for there it has that place)
+  const base = { ...body.base, X: body.X.slice(0, count), N: body.N.slice(0, count) };
+  return ready(layOn(base, after.st, places.slice(0, count), mul(mul(inv(after.st.view), before.st.view), home)), after);
 }
 
 // ---- the map ------------------------------------------------------------------------------------------------------------
@@ -433,7 +438,7 @@ export function placesOf(body, model, { uv = null, places = null, whole = false 
       let a = W[j + 2 * e], b = W[j + 2 * e + 1];
       const s = keep[e];
       // (the same share of the new side as of the old; what is put right fades with the side's own weight)
-      if (s !== null && a > 0 && b > 0) { const { E } = s, w = Math.exp(s.two * S[k + e]), sum = a + b, d = sum * (sum * ((E * E - w) / ((E - 1) * (E + w))) - a); a += d; b -= d; }
+      if (s !== null && a + b > 0) { const { E } = s, w = Math.exp(s.two * S[k + e]), sum = a + b, d = sum * (sum * ((E * E - w) / ((E - 1) * (E + w))) - a); a += d; b -= d; }
       x += a * T[o] + b * T[o + 3]; y += a * T[o + 1] + b * T[o + 4]; z += a * T[o + 2] + b * T[o + 5];
     }
     const r = 1 / Math.sqrt(Math.max(1e-300, z * z - x * x - y * y));
