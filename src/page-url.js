@@ -85,7 +85,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   function addressNow() {
     // (a slider in motion leaves the figure's layout for later, page-cuts.js: it is not made for this)
     if (!waits() || page.figure.layoutStale) return page.layout.addrLast;
-    const now = performance.now(), { m } = page.view;
+    const now = performance.now(), m = page.view.m;
     if (now - told.at >= REST_MS || told.m !== m) {
       try { told = { at: now, m, words: fullAddress() }; } catch { return page.layout.addrLast; }
     }
