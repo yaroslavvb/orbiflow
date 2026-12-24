@@ -157,10 +157,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   let near = null, askedAt = null, same = true, handed = false, laid = null, worn = null;
   // (in WebKit a picture that runs is worn when the page has its bytes, with the next one)
   const late = createCanvasBytes();
-  /** The stage has as many pixels as the card can afford (plan-surface.js) while the figure alone reads it, and the screen's own else: with the scissors on it is in sight, a print that is a rule reads none, and a fluid on the donut makes its tile itself (torus-raster.js). True where that has changed, and what stands on the stage is to be drawn anew. */
+  /** The stage has as many pixels as the card can afford (plan-surface.js) while the figure reads it, with the scissors on too, though it is in sight then in the small pane; and the screen's own else: a print that is a rule reads none, and a fluid on the donut makes its tile itself (torus-raster.js). True where that has changed, and what stands on the stage is to be drawn anew. */
   let coat = 0, read = '', wide = '', side = PLAIN;
   function fill(anew = false) {
-    const now = !!cell && !rule && page.print.torusMode === 'paint' && (!page.layout.decomposing || !!shape?.figure) && !fluidCell();
+    const now = !!cell && !rule && page.print.torusMode === 'paint' && !fluidCell();
     // (its side is asked for here alone, and not in every frame: it is another one as the scissors come and go, and with the pane that it is to be as wide as)
     const as = now ? `${page.layout.decomposing}|${paneSide()}|${screenDensity()}` : '', was = wide;
     if (as === read && !anew) return false;
