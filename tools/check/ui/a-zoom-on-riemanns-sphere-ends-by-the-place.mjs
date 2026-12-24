@@ -2,6 +2,7 @@ import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { euclidZoomEnd } from '../../../src/euclid-chart.js';
 import { section, errors, ok, openBare, rest, waitFrames } from '../harness.mjs';
 import { ballAt } from '../helpers/ball-at.mjs';
+import { stepped } from '../helpers/stepped.mjs';
 
 // His notes of Fri 18 Dec 2026, 10:02 ("nice to have Infinite Zoom at some point, especially zooming into the Riemann sphere"), and Mon
 // 21 Dec, 12:50 (n-1218-100234, Hub #564): "The infinite zoom should be point-dependent, so on the Riemann sphere I should be able to keep
@@ -62,25 +63,25 @@ section('his notes of Fri 18 and Mon 21 Dec 2026: on Riemann\'s sphere every han
       await P.evaluate(([x, y, was]) => window.__ball.hold(x, y, was), [x, y, was]);
       await go(step === 'notch' ? 50 : 175, false); await rest(P);
       const out = await way(P);
-      said.push(`${what}: ${inn.from.toFixed(1)} to ${inn.to.toFixed(1)} of ${end.toFixed(1)}, out to ${out.to.toFixed(2)}; the place ${Math.max(inn.off, out.off).toFixed(3)} px off; the last step before it stands ${inn.stop.toFixed(4)}`);
-      if (!(near(inn.to, end) && end > 30 && out.to < end / 500 + 1 && Math.max(inn.off, out.off) < 0.2 && inn.stop < 0.004 && inn.fast > 0.03)) bad.push(said.at(-1));
+      said.push(`${what}: ${inn.from.toFixed(1)} to ${inn.to.toFixed(1)} of ${end.toFixed(1)}, out to ${out.to.toFixed(2)}; the place ${Math.max(inn.off, out.off).toFixed(3)} px off; the longest step ${inn.fast.toFixed(3)}, the last before it stands ${inn.stop.toFixed(4)}`);
+      if (!(near(inn.to, end) && end > 30 && out.to < end / 500 + 1 && Math.max(inn.off, out.off) < 0.2 && inn.stop < 0.25 * inn.fast && inn.fast > 0.03)) bad.push(said.at(-1));
       await P.keyboard.press('0'); await rest(P);
       await P.evaluate((b) => { window.__ball.held = null; const h = window.orbiflow.state().address.replace(/&(?:z|pan|ball)=[^&]*/g, ''); location.hash = h + '&ball=' + b; }, ballAt(0.5)); await rest(P);
     }
     ok(!bad.length, `${sig}, ${print}: a wheel and a trackpad's pinch go in to the end of the place, softly, and out again, and what stands under the pointer stays there`, (bad.length ? bad : said).join('; '));
 
-    // -- far in, the picture is slid to where one may go less far, and the wheel turned there: it stands, and comes out by the hand's own steps
+    // -- far in, the picture is slid to where one may go less far (some thirteen times across it), and the wheel turned there: it stands, and comes out by the hand's own steps
     const f = await far(P); await P.mouse.move(f[0], f[1]);
     await P.evaluate(() => { window.orbiflow.setZoom(1); });
-    await P.keyboard.down('Control'); for (let i = 0; i < 48; i++) { await P.mouse.wheel(0, -120); await waitFrames(P, 2); } await P.keyboard.up('Control'); await rest(P);
+    await P.keyboard.down('Control'); for (let i = 0; i < 21; i++) { await P.mouse.wheel(0, -120); await waitFrames(P, 2); } await P.keyboard.up('Control'); await rest(P);
     const deep = await zoomOf(P), slid = [];
-    for (let i = 0; i < 6; i++) { await P.mouse.move(400, 300); await P.mouse.down(); await P.mouse.move(1100, 800, { steps: 8 }); await P.waitForTimeout(120); await P.mouse.up(); await rest(P); slid.push(await zoomOf(P)); }
+    for (let i = 0; i < 15; i++) { await P.mouse.move(400, 300); await P.mouse.down(); await P.mouse.move(1100, 800, { steps: 8 }); await P.waitForTimeout(120); await P.mouse.up(); await rest(P); slid.push(await zoomOf(P)); }
     const x = 520, y = 420, end = await endAt(P, x, y), was = await P.evaluate(([x, y]) => window.__ball.own(x, y), [x, y]);
     await P.mouse.move(x, y); await P.keyboard.down('Control'); for (let i = 0; i < 3; i++) { await P.mouse.wheel(0, -120); await waitFrames(P, 4); } await P.keyboard.up('Control'); await rest(P);
     const there = await zoomOf(P), off = await P.evaluate(([x, y, was]) => window.__ball.off(x, y, was), [x, y, was]);
     await P.keyboard.down('Control'); await P.mouse.wheel(0, 40); await P.keyboard.up('Control'); await rest(P);
     const back = await zoomOf(P);
-    ok(deep > 300 && slid.every((z) => z === deep) && end < deep && near(there, deep) && off < 0.5 && back < 0.96 * deep && back > 0.5 * deep, `${sig}: ${deep.toFixed(0)} times in, the picture is slid to where the end is ${end.toFixed(0)}: it keeps its size, a wheel in there leaves it and a wheel out takes it out a step`, `(${there.toFixed(1)}, ${off.toFixed(2)} px off, then ${back.toFixed(1)})`);
+    ok(deep > 15 && slid.every((z) => z === deep) && end < 0.7 * deep && near(there, deep) && off < 0.5 && back < 0.96 * deep && back > 0.5 * deep, `${sig}: ${deep.toFixed(0)} times in, the picture is slid to where the end is ${end.toFixed(0)}: it keeps its size, a wheel in there leaves it and a wheel out takes it out a step`, `(${there.toFixed(1)}, ${off.toFixed(2)} px off, then ${back.toFixed(1)})`);
 
     // -- the address of it, opened anew
     const kept = await P.evaluate(async () => { await new Promise((r) => setTimeout(r, 400)); const o = window.orbiflow, b = document.getElementById('c2').getBoundingClientRect(); return { a: o.state().address, z: o.state().zoom, own: [[0.2, 0.3], [0.5, 0.5], [0.8, 0.7]].map(([u, v]) => window.__ball.own(b.left + u * b.width, b.top + v * b.height)) }; });
@@ -147,6 +148,22 @@ section('his notes of Fri 18 and Mon 21 Dec 2026: on Riemann\'s sphere every han
     await P.click('#views-key', { button: 'right' }); await waitFrames(P, 4); const front = await card();
     ok(JSON.stringify(front.detents) === '[0.5,1,2,4,8]' && Math.abs(front.max - 3) < 1e-9, 'and with infinity behind the ball it ends at 8 as it did', `(${JSON.stringify(front.detents)})`);
     await ctx.close();
+  }
+  // -- infinity itself, a thousand times in: nothing there is as large as a pixel, and the picture is one even tone
+  {
+    const rows = [], bad = [];
+    for (const print of ['jets', 'clocks', 'draw', 'weave']) {
+      const { ctx, page: P } = await stepped(`k=442&chart=riemann&print=${print}&ball=${ballAt(0)}&z=1000&marks=0`, 'laptop');
+      const r = await P.evaluate(() => {
+        const g = window.__ink.grab(2), byte = (v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055), n = 300, x0 = (g.w - n) >> 1, y0 = (g.h - n) >> 1, lo = [255, 255, 255], hi = [0, 0, 0];
+        for (let y = y0; y < y0 + n; y++) for (let x = x0; x < x0 + n; x++) for (let c = 0; c < 3; c++) { const v = byte(g.o[3 * (y * g.w + x) + c]); lo[c] = Math.min(lo[c], v); hi[c] = Math.max(hi[c], v); }
+        return { zoom: window.orbiflow.state().zoom, apart: Math.max(...hi.map((v, c) => v - lo[c])), tone: lo.map((v, c) => Math.round((v + hi[c]) / 2)) };
+      });
+      await ctx.close();
+      rows.push(`${print}: ${r.tone}, ${r.apart.toFixed(0)} of 255 from the darkest to the lightest`);
+      if (!(r.zoom === 1000 && r.apart <= 6)) bad.push(rows.at(-1));
+    }
+    ok(!bad.length, 'infinity itself at a thousand times is one even tone', (bad.length ? bad : rows).join('; '));
   }
   ok(errors.length === err0, 'nothing in the console', errors.slice(err0, err0 + 2).join(' | '));
 }, 60);

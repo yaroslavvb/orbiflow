@@ -30,6 +30,7 @@ import { apply3, invIso } from './tc-group.js';
 import { unitWay } from './motifs.js';
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, bindTex2D, setTexParams, setAnisotropy, attachTex2D, sizeCanvas } from './gl-utils.js';
 import { radialTravelPx, softEnd } from './exposure.js';
+import { RIEMANN_GLSL } from './fluid-shaders-common.js';
 import { riemannTurnPx } from './euclid-chart.js';
 import { lightIn } from './gl-math.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
@@ -361,7 +362,7 @@ void main() {
   vec3 c = scrollsAt(gl_FragCoord.xy / uSide, uA / uSide, uB / uSide, vec2(0.0), 0.0, 0.0, uBackA, uBackB, l, go);
   o = vec4(uSrgb > 0.5 ? (uDPhi > 1e-7 ? l : srgbToLin(c)) : (uDPhi > 1e-7 ? lightOut(l) : c), 1.0);
 }`;
-const BALL_FS = `${GLSL_HEAD}${SHUTTER_LIGHT_GLSL}${SCROLLS_GLSL}${SRGB_GLSL}
+const BALL_FS = `${GLSL_HEAD}${SHUTTER_LIGHT_GLSL}${SCROLLS_GLSL}${SRGB_GLSL}${RIEMANN_GLSL}
 uniform sampler2D uCell;
 uniform vec4 uLi;
 uniform float uDpr, uStereo, uReach, uPeriodic, uSrgb;
@@ -388,7 +389,7 @@ vec2 under(int j, vec2 u, out vec3 q, out float z) {
   }
   z = sqrt(max(1e-6, 1.0 - dot(u, u)));
   q = uR[j] * vec3(u, z);
-  return plane(uV[j], uStereo * q.xy / max(1e-5, 1.0 + q.z)) + uT[j];
+  return plane(uV[j], uStereo * q.xy / riemannDenom(q)) + uT[j];
 }
 void main() {
   vec2 px = gl_FragCoord.xy / uDpr, from = px - uMid[0], at = px - uMid[1], to = px - uMid[2];
@@ -413,11 +414,11 @@ void main() {
     size = uReach * R * z * z / uStereo;
     large = smoothstep(${SMALL.toFixed(1)}, ${LARGE.toFixed(1)}, size * z);
   } else {
-    float inv = 1.0 / max(1e-5, 1.0 + q.z), k = uStereo * inv / (R * uDpr);
+    float near = riemannDenom(q), inv = 1.0 / near, k = uStereo * inv / (R * uDpr);
     vec3 d0 = uR[1] * vec3(1.0, 0.0, -u.x / z), d1 = uR[1] * vec3(0.0, 1.0, -u.y / z);
     gx = plane(uV[1], k * (d0.xy - q.xy * inv * d0.z));
     gy = plane(uV[1], k * (d1.xy - q.xy * inv * d1.z));
-    size = uReach * R * (1.0 + q.z) / uStereo;
+    size = uReach * R * near / uStereo;
     large = smoothstep(${SMALL.toFixed(1)}, ${LARGE.toFixed(1)}, size * z);
   }
   // (the outline as the other charts have it: from nothing at a reach of 5 px to all of it at 8.5. clocks.js, clockEdge)

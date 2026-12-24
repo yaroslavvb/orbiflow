@@ -22,6 +22,7 @@
 import { nowMs } from './browser.js';
 import { TILE_WALLS_MOST, TILE_BAND_PX } from './draw-tile.js';
 import { linkProgram, setTexParams, setAnisotropy, fitTarget, sizeCanvas } from './gl-utils.js';
+import { RIEMANN_GLSL } from './fluid-shaders-common.js';
 
 const VERT = `#version 300 es
 layout(location=0) in vec2 aPos;
@@ -111,6 +112,7 @@ uniform vec4 uMean;
 uniform float uMaxLod;
 in vec2 vPos;
 out vec4 o;
+${RIEMANN_GLSL}
 vec2 picToUv(vec2 pic) {
   vec2 w = vec2(uPieceA.x * pic.x + uPieceA.y * pic.y + uPieceA.z, uPieceB.x * pic.x + uPieceB.y * pic.y + uPieceB.z) - uCellO;
   return vec2(dot(uCellLi.xy, w), dot(uCellLi.zw, w));
@@ -123,15 +125,14 @@ void main() {
   vec2 u = vec2(d.x, -d.y) / Rpx;
   float pz = sqrt(max(0.0, 1.0 - dot(u, u)));
   vec3 q = uR * vec3(u, pz);
-  float px = uPx.y * (Rpx / uGeom.w) * (1.0 + q.z) * (0.82 + 0.18 * pz);
+  float denom = riemannDenom(q);
+  float px = uPx.y * (Rpx / uGeom.w) * denom * (0.82 + 0.18 * pz);
   if (px >= uPx.w) discard;
   float w = 1.0 - smoothstep(uPx.z, uPx.w, px);
-  float rxy2 = dot(q.xy, q.xy);
-  float denom = q.z < 0.0 ? max(1.0e-12, rxy2 / (1.0 - q.z)) : (1.0 + q.z);
   vec2 uv = picToUv(uGeom.w * q.xy / denom);
   float pzSafe = max(1.0e-3, pz);
   vec3 d0 = uR * vec3(1.0, 0.0, -u.x / pzSafe), d1 = uR * vec3(0.0, -1.0, u.y / pzSafe);
-  float inv = 1.0 / max(1.0e-5, 1.0 + q.z), k = uGeom.w * inv / (Rpx * uPx.x);
+  float inv = 1.0 / denom, k = uGeom.w * inv / (Rpx * uPx.x);
   vec2 pDx = k * (d0.xy - q.xy * inv * d0.z), pDy = k * (d1.xy - q.xy * inv * d1.z);
   vec2 mDx = vec2(uPieceA.x * pDx.x + uPieceA.y * pDx.y, uPieceB.x * pDx.x + uPieceB.y * pDx.y);
   vec2 mDy = vec2(uPieceA.x * pDy.x + uPieceA.y * pDy.y, uPieceB.x * pDy.x + uPieceB.y * pDy.y);
