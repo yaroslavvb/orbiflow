@@ -110,7 +110,7 @@ export function hand(canvas, { catches, pressed, tapped, thrown, zoomed }) {
     step(now) {
       const [a, b] = path.read(now);
       const [p, q] = scroll.read(now);
-      if (points.size && takes) return { from: a, to: b };
+      if (points.size && takes) return { from: a, to: b, pinch: points.size > 1 };
       const [x, y] = [q[0] - p[0], q[1] - p[1]];
       return now < rolling || x || y ? { by: [x, y] } : null;
     },

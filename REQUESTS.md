@@ -26562,3 +26562,54 @@ Then, with the first builds in his hand: *"The frame rate dropped below 120 fram
 **Not tried.** The iPad Pro with M1, a long session that warms the iPad, and Play for longer than a minute. The published pages of Mini were not built again.
 
 **Waiting for his look** · the app Orbiflow Mini on the M4 iPad, dragged and flicked by finger: no jerks, no ghosts.
+
+## Wed 23 Dec 2026, 13:02, typed · Motion Blur Lab: ways to blur the Jets beside each other, at 60 and 120 Hz · Hub #545
+
+*"Create a "Motion Blur Lab", allows me to experiment with various methods of applying motion blur. I care about fast translations as well as motions like spokes. Give me appropriate parameters to play around. Allow me to view this on a 60 Hz monitor and also a 120 Hz. Basically, I care about finding good parameters to make jets maximally sharp while preventing ghosting when I tracking"*
+
+The complaint behind it is his of 09:26 that morning, *"When I'm scrolling fast using my trackpad, I'm seeing ghosting"* (the entry of Hub #541).
+
+**Class.** Every way to expose a frame of a moving picture: on a slide, on a wheel and under the hand, at 60 and at 120 frames a second, for an eye that tracks and for one that rests.
+
+**Two readings.** "When I tracking" can be his eye that follows or his hand that drags. The lab has both, a dot to follow and **By hand**.
+
+**Built.** The [Motion Blur Lab](https://yaroslavvb.github.io/orbiflow/motion-blur-lab/), a page of its own with its source in [`blur-lab/`](blur-lab/README.md), also [on Spacesheep](https://spacesheep.dev/@yaroslavvb/motion-blur-lab). It takes the Jets from Orbiflow Mini and changes nothing in Orbiflow.
+
+- Live Jets under two settings at once, A and B, each at 30, 60 or 120 frames a second. They meet at a line through the dots, or on a wheel at a ring.
+- Beside the length of the blur there are four more parameters: crisp, past the dot, a gap, sharp on top. Ten methods stand ready in a table. For each it has the width of an edge and the strength of the ghosts, worked out by a model.
+- **Eye view** shows what an eye adds up in a tenth of a second. **Find my numbers** asks his own eye at four speeds, and from then on **Just enough** goes by the line that it set.
+
+**What it says so far**, by the model and by nobody's eye, for ∗632 on his laptop:
+
+- **A slide that he tracks** shows no ghosts whatever the blur, and every blur makes it less sharp. 120 frames a second halve the width of an edge, 18.7 px to 9.3 at 1,400 px/s. Nothing at 60 makes up for that. Crisp takes 5 % more off.
+- **For an eye that lets go** one frame of blur is enough at 120 at any speed. At 60 it is up to about 1,000 px/s on his laptop, 1,900 in a window of 3008 by 1692 and 600 on a phone, and beyond that it takes up to half a frame more. Orbiflow gives up to a whole one more, which costs an edge of 52.5 px where 45.7 would do at 2,400 px/s.
+- **On a wheel at half a turn a second** no blur of the usual kind is free of ghosts at 60 for an eye that tracks. A blur by the motion past the eye is, and as sharp as none at the place he looks at.
+- The pixels of his MacBook take 10 to 40 ms to change and hide half to nine tenths of what 120 gains. An iPad Pro M4 or a phone shows it.
+
+**The ghosts are counted from pictures.** The first versions took them from Orbiflow's own meter (`src/ghost-model.js`), and pictures of the Jets that the lab drew had 1.4 times as many at 60 frames a second and 1.8 times at 120, whatever the blur. So the lab has the waves of its own pictures, and `blur-lab/check/frames.mjs --ghosts` holds the one against the other. The meter in Orbiflow is not changed here (`QUEUE.md`, item 18).
+
+**How it was checked.**
+
+- 86 unit tests of the lab, and 30 faults put back into the model one at a time: each is noticed.
+- Its shutters beside the mean of hundreds of sharp pictures, on the plane and the disc and some by hand, and its ghosts beside those that 26 drawn slides of `∗632` leave, at three sizes (`blur-lab/check/frames.mjs`, on the mini's graphics chip).
+- 49 walks through the built page on a made-up screen of 60 and of 120 Hz, at the sizes of his laptop, his iPad and his phones: every method in every motion, a pause, a drag, a throw, a scroll, two fingers, the map, the notices, the names, the address, **Find my numbers**. 59 faults put back into the page: each is noticed.
+- In the mini's own WebKit at the size of the iPad: a slide, a wheel of `∗642` and Eye view are drawn, with no error.
+- Beside Orbiflow by its own link: the same size and the same colors. Stills at the size of the laptop, of the iPad both ways up, and of the phone.
+- On the M5 at 120 Hz, 1705 × 1082 at two pixels to a point: full size, 3 to 5 ms a picture and one skip (Chrome for Testing, an earlier version).
+- Four rounds of readers who had not written it went through the page, the code, the model and the claims, and others tried to refute each finding. The last one found that **Find my numbers** had written down ghosts on a wheel that nobody was asked about, up to ten times the line; it is mended.
+
+By principle:
+
+- 0 and 1. A slide, a wheel and the hand, on the plane and on the disc, at 30, 60 and 120, on five sizes of screen, in Jets and in Lines.
+- 2. A mouse, a trackpad, one finger, two fingers and the keys do the same things in every motion. A walk tries each of them.
+- 3. One shutter for all that moves. Only the dots and the picture of Sharp on top ride over it, and that is a parameter.
+- 5. Every choice is in the address and is there at the next visit. Another screen changes only a side that nobody has set.
+- 6. A control that can do nothing is gray and says why.
+- 7. "Orbiflow today" follows the rule of `src/exposure.js`. What differs is in the lab's README.
+- 8. 3 to 5 ms a picture at the size of his laptop on the M5. A window that fills a 6K screen gets fewer pixels, and the page says so.
+- 9. Names and numbers, and one line of words on what the pointer is on.
+- 10. The page counts what the screen missed and says how many times a second it is called.
+
+**Not tried.** His own eyes on any screen. His iPads, his phones and Safari itself. Commas, Clocks and the other prints are not in the lab.
+
+**Waiting for his look** · in Chrome on the M5, on its own panel at 120 Hz, and on the Dell: [a slide](https://yaroslavvb.github.io/orbiflow/motion-blur-lab/), [spokes, Orbiflow today beside **Sharp where I look**](https://yaroslavvb.github.io/orbiflow/motion-blur-lab/#m=spin&v=886&d=0&view=both&a=r60_btoday&b=bleast_e100), and **Find my numbers** once on each screen.

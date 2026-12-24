@@ -15,7 +15,8 @@ export function keyboard({ state, used, change, find }, { play, toggle }) {
     const blur = within(Math.round(10 * (used[side].blur + by)) / 10, [0, most.blur]);
     change({ [side]: { ...state[side], blur } });
   };
-  const faster = (by) => change({ speed: within(state.speed * 2 ** by, speeds) });
+  // (A hand can have left it beyond the ends of the slider.)
+  const faster = (by) => change({ speed: within(state.speed * 2 ** by, [Math.min(state.speed, speeds[0]), Math.max(state.speed, speeds[1])]) });
   const arrows = { ArrowUp: () => nudge(0.1), ArrowDown: () => nudge(-0.1), ArrowRight: () => faster(0.25), ArrowLeft: () => faster(-0.25) };
   const letters = {
     Space: play,

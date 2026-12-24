@@ -70,4 +70,7 @@ test('Orbiflow gets the same blur at the same speed, or nothing', () => {
   assert.match(link(method('two', 60), 2, { kind: 'spin', speed: round(0.5) }).says, /89%/);
   for (const id of ['none-crisp', 'half', 'eye']) assert.equal(link(method(id), 1, {}), null);
   assert.equal(link(method('one', 30), 1, {}), null);
+  // It turns a pattern about a corner only, and has none in the middle of some.
+  assert.equal(link(method('one', 60), 1, { kind: 'spin' }, { ...at, hub: {} }), null);
+  assert.ok(link(method('one', 60), 1, {}, { ...at, hub: {} }));
 });

@@ -19,7 +19,7 @@ export const plain = { rate: 120, blur: 1, gap: 0, follow: 0, crisp: 0, layer: 0
 export const openIn = ({ blur, follow }) => (blur === 'least' ? 'blur' : follow === 'most' ? 'follow' : null);
 
 /**
- * The blur in steps for a picture whose dot goes `step` pixels and its fastest place `fast`, after `before`, on a screen
+ * The blur in steps for a picture whose dot goes `step` pixels and its fastest place `fast`, after `before`, in a window
  * whose shorter side is `side` pixels.
  */
 export function blurOf({ blur }, { step, fast = step, before = fast, side = 864, curve }) {

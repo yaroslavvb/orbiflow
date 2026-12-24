@@ -1,7 +1,7 @@
 /* The picture takes the window. The keys float on it, and the panel stands beside it or, on a small screen, under it. */
 :root {
   --ink: #ececf0;
-  --muted: #a9a9b4;
+  --muted: #b4b4be;
   --line: #2b2b33;
   --raised: #25252d;
   --down: #45454f;
@@ -93,6 +93,9 @@ button,
   justify-content: center;
   gap: 6px;
   min-width: 0;
+  @media (pointer: coarse) and (min-width: 350px) {
+    min-width: 44px;
+  }
   min-height: var(--row);
   padding: 0 10px;
   border: 0;
@@ -111,7 +114,7 @@ button,
     background: var(--down);
   }
   &.off {
-    color: #85858f;
+    color: #8e8e98;
     &[aria-checked='true'] {
       color: var(--muted);
     }
@@ -181,12 +184,26 @@ b {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  &.brief {
+    min-width: 0;
+    padding: 3px;
+    > span {
+      display: none;
+    }
+  }
 }
 .pair {
   position: absolute;
   inset: 12px auto auto 12px;
   display: flex;
   max-width: calc(100% - 24px);
+  /* The counter is beside it there. */
+  @media (min-width: 721px) {
+    max-width: calc(100% - 200px);
+    .bare & {
+      max-width: calc(100% - 250px);
+    }
+  }
   padding: 2px;
   border-radius: 99px;
   background: #0b0b0dd9;
@@ -248,9 +265,10 @@ b {
     background: var(--raised);
   }
 }
+/* Above the name that a side has in a corner down there */
 .hint {
   position: absolute;
-  inset: auto 0 96px;
+  inset: auto 0 132px;
   width: fit-content;
   max-width: calc(100% - 24px);
   margin: 0 auto;
@@ -339,7 +357,7 @@ header {
     font-weight: 650;
   }
   > .icon {
-    min-width: 40px;
+    min-width: 44px;
     min-height: 44px;
     color: var(--muted);
   }
@@ -353,6 +371,8 @@ header {
   padding: 0 14px;
   overflow: hidden auto;
   overscroll-behavior: contain;
+  overflow-anchor: none; /* panel.js keeps what is pressed where it is */
+  scroll-padding-bottom: calc(var(--row) + 32px); /* the last row of keys lies over what is there */
   scrollbar-width: thin;
   scrollbar-color: var(--down) transparent;
 }
@@ -367,10 +387,12 @@ section {
 }
 .last {
   position: sticky;
-  bottom: 0;
+  bottom: 12px;
   z-index: 1;
   margin-bottom: 14px;
-  box-shadow: 0 0 0 4px var(--ground);
+  box-shadow:
+    0 0 0 4px var(--ground),
+    0 12px 0 4px var(--ground);
   > :is(button, .button) {
     font-size: 13px;
   }
@@ -379,7 +401,7 @@ section {
 .note {
   position: sticky;
   top: 0;
-  bottom: calc(var(--row) + 8px);
+  bottom: calc(var(--row) + 20px);
   z-index: 1;
   flex: none;
   height: 2.8em;
@@ -388,16 +410,6 @@ section {
   background: var(--ground);
   color: var(--muted);
   font-size: 12.5px;
-  > input {
-    width: 100%;
-    height: 32px;
-    border: 1px solid var(--down);
-    border-radius: 6px;
-    background: #000;
-    color: var(--ink);
-    font: inherit;
-    font-size: 16px; /* Safari enlarges the page for less */
-  }
 }
 
 /* The table: a name, an edge, and two kinds of ghosts */
@@ -433,11 +445,21 @@ section {
     text-align: center;
   }
   .lost {
-    opacity: 0.45;
+    opacity: 0.65;
   }
 }
+/* These are made anew while a finger is on them, and what a finger began on has to stay to hear of its end. */
+.line:not(.head) *,
+button svg {
+  pointer-events: none;
+}
+/* The names of its columns stay in sight as long as any of it does. */
 .head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   min-height: 0;
+  background: var(--ground);
   color: var(--muted);
   font-size: 12px;
   line-height: 1.25;
@@ -457,7 +479,7 @@ section {
   }
 }
 .tab {
-  min-height: 42px;
+  min-height: 44px;
   > .name {
     display: flex;
     align-items: center;
@@ -481,6 +503,7 @@ section {
   }
 }
 .rates {
+  margin-top: 6px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -494,6 +517,7 @@ section {
 .legend {
   flex: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   color: var(--muted);
@@ -543,6 +567,10 @@ section ~ section input[type='range'] {
   background: #1b1b21;
   cursor: crosshair;
   touch-action: pan-y;
+  /* Its parts are drawn anew while a finger holds it, and what a finger began on has to stay to hear of its end. */
+  * {
+    pointer-events: none;
+  }
   text {
     fill: var(--muted);
     font-size: 11px;
@@ -585,6 +613,14 @@ section ~ section input[type='range'] {
   }
 }
 
+/* A finger has taller rows. So there the pattern is picked after the map, or the sliders would be out of sight at first. */
+@media (pointer: coarse), (max-width: 720px) {
+  .two,
+  .pad ~ * {
+    order: 1;
+  }
+}
+
 /* With less room for the bar some of its keys are in the panel */
 @media (max-width: 1090px) {
   body:not(.bare, .asks) {
@@ -611,13 +647,23 @@ section ~ section input[type='range'] {
   body:is(.bare, .asks) {
     grid-template: minmax(0, 1fr) auto auto / 100%;
   }
+  /* The panel scrolls as a whole. It begins with what one sets, and its title comes last. */
   aside {
     grid-area: 2 / 1;
     max-height: 48dvh;
+    overflow: hidden auto;
+    overflow-anchor: none;
+    overscroll-behavior: contain;
     border: 0;
     border-top: 1px solid var(--line);
   }
+  .scroll {
+    flex: none;
+    overflow: visible;
+  }
   header {
+    order: 1;
+    flex: none;
     height: 44px;
     padding-right: 8px;
   }
@@ -626,6 +672,11 @@ section ~ section input[type='range'] {
   }
   .note {
     bottom: 0;
+    pointer-events: none; /* it comes up over a row while that is pressed */
+    /* The rows need its room. A press on one of them says as much. */
+    &.own {
+      visibility: hidden;
+    }
   }
   #meter,
   .bare #meter {
@@ -635,7 +686,7 @@ section ~ section input[type='range'] {
     top: 66px;
   }
   .hint {
-    bottom: 64px;
+    bottom: 84px;
     body:not(.bare) & {
       display: none; /* over so small a picture it would cover the dot */
     }
@@ -672,7 +723,13 @@ section ~ section input[type='range'] {
   nav {
     gap: 4px;
   }
-  :is(nav, .slim) button {
+  nav button {
     padding: 0 6px;
+  }
+  .slim {
+    gap: 4px;
+    button {
+      padding: 0 4px;
+    }
   }
 }
