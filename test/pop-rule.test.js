@@ -64,6 +64,13 @@ test('a picture that comes back two or three pictures on has stepped, and one th
   assert.deepEqual(lit((q) => q % 4 < 2), [30, 36, 42, 48, 54, 60]);
 });
 
+test('a picture that is lit by its pace, under a hand that goes now faster and now slower, is no flicker', () => {
+  for (const seed of [7919, 15838, 31676]) {
+    let r = seed; const pace = Array.from({ length: 64 }, () => { r = (r * 1103515245 + 12345) % 2147483648; const u = r / 2147483648; return u < 0.08 ? 0 : 4 + 36 * u; });
+    assert.equal(motion(64, (i) => 200 + 6 * i + 12 * pace[i], { looked: () => true, meta: (i) => ({ moving: true, stepPx: pace[i] }) }).pops, 0);
+  }
+});
+
 test('a print that moves faster, or shows more, from one picture on does not step: the pictures after it say so', () => {
   const quicker = (i) => 200 + (i < 23 ? 0 : 60 * (i - 22));
   assert.equal(motion(36, quicker, { looked: (i) => i >= 20 }).pops, 0);
