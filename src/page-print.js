@@ -51,7 +51,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     parts.loop.torusPrint.reset(mode, page.view.patZoom);
     if (parts.loop.torusPrint.lined) workEl.dataset.lines = '';
     else delete workEl.dataset.lines;
-    if (mode === 'paint') makeOpening();
+    if (mode === 'paint' || mode === 'plane') makeOpening();
     parts.layout.invalidateLayouts();
     parts.printMenu.syncPrintUI();
     parts.layout.redrawAll();

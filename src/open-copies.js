@@ -5,7 +5,7 @@
 // Ring after ring they make the pattern. One plan for every surface: until 24 Dec 2026 there were three, of the flat pillows, of the bent ones
 // and of the two handled surfaces, and every other surface had the paper sheet's.
 //
-//   createOpenCopies({ plane, sides, mirrors, ring, reach, most })  -> { count, at, depth, cover, steps }
+//   createOpenCopies({ plane, sides, mirrors, ring, reach, most })  -> { count, at, depth, cover, steps, about }
 //        ring           points round the tile's border, as places of the tile's own frame (its middle at the origin)
 //        reach          how far from the middle the copies have to come: a distance of the plane
 //        at(i, share)   where copy i stands when `share` of all of them are made: a matrix, null until it leaves. (On its way over a mirror it is no
@@ -13,6 +13,7 @@
 //        depth(i)       how many sides lie between it and the tile
 //        cover(share)   how far from the middle those at rest cover the plane by then
 //        steps          when the copies of each turn come, [{ t0, t1, far }] in shares of the way, and how far out they and those before them reach
+//        about(mid)     all of them at rest, and with them those that are nearest the place `mid`, { count, at, depth }: for a picture that has its middle there
 //   waysOf(plane, sides, mirrors, ring)  -> the ways out of the tile, [{ g, seam, key, mirror, over, way(share) }]: seam, the number of the two sides that are one on the surface
 //   seamsOf(plane, sides, ways, ring)    -> that number for each of the sides
 
@@ -21,6 +22,8 @@ import { planPhases, progress } from './unfold-copies.js';
 
 /** The first ring comes side by side, in so many turns at the most: a tile with forty sides would else be at it for all of the way. */
 const TURNS = 6;
+/** So many copies there are at the most in a picture that has its middle elsewhere than the tile; and so far may that middle go before they are gathered anew. */
+const ALL = 1200, STILL = 0.25;
 
 /** The tiles that are there already, by where each has the middle: found through a grid of what of it is no longer than one. */
 function createSeen(plane) {
@@ -63,7 +66,7 @@ export function seamsOf(plane, sides, ways, ring) {
 export function createOpenCopies({ plane, sides, mirrors, ring, reach, most = 700 }) {
   const ways = waysOf(plane, sides, mirrors, ring), seen = createSeen(plane), O = [0, 0, 1], few = ring.filter((_, i) => !(i % Math.max(1, Math.floor(ring.length / 48))));
   const span = (g) => { let near = plane.dist(O, plane.unit(apply(g, O))), far = near; for (const p of few) { const d = plane.dist(O, plane.unit(apply(g, p))); if (d < near) near = d; if (d > far) far = d; } return [near, far]; };
-  const copies = [{ g: I3, depth: 0, pair: -1, near: 0, far: span(I3)[1] }], heap = [];
+  const copies = [{ g: I3, depth: 0, pair: -1, near: 0, far: span(I3)[1] }], heap = [], over = [];
   seen(O);
   // (the nearest first: a heap by `near`)
   const push = (c) => { let i = heap.push(c) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].near <= heap[i].near) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
@@ -74,7 +77,7 @@ export function createOpenCopies({ plane, sides, mirrors, ring, reach, most = 70
       if (plane.kappa > 0 && g[8] > 1e5) return;                              // (so far out a tile is no pixel, and its numbers are worn)
       if (seen(plane.unit(apply(g, O)))) return;
       const [near, far] = span(g);
-      if (near <= reach) push({ g, near, far, parent, pair, depth: parent.depth + 1 });
+      if (near <= reach) push({ g, near, far, parent, pair, depth: parent.depth + 1 }); else over.push({ g });
     });
   }
   expand(copies[0]);
@@ -103,5 +106,24 @@ export function createOpenCopies({ plane, sides, mirrors, ring, reach, most = 70
   const steps = [];
   let far = copies[0].far;
   for (const ph of phases) { for (const i of ph.copies) far = Math.max(far, copies[i].far); steps.push({ t0: ph.t0 / T, t1: ph.t1 / T, far }); }
-  return { count: copies.length, at, depth: (i) => copies[i].depth, cover, steps };
+  // The copies come out round the tile, and in the hyperbolic plane that is rarely where the picture has its middle in the end: on the far side they, and their edges, would stop well
+  // short of the rim. Those that the picture lacks are looked for from the ones that were left over, the nearest to its middle first. (They are kept: another middle has most of them too.
+  // And a tile's middle and its radius say enough of where it is: a hand may be moving the picture)
+  for (const { g } of heap) over.push({ g });
+  let gathered = null;
+  function about(mid) {
+    if (gathered && plane.dist(gathered.mid, mid) < STILL) return gathered;
+    const off = (c) => { c.near = plane.dist(mid, plane.unit(apply(c.g, O))) - copies[0].far; return c; }, more = [];
+    heap.length = 0;
+    for (const c of over) push(off(c));
+    while (heap.length && copies.length + more.length < ALL && heap[0].near <= reach) {
+      const c = pop();
+      more.push(c.g);
+      if (c.done) continue;
+      c.done = true;
+      for (const w of ways) { const g = mul(c.g, w.g); if (!(plane.kappa > 0 && g[8] > 1e5) && !seen(plane.unit(apply(g, O)))) { const next = off({ g }); over.push(next); push(next); } }
+    }
+    return (gathered = { mid, count: copies.length + more.length, at: (i) => (i < copies.length ? copies[i].g : more[i - copies.length]), depth: (i) => copies[i]?.depth ?? Infinity });
+  }
+  return { count: copies.length, at, depth: (i) => copies[i].depth, cover, steps, about };
 }

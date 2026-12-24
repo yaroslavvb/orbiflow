@@ -14,6 +14,7 @@ out vec3 vDir; out vec3 vWorld;
 void main() { vec3 d = uF * aPos; vDir = d; vWorld = uC + uR * d; gl_Position = uVP * vec4(vWorld, 1.0); }`;
 const FS_COMMON = `
 uniform vec3 uEye; uniform vec3 uFront; uniform vec3 uBack; uniform vec3 uLight;
+uniform float uGone;                                       // (how much of what is drawn is gone already: gl3.js, bareLeft)
 vec3 shade(vec3 base, vec3 n, vec3 world) {
   vec3 v = normalize(uEye - world);
   float wrap = 0.5 + 0.5 * dot(n, uLight);
@@ -68,7 +69,7 @@ void main() {
     base = mix(base, uCut, loopLine * 0.95);
   }
   vec3 n = gl_FrontFacing ? d : -d;
-  o = vec4(shade(base, n, vWorld), 1.0);
+  o = vec4(shade(base, n, vWorld), 1.0) * (1.0 - uGone);
 }`;
 export const VS_PATCH = `${GLSL_HEAD}layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec4 aCol; layout(location=3) in vec2 aT;
 uniform mat4 uVP;
@@ -109,7 +110,7 @@ uniform highp sampler2D uTorus;
 uniform vec4 uRoll;
 ${FS_COMMON}
 ${printed ? PRINTED_FRAGMENT : TORUS_FRAGMENT}${skinned ? TORUS_SKIN : ''}
-void main() {
+void figure() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   vec3 base = gl_FrontFacing ? uFront : uBack;
@@ -123,7 +124,7 @@ void main() {
   else if (vT.y > 6.5) { vec3 tinted = mix(base, vCol.rgb, vT.x * (gl_FrontFacing ? 1.0 : 0.3)); o = vec4(shade(tinted, n, vWorld) * vCol.a, vCol.a); return; }
   else if (vT.y > 5.5) {
     vec4 tile = ${printed ? 'printTile()' : skinned ? 'torusSkin(vCol.rg)' : 'torusInk(vCol.rg)'};
-    bool front = ${printed ? 'uSide > 0 ? (uCopies || uSheet || gl_FrontFacing) == (uSide == 1) : (uCopies || uSheet) ? uFrame.z < 0.5 && !uWithin : (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'uTiles.x > 0.0 || gl_FrontFacing'};
+    bool front = ${printed ? 'uSide > 0 ? (uSheet || (uCopies && uMotif < 0.) || gl_FrontFacing) == (uSide == 1) : (uCopies || uSheet) ? uFrame.z < 0.5 && !uWithin : (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'uTiles.x > 0.0 || gl_FrontFacing'};
     base = mix(front ? uFront : uBack, tile.rgb, tile.a);
     if (dot(n, uEye - vWorld) < 0.0) n = -n;
     // Keep some of the print's original light even on the inner wall. An empty tile has the figure's full shading.
@@ -146,11 +147,12 @@ void main() {
   }
   else base = mix(base, vCol.rgb, min(1.0, smoothstep(0.17 + w, 0.17, vT.x) * (gl_FrontFacing ? 1.0 : 0.55) * vCol.a));      // (a bell's vCol.a is above 1: gl3-mesh.js, BELL_IN)
   o = vec4(shade(base, n, vWorld), 1.0);
-}`;
+}
+void main() { figure(); o *= 1.0 - uGone; }`;
 export const VS_BEAD = `${GLSL_HEAD}layout(location=0) in vec3 aPos;
 uniform mat4 uVP; uniform vec3 uC; uniform float uR;
 out vec3 vDir; out vec3 vWorld;
 void main() { vDir = aPos; vWorld = uC + uR * aPos; gl_Position = uVP * vec4(vWorld, 1.0); }`;
 export const FS_BEAD = `${GLSL_HEAD}in vec3 vDir; in vec3 vWorld; out vec4 o; uniform vec3 uCol;
 ${FS_COMMON}
-void main() { o = vec4(shade(uCol, normalize(vDir), vWorld), 1.0); }`;
+void main() { o = vec4(shade(uCol, normalize(vDir), vWorld), 1.0) * (1.0 - uGone); }`;

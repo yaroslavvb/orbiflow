@@ -118,10 +118,10 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
   const coat = () => (parts.surfaceViews.coated() ? wornShape(page.view.m) : null);
   /**
    * The page's own figure where Unfold opens it as it stands, in the print it wears (open-unfold.js): { ready: all of it is made, whole: mirrors go all round it, and it
-   * is its own tile }; null where the sheet of paper opens: bare, and where a surface has none.
+   * is its own tile }; null where the sheet of paper opens: where a surface has none. (Plain, it opens so too, in its two colours)
    */
   function ownOpening() {
-    const m = page.view.m, id = printedShape(m), shown = parts.surfaceViews.coated() || (!print.unpainted && opensOnStage(id) && parts.surfaceViews.now() === id);
+    const m = page.view.m, id = printedShape(m), shown = parts.surfaceViews.coat() || (opensOnStage(id) && parts.surfaceViews.now() === id);
     const made = !stage.setTorusUnfold || !shown ? null : openOf(m, poleOf(page.view.chartKind));
     if (made === null) return null;
     // (the pattern slides on to where the page has it, once it is all there: no faster than the eye can follow)

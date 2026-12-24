@@ -67,7 +67,7 @@ vec2 project(vec2 p, mat3 M) {
   return seenFrom(q, aRow2.w > 0. ? sqrt(max(0., q.z*q.z - uFrame.z*dot(q.xy, q.xy))) : 1. - r, uPole);
 }
 vec3 stand(vec3 p, mat3 M) {
-  if (uBall > 0) { vec3 b = p*M; return vec3(b.xy*uFrame.xy + vec2(uShiftX, 0.), .05*aRow0.w - .9*b.z - .006); }
+  if (uBall > 0) { vec3 b = p*M; return vec3(b.xy*uFrame.xy + vec2(uShiftX, 0.), .05*aRow0.w - .9*b.z); }
   vec4 q = vec4(project(p.xy, M)*uFrame.xy + vec2(uShiftX, 0.), aRow0.w, 1.);
   if (uFrame.w < 1.) { vec3 at = uCentre + uAxes*p; q = mix(uVP*vec4(mix(at, uEye, uCopy.y), 1.), q, uFrame.w); }
   return q.xyz/q.w;
@@ -82,11 +82,14 @@ void main() {
   bool far = (gl_VertexID & 2) == 2;
   float side = (gl_VertexID & 1) == 1 ? 1. : -1., w = aInk.w*uPen.w, wide = .5*max(1., w) + 1.;
   vec3 at = far ? b : a;
+  // (on the globe a line stands before its sheet by as much as that slopes away under the half of its width)
+  float up = uBall > 0 ? (.05*aRow0.w - at.z)/.9 : 0.;
+  if (uBall > 0) at.z -= .003 + min(.02, .9*wide*uPen.x/uFrame.x*sqrt(max(0., 1. - up*up))/max(.05, abs(up)));
   gl_Position = vec4(at.xy + ((far ? wide : -wide)*way + side*wide*vec2(-way.y, way.x))*uPen.xy, at.z, 1.);
   vLine = vec4(far ? l + wide : -wide, side*wide, l, max(1., w));
   // (a copy's edges pale with its size, and never go: the net thins toward the rim. In Klein's disc it is not as deep as it is wide, and its size is between the two)
   float high = abs(M[2][2]), size = uCopy.x > 0. ? uCopy.x*(1. + uPole)*sqrt((uPole*high + 1.)/(high + uPole))/(high + uPole) : 1.;
-  if (uBall == 2) w *= smoothstep(-.02, .1, (at.z + .006 - .05*aRow0.w)/-.9);
+  if (uBall == 2) w *= smoothstep(-.02, .1, up);
   vInk = vec4(aInk.rgb, min(1., w)*aRow1.w*(far ? aTo.w : aFrom.w)*max(.3, min(1., size/.09)));
 }`;
 export const EDGE_FRAGMENT = `
@@ -102,8 +105,13 @@ void main() {
 const STILL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 /** A place of the flat picture as the lines have it: on a round surface, of the globe. */
 const placeAt = (ball, x, y) => { if (!ball) return [x, y, 0]; const r = x * x + y * y; return [(2 * x) / (1 + r), (2 * y) / (1 + r), (1 - r) / (1 + r)]; };
-/** How deep the edges of copy i lie: the sheets of the copies lie i / count deep (gl3-printed.js), and the one sheet of the whole print at 0. */
-export const depthOf = (i, count, over) => (over ? -0.9 + (0.8 * i) / count : (i - 0.5) / count);
+/**
+ * How deep the sheet of copy i lies among the copies, for gl3-printed.js: each under the ones that came before it. On the globe those at rest lie side by side, and the ones on their way pass
+ * under them all, so far that no edge of theirs comes through: there an edge has to stand a little before its own sheet, which is of flat pieces and slopes away.
+ */
+export const layerOf = (i, count, ball = false, rests = true) => (!ball ? i / count : rests ? (0.1 * i) / count : 0.8 + i / count);
+/** And how deep its edges lie: before it, and behind the ones before that. over: all of them lie on the one sheet of the whole print, which is at 0. */
+export const depthOf = (i, count, over, ball, rests) => (over ? -0.9 + (0.8 * i) / count : ball && !i ? -0.1 : layerOf(i - 0.5, count, ball, rests));
 
 export function createEdgePass(gl, { p, u }) {
   const FLOAT = gl.FLOAT, row = 48;
@@ -168,9 +176,9 @@ export function createEdgePass(gl, { p, u }) {
     end();
   }
 
-  /** Round the copies, when the share `made` of them is made. over: they lie on the one sheet that has the whole print, and not each on its own. */
-  function onCopies(frame, shape, camera, made, over) {
-    const { edges: { flat: list }, copies: plan, uv } = shape, n = list.kind.length, look = inksOf(frame.theme);
+  /** Round the copies, when the share `made` of them is made. over: they lie on the one sheet that has the whole print, and not each on its own; plan: which copies. */
+  function onCopies(frame, shape, camera, made, over, plan = shape.copies) {
+    const { edges: { flat: list }, uv } = shape, n = list.kind.length, look = inksOf(frame.theme);
     if (!n) return;
     gl.bindVertexArray(flat);
     if (held.flat !== list || held.flatInks !== look) {
@@ -191,9 +199,9 @@ export function createEdgePass(gl, { p, u }) {
         const M = plan.at(i, made), left = shape.runsOut ? AWAY[plan.depth(i)] ?? 0 : 1;
         if (!M || !(left > 0)) continue;
         const size = Math.abs(M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]));
-        if (size < 0.01) continue;                                             // (seen from the side)
+        if (size < 0.01 && !frame.f.ball) continue;                            // (seen from the side)
         // (each before its own sheet and behind those that lie before that)
-        out.set([M[0], M[1], M[2], depthOf(i, plan.count, over), M[3], M[4], M[5], left, M[6], M[7], M[8], +(frame.f.kappa > 0 && size < 1 - 1e-6)], 12 * held.count++);
+        out.set([M[0], M[1], M[2], depthOf(i, plan.count, over, frame.f.ball, M === plan.at(i, 1)), M[3], M[4], M[5], left, M[6], M[7], M[8], +(frame.f.kappa > 0 && size < 1 - 1e-6)], 12 * held.count++);
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, copies); gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, 12 * held.count), gl.DYNAMIC_DRAW);
     }
@@ -207,12 +215,12 @@ export function createEdgePass(gl, { p, u }) {
     onSheet, onCopies,
     /** How much of the cut's line there is, when the figure is t shut. */
     comes: (t) => Math.min(1, (1 - t) / COMES),
-    /** The first draw of each layout (gl3.js, "what the stage is made of, and when"): nothing, in one place. */
-    first() {
+    /** The first draw of the one layout, and of the other (gl3.js, "what the stage is made of, and when"): nothing, in one place. */
+    first(copied) {
       gl.useProgram(p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      for (const b of [lines, inks, corners, copies]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, 4 * row, gl.STATIC_DRAW); }
-      gl.bindVertexArray(onWay); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
-      gl.bindVertexArray(flat); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, 24, gl.STATIC_DRAW); gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0, 1);
+      gl.bindVertexArray(copied ? flat : onWay);
+      for (const b of copied ? [corners, copies] : [lines, inks]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, 4 * row, gl.STATIC_DRAW); }
+      if (copied) { gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, 24, gl.STATIC_DRAW); gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0, 1); } else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
       Object.assign(held, { opening: null, flat: null, plan: null });
       end();
     },

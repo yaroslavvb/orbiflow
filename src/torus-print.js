@@ -185,11 +185,14 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (opened?.of !== shape || opened.one !== one || opened.pole !== pole) opened = { of: shape, one, pole, shape: openShape(page.view.m, shape, one, pole) };
     return opened.shape;
   }
+  /** Has the figure nothing on it but its two colours? */
+  const plain = () => page.print.torusMode === 'plane';
   /** What the stage is to show: the figure as it opens, from its first move until it is shut, and with a picture for as long as it wears one that was drawn for that; else as it stands. */
   function standing() {
     if (!shape) return shape;
-    const open = (rule ? journey && (journey.t < 1 || journey.tile > 0) : worn?.opens) && opening();
-    return open ? (rule ? open : inPicture(open)) : inPicture(shape);
+    // (Plain, from the press on: the closed figure with a sheet is no other than the bare one before it)
+    const open = (plain() ? journey : rule ? journey && (journey.t < 1 || journey.tile > 0) : worn?.opens) && opening();
+    return open ? (rule || plain() ? open : inPicture(open)) : inPicture(shape);
   }
   /** Draw the Pattern for the Surface, for a picture of the figure's own seen from its own place, where it stands (`standing` draws so). The Pattern's view, and the address that says it, are back when it is drawn. */
   function through(draw, standing) {
@@ -202,13 +205,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     try { return standing(draw); } finally { st.view = was; refreshView(m); }
   }
   function updateRoll() {
-    const frame = { t: 1, tile: 0, ...journey, cell, zoom, cellScale: disc.cellScale, lit: +onGlobe(page.print.kind) };
+    const frame = { t: 1, tile: 0, ...journey, cell, zoom, cellScale: disc.cellScale, plain: plain(), bare: plain() && isPainted(shape?.id), lit: +(plain() || onGlobe(page.print.kind)) };
     shown = standing();
     if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
     stage.setTorusUnfold?.(shape ? { ...frame, shape: shown } : journey && cell ? frame : null);
   }
   function unfold(frame) {
     journey = frame;
+    // (Plain, the page's own figure is drawn bare, and has a sheet only while it is open: reset)
+    if (plain() && isPainted(printedShape(page.view.m)) && !shape === !!frame) reset('plane', zoom);
     if (toWarm && !due && resting()) warm();
     // (the stage has the edges alone over the Pattern, until the way goes back from its end)
     if (lined && frame?.tile === 1) return;
@@ -304,10 +309,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function reset(mode, patZoom) {
     clearTimeout(going);
     zoom = patZoom;
-    // (Plain, the page's own figure is drawn bare, and no sheet is made of it)
+    // (Plain, the page's own figure is drawn bare, and no sheet is made of it until it opens)
     if (mode === 'tiled') { edgesOver(true); return; }
     lined = false;
-    const model = page.view.m, on = mode && printedShape(model), id = mode === 'plane' && isPainted(on) ? '' : on, painted = mode === 'paint', printKind = page.print.kind;
+    const model = page.view.m, on = mode && printedShape(model), id = mode === 'plane' && isPainted(on) && !journey ? '' : on, painted = mode === 'paint', printKind = page.print.kind;
     const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedUnfold(model) : null;
     cell = own ? ownCell(own, printKind, disc.cellScale) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) : null;
     shape = cell ? own || printedUnfold(model, cell) : null;
@@ -461,7 +466,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     get tiled() { return journey?.tile === 1; },
     /** Has the stage lines to show over the Pattern? And they go with it, where it is moved or brought nearer under them. */
     get lined() { return lined; },
-    follow() { if (lined && page.print.torusMode === 'tiled') edgesOver(); },
+    follow() { if (lined && page.print.torusMode === 'tiled') edgesOver(); else if (plain() && journey) { zoom = page.view.patZoom; standShape(); } },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.view[8])) : 0; },
     /** What the page's own figure wears, for Unfold's sheet to wear it too: null where another drawing is in front, or none is painted. `key` changes with anything of it. */

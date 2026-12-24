@@ -56,7 +56,7 @@ function makeGl(canvas, { parallel = true } = {}) {
     bindVertexArray: (v) => { corners = v; },
     enableVertexAttribArray: (i) => { (corners.slots ??= new Set()).add(i); }, disableVertexAttribArray: (i) => { corners.slots.delete(i); },
     enable: (what) => { if (what === gl.BLEND) laid = true; }, disable: (what) => { if (what === gl.BLEND) laid = false; },
-    drawElements: draw, drawArrays: draw, drawArraysInstanced: draw,
+    drawElements: draw, drawArrays: draw, drawArraysInstanced: draw, drawElementsInstanced: draw,
   };
   for (const make of ['VertexArray', 'Buffer', 'Texture', 'Framebuffer', 'Renderbuffer']) own['create' + make] = () => ({ make });
   const gl = new Proxy(own, { get(t, k) { if (k in t) return t[k]; if (!/^[A-Z0-9_]+$/.test(String(k))) return () => null; if (!names.has(k)) names.set(k, 0x10000 + names.size); return names.get(k); } });
@@ -97,19 +97,19 @@ test('the stage is made a little at a time, and the card is asked nothing while 
     assert.ok(now.length <= 1, `turn ${turns} begins one program, or finishes one: ${now}`);
   }
   assert.ok(turns < 200, 'and it comes to an end');
-  assert.equal(gl.begun.length, 9, 'the figure, its shutter, the print it may wear and the rule a torus may');
-  assert.equal(gl.log.filter((x) => x === 'finished').length, 9);
+  assert.equal(gl.begun.length, 10, 'the figure, its shutter, the print it may wear with the edges of its open tile, and the rule a torus may');
+  assert.equal(gl.log.filter((x) => x === 'finished').length, 10);
   assert.deepEqual([gl.waits, gl.early], [[], []]);
   const size = (p) => p.shaders.reduce((n, { src }) => n + src.length, 0), sizes = gl.begun.map(size);
-  assert.ok(Math.min(sizes[0], sizes[8]) > Math.max(...sizes.slice(1, 8)), `the large one that a torus wears is begun first, and last the one that it does not: ${sizes}`);
-  assert.equal(Math.min(...gl.beside), 9, 'before the meshes, all of them: they are linked beside that');
+  assert.ok(Math.min(sizes[0], sizes[8]) > Math.max(...sizes.slice(1, 8), sizes[9]), `the large one that a torus wears is begun first, and last the one that it does not, with its edges: ${sizes}`);
+  assert.equal(Math.min(...gl.beside), 10, 'before the meshes, all of them: they are linked beside that');
   assert.deepEqual([...new Set(gl.log.slice(opened))], ['framebuffer', 'begun', 'finished'], 'what else there is to ask was asked as the page was made; the canvas has its size when a figure is drawn, and not the one it stands at now');
 });
 
 test('where the browser cannot say whether a program is linked, none is asked for before a figure is to be seen', async (t) => {
   const { stage, gl } = openStage(t, { parallel: false });
   let turns = 0; while ((stage.warm(true) || stage.firstDraw(true)) && turns < 200) turns++;
-  assert.equal(gl.begun.length, 9);
+  assert.equal(gl.begun.length, 10);
   assert.ok(!gl.log.includes('finished') && !gl.ways.length, 'nor drawn with');
   stage.setPose(modelPose('torus')); stage.render(900);
   await settled();
@@ -155,7 +155,7 @@ for (const [what, [pose, dress]] of Object.entries(WEARS)) test(`a figure is not
   stage.setPose(pose); dress(stage);
   assert.equal(stage.awaiting(), true, 'a figure is due, and there is nothing to draw it with');
   for (let at = 900; at < 1000; at += 16) stage.render(at);
-  assert.equal(gl.begun.length, 8, 'the figure\'s own programs, the shutter\'s and the print\'s are begun side by side');
+  assert.equal(gl.begun.length, what.startsWith('the print') ? 9 : 8, 'the figure\'s own programs, the shutter\'s and the print\'s (its edges\' with it) are begun side by side');
   assert.deepEqual(drawn(), [], 'and what the canvas shows goes on standing');
   assert.equal(stage.awaiting(), true, 'which the page is told, and does not take for its rest');
   stage.veil(true); assert.equal(stage.awaiting(), false, 'under a sheet nobody waits for it'); stage.veil(false);

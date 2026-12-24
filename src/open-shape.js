@@ -11,11 +11,11 @@
 //                         figure's middle at the origin, its size 1, x to the right, y up and z to the eye that looks at its front; `home` carries its places to the pattern
 //        pole             on the hyperbolic plane, which disc it opens into: 1 Poincaré's, 0 Klein's (disc-pole.js). The tile's frame, its cut and its copies are the same in both
 //        sheet            the open sheet of the same figure, where it is there already (of the other disc's opening)
-//        -> { plane, n, tri, uv, places, closed, into, wide, broad, reach, size, unit, turn3, petals, outward, ways, ring, unbend, seams, left, rims, flat, copiesTo(far), … } or null.
+//        -> { plane, n, tri, uv, places, closed, into, wide, broad, reach, size, unit, turn3, petals, outward, ways, ring, unbend, seams, left, rims, comma, flat, copiesTo(far), … } or null.
 //           uv: where a point lies in Poincaré's disc, `wide` how far that goes out; broad: how far it goes out in the disc it opens into;
 //           into: from the tile's frame to the figure's places; outward: is the front of a triangle the figure's outside; left: how much there is left to see of a point
 //           where an end runs on for ever (null: of all of it all); rims: its mirrors' rims and the lines it passes through itself along, as points of the tile; edges: its border, stretch by
-//           stretch (open-edges.js, edgesOf)
+//           stretch (open-edges.js, edgesOf); comma: where its motif lies (open-comma.js)
 //   openMesh(opening)     the mesh on its way, at(t): 1 closed, 0 flat
 //   paperOf(worn)         that figure, of the page's own as it wears its print (skin-sheet.js)
 //
@@ -28,6 +28,7 @@ import { inner, middleOfPlaces, openSheet } from './open-sheet.js';
 import { createUnbend, turnsOf } from './unbend.js';
 import { createOpenCopies, seamsOf, waysOf } from './open-copies.js';
 import { edgesOf } from './open-edges.js';
+import { commaIn } from './open-comma.js';
 import { seenAt } from './disc-pole.js';
 import { closedSeams, computeSeamNormals } from './double-mesh.js';
 import { leftAt } from './rim.js';
@@ -321,9 +322,12 @@ export function* openParts(figure, { pole = 1, sheet = null } = {}) {
   const ring = rimOf(plane, O, P), rim = ring || O.border.map((b) => b.from), ringAt = rim.map((i) => P[i]);
   const sides = O.sides.map(inTile), mirrors = O.mirrors.map(inTile), ways = waysOf(plane, sides, mirrors, ringAt);
   yield;
+  // (looked for from a few hundred of the tile's points)
+  const every = Math.max(1, Math.floor(n / 300)), at = (i) => [uv[2 * i], uv[2 * i + 1]], comma = commaIn(O.border.flatMap((b) => b.points.slice(0, -1)).map(at), Array.from({ length: Math.floor(n / every) }, (_, i) => at(i * every)), plane.kappa);
+  yield;
   let tile = null, copies = null;
   return {
-    plane, pole, n, tri, uv, places, closed, into, outward: outwardOf(closed, tri), wide, broad, reach, size, unit: long / size, turn3, petals: O.petals, border: O.border, ways, ring: ringAt, unbend, seams, fade: O.fade, left: leftOf(figure, O.closed), rims: rimsOf(O.border), edges: edgesOf(O.border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
+    comma, plane, pole, n, tri, uv, places, closed, into, outward: outwardOf(closed, tri), wide, broad, reach, size, unit: long / size, turn3, petals: O.petals, border: O.border, ways, ring: ringAt, unbend, seams, fade: O.fade, left: leftOf(figure, O.closed), rims: rimsOf(O.border), edges: edgesOf(O.border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
     /** The tile alone, light enough to be drawn for every copy. */
     get flat() {
       if (!tile) {
