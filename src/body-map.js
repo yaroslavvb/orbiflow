@@ -345,8 +345,8 @@ export function finish(knife, triTile, { tiles, ref, root, near, base, polys = r
 
 /** The hyperbolic triangle's area, near enough for telling which way round it lies and how large it is: from its corners' places. */
 const areaOf = (P, a, b, c) => {
-  const det = P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]), side = (p, q) => P[p + 2] * P[q + 2] - P[p] * P[q] - P[p + 1] * P[q + 1];
-  return (2 * det) / (1 + side(a, b) + side(b, c) + side(c, a));
+  const ax = P[a], ay = P[a + 1], az = P[a + 2], bx = P[b], by = P[b + 1], bz = P[b + 2], cx = P[c], cy = P[c + 1], cz = P[c + 2];
+  return (2 * (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx))) / (1 + az * bz - ax * bx - ay * by + bz * cz - bx * cx - by * cy + cz * az - cx * ax - cy * ay);
 };
 /** The number of an edge of the closed body: the same on every side of a sewn edge and of a cut. */
 const SPAN = 4194304, edgeOf = (twin, a, b) => { const p = twin[a], q = twin[b]; return p < q ? p * SPAN + q : q * SPAN + p; };
@@ -413,7 +413,10 @@ const LONG = 0.3;
 const SQUEEZED = 0.1;
 /** How often it may be made finer, each time only what the last has made being looked at again; an edge shorter than this is left as it is, and so is a triangle as thin as that, a splinter that nobody sees and that halving leaves a splinter. */
 const ROUNDS = 12, SHORT = 2e-3, THIN = 1e-4;
-/** The settings a body is made ready for, the likelier first: the model's own; then each cut's Twist and Length half way to where his hand may take them; then all the way. */
+/**
+ * The settings a body is made ready for, beside the model's own: each cut's Twist and Length half way to where his hand may take them, and all the way. What is well all
+ * the way is well half way, but where a cut is long, or the model far from the reference: there may be no end to it then, and half way, the likelier, has the first go.
+ */
 const REACHES = [[{ tw: -0.25 }, { tw: 0.25 }, { len: 0.85 }, { len: 1.2 }], [{ tw: -0.5 }, { tw: 0.5 }, { len: 0.7 }, { len: 1.5 }]];
 /**
  * What a slider does to a cut as long as 8, half a turn round it, no mesh can follow, nor any eye: each round leaves as much to be halved as the last. So a body
@@ -432,15 +435,17 @@ function ready(body, model) {
     // (a slider changes the hexagons of the pants beside its cut, and no other)
     return { hexagons: hexagonsOf(body, { st: other, geo: geometry(other) }), pants: [...new Set(geo.sides[c].map((q) => q.y))] };
   };
-  const cuts = Object.keys(st.cuts).filter((c) => isJoint(st.cuts[c]));
-  // (its own setting again after each of the others: a triangle that was well as a whole need not be so in its parts)
-  for (const settings of [own, ...REACHES.flatMap((l) => [cuts.flatMap((c) => l.map((r) => at(c, r))), own])]) {
+  const cuts = Object.keys(st.cuts).filter((c) => isJoint(st.cuts[c])), { n } = body, go = (settings) => {
     for (let round = 0, fresh = null; round < ROUNDS; round++) {
       const marked = tooCoarse(body, settings, fresh, settings === own && round < 2);
       if (!marked.size || body.n + marked.size > (settings === own ? MOST : FOR_SLIDERS) || (settings !== own && marked.size * SHARE > body.n)) break;
       ({ body, fresh } = halve(body, marked));
     }
-  }
+  };
+  go(own);
+  // (its own setting again after the others: a triangle that was well as a whole need not be so in its parts)
+  const hard = body.n > n || cuts.some((c) => straightAt(geo, c, st.cuts[c].len) > 0);
+  for (const l of hard ? REACHES : REACHES.slice(1)) { go(cuts.flatMap((c) => l.map((r) => at(c, r)))); go(own); }
   return body;
 }
 
@@ -450,8 +455,8 @@ function ready(body, model) {
  */
 function squeezed({ tri, twin, P }, js, about, area0, img, sum, marked) {
   const least = Math.cosh(SHORT), far = (p, q) => P[3 * p + 2] * P[3 * q + 2] - P[3 * p] * P[3 * q] - P[3 * p + 1] * P[3 * q + 1];
-  for (const j of about) for (let k = 0; k < 3; k++) { const v = 2 * tri[3 * j + k]; sum[v] = sum[v + 1] = 0; }
-  for (const j of about) for (let k = 0; k < 3; k++) { const v = 2 * tri[3 * j + k]; sum[v] += Math.abs(img[j]); sum[v + 1] += area0[j]; }
+  for (const j of about) for (let k = 3 * j; k < 3 * j + 3; k++) { const v = 2 * tri[k]; sum[v] = sum[v + 1] = 0; }
+  for (const j of about) for (let k = 3 * j; k < 3 * j + 3; k++) { const v = 2 * tri[k]; sum[v] += Math.abs(img[j]); sum[v + 1] += area0[j]; }
   for (const j of js) {
     const a = tri[3 * j], b = tri[3 * j + 1], c = tri[3 * j + 2];
     // (nor is one to be judged by a thin one beside it that the map swells)
@@ -463,25 +468,32 @@ function squeezed({ tri, twin, P }, js, about, area0, img, sum, marked) {
 
 /** The edges (edgeOf) that are to be halved, of the triangles `fresh`, or of all. long: those that are too long in the model's own pattern, too. */
 function tooCoarse(body, settings, fresh, long) {
-  const { n, tri, triTile, twin, P, tiles: { list } } = body, count = triTile.length, marked = new Set(), isFresh = new Uint8Array(count), look = body.polys.map(() => []);
+  const { n, tri, triTile, twin, P, tiles: { list } } = body, count = triTile.length, marked = new Set(), isFresh = new Uint8Array(count);
   if (fresh) for (const j of fresh) isFresh[j] = 1; else isFresh.fill(1);
-  // (with those about them, to be compared with)
-  const by = new Uint8Array(n), area0 = new Float64Array(count), img = new Float64Array(count), places = new Float64Array(3 * n), sum = new Float64Array(2 * n), told = new Int32Array(n).fill(-1);
+  // for each pair of pants the triangles to be looked at, and those about them, to be compared with
+  const look = body.polys.map(() => []), about = body.polys.map(() => []), by = new Uint8Array(n), area0 = new Float64Array(count), img = new Float64Array(count), places = new Float64Array(3 * n), sum = new Float64Array(2 * n), told = new Int32Array(n).fill(-1);
   for (let j = 0; j < count; j++) if (isFresh[j]) by[tri[3 * j]] = by[tri[3 * j + 1]] = by[tri[3 * j + 2]] = 1;
-  for (let j = 0; j < count; j++) if (by[tri[3 * j]] || by[tri[3 * j + 1]] || by[tri[3 * j + 2]]) { look[list[triTile[j]].y].push(j); area0[j] = areaOf(P, 3 * tri[3 * j], 3 * tri[3 * j + 1], 3 * tri[3 * j + 2]); }
+  for (let j = 0; j < count; j++) if (by[tri[3 * j]] || by[tri[3 * j + 1]] || by[tri[3 * j + 2]]) { (isFresh[j] ? look : about)[list[triTile[j]].y].push(j); area0[j] = areaOf(P, 3 * tri[3 * j], 3 * tri[3 * j + 1], 3 * tri[3 * j + 2]); }
   // (all in the hexagon's own frame, where a back one is seen from behind: far out in the pattern the numbers are so long that a small area is lost in them)
+  const map = (H, js, time) => {
+    for (const j of js) {
+      const side = list[triTile[j]].par ? -1 : 1, a = tri[3 * j], b = tri[3 * j + 1], c = tri[3 * j + 2];
+      if (told[a] !== time) { told[a] = time; pointIn(body, H, side, a, places, 3 * a); }
+      if (told[b] !== time) { told[b] = time; pointIn(body, H, side, b, places, 3 * b); }
+      if (told[c] !== time) { told[c] = time; pointIn(body, H, side, c, places, 3 * c); }
+      img[j] = side * areaOf(places, 3 * a, 3 * b, 3 * c);
+    }
+  };
   settings.forEach(({ hexagons, pants }, time) => {
-    const about = pants.flatMap((y) => look[y]), js = about.filter((j) => isFresh[j]);
-    for (const j of about) {
-      const { y, par } = list[triTile[j]], side = par ? -1 : 1;
-      for (let k = 0; k < 3; k++) { const v = tri[3 * j + k]; if (told[v] !== time) { told[v] = time; pointIn(body, hexagons[y], side, v, places, 3 * v); } }
-      img[j] = side * areaOf(places, 3 * tri[3 * j], 3 * tri[3 * j + 1], 3 * tri[3 * j + 2]);
-    }
-    if (long) {
+    for (const y of pants) {
+      map(hexagons[y], look[y], time);
+      // (few are so small at all: only then what is about them is worth the asking)
+      const small = look[y].filter((j) => img[j] < SQUEEZED * area0[j]);
+      if (small.length) { map(hexagons[y], about[y], time); squeezed(body, small, look[y].concat(about[y]), area0, img, sum, marked); }
+      if (!long) continue;
       const most = Math.cosh(LONG), far = (p, q) => places[3 * p + 2] * places[3 * q + 2] - places[3 * p] * places[3 * q] - places[3 * p + 1] * places[3 * q + 1];
-      for (const j of js) for (let k = 0; k < 3; k++) { const a = tri[3 * j + k], b = tri[3 * j + ((k + 1) % 3)]; if (far(a, b) > most) marked.add(edgeOf(twin, a, b)); }
+      for (const j of look[y]) for (let k = 0; k < 3; k++) { const a = tri[3 * j + k], b = tri[3 * j + ((k + 1) % 3)]; if (far(a, b) > most) marked.add(edgeOf(twin, a, b)); }
     }
-    squeezed(body, js, about, area0, img, sum, marked);
   });
   return marked;
 }

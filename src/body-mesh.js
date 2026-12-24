@@ -17,6 +17,7 @@
 //   createKnife({ X, N, P, tri }) -> { n, count, X, N, P, tri, pt(i), each(of), cut(f, which, how), hold(i), mend(eps), done() }     the mesh, to be cut finer: see below
 //   partedAt(v, m, first) -> triangles     a triangle parted at points on its edges
 //   sewn(X, eps)       -> for each point the first one that stands where it does; epsOf(body): how near that is
+//   sidesOver(tri, n, id) -> for each side of a triangle the side of the other triangle there
 //   litAsOne(X, tri, weld, way) -> the normals of a closed mesh, sewn points lit as one
 
 import { DOUBLE, doubleDomain } from './double-domain.js';
@@ -137,10 +138,10 @@ export function createKnife(mesh) {
       const parents = [], next = (at) => (at % 3 === 2 ? at - 2 : at + 1);
       for (let pass = 0; pass < 9; pass++) {
         // the edges of the sheet, with a triangle on one side alone; and of those the ones that are not met from their other side
-        const edge = new Map(), left = new Map();
-        for (let at = 0; at < T.n; at++) { const a = T.a[at], b = T.a[next(at)], key = a < b ? a * 4194304 + b : b * 4194304 + a; if (!edge.delete(key)) edge.set(key, at); }
-        const own = [...new Set([...edge.values()].flatMap((at) => [T.a[at], T.a[next(at)]]))], first = sewn(Float64Array.from(own.flatMap((v) => [X.a[3 * v], X.a[3 * v + 1], X.a[3 * v + 2]])), eps), id = new Map(own.map((v, i) => [v, first[i]]));
-        for (const at of edge.values()) { const a = id.get(T.a[at]), b = id.get(T.a[next(at)]), key = a < b ? a * 4194304 + b : b * 4194304 + a; if (!left.delete(key)) left.set(key, at); }
+        const edge = [], left = new Map();
+        sidesOver(T.a.subarray(0, T.n), P.n / 3).forEach((o, at) => { if (o < 0) edge.push(at); });
+        const own = [...new Set(edge.flatMap((at) => [T.a[at], T.a[next(at)]]))], first = sewn(Float64Array.from(own.flatMap((v) => [X.a[3 * v], X.a[3 * v + 1], X.a[3 * v + 2]])), eps), id = new Map(own.map((v, i) => [v, first[i]]));
+        for (const at of edge) { const a = id.get(T.a[at]), b = id.get(T.a[next(at)]), key = a < b ? a * 4194304 + b : b * 4194304 + a; if (!left.delete(key)) left.set(key, at); }
         if (!left.size) break;
         const ends = [...new Set([...left.values()].flatMap((at) => [id.get(T.a[at]), id.get(T.a[next(at)])]))].map((i) => own[i]), done = new Set();
         for (const at of left.values()) {
@@ -194,6 +195,24 @@ export function partedAt(v, m, first = 0) {
 
 /** Nearer than this two points of a body are one. (A painted figure's points come in short numbers, and the two of a sewn edge may be 4e-7 of its size apart.) */
 export const epsOf = ({ smooth, size }) => (smooth ? 2e-7 : 1.5e-6) * size;
+
+/**
+ * For each side of a triangle, by 3j + k from its corner k to the next, the side of the other triangle there, or −1 where there is none. n: how many points there are;
+ * id: the number each goes by, if two of them can be one. (A splinter two of whose corners are one point has no sides.)
+ */
+export function sidesOver(tri, n, id = null) {
+  const over = new Int32Array(tri.length).fill(-1), first = new Int32Array(n).fill(-1), next = new Int32Array(tri.length), name = (i) => (id ? id[tri[i]] : tri[i]), end = (i) => name(i % 3 === 2 ? i - 2 : i + 1);
+  for (let i = 0; i < tri.length; i++) {
+    const a = name(i), b = end(i), c = name(i - (i % 3) + ((i + 2) % 3));
+    if (a === b || b === c || c === a) continue;
+    // (the sides that begin at a point stand in a row; the one beyond runs the other way, but over the sewn edge of a cross-cap)
+    let o = first[b];
+    while (o >= 0 && !(over[o] < 0 && end(o) === a)) o = next[o];
+    if (o < 0) for (o = first[a]; o >= 0 && !(over[o] < 0 && end(o) === b); ) o = next[o];
+    if (o >= 0) { over[i] = o; over[o] = i; } else { next[i] = first[a]; first[a] = i; }
+  }
+  return over;
+}
 
 /** Points that are one on the closed body: for each the first of them. */
 export function sewn(X, eps = 2e-7) {

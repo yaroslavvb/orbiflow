@@ -86,9 +86,16 @@ test('with every cut twisted at once a point of the body still has one place in 
 });
 
 test('the painted figures have a body too', () => {
-  for (const address of ['k=o2', 'k=o33']) {
+  for (const address of ['k=o2', 'k=o33', 'k=o222', 'k=22222']) {
     const { m, B } = at(address), { sum, turned } = areas(B, m);
     assert.ok(!B.base.smooth && turned === 0 && cracks(B) === 0 && Math.abs(sum - areaOfState(m.st)) < 1e-6, `${address}: ${turned} turned, area ${sum}`);
+  }
+  // and after every cut that he may make on one. (A pair of pants with two cone points of order 2 is squeezed to a segment, and holds nothing)
+  for (let a = 0; a < 5; a++) for (let b = a + 1; b < 5; b++) {
+    const { B } = at('k=22222'), m = decode('k=22222'), before = { ...m }, tok = endTokens(m);
+    doCut(m, tok.end(String(a)), tok.end(String(b)));
+    const A = bodyAfter(B, before, m), { sum, turned } = areas(A, m), C = cutBody(A, m);
+    assert.ok(fits(A, m) && turned === 0 && cracks(A) === 0 && cracks(C) === 0 && C.open.pieces.length === 2 && Math.abs(sum - areaOfState(m.st)) < 1e-6, `22222 cut about ${a} and ${b}: ${turned} turned, area ${sum}`);
   }
   // (a surface with a mirror that has corners is told in no words yet)
   assert.equal(bodyFor(makeModel(parseSignature('*2233'))), null);
@@ -238,8 +245,8 @@ function roundOf(B, m, L) {
 
 test('the loop is found for every two ends that he may choose, whatever the sliders are', () => {
   // (with several Twists far round at once a cut 7 long has a triangle turned over here and there, where the loop goes back by its width)
-  for (const [address, twists, most] of [['k=oo', [0.31, -0.2, 0.44], 1e-6], ['k=ooo', [-0.4, 0.27, 0.5, 0.36, -0.29, 0.18], 1e-6], [ONE, [0.1, -0.3, 0.2, -0.45, 0.4, 0.35], 0.01]]) {
-    const { B } = at(address), m = decode(address), tok = endTokens(m), ends = [...'AaBbCc'].flatMap((x) => { try { return [tok.end(x)]; } catch { return []; } });
+  for (const [address, twists, most] of [['k=oo', [0.31, -0.2, 0.44], 1e-6], ['k=ooo', [-0.4, 0.27, 0.5, 0.36, -0.29, 0.18], 1e-6], [ONE, [0.1, -0.3, 0.2, -0.45, 0.4, 0.35], 0.01], ['k=o222', [0.3, -0.45, 0.2], 1e-6]]) {
+    const { B } = at(address), m = decode(address), tok = endTokens(m), ends = [...'AaBbCc012'].flatMap((x) => { try { return [tok.end(x) || []].flat(); } catch { return []; } });
     Object.keys(m.st.cuts).forEach((c, k) => setTw(m, c, twists[k]));
     let many = 0;
     for (const a of ends) for (const b of ends) {

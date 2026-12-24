@@ -29,10 +29,10 @@
 //   hitOn(mesh, positions, from, way) -> { tri, at, t } | null       what a ray meets first
 //   endAt(cut, tri, at) -> { piece, y, i, key, c, f, s, off }        the piece a point of the body belongs to, and the end of it that is nearest (off: how far)
 
-import { apply, inv, mdot, mul, tx } from './hyp.js';
+import { apply, I3, inv, mdot, mul, tx } from './hyp.js';
 import { findArc } from './carve.js';
 import { keyOf, stepOf } from './tree.js';
-import { createKnife } from './body-mesh.js';
+import { createKnife, sidesOver } from './body-mesh.js';
 import { createTiles, finish, inHexagons, isJoint, ON_LINE, trueMotion } from './body-map.js';
 
 /** How far the pieces stand apart, and how wide a cuff is: in radii of the body. */
@@ -296,25 +296,61 @@ function pointsOfEnd(cut, y, i) {
   return out;
 }
 
-/** Beside the rim, on the outline of the body as the home eye sees it: a name there stands clear of the body, and says which side of the gap it is of. */
+/** What the home eye sees of the body with its pieces apart, coarsely: is there any of it before or behind the place x? */
+function shadowOf({ X, n, tri, base: { eye, up, middle, size }, open: { D } }) {
+  const CELLS = 128, wide = (2.8 * size) / CELLS, right = cross(up, eye), seen = new Uint8Array(CELLS * CELLS), U = new Float64Array(n), V = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = X[3 * i] + D[3 * i] - middle[0], y = X[3 * i + 1] + D[3 * i + 1] - middle[1], z = X[3 * i + 2] + D[3 * i + 2] - middle[2];
+    U[i] = (x * right[0] + y * right[1] + z * right[2]) / wide + CELLS / 2; V[i] = (x * up[0] + y * up[1] + z * up[2]) / wide + CELLS / 2;
+  }
+  for (let j = 0; j < tri.length; j += 3) {
+    const a = tri[j], b = tri[j + 1], c = tri[j + 2], ax = U[a], ay = V[a], bx = U[b], by = V[b], cx = U[c], cy = V[c], area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    // (the side that the home eye sees is enough)
+    if (area > 0) continue;
+    const x1 = Math.min(CELLS - 1, Math.max(ax, bx, cx)), y1 = Math.min(CELLS - 1, Math.max(ay, by, cy));
+    for (let y = Math.max(0, Math.floor(Math.min(ay, by, cy))); y <= y1; y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x <= x1; x++) {
+      const p = x + 0.5, q = y + 0.5;
+      if ((bx - ax) * (q - ay) - (by - ay) * (p - ax) <= 0 && (cx - bx) * (q - by) - (cy - by) * (p - bx) <= 0 && (ax - cx) * (q - cy) - (ay - cy) * (p - cx) <= 0) seen[y * CELLS + x] = 1;
+    }
+  }
+  return (p) => { const d = sub(p, middle), x = Math.floor(dot(d, right) / wide + CELLS / 2), y = Math.floor(dot(d, up) / wide + CELLS / 2); return x >= 0 && y >= 0 && x < CELLS && y < CELLS && seen[y * CELLS + x] === 1; };
+}
+/** How far from its rim a name stands, and how near two names of different cuts may come to each other in the home eye's view, in radii of the body. */
+const BY_NAME = 0.09, CROWDED = 0.22;
+
+/**
+ * Beside the rim, where the home eye sees none of the body behind the name: outside its outline, or in a hole; and if there are several such places, one that is far
+ * from the names of the other cuts, and from the middle. The two names of a cut stand at one point of it, each on its own side of the gap.
+ */
 export function namesOn(cut) {
-  const { ref: { st }, base: { eye, middle }, X, N, sides, twin } = cut, out = [], seen = new Set();
+  const { ref: { st }, base: { eye, middle, size }, open: { D }, X, N, sides } = cut, covers = shadowOf(cut), flat = (x) => { const a = dot(x, eye); return x.map((v, q) => v - a * eye[q]); }, things = [], seen = new Set();
+  // a cut has two ends there, and any other end of the surface is by itself
+  sides.forEach((side) => { if (side.s === 0) things.push([side, sides[side.other]]); });
   st.pants.forEach((p, y) => p.forEach((e, i) => {
-    if (e.twin || e.k !== undefined) return;
-    const side = sides.find((x) => x.y === y && x.i === i), key = keyOf(e), s = side ? side.s : e.s;
+    const key = keyOf(e);
     // (a cut that is not shown has no ends)
-    if ((!side && e.c !== undefined && isJoint(st.cuts[e.c])) || seen.has(key + ':' + (s ?? ''))) return;
-    seen.add(key + ':' + (s ?? ''));
-    const points = side ? side.rim : pointsOfEnd(cut, y, i);
-    let best = -1, most = -Infinity;
-    // (the two names of a cut stand at one point of it)
-    const lead = side && side.s === 1 ? sides[side.other].rim : points;
-    lead.forEach((v, k) => { const d = sub(at3(X, v), middle), a = dot(d, eye), off = Math.hypot(...d.map((t, q) => t - a * eye[q])) + 1e-3 * a; if (off > most) { most = off; best = k; } });
-    if (best < 0) return;
-    const v = points[best], normal = at3(N, v);
-    out.push({ key, c: e.c, s, f: e.f, y, i, point: v, x: at3(X, v), out: side ? unit(normal.map((t, q) => t + 0.8 * inward(cut, side, best)[q])) : normal });
+    if (e.twin || e.k !== undefined || (e.c !== undefined && isJoint(st.cuts[e.c])) || seen.has(key)) return;
+    seen.add(key);
+    things.push([{ key, c: e.c, s: e.s, f: e.f, y, i, rim: pointsOfEnd(cut, y, i) }]);
   }));
-  return out;
+  /** The way out from the k-th point of a rim: away from the body, and to the side's own piece. */
+  const outOf = (x, k) => { const n = at3(N, x.rim[k]); return x.count === undefined ? n : unit(inward(cut, x, k).map((t, q) => n[q] + 0.8 * t)); };
+  const spot = (x, k) => { const v = x.rim[k], o = outOf(x, k); return [0, 1, 2].map((q) => X[3 * v + q] + D[3 * v + q] + BY_NAME * size * o[q]); };
+  // for each point of the rim how good a place it is, but for the names of the others, and where its names stand in the home eye's view
+  const choices = things.map((ends) => ends[0].rim.map((v, k) => {
+    const d = sub(at3(X, v), middle), spots = ends.map((x) => spot(x, k));
+    return { good: Math.hypot(...flat(d)) + 1e-3 * dot(d, eye) + 10 * size * spots.filter((p) => !covers(p)).length, spots: spots.map(flat) };
+  }));
+  // (each chooses with the others where they are; after a time or two none moves any more)
+  const at = things.map(() => -1), names = things.map(() => []);
+  for (let round = 0; round < 3; round++) choices.forEach((places, t) => {
+    const others = names.filter((_, o) => o !== t).flat();
+    let best = -1, most = -Infinity;
+    places.forEach(({ good, spots }, k) => { for (const p of spots) for (const o of others) good -= 10 * Math.max(0, CROWDED * size - Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2])); if (good > most) { most = good; best = k; } });
+    at[t] = best;
+    names[t] = best < 0 ? [] : places[best].spots;
+  });
+  return things.flatMap((ends, t) => (at[t] < 0 ? [] : ends.map((x) => ({ key: x.key, c: x.c, s: x.s, f: x.f, y: x.y, i: x.i, point: x.rim[at[t]], x: at3(X, x.rim[at[t]]), out: outOf(x, at[t]) }))));
 }
 /** The way from the rim into the side's own piece, along the body, at the k-th of its points. */
 function inward({ X, N }, { rim, s }, k) {
@@ -363,23 +399,19 @@ export function endAt(cut, j, at) {
 
 // ---- the loop about two ends --------------------------------------------------------------------------------------------
 
-const NONE = -1, SPAN = 4194304, overOf = new WeakMap();
-/** For each side of a triangle, by 3j + k from its corner k to the next, the side of the other triangle there, over a sewn edge and over a cut too. */
-function sidesOver({ tri, twin }) {
-  const had = overOf.get(tri);
-  if (had) return had;
-  const over = new Int32Array(tri.length).fill(NONE), first = new Map();
-  for (let j = 0; j < tri.length; j += 3) {
-    const v = [twin[tri[j]], twin[tri[j + 1]], twin[tri[j + 2]]];
-    // (a splinter two of whose corners are one point of the body is nothing to go over)
-    if (v[0] === v[1] || v[1] === v[2] || v[2] === v[0]) continue;
-    for (let k = 0; k < 3; k++) {
-      const p = v[k], q = v[(k + 1) % 3], key = p < q ? p * SPAN + q : q * SPAN + p, o = first.get(key);
-      if (o === undefined) first.set(key, j + k); else { over[j + k] = o; over[o] = j + k; }
-    }
+/** For each body the sides of its triangles, over its sewn edges and its cuts too (sidesOver): kept with its triangles. */
+const overOf = new WeakMap(), over = ({ tri, twin, n }) => { if (!overOf.has(tri)) overOf.set(tri, sidesOver(tri, n, twin)); return overOf.get(tri); };
+/**
+ * The hexagons that a side of the hexagon y, par can lead to: [{ y, par, M, steps }], M where it stands beside this one, steps the way there. Mostly it is one step; but
+ * a pair of pants with two cone points of order 2 is squeezed to a segment and holds nothing of the print, and the way goes on through it.
+ */
+function beyondOf(geo, y, par) {
+  const out = [], todo = [{ y, par, M: I3, steps: [] }];
+  for (const a of todo) for (const r of geo.nb[a.y][a.par]) {
+    const b = { y: r.y, par: r.par, M: mul(a.M, r.M), steps: [...a.steps, { y: a.y, par: a.par, via: r.via }] };
+    if (!geo.hex[r.y].flat) out.push(b); else if (b.steps.length < 5) todo.push(b);
   }
-  overOf.set(tri, over);
-  return over;
+  return out;
 }
 /**
  * The loop is drawn so far to the left of its line. A line that he may cut along can be a curve the mesh is cut along already, a hidden cut or a seam: its points
@@ -397,7 +429,7 @@ export function loopOn(body, model, [a, b]) {
   let arc;
   try { arc = findArc(st, a, b, geo); } catch { return null; }
   if (!arc || arc.tooLong) return null;
-  const { len } = arc, Q = inHexagons(body, model), over = sidesOver(body), own = new Map(), h = [0, 0, 0];
+  const { len } = arc, Q = inHexagons(body, model), across = over(body), own = new Map(), h = [0, 0, 0];
   triTile.forEach((t, j) => { const key = 2 * list[t].y + list[t].par; if (!own.has(key)) own.set(key, []); own.get(key).push(j); });
   // K, in the frame of a hexagon: the motion that takes the way along the x axis to the line; its second column is the line's normal
   const height = (K, j, k) => { const i = 3 * tri[3 * j + k]; return Q[i] * K[1] + Q[i + 1] * K[4] - Q[i + 2] * K[7] - BESIDE; };
@@ -405,7 +437,7 @@ export function loopOn(body, model, [a, b]) {
   const crossing = (K, F, j, k) => { const l = (k + 1) % 3, i = 3 * tri[3 * j + k], o = 3 * tri[3 * j + l], u = Math.max(0, Math.min(1, h[k] / (h[k] - h[l]))), z = apply(F, [0, 1, 2].map((d) => (1 - u) * Q[i + d] + u * Q[o + d])); return { s: Math.atanh(z[0] / z[2]), u }; };
   // the triangle the line begins in: looked for in the hexagon that holds the beginning, and in those about it, for a Twist slides the print over the hexagon's sides
   const tiles = createTiles(geo, st.root, 0, geo.M[st.root]), todo = [tiles.find([arc.K[2], arc.K[5], arc.K[8]])], seen = new Set(todo);
-  let j = NONE, k = NONE, K = null, u = 0, s = 0, up = false;
+  let j = -1, k = -1, K = null, u = 0, s = 0, up = false;
   for (let q = 0; q < todo.length && q < 400 && j < 0; q++) {
     const { y, par, M } = tiles.list[todo[q]], F = mul(inv(arc.K), M), own1 = mul(inv(M), arc.K);
     for (const o of own.get(2 * y + par) || []) {
@@ -420,7 +452,7 @@ export function loopOn(body, model, [a, b]) {
   }
   if (j < 0) return null;
   // from there triangle by triangle, over the sides that the line crosses, until it is back. (Of the side it comes over, the end k is on the same hand all the way: up)
-  const inOwn = (t, i) => apply(inv(list[t].M), at3(P, i)), first = 3 * j + k, began = s, out = { len, tri: [], at: [], x: [], n: [] };
+  const inOwn = (t, i) => apply(inv(list[t].M), at3(P, i)), sides = new Map(), first = 3 * j + k, began = s, out = { len, tri: [], at: [], x: [], n: [] };
   let gone = 0;
   for (let steps = 0; ; steps++) {
     if (steps && 3 * j + k === first && Math.abs(gone + s - began - len) < 1e-3) break;
@@ -429,7 +461,7 @@ export function loopOn(body, model, [a, b]) {
     at[k] = 1 - u; at[l] = u;
     out.tri.push(j); out.at.push(...at); out.x.push(...mix(X)); out.n.push(...unit(mix(N)));
     for (let q = 0; q < 3; q++) h[q] = height(K, j, q);
-    const exit = (h[c] >= 0) === up ? l : c, beyond = over[3 * j + exit];
+    const exit = (h[c] >= 0) === up ? l : c, beyond = across[3 * j + exit];
     if (beyond < 0) return null;
     ({ s, u } = crossing(K, inv(K), j, exit));
     const o = (beyond - (beyond % 3)) / 3, e = beyond % 3, a1 = tri[3 * j + exit], b1 = tri[3 * j + ((exit + 1) % 3)], a2 = tri[3 * o + ((e + 1) % 3)], b2 = tri[3 * o + e];
@@ -437,11 +469,12 @@ export function loopOn(body, model, [a, b]) {
       // (into another hexagon, or over a sewn edge: the reference says which step of the pattern it is)
       const t = list[triTile[j]], z = list[triTile[o]], pa = inOwn(triTile[j], a1), pb = inOwn(triTile[j], b1), qa = inOwn(triTile[o], a2), qb = inOwn(triTile[o], b2);
       const off = (M) => { const x = M ? apply(M, qa) : qa, y = M ? apply(M, qb) : qb; return Math.hypot(x[0] - pa[0], x[1] - pa[1], y[0] - pb[0], y[1] - pb[1]); };
-      let least = t.y === z.y && t.par === z.par ? off(null) : Infinity, via = null;
-      for (const r of ref.geo.nb[t.y][t.par]) if (r.y === z.y && r.par === z.par) { const d = off(r.M); if (d < least) { least = d; via = r.via; } }
+      if (!sides.has(2 * t.y + t.par)) sides.set(2 * t.y + t.par, beyondOf(ref.geo, t.y, t.par));
+      let least = t.y === z.y && t.par === z.par ? off(null) : Infinity, way = [];
+      for (const r of sides.get(2 * t.y + t.par)) if (r.y === z.y && r.par === z.par) { const d = off(r.M); if (d < least) { least = d; way = r.steps; } }
       if (!(least < 1e-3)) return null;
       // (made a motion again each time: what is wrong with its last digit grows with the square of the way)
-      K = trueMotion(mul(via ? mul(inv(stepOf(geo, t.y, t.par, via).M), K) : K, tx(s)));
+      K = trueMotion(mul(way.reduce((A, step) => mul(inv(stepOf(geo, step.y, step.par, step.via).M), A), K), tx(s)));
       gone += s; s = 0;
     }
     // (it goes over that side the other way round)
