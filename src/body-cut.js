@@ -18,9 +18,9 @@
 //          band    for each triangle the side whose cuff it is of, or −1
 //          open    how its points stand apart, all its cuts open (spreadOf)
 //        It holds for as long as the same cuts are shown and fits(body, model): a Length and a Twist change nothing of it.
-//   spreadOf(cut, { cuts, gap }) -> { D, pieces, pieceOf, piece, gaps }     where the points go when these of its cuts are open
+//   spreadOf(cut, { cuts, gap }) -> { D, pieces, pieceOf, piece, gap }     where the points go when these of its cuts are open
 //        D       a vector for each point: it stands at X + apart·D, apart from 0 (closed) to 1
-//        pieces  [{ pants, shift }], pieceOf: for each pair of pants the number of its piece, piece: for each triangle; gaps: how wide each cut opens
+//        pieces  [{ pants, shift }], pieceOf: for each pair of pants the number of its piece, piece: for each triangle; gap: how wide the cuts open, every one as wide
 //        With a part of its cuts the rest stay closed: so a new cut can open while those before it stand open already.
 //   standAt(cut, spread, apart, out) -> out     the positions, three numbers a point
 //   namesOn(cut, { eye, up })  -> [{ key, c, s, f, y, i, point, x, out }]   where each end's name stands: beside the point, and the way out from there. A point has a
@@ -175,7 +175,7 @@ export function cutBody(body, model, { cuts = shownCuts(model.st), gap = GAP, cu
 
 // ---- the pieces apart ---------------------------------------------------------------------------------------------------
 
-/** The bend beside a cut that has one piece on both sides reaches no farther from it than this, in the pattern. */
+/** The bend beside a cut reaches no farther from it than this, in the pattern. */
 const BEND = 2.2;
 
 /** The plane a cut lies in, near enough: { c, mid, normal }, the normal of the area its rim goes round, from its side 0 to its side 1. */
@@ -215,6 +215,15 @@ function copiesNear({ ref: { geo } }, c, reach) {
   }
   return out;
 }
+/** Every point of the body in the frame of its own hexagon, as the reference has it. */
+function inOwnFrames({ P, n, tile, tiles: { list } }) {
+  const Q = new Float64Array(3 * n), back = [];
+  for (let i = 0; i < n; i++) {
+    const M = (back[tile[i]] ??= inv(list[tile[i]].M)), x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2];
+    for (let k = 0; k < 3; k++) Q[3 * i + k] = M[3 * k] * x + M[3 * k + 1] * y + M[3 * k + 2] * z;
+  }
+  return Q;
+}
 /** Points all round a hexagon: its corners and some along its sides. */
 function cornersOf(H) {
   const sides = H.sides.filter((s) => s.chord === undefined), pts = [], meet = (a, b) => { const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], -(a[0] * b[1] - a[1] * b[0])], q = -mdot(c, c), r = (c[2] < 0 ? -1 : 1) / Math.sqrt(Math.max(1e-300, q)); return c.map((v) => v * r); };
@@ -248,7 +257,7 @@ export function spreadOf(cut, { cuts = cut.cuts, gap = cut.gap } = {}) {
     pieces.push({ pants, shift: [0, 0, 0] });
   }
   const planes = sides.flatMap((side, k) => (side.s === 0 && open.has(side.c) ? [{ ...planeOf(cut, k), A: pieceOf[side.y], B: pieceOf[sides[side.other].y] }] : []));
-  // the pieces: each moves as one, so that every cut between two of them opens by the same gap, as near as may be, square to the plane it lies in
+  // the pieces: each moves as one, so that every cut between two of them opens by the gap, as near as may be, square to the plane it lies in
   const m = pieces.length;
   if (m > 1) {
     const G = Array.from({ length: 3 * m }, () => new Float64Array(3 * m + 1));
@@ -265,25 +274,27 @@ export function spreadOf(cut, { cuts = cut.cuts, gap = cut.gap } = {}) {
     pieces.forEach((p, k) => { p.shift = [S[3 * k], S[3 * k + 1], S[3 * k + 2]]; });
   }
   for (let i = 0; i < n; i++) { const s = pieces[pieceOf[list[tile[i]].y]].shift; D[3 * i] = s[0]; D[3 * i + 1] = s[1]; D[3 * i + 2] = s[2]; }
-  // a cut with one piece on both sides, a handle's own as he meets it first: the two ends bend away from each other, less and less with the way from the cut
-  const gaps = Object.fromEntries(planes.map(({ c, A, B, normal }) => [c, A === B ? wide : dot(sub(pieces[B].shift, pieces[A].shift), normal)]));
+  // a cut with one piece on both sides, a handle's own as he meets it first: the two ends bend away from each other, less and less with the way from the cut. And so,
+  // by a little, where the pieces as they stand open a cut by more or by less than the others, or aslant (Klein's four): every cut opens by the gap, and straight
+  let Q = null;
   for (const { c, A, B, normal } of planes) {
-    if (A !== B) continue;
-    const near = copiesNear(cut, c, BEND), back = new Map();
+    const more = [0, 1, 2].map((k) => wide * normal[k] - pieces[B].shift[k] + pieces[A].shift[k]);
+    if (Math.hypot(...more) < 1e-3 * wide) continue;
+    const near = copiesNear(cut, c, BEND);
     // (as far as half the way to its next copy, and beyond: the bends of two copies add up; at the copy itself the other's has died away)
     let room = BEND;
     for (const l of near.values()) for (let a = 0; a < l.length; a++) for (let b = 0; b < a; b++) { const x = Math.abs(mdot(l[a][0], l[b][0])); if (x > 1 + 1e-6) room = Math.min(room, 0.95 * Math.acosh(x)); }
+    const beside = list.map((t) => near.get(2 * t.y + t.par)), far = Math.sinh(room);
+    Q ??= inOwnFrames(cut);
     for (let i = 0; i < n; i++) {
-      const t = list[tile[i]], l = near.get(2 * t.y + t.par);
-      if (!l) continue;
-      if (!back.has(tile[i])) back.set(tile[i], inv(t.M));
-      const q = apply(back.get(tile[i]), [P[3 * i], P[3 * i + 1], P[3 * i + 2]]);
+      const lines = beside[tile[i]];
+      if (!lines) continue;
       let w = 0;
-      for (const [line, way] of l) { const r = Math.abs(Math.asinh(q[0] * line[0] + q[1] * line[1] - q[2] * line[2])) / room; if (r < 1) w += way * (1 - r * r * (3 - 2 * r)); }
-      if (w) for (let k = 0; k < 3; k++) D[3 * i + k] += w * (wide / 2) * normal[k];
+      for (let k = 0; k < lines.length; k++) { const line = lines[k][0], d = Math.abs(Q[3 * i] * line[0] + Q[3 * i + 1] * line[1] - Q[3 * i + 2] * line[2]); if (d < far) { const r = Math.asinh(d) / room; w += lines[k][1] * (1 - r * r * (3 - 2 * r)); } }
+      if (w) for (let k = 0; k < 3; k++) D[3 * i + k] += w * (more[k] / 2);
     }
   }
-  return { D, pieces, pieceOf, piece: Uint8Array.from(cut.triTile, (t) => pieceOf[list[t].y]), gaps, planes };
+  return { D, pieces, pieceOf, piece: Uint8Array.from(cut.triTile, (t) => pieceOf[list[t].y]), gap: wide, planes };
 }
 
 export function standAt({ X }, { D }, apart, out = new Float32Array(X.length)) {
