@@ -34,8 +34,8 @@ function placesOf({ kind }, { k, rim, unit, size, cell }) {
   // Twice as far out is twice as fast.
   if (kind === 'spin') {
     const end = Math.min(1, visible / rim);
-    const corner = Math.hypot(...size) / 2 / rim;
-    const beyond = k ? [] : [1, 2, 3, 4].map((n) => ({ part: (1 + (n / 4) * (corner - 1)) / wheel, size: cell, rests: true }));
+    const corner = Math.min(visible, Math.hypot(...size) / 2) / rim;
+    const beyond = corner <= 1 ? [] : [1, 2, 3, 4].map((n) => 1 + (n / 4) * (corner - 1)).map((x) => ({ part: x / wheel, size: at(x * rim), rests: true }));
     return [...parts(13, (t) => [end * (2 * t - 1)]).map((x) => ({ part: x / wheel, aside: Math.abs(x - wheel) * rim, size: at(x * rim) })), ...beyond];
   }
   if (!k) return [{ part: 1, aside: 0, size: cell }];
@@ -139,8 +139,22 @@ export function sharpest(answers, line) {
   }
   return { tracked: best(false), still: best(true) };
 }
-/** What counts for a pair of eyes that looks for ghosts. */
-export const counted = ({ tracked, still, follow }, { dot }) => (dot === 'moves' ? Math.max(tracked, (1 - follow) * still) : still);
+/** The ghosts for an eye on the dot, as Find my numbers asks for it: one that goes with it, or rests in the middle. */
+export function* atDot(state, shutter, look) {
+  const scene = sceneOf(state, look);
+  const [it, step] = [settle(state, shutter, look), state.speed / shutter.rate];
+  return scene.moves ? yield* worst(it, scene, step, true) : seenAt({ part: 1, aside: 0, size: look.cell }, it, scene, step, false);
+}
+/**
+ * The line of a pair of eyes, from the blur that they needed at some speeds and the ghosts that this left there. No blur
+ * at all, or all of it, only says that the line is higher or lower. So such a speed counts only where they never pressed.
+ */
+export function lineOf(found, left) {
+  const all = found.map(([speed, blur], i) => ({ blur, point: [speed, Math.max(0.1, Math.min(1000, left[i]))] })).sort((p, q) => p.point[1] - q.point[1]);
+  const asked = all.filter(({ blur }) => blur > 0 && blur < 2);
+  const one = all.findLast(({ blur }) => !blur) ?? all[0]; // the most that they let pass, or the least that was too much
+  return (asked.length ? asked : [one]).map(({ point }) => point).sort((p, q) => p[0] - q[0]);
+}
 
 // The steps in pixels at which a curve is worked out. The need jumps from nothing to most of a frame between 6 and 12.
 const steps = [...Array.from({ length: 17 }, (_, i) => 3 * 2 ** (i / 4)), 68, 96, 136, 192];
@@ -149,11 +163,11 @@ export function* curveOf(state, shutter, look) {
   const scene = sceneOf(state, look);
   const points = [];
   for (const step of steps) {
-    // Where two in a row have no answer none that is faster has one.
-    const last = points.slice(-2);
-    const lost = last.length > 1 && last.every(([, , does]) => !does);
     // A bit under the line, for a straight way between two points can lie a bit too low.
     const line = 0.96 * passes(state, step * shutter.rate);
+    // Where two in a row have no answer none that is faster has one, unless these eyes let more pass there.
+    const last = points.slice(-2);
+    const lost = last.length > 1 && last.every(([, , does]) => !does) && line <= 0.96 * passes(state, last[1][0] * shutter.rate);
     points.push([step, ...(lost ? last[1].slice(1) : yield* solve(shutter, scene, step, line))]);
     if (step * shutter.rate > speeds[1]) break;
   }

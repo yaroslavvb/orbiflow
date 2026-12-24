@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { askedOf, counted, curveOf, finish, judge, limitOf, passes, rateOf, settle, sharpest, strong, usual } from '../predict.js';
+import { askedOf, atDot, curveOf, finish, judge, limitOf, lineOf, passes, rateOf, settle, sharpest, strong, usual } from '../predict.js';
 import { method, start } from '../settings.js';
 
 const flat = { k: 0, size: [1381, 1082], rim: 469, unit: 177, cell: 1, lens: [690, 499, 88], dpr: 2 };
@@ -115,11 +115,39 @@ test('the line is that of the eyes that were asked, and goes on beyond their spe
   assert.ok(blur({ mine: [[1400, 3]] }) > blur({ mine: [] }) && blur({ mine: [] }) > blur({ mine: [[1400, 40]] })); // prettier-ignore
 });
 
-test('what counts for a pair of eyes goes by where they look', () => {
-  const answer = { tracked: 5, still: 20, follow: 0.9 };
-  near(counted(answer, { dot: 'stays' }), 20, 0);
-  near(counted(answer, { dot: 'moves' }), 5, 0);
-  near(counted({ ...answer, follow: 0 }, { dot: 'moves' }), 20, 0);
+test('the line of a pair of eyes goes by what they see where they were asked to look', () => {
+  const both = (it, blur, look) => [finish(atDot(it, { ...method('none', 120), blur }, look)), ask(it, { ...method('none', 120), blur }, look)];
+  // On a wheel they go with the dot, and nobody has asked them what an eye at rest sees.
+  const [seen, all] = both(spin({ speed: 712 }), 0, flat);
+  near(seen, all.tracked, 1e-9);
+  assert.ok(all.still > 5 * seen);
+  // With a dot that stays they look at the middle. A flat pattern goes everywhere as fast as there, and the disc does not.
+  const rests = state({ dot: 'stays', speed: 960 });
+  const [middle, flatly] = both(rests, 0.8, flat);
+  near(middle, flatly.still, 1e-9);
+  const [inside, anywhere] = both(rests, 0.8, disc);
+  assert.ok(inside < anywhere.still / 2);
+});
+
+test('an end of the scale is no answer, unless there is no other', () => {
+  assert.deepEqual(lineOf([[1, 0], [2, 0.8], [3, 2]], [6, 20, 15]), [[2, 20]]); // prettier-ignore
+  assert.deepEqual(lineOf([[1, 0], [2, 0], [3, 0]], [2, 11, 6]), [[2, 11]]); // prettier-ignore
+  assert.deepEqual(lineOf([[1, 2], [2, 2]], [9, 7]), [[2, 7]]); // prettier-ignore
+  assert.deepEqual(lineOf([[1, 0], [2, 0], [3, 2], [4, 2]], [2, 11, 9, 15]), [[2, 11]]); // prettier-ignore
+});
+
+test('where the line rises with the speed there can be an answer again beyond some without one', () => {
+  const mine = [[480, 8], [960, 8], [1920, 11.3], [3840, 16]]; // prettier-ignore
+  const curve = finish(curveOf(state({ kind: 'hand', mine }), method('least', 60), disc));
+  const answers = curve.map(([, , does]) => does);
+  assert.ok(answers.lastIndexOf(true) > answers.indexOf(false) + 1);
+  assert.ok(curve.find(([step]) => step === 68)[1] < 1.1);
+});
+
+test('on a disc that is larger than the wheel what lies beyond the rim counts too', () => {
+  const at = (unit) => ask(spin({ speed: 478 }), method('least', 120), { ...disc, unit, cell: unit / disc.unit });
+  assert.ok(at(2 * disc.unit).blur > at(disc.unit).blur + 0.05);
+  assert.ok(at(2 * disc.unit).still <= usual);
 });
 
 test('the best is the sharpest without strong ghosts, and of equals the one with the fewest', () => {
