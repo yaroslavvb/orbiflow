@@ -35,7 +35,7 @@ function otherHand(model, shape, { parts, tri, places }, at, every = 23) {
 
 test('where a print has other inks in its mirror images, none of those is read, wherever the hexagons of the shape lie and from whichever side the pattern is seen', () => {
   // (its parts are told in the frames of their hexagons, which say nothing of the hand they lie in. Until Thu 24 Dec 2026 they were asked all the same: half of 22∗i was read in mirror images at rest, and its two points went
-  // from orange and blue to yellow and purple as the page came to rest; 2∗32 and 333∗i had no sharp pictures at all)
+  // from orange and blue to yellow and purple as the page came to rest; 2∗32 and 3∗4 had no sharp pictures at all)
   for (const [name, behind] of [['22*i', false], ['2*32', false], ['3*4', true]]) {
     const m = of(name), model = behind ? refreshView({ ...m, st: { ...m.st, view: mul(BEHIND, m.st.view) }, geo: null }) : m, shape = createBodyFigure(model).record(model), said = `${name}${behind ? ' from behind' : ''}`;
     const plain = skinPrint(model, 'quotient', { dark: true }), made = shape.partsOf(plain), mesh = shape.mesh.at(1), places = whole(finePlaces(model, made, mesh, { scale: 400, side: 2048, most: 6, handed: true }));
