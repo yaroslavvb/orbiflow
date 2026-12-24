@@ -279,10 +279,11 @@ export function mapUnfoldHyp(scene, t) {
 }
 
 // ---- the pattern -----------------------------------------------------------------------------------------------------
-export function tilingOfHyp(scene) {
-  if (scene.tiling) return scene.tiling;
-  if (scene.hyp.own) return scene.hyp.own.tilingOf(scene);
-  const { O, D, mesh, flat } = scene.hyp, viewChart = drawnIn(scene), chart = viewChart === 'klein' ? 'klein' : 'disc';
+/** Which copies of the tile are made, and when: all that the scrubber's stops need of the pattern (unfold.js, layoutOf), and a third of its making. */
+export function planOfHyp(scene) {
+  if (scene.hyp.own) return tilingOfHyp(scene).plan;
+  if (scene.hyp.plan) return scene.hyp.plan;
+  const { O, D } = scene.hyp, chart = drawnIn(scene) === 'klein' ? 'klein' : 'disc';
   const limits = scene.hyp.limits || {};
   const plan = buildPlan(O, D, { ...limits, chart });
   // Closed and closed-core cusped book/handle tilings use limits.grow (out to SHOW in the Poincaré disc) so
@@ -293,7 +294,14 @@ export function tilingOfHyp(scene) {
     const inner = D.cusped ? rimPic - 1.1 * NEEDLE : rimPic - 0.015;
     if (inner > 0.6) plan.fill = { inner };
   }
-  const T = buildTiling(O, D, plan, { tileMesh: mesh, tileDisc: [flat.center[0], flat.center[1], flat.radius], meshOf: scene.hyp.meshOf, chart });
+  return (scene.hyp.plan = plan);
+}
+
+export function tilingOfHyp(scene) {
+  if (scene.tiling) return scene.tiling;
+  if (scene.hyp.own) return scene.hyp.own.tilingOf(scene);
+  const { O, D, mesh, flat } = scene.hyp, plan = planOfHyp(scene);
+  const T = buildTiling(O, D, plan, { tileMesh: mesh, tileDisc: [flat.center[0], flat.center[1], flat.radius], meshOf: scene.hyp.meshOf, chart: plan.chart });
   T.radius = flat.radius;
   T.copies = plan.copies; T.layers = plan.layers;
   scene.tiling = T;
@@ -302,16 +310,18 @@ export function tilingOfHyp(scene) {
 
 export function mapTilingHyp(scene, u) {
   if (scene.hyp.own) return scene.hyp.own.mapTiling(scene, u);
-  const T = tilingOfHyp(scene);
+  const T = tilingOfHyp(scene), viewChart = drawnIn(scene);
   if (scene.t !== 0) mapUnfoldHyp(scene, 0);
+  if (!isAltHypChart(viewChart)) return mapTiling(T, clamp01(u));
+  // (mapTiling writes the copies and the edges that move or have just come to rest, and leaves the others as they lie: in the chart
+  //  already. Until Wed 23 Dec 2026 all were put into it again at every drawing, and the tile shrank to a point as the pattern grew)
+  const ra = paramOf(scene, viewChart), into = (arr) => projectDiscArrInPlace(arr, viewChart, ra);
+  const was = T.state.slice(), edges = T.outlines.map((L) => L.state), whole = T.u >= 1, K = was.length;
   mapTiling(T, clamp01(u));
-  const viewChart = drawnIn(scene);
-  if (isAltHypChart(viewChart)) {
-    const ra = paramOf(scene, viewChart);
-    projectDiscArrInPlace(T.pos, viewChart, ra, 1);
-    for (const L of T.outlines) if (L.shown) projectDiscArrInPlace(L.out, viewChart, ra, 1);
-    T.frame = frameOf(T.pos, T.pos.length / 3, T.radius);
-  }
+  for (let k = 0; k < K; k++) if (T.state[k] === 1 || T.state[k] !== was[k]) into(T.pos.subarray(3 * T.off[k], 3 * T.off[k + 1]));
+  if ((T.u >= 1) !== whole) into(T.pos.subarray(3 * T.off[K]));               // (the rim's own points, which come with the last copy)
+  T.outlines.forEach((L, i) => { if (L.state === 1 || (L.state === 2 && edges[i] !== 2)) into(L.out); });
+  T.frame = frameOf(T.pos, T.pos.length / 3, T.radius);
   return T;
 }
 

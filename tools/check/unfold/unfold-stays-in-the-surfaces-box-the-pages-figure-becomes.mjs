@@ -31,7 +31,8 @@ section('his note of Sun 6 Dec 2026, 17:23: Unfold stays in the Surface\'s box: 
 
   // -- a tap: the view is a layer of the box, on the figure that is there
   const eye0 = await P.evaluate(() => window.orbiflow.stage.camera());
-  await P.tap('#unf-open'); await P.waitForFunction(() => window.orbiflow.unfold.state().open);
+  // (the sheet is made while the figure stands there, since Wed 23 Dec 2026: the-press-of-unfold-and-zip-waits-for-nothing.mjs has that wait)
+  await P.tap('#unf-open'); await P.waitForFunction(() => { const u = window.orbiflow.unfold.state(); return u.open && u.frame; });
   let g = await gvLay(P, 'unf'), u = g.view;
   // (the Surface's own camera as it stood before the tap and as it stands with the view open: where it looks, how wide,
   // how far in, how it is turned. The view's own account of its frame is not enough: a view that handed the stage a

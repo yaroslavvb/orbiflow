@@ -53,6 +53,7 @@
 //   R.hidden([[x,y,z], ...]) -> [bool, ...]    which of these points the surface hides from the eye; null when it is too big to ask
 //   R.getView() -> { q: [x,y,z,w], zoom }      R.setView(v)
 //   R.resize()
+//   R.ready() -> bool                          have the card's programs been made? (see "The start" below)
 //
 // The parts, each a file beside this one: render3d-camera.js (a view, its matrices), -motion.js (the camera as it moves),
 // -hand.js (the hand that moves it), -setters.js (what a caller hands over), -mesh.js and -lines.js (that made ready),
@@ -72,6 +73,11 @@
 // frame, and it always redraws by itself while the camera moves (drag, momentum, zoom, eased frame, reset glide).
 // The canvas is sized from its CSS box (a ResizeObserver watches it). devicePixelRatio is capped at 2, and a
 // drawing buffer never exceeds 2.4 million pixels (only canvases beyond about 775 x 775 css px at dpr 2 notice).
+//
+// The start (Wed 23 Dec 2026). createRenderer gives the card its programs to make, all at once, and comes back before they
+// are made: 60 to 250 ms where no cache has them, in which the page goes on. The renderer draws nothing of its own accord
+// until they are. R.ready() says when; R.render() does not ask, and waits for them, as R.ready(true) does. Whatever else
+// a caller asks of R.gl in that time waits as well: let it ask before, or after.
 //
 // How a frame is drawn:
 //   A  depth-only pass of the surface                         -> depth of the NEAREST sheet at every pixel
@@ -115,7 +121,8 @@
 //   R.stats = { triangles, vertices, sortMs, cpuMs, frames, printUploads, moments, solid }
 //     the last drawn frame: its CPU costs in ms (the sort, everything), and was the sheet drawn as a solid one; frames:
 //     how many were drawn so far; printUploads: how often a shape print's texture went to the GPU so far
-//   R.ok (false when WebGL2 is unavailable: every method is then a harmless no-op), R.gl
+//   R.ok (false when WebGL2 is unavailable, or the card cannot make the programs: every method is then a harmless no-op), R.gl,
+//   R.aniso (the filter for a picture that is seen aslant: [its name, how much], or null)
 //   createRenderer(canvas, { labelLayer, fast: true })   never run the passes for three sheets (3 passes over the
 //     surface instead of 5 while three sheets are in view): a knob for a GPU that cannot keep up
 //   Labels are <span class="r3d-label"> children of labelLayer (restyle them with CSS; the defaults have zero specificity).
@@ -216,7 +223,7 @@ function stubRenderer(labelLayer) {
   const view = viewFromAzEl();
   const nop = () => {};
   return {
-    ok: false, gl: null, stats: noStats(),
+    ok: false, gl: null, stats: noStats(), ready: () => true,
     setSurface: nop, updatePositions: nop, setLines: nop, setMarkers: nop, setFrame: nop, setStyle: nop, render: nop,
     onDraw: nop, project: () => [0, 0, false], hidden: (points) => new Array(points.length).fill(false), getView: () => ({ q: view.q.slice(), zoom: view.zoom }),
     setView: nop, resize: nop, reducedMotion: false, setShutter: nop, setTurn: nop, projectStart: () => null,
@@ -267,7 +274,9 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   // them reads or changes. Made once.
   const pane = {
     canvas, gl, labelLayer, style, surf, lineState, markState, cam, M, stats, shot, expo, input,
-    G: null,                               // the GL objects (initGL); null while the context is lost
+    G: null,                               // the GL objects (ready); null while the card makes the programs, or the context is lost
+    ok: true,                              // false: the card could not make the programs
+    aniso: null,                           // how the card filters a picture that is seen aslant (render3d-passes.js, begin)
     lost: false, inDraw: false, needsDraw: false, rafId: 0,
     cssW: 0, cssH: 0, openW: 0, shiftX: 0, dpr: 1,     // the canvas: its size, what of its width the page leaves open, its density
     camVersion: 1,                         // counts every change of the camera
@@ -282,7 +291,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     touchCamera, rotateBy, zoomTarget, advance, isAnimating, stopMotion, followMotionPreference,
     matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, resetView,
   } = createCameraMotion(pane, { schedule, invalidate, settleLabels });
-  const { initGL, toCard, opaqueSheet, drawScene } = createPasses(pane, { fast });
+  const { begin, ready, toCard, opaqueSheet, drawScene } = createPasses(pane, { fast });
   const { planFrame, drawPlanned, keepShot, setShutter, blurInfo } = createExposure(pane, { matricesOf, frameMatrices, isAnimating, opaqueSheet, drawScene, schedule, drawNow });
   const { setSurface, updatePositions, setLines, setMarkers, setStyle } = createSetters(pane, { invalidate });
   const lostNote = createLostNote(canvas, labelLayer);
@@ -318,7 +327,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
 
   // ---- drawing ----
   function drawNow() {
-    if (pane.lost || pane.inDraw || !pane.G) return;
+    if (pane.lost || pane.inDraw || !ready() || !pane.G) return;     // (still being made: needsDraw stays, and the next tick asks again)
     pane.needsDraw = false;
     if (!pane.cssW || !pane.cssH || !canvas.width || !canvas.height) return;
     pane.inDraw = true;
@@ -400,8 +409,10 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     lostNote.show();
   }
   function onContextRestored() {
-    pane.lost = false; gpu.reinit(gl);
-    try { initGL(); } catch (err) { console.error(err); pane.lost = true; return; }
+    pane.lost = false; pane.ok = true; gpu.reinit(gl);
+    begin();
+    ready(true);
+    if (pane.lost) return;
     lostNote.hide();
     stats.frames = 0; shot.valid = false; shot.exposed = false;
     resize();
@@ -419,13 +430,16 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => resize()).observe(canvas);
   followMotionPreference();
 
-  initGL();
-  resize();
+  resize();                                // (before the programs are begun: a canvas's size too is set by asking the card)
+  begin();
 
   return {
-    ok: true, gl, stats,
-    setSurface, updatePositions, setLines, setMarkers, setFrame, setStyle,
+    get ok() { return pane.ok; },
+    get aniso() { return pane.aniso; },
+    gl, stats,
+    ready, setSurface, updatePositions, setLines, setMarkers, setFrame, setStyle,
     render() {
+      ready(true);
       if (pane.lost) return;
       const now = performance.now();
       lastUserRender = now;
