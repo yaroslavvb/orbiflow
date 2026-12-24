@@ -22,6 +22,7 @@ import { bandOn, cupOn } from '../src/skin-crown.js';
 import { PAINTED, sheetKeyOf, wearsPrint, wornShape } from '../src/skin-sheet.js';
 import { createTorusPrint } from '../src/torus-print.js';
 import { areaOfState, conePoint } from '../src/tree.js';
+import { cornersAstray } from './_worn-places.js';
 
 const model = (sig) => makeModel(parseSignature(sig));
 const STRIPS = ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'], ROSETTES = ['.', '2.', '3.', '5.', '8.', '*.', '*2.', '*5.', '*8.'];
@@ -131,6 +132,11 @@ test('a cross-cap among cones, mirrors, cusps, funnels and handles: the figure w
     }
     assert.equal(crowns.reduce((n, { rim }) => n + rim.k, 0), MOUTHS.includes(s) ? 0 : m.st.corners.length, s + ': every corner is on the figure');
   }
+});
+
+test('of a mirror\'s corners that are alike each wears the pattern\'s one of its own number, by which the page calls it', () => {
+  // (a band, whose mirror goes twice round; a crown on a body, one of two crowns, and one beside a handle)
+  for (const s of ['*22x', '*33x', '*222x', '*2323x', '*22ix', '2*22x', '2*33x', '3*44x', '*22xx', '*22*33x', 'o*22x']) { const m = model(s); assert.deepEqual(cornersAstray(m, wornShape(m)), [], s); }
 });
 
 test('beside a cross-cap the sheet is as round as the body it lies on: no part of it runs flat under the figure, and shines like a pane of glass', () => {

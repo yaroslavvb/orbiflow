@@ -235,7 +235,7 @@ function halvesOf(neck, ring, feet, P) {
 
 /** What the sheet of a band is made of: { pos, tri, n, relaxer, place(m, P) }, place writing where its points lie in the pattern of the surface m, in steps too: a slider asks for no more than that. */
 function* bandMesh({ shape }, m) {
-  const ring = ringOn(shape), chart = crownChart(m, 0), fit = chart && (ring.fit(chart, 0, 1) || ring.fit(chart, 0, -1));
+  const ring = ringOn(shape), chart = crownChart(m, 0), ways = chart ? [1, -1].map((dir) => ring.fit(chart, 0, dir)).filter(Boolean) : [], fit = ways.find((w) => w.own) || ways[0];
   if (!fit) return null;
   yield;
   const pos = Float32Array.from(ring.pos), tri = Uint16Array.from(ring.tri), relaxer = yield* createRelaxer({ pos, tri, sewn: ring.sewn, mirrors: ring.sides.map((s) => s.points), still: ring.still });
@@ -243,18 +243,28 @@ function* bandMesh({ shape }, m) {
   return { pos, tri, relaxer, n: ring.points.length, piece: ring.points.map((p) => p.h), * place(m, P) { const c = crownChart(m, 0); ring.places(c, fit, mul(inv(m.st.view), mul(m.geo.M[c.y], c.N)), null, P, 0); return true; } };
 }
 
-/** The same for all others: the body's sheet, cut finer for its map, and a ring on it for each crown. The first of the ways its ends can go on the cell's in which the crowns' corners go on the figure's as well. */
+/**
+ * The same for all others: the body's sheet, cut finer for its map, and a ring on it for each crown. Of the ways its ends can go on the cell's, each with the front on the pattern's front and on its back (a surface with a
+ * mirror has both hands in its pattern), the first in which the crowns' corners go on the figure's, each on the one of its own number; where there is none, the first in which their orders do.
+ */
 function* bodyMesh(sheet, m) {
   const parts = bodyOf(m), F = frontOf(parts.body), C = F && cellOf(sheet.scene);
   if (!C || F.ends.length !== C.ends.length) return null;
   const prefer = (a, b) => { const f = b.cls === undefined ? null : sheet.featOf(b.cls); return f && a.f !== undefined && f.f === a.f ? 1 : 0; }, first = skinMap(parts.body, sheet.scene, prefer);
   if (!first) return null;
-  for (const as of [first.fit, ...waysOf(F.ends, C.ends)]) {
-    const map = as === first.fit ? first : skinMap(parts.body, sheet.scene, prefer, as), got = map && (yield* ringed(sheet, m, parts, map, as));
-    if (got) return got;
+  const named = (map) => map.ends.reduce((s, e) => s + prefer(e, e.to), 0), ways = [first.fit, ...waysOf(F.ends, C.ends)].flatMap((as) => [as, { at: as.at, turn: as.turn, crowns: as.crowns, flip: 1 - (as.flip || 0) }]);
+  let spare = null;
+  for (const as of ways) {
+    const map = as === first.fit ? first : skinMap(parts.body, sheet.scene, prefer, as);
+    // (no cone point may lose its own number for a corner's)
+    if (!map || (spare && named(map) < named(first))) continue;
+    const got = yield* ringed(sheet, m, parts, map, as);
+    if (got?.own) return yield* got.mesh();
+    spare ??= got;
   }
-  return null;
+  return spare && (yield* spare.mesh());
 }
+/** One of those ways: { own: has every corner its own number?, * mesh(): what bodyMesh is to give }; null where the corners do not go on the figure's. */
 function* ringed(sheet, m, parts, map, as) {
   const { scene } = sheet, cutting = createSheet(scene, sheet.pos, bodiesOf(sheet.pose));
   yield;
@@ -287,23 +297,25 @@ function* ringed(sheet, m, parts, map, as) {
     n += ring.points.length;
     yield;
   }
-  const all = new Float32Array(3 * n); { let o = 0; for (const x of pos) { all.set(x, o); o += x.length; } }
-  const T = n > 65535 ? Uint32Array.from(tri) : Uint16Array.from(tri), one = spotsOf(all, tri, still, sheet.radius, P);
-  yield;
-  const relaxer = yield* createRelaxer({ pos: all, tri: T, sewn, mirrors: [...rims, ...crossed], creases, still, one });
-  return {
-    pos: all, tri: T, relaxer, n, piece, rings, sewn,
-    * place(m, P) {
-      const parts = bodyOf(m), map = skinMap(parts.body, scene, () => 0, as);
-      if (!map) return false;
-      yield;
-      yield* lay(parts, map, P);
-      yield;
-      const necks = necksOf(m, parts, map);
-      for (const { ring, k, s, fit, base } of rings) { const neck = necks.find((x) => x.k === k); if (!neck || neck.s !== s) return false; ring.places(neck.chart, fit, null, halvesOf(neck, ring, feet.get(s), P), P, base); }
-      return true;
-    },
-  };
+  return { own: rings.every(({ fit }) => fit.own), * mesh() {
+    const all = new Float32Array(3 * n); { let o = 0; for (const x of pos) { all.set(x, o); o += x.length; } }
+    const T = n > 65535 ? Uint32Array.from(tri) : Uint16Array.from(tri), one = spotsOf(all, tri, still, sheet.radius, P);
+    yield;
+    const relaxer = yield* createRelaxer({ pos: all, tri: T, sewn, mirrors: [...rims, ...crossed], creases, still, one });
+    return {
+      pos: all, tri: T, relaxer, n, piece, rings, sewn,
+      * place(m, P) {
+        const parts = bodyOf(m), map = skinMap(parts.body, scene, () => 0, as);
+        if (!map) return false;
+        yield;
+        yield* lay(parts, map, P);
+        yield;
+        const necks = necksOf(m, parts, map);
+        for (const { ring, k, s, fit, base } of rings) { const neck = necks.find((x) => x.k === k); if (!neck || neck.s !== s) return false; ring.places(neck.chart, fit, null, halvesOf(neck, ring, feet.get(s), P), P, base); }
+        return true;
+      },
+    };
+  } };
 }
 
 const made = new WeakMap();
