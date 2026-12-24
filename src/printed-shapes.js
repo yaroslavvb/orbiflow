@@ -8,7 +8,7 @@ export const isDiscShape = (id) => id === 'double' || id === 'triple' || id === 
 // The closed shape that a surface is cut on (body-figure.js), where the page has given it one (page-body.js): while the scissors are
 // on, and for good once it is cut another way than it opens with.
 const figures = new WeakMap();
-export const figureOf = (m) => (m?.kind === 'H' && figures.get(m.st)) || null;
+export const figureOf = (m) => (m?.st && figures.get(m.st)) || null;
 export const giveFigure = (m, figure) => { figures.set(m.st, figure); };
 
 // Live drawings with cuts of their own. A different pants decomposition

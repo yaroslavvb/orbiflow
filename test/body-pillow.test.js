@@ -7,7 +7,7 @@ import { AREA, modelOf } from '../src/flat.js';
 import { decode, doCut, doJoin, encode, makeModel, setLen, setTw } from '../src/model.js';
 import { createBodyFigure, wordOf } from '../src/body-figure.js';
 import { asItOpens, isPillow } from '../src/body-pillow.js';
-import { giveFigure } from '../src/printed-shapes.js';
+import { figureOf, giveFigure, printedShape } from '../src/printed-shapes.js';
 import { makeOpen, openOf } from '../src/open-unfold.js';
 import { whole } from '../src/in-steps.js';
 
@@ -16,6 +16,7 @@ const PAIRS = [[0, 1], [0, 3], [0, 2], [1, 2], [2, 3], [1, 3]];
 function pillow(address = 'k=2222') {
   const m = decode(address), figure = createBodyFigure(m);
   giveFigure(m, figure); figure.cutAs(m); figure.stand(1, 0); figure.stand(1, 5000);
+  assert.ok(figureOf(m) === figure && printedShape(m) === figure.id, 'the page asks for it as for the others');
   let at = 5000;
   const rest = () => { at += 1; figure.stand(1, at); at += 2000; figure.stand(1, at); };
   const change = (f) => { const before = { ...m }; f(); figure.after(before, m); giveFigure(m, figure); };
