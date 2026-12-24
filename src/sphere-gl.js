@@ -128,8 +128,8 @@ function markPieces(o, canonScene, rDash, rSeg) {
 }
 
 /**
- * How large the marks of Lee's triangle and of Mercator's strip stand on the ball, so that they are as large while the
- * sheet slides as at rest: so many px, wherever they are. A sheet's scale goes from one to many times as large (the
+ * How large the marks of a flat chart stand on the ball, so that they are as large while the chart moves as at rest: so
+ * many px, wherever they are, and in the ink they have there. A sheet's scale goes from one to many times as large (the
  * strip's towards its ends, the triangle's round its knots), and marks of one size on the ball grew and shrank by it at
  * the first frame of every drag, and back at the last. Told of the picture as a motion begins, and kept through it.
  *   px(p)     px of the picture to a radian of the ball at its point p
@@ -138,11 +138,20 @@ function markPieces(o, canonScene, rDash, rSeg) {
  *             star of six, and one point of the six faces (`texel`) is as wide as the mark: the dot is no smaller than
  *             that, and paler for it. Null where the sheet has no place for the mark (an end of the strip)
  *   in(p)     no dash is laid that near a knot
- * Null for the other charts: Peirce's square keeps its marks as they were.
+ * Lambert's disc and the projective one have the ball at one scale of a mark, however it is turned. (Until Thu 24 Dec
+ * 2026 they, Peirce's square and the stereographic chart had none of this: Lambert's marks were half as large in motion,
+ * and gray.) Null for the globe, whose marks are the ball's own.
  */
 export function sheetInk(G, view, texel) {
-  if (!isSheetChart(G.chartId) || G.chartId === PEIRCE_ID) return null;
-  const T = sheetOf(G.chartId), kRef = markRefScale('S', G), at = (p) => apply3(view, p), px = (p) => Math.max(1, G.S * T.scaleAt(at(p), 1e-5));
+  if (G.chartId === GLOBE_ID) return null;
+  const T = sheetOf(G.chartId), kRef = markRefScale('S', G), fade = sphereMarkFade(true);
+  if (!T) {
+    // (a turn takes the stereographic chart's marks from its middle, where a radian is S/2 px, out to where it is many times that, and no
+    // face can be painted anew at each frame: there they keep the ball's one size, and have their ink)
+    const k = G.chartId === LAMBERT_ID ? 0.5 * G.Rpx : G.Rpx, ang = chartMarkSize(k, kRef).r / k;
+    return { key: `${G.chartId}:${Math.round(20 * Math.log(Math.max(1, G.Rpx)))}`, px: () => k, in: () => true, mark: () => ({ ang, dot: false, fade }) };
+  }
+  const at = (p) => apply3(view, p), px = (p) => Math.max(1, G.S * T.scaleAt(at(p), 1e-5));
   // (near a knot a place is as far from it on the sheet as the root of the angle: the factor, told a hundredth of a radian away)
   const a = 0.01, k = T.knots[0], d = norm3(cross3(k, Math.abs(k[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
   const root = T.half ? 2 * Math.sqrt(a) * G.S * T.scaleAt([0, 1, 2].map((i) => Math.cos(a) * k[i] + Math.sin(a) * d[i])) : 0;
@@ -151,7 +160,7 @@ export function sheetInk(G, view, texel) {
     key: `${G.chartId}:${Math.round(20 * Math.log(Math.max(1, G.S)))}:${view.map((x) => x.toFixed(3)).join()}`, px,
     in: (p) => !onKnot(G.chartId, at(p), 8 * texel * texel),
     mark: (c) => {
-      const p = at(c.p), knot = onKnot(G.chartId, p, 1e-5), fade = sphereMarkFade(true);
+      const p = at(c.p), knot = onKnot(G.chartId, p, 1e-5);
       if (knot && !T.half) return null;
       const { r } = chartMarkSize(G.S * T.scaleAt(p), kRef);
       if (!knot) return { ang: r / px(c.p), dot: false, fade };
@@ -1202,8 +1211,8 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   /**
    * Bake the canonical (model-space, view = I3) spherical orbifold scene onto all 6 cubemap faces.
    * Precomputes canonical S^2 geometry ONCE outside the 6-face loop, and caches bare faces so
-   * marked textures composite only marks without re-tessellating the base pattern. `sized`: the marks of a sheet that
-   * has them as large as at rest (sheetInk), which stand there as they do over a fluid (sphere-draw.js), or null.
+   * marked textures composite only marks without re-tessellating the base pattern. `sized`: the marks of a flat chart,
+   * as large as at rest (sheetInk), where they stand as they do over a fluid (sphere-draw.js); null on the globe.
    */
   function bakeCubemap(targetTex, o, canonScene, S, RpxRef, marksInTex, buildMesh, sized = null) {
     const isFluid = !!o.fluidMarks;
@@ -1409,7 +1418,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const zMarkBucket = Math.max(1, Math.round(zoom * 2) / 2);
     patchMarksR = wantZoomPatch && o.marks !== false ? refBase * zMarkBucket : 0;
     patchMarksBucket = zMarkBucket;
-    const sized = marksInTex && isSheetChart(chartId) ? inkFor(G, canonScene, viewS, faceSize, drawnAt - markedAt > 200) : null;
+    const sized = marksInTex && chartId !== GLOBE_ID ? inkFor(G, canonScene, viewS, faceSize, drawnAt - markedAt > 200) : null;
     markedAt = marksInTex ? drawnAt : -1e9;
     const key = marksInTex && !wantZoomPatch
       ? buildBakeKey(o, canonScene, faceSize, rBucket, true, sized) : m0Key;
