@@ -109,6 +109,22 @@ test('and what stood still until the page went out of sight was seen to: its las
   }
 });
 
+test('what a motion\'s last picture lost is counted too where its browser tells of it when the next one has begun', () => {
+  // (until Wed 23 Dec 2026 the runs had it and the skips did not: 47 of the 2,626 episodes from phones in the telemetry say a run and no skip)
+  for (const script of [2, 40, 300]) {
+    const [before, after] = [false, true].map((late) => {
+      const mon = createSyncMonitor({ targetHz: 60, trust: true, late: false }), page = monitorOnBeats(mon).play([...steady(39), { ms: T, script, rest: true }]), last = page.t();
+      const tell = () => { for (const [s, at] of mon.trace()) mon.presented(s, at + 30 + (at === last ? Math.ceil(script / T) * T - T : 0)); };
+      if (!late) tell();
+      page.play([{ ms: 500, rested: 480 }, ...steady(3)]);
+      if (late) tell();
+      return { ...sums(mon), runs: mon.stats().skipRuns };
+    });
+    near(before.counted, Math.max(0, Math.ceil(script / T) - 1), 0.01, `a last picture of ${script} ms`);
+    assert.deepEqual(after, before, `${script} ms, told of late`);
+  }
+});
+
 test('the pictures of a covered window are told apart: nobody lost them', (t) => {
   const page = pageOnBeats(t, { userAgent: CHROME_MAC, inFocus: false }).play([...steady(60), ...Array(7).fill(125)]), ep = page.hide(60);
   assert.equal(ep.skips, 0);

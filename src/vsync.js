@@ -225,9 +225,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   const streamDraws = Object.create(null);
   const windowCheckpoints = new Map();      // (each of this generation: a reset empties it)
   // the account, and what of it is written down: the log's entries of lost time too small for a run, the entry of the
-  // newest loss, the lost time of the page that waits for the browser's word, and where the account's stretch began
+  // newest loss, and the lost time of the page that waits for the browser's word
   const acc = createSkipAccount({ ring }), wait = new Float64Array(ring), place = new Float64Array(ring), card = createCardPace();
-  let small = [], newest = null, nth = 0, lostAt = -Infinity, onlyScreen = 0, waited = -1, stretchFrom = 0, unasked = false, goneT = 0;
+  let small = [], newest = null, nth = 0, lostAt = -Infinity, onlyScreen = 0, waited = -1, unasked = false, goneT = 0;
   let handT = 0, beatA = 0, beatB = 0, stillBeat = 0, pacedBeat = 0;
   // (of each picture, what else the account was told of it: the last beat before it at which nothing had moved, and the one that handed it over, and how late)
   const stillAt = new Float64Array(ring), handAt = new Float64Array(ring), handOver = new Float64Array(ring);
@@ -498,7 +498,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
    * their word unless it has been timed.
    */
   function lose(kind, s, ms, info = null, timed = true, force = false) {
-    if (!(ms > 0) || !has(s) || !linked[s % ring] || pos[s % ring] <= GRACE_FRAMES || s - stretchFrom <= GRACE_FRAMES) return false;
+    if (!(ms > 0) || !has(s) || !linked[s % ring] || pos[s % ring] <= GRACE_FRAMES) return false;
     if (!force && byPage(kind) && trusted()) { if (timed) wait[s % ring] += ms; return false; }      // (the browser's own times are the count)
     return book(kind, s, ms, info, timed);
   }
@@ -641,7 +641,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       if (shownGap && trust) bookWaiting(a + 1, b - 1);
       return;
     }
-    if (trust && b - stretchFrom > GRACE_FRAMES) acc.stand(dP <= 1 ? 0 : Math.max(0, acc.place() + over));
+    if (trust) acc.stand(dP <= 1 ? 0 : Math.max(0, acc.place() + over));
     if (dP <= 1) {
       if (floorMs > 0 && (tRaf[ib] - tRaf[a % ring]) < 0.75 * floorMs) return;
       const info = { handMs: handMs[a % ring] };
@@ -686,7 +686,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       gpuRun++;
       gpuRunStart = t;
     }
-    const eligible = trust && pos[i] > GRACE_FRAMES && serial - stretchFrom > GRACE_FRAMES;
+    const eligible = trust && pos[i] > GRACE_FRAMES;
     presentation.draw(serial, eligible, floorMs > 0 && dt < 0.75 * floorMs);
     drawTimes[i] = null;
     tRaf[i] = t; tPres[i] = 0; work[i] = 0; beat[i] = T; linked[i] = follows ? 1 : 0; judged[i] = 0; heavy[i] = 0; handMs[i] = -1;
@@ -699,7 +699,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     paceAccount(T, d);
     const refresh = follows ? refreshOf(t) : t, lostMs = follows ? acc.frame(serial, refresh) : 0;
     unasked = false;
-    if (!follows) { acc.start(serial, refreshOf(t)); stretchFrom = serial; }
+    if (!follows) acc.start(serial, refreshOf(t));
     place[i] = refresh;
     if (freezeGap > 0) recordFreezeStall(t, freezeGap, 'freeze-stall');
     if (follows) {
@@ -735,7 +735,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
         }
         if (clockGap >= clockLimit) slip('late', serial, Math.max(1, Math.round(clockGap / Math.max(T, floorMs)) - (floorMs > d * T ? 1 : d)), info);
         lose('late', serial, lostMs, info);
-        if (!trust && pos[i] > GRACE_FRAMES + 1 && serial - stretchFrom > GRACE_FRAMES + 1) acc.stand(acc.stoodMs(serial - 1));
+        if (!trust && pos[i] > GRACE_FRAMES + 1) acc.stand(acc.stoodMs(serial - 1));
       } else {
         if (clockGap >= clockLimit) recordOnsetSkip(serial, clockGap - effBeat, t);
         if (clockGap >= 45) recordColdStartHitch({ at: t, frame: serial, pos: pos[i], kind: 'clock', clockMs: clockGap });
@@ -1017,7 +1017,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   // display counters. Charge each missing submitted frame once. A repeated
   // marker and its subsequent jump describe the same missing picture.
   function missedSerial(s) {
-    if (!Number.isInteger(s) || !has(s) || s <= resetSerial || s <= stretchFrom + GRACE_FRAMES || trusted()) return false;
+    if (!Number.isInteger(s) || !has(s) || s <= resetSerial || trusted()) return false;
     const i = s % ring;
     if (!linked[i] || pos[i] <= GRACE_FRAMES) return false;
     const ms = acc.place() - acc.lostAt(s);
