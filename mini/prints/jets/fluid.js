@@ -10,8 +10,8 @@ import { filmGLSL, filmOf, periods, stretchesOf } from './film.js';
 import { flowGLSL } from './flow.js';
 import { filmed, flowing, inkGLSL, reach, winds } from './ink.js';
 
-// The flow keeps one grid. A small cell looks best on a coarse one, on the
-// hyperbolic plane only with a clock. A page has a whole number of texels.
+// The flow keeps one grid. Its texel is what makes the fluid thick, and a small cell looks best
+// in a thick one, on the hyperbolic plane only with a clock. A page has a whole number of texels.
 function flowSize({ scene: { kind, cost }, side }) {
   const texels = {
     H: side > 1 && cost < 2.06 ? 113 : 160,
@@ -21,24 +21,25 @@ function flowSize({ scene: { kind, cost }, side }) {
   return side * Math.floor(Math.min(texels, 480 / side));
 }
 // The sheet of ink follows the view, with a texel to a pixel up to a limit. It
-// gives way to a coarser one only when that is enough by a margin.
+// gives way to a coarser one only when that is enough by a margin. A page has an even number
+// of texels, for a shader takes its slopes from two by two of them.
 function inkSize({ side, pixels, present }) {
   const least = side > 1 ? 1024 : 640;
   const fit = (texels) =>
     [640, 800, 1024, 1280, 1600, 2048].find((size) => size >= clamp(texels, least, most));
   const size = clamp(present, fit(side * pixels), fit(1.25 * side * pixels));
-  return size - (size % side);
+  return size - (size % (2 * side));
 }
 
-// The steps that a paused launch runs on for, and those of a solve, before the first picture of
-// a view in which time turns round.
+// The steps that a paused launch runs on for, and those of the solve with which a view begins
+// where time turns round.
 const launch = 1.2 * pictureHz;
 const solve = periods.ink * PERIOD * pictureHz;
 
 export function fluid(gpu, scene, run, tc, source) {
   const width = (scene.span[0] + scene.span[1]) / 2;
   const aspect = scene.span.map((w) => width / w);
-  const constants = { ...scene.uniforms(tc), ...source.uniforms, aspect };
+  const constants = { ...scene.uniforms(tc), ...source.uniforms };
   const code = flowGLSL(aspect) + farGLSL + filmGLSL + source.glsl + inkGLSL;
   const sheets = atlas(gpu, scene, tc, code, constants);
   const { turned, phases, planes, sideOf, pages, write } = sheets;
@@ -60,14 +61,14 @@ export function fluid(gpu, scene, run, tc, source) {
   const period = tc.m * stretchesOf(tc.m);
   const stretch = PERIOD / period;
   const film = phases > 1 && filmOf(sheets, tc.m, flowField);
-  // Where there are jets of two kinds, the far part of the pressure and what it is made from.
-  const farPages = turned && pages(1, ...coarse(scene.span));
-  const farField = () => sheets.sheet(farPages, farPages.lookup.width, { format: 'RG16F' });
-  const [surplus, far] = turned ? [farField(), farField()] : [];
+  // The far part of the pressure and what it is made from.
+  const farPages = pages(1, ...coarse(scene.span));
+  const [surplus, far] = range(2).map(() =>
+    sheets.sheet(farPages, farPages.lookup.width, { format: 'RG16F' }),
+  );
   function press({ write, velocity, spare, surplus, far }) {
     write(spare, 'press(p)', { velocity });
-    write(velocity, 'project(p)', { velocity: spare });
-    if (!far) return;
+    write(velocity, 'freed(p)', { velocity: spare });
     write(surplus, 'surplusOf(p)', { velocity });
     write(far, 'farOf(p)', { surplus });
   }
@@ -78,8 +79,10 @@ export function fluid(gpu, scene, run, tc, source) {
     const seconds = young((quarters * stretch) / 4);
     const fields = { scene, write, velocity, spare, nearest, far, seconds, dt: stretch / 4 };
     run('blow', { ...fields, film: turned && film.mirrorOf(now) }, ({ write, spare, film, ...inputs }) => {
-      const flow = film ? 'moved(p,flow(p)+caught(p))+fall(p)' : 'moved(p,flow(p))';
-      write(spare, `vec3(push(p,${flow}),pressure(p))`, { ...inputs, ...film });
+      const wind = film ? 'both' : 'flow';
+      const middle = `p-drift(${wind}(p),p,.5*dt)`;
+      const next = `push(p,moved(p,${middle},${wind}(${middle}))+fall(p))`;
+      write(spare, `vec3(${next},pressure(p))`, { ...inputs, ...film });
     });
     [velocity, spare] = [spare, velocity];
     run('pressure', { scene, write, velocity, spare, surplus, far }, press);
@@ -149,11 +152,12 @@ export function fluid(gpu, scene, run, tc, source) {
     shown = steps;
   }
 
-  // Take the first step at once. A shader that does not compile then leaves
-  // the last view alone, and none has to compile in the middle of a motion.
+  // Take the first step at once, or two at 120 a second. A shader that does not compile then
+  // leaves the last view alone, and none has to compile in the middle of a motion. A solve
+  // builds two more, under its bar.
   while (!follow(0));
   if (film) play(0);
-  step();
+  while (quarters < 2) step();
   show();
   let owed;
   return {
@@ -164,7 +168,7 @@ export function fluid(gpu, scene, run, tc, source) {
       const filling = solving && film.known();
       owed = solving ? solve - steps : (owed ?? (paused ? launch : 0)) + delta * pictureHz;
       // The sheet that flowing ink is kept on gains nothing from the zoom while the fluid stands
-      // still. A solve and most of a launch run on the smallest one, with more steps to a picture.
+      // still. A solve, or a page that is a second behind, gets no new one and more steps to a picture.
       const rough = solving || owed > launch;
       const fresh = !rough && (turned || !paused || owed > 1) && follow(scale * Math.max(...scene.span));
       // At the usual rate every picture gets a step.

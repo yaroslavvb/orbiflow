@@ -14,6 +14,8 @@ export const winds = range(2 * reach + 1).map((i) => 'wind' + i);
 
 // A walk from p to a sheet, into the past for way 1 and into the future for way -1. It takes a
 // step for each stretch of time, or two where that leads past more than a texel of the flow.
+// They meet in the middle of the stretch, whatever part of it has gone by. With steps that
+// change from picture to picture the mouth of a jet would flicker.
 // The last wind tells where the middle of the next step is.
 const walk = (name, way, sheet, lengths) => `
   uniform sampler2D ${sheet};
@@ -35,9 +37,8 @@ const walk = (name, way, sheet, lengths) => `
     for (int i = 0; i < ${reach + 1}; i++) {
       if (${lengths}[i] <= 0.) continue;
       vec2 far = drift(v,p,${lengths}[i])*vec2(textureSize(lookup,0));
-      int steps = dot(far,far) > 1. ? 2 : 1;
-      float part = ${lengths}[i]/float(steps);
-      for (int n = 0; n < steps; n++) {
+      for (float left = ${lengths}[i], part; left > 0.; left -= part) {
+        part = left > .018 && dot(far,far) > 1. ? left-1./60. : left;
         vec2 middle = p-drift(v,p,.5*way*part);
         v = ${name}Wind(i,middle);
         shows *= exp(-FADE*part);
@@ -140,7 +141,7 @@ export function filmed({ film, period, shape: [columns, rows], ...context }) {
   const pause = beat * Math.floor(reach / beat);
   const count = Math.ceil(film.tick / pause);
   const texels = Math.min(most, Math.sqrt(((touch ? 12e6 : 40e6) / count) * (columns / rows)));
-  const size = columns * Math.floor(texels / columns);
+  const size = 2 * columns * Math.floor(texels / columns / 2);
   // Eight bits do for a look, but they would never let the last of an ink fade.
   const field = () => sheet(size, { format: 'SRGB8_ALPHA8' });
   const reel = range(count).map((i) => ({ field: field(), time: (i + 1 - count) * pause }));

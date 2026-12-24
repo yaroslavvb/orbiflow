@@ -125,7 +125,7 @@ The camera uses `toModel` to keep a finger on its point and `fromModel` to measu
 
 **The exposure** is a function that gives the light at `x` steps back, where `soft` is the part of the step before that it also covers. For more light near the present try `shutter((x, soft) => 1 + soft - x)` in [camera.js](camera.js). Add `shutter=0` to a link to compare with sharp pictures.
 
-**A costly stage** goes through `run(stage, input, standard)`. The head of [compute.js](compute.js) lists the stages. In [main.js](main.js) replace `const run = compute()` with this, for a finer flow under the Jets where an allowance for each pass has room for it. Where time runs backwards that is the same fluid with finer curls. Elsewhere its pressure then reaches less far, and the jets go another way.
+**A costly stage** goes through `run(stage, input, standard)`. The head of [compute.js](compute.js) lists the stages. In [main.js](main.js) replace `const run = compute()` with this, for a finer flow under the Jets where an allowance for each pass has room for it. That is a thinner fluid, for it is smoothed by the texel. Its plumes reach farther and are more ragged.
 
 ```js
 const run = compute({
@@ -161,6 +161,8 @@ A pixel is a point of the screen, of the chart in view radii, of the model and a
 
 **Time + Color.** Each generator shifts up to eight inks and a clock of up to twelve ticks, and it may reverse time. A walk round each corner of the cell gives a relation, which is a linear equation in the shifts. They are solved modulo every prime power in the size of the palette or the clock.
 
+**The fluid of the Jets** is that of Navier and Stokes on the surface itself. Its momentum goes straight on, gets the push of the jets, spreads a little, as far in every direction and at any speed, and is lost to a drag. Nothing else shapes a plume. The pressure keeps the fluid from being squeezed. A few sweeps on the fine sheet do that for the short waves, and for the long ones a sum over places on a coarse sheet, which reaches from cell to cell.
+
 **The ink of the Jets.** Ink that goes from sheet to sheet at every step gets softer each time, until its thin threads are lost. So a sheet of ink is kept for a sixth of a second, with the winds since then. A picture walks from each of its points back along these winds to that sheet and reads it once. On the way it adds what the jets have laid.
 
 **Time that runs backwards.** Where a crossing turns time round, some jets blow and the others catch, in one fluid that flows through the wall. A fluid loses its motion and its ink, so it cannot be solved backwards. But the clocks of two copies that run opposite ways have a constant sum. So what a jet catches now is what its partner blew at a mirrored moment, turned round.
@@ -169,7 +171,7 @@ The page solves only for the flow that the blowing jets make, and films it for a
 
 The ink that was laid is found by a walk back along the flow, and the ink that will be caught by a walk ahead. No two inks share a place: the one that is nearer in time to its own jet has it. The kind that is stronger round about has a start there, or old threads of the two would cross like those of a cloth.
 
-In such a view the pressure has to reach from cell to cell. Without that a wind would blow from all cells of the one kind into those of the other, and their inks would never meet. A coarse sheet has this far part of it. The view starts with a solve of five periods under a bar, three for the flow and two more for its ink. That is a second, and the picture then goes on from where it stands.
+In such a view the far part of the pressure matters most. Without it a wind would blow from all cells of the one kind into those of the other, and their inks would never meet. The view starts with a solve of five periods under a bar, three for the flow and two more for its ink. That is a second, and the picture then goes on from where it stands.
 
 ## How a picture moves
 
@@ -214,4 +216,4 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 
 ## What is left out
 
-Rosettes, the seven friezes, cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. Of the full app’s Jets the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim. A surface with funnels opens like any other, and not along a closed line. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.
+Rosettes, the seven friezes, cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. Of the full app’s Jets the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim. A surface with funnels opens like any other, and not along a closed line. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.

@@ -27614,7 +27614,7 @@ By principle:
 
 **Tried and dropped.** The far pressure at every other step, and added to the pressure that is remembered: it runs away in corners where many cells of the two kinds meet. A stronger filter for ink that the flow has pressed: cleaner by a third, but softer by a third. A swirl added on purpose in reversed views: the plumes roll up by themselves there.
 
-**His to decide.** The views without a reversal keep their look, and part of it is not Navier and Stokes: a swirl is added, and the pressure reaches only a few texels. With the fluid of the reversed views everywhere the curls get neater and the plumes shorter. Nothing of that is built.
+**His to decide, and his answer.** The views without a reversal kept their look, and part of it was not Navier and Stokes: a swirl was added, and the pressure reached only a few texels. With the fluid of the reversed views everywhere the curls get neater and the plumes shorter. He saw six views of both, and on Thu 24 Dec, about 09:40, he said: *"yes, plain Navier Stokes everywhere."* It is built, in the entry of Hub #565.
 
 **Not tried.** His iPads and phones, and Safari itself. The iPad app carries a copy of the page and has the new Jets when it is built again.
 
@@ -28321,3 +28321,59 @@ The pace starts nothing. A name in Time + Color still only aims Play.
 **Not tried.** His iPad and the app.
 
 **Waiting for his look** · in the iPad app when it is deployed again, and on the web: [`4∗3`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=4*3&print=jets), hold Play, press a point.
+
+## Thu 24 Dec 2026, about 09:40, typed · Orbiflow Mini: plain Navier and Stokes in every view of the Jets · Hub #565
+
+*"yes, plain Navier Stokes everywhere"*
+
+His answer to a question with a picture, six views of before and after: shall the views without a reversal get the plain fluid too? *"The curls get neater, but the plumes get shorter and it is no longer the look you chose on 21 December."* The wish is of the night before (Hub #562): *"I like the quality of fluid navier stokes."*
+
+**Class.** Every view of Mini's Jets: the 124 surfaces of its catalog, plain, with a clock and with a reversal. "Everywhere" was asked of Mini, so the full app keeps its fluid.
+
+**Built** ([how it works](mini/README.md#what-one-sample-means)). Nothing shapes a plume any more but its own momentum, the push of its jet, the pressure, a little thickness and a drag.
+
+- *The swirl is gone*, and so is the steady pull to the film in views with a clock.
+- *The pressure* reaches from cell to cell in every view.
+- *Momentum* is carried by the wind in the middle of the way, and what a look between two texels blurs is taken off. Before, a fast stream was up to six times as thick as a slow one, and with the true pressure the flowers in sharp corners choked at the start. The fluid is also as thick up as across now. On a long page it had been up to seven times thicker one way than the other.
+- *The pinwheels* about cones have less of a tilt the more jets they have, and their jets are no thinner than the others. With the old numbers the true fluid shut them into plain discs, or into a dot in a black disc (`2.3.11`, `2.4.9`).
+- *The mouths of the jets* no longer flicker. Every other picture looked at them in other places, on the page of before as well.
+
+| | The page before | Now |
+| --- | ---: | ---: |
+| The flow beside one that has all of its pressure, a second later: `*642`, `*532`, `o` | 88, 69, 76 % off | 19, 7, 13 % off |
+| A page of the pattern one lands on, beside what the next page showed a tick ago | 4.8 % off | .16 % off |
+| Two copies that run opposite ways, ten links | .001 to .13 % off | .001 to .010 % off |
+| Worst flicker at the mouths of `*642` and `*532`, 60 pictures a second | 4.7, 4.3 levels | .6, 1.8 levels |
+| Light of the picture at 6 and 12 s, all plain surfaces | 100, 100 | 98, 94 |
+| Work for the fluid of a picture, in software: `*642`, `*442`, `o` | 100 | 105, 100, 105 |
+| The same with a reversal, `*642`, `*442` | 100 | 95, 98 |
+| Lines of Mini | 9,438 | 9,436 |
+
+**What one sees.** Whole petals with a curl at each end, and none of the combs and crumbs of before. The plumes are shorter, so there is more black between the flowers of small cells, most of all where every mirror moves the clock ([`*642`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&tc=t2.1.1.1)). Views with a reversal keep their character and are a little livelier.
+
+**How it was checked.** He was at his M5 all day, so all of it was drawn in software on the lab machines.
+
+- The pressure by itself, on noise in a fluid at rest, on all 559 links (plain, with a clock, with a reversal): it dies down on every one. On the page of before it grew in sharp corners, by 6 % a step on `*642` with a reversal at every mirror, and only the wind of the jets held it. Two changes of the coarse sheet cured that. It also dies down on typed surfaces with pages up to 63 times as long as wide.
+- The real flow with its jets for four seconds, on the same 559 links, with the rounding of a graphics card: the strength of none ever stands more than 27 % above its middle.
+- All plain surfaces beside the page of before, at 6 and 12 s, by their light and by eye. Reversed views, the first ten seconds of the pattern one lands on, and that at 120 pictures a second.
+- Beside a grid twice as fine, with twice the steps: the pictures of nine views.
+- The unit tests of Mini (163), those of the repository about Mini (25) and of the Motion Blur Lab (86), and 42 faults put in on purpose, all caught.
+- Mini's six browser checks in Chrome for Testing on a lab machine. With twelve reversed views, the film played backwards is .9 to 7.8 levels off and played forwards 40 to 58. The checks of the Jets and of the hand also at 120 pictures a second. Two of them had taken 60 for granted, and are mended.
+
+Six readers tried to break it. Four took the first version, each from a side of its own: the law and the stability, the eye, the physics, the code. Two came to the last one, for the change line by line and for some fifty views outside the catalog's own. They found the choked pinwheels, the black middle of the first seconds, the flicker, the thick fast streams, the growth in the corners, the uneven thickness and the black discs. All of that is mended.
+
+By principle:
+
+- 0. The class was every view of the Jets in Mini.
+- 1. The sweeps took their links from the catalog itself.
+- 3. The quality is the same at rest, under Play and in the hand.
+- 7. The look is new where he asked for it: the plain views. The colors, the places and the rhythm of the jets are as they were.
+- 8. The cost is above.
+- 10. How near the flow is to the right one, whether noise grows, and the flicker at the mouths are numbers now.
+- 11. The published page was the measure of before.
+
+**Tried and dropped.** One pass of the pressure in place of two: 11 lines less, but a little farther from the fine grid on flat patterns. A smaller circle for its far part: it runs away on some links. A finer grid in views with a clock: spikier petals than those he knows. Quicker jets, which would fill more of the black: that is another look, and his to ask for.
+
+**Not tried.** His Mac's graphics card and its times, his iPads and phones, and Safari itself. The iPad app carries a copy of the page and has the new Jets when it is built again.
+
+**Waiting for his look** · on the laptop: [the pattern one lands on](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.1) · [`*642`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets) · [`*532`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*532&print=jets) · [`o`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=o&print=jets) · [`2223`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=2223&print=jets) · [`532`, a ball of pinwheels](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=532&print=jets).

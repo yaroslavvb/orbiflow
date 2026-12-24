@@ -5,6 +5,8 @@ import { catalog } from '../catalog.js';
 import { AGE, PERIOD, young } from '../clock.js';
 import { compute } from '../compute.js';
 import { apply, dot, mod, range, total } from '../math.js';
+import { stretchesOf } from '../prints/jets/film.js';
+import { inkGLSL } from '../prints/jets/ink.js';
 import { copiesOf, nozzles } from '../prints/jets/nozzles.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
@@ -120,7 +122,8 @@ test('a stage can go another way from the next step on without rebuilding either
     },
   });
   const run = (stage, ...args) => (calls.push(stage), pick(stage, ...args));
-  const { draw } = jets('#k=*642&tc=', { run, seen: (...[, , name]) => (passes += name === 'project(p)') });
+  const seen = (...[, , name]) => (passes += /fall|^freed|^farOf/.test(name));
+  const { draw } = jets('#k=*642&tc=', { run, seen });
   // The first step is taken when the fluid is made.
   assert.deepEqual(calls.slice(0, 3), ['grid', 'sheet', 'blow']);
   assert.equal(calls.at(-1), 'ink');
@@ -128,8 +131,8 @@ test('a stage can go another way from the next step on without rebuilding either
     limit = 160 ** 2 * cost;
     passes = calls.length = 0;
     assert.deepEqual(draw({ pixels: 200 }).grid, { simRes: 160, dyeRes: 640 });
-    // The flow moves in two halves of a step.
-    assert.equal(passes, 2 * [1, 3, 5][i]);
+    // The flow moves in two halves of a step. Each falls by the last far pressure and makes the next.
+    assert.equal(passes, 2 * (1 + 2 * [1, 3, 5][i]));
     assert.deepEqual(calls, ['sheet', 'blow', 'pressure', 'blow', 'pressure', 'ink']);
   }
 });
@@ -226,6 +229,9 @@ function clockwork(hash) {
   const times = []; // of the pictures in a view where time turns round
   const reel = []; // of the sheets on film
   let longest = 0;
+  // The pull grows until the end of the film leads to its start. In the first tick there is none.
+  const grows = () =>
+    pulls.every((pull, i) => pull === 1 / (pulls.length - i) || (!pull && 3 * i < pulls.length));
   function seen(target, inputs, name = '') {
     const at = (field) => moment.get(field) ?? NaN; // nothing yet, which agrees with everything
     const agree = (a, b, what) => assert.ok(!(period(a - b) > 1e-9), `${what} of ${hash}: ${a} and ${b}`);
@@ -233,11 +239,13 @@ function clockwork(hash) {
     count[name] = (count[name] ?? 0) + 1;
     fills.set(target, (fills.get(target) ?? 0) + 1);
     from.set(target, shot ? [shot, mirrored ?? shot].map((field) => [field, fills.get(field)]) : []);
+    if (dt) agree(at(far), seconds - dt, 'the far pressure');
+    if (dt)
+      assert.ok(name.includes(`.5*dt),${mirrored ? 'both' : 'flow'}(`), 'the wind in the middle of the way');
     // The other jets carry the flow with the wind of the middle of a stretch.
     if (dt && mirrored) {
       const middle = 4 * dt * (Math.ceil(seconds / (4 * dt) - 1e-6) - 0.5);
       agree(at(mirrored) + middle, PERIOD * sum, 'the wind that carries the flow');
-      agree(at(far), seconds - dt, 'the far pressure');
     }
     if (seconds != null) moment.set(target, seconds);
     else if (velocity) moment.set(target, at(velocity));
@@ -254,6 +262,8 @@ function clockwork(hash) {
       moment.set(target, at(inputs.kept));
       reel.push(at(inputs.kept));
     }
+    if (/^(laid|meet|read\(kept)/.test(name))
+      assert.equal((target.width / target.layout.side[0]) % 2, 0, `a page of ${hash} has odd texels`);
     if (!name.startsWith('laid') && name !== 'meet(p)') return;
     // Each walk leads to the moment of its sheet, through the middle of each stretch of time.
     const { kept, later, past, future, clocks = [0, 0] } = inputs;
@@ -275,22 +285,33 @@ function clockwork(hash) {
       longest = Math.max(longest, total(lengths));
     }
   }
-  return { ...jets(hash, { seen }), count, pulls, times, reel, period, longest: () => longest };
+  return { ...jets(hash, { seen }), count, grows, times, reel, period, longest: () => longest };
 }
+
+test('the steps of a walk meet at one moment of a stretch, however much of it has gone by', () => {
+  const [, rule] = inkGLSL.match(/ part = (.*);\n/);
+  const partOf = Function('left', 'return ' + rule.replace('dot(far,far)', '2')); // more than a texel
+  for (const m of [1, 7, 8, 11]) {
+    for (const quarters of [1, 2, 3, 4]) {
+      const parts = [];
+      for (let left = (quarters * PERIOD) / (4 * m * stretchesOf(m)); left > 1e-9; left -= parts.at(-1))
+        assert.ok(parts.push(partOf(left)) <= 2, 'the walk comes to an end');
+      assert.equal(parts.length, quarters > 2 ? 2 : 1);
+      if (quarters > 2) close(parts[1], 1 / 60);
+    }
+  }
+});
 
 test('where time turns round, two moments of the ink and of the flow add up to a turn of the clock', () => {
   // Two mirrors of ** a part of the period apart use every division.
   const most = range(11).map((i) => `**&tc=t${i + 2}.r0.r1.0`);
   const few = ['t2.0.0.r0', 't2.0.0.r1', 't4.r1.0.r2', 't12.r5.r5.r5'].map((tc) => '*642&tc=' + tc);
   for (const hash of [...most, ...few]) {
-    const { draw, count, pulls, times, reel, period, longest, live } = clockwork('#k=' + hash);
+    const { draw, count, grows, times, reel, period, longest, live } = clockwork('#k=' + hash);
     const fields = live();
     let pictures = 0;
     while (draw().solved < 1) assert.ok(pictures++ < 60);
-    // The pull grows until the end of the film leads to its start.
-    assert.equal(pulls[0], 0);
-    close(pulls.slice(-4), [1 / 4, 1 / 3, 1 / 2, 1], 'pulls');
-    assert.equal(count['farOf(p)'], count['project(p)']);
+    assert.ok(grows(), 'pulls');
     // The last picture of the flow stays while the ink is filmed, to the end of its fifth period.
     // The pattern then goes on from there.
     close(reel.at(-1), 30);
@@ -321,12 +342,12 @@ test('where time turns round, two moments of the ink and of the flow add up to a
 
 test('a flow with a clock comes round after three periods, and is not solved any more', () => {
   for (const hash of ['#k=*642&tc=t2.0.0.1', '#k=**&tc=t7.0.0.1', '#k=**&tc=t11.0.0.2']) {
-    const { draw, count, pulls } = clockwork(hash);
+    const { draw, count, grows } = clockwork(hash);
     for (let i = 0; i < 1090; i++) draw();
-    const solved = count['project(p)'];
-    assert.ok(solved > 2100 && pulls.at(-1) === 1);
+    const solved = count['freed(p)'];
+    assert.ok(solved > 2100 && grows());
     for (let i = 0; i < 1000; i++) assert.equal(draw().solved, 1);
-    assert.equal(count['project(p)'], solved);
+    assert.equal(count['freed(p)'], solved);
     assert.equal(count['laid(p,0.)'], 2091, 'one pass of ink a picture');
   }
 });

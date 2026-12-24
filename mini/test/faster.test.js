@@ -51,6 +51,16 @@ test('ink is drawn anew for every picture, and for every other one while the pic
   }
 });
 
+test('without a reversal every shader is there with the first picture, and none comes in a motion', () => {
+  for (const tc of ['', '&tc=t2.0.0.1', '&tc=c2.0.0.1_t2.0.0.1']) {
+    const names = new Set();
+    const { draw } = jets('k=*642' + tc, { seen: (_, __, name) => names.add(name) });
+    const first = [...names];
+    for (let i = 0; i < 480; i++) draw({ delta: 1 / 120 });
+    assert.deepEqual([...names], first, tc);
+  }
+});
+
 test('on a screen of 60 Hz the same page keeps the time from its first pictures on', () => {
   for (const first of [0, 116]) {
     const pacer = pacing();
