@@ -4,14 +4,15 @@
 // last few surfaces. Here it is set before the Pattern's view: which copy of the tile it opens as, how it is turned in the picture, how the picture's eye goes back as
 // the copies come, and to the Pattern's own view at the end.
 //
-//   makeOpen(model)              in steps (in-steps.js): all that takes long
-//   makeSome(model, ms)          so many ms of it, for the surface as it is now -> is there more to make
-//   openOf(model)                what was made; null where the surface has none; undefined while it is not made
-//   openShape(model, w, same)    the shape for the printed pass, of the closed one `w` (printed-unfold.js), or null. same: is the pattern the same in every copy of the
+//   makeOpen(model, pole)              in steps (in-steps.js): all that takes long. pole: on a hyperbolic surface, which disc it opens into (disc-pole.js): 1 Poincaré's, 0 Klein's
+//   makeSome(model, ms, pole)          so many ms of it, for the surface as it is now -> is there more to make
+//   openOf(model, pole)                what was made; null where the surface has none; undefined while it is not made
+//   openShape(model, w, same, pole)    the shape for the printed pass, of the closed one `w` (printed-unfold.js), or null. same: is the pattern the same in every copy of the
 //        tile (torus-print.js, alike)? As those of printed-unfold.js, and
+//        pole      the disc it opens into
 //        opens     it opens in its own figure's place: centre, out (gl3-printed.js, `sizeOf`)
 //        near      from a place of the tile to where it lies in the pattern as that is looked at; seenIn(cell): to where it lies in the picture that the cell tells of
-//        from, wide, reach   where a picture of the tile alone is seen from, and how far the tile reaches in it
+//        from, wide, reach   where a picture of the tile alone is seen from, and how far the tile reaches in it; broad: and in the disc it opens into
 //        side      1 the front of its triangles is the figure's outside, 2 its inside
 //        closed    the closed shape; leans: the whole figure turns in space to face the eye
 //        rails     the mirrors' rails that go with it (open-rims.js), `thick` of the figure's own world
@@ -34,18 +35,19 @@ import { nowMs } from './browser.js';
 import { cloneState } from './tree.js';
 import { wrapPi } from './gl-math.js';
 import { rot } from './hyp.js';
+import { seenFar } from './disc-pole.js';
 import { smooth as ease, smoother } from './vendor/zipper/geo/vec.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
-/** The copies come so far out: in the disc, all but the last pixels of it, which the pattern itself fills (groundOf); in the plane, so many half heights of the picture when the tile has come to its smallest. */
-const FAR = 2 * Math.atanh(0.985), FAR_FLAT = 3.6;
+/** The copies come so far out: in the disc, all but the last pixels of it, which the pattern itself fills (groundOf); in the plane, so many half heights of the picture when the tile has come to its smallest. (In Klein's disc the tiles by the rim are thin slivers along it: out to 0.998 of it there are a quarter as many as to 0.985 of Poincaré's) */
+const farIn = (pole) => (pole ? 2 * Math.atanh(0.985) : Math.atanh(0.998)), FAR_FLAT = 3.6;
 /** On the plane the tile is drawn SPREAD as large at the least while its copies come, all of which have landed when so much of the way is made. */
 const SPREAD = 0.38, LANDED = ALL_OUT;
 /** Of the motions onto the tile's neighbours, so many are tried for the copy that has least to go (printed-unfold.js, nearestCopy). */
 const MOST = 40;
 
 /** All of a surface that its opening depends on, in a word: not where the page stands on it, nor where it is looked at from. */
-const formOf = (m) => `${m.kind}|${unfoldKeyOf(m)}|${m.kind === 'H' ? shapeKey(m.st) : m.kind === 'E' ? `${m.st.len}|${m.st.tw || 0}` : ''}`;
+const formOf = (m, pole) => `${m.kind}|${unfoldKeyOf(m)}|${m.kind === 'H' ? shapeKey(m.st) + (pole === 1 ? '' : '|klein') : m.kind === 'E' ? `${m.st.len}|${m.st.tw || 0}` : ''}`;
 const opened = new Map();
 
 /** Three places of the figure to know its frame by again: one near the middle, and two about it. */
@@ -73,13 +75,13 @@ function movedTo(o, places) {
 
 /** The copies of the open tile, and how much larger than at the end it is drawn while they come. */
 function copiesOf(o) {
-  const { plane, size } = o;
+  const { plane, size, pole } = o;
   if (!plane.kappa) {
     const c = o.copiesTo(FAR_FLAT / (SPREAD * size));
     return { count: c.count, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED) };
   }
   // (on the sphere they are all that there are, and the globe comes to its own size with them)
-  const round = plane.kappa < 0, c = o.copiesTo(round ? 2 * Math.PI : FAR), seen = (far) => (round ? Math.sin(Math.min(far, Math.PI / 2)) : Math.tanh(far / 2));
+  const round = plane.kappa < 0, c = o.copiesTo(round ? 2 * Math.PI : farIn(pole)), seen = (far) => (round ? Math.sin(Math.min(far, Math.PI / 2)) : seenFar(far, pole));
   return { count: c.count, depth: c.depth, at: c.at, cover: c.cover, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
 }
 /** So many seconds the copies take, and one more for every time that the picture is drawn back by a factor of e while they come. */
@@ -152,13 +154,15 @@ function nearestOn(V, turns, stand) {
 /** Does the stage open this surface's drawing? The page's own figure in its print, and the bodies of the printed drawings that are a front and a back. */
 export const opensOnStage = (id) => isPainted(id) || isDiscShape(id);
 
-export function* makeOpen(model) {
+export function* makeOpen(model, pole = 1) {
   if (!model || !model.st) return;
   const id = printedShape(model);
   if (!opensOnStage(id) || (isPainted(id) && !(yield* placesOf(model)))) return;
-  const form = formOf(model);
+  const form = formOf(model, pole);
   if (opened.has(form)) return;
-  const w = printedUnfold(model), o = w ? yield* openParts(paperOf(w)) : null;
+  // (the sheet is cut once for both discs, where the places it was cut by are still the figure's)
+  const w = printedUnfold(model), told = w?.mesh.at(1).places, other = opened.get(formOf(model, 1 - pole)), sheet = other?.told === told ? other?.sheet : null;
+  const o = w ? yield* openParts(paperOf(w), { pole: model.kind === 'H' ? pole : 1, sheet }) : null;
   if (!o) { keep(opened, form, null); return; }
   const { plane } = o, O = [0, 0, 1], near = (g) => plane.dist(O, plane.unit(apply(g, O)));
   // (the motions that turn nothing over: the ways across its sides, and two that do one after the other)
@@ -169,7 +173,7 @@ export function* makeOpen(model) {
   const { turn3: Q } = o, axes = [0, 1, 2].map((r) => [0, 1, 2].map((d) => (Q ? Q[3 * r] * PAPER.r[d] + Q[3 * r + 1] * PAPER.u[d] + Q[3 * r + 2] * PAPER.e[d] : [PAPER.r, PAPER.u, PAPER.e][r][d])));
   yield;
   // (a drawing's body says itself how it stands: printed-unfold.js, `stand`)
-  const made = { ...o, shut: { closed: o.closed, unit: o.unit }, get flat() { return o.flat; }, copiesTo: o.copiesTo, steps: far, turnOver: over.length ? over[0].g : null, start: w.radius ? fromAxes(...axes) : null, spots: spotsOf(plane, w.mesh.at(1).places), mesh: openMesh(o), rails: createRails(o.rims, seamsOf(o)), worn: null };
+  const made = { ...o, told, shut: { closed: o.closed, unit: o.unit }, get flat() { return o.flat; }, copiesTo: o.copiesTo, steps: far, turnOver: over.length ? over[0].g : null, start: w.radius ? fromAxes(...axes) : null, spots: spotsOf(plane, w.mesh.at(1).places), mesh: openMesh(o), rails: createRails(o.rims, seamsOf(o)), worn: null };
   yield;
   made.trim = yield* trimOf(made, made.start);
   made.copies = copiesOf(o);
@@ -179,18 +183,18 @@ export function* makeOpen(model) {
   keep(opened, form, made);
 }
 
-export const openOf = (model) => (model && model.st ? opened.get(formOf(model)) : null);
+export const openOf = (model, pole = 1) => (model && model.st ? opened.get(formOf(model, pole)) : null);
 
 let under = null;
 /**
  * So much of a surface's opening as can be made in so many ms: is there more of it to make? It is made for the surface as it is now (a hand or Play may move the
  * page's own between two steps), and begun anew where that has become another one.
  */
-export function makeSome(model, ms) {
+export function makeSome(model, ms, pole = 1) {
   if (!model || !model.st) return false;
-  const form = formOf(model), till = nowMs() + ms;
+  const form = formOf(model, pole), till = nowMs() + ms;
   if (opened.has(form)) { under = null; return false; }
-  if (under?.form !== form) under = { form, steps: makeOpen({ ...model, st: model.kind === 'H' ? cloneState(model.st) : { ...model.st } }) };
+  if (under?.form !== form) under = { form, steps: makeOpen({ ...model, st: model.kind === 'H' ? cloneState(model.st) : { ...model.st } }, pole) };
   do if (under.steps.next().done) { under = null; return false; } while (nowMs() < till);
   return true;
 }
@@ -210,8 +214,8 @@ export function pictureOf(cell, shut = false) {
   return [a, -c, 0.5, b, -d, 0.5, 0, 0, 1];
 }
 
-export function openShape(model, w, same = true) {
-  const o = openOf(model);
+export function openShape(model, w, same = true, pole = 1) {
+  const o = openOf(model, pole);
   if (!o || !w) return null;
   const { st } = model, H = o.plane.kappa > 0, S = o.plane.kappa < 0, moved = movedTo(o, w.mesh.at(1).places);
   if (!moved) return null;
@@ -220,9 +224,9 @@ export function openShape(model, w, same = true) {
   if (det(st.view) * det(home) < 0) { if (!o.turnOver) return null; home = mul(home, o.turnOver); }
   const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, near = !same ? V : H ? nearestCopy(V, o.steps, stand) : S ? nearestOn(V, o.steps, stand) : nearestFlat(V, o.steps, [0, 0], 0), turn = H ? turnIn(near) : S ? turnOn(near) : Math.atan2(near[3], near[0]);
   const shape = {
-    id: w.id, kappa: w.kappa, opens: true, side: o.outward ? 1 : 2, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => same,
+    id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => same,
     flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, edges: o.edges, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home),
-    from: o.plane.inv(home), wide: o.wide, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : near),
+    from: o.plane.inv(home), wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : near),
   };
   if (H) return { ...shape, view: near, camera: (tile) => discView(near, ease((tile - ALL_OUT) / (1 - ALL_OUT))), ground: (made) => groundOf(o.copies, made) };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };

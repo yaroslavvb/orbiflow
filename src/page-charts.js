@@ -205,6 +205,8 @@ export function createPageCharts({ page, ask, parts }) {
     parts.views.syncChartUI();
     parts.play.syncGo();
     if (hyp && isKind('H') && parts.guests.unfNow()) parts.guests.unfNow().setChart(page.view.chartKind);
+    // (at the end of Unfold the Pattern itself stands there, and the edges of its tiles over it: torus-print.js)
+    if (print.torusMode === 'tiled') parts.print.syncTorus(true);
     if (page.view.m) { if (aimTilt() !== stood.tilt) { aim.top = aim.bot = false; } aimNow(true); }
     if (!changed && quiet) return;
     parts.meters.endStreak();

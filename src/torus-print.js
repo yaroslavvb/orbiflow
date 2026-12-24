@@ -24,6 +24,7 @@ import { tcSigOf } from './fluid-domain.js';
 import { skinPrint } from './skin-print.js';
 import { nearCopies, reachOf } from './printed-near.js';
 import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
+import { poleOf } from './disc-pole.js';
 import { inv3, mul3 } from './gl-math.js';
 
 // True when all hexagons of the oo/ooo fundamental domain sit inside 92% of the equidistant disc radius,
@@ -176,12 +177,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (was?.of === s && was.cell === cell && was.k === cell.k) return was.shape;
     return (pictured[+!!s.opens] = { of: s, cell, k: cell.k, shape: { ...s, view: s.opens ? s.seenIn(cell) : pictureOf(cell, true) } }).shape;
   }
-  // The figure as it opens (open-unfold.js), of the closed shape `of` seen as the pattern stands now. Where there is none (nothing of it is made, or the surface has none)
-  // the closed figure stands.
+  // The figure as it opens (open-unfold.js), of the closed shape `of` seen as the pattern stands now; and a hyperbolic one, into the disc that the Pattern has it in, Klein's or
+  // Poincaré's (disc-pole.js). Where there is none (nothing of it is made, or the surface has none) the closed figure stands.
   let opened = null;
   function opening() {
-    const one = alike(page.view.m);
-    if (opened?.of !== shape || opened.one !== one) opened = { of: shape, one, shape: openShape(page.view.m, shape, one) };
+    const one = alike(page.view.m), pole = poleOf(ownChart());
+    if (opened?.of !== shape || opened.one !== one || opened.pole !== pole) opened = { of: shape, one, pole, shape: openShape(page.view.m, shape, one, pole) };
     return opened.shape;
   }
   /** What the stage is to show: the figure as it opens, from its first move until it is shut, and with a picture for as long as it wears one that was drawn for that; else as it stands. */
@@ -292,12 +293,14 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (way === 'ball') return { way, opens, chart: 'projdisc', zoom: 1, cell: { disc: true, ball: true, lens: 1 } };
     // (the whole ball)
     if (opens && shape.kappa < 0) return { way, opens, chart: 'lambert', zoom: 1, cell: { disc: true, ball: true, lens: 1, even: true } };
+    // (and what Klein's disc ends in is drawn in that one: read off Poincaré's it would be half as sharp in the middle)
+    if (opens && !opening().pole) return { way, opens, chart: 'klein', zoom: 1, cell: { disc: true, chart: 'klein', pole: 0, lens: 1 } };
     const A = radialPainter(kind) === 'strands' ? radialParam('equi') : 0, equi = way === 'pane' && A > 0 && fitsEqui(model, A), chart = equi ? 'equi' : 'disc';
     const far = way !== 'close' ? 0 : near ? near.reach + slid(model.st.view, askedAt) : reachOf(shape.mesh.at(1), mul(model.st.view, shape.home));
     return { way, opens, mark: A, far, chart, zoom: 1, cell: { disc: true, chart, reach: equi ? A : 0, lens: 1 } };
   }
   /** Will the picture that is laid do for the one that is wanted? (One that is read near the middle has room for a slide.) */
-  const standsAs = (a, b) => a.way === b.way && a.mark === b.mark && sameView(a.from, b.from) && (a.way !== 'close' || (b.far <= a.far && b.far > a.far - 3 * slackOf(b.far)));
+  const standsAs = (a, b) => a.way === b.way && a.chart === b.chart && a.mark === b.mark && sameView(a.from, b.from) && (a.way !== 'close' || (b.far <= a.far && b.far > a.far - 3 * slackOf(b.far)));
   function reset(mode, patZoom) {
     clearTimeout(going);
     zoom = patZoom;
@@ -324,13 +327,13 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (bare) onPaint();
   }
   // At the end of Unfold the Pattern itself stands there, on its own canvas ('tiled'), and the stage lies clear over it with the edges of the tile and of its copies.
-  // The stage unfolds onto the disc, the plane and the globe. Where he has the Pattern in another chart, the stage's last picture stands over it a moment longer and goes
+  // The stage unfolds onto the two discs, the plane and the globe. Where he has the Pattern in another chart, the stage's last picture stands over it a moment longer and goes
   // (page.css, the same time), and has no edges to show.
   let lined = false, going = 0;
   function edgesOver(anew = false) {
     const model = page.view.m, { view } = model.st, { patZoom } = page.view;
     if (!anew && view === seen && patZoom === zoom) return;
-    if (anew && ownChart() !== ({ H: 'disc', S: 'globe' }[model.kind] || 'plane')) { lined = false; going = setTimeout(emptied, GOES); return; }
+    if (anew && !({ H: ['disc', 'klein'], S: ['globe'] }[model.kind] || ['plane']).includes(ownChart())) { lined = false; going = setTimeout(emptied, GOES); return; }
     zoom = patZoom;
     if (anew) { cell = near = askedAt = laid = worn = rule = tile = ctx = null; stage.setSkin?.(null); stage.setTorusTile?.(null); late.drop(); }
     const id = printedShape(model);

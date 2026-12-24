@@ -6,10 +6,13 @@
 // back stays whole and is the middle of the tile, its front is cut from the middle and turns outward in petals (open-sheet.js), and bends no more than it has to
 // (unbend.js). Then the copies come out from under one another (open-copies.js).
 //
-//   openParts(figure)     in steps (in-steps.js): all of it that does not depend on where the pattern is looked at from
+//   openParts(figure, { pole, sheet })     in steps (in-steps.js): all of it that does not depend on where the pattern is looked at from
 //        figure           { plane, pos, places, standard, folded, tri, fade, piece, rails, pinch, home, ends }: what open-sheet.js takes, its points in the PAPER frame: the
 //                         figure's middle at the origin, its size 1, x to the right, y up and z to the eye that looks at its front; `home` carries its places to the pattern
-//        -> { plane, n, tri, uv, places, closed, into, wide, reach, size, unit, turn3, petals, outward, ways, ring, unbend, seams, left, rims, flat, copiesTo(far), … } or null.
+//        pole             on the hyperbolic plane, which disc it opens into: 1 Poincaré's, 0 Klein's (disc-pole.js). The tile's frame, its cut and its copies are the same in both
+//        sheet            the open sheet of the same figure, where it is there already (of the other disc's opening)
+//        -> { plane, n, tri, uv, places, closed, into, wide, broad, reach, size, unit, turn3, petals, outward, ways, ring, unbend, seams, left, rims, flat, copiesTo(far), … } or null.
+//           uv: where a point lies in Poincaré's disc, `wide` how far that goes out; broad: how far it goes out in the disc it opens into;
 //           into: from the tile's frame to the figure's places; outward: is the front of a triangle the figure's outside; left: how much there is left to see of a point
 //           where an end runs on for ever (null: of all of it all); rims: its mirrors' rims and the lines it passes through itself along, as points of the tile; edges: its border, stretch by
 //           stretch (open-edges.js, edgesOf)
@@ -18,13 +21,14 @@
 //
 // THE TILE'S OWN FRAME. The open tile lies with its middle at the origin and as the figure's back lay, so that it opens without a roll; seen from the eye it shows the
 // pattern as it is, and not its mirror image. A place of the tile is told there. The picture unit: the picture's half height (0.47 of it), as printFrame has it
-// (printed-unfold.js): the flat tile is `size` times its place in the flat picture.
+// (printed-unfold.js): the flat tile is `size` times its place in the flat picture, which on the hyperbolic plane is the disc of its pole.
 
 import { I3, PLANES, apply, det, mul, onto } from './three-planes.js';
 import { inner, middleOfPlaces, openSheet } from './open-sheet.js';
 import { createUnbend, turnsOf } from './unbend.js';
 import { createOpenCopies, seamsOf, waysOf } from './open-copies.js';
 import { edgesOf } from './open-edges.js';
+import { seenAt } from './disc-pole.js';
 import { closedSeams, computeSeamNormals } from './double-mesh.js';
 import { leftAt } from './rim.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
@@ -122,21 +126,25 @@ function middleOf(plane, { places, tri }) {
 /** How large the triangle of three points in space is. */
 const wideOf = (a, b, c) => { const u = [0, 1, 2].map((k) => b[k] - a[k]), v = [0, 1, 2].map((k) => c[k] - a[k]); return Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; };
 
+/** How large the triangle of three points of a flat picture is. */
+const spanOf = (P, a, b, c) => Math.abs((P[b][0] - P[a][0]) * (P[c][1] - P[a][1]) - (P[b][1] - P[a][1]) * (P[c][0] - P[a][0])) / 2;
+
 /**
  * How the tile is laid down: `lay`, the motion of its places into its own frame, and `turn3`, a turn of the whole closed figure in space that the opening need not make by bending
  * (the figure is turned so by the eye's way: gl3-printed.js). A figure with a front and a back needs none, for the tile's middle is its back and lies as that did; a hat, a
- * plate, a cross-cap is turned to where it faces the eye with the side that it shows it.
+ * plate, a cross-cap is turned to where it faces the eye with the side that it shows it. (Both are the same whichever disc it opens into, by which only `scale` goes: how much
+ * larger its flat picture is on the closed figure)
  */
-function layOf(plane, O) {
-  const T = plane.toOrigin(middleOf(plane, O)), X = O.closed, { tri, petals } = O, on = O.places.map((p) => plane.unit(apply(T, p))), flat = on.map(plane.flat);
+function layOf(plane, O, pole) {
+  const T = plane.toOrigin(middleOf(plane, O)), X = O.closed, { tri, petals } = O, on = O.places.map((p) => plane.unit(apply(T, p))), flat = on.map(plane.flat), into = pole === 1 ? null : on.map((p) => seenAt(p, pole));
   const use = [];
   let closedArea = 0, flatArea = 0;
   for (let t = 0; t < tri.length; t += 3) {
     const [a, b, c] = [tri[t], tri[t + 1], tri[t + 2]];
     if (petals && X[3 * a + 2] + X[3 * b + 2] + X[3 * c + 2] > 0) continue;
     const u = [0, 1, 2].map((k) => X[3 * b + k] - X[3 * a + k]), v = [0, 1, 2].map((k) => X[3 * c + k] - X[3 * a + k]);
-    const own = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2, its = plane.kappa < 0 ? wideOf(on[a], on[b], on[c]) : Math.abs((flat[b][0] - flat[a][0]) * (flat[c][1] - flat[a][1]) - (flat[b][1] - flat[a][1]) * (flat[c][0] - flat[a][0])) / 2;
-    closedArea += own; flatArea += its;
+    const own = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2, its = plane.kappa < 0 ? wideOf(on[a], on[b], on[c]) : spanOf(flat, a, b, c);
+    closedArea += own; flatArea += into ? spanOf(into, a, b, c) : its;
     use.push([a, b, c, Math.sqrt(own * its)]);
   }
   const scale = Math.sqrt(closedArea / Math.max(1e-12, flatArea)), turnBy = (co, si, over) => [co, over ? si : -si, 0, si, over ? -co : co, 0, 0, 0, 1];
@@ -274,12 +282,12 @@ function curved({ uv, tri }, most) {
   return { uv: Float32Array.from(at.flatMap(flat)), tri: Uint16Array.from(now.flat()) };
 }
 
-export function* openParts(figure) {
-  const { plane } = figure, O = yield* openSheet(figure);
+export function* openParts(figure, { pole = 1, sheet = null } = {}) {
+  const { plane } = figure, O = sheet ?? (yield* openSheet(figure));
   yield;
   const G = backTo(plane, O, figure.places);
   if (!G) return null;
-  let { lay, turn3, scale } = layOf(plane, O), into = G;
+  let { lay, turn3, scale } = layOf(plane, O, pole), into = G;
   yield;
   // The tile shows the pattern as it is. Where it would show its mirror image, it is told as another tile of the pattern, which has a mirror between the two.
   if (det(figure.home) * det(G) * det(lay) < 0) {
@@ -290,9 +298,10 @@ export function* openParts(figure) {
   }
   into = mul(into, plane.inv(lay));
   const n = O.n, P = O.places.map((p) => plane.unit(apply(lay, p))), back = plane.inv(lay), inTile = ({ g }) => ({ g: mul(mul(lay, g), back) });
-  const uv = new Float32Array(2 * n), flat = new Float64Array(2 * n), places = new Float64Array(3 * n);
-  let wide = 0, reach = 0;
-  P.forEach((p, i) => { const [x, y] = plane.flat(p); flat[2 * i] = uv[2 * i] = x; flat[2 * i + 1] = uv[2 * i + 1] = y; places.set(p, 3 * i); wide = Math.max(wide, Math.hypot(x, y)); reach = Math.max(reach, plane.dist([0, 0, 1], p)); });
+  // (flat: where it lies in the picture that it opens into)
+  const uv = new Float32Array(2 * n), flat = new Float64Array(2 * n), places = new Float64Array(3 * n), seen = pole === 1 ? plane.flat : (p) => seenAt(p, pole);
+  let wide = 0, reach = 0, most = 0;
+  P.forEach((p, i) => { const [x, y] = plane.flat(p), [a, b] = seen(p); uv[2 * i] = x; uv[2 * i + 1] = y; flat[2 * i] = a; flat[2 * i + 1] = b; places.set(p, 3 * i); wide = Math.max(wide, Math.hypot(x, y)); most = Math.max(most, Math.hypot(a, b)); reach = Math.max(reach, plane.dist([0, 0, 1], p)); });
   // the triangles run round as the eye sees them in the flat tile
   let sum = 0;
   const tri = n > 65535 ? Uint32Array.from(O.tri) : Uint16Array.from(O.tri);
@@ -301,7 +310,7 @@ export function* openParts(figure) {
   // The way from the one to the other. The back keeps its size on the way, and the eye goes back as the petals come out (gl3-printed.js, `unit`)
   const closed = turn3 ? Float64Array.from(O.closed, (_, i) => { const r = i % 3, k = i - r; return turn3[3 * r] * O.closed[k] + turn3[3 * r + 1] * O.closed[k + 1] + turn3[3 * r + 2] * O.closed[k + 2]; }) : O.closed;
   // (on the sphere it lies on the globe that it is a piece of, whose radius is the unit then, and whose top it has its middle at: `broad`, how far it reaches as that is seen)
-  const round = plane.kappa < 0, broad = round ? P.reduce((m, p) => Math.max(m, p[2] > 0 ? Math.hypot(p[0], p[1]) : 1), 0) : wide;
+  const round = plane.kappa < 0, broad = round ? P.reduce((m, p) => Math.max(m, p[2] > 0 ? Math.hypot(p[0], p[1]) : 1), 0) : most;
   const long = Math.max(0.9, Math.min(2.4, scale * broad)) / broad, size = (plane.kappa ? FILL : FILL_FLAT) / broad, open = new Float64Array(3 * n);
   for (let i = 0; i < n; i++) { const p = round ? [P[i][0], P[i][1], P[i][2] - 1] : [flat[2 * i], flat[2 * i + 1], 0]; for (let k = 0; k < 3; k++) open[3 * i + k] = long * p[k]; }
   const unbend = createUnbend({ closed, open, tri, root: O.root });
@@ -314,12 +323,12 @@ export function* openParts(figure) {
   yield;
   let tile = null, copies = null;
   return {
-    plane, n, tri, uv, places, closed, into, outward: outwardOf(closed, tri), wide, reach, size, unit: long / size, turn3, petals: O.petals, border: O.border, ways, ring: ringAt, unbend, seams, fade: O.fade, left: leftOf(figure, O.closed), rims: rimsOf(O.border), edges: edgesOf(O.border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
+    plane, pole, n, tri, uv, places, closed, into, outward: outwardOf(closed, tri), wide, broad, reach, size, unit: long / size, turn3, petals: O.petals, border: O.border, ways, ring: ringAt, unbend, seams, fade: O.fade, left: leftOf(figure, O.closed), rims: rimsOf(O.border), edges: edgesOf(O.border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
     /** The tile alone, light enough to be drawn for every copy. */
     get flat() {
       if (!tile) {
-        const at = rim.map((i) => plane.flat(P[i]));
-        tile = ring ? { uv: Float32Array.from(at.flat()), tri: Uint16Array.from(earsOf(at)) } : { uv, tri };
+        // (in triangles as it lies in the picture that it opens into)
+        tile = ring ? { uv: Float32Array.from(rim.flatMap((i) => plane.flat(P[i]))), tri: Uint16Array.from(earsOf(rim.map((i) => seen(P[i])))) } : { uv, tri };
         // (a tile that goes half round the globe is as light as its own mesh)
         if (round) tile = curved(tile, n / 2) ?? { uv, tri };
       }

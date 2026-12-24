@@ -221,7 +221,8 @@ export function printFrame({ shape, t, tile, zoom, cellScale }, width, height, o
   const camera = shape.camera(tile, target);
   const shift = fw / width - 1;
   const shiftX = disc ? shift : shift * (1 - ease((tile - ALL_OUT) / (1 - ALL_OUT)));
-  return { disc, ball, kappa: ball ? -1 : +disc, full, x: grown*scale/width, y: grown*scale/height, shiftX, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
+  // (pole: which disc it lies in at the end, 1 Poincaré's, 0 Klein's: disc-pole.js)
+  return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: grown*scale/width, y: grown*scale/height, shiftX, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
     read: full ? mul(shape.view, ball ? transpose3(camera) : disc ? inv(camera) : inversePlane(camera)) : shape.view,
     face: ease(1 - t/0.24), align: ease(shape.leans ? (1 - t)/0.6 : 1 - t/0.85),
     // (a figure that opens where it stands: about its own middle, `out` as large in the stage's world as its mesh says, and as large as its tile lies in the picture at the end:

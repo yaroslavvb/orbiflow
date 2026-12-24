@@ -231,10 +231,10 @@ vec4 skinInk(vec3 q, vec3 qx, vec3 qy) {
   c = mix(c, skT(${AT.ink}, 0).rgb, skInk);
   return vec4(linToSrgb(c), max(skOpen, max(skEdge, max(skThin, skInk))));
 }
-/** The colour c of a place r from the middle of Poincare's disc, whose rim is at 1, where a pixel is so large: with the ground coming through toward the rim and the line round it, and nothing beyond. */
-vec4 skinRim(vec3 c, float r, float pixel) {
+/** The colour c of a place r from the middle of a disc, whose rim is at 1, where a pixel is so large (in1: how far from the middle of Poincare's disc the place is): with the ground coming through toward the rim and the line round it, and nothing beyond. */
+vec4 skinRim(vec3 c, float r, float pixel, float in1) {
   float d = (r - 1.)/pixel, line = uSkinRim.w*clamp(uSkinRim.z - abs(d) + .5, 0., 1.);
-  c = mix(c, linToSrgb(skT(${AT.ground}, 1).rgb), uSkinRim.w*smoothstep(uSkinRim.x, uSkinRim.y, (1. + r*r)/max(1e-6, 1. - r*r)));
+  c = mix(c, linToSrgb(skT(${AT.ground}, 1).rgb), uSkinRim.w*smoothstep(uSkinRim.x, uSkinRim.y, (1. + in1*in1)/max(1e-6, 1. - in1*in1)));
   return vec4(mix(c, linToSrgb(skT(${AT.rim}, 1).rgb), line), max(clamp(.5 - d, 0., 1.), line));
 }`;
 

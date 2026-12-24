@@ -172,8 +172,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   const boxOf = () => ({ w: els.canvas.clientWidth || 1, h: els.canvas.clientHeight || 1 });
   const hypChartOf = () => normChart(host.chart ? host.chart() : 'disc');
   const isHypChartScene = (sc) => !!(sc && !sc.printed && sc.hyp && !sc.hyp.round && !sc.hyp.open);
-  /** The hyperbolic chart the sheet is drawn in, or '' for a surface that has no choice of one. */
-  const chartShown = () => (isHypChartScene(scene) ? (scene.hyp.chart || 'disc') : '');
+  /** The hyperbolic chart the sheet is drawn in, or '' for a surface that has no choice of one. (The page's own figure opens into Klein's disc where the Pattern stands in that, and else into Poincaré's) */
+  const chartShown = () => (isHypChartScene(scene) ? (scene.hyp.chart || 'disc') : scene?.own && id.startsWith('h:') ? (hypChartOf() === 'klein' ? 'klein' : 'disc') : '');
   const leadName = () => (scene.printed ? scene.drawing : place ? place.kind : 'none');
   function syncPopChart(chart) {
     if (!els.pop) return;
@@ -868,6 +868,16 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       const chart = normChart(nextChart);
       const wantPrinted = !!ofStage(id);
       if (wantPrinted !== !!scene.printed) return api.open(id, { at: timeline.get(), from: back });
+      if (scene.own && chartShown() !== els.root.dataset.chart) {
+        // (into the other disc, from the same place of the way)
+        host.makeOwn(Infinity);
+        layScene();
+        tellPlace();
+        applyJourney(timeline.get());
+        say();
+        onChange();
+        return true;
+      }
       if (!isHypChartScene(scene)) return false;
       if (chartShown() === chart) {
         els.root.dataset.chart = chart;

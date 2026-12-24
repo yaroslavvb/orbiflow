@@ -15,6 +15,7 @@
 //   createEdgePass(gl, program)   -> { onSheet, onCopies, comes, first }, what gl3-printed.js calls when the print is drawn
 
 import { pageLook } from './unfold-look.js';
+import { POLE_GLSL } from './disc-pole.js';
 
 const MIRROR = -1;
 /** How wide the lines are, CSS px: the tile's own, those of its copies, and a mirror's among those. */
@@ -55,14 +56,15 @@ uniform vec3 uCentre, uEye;
 uniform vec4 uFrame;
 uniform vec4 uPen;                   // a pixel across and up in the picture's own units; the pixels of the screen to it; how much of their width all the lines have
 uniform vec2 uCopy;                  // how far the tile reaches in the disc, or 0: its copies' edges are as strong wherever they are; how much of the way to the eye a line stands before its sheet
-uniform float uShiftX;
+uniform float uShiftX, uPole;        // uPole: the disc that the hyperbolic plane is drawn in (disc-pole.js). The mesh on its way has the places of the picture itself
 uniform int uBall;                   // on a round surface: 1, the ends are places of the globe, each as deep as it lies there; 2, and only its near half has edges
 out vec4 vInk; out vec4 vLine;
+${POLE_GLSL}
 vec2 project(vec2 p, mat3 M) {
   if (uFrame.z == 0.) return (vec3(p, 1.)*M).xy;
   float r = uFrame.z*dot(p, p);
   vec3 q = vec3(2.*p, 1. + r)*M;
-  return q.xy/(q.z + (aRow2.w > 0. ? sqrt(max(0., q.z*q.z - uFrame.z*dot(q.xy, q.xy))) : 1. - r));
+  return seenFrom(q, aRow2.w > 0. ? sqrt(max(0., q.z*q.z - uFrame.z*dot(q.xy, q.xy))) : 1. - r, uPole);
 }
 vec3 stand(vec3 p, mat3 M) {
   if (uBall > 0) { vec3 b = p*M; return vec3(b.xy*uFrame.xy + vec2(uShiftX, 0.), .05*aRow0.w - .9*b.z - .006); }
@@ -82,8 +84,8 @@ void main() {
   vec3 at = far ? b : a;
   gl_Position = vec4(at.xy + ((far ? wide : -wide)*way + side*wide*vec2(-way.y, way.x))*uPen.xy, at.z, 1.);
   vLine = vec4(far ? l + wide : -wide, side*wide, l, max(1., w));
-  // (a copy's edges pale with its size, and never go: the net thins toward the rim)
-  float size = uCopy.x > 0. ? uCopy.x*2./(1. + abs(M[2][2])) : 1.;
+  // (a copy's edges pale with its size, and never go: the net thins toward the rim. In Klein's disc it is not as deep as it is wide, and its size is between the two)
+  float high = abs(M[2][2]), size = uCopy.x > 0. ? uCopy.x*(1. + uPole)*sqrt((uPole*high + 1.)/(high + uPole))/(high + uPole) : 1.;
   if (uBall == 2) w *= smoothstep(-.02, .1, (at.z + .006 - .05*aRow0.w)/-.9);
   vInk = vec4(aInk.rgb, min(1., w)*aRow1.w*(far ? aTo.w : aFrom.w)*max(.3, min(1., size/.09)));
 }`;
@@ -128,6 +130,7 @@ export function createEdgePass(gl, { p, u }) {
     gl.uniform4f(u.uFrame, f.x, f.y, f.kappa, f.face);
     gl.uniform1i(u.uBall, f.ball && !place ? (over ? 2 : 1) : 0);
     gl.uniform1f(u.uShiftX, f.shiftX);
+    gl.uniform1f(u.uPole, place ? 1 : f.pole);
     gl.uniform4f(u.uPen, 2 / w, 2 / h, px, left);
     gl.uniform2f(u.uCopy, reach, 0.006);
     gl.uniformMatrix3fv(u.uPlace, false, camera);
@@ -195,7 +198,7 @@ export function createEdgePass(gl, { p, u }) {
       gl.bindBuffer(gl.ARRAY_BUFFER, copies); gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, 12 * held.count), gl.DYNAMIC_DRAW);
     }
     if (held.count) {
-      begin(frame, camera, { copies: true, reach: frame.f.kappa > 0 && !shape.runsOut ? shape.wide : 0, over });
+      begin(frame, camera, { copies: true, reach: frame.f.kappa > 0 && !shape.runsOut ? shape.broad : 0, over });
       gl.drawElementsInstanced(gl.TRIANGLES, 6 * n, gl.UNSIGNED_INT, 0, held.count);
     }
     end();
