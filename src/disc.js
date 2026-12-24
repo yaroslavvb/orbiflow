@@ -988,11 +988,14 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
 
   /**
    * The row 'sphere-2d': the sphere's charts painted on #c2, the rim kept from frame to frame where nothing on it moves;
-   * or, over a fluid that turns, its marks by chain-gl, through the shutter.
+   * or, over a fluid that turns, its marks by chain-gl, through the shutter. Who exposes the print exposes the marks over
+   * it: the Clocks, the Scrolls and Draw (o.underPaint) have a shutter of their own, which takes them from #c2, and its
+   * canvas is opaque and lies over chain-gl's. From 17 to 23 Dec 2026 chain-gl had these prints' marks too, and nobody saw
+   * them ("the generators disappear while I'm turning": his note of Wed 23 Dec, 12:51).
    */
   function rowSphere2D(o, f) {
     const { dark, ground, ink, edge, isFluid, marksOff, scS, viewS, nS } = f;
-    if (isFluid && !marksOff && o.exposeGenerators !== false && !o.captureSharp && !o.fluidOverlaySkip && o.motion && o.motion.open > 0 && chainGL && chainGL.isReady() && typeof chainGL.renderSphere === 'function' && o.sphereCanonScene) {
+    if (isFluid && !o.underPaint && !marksOff && o.exposeGenerators !== false && !o.captureSharp && !o.fluidOverlaySkip && o.motion && o.motion.open > 0 && chainGL && chainGL.isReady() && typeof chainGL.renderSphere === 'function' && o.sphereCanonScene) {
       const drewFluidSphereGL = chainGL.renderSphere({
         o: { ...o, fluid: true, fluidMarks: true, ground, edge, ink, mirrorInk: o.mirrorInk || mirrorInk(dark, true) },
         canonScene: o.sphereCanonScene, viewS, W, H, fitW: fitWidth(), dpr, cx, cy, Rpx, RpxBase,

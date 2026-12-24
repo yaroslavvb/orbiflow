@@ -61,6 +61,7 @@ function make2DRecorder() {
     moveTo: () => {},
     lineTo: () => {},
     bezierCurveTo: () => {},
+    quadraticCurveTo: () => {},
     arc: () => {},
     rect: () => {},
     roundRect: () => {},
@@ -206,6 +207,24 @@ test('where the print\'s own canvas covers the marks that the pane has laid on t
     }
   }
   assert.ok(covered > 60, `the print's canvas lay over the marks in ${covered} frames`);
+});
+
+test('a print that lays its own copies keeps the marks of a ball that turns on #c2, the strokes of the rest, and its shutter takes them from there', async (t) => {
+  // (the rule: who exposes the print exposes the marks over it. So the pane paints them one way at every pace, and nothing of
+  // it stands on the card's canvas, which lies under the print's)
+  let shut = 0;
+  for (const print of PRINTS.filter(usesScrollLayout)) for (const chart of SPHERE_CHARTS) {
+    const turn = await ballOf(t, print, chart), rest = turn(0);
+    assert.ok(rest.ops.length > 0, `${print} on ${chart} has marks at rest`);
+    for (const w of [...TURNS, 0]) {
+      const f = turn(w), at = `${print} on ${chart}, ${f.way.toFixed(1)} px a frame`;
+      assert.equal(f.card, false, `${at}: the card's canvas is down`);
+      assert.deepEqual(f.told, ['sharp'], `${at}: painted sharp, for the print's shutter to take`);
+      assert.deepEqual(f.ops, f.shut ? [...rest.ops, 'wiped'] : rest.ops, `${at}: the strokes of the rest, and off #c2 again where the shutter has them`);
+      if (f.shut) shut++;
+    }
+  }
+  assert.ok(shut > 40, `the shutter had them in ${shut} frames`);
 });
 
 test('euclid-draw invokes onGeneratorDraw across proj and riemann and honours skipRim / skipNames', (t) => {
