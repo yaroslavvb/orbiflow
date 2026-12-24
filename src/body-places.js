@@ -178,7 +178,7 @@ export function* pointsOn(home, P, centre, model, pause) {
   yield* pause();
   const at = cloneState(like.st);
   at.view = I3.slice();
-  const known = like.st === st ? [] : endsNear(geo, st.root, 0, mul(inv(centre), mul(inv(st.view), geo.M[st.root]))), ref = { st: at, geo: geometry(at) }, to = mul(like.from, centre), out = createTiles(ref.geo, at.root), under = out.list[out.find([to[2], to[5], to[8]])];
+  const known = like.st === st ? [] : yield* endsNear(geo, st.root, 0, mul(inv(centre), mul(inv(st.view), geo.M[st.root])), pause), ref = { st: at, geo: geometry(at) }, to = mul(like.from, centre), out = createTiles(ref.geo, at.root), under = out.list[out.find([to[2], to[5], to[8]])];
   const tiles = createTiles(ref.geo, under.y, under.par, stoodBy(ref.geo, under, mul(inv(to), under.M), known)), near = nearOnes(tiles), root = (near.get(2 * at.root) ?? near.get(2 * ref.geo.hex.findIndex((H) => !H.flat)))[0], polys = ref.geo.hex.map((H) => (H.flat ? null : polygonOf(H)));
   const n = P.length / 3, tile = new Uint16Array(n), body = { n, P, tile, tiles, polys, ref, root, near };
   for (let i = 0, t = 0; i < n; i++) { if (i % 1024 === 0) yield* pause(); tile[i] = t = tiles.find([P[3 * i], P[3 * i + 1], P[3 * i + 2]], t); }
