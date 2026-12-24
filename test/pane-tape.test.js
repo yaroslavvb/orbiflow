@@ -437,13 +437,43 @@ test('what page.js\'s block writes on o for the Clocks is on their sync line: th
   assert.equal(clean.throws, 0, 'a step threw on the unspoiled tree');
   assert.ok(clean.lines.includes('clocks sync under=under mesh=clocks.paintMesh overlay=canvas:c2'), 'the globe\'s sync line, with what the block wrote on o');
   for (const [what, from] of [
-    ['the sphere\'s overlay', "    if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = $('c2');\n"],
+    ['the sphere\'s overlay', "    if (o?.kind === 'S' && o.underPaint && o.marks && !disc.marksOnly()) o.sphereOverlay = $('c2');\n"],
     ['the mesh', '      o.underMesh = view.paintMesh;\n'],
   ]) {
     const r = await play({ root: ROOT, script: CLOCKS_SCRIPT, clocksBlock: spoilText(block, from, ''), against: clean.lines });
     assert.ok(r.seen, `the block without ${what}: the tape did not see it`);
     assert.match(r.seen.line, /^clocks sync /, `the block without ${what}: seen at another line than the Clocks' sync`);
   }
+});
+
+/** What the last step of a turned (or standing) sphere put on #c2, call by call, and the Clocks' sync line, with the Clocks under it (`rim`: they have an edge on Lambert's disc). */
+async function sphereUnderClocks(sig, chart, v, a = CLOCKS_ON) {
+  const steps = [step('load', { sig, chart }, a, 300), step('draw', { sig, chart, canon: true, fluid: true, ...v }, a), step('draw', { sig, chart, canon: true, fluid: true, ...v }, a)];
+  const r = await play({ root: ROOT, script: { ...CLOCKS_SCRIPT, steps }, clocksBlock: clocksBlockOf(ROOT), full: true });
+  assert.ok(r.ok, r.error);
+  assert.equal(r.throws, 0, `${chart}: a step threw`);
+  const sync = r.lines.filter((l) => l.startsWith('clocks sync')), c2 = r.lines.filter((l) => /^ {2}c2\.(arc|stroke|fill)\(|^clear c2/.test(l));
+  return { sync: sync[sync.length - 1], c2, gl: r.lines.filter((l) => l.startsWith('try sphere-gl')).length };
+}
+
+test('a sphere that a hand turns under the Clocks keeps its marks and the line round it: chain-gl has the marks, and nothing is taken off #c2', async () => {
+  // Until Thu 24 Dec 2026 #c2 was handed to the Clocks' own shutter there, uploaded for a line and wiped: the globe's edge went out for as
+  // long as a hand turned it, and so did the marks, which chain-gl had drawn on the canvas under theirs (page.css).
+  const turned = { ...CLOCKS_ON, sphere: { draw: true, blur: true } };
+  for (const [sig, chart] of [['532', 'globe'], ['*532', 'projdisc'], ['532', 'lambert']]) {
+    const moved = await sphereUnderClocks(sig, chart, { marks: true, motion: 'big' }, turned);
+    assert.equal(moved.gl, 2, `${chart}: chain-gl was asked for the marks`);
+    assert.match(moved.sync, / overlay=-$/, `${chart}: with the marks in chain-gl's exposure the Clocks' shutter is handed nothing`);
+    // (laid once, and kept)
+    assert.equal(moved.c2.filter((l) => l.includes('.arc(')).length, 1, `${chart}: the line round the picture is on #c2, and nothing else: ${moved.c2.join(' | ')}`);
+    assert.equal(moved.c2.filter((l) => l.startsWith('clear')).length, 1, `${chart}: #c2 is cleared for it once`);
+  }
+  // where chain-gl does not take them, the marks stand on #c2, and are exposed with the scrolls as they were
+  const refused = await sphereUnderClocks('532', 'globe', { marks: true, motion: 'big' }, { ...CLOCKS_ON, sphere: { draw: false } });
+  assert.match(refused.sync, / overlay=canvas:c2$/);
+  // the names alone are no marks: they stay above, sharp, as on the other charts
+  const named = await sphereUnderClocks('532', 'globe', { marks: false, names: true, motion: 'big' }, turned);
+  assert.match(named.sync, / overlay=-$/);
 });
 
 test('CHANGES_NOTHING is of this text of D.draw, and names only spoilings the command makes of it, each with a reason', (t) => {

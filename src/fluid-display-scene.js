@@ -86,15 +86,8 @@ export function beginTwoDBloomScene(ctx, frame, out, clearNoBloom, shockPpt) {
   }
 }
 
-const bloomFastS = { tierR: 0, mAlphaR: 0, childActive: false, shut: false, wPx: 0, hPx: 0 };
-function isFastBloom(frame, childActive) {
-  const s = bloomFastS;
-  s.tierR = frame.tierR; s.mAlphaR = frame.mAlphaR; s.childActive = childActive; s.shut = frame.shut; s.wPx = frame.wPx; s.hPx = frame.hPx;
-  return plan.bloomFast(frame.devNow, s);
-}
-
-/** The painted scene through its filters into the canvas: sharpened where the ink is stretched, then with its glow (`childActive`: a zoom window is shown). */
-export function endScene(ctx, frame, out, childActive) {
+/** The painted scene through its filters into the canvas: sharpened where the ink is stretched, then with its glow. */
+export function endScene(ctx, frame, out) {
   const { wPx, hPx } = frame;
   let shockTex = null;
   if (out.shockActive && out.shockPassRef && out.shockPlan) {
@@ -112,9 +105,9 @@ export function endScene(ctx, frame, out, childActive) {
   }
   if (out.bloomActive && out.bloomPassRef) {
     out.bloomPassRef.endAndComposite({
-      dark: frame.dark, wPx, hPx, levels: frame.bloomLevels, motionAlpha: frame.mAlphaR, paintShine: ctx.paintShine,
+      dark: frame.dark, wPx, hPx, levels: frame.bloomLevels, paintShine: ctx.paintShine,
       // (the shock filter may carry a colour out past a round picture's rim)
-      fast: isFastBloom(frame, childActive), box: shockTex ? null : out.box,
+      fast: plan.bloomFast(frame.devNow, frame), box: shockTex ? null : out.box,
       ...(shockTex ? { sceneTex: shockTex } : null),
     });
     ctx.setVp(0, 0);

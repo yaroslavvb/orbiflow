@@ -137,15 +137,15 @@ test('createFluidBloomPass manages sceneFbo, 4-level mip pyramid, dark/light int
   assert.equal(bloom.beginScene(800, 600), true); // restore 800x600 for rest of test
   assert.equal(env.events.deletedFbos, 10); // evicted 1024x768
 
-  // Motion surrogate: motionAlpha > 0.35 drops to 2 mip levels and smoothly attenuates intensity (1 - 0.65 * motionAlpha)
+  // The glow of a moving picture is the glow it has at rest, as strong and of as many mips: the pass has no word for motion
   env.events.drawsByTag.clear();
   env.events.uniformHistory.length = 0;
   assert.equal(bloom.beginScene(800, 600), true);
   assert.equal(bloom.endAndComposite({ dark: true, wPx: 800, hPx: 600, intensityScale: 1.0, motionAlpha: 1.0 }), true);
-  assert.equal(env.events.drawsByTag.get('BLOOM_DOWNSAMPLE_FS'), 1, '2-level bloom runs only 1 downsample pass');
-  assert.equal(env.events.drawsByTag.get('BLOOM_UPSAMPLE_FS'), 1, '2-level bloom runs only 1 upsample pass');
+  assert.equal(env.events.drawsByTag.get('BLOOM_DOWNSAMPLE_FS'), 3, 'as many mips in motion as at rest');
+  assert.equal(env.events.drawsByTag.get('BLOOM_UPSAMPLE_FS'), 3, 'as many mips in motion as at rest');
   const motionIntensity = env.events.uniformHistory.find(([n]) => n === 'uIntensity')[1];
-  assert.ok(Math.abs(motionIntensity - 0.36 * 0.35) < 1e-6, `expected 0.126, got ${motionIntensity}`);
+  assert.ok(Math.abs(motionIntensity - 0.36) < 1e-6, `as strong in motion as at rest: expected 0.36, got ${motionIntensity}`);
 
   // Flag off returns false from beginScene
   setFlags({ 'fluid.bloom': false });
@@ -159,7 +159,7 @@ test('createFluidBloomPass manages sceneFbo, 4-level mip pyramid, dark/light int
   resetFlags();
 });
 
-test('createFluidBloomPass uses KHR_parallel_shader_compile non-blockingly and caps high-motion levels to 2', () => {
+test('createFluidBloomPass uses KHR_parallel_shader_compile non-blockingly, and one mip where the pass is a fast one', () => {
   resetFlags();
   const env = createMockBloomGL();
   let compileDone = false;
@@ -183,15 +183,9 @@ test('createFluidBloomPass uses KHR_parallel_shader_compile non-blockingly and c
   assert.equal(bloom.beginScene(1024, 768), true, 'becomes ready immediately once async shaders complete');
   assert.equal(linkStatusCalls, 4);
 
-  // Explicit levels: 4 is still clamped to 2 when motionAlpha > 0.35
+  // Fast single-mip bloom (a phone at a lowered level) skips downsample + upsample FBO passes cleanly
   env.events.drawsByTag.clear();
-  assert.equal(bloom.endAndComposite({ dark: true, wPx: 1024, hPx: 768, levels: 4, motionAlpha: 0.8 }), true);
-  assert.equal(env.events.drawsByTag.get('BLOOM_DOWNSAMPLE_FS'), 1);
-  assert.equal(env.events.drawsByTag.get('BLOOM_UPSAMPLE_FS'), 1);
-
-  // Fast single-mip bloom (mobile/tablet motion) skips downsample + upsample FBO passes cleanly
-  env.events.drawsByTag.clear();
-  assert.equal(bloom.endAndComposite({ dark: true, wPx: 1024, hPx: 768, levels: 2, motionAlpha: 0.5, fast: true }), true);
+  assert.equal(bloom.endAndComposite({ dark: true, wPx: 1024, hPx: 768, levels: 2, fast: true }), true);
   assert.equal(env.events.drawsByTag.get('BLOOM_PREFILTER_FS'), 1);
   assert.equal(env.events.drawsByTag.get('BLOOM_DOWNSAMPLE_FS') || 0, 0);
   assert.equal(env.events.drawsByTag.get('BLOOM_UPSAMPLE_FS') || 0, 0);
@@ -214,7 +208,7 @@ test('createFluidBloomPass uses KHR_parallel_shader_compile non-blockingly and c
   resetFlags();
 });
 
-test('large touch canvases keep 2-level bloom pyramid under fast/motion and bind anti-aliased prefilter & composite tent uniforms', () => {
+test('large touch canvases keep 2-level bloom pyramid under a fast pass and bind anti-aliased prefilter & composite tent uniforms', () => {
   resetFlags();
   const env = createMockBloomGL();
   const vao = env.gl.createVertexArray();
@@ -224,7 +218,7 @@ test('large touch canvases keep 2-level bloom pyramid under fast/motion and bind
   assert.equal(bloom.beginScene(2752, 1788), true);
   env.events.drawsByTag.clear();
   env.events.uniformHistory.length = 0;
-  assert.equal(bloom.endAndComposite({ dark: true, wPx: 2752, hPx: 1788, levels: 2, motionAlpha: 0.9, fast: true }), true);
+  assert.equal(bloom.endAndComposite({ dark: true, wPx: 2752, hPx: 1788, levels: 2, fast: true }), true);
   assert.equal(env.events.drawsByTag.get('BLOOM_PREFILTER_FS'), 1);
   assert.equal(env.events.drawsByTag.get('BLOOM_DOWNSAMPLE_FS'), 1, 'tablet keeps 2-level downsample instead of single unblurred mip');
   assert.equal(env.events.drawsByTag.get('BLOOM_UPSAMPLE_FS'), 1, 'tablet keeps 2-level upsample instead of single unblurred mip');
@@ -240,17 +234,17 @@ test('large touch canvases keep 2-level bloom pyramid under fast/motion and bind
   const deskBloom = createFluidBloomPass(deskEnv.gl, deskEnv.gl.createVertexArray());
   assert.equal(deskBloom.beginScene(1024, 768), true);
   deskEnv.events.uniformHistory.length = 0;
-  assert.equal(deskBloom.endAndComposite({ dark: true, wPx: 1024, hPx: 768, levels: 4, motionAlpha: 0 }), true);
+  assert.equal(deskBloom.endAndComposite({ dark: true, wPx: 1024, hPx: 768, levels: 4 }), true);
   const deskTent = deskEnv.events.uniformHistory.find(([n]) => n === 'uBloomTexelSize')[1];
   assert.deepEqual(deskTent, [0, 0], '2x multi-level bloom keeps single-tap composite');
 
-  // Single-mip phone motion enables composite tent as well
+  // The single mip of a phone at a lowered level enables composite tent as well
   const phoneEnv = createMockBloomGL();
   const phoneBloom = createFluidBloomPass(phoneEnv.gl, phoneEnv.gl.createVertexArray(), { dev: deviceView({ isPhone: true, isTouch: true }) });
   assert.equal(phoneBloom.beginScene(842, 842), true);
   phoneEnv.events.uniformHistory.length = 0;
   phoneEnv.events.drawsByTag.clear();
-  assert.equal(phoneBloom.endAndComposite({ dark: true, wPx: 842, hPx: 842, levels: 2, motionAlpha: 0.6, fast: true }), true);
+  assert.equal(phoneBloom.endAndComposite({ dark: true, wPx: 842, hPx: 842, levels: 2, fast: true }), true);
   assert.equal(phoneEnv.events.drawsByTag.get('BLOOM_DOWNSAMPLE_FS') || 0, 0);
   const phoneTent = phoneEnv.events.uniformHistory.find(([n]) => n === 'uBloomTexelSize')[1];
   assert.ok(phoneTent[0] > 0 && phoneTent[1] > 0, 'single-mip phone bloom enables composite tent');

@@ -72,8 +72,8 @@ export function planPane(v) {
  *   folding   the folding pass draws it, its overlay on #c2 (the row 'folding')
  *   marks     it draws the group's marks alone, over a print that has a canvas of its own under this one (a fluid's, the
  *             Clocks', Draw's): on the two charts that show the whole plane (the row 'folding' too)
- *   ring      the ring turns 1.5 px and more under chain-gl's shutter: the print's own mesh where `mesh` (the row
- *             'mesh'), then the picture made on the pool (the row '2d-blur'); ringTravel, how far
+ *   ring      chain-gl's shutter opens on the ring's turn: the print's own mesh where `mesh` (the row 'mesh'), then the
+ *             picture made on the pool (the row '2d-blur')
  *   last      the row that draws when none of those did: 'pool' (the picture made for the shutter, as it is, where a
  *             print is under the pane) or 'flat-2d'
  * Facts (v): isFluid, over, hasAnyWeaveE, hasAnyCollarE, useDomainGL (as the page hands it), euclidChart, wallpaper (its
@@ -81,7 +81,7 @@ export function planPane(v) {
  * (a print under the pane, the Clocks), underMesh (it paints its own mesh), motion (the page's), chainReady, marksOff,
  * chosen, preview, hasNames. Questions: collarGL (chain-gl can draw the collar's strands: a walk of the collar),
  * folding.pass (the pane makes its folding pass, the first time it is asked), folding.asks (the pass can be asked and
- * can render), ringOuter (the ring's outer radius on the screen, px).
+ * can render), ringOpens (the shutter opens on this turn of the ring: chain-gl.js opens2D, as in planShutter).
  */
 export function* planFlat(v) {
   let folding = false, marks = false;
@@ -96,15 +96,13 @@ export function* planFlat(v) {
   }
   // (underPaint: a print on a canvas of its own under this one, the Clocks, goes through the ring's blur with the marks)
   const ringCanBlur = !!(v.euclidChart === 'ring' && (!v.isFluid || v.underPaint) && !v.over && v.motion && v.motion.open > 0 && v.chainReady);
-  // The arc through which the strip actually turns, including a whole turn whose chord would vanish. (:738-741)
-  const ringTravel = ringCanBlur ? Math.abs(2 * v.motion.X.k) * v.motion.open * (yield 'ringOuter') : 0;
-  const ring = ringTravel >= 1.5;
+  const ring = ringCanBlur && (yield 'ringOpens');
   // a print's own mesh, with no mark, choice, preview or name to lay over it (:750); the pool's picture where a print is
   // under the pane and the shutter could not take it (:771)
   const mesh = ring && !!(v.underPaint && v.underMesh && v.marksOff && !v.chosen && !v.preview && !v.hasNames);
-  return done({ folding, marks, ring, ringTravel, mesh, last: ring && v.underPaint ? 'pool' : 'flat-2d' });
+  return done({ folding, marks, ring, mesh, last: ring && v.underPaint ? 'pool' : 'flat-2d' });
 }
-planFlat.asks = done(['collarGL', 'folding.pass', 'folding.asks', 'ringOuter']);
+planFlat.asks = done(['collarGL', 'folding.pass', 'folding.asks', 'ringOpens']);
 
 /**
  * The plane, hyperbolic or flat: its GL rows, once D.draw has shown its scene. A step.
@@ -177,20 +175,27 @@ export const strandsShutter = (kind, chart) => (kind === 'E' ? 'flowPlaneFast' :
  * the row '2d-blur'; the row 'pool' shows it as it is where the shutter could not take it), or on #c2 (twoD: the row
  * '2d') (src/disc.js:1068-1075 at BASE). A step.
  * Facts (v): isFluid, underPaint, exposeGenerators (as the page hands it), usedGL (a GL row drew), over, motion (the
- * page's), chainReady, kind, chartScale. Questions: travelE (the motion's travel on a flat plane, px), travelPsu (on the
- * hyperbolic plane, in the chart's unit).
+ * page's), chainReady. Question: shutterOpens (the shutter opens on this motion: chain-gl.js opens2D).
+ * The shutter itself is asked. Until Thu 24 Dec 2026 the pane went by a measure of its own, from 1.5 px on, and painted the
+ * pool's picture for a shutter that then stayed shut: on a step of up to 1.65 px, on a chart whose own measure is the shorter,
+ * past 16 times. That picture has 1.1 pixels to the CSS pixel on a wide pane: the Clocks, the Scrolls and Draw stood
+ * soft and 6 % darker in it for a frame as a hand began or came to rest, and on and off under a slow hand.
  */
 export function* planShutter(v) {
   // Fluid has its own shutter below this transparent canvas. Only
   // expose its separate 2D marks when that shutter is in use.
-  const wants2DBlur = (!v.isFluid || !!v.underPaint || v.exposeGenerators) && !v.usedGL && !v.over && !!(v.motion && v.motion.open > 0 && v.chainReady) && (
-    v.kind === 'E'
-      ? (yield 'travelE') >= 1.5
-      : (yield 'travelPsu') * v.chartScale >= 1.5
-  );
+  const wants2DBlur = (!v.isFluid || !!v.underPaint || v.exposeGenerators) && !v.usedGL && !v.over
+    && !!(v.motion && v.motion.open > 0 && v.chainReady) && (yield 'shutterOpens');
   return done({ wants2DBlur, twoD: !v.usedGL && !wants2DBlur });
 }
-planShutter.asks = done(['travelE', 'travelPsu']);
+planShutter.asks = done(['shutterOpens']);
+
+/**
+ * Is the line round the sphere's picture #c2's to lay, whether it stands or moves? The projective disc's always, with its two
+ * arrows. The globe's over a print that has a canvas of its own (chain-gl's picture and the 2D one have theirs). Lambert's round
+ * every print but the fluids and Draw, which have none there: `underRim`, the print under the pane has one.
+ */
+export const planSphereRim = (chart, isFluid, underRim) => chart === 'projdisc' || (chart === 'globe' ? isFluid : chart === 'lambert' && (!isFluid || !!underRim));
 
 /**
  * What #c2 keeps over the picture a GL row drew: 'rim', its rim alone (kept from the frame before where its key is the

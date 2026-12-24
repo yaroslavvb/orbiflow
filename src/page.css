@@ -452,15 +452,14 @@ html.no-topline .fps-row { display: none; }
 .stage[data-held="1"] > canvas { object-fit: contain; }
 .stage > button { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .stage > canvas:active { cursor: grabbing; }
-.chain-gl, .fluid-gl, .waves-gl { z-index: 1; pointer-events: none; }
+.fluid-gl, .waves-gl { z-index: 1; }
+.chain-gl, .fluid-gl, .waves-gl { pointer-events: none; }
 .stage:not([data-programme="waves"]) > .waves-gl, .stage:not([data-print="jets"]) > .waves-gl { visibility: hidden; pointer-events: none; }
 .stage[data-programme="waves"] > .fluid-gl { visibility: hidden; pointer-events: none; }
-/* The transparent exposure belongs above the fluid canvas. #c2 comes
-   last at this level, keeping the rim and selection on top. On the two charts that show a flat surface's whole plane the marks
-   are on that canvas at rest too, over every print that has one of its own: the Clocks', the Scrolls' and Draw's lie under it. */
-.stage[data-print="fluid"] > .chain-gl, .stage[data-print="jets"] > .chain-gl,
-.stage[data-chart="riemann"] > .chain-gl, .stage[data-chart="proj"] > .chain-gl,
-#c2 { z-index: 2; }
+/* The transparent exposure of the marks belongs above every print that has a canvas of its own: the Jets, and the Clocks, the
+   Scrolls and Draw, whose moving picture lay over it on the sphere until Thu 24 Dec 2026 (the marks went out for as long as a
+   hand turned the ball). #c2 comes last at this level, keeping the rim and selection on top. */
+.chain-gl, #c2 { z-index: 2; }
 .stage[data-print="clocks"] > .fluid-gl { z-index: 3; }
 .stage[data-pane="1"] > #c2 { pointer-events: none; }
 .stage[data-pane="1"] > .chain-gl { visibility: hidden; pointer-events: none; }

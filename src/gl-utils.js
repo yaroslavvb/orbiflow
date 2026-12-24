@@ -15,19 +15,19 @@ export const QUAD_VS = `${GLSL_HEAD}void main() {
   gl_Position = vec4(x, y, 0.0, 1.0);
 }`;
 
-/** sRGB <-> linear color conversion GLSL helpers. */
+/** sRGB <-> linear color conversion GLSL helpers, in GLSL of both versions. */
 export const SRGB_GLSL = `
 vec3 srgbToLin(vec3 c) {
   c = max(c, vec3(0.0));
   vec3 lo = c / 12.92;
   vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4));
-  return mix(hi, lo, lessThanEqual(c, vec3(0.04045)));
+  return mix(lo, hi, step(vec3(0.04045), c));
 }
 vec3 linToSrgb(vec3 c) {
   c = max(c, vec3(0.0));
   vec3 lo = 12.92 * c;
   vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
-  return clamp(mix(hi, lo, lessThanEqual(c, vec3(0.0031308))), 0.0, 1.0);
+  return clamp(mix(lo, hi, step(vec3(0.0031308), c)), 0.0, 1.0);
 }`;
 
 /** Premultiplied sRGB <-> linear helpers (shared by blur3.js and vendor/motion/flow-blur.js). */

@@ -166,7 +166,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
   // old lines word for word; mipsS is what the mip sizes' lever is handed, frameS and frameOut what the frame's lever is
   // handed and fills, made once)
   const mipsS = { wPx: 0, hPx: 0 };
-  const frameS = { levels: undefined, fast: false, mAlpha: 0, outW: 0, outH: 0, mips: null };
+  const frameS = { levels: undefined, fast: false, outW: 0, outH: 0, mips: null };
   const frameOut = { baseLevels: 4, singleMip: false, activeLevels: 4, startIdx: 0, endIdx: 4 };
   const own = passVao(gl, emptyVao), { vao } = own;
   let perfHooks = perf || null;
@@ -272,7 +272,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
     sceneFbo: () => scene,
     sceneTex: () => (scene ? scene.tex : null),
 
-    endAndComposite({ dark = false, wPx = 0, hPx = 0, targetFbo = null, sceneTex = null, intensityScale = 1.0, levels = undefined, motionAlpha = 0, paintShine = null, fast = false, box = null } = {}) {
+    endAndComposite({ dark = false, wPx = 0, hPx = 0, targetFbo = null, sceneTex = null, intensityScale = 1.0, levels = undefined, paintShine = null, fast = false, box = null } = {}) {
       if (!scene || mips.length !== 4) return false;
       const [prefilterP, downsampleP, upsampleP, compositeP] = programs.list();
       const srcSceneTex = sceneTex || scene.tex;
@@ -280,9 +280,8 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
       const outH = hPx > 0 ? Math.round(hPx) : scene.h;
       const isDark = dark ? 1.0 : 0.0;
       const scale = Number.isFinite(intensityScale) ? Math.max(0, intensityScale) : 1.0;
-      const mAlpha = Number.isFinite(motionAlpha) ? Math.max(0, Math.min(1, motionAlpha)) : 0;
       // (which of the mips the bloom runs in this frame: bloomSingleMip of src/plan-fluid-parts.js)
-      frameS.levels = levels; frameS.fast = fast; frameS.mAlpha = mAlpha; frameS.outW = outW; frameS.outH = outH; frameS.mips = mips;
+      frameS.levels = levels; frameS.fast = fast; frameS.outW = outW; frameS.outH = outH; frameS.mips = mips;
       bloomSingleMip(dev, frameS, frameOut);
       const { startIdx, endIdx } = frameOut, top = mips[startIdx];
 
@@ -319,8 +318,11 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
         gl.disable(gl.BLEND);
       }
 
-      // 4. Composite scene + mips[startIdx] -> targetFbo (default null), smoothly attenuating during fast motion
-      const intensity = (dark ? 0.36 : 0.10) * scale * (1 - 0.65 * mAlpha);
+      // 4. Composite scene + mips[startIdx] -> targetFbo (default null). The glow is the picture's own, and as strong in
+      // motion as at rest: until Wed 23 Dec 2026 a motion took up to 65 % of it at its first picture and gave it back
+      // over the 220 ms after its last, so that the Jets' light fell by 5 % as a hand began and rose under a picture
+      // that stood
+      const intensity = (dark ? 0.36 : 0.10) * scale;
       const maxRatio = Math.max(outW / top.w, outH / top.h);
       const useCompositeTent = (endIdx <= startIdx + 1) || maxRatio > 2.2;
       gl.useProgram(compositeP.prog);

@@ -47,6 +47,13 @@ import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RIEMANN_ID } from './chart-ids.js';
 const NONE = Object.freeze([]);
 const EMPTY_SET = new Set();
 
+/**
+ * The last picture shown again, moved, in place of a drawn one (reproject) is read between its pixels, and that alone takes three
+ * tenths off its sharpness. Under a blur this long, CSS px, it is not seen. Until Thu 24 Dec 2026 it was shown under any blur and
+ * under none: in a slow turn about a point the picture was soft at every step and sharp again as the turn ended.
+ */
+const MOVED_LEAST_BLUR_PX = 1;
+
 defineFlag('sphere.gl', true, { desc: 'Hardware WebGL2 spherical cubemap renderer with exact SO(3) coprime 2-pass tent motion blur' });
 defineFlag('weave.gl', true, { desc: 'Native WebGL2 analytic plain Weave renderer during motion' });
 defineFlag('commas.gl', true, { desc: 'Native WebGL2 instanced smooth Commas renderer during motion' });
@@ -125,13 +132,13 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return srgbFboCap;
   };
 
-  let poolDpr = 1, blurScales = DRS_TIERS.slice(), sharpScales = DRS_TIERS.slice();
+  let poolDpr = 1, blurScales = DRS_TIERS.slice();
   let bandFieldP = null, bandDotP = null, lineFieldP = null;   // (made ahead of the first field: fieldPrograms)
   let groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, flowChartP, flowDiscFastP, flowPlaneFastP, sheetFillP, sheetLineP;
   let emptyVao, sheetInstVbo, instVbo, loInstVbo, midInstVbo, tinyInstVbo, dotVbo, dotSlot, coneVbo, coneVao, funnelVbo, funnelVao, lineVbo, lineVao, lineStripVbo, lineStripVao, lineLongVao, flatVbo, flatVao;
   let weaveStripVbo, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao;
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
-  const chartSlots = [], meshSlots = [], chartUploadSlots = [], sharpDrsSlots = [], ringAnchorSlots = [];
+  const chartSlots = [], meshSlots = [], chartUploadSlots = [], ringAnchorSlots = [];
   let flowEChartP = null;   // (made ahead of the frame that needs it: chartShutter)
   const echartMat = new Float32Array(9);
   let meshCopy = null, gather = null, externalTmpSlot = null, srgbLinSlot = null, activeChartSlot = null, chartSrcFlipped = false, sharpAnchorSlot = null, sharpAnchorMeta = null, ringAnchorMeta = null;
@@ -304,15 +311,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
     poolDpr = dpr;
     const blurCap = blurCapOf(wPx, hPx, dpr), tier0Cap = tier0BlurCapOf(wPx, hPx);
     blurScales = DRS_TIERS.map((_, i) => tierScaleOf(i, dpr, i === 0 ? tier0Cap : blurCap));
-    sharpScales = DRS_TIERS.map((_, i) => tierScaleOf(i, dpr));
     if (flowBlur) prepareFlowTiers();
     const useSrgbSlot = isSrgbFboSupported();
     for (let i = 0; i < DRS_TIERS.length; i++) {
       const cap = i === 0 ? tier0Cap : blurCap;
       ensureChartSlot(chartSlots, i, Math.round(wPx * cap * blurScales[i]), Math.round(hPx * cap * blurScales[i]), true, false, useSrgbSlot);
-      if (i > 0 && sharpScales[i] < 1) {
-        ensureChartSlot(sharpDrsSlots, i, Math.round(wPx * sharpScales[i]), Math.round(hPx * sharpScales[i]), false, false, false);
-      }
     }
     if (useSrgbSlot) shownTarget = sizeTarget(shownTarget, chartSlots[0].w, chartSlots[0].h, false);
   }
@@ -801,7 +804,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     flowBlur = null;
     lastSphereArgs = null;
     meshCopy = gather = flowEChartP = null;
-    chartSlots.length = meshSlots.length = chartUploadSlots.length = sharpDrsSlots.length = ringAnchorSlots.length = 0;
+    chartSlots.length = meshSlots.length = chartUploadSlots.length = ringAnchorSlots.length = 0;
     activeChartSlot = null; chartSrcFlipped = false; clearAnchor(); clearRingAnchor();
     lastPreparedW = lastPreparedH = 0;
     commaCache = new WeakMap();
@@ -1250,7 +1253,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       && (G.chartId === DISC_ID ? !!flowDiscFastP : !!flowChartP)
     );
 
-    let targetW = wPx, targetH = hPx, sharpDrsSlot = null, keptSlot = null, asShown = null;
+    let targetW = wPx, targetH = hPx, keptSlot = null, asShown = null;
     if (useBlur && !useSlotBlur) {
       const sz = flowBlur.beginSharpTier(tierIdx);
       if (sz) { targetW = sz.w; targetH = sz.h; } else flowBlur.beginSharp(wPx, hPx);
@@ -1259,11 +1262,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
       keptSlot = useBlur ? chartSlotAt(tierIdx) : chartSlots[0];
       asShown = beginAsShown(keptSlot);
       targetW = (asShown || keptSlot).w; targetH = (asShown || keptSlot).h;
-    } else if (tierIdx > 0 && sharpScales[tierIdx] < 1 && sharpDrsSlots[tierIdx]) {
-      sharpDrsSlot = sharpDrsSlots[tierIdx];
-      targetW = sharpDrsSlot.w; targetH = sharpDrsSlot.h;
-      clearTarget(gl, sharpDrsSlot.sharpFbo, targetW, targetH);
     } else {
+      // (with no blur the picture has the screen's own pixels at every tier. Until Thu 24 Dec 2026 it was painted as small as the tier
+      // says: its edges, half ink in larger pixels, were darker and thinner, and the Weave lost 8 % of its light on his phone as a finger
+      // that had gone fast came to a stand, and had it back when the finger was lifted. The moving picture before it costs more.)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, wPx, hPx);
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
@@ -1304,20 +1306,12 @@ export function createChainGL(overlayCanvas, opts = {}) {
       gl.bindTexture(gl.TEXTURE_2D, null);
       savedAnchor = true;
       resetBlurMeta();
-    } else if (sharpDrsSlot) {
-      gl.disable(gl.SCISSOR_TEST);
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, sharpDrsSlot.sharpFbo);
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-      gl.viewport(0, 0, wPx, hPx);
-      gl.blitFramebuffer(0, 0, targetW, targetH, 0, 0, wPx, hPx, gl.COLOR_BUFFER_BIT, gl.LINEAR);
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-      resetBlurMeta();
     } else {
       resetBlurMeta();
     }
 
     const keptW = keptSlot ? keptSlot.w : targetW;             // (what is shown is as fine as the slot, whatever it was painted at)
-    lastDrsScale = useBlur ? keptW / wPx : sharpDrsSlot ? sharpScales[tierIdx] : 1.0;
+    lastDrsScale = useBlur ? keptW / wPx : 1.0;
     lastPxPerCss = dpr * (keptW / wPx);
     if (savedAnchor) {
       sharpAnchorSlot = activeChartSlot;
@@ -1531,34 +1525,42 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // Separate from sceneParams so an atlas field or magnification cannot
   // be inherited by the next overlay.
   const overlayParams = {};
-  /** Feed a sharp pattern canvas or native ink into the same WebGL2 shutter. */
-  function blurCanvas2D({
-    sourceCanvas, paintMesh, marks = null, W, H, dpr, cx, cy, Rpx, scaleE,
-    kind = 'H', chart = 'disc', euclidChart = 'plane', euclidGeom = null,
-    reuseRingAnchor = false, ringAnchorKey = '', ringAnchorTx = 0,
-    uhpAngle = 0, zoom = 1, deep = null, drsTier = 0, motion = null, travelPx = null, patScale = 1.0,
-  }) {
-    clearAnchor();
-    const failBlur2D = (resetMarks = false) => { resetBlurMeta(); resetDrewMeta(resetMarks || lastMarksInTex); return false; };
+  /**
+   * Does the shutter for a finished picture open on this motion, and how far does the picture go under it? null where it stays shut: no
+   * shutter for the chart, the deep camera, a step too short for one. The pane asks here before it paints a picture for it (opens2D).
+   */
+  function opening2D({ W, H, cx, cy, Rpx, scaleE, kind = 'H', chart = 'disc', euclidChart = 'plane', euclidGeom = null, uhpAngle = 0, zoom = 1, deep = null, motion = null, travelPx = null }) {
+    if (!ready || lost || !motion || !(motion.open > 0) || !W || !H) return null;
     const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom, kind === 'E' ? null : deep);
     const isRingE = kind === 'E' && euclidChart === 'ring' && !!euclidGeom;
-    const useFastBlur = !motion || !(motion.gate > 0), useChartBlur = kind === 'H' && G.chartId !== DISC_ID;
-    const blurCapable = hasShutter(useChartBlur, useFastBlur) && !(kind === 'H' && G.deep);
-    const marksOnly = !!marks?.marksOnly && !paintMesh;
-    const hasRingSlot = !!(reuseRingAnchor && isRingE && ringAnchorKey && ringAnchorMeta && ringAnchorMeta.key === ringAnchorKey && ringAnchorSlots[0]?.sharpTex);
-    const native = !!paintMesh || marksOnly;
-    if (!ready || lost || !blurCapable || (!sourceCanvas && !native && !hasRingSlot) || !motion || !(motion.open > 0) || !W || !H) return failBlur2D();
-
+    const useFastBlur = !(motion.gate > 0), useChartBlur = kind === 'H' && G.chartId !== DISC_ID;
+    if (!hasShutter(useChartBlur, useFastBlur) || (kind === 'H' && G.deep)) return null;
     const rawTravel = travelPx ?? (isRingE
       ? ringTravelPx(motion.X, motion.open, euclidGeom, W, H, G.cx, G.cy)
       : computeMotionTravel(kind, G, W, H, motion, scaleE));
-    if (rawTravel < 1.5) return failBlur2D();
+    if (rawTravel < 1.5) return null;
     const travel = travelPx != null && kind === 'H' ? (G.chartId === UHP_ID ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, motion.X, motion.open) : rawTravel) : rawTravel;
-    const ramp2d = blurOnsetRamp(travel);
-    if (ramp2d <= 0.02) return failBlur2D();
+    const ramp = blurOnsetRamp(travel);
+    return ramp > 0.02 ? { G, isRingE, useFastBlur, useChartBlur, travel, ramp } : null;
+  }
+  /** Feed a sharp pattern canvas or native ink into the same WebGL2 shutter. */
+  function blurCanvas2D(args) {
+    const {
+      sourceCanvas, paintMesh, marks = null, W, H, dpr, scaleE, kind = 'H', euclidChart = 'plane', euclidGeom = null,
+      reuseRingAnchor = false, ringAnchorKey = '', ringAnchorTx = 0, zoom = 1, drsTier = 0, motion = null, patScale = 1.0,
+    } = args;
+    clearAnchor();
+    const failBlur2D = (resetMarks = false) => { resetBlurMeta(); resetDrewMeta(resetMarks || lastMarksInTex); return false; };
+    const opened = opening2D(args);
+    if (!opened) return failBlur2D();
+    const { G, isRingE, useFastBlur, useChartBlur, travel, ramp } = opened;
+    const marksOnly = !!marks?.marksOnly && !paintMesh;
+    const hasRingSlot = !!(reuseRingAnchor && isRingE && ringAnchorKey && ringAnchorMeta && ringAnchorMeta.key === ringAnchorKey && ringAnchorSlots[0]?.sharpTex);
+    const native = !!paintMesh || marksOnly;
+    if (!sourceCanvas && !native && !hasRingSlot) return failBlur2D();
 
-    const motion2d = rampedMotion(motion, ramp2d);
-    const effTravel2d = travel * ramp2d;
+    const motion2d = rampedMotion(motion, ramp);
+    const effTravel2d = travel * ramp;
     const wPx = Math.max(2, Math.round(W * dpr)), hPx = Math.max(2, Math.round(H * dpr));
     ensureCanvasActive(wPx, hPx);
     ensureDrsPools(wPx, hPx, dpr);
@@ -1745,29 +1747,17 @@ export function createChainGL(overlayCanvas, opts = {}) {
       if (G.chartId === DISC_ID ? !flowDiscFastP : !flowChartP) return false;
       const wPx = Math.max(2, Math.round(W * dpr)), hPx = Math.max(2, Math.round(H * dpr));
       if (glCanvas.width !== wPx || glCanvas.height !== hPx) return false;
+      const travel = motion && !(motion.gate > 0) ? computeMotionTravel('H', G, W, H, motion) : 0, ramp = blurOnsetRamp(travel);
+      if (travel * ramp < MOVED_LEAST_BLUR_PX) return false;
       if (!active) { glCanvas.style.visibility = ''; active = true; }
       activeChartSlot = sharpAnchorSlot;
       chartSrcFlipped = !!meta.flipped;
       const srcRect = [meta.cx, H - meta.cy, meta.Rpx, 1.0];
-      const useBlur = !!(motion && motion.open > 0 && (!motion.gate || motion.gate <= 0));
-      const travel = useBlur ? computeMotionTravel('H', G, W, H, motion) : 0;
       gpuTimer.beginFrame(true);
       try {
-        if (useBlur && travel >= 1.5) {
-          const rRamp = blurOnsetRamp(travel);
-          const rMotion = rampedMotion(motion, rRamp);
-          const info = applyFastBlur({ isEuclid: false, G, gW: W, gH: H, scalePx: G.Rpx, dstW: wPx, dstH: hPx, dpr, motion: rMotion, travelPx: travel * rRamp, reprojPsu, srcRect });
-          if (!info) return false;
-          setBlurMetaFromInfo(info, motion.passes === 1 ? 1 : 2, motion.taps || 12);
-        } else {
-          blurPassOf(false, G)(sharpAnchorSlot.sharpTex, null, wPx, hPx, {
-            G, gW: W, gH: H, motion: null, tau0: 0, tau1: 0, taps: 1,
-            srcFlipY: chartSrcFlipped ? 1 : 0, srcLinear: sharpAnchorSlot.sharpSrgb ? 1 : 0, dstLinear: 0, dpr, reprojPsu, srcRect,
-          });
-          gl.bindVertexArray(null);
-          gl.bindTexture(gl.TEXTURE_2D, null);
-          resetBlurMeta();
-        }
+        const info = applyFastBlur({ isEuclid: false, G, gW: W, gH: H, scalePx: G.Rpx, dstW: wPx, dstH: hPx, dpr, motion: rampedMotion(motion, ramp), travelPx: travel * ramp, reprojPsu, srcRect });
+        if (!info) return false;
+        setBlurMetaFromInfo(info, motion.passes === 1 ? 1 : 2, motion.taps || 12);
       } finally {
         gpuTimer.endFrame();
       }
@@ -1848,6 +1838,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
         }
       }
     },
+    /** Would blurCanvas2D's shutter open, handed the same? Asked before a picture is painted for it (src/plan-pane.js). */
+    opens2D: (args) => ensureReady() && !!opening2D(args),
     blurCanvas2D(args) {
       if (!ensureReady()) return false;
       lastSphereFaceSize = 0;

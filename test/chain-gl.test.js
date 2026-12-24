@@ -982,6 +982,7 @@ test('n-1222-125955: a moving picture is painted as the still one is, thing for 
   hear('bindFramebuffer', (_, f) => { fbo = f; }); hear('framebufferTexture2D', (_, at, kind, x) => { paints.set(fbo, x); });
   for (const name of ['uniform1f', 'uniform2f', 'uniform3f', 'uniform4f']) hear(name, (at, ...v) => { if (!at || at.name !== 'uOpaqueRim') given.push([at && at.name, ...v.map((x) => +Number(x).toFixed(6))]); });   // (uOpaqueRim: the rim of a moving picture is cut by its exposure)
   hear('bufferSubData', (_, from, data) => { given.push(['data', from, ...Array.from(data.subarray ? data.subarray(0, 400) : [], (x) => +x.toFixed(5))]); });
+  gl.blitFramebuffer ??= () => {};                             // (what a smaller picture would be copied up by)
   const into = () => (fbo ? (format.get(paints.get(fbo)) === gl.SRGB8_ALPHA8 ? 'light' : 'as shown') : 'the screen');
   for (const name of ['drawArrays', 'drawArraysInstanced']) hear(name, () => { log.push({ into: into(), given }); given = []; });
   const chain = createChainGL(overlayCanvas), row = (x, y, z) => [x, y, z];
@@ -1000,6 +1001,9 @@ test('n-1222-125955: a moving picture is painted as the still one is, thing for 
     const motion = { kind, X: { k: 0, br: 2, bi: 0 }, open: 1 / 30, frameT: 1 / 60 };
     drawn(null); drawn(motion);                                // (the first of each makes what is made once)
     const still = drawn(null);
+    // (the still one is itself at every tier: until Thu 24 Dec 2026 a finger that had gone fast and stood had it in a lower one's larger pixels,
+    // darker and thinner, until it was lifted)
+    for (const tier of [1, 2]) assert.deepEqual(drawn(null, tier), still, `${chart}, ${dark ? 'dark' : 'light'}, tier ${tier}: a picture with no blur is the one at rest`);
     // (at every tier of the quality: in the larger pixels of a lower one it was darker, and a step of the quality a step of the light)
     for (const tier of [0, 1, 2]) {
       const what = `${chart}, ${dark ? 'dark' : 'light'}, tier ${tier}`, moving = drawn(motion, tier), laid = moving.findIndex((d) => d.into === 'light');
@@ -1047,6 +1051,51 @@ test('flat Clocks keep drawing the moving mesh without clearing the empty overla
   pan('frieze');
   assert.equal(clearRect.mock.callCount(), 3);
   assert.equal(underMesh.mock.callCount(), 5);
+});
+
+// (his ask of Wed 23 Dec 2026, 22:53, "common causes of hitches and pops": the pane painted the picture for a shutter that then stayed shut, and
+// showed what it had painted: 1.1 pixels to the CSS pixel on a wide pane, stretched. A slow hand went over that length and back with every step)
+test('a print under the pane is painted for the shutter only where the shutter opens on it: a picture without a blur is the one of rest', async (t) => {
+  const { createDisc } = await import('../src/disc.js');
+  const { canvas, overlayCanvas } = makeChainMock();
+  const drawImage = t.mock.fn(), underPaint = t.mock.fn();
+  const ctx = {
+    setTransform() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, closePath() {}, rect() {}, clip() {}, fill() {}, stroke() {}, fillRect() {},
+    moveTo() {}, lineTo() {}, arc() {}, setLineDash() {}, measureText: () => ({ width: 14 }), fillText() {}, drawImage,
+  };
+  overlayCanvas.getContext = () => ctx;
+  overlayCanvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 900, height: 700 });
+  const getGL = canvas.getContext;
+  canvas.getContext = (kind) => (kind === '2d' ? { ...ctx, drawImage() {} } : getGL(kind));
+  const page = swapGlobals({
+    document: { createElement: () => canvas },
+    window: { devicePixelRatio: 2, addEventListener() {}, matchMedia: () => ({ matches: false }) },
+    Path2D: class { moveTo() {} lineTo() {} arc() {} rect() {} closePath() {} },
+  });
+  t.after(page.restore);
+  const disc = createDisc(overlayCanvas), deep = { chartId: 0, mode: 1, nx: 0, ny: 1, h0Px: 500, kap: 1e-4, logZ: Math.log(20), vRefPx: 400, logScalePx: 6, scalePx: 400 };
+  const steps = Array.from({ length: 61 }, (_, i) => 0.05 * i);                  // (how far the picture goes in this frame, CSS px)
+  for (const [chart, camera] of [['disc'], ['klein'], ['uhp'], ['band'], ['log'], ['disc', deep], ['plane'], ['ring']]) {
+    const flat = chart === 'plane' || chart === 'ring', ways = new Set(), kind = flat ? 'E' : 'H';
+    disc.kind = kind;
+    if (flat) disc.setEuclidSubtype(chart === 'ring' ? 'frieze' : 'wallpaper');
+    disc.setChart(chart);
+    disc.setDeep(camera || null);
+    const scale = chart === 'ring' ? 2 * Math.hypot(450, 350) : flat ? disc.scaleE : disc.Rpx();   // (a ring turns about the middle: its way is a corner's)
+    for (const px of steps) {
+      underPaint.mock.resetCalls(); drawImage.mock.resetCalls();
+      const v = 60 * px / scale;
+      disc.draw({
+        kind, chart, ...(flat ? { euclidSubtype: chart === 'ring' ? 'frieze' : 'wallpaper' } : null), fluid: true, marks: false, print: 'clocks',
+        scene: { cones: [], lines: [], segs: [], glides: [], rims: [] }, colors: [], collar: [], underPaint,
+        motion: { kind, X: chart === 'ring' ? { k: v, br: 0, bi: 0 } : { k: 0, br: v, bi: 0 }, open: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 },
+      });
+      const way = [disc.renderPath(), underPaint.mock.callCount(), drawImage.mock.callCount()].join(' ');
+      assert.ok(way === '2d 0 0' || way === '2d-blur 1 0', `${chart}${camera ? ', past 16 times' : ''}, a step of ${px.toFixed(2)} px: ${way} (the path, how often the print was painted, and how often a canvas was laid on the pane's)`);
+      ways.add(way);
+    }
+    assert.equal(ways.size, camera ? 1 : 2, `${chart}: ${[...ways].join(', ')}`);
+  }
 });
 
 test('unmarked H Clocks paint moving names above both the native mesh and its canvas fallback', async (t) => {
@@ -1211,4 +1260,60 @@ test('createDisc withZoomStep maintains zoom shutter continuity across slow fram
   assert.equal(limitHold.blurActive, true);
   const atLimit = drawAt(32.0, 16.7);
   assert.equal(atLimit.blurActive, false, 'holding at the zoom=32 limit clears blur cleanly');
+});
+
+// (his ask of Wed 23 Dec 2026, 22:53, "common causes of hitches and pops", and his rule of Mon 7 Dec, "I don't want to have these sharp transitions
+// between qualities while I'm looking at the picture". The last picture is shown again, moved, for a drawn one: in a slow turn it stood with no blur
+// over it, a third less sharp than the drawn ones round it; and in a pinch up to 1.05 times it had the zoom's blur and the drawn ones had none)
+test('the last picture is shown again, moved, only under a blur that hides it, and in a pinch the drawn ones have the blur that it has', async (t) => {
+  const { createDisc } = await import('../src/disc.js');
+  const { canvas, overlayCanvas, recordedPasses } = makeChainMock(), nothing = () => {};
+  overlayCanvas.getContext = () => ({
+    setTransform: nothing, clearRect: nothing, save: nothing, restore: nothing, beginPath: nothing, closePath: nothing, rect: nothing, clip: nothing, fill: nothing, stroke: nothing,
+    fillRect: nothing, moveTo: nothing, lineTo: nothing, arc: nothing, setLineDash: nothing, quadraticCurveTo: nothing, measureText: () => ({ width: 14 }), fillText: nothing, drawImage: nothing,
+  });
+  overlayCanvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 900, height: 700 });
+  const page = swapGlobals({
+    document: { createElement: () => canvas },
+    window: { devicePixelRatio: 2, addEventListener() {}, matchMedia: () => ({ matches: false }) },
+    Path2D: class { moveTo() {} lineTo() {} arc() {} rect() {} closePath() {} },
+  });
+  t.after(page.restore);
+  const realNow = Object.getOwnPropertyDescriptor(performance, 'now');
+  let clock = 1000;
+  performance.now = () => clock;
+  t.after(() => { if (realNow) Object.defineProperty(performance, 'now', realNow); else delete performance.now; });
+  const disc = createDisc(overlayCanvas);
+  const collar = [[{ T: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: [0, 0, 1], poly: [[0, 0, 1], [0.2, 0, 1], [0, 0.2, 1]] }]];
+  // (a turn by which the rim goes `px` CSS px in a frame)
+  const turn = (px) => ({ kind: 'H', X: { k: px / (1e3 * discMaxTravelPx({ Rpx: disc.Rpx(), cx: 450, cy: 350 }, 900, 700, { k: 1e-3, br: 0, bi: 0 }, 1 / 60)), br: 0, bi: 0 }, open: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 });
+  const drawn = (chart, zoom, motion, captureSharp) => {
+    clock += 1000 / 60;
+    disc.draw({
+      kind: 'H', chart, print: 'chain', model: null, colors: ['#18a'], names: null, marks: false, collar, zoom, motion, captureSharp,
+      scene: { cones: [], lines: [], rims: [], funnels: [] },
+    });
+    return !!disc.blurInfo()?.blurActive;
+  };
+  for (const chart of ['disc', 'klein']) {
+    // a turn about the middle, ever faster, from a sharp picture each time
+    const shown = [];
+    for (let px = 0; px <= 6; px += 0.25) {
+      drawn(chart, 1, null, true);
+      const passes = recordedPasses.length, ok = disc.reprojectGL({ chart, motion: px ? turn(px) : null, reprojPsu: [1, 0, 0, 0] });
+      shown.push(ok ? px : null);
+      if (ok) assert.ok(disc.blurInfo().blurActive && disc.blurInfo().blurSteps > 0, `${chart}, ${px} px: the moved picture has a blur`);
+      else assert.ok(recordedPasses.length === passes && disc.renderPath() !== 'reproj', `${chart}, ${px} px: where it is refused nothing is drawn in its place`);
+    }
+    const first = shown.find((px) => px !== null);
+    assert.ok(first >= 2 && first <= 3, `${chart}: the first moved picture comes at a step of ${first} px: ${shown.join(' ')}`);
+    assert.ok(shown.slice(shown.indexOf(first)).every((px) => px !== null), `${chart}: and at every longer one`);
+    // a pinch from half the size to twice it, the pictures drawn and moved by turns while the disc is whole
+    drawn(chart, 0.5, null, true);
+    for (let zoom = 0.5 * 1.03, i = 0; zoom < 2; zoom *= 1.03, i++) {
+      const movedNow = i % 2 === 1 && zoom <= 1.15;
+      if (movedNow) { clock += 1000 / 60; assert.ok(disc.reprojectGL({ chart, motion: null, zoom, reprojPsu: [1, 0, 0, 0] }), `${chart}, ${zoom.toFixed(2)} times: moved`); }
+      assert.ok(movedNow ? disc.blurInfo().blurActive : drawn(chart, zoom, null, zoom <= 1.05), `${chart}, ${zoom.toFixed(2)} times, ${movedNow ? 'moved' : 'drawn'}: the zoom's step is exposed`);
+    }
+  }
 });

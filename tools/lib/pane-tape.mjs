@@ -53,6 +53,7 @@
 //   prep2D #…, prewarm #…             chain-gl's prepare2DTargets, prewarmAll, with their arguments
 //   try <painter> #… -> drew|no       a try and its answer: strands-gl (render), 2d-blur and mesh (blurCanvas2D),
 //                                     sphere-gl (renderSphere), reproj (reproject), folding (the pass's render)
+//   ask opens2D #… -> yes|no          whether the shutter for a finished picture would open on this motion
 //   ask blurInfo                      chain-gl's blurInfo asked by the pane (after its try)
 //   ask folding.can #… -> yes|no      the pass's canRender
 //   ask canUseChainGL #… -> yes|no    canUseChainGL (disc.js), which walks the collar: it has no effect, but it
@@ -605,6 +606,13 @@ function scriptChain(chain, { tape, page, A, glCanvas }) {
     st.pxPerCss = mesh ? Math.max(2, Math.round(args.W * args.dpr)) / Math.max(1, args.W) : (args.sourceCanvas ? args.sourceCanvas.width : 0) / Math.max(1, args.W);
     return answer(true);
   };
+  // (whether its shutter would open, asked before a picture is painted for it since Thu 24 Dec 2026: the script's `reach` of that try)
+  chain.opens2D = (args) => {
+    tape.ev('ask opens2D ' + tape.val(args));
+    const opens = !!(A().ready && (A().blur || {}).reach);
+    tape.ev(opens ? '-> yes' : '-> no');
+    return opens;
+  };
   chain.renderSphere = (args) => {
     tape.ev('try sphere-gl ' + tape.val(args));
     st.anchor = null;
@@ -721,6 +729,7 @@ export async function recordRun({ root: rootGiven, run = null, script: given = n
     exposedMarks: () => !!(A().clocks && A().clocks.exposed),
     shutterSteps: () => (A().clocks && A().clocks.steps) || 0,
     shutterPasses: () => (A().clocks && A().clocks.passes) || 2,
+    lambertRim: true,
     setOn: (on, scrolls) => tape.ev(`clocks setOn ${on ? 1 : 0} ${scrolls ? 1 : 0}`),
     sync: (o) => tape.ev(`clocks sync ${o ? `under=${o.underPaint ? (LABELS.get(o.underPaint) || o.underPaint.name || 'fn') : '-'} mesh=${o.underMesh ? (LABELS.get(o.underMesh) || o.underMesh.name || 'fn') : '-'} overlay=${o.sphereOverlay ? (LABELS.get(o.sphereOverlay) || '?') : '-'}` : 'none'}`),
   };
@@ -1043,7 +1052,9 @@ function motionFor(v, ctx, m, uhpAngle = 0) {
   if (m.kind === 'E' && v.chart === 'ring') {
     const sub = lib.eucChart.euclidSubtype(m) || 'wallpaper';
     const Ge = lib.eucChart.euclidChartGeom('ring', W, H, { subtype: sub, zoom, scaleE, cellScale: D.cellScale, riemannView: lib.eucChart.defaultRiemannView(sub) });
-    const outer = lib.euc.ringOuterPx(Ge, m.st && m.st.view ? m.st.view[5] : undefined);
+    // (how far the printed strip reaches from the ring's centre: a way along y scales its two edges by exponentials, and zoomed in only what a corner reaches can be seen to go)
+    const edge = ((m.st && m.st.view ? m.st.view[5] : 0) + lib.euc.FRIEZE_PERIOD * lib.euc.FRIEZE_STRIP_SCALE) / Ge.ringKappa;
+    const outer = Math.min(Math.hypot(Ge.cx, Ge.cy), Ge.ringMid * Math.exp(Math.max(-6, Math.min(6, edge))));
     return { ...base, X: { k: target / (2 * open * outer), br: 0, bi: 0 } };
   }
   const RpxBase = Math.max(10, (0.94 * Math.min(W, H)) / 2);
