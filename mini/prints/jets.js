@@ -34,7 +34,9 @@ const jetsGLSL = (jets, copies) => `
     return dot(delta,delta)*scale(p)*conformal(at);
   }
   // The clock of a copy in periods, on a page with this clock.
-  float timeOf(vec4 copy, vec2 clock) { return copy.z*(clock.y*seconds/PERIOD + clock.x) + copy.y; }
+  float timeOf(vec4 copy, vec2 clock, float seconds) {
+    return copy.z*(clock.y*seconds/PERIOD + clock.x) + copy.y;
+  }
   // The rounds of so many seconds in a time given in periods. With a symmetry in
   // time a whole number of them fills the period, or else an age.
   float rounds(float time, float length) {
@@ -49,53 +51,68 @@ const jetsGLSL = (jets, copies) => `
   }
   float flash(float x) { return x < .07 ? smoothstep(0.,.07,x) : exp((.07-x)/.2); }
   float black(float x) { return smoothstep(.46,.5,x) - smoothstep(.9,.94,x); }
-  float waking() { return smoothstep(0.,.8,seconds); }
-  // Turn one direction by another.
-  vec2 turn(vec2 a, vec2 b) { return mat2(a,-a.y,a.x)*b; }
+  float waking(float seconds) { return smoothstep(0.,.8,seconds); }
 
-  // The flow after the push of the jets. A copy that runs backwards shows a film,
-  // and its own jets do not blow.
+  // The copies of jets that reach a texel of the flow, by number from 1. Beyond 2.7 radii
+  // nothing is seen of one, and no more than four are ever so near.
+  uniform sampler2D nearest;
+  vec4 nearby(vec2 p) {
+    vec4 list = vec4(0.);
+    for (int i = 0; i < ${copies}; i++) {
+      float reach = 2.7*jets[owners[i]].x+.5*length((dx+dy)*side*span)*scale(p);
+      if (gap(p,places[i].xy) < reach*reach) list = vec4(float(i+1),list.xyz);
+    }
+    return list;
+  }
+  vec4 near(vec2 p) { return texelFetch(nearest,ivec2(flowUV(p)*vec2(textureSize(nearest,0))),0); }
+
+  // The flow after the push of the jets that blow.
   vec2 push(vec2 p, vec2 v) {
     vec2 xy = fromPage(fract(p*side)), clock = clockAt(p);
-    for (int i = 0; i < ${copies}; i++) {
-      int id = owners[i];
+    vec4 list = near(p);
+    for (int n = 0; n < 4 && list[n] > 0.; n++) {
+      int i = int(list[n])-1, id = owners[i];
       vec4 jet = jets[id], place = places[i], copy = copies[i];
-      float d2 = gap(p,place.xy);
-      if (d2 > 20.*jet.x*jet.x || copy.z*clock.y < 0.) continue;
-      float k = float(rhythms[id]), time = timeOf(copy,clock), x = progress(id,time);
+      if (copy.z*clock.y < 0.) continue;
+      float k = float(rhythms[id]), time = timeOf(copy,clock,seconds), x = progress(id,time);
       float angle = jet.z*sin(TAU*rounds(time,7.9+.83*k)+2.4*k) + jet.w*sin(TAU*rounds(time,20.5)+k);
-      vec2 way = normalize(vec2(1.,0.)+.25*curvature*turn(vec2(place.x,-place.y),xy));
-      vec2 ahead = turn(turn(way,way),turn(place.zw,vec2(cos(angle),copy.w*sin(angle))));
-      v += dt*waking()*jet.y*(.58+1.05*flash(x)+.18*black(x))*exp(-d2/(jet.x*jet.x))*ahead;
+      vec2 ahead = turn(along(place.xy,xy),turn(place.zw,vec2(cos(angle),copy.w*sin(angle))));
+      float strength = waking(seconds)*jet.y*(.58+1.05*flash(x)+.18*black(x));
+      v += dt*strength*exp(-gap(p,place.xy)/(jet.x*jet.x))*ahead;
     }
     return v;
   }
-  // The ink after what the jets lay. Those of a copy that runs backwards swallow
-  // the ink that comes to them.
-  vec4 lay(vec2 p, vec4 ink) {
+  // The ink that the jets of one kind lay at p, as far as it shows, and how much still
+  // shows of what is below. The jets of the other kind swallow the ink that comes to them.
+  // A dark jet lays black ink. Where there are two kinds it lays none and wipes its spot, or
+  // the black would cut into the ink of the others.
+  vec4 lay(vec2 p, float way, float seconds, float dt, inout float shows) {
     vec2 clock = clockAt(p);
-    vec4 laid = vec4(0.);
-    for (int i = 0; i < ${copies}; i++) {
-      int id = owners[i];
+    vec4 laid = vec4(0.), list = near(p);
+    float left = 1., spots = 0.;
+    for (int n = 0; n < 4 && list[n] > 0.; n++) {
+      int i = int(list[n])-1, id = owners[i];
       vec4 jet = jets[id], copy = copies[i];
-      float d2 = gap(p,places[i].xy);
-      if (d2 > 20.*jet.x*jet.x) continue;
-      float k = float(rhythms[id]), time = timeOf(copy,clock), x = progress(id,time);
+      float k = float(rhythms[id]), time = timeOf(copy,clock,seconds), x = progress(id,time);
       float light = flash(x), dark = black(x);
       float tone = 1.-smoothstep(.3,.7,abs(mod(2.*rounds(time,1.1)+.37*k,2.)-1.));
       vec3 color = mix(vec3(1.-tone,tone,0.),vec3(0.,0.,1.),.6*light*light)*(1.-dark);
       // On the pages of the other inks it lays black, to cover them too.
       if (planes == 1) color = tonesOf(slots[id])*color;
       else if (shifted(slots[id],copy.x) != inkAt(p)) color = vec3(0.);
-      float size = jet.x*(.34+.66*waking())*(.8+.45*light+.28*dark);
+      float size = jet.x*(.34+.66*waking(seconds))*(.8+.45*light+.28*dark);
       // A flat spot with a clean edge. A jet without a push is laid slowly.
-      float spot = (jet.y>0. ? 90. : 8.)*dt*exp(-pow(d2/(1.7*size*size),2.));
-      if (copy.z*clock.y < 0.) ink *= exp(-spot);
-      else laid += spot*vec4(color,1.);
+      float spot = (jet.y>0. ? 90. : 8.)*dt*exp(-pow(gap(p,places[i].xy)/(1.7*size*size),2.));
+      if (way*copy.z*clock.y < 0.) { left *= exp(-spot); continue; }
+      laid += spot*vec4(color,phases>divisions ? 1.-dark : 1.);
+      spots += spot;
     }
     // What several copies lay on one spot mixes by weight and then covers
     // the old ink. So a jet and its image agree on the wall between them.
-    return laid.a > 0. ? mix(ink,vec4(laid.rgb/laid.a,1.),1.-exp(-laid.a)) : ink;
+    float cover = 1.-exp(-spots);
+    vec4 ink = shows*cover*laid/max(spots,1e-9);
+    shows *= left*(1.-cover);
+    return ink;
   }`;
 
 function sourceOf(scene, tc) {

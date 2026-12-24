@@ -1,5 +1,5 @@
-// The textures of a fluid. Each is a sheet with a page for every clock that a copy of
-// the cell can have, and for every ink. A wall crossing changes the page in the
+// The sheets of a fluid. Each has a page for every clock that a copy of the cell can have,
+// and a sheet of ink may have one for every ink too. A wall crossing changes the page in the
 // boundary stencil exactly as it does in the final picture.
 import { gcd } from '../../math.js';
 
@@ -24,20 +24,29 @@ export const atlasGLSL = `
   vec2 address(vec2 p, vec2 clock, int ink) {
     float back = step(clock.y,0.), id = wrap((clock.x-back*first)*divisions,divisions);
     return (page(id + back*divisions + phases*float(ink),side) + clamp(p,.001,.999)) / side;
+  }
+  // The page that shows at another moment what this one shows now. Its clock is ahead, or
+  // runs the other way.
+  vec2 pageAt(vec2 p, float ahead, float way, int ink) {
+    vec2 clock = clockAt(p);
+    return address(fract(p*side),vec2(clock.x+clock.y*ahead,clock.y*way),ink);
   }`;
 
-// Bake the neighbor lookup of a sheet once: the address where a texel is at home,
-// and a unit vector that brings a velocity back from there. A conformal map needs no
-// more than that and its handedness, which doubles the vector. A texel without a
-// home has zeros.
+// Bake the neighbor lookup of the pages once: the address where a point is at home, and
+// the direction that the x axis turns to on the way. A conformal map needs no more than that
+// and its handedness, which doubles the vector. A point without a home has zeros.
 const seams = `
   void main() {
     vec2 z = fromPage(fract(uv*side));
     // The rectangular grid can extend past infinity for cusped pieces.
     // Keep those texels out of every pressure and transport stencil.
-    if (curvature < 0. && dot(z,z) > 3.8) { result = vec4(0.); return; }
+    bool lost = curvature < 0. && dot(z,z) > 3.8;
+    // Nothing looks far beyond a wall either, and half of a page can lie there.
+    vec3 p = lift(z);
+    for (int i = 0; i < wallCount; i++) lost = lost || dot(walls[i],p) > .05*(span.x+span.y)*conformal(z);
+    if (lost) { result = vec4(0.); return; }
     // The derivative of stereographic projection in the x direction.
-    vec3 p = lift(z), dx = world*(vec3(1.,0.,0.)-curvature*z.x*vec3(.5*z,1.)*conformal(z));
+    vec3 dx = world*(vec3(1.,0.,0.)-curvature*z.x*vec3(.5*z,1.)*conformal(z));
     vec4 frame = stand(p), way = here; float edge;
     vec2 hit = project(fold(frame,way,edge));
     vec4 copy = act(vec4(0.,clockAt(uv),1.),way);
@@ -59,22 +68,35 @@ const texels = `
   vec2 flowUV(vec2 p) {
     if (planes==1) return p;
     return (page(mod(pageId(p),phases),flowSide)+fract(p*side))/flowSide;
+  }
+  // How long a short way on the page is on the surface.
+  float scale(vec2 p) { return conformal(fromPage(fract(p*side))); }
+  // Take a point to its home, if it has one. The lookup knows that of the middle of its
+  // texel, and the point lies there as it does here, but for the turn that a velocity
+  // takes too.
+  bool home(inout vec2 p, out mat2 turn) {
+    vec2 n = vec2(textureSize(lookup,0)), middle = (floor(p*n)+.5)/n, size = side*span;
+    vec4 seam = read(lookup,middle);
+    float hand = length(seam.zw);
+    turn = mat2(1.);
+    if (hand < .5) return false;
+    vec2 t = seam.zw/hand;
+    turn = mat2(t,vec2(-t.y,t.x)*(hand>1.5?-1.:1.));
+    p = seam.xy+turn*((p-middle)*size)*scale(middle)/(scale(seam.xy)*size);
+    return true;
   }`;
 
 // Evaluate an expression at the point p where a texel is at home. A vec2 counts as a
-// velocity, and is turned back to the frame of the texel. Other values are scalars. An
-// expression can use sign, -1 where that home is seen in a mirror, as a curl has to.
+// velocity. It is turned back to the frame of the texel. A vec3 is a velocity, which is kept
+// as the flux that it has there, and a pressure. A vec4 is ink, or a list.
 const evaluate = (expression) => `
-  vec4 pack(vec2 v, mat2 back) { return vec4(back*v,0.,0.); }
-  vec4 pack(float s, mat2 back) { return vec4(s); }
-  vec4 pack(vec4 ink, mat2 back) { return ink; }
+  vec4 pack(vec2 v, mat2 turn) { return vec4(v*turn,0.,0.); }
+  vec4 pack(vec3 v, mat2 turn) { return vec4(scale(uv)*(v.xy*turn),v.z,0.); }
+  vec4 pack(vec4 ink, mat2 turn) { return ink; }
   void main() {
-    vec4 warp = texelFetch(lookup,ivec2(gl_FragCoord.xy),0);
-    if (dot(warp.zw,warp.zw) < .25) { result = vec4(0.); return; }
-    vec2 p = warp.xy, t = normalize(warp.zw);
-    float sign = length(warp.zw)>1.5 ? -1. : 1.;
-    mat2 back = transpose(mat2(t,vec2(-t.y,t.x)*sign));
-    result = pack(${expression},back);
+    vec2 p = uv;
+    mat2 turn;
+    result = home(p,turn) ? pack(${expression},turn) : vec4(0.);
   }`;
 
 // The sheets of a fluid, and the passes that fill them with expressions of p that
@@ -96,22 +118,26 @@ export function atlas(gpu, scene, { m, time, rev }, functions, constants) {
   const values = { ...constants, flowSide: sideOf(1) };
   const bake = gpu.pass(code + seams, values);
 
-  // The fields of one sheet share its layout and its neighbor lookup. An address
-  // rounded to half floats would act like a steady current.
-  function sheet(size, planes, format) {
+  // The pages for so many inks. Their lookup has so many texels to a page, across and up. An
+  // address rounded to half floats would act like a steady current.
+  function pages(planes, across, up = across) {
     const side = sideOf(planes);
-    const height = (size / side[0]) * side[1];
-    const lookup = gpu.field(size, height, { format: 'RGBA32F' });
-    const steps = { dx: [1 / size, 0], dy: [0, 1 / height] };
-    const layout = { ...steps, side, planes, divisions, phases, first: first / m, lookup };
+    const lookup = gpu.field(side[0] * across, side[1] * up, { format: 'RGBA32F' });
+    const layout = { side, planes, divisions, phases, first: first / m, lookup };
     bake(lookup, layout);
-    return (mipmaps) => ({ ...gpu.field(size, height, { format, mipmaps }), layout });
+    return layout;
   }
-  // Fill a field with an expression of p. Each expression compiles once.
+  // A sheet with these pages, so many texels wide.
+  function sheet(pages, width, options) {
+    const height = (width * pages.lookup.height) / pages.lookup.width;
+    const layout = { ...pages, dx: [1 / width, 0], dy: [0, 1 / height] };
+    return { ...gpu.field(width, height, options), layout };
+  }
+  // Fill a sheet with an expression of p. Each expression compiles once.
   const passes = {};
   function write(target, expression, inputs) {
     passes[expression] ??= gpu.pass(code + texels + functions + evaluate(expression), values);
     passes[expression](target, { ...inputs, ...target.layout });
   }
-  return { turned, first, divisions, phases, planes: constants.planes, sideOf, sheet, write };
+  return { turned, first, divisions, phases, planes: constants.planes, sideOf, pages, sheet, write };
 }
