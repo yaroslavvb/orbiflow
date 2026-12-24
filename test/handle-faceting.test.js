@@ -29,10 +29,11 @@ function arch(segments, { width = viewport.width, height = viewport.height, port
   return handleSilhouetteError(tubes, V, count, balls, beads, m, width, height);
 }
 
-test('only the Surface has the o× handle, while the orientable handle family does have Unfold', () => {
+test('o× has a handle, and Unfold as the surfaces without a cross-cap have it', () => {
   const m = decode('k=ox&p=aAb&c=2_0_1_o0/2.4_0_2_x0');
   assert.equal(sigOf(m).handles, 1);
-  assert.equal(hypUnfoldKey(sigOf(m)), null);
+  // (until Dec 2026 it had none: "I just noticed that o∗642 has no unfolding, so also check the completeness of the unfolding functionality")
+  assert.ok(hypUnfoldKey(sigOf(m)));
   assert.ok(hypUnfoldKey(sigOf(decode('k=oo'))));
 });
 

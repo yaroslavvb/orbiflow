@@ -43,8 +43,8 @@ const MOVED = 1.5e-3, NEAR = 3e-6;
 const ROUNDS = 3;
 /** A triangle is steady whose area at every shape that the sheet is proofed at is at least this share of what it is at another. */
 const STEADY = 0.2;
-/** A side is cut to set a triangle right where less than this share of what lies the wrong way round is left by it. */
-const RIGHTS = 0.75;
+/** A side is cut to set a triangle right where less than this share of what lies the wrong way round is left by it. (What is left may be in the triangle beside it, whose side is cut in the next round.) */
+const RIGHTS = 0.95;
 /** A line or a row that crosses an edge nearer to its end than this share of it goes through the end: the end is moved onto it. */
 const HAIR = 0.04;
 /** A triangle has no width that is less wide than this, on the flat cell or on the figure: twice its area by the square of its longer sides. */
@@ -563,7 +563,7 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = [], rest
   };
   /** How much of a triangle lies the wrong way round, by its area: here, and at the other shapes. */
   const wrong = (t) => proofs.reduce((sum, Q) => sum + Math.max(0, -areaIn(Q, ...t)), Math.max(0, -sense * round(...t)));
-  /** Does cutting the edge h at the share s leave well less of the triangles on it the wrong way round? (Half of a side has a quarter of its bend. Where the map itself runs back on itself the parts are as wrong as the whole.) */
+  /** Does cutting the edge h at the share s leave less of the triangles on it the wrong way round? (Half of a side has a quarter of its bend. Where the map itself runs back on itself the parts are as wrong as the whole.) */
   const rights = (h, s) => { let was = 0, now = 0; tried(h, s, (t, one, two) => { was += wrong(t); now += wrong(one) + wrong(two); return true; }); return now < RIGHTS * was; };
   /**
    * What lies the wrong way round after all that, here or at one of the other shapes, though the map runs the right way round there: its longest side at that shape is bent by more than the
@@ -653,7 +653,7 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = [], rest
         let to = X;
         if (!to || onCut(to)) { const leaf = share(a, b); if (leaf < 0) return null; spot(a, b, onCut(A) ? 0.02 : 0.98); to = deepIn(u, leaf); }
         if (!to || k > to.rows) continue;
-        const { id, rows } = to, row = k / rows, rOf = (x) => (onCut(x) ? 0 : x && x.id === id ? x.r : 2), ra = rOf(A), rb = rOf(B);
+        const { id } = to, row = k / to.rows, rOf = (x) => (onCut(x) ? 0 : x && x.id === id ? x.r : 2), ra = rOf(A), rb = rOf(B);
         if (!((ra < row - 1e-4 && rb > row + 1e-4) || (rb < row - 1e-4 && ra > row + 1e-4))) continue;
         const leaf = share(a, b), f = (s) => { spot(a, b, s); return Math.min(2, deepIn(u, leaf, id)) - row; };
         if (leaf < 0) continue;
@@ -665,7 +665,7 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = [], rest
           if (Math.abs(x) < 1e-6) break;
           if (x > 0 === f1 > 0) { s1 = s; f1 = x; if (side === 1) f0 /= 2; side = 1; } else { s0 = s; f0 = x; if (side === -1) f1 /= 2; side = -1; }
         }
-        if (s > 1e-4 && s < 1 - 1e-4) return { s, to: { id, r: row, rows } };
+        if (s > 1e-4 && s < 1 - 1e-4) return { s, to: { ...to, r: row } };
       }
       return null;
     };

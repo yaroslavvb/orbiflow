@@ -156,24 +156,27 @@ test('a Twist or a Length moves the places as smoothly as itself: the way the sh
   }
 });
 
-test('a collar slides by the whole at its cut and not at all at its rim, evenly where that can be, and nowhere by more than a triangle bears', () => {
-  for (const shift of [0.1, 0.6, 1, 1.2, 1.75, 3.5, 7]) {
-    const by = slidesOf(shift), back = slidesOf(-shift);
-    assert.ok(Math.abs(by(0) - shift) < 1e-9 && Math.abs(by(1)) < 1e-12, `${shift}: ${by(0)} at the cut and ${by(1)} at the rim`);
+test('a collar slides by the whole at its cut and not at all at its rim, evenly at the Length that its rows were cut at, and at any other by no more than rows that lean can bear', () => {
+  const row = (k) => 1 - ((k / ROWS) * (3 - (k / ROWS) ** 2)) / 2;
+  for (const shift of [0.1, 0.6, 1.2, 3.5, 7]) for (const times of [0.3, 0.75, 1, 1.4, 2, 3.5]) {
+    const by = slidesOf(shift, 0, times), back = slidesOf(-shift, 0, times), said = `${shift} at ${times} times the Length`;
+    assert.ok(Math.abs(by(0) - shift) < 1e-9 && Math.abs(by(1)) < 1e-12, `${said}: ${by(0)} at the cut and ${by(1)} at the rim`);
     let most = 0;
     for (let r = 0.01; r < 1; r += 0.01) {
-      assert.ok(by(r) <= by(r - 0.01) + 1e-12, `${shift}: less the farther from the cut`);
-      assert.equal(back(r), -by(r));
+      assert.ok(by(r) <= by(r - 0.01) + 1e-12, `${said}: less the farther from the cut`);
+      assert.ok(Math.abs(back(r) + by(r)) < 1e-12);
       most = Math.max(most, (by(r) - by(r + 1e-6)) / Math.log((r + 1e-6) / r));
     }
-    assert.ok(most < 0.66, `${shift}: ${most.toFixed(2)} to the unit of the logarithm`);
+    // (how much the rows lean there: skin-map.js, leans)
+    if (times > 1) assert.ok(most * (1 - 1 / times ** 2) < 0.61, `${said}: ${most.toFixed(2)} to the unit of the logarithm`);
     // (a slider that is drawn a hair moves every place by a hair)
-    const next = slidesOf(shift * (1 + 1e-4));
-    for (let r = 0; r <= 1; r += 0.03) assert.ok(Math.abs(next(r) - by(r)) < 3e-4 * shift, `${shift} at ${r.toFixed(2)}`);
+    const next = slidesOf(shift * (1 + 1e-4), 0, times * (1 + 1e-4));
+    for (let r = 0; r <= 1; r += 0.03) assert.ok(Math.abs(next(r) - by(r)) < 6e-4 * shift, `${said}, ${r.toFixed(2)} deep`);
+    // (by one share of it on each row and in proportion between two, so that no triangle between two rows changes its size)
+    if (times === 1 || shift === 0.1) for (let k = 0; k < ROWS; k++) for (const f of [0, 0.5]) assert.ok(Math.abs(by((k + f) / ROWS) - shift * ((1 - f) * row(k) + f * row(k + 1))) < 1e-9, said);
+    // (and on its way to the slider's end every depth goes evenly, or a triangle might go over half-way that is upright at the end, where the sheet is proofed)
+    for (const share of [-1, -0.4, 0, 0.2, 0.6]) for (let r = 0; r < 1; r += 0.1) assert.ok(Math.abs(slidesOf(share * shift, shift, times)(r) - share * by(r)) < 1e-12, said);
   }
-  // (where little is slid it is as it always was: by one share of it on each row, and in proportion between two)
-  const by = slidesOf(0.9), row = (k) => 0.9 * (1 - ((k / ROWS) * (3 - (k / ROWS) ** 2)) / 2);
-  for (let k = 0; k < ROWS; k++) for (const f of [0, 0.5]) assert.ok(Math.abs(by((k + f) / ROWS) - ((1 - f) * row(k) + f * row(k + 1))) < 1e-12);
 });
 
 test('at the far end of both sliders the print is drawn out, and no part of it that could be seen is turned over', () => {
@@ -185,6 +188,17 @@ test('at the far end of both sliders the print is drawn out, and no part of it t
       for (const c of cutsOf(m)) { setLen(m, c.id, len); setTw(m, c.id, turn); }
       const over = turnedOver(wornShape(m));
       assert.ok(over < share, `${name} at Length ${len} and Twist ${turn}: ${(100 * over).toFixed(2)} % is turned over`);
+    }
+  }
+});
+
+test('a figure keeps its print as far as the sliders go', () => {
+  // (two lines that meet at infinity may miss each other in the last digits far out, and a crown's sides be lost where they are a turn away round its neck: at some places of a slider these stood bare)
+  for (const [name, ...at] of [['***i', [6, 0.5]], ['o*ii', [7, 0.5]], ['*2i*3i', [0.6, 0], [6, 0.5], [7, 0.5]], ['o*2i4i', [6, 0.5], [7, 0.25]], ['24*23ii', [7, -0.5], [7, 0.25]], ['39*239ii*', [6, -0.5], [7, 0], [7, 0.25]]]) {
+    for (const [len, turn] of [...at, [0.6, -0.5], [0.6, 0.5], [7, -0.5], [7, 0.5], [6.93, 0.47], [6.51, -0.33]]) {
+      const m = model(name);
+      for (const c of cutsOf(m)) { setLen(m, c.id, len); setTw(m, c.id, turn); }
+      assert.ok(wornShape(m), `${name} at Length ${len} and Twist ${turn}`);
     }
   }
 });
