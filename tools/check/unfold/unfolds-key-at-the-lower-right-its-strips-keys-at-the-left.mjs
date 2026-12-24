@@ -1,4 +1,4 @@
-import { section, ok, waitFrames, open, rest } from '../harness.mjs';
+import { section, ok, waitFrames, baseFor, open, rest } from '../harness.mjs';
 import { GV_PHONE } from '../helpers/gv-phone.mjs';
 import { gvPressZip } from '../helpers/gv-press.mjs';
 import { gvCorner } from '../helpers/gv-corner.mjs';
@@ -40,10 +40,13 @@ section('his notes of Mon 7 Dec 2026, 10:46 and 11:40: Unfold\'s key at the lowe
     // From then to Mon 14 Dec the key was there, gray, and said why (principle 6: no dead press; his ask of that day,
     // "try to find add unfolding animations to the missing categories", and the audit beside it). Since the one key
     // carries both views it brings Zip it up there, and Unfold is the gray switch at the end of the zipper's strip,
-    // which says why. A torus with a mirror: o33, which stood here, has an unfolding since Wed 9 Dec 2026;
-    // o∗, which stood here after it, unfolds since n-1214-131309; o∗234 has asymmetric mirror corners)
-    const { ctx: xc, page: P } = await open(GV_PHONE, 'k=o*234&tab=surface', true, true);
+    // which says why. o33 stood here until Wed 9 Dec 2026, o∗ until n-1214-131309, and o∗234 until Thu 24 Dec 2026, when
+    // every surface but those with nine cross-caps and more had an unfolding: so nine cross-caps, and beside them o∗234,
+    // whose key is Unfold's now)
+    const { ctx: xc, page: P } = await open(GV_PHONE, 'k=xxxxxxxxx&tab=surface', true, true);
     await rest(P);
+    // (the scissors are away: one that comes with them on has the key when they are)
+    await P.evaluate(() => { if (document.getElementById('work').dataset.dec === '1') window.orbiflow.setDecompose(false); }); await waitFrames(P, 4); await rest(P);
     const k0 = await P.evaluate(() => { const b = document.getElementById('unf-open'); return { kind: b.dataset.kind, none: b.dataset.none || '', off: b.getAttribute('aria-disabled') || '' }; });
     await P.click('#unf-open'); await P.waitForFunction(() => { const z = window.orbiflow.zip.state(); return z.open && z.drawn && !z.busy; }); await waitFrames(P, 2);
     const g = await geo(P), gray = await P.evaluate(() => { const b = document.getElementById('zip-kind'); return { none: b.dataset.none, off: b.getAttribute('aria-disabled'), why: b.dataset.why || '', name: b.getAttribute('aria-label') || '' }; });
@@ -51,7 +54,16 @@ section('his notes of Mon 7 Dec 2026, 10:46 and 11:40: Unfold\'s key at the lowe
     const at = await P.locator('#zip-kind').boundingBox();
     await P.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await waitFrames(P, 3);
     const said = await P.evaluate(() => { const n = document.getElementById('key-note'); return { note: n ? n.textContent : '', on: n ? n.dataset.on : '', zip: window.orbiflow.zip.state().open, unf: window.orbiflow.unfold.state().open }; });
-    ok(k0.kind === 'zip' && k0.none !== '1' && k0.off !== 'true' && g.unf && g.unf.hit && g.zsw && g.zsw.hit && gray.none === '1' && gray.off === 'true' && gray.why.length > 0 && /^Unfold: /.test(gray.name) && said.note === gray.why && said.on === '1' && said.zip && !said.unf && g.znav && g.znav.l + g.znav.w <= g.unf.l + 1, 'on a surface whose unfolding is not made yet the one key brings Zip it up, and Unfold is on the zipper\'s strip all the same, the gray switch at its end: a press on it says why and the zipper stays (principle 6: no dead press); the strip ends short of the key as it does everywhere', `(the strip to ${g.znav ? Math.round(g.znav.l + g.znav.w) : '-'}, the key from ${g.unf ? Math.round(g.unf.l) : '-'}; "${gray.why}", said: "${said.note}")`);
+    ok(k0.kind === 'zip' && k0.none !== '1' && k0.off !== 'true' && g.unf && g.unf.hit && g.zsw && g.zsw.hit && gray.none === '1' && gray.off === 'true' && gray.why.length > 0 && /^Unfold: /.test(gray.name) && said.note === gray.why && said.on === '1' && said.zip && !said.unf && g.znav && g.znav.l + g.znav.w <= g.unf.l + 1, 'on a surface whose unfolding is not made yet (nine cross-caps) the one key brings Zip it up, and Unfold is on the zipper\'s strip all the same, the gray switch at its end: a press on it says why and the zipper stays (principle 6: no dead press); the strip ends short of the key as it does everywhere', `(the strip to ${g.znav ? Math.round(g.znav.l + g.znav.w) : '-'}, the key from ${g.unf ? Math.round(g.unf.l) : '-'}; the key ${k0.kind}, gray ${k0.none === '1'}; "${gray.why}", said: "${said.note}")`);
+    // (o∗234, a handle with a mirror that has three corners of different kinds: the gray switch stood here for it)
+    await P.goto(baseFor() + '#k=' + encodeURIComponent('o*234') + '&tab=surface'); await P.reload(); await rest(P);
+    await P.evaluate(() => { if (document.getElementById('work').dataset.dec === '1') window.orbiflow.setDecompose(false); }); await waitFrames(P, 4); await rest(P);
+    const k1 = await P.evaluate(() => { const b = document.getElementById('unf-open'); return { kind: b.dataset.kind, none: b.dataset.none || '', off: b.getAttribute('aria-disabled') || '', why: window.orbiflow.state().unfoldWhy }; });
+    await P.click('#unf-open');
+    const up = await P.waitForFunction(() => { const u = window.orbiflow.unfold.state(); return u.open && u.drawn && u.own && !window.orbiflow.zip.state().open; }, null, { timeout: 25000 }).then(() => true, () => false);
+    await waitFrames(P, 3);
+    const h = await geo(P), sw = await P.evaluate(() => { const b = document.getElementById('unf-kind'); return { none: b.dataset.none || '', off: b.getAttribute('aria-disabled') || '' }; });
+    ok(k1.kind === 'unf' && k1.none !== '1' && k1.off !== 'true' && k1.why === '' && up && h.unf && h.unf.hit && h.sw && h.sw.hit && sw.none !== '1' && sw.off !== 'true' && h.rail && h.rail.l + h.rail.w <= h.sw.l + 1 && h.sw.l + h.sw.w <= h.unf.l + 1, 'and o∗234, which had that gray switch until Thu 24 Dec 2026, unfolds: the one key opens the page\'s own figure there, and the zipper is the last key of its strip, not gray', `(the key ${k1.kind}, "${k1.why}"; up ${up}; the rail to ${h.rail ? Math.round(h.rail.l + h.rail.w) : '-'}, the zipper from ${h.sw ? Math.round(h.sw.l) : '-'}, the key from ${h.unf ? Math.round(h.unf.l) : '-'})`);
     await xc.close();
   }
 }, 6);
