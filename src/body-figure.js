@@ -199,7 +199,7 @@ function* making(model, pause) {
     const at3 = (i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], off = (x, out, d) => x.map((v, k) => v + d * size * out[k]);
     // (a side of a cut between two pairs of pants has no name, but its number. A mirror and a cross-cap are no such side)
     cut.named ??= namesOn(cut).filter((q) => q.key !== 'c' + q.c || q.s === undefined);
-    const names = cut.named.map((q) => { const x = at3(q.point); return { key: q.key, c: q.c, s: q.s, f: q.f, k: q.k, order: q.order, x, at: off(x, q.out, 0.085) }; });
+    const names = cut.named.map((q) => ({ key: q.key, c: q.c, s: q.s, f: q.f, k: q.k, order: q.order, x: at3(q.by), at: off(at3(q.point), q.out, 0.085) }));
     const numbers = (apart ? numbersOn(cut, { eye }) : []).filter((q) => open.includes(q.c)).map((q) => {
       const [a, b] = q.points.map(at3), x = a.map((v, k) => (v + b[k]) / 2);
       // (a cut between two pairs of pants is an end of each, and is chosen by its number: `whole`. One round a handle has two ends with names of their own; and the neck of a crown has the crown's

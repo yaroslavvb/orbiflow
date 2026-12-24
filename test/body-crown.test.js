@@ -7,7 +7,7 @@ import { parseSignature } from '../src/signature.js';
 import { areaOfState } from '../src/tree.js';
 import { areaOf } from '../src/body-mesh.js';
 import { bodyAfter, bodyFor, fits, inHexagons, isRound, placesOf } from '../src/body-map.js';
-import { arcsOn, cutBody, endAt, loopOn, namesOn, numbersOn } from '../src/body-cut.js';
+import { arcsOn, cutBody, endAt, hitOn, loopOn, namesOn, numbersOn } from '../src/body-cut.js';
 import { sidesOver } from '../src/body-tiles.js';
 import { createBodyFigure } from '../src/body-figure.js';
 import { giveFigure } from '../src/printed-shapes.js';
@@ -125,12 +125,15 @@ test('a crown has its name at its mirror and its corners their signs; on a plate
   assert.deepEqual(createBodyFigure(of('*642')).marks([0, 0, 1]).map((x) => x.key).sort(), ['k0', 'k1', 'k2']);
   assert.equal(createBodyFigure(of('237')), null);
   // (with its cuts open the neck of a crown has the crown's name and its own number, two marks for one end. The stage tells marks apart by their keys: the number was put where the name was)
-  for (const sig of ['o*642', 'oo*642', '333*i', '3f*ix']) {
+  for (const sig of ['o*642', 'oo*642', 'o**234', '333*i', '3f*ix']) {
     const m = of(sig), F = createBodyFigure(m);
     F.cutAs(m); F.stand(1, 0);
     const marks = F.marks([0, 0, 1]), necks = Object.keys(m.st.cuts).filter((c) => m.st.cuts[c].crown !== undefined).map(Number);
     assert.equal(new Set(marks.map((x) => x.key)).size, marks.length, `${sig}: ${marks.map((x) => x.key)}`);
     for (const c of necks) assert.deepEqual(marks.filter((x) => x.c === c && !x.order).map((x) => !!x.number), [false, true], sig);
+    // (and the stage shows a name while the place that it goes by is seen. The one of ∗234 on o∗∗234 went by the far rim of its crown, behind the near one, and was not shown)
+    const { eye, size } = F.cut.base, pos = F.record(m).mesh.at(1).pos;
+    for (const { x } of marks.filter((q) => necks.includes(q.c) && !q.number)) { const h = hitOn(F.cut, pos, x.map((v, k) => v + 20 * size * eye[k]), eye.map((v) => -v)), behind = h ? 20 - h.t / size : 0; assert.ok(behind < 0.05, `${sig}: the place of a name is ${behind.toFixed(2)} behind the front`); }
   }
   // (a cone point alone in a mirror with corners: its name is at its tip, and not on the mirror that it is seen in)
   for (const sig of ['3*4', '2*32', '3*22']) {

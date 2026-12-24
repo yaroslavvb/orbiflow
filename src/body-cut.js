@@ -24,7 +24,7 @@
 //        pieces  [{ pants, shift }], pieceOf: for each pair of pants the number of its piece, piece: for each triangle; gap: how wide the cuts open, every one as wide
 //        With a part of its cuts the rest stay closed: so a new cut can open while those before it stand open already.
 //   standAt(cut, spread, apart, out) -> out     the positions, three numbers a point
-//   namesOn(cut, { eye, up, was })  -> [{ key, c, s, f, y, i, point, x, out }]   where each end's name stands: beside the point, and the way out from there. A point has a
+//   namesOn(cut, { eye, up, was })  -> [{ key, c, s, f, y, i, point, by, x, out }]   where each end's name stands: beside the point, and the way out from there (by: the point that is to be seen for the name to be shown). A point has a
 //                          number of the cut body, so with standAt it goes with its piece; x is where it is on the closed body. eye, up: where the eye is, as two
 //                          vectors square to each other; the home eye if nothing is said. was: what it said last, where he turns the body: a name stays where it stands until
 //                          another place is better by far
@@ -309,7 +309,9 @@ function pointsOfEnd(cut, y, i) {
 
 /** The eye's view of the body with its pieces apart, coarsely, is told in so many cells each way; a name is as wide as so many of them, and one that stands in front of the body is so well seen. */
 const CELLS = 128, LETTER = 5, IN_FRONT = 0.3;
-/** How well an eye sees a name at the place x, from 0 to 1: all of it where nothing of the body is before or behind it, and not at all behind the body. */
+/** So far behind the front of the body, in its radii, a place of it is not seen. */
+const BEHIND = 0.05;
+/** { clear, hidden }: how well an eye sees a name at the place p, from 0 to 1: all of it where nothing of the body is before or behind it, and not at all behind the body; and whether a place p of the body is hidden. */
 function clearOf({ X, n, tri, base: { middle, size }, open: { D } }, eye, up) {
   const wide = (2.8 * size) / CELLS, right = cross(up, eye), near = new Float32Array(CELLS * CELLS).fill(-Infinity), U = new Float64Array(n), V = new Float64Array(n), W = new Float64Array(n);
   for (let i = 0; i < n; i++) {
@@ -325,13 +327,21 @@ function clearOf({ X, n, tri, base: { middle, size }, open: { D } }, eye, up) {
       if (u >= 0 && v >= 0 && w >= 0) { const at = u * W[a] + v * W[b] + w * W[c]; if (at > near[y * CELLS + x]) near[y * CELLS + x] = at; }
     }
   }
+  /** May the place p of the body itself be hidden by the body? From 0 to 1, by how many of the cells about it have more of the body before it. */
+  const hidden = (p) => {
+    const d = sub(p, middle), a = Math.floor(dot(d, right) / wide + CELLS / 2), b = Math.floor(dot(d, up) / wide + CELLS / 2), at = dot(d, eye) + BEHIND * size;
+    let sum = 0;
+    for (let k = -1; k <= 1; k++) for (let l = -1; l <= 1; l++) sum += +(near[(b + k) * CELLS + a + l] > at);
+    return Math.min(1, sum / 3);
+  };
   // (a cell at the edge of the name counts by the part of it that the name is on: so it is seen better or worse by little and little as he turns the body)
-  return (p) => {
+  const clear = (p) => {
     const d = sub(p, middle), x = dot(d, right) / wide + (CELLS - LETTER) / 2, y = dot(d, up) / wide + (CELLS - LETTER) / 2, a = Math.floor(x), b = Math.floor(y), at = dot(d, eye), share = (k, f) => (k === 0 ? 1 - f : k === LETTER ? f : 1);
     let sum = 0;
     for (let k = 0; k <= LETTER; k++) for (let l = 0; l <= LETTER; l++) { const u = a + l, v = b + k, z = u >= 0 && v >= 0 && u < CELLS && v < CELLS ? near[v * CELLS + u] : -Infinity; sum += share(l, x - a) * share(k, y - b) * (z === -Infinity ? 1 : z < at ? IN_FRONT : 0); }
     return sum / (LETTER * LETTER);
   };
+  return { clear, hidden };
 }
 /** How far from its rim a name stands; so near to another it can hardly be read, and so near it is a crowd; and by so much another place is to be better for a name to leave the one it has: in radii of the body. */
 const BY_NAME = 0.09, READ = 0.14, CROWDED = 0.22, STAYS = 0.6;
@@ -341,7 +351,7 @@ const BY_NAME = 0.09, READ = 0.14, CROWDED = 0.22, STAYS = 0.6;
  * from the other names, and from the middle. The two names of a cut stand at one point of it, each on its own side of the gap. (Of a slit's one side is nothing: its one name is beside it.)
  */
 export function namesOn(cut, { eye, up, was = [] } = cut.base) {
-  const { ref: { st }, base: { middle, size }, open: { D }, X, N, sides } = cut, clear = clearOf(cut, eye, up), flat = (x) => { const a = dot(x, eye); return x.map((v, q) => v - a * eye[q]); }, things = [], seen = new Set();
+  const { ref: { st }, base: { middle, size }, open: { D }, X, N, sides } = cut, { clear, hidden } = clearOf(cut, eye, up), flat = (x) => { const a = dot(x, eye); return x.map((v, q) => v - a * eye[q]); }, things = [], seen = new Set();
   // a cut has two ends there, and any other end of the surface is by itself
   sides.forEach((side) => { if (side.s === 0) things.push([side, sides[side.other]].filter((x) => x.rim.length)); });
   st.pants.forEach((p, y) => p.forEach((e, i) => {
@@ -375,7 +385,14 @@ export function namesOn(cut, { eye, up, was = [] } = cut.base) {
     at[t] = best;
     names[t] = best < 0 ? [] : places[best].spots;
   });
-  return things.flatMap((ends, t) => (at[t] < 0 ? [] : ends.map((x) => ({ key: x.key, c: x.c, s: x.s, f: x.f, k: x.k, order: x.order, y: x.y, i: x.i, point: x.rim[at[t]], x: at3(X, x.rim[at[t]]), out: outOf(x, at[t]) }))));
+  // (the stage shows a name while the place that it is for is seen: gl3-names.js, place. The far rim of a crown is behind the near one, and may be nearer to the name: which is for all of that mirror, so
+  // it goes by the nearest place of it that is seen)
+  const goesBy = (x, k) => {
+    if (!x.edge || x.order) return x.rim[k];
+    const name = flat(spot(x, k)), far = x.rim.map((v) => { const p = [0, 1, 2].map((q) => X[3 * v + q] + D[3 * v + q]); return apart(flat(p), name) + 3 * hidden(p); });
+    return x.rim[far.indexOf(Math.min(...far))];
+  };
+  return things.flatMap((ends, t) => (at[t] < 0 ? [] : ends.map((x) => ({ key: x.key, c: x.c, s: x.s, f: x.f, k: x.k, order: x.order, y: x.y, i: x.i, point: x.rim[at[t]], by: goesBy(x, at[t]), x: at3(X, x.rim[at[t]]), out: outOf(x, at[t]) }))));
 }
 /** The way from the rim into the side's own piece, along the body, at the k-th of its points. */
 function inward({ X, N }, { rim, s, lips }, k) {
