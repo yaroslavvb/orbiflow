@@ -1,5 +1,6 @@
 // The page's own figure wears the print where it had none until Thu 24 Dec 2026: a hyperbolic surface with a cross-cap among other ends (src/skin-cross.js,
-// skin-crown.js, skin-relax.js), and what runs on without end and has nothing else to it: strips and rosettes, and what is all funnel (src/skin-open.js).
+// skin-crown.js, skin-relax.js), and what runs on without end and has nothing else to it: strips and rosettes, and what is all funnel (src/skin-open.js,
+// skin-pillowcase.js).
 // What makes the print a picture of the surface: each triangle of the sheet runs the same way round in the pattern as all the others; together they are as large as the
 // surface; where two edges of the sheet lie on each other on the figure, they are one line of the surface, and an edge with no other on it lies on a mirror,
 // or has faded with an end that runs on; and a cone point stands on the cone point of its own name.
@@ -127,6 +128,23 @@ test('a cross-cap among cones, mirrors, cusps, funnels and handles: the figure w
   }
 });
 
+test('beside a cross-cap the sheet is as round as the body it lies on: no part of it runs flat under the figure, and shines like a pane of glass', () => {
+  for (const s of ['33x', '225x', '2222x', '2*x', '2*2x', '3*xx', '22xx', '2ix', 'iix', '2fx', 'o2x']) {
+    const shape = wornShape(model(s)), { pos, tri } = shape.mesh.at(1), balls = shape.sheet.pose.pieces.filter((p) => p.R > 0 && p.ends && !p.shape);
+    let under = 0, seen = 0;
+    for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) {
+      const a = 3 * tri[t + k], b = 3 * tri[t + ((k + 1) % 3)];
+      for (const { c, R, ends } of balls) {
+        const v = [0, 1, 2].map((j) => (pos[a + j] + pos[b + j]) / 2 - c[j]), r = Math.hypot(...v);
+        // (within the foot of an end the figure is no ball)
+        if (r > 1.02 * R || r < 0.7 * R || ends.some(({ dir, thB, th0 }) => dir && (v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2]) / r > Math.cos(thB ?? th0 ?? 0))) continue;
+        seen++; under = Math.max(under, 1 - r / R);
+      }
+    }
+    assert.ok(seen > 1000 && under < 0.01, `${s}: an edge runs ${(100 * under).toFixed(1)} % of its body's radius under it`);
+  }
+});
+
 test('the Twist of a crown turns its mirror along with it, from one end of the slider to the other: no step makes the print jump', () => {
   for (const s of ['2*2x', '2*234x', '2*ix']) {
     const m = model(s), { neck } = m.st.crowns[0];
@@ -223,6 +241,36 @@ test('what is all funnel wears its pattern: f f and f∗ in true size, every len
     const long = wornShape(m);
     assert.equal(long.mesh.at(1).pos, pos, `${s}: the figure stands`);
     for (const i of [0, 700, 2100]) { const [x, y] = P(shape, i), [u, v] = P(long, i); assert.ok(Math.abs(u - 1.4 * x) < 1e-6 && Math.abs(v - (s === 'fx' ? 1.4 * y : y)) < 1e-6, `${s}: and the pattern goes with the Length`); }
+  }
+});
+
+test('22f, a pillowcase: the line between its two points is the closed end, each point on its own, the back joins the front by the two half-turns, and the bell has the bell\'s own proportions', () => {
+  const m = model('22f'), shape = wornShape(m), { pos, tri } = shape.mesh.at(1), [{ ends }] = shape.sheet.pose.pieces, bell = ends.find((e) => e.bell);
+  const at = (sh, i) => { const [x, y, z] = placeOf(sh, i); return [Math.atanh(x / z), Math.asinh(y)]; }, all = Array.from({ length: pos.length / 3 }, (_, i) => i);
+  assert.equal(wearsPrint(m), PAINTED.H);
+  for (const L of [m.st.cuts[1].len, 0.6, 5]) {
+    setLen(m, 1, L);
+    const sh = wornShape(m), far = Math.max(...all.map((i) => Math.abs(at(sh, i)[1]))), said = { seam: 0, out: 0 }, [over, area] = areas(sh);
+    assert.equal(sh.mesh.at(1).pos, pos, 'the figure stands');
+    assert.ok(over < 1e-6 * area && Math.abs(area / (L * Math.sinh(far)) - 1) < 0.03, `${over} of ${area} is turned over, and it should be ${L * Math.sinh(far)}`);
+    for (const f of [0, 1]) {
+      const { i, off } = pointAt(sh, ends.find((e) => e.f === f).tip), [x, y] = at(sh, i);
+      assert.ok(off < 0.02 * sh.radius && Math.hypot(x - ((2 * f - 1) * L) / 4, y) < 1e-6, `the cone point ${f} stands at ${x}, ${y}`);
+    }
+    const rim = rimOf(sh.mesh.at(1)), on = (i, j) => [0, 1, 2].every((k) => Math.abs(pos[3 * i + k] - pos[3 * j + k]) < 1e-5);
+    // (is q the place p, slid along the line by whole Lengths, or first turned half about one of the points?)
+    const one = (p, q) => [[1, 0], [-1, L / 2]].some(([w, by]) => { const d = (q[0] - w * p[0] - by) / L; return Math.abs(d - Math.round(d)) * L < 1e-5 && Math.abs(q[1] - w * p[1]) < 1e-5; });
+    for (const e of rim) {
+      const mine = [e.a, e.b].map((i) => at(sh, i));
+      if (mine.every(([, y]) => Math.abs(Math.abs(y) - far) < 1e-6)) { said.out++; continue; }
+      const others = rim.filter((f) => f !== e && ((on(e.a, f.a) && on(e.b, f.b)) || (on(e.a, f.b) && on(e.b, f.a))));
+      assert.ok(others.some((f) => { const [a, b] = (on(e.a, f.a) ? [f.a, f.b] : [f.b, f.a]).map((i) => at(sh, i)); return one(mine[0], a) && one(mine[1], b); }), `at Length ${L} an edge at ${e.m.map((x) => x.toFixed(3))} goes on nowhere`);
+      said.seam++;
+    }
+    assert.ok(said.seam > 100 && said.out > 20, JSON.stringify(said));
+    // along the bell the print goes as far as the bell does, as on every funnel (figure-sizes.js, bellOf)
+    const lip = Math.acosh(bell.bell.wide), neck = Math.min(...all.filter((i) => { const v = [0, 1, 2].map((k) => pos[3 * i + k] - bell.rimC[k]); return v[0] * bell.dir[0] + v[1] * bell.dir[1] + v[2] * bell.dir[2] > -1e-6; }).map((i) => Math.abs(at(sh, i)[1])));
+    assert.ok(Math.abs(far - neck - lip) < 0.02, `from ${neck} to ${far}, and the bell is ${lip} long`);
   }
 });
 

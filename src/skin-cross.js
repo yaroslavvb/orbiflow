@@ -34,6 +34,9 @@ import { buildUnfold, canUnfold, mapUnfold } from './unfold.js';
 /** An edge of the sheet is no longer than this in the pattern, where halving it twice can see to that (skin-sheet.js, LONGEST). */
 const LONGEST = 0.2;
 
+/** An edge of the sheet runs no farther than this under a round body of the figure, as a share of the figure's size: Unfold has few points about the foot of a cross-cap, and there its sheet was flat, and shone as a pane of glass. */
+const UNDER = 0.002;
+
 /** Less than this left to see of a point (rim.js, leftAt), and it is gone. */
 const GONE = 1e-3;
 
@@ -200,6 +203,18 @@ function spotsOf(pos, tri, still, size, P) {
   return out;
 }
 
+/** What a place just under a round body of the figure is on it: p -> p. (Within the foot of one of the body's ends the sheet has points enough, and the figure is no ball.) */
+function bodiesOf(pose) {
+  const balls = pose.pieces.filter((p) => p.R > 0 && p.ends && !p.shape).map(({ c, R, ends }) => ({ c, R, feet: ends.filter((e) => e.dir).map((e) => ({ dir: e.dir, cos: Math.cos(e.thB ?? e.th0 ?? 0) })) }));
+  return (p) => {
+    for (const { c, R, feet } of balls) {
+      const v = [p[0] - c[0], p[1] - c[1], p[2] - c[2]], r = Math.hypot(...v);
+      if (r > 0.7 * R && r < R && feet.every(({ dir, cos }) => v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2] < cos * r)) return c.map((x, k) => x + (v[k] * R) / r);
+    }
+    return p;
+  };
+}
+
 const uOf = (p) => Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, p[0] / p[2])));
 /** For each leaf of the body: where along a crown's neck its seam A stands, and how far along the foot has gone at the angle s of the ring. */
 function halvesOf(neck, ring, feet, P) {
@@ -231,7 +246,8 @@ function bodyMesh(sheet, m) {
   return null;
 }
 function ringed(sheet, m, parts, map, as) {
-  const { scene } = sheet, cutting = createSheet(scene, sheet.pos);
+  const { scene } = sheet, cutting = createSheet(scene, sheet.pos, bodiesOf(sheet.pose));
+  cutting.raise(UNDER * sheet.radius);
   cutting.refine((u, leaf) => map.place(u, leaf), dist, LONGEST);
   const cut = cutting.done(), { sewn, mirrors, still, feet } = sewnOf(cut, scene), necks = necksOf(m, parts, map), body = cut.U.length, P = new Float64Array(3 * body);
   const lay = (parts, map, P) => cut.U.forEach((u, i) => P.set(apply(parts.from, map.place(u, cut.piece[i])), 3 * i));

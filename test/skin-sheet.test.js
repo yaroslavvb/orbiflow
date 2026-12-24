@@ -18,10 +18,10 @@ import { inv3 } from '../src/gl-math.js';
 import { leftAt } from '../src/rim.js';
 import { skirtOf } from '../src/skin-bake.js';
 
-// What has no such sheet: the bare sphere, and a hyperbolic plane whose group is no more than a turn or a slide.
-const PLAIN = ['1', '22f'];
+// What has no such sheet: the bare sphere.
+const PLAIN = ['1'];
 // What has one that is laid in another way: the strips and the rosettes, which run on without end, and a cross-cap among other ends (test/worn-cross.test.js).
-const ELSEWHERE = ['23x', 'ff', '.', ...['2', '3', '4', '5', '6', '7', '8'].flatMap((n) => [n + '.', '*' + n + '.']), '*.', 'ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'];
+const ELSEWHERE = ['23x', 'ff', '22f', '.', ...['2', '3', '4', '5', '6', '7', '8'].flatMap((n) => [n + '.', '*' + n + '.']), '*.', 'ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'];
 const model = (sig) => makeModel(parseSignature(sig));
 const EXTRA = ['o2223', 'o*333', 'o23', '2222f', '22222f', '22f*', '223*', 'oo2', 'o*32', '*2*2', 'oi2', '4*', '55', '*55', '5x'];
 const all = [...new Set([...CATALOGUE, ...EXTRA])].filter((s) => !PLAIN.includes(s) && !ELSEWHERE.includes(s));

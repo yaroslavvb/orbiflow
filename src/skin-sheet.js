@@ -96,7 +96,7 @@ function sheetOf(model) {
     if (crossKeyOf(model)) sheet = crossSheet(model, { laid, joined });
     else {
       const m = makeModel(sigOf(model)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, P = pose(build(view), view), scene = isTubeKey(key) ? null : m.kind === 'E' ? openScene(key) : buildUnfold(key, { bare: true });
-      const on = isTubeKey(key) ? tubeSheet(key, P) : scene && (scene.edges.length || !isOpenScene(scene) ? laid(scene, P, featuresOf(m)) : { pos: scene.pos, featOf: () => null, rails: [], seams: [] });
+      const on = isTubeKey(key) ? tubeSheet(key, P, { laid, feats: featuresOf(m) }) : scene && (scene.edges.length || !isOpenScene(scene) ? laid(scene, P, featuresOf(m)) : { pos: scene.pos, featOf: () => null, rails: [], seams: [] });
       if (on) sheet = { scene, home: m, pose: P, ...on, centre: P.centre, radius: P.radius, ends: openEndsOf(P) };
     }
   } catch { sheet = null; }

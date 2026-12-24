@@ -1,5 +1,5 @@
 // skin-open.js — where a point of the figure lies in the pattern of a surface that runs on without end and has nothing else to it: a strip or a rosette
-// on the plane, and on the hyperbolic plane what is all funnel (f f, f∗, f×). Pure: no DOM, no WebGL.
+// on the plane, and on the hyperbolic plane what is all funnel (f f, f∗, f×, 22f). Pure: no DOM, no WebGL.
 //
 // (skin-rigid.js is the same for the flat surfaces that close up.) The paper of these is told by a few numbers (unfold-open.js, openWorld), and so is their
 // pattern (euclid-model.js). So here the way from the one to the other is written down, and need not be looked for.
@@ -16,17 +16,19 @@
 // WHAT IS ALL FUNNEL has one closed line, its waist, and runs on from it to both sides. The page draws f f and f∗ with every length and every angle right, as
 // far out as space can hold them (figure-sizes.js, bellOf). So each point of the figure simply has its place: so far round the waist, and so far from it.
 // Unfold has no tile for them; the sheet is the figure itself, cut open along one line. The band of f× is far too long for its width to be right as well: once
-// round it is half the waist, and on it lies as much of the pattern to either side as makes a tile as wide as it is long.
+// round it is half the waist, and on it lies as much of the pattern to either side as makes a tile as wide as it is long. The waist of 22f is a line there and back
+// between its two points, and the figure round it is no tube: skin-pillowcase.js.
 //
 //   openScene(key)        what skin-sheet.js makes the sheet of: Unfold's scene of the surface, its mesh with more rows across, where the way across bends, and
 //                         closed about a rosette's point; and a round piece of the plane for the surface with no symmetry at all ('.'), which Unfold does not have
 //   openKeyOf(model)      the key of that last one, or of a surface that is all funnel, or null
-//   tubeSheet(key, pose)  the sheet of what is all funnel, on the page's figure of it: { scene, pos, tri, norm, rails, … }
+//   tubeSheet(key, pose, tools)  the sheet of what is all funnel, on the page's figure of it: { tube, scene, pos, tri, norm, rails, … }. tools: skin-pillowcase.js
 //   tubePlaces(model, sheet)  the places of its points in the pattern's home frame, three numbers each
 //   openMap(model, W)     -> at(x, y, out, o): the place of the paper's point (x, y) in the pattern's model coordinates; W: the scene's world
 
 import { MOBIUS_FLARE, bandPoint, tubePlace } from './rim.js';
 import { HOME_EYE } from './round-plate.js';
+import { casePlaces, caseSheet } from './skin-pillowcase.js';
 import { buildUnfold } from './unfold.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { FRIEZE_STRIP_SCALE, ROSETTE_CELL, ROSETTE_VIEW } from './euclid-rosette.js';
@@ -36,9 +38,10 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 
 /** The plane with no symmetry: a disc of it, as gl3-mesh.js draws it (emitRosette). */
 const PLANE = 'e:.', DISC = Object.freeze({ style: 'plane', n: 1, reach: 1.25, apex: [0, 0, 0] });
-/** What is all funnel, by the name that its state gives it (tree.js). */
-const FUNNELS = 'all funnel ';
-export const openKeyOf = (model) => (!model || !model.st ? null : model.kind === 'E' && model.st.key === '.' ? PLANE : model.kind === 'H' && model.st.elementary ? FUNNELS + model.st.elementary : null);
+/** What is all funnel, by the name that its state gives it (tree.js); and two cone points of order two with a funnel, and nothing else. */
+const FUNNELS = 'all funnel ', CASE = FUNNELS + '22f';
+const isCase = (st) => st.F === 1 && st.B === 1 && !st.H && !st.X && !st.halfFunnels && st.orders.length === 2 && st.orders.every((n) => n === 2);
+export const openKeyOf = (model) => (!model || !model.st ? null : model.kind === 'E' && model.st.key === '.' ? PLANE : model.kind !== 'H' ? null : model.st.elementary ? FUNNELS + model.st.elementary : isCase(model.st) ? CASE : null);
 export const isTubeKey = (key) => !!key && key.startsWith(FUNNELS);
 
 /** Is the scene one of a surface that runs on? */
@@ -133,7 +136,8 @@ export const openMap = (model, W) => (STRIPS[W.name] ? stripMap(model, W) : rose
 const ROUND = { tube: 96, band: 144 }, BAND_ROWS = 24;
 /** The sheet is cut open along the line that faces the eye at home: there the figure opens, and shows the inside of its back, as all others do that open from the front. */
 const FROM = Math.atan2(Math.cos(HOME_EYE.az), -Math.sin(HOME_EYE.az));
-export function tubeSheet(key, P) {
+export function tubeSheet(key, P, tools) {
+  if (key === CASE) return caseSheet(P, tools);
   const [p] = P.pieces, tb = p.tube, name = key.slice(FUNNELS.length), pos = [], norm = [], round = [], out = [], tri = [];
   let nu, nv, row;
   if (name === 'fx') {
@@ -157,7 +161,9 @@ export function tubeSheet(key, P) {
  * Its places: along the waist, which is the x axis of the home frame, and out from it. On f f the first funnel is the one whose bell hangs down (figure.js), and it lies above the axis. The pattern is seen as it is from
  * within, as on every sheet that opens to its flat tile. Once round the band is half the waist's length: there it comes back turned over.
  */
-export function tubePlaces({ st }, { tube, round, out }) {
+export function tubePlaces(model, sheet) {
+  const { tube, round, out } = sheet, { st } = model;
+  if (tube === '22f') return casePlaces(model, sheet);
   const L = st.cuts[1].len, P = new Float64Array(3 * round.length), way = tube === 'ff' ? -1 : 1, once = tube === 'fx' ? L / 2 : L;
   for (let i = 0; i < round.length; i++) {
     const x = -way * once * (round[i] - 0.5), y = way * (tube === 'fx' ? (once / 2) * out[i] : out[i]), c = Math.cosh(y);
