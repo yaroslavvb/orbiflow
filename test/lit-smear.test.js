@@ -13,6 +13,9 @@ import { slide } from '../src/hyp.js';
 import { stepSphere } from '../src/sphere.js';
 import { exposureWeights } from '../src/exposure.js';
 import { openShutter } from '../src/lit-exposure.js';
+import { smearOf } from '../src/smear.js';
+import { sphereMarkPieces, rotatedAxes } from '../src/sphere-marks.js';
+import { arrowHeadHalves } from '../src/marks.js';
 import { euclidChartGeom, unprojectEuclid } from '../src/euclid-chart.js';
 import { createPageMotion } from '../src/page-motion.js';
 import { createCameraAccumulator } from '../src/camera-accumulator.js';
@@ -24,8 +27,8 @@ const W = 1376, H = 894, turn = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a
 /** What stands under what is lit: the Quotient's blue, the black of the Jets, the white of the page by day; and what the page says of it (page-time-color.js, groundUnder). */
 const BLUE = { rgb: [0.29, 0.54, 0.73], light: 0.4 }, BLACK = { rgb: [0.02, 0.02, 0.03], light: 0.04 }, WHITE = { rgb: [0.95, 0.98, 0.97], light: 0.96 };
 
-/** A generator of the surface `sig` lit over a picture in `chart`: go(s) moves the picture by the part s of `move`, moved() makes a picture that came so, sharp() one that stands. */
-function lit(sig, chart, type, { move = {}, ground = BLUE, zoom = 1 } = {}) {
+/** A generator of the surface `sig` lit over a picture in `chart` (a turn of the `order`, or the first there is): go(s) moves the picture by the part s of `move`, moved() makes a picture that came so, sharp() one that stands. */
+function lit(sig, chart, type, { move = {}, ground = BLUE, zoom = 1, order = 0 } = {}) {
   const m = makeModel(sig), pane = chartPane(m, chart, { W, H, zoom }), base = baseFluidDomain(m), grp = tcGroup(base), canvas = litCanvas(), { kind } = m, acc = createCameraAccumulator();
   const { snapshotCamera, buildFrameMotion } = createPageMotion({
     page: { view: { m }, print: { kind: 'quotient' } }, activeEuclidChart: () => pane.euclidChart, getSphereChart: () => pane.sphereChart, motionPacer: { getConfig: () => ({ shutter: 2, gate: 0 }) },
@@ -39,7 +42,7 @@ function lit(sig, chart, type, { move = {}, ground = BLUE, zoom = 1 } = {}) {
   };
   globalThis.window = { devicePixelRatio: 2 };
   const over = createTcOverlay({ canvas: { getContext: () => canvas.ctx, clientWidth: W, clientHeight: H, width: 2 * W, height: 2 * H, hidden: true }, getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix, ground: () => ground.light });
-  const gen = tcGenSets(base).flat().find((g) => g.what.type === type);
+  const gen = tcGenSets(base).flat().find((g) => g.what.type === type && (!order || g.what.order === order));
   assert.ok(gen, `${sig} has a ${type}`);
   let t = 1000;
   const picture = (motion, rest) => over.frame((t += 1000 / 60), motion, rest);
@@ -55,25 +58,32 @@ function lit(sig, chart, type, { move = {}, ground = BLUE, zoom = 1 } = {}) {
 function chances(seed = 7) { return () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }; }
 /**
  * The view in the midst of its motion, beside the average of sharp pictures along the last of its way, at places on and about what was laid (`within` px from the
- * middle of the window). By how much lighter or darker than the ground each of the two is there, L*: `strength`, how much of the average is there; `alike`, 1 where they are the same but for that;
- * `off`, how far apart they are on the average.
+ * middle of the window). By how much lighter or darker than the ground each of the two is there, in each channel, L*: `strength`, how much of the average is there; `alike`, 1 where they are the same but
+ * for that; `off`, how far apart they are on the average.
  */
-function beside(sig, chart, type, look, { within = 1e9, N = 16, count = 300 } = {}) {
+function beside(sig, chart, type, look, { within = 1e9, N = 16, count = 480 } = {}) {
   const ground = look.ground || BLUE, A = lit(sig, chart, type, look), B = lit(sig, chart, type, look), chance = chances(), at = [];
   for (let i = 0; i < 9; i++) A.sharp();
   for (let i = 0; i < 4; i++) A.moved();
   const { steps } = A.over.state(), w = exposureWeights(N, Math.max(0, steps - 1));
   B.go(4); for (let i = 0; i < 9; i++) B.sharp();
-  const rows = [...A.canvas.ops, ...B.canvas.ops].flatMap((o) => o.rows);
-  for (let i = 0; i < 40000 && at.length < count; i++) {
-    const r = rows[Math.floor(chance() * rows.length)], k = Math.floor(chance() * (r.length - 1)), u = chance(), p = [0, 1].map((c) => r[k][c] + u * (r[k + 1][c] - r[k][c]) + 14 * (chance() - 0.5));
+  // (a third of the places on what was laid, two on the sharp pictures along the way; by how long an outline is, and not by how many corners the painter gives it)
+  const place = (rows) => {
+    const r = rows[Math.floor(chance() * rows.length)], long = r.slice(1).map((p, k) => Math.hypot(p[0] - r[k][0], p[1] - r[k][1]));
+    let s = chance() * long.reduce((n, l) => n + l, 0), k = 0;
+    while (k < long.length - 1 && s > long[k]) s -= long[k++];
+    const u = s / (long[k] || 1), p = [0, 1].map((c) => r[k][c] + u * (r[k + 1][c] - r[k][c]) + 14 * (chance() - 0.5));
     if (p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H && Math.hypot(p[0] - W / 2, p[1] - H / 2) < within) at.push(p);
-  }
-  const got = at.map((p) => A.canvas.at(p, ground.rgb)), all = at.map(() => []), L0 = lightness(ground.rgb);
-  let was = 0;
-  for (let j = 0; j < N; j++) { const s = ((j + 0.5) / N) * steps; B.go(was - s); was = s; B.sharp(); at.forEach((p, i) => all[i].push([B.canvas.at(p, ground.rgb), w[j]])); }
-  const both = at.map((_, i) => [lightness(average(all[i])) - L0, lightness(got[i]) - L0]).filter(([a, b]) => Math.abs(a) > 1 || Math.abs(b) > 1), sum = (f) => both.reduce((n, d) => n + f(d), 0), ab = sum(([a, b]) => a * b);
-  return { many: rows.length > 3000 ? 1 : 0, places: both.length, off: Math.sqrt(sum(([a, b]) => (a - b) ** 2) / both.length), strength: ab / sum(([a]) => a * a), alike: ab / Math.sqrt(sum(([a]) => a * a) * sum(([, b]) => b * b)), most: Math.max(...got.map(lightness)) };
+  };
+  const laid = A.canvas.ops.flatMap((o) => o.rows);
+  for (let i = 0; i < 20000 && at.length < count / 3; i++) place(laid);
+  for (let j = 0, u = 0; j < 4; j++) { const to = (j / 3) * steps; B.go(u - to); u = to; B.sharp(); const there = B.canvas.ops.flatMap((o) => o.rows); for (let i = 0; i < 20000 && at.length < count * (1 / 3 + (j + 1) / 6); i++) place(there); if (j === 3) { B.go(u); B.sharp(); } }
+  const got = at.map((p) => A.canvas.at(p, ground.rgb)), all = at.map(() => []);
+  for (let j = 0, u = 0; j < N; j++) { const s = ((j + 0.5) / N) * steps; B.go(u - s); u = s; B.sharp(); at.forEach((p, i) => all[i].push([B.canvas.at(p, ground.rgb), w[j]])); }
+  // (each channel for itself: over blue the yellow and its dark edge are as much lighter as darker, and in one number they would be nothing together)
+  const shows = (c) => c.map((x, i) => lightness([x, x, x]) - lightness([ground.rgb[i], ground.rgb[i], ground.rgb[i]])), large = (d) => Math.hypot(...d) / Math.sqrt(3);
+  const both = at.map((_, i) => [shows(average(all[i])), shows(got[i])]).filter(([a, b]) => large(a) > 1 || large(b) > 1), sum = (f) => both.reduce((n, d) => n + f(d), 0), dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0), ab = sum(([a, b]) => dot(a, b));
+  return { places: both.length, off: Math.sqrt(sum(([a, b]) => large(a.map((x, i) => x - b[i])) ** 2) / both.length), strength: ab / sum(([a]) => dot(a, a)), alike: ab / Math.sqrt(sum(([a]) => dot(a, a)) * sum(([, b]) => dot(b, b))), most: Math.max(...got.map(lightness)) };
 }
 
 // Each kind of thing that is lit, over the grounds of the prints: marks with tails and lenses, mirrors, a glide's dashes, the arrowheads of slides, the curve about a point at infinity.
@@ -87,11 +97,9 @@ const VIEWS = [
 const named = ([sig, chart, type, { move, ground }]) => `${sig} ${chart}, a ${type}, ${JSON.stringify(move)} over ${ground === WHITE ? 'white' : ground === BLACK ? 'black' : 'blue'}`;
 for (const v of VIEWS) test(`what is lit over a moving picture is the average of its sharp pictures: ${named(v)}`, () => {
   const r = beside(v[0], v[1], v[2], v[3], { within: v[4] }), said = Object.entries(r).map(([k, x]) => `${k} ${x.toFixed(2)}`).join(', ');
-  assert.ok(r.places > 60, said);
-  // (where hundreds of copies crowd, most of them a faint haze, each height is drawn for all of them at once, and there are few: there the two are held apart in L* alone)
-  if (r.many && r.off < 6) return;
-  assert.ok(r.strength > 0.7 && r.strength < 1.2, `as strong: ${said}`);
-  assert.ok(r.alike > 0.78, `and at the same places: ${said}`);
+  assert.ok(r.places > 100, said);
+  assert.ok(r.strength > 0.68 && r.strength < 1.2, `as strong: ${said}`);
+  assert.ok(r.alike > 0.84, `and at the same places: ${said}`);
 });
 
 /** The marks of the view as it stands, by the sharp drawing: the middles of the cores (their tails have four corners, and are thin), and how far their corners are from it, [x, y, px]. */
@@ -172,6 +180,50 @@ test('a motion that dies away leaves nothing of itself: where the shutter is ope
     assert.ok(A.over.state().steps > 0, 'the shutter is open');
     assert.deepEqual(told(A.canvas.ops), told(B.canvas.ops), sig);
     assert.equal(A.over.drew().exposed, false, 'and no sharp picture has to follow');
+  }
+});
+
+// (a thing is looked at row by row beside its way. Two corners in almost the same row had been taken for one, at which there is next to nothing of the thing: a triangle with an edge
+//  along its way, to within two degrees, was gone while it moved. A still of 532 on Peirce's square under Play showed the tails of the lit mark without the mark)
+test('a small thing is as large in its smear as it stands, whichever way it goes, slowly and fast', () => {
+  const area = (p) => Math.abs(p.reduce((a, [x, y], i) => { const q = p[(i + 1) % p.length]; return a + x * q[1] - y * q[0]; }, 0)) / 2;
+  const tail = (a) => { const x = 9 * Math.cos(a), y = 9 * Math.sin(a), u = [Math.cos(a + 2), Math.sin(a + 2)], v = [-0.8 * u[1], 0.8 * u[0]]; return [[x + v[0], y + v[1]], [x + 7 * u[0] + v[0], y + 7 * u[1] + v[1]], [x + 7 * u[0] - v[0], y + 7 * u[1] - v[1]], [x - v[0], y - v[1]]]; };
+  const mark = (n) => sphereMarkPieces(n, 0, 0, 9, rotatedAxes(0.3)), shapes = { 'a triangle with its tails': [...mark(3), ...[0, 1, 2].map((k) => tail(0.3 + (k * 2 * Math.PI) / 3))], 'a square': mark(4), 'a lens': mark(2), 'a ring': mark(12), 'an arrowhead': arrowHeadHalves(0, 0, Math.cos(0.2), Math.sin(0.2), 9) };
+  for (const [name, polys] of Object.entries(shapes)) for (const [far, most] of [[5, 11], [60, 11], [60, 5]]) {
+    const whole = polys.reduce((n, p) => n + area(p), 0), kept = Array.from({ length: 720 }, (_, k) => {
+      const c = Math.cos((k * Math.PI) / 360), s = Math.sin((k * Math.PI) / 360), d = Float64Array.from({ length: 8 }, (_, i) => (far * ((i >> 1) + 1) * (i % 2 ? s : c)) / 4);
+      return smearOf(polys, 4, d, 1, most).cores.reduce((n, { places }) => n + places.slice(1).reduce((m, q, i) => { const p = places[i]; return m + (p.h + q.h) * Math.abs((q.x - p.x) * s - (q.y - p.y) * c); }, 0), 0) / whole;
+    });
+    const least = Math.min(...kept), top = Math.max(...kept);
+    assert.ok(least > 0.85 && top < 1.12, `${name}, ${far} px, in ${most} rows: ${least.toFixed(2)} to ${top.toFixed(2)} of it, the least at ${kept.indexOf(least) / 2} degrees`);
+  }
+});
+test('no part of a lit mark is gone while a ball turns slowly', () => {
+  for (const chart of ['lambert', 'peirce', 'globe']) {
+    const look = { move: { turn: 0.7 }, ground: BLACK, order: 3 }, A = lit('532', chart, 'turn', look), B = lit('532', chart, 'turn', look), shows = (c) => lightness(c) - lightness(BLACK.rgb), N = 8;
+    for (let i = 0; i < 9; i++) A.sharp();
+    for (let i = 0; i < 6; i++) A.moved();
+    B.go(6); for (let i = 0; i < 9; i++) B.sharp();
+    // (the triangles and their tails, by their middles; no specks, and none by the side of the window)
+    const parts = B.canvas.ops.filter((o) => !o.line && o.rgb[0] > 0.9).flatMap((o) => o.rows).map((r) => { const at = [0, 1].map((k) => r.reduce((n, p) => n + p[k], 0) / r.length); return [...at, Math.max(...r.map((p) => Math.hypot(p[0] - at[0], p[1] - at[1])))]; })
+      .filter(([x, y, r]) => r > 3 && x > 30 && x < W - 30 && y > 30 && y < H - 30), was = parts.map(() => []), { steps } = A.over.state();
+    let u = 0;
+    for (let j = 0; j < N; j++) { const to = ((j + 0.5) / N) * steps; B.go(u - to); u = to; B.sharp(); parts.forEach((p, i) => was[i].push([B.canvas.at(p, BLACK.rgb), 1 / N])); }
+    const lost = parts.filter((p, i) => { const want = shows(average(was[i])); return want > 20 && shows(A.canvas.at(p, BLACK.rgb)) < 0.5 * want; });
+    assert.ok(parts.length > 8, `${chart}: ${parts.length} parts`);
+    assert.deepEqual(lost.map((p) => p.map(Math.round).join(' ')), [], `532, ${chart}, of ${parts.length}`);
+  }
+});
+
+// (lines that had come to stand were drawn on with cut ends, as the painter of the moving ones had left the pen, and stood so at rest)
+test('what stands while the picture moves is drawn as at rest, its ends too', () => {
+  for (const [sig, chart, type] of [['*632', 'plane', 'mirror'], ['22x', 'plane', 'glide'], ['*642', 'disc', 'mirror']]) {
+    const A = lit(sig, chart, type, { move: { slide: -0.0004 } }), told = (ops) => ops.filter((o) => o.line).map((o) => [o.line, o.cap, o.a.toFixed(3), o.dash.join(' '), o.rows.length].join(', '));
+    for (let i = 0; i < 9; i++) A.sharp();
+    const rest = told(A.canvas.ops), moving = told(A.moved());
+    assert.ok(A.over.state().steps > 0 && rest.length > 1, `${sig}: a shutter is open`);
+    assert.deepEqual(moving, rest, `${sig} ${chart}`);
+    assert.ok(rest.every((t) => t.includes('round')), rest[0]);
   }
 });
 
