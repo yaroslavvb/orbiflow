@@ -310,6 +310,7 @@ function through({ m, src, T, keep }, U, out) {
  *   patchOf(U)             which patch the point lies in: the index into `patches`
  *   lines                  the cuts between the patches, as lines of the cell: the map has a crease along them
  *   ends                   the front's ends, each with the cell's it goes to (`to`)
+ *   lifts                  for each piece of the tile { back, at }: where each patch stands on it (carries the patch's own coordinates to the home frame)
  *   fit                    how the ends were matched: given back as `as`, the same surface at another Length or Twist is laid the same way, whatever
  *                          its new shape would like best, so that a slider moves the print and never makes it jump
  * null where the two do not list the same ends in the same order: a cut made another way (the four pairs of pants of Klein's surface).
@@ -474,5 +475,5 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
     return out;
   }
   const crowns = ends.map((e, i) => (e.kind === 'crown' ? parted(e, cell.ends[at[i]], turn).j : null));
-  return { place, patchOf, patches, lines, turn, fit: { at, turn, crowns }, ends: ends.map((e, i) => ({ ...e, to: cell.ends[at[i]] })) };
+  return { place, patchOf, patches, lines, lifts, turn, fit: { at, turn, crowns }, ends: ends.map((e, i) => ({ ...e, to: cell.ends[at[i]] })) };
 }

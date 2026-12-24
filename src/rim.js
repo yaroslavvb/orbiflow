@@ -261,6 +261,11 @@ export function openEndsOf(pose) {
   }
   return out;
 }
+/** The same for the Möbius band, whose open ends go on across it from its rim. */
+export function bandEndsOf(p) {
+  const tb = p.tube, P = bandPoint(tb), rim = bandRim(tb), at = (i, z) => add(p.c, P(2 * rim.mid(i), 1 + (rim.high + z) / tb.halfH), 1);
+  return rim.far.flatMap((far, i) => { const a = far && at(i, 0), v = far && sub(at(i, HORN_LEN), a); return far ? [{ at: a, way: scale(v, 1 / dot(v, v)), pow: 1, from: HORN_FADE }] : []; });
+}
 /** How much is left to see of the point p: 1 all of it, 0 nothing. (An end's own points stand within 0.4 of its length from its axis) */
 export function leftAt(ends, p) {
   let left = 1;
