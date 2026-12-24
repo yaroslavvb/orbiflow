@@ -5,6 +5,7 @@
 //   arrears(dev, look)          how far one look at the skip meter, half a second, leaves the card behind (under 0: catching up).
 //                               The governor (governor.js) sums them, and acts at 1
 //   hasRoom(tier, look)         whether the card could do with the level above again
+//   paneShare(tier, …)          at level 3 the share of the screen's pixels, each way, that a print which is no fluid moves with
 //
 // His ask, Wed 23 Dec 2026: "Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches, fix the most
 // impactful problems". On a small card levels 1 and 2 draw a picture of one size and cost the same: a UHD 600 took 55 ms for a
@@ -52,3 +53,11 @@ export function hasRoom(tier, { cardMs, gpuSkipRate }, calmRate) {
   if (cardMs > 0) return cardMs < (tier === 3 ? 4 : 2.5);
   return tier === 3 && gpuSkipRate < calmRate;
 }
+
+/**
+ * The fluid prints have their picture's size from the level itself (fluid.drsScale, plan-governor.js); the others are drawn at the
+ * screen's own pixels at every level, and on a small card a quarter to two thirds of their pictures were lost under Play. While such a
+ * print moves its canvases have half the pixels; at rest it is whole again. Not under a finger: there a canvas that changes its
+ * size in the middle of a drag comes up blank for a frame (WebKit, Android).
+ */
+export const paneShare = (tier, { isTouch, isFluid }) => (tier >= 3 && !isTouch && !isFluid ? 0.7 : 1);

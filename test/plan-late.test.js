@@ -5,8 +5,10 @@
 // How the governor goes by it: test/governor.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pastClass, arrears, hasRoom } from '../src/plan-late.js';
+import { pastClass, arrears, hasRoom, paneShare } from '../src/plan-late.js';
 import { classifyGpu, deviceView, DEVICE_ROWS, GPU_CLASSES } from '../src/device-profile.js';
+import { createPageLod } from '../src/page-lod.js';
+import { density } from '../src/browser.js';
 
 const LOOKS = 2 * 60;                                        // a minute of looks at the meter
 /** How many looks alike it takes until the card is behind by 1: the governor's sum. Infinity: a minute does not do. */
@@ -92,4 +94,62 @@ test('between two levels there is room: a card that is given the level above aga
   // a card that does not tell: from level 3 while it is calm; a desk is not tried at level 0 again
   assert.ok(hasRoom(3, { cardMs: 0, gpuSkipRate: 0.007 }, 0.008) && !hasRoom(3, { cardMs: 0, gpuSkipRate: 0.008 }, 0.008));
   assert.equal(hasRoom(1, { cardMs: 0, gpuSkipRate: 0 }, 0.008), false);
+});
+
+test('a print that is no fluid moves with fewer pixels at level 3 alone, and never under a finger', () => {
+  for (const tier of [0, 1, 2, 3]) for (const isTouch of [false, true]) for (const isFluid of [false, true]) {
+    const want = tier === 3 && !isTouch && !isFluid ? 0.7 : 1;
+    assert.equal(paneShare(tier, { isTouch, isFluid }), want, `level ${tier}, touch ${isTouch}, fluid ${isFluid}`);
+  }
+});
+
+test('the page moves such a print with .7 of the screen\'s pixels each way at level 3, through a run of strokes, and has all of them again at rest', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const asked = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = () => 1;
+  let tier = 3, isTouch = false, isFluid = false, resized = 0, now = 1000;
+  const page = { pane: { dirty2: false }, view: { m: { kind: 'E', st: { orders: [6, 3, 2] } }, chartKind: 'plane', movedAt: 0 }, print: { kind: 'chain' }, figure: { phases: [] }, hand: {} };
+  const lod = createPageLod({
+    page, fluid: { setOverlayDirty() {} }, playCtrl: { getPlay: () => null }, camAcc: { frame: { E: [1, 0, 3, 0] } },
+    disc: { invalidateSize: () => { resized++; }, moving: () => false, holding: () => false, scaleE: 100, Rpx: () => 300, renderPath: () => 'chain-gl' },
+    governor: { snapshot: () => ({ tier, isTouch, gpuClass: 'desktop_igpu', mode: 'auto' }), noteMotion() {}, noteRest() {} },
+    fluidy: () => isFluid, activeChart: () => 'plane',
+  });
+  const moves = (frames) => { for (let i = 0; i < frames; i++) { lod.noteMotion(now += 16, { stepSec: 1 / 60 }, page.view.m, null); t.mock.timers.tick(16); } };
+  try {
+    // three strokes, a third of a second and more apart: one change for all of them, and the picture stands small between two
+    for (let stroke = 0; stroke < 3; stroke++) {
+      moves(20);
+      assert.deepEqual([density(), resized], [0.7, 1], `stroke ${stroke}`);
+      t.mock.timers.tick(400);
+      assert.deepEqual([density(), resized], [0.7, 1], `after stroke ${stroke}`);
+    }
+    page.pane.dirty2 = lod.lodGov.justRestored = false;
+    t.mock.timers.tick(400);
+    // (and it is drawn again then, as a picture that a rest has sharpened)
+    assert.deepEqual([density(), resized, page.pane.dirty2, lod.lodGov.justRestored], [1, 2, true, true]);
+    t.mock.timers.tick(5000);
+    assert.equal(resized, 2);
+    // a print that goes on by itself (the Clocks, Draw's wheels) does not rest when the picture stands
+    moves(3);
+    for (let i = 0; i < 200; i++) { lod.noteOwnFrame(); t.mock.timers.tick(16); }
+    assert.deepEqual([density(), resized], [0.7, 3]);
+    t.mock.timers.tick(1000);
+    assert.deepEqual([density(), resized], [1, 4]);
+    // the level goes up in the middle of a motion: whole in the next frame
+    moves(3);
+    tier = 2;
+    moves(1);
+    assert.deepEqual([density(), resized], [1, 6]);
+    // nothing of it at the other levels, for a fluid, or under a finger
+    for ([tier, isTouch, isFluid] of [[0, false, false], [1, false, false], [2, false, false], [3, true, false], [3, false, true], [3, true, true]]) {
+      moves(5);
+      lod.noteOwnFrame();
+      assert.equal(density(), 1, JSON.stringify([tier, isTouch, isFluid]));
+      t.mock.timers.tick(2000);
+      assert.deepEqual([density(), resized], [1, 6], JSON.stringify([tier, isTouch, isFluid]));
+    }
+  } finally {
+    globalThis.requestAnimationFrame = asked;
+  }
 });

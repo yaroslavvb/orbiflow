@@ -1,7 +1,7 @@
 // pattern-quality.js — The pattern's picture where no flow draws it: its resolution and its painter's switches of quality, frame by frame, and the
 // look at its canvas.
 
-import { density } from './browser.js';
+import { density, densityShare } from './browser.js';
 
 const above0 = (v) => Number.isFinite(v) && v > 0;
 
@@ -15,13 +15,14 @@ export function createPatternQuality({
   let last = null;
   /**
    * The resolution that the pattern's painter says it drew at: its scale, and how many pixels of the screen a texel of its picture covers
-   * (ppt; simPpt: a texel of what that picture is made from).
+   * (ppt; simPpt: a texel of what that picture is made from). The painter knows the canvas alone; where that has a part of the screen's
+   * pixels (page-lod.js, setShare), the picture has as much less.
    * @returns {{ ppt: number, simPpt: number, drsScale: number, transitionKind: string }} with the switch of quality since the last ('': none)
    */
   function sampleNonFluidFidelity({ slidingNow = false, exposurePx = 0, t } = {}) {
     const disc = getDisc(), fstate = getFstate(), print = page.print.kind;
     const ls = disc.lodState ? disc.lodState() : null, li = disc.lodInfo ? disc.lodInfo() : { drsScale: 1, patScale: 1 };
-    const drs = Math.max(0.25, above0(ls?.scale) ? ls.scale : Math.min(li.drsScale || 1, li.patScale || 1));
+    const share = densityShare(), drs = share * Math.max(0.25, above0(ls?.scale) ? ls.scale : Math.min(li.drsScale || 1, li.patScale || 1));
     const path = isClocksBallActive(print) ? 'clocks-ball-gl' : (ls?.renderPath || disc.renderPath?.() || '');
     const bInfo = disc.blurInfo?.(), faceSize = Number.isFinite(bInfo?.sphereFaceSize) ? bInfo.sphereFaceSize : 0;
     const rpx = disc.Rpx?.() || 0;
@@ -33,6 +34,7 @@ export function createPatternQuality({
         ppt = Math.max(ppt, (2 * rpx * dpr) / faceSize);
       }
     }
+    ppt /= share;
     const simPpt = above0(ls?.simPpt) ? ls.simPpt : ppt;
     tell.metrics({ ppt, simPpt, drsScale: drs, source: print, canvasW: c2El?.width || 0, canvasH: c2El?.height || 0, dyeRes: faceSize }, exposurePx);
 
