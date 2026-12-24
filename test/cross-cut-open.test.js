@@ -56,14 +56,22 @@ test('cut otherwise or slid, a surface with a cross-cap opens from its closed sh
 
 test('with the scissors on, Unfold\'s sheet of paper has its print from the figure he found, and where that sheet is not Unfold\'s own it has none', () => {
   globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
-  for (const [s, wears] of [['xxx', true], ['o23', true], ['33x', false]]) for (const scissors of [false, true]) {
-    const m = model(s), page = { view: { m, chartKind: 'klein' }, print: { kind: 'quotient', cut: 'own', torusMode: 'paint' }, layout: { decomposing: scissors, mainTab: 'surface' }, pane: {} };
-    if (scissors) { const figure = createBodyFigure(m); giveFigure(m, figure); figure.record(m); }
+  const times = (M, p) => [0, 3, 6].map((r) => M[r] * p[0] + M[r + 1] * p[1] + M[r + 2] * p[2]);
+  for (const [s, wears] of [['xxx', true], ['o23', true], ['33x', false]]) for (const scissors of [false, true]) for (const kind of ['quotient', 'jets']) {
+    // (he has cut it, and slid it: and while Unfold is open the scissors are put away, but the figure that they cut stays)
+    const m = model(s), page = { view: { m, chartKind: 'klein' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: scissors && kind === 'quotient', mainTab: 'surface' }, pane: {} }, why = `${s} in ${kind}, the scissors ${scissors ? 'on' : 'off'}`;
+    if (scissors) { const figure = createBodyFigure(m); giveFigure(m, figure); setLen(m, Object.keys(m.st.cuts)[0], 3.1); figure.record(m); }
     const disc = { cellScale: 1, whole: true, cover: 1, scaleE: 200, setChart() {}, setZoom() {}, invalidateSize() {} }, stage = { setTorusUnfold() {}, setSkin() {}, setTorusTile() {}, card: () => 'desktop_high' };
     const print = createTorusPrint({ stage, stage2: { querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 580, height: 580 }) }, disc, page, isDark: () => true });
-    print.reset('paint', 1);
-    const worn = print.worn(), mesh = worn?.shape.mesh.at(1);
-    assert.equal(!!worn, wears, `${s}, the scissors ${scissors ? 'on' : 'off'}`);
-    if (worn) assert.deepEqual([mesh.tile.length, mesh.uv.length], [mesh.pos.length / 3 * 2, mesh.pos.length / 3 * 2], `${s}: every point of it lies on the flat tile`);
+    print.reset('paint', 1); print.paint();
+    const worn = print.worn();
+    assert.equal(!!worn, wears, why);
+    if (!worn) continue;
+    const { view, home, mesh: { at } } = worn.shape, { places, tile, pos } = at(1);
+    assert.equal(tile.length, pos.length / 3 * 2, `${why}: every point of it lies on the flat tile`);
+    if (kind !== 'jets') continue;
+    // (the Pattern is drawn from the place of the figure in front for this: a place of the paper is read where it stands in that picture)
+    let from = null; print.through(() => { from = m.st.view; }, (draw) => draw());
+    for (let i = 0; i < places.length; i += 3 * 97) { const p = [places[i], places[i + 1], places[i + 2]], a = times(view, p), b = times(from, times(home, p)); assert.ok(Math.hypot(a[0] / a[2] - b[0] / b[2], a[1] / a[2] - b[1] / b[2]) < 1e-9, `${why}: where the pattern's picture has it`); }
   }
 });

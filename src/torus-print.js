@@ -185,6 +185,14 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const view = s.opens ? s.seenIn(cell) : slides ? mul(pictureOf(cell), mul(by, s.home)) : pictureOf(cell, true);
     return (pictured[+!!s.opens] = { of: s, cell, k: cell.k, by, shape: { ...s, view } }).shape;
   }
+  /**
+   * The figure as he found it, for Unfold's sheet of paper, where the one in front is what the scissors have cut (body-figure.js), whose sheet lies on no flat tile. The two
+   * wear the same print, but a picture that is drawn for the one in front (ownCell) has that one's sheet in its middle, and the other is read there from where it lies beside it.
+   */
+  function asFound() {
+    const s = printedUnfold(page.view.m, cell);
+    return s && cell?.own && shape.from ? { ...s, view: mul(pictureOf(cell, true), mul(shape.from, s.home)) } : s;
+  }
   // The figure as it opens (open-unfold.js), of the closed shape `of` seen as the pattern stands now. Where there is none (nothing of it is made, or the surface has none)
   // the closed figure stands.
   let opened = null;
@@ -477,7 +485,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
      */
     worn() {
       if (!isPainted(shape?.id) || !page.print.torusMode || page.print.torusMode === 'plane' || !(rule || tile)) return null;
-      const s = inPicture(shape.mesh.at(1).tile || cell?.own ? shape : printedUnfold(page.view.m, cell));
+      const s = shape.mesh.at(1).tile ? inPicture(shape) : asFound();
       if (!s?.mesh.at(1).tile) return null;
       return { shape: s, rule, cell, picture: rule ? null : tile, key: `${s.id}|${sheetKeyOf(page.view.m)}|${page.view.m.st._cutsVer || 0}|${rule ? rule.key : 'picture ' + drawnAt}` };
     },
