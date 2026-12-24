@@ -34,6 +34,7 @@ section('Draw: many strokes are laid from tiles, the picture is the painter\'s o
     o.drawDo('tiles', 'off'); o.draw(0.37); await wait();
     const a = read(), da = o.draw();
     o.drawDo('tiles', 'on'); o.draw(0.37); await wait();
+    await o.waitShaders(); o.draw(0.37); await wait();     // (the first to ask for the tiles has their programs made)
     const b = read(), db = o.draw();
     o.drawDo('tiles', 'auto'); o.draw(0.37); await wait();
     const dc = o.draw();

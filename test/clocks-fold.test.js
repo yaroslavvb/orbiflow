@@ -21,6 +21,7 @@ import { mdot } from '../src/hyp.js';
 import { scene } from '../src/pattern.js';
 import { createClocksView } from '../src/clocks-view.js';
 import { shaderCompile } from '../src/shader-compile.js';
+import { made } from './support/made.js';
 import { precoded } from '../tools/jets-list.mjs';
 
 tcSetRetryMs(0);
@@ -182,6 +183,7 @@ test('on the page the picture is one draw of the card, at rest and into the pane
   assert.equal(P.view.foldsMirrors(), true, 'in both contexts, its own and the pane\'s');
   P.view.beforePane({ scene: { mirrorsUnder: true } });
   P.calls.draws = P.calls.sent = 0;
+  P.calls.old = false;                                   // (the painter of the older way is made too, and draws its first where nobody sees it)
   P.sync();
   assert.deepEqual([P.calls.draws, P.calls.sent, !!P.calls.old], [1, 0, false], 'at rest');
   assert.equal(P.made.at(-1).hidden, false);
@@ -220,7 +222,7 @@ test('a program that comes while a hand is down waits for the hand: nothing chan
   P.hand.down = true;
   await settled();
   assert.equal(P.view.foldsMirrors(), false);
-  assert.ok(P.view.paintMesh(P.pane.gl, {}, 900, 600));
+  assert.ok(await made(() => P.view.paintMesh(P.pane.gl, {}, 900, 600)));
   assert.equal(!!P.calls.old, true, 'the older painter goes on');
   P.hand.down = false;
   P.sync(); P.sync();                                    // (the first is the pane's own last picture of the motion)

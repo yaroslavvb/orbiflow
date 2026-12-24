@@ -4,6 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAP_STRIDE, TRI_STRIDE, inkRgb, createPrimFrame, primsFor } from '../src/draw-prims-gl.js';
+import { uniformNamesOf } from './_gl-mock.js';
+import { made } from './support/made.js';
 
 test('an ink of css text is three numbers of 255, whichever way it is written', () => {
   assert.deepEqual(inkRgb('#ff8000'), [255, 128, 0]);
@@ -95,7 +97,7 @@ test('a frame of any size is kept whole: tens of thousands of stretches in one i
 
 /** A WebGL 2 context that draws nothing and says what it was asked. */
 function fakeGl() {
-  const calls = [], lost = [];
+  const calls = [], lost = [], names = new Set();
   const gl = new Proxy({}, {
     get(_, name) {
       if (name === 'calls') return calls;
@@ -106,7 +108,9 @@ function fakeGl() {
       return (...a) => {
         calls.push([name, ...a]);
         if (/^create/.test(name)) return { made: name };
-        if (name === 'getProgramParameter') return true;
+        if (name === 'shaderSource') for (const n of uniformNamesOf(a[1])) names.add(n);
+        if (name === 'getProgramParameter') return a[1] === 'ACTIVE_UNIFORMS' ? names.size : true;
+        if (name === 'getActiveUniform') return { name: [...names][a[1]] };
         if (name === 'getUniformLocation') return a[1];
         if (name === 'isContextLost') return false;
         if (name === 'checkFramebufferStatus') return 'FRAMEBUFFER_COMPLETE';
@@ -118,24 +122,27 @@ function fakeGl() {
   return gl;
 }
 
-test('the chip is asked only where it can be: a WebGL 2 context that is not lost, and once for each', () => {
-  assert.equal(primsFor(null), null);
-  assert.equal(primsFor({}), null);
-  assert.equal(primsFor({ createVertexArray() {}, isContextLost: () => true }), null);
-  const gl = fakeGl(), R = primsFor(gl);
+test('the chip is asked only where it can be: a WebGL 2 context that is not lost, and once for each; and never in the turn that asks for it first', async () => {
+  assert.equal(primsFor(null), false);
+  assert.equal(primsFor({}), false);
+  assert.equal(primsFor({ createVertexArray() {}, isContextLost: () => true }), false);
+  const gl = fakeGl();
+  // (that turn may be a picture's: his ask of Wed 23 Dec 2026, on the pictures a first use held)
+  assert.equal(primsFor(gl), null, 'being made');
+  assert.equal(gl.calls.filter((c) => c[0] !== 'isContextLost').length, 0);
+  const R = await made(() => primsFor(gl));
   assert.ok(R && typeof R.begin === 'function' && typeof R.lay === 'function' && typeof R.end === 'function');
   assert.equal(primsFor(gl), R);
-  const made = gl.calls.filter((c) => c[0] === 'linkProgram').length;
-  assert.equal(made, 2);
+  assert.equal(gl.calls.filter((c) => c[0] === 'linkProgram').length, 2);
   // (a context that was lost and came back has nothing of the old one: its part is made again)
   gl.lose();
-  const R2 = primsFor(gl);
+  const R2 = await made(() => primsFor(gl));
   assert.ok(R2 && R2 !== R);
   assert.equal(gl.calls.filter((c) => c[0] === 'linkProgram').length, 4);
 });
 
-test('each ink is gathered in the target\'s alpha and then laid once: stretch after stretch of one line adds nothing where they lie on each other', () => {
-  const gl = fakeGl(), R = primsFor(gl), F = createPrimFrame();
+test('each ink is gathered in the target\'s alpha and then laid once: stretch after stretch of one line adds nothing where they lie on each other', async () => {
+  const gl = fakeGl(), R = await made(() => primsFor(gl)), F = createPrimFrame();
   F.group('#0000ff').cap(0, 0, 10, 0, 2, 0.5);
   F.group('#0000ff').cap(10, 0, 20, 0, 2, 0.5);
   F.group('#ff0000').tri(0, 0, 1, 0, 0, 1, 1);
@@ -183,8 +190,8 @@ test('each ink is gathered in the target\'s alpha and then laid once: stretch af
   assert.deepEqual(inks, ['0,0,1', '1,0,0', '0,1,0']);
 });
 
-test('a target kept upside down is laid upside down, and an empty frame asks the chip for nothing', () => {
-  const gl = fakeGl(), R = primsFor(gl), F = createPrimFrame();
+test('a target kept upside down is laid upside down, and an empty frame asks the chip for nothing', async () => {
+  const gl = fakeGl(), R = await made(() => primsFor(gl)), F = createPrimFrame();
   F.group('#ffffff').cap(0, 0, 1, 1, 1, 1);
   F.flush();
   const scaleOf = (flip) => { gl.calls.length = 0; R.lay(F, null, 300, 200, 150, 100, flip); return gl.calls.find((x) => x[0] === 'uniform2f').slice(2); };
@@ -235,8 +242,8 @@ test('a frame names regions, and the inks flushed while clip is on are the ones 
   assert.equal(F.data().spans.length, 0);
 });
 
-test('the regions are made as a picture: each fan turns the alpha over and is then kept in the colour, and a band along every side closes what two regions leave between them', () => {
-  const gl = fakeGl(), R = primsFor(gl), F = createPrimFrame();
+test('the regions are made as a picture: each fan turns the alpha over and is then kept in the colour, and a band along every side closes what two regions leave between them', async () => {
+  const gl = fakeGl(), R = await made(() => primsFor(gl)), F = createPrimFrame();
   // (no region: no picture, and the chip is not asked)
   gl.calls.length = 0;
   assert.equal(R.mask(F, 200, 100, 100, 50, false), null);
@@ -248,8 +255,7 @@ test('the regions are made as a picture: each fan turns the alpha over and is th
   assert.ok(tex && tex.made === 'createTexture');
   const c = gl.calls;
   // (its own picture, as large as the target, cleared to nothing)
-  const made = c.find((x) => x[0] === 'texImage2D');
-  assert.deepEqual(made.slice(3, 6), ['RGBA8', 200, 100]);
+  assert.deepEqual(c.find((x) => x[0] === 'texImage2D').slice(3, 6), ['RGBA8', 200, 100]);
   assert.deepEqual(c.find((x) => x[0] === 'clearColor').slice(1), [0, 0, 0, 0]);
   const draws = [];
   let mask = null, blend = null, ink = null;
@@ -281,8 +287,8 @@ test('the regions are made as a picture: each fan turns the alpha over and is th
   assert.equal(gl.calls.filter((x) => x[0] === 'texImage2D').length, 1);
 });
 
-test('an ink that is kept to the regions is gathered inside them only, and laid as any other; without the regions\' picture it is laid wherever it falls', () => {
-  const gl = fakeGl(), R = primsFor(gl), F = createPrimFrame();
+test('an ink that is kept to the regions is gathered inside them only, and laid as any other; without the regions\' picture it is laid wherever it falls', async () => {
+  const gl = fakeGl(), R = await made(() => primsFor(gl)), F = createPrimFrame();
   F.poly([0, 0, 10, 0, 10, 10]);
   F.clip(true);
   F.group('#0000ff').cap(0, 0, 10, 0, 2, 1);

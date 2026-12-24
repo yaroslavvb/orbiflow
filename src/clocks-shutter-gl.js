@@ -26,7 +26,8 @@
 
 import { warmClockMesh } from './clocks-mesh-gl.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
-import { SHUTTER_LIGHT_GLSL, linkProgram, setTexParams, attachTex2D, sizeCanvas } from './gl-utils.js';
+import { SHUTTER_LIGHT_GLSL, setTexParams, attachTex2D, sizeCanvas } from './gl-utils.js';
+import { onSmallPicture, programsAhead } from './programs-ahead.js';
 import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
 import { cornerFrom } from './chart-common.js';
 
@@ -244,21 +245,30 @@ export function overlayUploadBounds(mode, W, H, w, h, geom) {
 
 /**
  * `under`: the Clocks' own canvas; the shutter's canvas is laid right over it, and shown only while a blurred
- * picture is on it.
+ * picture is on it. `ready()`: it can draw now, and could not before.
+ *   prepare(mesh)   whether it can draw, and nothing is being made of what lays its picture (`mesh`: that painter, of
+ *     programs-ahead.js's painterAhead). The first to ask has all of it made, its context too, in the turns between pictures:
+ *     in the first picture of a sphere that turned they held it 65 ms, and up to 290
  *   blur({ src, W, H, mode, geom: [cx, cy, scale], axis, angle, slide, taps, soft })   true if the picture was drawn
  *     (`soft`: the exposure's soft end, in steps; `taps` are laid over the whole of it)
  *   hide()                                                                       the canvas put away
  *   isShown()
  */
-export function createClocksShutter(under) {
-  let cv = null, gl = null, prog = null, tex = null, loc = null, dead = false, shown = false;
+export function createClocksShutter(under, ready = null) {
+  let cv = null, gl = null, prog = null, tex = null, loc = null, shown = false;
   let fence = null, frameSeq = 0;
   let overlayTex = null, overlayTexW = 0, overlayTexH = 0, overlayCv = null, overlayCtx = null;
   let target = null, targetW = 0, targetH = 0;
   let shortTex = null, shortTarget = null, shortW = 0, shortH = 0, passes = 1, moments = 0;
-  function init() {
-    if (gl || dead) return !!gl;
-    if (typeof document === 'undefined' || !under || !under.parentElement) { dead = true; return false; }
+  let layer = null;                                      // (the painter that lays its picture: begun once there is a context for it)
+  const made = programsAhead({
+    context: open, specs: [[VERT, FRAG, { label: 'clocks-shutter' }]],
+    furnish: ([P]) => [() => furnish(P), firstDraw, intoPicture(firstDraw), intoPicture(overPicture), () => { layer?.(gl, ready); }],
+  });
+  const canDraw = () => !!made.ask(ready) && !!gl;
+  const prepare = (mesh = null) => { layer = mesh || layer; return canDraw() && (!mesh || mesh(gl, ready) !== null); };
+  function open() {
+    if (typeof document === 'undefined' || !under || !under.parentElement) return null;
     cv = document.createElement('canvas');
     cv.className = 'clocks clocks-gl';
     cv.setAttribute('aria-hidden', 'true');
@@ -267,30 +277,42 @@ export function createClocksShutter(under) {
     // (the picture is kept between frames: the page's own probe of what is shown looks at this canvas when it has time to)
     const options = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true };
     gl = cv.getContext('webgl2', options) || cv.getContext('webgl', options);
-    if (!gl) { dead = true; cv.remove(); return false; }
-    try {
-      prog = linkProgram(gl, VERT, FRAG, 'clocks-shutter', (p) => { gl.bindAttribLocation(p, 0, 'aPos'); });
-    } catch {
-      dead = true; gl = null; cv.remove(); return false;
-    }
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    if (!gl) { cv.remove(); return null; }
+    fence = createGpuFenceTracker(gl);
+    // (a context that is lost is not opened again: the turning sphere is sharp from then on)
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; shown = false; cv.hidden = true; overlayTex = null; overlayTexW = 0; overlayTexH = 0; fence.onContextLost(); });
+    return gl;
+  }
+  function furnish(P) {
+    prog = P.prog; loc = P.u;
+    const at = gl.getAttribLocation(prog, 'aPos');
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(at);
+    gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
     tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
-    loc = {};
-    for (const name of ['uTex', 'uSize', 'uGeom', 'uMode', 'uAxis', 'uAngle', 'uSlide', 'uTaps', 'uPixels', 'uPass', 'uSoft']) loc[name] = gl.getUniformLocation(prog, name);
-    fence = createGpuFenceTracker(gl);
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; gl = null; shown = false; cv.hidden = true; overlayTex = null; overlayTexW = 0; overlayTexH = 0; if (fence) fence.onContextLost(); });
-    return true;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   }
+  // (its first draws, two pixels wide and a turn to each: on the hidden canvas, into a picture, and as the marks go over one)
+  function firstDraw() {
+    gl.useProgram(prog); gl.uniform1i(loc.uTex, 0); gl.uniform1i(loc.uMode, -2);
+    gl.bindTexture(gl.TEXTURE_2D, tex); gl.viewport(0, 0, 2, 2);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  function overPicture() {
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    firstDraw();
+    gl.disable(gl.BLEND);
+  }
+  const intoPicture = (draw) => () => { if (gl.createVertexArray) onSmallPicture(gl, draw); };
   const DEFAULT_AXIS = [0, 0, 1];
   const hide = () => { if (cv && shown) { cv.hidden = true; shown = false; } };
-  function prepare(w, h, mesh = false) {
-    if (!(w >= 2 && h >= 2) || !init()) return false;
+  // (no target here is asked whether it is complete: every WebGL2 can draw into this kind, and the browser keeps the answer
+  // until all it was told before is done. That was up to 19 ms of the first picture)
+  function sizeTo(w, h, mesh = false) {
+    if (!(w >= 2 && h >= 2) || !canDraw()) return false;
     sizeCanvas(cv, w, h);
     if (mesh) {
       if (!gl.createVertexArray) return false;
@@ -299,9 +321,7 @@ export function createClocksShutter(under) {
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         attachTex2D(gl, target, tex);
-        const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        if (!ok) return false;
         targetW = w; targetH = h;
       }
     }
@@ -317,11 +337,10 @@ export function createClocksShutter(under) {
     setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     attachTex2D(gl, shortTarget, shortTex);
-    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    if (ok) { shortW = w; shortH = h; }
-    return ok;
+    shortW = w; shortH = h;
+    return true;
   }
   function shortSize(w, h, W, H) {
     if (w * h > 1_200_000 && W > 2 && H > 2 && w > W * 1.2) {
@@ -332,7 +351,7 @@ export function createClocksShutter(under) {
   /** The canvas at the size of the picture `o`, the mesh laid in the source where the picture is one, the program and the source bound. */
   function begin(o) {
     const w = o.src.width, h = o.src.height;
-    if (!prepare(w, h, !!o.paintMesh)) return false;
+    if (!sizeTo(w, h, !!o.paintMesh)) return false;
     if (fence) fence.poll();
     if (o.paintMesh && !o.paintMesh(gl, target, w, h, true)) return false;
     gl.viewport(0, 0, w, h);
@@ -459,14 +478,16 @@ export function createClocksShutter(under) {
     return end(1, 0);
   }
   function warm(w, h, mesh, globe = false, W = 0, H = 0) {
-    if (shown || !prepare(w, h, mesh)) return false;
+    if (shown || !sizeTo(w, h, mesh)) return false;
     if (globe) { const [sw, sh] = shortSize(w, h, W, H); prepareShort(sw, sh); }   // (the target between a long turn's two passes: where a mesh is laid, rehearse() makes it)
-    return !mesh || warmClockMesh(gl, target, w, h);
+    const laid = !mesh || warmClockMesh(gl, target, w, h);
+    gl.flush?.();                                        // (and sent, as the steps of programs-ahead.js are)
+    return laid;
   }
   /** The moving picture once, onto the shutter's own source, while nothing of it shows; on a globe with the target between a long turn's two passes. */
   function rehearse(w, h, paintMesh, globe = false, W = 0, H = 0) {
     const [sw, sh] = shortSize(w, h, W, H);
-    if (shown || !prepare(w, h, true) || !prepareShort(sw, sh) || !paintMesh(gl, target, w, h)) return false;
+    if (shown || !sizeTo(w, h, true) || !prepareShort(sw, sh) || !paintMesh(gl, target, w, h)) return false;
     if (typeof gl.scissor === 'function' && gl.SCISSOR_TEST !== undefined) {
       // Compile and execute FRAG's GPU pipeline during idle turn 3 (cv stays hidden) so first motion never stalls.
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -490,9 +511,10 @@ export function createClocksShutter(under) {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disable(gl.SCISSOR_TEST);
     }
+    gl.flush?.();
     return true;
   }
-  return { blur, present, warm, rehearse, hide, getGpuMetrics, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
+  return { prepare, blur, present, warm, rehearse, hide, getGpuMetrics, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
 }
 
 /**

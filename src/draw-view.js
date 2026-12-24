@@ -50,6 +50,7 @@ import { createDrawPaint, LEAST_PX } from './draw-paint.js';
 import { createDrawTiles } from './draw-tiles.js';
 import { createDrawPole } from './draw-pole.js';
 import { createDrawChip } from './draw-chip.js';
+import { primsFor } from './draw-prims-gl.js';
 import { drawBeside } from './draw-beside.js';
 import { canFold, createFoldStage, drawFold, foldLines } from './clocks-fold-gl.js';
 import { RIEMANN_ID } from './chart-ids.js';
@@ -82,17 +83,18 @@ export function createDrawView(deps) {
     tileMakes: 0,                          // how often the shutter's tiles were made (for the checks)
   });
   const painter = createDrawPaint(state, createDrawInk(), deps), { paint, moves } = painter;
-  const tiles = createDrawTiles(state, paint, canvas), { paintFrame } = tiles;
-  const pole = createDrawPole(state, painter, tiles, canvas), meshFrame = createDrawChip(state, paint, tiles, pole, groundRgb);
+  const redrawn = () => { if (on && deps.redraw) deps.redraw(); };
+  const tiles = createDrawTiles(state, paint, canvas, redrawn), { paintFrame } = tiles;
+  const pole = createDrawPole(state, painter, tiles, canvas), meshFrame = createDrawChip(state, paint, tiles, pole, groundRgb, redrawn);
   let setFor = null, setTc = null, copies = [], copiesKey = '', reachKey = '', poleCut = LEAST_PX;
   const neighbourhood = {};
   let baked = 0, bakedNow = false, own = false, ownTaps = 0, ownSteps = 1, ownMarks = false, why = '';
   let shutTravelPx = 0, shutAt = -Infinity;
   let stillCv = null, stillKey = '', shownKey = '';
-  const shutter = createClocksShutter(canvas);
+  const shutter = createClocksShutter(canvas, redrawn);
   // (a hyperbolic surface's mirrors lie over the drawing as lines worked out at every pixel, on a canvas of their own at rest: the pane has
   // no end of them to walk then. clocks-fold-gl.js. `mirrorsHere`: the pane has left them to this view)
-  const lines = createFoldStage(canvas, () => { if (on && deps.redraw) deps.redraw(); }, true);
+  const lines = createFoldStage(canvas, redrawn, true);
   let mirrorsHere = false, linesKey = '';
   let srcCv = null, synced = false, prevT = null;
   // (for the checks: the moving frames the chip laid and the ones the canvas did)
@@ -267,7 +269,7 @@ export function createDrawView(deps) {
   // programs, and the tiles' pictures in the shutter's context, are made 300 ms after the drawing last changed and
   // not in the first frame of a motion, which would be late for it)
   // (`wantKey`: what the picture at rest asks for now; `warmed`: what was last made ready)
-  let warmTimer = 0, warmKey = '', warmed = '', wantKey = '', restKind = '';
+  let warmTimer = 0, warmKey = '', warmed = '', wantKey = '', restKind = '', unmade = false;
   const cancelWarm = () => { if (warmTimer) { clearTimeout(warmTimer); warmTimer = 0; warmKey = ''; } };
   /** The frame as it stands, onto a picture nobody sees. */
   function rehearse(gl, dst, w, h) {
@@ -279,13 +281,15 @@ export function createDrawView(deps) {
       const pr = prepare(), laid = !!pr && meshFrame(gl, dst, w, h, false, pr, time(), 0);
       if (laid) drawFold(gl, dst, w, h, linesOf(pr));
       return laid;
-    } finally { state.last = last; state.lastMesh = lastMesh; state.lastTiles = lastTiles; }
+    } finally { unmade = !!state.lastMesh?.making; state.last = last; state.lastMesh = lastMesh; state.lastTiles = lastTiles; }
   }
   function warmAtRest() {
     if (!on || !state.meshWant || !restKind || state.live || baked > 0 || typeof document === 'undefined') return;
     const disc = deps.getDisc(), sphere = restKind === 'S', chain = !sphere && disc && disc.getChainGL ? disc.getChainGL() : null;
     const source = sphere ? canvas : disc && disc.canvas;
     if (!source || (!sphere && !(chain && chain.isReady()))) return;
+    // (what lays the strokes is still being made: the page is told when it is there, and comes here again)
+    if (!(sphere ? shutter.prepare(primsFor) : primsFor(chain.peekGL?.(), redrawn))) return;
     const key = [restKind, source.width, source.height, state.set ? state.set.kind : '', tiles.isOn() ? tiles.atlas.key : ''].join('|');
     wantKey = key;
     if (key === warmed || (warmTimer && key === warmKey)) return;
@@ -298,7 +302,7 @@ export function createDrawView(deps) {
       try {
         if (sphere) shutter.rehearse(source.width, source.height, rehearse, planDrawSphereShutter(disc.sphereChart).globe);
         else { chain.prepareMeshTarget(source.width, source.height, null); chain.prepareMeshTarget(source.width, source.height, rehearse); }
-        warmed = key;
+        if (!unmade) warmed = key;                         // (else its tiles wait for programs of their own: the page is told of them, and comes here again)
       } catch { /* (the first moving frame makes them then) */ }
     }, 300);
   }
@@ -359,7 +363,7 @@ export function createDrawView(deps) {
     const key = [copiesKey, pr.rev, pr.dark ? 1 : 0, tiles.hideKey(), state.tilesWant, tiles.gl.counts().made].join('|');
     const fits = canvas.width > 0 && Math.abs(canvas.width / Math.max(1, size.W) - density()) < 0.01;
     // (the picture on the screen is this one already: its record stays, with one more frame that was not drawn)
-    if (!going && !wasBaked && fits && key === shownKey) { state.last = { ...shown, copies: state.last.copies, skipped: (shown.skipped || 0) + 1 }; return false; }
+    if (!going && !wasBaked && fits && key === shownKey) { state.last = { ...shown, copies: state.last.copies, skipped: (shown.skipped || 0) + 1 }; warmAtRest(); return false; }
     clear(size);
     if (going && layStill(pr, key)) {
       pole.paintInto(ctx, pr, t, dt);
@@ -387,6 +391,8 @@ export function createDrawView(deps) {
     if (why) return false;
     const disc = deps.getDisc(), G = disc && disc.sphereGeom ? disc.sphereGeom() : null;
     if (!G) { why = 'no chart'; return false; }
+    // (until it is made the sphere that turns is drawn as it stands: a tenth of a second of the same picture, sharp)
+    if (!shutter.prepare(state.meshWant ? primsFor : null)) { why = 'being made'; return false; }
     const plan = planDrawSphereShutter(disc.sphereChart), om = motion.omega, w = om && om.radPerSec > 0 ? om.radPerSec : 0, open = exposureSpan(motion);
     let travel = 0, axis = null, angle = 0, slide = null;
     if (plan.slides) {

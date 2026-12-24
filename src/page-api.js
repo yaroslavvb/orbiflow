@@ -144,7 +144,7 @@ function drawDoings(view, ui) {
     copy: at((x, y) => ui.copyAt(x, y)),   // (the middle of the copy that a tap there would put the two places on)
     // (for a check, draw-view.js. 'tiles': which way the strokes are laid, 'auto', 'on' or 'off'; 'lose' takes the chip's
     // pictures away as a browser does and gives them back. 'mesh': whether a moving frame is laid by the chip, 'auto' or
-    // 'off'. 'beside': this moment's frame laid by the canvas and by the chip, and how far apart the two are)
+    // 'off'. 'beside': a promise of this moment's frame laid by the canvas and by the chip, and how far apart the two are)
     tiles: (way) => view.setTiles(String(way)),
     mesh: (way) => view.setMesh(String(way)),
     beside: (arg) => view.beside(arg || {}),

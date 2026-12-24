@@ -17,7 +17,7 @@
 import { apply3, mul3 } from './tc-group.js';
 import { tcLocate } from './tc-kernel.js';
 import { CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED, CLOCK_FAINT, SCROLL, clockRimColor, clockRimRing, outFrom, roomAt } from './clocks.js';
-import { BAKE_HALF, SCROLL_FULL_GLSL, bakeSlices, edgeAt, fillScrollTextures, packKinds } from './clocks-ball-gl.js';
+import { BAKE_HALF, SCROLL_FULL_GLSL, bakeStep, edgeAt, fillScrollTextures, packKinds } from './clocks-ball-gl.js';
 import { unproject } from './chart.js';
 import { SCREEN_TO_Q_GLSL, DOMAIN_MAX_FOLD_STEPS } from './domain-gl-shaders.js';
 import { packDomainWalls } from './domain-bake.js';
@@ -25,7 +25,7 @@ import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { WALL_UBO_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, bindTex2D, createGlBuffer, setTexParams, sizeCanvas } from './gl-utils.js';
-import { shaderCompile } from './shader-compile.js';
+import { onSmallPicture, painterAhead, programsAhead } from './programs-ahead.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 import { mirrorInk4, mirrorPen } from './marks.js';
 import { mdot } from './hyp.js';
@@ -278,42 +278,22 @@ function tipLength(X, a, b) {
   return h > 1e-12 ? d / h : 0;
 }
 
-const contexts = new WeakMap();
+const PROGRAM = [[QUAD_VS, FOLD_FS, { wall: true, label: 'clocks-fold-gl' }]];
 /**
- * The painter of one of the page's WebGL2 contexts, or null while its program is being made, or where that context cannot have it. It is
- * begun as it is first asked for, off the page's own thread where the card's driver can (shader-compile.js); until it is there the scrolls are
- * laid as they were before. `told()` is called once it is there, and when the context is lost with it: what stood by it is to be drawn by the others.
+ * The painter of one of the page's WebGL2 contexts; null while its program is being made, false where that context cannot have it. It is
+ * begun as it is first asked for, in the turns between pictures (programs-ahead.js); until it is there the scrolls are laid as they were
+ * before. `told()` is called once it is there, and when the context is lost with it: what stood by it is to be drawn by the others.
  */
-export function foldPainter(gl, told = null) {
-  if (!gl || !gl.createVertexArray || (gl.isContextLost && gl.isContextLost())) return null;
-  let at = contexts.get(gl);
-  if (!at) {
-    contexts.set(gl, (at = { painter: null, waiting: new Set(), users: new Set() }));
-    const { users } = at;
-    gl.canvas?.addEventListener?.('webglcontextlost', () => { contexts.delete(gl); for (const f of users) f(); }, { once: true });
-    const gone = () => contexts.get(gl) !== at || (gl.isContextLost && gl.isContextLost());
-    shaderCompile.compileBatchAsync(gl, [[QUAD_VS, FOLD_FS, { wall: true, label: 'clocks-fold-gl' }]], {
-      label: 'Compiling pattern shaders', priority: 1, isCancelled: gone,
-      onDone([P]) {
-        if (gone() || !P) return;
-        shaderCompile.runSlicedAsync([...bakeSlices(), () => { at.painter = createFoldPainter(gl, P); }], {
-          label: 'Compiling pattern shaders', priority: 1, isCancelled: gone,
-          onDone() {
-            const waiting = [...at.waiting];
-            at.waiting.clear();
-            for (const f of waiting) f();
-          },
-        });
-      },
-      onError(err) {
-        at.waiting.clear();
-        if (typeof console !== 'undefined') console.warn('The Clocks\' folding painter did not build:', err && err.message);
-      },
-    });
-  }
-  if (told) { at.users.add(told); if (!at.painter) at.waiting.add(told); }
-  return at.painter;
-}
+export const foldPainter = painterAhead({
+  specs: PROGRAM, before: bakeStep, make: (gl, [P]) => createFoldPainter(gl, P),
+  // (as the scrolls go into the pane's shutter, and as the mirrors' lines go over a drawing there)
+  rehearse: [[false, true], [true, false]].map(([over, backed]) => (painter, gl) => onSmallPicture(gl, (dst) => painter.draw(dst, 2, 2, blank(over), backed))),
+});
+/** A picture two pixels wide, of a piece without walls: for a painter's first draw. */
+const blank = (over) => ({
+  set: { walls: [], N: 1, mul: [0], q: [0, 0, 1], fr: [[1, 0, 0], [0, 1, 0]], r: 1, cover: 0 }, G: { chartId: DISC_ID, cx: 1, cy: 1, Rpx: 1, y0: 0, S: 1, cosA: 1, sinA: 0 },
+  W: 2, H: 2, dark: false, bg: NO_GROUND, still: true, cls: NO_KINDS, expo: null, mirrors: false, over, seeds: { nx: 1, ny: 1, at: new Float32Array(12) }, ring: null,
+});
 const INK_DARK = [1, 1, 1], INK_LIGHT = [20 / 255, 30 / 255, 45 / 255];
 function createFoldPainter(gl, P) {
   const tex = (min, mag) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); setTexParams(gl, gl.TEXTURE_2D, min, mag, gl.CLAMP_TO_EDGE); return t; };
@@ -444,30 +424,35 @@ export function drawFold(gl, dst, w, h, pic, backed = !!pic && !pic.over) {
  * program is there that was not when it was asked for. `lines`: the canvas has the mirrors' lines alone (foldLines), over a drawing.
  */
 export function createFoldStage(under, redraw = null, lines = false) {
-  let cv = null, gl = null, dead = false, shown = false, up = false, fence = null, frames = 0;
-  function init() {
-    if (gl || dead) return !!gl;
-    dead = true;
-    if (typeof document === 'undefined' || !under || !under.parentElement) return false;
+  let cv = null, g = null, painter = null, shown = false, up = false, fence = null, frames = 0;
+  // (the context too: in the print's first picture it stood 13 ms in the way, and up to 190)
+  const made = programsAhead({
+    context: open, specs: PROGRAM,
+    furnish: ([P]) => [bakeStep, () => { painter = createFoldPainter(g, P); }, () => { painter.draw(null, 2, 2, blank(false), false); }],
+  });
+  const here = () => made.ask(redraw) && painter;
+  function open() {
+    if (g) return g.isContextLost() ? null : g;
+    if (typeof document === 'undefined' || !under || !under.parentElement) return null;
     cv = document.createElement('canvas');
     cv.className = lines ? 'clocks clocks-lines' : 'clocks clocks-fold'; cv.setAttribute('aria-hidden', 'true'); cv.hidden = true;
-    const g = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });   // (kept between pictures: the page's probe of what is shown looks when it has time)
-    if (!g) return false;
+    g = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });   // (kept between pictures: the page's probe of what is shown looks when it has time)
+    if (!g) return null;
     under.parentElement.insertBefore(cv, under.nextSibling);
     fence = createGpuFenceTracker(g);
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; gl = null; shown = false; cv.hidden = true; if (fence) fence.onContextLost(); });
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; fence.onContextLost(); made.forget(); if (redraw) redraw(); });
     // (an iPad takes the contexts of a page that was put away: when it has this one again, the picture is this painter's again)
-    cv.addEventListener('webglcontextrestored', () => { gl = g; dead = false; fence.reinit(g); if (redraw) redraw(); });
-    gl = g; dead = false;
-    return true;
+    cv.addEventListener('webglcontextrestored', () => { fence.reinit(g); made.forget(); if (redraw) redraw(); });
+    return g;
   }
   return {
     draw(pic, dpr, show = true) {
-      if (!pic || !init()) return false;
+      const at = pic && here();
+      if (!at) return false;
       const w = Math.round(pic.W * dpr), h = Math.round(pic.H * dpr);
-      if (!(w > 2 && h > 2) || !foldPainter(gl, redraw)) return false;
+      if (!(w > 2 && h > 2)) return false;
       fence.poll(); sizeCanvas(cv, w, h);
-      if (!drawFold(gl, null, w, h, pic, false)) return false;
+      at.draw(null, w, h, pic, false);
       fence.push(); frames++;
       if (show && !shown) { cv.hidden = false; shown = true; }
       return true;
@@ -476,15 +461,20 @@ export function createFoldStage(under, redraw = null, lines = false) {
       const m = deps.getModel(), disc = deps.getDisc();
       if (!m || m.kind !== 'H' || !disc || typeof disc.hypGeom !== 'function' || isGeoStale(m) || !canFoldPiece(deps.getBase() || NO_PIECE, disc.hypGeom())) return (up = false);
       // (each of the two contexts makes a program of its own, both begun at once)
-      const pane = disc.getChainGL?.()?.peekGL?.(), here = init() && foldPainter(gl, redraw), there = pane && foldPainter(pane, redraw);
+      const both = this.prepare(disc);
       // (the older painter is not left while a hand is down, or its swipe plays out: the two differ by the rim, and in a hand's motion nothing changes but by it)
-      return (up = !!here && !!there && (up || !handOn(disc)));
+      return (up = both && (up || !handOn(disc)));
+    },
+    /** Whether both programs are there. The first to ask has them made, be it before the print that draws with them is chosen. */
+    prepare(disc) {
+      const mine = here(), pane = disc.getChainGL?.()?.peekGL?.();
+      return !!pane && !!foldPainter(pane, redraw) && !!mine;
     },
     hide() { if (cv && shown) { cv.hidden = true; shown = false; } },
     isShown: () => shown,
     canvas: () => cv,
     getGpuMetrics() {
-      if (!shown || !gl || !fence) return null;
+      if (!shown) return null;
       const m = fenceMetrics('clocks-fold-gl', fence, frames);
       m.fboPasses = m.drawCalls = 1; m.renderW = cv.width; m.renderH = cv.height;
       return m;

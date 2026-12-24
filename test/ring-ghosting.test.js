@@ -20,6 +20,8 @@ import {
 import { SOFT_FROM_PX, ringOuterRadius, ringSpinStepPx, ringSoftEnd } from '../src/exposure.js';
 import { createClocksShutter, planRingShutter } from '../src/clocks-shutter-gl.js';
 import { withPage } from './support/page-of.js';
+import { made } from './support/made.js';
+import { uniformNamesOf } from './_gl-mock.js';
 
 const FRIEZE_SWEEP = Object.freeze([
   { sig: '∞∞', marks: { cones: 0, lines: 2, segs: 0, glides: 0 } },
@@ -438,14 +440,20 @@ test('clocks-shutter-gl uMode == 5 (conformal ring) implements 2-pass SO(2) spli
     TRIANGLES: 23, ONE: 24, ONE_MINUS_SRC_ALPHA: 25, BLEND: 26,
     createVertexArray: () => ({}),
     createShader: () => ({}),
-    shaderSource: () => {},
+    shaderSource: (sh, src) => { sh.names = uniformNamesOf(src); },
     compileShader: () => {},
     deleteShader: () => {},
-    createProgram: () => ({}),
-    attachShader: () => {},
+    createProgram: () => ({ names: [] }),
+    attachShader: (p, sh) => { p.names.push(...sh.names); },
     bindAttribLocation: () => {},
     linkProgram: () => {},
-    getProgramParameter: () => true,
+    ACTIVE_UNIFORMS: 27,
+    getProgramParameter: (p, what) => (what === 27 ? p.names.length : true),
+    getActiveUniform: (p, i) => ({ name: p.names[i] }),
+    getAttribLocation: () => 0,
+    texStorage2D: () => {},
+    deleteTexture: () => {},
+    deleteFramebuffer: () => {},
     createBuffer: () => ({}),
     bindBuffer: () => {},
     bufferData: () => {},
@@ -483,6 +491,7 @@ test('clocks-shutter-gl uMode == 5 (conformal ring) implements 2-pass SO(2) spli
   try {
     const under = { width: 1872, height: 1728, nextSibling: null, parentElement: { insertBefore() {} } };
     const shutter = createClocksShutter(under);
+    assert.equal(await made(shutter.prepare), true);
 
     // 1. Plain box1 (soft=0, first frame after rest >= 24 taps) splits into 2 SO(2) group-law passes!
     const boxPlan = planRingShutter({ dTh: 0.0598, ringMid: 219.28, ringKappa: RING_KAPPA, W: 936, H: 864, shutter: 2, prevStepPx: 0 });
