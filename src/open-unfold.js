@@ -54,6 +54,26 @@ const SPREAD = 0.38, LANDED = ALL_OUT;
 /** Of the motions onto the tile's neighbours, so many are tried for the copy that has least to go (printed-unfold.js, nearestCopy). */
 const MOST = 40;
 
+/**
+ * Do the copies of an open tile keep apart, as those of a pattern do? No middle of one lies nearer to another's than the tile's own middle lies to its border. A cut of his whose Length and Twist have been
+ * pulled far draws the sheet that the closed shape is made of out in the pattern, ten and more from its middle, where a number has no digit left: three and four copies lay on one another there, and
+ * some on no plane at all (ooo cut about a and b, half a turn round). Such a tile does not open here: the sheet of paper does (unfoldview.js).
+ */
+function* keepApart({ plane, ring }, copies, rest) {
+  const O = [0, 0, 1], n = ring.length, N = copies.count, at = new Float64Array(3 * N);
+  let room = Infinity;
+  ring.forEach((p, i) => { const q = ring[(i + 1) % n]; for (let k = 0; k < 8; k++) room = Math.min(room, plane.dist(O, plane.unit(p.map((v, c) => v + (k / 8) * (q[c] - v))))); });
+  const least = Math.cosh(room);
+  for (let i = 0; i < N; i++) {
+    const g = copies.at(i, 1), [x, y, z] = [g[2], g[5], g[8]];
+    if (!(z > 0.999 && Math.abs(z * z - x * x - y * y - 1) < 0.01 * z)) return false;
+    for (let j = 0; j < 3 * i; j += 3) if (!(z * at[j + 2] - x * at[j] - y * at[j + 1] > least)) return false;
+    at[3 * i] = x; at[3 * i + 1] = y; at[3 * i + 2] = z;
+    if (!(i & 63)) yield* rest();
+  }
+  return true;
+}
+
 /** All of a surface that its opening depends on, in a word: not where the page stands on it, nor where it is looked at from. (One that he has cut has a figure that says it: body-figure.js) */
 const formOf = (m, pole = 1) => (figureOf(m)?.formOf(m) ?? `${m.kind}|${sheetKeyOf(m)}|${m.kind === 'H' ? shapeKey(m.st) : m.kind === 'E' ? `${m.st.len}|${m.st.tw || 0}` : ''}`) + (m.kind === 'H' && pole !== 1 ? '|klein' : '');
 const opened = new Map();
@@ -221,9 +241,12 @@ export function* makeOpen(model, pole = 1) {
   yield* rest();
   made.trim = yield* trimOf({ n: o.n, at: (t, pos, every) => o.unbend.at(ease(1 - t), pos, every), unit: o.unit, shut: o.unit / 1.048 }, made.start, rest);
   made.copies = yield* copiesOf(o);
+  if (plane.kappa > 0 && !(yield* keepApart(o, made.copies, rest))) { keep(opened, form, null); return; }
   // (on the globe and in the plane all the copies that are planned are tried for the one that has least to go. By single steps across a side and back the tile of 22× came to lie below the picture's edge:
   // onto a nearer copy that is not turned round there are four half turns to do)
-  if (plane.kappa <= 0) made.steps = Array.from({ length: made.copies.count }, (_, i) => made.copies.at(i, 1)).filter((g) => det(g) > 0);
+  const all = Array.from({ length: made.copies.count }, (_, i) => made.copies.at(i, 1)).filter((g) => det(g) > 0);
+  if (plane.kappa <= 0) made.steps = all;
+  made.nearBy = all;
   yield* rest();
   o.flat;
   yield* rest();
@@ -305,7 +328,7 @@ export function openShape(model, w, same = true, pole = 1) {
   if (!home) return null;
   // (the tile is carried onto the copy that has least to go: of those that have the print as the tile has it)
   const from = o.plane.inv(home), keeps = typeof same === 'function' ? (g) => same(mul(mul(home, g), from)) : () => same, one = o.ways.every(({ g }) => keeps(g)), steps = one ? o.steps : o.steps.filter(keeps);
-  const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, near = H ? nearestCopy(V, steps, stand) : S ? nearestOn(V, steps, stand) : nearestFlat(V, steps, [0, 0], 0), turn = H ? turnIn(near) : S ? turnOn(near) : Math.atan2(near[3], near[0]);
+  const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, near = H ? nearestCopy(V, steps, stand, one ? o.nearBy : steps) : S ? nearestOn(V, steps, stand) : nearestFlat(V, steps, [0, 0], 0), turn = H ? turnIn(near) : S ? turnOn(near) : Math.atan2(near[3], near[0]);
   const shape = {
     id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => one,
     flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),

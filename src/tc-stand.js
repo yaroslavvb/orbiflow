@@ -3,6 +3,12 @@
 
 import { placeUnderBar, putAt } from './float-place.js';
 
+/** Where the word for what a generator is would be cut short beside its offsets, three of them or four take a line of their own under it, as more of them do (page.css). */
+function giveWordsRoom(box) {
+  const rows = box.querySelector('.tc-gens-time');
+  if (rows && [...rows.querySelectorAll('.tc-what')].some((w) => w.scrollWidth > w.clientWidth)) rows.classList.add('tc-gens-tight');
+}
+
 /** How much taller `panel` would be with `html` in it, laid out unseen in its width. */
 function tallerWith(panel, html) {
   const probe = document.createElement('div');
@@ -10,6 +16,7 @@ function tallerWith(panel, html) {
   probe.innerHTML = html;
   panel.style.position = 'relative';
   panel.append(probe);
+  giveWordsRoom(probe);
   const delta = probe.getBoundingClientRect().height - panel.getBoundingClientRect().height;
   probe.remove();
   panel.style.position = '';
@@ -26,8 +33,10 @@ export function createTcStand({ pop, isOpen, view, still, otherTab }) {
   /**
    * On narrow screens (<= 700 px) where the card is a bottom sheet, match its height to the taller of Color and Time
    * so switching between the two tabs leaves the tabs completely still vertically (his note of Mon 14 Dec 2026, 20:36).
+   * Asked for each time the card has been written: its words are given their room first, which its height goes by.
    */
   function lockSheetHeight() {
+    giveWordsRoom(pop);
     if (window.innerWidth > 700) { free(); return; }
     const v = view(), noTime = still();
     const surfKey = `${v.sig}|${v.set || 0}|${noTime ? 1 : 0}|${window.innerWidth}x${window.innerHeight}`;

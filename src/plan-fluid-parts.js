@@ -287,18 +287,17 @@ export function bloomMips(dev, s) {
 
 /**
  * Which of its mips the bloom runs in a frame (endAndComposite): the caller's count of levels (four where it gives
- * none), one alone on a phone (fast or motion > 0.25) or a non-touch fast pass, at most two when fast or above
- * motion 0.35 (so tablets keep at least a 2-level tent pyramid over their capped mip0 and never drop to 1 unblurred
- * mip), and the first mip skipped where it is wider than 640. `mips` is the pass's own list of buffers, of which the
- * lines read the first one's sides; `mAlpha` the motion, clamped by the engine. It gives the run's five names: the
- * engine goes on with startIdx and endIdx.
+ * none), one alone where the pass is a fast one (but two on a tablet, whose capped mip0 is never shown unblurred), and
+ * the first mip skipped where it is wider than 640. `mips` is the pass's own list of buffers, of which the lines read
+ * the first one's sides. It gives the run's five names: the engine goes on with startIdx and endIdx.
+ * (The motion has no say: a glow of fewer mips is another glow, and the picture showed it at a motion's two ends.)
  */
 export function bloomSingleMip(dev, s, out) {
   const { isPhone, isTouch } = dev;
-  const { levels, fast, mAlpha, mips } = s;
+  const { levels, fast, mips } = s;
   const baseLevels = Number.isFinite(levels) ? Math.max(1, Math.min(4, Math.round(levels))) : 4;
-  const singleMip = (isPhone && (Boolean(fast) || mAlpha > 0.25)) || (!isTouch && Boolean(fast));
-  const activeLevels = singleMip ? 1 : ((fast || mAlpha > 0.35) ? Math.min(2, baseLevels) : baseLevels);
+  const singleMip = Boolean(fast) && (isPhone || !isTouch);
+  const activeLevels = singleMip ? 1 : (fast ? Math.min(2, baseLevels) : baseLevels);
   const startIdx = (mips[0].w > 640 || mips[0].h > 640) ? 1 : 0;
   const endIdx = Math.min(4, startIdx + activeLevels);
   out.baseLevels = baseLevels;
@@ -474,13 +473,12 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-bloom-gl.js:286-290',
     dev: 'dev',
     when: 'frame',
-    reads: ['levels', 'fast', 'mAlpha', 'mips'],
+    reads: ['levels', 'fast', 'mips'],
     edges: {
       levels: [undefined, NaN, 0, 0.4, 0.5, 1, 1.5, 2, 3, 4, 4.5, 5],
       fast: [false, true],
-      mAlpha: [0, 0.24, 0.25, 0.26, 0.34, 0.35, 0.36, 1],
       mips: [[{ w: 640, h: 640 }], [{ w: 641, h: 640 }], [{ w: 640, h: 641 }], [{ w: 1280, h: 800 }]],
     },
-    odd: 'the first mip is skipped where it is wider than 640, which by the caps of bloomMips only a desktop reaches (a phone\'s first mip is at most 256, a tablet\'s 512): a rule by device written as a count of pixels. Tablets (!isPhone && isTouch) cap at 2 levels when fast or in motion rather than dropping to 1 unblurred mip (n-1217-120125)',
+    odd: 'the first mip is skipped where it is wider than 640, which by the caps of bloomMips only a desktop reaches (a phone\'s first mip is at most 256, a tablet\'s 512): a rule by device written as a count of pixels. Tablets (!isPhone && isTouch) cap at 2 levels when fast rather than dropping to 1 unblurred mip (n-1217-120125)',
   },
 });

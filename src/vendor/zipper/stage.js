@@ -2,7 +2,7 @@
 //
 //   const stage = createStage(canvas, labelLayer);
 //   stage.setScene(scene, frame, immediate)   a new surface (its topology), framed: at once, or by an eased step
-//   stage.refresh()                  the scene's state changed: new positions, lines and markers, one draw
+//   stage.refresh()                  the scene's state changed: new positions, holes, lines and markers, one draw
 //   stage.scene                      the Scene on it, null before the first (the view's state() reads its lines, for the checks)
 //   stage.extraMarkers               null, or a function that gives more markers than the scene's own
 //   stage.R                          the renderer
@@ -12,7 +12,7 @@ import { THEME, setDark } from './theme.js';
 import { createTurning } from './turning.js';
 
 export function createStage(canvas, labelLayer) {
-  const R = createRenderer(canvas, { labelLayer });
+  const R = createRenderer(canvas, { labelLayer, cuts: true });
   const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   const stage = { R, scene: null, extraMarkers: null };
   function applyTheme() {
@@ -22,7 +22,7 @@ export function createStage(canvas, labelLayer) {
   function draw() {
     const lines = stage.scene.lines(), marks = stage.scene.markers();
     if (stage.extraMarkers) marks.push(...stage.extraMarkers());
-    R.setLines(lines); R.setMarkers(marks);
+    R.setCuts(stage.scene.cuts()); R.setLines(lines); R.setMarkers(marks);
     R.render();
   }
   stage.setScene = (scene, frame, immediate) => {

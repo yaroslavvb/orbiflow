@@ -1,5 +1,9 @@
 // Read a symbol in Conway's notation and add up its cost, which tells the geometry. A
 // cone costs 1−1/n and a mirror corner half as much. A cusp is the n → infinity limit.
+
+// A symbol can be right and ask for more than numbers can hold.
+export const tooLarge = () => Error('This surface is too large for Orbiflow Mini.');
+
 function ordersOf(s) {
   const pieces = /[.,]/.test(s) ? s.split(/[.,]/) : s.match(/\(\d+\)|./g) || [];
   return pieces.map((piece) => {

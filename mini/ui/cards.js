@@ -9,10 +9,13 @@ import { compass, dial, slider, wheel } from './controls.js';
 import { each, el, lit, refresh } from './elements.js';
 import { icon, nameTag } from './icons.js';
 
-// A named place or motion. Its wall in the picture lights up with it.
-function chip(preview, name, generator = -1, props) {
+// A named place or motion, whose id can be that choice of the state. Its wall in the picture
+// lights up with it, and a press on the one that is chosen lets it go.
+function chip({ state, preview }, choice, name, { id, generator = -1 }, choose, props) {
+  const chosen = () => state[choice] === id;
   const light = lit((on) => preview(on ? generator : -1));
-  return el('button', nameTag(name), props, light);
+  const onclick = () => choose(chosen() ? null : id);
+  return el('button', nameTag(name), light, { ariaPressed: chosen, onclick }, props);
 }
 
 const paceText = (n) => ({ 0.25: '¼', 0.33: '⅓', 0.5: '½' })[n] ?? String(n);
@@ -41,7 +44,7 @@ function paceRow({ state, change }) {
 
 // The dial shows the bearing of the selected path, and can set any other. The rim has
 // the compass and, on a flat surface, the axes of its generators.
-function directionDial({ state, eye, follow }) {
+function directionDial({ state, eye, go }) {
   function ticks() {
     const { kind, generators } = state.scene;
     const axes = generators.flatMap(({ what: { axis } }) => {
@@ -54,12 +57,15 @@ function directionDial({ state, eye, follow }) {
   const read = () => ({ angle: eye.bearing(), inherited: state.dir == null, ticks: ticks() });
   function aim(angle) {
     const dir = String(degrees(angle));
-    if (dir !== state.dir) follow(dir);
+    if (dir !== state.dir || !state.playing) go(dir);
   }
   return dial('direction', 'Direction', compass, read, aim);
 }
-// The named motions to follow. Only a sphere spins as a whole.
-function pathList({ state, preview, follow }) {
+// The named motions to follow. Only a sphere spins as a whole. A press on the one that is
+// chosen lets it go while Play runs, and starts Play while it stands.
+function pathList(viewer) {
+  const { state, go } = viewer;
+  const choose = (id) => go(id ?? (state.playing ? null : state.dir));
   function ways(paths) {
     const { scene } = state;
     const names = namesOf(scene, scene.generators);
@@ -69,20 +75,13 @@ function pathList({ state, preview, follow }) {
         : (names[generator] ?? (id === 'glide' ? motionName(id) : { parts: [{ text: name }] }));
     return paths
       .filter((p) => p.id !== 'spin' || scene.kind === 'S')
-      .map((p) =>
-        chip(preview, nameOf(p), p.generator, {
-          label: p.name,
-          'data-way': p.id,
-          ariaPressed: () => state.dir === p.id,
-          onclick: () => follow(state.dir === p.id ? null : p.id),
-        }),
-      );
+      .map((p) => chip(viewer, 'dir', nameOf(p), p, choose, { label: p.name, 'data-way': p.id }));
   }
   const list = each(() => state.scene.paths, ways);
   return el('div#paths.keys.options', list);
 }
 export function playCard(viewer) {
-  const text = 'Set the pace, aim the dial or choose a motion to follow. Press that again to let it go.';
+  const text = 'Aim the dial or choose a motion, and Play starts. Press the motion again to let it go.';
   const note = el('p.muted', text, { hidden: true });
   const help = el('button#help', '?', { label: 'About Play', onclick: () => (note.hidden = !note.hidden) });
   const aim = el('div.aim', directionDial(viewer), pathList(viewer));
@@ -91,17 +90,12 @@ export function playCard(viewer) {
 
 // The same places stand behind Centre and in the settings of the view, where Home leads
 // back to none.
-export function placeList({ state, preview }, choose, home) {
+export function placeList(viewer, choose, home) {
   const key = (place) =>
-    chip(preview, placeName(place), place.generator, {
-      className: 'place',
-      label: place.label,
-      ariaPressed: () => state.placeId === place.id,
-      onclick: () => choose(state.placeId === place.id ? null : place.id),
-    });
+    chip(viewer, 'placeId', placeName(place), place, choose, { className: 'place', label: place.label });
   const none = home ? [el('button', 'Home', { onclick: () => choose(null) })] : [];
   const keys = (places) => [...none, ...places.map(key)];
-  const list = each(() => state.scene.places, keys);
+  const list = each(() => viewer.state.scene.places, keys);
   return el('div.keys.options', { role: 'group', ariaLabel: 'Centre' }, list);
 }
 

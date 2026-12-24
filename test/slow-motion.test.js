@@ -12,6 +12,8 @@ const stream = (options = {}) => {
   }
   return {meter, step};
 };
+// (an uneven step of the camera is an anomaly and no pop: it reads no picture)
+const jerks = (meter) => meter.get().anomalies.filter(a => a.kind === 'motion-cadence-jerk');
 
 for (const mode of ['playing','coasting']) {
   test(mode+' detects a change of heading at unchanged speed and a short freeze below the old eight-pixel threshold', () => {
@@ -20,12 +22,12 @@ for (const mode of ['playing','coasting']) {
       const {meter, step} = stream({[mode]:true});
       const dt = 1000/hz;
       for (let i=0;i<14;i++) step(speed*sign,0,dt);
-      assert.equal(meter.pops(),0);
+      assert.equal(jerks(meter).length,0);
       if (!rev) step(0,0,dt);
       const result = step((rev?-1:2)*speed*sign,0,dt);
       assert.equal(result.jerk,true);
-      assert.equal(meter.pops(),1);
-      const event = meter.get().anomalies.find(a => a.kind === 'motion-cadence-jerk');
+      assert.equal(meter.pops(),0);
+      const [event] = jerks(meter);
       assert.ok(event);
       assert.equal(!!event.headingJump,rev);
       assert.equal(!!event.freezeJump,!rev);
@@ -42,7 +44,7 @@ for (const mode of ['playing','coasting']) {
     step(4,0,1000/30);
     meter.suppress(500);
     step(-2);
-    assert.equal(meter.pops(),0);
+    assert.equal(jerks(meter).length,0);
   });
 }
 test('manual direction changes and a transition into Play start fresh', () => {
@@ -51,6 +53,6 @@ test('manual direction changes and a transition into Play start fresh', () => {
     for (let i=0;i<14;i++) step(2,0,16,opts);
     step(-2,0,16,opts);
     step(2,0,16,{playing:true});
-    assert.equal(meter.pops(),0);
+    assert.equal(jerks(meter).length,0);
   }
 });

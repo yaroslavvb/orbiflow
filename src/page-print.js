@@ -15,7 +15,7 @@ import { afterPicture, loop, request, soon } from './loop.js';
 import { nowMs } from './browser.js';
 import { PRINTS, SURFACE_PRINT, takesTc } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
-import { printedShape } from './printed-shapes.js';
+import { homeShape, printedShape } from './printed-shapes.js';
 import { makeUnfold } from './printed-unfold.js';
 import { makeSome, opensOnStage } from './open-unfold.js';
 import { poleOf } from './disc-pole.js';
@@ -112,14 +112,16 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
    * two and a half seconds on a phone where a surface has handles. And where there is room for the two pictures, the one that the scissors cut, for they put it beside the Pattern.
    */
   function makeFigure() {
-    const m = page.view.m;
-    if (!printedShape(m) || page.layout.mainTab !== 'pattern') return;
+    // (`cut`: it comes cut another way than it opens, and is shown on the figure it is cut on from the first look at the Surface: up to a second of work on Klein's, all of it in the tab's press until
+    // Thu 24 Dec 2026)
+    const m = page.view.m, own = printedShape(m), cut = !own && isKind('H') && !!homeShape(m);
+    if (!(own || cut) || page.layout.mainTab !== 'pattern') return;
     let steps = null;
     afterPicture('figure for the tab', (ms) => {
       if (page.view.m !== m || page.layout.mainTab !== 'pattern' || page.layout.decomposing) return false;
       steps ??= makeUnfold(m);
       for (const till = nowMs() + ms; !steps.next().done;) if (nowMs() >= till) return true;
-      if (parts.layout.roomy()) parts.body.makeAhead();
+      if (cut || parts.layout.roomy()) parts.body.makeAhead();
       return false;
     }, TURN);
   }

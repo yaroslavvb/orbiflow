@@ -3,10 +3,12 @@
 import assert from 'node:assert/strict';
 import { camera } from '../camera.js';
 import { compute } from '../compute.js';
+import { homeOf } from '../fold.js';
 import { input } from '../input.js';
-import { compose, inv } from '../math.js';
+import { TAU, apply, compose, dot, inv, mul, range } from '../math.js';
 import { account } from '../meter/skips.js';
 import { telemetry } from '../meter/telemetry.js';
+import { COLORS } from '../palette.js';
 import { tolerance } from '../timing.js';
 import { decode } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
@@ -31,6 +33,67 @@ export const close = (a, b, label = '', error) => assert.ok(same(a, b, error), `
 
 // What a path does to the points of the cell.
 export const along = ({ frame, motion }, seconds) => compose(frame, motion(seconds), inv(frame));
+
+// What Quotient paints at a frame of the cell, by the steps of its shader: the hue, light (1) or
+// deep (−1), and how far the nearest ray, seam and cut are, for a short way. Beyond the waist of a
+// funnel there is only how far that is.
+export function pieceAt({ G, tiles: { entry, list } }, frame) {
+  let p = apply(entry, apply(frame, G.origin));
+  let side = G.hand(frame);
+  let tile = list[0];
+  for (let i = 0, n = 0; i < tile.sides.length; i++) {
+    const { line, to, motion } = tile.sides[i];
+    if (dot(line, p) < 1e-6 * Math.max(1, p[2])) continue;
+    if (!motion) return { cut: dot(line, p) };
+    assert.ok(n++ < 50, 'the walk comes to an end');
+    p = apply(motion, p);
+    side *= G.hand(motion);
+    tile = list[to];
+    i = -1;
+  }
+  const along = ([x, y]) => x * p[0] + y * p[1];
+  const [ray] = tile.rays.toSorted((a, b) => along(b) - along(a));
+  const off = ray ? ray[2] * (ray[0] * p[1] - ray[1] * p[0]) : Infinity;
+  const inside = tile.sides.map(({ line }) => -dot(line, p));
+  const [seam, cut] = [inside.slice(0, 3), inside.slice(3)].map((list) => Math.min(...list));
+  return { hue: tile.hue, side: side * Math.sign(off), ray: Math.abs(off), seam, cut };
+}
+
+// What Pebbles paints in the middle of a frame of the cell, by the steps of its shader: the ink
+// of the stone, and how far inside its outline that is, in inradii. Outside it the gap is below 0.
+// Also the ink of the next one, and how much farther away that is.
+export function stoneAt({ G, inradius }, { stones, stoneCount, across }, frame) {
+  const p = apply(frame, G.origin);
+  const n = COLORS.length;
+  const weight = (d) => d ** -16;
+  let others = weight(across);
+  let [first, second] = [{ d: Infinity }, { d: Infinity }];
+  for (let i = 0; i < 4 * stoneCount; i += 4) {
+    const site = stones.slice(i, i + 3);
+    const far = G.curvature < 0 && site[2] < 0 ? Math.log(-dot(site, p)) : G.dist(p, site);
+    const stone = {
+      d: Math.max(0.01, far / inradius),
+      ink: G.hand(frame) > 0 ? stones[i + 3] % n : Math.floor(stones[i + 3] / n),
+    };
+    others += weight(Math.max(stone.d, first.d));
+    if (stone.d < first.d) [first, second] = [stone, first];
+    else if (stone.d < second.d) second = stone;
+  }
+  const gap = (0.75 * others ** (-1 / 16) - first.d) / 1.75;
+  return { ink: first.ink, gap, next: second.ink, farther: second.d / first.d };
+}
+// The outline of the stone around a middle, as frames on it in so many directions.
+export function outlineOf(scene, uniforms, middle, count) {
+  const step = 0.02 * scene.inradius;
+  return range(count).map((i) => {
+    const place = (r) => mul(middle, scene.G.slide(r, (i * TAU) / count));
+    const inside = (r) => stoneAt(scene, uniforms, homeOf(scene, place(r))).gap > 0;
+    let low = 0;
+    while (inside(low + step)) low += step;
+    for (let half = step / 2; half > step / 1e4; half /= 2) if (inside(low + half)) low += half;
+    return place(low);
+  });
+}
 
 // Numbers at random that are the same in every run.
 export function dice(seed) {

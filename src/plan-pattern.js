@@ -163,9 +163,9 @@ export function* planSphereRest(s) {
 }
 planSphereRest.asks = done(['moving', 'holding', 'play', 'sinceMoved']);
 
-/** Are the sphere's marks made ahead, at rest. Facts: marks; canWarmMarks (the pane has the method). */
+/** Are the sphere's marks made ahead, at rest. Facts: flows (the print is one of the fluid's: a turning ball has its marks from the same faces); marks; canWarmMarks (the pane has the method). */
 export function planSphereWarm(base, s, rest) {
-  return done({ marks: !!(rest && !base.fluidOn && s.marks && s.canWarmMarks) });
+  return done({ marks: !!(rest && (!base.fluidOn || s.flows) && s.marks && s.canWarmMarks) });
 }
 
 // ─────────────────────────────────────── the hyperbolic plane and the flat one ────────────────────────────────────
@@ -595,3 +595,11 @@ export function* planFluidSkip(f) {
   return done({ restNow, canSkipFluidDraw2 });
 }
 planFluidSkip.asks = done(['moving', 'glide', 'play', 'pendingSlide', 'movedAt', 'structuralOverlay', 'marks', 'selected', 'active', 'preview', 'probe', 'fading', 'decomposing', 'tagsSeeded', 'slideUntil']);
+
+// ─────────────────────────────────────────────── what the page's meter looks at ───────────────────────
+
+/**
+ * Of a picture that moves on an iPad or a phone, so many in a row are looked at, every half second (src/meter-probes.js): half of an
+ * iPad's, and a quarter of a phone's, whose card nobody has asked yet what it takes for a look.
+ */
+export const looksInARow = (device) => (device.isPhone ? 8 : 15);

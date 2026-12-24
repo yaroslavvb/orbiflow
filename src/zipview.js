@@ -1,14 +1,15 @@
 // zipview.js — Interactive "Zip it up" patch-assembly player inside the Surface stage using Classification of Surfaces.
 
 import { fromWords, zip, zips, isDone, countsOf } from './vendor/zipper/zipper/engine.js';
-import { buildScene, nextLooks, polyLook, cloneLook, rimKeys, makeNeighbours, fits, ballOf, slots } from './vendor/zipper/zipper/view.js';
+import { buildScene, nextLooks, polyLook, ballLook, fits, ballOf, slots, rimKeys, holeRadius, usedSites } from './vendor/zipper/zipper/view.js';
+import { arrived, cornerOf } from './vendor/zipper/zipper/lie.js';
 import { phasesOf } from './vendor/zipper/zipper/moves.js';
 import { createStage } from './vendor/zipper/stage.js';
 import { smearOf } from './vendor/zipper/render3d-shutter.js';
 import { THEME, setDark } from './vendor/zipper/theme.js';
 import { Scene } from './vendor/zipper/geo/scene.js';
-import { flatSite } from './vendor/zipper/geo/sites.js';
-import { smooth } from './vendor/zipper/geo/vec.js';
+import { angleOf, flatSite } from './vendor/zipper/geo/sites.js';
+import { add, norm, smooth } from './vendor/zipper/geo/vec.js';
 import { addCornerPoly } from './vendor/zipper/zipper/parts.js';
 import { wordLines } from './vendor/zipper/zipper/draw.js';
 import { sayStart, sayZip, sayDone, whatOf } from './zipword.js';
@@ -24,6 +25,7 @@ import { pageShutter } from './api.js';
 import { defineFlag, flag } from './flags.js';
 import { crossFilm, isCrossDisc } from './zip-unfold.js';
 import { addSpike, coneRing, coneDir, spikeDims, dirBetween, roomFor, MARK_BEYOND } from './zipspike.js';
+import { addCrown, signsOf, turnAside } from './zipcrown.js';
 import { crossShown } from './unfold-look.js';
 
 // One press of the key plays every step that is left, one after another, with a moment's rest after each; a press on
@@ -43,34 +45,82 @@ export const STEP_REST_MS = 450;
 
 const rgbOf = (hex) => { const h = String(hex || '').replace('#', ''), v = h.length === 3 ? h.split('').map((c) => c + c).join('') : h; const n = parseInt(v, 16); return Number.isFinite(n) && v.length === 6 ? [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255] : [0.4, 0.4, 0.45]; };
 
+/** The zips of a patch, one after another: [{ id, before, after, info }] (engine.js). One that the twelve-site ball has no room for ends them (tooBig). */
+function zipsOf(patch) {
+  const list = [];
+  let before = fromWords(patch.words);
+  for (const id of patch.order) {
+    if (!zips(before).has(id)) break;
+    const { state: after, info } = zip(before, id);
+    if (!fits(after.comps[info.to])) return { list, tooBig: true };
+    list.push({ id, before, after, info });
+    before = after;
+  }
+  return { list, tooBig: false };
+}
 /**
  * All the steps of a patch, worked out at once (pure bookkeeping, no drawing):
- *   hist[k]   { state, looks } after k zips;   steps[k]   what takes hist[k] to hist[k + 1]
- * A step the twelve-site ball has no room for ends the list (tooBig).
+ *   hist[k]   { state, looks } after k zips
+ *   steps[k]  what takes hist[k] to hist[k + 1]: { id, before, looks0, after, looksAfter, info, next, stand }
+ *             next: the pair zipped after it, or null; stand: where the cone point that it makes stands then, round the site that the patch's rim is at:
+ *             { a, far }, the direction and how far, as an angle of the ball; null if it makes none
  */
 export function stepsOf(patch) {
-  const state0 = fromWords(patch.words);
-  const hist = [{ state: state0, looks: state0.comps.map(() => polyLook()) }], steps = [];
-  let tooBig = false;
-  for (const id of patch.order) {
-    const { state: before, looks: looksBefore } = hist[hist.length - 1];
-    const where = zips(before).get(id);
-    if (!where) break;
-    // two rims of one ball are joined by a tube: the two holes have to be neighbours first (as Zip it up does)
-    let looks0 = looksBefore;
-    if (where[0].c === where[1].c && where[0].r !== where[1].r && looksBefore[where[0].c].kind === 'ball') {
-      const l = cloneLook(looksBefore[where[0].c]), keys = rimKeys(before.comps[where[0].c]);
-      makeNeighbours(l, keys[where[0].r], keys[where[1].r]);
-      looks0 = looksBefore.slice();
-      looks0[where[0].c] = l;
+  const { list, tooBig } = zipsOf(patch), state0 = fromWords(patch.words), ring = coneRing(patch);
+  const standOf = (z, look, comp) => {
+    if (z.kind !== 'cone' && z.kind !== 'cusp') return null;
+    const { site } = ballOf(slots(1).list[0], 20, ballLook(look, comp)).sites[0], d = coneDir(site, ring.psi, z.index, z.of);
+    return { a: angleOf(site, d), far: ring.psi };
+  };
+  const hist = [{ state: state0, looks: state0.comps.map(() => polyLook()) }];
+  const steps = list.map((z, k) => {
+    // (where each thing sits next, and then how what is left over lies there once it has come: lie.js)
+    const looks0 = hist[k].looks, stand = standOf(patch.zips.get(z.id), looks0[0], z.before.comps[0]), next = list[k + 1]?.id ?? null;
+    const looksAfter = [arrived({ ...z, looks0, looksAfter: nextLooks(looks0, z.before, z.info, z.after), next, stand })];
+    hist.push({ state: z.after, looks: looksAfter });
+    return { ...z, looks0, looksAfter, next, stand };
+  });
+  turnMirrors(patch, hist, ring);
+  const last = hist[hist.length - 1].state;
+  return { hist, steps, tooBig, done: isDone(last), counts: last.comps.map(countsOf) };
+}
+
+/** A rim that is a mirror with corners, as zipcrown.js takes it: { id: its seam's, stretches, corners }; null: any other rim, or one on which something is still to be zipped. */
+function mirrorOf(patch, rim) {
+  const z = rim.some((e) => e.s) ? null : [...patch.zips.values()].find((q) => q.first === rim[0].id);
+  return z && z.tips.length ? { id: z.id, stretches: rim.length, corners: z.tips } : null;
+}
+/** The mirrors with corners on the ball of a picture of hist: [{ mirror, look, key: its rim's in it, sites: the ball's, here: which of them is its own; site, r, turn: its hole, as zipcrown.js takes it }]. */
+function mirrorsOn(patch, { state: { comps: [comp] }, looks: [look] }) {
+  if (look.kind !== 'ball') return [];
+  const keys = rimKeys(comp), { sites } = ballOf(slots(1).list[0], 20, look);
+  return comp.rims.flatMap((rim, i) => {
+    const mirror = mirrorOf(patch, rim), key = keys[i], here = look.rims.get(key);
+    return mirror ? [{ mirror, look, key, sites, here, site: sites[here].site, r: holeRadius(rim.length), turn: look.turns.get(key) || 0 }] : [];
+  });
+}
+/**
+ * The mirrors with corners are turned about their holes, one after another, so that their corners look where nothing else is, in the first picture that has them
+ * and in every later one (zipcrown.js, turnAside). Unturned, one corner of each looked back at where its seam came from: on 3∗4 it lay on the cone point, and on
+ * ∗23∗45 the points of the two mirrors ran through each other.
+ */
+function turnMirrors(patch, hist, ring) {
+  const points = [...patch.zips.values()].filter((z) => z.kind === 'cone' || z.kind === 'cusp'), pictures = hist.map((h) => mirrorsOn(patch, h)), turned = new Set();
+  /** The directions in which all else stands beside the mirror m: cone points, holes, crosscaps, of a handle its two feet and its arch between them. */
+  const beside = ({ look, sites, here }) => {
+    const at = (s) => sites[s].site.n;
+    return [...points.map((z) => coneDir(sites[0].site, ring.psi, z.index, z.of)), ...[...usedSites(look)].filter((s) => s !== here).map(at), ...look.tubes.map((t) => norm(add(at(t.a), at(t.b))))];
+  };
+  for (const { mirror } of pictures.at(-1)) {
+    const own = [], seen = [];
+    for (const all of pictures) for (const m of all) if (m.mirror.id === mirror.id) {
+      // (and the corners of the mirrors that have been turned already)
+      own.push(m); seen.push({ ...m, stand: [...beside(m), ...all.filter((o) => turned.has(o.mirror.id)).flatMap((o) => signsOf(o.mirror, o).map((q) => q.dir))] });
     }
-    const { state: after, info } = zip(before, id);
-    if (!fits(after.comps[info.to])) { tooBig = true; break; }
-    const looksAfter = nextLooks(looks0, before, info, after);
-    steps.push({ id, before, looks0, after, looksAfter, info });
-    hist.push({ state: after, looks: looksAfter });
+    const by = turnAside(mirror, seen);
+    for (const m of own) { m.turn += by; m.look.turns.set(m.key, m.turn); }
+    turned.add(mirror.id);
   }
-  return { hist, steps, tooBig, done: isDone(hist[hist.length - 1].state), counts: hist[hist.length - 1].state.comps.map(countsOf) };
 }
 
 /**
@@ -79,7 +129,7 @@ export function stepsOf(patch) {
  */
 export function stepCountOf(patch) {
   const pcs = piecesOf(patch);
-  return (pcs ? pcs.steps.length : 0) + stepsOf(patch).steps.length;
+  return (pcs ? pcs.steps.length : 0) + zipsOf(patch).list.length;
 }
 
 export { phasesOf };
@@ -102,6 +152,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   //  for the renderer, and the points themselves, each with how far its mark's far side is from its ball's middle,
   //  in ball radii: zipspike.js)
   let ring = coneRing(null), tips = [], points = [];
+  let eye = null;                                            // (the eye's frame on the ball: ballFrame)
   const markEls = [];
   // (auto: the key's play is on, step after step; restTimer: the rest between two of its steps is running)
   let auto = false, restTimer = 0;
@@ -123,6 +174,18 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   const place = (x) => { const q = Math.max(0, Math.min(N(), Number(x) || 0)), k = Math.floor(q + 1e-6); pos = k; part = q - k > 1e-6 ? q - k : 0; };
   const colorOf = (id) => { const z = patch && patch.zips.get(id); return z ? z.rgb : [0.4, 0.4, 0.45]; };
   const nextId = () => (all && pos >= T && pos - T < all.steps.length ? all.steps[pos - T].id : null);
+  /** What stands on a hole of the ball beside its rim: the crown of a mirror with corners. The scene keeps its crowns, for their signs and for the checks. */
+  function crownOn(scene, rim, hole) {
+    const mirror = mirrorOf(patch, rim);
+    if (!mirror) return null;
+    const crown = addCrown(scene, { ...hole, ...mirror, corners: mirror.corners.map((c) => ({ ...c, rgb: rgbOf(c.color) })) });
+    (scene.crowns ||= []).push({ id: mirror.id, crown });
+    return crown;
+  }
+  /** The corners that stand in a scene: [{ id, point, grow }]. */
+  const cornersOf = (scene) => (scene.crowns || []).flatMap(({ id, crown }) => crown.points.map((point, i) => ({ id: `${id}.${i}`, point, grow: crown.grow })));
+  /** Their signs, each beyond its point. */
+  const cornerMarks = (scene) => cornersOf(scene).map(({ id, point, grow }) => ({ id, kind: 'corner', order: point.order, color: point.color, p: point.sign(), alpha: grow(), xray: 0.3 }));
   /**
    * The unfolding's own motion for the patch's zip e, where Unfold shows the same thing made (zip-unfold.js), with
    * the picture it ends on; null: the zipper's own (moves.js).
@@ -203,16 +266,6 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   }
 
   /**
-   * Keep site 0 aimed toward the viewer when all holes, handles and crosscaps are zipped and cone/cusp marks remain
-   * on site 0, so the finished ball does not swing sideways at the last step.
-   */
-  function aimedLooks(looks, hasCones) {
-    if (!hasCones || !looks.length || looks[0].kind !== 'ball') return looks;
-    const l = looks[0];
-    if (l.rims.size || l.tubes.length || l.caps.length) return looks;
-    return [{ ...l, aim: [0] }, ...looks.slice(1)];
-  }
-  /**
    * The cone points (and cusps) zipped among the first k steps, on the ball that `looks` draws. A cone point is where
    * its seam ended; the tidy picture keeps no seam, so the points stand in a ring about the place where the patch's
    * rim was when they were zipped (site 0 of the ball: the rim stays there while the points are zipped), in the
@@ -220,7 +273,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
    * shape the Surface's own figure gives a cone point, its mark beyond the tip (zipspike.js): his note of Fri 18 Dec
    * 2026, 13:33, "I want the endpoints to be more pointed, like in the original visualization of the shape."
    */
-  const coneSite = (looks) => { const slot = slots(looks.length).list[0]; return { slot, site: ballOf(slot, 20, aimedLooks(looks, true)[0]).sites[0].site }; };
+  const coneSite = (looks) => { const slot = slots(looks.length).list[0]; return { slot, site: ballOf(slot, 20, looks[0]).sites[0].site }; };
   /** A cone point as it stands on that ball: its place, its order (a cusp: without end) and the tint of its tip. */
   const coneAt = (z, { slot, site }) => ({ id: z.id, kind: z.kind, order: z.order, spike: z.kind === 'cusp' ? Infinity : z.order, color: z.color, c: slot.center, R: slot.R, dir: coneDir(site, ring.psi, z.index, z.of), tint: z.tip || 0 });
   function conesFor(k, looks) {
@@ -236,50 +289,42 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   /** The mark of a cone point: beyond its spike's tip. */
   const markOf = (cn, spike, alpha = 1) => ({ id: cn.id, kind: cn.kind, order: cn.order, color: cn.color, p: spike.beyond(), alpha, xray: 0.3 });
   /**
-   * Room in a ball's frame for the spikes and the marks beyond them: all the patch's points, as they stand on the ball
-   * that `looks` draws, whether zipped yet or not. So a ball of a patch with cone points is framed with that room from
-   * its first picture, and no zip of a point moves the eye. The view's strip of keys lies over the foot of the box, so
-   * what points down has the room the bare ball has there (zipspike.js, roomFor).
+   * The eye's frame on the ball, one for all of the patch's pictures: with room for its cone points and for its mirrors' corners, and the
+   * marks beyond them, as they stand on the ball of any state, zipped yet or not. So no zip moves the eye. The view's strip of keys lies
+   * over the foot of the box, so what points down has the room the bare ball has there (zipspike.js, roomFor).
    */
-  function withRoom(frame, looks) {
-    if (!frame || !points.length || !looks || !looks.length || looks[0].kind !== 'ball') return frame;
-    const where = coneSite(looks), slot = where.slot, c = frame.center;
-    const need = roomFor(points.map(({ z, far }) => ({ dir: coneDir(where.site, ring.psi, z.index, z.of), far })), slots(1).frame.radius);
-    return { center: c, radius: Math.max(frame.radius, Math.hypot(slot.center[0] - c[0], slot.center[1] - c[1], slot.center[2] - c[2]) + need * slot.R) };
+  function ballFrame() {
+    const { list: [slot], frame } = slots(1), stands = [];
+    for (const h of all.hist) {
+      if (h.looks[0].kind !== 'ball') continue;
+      const { site } = coneSite(h.looks);
+      stands.push(...points.map(({ z, far }) => ({ dir: coneDir(site, ring.psi, z.index, z.of), far })), ...mirrorsOn(patch, h).flatMap((m) => signsOf(m.mirror, m)));
+    }
+    return { center: frame.center, radius: Math.max(frame.radius, roomFor(stands, frame.radius) * slot.R) };
   }
   /**
-   * The spikes of a step's phase, added to its scene once: those of the points zipped before, as they stand; and, in
-   * the phase that zips a point, that point's own. It rises where the two edges meet (the corner of the purse:
-   * moves.js) as the purse closes, and goes from there to its place on the ring, so that the tidy picture after the
-   * step finds it where the step left it. -> the marks of that scene, read at every frame.
+   * The spikes of a phase of the step s, added to its scene once: those of the points zipped before (`prev`), as they stand; and, in
+   * the phase that zips a point, that point's own, which rises where the two edges meet (lie.js, cornerOf) as the purse
+   * closes. On the way over (ph.over) all of them, `landed`, go from there to where the next picture has them.
+   * -> the marks of that scene, read at every frame.
    */
-  function spikesOf(ph, prev, z, after) {
+  function spikesOf(ph, s, prev, landed) {
     const sc = ph.scene;
     if (!sc.zipSpikes) {
-      const live = { u: 0 }, kit = { live, prev: prev.map((cn) => ({ cn, spike: spikeOn(sc, cn) })), own: null };
-      if (sc.coneFns.length && after && (z.kind === 'cone' || z.kind === 'cusp')) {
-        const cn = coneAt(z, after);
-        // (the corner on the purse's rim, from the ball's middle; before the mark is there: the point's place on the ring)
-        const meet = () => {
-          const m = sc.positions ? sc.coneMarks()[0] : null;
-          if (!m || !m.p) return null;
-          const v = [m.p[0] - cn.c[0], m.p[1] - cn.c[1], m.p[2] - cn.c[2]], l = Math.hypot(v[0], v[1], v[2]);
-          return l > 1e-9 ? [v[0] / l, v[1] / l, v[2] / l] : null;
-        };
-        // (it stands at the corner while the purse closes, and goes to its place over the last two fifths, as the seam's
-        //  arrows go: moves.js fades them from 0.7)
-        const dir = () => { const from = meet(); return from ? dirBetween(from, cn.dir, smooth((live.u - 0.6) / 0.4)) : cn.dir; };
-        const spike = spikeOn(sc, cn, dir, () => smooth((live.u - 0.1) / 0.75));
-        kit.own = { cn, spike, alpha: () => smooth(Math.min(1, live.u / 0.25)) };
-      }
-      sc.zipSpikes = kit;
+      const live = { u: 0 }, own = landed.find((cn) => cn.id === s.id), corner = own && cornerOf(s, ballOf(slots(1).list[0], 20, ballLook(s.looks0[0], s.before.comps[0]))).n;
+      /** Where a point stood as the way over began. */
+      const from = (cn) => (cn === own ? corner : prev.find((q) => q.id === cn.id).dir);
+      sc.zipSpikes = {
+        live,
+        prev: ph.over ? landed.map((cn) => ({ cn, spike: spikeOn(sc, cn, () => dirBetween(from(cn), cn.dir, smooth(live.u))) })) : prev.map((cn) => ({ cn, spike: spikeOn(sc, cn) })),
+        own: own && sc.coneFns.length ? { cn: own, spike: spikeOn(sc, own, () => corner, () => smooth((live.u - 0.1) / 0.75)), alpha: () => smooth(Math.min(1, live.u / 0.25)) } : null,
+      };
     }
     const kit = sc.zipSpikes;
-    if (!kit.prev.length && !kit.own) return { live: kit.live, marks: null, cones: null };
     return {
       live: kit.live,
       marks: () => {
-        const out = kit.prev.map(({ cn, spike }) => markOf(cn, spike));
+        const out = [...kit.prev.map(({ cn, spike }) => markOf(cn, spike)), ...cornerMarks(sc)];
         if (kit.own) { const a = kit.own.alpha(); if (a > 0.01) out.push(markOf(kit.own.cn, kit.own.spike, a)); }
         return out;
       },
@@ -338,7 +383,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     if (!stage || !all || making) return;
     if (part > 0) {
       const row = rowOf(pos), to = phaseAt(row, part);
-      if (to) { picks = []; put(row[to.i], to.u, to.u, reframe); panel(); return; }
+      if (to) { picks = []; put(row[to.i], to.u, reframe); panel(); return; }
       place(Math.round(at()));                              // (a step with no motion to show has no way to stop on)
     }
     shown = null;
@@ -348,11 +393,11 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     if (own) { const { scene, frame } = own.tidy(); showStill(scene, frame, reframe); return; }
     const { state, looks } = all.hist[pos - T];
     const cones = conesFor(pos - T, looks);
-    const built = buildScene(state, aimedLooks(looks, cones.length > 0), { colorOf, hot: nextId });
+    const built = buildScene(state, looks, { colorOf, hot: nextId, crown: crownOn });
     const spikes = cones.map((cn) => spikeOn(built.scene, cn)), flat = looks.every((l) => l.kind === 'poly');
-    showStill(built.scene, flat ? { center: built.frame.center, radius: built.frame.radius * 0.8 } : withRoom(built.frame, looks), reframe, {
+    showStill(built.scene, flat ? { center: built.frame.center, radius: built.frame.radius * 0.8 } : eye, reframe, {
       hot: built.picks,
-      marks: cones.length ? () => cones.map((cn, i) => markOf(cn, spikes[i])) : null,
+      marks: () => [...cones.map((cn, i) => markOf(cn, spikes[i])), ...cornerMarks(built.scene)],
       cones: cones.length ? () => cones.map((cn, i) => ({ cn, spike: spikes[i] })) : null,
     });
   }
@@ -421,7 +466,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   /** The phases of a step, worked out once. */
   function capture(s) {
     if (!s) return [];
-    if (!capturedPhases.has(s)) capturedPhases.set(s, phasesOf(s, colorOf, patch ? patch.zips.get(s.id) : null));
+    if (!capturedPhases.has(s)) capturedPhases.set(s, phasesOf(s, colorOf, patch ? patch.zips.get(s.id) : null, crownOn));
     return capturedPhases.get(s);
   }
 
@@ -457,13 +502,14 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     return rows.get(k);
   }
   function zipRow(e) {
-    const s = all.steps[e], z = patch.zips.get(s.id), prev = conesFor(e, s.looks0);
-    const after = s.looksAfter && s.looksAfter.length && s.looksAfter[0].kind === 'ball' ? coneSite(s.looksAfter) : null;
-    return capture(s).map((ph) => {
-      const kit = ph.scene ? spikesOf(ph, prev, z, after) : null;
+    const s = all.steps[e], prev = conesFor(e, s.looks0), landed = conesFor(e + 1, s.looksAfter);
+    return capture(s).map((ph, i) => {
+      const kit = ph.scene ? spikesOf(ph, s, prev, landed) : null;
       return {
         scene: ph.scene,
-        frame: withRoom(ph.frame, after ? s.looksAfter : s.looks0),
+        frame: eye,
+        // (a flat patch is blown up: the eye goes back evenly with it, to where it has the ball in view)
+        radius: i === 0 && s.looks0[0].kind === 'poly' ? (u) => FLAT + (eye.radius - FLAT) * smooth(u) : null,
         marks: null,
         coneMarks: kit ? kit.marks : null,
         cones: kit ? kit.cones : null,
@@ -481,18 +527,19 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     if (k === T - 1) row.push({ scene, live, marks, seconds: 0.8, radius: (u) => apart + (FLAT - apart) * smooth(u), set: (u) => { live.j[k] = 1; live.v = smooth(u); } });
     return row;
   }
-  /** Phase ph at its moment u, on the stage. toward: the moment the camera's frame goes to (a play's: the phase's end). */
-  function put(ph, u, toward = u, cut = false) {
+  /** Phase ph at its moment u, on the stage. */
+  function put(ph, u, cut = false) {
     ph.set(u);
     if (ph.live) lie = ph.live;
     activeMarks = ph.coneMarks || null;
     activeCones = ph.cones || null;
-    const frame = ph.radius ? { center: [0, 0, 0], radius: ph.radius(toward) } : ph.frame;
-    if (cut || !shown || shown.scene !== ph.scene) { stage.extraMarkers = ph.marks; stage.setScene(ph.scene, frame, cut); }
-    else { if (ph.radius) stage.R.setFrame(frame, false); stage.refresh(); }
+    if (cut || !shown || shown.scene !== ph.scene) { stage.extraMarkers = ph.marks; stage.setScene(ph.scene, frameAt(ph, u), cut || !!ph.radius); }
+    else { if (ph.radius) stage.R.setFrame(frameAt(ph, u), true); stage.refresh(); }
     placeMarks();
     shown = ph;
   }
+  /** The eye's frame at the moment u of a phase: one that moves the eye (radius) has it where that moment does, as it has the picture. */
+  const frameAt = (ph, u) => (ph.radius ? { center: [0, 0, 0], radius: ph.radius(u) } : ph.frame);
 
   /**
    * Play step k from `from` (0 undone .. 1 done) to its end (dir +1) or back to its beginning (-1, the zip run
@@ -513,10 +560,11 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       i += dir; u0 = 1 - b;
       // (the moment the finished picture is left to be looked at: not on the way back)
       if (ph.rest) { if (dir < 0) next(); else stop = animatePhase(ph.seconds, (x, t) => { if (onFrame && Number.isFinite(t)) onFrame(t); }, next); return; }
-      put(ph, a, b);
+      put(ph, a);
       stop = animatePhase(ph.seconds * Math.abs(b - a) * (dir > 0 ? 1 : 0.85), (x, t) => {
         const u = a + (b - a) * x;
         ph.set(u);
+        if (ph.radius) stage.R.setFrame(frameAt(ph, u), true);
         pos = k; part = partAt(row, here, u);
         rail();
         if (onFrame && Number.isFinite(t)) onFrame(t);
@@ -715,6 +763,16 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     if (goesOn) toggle();
   }
 
+  /** The middle of a line, by its length. */
+  const middleOf = (q) => {
+    const at = (i) => [q[3 * i], q[3 * i + 1], q[3 * i + 2]], far = [0], n = q.length / 3;
+    for (let i = 1; i < n; i++) { const a = at(i - 1), b = at(i); far.push(far[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
+    const half = far[n - 1] / 2, i = Math.max(1, far.findIndex((d) => d >= half)), w = (half - far[i - 1]) / (far[i] - far[i - 1] || 1), a = at(i - 1), b = at(i);
+    return a.map((x, c) => x + w * (b[c] - x));
+  };
+  /** Where a point of the stage is in the canvas, css px, to a tenth; null behind the eye or beside the picture. */
+  const onScreen = (p) => { const s = stage.R.project(p); return s && s[2] ? [Math.round(10 * s[0]) / 10, Math.round(10 * s[1]) / 10] : null; };
+
   const api = {
     /**
      * Open on a patch (zipword.js patchOf). name: the surface in words, said when nothing is left to zip;
@@ -739,7 +797,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
           z.tip = seen.has(z.color) ? 4 + seen.get(z.color) : 0;
           points.push({ z, far: 1 + spikeDims(z.kind === 'cusp' ? Infinity : z.order, 1, ring.k).h + MARK_BEYOND + 0.06 });
         } }
-      all = stepsOf(patch);
+      all = stepsOf(patch); eye = ballFrame();
       pcs = piecesOf(patch); lay = pcs ? layoutOf(pcs, 1) : null; T = pcs ? pcs.steps.length : 0;
       rows = new Map(); shown = null; held = false; want = null; drawn = '';
       place(from0 ?? 0);
@@ -829,8 +887,15 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       //  how high it has risen, in ball radii, and how wide its foot is, as an angle of the ball. Worked out when asked for.)
       get cones() {
         if (!stage || !activeCones) return [];
-        const at = (p) => { const s = stage.R.project(p); return s && s[2] ? [Math.round(10 * s[0]) / 10, Math.round(10 * s[1]) / 10] : null; };
-        return activeCones().map(({ cn, spike }) => { const f = spike.foot(), q = spike.tip(); return { id: cn.id, kind: cn.kind, order: cn.order, foot: at(f), tip: at(q), height: Math.hypot(q[0] - f[0], q[1] - f[1], q[2] - f[2]) / cn.R, wide: spike.dims.th0 }; });
+        return activeCones().map(({ cn, spike }) => { const f = spike.foot(), q = spike.tip(); return { id: cn.id, kind: cn.kind, order: cn.order, foot: onScreen(f), tip: onScreen(q), height: Math.hypot(q[0] - f[0], q[1] - f[1], q[2] - f[2]) / cn.R, wide: spike.dims.th0 }; });
+      },
+      // (corners: the points of the mirrors' corners on the stage now, as cones has the spikes; grow: how far they have risen)
+      get corners() {
+        return (stage && stage.scene ? cornersOf(stage.scene) : []).map(({ id, point, grow }) => { const f = point.foot(), q = point.tip(); return { id, order: point.order, foot: onScreen(f), tip: onScreen(q), height: Math.hypot(q[0] - f[0], q[1] - f[1], q[2] - f[2]), grow: grow() }; });
+      },
+      // (edges: every edge's line on the stage now, whose it is and where its middle stands in the canvas, css px. Worked out when asked for.)
+      get edges() {
+        return (stage && stage.scene ? stage.scene.lines() : []).filter((l) => l.edge && (l.alpha ?? 1) > 0.01).map((l) => ({ id: l.edge, at: onScreen(middleOf(l.points)) }));
       },
       marks: els.canvas ? markEls.filter((el) => el._c && el._c.vis).map((el) => { const r = el.getBoundingClientRect(), c = els.canvas.getBoundingClientRect(); return { id: el.dataset.id || '', kind: el.dataset.kind || '', order: Number(el.dataset.order), alpha: el.style.opacity === '' ? 1 : Number(el.style.opacity), x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top, fill: el.firstChild ? el.firstChild.style.fill : '' }; }) : [] }),
   };

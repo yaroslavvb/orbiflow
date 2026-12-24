@@ -321,7 +321,8 @@ test('whoever asks the browser for frames is known: it draws in the pacer\'s fra
   // rule of their own for when to draw, or none, and drew in other frames than the page. A new file that asks for frames fails
   // here until it has its place: it asks pictureDue(t) (src/loop.js), or the list says why it need not.
   // (draw-view.js: the Draw print, Sun 13 Dec 2026. Its wheels turn and its balls fly while the pattern stands)
-  const ASKS = ['clocks-view.js', 'draw-view.js', 'tc-over.js', 'unfoldview.js', 'zipview-hand.js', 'zipview.js'];
+  // (and a generator over the pattern, tc-over.js, asks for none since 24 Dec 2026: the page's loop draws it with the picture under it)
+  const ASKS = ['clocks-view.js', 'draw-view.js', 'unfoldview.js', 'zipview-hand.js', 'zipview.js'];
   const NEED_NOT = {
     'page-ui-input.js': 'coalesces cursor hit tests on pointer hover without drawing a picture',
     'surface-alias.js': 'polls an existing GPU readback without drawing or advancing the camera',
@@ -335,6 +336,7 @@ test('whoever asks the browser for frames is known: it draws in the pacer\'s fra
     'canvas-probe.js': 'reads 32 px of a picture some frames after it was drawn, for the meter',
     'page-meter.js': 'hears the browser\'s clock for ten frames with nothing drawn in them, when a motion with a slow beat has ended',
     'page-boot.js': 'waits for the first frame after the page has slept, to go on making the Surface ready',
+    'famous-warm.js': 'waits for that frame too, to go on with the catalog\'s sheets', 'tc-ui.js': 'and the card of Time + Color, to make itself ready',
     'print-canvas.js': 'hands the page\'s frames to the loops of clocks-view.js and draw-view.js, which ask pictureDue',
     'vendor/motion/motion-60hz.js': 'the pacer looks at the first frames', 'vendor/motion/pattern-ext.js': 'the commas\' pane, drawn by the page\'s loop (externalPacer)',
   };

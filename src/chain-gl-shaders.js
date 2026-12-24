@@ -1698,8 +1698,8 @@ void main() {
     vec2 w;
     if (riem) {
       vec3 q = uRiemannT * p1;
-      float d = 1.0 + q.z;
-      if (d < 1e-6) continue;
+      float d = q.z < 0.0 ? dot(q.xy, q.xy) / (1.0 - q.z) : 1.0 + q.z;   // (as riemannDenom, fluid-shaders-common.js: by the plane's infinity 1 + q.z has no digits left)
+      if (d < 1e-12) continue;
       w = uEGen.w * q.xy / d;
     } else {
       w = uEGen.w * p1.xy / max(1e-6, p1.z);

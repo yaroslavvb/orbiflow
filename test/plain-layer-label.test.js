@@ -160,7 +160,7 @@ test('n-1215-175109: createPrintMenuUI labels the unpainted Shape layer Plain an
 });
 
 test('n-1215-175109: coat=plane/plain and print=plane/plain work across all printedShape surfaces and emit coat=plane', () => {
-  const opts = { prints: ['jets', 'chain', 'weave'], flatChartOf: () => 'plane', eye0: { az: -0.32, el: 0.2, zoom: 1, roll: 0 }, clampPatZoom: (z) => z, defaultTabOf: () => 'pattern' };
+  const opts = { prints: ['jets', 'chain', 'weave'], flatChartOf: () => 'plane', eye0: { az: -0.32, el: 0.2, zoom: 1, roll: 0 }, defaultTabOf: () => 'pattern' };
   // (what wears no print has none to take off: the bare sphere, and what is no surface at all. Until Tue 22 Dec 2026 o, oo and ∗∗ alone wore one, and the strips, the rosettes and what is all funnel until Thu 24 Dec)
   const printed = ['o', 'oo', '**', '*642', '3333', 'ooo', 'o2', 'oo2', '*x', 'x', '33x', 'ii', '2*i', '5.', 'ff', '22f'];
   const unprinted = ['5', '1'];

@@ -277,13 +277,12 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false, velOnly =
   // (with the ink in tiles the passes are the push alone, and only what pushes is in them)
   const inkP = !velOnly && fuseSync && inkTilesOn() && typeof ctx.ensureInkP === 'function' ? ctx.ensureInkP(currentDomain.kind) : null;
   ctx.inkLaid = !!inkP;
-  const how = { inkP, fuseSync, dyeOnly, velOnly };
-  let cusps = null;
-  if (currentDomain.kind === 'E') batchE(ctx, queue, how);
-  else {
-    if (cuspGL && cuspGL.count() > 0 && Array.isArray(currentDomain.cusps)) cusps = currentDomain.cusps;
-    if (inkP) batchPushH(ctx, queue, how, cusps);
-    else batchH(ctx, queue, how, cusps);
-  }
+  const how = { inkP, fuseSync, dyeOnly, velOnly }, isE = currentDomain.kind === 'E';
+  const cusps = !isE && cuspGL && cuspGL.count() > 0 && Array.isArray(currentDomain.cusps) ? currentDomain.cusps : null;
+  // (the ink before the push, though neither reads the other: in the second step of a frame its picture is the one that the step before
+  // has just written, and is laid on in that same pass; after the push a card that draws by tiles would store it and load it again)
   if (inkP) layInk(ctx, inkP, queue, cusps);
+  if (isE) batchE(ctx, queue, how);
+  else if (inkP) batchPushH(ctx, queue, how, cusps);
+  else batchH(ctx, queue, how, cusps);
 }

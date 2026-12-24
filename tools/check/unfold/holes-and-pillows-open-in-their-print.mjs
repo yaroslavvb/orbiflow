@@ -54,6 +54,8 @@ section('ooo and the hyperbolic pillows unfold in the print they wear, by copies
       await waitFrames(page, 5);
       await page.click('#tab-pattern');
       await waitFrames(page, 5);
+      await page.evaluate(() => window.orbiflow.waitShaders());      // (on a first visit the 2D canvas draws the pattern until its painter's programs are made, with other edges)
+      await waitFrames(page, 2);
       const pattern = await picture(page), off = [0.9, 0.95, 0.999, 1].map((j) => apart(pattern, seen[j]));
       // (the Quotient's edges are softer in the texture than on the Pattern's own canvas)
       ok(off[2] < (print === 'quotient' ? 8 : 5) && off[3] < 1 && (!still || (off[0] < 5 && off[1] < 5)), `${sig} on ${device}: it ends on the pattern itself${still ? ', where its copies already lay' : ''}`, JSON.stringify(off));

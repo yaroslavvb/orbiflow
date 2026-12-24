@@ -5,7 +5,7 @@
 import { picToDomBefore, picToDomBeforeExact } from './fluid-domain.js';
 import { chartGeom } from './chart.js';
 import { isRadialChart } from './radial-chart.js';
-import { turnAngle } from './gl-math.js';
+import { riemannTurnPx } from './euclid-chart.js';
 import { coarsePointer } from './browser.js';
 import { flag } from './flags.js';
 import { knob } from './knobs.js';
@@ -98,7 +98,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
   function sphereTurnPx(now, was, disc, W, H) {
     if (!(now.chart === 'riemann' && now.riemannView && was.riemannView)) return 0;
     const rpx = (disc && typeof disc.Rpx === 'function' && disc.Rpx()) || 0.47 * Math.min(W, H);
-    return turnAngle(now.riemannView, was.riemannView) * rpx;
+    return riemannTurnPx({ ...now, Rpx: rpx }, was.riemannView, W, H);
   }
 
   // This frame's zoom, put into `before` for what draws the frame. Gives how far it carried the picture, CSS px.

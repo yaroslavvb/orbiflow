@@ -144,6 +144,7 @@ function createMockGL() {
     clearColor: () => {},
     clear: () => {},
     useProgram: () => {},
+    createVertexArray: () => ({ id: nextId++ }),
     bindVertexArray: () => {},
     uniform1i: () => {},
     uniform1f: (loc, v) => { if (loc) uniform1fCalls.push([loc.name, v]); },
@@ -599,6 +600,20 @@ test('createDomainGLPass bakes once, hits LRU cache across pan/charts, blurs wit
   assert.equal(gl._stats().deletedBufs.length, 1);
 });
 
+// (Thu 24 Dec 2026: the chain's vertex array was kept by value, and after a loss of their context every picture of the pebbles or the drops had a refused call)
+test('once the context was lost and is back, nothing is bound that was made before', () => {
+  resetFlags();
+  const gl = createMockGL(), heard = { webglcontextlost: [], webglcontextrestored: [] }, bound = [], old = { id: 77 };
+  gl.canvas.addEventListener = (what, f) => heard[what].push(f);
+  gl.bindVertexArray = (v) => { if (v) bound.push(v); };
+  const chain = { isReady: () => true, setVisible: () => {}, noteSharpFrame: () => {}, renderToFbo: () => true };
+  const pass = createDomainGLPass(gl, old, chain), model = makeModel(parseSignature('*238'));
+  const draw = () => { bound.length = 0; return pass.render({ kind: 'H', model, W: 800, H: 800, dpr: 2, chart: 'disc', dark: true, colors: ['#e06040', '#40a0e0', '#60c060'] }).rendered; };
+  assert.ok(draw() && bound.length && bound.every((v) => v === old));
+  for (const what of ['webglcontextlost', 'webglcontextrestored']) for (const f of heard[what]) f({});
+  assert.ok(draw() && bound.length && !bound.includes(old));
+});
+
 test('a wallpaper is baked at the screen\'s own scale: one bake for every zoom, and its bands, marks and mirrors as wide in it as the other painter draws them', () => {
   // His note of Fri 11 Dec 2026, 22:04: "If I zoom out, the outline of the thing just appears and disappears". A pixel of
   // the atlas counted for a CSS pixel, so a band was half as wide in it as outside it, and changed in one frame where a
@@ -642,6 +657,32 @@ test('fieldBandsOf takes the bands of every hyperbolic surface in the gallery, a
     'an outline alone': { collar: [Object.assign([...collar[0]], collar[0], { outlineOnly: true })] }, 'a level': { collar: [Object.assign([...collar[0]], collar[0], { level: 1 })] }, 'no bands': { collar: [] },
   })) assert.equal(fieldBandsOf({ ...o, ...with_ }), null, what);
   assert.equal(fieldBandsOf({ ...o, funnels: [{}] }, true).length, 4, 'on the disc they are laid over a funnel\'s tint');
+});
+
+// The Rings are bands too, but no `fine` ones, and until Thu 24 Dec 2026 the moving half-plane had them from the atlas: at
+// the iPad's size 3333's picture changed by 4 % of white, at the worst place by all of it, as a hand came down, and by 6
+// when it stopped. The class of his note above, in a print that was left out of its mend.
+const ringsIn = (sig) => { const m = makeModel(parseSignature(sig)), fs = featuresOf(m), made = printOf(m, Object.fromEntries(fs.map((f) => [f.key, 0])), 'rings'); return { m, collar: fs.map((f) => made[f.key] || null) }; };
+test('the Rings go into the half-plane\'s field, as wide as they rest there; the disc, Klein\'s chart and the band, which rest with the atlas, keep it', () => {
+  const sigs = [...new Set(Object.values(CARDS).map((c) => c.ascii || c.sig))].filter((sig) => makeModel(parseSignature(sig)).kind === 'H');
+  for (const sig of sigs) {
+    const { collar } = ringsIn(sig), n = collar.filter(Boolean).length, o = { collar, colors: collar.map(() => '#40a0e0'), commas: {}, cones: null }, got = fieldBandsOf(o, false, true);
+    assert.equal(got && got.length, n, `${sig}: all ${n} of its features`);
+    assert.ok(got.every((b) => b.least === 0.5 && b.wmax === 11 && b.rib === 0.075), `${sig}: ${JSON.stringify(got[0])}`);
+    assert.equal(fieldBandsOf(o), null, `${sig}: and nowhere else`);
+  }
+  assert.ok(fieldBandsOf({ collar: voronoiOf('3333').collar }, false, true).every((b) => b.least === 0), 'a fine band pales, as it did');
+  resetFlags();
+  const { m, collar } = ringsIn('3333'), gl = createMockGL(), baked = [], told = [];
+  Object.assign(gl, { MIN: 0x8007, RGBA16F: 0x881a, HALF_FLOAT: 0x140b, uniform4fv() {}, uniform3fv: (loc, v) => { if (loc && loc.name === 'uBand') told.push([...v.slice(0, 3)].map((x) => +x.toFixed(3))); } });
+  const ext = gl.getExtension, link = gl.linkProgram; gl.getExtension = (name) => (name === 'EXT_color_buffer_float' ? {} : ext(name));
+  gl.linkProgram = (p) => { link(p); p.uniformNames.push('uBands', 'uField', 'uBand', 'uBandInk', 'uBandLeast', 'uBandLaw', 'uBandOver'); };
+  const chain = { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: (_fbo, w, _h, opts) => { if (opts.clear !== false) baked.push([opts.bandField ? opts.bandField.length : 0, !!opts.wholeBands]); return true; } };
+  const pass = createDomainGLPass(gl, { id: 9 }, chain), draw = (chart) => { baked.length = told.length = 0; assert.equal(pass.render({ kind: 'H', model: m, W: 900, H: 700, dpr: 2, dark: true, colors: collar.map(() => '#40a0e0'), collar, commas: {}, marks: false, chart }).rendered, true); return [[...baked], [...told]]; };
+  assert.deepEqual(draw('uhp'), [[[4, false], [0, true]], [[0.075, 11, 0.5]]]);
+  assert.deepEqual(draw('band'), [[[0, false]], []]);
+  assert.deepEqual([draw('disc'), draw('klein')], [[[], []], [[], []]], 'from the band\'s own atlas');
+  pass.destroy();
 });
 
 test('the bands\' field: the half-plane has it beside an atlas of its own, the disc and Klein\'s chart beside theirs; baked once, for every pan and zoom, freed with it, and done without where the card cannot draw it', () => {

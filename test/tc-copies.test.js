@@ -35,10 +35,8 @@ function paneOf(kind, { scale = 160 } = {}) {
  * asked, the turns of slack taken (`turns`), and how often the page was told of a change (`told`).
  */
 function overlayOf(model, base, pane) {
-  let cb = null, slack = null;
+  let slack = null;
   globalThis.window = { devicePixelRatio: 1 };
-  globalThis.requestAnimationFrame = (f) => { cb = f; return 1; };
-  globalThis.cancelAnimationFrame = () => { cb = null; };
   const calls = { clear: 0, fill: 0, stroke: 0, lineTo: 0, turns: 0, told: 0 };
   const ctx = new Proxy({}, {
     get: (t, k) => (k in t ? t[k] : k === 'clearRect' ? () => { calls.clear++; } : k in calls ? () => { calls[k]++; } : () => {}),
@@ -50,7 +48,7 @@ function overlayOf(model, base, pane) {
     picToDom: picToDomMatrix, defer: (f) => { slack = f; }, onChange: () => { calls.told++; },
   });
   const rest = () => { const f = slack; slack = null; if (!f) return false; calls.turns++; if (f() === true) slack = f; return true; };
-  const picture = () => { const f = cb; cb = null; if (f) f(performance.now()); };
+  const picture = () => over.frame(performance.now());
   return { over, calls, rest, picture, frame: () => { while (rest()); picture(); } };
 }
 
@@ -297,8 +295,6 @@ const near = (a, b, tol, what) => assert.ok(a && b && Math.hypot(a[0] - b[0], a[
 
 /** An overlay on a canvas that draws nothing, over a picture of the kind asked. */
 function overlayOn({ kind, model, domain, group, disc, P }) {
-  globalThis.requestAnimationFrame = () => 1;
-  globalThis.cancelAnimationFrame = () => {};
   const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
   const canvas = { getContext: () => ctx, clientWidth: 400, clientHeight: 400, width: 400, height: 400, hidden: true };
   return createTcOverlay({

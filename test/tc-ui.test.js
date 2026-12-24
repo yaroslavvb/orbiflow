@@ -211,7 +211,7 @@ test('an address says tc= while an assignment is on under the Jets, and reads it
   // (only letters, digits, the dot and the underline: what an address inside a frame may carry)
   assert.match(base.tc, /^[a-z0-9._]+$/);
 
-  const opts = { prints: ['jets', 'chain'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', clampPatZoom: (z) => z, defaultTabOf: () => 'pattern' };
+  const opts = { prints: ['jets', 'chain'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
   assert.equal(lookOf('#k=3333&print=jets', m, opts).tc, '', 'an address that says nothing');
   assert.equal(lookOf('#' + on, m, opts).tc, 'g1_c3.1.0_t2.1.1', 'what the page writes, it reads');
   assert.equal(lookOf('#k=3333&print=jets&tc=p3.102.012', m, opts).tc, 'p3.102.012');
@@ -317,8 +317,7 @@ test('p-1921d119-1217-1148 / n-1216-142339: the card names a generator by its ch
       }
     }
   }
-  // the row: the chip where the letter was, the kind beside it; what the checks read of a generator is as it was, with the name added
-  assert.match(src, /<span class="tc-name" title="\$\{esc\(name \+ ': ' \+ genLabel\(g\.what\)(?: \+ ' · right-click to centre')?\)\}">\$\{genChipHtml\(nm\)\}<\/span><span class="tc-what">\$\{esc\(lab\)\}<\/span>/);
+  // what the checks read of a generator is as it was, with the name added (the row itself is read in test/gen-names.test.js)
   assert.match(src, /gens: view\.gens\.map\(\(g, i\) => \(\{ name: nameOf\(g, view\.set\), label: shown\(view, i\)\.label, what: genLabel\(g\.what\),/);
   assert.doesNotMatch(css, /\.tc-name \{[^}]*background/, 'no badge behind the name: the chip is the mark and the name');
   assert.match(css, /\.gen-name \{[^}]*font-weight: 700;/, 'the name is bold, as the cut cards write a feature\'s');

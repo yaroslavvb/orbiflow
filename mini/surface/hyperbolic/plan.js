@@ -9,8 +9,6 @@ const kinds = { o: 'port', m: 'mirror', h: 'halfFunnel', x: 'cross' };
 const points = (letter, kind, orders) =>
   orders.map((order, i) => ({ name: letter + i, kind, order, cusp: order === Infinity }));
 const sideOf = (end, side, kind = end.kind) => ({ ...end, name: end.name + side, side, kind });
-// Lengths have five decimals. In exact ones Quotient would find more symmetries.
-const round = (n) => Math.round(n * 1e5) / 1e5;
 
 // Start with sides that touch a common incircle. Each vertex accounts for
 // two equal arcs between adjacent contact points. The radius then gives the
@@ -36,7 +34,7 @@ function workshop(funnels) {
   const cuts = [];
   function cut(name = '', length = 2.4, twist = 0) {
     const open = name[0] === 'm' && name.slice(1) < funnels;
-    cuts.push({ name, length: round(length), twist });
+    cuts.push({ name, length, twist });
     return { name, kind: open ? 'funnel' : kinds[name[0]], cut: cuts.at(-1) };
   }
   // Trade a run of ends for one cut, with a pair of pants at each junction.
@@ -72,8 +70,7 @@ export function planFor(signature) {
   const turns = points('k', 'corner', corners);
   // The corners along each funnel, which has none, and each segment of a mirror.
   const rims = [...Array(funnels).fill([]), ...segments].map((cs) => turns.splice(0, cs.length));
-  // The default view starts from the piece numbered root, unless a central
-  // plan has it start from the innermost one.
+  // The default view starts from the piece numbered root.
   const plan = { ...signature, rims, doubled, parts, cuts, root: 0 };
 
   // Close the corners of a crown with its neck and the reflected neck. The
@@ -113,7 +110,6 @@ export function planFor(signature) {
       units === 2 && i === handles - 1 ? pair : joiner(pair, () => cut('', 3.6))(),
     );
     plan.root = partition([...links, ...cones, ...necks, ...caps], () => 3.6, 5, Math.floor);
-    plan.central = handles && funnels && !cones.length && !corners.length && units <= 5;
     rims.forEach((rim, i) => collar(rim, necks[i]));
     const along = rims.map((rim, i) => (rim.length ? rim : [necks[i]]));
     plan.features = [...alone([...cones, ...ports.flat()]), ...along, ...alone(caps)];

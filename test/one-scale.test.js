@@ -263,7 +263,7 @@ test('an address says nothing of the scales, and reads nothing of them', () => {
   const has = (a) => /(^|&)multi=/.test(a);
   assert.equal(has(fullAddress(base)), false, 'not said, whatever the fluid was told through the API');
   assert.equal(has(fullAddress({ ...base, jetsViscosity: 0.25 })), false);
-  const opts = { prints: ['jets', 'chain'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', clampPatZoom: (z) => z, defaultTabOf: () => 'pattern' };
+  const opts = { prints: ['jets', 'chain'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
   // (an address of Tue 8 or Wed 9 Dec 2026 that says multi=1 or multi=0 opens at one scale, as every address does now)
   assert.equal(lookOf('#k=3333&print=jets&multi=1', m, opts).multi, undefined);
   assert.equal(lookOf('#k=3333&p=01a.a23&c=1.3_0_0&print=jets&multi=0&z=4', m, opts).multi, undefined);

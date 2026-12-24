@@ -11,7 +11,7 @@ import { parseSignature, makeModel, featuresOf } from '../src/model.js';
 import { lookOf } from '../src/page-address.js';
 
 const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const OPTS = { prints: ['jets'], eye0: { az: 0, el: 0, zoom: 1 }, flatChartOf: () => 'plane', clampPatZoom: (v) => v, defaultTabOf: () => 'pattern' };
+const OPTS = { prints: ['jets'], eye0: { az: 0, el: 0, zoom: 1 }, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
 
 test('the thumb stops anywhere between two steps, and a whole step holds it over a few px', () => {
   for (const [n, px] of [[1, 120], [1, 560], [3, 160], [6, 160], [6, 560], [12, 160]]) {

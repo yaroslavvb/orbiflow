@@ -15,19 +15,19 @@ export const QUAD_VS = `${GLSL_HEAD}void main() {
   gl_Position = vec4(x, y, 0.0, 1.0);
 }`;
 
-/** sRGB <-> linear color conversion GLSL helpers. */
+/** sRGB <-> linear color conversion GLSL helpers, in GLSL of both versions. */
 export const SRGB_GLSL = `
 vec3 srgbToLin(vec3 c) {
   c = max(c, vec3(0.0));
   vec3 lo = c / 12.92;
   vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4));
-  return mix(hi, lo, lessThanEqual(c, vec3(0.04045)));
+  return mix(lo, hi, step(vec3(0.04045), c));
 }
 vec3 linToSrgb(vec3 c) {
   c = max(c, vec3(0.0));
   vec3 lo = 12.92 * c;
   vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
-  return clamp(mix(hi, lo, lessThanEqual(c, vec3(0.0031308))), 0.0, 1.0);
+  return clamp(mix(lo, hi, step(vec3(0.0031308), c)), 0.0, 1.0);
 }`;
 
 /** Premultiplied sRGB <-> linear helpers (shared by blur3.js and vendor/motion/flow-blur.js). */
@@ -418,7 +418,36 @@ export function fitTarget(gl, T, w, h) {
 
 /** The bound texture read along up to `most` places of a slant, where the card can (`ext`: its EXT_texture_filter_anisotropic, or null). */
 export function setAnisotropy(gl, target, ext, most) {
-  if (ext) gl.texParameterf(target, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(most, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1));
+  if (ext) gl.texParameterf(target, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(most, limitsOf(gl).slant));
+}
+
+/** What the page's painters ask a card to turn on, whichever of them a context is for. */
+const EXTENSIONS = ['KHR_parallel_shader_compile', 'EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear', 'EXT_disjoint_timer_query_webgl2'];
+const limits = new WeakMap();
+
+export const slantExtOf = (gl) => gl.getExtension?.('EXT_texture_filter_anisotropic') || gl.getExtension?.('MOZ_EXT_texture_filter_anisotropic')
+  || gl.getExtension?.('WEBKIT_EXT_texture_filter_anisotropic') || null;
+
+/** A card's own limits, asked once: the longest side of a texture, and along how many places of a slant one can be read (1: along none). */
+export function limitsOf(gl) {
+  if (!limits.has(gl)) {
+    const ask = (what) => (typeof gl.getParameter === 'function' ? Number(gl.getParameter(what)) : 0), ext = slantExtOf(gl);
+    limits.set(gl, { side: ask(gl.MAX_TEXTURE_SIZE) || 2048, slant: (ext && ask(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) || 1 });
+  }
+  return limits.get(gl);
+}
+
+/**
+ * A context that has just been opened is asked all that any painter will want of it. The browser answers such a question when
+ * the card's process is through with everything that any canvas of the page has sent it: asked at a painter's first use, while
+ * programs were being made, one of them held the page for a second (Chrome, a card that knew none of them, Thu 24 Dec 2026).
+ * The opening has had that wait, and what was asked once the browser answers by itself.
+ */
+export function askAhead(gl) {
+  if (!gl || typeof gl.getExtension !== 'function' || gl.isContextLost?.()) return gl;
+  for (const name of EXTENSIONS) gl.getExtension(name);
+  limitsOf(gl);
+  return gl;
 }
 
 /** Begin a picture in `fbo`, w x h: bound and clear, with no scissor and no blending. */
@@ -432,9 +461,12 @@ export function clearTarget(gl, fbo, w, h) {
 }
 
 /** One full-screen pass into `fbo`, w x h, counted as an 'fboPasses' (the cusps', the zoom children's; fluid-gl.js's
- *  own funnel leaves a viewport it has set alone). */
-export function drawFullscreen(gl, fbo, w, h, perfHooks) {
+ *  own funnel leaves a viewport it has set alone). The target is emptied first, but where the pass is laid `over` what is
+ *  there: a card that draws by tiles (every Apple one) else reads into them, from memory, all that is about to be painted
+ *  over. Of the Jets' 34 passes at rest at his iPad's size 29 began so, 53 MB a frame (23 Dec 2026). */
+export function drawFullscreen(gl, fbo, w, h, perfHooks, over = false) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  if (!over) gl.clear(gl.COLOR_BUFFER_BIT);
   gl.viewport(0, 0, w, h);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('fboPasses', 1);

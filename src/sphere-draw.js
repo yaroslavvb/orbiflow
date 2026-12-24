@@ -902,7 +902,7 @@ function drawStereo(ctx, p) {
     chart: chartId === PROJDISC_ID ? 'projdisc' : (chartId === LAMBERT_ID ? 'lambert' : 'stereo'), G, W, H, cx, cy, Rpx, viewS, o, nS, selCS, dark, ink, byFS,
   });
   ctx.restore();
-  if (isDisc && (!isFluid || chartId === PROJDISC_ID)) drawSphereDiscRim(ctx, cx, cy, Rpx, dark, chartId === PROJDISC_ID);
+  if (isDisc && p.rim && (!isFluid || o.underPaint || chartId === PROJDISC_ID)) drawSphereDiscRim(ctx, cx, cy, Rpx, dark, chartId === PROJDISC_ID);
 }
 
 // ===============================================================================================================
@@ -1366,11 +1366,11 @@ export function createSphereDrawer(labelTracker, sharedChooser = null) {
   const peirceCache = { key: '', collar: null, commas: null, weave: null, data: null };
   const labelChooser = sharedChooser || createCopyLabelChooser();
   return function drawSphereProjected(ctx, G, o, helpers) {
-    const { chartId } = G, { ground, edge, ink, dark, isFluid, marksOff, roundOutline, commaStats, markStats } = helpers;
+    const { chartId } = G, { ground, edge, ink, dark, isFluid, marksOff, rim = true, roundOutline, commaStats, markStats } = helpers;
     if (isFluid && o.fluidOverlaySkip) return;
     const isDisc = chartId === PROJDISC_ID || chartId === LAMBERT_ID;
     const p = {
-      G, o, ground, edge, ink, dark, isFluid, marksOff, roundOutline, commaStats, markStats, labelTracker, labelChooser,
+      G, o, ground, edge, ink, dark, isFluid, marksOff, rim, roundOutline, commaStats, markStats, labelTracker, labelChooser,
       scS: o.scene, viewS: viewOf(o), nS: featureCount(o), selCS: (o.sel && o.sel.cones) || new Set(),
       isDisc, zCut: chartId === PROJDISC_ID ? -0.02 : (chartId === LAMBERT_ID ? -0.992 : G.zCut),
     };

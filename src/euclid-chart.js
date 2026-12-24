@@ -5,7 +5,8 @@
 import { I3, mul as mul3 } from './hyp.js';
 import { axisTurn } from './gl-math.js';
 import { dot3, cross3, unit3 as norm3 } from './tc-group.js';
-import { chartMeant, chartNamed, clampZoom, farCorner, onBall } from './chart-common.js';
+import { AREA } from './flat.js';
+import { chartMeant, chartNamed, clampZoom, farCorner, onBall, ZOOM_MAX } from './chart-common.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 export const EUCLID_WALLPAPER_CHARTS = ['plane', 'proj', 'riemann'];
@@ -200,15 +201,33 @@ export function stepRiemannView(R, fromS2, toS2) {
 }
 
 /**
- * Apply an SO(3) rotation around the view Z-axis by `angle` radians (left-multiplies R).
+ * Apply an SO(3) rotation by `angle` radians (left-multiplies R) about the point `at` of the sphere, a unit vector in view
+ * space, which stays where it is; about the line of sight where none is given.
  */
-export function spinRiemannView(R, angle) {
+export function spinRiemannView(R, angle, at = null) {
   const base = fixSO3(R);
   if (!Number.isFinite(angle) || angle === 0) return base;
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  const rz = [c, -s, 0, s, c, 0, 0, 0, 1];
-  return fixSO3(mul3(rz, base));
+  const [x, y, z] = at || [0, 0, 1];
+  return fixSO3(mul3(axisTurn(x, y, z, angle), base));
+}
+
+/**
+ * How far the turn of that sphere from the view `was` to G's own takes the picture, px: no less than the place in it that goes farthest. Where
+ * the ball is no larger than the picture that is its edge. Far in, two fingers' turn about a place between them takes the picture a few px, and
+ * the edge, far outside it, thousands.
+ */
+export function riemannTurnPx(G, was, W, H) {
+  const now = G.riemannView, w = [0, 0, 0], at = (x, y) => onBall((x - G.cx) / G.Rpx, (G.cy - y) / G.Rpx);
+  if (!now || !was) return 0;
+  // (w: the turn's axis, as long as the sine of its angle)
+  let cos = -0.5;
+  for (let k = 0; k < 3; k++) {
+    const a = [was[k], was[3 + k], was[6 + k]], b = [now[k], now[3 + k], now[6 + k]], c = cross3(a, b);
+    cos += 0.5 * dot3(a, b); for (let i = 0; i < 3; i++) w[i] += 0.5 * c[i];
+  }
+  const sin = Math.hypot(...w), mid = at(0.5 * W, 0.5 * H), goes = sin > 1e-15 ? Math.hypot(...cross3(w, mid)) / sin : 1;
+  const reach = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(...at(x, y).map((v, i) => v - mid[i]))));
+  return Math.atan2(sin, cos) * Math.min(1, goes + reach) * G.Rpx;
 }
 
 // ---- Chart geometry & projections ----
@@ -402,6 +421,31 @@ const _scaleTmp = [0, 0, 0];
  */
 export function euclidScaleAt(G, p) {
   return projectEuclidInto(G, p, _scaleTmp)[2];
+}
+
+/**
+ * The most that any place of a flat surface's chart is magnified, as an address may open it, where that is not 8: on the
+ * ring the strip closes on itself, and past a thousand times a shader's own numbers are too coarse for the ball. More than 8
+ * is a wallpaper's alone, whose pieces grow small without end: a rosette's one goes from the middle to infinity.
+ */
+const ZOOM_ENDS = { ring: 3.2, riemann: 1000 };
+export const euclidZoomMax = (chart, subtype = 'wallpaper') => Math.min(ZOOM_ENDS[chart] ?? ZOOM_MAX, subtype === 'wallpaper' ? Infinity : ZOOM_MAX);
+
+/**
+ * How far the picture is magnified at most about its place (x, y): until one piece of the surface there is as high as the
+ * picture, and no less than 8 times. In the plane every place is alike. On Riemann's sphere the pieces are smaller the nearer
+ * they lie to the plane's infinity: 174 px from it at the laptop's size the end is 53, 40 px from it 1,000, and at the point
+ * itself there is none but the chart's own. His word of Mon 21 Dec 2026, 12:50 (n-1218-100234): "The infinite zoom should be
+ * point-dependent, so on the Riemann sphere I should be able to keep zooming in infinitely. But on a flat wallpaper group,
+ * it doesn't make sense to zoom beyond a certain point, so establish reasonable limits."
+ */
+export function euclidZoomEnd(G, x, y) {
+  const most = euclidZoomMax(G.chart, G.subtype);
+  if (!(most > ZOOM_MAX)) return most;
+  // (beside the ball: the nearest place of its edge)
+  const dx = x - G.cx, dy = y - G.cy, k = Math.min(1, (0.999 * G.Rpx) / Math.hypot(dx, dy));
+  const at = unprojectEuclid(G, G.cx + k * dx, G.cy + k * dy), px = Math.sqrt(AREA) * euclidScaleAt(G, at.p) / G.zoom;
+  return Math.max(ZOOM_MAX, Math.min(most, Math.min(G.W, G.H) / px));
 }
 
 /**

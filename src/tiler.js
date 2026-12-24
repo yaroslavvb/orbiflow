@@ -26,6 +26,9 @@ export function createIncrementalTiler() {
   const queue = [];
   const evicted = [];
   const tilePool = [];
+  // (the tile of each number. A set tells a tile by its number and not by its place in the list: a tile that goes moves
+  // all those after it, and each of them was looked up in the set at every step to be told its new place)
+  const byNo = [], freeNos = [];
   let geoRef = null;
   let RRef = NaN;
   let lastViewR = NaN;
@@ -60,6 +63,7 @@ export function createIncrementalTiler() {
     if (t) {
       t.y = y;
       t.par = par;
+      t.near = 0;
       if (needM && !t.M) t.M = [0, 0, 0, 0, 0, 0, 0, 0, 0];
       t.inView = true;
       t.isBoundary = false;
@@ -70,20 +74,26 @@ export function createIncrementalTiler() {
       t.feats = null;
       return t;
     }
-    return {
-      y, par,
+    const no = nextNo();
+    if (freeNos.length) freeNos.pop();
+    return (byNo[no] = {
+      y, par, no,
+      near: 0,                    // (which of its neighbours, geo.nb[y][par], are known to be in the set: a bit each. There are 15 at the most)
       Ma: [0, 0, 0, 0, 0, 0, 0, 0, 0],
       Mca: [0, 0, 0, 0, 0, 0, 0, 0, 0],
       Mc: [0, 0, 0, 0, 0, 0, 0, 0, 0],
       M: needM ? [0, 0, 0, 0, 0, 0, 0, 0, 0] : null,
       cx: 0, cy: 0, cz: 0,
       inView: true, isBoundary: false, bMask: 0, _featEpoch: 0, _lineEpoch: 0, feats: null,
-    };
+    });
   }
+  /** The number that the next tile acquired will have. */
+  const nextNo = () => (tilePool.length ? tilePool[tilePool.length - 1].no : freeNos.length ? freeNos[freeNos.length - 1] : byNo.length);
 
   function releaseTile(t) {
     t.feats = null;
     if (tilePool.length < 20000) tilePool.push(t);
+    else { byNo[t.no] = null; freeNos.push(t.no); }
   }
 
   function releaseActive() {
@@ -133,7 +143,7 @@ export function createIncrementalTiler() {
     activeSet.clear();
     releaseActive();
     queue.length = 0;
-    evicted.length = 0;
+    while (evicted.length) releaseTile(evicted.pop());
     maxHexR = geoMaxHexR(geo);
     const start = tileHere(geo) || rootTile(geo);
     walk(geo, start, R, max, needM, activeSet, active, uf);
@@ -182,7 +192,7 @@ export function createIncrementalTiler() {
     const uCoreZ = useUf ? useUf.coreZ : 0;
     job.uCoreNearZ = uCoreZ > 0 ? Math.cosh(Math.acosh(Math.max(1, uCoreZ)) + 2 * geoMaxHexR(geo) + 0.15) : 0;
     first.inView = coshGapLe(geo.hc[startY], first.Mc[6], first.Mc[7], fz, job.zmax, job.shmax);
-    job.set.addIdxXYZ(first.y, first.par, fx, fy, fz, TileSet.slack(fz), 0);
+    job.set.addIdxXYZ(first.y, first.par, fx, fy, fz, TileSet.slack(fz), first.no);
     job.list.push(first);
     job.q = 0;
   }
@@ -195,7 +205,7 @@ export function createIncrementalTiler() {
     for (; q < into.length && into.length < max; q++) {
       const t = into[q], list = nb[t.y][t.par], a = t.Mca;
       const a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5], a6 = a[6], a7 = a[7], a8 = a[8];
-      let bMask = 0;
+      let bMask = 0, near = 0;
       for (let k = 0; k < list.length; k++) {
         const r = list[k], b = r.Mc, ry = r.y;
         const b2 = b[2], b5 = b[5], b8 = b[8];
@@ -222,8 +232,8 @@ export function createIncrementalTiler() {
           cx = a0 * b2 + a1 * b5 + a2 * b8;
           cy = a3 * b2 + a4 * b5 + a5 * b8;
         }
-        const idx = into.length;
-        if (!set.addIdxXYZ(ry, r.par, cx, cy, cz, TileSet.slack(cz), idx)) continue;
+        near |= 1 << k;                                                // (taken now, or there already)
+        if (!set.addIdxXYZ(ry, r.par, cx, cy, cz, TileSet.slack(cz), nextNo())) continue;
         const m0 = a0 * b0 + a1 * b3 + a2 * b6;
         const m1 = a0 * b1 + a1 * b4 + a2 * b7;
         const m3 = a3 * b0 + a4 * b3 + a5 * b6;
@@ -242,6 +252,7 @@ export function createIncrementalTiler() {
         into.push(nt);
         if (into.length >= max) break;
       }
+      t.near = near;
       if (bMask) { t.isBoundary = true; t.bMask = bMask; }
       if (sliced && (++processed & 63) === 0 && performance.now() >= deadline) {
         job.q = q + 1;
@@ -519,7 +530,7 @@ export function createIncrementalTiler() {
     const rv3 = relView[3], rv4 = relView[4], rv5 = relView[5];
     const rv6 = relView[6], rv7 = relView[7], rv8 = relView[8];
     const hc = geo.hc, nb = geo.nb, Ci = geo.Ci;
-    const zEvictLim = fillZLim(hc, zEvict, shEvict, 1);
+    const zEvictLim = fillZLim(hc, zEvict, shEvict, 1), zCovLim = fillZLim(hc, zCov, shCov, 1);
     const zCenterLim = fillZLim(hc, maxCenterGap, shCenter, 1);
     const { cosA: uCos, sinA: uSin, xMin: uXMin, xMax: uXMax, maxDen: uMaxDen, sh: uSh, coreZ: uCoreZ, band: uBand = false } = uf || NO_FRUSTUM;
     const evBand = uBand ? bandWindow(uf.xHalf + 0.15, uf.slack + 0.1, uf.maxDen, 0) : null;
@@ -536,11 +547,7 @@ export function createIncrementalTiler() {
       const t = active[i], a = t.Mca, ty = t.y, H = hc[ty];
       const a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5], a6 = a[6], a7 = a[7], a8 = a[8];
       const m8 = rv6 * a2 + rv7 * a5 + rv8 * a8;
-      if (m8 > zEvictLim[ty]) {
-        activeSet.deleteAt(ty, t.par, a2, a5, a8, i);
-        evicted.push(t);
-        continue;
-      }
+      if (m8 > zEvictLim[ty]) { evicted.push(t); continue; }
       const mc2 = rv0 * a2 + rv1 * a5 + rv2 * a8;
       const mc5 = rv3 * a2 + rv4 * a5 + rv5 * a8;
       let inFrustum = true;
@@ -551,26 +558,20 @@ export function createIncrementalTiler() {
           const rx = uCos * mc2 - uSin * mc5;
           const ryU = uSin * mc2 + uCos * mc5;
           const den = uBand ? m8 : m8 - ryU, far = uBand ? Math.abs(ryU) : den;
-          if (m8 > evCoreZ && (far > evMaxDen || rx < evXMin * den - evSh || rx > evXMax * den + evSh)) {
-            activeSet.deleteAt(ty, t.par, a2, a5, a8, i);
-            evicted.push(t);
-            continue;
-          }
+          if (m8 > evCoreZ && (far > evMaxDen || rx < evXMin * den - evSh || rx > evXMax * den + evSh)) { evicted.push(t); continue; }
           inFrustum = far <= uMaxDen && rx >= uXMin * den - uSh && rx <= uXMax * den + uSh;
         }
       }
       const m6 = rv6 * a0 + rv7 * a3 + rv8 * a6;
       const m7 = rv6 * a1 + rv7 * a4 + rv8 * a7;
+      // (how near it comes is asked in full by the middle alone, where the least of it counts; elsewhere whether it is within reach is enough)
       let inRad;
-      if (!H.flat && m8 <= zView && m8 > zCenterLim[ty]) {
-        inRad = true;
+      if (m8 > zCenterLim[ty]) {
+        inRad = (!H.flat && m8 <= zView) || coshGapLe(H, m6, m7, m8, zView, shView);
+        if (!inRad && !coshGapLe(H, m6, m7, m8, zEvict, shEvict)) { evicted.push(t); continue; }
       } else {
         const g = coshGapRow(H, m6, m7, m8, zEvict, shEvict);
-        if (g > zEvict) {
-          activeSet.deleteAt(ty, t.par, a2, a5, a8, i);
-          evicted.push(t);
-          continue;
-        }
+        if (g > zEvict) { evicted.push(t); continue; }
         if (g < minGap) minGap = g;
         inRad = g <= zView;
       }
@@ -588,11 +589,7 @@ export function createIncrementalTiler() {
         if (!t.M) t.M = [0, 0, 0, 0, 0, 0, 0, 0, 0];
         mulInto(t.M, mc, Ci[ty]);
       }
-      if (write !== i) {
-        activeSet.updateIdx(ty, t.par, a2, a5, a8, i, write);
-        active[write] = t;
-      }
-      write++;
+      active[write++] = t;
     }
     active.length = write;
 
@@ -601,6 +598,7 @@ export function createIncrementalTiler() {
     }
 
     // Mark surviving neighbors of evicted tiles as boundary seeds
+    for (let eIdx = 0; eIdx < evicted.length; eIdx++) { const e = evicted[eIdx]; activeSet.deleteAt(e.y, e.par, e.Mca[2], e.Mca[5], e.Mca[8], e.no); }
     for (let eIdx = 0; eIdx < evicted.length; eIdx++) {
       const e = evicted[eIdx], list = nb[e.y][e.par], a = e.Mca;
       const a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5], a6 = a[6], a7 = a[7], a8 = a[8];
@@ -610,10 +608,12 @@ export function createIncrementalTiler() {
         const cz = a6 * b2 + a7 * b5 + a8 * b8;
         const cx = a0 * b2 + a1 * b5 + a2 * b8;
         const cy = a3 * b2 + a4 * b5 + a5 * b8;
-        const nIdx = activeSet.findIdxXYZ(r.y, r.par, cx, cy, cz, TileSet.slack(cz));
-        if (nIdx >= 0) {
-          active[nIdx].isBoundary = true;
-          active[nIdx].bMask |= 15;
+        const no = activeSet.findIdxXYZ(r.y, r.par, cx, cy, cz, TileSet.slack(cz));
+        if (no >= 0) {
+          const n = byNo[no];
+          n.isBoundary = true;
+          n.bMask |= 15;
+          n.near = 0;                                                    // (which of them it was is not looked up: they are all asked again, once)
         }
       }
       releaseTile(e);
@@ -697,15 +697,16 @@ export function createIncrementalTiler() {
     for (; qHead < queue.length && active.length < max; qHead++) {
       const t = queue[qHead], list = nb[t.y][t.par], a = t.Mca;
       const a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5], a6 = a[6], a7 = a[7], a8 = a[8];
-      let bMask = 0;
+      let bMask = 0, near = t.near;
       for (let k = 0; k < list.length; k++) {
+        // (a neighbour known to be there needs no asking; one that is not is looked for in the set only when it is in sight. Until 24 Dec 2026
+        // every neighbour of every tile of the rim was looked for in every picture: 27 thousand look-ups for the 4 thousand tiles of oo in the band)
+        if (near & (1 << k)) continue;
         const r = list[k], b = r.Mc, ry = r.y;
         const b2 = b[2], b5 = b[5], b8 = b[8];
         const acz = a6 * b2 + a7 * b5 + a8 * b8;
         const acx = a0 * b2 + a1 * b5 + a2 * b8;
         const acy = a3 * b2 + a4 * b5 + a5 * b8;
-        const slack = TileSet.slack(acz);
-        if (activeSet.hasXYZ(ry, r.par, acx, acy, acz, slack)) continue;
         const cm8 = rv6 * acx + rv7 * acy + rv8 * acz;
         let cm2 = 0, cm5 = 0, haveCmXY = false;
         if (uf && cm8 > uCoreZ) {
@@ -720,6 +721,7 @@ export function createIncrementalTiler() {
           if (rx < uXMin * den - uSh) { bMask |= 4 | coreBit; continue; }
           if (rx > uXMax * den + uSh) { bMask |= 8 | coreBit; continue; }
         }
+        if (cm8 > zCovLim[ry]) { bMask |= 1; continue; }
         const b0 = b[0], b1 = b[1], b3 = b[3], b4 = b[4], b6 = b[6], b7 = b[7];
         const am0 = a0 * b0 + a1 * b3 + a2 * b6;
         const am1 = a0 * b1 + a1 * b4 + a2 * b7;
@@ -730,8 +732,8 @@ export function createIncrementalTiler() {
         const cm6 = rv6 * am0 + rv7 * am3 + rv8 * am6;
         const cm7 = rv6 * am1 + rv7 * am4 + rv8 * am7;
         if (!coshGapLe(hc[ry], cm6, cm7, cm8, zCov, shCov)) { bMask |= 1; continue; }
-        const idx = active.length;
-        if (!activeSet.addIdxXYZ(ry, r.par, acx, acy, acz, slack, idx)) continue;
+        near |= 1 << k;                                                  // (taken now, or there already)
+        if (!activeSet.addIdxXYZ(ry, r.par, acx, acy, acz, TileSet.slack(acz), nextNo())) continue;
         const tile = acquireTile(ry, r.par, needM);
         const dMca = tile.Mca, dMc = tile.Mc;
         dMca[0] = am0; dMca[1] = am1; dMca[2] = acx;
@@ -754,6 +756,7 @@ export function createIncrementalTiler() {
         addedCount++;
         if (active.length >= max) break;
       }
+      t.near = near;
       if (active.length < max) {
         if (bMask) { t.isBoundary = true; t.bMask = bMask; }
         else { t.isBoundary = false; t.bMask = 0; }

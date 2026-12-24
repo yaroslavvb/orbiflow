@@ -1,7 +1,6 @@
 // A link says what is on the screen. It names the print, the chart and the path by id,
 // and leaves out usual settings. A chosen place is not in it, only where the camera is.
 import { charts, zoomRange } from '../charts.js';
-import { roundRate } from '../clock.js';
 
 // A link names a surface, or opens the landing pattern.
 const landing = { sig: '*642', tc: 'c2.0.0.1_t2.0.0.1' };
@@ -35,7 +34,8 @@ const readView = (v) => v && { numbers: numbers(v.replace(/_f$/, '')), turned: v
 export function decode(hash, search = '') {
   // The page's own query may set the shutter for a link that does not.
   const link = { ...usual, shutter: read(search).shutter ?? usual.shutter, ...read(hash) };
-  const { k, tc, chart, dir, shutter, z } = link;
+  // The full app can turn Riemann's ball. Its z and pan are about another place then than here.
+  const { k, tc, chart, dir, rate, shutter, z, ball } = link;
   const pan = numbers(link.pan);
   return {
     ...(k == null ? landing : { sig: k, tc }),
@@ -47,11 +47,11 @@ export function decode(hash, search = '') {
     playing: link.play === '1',
     paused: link.paused === '1',
     marks: link.marks === '1',
-    rate: roundRate(link.rate),
-    shutter: within(shutter, [0, 100]) ? +shutter : usual.shutter,
+    rate,
+    shutter,
     v: readView(link.v),
-    zoom: within(z, zoomRange) ? +z : undefined,
-    pan: pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
+    zoom: !ball && within(z, zoomRange) ? +z : undefined,
+    pan: !ball && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
     pose: readCamera(link.camera),
   };
 }

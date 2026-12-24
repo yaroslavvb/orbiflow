@@ -119,6 +119,7 @@ section('his note of Mon 14 Dec 2026, 08:03, on o\'s Clocks in the projective di
           seen.push([k.ball ? k.moments : 0, k.scale]);
         }
         const made = M.take(), q = f.fidelity.get();
+        await S.frames(25);      // (a look at a picture that moves is judged with the looks after it)
         return {
           made,
           least: Math.min(...seen.map((v) => v[0])),
@@ -126,7 +127,7 @@ section('his note of Mon 14 Dec 2026, 08:03, on o\'s Clocks in the projective di
           scale: Math.min(...seen.map((v) => v[1])),
           ghosts: q.ghost.ghostFrames - g0,
           moved: q.ghost.movingFrames,
-          pops: q.events.map((e) => e.kind),
+          pops: f.fidelity.get().events.map((e) => e.kind),
         };
       });
       await ctx.close();

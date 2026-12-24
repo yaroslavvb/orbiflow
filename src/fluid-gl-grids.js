@@ -243,10 +243,14 @@ export function installGrids(ctx) {
 
   function setPassState() { setPassStateGl(ctx.gl, ctx.emptyVao); }
 
-  /** One pass over the whole of `targetFbo` (null: the canvas), the program and its uniforms set. */
+  /**
+   * One pass over the whole of `targetFbo` (null: the canvas), the program and its uniforms set. The target is emptied first, as
+   * drawFullscreen's is (gl-utils.js has why): an ink of 1024 a side is 8 MB.
+   */
   function blit(targetFbo, w, h) {
     const { gl, perfHooks } = ctx;
     gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo);
+    if (targetFbo !== null) gl.clear(gl.COLOR_BUFFER_BIT);
     ctx.syncViewport(w, h);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     ctx.setLastWritten(targetFbo, targetFbo !== null && ctx.simIsFloat);

@@ -55,6 +55,7 @@
 //   The governor (createGovernor, src/governor.js) is handed the fluid's two flags where they are true, asks its
 //   own detector for the rest, and classifies again when a context comes late and while a touch lasts.
 //   src/disc.js asks, by the fluid's rule written out again, at every draw of the globe.
+//   The page's meter (src/meter-probes.js) asks the fluid's detector once, when it is made: how many pictures in a row it looks at.
 // So step 0 of the levers' wave hands no engine the record. Each engine makes its views itself (deviceView, below),
 // from the flags and the class names it holds, at the moment it holds them: in the fluid three names, which stay three.
 //

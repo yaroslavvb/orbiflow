@@ -5,6 +5,7 @@
 //   R.setSurface({ positions: Float32Array(3n), indices: Uint32Array(3m), tint?: Uint8Array(n), uv?: Float32Array(2n), fade?: Float32Array(n),
 //                  round?: { of: Uint8Array(n), c: [[x, y, z], ...] } })      round: which points stand on a ball, and the balls' middles (roundNormals)
 //   R.updatePositions(Float32Array(3n))        same topology, new positions (every animation frame)
+//   R.setCuts([{ p: [x,y,z], size }])          round holes in the sheet: what lies nearer to p than size is not drawn (a renderer made with `cuts`)
 //   R.setLines([{ points: Float32Array(3k), color: [r,g,b], width /*css px*/, alpha = 1, dashed = false, xray = 0.35, fade? }])
 //   R.setMarkers([{ p: [x,y,z], color: [r,g,b], size /*css px*/, shape: 'dot'|'ring'|'square', label? }])
 //   R.setFrame({ center: [x,y,z], radius }, immediate = false)    what must stay in view; eased
@@ -207,6 +208,7 @@ import { openCanvasBounds } from '../../open-space.js';
 import { viewFromAzEl, makeCamera } from './render3d-camera.js';
 import { EXPOSE_LATE_MS, capFor } from './render3d-shutter.js';
 import { hiddenBehind } from './render3d-mesh.js';
+import { MOST_CUTS } from './render3d-shaders.js';
 import { sayNoWebGL, createLostNote } from './render3d-messages.js';
 import { createLabels } from './render3d-labels.js';
 import { restingCamera, createCameraMotion } from './render3d-motion.js';
@@ -227,7 +229,7 @@ function stubRenderer(labelLayer) {
   const nop = () => {};
   return {
     ok: false, gl: null, stats: noStats(), ready: () => true,
-    setSurface: nop, updatePositions: nop, setLines: nop, setMarkers: nop, setFrame: nop, setStyle: nop, render: nop,
+    setSurface: nop, updatePositions: nop, setCuts: nop, setLines: nop, setMarkers: nop, setFrame: nop, setStyle: nop, render: nop,
     onDraw: nop, project: () => [0, 0, false], hidden: (points) => new Array(points.length).fill(false), getView: () => ({ q: view.q.slice(), zoom: view.zoom }),
     setView: nop, resize: nop, reducedMotion: false, setShutter: nop, setTurn: nop, projectStart: () => null,
     blurInfo: () => ({ ok: false, on: false, blurActive: false, moments: 0, travel: 0, gap: 0, capped: false, most: 0, why: 'none', warm: false, draws: 0, smears: 0 }),
@@ -244,10 +246,11 @@ function contextOf(canvas) {
  * Create the renderer on `canvas`. `labelLayer` is an element lying over the canvas (positioned; it need not have
  * the same box); marker labels are placed in it, and it is made click-through.
  * `fast: true` never runs the passes that order three overlapping sheets exactly (3 passes over the surface instead of 5).
+ * `cuts: true`: round holes can be cut into its sheet (R.setCuts); the two programs of its sheet are then its own.
  * `shutter`: is a frame in which only the camera moved exposed over its step (see "The shutter" at the top of the
  * file)? true (the default), false, a number (frames: 0 is off) or a function giving one of them; R.setShutter.
  */
-export function createRenderer(canvas, { labelLayer = null, fast = false, shutter = true } = {}) {
+export function createRenderer(canvas, { labelLayer = null, fast = false, shutter = true, cuts = false } = {}) {
   const gl = contextOf(canvas);
   if (!gl) return stubRenderer(labelLayer);
 
@@ -279,6 +282,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     canvas, gl, labelLayer, style, surf, lineState, markState, cam, M, stats, shot, expo, input,
     G: null,                               // the GL objects (ready); null while the card makes the programs, or the context is lost
     ok: true,                              // false: the card could not make the programs
+    cuts: cuts ? new Float32Array(4 * MOST_CUTS) : null,     // the holes in the sheet, [x, y, z, size] each (setCuts); null: this pane never cuts
     aniso: null,                           // how the card filters a picture that is seen aslant (render3d-passes.js, begin)
     lost: false, inDraw: false, needsDraw: false, rafId: 0,
     cssW: 0, cssH: 0, openW: 0, shiftX: 0, dpr: 1,     // the canvas: its size, what of its width the page leaves open, its density
@@ -297,7 +301,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   } = createCameraMotion(pane, { schedule, invalidate, settleLabels });
   const { begin, ready, toCard, opaqueSheet, drawScene } = createPasses(pane, { fast });
   const { planFrame, drawPlanned, keepShot, setShutter, blurInfo } = createExposure(pane, { matricesOf, frameMatrices, isAnimating, opaqueSheet, drawScene, schedule, drawNow });
-  const { setSurface, updatePositions, setLines, setMarkers, setStyle } = createSetters(pane, { invalidate });
+  const { setSurface, updatePositions, setCuts, setLines, setMarkers, setStyle } = createSetters(pane, { invalidate });
   const lostNote = createLostNote(canvas, labelLayer);
 
   // ---- frame loop ----
@@ -441,7 +445,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     get ok() { return pane.ok; },
     get aniso() { return pane.aniso; },
     gl, stats,
-    ready, setSurface, updatePositions, setLines, setMarkers, setFrame, setStyle,
+    ready, setSurface, updatePositions, setCuts, setLines, setMarkers, setFrame, setStyle,
     render() {
       ready(true);
       if (pane.lost) return;

@@ -14,6 +14,7 @@ import { planeSublatticeVectors } from './plane-sublattice.js';
 import { apply, inv, mul } from './hyp.js';
 import { doubleDomain } from './double-domain.js';
 import { tripleDomain } from './triple-domain.js';
+import { ZOOM_MAX } from './chart-common.js';
 import { radialParam } from './radial-chart.js';
 import { radialPainter, radialViewDraws } from './plan-views.js';
 import { coatGround, coatPixels } from './plan-surface.js';
@@ -291,8 +292,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * and the globe. In another chart, and in the deep camera (hyp-deep-zoom.js), the Pattern is a picture that the stage has not: there the sheet ends as the whole of its own, and goes.
    */
   function endOf(patZoom = page.view.patZoom) {
+    // (a flat surface ends as the plane has it, no nearer than the plane goes: on Riemann's sphere the zoom is the ball's)
+    const zoomNow = page.view.m?.kind === 'E' ? Math.min(ZOOM_MAX, patZoom) : patZoom;
     const { kind } = page.view.m, { off = MIDDLE, deep = null } = disc.placed?.() ?? {}, known = ({ H: ['disc', 'klein'], S: ['globe'] }[kind] || ['plane']).includes(ownChart?.());
-    return { zoom: deep ? 1 : patZoom, off: deep || !(known || kind === 'H') ? MIDDLE : off, meets: known && !deep };
+    return { zoom: deep ? 1 : zoomNow, off: deep || !(known || kind === 'H') ? MIDDLE : off, meets: known && !deep };
   }
   // (waits: the stage is laid for another picture by now, and goes on with the one that it wears until that is drawn: paint)
   let waits = false;

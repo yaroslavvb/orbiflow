@@ -380,6 +380,9 @@ export function formatReproReport(runIdx, totalRuns, ep, result, { replayBuildId
       if (data?.anomalyKinds?.length) fields.push('anomaly samples ' + data.anomalyKinds.join(', '));
       if (data?.resetDuringRun) fields.push('partial counts after meter reset');
       lines.push(`${label} visual checks · ${fields.join(' · ') || 'unavailable'}`);
+      if (data === originalVisual && data?.pops > 0 && ep && !(ep.popRule ?? ep.diagnostics?.popRule)) {
+        lines.push('The recorded pops are of the old rule. A page since 24 Dec 2026 counts far fewer for the same picture, so do not compare it with the replay.');
+      }
       if (hasGhostReadings(originalVisual) || hasGhostReadings(r.visual) || r.visual?.ghostResetDuringRun) {
         lines.push(`${label} estimated ghosting · ${ghostSummary(data)}`);
       }

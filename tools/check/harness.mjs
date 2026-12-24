@@ -340,8 +340,10 @@ export const scissors = async (page, how = 'click') => {
   await page[how]('#dec');
   if (was !== 'surface') await mainTab(page, was);
 };
-// (at rest: nothing moves, and the names, which come up a little after the pattern stops, stand; and the Jets have their picture)
-export const rest = async (page) => { await page.waitForFunction(() => { const s = window.orbiflow.state(); return !s.moving && !s.settling; }, null, { timeout: 15000 }); await waitFrames(page, 2); await pictured(page); };
+/** The page is through with the programs it is making, and with their first draws: until then another painter stands in, with other edges. (Ten seconds at most.) */
+export const programsMade = (page) => page.evaluate(() => Promise.race([window.orbiflow.waitShaders(), new Promise((r) => { setTimeout(r, 10000); })]).then(() => {}));
+// (at rest: nothing moves, and the names, which come up a little after the pattern stops, stand; the Jets have their picture, and the page its programs)
+export const rest = async (page) => { await page.waitForFunction(() => { const s = window.orbiflow.state(); return !s.moving && !s.settling; }, null, { timeout: 15000 }); await programsMade(page); await waitFrames(page, 2); await pictured(page); };
 /** The address in the bar, once the page has written it: a quarter of a second after the picture came to rest (page-url.js). */
 export const addressBar = async (page) => {
   await page.waitForFunction(() => decodeURIComponent(location.hash.slice(1)) === window.orbiflow.state().address, null, { timeout: 5000 }).catch(() => {});

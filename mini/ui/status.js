@@ -22,8 +22,9 @@ export function status(recount) {
     onfocus: tell,
     onclick: recount,
   });
-  const progress = el('progress', { value: 1 });
-  const solve = el('label#solve.floating', { hidden: true }, 'Solving the time reversal…', progress);
+  const task = 'Solving the time reversal…';
+  const solve = el('div#solve.floating', { hidden: true, role: 'progressbar', ariaLabel: task }, task);
+  let solved = 1;
 
   function say(text, mood) {
     if (line.textContent !== text) line.textContent = text;
@@ -41,10 +42,12 @@ export function status(recount) {
   }
   // How much of a solve is done. Most prints need none.
   function solving(part = 1) {
-    if (part === progress.value) return;
-    if (progress.value === 1) say('Solving', 'idle');
-    progress.value = part;
+    if (part === solved) return;
+    if (solved === 1) say('Solving', 'idle');
+    solved = part;
     solve.hidden = part === 1;
+    solve.ariaValueNow = Math.round(100 * part);
+    solve.style.setProperty('--part', 100 * part + '%');
   }
   return { line, solve, report, solving };
 }

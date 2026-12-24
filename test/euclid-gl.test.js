@@ -324,6 +324,8 @@ test('the shade of Riemann\'s sphere is laid once: by the painter on a picture t
     assert.deepEqual(shades({ chart: 'riemann', motion }), has ? [0, true] : [1, false], `in motion, the shutter's program ${has}`);
     assert.deepEqual(shades({ chart: 'riemann', motion, print: 'quotient' }), has ? [0, true] : [1, false], 'a print that has a law');
     assert.deepEqual(shades({ chart: 'riemann', motion, fluid: true, marksAlone: true }), [1, null], 'the marks alone have none, and go through no shutter');
+    // (the projective chart's disc is no ball: the painter's shader gives it no shade, and the shutter is to give it none)
+    assert.deepEqual([shades({ chart: 'proj' }), shades({ chart: 'proj', motion })], [[1, null], [1, false]], 'on the projective chart');
     pass.destroy();
   }
 });
@@ -506,7 +508,9 @@ for (const [sig, subtype, programme] of [
     const mixed = draw(2, { zoomLogDelta: Math.log(2 / 1.823), deltaE: [1, 0, 0.025, 0] });
     assert.deepEqual(mixed.riemannView, previous);
     assert.ok(mixed.travel > 0 && mixed.zoomLogDelta > 0, 'plane motion and zoom both survive');
-    assert.ok(Math.abs(travel - (mixed.travel * disc.scaleE + 0.1 * disc.Rpx() + mixed.zoomLogDelta * Math.hypot(width, height) / 2)) < 0.001);
+    // (the turn goes no less far than the picture's corner does, and not as far as the ball's edge, which is outside at this zoom)
+    const corner = Math.hypot(width, height) / 2, turned = travel - mixed.travel * disc.scaleE - mixed.zoomLogDelta * corner;
+    assert.ok(turned >= 0.1 * corner && turned < 0.1 * disc.Rpx() - 1, `the turn is told as ${turned} px, where the corner goes ${0.1 * corner} and the edge ${0.1 * disc.Rpx()}`);
     assert.equal(draw(2), undefined, 'rest after a mixed movement is sharp');
     loop.resetOnLoad();
   } finally {

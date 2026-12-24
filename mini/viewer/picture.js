@@ -15,7 +15,7 @@ export function pictureOf(state, shot, { hash, zoom, ...tick }) {
   return {
     ...tick,
     ...shot,
-    uniforms: { ...chart.uniforms, show: +marks, highlight: state.preview + 1 },
+    uniforms: { ...chart.uniforms, show: +marks, highlight: state.preview + 1, unit: shot.scale },
     active: !!((tick.delta && print.animated) || shot.step),
     view: { sig: scene.sig, kind: scene.kind, print: print.id, chart: chart.id, zoom, hash, paused, playing },
   };

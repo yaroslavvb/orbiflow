@@ -44,7 +44,7 @@ section('his ask of Sun 6 Dec 2026, 17:09, and his notes of 19:38 that day and o
     const want = [
       // (the half-plane is off the list and out of the steps since Thu 17 Dec 2026, his note of 16:34; its drawing is tried where a link puts it up: the section 'hyperbolic chart switcher')
       ['3333', ['disc:ic-disc', 'klein:ic-klein', 'band:ic-band']],
-      ['532', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'mercator:ic-mercator', 'lambert:ic-lambert']],
+      ['532', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'mercator:ic-mercator']],
       ['*532', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'mercator:ic-mercator', 'projdisc:ic-projdisc']],
       ['333', ['plane:ic-plane', 'proj:ic-proj', 'riemann:ic-riemann']],
       ['22i', ['plane:ic-strip', 'ring:ic-ring']],

@@ -152,7 +152,8 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   function openScreen() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, f.outFbo);
     gl.viewport(0, 0, f.wPx, f.hPx);
-    if ((isDisc(f.Gs.chartId) || f.overlay) && !f.outFbo) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
   }
   /** The turn by `ang` about the frame's axis u as the matrix a uniform takes. */
   const turnCol = (ux, uy, uz, ang) => toColMajor3(expSO3(ux, uy, uz, ang), mat3Scratch);
@@ -235,6 +236,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     const p1 = tent.pass1(), u1 = p1.u;
     setPassState();
     gl.bindFramebuffer(gl.FRAMEBUFFER, tent.sheet().fbo);
+    gl.clear(gl.COLOR_BUFFER_BIT);   // (as drawFullscreen, gl-utils.js, which has why)
     gl.viewport(0, 0, side, side);
     gl.useProgram(p1.prog);
     gl.uniform1i(u1.uDyeCube, ball.dyeCube.read.attach(0));
