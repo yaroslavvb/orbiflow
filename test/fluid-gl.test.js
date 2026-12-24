@@ -4442,7 +4442,7 @@ test('iPad tablet_high 4*2 plane keeps fboPasses <= 32 across 1x, shutter pan, a
       });
     }
     assert.equal(deletedFbos, delAfterSetDomain, 'zero Frame-1..5 FBO resize reallocations when chart: plane is passed to setDomain');
-    assert.equal(texDims.some(([w, h]) => w === 2 && h === 2), false, 'warmInitial2DPso allocates shutter FBOs at canvas scale instead of 2x2');
+    assert.equal(texDims.some(([w, h]) => w === 2 && h === 2), false, 'the targets of the shutter are made at the size of the picture, never at 2x2 first');
     assert.equal(fTab.stats().zoomActive, false, 'zoomGL stays off at 1x on 4*2 tablet_high');
     assert.ok(fTab.getGpuMetrics().fboPasses <= 32, `1x 4*2 tablet_high fboPasses <= 32 (got ${fTab.getGpuMetrics().fboPasses})`);
 
