@@ -13,6 +13,7 @@ import { makeUnfold, printedUnfold } from '../src/printed-unfold.js';
 import { createPageState } from '../src/page-state.js';
 import { createPagePrint } from '../src/page-print.js';
 import { createPageDraw3 } from '../src/page-draw3.js';
+import { createTorusPrint } from '../src/torus-print.js';
 
 const model = (sig) => makeModel(parseSignature(sig)), CELL = { inverse: [0.5, 0.11, -0.07, -0.5] };
 const LINES = JSON.parse(fs.readFileSync(new URL('./fixtures/figure-sums.json', import.meta.url), 'utf8'));
@@ -117,6 +118,14 @@ test('the next letter drops what was being made for the last; and whoever needs 
   assert.equal(page.print.torusMode, '');
   page.layout.mainTab = 'surface'; page.layout.decomposing = true; open('o88');
   assert.equal(page.print.torusMode, 'paint');
+});
+
+test('in Plain the figure stands bare, and no sheet is made of it', () => {
+  const page = createPageState(), told = [];
+  Object.assign(page.print, { torusMode: 'plane', kind: 'quotient' });
+  const wear = createTorusPrint({ stage: { setTorusUnfold: (frame) => { told.push(frame); } }, stage2: {}, disc: { cellScale: 1 }, page, isDark: () => false });
+  for (const sig of ['o7', '*444', '*432']) { page.view.m = model(sig); wear.reset('plane', 1); assert.equal(makeUnfold(page.view.m).next().done, false, sig); }
+  assert.deepEqual(told, [null, null, null]);
 });
 
 test('the figure of every surface is the one it was before it was made faster', () => {
