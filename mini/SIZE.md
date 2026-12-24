@@ -1,6 +1,6 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **8,990 lines in 88 files** on 24 December 2026, about 1,180 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 180,000 characters.
+The whole viewer has **9,019 lines in 88 files** on 24 December 2026, about 1,190 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 180,000 characters.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
@@ -8,12 +8,12 @@ The whole viewer has **8,990 lines in 88 files** on 24 December 2026, about 1,18
 | Geometry, words and names: `math`, `motions`, `fold`, `copies`, `words`, `names` | 6 | 409 |
 | Time + Color: `time-color` | 5 | 273 |
 | Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 12 | 1,506 |
-| Prints and inks: `prints`, `palette`, `compute` | 11 | 1,106 |
+| Prints and inks: `prints`, `palette`, `compute` | 11 | 1,135 |
 | Renderer: `render` | 5 | 492 |
 | Account of the skips, and the report: `meter` | 5 | 483 |
 | State, links and start: `main`, `viewer`, `page.html` | 6 | 417 |
 | Controls and styles: `ui` | 18 | 2,345 |
-| **Viewer** | **88** | **8,990** |
+| **Viewer** | **88** | **9,019** |
 
 The build script adds 51 lines and `test/` about 3,000. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
@@ -47,5 +47,6 @@ The build script adds 51 lines and `test/` about 3,000. Package metadata, docume
 | 23 Dec 2026 | 8,919 | | A disc or a ball stands in the middle of the room beside the toolbar, as in the full app |
 | 23 Dec 2026 | 8,974 | | 120 pictures a second in the [iPad app](../mini-ipad/README.md), and the passes of the blur built with the first picture |
 | 24 Dec 2026 | 8,990 | 85,106 | Quotient paints the surface and not its cell, as in the full app. Each pair of pants has flags of its own, and the cuts are in ink. The rays through a whole cell are gone, and so is the search for its symmetries |
+| 24 Dec 2026 | 9,019 | 85,692 | Pebbles are whole round stones, one on every cone, corner and cusp and a few more on lines and bare balls, on black. Before, a wall cut them and their corners were bitten |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

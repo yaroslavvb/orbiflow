@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import { charts } from '../mini/charts.js';
 import { homeOf } from '../mini/fold.js';
 import { mul, range } from '../mini/math.js';
+import { COLORS } from '../mini/palette.js';
+import pebbles from '../mini/prints/pebbles.js';
 import { surface } from '../mini/surface.js';
-import { pieceAt } from '../mini/test/kit.js';
+import { pieceAt, stoneAt } from '../mini/test/kit.js';
 import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
 import { probe } from './mini-probe.mjs';
 
@@ -62,5 +64,18 @@ await probe(async (open) => {
       },
       [black, ...tones.flat()],
     );
-  console.log('Mini prints OK. Quotient paints the pieces of the surface.');
+  const inks = COLORS.map(rgb);
+  for (const [sig, chart] of [['*642'], ['*642', 'klein'], ['2223'], ['iiii'], ['oo'], ['23f'], ['442'], ['22x', 'riemann'], ['33'], ['*532', 'lee']])
+    await compare(
+      { sig, chart, print: 'pebbles' },
+      (scene) => {
+        const uniforms = pebbles.uniforms(scene);
+        return (frame) => {
+          const { ink, gap } = stoneAt(scene, uniforms, frame);
+          return gap > 0 ? inks[ink] : black;
+        };
+      },
+      [black, ...inks],
+    );
+  console.log('Mini prints OK. Quotient paints the pieces of the surface, and Pebbles its stones.');
 });

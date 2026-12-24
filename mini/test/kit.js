@@ -3,10 +3,12 @@
 import assert from 'node:assert/strict';
 import { camera } from '../camera.js';
 import { compute } from '../compute.js';
+import { homeOf } from '../fold.js';
 import { input } from '../input.js';
-import { apply, compose, dot, inv } from '../math.js';
+import { TAU, apply, compose, dot, inv, mul, range } from '../math.js';
 import { account } from '../meter/skips.js';
 import { telemetry } from '../meter/telemetry.js';
+import { COLORS } from '../palette.js';
 import { decode } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
 
@@ -50,6 +52,39 @@ export function pieceAt({ G, tiles: { entry, list } }, frame) {
   const along = ([x, y]) => x * p[0] + y * p[1];
   const [ray] = tile.rays.toSorted((a, b) => along(b) - along(a));
   return { hue: tile.hue, side: ray ? side * ray[2] * Math.sign(ray[0] * p[1] - ray[1] * p[0]) : side };
+}
+
+// What Pebbles paints in the middle of a frame of the cell, by the steps of its shader: the ink
+// of the stone, and how far inside its outline that is, in inradii. Outside it the gap is below 0.
+export function stoneAt({ G, inradius }, { stones, stoneCount, across }, frame) {
+  const p = apply(frame, G.origin);
+  const weight = (d) => d ** -16;
+  let first = Infinity;
+  let others = weight(across);
+  let ink = 0;
+  for (let i = 0; i < 4 * stoneCount; i += 4) {
+    const site = stones.slice(i, i + 3);
+    const far = G.curvature < 0 && site[2] < 0 ? Math.log(-dot(site, p)) : G.dist(p, site);
+    const d = Math.max(0.01, far / inradius);
+    if (d < first) ink = stones[i + 3];
+    others += weight(Math.max(d, first));
+    first = Math.min(d, first);
+  }
+  const n = COLORS.length;
+  const gap = (0.75 * others ** (-1 / 16) - first) / 1.75;
+  return { ink: G.hand(frame) > 0 ? ink % n : Math.floor(ink / n), gap };
+}
+// The outline of the stone around a middle, as frames on it in so many directions.
+export function outlineOf(scene, uniforms, middle, count) {
+  const step = 0.02 * scene.inradius;
+  return range(count).map((i) => {
+    const place = (r) => mul(middle, scene.G.slide(r, (i * TAU) / count));
+    const inside = (r) => stoneAt(scene, uniforms, homeOf(scene, place(r))).gap > 0;
+    let low = 0;
+    while (inside(low + step)) low += step;
+    for (let half = step / 2; half > step / 1e4; half /= 2) if (inside(low + half)) low += half;
+    return place(low);
+  });
 }
 
 // Numbers at random that are the same in every run.

@@ -8,12 +8,13 @@ import { PERIOD } from '../clock.js';
 import { homeOf } from '../fold.js';
 import { apply, compose, dot, mul, near } from '../math.js';
 import { describeIso } from '../motions.js';
+import { COLORS } from '../palette.js';
 import { prints } from '../prints.js';
 import pebbles from '../prints/pebbles.js';
 import { surface } from '../surface.js';
 import { pictureOf } from '../viewer/picture.js';
 import { update } from '../viewer/state.js';
-import { load, pieceAt, sampleFor } from './kit.js';
+import { load, outlineOf, pieceAt, sampleFor, stoneAt } from './kit.js';
 
 test('each registered view and pattern supplies one exposure to its visible layers', () => {
   assert.equal(new Set(prints.map((p) => p.id)).size, prints.length);
@@ -78,14 +79,48 @@ test('Quotient has a hue for each pair of pants, and flags from the middle of ea
   ]);
 });
 
-test('Pebbles represents the single cusp of *23i by a unit direction', () => {
-  const { stones } = pebbles.uniforms(surface('*23i'));
-  const radii = [];
-  for (let i = 0; i < stones.length; i += 4) {
-    if (stones[i + 2] < 0) radii.push(Math.hypot(stones[i], stones[i + 1]));
+test('Pebbles has a stone on every cone, corner and cusp, and no wall cuts one', () => {
+  for (const sig of [...catalog, '99', '*2.3.99', '33333333', 'o*333', 'xxxx', '2f*554', '2*77777777']) {
+    const scene = surface(sig);
+    const { G, center, walls, features } = scene;
+    const uniforms = pebbles.uniforms(scene);
+    const at = (frame) => stoneAt(scene, uniforms, homeOf(scene, frame));
+    for (const { frame, order, number } of features) {
+      if (!order || sig === '2*77777777') continue;
+      const { ink, gap } = at(mul(frame, G.slide(order < Infinity ? 1e-3 : 1.5, -Math.PI / 2)));
+      assert.ok(gap > 0 && ink === number % COLORS.length, `${sig} has no stone on ${number}`);
+    }
+    // The two sides of a wall show one stone, or both the ground.
+    let places = 0;
+    let cut = 0;
+    for (const { outward, normal } of walls) {
+      const foot = G.frame(G.mix(center, apply(outward, center), 0.5), center);
+      for (let s = -4; s < 4; s += 0.1) {
+        const place = mul(foot, G.slide(s, Math.PI / 2));
+        if (walls.some((w) => w.normal !== normal && dot(w.normal, apply(place, G.origin)) > 0)) continue;
+        const [a, b] = [0, Math.PI].map((way) => at(mul(place, G.slide(1e-6, way))));
+        places++;
+        if (a.gap > 0 !== b.gap > 0 || (a.gap > 0 && a.ink !== b.ink)) cut++;
+      }
+    }
+    assert.ok(cut <= 0.02 * places, `${sig}: the walls cut stones at ${cut} of ${places} places`);
   }
-  assert.equal(radii.length, 1);
-  assert.ok(Math.abs(radii[0] - 1) < 1e-8);
+});
+
+test('the outline of a stone has no kink', () => {
+  for (const sig of ['*642', '3333', '237', '2223', '442', '*532', '23*', 'oo']) {
+    const scene = surface(sig);
+    const { G } = scene;
+    const uniforms = pebbles.uniforms(scene);
+    const middles = scene.features.filter((f) => f.order).map((f) => f.home);
+    if (!middles.length) middles.push(G.lift(uniforms.stones.slice(0, 3)));
+    for (const middle of middles) {
+      const p = apply(middle, G.origin);
+      const radii = outlineOf(scene, uniforms, middle, 144).map((place) => G.dist(p, apply(place, G.origin)));
+      const bend = radii.map((r, i) => Math.abs(radii.at(i - 1) - 2 * r + radii[(i + 1) % 144]) / r);
+      assert.ok(Math.max(...bend) < 0.04, `${sig} bends by ${Math.max(...bend)}`);
+    }
+  }
 });
 
 test('every generator has its number on the picture, at a point, a line or a cusp that it keeps', () => {

@@ -11,7 +11,8 @@ import { CATALOG_TABS, famousTree, quickTrays } from '../src/famous.js';
 import { LOOKS } from '../src/famous-signs.js';
 import { peekOf, traysOf } from '../src/famous-trays.js';
 import { JET_INKS, clockInk, tcInk } from '../src/ink-palette.js';
-import { decode as readModel } from '../src/model.js';
+import { decode as readModel, featuresOf } from '../src/model.js';
+import { printOf } from '../src/prints.js';
 import { skinInk, skinPrint } from '../src/skin-print.js';
 import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
 import { RADIAL_CHARTS, RADIAL_RANGE, resetRadialParams, setRadialParam } from '../src/radial-chart.js';
@@ -41,7 +42,7 @@ import { bags, catalog, tabs } from '../mini/catalog.js';
 import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
 import { fold, homeOf } from '../mini/fold.js';
-import { apply, compose, dot, inv, matDiff, mod } from '../mini/math.js';
+import { apply, compose, dot, inv, matDiff, mod, sum, total } from '../mini/math.js';
 import clocks from '../mini/prints/clocks.js';
 import pebbles from '../mini/prints/pebbles.js';
 import quotient from '../mini/prints/quotient.js';
@@ -54,6 +55,7 @@ import {
   github,
   jets,
   load,
+  outlineOf,
   pieceAt,
   record,
   screens,
@@ -355,6 +357,37 @@ test('Pebbles use Orbiflow’s colors', () => {
       assert.ok(COLORS[Math.floor(stones[i] / COLORS.length)]);
     }
   }
+});
+
+test('the stones of Pebbles are as large as those of the full app', () => {
+  // How far an outline is from its own middle, on average.
+  function sizeOf(G, outline) {
+    const middle = G.norm(outline.reduce(sum));
+    return total(outline.map((p) => G.dist(p, middle))) / outline.length;
+  }
+  // Not where the full app fills bands, along lines and at a neck, nor on a ball with poles alone.
+  const others = ['*22', '*33', '22', '33', '22*i', '333*i'];
+  let count = 0;
+  for (const sig of catalog.filter((sig) => !others.includes(sig))) {
+    const scene = surface(sig);
+    const { G, features } = scene;
+    if (!features.every((f) => f.order)) continue;
+    const model = reference(sig);
+    const printed = printOf(model, G.kind === 'H' ? {} : null, 'pebbles');
+    const full = featuresOf(model)
+      .map((f, i) => (Array.isArray(printed) ? printed[i] : printed[f.key])[1])
+      .filter((rim) => !rim.open)
+      .map((rim) => sizeOf(G, rim.map((p) => p.slice(0, 3))));
+    const uniforms = pebbles.uniforms(scene);
+    const own = features
+      .filter((f) => f.order < Infinity)
+      .map(({ home }) => sizeOf(G, outlineOf(scene, uniforms, home, 24).map((place) => apply(place, G.origin))));
+    const [a, b] = [full, own].map((sizes) => sizes.toSorted((x, y) => x - y));
+    assert.equal(a.length, b.length, sig);
+    a.forEach((size, i) => assert.ok(Math.abs(b[i] / size - 1) < 0.18, `${sig} ${size} ${b[i]}`));
+    count += a.filter((size, i) => Math.abs(b[i] / size - 1) < 0.05).length;
+  }
+  assert.ok(count > 200, `${count} stones are within a twentieth of their size`);
 });
 
 test('Quotient is the picture of the full app on every surface of the catalog', () => {
