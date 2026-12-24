@@ -10,6 +10,7 @@ import { createCylinder } from '../src/mirror-cylinder.js';
 import { meshOf } from '../src/surface-mesh.js';
 import { SHAPES } from '../src/surface-shapes.js';
 import { PRINTED_FRAGMENT } from '../src/gl3-printed.js';
+import { patchFragment } from '../src/gl3-shaders.js';
 import { SURFACE_PRINT } from '../src/print-kinds.js';
 import { pageSrc } from './support/page-src.js';
 
@@ -33,7 +34,18 @@ test('n-1216-110837: gl3 and gl3-printed shaders expose two-sided Plain front/ba
   const gl3Src = fs.readFileSync(path.join(REPO, 'src', 'gl3-shaders.js'), 'utf8');
   assert.match(PRINTED_FRAGMENT, /\buCopies\b/);
   assert.match(gl3Src, /const TORUS_FRAGMENT = `[\s\S]*?\buniform vec4 uTiles;/);
-  assert.match(gl3Src, /bool front = \$\{printed \? '\(uCopies \|\| uSheet\) \? uFrame\.z < 0\.5 && !uWithin : \(uFrame\.z > 0\.5 \? !gl_FrontFacing : gl_FrontFacing\)' : 'uTiles\.x > 0\.0 \|\| gl_FrontFacing'\};/);
+  assert.match(gl3Src, /bool front = \$\{printed \? '[^']+' : 'uTiles\.x > 0\.0 \|\| gl_FrontFacing'\};/);
+  // Which side is seen, by the program's own words, of a drawing that stands closed (the triangles of a hyperbolic one run the other way round), and of a figure as it opens: uSide 1, the front of its
+  // open tile is the figure's outside, 2 its inside. Flat, the tile and its copies show the side that it opened to; under Plain a copy that has come over a mirror shows its other one.
+  const [, said] = /bool front = ([^;]+);/.exec(patchFragment(true)), front = new Function('uSide', 'uSheet', 'uCopies', 'uMotif', 'uFrame', 'gl_FrontFacing', `return ${said};`);
+  const closed = (bent, facing) => front(0, false, false, -1, { z: +bent }, facing), opens = (side, facing) => front(side, false, false, 0, { z: 0 }, facing);
+  assert.deepEqual([closed(false, true), closed(false, false), closed(true, true), closed(true, false)], [true, false, false, true]);
+  assert.deepEqual([opens(1, true), opens(1, false), opens(2, true), opens(2, false)], [true, false, false, true]);
+  for (const side of [1, 2]) for (const facing of [true, false]) {
+    assert.equal(front(side, true, false, 0, { z: 0 }, facing), side === 1, 'the whole sheet');
+    assert.equal(front(side, false, true, -1, { z: 0 }, facing), side === 1, 'a copy in its print');
+    assert.equal(front(side, false, true, 0, { z: 0 }, facing), facing === (side === 1), 'a copy in Plain');
+  }
   assert.match(gl3Src, /base = mix\(front \? uFront : uBack, tile\.rgb, tile\.a\);/);
 });
 

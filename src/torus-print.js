@@ -26,6 +26,7 @@ import { tcSigOf } from './fluid-domain.js';
 import { skinParts, skinPrint } from './skin-print.js';
 import { nearCopies, reachOf } from './printed-near.js';
 import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
+import { poleOf } from './disc-pole.js';
 import { inv3, mul3 } from './gl-math.js';
 import { createFineCoat } from './fine-coat.js';
 
@@ -220,19 +221,22 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const s = printedUnfold(page.view.m, cell);
     return s && cell?.own && shape.from ? { ...s, view: mul(pictureOf(cell, true), mul(shape.from, s.home)) } : s;
   }
-  // The figure as it opens (open-unfold.js), of the closed shape `of` seen as the pattern stands now. Where there is none (nothing of it is made, or the surface has none)
-  // the closed figure stands.
+  // The figure as it opens (open-unfold.js), of the closed shape `of` seen as the pattern stands now; and a hyperbolic one, into the disc that the Pattern has it in, Klein's or
+  // Poincaré's (disc-pole.js). Where there is none (nothing of it is made as yet, or the surface has none) the closed figure stands, and it is asked for again.
   let opened = null;
   function opening() {
-    const one = alike(page.view.m);
-    if (opened?.of !== shape || opened.one !== one) opened = { of: shape, one, shape: openShape(page.view.m, shape, one) };
+    const one = alike(page.view.m), pole = poleOf(page.view.chartKind);
+    if (!opened?.shape || opened.of !== shape || opened.one !== one || opened.pole !== pole) opened = { of: shape, one, pole, shape: openShape(page.view.m, shape, one, pole) };
     return opened.shape;
   }
+  /** Has the figure nothing on it but its two colours? */
+  const plain = () => page.print.torusMode === 'plane';
   /** What the stage is to show: the figure as it opens, from its first move until it is shut, and with a picture for as long as it wears one that was drawn for that; else as it stands. */
   function standing() {
     if (!shape) return shape;
-    const open = (rule ? journey && (journey.t < 1 || journey.tile > 0) : worn?.opens) && opening();
-    return open ? (rule ? open : inPicture(open)) : inPicture(shape);
+    // (Plain, from the press on: the closed figure with a sheet is no other than the bare one before it)
+    const open = (plain() ? journey : rule ? journey && (journey.t < 1 || journey.tile > 0) : worn?.opens) && opening();
+    return open ? (rule || plain() ? open : inPicture(open)) : inPicture(shape);
   }
   /** Draw the Pattern for the Surface, for a picture of the figure's own seen from its own place, where it stands (`standing` draws so). The Pattern's view, and the address that says it, are back when it is drawn. */
   function through(draw, standing) {
@@ -245,14 +249,18 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     try { return standing(draw); } finally { st.view = was; refreshView(m); }
   }
   function updateRoll() {
-    const frame = { t: 1, tile: 0, ...journey, cell, zoom, cellScale: disc.cellScale, lit: +onGlobe(page.print.kind) };
     shown = standing();
+    // (a closed figure whose opening is not to be had stands closed)
+    const way = shown && !shown.opens && !shown.copies ? null : journey;
+    const frame = { t: 1, tile: 0, ...way, cell, zoom, cellScale: disc.cellScale, plain: plain(), bare: plain() && isPainted(shape?.id), lit: +(plain() || onGlobe(page.print.kind)) };
     if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
     if (shape) frame.fine = fine.of(shape.mesh.at(1), !!shown?.opens);
     stage.setTorusUnfold?.(shape ? { ...frame, shape: shown } : journey && cell ? frame : null);
   }
   function unfold(frame) {
     journey = frame;
+    // (Plain, the page's own figure is drawn bare, and has a sheet only while it is open: reset)
+    if (plain() && isPainted(printedShape(page.view.m)) && !shape === !!frame) reset('plane', zoom);
     if (toWarm && !due && resting()) warm();
     // (the stage has the edges alone over the Pattern, until the way goes back from its end)
     if (lined && frame?.tile === 1) return;
@@ -340,12 +348,14 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (way === 'ball') return { way, opens, chart: 'projdisc', zoom: 1, cell: { disc: true, ball: true, lens: 1 } };
     // (the whole ball)
     if (opens && shape.kappa < 0) return { way, opens, chart: 'lambert', zoom: 1, cell: { disc: true, ball: true, lens: 1, even: true } };
+    // (and what Klein's disc ends in is drawn in that one: read off Poincaré's it would be half as sharp in the middle)
+    if (opens && !opening().pole) return { way, opens, chart: 'klein', zoom: 1, cell: { disc: true, chart: 'klein', pole: 0, lens: 1 } };
     const A = radialPainter(kind) === 'strands' ? radialParam('equi') : 0, equi = way === 'pane' && !shape.figure && A > 0 && fitsEqui(model, A), chart = equi ? 'equi' : 'disc';
     const far = way !== 'close' ? 0 : near ? near.reach + slid(model.st.view, askedAt) : reachOf(shape.mesh.at(1), mul(model.st.view, shape.home));
     return { way, opens, mark: A, far, chart, zoom: 1, cell: { disc: true, chart, reach: equi ? A : 0, lens: 1 } };
   }
   /** Will the picture that is laid do for the one that is wanted? (One that is read near the middle has room for a slide.) */
-  const standsAs = (a, b) => a.way === b.way && a.mark === b.mark && a.pen?.[1] === b.pen?.[1] && sameView(a.from, b.from) && (a.way !== 'close' || (b.far <= a.far && b.far > a.far - 3 * slackOf(b.far)));
+  const standsAs = (a, b) => a.way === b.way && a.chart === b.chart && a.mark === b.mark && a.pen?.[1] === b.pen?.[1] && sameView(a.from, b.from) && (a.way !== 'close' || (b.far <= a.far && b.far > a.far - 3 * slackOf(b.far)));
   /** The tile with nothing on it but its ground: the figure is up before its first picture, as where an address opens it. */
   function wearGround() {
     tile = document.createElement('canvas');
@@ -360,10 +370,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function reset(mode, patZoom) {
     clearTimeout(going);
     zoom = patZoom;
-    // (Plain, the page's own figure is drawn bare, and no sheet is made of it)
+    // (Plain, the page's own figure is drawn bare, and no sheet is made of it until it opens)
     if (mode === 'tiled') { edgesOver(true); return; }
     lined = false;
-    const model = page.view.m, on = mode && printedShape(model), id = mode === 'plane' && isPainted(on) ? '' : on, painted = mode === 'paint', printKind = page.print.kind;
+    const model = page.view.m, on = mode && printedShape(model), id = mode === 'plane' && isPainted(on) && !journey ? '' : on, painted = mode === 'paint', printKind = page.print.kind;
     const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedNow(model) : null;
     cell = own ? ownCell(own, printKind, disc) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) || ownPlane(id) : null;
     shape = cell ? own || printedNow(model, cell) : null;
@@ -383,13 +393,14 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (bare) { fine.drop(); onPaint(); }
   }
   // At the end of Unfold the Pattern itself stands there, on its own canvas ('tiled'), and the stage lies clear over it with the edges of the tile and of its copies.
-  // The stage unfolds onto the disc, the plane and the globe. Where he has the Pattern in another chart, the stage's last picture stands over it a moment longer and goes
-  // (page.css, the same time), and has no edges to show.
+  // The stage unfolds onto the two discs, the plane and the globe. Where he has the Pattern in another chart, the stage's last picture stands over it a moment longer and goes
+  // (page.css, the same time), and has no edges to show. (o and ** have none either: their last picture is the Pattern's own, and the stage is away at once. It went in the same
+  // time as the others, and had the bare donut on it by then)
   let lined = false, going = 0;
   function edgesOver(anew = false) {
     const model = page.view.m, { view } = model.st, { patZoom } = page.view;
     if (!anew && view === seen && patZoom === zoom) return;
-    if (anew && ownChart() !== ({ H: 'disc', S: 'globe' }[model.kind] || 'plane')) { lined = false; going = setTimeout(emptied, GOES); return; }
+    if (anew && !({ H: ['disc', 'klein'], S: ['globe'] }[model.kind] || ['plane']).includes(ownChart())) { lined = false; going = setTimeout(emptied, GOES); return; }
     zoom = patZoom;
     if (anew) { cell = near = askedAt = laid = worn = rule = tile = ctx = null; stage.setSkin?.(null); stage.setTorusTile?.(null); late.drop(); }
     const id = printedShape(model);
@@ -559,7 +570,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     get tiled() { return journey?.tile === 1; },
     /** Has the stage lines to show over the Pattern? And they go with it, where it is moved or brought nearer under them. */
     get lined() { return lined; },
-    follow() { if (lined && page.print.torusMode === 'tiled') edgesOver(); },
+    /** Does its last picture stand over a Pattern in another chart, and go? */
+    get goes() { return !!going; },
+    follow() { if (lined && page.print.torusMode === 'tiled') edgesOver(); else if (plain() && journey) { zoom = page.view.patZoom; standShape(); } },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.view[8])) : 0; },
     /**

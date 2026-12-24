@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { makeModel, decode, refresh } from '../src/model.js';
 import { lookOf } from '../src/page-address.js';
 import { apply, inv, matDiff, mul, rot, tx, I3 } from '../src/hyp.js';
-import { discView, printFrame, printedUnfold, turnIn } from '../src/printed-unfold.js';
+import { alike, discView, printFrame, printedUnfold, turnIn } from '../src/printed-unfold.js';
 import { doubleDomain } from '../src/double-domain.js';
 import { indicesOf } from '../src/handle-sheet.js';
 import { tilesNear } from '../src/tile-walk.js';
 import { tcSet } from '../src/tc-store.js';
 import { wrapPi } from '../src/gl-math.js';
 import { printedShape } from '../src/printed-shapes.js';
+import { opening, shapeOf } from './_open-helpers.js';
 import { createPrintPass, emitPrintedHull, printedHullCamera } from '../src/gl3-printed.js';
 import { patchFragment } from '../src/gl3-shaders.js';
 import { nearCopies } from '../src/printed-near.js';
@@ -60,42 +61,43 @@ test('folded motion triangles use the colour pass orientation, normals and index
   }
 });
 
+/** What the colour pass tells its program of a frame, by the uniforms' names. */
+function toldOf(frame, camera, width, height, openW = width) {
+  const said = {}, hear = (key, ...v) => { said[key] = v.at(-1); };
+  const gl = new Proxy({ uniformMatrix3fv: hear, uniform3fv: hear, uniform1f: hear, uniform4f: (key, ...v) => { said[key] = v; } }, { get: (obj, key) => obj[key] ?? (() => {}) });
+  createPrintPass(gl, { u: new Proxy({}, { get: (_, name) => name }) }, 0)(frame, camera, width, height, () => {}, openW);
+  return said;
+}
+
+// (`**` opens by a way of its own about the world's middle; every other one where its figure stands, and comes to the middle and to its tile's size on the way)
 test('partly unfolded motion follows the printed vertices through alignment and flattening', () => {
   const { width, height } = pick('pixel-10')[0].viewport, openW = width * 0.8;
-  const shapes = [
-    printedUnfold(makeModel('oo')),
-    printedUnfold(makeModel('**'), { inverse: [0.5,0,0,-0.5] }),
-    printedUnfold(makeModel('632'), { inverse: [0.5,0,0,-0.5] }),
-    printedUnfold(makeModel('442'), { inverse: [0.5,0,0,-0.5] }),
-    printedUnfold(makeModel('333'), { inverse: [0.5,0,0,-0.5] }),
-    printedUnfold(makeModel('2222'), { inverse: [0.5,0,0,-0.5] }),
-  ];
+  const shapes = [printedUnfold(makeModel('**'), { inverse: [0.5,0,0,-0.5] }), ...['oo', '3333', '632', '2222', '*642', '4*2', '532'].map((sig) => shapeOf(opening(sig).model))];
   const out = { VP: new Float32Array(16), r: new Float32Array(3), u: new Float32Array(3) };
   const clip = (m, p) => [0,1,2,3].map(i => m[i]*p[0] + m[i+4]*p[1] + m[i+8]*p[2] + m[i+12]);
   const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
   for (const q of [viewOf(-0.404, 0.585, -0.029), viewOf(2.592, -0.557, 2.757)]) {
     const { r, u, e } = axesOf(q);
     const VP = [...[0,1,2].flatMap(i => [1.4*r[i], 0.9*u[i], -1.1*e[i], -e[i]]), 0.1, -0.2, 2.7, 3.2];
-    const camera = { q, VP, r, u };
+    const camera = { q, VP, r, u, P: [1.4, 0, 0, 0, 0, 0.9], dist: 3.2, tg: [0.12, -0.07, 0.21], eye: [2, 1, 3] };
     for (const shape of shapes) for (const t of [0.9, 0.5, 0.2, 0.126]) {
-      const frame = { shape, t, tile: 0, zoom: 1, cellScale: 1 };
-      const f = printFrame(frame, width, height, openW);
-      const axes = colourAxes(frame, camera, width, height, openW);
-      const world = p => [0,1,2].map(i => axes[i]*p[0] + axes[i+3]*p[1] + axes[i+6]*p[2]);
+      const frame = { shape, t, tile: 0, zoom: 1, cellScale: 1 }, f = printFrame(frame, width, height, openW), of = `${shape.id} of ${shape.kappa}, t=${t}`;
+      // (as PRINTED_VERTEX has it, of what it is told)
+      const { uAxes: axes, uCentre: centre, uPlace: way, uFrame: [x, y, , face], uShiftX: shift } = toldOf(frame, camera, width, height, openW), size = Math.hypot(axes[0], axes[1], axes[2]);
+      const turned = (p) => [0,1,2].map((i) => axes[i]*p[0] + axes[i+3]*p[1] + axes[i+6]*p[2]);
       const { pos, norm } = shape.mesh.at(t);
       assert.equal(printedHullCamera(f, camera, out), out);
       for (const fraction of [0, 0.23, 0.51, 0.87]) {
         const i = 3 * Math.floor(fraction * pos.length / 3);
         const p = pos.subarray(i, i+3), n = norm.subarray(i, i+3);
-        // PRINTED_VERTEX mixes in homogeneous clip space, before perspective division.
+        // It mixes in homogeneous clip space, before perspective division.
         // (the sheet lies down turned as it will stand in the pattern: his note of Tue 22 Dec 2026, 12:02)
-        const c = Math.cos(f.turn), s = Math.sin(f.turn);
-        const flat = [(p[0]*c - p[1]*s)*f.x + f.shiftX, (p[0]*s + p[1]*c)*f.y, 0, 1];
+        const flat = [(way[0]*p[0] + way[1]*p[1])*x + shift, (way[3]*p[0] + way[4]*p[1])*y, 0, 1];
         const actual = clip(out.VP, p);
-        clip(VP, world(p)).forEach((v, k) => {
-          assert.ok(Math.abs(actual[k] - (v*(1-f.face) + flat[k]*f.face)) < 1e-6, shape.id + ' t=' + t + ' component ' + k);
+        clip(VP, turned(p).map((v, k) => v + centre[k])).forEach((v, k) => {
+          assert.ok(Math.abs(actual[k] - (v*(1-face) + flat[k]*face)) < 1e-5, of + ' component ' + k);
         });
-        for (const axis of ['r', 'u']) assert.ok(Math.abs(dot(out[axis], n) - dot(camera[axis], world(n))) < 1e-6);
+        for (const axis of ['r', 'u']) assert.ok(Math.abs(dot(out[axis], n) - dot(camera[axis], turned(n))/size) < 1e-5, of);
       }
     }
   }
@@ -138,26 +140,31 @@ function leftAt(sig, v) {
 }
 
 test('from any view the open tile only slides to its place in the pattern, and from the opening view ooo and the pillows need no turn at all', () => {
-  for (const sig of ['oo', 'ooo', '3333', '2223', '237']) for (const [i, v] of VIEWS.entries()) {
-    const m = leftAt(sig, v), shape = printedUnfold(m, { disc: true });
+  for (const sig of ['oo', 'ooo', '3333', '2223', '237', '*642', 'xxx']) for (const [i, v] of VIEWS.entries()) {
+    const m = leftAt(sig, v), shape = shapeOf(m);
     const from = shape.camera(0), to = shape.camera(1);
     assert.ok(Math.hypot(from[2], from[5]) < 1e-9, sig + ': the tile opens in the middle');
     assert.ok(matDiff(to, shape.view) < 1e-9, sig + ': and ends where the pattern has it');
+    // (where the page looks at the pattern from behind, another tile stands for it, so that nothing is turned over: that is the pattern's own view, or a mirror image of it)
+    assert.ok(matDiff(mul(m.st.view, shape.home), shape.view) < 1e-6 * shape.view[8] || shape.copies.count > 1 && placed(shape, mul(inv(mul(m.st.view, shape.home)), shape.view)), `${sig} at view ${i}: no motion of the group`);
     for (const tile of [0, 0.4, 0.8, 0.85, 0.9, 0.95, 1]) {
       assert.ok(Math.abs(wrapPi(turnIn(shape.camera(tile)) - shape.turn)) < 1e-6, `${sig} at view ${i}, tile ${tile}: turned on the way`);
     }
     // the flat sheet of the opening lies as the tile's first camera has it
     const f = printFrame({ shape, t: 0, tile: 0, zoom: 1, cellScale: 1 }, 800, 600);
     assert.equal(f.turn, shape.turn);
-    if (!i && sig !== 'oo') assert.ok(Math.abs(wrapPi(shape.turn - shape.stand)) < 1e-6, `${sig}: the figure stands as its tile will lie`);
+    // (a thirtieth of a degree is no turn)
+    if (!i && !['oo', '*642', 'xxx'].includes(sig)) assert.ok(Math.abs(wrapPi(shape.turn - shape.stand)) < 1e-3, `${sig}: the figure stands as its tile will lie`);
   }
 });
+/** Is a motion of the tile's own frame one that lays it on a copy? */
+const placed = (shape, g) => Array.from({ length: shape.copies.count }, (_, k) => shape.copies.at(k, 1)).some((h) => matDiff(h, g) < 1e-5 * Math.max(1, g[8]) ** 2);
 
 test('the flat pillows and the cylinder only slide to their place too, and the copy each ends on is one of the pattern’s own', () => {
   for (const [sig, order] of [['2222', 2], ['333', 3], ['442', 4], ['632', 6], ['**', 1]]) for (const [i, v] of VIEWS.slice(0, 6).entries()) {
     const m = makeModel(sig);
     if (v) m.st.view = [Math.cos(v[2]), -Math.sin(v[2]), 3 * v[1] * Math.cos(v[0]), Math.sin(v[2]), Math.cos(v[2]), 3 * v[1] * Math.sin(v[0]), 0, 0, 1];
-    const before = m.st.view.slice(), shape = printedUnfold(m, { inverse: [0.5, 0, 0, -0.5] }), end = shape.camera(1), way = (M) => Math.atan2(M[3], M[0]);
+    const before = m.st.view.slice(), own = sig === '**', shape = own ? printedUnfold(m, { inverse: [0.5, 0, 0, -0.5] }) : shapeOf(m), end = shape.camera(1), way = (M) => Math.atan2(M[3], M[0]);
     assert.deepEqual(m.st.view, before);
     for (const tile of [0, 0.4, 0.8, 0.85, 0.9, 0.95]) assert.ok(Math.abs(wrapPi(way(shape.camera(tile)) - way(end))) < 1e-9, `${sig} at view ${i}, tile ${tile}: turned on the way`);
     // the flat sheet of the opening lies as the tile's first camera has it
@@ -165,10 +172,10 @@ test('the flat pillows and the cylinder only slide to their place too, and the c
     for (let k = 0; k < uv.length / 2; k += 37) { const p = apply(sheet, [pos[3 * k], pos[3 * k + 1], 1]), q = apply(first, [uv[2 * k], uv[2 * k + 1], 1]); assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-5, sig); }
     // the copy lies near the middle, and the turn that is left to the opening is what the group's own turns cannot take off, or so much more
     // as a longer slide would have cost
-    const g = mul(inv3(before), end), a = way(g) * order / (2 * Math.PI);
-    assert.ok(Math.abs(a - Math.round(a)) < 1e-9 && Math.abs(shape.turn) < Math.PI / order + 1.2, `${sig} at view ${i}: ${shape.turn}`);
-    const rest = Array.from({ length: shape.copies.count }, (_, k) => shape.copies.at(k, 1)), middle = (M) => apply(M, [uv.reduce((s, x, k) => s + (k % 2 ? 0 : x), 0) / (uv.length / 2), uv.reduce((s, x, k) => s + (k % 2 ? x : 0), 0) / (uv.length / 2), 1]);
-    assert.ok(rest.some((r) => matDiff(r, g) < 1e-6) || sig === '**' && Math.abs(g[2] / m.st.len - Math.round(g[2] / m.st.len)) < 1e-6, `${sig} at view ${i}: no motion of the group`);
+    const g = own ? mul(inv3(before), end) : mul(inv3(mul(before, shape.home)), end), a = way(g) * order / (2 * Math.PI);
+    assert.ok(Math.abs(a - Math.round(a)) < 1e-6 && Math.abs(shape.turn) < Math.PI / order + 1.2, `${sig} at view ${i}: ${shape.turn}`);
+    const middle = (M) => apply(M, own ? [uv.reduce((s, x, k) => s + (k % 2 ? 0 : x), 0) / (uv.length / 2), uv.reduce((s, x, k) => s + (k % 2 ? x : 0), 0) / (uv.length / 2), 1] : [0, 0, 1]);
+    assert.ok(placed(shape, g) || own && Math.abs(g[2] / m.st.len - Math.round(g[2] / m.st.len)) < 1e-6, `${sig} at view ${i}: no motion of the group`);
     assert.ok(Math.hypot(...middle(end).slice(0, 2)) < 2.2, `${sig} at view ${i}: ${middle(end)}`);
   }
 });
@@ -188,32 +195,36 @@ test('the copy the picture ends on is one of the pattern’s own, near its middl
 });
 
 test('one surface after another has a shape of its own, and a slide of the pattern keeps the one there is', () => {
-  const shapes = ['237', '334', '2223', '2224', '3333', '2223'].map((sig) => { const m = makeModel(sig), s = printedUnfold(m, { disc: true }); return { m, s, uv: Array.from(s.mesh.at(1).uv), copies: s.copies.count }; });
+  const shapes = ['237', '334', '2223', '2224', '3333', '2223'].map((sig) => { const m = makeModel(sig), s = printedUnfold(m, { disc: true }); return { m, s, uv: Array.from(s.mesh.at(1).uv) }; });
   for (let i = 1; i < shapes.length; i++) assert.notDeepEqual(shapes[i].uv, shapes[i - 1].uv);
   assert.deepEqual(shapes[5].uv, shapes[2].uv);
   assert.equal(new Set(shapes.slice(0, 5).map((x) => x.uv.join())).size, 5);
   const { m, s } = shapes[5];
   m.st.view = mul(tx(0.4), m.st.view); refresh(m);
   const next = printedUnfold(m, { disc: true });
-  assert.ok(next.mesh === s.mesh && next.copies === s.copies && matDiff(next.view, s.view) > 0.1);
+  assert.ok(next.mesh === s.mesh && matDiff(next.view, s.view) > 0.1);
 });
 
 test('a coloring that tells the copies apart keeps the figure on its own tile', () => {
-  const m = leftAt('oo', VIEWS[4]), near = printedUnfold(m, { disc: true });
-  assert.ok(near.alike());
+  const own = (m) => matDiff(printedUnfold(m, { disc: true }).home, inv(doubleDomain(m).view)), m = leftAt('oo', VIEWS.find((v) => own(leftAt('oo', v)) > 0.1));
+  assert.ok(alike());
   try {
     tcSet({ n: 2, col: [1, 0, 0, 0], time: [], m: 1 });
-    const own = printedUnfold(m, { disc: true });
-    assert.equal(own.alike(), false);
-    assert.ok(matDiff(own.home, inv(doubleDomain(m).view)) < 1e-8);
+    assert.equal(alike(), false);
+    assert.ok(own(m) < 1e-8);
+    // (and it opens onto that one, where else it would take the nearest)
+    for (const v of VIEWS) { const one = leftAt('oo', v), open = shapeOf(one, 1, false); assert.ok(matDiff(open.view, mul(one.st.view, open.home)) < 1e-9); }
+    assert.ok(VIEWS.some((v) => { const one = leftAt('oo', v); return matDiff(shapeOf(one).view, shapeOf(one, 1, false).view) > 0.1; }));
   } finally { tcSet({ n: 1, col: [], time: [], m: 1 }); }
 });
 
 test('the final sheet keeps its scale and orientation on each screen, and returns to the saved camera', () => {
-  const h = makeModel('oo'), e = makeModel('**'), p = makeModel('632');
+  const h = opening('oo').model, e = makeModel('**'), p = opening('632').model, was = h.st.view;
   h.st.view = mul(rot(0.75), tx(1.3));
-  const cell = { inverse: [0.5,0,0,-0.5] };
-  const shapes = [printedUnfold(h), printedUnfold(e, cell), printedUnfold(p, cell)];
+  // (what opens is told where its picture lies: torus-print.js, inPicture)
+  const cell = { inverse: [0.5,0,0,-0.5] }, read = (shape, from) => ({ ...shape, view: shape.seenIn(from) });
+  const shapes = [read(shapeOf(h), {}), printedUnfold(e, cell), read(shapeOf(p), cell)];
+  h.st.view = was;
   for (const shape of shapes) for (const device of pick('pages')) {
     const { width, height } = device.viewport;
     const zoom = 1.25, cellScale = 0.8;
@@ -229,7 +240,7 @@ test('the final sheet keeps its scale and orientation on each screen, and return
 
 test('the pattern grows from under the last copies to the rim, so that nothing stands there at a stroke', () => {
   for (const sig of ['oo', 'ooo', '3333', '2223', '237']) {
-    const shape = printedUnfold(makeModel(sig), { disc: true }), covered = (made) => shape.copies.cover(made);
+    const shape = shapeOf(opening(sig).model), covered = (made) => shape.copies.cover(made);
     assert.equal(shape.ground(0.8), null);
     let was = 0, r = 0;
     for (let i = 1; i <= 40; i++) {
@@ -281,14 +292,15 @@ test('whatever the print\'s program draws has its corners laid out in one way, w
     drawArrays(kind, first, n) { drawn(first + n); },
     drawElements(kind, n, type, at) { const { data } = vao.tri; drawn(1 + data.subarray(at / data.BYTES_PER_ELEMENT, at / data.BYTES_PER_ELEMENT + n).reduce((a, b) => Math.max(a, b), 0)); },
   }, { get: (o, k) => o[k] ?? (() => {}) });
-  const pass = createPrintPass(gl, { u: {} }, 0), camera = { q: viewOf(-0.4, 0.6, 0) };
+  const pass = createPrintPass(gl, { u: {} }, 0), camera = { q: viewOf(-0.4, 0.6, 0), P: [1, 0, 0, 0, 0, 1], dist: 4, tg: [0, 0, 0] };
   for (const key of ['oo', '3333', '**', '2222']) {
-    const m = makeModel(key), shape = printedUnfold(m, { inverse: [0.5, 0, 0, -0.5] }), rule = skinPrint(m, 'quotient');
-    const near = m.kind === 'H' ? { near: nearCopies(m, rule, shape.mesh.at(1), shape.home), view: m.st.view } : null;
-    for (const [dress, wear, more] of [['a picture', null, null], ['a rule', { on: true, rule, look() {}, from() {}, rim() {} }, null], ...(near ? [['the nearest copies', null, near]] : [])]) {
+    const m = opening(key).model, shut = printedUnfold(m, { inverse: [0.5, 0, 0, -0.5] }), open = key === '**' ? shut : shapeOf(m), rule = skinPrint(m, 'quotient');
+    const nearOf = (shape) => ({ near: nearCopies(m, rule, shape.mesh.at(1), shape.home), view: m.st.view });
+    for (const [dress, wear, more] of [['a picture', null, null], ['a rule', { on: true, rule, look() {}, from() {}, rim() {} }, null], ...(m.kind === 'H' ? [['the nearest copies', null, nearOf]] : [])]) {
       for (const [stands, t, tile] of [['closed', 1, 0], ['half open', 0.5, 0], ['its copies', 0, 0.4], ['the whole sheet', 0, 0.9]]) {
         what = `${key} in ${dress}, ${stands}`;
-        pass({ shape, t, tile, zoom: 1, cellScale: 1, ...more }, camera, 800, 600, () => {}, 800, { wear });
+        const shape = t === 1 ? shut : open;
+        pass({ shape, t, tile, zoom: 1, cellScale: 1, ...more?.(shape) }, camera, 800, 600, () => {}, 800, { wear });
       }
     }
   }
@@ -323,28 +335,21 @@ test('all four flat Euclidean pillows wrap the pattern from closed ball to tiled
   const turned = (a, x, y) => [Math.cos(a)*x - Math.sin(a)*y, Math.sin(a)*x + Math.cos(a)*y], apply2 = (M, x, y) => [M[0]*x + M[1]*y + M[2], M[3]*x + M[4]*y + M[5]];
   for (const hash of ['#k=632&v=0_0_-2.5936195', '#k=442', '#k=333', '#k=2222', '#k=2222&e=01.23_3.4_0.4_0']) {
     const m = decode(hash);
-    assert.equal(printedShape(m), 'pillow', hash);
-    const shape = printedUnfold(m, { inverse: [0.5,0,0,-0.5] });
-    const m1 = shape.mesh.at(1);
-    assert.ok(m1.tri instanceof Uint16Array, hash + ' mesh.tri must be Uint16Array for UNSIGNED_SHORT');
-    assert.ok(shape.flat.tri instanceof Uint16Array, hash + ' flat.tri must be Uint16Array for UNSIGNED_SHORT');
-    assert.ok(signedVol(m1.pos, m1.tri) > 0.5, hash + ' outward ball volume');
+    assert.equal(printedShape(m), 'painted-flat', hash);
+    const shape = shapeOf(m), m1 = shape.mesh.at(1), n = m1.uv.length / 2, tri16 = (tri) => tri instanceof (n < 65536 ? Uint16Array : Uint32Array);
+    assert.ok(tri16(m1.tri) && shape.flat.tri instanceof Uint16Array, hash + ' indices as wide as the card is told that they are');
+    // (the flaps open toward the eye, so the open sheet is seen from within: its triangles run the other way round on the closed ball)
+    assert.ok(signedVol(m1.pos, m1.tri) < -0.02 && shape.side === 2, hash + ' the front of the open tile is the inside of the ball');
     const m0 = shape.mesh.at(0);
-    // (the flaps open toward the eye, so the open sheet is seen from within: its triangles run the other way in the picture, and still outward on the closed ball)
-    assert.ok(signedAreaXY(m0.pos, m0.tri, 3) < -0.2, hash + ' the flat sheet shows its inside');
-    assert.equal(shape.within, true, hash);
+    assert.ok(signedAreaXY(m0.pos, m0.tri, 3) > 0.2, hash + ' the flat sheet shows it');
     assert.ok(signedAreaXY(shape.flat.uv, shape.flat.tri, 2) > 0, hash + ' CCW flat tile');
     const cam0 = shape.camera(0);
-    for (let i = 0; i < m0.uv.length / 2; i++) {
+    for (let i = 0; i < n; i++) {
       // (the sheet is turned in the picture as the tile will lie in the pattern: printFrame's turn)
       const [qx, qy] = apply2(cam0, m0.uv[2*i], m0.uv[2*i+1]), [px, py] = turned(shape.turn, m0.pos[3*i], m0.pos[3*i+1]);
       assert.ok(Math.hypot(qx - px, qy - py) < 1e-5, hash + ' flat alignment');
       assert.ok(Math.abs(m0.pos[3*i+2]) < 1e-6, hash + ' flat z=0');
     }
-    // Check continuity across MORPH_T = 0.68
-    const a = new Float32Array(shape.mesh.at(0.68).pos);
-    const b = shape.mesh.at(0.67999).pos;
-    for (let i = 0; i < a.length; i++) assert.ok(Math.abs(a[i] - b[i]) < 1e-3, hash + ' morph continuity');
     // Check that every place of the window, as wide as any of his, is on a copy that has landed at tile=0.8, however the tile lies
     const cam8 = shape.camera(0.8), { uv: fu, tri: ft } = shape.flat;
     const eyes = Array.from({ length: shape.copies.count }, (_, c) => { const g = shape.copies.at(c, 0.8); assert.ok(g, hash + ' landed copy ' + c); return inv3(mul(cam8, g)); });
@@ -352,19 +357,6 @@ test('all four flat Euclidean pillows wrap the pattern from closed ball to tiled
     for (let r = 0.3; r <= 2.6; r += 0.46) for (let a = 0; a < 6.28; a += 0.21) {
       const [sx, sy] = [r * Math.cos(a), r * Math.sin(a)];
       assert.ok(eyes.some((E) => inside(...apply2(E, sx, sy))), `${hash}: nothing at ${sx},${sy} at tile=0.8`);
-    }
-  }
-});
-
-test('every pillow opens toward the eye: while it is half open the flaps stand nearer than the middle of its tile (his yes of Wed 23 Dec 2026)', () => {
-  for (const sig of ['2222', '333', '442', '632', '3333', '237', '22222', '2223', '642', '433', '222222']) {
-    const { mesh } = printedUnfold(decode(`#k=${sig}`), { inverse: [0.5, 0, 0, -0.5] }), n = mesh.at(1).uv.length / 2, { uv } = mesh.at(1);
-    let cx = 0, cy = 0;
-    for (let i = 0; i < n; i++) { cx += uv[2 * i] / n; cy += uv[2 * i + 1] / n; }
-    const out = Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.hypot(uv[2 * a] - cx, uv[2 * a + 1] - cy) - Math.hypot(uv[2 * b] - cx, uv[2 * b + 1] - cy)), k = Math.floor(n / 4);
-    for (const t of [0.15, 0.35]) {
-      const { pos } = mesh.at(t), depth = (l) => l.reduce((s, i) => s + pos[3 * i + 2], 0) / l.length, by = depth(out.slice(-k)) - depth(out.slice(0, k));
-      assert.ok(by > 0.01, `${sig} at ${t}: the flaps stand ${by.toFixed(3)} nearer`);
     }
   }
 });

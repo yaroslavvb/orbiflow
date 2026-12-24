@@ -1,5 +1,5 @@
-// The closed surface with two or three holes as the printed drawing has it (src/handle-shape.js, handle-sheet.js), and the copies of
-// its open tile. His notes of Tue 22 Dec 2026, 12:04 ("the OOO, the torus with 3 holes: first of all, maybe I need a more
+// The closed surface with two or three holes as the printed drawing has it (src/handle-shape.js, handle-sheet.js). How it opens, and its open tile's
+// copies: test/open-way.test.js, test/open-tiling.test.js. His notes of Tue 22 Dec 2026, 12:04 ("the OOO, the torus with 3 holes: first of all, maybe I need a more
 // aesthetically pleasing shape") and 12:28 ("for the triple O the pattern is not being used").
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,10 +7,8 @@ import { makeModel, refresh } from '../src/model.js';
 import { handleShape } from '../src/handle-shape.js';
 import { doubleDomain } from '../src/double-domain.js';
 import { createDoubleMesh } from '../src/double-mesh.js';
-import { createTripleCopies, createTripleMesh, tripleDomain } from '../src/triple-domain.js';
-import { createHypPillowCopies, hypPillowDomain, hypPillowFlat } from '../src/hyp-pillow-domain.js';
-import { tilesNear } from '../src/tile-walk.js';
-import { apply, fromDisc, inv, matDiff, mdot, mul, rot, tx } from '../src/hyp.js';
+import { createTripleMesh, tripleDomain } from '../src/triple-domain.js';
+import { apply, fromDisc, inv, matDiff, mdot } from '../src/hyp.js';
 
 const SURFACES = [['oo', 2, doubleDomain, createDoubleMesh], ['ooo', 3, tripleDomain, createTripleMesh]];
 const closedOf = (sig, domainOf, meshOf) => { const m = makeModel(sig), d = domainOf(m); return { m, d, mesh: meshOf(d) }; };
@@ -104,47 +102,7 @@ test('the Lengths and the Twists move the pattern on the body, and never the bod
     const mesh = meshOf(domainOf(m));
     assert.deepEqual(mesh.at(1).pos, was);
     assert.notDeepEqual(mesh.at(1).uv, a.mesh.at(1).uv);
-    for (const t of [0.95, 0.8, 0.6, 0.3, 0]) { const f = mesh.at(t); assert.ok(f.pos.every(Number.isFinite) && f.norm.every(Number.isFinite)); }
     // At the opening Lengths nothing kinks at a waist: the smooth map lays the sheet alone (handle-domain.js, step 1).
     assert.ok(matDiff(a.d.frames[0][0], domainOf(makeModel(sig)).frames[0][0]) < 1e-12);
-  }
-});
-
-test('the opening runs from the closed body to the flat tile without a jump', () => {
-  for (const [sig, , domainOf, meshOf] of SURFACES) {
-    const { mesh } = closedOf(sig, domainOf, meshOf);
-    let was = mesh.at(1).pos.slice(), most = 0;
-    for (let i = 199; i >= 0; i--) {
-      const p = mesh.at(i / 200).pos;
-      for (let j = 0; j < p.length; j += 3) most = Math.max(most, Math.hypot(p[j] - was[j], p[j + 1] - was[j + 1], p[j + 2] - was[j + 2]));
-      was = p.slice();
-    }
-    assert.ok(most < 0.075, `${sig}: a point goes ${most.toFixed(3)} in one two-hundredth of the way`);
-  }
-});
-
-test('the resting copies of ooo and of the pillows are the pattern’s own tiles', () => {
-  const twisted = makeModel('ooo');
-  Object.values(twisted.st.cuts).forEach((c, i) => { c.len *= 1 + 0.1 * (i % 3); c.tw = [0.13, -0.2, 0.31, 0.17, -0.12, 0.08][i]; });
-  twisted.st.view = mul(rot(0.4), tx(0.7)); refresh(twisted);
-  for (const m of [makeModel('ooo'), twisted]) {
-    const d = tripleDomain(m), { count, at } = createTripleCopies(m, d), rest = Array.from({ length: count }, (_, i) => at(i, 1));
-    const walk = tilesNear(m.geo, 3.2, { from: { y: m.st.root, par: 0, M: d.view } });
-    assert.ok(walk.length > 40);
-    for (const { M, y, par } of walk) { const e = mul(M, inv(d.frames[y][par])); assert.equal(rest.filter((g) => matDiff(e, g) < e[8] * 1e-6).length, 1); }
-  }
-  for (const sig of ['3333', '2223', '237']) {
-    const m = makeModel(sig), d = hypPillowDomain(m), copies = createHypPillowCopies(d), seen = new Set();
-    // every tile of Pattern within reach is one copy's root hexagon, and no two copies are one
-    const walk = tilesNear(m.geo, 2.6, { from: { y: m.st.root, par: 0, M: d.view } }).filter((t) => t.y === m.st.root && !t.par);
-    const rest = Array.from({ length: copies.count }, (_, i) => copies.at(i, 1));
-    for (const { M } of walk) { const e = mul(M, inv(d.view)); const hit = rest.findIndex((g) => matDiff(e, g) < e[8] * 1e-5); assert.ok(hit >= 0 && !seen.has(hit), `${sig}: a tile without a copy`); seen.add(hit); }
-    assert.ok(walk.length > 3);
-    // each comes out from under its parent, and lands
-    for (let i = 1; i < copies.count; i++) assert.equal(copies.at(i, 0), null);
-    for (const t of [0.2, 0.5, 0.9]) for (let i = 0; i < copies.count; i += 7) { const g = copies.at(i, t); if (g) assert.ok(matDiff(mul(inv(g), g), [1, 0, 0, 0, 1, 0, 0, 0, 1]) < 1e-5); }
-    const flat = hypPillowFlat(d); assert.ok(flat.uv.length / 2 < 220 && flat.tri.length % 3 === 0);
-    // the disc draws back from the one tile to its own size as they come
-    let was = copies.grown(0); assert.ok(was > 1); for (let t = 0.02; t <= 1; t += 0.02) { const now = copies.grown(t); assert.ok(now <= was + 1e-9); was = now; } assert.ok(Math.abs(copies.grown(1) - 1) < 1e-9);
   }
 });

@@ -1,0 +1,138 @@
+// The copies of an open tile (src/open-copies.js, src/open-unfold.js, copiesOf): they are the pattern's own tiles, each once, and come one ring after the other
+// while the picture draws back for them. One plan for every surface since Thu 24 Dec 2026, where the two handled ones, the bent pillows and the flat ones had each its
+// own: what was held of those (test/double-copies.test.js, handle-shape.test.js, printed-unfold.test.js) is held here of surfaces of every kind.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeModel, refresh } from '../src/model.js';
+import { I3, apply, det, mul } from '../src/three-planes.js';
+import { matDiff, rot, tx } from '../src/hyp.js';
+import { tilesNear } from '../src/tile-walk.js';
+import { skinInk, skinPrint } from '../src/skin-print.js';
+import { seenFar } from '../src/disc-pole.js';
+import { makeSome, openOf } from '../src/open-unfold.js';
+import { opening, openedOf, shapeOf } from './_open-helpers.js';
+
+const O = [0, 0, 1];
+/** Cone points, handles, mirrors, corners, cross-caps, a hat; bent, flat and round. */
+const NAMES = ['oo', '237', '*642', 'xxx', '632', '*333', '4*2', '532', '3*2'];
+const restOf = (o) => Array.from({ length: o.copies.count }, (_, i) => o.copies.at(i, 1));
+function rnd(seed = 7) { let s = seed; return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }; }
+/** A place of the plane at the distance r and in the direction a. */
+const placeAt = (kappa, r, a) => (kappa > 0 ? [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)] : kappa < 0 ? [Math.sin(r) * Math.cos(a), Math.sin(r) * Math.sin(a), Math.cos(r)] : [r * Math.cos(a), r * Math.sin(a), 1]);
+/** Is a place in the tile? By its border, whose sides are straight where a place (x, y, z) stands at xy/z. */
+function within(ring, [x, y, z]) {
+  let odd = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j], ay = a[1] / a[2], by = b[1] / b[2], py = y / z; if ((ay > py) !== (by > py) && x / z < ((b[0] / b[2] - a[0] / a[2]) * (py - ay)) / (by - ay) + a[0] / a[2]) odd = !odd; }
+  return odd;
+}
+/** How large the tile is on the ball. */
+function sizeOnBall({ places, tri }) {
+  let all = 0;
+  const at = (i) => places.subarray(3 * i, 3 * i + 3), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [at(tri[t]), at(tri[t + 1]), at(tri[t + 2])], d = a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]); all += Math.abs(2 * Math.atan2(d, 1 + dot(a, b) + dot(b, c) + dot(c, a))); }
+  return all;
+}
+
+test('the copies at rest lie side by side: every place that they reach is on one of them, and on no other', () => {
+  for (const name of NAMES) {
+    const { o } = opening(name), { plane, ring, reach } = o, rest = restOf(o);
+    if (plane.kappa < 0) { assert.ok(Math.abs(rest.length * sizeOnBall(o) - 4 * Math.PI) < 0.02, `${name}: ${rest.length} tiles of ${sizeOnBall(o)}`); continue; }
+    const back = rest.map((g) => ({ mid: plane.unit(apply(g, O)), g: plane.inv(g) })), far = o.copiesTo().cover(1), next = rnd(), miss = [];
+    assert.ok(far > 3 * Math.min(1, reach), `${name}: they cover ${far}`);
+    for (let k = 0; k < 400; k++) {
+      // (as many near the middle as far out)
+      const p = placeAt(plane.kappa, far * Math.sqrt(next()), 2 * Math.PI * next()), n = back.reduce((s, c) => s + (plane.dist(c.mid, p) < reach + 1e-6 && within(ring, apply(c.g, p)) ? 1 : 0), 0);
+      if (n !== 1) miss.push([...p.map((v) => +v.toFixed(2)), n]);
+    }
+    // (a side is drawn by few points: along it a place in five hundred may be on none or on both)
+    assert.ok(miss.length <= 4, `${name}: ${miss.length} of 400 places are on none or on two, ${JSON.stringify(miss.slice(0, 4))}`);
+  }
+});
+
+test('each copy lies on the pattern as the tile does, and shows its mirror image where it was turned over', () => {
+  for (const name of NAMES) {
+    const { model, o } = opening(name), { home } = shapeOf(model), rule = skinPrint(model, 'quotient'), next = rnd(3), some = Array.from({ length: 6 }, () => { const i = 3 * Math.floor(next() * o.n); return o.places.slice(i, i + 3); });
+    const inks = (g) => some.map((p) => skinInk(rule, mul3(mul(home, g), p)).slice(0, 3)), own = inks(I3), like = (a, b) => a.filter((c, i) => c.every((v, k) => Math.abs(v - b[i][k]) < 1e-6)).length;
+    let same = 0, over = 0, all = 0, turned = 0;
+    for (const g of restOf(o)) { if (g[8] > 400) continue; const n = like(inks(g), own); if (det(g) > 0) { same += n; all += some.length; } else { over += n; turned += some.length; } }
+    // (a place by the line between two inks may fall on either side of it, so far out)
+    assert.ok(same > 0.9 * all, `${name}: ${same} of ${all} places have the tile's ink`);
+    if (turned) assert.ok(over < 0.2 * turned, `${name}: ${over} of ${turned} on the copies that were turned over`);
+  }
+});
+const mul3 = (M, p) => [M[0] * p[0] + M[1] * p[1] + M[2] * p[2], M[3] * p[0] + M[4] * p[1] + M[5] * p[2], M[6] * p[0] + M[7] * p[1] + M[8] * p[2]];
+
+/** Surfaces with cuts of his own, and slid and turned. */
+function changed(name) {
+  const m = makeModel(name), len = [1.4, 3.3, 3.7, 3.1, 3.8, 3.4], tw = [0.23, 0.41, -0.16, 0.17, -0.12, 0.08];
+  Object.values(m.st.cuts).forEach((c, i) => { c.len = name === 'oo' ? len[i] : c.len * (1 + 0.1 * (i % 3)); c.tw = tw[i]; });
+  m.st.view = mul(rot(0.7), mul(tx(-1.2), m.st.view));
+  return refresh(m);
+}
+test('they are the tiles that the Pattern draws by a walk of its own', () => {
+  for (const [name, model] of [['oo', makeModel('oo')], ['oo, its cuts changed', changed('oo')], ['ooo, its cuts changed', changed('ooo')], ['2223', makeModel('2223')], ['237', makeModel('237')]]) {
+    const { o } = openedOf(model), { home } = shapeOf(model), { plane } = o, back = plane.inv(home), mid = plane.unit(apply(home, O)), rest = restOf(o).map((g) => mul(mul(home, g), back)), taken = new Set();
+    // (as far out as the copies go; beyond it the pattern itself fills the last pixels)
+    const walk = tilesNear(model.geo, name === '237' ? 2.6 : 4.2, { from: { y: model.st.root, par: 0, M: I3 } }).filter((t) => t.y === model.st.root && !t.par && plane.dist(mid, plane.unit(apply(t.M, mid))) < o.copiesTo().cover(1));
+    assert.ok(walk.length > 6, `${name}: ${walk.length} tiles`);
+    for (const { M } of walk) { const i = rest.findIndex((g) => matDiff(M, g) < M[8] * 1e-4); assert.ok(i >= 0 && !taken.has(i), `${name}: a tile without a copy, ${M[8].toFixed(1)} out`); taken.add(i); }
+  }
+});
+
+test('each comes out from under a neighbour that is at rest, over the side between them, and lands where it stays', () => {
+  for (const name of ['oo', '237', '*642', '4*2', '532', 'xxx']) {
+    const { o } = opening(name), { plane, copies, ring } = o, rest = restOf(o), few = [O, ring[0], ring[Math.floor(ring.length / 2)]], many = Math.min(copies.count, 90);
+    // (where a place stands in the picture; and how far apart two motions leave the tile there)
+    const seen = (M, p) => { const q = apply(M, p); return plane.kappa > 0 ? [q[0] / (q[2] + 1), q[1] / (q[2] + 1)] : q; }, apart = (g, h) => Math.max(...few.map((p) => { const a = seen(g, p), b = seen(h, p); return Math.hypot(...a.map((v, i) => v - b[i])); }));
+    // the first share of the way at which something is so
+    const firstWhere = (is) => { let lo = 0, hi = 1; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (is(m)) hi = m; else lo = m; } return hi; };
+    assert.deepEqual(copies.at(0, 0), I3);
+    assert.equal(copies.depth(0), 0);
+    for (let i = 1; i < many; i++) {
+      assert.equal(copies.at(i, 0), null);
+      const leaves = firstWhere((t) => copies.at(i, t) !== null), lands = firstWhere((t) => copies.at(i, t) === rest[i]), off = copies.at(i, leaves);
+      assert.ok(leaves < lands && lands <= 1, `${name}: copy ${i} is on its way from ${leaves} to ${lands}`);
+      assert.ok(apart(copies.at(i, lands - 1e-9) || off, rest[i]) < 1e-3, `${name}: copy ${i} jumps as it lands`);
+      // (over a mirror it is seen from where it stands upright on the side between the two: before that it lies under the one that it turns from)
+      const from = rest.findIndex((g, j) => j < i && copies.depth(j) === copies.depth(i) - 1 && copies.at(j, leaves) === g && o.ways.some((w) => apart(mul(g, w.g), rest[i]) < 1e-5 && (w.mirror || apart(g, off) < 1e-3)));
+      assert.ok(from >= 0, `${name}: copy ${i} comes from no neighbour that is at rest`);
+      // on its way it goes everywhere, and never at a stroke
+      let was = off;
+      for (let k = 1; k <= 300; k++) { const now = copies.at(i, leaves + ((lands - leaves) * k) / 300); assert.ok(now.every(Number.isFinite)); assert.ok(apart(was, now) < 0.35, `${name}: copy ${i} goes ${apart(was, now).toFixed(2)} in a three hundredth of its way`); was = now; }
+    }
+  }
+});
+
+test('the picture draws back for them in one even pull, and has room for each by the time it lands', () => {
+  for (const name of ['oo', '237', '*642', '532']) for (const pole of [1, 0]) {
+    const { o } = opening(name, pole), { plane, copies, ring } = o, N = 100;
+    if (plane.kappa < 0 && !pole) continue;
+    // (a tile that is larger than the disc's last pixels allow is drawn a little smaller while it is alone)
+    let was = copies.grown(0);
+    assert.ok(Math.abs(was - o.size) < 0.25 * o.size && Math.abs(copies.grown(1) - 1) < 1e-9, `${name}: from ${was} for ${o.size} to ${copies.grown(1)}`);
+    for (let k = 1; k <= N; k++) { const now = copies.grown(k / N); if (o.size > 1.05) assert.ok(now <= was + 1e-9, `${name}: it comes nearer at ${k / N}`); assert.ok(Math.abs(Math.log(now / was)) < 0.09, `${name}: ${was} to ${now} at a stroke`); was = now; }
+    for (let k = 5; k <= N; k += 5) {
+      let far = 0;
+      for (let i = 0; i < copies.count; i++) if (copies.at(i, k / N) === copies.at(i, 1)) for (const p of ring) { const d = plane.dist(O, plane.unit(mul3(copies.at(i, 1), p))); far = Math.max(far, plane.kappa < 0 ? Math.sin(Math.min(d, Math.PI / 2)) : seenFar(d, pole)); }
+      assert.ok(far * copies.grown(k / N) < 1.07, `${name}, pole ${pole}: at ${k / N} they go out to ${(far * copies.grown(k / N)).toFixed(3)} of the picture`);
+    }
+  }
+});
+
+test('at the ends of its sliders a surface has an opening whose numbers a card can hold, or none', () => {
+  for (const [len, tw, none] of [[0.05, -0.45, false], [7, 0.49, false], [12.5, 0.49, true]]) {
+    const model = makeModel('oo'), say = console.error;
+    for (const c of Object.values(model.st.cuts)) Object.assign(c, { len, tw });
+    refresh(model);
+    console.error = () => {};
+    try { while (makeSome(model, Infinity)); } finally { console.error = say; }
+    const o = openOf(model);
+    assert.notEqual(o, undefined, `${len}, ${tw}: it is still being made`);
+    // (so far out the numbers of its corners give out: the sheet of paper opens there. Where it opens after all, take this out)
+    assert.equal(o === null, none, `${len}, ${tw}`);
+    if (!o) continue;
+    const { copies } = o;
+    assert.ok(copies.count >= 1 && copies.count <= 700, `${len}, ${tw}: ${copies.count}`);
+    for (const t of [1, 0.82, 0.52, 0.21, 0]) for (let i = 0; i < copies.count; i++) { const g = copies.at(i, t); if (g) assert.ok(g.every((v) => Math.abs(v) <= 1e5), `${len}, ${tw}`); }
+  }
+});

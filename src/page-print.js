@@ -15,6 +15,7 @@ import { noPrintOn } from './print-on.js';
 import { printedShape } from './printed-shapes.js';
 import { makeUnfold } from './printed-unfold.js';
 import { makeSome, opensOnStage } from './open-unfold.js';
+import { poleOf } from './disc-pole.js';
 
 export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, workEl, slotMain, slotSmall } }) {
   const { disc, fluid } = parts;
@@ -52,17 +53,23 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     }
     if (mode) parts.cuts.ensureGeoFresh();
     parts.loop.torusPrint.reset(mode, page.view.patZoom);
-    if (parts.loop.torusPrint.lined) workEl.dataset.lines = '';
-    else delete workEl.dataset.lines;
-    if (mode === 'paint') makeOpening();
+    for (const [what, on] of [['lines', parts.loop.torusPrint.lined], ['goes', parts.loop.torusPrint.goes]]) if (on) workEl.dataset[what] = ''; else delete workEl.dataset[what];
+    if (mode === 'paint' || mode === 'plane') makeOpening();
     parts.layout.invalidateLayouts();
     parts.printMenu.syncPrintUI();
     parts.layout.redrawAll();
   }
-  /** How the figure opens (open-unfold.js) is made as soon as it stands, a little at a time in the page's spare time: a press of Unfold then finds it. */
+  /**
+   * How the figure opens (open-unfold.js) is made as soon as it stands, a little at a time in the page's spare time: a press of Unfold then finds it. And once Unfold
+   * stands open, how it opens into the other of the two discs, for the key that goes from the one to the other (page-charts.js, stepView).
+   */
   function makeOpening() {
     if (!opensOnStage(printedShape(page.view.m))) return;
-    afterPicture('opening', () => wears() && print.torusMode === 'paint' && !page.layout.decomposing && !page.figure.phases.length && makeSome(page.view.m, 3), 3);
+    afterPicture('opening', () => {
+      const m = page.view.m, unf = parts.guests.unfNow(), pole = poleOf(page.view.chartKind);
+      if (!wears() || print.torusMode === 'coming' || page.layout.decomposing || page.figure.phases.length) return false;
+      return makeSome(m, 3, pole) || (isKind('H') && !!unf && !unf.busy() && makeSome(m, 3, 1 - pole));
+    }, 3);
   }
   /**
    * A figure is the longest work of a surface that is opened (that of oooo a third of a second on his phone, after those of o, oo and ooo on the way to it).
@@ -134,5 +141,5 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (!quiet) { parts.meters.getSkipLog()?.recordEvent('marks', { to: on ? 'on' : 'off' }); parts.url.address(); }
   }
 
-  return { syncTorus, takeUp, setPrint, setMarks };
+  return { syncTorus, takeUp, setPrint, setMarks, makeOpening };
 }

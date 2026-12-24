@@ -28,7 +28,10 @@ const whole = (x) => Math.abs(x - Math.round(x)) < EPS;
 function patternOf(model) {
   const d = flatDomain(model, '', false, null);
   if (!d || d.frieze || d.rosette) return null;
-  return { v1: d.e1, v2: d.e2, reps: d.syms.map(({ A, t }) => [A[0], A[1], t[0] * d.e1[0] + t[1] * d.e2[0], A[2], A[3], t[0] * d.e1[1] + t[1] * d.e2[1]]) };
+  // (the steps that 2222's own Length and Twist say, where the domain has the shortest two: those are others from one Length to the next, and at Length 2 and Twist 1/4 the print jumped
+  // on the figure, onto its own mirror image, which no tile of the pattern shows when it is laid open)
+  const [a, b, c, e] = d.gaussU || [1, 0, 0, 1], k = a * e - b * c, own = (x, y) => [x * d.e1[0] + y * d.e2[0], x * d.e1[1] + y * d.e2[1]];
+  return { v1: own(e / k, -c / k), v2: own(-b / k, a / k), reps: d.syms.map(({ A, t }) => [A[0], A[1], t[0] * d.e1[0] + t[1] * d.e2[0], A[2], A[3], t[0] * d.e1[1] + t[1] * d.e2[1]]) };
 }
 /** Is (x, y) a whole number of steps? */
 function isStep({ v1, v2 }, x, y) { const k = v1[0] * v2[1] - v1[1] * v2[0]; return whole((x * v2[1] - y * v2[0]) / k) && whole((v1[0] * y - v1[1] * x) / k); }

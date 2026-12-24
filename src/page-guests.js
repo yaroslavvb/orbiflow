@@ -24,6 +24,7 @@ import { openUnfoldKey } from './unfold-open.js';
 import { printedShape } from './printed-shapes.js';
 import { wornShape } from './skin-sheet.js';
 import { longerBy, makeSome, openOf, opensOnStage } from './open-unfold.js';
+import { poleOf } from './disc-pole.js';
 import { createGuestKinds } from './page-guest-kinds.js';
 
 export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El, decBtn } }) {
@@ -117,11 +118,11 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
   const coat = () => { const worn = parts.surfaceViews.coated() ? wornShape(page.view.m) : null; return worn && worn.mesh.at(1).tile ? worn : null; };
   /**
    * The page's own figure where Unfold opens it as it stands, in the print it wears (open-unfold.js): { ready: all of it is made, whole: mirrors go all round it, and it
-   * is its own tile }; null where the sheet of paper opens: bare, in the Klein disc, whose lines are not those of the tile, and where a surface has none.
+   * is its own tile }; null where the sheet of paper opens: where a surface has none. (Plain, it opens so too, in its two colours)
    */
   function ownOpening() {
-    const m = page.view.m, id = printedShape(m), shown = parts.surfaceViews.coated() || (!print.unpainted && opensOnStage(id) && parts.surfaceViews.now() === id);
-    const made = page.view.chartKind === 'klein' || !stage.setTorusUnfold || !shown ? null : openOf(m);
+    const m = page.view.m, id = printedShape(m), shown = parts.surfaceViews.coat() || (opensOnStage(id) && parts.surfaceViews.now() === id);
+    const made = !stage.setTorusUnfold || !shown ? null : openOf(m, poleOf(page.view.chartKind));
     if (made === null) return null;
     const s = sigOf(m), copies = made?.copies.seconds, more = made ? longerBy(parts.loop.torusPrint.toGo(), copies) : 0;
     return { ready: !!made, copies, more, whole: (s.mirrors || []).length === 1 && !((s.orders || []).length || s.handles || s.cross || s.funnels) };
@@ -144,9 +145,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
         host: {
           chart: () => page.view.chartKind,
           inspectSeams: parts.meters.inspectUnfoldSeams,
-          torus: () => (ownOpening() || (page.view.chartKind !== 'klein' && stage.setTorusUnfold && parts.surfaceViews.now() && parts.surfaceViews.now() === printedShape(page.view.m))) && (print.unpainted ? 'plane' : print.kind),
+          torus: () => (ownOpening() || (stage.setTorusUnfold && parts.surfaceViews.now() && parts.surfaceViews.now() === printedShape(page.view.m))) && (print.unpainted ? 'plane' : print.kind),
           own: ownOpening,
-          makeOwn: (ms) => makeSome(page.view.m, ms),
+          makeOwn: (ms) => makeSome(page.view.m, ms, poleOf(page.view.chartKind)),
           exposure: () => stage.blurInfo?.(),
           unroll: (journey) => {
             parts.loop.torusPrint.unfold(journey);
@@ -183,6 +184,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           const nowOpen = !!unfNow();
           guestKinds.sync();
           parts.print.syncTorus();
+          if (nowOpen && !unfView.busy()) parts.print.makeOpening();
           if (nowOpen !== wasUnfOpen) {
             wasUnfOpen = nowOpen;
             parts.views.syncChartUI();

@@ -65,7 +65,7 @@ test('no piece of the making goes on for long: a rest comes before the next pict
       const figure = paperOf(printedUnfold(makeModel(parseSignature(name)), { inverse: [1, 0, 0, 1] })), took = [];
       let last = performance.now();
       const rest = function* () { took.push(performance.now() - last); last = performance.now(); };
-      whole(openParts(figure, rest));
+      whole(openParts(figure, { rest }));
       return took;
     });
     assert.equal(new Set(runs.map((r) => r.length)).size, 1);

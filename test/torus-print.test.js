@@ -26,7 +26,7 @@ test('o defaults to the donut, preserves an explicit figure and keeps Cut on the
   assert.equal(views.front(), 'torus');
   views.load('figure');
   assert.equal(views.now(), '');
-  for (const [sig, id] of [['oo','double'], ['ooo','triple'], ['3333','hyp-pillow'], ['237','hyp-pillow'], ['**','cylinder'], ['632','pillow'], ['442','pillow'], ['333','pillow'], ['2222','pillow']]) {
+  for (const [sig, id] of [['oo','double'], ['ooo','triple'], ['3333','hyp-pillow'], ['237','hyp-pillow'], ['**','cylinder']]) {
     m = makeModel(sig);
     views.load('');
     assert.equal(views.front(), id);
@@ -42,10 +42,17 @@ test('o defaults to the donut, preserves an explicit figure and keeps Cut on the
     assert.equal(views.front(), id);
     assert.equal(torusCell(m, 'jets'), null);
   }
-  for (const other of ['*642','o**','*632','o2','x']) {
+  // (the page's own figure wears the print there itself: no drawing of its own stands before it, none is in the address, and one that an older address names is not looked for. So have the
+  // four cushions since Thu 24 Dec 2026, whose address said pillow)
+  for (const [other, id] of [['*642','painted'], ['o**','painted'], ['*632','painted-flat'], ['o2','painted'], ['x','painted-round'], ['632','painted-flat'], ['442','painted-flat'], ['333','painted-flat'], ['2222','painted-flat']]) {
     m = makeModel(other);
-    views.load('');
-    assert.equal(views.now(), '', other);
+    for (const said of ['', 'pillow']) {
+      views.load(said);
+      assert.equal(views.now(), '', other);
+      assert.equal(views.front(), id, other);
+      assert.equal(views.drawing().pose.model, id, other);
+      assert.equal(views.addressId('surface'), '', other);
+    }
     assert.equal(torusCell(m, 'jets'), null, other);
   }
 });

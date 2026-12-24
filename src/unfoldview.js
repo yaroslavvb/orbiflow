@@ -86,21 +86,10 @@ const SHUT_MS = 220;
 const RN = { fovY: FOV_Y, margin: FIT_MARGIN, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX };
 const hexRgb = (h) => { const v = String(h || '').replace('#', ''), n = parseInt(v, 16); return v.length === 6 && Number.isFinite(n) ? [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255] : null; };
 const css = (c) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
+/** The two surfaces whose drawing the stage unrolls by a way of its own, where their print is drawn on it (host.torus), and each as what: { fold, shape, seconds }. */
+const DRAWINGS = { o: { fold: 'torus', shape: 'torus', seconds: 6 }, '**': { fold: 'cylinder', shape: 'cylinder', seconds: 6 } };
 /**
- * The flat and hyperbolic surfaces that the stage itself unrolls where its print is drawn on it (host.torus), and each as what: { fold, shape,
- * seconds }. His note of Tue 22 Dec 2026, 12:28: "I have the unfolding for the single torus and OO, but for the O it keeps the pattern while
- * unfolding, whereas for the triple O the pattern is not being used". Three handles open in their print since, and so do the hyperbolic
- * pillows (237, 3333, 2223 …), whose key is their cone points.
- */
-const FLAT_PILLOW = { fold: 'pillow', shape: 'pillow', seconds: 6 };
-const DRAWINGS = {
-  o: { fold: 'torus', shape: 'torus', seconds: 6 }, 'h:oo': { fold: 'double', shape: 'double torus', seconds: 8 }, 'h:ooo': { fold: 'triple', shape: 'triple torus', seconds: 8 },
-  '**': { fold: 'cylinder', shape: 'cylinder', seconds: 6 }, '632': FLAT_PILLOW, '442': FLAT_PILLOW, '333': FLAT_PILLOW, '2222': FLAT_PILLOW,
-};
-const HYP_PILLOW = { fold: 'hyp-pillow', shape: 'pillow', seconds: 6 };
-const drawingOf = (key) => DRAWINGS[key] || (/^h:\d+(\.\d+){2,}$/.test(key) ? HYP_PILLOW : null);
-/**
- * And the page's own figure, which the stage opens where it stands and in the print it wears (open-unfold.js; host.own): cut from the middle of its front, or, where
+ * And every other figure, which the stage opens where it stands and in the print it wears (open-unfold.js; host.own): cut from the middle of its front, or, where
  * mirrors go all round it, laid flat as it is, which is no cut and takes no rest at the tile (routeToPattern).
  */
 const OWN = { fold: 'petals', shape: 'surface', seconds: 6 }, OWN_TILE = { fold: 'disc', shape: 'surface', seconds: 2.4, whole: true };
@@ -158,8 +147,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   function ofStage(key) {
     const own = host.own?.();
     if (own) return { ...(own.whole ? OWN_TILE : OWN), own: true, ready: own.ready, copies: own.copies, more: own.more };
-    const drawing = drawingOf(key);
-    return drawing && host.torus?.() ? drawing : null;
+    return (host.torus?.() && DRAWINGS[key]) || null;
   }
   const printedScene = (drawing) => ({ printed: true, own: !!drawing.own, whole: !!drawing.whole, drawing: drawing.fold, group: drawing, duration: drawing.seconds, cones: [], edges: [] });
   /** Is the surface cut on its way to the tile? */
@@ -172,8 +160,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   const boxOf = () => ({ w: els.canvas.clientWidth || 1, h: els.canvas.clientHeight || 1 });
   const hypChartOf = () => normChart(host.chart ? host.chart() : 'disc');
   const isHypChartScene = (sc) => !!(sc && !sc.printed && sc.hyp && !sc.hyp.round && !sc.hyp.open);
-  /** The hyperbolic chart the sheet is drawn in, or '' for a surface that has no choice of one. */
-  const chartShown = () => (isHypChartScene(scene) ? (scene.hyp.chart || 'disc') : '');
+  /** The hyperbolic chart the sheet is drawn in, or '' for a surface that has no choice of one. (The page's own figure opens into Klein's disc where the Pattern stands in that, and else into Poincaré's) */
+  const chartShown = () => (isHypChartScene(scene) ? (scene.hyp.chart || 'disc') : scene?.own && id.startsWith('h:') ? (hypChartOf() === 'klein' ? 'klein' : 'disc') : '');
   const leadName = () => (scene.printed ? scene.drawing : place ? place.kind : 'none');
   function syncPopChart(chart) {
     if (!els.pop) return;
@@ -700,7 +688,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   }
   /** What the surface is and how it opens, for the strip and its note. */
   function tellScene() {
-    els.root.dataset.fold = scene.printed && /^h:o/.test(id) && !scene.own ? 'handle' : scene.group.fold;
+    els.root.dataset.fold = scene.group.fold;
     els.root.dataset.geo = scene.hyp ? scene.hyp.geo || 'h' : id.startsWith('h:') ? 'h' : 'e';   // (the note's words: a flat surface, a hyperbolic one, or one of the sphere)
     els.root.dataset.far = scene.cones.some((c) => c.ideal) ? '1' : '0';   // (and a paragraph more where the surface has a point at infinity)
     els.root.dataset.open = scene.hyp && (scene.hyp.open || scene.hyp.funnels) ? '1' : '0';   // (or runs on without end: a rosette, a frieze, a funnel)
@@ -868,6 +856,16 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       const chart = normChart(nextChart);
       const wantPrinted = !!ofStage(id);
       if (wantPrinted !== !!scene.printed) return api.open(id, { at: timeline.get(), from: back });
+      if (scene.own && chartShown() !== els.root.dataset.chart) {
+        // (into the other disc, from the same place of the way)
+        host.makeOwn(Infinity);
+        layScene();
+        tellPlace();
+        applyJourney(timeline.get());
+        say();
+        onChange();
+        return true;
+      }
       if (!isHypChartScene(scene)) return false;
       if (chartShown() === chart) {
         els.root.dataset.chart = chart;

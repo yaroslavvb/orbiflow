@@ -1,10 +1,10 @@
 // triple-domain.js — ooo as one sheet in the Pattern's disc (handle-domain.js): Unfold's regular right-angled dodecagon and its mirror
-// image, and the four pairs of pants in Pattern, one round each hole and one in the middle; its closed mesh and its copies.
+// image, and the four pairs of pants in Pattern, one round each hole and one in the middle; its closed mesh and the steps across its sides.
 import { inv, mul, mulAll } from './hyp.js';
 import { glue } from './pants.js';
 import { handleDomain, HINGE_BACK, HINGE_FRONT } from './handle-domain.js';
-import { createHandleFoldMesh } from './double-mesh.js';
-import { buildHandleCopies, pairsOf } from './double-copies.js';
+import { createHandleMesh } from './double-mesh.js';
+import { stepsAcross } from './double-steps.js';
 
 /**
  * Standard 4-pants genus-3 decomposition of `ooo`:
@@ -49,27 +49,22 @@ export const TRIPLE = {
 /** The domain of ooo, or null where its cuts are not the standard ones. */
 export const tripleDomain = (model) => (isStandardTriple(model) ? handleDomain(model, TRIPLE) : null);
 
-/** One reusable 3-handle mesh: at(1) is closed, at(0) lies flat on its disc texture. */
-export const createTripleMesh = (domain) => createHandleFoldMesh(TRIPLE, domain);
+export const createTripleMesh = (domain) => createHandleMesh(TRIPLE, domain);
 
-// Neighbour copies for the unfolded triple torus (shared builder in double-copies.js).
-const MAX_COPIES = 121;
-
-/** How the sides of ooo's open tile are paired. */
-export function triplePairs(model, domain) {
+/** The motions that carry ooo's open tile onto its neighbours. */
+export function tripleSteps(model, domain) {
   const { frames } = domain, { st, geo } = model;
-  return pairsOf((add) => {
+  return stepsAcross((add) => {
     // The first handle's cuff spans both leaves across the hinge. The other two are cut on each leaf, and the holes' edges and the
     // three stretches of the outline are the seams between the leaves.
     const cuff = (i, piece) => {
       const H = geo.hex[i], F = frames[i][piece], tw = st.cuts[st.pants[i][0].c].tw;
-      add(`cuff${i}`, mulAll(F, glue(H, 0, H, 1, piece ? -tw : tw), inv(F)));
+      add(mulAll(F, glue(H, 0, H, 1, piece ? -tw : tw), inv(F)));
     };
-    const seam = (key, i, k) => add(key, mulAll(frames[i][0], geo.hex[i].refl[k], inv(frames[i][1])));
+    const seam = (i, k) => add(mulAll(frames[i][0], geo.hex[i].refl[k], inv(frames[i][1])));
     cuff(0, 0);
-    for (const i of [1, 2]) seam(`inner${i}`, i, 2);
+    for (const i of [1, 2]) seam(i, 2);
     for (const i of [1, 2]) { cuff(i, 0); cuff(i, 1); }
-    for (const k of [0, 1, 2]) seam('outer', 3, k);
+    for (const k of [0, 1, 2]) seam(3, k);
   });
 }
-export const createTripleCopies = (model, domain, pairs = triplePairs(model, domain)) => buildHandleCopies(model, domain, pairs, MAX_COPIES);

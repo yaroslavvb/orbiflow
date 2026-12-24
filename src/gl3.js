@@ -322,7 +322,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   };
   const firstWith = ({ p }, vao) => { gl.useProgram(p); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, 0); };
   const firsts = [                               // (those of a torus last: it takes them from the end)
-    first(() => printPass?.first(wearing(false).wear)),
+    ...[0, 1, 2].map((n) => first(() => printPass?.first(wearing(false).wear, n))),
     first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); }),   // (the lines on a print)
     first(() => firstWith(ball, ballMesh.vao)),
     first(() => firstWith(bead, beadMesh.vao)),
@@ -356,10 +356,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let tileDirty = false, torusUnfold = null, printMotion = null;
   const foldedPrint = frame => frame?.t === 1 && !frame.tile ? frame.shape : undefined;
   /** The closed shape that the figure's own mesh is made of. (One that opens in its own figure's place, open-unfold.js, has it still: no mesh is made as it begins to open, nor as it has shut) */
-  const closedPrint = frame => frame?.shape?.closed ?? foldedPrint(frame);
+  const closedPrint = frame => (frame?.bare ? undefined : frame?.shape?.closed ?? foldedPrint(frame));
   /** Does the figure wear the print of its own shape (gl3-printed.js)? Or is it a torus that wears a rule (skin-print.js)? */
   const printed = () => !!torusUnfold?.shape && torusUnfold.shape.id === S.pose?.model;
   const ruled = () => !!wear?.on && S.pose?.model === 'torus';
+  /** Plain, the page's own figure is drawn bare (S.pose.named), and has a sheet only for as long as it opens (torus-print.js). How much of the bare one is there still as that begins, and again as it is shut:
+   *  what it alone has, the tips' colours and the necks' rims, has gone before anything has moved far, and the press itself changes nothing. */
+  const BARE_TILL = 0.02, bareLeft = () => { const x = torusUnfold?.bare && S.pose?.named ? Math.max(0, 1 - (1 - torusUnfold.t) / BARE_TILL) : 0; return x * x * (3 - 2 * x); };
   /**
    * Are the programs there that this figure is drawn with? Those that are not are asked for, all at once. Until they have come
    * the stage goes on showing what it shows: the page does not wait, and no plain figure is seen before the painted one. (One
@@ -613,7 +616,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     shape = 0;
     topoMatches = false;
     if (!S.pose) return;
-    fig.lay(S.pose, { ...(S.deco || {}), openCusps: true }, S.theme, { cuff, coarse: coarseMesh, printed, tubeLines: S.tubeLines });
+    fig.lay((torusUnfold?.bare && S.pose.named) || S.pose, { ...(S.deco || {}), openCusps: true }, S.theme, { cuff, coarse: coarseMesh, printed, tubeLines: S.tubeLines });
     const { pn, pi, pverts, pidx } = fig;
     shade = shadeOf(fig.grids, pverts);
     // (a number for the figure's own shape, whatever its colours: for as long as it stays, only the eye has moved)
@@ -770,12 +773,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     _scratchLight[0] = lx / ll; _scratchLight[1] = ly / ll; _scratchLight[2] = lz / ll;
     // All moments of an exposure use the same mesh and inks. Uniforms stay with their
     // programs between moments. A plate has no balls, so it need never bind their shader.
+    const bare = bareLeft();
+    let gone = 0;
     const common = (pr) => {
+      gl.uniform1f(pr.u.uGone, gone);
       gl.uniformMatrix4fv(pr.u.uVP, false, c.VP); gl.uniform3fv(pr.u.uEye, c.eye); gl.uniform3fv(pr.u.uLight, _scratchLight);
       if (first) { gl.uniform3fv(pr.u.uFront, th.front); gl.uniform3fv(pr.u.uBack, th.back); }
     };
     printMotion = null;
-    if (printed() && printPass) {
+    if (printed() && printPass && bare < 1) {
       printMotion = printPass(torusUnfold, c, rectW, rectH, common, openW, wearing(small));
       if (!printMotion && foldedPrint(torusUnfold) && fig.linesFrom >= 0 && fig.piSolid > fig.linesFrom) {
         gl.useProgram(patch.p); common(patch);
@@ -798,8 +804,20 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         (railPass ??= createRailPass(gl))(rails, mesh.at(t), RAIL * thin(0, 0.7) / unit, SEAM * thin(0.86, 1) / unit, mirrorCol(th));
         gl.disable(gl.BLEND);
       }
-      return;
+      if (!bare) return;
+      // (the bare figure goes as one thing, and no part of it shows through another: its depth is laid first)
+      gone = 1 - bare;
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.colorMask(false, false, false, false); paintBody(c, common, small, first, false); gl.colorMask(true, true, true, true);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
     }
+    paintBody(c, common, small, first);
+    gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
+    gl.bindVertexArray(null);
+  }
+  /** The figure's own body: its balls, its ends and its beads, and (all) what fades where an end runs on for ever. */
+  function paintBody(c, common, small, first, all = true) {
+    const th = S.theme;
     // the balls
     if (cachedBallDraws.length) {
       const bMesh = meshBuiltCoarse ? hullMesh : ballMesh;
@@ -843,7 +861,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // What fades where an end runs on for ever, over all that stands behind it: the furthest end first, and of each end
     // only what is nearest the eye (its depth is laid first), so that it is as clear through its mirrors as through its
     // sheet.
-    if (fig.pi > fig.piSolid) {
+    if (all && fig.pi > fig.piSolid) {
       const off = (f) => (f.at[0] - c.eye[0]) * c.f[0] + (f.at[1] - c.eye[1]) * c.f[1] + (f.at[2] - c.eye[2]) * c.f[2];
       gl.useProgram(patch.p); common(patch); gl.bindVertexArray(pvao);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
@@ -854,7 +872,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       }
       gl.depthFunc(gl.LESS);
     }
-    gl.bindVertexArray(null);
   }
   /** One exposure, from the eye `start` to the eye `cam`: K moments of it drawn (small, or the one as fine as the canvas) and added up, and joined along each point's way. */
   function drawHullSpheres(mesh, list, prevList, isBall, usePosePrev, u) {
