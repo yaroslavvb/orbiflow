@@ -18,8 +18,8 @@ import { apartOn } from './_skin-helpers.js';
 const NEAR = 3e-6;
 /** A cusp's horn, and the open end of a mirror's corner at infinity, ends where it is a twentieth as wide as at its foot, and a cusp's own room is no wider than 6: so much of the surface, by its area, may be left beyond. */
 const TIP = 0.3;
-/** A place far from the middle is told no nearer than this, the last digits of the map's own motions (22i∗23ii has places 380 from the middle, a ten-millionth off a straight mirror): so an angle beside a short edge is told no better than this by the edge's length. */
-const DIGITS = 5e-7;
+/** A place far from the middle is told no nearer than this, by the last digits of the map's own motions: so an angle beside a short edge is told no better than this by the edge's length. */
+const DIGITS = 2e-8;
 /** The room of a cusp: as far down as a horocycle of this length its horn may be cut across. (The end of a needle is not cut along one: at a corner of a mirror one side may reach farther up than the other.) */
 const ROOM = 2;
 
@@ -160,7 +160,7 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
   // (the motions that were found to be the pattern's own, from the edges whose places are nearest: a far one's own numbers would say less. An edge goes by one of them if it carries the two ends where they belong)
   // (a motion that was found far from here has no digits left for these points: what it makes of them is then nowhere near, or no point at all)
   /** How near to one another the places of two points are that are one on the surface, D carried to A: the farther out, the fewer digits the motions between have left. */
-  const near = (D, A) => 1e-6 + 1e-10 * A[2] * D[2];
+  const near = (D, A) => 1e-7 + 1e-12 * A[2] * D[2];
   const motions = [], carried = (h, D, A) => { const p = carry(h, D); return Math.hypot(p[0] - A[0], p[1] - A[1], p[2] - A[2]) < 0.01 * A[2] && dist(p, A) < near(D, A); }, known = (D, E, A, B, way) => motions.find((h) => h.ok && h.way === way && carried(h, D, A) && carried(h, E, B));
   /**
    * Is h one of the pattern's motions? Asked at three points a good way off the edge it was found at: one is moved by less than it is told by where the triangle beside the edge is a sliver.
@@ -189,7 +189,7 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
     if (!(long > 1e-7)) continue;
     // (a needle's two sides stand so near at its end that their lengths tell nothing there)
     apart = Math.max(apart, Math.abs(long - dist(D, E)) / Math.max(long, 1e-3));
-    if (Math.abs(long - dist(D, E)) > 1e-4 * Math.max(1, long) ) say(`two edges that are one on the figure at ${[0, 1, 2].map((k) => (pos[3 * e.a + k] - shape.centre[k]).toFixed(3))} are ${long.toFixed(5)} and ${dist(D, E).toFixed(5)} long in the pattern`);
+    if (Math.abs(long - dist(D, E)) > 1e-6 * Math.max(1, long)) say(`two edges that are one on the figure at ${[0, 1, 2].map((k) => (pos[3 * e.a + k] - shape.centre[k]).toFixed(3))} are ${long.toFixed(5)} and ${dist(D, E).toFixed(5)} long in the pattern`);
     if (long < 1e-3) continue;
     // (the triangles of the two edges stand on the two sides of the seam: the motion is one that keeps the way round, unless the two edges run the same way)
     const way = back ? 1 : -1;

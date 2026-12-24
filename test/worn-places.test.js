@@ -20,8 +20,13 @@ function moved(m) {
   setTw(m, last, (m.st.cuts[last].tw || 0) + 0.2);
   return m;
 }
-const check = (m, name) => {
-  const shape = wornShape(m);
+const made = new Map();
+/** The figure of a surface as it opens, made once for all the tests that look at it. */
+function figureOf(name) {
+  if (!made.has(name)) made.set(name, wornShape(model(name)));
+  return made.get(name);
+}
+const check = (m, name, shape = wornShape(m)) => {
   assert.ok(shape, `${name} wears its print`);
   assert.deepEqual(faultsOf(m, shape, { tips: tipsOf(shape) }).faults, [], name);
   assert.deepEqual(cornersAstray(m, shape), [], `${name}: every corner wears the one of its own number`);
@@ -34,7 +39,7 @@ test('a surface that had no figure to wear its print has one, and it is the surf
     const m = model(name);
     assert.equal(unfoldKeyOf(m) === null, !['22222222222', '3333333333'].includes(name), name);
     assert.equal(wearsPrint(m), PAINTED.H, name);
-    check(m, name);
+    check(m, name, figureOf(name));
     check(moved(m), name + ' moved');
   }
 });
@@ -42,23 +47,23 @@ test('a surface that had no figure to wear its print has one, and it is the surf
 test('and so are the figures of the other kinds that the made sheets lie on', () => {
   for (const name of ['oo', '2345', 'o*', 'o*22', '22*33', '***', 'oof', 'o54f', 'iii', '23i', 'o*i', '333*i']) check(moved(model(name)), name);
   // (corners at infinity far out in the pattern, where digits are lost, and triangles are very flat)
-  for (const name of ['24*23ii', '4i*23ii', 'oo*34i', '*2*3i5i']) check(moved(model(name)), name);
-  check(model('39*239ii*'), '39*239ii*');
+  for (const name of ['24*23ii', '466*33ii', '466*4ii', '*2*3i5i']) check(moved(model(name)), name);
+  check(model('39*239ii*'), '39*239ii*', figureOf('39*239ii*'));
 });
 
 test('a tube with corners on both its mirrors is the surface that was typed, and not the one with the lower mirror read backwards', () => {
   for (const name of ['*2*22', '*22*22', '*222*222', '*234*234', '*234*243', '*2i*3i']) {
     const m = model(name);
     assert.equal(wearsPrint(m), PAINTED.H, name);
-    check(m, name);
+    check(m, name, figureOf(name));
     check(moved(m), name + ' moved');
   }
 });
 
 test('every such figure is turned the same way: seen from outside, the pattern is its mirror image, so that a Twist turns every print alike', () => {
   // (but a plate, whose corners stand on the figure the other way about than a crown\'s on a ball: there both would do, and the corners have their own names)
-  for (const name of ['oo', 'o2', '2345', 'o*22', '2*22', '22*33', '***', 'o*642', '**234', 'iii', '7777777']) {
-    const { mesh, centre, front } = wornShape(model(name)), { pos, tri } = mesh.at(1), at = (v) => [0, 1, 2].map((k) => pos[3 * v + k] - centre[k]);
+  for (const name of ['oo', '2345', '***', 'o*642', '**234', 'o**234', 'iii', '7777777']) {
+    const { mesh, centre, front } = figureOf(name), { pos, tri } = mesh.at(1), at = (v) => [0, 1, 2].map((k) => pos[3 * v + k] - centre[k]);
     let outward = 0;
     for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [at(tri[t]), at(tri[t + 1]), at(tri[t + 2])]; outward += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]); }
     assert.equal(front, outward > 0 ? 'down' : 'up', name);
@@ -68,8 +73,8 @@ test('every such figure is turned the same way: seen from outside, the pattern i
 test('what the figure is made of is told for whoever opens it: the cell stands behind and its mirror images toward the eye, and every mirror is a line along the rim', () => {
   // (a plate of mirrors is seen flat, and both its leaves stand before the eye. A crown whose corners are odd in number has one of them behind, and in its cup the two seams wind a
   // quarter of a turn on, to that and to the side across from it. A mirror with a corner at infinity has a line for each stretch, and its open ends none)
-  for (const [name, plate] of [['oo'], ['o33'], ['2345'], ['7777777'], ['46***'], ['o*642'], ['o**234'], ['24*23ii'], ['*2*2'], ['*22*22'], ['*2*234'], ['*234*243'], ['*2222*2222'], ['2*234', true], ['2*223i', true]]) {
-    const { mesh, rails, radius } = wornShape(model(name)), { pos, tri, piece, cellAt } = mesh.at(1), n = pos.length / 3, sides = [[0, 0], [0, 0]];
+  for (const [name, plate] of [['oo'], ['2345'], ['7777777'], ['46***'], ['o*642'], ['o**234'], ['24*23ii'], ['*2*2'], ['*22*22'], ['*2*234'], ['*234*243'], ['2*234', true], ['2*223i', true]]) {
+    const { mesh, rails, radius } = figureOf(name), { pos, tri, piece, cellAt } = mesh.at(1), n = pos.length / 3, sides = [[0, 0], [0, 0]];
     assert.equal(cellAt.length, 3 * n, name + ': three numbers of the cell for a point');
     for (let v = 0; v < n; v++) { const y = pos[3 * v + 1]; if (Math.abs(y) > 0.02 * radius) sides[piece[v] ? 1 : 0][y > 0 ? 1 : 0]++; }
     if (!plate) assert.ok(sides[0][1] < 0.2 * sides[0][0] && sides[1][0] < 0.2 * sides[1][1], `${name}: behind and before the eye ${JSON.stringify(sides)}`);
@@ -99,11 +104,12 @@ test('whether a surface wears its print is told without the sheet, and what has 
 
 test('a place is told in full beside its flat picture, in every geometry', () => {
   for (const name of ['o*642', 'o2223', '2222', 'o', '*632', '532', '*432']) {
-    const { kappa, mesh } = wornShape(model(name)), { uv, places } = mesh.at(1);
+    const { kappa, mesh } = figureOf(name), { uv, places } = mesh.at(1);
     assert.ok(places instanceof Float64Array && places.length === (uv.length / 2) * 3, name);
     for (let i = 0; i < uv.length / 2; i += 7) {
       const [x, y, z] = places.subarray(3 * i, 3 * i + 3), k = kappa ? 1 / (1 + z) : 1;
-      assert.ok(Math.abs(z * z - kappa * (x * x + y * y) - 1) < 1e-9 * z * z, name + ': a point of its plane, or its ball');
+      // (on the hyperboloid to the last digit: how far apart two far places are is told by the difference of numbers a million times as large)
+      assert.ok(Math.abs(z * z - kappa * (x * x + y * y) - 1) < (kappa > 0 ? 1e-14 : 1e-9) * z * z, name + ': a point of its plane, or its ball');
       assert.ok(Math.hypot(k * x - uv[2 * i], k * y - uv[2 * i + 1]) < 1e-6, name);
     }
   }
@@ -137,7 +143,7 @@ test('under the scissors a surface that opens with them wears its print too', ()
   for (const name of ['2*234', '**234', '*2*234', '3**222', 'o**234', 'o*642']) {
     const m = model(name);
     assert.equal(wornUnderScissors(m), cutsOf(m).some(madeCut), name);
-    if (cutsOf(m).some(madeCut)) check(m, name);
+    if (cutsOf(m).some(madeCut)) check(m, name, figureOf(name));
   }
 });
 

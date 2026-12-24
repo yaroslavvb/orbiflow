@@ -243,8 +243,8 @@ const placed = {
     const W = toOrigin(middleOf(P)), uv = new Float32Array(2 * n), places = new Float64Array(3 * n);
     let far = 1;
     for (let i = 0; i < n; i++) {
-      const x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2], out = W[6] * x + W[7] * y + W[8] * z, k = 1 / (1 + out);
-      const a = W[0] * x + W[1] * y + W[2] * z, b = W[3] * x + W[4] * y + W[5] * z;
+      // (put on the hyperboloid anew: from a patch far from the middle the sums come to it only by so many digits, and how far apart two places are is told by the difference of far larger numbers)
+      const x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2], a = W[0] * x + W[1] * y + W[2] * z, b = W[3] * x + W[4] * y + W[5] * z, out = Math.sqrt(1 + a * a + b * b), k = 1 / (1 + out);
       uv[2 * i] = a * k; uv[2 * i + 1] = b * k;
       places[3 * i] = a; places[3 * i + 1] = b; places[3 * i + 2] = out;
       far = Math.max(far, out);
