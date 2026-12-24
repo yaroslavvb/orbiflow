@@ -176,6 +176,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
         }, onFrame: (at2, pace) => parts.meters.recordFrame('surface', at2, pace), onIdle: () => parts.meters.endStreak('surface'),
       });
       page.figure.guestEye = () => unfView.eye();
+      page.figure.guestOnce = unfView.once;
     }
     const opened = unfView.open(key, { at, from: unfOpenBtn });
     const skipLog = parts.meters.getSkipLog();
