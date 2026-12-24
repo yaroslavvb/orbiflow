@@ -93,24 +93,24 @@ function paceOf(plane, { mirror, way }, few) {
   return (u) => { const l = smooth(u) * by[N]; let k = 1; while (k < N && by[k] < l) k++; return from + ((1 - from) * (k - 1 + (l - by[k - 1]) / (by[k] - by[k - 1]))) / N; };
 }
 
-/** The points round a tile stand no farther apart than this; and of a tile with a long border so many are asked first. */
-const STEP = 0.3, FIRST = 48;
+/** The points round a tile stand no farther apart than this; there are so many of them at least, however small it is; and of a tile with a long border so many are asked first. */
+const STEP = 0.3, LEAST = 36, FIRST = 48;
 /**
  * How near to the picture's middle a copy comes, and how far from it: (g) -> [near, far, the place of it that comes nearest]. The ring has the two ends alone of a side that is straight, and what is
  * nearest of a tile that comes in from the rim is the middle of its long side more often than not: by its corners it was taken to be out of the picture, and there was a gap (on xxxx).
  */
 function spanOf(plane, ring, reach) {
-  const n = ring.length, round = [], O = [0, 0, 1];
-  let left = STEP;
+  const n = ring.length, round = [], O = [0, 0, 1], step = Math.min(STEP, ring.reduce((s, p, i) => s + plane.dist(p, ring[(i + 1) % n]), 0) / LEAST);
+  let left = step;
   ring.forEach((p, i) => {
-    const q = ring[(i + 1) % n], long = plane.dist(p, q), parts = Math.floor(long / STEP);
+    const q = ring[(i + 1) % n], long = plane.dist(p, q), parts = Math.floor(long / step);
     left += long;
-    if (left < STEP) return;
+    if (left < step) return;
     left = 0;
     for (let k = 0; k <= parts; k++) { const f = k / (parts + 1); round.push(k ? plane.unit(p.map((v, c) => v + f * (q[c] - v))) : p); }
   });
   // (a border that is long is asked at every so many of them, and all of them only where it may be that one comes near enough)
-  const N = round.length, by = Math.max(1, Math.ceil(N / FIRST)), half = Math.floor(by / 2) + 1, off = (by * STEP) / 2 + 0.1, first = new Float64Array(Math.ceil(N / by)), away = (g, p) => plane.dist(O, plane.unit(apply(g, p)));
+  const N = round.length, by = Math.max(1, Math.ceil(N / FIRST)), half = Math.floor(by / 2) + 1, off = (by * step) / 2 + 0.1, first = new Float64Array(Math.ceil(N / by)), away = (g, p) => plane.dist(O, plane.unit(apply(g, p)));
   return (g) => {
     let near = away(g, O), far = near, at = O, best = -1;
     for (let k = 0; k < first.length; k++) { const d = first[k] = away(g, round[k * by]); if (d < near) { near = d; at = round[k * by]; best = k; } if (d > far) far = d; }
