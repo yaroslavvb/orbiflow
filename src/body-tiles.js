@@ -4,11 +4,11 @@
 // the surface's pairs of pants (tree.js). What is one point of the surface and what are two, only the pattern can say.
 // Pure: no DOM, no WebGL.
 //
-//   createTiles(geo, y0, par0, M0)  -> { geo, list, next, beyond, find, sheetOf }     the hexagons that a walk has met
+//   createTiles(geo, y0, par0, M0)  -> { geo, list, next, beyond, find, sheetOf, hand }     the hexagons that a walk has met
 //   tilesUnder(home, centre)        -> the same for the surface as it opens, about the middle of a body's sheet
 //   sewnAsLaid(body, tiles, pause)  -> in steps (in-steps.js), for each point the first that is the same one of the surface
 
-import { apply, dist, I3, inv, mul, unitPt } from './hyp.js';
+import { apply, det, dist, I3, inv, mul, unitPt } from './hyp.js';
 
 /** A tile's middle is found again this near, however long the numbers. */
 const SAME_TILE = 1e-3;
@@ -21,6 +21,8 @@ const SAME_TILE = 1e-3;
  *   find(p, t)      the tile that holds the point p, looked for from the tile t
  *   beyond(t, p)    how far p is beyond the tile's farthest side (its sinh); 0 or less inside. An open funnel's waist is no side
  *   sheetOf(t)      its copy of the pair of pants, by a number: tiles that a walk over seams alone joins have the same
+ *   hand            1; or −1 where the pattern stands there as its own mirror image, so that a front hexagon is seen as a back one is elsewhere. The page may tell a surface so after a cut of
+ *                   his (it stands on an image of a tile then, with a view that turns the plane over: tree.js, reroot). It is one all over a body's sheet, which ends at a mirror and at a cross-cap
  *
  * Every word goes outward: a tile is told by the neighbour of it that is nearest to the middle. A step multiplies what is off in the last digit by the square of how far out it goes, and
  * brings it back when it comes back; but a way along the rim of a wide sheet comes to its far side with the error of the near one, multiplied over and over. On a surface with seven
@@ -87,7 +89,7 @@ export function createTiles(geo, y0, par0 = 0, M0 = I3) {
     for (let k = 0; k < todo.length && k < 600 && least > 1e-7; k++) for (const { id } of next(todo[k])) if (!seen.has(id)) { seen.add(id); todo.push(id); const e = list[id].flat ? Infinity : beyond(id, p); if (e < least) { least = e; best = id; } }
     return best;
   }
-  return { geo, list, next, beyond, find, sheetOf: top };
+  return { geo, list, next, beyond, find, sheetOf: top, hand: (det(M0) < 0) === (par0 === 1) ? 1 : -1 };
 }
 
 /** The tiles of a surface as it opens, about the middle of its body's sheet: `centre` carries a place there into the home frame. */
