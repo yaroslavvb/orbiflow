@@ -1,9 +1,10 @@
 // Far in on Riemann's sphere, where the ball's own middle and its edge are thousands of px outside the picture (n-1218-100234: up to a
 // thousand times, by the place under the hand). Whoever draws a flat surface there or measures it goes by what is in the picture: the
-// Fluid's shutter, its window of finer ink, what the page is told of the ink's fineness, the Clocks' painter, and the end of Unfold.
+// Fluid's shutter, its window of finer ink, what the page is told of the ink's fineness, the Clocks' painter, the end of Unfold, and
+// what is lit over it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { euclidChartGeom, euclidScaleAt, euclidZoomEnd, projectEuclid, spinRiemannView, unprojectEuclid } from '../src/euclid-chart.js';
+import { euclidChartGeom, euclidScaleAt, euclidZoomEnd, projectEuclid, spinRiemannView, stepRiemannView, unprojectEuclid } from '../src/euclid-chart.js';
 import { onBall } from '../src/chart-common.js';
 import { RIEMANN_ID } from '../src/chart-ids.js';
 import { euclidChartTravelPx } from '../src/fluid-display-chart-shut.js';
@@ -17,6 +18,10 @@ import { quatToMat3 } from '../src/sphere.js';
 import { createClocksView } from '../src/clocks-view.js';
 import { createTorusPrint } from '../src/torus-print.js';
 import { createPageState } from '../src/page-state.js';
+import { createTcOverlay } from '../src/tc-over.js';
+import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
+import { picToDomMatrix } from '../src/fluid-domain.js';
+import { chartPane } from './support/chart-pane.js';
 import { createProxyMockGl } from './_gl-mock.js';
 import { swapGlobals } from './_dom.js';
 
@@ -140,4 +145,79 @@ test('Unfold of a flat surface ends as the plane has it, no nearer than the plan
       assert.ok(frame && frame.zoom === end, `${sig} from ${zoom} times ends at ${frame && frame.zoom}`);
     }
   } finally { globals.restore(); }
+});
+
+/** A canvas that draws nothing and keeps the rows of points that are filled and stroked, and how often it was emptied. */
+function sketch() {
+  let rows = [], row = [], cleared = 0;
+  const ctx = new Proxy({}, {
+    get: (t, k) => (k in t ? t[k] : k === 'beginPath' ? () => { row = []; } : k === 'moveTo' || k === 'lineTo' ? (x, y) => { row.push([x, y]); }
+      : k === 'clearRect' ? () => { cleared++; rows = []; } : k === 'fill' || k === 'stroke' ? () => { rows.push([k, row.slice()]); } : () => {}),
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  return { ctx, rows: (kind) => rows.filter(([k]) => k === kind).map(([, r]) => r), times: () => { const n = cleared; cleared = 0; return n; } };
+}
+/** A generator of the surface `sig` lit over the pane `disc`, with a slack that comes when it is let. */
+function lit(sig, disc, pick, [W, H] = LAPTOP, m = makeModel(sig)) {
+  const base = baseFluidDomain(m), grp = tcGroup(base), pen = sketch(), late = [];
+  globalThis.window = { devicePixelRatio: 1 };
+  const over = createTcOverlay({
+    canvas: { getContext: () => pen.ctx, clientWidth: W, clientHeight: H, width: W, height: H, hidden: true },
+    getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => disc, picToDom: picToDomMatrix, defer: (fn) => late.push(fn), again() {},
+  });
+  const slack = () => { for (let i = 0; i < 20 && late.length; i++) for (const fn of late.splice(0)) while (fn()); };
+  let t = 1000;
+  over.show(tcGenSets(base).flat().find((g) => pick(g.what)).M); slack();
+  return { over, pen, slack, late, frame: () => { over.frame(t += 17, null, true); slack(); } };
+}
+/** The pane of Riemann's sphere as `G()` says that it stands now. */
+const ballPane = (G) => ({
+  euclidChart: 'riemann', chart: 'disc', get riemannView() { return G().riemannView; }, get zoom() { return G().zoom; }, euclidGeom: G, radius: () => 40,
+  toPoint: (x, y) => unprojectEuclid(G(), x, y), toScreen: (p) => projectEuclid(G(), p), unitAt: (p) => 1 / euclidScaleAt(G(), p),
+  paintView: () => ({ cx: G().cx, cy: G().cy }), middle: () => [G().W / 2, G().H / 2],
+});
+
+test('a lit generator far in on the ball is as large as elsewhere, goes with every step of the hand, and has the copies that come in', () => {
+  const [W, H] = LAPTOP, far = infinityOf(BALL), turn2 = (w) => w.type === 'turn' && w.order === 2, mirror = (w) => w.type === 'mirror';
+  const inside = (r) => r.length > 2 && r.every(([x, y]) => x > 0 && x < W && y > 0 && y < H), wide = (r) => Math.max(...r.map((p) => p[0])) - Math.min(...r.map((p) => p[0])), tall = (r) => Math.max(...r.map((p) => p[1])) - Math.min(...r.map((p) => p[1]));
+  for (const [sig, pick, zoom, step] of [['2222', turn2, 8, 24], ['2222', turn2, 60, 24], ['2222', turn2, 1000, 30], ['*442', mirror, 60, 2], ['*442', mirror, 300, 2], ['*442', mirror, 1000, 2]]) {
+    let R = BALL;
+    const at = [far[0] + 40 / 508.5 / (zoom > 500 ? 2 : 1), far[1] + 0.03], G = () => ({ ...standing(LAPTOP, zoom, R, at), W, H }), disc = ballPane(G), kind = pick === turn2 ? 'fill' : 'stroke', name = `${sig} at ${zoom} times`;
+    const b = lit(sig, disc, pick), sizes = b.pen.rows('fill').filter(inside).map((r) => Math.hypot(wide(r), tall(r))).sort((x, y) => x - y);
+    if (pick === turn2) assert.ok(sizes.length && sizes[sizes.length >> 1] > 8, `${name}: ${sizes.length} marks, ${sizes.length && sizes[sizes.length >> 1].toFixed(1)} px from corner to corner in the middle of their sizes`);
+    // (a hand that takes the ball along under it, a few px a picture, for more than the window is wide where the copies are marks)
+    const n = pick === turn2 ? 60 : 30;
+    let drawn = 0; b.pen.times();
+    for (let i = 0; i < n; i++) {
+      const g = G(), on = (x, y) => onBall((x - g.cx) / g.Rpx, (g.cy - y) / g.Rpx);
+      R = stepRiemannView(R, on(W / 2, H / 2), on(W / 2 + step, H / 2)); b.frame(); drawn += b.pen.times() > 0;
+    }
+    assert.equal(drawn, n, `${name}: drawn anew in ${drawn} of ${n} pictures of a hand of ${step} px`);
+    // (what is there of it, against one that is lit where the hand has stopped: each thing by its middle in the window, where it is large enough to be seen)
+    const things = (x) => x.pen.rows(kind).filter((r) => r.length > 1 && Math.hypot(wide(r), tall(r)) > 6).map((r) => [0, 1].map((k) => r.reduce((sum, p) => sum + p[k], 0) / r.length)).filter(([x, y]) => x > 40 && x < W - 40 && y > 40 && y < H - 40);
+    const fresh = things(lit(sig, disc, pick)), own = things(b), lost = fresh.filter((p) => !own.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1));
+    assert.ok(fresh.length > 0 && !lost.length, `${name}: after the hand ${lost.length} of ${fresh.length} are not there`);
+  }
+});
+
+test('the copies that a turn brings in come on a screen of 120 Hz whose pictures leave no time over: they are asked for once, and not anew at every picture', async () => {
+  const m = makeModel('632'), pane = chartPane(m, 'plane', { W: LAPTOP[0], H: LAPTOP[1] }), base = baseFluidDomain(m), grp = tcGroup(base), pen = sketch(), asked = [];
+  globalThis.window = { devicePixelRatio: 1 };
+  pane.zoom = 35 / pane.euclidGeom().scaleE;
+  const over = createTcOverlay({
+    canvas: { getContext: () => pen.ctx, clientWidth: LAPTOP[0], clientHeight: LAPTOP[1], width: LAPTOP[0], height: LAPTOP[1], hidden: true },
+    getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix, defer: () => {}, soon: (fn) => asked.push(fn), again() {},
+  });
+  let t = 1000;
+  over.show(tcGenSets(base).flat().find((g) => g.what.type === 'turn').M);
+  for (let i = 0; i < 9; i++) over.frame(t += 8, null, true);                      // (no slack comes: it is drawn in the seventh picture)
+  const turn = (a) => { m.st.view = [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1].reduce((M, _, i, T) => { const r = Math.floor(i / 3), c = i % 3, V = m.st.view; M[i] = T[3 * r] * V[c] + T[3 * r + 1] * V[3 + c] + T[3 * r + 2] * V[6 + c]; return M; }, []); };
+  const copies = () => over.state().copies.marks, first = copies();
+  for (let i = 0; i < 40; i++) { turn(Math.PI / 80); over.frame(t += 8, null, true); }
+  assert.equal(asked.length, 1, `${asked.length} looks asked for in a turn of 90 degrees`);
+  asked.shift()(); over.frame(t += 8, null, true);
+  const b = lit('632', pane, (w) => w.type === 'turn', LAPTOP, m);
+  assert.ok(first > 20 && Math.abs(copies() - b.over.state().copies.marks) <= 1, `${first} copies, then ${copies()}, and ${b.over.state().copies.marks} of one lit then`);
+  for (let i = 0; i < 10; i++) { turn(Math.PI / 80); over.frame(t += 8, null, true); }
+  assert.equal(asked.length, 1, 'and once more when it has gone on');
 });

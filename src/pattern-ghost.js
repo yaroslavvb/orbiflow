@@ -62,7 +62,7 @@ export function createPatternGhost({
     // 0 ghosts (17:29, "I can see clear ghosting as it's moving"). It goes less far than the picture's rim, and is graded by its own way.
     const lit = getLit(), litPx = lit && lit.sharpPx > GAP_SEEN_PX ? lit.sharpPx : 0;
     if (litPx) return { drew: 'sharp', sharp: true, stepPx: sharp ? null : litPx };
-    return { drew: lit && lit.exposed && !sharp && drew !== 'exposed' ? 'exposed' : drew, sharp, stepPx: null };
+    return { drew: lit && lit.exposed && !sharp && drew !== 'hidden' ? 'exposed' : drew, sharp, stepPx: null };
   }
 
   /** The ghosts of a picture in motion: its step against what of the step its shutter had open, and against the marks that ride sharp over it. */

@@ -466,7 +466,8 @@ function cutByGap(rows, globe, gap, bins, heads) {
  * The overlay. deps: { canvas, getModel(), getDomain() (the fluid's), getGroup() (tcGroup of the surface: kind, p0,
  * faces), getDisc() (toScreen), getTheta() (how far each feature's figure is turned), isDark(), picToDom(model, domain),
  * ink() → { home, image, halo } colours, defer(fn): fn in the slack after a picture (loop.js, later), and again after the
- * next while it answers true, again(): one more picture of what is lit }.
+ * next while it answers true, soon(fn): the same for what has to come although the pictures leave none, again(): one more
+ * picture of what is lit }.
  * show(M) draws the generator M (a matrix in the frame of the fluid's domain) until hide(). It has no loop of its own: the
  * page's calls frame() when it has drawn the pattern (page-loop.js, 'pattern.lit'), so that the two are of one picture.
  */
@@ -563,7 +564,9 @@ export function createTcOverlay(deps) {
   /** What tells one view from the next: the canvas, and where three points of the surface's piece stand on it. */
   function viewKey(mp, grp, disc, W, H, dpr) {
     const set = walkOf(grp), pts = [set.p0, ...set.arms, mp.mid].map((x) => { const q = mp.at(x); return q ? q[0].toFixed(2) + ',' + q[1].toFixed(2) : '-'; });
-    const rv = disc.euclidChart === 'riemann' && Array.isArray(disc.riemannView) ? disc.riemannView.map((v) => v.toFixed(3)).join(',') : '';
+    // (Riemann's sphere, near the plane's infinity: those points stand behind it, and what tells its views apart is how the ball itself
+    // stands, to a twentieth of a px at its edge, and where)
+    const { limb } = mp, rv = limb && Array.isArray(disc.riemannView) ? [...disc.riemannView.map((v) => Math.round(20 * limb.R * v)), limb.cx.toFixed(2), limb.cy.toFixed(2)].join(',') : '';
     const pG = peirceGeomOf(grp.kind, disc);
     const pv = pG ? `${pG.ox.toFixed(4)},${pG.oy.toFixed(4)},${pG.S.toFixed(2)}` : '';
     const hG = grp.kind === 'H' ? geomOf(disc, 'hypGeom') : null;
@@ -594,12 +597,14 @@ export function createTcOverlay(deps) {
       const s = mp.at(was.mid), { px, dir } = stepOn(was.mid, s);
       if (s && Math.hypot(s[0] - was.at[0], s[1] - was.at[1]) < 0.3 * was.px && px > 0.9 * was.px && px < 1.1 * was.px) {
         const turned = !was.whole && Math.cos(dir - was.dir) < Math.cos((still ? 1 : 10) * Math.PI / 180);
-        if (turned && deps.defer) deps.defer(lookAgain);
+        // (asked for once, and by soon(): on a screen of 120 Hz a print that takes all of its time leaves no turn over, loop.js)
+        if (turned && deps.defer && !shown.looking) { shown.looking = true; (deps.soon || deps.defer)(lookAgain); }
         if (!turned || deps.defer) return was;
       }
     }
-    const pv = typeof disc.paintView === 'function' ? disc.paintView() : null;
-    const midX = pv ? pv.cx : W / 2, midY = pv ? pv.cy : H / 2;
+    // (the middle of the picture, and not of a ball that was zoomed in about a pointer: that has its own half a million px outside it)
+    const pv = typeof disc.paintView === 'function' ? disc.paintView() : null, seen = mp.limb && typeof disc.middle === 'function' ? disc.middle() : null;
+    const midX = seen ? seen[0] : pv ? pv.cx : W / 2, midY = seen ? seen[1] : pv ? pv.cy : H / 2;
     const mid = kind === 'S' ? grp.p0 : ((mp.plane || mp.limb) && mp.back([midX, midY])) || mp.mid, at = mp.at(mid) || [midX, midY];
     // (the lines of the plane are told outright, farther out than the picture shows; everything else by the walk)
     const flatReach = mp.globe ? mp.lineReach + set.step : mp.reach * 1.3 + set.step;
@@ -623,6 +628,7 @@ export function createTcOverlay(deps) {
     return (shown.copies = { grp, W, H, chart: disc.euclidChart + '|' + disc.chart, mid, at, lineReach: mp.lineReach, whole, ...stepOn(mid, at), least: list.cut ? list.least : 0, ...found });
   }
   function lookAgain() {
+    if (shown) shown.looking = false;
     if (!shown || !shown.copies) return;
     const v = viewNow();
     if (v.mp) { shown.copies = null; copiesFor(v); drawnKey = ''; deps.again?.(); }
