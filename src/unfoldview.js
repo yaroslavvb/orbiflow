@@ -205,12 +205,19 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     if (p.printKey !== printKey) { printKey = p.printKey; R.setStyle({ ...p.style, background: null }); }
     else R.setStyle(p.colours);
   }
+  /** So much of the box's height the strip of keys at its foot takes, with a hair over it. The page is asked for it once for a size of the box. (A strip that stands higher is not at its foot) */
+  let footShare = -1;
+  function footNow() {
+    if (footShare >= 0) return footShare;
+    const { h } = boxOf(), share = els.nav?.offsetTop > 0 ? Math.max(0, h - els.nav.offsetTop + 4) / h : 0;
+    return footShare = share < 0.4 ? share : 0;
+  }
   /**
    * How much wider than the picture the frame is where the picture is what widens it: The Folding's own room at
    * least, and enough for the picture, which stands in the middle of the box, to end above the strip at its foot.
    */
   function roomWanted() {
-    const { w, h } = boxOf(), { openW } = openCanvasBounds(els.canvas, w, h), foot = els.nav ? Math.max(0, h - els.nav.offsetTop + 4) : 0;
+    const { w, h } = boxOf(), { openW } = openCanvasBounds(els.canvas, w, h), foot = footNow() * h;
     const clear = h - 2 * foot > 40 ? Math.min(openW, h) / (h - 2 * foot) : ROOM_FOLDING;
     padFull = Math.max(ROOM_FOLDING, Math.min(2, clear)) / ROOM_PAGE;
     return padFull;
@@ -330,7 +337,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       // The stage owns both the mesh and the changing print. Leave it visible
       // for the whole journey, including a pause with the fluid still running.
       setAlpha(0, 1, 0);
-      host.unroll({ t: state.t, tile: state.tile });
+      host.unroll({ t: state.t, tile: state.tile, foot: footNow() });
       return;
     }
     // (a card that does not make the sheet's programs, which is known when they are taken up: the page's own figure stays, wherever the thumb stands)
@@ -648,7 +655,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     });
     help = createHelp(els.help, els.pop);
     // (the box changed its size: the renderer's canvas with it, and the room the strip asks for)
-    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (!open || making) return; padFull = 0; if (!scene.printed) R.resize(); draw(); }).observe(els.canvas);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (!open || making) return; padFull = 0; footShare = -1; if (!scene.printed) R.resize(); draw(); }).observe(els.canvas);
     // (the keyboard, while it is on the strip: on the picture it is the Surface's own, and so is every pointer)
     els.root.addEventListener('keydown', (ev) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -761,7 +768,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     closing = true;
     els.root.dataset.closing = '1';
     if (last) { last.className = 'unf-last'; els.root.append(last); }
-    endFade = fade([{ els: mine, from: alpha.guest, to: 0 }, { els: under, from: alpha.page, to: 1 }, { els: [last], from: 1, to: 0 }], now || still() || (alpha.guest < 0.02 && !last) ? 0 : SHUT_MS, done);
+    // (the page's own figure is left alone where it was in sight all the while: Zip it up, opened within this fade, hides it, and the end of the fade brought it back under the zipped ball)
+    endFade = fade([{ els: mine, from: alpha.guest, to: 0 }, ...(alpha.page < 1 ? [{ els: under, from: alpha.page, to: 1 }] : []), { els: [last], from: 1, to: 0 }], now || still() || (alpha.guest < 0.02 && !last) ? 0 : SHUT_MS, done);
   }
 
   const api = {
@@ -791,7 +799,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (els.host) els.host.dataset.guest = 'unf';
       if (els.bar) els.bar.dataset.guest = 'unf';                             // (the bar under the picture: page.css)
       if (els.key) els.key.setAttribute('aria-pressed', 'true');
-      padFull = 0;
+      padFull = 0; footShare = -1;
       forgetDrawn();
       dropRoute(); lead = 'pattern';
       const goesOn = at === null || at === undefined, trip = journeyLayout(scene.duration, 1);

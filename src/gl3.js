@@ -48,6 +48,7 @@ import { wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
+import { clearOf } from './printed-unfold.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX } from './open-edges.js';
 import { createPlainPass, PLAIN_FRAGMENT, PLAIN_VERTEX } from './open-plain.js';
@@ -439,8 +440,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // stands: where it was in the last picture, on the page)
   const GOES_OVER_MS = 320, MOVES_MS = 420, MOVES_WITHIN_MS = 1200;
   let kept = null, moves = null, stands = null;
+  /** So much higher than the pane's middle, of half its height, an opened figure stands, clear of the strip of keys. */
+  const lift = () => (printed() ? clearOf(torusUnfold, rectW, rectH, openW).up : 0);
   /** Where the figure is to stand in the pane as that is now: its middle and its radius, px of the page. */
-  const placeInPane = () => ({ x: rectLeft + (rectW * (1 + shiftX)) / 2, y: rectTop + rectH / 2, r: (S.figurePx() * rectH) / Math.max(1, canvas.height) });
+  const placeInPane = () => ({ x: rectLeft + (rectW * (1 + shiftX)) / 2, y: rectTop + (rectH * (1 - lift())) / 2, r: (S.figurePx() * rectH) / Math.max(1, canvas.height) });
   /** Where it stands in the picture at the time `at`, and how much of the last picture is there still. */
   function standAt(at) {
     const to = placeInPane(), far = moves && Math.max(Math.abs(moves.from.x - to.x), Math.abs(moves.from.y - to.y), Math.abs(moves.from.r - to.r));
@@ -592,7 +595,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       P = slot.P;
       P[0] = ft / fullAspect; P[1] = 0; P[2] = 0; P[3] = 0;
       P[4] = 0; P[5] = ft; P[6] = 0; P[7] = 0;
-      P[8] = -shiftX; P[9] = 0;
+      P[8] = -shiftX; P[9] = -lift();
       // (it is on its way from the place that it had in another pane)
       if (moves?.since >= 0) {
         const k = stands.r / placeInPane().r;

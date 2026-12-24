@@ -1,0 +1,113 @@
+// The flat pillow 2222 is cut on the page's own shape too (src/body-pillow.js). His ask of Wed 23 Dec 2026, 23:06: "Ideally, use the same shape, and the cut functionality works with it." Till the next day
+// a cut of it put two bare balls on a neck in its place, the one surface with a cut of his own that still did.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { apply, mul } from '../src/hyp.js';
+import { AREA, modelOf } from '../src/flat.js';
+import { decode, doCut, doJoin, encode, makeModel, setLen, setTw } from '../src/model.js';
+import { createBodyFigure, wordOf } from '../src/body-figure.js';
+import { asItOpens, isPillow } from '../src/body-pillow.js';
+import { giveFigure } from '../src/printed-shapes.js';
+import { makeOpen, openOf } from '../src/open-unfold.js';
+import { whole } from '../src/in-steps.js';
+
+const PAIRS = [[0, 1], [0, 3], [0, 2], [1, 2], [2, 3], [1, 3]];
+/** A pillow, its figure, and what the page does to the two. */
+function pillow(address = 'k=2222') {
+  const m = decode(address), figure = createBodyFigure(m);
+  giveFigure(m, figure); figure.cutAs(m); figure.stand(1, 0); figure.stand(1, 5000);
+  let at = 5000;
+  const rest = () => { at += 1; figure.stand(1, at); at += 2000; figure.stand(1, at); };
+  const change = (f) => { const before = { ...m }; f(); figure.after(before, m); giveFigure(m, figure); };
+  return { m, figure, rest, cut: (a, b) => change(() => doCut(m, { f: a }, { f: b })), join: () => change(() => doJoin(m, 1)), shape: () => figure.record(m) };
+}
+/** Where the points of the shape lie in the picture. */
+const placesOf = ({ m, shape }) => { const s = shape(), M = mul(m.st.view, s.home), { places } = s.mesh.at(1); return Array.from({ length: places.length / 3 }, (_, i) => apply(M, [places[3 * i], places[3 * i + 1], 1])); };
+
+test('it is the page\'s own shape, point for point, and wears the pattern as that does', () => {
+  const p = pillow(), s = p.shape(), { pos } = s.mesh.at(1);
+  assert.ok(isPillow(p.m) && asItOpens(p.m) && !isPillow(makeModel('o')) && !isPillow(makeModel('3333')));
+  assert.deepEqual([s.id, s.kappa, s.front, p.figure.cuts], ['painted-flat', 0, 'down', []]);
+  // (the names of its cone points stand by the four tips, and each tip shows that cone point of the pattern)
+  const { pts, v1, v2 } = modelOf(p.m.st), { places } = s.mesh.at(1);
+  for (const q of p.figure.marks([0, -1, 0])) {
+    const i = Array.from({ length: pos.length / 3 }, (_, k) => k).find((k) => Math.hypot(pos[3 * k] - q.x[0], pos[3 * k + 1] - q.x[1], pos[3 * k + 2] - q.x[2]) < 1e-6);
+    const x = places[3 * i] + s.home[2] - pts[q.f][0], y = places[3 * i + 1] + s.home[5] - pts[q.f][1];
+    assert.ok(Math.abs(x / v1[0] - Math.round(x / v1[0])) < 1e-6 && Math.abs(y / v2[1] - Math.round(y / v2[1])) < 1e-6, `${q.key} at ${x}, ${y}`);
+  }
+});
+
+test('a cut about any two of its points opens there, as wide everywhere, and the pattern stands still', () => {
+  for (const [a, b] of PAIRS) {
+    const p = pillow(), was = placesOf(p), loop = p.figure.loopAbout(p.m, [{ f: a }, { f: b }]), says = `${a} and ${b}`;
+    assert.ok(loop?.tri.length > 100 && p.figure.dashes().length > 10, `${says}: the loop is drawn before the cut`);
+    p.cut(a, b);
+    assert.deepEqual(p.figure.cuts, [1]);
+    const now = placesOf(p);
+    assert.ok(Math.max(...was.map((q, i) => Math.hypot(q[0] - now[i][0], q[1] - now[i][1]))) < 1e-9, `${says}: a point of the shape shows another place`);
+    p.rest();
+    const { cut } = p.figure, { pos } = p.shape().mesh.at(1), [one, two] = cut.sides, s = p.shape(), row = AREA / p.m.st.len;
+    // the rims: the same points on either side, half-way between two rows of cone points, and a gap between
+    assert.ok(one.rim.length > 60 && one.rim.length === two.rim.length && one.rim.every((v, k) => cut.twin[v] === cut.twin[two.rim[k]]), `${says}: the two rims`);
+    for (const v of one.rim) { const y = (s.mesh.at(1).uv[2 * v + 1] + s.home[5]) / row - 0.5; assert.ok(Math.abs(y - Math.round(y)) < 0.02, `${says}: a point of the cut lies at ${y} of the way`); }
+    const gaps = one.rim.map((v, k) => Math.hypot(...[0, 1, 2].map((q) => pos[3 * v + q] - pos[3 * two.rim[k] + q])) / p.figure.size);
+    assert.ok(Math.min(...gaps) > 0.1 && Math.max(...gaps) < 0.16, `${says}: gaps from ${Math.min(...gaps).toFixed(3)} to ${Math.max(...gaps).toFixed(3)}`);
+    // two halves, each with two of the points, and nothing lost
+    const half = (f) => { const q = p.figure.marks([0, -1, 0]).find((x) => x.f === f), j = Array.from({ length: cut.tri.length }, (_, k) => k).find((k) => Math.hypot(...[0, 1, 2].map((c) => pos[3 * cut.tri[k] + c] - q.x[c])) < 1e-6); return cut.open.piece[(j - (j % 3)) / 3]; };
+    assert.equal(half(a), half(b), says);
+    assert.ok([0, 1, 2, 3].filter((f) => f !== a && f !== b).every((f) => half(f) !== half(a)), says);
+    assert.ok(cut.sides.every((x) => x.count > 200) && cut.band.filter((x) => x < 0).length + one.count + two.count === cut.tri.length / 3);
+    // closed again it is the shape to the last point
+    p.figure.stand(0, 1e6);
+    const shut = p.shape().mesh.at(1).pos, home = pillow().shape().mesh.at(1).pos;
+    for (let i = 0; i < home.length; i++) assert.ok(Math.abs(shut[i] - home[i]) < 1e-6, `${says}: closed`);
+  }
+});
+
+test('a slider moves the pattern on the shape and not the shape, and a join closes it', () => {
+  const p = pillow();
+  p.cut(0, 2); p.rest();
+  const { cut } = p.figure, stood = p.shape().mesh.at(1).pos.slice(), first = wordOf(p.m);
+  setLen(p.m, 1, 4); setTw(p.m, 1, -0.3);
+  const s = p.shape(), { uv, tri, pos } = s.mesh.at(1), { pts, v1, v2 } = modelOf(p.m.st);
+  assert.notEqual(wordOf(p.m), first);
+  assert.equal(p.figure.cut, cut);
+  assert.deepEqual(pos, stood);
+  // every triangle the way round it was, and all of the pillow once: twice the area of a tile is that of the lattice
+  let all = 0;
+  for (let j = 0; j < tri.length; j += 3) { const [a, b, c] = [tri[j], tri[j + 1], tri[j + 2]], area = ((uv[2 * b] - uv[2 * a]) * (uv[2 * c + 1] - uv[2 * a + 1]) - (uv[2 * b + 1] - uv[2 * a + 1]) * (uv[2 * c] - uv[2 * a])) / 2; assert.ok(area < 1e-9, `${area}`); all -= area; }
+  assert.ok(Math.abs(all - Math.abs(v1[0] * v2[1]) / 2) < 1e-6 && pts.length === 4, `${all}`);
+  p.join();
+  assert.deepEqual([p.figure.cuts, p.figure.moving], [[], true]);
+  p.rest();
+  const { pos: shut } = p.shape().mesh.at(1), home = pillow().shape().mesh.at(1).pos;
+  for (let i = 0; i < home.length; i++) assert.ok(Math.abs(shut[i] - home[i]) < 1e-6);
+  p.cut(1, 3); p.rest();
+  assert.deepEqual(p.figure.cuts, [1]);
+});
+
+test('an address that comes cut and slid opens on it, and Unfold opens it from there in the petals that it has at home', () => {
+  const petals = (m) => { whole(makeOpen(m, 1)); return openOf(m, 1).petals; }, at = petals(pillow().m);
+  for (const [a, b] of [['01', '32'], ['03', '12'], ['02', '13'], ['31', '20'], ['12', '03']]) for (const [len, tw] of [[2, 0], [0.9, -0.4], [4.4, 0.5]]) {
+    const { m, figure, shape } = pillow(`k=2222&e=${a}.${b}_${len}_${tw}_1`), { pts, v1, v2 } = modelOf(m.st), s = shape(), { places } = s.mesh.at(1), says = encode(m);
+    assert.deepEqual(figure.cuts, [1], says);
+    for (let f = 0; f < 4; f++) {
+      let near = Infinity;
+      for (let i = 0; i < places.length / 3; i++) { const y = places[3 * i + 1] + s.home[5] - pts[f][1], v = Math.round(y / v2[1]), x = places[3 * i] + s.home[2] - pts[f][0] - v * v2[0]; near = Math.min(near, Math.hypot(x - v1[0] * Math.round(x / v1[0]), y - v * v2[1])); }
+      assert.ok(near < 1e-5, `${says}: cone point ${f} is not on it by ${near}`);
+    }
+    if (len !== 2) assert.equal(petals(m), at, says);
+  }
+});
+
+test('a tap means the cone point that is near, the cut where its cuffs are, and nothing in the middle of a face', () => {
+  const p = pillow(), tap = (x, z) => { const h = p.figure.hit([x * p.figure.size, -9, z * p.figure.size], [0, 1, 0]); return h && (h.none ? 'none' : h.key); }, tips = p.figure.marks([0, -1, 0]).filter((q) => q.f !== undefined);
+  for (const q of tips) assert.equal(p.figure.hit([q.x[0], -9, q.x[2]], [0, 1, 0])?.key, q.key);
+  assert.equal(tap(0, 0), 'none');
+  assert.equal(tap(2, 2), null);
+  p.cut(0, 1); p.rest();
+  const { pos } = p.shape().mesh.at(1), { sides: [side], tri } = p.figure.cut, near = Array.from({ length: side.count }, (_, k) => 3 * (side.from + k)).map((j) => [0, 1, 2].map((q) => (pos[3 * tri[j] + q] + pos[3 * tri[j + 1] + q] + pos[3 * tri[j + 2] + q]) / 3)).reduce((a, b) => (b[1] < a[1] ? b : a));
+  assert.equal(p.figure.hit([near[0], -9, near[2]], [0, 1, 0])?.key, 'c1');
+  assert.equal(p.figure.rims().length, 2);
+  assert.deepEqual(p.figure.marks([0, -1, 0]).map((q) => q.key), ['f0', 'f1', 'f2', 'f3', 'c1']);
+});

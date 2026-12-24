@@ -21,18 +21,18 @@ function element(own = {}) {
   };
 }
 /** Unfold as the page has it for a figure that its stage opens (page-guests.js), at the place `at` of its way. */
-async function opened(at, whole = false) {
+async function opened(at, whole = false, picture = () => null) {
   const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']);
   const page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => calm } });
-  const next = element(), scrub = element(), range = element({ min: 0, max: 1, value: 0 }), seen = [];
-  const view = createUnfoldView({ root: element(), canvas: element(), nav: element(), next, scrub, range, under: [element()] }, {
-    host: { torus: () => 'quotient', own: () => ({ ready: true, copies: 3, more: 1, whole, told: { geo: 'h' } }), makeOwn: () => false, canUnroll: () => true, unroll: (j) => { if (j) seen.push(j.t > 0 ? 1 - j.t : 1 + j.tile); } },
+  const next = element(), scrub = element(), range = element({ min: 0, max: 1, value: 0 }), figure = element(), seen = [];
+  const view = createUnfoldView({ root: element({ append() {} }), canvas: element(), nav: element(), next, scrub, range, under: [figure] }, {
+    host: { torus: () => 'quotient', own: () => ({ ready: true, copies: 3, more: 1, whole, told: { geo: 'h' } }), makeOwn: () => false, canUnroll: () => true, picture, unroll: (j) => { if (j) seen.push(j.t > 0 ? 1 - j.t : 1 + j.tile); } },
   });
   const beat = async () => { clock.frame(); while (isFrameHandoverPending()) await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r)); };
   assert.equal(view.open('h:3.3.3.3', { at }), true);
   await beat();
   const until = async (is, most = 400) => { let n = 0; while (!is() && n < most) { await beat(); n++; } return n; };
-  return { view, next, scrub, range, seen, beat, until, close() { view.close({ now: true }); clock.uninstall(); page.restore(); } };
+  return { view, next, scrub, range, figure, seen, beat, until, close() { view.close({ now: true }); clock.uninstall(); page.restore(); } };
 }
 
 for (const whole of [false, true]) test(`from every place of the way the shape folds up, in little more than a second, and is shut as it stands closed${whole ? ' (one that is its own tile)' : ''}`, async () => {
@@ -101,4 +101,18 @@ test('a hand that wants something else on the way keeps Unfold open, and no scis
       assert.deepEqual([done, u.view.isOpen()], [0, true], name);
     } finally { u.close(); }
   }
+});
+
+// (Escape, and Zip it up at once: that hides the page's figure, and its ball stands there. As Unfold's last picture had faded, the figure came back under the ball)
+test('what hides the page\'s figure while the last picture of Unfold fades has the last word', async () => {
+  let gone = 0;
+  const last = element({ remove() { gone++; } }), u = await opened(1, false, () => last);
+  try {
+    u.view.close();
+    await u.beat(); await u.beat();
+    assert.deepEqual([u.view.isOpen(), gone, u.figure.style.opacity ?? ''], [false, 0, ''], 'its last picture fades over the closed figure, which stands there whole');
+    u.figure.style.opacity = '0';
+    for (let i = 0; i < 60; i++) await u.beat();
+    assert.deepEqual([gone, u.figure.style.opacity], [1, '0']);
+  } finally { u.close(); }
 });

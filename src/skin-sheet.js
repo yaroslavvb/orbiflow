@@ -389,9 +389,10 @@ export function wearsPrint(model) {
 const cutsWord = (m) => JSON.stringify([piecesOf(m).map((p) => [p.shape || '', p.ends.map((e) => [e.f, e.k, e.c, e.s])]), cutsOf(m).map((c) => [c.id, c.sides])]);
 const underScissors = new WeakMap(), homeWords = new Map();
 /**
- * Does the painted figure keep its print under the scissors? Where the surface opens with them on, with the cuts it has at home: his yes of Wed 23 Dec 2026 to
+ * Does the painted figure itself keep its print under the scissors? Where the surface opens with them on, with the cuts it has at home: his yes of Wed 23 Dec 2026 to
  * "should surfaces that open with the scissors on also wear their print?". The figure is whole there, and stands as the sheet does, so its names and its points
- * to tap stand where they are. Once it is cut another way it comes apart, and a surface that is whole until he takes the scissors shows its cuffs: both are bare.
+ * to tap stand where they are. And where there is no cut at all: the scissors stay on from one surface to the next, and 532, 2222, × and 23∞, which nobody can cut, stood bare then
+ * between two that wear theirs (Thu 24 Dec 2026). One that comes apart does so on a shape of its own (page-body.js).
  */
 export function wornUnderScissors(model) {
   if (!wearsPrint(model)) return false;
@@ -399,7 +400,7 @@ export function wornUnderScissors(model) {
   if (had && had.rev === rev) return had.yes;
   const sig = sigOf(model), key = model.kind + JSON.stringify(sig);
   if (!homeWords.has(key)) { const home = makeModel(sig); homeWords.set(key, cutsOf(home).some(madeCut) ? cutsWord(home) : ''); }
-  const word = homeWords.get(key), yes = !!word && word === cutsWord(model);
+  const word = homeWords.get(key), yes = word ? word === cutsWord(model) : !cutsOf(model).some(madeCut);
   underScissors.set(st, { rev, yes });
   return yes;
 }

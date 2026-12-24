@@ -12,9 +12,10 @@ import { createFigureMesh } from '../src/gl3-figure.js';
 import { doCut } from '../src/model.js';
 import { createRailPass, createRails } from '../src/open-rims.js';
 import { makeOpen, openOf } from '../src/open-unfold.js';
+import { createPageGuests } from '../src/page-guests.js';
 import { cornerSpots } from '../src/rim.js';
 import { openScene } from '../src/skin-open.js';
-import { wearsPrint, wornShape } from '../src/skin-sheet.js';
+import { wornShape } from '../src/skin-sheet.js';
 
 const model = (sig) => makeModel(parseSignature(sig));
 /** The surface with every one of its Lengths, or the cut `id` alone, so long. */
@@ -71,17 +72,19 @@ test('the scissors change nothing of the print by being taken up, at whatever Le
   }
 });
 
-test('cut by hand it wears its print, and what was shown before has no part in it', () => {
+test('cut by hand it wears its print on the shape that is cut, and what was shown before has no part in it', () => {
+  // (one that is cut another way than it opens has no sheet of its own, and the page shows it on that shape: body-figure.js)
   const cut = (sig, ...ways) => { const m = model(sig); for (const [x, y] of ways) doCut(m, x, y); return m; }, A = [{ f: 0 }, { f: 1 }], B = [{ f: 2 }, { c: 1 }];
-  const first = wornShape(cut('2223x', B)), then = wornShape(cut('2223x', A, B));
-  assert.ok(first && then, 'the cut about the third cone and the cross-cap, and that one with one about the two others');
-  const again = wornShape(cut('2223x', B)).mesh.at(1).places;
-  assert.deepEqual(again, first.mesh.at(1).places);
-  for (const [sig, x, y] of [['2223x', { f: 1 }, { f: 2 }], ['2223x', { f: 0 }, { f: 3 }], ['**2*x', { c: 1 }, { c: 2 }], ['**2*x', { c: 2 }, { c: 4 }]]) {
-    const m = cut(sig, [x, y]), shape = wornShape(m), name = `${sig} cut about ${JSON.stringify([x, y])}`;
-    assert.ok(wearsPrint(m) && shape, name);
-    assert.ok(turned(shape.mesh.at(1)) < 1e-4, name);
-  }
+  const lies = (m, name) => {
+    assert.ok(createBodyFigure(m), name);
+    const body = bodyFor(m), { places } = placesOf(body, m, { places: new Float64Array(3 * body.n), whole: true });
+    assert.ok(turned({ places, tri: body.tri }) < 1e-4, name);
+    return places;
+  };
+  const about = 'the cut about the third cone and the cross-cap', first = lies(cut('2223x', B), about);
+  lies(cut('2223x', A, B), about + ', and one about the two others before it');
+  assert.deepEqual(lies(cut('2223x', B), about + ' again'), first);
+  for (const [sig, x, y] of [['2223x', { f: 1 }, { f: 2 }], ['2223x', { f: 0 }, { f: 3 }], ['**2*x', { c: 1 }, { c: 2 }], ['**2*x', { c: 2 }, { c: 4 }], ['o2x', { f: 0 }, { c: 2 }], ['222fx', { f: 0 }, { f: 2 }]]) lies(cut(sig, [x, y]), `${sig} cut about ${JSON.stringify([x, y])}`);
 });
 
 test('each mirror stands at its own hole of the body, each cone at its own tip, and no triangle runs from the one to another, however many there are', () => {
@@ -112,12 +115,23 @@ test('a band with four corners and more is whole at the shortest Lengths, and ev
 
 test('a band opens at its shortest Lengths too: the search for the copies of its tile comes to an end', () => {
   // (the way over a side goes sixteen and more far there, and its numbers have given out. The page made such an opening without end, a slice of it in every picture. Where the tile itself has no digit left
-  // it does not open into the Pattern: the sheet of paper does, open-unfold.js, keepApart)
+  // it does not open into the Pattern: the sheet of paper does, open-unfold.js, sideBySide)
   for (const [sig, len, opens] of [['*22222x', 1.3, true], ['*234x', 0.6, true], ['*25i3ix', 0.6, false]]) {
     const m = long(sig, len), steps = makeOpen(m), till = process.cpuUsage().user + 12e6;
     let done = false;
     while (!done && process.cpuUsage().user < till) done = steps.next().done;
     assert.ok(done && (openOf(m) || !opens), `${sig} with its Lengths at ${len}`);
+  }
+});
+
+test('where the numbers of a tile have given out there is no opening, and nothing throws', () => {
+  // (which Length it is depends on the last digits of the machine: in Chrome it was ∗25∞3∞× at .6 whose side carried no place of the tile to a place of the plane, and in Node it is ∗∞3∞2∞× at .66. At .63 that
+  // one opened as a tile without a place)
+  for (let len = 0.6; len < 0.72; len += 0.01) {
+    const m = long('*i3i2ix', len), name = `∗∞3∞2∞× with its Lengths at ${len.toFixed(2)}`;
+    assert.doesNotThrow(() => { for (const _ of makeOpen(m)); }, name);
+    const o = openOf(m);
+    assert.ok(!o || (o.places.every(Number.isFinite) && Number.isFinite(o.reach) && o.copies.count > 1), name);
   }
 });
 
@@ -134,6 +148,22 @@ function outline({ pos, tri }, axis, middle, size, N = 220) {
   }
   return on;
 }
+test('where a surface does not open as it stands, and has no sheet of paper either, Unfold says so before a press; at other Lengths it has its key', () => {
+  const page = { print: {}, view: { m: long('*25i3ix', 0.62) } }, { unfoldKey, unfoldWhy } = createPageGuests({ page, ask: {}, parts: { stage: { setTorusUnfold() {} } }, dom: { $: () => null } });
+  assert.ok(unfoldKey(), 'before it has been tried');
+  for (const _ of makeOpen(page.view.m));
+  assert.equal(unfoldKey(), null);
+  assert.equal(unfoldWhy(), 'No unfolding at these Lengths');
+  page.view.m = model('*25i3ix');
+  for (const _ of makeOpen(page.view.m));
+  assert.ok(unfoldKey() && openOf(page.view.m), 'at home');
+  assert.equal(unfoldWhy(), '');
+  // (and one with a sheet of paper keeps its key: that opens in its stead)
+  page.view.m = long('33x', 0.6);
+  for (const _ of makeOpen(page.view.m));
+  assert.ok(unfoldKey());
+});
+
 test('a handle, a mirror and a funnel beside a cross-cap leave the body by the neck that the bare figure has: the outline of the two is one', () => {
   const theme = { front: [1, 1, 1], back: [1, 1, 1], ink: [0, 0, 0], hi: [1, 1, 0], mirror: [1, 0, 0] }, N = 220;
   for (const sig of ['ox', 'o2x', '2*x', '**x', 'ffx', '3fx', 'o4fxx']) {

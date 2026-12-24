@@ -209,17 +209,18 @@ export function mirrorLines(contour, horns) {
     while (contour[k].halfFunnel === f && run.length < N) { run.push([contour[k].u, contour[k].v]); k = (k + 1) % N; }
     lines.push([run[0], [contour[k].u, contour[k].v]]);
   }
-  const thin = (pts) => pts.filter((q, i) => i === pts.length - 1 || i % 3 === 0), few = (rows, to) => rows.filter((w, i) => i === rows.length - 1 || i === 3 || i % 8 === 0).map((w) => w[to]);
+  // (every third point of the outline, and its corners. Without those the border cut each corner off, and the sheet stood up there as a little flag, a third of its height)
+  const thin = (pts) => pts.filter((q, i) => i === pts.length - 1 || i % 3 === 0 || q.corner !== undefined).map((q) => [q.u, q.v]), few = (rows, to) => rows.filter((w, i) => i === rows.length - 1 || i === 3 || i % 8 === 0).map((w) => w[to]);
   let j0 = 0;
   while (j0 < N && contour[j0].mirror) j0++;
-  if (j0 === N) return [thin(contour.concat(contour[0]).map((q) => [q.u, q.v]))];
+  if (j0 === N) return [thin(contour.concat(contour[0]))];
   for (let s = 1; s <= N;) {
     const from = (j0 + s) % N;
     if (!contour[from].mirror) { s++; continue; }
     let count = 0;
     while (count < N && contour[(from + count) % N].mirror) count++;
     const to = (from + count) % N, run = [];
-    for (let k = 0; k <= count; k++) { const q = contour[(from + k) % N]; run.push([q.u, q.v]); }
+    for (let k = 0; k <= count; k++) run.push(contour[(from + k) % N]);
     if (before.has(from)) lines.push(few(before.get(from).rows, 'b'));
     if (after.has(to)) lines.push(few(after.get(to).rows, 'a'));
     lines.push(thin(run));

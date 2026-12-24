@@ -25,9 +25,9 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   const { layout: { both, shown2, shown3, resetFigure }, printMenu: { isPrintMenuOpen, closePrintMenu }, chrome: { isFull, setFull }, about: { infoUp } } = parts;
   const bookOpen = () => catalog.famous.isOpen();
   /** Is the pattern in sight: under its own tab, or at the end of Unfold? */
-  const seesPattern = () => shown2() || parts.print.lent();
+  const seesPattern = () => shown2() || parts.print?.lent();
   /** The figure has the keys, and not the pattern. */
-  const onFigure = () => !parts.print.lent() && shown3() && (document.activeElement === $('c3') || (!both() && page.layout.mainTab === 'surface'));
+  const onFigure = () => !parts.print?.lent() && shown3() && (document.activeElement === $('c3') || (!both() && page.layout.mainTab === 'surface'));
   /** The keyboard is where Play's card, or a press on it, left it (path-pop.js), and not where the Tab key took it. */
   const leftOnCard = () => parts.paths.pathPop.leftOn(document.activeElement);
 

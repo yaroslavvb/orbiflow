@@ -234,7 +234,7 @@ test('the catalogue: every sheet that passes through itself has its red line whe
     assert.ok(red.length >= 1, `${sig}: a red line where the closed sheet passes through itself`);
     for (const l of red) assert.ok(lengthOf(l.points) > 0.05 * sizeOf(sc), `${sig}: a line one can see (${lengthOf(l.points) / sizeOf(sc)} of the size)`);
   }
-  assert.deepEqual(through, ['x', '2x', '3x', '22x', 'xx'], 'the sheets that pass through themselves');
+  assert.deepEqual(through, ['x', '2x', '3x', '22x', 'xx', '23x', 'xxx'], 'the sheets that pass through themselves');
   assert.deepEqual(found, ['x', '2x', '3x'], 'the ones whose line is found on the sheet');
 });
 

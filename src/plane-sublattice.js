@@ -9,7 +9,7 @@
 // tc-kernel's carry-over state.
 
 import { buildPlaneLattice } from './vendor/motion/motion-60hz.js';
-import { takesTc } from './print-kinds.js';
+import { inksCopies, takesTc } from './print-kinds.js';
 import { baseFluidDomain, domainShapeKey, tcSigOf } from './fluid-domain.js';
 import { tcGet, tcEffective, tcImages, tcText } from './tc-store.js';
 import { tcGroup, tcGens, tcCheck, tcWallWords, valuedWalls, tablesOf, powersOf, slideValue, tcApplies, tcLocate, CLOCK_MAX_INDEX } from './tc-kernel.js';
@@ -98,7 +98,7 @@ let memoVecs = null;
 export function planeSublatticeVectors(model, fm, printKind) {
   const fallback = [fm ? fm.v1 : null, fm && fm.v1 ? fm.v2 : null];
   if (!model || model.kind !== 'E' || !fm || fm.rosette || !fm.v1) return fallback;
-  if (printKind === 'pebbles' && fm.key === 'o') return fallback.map((v) => [2 * v[0], 2 * v[1]]);
+  if (inksCopies(printKind) && fm.key === 'o') return fallback.map((v) => [2 * v[0], 2 * v[1]]);
   if (!takesTc(printKind) || (model.st && model.st.colorSym)) return fallback;
   const sig = tcSigOf(model);
   if (!tcApplies(sig)) return fallback;

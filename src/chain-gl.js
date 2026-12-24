@@ -28,7 +28,7 @@ import {
   COMMA_VS, COMMA_FS, KAGOME_POLY_VS, KAGOME_POLY_FS,
   FLOW_CHART_VS, FLOW_MAX_TAPS, FLOW_CHART_FS, FLOW_DISC_FAST_FS, FLOW_PLANE_FAST_FS, FLOW_ECHART_FS,
 } from './chain-gl-shaders.js';
-import { isDiscChart, chartTravelPx, chartPlanePoint } from './e-chart-motion.js';
+import { WAY_PARTS, isDiscChart, chartTravelPx, chartPlanePoint, chartWay } from './e-chart-motion.js';
 import {
   resolveBlurPlan, exposureSpan, rampedMotion, ringTravelPx, psuMul4, genExp4, uhpMob4, uhpMaxTravelPx, bandMaxTravelPx, discMaxTravelPx, fillPlaneTapMats,
   decimateClosedPoly, ID3, buildCommaMeshData, buildHypFillMeshData, isCollapsedPoly, buildStripData,
@@ -141,7 +141,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
   const chartSlots = [], meshSlots = [], chartUploadSlots = [], ringAnchorSlots = [];
   let flowEChartP = null;   // (made ahead of the frame that needs it: chartShutter)
-  const echartMat = new Float32Array(9);
+  const echartMat = new Float32Array(9), echartWay = new Float32Array(16 * WAY_PARTS);
   let meshCopy = null, gather = null, externalTmpSlot = null, srgbLinSlot = null, activeChartSlot = null, chartSrcFlipped = false, sharpAnchorSlot = null, sharpAnchorMeta = null, ringAnchorMeta = null;
   let lastPreparedW = 0, lastPreparedH = 0, lastPreparedDpr = 0;
   let lastBlurActive = false, lastBlurTaps = 0, lastBlurEffectiveTaps = 0, lastBlurPasses = 0, lastBlurJitter = false;
@@ -552,14 +552,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const u = beginBlurPass(flowEChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
     if (u.uSrcTransparent !== undefined && u.uSrcTransparent !== null) gl.uniform1f(u.uSrcTransparent, srcTransparent ? 1.0 : 0.0);
     gl.uniform1f(u.uShade, opts.shade && !dstFbo ? 1.0 : 0.0);      // (by the pass that comes to the screen, once)
-    const X = motion.X || {}, om = echart.id === RIEMANN_ID ? motion.omega : null;
-    const rate = om && om.radPerSec > 0 ? om.radPerSec : 0;
-    const R = echart.riemannView || ID3;
+    const R = echart.riemannView || ID3, z0 = opts.z0 || 0, z1 = opts.z1 || 0;
     gl.uniform4f(u.uRect, echart.cx, gH - echart.cy, echart.Rpx, echart.id);
-    gl.uniform4f(u.uEGen, 2 * (X.k || 0), X.br || 0, X.bi || 0, echart.param);
-    gl.uniform4f(u.uOmega, rate ? om.wx / rate : 0, rate ? om.wy / rate : 0, rate ? om.wz / rate : 1, rate);
-    const z0 = opts.z0 || 0, z1 = opts.z1 || 0;
-    gl.uniform4f(u.uSpan, tau0, (tau1 - tau0) / taps, z0, (z1 - z0) / taps);
+    gl.uniform1f(u.uParam, echart.param);
+    gl.uniform2f(u.uZoomSpan, z0, (z1 - z0) / taps);
+    gl.uniformMatrix4fv(u.uWay, false, chartWay(echart.id, motion.X, echart.id === RIEMANN_ID ? motion.omega : null, echart.param, R, tau0, tau1, z0, z1, echartWay));
     echartMat.set(R);   // (row-major R read as column-major: the shader's matrix is R^T, q = uRiemannT * p, as domain-gl-shaders.js's)
     gl.uniformMatrix3fv(u.uRiemannT, false, echartMat);
     const lat = motion.lattice, k = 1 / (echart.scaleE > 0 ? echart.scaleE : 1);

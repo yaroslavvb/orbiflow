@@ -201,6 +201,19 @@ function middleOf([x, y], zoom, pole = 1) {
 /** By geometry, the share of the way that the copies have to come in: from there on the picture is one sheet of the whole print, which comes to stand as the Pattern has it. (On the globe they are the whole of it, and the last lands as the Pattern stands there) */
 export const LANDS = Object.freeze({ 1: ALL_OUT, 0: ALL_OUT, '-1': 1 });
 
+/**
+ * The strip of keys stands at the pane's foot, over the picture, and hid the lowest corner of an open tile. So the tile is drawn that much smaller and higher, as it opens, that all of it stands above the strip; and as
+ * the copies come it goes to where the Pattern has it. foot: what the strip takes, of the pane's height. -> { size, up: of half the pane's height }
+ */
+const AT_ITS_PLACE = 0.6, FREE = Object.freeze({ size: 1, up: 0 });
+export function clearOf({ t, tile, foot = 0 }, width, height, openW = width) {
+  // (all of the pane's height: how far the tile goes from its middle, how much is free over it, and how far it may go from the middle of what is free)
+  const half = 0.47*Math.min(openW > 2 ? openW : width, height)/height, over = 0.5 - half, room = (1 - foot - over)/2;
+  if (!(foot > 0) || room >= half) return FREE;
+  const much = tile > 0 ? 1 - ease(tile/AT_ITS_PLACE) : ease((1 - t)/0.7);
+  return { size: 1 + much*(room/half - 1), up: 2*much*(0.5 - over - room) };
+}
+
 // Read each copy where it will land, including its colour and time phase.
 // As the last ring settles, fill the infinite remainder from the same
 // texture, then carry the eye to the saved Pattern camera.
@@ -208,22 +221,22 @@ export const LANDS = Object.freeze({ 1: ALL_OUT, 0: ALL_OUT, '-1': 1 });
 // and for the third of a second in which it goes the Pebbles of 22, x or 55 crowded to a point. whole, cover: a rosette is as large as the page has it, and stands where that does, in the middle of
 // the room beside the panel: euclid-rosette.js, open-space.js. off: where the Pattern has its middle, from that of its pane, as disc.js tells it, in 0.47 of the shorter side, y down. He zooms it about
 // the place under his hand, and until Thu 24 Dec 2026 the sheet ended about the middle all the same: the picture jumped, and the edges of the tiles stood beside the tiles)
-export function printFrame({ shape, t, tile, zoom, cellScale, whole = 0, cover = 0, off = MIDDLE, cell = null }, width, height, openW = width) {
+export function printFrame({ shape, t, tile, zoom, cellScale, whole = 0, cover = 0, off = MIDDLE, cell = null, foot = 0 }, width, height, openW = width) {
   const ball = shape.kappa < 0 && !!shape.opens, disc = ball || isDiscShape(shape.id), full = tile >= (ball ? LANDS[-1] : ALL_OUT) && !(ball && cell?.own);
   const fw = openW > 2 ? openW : width, held = !disc && (whole > 0 || cover > 0);
   const target = zoom * (disc ? 1 : flatFit(held ? fw : width, height, { whole, cover, cellScale })/(0.47*Math.min(fw, height)));
   const box = 0.94*Math.min(fw, height), e = ease((tile - ALL_OUT) / (1 - ALL_OUT)), grows = Math.pow(target, e), scale = box*grows;
   // (a small tile is drawn large, and the disc round it comes to its own size as the copies fill it)
-  const grown = tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1;
+  const clear = clearOf({ t, tile, foot }, width, height, openW), grown = clear.size * (tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1);
   const camera = shape.camera(tile, target);
   const shift = fw / width - 1;
   // (it goes there as it did under his hand: one place of the pane stands still)
-  const gone = Math.abs(target - 1) < 1e-6 ? e : (grows - 1)/(target - 1), at = [(disc || held ? shift : shift * (1 - e)) + off[0]*box*gone/width, -off[1]*box*gone/height];
+  const gone = Math.abs(target - 1) < 1e-6 ? e : (grows - 1)/(target - 1), at = [(disc || held ? shift : shift * (1 - e)) + off[0]*box*gone/width, clear.up - off[1]*box*gone/height];
   // (pole: which disc it lies in at the end, 1 Poincaré's, 0 Klein's: disc-pole.js)
   return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: grown*scale/width, y: grown*scale/height, shift: at, mid: disc && !ball && gone > 0 ? middleOf(off, zoom, shape.pole) : null, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
     read: full ? mul(shape.view, ball ? transpose3(camera) : disc ? inv(camera) : inversePlane(camera)) : shape.view,
     face: ease(1 - t/0.24), align: ease(shape.leans ? (1 - t)/0.6 : 1 - t/0.85),
     // (a figure that opens where it stands: about its own middle, `out` as large in the stage's world as its mesh says, and as large as its tile lies in the picture at the end:
     // gl3-printed.js, sizeOf)
-    centre: (shape.out && shape.centre) || NOWHERE, out: shape.out || 0, trim: shape.trim ? shape.trim(t) : 1, rise: ease(1 - t), half: 0.94*Math.min(fw, height)/height };
+    centre: (shape.out && shape.centre) || NOWHERE, out: shape.out || 0, trim: shape.trim ? shape.trim(t) : 1, rise: ease(1 - t), half: 0.94*clear.size*Math.min(fw, height)/height };
 }

@@ -13,6 +13,7 @@
 // no drawing of the page's is made for that. It is kept by the model's state, which a slider changes in place and a cut replaces.
 
 import { createBodyFigure, figureAhead, wordOf } from './body-figure.js';
+import { asItOpens, isPillow } from './body-pillow.js';
 import { figureOf, giveFigure, homeShape, ownShape, printedShape } from './printed-shapes.js';
 import { whole } from './in-steps.js';
 import { nowMs } from './browser.js';
@@ -27,6 +28,9 @@ const NEAR = { mouse: 14, touch: 24 };
 
 /** A turn of the page's spare time is so long, ms, and one for the cut whose two ends he has chosen; and so long a slider is to have stood still. */
 const TURN = 5, NEXT = 8, STILL = 250;
+
+/** Is it a surface that a hand can cut: a hyperbolic one, or the flat pillow? */
+const canBeCut = (m) => m?.kind === 'H' || isPillow(m);
 
 export function createPageBody({ page, parts }) {
   const none = new WeakSet();
@@ -46,7 +50,7 @@ export function createPageBody({ page, parts }) {
   function begin(m) { if (coming?.of !== m.st || coming.word !== wordOf(m)) coming = { of: m.st, word: wordOf(m), steps: figureAhead(m), made: null }; return coming; }
   function makeAhead() {
     const m = page.view.m;
-    if (!m || m.kind !== 'H' || figureOf(m) || none.has(m.st) || !(printedShape(m) || homeShape(m))) return;
+    if (!canBeCut(m) || figureOf(m) || none.has(m.st) || !(printedShape(m) || homeShape(m))) return;
     if (begin(m).steps) afterPicture('figure ahead', () => (coming?.of === page.view.m?.st && !page.figure.phases.length && coming.steps ? some(coming, TURN) : false), TURN);
   }
   const figureFor = (m) => { const had = coming?.of === m.st && coming.word === wordOf(m) ? coming : null; coming = null; return had ? all(had) : tried(null, () => createBodyFigure(m), null); };
@@ -63,7 +67,7 @@ export function createPageBody({ page, parts }) {
   }
 
   /** Is the surface to be shown on a figure that it has not? (It has a cut to show on it, or has not the drawing that it opens with. Beside the Pattern it is in sight only where there is room for the two: page-layout.js, both) */
-  const lacks = (m, { tab, dec }, look) => m?.kind === 'H' && !figureOf(m) && !none.has(m.st) && (tab === 'surface' ? dec || ownShape(m) !== homeShape(m) : dec && !look && parts.layout.both());
+  const lacks = (m, { tab, dec }, look) => canBeCut(m) && !figureOf(m) && !none.has(m.st) && (tab === 'surface' ? dec || (isPillow(m) ? !asItOpens(m) : ownShape(m) !== homeShape(m)) : dec && !look && parts.layout.both());
   const laid = () => ({ tab: page.layout.mainTab, dec: page.layout.decomposing });
   function toCome() {
     const m = page.view.m;
@@ -71,7 +75,7 @@ export function createPageBody({ page, parts }) {
   }
   function take(look = null, later = false) {
     const m = page.view.m, how = look ?? laid(), { dec } = how;
-    if (!m || m.kind !== 'H') { shown = null; return false; }
+    if (!canBeCut(m)) { shown = null; return false; }
     if (lacks(m, how, look)) {
       if (later) { begin(m); return false; }
       const figure = figureFor(m);

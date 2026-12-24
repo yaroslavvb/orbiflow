@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, rot } from '../src/hyp.js';
 import { seenFar } from '../src/disc-pole.js';
-import { printFrame, printedUnfold } from '../src/printed-unfold.js';
+import { clearOf, printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { printedHullCamera } from '../src/gl3-printed.js';
 import { HOME_EYE } from '../src/round-plate.js';
 import { axesOf, viewOf } from '../src/turn.js';
@@ -126,5 +126,23 @@ test('on the hyperbolic plane the tile stands as large as the picture allows unt
   for (const name of ['oo', '3333', '237', '*642', '4*3', 'xxx']) for (const pole of [1, 0]) {
     const { o } = opening(name, pole), far = Math.max(...o.ring.map((p) => seenFar(o.plane.dist([0, 0, 1], p), pole)));
     assert.ok(o.copies.grown(0) * far > 0.8 && o.copies.grown(0) * far < 1.001, `${name}, pole ${pole}: ${(o.copies.grown(0) * far).toFixed(3)} of it`);
+  }
+});
+
+// (The strip stands over the foot of the picture. 3333, oo, 22222 and 2222 had their lowest corner under it, and at a phone's size it hid a ninth of the tile.)
+test('the open tile stands above the strip of keys, and neither the closed figure nor the pattern moves for it', () => {
+  for (const [W, H, foot] of [[800, 800, 0.06], [386, 386, 0.135], [1000, 745, 0.07], [412, 700, 0.07]]) {
+    for (const name of ['oo', '3333', '2222', '532', '*333', 'xxx']) {
+      const { model } = opening(name), shape = shapeOf(model), at = (t, tile, strip = foot) => printFrame({ shape, t, tile, zoom: 1, cellScale: 1, foot: strip }, W, H);
+      for (const [t, tile] of [[1, 0], [0, 0.6], [0, 0.8], [0, 1]]) assert.deepEqual(at(t, tile), at(t, tile, 0), `${name} in ${W} by ${H}, at ${t}, ${tile}: as without a strip`);
+      const f = at(0, 0), { pos } = shape.mesh.at(0), round = rot(f.turn), top = 0.94 * Math.min(W, H) / H;
+      let low = 1, high = -1;
+      for (let i = 0; i < pos.length; i += 3) { const y = apply(round, [pos[i], pos[i + 1], 1])[1] * f.y + f.shift[1]; low = Math.min(low, y); high = Math.max(high, y); }
+      assert.ok(low > 2 * foot - 1 - 1e-6 && high < top + 1e-6, `${name} in ${W} by ${H}: from ${low.toFixed(3)} to ${high.toFixed(3)}, and the strip ends at ${(2 * foot - 1).toFixed(3)}`);
+    }
+    // (evenly: so much of the picture's height in a sixtieth of the way, at the most)
+    const way = [...Array.from({ length: 61 }, (_, k) => [1 - k / 60, 0]), ...Array.from({ length: 60 }, (_, k) => [0, (k + 1) / 60])].map(([t, tile]) => clearOf({ t, tile, foot }, W, H));
+    way.slice(1).forEach((c, k) => assert.ok(Math.abs(c.up - way[k].up) < 0.006 && Math.abs(c.size - way[k].size) < 0.006, `in ${W} by ${H}, step ${k}`));
+    assert.ok(W < H ? way.every((c) => c.size === 1 && c.up === 0) : way[60].size > 0.85 && way[60].size < 1, `${W} by ${H}: no smaller than it has to be`);
   }
 });

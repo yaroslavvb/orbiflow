@@ -152,10 +152,14 @@ test('an end that runs on for ever fades on the painted figure as on the bare on
   }
 });
 
-test('under the scissors the painted figure keeps its print where the surface opens with them, and only with the cuts it has at home', () => {
+test('under the scissors the painted figure keeps its print with the cuts that the surface has at home, and with none', () => {
   for (const s of ['xx', '2*22', '22x', '*2222', 'xxx', 'xxxx', '*3333', '2*33', '*22222', '*4242', '32x', '*x2', '2xx']) assert.equal(wornUnderScissors(model(s)), true, s);
-  // (whole until he takes the scissors, or with nothing to wear)
-  for (const s of ['o2223', '3333', '532', '*632', 'oooo', '22f', 'ff']) assert.equal(wornUnderScissors(model(s)), false, s);
+  // (nothing to cut, or whole until he does)
+  for (const s of ['o2223', '3333', '532', '*532', 'x', '*632', '2222', '23i', 'ii', 'ff', '22f', 'oooo']) assert.equal(wornUnderScissors(model(s)), true, s);
+  const c = model('3333'); doCut(c, { f: 0 }, { f: 1 });
+  assert.equal(wornUnderScissors(c), false, 'cut, this figure is not the one that comes apart');
+  // (nothing to wear)
+  assert.equal(wornUnderScissors(model('1')), false, 'the bare sphere');
   const m = model('xxxx'), { id } = doCut(m, { c: 1 }, { c: 2 });
   assert.equal(wornUnderScissors(m), false, 'cut another way it is bare');
   doJoin(m, id);

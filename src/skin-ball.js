@@ -17,7 +17,7 @@
 //   a funnel              beyond the waist the sheet runs on in a collar, which is the bell
 //   a cusp                the cell's needle goes up the horn, by its width: its mouth is the horn's foot, and it ends where little of the pattern is left (hornLaw)
 //
-//   ballSheet(pose, W, names, marks, rest, patterns) -> in steps (in-steps.js), { scene, pos, rails, stand, spikes } | null
+//   ballSheet(pose, W, names, marks, rest, patterns, made) -> in steps (in-steps.js), { scene, pos, rails, stand, spikes } | null
 
 import { apply, form, dist, footOn, offLine } from './vendor/folding/hyperbolic/h2.js';
 import { COLLAR } from './vendor/folding/hyperbolic/mesh.js';
@@ -42,6 +42,8 @@ const round = (a) => [-Math.cos(a), 0, Math.sin(a)], angleOf = (d) => Math.atan2
 const between = (a, b, f) => { const l = dist(a, b), s0 = Math.sinh((1 - f) * l), s1 = Math.sinh(f * l), s = Math.sinh(l); return l > 1e-12 ? [0, 1, 2].map((i) => (s0 * a[i] + s1 * b[i]) / s) : a.slice(); };
 /** How much of the pattern may be left out beyond the end of a cusp's horn or of a corner's at infinity, by its area; and how thin a needle may be made to end for that. */
 const LEFT = 0.05, THINNEST = 0.001;
+/** So many rings the cell's mesh has of the number that Unfold's has. */
+const SHARE = 0.7;
 /** From 0 to 1, level at either end. */
 const softly = (x) => { const t = clampNum(x, 0, 1); return t * t * (3 - 2 * t); };
 /** From 0 to 1 and level at 1 alone, and nowhere steeper than 1.25: softly is 1.5 in its middle, and where there is little room that is too much. */
@@ -237,11 +239,12 @@ function hornLaw(nd, leaves, patterns, reaches) {
 
 /**
  * The cell twice over as a mesh (unfold-handle-mesh.js, foldMesh). A cusp's needle, and that of a mirror's corner at infinity, is cut off straight across where its horn
- * ends. And a point of its rim is on its side to the last digit, so that the two leaves meet there: beside a needle the mesh has it a millionth off. It has fewer rings than
- * Unfold's (it is cut finer where the figure asks for it: skin-smooth.js). `rows`: how many there are along each half of a handle's tube; `patterns`: hornLaw's.
+ * ends. And a point of its rim is on its side to the last digit, so that the two leaves meet there: beside a needle the mesh has it a millionth off, and where it has two so, they are one. It has
+ * fewer rings than Unfold's (it is cut finer where the figure asks for it: skin-smooth.js). `rows`: how many there are along each half of a handle's tube; `patterns`: hornLaw's; `share`: how many
+ * rings it has of the number that Unfold's has; `across`: false where a needle ends with whole triangles instead. (Cut across, some of them are a hair wide, and skin-even.js takes those out.)
  */
-export function cellMesh(W, needles, patterns, rows = 1) {
-  const mesh = upEvenly(W, foldMesh(W, Math.max(8, Math.round(0.7 * ringsFor(W.cell.k))), rows)), { normals } = W.cell;
+export function cellMesh(W, needles, patterns, rows = 1, { share = SHARE, across = true } = {}) {
+  const mesh = upEvenly(W, foldMesh(W, Math.max(8, Math.round(share * ringsFor(W.cell.k))), rows)), { normals } = W.cell;
   if (!needles.length) return mesh;
   for (const nd of patterns.length ? needles : []) nd.law = hornLaw(nd, W.leaf ? [0] : [0, 1], patterns, (t) => { for (let v = 0; v < mesh.n; v++) if (inNeedle(nd, { Q: mesh.U.subarray(3 * v, 3 * v + 3), f: 1 }).t < 0.9 * t) return true; return false; });
   const U = Array.from(mesh.U), piece = Array.from(mesh.piece), fade = mesh.fade ? Array.from(mesh.fade) : null, to = [], tri = [], kept = [], on = new Map(), uOf = (v) => [U[3 * v], U[3 * v + 1], U[3 * v + 2]];
@@ -261,20 +264,26 @@ export function cellMesh(W, needles, patterns, rows = 1) {
   for (let t = 0; t < mesh.tri.length; t += 3) {
     const v = [mesh.tri[t], mesh.tri[t + 1], mesh.tri[t + 2]], out = [];
     if (!v.some((a) => high[a] > 0)) continue;
+    if (!across) { tri.push(...v); continue; }
     v.forEach((a, i) => { const b = v[(i + 1) % 3]; if (high[a] >= 0) out.push(a); if (high[a] * high[b] < 0) out.push(high[a] > 0 ? cut(a, b) : cut(b, a)); });
     for (let i = 2; i < out.length; i++) tri.push(out[0], out[i - 1], out[i]);
   }
-  for (const v of tri) if (to[v] === undefined) { to[v] = kept.length; kept.push(v); }
+  const stands = [], one = [], placeOf = (v) => {
+    const u = uOf(v), [a, b] = normals.map((n, s) => ({ s, d: Math.abs(form(u, n)) })).sort((x, y) => x.d - y.d);
+    return a.d < 1e-5 * u[2] && a.d < 0.05 * b.d ? footOn(normals[a.s], u) : u;
+  }, whole = (v) => { while (one[v] !== v) v = one[v]; return v; };
+  for (const v of tri) if (!stands[v]) { stands[v] = placeOf(v); one[v] = v; }
+  tri.forEach((a, h) => { const b = tri[h % 3 === 2 ? h - 2 : h + 1], p = stands[a], q = stands[b]; if (Math.hypot(p[0] / p[2] - q[0] / q[2], p[1] / p[2] - q[1] / q[2]) * p[2] * p[2] < 1e-5) one[Math.max(whole(a), whole(b))] = Math.min(whole(a), whole(b)); });
+  const left = [];
+  for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [whole(tri[t]), whole(tri[t + 1]), whole(tri[t + 2])]; if (a !== b && b !== c && c !== a) left.push(a, b, c); }
+  for (const v of left) if (to[v] === undefined) { to[v] = kept.length; kept.push(v); }
   const at = new Float64Array(3 * kept.length), X = new mesh.X.constructor(3 * kept.length), uv = new mesh.uv.constructor(2 * kept.length);
   kept.forEach((v, i) => {
-    let u = uOf(v);
-    const [a, b] = normals.map((n, s) => ({ s, d: Math.abs(form(u, n)) })).sort((x, y) => x.d - y.d);
-    if (a.d < 1e-5 * u[2] && a.d < 0.05 * b.d) u = footOn(normals[a.s], u);
-    const x = apply(W.A, u);
+    const u = stands[v], x = apply(W.A, u);
     if (piece[v]) x[0] = -x[0];
     at.set(u, 3 * i); X.set(x, 3 * i); uv[2 * i] = x[0] / (1 + x[2]); uv[2 * i + 1] = x[1] / (1 + x[2]);
   });
-  return { ...mesh, n: kept.length, X, U: at, uv, piece: mesh.piece.constructor.from(kept, (v) => piece[v]), tri: Uint32Array.from(tri, (v) => to[v]), ...(fade ? { fade: mesh.fade.constructor.from(kept, (v) => fade[v]) } : {}) };
+  return { ...mesh, n: kept.length, X, U: at, uv, piece: mesh.piece.constructor.from(kept, (v) => piece[v]), tri: Uint32Array.from(left, (v) => to[v]), ...(fade ? { fade: mesh.fade.constructor.from(kept, (v) => fade[v]) } : {}) };
 }
 
 /** The spikes of a ball, each with how far up it a point of the figure is: 0 at its foot, less outside, 1 at its tip (a cusp's: where its horn ends). */
@@ -328,7 +337,7 @@ const upNeedle = (nd, at) => { const { t, w } = acrossNeedle(nd, at), h = 1 / t 
  *    spikes  each with how far up it a point of the figure is (spikesOn)
  * null for a figure that is no such ball.
  */
-export function* ballSheet(pose, W, names, marks, rest = createRest(), patterns = []) {
+export function* ballSheet(pose, W, names, marks, rest = createRest(), patterns = [], made = {}) {
   const ball = pose.pieces.length === 1 ? pose.pieces[0] : null, list = ball && !ball.shape && ball.R > 0 ? paired(endsOfCell(W), names, ball, pose.tubes || []) : null;
   if (!list || list.length < 2) return null;
   const { read, cusps, tips } = readCell(W, undefined, TIP_MOUTH);
@@ -394,7 +403,7 @@ export function* ballSheet(pose, W, names, marks, rest = createRest(), patterns 
   yield* rest();
   const reach = ballReach({ R: ball.R, ends: ball.ends.filter((e) => e.kind !== 'crown') }, HORN_LOG);
   if (!reach) return null;
-  const mesh = cellMesh(W, [...cusps, ...tips], patterns, ports.length ? rowsUp(ports.map((a) => a.tube)) : 1);
+  const mesh = cellMesh(W, [...cusps, ...tips], patterns, ports.length ? rowsUp(ports.map((a) => a.tube)) : 1, made);
   yield* rest();
   const paper = { n: mesh.n, pos: new Float32Array(3 * mesh.n) };
   for (let v = 0; v < mesh.n; v++) { const c = 1 / (1 + mesh.U[3 * v + 2]); paper.pos[3 * v] = c * mesh.U[3 * v]; paper.pos[3 * v + 1] = c * mesh.U[3 * v + 1]; }
