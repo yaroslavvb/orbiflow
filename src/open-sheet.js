@@ -363,6 +363,8 @@ function leafOf(plane, { X, places, standard, tri, folded }, beside, faces, firs
   for (const f of faces) for (let k = 0; k < 3; k++) {
     const o = beside.get(3 * f + k);
     if (!o || o.over || !up.has(o.f)) continue;
+    // (over a handle's waist the leaf comes back to itself elsewhere in the cell: it goes on beyond it, and does not end there)
+    if (folded && chord(standard[tri[3 * f + k]], standard[o.a]) + chord(standard[tri[3 * f + (k + 1) % 3]], standard[o.b]) > 1e-3) continue;
     const p = find(f), q = find(o.f);
     if (p === q) continue;
     const pair = { e: { a: tri[3 * f + k], b: tri[3 * f + (k + 1) % 3], f }, o }, l = between.get(p) || new Map();

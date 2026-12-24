@@ -24,7 +24,7 @@ import { PAPER, openMesh, openParts, paperOf } from './open-shape.js';
 import { createRails } from './open-rims.js';
 import { isPainted, placesOf, sheetKeyOf } from './skin-sheet.js';
 import { LANDS, TURN_COST, discView, groundOf, nearestCopy, nearestFlat, printedUnfold, turnIn } from './printed-unfold.js';
-import { isDiscShape, printedShape } from './printed-shapes.js';
+import { figureOf, giveFigure, isDiscShape, printedShape } from './printed-shapes.js';
 import { shapeKey } from './hyp-pieces.js';
 import { skinParts } from './skin-print.js';
 import { axesOf, fromAxes, qconj, qmul, qpow, viewOf } from './turn.js';
@@ -44,8 +44,8 @@ const SPREAD = 0.38, LANDED = ALL_OUT;
 /** Of the motions onto the tile's neighbours, so many are tried for the copy that has least to go (printed-unfold.js, nearestCopy). */
 const MOST = 40;
 
-/** All of a surface that its opening depends on, in a word: not where the page stands on it, nor where it is looked at from. */
-const formOf = (m) => `${m.kind}|${sheetKeyOf(m)}|${m.kind === 'H' ? shapeKey(m.st) : m.kind === 'E' ? `${m.st.len}|${m.st.tw || 0}` : ''}`;
+/** All of a surface that its opening depends on, in a word: not where the page stands on it, nor where it is looked at from. (One that he has cut has a figure that says it: body-figure.js) */
+const formOf = (m) => figureOf(m)?.formOf(m) ?? `${m.kind}|${sheetKeyOf(m)}|${m.kind === 'H' ? shapeKey(m.st) : m.kind === 'E' ? `${m.st.len}|${m.st.tw || 0}` : ''}`;
 const opened = new Map();
 
 /** Three places of the figure to know its frame by again: one near the middle, and two about it. */
@@ -154,11 +154,11 @@ export const opensOnStage = (id) => isPainted(id) || isDiscShape(id);
 
 export function* makeOpen(model) {
   if (!model || !model.st) return;
-  const id = printedShape(model);
-  if (!opensOnStage(id) || (isPainted(id) && !(yield* placesOf(model)))) return;
+  const id = printedShape(model), figure = figureOf(model);
+  if (!opensOnStage(id) || (!figure && isPainted(id) && !(yield* placesOf(model)))) return;
   const form = formOf(model);
   if (opened.has(form)) return;
-  const w = printedUnfold(model), o = w ? yield* openParts(paperOf(w)) : null;
+  const w = figure ? yield* figure.whole(model) : printedUnfold(model), o = w ? yield* openParts(paperOf(w)) : null;
   if (!o) { keep(opened, form, null); return; }
   const { plane } = o, O = [0, 0, 1], near = (g) => plane.dist(O, plane.unit(apply(g, O)));
   // (the motions that turn nothing over: the ways across its sides, and two that do one after the other)
@@ -190,7 +190,11 @@ export function makeSome(model, ms) {
   if (!model || !model.st) return false;
   const form = formOf(model), till = nowMs() + ms;
   if (opened.has(form)) { under = null; return false; }
-  if (under?.form !== form) under = { form, steps: makeOpen({ ...model, st: model.kind === 'H' ? cloneState(model.st) : { ...model.st } }) };
+  if (under?.form !== form) {
+    const own = { ...model, st: model.kind === 'H' ? cloneState(model.st) : { ...model.st } }, figure = figureOf(model);
+    if (figure) giveFigure(own, figure);
+    under = { form, steps: makeOpen(own) };
+  }
   do if (under.steps.next().done) { under = null; return false; } while (nowMs() < till);
   return true;
 }

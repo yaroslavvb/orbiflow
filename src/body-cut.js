@@ -458,7 +458,9 @@ export function numbersOn(cut, { eye } = cut.base) {
   return sides.filter((x) => x.s === 0 && (x.rim.length || sides[x.other].rim.length)).map((x) => {
     const side = x.rim.length ? x : sides[x.other];
     let best = 0, most = -Infinity;
-    side.rim.forEach((v, k) => { const d = dot(sub(at3(X, v), middle), eye) + 0.2 * Math.min(0, dot(at3(N, v), eye)); if (d > most) { most = d; best = k; } });
+    // (a slit's in the middle of it: its ends are cone points, which have names of their own)
+    const ends = side.lips ? side.rim.filter((v, k) => side.lips[k] === v).map((v) => at3(X, v)) : [];
+    side.rim.forEach((v, k) => { const x = at3(X, v), d = ends.length ? Math.min(...ends.map((e) => Math.hypot(...sub(x, e)))) : dot(sub(x, middle), eye) + 0.2 * Math.min(0, dot(at3(N, v), eye)); if (d > most) { most = d; best = k; } });
     const points = [side.rim[best], (side.lips ?? sides[side.other].rim)[best]];
     return { c: side.c, points, x: at3(X, points[0]), out: at3(N, points[0]) };
   });
