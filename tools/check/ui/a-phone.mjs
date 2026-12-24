@@ -1,7 +1,8 @@
 import { section, ok, waitFrames, settled, open, state, mainTab, rest, discAt } from '../harness.mjs';
 
 section('a phone', async () => {
-  const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  // (its surface is named: a page at its bare address opens in ∗642 since Tue 15 Dec 2026, where nothing is to be cut, and this section broke off at Cut)
+  const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, 'k=3333');
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'a phone: nothing sticks out sideways');
   ok(await page.evaluate(() => { const r = document.getElementById('cut').getBoundingClientRect(); return r.height >= 36 && r.width >= 60; }), 'a phone: Cut is large enough to tap');
   // (a phone shows the main picture only: the surface is looked at under its tab)
@@ -103,10 +104,13 @@ section('a phone', async () => {
     const fit = await K.evaluate(() => {
       const S = window.orbiflow.stage, s = S.canvas.getBoundingClientRect(), labels = [...document.querySelectorAll('#labels3 .fig-label')].filter((el) => el.textContent.trim());
       const out = labels.filter((el) => { const r = el.getBoundingClientRect(); return r.left < s.left + 1 || r.right > s.right - 1 || r.top < s.top + 1 || r.bottom > s.bottom - 1; }).map((el) => el.textContent);
-      const crown = S.pose.pieces.flatMap((p) => p.ends).find((e) => e.kind === 'crown'), top = crown && crown.top ? S.project(crown.top) : null;
-      return { n: labels.length, out, top: top ? [top.x, top.y, s.width, s.height] : null };
+      // (with the scissors on the figure is the shape that they cut, crown and all: how near it comes to the edge is told by its points. Until Thu 24 Dec 2026 it was a ball with a cup on it, and
+      // the top of the cup was asked for)
+      const { pos, n } = S.pose.named.shade(), at = Array.from({ length: n }, (_, i) => S.project([pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]));
+      const room = Math.min(...at.map((q) => (q ? Math.min(q.x, q.y, s.width - q.x, s.height - q.y) : -Infinity)));
+      return { n: labels.length, out, room, crown: labels.some((el) => el.style.visibility !== 'hidden' && el.textContent.trim() === '∗23') };
     });
-    ok(fit.n >= 3 && fit.out.length === 0 && fit.top && fit.top[0] > 12 && fit.top[0] < fit.top[2] - 12 && fit.top[1] > 12 && fit.top[1] < fit.top[3] - 12, 'a phone, 33*23: the whole figure is in view as the page opens on its tab, its crown and the crown\'s name too', `(${fit.n} names, ${fit.out.length} of them over the edge)`);
+    ok(fit.n >= 3 && fit.out.length === 0 && fit.crown && fit.room > 12, 'a phone, 33*23: the whole figure is in view as the page opens on its tab, its crown and the crown\'s name too', `(${fit.n} names, ${fit.out.length} of them over the edge; the figure ${Math.round(fit.room)} px from it)`);
     await K.context().close();
   }
 }, 14);
