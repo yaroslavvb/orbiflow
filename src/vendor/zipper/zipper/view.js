@@ -48,7 +48,8 @@ export const LAYOUT0 = ball({ n: 20 });
 const NEIGHBOUR = LAYOUT0.sites.map((s) => new Set([...s.toward.keys()].sort((a, b) => a - b)));
 const MATCH = [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9], [10, 11]];
 
-function usedSites(look) {
+/** The sites on which something of a look stands. */
+export function usedSites(look) {
   const u = new Set(look.caps);
   for (const t of look.tubes) { u.add(t.a); u.add(t.b); }
   for (const s of look.rims.values()) u.add(s);
@@ -129,7 +130,7 @@ export const zippedLine = (kind) => ({ color: THEME.soft, width: LINE_W, alpha: 
  * Returns { L, taken }; the caller adds what it draws itself and then calls fillEmpty.
  *   seam   (kind, i) -> what the line of handle i, or of crosscap i, is drawn with now: zippedLine's, unless it has only just been zipped
  *   crown  (scene, rim, hole) -> { ring, n }, the edge that the rim's word runs on where more stands on the hole than its rim (../../../zipcrown.js); null: the
- *          rim itself. hole: { put, r(), turn }, as addCrown takes it
+ *          rim itself. hole: { put, r(), turn() }, as addCrown takes it
  */
 export function drawBallStatic(scene, comp, look, slot, n, { colorOf, hot = null, picks = [], skipKeys = null, seam = zippedLine, crown = null }) {
   const L = ballOf(slot, n, look), taken = new Set();
@@ -142,7 +143,7 @@ export function drawBallStatic(scene, comp, look, slot, n, { colorOf, hot = null
     if (s === undefined || taken.has(s) || (skipKeys && skipKeys.has(key))) return;
     taken.add(s);
     const { site, boundary } = L.sites[s], r = holeRadius(rim.length) * slot.R, turn = look.turns.get(key) || 0, cell = addCell(scene, { site, boundary, Rs: L.Rs, hole: roundHole(r) });
-    const edge = crown && crown(scene, rim, { put: site.toWorld, r: () => r, turn });
+    const edge = crown && crown(scene, rim, { put: site.toWorld, r: () => r, turn: () => turn });
     drawWord(scene, rim, edge ? edge.ring : cell.rim, edge ? edge.n : n, { colorOf, hot, picks, size: 0.11 * slot.R, turn: edge ? 0 : turn });
   });
   return { L, taken };

@@ -34,6 +34,9 @@ export function sphereSite(c, R, n, e1hint) {
   };
 }
 
+/** The direction round `site` in which v points, as an angle from its first axis. */
+export const angleOf = (site, v) => Math.atan2(dot(v, site.e2), dot(v, site.e1));
+
 /** The place that lies `far` from `site` along its ball, in the direction a round it, as a site of its own: its first axis looks back to `site`. */
 export function siteBeside(site, far, a) {
   const { c, R, n, e1, e2 } = site, co = Math.cos(far / R), si = Math.sin(far / R), out = [0, 1, 2].map((i) => Math.cos(a) * e1[i] + Math.sin(a) * e2[i]);

@@ -10,7 +10,7 @@
 // other parts just jump to the other side ... the other lines should just gradually migrate to make the hole on the other side."
 
 import { SIZES } from '../geo/layouts.js';
-import { siteBeside, sphereSite } from '../geo/sites.js';
+import { angleOf, siteBeside, sphereSite } from '../geo/sites.js';
 import { TAU, cross, dot, len, rotate, scale } from '../geo/vec.js';
 import { zips } from './engine.js';
 import { rimKeys, holeRadius, ballLook, cloneLook, LAYOUT0 } from './view.js';
@@ -18,8 +18,6 @@ import { rimKeys, holeRadius, ballLook, cloneLook, LAYOUT0 } from './view.js';
 /** On a ball of radius 1: the radius of a loop, of the round hole that the pair has beside it, and how far apart the middles of the two are. */
 export const LOOP = 0.09, PAIR = SIZES.hole, APART = PAIR + LOOP;
 
-/** The direction round `site` in which v points. */
-const angleOf = (site, v) => Math.atan2(dot(v, site.e2), dot(v, site.e1));
 /** The direction round the site s in which the site t lies. */
 export const toward = (s, t) => angleOf(LAYOUT0.sites[s].site, LAYOUT0.sites[t].site.n);
 
@@ -85,6 +83,9 @@ export function arcOver(L, g, loop, to) {
   return { angle, at: (w) => sphereSite(from.c, from.R, rotate(from.n, k, w * angle), rotate(from.e1, k, w * angle)) };
 }
 
+/** Where the word of a loop of the rim g begins once the loop has come to the site `to`, as an angle round that site. (Down a handle or out of a crosscap's cleft it goes with that beginning toward the foot: moves.js, wayOf.) */
+export const beginsAt = (s, g, loop, to) => (s.info.kind === 'cap' ? angleOf(LAYOUT0.sites[to].site, arcOver(LAYOUT0, g, loop, to).at(1).e1) : toward(to, g.site));
+
 /**
  * The look of the picture after a step as the loops arrive in it; `s.looksAfter[0]` says which sites it has (view.js, nextLooks). Of two loops the one on the side of
  * the new site goes there and the other stays; the word of each begins where its way has left it; and a crosscap stands as it was zipped.
@@ -97,11 +98,7 @@ export function arrived(s) {
     look.rims.set(keys[goes], to); look.rims.set(keys[1 - goes], sites.find((t) => t !== to));
   }
   if (s.info.kind === 'crosscap') look.axes.set(g.site, seamAxis(g));
-  g.loops.forEach((loop, i) => {
-    // (down a handle or out of a crosscap's cleft a loop goes with its word's beginning toward the foot: moves.js, wayOf)
-    const to = look.rims.get(keys[i]), begins = s.info.kind === 'cap' ? angleOf(LAYOUT0.sites[to].site, arcOver(LAYOUT0, g, loop, to).at(1).e1) : toward(to, g.site);
-    look.turns.set(keys[i], begins / TAU);
-  });
+  g.loops.forEach((loop, i) => look.turns.set(keys[i], beginsAt(s, g, loop, look.rims.get(keys[i])) / TAU));
   if (s.next) {
     const [after] = s.after.comps, at = rimKeys(after), on = zips(s.after).get(s.next).map((q) => look.rims.get(at[q.r]));
     look.aim = [...on, ...on];                               // (each of the pair's two edges counts twice, and all that stands on the ball once)

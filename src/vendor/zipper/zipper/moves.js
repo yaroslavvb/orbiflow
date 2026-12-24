@@ -19,7 +19,7 @@ import { TAU, add, sub, cross, dot, len, lerp, norm, rotate, smooth, ramp } from
 import { buildScene, drawBallStatic, fillEmpty, rimKeys, holeRadius, slots, ballOf, ballLook, inkOf, zippedLine, SAMPLES } from './view.js';
 import { addPurse, addInflate, addLoop } from './parts.js';
 import { wordLines, laid, fracPoint, BOLD_W } from './draw.js';
-import { rimsOf, rimWithLoops, arcOver, keyOf, seamAxis, toward, LOOP, APART } from './lie.js';
+import { rimsOf, rimWithLoops, arcOver, beginsAt, keyOf, seamAxis, toward, LOOP, APART } from './lie.js';
 
 const n = SAMPLES;
 /** How long the phases take, s, and the two rests: on the pair just zipped, and on the picture that has landed. */
@@ -197,10 +197,11 @@ function over(a) {
     const turned = turnsAsOne(scene, slot.center, turn.axis, () => (go() - 1) * turn.angle);
     g.loops.forEach((l, i) => {
       const now = () => { const hole = ways[i].at(go()); return { ...hole, p: turned(hole.p), rim: hole.rim.map(turned) }; };
-      // (a mirror's corners rise while its hole goes to its place)
+      // (a mirror's corners rise while its hole goes to its place. First of all, while its rim is still one plain line, it turns about itself to have them look where the next picture has them)
+      const key = keyOf(l), by = nearest(TAU * after.turns.get(key) - beginsAt(s, g, l, after.rims.get(key))) / TAU;
       const crown = a.crown && ((hole) => a.crown(scene, l.edges, {
         put(x, y, z, P, q) { hole().site.toWorld(x, y, z, P, q); const v = turned([P[q], P[q + 1], P[q + 2]]); P[q] = v[0]; P[q + 1] = v[1]; P[q + 2] = v[2]; },
-        r: () => hole().r, turn: 0, grow: () => smooth((at.u - 0.25) / 0.75),
+        r: () => hole().r, turn: () => by * smooth(at.u / 0.25), grow: () => smooth((at.u - 0.25) / 0.75),
       }));
       addLoop(scene, now, () => laid(l.edges, 0, 1, a.ink), { size: a.size, hot: () => s.next, heat: () => ramp(at.u, 0.6, 1) }, crown);
     });
