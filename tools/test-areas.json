@@ -976,6 +976,7 @@
     "test/stage-none.test.js",
     "test/no-device-ids.test.js",
     "tools/jerk-daily/test/no-private.test.mjs",
-    "test/collector-guard.test.js"
+    "test/collector-guard.test.js",
+    "test/undeclared.test.js"
   ]
 }
