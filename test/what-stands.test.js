@@ -3,7 +3,7 @@
 // nothing on the stage changes: not the words by which page.css shows its canvases, nor whether one is seen, nor its size, nor
 // what is painted on it. A setting that wrote those words a little early, as an address was opened, showed a bare ground there;
 // and the Jets' canvas, called up twice, lay over the Clocks with the picture of the surface before them.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,6 +13,19 @@ import { fileURLToPath } from 'node:url';
 import { playApart } from '../tools/lib/page-twin/thread.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let dir = '';
+/** The page of this tree, built for this file. */
+function builtPage() {
+  if (dir) return path.join(dir, 'index.html');
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'what-stands-'));
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;                              // (the runner would take the build for a test)
+  const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env });
+  assert.equal(build.status, 0, build.stderr);
+  return path.join(dir, 'index.html');
+}
+after(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
+
 const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' }));
 const address = (hash) => ({ act: 'address', hash }), menu = (print) => ({ act: 'run', js: `o.setPrint("${print}")` });
 
@@ -47,28 +60,58 @@ async function through(file, at, change, comes, first = null, n = 40) {
 }
 
 test('by an address and by the menu, nothing on the stage changes until the Jets, or the Ripples, have their first picture', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'what-stands-'));
-  try {
-    const file = path.join(dir, 'index.html'), env = { ...process.env };
-    delete env.NODE_TEST_CONTEXT;                            // (the runner would take the build for a test)
-    const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env });
-    assert.equal(build.status, 0, build.stderr);
-    const WAYS = [
-      ['#k=2345&print=weave', address('k=2222&print=jets'), FLUID, 'the Weave, and an address with the Jets on another surface'],
-      ['#k=632&print=waves', address('k=632&print=jets'), FLUID, 'the Ripples, and an address with the Jets'],
-      // (as soon as that: a flat surface that has stood for a moment has begun all of it, fluid-first-draws.test.js)
-      ['#k=632&print=jets', address('k=3333&print=jets'), FLUID, 'the Jets on a flat surface just opened, and an address with one of negative curvature', null, 3],
-      ['#k=3333&print=chain', menu('jets'), FLUID, 'the Chains, and the Jets from the menu'],
-      ['#k=3333&print=jets', menu('waves'), RIPPLES, 'the Jets, and the Ripples from the menu'],
-      ['#k=3333&print=jets', address('k=532&print=jets'), FLUID, 'the Jets, then the Clocks on a ball, and an address with the Jets there', address('k=532&print=clocks')],
-    ];
-    const told = await Promise.all(WAYS.map(([at, change, comes, , first, n]) => through(file, at, change, comes, first, n)));
-    WAYS.forEach(([, , , name, first], i) => {
-      const { stood, away, changed, pictured } = told[i];
-      if (first) assert.ok(away, `${name}: the Jets' canvas was put away with a picture on it, or nothing is tried here`);
-      assert.deepEqual(changed, [], `${name}: what is done to the stage before the first picture`);
-      assert.ok(stood >= 1, `${name}: what stood before stands for a frame at least, or nothing is tried here`);
-      assert.ok(pictured, `${name}: the first picture comes in the frame that ends it`);
-    });
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const file = builtPage();
+  const WAYS = [
+    ['#k=2345&print=weave', address('k=2222&print=jets'), FLUID, 'the Weave, and an address with the Jets on another surface'],
+    ['#k=632&print=waves', address('k=632&print=jets'), FLUID, 'the Ripples, and an address with the Jets'],
+    // (as soon as that: a flat surface that has stood for a moment has begun all of it, fluid-first-draws.test.js)
+    ['#k=632&print=jets', address('k=3333&print=jets'), FLUID, 'the Jets on a flat surface just opened, and an address with one of negative curvature', null, 3],
+    ['#k=3333&print=chain', menu('jets'), FLUID, 'the Chains, and the Jets from the menu'],
+    ['#k=3333&print=jets', menu('waves'), RIPPLES, 'the Jets, and the Ripples from the menu'],
+    ['#k=3333&print=jets', address('k=532&print=jets'), FLUID, 'the Jets, then the Clocks on a ball, and an address with the Jets there', address('k=532&print=clocks')],
+  ];
+  const told = await Promise.all(WAYS.map(([at, change, comes, , first, n]) => through(file, at, change, comes, first, n)));
+  WAYS.forEach(([, , , name, first], i) => {
+    const { stood, away, changed, pictured } = told[i];
+    if (first) assert.ok(away, `${name}: the Jets' canvas was put away with a picture on it, or nothing is tried here`);
+    assert.deepEqual(changed, [], `${name}: what is done to the stage before the first picture`);
+    assert.ok(stood >= 1, `${name}: what stood before stands for a frame at least, or nothing is tried here`);
+    assert.ok(pictured, `${name}: the first picture comes in the frame that ends it`);
+  });
+});
+
+// On the Surface it is the figure that stands. That of a surface just typed is up as soon as it is made, in the print's ground, and has its picture when the programs are there: until 24 Dec 2026
+// it wore the picture of the surface before meanwhile, by a map of its own. Where only the print changes, the figure goes on in the print before.
+test('on the Surface a typed figure is up in the ground of the Jets, or the Ripples, before their first picture, and after a change of print it comes with it', async () => {
+  const file = builtPage(), typed = (sig) => `const f = document.getElementById('custom-in'); f.value = '${sig}'; f.dispatchEvent(new Event('input', { bubbles: true }))`;
+  const look = 'console.log("seen", o.state().settling ? "the figure before," : "the figure,", o.fluid().awaited ? "no picture" : "a picture", o.state().surfacePrint);';
+  const GROUND = /^set canvas~\d+\.width = 8$/;
+  const WAYS = [
+    ['#k=*642&print=jets&tab=surface', [typed('333')], 'jets', 'a flat surface is typed'],
+    ['#k=333&print=waves&tab=surface', [typed('532')], 'waves', 'a ball, under the Ripples'],
+    ['#k=*642&print=jets&tab=surface', [typed('333'), typed('532')], 'jets', 'one and the next'],
+    ['#k=*642&print=jets&tab=surface', [typed('33'), typed('333')], 'jets', 'letter by letter'],
+    ['#k=*642&print=quotient&tab=surface', [menu('jets').js], 'jets', 'the Jets after a rule', 'the print alone'],
+    ['#k=oo&print=pants&tab=surface', [menu('waves').js], 'waves', 'the Ripples after another', 'the print alone'],
+  ];
+  await Promise.all(WAYS.map(async ([at, acts, print, name, printAlone]) => {
+    const steps = [...rest(8), ...[...acts, ...Array(24).fill('')].map((js) => ({ act: 'run', js: `${js}; ${look}` }))];
+    const { lines, fell } = await playApart({ file, walk: { id: 'what stands', device: 'laptop', address: at, theme: 'dark', steps } });
+    assert.equal(fell, undefined);
+    assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.error)/.test(l)), [], `${name}: the page runs without an error`);
+    const isSeen = (l) => /^console\.log seen/.test(l), seen = lines.filter(isSeen).map((l) => l.replace('console.log seen ', '')), up = `the figure, no picture ${print}`;
+    if (printAlone) {
+      assert.ok(seen.includes(`the figure before, no picture ${print}`), `${name}: the figure before stands meanwhile, or nothing is tried here: ${seen}`);
+      assert.ok(!seen.includes(up), `${name}: a figure stands without its picture: ${seen}`);
+    } else {
+      const first = lines.findIndex((l) => isSeen(l) && l.endsWith(up)), before = lines.findIndex(isSeen);
+      // (on a machine with much else to do the programs may be there before the figure: test/figure-steps.test.js has the rule by itself)
+      if (first > 0) assert.ok(lines.slice(before, first).some((l) => GROUND.test(l)), `${name}: in its ground, a tile of 8 by 8`);
+    }
+    assert.equal(seen.at(-1), `the figure, a picture ${print}`, name);
+  }));
+  // (an address puts its figure up at once: on the ground, a tile of 8 by 8, and not bare)
+  const { lines } = await playApart({ file, walk: { id: 'what stands', device: 'laptop', address: '#k=*442&print=commas', theme: 'dark', steps: [...rest(8), address('k=333&print=jets&tab=surface'), ...rest(12)] } });
+  const from = lines.findIndex((l) => l.startsWith('> {"act":"address"')), to = lines.findIndex((l, i) => i > from && l === 'data #stage2 programme = jets');
+  assert.ok(from > 0 && to > from && lines.slice(from, to).some((l) => /^set canvas~\d+\.width = 8$/.test(l)), 'by an address');
 });

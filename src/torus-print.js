@@ -98,7 +98,8 @@ const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => la
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
 // No style/label overlays, extra solver step or page screenshot, and no pixel read back but in WebKit (canvas-bytes.js).
 // fluidAlone: does the fluid have the Pattern to itself, with nothing drawn above it?
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, onPaint = () => {}, busy = () => false }) {
+// isAwaited: is what stands on the stage still the print of before (fluid-loop.js, arrive)?
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, busy = () => false }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, shown = null, journey = null, zoom = 1, rule = null, drawnAt = 0, seenFrom = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
@@ -238,6 +239,17 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     disc.setZoom(laid.zoom);
     return true;
   }
+  /** The tile with nothing on it but its ground: the figure is up before its first picture, as where an address opens it. */
+  function wearGround() {
+    tile = document.createElement('canvas');
+    ctx = tile.getContext('2d', { alpha: false });
+    if (!ctx) return;
+    tile.width = tile.height = 8;
+    ctx.fillStyle = !isDark() ? '#ffffff' : page.print.kind === 'jets' ? '#000000' : '#141418';         // (the Jets' dark ground is black: page.css)
+    ctx.fillRect(0, 0, 8, 8);
+    stage.setTorusTile?.(tile);
+    drawnAt++;
+  }
   /** What the figure is told of the picture it reads: the one that stands as `how` says. */
   const readAs = ({ chart, reach, lens }) => { cell = { disc: true, chart, reach, lens }; };
   function reset(mode, patZoom) {
@@ -253,7 +265,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const bare = dress() || !cell || !painted;
     // (a slider that is drawn slowly makes a new drawing in every second or third frame: what the card has for its picture stays)
     late.drop(!bare && isFlow(printKind));
-    if (bare) { stage.setTorusTile?.(null); tile = ctx = null; }
+    if (bare) { stage.setTorusTile?.(null); tile = ctx = null; } else if (isAwaited()) wearGround();
     if (cell && painted) {
       if (cell.disc && !cell.own && !cell.ball) {
         if (shape) { if (!rule) standNear(); lay(true); readAs(laid); }

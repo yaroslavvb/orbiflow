@@ -4,7 +4,8 @@
 //                                                Clocks, a radial view that does not draw it). 'plane': the shape bare
 //   syncTorus(force)                             the Shape of the Surface wears the print: painted on it ('paint'), the
 //                                                pattern's own stage above it ('tiled'), or bare ('plane')
-//   takeUp()                                     the same for a surface just opened, whose figure is still to be made ('coming')
+//   takeUp()                                     the same for a surface just opened, whose figure is still to be made, or for a print
+//                                                whose first picture is ('coming')
 //   setMarks(on, quiet)                          the marks of the group are shown, or hidden
 
 import { request, soon } from './loop.js';
@@ -57,15 +58,22 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
    * is made ('coming') the Surface goes on with the surface before, in that one's own print (page-draw3.js, renderSurface). Whoever needs the figure sooner has
    * it made by syncTorus. At once as well: with nothing to make, bare, with the scissors on (the pattern is in sight beside it), and from Unfold, which is about
    * to close.
+   * A fluid that was put on may have its first picture later than that, up to two seconds on a card that never saw its programs (fluid-loop.js, arrive).
+   * Where only the print changes, the figure goes on wearing the old one until then. A surface that was `loaded` is answered at once: its figure is up in the
+   * print's ground (torus-print.js, wearGround), which is what the Jets begin with. Until 24 Dec 2026 it wore the picture of the surface before, torn at every seam.
    */
-  function takeUp() {
+  function takeUp(loaded = false) {
     const steps = wears() && !print.unpainted && !page.layout.decomposing && !parts.guests.unfNow() && makeUnfold(page.view.m);
-    if (!steps || steps.next().done) { syncTorus(true); return; }
+    // (a card that has let the engine go draws none)
+    const isThere = () => steps.next().done && (loaded || !(fluid.isAwaited?.() && fluid.isActive()));
+    if (!steps || isThere()) { syncTorus(true); return; }
+    // (two letters in one frame: the figure of the first was never drawn, and the stage has none to go on with)
+    if (print.torusMode !== 'coming') page.pane.undrawn3 = page.pane.dirty3;
     print.torusMode = 'coming';
     // (a step comes when the pictures leave time over, and all the same when three of them have left none: under the Jets the figure would never have come)
     soon('figure', () => {
       if (print.torusMode !== 'coming') return false;
-      if (!steps.next().done) return true;
+      if (!isThere()) return true;
       parts.meters.fidelity.suppress(450);                                      // (as at the opening: another picture is no pop)
       syncTorus(true);
       return false;
@@ -82,9 +90,10 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     }
     if (!PRINTS.includes(kind)) return;
     if (explicit) page.choice.printExplicit = true;
-    if (print.unpainted) { print.unpainted = false; syncTorus(); }
+    // (from Plain: bare until this print is laid, and not for a while in the one that he had taken off)
+    if (print.unpainted) { print.unpainted = false; if (print.torusMode) print.torusMode = 'coming'; }
     if (!parts.printMenu.applyPrint(kind, exact, { explicit, quiet })) return;
-    if (print.torusMode) syncTorus(true);
+    if (print.torusMode) takeUp();
     // (a print that a radial view does not draw: the picture goes back to Poincaré's disc, where every print is drawn)
     if (radialRefused(page.view.chartKind)) { parts.charts.setChart('disc', true); if (!quiet) parts.url.address(); }
     if (!takesTc(print.kind)) parts.timeColor.tcDialog.close(false);                          // (a print that takes no assignment)

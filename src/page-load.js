@@ -200,7 +200,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
 
   /** The print's keys and cards say what is on. */
   function syncPrintKeys(look) {
-    if (look) parts.print.syncTorus(true); else parts.print.takeUp();
+    if (look) parts.print.syncTorus(true); else parts.print.takeUp(true);
     parts.printMenu.syncPrintUI();
     // (the card "Time + Color" stays open from one surface to the next)
     parts.printMenu.syncTimeColorKey();

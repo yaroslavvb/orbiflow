@@ -56,8 +56,8 @@ const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]
 function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false } = {}) {
   if (phone) globalThis.screen = { width: 412, height: 915 };
   let frame = 0, inFrame = false, onto = null, corners = null, painted = 0;
-  // (what the page has up: its print, whether the pattern is in sight, and what the loop has told it of the picture that stood before)
-  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, told: [] }, stage2 = { dataset: {} };
+  // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
+  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, figure: false, told: [] }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
     shaders: [FLUID_SHADERS, FILM],
     own: () => ({
@@ -86,7 +86,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   };
   const loop = createFluidLoop({
     canvas: canvas.overlayCanvas, stage2, asyncCompile: true, getModel: () => at.model, getPrintKind: () => at.print, getChartKind: () => at.chart,
-    getUhpAngle: () => 0, isDark: () => true, isShown2: () => at.shown, isDecomposing: () => true, getDisc: () => disc, getRiemannView: () => at.riemann,
+    getUhpAngle: () => 0, isDark: () => true, isShown2: () => at.shown || (at.figure && loop.isAwaited()), isToBeWorn: () => at.figure, isDecomposing: () => true, getDisc: () => disc, getRiemannView: () => at.riemann,
     getMotionShutter: () => 1, request() {}, later() {}, cancelLater() {},
     onPaneOff() { if (!loop.isAwaited?.()) at.told.push('the pane is put away'); }, onArrive() { at.told.push('the picture is there'); },
   });
@@ -312,6 +312,24 @@ test('a print that is taken back before its picture, or that the card will not h
     await shaderCompile.whenIdle();
     for (let i = 0; i < 200 && v.loop.state().compiling; i++) await new Promise((done) => setTimeout(done, 10));
     assert.deepEqual([v.frames(1)[0].drew, v.loop.apiSlice().fluid().awaited], [true, false]);
+  } finally { v.at.shown = true; v.restore(); }
+});
+
+test('a figure that is still to come and will wear the print waits for the first picture too', async () => {
+  // (it is made in steps, and until it stands the pattern is neither in sight nor worn: page-print.js, takeUp. A letter that came in those steps put a figure up
+  //  without a picture, 24 Dec 2026)
+  const v = visit();
+  try {
+    v.at.print = 'weave';
+    v.put({ sig: '3333', chart: 'disc' });
+    Object.assign(v.at, { shown: false, figure: true });
+    for (const [what, put] of [['the Jets for the Weave', { print: 'jets' }], ['a flat surface', { sig: '632', chart: 'plane' }], ['a ball', { sig: '*532', chart: 'globe' }]]) {
+      const stood = v.stage.print;
+      v.put(put);
+      assert.deepEqual([v.loop.isAwaited(), v.frames(1)[0].drew, v.stage.print], [true, false, stood], what);
+      await shaderCompile.whenIdle();
+      assert.deepEqual([v.frames(1)[0].drew, v.loop.isAwaited(), v.stage.print], [true, false, 'jets'], what + ': its picture is drawn, out of sight as it is');
+    }
   } finally { v.at.shown = true; v.restore(); }
 });
 
