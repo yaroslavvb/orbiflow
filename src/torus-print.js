@@ -322,7 +322,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** Has the print other colours in a copy that is a mirror image? (Pebbles, where two of them that touch over a mirror are not to have one colour) It is told by the list that was drawn last. */
   let inkOf = null, inked = false;
   function otherInk() {
-    const list = page.print.kind === 'pebbles' ? page.pane.collar : null;
+    const list = page.print.kind === 'pebbles' ? page.pane?.collar ?? null : null;
     if (list !== inkOf) { inkOf = list; inked = turnsInk(list); }
     return inked;
   }
