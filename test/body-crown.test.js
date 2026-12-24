@@ -12,6 +12,7 @@ import { sidesOver } from '../src/body-tiles.js';
 import { createBodyFigure } from '../src/body-figure.js';
 import { giveFigure } from '../src/printed-shapes.js';
 import { makeOpen, openOf } from '../src/open-unfold.js';
+import { createPageGuests } from '../src/page-guests.js';
 
 const of = (sig) => makeModel(parseSignature(sig)), p3 = (A, i) => [A[3 * i], A[3 * i + 1], A[3 * i + 2]];
 /** o∗642 as he had it open when he asked, and with its handle's and its neck's sliders moved. */
@@ -123,6 +124,14 @@ test('a crown has its name at its mirror and its corners their signs; on a plate
   // (a plate with nothing to cut wears its print under the scissors too, for its corners; a ball with three cone points is the page's own figure as it is)
   assert.deepEqual(createBodyFigure(of('*642')).marks([0, 0, 1]).map((x) => x.key).sort(), ['k0', 'k1', 'k2']);
   assert.equal(createBodyFigure(of('237')), null);
+  // (with its cuts open the neck of a crown has the crown's name and its own number, two marks for one end. The stage tells marks apart by their keys: the number was put where the name was)
+  for (const sig of ['o*642', 'oo*642', '333*i', '3f*ix']) {
+    const m = of(sig), F = createBodyFigure(m);
+    F.cutAs(m); F.stand(1, 0);
+    const marks = F.marks([0, 0, 1]), necks = Object.keys(m.st.cuts).filter((c) => m.st.cuts[c].crown !== undefined).map(Number);
+    assert.equal(new Set(marks.map((x) => x.key)).size, marks.length, `${sig}: ${marks.map((x) => x.key)}`);
+    for (const c of necks) assert.deepEqual(marks.filter((x) => x.c === c && !x.order).map((x) => !!x.number), [false, true], sig);
+  }
   // (a cone point alone in a mirror with corners: its name is at its tip, and not on the mirror that it is seen in)
   for (const sig of ['3*4', '2*32', '3*22']) {
     const { C, names } = said(sig), { point } = names.find((x) => x.key === 'f0'), round = (i) => { let turn = 0; for (let j = 0; j < C.tri.length; j++) if (C.twin[C.tri[j]] === C.twin[i]) { const [a, b, c] = [0, 1, 2].map((k) => p3(C.X, C.tri[j - (j % 3) + ((j + k) % 3)])), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]); turn += Math.acos((u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / (Math.hypot(...u) * Math.hypot(...w))); } return turn; };
@@ -160,5 +169,15 @@ test('Unfold from the shape that is cut is the sheet that the surface opens with
     const it = flat(m);
     assert.ok(it && it.flat.uv.length === home.flat.uv.length && it.petals?.length === home.petals?.length, sig);
     assert.ok(it.flat.uv.every((v, i) => Math.abs(v - home.flat.uv[i]) < 1e-5), sig);
+  }
+});
+
+test('Unfold has its key on a surface that he cut, also where the page has no print of its own for that cut', () => {
+  for (const [sig, two] of [['oo*642', 'AB'], ['o**234', 'Ab'], ['333*i', 'a0']]) {
+    const m = of(sig), page = { print: {}, view: { m } }, key = createPageGuests({ page, ask: {}, parts: { stage: { setTorusUnfold() {} } }, dom: { $: () => null } }).unfoldKey, home = key(), figure = createBodyFigure(m), before = { ...m }, tok = endTokens(m);
+    giveFigure(m, figure);
+    doCut(m, ...[...two].map((x) => tok.end(x)));
+    assert.ok(figure.after(before, m)); giveFigure(m, figure);
+    assert.ok(home && key() === home, `${sig}: ${key()} and not ${home}`);
   }
 });

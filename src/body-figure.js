@@ -202,9 +202,10 @@ function* making(model, pause) {
     const names = cut.named.map((q) => { const x = at3(q.point); return { key: q.key, c: q.c, s: q.s, f: q.f, k: q.k, order: q.order, x, at: off(x, q.out, 0.085) }; });
     const numbers = (apart ? numbersOn(cut, { eye }) : []).filter((q) => open.includes(q.c)).map((q) => {
       const [a, b] = q.points.map(at3), x = a.map((v, k) => (v + b[k]) / 2);
-      // (a cut between two pairs of pants is an end of each, and is chosen by its number: `whole`. One round a handle has two ends with names of their own)
-      const whole = cut.sides.some((y) => y.key === 'c' + q.c);
-      return { key: whole ? 'c' + q.c : 'w' + q.c, c: q.c, number: true, whole, x, at: off(x, q.out, 0.02) };
+      // (a cut between two pairs of pants is an end of each, and is chosen by its number: `whole`. One round a handle has two ends with names of their own; and the neck of a crown has the crown's
+      // name besides its number, two marks of one end: the stage tells its marks apart by their keys)
+      const whole = cut.sides.some((y) => y.key === 'c' + q.c), alone = whole && !names.some((y) => y.key === 'c' + q.c);
+      return { key: alone ? 'c' + q.c : 'w' + q.c, c: q.c, number: true, whole, x, at: off(x, q.out, 0.02) };
     });
     // (an arc has its number half way along it, and there it stays: on a plate every place of it is as near to the eye as another)
     const arcs = (apart ? cut.arcs : []).map(({ c, line }) => { const i = line[line.length >> 1], x = at3(i); return { key: 'w' + c, c, number: true, whole: false, x, at: off(x, [0, 1, 2].map((k) => norm[3 * i + k]), 0.02) }; });
