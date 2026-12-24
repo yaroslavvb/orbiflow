@@ -73,8 +73,8 @@ function periodCell(model, print) {
 
 /** How far the pattern may slide before the surface is read off other copies and the stage laid anew for them, where the farthest place read lies D from the middle. */
 const slackOf = (D) => Math.min(0.3, 0.2 * D);
-/** How long the page has to have stood still, ms, before the Pattern's painter is warmed; and for how long it then draws. */
-const REST = 600, WARMING = 700;
+/** How long the page has to have stood still, ms, before the Pattern's painter draws a picture to be warm; and how many it draws. */
+const REST = 600, WARM = 2;
 /** How far from the middle of the picture the point stands that the view V had in the middle at V0. */
 const slid = (V, V0) => Math.acosh(Math.max(1, mul(V, inv(V0))[8]));
 /**
@@ -93,7 +93,7 @@ function ownCell(shape, printKind, cellScale) {
 // The same painters and living simulation that supply Pattern draw on the
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
 // No readPixels, style/label overlays, extra solver step or page screenshot.
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, onPaint = () => {} }) {
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, onPaint = () => {}, busy = () => false }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, shown = null, journey = null, zoom = 1, rule = null, drawnAt = 0, seenFrom = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
@@ -123,19 +123,23 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   // The end of Unfold is the Pattern's own canvas, and a painter that has drawn nothing yet takes some 40 ms over each of its
   // first two pictures (its programs, the print's own strands): a late frame just as the sheet hands over. With a print that is
-  // a rule nothing has been painted by then. So it is, once for a surface and a print, and when the page has come to rest.
-  let warmed = '', warmUntil = 0, timer = 0, lastFrame = 0;
+  // a rule nothing has been painted by then. So they are, once for a surface and a print, when all of the page has stood still for a
+  // while, and each only if it does then. (Until Wed 23 Dec 2026 it drew for 700 ms, and asked the figure alone whether it stood
+  // still: under an Unfold that played, at 44 ms a picture, his phone lost 60 pictures in two seconds)
+  let warmed = '', toWarm = 0, due = false, timer = 0, lastFrame = 0;
+  const warmIn = () => { timer = setTimeout(warm, REST); timer.unref?.(); };
   function warmLater() {
     lastFrame = nowMs();
-    if (timer || warmed === rule.key) return;
-    timer = setTimeout(() => {
-      timer = 0;
-      if (!rule || page.print.torusMode !== 'paint') return;
-      if (nowMs() - lastFrame < REST) { const at = lastFrame; warmLater(); lastFrame = at; return; }
-      warmed = rule.key; warmUntil = nowMs() + WARMING;
-      onCellChange?.();
-    }, REST);
-    timer.unref?.();
+    if (warmed !== rule.key) { warmed = rule.key; toWarm = WARM; due = false; }
+    if (due) due = !busy() && --toWarm > 0;
+    if (due) onCellChange?.(); else if (toWarm && !timer) warmIn();
+  }
+  function warm() {
+    timer = 0;
+    if (!rule || page.print.torusMode !== 'paint') return;
+    if (nowMs() - lastFrame < REST || busy()) { warmIn(); return; }
+    due = true;
+    onCellChange?.();
   }
   /** Has the page's own figure, painted, a picture of its own now? (Not with the scissors on, nor where the companion pane draws the print, which knows the Pattern's own view alone.) */
   const owns = () => !page.layout.decomposing && page.print.torusMode === 'paint' && !paneDraws();
@@ -352,6 +356,6 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       return { shape: s, rule, cell, picture: rule ? null : tile, key: `${s.id}|${unfoldKeyOf(page.view.m)}|${page.view.m.st._cutsVer || 0}|${rule ? rule.key : 'picture ' + drawnAt}` };
     },
     /** The print is worn as a rule: the Pattern need not be drawn for it (but to warm its painter). */
-    get ruled() { return !!rule && page.print.torusMode === 'paint' && nowMs() >= warmUntil; },
+    get ruled() { return !!rule && page.print.torusMode === 'paint' && (!due || busy()); },
   };
 }

@@ -2,10 +2,11 @@
 //
 // The press made it all in one piece until Wed 23 Dec 2026: a second WebGL2 context, seven programs one after another, each
 // with its questions to the card, and the paper's own print, which a painted figure never shows. The page stood still for 80
-// to 150 ms of it on his laptop and up to 420 ms on his phone.
+// to 150 ms of it on his laptop and up to 420 ms on his phone. And the Pattern's painter was warmed for 700 ms by a clock that
+// asked the figure alone whether it stood still: under an Unfold that played.
 // Held here: the programs are begun together and nothing is asked of the card while it makes them; what is left is made a piece
-// a frame; the paper's print is worked out when it is read. The press itself is held to it in the browser
-// (tools/check/unfold/the-press-of-unfold-and-zip-waits-for-nothing.mjs).
+// a frame; the paper's print is worked out when it is read; the painter is warmed by two pictures, and never while anything on
+// the page moves. The press itself is held to it in the browser (tools/check/unfold/the-press-of-unfold-and-zip-waits-for-nothing.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createProxyMockGl } from './_gl-mock.js';
@@ -16,6 +17,8 @@ import { setFramesAhead } from '../src/ahead.js';
 import { bakeDiscs } from '../src/vendor/folding/hyperbolic/print.js';
 import { bakeShapes } from '../src/vendor/folding/shapes.js';
 import { buildUnfold } from '../src/unfold.js';
+import { createTorusPrint } from '../src/torus-print.js';
+import { decode } from '../src/model.js';
 
 const DONE = 0x91b1;                       // COMPLETION_STATUS_KHR
 /**
@@ -148,4 +151,69 @@ test('the paper\'s own print is worked out when it is read: a sheet that wears t
     const own = buildUnfold(key, {}).print, tex = own.tex ?? bakeShapes(own);
     assert.equal(typeof Object.getOwnPropertyDescriptor(tex, 'data').get, 'function', key);
   }
+});
+
+// ---- the Pattern's painter, warm before its first picture is needed
+
+globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
+/** A painted figure and the page's loop: go(ms) lets the time pass, a frame where one is asked for (or every frame, `on`). */
+function pageOf(t, hash, kind = 'quotient') {
+  const world = { now: 5000, busy: false, dark: true, asked: true, painted: [] };
+  t.mock.method(performance, 'now', () => world.now);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const m = decode(hash), page = { view: { m, chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: false, mainTab: 'surface' } };
+  const disc = { cellScale: 1, setChart() {}, setZoom() {}, invalidateSize() {} }, stage = { setTorusUnfold() {}, setSkin() {}, setTorusTile() {}, card: () => 'desktop_high' };
+  const stage2 = { querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 580, height: 580 }) };
+  world.page = page;
+  world.print = createTorusPrint({ stage, stage2, disc, page, isDark: () => world.dark, onCellChange: () => { world.asked = true; }, busy: () => world.busy });
+  world.go = (ms, on = false) => {
+    for (let k = 0; k < ms; k += 20) {
+      world.now += 20; t.mock.timers.tick(20);
+      if (!world.asked && !on) continue;
+      world.asked = false;
+      const drew = !world.print.ruled;                  // (page-loop.js, renderPattern)
+      if (drew) world.painted.push(world.now);
+      world.print.paint(drew);
+    }
+  };
+  world.print.reset('paint', 1);
+  return world;
+}
+
+test('the Pattern\'s painter is warmed by two pictures, one frame after the other, when all of the page has stood still', (t) => {
+  for (const hash of ['k=oo', 'k=*642', 'k=237', 'k=x']) {
+    const w = pageOf(t, hash);
+    w.go(8000);
+    assert.equal(w.painted.length, 2, hash);
+    assert.ok(w.painted[0] >= 5600 && w.painted[1] === w.painted[0] + 20, `${hash}: at ${w.painted}`);
+    t.mock.reset(); t.mock.timers.reset();
+  }
+});
+
+test('nothing is painted for it under an Unfold that plays, nor in a frame that a hand has reached first', (t) => {
+  const w = pageOf(t, 'k=*642');
+  w.go(200);
+  // (his phone, 23 Dec 2026: pressed soon after the figure was drawn; the journey's frames are the guest's, and the page's loop rests)
+  w.busy = true; w.go(4000);
+  assert.deepEqual(w.painted, []);
+  w.busy = false; w.go(3000);
+  assert.equal(w.painted.length, 2);
+  // by night the painter has other strands: two pictures more, and none while the page's loop is drawing something
+  w.dark = false; w.print.reset('paint', 1);
+  w.go(3000, true);
+  assert.equal(w.painted.length, 2, 'the loop drew something in every frame');
+  // (it is asked for, and then a hand is there first)
+  for (let k = 0; k < 200 && !w.asked; k++) { w.now += 20; t.mock.timers.tick(20); }
+  assert.deepEqual([w.asked, w.print.ruled], [true, false], 'the frame is asked for');
+  w.busy = true;
+  assert.equal(w.print.ruled, true, 'but the hand is there');
+  w.go(400); w.busy = false; w.go(3000);
+  assert.equal(w.painted.length, 4, 'both come when the hand has gone');
+  // (and a hand that comes down between the two)
+  w.dark = true; w.print.reset('paint', 1); w.asked = true;
+  for (let k = 0; k < 200 && w.painted.length < 5; k++) w.go(20);
+  w.busy = true; w.go(400);
+  assert.equal(w.painted.length, 5);
+  w.busy = false; w.go(3000);
+  assert.equal(w.painted.length, 6);
 });

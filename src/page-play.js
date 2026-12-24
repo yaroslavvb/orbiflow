@@ -1,7 +1,7 @@
 // page-play.js — Play (play-controller.js) as the page has it: what it asks of the page, and what its start, its stop and a
 // pause of the print do to it.
 //   createPagePlay(…) → what createPlayController hands out
-//   createPlayWarm(…) → { schedulePlayWarm }: Play's line is looked for ahead of the press
+//   createPlayWarm(…) → { schedulePlayWarm, busy }: Play's line is looked for ahead of the press; does anything on the page move
 
 import { request, later } from './loop.js';
 import { ORIGIN } from './hyp.js';
@@ -52,7 +52,9 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
 
 export function createPlayWarm({ page, ask: { hasPattern }, parts, dom: { activeAllPtrs } }) {
   const needless = () => !hasPattern() || parts.play.hasWarmLine();
-  const busy = () => parts.disc.moving() || parts.disc.holding() || page.hand.glide || parts.play.getPlay() || page.hand.pendingSlide || activeAllPtrs.size > 0;
+  /** Does anything on the page move, or is a hand on it: the pattern, the figure, the guest that stands over it? */
+  const busy = () => !!(parts.disc.moving() || parts.disc.holding() || page.hand.glide || parts.play.getPlay() || page.hand.pendingSlide || activeAllPtrs.size > 0 ||
+    page.figure.phases.length || parts.stage.loopState(performance.now()).animating || parts.guests.unfNow()?.busy() || parts.guests.zipNow()?.busy());
   /** `go`, but in a moment when nothing moves and no hand is on the page: until there is one, all of it is put off again. */
   const whenIdle = (go) => () => { if (needless()) return; if (busy()) schedulePlayWarm(350); else go(); };
   const prewarm = whenIdle(() => parts.play.prewarmPlay()), look = whenIdle(() => later('play.prewarm', prewarm, 1.5));
@@ -64,5 +66,5 @@ export function createPlayWarm({ page, ask: { hasPattern }, parts, dom: { active
     if (needless()) return;
     playWarmTimer = setTimeout(() => { playWarmTimer = 0; look(); }, delayMs);
   }
-  return { schedulePlayWarm };
+  return { schedulePlayWarm, busy };
 }
