@@ -23,7 +23,7 @@ const PARTS = 36;
 const lost = (list) => { let bad = 0; for (const v of list) if (!Number.isFinite(v)) bad++; return bad; };
 
 export function countOf(shape, t, tile) {
-  const { kappa, edges, uv, mesh } = shape, full = tile >= LANDS[kappa], made = full ? 1 : tile / LANDS[kappa], { steps } = shape.copies;
+  const { kappa = 0, edges, uv, mesh } = shape, full = tile >= LANDS[kappa], made = full ? 1 : tile / LANDS[kappa], { steps = [] } = shape.copies;
   const plan = (full && shape.whole?.()) || shape.copies;
   let stand = null;
   /** The copies that are out, each with the motion that it stands by. (Those of the plane go by the share of all the way) */

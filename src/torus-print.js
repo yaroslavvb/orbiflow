@@ -442,7 +442,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // way: they were all there at a stroke, and the whole of a Quotient of mirrors changed its colour. told: what the stage was last told to show.
   let lined = false, going = 0, told = null;
   function edgesOver(anew = false, softly = anew && marked()) {
-    const model = page.view.m, { view } = model.st, { patZoom } = page.view;
+    const model = page.view.m, { view } = model.st, patZoom = page.view.patZoom;
     if (!anew && view === seen && patZoom === zoom) return;
     if (anew && !({ H: ['disc', 'klein'], S: ['globe'] }[model.kind] || ['plane']).includes(ownChart())) { lined = false; going = setTimeout(emptied, GOES); return; }
     zoom = patZoom;
@@ -636,8 +636,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     /** Does its last picture stand over a Pattern in another chart, and go? */
     get goes() { return !!going && !lined; },
     follow() { if (lined && page.print.torusMode === 'tiled') edgesOver(); else if (plain() && journey) { zoom = page.view.patZoom; standShape(); } },
-    /** What there is of the open tile and of its copies now (open-count.js), for the page to say of itself; null where no figure of its own is open. */
-    count() { const open = lined ? opening() : journey && shape && opensOnStage(shape.id) ? opening() : null; return open && countOf(open, lined ? 0 : journey.t, lined ? 1 : journey.tile); },
+    /** What there is of the open tile and of its copies now (open-count.js), for the page to say of itself; null where none is open. */
+    count() {
+      const open = !lined && !journey ? null : shape && opensOnStage(shape.id) ? opening() : lined ? shape : donut() ?? shape;
+      return open?.edges ? countOf(open, lined ? 0 : journey.t, lined ? 1 : journey.tile) : null;
+    },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.view[8])) : 0; },
     /**

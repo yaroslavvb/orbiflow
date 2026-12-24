@@ -902,7 +902,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     state() {
       if (!scene || !lay || !timeline) return { open, id: '' };
       // (own: of a figure that the stage opens, what that has to say: open-count.js)
-      const j = timeline.get(), T = scene.tiling, box = boxOf(), own = (scene.own && !making && host.count?.()) || null;
+      const j = timeline.get(), T = scene.tiling, box = boxOf(), own = (scene.printed && !making && host.count?.()) || null;
       const marks = markEls.filter((el) => el._c.vis).map((el) => { const r = el.getBoundingClientRect(), c = els.canvas.getBoundingClientRect(); return { order: Number(el.dataset.order), mirror: el.dataset.mirror === '1', cls: Number(el.dataset.cls), alpha: el.style.opacity === '' ? 1 : Number(el.style.opacity), x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top, fill: el.firstChild ? el.firstChild.style.fill : '' }; });
       const word = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
       return {
