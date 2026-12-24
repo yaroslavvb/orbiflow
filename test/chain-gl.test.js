@@ -737,6 +737,23 @@ test('the first picture that wants the painter opens no context and links nothin
   assert.deepEqual([chain.prepareChartShutter(), chain.prepareFields(), links - core, wanted], [true, true, 4, 4]);
 });
 
+test('where the pictures leave no turn between them the pane opens its context in a turn of its own', async (t) => {
+  const { loop } = await import('../src/loop.js'), { createDisc } = await import('../src/disc.js');
+  const { canvas, overlayCanvas } = makeChainMock(), gl = canvas.getContext('webgl2');
+  let opened = 0;
+  canvas.getContext = (kind) => { if (kind === 'webgl2') opened++; return gl; };
+  overlayCanvas.getContext = () => ({});
+  const page = swapGlobals({ document: { createElement: () => canvas }, HTMLCanvasElement: class {}, WebGL2RenderingContext: class {}, window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: true }) } });
+  t.after(page.restore);
+  Object.setPrototypeOf(overlayCanvas, HTMLCanvasElement.prototype);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(loop, 'later', () => {});                                             // (the queue between pictures: it comes to nothing)
+  const chain = createDisc(overlayCanvas, { asyncCompile: true }).getChainGL();
+  assert.deepEqual([chain.getGL(), opened], [null, 0]);
+  t.mock.timers.tick(200);
+  assert.deepEqual([chain.getGL() === gl, opened], [true, 1], 'and does not stay with the canvas\'s slower picture, which is what left the queue no turn');
+});
+
 test('moving fluid generators reach the shutter without a canvas upload and empty passes clear the target', async (t) => {
   const { createDisc } = await import('../src/disc.js');
   const { pick } = await import('../tools/lib/devices.mjs');

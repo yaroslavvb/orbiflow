@@ -189,6 +189,18 @@ for (const [sig, chart] of [...CHARTS.map((c) => ['222x', c]), ['*442', 'plane']
   });
 }
 
+// Play pressed as a page came to rest on the ring of 22i began with six pictures from the canvas, at 0.55 of their size on a
+// laptop: the chip's painter was asked for in a turn 48 ms after the picture at rest, and the press had called that turn off.
+for (const [sig, chart] of [...CHARTS.map((c) => ['222x', c]), ['*442', 'plane'], ['532', 'globe'], ['332', 'peirce']]) {
+  test(`Clocks ${sig} ${chart}: the first picture at rest has the moving one's painter made`, async t => {
+    const { gl, sphere, view, sync } = await setup(t, sig, chart, 'ipad-safari', null, true);
+    sync(); sync({ rest: false });
+    await shaderCompile.whenIdle();
+    assert.ok(sig === '222x' || sig === '*442' ? clockMesh(gl) : sphere.calls.links);
+    view.setOn(false);
+  });
+}
+
 test('Clocks cancels idle work for an overlay, new gesture, resize or print change', async t => {
   const { gl, disc, prepareMeshTarget, sync, view, run } = await setup(t, '*442', 'plane');
   for (const opts of [{ marks: true }, { preview: {} }, { names: ['x'] }, { over: true }, { rest: false },
