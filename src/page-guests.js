@@ -145,7 +145,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
   function unfoldUp(at = null, quiet = false) {
     const root = $('unfview'), key = unfoldKey();
     if (!root || !key || !workEl) return false;
-    if (printedShape(page.view.m) && parts.surfaceViews.front() === printedShape(page.view.m) && !print.unpainted && !page.choice.printExplicit && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
+    // (what stands on the figure is what opens. The Surface's own print is put on it where none is as yet; but the Pebbles that the scissors brought, and that stay for a look, gave way to it at the press,
+    // until Thu 24 Dec 2026: another pattern unfolded than the one he looked at)
+    if (printedShape(page.view.m) && parts.surfaceViews.front() === printedShape(page.view.m) && !print.unpainted && !/^(paint|tiled)$/.test(print.torusMode) && !page.choice.printExplicit && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
       parts.print.setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
     }
     parts.popups.closePopups();

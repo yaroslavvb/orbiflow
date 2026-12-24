@@ -60,7 +60,8 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     // (a surface that is cut is shown on a shape of its own, or on the one it had with its pieces apart: page-body.js)
     if (parts.body.take()) force = true;
     const available = wears();
-    if (allowDefault && available && !print.unpainted && !page.choice.printExplicit && !page.layout.decomposing && printedShape(page.view.m) && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
+    // (its own print where the figure has none on it yet. One that is on it stays, though the scissors brought it: what stands there is what opens, and what has opened folds up again)
+    if (allowDefault && available && !/^(paint|tiled)$/.test(print.torusMode) && !print.unpainted && !page.choice.printExplicit && !page.layout.decomposing && printedShape(page.view.m) && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
       setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
     }
     // (beside the Pattern stands the shape that the scissors cut, in its two colours: the print is in front, on the Pattern)
