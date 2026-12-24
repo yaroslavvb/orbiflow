@@ -62,10 +62,11 @@ export function crossKeyOf(m) {
 const isBand = ({ st }) => st.X === 1 && st.B === 1 && !st.orders.length && !st.H && !st.F && st.crowns.length === 1 && st.crowns[0].corners.length > 0;
 
 /**
- * How fine the sheet of a surface with handles is made: a handle's tube has twice as many points round it as there are rings, and so many rows up each half. It is as round then as the rest of the figure, to two thirds of a dot
- * where that is 500 dots across; and with a third of the points that Unfold's own closed sheet has, which stands still, a slider's step takes a third of the time.
+ * How fine the sheet of a surface with handles is made: a handle's tube has twice as many points round it as there are rings, and so many rows up each half. (The tube bends sharply where it leaves the body: with 32 rows the
+ * outline of ox had corners there.) All but one in a hundred of its edges stand off the round figure by less than a dot where that is 1000 dots across. And with four tenths of the points that Unfold's own closed sheet has,
+ * which stands still, a slider's step takes a third of the time.
  */
-const TUBE = { rings: 20, rows: 32 };
+const TUBE = { rings: 18, rows: 44 };
 
 /** Unfold's closed sheet with a front and a back, by its key. */
 function foldOf(key) {
