@@ -38,7 +38,7 @@ function element(own = {}) {
     addEventListener(type, f) { heard.set(type, [...(heard.get(type) || []), f]); },
     setAttribute: (k, v) => attrs.set(k, v), getAttribute: (k) => attrs.get(k) ?? null, hasAttribute: (k) => attrs.has(k), removeAttribute: (k) => attrs.delete(k),
     querySelectorAll: () => [], closest: () => null, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
-    fire(type) { for (const f of heard.get(type) || []) f({ type, preventDefault() {} }); },
+    fire(type, own) { for (const f of heard.get(type) || []) f({ type, preventDefault() {}, stopPropagation() {}, ...own }); },
     ...own,
   };
 }
@@ -73,14 +73,14 @@ function openSheet(sig, { at = 1, bars = null } = {}) {
   const { clock, restore } = pageClock(bars && documentWith(bars));
   const m = makeModel(parseSignature(sig)), shape = wornShape(m), fig = { pose: shape?.sheet.pose ?? figureOf(m), feats: featuresOf(m) };
   const { canvas, n } = countingCanvas(), range = element({ min: 0, max: 1, value: 0 }), picture = { picture: 0, width: 64, height: 64 }, told = [];
-  let angle = 0, want = {}, turnOf = 0, inLoop = 0, looks = 0, framed = null, stage = null;
+  let angle = 0, jumps = 0, want = {}, turnOf = 0, inLoop = 0, looks = 0, framed = null, stage = null;
   const marks = [];
   const meter = createUnfoldSeamMeter({ inspect: () => ({ expected: 1, missing: 0, faint: 0, sites: [{}] }), probe: (gl, w, h, sites, done) => { looks++; done({ sampled: 1, weak: 0 }); } });
   const view = createUnfoldView({ root: element(), canvas, labels: bars && element({ appendChild: (el) => marks.push(el) }), nav: element(), next: element(), scrub: element(), range, under: [element()] }, {
     onFrame: (t) => told.push(t),
     host: {
       figure: () => fig, frame: (f) => { framed = f; if (f) stage?.frame(f.c, f.r, true, { defer: true, cut: true }); }, inspectSeams: meter.frame, moving: () => !!want.coast,
-      camera: () => stage?.camera() ?? ({ q: [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)], target: [...(framed?.c ?? fig.pose.centre)], radius: framed?.r ?? fig.pose.radius, zoom: 1, fov: 0.5, margin: 1.02, openAspect: 4 / 3 }),
+      camera: () => ({ ...(stage?.camera() ?? { q: [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)], target: [...(framed?.c ?? fig.pose.centre)], radius: framed?.r ?? fig.pose.radius, zoom: 1, fov: 0.5, margin: 1.02, openAspect: 4 / 3 }), jumps }),
       wear: () => (!shape ? null : want.rule ? { key: 'a rule', shape, rule: skinPrint(m, 'quotient'), cell: null, picture: null } : { key: 'picture ' + picture.picture, shape, rule: null, cell: null, picture }),
     },
   });
@@ -88,6 +88,7 @@ function openSheet(sig, { at = 1, bars = null } = {}) {
   const paint = () => {
     if (want.print) { picture.picture++; view.wearAnew(); }
     if (want.turn) angle += 0.06;
+    if (want.jump) { angle -= 1; jumps++; }
     if (want.turn && stage) { stage.view = { ...stage.view, az: angle }; stage.request(); } else if (want.turn) view.eye();
     stage?.tick(clock.now(), { draw: true, stepSec: 1 / 60 });
   };
@@ -98,7 +99,7 @@ function openSheet(sig, { at = 1, bars = null } = {}) {
     const loop = () => { if (mine !== turnOf) return; requestFrame(loop); const was = told.length; view.once(paint); inLoop = told.length - was; };
     requestFrame(loop);
   }
-  /** One beat: what the hand does (asked.strip: the thumb to that place; asked.coast: the turn goes on by itself; asked.away: the page's bars, away or back), then both loops in one task, in the order in which they asked. -> what it cost, and what the shutter said */
+  /** One beat: what the hand does (asked.strip: the thumb to that place; asked.coast: the turn goes on by itself; asked.jump: the view is set, by a key or an address; asked.away: the page's bars, away or back), then both loops in one task, in the order in which they asked. -> what it cost, and what the shutter said */
   async function beat(asked = {}) {
     want = asked;
     const before = { ...n, frames: view.state().stats.frames, told: told.length, looks };
@@ -207,6 +208,35 @@ onEach(WORN, 'the strip\'s thumb: each step is drawn once, with the print where 
     // (sharp all the same: the first step, and the one where the copies of the tile, another surface, take the sheet's place)
     if (asked.turn) assert.ok(sharp.length <= 2, `${sig}, ${title}: the turn is exposed, but at ${sharp.join(', ')}`);
   }
+});
+
+onEach(SURFACES, 'a view that is set, by a key or an address, is drawn sharp also as the figure goes on from a hand, and the next turn is exposed again', { at: 1 }, async (u, sig) => {
+  u.run();
+  for (const play of [false, true]) {
+    if (play) { u.view.to(0.3); u.view.play('pattern'); }
+    for (const print of [false, true]) {
+      const turn = { print, ...COAST }, title = `${sig}, ${print ? 'under a print that flows' : 'a still print'}, ${play ? 'in a play' : 'at rest'}`;
+      const [, before] = await u.beats(2, turn), set = await u.beat({ ...turn, jump: true }), after = await u.beat(turn);
+      assert.deepEqual([before.moments > 1, set.moments, after.moments > 1], [true, 0, true], title);
+      assert.equal(set.drawings, 1, title);
+    }
+    if (play) u.view.pause();
+  }
+});
+
+test('the stage counts the views that are set, by a key or an address, and no turn of a hand, no zoom and no frame', () => {
+  const { clock, restore } = pageClock();
+  try {
+    const { canvas } = countingCanvas(), S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }) });
+    S.veil(true);
+    const eye = () => { const { jumps, ...where } = S.camera(); return { jumps, where: JSON.stringify(where) }; };
+    /** What `act` made of the view, half a second later. */
+    const after = (act) => { const was = eye(); act(); for (let k = 0; k < 30; k++) { clock.tick(17); S.render(clock.now()); } const now = eye(); return [now.where !== was.where, now.jumps !== was.jumps]; };
+    for (const [title, set] of [['an address', () => { S.view = { az: 1, el: 0.2, zoom: 1.3 }; }], ['the round key', () => S.resetView()], ...['ArrowUp', '+', '0'].map((key) => [`the key ${key}`, () => canvas.fire('keydown', { key })])])
+      assert.deepEqual(after(set), [true, true], `${title}: a jump`);
+    for (const [title, go] of [['two fingers', () => canvas.fire('wheel', { deltaX: 40, deltaY: 10, deltaMode: 0 })], ['the strip\'s zoom', () => S.zoomBy(1.2)], ['another frame', () => S.frame([0, 0, 1], 3, true, { cut: true })]])
+      assert.deepEqual(after(go), [true, false], `${title}: none`);
+  } finally { restore(); }
 });
 
 test('the page\'s bars go, and come back: the sheet has another part of the canvas in one sharp drawing, its marks at their points and the room that a view drawn anew has', async () => {

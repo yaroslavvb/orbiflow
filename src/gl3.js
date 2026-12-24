@@ -154,11 +154,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // before). It is read whole and set whole: S.view = { az, el, zoom, roll }.
   const clampZoom = (x) => Math.max(0.45, Math.min(3.5, x));
   const turner = createTurner(viewOf(EYE0.az, EYE0.el));
-  // (viewSet: the view was set from outside, not turned by a hand: the next frame is drawn sharp, with no smear from where the eye was)
+  // (viewSet: the view was set from outside, not turned by a hand: the next frame is drawn sharp, with no smear from where the eye was.
+  //  jumps: how often it was, by a key or an address, for a picture that is seen through this eye: S.camera)
   // (setting it draws nothing, as before: the page asks for the frame when the rest of what it shows is ready)
   // (a view that is set stands still: a run or a swipe still being played out ends there. stopMotion is given its
   // work where the run and the smoother are, further down; a stage that cannot draw never has any)
-  let zoom = EYE0.zoom, told = null, toldQ = null, toldZoom = 0, viewSet = true, stopMotion = () => {};
+  let zoom = EYE0.zoom, told = null, toldQ = null, toldZoom = 0, viewSet = true, jumps = 0, stopMotion = () => {};
   // (veiled: Unfold's sheet stands over the figure, which is not seen. The eye goes on as a hand and its run move it,
   // and nothing of the figure is drawn: S.veil, and the frame function below)
   let veiled = false, veiledFrames = 0, aliasEpoch = 0;
@@ -174,7 +175,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const num = (x, d) => (Number.isFinite(x) ? x : d);
       stopMotion();
       turner.set(viewOf(num(v.az, EYE0.az), Math.max(-Math.PI / 2, Math.min(Math.PI / 2, num(v.el, EYE0.el))), num(v.roll, 0)));
-      zoom = clampZoom(num(v.zoom, EYE0.zoom)); viewSet = true;
+      zoom = clampZoom(num(v.zoom, EYE0.zoom)); viewSet = true; jumps++;
     },
   });
   /** The direction from the figure to the eye. */
@@ -1270,8 +1271,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * The eye as it stands now, for a picture laid over this one and seen through the same camera (unfoldview.js):
    * the view (S.q), what it looks at and how wide (the frame as eased so far), the zoom, the angle of view and the
    * room left round the frame. dist = radius * fit * margin / sin(fov / 2) / zoom, fit = max(1, height / width).
+   * jumps: another number than before says that the view was set, and not turned.
    */
-  S.camera = () => ({ q: turner.q.slice(), target: target.slice(), radius, zoom, fov: FOV, margin: 1.02, openAspect: (openW > 2 ? openW : rectW) / Math.max(1, rectH), shiftX });
+  S.camera = () => ({ q: turner.q.slice(), target: target.slice(), radius, zoom, fov: FOV, margin: 1.02, openAspect: (openW > 2 ? openW : rectW) / Math.max(1, rectH), shiftX, jumps });
   S.resetView = () => { idleSurface(); S.view = EYE0; request(); };
   S.zoomBy = (factor) => {
     if (!Number.isFinite(factor) || !(factor > 0)) return;
@@ -1563,7 +1565,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const step = 0.09, t = performance.now();
     if (ev.key === 'ArrowLeft') turner.turn(-step, 0, t); else if (ev.key === 'ArrowRight') turner.turn(step, 0, t); else if (ev.key === 'ArrowUp') turner.turn(0, step, t); else if (ev.key === 'ArrowDown') turner.turn(0, -step, t);
     else if (ev.key === '+' || ev.key === '=') zoom = clampZoom(zoom * 1.12); else if (ev.key === '-' || ev.key === '_') zoom = clampZoom(zoom / 1.12); else if (ev.key === '0' || ev.key === 'Home') S.view = EYE0; else return;
-    viewSet = true;
+    viewSet = true; jumps++;
     ev.preventDefault(); ev.stopPropagation(); request();
   });
   S.warm = () => {

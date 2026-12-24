@@ -124,7 +124,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   let submitted = null;             // the line set that belongs to the renderer's current surface
   let lead = 'pattern';             // the way the last play went
   let route = [], leg = null;       // the legs still ahead of the play under way, and where the leg under way ends
-  let loaded = null, paperKey = '', printKey = '', draws = 0, plays = 0, holdTimer = 0, eyeKey = '', eyeTurn = '', eyeOpen = 0, shownFrame = null, alpha = { guest: 1, page: 0 };
+  let loaded = null, paperKey = '', printKey = '', draws = 0, plays = 0, holdTimer = 0, eyeKey = '', eyeTurn = '', eyeOpen = 0, eyeJumps = 0, shownFrame = null, alpha = { guest: 1, page: 0 };
   let resting = false;                                       // (the rest at the tile, on the way to the pattern: holdTimer has its end)
   let frameT = 0, inFrame = false, wasPlaying = false, points = [], padFull = 0, feats = [], closing = false, endFade = null;
   const markEls = [];
@@ -132,7 +132,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   let crossNow = null;                     // the red line the latest frame drew where the sheet passes through itself (unfold-look.js, crossShown; for the checks)
   // The hand on the Surface under this view (every pointer is the Surface's own): while one is down, or a wheel has
   // just turned there, or the eye still goes on from one (goesOn), the camera's steps are a motion, which the renderer
-  // exposes; a step this view knows to be a jump (its own key for the first view) is drawn sharp. What nobody's hand
+  // exposes; a jump (a key's, an address's: the stage's camera counts them) is drawn sharp. What nobody's hand
   // moves is left to the renderer's own rule: it goes on from a motion, or it is a jump (render3d.js, "The shutter").
   const hands = new Set();
   let wheelAt = -1e9, jumpNext = false;
@@ -299,7 +299,10 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     const cam = sheetUp() && place && host.camera ? host.camera() : null;
     if (!cam) return false;
     const { w, h } = boxOf(), a = cam.openAspect || (w / h), turn = cam.q.join() + '|' + cam.zoom, key = turn + '|' + cam.target.join() + '|' + cam.radius + '|' + a + '|' + w + 'x' + h;
+    const jumped = cam.jumps !== eyeJumps;
+    eyeJumps = cam.jumps;
     if (!stepped && key === eyeKey) return false;
+    jumpNext ||= jumped;
     const e = eyeFor(place, cam, a, RN, state.tile);
     R.setView({ q: e.q, zoom: e.zoom }, howEye(stepped, eyeTurn !== '' && turn !== eyeTurn));
     R.setFrame({ center: e.center, radius: e.radius }, true);
@@ -639,7 +642,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       else if (ev.key === 'ArrowLeft') playToward('surface');
       else if ((ev.key === '+' || ev.key === '=') && host.zoomBy) host.zoomBy(1.2);
       else if ((ev.key === '-' || ev.key === '_') && host.zoomBy) host.zoomBy(1 / 1.2);
-      else if (ev.key === '0' && host.resetView) { jumpNext = true; host.resetView(); }
+      else if (ev.key === '0' && host.resetView) host.resetView();
       else return;
       ev.preventDefault(); ev.stopPropagation();
     }, true);
