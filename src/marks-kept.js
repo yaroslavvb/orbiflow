@@ -1,5 +1,6 @@
 // marks-kept.js — the group's marks alone, for a picture that another painter has: the Jets, the Fluid and the Ripples, the
-// Clocks, the Scrolls and Draw, and the folding painter's half-plane and band (page-scene-reach.js, marksAlone, says when).
+// Clocks, the Scrolls and Draw, the folding painter's half-plane and band, and the Quotient and the Pants where stars-kept.js has
+// their tiles (page-scene-reach.js, marksAlone, says when).
 // For every other picture pattern.js, scene(), lists all that stands in it.
 //
 // His note of Sat 19 Dec 2026, 19:58, of 433 with its marks over the Jets on the iPad: "it was really slow". scene() goes over
@@ -16,6 +17,7 @@
 //
 //   createKeptMarks()   one for the page: a function that gives the scene of the marks for a surface as it stands now, in the
 //                       form of scene-by-feature.js. The marks' places are the module's own, and the next picture moves them.
+//   KEEP … MOST, loose, grown, wayOf, oneFrame   what any list needs that is kept so: stars-kept.js has the tiles by them
 
 import { I3, mul, mulInto, inv, invInto, apply, mdot, neg, flipOf } from './hyp.js';
 import { cusped, funnelled } from './tree.js';
@@ -28,23 +30,25 @@ import { featuresBy, cornerNo, cutFeat } from './scene-by-feature.js';
 import { protoStats, getSceneMeta, windowOf, windowOfKept, keptInWindow, idealInWindow, reachOf, tileLine, tileFunnel, movedLine, pushCollarSeg, spreadOf, horoMarkInto, CUSP, CONE, FUNNEL, LINE } from './pattern.js';
 
 /** How far past the picture's reach a copy is kept, so that a hand that sways does not take the same ones in again and again. */
-const KEEP = 0.15;
+export const KEEP = 0.15;
 /** A step of the view longer than this (its cosh) shows another picture: the copies are walked to from its middle. */
-const JUMP = Math.cosh(1.2);
+export const JUMP = Math.cosh(1.2);
 /**
  * How far the view may go from the anchor, for a picture that reaches R: places farther off are known to fewer digits
  * (tile-set.js, slack), and within 11.5 of the anchor a mark is right to a thousandth of a pixel.
  */
-const farthest = (R) => Math.max(3, Math.min(6, 11.5 - R));
+export const farthest = (R) => Math.max(3, Math.min(6, 11.5 - R));
 /**
  * So much sooner the next set of copies is begun, and at each picture this part of what is in sight is taken into it: a quick
  * hand's ten pictures or so. (Tried on Wed 23 Dec 2026 and left: how soon, and what part, by the hand's pace. Under a flick that
  * brings a tenth of the picture anew at each frame it won nothing, and under a quicker one it cost twice as much: what is taken
  * in early has gone out again before the set serves.)
  */
-const SOONER = 2, PART = 1 / 8;
+export const SOONER = 2, PART = 1 / 8;
+/** Where the picture's edges come into it again, as a pinch ends, no moving picture takes in more copies than it has, or than so many (bySteps). */
+const STEP = 1000;
 /** So many copies are the most that are kept: past them the picture has more than can be told apart. */
-const MOST = 60000;
+export const MOST = 60000;
 
 /** A copy is in the picture, or stands beside one that is (0: its number is free). */
 const IN = 1, BESIDE = 2;
@@ -53,7 +57,7 @@ const IN = 1, BESIDE = 2;
  * How loosely a place of height z may be matched: no copy, corner or mirror stands so near another of its kind. (What rounding
  * leaves of a place, tile-set.js, and more farther out, where a copy that was moved with the way itself is off by up to 1e-5.)
  */
-const loose = (z) => Math.max(TileSet.slack(z), 2e-7 * (1 + z));
+export const loose = (z) => Math.max(TileSet.slack(z), 2e-7 * (1 + z));
 
 /** How far down in the window a place of the picture lies (a unit has S / depth px there); and past which side of it: the left (-1), the right (1) or neither. */
 const depthIn = ({ inBand, uCos, uSin }, [x, y, z]) => (inBand ? Math.abs(y) : z - (uSin * x + uCos * y));
@@ -63,7 +67,24 @@ function sideIn({ inBand, uCos, uSin, uXMin, uXMax }, [x, y, z]) {
 }
 
 /** The typed array a with room for n entries of `width` numbers, what is in it kept. */
-const grown = (a, n, width) => { const b = new a.constructor(n * width); b.set(a); return b; };
+export const grown = (a, n, width) => { const b = new a.constructor(n * width); b.set(a); return b; };
+
+const _back = new Float64Array(9);
+/** The way that the view has gone since it stood at `was`, in the epoch `epoch` (geo.cam, as the surface counts its views), into `step`; or why that cannot be told. */
+export function wayOf(g, was, epoch, step) {
+  if (!g.cam || !(g._expectedRoot === g.st.root && sameMat9(g._expectedView, g.st.view))) return 'the view was set anew';
+  const ep = g.camEpoch || 0;
+  if (ep !== epoch && (ep !== epoch + 1 || !g.camPrev)) return 'the view was set anew';
+  invInto(_back, was);
+  if (ep !== epoch) mulInto(_back, g.camPrev, _back);
+  mulInto(step, g.cam, _back);
+  return '';
+}
+/** Are A and the nine numbers of `of` from o one copy's frame, but for rounding? (A copy that a turn takes to itself has several.) */
+export function oneFrame(A, of, o) {
+  const along = (c) => A[c] * of[o + c] + A[c + 3] * of[o + c + 3] - A[c + 6] * of[o + c + 6];
+  return -along(2) < 1.02 && along(0) > 0.9 && along(1) > 0.9;
+}
 
 /** What several copies have in common (a cone point, a stretch of mirror), each once, told by a place of the plane and a tag. */
 class Shared {
@@ -210,13 +231,9 @@ function createSet() {
 
   /** How the picture stands to the anchor now, into rv; or why it cannot be told from where it stood. */
   function follow(g) {
-    if (!g.cam || !(g._expectedRoot === g.st.root && sameMat9(g._expectedView, g.st.view))) return 'the view was set anew';
-    const ep = g.camEpoch || 0;
-    if (ep !== epoch && (ep !== epoch + 1 || !g.camPrev)) return 'the view was set anew';
-    invInto(nine, camWas);
-    if (ep !== epoch) mulInto(nine, g.camPrev, nine);
-    mulInto(step, g.cam, nine);
-    camWas = g.cam; epoch = ep;
+    const why = wayOf(g, camWas, epoch, step);
+    if (why) return why;
+    camWas = g.cam; epoch = g.camEpoch || 0;
     mulInto(rv, step, rv);
     standOnRoot(g);
     // (the picture's middle, in the anchor's coordinates)
@@ -239,11 +256,6 @@ function createSet() {
     if (kind !== rootKind || !oneFrame(among, root, 0)) { rootKind = kind; rootOurs = false; root.set(among); }
     for (let i = 0; i < top && !rootOurs; i++) if (is[i] !== 0 && kindOf[i] === kind && oneFrame(root, frames, 9 * i)) { rootOurs = true; root.set(frames.subarray(9 * i, 9 * i + 9)); }
     mulInto(rv, rootNow, invInto(nine, root));
-  }
-  /** Are A and the nine numbers of `of` from o one copy's frame, but for rounding? (A copy that a turn takes to itself has several.) */
-  function oneFrame(A, of, o) {
-    const along = (c) => A[c] * of[o + c] + A[c + 3] * of[o + c + 3] - A[c + 6] * of[o + c + 6];
-    return -along(2) < 1.02 && along(0) > 0.9 && along(1) > 0.9;
   }
 
   // ---- the copies
@@ -585,7 +597,8 @@ export function createKeptMarks() {
 
   /**
    * The scene of the marks alone, for the surface m as it stands and its features `given` (by name in `featAt`), as `walk` says
-   * (page-scene-reach.js, walkOf: how far out, in what window, whether the mirrors are left out; seenTo: the cosh of how far a mark is seen).
+   * (page-scene-reach.js, walkOf: how far out, in what window, whether the mirrors are left out; seenTo: the cosh of how far a mark is seen;
+   * bySteps: what comes into the picture may come over some pictures).
    */
   return function marksScene(m, walk, given, featAt) {
     const g = m.geo, skip = !!walk.skipSegs, win = windowOf(g, walk), reach = reachOf(g, walk.rBase, walk, win.hasUhp);
@@ -603,7 +616,7 @@ export function createKeptMarks() {
     const R = Math.min(reach.rWalk, told.alone ? Math.acosh(zMarks) : Infinity), box = win.hasUhp && !!win.tileFrustum;
     let taken = 0;                                                                     // (how many copies are taken in for this picture)
     if (!why) {
-      now.tend(R, win, box); taken = now.added;
+      now.tend(R, win, box, walk.bySteps ? Math.max(STEP, now.live) : Infinity); taken = now.added;
       if (!now.live) why = 'nothing was left';
     }
     if (why) {

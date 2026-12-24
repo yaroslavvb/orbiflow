@@ -31,6 +31,7 @@
 // (chain-gl-geom.js, evenTris, says why).
 //
 //   sheetOf(entry)             the entry's sheet, made once for the entry; null where it holds a strand that is none of these
+//   starSheetsOf(collar, stars)   the sheets of the surface's stars (stars-kept.js): what all the tiles round a point hold, as one
 //   sheetLevelFor(sheet, kPx)  the level for a copy with kPx device px to the unit where it is largest
 //   stepAt(sheet, level)       how long a chord may be there
 //   leastOn(sheet.hull, a, b, c, of)  how near a copy comes: the least of a x + b y + c z on the tile (below)
@@ -38,7 +39,7 @@
 //                              of the index's numbers are the pieces', the thin lines' and the bold lines', in that order
 //   indexAt(sheet, level)      { fills, lines }: those counts, before the mesh is made
 
-import { dist, unitPt } from './hyp.js';
+import { apply, det, dist, triArea, unitPt } from './hyp.js';
 import { sampleHypSeg, madeOf, normalsOf } from './hyp-pieces.js';
 import { hypOutwardPt } from './chain-gl-geom.js';
 
@@ -59,23 +60,44 @@ const sheets = new WeakMap();
 export function sheetOf(entry) {
   if (!entry) return null;
   let made = sheets.get(entry);
-  if (made === undefined) sheets.set(entry, (made = entry.strands ? makeSheet(entry) : null));
+  if (made === undefined) sheets.set(entry, (made = entry.strands ? makeSheet([{ entry }]) : null));
   return made;
 }
 
-function makeSheet(entry) {
+const starred = new WeakMap();
+/**
+ * The sheets of the kinds of stars that a surface has, for the print `collar` (an entry for every kind of tile; with byPar one for the
+ * back of a pair of pants too, so many further on), each in its star's own frame; of a star of one tile that is the tile's own sheet. null
+ * for one that has nothing to draw; and null for them all, where a strand of the print is no part of a sheet.
+ */
+export function starSheetsOf(collar, stars) {
+  let got = starred.get(collar);
+  if (!got || got.stars !== stars) {
+    const back = collar.byPar | 0, entryOf = ({ y, par }) => collar[back && par ? y + back : y];
+    const whole = Array.from(collar).every((entry) => !entry || !entry.length || sheetOf(entry));
+    got = { stars, list: whole ? stars.map(({ tiles }) => { const held = tiles.map((t) => ({ entry: entryOf(t), at: t.at })).filter(({ entry }) => entry && entry.length); return tiles.length === 1 ? sheetOf(entryOf(tiles[0])) : held.length ? makeSheet(held) : null; }) : null };
+    starred.set(collar, got);
+  }
+  return got.list;
+}
+/** A side of a piece as the motion `at` has it. */
+const carried = (side, at) => ({ ...side, from: side.from && apply(at, side.from), at: (t) => apply(at, side.at(t)) });
+
+/** One sheet of what the entries hold, each as it stands, or where the motion `at` takes it: a mirror image wears its other ink. */
+function makeSheet(held) {
   const inks = [], looks = [], pieces = [], lines = [];
   // (an ink is a colour and what it is laid as: a thin line's is mixed with the edge's, by the painter)
   const inkOf = (kind, hex) => { let i = inks.findIndex((q) => q.kind === kind && q.hex === hex); if (i < 0) i = inks.push({ kind, hex }) - 1; return i; };
   const lookOf = (s) => { let i = looks.findIndex((q) => q.look === s.look && q.rib === s.rib && q.wmax === s.wmax); if (i < 0) i = looks.push({ look: s.look, rib: s.rib, wmax: s.wmax }) - 1; return i; };
   let top = 1, longest = 0, straight = true;
   const rises = (p) => { if (p[2] > top) top = p[2]; };
-  for (const s of entry) {
-    const of = s && madeOf(s);
-    if (!of || !s.color) return null;
-    const flip = s.flipColor || s.color;
+  for (const { entry, at } of held) for (const s of entry) {
+    const made = s && madeOf(s);
+    if (!made || !s.color) return null;
+    const over = !!at && det(at) < 0, ink = over ? s.flipColor || s.color : s.color, flip = over ? s.color : s.flipColor || s.color;
+    const of = !at ? made : made.map(s.look === 'fill' ? (side) => carried(side, at) : (p) => apply(at, p));
     if (s.look === 'fill') {
-      const piece = pieceOf(of, inkOf('fill', s.color), inkOf('fill', flip));
+      const piece = pieceOf(of, inkOf('fill', ink), inkOf('fill', flip));
       if (!piece) continue;
       pieces.push(piece);
       for (const e of piece.rim) { rises(e.from); longest = Math.max(longest, e.size); }
@@ -84,7 +106,7 @@ function makeSheet(entry) {
       const [a, b] = of, len = dist(a, b);
       rises(a); rises(b);
       longest = Math.max(longest, len);
-      lines.push({ a, b, len, bold: s.look === 'plain', look: lookOf(s), ink: inkOf(s.look, s.color), flip: inkOf(s.look, flip) });
+      lines.push({ a, b, len, bold: s.look === 'plain', look: lookOf(s), ink: inkOf(s.look, ink), flip: inkOf(s.look, flip) });
     } else return null;
   }
   if (inks.length > SHEET_INKS || looks.length > SHEET_LOOKS) return null;
@@ -95,7 +117,7 @@ function makeSheet(entry) {
   const maxR = Math.acosh(top), grow = Math.exp(maxR), corners = pieces.flatMap((p) => p.rim.map((e) => e.from)).concat(lines.flatMap((l) => [l.a, l.b]), round);
   const most = longest > FINEST ? Math.min(SHEET_LEVELS - 1, Math.ceil(2 * Math.log2(longest / FINEST))) : 0;
   return {
-    inks, looks, pieces, lines, longest, straight, most,
+    inks, looks, pieces, lines, longest, straight, most, many: held.length > 1,
     // (how many times the fifth of a pixel a chord as long as the longest side stands off, for each px to the unit)
     over: (longest * longest) / (8 * OFF_PX),
     // (how far it goes from its tile's place, by the names the painter's cull reads: chain-gl-insts.js, cullHypBall)
@@ -122,14 +144,14 @@ function coverSides(pieces) {
 }
 
 /** The smallest convex tile that holds the points: its corners and its sides' normals, by their coordinates, and the cosh of how long each side is. null for fewer than three. */
-function hullOf(points) {
+export function hullOf(points) {
   // (on Klein's disc, where the plane's lines are straight: from the leftmost point round, below and then above)
   const all = points.map((p) => ({ p, x: p[0] / p[2], y: p[1] / p[2] })).sort((a, b) => a.x - b.x || a.y - b.y);
   const half = (list) => { const out = []; for (const q of list) { while (out.length > 1) { const [a, b] = out.slice(-2); if ((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x) > 1e-12) break; out.pop(); } out.push(q); } return out.slice(0, -1); };
   const ring = half(all).concat(half(all.reverse())).map((q) => q.p);
   if (ring.length < 3) return null;
   const n = ring.length, N = normalsOf(ring), at = (list, i) => Float64Array.from({ length: n + 1 }, (_, k) => list[k % n][i]);
-  return { n, x: at(ring, 0), y: at(ring, 1), z: at(ring, 2), nx: at(N, 0), ny: at(N, 1), nz: at(N, 2), long: Float64Array.from(ring, (p, k) => Math.cosh(dist(p, ring[(k + 1) % n]))) };
+  return { n, x: at(ring, 0), y: at(ring, 1), z: at(ring, 2), nx: at(N, 0), ny: at(N, 1), nz: at(N, 2), long: Float64Array.from(ring, (p, k) => Math.cosh(dist(p, ring[(k + 1) % n]))), h: new Float64Array(n + 1) };
 }
 
 /**
@@ -193,7 +215,9 @@ function pieceOf(sides, ink, flip) {
   }
   if (rim.length < 3) return null;
   if (clockwise(rim.map((e) => e.from))) return pieceOf(turnedRound(sides), ink, flip);
-  return { rim, ink, flip };
+  let area = 0;
+  for (let i = 1; i + 1 < rim.length; i++) area += triArea(rim[0].from, rim[i].from, rim[i + 1].from);
+  return { rim, ink, flip, area };
 }
 
 /** Does the outline run clockwise, seen from above? On Klein's disc, where the plane's lines are straight. */

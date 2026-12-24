@@ -4,8 +4,8 @@
 //   sceneRadius()   how far out the list of what is printed goes; the weave's bands (page-weave.js) and the list of tiles
 //                   (page-tiler.js) go as far
 //   walkOf(want)    the walk for a scene that is wanted (page-scene.js, buildSceneForCurrent): its radius (rBase), where its
-//                   picture is let go toward the rim (rFade), the rest by the names scene() reads it by, and whether there is
-//                   nothing to walk for (empty)
+//                   picture is let go toward the rim (rFade), the rest by the names scene() reads it by, whether there is
+//                   nothing to walk for (empty), and what the kept tiles of a print laid by them are told, where they serve (stars)
 
 import { cutsOf, funnelDepth } from './model.js';
 import { chartGeom, isRadialChart, radialSeen } from './chart.js';
@@ -15,6 +15,10 @@ import { areaOfState, cusped, funnelled } from './tree.js';
 import { straightRim } from './chart-kinds.js';
 import { isWoven, usesScrollLayout } from './print-kinds.js';
 import { marksSeenTo } from './marks.js';
+import { getSceneMeta, reachOf } from './pattern.js';
+import { starsOf } from './stars-kept.js';
+import { screenDensity } from './browser.js';
+import { sheetOf } from './tile-sheet.js';
 
 /**
  * How many px wide, across the radius, a tile is where a radial view leaves off drawing them, and where it leaves off the
@@ -30,6 +34,25 @@ const RADIAL_MOST = 9.6;
 const PAST_RIM = 2000;
 /** How far out the arms of the tiles round a cusp are looked for in Poincaré's disc and in Klein's: past it one is a hair at the rim, and there are thousands. */
 const ARMS_TO = 3.6;
+
+/**
+ * Where the half-plane's picture and the band's end, for a print laid by tiles: where a piece of it is so many of the screen's pixels wide, and an
+ * eye tells it from its neighbours no more; but no sooner than where a unit has so many px. (Tried on strips five times as large, Thu 24 Dec
+ * 2026: at 2 pixels a flat notch or two showed on 2223 and 237, whose pieces are the smallest, and at 1.5 none that one would find.)
+ */
+const PIECE_DOTS = 1.5, UNIT_PX = 0.92;
+/** In Poincaré's disc and in Klein's a print is laid by the star where each is of so many tiles and more: 237, 238, 245, 642 and their like. (2223, of stars of four and six, had 4,300 tiles there and as many as 3,000 stars.) */
+const MANY = 8;
+/** How wide a piece of the print `collar` is, in the plane's own measure: the side of a square as large as they are on the average. */
+const pieceSizes = new WeakMap();
+function pieceSize(collar) {
+  let size = pieceSizes.get(collar);
+  if (size === undefined) {
+    const pieces = Array.from(collar, sheetOf).flatMap((sheet) => (sheet ? sheet.pieces : []));
+    pieceSizes.set(collar, (size = pieces.length ? Math.sqrt(pieces.reduce((sum, p) => sum + p.area, 0) / pieces.length) : 1));
+  }
+  return size;
+}
 
 /** How far the points of a feature's strands go from the middle of the frame they are given in (hyperbolic), worked out once for each. */
 const frameReaches = new WeakMap();
@@ -145,13 +168,14 @@ export function createPageSceneReach({
     // (the Clocks and the Scrolls have the mirrors' lines in their own picture, page-copies.js, mirrorsUnder: the scene is of the
     // other marks then, and ends where those are too small to see. His note of Sat 19 Dec 2026, 13:05, of *238 on the band: 48 000
     // tiles and 129 000 stretches of mirror were walked at every frame that turned)
-    const usual = m.kind === 'H' && !preRaw && !want.marksAlone && !want.inLodStill;
-    const marksAlone = (!!want.marksAlone && !m.st.elementary) || (usual && marksOver(want, fluidOn));
+    const usual = m.kind === 'H' && !preRaw && !want.marksAlone && !want.inLodStill, laid = usual && !want.byTiles && laidByStars(want);
+    const marksAlone = (!!want.marksAlone && !m.st.elementary) || (usual && marksOver(want, fluidOn || laid));
     want.mirrorsUnder = usual && marksOn() && !!(printHasMirrors && printHasMirrors());
     // (with the marks off and nothing chosen, nothing of the scene is drawn over a print that lays its own copies)
     want.few = want.mirrorsUnder || (usual && usesScrollLayout(page.print.kind) && !marksOn() && !anyChosen() && !m.st.elementary);
     const dirCull = marksAlone ? null : dirCullOf(want, rBase);
-    const uhpCull = uhpCullOf(want);
+    // (the marks that such a print has over it go as far as it does itself: it was a dark strip on ∗642 where they ended sooner)
+    const uhpCull = uhpCullOf(marksAlone && laid ? { ...want, marksAlone, linesTo: getSceneMeta(m.geo, m.st).some((y) => y.collarSegs || y.lineEnds) ? endOfPieces() : 0 } : want);
     if (onlyLines && !fluidHasStructuralOverlay()) return { empty: true };
     const skipSegs = !marksOn() || want.mirrorsUnder;
     const scaleCull = scaleCullOf(want, uhpCull, radial);
@@ -168,7 +192,10 @@ export function createPageSceneReach({
     // (rFade: the painters let their picture go over the last 0.65 before it, a radial view's over the last 0.35: chain-gl-insts.js, setFadeZUniform)
     // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms)
     const byTile = m.kind === 'H' && !uhpCull && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), arms = byTile ? (radial ? radial.to : Math.min(rBase, ARMS_TO)) : 0;
-    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: !preRaw && !want.whole && !marksAlone && tilesAlone(m), marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding };
+    const alone = !preRaw && !want.whole && !marksAlone && tilesAlone(m);
+    // (a print laid by tiles has them from its own short list, and the marks over it, where they are shown, from theirs)
+    const stars = laid && (alone || marksAlone) ? { cull: uhpCull, R: reachOf(m.geo, rBase, { scaleCull }, !!uhpCull).rWalk, leastPx: endOfPieces() } : null;
+    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: alone, stars, marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding };
   }
 
   /**
@@ -182,12 +209,30 @@ export function createPageSceneReach({
   }
 
   /**
+   * Are the tiles that such a print is laid by kept from picture to picture, and told by the star (stars-kept.js)? Not under a slider, whose
+   * every picture is another surface; not deep in a zoom, where a few tiles fill the picture; and not on a surface with an open end.
+   * Nor where mirrors are shown that run to a cusp, as on ∗23∞: there the tiles and the marks are the tiler's, as they were. (The kept marks
+   * left out such a mirror where the middle of its copy lies beside the picture. marks-kept.js, armShows, asks for the mirror itself since the
+   * same night, and the two together have not been measured yet.)
+   * In the two round charts they are where it is worth it (MANY). A radial view ends where a tile is 4 px wide and has few of them, 2,200 on
+   * the average of the page's surfaces: they stay as they were.
+   */
+  function laidByStars({ m, whole, sliding, paneOn, disc }) {
+    const collar = page.pane.collar, chart = page.view.chartKind, straight = straightRim(chart), box = straight ? disc.rect() : null;
+    return strandy() && !!(collar && collar.byTile) && !whole && !sliding && !paneOn && !m.st.elementary && !m.geo.open && !(disc.deep && disc.deep())
+      && (straight ? !!box && box.width > 0 && box.height > 0 : !isRadialChart(chart) && starsOf(m.geo).least >= MANY)
+      && !(marksOn() && getSceneMeta(m.geo, m.st).some((y) => y.collarSegs && y.collarSegs.some((s) => s.Xa || s.Xb)));
+  }
+  /** How many px a unit has where the pieces are too small to be told apart. */
+  const endOfPieces = () => Math.max(UNIT_PX, PIECE_DOTS / (Math.max(1, screenDensity()) * pieceSize(page.pane.collar)));
+
+  /**
    * Are the group's marks all that is asked of the scene (marks-kept.js)? They are where the picture is on another canvas, a
-   * flow's or that of a print which lays its own copies, and nothing of the surface is chosen or taken apart over it, nor a
+   * flow's or that of a print which lays its own copies, or comes from a list of its own (stars-kept.js): `apart`; and nothing of the surface is chosen or taken apart over it, nor a
    * name still fading. (Under a slider every picture is another surface, of which nothing can be kept.)
    */
-  function marksOver({ m, whole, sliding, paneOn, disc }, fluidOn) {
-    return (fluidOn || usesScrollLayout(page.print.kind)) && marksOn() && !whole && !sliding && !paneOn && !m.st.elementary
+  function marksOver({ m, whole, sliding, paneOn, disc }, apart) {
+    return (apart || usesScrollLayout(page.print.kind)) && marksOn() && !whole && !sliding && !paneOn && !m.st.elementary
       && !page.layout.decomposing && !anyChosen() && !page.hand.probe && !(disc.deep && disc.deep()) && !(disc.fading && disc.fading());
   }
   /** The cosh of how far out a mark is seen, where the chart says it by the distance alone (marks.js, marksSeenTo). */
@@ -217,7 +262,7 @@ export function createPageSceneReach({
   }
 
   /** The half-plane and the band go on past the picture on every side: the copies out of its box are left out. */
-  function uhpCullOf({ m, disc, preRaw, moving, marksAlone, paneOn, inLodStill, few }) {
+  function uhpCullOf({ m, disc, preRaw, moving, marksAlone, paneOn, inLodStill, few, linesTo }) {
     const chartKind = page.view.chartKind;
     if (!(m.kind === 'H' && !preRaw && !paneOn && straightRim(chartKind) && !inLodStill)) return null;
     const box = disc.rect();
@@ -237,7 +282,7 @@ export function createPageSceneReach({
       uMax: (band && G.upright ? G.H : G.W) / (2 * G.S) + er * 0.65 + 1.5,
       // (how far a band goes from the place its copy is told by, for the walk until the pane has measured it)
       reach: Math.max(reach, fromFrame),
-      marksOnly,
+      marksOnly, linesTo,
     };
   }
 
