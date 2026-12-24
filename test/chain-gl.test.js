@@ -924,9 +924,13 @@ test('a context that is lost in the middle of them has no more, and all of them 
   next();
   assert.ok(turns.length <= 4 && !chain.isInitialized(), `${turns.length} until then`);
   turns.length = 0;
+  assert.equal(chain.hasFirstDraws(), false, 'while it is away there are none to make');
   listeners.webglcontextrestored();
   await isMade(chain);
   assert.ok(chain.isInitialized());
+  assert.equal(chain.hasFirstDraws(), true, 'and those for a page that rests are to be made again too (page-copies.js, lookAhead)');
+  for (const until = performance.now() + 9000; chain.firstDraw() && performance.now() < until;) await new Promise((r) => setTimeout(r, 4));
+  assert.equal(chain.hasFirstDraws(), false, 'until all of them are made');
 });
 
 test('where the pictures leave no turn between them the pane opens its context in a turn of its own', async (t) => {

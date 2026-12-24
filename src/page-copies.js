@@ -156,6 +156,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
         () => disc.firstDraw(),                                                 // (one at a time: as long as it says that there may be more)
       ];
     }
+    // (not for each view once: a context that the browser took away has them all before it again when it is given back)
+    if (!due.length && disc.hasFirstDraws()) due = [() => disc.firstDraw()];
     if (due.length && !aheadTimer) aheadTimer = setTimeout(prepareAhead, STILL_MS);
   }
   function prepareAhead() {

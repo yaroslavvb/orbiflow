@@ -1796,6 +1796,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
   D.firstDraw = () => !!chainGL && chainGL.firstDraw();
+  /** Whether it has any to make: all of them again, once its context was taken away and given back. */
+  D.hasFirstDraws = () => !!chainGL && chainGL.hasFirstDraws();
   D.prepareGLTargets = () => {
     if (lastDrawFluidNoMarks || !chainGL || !chainGL.prepare2DTargets) return false;
     D.prepareGL();

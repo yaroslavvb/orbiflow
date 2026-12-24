@@ -1696,6 +1696,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     willFold: (kind) => (told && told.kind === kind ? told.folds : ''),
     keepForRest: (draws) => { laterDraws.push(...draws); },
     firstDraw: () => firstDraw(),
+    hasFirstDraws: () => ready && !lost && laterDraws.length > 0,
     prepareShutter,
     prewarmAll(wPx = 0, hPx = 0, dpr = poolDpr) {
       // Both initialisation paths warm the programs before setting ready.

@@ -15,7 +15,7 @@ function page(t) {
   t.mock.method(loop, 'isActive', () => is.moves);
   t.mock.method(loop, 'isPaused', () => is.asleep);
   t.mock.method(shaderCompile, 'getState', () => ({ active: is.making }));
-  const disc = { kind: 'S', sphereChart: 'globe', draw() {}, prepareGL: () => begun.push('pane'), prepareAhead: () => begun.push(disc.sphereChart), getChainGL: () => null, firstDraw: () => is.left > 0 && !!begun.push('draw' + is.left--) };
+  const disc = { kind: 'S', sphereChart: 'globe', draw() {}, prepareGL: () => begun.push('pane'), prepareAhead: () => begun.push(disc.sphereChart), getChainGL: () => null, firstDraw: () => is.left > 0 && !!begun.push('draw' + is.left--), hasFirstDraws: () => is.left > 0 };
   const parts = Object.fromEntries(['fluid', 'timeColor', 'play', 'loop', 'meters', 'pacer', 'cuts', 'pick'].map((k) => [k, nothing]));
   createPageCopies({
     page: { print: { kind: 'quotient' }, view: { m: { kind: 'S' } }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false },
@@ -52,6 +52,17 @@ test('then the first draws that another print or chart would wait for, one at a 
   assert.deepEqual(p.to(8500), ['pane globe draw3 draw2 draw1', 0], 'a picture that they asked for is no end of the rest');
   p.is.left = 1; p.disc.sphereChart = 'lee'; p.draw();
   assert.deepEqual(p.to(16000), ['pane globe draw3 draw2 draw1 pane lee draw1', 0]);
+});
+
+// (*642's Quotient, whose context was taken away while the page was put away: the Chain chosen seven seconds after it was back stood for 687 ms
+// under the first move, by the times of an M5, and for 361 on the live page of that day)
+test('a painter whose context was taken away and given back has them all made again at the next rest, though the same view is up', (t) => {
+  const p = page(t);
+  p.is.left = 1; p.draw();
+  assert.deepEqual(p.to(3000), ['pane globe draw1', 0]);
+  p.is.left = 2; p.draw();                                                             // (it is back, and the pane is drawn by it)
+  assert.deepEqual(p.to(3900), ['pane globe draw1', 1], 'not before the page has rested');
+  assert.deepEqual(p.to(6000), ['pane globe draw1 draw2 draw1', 0], 'and nothing else is asked for anew');
 });
 
 test('and nothing is begun while the page moves, sleeps or has the Surface in front; asleep, nothing in it wakes to look', (t) => {
