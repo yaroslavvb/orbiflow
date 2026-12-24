@@ -33,7 +33,7 @@ section('his yes of Wed 23 Dec 2026: a surface that opens with the scissors on w
   }
   ok(!wrong.length, `the ${OPENS.length} surfaces that open with the scissors on have their print, and the names of their ends`, wrong.join(' | '));
 
-  // (xxxx: a tap on the painted figure chooses an end; with two chosen the loop about them has to be seen, so the figure is bare; the cut, and healed again)
+  // (xxxx: a tap on the painted figure chooses an end; with two chosen the loop about them is drawn on it, and it keeps its print, for it is the shape that is cut: "Ideally, use the same shape, and the cut functionality works with it", his ask of the same day; the cut, and healed again)
   await link(page, 'xxxx');
   // (the cards below change with each tap, and the figure's box with them: a place is asked for anew)
   const tap = async (i) => { const at = await ends(page); await page.mouse.click(...at[i]); await rest(page); await waitFrames(page, 4); return at; };
@@ -41,7 +41,7 @@ section('his yes of Wed 23 Dec 2026: a surface that opens with the scissors on w
   const one = await up(page);
   await tap(1);
   const two = await up(page);
-  ok(at.length >= 3 && one.sel === 1 && one.painted && two.sel === 2 && !two.painted, 'a tap on the painted figure chooses an end; with two chosen it is bare, and shows the loop of the cut', `(${at.length} ends to tap; ${one.sel} chosen, ${one.painted ? 'painted' : 'bare'}; ${two.sel}, ${two.painted ? 'painted' : 'bare'})`);
+  ok(at.length >= 3 && one.sel === 1 && one.painted && two.sel === 2 && two.painted, 'a tap on the painted figure chooses an end; with two chosen it keeps its print, under the loop of the cut', `(${at.length} ends to tap; ${one.sel} chosen, ${one.painted ? 'painted' : 'bare'}; ${two.sel}, ${two.painted ? 'painted' : 'bare'})`);
   await page.evaluate(() => window.orbiflow.choose(null)); await rest(page); await waitFrames(page, 4);
   const none = await up(page);
   ok(none.painted && none.sel === 0, 'with nothing chosen it wears the print again');
@@ -51,7 +51,7 @@ section('his yes of Wed 23 Dec 2026: a surface that opens with the scissors on w
   const cut = await up(page), made = (await page.evaluate(() => window.orbiflow.state().cuts.map((c) => c.id))).filter((x) => !was.includes(x));
   await page.evaluate((id) => window.orbiflow.join(id), made[0]); await rest(page); await waitFrames(page, 4);
   const healed = await up(page);
-  ok(made.length === 1 && !cut.painted && healed.painted, 'cut in two it is bare, with its cuffs; healed it wears the print again', `(${made.length} cut, ${cut.painted ? 'painted' : 'bare'}, then ${healed.painted ? 'painted' : 'bare'})`);
+  ok(made.length === 1 && cut.painted && healed.painted, 'cut in two it keeps its print, with its cuffs, and healed it wears it still', `(${made.length} cut, ${cut.painted ? 'painted' : 'bare'}, then ${healed.painted ? 'painted' : 'bare'})`);
   ok(errors.length === err0, 'nothing is thrown', errors.slice(err0).join(' | ').slice(0, 300));
   await ctx.close();
 });

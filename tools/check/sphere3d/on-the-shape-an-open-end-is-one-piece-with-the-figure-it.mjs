@@ -48,7 +48,8 @@ section('on the shape an open end is one piece with the figure it runs out of: n
     const { ctx: xc, page: P } = await open({ ...contextOf(device), colorScheme }, 'k=532&tab=surface&coat=plane&print=commas&theme=' + colorScheme, true, true);
     if ((await state(P)).dark !== (colorScheme === 'dark')) bad.push(`${device.name}: the page is not in its ${colorScheme} look`);
     for (const sig of LIST) {
-      await toFigure(P, sig, '&coat=plane');
+      // (dec=0: ∗∞∗∞ opens with the scissors on, and stands there as the shape that they cut, body-figure.js, and not as the figure whose lines these are)
+      await toFigure(P, sig, '&coat=plane&dec=0');
       const t = await turned(P);
       most.least = Math.min(most.least, t.cover, t.light); most.moments = Math.min(most.moments, t.moments);
       if (t.moments < 3 || Math.min(t.cover, t.light) < 0.9 || Math.max(t.cover, t.light) > 1.1) dim.push(`${device.name}, ${colorScheme}: ${sig}: ${(100 * t.cover).toFixed(0)} % of it, ${(100 * t.light).toFixed(0)} % of its light, in ${t.moments} moments`);

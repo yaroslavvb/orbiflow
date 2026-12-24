@@ -324,9 +324,9 @@ export function createFigureNames(layer, fov) {
     // (a shape that is cut says itself where its ends and its cuts have their names: page-body.js)
     for (const q of pose.marks?.(cam) ?? []) {
       if (q.number) { tell(q.x, q.key, deco.cutNo ? deco.cutNo(q.c) : '', ...q.at, chosen(deco, 'c' + q.c) ? 'is-cut is-on' : 'is-cut', null, false, 0, q.end); continue; }
-      // (the corner of a crown has the sign of its order and no name, in the ink of the page: cornerSigns)
-      const who = q.order ? { name: '', order: q.order } : deco.port ? deco.port(q.key) : null;
-      if (who) tell(q.x, q.key, who.name, ...q.at, onCls(deco, q.end.key), q.order ? null : who.color || LABEL_BLACK, false, who.order || 0, q.end);
+      // (the corner of a crown has the sign of its order and no name, in the crown's color: cornerSigns)
+      const by = deco.port ? deco.port(q.order ? q.end.key : q.key) : null, who = by && q.order ? { ...by, name: '', order: q.order } : by;
+      if (who) tell(q.x, q.key, who.name, ...q.at, onCls(deco, q.end.key), who.color || LABEL_BLACK, false, who.order || 0, q.end);
     }
     const tubes = pose.tubes || [];
     for (let ti = 0; ti < tubes.length; ti++) {

@@ -40,6 +40,23 @@ section('on the shape every corner of a mirror that one sees has the sign of its
         for (let a = 0; a < 16 && !edge; a++) edge = g.getImageData(Math.round(x0 + 1.6 * r * k * Math.cos((a * Math.PI) / 8)), Math.round(y0 + 1.6 * r * k * Math.sin((a * Math.PI) / 8)), 1, 1).data[3] < 60;
         return { order: w.order, rgb: w.rgb, at: [q.x, q.y], r, seen: mine / all, edge, sign: null };
       }) : [];
+      // (a surface that opens with the scissors on stands there as the shape that they cut, body-figure.js, and no bead is at its corners. Whether one is in sight say the shape's triangles: none
+      // of them is before it, and it is hidden where one is before it and before every place 24 px from it)
+      const cut = S.pose.named?.marks?.({ f: [0, 0, -1] }) ?? [], mesh = cut.length ? S.pose.named.shade() : null, flat = mesh && Array.from({ length: mesh.n }, (_, i) => S.project([mesh.pos[3 * i], mesh.pos[3 * i + 1], mesh.pos[3 * i + 2]]));
+      const before = (x, y, depth) => {
+        for (let t = 0; t < mesh.tri.length; t += 3) {
+          const [a, b, c] = [flat[mesh.tri[t]], flat[mesh.tri[t + 1]], flat[mesh.tri[t + 2]]], all = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+          const u = ((x - a.x) * (c.y - a.y) - (y - a.y) * (c.x - a.x)) / all, v = ((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)) / all;
+          if (u >= 0 && v >= 0 && u + v <= 1 && 1 / ((1 - u - v) / a.w + u / b.w + v / c.w) < depth) return true;
+        }
+        return false;
+      };
+      for (const m of cut) {
+        const who = m.number ? null : S.deco.port(m.end.key), order = m.number ? 0 : m.order ?? (m.end.kind === 'corner' ? who.order : 0);
+        if (!order || !Number.isFinite(order)) continue;
+        const q = S.project(m.x), near = q.w - 0.1 * S.pose.radius, about = (r) => Array.from({ length: 16 }, (_, i) => before(q.x + r * Math.cos((i * Math.PI) / 8), q.y + r * Math.sin((i * Math.PI) / 8), near)), hid = before(q.x, q.y, near);
+        spots.push({ order, rgb: who.color.map((v) => Math.round(255 * v)), at: [q.x, q.y], r: 0, cut: hid && about(24).every(Boolean) ? 'hidden' : !hid && !about(6).some(Boolean) ? 'seen' : 'half', sign: null });
+      }
       const pairs = spots.flatMap((w, i) => signs.map((m, j) => ({ i, j, d: far(w.at, m.at), like: m.d === shapes[w.order] && !!w.rgb && m.rgb.every((v, e) => Math.abs(v - w.rgb[e]) <= 1) }))).filter((p) => p.like).sort((a, b) => a.d - b.d), used = new Set();
       for (const p of pairs) if (!spots[p.i].sign && !used.has(p.j) && p.d < 70) { used.add(p.j); spots[p.i].sign = { d: p.d, px: signs[p.j].px, inside: signs[p.j].inside, name: signs[p.j].name }; }
       out[name] = { spots, signs: signs.length, over: signs.length - used.size };
@@ -54,6 +71,14 @@ section('on the shape every corner of a mirror that one sees has the sign of its
     if (String(want) !== String(got)) { bad.push(`${sig} (${eye}): ${got.length ? 'corners of orders ' + got : 'no corner'} told for ${want}, and ${r.signs} signs on the figure`); return; }
     for (const w of r.spots) {
       const say = `${sig} (${eye}): the ${w.order} at ${w.at.map(Math.round)}`;
+      if (w.cut) {
+        if (w.cut === 'half') { tally.half++; continue; }
+        tally[w.cut === 'seen' ? 'seen' : 'hid']++; tally.cut++;
+        if (w.cut === 'hidden') { if (w.sign) bad.push(`${say} is behind the shape and has a sign ${w.sign.d.toFixed(0)} px from it`); }
+        else if (!w.sign) bad.push(`${say} is in sight on the shape and has no sign`);
+        else if (!(Math.abs(w.sign.px - 13) < 0.6 && w.sign.inside)) bad.push(`${say}: its sign is ${w.sign.px.toFixed(0)} px${w.sign.inside ? '' : ', cut off by the box'}`);
+        continue;
+      }
       if (w.seen >= IN) { tally.seen++; if (!w.sign) bad.push(`${say} is in sight and has no sign`); else { tally.far = Math.max(tally.far, w.sign.d - w.r); if (!(Math.abs(w.sign.px - 13) < 0.6 && w.sign.inside && w.sign.d < w.r + 24 + 9 * w.sign.name.length)) bad.push(`${say}: its sign is ${w.sign.px.toFixed(0)} px, ${w.sign.d.toFixed(0)} px from it${w.sign.inside ? '' : ', cut off by the box'}`); } }
       else if (w.seen <= OUT && !w.edge) { tally.hid++; if (w.sign) bad.push(`${say} is behind the figure and has a sign ${w.sign.d.toFixed(0)} px from it`); }
       else tally.half++;
@@ -89,21 +114,21 @@ section('on the shape every corner of a mirror that one sees has the sign of its
   };
   {
     const { ctx: xc, page: P } = await open({ ...contextOf(ipad), colorScheme: 'dark' }, 'k=532&tab=surface&coat=plane&print=commas', true, true);
-    const bad = [], tally = { seen: 0, hid: 0, half: 0, far: 0 }, wrong = [], named = { names: 0, ends: 0, behind: 0 };
+    const bad = [], tally = { seen: 0, hid: 0, half: 0, far: 0, cut: 0 }, wrong = [], named = { names: 0, ends: 0, behind: 0 };
     let done = 0;
     for (const sig of [...LIST, '*iii', '*iiii', '*iiiii', '*i*i', '*ix', '3*i', '2*ii', '*i|*', '*2|*i|*']) {
       await toFigure(P, sig, '&coat=plane');
       if (LIST.includes(sig)) { for (const [eye, x] of Object.entries(await read(P, EYES))) judge(sig, eye, x, bad, tally); done++; }
       await names(P, sig, wrong, named);
     }
-    ok(bad.length === 0 && done >= 60 && tally.seen > 600 && tally.hid > 20, `at the iPad's size, from five sides, on each of the ${LIST.length} surfaces with such a corner: one that is seen has the sign of its order, in its colour, as small as the cone points' (13 px, since he said of 16 that they were "too prominent", Thu 3 Dec 2026), within 24 of its bead (and the width of its name, where the scissors give it one), whole in the picture; one that the figure hides has none; and no sign stands for anything else`, bad.length ? `${bad.length} wrong: ${bad.slice(0, 6).join('; ')}` : `(${tally.seen} corners seen, ${tally.hid} hidden, ${tally.half} half behind an edge; a sign ${tally.far.toFixed(0)} px from its bead at most)`);
+    ok(bad.length === 0 && done >= 60 && tally.seen > 600 && tally.cut > 100 && tally.hid > 20, `at the iPad's size, from five sides, on each of the ${LIST.length} surfaces with such a corner: one that is seen has the sign of its order, in its colour, as small as the cone points' (13 px, since he said of 16 that they were "too prominent", Thu 3 Dec 2026), within 24 of its bead (and the width of its name, where the scissors give it one), whole in the picture; one that the figure hides has none; and no sign stands for anything else`, bad.length ? `${bad.length} wrong: ${bad.slice(0, 6).join('; ')}` : `(${tally.seen} corners seen, ${tally.cut} of them on the shape that the scissors cut, ${tally.hid} hidden, ${tally.half} half behind an edge; a sign ${tally.far.toFixed(0)} px from its bead at most)`);
     ok(wrong.length === 0 && named.names > 150 && named.ends > 30, 'while the scissors are on, and only then, every such corner has its feature\'s name too, in its colour, and a corner at infinity has its name past the end that runs out there', wrong.length ? `${wrong.length} wrong: ${wrong.slice(0, 6).join('; ')}` : `(${named.names} names, ${named.ends} of them at infinity; ${named.behind} behind a tube or a band)`);
     await xc.close();
   }
   {
     // (one of each kind of figure, at his devices' sizes, by day and by night; and on the phone, whose box is the smallest,
     // the names of the ones whose ends run out at its edge)
-    const bad = [], said = [], tally = { seen: 0, hid: 0, half: 0, far: 0 }, wrong = [], named = { names: 0, ends: 0, behind: 0 };
+    const bad = [], said = [], tally = { seen: 0, hid: 0, half: 0, far: 0, cut: 0 }, wrong = [], named = { names: 0, ends: 0, behind: 0 };
     for (const device of pickDevices('ipad-chrome,laptop,pixel-10')) for (const colorScheme of ['light', 'dark']) {
       const { ctx: xc, page: P } = await open({ ...contextOf(device), colorScheme }, 'k=532&tab=surface&coat=plane&print=commas&theme=' + colorScheme, true, true);
       if ((await state(P)).dark !== (colorScheme === 'dark')) bad.push(`${device.name}: the page is not in its ${colorScheme} look`);
@@ -115,7 +140,7 @@ section('on the shape every corner of a mirror that one sees has the sign of its
       await xc.close();
     }
     ok(wrong.length === 0 && named.names >= 25, 'at the phone\'s size too each name is whole in the box, the one past an end that runs out at its upper edge among them', wrong.length ? `${wrong.length} wrong: ${wrong.slice(0, 6).join('; ')}` : `(${named.names} names)`);
-    ok(bad.length === 0 && tally.seen > 100, 'and so as the page opens at the iPad\'s size, the laptop\'s and the Pixel 10\'s, by day and by night, on one figure of each kind', bad.length ? `${bad.length} wrong: ${bad.slice(0, 6).join('; ')}` : `(${tally.seen} corners seen, ${tally.hid} hidden, ${tally.half} half behind an edge; a sign ${tally.far.toFixed(0)} px from its bead at most)`);
+    ok(bad.length === 0 && tally.seen > 100, 'and so as the page opens at the iPad\'s size, the laptop\'s and the Pixel 10\'s, by day and by night, on one figure of each kind', bad.length ? `${bad.length} wrong: ${bad.slice(0, 6).join('; ')}` : `(${tally.seen} corners seen, ${tally.cut} of them on the shape that the scissors cut, ${tally.hid} hidden, ${tally.half} half behind an edge; a sign ${tally.far.toFixed(0)} px from its bead at most)`);
   }
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
 }, 50);
