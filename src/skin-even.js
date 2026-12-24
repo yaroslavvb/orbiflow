@@ -19,7 +19,7 @@
 //
 // At last the sheet is proofed at other shapes of the surface (`shapes`), for a Length or a Twist changes the places and never the sheet. The rows and the creases leave
 // corners a hair apart, and triangles as thin as that: all of these corners but one are taken out. A triangle that goes over at one of the shapes, or comes near to it, is given another
-// diagonal, or one of its corners is moved a little way along an edge, or taken out.
+// diagonal, or one of its corners is moved a little way along an edge, or taken out, or its longest side is cut.
 //
 //   evened(cut, place, lines, deepIn, shapes)  -> in steps (in-steps.js), a sheet of the same form and `deep`: how deep in a collar each of its points is, for the map (skin-map.js, place)
 //                                         cut: what skin-cut.js made ({ U, piece, pos, tile, tri, fade }); place(u, piece, out, deep): the map; lines: its creases;
@@ -272,6 +272,8 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = []) {
   const halve = (h, s, touched) => {
     const g = twin[h], nh = next(h), lh = last(h), a = T[h], b = T[nh], c = T[lh], v = between(a, b, s), bc = twin[nh], k = T.length;
     if (deep) deep[v] = onRow(a, b) ? deep[a] : depthOf(v);
+    proofed(v);
+    for (const grew of grown) grew[v] = (grew[a] + grew[b]) / 2;
     if (g < 0) open.delete(way(a, b));
     T.push(v, b, c); twin.push(-1, -1, -1); T[nh] = v;
     pair(k + 1, bc); pair(nh, k + 2);
@@ -307,10 +309,11 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = []) {
   const tried = (h, s, judge) => {
     const a = T[h], b = T[next(h)], leaf = share(a, b);
     spot(a, b, s); U.push(u[0], u[1], u[2]); piece.push(leaf < 0 ? piece[a] : leaf); map(n, piece[n]); P.push(p[0], p[1], p[2]);
+    for (let k = 0; k < 3; k++) pos.push(pos[3 * a + k] + s * (pos[3 * b + k] - pos[3 * a + k]));
     if (deep) deep.push(onRow(a, b) ? deep[a] : depthOf(n));
     if (proofs.length) { proofed(n); for (const g of grown) g.push((g[a] + g[b]) / 2); }
     const ok = [h, twin[h]].every((g) => g < 0 || judge([T[g], T[next(g)], T[last(g)]], [T[g], n, T[last(g)]], [n, T[next(g)], T[last(g)]]));
-    U.length = P.length = 3 * n; piece.length = n;
+    U.length = P.length = pos.length = 3 * n; piece.length = n;
     if (deep) deep.length = n;
     for (const Q of proofs) Q.length = 3 * n;
     for (const g of grown) g.length = n;
@@ -462,8 +465,10 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = []) {
       }
       const t = made.map((e) => e.map((i) => ring[i]));
       if ((same && t.length && !t.some((e) => fromTriangle(x, ...e) < SAME_SHAPE * size)) || (onto >= 0 && !t.every((e) => steady(...e) > least))) return false;
-      // (a line across that the sheet has already, outside the ring, would be there twice)
-      const from = (i) => (i < out.length ? next(out[i]) : last(out[out.length - 1])), across = made.flatMap((e) => [[e[0], e[1]], [e[1], e[2]], [e[0], e[2]]]).filter(([i, j]) => j - i > 1 && !(closed && i === 0 && j === m - 1));
+      // (a line across that the sheet has already, outside the ring, would be there twice. But where one triangle is all there is on the other side of a line that stays, that one's third side is
+      // what is left of the line, unless the same corner stands beyond it as on this side)
+      const lone = two && parts.find((x) => x.out.length === 1), beyond = lone && T[last(twin[next(lone.out[0])])], left = lone && !made.some((e) => e[0] === 0 && e[2] === m - 1 && ring[e[1]] === beyond);
+      const from = (i) => (i < out.length ? next(out[i]) : last(out[out.length - 1])), across = made.flatMap((e) => [[e[0], e[1]], [e[1], e[2]], [e[0], e[2]]]).filter(([i, j]) => j - i > 1 && !((closed || left) && i === 0 && j === m - 1));
       if (across.some(([i, j]) => beside(from(i), ring[j]))) return false;
       plans.push({ x, out, ring, rest, closed, made: t });
     }
@@ -531,10 +536,42 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = []) {
       // (the map bends its longest side by more than it is high: cut there, one of the halves at least comes right, and the other is bent by much less. Where neither does, the map itself
       // runs back on itself at that shape, and no cutting helps. A triangle beside it may not become one that would have to be cut in its turn)
       if (of(t) < STEADY / 8) {
-        const { k, s } = longest(t), a = T[t + k], b = T[next(t + k)];
+        const { k, s } = longest(t);
         const better = (was, one, two) => { const x = steady(...one), y = steady(...two); return steady(...was) < STEADY / 8 ? Math.max(x, y) > STEADY / 2 : Math.min(x, y) > STEADY / 8; };
-        for (const v of cutSewn(t + k, Math.max(0.25, Math.min(0.75, s)), [], (h, x) => tried(h, x, better)) || []) { proofed(v); for (const g of grown) g[v] = (g[a] + g[b]) / 2; done = true; }
+        if (cutSewn(t + k, Math.max(0.25, Math.min(0.75, s)), [], (h, x) => tried(h, x, better))) done = true;
       }
+    }
+    return done;
+  };
+  /** Does the map itself run the right way round in the middle of the triangle v, here (k = 0) or at the k-th of the other shapes? (Asked of a triangle a hundredth as large.) */
+  const runsOn = (v, k) => {
+    const leaf = share(...v), at = v.map((x) => [U[3 * x] / U[3 * x + 2], U[3 * x + 1] / U[3 * x + 2]]), mid = [0, 1].map((i) => (at[0][i] + at[1][i] + at[2][i]) / 3), E = [];
+    for (const a of at) {
+      const x = mid[0] + 0.01 * (a[0] - mid[0]), y = mid[1] + 0.01 * (a[1] - mid[1]), l = 1 / Math.sqrt(1 - x * x - y * y);
+      u[0] = x * l; u[1] = y * l; u[2] = l;
+      const d = k && deepIn ? deepIn(u, leaf) : null;
+      if (k) shapes[k - 1](u, leaf, p, d && !(d.r < 1e-7) ? d : undefined); else place(u, leaf, p);
+      E.push(p[0], p[1], p[2]);
+    }
+    return areaIn(E, 0, 1, 2) > 0;
+  };
+  /**
+   * What lies the wrong way round after all that, here or at one of the other shapes, though the map runs the right way round there: its longest side at that shape is bent by more than the
+   * triangle is high, and is cut in the middle, as in `straighten`. The one beside it may have to be cut in its turn: a few rounds, with the mending between them. (Where the map runs back
+   * on itself, as it does in a few places when a surface is bent as far as that, no cutting helps, and each cut makes more of them.) Says whether anything was cut.
+   */
+  const unbend = () => {
+    const bent = [], at = [P, ...proofs];
+    let done = false;
+    for (let t = 0; t < T.length; t += 3) {
+      const was = [T[t], T[t + 1], T[t + 2]], k = at.findIndex((Q, i) => areaIn(Q, ...was) < 0 && runsOn(was, i));
+      if (k >= 0) bent.push({ t, was, Q: at[k] });
+    }
+    for (const { t, was, Q } of bent) {
+      if (!was.every((x, i) => T[t + i] === x)) continue;
+      const long = was.map((a, i) => { const b = was[(i + 1) % 3], x = Q[3 * a] - Q[3 * b], y = Q[3 * a + 1] - Q[3 * b + 1], z = Q[3 * a + 2] - Q[3 * b + 2]; return x * x + y * y - z * z; }), k = long.indexOf(Math.max(...long)), a = was[k], b = was[(k + 1) % 3];
+      if (inPlane(a, b) < BESIDE_WIDE ** 2 && onFigure(a, b) < (BESIDE * size) ** 2) continue;
+      if (cutSewn(t + k, 0.5, [])) done = true;
     }
     return done;
   };
@@ -642,6 +679,7 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = []) {
   for (let r = 0; r < 6 && mend(); r++) yield;
   // (nor does the mending, which moves corners and cuts sides, leave them all apart)
   if (thin(true)) { yield; for (let r = 0; r < 3 && mend(); r++) yield; }
+  for (let r = 0; r < 6 && unbend(); r++) { yield; mend(); yield; }
 
   // (the points that are on no triangle any more are left out)
   const to = new Int32Array(n).fill(-1), kept = [];
