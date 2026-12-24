@@ -155,7 +155,9 @@ export function createPaneBridge(deps) {
     if (!T) { paneOff(); return null; }
     paneSig = sigText(m); paneReach = T.reach;
     // (everything is handed over in the tile's own frame: picture = Ci frame)
-    const paneR = moving ? Math.min(disc.radius(), 4.2) : disc.radius();
+    // (the print of this one tile is laid out whole: the scene goes to its farthest corner at the least, however small a part of the plane the window shows)
+    const tileR = Math.acosh(Math.max(1, ...T.D.verts.map((v) => apply(T.Ci, v)[2]))) + 0.01;
+    const paneR = Math.max(tileR, moving ? Math.min(disc.radius(), 4.2) : disc.radius());
     const raw = scene(m, paneR), shapes = designOf(raw).map((sh) => ({ pts: sh.pts.map((q) => apply(T.C, q)) })), refs = markRefsOf(T, raw);
     // (bare: with the marks' key off the pane leaves its mirrors' lines and its points' marks out)
     const model = { D: T.D, A: T.A, design: () => shapes, markRefs: refs, bare: !deps.marksOn(), center: [0, 0, 1] };
