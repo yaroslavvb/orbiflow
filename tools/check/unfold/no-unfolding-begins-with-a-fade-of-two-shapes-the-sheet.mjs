@@ -120,15 +120,17 @@ section('his notes of Fri 11 Dec 2026, 20:54 ("The transition is clunky. I need 
     const r = await P.evaluate(async (ball) => {
       const O = window.orbiflow, S = window.__starts, U = O.unfold, G = 50, N = 12, home = O.stage.view;
       const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-      const round = ({ w, h, d }, eye) => {
-        const out = new Float32Array((2 * G + 1) ** 2).fill(-1), scale = Math.min(w, h) / 2 / (eye.far * Math.tan(eye.half));
+      // (where a place of the ball stands is the stage's own to say. Reckoned here from the middle of the canvas it was 110 to 140 px beside the ball on a wide window, whose figure stands in what the card
+      // of the title leaves free: the light of one place was set against that of another, and an even ball was "within 9.8 of 255": until Thu 24 Dec 2026)
+      const round = ({ w, d }, eye) => {
+        const out = new Float32Array((2 * G + 1) ** 2).fill(-1), px = w / document.getElementById('c3').getBoundingClientRect().width;
         const light = (x, y) => { const i = Math.floor(x - 0.5), j = Math.floor(y - 0.5), fx = x - 0.5 - i, fy = y - 0.5 - j; let v = 0; for (const [a, b, k] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) { const q = 4 * ((j + b) * w + i + a); if (!(d[q + 3] > 250)) return -1; v += k * (0.2126 * d[q] + 0.7152 * d[q + 1] + 0.0722 * d[q + 2]); } return v; };
         for (let i = -G; i <= G; i++) for (let j = -G; j <= G; j++) {
           const u = i / G, v = j / G, rr = u * u + v * v; if (rr > 0.9) continue;
           const n = [0, 1, 2].map((k) => u * eye.R[k] + v * eye.U[k] + Math.sqrt(1 - rr) * eye.E[k]);
           if (ball.ends.some((e) => dot(n, e.dir) > Math.cos(e.foot))) continue;
-          const p = [0, 1, 2].map((k) => ball.c[k] + ball.R * n[k] - eye.target[k]), near = eye.far / (eye.far - dot(p, eye.E));
-          out[(i + G) * (2 * G + 1) + j + G] = light(w / 2 + scale * near * dot(p, eye.R), h / 2 - scale * near * dot(p, eye.U));
+          const at = O.stage.project([0, 1, 2].map((k) => ball.c[k] + ball.R * n[k]));
+          if (at) out[(i + G) * (2 * G + 1) + j + G] = light(at.x * px, at.y * px);
         }
         return out;
       };
@@ -137,8 +139,8 @@ section('his notes of Fri 11 Dec 2026, 20:54 ("The transition is clunky. I need 
         const az = -0.32 + (2 * Math.PI * k) / N, el = 0.2 + 0.5 * Math.sin(1.7 * k), ce = Math.cos(el);
         U.close(); O.stage.view = { az, el };
         await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
-        const fig = S.now(), c = O.stage.camera(), E = [-Math.sin(az) * ce, Math.cos(az) * ce, Math.sin(el)], R = [-Math.cos(az), -Math.sin(az), 0];
-        const eye = { E, R, U: cross(E, R), target: c.target, half: c.fov / 2, far: (c.radius * c.margin) / Math.sin(c.fov / 2) / c.zoom };
+        const fig = S.now(), E = [-Math.sin(az) * ce, Math.cos(az) * ce, Math.sin(el)], R = [-Math.cos(az), -Math.sin(az), 0];
+        const eye = { E, R, U: cross(E, R) };
         U.open(0); U.to(1e-5);
         const with_ = S.now();
         shut.push(round(fig, eye)); open.push(round(with_, eye)); apart.push(S.apart(fig, with_));
