@@ -70,8 +70,7 @@ export function planFor(signature) {
   const turns = points('k', 'corner', corners);
   // The corners along each funnel, which has none, and each segment of a mirror.
   const rims = [...Array(funnels).fill([]), ...segments].map((cs) => turns.splice(0, cs.length));
-  // The default view starts from the piece numbered root, unless a central
-  // plan has it start from the innermost one.
+  // The default view starts from the piece numbered root.
   const plan = { ...signature, rims, doubled, parts, cuts, root: 0 };
 
   // Close the corners of a crown with its neck and the reflected neck. The
@@ -111,7 +110,6 @@ export function planFor(signature) {
       units === 2 && i === handles - 1 ? pair : joiner(pair, () => cut('', 3.6))(),
     );
     plan.root = partition([...links, ...cones, ...necks, ...caps], () => 3.6, 5, Math.floor);
-    plan.central = handles && funnels && !cones.length && !corners.length && units <= 5;
     rims.forEach((rim, i) => collar(rim, necks[i]));
     const along = rims.map((rim, i) => (rim.length ? rim : [necks[i]]));
     plan.features = [...alone([...cones, ...ports.flat()]), ...along, ...alone(caps)];

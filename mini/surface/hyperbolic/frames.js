@@ -1,69 +1,15 @@
 // The frames of a hyperbolic surface in its cell: the opening, the saved views
 // of the full app and the features. Each is known in the frame of a pair of
 // pants first, and then folded home.
-import { I3, ORIGIN, TAU, apply, azimuth, compose, flip, mul, rotation, sum, times } from '../../math.js';
-import { describeIso } from '../../motions.js';
-import { beside, descend } from './group.js';
-import { endNamed, innermost, placements } from './pieces.js';
+import { I3, ORIGIN, TAU, apply, azimuth, compose, flip, mul, rotation, sum } from '../../math.js';
+import { descend } from './group.js';
+import { endNamed, placements } from './pieces.js';
 import { H, inverse, slide } from './plane.js';
 
-const right = TAU / 4;
-const standing = (p, above) => H.frame(p, above, -right);
-
-// The closed geodesics near the home piece, each as the axis of a motion that
-// brings a copy of the piece to another. Leave out those along the rim of a
-// funnel, since the eye would otherwise follow the rim.
-function geodesics(home, center) {
-  const rims = [];
-  const axes = [];
-  const queue = [{ piece: home, hand: 1, map: I3 }];
-  const seen = new Set();
-  for (const copy of queue) {
-    const { piece, hand, map } = copy;
-    const at = apply(map, piece.center);
-    if (seen.size > 4096) break;
-    if (at[2] > Math.cosh(7)) continue;
-    const key = [piece.id, hand, ...at.map((x) => Math.round(x * 1e6))].join('/');
-    if (seen.has(key)) continue;
-    seen.add(key);
-    queue.push(...beside(copy));
-    for (const { kind, inside } of piece.ends)
-      if (kind === 'funnel' || kind === 'halfFunnel') rims.push(apply(map, inside));
-    if (piece !== home || hand < 0) continue;
-    const { axis: line, length, flip } = describeIso(H, map);
-    if (!length) continue;
-    const axis = H.dual(line);
-    const d = H.form(center, axis);
-    const foot = H.norm(sum(center, times(-d, axis)));
-    // A glide closes after two rounds.
-    const round = flip ? 2 * length : length;
-    axes.push({ axis, foot, round, away: Math.abs(d), near: at[2] < Math.cosh(5.5) });
-  }
-  return axes.filter(({ axis }) => !rims.some((n) => Math.abs(Math.abs(H.form(n, axis)) - 1) < 1e-7));
-}
-
-// Stand at the foot of a short closed geodesic, with the line upright.
-function funnelCamera(home, center, central) {
-  // Prefer short axes, then close ones, then a foot high and to the right.
-  const rank = ({ round, away, foot }) => [round, away, -foot[1], -foot[0]];
-  const axes = geodesics(home, center).sort((a, b) => {
-    const [x, y] = [rank(a), rank(b)];
-    const i = x.findIndex((v, j) => Math.abs(v - y[j]) >= 1e-6);
-    return i < 0 ? 0 : x[i] - y[i];
-  });
-  // An inner piece of a central plan can have an axis through its middle.
-  const body = central && axes.find(({ away, round }) => away < 0.25 && round < 6.9);
-  const best = body || axes.find((a) => a.near) || axes[0];
-  if (!best) return H.lift(center);
-  const base = H.lift(body ? center : ORIGIN);
-  const pose = mul(base, H.lift(apply(inverse(base), best.foot)));
-  const [x, y] = apply(inverse(pose), best.axis);
-  const angle = Math.abs(x) < 1e-8 ? (center[1] >= best.foot[1] ? right : -right) : Math.atan(y / x);
-  return mul(pose, rotation(angle));
-}
+const standing = (p, above) => H.frame(p, above, -TAU / 4);
 
 function defaultCamera(plan, pieces, home) {
-  const { orders, corners, polygon, funnels, halfFunnels, central } = plan;
+  const { orders, corners, polygon } = plan;
   const poses = placements(home, I3);
   const list = polygon ? corners : orders;
   function point(i, ideal = polygon) {
@@ -87,16 +33,13 @@ function defaultCamera(plan, pieces, home) {
     const next = (peak + 1) % list.length;
     return standing(points[peak], points.at(list.at(peak - 1) > list[next] ? peak - 1 : next));
   }
-  const center = points.length ? centroid() : home.center;
-  if ((funnels || halfFunnels) && ![...orders, ...corners].includes(Infinity))
-    return funnelCamera(home, center, central && home !== pieces[0]);
-  return H.lift(center);
+  return H.lift(points.length ? centroid() : home.center);
 }
 
 export function views(plan, pieces, base, faces) {
   const lift = (piece) => mul(base.map, inverse(placements(piece, I3).get(base.piece)));
   const at = (piece, pose) => descend(mul(lift(piece), pose), faces);
-  let home = plan.central ? innermost(pieces) : pieces[plan.root];
+  let home = pieces[plan.root];
   if (plan.doubled && home.flat) home = pieces.find((p) => !p.flat);
   const opening = plan.tube ? base.map : at(home, defaultCamera(plan, pieces, home));
 
