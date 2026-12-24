@@ -101,15 +101,18 @@ export const createOpenCopies = (tile) => whole(openCopies(tile, function* () {}
 
 /** The next turn begins when so much of the time of the one before it is over: what comes later hangs on what is still on its way, and all of it is one motion. */
 const FOLLOWS = 0.45;
+/** Of the way that a page has gone on the globe when it stands upright, mostly out of sight, so much is counted: it is up there after an eighth of its time. */
+const RISES = 0.05;
 
 /**
  * How far along its way a copy is when the share u of its time is over: it sets off and comes to rest gently as the eye has it, in the picture. (By the plane's own measure a tile that
  * slides out over the hyperbolic plane is nearly there after a third of its time.) A page is seen from where it stands upright, for before that it lies under the one it turns from.
+ * On the globe it stands upright inside the ball, where the eye may look past the tile and would see it come at a stroke (3∗2, from beside): so it comes out from under the tile there, and is up soon.
  */
 function paceOf(plane, { mirror, way }, few) {
-  const N = 32, from = mirror ? 0.5 : 0, seen = plane.kappa > 0 ? 1 : 0, by = new Float64Array(N + 1);
+  const N = 32, globe = plane.kappa < 0, from = mirror && !globe ? 0.5 : 0, seen = plane.kappa > 0 ? 1 : 0, by = new Float64Array(N + 1), rises = (k) => (mirror && globe && 2 * k <= N ? RISES : 1);
   const at = (k) => { const M = way(from + ((1 - from) * k) / N); return few.map((p) => { const q = apply(M, p), w = plane.kappa < 0 ? 1 : q[2] + seen * Math.sqrt(Math.max(0, q[2] * q[2] - q[0] * q[0] - q[1] * q[1])); return [q[0] / w, q[1] / w, plane.kappa < 0 ? q[2] : 0]; }); };
-  for (let k = 1, a = at(0); k <= N; k++) { const b = at(k); by[k] = by[k - 1] + b.reduce((s, q, i) => s + Math.hypot(q[0] - a[i][0], q[1] - a[i][1], q[2] - a[i][2]), 0) + 1e-9; a = b; }
+  for (let k = 1, a = at(0); k <= N; k++) { const b = at(k); by[k] = by[k - 1] + rises(k) * b.reduce((s, q, i) => s + Math.hypot(q[0] - a[i][0], q[1] - a[i][1], q[2] - a[i][2]), 0) + 1e-9; a = b; }
   return (u) => { const l = smooth(u) * by[N]; let k = 1; while (k < N && by[k] < l) k++; return from + ((1 - from) * (k - 1 + (l - by[k - 1]) / (by[k] - by[k - 1]))) / N; };
 }
 
