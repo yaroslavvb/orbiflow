@@ -15,6 +15,7 @@ import { SPHERE_CHARTS } from '../src/sphere-chart.js';
 import { PRINTS, usesScrollLayout } from '../src/print-kinds.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
 import { createPageCopies } from '../src/page-copies.js';
+import { shaderCompile } from '../src/shader-compile.js';
 
 function makeGLMock() {
   let id = 1;
@@ -168,11 +169,14 @@ async function ballOf(t, print, chart, pane = () => {}) {
   const nothing = new Proxy({}, { get: () => () => null }), canvases = { c2: D.canvas, clocks: makeCanvas(gl), drawing: makeCanvas(gl) };
   const parts = Object.fromEntries(['fluid', 'play', 'loop', 'meters', 'cuts', 'pick'].map((k) => [k, nothing]));
   const page = { print: { kind: print }, view: { m }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} };
+  // (out of sight when the test is over: what a page at rest makes ahead waits for as long as the loop runs, which here is for ever)
+  let shown = true;
+  t.after(() => { shown = false; });
   const copies = createPageCopies({
     page, ask: { paintingTorus: () => false },
     parts: {
       ...parts, disc: D, camera: { clocksCam: {} }, theme: { isDark: () => true }, pacer: { getConfig: () => ({ shutter: 1 }) },
-      layout: { shown2: () => true, patternNeeded: () => true }, timeColor: { scrollBase: () => base, clocksPlan: () => null },
+      layout: { shown2: () => shown, patternNeeded: () => true }, timeColor: { scrollBase: () => base, clocksPlan: () => null },
     },
     dom: { $: (id) => canvases[id] || null, stage2: null },
   });
@@ -191,6 +195,8 @@ async function ballOf(t, print, chart, pane = () => {}) {
     const G = chart === 'globe' ? null : D.sphereGeom();
     return { ops: rec.ops.slice(), kept, told, way: (w / 60) * (G ? G.originScale || D.Rpx() / 2 : D.Rpx()), card: D.isGlActive(), covered: made.some((c) => /clocks-gl/.test(c.className) && !c.hidden), shut: D.renderPath() === '2d-blur' && D.blurInfo().marksInTex, lift };
   };
+  // (the print's shutter is made in the turns between pictures, programs-ahead.js: the first that needs it asks for it)
+  turn(1); await shaderCompile.whenIdle(); turn(0);
   return Object.assign(turn, { wear });
 }
 /** Radians a second of a hand's turn, from a crawl to a flick: 0.3 to 45 px a frame on the globe here. */
