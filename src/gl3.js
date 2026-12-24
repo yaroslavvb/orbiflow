@@ -35,7 +35,7 @@ import { perf as defaultPerf } from './perf.js';
 import { defineFlag, flag, onFlagsChange } from './flags.js';
 import { defineKnob, knob, onKnobsChange } from './knobs.js';
 import { HOME_EYE } from './round-plate.js';
-import { icosphere, shadeOf, mirrorCol, CORNER_BEAD, RAIL } from './gl3-mesh.js';
+import { icosphere, shadeOf, mirrorCol, chosen, CORNER_BEAD, RAIL } from './gl3-mesh.js';
 import { SEAM } from './gl3-model.js';
 import { wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
@@ -401,7 +401,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     request();
   };
   /** What the program that wears the print is told of it: the pixels of the picture being drawn to a CSS pixel, and the most that a line may be wide, which grows as the figure is brought near and does not shrink with it, as in the Pattern. */
-  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme });
+  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key) });
   // The figure's sheets that are no balls, coarse (gl3-mesh.js, shadeOf). One hides a point when it is nearer to the eye by
   // more than a corner's bead stands out of its own sheet.
   let shade = null;
@@ -1176,6 +1176,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       meshDirty = true;
       if (cuff !== cuffTo) request();
     }
+    // (a shape that is cut comes apart as the cuffs come out, and a new cut opens on it in its own time: body-figure.js)
+    const cutOn = printed() ? closedPrint(torusUnfold)?.figure : null;
+    if (cutOn) {
+      const was = cutOn.step;
+      if (cutOn.stand(cuff, at)) request();
+      if (cutOn.step !== was) tileDirty = meshDirty = true;
+    }
     const hadMesh = freshMesh(at, pace);
     const tDraw0 = performance.now();
     const { start, K, taps, small, posed, warming } = openShutter(at, pace, hadMesh, moving);
@@ -1198,7 +1205,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (perfHooks) perfHooks.startSpan(spanLabels);
     try {
       names.look(cam, rectW, rectH, start ? start.VP : null, printed() && torusUnfold.shape.opens && (torusUnfold.t < 1 || torusUnfold.tile > 0) ? sheetOnScreen(torusUnfold, cam, rectW, rectH, openW) : null);
-      names.place(S.pose.named || S.pose, S.deco, radius, shade, moving || smeared);
+      names.place(S.pose.named || S.pose, S.deco, radius, S.pose.named?.shade?.() ?? shade, moving || smeared);
       S.times.labelMs = performance.now() - tLabel0;
     } finally {
       if (perfHooks) perfHooks.endSpan(spanLabels, NOOP_GPU);

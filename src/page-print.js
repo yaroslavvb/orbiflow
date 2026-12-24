@@ -24,6 +24,8 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
   // Shape borrows the existing Pattern renderer while the flat stage is away.
   // Plain ('plane' in URL/state) is a coating choice. It never replaces a print or its saved assignment.
   function syncTorus(force = false, allowDefault = true) {
+    // (a surface that is cut is shown on a shape of its own, or on the one it had with its pieces apart: page-body.js)
+    if (parts.body.take()) force = true;
     const available = wears();
     if (allowDefault && available && !print.unpainted && !page.choice.printExplicit && !page.layout.decomposing && printedShape(page.view.m) && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
       setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });

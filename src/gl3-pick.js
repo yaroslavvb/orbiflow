@@ -3,6 +3,13 @@
 import { add3 as add, scale3 as scale, dot3 as dot, cross3 as cross, norm3 as norm } from './gl-math.js';
 import { conesOf, funnelSpots } from './rim.js';
 
+/** The way from the eye through the place x, y (css px) of a picture rectW by rectH, `fov` its angle up and down. */
+export function rayAt(x, y, cam, rectW, rectH, fov) {
+  const shift = cam.shiftX || 0, aspect = rectW / Math.max(1, rectH);
+  const nx = (x / Math.max(1, rectW)) * 2 - 1 - shift, ny = 1 - (y / Math.max(1, rectH)) * 2, tanH = Math.tan(fov / 2);
+  return norm(add(add(cam.f, scale(cam.r, nx * tanH * aspect)), scale(cam.u, ny * tanH)));
+}
+
 /**
  * Pure feature picker for 3D Surface stage: tests handle tubes, interior/ball spikes, crosscaps, necks/mirrors/crowns,
  * and visible feature label boxes with silhouette-aware back-limb tolerance and transitive front/proximity ranking.
@@ -15,9 +22,7 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
   const tubeMin = touch ? 16 : 12, tubePad = touch ? 6 : 4;
   const labelPad = touch ? 10 : 6;
   const corePx = touch ? 8 : 6, labelCorePx = touch ? 4 : 2;
-  const shift = cam.shiftX || 0, aspect = rectW / Math.max(1, rectH);
-  const nx = (x / Math.max(1, rectW)) * 2 - 1 - shift, ny = 1 - (y / Math.max(1, rectH)) * 2, tanH = Math.tan(fov / 2);
-  const dir = norm(add(add(cam.f, scale(cam.r, nx * tanH * aspect)), scale(cam.u, ny * tanH)));
+  const dir = rayAt(x, y, cam, rectW, rectH, fov);
   const hidden = (p, self) => {
     const tp = dot([p[0] - cam.eye[0], p[1] - cam.eye[1], p[2] - cam.eye[2]], dir);
     for (const q of pose.pieces) {
@@ -136,5 +141,6 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
     if (dist > labelPad) continue;
     offer(lb.key, lb.end, Number.isFinite(lb.depth) ? lb.depth : 1e6, dist, (dist <= labelCorePx ? 0 : 2) + (lb.away ? 1 : 0));
   }
-  return best ? best.end : null;
+  // (a shape that is cut says itself what a tap on it means: page-body.js)
+  return best ? best.end : pose.hit?.(x, y, { cam, rectW, rectH, fov, project, touch }) ?? null;
 }

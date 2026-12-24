@@ -321,6 +321,12 @@ export function createFigureNames(layer, fov) {
         }
       }
     }
+    // (a shape that is cut says itself where its ends and its cuts have their names: page-body.js)
+    for (const q of pose.marks?.(cam) ?? []) {
+      if (q.number) { tell(q.x, q.key, deco.cutNo ? deco.cutNo(q.c) : '', ...q.at, chosen(deco, 'c' + q.c) ? 'is-cut is-on' : 'is-cut', null, false, 0, q.end); continue; }
+      const who = deco.port ? deco.port(q.key) : null;
+      if (who) tell(q.x, q.key, who.name, ...q.at, onCls(deco, q.key), who.color || LABEL_BLACK, false, who.order || 0, q.end);
+    }
     const tubes = pose.tubes || [];
     for (let ti = 0; ti < tubes.length; ti++) {
       const t = tubes[ti];

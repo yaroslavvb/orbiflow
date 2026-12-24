@@ -23,6 +23,8 @@ const band = qmul([0, Math.sin(1.15), 0, Math.cos(1.15)], home);
 
 /** How the closed figure stands: as its shape says (start); else facing the home eye a little from the side, turned in the picture by its shape's `stand`. */
 const standOf = ({ start, stand = 0 }, disc) => start ?? (disc ? qmul(rollQ(-stand), home) : band);
+/** The three ways of the closed figure's own frame in the stage's world. */
+export const standing = (shape) => axesOf(standOf(shape, isDiscShape(shape.id)));
 
 // It comes to face the eye while it opens, and lies then as its tile will lie in the pattern: turned by f.turn in the picture.
 // (His note of Tue 22 Dec 2026, 12:02: "maybe change the orientation so that you need to do less rotation in the end". The open
@@ -106,7 +108,7 @@ export function sheetOnScreen(frame, c, w, h, openW) {
 // At t=1 the vertex shader's axes are constant and its flat mix is zero.
 export function emitPrintedHull(G, shape) {
   const { pos, norm, tri } = shape.mesh.at(1);
-  const { r, u, e } = axesOf(standOf(shape, isDiscShape(shape.id)));
+  const { r, u, e } = standing(shape);
   const p = [0, 0, 0], n = [0, 0, 0], unused = [0, 0, 0, 0];
   const base = G.pn();
   G.room(pos.length / 3, tri.length);
@@ -239,6 +241,8 @@ vec3 globeLit(vec3 c, vec3 q) {
 uniform int uBehind;
 // Is the open tile seen from within the closed figure? Then its ground is the figure's inside, on the copies too (a flat pillow: unfold-pillow.js).
 uniform bool uWithin;
+// The cuffs of a figure that is cut (body-figure.js) are drawn over its print in one colour: how much of them there is.
+uniform vec4 uCuff;
 // And for the page's own figure as it opens (open-unfold.js): 1, the front of its open tile is the figure's outside; 2, its inside; 0, it is another shape.
 uniform int uSide;
 // The page's own figure has ends that run on for ever and fade: a cusp's horn, a corner at infinity, a strip's end, a rosette's rim (rim.js, openEndsOf; leftAt is this). uEndPart: 0 there is
@@ -339,23 +343,23 @@ export function createPrintPass(gl, program, unit, edges = null) {
   const sheet = layout(blank, blank, blank, blank);
   gl.bufferData(gl.ARRAY_BUFFER, 48, gl.STATIC_DRAW);   // (the program knows where its four corners are)
   gl.bindVertexArray(null);
-  let last = null, time = -1;
+  let last = null, time = -1, step = 0;
   function upload(m, t) {
-    // (the same body in another pattern, double-mesh.js: only where each corner is read is another)
-    const same = !!m.body && m.body === last?.body && t === 1 && time === 1;
+    // (the same body in another pattern, double-mesh.js: only where each corner is read is another. step: its pieces have moved apart, body-figure.js)
+    const steps = m.step ?? 0, same = !!m.body && m.body === last?.body && t === 1 && time === 1 && steps === step;
     if (last !== m) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers[2]);
       gl.bufferData(gl.ARRAY_BUFFER, m.uv, gl.STATIC_DRAW);
       if (!same) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.tri, gl.STATIC_DRAW);
     }
-    if (!same && (last !== m || time !== t)) {
+    if (!same && (last !== m || time !== t || steps !== step)) {
       for (let i = 0; i < 2; ++i) {
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers[i]);
         // Unused on flat copies. Allocate enough for the enabled attribute.
         gl.bufferData(gl.ARRAY_BUFFER, (i ? m.norm : m.pos) ?? 6*m.uv.length, gl.DYNAMIC_DRAW);
       }
     }
-    last = m; time = t;
+    last = m; time = t; step = steps;
   }
   const put = (slot, M) => gl.uniformMatrix3fv(slot, false, M);
   // (a mesh of more than 65535 points has indices of 32 bits: handle-sheet.js, indicesOf)
@@ -406,7 +410,8 @@ export function createPrintPass(gl, program, unit, edges = null) {
   // wear, px, near: the rule that the print is, where it is one (skin-shaders.js); the pixels of this picture to a CSS
   // pixel; and how much nearer than at home the eye is, for the most that a line may be wide. behind: how a painted figure's sides are seen (uBehind), where not as it stands.
   // theme: the figure's colours, by which its edges have theirs. (frame.lines: only the edges are drawn, over the Pattern itself, which stands behind the stage: torus-print.js, edgesOver)
-  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null } = {}) {
+  // chosen: which ends of a figure that is cut are chosen: their cuffs are lit.
+  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false } = {}) {
     const { shape, t, tile } = frame, copy = tile > 0, opens = !!shape.opens;
     const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
     const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
@@ -477,6 +482,14 @@ export function createPrintPass(gl, program, unit, edges = null) {
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); all(); gl.disable(gl.BLEND);
         gl.depthFunc(gl.LESS);
         gl.uniform1i(u.uEndPart, 0);
+      }
+      const cuffs = (t === 1 && theme && shape.figure?.cuffs(theme, chosen)) || [];
+      if (cuffs.length) {
+        gl.bindVertexArray(vao);
+        gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        for (const x of cuffs) { gl.uniform4f(u.uCuff, ...x.rgb, x.share); gl.drawElements(gl.TRIANGLES, x.count, gl.UNSIGNED_INT, 4 * x.first); }
+        gl.uniform4f(u.uCuff, 0, 0, 0, 0);
+        gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
       }
       if (pen && t < 1) edges.onSheet(pen, shape, way, { mesh: m, place: { VP: c.VP, eye: c.eye, at, axes }, left: edges.comes(t), depth: -0.001 });
       if (t > 0 && t < 1) {

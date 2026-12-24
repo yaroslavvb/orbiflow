@@ -21,7 +21,7 @@
 
 import { sigOf } from './model.js';
 import { SHAPES } from './surface-shapes.js';
-import { printedShape, movingShapes } from './printed-shapes.js';
+import { figureOf, printedShape, movingShapes } from './printed-shapes.js';
 import { drawingsOf, figureName, orbifoldKey, surfaceOf } from './surface-views.js';
 import { seamsOf } from './surface-mesh.js';
 import { modelPose, posedAs } from './gl3-model.js';
@@ -34,9 +34,11 @@ import { registerApi } from './api.js';
 import { request } from './loop.js';
 
 const KEY_PX = 26, TILE_PX = 64;
+/** The surface as it is cut when it opens: the shape that it is cut on is made for that (body-figure.js). */
+const homeOf = (m) => figureOf(m)?.home ?? m;
 
 export function createSurfaceViews(deps) {
-  const { key, board, stage, getModel, figureOnly, isDark, redraw, changed, worked = () => false, bare = () => false, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
+  const { key, board, stage, getModel, figureOnly, isDark, redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
   const chosen = new Map();                 // the drawing chosen for each surface (its key: surface-views.js); none: the figure
   const poses = new Map();
   let open = false, shown = '', shownCoat = '', selected = '', keyFor = '', boardFor = '', work = 0;
@@ -65,7 +67,8 @@ export function createSurfaceViews(deps) {
   let paintedPose = null;
   /** The figure painted, where it stands: the same middle and the same frame. (named: the bare figure in it, which the marks of its cone points and corners stand by: gl3.js, paint) */
   function poseOfCoat(id) {
-    const s = wornShape(getModel());
+    // (one that is cut another way than it opens with stands where it stood before: the page's own shape is the same, page-body.js)
+    const s = wornShape(homeOf(getModel()));
     if (!s) return null;
     if (paintedPose?.sheet !== s.sheet) paintedPose = { sheet: s.sheet, pose: { ...posedAs(id, s.centre, s.radius), named: s.sheet.pose } };
     return paintedPose.pose;
@@ -190,7 +193,7 @@ export function createSurfaceViews(deps) {
     shown = id; shownCoat = painted;
     syncKey();
     if (open) syncBoard();
-    return { pose: id ? poseOf(id) : painted ? poseOfCoat(painted) : null, anew };
+    return { pose: asCut(id ? poseOf(id) : painted ? poseOfCoat(painted) : null), anew };
   }
 
   if (key && board) {
@@ -242,7 +245,9 @@ export function createSurfaceViews(deps) {
     if (id !== printedId) return id || 'figure';
     return tab === 'surface' ? id : '';
   }
-  return { now, front, coated, addressId, set, load, drawing, close, isOpen: () => open, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
+  /** The surface has a drawing that it had not when it was taken up (page-body.js). */
+  const drawn = () => { selected = now(); };
+  return { now, front, coated, addressId, set, load, drawn, drawing, close, isOpen: () => open, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
 }
 
 /** The key and its board as the page has them. The scissors, Unfold and Zip it up work on the figure: while any of them is up, it is in front. */
@@ -254,10 +259,12 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   // points to tap, and so stands bare)
   // (and on a surface that opens with the scissors on the figure keeps it as well, till there is something of a cut to show on it: the loop about two chosen
   // ends, or the figure on its way apart or together. His yes of Wed 23 Dec 2026)
-  const figureKeeps = () => page.choice.sel.length < 2 && !page.figure.phases.length && wornUnderScissors(page.view.m);
+  // (since his note of that night, 23:06, every closed shape that can be cut as it stands is: it comes apart along its cuts, in its print, with its names and its points to tap, and with
+  // the loop on it. What is left to the bare figure are the shapes that cannot: page-body.js)
+  const figureKeeps = () => parts.body.has() || (page.choice.sel.length < 2 && !page.figure.phases.length && wornUnderScissors(page.view.m));
   const keepPrintOnDec = () => page.layout.decomposing && page.layout.mainTab === 'surface' && !!printedShape(page.view.m) && !print.unpainted && (!isPainted(printedShape(page.view.m)) || figureKeeps());
   return createSurfaceViews({
-    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark,
+    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark, asCut: parts.body.pose,
     figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!(guests.unfNow() && !guests.unfNow().onTorus()),
     // (Unfold's sheet lies on the figure, and the two wear one print. What is cut or zipped is the page's own, and wears none)
     worked: () => (page.layout.decomposing && !keepPrintOnDec()) || !!guests.zipNow()?.shows(),

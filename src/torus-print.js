@@ -1,7 +1,7 @@
 // The two sides of the tile are *translations*, including any extra copies
 // needed to get back to the same colour and time. Keep the visible camera
 // and its URL independent of the plane used to supply the texture.
-import { printedUnfold } from './printed-unfold.js';
+import { printedNow } from './body-figure.js';
 import { isDiscShape, printedShape } from './printed-shapes.js';
 import { PAINTED, isPainted, sheetKeyOf } from './skin-sheet.js';
 import { sameView } from './three-planes.js';
@@ -123,7 +123,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** The stage has as many pixels as the card can afford (plan-surface.js) while the figure alone reads it, and the screen's own else: with the scissors on it is in sight, a print that is a rule reads none, and a fluid on the donut makes its tile itself (torus-raster.js). True where that has changed, and what stands on the stage is to be drawn anew. */
   let coat = 0, read = false;
   function fill(anew = false) {
-    const now = !!cell && !rule && page.print.torusMode === 'paint' && !page.layout.decomposing && !fluidCell();
+    const now = !!cell && !rule && page.print.torusMode === 'paint' && (!page.layout.decomposing || !!shape?.figure) && !fluidCell();
     if (now === read && !anew) return false;
     // (its side is asked for here alone, and not in every frame)
     // (and on a screen with one pixel to a CSS pixel half as many do)
@@ -233,7 +233,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function standShape() {
     const model = page.view.m, { view, root } = model.st, rooted = root === shapeRoot;
     if (!shape || !cell?.disc) return;
-    if (view !== shapeView && (journey || !rooted || !(rule || near))) { shape = printedUnfold(model, cell); shapeView = view; shapeRoot = root; }
+    if (view !== shapeView && (journey || !rooted || !(rule || near))) { shape = printedNow(model, cell); shapeView = view; shapeRoot = root; }
     else if (view === seen) return;
     seen = view;
     if (askedAt && !rule && (!rooted || slid(view, askedAt) > slackOf(near ? near.reach : Infinity))) standNear();
@@ -247,7 +247,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function standNear() {
     const model = page.view.m, mesh = shape.mesh.at(1), plain = skinPrint(model, 'quotient', { dark: true });
     same = alike(model); askedAt = model.st.view;
-    near = plain && same ? nearCopies(model, plain, mesh, shape.home) : null;
+    near = plain && same ? nearCopies(model, plain, mesh, shape.home, shape.figure && shape.partsOf(plain)) : null;
     if (near && !(near.reach < reachOf(mesh, mul(model.st.view, shape.home)) - 0.05)) near = null;
   }
   /**
@@ -314,9 +314,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (mode === 'tiled') { edgesOver(true); return; }
     lined = false;
     const model = page.view.m, on = mode && printedShape(model), id = mode === 'plane' && isPainted(on) ? '' : on, painted = mode === 'paint', printKind = page.print.kind;
-    const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedUnfold(model) : null;
+    const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedNow(model) : null;
     cell = own ? ownCell(own, printKind, disc) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) || ownPlane(id) : null;
-    shape = cell ? own || printedUnfold(model, cell) : null;
+    shape = cell ? own || printedNow(model, cell) : null;
     shapeView = seen = model.st?.view; shapeRoot = model.st?.root;
     near = askedAt = laid = worn = null;
     const bare = dress() || !cell || !painted;
@@ -324,7 +324,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     late.drop(!bare && isFlow(printKind));
     if (bare) { stage.setTorusTile?.(null); tile = ctx = null; }
     if (cell && painted) {
-      if (isDiscShape(id) && !isPainted(id) && !rule) standNear();
+      if (isDiscShape(id) && (!isPainted(id) || (shape.figure && !own)) && !rule) standNear();
       if (lay(true)) { worn = laid; cell = laid.cell; }
     }
     fill(true);
@@ -343,7 +343,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     zoom = patZoom;
     if (anew) { cell = near = askedAt = laid = worn = rule = tile = ctx = null; stage.setSkin?.(null); stage.setTorusTile?.(null); late.drop(); }
     const id = printedShape(model);
-    shape = opensOnStage(id) ? printedUnfold(model) : null; seen = shapeView = view; shapeRoot = model.st.root;
+    shape = opensOnStage(id) ? printedNow(model) : null; seen = shapeView = view; shapeRoot = model.st.root;
     const open = shape && opening();
     lined = !!open;
     stage.setTorusUnfold?.(open ? { t: 0, tile: 1, zoom, cellScale: disc.cellScale, shape: open, lines: true } : null);
