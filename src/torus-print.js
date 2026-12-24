@@ -13,7 +13,7 @@ import { doubleDomain } from './double-domain.js';
 import { tripleDomain } from './triple-domain.js';
 import { radialParam } from './radial-chart.js';
 import { radialPainter, radialViewDraws } from './plan-views.js';
-import { coatPixels } from './plan-surface.js';
+import { coatGround, coatPixels } from './plan-surface.js';
 import { density, nowMs, screenDensity, setCoatDensity } from './browser.js';
 import { begunLate } from './rhythm.js';
 import { createCanvasBytes } from './canvas-bytes.js';
@@ -245,7 +245,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     ctx = tile.getContext('2d', { alpha: false });
     if (!ctx) return;
     tile.width = tile.height = 8;
-    ctx.fillStyle = !isDark() ? '#ffffff' : page.print.kind === 'jets' ? '#000000' : '#141418';         // (the Jets' dark ground is black: page.css)
+    ctx.fillStyle = coatGround(page.print.kind, isDark());
     ctx.fillRect(0, 0, 8, 8);
     stage.setTorusTile?.(tile);
     drawnAt++;
