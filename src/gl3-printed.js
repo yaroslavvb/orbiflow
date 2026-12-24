@@ -432,6 +432,18 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     last = m; time = t; step = steps;
   }
   const put = (slot, M) => gl.uniformMatrix3fv(slot, false, M);
+  /** The tile of the disc, which is on the card already, with its corners moved by M: a layout of its own, whose triangles are the tile's. */
+  const lone = { vao: null, uv: gl.createBuffer(), at: new Float32Array(0) };
+  function placed({ uv }, M) {
+    if (!lone.vao) { lone.vao = layout(buffers[0], buffers[1], lone.uv, buffers[0]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[3]); }
+    if (lone.at.length !== uv.length) lone.at = new Float32Array(uv.length);
+    for (let i = 0; i < uv.length; i += 2) {
+      const x = 2 * uv[i], y = 2 * uv[i + 1], z = 1 + (x * x + y * y) / 4, a = M[0] * x + M[1] * y + M[2] * z, b = M[3] * x + M[4] * y + M[5] * z, c = M[6] * x + M[7] * y + M[8] * z, w = c + Math.sqrt(Math.max(0, c * c - a * a - b * b));
+      lone.at[i] = a / w; lone.at[i + 1] = b / w;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, lone.uv); gl.bufferData(gl.ARRAY_BUFFER, lone.at, gl.DYNAMIC_DRAW);
+    return lone.vao;
+  }
   // (a mesh of more than 65535 points has indices of 32 bits: handle-sheet.js, indicesOf)
   const triangles = (tri, count = tri.length) => gl.drawElements(gl.TRIANGLES, count, tri.BYTES_PER_ELEMENT === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
   // The VAO already has positions and normals at the hull shader's slots.
@@ -667,7 +679,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       if (resting) {
         const first = Math.min(resting, shape.copies.count);
         // (all those that rest under Plain together, as the landed ones are above; the ones that the opening had not planned come up)
-        const rest = (from, to, gone) => many.draw(f, { flat: shape.flat, copies, from, to, camera: f.camera, depth: (to - 0.75)/copies.count, side: shape.side, comma: shape.comma, inks: [theme.front, theme.back], gone });
+        const rest = (from, to, gone) => many.draw(f, { flat: shape.flat, copies, landed: shape.landed, from, to, camera: f.camera, depth: (to - 0.75)/copies.count, side: shape.side, comma: shape.comma, inks: [theme.front, theme.back], gone });
         rest(0, first, frame.gone > 0 ? frame.gone : 0);
         if (late < 1 && resting > first) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
         rest(first, resting, late < 1 ? 1 - late : frame.gone > 0 ? frame.gone : 0);
@@ -677,22 +689,25 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
         const placement = copies.at(i, made);
         if (late < 1 && i === shape.copies.count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, 1 - late); }
         // (a copy on its way shows the ink of the place it will land on)
-        if (placement) lay(shape.flat, placement, own ?? copies.at(i, 1), layerOf(i, copies.count), () => landing(shape, wear.rule, i));
+        if (placement) lay(shape.flat, placement, own ?? copies.at(i, 1), layerOf(i, copies.count), () => landing(shape, wear.rule, i), undefined, shape.landed?.worn?.[i] === 2);
       }
       if (late < 1) { gl.disable(gl.BLEND); gl.uniform1f(u.uGone, 0); }
     }
     // (from: where the way of its places begins, told in its own disc, for a print that is a rule)
-    function lay(m, placement, rest, depth, from, count) {
+    // (single: a copy that the card's numbers would tear, and its places are reckoned here: open-landed.js, TORN)
+    function lay(m, placement, rest, depth, from, count, single = false) {
       // (read where the place lies in the picture. The sheet's own way there, f.read, begins on the screen: with it the copies under a horn's or a funnel's last picture showed the print a second time, turned)
       const at = product(f.camera, placement), read = plain ? rest : product(shape.view, rest), size = Math.abs(det(placement)), turning = f.kappa > 0 && size < 1 - 1e-6;
       if (size < 0.01 && !f.ball) return;          // (seen from the side)
       const back = f.ball ? null : turning ? inv3(at) : undo(at);
       if (u.uTurning) gl.uniform1i(u.uTurning, +turning);
-      put(u.uPlace, at);
+      put(u.uPlace, single ? I3 : at);
       put(u.uSource, f.kappa > 0 ? product(read, back) : read);
       if (worn) { const { M, at: begins, R } = from(); wear.from(u, { M: back ? product(M, back) : M, at: begins, R, turning }); }
       gl.uniform1f(u.uDepth, depth);
+      if (single) gl.bindVertexArray(placed(m, at));
       triangles(m.tri, count);
+      if (single) gl.bindVertexArray(vao);
     }
   }
   /** Where a place of the flat picture stands as it was last drawn, css px: of the disc itself, whose radius is one, or of the plane that the tile lies in. null while the figure is still on its way. */
