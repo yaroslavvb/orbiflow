@@ -33,24 +33,12 @@ function wallsOf(domain) {
   return walls;
 }
 
-/** Whether a spot of radius r at the place q comes into the ball's piece at all (`hard`: one with an edge): nearPiece of fluid-gl-ink.js, for the ball. */
-export function nearBallPiece(domain, q, r, hard = false) {
-  // (the shaders cut a spot's weight at arg 14, or 1 with an edge; and a little over)
-  const reach = r * (hard ? 1 : Math.sqrt(14)) * 1.002 + 1e-4, walls = wallsOf(domain);
-  for (let i = 0; i < walls.length; i++) {
-    const n = walls[i];
-    if (n[0] * q[0] + n[1] * q[1] + n[2] * q[2] < -reach) return false;
-  }
-  return true;
-}
-
 /** `ball`: what the engine's parts share (fluid-sphere-gl.js). Gives lay(splats, …). */
 export function createSphereSplats(gl, ball, { targets, folds, programs }) {
   const splatQBuf = new Float32Array(MAX_SPHERE_BATCH_COPIES * 3);
   const splatV3Buf = new Float32Array(MAX_SPHERE_BATCH_COPIES * 3);
   const pktRangeBuf = new Float32Array(MAX_SPHERE_SPLAT_BATCH * 4);
   const pktColorBuf = new Float32Array(MAX_SPHERE_SPLAT_BATCH * 3);
-  const near = [];                          // (of the packet at hand, the copies that are laid)
 
   /** The splats in the buffers laid on a cube: `isVel`, on the flow, else on the ink. */
   function layBatch(pktCount, isVel, mrtW) {
@@ -70,42 +58,36 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
   }
 
   /**
-   * A packet's copies that come into the piece, in their order. Every texel of the six faces asks each copy that is laid how
-   * far off it is: of 432's fifty copies ten are near, and the ink of the other forty cost more than the rest of the step.
+   * The list laid, batch after batch, and of a packet the copies that come into the piece: every texel of the six faces asks each
+   * copy that is laid how far off it is, of 432's fifty ten are near, and the ink of the other forty cost more than the rest of
+   * the step. `velPace`: how much faster than time the flow carries (sphereChartPace).
    */
-  function takeNear(pkt, radius, hard) {
-    const copies = copiesOf(pkt);
-    near.length = 0;
-    for (let i = 0; i < copies.length && i < MAX_SPHERE_SPLAT_COPIES; i++) {
-      if (nearBallPiece(ball.domain, copies[i].p, radius, hard)) near.push(copies[i]);
-    }
-    return near;
-  }
-
-  /** The list laid, batch after batch. `velPace`: how much faster than time the flow carries (sphereChartPace). */
   function layQueue(pkts, isVel, mrtW, velPace) {
-    const least = isVel ? LEAST_PUSH / ball.simRes : LEAST_INK / ball.dyeRes;
+    const least = isVel ? LEAST_PUSH / ball.simRes : LEAST_INK / ball.dyeRes, walls = wallsOf(ball.domain);
     let nPkts = 0, nCopies = 0, nListed = 0;
     for (let i = 0; i < pkts.length; i++) {
       const pkt = pkts[i];
+      const copies = copiesOf(pkt);
+      const cnt = Math.min(MAX_SPHERE_SPLAT_COPIES, copies.length);
       // (the far ones count here too, so that a step keeps its passes: each pass of pushes also damps the flow at a mirror and a pole)
-      const listed = Math.min(MAX_SPHERE_SPLAT_COPIES, copiesOf(pkt).length);
-      if (nPkts >= MAX_SPHERE_SPLAT_BATCH || nListed + listed > MAX_SPHERE_BATCH_COPIES) {
+      if (nPkts >= MAX_SPHERE_SPLAT_BATCH || nListed + cnt > MAX_SPHERE_BATCH_COPIES) {
         if (nPkts > 0) layBatch(nPkts, isVel, mrtW);
         nPkts = 0;
         nCopies = 0;
         nListed = 0;
       }
-      nListed += listed;
+      nListed += cnt;
+      const start = nCopies;
       const push = pkt.radius || ball.domain.splatRadius || 0.14;
       const radius = isVel ? push : (pkt.dyeRadius || push), hard = !isVel && !!pkt.inkOnly;
-      const copies = takeNear(pkt, Math.max(radius, least), hard), cnt = copies.length;
-      const start = nCopies;
+      // (the shaders cut a spot's weight at arg 14, or 1 with an edge; and a little over)
+      const reach = Math.max(radius, least) * (hard ? 1 : Math.sqrt(14)) * 1.002 + 1e-4;
       // Advection dt already scales jet motion by velPace; scale only pointer strokes inversely
       // so finger velocity stays locked to screen pointer speed without squaring jet pace.
       const vScale = isVel && pkt.isBrush ? 1 / Math.max(1e-3, velPace) : 1;
       for (let j = 0; j < cnt; j++) {
-        const cp = copies[j];
+        const cp = copies[j], q = cp.p;
+        if (walls.some((n) => n[0] * q[0] + n[1] * q[1] + n[2] * q[2] < -reach)) continue;
         const o3 = nCopies * 3;
         splatQBuf[o3] = cp.p[0];
         splatQBuf[o3 + 1] = cp.p[1];

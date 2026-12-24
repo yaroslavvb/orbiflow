@@ -168,9 +168,9 @@ test('a finger\'s stroke on the ball pushes and inks as it did, wherever it is',
     const m = makeModel(parseSignature(sig)), d = buildFluidDomain(m), lists = [];
     for (let i = 0; i < 12; i++) {
       const z = 1 - (2 * i + 1) / 12, s = Math.sqrt(1 - z * z), at = (a) => [s * Math.cos(a), s * Math.sin(a), z];
-      lists.push(strokeSplats(m, d, at(2.4 * i), at(2.4 * i + 0.06), [0.3, 0.8, 0.8], { inkScale: 0.4 }));
+      lists.push(strokeSplats(m, d, { p: at(2.4 * i) }, { p: at(2.4 * i + 0.06) }, [0.3, 0.8, 0.8], { inkScale: 0.4 }));
     }
-    assert.ok(lists.every((l) => l.length > 0 && l.every((k) => (k.splats || []).length > 0)), `${sig}: every stroke has its copies`);
+    assert.ok(lists.every((l) => l.length > 0 && l.every((k) => k.splats.length > 0 && Math.hypot(...k.splats[0].v) > 0)), `${sig}: every stroke has its copies, and pushes`);
     compare(sig, d, lists);
   }
 });

@@ -176,7 +176,7 @@ vec2 bandPlace(vec4 m, vec2 w0, vec2 cssPos, bool upright) {
 // exactly and the rest stand on the cubic through those four. (A finger across the strip asks for 29 moments a pixel before
 // the last pass, and each exact place costs a logarithm and an arc tangent.) It is false where the way may leave the picture,
 // for there each moment is weighed by what of its time is inside, and where it bends too much for a cubic: with a last term
-// of 16 px a moment still stands within 0.15 px of its place.
+// of 16 px a moment still stands within 0.3 px of its place.
 bool bandOnCubics(vec2 w0, vec2 cssPos, bool upright, vec2 toUv, inout vec4 acc) {
   for (int k = 0; k < 5; k++) {   // (24 moments at the most, and over four to a stretch: bandCubics)
     if (k >= uBandCubics) break;
