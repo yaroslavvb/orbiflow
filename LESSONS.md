@@ -634,6 +634,8 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **A moving picture that is painted smaller weighs its averages by the window's pixels** and not by its own, or its light changes with its size. Measure the light with the glow off as well: a glow held down in motion hid half of it.
 - **A change to a page's first seconds is timed on the visit after as well**, for every painter. A wait that costs nothing beside a first draw costs a picture's time at each step once the card knows them all.
 - **A stand-in card has to say that a fence has passed.** One that answered with an empty object let every first draw wait out its limit of eight seconds, and one file of tests took fifteen minutes. A file that is suddenly slow is read before the suite is run again.
+- **The card's time for one pass needs that pass alone.** A timer round a whole frame also counts the wait for the frame before, and passes that overlap twice: on an M4 it said 165 ms where the passes took 52 (Thu 24 Dec 2026). Draw the pass some forty times into its own target, read one pixel back after each, and take the least. The least of 80 repeats to about a tenth on a machine full of other work.
+- **A shutter pays for a sine as many times as it has moments.** Work out where a pixel's point stood at five moments and lay a polynomial through them: the picture is the same, and Riemann's sphere took a third of the card's time (`chartWay`, `src/e-chart-motion.js`). Whether the way leaves the picture is asked once of the pixel, not of each moment.
 
 ## 4. Numbers on the hyperbolic plane
 

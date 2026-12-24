@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 
 import {
   E_CHART_PROJ, E_CHART_RIEMANN, isDiscChart, chartPlanePoint, chartScreenPoint, turnPoint, chartTapPoint,
-  chartTravelPx, chartMotionMoves,
+  chartTravelPx, chartMotionMoves, chartWay, WAY_FIT, WAY_PARTS,
 } from '../src/e-chart-motion.js';
 import { euclidChartGeom, projectEuclidInto, stepRiemannView, spinRiemannView, defaultRiemannView } from '../src/euclid-chart.js';
 import { sphereDeltaOmega } from '../src/sphere-shutter.js';
 import { eLog } from '../src/vendor/motion/motion-60hz.js';
+import { FLOW_ECHART_FS } from '../src/chain-gl-shaders.js';
 
 // The flat pattern's shutter on the projective chart and on Riemann's sphere (n-1214-204840, his notes of Mon 14 Dec
 // 2026, 20:48 to 21:06: "the motion blur is not there"). These pin the map that FLOW_ECHART_FS runs per moment.
@@ -138,4 +139,55 @@ test('travel: none without motion; a slide on the projective chart moves its cen
   const rate = 2.5, spin = chartTravelPx(E_CHART_RIEMANN, null, { wx: 0, wy: 0, wz: rate, radPerSec: rate }, open, { ...g, param: 2.1 });
   close(spin, 2 * Math.sin(rate * open / 2) * 0.97 * g.Rpx, 1e-6, 'a spin about the eye moves the probes at 0.97 of the radius');
   assert.equal(chartTravelPx(3, { k: 0, br: 4, bi: 0 }, null, open, g), 0);
+});
+
+// What the card is given of that map: five matrices, and a polynomial through the five places they make of a pixel
+// (chain-gl-shaders.js, wayTo). The same sums here, in numbers of four bytes as the card has them.
+const f32 = Math.fround;
+function wayOf(id, W, u) {
+  const p = [f32(u[0]), f32(u[1]), f32(Math.sqrt(1 - f32(u[0]) ** 2 - f32(u[1]) ** 2))];
+  const places = Array.from({ length: WAY_PARTS }, (_, i) => {
+    const d = [0, 1, 2, 3].map((r) => [...p, 1].reduce((a, v, c) => f32(a + f32(W[16 * i + 4 * c + r] * v)), 0));
+    if (id === E_CHART_RIEMANN) return p.map((v, k) => f32(f32(d[k] - f32(v * d[3])) / f32(1 + d[3])));
+    const q = p.reduce((a, v, k) => f32(a + f32(d[k] * f32(2 * v + d[k]))), 0), n = f32(Math.sqrt(f32(1 + q)));
+    const e = p.map((v, k) => f32(f32(d[k] - f32(v * f32(q / f32(1 + n)))) / n));
+    return [f32(e[0] + f32(f32(p[0] + e[0]) * d[3])), f32(e[1] + f32(f32(p[1] + e[1]) * d[3])), e[2]];
+  });
+  const A = WAY_FIT.map((_, k) => [0, 1, 2].map((c) => places.reduce((a, e, i) => f32(a + f32(Number(WAY_FIT[i][k].toFixed(6)) * e[c])), 0)));
+  return (s) => A.reduceRight((e, a) => a.map((v, c) => f32(v + f32(s * e[c]))), [0, 0, 0]).map((v, c) => v + p[c]);
+}
+
+test('the way that the card is given goes where the tap says, on both charts: within a fiftieth of a pixel, a hundred times in too', () => {
+  const open = 1 / 60, param = 2.1, none = { k: 0, br: 0, bi: 0 };
+  // (px a picture: the sphere's turn, the plane's slide; the plane's turn, radians; the logarithm of the zoom)
+  for (const [what, Rpx, turn, slide, spin, zoom] of [
+    ['a drag', 726, 26, 0, 0, 0], ['a fast one', 726, 200, 0, 0, 0], ['Play that slides the plane', 726, 0, 90, 0, 0], ['Play that turns it', 726, 0, 0, 0.3, 0],
+    ['all of it at once', 726, 40, 30, 0.1, 0.05], ['a drag a hundred times in', 72600, 60, 0, 0, 0], ['a slide and a zoom there', 72600, 0, 60, 0, 0.0005],
+  ]) {
+    const rate = turn / Rpx / open, om = { wx: 0.6 * rate, wy: -0.7 * rate, wz: Math.sqrt(0.15) * rate, radPerSec: rate };
+    const X = slide || spin ? { k: spin / open / 2, br: (0.8 * slide * param) / Rpx / open, bi: (0.6 * slide * param) / Rpx / open } : none;
+    for (const id of [E_CHART_PROJ, E_CHART_RIEMANN]) {
+      if (id === E_CHART_PROJ && !(slide || spin)) continue;
+      const W = chartWay(id, X, id === E_CHART_RIEMANN ? om : null, param, R0, 0.1 * open, 1.4 * open, 0.1 * zoom, 1.4 * zoom);
+      let seen = 0;
+      for (const u of SAMPLES) for (const s of [0, 0.13, 0.5, 0.97]) {
+        const at = wayOf(id, W, u)(s), part = 0.1 + 1.3 * s, want = chartTapPoint(id, [f32(u[0]), f32(u[1])], part * open, X, om, param, R0), zs = Math.exp(part * zoom);
+        if (!want) { assert.ok(at[2] < 1e-3, `${what}, chart ${id} at ${u}: behind the sphere there and not here`); continue; }
+        const off = Math.hypot(at[0] - zs * want[0], at[1] - zs * want[1]) * Rpx;
+        assert.ok(off < 0.02, `${what}, chart ${id} at ${u}, ${s} of the way: ${off.toFixed(4)} px off`);
+        assert.ok(at[2] > 0 && Math.abs(at[2] - want[2]) < 1e-4, `${what}, chart ${id} at ${u}: as near the eye, ${at[2]} and ${want[2]}`);
+        seen++;
+      }
+      assert.ok(seen >= 16, `${what}, chart ${id}: ${seen} places compared`);
+    }
+  }
+});
+
+test('the shutter asks nothing of a pixel whose whole way is on the picture, and has no sine and no logarithm of its own', () => {
+  const main = FLOW_ECHART_FS.slice(FLOW_ECHART_FS.indexOf('void main()'));
+  assert.equal((main.match(/wayTo\(uWay\[\d\], p, riem\)/g) || []).length, WAY_PARTS);
+  assert.doesNotMatch(FLOW_ECHART_FS, /\b(sin|cos|log|atan)\(/);
+  const quick = main.slice(main.indexOf('if (reach.z < p.z'), main.indexOf('} else {'));
+  assert.match(quick, /acc \+= sampleLin\(b0 \+ s \* \(b1 \+ s \* \(b2 \+ s \* \(b3 \+ s \* b4\)\)\)\);/);
+  assert.doesNotMatch(quick, /exp\(|copyOf|continue/);
 });

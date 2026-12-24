@@ -4,6 +4,7 @@ import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
 import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl } from './gl-utils.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL } from './hyp-deep-zoom.js';
+import { WAY_PARTS, WAY_FIT } from './e-chart-motion.js';
 
 export const FLOW_MAX_TAPS = 44;
 
@@ -1624,24 +1625,27 @@ void main() {
   o = wSum > 0.0 ? encodeOut(acc / wSum) : encodeOut(sampleLin(uv0));
 }`;
 
-// The flat pattern's shutter on the projective chart and on Riemann's sphere: e-chart-motion.js's map, in GLSL. Each
-// moment's sample goes from the pixel through the chart to the plane, by the plane's step (uEGen), and back; on
-// Riemann's sphere the sphere's turn (uOmega: its axis and rate) comes first. The moments stand at tau0 + (j + phase) dt
-// (uSpan.xy), or at a pixel's own part of a part along when jittered, as in the plane's pass; a zoom over the step
-// (uSpan.zw) widens the disc about its centre. A sample that falls off the screen, or behind the sphere, goes by the
-// pattern's lattice (plane units) to the copy nearest the plane point at the screen's centre (uLatMode.yz). If that copy
-// is off the screen too, a sample still on the sphere's front and inside the disc is taken at the screen's edge, as the
-// plane's pass takes it; one behind the sphere or past the disc is left out. (Until Tue 15 Dec 2026 the first kind was
-// left out as well. Zoomed in past a lattice cell, near the edge that the motion comes from, both passes then lost the
-// moments past the edge, and the second no longer filled between the first's: an outline stood in copies a first-pass
-// pitch apart, a comb, at his view of 442 on Riemann's sphere at zoom 5 and x16.) The disc's own edge keeps the sharp
-// picture's coverage: the moments are averaged as colours of what they cover and laid back with the pixel's own (uDpr:
-// device px of the target to a CSS px). And the ball's shade stands on the ball, while what moves goes by under it: the
-// pass that comes to the screen lays it on the exposed picture (uShade), as the resting picture has it.
+// The flat pattern's shutter on the projective chart and on Riemann's sphere. A moment's sample is taken where the pixel's
+// point stood then: by the plane's step carried through the chart, and on Riemann's sphere by the sphere's own turn. The
+// page has that as a matrix for each of five moments (uWay: e-chart-motion.js, chartWay). wayTo makes a place of one, and
+// the pixel's way is a polynomial through its five. The moments stand at (j + phase) / uTaps of the exposure, or at a
+// pixel's own part of a part along when jittered, as in the plane's pass; a zoom over the step (uZoomSpan) widens the disc
+// about its centre. Of a pixel whose whole way is on the picture nothing more is asked, and that is nearly every one.
+// A sample that falls off the screen, or behind the sphere, goes by the pattern's lattice (plane units) to the copy nearest
+// the plane point at the screen's centre (uLatMode.yz: copyOf). If that copy is off the screen too, a sample still on the
+// sphere's front and inside the disc is taken at the screen's edge, as the plane's pass takes it; one behind the sphere or
+// past the disc is left out. (Until Tue 15 Dec 2026 the first kind was left out as well. Zoomed in past a lattice cell, near
+// the edge that the motion comes from, both passes then lost the moments past the edge, and the second no longer filled
+// between the first's: an outline stood in copies a first-pass pitch apart, a comb, at his view of 442 on Riemann's sphere
+// at zoom 5 and x16.) The disc's own edge keeps the sharp picture's coverage: the moments are averaged as colours of what
+// they cover and laid back with the pixel's own (uDpr: device px of the target to a CSS px). And the ball's shade stands on
+// the ball, while what moves goes by under it: the pass that comes to the screen lays it on the exposed picture (uShade), as
+// the resting picture has it.
+const WAY_K = [0, 1, 2, 3, 4];
 export const FLOW_ECHART_FS = `${FLOW_COMMON_HEAD}uniform vec4 uRect;
-uniform vec4 uEGen;
-uniform vec4 uOmega;
-uniform vec4 uSpan;
+uniform float uParam;
+uniform vec2 uZoomSpan;
+uniform mat4 uWay[${WAY_PARTS}];
 uniform mat3 uRiemannT;
 uniform vec4 uLatE;
 uniform vec4 uLatInv;
@@ -1652,72 +1656,67 @@ uniform float uSrcTransparent;
 uniform float uShade;
 out vec4 o;
 ${SRGB_LINEAR_GLSL}
-// 2: on the screen; 1: on the sphere's front and inside the disc, off the screen; 0: behind the sphere or past the disc
-float eScreenAt(vec2 w, bool riem, float zs, out vec2 u2) {
-  vec2 a = w / uEGen.w;
-  vec3 p2;
-  if (riem) {
-    float a2 = dot(a, a), inv = 1.0 / (1.0 + a2);
-    p2 = transpose(uRiemannT) * vec3(2.0 * a * inv, (1.0 - a2) * inv);
-    if (p2.z <= 0.0) { u2 = vec2(0.0); return 0.0; }
-  } else {
-    p2 = normalize(vec3(a, 1.0));
-  }
-  u2 = p2.xy * zs;
-  if (dot(u2, u2) >= 1.0) return 0.0;
-  vec2 pos = uRect.xy + u2 * uRect.z;
-  return pos.x >= 0.0 && pos.x <= uCssSize.x && pos.y >= 0.0 && pos.y <= uCssSize.y ? 2.0 : 1.0;
+// from p to where its point stood at one of the five moments: x and y in the disc's radii, z toward the eye
+vec3 wayTo(mat4 way, vec3 p, bool riem) {
+  vec4 d = way * vec4(p, 1.0);
+  if (riem) return (d.xyz - p * d.w) / (1.0 + d.w);
+  float q = dot(d.xyz, 2.0 * p + d.xyz), n = sqrt(1.0 + q);
+  vec3 e = (d.xyz - p * (q / (1.0 + n))) / n;
+  return vec3(e.xy + (p.xy + e.xy) * d.w, e.z);
 }
-vec2 eWrap(vec2 w) {
-  vec2 d = uLatMode.yz - w;
+// the copy, by the lattice, of what the chart shows at the point p of its sphere that is nearest the middle of the screen: whether the picture has it, and where
+bool copyOf(vec3 p, bool riem, float zs, out vec2 pos) {
+  vec3 q = vec3(p.xy / zs, p.z);
+  if (riem) q = uRiemannT * q;
+  float below = !riem ? q.z : q.z < 0.0 ? dot(q.xy, q.xy) / (1.0 - q.z) : 1.0 + q.z;   // (as riemannDenom, fluid-shaders-common.js: by the plane's infinity 1 + q.z has no digits left)
+  vec2 w = uParam * q.xy / max(riem ? 1e-12 : 1e-6, below), d = uLatMode.yz - w;
   if (uLatMode.x > 1.5) {
     vec2 ij = floor(vec2(uLatInv.x * d.x + uLatInv.y * d.y, uLatInv.z * d.x + uLatInv.w * d.y) + 0.5);
-    return w + ij.x * uLatE.xy + ij.y * uLatE.zw;
+    w += ij.x * uLatE.xy + ij.y * uLatE.zw;
+  } else {
+    w += floor(dot(d, uLatE.xy) / max(1e-12, dot(uLatE.xy, uLatE.xy)) + 0.5) * uLatE.xy;
   }
-  float i = floor(dot(d, uLatE.xy) / max(1e-12, dot(uLatE.xy, uLatE.xy)) + 0.5);
-  return w + i * uLatE.xy;
+  w /= uParam;
+  float w2 = dot(w, w), inv = 1.0 / (1.0 + w2);
+  q = riem ? transpose(uRiemannT) * vec3(2.0 * w * inv, (1.0 - w2) * inv) : normalize(vec3(w, 1.0));
+  pos = uRect.xy + q.xy * zs * uRect.z;
+  return q.z > 0.0 && dot(q.xy, q.xy) * zs * zs < 1.0 && all(greaterThanEqual(pos, vec2(0.0))) && all(lessThanEqual(pos, uCssSize));
 }
 void main() {
-  vec2 uv0 = gl_FragCoord.xy * uDstInv, cssPos = uv0 * uCssSize, invCss = 1.0 / uCssSize;
-  vec2 u = (cssPos - uRect.xy) / uRect.z;
+  vec2 uv0 = gl_FragCoord.xy * uDstInv, cssPos = uv0 * uCssSize, u = (cssPos - uRect.xy) / uRect.z;
   float r2 = dot(u, u);
   if (r2 >= 1.0) { o = uSrcTransparent > 0.5 ? vec4(0.0) : encodeOut(sampleLin(uv0)); return; }
   bool riem = uRect.w > 1.5;
   vec3 p = vec3(u, sqrt(max(0.0, 1.0 - r2)));
-  float ph = uJit.x > 0.5 ? ${tapNoiseGlsl('uJit.y')} : uTapPhase;
+  float ph = uJit.x > 0.5 ? ${tapNoiseGlsl('uJit.y')} : uTapPhase, part = 1.0 / float(uTaps);
   vec4 acc = vec4(0.0);
   float wSum = 0.0;
-  for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
-    if (j >= uTaps) break;
-    float fj = float(j) + ph, tau = uSpan.x + fj * uSpan.y;
-    vec3 p1 = p;
-    if (riem && uOmega.w > 0.0) {
-      float ang = uOmega.w * tau, c = cos(ang), s = sin(ang);
-      p1 = p * c + cross(uOmega.xyz, p) * s + uOmega.xyz * (dot(uOmega.xyz, p) * (1.0 - c));
+  vec3 ${WAY_K.map((i) => `e${i} = wayTo(uWay[${i}], p, riem)`).join(', ')};
+  vec3 ${WAY_K.map((k) => `a${k} = ${WAY_K.map((i) => `(${WAY_FIT[i][k].toFixed(6)}) * e${i}`).join(' + ')}`).join(',\n    ')};
+  vec3 reach = ${WAY_K.map((k) => `abs(a${k})`).join(' + ')};
+  vec2 far = reach.xy * uRect.z, toUv = uRect.z / uCssSize;
+  if (reach.z < p.z && sqrt(r2) + length(reach.xy) < 1.0 && all(greaterThan(cssPos, far)) && all(lessThan(cssPos + far, uCssSize))) {
+    vec2 b0 = uv0 + a0.xy * toUv, ${WAY_K.slice(1).map((k) => `b${k} = a${k}.xy * toUv`).join(', ')};
+    for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
+      if (j >= uTaps) break;
+      float s = (float(j) + ph) * part;
+      acc += sampleLin(b0 + s * (b1 + s * (b2 + s * (b3 + s * b4))));
     }
-    vec2 w;
-    if (riem) {
-      vec3 q = uRiemannT * p1;
-      float d = q.z < 0.0 ? dot(q.xy, q.xy) / (1.0 - q.z) : 1.0 + q.z;   // (as riemannDenom, fluid-shaders-common.js: by the plane's infinity 1 + q.z has no digits left)
-      if (d < 1e-12) continue;
-      w = uEGen.w * q.xy / d;
-    } else {
-      w = uEGen.w * p1.xy / max(1e-6, p1.z);
+    wSum = float(uTaps);
+  } else {
+    for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
+      if (j >= uTaps) break;
+      float s = (float(j) + ph) * part;
+      vec3 to = p + a0 + s * (a1 + s * (a2 + s * (a3 + s * a4)));
+      vec2 pos = uRect.xy + to.xy * uRect.z, there;
+      bool faces = to.z > 0.0 && dot(to.xy, to.xy) < 1.0;
+      if (!(faces && all(greaterThanEqual(pos, vec2(0.0))) && all(lessThanEqual(pos, uCssSize)))) {
+        if (uLatMode.x > 0.5 && copyOf(to, riem, exp(uZoomSpan.x + (float(j) + ph) * uZoomSpan.y), there)) pos = there;
+        else if (!faces) continue;
+      }
+      acc += sampleLin(clamp(pos / uCssSize, vec2(0.0), vec2(1.0)));
+      wSum += 1.0;
     }
-    float th = uEGen.x * tau, c2 = cos(th), s2 = sin(th);
-    float A = abs(th) > 1e-4 ? s2 / th : 1.0 - (th * th) / 6.0;
-    float B = abs(th) > 1e-4 ? (1.0 - c2) / th : 0.5 * th;
-    w = vec2(c2 * w.x - s2 * w.y, s2 * w.x + c2 * w.y) + tau * vec2(uEGen.y * A - uEGen.z * B, uEGen.y * B + uEGen.z * A);
-    float zs = exp(uSpan.z + fj * uSpan.w);
-    vec2 u2;
-    float at = eScreenAt(w, riem, zs, u2);
-    if (at < 1.5 && uLatMode.x > 0.5) {
-      vec2 u3;
-      if (eScreenAt(eWrap(w), riem, zs, u3) > 1.5) { at = 2.0; u2 = u3; }
-    }
-    if (at < 0.5) continue;
-    acc += sampleLin(clamp((uRect.xy + u2 * uRect.z) * invCss, vec2(0.0), vec2(1.0)));
-    wSum += 1.0;
   }
   float cov = clamp(0.5 - (sqrt(r2) - 1.0) * uRect.z * uDpr, 0.0, 1.0);
   if (uSrcTransparent > 0.5) {
