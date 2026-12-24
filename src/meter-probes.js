@@ -278,7 +278,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
         stepPx: Number.isFinite(ctx.stepPx) ? ctx.stepPx : 0,
         zooming: !!ctx.zooming, sliding: !!ctx.sliding, lateFrame: !!ctx.lateFrame,
         flush: !loop.isActive(), t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
-        generation: fidelity.canvasGeneration(),
+        generation: fidelity.canvasGeneration(), marksOnly: !!disc.marksOnly?.(),
       };
       wantNonFluidProbe = false;
       if (disc.isGlActive?.() && disc.kickGlProbe) {

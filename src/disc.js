@@ -135,8 +135,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   }
   let lastDrawFluidNoMarks = false;
   let marksOver = null;                                  // (what the group's marks were drawn by, where chain-gl's canvas has them alone, over a print's own canvas: foldingProjected. The page's meters do not take it for the picture, D.isGlActive)
+  let marksOnly = false;                                 // (whether that canvas has a turning ball's marks and nothing else, the print being on one of its own: rowSphere2D, D.marksOnly)
   /** The folding pass did not draw this frame: its last options and answer are forgotten (redrawGL and blurInfo read them). */
-  const forgetDomain = () => { drew.domainOpts = null; drew.domainInfo = null; marksOver = null; };
+  const forgetDomain = () => { drew.domainOpts = null; drew.domainInfo = null; marksOver = null; marksOnly = false; };
   /** ... or it did: they are kept, chain-gl's sharp anchor is dropped, and its canvas, which the pass draws on, is shown. */
   const keepDomain = (domOpts, domRes) => {
     drew.renderPath = ROWS.folding.path;
@@ -1013,7 +1014,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       });
       const sphereInfo = drewFluidSphereGL && chainGL.blurInfo ? chainGL.blurInfo() : null;
       if (drewFluidSphereGL && sphereInfo && sphereInfo.blurActive && sphereInfo.marksInTex !== false) {
-        countSphereGL(o, f);
+        countSphereGL(o, f); marksOnly = true;
         const { marksRefSc, useViewOnRef } = f;
         const zLimS = D.sphereChart === 'globe' ? 0 : (D.sphereChart === 'projdisc' ? -0.02 : (D.sphereChart === 'lambert' ? -0.995 : -1.1));
         const hasConesS = !!(marksRefSc && marksRefSc.cones && marksRefSc.cones.some((c) => {
@@ -1810,6 +1811,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** Whether the group's marks stand on the WebGL canvas, over a print that has a canvas of its own: they are drawn again before that canvas is read, as a picture on it is. */
   D.marksOver = () => !!marksOver;
+  /** Whether that canvas shows a turning ball's marks on black: a meter's look at it is none at the print. */
+  D.marksOnly = () => marksOnly;
   D.chainGL = () => !!((chainGL && chainGL.isActive()) || (drew.domainInfo && drew.domainInfo.rendered));
   D.hasChainGL = () => !!(chainGL && chainGL.isReady());
   D.canReprojectGL = () => !!(drew.usedRimOnly && chainGL && chainGL.hasSharpAnchor && chainGL.hasSharpAnchor());

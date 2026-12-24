@@ -130,6 +130,19 @@ test('nor can one that the pane\'s own card read: a look of the view before is n
   }
 });
 
+// (his Scrolls on *532's globe, turned by the wheel: the first look at the marks' own canvas, after one at the print, was "the ground went out")
+test('a look at a turning ball\'s marks alone is compared with its like, and not with one at the print', () => {
+  const picture = (ground) => new Uint8Array(32 * 32 * 4).map((_, i) => (i % 4 === 3 ? 255 : (i >> 2) % 7 ? ground : 235));
+  const counted = (turning) => {
+    const f = createFidelityTracker();
+    const look = (ground, t, renderPath, how) => f.sampleCanvasPixels(picture(ground), 32, 32, { source: 'scrolls', t, renderPath, moving: true, stepPx: 4, ...how });
+    look(90, 1000, '2d'); look(0, 1090, '2d-blur', turning); look(0, 1180, '2d-blur', turning); look(90, 1600, '2d');
+    return f.get().pops;
+  };
+  assert.equal(counted({ marksOnly: true }), 0);
+  assert.ok(counted({}) > 0, 'where the print itself lost its ground it is a pop still');
+});
+
 // ---- the looks that wait for the card (the reason for each way stands at the top of src/canvas-probe.js)
 
 /** A page that gives a frame when it is told to, and 2D canvases whose picture is one gray. */
