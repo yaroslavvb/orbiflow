@@ -382,6 +382,11 @@ function middleOf(kappa, uv) {
  */
 const GATHERS = 0.5;
 /**
+ * Under Plain they come up sooner: from here on, and they are there when the others have landed. By now the ring of the pattern's own ground has run out to the rim (printed-unfold.js, groundOf), and Plain has no print to
+ * show on it, but one colour, which the copies have together. Until Thu 24 Dec 2026 it stood so round ∗237, a tenth of the radius wide, with no tile and no edge in it, for a third of a second.
+ */
+const RUNS_OUT = 0.74;
+/**
  * How much of the closed figure is there still. The figure that the scissors cut (body-figure.js) has its outside's colour all round under Plain, and the open tile of a surface with one side
  * shows its other side here and there: so the tile comes over the figure in the first hundredth of the way, and goes as it shuts. (The bare figures have the same: gl3.js, bareLeft)
  */
@@ -531,6 +536,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     // (at the end: the copies whose edges are drawn, of a small tile a net of thousands; and those that are drawn themselves, where the whole print is on no one sheet)
     const last = f.ball && tile >= LANDS[-1], all = f.full || last || frame.lines, net = (all && shape.net?.(f.mid)) || null, whole = all && !(net && !plain) ? shape.whole?.(f.mid) ?? shape.copies : null;
     const comes = f.full && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1, late = f.disc ? comes : 1;
+    const soon = plain && f.disc ? smooth((tile - RUNS_OUT) / (ALL_OUT - RUNS_OUT)) : late, more = plain && f.disc && !all && soon > 0 ? shape.whole?.(f.mid) : null;
     // (past the waists of its funnels nothing of the ring is seen that comes out from under the last copies; and the bells that the copies have there go when all of those are at rest, with the edges on them)
     if (pen && f.full && f.disc) pen.bells = 1 - comes;
     // (past the waist of a funnel no copy lies, however many there are, nor beside a strip: what the pattern has there comes up over the last picture of them. Beside a strip of stones that is their
@@ -691,7 +697,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       gl.uniform1f(u.uGone, frame.gone); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       copiesOver(made);
       gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform1f(u.uGone, 0);
-    } else copiesOver(made);
+    } else copiesOver(made, more ?? shape.copies);
     if (pen) edging(last, made);
     /** The copies, and the pattern itself behind them all: it comes out from under the last ones to the rim of the disc, where they end. But not beyond the waist of a funnel, where no copy lies either. */
     // (deep: they lay their depth. Not where the whole sheet comes over them)
@@ -725,19 +731,21 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       if (still) { restedOn(shape.landed.mesh); lay(shape.landed.mesh, I3, I3, (still.count - 0.75)/copies.count, () => skinStart(wear.rule, shape.home), still.indices); }
       gl.bindVertexArray(vao);
       upload(shape.flat, t);
-      const resting = !plain || !many || !theme || f.ball ? 0 : made >= 1 ? copies.count : copies.landed?.(made) ?? 0;
+      const planned = shape.copies.count, resting = !plain || !many || !theme || f.ball ? 0 : made >= 1 ? planned : shape.copies.landed?.(made) ?? 0;
       if (resting) {
-        const first = Math.min(resting, shape.copies.count);
         // (all those that rest under Plain together, as the landed ones are above; the ones that the opening had not planned come up)
         const rest = (from, to, gone) => many.draw(f, { flat: shape.flat, copies, landed: shape.landed, from, to, camera: f.camera, depth: (to - 0.75)/copies.count, side: shape.side, comma: shape.comma, inks: [theme.front, theme.back], gone });
-        rest(0, first, frame.gone > 0 ? frame.gone : 0);
-        if (late < 1 && resting > first) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
-        rest(first, resting, late < 1 ? 1 - late : frame.gone > 0 ? frame.gone : 0);
+        rest(0, resting, frame.gone > 0 ? frame.gone : 0);
+        if (soon > 0 && copies.count > planned) {
+          if (soon < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+          rest(planned, copies.count, soon < 1 ? 1 - soon : frame.gone > 0 ? frame.gone : 0);
+          if (soon < 1) gl.disable(gl.BLEND);
+        }
         gl.useProgram(p); gl.bindVertexArray(vao);
       }
-      for (let i = still?.count ?? resting; i < copies.count; ++i) {
-        const placement = copies.at(i, made);
-        if (late < 1 && i === shape.copies.count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, 1 - late); }
+      for (let i = still?.count ?? resting, n = resting ? planned : copies.count; i < n; ++i) {
+        const placement = (i < planned ? shape.copies : copies).at(i, made);
+        if (late < 1 && i === planned) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, 1 - late); }
         if (!placement) continue;
         // (one that turns over a mirror stands upright first, a sliver along an arc, and in long triangles it went out over that: the near ones, large as they are, are drawn in small ones, open-fine.js)
         const single = shape.landed?.worn?.[i] === 2, m = shape.fine && !single && copies.depth(i) < NEAR && Math.abs(det(placement)) < 1 - 1e-6 ? shape.fine : shape.flat;
