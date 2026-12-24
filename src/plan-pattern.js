@@ -163,9 +163,9 @@ export function* planSphereRest(s) {
 }
 planSphereRest.asks = done(['moving', 'holding', 'play', 'sinceMoved']);
 
-/** Are the sphere's marks made ahead, at rest. Facts: marks; canWarmMarks (the pane has the method). */
+/** Are the sphere's marks made ahead, at rest. Facts: flows (the print is one of the fluid's: a turning ball has its marks from the same faces); marks; canWarmMarks (the pane has the method). */
 export function planSphereWarm(base, s, rest) {
-  return done({ marks: !!(rest && !base.fluidOn && s.marks && s.canWarmMarks) });
+  return done({ marks: !!(rest && (!base.fluidOn || s.flows) && s.marks && s.canWarmMarks) });
 }
 
 // ─────────────────────────────────────── the hyperbolic plane and the flat one ────────────────────────────────────

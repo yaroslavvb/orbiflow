@@ -4,13 +4,14 @@
 
 import { mul, inv, apply, rot, tx, ty, dist, mdot, horo, horoDist, matDiff, lineThrough, footOn, side } from './hyp.js';
 import { modelOf, move } from './flat.js';
-import { scene, cornerFrame } from './pattern.js';
+import { scene, cornerFrame, playableNearH } from './pattern.js';
 import { featuresOf, isCorner } from './model.js';
 import { commasEuclid } from './euclid-prints.js';
 import { commasSphere } from './sphere.js';
 import { figure, kaleido, lone, lift, lifted, like, isMotif, reachOf, cornerReachOf, buildCommaPoly } from './motifs.js';
 import { inCollar } from './tree.js';
 import { cutFeat } from './scene-by-feature.js';
+import { isPort } from './marks.js';
 
 export { commasEuclid, commasSphere };
 
@@ -510,6 +511,25 @@ export function framesOf(model, theta) {
     if (x.kind === 'cusp') return horo(theta[x.i] || 0);
     return [1, 0, 0, 0, 1, 0, 0, 0, 1];
   });
+}
+
+/**
+ * Which way the pattern's own mark at the point q of the picture lies: a direction there, the first column of its frame
+ * (marks.js, markTurn, turns the mark by it), or null where no mark stands. Told by the model alone, never by the scene
+ * that the last picture was drawn from, which may be an older one.
+ */
+export function markHeadingAt(model, q, theta = []) {
+  const { kind } = model, near = kind === 'H' ? playableNearH(model, q, 0.15) : null;
+  const list = near ? near.cones.concat(near.corners.map((c) => ({ ...c, corner: true })))
+    : kind === 'H' ? [] : scene(model, kind === 'E' ? Math.hypot(q[0], q[1]) + 0.2 : 2, { cache: false }).cones.filter((c) => !isPort(c));
+  let own = null, least = 1e-4 * (kind === 'H' ? 1 + q[2] : 1);
+  for (const c of list) {
+    const d = Math.hypot(c.p[0] - q[0], c.p[1] - q[1], kind === 'E' ? 0 : c.p[2] - q[2]);
+    if (d < least) { least = d; own = c; }
+  }
+  if (!own) return null;
+  const C = own.corner || kind === 'S' ? null : framesOf(model, theta)[own.f], T = C ? mul(own.T, C) : own.T;
+  return [T[0], T[3], T[6]];
 }
 
 /**

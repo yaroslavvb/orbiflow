@@ -59,7 +59,9 @@ section('his note of Sun 13 Dec 2026, 11:01 (n-1213-110152: "when I\'m highlight
       tcOn: !!(tc && tc.over && tc.over.on),
       overSpotInk: inkInBox(ov, spot[0], spot[1], 14, 40),
       c2SpotInk: inkInBox(c2, spot[0], spot[1], 12, 20),
-      nearestSpot: nearestOverSpot(),
+      // (the middle of the lit mark: it lies as the surface does since 24 Dec 2026, and the pixel of it that is nearest to the
+      // window's middle may be the end of a tail, where the pane's own mark, which is smaller, has no ink)
+      nearestSpot: tc && tc.over && tc.over.mark ? [tc.over.mark.x, tc.over.mark.y].map((v) => Math.round((v * ov.width) / ov.clientWidth)) : nearestOverSpot(),
     };
   }, probeBox);
 

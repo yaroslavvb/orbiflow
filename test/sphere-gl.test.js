@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 
 import { mulSO3, transpSO3, rodriguesSO3, logSO3, sphereDeltaOmega, chooseSphereBlurPlan, directSphereTaps, directSphereRotations, sphereTurnBank, globeMapWindow, chooseChartBlurTaps, sphereShutterMoments, SPHERE_MAX_TAPS, SPHERE_CHART_MAX_TAPS } from '../src/sphere-shutter.js';
 import { traceSphereRibbonOnFace, buildDashedRibbons } from '../src/sphere-cube-faces.js';
-import { createSphereCubemapPass, sheetInk } from '../src/sphere-gl.js';
+import { createSphereCubemapPass, sheetInk, ballInk } from '../src/sphere-gl.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { collarsSphere, sceneSphere } from '../src/sphere.js';
-import { sphereChartGeom, sheetOf } from '../src/sphere-chart.js';
+import { sphereChartGeom, sheetOf, sphereScaleAt, unprojectSphere, onKnot } from '../src/sphere-chart.js';
 import { standSphere } from '../src/sphere.js';
-import { chartMarkSize } from '../src/sphere-marks.js';
+import { chartMarkSize, globeMarkRadius } from '../src/sphere-marks.js';
 import { markRefScale } from '../src/marks.js';
 import { apply3 } from '../src/gl-math.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
@@ -98,6 +98,8 @@ function cardPass(caps = {}) {
       return { info, events, draws: events.filter((e) => e.kind && !e.warm), faces: events.filter((e) => e.face).length };
     }),
     warmMarks: (more = {}, ms = 1000) => at(ms, () => pass.warmMarks(args(more))),
+    /** The same, with how many faces it painted. */
+    warm: (more = {}, ms = 1000) => at(ms, () => { const said = pass.warmMarks(args(more)); return { said, faces: events.filter((e) => e.face).length }; }),
   };
 }
 const turnOf = (wx, wy, wz) => ({ wx, wy, wz, radPerSec: Math.hypot(wx, wy, wz) });
@@ -694,7 +696,84 @@ test('sphere-gl: on Lee\'s triangle and Mercator\'s strip a mark of the moving p
       }
     }
   }
-  for (const chart of ['globe', 'stereo', 'peirce', 'lambert']) assert.equal(sheetInk(sphereChartGeom(chart, 1705, 1082, [0, 0], 1), VIEW, 2 / 1024), null, chart);
+  for (const chart of ['globe', 'stereo', 'projdisc', 'lambert', 'peirce']) assert.equal(sheetInk(sphereChartGeom(chart, 1705, 1082, [0, 0], 1), VIEW, 2 / 1024), null, chart);
+});
+
+// The other charts of the ball: a mark goes all over the picture as the ball turns, and there is one size for all. It was that of
+// zoom 1 at every zoom: on a globe at zoom 4 a mark of 5 px was one of 19 in every picture of a turn (his note of Wed 23 Dec
+// 2026, 12:51: the marks are to stay as they are "when I'm moving"; found beside it).
+test('sphere-gl: on the globe and the other charts of the ball a mark of the moving picture is as large as the one at rest at every zoom, and so is the pen of the dashes', () => {
+  const said = [];
+  for (const chart of ['globe', 'projdisc', 'lambert', 'stereo']) for (const { viewport: v } of DEVICES) for (const zoom of [0.6, 1, 1.5, 2.5, 4]) for (const fluid of [true, false]) {
+    const G = sphereChartGeom(chart, v.width, v.height, [0, 0], zoom), ink = ballInk(G, fluid), { ang, dot } = ink.mark(null);
+    const off = [];
+    for (let i = 0; i < 20; i++) for (let j = 0; j < 14; j++) {
+      const at = unprojectSphere(G, ((i + 0.5) * v.width) / 20, ((j + 0.5) * v.height) / 14);
+      if (!at) continue;
+      const k = sphereScaleAt(G, at.p), { r } = chart === 'globe' ? { r: globeMarkRadius(G.Rpx) } : chartMarkSize(k, markRefScale('S', G));
+      off.push((ang * k) / r);
+    }
+    assert.equal(dot, false);
+    const mean = Math.exp(off.reduce((a, x) => a + Math.log(x), 0) / off.length), most = Math.max(...off), least = Math.min(...off);
+    if (Math.abs(mean - 1) > 0.05) said.push(`${chart} at ${v.width}, zoom ${zoom}: ${mean.toFixed(2)} of its size on the average`);
+    if (chart !== 'stereo' && !(most < 1.05 && least > 0.95)) said.push(`${chart} at ${v.width}, zoom ${zoom}: ${least.toFixed(2)} to ${most.toFixed(2)} of its size`);
+  }
+  assert.deepEqual(said, []);
+});
+
+test('sphere-gl: on Peirce\'s square one size does for all the marks, wherever the ball has turned to, but for one hard by a knot', () => {
+  const off = [];
+  for (const { viewport: v } of DEVICES) for (const zoom of [0.6, 1, 2.5]) for (const sig of ['532', '*332', '*432', '3*2']) {
+    const G = sphereChartGeom('peirce', v.width, v.height, [0, 0], zoom), { ang } = ballInk(G, true).mark(null), cones = sceneSphere({ ...makeModel(parseSignature(sig)).st, view: [1, 0, 0, 0, 1, 0, 0, 0, 1] }).cones;
+    for (const a of [0, 0.5, 1, 1.5]) for (const c of cones) { const p = apply3(rodriguesSO3(0.6 * a, 0.7 * a, 0.39 * a), c.p), k = sphereScaleAt(G, p); if (!onKnot('peirce', p, 0.25)) off.push((ang * k) / chartMarkSize(k, markRefScale('S', G)).r); }
+  }
+  off.sort((a, b) => a - b);
+  const [few, half, most] = [0.05, 0.5, 0.95].map((u) => off[Math.floor(u * off.length)]);
+  assert.ok(few > 0.75 && Math.abs(half - 1) < 0.15 && most < 1.4, `${off.length} marks: ${few.toFixed(2)}, ${half.toFixed(2)}, ${most.toFixed(2)} of their size at rest`);
+});
+
+// The first form of this, of 24 Dec 2026, laid them in the first picture of the next turn: 77 to 200 ms of it in WebKit, after every zoom of a twentieth, where the page before took 1 to 3.
+test('sphere-gl: the marks of a zoom are laid into the faces at the next rest, over a fluid one face at a time, and no picture of a turn paints a face for it, however soon it begins', () => {
+  const turning = { kind: 'S', omega: turnOf(0, 2, 0), open: 1 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 1 };
+  for (const sphereChart of ['globe', 'stereo', 'lambert', 'projdisc', 'peirce']) for (const fluidMarks of [false, true]) {
+    const c = cardPass(), o = { ...PRINT, fluidMarks }, name = `${sphereChart}${fluidMarks ? ' over a fluid' : ''}`;
+    let ms = 1000;
+    const at = (zoom) => ({ sphereChart, o, zoom, Rpx: sphereChart === 'globe' ? LAPTOP.Rpx * zoom : LAPTOP.Rpx }), rest = (zoom) => { if (!fluidMarks) c.frame(at(zoom), (ms += 500)); };
+    const warm = (zoom) => { const by = []; for (let i = 0; i < 9; i++) { const { said, faces } = c.warm(at(zoom), (ms += 16)); by.push(faces); if (said !== 'more') break; } return by; };
+    const turn = (zoom) => { const f = [c.frame({ ...at(zoom), motion: turning }, (ms += 500))]; for (let i = 0; i < 5; i++) f.push(c.frame({ ...at(zoom), motion: turning }, (ms += 16))); return f.map((x) => x.faces); };
+    rest(1);
+    assert.deepEqual(warm(1), fluidMarks ? [1, 1, 1, 1, 1, 1] : [6], `${name}: the first rest`);
+    assert.deepEqual(turn(1), [0, 0, 0, 0, 0, 0], name);
+    // (in the stereographic chart a larger ball is also seen less far out, and its marks may come to the same size again)
+    const size = (zoom) => ballInk(sphereChartGeom(sphereChart, LAPTOP.W, LAPTOP.H, null, zoom), fluidMarks).key;
+    let was = 1;
+    for (const zoom of [1.15, 1, 1.12, 1.4]) {
+      const anew = size(zoom) !== size(was);
+      was = zoom;
+      rest(zoom);
+      assert.deepEqual(turn(zoom), [0, 0, 0, 0, 0, 0], `${name}, zoom ${zoom}: a turn that begins at once has the faces that are there`);
+      rest(zoom);
+      assert.deepEqual(warm(zoom), !anew ? [0] : fluidMarks ? [1, 1, 1, 1, 1, 1] : [6], `${name}, zoom ${zoom}: its own at the next rest, in the place of those`);
+      assert.deepEqual(turn(zoom), [0, 0, 0, 0, 0, 0], `${name}, zoom ${zoom}: and the turn after that has them`);
+      assert.deepEqual(warm(zoom), [0], `${name}: they are kept`);
+    }
+    // (a pinch within a turn: they stay as they were when it began)
+    let painted = 0;
+    c.frame({ ...at(1.4), motion: turning }, (ms += 500));
+    for (let i = 1; i <= 20; i++) painted += c.frame({ ...at(1.4 * 1.01 ** i), motion: turning }, (ms += 16)).faces;
+    assert.equal(painted, 0, name);
+  }
+});
+
+test('sphere-gl: a turn that comes while a fluid\'s faces are being laid: a set that never was whole is finished in its first picture, and one that had its marks at another size goes on a face a picture', () => {
+  const turning = { kind: 'S', omega: turnOf(0, 2, 0), open: 1 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 1 }, c = cardPass(), o = { ...PRINT, fluidMarks: true };
+  const at = (zoom, more = {}) => ({ o, zoom, Rpx: LAPTOP.Rpx * zoom, ...more });
+  let ms = 1000;
+  assert.equal(c.warm(at(1), (ms += 16)).said, 'more'); c.warm(at(1), (ms += 16));
+  assert.deepEqual([1, 2, 3].map(() => c.frame(at(1, { motion: turning }), (ms += 16)).faces), [4, 0, 0]);
+  c.warm(at(1.5), (ms += 500)); c.warm(at(1.5), (ms += 16));
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(() => c.frame(at(1.5, { motion: turning }), (ms += 16)).faces), [1, 1, 1, 1, 0, 0]);
+  assert.equal(c.warm(at(1.5), (ms += 500)).said, true);
 });
 
 test('sphere-gl: a sheet\'s marks are made at rest for the place and the zoom it stands at, and a drag, Play, a pinch and a turn of the ball paint no face again', () => {

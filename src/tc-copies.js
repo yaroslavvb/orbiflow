@@ -30,6 +30,16 @@ export function headingH(p, v, off = null) {
   return [t[0] / l, t[1] / l, t[2] / l];
 }
 
+/** The unit direction at the point p in which v lies there: a direction, or (S, H) a point of the model. */
+export function headingAt(kind, p, v) {
+  if (kind === 'H') return headingH(p, v);
+  if (kind === 'S') { const k = dot3(v, p); return unit3([v[0] - k * p[0], v[1] - k * p[1], v[2] - k * p[2]]); }
+  const l = Math.hypot(v[0], v[1]) || 1;
+  return [v[0] / l, v[1] / l, 0];
+}
+/** How far the point beside a turn's centre that tells the heading of its mark stands from it (near[2]; the plane: in the piece's scale). */
+const BESIDE = 1e-3;
+
 /** H: the foot c0 of the point x on the line with the unit normal n, the line's unit direction d there, and k = ⟨x, n⟩. */
 export function footH(n, x) {
   const k = mink(x, n), f = [x[0] - k * n[0], x[1] - k * n[1], x[2] - k * n[2]], l = Math.sqrt(Math.max(1e-300, -mink(f, f)));
@@ -112,7 +122,8 @@ export function copiesInView(grp, at, W, H, from = null, most = 900) {
 /**
  * What the generator is drawn by: { line, dashed, centre, near, way, horo }, each null where it has none.
  *   line    E: { n, c }, the line { x : n·x = c } with n a unit vector; S, H: the unit normal of { x : ⟨x, n⟩ = 0 }
- *   centre  a turn's centre; `near`: a point near it and where a quarter of the turn takes that point
+ *   centre  a turn's centre; `near`: a point near it and where a quarter of the turn takes that point; and a third, hard by
+ *           the centre, in the direction in which the mark lies (headFigure). A copy has the images of all three
  *   way     [p0, M p0] of a slide of the plane, which has no line of its own
  *   horo    H, a turn about a point at infinity: { n, p, A }, the curve s ↦ exp(s A) p it moves the piece's point p
  *           along (n: that point at infinity, a lightlike vector)
@@ -139,6 +150,16 @@ export function figureOf(kind, p0, M, shapes) {
     out.horo = { n, p: Array.from(p0), A };
   }
   return out;
+}
+
+/**
+ * The mark of the turn `fig` lies the way the direction v goes: the pattern's own mark at the centre lies so (commas.js,
+ * markHeadingAt), and every copy's as the symmetry that makes the copy carries it. Null: no mark stands there, and any
+ * way will do that goes with the surface.
+ */
+export function headFigure(fig, v, scale = 1) {
+  const { kind, centre: c, near: [a] } = fig, dir = headingAt(kind, c, v || (kind === 'E' ? [a[0] - c[0], a[1] - c[1]] : a));
+  fig.near[2] = fixOf(kind)(pointAlong(kind, c, dir, BESIDE * (kind === 'E' ? scale : 1)));
 }
 
 /** A line of the plane by its unit normal, one of the two ways to say it. */
@@ -372,17 +393,18 @@ export function horoCurve(horo, C = null) {
 /** A short way from a to b (the plane). */
 export const wayCurve = ([a, b]) => ({ f: (t) => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), 1], ts: [0, 0.5, 1] });
 
-const DEEP = 9, FLAT = 0.35;
+const DEEP = 9, FLAT = 0.35, NEAR = 5;
 /**
  * The curve on the canvas: { rows: [[[x, y]…]…], long, size }. The rows are cut where the chart does not show the
  * curve or tears it apart; between two places the curve is followed until it is straight to a third of a pixel.
  * `long`: how many px of it lie on the canvas; `size`: the largest number of px that a unit of the curve's own length
  * takes between two of the places looked at first (`far(t0, t1)`: the curve's length between them, by default t1 − t0).
+ * `out`: how far beside the canvas it is still followed, px.
  */
-export function traceCurve({ f, ts, far }, at, W, H) {
+export function traceCurve({ f, ts, far }, at, W, H, out = 40) {
   const rows = [];
   let row = null, long = 0, size = 0;
-  const out = 40, off = (a, b, m) => (a[0] < -out && b[0] < -out && m[0] < -out) || (a[0] > W + out && b[0] > W + out && m[0] > W + out)
+  const off = (a, b, m) => (a[0] < -out && b[0] < -out && m[0] < -out) || (a[0] > W + out && b[0] > W + out && m[0] > W + out)
     || (a[1] < -out && b[1] < -out && m[1] < -out) || (a[1] > H + out && b[1] > H + out && m[1] > H + out);
   const inside = (p) => p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H;
   const step = (a, b) => {
@@ -394,6 +416,8 @@ export function traceCurve({ f, ts, far }, at, W, H) {
     if (!a && !b) { row = null; return; }
     const gap = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : Infinity;
     if (d >= DEEP) { if (gap < 12) step(a, b); else row = null; return; }
+    // (two places of it that near are joined as they are: of the many small copies towards a rim that is half of the reckoning)
+    if (gap < NEAR && inside(a) && inside(b)) { step(a, b); return; }
     const tm = (ta + tb) / 2, m = at(f(tm));
     if (a && b && m) {
       if (off(a, b, m)) { row = null; return; }

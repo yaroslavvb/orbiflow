@@ -1,7 +1,7 @@
 // pattern-ghost.js — The ghosts of the pattern in motion: how far a frame took it, how much of that way the shutter of its painter was open
-// for, and whether its marks rode sharp over it.
+// for, and whether its marks rode sharp over it, the generator's that is lit over the picture (tc-over.js) among them.
 
-import { hasUnblurredPatternMarks, resolveEffectiveGhostHz } from './ghost-model.js';
+import { GAP_SEEN_PX, hasUnblurredPatternMarks, resolveEffectiveGhostHz } from './ghost-model.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { readWavesGl } from './waves-probe.js';
 
@@ -27,7 +27,7 @@ const painterExposure = (bInfo, blurNow) => ({
 const anyMark = ({ off, cones, lines, segs, glides, ideal }) => !off && ((cones || 0) + (lines || 0) + (segs || 0) + (glides || 0) + (ideal || 0) > 0);
 
 export function createPatternGhost({
-  meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags,
+  meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, getLit = () => null,
 }) {
   const { fidelity, syncMon } = meter;
 
@@ -57,7 +57,12 @@ export function createPatternGhost({
     const sharp = drew ? drew === 'sharp' : Boolean(hasUnblurredPatternMarks({
       isFluid: isFluidNow, blurActive: blurNow, renderPath, marksShown, marksVisible, namesVisible: false, blurInfo: bInfo,
     }));
-    return { drew, sharp };
+    // The lit generator lies on a canvas of its own and says itself how far it went sharp. Until Wed 23 Dec 2026 nobody
+    // asked it: his yellow marks of 3333 went 18 px a picture, sharp over a blurred pattern, and the line at the top said
+    // 0 ghosts (17:29, "I can see clear ghosting as it's moving"). It goes less far than the picture's rim, and is graded by its own way.
+    const lit = getLit(), litPx = lit && lit.sharpPx > GAP_SEEN_PX ? lit.sharpPx : 0;
+    if (litPx) return { drew: 'sharp', sharp: true, stepPx: sharp ? null : litPx };
+    return { drew: lit && lit.exposed && !sharp && drew !== 'exposed' ? 'exposed' : drew, sharp, stepPx: null };
   }
 
   /** The ghosts of a picture in motion: its step against what of the step its shutter had open, and against the marks that ride sharp over it. */
@@ -72,7 +77,7 @@ export function createPatternGhost({
     // ran. Never reuse the previous moving frame's ghost measurement.
     if (f.shown2Now && m?.kind === 'S' && activeChart() === 'globe' && shutter.active) f.exposurePx = stepPx;
     const marks = marksOf(f, bInfo);
-    tell.ghost({ stepPx, zoomPx: camMotion.zoomPx, t, dtMs, drawHz: resolveEffectiveGhostHz(syncMon.drawHz() || 60, dtMs) }, {
+    tell.ghost({ stepPx: marks.stepPx ?? stepPx, zoomPx: camMotion.zoomPx, t, dtMs, drawHz: resolveEffectiveGhostHz(syncMon.drawHz() || 60, dtMs) }, {
       blurActive: shutter.active, generatorDraw: marks.drew, unblurredMarks: marks.sharp, ...(marks.sharp ? { ghostSource: 'generators' } : {}),
       blurTaps: shutter.taps, blurPasses: shutter.passes, blurJitter: shutter.jitter,
       tentTravel: motion?.flowTaps?.tentTravel, prevTravel: motion?.flowTaps?.prevTravel, blurSteps: shutter.steps,
