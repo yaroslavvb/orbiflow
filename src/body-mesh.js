@@ -32,8 +32,6 @@ import { apply, det, dist, FLIP_Y, inv, mdot, mul, toOrigin, unitPt } from './hy
 import { makeModel, sigOf, sigToken } from './model.js';
 import { printedUnfold } from './printed-unfold.js';
 import { HOME_EYE } from './round-plate.js';
-import { skinMap } from './skin-map.js';
-import { createSheet } from './skin-cut.js';
 import { wornShape } from './skin-sheet.js';
 import { axesOf, qmul, rollQ, viewOf } from './turn.js';
 
@@ -304,9 +302,6 @@ function turnsLeft(P, tri) {
   return sum;
 }
 
-/** An edge of a painted sheet is no longer than this in the pattern, where halving it twice can see to that (as skin-sheet.js has it). */
-const LONGEST = 0.2;
-
 /** The middle of a disc that holds the places, near enough: a step toward the farthest of them, shorter each time. */
 function middleOf(P) {
   let c = [0, 0, 1];
@@ -320,23 +315,22 @@ function middleOf(P) {
   return c;
 }
 
-/** Any other surface whose figure wears its print: the ball with its tubes, laid out again to the last digit (the page's own mesh keeps its places in short numbers). */
+/**
+ * Any other surface whose figure wears its print: that figure as it is painted (skin-sheet.js), point for point, so that nothing moves when the scissors are taken. Its places are told in full there. Its
+ * light is its own too: where a cross-cap is sewn the sheet comes back with its other side out, and normals added up over that seam would come to nothing. (There they point inward.)
+ */
 function paintedBody(home) {
-  const worn = wornShape(home);
-  if (!worn || worn.kappa !== 1 || !worn.sheet.scene.hyp || !worn.sheet.scene.hyp.mesh) return null;
-  const { sheet } = worn, prefer = (a, b) => { const f = b.cls === undefined ? null : sheet.featOf(b.cls); return f && a.f !== undefined && f.f === a.f ? 1 : 0; };
-  const map = skinMap(sheet.home, sheet.scene, prefer);
-  if (!map) return null;
-  const sheetOf = createSheet(sheet.scene, sheet.pos);
-  sheetOf.cut(map.lines);
-  sheetOf.refine(map.place, LONGEST);
-  const cut = sheetOf.done(), n = cut.piece.length, P = new Float64Array(3 * n), tri = Uint32Array.from(cut.tri);
-  for (let i = 0; i < n; i++) P.set(map.place(cut.U.subarray(3 * i, 3 * i + 3), cut.piece[i]), 3 * i);
+  const worn = wornShape(home), mesh = worn && worn.kappa === 1 ? worn.mesh.at(1) : null;
+  if (!mesh || !mesh.places) return null;
+  const P = Float64Array.from(mesh.places), tri = Uint32Array.from(mesh.tri);
+  let back = worn.home;
+  // (told mirrored where its frame is of the other hand, as in pillowBody)
+  if (det(back) < 0) { for (let i = 0; i < P.length; i += 3) P.set(apply(FLIP_Y, P.subarray(i, i + 3)), i); back = mul(back, FLIP_Y); }
   // counter-clockwise in the pattern
   if (turnsLeft(P, tri) < 0) for (let j = 0; j < tri.length; j += 3) { const x = tri[j + 1]; tri[j + 1] = tri[j + 2]; tri[j + 2] = x; }
   const eye = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)), about = toOrigin(middleOf(P));
   for (let i = 0; i < P.length; i += 3) P.set(unitPt(apply(about, P.subarray(i, i + 3))), i);
-  return { X: Float64Array.from(cut.pos), P, tri, size: sheet.radius, middle: sheet.centre.slice(), centre: inv(about), smooth: false, eye: eye.e, up: eye.u };
+  return { X: Float64Array.from(mesh.pos), N: Float64Array.from(mesh.norm, (v) => -v), P, tri, size: worn.radius, middle: worn.centre.slice(), centre: mul(back, inv(about)), smooth: false, eye: eye.e, up: eye.u };
 }
 
 const bodies = new Map();
@@ -350,7 +344,7 @@ export function closedBody(model) {
   try { body = (st.H === 2 || st.H === 3) && st.pants.length === 2 * (st.H - 1) ? smoothBody(home) : drawsHypPillow(home) ? pillowBody(home) : paintedBody(home); } catch { body = null; }
   if (body) {
     const weld = sewn(body.X, epsOf(body));
-    body = { ...body, home, n: body.X.length / 3, weld, N: litAsOne(body.X, body.tri, weld, wayOf(body.X, body.tri)) };
+    body = { ...body, home, n: body.X.length / 3, weld, N: body.N || litAsOne(body.X, body.tri, weld, wayOf(body.X, body.tri)) };
   }
   bodies.set(key, body);
   // (a few surfaces are kept: he goes to and fro between them)

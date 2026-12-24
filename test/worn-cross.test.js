@@ -9,10 +9,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apartOn, cutsOf, makeModel, parseSignature, setLen, setTw } from './_skin-helpers.js';
+import { bodyAfter, bodyFor, inHexagons } from '../src/body-map.js';
+import { closedBody } from '../src/body-mesh.js';
 import { stripHeight } from '../src/collars-h.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { FRIEZE_STRIP_SCALE, ROSETTE_VIEW, rosetteOfKey } from '../src/euclid-rosette.js';
-import { apply, inv, mcross, mdot, reflect, triArea, unitLn } from '../src/hyp.js';
+import { apply, det, dist, inv, mcross, mdot, reflect, triArea, unitLn } from '../src/hyp.js';
+import { doCut, endTokens } from '../src/model.js';
 import { leftAt } from '../src/rim.js';
 import { crossKeyOf } from '../src/skin-cross.js';
 import { bandOn, cupOn } from '../src/skin-crown.js';
@@ -358,4 +361,30 @@ test('two surfaces that are not the same have two sheets, also where Unfold has 
   const names = [...CROSS.filter((s) => s !== '*x2'), ...HANDLES, ...STRIPS, ...ROSETTES, ...MOUTHS, '*243x', '2*243x', '3*234x', '32*x', 'ff', 'f*', 'fx', '22f'], by = new Map();
   for (const s of names) { const key = sheetKeyOf(model(s)); assert.ok(key && !by.has(key), `${s} and ${by.get(key)} have the key ${key}`); by.set(key, s); }
   assert.equal(sheetKeyOf(model('*x2')), sheetKeyOf(model('*2x')), 'one surface, however it is written');
+});
+
+test('with the scissors on it is this figure that is cut: every point stands where it stood, wears what it wore and has its light, and a cut of his lays the whole surface on it again', () => {
+  /** As much as the surface, and nothing turned over. (A cross-cap has no front and back: which way round a hexagon lies is told by the motion that carries it there.) */
+  const whole = (B, m, why) => {
+    const Q = inHexagons(B, m), at = (i) => Q.subarray(3 * i, 3 * i + 3);
+    let sum = 0, over = 0;
+    B.triTile.forEach((t, j) => { const a = Math.sign(det(B.tiles.list[t].M)) * triArea(at(B.tri[3 * j]), at(B.tri[3 * j + 1]), at(B.tri[3 * j + 2])); sum += a; if (a < -1e-9) over++; });
+    assert.ok(!over && Math.abs(sum - areaOfState(m.st)) < 1e-6, `${why}: ${over} triangles turned over, area ${sum} of ${areaOfState(m.st)}`);
+  };
+  for (const [s, ends] of [['33x', null], ['22xx', '01'], ['225x', '02'], ['2*x', null], ['o2x', null]]) {
+    const m = model(s), shape = wornShape(m), { pos, norm } = shape.mesh.at(1), b = closedBody(m), B = bodyFor(m);
+    assert.ok(b && B, `${s} has no body`);
+    assert.deepEqual([b.n, b.size, b.middle], [pos.length / 3, shape.radius, shape.centre], s);
+    let far = 0, light = 0, off = 0;
+    for (let i = 0; i < b.n; i++) {
+      off = Math.max(off, dist(apply(b.centre, b.P.subarray(3 * i, 3 * i + 3)), placeOf(shape, i)));
+      for (let k = 3 * i; k < 3 * i + 3; k++) { far = Math.max(far, Math.abs(b.X[k] - pos[k])); light = Math.max(light, Math.abs(b.N[k] + norm[k])); }
+    }
+    assert.ok(far === 0 && light === 0 && off < 1e-6, `${s}: a point has moved by ${far}, its light by ${light}, its place by ${off}`);
+    whole(B, m, s);
+    if (!ends) continue;
+    const before = { ...m }, tok = endTokens(m);
+    doCut(m, tok.end(ends[0]), tok.end(ends[1]));
+    whole(bodyAfter(B, before, m), m, `${s} cut about ${ends}`);
+  }
 });
