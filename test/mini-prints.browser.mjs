@@ -3,81 +3,186 @@
 import assert from 'node:assert/strict';
 import { charts } from '../mini/charts.js';
 import { homeOf } from '../mini/fold.js';
-import { apply, mul, range } from '../mini/math.js';
+import { apply, clamp, mix, mul, near, range, total } from '../mini/math.js';
 import { COLORS } from '../mini/palette.js';
 import { prints } from '../mini/prints.js';
 import pebbles from '../mini/prints/pebbles.js';
 import { surface } from '../mini/surface.js';
 import { pieceAt, stoneAt } from '../mini/test/kit.js';
+import { EDGE_RIB, EDGE_WMAX } from '../src/hyp-pieces.js';
+import { CUT_RIB, CUT_WMAX, PANTS_INK } from '../src/pants-look.js';
 import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
+import { BOUND_RIB, BOUND_WMAX } from '../src/subtiling.js';
 import { probe } from './mini-probe.mjs';
 
 const rgb = (hex) => hex.match(/\w\w/g).map((x) => parseInt(x, 16));
-const black = [0, 0, 0];
-// The colors around these places of the window, in CSS pixels.
+// The colors at these places of the window, in CSS pixels.
 function read(places) {
   draw();
-  const canvas = document.querySelector('canvas'),
-    gl = canvas.getContext('webgl2'),
-    fine = canvas.width / innerWidth;
+  const gl = document.querySelector('canvas').getContext('webgl2'),
+    { drawingBufferWidth: w, drawingBufferHeight: h } = gl,
+    fine = w / innerWidth,
+    rgba = new Uint8Array(4 * w * h);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
   return places.map(([x, y]) => {
-    const pixel = new Uint8Array(4);
-    gl.readPixels(x * fine, canvas.height - y * fine, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    return [...pixel.slice(0, 3)];
+    const i = 4 * (w * Math.floor(h - y * fine) + Math.floor(x * fine));
+    return [...rgba.subarray(i, i + 3)];
   });
 }
 
+// The color of Quotient from the distances to its lines, which are as wide as in the full app: so
+// much on the surface, and at most so many pixels.
+const tones = QUOTIENT_PALETTE.map((pair) => pair.map(rgb));
+const ink = rgb(PANTS_INK);
+const ground = [19, 19, 23];
+const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
+function cover([rib, most], far, pixel) {
+  const wide = Math.min((2 * rib) / pixel, most);
+  return clamp(Math.min(wide, wide / 2 - far / pixel + 0.5), 0, 1);
+}
+function flagAt({ hue, side, ray, seam }, pixel) {
+  const [light, deep] = tones[hue];
+  const plain = blend(deep, light, 0.5 + 0.5 * side * Math.min(1, (2 * Math.min(ray, seam)) / pixel));
+  const thin = Math.max(
+    cover([EDGE_RIB, EDGE_WMAX], ray, pixel),
+    cover([BOUND_RIB, BOUND_WMAX], seam, pixel),
+  );
+  return blend(
+    plain,
+    deep.map((v) => v / 2),
+    thin,
+  );
+}
+const painted = (piece, pixel) =>
+  blend(piece.hue == null ? ground : flagAt(piece, pixel), ink, cover([CUT_RIB, CUT_WMAX], piece.cut, pixel));
+
 await probe(async (open) => {
   const page = await open('#k=*642&paused=1');
-  // Everywhere but close to a border the pixels have the color of the rule. That tells it for a
-  // frame of the cell, which the camera and the fold find here in doubles.
-  async function compare({ sig, chart: id, print }, ruleOf, colors) {
-    const show = (patch) => (mini.change(patch), draw(3).views[0]);
-    const { matrix, center, radius } = await page.evaluate(show, { sig, print, chart: id });
+  const show = (patch) => (mini.change(patch), draw(3).views[0]);
+  const off = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  const from = ([x, y], r, angle) => [x + r * Math.cos(angle), y + r * Math.sin(angle)];
+  // Stand so many units up the first cusp of a surface, with the cusp at the bottom of the view.
+  function poseUp(scene, up) {
+    const { frame } = scene.features.find((f) => f.order === Infinity);
+    const matrix = homeOf(scene, mul(frame, scene.G.slide(up, -Math.PI / 2)));
+    return { matrix, copy: [0, 0, 1, scene.G.hand(matrix)] };
+  }
+  // Show a view, and give the color of its rule at a place of the window. The camera and the fold find
+  // the frame of the cell there in doubles, and the rule gets the length of a pixel too.
+  async function look({ sig, chart: id, print, up }, ruleOf) {
     const scene = surface(sig);
-    const chart = charts.find((c) => (id ? c.id === id : c.kind === scene.kind));
+    const { G, kind } = scene;
+    const pose = up ? poseUp(scene, up) : undefined;
+    const { matrix, center, radius } = await page.evaluate(show, { sig, print, chart: id, pose });
+    const chart = charts.find((c) => (id ? c.id === id : c.kind === kind));
     const rule = ruleOf(scene);
-    function colorAt([x, y]) {
-      const z = [(x - center[0]) / radius, (center[1] - y) / radius];
-      if (chart.edge(z) * radius > 9) return rule(homeOf(scene, mul(matrix, scene.G.lift(chart.toModel(z)))));
+    // One fold ends after a hundred steps, and up there a pixel can be thousands away.
+    function home(frame) {
+      const next = homeOf(scene, frame);
+      return near(next, frame) ? next : home(next);
     }
-    const beside = ([x, y], r, angle) => [x + r * Math.cos(angle), y + r * Math.sin(angle)];
-    const spots = range(600).flatMap((i) => {
-      const at = beside(center, radius * Math.sqrt(i / 600), 2.4 * i);
+    const seen = ([x, y]) => [(x - center[0]) / radius, (center[1] - y) / radius];
+    function colorAt([x, y]) {
+      if (chart.edge(seen([x, y])) * radius < 9) return;
+      const [p, ...beside] = [
+        [x, y],
+        [x + 1, y],
+        [x, y + 1],
+      ].map((at) => chart.toModel(seen(at)));
+      const pixel = Math.hypot(...beside.map((q) => G.dist(p, q))) / Math.SQRT2;
+      return rule(home(mul(matrix, G.lift(p))), pixel);
+    }
+    // The middles of so many pixels, all over the picture.
+    const places = (count) =>
+      range(count).map((i) =>
+        from(center, radius * Math.sqrt(i / count), 2.4 * i).map((x) => Math.floor(x) + 0.5),
+      );
+    return { colorAt, places, center, radius };
+  }
+  // Wherever the rule has one color so many pixels around, the pixel has it too.
+  async function compare({ around, count = 600, ...view }, ruleOf) {
+    const { colorAt, places } = await look(view, ruleOf);
+    const spots = places(count).flatMap((at) => {
       const color = colorAt(at);
-      const around = range(8).every((k) => String(colorAt(beside(at, 4, (k * Math.PI) / 4))) === String(color));
-      return color && around ? [{ at, color }] : [];
+      const clear = (k) => off(colorAt(from(at, around, (k * Math.PI) / 4)) ?? [999], color) < 3;
+      return color && range(8).every(clear) ? [{ at, color }] : [];
     });
-    const pixels = await page.evaluate(read, spots.map((s) => s.at));
-    const off = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
-    const wrong = spots.filter(({ color }, i) => colors.some((c) => off(c, pixels[i]) < off(color, pixels[i])));
-    assert.ok(spots.length > 100, `${print} of ${sig}: ${spots.length} places`);
-    assert.equal(wrong.length, 0, `${print} of ${sig} is wrong at ${wrong.length} of ${spots.length} places`);
+    const pixels = await page.evaluate(
+      read,
+      spots.map((s) => s.at),
+    );
+    const wrong = spots.filter(({ color }, i) => off(color, pixels[i]) > 6);
+    const where = `${view.print} of ${view.sig}${view.up ? ' up a cusp' : ''}`;
+    assert.ok(spots.length > 100, `${where} has ${spots.length} places`);
+    assert.equal(wrong.length, 0, `${where} is wrong at ${wrong.length} of ${spots.length} places`);
+    return spots;
   }
 
-  const tones = QUOTIENT_PALETTE.map((pair) => pair.map(rgb));
-  for (const [sig, chart] of [['ooo'], ['ooo', 'band'], ['2*32'], ['fff'], ['2222'], ['632', 'proj'], ['3*2'], ['532', 'peirce']])
-    await compare(
-      { sig, chart, print: 'quotient' },
-      (scene) => (frame) => {
-        const { hue, side } = pieceAt(scene, frame);
-        return hue == null ? black : tones[hue][side > 0 ? 0 : 1];
-      },
-      [black, ...tones.flat()],
-    );
+  // Up a cusp the triangles get narrower than their lines, and a pixel is far from its own cell.
+  const quotientOf = (scene) => (frame, pixel) => painted(pieceAt(scene, frame), pixel);
+  for (const view of [
+    { sig: 'ooo', chart: 'band' },
+    { sig: '2*32' },
+    { sig: 'fff' },
+    { sig: '2222' },
+    { sig: '632', chart: 'proj' },
+    { sig: '3*2' },
+    { sig: '532', chart: 'peirce' },
+    { sig: '23i', up: 4 },
+    { sig: 'iiii', up: 4 },
+    { sig: 'oii', chart: 'band', up: 4 },
+    { sig: '*23i', chart: 'uhp', up: 4 },
+  ])
+    await compare({ ...view, print: 'quotient', around: 1 }, quotientOf);
+  // So many places that some of them are on a cut.
+  const spots = await compare({ sig: 'ooo', print: 'quotient', around: 1, count: 6000 }, quotientOf);
+  assert.ok(spots.filter(({ color }) => off(color, ink) < 3).length > 9, 'no cuts');
+  // Where the triangles are as fine as pixels a small patch has the mean color of the rule. So they go
+  // on around the cusp, out to the rim.
+  const fine = await look({ sig: '23i', print: 'quotient', up: 4 }, quotientOf);
+  const patches = fine
+    .places(400)
+    .map(([x, y]) => range(25).map((i) => [x + (i % 5), y + Math.floor(i / 5)]))
+    .map((patch) => ({ patch, colors: patch.map(fine.colorAt) }))
+    .filter(({ colors }) => colors.every(Boolean));
+  const pixels = await page.evaluate(
+    read,
+    patches.flatMap(({ patch }) => patch),
+  );
+  const mean = (colors) => [0, 1, 2].map((i) => total(colors.map((c) => c[i])) / colors.length);
+  const apart = patches.map(({ colors }, k) => off(mean(colors), mean(pixels.slice(25 * k, 25 * k + 25))));
+  assert.ok(Math.max(...apart) < 6, `a patch up a cusp is ${Math.max(...apart)} levels off`);
+  // Six units up the numbers fail beside the cusp on the rim. No strange color may come of it.
+  const { center, radius } = await look({ sig: '23i', print: 'quotient', up: 6 }, quotientOf);
+  const [x, y] = [center[0] - 60, center[1] + radius - 44];
+  const rim = range(4800).map((i) => [x + (i % 120), y + Math.floor(i / 120)]);
+  const [light, deep] = tones[0];
+  const strange = (color) => color.some((v, i) => v > light[i] + 3 || v < deep[i] / 2 - 3);
+  const grains = (await page.evaluate(read, rim)).filter(strange);
+  assert.equal(grains.length, 0, `${grains.length} grains up a cusp, as ${grains[0]}`);
+
   const inks = COLORS.map(rgb);
-  for (const [sig, chart] of [['*642'], ['*642', 'klein'], ['2223'], ['iiii'], ['oo'], ['23f'], ['442'], ['22x', 'riemann'], ['33'], ['*532', 'lee']])
-    await compare(
-      { sig, chart, print: 'pebbles' },
-      (scene) => {
-        const uniforms = pebbles.uniforms(scene);
-        return (frame) => {
-          const { ink, gap } = stoneAt(scene, uniforms, frame);
-          return gap > 0 ? inks[ink] : black;
-        };
-      },
-      [black, ...inks],
-    );
+  const pebblesOf = (scene) => {
+    const uniforms = pebbles.uniforms(scene);
+    return (frame) => {
+      const { ink, gap } = stoneAt(scene, uniforms, frame);
+      return gap > 0 ? inks[ink] : [0, 0, 0];
+    };
+  };
+  for (const view of [
+    { sig: '*642' },
+    { sig: '*642', chart: 'klein' },
+    { sig: '2223' },
+    { sig: 'iiii' },
+    { sig: 'oo' },
+    { sig: '23f' },
+    { sig: '442' },
+    { sig: '22x', chart: 'riemann' },
+    { sig: '33' },
+    { sig: '*532', chart: 'lee' },
+    { sig: '23i', up: 4 },
+  ])
+    await compare({ ...view, print: 'pebbles', around: 4 }, pebblesOf);
 
   // The mark of a point is light with a dark line around it over every print, on a phone too.
   const lightness = (color) => {
@@ -86,6 +191,16 @@ await probe(async (open) => {
     return 116 * Math.cbrt(Math.max(0.0089, 0.2126 * r + 0.7152 * g + 0.0722 * b)) - 16;
   };
   const phone = await open('#k=*642&marks=1', { device: 'pixel-10', deviceScaleFactor: 2 });
+  // The lightness of the picture around a place, with how far from it each pixel is.
+  async function around([x, y]) {
+    const steps = range(33 * 33).map((i) => [(i % 33) / 2 - 8, Math.floor(i / 33) / 2 - 8]);
+    const pixels = await phone.evaluate(
+      read,
+      steps.map(([dx, dy]) => [x + dx, y + dy]),
+    );
+    return pixels.map((color, i) => ({ tone: lightness(color), far: Math.hypot(...steps[i]) }));
+  }
+  const lightOf = (pixels) => pixels.filter(({ tone }) => tone > 85).length / 4;
   for (const sig of ['*642', '*237', '3333', '442', '*532'])
     for (const { id: print } of prints) {
       // The jets need a while before they reach the marks.
@@ -99,16 +214,26 @@ await probe(async (open) => {
         .filter((z) => z && edge(z) > 0.4 && Math.hypot(...z) * radius < 200)
         .map(([x, y]) => [center[0] + radius * x, center[1] - radius * y]);
       assert.ok(spots.length > 0, sig);
-      for (const [x, y] of spots) {
-        const around = range(33 * 33).map((i) => [(i % 33) / 2 - 8, Math.floor(i / 33) / 2 - 8]);
-        const pixels = await phone.evaluate(read, around.map(([dx, dy]) => [x + dx, y + dy]));
-        const tones = pixels.map(lightness);
-        const within = (r) => tones.filter((_, i) => Math.hypot(...around[i]) < r);
+      for (const spot of spots) {
+        const pixels = await around(spot);
+        const within = (r) => pixels.filter(({ far }) => far < r).map(({ tone }) => tone);
         const step = Math.max(...within(3)) - Math.min(...within(8));
-        const light = tones.filter((t) => t > 85).length / 4;
+        const light = lightOf(pixels);
         assert.ok(step > 50, `a mark on ${print} of ${sig} is only ${step} lighter than its line`);
         assert.ok(light > 16, `a mark on ${print} of ${sig} has ${light} square pixels`);
       }
     }
-  console.log('Mini prints OK. Quotient paints the pieces of the surface, Pebbles its stones, and all show the marks.');
+  // It shrinks with the pattern. The same corner in the middle of the disc, and far out.
+  const { G, marks } = surface('*642');
+  const sizes = [];
+  for (const r of [0, 0.7]) {
+    const matrix = mul(G.lift(marks.points[0].at), G.slide(2 * Math.atanh(r)));
+    const view = { sig: '*642', print: 'clocks', pose: { matrix } };
+    const { center, radius } = await phone.evaluate(show, view);
+    sizes.push(lightOf(await around([center[0] - r * radius, center[1]])));
+  }
+  assert.ok(sizes[1] > 9 && sizes[1] < sizes[0] / 2, `marks of ${sizes} square pixels`);
+  console.log(
+    'Mini prints OK. Quotient paints the pieces of the surface, Pebbles its stones, and all show the marks.',
+  );
 });

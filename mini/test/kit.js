@@ -34,7 +34,8 @@ export const close = (a, b, label = '', error) => assert.ok(same(a, b, error), `
 export const along = ({ frame, motion }, seconds) => compose(frame, motion(seconds), inv(frame));
 
 // What Quotient paints at a frame of the cell, by the steps of its shader: the hue, light (1) or
-// deep (−1), or nothing beyond the waist of a funnel.
+// deep (−1), and how far the nearest ray, seam and cut are, for a short way. Beyond the waist of a
+// funnel there is only how far that is.
 export function pieceAt({ G, tiles: { entry, list } }, frame) {
   let p = apply(entry, apply(frame, G.origin));
   let side = G.hand(frame);
@@ -42,7 +43,7 @@ export function pieceAt({ G, tiles: { entry, list } }, frame) {
   for (let i = 0, n = 0; i < tile.sides.length; i++) {
     const { line, to, motion } = tile.sides[i];
     if (dot(line, p) < 1e-6 * Math.max(1, p[2])) continue;
-    if (!motion) return {};
+    if (!motion) return { cut: dot(line, p) };
     assert.ok(n++ < 50, 'the walk comes to an end');
     p = apply(motion, p);
     side *= G.hand(motion);
@@ -51,7 +52,10 @@ export function pieceAt({ G, tiles: { entry, list } }, frame) {
   }
   const along = ([x, y]) => x * p[0] + y * p[1];
   const [ray] = tile.rays.toSorted((a, b) => along(b) - along(a));
-  return { hue: tile.hue, side: ray ? side * ray[2] * Math.sign(ray[0] * p[1] - ray[1] * p[0]) : side };
+  const off = ray ? ray[2] * (ray[0] * p[1] - ray[1] * p[0]) : Infinity;
+  const inside = tile.sides.map(({ line }) => -dot(line, p));
+  const [seam, cut] = [inside.slice(0, 3), inside.slice(3)].map((list) => Math.min(...list));
+  return { hue: tile.hue, side: side * Math.sign(off), ray: Math.abs(off), seam, cut };
 }
 
 // What Pebbles paints in the middle of a frame of the cell, by the steps of its shader: the ink

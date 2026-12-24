@@ -51,7 +51,7 @@ export default {
       // counts to a constant, or Apple's compiler makes it many times slower.
       int tile = 0, look = 0;
       float seam = 1e5, cut = 1e5;
-      for (int n = 0; n < 300; n++) {
+      for (int n = 0; n < 100; n++) {
         if (look == sizes[tile]) break;
         vec4 wall = sides[6*tile+look];
         float beyond = dot(wall.xyz,p);
@@ -61,13 +61,25 @@ export default {
           continue;
         }
         if (wall.w == 0.) return mix(paper,ink,line(cutLine,edgeDistance(beyond),pixel));
-        at = after(motions[6*tile+look],sign(wall.w),at);
+        vec4 over = motions[6*tile+look];
+        // Up a cusp hundreds of mirror images can lie on the way. The motion over two sides that
+        // meet there is 1 + m with m m = 0, so n times that is 1 + n m. Take them in one leap.
+        for (int i = 1; i < 3; i++) {
+          int other = 6*tile+(look+i)%3;
+          vec4 both = after(motions[other],-1.,over);
+          float wide = -beyond-dot(sides[other].xyz,p); // one image, up here
+          if (look < 3 && abs(abs(both.x)-1.) < 1e-5 && wide > 3e-6*p.z)
+            at = after(vec4(1.,floor(.5*beyond/wide)*sign(both.x)*both.yzw),1.,at);
+        }
+        at = after(over,sign(wall.w),at);
         p = placeOf(at);
         side *= sign(wall.w);
         tile = int(abs(wall.w)) - 1;
         look = 0;
         seam = cut = 1e5;
       }
+      // Where the numbers cannot tell one image from the next, each is narrower than its lines.
+      if (look < sizes[tile]) seam = 0.;
       // The ray next to p tells the tone. Light turns to deep across it, and across a seam.
       float nearest = 0., off = 1e5;
       for (int i = 0; i < 12; i++) {

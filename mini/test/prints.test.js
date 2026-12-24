@@ -51,12 +51,16 @@ test('Quotient paints a surface and not its cell, so its pieces go on across eve
   for (const sig of [...catalog, '2*77777777', 'i2i2744oi', '99.99']) {
     const scene = surface(sig);
     const { G, center, walls } = scene;
+    const seen = (frame) => {
+      const { hue, side } = pieceAt(scene, frame);
+      return [hue, side];
+    };
     for (const { inward, outward } of walls) {
       // Places near the wall, off every line of symmetry, and where the fold takes them.
       const foot = G.lift(G.mix(center, apply(outward, center), 0.55));
       for (const angle of [0.3, 1.7, 2.9, 4.6]) {
         const frame = mul(foot, G.slide(0.0477, angle));
-        assert.deepEqual(pieceAt(scene, mul(inward, frame)), pieceAt(scene, frame), sig);
+        assert.deepEqual(seen(mul(inward, frame)), seen(frame), sig);
       }
     }
   }
