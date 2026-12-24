@@ -14,11 +14,18 @@ section('an old tab says that it is old: "New version" within a minute of a newe
   const text = await (await fetch(base)).text(), made = { A: ['aaaaaaa', '2026-12-12T17:36:49.290Z'], B: ['bbbbbbb', '2026-12-12T21:05:07.000Z'] };
   const pageOf = (k) => text.replace(/(__ORBIFLOW_BUILD__=)"[^"]*"/g, `$1"${made[k][0]}"`).replace(/(__ORBIFLOW_BUILD_TS__=)"[^"]*"/g, `$1"${made[k][1]}"`);
   const pages = { A: pageOf('A'), B: pageOf('B') };
-  const boot = (f) => f.evaluate(async () => { const S = window.__screen, b = () => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig; for (let i = 0; i < 900 && !(i > 90 && b()); i++) await S.refresh(1000 / 60); return window.orbiflow.state().sig; });
+  // (the page is up, and has made everything: the pattern is drawn again as each of its painters' programs comes, and that is
+  // no picture drawn for the question. A print that `flows` draws one a frame anyway)
+  const boot = (f, flows) => f.evaluate(async (flows) => {
+    const S = window.__screen, b = () => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig;
+    for (let i = 0; i < 900 && !(i > 90 && b()); i++) await S.refresh(1000 / 60);
+    for (let i = 0, still = 0; i < 1200 && still < 90; i++) { await S.breathe(8); const drew = await S.refresh(1000 / 60); still = window.orbiflow.shaders().active || (drew && !flows) ? 0 : still + 1; }
+    return window.orbiflow.state().sig;
+  }, flows);
   const markIn = (f) => f.evaluate(() => { const b = document.getElementById('new-build'), r = b ? b.getBoundingClientRect() : null; return { shown: !!r && r.width > 0 && r.height > 0, says: b ? b.textContent.trim() : '', x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, inside: !!r && r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight }; });
 
   /** A tab on build A, at one of the two hosts; `host.live` is the build that host serves now, and `host.asks` what the page asked it for. */
-  async function tabOn(device, frame, view) {
+  async function tabOn(device, frame, view, flows) {
     const host = { live: 'A', asks: [], others: [], open: 0 }, ctx = await browser.newContext(contextOf(device));
     await ctx.addInitScript(ownScreen);
     await ctx.route((url) => url.hostname !== '127.0.0.1', (route) => {
@@ -39,7 +46,7 @@ section('an old tab says that it is old: "New version" within a minute of a newe
     const app = () => (frame ? page.frames().find((f) => f.url().startsWith(FRAME)) : page.mainFrame());
     for (let i = 0; frame && i < 200 && !app(); i++) await page.waitForTimeout(50);
     await app().waitForLoadState('load');
-    await boot(app());
+    await boot(app(), flows);
     const answered = async () => { await page.waitForTimeout(15); for (let i = 0; i < 400 && host.open > 0; i++) await page.waitForTimeout(20); };
     // (so much of the page's time, in steps of 2.5 s; whatever the host is asked for meanwhile is answered before the next one)
     const pass = async (ms, until = null) => {
@@ -69,7 +76,7 @@ section('an old tab says that it is old: "New version" within a minute of a newe
     ['ipad-frame', true, 'k=3333&print=waves&v=1_0.3_0.2_0.4', true, ['a hand on the pattern']],
     ['pixel-10-frame', true, 'k=22x&print=scrolls&v=0.3_0.2_0.4', false, ['a hand on the pattern']],
   ]) {
-    const device = pickDevices(id)[0], { ctx, page, app, host, pass, asked, answered } = await tabOn(device, frame, view);
+    const device = pickDevices(id)[0], { ctx, page, app, host, pass, asked, answered } = await tabOn(device, frame, view, flows);
     const where = `${device.name}${frame ? '' : ', on GitHub Pages'}`, places = () => app().evaluate(() => ['.title-row h1', '#fps-meter', '.ctrl-bar', '#slot-main', '.win-bar'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(10 * x) / 10).join(); }).join(' | '));
 
     // ---- nothing newer: three minutes and more at rest
@@ -112,7 +119,7 @@ section('an old tab says that it is old: "New version" within a minute of a newe
       await page.mouse.click(m.x, m.y);
       for (let i = 0; i < 300; i++) { const b = await app().evaluate(() => window.__ORBIFLOW_BUILD__).catch(() => ''); if (b === made.B[0]) break; await page.waitForTimeout(50); }
       await app().waitForLoadState('load');
-      await boot(app());
+      await boot(app(), flows);
     }
     const v1 = await viewNow(), at = app().url().split('#')[0], k1 = asked('page');
     await pass(65000);
