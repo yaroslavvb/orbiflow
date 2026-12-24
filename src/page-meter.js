@@ -930,11 +930,6 @@ export function createPageMeter(deps) {
     meterPal = dark
       ? { ink: '#ececf0', muted: '#9a9aa6', faint: '#6e6e7a', warn: '#f08a4b', bad: '#f46b6b', ok: '#5fd08a', screen: '#6aa9ff' }
       : { ink: '#1a1a1f', muted: '#62615a', faint: '#8a8a93', warn: '#c2500a', bad: '#c82333', ok: '#1f8a4c', screen: '#1d6fd8' };
-    if (syncProbe) {            // (the mark that asks when a frame was shown is drawn one step from the page's own colour)
-      let bg = null;
-      try { for (const el of [document.body, rootEl]) { const c = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(getComputedStyle(el).backgroundColor || ''); if (c && c[4] !== '0') { bg = c; break; } } } catch { bg = null; }
-      if (bg) syncProbe.tint(Number(bg[1]), Number(bg[2]), Number(bg[3])); else syncProbe.tint(dark ? 16 : 250, dark ? 16 : 250, dark ? 18 : 248);
-    }
     paintLatency(true);
   }
 
