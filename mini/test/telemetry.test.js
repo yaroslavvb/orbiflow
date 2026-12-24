@@ -87,6 +87,19 @@ test('only real visits on the two published pages can send', () => {
   assert.equal(log.wire.length, 0);
 });
 
+test('the iPad app reports under a host of its own', () => {
+  const log = visit('orbiflow-mini://app/?hz=120#k=*642');
+  log.record(record(1, 0));
+  log.close();
+  assert.equal(log.wire.length, 1);
+  const { app, host, producer } = log.episodes()[0];
+  assert.deepEqual([app, host, producer], ['orbiflow-mini', 'ipad-app', 'human']);
+  const test = visit('orbiflow-mini://app/?hz=120#k=*642&lab=1');
+  test.record(record(1, 0));
+  test.close();
+  assert.equal(test.wire.length, 0);
+});
+
 test('a report says each thing once', () => {
   const log = visit(github);
   for (let i = 0; i < 30; i++) log.record(record(i, 1000 + i * tick));

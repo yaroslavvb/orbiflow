@@ -91,7 +91,8 @@ const fluidGLSL = `
       min(min(a,b),min(c,e)), max(max(a,b),max(c,e)));
   }`;
 
-const launch = 72; // the steps that a paused launch runs on for
+const parts = Math.round(120 * dt); // the flow moves on by a 120th of a second at a time
+const launch = 1.2 / dt; // the steps that a paused launch runs on for
 
 export function fluid(gpu, scene, run, tc, source) {
   const width = (scene.span[0] + scene.span[1]) / 2;
@@ -132,21 +133,27 @@ export function fluid(gpu, scene, run, tc, source) {
   // The pressure gives back the two fields that it got, the new pressure and the flow
   // without its divergence, and may use forced and scalar.
   let steps = 0;
-  function step() {
+  let inked = 0; // the last step that moved the ink
+  function step(hasty) {
     steps++;
-    const fields = { scene, write, velocity, forced, scalar, ...ink, seconds: young(steps * dt), dt };
-    const half = { ...fields, dt: dt / 2, film: turned && film.behind(steps) };
-    // A narrow stream leaves its nozzle in less than a step. Move the flow
-    // in two halves, and the ink once with what they lead to.
-    stream(half);
-    stream(half);
+    const seconds = young(steps * dt);
+    const fields = { scene, write, velocity, forced, scalar, ...ink, seconds, dt };
+    const part = { ...fields, dt: dt / parts, film: turned && film.behind(steps) };
+    // A narrow stream leaves its nozzle in less than a 60th of a second. Move the flow
+    // in two halves then, and the ink once with what they lead to.
+    for (let i = 0; i < parts; i++) stream(part);
+    // Ink that takes a step of a 120th of a second can wait for the next one.
+    if (hasty && parts === 1 && steps - inked < 2) return;
+    const since = { ...fields, dt: dt * Math.min(2, steps - inked) };
+    inked = steps;
     const filmed = film && film.shoot(steps, velocity, work);
-    run('ink', fields, ({ dye, painted, predicted, seconds, dt }) => {
+    run('ink', since, ({ dye, painted, predicted, seconds, dt }) => {
       write(painted, 'lay(p,read(dye,p))', { velocity, dye, seconds, dt });
       write(predicted, 'carry(p)', { velocity, dye: painted, dt });
       write(dye, 'correct(p)', { velocity, dye: painted, prediction: predicted, dt });
     });
     if (filmed) copy(filmed, ink.dye);
+    return true;
   }
   function stream(fields) {
     run('force', fields, ({ film, seconds, dt }) => {
@@ -188,7 +195,7 @@ export function fluid(gpu, scene, run, tc, source) {
   let picture = show();
   let owed;
   return {
-    advance({ delta, view: { paused }, scale }) {
+    advance({ delta, step: way = 0, view: { paused }, scale }) {
       // Run on after a paused launch. A single injection on a cold grid would
       // freeze a few isolated dots.
       owed = (owed ?? (turned ? solve : paused ? launch : 0)) + delta / dt;
@@ -196,12 +203,13 @@ export function fluid(gpu, scene, run, tc, source) {
       // a solve runs on the smallest one, with more steps to a picture.
       const rough = owed > launch;
       if (!rough && (!paused || owed > 1)) follow(scale * Math.max(...scene.span));
-      // At 60 pictures a second every one gets a step.
+      // At the usual rate every picture gets a step.
       const count = Math.min(rough ? 8 : 4, Math.round(owed));
       const solved = turned && count > 2 ? 1 - owed / solve : 1;
       owed -= count;
-      for (let i = 0; i < count; i++) step();
-      if (count || picture.width !== ink.dye.width) picture = show();
+      let fresh = false;
+      for (let i = 0; i < count; i++) fresh = step(way > 2) || fresh;
+      if (fresh || picture.width !== ink.dye.width) picture = show();
       const grid = { simRes, dyeRes: picture.width };
       return { ...picture.layout, dye: picture, grid, solved };
     },

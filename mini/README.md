@@ -2,7 +2,7 @@
 
 [Open it](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-mini) · [its size](SIZE.md)
 
-A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of eighteen charts. Move it by hand or let it play, and give it symmetries of time and color. The ⓘ key lists the gestures. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
+A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of eighteen charts. Move it by hand or let it play, and give it symmetries of time and color. The ⓘ key lists the gestures. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. It is also [an app for the iPad](../mini-ipad/README.md), at 120 pictures a second. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
 
 Everything it needs is in this folder. It runs on browser APIs and WebGL 2, and esbuild makes one HTML file of it.
 
@@ -162,7 +162,7 @@ A pixel is a point of the screen, of the chart in view radii, of the model and a
 
 A screen shows a moving pattern as a row of copies, unless each picture is blurred over the way to the next. The page follows five rules of the full app.
 
-- **Every picture gets the same time.** The page counts the refreshes of the screen and draws at every one or every few of them, as close to 60 a second as it gets. The camera and the pattern go on by one equal step.
+- **Every picture gets the same time.** The page counts the refreshes of the screen and draws at every one or every few of them, as close to 60 a second as it gets, or 120 with `?hz=120` before the `#`, as the iPad app asks. The camera and the pattern go on by one equal step.
 - **An exposure is one step long.** It covers the way since the picture before, and a stop is sharp at once. A step that is too long for an eye to follow fades at both ends and goes on into the step before.
 - **Nothing stands between two copies.** The first pass draws up to five instants exactly and adds their light. Each pass after it takes the mean of three places along the way that a point goes, back and forth in the chart, three times as far apart as in the pass before. Up to six of them leave no two places more than two pixels apart, in a scroll of 400 pixels a picture too.
 - **A scroll goes as far as it is long**, however close the rim is. A finger holds its point instead.
@@ -178,7 +178,7 @@ In Chrome a picture is drawn right after the browser has taken the last one, so 
 
 The star marks what a page cannot know. A screen can still leave out a picture that came in time, above all on a Mac with two of them. A [small program](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) on the same Mac can tell. Start it, and the star goes: your own Macs listen in Chrome without being asked, and any other browser after one visit with `#sync=screen`. `#sync=noscreen` stops it. Rest the pointer on the line to see what the last picture took, and click it to count from zero.
 
-Only the two published pages report, under `orbiflow-mini`, and never a driven browser. A report has the numbers of the pictures that moved, never a pose or a texture.
+Only the two published pages and the iPad app report, under `orbiflow-mini`, and never a driven browser. A report has the numbers of the pictures that moved, never a pose or a texture.
 
 ## Links
 

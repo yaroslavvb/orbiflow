@@ -1,4 +1,5 @@
 // Over what time a picture is exposed, and in how many instants.
+import { pictureHz } from './clock.js';
 import { clamp, range } from './math.js';
 
 // A picture shows the way the view came since the picture before. That step is
@@ -51,17 +52,19 @@ export function shutter(curve = trapezoid) {
   return { clear, record, expose };
 }
 
-// An instant for every six pixels of the way, and at least as many as a soft
-// end or a moving pattern needs. When the graphics card comes close to its
+// An instant for every six pixels of the way, or ten where there is half the time, and at
+// least as many as a soft end or a moving pattern needs. When the graphics card comes close to its
 // limit fewer stand further apart, and the exposure keeps its length. More are tried
 // again when they should fit, and later each time that they do not.
-export const maxInstants = 5;
+// At 120 pictures a second a step is half as long, and three stand as close.
+const apart = pictureHz > 60 ? 10 : 6;
+export const maxInstants = pictureHz > 60 ? 3 : 5;
 export function sampling(run) {
   let most = maxInstants;
   let climb = 1 / 30;
   return {
     choose(pixels, least = 1) {
-      const suggested = Math.min(Math.max(Math.ceil(pixels / 6), least), Math.floor(most));
+      const suggested = Math.min(Math.max(Math.ceil(pixels / apart), least), Math.floor(most));
       const n = run('shutter', { pixels, suggested }, (w) => w.suggested);
       return Number.isFinite(n) ? clamp(Math.floor(n), 1, maxInstants) : suggested;
     },

@@ -1,4 +1,4 @@
-// Start here. Join the parts, and draw about 60 pictures a second.
+// Start here. Join the parts, and draw 60 pictures a second, or 120 in the iPad app.
 import { compute } from './compute.js';
 import { meter } from './meter.js';
 import { renderer } from './render.js';

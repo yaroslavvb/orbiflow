@@ -53,13 +53,15 @@ export function gpu(canvas) {
     const release = () => [buffer, texture].forEach(free);
     return { width, height, texture, buffer, release };
   }
-  // Two pictures between passes. They keep light, in the eight bits of a screen, and are
-  // made again when the canvas has another size.
-  let sheets = [];
-  function offscreen(width, height) {
-    if (sheets[0]?.width === width && sheets[0].height === height) return sheets;
-    sheets.forEach((sheet) => sheet.release());
-    return (sheets = [0, 1].map(() => field(width, height, { format: 'SRGB8_ALPHA8' })));
+  // Two pictures between passes, so fine beside the canvas. They keep light, in the eight
+  // bits of a screen, and are made again when the canvas has another size.
+  const kept = {};
+  function offscreen(fine) {
+    const [width, height] = [canvas.width, canvas.height].map((n) => Math.round(fine * n));
+    const sheets = kept[fine];
+    if (sheets?.[0].width === width && sheets[0].height === height) return sheets;
+    sheets?.forEach((sheet) => sheet.release());
+    return (kept[fine] = [0, 1].map(() => field(width, height, { format: 'SRGB8_ALPHA8' })));
   }
   function mipmap(field) {
     gl.bindTexture(T, field.texture);

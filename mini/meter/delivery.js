@@ -1,9 +1,10 @@
-// Where the report of a visit goes. Only the two pages below send one. A visit that a
-// program drives, or whose address asks for a replay or a test, sends nothing at all.
+// Where the report of a visit goes. Only the two pages and the iPad app below send one. A
+// visit that a program drives, or whose address asks for a replay or a test, sends nothing.
 const app = 'orbiflow-mini';
 const pages = {
   spacesheep: 'https://7af71966-39c9-4879-b3ff-f2dc1d227d9d.spacesheep.app/',
   'github-pages': `https://yaroslavvb.github.io/orbiflow/${app}/`,
+  'ipad-app': `${app}://app/`,
 };
 const endpoint = 'https://fn-telemetry.mathornament.workers.dev/api/ingest';
 export const randomId = () =>
