@@ -334,12 +334,16 @@ vec4 printTile() {
   if (uMotif >= 0.) return uComma.z > 0. ? vec4(0., 0., 0., uMotif > 0. ? ${(1 - PRINT_TONE).toFixed(3)}*uMotif*commaAt(readAt(vCol.rg), uComma) : 0.) : vec4(uSide == 1 ? uBack : uFront, uMotif);
   if (uSkin > 0) return skinTile();
   vec3 q = uSheet && uFrame.z < 0. ? ballAt(vPic) : vec3(0.);
-  vec4 there = texture(uTorus, sampleAt(uSheet && uFrame.z < 0. ? q.xy/(1. + q.z) : vCol.rg));
-  if (uNear <= 0.) return there;
+  vec2 at = sampleAt(uSheet && uFrame.z < 0. ? q.xy/(1. + q.z) : vCol.rg);
+  vec4 there = texture(uTorus, at);
+  if (max(uNear, uCrisp) <= 0.) return there;
   // (a triangle's inside is a mix of its corners' vectors here as well: of their places in the picture, a line had teeth far from the picture's middle, one to a triangle)
   vec2 near = vNear.xy/(vNear.z + sqrt(max(0., vNear.z*vNear.z - dot(vNear.xy, vNear.xy))));
   // (once it rests, off one of several pictures, each from nearer by: fine-coat.js)
-  return mix(there, uFineLens > 0. ? texture(uFine, vec2(.5) + vec2(.47,-.47)*uFineLens*near) : texture(uTorus, sampleAt(near)), uNear);
+  if (uFineLens > 0.) return mix(there, texture(uFine, vec2(.5) + vec2(.47,-.47)*uFineLens*near), uNear);
+  // (the Jets, which run on, and have one picture for all of the figure: gl3-shaders.js, torusInk)
+  vec4 ink = torusInk(uNear > 0. ? sampleAt(near) : at);
+  return uNear > 0. ? mix(there, ink, uNear) : ink;
 }
 /** The colour of a pixel of an open sheet, that no light of the figure's falls on any more. The globe has its own, and a rim. */
 vec3 openInk(vec3 c) {
@@ -483,11 +487,11 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   // and, while the last picture goes, that under them: so much of it has gone, frame.gone)
   // chosen: which ends of a figure that is cut are chosen: their cuffs are lit.
   // sharp: the textures of the pictures that a figure at rest is read off (frame.fine: which part of it is read in which, and how)
-  // over: how much of the bare figure is to stand over this one
-  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null, over = 0 } = {}) {
+  // over: how much of the bare figure is to stand over this one. runs: the picture is the Jets' own canvas
+  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null, over = 0, runs = false } = {}) {
     const { shape, t, tile, plain } = frame, copy = tile > 0, opens = !!shape.opens, shut = shutLeft(frame);
     if (shut) {
-      draw({ ...frame, shape: shape.closed, t: 1 }, c, w, h, common, openW, { wear, px, near, theme, chosen });
+      draw({ ...frame, shape: shape.closed, t: 1 }, c, w, h, common, openW, { wear, px, near, theme, chosen, runs });
       if (shut === 1) return;
       gl.clear(gl.DEPTH_BUFFER_BIT);
     }
@@ -514,6 +518,8 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (u.uTurning) gl.uniform1i(u.uTurning, 0);
     gl.uniform1i(u.uTorus, unit);
     if (u.uFine) { gl.uniform1i(u.uFine, unit); gl.uniform1f(u.uFineLens, 0); }
+    // (as the closed donut has them, which the stage draws itself: gl3.js. Read otherwise as it began to open, they went soft in one picture. On the tile the Pattern's own follows)
+    if (u.uCrisp) gl.uniform1f(u.uCrisp, runs && !copy ? smooth((t - 0.35) / 0.4) : 0);
     gl.uniform4f(u.uRoll, 0, 1-f.face, 0, 0);
     gl.uniform4f(u.uFrame, f.x, f.y, f.kappa, f.face);
     if (f.ball && u.uGlobe) {
@@ -678,7 +684,17 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   }
   /** Where a place of the flat picture stands as it was last drawn, css px: of the disc itself, whose radius is one, or of the plane that the tile lies in. null while the figure is still on its way. */
   draw.spot = ([x, y]) => { if (!seat) return null; const q = apply(seat.M, [x, y, 1]); return { x: seat.x + q[0] * seat.unit, y: seat.y - q[1] * seat.unit }; };
-  /** The first draws that belong to this pass (gl3.js, "what the stage is made of, and when"): 0, with this program, three corners in one place; 1 and 2, of the edges; 3 and 4, of the copies that wear no print. */
-  draw.first = (wear, n = 0) => { if (n > 2) { many?.first(n === 4); return; } if (n) { edges?.first(n === 2); return; } gl.useProgram(p); wear.look(u); gl.bindVertexArray(sheet); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  /**
+   * The first draws that belong to this pass (gl3.js, "what the stage is made of, and when"): 0, with this program, three corners in one place; 1 and 2, of the edges; 3 and 4, of the copies that wear no print;
+   * 5 and 6, with this program again, laid over what is there, as the last copies come and a cut opens, and with no colour, as the depth of what comes as one thing is laid.
+   */
+  draw.first = (wear, n = 0) => {
+    if (n === 1 || n === 2) { edges?.first(n === 2); return; }
+    if (n === 3 || n === 4) { many?.first(n === 4); return; }
+    const seen = n !== 6;
+    gl.useProgram(p); wear.look(u); gl.bindVertexArray(sheet);
+    if (n === 5) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+    gl.colorMask(seen, seen, seen, seen); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.colorMask(true, true, true, true);
+  };
   return draw;
 }

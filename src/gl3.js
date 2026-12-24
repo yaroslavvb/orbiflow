@@ -228,6 +228,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
   let gpuFence = null, gpuFrameSeq = 0;
+  /** Those of what is made ahead, a step at a time (S.warm). */
+  const fences = createGpuFenceTracker(gl, { staleMs: 5000 });
   let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null;
   let ico = null, ballMesh = null, hullMesh = null, beadMesh = null, everywhere = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
@@ -260,11 +262,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // The programs: those of every figure and its shutter (plainProgs); the one of a figure that wears the print of its own shape
   // (printProg: gl3-printed.js) and the one of a torus that wears a rule (skinProg: skin-print.js). Those two are large, a tenth
   // to a quarter of a second on a machine that sees them first. awaited: the last frame was turned away for want of one of them.
-  let plainProgs = null, printProg = null, skinProg = null, awaited = false;
-  const programs = (specs, take) => shaderCompile.compileAside(gl, specs.map(([vs, fs]) => [vs, fs, { label: 'gl3' }]), {
+  // (lives: how often the context was taken away. What was being linked in it comes to nothing, and says so when it is over: anew, below)
+  let plainProgs = null, printProg = null, skinProg = null, awaited = false, lives = 0;
+  const programs = (specs, take, life = lives) => shaderCompile.compileAside(gl, specs.map(([vs, fs]) => [vs, fs, { label: 'gl3' }]), {
     label: 'Compiling 3D surface shaders',
     priority: 0,
     onReady(made, errors) {
+      if (life !== lives || gl.isContextLost()) return;
       take(made.map((c) => c && { p: c.prog, u: c.u }), errors);
       if (!awaited || glFailed) return;
       request();
@@ -275,9 +279,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const asks = [
     () => {                                      // (nothing yet: this one waits for no other)
       gpuFence = createGpuFenceTracker(gl);
-      if (canvas && typeof canvas.addEventListener === 'function') canvas.addEventListener('webglcontextlost', () => gpuFence.onContextLost());
       if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
-      uploadTorus = createTorusTile(gl, () => { tileDirty = true; request(); }, slant);
+      uploadTorus ??= createTorusTile(gl, () => { tileDirty = true; request(); }, slant);   // (it looks after its picture itself where a context is given back)
       aliasProbe = createSurfaceAliasProbe(gl);
       plainProgs = programs([[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS], (made, errors) => {
         const err = errors[0] || errors[1] || errors[2];
@@ -325,7 +328,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   };
   const firstWith = ({ p }, vao) => { gl.useProgram(p); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, 0); };
   const firsts = [                               // (those of a torus last: it takes them from the end)
-    ...[0, 1, 2, 3, 4].map((n) => first(() => printPass?.first(wearing(false).wear, n))),
+    ...[0, 1, 2, 3, 4, 5, 6].map((n) => first(() => printPass?.first(wearing(false).wear, n))),
     first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); }),   // (the lines on a print)
     first(() => firstWith(ball, ballMesh.vao)),
     first(() => firstWith(bead, beadMesh.vao)),
@@ -334,6 +337,24 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     first(() => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
   ];
   const step = (list, fromEnd = false) => list.length > 0 && ((fromEnd ? list.pop() : list.shift())(), true);
+  /**
+   * A graphics card that starts anew, or a phone on which a page has more contexts than are kept, takes one away; and the browser gives it back to a page that has asked for that. Then nothing of what
+   * stood on the card is there, and all of it is made again for the next figure, as it was for the first. Until Thu 24 Dec 2026 the stage did not ask: the Surface stood empty until the page was loaded
+   * anew, and since that day Unfold and Cut are on this canvas too.
+   */
+  const toMake = [asks, meshes, firsts].map((list) => [list, list.slice()]);
+  function anew() {
+    lives++;
+    for (const [list, all] of toMake) list.splice(0, list.length, ...all);
+    ball = patch = bead = printPass = railPass = skinPatch = null;
+    glFailed = false; S.ok = true; S.error = '';
+    pvbCap = prevPvbCap = pibCap = prevTopo = prevPn = prevPi = 0;
+    meshDirty = tileDirty = awaited = true; laidBody = null;
+    fences.reinit(gl);
+    request();
+  }
+  canvas.addEventListener?.('webglcontextlost', (ev) => { ev.preventDefault(); gpuFence?.onContextLost(); fences.onContextLost(); });
+  canvas.addEventListener?.('webglcontextrestored', anew);
   /** All of it is there, but for the programs, which are asked for. false where they cannot be made. */
   const ensureGl = () => {
     while (step(asks) || step(meshes));
@@ -376,7 +397,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * that cannot be made leaves the figure plain.)
    */
   const dressed = () => {
-    const plain = plainProgs.want(), worn = printed() ? printProg.want() : !ruled() || skinProg.want();
+    const plain = plainProgs.want() && !!ball, worn = printed() ? printProg.want() : !ruled() || skinProg.want();   // (none, where the context went while they were being made)
     return plain && worn;
   };
   /** Is the program there that a surface opens with? It is asked for where it is not: before the first figure in a print it may not have come yet. */
@@ -425,7 +446,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     request();
   };
   /** What the program that wears the print is told of it: the pixels of the picture being drawn to a CSS pixel, and the most that a line may be wide, which grows as the figure is brought near and does not shrink with it, as in the Pattern. */
-  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key), sharp });
+  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key), sharp, runs: fluidInk });
   // The figure's sheets that are no balls, coarse (gl3-mesh.js, shadeOf). One hides a point when it is nearer to the eye by
   // more than a corner's bead stands out of its own sheet.
   let shade = null;
@@ -872,7 +893,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       gl.useProgram(skin.p); common(skin);
       if (first) {
         gl.uniform1i(skin.u.uTorus, TORUS_UNIT);
-        gl.uniform1i(skin.u.uFluidTile, fluidInk);
+        gl.uniform1f(skin.u.uCrisp, +fluidInk);
         if (skinned) { const { px, near } = wearing(small); wear.look(skin.u, px, near); wear.from(skin.u, skinStart(wear.rule, skinWorld ?? undefined, [0.5, 0.5, 1])); }
       }
       gl.bindVertexArray(pvao);
@@ -1679,7 +1700,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // The programs are begun as soon as nothing is left to ask, those of the surface at hand first, and are linked beside the rest.
   // (torus: it is one, and may wear a rule. The canvas keeps the size it has: the one it stands at while the Pattern alone is up is
   // another than the figure's. A fence that has not been passed in five seconds is given up.)
-  const fences = createGpuFenceTracker(gl, { staleMs: 5000 });
   const inTurn = (work) => {
     if (glFailed) return false;
     if (fences.look() < fences.stats().fenceSeq) return true;
