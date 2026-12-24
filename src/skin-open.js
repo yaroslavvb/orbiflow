@@ -21,7 +21,7 @@
 //
 //   openScene(key)        what skin-sheet.js makes the sheet of: Unfold's scene of the surface, its mesh with more rows across, where the way across bends, and
 //                         closed about a rosette's point; and a round piece of the plane for the surface with no symmetry at all ('.'), which Unfold does not have
-//   openKeyOf(model)      the key of that last one, or of a surface that is all funnel, or null
+//   openKeyOf(model)      the key of a strip, a rosette or that last one, or of a surface that is all funnel, or null. Told by the surface's name: nothing is made for it
 //   tubeSheet(key, pose, tools)  the sheet of what is all funnel, on the page's figure of it: { tube, scene, pos, tri, norm, rails, … }. tools: skin-pillowcase.js
 //   tubePlaces(model, sheet)  the places of its points in the pattern's home frame, three numbers each
 //   openMap(model, W)     -> at(x, y, out, o): the place of the paper's point (x, y) in the pattern's model coordinates; W: the scene's world
@@ -32,6 +32,7 @@ import { MOBIUS_FLARE, bandPoint, tubePlace } from './rim.js';
 import { HOME_EYE } from './round-plate.js';
 import { casePlaces, caseSheet } from './skin-pillowcase.js';
 import { buildUnfold } from './unfold.js';
+import { isOpenKey } from './unfold-open.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { FRIEZE_STRIP_SCALE, ROSETTE_CELL, ROSETTE_VIEW } from './euclid-rosette.js';
 
@@ -43,7 +44,12 @@ const PLANE = 'e:.', DISC = Object.freeze({ style: 'plane', n: 1, reach: 1.25, a
 /** What is all funnel, by the name that its state gives it (tree.js); and two cone points of order two with a funnel, and nothing else. */
 const FUNNELS = 'all funnel ', CASE = FUNNELS + '22f';
 const isCase = (st) => st.F === 1 && st.B === 1 && !st.H && !st.X && !st.halfFunnels && st.orders.length === 2 && st.orders.every((n) => n === 2);
-export const openKeyOf = (model) => (!model || !model.st ? null : model.kind === 'E' && model.st.key === '.' ? PLANE : model.kind !== 'H' ? null : model.st.elementary ? FUNNELS + model.st.elementary : isCase(model.st) ? CASE : null);
+export function openKeyOf(model) {
+  const { kind, st } = model || {};
+  if (!st) return null;
+  if (kind === 'E') { const key = st.frieze || st.rosette || st.key === '.' ? `e:${st.key}` : null; return isOpenKey(key) ? key : null; }
+  return kind !== 'H' ? null : st.elementary ? FUNNELS + st.elementary : isCase(st) ? CASE : null;
+}
 export const isTubeKey = (key) => !!key && key.startsWith(FUNNELS);
 
 /** Is the scene one of a surface that runs on? */
