@@ -43,6 +43,12 @@ const ARMS_TO = 3.6;
 const PIECE_DOTS = 1.5, UNIT_PX = 0.92;
 /** In Poincaré's disc and in Klein's a print is laid by the star where each is of so many tiles and more: 237, 238, 245, 642 and their like. (2223, of stars of four and six, had 4,300 tiles there and as many as 3,000 stars.) */
 const MANY = 8;
+/**
+ * How far past the end of such a picture its stars are listed, of a tile's depth, over which their lines go out (stars-kept.js, past). At a whole one more than half
+ * of 642's stars in the disc lay out there with all they hold, and the card had twice the corners that the tiles one by one asked for. At a quarter it has 1.4 times
+ * as many, and of the lines' ink in that ring, a pixel and a half wide, a twentieth is gone. In Klein's chart it is a thirtieth of a pixel wide. (24 Dec 2026)
+ */
+const FARTHER = { disc: 0.25, klein: 0 };
 /** How wide a piece of the print `collar` is, in the plane's own measure: the side of a square as large as they are on the average. */
 const pieceSizes = new WeakMap();
 function pieceSize(collar) {
@@ -194,7 +200,7 @@ export function createPageSceneReach({
     const byTile = m.kind === 'H' && !uhpCull && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), arms = byTile ? (radial ? radial.to : Math.min(rBase, ARMS_TO)) : 0;
     const alone = !preRaw && !want.whole && !marksAlone && tilesAlone(m);
     // (a print laid by tiles has them from its own short list, and the marks over it, where they are shown, from theirs)
-    const stars = laid && (alone || marksAlone) ? { cull: uhpCull, R: reachOf(m.geo, rBase, { scaleCull }, !!uhpCull).rWalk, leastPx: endOfPieces() } : null;
+    const stars = laid && (alone || marksAlone) ? { cull: uhpCull, R: reachOf(m.geo, rBase, { scaleCull }, !!uhpCull).rWalk, leastPx: endOfPieces(), farther: FARTHER[page.view.chartKind] } : null;
     return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: alone, stars, marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding };
   }
 

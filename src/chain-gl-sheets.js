@@ -234,8 +234,9 @@ export function levelOf(frame, sheet, T, picture = pictureOf(frame)) {
   if (!level || !hull) return level;
   let px = nearPx(frame.G, sheet, T, most, picture);
   // (of the dozen tiles of a small star one is as near as that, and the others stand off: they are cut by half of it. The chords of
-  // the nearest may then be out by two fifths of a pixel, and those of the others by less than they were. In Klein's chart no chord is out)
-  if (sheet.many && !(picture.unbent && sheet.straight) && px * fboDpr < STAR_SMALL) px *= 0.5;
+  // the nearest may then be out by two fifths of a pixel, and those of the others by less than they were. In Klein's chart, where a scale
+  // over KLEIN_PX is not told, that is every star: no chord is out there, and either side of a line is right to a sixth of a pixel)
+  if (sheet.many && px * fboDpr < STAR_SMALL) px *= 0.5;
   return px > 0 ? Math.min(level, sheetLevelFor(sheet, px * fboDpr)) : -1;
 }
 

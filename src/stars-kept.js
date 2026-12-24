@@ -109,8 +109,9 @@ function pictureOf(vp, R, leastPx) {
     vp, reach, n: rows.length, row: Float64Array.from(rows.flatMap(([row]) => row)), size: Float64Array.from(rows, ([row]) => Math.hypot(...row)),
     sq: Float64Array.from(rows, (r) => r[1]), lim: Float64Array.from(rows, (r) => r[2]), keep: Float64Array.from(rows, (r) => r[3]),
   });
-  const ball = (r) => [[0, 0, 1], 1, Math.cosh(r), Math.cosh(r + KEEP)], beside = (row, lim = 0) => [row, -1, lim, Math.sinh(Math.asinh(lim) + KEEP)];
-  if (!vp) return all(R, ball(R));
+  const ball = (r, keep = KEEP) => [[0, 0, 1], 1, Math.cosh(r), Math.cosh(r + keep)], beside = (row, lim = 0) => [row, -1, lim, Math.sinh(Math.asinh(lim) + KEEP)];
+  // (none is kept longer in a round picture: where its list ends the lines still show a little, and the rim that a hand leaves would be another)
+  if (!vp) return all(R, ball(R, 0));
   const { S, W, H, cx, cy } = vp;
   if (vp.band) {
     // (along the strip from one end of the picture to the other, and across it to its edges, or to the picture's where they lie outside)
@@ -381,17 +382,17 @@ export function createKeptStars() {
   /**
    * The copies in sight for the surface m as it stands. cull: what the walk of the half-plane or the band goes by (page-scene-reach.js,
    * uhpCullOf), and leastPx, how small a unit is where they are drawn no more; null in a round chart, for a surface that is laid by stars
-   * alone, and R: how far out the tiles went there that were asked one by one.
+   * alone, and R: how far out the tiles went there that were asked one by one, and farther: how much farther the stars are asked, of a tile's depth.
    */
-  return function starsNow(m, { cull, R, leastPx }) {
+  return function starsNow(m, { cull, R, leastPx, farther }) {
     const g = m.geo, vp = cull ? uhpViewport() : null;
     // (the pane tells its window as it draws: one of another chart is no word of this)
     if (g.open || m.st.elementary || (cull && !(vp && !!vp.band === !!cull.band && Math.abs(vp.cosA - cull.cosA) + Math.abs(vp.sinA - cull.sinA) < 1e-4))) return null;
     // (asked one by one, the last tiles of a round picture reached out of it with their lines, fewer and fewer of them out to the depth of a
-    // tile, and a star brings a dozen at once: by day the rim was a string of dark dots. So this list goes so much farther, and the lines go
-    // out over that way: chain-gl-sheets.js, draw)
-    const past = vp ? 0 : geoMaxHexR(g), is = [R + past, leastPx, ...(vp ? [vp.S, vp.W, vp.H, vp.cx, vp.cy, vp.y0, vp.cosA, vp.sinA, vp.band, vp.upright] : [])];
-    if (is.length !== asked.length || is.some((v, k) => v !== asked[k])) { asked = is; picture = pictureOf(vp, R + past, leastPx); forArms = vp ? pictureOf(vp, 0, Math.max(leastPx, ARM_PX)) : picture; }
+    // tile, and a star brings a dozen at once: by day the rim was a string of dark dots. So the lines go out over that way, chain-gl-sheets.js,
+    // draw, and this list goes a part of it farther)
+    const past = vp ? 0 : geoMaxHexR(g), far = R + (farther || 0) * past, is = [far, leastPx, ...(vp ? [vp.S, vp.W, vp.H, vp.cx, vp.cy, vp.y0, vp.cosA, vp.sinA, vp.band, vp.upright] : [])];
+    if (is.length !== asked.length || is.some((v, k) => v !== asked[k])) { asked = is; picture = pictureOf(vp, far, leastPx); forArms = vp ? pictureOf(vp, 0, Math.max(leastPx, ARM_PX)) : picture; }
     const lim = farthest(picture.reach);
     let why = '', taken = 0;                                                           // (how many are taken in for this picture)
     if (geo !== g) { why = geo ? 'the shape changed' : 'the first walk'; geo = g; told = starsOf(g); } else why = now.follow(g);

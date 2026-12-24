@@ -65,14 +65,17 @@ function tileByTile(v, ...args) {
   assert.ok(!(tiles instanceof Stars), `${v.sig} on the ${v.chart}: a thing is chosen`);
   return tiles;
 }
-/** What the painter asks of the card for a picture with that list, against a context that draws nothing: { tiles, draws, corners }. */
+/** What the painter asks of the card for a picture with that list, every fineness made ahead as a page at rest has it, against a context that draws nothing: { tiles, draws, corners }. */
 function painted(v, tiles) {
   const gl = createProxyMockGl(), u = new Proxy({}, { get: (_t, k) => k }), { G, W, H, m, chart } = v, sheets = createTileSheets();
   Object.assign(gl, { createBuffer: () => ({}), bindBuffer: noop, bufferSubData: noop, bufferData: noop, useProgram: noop, uniform2f: noop, drawElementsInstanced: noop });
-  assert.ok(sheets.draw({ gl, sheetInstVbo: {}, sheetFillP: { u }, sheetLineP: { u }, setChartUniforms: noop, ribbonWmax: (p, z) => (p.wmax || 11) * z, bindCommaInstAttrib: noop }, {
+  const ctx = { gl, sheetInstVbo: {}, sheetFillP: { u }, sheetLineP: { u }, setChartUniforms: noop, ribbonWmax: (p, z) => (p.wmax || 11) * z, bindCommaInstAttrib: noop }, frame = {
     G, W, H, fboDpr: 2, chartRpx: G.Rpx, sceneR: v.end, collar: v.collar, scene: { tiles }, model: m, useCull: true, isEuclid: false, noLines: false,
     isDisc: chart === 'disc', isUhp: chart === 'uhp', isBand: chart === 'band', isKlein: chart === 'klein', sharpLinear: true, edgeRgb: [23, 33, 43], zWmax: 1, ribbon: 0.075,
-  }));
+  };
+  assert.ok(sheets.draw(ctx, frame));
+  sheets.warm(ctx);
+  sheets.draw(ctx, frame);
   return sheets.last();
 }
 /** The tiles of a list by the place of their middles in the disc: is the tile t among them? */
@@ -172,7 +175,7 @@ test('a list is short, and costs the card little: on every surface a moving pict
       if (k) tiles = v.step(along(a, -0.3));
       if (!looks.includes(k)) continue;
       const now = painted(v, tiles), was = painted(v, tileByTile(v, true)), said = `${sig} on the ${chart}${k ? `, ${(0.3 * k).toFixed(1)} down a cusp` : ''}: ${now.tiles} copies and ${(now.corners / 1e6).toFixed(1)} million corners, tile by tile ${was.tiles} and ${(was.corners / 1e6).toFixed(1)}`;
-      assert.ok(now.tiles < 1.15 * was.tiles && now.corners < 1.5 * was.corners + 0.5e6, said);
+      assert.ok(now.tiles < 1.15 * was.tiles && now.corners < 1.4 * was.corners, said);
       if (sig === '642' || sig === '237') assert.ok(now.tiles < was.tiles / 6, said);
       most = Math.max(most, now.tiles);
     }
@@ -184,11 +187,16 @@ test('a list is short, and costs the card little: on every surface a moving pict
   setUhpViewport(null);
 });
 
-test('in the round charts the stars serve where the tiles are many, and nowhere else: a radial view, a surface with a cusp and one of larger tiles have the tiler\'s list', () => {
+// (Until the lane was joined with the sheets of 24 Dec 2026, which have half the corners, the list went a whole tile's depth past the picture's end, and 335 and 642 asked for
+// twice the corners of their tiles in the disc, and for three times in Klein's chart.)
+test('in the round charts the stars serve where the tiles are many, and nowhere else: a radial view, a surface with a cusp and one of larger tiles have the tiler\'s list; and they too ask the card for about half as many corners again at the most', () => {
   const many = ['237', '238', '*245', '642', '*642', '433', '552', '*335'], few = ['23i', '3333', '2223', 'oo', '234567', '248'], by = (chart, sig) => quotient(sig, chart).make(true).tiles instanceof Stars;
   for (const chart of ['disc', 'klein']) { for (const sig of many) assert.ok(by(chart, sig), `${sig}, ${chart}`); for (const sig of few) assert.ok(!by(chart, sig), `${sig}, ${chart}`); }
   for (const chart of ['log', 'equi', 'area', 'soft']) for (const sig of ['237', '642', '3333']) assert.ok(!by(chart, sig), `${sig}, ${chart}`);
-  for (const sig of many) { const v = quotient(sig, 'disc'), now = v.make(true).tiles.n, was = tileByTile(v, true).length; assert.ok(now < was / 2, `${sig}: ${now} stars where there were ${was} tiles`); }
+  for (const chart of ['disc', 'klein']) for (const sig of many) {
+    const v = quotient(sig, chart), now = painted(v, v.make(true).tiles), was = painted(v, tileByTile(v, true)), said = `${sig}, ${chart}: ${now.tiles} stars and ${(now.corners / 1e6).toFixed(2)} million corners, tile by tile ${was.tiles} and ${(was.corners / 1e6).toFixed(2)}`;
+    assert.ok(now.tiles < was.tiles / 2.5 && now.corners < 1.6 * was.corners, said);
+  }
 });
 
 // By day the rim of 237 in Poincaré's disc was a string of dark dots, 6 of L* darker than before, and 642's 5: a star that shows by one tile brought the lines of all fourteen.
