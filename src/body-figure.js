@@ -29,6 +29,7 @@ import { arcsOn, cutBody, cutting, endAt, hitOn, loopOn, namesOn, numbersOn, sho
 import { dressed } from './body-print.js';
 import { openedAs } from './body-open.js';
 import { coarse, dashed } from './body-draw.js';
+import { sideOf } from './open-shape.js';
 import { isPillow, makingPillow, pillowWord } from './body-pillow.js';
 import { createRest, whole as atOnce } from './in-steps.js';
 import { doCut, makeModel, sigOf } from './model.js';
@@ -128,7 +129,7 @@ function* making(model, pause) {
     tell(now);
     const view = mul(now.st.view, toHome), mesh = m;
     const shape = {
-      id, kappa: 1, mesh: { at: () => mesh }, view, home: toHome, turn: turnIn(view), camera: () => view, figure,
+      id, kappa: 1, side: (cut.side ??= sideOf(round ? {} : worn, cut.X, cut.tri)), mesh: { at: () => mesh }, view, home: toHome, turn: turnIn(view), camera: () => view, figure,
       partsOf(rule) {
         if (parts?.rule !== rule) { const d = dressed(cut, now, rule); parts = { rule, made: { tri: d.tri, places: d.places, parts: [...d.parts, ...d.cuffs].map((x) => ({ ...x, from: 0 })) } }; }
         return parts.made;

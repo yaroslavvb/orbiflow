@@ -270,6 +270,7 @@ uniform int uEnds, uEndPart;
 uniform vec4 uEndAt[ENDS], uEndWay[ENDS];
 // (so much of the bare figure is to stand over this one: gl3.js, bareLeft. Where that is half gone itself the two would be there twice)
 uniform float uOver;
+uniform float uShutInk;                                   // Plain, a surface with one side: how much each face has still of the colour that it had while the figure was shut (open-faces.js; in vPlace then)
 uniform vec4 uPale;                                       // the colour that a flat surface's end pales into under Plain, and how far
 uniform mat3 uPlace;
 // Is it the front of the sheet that is seen here? A copy that lies on the globe shows it on the near half, or its back if it came over a mirror, and so says the place itself. (Along a copy's border there are
@@ -385,6 +386,8 @@ const GATHERS = 0.5;
  * shows its other side here and there: so the tile comes over the figure in the first hundredth of the way, and goes as it shuts. (The bare figures have the same: gl3.js, bareLeft)
  */
 const SHUT_TILL = 0.02;
+/** A surface with one side has its shut colours whole as it begins to open, and none of them when so much of it is still to come. */
+const SHUT_INK = 0.45;
 /** The copies fewer sides away from the tile than this are the near ones. */
 const NEAR = 3;
 /** How far a flat surface's end pales in the bare figure (gl3-shaders.js, vT.y 2). */
@@ -397,7 +400,7 @@ function shutLeft({ shape, t, plain }) {
 export function createPrintPass(gl, program, unit, edges = null, many = null) {
   const { p, u } = program;
   let seat = null;
-  const buffers = Array.from({length: 4}, () => gl.createBuffer()), blank = gl.createBuffer();
+  const buffers = Array.from({length: 4}, () => gl.createBuffer()), blank = gl.createBuffer(), faced = { faces: null, at: null };
   // All that this program draws has its corners laid out in one way, whichever of the four slots it reads: a figure, one in
   // parts, the flat copies, the whole sheet. To the graphics driver another layout is another program, and it builds what it
   // draws with at the first draw. Until Wed 23 Dec 2026 there were three, and a Quotient after the Jets, its first turn and the
@@ -618,6 +621,12 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       // (under Plain a flat surface's end pales into the page's own colour and stays solid, and what lies behind it does not show through. As it opens it begins as that)
       const pales = fades && plain && !f.kappa, fading = !pales && (ends.length > 0 || fades);
       if (pales) gl.uniform4f(u.uPale, ...fadeCol(theme), PALE);
+      const inks = plain && shape.faces ? smooth((t - SHUT_INK) / (1 - SHUT_INK)) : 0;
+      if (inks) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, (faced.at ??= gl.createBuffer()));
+        if (faced.faces !== shape.faces) { faced.faces = shape.faces; gl.bufferData(gl.ARRAY_BUFFER, shape.faces, gl.STATIC_DRAW); }
+        feed(3, faced.at); gl.uniform1f(u.uShutInk, inks);
+      }
       const all = () => {
         if (worn) drawParts(dress(m, shape, wear.rule), ({ start }) => wear.from(u, start));
         else if (frame.fine && sharp?.sound(frame.fine.pictures.length)) {
@@ -660,6 +669,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       }
       if (shut) { gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform1f(u.uGone, 0); }
       if (pales) gl.uniform4f(u.uPale, 0, 0, 0, 0);
+      if (inks) { feed(3, buffers[0]); gl.uniform1f(u.uShutInk, 0); }
       const cuffs = (t === 1 && theme && shape.figure?.cuffs(theme, chosen)) || [];
       if (cuffs.length) {
         gl.bindVertexArray(vao);

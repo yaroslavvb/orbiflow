@@ -15,7 +15,7 @@
 //        near      from a place of the tile to where it lies in the pattern as that is looked at; seenIn(cell): to where it lies in the picture that the cell tells of
 //        tall      how far the open tile goes down and up from its middle in the picture (printed-unfold.js, clearOf)
 //        from, wide, reach   where a picture of the tile alone is seen from, and how far the tile reaches in it; broad: and in the disc it opens into
-//        side      1 the front of its triangles is the figure's outside, 2 its inside;   turns: copies of it come over a mirror, or slid along one, and show the other
+//        side      1 the front of its triangles is the figure's outside, 2 its inside; faces: on a surface with one side, which of them are outside as it is shut (open-faces.js);   turns: copies of it come over a mirror, or slid along one, and show the other
 //        closed    the closed shape; leans: the whole figure turns in space to face the eye
 //        rails     the mirrors' rails that go with it (open-rims.js), `thick` of the figure's own world, and the line where the sheet passes through itself: crossing (open-crossing.js),
 //                  which is found when all else is made
@@ -352,7 +352,7 @@ export function openShape(model, w, same = true, pole = 1) {
   const from = o.plane.inv(home), keeps = typeof same === 'function' ? (g) => same(mul(mul(home, g), from)) : () => same, one = o.ways.every(({ g }) => keeps(g)), steps = one ? o.steps : o.steps.filter(keeps);
   const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, near = H ? nearestCopy(V, steps, stand, one ? o.nearBy : steps) : S ? nearestOn(V, steps, stand) : nearestFlat(V, steps, [0, 0], 0), turn = H ? turnIn(near) : S ? turnOn(near) : Math.atan2(near[3], near[0]);
   const shape = {
-    id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => one,
+    id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, faces: o.faces, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => one,
     flat: o.flat, fine: o.fine(), copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
     from, wide: o.wide, broad: o.broad, reach: o.reach, tall: tallOf(o, turn), seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };

@@ -32,6 +32,7 @@ import { finer } from './open-fine.js';
 import { openCopies, seamsOf, waysOf } from './open-copies.js';
 import { edgesOf } from './open-edges.js';
 import { commaSought } from './open-comma.js';
+import { facesOf } from './open-faces.js';
 import { seenAt } from './disc-pole.js';
 import { closedSeams, computeSeamNormals } from './double-mesh.js';
 import { partedBy } from './seam-light.js';
@@ -46,11 +47,19 @@ export const WHOLE = 0.25;
 /** The paper frame's axes in the figure's own world: the eye that looks at the front of a figure stands in +y, and z is up. */
 export const PAPER = Object.freeze({ r: [-1, 0, 0], u: [0, 0, 1], e: [0, 1, 0] });
 
+/** Points of the figure's own world as the paper has them: its middle at the origin, its size 1. */
+const inPaper = ({ centre: [cx, cy, cz], radius }, X) => { const out = new Float64Array(X.length), k = 1 / radius; for (let i = 0; i < X.length; i += 3) { out[i] = -(X[i] - cx) * k; out[i + 1] = (X[i + 2] - cz) * k; out[i + 2] = (X[i + 1] - cy) * k; } return out; };
+/**
+ * Which side of a shut shape's triangles is its outside: 1, their front, or 2, their back. X: its points; w: its middle and size, where it has the figure's own world, and neither where it has the paper's frame.
+ * (On the page's shapes a ball's triangles lie one way round and a plate's the other. Until Thu 24 Dec 2026 the stage took them all for a ball's, and under Plain the plate ∗2223 stood there in its inside's
+ * sand, with the scissors on or put away again, and turned teal as it began to open)
+ */
+export const sideOf = (w, X, tri) => (outwardOf(w.radius ? inPaper(w, X) : X, tri) ? 1 : 2);
+
 /** The figure that open-sheet.js takes, of the page's own as it wears its print: a shape of skin-sheet.js (wornShape); or of a drawing that is a printed mesh (printed-unfold.js), which has the paper's frame itself. */
 export function paperOf(w) {
   if (!w.radius) return leavesOf(w);
-  const m = w.mesh.at(1), plane = PLANES[w.kappa], n = m.pos.length / 3, pos = new Float64Array(3 * n), k = 1 / w.radius, [cx, cy, cz] = w.centre;
-  for (let i = 0; i < 3 * n; i += 3) { pos[i] = -(m.pos[i] - cx) * k; pos[i + 1] = (m.pos[i + 2] - cz) * k; pos[i + 2] = (m.pos[i + 1] - cy) * k; }
+  const m = w.mesh.at(1), plane = PLANES[w.kappa], n = m.pos.length / 3, pos = inPaper(w, m.pos), k = 1 / w.radius, [cx, cy, cz] = w.centre;
   const turn = (v) => [-(v[0] - cx) * k, (v[2] - cz) * k, (v[1] - cy) * k], line = ({ points, closed }) => { const out = points.map(turn); if (closed) out.push(out[0]); return out; };
   const three = (a) => Array.from({ length: n }, (_, i) => [a[3 * i], a[3 * i + 1], a[3 * i + 2]]), places = three(m.places), folded = !!m.cellAt;
   return { plane, pos, places, standard: folded ? three(m.cellAt) : places, folded, tri: Array.from(m.tri), fade: m.fade || null, piece: m.piece || null, rails: (w.rails || []).map(line), pinch: (w.seams || []).map(line), home: w.home, ends: w.ends || [], world: ([x, y, z]) => [cx - x / k, cy + z / k, cz + y / k] };
@@ -370,9 +379,11 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
   // (looked for from a few hundred of the tile's points)
   const every = Math.max(1, Math.floor(n / 300)), at = (i) => [uv[2 * i], uv[2 * i + 1]], comma = yield* commaSought(border.flatMap((b) => b.points.slice(0, -1)).map(at), Array.from({ length: Math.floor(n / every) }, (_, i) => at(i * every)), plane.kappa, rest);
   yield* rest();
+  // (where the sheet comes back turned over, it has no outside of its own)
+  const { faces = null, front = outwardOf(closed, tri) } = O.over.length ? yield* facesOf(closed, tri, rest) : {};
   let tile = null, small, copies = null;
   return {
-    comma, plane, pole, beyond: !!over, n, tri, uv, places, closed, into, outward: outwardOf(closed, tri), wide, broad, reach, size, unit: long / size, turn3, petals: O.petals, border, ways, ring: ringAt, unbend, seams, fade: O.fade, left, rims: rimsOf(border), edges: edgesOf(border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
+    comma, plane, pole, beyond: !!over, n, tri, uv, places, closed, into, outward: front, faces, wide, broad, reach, size, unit: long / size, turn3, petals: O.petals, border, ways, ring: ringAt, unbend, seams, fade: O.fade, left, rims: rimsOf(border), edges: edgesOf(border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
     /** The tile alone, light enough to be drawn for every copy. */
     get flat() {
       if (!tile) {
