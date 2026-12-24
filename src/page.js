@@ -213,7 +213,8 @@ parts.places = createPagePlaces(all);
   parts.loop = createPageLoop({
     stage2, motionPacer, stage, disc, fluid, paneBridge, pane, playCtrl, sceneCtrl, pageFidelity,
     RGB, still, spans, finishChainGl,
-    getSphereChart: () => renderSphereChart(), getPatZoom: renderZoom,
+    // (a figure that opens may ask for another picture of the globe than the closed one's: torus-print.js, layOut)
+    getSphereChart: () => parts.loop?.torusPrint.chart() || renderSphereChart(), getPatZoom: renderZoom,
     getDrawing: () => surfaceViews.drawing(),
     getActiveTouchPtrs: () => activeTouchPtrs,
     getOmitGen: () => (parts.timeColor.tcOverlay && parts.timeColor.tcOverlay.omitFilter ? parts.timeColor.tcOverlay.omitFilter() : null),

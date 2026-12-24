@@ -27,6 +27,7 @@ import { skinParts, skinPrint } from './skin-print.js';
 import { nearCopies, reachOf } from './printed-near.js';
 import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
 import { poleOf } from './disc-pole.js';
+import { roundPicture } from './open-picture.js';
 import { inv3, mul3 } from './gl-math.js';
 import { createFineCoat } from './fine-coat.js';
 
@@ -158,8 +159,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * held to what it has in the middle of the Pattern, everywhere (0), and goes over to what the Pattern has as the copies come (1).
    */
   function penOf(way, tile = 0) {
-    if (shape?.kappa !== 1 || isFlow(page.print.kind) || !['own', 'close', 'pane', 'tile'].includes(way)) return null;
-    const box = side || PLAIN, unit = 2 / (RADIUS * box), b = way === 'tile' ? Math.min(1, Math.round(PENS * tile / MOST_OUT) / PENS) : 0;
+    if (shape?.kappa !== 1 || isFlow(page.print.kind) || !['own', 'close', 'pane', 'tile', 'round'].includes(way)) return null;
+    const box = side || PLAIN, unit = 2 / (RADIUS * box), b = way === 'tile' || way === 'round' ? Math.min(1, Math.round(PENS * tile / MOST_OUT) / PENS) : 0;
     // (the scissors' pane is in sight, and small. Half its own px: neither its lines too thin nor the figure's too thick)
     return [way === 'pane' ? Math.max(unit / 2, 2 / (RADIUS * (stage.side?.() || PLAIN))) : unit, b];
   }
@@ -301,7 +302,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    *   own            the page's own figure has a picture of its own (ownCell)
    *   tile           and so has a figure that opens, from the press on: a picture of the one tile, which its copies are read off too, where they are alike. The figure that opens
    *                  stands there from then on, shut as yet. (Until Thu 24 Dec 2026 the page's own read the picture it had closed, at the places it has open)
-   *   pattern        once so many copies are out that the pattern itself comes up between them, and where they are not alike as soon as it lies flat: the picture is
+   *   round          where they are not alike, in the disc and on the globe, once it lies flat: a picture of the pattern round the tile, as far out as there are copies by now (open-picture.js)
+   *   pattern        once so many copies are out that the pattern itself comes up between them, and in the plane as soon as they come, where they are not alike: the picture is
    *                  of the whole disc, or of the repeat, as the Pattern has it
    *   pane           with the scissors on the stage is in sight as the small pane, and stands as it does there. A figure that is cut where he cuts (body-figure.js) reads it in
    *                  Poincaré's disc, whatever its Lengths are, and has pictures of its own at rest (fine-coat.js). Else it is the
@@ -327,7 +329,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function wayNow() {
     const free = !!shape && !rule && owns(), open = free && journey && opening();
     // (on the globe the tile's own picture does to the end: the Pattern's would have but the half of it that is to be seen)
-    if (open) return (shape.kappa >= 0 && journey.tile > MOST_OUT) || (!open.alike() && journey.t === 0) ? 'pattern' : 'tile';
+    if (open && shape.kappa >= 0 && journey.tile > MOST_OUT) return 'pattern';
+    if (open) return open.alike() || journey.t > 0 ? 'tile' : shape.kappa ? 'round' : journey.tile > 0 ? 'pattern' : 'tile';
     if (free && isPainted(shape.id)) return 'own';
     if (!isDiscShape(shape?.id)) return shape?.id === PAINTED.S ? 'ball' : 'repeat';
     return paneDraws() ? 'whole' : page.layout.decomposing ? 'pane' : rule ? 'unread' : 'close';
@@ -338,6 +341,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       const s = way === 'own' ? shape : opening(), c = ownCell(s, kind, disc);
       return { way, opens: way === 'tile', from: s.from, mark: `${c.reach}|${c.lens}`, chart: c.ball ? 'projdisc' : c.plane ? 'plane' : c.reach ? 'equi' : 'disc', zoom: c.lens || 1, cell: c };
     }
+    if (way === 'round') { const c = roundPicture(opening(), journey.tile); return { way, opens: true, mark: c.zoom, ...c }; }
     const opens = way === 'pattern';
     if (way === 'repeat' || (opens && shape.kappa === 0)) {
       const c = periodCell(model, kind);
@@ -346,8 +350,6 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       return { way, opens, mark: c.key, chart: 'plane', zoom: 4.7 / (c.span * disc.cellScale), cell: c };
     }
     if (way === 'ball') return { way, opens, chart: 'projdisc', zoom: 1, cell: { disc: true, ball: true, lens: 1 } };
-    // (the whole ball)
-    if (opens && shape.kappa < 0) return { way, opens, chart: 'lambert', zoom: 1, cell: { disc: true, ball: true, lens: 1, even: true } };
     // (and what Klein's disc ends in is drawn in that one: read off Poincaré's it would be half as sharp in the middle)
     if (opens && !opening().pole) return { way, opens, chart: 'klein', zoom: 1, cell: { disc: true, chart: 'klein', pole: 0, lens: 1 } };
     const A = radialPainter(kind) === 'strands' ? radialParam('equi') : 0, equi = way === 'pane' && !shape.figure && A > 0 && fitsEqui(model, A), chart = equi ? 'equi' : 'disc';
