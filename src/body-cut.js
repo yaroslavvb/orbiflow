@@ -24,9 +24,10 @@
 //        pieces  [{ pants, shift }], pieceOf: for each pair of pants the number of its piece, piece: for each triangle; gap: how wide the cuts open, every one as wide
 //        With a part of its cuts the rest stay closed: so a new cut can open while those before it stand open already.
 //   standAt(cut, spread, apart, out) -> out     the positions, three numbers a point
-//   namesOn(cut, { eye, up })  -> [{ key, c, s, f, y, i, point, x, out }]   where each end's name stands: beside the point, and the way out from there. A point has a
+//   namesOn(cut, { eye, up, was })  -> [{ key, c, s, f, y, i, point, x, out }]   where each end's name stands: beside the point, and the way out from there. A point has a
 //                          number of the cut body, so with standAt it goes with its piece; x is where it is on the closed body. eye, up: where the eye is, as two
-//                          vectors square to each other; the home eye if nothing is said
+//                          vectors square to each other; the home eye if nothing is said. was: what it said last, where he turns the body: a name stays where it stands until
+//                          another place is better by far
 //   numbersOn(cut, { eye })    -> [{ c, points, x, out }]    where each cut's number stands: on the two points of its rims nearest the eye
 //   loopOn(body, model, [a, b]) -> { len, tri, at, x, n } | null     the closed curve that the page's Cut would cut along, about the ends a and b
 //   hitOn(mesh, positions, from, way) -> { tri, at, t } | null       what a ray meets first
@@ -93,6 +94,9 @@ function rimOf(body, side, every = null) {
   return rim.sort((a, b) => a.s - b.s);
 }
 
+/** How far along the cut of the flat pair of pants y the cone points at its ends are, seen from the other side (F: sideFrame): a Twist slides them, over the hexagons' sides too. */
+function conesAlong({ ref: { geo } }, y, F) { const beyond = geo.nb[y][0].find((r) => !geo.hex[r.y].flat); return geo.hex[y].end.map((e) => (e.kind === 'cone' ? F.along(apply(inv(beyond.M), e.P), beyond.par) : undefined)); }
+
 /**
  * Two cone points of order 2 hold nothing of the surface between them and the cut round them: that pair of pants is squeezed to the segment from the one to the other, and the cut round it
  * is a slit there, with both its lips on the other side. So that side has all of the rim: along the one lip and back along the other, joined where they meet in the cone points.
@@ -100,8 +104,8 @@ function rimOf(body, side, every = null) {
  */
 function slitOf(body, side, node) {
   const { twin, on, ref: { geo } } = body, F = sideFrame(body, side), its = new Set(), rim = [], half = F.len / 2;
-  // (where the first cone point is along the cut: a Twist slides it. The other is half the way round)
-  const { y } = geo.sides[side.c].find((x) => geo.hex[x.y].flat), beyond = geo.nb[y][0].find((r) => !geo.hex[r.y].flat), begin = F.along(apply(inv(beyond.M), geo.hex[y].end.find((e) => e.kind === 'cone').P), beyond.par);
+  // (where the first cone point is along the cut. The other is half the way round)
+  const { y } = geo.sides[side.c].find((x) => geo.hex[x.y].flat), begin = conesAlong(body, y, F).find((x) => x !== undefined);
   on.forEach((c, i) => { if (c === side.c) its.add(twin[i]); });
   eachPointOf(body, side.y, (i, q, par) => {
     if (!its.has(twin[i]) || !(Math.abs(F.from(q)) < SLIPPED)) return;
@@ -265,44 +269,53 @@ export function standAt({ X }, { D }, apart, out = new Float32Array(X.length)) {
 function pointsOfEnd(cut, y, i) {
   const { ref: { st, geo } } = cut, H = geo.hex[y], E = H.end[i];
   if (E.kind === 'cuff') return rimOf(cut, { y, i, c: Number(st.pants[y][i].c) }).map((p) => p.i);
-  // (two cone points of order 2 and their cut are a segment, with no point of the body of its own: they are at the ends of that cut, and there with the hexagon beyond it.
-  // A cusp is as near as its horocycle is small: a pair of pants may have two, or three)
-  const beyond = H.flat ? geo.nb[y][0].find((r) => !geo.hex[r.y].flat) : null, X = E.kind === 'cusp' ? E.X : E.P, to = beyond ? apply(inv(beyond.M), X) : X;
   let best = -1, least = Infinity;
-  eachPointOf(cut, beyond ? beyond.y : y, (k, q, par) => { const d = -mdot(q, to); if (d < least && (!beyond || par === beyond.par)) { least = d; best = k; } });
+  // (two cone points of order 2 and their cut are a segment, with no point of the body of its own: they are on that cut, and there with the pair of pants beyond it)
+  if (H.flat) {
+    const c = Number(st.pants[y].find((e) => e.c !== undefined).c), side = { ...geo.sides[c].find((x) => !geo.hex[x.y].flat), c }, F = sideFrame(cut, side), at = conesAlong(cut, y, F)[i];
+    for (const p of rimOf(cut, side)) { const d = Math.abs(p.s - at), off = Math.min(d, F.len - d); if (off < least) { least = off; best = p.i; } }
+  // (a cusp is as near as its horocycle is small: a pair of pants may have two, or three)
+  } else { const to = E.kind === 'cusp' ? E.X : E.P; eachPointOf(cut, y, (k, q) => { const d = -mdot(q, to); if (d < least) { least = d; best = k; } }); }
   return best < 0 ? [] : [best];
 }
 
-/** What an eye sees of the body with its pieces apart, coarsely: is there any of it before or behind the place x? */
-function shadowOf({ X, n, tri, base: { middle, size }, open: { D } }, eye, up) {
-  const CELLS = 128, wide = (2.8 * size) / CELLS, right = cross(up, eye), seen = new Uint8Array(CELLS * CELLS), U = new Float64Array(n), V = new Float64Array(n);
+/** The eye's view of the body with its pieces apart, coarsely, is told in so many cells each way; a name is as wide as so many of them, and one that stands in front of the body is so well seen. */
+const CELLS = 128, LETTER = 5, IN_FRONT = 0.3;
+/** How well an eye sees a name at the place x, from 0 to 1: all of it where nothing of the body is before or behind it, and not at all behind the body. */
+function clearOf({ X, n, tri, base: { middle, size }, open: { D } }, eye, up) {
+  const wide = (2.8 * size) / CELLS, right = cross(up, eye), near = new Float32Array(CELLS * CELLS).fill(-Infinity), U = new Float64Array(n), V = new Float64Array(n), W = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const x = X[3 * i] + D[3 * i] - middle[0], y = X[3 * i + 1] + D[3 * i + 1] - middle[1], z = X[3 * i + 2] + D[3 * i + 2] - middle[2];
-    U[i] = (x * right[0] + y * right[1] + z * right[2]) / wide + CELLS / 2; V[i] = (x * up[0] + y * up[1] + z * up[2]) / wide + CELLS / 2;
+    U[i] = (x * right[0] + y * right[1] + z * right[2]) / wide + CELLS / 2; V[i] = (x * up[0] + y * up[1] + z * up[2]) / wide + CELLS / 2; W[i] = x * eye[0] + y * eye[1] + z * eye[2];
   }
   for (let j = 0; j < tri.length; j += 3) {
     const a = tri[j], b = tri[j + 1], c = tri[j + 2], ax = U[a], ay = V[a], bx = U[b], by = V[b], cx = U[c], cy = V[c], area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-    // (the side that the eye sees is enough)
-    if (area > 0) continue;
+    if (area === 0) continue;
     const x1 = Math.min(CELLS - 1, Math.max(ax, bx, cx)), y1 = Math.min(CELLS - 1, Math.max(ay, by, cy));
     for (let y = Math.max(0, Math.floor(Math.min(ay, by, cy))); y <= y1; y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x <= x1; x++) {
-      const p = x + 0.5, q = y + 0.5;
-      if ((bx - ax) * (q - ay) - (by - ay) * (p - ax) <= 0 && (cx - bx) * (q - by) - (cy - by) * (p - bx) <= 0 && (ax - cx) * (q - cy) - (ay - cy) * (p - cx) <= 0) seen[y * CELLS + x] = 1;
+      const p = x + 0.5, q = y + 0.5, u = ((cx - bx) * (q - by) - (cy - by) * (p - bx)) / area, v = ((ax - cx) * (q - cy) - (ay - cy) * (p - cx)) / area, w = 1 - u - v;
+      if (u >= 0 && v >= 0 && w >= 0) { const at = u * W[a] + v * W[b] + w * W[c]; if (at > near[y * CELLS + x]) near[y * CELLS + x] = at; }
     }
   }
-  return (p) => { const d = sub(p, middle), x = Math.floor(dot(d, right) / wide + CELLS / 2), y = Math.floor(dot(d, up) / wide + CELLS / 2); return x >= 0 && y >= 0 && x < CELLS && y < CELLS && seen[y * CELLS + x] === 1; };
+  // (a cell at the edge of the name counts by the part of it that the name is on: so it is seen better or worse by little and little as he turns the body)
+  return (p) => {
+    const d = sub(p, middle), x = dot(d, right) / wide + (CELLS - LETTER) / 2, y = dot(d, up) / wide + (CELLS - LETTER) / 2, a = Math.floor(x), b = Math.floor(y), at = dot(d, eye), share = (k, f) => (k === 0 ? 1 - f : k === LETTER ? f : 1);
+    let sum = 0;
+    for (let k = 0; k <= LETTER; k++) for (let l = 0; l <= LETTER; l++) { const u = a + l, v = b + k, z = u >= 0 && v >= 0 && u < CELLS && v < CELLS ? near[v * CELLS + u] : -Infinity; sum += share(l, x - a) * share(k, y - b) * (z === -Infinity ? 1 : z < at ? IN_FRONT : 0); }
+    return sum / (LETTER * LETTER);
+  };
 }
-/** How far from its rim a name stands, and how near two names of different cuts may come to each other in the eye's view, in radii of the body. */
-const BY_NAME = 0.09, CROWDED = 0.22;
+/** How far from its rim a name stands; so near to another it can hardly be read, and so near it is a crowd; and by so much another place is to be better for a name to leave the one it has: in radii of the body. */
+const BY_NAME = 0.09, READ = 0.14, CROWDED = 0.22, STAYS = 0.6;
 
 /**
- * Beside the rim, where the eye sees none of the body behind the name: outside its outline, or in a hole; and if there are several such places, one that is far
- * from the names of the other cuts, and from the middle. The two names of a cut stand at one point of it, each on its own side of the gap.
+ * Beside the rim, where the eye sees the name well: outside the outline of the body, or in a hole; and if there are several such places, one that is far
+ * from the other names, and from the middle. The two names of a cut stand at one point of it, each on its own side of the gap. (Of a slit's one side is nothing: its one name is beside it.)
  */
-export function namesOn(cut, { eye, up } = cut.base) {
-  const { ref: { st }, base: { middle, size }, open: { D }, X, N, sides } = cut, covers = shadowOf(cut, eye, up), flat = (x) => { const a = dot(x, eye); return x.map((v, q) => v - a * eye[q]); }, things = [], seen = new Set();
+export function namesOn(cut, { eye, up, was = [] } = cut.base) {
+  const { ref: { st }, base: { middle, size }, open: { D }, X, N, sides } = cut, clear = clearOf(cut, eye, up), flat = (x) => { const a = dot(x, eye); return x.map((v, q) => v - a * eye[q]); }, things = [], seen = new Set();
   // a cut has two ends there, and any other end of the surface is by itself
-  sides.forEach((side) => { if (side.s === 0) things.push([side, sides[side.other]]); });
+  sides.forEach((side) => { if (side.s === 0) things.push([side, sides[side.other]].filter((x) => x.rim.length)); });
   st.pants.forEach((p, y) => p.forEach((e, i) => {
     const key = keyOf(e);
     // (a cut that is not shown has no ends)
@@ -313,17 +326,21 @@ export function namesOn(cut, { eye, up } = cut.base) {
   /** The way out from the k-th point of a rim: away from the body, and to the side's own piece. */
   const outOf = (x, k) => { const n = at3(N, x.rim[k]); return x.count === undefined ? n : unit(inward(cut, x, k).map((t, q) => n[q] + 0.8 * t)); };
   const spot = (x, k) => { const v = x.rim[k], o = outOf(x, k); return [0, 1, 2].map((q) => X[3 * v + q] + D[3 * v + q] + BY_NAME * size * o[q]); };
+  const apart = (p, o) => Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]) / size, close = (d) => 40 * Math.max(0, READ - d);
+  // where each stood when it was asked last: two sides of one cut, and two cuts, may have the same name
+  const last = things.map(([x]) => { const o = x && was.find((w) => w.key === x.key && w.s === x.s && w.y === x.y && w.i === x.i); return o ? x.rim.indexOf(o.point) : -1; });
   // for each point of the rim how good a place it is, but for the names of the others, and where its names stand in the eye's view
-  const choices = things.map((ends) => ends[0].rim.map((v, k) => {
-    const d = sub(at3(X, v), middle), spots = ends.map((x) => spot(x, k));
-    return { good: Math.hypot(...flat(d)) + 1e-3 * dot(d, eye) + 10 * size * spots.filter((p) => !covers(p)).length, spots: spots.map(flat) };
+  const choices = things.map((ends, t) => (ends[0]?.rim ?? []).map((v, k) => {
+    const d = sub(at3(X, v), middle), spots = ends.map((x) => spot(x, k)), seen = spots.map(flat);
+    // (of two places as good it is the upper one, and the nearer)
+    return { good: (Math.hypot(...flat(d)) + 0.3 * dot(d, up) + 1e-3 * dot(d, eye)) / size + 3 * spots.reduce((s, p) => s + clear(p), 0) - (seen.length > 1 ? close(apart(...seen)) : 0) + (k === last[t] ? STAYS : 0), spots: seen };
   }));
   // (each chooses with the others where they are; after a time or two none moves any more)
-  const at = things.map(() => -1), names = things.map(() => []);
+  const at = things.map(() => -1), names = things.map((_, t) => (last[t] < 0 ? [] : choices[t][last[t]].spots));
   for (let round = 0; round < 3; round++) choices.forEach((places, t) => {
     const others = names.filter((_, o) => o !== t).flat();
     let best = -1, most = -Infinity;
-    places.forEach(({ good, spots }, k) => { for (const p of spots) for (const o of others) good -= 10 * Math.max(0, CROWDED * size - Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2])); if (good > most) { most = good; best = k; } });
+    places.forEach(({ good, spots }, k) => { for (const p of spots) for (const o of others) { const d = apart(p, o); good -= close(d) + 10 * Math.max(0, CROWDED - d); } if (good > most) { most = good; best = k; } });
     at[t] = best;
     names[t] = best < 0 ? [] : places[best].spots;
   });

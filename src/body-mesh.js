@@ -14,8 +14,9 @@
 //        centre   the motion that carries such a place into the home frame of the surface as it opens
 //        eye, up  where the home eye is seen from the body, and what is up there (unit vectors)
 //        weld     for each point the first that is the same one of the surface: over a sewn edge there are two. home: the model of the surface as it opens
+//        laid(model)  oo and ooo: { P, centre } of another model that is cut as the surface opens, with the sliders elsewhere; null for one that is cut otherwise
 //        id, stand  which of the page's printed drawings it is (printed-shapes.js), and how that one is turned in the picture (printed-unfold.js); none for the ball with its tubes
-//   createKnife({ X, N, P, tri, weld }) -> { n, count, X, N, P, tri, pt(i), each(of), cut(f, which, how), hold(i), mend(), done() }     the mesh, to be cut finer: see below
+//   createKnife({ X, N, P, tri, weld }) -> { n, count, X, N, P, tri, pt(i), each(of), cut(f, which, name), hold(i), mend(), done() }     the mesh, to be cut finer: see below
 //   partedAt(v, m, first) -> triangles     a triangle parted at points on its edges
 //   sewn(X, eps)       -> for each point the first one that stands where it does
 //   litAsOne(X, tri, weld, way) -> the normals of a closed mesh, sewn points lit as one
@@ -47,6 +48,17 @@ function growing(from, Kind) {
 
 /** A cut that passes a point nearer than this share of an edge goes through the point: no sliver is left, which the least bend of the print would turn over. */
 const SNUG = 0.18;
+/** But a point stays where it is, and the cut goes by beside it, where a triangle about it would be left with less than this share of its area by that: a thin one would be turned over. */
+const SPOILT = 0.2;
+/**
+ * The hyperbolic triangle's area, near enough for telling which way round it lies and how large it is: from its corners' places in P, at a, b and c. As its first corner sees it: far down a
+ * cusp the places have numbers of ten thousand, and a triangle worked out from their products was turned over or not as their last digits had it.
+ */
+export const areaOf = (P, a, b, c) => {
+  const x = P[a], y = P[a + 1], k = 1 / (1 + P[a + 2]), g = (x * P[b] + y * P[b + 1]) * k - P[b + 2], h = (x * P[c] + y * P[c + 1]) * k - P[c + 2];
+  const bx = P[b] + g * x, by = P[b + 1] + g * y, cx = P[c] + h * x, cy = P[c + 1] + h * y, bz = Math.sqrt(1 + bx * bx + by * by), cz = Math.sqrt(1 + cx * cx + cy * cy);
+  return (2 * (bx * cy - by * cx)) / (1 + bz + cz + bz * cz - bx * cx - by * cy);
+};
 /** Two points on the two copies of a sewn edge are one where the same line of the pattern made them and they are no farther from each other than SAME, as a share of the edge; or whatever made them, where they are as near as ONE. */
 const SAME = 0.04, ONE = 1e-5;
 /** Two points, whichever comes first, in a number. */
@@ -54,11 +66,10 @@ const SPAN = 4194304, pairOf = (a, b) => (a < b ? a * SPAN + b : b * SPAN + a);
 
 /**
  * The mesh under the knife.
- *   cut(f, which, how, name)   cuts the triangles along f = 0: f gives a number for each point (each(of) makes it), and is given 0 for each new one; `which` says of a
+ *   cut(f, which, name)   cuts the triangles along f = 0: f gives a number for each point (each(of) makes it), and is given 0 for each new one; `which` says of a
  *                   triangle, by its number, whether the cut goes through it (all, if it is left out). Its neighbours are parted where the cut ends on an edge
- *                   of theirs, so that the mesh stays whole. -> for each triangle added at the end, the number of the one it was a part of
- *                   how: 'exact' the cut is where f is 0, and points close by are drawn onto it, along an edge: the points it runs through are held
- *                   from then on; 'loose' it goes through the points close by as they are. name: the line's, the same for every copy of it in the pattern
+ *                   of theirs, so that the mesh stays whole. Points close by are drawn onto the line, along an edge, and all that it runs through are held from then on.
+ *                   name: the line's, the same for every copy of it in the pattern. -> for each triangle added at the end, the number of the one it was a part of
  *   hold(i)         a point that is to stay where it is, however near a cut comes: one of a sewn edge
  *   mend()          a cut that ends at a sewn edge has parted the triangles on its own side of it alone: those beyond are parted at the same points, so that the
  *                   closed body is whole edge for edge. -> as cut has it
@@ -82,10 +93,10 @@ export function createKnife(mesh) {
   };
   const along = (k, i) => (born.a[i] === k ? gone.a[i] : i === edges[k].from ? 0 : 1);
   /** A new point, t of the way from a to b. */
-  const make = (a, b, t, hold, line) => {
+  const make = (a, b, t, line) => {
     const v = P.n / 3, { p, m, x } = partWay(a, b, t), k = edgeOver(a, b);
     for (let q = 0; q < 3; q++) { P.push(p[q]); N.push(m[q]); X.push(x[q]); }
-    held.push(hold); by.push(line); born.push(k); gone.push(k < 0 ? 0 : along(k, a) + t * (along(k, b) - along(k, a)));
+    held.push(1); by.push(line); born.push(k); gone.push(k < 0 ? 0 : along(k, a) + t * (along(k, b) - along(k, a)));
     return v;
   };
   /**
@@ -119,8 +130,8 @@ export function createKnife(mesh) {
     for (let j = 0; j < count; j++) { const x = F[V[3 * j]], y = F[V[3 * j + 1]], z = F[V[3 * j + 2]]; if ((x > 0 || y > 0 || z > 0) && (x < 0 || y < 0 || z < 0)) out.push(j); }
     return out;
   }
-  /** Points that the cut passes close by are taken to be on it. */
-  function drawIn(f, which, how, crossed) {
+  /** Points that the cut passes close by are drawn onto it, along the edge that it crosses the nearest to them. */
+  function drawIn(f, which, crossed) {
     const best = new Map();
     for (const j of crossed) {
       if (which && !which(j)) continue;
@@ -132,9 +143,16 @@ export function createKnife(mesh) {
         if (s < SNUG && !held.a[a] && (!had || s < had.s)) best.set(a, { b, s });
       }
     }
-    const moved = how === 'loose' ? [] : [...best].map(([a, { b, s }]) => [a, partWay(a, b, s)]);
-    for (const [a, { p, m, x }] of moved) for (let k = 0; k < 3; k++) { P.a[3 * a + k] = p[k]; N.a[3 * a + k] = m[k]; X.a[3 * a + k] = x[k]; }
-    for (const a of best.keys()) f.a[a] = 0;
+    if (!best.size) return;
+    const V = T.a, count = T.n / 3, goes = new Uint8Array(P.n / 3), about = [], area = (j) => areaOf(P.a, 3 * V[3 * j], 3 * V[3 * j + 1], 3 * V[3 * j + 2]), put = (a, p) => { for (let k = 0; k < 3; k++) P.a[3 * a + k] = p[k]; };
+    for (const [a, { b, s }] of best) { best.set(a, { ...partWay(a, b, s), was: P.a.slice(3 * a, 3 * a + 3) }); goes[a] = 1; }
+    for (let j = 0; j < count; j++) if (goes[V[3 * j]] || goes[V[3 * j + 1]] || goes[V[3 * j + 2]]) about.push([j, area(j)]);
+    for (const [a, { p }] of best) put(a, p);
+    for (let more = true; more;) {
+      more = false;
+      for (const [j, was] of about) if (was > 0 && area(j) < SPOILT * was) for (let k = 3 * j; k < 3 * j + 3; k++) if (goes[V[k]]) { put(V[k], best.get(V[k]).was); best.delete(V[k]); goes[V[k]] = 0; more = true; }
+    }
+    for (const [a, { m, x }] of best) { f.a[a] = 0; for (let k = 0; k < 3; k++) { N.a[3 * a + k] = m[k]; X.a[3 * a + k] = x[k]; } }
   }
   const knife = {
     get n() { return P.n / 3; }, get X() { return X.a; }, get N() { return N.a; }, get P() { return P.a; }, get tri() { return T.a; }, get count() { return T.n / 3; },
@@ -153,14 +171,14 @@ export function createKnife(mesh) {
       });
       return { X: X.done(), N: N.done(), P: P.done(), tri: T.done(), n, weld: one };
     },
-    cut(f, which = null, how = 'exact', name = '') {
-      const line = numberOf(name), crossed = crossedBy(f), made = new Map(), parents = [], aside = [], count = T.n / 3, exact = how === 'exact';
-      drawIn(f, which, how, crossed);
+    cut(f, which = null, name = '') {
+      const line = numberOf(name), crossed = crossedBy(f), made = new Map(), parents = [], aside = [];
+      drawIn(f, which, crossed);
       const between = (a, b) => {
         if (a > b) [a, b] = [b, a];
         const key = a * SPAN + b, had = made.get(key);
         if (had !== undefined) return had;
-        const v = make(a, b, f.a[a] / (f.a[a] - f.a[b]), exact ? 1 : held.a[a] & held.a[b], line);
+        const v = make(a, b, f.a[a] / (f.a[a] - f.a[b]), line);
         f.push(0);
         made.set(key, v);
         return v;
@@ -190,7 +208,7 @@ export function createKnife(mesh) {
         const v = [T.a[3 * j], T.a[3 * j + 1], T.a[3 * j + 2]], parts = partedAt(v, v.map((a, k) => made.get(pairOf(a, v[(k + 1) % 3])) ?? -1));
         if (parts) lay(j, parts);
       }
-      if (exact) for (let i = 0; i < f.n; i++) if (f.a[i] === 0) held.a[i] = 1;
+      for (let i = 0; i < f.n; i++) if (f.a[i] === 0) held.a[i] = 1;
       return parents;
     },
     mend() {
@@ -218,7 +236,7 @@ export function createKnife(mesh) {
             const to = from === a ? b : a, u = along(k, from), w = along(k, to);
             let gap = 0;
             // (one after another between the two ends, though the two copies may not agree on that to the last digit)
-            due.forEach(({ t, line }, q) => { gap = Math.max(gap + 1e-3, Math.min(1 - 1e-3 * (due.length - q), (t - u) / (w - u))); round.push(make(from, to, gap, 1, line)); });
+            due.forEach(({ t, line }, q) => { gap = Math.max(gap + 1e-3, Math.min(1 - 1e-3 * (due.length - q), (t - u) / (w - u))); round.push(make(from, to, gap, line)); });
             round.push(to);
             if (from !== a) round.reverse();
             T.a[3 * i] = c; T.a[3 * i + 1] = round[0]; T.a[3 * i + 2] = round[1];
@@ -331,11 +349,16 @@ function wayOf(X, tri) {
 const ACROSS = 28, ALONG = 44;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+/** Where the points of the sheet of oo or ooo lie in the pattern of a model that is cut as the surface opens: as the page's own closed figure has them, at whatever Lengths and Twists. centre: as closedBody has it. */
+function placesIn(domain, own, sheet) {
+  const { view } = domain, P = new Float64Array(3 * sheet.n);
+  for (let i = 0; i < sheet.n; i++) P.set(domain.at(own.place(sheet.U.subarray(3 * i, 3 * i + 3)), sheet.piece[i]), 3 * i);
+  return { P, centre: inv(view) };
+}
 /** oo or ooo: the smooth body with two or three holes. */
 function smoothBody(home) {
-  const g = home.st.H, family = g === 2 ? DOUBLE : TRIPLE, domain = (g === 2 ? doubleDomain : tripleDomain)(home), W = handleWorld(family.key), own = openingSheet(family), shape = handleShape(g), F = inv(own.mouth), band = (U) => apply(F, own.place(U));
-  const sheet = handleSheet(W, ACROSS, ALONG, evenEnds(W, ACROSS, shape, band)), X = laySheet(sheet, shape, band, new Float64Array(3 * sheet.n)), P = new Float64Array(3 * sheet.n);
-  for (let i = 0; i < sheet.n; i++) P.set(domain.at(own.place(sheet.U.subarray(3 * i, 3 * i + 3)), sheet.piece[i]), 3 * i);
+  const g = home.st.H, family = g === 2 ? DOUBLE : TRIPLE, W = handleWorld(family.key), own = openingSheet(family), shape = handleShape(g), F = inv(own.mouth), band = (U) => apply(F, own.place(U));
+  const sheet = handleSheet(W, ACROSS, ALONG, evenEnds(W, ACROSS, shape, band)), X = laySheet(sheet, shape, band, new Float64Array(3 * sheet.n)), laid = (model) => { const domain = (g === 2 ? doubleDomain : tripleDomain)(model); return domain && placesIn(domain, own, sheet); };
   // (it stands as the page's mesh does: half way between its own middle and the middle of the box it fills, in a ball of radius 1)
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < X.length; i++) { lo[i % 3] = Math.min(lo[i % 3], X[i]); hi[i % 3] = Math.max(hi[i % 3], X[i]); }
@@ -343,7 +366,7 @@ function smoothBody(home) {
   let far = 0;
   for (let i = 0; i < X.length; i += 3) far = Math.max(far, Math.hypot(X[i] - c[0], X[i + 1] - c[1], X[i + 2] - c[2]));
   for (let i = 0; i < X.length; i++) X[i] = (X[i] - c[i % 3]) / far;
-  return { X, P, tri: sheet.tri, size: 1, middle: [0, 0, 0], centre: inv(domain.view), smooth: true, ...stoodAs(...(g === 3 ? ['triple', -Math.PI / 2] : ['double', 0])) };
+  return { X, ...laid(home), laid, tri: sheet.tri, size: 1, middle: [0, 0, 0], smooth: true, ...stoodAs(...(g === 3 ? ['triple', -Math.PI / 2] : ['double', 0])) };
 }
 /** How a printed drawing of the page's stands: as the home eye sees it (gl3-printed.js, standOf; ooo with one hole below two). */
 function stoodAs(id, stand) {

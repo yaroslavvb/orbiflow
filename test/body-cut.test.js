@@ -165,7 +165,7 @@ test('the cuts: closed lines of the mesh, each on its own axis, with as many pie
 });
 
 test('a slider of Length or Twist moves the print by small steps, and turns no triangle over', () => {
-  for (const [address, only] of [['k=oo'], [HIS], ['k=ooo', [1, 4]], [ONE, [4, 6]]]) {
+  for (const [address, only] of [['k=oo'], [HIS], ['k=ooo', [1, 4]], [ONE, [4, 5, 6]]]) {
     const { B } = at(address), m = decode(address);
     for (const c of only || Object.keys(m.st.cuts)) {
       if (!isJoint(m.st.cuts[c])) continue;
@@ -190,6 +190,24 @@ test('a slider of Length or Twist moves the print by small steps, and turns no t
   }
 });
 
+/** The triangle of the body that the spot x lies on: { v: its corners, w: their shares of it, far: how far it is from there }. */
+function underOf({ X, tri }, x) {
+  let best = null;
+  for (let j = 0; j < tri.length; j += 3) {
+    if (Math.abs(X[3 * tri[j]] - x[0]) > 0.3 || Math.abs(X[3 * tri[j] + 1] - x[1]) > 0.3) continue;
+    const v = [tri[j], tri[j + 1], tri[j + 2]], [a, b, c] = v.map((i) => p3(X, i)), g = [0, 1, 2].map((k) => b[k] - a[k]), h = [0, 1, 2].map((k) => c[k] - a[k]), d = [0, 1, 2].map((k) => x[k] - a[k]);
+    const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], gg = dot(g, g), gh = dot(g, h), hh = dot(h, h), all = gg * hh - gh * gh;
+    if (!(all > 1e-12 * gg * hh)) continue;
+    const s = (dot(d, g) * hh - dot(d, h) * gh) / all, t = (dot(d, h) * gg - dot(d, g) * gh) / all, w = [1 - s - t, s, t];
+    if (Math.min(...w) < -1e-6) continue;
+    const far = Math.hypot(...[0, 1, 2].map((k) => d[k] - s * g[k] - t * h[k]));
+    if (!best || far < best.far) best = { v, w, far };
+  }
+  return best;
+}
+/** The place that a flat triangle has at the shares w of its corners v. */
+const between = (P, { v, w }) => { const p = [0, 1, 2].map((k) => v.reduce((s, i, q) => s + w[q] * P[3 * i + k], 0)), l = Math.sqrt(-mdot(p, p)); return p.map((x) => x / l); };
+
 test('after a cut of his own every point keeps the place it has: nothing moves', () => {
   // three cuts one after another, with sliders between them and the last cut joined again: as he would
   const m = makeModel(parseSignature('oo')), name = (x) => endTokens(m).end(x);
@@ -203,23 +221,23 @@ test('after a cut of his own every point keeps the place it has: nothing moves',
     const A = bodyAfter(B, before, m), now = placesOf(A, m, { places: new Float64Array(3 * A.n) });
     assert.ok(fits(A, m));
     // both are told in the picture, which the page's Cut leaves alone, and there each in the hexagon that holds it. (A point is where the last cut had drawn it to,
-    // but for those that this one has drawn on)
+    // but for those that this one's line and the lines beside it have drawn on: those lie on one of the triangles there were, and that has a place there too, but for the bend that a flat triangle misses)
     const spot = (X, i) => `${X[3 * i]},${X[3 * i + 1]},${X[3 * i + 2]}`, had = new Map(Array.from({ length: B.n }, (_, i) => [spot(B.X, i), i]));
     const first = A.tiles.list[0], tiles = createTiles(m.geo, first.y, first.par, first.M), back = mul(inv(mul(m.st.view, now.home)), mul(view, was.home));
     /** The place p in the hexagon that holds it, and in those beside it if it is on their side: [[the hexagon, the place there]]. */
     const held = (p) => { const t = tiles.find(p), out = []; for (const id of [t, ...tiles.next(t).map((x) => x.id)]) if (tiles.beyond(id, p) < 1e-6) { const { y, par, M } = tiles.list[id]; out.push([2 * y + par, apply(inv(M), p)]); } return out; };
-    let worst = 0, many = 0, all = 0;
+    let worst = 0, many = 0, all = 0, bent = 0, off = 0;
     for (let i = 0; i < A.base.n; i += 7) {
       all++;
-      const o = had.get(spot(A.X, i));
-      if (o === undefined) continue;
-      many++;
-      const p = held(apply(back, p3(was.places, o))), q = held(p3(now.places, i));
+      const o = had.get(spot(A.X, i)), on = o === undefined ? underOf(B, p3(A.X, i)) : null;
+      if (o !== undefined) many++; else off = Math.max(off, on.far);
+      const p = held(apply(back, on ? between(was.places, on) : p3(was.places, o))), q = held(p3(now.places, i));
       let near = Infinity;
       for (const [k, x] of p) for (const [l, y] of q) if (k === l) near = Math.min(near, dist(x, y));
-      worst = Math.max(worst, near);
+      if (on) bent = Math.max(bent, near); else worst = Math.max(worst, near);
     }
-    assert.ok(many > 0.95 * all && worst < 1e-7, `${a}${b}: moved by ${worst}, ${many} points of ${all}`);
+    assert.ok(many > 0.8 * all && worst < 1e-7, `${a}${b}: moved by ${worst}, ${many} points of ${all}`);
+    assert.ok(off < 1e-6 && bent < 0.01, `${a}${b}: ${all - many} points were drawn on, off the shape by ${off}, over the print by ${bent}`);
     const { sum, turned } = areas(A, m);
     assert.ok(!A.afresh && turned === 0 && cracks(A) === 0 && Math.abs(sum - areaOfState(m.st)) < 1e-6, `${a}${b}: ${turned} turned, ${cracks(A)} cracks, area ${sum}`);
     B = A;
@@ -303,14 +321,15 @@ function roundOf(B, m, L) {
 }
 
 test('the loop is found for every two ends that he may choose, whatever the sliders are, and whatever he has cut before', () => {
-  // (with several Twists far round at once a cut 7 long has a triangle turned over here and there, where the loop goes back by its width)
-  // (and with a cut about c and B made and joined again, and one about b and A, the hidden pairs of pants of ooo are others, some of them far from the first)
-  for (const [address, twists, most, made = []] of [['k=oo', [0.31, -0.2, 0.44], 1e-6], ['k=ooo', [-0.4, 0.27, 0.5, 0.36, -0.29, 0.18], 1e-6], [ONE, [0.1, -0.3, 0.2, -0.45, 0.4, 0.35], 0.01], ['k=ooo', [], 1e-6, ['cB', 'bA']], ['k=o222', [0.3, -0.45, 0.2], 1e-6]]) {
+  // (with several Twists far round at once a cut 7 long and more has a triangle turned over here and there, where the loop goes back by its width. A curve that is not shown has no slider)
+  // (and with a cut about c and B made and joined again, and one about b and A, the hidden pairs of pants of ooo are others, some of them far from the first; `stays` is one 8.59 long that is not joined)
+  for (const [address, twists, most, made = [], stays = 0] of [['k=oo', [0.31, -0.2, 0.44], 1e-6], ['k=ooo', [-0.4, 0.27, 0.5, 0.36, -0.29, 0.18], 1e-6], [ONE, [0.5, -0.5, 0.5, -0.5], 1e-4], ['k=ooo', [], 1e-6, ['cB', 'bA']], ['k=ooo', [0.5, 0.5, -0.5, 0.5], 1e-3, ['Ab'], 1], ['k=o222', [0.3, -0.45, 0.2], 1e-6]]) {
     const m = decode(address);
     let { B } = at(address);
-    for (const [a, b] of made) { const before = { ...m }, { id } = doCut(m, endTokens(m).end(a), endTokens(m).end(b)); B = bodyAfter(B, before, m); doJoin(m, id); }
+    for (const [a, b] of made) { const before = { ...m }, { id } = doCut(m, endTokens(m).end(a), endTokens(m).end(b)); B = bodyAfter(B, before, m); if (!stays) doJoin(m, id); }
     const tok = endTokens(m), ends = [...'AaBbCc012'].flatMap((x) => { try { return [tok.end(x) || []].flat(); } catch { return []; } });
-    twists.forEach((tw, k) => setTw(m, Object.keys(m.st.cuts)[k], tw));
+    const sliders = address === ONE || stays ? shownCuts(m.st) : Object.keys(m.st.cuts);
+    twists.forEach((tw, k) => setTw(m, sliders[k], tw));
     let many = 0;
     for (const a of ends) for (const b of ends) {
       if (a === b || !preview(m, a, b).ok) continue;
