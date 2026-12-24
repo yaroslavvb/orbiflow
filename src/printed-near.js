@@ -10,8 +10,8 @@
 // nearest the middle, and the picture is drawn only as large as those reach: oo 2.5 to 2.7, ooo 4.1 to 4.5. (Not where the
 // copies differ, by an assignment of colours and times: torus-print.js asks.)
 //
-//   nearCopies(model, rule, mesh, home)   -> { tri, places, parts: [{ first, count, start, at }], reach }
-//        the mesh in parts, as skinParts lays it (places: part k's begin at 3 n k), its triangles sorted by the copy they are
+//   nearCopies(model, rule, mesh, home)   -> { tri, places, parts: [{ first, count, start, from, at }], reach }
+//        the mesh in parts, as skinParts lays it (from: where a part's places begin), its triangles sorted by the copy they are
 //        read off. at: from the part's own frame to the model's home frame, at that copy. reach: how far from the middle of
 //        the picture, as the view stands, the farthest of them lies
 //
@@ -25,7 +25,7 @@ import { skinParts } from './skin-print.js';
 const FAR = [3.6, 4.6, 5.6, 6.6];
 
 export function nearCopies(model, rule, mesh, home) {
-  const made = skinParts(rule, mesh, home), n = mesh.uv.length / 2, { tri, places } = made, back = inv(model.st.view);
+  const made = skinParts(rule, mesh, home), { tri, places } = made, back = inv(model.st.view);
   const key = (y, side) => 2 * y + side, wanted = made.parts.map(({ start }) => key(start.at[0], start.at[2] & 1));
   let by = null;
   for (const R of FAR) {
@@ -37,15 +37,15 @@ export function nearCopies(model, rule, mesh, home) {
   // (a copy is chosen by a triangle's middle: the least height over the picture's middle is the nearest)
   const of = new Uint16Array(tri.length / 3), runs = [];
   let far = 1;
-  made.parts.forEach(({ first, count, start }, k) => {
-    const list = by.get(wanted[k]), base = 3 * n * k, seen = new Map();
+  made.parts.forEach(({ first, count, start, from }, k) => {
+    const list = by.get(wanted[k]), base = 3 * from, seen = new Map();
     for (let i = first; i < first + count; i += 3) {
       const a = base + 3 * tri[i], b = base + 3 * tri[i + 1], c = base + 3 * tri[i + 2];
       const x = places[a] + places[b] + places[c], y = places[a + 1] + places[b + 1] + places[c + 1], z = places[a + 2] + places[b + 2] + places[c + 2];
       let best = Infinity, at = 0;
       for (let j = 0; j < list.length; j++) { const M = list[j], h = M[6] * x + M[7] * y + M[8] * z; if (h < best) { best = h; at = j; } }
       let run = seen.get(at);
-      if (run === undefined) { run = runs.length; seen.set(at, run); runs.push({ part: k, start, M: list[at], first: 0, count: 0 }); }
+      if (run === undefined) { run = runs.length; seen.set(at, run); runs.push({ from, start, M: list[at], first: 0, count: 0 }); }
       of[i / 3] = run; runs[run].count += 3;
       const M = list[at];
       for (const o of [a, b, c]) { const h = M[6] * places[o] + M[7] * places[o + 1] + M[8] * places[o + 2]; if (h > far) far = h; }
@@ -55,7 +55,7 @@ export function nearCopies(model, rule, mesh, home) {
   let first = 0;
   runs.forEach((run, k) => { run.first = put[k] = first; first += run.count; });
   for (let i = 0; i < of.length; i++) { const o = put[of[i]]; out[o] = tri[3 * i]; out[o + 1] = tri[3 * i + 1]; out[o + 2] = tri[3 * i + 2]; put[of[i]] += 3; }
-  return { tri: out, places, parts: runs.map(({ part, start, M, first: f, count }) => ({ part, first: f, count, start, at: mul(back, M) })), reach: Math.acosh(far) };
+  return { tri: out, places, parts: runs.map(({ from, start, M, first: f, count }) => ({ from, first: f, count, start, at: mul(back, M) })), reach: Math.acosh(far) };
 }
 
 /** How far from the middle of the picture the places of a printed mesh lie, as they are laid in its own disc: M from there to the picture. */

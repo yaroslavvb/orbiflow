@@ -6,17 +6,22 @@
 //   1. onto the sheet as it lies at the Lengths the surface opens with, by one smooth map of the whole cell. (It depends on
 //      nothing he changes, so a mesh takes it once.) Until Tue 22 Dec 2026 each hexagon had a map of its own from the regular cell
 //      and two of them met in a kink along every waist, which the triangles of a mesh drew as a jagged line;
-//   2. each hexagon of that sheet onto the same hexagon at the Lengths of now. Where he has moved none this is no step at all.
+//   2. each hexagon of that sheet onto the same hexagon at the Lengths of now, and along its twisted ends by the Twists. Where he
+//      has moved none this is no step at all, and a hexagon with a Twist alone keeps its places but near that end.
 // A point keeps its place through the fold and on every density of the tile. Pure: no DOM, no WebGL.
+//
+// A slider asks for step 2 in every frame, of some 15,000 points. (On Wed 23 Dec 2026 his laptop lost 64 pictures in 74 seconds of
+// sliders on ooo, and this step was the dearest of a frame's script: more than a third of it, and four fifths of that a map from
+// a hexagon onto itself, for a Twist changes no Length.) So a mesh keeps what of the step stays the same (onOpening).
 
-import { apply, dist, inv, lineThrough, mdot, mul, tx, unitPt } from './hyp.js';
+import { apply, applyInto, dist, inv, lineThrough, mdot, mul, unitPt } from './hyp.js';
 import { handleWorld } from './unfold-handle-cell.js';
 import { defaultState, geometry } from './tree.js';
 
 /** The edge a-b of a polygon of the sheet, n its normal to the inside, and the edge k of the polygon `verts` it goes to. */
 function edgeOf(a, b, n, verts, k) {
   const A = verts[k], D = dist(A, verts[(k + 1) % verts.length]), d = dist(a, b);
-  return { n, A, ratio: D / d, D, ch: Math.cosh(d), sh: Math.sinh(d) };
+  return { n, A, ratio: D / d, E: Math.exp(D), ch: Math.cosh(d), sh: Math.sinh(d) };
 }
 /** Every edge of the polygon `from`, counter-clockwise round `mid`, onto the edges of `to`. */
 function polygonMap(from, to) {
@@ -31,53 +36,80 @@ function polygonMap(from, to) {
 // all angles right, a corner's weight is proportional to 1/(l_prev*l_next)
 // where l = sinh(distance to a side). Multiply out the common denominator
 // so points on lines and corners work too. No artificial interior diagonals.
-export function interpolate(edges, U, l, w, corrected) {
+/**
+ * What a point U of a polygon brings to its place in any other: its shares of the corners, from w[o] on, and how far along each
+ * side it lies, in the side's own length, from along[o] on. edges: the polygon's sides (polygonMap), wherever they go.
+ */
+function sharesOf(edges, U, w, along, o) {
   const n = edges.length;
-  for (let j = 0; j < n; j++) l[j] = Math.max(0, mdot(U, edges[j].n));
   let total = 0;
+  for (let j = 0; j < n; j++) dists[j] = Math.max(0, mdot(U, edges[j].n));
   for (let j = 0; j < n; j++) {
     let p = 1;
-    for (let k = 1; k < n - 1; k++) p *= l[(j + k) % n];
-    total += w[j] = p;
+    for (let k = 1; k < n - 1; k++) p *= dists[(j + k) % n];
+    total += w[o + j] = p;
   }
-  if (!(total > 1e-30)) return unitPt(edges[0].A);
-  for (let j = 0; j < n; j++) corrected[j] = w[j] /= total;
+  // (nothing to tell the corners by: the first)
+  if (!(total > 1e-30)) { for (let j = 0; j < n; j++) w[o + j] = j ? 0 : 1; total = 1; }
+  for (let j = 0; j < n; j++) w[o + j] /= total;
   // On a side only its two vertices contribute. Its weighted sum is a
   // point at atanh(b*sinh(d)/(a + b*cosh(d))) from the first vertex.
+  for (let j = 0; j < n; j++) {
+    const e = edges[j], a = w[o + j], b = w[o + (j + 1) % n];
+    along[o + j] = a && b ? Math.atanh(Math.min(1 - 1e-12, b * e.sh / (a + b * e.ch))) : 0;
+  }
+}
+/** Its place in the polygon that the edges go to, into p. */
+function mixInto(p, edges, w, along, o) {
+  const n = edges.length;
+  for (let j = 0; j < n; j++) corrected[j] = w[o + j];
   // Give it the same fraction of arc length on the new side. Fade that
   // correction with the side's weight to keep the interior smooth.
   for (let j = 0; j < n; j++) {
-    const e = edges[j], k = (j + 1) % n, a = w[j], b = w[k];
+    const e = edges[j], k = (j + 1) % n, a = w[o + j], b = w[o + k];
     if (!a || !b) continue;
-    const s = e.ratio * Math.atanh(Math.min(1 - 1e-12, b * e.sh / (a + b * e.ch)));
-    const A = Math.sinh(e.D - s), B = Math.sinh(s);
+    // (s along the new side, of D in all: twice sinh(D - s), and twice sinh s)
+    const q = Math.exp(e.ratio * along[o + j]), A = e.E / q - q / e.E, B = q - 1 / q;
     const delta = (a + b) * (b * A - a * B) / (A + B);
     corrected[j] += delta; corrected[k] -= delta;
   }
-  const p = [0, 0, 0];
+  let x = 0, y = 0, z = 0;
   for (let j = 0; j < n; j++) {
     const { A } = edges[j], a = corrected[j];
-    p[0] += a * A[0]; p[1] += a * A[1]; p[2] += a * A[2];
+    x += a * A[0]; y += a * A[1]; z += a * A[2];
   }
-  return unitPt(p);
+  const one = unitPt([x, y, z]);
+  p[0] = one[0]; p[1] = one[1]; p[2] = one[2];
+  return p;
+}
+const dists = [], corrected = [];
+/** One point alone from a polygon onto another. */
+function interpolate(edges, U) {
+  const w = [], along = [];
+  sharesOf(edges, U, w, along, 0);
+  return mixInto([0, 0, 0], edges, w, along, 0);
 }
 
 // The two sides share the twist equally. Slide along the cuff inside its
 // disjoint hyperbolic collar, fading to zero before the next cuff. Coordinates
 // run the other way on the back sheet.
 function twist(p, collars, piece) {
-  for (const { end, shift, width } of collars) {
-    const r = Math.abs(Math.asinh(mdot(p, end.n))) / width;
-    if (r >= 1) continue;
-    const s = shift * (1 - r * r * (3 - 2 * r)) * (piece ? -1 : 1);
-    return apply(end.K, apply(tx(s), apply(inv(end.K), p)));
+  for (const { n, K, back, shift, width, reach } of collars) {
+    const d = mdot(p, n);
+    if (Math.abs(d) >= reach) continue;
+    const r = Math.abs(Math.asinh(d)) / width, q = Math.exp(shift * (1 - r * r * (3 - 2 * r)) * (piece ? -1 : 1)), ch = (q + 1 / q) / 2, sh = (q - 1 / q) / 2;
+    // (in the cuff's own frame, along it)
+    applyInto(p, back, p);
+    const x = p[0], z = p[2];
+    p[0] = x * ch + z * sh; p[2] = x * sh + z * ch;
+    return applyInto(p, K, p);
   }
   return p;
 }
 /** For each of the pants, the cuffs of its hexagon that are twisted: `twist` slides along them. */
-const collarsOf = (st, hex) => hex.map((h, i) => h.end.flatMap((end, j) => {
-  const shift = st.cuts[st.pants[i][j].c].tw * end.len / 2;
-  return shift ? [{ end, shift, width: Math.asinh(1 / Math.sinh(end.len / 2)) }] : [];
+const collarsOf = (st, hex) => hex.map((h, i) => h.end.flatMap(({ n, K, len }, j) => {
+  const shift = st.cuts[st.pants[i][j].c].tw * len / 2, reach = 1 / Math.sinh(len / 2);
+  return shift ? [{ n, K, back: inv(K), shift, width: Math.asinh(reach), reach }] : [];
 }));
 
 // The first hexagon's seam 2 lies through the origin, heading along +x (pants.js). In the flat tile the hinge heads along +y.
@@ -88,50 +120,76 @@ const sheets = new Map();
  * The sheet of a surface at the Lengths it opens with, made once, in the disc of its own hinge. family: { key: Unfold's key
  * (h:oo), handles: [[pants, end, end]] the pair of pants and its two ends round each hole, frames(st, geo): where every
  * hexagon lies, front and back }.
- *   hexes   each pair of pants' hexagon on the front leaf (back: the way from there to its own coordinates); gates: the waists that
- *           part one pair of pants from the last of them
+ *   hexes   each pair of pants' hexagon on the front leaf (back: the way from there to its own coordinates; sides: its sides)
+ *   hexAt(P)  the hexagon a point of the sheet lies on: a waist parts each pair of pants from the last of them
  *   place(U)  step 1: a point of Unfold's regular cell on that sheet
  *   mouth   the first handle's far end: the frame along its cuff
  */
 export function openingSheet({ key, handles, frames }) {
   if (sheets.has(key)) return sheets.get(key);
   const V = handleWorld(key).cell.verts, st = defaultState([], handles.length), geo = geometry(st), F = frames(st, geo);
-  const hexes = geo.hex.map((h, i) => h.verts.map((v) => apply(F[i][0], v)));
+  const hexes = geo.hex.map((h, i) => h.verts.map((v) => apply(F[i][0], v))), sides = hexes.map((h) => polygonMap(h, h));
   const corners = handles.flatMap(([y, a, b]) => [hexes[y][2 * a], hexes[y][2 * a + 1], hexes[y][2 * b], hexes[y][2 * b + 1]]);
-  const whole = polygonMap(V, corners), l = [], w = [], corrected = [];
+  const whole = polygonMap(V, corners);
   // (the waist of every pair of pants but the last is its end 2: its hexagon's side 4)
-  const gates = hexes.slice(0, -1).map((h) => polygonMap(h, h)[4].n);
-  const sheet = { hexes, back: F.map((f) => inv(f[0])), gates, mouth: mul(F[handles[0][0]][0], geo.hex[handles[0][0]].end[handles[0][2]].K), place: (U) => interpolate(whole, U, l, w, corrected) };
+  const last = hexes.length - 1, hexAt = (P) => { let i = 0; while (i < last && mdot(P, sides[i][4].n) < 0) i++; return i; };
+  const sheet = { hexes, sides, back: F.map((f) => inv(f[0])), hexAt, mouth: mul(F[handles[0][0]][0], geo.hex[handles[0][0]].end[handles[0][2]].K), place: (U) => interpolate(whole, U) };
   sheets.set(key, sheet);
   return sheet;
+}
+
+/**
+ * A mesh of Unfold's cell, { n, U, piece }, laid on the opening sheet, with all that no Length and no Twist changes:
+ *   V         its points there (step 1);   hex  the hexagon each lies on
+ *   shares()  what each brings to step 2, { w, along } (sharesOf), six of each to a point. Made as the first Length moves
+ */
+export function onOpening(mesh, { place, hexAt, sides }) {
+  const { n, U } = mesh, V = new Float64Array(3 * n), hex = new Uint8Array(n), at = (from, i) => from.subarray(3 * i, 3 * i + 3);
+  for (let i = 0; i < n; i++) { V.set(place(at(U, i)), 3 * i); hex[i] = hexAt(at(V, i)); }
+  let made = null;
+  function shares() {
+    if (made) return made;
+    made = { w: new Float64Array(6 * n), along: new Float64Array(6 * n) };
+    for (let i = 0; i < n; i++) sharesOf(sides[hex[i]], at(V, i), made.w, made.along, 6 * i);
+    return made;
+  }
+  return Object.assign(mesh, { V, hex, shares });
 }
 
 /**
  * The domain of a model of that family.
  * view is the absolute st.view for the texture. camera carries the current
  * Pattern view into that view. frames[pants][piece] locates all the hexagons.
- *   at(P, piece)     step 2: a point of the opening sheet, in this disc
- *   point(U, piece)  both steps
- *   uv(mesh)         a mesh of the sheet in the Poincaré disc: radius 1, y up. mesh: { U, piece } and, where it has taken step 1, V
+ *   point(U, piece)  a point of Unfold's cell on that leaf, in this disc
+ *   uv(mesh)         a mesh of the cell in the Poincaré disc: radius 1, y up. One that lies on the opening sheet (onOpening) is not laid there again
  */
 export function handleDomain(model, family) {
   const { st, geo } = model, { hex } = geo, sheet = openingSheet(family), frames = family.frames(st, geo);
   const view = frames[st.root][0], camera = mul(view, inv(st.view)), collars = collarsOf(st, hex);
-  const maps = sheet.hexes.map((h, i) => polygonMap(h, hex[i].verts)), { gates } = sheet, last = gates.length, l = [], w = [], corrected = [];
-  // (a hexagon that stands as it opened is moved whole: no Length of it has changed, and no Twist)
-  const whole = maps.map((sides, i) => (collars[i].length || sides.some((e) => Math.abs(e.ratio - 1) > 1e-12) ? null : frames[i].map((F) => mul(F, sheet.back[i]))));
-  function at(P, piece = 0) {
-    let i = 0;
-    while (i < last && mdot(P, gates[i]) < 0) i++;
-    return whole[i] ? apply(whole[i][piece], P) : apply(frames[i][piece], twist(interpolate(maps[i], P, l, w, corrected), collars[i], piece));
+  const maps = sheet.hexes.map((h, i) => polygonMap(h, hex[i].verts));
+  // (its Lengths as they were: it is moved whole, and where it has no Twist either, right to its place)
+  const still = maps.map((sides) => sides.every((e) => Math.abs(e.ratio - 1) <= 1e-12));
+  const whole = maps.map((_, i) => (still[i] && !collars[i].length ? frames[i].map((F) => mul(F, sheet.back[i])) : null));
+  /** Step 2: a point p of the hexagon i, on that leaf, goes from the opening sheet to this disc. o: where its shares begin. */
+  function carry(p, i, piece, shares, o) {
+    if (whole[i]) return applyInto(p, whole[i][piece], p);
+    if (still[i]) applyInto(p, sheet.back[i], p); else mixInto(p, maps[i], shares.w, shares.along, o);
+    return applyInto(p, frames[i][piece], twist(p, collars[i], piece));
   }
-  function uv({ U, V, piece }) {
-    const from = V || U, out = new Float32Array(2 * piece.length);
-    for (let i = 0; i < piece.length; i++) {
-      const u = from.subarray(3 * i, 3 * i + 3), p = at(V ? u : sheet.place(u), piece[i]);
+  function point(U, piece = 0) {
+    const P = sheet.place(U), i = sheet.hexAt(P), one = { w: [], along: [] };
+    sharesOf(maps[i], P, one.w, one.along, 0);
+    return carry(P, i, piece, one, 0);
+  }
+  function uv(mesh) {
+    const { V, hex: on, piece, shares } = mesh.V ? mesh : onOpening({ ...mesh }, sheet), n = piece.length;
+    const out = new Float32Array(2 * n), p = [0, 0, 0], brought = still.every(Boolean) ? null : shares();
+    for (let i = 0; i < n; i++) {
+      p[0] = V[3 * i]; p[1] = V[3 * i + 1]; p[2] = V[3 * i + 2];
+      carry(p, on[i], piece[i], brought, 6 * i);
       out[2 * i] = p[0] / (1 + p[2]); out[2 * i + 1] = p[1] / (1 + p[2]);
     }
     return out;
   }
-  return { view, camera, frames, at, point: (U, piece = 0) => at(sheet.place(U), piece), uv };
+  return { view, camera, frames, point, uv };
 }

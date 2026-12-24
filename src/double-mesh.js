@@ -4,7 +4,7 @@ import { foldPoints } from './unfold-handle.js';
 import { handleWorld } from './unfold-handle-cell.js';
 import { evenEnds, handleSheet, indicesOf, laySheet } from './handle-sheet.js';
 import { handleShape } from './handle-shape.js';
-import { openingSheet } from './handle-domain.js';
+import { onOpening, openingSheet } from './handle-domain.js';
 import { DOUBLE } from './double-domain.js';
 import { clamp01, frameOf } from './unfold-scene.js';
 import { apply, inv } from './hyp.js';
@@ -73,15 +73,17 @@ export function computeSeamNormals({ pos, tri, norm }, seams) {
 /**
  * Shared reusable folded 3D surface mesh: at(1) is closed, at(0) lies flat on its disc texture. fillAt(t) gives every point
  * of the sheet where it is at t, getFrame(t) the ball it is seen in; seams: the sets of points that are one when it is shut;
- * size: how much larger than in the disc the flat sheet lies (1: just so).
+ * size: how much larger than in the disc the flat sheet lies (1: just so). shut: an object that holds the closed sheet, { pos, norm },
+ * for all the meshes that differ in their uv alone; the first of them that closes fills it.
  */
-export function createFoldedSurfaceMesh({ pos, uv, tri, seams, fillAt, getFrame, size = 1 }) {
-  const mesh = { pos, norm: new Float32Array(pos.length), uv, tri: indicesOf(tri, pos.length / 3) };
+export function createFoldedSurfaceMesh({ pos, uv, tri, seams, fillAt, getFrame, size = 1, shut = null }) {
+  const mesh = { pos, norm: new Float32Array(pos.length), uv, tri: indicesOf(tri, pos.length / 3), body: shut };
   let last = -1;
   function at(t) {
     t = clamp01(t);
     if (t === last) return mesh;
     last = t;
+    if (t === 1 && shut?.pos) { pos.set(shut.pos); mesh.norm.set(shut.norm); return mesh; }
     const src = fillAt(t);
     const { center, radius } = getFrame(t);
     const foldW = smooth(t / 0.2), scale = foldW / radius, flat = (1 - foldW) * size;
@@ -96,6 +98,7 @@ export function createFoldedSurfaceMesh({ pos, uv, tri, seams, fillAt, getFrame,
       pos[i] = pos[j]; pos[i + 1] = pos[j + 1]; pos[i + 2] = pos[j + 2];
     }
     computeSeamNormals(mesh, seams);
+    if (t === 1 && shut) { shut.pos = pos.slice(); shut.norm = mesh.norm.slice(); }
     return mesh;
   }
   return { at };
@@ -107,13 +110,6 @@ const ACROSS = 28, ALONG = 44;
 /** The body (handle-shape.js) goes over into Unfold's own fold as the handles are cut: it is all there at t = 1, and gone at this t. */
 const BODY_GONE = 0.62;
 const folds = new Map();
-
-/** A mesh of the sheet, with its points' places on the sheet as the surface opens: V (handle-domain.js, step 1). */
-function onOpening(sheet, own) {
-  sheet.V = new Float64Array(3 * sheet.n);
-  for (let i = 0; i < sheet.n; i++) sheet.V.set(own.place(sheet.U.subarray(3 * i, 3 * i + 3)), 3 * i);
-  return sheet;
-}
 
 /**
  * The sheet of a family (handle-domain.js) and how it folds, made once, in steps: none of it depends on the Lengths and the Twists, which
@@ -145,7 +141,7 @@ export function* foldOf(family) {
     }
     return raw;
   }
-  const made = { sheet, seams: closedSeams(body), fillAt, getFrame: () => frame };
+  const made = { sheet, seams: closedSeams(body), fillAt, getFrame: () => frame, shut: {} };
   folds.set(key, made);
   return made;
 }

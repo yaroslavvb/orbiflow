@@ -572,9 +572,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return cap;
   }
 
+  // (a printed surface with handles has one body at all its Lengths and Twists, double-mesh.js: while a slider moves the
+  // pattern on it, it stays on the card as it is)
+  let laidBody = null;
   function rebuildMesh(coarseMesh = false) {
     meshDirty = false;
     meshBuiltCoarse = !!coarseMesh;
+    const printed = foldedPrint(torusUnfold), body = (printed && printed.id === S.pose?.model && printed.mesh.at(1).body) || null;
+    if (body && body === laidBody) return;
+    laidBody = body;
     if (fig.pn > 0 && cachedBallDraws.length > 0) {
       snapshotPrevMesh(topologyNow());
     } else {
@@ -586,7 +592,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     shape = 0;
     topoMatches = false;
     if (!S.pose) return;
-    fig.lay(S.pose, { ...(S.deco || {}), openCusps: true }, S.theme, { cuff, coarse: coarseMesh, printed: foldedPrint(torusUnfold), tubeLines: S.tubeLines });
+    fig.lay(S.pose, { ...(S.deco || {}), openCusps: true }, S.theme, { cuff, coarse: coarseMesh, printed, tubeLines: S.tubeLines });
     const { pn, pi, pverts, pidx } = fig;
     shade = shadeOf(fig.grids, pverts);
     // (a number for the figure's own shape, whatever its colours: for as long as it stays, only the eye has moved)

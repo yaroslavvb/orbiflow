@@ -236,12 +236,14 @@ export function createPrintPass(gl, program, unit) {
   gl.bindVertexArray(null);
   let last = null, time = -1;
   function upload(m, t) {
+    // (the same body in another pattern, double-mesh.js: only where each corner is read is another)
+    const same = !!m.body && m.body === last?.body && t === 1 && time === 1;
     if (last !== m) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers[2]);
       gl.bufferData(gl.ARRAY_BUFFER, m.uv, gl.STATIC_DRAW);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.tri, gl.STATIC_DRAW);
+      if (!same) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.tri, gl.STATIC_DRAW);
     }
-    if (last !== m || time !== t) {
+    if (!same && (last !== m || time !== t)) {
       for (let i = 0; i < 2; ++i) {
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers[i]);
         // Unused on flat copies. Allocate enough for the enabled attribute.
@@ -267,7 +269,7 @@ export function createPrintPass(gl, program, unit) {
   // rule (skin-print.js, skinParts), or for a picture that is read off the nearest copies (printed-near.js). It stays on the
   // card while it is the same one. `tell`: what the program is told of a part before it is drawn.
   const parted = { made: null, tri: gl.createBuffer(), places: gl.createBuffer() };
-  function drawParts(made, corners, tell) {
+  function drawParts(made, tell) {
     const wide = made.tri.BYTES_PER_ELEMENT;
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, parted.tri);
     gl.bindBuffer(gl.ARRAY_BUFFER, parted.places);
@@ -277,11 +279,11 @@ export function createPrintPass(gl, program, unit) {
       parted.made = made;
     }
     gl.enableVertexAttribArray(3);
-    made.parts.forEach((it, k) => {
-      gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 0, 12 * (it.part ?? k) * corners);
+    for (const it of made.parts) {
+      gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 0, 12 * it.from);
       tell(it);
       gl.drawElements(gl.TRIANGLES, it.count, wide === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, it.first * wide);
-    });
+    }
     gl.disableVertexAttribArray(3);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[3]);
   }
@@ -334,12 +336,12 @@ export function createPrintPass(gl, program, unit) {
       const { r, u: up, e } = printAxes(f, c.q);
       put(u.uAxes, [...r,...up,...e]);
       put(u.uPlace, rot(f.turn));
-      const corners = m.uv.length / 2, ends = t === 1 ? (shape.ends || []).slice(0, ENDS) : [];
+      const ends = t === 1 ? (shape.ends || []).slice(0, ENDS) : [];
       const all = () => {
-        if (worn) drawParts(dress(m, shape, wear.rule), corners, ({ start }) => wear.from(u, start));
+        if (worn) drawParts(dress(m, shape, wear.rule), ({ start }) => wear.from(u, start));
         else if (frame.near) {
           gl.uniform1f(u.uNear, smooth((t - 0.35)/0.4));
-          drawParts(frame.near, corners, ({ at }) => put(u.uNearest, product(frame.view, at)));
+          drawParts(frame.near, ({ at }) => put(u.uNearest, product(frame.view, at)));
           gl.uniform1f(u.uNear, 0);
         } else motion.draw();
       };
