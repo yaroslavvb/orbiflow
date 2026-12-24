@@ -90,13 +90,15 @@ let memoKey = '';
 let memoVecs = null;
 
 /**
- * Plane-coordinate translation basis `[lv1, lv2]` for wrapping off-edge flat motion-blur taps.
+ * Plane-coordinate translation basis `[lv1, lv2]` for wrapping off-edge flat motion-blur taps, and for the donut to wear (torus-print.js, torusCell).
  * Falls back to `[fm.v1, fm.v2]` when no Time+Color assignment is active or the print ignores Time+Color.
+ * The Pebbles of the plain torus have four colours of their own, by whether the row and the column of a copy are odd (prints.js, cosetColors): theirs is twice as long both ways.
  * Memoized by intrinsic surface shape + active assignment text so 60 Hz frames incur zero allocation/recompute.
  */
 export function planeSublatticeVectors(model, fm, printKind) {
   const fallback = [fm ? fm.v1 : null, fm && fm.v1 ? fm.v2 : null];
   if (!model || model.kind !== 'E' || !fm || fm.rosette || !fm.v1) return fallback;
+  if (printKind === 'pebbles' && fm.key === 'o') return fallback.map((v) => [2 * v[0], 2 * v[1]]);
   if (!takesTc(printKind) || (model.st && model.st.colorSym)) return fallback;
   const sig = tcSigOf(model);
   if (!tcApplies(sig)) return fallback;

@@ -11,6 +11,8 @@ import { baseFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse, tcGet, tcInfo, tcSetInfo, tcImages } from '../src/tc-store.js';
 import { tcGens, tcCheck, tcPlan, tcLocate } from '../src/tc-kernel.js';
 import { computeFlatTcSublattice, planeSublatticeVectors, resetPlaneSublatticeMemo } from '../src/plane-sublattice.js';
+import { printOf } from '../src/prints.js';
+import { sceneEuclid } from '../src/euclid-scene.js';
 
 const WALLPAPERS = [
   'o', '2222', '442', '333', '632',
@@ -210,6 +212,21 @@ test('his exact 442 tc=c2.1.0 view gives the index-2 diagonal checkerboard subla
   assert.deepEqual(c2, fm.v2);
 
   tcClear();
+});
+
+test('the Pebbles of the plain torus repeat after two copies each way, as their four colours do', () => {
+  tcClear();
+  for (const [len, tw] of [[Math.SQRT2, 0], [3, 0.3], [0.8, -0.2]]) {
+    const m = makeModel('o');
+    m.st.len = len; m.st.tw = tw;
+    const fm = modelOfEuclid(m.st), stones = printOf(m, null, 'pebbles'), { cones } = sceneEuclid(m.st, 6), at = new Map(cones.map((c) => [`${c.p[0].toFixed(4)},${c.p[1].toFixed(4)}`, stones[0].cosetColors[c.coset]]));
+    const same = ([x, y]) => { let n = 0; for (const c of cones) { const other = at.get(`${(c.p[0] + x).toFixed(4)},${(c.p[1] + y).toFixed(4)}`); if (!other) continue; n++; if (other !== at.get(`${c.p[0].toFixed(4)},${c.p[1].toFixed(4)}`)) return false; } return n > 3; };
+    for (const v of planeSublatticeVectors(m, fm, 'pebbles')) assert.ok(same(v), `len ${len}, tw ${tw}: a pebble has another colour one repeat on`);
+    for (const v of [fm.v1, fm.v2]) assert.ok(!same(v), 'and it has after one copy');
+    assert.deepEqual(planeSublatticeVectors(m, fm, 'quotient'), [fm.v1, fm.v2]);
+  }
+  const pillow = makeModel('2222'), fm = modelOf(pillow.st);
+  assert.deepEqual(planeSublatticeVectors(pillow, fm, 'pebbles'), [fm.v1, fm.v2]);
 });
 
 test('skewed 2222 and o flat tori keep exact kernel sublattices under c2, c3, and t2', () => {
