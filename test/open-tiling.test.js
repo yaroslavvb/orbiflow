@@ -37,7 +37,8 @@ function sizeOnBall({ places, tri }) {
 }
 
 test('the copies at rest lie side by side: every place that they reach is on one of them, and on no other', () => {
-  for (const name of NAMES) {
+  // (and a pillow with sixteen corners, whose tile has a border of 140: a copy of it that comes in from the rim is near the middle with a small part of one side)
+  for (const name of [...NAMES, '6666666666666666']) {
     const { o } = opening(name), { plane, ring, reach } = o, rest = restOf(o);
     if (plane.kappa < 0) { assert.ok(Math.abs(rest.length * sizeOnBall(o) - 4 * Math.PI) < 0.02, `${name}: ${rest.length} tiles of ${sizeOnBall(o)}`); continue; }
     const back = rest.map((g) => ({ mid: plane.unit(apply(g, O)), g: plane.inv(g) })), far = covered(o), next = rnd(), miss = [];

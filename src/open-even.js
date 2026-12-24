@@ -130,10 +130,13 @@ export function* stitched(plane, figure, rest) {
  */
 export function* evened(plane, figure, rest) {
   const { X, places: P, standard: S, tri, piece, near, rails, pinch } = figure, { edges, glued } = yield* borderNow(figure, rest), size = near / NEAR, rim = (i) => rails.some((r) => fromLine([X[3 * i], X[3 * i + 1], X[3 * i + 2]], r) < 1.5e-3 * size);
-  const lone = new Set(edges.filter((e) => !glued.has(e) && !(rim(e.a) && rim(e.b)))), after = new Map(edges.map((e) => [e.a, e]));
+  const long = (e) => plane.dist(P[e.a], P[e.b]), after = new Map(edges.map((e) => [e.a, e])), before = new Map(edges.map((e) => [e.b, e]));
+  // (two that stand together and are not as long as each other are not glued yet: at the point that a cross-cap's line runs out into one side may have a point where the other has none)
+  const alike = (e) => { const o = glued.get(e); if (!o) return false; const l = long(e); return Math.abs(l - plane.dist(P[o.a], P[o.b])) < 1e-4 + 0.02 * l; };
+  const lone = new Set(edges.filter((e) => !alike(e) && !(rim(e.a) && rim(e.b))));
   if (!lone.size) return figure;
   yield* rest();
-  const long = (e) => plane.dist(P[e.a], P[e.b]), chains = [], done = new Set(), begins = new Set(lone);
+  const chains = [], done = new Set(), begins = new Set(lone);
   for (const e of lone) begins.delete(after.get(e.b));
   // (a cut that goes all round begins at a corner: where the most of its points stand together)
   const crowd = new Map(), idOf = sewn(X, new Set([...lone].flatMap((e) => [e.a, e.b])), 40 * near);
@@ -177,7 +180,15 @@ export function* evened(plane, figure, rest) {
     yield* rest();
   }
   if (!found.length) return figure;
-  found.sort((x, y) => y.long - x.long);
+  // (first of all what goes on from two edges that are glued already, or ends at such: where many stand together at one spot, that tells which belong together; and before all, two of a
+  // cross-cap's line, for a seam ends where that begins. Then the longest)
+  const point = (c, t) => { for (let i = 0; i < c.at.length; i++) if (Math.abs(c.at[i] - t) < 1e-7) return c.points[i]; return -1; }, past = (e) => (e && alike(e) ? glued.get(e) : null);
+  const goesOn = ({ u, w, t0, s0, along, long: l }) => {
+    const c = chains[u], d = chains[w], from = t0 < 1e-9 && past(before.get(c.points[0])), to = t0 + l > c.long - 1e-7 && past(after.get(c.points[c.points.length - 1]));
+    return Math.max(from && from.b === point(d, s0) ? 1 + !!from.over : 0, to && to.a === point(d, along ? s0 + l : s0 - l) ? 1 + !!to.over : 0);
+  };
+  for (const f of found) f.sure = goesOn(f);
+  found.sort((x, y) => y.sure - x.sure || y.long - x.long);
   const taken = chains.map(() => []), free = (u, from, to) => taken[u].every(([x, y]) => to <= x + 1e-6 || from >= y - 1e-6), adds = chains.map(() => []), known = new Map(), out = { X: Array.from(X), P: P.slice(), S: S === P ? null : S.slice(), piece: piece && Array.from(piece), from: P.map((_, i) => i) };
   // a new point on the chain u at the length t, standing at x
   const put = (u, t, x) => { const c = chains[u], [k, f] = on(c, t), e = c.edges[k], i = out.P.length; out.X.push(...x); out.P.push(place(c, P, t)); out.S?.push(place(c, S, t)); out.piece?.push(piece[e.a]); out.from.push(f < 0.5 ? e.a : e.b); adds[u].push({ t, k, i }); return i; };

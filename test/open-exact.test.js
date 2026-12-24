@@ -49,3 +49,13 @@ test('the end of a sheet at the tip of a horn is no mirror, though it is as thin
   const on = new Set(o.border.filter((b) => b.mirror >= 0).map((b) => b.mirror));
   assert.ok(on.size === lines.length || on.size === 4, `${on.size} mirrors along the border, ${lines.length} ways over them`);
 });
+
+test('a cross-cap gives the tile two sides, each in one part', () => {
+  // (its line runs out into a point, where four sides of the cut stand as good as at one place. On xxxx a scrap of one was glued to another there, and the cut went twice along the line)
+  for (const [name, many] of [['xxx', 6], ['xxxx', 8], ['xxxxx', 10]]) {
+    const { sheet: O } = opening(name).o;
+    assert.equal(O.sides.length, many, `${name}: ${O.sides.length} sides`);
+    assert.equal(O.border.length, many, `${name}: the border has ${O.border.length} stretches`);
+    assert.ok(O.sides.every((s) => s.length > 1), `${name}: ${O.sides.map((s) => s.length.toFixed(2)).join(' ')}`);
+  }
+});

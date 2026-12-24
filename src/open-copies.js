@@ -93,21 +93,33 @@ function paceOf(plane, { mirror, way }, few) {
   return (u) => { const l = smooth(u) * by[N]; let k = 1; while (k < N && by[k] < l) k++; return from + ((1 - from) * (k - 1 + (l - by[k - 1]) / (by[k] - by[k - 1]))) / N; };
 }
 
+/** The points round a tile stand no farther apart than this; and of a tile with a long border so many are asked first. */
+const STEP = 0.3, FIRST = 48;
 /**
- * So many points round a tile that the nearest of them is as good as the tile's nearest. Along a straight side the ring has its two ends alone, and the nearest place of a tile that comes in from
- * the rim is the middle of its long side more often than not: by its corners it was taken to be out of the picture, and there was a gap (on xxxx).
+ * How near to the picture's middle a copy comes, and how far from it: (g) -> [near, far, the place of it that comes nearest]. The ring has the two ends alone of a side that is straight, and what is
+ * nearest of a tile that comes in from the rim is the middle of its long side more often than not: by its corners it was taken to be out of the picture, and there was a gap (on xxxx).
  */
-function pointsRound(plane, ring) {
-  const n = ring.length, long = ring.map((p, i) => plane.dist(p, ring[(i + 1) % n])), step = Math.max(0.3 * Math.min(1, Math.max(...long)), long.reduce((s, v) => s + v, 0) / 48), out = [];
-  let left = 0;
+function spanOf(plane, ring, reach) {
+  const n = ring.length, round = [], O = [0, 0, 1];
+  let left = STEP;
   ring.forEach((p, i) => {
-    const q = ring[(i + 1) % n], parts = Math.floor(long[i] / step);
-    left += long[i];
-    if (left < step && parts < 1) return;
+    const q = ring[(i + 1) % n], long = plane.dist(p, q), parts = Math.floor(long / STEP);
+    left += long;
+    if (left < STEP) return;
     left = 0;
-    for (let k = 0; k <= parts; k++) { const f = k / (parts + 1); out.push(k ? plane.unit(p.map((v, c) => v + f * (q[c] - v))) : p); }
+    for (let k = 0; k <= parts; k++) { const f = k / (parts + 1); round.push(k ? plane.unit(p.map((v, c) => v + f * (q[c] - v))) : p); }
   });
-  return out.length > 4 ? out : ring;
+  // (a border that is long is asked at every so many of them, and all of them only where it may be that one comes near enough)
+  const N = round.length, by = Math.max(1, Math.ceil(N / FIRST)), half = Math.floor(by / 2) + 1, off = (by * STEP) / 2 + 0.1, first = new Float64Array(Math.ceil(N / by)), away = (g, p) => plane.dist(O, plane.unit(apply(g, p)));
+  return (g) => {
+    let near = away(g, O), far = near, at = O, best = -1;
+    for (let k = 0; k < first.length; k++) { const d = first[k] = away(g, round[k * by]); if (d < near) { near = d; at = round[k * by]; best = k; } if (d > far) far = d; }
+    if (by === 1) return [near, far, at];
+    const beside = (k) => { for (let c = 1; c < 2 * half; c++) { const p = round[(k * by - half + c + N) % N], d = away(g, p); if (d < near) { near = d; at = p; } } };
+    if (best >= 0) beside(best);
+    if (near > reach) for (let k = 0; k < first.length && near > reach; k++) if (first[k] - off <= reach) beside(k);
+    return [near, far, at];
+  };
 }
 
 /**
@@ -131,8 +143,7 @@ function planned(copies, ways) {
 }
 
 export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, meant = (g) => g }, rest) {
-  const ways = waysOf(plane, sides, mirrors, ring), seen = createSeen(plane), O = [0, 0, 1], few = pointsRound(plane, ring);
-  const span = (g) => { let near = plane.dist(O, plane.unit(apply(g, O))), far = near, at = O; for (const p of few) { const d = plane.dist(O, plane.unit(apply(g, p))); if (d < near) { near = d; at = p; } if (d > far) far = d; } return [near, far, at]; };
+  const ways = waysOf(plane, sides, mirrors, ring), seen = createSeen(plane), O = [0, 0, 1], few = ring.filter((_, i) => !(i % Math.max(1, Math.floor(ring.length / FIRST)))), span = spanOf(plane, ring, reach);
   const copies = [{ g: I3, depth: 0, pair: -1, near: 0, far: span(I3)[1] }], heap = [], over = [];
   seen(O);
   // (the nearest first: a heap by `near`)

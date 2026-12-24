@@ -257,18 +257,16 @@ function* leftOf({ ends, world }, closed, rest) {
   for (let i = 0; i < left.length; i++) { left[i] = leftAt(ends, world([closed[3 * i], closed[3 * i + 1], closed[3 * i + 2]])); if (!(i & 127)) yield* rest(); }
   return left.some((v) => v < 1) ? left : null;
 }
-/** So little is left to see of an end's own rim, all along it; and so short a side, in the plane, may be none. */
-const GONE = 0.01, SCRAP = 0.05;
+/** So little is left to see of an end's own rim, all along it. */
+const GONE = 0.01;
 /**
- * The sides, the mirrors and the border of an open sheet, each side and mirror as the pattern has it, without those that are none:
- *   - what lies along the rim of an end, where nothing is left to see. At the tip of a horn the figure is as thin as a mirror's rim, and stands as closed as a seam does, and was taken for the one or
- *     the other: on o∗23∞ and ∞∗∞ every copy of the tile came twice for it;
- *   - a scrap of a side whose motion the pattern does not have: by the point that a cross-cap's line runs out into more stands together than belongs together.
+ * The sides, the mirrors and the border of an open sheet, each side and mirror as the pattern has it, without what lies along the rim of an end: there nothing is left to see. At the tip of a horn
+ * the figure is as thin as a mirror's rim, and stands as closed as a seam does, and was taken for the one or the other: on o∗23∞ and ∞∗∞ every copy of the tile came twice for it.
  * left: how much is left to see of each point, or null. inTile(q): a side or a mirror in the tile's frame. meant(g): the motion that it is meant to be, null where there is none.
  */
 function endsOff(O, left, inTile, meant) {
-  const told = (list) => list.map((q) => { const { g } = inTile(q), m = meant(g); return { g: m ?? g, none: !m && q.length < SCRAP }; }), all = { side: told(O.sides), mirror: told(O.mirrors) };
-  const gone = (b) => (b.side >= 0 ? all.side[b.side].none : b.mirror >= 0 && all.mirror[b.mirror].none) || ((b.side >= 0 || b.mirror >= 0) && !!left && b.points.every((i) => left[i] < GONE));
+  const told = (list) => list.map((q) => { const { g } = inTile(q); return { g: meant(g) ?? g }; }), all = { side: told(O.sides), mirror: told(O.mirrors) };
+  const gone = (b) => (b.side >= 0 || b.mirror >= 0) && !!left && b.points.every((i) => left[i] < GONE);
   if (!O.border.some(gone)) return { sides: all.side, mirrors: all.mirror, border: O.border };
   const border = O.border.map((b) => (gone(b) ? { ...b, side: -1, mirror: -1 } : { ...b }));
   const kept = (of) => { const at = all[of].map(() => -1), out = []; for (const b of border) if (b[of] >= 0) { if (at[b[of]] < 0) at[b[of]] = out.push(all[of][b[of]]) - 1; b[of] = at[b[of]]; } return out; };

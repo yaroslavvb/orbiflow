@@ -78,10 +78,10 @@ export function* gluedOf(X, edges, near, pinch, cell, known, rest) {
       if (!(c & 31)) yield* rest();
       for (const ahead of [true, false]) {
         const x = ahead ? after.get(e.b) : before.get(e.a), y = along === ahead ? after.get(o.b) : before.get(o.a);
+        // (a seam ends where a cross-cap's line begins, and its gluing with it)
         if (!x || !y || x === y || full.has(x) || full.has(y) || (!along && crosses(x))) continue;
         const far = along ? Math.max(apart(x.a, y.a), apart(x.b, y.b)) : Math.max(apart(x.a, y.b), apart(x.b, y.a));
-        // (along a cross-cap's line no farther apart than the edge itself is long: where the line runs out into a point the border goes on round it, and so would the gluing)
-        if (seam ? !(lies(x, y) && far < ODD * (near / NEAR) && (ahead ? straight(e.a, e.b, x.b) : straight(e.b, e.a, x.a))) : far > (over ? Math.min(40 * near, Math.max(2.5 * near, 0.3 * apart(x.a, x.b))) : 40 * near)) continue;
+        if (seam ? !(lies(x, y) && far < ODD * (near / NEAR) && (ahead ? straight(e.a, e.b, x.b) : straight(e.b, e.a, x.a))) : far > 40 * near) continue;
         glue(x, y, along, over); queue.push(x);
       }
     }
@@ -89,16 +89,12 @@ export function* gluedOf(X, edges, near, pinch, cell, known, rest) {
   if (known) {
     const run = new Map(edges.map((e) => [`${e.a},${e.b}`, e]));
     let c = 0;
-    for (const e of edges) { const o = known.get(`${e.a},${e.b}`), y = o && (run.get(`${o[1]},${o[0]}`) || run.get(`${o[0]},${o[1]}`)); if (y && y !== e && !full.has(e) && !full.has(y)) glue(e, y, y.a === o[0], y.a === o[0] && crosses(e)); if (!(++c & 63)) yield* rest(); }
+    for (const e of edges) { const o = known.get(`${e.a},${e.b}`), y = o && (run.get(`${o[1]},${o[0]}`) || run.get(`${o[0]},${o[1]}`)); if (y && y !== e && !full.has(e) && !full.has(y)) glue(e, y, y.a === o[0], y.a === o[0] && pinch.some((r) => fromLine(at(e.a), r) + fromLine(at(e.b), r) < 40 * near)); if (!(++c & 63)) yield* rest(); }
   }
   for (const e of edges) { if (full.has(e)) continue; const a = id[e.a], b = id[e.b]; if (a === b) continue; const key = a < b ? a * n + b : b * n + a, l = by.get(key); if (l) l.push(e); else by.set(key, [e]); }
   yield* rest();
-  // (a cross-cap's line runs out into a point, and by it more stand together than belong together: those with a length first, and from them on to the others)
-  const crossed = [...by.values()].filter((l) => l.length === 4 && pinch.some((r) => fromLine(at(l[0].a), r) + fromLine(at(l[0].b), r) < 1e4 * near)), long = (l) => apart(l[0].a, l[0].b) > 40 * near;
-  for (const some of [crossed.filter(long), crossed.filter((l) => !long(l))]) {
-    for (const l of some) for (const e of l) { const same = l.filter((o) => o !== e && id[o.a] === id[e.a]); if (same.length === 1 && !full.has(e) && !full.has(same[0])) glue(e, same[0], true, true); }
-    yield* goOn([...full].filter(([, { over }]) => over).map(([e]) => e));
-  }
+  for (const l of by.values()) if (l.length === 4 && pinch.some((r) => fromLine(at(l[0].a), r) + fromLine(at(l[0].b), r) < 1e4 * near)) for (const e of l) { const same = l.filter((o) => o !== e && id[o.a] === id[e.a]); if (same.length === 1) glue(e, same[0], true, true); }
+  yield* goOn([...full].filter(([, { over }]) => over).map(([e]) => e));
   // (two that stand together where all is so near together that the cell has to say yes to it: not said, not glued)
   const crowded = (e, o) => !lies(e, o) && (upon.get(e) || []).some((u) => Math.max(apart(e.a, u.b), apart(e.b, u.a)) < 40 * near), fresh = [];
   for (const [e, o, ...more] of by.values()) {
