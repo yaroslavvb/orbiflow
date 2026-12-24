@@ -131,10 +131,15 @@ export function bakeScroll(n = BAKE_N, rows = n) {
   baking = null;
   return (baked = { n, px, total: M.total });
 }
-/** A few ms of the bake; true while there is more of it (a step of programs-ahead.js). */
+let bakedAt = Infinity;
+/**
+ * A few ms of the bake; true while there is more of it (a step of programs-ahead.js). Where a picture takes longer than its time there
+ * are few turns between them, and each goes on for as long as the last picture was late: at 3 ms to a turn the scrolls had 80 slow
+ * pictures to wait for, nine seconds, on a machine 20 times slower than his M5.
+ */
 export function bakeStep() {
-  const until = nowMs() + 3;
-  while (!bakeScroll(BAKE_N, 4)) if (nowMs() > until) return true;
+  const t = nowMs(), until = t + Math.max(3, Math.min(40, t - bakedAt - 17));
+  while (!bakeScroll(BAKE_N, 4)) if ((bakedAt = nowMs()) > until) return true;
   return false;
 }
 /** The baked scroll at a place of its frame: how far outside its edge (between the four places about it). */

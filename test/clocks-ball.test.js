@@ -56,6 +56,17 @@ test('the scroll is baked as it is: what is inside it, how far along its band a 
   }
 });
 
+test('the bake takes a few ms of a turn where the pictures are in time, and more of it where they come late: so slow a machine waits for no more of them', async () => {
+  const real = performance.now, turns = async (name, gap) => {
+    const { bakeStep } = await import(`../src/clocks-ball-gl.js?${name}`);      // (a page of its own: the bake is made once)
+    let t = 0, asked = 0, n = 1;
+    performance.now = () => (asked++ ? (t += 1) : t);                            // (four of its 256 rows to a ms)
+    for (; bakeStep(); n++) { t += gap; asked = 0; }
+    return n;
+  };
+  try { assert.deepEqual([await turns('in-time', 16), await turns('late', 50)], [16, 3]); } finally { performance.now = real; }
+});
+
 test('the cell says of every place of the plane what the print\'s law says of it: all seventeen wallpapers, with and without an assignment', () => {
   const cases = ['2222', ...EUCLID_WALLPAPERS].map((sig) => [sig, '']).concat([
     ['*2222', 'c2.1.0.0.0'], ['*2222', 't2.1.0.0.1'], ['*632', 'c2.0.1.0_t2.1.0.1'], ['*442', 't2.0.0.1'], ['o', 't2.1.0'], ['o', 't3.1.2'], ['333', 'c3.1.2'], ['333', 't3.1.2'], ['632', 'c2.1.0_t2.1.0'],
