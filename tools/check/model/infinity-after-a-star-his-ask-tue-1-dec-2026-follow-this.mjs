@@ -1,5 +1,5 @@
 import {
-  section, ok, waitFrames, settled, open, state, pickPrint, rest, snap, diff, inked, setRange,
+  section, ok, waitFrames, settled, open, state, openPrints, pickPrint, rest, snap, diff, inked, setRange,
 } from '../harness.mjs';
 
 section('∞ after a ∗ (his ask, Tue 1 Dec 2026: "follow this advice of Neon to implement * infintiy combinations … in the visualizer")', async () => {
@@ -80,6 +80,10 @@ section('∞ after a ∗ (his ask, Tue 1 Dec 2026: "follow this advice of Neon t
   ks = await state(K);
   ok(ks.sig === '33*2∞' && /^k=33\*2i&/.test(ks.address) && !/∞/.test(ks.address) && ks.cuts[0].corners.join() === '2,Infinity' && (await inked(K, 'c2')) > 4, 'typing 33*2i gives 33∗2∞, a crown with a corner of each kind, and an address with no ∞ in it', ks.address.slice(0, 40));
   await K.fill('#custom-in', ''); await K.type('#custom-in', '222*i'); await K.waitForFunction(() => window.orbiflow.state().sig === '222*∞'); await waitFrames(K, 2);
+  // (the list of prints is opened at once, while the shape that the scissors cut is still being made beside the pattern. It was shut under the hand as that shape came, on Thu 24 Dec 2026,
+  // and this section broke off here)
+  await openPrints(K, true); await rest(K);
+  ok(await K.evaluate(() => document.getElementById('print-pick').getAttribute('aria-expanded') === 'true' && !document.getElementById('print-menu').hidden), 'the list of prints, opened while the surface just typed is still being made, stays open till a print is chosen');
   await pickPrint(K, 'chain'); await K.waitForFunction(() => window.orbiflow.state().print === 'chain'); await waitFrames(K, 2);
   for (let i = 0; i < 3; i++) { await snap(K, 'warm'); await waitFrames(K, 2); }
   await snap(K, 'kc0');

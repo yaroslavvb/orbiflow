@@ -1,4 +1,5 @@
 import { section, ok, waitFrames, open, state, rest } from '../harness.mjs';
+import { endAt } from '../helpers/end-at.mjs';
 
 // ---- his note of Sat 5 Dec 2026, 23:25: the pen ("When I click 'I' to get the information card, I should be able
 // to get out of 'I' by clicking outside with the pen. Right now, clicking outside with a finger on my iPad dismisses
@@ -104,28 +105,22 @@ section('his note of Sat 5 Dec 2026, 23:25: a pen\'s tap is a tap: it puts the c
     await waitFrames(P, 3);
     const s1 = await state(P);
     ok(!!pt && s1.sel.length === 1, 'with the scissors on, a pen whose tip trembles on a point of the pattern (twelve moves of a pixel and a half, never 3 px from where it came down) has tapped it: the feature is chosen', `(chosen: ${s1.sel.join(' ') || 'nothing'})`);
-    // (the Surface: the first of its features that stands clear, where a tap would pick it)
+    // (the Surface: each of its cone points that is in sight, one after another. Since Thu 24 Dec 2026 they are the corners of the shape that the scissors cut. Until then they were the tips of spikes, and
+    // the first of them that stood clear was asked, where a tap would pick it)
     await P.evaluate(() => window.orbiflow.setDecompose(false)); await rest(P);
     await P.evaluate(() => window.orbiflow.setDecompose(true)); await rest(P);
     if (await P.locator('#tab-surface').isVisible()) { await P.tap('#tab-surface'); await P.waitForFunction(() => window.orbiflow.state().main === 'surface' && !window.orbiflow.state().moving); }
     await waitFrames(P, 4);
-    const before = (await state(P)).sel.join(' ');
-    const sp = await P.evaluate(() => {
-      const S = window.orbiflow.stage, r = S.canvas.getBoundingClientRect();
-      for (const p of S.pose.pieces) for (const e of p.ends) {
-        if (!/^f\d+$/.test(e.key || '')) continue;
-        const q = S.project([p.c[0] + e.dir[0] * (p.R + e.h * 0.6), p.c[1] + e.dir[1] * (p.R + e.h * 0.6), p.c[2] + e.dir[2] * (p.R + e.h * 0.6)]);
-        if (!q) continue;
-        const hit = S.pick(q.x, q.y), x = r.left + q.x, y = r.top + q.y;
-        if (hit && hit.f !== undefined && 'f' + hit.f === e.key && document.elementFromPoint(x, y) === S.canvas) return { x, y, key: e.key };
-      }
-      return null;
-    });
-    const turn0 = await P.evaluate(() => JSON.stringify(window.orbiflow.stage.view || null));
-    if (sp) await pen(sp.x, sp.y, { way: tremble });
-    await waitFrames(P, 3);
-    const s2 = await state(P), turn1 = await P.evaluate(() => JSON.stringify(window.orbiflow.stage.view || null));
-    ok(!!sp && s2.sel.includes(sp.key) && !before.split(' ').includes(sp.key) && turn0 === turn1, 'and on the Surface: the feature under the trembling tip is chosen, and the figure has not turned', `(${sp ? sp.key : 'no feature stood clear'}; chosen before: ${before || 'nothing'}; after: ${s2.sel.join(' ') || 'nothing'})`);
+    const got = [], turnNow = () => P.evaluate(() => JSON.stringify(window.orbiflow.stage.view || null));
+    for (const key of (await state(P)).feats) {
+      const at = await endAt(P, key), turn0 = await turnNow();
+      if (!at) continue;
+      await pen(at[0], at[1], { way: tremble });
+      await waitFrames(P, 3);
+      got.push({ key, sel: (await state(P)).sel.join(' '), still: (await turnNow()) === turn0 });
+      await P.evaluate(() => window.orbiflow.choose(null)); await waitFrames(P, 3);
+    }
+    ok(got.length >= 2 && got.every((x) => x.sel === x.key && x.still), 'and on the Surface: the feature under the trembling tip is chosen, and the figure has not turned', `(${got.map((x) => `${x.key}: ${x.sel || 'nothing'}${x.still ? '' : ', and it turned'}`).join('; ') || 'no feature in sight'})`);
   }
   await ctx.close();
 }, 6);
