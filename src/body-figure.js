@@ -21,10 +21,11 @@
 //     whole(model)             in steps: its closed shape as Unfold opens it (open-unfold.js), and formOf(model): what that opening is known by
 
 import { I3, inv, mul } from './hyp.js';
-import { bodyAfter, bodyFor, fits, isJoint, placesOf } from './body-map.js';
+import { bodyAfter, bodyFor, fits, foundOn, isJoint, placesOf } from './body-map.js';
 import { cutBody, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreadOf } from './body-cut.js';
 import { dressed } from './body-print.js';
-import { openedAs, placesOn } from './body-open.js';
+import { openedAs } from './body-open.js';
+import { whole as atOnce } from './in-steps.js';
 import { wornShape, PAINTED } from './skin-sheet.js';
 import { figureOf } from './printed-shapes.js';
 import { printedUnfold, turnIn } from './printed-unfold.js';
@@ -96,18 +97,18 @@ export function createBodyFigure(model) {
     const { uv, home: h } = placesOf(cut, now, { uv: new Float32Array(2 * cut.n) });
     toHome = h; parts = null; loopFor = '';
     let told = null;
-    m = { pos, norm, uv, tri: cut.tri, body: token, step, get places() { return (told ??= placesOn(body, lifted(now, word))); } };
+    m = { pos, norm, uv, tri: cut.tri, body: token, step, get places() { return (told ??= lifted(now, word)); } };
   }
-  /** Where the points of the closed body lie in the pattern, all in one lift: Unfold lays them out so, and knows by them how the model's own frame has moved since. */
+  /** Where the points of the shape that he found lie in the pattern, all in one lift: Unfold lays them out so, and knows by them how the model's own frame has moved since. */
   function lifted(now, word = wordOf(now)) {
-    if (lift?.word !== word || lift.body !== body) lift = { word, body, places: placesOf(body, now, { places: new Float64Array(3 * body.n), whole: true }).places };
+    if (lift?.word !== word || lift.body !== body) { const found = atOnce(foundOn(body)); lift = { word, body, places: placesOf(found, now, { places: new Float64Array(3 * found.n), whole: true }).places }; }
     return lift.places;
   }
   const formOf = ({ st }) => `${name}.${bodies}|${Object.entries(st.cuts).map(([c, x]) => [c, x.len, x.tw].join(':')).join()}`;
   function* whole(now) {
-    const shape = record(now), places = lifted(now);
+    const shape = record(now);
     // (its lines as they lie on the closed shape, wherever its pieces stand now)
-    return yield* openedAs(body, worn ? { ...shape, rails: worn.rails, seams: worn.seams, ends: worn.ends } : shape, places);
+    return yield* openedAs(body, now, worn ? { ...shape, rails: worn.rails, seams: worn.seams, ends: worn.ends } : shape, home);
   }
   function record(now) {
     tell(now);

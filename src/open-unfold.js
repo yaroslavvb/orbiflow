@@ -181,8 +181,8 @@ export function* makeOpen(model, pole = 1) {
   if (opened.has(form)) return;
   const rest = createRest(), w = figure ? yield* figure.whole(model) : printedUnfold(model);
   yield* rest();
-  // (the sheet is cut once for both discs, where the places it was cut by are still the figure's)
-  const told = w?.mesh.at(1).places, other = opened.get(formOf(model, 1 - pole)), sheet = told && other?.told === told ? other.sheet : null;
+  // (the sheet is cut once for both discs, where the places it was cut by are still the figure's. One that he has slid far may have more points when it is opened than it is known by: body-open.js)
+  const told = w && (figure?.record(model) ?? w).mesh.at(1).places, other = opened.get(formOf(model, 1 - pole)), sheet = told && other?.told === told ? other.sheet : null;
   const o = w ? yield* openParts(paperOf(w), { pole: model.kind === 'H' ? pole : 1, sheet, rest, exact: model.kind === 'H' ? exactOf(model, w.home) : null }) : null;
   if (!o) { keep(opened, form, null); return; }
   const { plane } = o, O = [0, 0, 1], near = (g) => plane.dist(O, plane.unit(apply(g, O)));
@@ -193,7 +193,7 @@ export function* makeOpen(model, pole = 1) {
   const { turn3: Q } = o, axes = [0, 1, 2].map((r) => [0, 1, 2].map((d) => (Q ? Q[3 * r] * PAPER.r[d] + Q[3 * r + 1] * PAPER.u[d] + Q[3 * r + 2] * PAPER.e[d] : [PAPER.r, PAPER.u, PAPER.e][r][d])));
   yield* rest();
   // (a drawing's body says itself how it stands: printed-unfold.js, `stand`)
-  const made = { ...o, told, shut: { closed: o.closed, unit: o.unit }, get flat() { return o.flat; }, copiesTo: o.copiesTo, steps: far, turnOver: over.length ? over[0].g : null, start: w.radius ? fromAxes(...axes) : null, spots: spotsOf(plane, w.mesh.at(1).places), mesh: openMesh(o), rails: createRails(o.rims, seamsOf(o)), worn: null };
+  const made = { ...o, told, shut: { closed: o.closed, unit: o.unit }, get flat() { return o.flat; }, copiesTo: o.copiesTo, steps: far, turnOver: over.length ? over[0].g : null, start: w.radius ? fromAxes(...axes) : null, spots: spotsOf(plane, told), mesh: openMesh(o), rails: createRails(o.rims, seamsOf(o)), worn: null };
   yield* rest();
   made.trim = yield* trimOf(o, made.start, rest);
   made.copies = yield* copiesOf(o);
@@ -273,7 +273,7 @@ export function openShape(model, w, same = true, pole = 1) {
   const shape = {
     id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => same,
     flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
-    from: o.plane.inv(home), wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : near),
+    from: o.plane.inv(home), wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };
   if (H) return { ...shape, view: near, whole: () => (o.left ? o.copies : o.copies.about([-near[6], -near[7], near[8]])), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };
