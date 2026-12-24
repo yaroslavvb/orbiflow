@@ -31,6 +31,20 @@ test('the sheet is sewn as the pattern has it, whatever ends the surface has, an
   }
 });
 
+test("the rim of a hole with a mirror stays on the mirror's line, wherever he cuts, in the body that is carried on and in the one that an address is opened with", () => {
+  // (oo* cut about c and an end of a handle, 5.59 long: a line beside the cut passes close by the rim, and the knife drew the points of the rim onto it)
+  for (const [a, b] of [['a', 'c'], ['B', 'c'], ['a', 'b']]) {
+    const m = makeModel(parseSignature('oo*')), first = bodyFor(m), before = { ...m }, { end } = endTokens(m);
+    doCut(m, end(a), end(b));
+    for (const [name, B] of [['carried on', bodyAfter(first, before, m)], ['opened', bodyFor(m)]]) {
+      const { st, geo } = B.ref, rim = new Set(sidesOver(B.tri, B.n, B.twin).reduce((all, o, i) => (o < 0 && B.twin[B.tri[i]] !== B.twin[B.tri[i % 3 === 2 ? i - 2 : i + 1]] ? [...all, B.tri[i], B.tri[i % 3 === 2 ? i - 2 : i + 1]] : all), []));
+      let off = 0;
+      for (const i of rim) { const { y, M } = B.tiles.list[B.tile[i]], q = apply(inv(M), p3(B.P, i)); off = Math.max(off, Math.min(...st.pants[y].map((e, k) => (e.c !== undefined && st.cuts[e.c].mir !== undefined ? Math.abs(mdot(q, geo.hex[y].end[k].n)) : Infinity)))); }
+      assert.ok(rim.size > 30 && off < 1e-8, `${a}${b}, ${name}: ${rim.size} points, the farthest ${off} from the mirror`);
+    }
+  }
+});
+
 test('a cross-cap is lit by its own outside on either side of the line where it passes through itself', () => {
   // (there the sheet comes back with its other side out. Its two sides lit as one, the light along the line came to nothing: a bright wedge, and a black triangle beside it. Then it is 1.2, 0.65, 4.4 and
   // 3.3 % of these. The creases of a painted figure alone, o33 has no cross-cap, are 0.35 %)
