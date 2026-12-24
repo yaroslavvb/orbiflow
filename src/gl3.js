@@ -9,7 +9,7 @@
 //   S.view                    where the eye is, in the numbers the page's address holds: { az, el, zoom, roll } (read whole, or set whole)
 //   S.frame(centre, radius, immediate)   what must stay in view (eased)
 //   S.render()                draw now;  S.resetView();  S.ok (false without WebGL2)
-//   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now (null for the unpainted surface)
+//   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now, or, while a sheet covers it, as that goes (null for the unpainted surface)
 //   S.setSkin(rule, world)    the print as a rule (skin-print.js) in the tile's place (null: none); world: from the torus's own
 //                             two coordinates to the model's home frame (a printed shape brings its own, shape.home)
 //   S.card()                  the class of the graphics card (device-profile.js)
@@ -154,11 +154,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // before). It is read whole and set whole: S.view = { az, el, zoom, roll }.
   const clampZoom = (x) => Math.max(0.45, Math.min(3.5, x));
   const turner = createTurner(viewOf(EYE0.az, EYE0.el));
-  // (viewSet: the view was set from outside, not turned by a hand: the next frame is drawn sharp, with no smear from where the eye was)
+  // (viewSet: the view was set from outside, not turned by a hand: the next frame is drawn sharp, with no smear from where the eye was.
+  //  jumps: how often it was, by a key or an address, for a picture that is seen through this eye: S.camera)
   // (setting it draws nothing, as before: the page asks for the frame when the rest of what it shows is ready)
   // (a view that is set stands still: a run or a swipe still being played out ends there. stopMotion is given its
   // work where the run and the smoother are, further down; a stage that cannot draw never has any)
-  let zoom = EYE0.zoom, told = null, toldQ = null, toldZoom = 0, viewSet = true, stopMotion = () => {};
+  let zoom = EYE0.zoom, told = null, toldQ = null, toldZoom = 0, viewSet = true, jumps = 0, stopMotion = () => {};
   // (veiled: Unfold's sheet stands over the figure, which is not seen. The eye goes on as a hand and its run move it,
   // and nothing of the figure is drawn: S.veil, and the frame function below)
   let veiled = false, veiledFrames = 0, aliasEpoch = 0;
@@ -174,7 +175,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const num = (x, d) => (Number.isFinite(x) ? x : d);
       stopMotion();
       turner.set(viewOf(num(v.az, EYE0.az), Math.max(-Math.PI / 2, Math.min(Math.PI / 2, num(v.el, EYE0.el))), num(v.roll, 0)));
-      zoom = clampZoom(num(v.zoom, EYE0.zoom)); viewSet = true;
+      zoom = clampZoom(num(v.zoom, EYE0.zoom)); viewSet = true; jumps++;
     },
   });
   /** The direction from the figure to the eye. */
@@ -364,14 +365,20 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     tileDirty = true;
     request();
   };
-  let tileWidth = 0, tileHeight = 0, tileSide = 0, fluidInk = false;
+  let tileWidth = 0, tileHeight = 0, tileSide = 0, fluidInk = false, tileLate = null;
   S.setTorusTile = (source, w = source?.width, h = source?.height) => {
     tileWidth = source ? Math.min(source.width, w) : 0;
     tileHeight = source ? Math.min(source.height, h) : 0;
     tileSide = source ? source.width : 0;
     fluidInk = fluidTile(source);
-    if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
+    // (veiled: nobody sees the figure, and under the Jets each picture was sent to the card all the same, with its mipmaps, until Wed 23 Dec 2026. The
+    //  canvas keeps its picture, and is taken as the veil lifts, below. The fluid's own does not, and is taken at once)
+    if (veiled && uploadTorus && source && !fluidInk) tileLate = source; else takeTile(source);
   };
+  function takeTile(source) {
+    tileLate = null;
+    if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
+  }
   /** The class of the graphics card (device-profile.js), for one who chooses the size of a picture it is handed (plan-surface.js). */
   S.card = () => { ensureGl(); return stage3GpuClass; };
   let skinWorld = null;
@@ -437,8 +444,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return { left: rectLeft, top: rectTop, width: rectW, height: rectH };
   }
   S.rect = getRect;
-  /** The canvas may have moved on the page (the page says so when what stands above it changed its size): its place is read anew at its next use. */
-  S.invalidateRect = () => { rectDirty = true; };
+  /**
+   * The canvas may have moved on the page, or another part of it be open (the page says so when what stands above it changed its size, or its bars
+   * go or come): its place is read anew at its next use. Under a sheet (veiled) that is at once, for the sheet is seen through this camera.
+   */
+  S.invalidateRect = () => { rectDirty = true; if (veiled) request(); };
   if (typeof window !== 'undefined') {
     window.addEventListener('resize', () => { sizeDirty = true; rectDirty = true; request(); }, { passive: true });
     window.addEventListener('scroll', () => { rectDirty = true; }, { passive: true });
@@ -1117,7 +1127,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const moving = easeFrame() || stillWheeling || !!run;
     cam = matrices();
     if (veiled) {
-      // (the sheet over the figure is seen through this camera: unfoldview.js, syncEye. It is told where the eye
+      // (the sheet over the figure is seen through this camera: unfoldview.js, aimEye. It is told where the eye
       // stands now (onChange), and the figure is left as it was last drawn: no mesh, no drawing, no marks. A mesh
       // that is stale stays so until the figure is seen again, and that frame is drawn sharp, with no smear from
       // where the eye was.)
@@ -1215,7 +1225,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     on = !!on;
     if (veiled === on) return;
     veiled = on; aliasEpoch++;
-    if (!on) { viewSet = true; request(); }
+    if (!on) { if (tileLate) takeTile(tileLate); viewSet = true; request(); }
   };
   S.veiled = () => ({ on: veiled, frames: veiledFrames });
   // Sample only on request, from a settled sharp Surface. Never compare
@@ -1261,8 +1271,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * The eye as it stands now, for a picture laid over this one and seen through the same camera (unfoldview.js):
    * the view (S.q), what it looks at and how wide (the frame as eased so far), the zoom, the angle of view and the
    * room left round the frame. dist = radius * fit * margin / sin(fov / 2) / zoom, fit = max(1, height / width).
+   * jumps: another number than before says that the view was set, and not turned.
    */
-  S.camera = () => ({ q: turner.q.slice(), target: target.slice(), radius, zoom, fov: FOV, margin: 1.02, openAspect: (openW > 2 ? openW : rectW) / Math.max(1, rectH), shiftX });
+  S.camera = () => ({ q: turner.q.slice(), target: target.slice(), radius, zoom, fov: FOV, margin: 1.02, openAspect: (openW > 2 ? openW : rectW) / Math.max(1, rectH), shiftX, jumps });
   S.resetView = () => { idleSurface(); S.view = EYE0; request(); };
   S.zoomBy = (factor) => {
     if (!Number.isFinite(factor) || !(factor > 0)) return;
@@ -1554,7 +1565,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const step = 0.09, t = performance.now();
     if (ev.key === 'ArrowLeft') turner.turn(-step, 0, t); else if (ev.key === 'ArrowRight') turner.turn(step, 0, t); else if (ev.key === 'ArrowUp') turner.turn(0, step, t); else if (ev.key === 'ArrowDown') turner.turn(0, -step, t);
     else if (ev.key === '+' || ev.key === '=') zoom = clampZoom(zoom * 1.12); else if (ev.key === '-' || ev.key === '_') zoom = clampZoom(zoom / 1.12); else if (ev.key === '0' || ev.key === 'Home') S.view = EYE0; else return;
-    viewSet = true;
+    viewSet = true; jumps++;
     ev.preventDefault(); ev.stopPropagation(); request();
   });
   S.warm = () => {

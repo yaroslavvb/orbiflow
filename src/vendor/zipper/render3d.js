@@ -167,7 +167,10 @@
 //     a step at a time when they keep their time. After a still the buffers and the GPU's pipelines are made ready
 //     (warmExposure), so the first frame of a motion waits for neither.
 //   What is not exposed, and drawn as before. A still. A frame in which what is drawn has changed too (setSurface,
-//     updatePositions, setLines, setMarkers, setStyle: the caller's own animation), or the canvas's size. A JUMP of
+//     updatePositions, setLines, setMarkers, setStyle: the caller's own animation), or the canvas's size. (But a
+//     step of the same surface, its points, its lines and its colours, under a view that is SAID to be a motion, 'move'
+//     below: the view's step is exposed, with the surface as it stands now. And a picture painted anew into the print's
+//     own texture is no change that this renderer hears of: a turn under it is exposed like any other.) A JUMP of
 //     the view: R.setView(v, 'cut'), and the renderer's own (reduced
 //     motion's whole steps). A view set from outside with nothing said of it is a motion if a hand is down on the
 //     canvas, a wheel has just turned over it, or a motion was drawn in the last CONTINUE_MS; else it is a jump.
@@ -281,6 +284,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     cssW: 0, cssH: 0, openW: 0, shiftX: 0, dpr: 1,     // the canvas: its size, what of its width the page leaves open, its density
     camVersion: 1,                         // counts every change of the camera
     content: 0,                            // counts every change of what is drawn other than the camera (the setters)
+    swaps: 0,                              // counts those of them that put another thing there (a surface, markers, a print): the rest are steps of the same one
     still: false,                          // reduced motion: while it applies
     lastAdvance: 0,                        // when the camera's animations were last advanced
     dashUnit: 0,                           // reference frame radius for default dashes (first / immediate setFrame)
