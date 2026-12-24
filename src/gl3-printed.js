@@ -368,7 +368,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
   }
   const put = (slot, M) => gl.uniformMatrix3fv(slot, false, M);
   // (a mesh of more than 65535 points has indices of 32 bits: handle-sheet.js, indicesOf)
-  const triangles = (tri) => gl.drawElements(gl.TRIANGLES, tri.length, tri.BYTES_PER_ELEMENT === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+  const triangles = (tri, count = tri.length) => gl.drawElements(gl.TRIANGLES, count, tri.BYTES_PER_ELEMENT === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
   // The VAO already has positions and normals at the hull shader's slots.
   // Keep both camera endpoints alive until the segment has been submitted.
   const slot = () => ({ VP: new Float32Array(16), r: new Float32Array(3), u: new Float32Array(3) });
@@ -399,6 +399,19 @@ export function createPrintPass(gl, program, unit, edges = null) {
     }
     feed(3, buffers[0]);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[3]);
+  }
+  // The copies that have come to rest are one mesh (open-landed.js), which stays on the card while the tile stands. Its corners are laid out as all others are, in one buffer that each slot reads.
+  const rested = { mesh: null, at: gl.createBuffer(), tri: gl.createBuffer(), vao: null };
+  function restedOn(mesh) {
+    if (!rested.vao) { rested.vao = layout(rested.at, rested.at, rested.at, rested.at); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rested.tri); }
+    gl.bindVertexArray(rested.vao);
+    if (rested.mesh === mesh) return;
+    rested.mesh = mesh;
+    gl.bindBuffer(gl.ARRAY_BUFFER, rested.at);
+    // (as long as the widest slot asks for: three numbers a corner)
+    gl.bufferData(gl.ARRAY_BUFFER, 6 * mesh.uv.length, gl.STATIC_DRAW);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.uv);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.tri, gl.STATIC_DRAW);
   }
   /** The mesh dressed for a rule, as long as mesh and rule stand. And (landed) where the way of each flat copy begins. */
   const dressed = { uv: null, rule: null, made: null }, landed = { shape: null, rule: null, starts: [] };
@@ -517,7 +530,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
     // sharpest of them. Where a coloring tells them apart each is read where it will land, so that it brings its own colours.
     const own = shape.alike?.() ? copies.at(0, 1) : null;
     // (from: where the way of its places begins, told in its own disc, for a print that is a rule)
-    function lay(m, placement, rest, depth, from) {
+    function lay(m, placement, rest, depth, from, count) {
       const at = product(f.camera, placement), read = product(f.read, rest), size = Math.abs(det(placement)), turning = f.kappa > 0 && size < 1 - 1e-6;
       if (size < 0.01) return;                     // (seen from the side)
       const back = f.ball ? null : turning ? inv3(at) : undo(at);
@@ -526,13 +539,16 @@ export function createPrintPass(gl, program, unit, edges = null) {
       put(u.uSource, f.kappa > 0 ? product(read, back) : read);
       if (worn) { const { M, at: begins, R } = from(); wear.from(u, { M: back ? product(M, back) : M, at: begins, R, turning }); }
       gl.uniform1f(u.uDepth, depth);
-      triangles(m.tri);
+      triangles(m.tri, count);
     }
     // The pattern itself, behind them all: it comes out from under the last ones to the rim of the disc, where they end.
     const ground = shape.ground?.(made);
     if (ground) { upload(ground, tile); lay(ground, I3, I3, 0.9999, () => skinStart(wear.rule, shape.home)); }
+    // (what has come to rest: before all that is on its way, and behind its own edges. Not where the print is a picture of the one tile, which lies nowhere else in it)
+    const still = frame.cell?.own ? null : shape.landed?.at(made);
+    if (still) { restedOn(shape.landed.mesh); lay(shape.landed.mesh, I3, I3, (still.count - 0.75)/copies.count, () => skinStart(wear.rule, shape.home), still.indices); gl.bindVertexArray(vao); }
     upload(shape.flat, t);
-    for (let i = 0; i < copies.count; ++i) {
+    for (let i = still?.count ?? 0; i < copies.count; ++i) {
       const placement = copies.at(i, made);
       // (a copy on its way shows the ink of the place it will land on)
       if (placement) lay(shape.flat, placement, own ?? copies.at(i, 1), i/copies.count, () => landing(shape, wear.rule, i));

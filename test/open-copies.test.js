@@ -1,0 +1,112 @@
+// The copies that an open tile makes of itself (src/open-copies.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { openCopies, waysOf } from '../src/open-copies.js';
+import { landedOf } from '../src/open-landed.js';
+import { PLANES, apply, mul } from '../src/three-planes.js';
+import { whole } from '../src/in-steps.js';
+import { rot, tx } from '../src/hyp.js';
+import { EDGE_VERTEX } from '../src/open-edges.js';
+import { longerBy, makeOpen, openOf, openShape } from '../src/open-unfold.js';
+import { printedUnfold } from '../src/printed-unfold.js';
+import { makeModel, parseSignature } from '../src/model.js';
+import { ALL_OUT } from '../src/vendor/folding/journey.js';
+
+const noRest = function* () {}, all = (what) => whole(openCopies(what, noRest));
+/** A square of the plane that slides onto its four neighbours; and one of the hyperbolic plane that slides along its two axes, whose copies never meet again. */
+const TILES = {
+  flat: () => ({ plane: PLANES[0], mirrors: [], reach: 6, sides: [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => ({ g: [1, 0, x, 0, 1, y, 0, 0, 1] })), ring: [[-0.5, -0.5, 1], [0.5, -0.5, 1], [0.5, 0.5, 1], [-0.5, 0.5, 1]] }),
+  bent: () => ({ plane: PLANES[1], mirrors: [], reach: 4, sides: [0, 1, 2, 3].map((k) => ({ g: mul(rot((k * Math.PI) / 2), mul(tx(1.8), rot((-k * Math.PI) / 2))) })), ring: [1, 3, 5, 7].map((k) => PLANES[1].unit(apply(rot((k * Math.PI) / 4), [Math.sinh(1), 0, Math.cosh(1)]))) }),
+};
+const movedBy = (M, N, ring) => Math.max(...ring.map((p) => { const a = apply(M, p), b = apply(N, p); return Math.hypot(a[0] / a[2] - b[0] / b[2], a[1] / a[2] - b[1] / b[2]); }));
+
+test('the cross-cap\'s one copy goes through the plane of the tile\'s rim, and the rim stays in it', () => {
+  const plane = PLANES[-1], ring = Array.from({ length: 24 }, (_, i) => [Math.cos((i * Math.PI) / 12), Math.sin((i * Math.PI) / 12), 0]), opposite = [-1, 0, 0, 0, -1, 0, 0, 0, -1];
+  const [w, ...more] = waysOf(plane, [{ g: opposite }], [], ring);
+  assert.equal(more.length, 0);
+  assert.deepEqual(w.way(1).map((v) => v + 0), opposite);
+  let before = 1;
+  for (let k = 0; k <= 20; k++) {
+    const M = w.way(k / 20), top = apply(M, [0, 0, 1]);
+    for (const p of ring) { const q = apply(M, p); assert.ok(Math.abs(q[2]) < 1e-12 && Math.abs(Math.hypot(...q) - 1) < 1e-12); }
+    assert.ok(Math.hypot(top[0], top[1]) < 1e-12 && top[2] <= before + 1e-12);
+    before = top[2];
+  }
+  assert.ok(Math.abs(before + 1) < 1e-12);
+});
+
+test('the copies come in one motion: the next set off before the last ones are there, they go with the copy they hang on, and none jumps', () => {
+  for (const [name, tile] of Object.entries(TILES)) {
+    const what = tile(), c = all(what), { steps } = c;
+    assert.ok(steps.length > 3 && steps[0].t0 === 0 && Math.abs(steps.at(-1).t1 - 1) < 1e-12, name);
+    for (let k = 1; k < steps.length; k++) assert.ok(steps[k].t0 < steps[k - 1].t1 - 0.2 * (steps[k - 1].t1 - steps[k - 1].t0) && steps[k].t0 > steps[k - 1].t0 && steps[k].t1 > steps[k - 1].t1, `${name}, turn ${k}`);
+    const N = 400;
+    for (let s = 0; s < N; s++) {
+      let most = 0;
+      for (let i = 1; i < c.count; i++) {
+        const a = c.at(i, s / N), b = c.at(i, (s + 1) / N);
+        if (!b) continue;
+        // (one that comes in now comes from where another copy is)
+        if (!a) { assert.ok(Array.from({ length: c.count }, (_, k) => c.at(k, (s + 1) / N)).some((M, k) => M && k !== i && movedBy(M, b, what.ring) < 0.06), `${name}: copy ${i} comes in from nowhere at ${s / N}`); continue; }
+        const by = movedBy(a, b, what.ring);
+        assert.ok(by < 0.12, `${name}: copy ${i} jumps by ${by} at ${s / N}`);
+        most = Math.max(most, by);
+      }
+      assert.ok(s < 0.02 * N || s > 0.9 * N || most > 1e-4, `${name}: all of them stand at ${s / N}`);
+    }
+  }
+});
+
+test('they are told in the order that they come to rest', () => {
+  for (const tile of Object.values(TILES)) {
+    const c = all(tile());
+    assert.equal(c.landed(0), 1); assert.equal(c.landed(1), c.count);
+    for (const share of [0, 0.1, 0.33, 0.5, 0.77, 0.9, 1]) for (let i = 0; i < c.count; i++) assert.equal(c.at(i, share) === c.at(i, 1), i < c.landed(share), `copy ${i} at ${share}`);
+  }
+});
+
+test('those at rest are one mesh, and so many of its numbers draw them', () => {
+  const c = all(TILES.bent()), { plane, ring } = TILES.bent(), at = ring.map((p) => plane.flat(p)), flat = { uv: Float32Array.from(at.flat()), tri: Uint16Array.of(0, 1, 2, 0, 2, 3) };
+  const { mesh, at: until } = whole(landedOf(flat, c, noRest));
+  assert.equal(mesh.uv.length, 8 * c.count);
+  for (let i = 0; i < c.count; i++) for (let k = 0; k < 4; k++) {
+    const [x, y] = plane.flat(plane.unit(apply(c.at(i, 1), ring[k])));
+    assert.ok(Math.hypot(mesh.uv[8 * i + 2 * k] - x, mesh.uv[8 * i + 2 * k + 1] - y) < 1e-6);
+  }
+  for (const share of [0, 0.4, 0.8, 1]) {
+    const { count, indices } = until(share);
+    assert.equal(count, c.landed(share)); assert.equal(indices, 6 * count);
+    assert.ok(mesh.tri.subarray(0, indices).every((v) => v < 4 * count));
+  }
+});
+
+test('no more of a small tile is line than of a large one, or not much, and the edges never go', () => {
+  const line = EDGE_VERTEX.match(/pale = (.*);/)[1], clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  // (how strong the shader draws an edge of a tile that is `size` px large on the screen: read from the program itself)
+  const of = new Function('size', 'aInk', 'clamp', 'min', `return ${line};`);
+  for (const wide of [1.1, 1.5]) {
+    const share = (size) => (2 * wide * of(size, { w: wide }, clamp, Math.min)) / size;
+    for (let size = 400; size > 0.5; size *= 0.9) { assert.ok(share(size) < 0.16, `${size} px: ${share(size)}`); assert.ok(of(size, { w: wide }, clamp, Math.min) > 0.02); }
+  }
+});
+
+const shapeOf = (name) => { const m = makeModel(parseSignature(name)); whole(makeOpen(m)); return { o: openOf(m), shape: openShape(m, printedUnfold(m, { inverse: [1, 0, 0, 1] })) }; };
+
+test('the picture sets off for the page\'s own view while the last copies come, and gets there without a jerk', () => {
+  for (const name of ['*642', '3*3']) {
+    const { o, shape } = shapeOf(name), H = o.plane.kappa > 0, seconds = o.copies.seconds ?? 3, more = H ? longerBy(Math.acosh(shape.near[8]), seconds) : 0, last = (1 - ALL_OUT) * seconds + more, all = ALL_OUT * seconds + last, N = 2400;
+    // (what the clock gives each share of the way: journey.js)
+    const at = (k) => { const t = (all * k) / N; return shape.camera(Math.min(1, t < ALL_OUT * seconds ? t / seconds : ALL_OUT + ((1 - ALL_OUT) * (t - ALL_OUT * seconds)) / last), 0.8); };
+    const place = (M) => [M[2] / M[8], M[5] / M[8], Math.log(Math.hypot(M[0], M[3]))], speed = [];
+    for (let k = 0; k < N; k++) { const a = place(at(k)), b = place(at(k + 1)); speed.push(a.map((v, i) => ((b[i] - v) * N) / all)); }
+    let moved = false;
+    for (let k = 1; k < N; k++) speed[k].slice(0, 2).forEach((v, i) => { assert.ok(Math.abs(v - speed[k - 1][i]) < 0.015, `${name}: it jumps from ${speed[k - 1][i]} to ${v} a second at ${k / N}`); if (k < (0.99 * N * ALL_OUT * seconds) / all && Math.abs(v) > 0.05) moved = true; });
+    assert.ok(moved, `${name}: it waits until all of them are there`);
+    at(N).forEach((v, i) => assert.ok(Math.abs(v - shape.near[i]) < 1e-9));
+  }
+});
+
+test('in the plane the tile goes to a place of the pattern that is in the picture', () => {
+  // (a small picture reaches some 2.4 to each side of its middle)
+  for (const name of ['22x', '3*3', '22*', '632']) { const { near } = shapeOf(name).shape, far = Math.hypot(near[2], near[5]); assert.ok(far < 1.6, `${name}: ${far}`); }
+});

@@ -59,6 +59,7 @@ import { modelOf as pillowOf, AREA } from './flat.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { rimRgb } from './chain-gl-geom.js';
 import { rimInk, themeOf } from './marks.js';
+import { whole } from './in-steps.js';
 
 /** The rules by their numbers, as the shader has them. */
 export const SKIN = Object.freeze({ walk: 1, fold: 2, tube: 3, cells: 4 });
@@ -316,6 +317,8 @@ export function skinPrint(model, kind, { cut = 'own', dark = true } = {}) {
   model._skin = { key, rule };
   return rule;
 }
+/** The rule that a surface was last asked for: the one it wears, where its print is a rule. */
+export const wornRule = (model) => model?._skin?.rule ?? null;
 
 // ---- where a place's way begins
 //
@@ -423,10 +426,12 @@ export function skinStart(rule, M = I3, c = [0, 0, 1]) {
  *   -> { tri, places, parts: [{ first, count, start, from }] }: in a part the place of corner i is at 3 (from + i)
  * (A slider asks for it in every frame. So a part has places for its own corners alone, from the first to the last of them: on
  * ooo with three twists there are 18 parts, and 3.3 MB went to the card for a frame where 0.6 do.)
+ * In steps (in-steps.js), and at once.
  */
-export function skinParts(rule, { uv, tri }, home = I3) {
+export const skinParts = (rule, mesh, home = I3) => whole(partsInSteps(rule, mesh, home, function* () {}));
+export function* partsInSteps(rule, { uv, tri }, home, rest) {
   const T = reader(rule), K = rule.kappa, n = uv.length / 2, at = new Float64Array(3 * n), parts = [], of = new Uint16Array(tri.length / 3);
-  for (let i = 0; i < n; i++) { const v = liftOf(K, uv[2 * i], uv[2 * i + 1]); at[3 * i] = v[0]; at[3 * i + 1] = v[1]; at[3 * i + 2] = v[2]; }
+  for (let i = 0; i < n; i++) { const v = liftOf(K, uv[2 * i], uv[2 * i + 1]); at[3 * i] = v[0]; at[3 * i + 1] = v[1]; at[3 * i + 2] = v[2]; if (!(i & 255)) yield* rest(); }
   /** The lines a part's triangles lie within, three numbers to each. */
   const walls = (start) => { const r = 2 + start.at[0], out = []; for (let j = 0; j < 6; j++) { const w = T(j, r); if (j < 3 || (w[3] > 0.5 && w[3] !== END.open)) out.push(...mulRow(w, start.M)); } return out; };
   const newPart = (c) => { const start = skinStart(rule, home, onSheet(K, c)); parts.push({ start, walls: rule.rule === SKIN.walk ? walls(start) : [], count: 0, low: n, high: 0 }); return parts.length - 1; };
@@ -437,6 +442,7 @@ export function skinParts(rule, { uv, tri }, home = I3) {
     if (now < 0 || !within(parts[now], x, y, z)) { now = parts.findIndex((q) => within(q, x, y, z)); if (now < 0) now = newPart([x, y, z]); }
     const part = parts[now];
     of[k] = now; part.count += 3; part.low = Math.min(part.low, i, j, l); part.high = Math.max(part.high, i, j, l);
+    if (!(k & 255)) yield* rest();
   }
   let first = 0, room = 0;
   for (const part of parts) {
@@ -445,6 +451,7 @@ export function skinParts(rule, { uv, tri }, home = I3) {
   }
   const out = new tri.constructor(tri.length), places = new Float32Array(3 * room), told = new Uint8Array(room);
   for (let k = 0; k < tri.length; k++) {
+    if (!(k & 1023)) yield* rest();
     const part = parts[of[(k / 3) | 0]], i = tri[k], o = part.from + i, M = part.start.M, x = at[3 * i], y = at[3 * i + 1], z = at[3 * i + 2];
     out[part.put++] = i;
     if (told[o]) continue;
