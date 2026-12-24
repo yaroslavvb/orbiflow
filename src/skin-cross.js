@@ -4,10 +4,9 @@
 // His ask of Wed 23 Dec 2026, 23:08: "I just noticed that o∗642 has no unfolding, so also check the completeness of the unfolding functionality and fill in
 // the cases which are missing." These surfaces had a figure with no print on it.
 //
-// The sheet is made of two parts. Its body is Unfold's own closed sheet, laid on the page's figure point for point (skin-sheet.js does the same for all other
-// surfaces). It is the fold that parts a surface into a front and a back, each a polygon with the surface's ends for its sides, a cross-cap one of them: Unfold itself opens a
+// The sheet is made of two parts. Its body (skin-caps.js) is a front and a back, each a polygon with the surface's ends for its sides, a cross-cap one of them: Unfold itself opens a
 // cross-cap among cones another way, along a line from cone to cone, and that tile is no polygon and its mirror image. A mirror with corners is a ring of its own on
-// the body (skin-crown.js). So the body is the fold of the surface with plain mirrors, and any corners go. Where there is nothing but one such mirror
+// the body (skin-crown.js). So the body is that of the surface with plain mirrors, and any corners go. Where there is nothing but one such mirror
 // and one cross-cap, the page draws a Möbius band, and the band is all ring.
 //
 // Each patch of the sheet is laid on the pattern by itself, and then all of it is made even at once (skin-relax.js).
@@ -20,22 +19,21 @@
 import { build } from './figure-layout.js';
 import { pose } from './figure.js';
 import { ORIGIN, apply, dist, footOn, inv, mcross, mdot, mul, toOrigin, unitPt } from './hyp.js';
-import { cutsOf, featuresOf, makeModel, piecesOf, sigOf } from './model.js';
+import { cutsOf, makeModel, piecesOf, sigOf } from './model.js';
 import { bandEndsOf, leftAt, openEndsOf } from './rim.js';
+import { bodySheet } from './skin-caps.js';
 import { bandOn, crownChart, cupOn, rimLines, ringOn } from './skin-crown.js';
 import { createSheet } from './skin-cut.js';
 import { cellOf, frontOf, skinMap } from './skin-map.js';
 import { createRelaxer } from './skin-relax.js';
 import { geometry, isGeoStale } from './tree.js';
-import { buildUnfoldBook, buildUnfoldHandle } from './unfold-handle.js';
-import { canUnfoldHandle } from './unfold-handle-cell.js';
 import { hypUnfoldKey } from './unfold-hyp.js';
-import { canUnfold, mapUnfold } from './unfold.js';
+import { canUnfold } from './unfold.js';
 
 /** An edge of the sheet is no longer than this in the pattern, where halving it twice can see to that (skin-sheet.js, LONGEST). */
 const LONGEST = 0.2;
 
-/** An edge of the sheet runs no farther than this under a round body of the figure, as a share of the figure's size: Unfold has few points about the foot of a cross-cap, and there its sheet was flat, and shone as a pane of glass. */
+/** An edge of the sheet runs no farther than this under the figure, as a share of its size: about the foot of a cross-cap the sheet starts with few points, and there it was flat, and shone as a pane of glass. */
 const UNDER = 0.002;
 
 /** Less than this left to see of a point (rim.js, leftAt), and it is gone. */
@@ -62,20 +60,6 @@ export function crossKeyOf(m) {
 const isBand = ({ st }) => st.X === 1 && st.B === 1 && !st.orders.length && !st.H && !st.F && st.crowns.length === 1 && st.crowns[0].corners.length > 0;
 
 /**
- * How fine the sheet of a surface with handles is made: a handle's tube has twice as many points round it as there are rings, and so many rows up each half. (The tube bends sharply where it leaves the body: with 32 rows the
- * outline of ox had corners there.) All but one in a hundred of its edges stand off the round figure by less than a dot where that is 1000 dots across. And with four tenths of the points that Unfold's own closed sheet has,
- * which stands still, a slider's step takes a third of the time.
- */
-const TUBE = { rings: 18, rows: 44 };
-
-/** Unfold's closed sheet with a front and a back, by its key. */
-function foldOf(key) {
-  const book = canUnfoldHandle(key) ? buildUnfoldHandle(key, { bare: true, ...TUBE }) : buildUnfoldBook(key, { bare: true });
-  if (book) mapUnfold(book, 1);
-  return book;
-}
-
-/**
  * The surface with a plain mirror for every crown: { body (a model, as far as skinMap asks), at (for each of its pairs of pants the surface's), from (carries the body's home frame to the surface's) }.
  * Its pairs of pants, its cuts and their Lengths and Twists are the surface's own. What lies beyond a crown's neck is taken off, and the neck is the mirror.
  */
@@ -92,29 +76,26 @@ function bodyOf({ st, geo }) {
   const own = { ...st, pants: at.map((y) => st.pants[y]), cuts, corners: [], crowns: [], root, view };
   return { body: { kind: 'H', st: own, geo: geometry(own) }, at, from: mul(inv(st.view), view) };
 }
+/** What each end of that surface's front is known by, however it is cut: a cone point's number, a mirror's, a funnel's, a cross-cap's; a handle's by its cut. */
+const tagOf = ({ st: { cuts } }) => ({ kind, f, c, s }) => (kind === 'point' ? f : kind === 'cuff' ? c + '/' + s : cuts[c].cross ?? cuts[c].mir);
 
 /**
- * The sheet of the surface on the page's own figure of it at home, as skin-sheet.js has the others: { cross: true, scene, home, pose, pos, centre, radius, rails, seams, ends, featOf }. laid(scene, pose, feats) lays Unfold's
- * sheet on a figure: { pos, featOf, seams, rails }, or null; joined(lines): lines end to end, as few as they make.
+ * The sheet of the surface on the page's own figure of it at home, as skin-sheet.js has the others: { cross: true, scene, home, pose, pos, centre, radius, rails, seams, ends, featOf }, and of its body what skin-caps.js tells
+ * beside: onto, tagAt, crowns (each with its `shape`, skin-crown.js). joined(lines): lines end to end, as few as they make.
  */
-export function* crossSheet(model, { laid, joined }) {
+export function* crossSheet(model, { joined }) {
   const m = makeModel(sigOf(model)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, P = pose(build(view), view);
   const sheet = { cross: true, home: m, pose: P, centre: P.centre, radius: P.radius };
   if (isBand(m)) {
     const shape = bandOn(P.pieces[0]);
     return { ...sheet, scene: null, pos: null, shape, featOf: () => undefined, rails: joined(rimLines(shape)), seams: [], ends: bandEndsOf(P.pieces[0]) };
   }
-  // (to the fold a crown is a plain mirror at the end of its neck)
-  const bare = { ...P, pieces: P.pieces.map((p) => ({ ...p, ends: (p.ends || []).map((e) => (e.kind === 'crown' ? { ...e, kind: 'mirror' } : e)) })) };
   yield;
-  const scene = foldOf(hypUnfoldKey(plainSig(sigOf(m))));
-  yield;
-  const on = scene && (yield* laid(scene, bare, featuresOf(m)));
+  const { body } = bodyOf(m), front = frontOf(body), on = front && (yield* bodySheet(front.ends, tagOf(body), P));
   if (!on) return null;
   yield;
-  const crowns = P.pieces.flatMap((p) => (p.ends || []).filter((e) => e.kind === 'crown').map((e) => ({ c: e.c, shape: cupOn(p, e) })));
-  const atFoot = (q) => crowns.some(({ shape }) => { const f = shape.at(0, shape.angle(q)); return Math.hypot(f[0] - q[0], f[1] - q[1], f[2] - q[2]) < 1e-3; });
-  return { ...sheet, scene, ...on, crowns, rails: [...on.rails.filter((r) => !r.points.every(atFoot)), ...crowns.flatMap(({ shape }) => joined(rimLines(shape)))], ends: openEndsOf(P) };
+  const crowns = on.crowns.map(({ s, end }) => ({ s, shape: cupOn(P.pieces[0], end) }));
+  return { ...sheet, ...on, crowns, featOf: (cls) => ({ f: on.tagAt({ kind: 'point', cls }) }), rails: [...on.rails, ...crowns.flatMap(({ shape }) => joined(rimLines(shape)))], ends: openEndsOf(P) };
 }
 
 // ---- how the body's sheet is sewn ---------------------------------------------------------------------------------------
@@ -204,14 +185,15 @@ function waysOf(F, C) {
   return out;
 }
 
-/** Where the crowns of the surface stand on the body's map: for each { k, s (the cell's side), F (for each leaf, the motion from the neck's own frame to the pattern's home frame) }. */
+/** Where the crowns of the surface stand on the body's map: for each { k, s (the cell's side), F (for each leaf, the motion from the neck's own frame to the pattern's home frame) }; null where one of them is not to be told. */
 function necksOf(m, { body, at, from }, map) {
-  return m.st.crowns.flatMap(({ neck, corners }, k) => {
+  const all = m.st.crowns.flatMap(({ neck, corners }, k) => {
     const e = corners.length ? map.ends.find((x) => x.kind === 'mirror' && x.c === neck) : null, chart = e && crownChart(m, k);
     if (!chart) return [];
     const y = map.patches[e.q].y, { refl } = body.geo.hex[y], over = mul(m.geo.glueOf[at[y] + ':' + e.i], chart.N);
     return [{ k, chart, s: e.to.side, F: map.lifts.slice(0, 2).map(({ back, at: M }) => mul(mul(from, map.frame), mul(back ? mul(M[e.q], refl[(e.i + 1) % 3]) : M[e.q], over))) }];
   });
+  return all.length === m.st.crowns.filter(({ corners }) => corners.length).length ? all : null;
 }
 
 const placeAt = (P, i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
@@ -223,18 +205,6 @@ function spotsOf(pos, tri, still, size, P) {
     if (i < n && j < n && !still.has(i) && !still.has(j) && Math.hypot(pos[3 * i] - pos[3 * j], pos[3 * i + 1] - pos[3 * j + 1], pos[3 * i + 2] - pos[3 * j + 2]) < SPOT * size && dist(placeAt(P, i), placeAt(P, j)) < SAME) out.push([i, j]);
   }
   return out;
-}
-
-/** What a place just under a round body of the figure is on it: p -> p. (Within the foot of one of the body's ends the sheet has points enough, and the figure is no ball.) */
-function bodiesOf(pose) {
-  const balls = pose.pieces.filter((p) => p.R > 0 && p.ends && !p.shape).map(({ c, R, ends }) => ({ c, R, feet: ends.filter((e) => e.dir).map((e) => ({ dir: e.dir, cos: Math.cos(e.thB ?? e.th0 ?? 0) })) }));
-  return (p) => {
-    for (const { c, R, feet } of balls) {
-      const v = [p[0] - c[0], p[1] - c[1], p[2] - c[2]], r = Math.hypot(...v);
-      if (r > 0.7 * R && r < R && feet.every(({ dir, cos }) => v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2] < cos * r)) return c.map((x, k) => x + (v[k] * R) / r);
-    }
-    return p;
-  };
 }
 
 const uOf = (p) => Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, p[0] / p[2])));
@@ -257,35 +227,39 @@ function* bandMesh({ shape }, m) {
 }
 
 /**
- * The same for all others: the body's sheet, cut finer for its map, and a ring on it for each crown. Of the ways its ends can go on the cell's, each with the front on the pattern's front and on its back (a surface with a
- * mirror has both hands in its pattern), the first in which the crowns' corners go on the figure's, each on the one of its own number; where there is none, the first in which their orders do.
+ * The same for all others: the body's sheet, cut finer for its map, and a ring on it for each crown. Of the ways its ends can go on the cell's (a mirror with corners on the figure's end that has a crown, and a plain one on one
+ * that has none), each with the front on the pattern's front and on its back (a surface with a mirror has both hands in its pattern), those come first in which the most ends go on the figure's own of their name; and of
+ * all that have as many, the first in which the crowns' corners go on the figure's, each on the one of its own number. Where there is none, the first in which their orders do.
  */
 function* bodyMesh(sheet, m) {
-  const parts = bodyOf(m), F = frontOf(parts.body), C = F && cellOf(sheet.scene);
+  const parts = bodyOf(m), tag = tagOf(parts.body), F = frontOf(parts.body), C = F && cellOf(sheet.scene);
   if (!C || F.ends.length !== C.ends.length) return null;
-  const prefer = (a, b) => { const f = b.cls === undefined ? null : sheet.featOf(b.cls); return f && a.f !== undefined && f.f === a.f ? 1 : 0; }, first = skinMap(parts.body, sheet.scene, prefer);
+  const same = (a, b) => (tag(a) === sheet.tagAt(b) ? 1 : 0), first = skinMap(parts.body, sheet.scene, same);
   if (!first) return null;
-  const named = (map) => map.ends.reduce((s, e) => s + prefer(e, e.to), 0), ways = [first.fit, ...waysOf(F.ends, C.ends)].flatMap((as) => [as, { at: as.at, turn: as.turn, crowns: as.crowns, flip: 1 - (as.flip || 0) }]);
-  let spare = null;
-  for (const as of ways) {
-    const map = as === first.fit ? first : skinMap(parts.body, sheet.scene, prefer, as);
-    // (no cone point may lose its own number for a corner's)
-    if (!map || (spare && named(map) < named(first))) continue;
-    const got = yield* ringed(sheet, m, parts, map, as);
-    if (got?.own) return yield* got.mesh();
-    spare ??= got;
+  const goes = (a, b) => { if (a.kind !== 'mirror') return true; const own = m.st.crowns[tag(a)], on = sheet.crowns.find((x) => x.s === b.side); return own && own.corners.length ? !!on && on.shape.rim.k === own.corners.length : !on; };
+  const ways = [first.fit, ...waysOf(F.ends, C.ends)].filter(({ at }) => F.ends.every((a, i) => goes(a, C.ends[at[i]]))).map((as) => ({ as, named: F.ends.reduce((sum, a, i) => sum + same(a, C.ends[as.at[i]]), 0) })).sort((a, b) => b.named - a.named);
+  let spare = null, most = 0;
+  for (const { as: way, named } of ways) {
+    if (spare && named < most) break;
+    for (const as of [way, { at: way.at, turn: way.turn, crowns: way.crowns, flip: 1 - (way.flip || 0) }]) {
+      const map = as === first.fit ? first : skinMap(parts.body, sheet.scene, same, as), got = map && (yield* ringed(sheet, m, parts, map, as));
+      if (got?.own) return yield* got.mesh();
+      if (got && !spare) { spare = got; most = named; }
+    }
   }
   return spare && (yield* spare.mesh());
 }
 /** One of those ways: { own: has every corner its own number?, * mesh(): what bodyMesh is to give }; null where the corners do not go on the figure's. */
 function* ringed(sheet, m, parts, map, as) {
-  const { scene } = sheet, cutting = createSheet(scene, sheet.pos, bodiesOf(sheet.pose));
+  const { scene } = sheet, necks = necksOf(m, parts, map);
+  if (!necks) return null;
+  const cutting = createSheet(scene, sheet.pos, sheet.onto);
   yield;
   cutting.raise(UNDER * sheet.radius);
   yield;
   cutting.refine(map.place, LONGEST);
   yield;
-  const cut = cutting.done(), { sewn, mirrors, crossed, creases, still, feet } = sewnOf(cut, scene), necks = necksOf(m, parts, map), body = cut.piece.length, P = new Float64Array(3 * body);
+  const cut = cutting.done(), { sewn, mirrors, crossed, creases, still, feet } = sewnOf(cut, scene), body = cut.piece.length, P = new Float64Array(3 * body);
   const u = [0, 0, 0], p = [0, 0, 0], lay = function* (parts, map, P) { const W = mul(parts.from, map.frame); for (let i = 0; i < body; i++) { if (i && !(i % AT_ONCE)) yield; for (let k = 0; k < 3; k++) u[k] = cut.U[3 * i + k]; P.set(apply(W, map.place(u, cut.piece[i], p)), 3 * i); } };
   yield;
   yield* lay(parts, map, P);
@@ -295,7 +269,7 @@ function* ringed(sheet, m, parts, map, as) {
   const pos = [cut.pos], tri = Array.from(cut.tri), piece = Array.from(cut.piece), rims = mirrors.filter(({ s }) => !necks.some((x) => x.s === s)).map(({ points }) => points), rings = [];
   let n = body;
   for (const neck of necks) {
-    const { shape } = sheet.crowns.find(({ c }) => c === m.st.crowns[neck.k].neck) || sheet.crowns[neck.k], foot = feet.get(neck.s), base = n, on = (v) => (v < 0 ? -1 - v : base + v);
+    const { shape } = sheet.crowns.find(({ s }) => s === neck.s), foot = feet.get(neck.s), base = n, on = (v) => (v < 0 ? -1 - v : base + v);
     const ring = ringOn(shape, foot.map((f) => f.points.map((i) => ({ i, phi: shape.angle([cut.pos[3 * i], cut.pos[3 * i + 1], cut.pos[3 * i + 2]]) })))), halves = halvesOf(neck, ring, foot, P), fit = ring.fit(neck.chart, halves[0].u, halves[0].end > halves[0].u ? 1 : -1);
     if (!fit) return null;
     // (the ring's triangles run as the body's do, which have the foot on their other side)
@@ -324,6 +298,7 @@ function* ringed(sheet, m, parts, map, as) {
         yield* lay(parts, map, P);
         yield;
         const necks = necksOf(m, parts, map);
+        if (!necks) return false;
         for (const { ring, k, s, fit, base } of rings) { const neck = necks.find((x) => x.k === k); if (!neck || neck.s !== s) return false; ring.places(neck.chart, fit, null, halvesOf(neck, ring, feet.get(s), P), P, base); }
         return true;
       },

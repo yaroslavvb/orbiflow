@@ -591,6 +591,7 @@
     "src/signature.js": "model",
     "src/skin-bake.js": "unfold",
     "src/skin-ball.js": "sphere3d",
+    "src/skin-caps.js": "sphere3d",
     "src/skin-cross.js": "sphere3d",
     "src/skin-crown.js": "sphere3d",
     "src/skin-cut.js": "sphere3d",
