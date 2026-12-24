@@ -1052,7 +1052,9 @@ function motionFor(v, ctx, m, uhpAngle = 0) {
   if (m.kind === 'E' && v.chart === 'ring') {
     const sub = lib.eucChart.euclidSubtype(m) || 'wallpaper';
     const Ge = lib.eucChart.euclidChartGeom('ring', W, H, { subtype: sub, zoom, scaleE, cellScale: D.cellScale, riemannView: lib.eucChart.defaultRiemannView(sub) });
-    const outer = lib.euc.ringOuterPx(Ge, m.st && m.st.view ? m.st.view[5] : undefined);
+    // (how far the printed strip reaches from the ring's centre: a way along y scales its two edges by exponentials, and zoomed in only what a corner reaches can be seen to go)
+    const edge = ((m.st && m.st.view ? m.st.view[5] : 0) + lib.euc.FRIEZE_PERIOD * lib.euc.FRIEZE_STRIP_SCALE) / Ge.ringKappa;
+    const outer = Math.min(Math.hypot(Ge.cx, Ge.cy), Ge.ringMid * Math.exp(Math.max(-6, Math.min(6, edge))));
     return { ...base, X: { k: target / (2 * open * outer), br: 0, bi: 0 } };
   }
   const RpxBase = Math.max(10, (0.94 * Math.min(W, H)) / 2);

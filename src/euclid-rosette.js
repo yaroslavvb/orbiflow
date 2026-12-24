@@ -16,14 +16,6 @@ export const ROSETTE_WHOLE = 0.5 * ROSETTE_CELL;
 /** Where the view V shows the middle of a rosette, the middle of its cell. */
 export const rosetteMiddle = (V) => { const c = 0.5 * ROSETTE_CELL; return [V[0] * c + V[1] * c + V[2], V[3] * c + V[4] * c + V[5], 1]; };
 
-// The printed strip reaches this far from the centre of a conformal ring. A translation along y scales both
-// edges exponentially. When zoomed in, only the part within reach of a corner can move across the picture.
-// (asked by tools/lib/pane-tape.mjs, for a turn of a given length; the page asks the shutter itself: plan-pane.js, planFlat)
-export function ringOuterPx(G, y = 0) {
-  const edge = y + FRIEZE_PERIOD * FRIEZE_STRIP_SCALE;
-  return Math.min(Math.hypot(G.cx, G.cy), G.ringMid * Math.exp(Math.max(-6, Math.min(6, edge / G.ringKappa))));
-}
-
 export function flatFit(W, H, { whole = 0, cover = 0, cellScale = 1, disc = Math.max(10, (0.94 * Math.min(W, H)) / 2) } = {}) {
   if (whole > 0) return (0.5 * Math.min(W, H)) / whole;
   if (cover > 0) return (0.5 * Math.hypot(W, H)) / cover;
