@@ -310,16 +310,18 @@ export function tilingOfHyp(scene) {
 
 export function mapTilingHyp(scene, u) {
   if (scene.hyp.own) return scene.hyp.own.mapTiling(scene, u);
-  const T = tilingOfHyp(scene);
+  const T = tilingOfHyp(scene), viewChart = drawnIn(scene);
   if (scene.t !== 0) mapUnfoldHyp(scene, 0);
+  if (!isAltHypChart(viewChart)) return mapTiling(T, clamp01(u));
+  // (mapTiling writes the copies and the edges that move or have just come to rest, and leaves the others as they lie: in the chart
+  //  already. Until Wed 23 Dec 2026 all were put into it again at every drawing, and the tile shrank to a point as the pattern grew)
+  const ra = paramOf(scene, viewChart), into = (arr) => projectDiscArrInPlace(arr, viewChart, ra);
+  const was = T.state.slice(), edges = T.outlines.map((L) => L.state), whole = T.u >= 1, K = was.length;
   mapTiling(T, clamp01(u));
-  const viewChart = drawnIn(scene);
-  if (isAltHypChart(viewChart)) {
-    const ra = paramOf(scene, viewChart);
-    projectDiscArrInPlace(T.pos, viewChart, ra, 1);
-    for (const L of T.outlines) if (L.shown) projectDiscArrInPlace(L.out, viewChart, ra, 1);
-    T.frame = frameOf(T.pos, T.pos.length / 3, T.radius);
-  }
+  for (let k = 0; k < K; k++) if (T.state[k] === 1 || T.state[k] !== was[k]) into(T.pos.subarray(3 * T.off[k], 3 * T.off[k + 1]));
+  if ((T.u >= 1) !== whole) into(T.pos.subarray(3 * T.off[K]));               // (the rim's own points, which come with the last copy)
+  T.outlines.forEach((L, i) => { if (L.state === 1 || (L.state === 2 && edges[i] !== 2)) into(L.out); });
+  T.frame = frameOf(T.pos, T.pos.length / 3, T.radius);
   return T;
 }
 
