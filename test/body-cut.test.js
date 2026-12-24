@@ -126,9 +126,10 @@ test('the reference itself is not moved, and plain oo and ooo are their own refe
     for (let i = 0; i < B.n; i++) off = Math.max(off, dist(p3(P, i), p3(B.P, i)));
     assert.ok(off < 1e-7, `${address}: moved by ${off}`);
   }
-  for (const address of ['k=oo', 'k=ooo']) {
+  // (and so is Klein's, which is far from the pattern that ooo opens with: a slider moves the print from where it lies, and not from there. His is near its own)
+  for (const [address, own] of [['k=oo', true], ['k=ooo', true], [KLEIN, true], [HIS, false]]) {
     const { m, B } = at(address);
-    for (const [c, x] of Object.entries(m.st.cuts)) assert.ok(Math.abs(x.len - B.ref.st.cuts[c].len) < 1e-9 && Math.abs(x.tw - B.ref.st.cuts[c].tw) < 1e-9);
+    assert.equal(Object.entries(m.st.cuts).every(([c, x]) => Math.abs(x.len - B.ref.st.cuts[c].len) < 1e-9 && Math.abs(x.tw - B.ref.st.cuts[c].tw) < 1e-9), own, address);
   }
 });
 
@@ -238,6 +239,27 @@ test('a cut 7 long may be twisted by nearly half a turn before the next: the bod
   for (const [c, tw] of [[1, -0.38], [3, -0.31], [7, 0.35], [8, 0.28]]) setTw(two.m, c, tw);
   cutAt(two, 'b', 'c');
   assert.ok(two.B.afresh && whole(two));
+});
+
+test('a cut that stays lies where it lay, though its Length was moved before the next; and no rim has teeth', () => {
+  const rimOf = (C, c) => C.sides.find((x) => x.c === Number(c) && x.s === 0).rim.map((i) => p3(C.X, i));
+  /** The sharpest corner of a closed curve, in degrees. */
+  const sharpest = (rim) => { const n = rim.length, ways = rim.map((p, k) => { const v = [0, 1, 2].map((q) => rim[(k + 1) % n][q] - p[q]), l = Math.hypot(...v); return v.map((x) => x / l); }); return Math.max(...ways.map((v, k) => { const w = ways[(k + 1) % n]; return (180 / Math.PI) * Math.acos(Math.min(1, v[0] * w[0] + v[1] * w[1] + v[2] * w[2])); })); };
+  const m = makeModel(parseSignature('ooo')), cutAt = (B, a, b) => { const before = { ...m }, tok = endTokens(m), { id } = doCut(m, tok.end(a), tok.end(b)); return { id, B: bodyAfter(B, before, m) }; };
+  const one = cutAt(bodyFor(m), 'A', 'b'), was = rimOf(cutBody(one.B, m), one.id);
+  // (its two sides are stretched differently by that: told by the pattern alone, the line would cross every edge of the mesh a hair from where it did)
+  setLen(m, one.id, 4.5); setTw(m, one.id, 0.2);
+  const two = cutAt(one.B, 'c', 'C'), C = cutBody(two.B, m), now = new Set(rimOf(C, one.id).map((p) => p.join())), { sum, turned } = areas(two.B, m);
+  assert.ok(!two.B.afresh && was.every((p) => now.has(p.join())), 'the first cut has moved on the body');
+  assert.ok(turned === 0 && cracks(two.B) === 0 && Math.abs(sum - areaOfState(m.st)) < 1e-6);
+  for (const { c } of C.sides) assert.ok(sharpest(rimOf(C, c)) < 20, `cut ${c} after two: ${sharpest(rimOf(C, c))}`);
+  for (const address of ['k=oo', HIS, 'k=ooo', ONE, TWO, NONE, KLEIN]) { const { m: own, B } = at(address), D = cutBody(B, own); for (const { c } of D.sides) assert.ok(sharpest(rimOf(D, c)) < 20, `${address}, cut ${c}: ${sharpest(rimOf(D, c))}`); }
+});
+
+test('three cuts 7 to 9 long have a body, though the page tells their lengths only to a thousandth there', () => {
+  const m = decode('k=ooo&p=CBd.Ace.edf.afb&c=2_-0.16813_1_o0/2_0.32212_2_o1/1.79418_-0.17237_3_o2/8.8511_-0.03316_0/7.81855_-0.03656_6/6.87389_0.1232_0'), B = bodyFor(m);
+  const { sum, turned } = areas(B, m);
+  assert.ok(fits(B, m) && cracks(B) === 0 && turned < 0.002 * B.triTile.length && Math.abs(sum - areaOfState(m.st)) < 1e-3, `${turned} turned, area ${sum}`);
 });
 
 test('the pieces stand apart by an even gap, and closed they are the body', () => {
@@ -358,4 +380,13 @@ test('dressed in the Quotient or in the Pants it shows the print that lies there
       assert.ok(all > 300 && hues.size > 1 && other < 0.003 * all, `${address}, ${kind}: ${other} of ${all} places have another colour, of ${hues.size}`);
     }
   }
+});
+
+test('dressed fills the row that it filled before, and makes one where it has none of its size', () => {
+  const { m, B } = at(HIS), C = cutBody(B, m), rule = skinPrint(m, 'quotient'), { places } = dressed(C, m, rule), kept = places.slice();
+  places.fill(0);
+  assert.equal(dressed(C, m, rule, places).places, places);
+  assert.deepEqual(places, kept);
+  // (a body has as many points as its cuts have drawn on it: after the next cut the row of the last is too short)
+  for (const row of [null, new Float32Array(places.length - 3)]) assert.deepEqual(dressed(C, m, rule, row).places, kept);
 });

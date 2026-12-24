@@ -35,7 +35,7 @@ import { apply, I3, inv, mcross, mdot, mul, tx, unitLn, unitPt } from './hyp.js'
 import { findArc } from './carve.js';
 import { keyOf, stepOf } from './tree.js';
 import { createKnife, sidesOver } from './body-mesh.js';
-import { createTiles, finish, inHexagons, isJoint, ON_LINE, trueMotion } from './body-map.js';
+import { createTiles, finish, inHexagons, isJoint, ON_LINE, SLIPPED, trueMotion } from './body-map.js';
 
 /** How far the pieces stand apart, and how wide a cuff is: in radii of the body. */
 export const GAP = 0.12, CUFF = 0.045;
@@ -79,13 +79,15 @@ function eachPointOf(body, y, f) {
 }
 /** The points of a side's rim in order round the cut, each point of the body once: [{ i, s }]. every: called with each number that such a point has. */
 function rimOf(body, side, every = null) {
-  const F = sideFrame(body, side), on = [], seen = new Set();
+  // (those that were put on the curve. After some long cuts the hexagons beside it agree no better than to a ten-thousandth on where that is, and there are other points as near)
+  const { twin, on } = body, F = sideFrame(body, side), its = new Set(), rim = [], seen = new Set();
+  on.forEach((c, i) => { if (c === side.c) its.add(twin[i]); });
   eachPointOf(body, side.y, (i, q, par) => {
-    if (!(Math.abs(F.from(q)) < 1.001 * ON_LINE)) return;
+    if (!its.has(twin[i]) || !(Math.abs(F.from(q)) < SLIPPED)) return;
     if (every) every(i);
-    if (!seen.has(body.twin[i])) { seen.add(body.twin[i]); on.push({ i, s: F.along(q, par) }); }
+    if (!seen.has(twin[i])) { seen.add(twin[i]); rim.push({ i, s: F.along(q, par) }); }
   });
-  return on.sort((a, b) => a.s - b.s);
+  return rim.sort((a, b) => a.s - b.s);
 }
 
 /**
@@ -139,8 +141,8 @@ export function cutBody(body, model, { cuts = shownCuts(model.st), gap = GAP, cu
   // the two rims of a cut, point for point; and what stays together when the cuts are open: a point of one is another on either side of it (its `node`)
   const node = Int32Array.from(twin);
   for (let k = 0; k < sides.length; k += 2) {
-    const [a, b] = [sides[k], sides[k + 1]].map((side) => { const first = new Map(); return rimOf(body, side, (i) => { if (!first.has(twin[i])) first.set(twin[i], i); node[i] = first.get(twin[i]); }); }), to = new Map(b.map(({ i }) => [twin[i], i]));
-    sides[k].rim = a.map(({ i }) => i); sides[k + 1].rim = a.map(({ i }) => to.get(twin[i])); sides[k].other = k + 1; sides[k + 1].other = k;
+    const [a, b] = [sides[k], sides[k + 1]].map((side) => { const first = new Map(); return rimOf(body, side, (i) => { if (!first.has(twin[i])) first.set(twin[i], i); node[i] = first.get(twin[i]); }); }), to = new Map(b.map(({ i }) => [twin[i], i])), both = a.filter(({ i }) => to.has(twin[i]));
+    sides[k].rim = both.map(({ i }) => i); sides[k + 1].rim = both.map(({ i }) => to.get(twin[i])); sides[k].other = k + 1; sides[k + 1].other = k;
   }
   // (what is not to be drawn onto the edge of a cuff: the points of the sheet's own edges, which are there twice, and those on a hexagon's sides)
   const many = new Uint8Array(body.n);
@@ -433,9 +435,10 @@ function beyondOf(geo, y, par) {
 }
 /**
  * The loop is drawn so far to the left of its line. A line that he may cut along can be a curve the mesh is cut along already, a hidden cut or a seam: its points
- * are then a hair to either side of the line, or on it, and beside it (farther than ON_LINE) every one of them is on the same side.
+ * are then a hair to either side of the line, or on it, and beside it (farther than ON_LINE) every one of them is on the same side. After some long cuts the hexagons on
+ * its two sides may have the curve itself a ten-thousandth apart, and a line between them lies in neither: then it is drawn farther out, which nobody sees.
  */
-const BESIDE = 2.3 * ON_LINE;
+const BESIDE = [2.3 * ON_LINE, 30 * ON_LINE, 300 * ON_LINE];
 /**
  * So well the two sides of a seam or of a cut agree at least on where it lies, in the pattern. (The page's Cut may move the pattern by a ten-thousandth near the middle
  * of the picture, carve.js, SLIP_MAX, and by more farther out; after three long cuts the sides of a body that he has cut stood a thousandth apart, which nobody sees)
@@ -467,14 +470,18 @@ function lineOf({ geo, loc: { K, len, lifts } }) {
  * that triangle. a, b: ends as the page's Cut takes them. Null where the page has no such cut.
  */
 export function loopOn(body, model, [a, b]) {
-  const { st, geo } = model, { ref, tiles: { list }, triTile, tri, X, N, P } = body;
   let arc;
-  try { arc = findArc(st, a, b, geo); } catch { return null; }
+  try { arc = findArc(model.st, a, b, model.geo); } catch { return null; }
   if (!arc || arc.tooLong) return null;
-  const { len, fr: { from } } = arc, K0 = lineOf(arc), Q = inHexagons(body, model), across = over(body), own = new Map(), h = [0, 0, 0];
+  for (const beside of BESIDE) { const loop = roundBy(body, model, arc, beside); if (loop) return loop; }
+  return null;
+}
+/** The loop of that arc (carve.js, findArc), so far to the left of its line; null where the way over the triangles does not come back to where it began. */
+function roundBy(body, model, arc, beside) {
+  const { geo } = model, { ref, tiles: { list }, triTile, tri, X, N, P } = body, { len, fr: { from } } = arc, K0 = lineOf(arc), Q = inHexagons(body, model), across = over(body), own = new Map(), h = [0, 0, 0];
   triTile.forEach((t, j) => { const key = 2 * list[t].y + list[t].par; if (!own.has(key)) own.set(key, []); own.get(key).push(j); });
   // K, in the frame of a hexagon: the motion that takes the way along the x axis to the line; its second column is the line's normal
-  const height = (K, j, k) => { const i = 3 * tri[3 * j + k]; return Q[i] * K[1] + Q[i + 1] * K[4] - Q[i + 2] * K[7] - BESIDE; };
+  const height = (K, j, k) => { const i = 3 * tri[3 * j + k]; return Q[i] * K[1] + Q[i + 1] * K[4] - Q[i + 2] * K[7] - beside; };
   /** Where the line crosses the side k of the triangle j, of whose ends it leaves one on either side: { s (how far along it), u (the share of the side gone) }. */
   const crossing = (K, F, j, k) => { const l = (k + 1) % 3, i = 3 * tri[3 * j + k], o = 3 * tri[3 * j + l], u = Math.max(0, Math.min(1, h[k] / (h[k] - h[l]))), z = apply(F, [0, 1, 2].map((d) => (1 - u) * Q[i + d] + u * Q[o + d])); return { s: Math.atanh(z[0] / z[2]), u }; };
   // the triangle the line begins in: looked for in the hexagon that holds the beginning, and in those about it, for a Twist slides the print over the hexagon's sides
