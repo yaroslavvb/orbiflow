@@ -506,7 +506,7 @@ test('clocks-shutter-gl uMode == 5 (conformal ring) implements 2-pass SO(2) spli
     const fastPlan = planRingShutter({ dTh: 0.25, ringMid: 219.28, ringKappa: RING_KAPPA, W: 936, H: 864, shutter: 2, prevStepPx: 100 });
     assert.equal(shutter.blur({ ...fastPlan, src: under, paintMesh: (_gl, _fbo, w, h, flip) => { meshCalled++; assert.equal(w, 1872); assert.equal(h, 1728); assert.equal(flip, true); return true; } }), true);
     assert.equal(shutter.passes(), 1);
-    assert.equal(drawCount, 1);
+    assert.equal(drawCount, 2, 'the picture laid as light, and that one pass over it');
     assert.equal(uniforms.uMode, 5);
     assert.equal(uniforms.uTaps, 128);
     assert.ok(uniforms.uSoft > 0.99);

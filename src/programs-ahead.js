@@ -124,9 +124,9 @@ export function painterAhead({ specs, before = () => {}, make, rehearse }) {
   };
 }
 
-/** A small picture of the pane's own kind (RGBA8) for such a draw: draw(target, texture), and it is gone after it. */
-export function onSmallPicture(gl, draw, side = 2) {
-  const tex = createColorTex(gl, side, side), fbo = gl.createFramebuffer();
+/** A small picture of the pane's own kind (RGBA8; `srgb`: one kept as light) for such a draw: draw(target, texture), and it is gone after it. */
+export function onSmallPicture(gl, draw, side = 2, srgb = false) {
+  const tex = createColorTex(gl, side, side, srgb), fbo = gl.createFramebuffer();
   attachTex2D(gl, fbo, tex);
   gl.bindTexture(gl.TEXTURE_2D, null);
   try { draw(fbo, tex); } finally { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fbo); gl.deleteTexture(tex); }
