@@ -26735,7 +26735,7 @@ Each was made on a branch of its own, and somebody who had not written it read i
 - **For the order in which a hand does things.** The built page was played beside main's in plain Node, through some three hundred random orders on 19 surfaces. The painter that Unfold ends on was still cold, and a print that came while Unfold's drawing context was gone left the sheet without one until the next load. Both are mended, each with a test.
 - **By the browser suite.** The key of the prints stayed in Zip's bar until the patch came, up to a second and a half after the press. It goes with the press.
 
-**How it was checked.** The whole unit suite on the M5: 5,839 tests, 23 fail, all of them on main too. The browser suite, 359 of its 364 sections, in a Linux Chrome that draws in software, and 73 sections on the M5's real card, those in doubt and those too long for the first run among them: no failure is left that main does not have. Unfold under the Jets in the M5's own WebKit at the iPad's size, beside the live page: the same twelve pictures.
+**How it was checked.** The whole unit suite on the M5: 5,854 tests, 24 fail, all of them on main too. The browser suite, 359 of its 364 sections, in a Linux Chrome that draws in software, and 73 sections on the M5's real card, those in doubt and those too long for the first run among them: no failure is left that main does not have. Unfold under the Jets in the M5's own WebKit at the iPad's size, beside the live page: the same twelve pictures.
 
 **Tests ran on his laptop**, by his word of 22:38 (*"feel free to use m5 for tests when intel is loaded"*), so what the telemetry has of that laptop from 22:40 on is no measure of the page.
 
