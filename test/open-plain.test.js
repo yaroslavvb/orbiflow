@@ -8,15 +8,17 @@ import { createPrintPass } from '../src/gl3-printed.js';
 import { createPlainPass } from '../src/open-plain.js';
 import { torusCell } from '../src/torus-print.js';
 import { torusSheet } from '../src/torus-unfold.js';
+import { det } from '../src/three-planes.js';
 
 /** A card that notes what is drawn: `ones`, the copies by themselves, by how deep each lies; `many`, [how many copies, from which on] of each draw of them together. */
 function card() {
-  const out = { ones: 0, many: [] };
+  const out = { ones: 0, many: [], rows: null };
   let from = 0;
   const own = {
     createBuffer: () => ({}), createVertexArray: () => ({}),
     drawElements: () => { out.ones++; }, drawElementsInstanced: (mode, n, type, at, count) => { out.many.push([count, from]); },
-    vertexAttribPointer: (i, size, type, norm, stride, at) => { if (stride === 36 && i === 1) from = at / 36; },
+    bufferData: (to, data) => { if (data instanceof Float32Array && data.length % 10 === 0) out.rows = data; },
+    vertexAttribPointer: (i, size, type, norm, stride, at) => { if (stride === 40 && i === 1) from = at / 40; },
   };
   const gl = new Proxy(own, { get: (t, k) => (k in t ? t[k] : /^[A-Z0-9_]+$/.test(String(k)) ? String(k) : () => null) });
   const program = () => ({ p: {}, u: new Proxy({}, { get: (t, k) => String(k) }) });
@@ -38,6 +40,9 @@ test('at the end, and as they come, the copies at rest under Plain are one draw'
         assert.equal(drawn, whole.count, `${name}: each copy is there`);
         out.many.reduce((n, [count, from]) => { assert.equal(from, n, `${name}: and once`); return n + count; }, 0);
         assert.equal(out.ones, 0, `${name}: ${out.ones} copies by themselves`);
+        // (and it is told which of its sides it shows. The card told it by the way that a triangle lies round: along the rim of a tile that reaches far there were specks of the other colour, for the
+        // triangles there are thinner than its numbers are fine)
+        for (let i = 0; i < whole.count; i++) assert.equal(out.rows[10 * i + 9], Math.sign(det(whole.at(i, 1))), `${name}: the side of copy ${i}`);
       } else assert.ok(drawn > 0 && drawn <= whole.count, `${name} at ${tile}: ${drawn}`);
     }
   }

@@ -24,6 +24,8 @@ export const MIRROR = -1;
 export const WIDE = Object.freeze({ own: 2.8, copy: 1.1, copyMirror: 1.5 });
 /** The cut's line is all there when so much of the way is made. */
 const COMES = 0.05;
+/** The border of a copy that the page has to reckon comes up when that has come to rest: in so many steps, each so much of the way of the copies. */
+const COMING = 4, STEP = 0.008;
 /** How much is left of the edges of a tile that runs out to the rim, by how many tiles lie between it and the first; and beyond. */
 export const AWAY = Object.freeze([1, 1, 0.55, 0.25, 0.1]);
 
@@ -79,6 +81,14 @@ vec2 project(vec2 p, mat3 M) {
   vec3 q = vec3(2.*p, 1. + r)*M;
   return seenFrom(q, aRow2.w > 0. ? sqrt(max(0., q.z*q.z - uFrame.z*dot(q.xy, q.xy))) : 1. - r, uPole);
 }
+// how high above the middle of the picture a place of a copy lies, as the hyperbolic plane is reckoned; and by how much of the radius it may be off (the card has seven digits, and a place that is a
+// thousand high in a tile whose middle is a million high needs nine: open-landed.js, TORN)
+vec2 highOf(vec2 p, mat3 M) {
+  float r = uFrame.z*dot(p, p);
+  vec3 q = vec3(2.*p, 1. + r)*M;
+  float own = aRow2.w > 0. ? sqrt(max(1e-12, q.z*q.z - uFrame.z*dot(q.xy, q.xy))) : 1. - r, high = max(1., abs(q.z)/own);
+  return vec2(high, 1.2e-7*abs(M[2][2])*(1. + r)/(own*(high + uPole)));
+}
 vec3 stand(vec3 p, mat3 M) {
   if (uBall > 0) { vec3 b = p*M; return vec3(b.xy*uFrame.xy + uShift, b.z); }
   vec4 q = vec4(project(p.xy, M)*uFrame.xy + uShift, aRow0.w, 1.);
@@ -103,9 +113,16 @@ void main() {
   }
   gl_Position = vec4(at.xy + ((far ? wide : -wide)*way + side*wide*vec2(-way.y, way.x))*uPen.xy, at.z, 1.);
   vLine = vec4(far ? l + wide : -wide, side*wide, l, max(1., w));
-  // (a copy's edges pale with its size on the screen, and never go: so much of a small tile is line, and no more. The net thins toward the rim, and there is no red ring round a pattern of mirrors.
-  // In Klein's disc a copy is not as deep as it is wide, and its size is between the two)
-  float high = abs(M[2][2]), size = uCopy.x > 0. ? uCopy.x*(1. + uPole)*sqrt((uPole*high + 1.)/(high + uPole))/(high + uPole)*uFrame.x/uPen.x : 1e3, pale = clamp(size/(26.*aInk.w), .3, 1.)*min(1., size/6.);
+  // (an edge pales with the size on the screen of a tile that stands where it is, and never goes: so much of a small tile is line, and no more. The net thins toward the rim, and there is no red ring round
+  // a pattern of mirrors. In Klein's disc a copy is not as deep as it is wide, and its size is between the two. By the place it goes, and not by the copy's middle: a side is drawn by the two copies that
+  // have it, and of a tile of many handles the one drew it dark and the other pale: a line of dashes was seen. The nearer of the two is seen by a third larger than one that stood on the line, and it is
+  // drawn as strong as that one has it. Of a copy on its way that is so far out that a line of it would be off, that is not drawn)
+  float pale = 1.;
+  if (uCopy.x > 0.) {
+    vec2 ha = highOf(aFrom.xy, M), hb = highOf(aTo.xy, M);
+    float high = far ? hb.x : ha.x, size = 1.3*uCopy.x*(1. + uPole)*sqrt((uPole*high + 1.)/(high + uPole))/(high + uPole)*uFrame.x/uPen.x;
+    pale = clamp(size/(26.*aInk.w), .3, 1.)*min(1., size/6.)*(1. - smoothstep(1e-3, 2e-3, max(ha.y, hb.y)));
+  }
   if (uBall == 2) w *= smoothstep(-.12, -.02, up);
   vInk = vec4(aInk.rgb, min(1., w)*(aRow1.w < 0. ? uCopy.z : aRow1.w)*(far ? aTo.w : aFrom.w)*pale);
 }`;
@@ -115,7 +132,7 @@ uniform vec4 uPen;
 out vec4 o;
 void main() {
   float d = length(vec2(vLine.x - clamp(vLine.x, 0., vLine.z), vLine.y)), a = vInk.a*clamp((.5*vLine.w - d)*uPen.z + .5, 0., 1.);
-  if (a < .2*vInk.a) discard;
+  if (a < .2*vInk.a || a < .002) discard;
   o = vec4(vInk.rgb*a, a);
 }`;
 
@@ -142,7 +159,10 @@ export function createEdgePass(gl, { p, u }) {
   gl.bindBuffer(gl.ARRAY_BUFFER, copies); attr(3, 4, row, 0, 1); attr(4, 4, row, 16, 1); attr(5, 4, row, 32, 1);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, order);
   gl.bindVertexArray(null);
-  const held = { opening: null, inks: null, ends: null, at: null, flat: null, flatInks: null, plan: null, some: null, made: -1, over: false, count: 0 };
+  // (and a third: the borders that lie in the disc as they are, of the copies whose places the card's numbers cannot tell: open-landed.js, lines. Laid out as the first)
+  const lying = gl.createVertexArray(), lain = gl.createBuffer(), lainInks = gl.createBuffer();
+  const lyingFrom = (i) => { gl.bindBuffer(gl.ARRAY_BUFFER, lain); attr(0, 4, 32, 32 * i, 1); attr(1, 4, 32, 32 * i + 16, 1); gl.bindBuffer(gl.ARRAY_BUFFER, lainInks); attr(2, 4, 16, 16 * i, 1); };
+  const held = { opening: null, inks: null, ends: null, at: null, flat: null, flatInks: null, plan: null, some: null, made: -1, over: false, count: 0, lines: null, lineInks: null };
   let ends = new Float32Array(0);
 
   const inkOf = (look, kind, copy) => (kind === MIRROR ? [...look.mirror, copy ? WIDE.copyMirror : WIDE.own] : copy ? [...look.copy, WIDE.copy] : [...look.seams[kind % look.seams.length], WIDE.own]);
@@ -214,7 +234,9 @@ export function createEdgePass(gl, { p, u }) {
       gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri, gl.STATIC_DRAW);
     }
-    const { by = null } = plan, from = by ? 0 : 1, mine = by ? plan.mine : (i) => i < shape.copies.count;
+    const { by = null } = plan, from = by ? 0 : 1, mine = by ? plan.mine : (i) => i < shape.copies.count, lines = (!by && !shape.runsOut && shape.landed?.lines) || null, rested = (m) => shape.copies.landed(Math.max(0, m));
+    // (those whose border is all there from where it lies: none is asked of the card's own numbers. Until then what the card has right of it stands under it)
+    const lie = lines ? rested(over && late >= 1 ? 1 : made - COMING * STEP) : 0;
     // (a net that is there already is there about every tile. While part of it comes it has to be said which)
     const set = plan.of ?? plan, some = late < 1 ? by ?? plan : null;
     if (held.plan !== set || held.made !== made || held.over !== over || (some && held.some !== some)) {
@@ -222,7 +244,7 @@ export function createEdgePass(gl, { p, u }) {
       const out = new Float32Array(12 * plan.count);
       for (let i = from; i < plan.count; i++) {
         const M = plan.at(i, made), left = shape.runsOut ? AWAY[plan.depth(i)] ?? 0 : some && !mine(i) ? -1 : 1;
-        if (!M || !left) continue;
+        if (!M || !left || (i < lie && shape.landed.worn[i] === 2) || (lines && i >= shape.copies.count && shape.landed.tears(M))) continue;
         const size = Math.abs(M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]));
         if (size < 0.01 && !frame.f.ball) continue;                            // (seen from the side)
         // (each before its own sheet and behind those that lie before that)
@@ -230,11 +252,29 @@ export function createEdgePass(gl, { p, u }) {
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, copies); gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, 12 * held.count), gl.DYNAMIC_DRAW);
     }
-    if (held.count) {
-      begin(frame, by ? mul(camera, by) : camera, { copies: true, reach: frame.f.kappa > 0 && !shape.runsOut ? shape.broad : 0, over, late });
-      gl.drawElementsInstanced(gl.TRIANGLES, 6 * n, gl.UNSIGNED_INT, 0, held.count);
-    }
+    if (held.count || lines) begin(frame, by ? mul(camera, by) : camera, { copies: true, reach: frame.f.kappa > 0 && !shape.runsOut ? shape.broad : 0, over, late });
+    if (held.count) gl.drawElementsInstanced(gl.TRIANGLES, 6 * n, gl.UNSIGNED_INT, 0, held.count);
+    if (lines) lay(lines, look, depthOf(shape.landed.worn.indexOf(2), plan.count, over), (k) => rested(made - k * STEP), over ? late : 0);
     end();
+  }
+  /** The borders that lie in the disc as they are, of the copies that have come to rest: before(k) of them so many steps ago. (At rest none lies on another: one depth will do for them all) */
+  function lay({ ends: at, kind, from }, look, depth, before, late) {
+    gl.bindVertexArray(lying);
+    if (held.lines !== at || held.lineInks !== look) {
+      held.lines = at; held.lineInks = look;
+      gl.bindBuffer(gl.ARRAY_BUFFER, lain); gl.bufferData(gl.ARRAY_BUFFER, at, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lainInks); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from([...kind].flatMap((k) => inkOf(look, k, true))), gl.STATIC_DRAW);
+    }
+    for (let i = 0; i < 3; i++) gl.vertexAttrib4f(3 + i, STILL[3 * i], STILL[3 * i + 1], STILL[3 * i + 2], [depth, 1, 0][i]);
+    for (let k = 0, till = before(0); k <= COMING; k++) {
+      const since = k < COMING ? before(k + 1) : 0, much = (k + 1) / (COMING + 1);
+      if (from[till] > from[since]) {
+        gl.vertexAttrib4f(4, STILL[3], STILL[4], STILL[5], much + (1 - much) * late);
+        lyingFrom(from[since]);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, from[till] - from[since]);
+      }
+      till = since;
+    }
   }
   return {
     onSheet, onCopies,
