@@ -51,8 +51,10 @@ test('and so are the figures of the other kinds that the made sheets lie on', ()
   for (const name of ['24*23ii', '466*33ii', '466*4ii', '*2*3i5i']) check(moved(model(name)), name);
   // (and corners at infinity whose end falls together with a row of the sheet: it had points there a hair apart, which stand in one place, and the triangles between them lay any way round)
   for (const name of ['i*23i', '26*23i', 'oo*23ii']) check(model(name), name);
-  // (a crown's own side of its neck, where the print is drawn out the most; and a horn that ends where the cell has two points of its rim at one place)
+  // (a crown's own side of its neck, where the print is drawn out the most; a horn that ends where the cell has two points of its rim at one place; and a bundle of thin triangles between two knots of
+  // corners, one of which went over with a Twist)
   for (const name of ['39*239ii*', '66*23ii', '36*23i']) check(model(name), name, figureOf(name));
+  check(moved(model('36*6i')), '36*6i');
 });
 
 test('a horn and a corner\'s open end show the pattern as far as anybody sees it, however large the orders beside them, and end straight across', () => {

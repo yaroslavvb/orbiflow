@@ -436,9 +436,9 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = [], rest
   /**
    * The corner T[h] taken out, and what was round it laid out anew with triangles between the corners of the ring about it, where the least steady of them is steadier than `least`. Where a
    * line runs through it that has to stay, either side of the line is laid out for itself. They are the steadiest there can be; or, where the ring's corner `onto` stands close by, the old
-   * ones with that corner in its place. `same`: only where the figure keeps its shape. Says whether it was done. (The point itself stays in the lists, on no triangle.)
+   * ones with that corner in its place. `same`: only where the figure keeps its shape, to so many times SAME_SHAPE (0: whatever it does). Says whether it was done. (The point itself stays in the lists, on no triangle.)
    */
-  const without = (h, least, onto = -1, same = onto >= 0) => {
+  const without = (h, least, onto = -1, same = onto >= 0 ? 1 : 0) => {
     const parts = partsOf(h), v = T[h];
     if (!parts || !parts.length || parts.reduce((k, { out }) => k + out.length, 0) < 3) return false;
     const two = parts.length === 2 && parts[1].v === v, ahead = parts[0].w === onto;
@@ -467,7 +467,7 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = [], rest
         for (let i = 0; i + 1 < at; i++) made.push([i, i + 1, at]);
       }
       const t = made.map((e) => e.map((i) => ring[i]));
-      if ((same && t.length && !t.some((e) => fromTriangle(x, ...e) < SAME_SHAPE * size)) || (onto >= 0 && !t.every((e) => steady(...e) > least))) return false;
+      if ((same && t.length && !t.some((e) => fromTriangle(x, ...e) < same * SAME_SHAPE * size)) || (onto >= 0 && !t.every((e) => steady(...e) > least))) return false;
       // (a line across that the sheet has already, outside the ring, would be there twice. But where one triangle is all there is on the other side of a line that stays, that one's third side is
       // what is left of the line, unless the same corner stands beyond it as on this side)
       const lone = two && parts.find((x) => x.out.length === 1), beyond = lone && T[last(twin[next(lone.out[0])])], left = lone && !made.some((e) => e[0] === 0 && e[2] === m - 1 && ring[e[1]] === beyond);
@@ -492,29 +492,33 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = [], rest
     for (const t of gone.sort((x, y) => y - x)) drop(t);
     return true;
   };
+  /** The corners beside the corner T[h] that stand as good as where it does, on the figure and in the pattern at every shape, the nearest first. (A mirror's rim keeps the points that its line is drawn through.) */
+  const nearTo = (h) => {
+    const v = T[h], { out, closed } = roundOf(h), to = out.map((g) => T[next(g)]);
+    if (!closed) to.push(T[last(out[out.length - 1])]);
+    if (!closed && !sewn.has(way(v, to[0]))) return [];
+    const apart = (Q, a, b) => { const x = Q[3 * a] - Q[3 * b], y = Q[3 * a + 1] - Q[3 * b + 1], z = Q[3 * a + 2] - Q[3 * b + 2]; return x * x + y * y - z * z; };
+    /** How far the one is from the other, 1 where they are just near enough. */
+    const gap = (a, b) => { const e = vec(a, b); let far = dot(e, e) / (BESIDE * size) ** 2; if (far < 1) for (const Q of [P, ...proofs]) far = Math.max(far, apart(Q, a, b) / BESIDE_WIDE ** 2); return far; };
+    return to.map((w) => ({ w, far: gap(v, w) })).filter((x) => x.far < 1).sort((x, y) => x.far - y.far).map((x) => x.w);
+  };
   /**
    * Corners that stand as good as at one place, on the figure and in the pattern: where a row or a crease cuts a bundle of thin triangles it leaves many, a hair apart. Those make the
    * triangles about them thinner still, and such go over when the sheet is bent another way. So each is taken out that the figure keeps its shape without. Says whether any was.
    */
   function* thin(again) {
-    const apart = (Q, a, b) => { const x = Q[3 * a] - Q[3 * b], y = Q[3 * a + 1] - Q[3 * b + 1], z = Q[3 * a + 2] - Q[3 * b + 2]; return x * x + y * y - z * z; }, seen = new Uint8Array(n);
-    /** How far the one is from the other, 1 where they are just near enough. */
-    const gap = (a, b) => { const e = vec(a, b); let far = dot(e, e) / (BESIDE * size) ** 2; if (far < 1) for (const Q of [P, ...proofs]) far = Math.max(far, apart(Q, a, b) / BESIDE_WIDE ** 2); return far; };
+    const seen = new Uint8Array(n);
     let taken = false;
     for (let t = T.length - 3; t >= 0; t -= 3) for (let k = 0; k < 3 && t < T.length; k++) {
       if (!(t & 127)) yield* rest();
       const h = t + k, v = T[h];
       if (seen[v]) continue;
       seen[v] = 1;
-      const { out, closed } = roundOf(h), to = out.map((g) => T[next(g)]);
-      if (!closed) to.push(T[last(out[out.length - 1])]);
-      // (a mirror's rim keeps the points that its line is drawn through)
-      if (!closed && !sewn.has(way(v, to[0]))) continue;
-      const near = to.map((w) => ({ w, far: gap(v, w) })).filter((x) => x.far < 1).sort((x, y) => x.far - y.far);
+      const near = nearTo(h);
       if (!near.length) continue;
       yield* rest();
-      const least = 0.99 * Math.min(STEADY, weakest([out]));
-      if (near.some(({ w }) => without(h, least, w)) || (again && without(h, least, -1, true))) taken = true;
+      const least = 0.99 * Math.min(STEADY, weakest([roundOf(h).out]));
+      if (near.some((w) => without(h, least, w)) || (again && without(h, least, -1, 1))) taken = true;
     }
     return taken;
   }
@@ -568,7 +572,8 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = [], rest
   /**
    * What lies the wrong way round after all that, here or at one of the other shapes, though the map runs the right way round there: its longest side at that shape is bent by more than the
    * triangle is high, and is cut in the middle, as in `straighten`. The one beside it may have to be cut in its turn: a few rounds, with the mending between them. (Where the map runs back
-   * on itself, as it does in a few places when a surface is bent as far as that, no cutting helps, and each cut makes more of them.) Says whether anything was cut.
+   * on itself, as it does in a few places when a surface is bent as far as that, no cutting helps, and each cut makes more of them.) And where the side is one of a bundle of thin triangles, between
+   * corners that stand a hair apart at either end, the middle of it lies beyond them all: so two of those corners are made one, though the figure moves by twice what it otherwise may. Says whether anything was done.
    */
   function* unbend() {
     const bent = [], at = [P, ...proofs];
@@ -582,7 +587,9 @@ export function* evened(cut, place, lines = [], deepIn = null, shapes = [], rest
       if (!was.every((x, i) => T[t + i] === x)) continue;
       const long = was.map((a, i) => { const b = was[(i + 1) % 3], x = Q[3 * a] - Q[3 * b], y = Q[3 * a + 1] - Q[3 * b + 1], z = Q[3 * a + 2] - Q[3 * b + 2]; return x * x + y * y - z * z; }), k = long.indexOf(Math.max(...long)), a = was[k], b = was[(k + 1) % 3];
       if (inPlane(a, b) < BESIDE_WIDE ** 2 && onFigure(a, b) < (BESIDE * size) ** 2) continue;
-      if (cutSewn(t + k, 0.5, [], rights)) done = true;
+      if (cutSewn(t + k, 0.5, [], rights)) { done = true; continue; }
+      const g = twin[t + k];
+      if ([t + k, next(t + k), last(t + k), ...(g < 0 ? [] : [last(g)])].some((h) => { const least = 0.99 * Math.min(STEADY, weakest([roundOf(h).out])); return nearTo(h).some((w) => without(h, least, w, 2)); })) done = true;
     }
     return done;
   }
