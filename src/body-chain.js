@@ -56,8 +56,11 @@ function peel(st) {
 /** How far a way of cutting is from the model's: by the logarithm of each Length, by each Twist, and a little for every end that would change its name. */
 const WIDE = 1, TURNED = 1.5, RENAMED = 0.01;
 const farLength = (L, L0) => WIDE * Math.log(L / L0) ** 2, farTwist = (d) => TURNED * d * d;
-/** The most cuts that are tried for one model. (The surface he cut himself is found with its own names, among the first.) */
-const TRIES = 160;
+/**
+ * The most cuts that are tried for one model: ooo asked for 20 at most and five cone points for 40; genus 4 has more ways than this, and the best of the first is taken.
+ * (The surface he cut himself is found with its own names, among them.) And how many tiles the page's search may walk for each (carve.js): what is there it finds much sooner.
+ */
+const TRIES = 60, WALK = 2000;
 
 /** What is worked out for a home but once: its ends, the ways it is like itself, and the states made by cutting it, by the curves cut. */
 const known = new WeakMap();
@@ -135,19 +138,22 @@ export function likeCut(home, model) {
     const word = pairOf(a, b), known = (at.lengths ??= new Map());
     if (known.has(word)) return known.get(word);
     let len = null;
-    try { const arc = findArc(at.st, a.end, b.end, (at.geo ??= geometry(at.st))); if (arc && !arc.tooLong) len = arc.len; } catch { /* (the walk to it is too long: another way round will do) */ }
+    try { const arc = findArc(at.st, a.end, b.end, (at.geo ??= geometry(at.st)), WALK, WALK); if (arc && !arc.tooLong) len = arc.len; } catch { /* (the walk to it is too long: another way round will do) */ }
     known.set(word, len);
     return len;
   }
-  /** The state with that curve cut; null where the page refuses it. */
+  /**
+   * The state with that curve cut; null where the page refuses it. (It is known by the curves in the order they were cut: the page may refuse in one order what it
+   * makes in another, and an address is to have the same body whatever was asked before.)
+   */
   function cutAlso(at, a, b) {
-    const pair = pairOf(a, b), word = [...at.words, pair].sort().join(' ');
-    if (made.has(word)) return made.get(word);
     if (left-- <= 0) return null;
+    const pair = pairOf(a, b), word = at.word + ' ' + pair;
+    if (made.has(word)) return made.get(word);
     let out = null;
     try {
-      const r = cut(at.st, a.end, b.end);
-      out = { st: r.st, words: word.split(' '), ids: new Map(at.ids).set(pair, r.id) };
+      const r = cut(at.st, a.end, b.end, { walkMax: WALK, lookMax: WALK });
+      out = { st: r.st, word, ids: new Map(at.ids).set(pair, r.id) };
     } catch { /* (too long, or too stretched, for the page to cut: another way round will do) */ }
     made.set(word, out);
     return out;
@@ -206,7 +212,7 @@ export function likeCut(home, model) {
       }
     }
   }
-  go(0, { st: h0, words: [], ids: new Map() }, new Map(), new Map(), 0);
+  go(0, { st: h0, word: '', ids: new Map() }, new Map(), new Map(), 0);
   if (!best) return null;
   let { told: { st: out, root }, over, like } = best;
   out = cloneState(out);

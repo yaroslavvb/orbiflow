@@ -70,6 +70,19 @@ test('the pattern a surface opens with, cut as the model is: its own cuts cost n
   for (const [k, v] of r.ends) assert.equal(k, v);
 });
 
+test('an address has the same reference whatever was asked before it', () => {
+  // (the same four curves in another order: there the page refuses the last of them, "the shape is too stretched")
+  const first = decode('k=ooo&p=cbd.ACe.edf.afB&c=2_-0.49199_1_o0/2_-0.41708_2_o1/2_0.22038_3_o2/8.66317_-0.0144_4/7.92056_-0.06988_5/9.4757_0.14647_0');
+  const then = decode('k=ooo&p=CBd.ace.edf.Afb&c=2.05034_0.01166_1_o0/1.92094_0.12802_2_o1/2_0.19723_3_o2/8.43858_-0.04165_5/9.40605_-0.10297_6/7.65636_-0.00647_0');
+  /** The home of ooo, as it is before anything was asked of it. */
+  const fresh = () => { const { home } = closedBody(then); return { ...home, st: { ...home.st } }; };
+  const alone = likeCut(fresh(), then), home = fresh();
+  assert.ok(likeCut(home, first));
+  const after = likeCut(home, then);
+  assert.ok(alone && after && alone.cost === after.cost);
+  assert.deepEqual([...after.ends], [...alone.ends]);
+});
+
 test('the places are those of the pattern: one place for every point of the body, all areas whole, no triangle turned over', () => {
   for (const address of ['k=oo', HIS, BOLZA, 'k=ooo', ONE, TWO, NONE, KLEIN]) {
     const { m, B } = at(address), P = places(B, m), { sum, turned, worst } = areas(B, m), { worst: off, copies } = apart(B, m, P);
