@@ -42,6 +42,7 @@ import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './paint-2d.js';
 
 import { perf } from './perf.js';
+import { soon } from './loop.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RIEMANN_ID } from './chart-ids.js';
 
 const NONE = Object.freeze([]);
@@ -855,7 +856,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // card, and into a picture in light, where of all these only the shutter draws and the folding painter's atlas: the strands' were built
   // again in the first picture on the canvas, and again under the first move of a hand (his ask of Wed 23 Dec 2026: "drops in frames,
   // hitches"). Now each is a step of its own (first-draw.js). Those that the picture at hand needs come first, at rest and as it moves, and
-  // the painter is ready when the card is through with them; the rest are made while the page rests (firstDraw).
+  // the painter is ready when the card is through with them; the rest are made while the page rests (firstDraw), and the shutter of a chart
+  // that comes up at once (prepareShutter).
   //   canvas   what a picture at rest is painted on, and what the shutter's last pass draws on
   //   shown    a picture that keeps its values as the screen does: what moves is painted in it (beginAsShown), and a print's marks (blurCanvas2D)
   //   light    a picture in light: what the shutter reads and its first pass writes, and the folding painter's atlas (renderToFbo)
@@ -936,18 +938,30 @@ export function createChainGL(overlayCanvas, opts = {}) {
    * shutters and then the folding painter's: it is a hand's first move there that would wait, 130 to 290 ms.
    * (None is made by itself onto a canvas that is shown, for the browser would show the empty canvas. What a picture at rest draws with has
    * its first draw there in one, as it is pressed. With a shutter none such draws: so the page paints its picture again, over that draw.)
+   * `only`: with this shutter, and no other program.
    */
-  function firstDraw() {
+  function firstDraw(only = '') {
     if (!ready || lost) return false;
     const turns = turnsOf(gl);
     if (isUnderHand() || turns.busy()) return true;
     const isFree = ({ way }) => way !== 'canvas' || !active, take = (isOne) => { const i = laterDraws.findIndex(isOne); return i < 0 ? null : laterDraws.splice(i, 1)[0]; };
-    let one = take((it) => isShutter(it.name) && isFree(it));
-    if (!one && !underNext && (underNext = take(({ name }) => isShutter(name)))) { onShadersReady(); return true; }
-    one ||= take((it) => isFolding(it.name) && isFree(it)) || take(isFree);
+    const isOne = ({ name }) => (only ? name === only : isShutter(name));
+    let one = take((it) => isOne(it) && isFree(it));
+    if (!one && !underNext && (underNext = take(isOne))) { onShadersReady(); return true; }
+    if (!only) one ||= take((it) => isFolding(it.name) && isFree(it)) || take(isFree);
     if (!one) return false;
     turns.add(one);
-    return turns.busy();
+    if (!turns.busy()) gl.flush?.();     // (the card made it on an earlier visit, and nobody waits for it. Whether more wait behind it is asked in the next call)
+    return true;
+  }
+  /**
+   * The shutter of the chart that has come up, where the card has not drawn with it yet: made between this view's pictures, and not left for
+   * a page that rests. A hand comes sooner, and a print that moves by itself never rests: 3333's Clocks, pressed into Klein's chart, stood
+   * for 275 ms under the first move (the times of an M5; his ask of Wed 23 Dec 2026, "drops in frames, hitches").
+   */
+  function prepareShutter(kind, chart) {
+    const name = strandsShutter(kind, chart);
+    if (ready && laterDraws.some((one) => one.name === name)) soon('chain-gl.shutter', () => firstDraw(name));
   }
   /** A picture begins, whole, on the canvas. */
   function beginPicture(isMoving) {
@@ -1681,7 +1695,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** Is the folding painter to have the picture at hand, of this kind of plane, once its programs are there? */
     willFold: (kind) => (told && told.kind === kind ? told.folds : ''),
     keepForRest: (draws) => { laterDraws.push(...draws); },
-    firstDraw,
+    firstDraw: () => firstDraw(),
+    hasFirstDraws: () => ready && !lost && laterDraws.length > 0,
+    prepareShutter,
     prewarmAll(wPx = 0, hPx = 0, dpr = poolDpr) {
       // Both initialisation paths warm the programs before setting ready.
       if (!ensureReady() || !ready) return false;

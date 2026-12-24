@@ -256,3 +256,14 @@ test('a picture that rests is on its canvas still after the globe is made warm t
   D.prepareGLTargets();
   assert.deepEqual(take(), [], 'once: at the next rest nothing is drawn');
 });
+
+// The same ask. At the first rest of a view what its first move draws with is made (chain-gl.js, prepareShutter): each kind of surface and chart that has come up says which shutter that is.
+test('at the first rest of a view the pane has the shutter of the chart that is up made, and on a round flat chart that one\'s own', async (t) => {
+  const D = await withDisc(t, makeGL()), chain = D.getChainGL(), asked = [];
+  Object.assign(chain, { prepareShutter: (...a) => { asked.push(a); }, prepareChartShutter: () => { asked.push('round'); } });
+  D.kind = 'H';
+  for (const chart of ['disc', 'klein']) { D.setChart(chart, 0); D.prepareGLTargets(); }
+  D.kind = 'E'; D.euclidChart = 'plane'; D.prepareGLTargets();
+  D.euclidChart = 'riemann'; D.prepareGLTargets();
+  assert.deepEqual([asked[0], asked[1], asked[2][0], asked[3], asked.length], [['H', 'disc'], ['H', 'klein'], 'E', 'round', 4]);
+});

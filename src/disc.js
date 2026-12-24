@@ -1796,6 +1796,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
   D.firstDraw = () => !!chainGL && chainGL.firstDraw();
+  /** Whether it has any to make: all of them again, once its context was taken away and given back. */
+  D.hasFirstDraws = () => !!chainGL && chainGL.hasFirstDraws();
   D.prepareGLTargets = () => {
     if (lastDrawFluidNoMarks || !chainGL || !chainGL.prepare2DTargets) return false;
     D.prepareGL();
@@ -1815,6 +1817,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
     // (the shutter of Riemann's sphere and the projective disc is a program of its own: made now, and not in the first turn)
     if (D.kind === 'E' && roundRim('E', D.euclidChart)) chainGL.prepareChartShutter?.();
+    else chainGL.prepareShutter?.(D.kind, D.chart);
     return true;
   };
   D.warmSphereMarks = (o) => {
