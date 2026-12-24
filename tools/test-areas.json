@@ -694,6 +694,7 @@
     "docs/**",
     "mini/**",
     "tenet/**",
+    "blur-lab/**",
     "test/**",
     "collector/**",
     "tools/jerk-daily/**",
