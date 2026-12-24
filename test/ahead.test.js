@@ -114,17 +114,49 @@ test('onClock is told of every frame the browser called a loop for, once, drawn 
 test('requestBeat: a loop that looks on is called inside the browser\'s frame, and the clock is told of every beat of it', () => {
   // (the hand's turn in Zip it up, drawn by the stage there: until Sat 12 Dec 2026 the meter heard of its pictures alone, every
   // second beat of a 120 Hz screen, and took an on-time one after a late one for the refresh before)
-  const told = [], seen = [], on = (t) => { seen.push(t); requestBeat(on); };
+  let id = 0;
+  const told = [], seen = [], on = (t) => { seen.push(t); id = requestBeat(on); };
   onClock((t) => told.push(t));
-  const id = requestBeat(on);
-  assert.ok(id > 0, 'the browser\'s own id, which cancelAnimationFrame takes back');
+  id = requestBeat(on);
+  assert.ok(id > 0, 'the browser\'s own id, which cancelFrame takes back');
   frame(7000); frame(7008.3); frame(7016.7);
   assert.deepEqual(seen, [7000, 7008.3, 7016.7], 'inside the frame, with its time');
   assert.deepEqual(told, seen);
   onClock(null);
   frame(7025);
   assert.deepEqual([seen.length, told.length], [4, 3], 'with nobody to tell, the loop goes on');
-  waiting = [];
+  cancelFrame(id);
+  assert.equal(waiting.length, 0);
+});
+
+test('a loop that looks on waits for its frame as the others do: it ends a rest, and the page is at rest when it stops', async (t) => {
+  // (Zip it up with a hand on it, until Wed 23 Dec 2026: the flick after a drag was told a rest as long as the drag, and the
+  // first touch after a rest was told none. Drawn inside the call, no loop was told any)
+  let now = 9000;
+  t.mock.method(performance, 'now', () => now);
+  const told = [], beat = async () => { now += 16; frame(now); await task(); };
+  onClock((at, rested) => told.push(rested));
+  t.after(() => { onClock(null); setFramesAhead(true); });
+  for (const ahead of [true, false]) {
+    setFramesAhead(ahead);
+    requestFrame(() => {});
+    await beat();
+    told.length = 0;
+    now += 700;                                               // nothing moves
+    let id = requestBeat(function look() { id = requestBeat(look); });
+    for (let i = 0; i < 20; i++) await beat();                // a hand's drag, drawn by another
+    requestFrame(() => {});                                   // the flick after it, drawn by the loop itself
+    cancelFrame(id);
+    await beat();
+    now += 300;
+    id = requestBeat(() => {});
+    now += 5;
+    cancelFrame(id);                                          // asked for and taken back: the rest goes on
+    now += 200;
+    requestFrame(() => {});
+    await beat();
+    assert.deepEqual(told, [700, ...Array(20).fill(0), 500], ahead ? 'drawn ahead' : 'drawn inside the call');
+  }
 });
 
 test('scheduler.postTask user-blocking priority and trusted discrete input rescue flush queued frames', async () => {

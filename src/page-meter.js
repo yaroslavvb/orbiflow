@@ -8,7 +8,7 @@ import { protoStats as sceneStats } from './pattern.js';
 import { meterParts, placeLine } from './meter-line.js';
 import { createSkipMeterAudit } from './skip-meter-audit.js';
 import { createLatencyMeter, fmtFps, fmtMs } from './latency.js';
-import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, autoDirectPlay, parseSyncConfig, STEADY_SLOW_SHARE } from './vsync.js';
+import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, autoDirectPlay, parseSyncConfig, STEADY_SLOW_SHARE, REST_MS } from './vsync.js';
 import { createScreenLink, screenByDefault } from './screen.js';
 import { createFidelityTracker, fidelityMark, fidelityTitle } from './fidelity.js';
 import { createCanvasProbes, inFrame } from './meter-probes.js';
@@ -216,7 +216,7 @@ export function createPageMeter(deps) {
     fidelity, sample: sampleCanvasAndSyncMeter, readBack: () => scheduleFidelityReadback(true), printKind, isMobile, isIdleMobile,
   });
 
-  let syncSerial = -1, syncSerialT = 0, syncDrew2 = -1, syncDrew3 = -1, syncDrew3T = 0, syncRebuildsSeen = 0, syncFade = 0, syncSkipsSeen = 0, syncLostSeen = -Infinity, perfSkipsSeen = 0, syncLag = 0, syncLagT = 0;
+  let syncSerial = -1, syncSerialT = 0, beatT = 0, syncDrew2 = -1, syncDrew3 = -1, syncDrew3T = 0, syncRebuildsSeen = 0, syncFade = 0, syncSkipsSeen = 0, syncLostSeen = -Infinity, perfSkipsSeen = 0, syncLag = 0, syncLagT = 0;
   let overlapTime = -1, priorDraw, priorDrain, frameDrawOverlap, frameDrainOverlap;
   let pendingLatencyForce = false;
   let hzPaint = 0;
@@ -570,7 +570,15 @@ export function createPageMeter(deps) {
       if (t > syncSerialT && late >= 0) noteFrameStage(syncSerial, t + late, HANDED);
       if (syncMon.handed(t, late, rafLagMs)) syncChanged();
     },
-    onClockEvent: (t, restedMs) => { lookAtCard(); if (syncMon.clock(t, restedMs)) { metaDirty = true; clearTimeout(hzPaint); hzPaint = setTimeout(() => schedulePaintLatency(true), 200); } },
+    onClockEvent: (t, restedMs) => {
+      lookAtCard();
+      // Nothing was due in a rest: the time over it is no picture's. (A picture drawn since the last beat, at the hand's own
+      // event as the Unfold's scrubber draws, has ended the rest: the next one follows that.)
+      const rested = restedMs > REST_MS && !(syncSerialT > beatT);
+      beatT = t;
+      if (syncMon.clock(t, rested ? restedMs : Math.min(restedMs, REST_MS))) { metaDirty = true; clearTimeout(hzPaint); hzPaint = setTimeout(() => schedulePaintLatency(true), 200); }
+      if (rested) latencyMeter.breakStreak();
+    },
     onFrameEnd: (n, at, drawT, start, end) => {
       if (syncMon.ended(n, at, frameNote, drawT, start, end)) syncChanged();
       syncRebuildsSeen = sceneStats.fullRebuilds;

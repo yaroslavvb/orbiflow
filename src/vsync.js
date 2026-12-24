@@ -26,7 +26,7 @@ const IDLE_KEEP = 3.5;
 const TRUST_REACH = 40;
 const SCREEN_LAG = 2.5;
 const SCREEN_REACH = 1.6;
-const REST_MS = 45;              // no loop of the page waited for a frame for this long: it was at rest, and nothing was due
+export const REST_MS = 45;       // no loop of the page waited for a frame for this long: it was at rest, and nothing was due
 export const STEADY_SLOW_SHARE = 0.45;
 
 /** Whether the current navigator is an iPhone/iPad (capped at 120 Hz). */
@@ -644,7 +644,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     const effBeat = Math.max(floorMs, d * T);
     const seen = Math.max(lastT, clockT < t ? clockT : clockPrev), still = seen - lastT;
     const samePace = hz === displayHz && div === d;
-    const dt = t - lastT, follows = inStreak && lastT > 0 && dt > 0 && dt <= BREAK_MS && still <= IDLE_KEEP * effBeat;
+    // (a rest that was told, and a page that was out of sight, end a motion as rest() does: the picture after them follows
+    // none. The runs, the onsets and the browser's own times took such a rest for a gap until Wed 23 Dec 2026)
+    const dt = t - lastT, follows = inStreak && !unasked && lastT > 0 && dt > 0 && dt <= BREAK_MS && still <= IDLE_KEEP * effBeat;
     const freezeGap = (!follows && !unasked && inStreak && lastT > 0 && dt > BREAK_MS && dt <= FREEZE_MAX_MS && (t - seen) > BREAK_MS) ? (t - seen) : 0;
     const before = serial >= 0 ? pos[serial % ring] : 0;
     serial++;
@@ -655,7 +657,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       gpuRun++;
       gpuRunStart = t;
     }
-    const eligible = trust && !unasked && pos[i] > GRACE_FRAMES && serial - stretchFrom > GRACE_FRAMES;
+    const eligible = trust && pos[i] > GRACE_FRAMES && serial - stretchFrom > GRACE_FRAMES;
     presentation.draw(serial, eligible, floorMs > 0 && dt < 0.75 * floorMs);
     drawTimes[i] = null;
     tRaf[i] = t; tPres[i] = 0; work[i] = 0; beat[i] = T; linked[i] = follows ? 1 : 0; judged[i] = 0; heavy[i] = 0; handMs[i] = -1;
@@ -665,9 +667,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     hz = displayHz > 0 ? displayHz : 60; div = d;
     wait[i] = 0;
     paceAccount(T, d);
-    const fresh = !follows || unasked, refresh = fresh ? t : refreshOf(t), lostMs = fresh ? 0 : acc.frame(serial, refresh);
+    const refresh = follows ? refreshOf(t) : t, lostMs = follows ? acc.frame(serial, refresh) : 0;
     unasked = false;
-    if (fresh) { acc.start(serial, refreshOf(t)); stretchFrom = serial; }
+    if (!follows) { acc.start(serial, refreshOf(t)); stretchFrom = serial; }
     place[i] = refresh;
     if (freezeGap > 0) recordFreezeStall(t, freezeGap, 'freeze-stall');
     if (follows) {
@@ -680,7 +682,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       if (pos[i] > GRACE_FRAMES) {
         // Direct rAF has no later handover callback. A late WebKit start
         // is observable on its own, even if it recovers before a skip.
-        if (direct && byBeginning && !fresh) {
+        if (direct && byBeginning) {
           const limit = LATE_SHARE * effBeat + coarseTimerMs;
           // At 120 Hz a 60 fps draw arriving one refresh late can land
           // exactly on another refresh. Compare with its scheduled draw
