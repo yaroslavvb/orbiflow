@@ -16,11 +16,10 @@
 // Pure: no DOM, no GL.
 
 import { I3, apply, det, mul } from './hyp.js';
-import { createRest } from './in-steps.js';
+import { wayOf } from './open-glue.js';
+import { aloneOf, matesOf } from './open-mates.js';
 
 const mix = (a, b, t) => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
-/** Which way round three places run, as twice the size of their triangle: seen from the first of them, where the numbers are small. */
-const wayOf = (plane, a, b, c) => { const T = plane.toOrigin(a), p = apply(T, b), q = apply(T, c); return p[0] * q[1] - p[1] * q[0]; };
 /** So near to a corner, as a share of the edge, a side goes through the corner: it is moved there, and no sliver is left. */
 const SNAP = 0.16;
 /** So far off its straight way, as a share of the tile's reach, a side is let be. */
@@ -34,7 +33,7 @@ const SAME = 1e-4;
 export const last = { why: '' };
 const no = (reason) => { last.why = reason; return null; };
 
-export function* straightened(plane, sheet, { sides, border }, rest = createRest()) {
+export function* straightened(plane, sheet, { sides, border }, rest) {
   if (plane.kappa < 0 || !sides.length) return no('round, or nothing glued');
   const { tri } = sheet, n = sheet.places.length, m = tri.length / 3, K = border.length, P = sheet.places.slice(), X = Float64Array.from(sheet.closed), glued = border.map((b) => b.side >= 0);
   if (border.some((b, k) => b.to !== border[(k + 1) % K].from)) return no('its border is not one round');
@@ -213,18 +212,19 @@ export function* straightened(plane, sheet, { sides, border }, rest = createRest
   yield* rest();
 
   // What is glued to what round it: a point of a side lies where the side's motion carries one that is the same on the figure.
-  const N = out.places.length, edges = new Map(), about = new Map();
-  for (let x = 0; x < out.tri.length; x++) { const a = out.tri[x], b = out.tri[x - (x % 3) + (x + 1) % 3]; if (!edges.delete(b * N + a)) edges.set(a * N + b, x); if (!(x & 255)) yield* rest(); }
-  for (const [e, x] of edges) {
-    const a = Math.floor(e / N), b = e % N, p = out.places[a], q = out.places[b], half = mix(p, q, 0.5);
+  const N = out.places.length, edges = aloneOf(out.tri, yield* matesOf(out.tri, N, rest)), at = new Map(edges.map((e) => [e.a * N + e.b, e])), about = new Map();
+  let c0 = 0;
+  for (const { a, b, f, k } of edges) {
+    if (!(++c0 & 15)) yield* rest();
+    const p = out.places[a], q = out.places[b], half = mix(p, q, 0.5);
     let w = null, least = SAME;
     for (const o of straight) { const l = along(o, half), d = Math.max(Math.abs(plane.off(p, o.line)) / p[2], Math.abs(plane.off(q, o.line)) / q[2]); if (l > 0 && l < o.far && d < least) { least = d; w = o; } }
     if (!w) continue;
-    const mate = (i) => { const r = plane.unit(apply(w.back, out.places[i])); return (points.get(owner[i]) || []).find((j) => plane.dist(out.places[j], r) < SAME); }, c = mate(a), d = mate(b), y = c === undefined || d === undefined ? undefined : edges.get(c * N + d) ?? edges.get(d * N + c);
-    if (y === undefined) return no('an edge of it is glued to nothing');
-    about.set(x, { a: c, b: d, f: Math.floor(y / 3), k: y % 3 });
+    const mate = (i) => { const r = plane.unit(apply(w.back, out.places[i])); return (points.get(owner[i]) || []).find((j) => plane.dist(out.places[j], r) < SAME); }, c = mate(a), d = mate(b), y = c === undefined || d === undefined ? undefined : at.get(c * N + d) ?? at.get(d * N + c);
+    if (!y) return no('an edge of it is glued to nothing');
+    about.set(3 * f + k, { a: c, b: d, f: y.f, k: y.k });
   }
   if (root < 0) { let best = Infinity; for (let t = 0; t < out.tri.length; t += 3) { const d = plane.dist(heart, out.places[out.tri[t]]); if (d < best) { best = d; root = t / 3; } } }
   last.why = '';
-  return { ...sheet, ...out, root, about };
+  return { ...sheet, ...out, root, about, edges };
 }
