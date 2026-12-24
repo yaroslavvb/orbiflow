@@ -17,7 +17,7 @@
 import { pageLook } from './unfold-look.js';
 import { POLE_GLSL } from './disc-pole.js';
 
-const MIRROR = -1;
+export const MIRROR = -1;
 /** How wide the lines are, CSS px: the tile's own, those of its copies, and a mirror's among those. */
 export const WIDE = Object.freeze({ own: 2.8, copy: 1.1, copyMirror: 1.5 });
 /** The cut's line is all there when so much of the way is made. */
