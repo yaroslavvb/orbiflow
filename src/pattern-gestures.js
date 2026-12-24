@@ -433,8 +433,8 @@ export function attachPatternGestures(
     if (distCoord(pend.from, pend.to) < least) flush();
     return true;
   };
-  /** A turn by `a` about what a hand is on, or about the picture's middle in a radial view. */
-  const turnOn = (at, a) => { const mid = radialNow() ? D.toPoint(getCx(), getCy()) : null; onTurn((mid || at).p, a); };
+  /** A turn by `a` about what a hand is on, or about the picture's middle in a radial view. (Riemann's sphere is told the place of the ball, as a slide is.) */
+  const turnOn = (at, a) => { const on = (radialNow() && D.toPoint(getCx(), getCy())) || at; onTurn(on.s2 || on.p, a); };
   /** The hand at (x, y) turns the picture by `a` about `at`, now. */
   const handTurns = (x, y, at, a) => { run = null; clearSwipeTrack(); wayEnds(); handWas = { x, y, r: 0 }; turnOn(at, a); };
   /** What the fingers have painted since the page opened: strokes begun, moves of a stroke handed on, taps (for the checks). */
@@ -500,7 +500,7 @@ export function attachPatternGestures(
       clearSwipeTrack();
       const [x, y] = local(ev), t = performance.now(), at = D.toPoint(x, y);
       if (canShiftRotate(ev)) {
-        const cx = getCx(), cy = getCy();
+        const [cx, cy] = turnMiddle();
         const dx = x - cx, dy = y - cy;
         const hasAng = Math.hypot(dx, dy) >= SHIFT_SNAP_MIN_R;
         const custom = typeof getSnapAngles === 'function' ? getSnapAngles() : null;
@@ -1091,9 +1091,17 @@ export function attachPatternGestures(
   };
   /** A zoom asked for by a control, about the picture's middle: the + and − keys', or, `source` 'asked', to a number that was asked for (the slider of the view's card). */
   D.zoomBy = (dLogZ, x = D.middle()[0], y = D.middle()[1], source) => queueZoom(dLogZ, x, y, 0, source);
-  /** A turn asked for by a control (the view's card): played out as the wheel's turn is, about the picture's middle.
-   *  A positive turn takes the picture anticlockwise on the screen. */
-  D.turnBy = (dTurn, x = D.middle()[0], y = D.middle()[1]) => queueTurn(dTurn, x, y);
+  /**
+   * What the picture is turned about where the hand points at no place of it (a mouse's drag with Shift, the wheel of the
+   * view's card): the chart's own middle, so that a ball or a disc turns where it stands; or the picture's, where that is
+   * out of sight, as a ball's is that was zoomed in about a pointer.
+   */
+  const turnMiddle = () => {
+    const own = [getCx(), getCy()], { width, height } = getRect(), mid = D.middle();
+    return (own[0] > 0 && own[0] < width && own[1] > 0 && own[1] < height) || !D.toPoint(...mid) ? own : mid;
+  };
+  /** A turn asked for by a control (the view's card): played out as the wheel's turn is. A positive one takes the picture anticlockwise on the screen. */
+  D.turnBy = (dTurn) => queueTurn(dTurn, ...turnMiddle());
   /** A swipe goes on by (dx, dy), as a wheel tells of it (css pixels; the picture goes the other way), at the time `when`. */
   const swipe = (dx, dy, when, bridge, ax, ay, recvNow) => {
     if (D.kind === 'B') return;
@@ -1730,20 +1738,20 @@ export function attachPatternGestures(
     if (fed) { wm0x += fed.b0; wm0y += fed.b1; rem[0] += fed.r0; rem[1] += fed.r1; }
     if (D.lockY) { rem[1] = 0; lead[1] = 0; wm0y = wm1y = wm2y = 0; }
     let sx = 0, sy = 0;
-    const eps = wheelKind === 'H' ? WHEEL_EPS : leastStep(2.5e-5, 0.1);
+    const eps = wheelKind === 'H' ? WHEEL_EPS : leastStep(2.5e-5, 0.1), slowEps = leastStep(MOUSE_PAN_EPS, 0.03);
     if (rem[0] || rem[1] || lead[0] || lead[1]) {
       const a = 1 - Math.exp(-dt / WHEEL_TAU), mx = rem[0] * a, my = rem[1] * a;
       rem[0] -= mx; rem[1] -= my; lead[0] += mx; lead[1] += my;
       const stepX = lead[0] * a, stepY = lead[1] * a;
       lead[0] -= stepX; lead[1] -= stepY; sx += stepX; sy += stepY;
     }
-    let moreMousePan = Math.hypot(wm0x, wm0y) + Math.hypot(wm1x, wm1y) + Math.hypot(wm2x, wm2y) >= MOUSE_PAN_EPS;
+    let moreMousePan = Math.hypot(wm0x, wm0y) + Math.hypot(wm1x, wm1y) + Math.hypot(wm2x, wm2y) >= slowEps;
     if (wm0x || wm0y || wm1x || wm1y || wm2x || wm2y) {
       const am = 1 - Math.exp(-dt / MOUSE_PAN_TAU);
       const m0x = wm0x * am, m0y = wm0y * am; wm0x -= m0x; wm0y -= m0y; wm1x += m0x; wm1y += m0y;
       const m1x = wm1x * am, m1y = wm1y * am; wm1x -= m1x; wm1y -= m1y; wm2x += m1x; wm2y += m1y;
       const px = wm2x * am, py = wm2y * am; wm2x -= px; wm2y -= py; sx += px; sy += py;
-      moreMousePan = Math.hypot(wm0x, wm0y) + Math.hypot(wm1x, wm1y) + Math.hypot(wm2x, wm2y) >= MOUSE_PAN_EPS;
+      moreMousePan = Math.hypot(wm0x, wm0y) + Math.hypot(wm1x, wm1y) + Math.hypot(wm2x, wm2y) >= slowEps;
       if (!moreMousePan) { sx += wm0x + wm1x + wm2x; sy += wm0y + wm1y + wm2y; wm0x = wm1x = wm2x = wm0y = wm1y = wm2y = 0; }
     }
     if (!moreMousePan && wPrevPx > 0 && wPxPerUnit > 0) {

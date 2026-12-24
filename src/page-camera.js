@@ -5,7 +5,7 @@
 // geometries has its own way to be moved; on the hyperbolic plane every move goes through moveStep.
 //
 //   movePattern(from, to, …)     the point under the hand goes where the hand went, in the chart's own coordinates
-//   turnPattern(p, angle, …)     about the point p
+//   turnPattern(p, angle, …)     about the point p; a hand turns Riemann's sphere about a place of it, as it is seen
 //   moveStep(step, …)            one step of the hyperbolic plane (hyp.js, straightStep and its kin). One that would go
 //                                too deep into a cusp or a funnel is taken back, and halved up to three times
 //   zoomPattern(factor, x, y)    about a point of the screen, or about the middle
@@ -18,7 +18,7 @@ import { pan, shift, fence, forgetCam, refreshView, cuspDepth, CUSP_DEPTH_MAX, C
 import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
 import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
 import { euclidZoomEnd, isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
-import { onBall, zoomToward } from './chart-common.js';
+import { zoomToward } from './chart-common.js';
 import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, ORIGIN } from './hyp.js';
 import { funnelAt, funnelled } from './tree.js';
 import { wrapPi } from './gl-math.js';
@@ -136,11 +136,6 @@ export function createPageCamera({ page, ask, parts }) {
     disc.setRiemannView(R);
     noteMove(trip);
   }
-  /** The place of that sphere under the hand that turns it, as it is seen, or beside it the nearest of its edge: it stays where it is. */
-  function ballUnderHand() {
-    const h = disc.hand(), G = disc.euclidGeom();
-    return h && onBall((h.x - G.cx) / G.Rpx, (G.cy - h.y) / G.Rpx);
-  }
   function slideFlat(from, to) {
     const ec = activeEuclidChart(), dx = to[0] - from[0], dy = to[1] - from[1];
     if (ec === 'riemann') rollRiemann(stepRiemannView(page.view.riemannView, from, to), Math.hypot(dx, dy));
@@ -164,7 +159,7 @@ export function createPageCamera({ page, ask, parts }) {
   function turnFlat(p, a, free, own, rotation) {
     const ec = activeEuclidChart();
     if (!free) {
-      if (ec === 'riemann') { rollRiemann(spinRiemannView(page.view.riemannView, a, ballUnderHand())); return; }
+      if (ec === 'riemann') { rollRiemann(spinRiemannView(page.view.riemannView, a, p)); return; }
       if (ec === 'ring') { slideRing(-a, false); return; }
       if (isFrieze(page.view.m)) return;
       if (!own && lockedRosette()) {

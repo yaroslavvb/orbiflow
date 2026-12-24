@@ -19,7 +19,7 @@ const watch = (P) => P.evaluate(() => {
     hold(x, y, was = own(x, y)) { w.held = { x, y, was }; w.log = []; },
     far() { const b = box(), r = D.euclidGeom().riemannView; return [b.left + D.cx() - D.Rpx() * r[2], b.top + D.cy() + D.Rpx() * r[5]]; },
     off(x, y, was) { const p = own(x, y); return p && was ? Math.hypot(...p.map((v, i) => v - was[i])) * D.Rpx() : -1; },
-    own, middle() { const b = box(), m = D.middle(); return [m[0] + b.left, m[1] + b.top]; },
+    own, middle() { const b = box(), m = D.middle(); return [m[0] + b.left, m[1] + b.top]; }, ball() { const b = box(); return [D.cx() + b.left, D.cy() + b.top]; },
   };
   const look = () => { requestAnimationFrame(look); if (w.held) w.log.push([o.state().zoom, w.off(w.held.x, w.held.y, w.held.was)]); };
   requestAnimationFrame(look);
@@ -35,6 +35,8 @@ const way = async (P) => {
   return { from: z[0], to: z.at(-1), off: Math.max(...log.map((l) => l[1])), stop, fast: Math.max(0, ...by) };
 };
 const near = (a, b, by = 1e-3) => Math.abs(a / b - 1) < by;
+/** ∗632 with a sixfold point in the picture, the zoom's end there 600. */
+const FAR_IN = { ball: '0.9830407_0_-0.1525878_0.1017252', pan: '-245.3116848_177.3612557' };
 
 section('his notes of Fri 18 and Mon 21 Dec 2026: on Riemann\'s sphere every hand goes in as far as the place under it lets one, to a thousand times at infinity, and the place stays under it, in, at the end and out again; a place that allows less never throws the picture about; an address opens it as it was; and the plane ends at 8', async () => {
   const err0 = errors.length;
@@ -143,10 +145,42 @@ section('his notes of Fri 18 and Mon 21 Dec 2026: on Riemann\'s sphere every han
     const all = await way(P);
     ok(JSON.stringify(at1.detents) === '[1,8,100,1000]' && near(full.zoom, 1000) && full.zoomText === '1000' && near(at8, 8) && near(at100, 100) && near(keys, 1000) && low < 1.2 && all.off < 0.3 && up.off < 0.3,
       'with infinity in the middle the slider of the view\'s card goes on to a thousand, its marks and the keys too, and the middle of the picture stays where it is', `(marks ${JSON.stringify(at1.detents)}; the slider's end ${full.zoom.toFixed(1)}, "${full.zoomText}"; 8: ${at8.toFixed(3)}, 100: ${at100.toFixed(2)}; keys to ${keys.toFixed(1)} and back to ${low.toFixed(2)}; the middle at most ${Math.max(all.off, up.off).toFixed(3)} px off)`);
-    // (the plane's own middle in the middle: the slider is the old one)
+    // (with infinity behind the ball it has the same scale, and the picture and the slider end at 8 together; under Play the place in the middle is another at every step, and nothing of the slider moves)
     await P.evaluate(() => { location.hash = 'k=442&chart=riemann&print=pebbles'; }); await rest(P);
     await P.click('#views-key', { button: 'right' }); await waitFrames(P, 4); const front = await card();
-    ok(JSON.stringify(front.detents) === '[0.5,1,2,4,8]' && Math.abs(front.max - 3) < 1e-9, 'and with infinity behind the ball it ends at 8 as it did', `(${JSON.stringify(front.detents)})`);
+    await P.click('#view-zoom-ticks .path-detent[data-zoom="1000"]'); await rest(P); const most = { ...(await card()), z: await zoomOf(P) };
+    await P.click('#view-zoom-ticks .path-detent[data-zoom="1"]'); await rest(P);
+    const turned = await P.evaluate(async () => {
+      const o = window.orbiflow, seen = new Set(), view = () => o.disc.euclidGeom().riemannView, was = view();
+      document.getElementById('go2').click();
+      let far = 0;
+      for (let i = 0; i < 150; i++) { await new Promise((r) => requestAnimationFrame(() => r())); const { min, max, slider, detents } = o.viewCard.state(), R = view(); seen.add(JSON.stringify([min.toFixed(2), max.toFixed(2), Math.abs(slider) < 0.02 ? 0 : slider, detents])); far = Math.max(far, Math.hypot(...R.map((v, k) => v - was[k]))); }
+      document.getElementById('go2').click();
+      return { seen: [...seen], far };
+    });
+    ok(JSON.stringify([front.min, front.max, front.detents]) === JSON.stringify([at1.min, at1.max, at1.detents]) && near(most.z, 8) && Math.abs(most.slider - 3) < 0.01 && turned.seen.length === 1 && turned.far > 0.1,
+      'the slider has one scale on the ball wherever it is turned: with infinity behind it the picture and the slider end at 8, and under Play neither its marks nor its knob move', `(marks ${JSON.stringify(front.detents)}; 1000 goes to ${most.z.toFixed(2)}, the slider at ${(2 ** most.slider).toFixed(2)}; under Play ${turned.seen.join(' ')}, the ball turned by ${turned.far.toFixed(2)})`);
+    await ctx.close();
+  }
+
+  // -- Shift and a mouse's drag turns the ball where it stands (n-1219-125937); and an address far in has its mirrors by the painter that folds the plane, before anything is touched: the canvas's first picture of them was not drawn again
+  for (const [sig, print] of [['442', 'quotient'], ['5.', 'quotient']]) {
+    const { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0]), `k=${sig}&chart=riemann&print=${print}`);
+    await rest(P); await watch(P);
+    const [cx, cy] = await P.evaluate(() => window.__ball.ball()), at = (a) => [cx + 260 * Math.cos(a), cy + 260 * Math.sin(a)], own = (p) => P.evaluate(([x, y]) => window.__ball.own(x, y), p), off = (p, was) => P.evaluate(([x, y, was]) => window.__ball.off(x, y, was), [...p, was]);
+    const held = await own(at(0)), mid = await own([cx, cy]);
+    await P.keyboard.down('Shift'); await P.mouse.move(...at(0)); await P.mouse.down();
+    for (let i = 1; i <= 24; i++) await P.mouse.move(...at((Math.PI / 2) * i / 24));
+    await P.mouse.up(); await P.keyboard.up('Shift'); await rest(P);
+    const drift = [await off(at(Math.PI / 2), held), await off([cx, cy], mid)];
+    ok(drift.every((d) => d >= 0 && d < 0.5), `${sig}: Shift and a mouse's drag round the ball turns it where it stands, and the place taken hold of stays under the pointer`, `(${drift[0].toFixed(2)} px from it after a quarter, the middle ${drift[1].toFixed(2)})`);
+    await ctx.close();
+  }
+  for (const print of ['jets', 'fluid']) {
+    const { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0]), `k=*632&chart=riemann&print=${print}&marks=1&ball=${FAR_IN.ball}&z=600&pan=${FAR_IN.pan}`);
+    await rest(P);
+    const said = await P.evaluate(() => { const o = window.orbiflow, D = o.disc; return { zoom: o.state().zoom, over: D.marksOver(), lines: D.marksShown().lines }; });
+    ok(said.zoom === 600 && said.over && said.lines > 0, `∗632, ${print}: opened at 600 times its mirrors are those of the painter that has the whole plane, before a hand has touched it`, JSON.stringify(said));
     await ctx.close();
   }
   // -- infinity itself, a thousand times in: nothing there is as large as a pixel, and the picture is one even tone
@@ -166,4 +200,4 @@ section('his notes of Fri 18 and Mon 21 Dec 2026: on Riemann\'s sphere every han
     ok(!bad.length, 'infinity itself at a thousand times is one even tone', (bad.length ? bad : rows).join('; '));
   }
   ok(errors.length === err0, 'nothing in the console', errors.slice(err0, err0 + 2).join(' | '));
-}, 60);
+}, 75);
