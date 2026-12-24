@@ -13,7 +13,7 @@
 //        sheet            the open sheet of the same figure, where it is there already (of the other disc's opening)
 //        exact            function* (into, ring, rest) -> (g, p) => what the motion g is meant to be, or null where the pattern has no such motion (open-exact.js)
 //        -> { plane, n, tri, uv, places, closed, into, wide, broad, reach, size, unit, turn3, petals, outward, ways, ring, unbend, seams, left, rims, comma, flat, copiesTo(far), … } or null.
-//           uv: where a point lies in Poincaré's disc, `wide` how far that goes out; broad: how far it goes out in the disc it opens into;
+//           beyond: the tile is not the one that the closed figure wears, but its mirror image; uv: where a point lies in Poincaré's disc, `wide` how far that goes out; broad: how far it goes out in the disc it opens into;
 //           into: from the tile's frame to the figure's places; outward: is the front of a triangle the figure's outside; left: how much there is left to see of a point
 //           where an end runs on for ever (null: of all of it all); rims: its mirrors' rims and the lines it passes through itself along, as points of the tile; edges: its border, stretch by
 //           stretch (open-edges.js, edgesOf); comma: where its motif lies (open-comma.js)
@@ -320,10 +320,11 @@ function curved({ uv, tri }, most) {
 export function* openParts(figure, { pole = 1, sheet = null, rest = createRest(), exact = null } = {}) {
   const { plane } = figure, O = sheet ?? (yield* openSheet(figure, rest)), G = yield* backTo(plane, O, figure.places, rest);
   if (!G) return null;
-  let { lay, turn3, scale } = yield* layOf(plane, O, pole, rest), into = G;
-  // The tile shows the pattern as it is. Where it would show its mirror image, it is told as another tile of the pattern, which has a mirror between the two.
+  let { lay, turn3, scale } = yield* layOf(plane, O, pole, rest), into = G, over = null;
+  // The tile shows the pattern as it is. Where it would show its mirror image, it is told as another tile of the pattern, which has a mirror between the two. (None of the page's own figures
+  // needs that any more: skin-hand.js. A print that has other colours in a mirror image changes them there as the figure opens)
   if (det(figure.home) * det(G) * det(lay) < 0) {
-    let least = Infinity, over = null;
+    let least = Infinity;
     for (const { g } of [...O.sides, ...O.mirrors]) if (det(g) < 0) { const d = plane.dist(O.middle, plane.unit(apply(g, O.middle))); if (d < least) { least = d; over = g; } }
     if (!over) return null;
     into = mul(G, over);
@@ -359,7 +360,7 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
   yield* rest();
   let tile = null, copies = null;
   return {
-    comma, plane, pole, n, tri, uv, places, closed, into, outward: outwardOf(closed, tri), wide, broad, reach, size, unit: long / size, turn3, petals: O.petals, border, ways, ring: ringAt, unbend, seams, fade: O.fade, left, rims: rimsOf(border), edges: edgesOf(border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
+    comma, plane, pole, beyond: !!over, n, tri, uv, places, closed, into, outward: outwardOf(closed, tri), wide, broad, reach, size, unit: long / size, turn3, petals: O.petals, border, ways, ring: ringAt, unbend, seams, fade: O.fade, left, rims: rimsOf(border), edges: edgesOf(border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
     /** The tile alone, light enough to be drawn for every copy. */
     get flat() {
       if (!tile) {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
-import { createTorusPrint, torusCell } from '../src/torus-print.js';
+import { createTorusPrint, stripCell, torusCell } from '../src/torus-print.js';
 import { createBodyFigure } from '../src/body-figure.js';
 import { density } from '../src/browser.js';
 import { whole } from '../src/in-steps.js';
@@ -109,4 +109,18 @@ test('the picture has as many pixels in the scissors\' small pane as in the larg
   print.unfold({ t: 0, tile: 1 });
   page.print.torusMode = 'tiled'; print.reset('tiled', 1);
   assert.equal(density(), 1, 'and the Pattern has the screen\'s own');
+});
+
+test('the picture of a strip begins again where its print does, and has all of its width once', () => {
+  for (const sig of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i']) for (const kind of ['pebbles', 'kagome', 'jets', 'quotient']) for (const slid of [[0, 0], [0.3, 0.2], [-0.7, -0.4]]) {
+    const m = makeModel(sig), V = m.st.view;
+    m.st.view = [1, 0, V[2] + slid[0], 0, 1, V[5] + slid[1], 0, 0, 1];
+    const c = stripCell(m, kind), [ax, ay, bx, by] = c.basis, of = `${sig} in ${kind}`;
+    // (every one of them is the same again two units on, and is printed to a unit and a half on either side of its axis, the line y = 0)
+    assert.ok(Math.abs(ax / 2 - Math.round(ax / 2)) < 1e-9 && Math.abs(ax) >= 2 && Math.abs(ay) < 1e-9 && Math.abs(bx) < 1e-9, `${of}: ${c.basis}`);
+    assert.deepEqual(c.ends, [0, 1]);
+    for (const y of [-1.5, 1.5]) { const v = c.inverse[1] * 0 + c.inverse[3] * -(y + m.st.view[5]) + 0.5; assert.ok(v > 0.01 && v < 0.99, `${of}: its border lies at ${v} of the picture`); }
+    assert.ok(Math.abs(by) >= 4.7 - 1e-9);
+  }
+  for (const sig of ['632', 'o', '7.', '*4.']) assert.equal(stripCell(makeModel(sig), 'pebbles'), null, sig);
 });

@@ -2,7 +2,7 @@
 // (What a reader of the first body-cut.js found wrong, Thu 24 Dec 2026: each of these failed then.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { apply, dist, inv, mdot, mul, unitPt } from '../src/hyp.js';
+import { apply, dist, footOn, inv, mdot, mul, unitPt } from '../src/hyp.js';
 import { decode, doCut, endTokens, makeModel, pan, preview, setLen, setTw, settle } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
 import { areaOfState, keyOf } from '../src/tree.js';
@@ -73,6 +73,19 @@ test('the body is the figure that the page shows when he presses Cut: its cushio
     assert.equal(bodyAfter(B, before, m).base.sheet, base.sheet, sig);
   }
   for (const [sig, id, stand] of [['oo', 'double', 0], ['ooo', 'triple', -Math.PI / 2], ['o33', undefined, undefined]]) { const { base } = bodyFor(makeModel(parseSignature(sig))); assert.deepEqual([base.id, base.stand], [id, stand], sig); }
+});
+
+test('a place on a pair of pants that is squeezed to a segment is told by a hexagon beside it', () => {
+  // (about two cone points of order 2 a pair of pants is a segment, and holds nothing. After some cuts the hexagons on either side of it are told a millionth apart, and a place in between was taken to
+  // lie in the segment: on o2222 the page threw there, Thu 24 Dec 2026)
+  const { st, geo } = makeModel('o2222'), y = geo.hex.findIndex((H) => H.flat), H = geo.hex[y];
+  // (every other hexagon ends 4e-6 before the cut that it shares with that segment)
+  const short = geo.hex.map((K, k) => (K.flat ? K : { ...K, sides: K.sides.map((s) => (s.cuff !== undefined && st.pants[k][s.cuff].c === st.pants[y].find((e) => e.c !== undefined).c ? { ...s, n: footOn(K.centre, s.n).map((v, i) => s.n[i] - 4e-6 * v) } : s)) }));
+  const tiles = createTiles({ ...geo, hex: short }, y, 0), [a, b] = H.end.filter((e) => e.kind === 'cone').map((e) => e.P);
+  for (const p of [[1, 1], [1, 3], [5, 1]].map(([u, v]) => unitPt(a.map((x, i) => u * x + v * b[i])))) {
+    const found = tiles.find(p, 0);
+    assert.ok(!tiles.list[found].flat && tiles.beyond(found, p) < 2e-5);
+  }
 });
 
 test('on a surface with many handles the mesh is cut along each line once', () => {

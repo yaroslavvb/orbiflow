@@ -40,6 +40,7 @@ import { hasFront, twinSheet } from './skin-twin.js';
 import { createSheet } from './skin-cut.js';
 import { evened, onLines, withRimsSewn } from './skin-even.js';
 import { flatMap, roundMap } from './skin-rigid.js';
+import { asItOpens } from './skin-hand.js';
 import { geometry, isArc, isCross, isGeoStale, isMirror } from './tree.js';
 import { I3, dist, inv, mul, toOrigin, unitPt } from './hyp.js';
 import { det3, transpose3 } from './gl-math.js';
@@ -347,7 +348,7 @@ export function* placesOf(model) {
   const rest = createRest(), sheet = yield* sheetOf(model, rest);
   let out = null;
   try { out = sheet && (yield* placed[model.kind](model, sheet, key, rest)); } catch { out = null; }
-  if (out) out.front = wayRound(out);
+  if (out) { out = asItOpens(out, model); out.front = wayRound(out); }
   found.set(foundKeyOf(model, key), !!out);
   return keep(worn, at, out);
 }

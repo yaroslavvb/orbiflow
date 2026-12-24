@@ -199,16 +199,19 @@ export const LANDS = Object.freeze({ 1: ALL_OUT, 0: ALL_OUT, '-1': 1 });
 // Read each copy where it will land, including its colour and time phase.
 // As the last ring settles, fill the infinite remainder from the same
 // texture, then carry the eye to the saved Pattern camera.
-export function printFrame({ shape, t, tile, zoom, cellScale }, width, height, openW = width) {
-  const ball = shape.kappa < 0 && !!shape.opens, disc = ball || isDiscShape(shape.id), full = tile >= (ball ? LANDS[-1] : ALL_OUT);
-  const fw = openW > 2 ? openW : width;
-  const target = zoom * (disc ? 1 : flatFit(width, height, {cellScale})/(0.47*Math.min(fw, height)));
+// (cell: a picture of the one tile alone is never the whole print's. On the globe the last copies lie as they came, to the end: until Thu 24 Dec 2026 the sheet over them was read off that picture,
+// and for the third of a second in which it goes the Pebbles of 22, x or 55 crowded to a point. whole, cover: a rosette is as large as the page has it, and stands where that does, in the middle of
+// the room beside the panel: euclid-rosette.js, open-space.js)
+export function printFrame({ shape, t, tile, zoom, cellScale, whole = 0, cover = 0, cell = null }, width, height, openW = width) {
+  const ball = shape.kappa < 0 && !!shape.opens, disc = ball || isDiscShape(shape.id), full = tile >= (ball ? LANDS[-1] : ALL_OUT) && !(ball && cell?.own);
+  const fw = openW > 2 ? openW : width, held = !disc && (whole > 0 || cover > 0);
+  const target = zoom * (disc ? 1 : flatFit(held ? fw : width, height, { whole, cover, cellScale })/(0.47*Math.min(fw, height)));
   const scale = 0.94*Math.min(fw, height)*Math.pow(target, ease((tile - ALL_OUT) / (1 - ALL_OUT)));
   // (a small tile is drawn large, and the disc round it comes to its own size as the copies fill it)
   const grown = tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1;
   const camera = shape.camera(tile, target);
   const shift = fw / width - 1;
-  const shiftX = disc ? shift : shift * (1 - ease((tile - ALL_OUT) / (1 - ALL_OUT)));
+  const shiftX = disc || held ? shift : shift * (1 - ease((tile - ALL_OUT) / (1 - ALL_OUT)));
   // (pole: which disc it lies in at the end, 1 Poincaré's, 0 Klein's: disc-pole.js)
   return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: grown*scale/width, y: grown*scale/height, shiftX, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
     read: full ? mul(shape.view, ball ? transpose3(camera) : disc ? inv(camera) : inversePlane(camera)) : shape.view,

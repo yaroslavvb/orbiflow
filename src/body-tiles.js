@@ -80,10 +80,11 @@ export function createTiles(geo, y0, par0 = 0, M0 = I3) {
       t = best; d = least;
     }
     if (d <= tol) return t;
-    // (none of its neighbours is nearer: all round it, ring by ring, for the nearest)
-    let best = t, least = d;
+    // (none of its neighbours is nearer: all round it, ring by ring, for the nearest. Never a squeezed pair of pants: a place on that segment, told no better than to a millionth, came to be in it, and
+    // no weights are to be had there)
+    let best = list[t].flat ? -1 : t, least = list[t].flat ? Infinity : d;
     const seen = new Set([t]), todo = [t];
-    for (let k = 0; k < todo.length && k < 600 && least > 1e-7; k++) for (const { id } of next(todo[k])) if (!seen.has(id)) { seen.add(id); todo.push(id); const e = beyond(id, p); if (e < least) { least = e; best = id; } }
+    for (let k = 0; k < todo.length && k < 600 && least > 1e-7; k++) for (const { id } of next(todo[k])) if (!seen.has(id)) { seen.add(id); todo.push(id); const e = list[id].flat ? Infinity : beyond(id, p); if (e < least) { least = e; best = id; } }
     return best;
   }
   return { geo, list, next, beyond, find, sheetOf: top };

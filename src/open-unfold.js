@@ -88,13 +88,15 @@ export function* flatCopies({ size, copiesTo }) {
 /**
  * The eye's way over them, to the Pattern's own view: `near`, where the tile lies in that, and `turn`, how it is turned there. (end: how large the picture is drawn at the end. It draws back for the copies, or
  * comes nearer after them, and never the one and then the other)
+ * thin: a strip and a rosette have an axis or a point that all their copies lie about, and do not fill the picture. There the eye is where the Pattern has it, and as far off, as the last of them lands:
+ * with it on the tile till then, half of them came to lie below the picture's edge.
  */
-export const flatCamera = (size, near, turn) => (tile, end = 1) => {
+export const flatCamera = (size, near, turn, thin = false) => (tile, end = 1) => {
   if (tile >= 1) return near;
   // (nearer: by the same law as the picture's own size goes to the Pattern's, printFrame)
-  const rest = end < size ? Math.max(end, size * SPREAD) : size, u = smoother(tile / LANDED), nearer = ease((tile - LANDED) / (1 - LANDED)), s = size * (rest / size) ** u * rest ** -nearer, co = s * Math.cos(turn), si = s * Math.sin(turn);
+  const rest = thin ? end : end < size ? Math.max(end, size * SPREAD) : size, u = smoother(tile / LANDED), nearer = ease((tile - LANDED) / (1 - LANDED)), s = size * (rest / size) ** u * rest ** -nearer, co = s * Math.cos(turn), si = s * Math.sin(turn);
   // (and the place that it goes to is one of the Pattern's own size)
-  const v = setOff(tile) * end ** (1 - nearer);
+  const v = (thin ? u : setOff(tile)) * end ** (1 - nearer);
   return [co, -si, v * near[2], si, co, v * near[5], 0, 0, 1];
 };
 /** The copies of the open tile, and how much larger than at the end it is drawn while they come. */
@@ -303,5 +305,5 @@ export function openShape(model, w, same = true, pole = 1) {
   };
   if (H) return { ...shape, view: near, whole: () => (o.left ? o.copies : o.copies.about([-near[6], -near[7], near[8]])), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, funnel: funnelInk(model) };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };
-  return { ...shape, view: near, camera: flatCamera(o.size, near, turn) };
+  return { ...shape, view: near, camera: flatCamera(o.size, near, turn, !!o.left) };
 }

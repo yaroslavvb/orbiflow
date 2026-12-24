@@ -10,6 +10,7 @@
 //   flatMap(model, scene, featOf, as)   -> { M: [a, b, x, c, d, y], steps, at } | null    the tile's (x, y) in the pattern's model coordinates; `as`: the
 //                                    answer for the same surface at another Length, to be followed, so that a slider stretches the print and never turns it
 //   roundMap(model, scene, featOf)   -> 3 x 3 | null    the tile's unit vectors in the sphere's own frame
+//   overIn(model, p)                 -> 3 x 3 | null    the motion of the pattern, on either, that turns it over and leaves the place p nearest where it is
 //   featOf(cls)   the page's feature (its number) that the class cls of the tile's marked points stands on, or undefined
 
 import { modelOfEuclid } from './euclid-model.js';
@@ -142,4 +143,17 @@ export function roundMap(model, scene, featOf = () => undefined) {
     best = { cost, R };
   }
   return best && best.R;
+}
+
+/** Of all the motions of the pattern that turn it over, a mirror, a glide or the sphere's middle, the one that leaves the place p of the pattern's own frame nearest where it is. (null on a strip and a rosette, whose tiles are laid out by skin-open.js) */
+export function overIn(model, p) {
+  let best = null, least = Infinity;
+  const take = (M, far) => { if (far < least - 1e-9) { least = far; best = M; } };
+  if (model.kind === 'S') { for (const M of sphereGroup(model.st).group) if (det(M) < 0) take(M, -dot3(p, apply(M, p))); return best; }
+  const P = patternOf(model);
+  for (const [a, b, x, c, d, y] of P?.reps ?? []) if (a * d - b * c < 0) for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+    const u = x + i * P.v1[0] + j * P.v2[0], v = y + i * P.v1[1] + j * P.v2[1];
+    take([a, b, u, c, d, v, 0, 0, 1], Math.hypot(a * p[0] + b * p[1] + u - p[0], c * p[0] + d * p[1] + v - p[1]));
+  }
+  return best;
 }

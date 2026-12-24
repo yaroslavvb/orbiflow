@@ -207,6 +207,7 @@ uniform vec4 uFrame;
 uniform bool uSheet, uCopies, uTurning;
 uniform mat3 uSource;
 uniform float uDiscReach, uLens, uNear, uPole, uFineLens;
+uniform vec2 uHeld;                                       // 1 where a flat picture ends at its edge, across a strip and round a rosette, and does not begin again there
 uniform highp sampler2D uFine;
 ${POLE_GLSL}
 /** Where the print is read of a place of the picture: a place of the plane, or of Poincare's disc. */
@@ -224,7 +225,7 @@ vec2 readAt(vec2 p) {
 }
 vec2 sampleAt(vec2 p) {
   p = readAt(p);
-  if (uFrame.z == 0.) return p;
+  if (uFrame.z == 0.) return mix(p, clamp(p, .002, .998), uHeld);
   // (a picture that is Klein's disc itself has no reach, and says so by a minus)
   if (uDiscReach < 0.0) p *= 2./(1. + dot(p,p));
   if (uDiscReach > 0.0) {
@@ -491,7 +492,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
     }
     const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
     seat = t > 0 ? null : { x: w * (1 + f.shiftX) / 2, y: h / 2, unit: (w * f.x / 2) * (copy || !f.kappa ? 1 : shape.copies?.grown?.(0) ?? 1), M: f.kappa || !f.camera ? I3 : f.camera };
-    const whole = f.full || frame.lines ? shape.whole?.() ?? shape.copies : null;
+    const last = f.ball && tile >= LANDS[-1], whole = f.full || last || frame.lines ? shape.whole?.() ?? shape.copies : null;
     // (a strip and a rosette do not fill the plane: what is there beside them is no sheet, and a rule says where the strip's print ends)
     const alone = !!shape.fades && !f.disc && (plain || !!wear?.on);
     const late = f.full && f.disc && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1;
@@ -531,6 +532,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
     if (u.uPole) gl.uniform1f(u.uPole, f.pole);
     if (u.uDiscReach) gl.uniform1f(u.uDiscReach, frame.cell?.pole === 0 ? -1 : frame.cell?.reach || 0);
     if (u.uLens) gl.uniform1f(u.uLens, (frame.cell?.lens || 1) * (frame.cell?.even ? -1 : 1));
+    if (u.uHeld) gl.uniform2fv(u.uHeld, frame.cell?.ends || [0, 0]);
     gl.uniform1i(u.uSheet, +f.full); gl.uniform1i(u.uCopies, +copy);
     if (u.uEndPart) gl.uniform1i(u.uEndPart, 0);
     put(u.uSource, plain ? I3 : f.read);
@@ -614,8 +616,14 @@ export function createPrintPass(gl, program, unit, edges = null) {
       }
       return;
     }
-    copiesOver(made);
-    if (pen) edging(false, made);
+    if (last && frame.gone > 0) {
+      // (the globe goes as one thing: its depth is laid first)
+      gl.colorMask(false, false, false, false); copiesOver(made); gl.colorMask(true, true, true, true);
+      gl.uniform1f(u.uGone, frame.gone); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      copiesOver(made);
+      gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform1f(u.uGone, 0);
+    } else copiesOver(made);
+    if (pen) edging(last, made);
     /** The copies, and the pattern itself behind them all: it comes out from under the last ones to the rim of the disc, where they end. */
     function copiesOver(made) {
       // (where the last of them land they reach further at a stroke, and it with them)
@@ -644,7 +652,8 @@ export function createPrintPass(gl, program, unit, edges = null) {
     }
     // (from: where the way of its places begins, told in its own disc, for a print that is a rule)
     function lay(m, placement, rest, depth, from, count) {
-      const at = product(f.camera, placement), read = plain ? rest : product(f.read, rest), size = Math.abs(det(placement)), turning = f.kappa > 0 && size < 1 - 1e-6;
+      // (read where the place lies in the picture. The sheet's own way there, f.read, begins on the screen: with it the copies under a horn's or a funnel's last picture showed the print a second time, turned)
+      const at = product(f.camera, placement), read = plain ? rest : product(shape.view, rest), size = Math.abs(det(placement)), turning = f.kappa > 0 && size < 1 - 1e-6;
       if (size < 0.01 && !f.ball) return;          // (seen from the side)
       const back = f.ball ? null : turning ? inv3(at) : undo(at);
       if (u.uTurning) gl.uniform1i(u.uTurning, +turning);

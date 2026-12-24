@@ -5,7 +5,7 @@ import { makeModel, parseSignature, refreshView } from '../src/model.js';
 import { printedUnfold } from '../src/printed-unfold.js';
 import { skinParts, skinPrint } from '../src/skin-print.js';
 import { tilesAroundPoint } from '../src/tile-walk.js';
-import { apply, inv, mul } from '../src/hyp.js';
+import { apply, det, inv, mul, rot, tx } from '../src/hyp.js';
 import { whole } from '../src/in-steps.js';
 import { finePlaces, fineParts } from '../src/fine-pictures.js';
 import { createFineCoat } from '../src/fine-coat.js';
@@ -57,6 +57,19 @@ test('each triangle is read once, where the pattern has it, and inside its pictu
     }
     assert.ok([...was.values()].every((x) => x === 0), `${name}: and none is left out`);
   }
+});
+
+test('where the print has other colours in a mirror image, none of those is read', () => {
+  let turned = 0;
+  // (as a hand slides the pattern, before the model has settled on the pair of pants that has come to the middle)
+  for (const name of ['33*3', '22*2', '32*3']) for (const way of [0.2, 1.25, 2.3, 3.35, 4.4, 5.45]) {
+    const m = makeModel(parseSignature(name)), model = refreshView({ ...m, st: { ...m.st, view: mul(mul(mul(rot(way), tx(1.5)), rot(-way)), m.st.view) }, geo: null });
+    const shape = printedUnfold(model, CELL), mesh = shape.mesh.at(1), made = skinParts(skinPrint(model, 'quotient', { dark: true }), mesh, shape.home);
+    const over = (handed) => { const { pictures } = whole(finePlaces(model, made, mesh, { scale: 400, side: 2048, most: 6, handed })); return whole(fineParts(model, made, pictures, false, handed)).parts.filter((p) => det(p.read) * det(p.start.M) < 0).length; };
+    turned += over(false);
+    assert.equal(over(true), 0, `${name}, slid ${way}`);
+  }
+  assert.ok(turned > 0, 'and they would be');
 });
 
 test('the same pictures do for another mesh of the surface, and for the pattern as it is moved', () => {

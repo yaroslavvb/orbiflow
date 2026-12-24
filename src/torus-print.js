@@ -8,7 +8,7 @@ import { PAINTED, isPainted, sheetKeyOf } from './skin-sheet.js';
 import { sameView } from './three-planes.js';
 import { refreshView } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
-import { flatFit } from './euclid-rosette.js';
+import { flatFit, FRIEZE_PERIOD, FRIEZE_STRIP_SCALE } from './euclid-rosette.js';
 import { modelOf } from './flat.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
 import { apply, inv, mul } from './hyp.js';
@@ -31,6 +31,7 @@ import { poleOf } from './disc-pole.js';
 import { roundPicture } from './open-picture.js';
 import { inv3, mul3 } from './gl-math.js';
 import { createFineCoat } from './fine-coat.js';
+import { turnsInk } from './pebbles.js';
 import { torusSheet } from './torus-unfold.js';
 
 // True when all hexagons of the oo/ooo fundamental domain sit inside 92% of the equidistant disc radius,
@@ -61,10 +62,30 @@ export function torusCell(model, print) {
   return periodCell(model, print);
 }
 
+/** So many of the plane's units a picture of it has across at zoom 1, but for a margin. */
+const ACROSS = 4.7;
+/**
+ * The picture of a strip while its copies come: as many of its repeats side by side as go into it, and all of its width. Along the strip it goes on without end, and across it ends (`ends`: gl3-printed.js,
+ * uHeld). Until Thu 24 Dec 2026 it was the Pattern as it stood, 5 units of it, which began again at what is no repeat: every few pebbles one had two halves of two colours, and where the picture was high
+ * the strip came a second time above and below.
+ */
+export function stripCell(model, print) {
+  if (!model.st?.frieze) return null;
+  const [a] = planeSublatticeVectors(model, modelOfEuclid(model.st), print), long = a && Math.hypot(...a), V = model.st.view;
+  if (!(long > 0)) return null;
+  // (the strip's axis is the line y = 0, and it is printed to three quarters of a repeat on either side)
+  const n = Math.max(1, Math.floor(ACROSS / long)), high = Math.max(ACROSS, 2 * (Math.abs(V[5]) + FRIEZE_PERIOD * FRIEZE_STRIP_SCALE + 0.1));
+  const c = cellOf(model, print, [n * a[0], n * a[1]], [(-a[1] / long) * high, (a[0] / long) * high]);
+  return c && { ...c, ends: [0, 1] };
+}
+
 function periodCell(model, print) {
   const fm = model.euclid ? modelOfEuclid(model.st) : modelOf(model.st);
   const [a, b] = planeSublatticeVectors(model, fm, print);
-  if (!a || !b) return null;
+  return a && b && !model.st.rosette ? cellOf(model, print, a, b) : null;
+}
+
+function cellOf(model, print, a, b) {
   const V = model.st.view;
   // CSS y points down. Translation of the camera changes only the phase
   // at the centre of this repeat. Rotation changes both edge vectors.
@@ -126,7 +147,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
   // copy then; laid: how the stage stands for the picture that is drawn next (layOut), and worn: how it stood for the one that the figure wears.
-  let near = null, askedAt = null, same = true, laid = null, worn = null;
+  let near = null, askedAt = null, same = true, handed = false, laid = null, worn = null;
   // (in WebKit a picture that runs is worn when the page has its bytes, with the next one)
   const late = createCanvasBytes();
   /** The stage has as many pixels as the card can afford (plan-surface.js) while the figure alone reads it, and the screen's own else: with the scissors on it is in sight, a print that is a rule reads none, and a fluid on the donut makes its tile itself (torus-raster.js). True where that has changed, and what stands on the stage is to be drawn anew. */
@@ -229,8 +250,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // Poincaré's (disc-pole.js). Where there is none (nothing of it is made as yet, or the surface has none) the closed figure stands, and it is asked for again.
   let opened = null;
   function opening() {
-    const one = alike(page.view.m), pole = poleOf(page.view.chartKind);
-    if (!opened?.shape || opened.of !== shape || opened.one !== one || opened.pole !== pole) opened = { of: shape, one, pole, shape: openShape(page.view.m, shape, one, pole) };
+    const one = alike(page.view.m), turned = otherInk(), pole = poleOf(page.view.chartKind);
+    if (!opened?.shape || opened.of !== shape || opened.one !== one || opened.turned !== turned || opened.pole !== pole) {
+      const open = openShape(page.view.m, shape, one, pole);
+      // (a copy that is a mirror image is read where it lies, and so are all of them then: open-picture.js)
+      opened = { of: shape, one, turned, pole, shape: open && turned ? { ...open, alike: () => false } : open };
+    }
     return opened.shape;
   }
   /** Has the figure nothing on it but its two colours? (Plain; and the shape that is cut, beside the Pattern) */
@@ -258,7 +283,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     shown = standing();
     // (a closed figure whose opening is not to be had stands closed)
     const way = shown && !shown.opens && !shown.copies ? null : journey;
-    const frame = { t: 1, tile: 0, ...way, cell, zoom, cellScale: disc.cellScale, plain: plain(), bare: plain() && isPainted(shape?.id) && !shape.figure, lit: +(plain() || onGlobe(page.print.kind)) };
+    const frame = { t: 1, tile: 0, ...way, cell, zoom, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, plain: plain(), bare: plain() && isPainted(shape?.id) && !shape.figure, lit: +(plain() || onGlobe(page.print.kind)) };
     if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
     if (shape) frame.fine = fine.of(shape.mesh.at(1), !!shown?.opens);
     stage.setTorusUnfold?.(told = shape || shown ? { ...frame, shape: shown } : null);
@@ -294,11 +319,18 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function alike(model) {
     return !model.st.colorSym && !(takesTc(page.print.kind) && tcApplies(tcSigOf(model)));
   }
+  /** Has the print other colours in a copy that is a mirror image? (Pebbles, where two of them that touch over a mirror are not to have one colour) It is told by the list that was drawn last. */
+  let inkOf = null, inked = false;
+  function otherInk() {
+    const list = page.print.kind === 'pebbles' ? page.pane.collar : null;
+    if (list !== inkOf) { inkOf = list; inked = turnsInk(list); }
+    return inked;
+  }
   /** The figure read off the copies that stand nearest the middle of the picture now, where that is nearer than it is laid. */
   function standNear() {
     const model = page.view.m, mesh = shape.mesh.at(1), plain = skinPrint(model, 'quotient', { dark: true });
-    same = alike(model); askedAt = model.st.view;
-    near = plain && same ? nearCopies(model, plain, mesh, shape.home, shape.figure && shape.partsOf(plain)) : null;
+    same = alike(model); handed = otherInk(); askedAt = model.st.view;
+    near = plain && same ? nearCopies(model, plain, mesh, shape.home, shape.figure && shape.partsOf(plain), handed) : null;
     if (near && !(near.reach < reachOf(mesh, mul(model.st.view, shape.home)) - 0.05)) near = null;
   }
   /**
@@ -349,10 +381,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (way === 'round') { const c = roundPicture(opening(), journey.tile); return { way, opens: true, mark: c.zoom, ...c }; }
     const opens = way === 'pattern';
     if (way === 'repeat' || (opens && shape.kappa === 0)) {
-      const c = periodCell(model, kind);
-      if (!c) return { way, opens, mark: 'plane', chart: 'plane', zoom: 1, cell: ownPlane(PAINTED.E) };
+      const c = periodCell(model, kind) ?? (opens ? stripCell(model, kind) : null);
+      // (a rosette as it stands, and all of it: where the page has it fill the window to the corners, the square stage would have less of it. It does not begin again beside itself)
+      if (!c) return { way, opens, mark: 'plane', chart: 'plane', zoom: opens && disc.cover > 0 ? Math.SQRT1_2 : 1, cell: { ...ownPlane(PAINTED.E), ...(opens ? { ends: [1, 1] } : {}) } };
       // (the off-screen stage is square: a gutter on every side)
-      return { way, opens, mark: c.key, chart: 'plane', zoom: 4.7 / (c.span * disc.cellScale), cell: c };
+      return { way, opens, mark: c.key, chart: 'plane', zoom: ACROSS / (c.span * disc.cellScale), cell: c };
     }
     if (way === 'ball') return { way, opens, chart: 'projdisc', zoom: 1, cell: { disc: true, ball: true, lens: 1 } };
     // (and what Klein's disc ends in is drawn in that one: read off Poincaré's it would be half as sharp in the middle)
@@ -423,7 +456,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (∗∗ and o roll out as they are, and have their edges with them: mirror-cylinder.js, torus-unfold.js)
     const open = shape && (opens ? opening() : shape);
     lined = !!open;
-    stage.setTorusUnfold?.(open ? { t: 0, tile: 1, zoom, cellScale: disc.cellScale, shape: open, lines: true } : null);
+    stage.setTorusUnfold?.(open ? { t: 0, tile: 1, zoom, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, shape: open, lines: true } : null);
   }
   /** The stage with nothing on it. */
   function emptied() {
@@ -488,7 +521,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (journey && (journey.t < 1 || journey.tile > 0)) return null;
     const mesh = shape.mesh.at(1);
     return {
-      model, mesh, key: mesh, side: tile.width,
+      model, mesh, key: mesh, side: tile.width, handed: otherInk(),
       made() { const plain = skinPrint(model, 'quotient', { dark: true }); return near || (shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home)); },
       open() { const o = opensOnStage(shape.id) && opening(); return o ? { mesh: o.mesh, parts: () => o.partsIn(skinPrint(model, 'quotient', { dark: true })) } : null; },
     };
@@ -532,8 +565,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (shape && shown !== standing()) updateRoll();
     const had = rule?.key;
     if (rule && dress()) { if (rule.key !== had) { onPaint(); warmLater(); } settle(); return; }
-    // (an assignment has come, or gone)
-    if (askedAt && shape && same !== alike(page.view.m)) { standNear(); updateRoll(); }
+    // (an assignment has come, or gone; or a print whose mirror images have other colours)
+    if (askedAt && shape && (same !== alike(page.view.m) || handed !== otherInk())) { standNear(); updateRoll(); }
     // The fluid display pass has already made the complete tile. Upload
     // before WebGL discards it, with no intermediate Canvas2D resampling.
     const dark = isDark();
