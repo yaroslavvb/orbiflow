@@ -185,7 +185,7 @@ export function createPageCuts({ page, ask, parts }) {
     const oldPicToDom = fluid.captureOldPicToDom();
     refresh(page.view.m); page.view.geoStale = false;
     parts.charts.holdBand();
-    if (print.torusMode) parts.loop.torusPrint.reset(print.torusMode, page.view.patZoom);
+    if (print.torusMode && print.torusMode !== 'coming') parts.loop.torusPrint.reset(print.torusMode, page.view.patZoom);
     if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
     disc.namesMoved(); page.view.movedAt = performance.now();
     if (ps.was && ps.before && encode(page.view.m) !== ps.was) { page.hand.probe = { id: ps.id, before: ps.before }; page.hand.probedSlideId = ps.id; }

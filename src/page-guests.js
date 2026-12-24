@@ -123,6 +123,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     parts.popups.closePopups();
     if (zipNow()) hushed(() => zipView.close({ focus: false, now: true }));
     guestStage(quiet);
+    if (print.torusMode === 'coming') parts.print.syncTorus();                  // (the sheet opens from the figure, which is made now)
     parts.cuts.finishMoves();
     if (!unfView) {
       let wasUnfOpen = false;
