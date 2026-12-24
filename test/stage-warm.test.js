@@ -110,18 +110,27 @@ test('the stage is made a little at a time, and the card is asked nothing while 
   assert.deepEqual([...new Set(gl.log.slice(opened))], ['framebuffer', 'begun', 'finished'], 'what else there is to ask was asked as the page was made; the canvas has its size when a figure is drawn, and not the one it stands at now');
 });
 
-test('where its pane has another size, the picture that stands keeps its shape until the next one is drawn for it', (t) => {
+test('where its pane has another size, the picture that stands keeps its shape and its place until the next one is drawn for it', (t) => {
   let told = null;
   globalThis.ResizeObserver = class { constructor(tell) { told = tell; } observe() {} };
   t.after(() => { delete globalThis.ResizeObserver; });
-  const { stage, gl: { canvas } } = openStage(t), stands = () => [canvas.width, canvas.height, canvas.style.objectFit || ''];
+  const { stage, gl: { canvas } } = openStage(t), stands = () => [canvas.width, canvas.height, canvas.style.objectFit || '', canvas.style.objectPosition || ''];
   stage.rect();
-  assert.deepEqual(stands(), [1600, 1200, '']);
-  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 300 });
-  told();   // (the browser tells of it after the layout and before it paints: this frame has the old picture yet)
-  assert.deepEqual(stands(), [1600, 1200, 'contain'], 'it is not drawn out to the new pane');
-  stage.rect();
-  assert.deepEqual(stands(), [1600, 600, ''], 'and at rest nothing is said of it: the picture has the size of its pane');
+  assert.deepEqual(stands(), [1600, 1200, '', '']);
+  // (the scissors go, and the small pane's width comes to the figure's: until Thu 24 Dec 2026 the old picture stood in the middle of the new pane for one picture, 180 px beside the names of its ends)
+  for (const [box, fit, place, size] of [
+    [{ left: 0, top: 0, width: 1200, height: 600 }, 'contain', '0.00px 0.00px', [2400, 1200]],
+    [{ left: 0, top: 0, width: 1200, height: 300 }, 'cover', '0.00px 0.00px', [2400, 600]],
+    [{ left: 60, top: 40, width: 1200, height: 450 }, 'contain', '-60.00px -40.00px', [2400, 900]],
+  ]) {
+    canvas.getBoundingClientRect = () => box;
+    const drawn = [canvas.width, canvas.height];
+    told();   // (the browser tells of it after the layout and before it paints: this frame has the old picture yet)
+    assert.deepEqual(stands().slice(0, 3), [...drawn, fit], 'it is not drawn out to the new pane');
+    assert.equal(stands()[3], place, 'nor laid elsewhere');
+    stage.rect();
+    assert.deepEqual(stands(), [...size, '', ''], 'and at rest nothing is said of it: the picture has the size of its pane');
+  }
 });
 
 test('where the browser cannot say whether a program is linked, none is asked for before a figure is to be seen', async (t) => {

@@ -289,7 +289,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const { kind } = page.view.m, { off = MIDDLE, deep = null } = disc.placed?.() ?? {}, known = ({ H: ['disc', 'klein'], S: ['globe'] }[kind] || ['plane']).includes(ownChart?.());
     return { zoom: deep ? 1 : patZoom, off: deep || !(known || kind === 'H') ? MIDDLE : off, meets: known && !deep };
   }
+  // (waits: the stage is laid for another picture by now, and goes on with the one that it wears until that is drawn: paint)
+  let waits = false;
   function updateRoll() {
+    if (waits && !(journey && (journey.t < 1 || journey.tile > 0))) return;
+    waits = false;
     shown = standing();
     // (a closed figure whose opening is not to be had stands closed)
     const way = shown && !shown.opens && !shown.copies ? null : journey;
@@ -421,8 +425,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     stage.setTorusTile?.(tile);
     drawnAt++;
   }
-  function reset(mode, patZoom) {
-    clearTimeout(going); going = 0;
+  /** The figure of now, or its print, put on the stage from the start. wearing: it is the same figure in the same print, and the stage is to keep the picture that it wears until the next is drawn. */
+  function reset(mode, patZoom, wearing = false) {
+    clearTimeout(going); going = 0; waits = false;
     ({ zoom, off } = endOf(patZoom));
     // (Plain, the page's own figure is drawn bare, and no sheet is made of it until it opens; one that is cut has its own mesh from the first)
     // (the Pattern itself is in sight then, with the screen's own pixels)
@@ -437,7 +442,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const bare = dress() || !cell || !painted;
     // (a slider that is drawn slowly makes a new drawing in every second or third frame: what the card has for its picture stays)
     late.drop(!bare && isFlow(printKind));
-    if (bare) { stage.setTorusTile?.(null); tile = ctx = null; } else if (isAwaited()) wearGround();
+    if (bare) { stage.setTorusTile?.(null); tile = ctx = null; } else if (isAwaited()) wearGround(); else waits = wearing && !!tile;
     // (the picture is laid for the stage as large as it is: until Thu 24 Dec 2026 it was measured after, and the lines were of another width till the first press of Unfold laid it anew)
     fill(true);
     if (cell && painted) {
@@ -490,9 +495,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return print.torusMode === 'paint' && engineDraws(print.kind) &&
       page.view.m?.st?.key === 'o' ? cell : null;
   }
+  /** Have the scissors come on, or gone, since the stage was laid? */
+  const swapped = () => isPainted(shape?.id) && !rule && !!(laid?.from || laid?.opens) !== owns();
   /** Is the plane's repeat another one by now? */
   function stale() {
-    if (isPainted(shape?.id) && !rule && !!(laid?.from || laid?.opens) !== owns()) return true;       // (the scissors came on, or went)
     if (laid?.way !== 'repeat') return false;
     const next = periodCell(page.view.m, page.print.kind);
     return next && next.key !== laid.mark;
@@ -574,8 +580,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     /** What the next picture is to be is settled last: this one has been drawn as the stage stood. */
     const settle = () => { const filled = fill(); if ((laid && lay()) || filled) onCellChange?.(); };
     if (!(rule || drawn)) { late.rest(); settle(); return; }
-    if (stale()) {
-      reset(page.print.torusMode, zoom);
+    // (what has been drawn stood as the small pane has it, or not. The figure is not to read that picture as the next one will lie: until Thu 24 Dec 2026 it wore the whole small pane, names and all, for
+    // the one frame in between, as Unfold put the scissors away)
+    if (swapped() || stale()) {
+      reset(page.print.torusMode, zoom, swapped());
       onCellChange?.();
       return;
     }
@@ -617,9 +625,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const [a,b,c,d] = as.cell.basis ?? [1,0,0,1];
     const wear = () => {
       stage.setTorusTile?.(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d));
-      const had = cell;
+      const had = cell, anew = waits;
+      waits = false;
       worn = as; cell = as.cell;
-      if (cell !== had || shown !== standing()) updateRoll();
+      if (anew || cell !== had || shown !== standing()) updateRoll();
       drawnAt++;
       onPaint();
       if (another()) fine.behind(); else fine.again();

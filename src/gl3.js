@@ -55,6 +55,7 @@ import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js
 import { GLSL_HEAD, createGlBuffer, sizeCanvas } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { openCanvasBounds } from './open-space.js';
+import { heldPlace } from './picture-place.js';
 import { TORUS_UNIT, fluidTile, createFineTiles, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
 import { createSkinWear } from './skin-shaders.js';
@@ -477,9 +478,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     u[0] = 2 * (xy + wz); u[1] = 1 - 2 * (xx + zz); u[2] = 2 * (yz - wx);
     e[0] = 2 * (xz - wy); e[1] = 2 * (yz + wx); e[2] = 1 - 2 * (xx + yy);
   }
-  /** Is the picture that stands drawn for another size of the pane? It then stands in its own shape, and is not drawn out, until the next one is there. (Nothing is said at rest: there the two are the same but for a part of a pixel, over which "contain" would draw the whole picture anew.) */
+  /** Is the picture that stands drawn for another size of the pane? It then stands where it stood, in its own shape, until the next one is there (picture-place.js). (Nothing is said at rest: there the two are the same but for a part of a pixel, over which "contain" would draw the whole picture anew.) */
   let otherSize = false;
-  const standAsDrawn = (on) => { if (on !== otherSize) { otherSize = on; canvas.style.objectFit = on ? 'contain' : ''; } };
+  function standAsDrawn(on) {
+    const held = on ? heldPlace({ left: rectLeft, top: rectTop, width: rectW, height: rectH }, canvas.getBoundingClientRect(), [openW / (2 * rectW), 0.5]) : null;
+    if (!held && !otherSize) return;
+    otherSize = !!held;
+    canvas.style.objectFit = held ? held.fit : ''; canvas.style.objectPosition = held ? `${held.x.toFixed(2)}px ${held.y.toFixed(2)}px` : '';
+  }
   function syncRect() {
     const rect = canvas.getBoundingClientRect();
     rectLeft = rect.left; rectTop = rect.top;
