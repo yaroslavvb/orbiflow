@@ -1,4 +1,4 @@
-// What is seen on a closed body whose mirrors have corners (body-cut.js, body-figure.js): its names and signs, the arcs across a plate; and Unfold from it.
+// What is seen on a closed body whose mirrors have corners (body-cut.js, body-figure.js): its names and signs, the arcs across a plate, Unfold's key. (Unfold from it: crown-opens.test.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dist } from '../src/hyp.js';
@@ -9,7 +9,6 @@ import { arcsOn, cutBody, endAt, hitOn, namesOn, numbersOn } from '../src/body-c
 import { sidesOver } from '../src/body-tiles.js';
 import { createBodyFigure } from '../src/body-figure.js';
 import { giveFigure } from '../src/printed-shapes.js';
-import { makeOpen, openOf } from '../src/open-unfold.js';
 import { createPageGuests } from '../src/page-guests.js';
 
 const of = (sig) => makeModel(parseSignature(sig)), p3 = (A, i) => [A[3 * i], A[3 * i + 1], A[3 * i + 2]];
@@ -67,17 +66,6 @@ test('an arc across a plate is a line of the shape from mirror to mirror, and no
       assert.ok(border.has(C.twin[line[0]]) && border.has(C.twin[line.at(-1)]) === !back, `${sig}: arc ${c} ends inside the plate`);
       assert.ok(Math.abs(long - m.st.cuts[c].len / (back ? 4 : 2)) < 1e-6, `${sig}: arc ${c} is ${long} long`);
     }
-  }
-});
-
-test('Unfold from the shape that is cut is the sheet that the surface opens with', () => {
-  const flat = (m) => { const it = makeOpen(m); while (!it.next().done); return openOf(m); };
-  for (const sig of ['oo*642', '333*i', '*23*']) {
-    const m = of(sig), home = flat(of(sig));
-    giveFigure(m, createBodyFigure(m));
-    const it = flat(m);
-    assert.ok(it && it.flat.uv.length === home.flat.uv.length && it.petals?.length === home.petals?.length, sig);
-    assert.ok(it.flat.uv.every((v, i) => Math.abs(v - home.flat.uv[i]) < 1e-5), sig);
   }
 });
 
