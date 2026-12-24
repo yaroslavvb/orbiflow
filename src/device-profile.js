@@ -148,9 +148,22 @@ export function readMaxTexSize(gl) {
   return 0;
 }
 
+// (what each context answered. To ask again waits for all that was sent to the card's process since: 12 to 60 ms before an
+//  opening's first picture, and once 136, where the same context was asked three times. It is kept only of a context that can
+//  tell that it was lost: it may come back on another card)
+const cardNames = new WeakMap();
 /** Read `UNMASKED_RENDERER_WEBGL` (falling back to `RENDERER`) from an existing WebGL context without creating one. */
 export function readGlRenderer(gl) {
   if (!gl || (typeof gl.isContextLost === 'function' && gl.isContextLost())) return '';
+  if (cardNames.has(gl)) return cardNames.get(gl);
+  const name = askGlRenderer(gl);
+  if (name && typeof gl.canvas?.addEventListener === 'function') {
+    cardNames.set(gl, name);
+    gl.canvas.addEventListener('webglcontextlost', () => cardNames.delete(gl), { once: true });
+  }
+  return name;
+}
+function askGlRenderer(gl) {
   try {
     const ext = typeof gl.getExtension === 'function' ? gl.getExtension('WEBGL_debug_renderer_info') : null;
     const queries = [
@@ -215,6 +228,8 @@ export function detectGovernorDevice(win, gl) {
 
 const gpuProfile = (gpuClass, startTier, floorTier, maxTier, extremeMaxTier, nonFluidMaxTier, lockDrsTier0, locked) =>
   ({ gpuClass, startTier, floorTier, maxTier, extremeMaxTier, nonFluidMaxTier, lockDrsTier0, locked });
+/** The profile of an integrated card on a desk: by its name (below), or because it has shown itself to be one (src/governor.js, stepPast). */
+export const integratedDesk = () => gpuProfile('desktop_igpu', 1, 1, 2, 2, 2, false, false);
 
 /** Pure GPU classification: desktop_high | desktop_igpu | mobile_low | tablet_high | mobile_mid. */
 export function classifyGpu(renderer = '', device = {}) {
@@ -225,7 +240,7 @@ export function classifyGpu(renderer = '', device = {}) {
   const highResTablet = !!(device?.highResTablet || maxTextureSize >= 16384);
 
   if (APPLE_M_RE.test(r)) return gpuProfile('desktop_high', 0, 0, 0, 0, 0, true, true);
-  if (!isPhone && DESKTOP_IGPU_RE.test(r)) return gpuProfile('desktop_igpu', 1, 1, 2, 2, 2, false, false);
+  if (!isPhone && DESKTOP_IGPU_RE.test(r)) return integratedDesk();
   if (!isTouch) return gpuProfile('desktop_high', 0, 0, 0, 0, 0, true, true);
   if (MOBILE_LOW_RE.test(r)) return gpuProfile('mobile_low', 2, 2, 2, 2, 2, false, true);
   if (POWERVR_D_RE.test(r)) return gpuProfile('mobile_mid', 1, 1, 2, 2, 1, false, false);
@@ -410,8 +425,9 @@ function deviceRow(isPhone, isTouch, gpuClass) {
  *              to two rules by its name (POWERVR_D_RE); null elsewhere
  *   tiers      { floor, extreme }: the lowest and the highest tier the governor puts such a device at by itself
  *              (the classifier's floorTier and extremeMaxTier, over the row's cards; src/governor.js goes no lower
- *              than the first and no higher than the second); null where the row cannot be. A tier set by hand, in
- *              the address or the debug bar, is 0, 1 or 2 on any class, and no tier is ever 3
+ *              than the first, and past the second only for a card that stays late there: tier 3 for a small one, the
+ *              tiers of desktop_igpu for a desk that was locked at 0, pastClass in src/plan-late.js); null where the row
+ *              cannot be. A tier set by hand, in the address or the debug bar, is 0 to 3 on any class
  * A phone that is no touch device is no row: only a test that dresses a factory by hand makes one
  * (deviceView({ isPhone: true, isTouch: false }, …) is its view).
  */

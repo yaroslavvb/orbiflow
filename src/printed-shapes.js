@@ -1,8 +1,6 @@
 import { isStandardTriple } from './triple-domain.js';
-import { hypPillowDomain } from './hyp-pillow-domain.js';
+import { drawsHypPillow } from './hyp-pillow-domain.js';
 import { PAINTED, wearsPrint } from './skin-sheet.js';
-
-const PILLOW_KEYS = new Set(['2222', '333', '442', '632']);
 
 export const isDiscShape = (id) => id === 'double' || id === 'triple' || id === 'hyp-pillow' || id === PAINTED.H;
 
@@ -12,7 +10,7 @@ export const isDiscShape = (id) => id === 'double' || id === 'triple' || id === 
 export function printedShape(m) {
   if (m?.kind === 'E') {
     const k = m.euclid ? m.st.key : '2222';
-    return k === 'o' ? 'torus' : k === '**' ? 'cylinder' : PILLOW_KEYS.has(k) ? 'pillow' : wearsPrint(m);
+    return k === 'o' ? 'torus' : k === '**' ? 'cylinder' : wearsPrint(m);
   }
   if (m?.kind === 'S') return wearsPrint(m);
   if (m?.kind !== 'H' || !m.st) return '';
@@ -21,7 +19,7 @@ export function printedShape(m) {
     if (a[0].c === a[1].c && b[1].c === b[2].c && a[2].c === b[0].c) return 'double';
   }
   if (isStandardTriple(m)) return 'triple';
-  if (hypPillowDomain(m)) return 'hyp-pillow';
+  if (drawsHypPillow(m)) return 'hyp-pillow';
   return wearsPrint(m);
 }
 

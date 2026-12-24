@@ -1063,7 +1063,7 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
     stepPlay: () => { const s = H.playStep; H.playStep = null; if (s) s(); return !!H.play; },
     paneBuild: () => { self.work(cost.push); return self.preScene(); }, panePush: () => { self.work(cost.push); },
     settleAll: () => {}, refreshPreview: () => {},
-    touch: () => {}, isFeat: (e) => featAt.has(tree.keyOf(e)), schedulePlayWarm: () => {},
+    touch: () => {}, isFeat: (e) => featAt.has(tree.keyOf(e)), schedulePlayWarm: () => {}, busy: () => false,
   };
   self.consts = {
     RGB: [[0.12, 0.47, 0.71], [1, 0.5, 0.05], [0.17, 0.63, 0.17]], still: false,

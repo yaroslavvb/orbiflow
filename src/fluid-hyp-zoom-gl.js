@@ -14,7 +14,7 @@ import { createZoomInk } from './fluid-gl-ink.js';
 import { streamInkGap, streamInkLate } from './stream-ink.js';
 import { createZoomState, runSplatChunks, lockFactorNow, smoothCurlScale } from './fluid-zoom-core.js';
 import { createSquareFbo, createZoomRuntime, createZoomFilm } from './fluid-zoom-runtime.js';
-import { assignZoomCoreProgs, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
+import { zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
 import { createHypSync, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
 import { createHypWalls, createCoarseSplat, createFilmFrames } from './fluid-hyp-zoom-parts.js';
 import {
@@ -53,10 +53,13 @@ function createSplatPack() {
   };
 }
 
-/** Create the lazily-allocated conformal Poincaré-disc nested fine-scale hyperbolic zoom solver. */
+/**
+ * Create the lazily-allocated conformal Poincaré-disc nested fine-scale hyperbolic zoom solver. `making`: how its programs are
+ * made, and the vertex array and meters it shares (fluid-zoom-runtime.js: staggered, mayBegin, firstDraws; emptyVao, perf).
+ */
 export function createFluidHypZoomGL(
   gl,
-  { velFmt, dyeFmt, scalarFmt, dev = deviceView(), tabletHigh = false, simRes = null, dyeRes = null, emptyVao = null, perf = null, staggered = false } = {},
+  { velFmt, dyeFmt, scalarFmt, dev = deviceView(), tabletHigh = false, simRes = null, dyeRes = null, multiscale = true, ...making } = {},
 ) {
   // (the window's view of the device: the one it is handed (src/fluid-gl-children.js hands the view of the GL context's
   // class), and a desk's where none is handed. Its sizes are hypZoomBase of src/plan-fluid-parts.js, the old lines word for
@@ -80,11 +83,12 @@ export function createFluidHypZoomGL(
   let sinceInk = 0;          // (for how long the dye was carried since ink was last laid into it: a stream's ink asks, zStreamNozzle)
 
   const rt = createZoomRuntime(gl, {
+    ...making,
     label: 'fluid-hyp-zoom-gl',
-    coreFsList: HYP_ZOOM_PASSES,
-    simRes: SIM_RES, dyeRes: BASE_DYE_RES, velFmt, dyeFmt, scalarFmt, emptyVao, perf, staggered,
+    coreFsList: zoomPasses(HYP_ZOOM_PASSES, multiscale),
+    simRes: SIM_RES, dyeRes: BASE_DYE_RES, velFmt, dyeFmt, scalarFmt, multiscale,
     splatBudget: 3, queueSplatEarly: true,
-    onAssignCore: (c) => assignZoomCoreProgs(progs, c),
+    onAssignCore: (made) => Object.assign(progs, made),
     ...splats.list,
     onAllocateExtraFbos: () => {
       anchorFbo = createSquareFbo(gl, anchorRes, dyeFmt);

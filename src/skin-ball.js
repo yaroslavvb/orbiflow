@@ -16,7 +16,7 @@
 //   a funnel              beyond the waist the sheet runs on in a collar, which is the bell
 //   a cusp                the cell's needle goes up the horn, by its width: its mouth is the horn's foot
 //
-//   ballSheet(pose, W, names, marks) -> { scene, pos, rails, stand } | null
+//   ballSheet(pose, W, names, marks) -> in steps (in-steps.js), { scene, pos, rails, stand } | null
 
 import { apply, form, dist, footOn, offLine, onSheet } from './vendor/folding/hyperbolic/h2.js';
 import { COLLAR } from './vendor/folding/hyperbolic/mesh.js';
@@ -240,7 +240,7 @@ export function rimLines(W, { n, U, piece, tri }, pos) {
  * ring to ring in a few of the mesh's steps. An edge of the rim lies on another, over a seam or round a handle's tube, and both are halved or neither.
  *   stand   (u, piece) => where the point u of the cell is on the leaf `piece`
  */
-function finer(W, mesh, pos, stand, size) {
+function* finer(W, mesh, pos, stand, size) {
   const { normals } = W.cell, U = [...mesh.U], piece = [...mesh.piece], fade = mesh.fade ? [...mesh.fade] : null, P = pos, on = (v) => normals.findIndex((nm) => Math.abs(form([U[3 * v], U[3 * v + 1], U[3 * v + 2]], nm)) < 1e-9 * U[3 * v + 2]);
   // (the points stay where they are, and so an edge that is straight enough is so for good: a round looks at what the one before it has cut, and at no other)
   let tri = [...mesh.tri];
@@ -263,6 +263,7 @@ function finer(W, mesh, pos, stand, size) {
       U.push(...u); P.push(...q); piece.push(leaf); if (fade) fade.push((fade[a] + fade[b]) / 2);
     }
     if (!any) break;
+    yield;
     const out = [];
     for (let t = 0; t < tri.length; t += 3) {
       const v = [tri[t], tri[t + 1], tri[t + 2]], m = [0, 1, 2].map((i) => edges.get(keyOf(v[i], v[(i + 1) % 3])).mid), many = m.filter((x) => x >= 0).length;
@@ -300,7 +301,7 @@ const upNeedle = (nd, at) => { const { t, w } = inNeedle(nd, at), h = 1 / t + 1 
  *    stand   (u, piece) => where the point u of the cell is, on the leaf `piece`
  * null for a figure that is no such ball.
  */
-export function ballSheet(pose, W, names, marks) {
+export function* ballSheet(pose, W, names, marks) {
   const ball = pose.pieces.length === 1 ? pose.pieces[0] : null, list = ball && !ball.shape && ball.R > 0 ? paired(endsOfCell(W), names, ball, pose.tubes || []) : null;
   if (!list || list.length < 2) return null;
   const { read, cusps, tips } = readCell(W, undefined, TIP_MOUTH);
@@ -490,9 +491,11 @@ export function ballSheet(pose, W, names, marks) {
     return add(c0, outTo(flat ? d : onBall(d), s));
   };
 
+  yield;
   const at = [];
   for (let v = 0; v < cellOnce.n; v++) at.push(...stand([cellOnce.U[3 * v], cellOnce.U[3 * v + 1], cellOnce.U[3 * v + 2]], cellOnce.piece[v]));
   if (!at.every(Number.isFinite)) return null;
-  const mesh = flat ? cellOnce : finer(W, cellOnce, at, stand, ball.R), pos = Float32Array.from(at);
+  yield;
+  const mesh = flat ? cellOnce : yield* finer(W, cellOnce, at, stand, ball.R), pos = Float32Array.from(at);
   return { scene: { n: mesh.n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos, rails: rimLines(W, mesh, pos), stand };
 }

@@ -146,6 +146,7 @@ parts.pane = createPaneBridge({
   canvas: p2El, stage2, perf, spanPanePush: spans.spanPanePush, finishGlSync: finishGl,
   getDisc: () => parts.disc, getTimes: () => times, getLastFrameBlurred: () => (parts.loop ? parts.loop.getLastFrameBlurred() : false),
   marksOn, ensureCommas: () => parts.figures.ensureCommas(), ensureGeoFresh: () => parts.cuts.ensureGeoFresh(),
+  isAwaited: () => parts.fluid.isAwaited(),
   page,
 });
 parts.meters = createPageMeters({ ...all, times });
@@ -205,7 +206,7 @@ parts.places = createPagePlaces(all);
   const { pane, paneBuild, panePush } = paneBridge;
   const { ensureGeoFresh, ensureLayoutFresh, carvedSide, hint, movedInSight, flushSlide } = parts.cuts;
   const { ensureCommas, figureTheta } = parts.figures, { patternNeeded, shown3 } = parts.layout, { stepGlide } = parts.places, { stepPlay } = parts.play;
-  const { isDark } = parts.theme, { touch } = parts.url, { schedulePlayWarm } = parts.playWarm, { viewOf, cutNo, isFeat, paintingTorus } = ask;
+  const { isDark } = parts.theme, { touch } = parts.url, { schedulePlayWarm, busy } = parts.playWarm, { viewOf, cutNo, isFeat, paintingTorus } = ask;
   const RGB = COLORS.map(parseHexRgb), finishChainGl = () => finishGl(chainGlOf(disc)), renderZoom = () => (paintingTorus() ? disc.zoom : page.view.patZoom);
   parts.loop = createPageLoop({
     stage2, motionPacer, stage, disc, fluid, paneBridge, pane, playCtrl, sceneCtrl, pageFidelity,
@@ -219,7 +220,7 @@ parts.places = createPagePlaces(all);
     fluidy, strandy, woven, figured, styleOf, marksOn: renderMarks, cutNo, carvedSide,
     hint, movedInSight, flushSlide, stepGlide, stepPlay, paneBuild, panePush,
     touch, getTimes: () => times, isFeat, schedulePlayWarm,
-    onPaint: () => parts.guests.unfNow()?.wearAnew(),
+    busy, onPaint: () => parts.guests.unfNow()?.wearAnew(),
     landed: () => parts.print.syncTorus(false, false),              // (a cut's figure has come to rest: it may wear its print again)
     page,
   });

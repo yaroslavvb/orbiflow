@@ -480,6 +480,46 @@ test('gesture timers move the quiet deadline without replacing a timer on every 
   }
 });
 
+// His ask of Wed 23 Dec 2026 ("drops in frames, hitches"): a report made in a timer's own moment cost a picture, one in six
+// on his Pixel. The page is asked for a moment, and says when it has one (page-telemetry.js: right after a picture).
+test('a report that a timer calls for is made when the page has a moment for it, once, and not after another took its place', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
+  t.mock.method(performance, 'now', () => Date.now());       // (the quiet timer's own clock)
+  const made = (opts) => {
+    const page = { asked: 0, frames: 60, log: null };
+    page.log = createSkipLogger({
+      storage: null, sessionStorage: null, now: Date.now, perfNow: Date.now, attachLifecycle: false, batchDelayMs: 0,
+      visitDwellMs: 2000, idleFlushDelayMs: 4000, flushDelayMs: 5000,
+      getSync: () => ({ skips: 0, frames: page.frames, events: [] }),
+      getView: () => ({ sig: '*642', kind: 'H', print: 'jets', chart: 'disc', zoom: 1, playing: false }),
+      send: () => {}, ...opts(page),
+    });
+    page.log.onViewChange('init');
+    return page;
+  };
+  const page = made((p) => ({ onReportDue() { p.asked++; } }));
+  t.mock.timers.tick(2000);
+  assert.equal(page.asked, 1, 'the visit is due after 2 s, and the page is asked for a moment');
+  assert.equal(page.log.list().length, 0, 'nothing is made in the timer');
+  assert.equal(page.log.report().reason, 'visit');
+  assert.equal(page.log.report(), null, 'it is made once');
+  assert.deepEqual(page.log.list().map((r) => r.reason), ['visit']);
+
+  page.frames = 400;
+  page.log.onMotionEnd();
+  t.mock.timers.tick(4000);
+  assert.equal(page.asked, 2, 'the quiet after a motion too');
+  page.log.flush('hidden');                               // (the tab went to the back before the page had its moment)
+  assert.equal(page.log.report(), null, 'what was due is in the report that was made meanwhile');
+  assert.deepEqual(page.log.list().map((r) => r.reason).sort(), ['hidden', 'visit']);
+  page.log.close();
+
+  const alone = made(() => ({}));
+  t.mock.timers.tick(2000);
+  assert.deepEqual(alone.log.list().map((r) => r.reason), ['visit'], 'whoever gives no moment has it made at once, as before');
+  alone.log.close();
+});
+
 test('wheel and camera updates retain transient grade extremes without copying frame histories', async () => {
   const { createFidelityTracker } = await import('../src/fidelity.js');
   let clock = 1000, copies = 0, samples = 0;

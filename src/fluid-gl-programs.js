@@ -123,6 +123,19 @@ export function bandOuterPairs(out, travel, taps) {
   return count;
 }
 
+/** The longest way, of the band's unit (its half-plane's logarithm), whose places a cubic through four of them tells. */
+const BAND_CUBIC_WAY = 0.6;
+
+/**
+ * In how many stretches an inner pass of the band takes its moments from cubics (bandOnCubics in fluid-shaders-flow-h.js):
+ * `travel` is the pass's way at the picture's fastest place and `unit` the band's unit, both in CSS px. 0 where that asks
+ * for as many exact places as the pass has moments. Within 0.6 of the unit a cubic keeps within 0.1 px of the true way.
+ */
+export function bandCubics(travel, unit, taps) {
+  const n = Math.max(1, Math.ceil(travel / (BAND_CUBIC_WAY * unit)));
+  return taps > 4 * n ? n : 0;
+}
+
 /**
  * Where the flow of X has come to at the time tau, as the shutter's taps take it: the four numbers of its matrix, of
  * SU(1, 1) for a disc, or for the half-plane turned by the chart's angle, into `out` from `o`. (chain-gl-geom.js's

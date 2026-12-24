@@ -47,13 +47,14 @@ function bookParts(key) {
 }
 
 const validOrder = (n) => n === Infinity || (Number.isInteger(n) && n >= 2 && n <= HANDLE.orderMost);
-const worlds = new Map();
 
-function buildCachedBookWorld(key, parts) {
-  if (worlds.has(key)) return worlds.get(key);
-  let W = null;
-  const g = parts ? (parts.handles | 0) : 0, c = parts ? (parts.cross || 0) : 0, f = parts ? (parts.funnels || 0) : 0;
-  const cones = parts ? (parts.cones || []) : [], mirrors = parts ? (parts.mirrors || []) : [];
+/**
+ * Is there a cell for these parts? It is not made to say so: the page asks as a name is typed, in the Pattern too. (Whatever fits has its cell: 25,877 names of
+ * handles, cross-caps, cones, rims and funnels were tried on Wed 23 Dec 2026.)
+ */
+function fits(p) {
+  if (!p) return false;
+  const { handles: g, cones, cross: c = 0, mirrors = [], funnels: f = 0 } = p;
   const mirrorSides = mirrors.reduce((s, ms) => {
     const ax = axesOf(ms)[0];
     return ax ? s + 2 + ax.side.length : Infinity;
@@ -61,12 +62,16 @@ function buildCachedBookWorld(key, parts) {
   const deficit = 2 * g - 2 + c + f + mirrors.length
     + cones.reduce((s, n) => s + (n === Infinity ? 1 : 1 - 1 / n), 0)
     + 0.5 * mirrors.reduce((s, cs) => s + cs.reduce((a, x) => a + (x === Infinity ? 1 : 1 - 1 / x), 0), 0);
-  if (parts && (g >= 1 || c >= 1) && g >= 0 && g <= HANDLE.handlesMost && c >= 0 && c <= HANDLE.handlesMost && f >= 0 && f <= HANDLE.handlesMost
-    && deficit > 1e-9
+  return (g >= 1 || c >= 1) && Math.max(g, c, f) <= HANDLE.handlesMost && deficit > 1e-9
     && cones.every(validOrder) && mirrors.every((cs) => cs.every(validOrder))
-    && 4 * g + 2 * c + 2 * f + cones.length + mirrorSides <= HANDLE.sidesMost) {
-    try { W = makeWorld(key, parts); } catch { W = null; }
-  }
+    && 4 * g + 2 * c + 2 * f + cones.length + mirrorSides <= HANDLE.sidesMost;
+}
+
+const worlds = new Map();
+function buildCachedBookWorld(key, parts) {
+  if (worlds.has(key)) return worlds.get(key);
+  let W = null;
+  try { W = fits(parts) ? makeWorld(key, parts) : null; } catch { W = null; }
   worlds.set(key, W);
   return W;
 }
@@ -83,6 +88,8 @@ export function bookWorld(key) {
   return parts ? buildCachedBookWorld(key, parts) : null;
 }
 
+export const canUnfoldBook = (key) => fits(bookParts(key));
+
 /** The key of a book-fold surface with signature `sig` (handles >= 1, or cross >= 1 with g === 0), or null. */
 export function bookUnfoldKey(sig) {
   if (!sig || sig.bad || sig.trivial || sig.halfFunnels || sig.frieze || sig.rosette) return null;
@@ -91,7 +98,7 @@ export function bookUnfoldKey(sig) {
   if (!orders.every(validOrder) || !mirrors.every((cs) => Array.isArray(cs) && cs.every(validOrder))) return null;
   const rim = lettersOf(orders) + mirrors.map((cs) => '*' + lettersOf(cs)).join('') + 'f'.repeat(f), x = 'x'.repeat(c);
   const key = 'h:' + (g >= 1 ? 'o'.repeat(g) + x + rim : rim + x);
-  return bookWorld(key) ? key : null;
+  return canUnfoldBook(key) ? key : null;
 }
 
 /**
@@ -100,7 +107,7 @@ export function bookUnfoldKey(sig) {
  */
 export const handleUnfoldKey = (sig) => (sig && (sig.handles | 0) >= 1 ? bookUnfoldKey(sig) : null);
 
-export const canUnfoldHandle = (key) => typeof key === 'string' && key.charCodeAt(0) === 104 && key.charCodeAt(2) === 111 && !!handleWorld(key);
+export const canUnfoldHandle = (key) => typeof key === 'string' && key.charCodeAt(0) === 104 && key.charCodeAt(2) === 111 && fits(handleParts(key));
 
 // ---- the cell and the tile ---------------------------------------------------------------------------------------------
 const MIRROR_Y = Object.freeze(reflection([1, 0, 0]));       // the reflection in the y axis: the hinge's

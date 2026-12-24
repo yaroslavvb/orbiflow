@@ -320,6 +320,7 @@ export function handleLeadSets(scene, place, pose) {
   ];
   /** Where a point of the closed fold starts, in the world: on the ball as far round as the things beside it are, or in the handle, the cap, the bell or the rim it belongs to. */
   const fNeck = HANDLE.round0, startOf = (rec) => {
+    if (rec.c >= 0 && rec.f >= fNeck) return mouthStart[rec.c]((rec.f - fNeck) / (1 - fNeck), rec.sig, rec.piece);
     const rEq = Math.hypot(rec.X, rec.Y), z = rec.Z * zScale;
     let dBall;
     if (warpAz && rEq > 1e-9) {
@@ -338,9 +339,7 @@ export function handleLeadSets(scene, place, pose) {
     }
     if (rec.mIdx >= 0 && rec.mBlend > 0) return mirrorStart[rec.mIdx](rec, p);
     if (rec.c < 0 || !(rec.f > 0)) return p;
-    const onTube = mouthStart[rec.c];
-    if (rec.f < fNeck) return lerp(p, onTube(0, rec.sig, rec.piece), smooth(rec.f / fNeck));
-    return onTube((rec.f - fNeck) / (1 - fNeck), rec.sig, rec.piece);
+    return lerp(p, mouthStart[rec.c](0, rec.sig, rec.piece), smooth(rec.f / fNeck));
   };
   return startSets(scene, place, startOf, ball, caps);
 }

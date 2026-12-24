@@ -6,6 +6,7 @@ import { createFidelityTracker } from '../src/fidelity.js';
 import { lightIn, lightOut } from '../src/gl-math.js';
 import { overlayUploadBounds, createClocksShutter } from '../src/clocks-shutter-gl.js';
 import { withPage } from './support/page-of.js';
+import { made } from './support/made.js';
 
 function makeCanvasFrame(w, h, bg, scrollRects, scrollRgb = [40, 175, 251]) {
   const buf = new Uint8Array(w * h * 4);
@@ -173,7 +174,7 @@ test('overlayUploadBounds crops circular sphere charts and downsamples >1.2 MP H
   assert.equal(overlayUploadBounds(0, 1705, 1082, 3410, 2164, [-5000, 541, 200]), null);
 });
 
-test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full viewport after bounded overlay composite (n-1212-195231)', (t) => {
+test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full viewport after bounded overlay composite (n-1212-195231)', async (t) => {
   const viewports = [];
   const uploads = { full: 0, sub: 0 };
   const drawCalls = [];
@@ -187,7 +188,8 @@ test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full vi
     createProgram: () => ({}), createShader: () => ({}), createBuffer: () => ({}),
     createTexture: () => ({}), createVertexArray: () => ({}), createFramebuffer: () => ({}),
     shaderSource() {}, compileShader() {}, attachShader() {}, bindAttribLocation() {}, deleteShader() {}, deleteProgram() {},
-    linkProgram() {}, getProgramParameter: () => true, getUniformLocation: (_p, name) => name,
+    linkProgram() {}, getProgramParameter: () => true, getUniformLocation: (_p, name) => name, getAttribLocation: () => 0,
+    texStorage2D() {}, deleteTexture() {}, deleteFramebuffer() {},
     bindBuffer() {}, bufferData() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
     bindFramebuffer() {}, checkFramebufferStatus: () => 1, framebufferTexture2D() {},
     bindTexture() {}, texParameteri() {}, useProgram() {}, activeTexture() {}, pixelStorei() {},
@@ -202,13 +204,15 @@ test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full vi
   const ovDraws = [];
   const ovCtx = { globalCompositeOperation: 'source-over', drawImage(...a) { ovDraws.push(a); } };
   const ovCv = { tagName: 'CANVAS', width: 0, height: 0, getContext: () => ovCtx };
-  let made = 0;
+  let canvases = 0;
   const origDoc = globalThis.document;
   t.after(() => { if (origDoc === undefined) delete globalThis.document; else globalThis.document = origDoc; });
-  globalThis.document = { createElement: () => (++made === 1 ? glCv : ovCv) };
+  globalThis.document = { createElement: () => (++canvases === 1 ? glCv : ovCv) };
 
   const under = { parentElement: { insertBefore() {} } };
   const shutter = createClocksShutter(under);
+  assert.equal(await made(shutter.prepare), true);
+  uploads.full = drawCalls.length = 0;
   const srcOverlay = { tagName: 'CANVAS', width: 3410, height: 2164 };
   const opts = {
     src: { width: 3410, height: 2164 }, W: 1705, H: 1082, mode: 0, geom: [852.5, 541, 490],

@@ -23,8 +23,10 @@ section('his notes of Fri 11 Dec 2026, 16:38 and 18:24: the Jets have the same l
       await P.waitForFunction((s) => window.orbiflow.state().sig === s, sig, { timeout: 15000 }).catch(() => null);
       await ready(P);
       await P.evaluate(() => window.orbiflow.setZoom(4));
-      await P.waitForFunction(() => window.orbiflow.fluid().zoomActive && window.orbiflow.fidelity.get().ppt / devicePixelRatio <= 1.65, null, { timeout: 12000 }).catch(() => null);
-      const q = await P.evaluate(() => ({ win: !!window.orbiflow.fluid().zoomActive, ppt: window.orbiflow.fidelity.get().ppt / devicePixelRatio }));
+      // (the laptop's own card has a window there. On a weaker one, as where a check draws in software, the piece's own ink may be as fine)
+      const look = () => { const f = window.orbiflow.fluid(); return { win: f.zoomActive || f.gpuClass !== 'desktop_high', ppt: window.orbiflow.fidelity.get().ppt / devicePixelRatio }; };
+      await P.waitForFunction(`(() => { const q = (${look})(); return q.win && q.ppt <= 1.65; })()`, null, { timeout: 30000 }).catch(() => null);
+      const q = await P.evaluate(look);
       fine.push(`${device.id} ${sig} ${q.ppt.toFixed(2)}`);
       if (!(q.win && q.ppt <= 1.65)) coarse.push(`${device.id}, ${sig}: a window of finer ink ${q.win}, ${q.ppt.toFixed(2)} CSS px to a texel`);
     }

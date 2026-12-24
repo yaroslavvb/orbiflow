@@ -29,7 +29,9 @@ function dyeFaceResUpdated({ isPhone, isTouch, gpuClass, curLowTier, tier, G, Gs
   const hiTablet = !curLowTier && !isPhone && (gpuClass === 'tablet_high' || (isTouch && gpuClass === 'desktop_high')) && t === 0;
   // (Sat 19 Dec 2026: a desk gives the sphere with no symmetry, the group of order 1, the large cube too)
   const anyGroup = hiDesk ? G >= 1 : G >= 2;
-  return ((hiDesk || hiTablet) && Gs.chartId !== 2 && anyGroup && (wPx || 0) >= 900) ? 768 : BASE_DYE_RES;
+  // (Wed 23 Dec 2026: at level 3, which a small card alone is given, the ink's cube is 320 at the most. No other cell moves)
+  const least = t === 3 && BASE_DYE_RES > 320 ? 320 : BASE_DYE_RES;
+  return ((hiDesk || hiTablet) && Gs.chartId !== 2 && anyGroup && (wPx || 0) >= 900) ? 768 : least;
 }
 
 // The four sides of a face that src/fluid-sphere-gl.js gave out at BASE (its lines 37-40). They moved into the plan
@@ -67,4 +69,11 @@ test('plan-fluid-sphere.js: a desk gives the sphere with no symmetry the large c
   assert.equal(plan.dyeFaceRes(tablet, args), 512, 'a tablet keeps the small cube for the group of order 1');
   assert.equal(plan.dyeFaceRes(tablet, { ...args, G: 2 }), 768, 'a tablet, a group');
   assert.equal(plan.dyeFaceRes(phone, { ...args, BASE_DYE_RES: 256 }), 256, 'a phone');
+});
+
+test('plan-fluid-sphere.js: at the lowest level the ink\'s cube has the share of a small card\'s that its picture has, and at the levels above it what it had', () => {
+  const view = (isPhone, isTouch, cls) => DEVICE_ROWS.find((r) => r.view.isPhone === isPhone && r.view.isTouch === isTouch && r.view.gpuClass === cls).view;
+  const cubes = (dev, base) => [0, 1, 2, 3].map((tier) => plan.dyeFaceRes(dev, { curLowTier: false, tier, G: 12, Gs: { chartId: 0 }, wPx: 1335, BASE_DYE_RES: base }));
+  for (const [isTouch, cls] of [[false, 'desktop_igpu'], [true, 'mobile_mid'], [true, 'mobile_low']]) assert.deepEqual(cubes(view(false, isTouch, cls), 512), [512, 512, 512, 320], cls);
+  assert.deepEqual(cubes(view(true, true, 'mobile_low'), 256), [256, 256, 256, 256], 'a phone\'s is less already');
 });

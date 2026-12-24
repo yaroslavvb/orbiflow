@@ -54,11 +54,45 @@ export function steppedClock() {
   };
   const mine = new RawChannel(); let waiting = null; mine.port1.onmessage = () => { const w = waiting; waiting = null; if (w) w(); };
   S.tick = () => new Promise((r) => { waiting = r; mine.port2.postMessage(0); });
+  // (a frame of the Jets lasts until the card is through with what it was given: on a screen the card has a sixtieth of a second for it,
+  // and here the next frame would come at once. What waits for a fence, as the first draws of the Jets' programs do, src/first-draw.js,
+  // then comes after as many frames on every machine)
+  const P = WebGL2RenderingContext.prototype, fence = P.fenceSync, fences = [];
+  P.fenceSync = function (...a) { const sync = fence.apply(this, a); if (sync && this.canvas.className === 'fluid-gl') fences.push([this, sync]); return sync; };
+  const through = async () => {
+    const until = real() + 20000;
+    for (const [gl, sync] of fences.splice(0)) while (real() < until && gl.isSync(sync) && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) await S.tick();
+  };
   S.now = () => now;
-  S.frame = async (act = null) => { after = 0; const a = real(); if (act) act(); advance(1000 / 60); const d = real() - a; await S.tick(); await S.tick(); return d + after; };
+  S.frame = async (act = null) => { after = 0; const a = real(); if (act) act(); advance(1000 / 60); const d = real() - a; await S.tick(); await S.tick(); await through(); return d + after; };
   S.frames = async (n) => { for (let i = 0; i < n; i++) await S.frame(); };
+  // (the Jets put on have their picture: what stood before stands until each of their programs has been drawn with, src/fluid-loop.js)
+  S.pictured = async () => { const until = real() + 20000; while (real() < until && window.orbiflow.fluid().awaited) await S.frame(); };
   // (a change of address is told by the browser in a task of its own, and a worker answers in one)
   S.breathe = async (n = 20) => { for (let i = 0; i < n; i++) await S.tick(); };
+  // (a program is there by the frame after the one it was begun in, as a card has it in the tens of milliseconds that it takes. The
+  // page asks for one until it is, src/programs-ahead.js, and here it was as many frames as this machine's own card needed)
+  const GL2 = WebGL2RenderingContext.prototype, link = GL2.linkProgram, gone = GL2.deleteProgram, linking = new Map(), frame = S.frame;
+  GL2.linkProgram = function (p) { linking.set(p, this); return link.call(this, p); };
+  GL2.deleteProgram = function (p) { linking.delete(p); return gone.call(this, p); };
+  S.frame = async (act) => {
+    const ms = await frame(act), until = real() + 20000;
+    for (const [p, gl] of linking) {
+      const ext = gl.getExtension('KHR_parallel_shader_compile');
+      while (ext && real() < until && linking.has(p) && !gl.isContextLost() && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)) await S.tick();
+      linking.delete(p);
+    }
+    return ms;
+  };
+  // (until nothing is in the making. At rest until nothing has been for more than a second: what one press can bring is made one thing
+  // after another, each once nothing has been drawn for a second, src/page-copies.js. In Play nothing is, and it goes no further than it must)
+  S.made = async () => {
+    const f = () => window.orbiflow;
+    for (let i = 0, still = 0; i < 1200 && still < 75; i++) {
+      if (f()?.shaders?.().active) still = 0; else if (f()?.state?.().moving) return; else still++;
+      await S.frame();
+    }
+  };
 }
 
 /** The light of the picture: every canvas of the Pattern pane laid on one, in linear light, and two frames compared. */

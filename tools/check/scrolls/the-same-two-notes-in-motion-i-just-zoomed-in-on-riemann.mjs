@@ -25,6 +25,7 @@ section('the same two notes, in motion ("I just zoomed in on Riemann sphere"; "z
         const at = (u) => ({ z: c.z * Math.pow(c.ratio || 1, -u), R: mul(turn([0.6, 0.8, 0], c.ratio ? 0 : (-u * c.far) / (R0 * c.z)), turn([1, 0, 0], Math.PI - c.off)) });
         const draw = (p, shutter, t) => P.draw({ set, W, H, dpr: 2, G: EC.euclidChartGeom('riemann', W, H, { subtype: 'wallpaper', zoom: p.z, riemannView: p.R }), V, kinds, still: true, dark: true, ground: [19, 19, 23], shutter, at: t });
         const read = () => { const g = document.querySelector('.clocks-ball').getContext('webgl2'), d = new Uint8Array(16 * W * H), o = new Float32Array(12 * W * H); g.readPixels(0, 0, 2 * W, 2 * H, g.RGBA, g.UNSIGNED_BYTE, d); for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { o[j] = LIN[d[i]]; o[j + 1] = LIN[d[i + 1]]; o[j + 2] = LIN[d[i + 2]]; } return o; };
+        for (let i = 0; i < 500 && !P.prepare(); i++) await new Promise((f) => setTimeout(f, 10));     // (its programs are made between the pictures)
         if (!draw(at(2), 2, 0)) return [{ why: 'no picture' }];
         draw(at(1), 2, 16.7); draw(at(0), 2, 33.4);
         const got = read(), n = P.stats().moments, scale = P.stats().scale, soft = Math.max(0, P.steps() - 1), sum = new Float64Array(got.length); let all = 0;

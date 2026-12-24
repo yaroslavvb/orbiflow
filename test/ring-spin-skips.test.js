@@ -10,11 +10,13 @@ import { euclidChartGeom, projectEuclid, unprojectEuclid } from '../src/euclid-c
 import { baseFluidDomain, picToDomMatrix, tcPlanOn } from '../src/fluid-domain.js';
 import { printOf } from '../src/prints.js';
 import { createClocksView } from '../src/clocks-view.js';
+import { clockMesh } from '../src/clocks-mesh-gl.js';
 import { createDisc } from '../src/disc.js';
 import { ringTravelPx } from '../src/chain-gl-geom.js';
 import { SOFT_FROM_PX, softEnd } from '../src/exposure.js';
 import { eMaxTravelPx } from '../src/vendor/motion/motion-60hz.js';
 import { pick } from '../tools/lib/devices.mjs';
+import { made } from './support/made.js';
 
 const EXPECTED_RING_COPIES = {
   ii: 8,
@@ -252,7 +254,7 @@ function installDomEnv(t, W = PIC_W, H = PIC_H, dpr = PIC_DPR) {
   return { c2, clocksCv, getGL: () => glRef };
 }
 
-test('Principle 0 sweep: all 7 friezes on Clocks in chart=ring keep exact copy counts, zero pops, zero re-walks, and sub-2ms mesh build across 64 spin angles at iPad size', (t) => {
+test('Principle 0 sweep: all 7 friezes on Clocks in chart=ring keep exact copy counts, zero pops, zero re-walks, and sub-2ms mesh build across 64 spin angles at iPad size', async (t) => {
   const { clocksCv } = installDomEnv(t);
   const Ge = euclidChartGeom('ring', PIC_W, PIC_H, { subtype: 'frieze', zoom: 1 });
 
@@ -262,6 +264,7 @@ test('Principle 0 sweep: all 7 friezes on Clocks in chart=ring keep exact copy c
     m.st.view = [1, 0, 29.9048287, 0, 1, 0];
     const base = baseFluidDomain(m);
     const gl = makeTrackingWebGL2(clocksCv);
+    assert.ok(await made(() => clockMesh(gl)));
     let popEvents = 0;
     let toPointCalls = 0;
 
@@ -326,11 +329,12 @@ test('Principle 0 sweep: all 7 friezes on Clocks in chart=ring keep exact copy c
   }
 });
 
-test('Principle 0 sweep: spinning all 7 friezes on Clocks in chart=ring uses native WebGL2 mesh + ring marks with ZERO gl.texSubImage2D and drsScale=1.0', (t) => {
+test('Principle 0 sweep: spinning all 7 friezes on Clocks in chart=ring uses native WebGL2 mesh + ring marks with ZERO gl.texSubImage2D and drsScale=1.0', async (t) => {
   const { c2, clocksCv, getGL } = installDomEnv(t);
   const disc = createDisc(c2);
   const gl = getGL();
   assert.ok(gl, 'WebGL2 context initialized on chain-gl canvas');
+  assert.ok(await made(() => clockMesh(gl)));
 
   const ringMotion = {
     kind: 'E',
@@ -508,10 +512,11 @@ test('ringTravelPx clamps travel to the frieze outer radius instead of empty vie
   assert.equal(softEnd(clampedTravel, 2, clampedTravel, PIC_H), 0, 'clamped outer-ring travel stays below SOFT_FROM_PX so softEnd stays 0');
 });
 
-test('Principle 0 sweep: Clocks across Euclidean wallpaper groups in chart=plane uses native WebGL2 mesh under translation & 2-finger spin with ZERO gl.texSubImage2D', (t) => {
+test('Principle 0 sweep: Clocks across Euclidean wallpaper groups in chart=plane uses native WebGL2 mesh under translation & 2-finger spin with ZERO gl.texSubImage2D', async (t) => {
   const { c2, clocksCv, getGL } = installDomEnv(t);
   const disc = createDisc(c2);
   const gl = getGL();
+  assert.ok(await made(() => clockMesh(gl)));
 
   const spinMotion = {
     kind: 'E',
@@ -576,13 +581,14 @@ test('Principle 0 sweep: Clocks across Euclidean wallpaper groups in chart=plane
   }
 });
 
-test('clocks-view copy audit resets cleanly across viewport resizes (Pattern -> Surface -> dec=0 -> Pattern without false lost increment)', (t) => {
+test('clocks-view copy audit resets cleanly across viewport resizes (Pattern -> Surface -> dec=0 -> Pattern without false lost increment)', async (t) => {
   const { clocksCv } = installDomEnv(t);
   let curW = 1160, curH = 870;
   let Ge = euclidChartGeom('plane', curW, curH, { subtype: 'wallpaper', zoom: 1 });
   const m = makeModel('333');
   const base = baseFluidDomain(m);
   const gl = makeTrackingWebGL2(clocksCv);
+  assert.ok(await made(() => clockMesh(gl)));
 
   const fakeDisc = {
     canvas: { width: curW * PIC_DPR, height: curH * PIC_DPR },

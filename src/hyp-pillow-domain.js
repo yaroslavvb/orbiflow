@@ -65,31 +65,30 @@ function makeDef(orders) {
   return { ...define('pillow ' + nameOf(orders), 'pillow', polygon, orders.map(() => 1)), steps: 2 };
 }
 
+/** The cell of a pillow of these orders, which says that there is one. The page asks that as a name is typed, in the Pattern too. */
 function getPillowBase(orders) {
   const key = pillowKeyOf(orders);
   if (!key) return null;
   if (baseCache.has(key)) return baseCache.get(key);
   let base = null;
   try {
-    const def = makeDef(orders);
-    const O = buildOrbifold(def);
-    const D = buildDomain(O, O.seedOf(def.presets[0]));
-    const mesh = buildMesh(O, D, { density: 'fan', edgeStep: Math.min(0.02, Math.sqrt(O.area) / LINE_STEPS) });
-    if (mesh.n > 65535) {
-      baseCache.set(key, null);
-      return null;
-    }
-    const fold = createFold(O, D, mesh, { plump: PLUMP[nameOf(orders)] });
+    const O = buildOrbifold(makeDef(orders));
     const srcCones = O.K.verts.map((P, i) => ({ P, order: O.features[i].order }));
     // Check that the root cell fits comfortably inside the disc and has finite vertices.
-    if (srcCones.every((c) => Number.isFinite(c.P[0] + c.P[1] + c.P[2]) && c.P[2] >= 1)) {
-      base = { key, O, D, mesh, fold, srcCones };
-    }
+    if (srcCones.every((c) => Number.isFinite(c.P[0] + c.P[1] + c.P[2]) && c.P[2] >= 1)) base = { key, name: nameOf(orders), O, srcCones };
   } catch {
     base = null;
   }
   baseCache.set(key, base);
   return base;
+}
+
+/** ... and its tile, meshed and folded: made once, when the pillow is first drawn. */
+function laidOut(base) {
+  if (base.fold) return base;
+  const { O } = base, D = buildDomain(O, O.seedOf(O.presets[0]));
+  const mesh = buildMesh(O, D, { density: 'fan', edgeStep: Math.min(0.02, Math.sqrt(O.area) / LINE_STEPS) });
+  return Object.assign(base, { D, mesh, fold: createFold(O, D, mesh, { plump: PLUMP[base.name] }) });
 }
 
 // Find an exact Lorentz isometry mapping the kaleidoscope cell's cone vertices `src`
@@ -153,6 +152,14 @@ function geoCones(model) {
   return { dst, hex0Count };
 }
 
+/** The motion that lays the cell of the model's pillow on it, corner on cone point; null where it has none, or stands with another Length or Twist. */
+function isoOf(model) {
+  const cones = isHypPillow(model) && geoCones(model);
+  return cones ? matchIsometry(getPillowBase(model.st.orders).srcCones, cones.dst, cones.hex0Count) : null;
+}
+/** Is the printed pillow this surface's drawing? */
+export const drawsHypPillow = (model) => !!isoOf(model);
+
 /**
  * Build the exact Lorentz-isometry domain correspondence for a finite-cone hyperbolic pillow.
  * The disc is the unfolded tile's own; `view` carries `model.geo`'s Pattern world into it.
@@ -161,15 +168,10 @@ function geoCones(model) {
  * (e.g. a non-zero twist/length on `3333`) so callers can cleanly keep the 3D Figure.
  */
 export function hypPillowDomain(model) {
-  if (!isHypPillow(model)) return null;
-  const base = getPillowBase(model.st.orders);
-  if (!base) return null;
-  const cones = geoCones(model);
-  if (!cones) return null;
-  const iso = matchIsometry(base.srcCones, cones.dst, cones.hex0Count);
+  const iso = isoOf(model);
   if (!iso) return null;
 
-  const { mesh } = base;
+  const base = laidOut(getPillowBase(model.st.orders)), { mesh } = base;
   const rootM = mesh.pieces[mesh.root].M;
   // The domain's disc is the open tile's own, its seed in the middle, so that the fold ends on it without a turn or a slide (until
   // Tue 22 Dec 2026 it was the Pattern's world, where the tile lay askew, and the tile shrank through its middle on the way there).
@@ -204,6 +206,7 @@ export function createHypPillowMesh(domain) {
     seams: closedSeams(raw),
     fillAt: (t) => { fold.fill(t, raw); return raw; },
     getFrame: (t) => (t === 1 ? closedFrame : frameOf(raw, n, 1)),
+    leaves: { places: srcMesh.X, piece: Uint8Array.from(srcMesh.piece, (p) => +(p !== srcMesh.root)), cellAt: srcMesh.U },
   });
 }
 

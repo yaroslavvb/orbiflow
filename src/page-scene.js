@@ -10,6 +10,7 @@ import { framesOf, fixedEuclidFigures } from './commas.js';
 import { createPageSceneReach } from './page-scene-reach.js';
 import { createPageWeave } from './page-weave.js';
 import { sceneByFeature, mirrorCorners } from './scene-by-feature.js';
+import { createKeptMarks } from './marks-kept.js';
 
 export { WEAVE };
 
@@ -47,6 +48,7 @@ export function createSceneHelper(deps) {
     ensureCommas, layCorners, setSceneState,
   } = deps;
   const { sceneRadius, walkOf } = createPageSceneReach(deps);
+  const marksScene = createKeptMarks();
   const { wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf } = createPageWeave(deps, { sceneRadius });
 
   /** The strands of the print that is on, or the outlines of its cells (opts.outlines): an entry for every feature, or for every tile. */
@@ -75,9 +77,10 @@ export function createSceneHelper(deps) {
     return out;
   }
 
-  // (marksAlone: over the folding painter's half-plane only the marks are drawn from the scene, page-draw2-plane.js, so only
-  // the copies large enough to have one are walked, as for the Jets. Such a scene answers nothing else. 'ahead': they are
-  // walked while nothing moves, so that the first frame of a drag finds them, and nothing that stands is touched.)
+  // (marksAlone: over the folding painter's half-plane only the marks are drawn from the scene, page-draw2-plane.js, as over the
+  // Jets, which walkOf sees by itself: they are listed by marks-kept.js, moved from picture to picture. Such a scene answers
+  // nothing else, and counts as stale: ensureScene makes a whole one for whoever asks. 'ahead': they are listed while nothing
+  // moves, so that the first frame of a drag finds them, and nothing that stands is touched.)
   // (whole: with all that stands in it, for whoever asks it of a place: a frame of a print that is laid by tiles alone
   // has the tiles and no more, page-scene-reach.js, tilesAlone)
   function buildSceneForCurrent(preRaw = null, sliding = false, moving = false, allowOnlyLines = false, marksAlone = false, whole = false) {
@@ -98,7 +101,8 @@ export function createSceneHelper(deps) {
       setSceneState(raw, true, true, moves, encode(m));
       return { raw, frames: [], euclidCommas: null, onlyLines: true };
     }
-    const raw = preRaw || scene(m, walk.rBase, walk.tilesAlone ? { ...walk, onlyLines: true } : walk);
+    const marks = walk.marksAlone ? marksScene(m, walk, page.view.feats, page.view.featAt) : null;
+    const raw = marks || preRaw || scene(m, walk.rBase, walk.tilesAlone ? { ...walk, onlyLines: true } : walk);
     if (marksAlone === 'ahead') return null;
     if (walk.onlyLines) {
       setSceneState({ ...raw, cones: [], funnels: [], rims: [], ideal: [] }, true, true, moves, encode(m));
@@ -107,15 +111,15 @@ export function createSceneHelper(deps) {
     // Extended Euclidean scene ALREADY merges corners & o's center into raw.cones and keeps band rims in raw.rims!
     const euclidCommas = m.kind === 'E' && m.euclid ? fixedEuclidFigures(m.st, styleOf()) : null;
     const frames = euclidCommas ? euclidCommas.frames : framesOf(m, figureTheta());
-    const sc = euclidCommas ? raw : sceneByFeature(raw, m, page.view.feats, page.view.featAt, frames);
+    const sc = euclidCommas || marks ? raw : sceneByFeature(raw, m, page.view.feats, page.view.featAt, frames);
     if (figured(page.print.kind)) {
       const corners = mirrorCorners(m);
       ensureCommas();
       if (page.print.corner.length !== corners.length) layCorners(corners);
     }
     sc.mirrorsUnder = !!walk.mirrorsUnder;
-    setSceneState(sc, !!marksAlone, walk.tilesAlone, moves, encode(m));
-    return { raw, frames, euclidCommas, onlyLines: false, rBase: walk.rBase, rFade: walk.rFade };
+    setSceneState(sc, !!marks || !!marksAlone, walk.tilesAlone, moves, encode(m));
+    return { raw, frames, euclidCommas, onlyLines: false, marksAlone: !!marks, rBase: walk.rBase, rFade: walk.rFade };
   }
 
   /** The scene as the pattern stands, made now where the one that is kept is of another surface or place, or of its lines alone. */

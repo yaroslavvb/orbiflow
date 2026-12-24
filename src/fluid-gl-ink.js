@@ -16,7 +16,7 @@
 
 import { defineFlag, flag } from './flags.js';
 import {
-  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, blendInkIntoCurGLSL,
+  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, blendInkIntoCurGLSL, FOLD_DYE_GLSL,
 } from './fluid-shaders-common.js';
 import { COLOR_TWIST_GLSL } from './fluid-shaders-sim.js';
 import { createGlBuffer } from './gl-utils.js';
@@ -168,7 +168,7 @@ export const INK_H_VS = GLSL_HDR + WALL_UBO_GLSL + INK_TILE_VS_GLSL + `
 uniform sampler2D uFoldDye;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
-uniform int uWallCount;` + HYP_MINKOWSKI_GLSL + H_NEAR_GLSL + `
+uniform int uWallCount;` + HYP_MINKOWSKI_GLSL + H_NEAR_GLSL + FOLD_DYE_GLSL + `
 void main() {
   vec2 lo, hi;
   tileTexels(lo, hi);
@@ -179,7 +179,7 @@ void main() {
     vec2 far = vec2((k & 1) == 0 ? lo.x - 1.5 : hi.x + 1.5, (k & 2) == 0 ? lo.y - 1.5 : hi.y + 1.5) / res;
     circle = max(circle, spread(z, inDisc(uvToZ(far, uDomCenter, uDomHalf))));
   }
-  vec4 f = texelFetch(uFoldDye, ivec2(mid), 0);
+  vec4 f = foldDye(texelFetch(uFoldDye, ivec2(mid), 0));
   vec3 q = fromDisc(uvToZ(f.z > 0.5 ? uv : f.xy, uDomCenter, uDomHalf));
   float sinhC = sqrt(circle * (circle + 2.0)), inside = 1e6;
   for (int i = 0; i < 48; i++) {
@@ -197,10 +197,10 @@ void main() {
 export const INK_H_FS = INK_FS_HEAD + `
 uniform sampler2D uFoldDye;
 uniform vec2 uDomCenter;
-uniform vec2 uDomHalf;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + `
+uniform vec2 uDomHalf;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
-  vec4 f = texelFetch(uFoldDye, ivec2(gl_FragCoord.xy), 0);
+  vec4 f = foldDye(texelFetch(uFoldDye, ivec2(gl_FragCoord.xy), 0));
   bool isHome = f.z > 0.5;
   vec2 uvDom = isHome ? uv : f.xy;
   vec2 z = uvToZ(uvDom, uDomCenter, uDomHalf);
@@ -305,8 +305,17 @@ export function createFluidInk(gl) {
     f[o] = x; f[o + 1] = y; f[o + 2] = z; f[o + 3] = ink;
   }
 
+  /** The block that the ink's programs read, on its slot. It is there before any ink is: they are drawn with once ahead (fluid-gl-warm.js). */
+  function seat() {
+    if (ubo) return;
+    ubo = createGlBuffer(gl, gl.UNIFORM_BUFFER, INK_FLOATS * 4, gl.DYNAMIC_DRAW);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, 2, ubo);
+    gl.bindBuffer(gl.UNIFORM_BUFFER, null);
+  }
+
   return {
     stats: () => ({ ...pack }),
+    seat,
 
     /**
      * Read the queue: every spot's colour once, and the copies of it that come near the piece.
@@ -330,7 +339,7 @@ export function createFluidInk(gl) {
     /** Give the card the numbers of the i-th draw (once, for whichever picture is laid first). */
     upload(i) {
       if (onCard === i) return;
-      if (!ubo) ubo = createGlBuffer(gl, gl.UNIFORM_BUFFER, INK_FLOATS * 4, gl.DYNAMIC_DRAW);
+      seat();
       gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
       gl.bufferSubData(gl.UNIFORM_BUFFER, 0, chunks[i].buf);
       gl.bindBufferBase(gl.UNIFORM_BUFFER, 2, ubo);
@@ -454,7 +463,7 @@ export function createZoomInk(gl, { tiles, passes }) {
   const passesMade = () => made.every(Boolean);
   return {
     list: {
-      getSplatFsList: () => (first ? [tiles] : passes),
+      getSplatFsList: () => (first ? [{ ...tiles, into: 'ink' }] : passes),
       onAssignSplat: (i, p) => { if (first) tilesP = bindInkBlock(gl, p); else made[i] = p; },
       onSplatReady: () => (first ? !!tilesP : passesMade()),
     },

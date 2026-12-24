@@ -6,7 +6,7 @@
 //   itemOf(list, param), horoFeature(meta, param)   what the number in a way's id stands for (play-ways.js, meta)
 //   cachedGeodesicPeriod(m, F, kind)     how long a closed line is; 0 where it does not close
 //   pickMirrorLine, pickOrbitTarget, pickCutTarget   the mirror, the point, the cut
-//   mirrorNear(m), glideNear(m, item), cuspNear(sc, f)   the picture's own, where the surface's group names no generator for the way
+//   mirrorNear(m), glideNear(m, item), cuspNear(m, f)   the picture's own, where the surface's group names no generator for the way
 
 import { findLocalPatternLine, frameOfLine, findGeodesicPeriod, UPRIGHT } from './play-line.js';
 import { inSenseOf, lineAt } from './play-keep.js';
@@ -19,6 +19,7 @@ import { cuspReach } from './weave.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { seenIso } from './play-iso.js';
 import { linesAbout } from './play-weave.js';
+import { copyNear } from './place-target.js';
 
 export function coneFeaturesOf(m) {
   if (!m || m.kind === 'B') return [];
@@ -78,8 +79,8 @@ export function mirrorNear(m) {
   return nearestOf(sides, (n) => Math.abs(n[2]));
 }
 
-/** The cusp nearest the middle in the scene sc: the feature f's, or any (f null). */
-export const cuspNear = (sc, f) => nearestOf(sc.ideal, (c) => (!c.tip && (f === null || c.f === f) ? c.X[2] : Infinity));
+/** The cusp nearest the middle of the picture, the feature f's or any (f null); null on a surface that has none. */
+export const cuspNear = (m, f) => (m.st.orders.includes(Infinity) ? copyNear(m, 6, (sc) => nearestOf(sc.ideal, (c) => (f === null || c.f === f ? c.X[2] : Infinity))) : null);
 
 export function createWayPicks({ deps, view, weaves, getTcBase }) {
   const periodCache = new Map();
@@ -118,13 +119,11 @@ export function createWayPicks({ deps, view, weaves, getTcBase }) {
       for (const c of sc.corners || []) if (names.has(`corner:${c.k}`)) out.push({ p: c.p, order: (m.st.corners && m.st.corners[c.k]) || order || 2 });
       return out;
     };
-    let points = pointsIn(scene(m, 6, { cache: false }));
-    if (!points.length && m.kind === 'H') points = pointsIn(scene(m, 10, { cache: false }));
-    if (!points.length) return null;
-    if (m.kind === 'H') points.sort((a, b) => a.p[2] - b.p[2] || b.order - a.order);
-    else if (m.kind === 'S') points.sort((a, b) => b.p[2] - a.p[2] || Math.abs(b.p[1]) - Math.abs(a.p[1]));
-    else points.sort((a, b) => Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1]));
-    return points[0];
+    const first = (sc, before) => pointsIn(sc).sort(before)[0] || null;
+    if (m.kind === 'H') return copyNear(m, 10, (sc) => first(sc, (a, b) => a.p[2] - b.p[2] || b.order - a.order));
+    return first(scene(m, 6, { cache: false }), m.kind === 'S'
+      ? (a, b) => b.p[2] - a.p[2] || Math.abs(b.p[1]) - Math.abs(a.p[1])
+      : (a, b) => Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1]));
   }
 
   function pickCutTarget(m, meta, idx) {

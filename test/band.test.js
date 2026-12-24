@@ -7,11 +7,12 @@ import { bandBeyond, bandCurve, bandLineScale, bandMotion, bandPoint, bandReachS
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { computeHypSampleAndJacobian } from './support/domain-gl-reference.js';
 import { bandDepthOf, bandLineOf, bandLines, bandPlayLine, heldLevel, layLevel, layPart, levelLineIs, nearerWayUp, standOnBand } from '../src/band-line.js';
-import { cutsOf, featuresOf, fence, makeModel, parseSignature, setLen, setTw, shift } from '../src/model.js';
+import { cutsOf, featuresOf, fence, makeModel, parseSignature, recentre, setLen, setTw, shift } from '../src/model.js';
 import { funnelAt, funnelled } from '../src/tree.js';
 import { planPainter, settle } from '../src/plan-pattern.js';
 import { usesScrollLayout } from '../src/print-kinds.js';
-import { rims, scene, setUhpViewport } from '../src/pattern.js';
+import { protoStats, rims, scene, setUhpViewport } from '../src/pattern.js';
+import { createKeptMarks } from '../src/marks-kept.js';
 import { rimsMapToCollar } from '../src/page-scene.js';
 import { bandMaxTravelPx, uhpMob4 } from '../src/chain-gl-geom.js';
 import { I3, ORIGIN, apply, dist, frameAt, inv, matDiff, mdot, mul, rot, ty } from '../src/hyp.js';
@@ -98,6 +99,22 @@ test('every hyperbolic surface has a line for the band: a funnel\'s waist, or a 
   // whose shortest loop is longer than the picture is wide show nine tenths of one
   const few = wide.filter((w) => !/^pixel-/.test(w) || Number(w.split(' ')[2]) < 0.86), short = new Set(wide.map((w) => w.split(' ')[1]));
   assert.ok(few.length === 0 && short.size <= 7, `less than a repeat in sight: ${wide.join(', ')}`);
+});
+
+test('Reload pressed again on the band: the same motion from home, and the tiles are not walked for it a second time; with a slider moved they are', () => {
+  for (const sig of ['2223', '*239', '*237', '2*32', '3333', 'of', 'ooo']) {
+    const m = makeModel(sig), from = [];
+    const walked = (f) => { let n = 0; const { nb } = m.geo, was = nb.slice(); was.forEach((l, y) => { nb[y] = { get 0() { n++; return l[0]; }, get 1() { n++; return l[1]; } }; }); try { f(); } finally { was.forEach((l, y) => { nb[y] = l; }); } return n; };
+    const press = () => { recentre(m); return walked(() => { from.push(standOnBand(m)); }); };
+    const first = press(), again = press();
+    assert.deepEqual(from[1], from[0], sig);
+    assert.ok(again < 12 && first > 3 * again, `${sig}: ${first} tiles, then ${again}`);
+    const cut = cutsOf(m).find((c) => c.len);
+    if (!cut) continue;
+    setLen(m, cut.id, cut.len * 1.3); recentre(m);
+    const n = makeModel(sig); setLen(n, cut.id, cut.len * 1.3); recentre(n);
+    assert.deepEqual(standOnBand(m), standOnBand(n), `${sig}: its cut longer, it stands as a surface opened so`);
+  }
 });
 
 test('a cut lays the band on its waist, the shortest of them; a slider moves the surface and the line stays level where it was', () => {
@@ -225,9 +242,10 @@ test('the copies that are walked for the band\'s picture have every band, mark a
         const got = scene(m, R, { uhpCull: { band: true, cosA: 1, sinA: 0, maxDen: Math.max(10, G.S * er), uMax: G.W / (2 * G.S) + er * 0.65 + 1.5 } }), have = list(got), haveSides = sides(got).map(mid);
         seen += want.length + wantSides.length;
         // (and the walk for the marks alone, over the other painter's moving picture: every mark of 11.25 px and more)
-        const few = scene(m, R, { uhpCull: { band: true, cosA: 1, sinA: 0, maxDen: Math.max(10, (G.S * Math.exp(0.27)) / 8), uMax: G.W / (2 * G.S) + Math.exp(0.27) * 0.65 + 1.5, reach: 0.12, marksOnly: true, apart: true } });
+        const was = protoStats.addedTiles, few = createKeptMarks()(m, { rBase: R, uhpCull: { band: true, cosA: 1, sinA: 0, maxDen: Math.max(10, (G.S * Math.exp(0.27)) / 8), uMax: G.W / (2 * G.S) + Math.exp(0.27) * 0.65 + 1.5, reach: 0.12, marksOnly: true } }, feats, new Map(feats.map((x) => [x.key, x])));
+        const walked = protoStats.addedTiles - was;
         for (const c of whole.cones) { projectInto(G, c.p, at); if (c.port || at[2] < 11.25 || at[0] < 0 || at[0] > G.W || at[1] < 0 || at[1] > G.H) continue; marks++; if (!few.cones.some((q) => q.f === c.f && dist(q.p, c.p) < 1e-4)) missing.push(`the mark ${c.f} at ${at.slice(0, 2).map(Math.round)} (${along}, ${depth}), of the marks' own walk`); }
-        assert.ok(few.tiles.length <= got.tiles.length, `${sig}: the marks alone walk ${few.tiles.length} copies, the picture ${got.tiles.length}`);
+        assert.ok(walked > 0 && walked <= got.tiles.length, `${sig}: the marks alone walk ${walked} copies, the picture ${got.tiles.length}`);
         for (const c of want) if (!have.some((q) => q.f === c.f && dist(q.p, c.p) < 1e-4)) missing.push(`the feature ${c.f} at ${project(G, c.p).slice(0, 2).map(Math.round)} (${along}, ${depth})`);
         for (const s of wantSides) { const c = mid(s); if (!haveSides.some((q) => dist(q, c) < 1e-3)) missing.push(`a side at ${project(G, c).slice(0, 2).map(Math.round)} (${along}, ${depth})`); }
       }

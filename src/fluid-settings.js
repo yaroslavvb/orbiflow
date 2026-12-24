@@ -112,8 +112,8 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
       loop.jetsLook = setJetLook(next);
       if (deps.getPrintKind() === 'jets') { fluidGL.setTuning(jetEngineFor(loop.fluidDomain)); loop.fluidNeedsRender = true; reqFrame('jets-look'); }
     }
-    syncUI();
-    if (!quiet && deps.onJetsLook) deps.onJetsLook(loop.jetsLook);
+    // (an address that is being opened asks quietly: the stage's words are another print's until the loop has heard of this one, fluid-loop.js, applyOnLoad)
+    if (!quiet) { syncUI(); if (deps.onJetsLook) deps.onJetsLook(loop.jetsLook); }
     return loop.jetsLook;
   }
 

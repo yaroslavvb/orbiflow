@@ -172,7 +172,6 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       ctx, 'lastViewH', existingHypZoom, hStep, currentDomain,
       { ...want, parentPhysPpt: parentPpt },
       { ...want, parentPpt, parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.dyeFbo.read, parentDyeRes: DYE_RES, simTime, dt: ctx.lastStepDt, ...(isFade ? null : { dyeOnly: ctx.dyeOnly }) },
-      shut, activePlayOrPaintH, activeMovingTouch,
     );
   }
 

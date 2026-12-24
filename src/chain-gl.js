@@ -18,6 +18,7 @@ import {
   probeFormat, safeDel, sizeCanvas,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
+import { programsAhead, programsAtOnce } from './programs-ahead.js';
 import {
   GROUND_VS, GROUND_FS, RIBBON_VS, RIBBON_FS, DOT_VS, DOT_FS, BAND_FIELD_VS, BAND_FIELD_DOT_VS, BAND_FIELD_FS, LINE_FIELD_FS,
   CONE_VS, CONE_FS, FUNNEL_VS, FUNNEL_FS, FUNNEL_CUFF_FS, CUSP_FILL_VS, CUSP_FILL_FS,
@@ -63,11 +64,15 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // Peirce's square, or on another of the ball's sheets, showed the canvas's picture, of wider bands, until its programs came.
   let warmAsked = null;
   const onShadersReady = () => { if (warmAsked) warmSpherePass(warmAsked); if (tellReady) tellReady(); };
+  // Opening the context waits for whatever the card is at, 5 to 380 ms. An owner that is told when a picture wants it opens
+  // it between two (open): the picture is painted on the canvas until then, as it is while the programs compile.
+  const tellWanted = opts && typeof opts.onWanted === 'function' ? opts.onWanted : null;
   let compileJob = null;
   let warmJob = null;
   const cancelAsyncJobs = () => {
     if (compileJob) { compileJob.cancel(); compileJob = null; }
     if (warmJob) { warmJob.cancel(); warmJob = null; }
+    chartShutter.forget(); fieldPrograms.forget();
   };
   const glCanvas = document.createElement('canvas');
   glCanvas.className = 'chain-gl';
@@ -119,13 +124,13 @@ export function createChainGL(overlayCanvas, opts = {}) {
   };
 
   let poolDpr = 1, blurScales = DRS_TIERS.slice(), sharpScales = DRS_TIERS.slice();
-  let bandFieldP = null, bandDotP = null, lineFieldP = null;   // (made when a field is first asked for: renderToFbo, opts.bandField and opts.lineField)
+  let bandFieldP = null, bandDotP = null, lineFieldP = null;   // (made ahead of the first field: fieldPrograms)
   let groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, flowChartP, flowDiscFastP, flowPlaneFastP, sheetFillP, sheetLineP;
   let emptyVao, sheetInstVbo, instVbo, loInstVbo, midInstVbo, tinyInstVbo, dotVbo, dotSlot, coneVbo, coneVao, funnelVbo, funnelVao, lineVbo, lineVao, lineStripVbo, lineStripVao, lineLongVao, flatVbo, flatVao;
   let weaveStripVbo, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao;
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
   const chartSlots = [], meshSlots = [], chartUploadSlots = [], sharpDrsSlots = [], ringAnchorSlots = [];
-  let flowEChartP = null;   // (made when a frame first asks for it: ensureEChartProg; false where the device refused it)
+  let flowEChartP = null;   // (made ahead of the frame that needs it: chartShutter)
   const echartMat = new Float32Array(9);
   let meshCopy = null, gather = null, externalTmpSlot = null, srgbLinSlot = null, activeChartSlot = null, chartSrcFlipped = false, sharpAnchorSlot = null, sharpAnchorMeta = null, ringAnchorMeta = null;
   let lastPreparedW = 0, lastPreparedH = 0, lastPreparedDpr = 0;
@@ -333,7 +338,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     activeChartSlot = s;
     chartSrcFlipped = false;
     const w = Math.max(s.w, chartSlots[0].w), h = Math.max(s.h, chartSlots[0].h);
-    if (!s.sharpSrgb || !ensureMeshCopyProg() || (w > s.w && !ensureGatherProg())) { clearTarget(gl, s.sharpFbo, s.w, s.h); return null; }
+    if (!s.sharpSrgb || !meshCopy || (w > s.w && !gather)) { clearTarget(gl, s.sharpFbo, s.w, s.h); return null; }
     shownTarget = sizeTarget(shownTarget, w, h, false);
     clearTarget(gl, shownTarget.fbo, w, h);
     return shownTarget;
@@ -514,20 +519,27 @@ export function createChainGL(overlayCanvas, opts = {}) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  // The flat pattern's shutter on the projective chart and on Riemann's sphere (e-chart-motion.js; FLOW_ECHART_FS).
-  // Made when a frame first asks for it, apart from the batch of initResources, so that a device that refuses it loses
-  // this shutter alone: those frames are then drawn sharp, as all of them were before.
-  function ensureEChartProg() {
-    if (flowEChartP === false) return false;
-    if (!flowEChartP) {
-      try {
-        [flowEChartP] = compileProgramBatch(gl, [[FLOW_CHART_VS, FLOW_ECHART_FS]]);
-      } catch {
-        flowEChartP = false;
-      }
-    }
-    return flowEChartP;
+  // Programs apart from the batch of initResources, made ahead of the picture that needs them (programs-ahead.js): not every
+  // one does, and a card that refuses them loses no more than what they are for.
+  const programsApart = (specs, furnish) => (asyncCompile ? programsAhead : programsAtOnce)({ context: () => gl, specs, furnish });
+  // The flat pattern's shutter on the projective chart and on Riemann's sphere (e-chart-motion.js; FLOW_ECHART_FS). A frame
+  // that comes before it is drawn sharp: linked in the first frame that asked for it, it held that one for 75 to 98 ms.
+  const chartShutter = programsApart([[FLOW_CHART_VS, FLOW_ECHART_FS]], ([program]) => {
+    flowEChartP = program;
+    return [() => onWarmSlot(rehearseChartShutter)];
+  });
+  function rehearseChartShutter({ sharpTex, sharpSrgb, tmpFbo, tmpSrgb }) {
+    runEChartBlurPass(sharpTex, tmpFbo, 2, 2, {
+      gW: 2, gH: 2, motion: {}, echart: { id: RIEMANN_ID, cx: 1, cy: 1, Rpx: 1, param: 1, riemannView: null, scaleE: 1 },
+      tau0: 0, tau1: 0, taps: 1, srcFlipY: 0, srcLinear: sharpSrgb ? 1 : 0, dstLinear: tmpSrgb ? 1 : 0,
+    });
   }
+  // The fields that the folding painter has drawn here (renderToFbo, bandField and lineField; domain-gl.js, bakeField and bakeLines).
+  const fieldPrograms = programsApart([[BAND_FIELD_VS, BAND_FIELD_FS], [BAND_FIELD_DOT_VS, BAND_FIELD_FS], [BAND_FIELD_VS, LINE_FIELD_FS]], (programs) => {
+    [bandFieldP, bandDotP, lineFieldP] = programs;
+    Object.assign(layerCtx, { bandFieldP, bandDotP, lineFieldP });
+    return [];
+  });
 
   // `echart`: { id (1 projective, 2 Riemann), cx, cy, Rpx (CSS px, y down), param (projR or stereoR), riemannView,
   // scaleE }, from domain-gl.js; the motion's sphere turn is `motion.omega` (page-motion.js, buildFrameMotion), its
@@ -690,6 +702,36 @@ export function createChainGL(overlayCanvas, opts = {}) {
     [FLOW_CHART_VS, FLOW_CHART_FS], [FLOW_CHART_VS, FLOW_DISC_FAST_FS], [FLOW_CHART_VS, FLOW_PLANE_FAST_FS],
     [SHEET_FILL_VS, SHEET_FILL_FS], [SHEET_LINE_VS, SHEET_LINE_FS],
   ];
+  // Two more, which put a picture blended in display colours into light (linearizeTex): `meshCopy` pixel for pixel, `gather`
+  // where it is drawn together in fewer, larger ones, each of which has the light of those it covers. Where a card refuses
+  // them the shutter decodes the raw colour samples itself.
+  const LIGHT_PROGRAM_SPECS = [[QUAD_VS, `#version 300 es
+    precision highp float;
+    uniform sampler2D uSrc;
+    out vec4 colour;
+    ${SRGB_GLSL}
+    void main() {
+      vec4 t = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0);
+      colour = t.a > 1e-4 ? vec4(srgbToLin(clamp(t.rgb / t.a, 0.0, 1.0)) * t.a, t.a) : vec4(0.0);
+    }`], [QUAD_VS, `#version 300 es
+    precision highp float;
+    uniform sampler2D uSrc;
+    uniform vec2 uStep;   // how many of its pixels one of these spans: not over two
+    out vec4 colour;
+    ${SRGB_GLSL}
+    void main() {
+      vec2 lo = floor(gl_FragCoord.xy) * uStep, hi = lo + uStep;
+      ivec2 first = ivec2(floor(lo + 1e-4)), last = textureSize(uSrc, 0) - 1;
+      vec4 sum = vec4(0.0);
+      for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) {
+        ivec2 at = first + ivec2(x, y);
+        vec2 part = min(vec2(at) + 1.0, hi) - max(vec2(at), lo);
+        if (part.x <= 1e-4 || part.y <= 1e-4) continue;
+        vec4 t = texelFetch(uSrc, min(at, last), 0);
+        if (t.a > 1e-4) sum += part.x * part.y * vec4(srgbToLin(clamp(t.rgb / t.a, 0.0, 1.0)) * t.a, t.a);
+      }
+      colour = sum / (uStep.x * uStep.y);
+    }`]];
 
   function assignCorePrograms(compiled) {
     [
@@ -760,8 +802,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     flowBlur = null;
     if (spherePass) { try { spherePass.dispose(); } catch {} spherePass = null; }
     lastSphereArgs = null;
-    meshCopy = gather = null;
-    flowEChartP = null;
+    meshCopy = gather = flowEChartP = null;
     chartSlots.length = meshSlots.length = chartUploadSlots.length = sharpDrsSlots.length = ringAnchorSlots.length = 0;
     activeChartSlot = null; chartSrcFlipped = false; clearAnchor(); clearRingAnchor();
     lastPreparedW = lastPreparedH = 0;
@@ -780,14 +821,16 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
     if (asyncCompile) {
       ready = false;
-      compileJob = shaderCompile.compileBatchAsync(gl, CORE_PROGRAM_SPECS, {
+      compileJob = shaderCompile.compileBatchAsync(gl, [...CORE_PROGRAM_SPECS, ...LIGHT_PROGRAM_SPECS], {
         label: 'Compiling pattern shaders',
         priority: 1,
+        allowItemError: true,
         isCancelled: () => lost || !gl,
         onDone(compiled) {
           compileJob = null;
-          if (lost || !gl) return;
+          if (lost || !gl || compiled.slice(0, CORE_PROGRAM_SPECS.length).includes(null)) return;      // (one of the core refused: no painter)
           assignCorePrograms(compiled);
+          [meshCopy, gather] = compiled.slice(CORE_PROGRAM_SPECS.length);
           warmJob = shaderCompile.runSlicedAsync([() => prewarmPrograms()], {
             sliceMs: 6,
             isCancelled: () => lost || !gl,
@@ -814,16 +857,19 @@ export function createChainGL(overlayCanvas, opts = {}) {
     }
 
     assignCorePrograms(compileProgramBatch(gl, CORE_PROGRAM_SPECS));
+    [meshCopy, gather] = LIGHT_PROGRAM_SPECS.map((spec) => { try { return compileProgramBatch(gl, [spec])[0]; } catch { return null; } });
     prewarmPrograms();
     ready = true;
   }
 
-  function prewarmPrograms() {
+  const prewarmPrograms = () => onWarmSlot(drawWarmPrograms);
+  /** Draws that nobody sees, onto a picture of 2 by 2 that is let go after them; and sent, as the steps of programs-ahead.js are. */
+  function onWarmSlot(draw) {
     // prepare2DTargets can run while shaders compile. Resizing its tier 0
     // here would leave the display-size cache pointing at a 2×2 texture.
     const slot = ensureChartSlot([], 0, 2, 2, true, false, isSrgbFboSupported());
     try {
-      drawWarmPrograms(slot);
+      draw(slot);
     } finally {
       gl.disable(gl.SCISSOR_TEST);
       unbindAll();
@@ -831,6 +877,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       safeDel(gl, 'deleteFramebuffer', slot.tmpFbo);
       safeDel(gl, 'deleteTexture', slot.sharpTex);
       safeDel(gl, 'deleteTexture', slot.tmpTex);
+      gl.flush?.();
     }
   }
 
@@ -1013,7 +1060,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function ensureSpherePass() {
-    if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady });
+    if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady, srgb: isSrgbFboSupported() });
     return spherePass;
   }
 
@@ -1049,10 +1096,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
     });
   }
 
-  function ensureReady() {
+  function ensureReady(now = !tellWanted) {
     if (ready && !lost) return true;
     if (failed || lost) return false;
-    if (inited) return !failed && !lost;
+    if (inited) return true;
+    if (!now) { tellWanted(); return false; }
     inited = true;
     if (!gl) {
       if (overlayCanvas.parentElement && !glCanvas.parentElement) {
@@ -1082,7 +1130,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   if (!isDomCanvas) {
-    if (!ensureReady()) return null;
+    if (!ensureReady(true)) return null;
   }
 
   function recycleStrip(slot) {
@@ -1390,6 +1438,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const scOpt = opts.scene || null, colors = opts.colors || [], collar = opts.collar || NONE;
     const n = Number.isFinite(opts.n) ? opts.n : (collar.length || colors.length);
     const byF = opts.byF || conesByFeature(scOpt, n);
+    if ((opts.bandField || opts.lineField) && !fieldPrograms.ask()) return false;
     syncCacheKind(kind);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo || null);
@@ -1399,11 +1448,6 @@ export function createChainGL(overlayCanvas, opts = {}) {
     // as wide as the plane has it, however many pixels that is)
     // (lineField, with noLines for the picture that then goes without them: the thin lines, drawLineField)
     const field = opts.bandField || null, lines = opts.lineField || null, way = !!lines && !lines.ink, far = field || way ? 9 : 0;
-    if (field && !bandFieldP) {
-      [bandFieldP, bandDotP] = compileProgramBatch(gl, [[BAND_FIELD_VS, BAND_FIELD_FS], [BAND_FIELD_DOT_VS, BAND_FIELD_FS]]);
-      Object.assign(layerCtx, { bandFieldP, bandDotP });
-    }
-    if (lines && !lineFieldP) { [lineFieldP] = compileProgramBatch(gl, [[BAND_FIELD_VS, LINE_FIELD_FS]]); Object.assign(layerCtx, { lineFieldP }); }
     if (way) { gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); }
     if (opts.clear !== false) { gl.disable(gl.BLEND); gl.clearColor(far, far, far, far); gl.clear(gl.COLOR_BUFFER_BIT); }
 
@@ -1445,7 +1489,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const kind = opts.kind || 'H', isEuclid = kind === 'E', scaleE = opts.scaleE ?? 1;
     const ech = isEuclid && opts.echart && isDiscChart(opts.echart.id) ? opts.echart : null;
     const G = chartGeomAt(opts.chart || 'disc', W, H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom ?? 1, opts.deep || null);
-    if (ech ? !ensureEChartProg() : !hasShutter(!isEuclid && G.chartId !== DISC_ID, true)) return false;
+    if (ech ? !chartShutter.ask() : !hasShutter(!isEuclid && G.chartId !== DISC_ID, true)) return false;
 
     const motion = opts.motion;
     const rawTravel = Number.isFinite(opts.travelPx) ? opts.travelPx
@@ -1510,60 +1554,6 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return ensureChartSlot(meshSlots, 0, w, h, true, false, false);
   }
 
-  function ensureMeshCopyProg() {
-    if (meshCopy === false) return false;
-    if (!meshCopy) {
-      try {
-        [meshCopy] = compileProgramBatch(gl, [[QUAD_VS, `#version 300 es
-        precision highp float;
-        uniform sampler2D uSrc;
-        out vec4 colour;
-        ${SRGB_GLSL}
-        void main() {
-          vec4 t = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0);
-          colour = t.a > 1e-4 ? vec4(srgbToLin(clamp(t.rgb / t.a, 0.0, 1.0)) * t.a, t.a) : vec4(0.0);
-        }`]]);
-      } catch {
-        // The shutter can also decode the raw colour samples itself.
-        meshCopy = false;
-        return false;
-      }
-    }
-    return true;
-  }
-
-  // The same for a picture that is to be drawn together in fewer, larger pixels: each has the light of those it covers.
-  function ensureGatherProg() {
-    if (gather === false) return false;
-    if (!gather) {
-      try {
-        [gather] = compileProgramBatch(gl, [[QUAD_VS, `#version 300 es
-        precision highp float;
-        uniform sampler2D uSrc;
-        uniform vec2 uStep;   // how many of its pixels one of these spans: not over two
-        out vec4 colour;
-        ${SRGB_GLSL}
-        void main() {
-          vec2 lo = floor(gl_FragCoord.xy) * uStep, hi = lo + uStep;
-          ivec2 first = ivec2(floor(lo + 1e-4)), last = textureSize(uSrc, 0) - 1;
-          vec4 sum = vec4(0.0);
-          for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) {
-            ivec2 at = first + ivec2(x, y);
-            vec2 part = min(vec2(at) + 1.0, hi) - max(vec2(at), lo);
-            if (part.x <= 1e-4 || part.y <= 1e-4) continue;
-            vec4 t = texelFetch(uSrc, min(at, last), 0);
-            if (t.a > 1e-4) sum += part.x * part.y * vec4(srgbToLin(clamp(t.rgb / t.a, 0.0, 1.0)) * t.a, t.a);
-          }
-          colour = sum / (uStep.x * uStep.y);
-        }`]]);
-      } catch {
-        gather = false;
-        return false;
-      }
-    }
-    return true;
-  }
-
   function ensureSrgbLinSlot(w, h) {
     if (!isSrgbFboSupported()) return null;
     return (srgbLinSlot = sizeTarget(srgbLinSlot, w, h, true));
@@ -1572,9 +1562,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // Convert an RGBA8 offscreen sharp texture once into an SRGB8_ALPHA8 texture so pass 1 of
   // the shutter blur uses hardware bilinear filtering + hardware sRGB decode instead of 4x
   // manual texelFetch + pow(2.4) per tap.
-  // (from: the larger picture that it is, to be drawn together into this one: ensureGatherProg)
+  // (from: the larger picture that it is, to be drawn together into this one, by `gather`)
   function linearizeTex(srcTex, w, h, target = null, from = null) {
-    if (!srcTex || !isSrgbFboSupported() || !(from ? ensureGatherProg() : ensureMeshCopyProg())) return null;
+    const by = from ? gather : meshCopy;
+    if (!srcTex || !by || !isSrgbFboSupported()) return null;
     const dst = target || ensureSrgbLinSlot(w, h);
     if (!dst) return null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
@@ -1583,7 +1574,6 @@ export function createChainGL(overlayCanvas, opts = {}) {
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    const by = from ? gather : meshCopy;
     gl.useProgram(by.prog);
     gl.bindVertexArray(emptyVao);
     gl.activeTexture(gl.TEXTURE0);
@@ -1596,7 +1586,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function prepareMeshCopy(slot) {
-    if (!slot.tmpSrgb || !ensureMeshCopyProg()) return null;
+    if (!slot.tmpSrgb || !meshCopy) return null;
     return ensureExternalTmp(slot.w, slot.h);
   }
 
@@ -1756,6 +1746,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** Does it lay this print tile by tile, by the tiles of the scene it is handed (chain-gl-sheets.js)? */
     laysTiles: (collar) => !!(inited && ready && !lost && collar && layerCtx.sheets.lays(layerCtx, collar)),
     isReady: () => (inited ? (ready && !lost) : canUse),
+    /** The context opened and its programs begun, now, and the ball's if one is up: for a turn that draws no picture. */
+    open: (ball = false) => ensureReady(true) && !!(!ball || !ready || ensureSpherePass()),
     isInitialized: () => inited && ready && !lost,
     isActive: () => active,
     peekGL: () => (inited && ready && !lost ? gl : null),
@@ -1805,8 +1797,12 @@ export function createChainGL(overlayCanvas, opts = {}) {
       active = want;
       glCanvas.style.visibility = want ? '' : 'hidden';
     },
-    /** The program of the flat charts' shutter, made before a frame asks for it. */
-    prepareChartShutter: () => ensureReady() && !!ensureEChartProg(),
+    /** The programs of the ball's flat chart, asked for before the first picture that needs them. */
+    prepareBallChart(chart) { if (ensureReady() && spherePass) spherePass.prepareChart(chart); },
+    /** Whether the flat charts' shutter has its program. The first to ask has it made. */
+    prepareChartShutter: () => ensureReady() && !!chartShutter.ask(),
+    /** ... and the fields theirs: null while they are made, false where the card has none. */
+    prepareFields: (told = null) => (ensureReady() ? fieldPrograms.ask(told) && true : null),
     hasSharpAnchor: () => !!(inited && ready && !lost && sharpAnchorSlot && sharpAnchorSlot.sharpTex && sharpAnchorMeta),
     invalidateSharpAnchor: clearAnchor,
     captureRingAnchor,
@@ -1864,6 +1860,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       clearAnchor();
       noteRest();
       if (!flag('sphere.gl') || !args || !args.W || !args.H || !ensureReady() || !ready || lost) return false;
+      if (!spherePass && tellWanted) { tellWanted(); return false; }
       if (!ensureSpherePass()) return false;
       const { W, H, dpr } = args;
       ensureCanvasActive(Math.max(2, Math.round(W * dpr)), Math.max(2, Math.round(H * dpr)));
@@ -1897,6 +1894,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
         linearMeshSource(slot);
         unbindAll();
       }
+      gl.flush?.();                                      // (and sent, as the steps of programs-ahead.js are)
     },
     prepare2DTargets(w, h, fullW = w, fullH = h, dpr = poolDpr, patSizes = null) {
       if (!ensureReady()) return;

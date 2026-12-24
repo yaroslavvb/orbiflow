@@ -37,8 +37,30 @@ function traceS2ClippedZ0(path, w, closed, cx, cy, Rpx) {
   return drew;
 }
 
-function addLimbArc(path, prev, cur, w, m, cx, cy, Rpx) {
+/** Which way round its own middle a piece of the globe goes, seen from outside: 1 against the clock, −1 with it. */
+function turnOf(w) {
+  let x = 0, y = 0, z = 0, cx = 0, cy = 0, cz = 0;
+  for (let i = 0; i < w.length; i++) {
+    const a = w[i], b = w[(i + 1) % w.length];
+    x += a[1] * b[2] - a[2] * b[1]; y += a[2] * b[0] - a[0] * b[2]; z += a[0] * b[1] - a[1] * b[0];
+    cx += a[0]; cy += a[1]; cz += a[2];
+  }
+  return Math.sign(x * cx + y * cy + z * cz);
+}
+
+/**
+ * The rim of the globe from where a piece goes behind it (prev) to where it comes back (cur). sense: which way round the piece itself goes (turnOf): the rim is then gone along that way,
+ * with the piece on its inner side. Told by the middle of what lies behind instead, a piece that has one corner there took the whole rim, and one tone filled the globe. (0: a piece the
+ * rim cuts more than once, which goes by that middle)
+ */
+function addLimbArc(path, prev, cur, w, m, cx, cy, Rpx, sense = 0) {
   const angA = Math.atan2(-prev.p[1], prev.p[0]), angB = Math.atan2(-cur.p[1], cur.p[0]);
+  if (sense) {
+    // (round nothing, by a hair the wrong way, it would go all round)
+    const sweep = (((sense > 0 ? angA - angB : angB - angA) % TAU) + TAU) % TAU;
+    if (sweep > TAU - 1e-6 || sweep < 1e-9) path.lineTo(cx + Rpx * cur.p[0], cy - Rpx * cur.p[1]); else path.arc(cx, cy, Rpx, angA, angB, sense > 0);
+    return;
+  }
   let d = angB - angA;
   while (d > Math.PI) d -= TAU;
   while (d <= -Math.PI) d += TAU;
@@ -344,6 +366,7 @@ export function createSpherePainter(labelTracker) {
           if (inA !== inB) clipped.push({ p: cutAtLimb(a, b), idx: i, limbEnter: !inA && inB });
         }
         if (clipped.length < 3) return false;
+        const sense = clipped.filter((c) => c.limbEnter).length === 1 ? turnOf(w) : 0;
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
         for (let i = 0; i < clipped.length; i++) {
           const cur = clipped[i], prev = clipped[(i + clipped.length - 1) % clipped.length];
@@ -355,11 +378,11 @@ export function createSpherePainter(labelTracker) {
             if (py > maxY) maxY = py;
           }
           if (i === 0) path.moveTo(px, py);
-          else if (cur.limbEnter && Math.abs(prev.p[2]) < 1e-6 && Math.abs(cur.p[2]) < 1e-6) addLimbArc(path, prev, cur, w, m, cx, cy, Rpx);
+          else if (cur.limbEnter && Math.abs(prev.p[2]) < 1e-6 && Math.abs(cur.p[2]) < 1e-6) addLimbArc(path, prev, cur, w, m, cx, cy, Rpx, sense);
           else path.lineTo(px, py);
         }
         const first = clipped[0], last = clipped[clipped.length - 1];
-        if (first.limbEnter && Math.abs(last.p[2]) < 1e-6 && Math.abs(first.p[2]) < 1e-6) addLimbArc(path, last, first, w, m, cx, cy, Rpx);
+        if (first.limbEnter && Math.abs(last.p[2]) < 1e-6 && Math.abs(first.p[2]) < 1e-6) addLimbArc(path, last, first, w, m, cx, cy, Rpx, sense);
         if (trackCommaSpan && commaStats && maxX >= minX && maxY >= minY) noteSpan(commaStats, minX, maxX, minY, maxY, minDim);
         path.closePath();
         return true;

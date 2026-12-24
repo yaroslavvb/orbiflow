@@ -22,7 +22,7 @@
 // pattern folding along its mirrors onto the tile — the same motion as the tiling, run backwards. That is what unifies
 // the two.
 //
-//   journeyLayout(foldSeconds, tileSeconds)  -> { a, fold, tile, seconds }
+//   journeyLayout(foldSeconds, tileSeconds, more) -> { a, fold, tile, seconds, out? }
 //   journeyOf(lay, t, tile)                  -> j
 //   stateOf(lay, j)                          -> { t, tile }
 //   journeyStops(lay, foldStops, tileStops)  -> [{ t: j, label, main? }]   for timeline.js setStops
@@ -35,31 +35,39 @@ const clamp01 = (v) => { const x = Number(v); return x > 0 ? (x < 1 ? x : 1) : 0
 export const AT_STOP = 1e-4;
 /** Where the tile sits on the track when there is a fold: the middle. */
 export const TILE_AT = 0.5;
+/** The share of the tiling's way at which its copies are all out: on the rest of it the whole pattern comes to stand as the page has it. */
+export const ALL_OUT = 0.8;
 /** An inner stop nearer than this to a stop already kept is left out (in j): a magnet needs room. */
 const STOP_GAP = 0.06;
 
 /**
  * The scrubber's layout for a fold of foldSeconds (0 or less: nothing to zip, the tile is the surface) and a tiling of
  * tileSeconds: a = where the tile sits on the track (TILE_AT; 0 when there is no fold), and the seconds of each half.
+ * more: so many seconds longer the pattern takes, once its copies are all out, to come to stand as the page has it (where
+ * that is far to go). out: the share of the tiling's half at which they are, then.
  */
-export function journeyLayout(foldSeconds, tileSeconds) {
+export function journeyLayout(foldSeconds, tileSeconds, more = 0) {
   const f = Number.isFinite(foldSeconds) && foldSeconds > 0 ? foldSeconds : 0;
   const k = Number.isFinite(tileSeconds) && tileSeconds > 0 ? tileSeconds : 1;
-  return { a: f > 0 ? TILE_AT : 0, fold: f, tile: k, seconds: f + k };
+  const lay = { a: f > 0 ? TILE_AT : 0, fold: f, tile: k, seconds: f + k };
+  return more > 0 ? { ...lay, tile: k + more, seconds: f + k + more, out: (ALL_OUT * k) / (k + more) } : lay;
 }
+/** One share as another, over a joint: as much of the way before `from` as of that before `to`, and so after it. */
+const over = (x, from, to) => (x < from ? (x * to) / from : to + ((x - from) * (1 - to)) / (1 - from));
 
 /** Where the state (t, tile) lies on the scrubber. (A tile that is not flat has no copies: t > 0 wins over tile.) */
 export function journeyOf(lay, t, tile) {
   const x = clamp01(t), a = lay.a;
   if (x > 0) return a > 0 ? a * (1 - x) : 0;
-  return a + (1 - a) * clamp01(tile);
+  return a + (1 - a) * (lay.out ? over(clamp01(tile), ALL_OUT, lay.out) : clamp01(tile));
 }
 
 /** The state at j: on the fold's half t = 1 - j / a (tile = 0), on the tiling's half tile = (j - a) / (1 - a) (t = 0). */
 export function stateOf(lay, j) {
   const x = clamp01(j), a = lay.a;
   if (a > 0 && x < a) return { t: clamp01(1 - x / a), tile: 0 };
-  return { t: 0, tile: a < 1 ? clamp01((x - a) / (1 - a)) : 1 };
+  const u = a < 1 ? clamp01((x - a) / (1 - a)) : 1;
+  return { t: 0, tile: lay.out ? over(u, lay.out, ALL_OUT) : u };
 }
 
 /** The main stop j is at, or null. A kaleidoscope's tile (a = 0) is at j = 0: 'tile' (it is the surface as well). */

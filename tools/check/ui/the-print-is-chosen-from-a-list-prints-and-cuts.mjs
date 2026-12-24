@@ -1,6 +1,6 @@
 import { MENU_IDS, MENU_LABELS, shortIdsWith } from '../helpers/print-menu.mjs';
 import {
-  section, ok, waitFrames, settled, open, state, pickPrint, entryOf, checkedPrint, rest, snap, diff, inked, setRange,
+  section, ok, waitFrames, settled, open, state, pictured, pickPrint, entryOf, checkedPrint, rest, snap, diff, inked, setRange,
 } from '../harness.mjs';
 
 // ---- the print is chosen from a list
@@ -87,6 +87,7 @@ section('the print is chosen from a list: prints and cuts', async () => {
       await L.evaluate((h) => { location.hash = h; }, `k=${sig}&print=${k}`);
       await L.waitForFunction(([sig, k]) => { const s = window.orbiflow.state(); return s.sig.replace(/∞/g, 'i').replace(/∗/g, '*') === sig && s.print === k && !s.moving; }, [sig, k]);
       await waitFrames(L, 2);
+      await pictured(L);
       const s = await state(L), ink = await inked(L, 'c2');
       if (!(s.print === k && ink > 6 && !s.pane)) bad += ` ${sig} in ${k}: ${s.print}, ${ink} inks`;
     }

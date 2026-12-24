@@ -51,6 +51,40 @@ test('producer isolates agent and lab windows from saved settings, explicit over
   }
 });
 
+// The browsers of the telemetry, 12 to 23 Dec 2026, by their own names. Until Wed 23 Dec 2026 the page asked navigator.webdriver alone,
+// and 11,228 of a week's 89,696 lost pictures came from the first two of these.
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko)', IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+const MACHINES = [
+  `${MAC} HeadlessChrome/159.0.0.0 Safari/537.36`,
+  `${MAC} Claude/19.39161.1 Chrome/156.0.8078.129 Safari/537.36`,
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 (compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))',
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36 (compatible; Google-Read-Aloud; +https://support.google.com/webmasters/answer/1061943)',
+  'meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)',
+];
+const PEOPLE = [
+  `${MAC} Chrome/159.0.0.0 Safari/537.36`,
+  `${MAC} Chrome/155.0.0.0 Safari/537.36 OPR/139.0.0.0`,
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15',
+  'Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0',
+  'Mozilla/5.0 (iPad; CPU OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/159.0.8154.60 Mobile/15E148 Safari/604.1',
+  `${IPHONE} Mobile/23A341 [FBAN/FBIOS;FBAV/500.0.0.0.0;FBBV/123456789;FBDV/iPhone16,1;FBMD/iPhone;FBSN/iOS;FBSV/27.0;FBSS/3;FBCR/;FBID/phone;FBLC/en_US;FBOP/80]`,
+  `${IPHONE} Mobile/23A341 Twitter for iPhone/12.1`,
+  'Mozilla/5.0 (Linux; Android 16; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/159.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/500.0.0.0.0;IABMV/1;]',
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/31.0 Chrome/148.0.0.0 Mobile Safari/537.36',
+];
+
+test('a browser that a machine drives is told by its own name too: its episodes are the agent\'s, and none is kept or sent', () => {
+  for (const [producer, names] of [['agent', MACHINES], ['human', PEOPLE]]) for (const userAgent of names) {
+    const { logger, sent, cache, before, record } = setup({ navigator: { userAgent, webdriver: false, maxTouchPoints: 0 } });
+    try {
+      assert.equal(record().producer, producer, userAgent);
+      assert.equal(logger.getEndpoint() !== '', producer === 'human', userAgent);
+    } finally { logger.close(); }
+    assert.equal(sent.length, producer === 'human' ? 1 : 0, userAgent);
+    if (producer === 'agent') assert.deepEqual(cache, before, userAgent);
+  }
+});
+
 test('human, legacy and contradictory saved entries stay distinct on restore and explicit retry', () => {
   const saved = [{ skips: 1 }, { skips: 2, producer: 'human' }, { skips: 3, producer: 'agent' },
     { skips: 4, producer: 'human', diagnostics: { producer: 'lab' } }];

@@ -1,0 +1,217 @@
+// open-edges.js — the edges of the tile that a surface opens into, and of the copies of it (open-unfold.js), as the stage draws them over the print (gl3-printed.js).
+//
+// His notes. On ∞∞∞ in the Jets, Tue 15 Dec 2026, 09:55: "some of the seams are not visible, so I think maybe I need to improve my rendering so that the seams are always
+// visible when unfolding". On 24∞, Mon 14 Dec: "after a couple of recursions, the edges are essentially invisible". On 732, Fri 18 Dec: "I want the edges between tiles to
+// extend all the way to infinity". A sheet of the Jets is black on a black page, and says nothing of its own shape.
+//
+// The line along which the figure is cut comes up as it begins to open; the two sides of a cut have one colour, and stay so round the tile among its copies. A mirror is red,
+// as on the figure. Between the copies there is a thin line of ink, out to the rim: where the tile itself runs out to the rim, only for the first few of them.
+//
+// A line is as wide as so many pixels wherever it stands, and is drawn by the card between two points: of the mesh on its way, or of the flat tile, once for every copy.
+//
+//   edgesOf(border, seams, rim)   of an open sheet: its border (open-sheet.js), the number of the seam that each of its glued sides is one side of, and the few points that draw the
+//                                 border of a copy, in turn (null: all of them do) -> { opening, flat }, each { ends: the numbers of two points to a stretch, kind: the stretch's
+//                                 seam (0 …), or −1, a mirror }. Pure
+//   createEdgePass(gl, program)   -> { onSheet, onCopies, comes, first }, what gl3-printed.js calls when the print is drawn
+
+import { pageLook } from './unfold-look.js';
+
+const MIRROR = -1;
+/** How wide the lines are, CSS px: the tile's own, those of its copies, and a mirror's among those. */
+export const WIDE = Object.freeze({ own: 2.8, copy: 1.1, copyMirror: 1.5 });
+/** The cut's line is all there when so much of the way is made. */
+const COMES = 0.05;
+/** How much is left of the edges of a tile that runs out to the rim, by how many tiles lie between it and the first; and beyond. */
+const AWAY = [1, 1, 0.55, 0.25, 0.1];
+
+export function edgesOf(border, seams, rim, near = null) {
+  // (the stretch that begins at a point; a stretch's own last point begins the next)
+  const at = new Map();
+  border.forEach((b) => { const kind = b.mirror >= 0 ? MIRROR : b.side >= 0 ? seams[b.side] : null; for (let i = 0; i + 1 < b.points.length; i++) at.set(b.points[i], { kind, to: b.points[i + 1] }); });
+  const list = (pairs) => { const ends = [], kind = []; for (const [a, b] of pairs) { const k = at.get(a)?.kind ?? null; if (k !== null) { ends.push(a, b); kind.push(k); } } return { ends: Uint32Array.from(ends), kind: Int16Array.from(kind) }; };
+  const opening = list([...at].map(([a, { to }]) => [a, to]));
+  // (on the globe an edge that is long goes by the points it has on the figure, as its tile does)
+  const by = (a, b) => { const out = []; for (let from = a, p = a, n = at.size; near && n-- > 0 && p !== b;) { const q = at.get(p)?.to; if (q === undefined) break; if (q !== b && !near(from, q) && p !== from) { out.push([from, p]); from = p; } p = q; if (p === b) out.push([from, b]); } return out.length ? out : [[a, b]]; };
+  return { opening, flat: rim ? list(rim.flatMap((a, i) => by(a, rim[(i + 1) % rim.length]))) : opening };
+}
+
+let look = null;
+/** Their colours, by the figure's own; its ink is light where the page is dark. The same object for as long as the theme stands. */
+function inksOf(theme) {
+  if (look?.ink !== theme.ink || look.red !== theme.mirror) { const { seams, mirror, copy } = pageLook(theme, theme.ink[0] > 0.5); look = { ink: theme.ink, red: theme.mirror, seams, mirror: theme.mirror || mirror, copy }; }
+  return look;
+}
+
+export const EDGE_VERTEX = `
+layout(location=0) in vec4 aFrom;    // the two ends, as the mesh has them (in a copy: of the flat picture), and how much of the line there is left there
+layout(location=1) in vec4 aTo;
+layout(location=2) in vec4 aInk;     // the colour, and how wide, CSS px
+layout(location=3) in vec4 aRow0;    // where the copy stands, row by row; and how deep,
+layout(location=4) in vec4 aRow1;    // how much of its edges there is left,
+layout(location=5) in vec4 aRow2;    // and whether it is on its way over a mirror
+uniform mat4 uVP;
+uniform mat3 uAxes, uPlace;
+uniform vec3 uCentre, uEye;
+uniform vec4 uFrame;
+uniform vec4 uPen;                   // a pixel across and up in the picture's own units; the pixels of the screen to it; how much of their width all the lines have
+uniform vec2 uCopy;                  // how far the tile reaches in the disc, or 0: its copies' edges are as strong wherever they are; how much of the way to the eye a line stands before its sheet
+uniform float uShiftX;
+uniform int uBall;                   // on a round surface: 1, the ends are places of the globe, each as deep as it lies there; 2, and only its near half has edges
+out vec4 vInk; out vec4 vLine;
+vec2 project(vec2 p, mat3 M) {
+  if (uFrame.z == 0.) return (vec3(p, 1.)*M).xy;
+  float r = uFrame.z*dot(p, p);
+  vec3 q = vec3(2.*p, 1. + r)*M;
+  return q.xy/(q.z + (aRow2.w > 0. ? sqrt(max(0., q.z*q.z - uFrame.z*dot(q.xy, q.xy))) : 1. - r));
+}
+vec3 stand(vec3 p, mat3 M) {
+  if (uBall > 0) { vec3 b = p*M; return vec3(b.xy*uFrame.xy + vec2(uShiftX, 0.), .05*aRow0.w - .9*b.z - .006); }
+  vec4 q = vec4(project(p.xy, M)*uFrame.xy + vec2(uShiftX, 0.), aRow0.w, 1.);
+  if (uFrame.w < 1.) { vec3 at = uCentre + uAxes*p; q = mix(uVP*vec4(mix(at, uEye, uCopy.y), 1.), q, uFrame.w); }
+  return q.xyz/q.w;
+}
+void main() {
+  // (rows here are columns there: the copy's place first, and then the picture's eye)
+  mat3 M = mat3(aRow0.xyz, aRow1.xyz, aRow2.xyz)*uPlace;
+  vec3 a = stand(aFrom.xyz, M), b = stand(aTo.xyz, M);
+  vec2 way = (b.xy - a.xy)/uPen.xy;
+  float l = length(way);
+  way = l > 1e-4 ? way/l : vec2(1., 0.);
+  bool far = (gl_VertexID & 2) == 2;
+  float side = (gl_VertexID & 1) == 1 ? 1. : -1., w = aInk.w*uPen.w, wide = .5*max(1., w) + 1.;
+  vec3 at = far ? b : a;
+  gl_Position = vec4(at.xy + ((far ? wide : -wide)*way + side*wide*vec2(-way.y, way.x))*uPen.xy, at.z, 1.);
+  vLine = vec4(far ? l + wide : -wide, side*wide, l, max(1., w));
+  // (a copy's edges pale with its size, and never go: the net thins toward the rim)
+  float size = uCopy.x > 0. ? uCopy.x*2./(1. + abs(M[2][2])) : 1.;
+  if (uBall == 2) w *= smoothstep(-.02, .1, (at.z + .006 - .05*aRow0.w)/-.9);
+  vInk = vec4(aInk.rgb, min(1., w)*aRow1.w*(far ? aTo.w : aFrom.w)*max(.3, min(1., size/.09)));
+}`;
+export const EDGE_FRAGMENT = `
+in vec4 vInk; in vec4 vLine;
+uniform vec4 uPen;
+out vec4 o;
+void main() {
+  float d = length(vec2(vLine.x - clamp(vLine.x, 0., vLine.z), vLine.y)), a = vInk.a*clamp((.5*vLine.w - d)*uPen.z + .5, 0., 1.);
+  if (a < .2*vInk.a) discard;
+  o = vec4(vInk.rgb*a, a);
+}`;
+
+const STILL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+/** A place of the flat picture as the lines have it: on a round surface, of the globe. */
+const placeAt = (ball, x, y) => { if (!ball) return [x, y, 0]; const r = x * x + y * y; return [(2 * x) / (1 + r), (2 * y) / (1 + r), (1 - r) / (1 + r)]; };
+/** How deep the edges of copy i lie: the sheets of the copies lie i / count deep (gl3-printed.js), and the one sheet of the whole print at 0. */
+export const depthOf = (i, count, over) => (over ? -0.9 + (0.8 * i) / count : (i - 0.5) / count);
+
+export function createEdgePass(gl, { p, u }) {
+  const FLOAT = gl.FLOAT, row = 48;
+  // Two layouts: a mesh on its way has a stretch to an instance; the copies have a copy to an instance, and the tile's stretches four corners each.
+  const lines = gl.createBuffer(), inks = gl.createBuffer(), corners = gl.createBuffer(), order = gl.createBuffer(), copies = gl.createBuffer();
+  const attr = (i, size, stride, from, per) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, FLOAT, false, stride, from); gl.vertexAttribDivisor(i, per); };
+  const onWay = gl.createVertexArray();
+  gl.bindVertexArray(onWay);
+  gl.bindBuffer(gl.ARRAY_BUFFER, lines); attr(0, 4, 32, 0, 1); attr(1, 4, 32, 16, 1);
+  gl.bindBuffer(gl.ARRAY_BUFFER, inks); attr(2, 4, 16, 0, 1);
+  const flat = gl.createVertexArray();
+  gl.bindVertexArray(flat);
+  gl.bindBuffer(gl.ARRAY_BUFFER, corners); attr(0, 4, row, 0, 0); attr(1, 4, row, 16, 0); attr(2, 4, row, 32, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, copies); attr(3, 4, row, 0, 1); attr(4, 4, row, 16, 1); attr(5, 4, row, 32, 1);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, order);
+  gl.bindVertexArray(null);
+  const held = { opening: null, inks: null, flat: null, flatInks: null, plan: null, made: -1, over: false, count: 0 };
+  let ends = new Float32Array(0);
+
+  const inkOf = (look, kind, copy) => (kind === MIRROR ? [...look.mirror, copy ? WIDE.copyMirror : WIDE.own] : copy ? [...look.copy, WIDE.copy] : [...look.seams[kind % look.seams.length], WIDE.own]);
+  /** What does not change from the one draw to the other, and what is of the frame. left: how much of their width these lines have; place: the figure in the world; copies, reach: they are the copies'. */
+  function begin({ f, w, h, px }, camera, { left = 1, place = null, copies = false, reach = 0, over = false }) {
+    gl.useProgram(p);
+    gl.uniform4f(u.uFrame, f.x, f.y, f.kappa, f.face);
+    gl.uniform1i(u.uBall, f.ball && !place ? (over ? 2 : 1) : 0);
+    gl.uniform1f(u.uShiftX, f.shiftX);
+    gl.uniform4f(u.uPen, 2 / w, 2 / h, px, left);
+    gl.uniform2f(u.uCopy, reach, 0.006);
+    gl.uniformMatrix3fv(u.uPlace, false, camera);
+    if (place) { gl.uniformMatrix4fv(u.uVP, false, place.VP); gl.uniform3fv(u.uEye, place.eye); gl.uniform3fv(u.uCentre, place.at); gl.uniformMatrix3fv(u.uAxes, false, place.axes); }
+    // (the copies' lay their depth as well: an edge is drawn by the two that have it, and only the first is to be seen. Where the pieces of one line meet, that made beads
+    //  of the tile's own)
+    gl.depthMask(!place && copies);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
+  const end = () => { gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null); };
+
+  /**
+   * Round the sheet: `mesh`, as it stands now, with place, the figure in the world, and left, how much there is of the line yet; or (no mesh) as it lies in the picture of its places, so deep.
+   * frame: { f, w, h, px, theme }, the frame of the printed pass (printFrame), the picture's size, CSS px, and the pixels of the screen to one.
+   */
+  function onSheet(frame, { edges: { opening }, uv }, camera, { mesh = null, place = null, left = 1, depth = 0, over = false }) {
+    const n = opening.kind.length;
+    if (!n || !(left > 0)) return;
+    if (ends.length < 8 * n) ends = new Float32Array(8 * n);
+    const { pos, norm } = mesh || {}, look = inksOf(frame.theme);
+    for (let i = 0, k = 0; i < 2 * n; i++, k += 4) {
+      const v = opening.ends[i];
+      if (pos) { ends[k] = pos[3 * v]; ends[k + 1] = pos[3 * v + 1]; ends[k + 2] = pos[3 * v + 2]; ends[k + 3] = Math.min(1, Math.hypot(norm[3 * v], norm[3 * v + 1], norm[3 * v + 2])); }
+      else { ends.set(placeAt(frame.f.ball, uv[2 * v], uv[2 * v + 1]), k); ends[k + 3] = 1; }
+    }
+    gl.bindVertexArray(onWay);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lines); gl.bufferData(gl.ARRAY_BUFFER, ends.subarray(0, 8 * n), gl.DYNAMIC_DRAW);
+    if (held.opening !== opening || held.inks !== look) {
+      held.opening = opening; held.inks = look;
+      gl.bindBuffer(gl.ARRAY_BUFFER, inks); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from([...opening.kind].flatMap((k) => inkOf(look, k, false))), gl.STATIC_DRAW);
+    }
+    begin(frame, camera, { left, place, over });
+    for (let i = 0; i < 3; i++) gl.vertexAttrib4f(3 + i, STILL[3 * i], STILL[3 * i + 1], STILL[3 * i + 2], [depth, 1, 0][i]);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    end();
+  }
+
+  /** Round the copies, when the share `made` of them is made. over: they lie on the one sheet that has the whole print, and not each on its own. */
+  function onCopies(frame, shape, camera, made, over) {
+    const { edges: { flat: list }, copies: plan, uv } = shape, n = list.kind.length, look = inksOf(frame.theme);
+    if (!n) return;
+    gl.bindVertexArray(flat);
+    if (held.flat !== list || held.flatInks !== look) {
+      held.flat = list; held.flatInks = look;
+      const out = new Float32Array(48 * n), tri = new Uint32Array(6 * n);
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [2 * list.ends[2 * i], 2 * list.ends[2 * i + 1]], { ball } = frame.f, one = [...placeAt(ball, uv[a], uv[a + 1]), 1, ...placeAt(ball, uv[b], uv[b + 1]), 1, ...inkOf(look, list.kind[i], true)];
+        for (let k = 0; k < 4; k++) out.set(one, 48 * i + 12 * k);
+        tri.set([0, 1, 2, 2, 1, 3].map((k) => 4 * i + k), 6 * i);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri, gl.STATIC_DRAW);
+    }
+    if (held.plan !== plan || held.made !== made || held.over !== over) {
+      Object.assign(held, { plan, made, over, count: 0 });
+      const out = new Float32Array(12 * plan.count);
+      for (let i = 1; i < plan.count; i++) {
+        const M = plan.at(i, made), left = shape.runsOut ? AWAY[plan.depth(i)] ?? 0 : 1;
+        if (!M || !(left > 0)) continue;
+        const size = Math.abs(M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]));
+        if (size < 0.01) continue;                                             // (seen from the side)
+        // (each before its own sheet and behind those that lie before that)
+        out.set([M[0], M[1], M[2], depthOf(i, plan.count, over), M[3], M[4], M[5], left, M[6], M[7], M[8], +(frame.f.kappa > 0 && size < 1 - 1e-6)], 12 * held.count++);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, copies); gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, 12 * held.count), gl.DYNAMIC_DRAW);
+    }
+    if (held.count) {
+      begin(frame, camera, { copies: true, reach: frame.f.kappa > 0 && !shape.runsOut ? shape.wide : 0, over });
+      gl.drawElementsInstanced(gl.TRIANGLES, 6 * n, gl.UNSIGNED_INT, 0, held.count);
+    }
+    end();
+  }
+  return {
+    onSheet, onCopies,
+    /** How much of the cut's line there is, when the figure is t shut. */
+    comes: (t) => Math.min(1, (1 - t) / COMES),
+    /** The first draw of each layout (gl3.js, "what the stage is made of, and when"): nothing, in one place. */
+    first() {
+      gl.useProgram(p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      for (const b of [lines, inks, corners, copies]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, 4 * row, gl.STATIC_DRAW); }
+      gl.bindVertexArray(onWay); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
+      gl.bindVertexArray(flat); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, 24, gl.STATIC_DRAW); gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0, 1);
+      Object.assign(held, { opening: null, flat: null, plan: null });
+      end();
+    },
+  };
+}

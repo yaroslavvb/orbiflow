@@ -18,6 +18,11 @@ import { nowMs } from './browser.js';
  * way from frame to frame). Below it the painter lays them stroke by stroke, which is exact and, for so few, quick.
  */
 const TILES_FROM = 4000, TILES_UNTIL = 2800;
+/**
+ * From so many on the tiles do not wait for their program: it is made in the first picture that asks. The painter would lay
+ * every stroke into every copy at each picture until it is there, and that takes longer (a dozen strokes on *237).
+ */
+const TILES_NOW = 24000;
 /** A copy is laid from a tile that is at least this much finer than the screen shows the copy. */
 const TILE_OVER = 1.25;
 /** How many pixels the tiles' pictures have together, at most. */
@@ -39,7 +44,7 @@ export function offPicture(line, pr) {
 
 /**
  * The tiles of a Draw view. `state`: what the view's parts share (createDrawView, `state`); `paint`: createDrawPaint's;
- * `canvas`: the view's.
+ * `canvas`: the view's; `ready()`: the chip can lay what it could not before.
  *   plan(pr), sort(pr, plan, k)   whether a frame's strokes are laid from tiles and what from; and its copies sorted for them
  *   paintFrame(g, pr, t, dt, what)   a frame onto the canvas g, the strokes from the tiles where they are laid that way
  *   list, gl, atlas  the copies that are laid (createTileList), the chip's part (createTileGl), and the tiles' pictures: `key`,
@@ -49,10 +54,10 @@ export function offPicture(line, pr) {
  *   newPiece(), forget(), again()   the piece is another; what the pictures are of has changed; which way the strokes are
  *                    laid is asked anew
  */
-export function createDrawTiles(state, paint, canvas) {
+export function createDrawTiles(state, paint, canvas, ready) {
   // (whether they are laid from tiles now; the piece's own geometry, kept)
   let tilesOn = false, tg = null, tgSeq = 0, atlasOk = false, layerCv = null, exactCv = null, statsKey = '', stats = null;
-  const tileGl = createTileGl(), tileList = createTileList(), atlas = { key: '', lay: null }, o4 = [0, 0, 0, 0];
+  const tileGl = createTileGl(undefined, null, ready), tileList = createTileList(), atlas = { key: '', lay: null }, o4 = [0, 0, 0, 0];
   const hideKey = () => (state.live && state.live.hide && state.live.hide.size ? Array.from(state.live.hide).sort().join(',') : '');
   /** The strokes of the drawing as they are drawn now: { items, parts (how many parts they are kept in), wide (half the widest, a length), sheer (whether any of their ink lets the ground through) }. */
   function strokeStats(pr) {
@@ -95,8 +100,10 @@ export function createDrawTiles(state, paint, canvas) {
     if (tilesWant !== 'on' && (pr.kind === 'S' || pr.C.limb)) return no('a sphere: few copies, and large');
     const ss = strokeStats(pr);
     if (!ss.parts) return no('no strokes');
+    const parts = drawnOf(pr.copies) * ss.parts;
     if (tilesWant !== 'on') {
-      tilesOn = drawnOf(pr.copies) * ss.parts > (tilesOn ? TILES_UNTIL : TILES_FROM);
+      tilesOn = parts > (tilesOn ? TILES_UNTIL : TILES_FROM);
+      if (!tilesOn && parts > TILES_FROM / 2) tileGl.ok();   // (a stroke or two more and it is: the chip's part is made before)
       if (!tilesOn) return no('few');
     }
     const kind = pr.kind, G = tileGeom(kind, state.reach + dist(kind, set.p0, set.q) + ss.wide);
@@ -105,7 +112,7 @@ export function createDrawTiles(state, paint, canvas) {
     const spill = ss.wide > 0 ? Math.pow(1.5, Math.ceil(Math.log(ss.wide) / Math.log(1.5))) : 0;
     if (G.nbSpill !== spill) { G.nb = tileNeighbours(set, G.geo, G.coarse, spill); G.nbSpill = spill; }
     if (G.nb.cut) return no('too many copies reach into the piece');
-    if (!tileGl.ok()) return no('no WebGL 2');
+    if (!tileGl.ok(parts > TILES_NOW)) return no('no WebGL 2, or it is being made');
     const N = pr.N > 1 ? pr.N : 1, cell = tileCellFor(N);
     if (!G.chart || G.chart.cell !== cell) G.chart = tileChart(kind, set.q, G.far, cell);
     // (and which context holds them: one that was lost and came back has no pictures. Until Mon 14 Dec 2026 the key

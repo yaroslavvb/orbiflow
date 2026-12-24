@@ -30,6 +30,7 @@ section('his notes of Fri 11 Dec 2026, 11:24 and 11:25, from the iPad ("I just s
       if (c.was) { await S.frames(20); fn.setPrint(c.print); }
       if (c.chart) fn.setChart(c.chart);
       await S.breathe(); await S.frames(36); await S.breathe(); await S.frames(12);   // (eight tenths of a second after the switch the hand comes)
+      await S.pictured();                                                            // (and where the picture it is to turn is not there yet, with that)
       const st = fn.state(); return `${st.sig} ${st.print} ${st.chart}`;
     }, { ...c, print });
     const a = await FRAMES.turnRead(page, cdp), top = Math.max(...a.ms); let calm = 0;

@@ -1500,7 +1500,7 @@ function walkScene({ preRaw, base }, { chartNow, phase }, scenePlan, t1) {
   perf.startSpan(spanScene);
   try {
     const built = buildSceneForCurrent(preRaw, base.sliding, phase.movingOverlay, scenePlan.useOnlyLines, scenePlan.marksAlone);
-    tendTiler(planTiler(scenePlan, phase, !!built.onlyLines), chartNow, built.rBase);
+    if (!built.marksAlone) tendTiler(planTiler(scenePlan, phase, !!built.onlyLines), chartNow, built.rBase);     // (the kept marks walk no tiles of the list)
     recordConesTiming(page.pane.sc, t1);
     return built;
   } finally {

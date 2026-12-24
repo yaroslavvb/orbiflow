@@ -270,8 +270,9 @@ export function simRes(dev, s) {
 /**
  * The ink grid the engine wants for a surface in a chart at a zoom and a level: the base by surface, chart and zoom
  * (wantAdaptiveDyeRes), and finer on a desktop_high desk at the full level in a large window, on the strong classes for
- * a colour-symmetric piece and a wide wallpaper, on a tablet for a wide piece in the disc, on a phone in Klein; and at
- * most 256, 384 or 512 on a PowerVR D-Series card. The engine has read the step rate's knob and the display filter
+ * a colour-symmetric piece and a wide wallpaper, on a tablet for a wide piece in the disc, on a phone in Klein; at
+ * most 256, 384 or 512 on a PowerVR D-Series card; and at the lowest level 384 for 512 and 512 for 1024, as the ball's
+ * ink has it (dyeFaceRes, plan-fluid-sphere.js). The engine has read the step rate's knob and the display filter
  * (gridDisplayFilter) and hands both in s, with what the old arrow's parameters were (`zoom`, `tier`, `dyeOnlyNow`).
  * The old lines called wantAdaptiveDyeResCfg (the engine's name for wantAdaptiveDyeRes), two helpers that moved too
  * (`fullGrids(tier)` is `fullGrids(dev, s)`, s.tier being that tier; `isWideEuclidPlane(domain)` is
@@ -281,9 +282,12 @@ export function dyeRes(dev, s) {
   const { isPhone, isTouch, gpuClass } = dev;
   const { domain, chart, zoom, tier, dyeOnlyNow, DYE_RES_FLAT, DYE_RES, domHx, domHy, displayFilter, stepRate, lastCanvasW, lastCanvasH, powerVrD } = s;
   const wantAdaptiveDyeResCfg = wantAdaptiveDyeRes;
-    const base = wantAdaptiveDyeResCfg(domain, chart, zoom, {
+    const full = wantAdaptiveDyeResCfg(domain, chart, zoom, {
       dyeResFlat: DYE_RES_FLAT, currentDyeRes: DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnly: dyeOnlyNow,
     });
+    // (the lowest level, which a small card alone is given, plan-late.js: its picture has .62 of the size and shows no
+    // finer ink. No rule below gives more at that level)
+    const base = tier >= 3 ? Math.max(Math.min(384, full), full / 2) : full;
     if (!domain || displayFilter === 'bilinear' || stepRate === 2) return base;
     // (a rosette's one cell is 6.4 units wide, and the picture shows 3.2 of them from the point to its nearer side: 1024
     // texels were 1.5 device px to a texel in the laptop's picture of before, and 2.1 over the whole of its window since
@@ -874,7 +878,7 @@ export const LEVERS = Object.freeze({
       ],
       chart: ['uhp', 'disc', 'klein', 'ring', 'plane'],
       zoom: [1],
-      tier: [0, 1, 2],
+      tier: [0, 1, 2, 3],
       dyeOnlyNow: [false, true],
       DYE_RES_FLAT: [256, 512],
       DYE_RES: [512],

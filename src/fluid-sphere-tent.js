@@ -1,16 +1,21 @@
-// fluid-sphere-tent.js — what the two passes of the turning ball's shutter need, their programs and the small sheet between them,
-// made while the page idles so that the first turn finds it.
+// fluid-sphere-tent.js — what the two passes of the turning ball's shutter need, their programs and the small sheet between them:
+// the programs come with the page's first batch (give), or are made while the page idles, as the sheet is, so that the first turn
+// finds them.
 
 import { warmShutterMapSide } from './plan-fluid-sphere.js';
 import {
   QUAD_VS, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, createFbo, createLruPool, deleteFbo, deletePrograms,
 } from './gl-utils.js';
 import { SPHERE_DISPLAY_VS, TENT_PASS1_FS, TENT_PASS2_FS } from './fluid-sphere-shaders.js';
+import { shownFmt } from './fluid-sphere-programs.js';
 
 const TENT_BATCH = [
   [QUAD_VS, TENT_PASS1_FS],
   [SPHERE_DISPLAY_VS, TENT_PASS2_FS],
 ];
+
+/** The two with what each draws into, for the batch of an async engine (fluid-sphere-programs.js, `beside`); `fmt`: the format of the sheet. */
+export const tentPrograms = (gl, fmt) => [{ spec: TENT_BATCH[0], into: fmt }, { spec: TENT_BATCH[1], into: shownFmt(gl) }];
 
 /** `dev`: the engine's view of the device; `fmt`: the format of the sheet; `parallelExt`: KHR_parallel_shader_compile, or null; `linkMade`: links what else the card has made by now. */
 export function createSphereTent(gl, { dev, fmt, parallelExt, linkMade }) {
@@ -94,6 +99,11 @@ export function createSphereTent(gl, { dev, fmt, parallelExt, linkMade }) {
 
   return {
     warm, ensure,
+    /** The two, made already; one the card would not have is null, and a turn is then exposed in one pass. */
+    give(first, second) {
+      failed = !first || !second;
+      if (failed) deletePrograms(gl, [first, second]); else { pass1 = first; pass2 = second; }
+    },
     hasFailed: () => failed,
     isReady: () => !!(pass1 && pass2 && sheet),
     pass1: () => pass1,

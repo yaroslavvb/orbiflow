@@ -101,6 +101,48 @@ test('a parked measurement cannot mix new pixels with a previous view or reset',
   assert.equal(reads, 1);
 });
 
+// (442's Kagome after 2222's, his own turn from the one to the other: the last look at the first came with the second up, and the
+// second's own first look was a pop beside it, now and then, on main too)
+test('nor can one that the pane\'s own card read: a look of the view before is not the first of the next', async (t) => {
+  const { createPageMeter } = await import('../src/page-meter.js');
+  t.mock.method(globalThis, 'setTimeout', () => 0);
+  const asked = [], buf = new Uint8Array(32 * 32 * 4).fill(120);
+  const meter = createPageMeter({
+    rootEl: { classList: { toggle() {}, add() {} } }, getFrameDrawCount: () => 0,
+    getModel: () => ({ kind: 'E' }), getPrint: () => ({ kind: 'kagome' }), getFluid: () => null,
+    getDisc: () => ({
+      isGlActive: () => true, kickGlProbe: (meta) => asked.push(meta), hasGlProbePending: () => asked.length > 0,
+      pollGlProbe: () => ({ results: asked.splice(0).map((meta) => ({ buf, w: 32, h: 32, meta })) }),
+    }),
+    isShown2: () => true, isInTick: () => false, activeChart: () => 'plane', fluidy: () => false, getC2El: () => null,
+  });
+  const looks = () => meter.fidelity.get().readbacks, look = () => meter.maybeScheduleNonFluidProbe({ force: true, source: 'kagome' });
+  const another = () => { meter.fidelity.resetMetrics(); meter.markViewSwitch(); };      // (as src/page-meters.js tells of another view)
+  for (const change of [another, meter.fidelity.reset, meter.fidelity.suppress]) {
+    look();
+    assert.equal(asked.length, 1);
+    change();
+    const had = looks();
+    meter.runNonFluidProbe();
+    assert.equal(looks(), had, 'of the view before');
+    look(); meter.runNonFluidProbe();
+    assert.equal(looks(), had + 1, 'and one of the view that is up is taken');
+  }
+});
+
+// (his Scrolls on *532's globe, turned by the wheel: the first look at the marks' own canvas, after one at the print, was "the ground went out")
+test('a look at a turning ball\'s marks alone is compared with its like, and not with one at the print', () => {
+  const picture = (ground) => new Uint8Array(32 * 32 * 4).map((_, i) => (i % 4 === 3 ? 255 : (i >> 2) % 7 ? ground : 235));
+  const counted = (turning) => {
+    const f = createFidelityTracker();
+    const look = (ground, t, renderPath, how) => f.sampleCanvasPixels(picture(ground), 32, 32, { source: 'scrolls', t, renderPath, moving: true, stepPx: 4, ...how });
+    look(90, 1000, '2d'); look(0, 1090, '2d-blur', turning); look(0, 1180, '2d-blur', turning); look(90, 1600, '2d');
+    return f.get().pops;
+  };
+  assert.equal(counted({ marksOnly: true }), 0);
+  assert.ok(counted({}) > 0, 'where the print itself lost its ground it is a pop still');
+});
+
 // ---- the looks that wait for the card (the reason for each way stands at the top of src/canvas-probe.js)
 
 /** A page that gives a frame when it is told to, and 2D canvases whose picture is one gray. */

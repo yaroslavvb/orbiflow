@@ -280,7 +280,7 @@ try {
       want(!s.solve, `after Solve its key still stands (${s.chip})`);
       // The moving frame as the chip lays it, beside the canvas's frame of the same moment. This drawing's ink hides
       // what is under it, so there is no chart where the chip may not be asked.
-      const bes = await page.evaluate(() => { const b = window.orbiflow.drawDo('beside'), u = window.orbiflow.draw().ui || {}; return b ? { ok: !!b.ok, why: b.why || '', mean: b.mean || 0, over: b.over || 0, block: b.block ? b.block.most : 0, tiles: !!(b.mesh && b.mesh.tiles), picked: !!u.picked, w: b.w || 0, h: b.h || 0 } : null; });
+      const bes = await page.evaluate(async () => { const b = await window.orbiflow.drawDo('beside'), u = window.orbiflow.draw().ui || {}; return b ? { ok: !!b.ok, why: b.why || '', mean: b.mean || 0, over: b.over || 0, block: b.block ? b.block.most : 0, tiles: !!(b.mesh && b.mesh.tiles), picked: !!u.picked, w: b.w || 0, h: b.h || 0 } : null; });
       // (the mean's limit goes by the picture's shorter side: the header, "the chip")
       const meanMost = 2.5 * Math.min(2, Math.max(1, 1788 / Math.max(1, Math.min(bes ? bes.w : 0, bes ? bes.h : 0))));
       want(bes && bes.ok && bes.block < 40 && bes.mean < meanMost && bes.over < 0.03, `the chip's frame beside the canvas's: ${!bes ? 'no answer' : bes.ok ? `mean ${bes.mean.toFixed(2)} of 255 (${meanMost.toFixed(2)} at most in a picture of ${bes.w} by ${bes.h}), a block ${bes.block.toFixed(1)}, ${(100 * bes.over).toFixed(2)} % of the pixels apart` : `not laid (${bes.why})`}`);

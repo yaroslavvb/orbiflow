@@ -12,6 +12,7 @@ import { radialTravelPx, zoomPivotHolds } from './exposure.js';
 import {
   toColMajor3,
   invO21Mul,
+  bandCubics,
   bandInnerSpan,
   bandOuterPairs,
   fillFlowTapMatsH,
@@ -298,6 +299,7 @@ function runHypPasses(ctx, frame, F, f, p) {
         ? bandOuterPairs(bandReads, 2 * flowX.br * G.sinA * tau1 * G.S * (G.upright ? h / H : w / W), tapsCount) : 0;
       gl.uniform1i(fu.uBandPairs, pairs);
       if (pairs) gl.uniform2fv(fu.uBandReads, bandReads);
+      gl.uniform1i(fu.uBandCubics, rim ? 0 : bandCubics(f.flowTravelPx * (tau1 - tau0) / f.stepOpen, G.S, tapsCount));
     }
     if (radial) {
       // Same midpoints as the camera matrices. Centre the inner passes

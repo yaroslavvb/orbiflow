@@ -7,12 +7,18 @@ import { streamInkGap, streamInkLate } from './stream-ink.js';
 import { setUniform1fIf } from './fluid-zoom-runtime.js';
 import { advanceBlend } from './fluid-zoom-core.js';
 
-export function assignZoomCoreProgs(progs, compiled) {
-  [
-    progs.shiftInitP, progs.curlP, progs.vorticityP, progs.divP, progs.pressureP,
-    progs.gradSubP, progs.advectVelP, progs.advectDyeP, progs.macCormackDyeP,
-  ] = compiled;
-}
+/**
+ * A window's passes in the order of their sources: the name of each on the window's record, and what it draws into
+ * (fluid-gl-warm.js). `flow`: one of the six that step a flow of the window's own. At one scale, the only one his page has had
+ * since Thu 10 Dec 2026, the flow is the piece's: those six were linked at every start and drew nothing.
+ */
+const PASSES = [
+  { name: 'shiftInitP', into: 'vel dye' },
+  { name: 'curlP', into: 'scalar', flow: true }, { name: 'vorticityP', into: 'vel', flow: true }, { name: 'divP', into: 'scalar', flow: true },
+  { name: 'pressureP', into: 'scalar', flow: true }, { name: 'gradSubP', into: 'vel', flow: true }, { name: 'advectVelP', into: 'vel', flow: true },
+  { name: 'advectDyeP', into: 'dye' }, { name: 'macCormackDyeP', into: 'dye' },
+];
+export const zoomPasses = (sources, multiscale) => PASSES.map((p, i) => ({ ...p, fs: sources[i] })).filter((p) => multiscale || !p.flow);
 
 /**
  * What the pass that fills a window anew is told alike in the three windows: how sharp it reads the piece's ink
@@ -50,7 +56,7 @@ export function finishZoomReproject(rt, st, simRes, clearVel, clearPressure, run
   else if (clearVel) { rt.clearFbo(vel.read.fbo, simRes); rt.clearFbo(vel.write.fbo, simRes); }
   runDye();
   st.dyeReprojections++;
-  if (clearPressure) { rt.clearFbo(pressure.read.fbo, simRes); rt.clearFbo(pressure.write.fbo, simRes); }
+  if (clearPressure && pressure) { rt.clearFbo(pressure.read.fbo, simRes); rt.clearFbo(pressure.write.fbo, simRes); }
   st.needsStepAfterShift = true;
 }
 
@@ -94,7 +100,7 @@ export function prepareZoomStep(st, {
  *   dt, iters, vt, velDissip, dyeDissip, curlScale, simTime    the step (prepareZoomStep)
  *   velLock, dyeLock, anchorRate     how firmly the window is held to the piece
  *   seepRate, seepCap                how its bare ground soaks up thin ink
- *   multiscale, useOneScaleVel, onOneScaleVel    whose flow it is
+ *   multiscale, useOneScaleVel, onOneScaleVel    whose flow it is (a window made at one scale has no programs for one of its own)
  *   dyeAdvect, dyeOnly, projectedVel    how the ink is carried ('semilag' or 'maccormack'), whether nothing but the ink is
  *                                    stepped, and by which flow (null: the window's own)
  *   onBeforeDyeAnchor                what is made between the flow and the ink, where something is
@@ -105,7 +111,7 @@ export function prepareZoomStep(st, {
 export function runZoomPdeStep(s) {
   if (!s.dyeOnly) {
     if (!s.multiscale && s.useOneScaleVel) s.onOneScaleVel();
-    else runFlowPasses(s);
+    else if (s.progs.curlP) runFlowPasses(s);
   }
   if (s.onBeforeDyeAnchor) s.onBeforeDyeAnchor();
   runInkPasses(s);

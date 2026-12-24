@@ -83,9 +83,8 @@ function onSide(W, s, d) {
   return onSheet(geodesicAt(A, B, dist(A, B), d));
 }
 
-function stripPoint(M, sig, d) {
-  return offLine(geodesicAt(M.Pin, M.Pout, M.len, sig * M.len), M.n, d);
-}
+/** The point at the share `sig` of the mouth M, from its corner Pin on. */
+const alongMouth = (M, sig) => geodesicAt(M.Pin, M.Pout, M.len, sig * M.len);
 
 export function foldMesh(W, rings, rows = RINGS.rows, steps = 0) {
   const { cell, mouths, depth } = W, k = cell.k, N = rings, hinge = cell.hinge, sides = cell.sides;
@@ -100,7 +99,7 @@ export function foldMesh(W, rings, rows = RINGS.rows, steps = 0) {
   }
   const rim = (i, t) => {
     const M = mouthOf.get(i);
-    if (M) return toKlein(stripPoint(M, M.role === 'a' ? 1 - t : t, depth));
+    if (M) return toKlein(offLine(alongMouth(M, M.role === 'a' ? 1 - t : t), M.n, depth));
     const [a, b] = ends[i];
     return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
   };
@@ -113,28 +112,32 @@ export function foldMesh(W, rings, rows = RINGS.rows, steps = 0) {
   const prevSide = (hinge + k - 1) % k, nextSide = (hinge + 1) % k;
   mouths.forEach((M, mi) => {
     const at = rowsBeyond(id, N, M.side, fanCount + mi * rows * per);
-    for (let r = 1; r <= rows; r++) for (let c = 0; c <= N; c++) {
-      const t = alongSide(c / N), q = toKlein(stripPoint(M, M.role === 'a' ? 1 - t : t, depth * (1 - r / rows) ** 2)), o = 2 * at(r, c);
-      P[o] = q[0]; P[o + 1] = q[1];
-      if ((M.side === prevSide && c === N) || (M.side === nextSide && c === 0)) onHinge[at(r, c)] = 1;
+    for (let c = 0; c <= N; c++) {
+      const t = alongSide(c / N), foot = alongMouth(M, M.role === 'a' ? 1 - t : t), hinged = (M.side === prevSide && c === N) || (M.side === nextSide && c === 0);
+      for (let r = 1; r <= rows; r++) {
+        const v = at(r, c), q = toKlein(offLine(foot, M.n, depth * (1 - r / rows) ** 2));
+        P[2 * v] = q[0]; P[2 * v + 1] = q[1];
+        if (hinged) onHinge[v] = 1;
+      }
     }
     joinRows(add, at, rows, N);
   });
   const { fade } = addCollars(W, F, N, nbMouths);
   return sheetOf(W, applyNeedles(W, { count: nb, P, tri, onHinge, fade }, N), N, steps || Math.max(2 * N, 40));
 }
-/** A mesh of the cell made the tile's: the cell and its mirror image, one sheet (the hinge's points are both pieces'). */
+/** A mesh of the cell made the tile's: the cell and its mirror image, one sheet (the hinge's points are both pieces'). twin: the number of each point's mirror image, its own on the hinge. */
 function sheetOf(W, F, density, per) {
   const nb = F.count, { cell, D } = W, k = cell.k, hinge = cell.hinge, twin = new Int32Array(nb);
   let n = nb;
   for (let v = 0; v < nb; v++) twin[v] = F.onHinge[v] ? v : n++;
   const X = new Float64Array(3 * n), U = new Float64Array(3 * n), uv = new Float32Array(2 * n), piece = new Uint16Array(n);
-  const fade = F.fade ? new Float32Array(n) : null;
+  const fade = F.fade ? new Float32Array(n) : null, u = [0, 0, 0], x = [0, 0, 0], d = [0, 0];
   for (let v = 0; v < nb; v++) {
-    const u = fromKlein(F.P[2 * v], F.P[2 * v + 1]), x = apply(W.A, u), w = twin[v];
+    const w = twin[v];
+    fromKlein(F.P[2 * v], F.P[2 * v + 1], u); apply(W.A, u, x);
     if (w === v) x[0] = 0;
     X[3 * v] = x[0]; X[3 * v + 1] = x[1]; X[3 * v + 2] = x[2]; U[3 * v] = u[0]; U[3 * v + 1] = u[1]; U[3 * v + 2] = u[2];
-    const d = toDisc(x);
+    toDisc(x, d);
     uv[2 * v] = d[0]; uv[2 * v + 1] = d[1];
     if (fade) fade[v] = F.fade[v];
     if (w !== v) {
@@ -168,5 +171,5 @@ function sheetOf(W, F, density, per) {
     });
     boundary.push({ edge: e, kind: E.kind, cls: E.cls, hue: E.hue, X: bx, U: bu, piece: Uint16Array.from(ps) });
   }
-  return { n, X, U, uv, piece, tri, boundary, density, ...(fade ? { fade } : {}) };
+  return { n, X, U, uv, piece, twin, tri, boundary, density, ...(fade ? { fade } : {}) };
 }

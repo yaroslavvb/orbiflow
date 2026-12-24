@@ -82,7 +82,10 @@ export function stage(canvas, state, { tell, foot, rules }) {
     // The disc fills the window. A flat pattern is as large as in Orbiflow, where 12 cells of ∗632 cover .4 by .4 of its
     // shorter side. Every flat cell has the area 2 here.
     const radius = (k ? all : (0.4 * Math.min(innerWidth, innerHeight)) / Math.sqrt(24)) * state.zoom;
-    const rim = k ? Math.min(all, radius) : all; // of the wheel. On a small disc it is that of the disc
+    // The rim of the wheel. On a small disc it is that of the disc. A flat one goes by the window, and so it is as large beside
+    // the panel, as long as the way of its dot has room between the names.
+    const largest = Math.max(all, Math.min(all, free / 2 - 72) / wheel);
+    const rim = k ? Math.min(all, radius) : Math.min(0.47 * Math.min(innerWidth, innerHeight - foot()), largest);
     const was = look;
     const unit = radius / (k ? 1 : 0.5);
     look = { k, size, dpr, ratio: devicePixelRatio, page: [innerWidth, innerHeight], rim, lens: [size[0] / 2, free / 2, radius], unit, cell: cellOf(scene, unit) };
@@ -109,7 +112,10 @@ export function stage(canvas, state, { tell, foot, rules }) {
 
   /** Another motion. The dot goes to its start, on the wheel or in the middle of its row, and the wheel to its hub. */
   function seat() {
-    if (spins()) paths.stand(scene, tc, hub?.home ?? scene.opening);
+    if (spins()) {
+      paths.stand(scene, tc, hub?.home ?? scene.opening);
+      early = null; // what is ahead of a slide is not to be taken back from it
+    }
     rider = start();
     line();
   }

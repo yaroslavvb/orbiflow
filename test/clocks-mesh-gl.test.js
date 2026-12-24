@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SCROLLS, fillPoly, fillRungs, fillShare, fillSweep, sweepRungs, emptyRgbOf, CLOCK_FAINT, clockStrength, clockMixRgb, clockBody, clockEdge, clockRimRing, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED } from '../src/clocks.js';
 import { createClockMesh } from '../src/clocks-mesh-gl.js';
+import { made } from './support/made.js';
 
 const paint = (phase, ink = [0.2, 0.4, 0.6]) => ({
   ink, part: fillShare(phase), span: SCROLLS.map(m => fillRungs(phase, m)),
@@ -280,7 +281,7 @@ test('SC7 skipCoveredEmpty omits occluded empty bands on opaque full scrolls whi
 });
 
 test('SC6 drawClockMesh instances multi-class dots in one draw when total dots reach CLOCK_DOT_BATCH', async () => {
-  const { drawClockMesh, CLOCK_DOT_BATCH } = await import('../src/clocks-mesh-gl.js');
+  const { clockMesh, drawClockMesh, CLOCK_DOT_BATCH } = await import('../src/clocks-mesh-gl.js');
   let instancedCalls = [], uploadedBytes = 0;
   const fakeGl = {
     VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, LINK_STATUS: 3,
@@ -289,11 +290,12 @@ test('SC6 drawClockMesh instances multi-class dots in one draw when total dots r
     FRAMEBUFFER: 11, COLOR_ATTACHMENT0: 12, FRAMEBUFFER_COMPLETE: 13,
     SCISSOR_TEST: 14, COLOR_BUFFER_BIT: 15, BLEND: 16,
     SRC_ALPHA: 17, ONE_MINUS_SRC_ALPHA: 18, ONE: 19,
-    TRIANGLE_STRIP: 20, DRAW_FRAMEBUFFER: 21, READ_FRAMEBUFFER: 22, NEAREST: 23,
+    TRIANGLE_STRIP: 20, DRAW_FRAMEBUFFER: 21, READ_FRAMEBUFFER: 22, NEAREST: 23, TEXTURE_2D: 24, ACTIVE_UNIFORMS: 25,
     canvas: { addEventListener() {} },
+    createTexture: () => ({}), bindTexture() {}, texParameteri() {}, texImage2D() {}, framebufferTexture2D() {}, deleteTexture() {}, deleteFramebuffer() {},
     createProgram: () => ({}), createShader: () => ({}), shaderSource() {}, compileShader() {},
-    attachShader() {}, deleteShader() {}, linkProgram() {}, getProgramParameter: () => true,
-    getUniformLocation: () => 1, createVertexArray: () => ({}), createBuffer: () => ({}),
+    attachShader() {}, deleteShader() {}, linkProgram() {}, getProgramParameter: () => 1,
+    getActiveUniform: () => ({ name: 'scale' }), getUniformLocation: () => 1, createVertexArray: () => ({}), createBuffer: () => ({}),
     bindVertexArray() {}, bindBuffer() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
     vertexAttribDivisor() {}, createRenderbuffer: () => ({}), createFramebuffer: () => ({}),
     bindRenderbuffer() {}, renderbufferStorageMultisample() {}, bindFramebuffer() {},
@@ -303,6 +305,8 @@ test('SC6 drawClockMesh instances multi-class dots in one draw when total dots r
     bufferData(_t, data) { if (data?.byteLength) uploadedBytes += data.byteLength; },
     drawArraysInstanced(_m, _f, verts, count) { instancedCalls.push({ verts, count }); },
   };
+  assert.ok(await made(() => clockMesh(fakeGl)));
+  instancedCalls = []; uploadedBytes = 0;
   const perClass = Math.ceil(CLOCK_DOT_BATCH / 2);
   const mkDots = (off) => Array.from({ length: perClass * 4 }, (_, i) => (i % 4 === 2 ? 1.5 : i % 4 === 3 ? 1 : off + i));
   const scene = { items: [[], [], []], flats: [[], [], []], slid: [[], [], []], dotList: [mkDots(0), mkDots(100), mkDots(200)] };

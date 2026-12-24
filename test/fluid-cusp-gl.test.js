@@ -179,17 +179,18 @@ test('createFluidGL lazily initializes cusp solver on cusped domains and handles
     assert.equal(env.events.programsCompiled, 0);
     assert.equal(f.stats().cuspCount, 0);
 
-    // Non-cusped hyperbolic domain lazily compiles the 22 core 2D+remap+spark programs and keeps cuspGL uninitialized
+    // Non-cusped hyperbolic domain lazily compiles the 23 core 2D+remap+spark programs and keeps cuspGL uninitialized
+    // (one more since Wed 23 Dec 2026: the ink's folding, which a piece that turns under a hand takes, is one of the first)
     const d3333 = buildFluidDomain(makeModel(parseSignature('3333')));
     f.setDomain(d3333, { preserve: false });
-    assert.equal(env.events.programsCompiled, 22);
+    assert.equal(env.events.programsCompiled, 23);
     assert.equal(f.stats().cuspCount, 0);
 
     // Cusped domain (25i) lazily compiles the 16 cusp programs and activates 1 cusp patch
     const m25i = makeModel(parseSignature('25i'));
     const d25i = buildFluidDomain(m25i);
     f.setDomain(d25i, { preserve: false, burst: false });
-    assert.equal(env.events.programsCompiled, 38);
+    assert.equal(env.events.programsCompiled, 39);
     assert.equal(f.stats().cuspCount, 1);
 
     // Feed real Jets packets (jets + deep wells) and step + render across all charts

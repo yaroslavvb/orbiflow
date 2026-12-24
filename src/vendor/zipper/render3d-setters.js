@@ -42,7 +42,7 @@ export function createSetters(pane, { invalidate }) {
   function setSurface(s) {
     const positions = s && s.positions, indices = s && s.indices;
     const n = positions ? (positions.length / 3) | 0 : 0, m = indices ? (indices.length / 3) | 0 : 0;
-    pane.content++;
+    pane.content++; pane.swaps++;
     if (!n || !m) { surf.n = surf.m = 0; surf.tint = null; surf.uv = null; surf.fade = null; surf.round = null; invalidate(); return; }
     if (surf.pos.length !== 3 * n) { surf.pos = new Float32Array(3 * n); surf.nrm = new Float32Array(3 * n); }
     surf.pos.set(positions.length === 3 * n ? positions : positions.subarray(0, 3 * n));
@@ -92,7 +92,7 @@ export function createSetters(pane, { invalidate }) {
         alpha: mk.alpha == null ? 1 : +mk.alpha, xray: mk.xray == null ? MARKER_XRAY : +mk.xray });
     }
     packMarkers(list, markState);
-    markState.list = list; markState.count = list.length; markState.dirty = true; pane.content++;
+    markState.list = list; markState.count = list.length; markState.dirty = true; pane.content++; pane.swaps++;
     if (labelLayer && list.some((mk) => mk.label != null && mk.label !== '')) ensureLabelStyle();
     invalidate();
   }
@@ -112,6 +112,7 @@ export function createSetters(pane, { invalidate }) {
         if (typeof sp === 'string') warnOnce('render3d.setStyle: a shape print (mode 3) is left out: ' + sp);
         style.print = typeof sp === 'string' ? null : sp;
       } else style.print = null;
+      pane.swaps++;
     }
     for (const key of ['printFront', 'printBack']) {
       const v = s[key];

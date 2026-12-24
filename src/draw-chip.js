@@ -8,15 +8,15 @@ import { nowMs } from './browser.js';
 
 /**
  * The chip's frames of a Draw view. `state`: what the view's parts share (createDrawView, `state`); `paint`: createDrawPaint's; `tiles`,
- * `pole`: createDrawTiles's and createDrawPole's; `groundRgb(dark)`: the colour behind the canvas.
+ * `pole`: createDrawTiles's and createDrawPole's; `groundRgb(dark)`: the colour behind the canvas; `ready()`: the chip can lay what it could not before.
  */
-export function createDrawChip(state, paint, tiles, pole, groundRgb) {
+export function createDrawChip(state, paint, tiles, pole, groundRgb, ready) {
   // (`prim`: the frame's stretches; `state.sink` is that frame while the painter lays into it)
   const prim = createPrimFrame(), { atlas, exactCopies, rimLine } = tiles, tileList = tiles.list;
   // (the tiles' pictures in a context that is not this module's own: the shutter's, where a moving frame is laid.
   // A texture belongs to one context, so each has its own, made from the same painter when it is first asked for.)
   const tilesIn = new WeakMap();
-  const tilesOf = (gl) => { let E = tilesIn.get(gl); if (!E) { E = { T: createTileGl(document, gl), key: '', poleKey: '', ok: false, ms: 0 }; tilesIn.set(gl, E); } return E; };
+  const tilesOf = (gl) => { let E = tilesIn.get(gl); if (!E) { E = { T: createTileGl(document, gl, ready), key: '', poleKey: '', ok: false, ms: 0 }; tilesIn.set(gl, E); } return E; };
   /**
    * One frame straight into `dst`, a framebuffer w by h of the shutter's own WebGL 2 context `gl`, with no canvas
    * between (draw-prims-gl.js has what that spares). `flip`: the sphere's shutter keeps its source upside down.
@@ -35,11 +35,11 @@ export function createDrawChip(state, paint, tiles, pole, groundRgb) {
    * asked not to (setMesh).
    */
   return function meshFrame(gl, dst, w, h, flip, pr, t, dt) {
-    const no = (why) => { state.lastMesh = { on: false, why }; return false; };
+    const no = (why, making = false) => { state.lastMesh = { on: false, why, making }; return false; };   // (making: ask again, it will be there)
     if (!state.meshWant) return no('off');
     if (typeof document === 'undefined') return no('no page');
     const R = primsFor(gl);
-    if (!R) return no('no WebGL 2');
+    if (!R) return no(R === null ? 'being made' : 'no WebGL 2', R === null);
     const bg = groundRgb(pr.dark);
     if (!bg) return no('no ground');
     const t1 = nowMs(), ss = tiles.stats(pr), tilesWere = state.lastTiles;
@@ -48,6 +48,7 @@ export function createDrawChip(state, paint, tiles, pole, groundRgb) {
     if (!exact) plan = null;
     else {
       E = tilesOf(gl);
+      if (!E.T.ok()) { state.lastTiles = tilesWere; return no('the tiles are being made in the shutter', true); }
       if (E.key !== atlas.key) {
         const keep = { ...state.last }, t2 = nowMs();
         E.ok = !!atlas.lay && E.T.setTiles(plan.cell, plan.N, atlas.lay);
@@ -78,6 +79,7 @@ export function createDrawChip(state, paint, tiles, pole, groundRgb) {
     const poleData = pr.pole ? pole.prepare(pr, t, dt) : null;
     if (poleData) {
       const PE = E || tilesOf(gl);
+      if (PE.T.canPole() === null) { state.lastTiles = tilesWere; return no('the pole is being made in the shutter', true); }
       const ptk = poleData.texKey + '|' + PE.T.counts().made;
       if (PE.poleKey !== ptk) { PE.poleKey = PE.T.setPole(poleData.src) ? ptk : ''; }
       if (PE.poleKey) PE.T.layPoleOnto({ ...poleData.opts, pxW: w, pxH: h, flip }, dst);

@@ -19,7 +19,7 @@ import { fanOf } from './vendor/folding/fan.js';
 import { CLEFT, NO_CREASE, crosscapSchedule, crosscapStops, zipOf } from './vendor/folding/folds/crosscap.js';
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { clamp01, bakeDiscSize, mendPoint, settle, initHypScene } from './unfold-scene.js';
-import { bookWorld, bookUnfoldKey, handleParts } from './unfold-handle-cell.js';
+import { canUnfoldBook, bookUnfoldKey, handleParts } from './unfold-handle-cell.js';
 import { buildUnfoldBook } from './unfold-handle.js';
 
 const PI = Math.PI;
@@ -38,24 +38,17 @@ export function crosscapHypParts(key) {
   return orders;
 }
 
-const worlds = new Map();
-const crosscapHypErrors = new Map();
+const twice = (orders) => [...orders, ...orders];
+/** Is there a tile for these orders: do its corners stand near enough? (The tile is not made to say so.) */
+const fits = (orders) => !!orders && reachOf(twice(orders)) <= RHO_MOST;
 
+const worlds = new Map();
 /** The geometry of a hyperbolic cross-cap key (made once), or null. */
 function crosscapHypWorld(key) {
   if (worlds.has(key)) return worlds.get(key);
   const orders = crosscapHypParts(key);
   let W = null;
-  if (orders) {
-    try {
-      const o2 = [...orders, ...orders];
-      if (!(reachOf(o2) <= RHO_MOST)) throw new Error(`${key}: corners too far (${reachOf(o2).toFixed(2)})`);
-      W = makeWorld(key, orders, o2);
-    } catch (e) {
-      W = null;
-      crosscapHypErrors.set(key, e);
-    }
-  }
+  try { W = fits(orders) ? makeWorld(key, orders, twice(orders)) : null; } catch { W = null; }
   worlds.set(key, W);
   return W;
 }
@@ -70,10 +63,10 @@ export function crosscapHypUnfoldKey(sig) {
   const orders = sig.orders || [];
   if (orders.length < 2 || !orders.every((x) => Number.isInteger(x) && x >= 2 && x <= 99)) return null;
   const key = 'h:' + orders.join('.') + 'x';
-  return crosscapHypWorld(key) ? key : null;
+  return canUnfoldCrosscapHyp(key) ? key : null;
 }
 
-export const canUnfoldCrosscapHyp = (key) => typeof key === 'string' && key.endsWith('x') && key.startsWith('h:') && !!crosscapHypWorld(key);
+export const canUnfoldCrosscapHyp = (key) => fits(crosscapHypParts(key));
 
 /**
  * The key of any other hyperbolic non-orientable surface without handles (g === 0, c >= 1: mixed with cusps,
@@ -87,7 +80,7 @@ export function crosscapMixUnfoldKey(sig) {
 
 export const canUnfoldCrosscapMix = (key) => (
   typeof key === 'string' && key.startsWith('h:') && key.endsWith('x')
-  && !handleParts(key) && !crosscapHypWorld(key) && !!bookWorld(key)
+  && !handleParts(key) && !canUnfoldCrosscapHyp(key) && canUnfoldBook(key)
 );
 
 export function buildUnfoldCrosscapMix(key, opts = {}) {
@@ -310,7 +303,7 @@ function bakePrintOf(W, size) {
   return bakeDiscs(Float64Array.from(out), box, size);
 }
 
-export function buildUnfoldCrosscapHyp(key) {
+export function buildUnfoldCrosscapHyp(key, { bare = false } = {}) {
   const W = crosscapHypWorld(key);
   if (!W) return null;
   const { kk, K, O, D, mesh, recOf } = W, n = mesh.n;
@@ -329,7 +322,7 @@ export function buildUnfoldCrosscapHyp(key) {
     label: String(W.orders[i % kk]), cls: i % kk, p: [0, 0, 0],
   }));
   let print;
-  try { print = bakePrintOf(W, bakeDiscSize(D)); } catch { print = null; }
+  try { print = bare ? null : bakePrintOf(W, bakeDiscSize(D)); } catch { print = null; }
   const scene = {
     id: key,
     group: { id: key, fold: 'crosscap', shape: 'cross-cap' },
@@ -348,7 +341,7 @@ export function buildUnfoldCrosscapHyp(key) {
       meshOf: W.meshOf,
     },
   };
-  return initHypScene(scene, mapUnfoldCrosscapHyp);
+  return bare ? scene : initHypScene(scene, mapUnfoldCrosscapHyp);
 }
 
 export function mapUnfoldCrosscapHyp(scene, t) {

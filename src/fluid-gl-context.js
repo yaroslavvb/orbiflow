@@ -4,6 +4,7 @@
 import { classifyGpu, readGlRenderer } from './governor.js';
 import { deviceView } from './device-profile.js';
 import { probeFormat, createGlBuffer } from './gl-utils.js';
+import { turnsOf } from './first-draw.js';
 import { NO_FRAME } from './fluid-gl-record.js';
 
 export function installContext(ctx) {
@@ -43,6 +44,8 @@ export function installContext(ctx) {
     ctx.lutFmt = rgba32fNearest ? floats() : rgba16fNearest ? halves(gl.NEAREST) : bytes(gl.NEAREST);
     ctx.displayUvCuspFmt = rgba32fNearest ? floats() : null;
     ctx.displayUvFmt = rg32fNearest ? fmt(gl.RG32F, gl.RG, gl.FLOAT, gl.NEAREST) : (rgba32fNearest ? floats() : null);
+    // (the ink's table of the fold, for a piece without colours of its own: foldDye in fluid-shaders-common.js)
+    ctx.foldDyeFmt = rgba32fNearest && rg32fNearest ? ctx.displayUvFmt : ctx.lutFmt;
     ctx.simIsFloat = rgba16f;
     ctx.simFormatName = rgba16f ? (rg16f && r16f ? 'R16F/RG16F/RGBA16F' : 'RGBA16F') : 'RGBA8';
     ctx.rgba32fNearestCap = rgba32fNearest;
@@ -89,6 +92,7 @@ export function installContext(ctx) {
     ctx.resources2DReady = false;
     ctx.sparks.resetOnInit();
     forgetContext(true);
+    if (ctx.holdOff) turnsOf(gl).holdWhile(ctx.holdOff);
 
     // (the walls of a hyperbolic piece have slot 0, the splats of a batch slot 1; a step's ink has 2, fluid-gl-ink.js)
     ctx.emptyVao = gl.createVertexArray();
@@ -159,7 +163,8 @@ export function installContext(ctx) {
     if (ctx.activeWant && !ensureGL()) return;
     ctx.active = ctx.activeWant;
     ctx.restartDrs();
-    canvas.style.visibility = ctx.active ? '' : 'hidden';
+    // (called up again it holds a picture of long ago: it stays hidden until its next one, fluid-gl-frame.js, however often it is called)
+    if (!ctx.active || !ctx.renderCount) canvas.style.visibility = ctx.active ? '' : 'hidden';
     if (ctx.active) ctx.setPendingDomain();
   }
 

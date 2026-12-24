@@ -24,7 +24,10 @@ const SAME = 1e-4;
 /** The longest repeat of a mirror that is taken: a square picture, a phone's, shows pi of the strip, and a whole repeat is to be in sight (a mirror of *552 repeats after 5.9, its shortest loop after 1.5). */
 const MIRROR_MOST = 3.1;
 const offOf = (n) => Math.abs(Math.asinh(n[2]));
-const sameLine = (a, b) => { const d = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])), e = Math.max(Math.abs(a[0] + b[0]), Math.abs(a[1] + b[1]), Math.abs(a[2] + b[2])); return Math.min(d, e) < SAME * (1 + Math.abs(a[2])); };
+const sameLine = (a, b) => {
+  const most = SAME * (1 + Math.abs(a[2])), is = (way) => Math.abs(a[2] - way * b[2]) < most && Math.abs(a[0] - way * b[0]) < most && Math.abs(a[1] - way * b[1]) < most;
+  return is(1) || is(-1);
+};
 /** Is the plane just beyond the line, on the side its normal shows, an open funnel? */
 const opens = (geo, n) => !!funnelAt(geo, unitPt(combine3(Math.cosh(0.08), footOn(ORIGIN, n), Math.sinh(0.08), n)));
 
@@ -133,10 +136,14 @@ export function toBandView(model) {
   const still = Math.max(...S.map((v, i) => Math.abs(v - (i % 4 === 0 ? 1 : 0))));
   return still < 1e-9 ? null : S;
 }
+/** What stood a surface on the band last, by its geometry, which is made anew with a length or a twist: Reload asks again at every press, from the same view of home, and on ∗239 the looking takes 18 ms. */
+const stood = new WeakMap();
 /** Stand a model that nothing is drawn from yet on the band (page-load.js, as a surface opens; page-places.js, centre); the motion made, or null. */
 export function standOnBand(model) {
   if (!model || model.kind !== 'H') return null;
-  const S = toBandView(model);
+  const from = [model.st.root, ...model.st.view], was = stood.get(model.geo);
+  const S = was && was.from.every((x, i) => x === from[i]) ? was.S : toBandView(model);
+  stood.set(model.geo, { from, S });
   if (!S) return null;
   shift(model, S);
   if (!model.st.elementary && apply(model.geo.M[model.st.root], model.geo.hex[model.st.root].centre)[2] >= Math.cosh(2.2)) settle(model);
