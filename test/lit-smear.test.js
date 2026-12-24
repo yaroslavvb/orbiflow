@@ -1,0 +1,204 @@
+// What is lit over a moving picture is the average of its sharp pictures along the way it came: the lines, the arrowheads, the dots and the
+// marks of a generator (src/lit-exposure.js, src/smear.js). The canvas here draws nothing and can be asked what it would show (support/lit-canvas.js).
+// The first form of it, of 24 Dec 2026, was held against that average in a painter of its own and in no test: a reader put five faults back, and none was noticed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createTcOverlay } from '../src/tc-over.js';
+import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
+import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { makeModel, shift } from '../src/model.js';
+import { apply3, invIso, mul3, onH } from '../src/tc-group.js';
+import { slide } from '../src/hyp.js';
+import { stepSphere } from '../src/sphere.js';
+import { exposureWeights } from '../src/exposure.js';
+import { createPageMotion } from '../src/page-motion.js';
+import { createCameraAccumulator } from '../src/camera-accumulator.js';
+import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
+import { chartPane } from './support/chart-pane.js';
+import { litCanvas, lightness, average } from './support/lit-canvas.js';
+
+const W = 1376, H = 894, turn = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1], degrees = (a) => (a * Math.PI) / 180;
+/** What stands under what is lit: the Quotient's blue, the black of the Jets, the white of the page by day; and what the page says of it (page-time-color.js, groundUnder). */
+const BLUE = { rgb: [0.29, 0.54, 0.73], light: 0.4 }, BLACK = { rgb: [0.02, 0.02, 0.03], light: 0.04 }, WHITE = { rgb: [0.95, 0.98, 0.97], light: 0.96 };
+
+/** A generator of the surface `sig` lit over a picture in `chart`: go(s) moves the picture by the part s of `move`, moved() makes a picture that came so, sharp() one that stands. */
+function lit(sig, chart, type, { move = {}, ground = BLUE, zoom = 1 } = {}) {
+  const m = makeModel(sig), pane = chartPane(m, chart, { W, H, zoom }), base = baseFluidDomain(m), grp = tcGroup(base), canvas = litCanvas(), { kind } = m, acc = createCameraAccumulator();
+  const { snapshotCamera, buildFrameMotion } = createPageMotion({
+    page: { view: { m }, print: { kind: 'quotient' } }, activeEuclidChart: () => pane.euclidChart, getSphereChart: () => pane.sphereChart, motionPacer: { getConfig: () => ({ shutter: 2, gate: 0 }) },
+    disc: { euclidGeom: pane.euclidGeom, get scaleE() { return pane.euclidGeom().scaleE; } }, camAcc: acc,
+  });
+  const byH = (S) => { shift(m, S); acc.addH(so21StepToPSU(S), true); }, byE = (c, s, x, y) => { m.st.view = mul3([c, -s, x, s, c, y, 0, 0, 1], m.st.view); acc.addE([c, s, x, y], true); };
+  const go = (s) => {
+    const a = degrees((move.turn || 0) * s), d = (move.slide || 0) * s;
+    if (a) { if (kind === 'H') byH(turn(a)); else if (kind === 'E') byE(Math.cos(a), Math.sin(a), 0, 0); else stepSphere(m.st, 0, 0, a); }
+    if (d) { if (kind === 'H') byH(slide([0, 0, 1], onH([Math.sinh(d) * 0.8, Math.sinh(d) * 0.6, 1]))); else if (kind === 'E') byE(1, 0, 0.8 * d, 0.6 * d); else stepSphere(m.st, -0.6 * d, 0.8 * d, 0); }
+  };
+  globalThis.window = { devicePixelRatio: 2 };
+  const over = createTcOverlay({ canvas: { getContext: () => canvas.ctx, clientWidth: W, clientHeight: H, width: 2 * W, height: 2 * H, hidden: true }, getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix, ground: () => ground.light });
+  const gen = tcGenSets(base).flat().find((g) => g.what.type === type);
+  assert.ok(gen, `${sig} has a ${type}`);
+  let t = 1000;
+  const picture = (motion, rest) => over.frame((t += 1000 / 60), motion, rest);
+  over.show(gen.M);
+  return {
+    over, canvas, go, m, pane,
+    sharp: () => { picture(null, true); return canvas.ops; },
+    moved: () => { acc.beginFrame(snapshotCamera()); go(1); picture(buildFrameMotion({ openSec: 2 / 60, stepSec: 1 / 60, frameT: 1 / 60, taps: 12 }), false); return canvas.ops; },
+  };
+}
+
+/** Numbers that look like chance and are the same at every run, 0 to 1. */
+function chances(seed = 7) { return () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }; }
+/**
+ * The view in the midst of its motion, beside the average of sharp pictures along the last of its way, at places on and about what was laid (`within` px from the
+ * middle of the window). By how much lighter or darker than the ground each of the two is there, L*: `strength`, how much of the average is there; `alike`, 1 where they are the same but for that.
+ */
+function beside(sig, chart, type, look, { within = 1e9, N = 16, count = 300 } = {}) {
+  const ground = look.ground || BLUE, A = lit(sig, chart, type, look), B = lit(sig, chart, type, look), chance = chances(), at = [];
+  for (let i = 0; i < 9; i++) A.sharp();
+  for (let i = 0; i < 4; i++) A.moved();
+  const { steps } = A.over.state(), w = exposureWeights(N, Math.max(0, steps - 1));
+  B.go(4); for (let i = 0; i < 9; i++) B.sharp();
+  const rows = [...A.canvas.ops, ...B.canvas.ops].flatMap((o) => o.rows);
+  for (let i = 0; i < 40000 && at.length < count; i++) {
+    const r = rows[Math.floor(chance() * rows.length)], k = Math.floor(chance() * (r.length - 1)), u = chance(), p = [0, 1].map((c) => r[k][c] + u * (r[k + 1][c] - r[k][c]) + 14 * (chance() - 0.5));
+    if (p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H && Math.hypot(p[0] - W / 2, p[1] - H / 2) < within) at.push(p);
+  }
+  const got = at.map((p) => A.canvas.at(p, ground.rgb)), all = at.map(() => []), L0 = lightness(ground.rgb);
+  let was = 0;
+  for (let j = 0; j < N; j++) { const s = ((j + 0.5) / N) * steps; B.go(was - s); was = s; B.sharp(); at.forEach((p, i) => all[i].push([B.canvas.at(p, ground.rgb), w[j]])); }
+  const both = at.map((_, i) => [lightness(average(all[i])) - L0, lightness(got[i]) - L0]).filter(([a, b]) => Math.abs(a) > 1 || Math.abs(b) > 1), sum = (f) => both.reduce((n, d) => n + f(d), 0), ab = sum(([a, b]) => a * b);
+  return { places: both.length, strength: ab / sum(([a]) => a * a), alike: ab / Math.sqrt(sum(([a]) => a * a) * sum(([, b]) => b * b)), most: Math.max(...got.map(lightness)) };
+}
+
+// Each kind of thing that is lit, over the grounds of the prints: marks with tails and lenses, mirrors, a glide's dashes, the arrowheads of slides, the curve about a point at infinity.
+const VIEWS = [
+  ['3333', 'disc', 'turn', { move: { turn: 2.667 } }], ['3333', 'disc', 'turn', { move: { turn: 2.667 }, ground: BLACK }], ['442', 'plane', 'turn', { move: { slide: 0.24 }, ground: WHITE }], ['442', 'plane', 'turn', { move: { slide: 0.24 }, ground: BLACK }],
+  ['442', 'plane', 'turn', { move: { slide: 0.05 } }], ['532', 'globe', 'turn', { move: { slide: 0.05 } }], ['237', 'band', 'turn', { move: { turn: 2.667 } }],
+  ['*642', 'disc', 'mirror', { move: { turn: 2 } }], ['*642', 'disc', 'mirror', { move: { turn: 2 }, ground: WHITE }], ['*642', 'disc', 'mirror', { move: { turn: 0.25 } }], ['*632', 'plane', 'mirror', { move: { turn: 2 } }], ['*632', 'plane', 'mirror', { move: { turn: 2 }, ground: WHITE }],
+  ['*332', 'globe', 'mirror', { move: { slide: 0.04 } }], ['*332', 'globe', 'mirror', { move: { slide: 0.008 } }], ['22x', 'plane', 'glide', { move: { turn: 2 } }], ['22x', 'plane', 'glide', { move: { slide: 0.15 }, ground: BLACK }],
+  ['o', 'plane', 'slide', { move: { slide: 0.1 } }], ['o*∞∞', 'disc', 'slide', { move: { turn: 2.667 } }, 300], ['222x', 'disc', 'glide', { move: { turn: 2 } }, 300], ['∞∞∞', 'disc', 'limit', { move: { turn: 1.33 } }], ['*23∞', 'disc', 'limit', { move: { turn: 2.667 }, ground: BLACK }],
+];
+const named = ([sig, chart, type, { move, ground }]) => `${sig} ${chart}, a ${type}, ${JSON.stringify(move)} over ${ground === WHITE ? 'white' : ground === BLACK ? 'black' : 'blue'}`;
+for (const v of VIEWS) test(`what is lit over a moving picture is the average of its sharp pictures: ${named(v)}`, () => {
+  const r = beside(v[0], v[1], v[2], v[3], { within: v[4] }), said = Object.entries(r).map(([k, x]) => `${k} ${x.toFixed(2)}`).join(', ');
+  assert.ok(r.places > 60, said);
+  assert.ok(r.strength > 0.7 && r.strength < 1.2, `as strong: ${said}`);
+  assert.ok(r.alike > 0.78, `and at the same places: ${said}`);
+});
+
+/** The marks of the view as it stands, by the sharp drawing: the middles of the cores (their tails have four corners, and are thin), [x, y]. */
+const middles = (ops) => ops.filter((o) => !o.line && o.rgb[0] > 0.9).map((o) => o.rows[0]).filter((r) => { const [a, b, c] = r.map((q, i) => { const p = r[(i + 1) % r.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]); }); return r.length !== 4 || Math.abs(a - b) < 0.2 * a; })
+  .map((r) => [0, 1].map((k) => r.reduce((n, p) => n + p[k], 0) / r.length));
+
+// The integrator of the night's work saw eight lenses side by side for every copy of a turn of 237 in the band: 900 copies had shared 1500 small pictures. Whatever there
+// is to draw, a thing in motion is one smear.
+test('a mark in motion is one smear, from where it stands back along its way: nothing before it, no comb in it, in the charts with the most copies at Play ×8', () => {
+  let marks = 0;
+  for (const [sig, chart, zoom] of [['3333', 'disc'], ['3333', 'klein'], ['237', 'band'], ['237', 'uhp'], ['3333', 'log'], ['237', 'log'], ['442', 'plane'], ['2222', 'plane', 0.4], ['532', 'globe']]) {
+    const kind = makeModel(sig).kind, look = { move: kind === 'S' ? { slide: 0.05 } : { turn: 2.667 }, ground: BLACK, zoom }, A = lit(sig, chart, 'turn', look), B = lit(sig, chart, 'turn', look);
+    for (let i = 0; i < 9; i++) A.sharp();
+    for (let i = 0; i < 4; i++) A.moved();
+    const { steps } = A.over.state(), shows = (p) => lightness(A.canvas.at(p, BLACK.rgb)) - lightness(BLACK.rgb), view = (l) => (kind === 'H' ? l.m.geo.M[0] : l.m.st.view);
+    B.go(4); for (let i = 0; i < 9; i++) B.sharp();
+    const marksOf = middles(B.canvas.ops);
+    let seen = 0;
+    for (const at of marksOf) {
+      // (a copy that is not faint and goes far, well inside the window, with no other near its way: by its point of the surface, taken back)
+      const p = B.pane.toPoint(at[0], at[1]);
+      if (!p || lightness(B.canvas.at(at, BLACK.rgb)) < 40 || at[0] < 80 || at[0] > W - 80 || at[1] < 80 || at[1] > H - 80) continue;
+      const now = view(B), way = [];
+      const C = lit(sig, chart, 'turn', look); C.go(4);
+      const own = apply3(invIso(kind, now), p.p);
+      for (let k = 0; k <= 24; k++) { way.push(C.pane.toScreen(apply3(view(C), own))); C.go(-steps / 24); }
+      const long = way.reduce((n, q, i) => n + (i ? Math.hypot(q[0] - way[i - 1][0], q[1] - way[i - 1][1]) : 0), 0);
+      if (!(long > 24) || marksOf.some((o) => o !== at && way.some((q) => Math.hypot(q[0] - o[0], q[1] - o[1]) < 40))) continue;
+      const l = Math.hypot(way[1][0] - at[0], way[1][1] - at[1]), light = way.map(shows), top = light.indexOf(Math.max(...light));
+      assert.ok(shows([0, 1].map((k) => at[k] - (22 * (way[1][k] - at[k])) / l)) < 0.5, `${sig} ${chart}: nothing 22 px before it`);
+      assert.ok(light[top] > 6 && top > 4 && top < 20, `${sig} ${chart}: the most of it in the middle of its way, ${light.map((x) => x.toFixed(0)).join(' ')}`);
+      light.forEach((x, k) => { const next = light[k + 1]; if (next !== undefined) assert.ok(k < top ? next > x - 1 : next < x + 1, `${sig} ${chart}: it rises to that and falls, ${light.map((y) => y.toFixed(0)).join(' ')}`); });
+      seen++;
+      if (seen > 5) break;
+    }
+    marks += seen;
+  }
+  assert.ok(marks >= 12, `${marks} marks looked at`);
+});
+
+test('a slide and a glide with their arrowheads ask little of the canvas in motion, and where they crowd towards the rim they are no lighter than the yellow itself', () => {
+  for (const [sig, chart, type] of [['o*∞∞', 'disc', 'slide'], ['o*∞∞', 'band', 'slide'], ['o*∞∞', 'log', 'slide'], ['222x', 'disc', 'glide'], ['222x', 'band', 'glide'], ['222x', 'log', 'glide'], ['*642', 'disc', 'mirror'], ['*642', 'band', 'mirror']]) for (const move of [{ turn: 2.667 }, { turn: 0.33 }]) {
+    const A = lit(sig, chart, type, { move, ground: BLACK });
+    for (let i = 0; i < 9; i++) A.sharp();
+    const cornersOf = (ops) => ops.reduce((n, o) => n + o.corners, 0), rest = cornersOf(A.canvas.ops);
+    A.moved(); A.moved();
+    const ops = A.moved(), corners = cornersOf(ops), chance = chances(), yellow = lightness([1, 0.84, 0.25]);
+    assert.ok(A.over.state().steps > 0 && ops.length < 420 && corners < Math.max(50000, 1.3 * rest), `${sig} ${chart} ${move.turn}: ${ops.length} drawings with ${corners} corners, ${rest} at rest`);
+    // (the first form added them up on the canvas: 20,000 px of the ring were white)
+    let most = 0;
+    for (let i = 0; i < 400; i++) { const a = 2 * Math.PI * chance(), r = 0.44 * H + 0.05 * H * chance(); most = Math.max(most, lightness(A.canvas.at([W / 2 + r * Math.cos(a), H / 2 + r * Math.sin(a)], BLACK.rgb))); }
+    assert.ok(most < yellow + 1, `${sig} ${chart}: ${most.toFixed(0)} beside the yellow's ${yellow.toFixed(0)}`);
+  }
+});
+
+test('a hand that holds still for a moment keeps the blurred picture; then all is sharp, once, and as in a picture that never moved', () => {
+  for (const [sig, chart, type, move] of [['3333', 'disc', 'turn', { turn: 2.667 }], ['*642', 'disc', 'mirror', { turn: 2 }], ['*632', 'plane', 'mirror', { slide: 0.1 }], ['222x', 'disc', 'glide', { turn: 1 }], ['o*∞∞', 'disc', 'slide', { turn: 1 }], ['*332', 'globe', 'mirror', { slide: 0.02 }]]) {
+    const A = lit(sig, chart, type, { move }), B = lit(sig, chart, type, { move }), told = (ops) => ops.map((o) => [o.line, o.rgb.map((x) => x.toFixed(3)).join(), o.a.toFixed(4), o.corners].join(' '));
+    for (let i = 0; i < 9; i++) A.sharp();
+    for (let i = 0; i < 4; i++) A.moved();
+    const blurred = A.canvas.ops;
+    A.over.frame(1200, null, false);
+    assert.equal(A.canvas.ops, blurred, `${sig}: a hand that holds still`);
+    A.sharp();
+    B.go(4); for (let i = 0; i < 9; i++) B.sharp();
+    assert.notEqual(A.canvas.ops, blurred, `${sig}: sharp again`);
+    assert.deepEqual(told(A.canvas.ops), told(B.canvas.ops), `${sig}: as in a picture that never moved`);
+    const once = A.canvas.ops; A.sharp(); assert.equal(A.canvas.ops, once, `${sig}: once`);
+  }
+});
+
+test('a motion that dies away leaves nothing of itself: where the shutter is open and nothing goes as far as a hair, all is drawn as at rest, the round ends too', () => {
+  for (const [sig, type] of [['*632', 'mirror'], ['22x', 'glide'], ['442', 'turn']]) {
+    const A = lit(sig, 'plane', type, { move: { slide: 0.002 } }), B = lit(sig, 'plane', type, { move: { slide: 0.002 } }), told = (ops) => ops.map((o) => `${o.line} ${o.dash} ${o.a.toFixed(4)} ${o.rows.length}`);
+    for (let i = 0; i < 9; i++) A.sharp();
+    A.moved();
+    B.go(1); for (let i = 0; i < 9; i++) B.sharp();
+    assert.ok(A.over.state().steps > 0, 'the shutter is open');
+    assert.deepEqual(told(A.canvas.ops), told(B.canvas.ops), sig);
+    assert.equal(A.over.drew().exposed, false, 'and no sharp picture has to follow');
+  }
+});
+
+// (sixteen places on a whole circle made a polygon of it from the first moving picture to the last)
+test('a curve keeps its bend in motion: a turn about a point at infinity and a great circle are where they are at rest, all along', () => {
+  for (const [sig, chart, type, move] of [['∞∞∞', 'disc', 'limit', { turn: 0.1 }], ['*23∞', 'disc', 'limit', { turn: 0.1 }], ['*332', 'globe', 'mirror', { slide: 0.005 }], ['*532', 'stereo', 'mirror', { slide: 0.005 }], ['*642', 'band', 'mirror', { turn: 0.1 }]]) {
+    const A = lit(sig, chart, type, { move, ground: BLACK }), B = lit(sig, chart, type, { move, ground: BLACK });
+    for (let i = 0; i < 9; i++) A.sharp();
+    for (let i = 0; i < 3; i++) A.moved();
+    B.go(3); for (let i = 0; i < 9; i++) B.sharp();
+    assert.ok(A.canvas.ops.some((o) => !o.line), `${sig} ${chart}: it moves`);
+    const own = B.canvas.ops.filter((o) => o.line >= 3 && o.line < 4 && o.a === 1).flatMap((o) => o.rows);
+    let n = 0;
+    for (const row of own) for (let i = 1; i < row.length; i++) for (const u of [0.25, 0.75]) {
+      const p = [0, 1].map((k) => row[i - 1][k] + u * (row[i][k] - row[i - 1][k]));
+      if (p[0] < 5 || p[0] > W - 5 || p[1] < 5 || p[1] > H - 5 || lightness(B.canvas.at(p, BLACK.rgb)) < 80) continue;      // (an arrowhead's dark edge lies over it there)
+      n++;
+      assert.ok(lightness(A.canvas.at(p, BLACK.rgb)) > 60, `${sig} ${chart}: the line is where it is at rest, ${p.map((x) => x.toFixed(0))}`);
+    }
+    assert.ok(n > 15, `${sig} ${chart}: ${n} places`);
+  }
+});
+
+test('the dashes of a glide stand where they stood when a motion begins', () => {
+  for (const move of [{ slide: 0.004 }, { turn: 0.06 }]) {
+    const A = lit('22x', 'plane', 'glide', { move, ground: BLACK }), B = lit('22x', 'plane', 'glide', { move, ground: BLACK });
+    for (let i = 0; i < 9; i++) A.sharp();
+    A.moved();
+    B.go(1); for (let i = 0; i < 9; i++) B.sharp();
+    const [row] = B.canvas.ops.filter((o) => o.line === 3).flatMap((o) => o.rows);
+    let same = 0, n = 0;
+    for (let i = 1; i < row.length; i++) { const l = Math.hypot(row[i][0] - row[i - 1][0], row[i][1] - row[i - 1][1]); for (let s = 0; s < l; s += 2) { const p = [0, 1].map((k) => row[i - 1][k] + (s / l) * (row[i][k] - row[i - 1][k])); if (p[0] < 5 || p[0] > W - 5) continue; n++; if (lightness(A.canvas.at(p, BLACK.rgb)) > 40 === lightness(B.canvas.at(p, BLACK.rgb)) > 40) same++; } }
+    assert.ok(n > 300 && same / n > 0.85, `${JSON.stringify(move)}: ${same} of ${n} places along it`);
+  }
+});

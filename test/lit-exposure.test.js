@@ -22,7 +22,6 @@ import { sphereMarkAxes } from '../src/sphere-marks.js';
 import { euclidMarkAngle } from '../src/euclid-chart.js';
 import { isSheetChart, onKnot } from '../src/sphere-chart.js';
 import { openShutter } from '../src/lit-exposure.js';
-import { softEnd } from '../src/exposure.js';
 import { createPageMotion } from '../src/page-motion.js';
 import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
@@ -36,21 +35,18 @@ const turn = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 
 const STEP = (8 * (2 * Math.PI / 3)) / 6 / 60;
 
 /**
- * A canvas that draws nothing and keeps what it is asked: the outlines it is to fill, each a row of points (`take`), and the
- * small pictures it is to lay (`laid`): { x, y, turn, alpha, mode }, in CSS px at two pixels to each.
+ * A canvas that draws nothing and keeps the outlines that it is to fill, each a row of points (`take`).
  */
 function sketch() {
-  let filled = [], row = [], laid = [], at = [1, 0, 0, 1, 0, 0];
+  let filled = [], row = [];
   const ctx = new Proxy({}, {
     get: (t, k) => (k in t ? t[k]
       : k === 'beginPath' ? () => { row = []; }
         : k === 'moveTo' || k === 'lineTo' ? (x, y) => { row.push([x, y]); }
-          : k === 'setTransform' ? (...a) => { at = a; }
-            : k === 'drawImage' ? () => { laid.push({ x: at[4] / 2, y: at[5] / 2, turn: Math.atan2(at[1], at[0]), alpha: t.globalAlpha, mode: t.globalCompositeOperation }); }
-              : k === 'fill' ? () => { filled.push(row.slice()); } : () => {}),
+          : k === 'fill' ? () => { filled.push(row.slice()); } : () => {}),
     set: (t, k, v) => { t[k] = v; return true; },
   });
-  return { ctx, take: () => { const f = filled; filled = []; return f; }, laid: () => { const l = laid; laid = []; return l; } };
+  return { ctx, take: () => { const f = filled; filled = []; return f; } };
 }
 /** The marks among the outlines that were filled, of a turn of order n: { x, y, a }, the middle and the angle of the corner that lies along the heading. */
 function marksIn(filled, n) {
@@ -68,7 +64,6 @@ function bench(m, pane, more = {}) {
   if (!grp) return null;
   let t = 1000;
   globalThis.window = { devicePixelRatio: 2 };
-  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => sketch().ctx }) };
   const over = createTcOverlay({
     canvas: { getContext: () => pen.ctx, clientWidth: W, clientHeight: H, width: 2 * W, height: 2 * H, hidden: true },
     getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix, ...more,
@@ -115,8 +110,9 @@ function lit3333(chart = 'disc') {
   /** `shut`: as the page draws it under a shutter that is open for two frames; without, as with none. */
   const play = (n, a = STEP, shut = false) => Array.from({ length: n }, () => {
     const motion = cam.frame(() => cam.turn(a));
-    b.pen.take(); b.pen.laid(); b.picture(shut ? motion : null);
-    return { marks: marksIn(b.pen.take(), 3), laid: b.pen.laid(), drew: b.over.drew(), state: b.over.state(), motion };
+    b.pen.take(); b.picture(shut ? motion : null);
+    const filled = b.pen.take();
+    return { filled, marks: marksIn(filled, 3), drew: b.over.drew(), state: b.over.state() };
   });
   return { ...b, m, pane, cam, play };
 }
@@ -279,50 +275,14 @@ test('the shutter: a thing of the picture put back by a step is where it stood, 
   assert.ok(n > 3000 && worst < 1e-3, `${n} things, the worst ${worst} px off`);
 });
 
-test('his view of 3333 through the shutter: each copy is laid along the way it came, from where it stands back, and the mark in the middle stands sharp', () => {
+// (what the copies are in motion, and that both are sharp again when it is over: test/lit-smear.test.js)
+test('his view of 3333 through the shutter: the copies are blurred, and the mark in the middle, which only turns, is drawn as at rest', () => {
   for (const chart of ['disc', 'uhp', 'band', 'klein']) {
-    const { m, pane, over, pen, picture, play } = lit3333(chart), mid = pane.toScreen([0, 0, 1]);
-    const [first] = play(1, STEP, true), [, , next] = play(3, STEP, true);
-    assert.ok(first.laid.length > 20 && next.laid.length > first.laid.length, `${chart}: ${first.laid.length} moments after a rest, ${next.laid.length} in the midst of it`);
-    assert.ok(next.laid.every((l) => l.mode === 'lighter' && l.alpha > 0 && l.alpha <= 1));
-    assert.deepEqual([next.drew.exposed, next.drew.sharpPx < 1.4], [true, true]);
-    // (what is drawn as at rest is the generator's own mark, in the middle, with its three tails)
-    assert.equal(next.marks.length, 1, chart);
-    assert.ok(Math.hypot(next.marks[0].x - mid[0], next.marks[0].y - mid[1]) < 0.5);
-    // The moments of each copy, one after another, evenly spaced in time: they begin where the copy stands now and go back along
-    // its real way. (It is looked up at four places of it, and goes evenly between two of them: up to a pixel and a half behind
-    // or before its time in the band, where a copy near an end goes twice as fast at the end of a picture as at its beginning.)
-    const own = paneMarks(m, pane).filter((o) => o.n === 3), { steps } = over.state();
-    assert.ok(steps > 1.3 && steps <= 2, `${chart}: ${steps.toFixed(2)} steps long`);
-    const runs = [];
-    let gap = 1e9;
-    for (const l of next.laid) {
-      const r = runs[runs.length - 1], o = r && r[r.length - 1], d = o ? Math.hypot(l.x - o.x, l.y - o.y) : 1e9;
-      if (d < 3 * gap && d < 20) { r.push(l); gap = d; } else { runs.push([l]); gap = 1e9; }
-    }
-    let seen = 0;
-    for (const r of runs) {
-      const o = own.find((q) => Math.hypot(q.x - r[0].x, q.y - r[0].y) < 1);
-      if (!o || o.x < 0 || o.x > W || o.y < 0 || o.y > H) continue;
-      seen++;
-      const p = pane.toPoint(o.x, o.y).p;
-      r.forEach((l, j) => {
-        const s = ((j + 0.5) / r.length) * steps, at = pane.toScreen(apply3(turn(-s * STEP), p));
-        assert.ok(Math.hypot(at[0] - l.x, at[1] - l.y) < (chart === 'disc' ? 0.3 : 2), `${chart}: moment ${j} of ${r.length}, ${s.toFixed(2)} steps back, ${Math.hypot(at[0] - l.x, at[1] - l.y).toFixed(2)} px off its way`);
-      });
-      assert.ok(Math.abs(Math.atan2(Math.sin(r[0].turn - r[r.length - 1].turn), Math.cos(r[0].turn - r[r.length - 1].turn))) < 0.35, `${chart}: and it turned with the pattern`);
-    }
-    assert.ok(seen >= 3, `${chart}: ${seen} copies`);
-    // The hand holds still for a moment: the exposed picture stays, as the pattern's does. Then both are sharp, once.
-    pen.laid(); pen.take();
-    picture(null, false);
-    assert.equal(pen.laid().length + pen.take().length, 0, 'a hand that holds still for a moment keeps the picture');
-    picture(null, true);
-    const rest = marksIn(pen.take(), 3);
-    assert.ok(pen.laid().length === 0 && rest.length === over.state().copies.marks + 1 && !over.drew().exposed, `${rest.length} marks as at rest`);
-    for (const l of rest) { const o = own.find((q) => Math.hypot(q.x - l.x, q.y - l.y) < 0.5); if (o) assert.ok(apart(l.a, o) < 1e-3); }
-    picture(null, true); picture(null, true);
-    assert.equal(pen.take().length, 0, 'and nothing more is drawn');
+    const { m, pane, play } = lit3333(chart), mid = pane.toScreen([0, 0, 1]), [first] = play(1, STEP, true), [, , next] = play(3, STEP, true);
+    assert.deepEqual([first.drew.exposed, next.drew.exposed, next.drew.sharpPx < 1.4], [true, true, true], chart);
+    assert.ok(next.state.steps > 1.3 && next.state.steps <= 2, `${chart}: ${next.state.steps.toFixed(2)} steps long`);
+    const [l] = marksIn(next.filled.slice(-4), 3), o = paneMarks(m, pane).find((q) => q.n === 3 && Math.hypot(q.x - mid[0], q.y - mid[1]) < 0.5);
+    assert.ok(Math.hypot(l.x - mid[0], l.y - mid[1]) < 0.5 && apart(l.a, o) < 1e-3, `${chart}: its core and its three tails are the last that is filled`);
   }
 });
 
@@ -343,25 +303,5 @@ test('a turn brings its copies with it: after a quarter of one as many are drawn
     if (asked) b.picture(null, true);
     const fresh = bench(m, pane); fresh.light(g.M);
     assert.ok(Math.abs(drawn(b.over) - drawn(fresh.over)) <= 1, `${sig} ${chart}: ${drawn(b.over)} copies, ${drawn(fresh.over)} of one lit then (${first} before)`);
-  }
-});
-
-test('many copies that go far are laid in few enough moments: in the chart log, whose picture has the most of them', () => {
-  const { over, play } = lit3333('log'), [, , next] = play(3, STEP, true);
-  assert.ok(next.laid.length > 1000 && next.laid.length <= 1500 + 2 * over.state().copies.marks, `${next.laid.length} moments of ${over.state().copies.marks} copies`);
-});
-
-test('the light of a lit mark is that of the mark at rest: its shares add up to it, and over a dark ground a part of it shows as such a part of light does', () => {
-  // (a mark that goes 24 px: twelve times its share of the way over it in the middle)
-  const m = makeModel('442'), pane = chartPane(m, 'plane'), cam = camera(m, pane), G = pane.euclidGeom(), motion = cam.frame(() => cam.slide(24 / G.scaleE)), p = pane.toPoint(700, 400).p;
-  for (const dark of [false, true]) {
-    const shutter = openShutter({ kind: 'E', G, was: G, motion, before: 24, dark, pointAt: (x, y) => pane.toPoint(x, y).p }), pen = sketch();
-    assert.ok(Math.abs(shutter.steps - 1 - softEnd(24, 2, 24, Math.min(W, H))) < 1e-6);
-    assert.equal(shutter.stamps(pen.ctx, [{ v: [700, 400, p], ahead: null, axes: [1, 0, 0, 1], size: 9, reach: 9, alpha: 0.62, picture: () => ({ canvas: {}, half: 10 }) }], 2).length, 0);
-    const laid = pen.laid(), sum = laid.reduce((a, l) => a + l.alpha, 0), way = 24 * shutter.steps, on = (x) => laid.filter((l) => Math.abs(700 - l.x - x * 0.8) < 0.5 * 9 * 0.8).reduce((a, l) => a + l.alpha, 0);
-    if (!dark) assert.ok(Math.abs(sum - 0.62) < 1e-6, `${sum}`);
-    // (the tent's middle has the most of it: 9 px of its way of 24 a step)
-    const share = on(way / 2) / 0.62;
-    assert.ok(dark ? share > 0.5 && share < 0.75 : share > 0.3 && share < 0.42, `${dark ? 'dark' : 'light'}: ${share.toFixed(2)} of its strength where ${(9 / 24).toFixed(2)} of its light is`);
   }
 });

@@ -1,12 +1,12 @@
 // chart-pane.js — the pattern's pane as disc.js has it, in any chart and with no canvas: what the overlay of the lit generator
 // (tc-over.js) asks of it. The charts' own geometry, so a mark lies on it where the page's would.
-import { CHARTS, CHARTS_MORE, chartGeom, project, unproject, scaleAt, viewRadius } from '../../src/chart.js';
+import { CHARTS, CHARTS_MORE, CHARTS_OFFERED, chartGeom, project, unproject, scaleAt, viewRadius } from '../../src/chart.js';
 import { SPHERE_CHARTS, projectSphere, unprojectSphere, sphereChartGeom, sphereScaleAt, sheetScreen, isSheetChart } from '../../src/sphere-chart.js';
 import { euclidChartGeom, euclidChartsFor, euclidScaleAt, euclidSubtype, euclidViewRadius, projectEuclid, unprojectEuclid } from '../../src/euclid-chart.js';
 import { GLOBE_ID } from '../../src/chart-ids.js';
 
 /** Every chart there is for the surface m, those of the view's card among them. */
-export const chartsOf = (m) => (m.kind === 'H' ? [...new Set([...CHARTS, ...CHARTS_MORE])] : m.kind === 'S' ? SPHERE_CHARTS : euclidChartsFor(euclidSubtype(m)));
+export const chartsOf = (m) => (m.kind === 'H' ? [...new Set([...CHARTS, ...CHARTS_OFFERED, ...CHARTS_MORE])] : m.kind === 'S' ? SPHERE_CHARTS : euclidChartsFor(euclidSubtype(m)));
 
 /** The pane that shows m in `chart`. `pane.zoom`, `pane.pan` (a sheet's slide) and `pane.riemannView` may be moved. */
 export function chartPane(m, chart, { W = 1376, H = 894, zoom = 1 } = {}) {

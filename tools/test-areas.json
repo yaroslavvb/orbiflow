@@ -570,6 +570,7 @@
     "src/skip-meter-audit.js": "meters",
     "src/slide.js": "motion",
     "src/slider-pace.js": "fluid",
+    "src/smear.js": "model",
     "src/smooth.js": "motion",
     "src/sphere-chart.js": "sphere3d",
     "src/sphere-cube-faces.js": "sphere3d",

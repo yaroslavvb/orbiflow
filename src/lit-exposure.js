@@ -2,49 +2,53 @@
 // the exposure that the pattern under them does. His note of Wed 23 Dec 2026, 17:29, of a generator of 3333 lit under Play:
 // "the motion blur is not quite correct. I can see the ghosting in the rotating generator."
 //
-// A picture shows the way it came since the picture before: behind itself and never ahead, along the way it really made, at
-// evenly spaced moments, averaged as light, with a soft end at speed (exposure.js). The pattern's painters read that average in
-// a shader. What is lit lies on a 2D canvas (a WebGL context more is one that a phone may not have), so here the moments are
-// laid one over another, each with its share of the strength, and add up ('lighter'):
-//   a mark, an arrowhead, a dot   is painted once on a small canvas as it stands, dark edge and all, and that is laid at every
-//                                 moment, turned as the thing turned (stamps). In one piece: its edge and its core, laid apart,
-//                                 would add up where they overlap
-//   a line                        is stroked at every moment, its core and its two dark edges apart (lines), on a second canvas,
-//                                 which is then laid over: where many lines cross they are one light, as at rest
-// What went less than a moment's width while the shutter was open is handed back, and is drawn as at rest.
+// A picture shows the way it came since the picture before: behind itself and never ahead, along the way it really made,
+// averaged as light, with a soft end at speed (exposure.js). The pattern's painters read that average in a shader. What is lit
+// lies on a 2D canvas (a WebGL context more is one that a phone may not have), and is painted there as its smear (smear.js).
+// This file says how each thing came. What went less than a hair's breadth while the shutter was open is handed back, and is
+// drawn as at rest.
 //
 // Where a thing stood is asked of the picture's own geometry: its point is taken back by the frame's motion (page-motion.js)
 // and put through the chart, and what the chart itself did since the picture before is added in proportion. So a zoom, the
 // slide of a sheet of the ball and the turn of Riemann's sphere, which move the chart and not the points, need no rule of
 // their own.
 
-import { apply3, rodrigues, lightIn, lightOut, smoothstep } from './gl-math.js';
+import { apply3, rodrigues, lerp, clamp, parseHexRgb } from './gl-math.js';
 import { project } from './chart.js';
 import { projectEuclid, ringRadius } from './euclid-chart.js';
 import { projectSphere, isSheetChart, sheetOf, sheetNear, sheetStep } from './sphere-chart.js';
 import { GLOBE_ID, PROJDISC_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 import { roundRim } from './chart-kinds.js';
 import { exposureSpan } from './chain-gl-geom.js';
-import { exposureShare, exposureWeights, softEnd } from './exposure.js';
+import { softEnd } from './exposure.js';
+import { fillSmears, smearOf, between, partOf, SLOW_PX, SMALL_PX } from './smear.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { genExp, eExp } from './vendor/motion/motion-60hz.js';
 import { psuToSO21 } from './vendor/psu.js';
 
-/** How many moments of marks are laid in a picture, and of one mark, before they stand further apart than TAP_PITCH_PX. (A share of
- *  less than a sixtieth is lost in the 256 steps of a canvas.) */
-const MOST_STAMPS = 1500, MOST_OF_ONE = 64;
-/** The moments of a line stand STROKE_PITCH of its width apart, but for a picture whose strokes would go through more than MOST_PLACES
- *  places: there the ones that go far have fewer. */
-const MOST_PLACES = 12000, STROKE_PITCH = 0.6;
-/** What goes less far than this while the shutter is open, px, is drawn as at rest, a piece of a line at a time. */
+/** So many dashes are drawn one by one in a picture. */
+const MOST_DASHES = 300;
+/** A line that goes less far than this across itself while the shutter is open, px, is drawn as at rest. */
 const STANDS_PX = 0.7;
-/** At so many places of its way back, evenly spaced, it is looked up where a mark stood, and a vertex of a line; between two of
+/** At so many places of its way back, evenly spaced, it is looked up where a mark stood, and a place of a line; between two of
  *  them it went straight. */
 const MARK_PLACES = 4, LINE_PLACES = 2;
-/** A line that moves is laid through about one of its vertices for every eight px of it, and VERTICES of them at the most. */
-const VERTICES = 16;
-/** (the ways back of a line's vertices, while they are looked at) */
-const ways = new Float64Array(8 * LINE_PLACES * VERTICES);
+/** A line is laid straight from one of its places to the next: no further than this beside itself, px, and further where there are MANY of them; and no longer than REACH_PX, for its way is not the same everywhere. */
+const BEND_PX = 0.15, BEND_OF_MANY_PX = 0.35, MANY = 40, REACH_PX = 64;
+
+/** How far the point p stands from a row of points, px, the row's two ends drawn on. */
+export function offRow(p, row) {
+  let best = Infinity;
+  for (let i = 1, last = row.length - 1; i <= last; i++) {
+    const [ax, ay] = row[i - 1], ux = row[i][0] - ax, uy = row[i][1] - ay, l2 = ux * ux + uy * uy;
+    const t = l2 > 0 ? ((p[0] - ax) * ux + (p[1] - ay) * uy) / l2 : 0, s = Math.max(i > 1 ? 0 : -Infinity, Math.min(i < last ? 1 : Infinity, t));
+    best = Math.min(best, Math.hypot(p[0] - ax - s * ux, p[1] - ay - s * uy));
+  }
+  return best;
+}
+
+/** How far the point p is beside the straight way from a to b, px. */
+const beside = (p, a, b) => { const ux = b[0] - a[0], uy = b[1] - a[1], l = Math.hypot(ux, uy); return l > 1e-9 ? Math.abs((p[0] - a[0]) * uy - (p[1] - a[1]) * ux) / l : Math.hypot(p[0] - a[0], p[1] - a[1]); };
 
 /** The motion of the picture's points over `n` steps, taken back: a matrix for points of the model as the pane has them (disc.js,
  *  toPoint), or null: they stood. */
@@ -66,23 +70,18 @@ function placeOn(kind, G, p) {
   return !Number.isFinite(s[0] + s[1]) || (kind === 'E' && G.chartId === RIEMANN_ID && !(s[2] > 0)) ? null : s;
 }
 
-/** The strength with which a thing of the strength `alpha` has to be laid that stood in a place for a `share` of the exposure. The
- *  average is one of light, and a canvas mixes the stored values: over a dark ground a quarter of the light shows as half of the
- *  way to it; over a light one the two are near enough alike. */
-const GROUND = 0.2, BLACK = lightIn(GROUND);
-const shownAs = (alpha, share, dark) => (dark && share < 1 ? (lightOut(BLACK + share * (lightIn(GROUND + (1 - GROUND) * alpha) - BLACK)) - GROUND) / (1 - GROUND) : share * alpha);
-
 /**
  * The shutter of one picture, or null where none is open or nothing went anywhere.
  *   kind, G, was    the surface's; its chart's geometry now, and as it was in the picture before (disc.js, hypGeom and its kin)
  *   motion          the frame's (page-motion.js): how the points went, and how long the shutter is open
  *   pointAt(x, y)   the picture's point under a place of the canvas, or null
  *   before          how far the picture went in the step before, px (0: it stood)
- *   dark            over a dark ground?
+ *   ground          how light the picture under it is, a stored value from 0 to 1
+ *   dpr             the canvas's pixels to one of CSS
  * A vertex is a place on the canvas with the picture's point there, [x, y, p]; on a sheet of the ball with which way up the
  * copy of the ball there lies as well (1, -1). Without them they are looked up.
  */
-export function openShutter({ kind, G, was, motion, pointAt, before = 0, dark = true }) {
+export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground = 0.4, dpr = 1 }) {
   const span = motion ? exposureSpan(motion) : 0, open = span / (motion && motion.step > 0 ? motion.step : 1);
   if (!(open > 0) || !G || !was || was.chartId !== G.chartId || was.W !== G.W || was.H !== G.H || (was.deep || null) !== (G.deep || null)) return null;
   const sheet = kind === 'S' && isSheetChart(G.chartId), slid = sheet ? sheetStep(G.chartId, [G.ox, G.oy], [was.ox, was.oy]) : null;
@@ -162,166 +161,145 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, dark = 
   if (!(stepPx > 0)) return null;
   const soft = softEnd(stepPx * open, motion.shutter >= 0 ? motion.shutter : 2, before, Math.min(G.W, G.H)), steps = open * (1 + soft);
   const evenly = (n) => placesAt(Array.from({ length: n }, (_, i) => (steps * (i + 1)) / n)), ofMarks = evenly(MARK_PLACES), ofLines = evenly(LINE_PLACES);
-  const weights = new Map(), weightsOf = (n) => { let w = weights.get(n); if (!w) weights.set(n, (w = exposureWeights(n, soft))); return w; };
-  /** For how much of the exposure a thing stood over the place where it was the part u of it back; `wide`: the part it needs to go
-   *  as far as it is wide. */
-  const over = (u, wide) => exposureShare((u + wide / 2) * (1 + soft), soft) - exposureShare((u - wide / 2) * (1 + soft), soft);
   let laid = false;
 
+  /** Things of one look (smear.js): first the dark edges of all of them, and then the yellow of all, as at rest. (Over black the edges are not seen.) */
+  function lay(ctx, edges, cores, { core, halo }) {
+    const all = { ground, soft, dpr };
+    if (ground > 0.1) laid = fillSmears(ctx, edges, { ...all, dark: true, rgb: [0, 0, 0], own: parseFloat(String(halo).split(',')[3]) || 1 }) || laid;
+    laid = fillSmears(ctx, cores, { ...all, dark: false, rgb: parseHexRgb(core), own: 1 }) || laid;
+  }
   /**
-   * Things that keep their shape, each laid as a picture of itself: [{ v, ahead, axes, size, reach, alpha, picture() }…]. `v`:
-   * its vertex; `ahead`: another, a hair or more along its first axis, by which it is seen to turn and to grow; `axes`: the two
-   * sides of its picture on the canvas (sphere-marks.js); `size`: how wide it is on the average, `reach`: how far it reaches,
-   * px; `picture()`: { canvas, half }, itself upright on a small canvas `2 half` px wide. Those that did not move are given back.
+   * Small things that keep their shape, [{ v, alpha, polys() }…]. `v`: the vertex that a thing stands at; polys(): the convex pieces of it as it
+   * stands, each a row of points. `edge`: how wide its dark edge is, both sides together. Those that did not move are given back.
    */
-  function stamps(ctx, list, dpr) {
-    const still = [], moved = [], end = 2 * MARK_PLACES - 2, h = new Float64Array(2 * MARK_PLACES);
-    let far = 0;
+  function shapes(ctx, list, { edge, ...look }) {
+    const still = [], edges = [], cores = [], end = 2 * MARK_PLACES - 2;
     for (const t of list) {
-      const d = new Float64Array(2 * MARK_PLACES), known = wayBack(t.v, ofMarks, d);
-      let turn = 0, grow = 1, goes = 0;                             // (over the whole exposure)
-      if (known && t.ahead && wayBack(t.ahead, ofMarks, h)) {
-        const x0 = t.ahead[0] - t.v[0], y0 = t.ahead[1] - t.v[1], x1 = x0 + h[end] - d[end], y1 = y0 + h[end + 1] - d[end + 1];
-        turn = Math.atan2(x0 * y1 - y0 * x1, x0 * x1 + y0 * y1); grow = Math.max(0.5, Math.min(2, Math.hypot(x1, y1) / (Math.hypot(x0, y0) || 1)));
-      }
-      for (let i = 0; i <= end; i += 2) goes += Math.hypot(d[i] - (i ? d[i - 2] : 0), d[i + 1] - (i ? d[i - 1] : 0));
-      goes = Math.max(goes, t.reach * Math.abs(turn));
-      if (goes < TAP_PITCH_PX) { still.push(t); continue; }
-      far += goes;
-      moved.push({ t, d, turn, grow, goes });
+      const d = new Float64Array(2 * MARK_PLACES);
+      if (!wayBack(t.v, ofMarks, d) || Math.hypot(d[end], d[end + 1]) < TAP_PITCH_PX) { still.push(t); continue; }
+      const one = smearOf(t.polys(), edge, d, t.alpha, list.length > MANY ? 5 : 11);
+      edges.push(...one.edges); cores.push(...one.cores);
     }
-    if (!moved.length) return still;
-    const pitch = Math.max(TAP_PITCH_PX, far / MOST_STAMPS);
-    laid = true; ctx.globalCompositeOperation = 'lighter';
-    for (const { t, d, turn, grow, goes } of moved) {
-      const n = Math.max(2, Math.min(MOST_OF_ONE, Math.ceil(goes / pitch))), w = weightsOf(n), { canvas, half } = t.picture(), [a, b, c, e] = t.axes;
-      for (let j = 0; j < n; j++) {
-        const u = (j + 0.5) / n, i = Math.min(MARK_PLACES - 1, Math.floor(u * MARK_PLACES)), f = u * MARK_PLACES - i, k = 1 + u * (grow - 1), cs = k * Math.cos(turn * u), sn = k * Math.sin(turn * u);
-        const x = (1 - f) * (i ? d[2 * i - 2] : 0) + f * d[2 * i], y = (1 - f) * (i ? d[2 * i - 1] : 0) + f * d[2 * i + 1];
-        ctx.setTransform(dpr * (cs * a - sn * b), dpr * (sn * a + cs * b), dpr * (cs * c - sn * e), dpr * (sn * c + cs * e), dpr * (t.v[0] + x), dpr * (t.v[1] + y));
-        // (the moments that lie one over another there add up to what it showed there)
-        const share = over(u, t.size / goes);
-        ctx.globalAlpha = Math.min(1, (w[j] * shownAs(t.alpha, share, dark)) / share);
-        ctx.drawImage(canvas, -half, -half, 2 * half, 2 * half);
-      }
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    lay(ctx, edges, cores, look);
     return still;
   }
 
-  /**
-   * A row as it is laid: some of its vertices (`at`); how much of the row there is up to each, px (`run`), and the normal of the
-   * line there (`n`); where the line is at each earlier place, seen from there (`d`: [dx, dy], LINE_PLACES to a vertex); how far that is
-   * across the line (`off`), and by its ends along it (`slip`), px. Null: that cannot be told. A line that goes along itself
-   * shows no motion, though its vertices go: there it is looked for on the normal of the vertex. Where it goes well across
-   * itself, and by its ends, it is where the vertex was.
-   */
-  function waysOf(row) {
-    const last = row.length - 1, ks = [], P = LINE_PLACES, sum = [0];
-    for (let i = 1; i <= last; i++) sum.push(sum[i - 1] + Math.hypot(row[i][0] - row[i - 1][0], row[i][1] - row[i - 1][1]));
-    const long = sum[last], every = Math.max(1, Math.round(last / Math.max(1, Math.min(VERTICES, long / 8))));
-    for (let i = 0; i < last; i += every) ks.push(i);
-    ks.push(last);
-    const K = ks.length, at = ks.map((k) => row[k]), run = ks.map((k) => sum[k]), w = ways, n = new Float64Array(2 * K), d = new Float64Array(2 * P * K), off = new Float64Array(K), slip = new Float64Array(K);
-    let known = -1;
-    // (one whose way cannot be told goes as its neighbour does)
-    at.forEach((v, i) => {
-      if (!wayBack(v, ofLines, w, 2 * P * i)) { if (known >= 0) w.copyWithin(2 * P * i, 2 * P * (i - 1), 2 * P * i); return; }
-      if (known < 0) for (let j = 0; j < i; j++) w.copyWithin(2 * P * j, 2 * P * i, 2 * P * (i + 1));
-      known = i;
-    });
-    if (known < 0) return null;
-    for (let k = 0; k < K; k++) {
-      const v = at[k], p = at[Math.max(0, k - 1)], q = at[Math.min(K - 1, k + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / l, ty = (q[1] - p[1]) / l, end = Math.min(run[k], long - run[k]);
-      n[2 * k] = -ty; n[2 * k + 1] = tx;
-      for (let c = 0; c < P; c++) {
-        const o = 2 * (P * k + c), x = (i) => at[i][0] + w[2 * (P * i + c)] - v[0], y = (i) => at[i][1] + w[2 * (P * i + c) + 1] - v[1], along = (i) => x(i) * tx + y(i) * ty, across = (i) => y(i) * tx - x(i) * ty;
-        const s = along(k), way = s > 0 ? -1 : 1;
-        let i = k, was = s, now = s;
-        while (was * now > 0 && i + way >= 0 && i + way < K && Math.abs(i - k) < 4) { i += way; was = now; now = along(i); }
-        const far = was * now < 0 ? across(i - way) + (was / (was - now)) * (across(i) - across(i - way)) : across(k), byEnd = smoothstep(0.5, 1, Math.abs(s) / Math.max(1e-3, end)), f = Math.max(byEnd, smoothstep(2, 8, Math.abs(far)));
-        off[k] = Math.max(off[k], Math.abs(far)); slip[k] = Math.max(slip[k], byEnd * Math.abs(s));
-        d[o] = f * w[o] - (1 - f) * far * ty; d[o + 1] = f * w[o + 1] + (1 - f) * far * tx;
+  const inside = ([x, y]) => x > 0 && x < G.W && y > 0 && y < G.H;
+  /** A row as it is laid: straight from one of its vertices to the next, no longer than REACH_PX, and only what may be seen of it: [vertices…], cut where it is out of the window;
+   *  `begins`: how far from the row's beginning that is, px. */
+  function stretches(row, bent) {
+    const long = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), pad = REACH_PX + Math.min(400, stepPx * steps), out = [];
+    let at = null, run = 0;
+    for (let i = 0, j; i < row.length - 1; run += long(row[i], row[j]), i = j) {
+      for (j = i + 1; j + 1 < row.length && long(row[i], row[j + 1]) < REACH_PX; j++) {
+        let bend = 0;
+        for (let k = i + 1; k <= j; k++) bend = Math.max(bend, beside(row[k], row[i], row[j + 1]));
+        if (bend > bent) break;
       }
+      // (from the part t0 of the way between the two on, up to t1, it is in the window or near it)
+      const a = row[i], b = row[j];
+      let t0 = 0, t1 = 1;
+      for (const c of [0, 1]) {
+        const most = (c ? G.H : G.W) + pad, d = b[c] - a[c], lo = (-pad - a[c]) / d, hi = (most - a[c]) / d;
+        if (Math.abs(d) > 1e-9) { t0 = Math.max(t0, Math.min(lo, hi)); t1 = Math.min(t1, Math.max(lo, hi)); } else if (a[c] < -pad || a[c] > most) t1 = -1;
+      }
+      if (!(t1 > t0)) { at = null; continue; }
+      const n = Math.max(1, Math.ceil(((t1 - t0) * long(a, b)) / REACH_PX)), part = (t) => (t === 0 ? a : t === 1 ? b : [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]);
+      if (!at || t0 > 0) { out.push((at = [part(t0)])); at.begins = run + t0 * long(a, b); }
+      for (let k = 1; k <= n; k++) at.push(part(k === n ? t1 : lerp(t0, t1, k / n)));
+      if (t1 < 1) at = null;
     }
-    return { at, ks, run, n, d, off, slip };
+    return out;
   }
-
   /**
-   * Lines: `sets` = [{ rows, alpha }…], rows of vertices; { width, edge, dash, core, halo }: how wide the line is and its dark
-   * edge (both sides together), and in what colours. A line goes as far as it goes across itself, which is another way at each
-   * of its places: it is laid in pieces, by the half doublings of that way (by whole ones where there are many lines: each
-   * group is stroked by itself). The pieces that did not move are given back, as sets
-   * (`part`: others of the set moved). `layer()`: { canvas, ctx } of a second canvas as large as the picture's, empty.
+   * A stretch of a line `width` px wide as a thing, or null: it stands, or it cannot be told where it was. How far a place of it went is how far it stands
+   * now from where the line was: one that goes along itself shows no motion, though its places go. At its ends, where they are in the window, it does.
    */
-  function lines(ctx, sets, { width, edge, dash = null, core, halo, layer }) {
-    const still = [], groups = new Map(), lap = dash ? dash.reduce((a, b) => a + b) : 1;
-    const grain = sets.reduce((n, t) => n + t.rows.length, 0) > 60 ? 1 : 2;
-    let top = 0;
+  function lineOf(at, width, edge) {
+    const K = at.length, end = 2 * LINE_PLACES - 2, d = at.map(() => null);
+    at.forEach((v, k) => { const w = new Float64Array(2 * LINE_PLACES); if (wayBack(v, ofLines, w)) d[k] = w; });
+    // (one whose way cannot be told goes as its neighbour does)
+    for (let k = 1; k < K; k++) d[k] ||= d[k - 1];
+    for (let k = K - 2; k >= 0; k--) d[k] ||= d[k + 1];
+    if (!d[0]) return null;
+    const places = [];
+    let most = 0, slip = 0, size = 0;
+    at.forEach((v, k) => {
+      const p = at[Math.max(0, k - 1)], q = at[Math.min(K - 1, k + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / l, ty = (q[1] - p[1]) / l, x = d[k][end], y = d[k][end + 1];
+      const go = Math.sign(y * tx - x * ty) * offRow([v[0] + x, v[1] + y], at), b = places[places.length - 1];
+      // (the dark lies under the line where that stands. Where it goes further than it is wide the line hides it no longer, and there is as much of it as there is beside the line)
+      const h = width / 2, H = h + edge / 2 - h * clamp(Math.abs(go) / (width + edge) - 1, 0, 1), c = { x: v[0], y: v[1], nx: -ty, ny: tx, go, h, q: partOf(h, go), H, Q: partOf(H, go), d: d[k] };
+      most = Math.max(most, Math.abs(go));
+      if (b) size += Math.hypot(v[0] - b.x, v[1] - b.y);
+      if ((k === 0 || k === K - 1) && inside(v)) slip = Math.max(slip, Math.abs(x * tx + y * ty));
+      // (where it goes the other way from: a place that stands)
+      if (b && b.go * go < 0) { const m = between(b, c, b.go / (b.go - go)); m.go = 0; m.H = h + edge / 2; m.q = partOf(h, 0); m.Q = partOf(m.H, 0); places.push(m); }
+      places.push(c);
+    });
+    // (a small one goes about as far everywhere, and is laid so: with few heights there would be a patch wherever one of them ends)
+    const least = places.reduce((m, c) => Math.min(m, Math.abs(c.go)), Infinity);
+    if (size < SMALL_PX && least > 0.4 * most) for (const c of places) { c.go = (Math.sign(c.go) * (least + most)) / 2; c.q = partOf(c.h, c.go); c.Q = partOf(c.H, c.go); }
+    return most < STANDS_PX && slip < STANDS_PX ? null : { places, begins: at.begins || 0, cap: 0.4 * width, size, far: Math.max(most, slip) };
+  }
+  /** Where the line passes the middle of the window: now, or at the time i of those that its ways back tell. → { x, y, k, t }: a part t of the way from the place k on. */
+  function footOf(places, i = -1) {
+    const at = (c) => (i < 0 ? [c.x, c.y] : [c.x + c.d[2 * i], c.y + c.d[2 * i + 1]]);
+    let best = Infinity, foot = null;
+    for (let k = 0; k < places.length - 1; k++) {
+      const p = at(places[k]), q = at(places[k + 1]), ux = q[0] - p[0], uy = q[1] - p[1], t = clamp(((G.W / 2 - p[0]) * ux + (G.H / 2 - p[1]) * uy) / (ux * ux + uy * uy || 1), 0, 1), x = p[0] + t * ux, y = p[1] + t * uy, far = Math.hypot(x - G.W / 2, y - G.H / 2);
+      if (far < best) { best = far; foot = { x, y, k, t }; }
+    }
+    return foot;
+  }
+  /**
+   * The dashes of a line, `dash` = [a dash, a gap], px, each a thing. They are counted from the line's beginning, and go with the surface, where that is in the window; else from
+   * where the line passes the middle of the window (tc-over.js, dashRow), which goes along the line by itself: they go with that.
+   */
+  function dashesOf(line, [on, off]) {
+    let { places } = line;
+    if (!inside([places[0].x, places[0].y])) {
+      const now = footOf(places), c = between(places[now.k], places[now.k + 1], now.t);
+      const along = Array.from({ length: LINE_PLACES }, (_, i) => { const then = footOf(places, i); return (then.x - now.x - c.d[2 * i]) * c.ny - (then.y - now.y - c.d[2 * i + 1]) * c.nx; });
+      places = places.map((q) => ({ ...q, d: q.d.map((x, i) => x + along[i >> 1] * (i & 1 ? -q.nx : q.ny)) }));
+    }
+    const out = [];
+    // (the dash that is begun; how far along the line it is, and where that dash or gap ends)
+    let run = line.begins % (on + off), one = run < on ? [places[0]] : null, turn = run < on ? on : on + off;
+    for (let k = 1; k < places.length; k++) {
+      const a = places[k - 1], b = places[k], l = Math.hypot(b.x - a.x, b.y - a.y);
+      for (; turn < run + l; ) {
+        const c = between(a, b, (turn - run) / l);
+        if (one) { one.push(c); out.push({ ...line, places: one }); one = null; turn += off; } else { one = [c]; turn += on; }
+      }
+      run += l;
+      if (one) one.push(b);
+    }
+    if (one && one.length > 1) out.push({ ...line, places: one });
+    return out;
+  }
+  /**
+   * Lines: `sets` = [{ rows, alpha }…], rows of vertices; { width, edge, dash, core, halo }: how wide the line is and its dark edge (both sides
+   * together), and in what colours. The rows that stand are given back, as sets (`part`: others of the set moved).
+   */
+  function lines(ctx, sets, { width, edge, dash = null, core, halo }) {
+    const still = [], things = [], bent = sets.reduce((n, t) => n + t.rows.length, 0) < MANY ? BEND_PX : BEND_OF_MANY_PX;
     for (const set of sets) {
       const kept = [];
-      let part = false;
       for (const row of set.rows) {
-        const way = row.length > 1 ? waysOf(row) : null;
-        if (!way) { kept.push(row); continue; }
-        // (the stretch before the vertex i: by how many of these steps from STANDS_PX on it goes across itself, and whether its
-        // end asks for four moments or for eight; 0: it stands)
-        const { ks, run, off, slip } = way, last = ks.length - 1, size = (i) => { const far = Math.max(off[i - 1], off[i]); return far < STANDS_PX ? 0 : 1 + Math.floor(grain * Math.log2(far / STANDS_PX)); }, ends = (i) => { const far = Math.max(slip[i - 1], slip[i]); return far < STANDS_PX ? 0 : far < 12 ? 1 : 2; };
-        for (let i = 1, from = 0; i <= last; i++) {
-          const a = size(i), b = ends(i);
-          if (i < last && size(i + 1) === a && ends(i + 1) === b) continue;
-          if (!a && !b) kept.push(row.slice(ks[from], ks[i] + 1));
-          else {
-            // (its dashes are counted from the beginning of the row)
-            const phase = dash ? Math.round(run[from] % lap) : 0, key = `${a}|${b}|${phase}|${set.alpha}`;
-            part = true; top = Math.max(top, set.alpha);
-            if (!groups.has(key)) groups.set(key, { alpha: set.alpha, far: STANDS_PX * 2 ** (a / grain), ends: 4 * b, phase, places: 0, pieces: [] });
-            const g = groups.get(key);
-            g.pieces.push({ ...way, from, to: i }); g.places += i - from + 1;
-          }
-          from = i;
-        }
+        const parts = row.length > 1 ? stretches(row, bent) : [], moved = parts.map((at) => lineOf(at, width, edge));
+        // (a row that stands does so as a whole, for its ends to be as at rest)
+        if (!moved.some(Boolean)) { kept.push(row); continue; }
+        moved.forEach((t, i) => { if (t) { t.alpha = set.alpha; things.push(t); } else kept.push(parts[i]); });
       }
-      if (kept.length) still.push({ ...set, rows: kept, part });
+      if (kept.length) still.push({ ...set, rows: kept, part: kept.length < set.rows.length });
     }
-    if (!groups.size) return still;
-    laid = true;
-    const { canvas, ctx: g } = layer();
-    g.globalCompositeOperation = 'lighter'; g.lineCap = 'butt'; g.lineJoin = 'bevel';
-    // (an even number of moments: exposure.js)
-    let most = 48;
-    const moments = ({ far, ends }) => 2 * Math.ceil(Math.max(2, ends, Math.min(most, far / (STROKE_PITCH * width))) / 2), all = () => { let n = 0; for (const x of groups.values()) n += x.places * moments(x); return n; };
-    while (most > 6 && all() > MOST_PLACES) most -= 6;
-    for (const group of groups.values()) {
-      const { alpha, far, phase, pieces } = group, n = moments(group), w = weightsOf(n), pitch = far / n;
-      // (hard by the line its edges lie on either side of it; where it goes further than it is wide they are one light, and
-      // where that is less than a tenth of the dark they are left out)
-      const aside = (width + edge / 2) / 2, sides = far < 1.5 * (width + edge) ? [[-aside, edge / 2], [aside, edge / 2]] : alpha * edge > 0.05 * far ? [[0, edge]] : [];
-      for (const [beside, broad, color] of [...sides.map((x) => [...x, halo]), [0, width, core]]) {
-        // (with fewer moments their strokes are wider, so that two of them lie at every place of the way)
-        const lay = Math.max(broad, 2 * pitch - (2 * STROKE_PITCH - 1) * width);
-        g.strokeStyle = color; g.lineWidth = lay; g.setLineDash(color === core && dash ? dash : []); g.lineDashOffset = phase;
-        for (let j = 0; j < n; j++) {
-          const share = over((j + 0.5) / n, broad / ((grain > 1 ? 0.85 : 0.75) * far)), shown = color === core ? shownAs(alpha, share, dark) / share : alpha;
-          g.globalAlpha = Math.min(1, (shown * w[j] * broad) / (lay * top));
-          g.beginPath();
-          for (const piece of pieces) trace(g, piece, (j + 0.5) / n, beside);
-          g.stroke();
-        }
-      }
-    }
-    g.setLineDash([]); g.lineDashOffset = 0; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = top; ctx.drawImage(canvas, 0, 0); ctx.restore();
+    // (where there are too many dashes to draw them one by one, those of the lines that go far are one line, so much the paler)
+    const many = dash && things.reduce((n, t) => n + t.size, 0) > MOST_DASHES * (dash[0] + dash[1]);
+    const cores = dash ? things.flatMap((t) => (many && t.far > SLOW_PX ? { ...t, alpha: (t.alpha * (dash[0] + 0.8 * width)) / (dash[0] + dash[1]) } : dashesOf(t, dash))) : things;
+    lay(ctx, edge > 0 ? things.map((t) => ({ ...t, cap: 0.4 * (width + edge) })) : [], cores, { core, halo });
     return still;
   }
-  /** A piece of a row as it was the part u of the exposure back, `aside` px beside itself, into the path. */
-  function trace(g, { at, n, d, from, to }, u, aside) {
-    const P = LINE_PLACES, i = Math.min(P - 1, Math.floor(u * P)), f = u * P - i;
-    for (let k = from; k <= to; k++) {
-      const o = 2 * (P * k + i), x = at[k][0] + aside * n[2 * k] + (i ? (1 - f) * d[o - 2] : 0) + f * d[o], y = at[k][1] + aside * n[2 * k + 1] + (i ? (1 - f) * d[o - 1] : 0) + f * d[o + 1];
-      if (k > from) g.lineTo(x, y); else g.moveTo(x, y);
-    }
-  }
 
-  return { stepPx, soft, steps, oneBack, stamps, lines, laid: () => laid };
+  return { stepPx, soft, steps, oneBack, shapes, lines, laid: () => laid };
 }
