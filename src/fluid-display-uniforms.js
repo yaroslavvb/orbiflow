@@ -4,7 +4,7 @@
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
 import { defaultRiemannView } from './euclid-chart.js';
-import { I3 } from './gl-math.js';
+import { I3, mul3 } from './gl-math.js';
 import { toColMajor3 } from './fluid-gl-programs.js';
 import { stepShutFade } from './fluid-zoom-core.js';
 import { PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
@@ -12,6 +12,7 @@ import { PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 export const COS_PI_12 = 0.9659258262890683;
 
 const CUSP_DYE_UNIFORMS = ['uCuspDye0', 'uCuspDye1', 'uCuspDye2', 'uCuspDye3'];
+const childPose = new Float64Array(9);
 
 export function setMeshUniforms(gl, u, cx, cy, W, H, meshMode, meshR, meshYMax) {
   gl.uniform1i(u.uMeshMode, meshMode);
@@ -21,8 +22,11 @@ export function setMeshUniforms(gl, u, cx, cy, W, H, meshMode, meshR, meshYMax) 
   if (u.uMeshYMax != null) gl.uniform1f(u.uMeshYMax, meshYMax);
 }
 
-/** The hyperbolic fine window (`hypOn`: it is shown), faded where the frame has many moments or moves fast. */
-export function bindHypChildDisplay(ctx, u, hypOn, nTaps, mAlphaR, activePlay) {
+/**
+ * The hyperbolic fine window (`hypOn`: it is shown), faded where the frame has many moments or moves fast. `E`: the way from
+ * this frame's pose to the picture's own, where that is another moment's (sourceAt, fluid-hyp-source.js).
+ */
+export function bindHypChildDisplay(ctx, u, hypOn, nTaps, mAlphaR, activePlay, E = null) {
   const gl = ctx.gl;
   const hypZoomGL = ctx.hypZoomGL;
   const mat3Scratch = ctx.mat3Scratch;
@@ -57,7 +61,7 @@ export function bindHypChildDisplay(ctx, u, hypOn, nTaps, mAlphaR, activePlay) {
     if (u.uHypChildDyeSize != null) gl.uniform2f(u.uHypChildDyeSize, wi?.dyeW || hypZoomGL.dyeRes, wi?.dyeH || hypZoomGL.dyeRes);
     if (u.uHypChildInvC != null) {
       const invC = typeof hypZoomGL.childInvC === 'function' ? hypZoomGL.childInvC() : I3;
-      gl.uniformMatrix3fv(u.uHypChildInvC, false, toColMajor3(invC, mat3Scratch));
+      gl.uniformMatrix3fv(u.uHypChildInvC, false, toColMajor3(E ? mul3(invC, E, childPose) : invC, mat3Scratch));
     }
   } else {
     ctx.lastHypEffBlend = 0;
@@ -73,15 +77,20 @@ export function bindHypChildDisplay(ctx, u, hypOn, nTaps, mAlphaR, activePlay) {
   }
 }
 
-/** The hyperbolic picture's chart, on the mesh it is drawn on (F: fluid-display-hyp.js), for a target of outW x outH. */
-export function bindHypScreenUniforms(ctx, frame, F, u, outW, outH) {
-  const { W, H, wPx, cx, cy, Rpx, curDpr, G } = frame;
-  const gl = ctx.gl;
-  setMeshUniforms(gl, u, cx, cy, W, H, G.deep ? 0 : F.meshMode, F.meshR, F.meshYMax);
+/**
+ * The hyperbolic picture's chart, on the mesh it is drawn on (F: fluid-display-hyp.js), for a target of outW x outH that shows
+ * the window, or a box with the window in it (sourceAt, fluid-hyp-source.js).
+ */
+export function bindHypScreenUniforms(ctx, frame, F, u, outW, outH, box = null) {
+  const { wPx, cx, cy, Rpx, curDpr, G } = frame;
+  const gl = ctx.gl, l = box ? box.l : 0, t = box ? box.t : 0, W = box ? box.W : frame.W, H = box ? box.H : frame.H;
+  // (the half-plane and a level strip end at y0; an upright strip goes on past the window's foot, as far as the box does)
+  const meshYMax = !box ? F.meshYMax : F.isUhp && !G.upright ? Math.min(H, G.y0 + t + 3.0 / curDpr) : H;
+  setMeshUniforms(gl, u, cx + l, cy + t, W, H, G.deep ? 0 : F.meshMode, F.meshR, meshYMax);
   gl.uniform1i(u.uChart, G.chartId);
-  gl.uniform4f(u.uUhp, G.y0, G.S, G.cosA, G.sinA);
+  gl.uniform4f(u.uUhp, G.y0 + t, G.S, G.cosA, G.sinA);
   gl.uniform1f(u.uRpx, G.deep ? 1 : Rpx);
-  gl.uniform1f(u.uDpr, curDpr * (outW / Math.max(1, wPx)));
+  gl.uniform1f(u.uDpr, curDpr * (outW / Math.max(1, wPx)) * (frame.W / W));
   gl.uniform2f(u.uInvPxScale, W / outW, H / outH);
   bindDeepUniforms(gl, u, G);
   bindRadialUniform(gl, u, G);

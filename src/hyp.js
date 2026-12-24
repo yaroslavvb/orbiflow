@@ -132,9 +132,15 @@ export function triArea(a, b, c) {
 export function slide(a, b) {
   const d = dist(a, b);
   if (!(d > 1e-12)) return I3.slice();
-  const F = frameToward(a, b);
-  return mul(mul(F, tx(d)), inv(F));
+  return slideTwice(frameToward(a, b), d / 2, a, unitPt([a[0] + b[0], a[1] + b[1], a[2] + b[2]]));
 }
+/**
+ * The slide along the line from p to q by twice their distance d (F: the frame at p that heads for q). It is the half turn
+ * about q after the one about p, and a short one is made so: the direction of a step of 1e-9 cannot be had from the difference
+ * of its two ends, and what F says of it is no motion. Until 24 Dec 2026 the whole picture hopped so, by 1 to 125 px, in the
+ * last picture of a flick that ended far from where the page had opened: a coast runs out in steps of 1e-7 to 1e-12.
+ */
+function slideTwice(F, d, p, q) { return d < 1e-3 ? mul(halfTurn(q), halfTurn(p)) : mul(mul(F, tx(2 * d)), inv(F)); }
 /**
  * One step of a drag that turns nothing. The finger went down at `anchor` and has come from a to b (points of the
  * picture). A drag is to be, all the way, ONE slide: the one that carries what was under the finger at the anchor to
@@ -185,16 +191,17 @@ export const HOME_LEASH = 4;
  * home (at home nothing; 1 away, 11 degrees for 100 px of a disc 470 px in radius; far off, 24), and turns it back on
  * the way back. A drag toward home or away from it turns nothing.
  *
- * Returns { S: the motion of the picture, mid: the new mid; F, d: the line of that slide, as the frame at the old
- * mid that heads for the new one, and how far the new one is (F is null and d is 0 when nothing moves) }.
+ * Returns { S: the motion of the picture, mid: the new mid, to: that one before the leash below; F, d: the line of that
+ * slide, as the frame at the old mid that heads for the new one, and how far the new one is (F is null and d is 0 when
+ * nothing moves) }.
  */
 export function straightStep(mid, a, b) {
   const q = apply(halfTurn(mid), a);
   const next = unitPt([q[0] + b[0], q[1] + b[1], q[2] + b[2]]);
   const d = dist(mid, next);
   if (!(d > 1e-13) || !next.every(Number.isFinite)) return { S: I3.slice(), mid: mid.slice(), F: null, d: 0 };
-  const F = frameToward(mid, next), S = mul(mul(F, tx(2 * d)), inv(F));
-  return { S, mid: leashed(next), F, d };
+  const F = frameToward(mid, next);
+  return { S: slideTwice(F, d, mid, next), mid: leashed(next), to: next, F, d };
 }
 /** Home on its leash: the point itself, or the one HOME_LEASH from the middle on its line to the middle. */
 const leashed = (p) => (p[2] > Math.cosh(HOME_LEASH) ? pointOn(frameToward(ORIGIN, p), HOME_LEASH) : p);
@@ -206,7 +213,9 @@ const leashed = (p) => (p[2] > Math.cosh(HOME_LEASH) ? pointOn(frameToward(ORIGI
  */
 export function partStep(step, go) {
   if (!step.F || !(go > 0)) return { S: I3.slice(), mid: null, F: null, d: 0 };
-  return { S: mul(mul(step.F, tx(2 * go)), inv(step.F)), mid: leashed(pointOn(step.F, go)), F: step.F, d: go };
+  // (on a short way, a point between its two ends: slideTwice)
+  const { F, d, to } = step, from = posOf(F), next = d < 1e-3 ? unitPt(from.map((x, i) => x + ((to[i] - x) * go) / d)) : pointOn(F, go);
+  return { S: slideTwice(F, go, from, next), mid: leashed(next), to: next, F, d: go };
 }
 /** The slide through the middle that `mid` stands for: home's own picture to the picture now. */
 export const homeSlide = (mid) => fromOrigin(apply(halfTurn(mid), ORIGIN));

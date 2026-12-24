@@ -140,7 +140,8 @@ uniform int uBandCubics; // an inner pass of the band: in how many stretches its
 uniform int uBandPairs;
 uniform vec2 uBandReads[4]; // signed texel offset, fraction of the exposure
 uniform vec4 uUhp;       // (H - y0, S, cosA, sinA) in Y-up CSS px
-uniform vec2 uCssSize;   // (W, H) in CSS px
+uniform vec2 uCssSize;   // what the sharp picture shows, in CSS px: the window, or a box about it (fluid-hyp-source.js)
+uniform vec4 uDstBox;    // what this pass paints of it: its size, and its left bottom corner there, in CSS px
 uniform vec2 uDstInv;    // (1/dstW, 1/dstH)
 uniform vec2 uSrcScale;  // (activeW/texW, activeH/texH)
 uniform float uDpr;
@@ -149,6 +150,7 @@ uniform int uTaps;
 uniform vec4 uTapsMat[24];
 uniform float uTapW[24];
 uniform float uShaped;
+uniform float uFirstSpan;  // the time from one moment to the next, by the first one's from this picture's own (visibleTap)
 out vec4 o;
 ` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL + `
 // (a radial view, chart 5: the picture's point, in the rim's radii, to Poincare's disc and back)
@@ -199,12 +201,11 @@ bool bandOnCubics(vec2 w0, vec2 cssPos, bool upright, vec2 toUv, inout vec4 acc)
   return true;
 }
 // Each tap covers a time interval. Clip that interval to the visible
-// source using its local projected width.
-// The first and middle passes straddle the current pose. The final pass
-// starts there, so its first midpoint is half a spacing away.
+// source using its local projected width. (The first has no tap before
+// it: its way from the pixel's own place tells the width.)
 float visibleTap(vec2 p, vec2 prev, int j, vec2 lo) {
   vec2 span = abs(p - prev);
-  if (j == 0) span *= uApplyRim > 0.5 ? 2.0 : 2.0 / max(1.0, float(uTaps - 1));
+  if (j == 0) span *= uFirstSpan;
   vec2 dist = min(p - lo, uCssSize - p);
   vec2 coverage = 0.5 + dist / max(span, vec2(0.001));
   return clamp(min(coverage.x, coverage.y), 0.0, 1.0);
@@ -214,8 +215,8 @@ vec4 finishFlow(vec4 acc, float wSum, vec2 here) {
   return encodeOut(acc / max(1.0, wSum));
 }
 void main() {
-  vec2 uv0 = gl_FragCoord.xy * uDstInv;
-  vec2 cssPos = uv0 * uCssSize;
+  vec2 cssPos = gl_FragCoord.xy * uDstInv * uDstBox.xy + uDstBox.zw;
+  vec2 uv0 = cssPos / uCssSize;
 ${FLOW_DEEP_GLSL}
   bool bandUpright = uCssSize.y > uCssSize.x;
   float bandRim = abs(bandUpright ? (cssPos.x - uRect.x) : (cssPos.y - uRect.y)) - 1.57079632679 * uUhp.y;

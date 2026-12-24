@@ -16,6 +16,7 @@ import {
   bandInnerSpan,
   bandOuterPairs,
   fillFlowTapMatsH,
+  motionInto,
   hypFlowTravelPx,
 } from './fluid-gl-programs.js';
 import * as plan from './plan-fluid-render.js';
@@ -24,6 +25,7 @@ import { bindLinMipUniforms } from './fluid-display-mip.js';
 import { uhpPeriodPx } from './fluid-display-hyp-uv.js';
 import { frameShutStep, softEndOf, bindTapLight } from './fluid-display-exposure.js';
 import { countPasses } from './fluid-display-metrics.js';
+import { sourceAt, strayLight, wayBack } from './fluid-hyp-source.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 
 const ZERO_FLOW_X = Object.freeze({ k: 0, br: 0, bi: 0 });
@@ -34,9 +36,9 @@ const invO21Scratch = new Float64Array(9);
 // ---- the display's own pass
 
 /** What the display's programs are told of the picture, its ink and its cusps (F: fluid-display-hyp.js), at outW x outH. */
-export function bindCommonDisplayHUniforms(ctx, frame, F, u, outW, outH, filterVal, cusps) {
+export function bindCommonDisplayHUniforms(ctx, frame, F, u, outW, outH, filterVal, cusps, box = null) {
   const { gl, currentDomain, DYE_RES } = ctx;
-  bindHypScreenUniforms(ctx, frame, F, u, outW, outH);
+  bindHypScreenUniforms(ctx, frame, F, u, outW, outH, box);
   gl.uniform1i(u.uDye, F.shownDyeFbo.attach(0));
   bindLinMipUniforms(gl, u, F.linMipObjH, DYE_RES, 8);
   gl.uniform1f(u.uDark, fluidDarkMode(frame.dark, frame.args?.jets));
@@ -52,20 +54,23 @@ export function bindCommonDisplayHUniforms(ctx, frame, F, u, outW, outH, filterV
 }
 
 // (what a pass has of its own, written before each: its target's size; its moments, how much of the way back to prevM they
-//  cover and the turn of their noise; what the fine window fades by; whether it is the shutter's sharp picture)
-const displayPass = { outW: 0, outH: 0, nTaps: 0, open: 0, turn: 0, mAlphaR: 0, activePlay: false, opaqueRim: 0, dstLinear: 0, prevM: null, flowX: null };
+//  cover and the turn of their noise; what the fine window fades by; whether it is the shutter's sharp picture, and then when
+//  that one is taken and what it shows: sourceAt, fluid-hyp-source.js)
+const displayPass = { outW: 0, outH: 0, nTaps: 0, open: 0, turn: 0, mAlphaR: 0, activePlay: false, opaqueRim: 0, dstLinear: 0, prevM: null, flowX: null, source: null };
 
 // The picture folded pixel by pixel, sharp (nTaps 0) or at each of the pass's moments.
 function drawDisplayHPass(ctx, frame, F, dispH, p) {
-  const { G, before } = frame, { M } = F;
+  const { G, before } = frame;
   const { gl, currentDomain } = ctx, u = dispH.u;
-  const { nTaps, prevM, flowX } = p;
+  const { nTaps, prevM, flowX, source } = p, M = source ? source.M : F.M;
   gl.useProgram(dispH.prog);
-  bindCommonDisplayHUniforms(ctx, frame, F, u, p.outW, p.outH, frame.shutFilter, F.showCusps);
-  bindHypChildDisplay(ctx, u, F.hypChildOn, nTaps, p.mAlphaR, p.activePlay);
+  bindCommonDisplayHUniforms(ctx, frame, F, u, p.outW, p.outH, frame.shutFilter, F.showCusps, source);
+  bindHypChildDisplay(ctx, u, F.hypChildOn, nTaps, p.mAlphaR, p.activePlay, source?.back ? source.E : null);
   gl.uniformMatrix3fv(u.uPicToDom, false, toColMajor3(M, ctx.mat3Scratch));
   frame.uhpPeriod = uhpPeriodPx(currentDomain, M, G, nTaps > 1 ? prevM : null);
   gl.uniform1f(u.uUhpPeriod, frame.uhpPeriod);
+  // (what is asked of the fold once the picture is painted is asked at this frame's own pose)
+  if (source?.back) frame.uhpPeriod = uhpPeriodPx(currentDomain, F.M, G);
   gl.uniform1i(u.uTaps, nTaps);
   gl.uniform1f(u.uOpen, p.open);
   gl.uniform1f(u.uTurn, p.turn);
@@ -90,7 +95,7 @@ function drawDisplayHPass(ctx, frame, F, dispH, p) {
     } else gl.uniform4f(u.uFlowGen, 0, 0, 0, 0);
   }
   const hasColorSym = !!(currentDomain && currentDomain.colorSym);
-  const perm = (frame.picToDom && frame.picToDom.colorPerm) || [0, 1, 2];
+  const perm = (source ? source.perm : frame.picToDom && frame.picToDom.colorPerm) || [0, 1, 2];
   if (u.uColorSym != null) gl.uniform1i(u.uColorSym, hasColorSym ? 1 : 0);
   if (u.uColorPerm0 != null) gl.uniform3f(u.uColorPerm0, perm[0], perm[1], perm[2]);
   bindInkBasis(gl, u, hasColorSym ? currentDomain.colorSym.basis : null);
@@ -100,10 +105,11 @@ function drawDisplayHPass(ctx, frame, F, dispH, p) {
 
 // ---- the way of the picture over the exposure
 
-// (written again at each frame: the isometry of the step as a flow, flowX, the log of a zoom about a point beside it, radial,
-//  and the picture's way over the part of the step that is exposed, stepOpen; the shutter's two targets are baseW x baseH,
-//  of which this frame paints shutW x shutH)
-const hypFlow = { stepOpen: 0, radial: 0, flowX: null, flowTravelPx: 0, tabletUhpFlow: false, shortPasses: false, lowBlur: false, baseW: 0, baseH: 0, shutW: 0, shutH: 0 };
+// (written again at each frame: the isometry of the step as a flow, flowX, and that of the step before where it went another
+//  way or at another pace, before, with how much longer than this one it is, 1 or more, longer; the log of a zoom about a point
+//  beside it, radial; and the picture's way over the part of the step that is exposed, stepOpen; the shutter's two targets are
+//  baseW x baseH, of which this frame paints shutW x shutH)
+const hypFlow = { stepOpen: 0, radial: 0, flowX: null, before: null, longer: 1, flowTravelPx: 0, tabletUhpFlow: false, shortPasses: false, lowBlur: false, baseW: 0, baseH: 0, shutW: 0, shutH: 0 };
 
 // In the common disc coordinates the velocity is b + 2ikz - conj(b)z²,
 // plus a radial term r*z. Averaging the dot product over the unit disc
@@ -113,11 +119,16 @@ function flowDot(a, r, b, s) {
   return 8 * (a.br * b.br + a.bi * b.bi) + 12 * a.k * b.k + 3 * r * s;
 }
 
-// The passes can extrapolate only along the current step. Use the part
-// of the preceding travel in that direction. A reversal has none.
+// How far back the soft end may go: the part of the preceding travel in
+// this step's direction. A reversal has none.
 // A mirror crossing alone is harmless: the common reflection cancels
 // in M⁻¹ * before.M, leaving both generators in picture coordinates.
-function previousFlowTravel(ctx, frame, X, radial) {
+// Where the step before went another way or at another pace, f.before is
+// its flow: beyond this step the last pass follows that, up to half as
+// fast again as this one, and the earlier passes fill as much more
+// between two moments. (A zoom goes on as it does.)
+function previousFlowTravel(ctx, frame, f) {
+  const { flowX: X, radial } = f;
   const p = ctx.lastHypFlow;
   if (!(frame.stepBeforePx > 0) || p.at !== ctx.renderCount - 1 || p.domain !== ctx.domainSeq
       || p.chart !== frame.G.chartId || p.angle !== frame.uhpAngle) return 0;
@@ -130,10 +141,15 @@ function previousFlowTravel(ctx, frame, X, radial) {
     pivotBaseY - (frame.before.zoomOffsetY || 0) - p.pivotY, radial)) return 0;
   const dot = flowDot(X, radial, p.X, p.radial);
   if (!(dot > 0)) return 0;
-  const scale = Math.sqrt(flowDot(X, radial, X, radial) * flowDot(p.X, p.radial, p.X, p.radial));
-  const alignment = dot / scale;
+  const now = flowDot(X, radial, X, radial), was = flowDot(p.X, p.radial, p.X, p.radial);
+  const alignment = dot / Math.sqrt(now * was), alike = alignment >= 1 - 1e-12;
   if (!(alignment > 1e-12)) return 0;
-  return alignment >= 1 - 1e-12 ? frame.stepBeforePx : alignment * frame.stepBeforePx;
+  if (!radial && !p.radial && !(alike && Math.abs(was - now) <= 1e-9 * now)) {
+    const longer = Math.sqrt(was / now), pace = Math.min(1, 1.5 / longer);
+    f.before = { k: pace * p.X.k, br: pace * p.X.br, bi: pace * p.X.bi };
+    f.longer = Math.max(1, pace * longer);
+  }
+  return alike ? frame.stepBeforePx : alignment * frame.stepBeforePx;
 }
 
 // (what the levers read, filled before each call)
@@ -153,7 +169,8 @@ function measureHypFlow(frame, M, f) {
   sShort.G = G; sShort.fastTouchShut = frame.fastTouchShut;
   const { tabletUhpFlow, shortPasses } = plan.flowShortPasses(frame.devNow, sShort, flowShortPassesOut);
   f.tabletUhpFlow = tabletUhpFlow; f.shortPasses = shortPasses;
-  f.flowX = null;
+  f.flowX = f.before = null;
+  f.longer = 1;
   f.flowTravelPx = 0;
   if (shut && useFastShutter && G.deep && radial) {
     f.flowX = ZERO_FLOW_X;
@@ -209,8 +226,9 @@ function planHypPasses(ctx, frame, f) {
   const fPasses = plan.flowPasses(ctx.dev, sPasses, flowPassesOut);
   let n0 = fPasses.n0, n1 = fPasses.n1, n2 = fPasses.n2;
   const couldExtend = frame.shutFrames > 1 && frame.stepBeforePx > 0;
-  frame.stepBeforePx = previousFlowTravel(ctx, frame, flowX, radial);
+  frame.stepBeforePx = previousFlowTravel(ctx, frame, f);
   const soft = softEndOf(ctx, frame, tentTravel), reachT = tentT * (1 + soft);
+  if (!(soft > 0)) { f.before = null; f.longer = 1; }
   // Keep the sample spacing through a reversal, even on a long swipe.
   // The first swipe after rest keeps the touch budget of flowPasses.
   if (soft > 0 || ((!shortPasses || couldExtend) && tentTravel > n0 * n1 * n2 * TAP_PITCH_PX)) {
@@ -228,21 +246,23 @@ function planHypPasses(ctx, frame, f) {
   return p;
 }
 
-// What the flow's program is told once a frame. Gives whether its passes can keep to the disc's own mesh.
-function bindFlowProgram(ctx, frame, F, f, fu) {
+// What the flow's program is told once a frame (`source`: the sharp picture's place). Gives whether its passes can keep to the
+// disc's own mesh.
+function bindFlowProgram(ctx, frame, F, f, fu, source) {
   const { W, H, cx, cy, Rpx, curDpr, G, before } = frame, { radial } = f;
   const gl = ctx.gl, isUhpF = G.chartId === UHP_ID || G.chartId === BAND_ID;
   // The disc and Klein flows stay inside the disc. Clamping a tap to the
   // viewport also stays inside when the centre is on screen. Leave room
   // for the final AA edge and two bilinear reads at the active resolution.
-  const boundDisc = !G.deep && !isUhpF && cx >= 0 && cx <= W && cy >= 0 && cy <= H
+  const boundDisc = !G.deep && !isUhpF && !source.wide && cx >= 0 && cx <= W && cy >= 0 && cy <= H
     && Rpx < Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
   const guard = 4 * Math.max(W / f.shutW, H / f.shutH, 1 / curDpr);
   setMeshUniforms(gl, fu, cx, cy, W, H, boundDisc ? F.meshMode : 0, (Rpx + guard) / COS_PI_12, H);
   gl.uniform1i(fu.uChart, G.chartId);
   bindDeepUniforms(gl, fu, G);
   bindRadialUniform(gl, fu, G);
-  gl.uniform4f(fu.uRect, cx, H - cy, G.deep ? 1 : Rpx, radial);
+  const foot = source.H - source.t;   // (the window's top, from the source's foot: the flow's program counts from the foot up)
+  gl.uniform4f(fu.uRect, cx + source.l, foot - cy, G.deep ? 1 : Rpx, radial);
   if (radial) {
     if (G.deep) {
       gl.uniform2f(fu.uZoomOffset, W * 0.5 - (before.zoomOffsetX || 0), H * 0.5 + (before.zoomOffsetY || 0));
@@ -250,8 +270,8 @@ function bindFlowProgram(ctx, frame, F, f, fu) {
       gl.uniform2f(fu.uZoomOffset, (before.zoomOffsetX || 0) / Rpx, -(before.zoomOffsetY || 0) / Rpx);
     }
   }
-  gl.uniform4f(fu.uUhp, H - G.y0, G.S, G.cosA, G.sinA);
-  gl.uniform2f(fu.uCssSize, W, H);
+  gl.uniform4f(fu.uUhp, foot - G.y0, G.S, G.cosA, G.sinA);
+  gl.uniform2f(fu.uCssSize, source.W, source.H);
   if (fu.uSrcScale != null) gl.uniform2f(fu.uSrcScale, f.shutW / f.baseW, f.shutH / f.baseH);
   gl.uniform1f(fu.uDpr, curDpr);
   gl.uniform1f(fu.uSrcFlipY, 0.0);
@@ -260,18 +280,18 @@ function bindFlowProgram(ctx, frame, F, f, fu) {
 
 const bandReads = new Float32Array(8);
 
-// The passes `p` over the sharp picture, into the frame.
-function runHypPasses(ctx, frame, F, f, p) {
+// The passes `p` over the sharp picture `source`, into the frame.
+function runHypPasses(ctx, frame, F, f, p, source) {
   const { W, H, wPx, hPx, G } = frame, { mainOutFbo } = F;
   const { gl, shutSharpFbo, shutTmpFbo, shutTmpSrgb } = ctx;
   const { radial, flowX, shutW, shutH } = f, { n0, n1, n2, reachT, soft } = p;
   const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === UHP_ID || G.chartId === BAND_ID, flowTapsBuf = ctx.flowTapsBuf;
   gl.useProgram(fp.prog);
-  const boundDisc = bindFlowProgram(ctx, frame, F, f, fu);
+  const boundDisc = bindFlowProgram(ctx, frame, F, f, fu, source);
 
   const runFlowPass = (outFbo, w, h, srcFbo, srcLin, dstLin, rim, tapsCount, tau0, tau1, softNow) => {
     if (G.chartId === BAND_ID && !rim && !softNow && tau0 === -tau1) {
-      const span = bandInnerSpan(flowX, tau1 - tau0, tapsCount, G.S * (G.upright ? shutH / H : shutW / W));
+      const span = bandInnerSpan(flowX, tau1 - tau0, tapsCount, G.S * (G.upright ? shutH / source.H : shutW / source.W));
       if (span) {
         // Report actual texture reads, keeping the equivalent exposure
         // density and the outer pass's interval spacing unchanged.
@@ -285,16 +305,27 @@ function runHypPasses(ctx, frame, F, f, p) {
     if (outFbo === mainOutFbo) ctx.syncViewport(w, h);
     else if (boundDisc) gl.clear(gl.COLOR_BUFFER_BIT); // No stale corners on reused targets.
     gl.uniform2f(fu.uDstInv, 1 / w, 1 / h);
+    if (rim) gl.uniform4f(fu.uDstBox, W, H, source.l, source.H - source.t - H);
+    else gl.uniform4f(fu.uDstBox, source.W, source.H, 0, 0);
     gl.uniform1i(fu.uSrc, srcFbo.attach(0));
     gl.uniform1f(fu.uSrcLinear, srcLin);
     gl.uniform1f(fu.uDstLinear, dstLin);
     gl.uniform1f(fu.uApplyRim, rim);
     gl.uniform1i(fu.uTaps, tapsCount);
+    const dt = (tau1 - tau0) / tapsCount;
+    gl.uniform1f(fu.uFirstSpan, Math.min(2, dt / Math.abs(tau0 + dt / 2)));
     fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA);
+    if (rim && f.before) {
+      // (beyond this step the picture is followed along the one before, as it really came)
+      for (let j = Math.ceil(1 / dt - 0.5); j < tapsCount; j++) {
+        const g = wayBack(flowX, f.before, (j + 0.5) * dt, source.back);
+        motionInto(flowTapsBuf, 4 * j, g[0], g[1], g[2], g[3], isUhpF, G.cosA, G.sinA);
+      }
+    }
     if (G.chartId === BAND_ID) {
       // Combining samples requires bilinear filtering in linear light,
       // equal weights and matching source and destination texel centres.
-      const pairs = rim && !softNow && srcLin && w === shutW && h === shutH &&
+      const pairs = rim && !source.back && !softNow && srcLin && w === shutW && h === shutH &&
         Math.abs(flowX.bi) + Math.abs(flowX.k) <= 1e-12
         ? bandOuterPairs(bandReads, 2 * flowX.br * G.sinA * tau1 * G.S * (G.upright ? h / H : w / W), tapsCount) : 0;
       gl.uniform1i(fu.uBandPairs, pairs);
@@ -304,8 +335,9 @@ function runHypPasses(ctx, frame, F, f, p) {
     if (radial) {
       // Same midpoints as the camera matrices. Centre the inner passes
       // on zero so their scales multiply to the full exposure's scale.
-      const stride = radial * (tau1 - tau0) / tapsCount;
-      gl.uniform2f(fu.uRadiusStep, Math.exp(radial * tau0 + stride / 2), Math.exp(stride));
+      // (The sharp picture has this frame's radius whenever it was taken: the last pass counts the scale from now.)
+      const stride = radial * (tau1 - tau0) / tapsCount, from = rim ? tau0 + source.back : tau0;
+      gl.uniform2f(fu.uRadiusStep, Math.exp(radial * from + stride / 2), Math.exp(stride));
     }
     gl.uniform4fv(fu.uTapsMat, flowTapsBuf);
     bindTapLight(ctx, fu, tapsCount, softNow);
@@ -315,8 +347,12 @@ function runHypPasses(ctx, frame, F, f, p) {
   // Only the last pass spans the exposure. Each earlier pass fills one interval of the next,
   // centred on its midpoint. The n0 * n1 * n2 moments then cover [0, reachT] evenly, none
   // ahead of this pose, and none beyond the previous one but the soft end's, whose shape the
-  // last pass's weights are. Reuse the same two offscreen textures.
-  const span1 = reachT / n2;
+  // last pass's weights are: each is told by its way from the source's own moment.
+  // (An earlier pass fills its intervals along this step, those of the step before too: a
+  // seventh of a step at the most, or as much more as that one is longer. Then the first of
+  // them begins ahead of this pose, by a quarter of an interval at the most.)
+  // Reuse the same two offscreen textures.
+  const span1 = reachT / n2 * f.longer;
   let src = shutSharpFbo, dst = shutTmpFbo;
   if (n0 > 1) {
     const span0 = span1 / n1;
@@ -325,12 +361,23 @@ function runHypPasses(ctx, frame, F, f, p) {
     dst = shutSharpFbo;
   }
   runFlowPass(dst.fbo, shutW, shutH, src, srgbF, srgbF, 0.0, n1, -0.5 * span1, 0.5 * span1, 0);
-  runFlowPass(mainOutFbo, wPx, hPx, dst, srgbF, 0.0, 1.0, n2, 0, reachT, soft);
+  runFlowPass(mainOutFbo, wPx, hPx, dst, srgbF, 0.0, 1.0, n2, -source.back, reachT - source.back, soft);
+}
+
+// The frame's one sharp picture (fluid-hyp-source.js): the middle moment's of its exposure `p`, and as far past the window as the
+// rest of it is read. (The last 15 % of a whole soft end have a fiftieth of the light: it is not made coarser for them.)
+// Where the plane is not carried, under a zoom alone or in a deep view, it is this frame's own; and so is an even slide's along
+// the band, which is read at the texels' own centres (bandOuterPairs).
+function sourceOf(ctx, frame, F, f, p) {
+  const { W, H, G } = frame, { flowX } = f, half = p.reachT / 2;
+  const own = Math.abs(flowX.bi) + Math.abs(flowX.k) <= 1e-12 && (Math.abs(flowX.br) <= 1e-12 || (G.chartId === BAND_ID && !(p.soft > 0)));
+  return sourceAt(G, W, H, ctx.currentDomain.walls || [], F.M, frame.picToDom?.colorPerm || null, flowX, own ? 0 : half, own ? 0 : half * (1 - 0.15 * p.soft), f.before);
 }
 
 // The frame, by the passes along its flow.
 function exposeHypFlow(ctx, frame, F, f) {
   const { W, H, cx, cy, G, before } = frame, gl = ctx.gl;
+  const p = planHypPasses(ctx, frame, f), source = sourceOf(ctx, frame, F, f, p);
   // 1. Render ONE sharp frame (single fold/px) with opaque disc interior into shutSharpFbo.
   gl.bindFramebuffer(gl.FRAMEBUFFER, ctx.shutSharpFbo.fbo);
   ctx.syncViewport(f.shutW, f.shutH);
@@ -338,14 +385,13 @@ function exposeHypFlow(ctx, frame, F, f) {
   gl.clear(gl.COLOR_BUFFER_BIT);
   const sharp = displayPass;
   sharp.outW = f.shutW; sharp.outH = f.shutH; sharp.nTaps = 0; sharp.open = 0.0; sharp.turn = 0.0; sharp.mAlphaR = 0; sharp.activePlay = false;
-  sharp.opaqueRim = 1.0; sharp.dstLinear = ctx.shutTmpSrgb ? 1.0 : 0.0; sharp.prevM = null; sharp.flowX = null;
+  sharp.opaqueRim = 1.0; sharp.dstLinear = ctx.shutTmpSrgb ? 1.0 : 0.0; sharp.prevM = null; sharp.flowX = null; sharp.source = source;
   drawDisplayHPass(ctx, frame, F, ctx.displayHFastP, sharp);
 
   // 2. Follow the exact Lie-group flow (PSU(1,1) Disc/Klein, PSL(2,R) UHP): the even average of the
   //    sharp frame along the step, from where the picture stood a frame ago to where it stands now (stepOpen, in
   //    steps: 1 is the whole way back to `before`), and behind it, where the frame is fast, the soft end.
-  const p = planHypPasses(ctx, frame, f);
-  runHypPasses(ctx, frame, F, f, p);
+  runHypPasses(ctx, frame, F, f, p, source);
   const history = ctx.lastHypFlow;
   history.at = ctx.renderCount;
   history.domain = ctx.domainSeq;
@@ -356,6 +402,15 @@ function exposeHypFlow(ctx, frame, F, f) {
   history.pivotX = (G.deep ? W * 0.5 : cx) - (before.zoomOffsetX || 0);
   history.pivotY = (G.deep ? H * 0.5 : cy) - (before.zoomOffsetY || 0);
   countPasses(ctx, p.passes);
+  // (a view deep in the plane only grows or shrinks, about a point: its picture is right as it is)
+  tellStray(ctx, F, G.deep ? 0 : strayLight(G, W, H, f.flowX, p.reachT, p.soft, source.back, source, f.before));
+}
+
+// How much of the frame's light belongs elsewhere (ghost-model.js, STRAY_SEEN): the shutter's part of it, `share`, or the
+// fine window's, whose ink may be coarse (fluid-hyp-grain.js), by the weight the window was shown with.
+function tellStray(ctx, F, share) {
+  const coarse = F.hypChildOn && ctx.hypZoomGL?.coarseInk ? ctx.hypZoomGL.coarseInk() * (ctx.lastHypEffBlend || 0) : 0;
+  ctx.lastFlowTaps.stray = Math.max(share, coarse);
 }
 
 // The frame in one pass, at rest or folded at each moment. (Where the flow passes cannot run: the same step and no longer,
@@ -368,8 +423,9 @@ function exposeHypOnce(ctx, frame, F, f) {
   } : null;
   const once = displayPass;
   once.outW = wPx; once.outH = hPx; once.nTaps = nTaps; once.open = stepOpen; once.turn = frame.turnVal; once.mAlphaR = frame.mAlphaR; once.activePlay = !!frame.playing;
-  once.opaqueRim = 0.0; once.dstLinear = 0.0; once.prevM = shut ? frame.before.M : null; once.flowX = f.flowX;
+  once.opaqueRim = 0.0; once.dstLinear = 0.0; once.prevM = shut ? frame.before.M : null; once.flowX = f.flowX; once.source = null;
   drawDisplayHPass(ctx, frame, F, frame.useFastShutter ? ctx.displayHFastP : ctx.ensureDisplayHP(), once);
+  if (shut) tellStray(ctx, F, 0);
 }
 
 /** The picture as it stands or as it moves, into F.mainOutFbo (F: fluid-display-hyp.js). */
