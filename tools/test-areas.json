@@ -464,6 +464,7 @@
     "src/plan-fluid-step.js": "fluid",
     "src/plan-fluid.js": "fluid",
     "src/plan-governor.js": "quality",
+    "src/plan-late.js": "quality",
     "src/plan-pane.js": "pane",
     "src/plan-pattern.js": "pane",
     "src/plan-surface.js": "sphere3d",

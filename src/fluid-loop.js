@@ -243,7 +243,8 @@ export function createFluidLoop(deps) {
     if (!wavesGL.isProgramReady || wavesGL.isProgramReady(loop.fluidDomain.kind)) {
       if (!isPrintPaused()) feed.run(stepSec);
     }
-    const drawn = wavesGL.render(wavesFrame(r.width, r.height, density(), shut, pic));
+    // (their picture is as large as the Jets' is at the level: the knob is 1 but at the lowest)
+    const drawn = wavesGL.render(wavesFrame(r.width, r.height, density() * knob('fluid.drsScale'), shut, pic));
     if (!drawn) {
       loop.fluidNeedsRender = true;
       return false;

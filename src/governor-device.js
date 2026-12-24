@@ -1,7 +1,8 @@
 // governor-device.js — the device the quality governor (governor.js) goes by: the flags it was told or found, a touch that
 // lasts, and the card's class, told again as soon as a context names the card. What a class is: device-profile.js.
 
-import { detectGovernorDevice, readGlRenderer, readMaxTexSize, classifyGpu, deviceView } from './device-profile.js';
+import { detectGovernorDevice, readGlRenderer, readMaxTexSize, classifyGpu, deviceView, integratedDesk } from './device-profile.js';
+import { pastClass } from './plan-late.js';
 
 /**
  * The device of one governor, from what createGovernor was given (`opts`): one record, whose fields the governor only reads.
@@ -9,6 +10,8 @@ import { detectGovernorDevice, readGlRenderer, readMaxTexSize, classifyGpu, devi
  *   view          the device as the levers of src/plan-governor.js are handed it (deviceView): the two flags, a touch that
  *                 lasts included, under the class it goes by now. Made again wherever one of those is set, so that no
  *                 lever's call makes one
+ *   past          what lies past the class for a card that stays late (src/plan-late.js, pastClass). Made with the view
+ *   small         a desk's card has shown itself to be an integrated one, whatever its name says: that is its class then
  *   renderer      the card's name, '' until one is known
  *   touchActive   a finger is on the picture
  */
@@ -22,13 +25,13 @@ export function createGovernorDevice(opts) {
   let probed = typeof opts.renderer === 'string' || !getGl;
 
   const device = {
-    gpuInfo: null, view: null, touchActive: false,
+    gpuInfo: null, view: null, past: '', small: false, touchActive: false,
     renderer: typeof opts.renderer === 'string' ? opts.renderer.trim() : '',
     isTouch: () => takesTouch || device.touchActive,
-    probe, nameCard, touch, classify, take,
+    probe, nameCard, touch, showSmall, classify, take,
   };
   const facts = () => ({ isPhone, isTouch: device.isTouch(), maxTextureSize, highResTablet });
-  const makeView = () => { device.view = deviceView(facts(), device.gpuInfo.gpuClass); };
+  const makeView = () => { device.view = deviceView(facts(), device.gpuInfo.gpuClass); device.past = pastClass(device.view, device.renderer); };
 
   /** Asks the context for the card's name, until one has answered. Gives whether one did so now. */
   function probe() {
@@ -64,8 +67,14 @@ export function createGovernorDevice(opts) {
     return true;
   }
 
+  /** The desk's card has shown itself to be an integrated one, or not to be. Gives the profile of the class it is of now. */
+  function showSmall(on) {
+    device.small = on;
+    return classify();
+  }
+
   /** The profile of the class the device is of, by what is known of it now. */
-  function classify() { return classifyGpu(device.renderer, facts()); }
+  function classify() { return device.small ? integratedDesk() : classifyGpu(device.renderer, facts()); }
 
   /** The device goes by this profile from now on. Gives whether that is another class, or another ceiling. */
   function take(info) {

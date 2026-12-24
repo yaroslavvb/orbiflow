@@ -196,7 +196,9 @@ export function velSyncSkip(dev, s) {
  * The side of a face of the dye cube, asked again in every drawn frame: a strong desk (up to level 1) and a strong
  * tablet (at level 0, below the largest groups) keep the large dye off Peirce's chart, on a group, on a canvas 900 px
  * wide or more. `curLowTier` is the level latched at the change of surface, `tier` the frame's, `G` the order of the
- * surface's group, `Gs` the chart's geometry, `BASE_DYE_RES` the side the engine was made with (base).
+ * surface's group, `Gs` the chart's geometry, `BASE_DYE_RES` the side the engine was made with (base). At the lowest
+ * level, which a small card alone is given (plan-late.js), it is .62 of the desk's, as the picture is: the steps of the
+ * ink take such a card longer than the picture does.
  */
 export function dyeFaceRes(dev, s) {
   const { isPhone, isTouch, gpuClass } = dev;
@@ -207,7 +209,7 @@ export function dyeFaceRes(dev, s) {
       // (not of BASE: `G >= 2` left the sphere with no symmetry, 1, on the small cube: soft on the globe and blurry on
       //  Lambert's disc in the laptop's window, Sat 19 Dec 2026. A desk gives it the large cube as it gives every group.)
       const anyGroup = hiDesk ? G >= 1 : G >= 2;
-      const wantDyeRes = ((hiDesk || hiTablet) && Gs.chartId !== 2 && Gs.chartId < 5 && anyGroup && (wPx || 0) >= 900) ? 768 : BASE_DYE_RES;
+      const wantDyeRes = ((hiDesk || hiTablet) && Gs.chartId !== 2 && Gs.chartId < 5 && anyGroup && (wPx || 0) >= 900) ? 768 : t >= 3 ? Math.min(320, BASE_DYE_RES) : BASE_DYE_RES;
   return wantDyeRes;
 }
 

@@ -1,0 +1,54 @@
+// plan-late.js: the plan of a card that stays late. What it is given past the last level its class allows, and by what evidence.
+//
+//   pastClass(dev, renderer)    what lies past the class: 'least', level 3, for a small card; 'small', the levels of an integrated
+//                               card, for a desk that its card's name has locked at level 0; '' for nothing
+//   arrears(dev, look)          how far one look at the skip meter, half a second, leaves the card behind (under 0: catching up).
+//                               The governor (governor.js) sums them, and acts at 1
+//   hasRoom(tier, look)         whether the card could do with the level above again
+//
+// His ask, Wed 23 Dec 2026: "Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches, fix the most
+// impactful problems". On a small card levels 1 and 2 draw a picture of one size and cost the same: a UHD 600 took 55 ms for a
+// picture of the Jets at both, and lost three of every four for as long as the visitor stayed. Level 3 draws .38 of the pixels, from
+// ink as fine as they can show. It is softer, and it moves: right for a card that loses a quarter of its pictures at its lowest
+// level, and for no other.
+//
+// The class of a card goes by its name (device-profile.js), and a name says little: "Intel(R) Arc(TM) 140T GPU" is a laptop's, shares
+// its memory, and took 51 to 84 ms at 2545 by 1271, where an Arc B390 takes 2; "AMD Radeon(TM) Graphics" is as often the one as the
+// other. Every desk whose card's name is not on the short list of integrated ones is locked at level 0, since the lateness of a desk
+// is mostly not its card's, and the level went up and down under his eyes ("I don't want to have these sharp transitions between
+// qualities while I'm looking at the picture", Mon 7 Dec 2026). So the lock holds until the card itself is plainly late.
+//
+// What his own devices draw stays as it is: an Apple card is never given anything here, whatever name the browser has for it ("Apple
+// M5", "Apple GPU"), nor is a phone's of the middle class (his Pixels). This file imports nothing, and touches no canvas, no GL, no
+// DOM and no clock.
+
+export function pastClass({ isPhone, gpuClass }, renderer) {
+  if (!renderer || /apple/i.test(renderer)) return '';
+  if (gpuClass === 'desktop_high') return 'small';
+  return gpuClass === 'desktop_igpu' || gpuClass === 'mobile_low' || (gpuClass === 'mobile_mid' && !isPhone) ? 'least' : '';
+}
+
+/**
+ * `look`: the pictures drawn (dFrames) and lost (dLost, but for those that the page's own script cost), and the card's time for a
+ * picture (cardMs, 0 where the browser does not tell it: Firefox, WebKit). A twelfth of the pictures may be lost: that is any
+ * browser's, on any card. A card that tells its time is behind only while it is long: 10 ms and more, for with a picture every
+ * 16.7 ms the browser needs its share of the card too (a UHD 600 lost a quarter of its pictures at 14.9 ms, and a few in a hundred
+ * under 8.6), and on a locked desk the whole 16.7. One that does not tell it may be held up by anything, so a locked desk has to lose
+ * a quarter.
+ */
+export function arrears({ gpuClass }, { dFrames, dLost, cardMs }) {
+  const locked = gpuClass === 'desktop_high', told = cardMs > 0;
+  const spare = locked && !told ? 0.25 : 0.08;
+  if (told && cardMs < (locked ? 16.7 : 10)) return -spare;
+  return Math.min(0.5, dLost / Math.max(1, dFrames + dLost)) - spare;
+}
+
+/**
+ * Level 2 has 2.6 times the pixels of level 3, so a card that takes under 4 ms there will take some 10 at the most. A desk's level 0
+ * draws the whole window, up to eight times the pixels of its level 1, and can cost six times as much. A card that does not tell its
+ * time gets level 2 again when it is calm (`calmRate`: the governor's, for every step up), and a desk's gets the lock back no more.
+ */
+export function hasRoom(tier, { cardMs, gpuSkipRate }, calmRate) {
+  if (cardMs > 0) return cardMs < (tier === 3 ? 4 : 2.5);
+  return tier === 3 && gpuSkipRate < calmRate;
+}

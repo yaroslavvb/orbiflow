@@ -61,9 +61,12 @@ export const CHANGES_NOTHING = {
 // test/legacy/plan-fluid.mjs stays untouched at df5c945 while proveLevers verifies the updated rule here.
 function dyeResUpdated(args) {
   const { wantAdaptiveDyeResCfg, domain, chart, zoom, DYE_RES_FLAT, DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnlyNow, isTouch, gpuClass, tier, lastCanvasW, lastCanvasH, fullGrids, isWideEuclidPlane, isPowerVrD } = args;
-  const base = wantAdaptiveDyeResCfg(domain, chart, zoom, {
+  const full = wantAdaptiveDyeResCfg(domain, chart, zoom, {
     dyeResFlat: DYE_RES_FLAT, currentDyeRes: DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnly: dyeOnlyNow,
   });
+  // (Wed 23 Dec 2026: at level 3, which a small card alone is given, 384 for 512 and 512 for 1024. No other cell moves)
+  const least = { 1024: 512, 768: 384, 512: 384 };
+  const base = tier === 3 && least[full] ? least[full] : full;
   if (!domain || displayFilter === 'bilinear' || stepRate === 2) return base;
   if (
     domain.rosette && !isPhone && !isTouch && gpuClass === 'desktop_high' && tier === 0
@@ -197,6 +200,25 @@ test('plan-fluid.js: tablet_high upgrades hyperbolic dyeRes to >= 1024 across di
     }
   }
   assert.equal(plan.dyeRes(tablet, { ...baseArgs, chart: 'disc', lastCanvasW: 834, lastCanvasH: 1194 }), 512, '834x1194 dpr=1 preserves 512');
+});
+
+test('plan-fluid.js: at the lowest level the ink is as fine as the smaller picture shows, on every small card, and at the levels above it what it was', () => {
+  const view = (isPhone, isTouch, cls) => DEVICE_ROWS.find((r) => r.view.isPhone === isPhone && r.view.isTouch === isTouch && r.view.gpuClass === cls).view;
+  const args = {
+    domain: { kind: 'H', domHalf: [0.4, 0.4] }, chart: 'disc', zoom: 1, dyeOnlyNow: false, DYE_RES_FLAT: 512, DYE_RES: 512, domHx: 0.4, domHy: 0.4,
+    displayFilter: 'catmull', stepRate: 1, lastCanvasW: 1335, lastCanvasH: 749, powerVrD: false,
+  };
+  const ink = (dev, more = {}) => [0, 1, 2, 3].map((tier) => plan.dyeRes(dev, { ...args, ...more, tier }));
+  const small = view(false, false, 'desktop_igpu'), tablet = view(false, true, 'mobile_mid'), low = view(false, true, 'mobile_low');
+  const flat = { domain: { kind: 'E', e1: [1, 0], e2: [0, 1] }, chart: 'plane', domHx: 0.96, domHy: 0.96 };
+  const wide = { domain: { kind: 'H', domHalf: [0.9, 0.9] }, domHx: 0.9, domHy: 0.9 };
+  assert.deepEqual(ink(small), [512, 512, 512, 384], 'a small desk');
+  assert.deepEqual(ink(small, flat), [512, 512, 512, 384], 'a small desk, a wallpaper');
+  assert.deepEqual(ink(small, wide), [1024, 1024, 1024, 512], 'a small desk, a wide piece');
+  assert.deepEqual(ink(tablet), [512, 512, 512, 384], 'a small tablet');
+  assert.deepEqual(ink(low, { displayFilter: 'bilinear' }), [512, 512, 512, 384], 'the smallest class, whose grids go by the plain filter');
+  assert.deepEqual(ink(tablet, { ...flat, powerVrD: true }), [256, 256, 256, 256], 'a card whose ink is less than that already');
+  assert.deepEqual(ink(view(true, true, 'mobile_low'), { DYE_RES_FLAT: 256, DYE_RES: 256, displayFilter: 'bilinear' }), [256, 256, 256, 256], 'a phone\'s is less already');
 });
 
 test('plan-fluid.js: a frieze in the plane gets the wallpaper\'s 1024 on a desk at the full level, and 512 elsewhere', () => {

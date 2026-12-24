@@ -65,7 +65,7 @@ const APPLE_KEYS = /Mac|iPhone|iPad|iPod/.test((typeof navigator !== 'undefined'
 const TOPLINE_HINT = ` ${APPLE_KEYS ? '\u2318D' : 'Ctrl+D'} puts this line away, and brings it back.`;
 const FPS_W = 412, FPS_H = 16;
 const METER_INTERVAL_MS = 150, METER_MAX_AGE_MS = 250;
-const QUALITY_NAMES = ['high', 'medium', 'low'];
+const QUALITY_NAMES = ['high', 'medium', 'low', 'lowest'];
 const FIDELITY_POLL_MIN_MS = 120;
 const FIDELITY_IDLE_POLL_MIN_MS = 1000;
 const SCREEN_KEY = 'orbiflow-sync-screen';
@@ -759,8 +759,8 @@ export function createPageMeter(deps) {
       try { q = governor.snapshot(); } catch { /* (the governor is made further down: not yet) */ }
     }
     if (!q || !qualityName(q)) return '';
-    const who = q.mode === 'manual' ? 'held there by the address (tier=)' : q.mode === 'locked' ? 'this device draws everything in full' : 'the page lowers the detail by itself while frames come late, and raises it again';
-    return ` Quality: ${qualityName(q)} (level ${q.tier + 1} of 3; ${who}).`;
+    const who = q.mode === 'manual' ? 'held there by the address (tier=)' : q.mode === 'locked' && q.tier === 0 ? 'this device draws everything in full' : 'the page lowers the detail by itself while frames come late, and raises it again';
+    return ` Quality: ${qualityName(q)} (level ${q.tier + 1} of ${Math.max(3, q.tier + 1)}; ${who}).`;
   }
 
   function syncLatencyMeta() {

@@ -1,7 +1,8 @@
 // governor.js — adaptive reduced-quality tier governor for low-tier mobile GPUs and sustained GPU drops: which level of
-// quality the page draws at, 0 (`full`), 1 or 2, and when it changes. The device it goes by is governor-device.js, the last
+// quality the page draws at, 0 (`full`) to 3, and when it changes. The device it goes by is governor-device.js, the last
 // three seconds of the skip meter are governor-window.js, and what it decides by device and by level is its plan,
-// src/plan-governor.js. Zero per-frame allocations in `sample()` (500 ms throttled sampling, preallocated 6-bucket ring).
+// src/plan-governor.js, and for a card that stays late at the last level of its class src/plan-late.js. Zero per-frame
+// allocations in `sample()` (500 ms throttled sampling, preallocated 6-bucket ring).
 
 import { defineFlag, flag, onFlagsChange } from './flags.js';
 import { readLocationPart } from './perf.js';
@@ -12,6 +13,7 @@ import {
   levelLevers, reasons, baseIters, learnedTier, releaseReason, skipEvidence, windowTrigger, stepDownRate, tierCeiling, motionCeiling,
   anticipatedTier,
 } from './plan-governor.js';
+import { arrears, hasRoom } from './plan-late.js';
 import { nowMs } from './browser.js';
 
 // (the detection, the classification and the preset keep the names this module gave them)
@@ -44,6 +46,9 @@ export const GOVERNOR_CONSTANTS = Object.freeze({
   LATCH_DROPS: 2,
   REST_RECOVER_MS: 4000,
   THRASH_GUARD_WINDOW_MS: 6500,
+  LATE_WAIT_MS: 20000,
+  TRIAL_LOOKS: 8,
+  TRIAL_LEFT: 0.75,
 });
 
 // (what a lever of the plan that reads nothing but the device is handed)
@@ -54,10 +59,10 @@ const NO_FACTS = Object.freeze({});
 function levelOf(word) {
   const s = String(word).trim().toLowerCase();
   if (s === 'auto') return { mode: 'auto', tier: null };
-  return s === '0' || s === '1' || s === '2' ? { mode: 'manual', tier: Number(s) } : null;
+  return /^[0-3]$/.test(s) ? { mode: 'manual', tier: Number(s) } : null;
 }
 
-/** Parse `?tier=auto|0|1|2` from `search` and `hash` (hash overrides search, matching flags.js/knobs.js). */
+/** Parse `?tier=auto|0|1|2|3` from `search` and `hash` (hash overrides search, matching flags.js/knobs.js). */
 export function parseTierConfig(search = readLocationPart('search'), hash = readLocationPart('hash')) {
   let out = { mode: 'auto', tier: null, explicit: false };
   for (const [raw, prefix] of [[search, /^\?/], [hash, /^#/]]) {
@@ -121,6 +126,10 @@ export function createGovernor(opts = {}) {
   let anticipatedDuringMotion = false, motionOnlyDrop = false;
   // When the governor moved the level of its own accord, lately: two such moves are enough (THRASH_GUARD_WINDOW_MS).
   const recentAutoTransitions = [];
+  // A card that stays late is given what lies past its class (stepPast): how far behind it is, by the looks at the meter (at 1 it is
+  // given it); how often it was, and until when it is not given or taken back again; and where the card does not tell its time, the
+  // trial of it: the looks to go, and what was lost for every picture drawn before.
+  let behind = 0, timesLate = 0, lateUntil = -Infinity, trialLooks = 0, trialLost = 0;
 
   /** The level stands where it is: somebody holds it, the card's class locks it, or the governor is off. */
   const isHeld = () => mode === 'manual' || mode === 'locked' || flag('perf.governor') !== true;
@@ -158,6 +167,7 @@ export function createGovernor(opts = {}) {
     pruneAutoTransitions(ts);
     recentAutoTransitions.push(ts);
     win.reset();
+    behind = 0;
     return showTier();
   }
 
@@ -196,6 +206,7 @@ export function createGovernor(opts = {}) {
 
     const prevTier = tier;
     win.reset({ resetPct: true });
+    forgetLateness();
     motionOnlyDrop = false;
     if (asked.mode === 'manual') {
       ({ tier, mode } = asked);
@@ -224,10 +235,14 @@ export function createGovernor(opts = {}) {
     win.reset({ resetPct: true, unsync: true });
   }
 
-  /** One look at the skip meter, at most every half second. Gives whether it moved the level. */
+  /**
+   * One look at the skip meter, at most every half second. Gives whether it moved the level. A level that the class locks is looked
+   * at too, where something lies past the class.
+   */
   function sample(t, syncMon, { isFluid = true } = {}) {
     maybeProbeGl();
-    if (isHeld() || !syncMon) return false;
+    const isWatched = mode === 'locked' && device.past !== '' && flag('perf.governor') === true;
+    if ((isHeld() && !isWatched) || !syncMon) return false;
     const ts = timeOf(t);
     if (ts < graceUntil || ts < suppressUntil || win.isEarly(ts)) return false;
     const st = typeof syncMon.stats === 'function' ? syncMon.stats() : syncMon;
@@ -237,7 +252,16 @@ export function createGovernor(opts = {}) {
     win.add();
     look.gpuInfo = device.gpuInfo;
     look.isFluid = isFluid;
-    const why = reasonToStepDown();
+    behind = Math.max(0, behind + arrears(device.view, look));
+    const isLate = behind >= 1, isSmall = device.past === 'least';
+    // (a small card gets level 2 for its lateness too, where the runs of late frames do not say it: late frames side by side are one
+    // run, which can keep a tablet under the rate that opens level 2 to it, and at a few pictures a second the window never fills.
+    // A print that is no fluid goes no lower than the class has for such prints)
+    const why = reasonToStepDown() || (isLate && isSmall && tier < (isFluid ? 2 : device.gpuInfo.nonFluidMaxTier) ? 'card-late' : '');
+    if (trialLooks > 0) return judgeTrial(ts);
+    // (level 3 has nothing for a print that is no fluid under a finger: plan-late.js, paneShare)
+    const hasMore = device.past === 'small' || (isSmall && tier === 2 && (isFluid || !device.isTouch()));
+    if (isLate && hasMore && ts >= lateUntil) return stepPast(ts);
     return why ? stepDown(why, ts) : stepUpIfCalm(ts);
   }
 
@@ -267,12 +291,38 @@ export function createGovernor(opts = {}) {
     return moveTo(tier + 1, why, ts);
   }
 
-  // The slow step up: after 900 frames of calm motion, unless two drops latched the level or it flips to and fro.
+  // What lies past the class of a card that stays late: level 3, or for a desk that its card's name had locked at level 0 the class
+  // of an integrated card. Each time it is so, it stays so for twice as long at least: the level may not go up and down.
+  function stepPast(ts) {
+    lateUntil = ts + C.LATE_WAIT_MS * 2 ** timesLate++;
+    trialLooks = look.cardMs > 0 ? 0 : C.TRIAL_LOOKS;
+    trialLost = look.winLost / Math.max(1, look.winFrames);
+    return device.past === 'small' ? applyClass(device.showSmall(true), 'card-late').changedState : moveTo(3, 'card-late', ts);
+  }
+  /** And back: from level 3 to the last one of the class, or to the lock that the name of the desk's card gives. */
+  function stepBack(why, ts) {
+    trialLooks = 0;
+    return tier === 3 ? moveTo(2, why, ts) : applyClass(device.showSmall(false), why).changedState;
+  }
+  // Late pictures alone do not say that the card is late: the clock may be held (a battery saver's 30 Hz), or the machine busy. With .38
+  // of the pixels a card is late far less often, and what is no less late after four seconds gets its picture back.
+  function judgeTrial(ts) {
+    return --trialLooks === 0 && look.winLost > C.TRIAL_LEFT * trialLost * look.winFrames && stepBack('card-not-late', ts);
+  }
+  function forgetLateness() {
+    behind = 0; timesLate = 0; lateUntil = -Infinity; trialLooks = 0;
+  }
+
+  // The slow step up: after 900 frames of calm motion, unless two drops latched the level or it flips to and fro. What was given past
+  // the class (level 3; the levels of an integrated card, at the first of them) goes by the card's room for more.
   function stepUpIfCalm(ts) {
     const { floorTier } = device.gpuInfo;
-    const calm = tier > floorTier && look.gpuSkipRate < C.STEP_UP_MAX_RATE;
+    const isPast = tier === 3 || (device.small && tier === floorTier);
+    const calm = isPast ? hasRoom(tier, look, C.STEP_UP_MAX_RATE) : tier > floorTier && look.gpuSkipRate < C.STEP_UP_MAX_RATE;
     win.calmFrames = calm ? win.calmFrames + look.dFrames : 0;
-    if (!calm || latched || ts < cooldownUntil || win.calmFrames < C.STEP_UP_CALM_FRAMES || pruneAutoTransitions(ts) >= 2) return false;
+    if (!calm || win.calmFrames < C.STEP_UP_CALM_FRAMES) return false;
+    if (isPast) return ts >= lateUntil && stepBack('calm-recovery', ts);
+    if (latched || ts < cooldownUntil || pruneAutoTransitions(ts) >= 2) return false;
     suppressLearnedUntil = Math.max(suppressLearnedUntil, ts + 8000);
     if (tier - 1 <= floorTier) hardWorkloads.delete(curWorkloadKey);
     return moveTo(tier - 1, 'calm-recovery', ts);
@@ -349,14 +399,20 @@ export function createGovernor(opts = {}) {
     return moveTo(device.gpuInfo.floorTier, 'rest-recovery', ts);
   }
 
-  /** Clear transient 2-drop latch/cooldown and return to floorTier when switching prints or orbifolds. */
+  /**
+   * Clear transient 2-drop latch/cooldown and return to floorTier when switching prints or orbifolds. A card that needed level 3
+   * is given the last level of its class for the new view, and shows in half the time whether that is too much again.
+   */
   function resetForSwitch() {
+    const wasLeast = tier === 3 && mode !== 'manual', next = wasLeast ? device.gpuInfo.maxTier : device.gpuInfo.floorTier;
     dropCount = 0; latched = false; cooldownUntil = 0;
     anticipatedDuringMotion = false; motionOnlyDrop = false;
     recentAutoTransitions.length = 0;
     win.reset({ resetPct: true });
-    if (isHeld() || tier <= device.gpuInfo.floorTier) return false;
-    tier = device.gpuInfo.floorTier;
+    forgetLateness();
+    if (wasLeast) behind = 0.5;
+    if ((isHeld() && !wasLeast) || tier <= next) return false;
+    tier = next;
     transitions++;
     reason = 'switch-reset';
     return showTier();
@@ -374,6 +430,7 @@ export function createGovernor(opts = {}) {
     motionOnlyDrop = false;
     recentAutoTransitions.length = 0;
     win.reset();
+    behind = 0;
     if (tier !== prevTier) {
       transitions++;
       setKnobsOf(tier);
