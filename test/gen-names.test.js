@@ -21,7 +21,11 @@ import { genChipHtml, genIconHtml, genChipEl } from '../src/gen-chip.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { createTcLook } from '../src/tc-look.js';
 import { panelHtml } from '../src/tc-panel.js';
+import { genLabel } from '../src/tc-marks.js';
 import { tcClear, tcFresh, tcSet } from '../src/tc-store.js';
+import { catalog } from '../mini/catalog.js';
+import { motionName, motionTitle } from '../mini/names.js';
+import { surface } from '../mini/surface.js';
 
 /** The surface's places, and the names of every set of its generators, with the view as `move` leaves it. */
 function namesAt(sig, move = null) {
@@ -250,4 +254,15 @@ test('n-1223-110112: a row of Time + Color says what its generator is once, by o
   assert.deepEqual(rowsOf.get('oo 0'), ['o₁ translation', 'o₂ translation', 'translation 1', 'translation 2']);
   assert.deepEqual(rowsOf.get('23* 1'), ['glide reflection 1', 'glide reflection 2']);
   assert.deepEqual([...seen.keys()].sort(), ['antipodal', 'glide', 'limit', 'mirror', 'roto', 'slide', 'turn'], `every kind was read: ${[...seen].map((x) => x.join(' ')).join(', ')}`);
+});
+
+test('n-1223-110112: Orbiflow Mini has the same word for each kind, on every surface of its catalog', () => {
+  for (const type of Object.keys(KIND_WORDS)) assert.equal(motionName(type).label, wordName(type).label);
+  const seen = new Set();
+  for (const sig of catalog) for (const { gens } of surface(sig).group.sets) for (const { what } of gens) {
+    const { type, order } = what;
+    assert.equal(motionTitle(what), genLabel({ type, order, antipodal: type === 'roto' && order === 2 }), sig);
+    seen.add(type);
+  }
+  assert.deepEqual([...seen].sort(), Object.keys(KIND_WORDS).sort());
 });

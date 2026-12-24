@@ -62,7 +62,8 @@ test('a motion is named after the places that it keeps, and no two have one name
     ['632', 'P6 Q3', '6-fold rotation'],
     ['22x', 'Q2 ×', '2-fold rotation'],
     ['o', 'o o′', 'translation'],
-    ['**', '∗₂ ∗₁ Slide', 'mirror'],
+    ['**', '∗₂ ∗₁ Translation', 'mirror'],
+    ['oo', 'o₁ o₂ Translation 1 Translation 2', 'translation'],
   ]) {
     const scene = surface(sig);
     const names = namesOf(scene, scene.generators).map((name) => name.label);

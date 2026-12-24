@@ -7,14 +7,14 @@ import { keeps } from './motions.js';
 const signs = { '*': '∗', x: '×', i: '∞', '.': ',', _: '|' };
 export const typeset = (sig) => (sig === 'o' ? '○' : sig.replace(/[*xi._]/g, (letter) => signs[letter]));
 
-// A title is in the words of the full app. That of a turn starts with its order.
-const motions = {
-  mirror: { name: 'Mirror', title: 'mirror' },
-  turn: { name: 'Turn', title: '-fold rotation' },
-  roto: { name: 'Glide', title: '-fold rotoreflection' },
-  glide: { name: 'Glide', title: 'glide reflection' },
-  slide: { name: 'Slide', title: 'translation' },
-  limit: { name: 'Horocycle', title: 'rotation about a cusp' },
+// One word for each kind of motion, that of the full app, wherever a motion is named.
+const kinds = {
+  mirror: 'mirror',
+  turn: 'rotation',
+  roto: 'rotoreflection',
+  glide: 'glide reflection',
+  slide: 'translation',
+  limit: 'rotation about a cusp',
 };
 
 // Tell apart the items that have the same label, or the same id, by their order.
@@ -34,8 +34,11 @@ export function placeName(place) {
   const shape = order === Infinity ? 'ideal' : (shapes[kind] ?? 'slide');
   return named([word(place)], { shape, order, colors: [color] });
 }
-export const motionName = (type) => named([{ text: motions[type].name }], { shape: type, colors: [] });
-export const motionTitle = ({ type, center, order }) => (center ? order : '') + motions[type].title;
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
+export const motionName = (type) => named([{ text: capital(kinds[type]) }], { shape: type, colors: [] });
+// What a motion is. That of a turn starts with its order.
+export const motionTitle = ({ type, center, order }) =>
+  type === 'roto' && order === 2 ? 'point reflection' : (center ? order + '-fold ' : '') + kinds[type];
 
 // Name the motions of any generating set after the places they keep.
 export function namesOf({ places }, generators) {
@@ -57,7 +60,9 @@ export function namesOf({ places }, generators) {
   }
   // Two independent translations, for instance, need distinct names even
   // when neither is on a labeled geodesic. Prime a place, count a word.
-  return numbered(generators.map(nameOf), 'label', ({ label, parts, icon }, i) =>
-    named(icon.colors.length ? [...parts, { text: '′'.repeat(i) }] : [{ text: label + ' ' + (i + 1) }], icon),
-  );
+  return numbered(generators.map(nameOf), 'label', ({ label, parts, icon }, i) => {
+    if (icon.colors.length) return named([...parts, { text: '′'.repeat(i) }], icon);
+    const number = ' ' + (i + 1);
+    return { ...named([{ text: label + number }], icon), number };
+  });
 }

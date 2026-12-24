@@ -44,6 +44,10 @@
     place-items: center;
     height: 48px;
     padding: 0 8px;
+    /* The sheet cuts off what stands past its edge, and the tab in front is grown. */
+    &:has([role='tab']) {
+      height: 64px;
+    }
     button {
       width: 44px;
       height: 44px;
