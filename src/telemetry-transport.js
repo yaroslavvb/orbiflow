@@ -87,7 +87,7 @@ function trimEpisode(json, limit, reason, viewerEvidence) {
       out = { ...legacyInput, ...(fidelity && { fidelity }), diagnostics: { ...input, transportTrim: trim } };
       for (const k of ['episodeId', 'sealId', 'producer', 'sessionId', 'deviceId', 'app', 'host', 'buildId',
         'sig', 'kind', 'print', 'chart', 'mode', 'decomposing', 'reason', 'metricVersion', 'primaryAction', 'zoom', 'jetsLook', 'playing',
-        'ts', 'episodeStartTs', 'durationMs', 'frames', 'skips', 'totalSkips', 'pops', 'totalPops',
+        'ts', 'episodeStartTs', 'durationMs', 'frames', 'skips', 'totalSkips', 'pops', 'totalPops', 'popRule',
         'blankFramesMode', 'blankFrames', 'blankProbes', 'popReadbacks', 'droppedComparisons',
         'by', 'drawHz', 'markFace', 'stood', 'skipRule', 'skipRuns', 'lostPictures', 'fpsMotion', 'onsetPictures', 'freezePictures', 'coveredPictures', 'pictureMs',
         'anomalyCount', 'tierChanges', 'ghostFrames', 'ghostSamples', 'ghostLostDetail', 'generatorMarks',
