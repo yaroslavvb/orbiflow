@@ -66,8 +66,9 @@ export function matrixOf(k, [a, b, c, d]) {
 
 // ---- past an eye
 
-// An eye that follows goes straight on while a shutter is open. What the picture does past it is no longer a motion of
-// the disc, but still a flow w' = b + 2a w − c w², with complex numbers, and so exp of the matrix (a, b; c, −a).
+// Past an eye that goes straight on the picture does not move as the disc does. At any one moment it is still a flow
+// w' = b + 2a w − c w², with complex numbers, and for a short time that is exp of the matrix (a, b; c, −a). The whole
+// way is a motion after a shift (aim.js).
 const times = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c];
 const plus = (a, b) => [a[0] + b[0], a[1] + b[1]];
 

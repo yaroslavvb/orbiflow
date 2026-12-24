@@ -82,6 +82,7 @@ const shutterGLSL = `
   uniform float stretch, soft;     // how long the smear is in steps, and how much of a step its ends fade
   uniform float centre;            // where it begins, as a part of its length
   uniform float gap, layer, slack;
+  uniform float away;              // how far the eye goes meanwhile
   uniform int taps, last, cut;
   uniform vec2 around;             // the bleed of the pictures
 
@@ -131,6 +132,8 @@ const shutterGLSL = `
   void main() {
     if (beyond(pixelAt(uv),slack)) discard;
     vec2 w = through(uv);
+    // Outside of the disc is nothing but its rim, drawn out by the way of the eye.
+    if (curvature < 0. && length(w) > 1.+away+2./(lens.z*dpr)) { result = vec4(0.,0.,0.,1.); return; }
     near = cubic(0,w);
     far = cubic(4,w);
     // The way over one step, in pixels, says how long this place is exposed.
@@ -138,7 +141,7 @@ const shutterGLSL = `
     float open = stretch*max(0.,1.-gap/max(pace,1e-3)), reach = open*pace*dpr, from = centre*open;
     near = onto(near);
     far = onto(far);
-    vec3 still = textureLod(sharp,place(from+.5*open),0.).rgb, mean = still;
+    vec3 still = textureLod(sharp,place(0.),0.).rgb, mean = still;
     if (reach > .2) mean = mix(still,smear(from,open,still),smoothstep(.2,1.2,reach));
     mean = mix(mean,still,layer);
     result = last == 1 ? inked(mean) : vec4(mean,1.);
@@ -169,8 +172,12 @@ const crispGLSL = `
   void main() {
     if (beyond(vec2(uv.x,1.-uv.y)*size-lens.xy,0.)) discard;
     vec3 mean = textureLod(light,uv,0.).rgb;
-    vec4 lost = along();
-    mean = max(vec3(0.),mean+crisp*(mean-lost.rgb/max(lost.a,.01)));
+    vec4 left = along();
+    // Of the brightness alone. Each color for itself would get rims of other colors.
+    const vec3 seen = vec3(.2126,.7152,.0722);
+    float bright = dot(mean,seen);
+    float more = bright+crisp*(bright-dot(left.rgb,seen)/max(left.a,.01));
+    mean *= max(0.,more)/max(bright,1e-5);
     result = last == 1 ? inked(mean) : vec4(min(mean,1.),1.);
   }`;
 const addGLSL = `
@@ -186,8 +193,8 @@ const addGLSL = `
 const developGLSL = `
   ${inkGLSL}
   uniform sampler2D light;
-  // Some of the pictures do not reach what is near an edge of the window. A sum of the others would show steps there.
-  void main() { vec4 sum = texture(light,uv); result = inked(sum.a > .985 ? sum.rgb/sum.a : vec3(0.)); }`;
+  // Next to an edge of the window the eye has gone past it while the pictures stood, and the rest has to do.
+  void main() { vec4 sum = texture(light,uv); result = inked(sum.rgb/max(sum.a,1e-3)); }`;
 const presentGLSL = `
   uniform sampler2D board;
   uniform vec2 size;
@@ -236,12 +243,14 @@ export function painter(canvas) {
     }
   }
 
+  /** Take up another size, which empties the canvas. The answer is whether it was one. */
   function resize(size, dpr) {
     const [width, height] = size.map((n) => Math.round(n * dpr));
-    if (canvas.width === width && canvas.height === height) return;
+    if (canvas.width === width && canvas.height === height) return false;
     [canvas.width, canvas.height] = [width, height];
     for (const field of Object.values(sheets)) field.release();
     [sheets, bleed] = [{}, [0, 0]];
+    return true;
   }
   const sheet = (name, format = 'SRGB8_ALPHA8') => (sheets[name] ??= view.field(canvas.width, canvas.height, { format }));
   const wide = (name) => (sheets[name] ??= view.field(canvas.width + 2 * bleed[0], canvas.height + 2 * bleed[1], { format: 'SRGB8_ALPHA8' }));
@@ -287,17 +296,17 @@ export function painter(canvas) {
 
   /** Expose it onto the board, or into light for a retina. `how` is a shutter as aim.js sets it. */
   function expose(look, how, { seam, light }) {
-    const { ahead, stretch, soft, gap, layer, crisp, reach, whole, eye } = how;
+    const { ahead, stretch, soft, gap, layer, crisp, reach, whole, eye, away } = how;
     const taps = Math.min(most, how.moments);
     const inner = Math.min(most, Math.ceil(how.moments / taps));
     const around = inPixels(look.size);
-    const values = { ...looking(look), gap, seam, around, cut: +cut, sharp: wide('sharp') };
+    const values = { ...looking(look), gap, seam, around, away, cut: +cut, sharp: wide('sharp') };
     // The first pass spreads the light of each place over the gap between two taps of the second.
     if (inner > 1)
       within(() =>
         shown.shutter(wide('spread'), {
           ...{ ...values, light: values.sharp, bleed: around, taps: inner, last: 0, layer: 0, slack: reach + whole / 2 + 2 },
-          ...{ way: eight((t) => wayOf(how.now, t), -1), first: -1, centre: -0.5, stretch: stretch / taps, soft: 0 },
+          ...{ way: eight((t) => wayOf(how.along, t), -1), first: -1, centre: -0.5, stretch: stretch / taps, soft: 0 },
         }),
       );
     const place = light ? sheet('shown') : sheet('board', 'RGBA8');

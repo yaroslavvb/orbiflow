@@ -2,7 +2,7 @@
 
 [Open it](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-mini) · [its size](SIZE.md)
 
-A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of twelve charts. Move it by hand or let it play, and give it symmetries of time and color. The ⓘ key lists the gestures. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
+A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of eighteen charts. Move it by hand or let it play, and give it symmetries of time and color. The ⓘ key lists the gestures. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
 
 Everything it needs is in this folder. It runs on browser APIs and WebGL 2, and esbuild makes one HTML file of it.
 
@@ -79,7 +79,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | | Touch | What fails when a step is missing |
 | --- | --- | --- |
 | A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` asks for a value of each uniform, in every chart and on every surface of the catalog |
-| A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its geometry. The first three are in the menu and all are in the card | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures |
+| A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its geometry. The menu leaves out those that stand `aside`, and the card has them all | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures |
 | A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js), and `fullLink` if the full app does not know it | `viewer.test.js` sends every setting through a link |
 | A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Most tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
 | A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and the collector, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does |

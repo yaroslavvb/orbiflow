@@ -1,4 +1,5 @@
 // Every choice on the page, and the address that keeps them.
+import { isBack, wheel } from './motion.js';
 import { plain } from './shutter.js';
 
 /** The surfaces on offer. The address takes any other that Orbiflow Mini can draw. */
@@ -7,23 +8,35 @@ export const surfaces = [
   { sig: '*642', name: '∗642', tc: 'c2.0.0.1_t2.0.0.1' },
 ];
 export const speeds = [240, 9600]; // pixels a second, the ends of the slider. A hand can be faster.
+/** Where a speed is between them, from 0 to 1. Twice as fast is the same way on, wherever it begins. */
+export const speedScale = {
+  to: (speed) => Math.log(speed / speeds[0]) / Math.log(speeds[1] / speeds[0]),
+  from: (x) => speeds[0] * (speeds[1] / speeds[0]) ** x,
+};
 export const most = { gap: 8, blur: 2 };
+export const isSmall = ([w, h] = [innerWidth, innerHeight]) => Math.min(w, h) < 600;
 
-/** Where a side can start from. What a name leaves out is as in `plain`, and the rate stays unless it has one. */
-export const presets = [
+/**
+ * The methods. What one leaves out is as in `plain`, and the rate stays unless it has one. Some are only for a flat slide,
+ * where all goes with the dot, and some only for a motion in which places go past it.
+ */
+export const methods = [
   { id: 'none', name: 'No blur', blur: 0, says: 'Every frame is sharp.' },
+  { id: 'none-crisp', name: 'No blur, crisp', on: 'flat', blur: 0, crisp: 1, says: 'Every frame is sharpened by what the screen will take from an eye that tracks.' },
   { id: 'one', name: '1 frame', blur: 1, says: 'Blurred from one frame to the next, without a gap.' },
   { id: 'two', name: '2 frames', blur: 2, says: 'Twice as long, with soft ends.' },
-  { id: 'crisp', name: '2 frames, crisp', blur: 2, crisp: 1, says: 'Soft ends, then sharpened by what the screen will take from an eye that tracks.' },
   { id: 'least', name: 'Just enough', blur: 'least', says: 'The least blur that hides the ghosts at this speed.' },
+  { id: 'least-crisp', name: 'Just enough, crisp', on: 'flat', blur: 'least', crisp: 2, says: 'A bit more blur, sharpened twice as much as the screen will take. Edges can get rims.' },
+  { id: 'half', name: 'Halfway', on: 'past', blur: 2, follow: 'most', says: 'Sharper at the dot, as far as that shows no ghosts to eyes at rest.' },
+  { id: 'eye', name: 'Sharp where I look', on: 'past', blur: 2, follow: 1, says: 'Blurs only what moves past the dot, or past your finger.' },
+  { id: 'eye-crisp', name: 'The same, crisp', on: 'past', blur: 2, follow: 1, crisp: 1, says: 'Sharp where I look, and sharpened by what the screen will take from an eye that tracks.' },
   { id: 'today', name: 'Orbiflow today', rate: 60, blur: 'today', says: '60 fps, 1 frame of blur when slow and 2 when fast.' },
-  { id: 'eye', name: 'Sharp where I look', blur: 2, follow: 1, says: 'Blurs only what moves past the dot, or past your finger.' },
 ];
-const pick = ({ id, name, says, ...shutter }) => shutter;
-export const preset = (id, rate = plain.rate) => ({ ...plain, rate, ...pick(presets.find((p) => p.id === id)) });
-/** The preset that a side stands on, or nothing. */
-export const presetOf = (shutter) =>
-  presets.find((p) => Object.entries(preset(p.id, shutter.rate)).every(([key, value]) => shutter[key] === value));
+const pick = ({ id, name, on, says, ...shutter }) => shutter;
+export const method = (id, rate = plain.rate) => ({ ...plain, rate, ...pick(methods.find((m) => m.id === id)) });
+/** The method that a side stands on, or nothing. */
+export const methodOf = (shutter) =>
+  methods.find((m) => Object.entries(method(m.id, shutter.rate)).every(([key, value]) => shutter[key] === value));
 
 export const start = {
   kind: 'slide', // or 'spin' or 'hand'
@@ -39,28 +52,31 @@ export const start = {
   swap: false, // the sides have changed places
   side: 'b', // the one that the panel changes
   eye: false, // show what an eye adds up
-  most: 8, // the ghosts that this pair of eyes lets pass, in just-noticeable differences
-  mine: [], // points [pixels a frame, frames of blur] that this pair of eyes chose
-  a: preset('today'),
-  b: preset('one'),
+  mine: [], // points [pixels a second, ghosts]: what this pair of eyes lets pass, in just-noticeable differences
+  a: method('today'),
+  b: method('one'),
   auto: true, // nobody has picked anything for side B, so it goes by the screen
 };
 /** What stands beside Orbiflow then. One frame of blur at 120 fps has nothing to show on a slower screen. */
-export const besides = (hz) => (hz < 100 ? preset('none', 60) : preset('one', 120));
+export const besides = (hz) => (hz < 100 ? method('none', 60) : method('one', 120));
 /** For a window of a size: the dot crosses its long side in a bit over a second. A small one shows one side at a time. */
-export const startFor = ([w, h]) => ({
-  ...structuredClone(start),
-  speed: +(Math.max(w, h) / 1.2).toPrecision(2),
-  angle: w < h ? 270 : 0,
-  view: Math.min(w, h) < 600 ? 'a' : 'both',
-  side: Math.min(w, h) < 600 ? 'a' : 'b',
-});
+export const startFor = ([w, h]) => {
+  const small = isSmall([w, h]);
+  return {
+    ...structuredClone(start),
+    speed: +(Math.max(w, h) / (small ? 1.4 : 1.2)).toPrecision(2),
+    angle: w < h ? 270 : 0,
+    view: small ? 'a' : 'both',
+    side: small ? 'a' : 'b',
+  };
+};
 
 // A side in the address is a row of letters with numbers. What it leaves out is as in `plain`.
 const letters = { r: 'rate', b: 'blur', g: 'gap', e: 'follow', c: 'crisp', x: 'layer' };
 const hundredths = ['blur', 'follow', 'crisp', 'layer'];
 const ranges = { rate: [24, 240], blur: [0, 2], gap: [0, 80], follow: [0, 1], crisp: [0, 2], layer: [0, 1] };
-const within = (x, [low, high]) => Math.max(low, Math.min(x, high));
+const rules = { blur: ['today', 'least'], follow: ['most'] };
+export const within = (x, [low, high]) => Math.max(low, Math.min(x, high));
 export const speedOf = (v) => +within(v, [30, 24000]).toPrecision(3);
 
 export const writeSide = (shutter) =>
@@ -78,17 +94,19 @@ export function readSide(text) {
     const key = letters[part[0]];
     const value = part.slice(1);
     if (!key || !value || part === 'plain') continue;
-    if (key === 'blur' && ['today', 'least'].includes(value)) shutter.blur = value;
+    if (rules[key]?.includes(value)) shutter[key] = value;
     else if (isFinite(value)) shutter[key] = within(value / (hundredths.includes(key) ? 100 : 1), ranges[key]);
   }
+  // Only one number can be open.
+  if (isNaN(shutter.blur) && isNaN(shutter.follow)) shutter.follow = 0;
   return shutter;
 }
-const writePoints = (points) => points.map(([x, b]) => `${+x.toFixed(1)}-${+b.toFixed(2)}`).join('_');
+const writePoints = (points) => points.map(([speed, ghosts]) => `${Math.round(speed)}-${+ghosts.toFixed(1)}`).join('_');
 const readPoints = (text) =>
   text
     .split('_')
     .map((point) => point.split('-').map(Number))
-    .filter(([x, b]) => x > 0 && b >= 0 && b <= 2)
+    .filter(([speed, ghosts]) => speed >= 100 && ghosts > 0 && ghosts <= 1000)
     .sort((p, q) => p[0] - q[0]);
 
 // The rest of the address. A choice that is as at the start is not in it, but for those that go by the window.
@@ -99,7 +117,7 @@ const fields = {
   tc: ['tc', String, String],
   m: ['kind', ...one('slide', 'spin', 'hand')],
   v: ['speed', (v) => speedOf(+v || start.speed), String],
-  d: ['angle', (v) => (((+v || 0) % 360) + 360) % 360, String],
+  d: ['angle', (v) => (((+v % 360) + 360) % 360) || 0, String],
   play: ['playing', ...flag],
   dot: ['dot', ...one('moves', 'stays')],
   show: ['lines', (v) => v === 'lines', (v) => (v ? 'lines' : 'jets')],
@@ -108,7 +126,6 @@ const fields = {
   swap: ['swap', ...flag],
   side: ['side', ...one('b', 'a')],
   eye: ['eye', ...flag],
-  most: ['most', (v) => within(+v || start.most, [0.5, 100]), (v) => String(+v.toFixed(1))],
   mine: ['mine', readPoints, writePoints],
   a: ['a', readSide, writeSide],
   b: ['b', readSide, writeSide],
@@ -128,12 +145,16 @@ export function read(hash) {
   const state = structuredClone(start);
   for (const [name, [key, parse]] of Object.entries(fields)) if (link.has(name)) state[key] = parse(link.get(name));
   state.auto = !link.has('b');
+  if (state.view !== 'both') state.side = state.view; // one side alone is the one that the panel changes
   if (state.kind === 'hand') state.playing = false; // nobody has thrown it yet
   return state;
 }
 
-/** Where Orbiflow shows the same shutter, or null when it has no such one. */
-export function inOrbiflow(shutter, blur, { sig, kind }) {
+/**
+ * Where Orbiflow shows the same shutter on the same motion, and what to say of that. Null when it has no such shutter.
+ * `look` and `hub` tell of the live picture.
+ */
+export function inOrbiflow(shutter, blur, { sig, tc, kind, speed, angle }, { look, hub }) {
   const { rate, gap, follow, crisp, layer } = shutter;
   if (gap || follow || crisp || layer || rate < 60) return null;
   const keys = new URLSearchParams();
@@ -142,6 +163,17 @@ export function inOrbiflow(shutter, blur, { sig, kind }) {
     keys.set('mblur', +blur.toFixed(2));
     keys.set('msoft', 0);
   }
-  const way = kind === 'spin' ? '&dir=orbit.6&rate=16' : '&rate=8';
-  return `https://yaroslavvb.github.io/orbiflow/?${keys}#k=${sig}&p=k0-k1-k2&c=&print=jets${way}&play=1`;
+  // Its rate 1 is 100 pixels a second, and a turn about a corner of the order n takes 6 n seconds.
+  const turns = speed / (2 * Math.PI * wheel * look.rim);
+  const wants = kind === 'spin' ? 6 * hub.order * turns : speed / 100;
+  const pace = +within(wants, [0.25, 16]).toFixed(2);
+  const way = kind === 'spin' ? `&dir=orbit.${hub.order}${hub.alone ? '' : '.0'}` : look.k ? '' : `&dir=${Math.round(angle)}`;
+  const back = kind === 'spin' && !isBack(angle) ? '-' : ''; // a wheel turns counterclockwise there
+  return {
+    href: `https://yaroslavvb.github.io/orbiflow/?${keys}#k=${sig}&p=k0-k1-k2${tc && '&tc=' + tc}&c=&print=jets${way}&rate=${back}${pace}&play=1`,
+    says:
+      wants > 16
+        ? `The same blur in Orbiflow, which goes ${Math.round((100 * 16) / wants)}% as fast at the most.`
+        : `The same blur and speed in Orbiflow itself${look.k && kind !== 'spin' ? ', on a way of its own' : ''}.`,
+  };
 }

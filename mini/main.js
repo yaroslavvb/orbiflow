@@ -28,6 +28,8 @@ const app = viewer(canvas, display, {
 
 app.open();
 const page = ui(app, recount);
+const fit = () => app.eye.resize(page.beside());
+fit();
 app.show();
 window.addEventListener('hashchange', () => {
   const complaint = app.open();
@@ -51,7 +53,7 @@ document.addEventListener('visibilitychange', () => {
   account.listen();
   leave('hidden');
 });
-new ResizeObserver(app.eye.resize).observe(canvas);
+new ResizeObserver(fit).observe(canvas);
 
 const schedule = handover(draw, account.handed);
 let picture;

@@ -2,10 +2,10 @@
 //   node test/mini-input.browser.mjs [page.html]
 import assert from 'node:assert/strict';
 import { charts } from '../mini/charts.js';
-import { example } from '../mini/test/kit.js';
+import { sampleFor } from '../mini/test/kit.js';
 import { probe } from './mini-probe.mjs';
 
-function exercise({ sig, chart }) {
+function exercise({ sig, chart, pans }) {
   const canvas = document.querySelector('canvas'),
     rect = canvas.getBoundingClientRect();
   const check = (ok, label) => {
@@ -13,7 +13,7 @@ function exercise({ sig, chart }) {
   };
   const camera = () => new URLSearchParams(mini.link().slice(1)).get('camera').split('_');
   const matrix = () => camera().slice(3, 12).join();
-  const position = chart === 'peirce' ? () => camera().slice(1, 3).join() : matrix;
+  const position = pans ? () => camera().slice(1, 3).join() : matrix;
   function send(type, pointerId, x = 0, y = 0, pointerType = 'touch') {
     const event = new PointerEvent('pointer' + type, {
       pointerId,
@@ -97,7 +97,7 @@ await probe(async (open) => {
   const count = await page.locator('#dock h1 small').innerText();
   assert.match(count, /[0-9]+k lines$/);
   assert.ok((await page.title()).endsWith(count.trim()));
-  for (const { kind, id } of charts) await page.evaluate(exercise, { sig: example[kind], chart: id });
+  for (const chart of charts) await page.evaluate(exercise, { sig: sampleFor(chart), chart: chart.id, pans: chart.pans });
   console.log(
     'Mini paused input OK on',
     charts.length,

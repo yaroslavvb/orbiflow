@@ -58,3 +58,9 @@ test('it makes crisp for the way of the dot, on the far side of a wheel too', ()
   near(plain, little, 1e-9);
   assert.ok(crisp > plain && much > crisp);
 });
+
+test('crisp has ghosts of its own, but none where there were none', () => {
+  const at = (crisp, more) => ghostsOf(shutter(1, { crisp }), { step: 25, rate: 60, ...more });
+  assert.ok(at(1) > at(0) + 0.7 && at(2) > at(1) + 2);
+  near(at(2, { eye: 25 }), 0, 1e-9);
+});

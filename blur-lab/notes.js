@@ -2,7 +2,10 @@
 // only this tells the two apart.
 const settle = 3000; // ms after a move to another screen, in which the rate may still be that of the one before
 
-export function bestRate(where = () => screen.width + 'x' + screen.height) {
+/** A name for the screen that the window is on. */
+export const screenNow = () => screen.width + 'x' + screen.height;
+
+export function bestRate(where = screenNow) {
   const best = {};
   let here;
   let since = 0;

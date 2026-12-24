@@ -121,10 +121,14 @@ export function ui(viewer, recount) {
   });
   document.body.append(dock, pause, exit, solve, catalog.dialog);
 
+  // In a wide window the toolbar stands beside a disc and not over it.
+  const wide = matchMedia('(min-width: 640px) and (min-aspect-ratio: 6/5)');
+  const beside = () => (wide.matches && !dock.hidden ? innerWidth - dock.offsetLeft : 0);
   function pictureOnly(on) {
     dismiss();
     dock.hidden = pause.hidden = on;
     exit.hidden = !on;
+    viewer.eye.resize(beside());
   }
   // The keyboard stays with the picture, whichever key the mouse presses.
   document.addEventListener('mousedown', (event) => {
@@ -159,5 +163,5 @@ export function ui(viewer, recount) {
   function follow() {
     if (!sheet.hidden) refresh(sheet);
   }
-  return { sync, error, report, solving, follow };
+  return { sync, error, report, solving, follow, beside };
 }

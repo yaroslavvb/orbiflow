@@ -2,7 +2,7 @@
 // it, the group they generate, and all that the camera, the prints and the controls
 // need to know of it.
 import { homeOf } from './fold.js';
-import { TAU, spaces, total } from './math.js';
+import { TAU, near, spaces, times, total } from './math.js';
 import { areaOf, cellOf } from './surface/cell.js';
 import { hyperbolic } from './surface/hyperbolic.js';
 import { marksOf } from './surface/marks.js';
@@ -44,6 +44,8 @@ export function surface(text) {
     features,
     generators,
     group,
+    // Does a symmetry take each point of the sphere to the opposite one?
+    opposite: kind === 'S' && near(homeOf(cell, times(-1, cell.world)), cell.world),
   };
   const places = placesOf(scene);
   const paths = pathsOf({ ...scene, places });

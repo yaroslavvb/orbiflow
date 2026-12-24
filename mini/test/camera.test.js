@@ -7,7 +7,7 @@ import { homeOf } from '../fold.js';
 import { apply, compose, inv, mul, range, rotation } from '../math.js';
 import { sampling, shutter } from '../shutter.js';
 import { update } from '../viewer/state.js';
-import { close, example, load, stand } from './kit.js';
+import { close, example, load, sampleFor, stand } from './kit.js';
 
 const wide = { width: 1728, height: 963 };
 
@@ -50,6 +50,62 @@ test('the globe opens where the endless squares of Peirce were left', () => {
   const { G, world } = scene;
   const copy = compose(state.path.frame, course, G.inverse(matrix), world);
   close(homeOf(scene, copy), world, 'a motion of the group', 1e-6);
+});
+
+test('a plane and the balls it goes on show the pattern as near as the other did', () => {
+  const state = load('#k=*442&paused=1');
+  const { eye } = stand(state);
+  const start = eye.view().zoom;
+  eye.zoom(2, [30, 40]);
+  eye.expose(20, 1 / 60, () => 1);
+  for (const [id, zoom, middle] of [
+    ['proj', 2, true],
+    ['riemann', 2, true],
+    ['plane', 2 * start],
+  ]) {
+    const last = state.chart;
+    Object.assign(state, update(state, { chart: id }));
+    eye.refit(last);
+    close(eye.pose().zoom, zoom, id);
+    if (middle) assert.deepEqual(eye.pose().pan, [0, 0], id);
+  }
+});
+
+test('a round picture stands beside the toolbar, and one without an end in the whole window', () => {
+  const beside = 362;
+  for (const { id, kind, opposite, round } of charts) {
+    const { eye, step } = stand(load(`#k=${sampleFor({ kind, opposite })}&chart=${id}&paused=1`), wide);
+    const whole = eye.view();
+    eye.resize(beside);
+    eye.resize(); // as when the page comes back into sight
+    const { center, radius } = eye.view();
+    close(center, [(wide.width - (round ? beside : 0)) / 2, wide.height / 2], id);
+    if (round) assert.ok(center[0] + radius <= wide.width - beside, id);
+    // A zoom holds the point under the pointer there too, and the toolbar can go away.
+    const at = [center[0] + 0.3 * radius, center[1] + 0.2 * radius];
+    const under = ({ center, radius }) => at.map((v, i) => (v - center[i]) / radius);
+    eye.zoom(1.5, at);
+    step();
+    close(under(eye.view()), [0.3, 0.2], id);
+    eye.reset();
+    eye.resize(0);
+    close([...eye.view().center, eye.view().radius], [...whole.center, whole.radius], id);
+  }
+  // A window hardly wider than the toolbar leaves a smaller disc.
+  const { eye } = stand(load('#k=*642'), { width: 956, height: 660 });
+  eye.resize(beside);
+  close(eye.view().radius, 0.47 * (956 - beside));
+});
+
+test("Mercator's map keeps its equator on the screen", () => {
+  const { eye } = stand(load('#k=*532&chart=mercator&paused=1'));
+  for (let i = 0; i < 20; i++) {
+    eye.shift(100, 100, 'drag');
+    eye.expose(20 * i, 1 / 60, () => 1);
+  }
+  const { pan } = eye.pose();
+  close(pan[1], 0.94);
+  assert.ok(pan[0] > 2);
 });
 
 test('dial bearings move in screen coordinates after a turn on each geometry', () => {
@@ -142,14 +198,16 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
   const { width, height } = wide;
   const across = range(49).map((i) => (i + 0.5) / 49);
   // A small chart in the middle of the screen or far to its side, and a close look.
-  for (const { id, kind } of charts)
+  for (const { id, kind, pans, opposite } of charts)
     for (const [zoom, pan] of [
       [0.3, [0, 0]],
       [0.3, [1.2, -0.6]],
       [1, [0, 0]],
       [4, [0, 0]],
     ]) {
-      const state = load(`#k=${{ H: '*642', E: '2222', S: '332' }[kind]}&chart=${id}&play=1&rate=2`);
+      const state = load(
+        `#k=${{ H: '*642', E: '2222', S: opposite ? '*532' : '332' }[kind]}&chart=${id}&play=1&rate=2`,
+      );
       // Without walls the pose stays in one tile.
       state.scene = { ...state.scene, walls: [] };
       const {
@@ -177,8 +235,8 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
         .map(([z, old]) => (old ? radius * Math.hypot(z[0] - old[0], z[1] - old[1]) : 0))
         .sort((a, b) => a - b);
       const step = ways[Math.floor(0.8 * ways.length)];
-      // Peirce repeats its square, and fromModel knows the first one only.
-      if (id !== 'peirce')
+      // Some maps repeat the ball, and fromModel knows the first one only.
+      if (!pans)
         assert.ok(
           shot.step > 0.7 * step && shot.step < 1.4 * step,
           `${id} at ${zoom}: ${shot.step} for ${step}`,

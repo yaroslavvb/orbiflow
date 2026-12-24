@@ -24,7 +24,7 @@ export function governor() {
       took = undefined;
       return true;
     },
-    /** Another screen or surface: begin again at the full size. The answer is whether that changes it. */
+    /** Another screen, or a press on the counter: begin again at the full size. The answer is whether that changes it. */
     clear() {
       const changed = at > 0;
       at = late = 0;

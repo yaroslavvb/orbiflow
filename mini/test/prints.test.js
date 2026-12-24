@@ -14,12 +14,12 @@ import quotient from '../prints/quotient.js';
 import { surface } from '../surface.js';
 import { pictureOf } from '../viewer/picture.js';
 import { update } from '../viewer/state.js';
-import { example, load } from './kit.js';
+import { load, sampleFor } from './kit.js';
 
 test('each registered view and pattern supplies one exposure to its visible layers', () => {
   assert.equal(new Set(prints.map((p) => p.id)).size, prints.length);
   for (const chart of charts) {
-    const start = load('#k=' + example[chart.kind] + '&chart=' + chart.id);
+    const start = load('#k=' + sampleFor(chart) + '&chart=' + chart.id);
     for (const { id } of prints) {
       const state = update(start, { print: id });
       assert.equal(state.chart.id, chart.id);
