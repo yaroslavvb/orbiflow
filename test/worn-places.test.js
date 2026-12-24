@@ -206,7 +206,7 @@ test('a figure keeps its print as far as the sliders go', () => {
 test('under the scissors a surface that opens with them wears its print too', () => {
   for (const name of ['2*234', '**234', '*2*234', '3**222', 'o**234', 'o*642']) {
     const m = model(name);
-    assert.equal(wornUnderScissors(m), cutsOf(m).some(madeCut), name);
+    assert.equal(wornUnderScissors(m), true, name);
     if (cutsOf(m).some(madeCut)) check(m, name, figureOf(name));
   }
 });

@@ -768,7 +768,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     closing = true;
     els.root.dataset.closing = '1';
     if (last) { last.className = 'unf-last'; els.root.append(last); }
-    endFade = fade([{ els: mine, from: alpha.guest, to: 0 }, { els: under, from: alpha.page, to: 1 }, { els: [last], from: 1, to: 0 }], now || still() || (alpha.guest < 0.02 && !last) ? 0 : SHUT_MS, done);
+    // (the page's own figure is left alone where it was in sight all the while: Zip it up, opened within this fade, hides it, and the end of the fade brought it back under the zipped ball)
+    endFade = fade([{ els: mine, from: alpha.guest, to: 0 }, ...(alpha.page < 1 ? [{ els: under, from: alpha.page, to: 1 }] : []), { els: [last], from: 1, to: 0 }], now || still() || (alpha.guest < 0.02 && !last) ? 0 : SHUT_MS, done);
   }
 
   const api = {
