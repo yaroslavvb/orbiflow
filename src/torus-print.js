@@ -1,7 +1,7 @@
 // The two sides of the tile are *translations*, including any extra copies
 // needed to get back to the same colour and time. Keep the visible camera
 // and its URL independent of the plane used to supply the texture.
-import { printedNow } from './body-figure.js';
+import { printedNow, recordWith } from './body-figure.js';
 import { printedUnfold } from './printed-unfold.js';
 import { figureOf, isDiscShape, printedShape } from './printed-shapes.js';
 import { PAINTED, isPainted, sheetKeyOf } from './skin-sheet.js';
@@ -245,7 +245,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const was = pictured[+!!s.opens];
     if (was?.of === s && was.cell === cell && was.k === cell.k && was.by === by) return was.shape;
     const view = s.opens ? s.seenIn(cell) : slides ? mul(pictureOf(cell), mul(by, s.home)) : pictureOf(cell, true);
-    return (pictured[+!!s.opens] = { of: s, cell, k: cell.k, by, shape: { ...s, view } }).shape;
+    return (pictured[+!!s.opens] = { of: s, cell, k: cell.k, by, shape: recordWith(s, { view }) }).shape;
   }
   /**
    * The figure as he found it, for Unfold's sheet of paper, where the one in front is what the scissors have cut (body-figure.js), whose sheet lies on no flat tile. The two
@@ -253,7 +253,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    */
   function asFound() {
     const s = printedUnfold(page.view.m, cell);
-    return s && cell?.own && shape.from ? { ...s, view: mul(pictureOf(cell, true), mul(shape.from, s.home)) } : s;
+    return s && cell?.own && shape.from ? recordWith(s, { view: mul(pictureOf(cell, true), mul(shape.from, s.home)) }) : s;
   }
   // The figure as it opens (open-unfold.js), of the closed shape `of` seen as the pattern stands now; and a hyperbolic one, into the disc that the Pattern has it in, Klein's or
   // Poincaré's (disc-pole.js). Where there is none (nothing of it is made as yet, or the surface has none) the closed figure stands, and it is asked for again.
@@ -263,7 +263,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (!opened?.shape || opened.of !== shape || opened.one !== one || opened.turned !== turned || opened.pole !== pole) {
       const open = openShape(page.view.m, shape, one, pole);
       // (a copy that is a mirror image is read where it lies, and so are all of them then: open-picture.js)
-      opened = { of: shape, one, turned, pole, shape: open && turned ? { ...open, alike: () => false } : open };
+      opened = { of: shape, one, turned, pole, shape: open && turned ? recordWith(open, { alike: () => false }) : open };
     }
     return opened.shape;
   }

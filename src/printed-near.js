@@ -26,11 +26,12 @@ const FAR = [3.6, 4.6, 5.6, 6.6];
 
 export function nearCopies(model, rule, mesh, home, ready = null, handed = false) {
   const made = ready || skinParts(rule, mesh, home), { tri, places } = made, back = inv(model.st.view);
-  const key = (y, side, M) => 4 * y + 2 * side + (handed && det(M) < 0 ? 1 : 0), wanted = made.parts.map(({ start }) => key(start.at[0], start.at[2] & 1, start.M));
+  // (of which hand the surface's own copy is there is told by where its way begins, with the view in it as the copies have it: fine-pictures.js, copiesOf)
+  const key = (y, side, over) => 4 * y + 2 * side + (handed && over ? 1 : 0), wanted = made.parts.map(({ start }) => key(start.at[0], start.at[2] & 1, start.at[1]));
   let by = null;
   for (const R of FAR) {
     by = new Map();
-    for (const t of tilesWithin(model.geo, Math.cosh(R))) if (t && t.y >= 0) { const k = key(t.y, t.par ? 1 : 0, t.M), l = by.get(k); if (l) l.push(t.M); else by.set(k, [t.M]); }
+    for (const t of tilesWithin(model.geo, Math.cosh(R))) if (t && t.y >= 0) { const k = key(t.y, t.par ? 1 : 0, det(t.M) < 0), l = by.get(k); if (l) l.push(t.M); else by.set(k, [t.M]); }
     if (wanted.every((k) => by.has(k))) break;
   }
   if (!wanted.every((k) => by.has(k))) return null;
