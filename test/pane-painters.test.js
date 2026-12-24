@@ -248,7 +248,8 @@ test('a picture that rests is on its canvas still after the globe is made warm t
   assert.equal(D.renderPath(), ROWS['strands-gl'].path);
   assert.equal(take().at(-1), 'the picture');
   D.prepareGLTargets();
-  assert.deepEqual(take(), ['a pixel', 'the picture']);
+  // (what is made ahead is drawn on a canvas of its own, or in a small picture that nobody sees)
+  assert.deepEqual(take(), [], 'what is made ahead is drawn elsewhere');
   D.prepareGLTargets();
   assert.deepEqual(take(), [], 'once: at the next rest nothing is drawn');
 });

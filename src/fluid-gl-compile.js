@@ -34,7 +34,7 @@ const under = (head, specs) => Object.fromEntries(Object.entries(specs).map(([na
  * a cut moves the piece under its fluid; most visits touch neither, and the first picture does not wait for that (drawPutOff).
  */
 const SPECS = {
-  bakeFoldP: [QUAD_VS, BAKE_FOLD_LUT_FS, { wall: true, into: 'table' }],
+  bakeFoldP: [QUAD_VS, BAKE_FOLD_LUT_FS, { wall: true, into: 'table inkTable' }],
   remapP: [QUAD_VS, REMAP_FS, { wall: true, into: 'dye vel', moved: 'scalar table' }],
   batchSplatVelP: [QUAD_VS, BATCH_SPLAT_VEL_FS, { splat: true, into: 'vel' }],
   batchSplatDyeP: [QUAD_VS, BATCH_SPLAT_DYE_FS, { splat: true, into: 'dye' }],
