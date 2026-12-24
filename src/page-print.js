@@ -79,7 +79,8 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (mode && !beside) workEl.dataset.torus = mode;
     else delete workEl.dataset.torus;
     lend(mode === 'tiled');
-    if (previous && previous !== 'beside' && !(mode && !beside)) parts.printMenu.closePrintMenu(false);
+    // (a list of prints that he has opened beside the Pattern stays open as the shape beside it comes: that is made in steps since Thu 24 Dec 2026, and the list went with its last one)
+    if (previous && previous !== 'beside' && !(previous === 'coming' && beside) && !(mode && !beside)) parts.printMenu.closePrintMenu(false);
     if (/^(paint|coming)$/.test(previous) && !paintingTorus()) {
       disc.setChart(activeChart(), page.view.uhpAngle);
       disc.takeBack(page.view.patZoom);
