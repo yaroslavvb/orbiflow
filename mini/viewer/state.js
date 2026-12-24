@@ -17,7 +17,7 @@ const offers = (scene) => ({
   dir: null,
   placeId: null,
   charts: charts.filter((c) => c.kind === scene.kind && [undefined, scene.opposite].includes(c.opposite)),
-  prints: prints.map((p) => (p.nameFor ? { ...p, name: p.nameFor(scene) } : p)),
+  prints,
 });
 
 // A dial angle is measured in the viewer's frame, after any pan or turn. Go that way as fast

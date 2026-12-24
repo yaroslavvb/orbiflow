@@ -101,24 +101,28 @@ function sew(a, b) {
       const [offset, turn] = other === hand ? [twist, halfTurn] : [twist - 0.5, flip(1, -1)];
       if (offset === -0.5) return [];
       const map = compose(a.middle, slide(hand * offset * length), turn, inverse(b.middle));
-      return { piece: b.piece, hand: other, map, edge: a };
+      return { piece: b.piece, hand: other, map };
     });
   a.bridge = a[1][0];
 }
 
-// All steps off one sheet of a piece, over the seams and then the cuffs.
-// Nothing lies beyond a funnel, and a cone has no cuff.
+// All steps off one sheet of a piece, each over one of its sides, the seams and then the
+// cuffs. Nothing lies beyond a funnel, and a cone has no cuff.
 function steps(piece, hand) {
-  const { seams, ends } = piece;
+  const { seams, ends, sides } = piece;
   const back = -hand;
-  function over(edge) {
-    const { kind, middle, side } = edge;
-    if (kind === 'mirror') return { piece, hand, map: reflection(edge.inside) };
-    if (kind === 'cross') return { piece, hand: back, map: compose(middle, halfTurn, inverse(middle)) };
-    if (side !== 't') return edge[hand] ?? [];
-    return (ends[0][hand] ?? []).map((step) => ({ ...step, map: mul(flip(-1, 1), step.map), edge }));
+  function beyond(end) {
+    const { kind, middle, side } = end;
+    if (kind === 'mirror') return [{ piece, hand, map: reflection(end.inside) }];
+    if (kind === 'cross') return [{ piece, hand: back, map: compose(middle, halfTurn, inverse(middle)) }];
+    if (side !== 't') return end[hand] ?? [];
+    return (ends[0][hand] ?? []).map((step) => ({ ...step, map: mul(flip(-1, 1), step.map) }));
   }
-  return [...seams.map((n) => ({ piece, hand: back, map: reflection(n) })), ...ends.flatMap(over)];
+  const cuffs = ends.filter((e) => e.cut);
+  return [
+    ...seams.map((over) => ({ piece, hand: back, map: reflection(over), over })),
+    ...cuffs.flatMap((end, i) => beyond(end).map((step) => ({ ...step, over: sides[3 + i] }))),
+  ];
 }
 
 // The gluing graph. piece[1] and piece[-1] hold the steps off its front and
