@@ -4,7 +4,7 @@
 import { PERIOD } from '../clock.js';
 import { TAU, apply, azimuth, compose, dot, horo, inv, rotation, sum, times } from '../math.js';
 import { describeIso, fixes } from '../motions.js';
-import { motionName, numbered } from '../names.js';
+import { motionName, motionTitle, numbered } from '../names.js';
 import { pointOf } from './places.js';
 
 // Stand on the axis where it is nearest to the center of the cell, and look along it.
@@ -38,7 +38,8 @@ export function pathsOf(scene) {
     if (order === Infinity) add('horo', motionName('limit').label, frame, horo, step ? step[2] : 1, generator, place);
     else {
       const angle = step ? azimuth([step[0], step[3]]) : TAU / order;
-      add('orbit.' + order, 'Orbit ' + order, frame, rotation, angle, generator, place);
+      const name = motionTitle({ type: 'turn', center: place, order });
+      add('orbit.' + order, name, frame, rotation, angle, generator, place);
     }
   }
   generators.forEach((g, i) => {

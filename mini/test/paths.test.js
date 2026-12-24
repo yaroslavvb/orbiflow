@@ -74,6 +74,10 @@ test('a motion is named after the places that it keeps, and no two have one name
     surface('o').places.map((p) => p.label),
     ['o⁻', 'o⁺'],
   );
+  assert.deepEqual(
+    surface('632').paths.map((p) => p.name),
+    ['6-fold rotation', '3-fold rotation', '2-fold rotation', 'Spin'],
+  );
   for (const sig of catalog) {
     const scene = surface(sig);
     for (const { gens } of scene.group.sets) {
