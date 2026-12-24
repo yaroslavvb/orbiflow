@@ -224,9 +224,11 @@ test('as Unfold begins and ends, whatever stood there goes over what comes after
     print.reset('paint', 1); of();
     print.paint();
     assert.deepEqual(of().slice(0, 2), ['the last picture stays', 'a picture'], `${sig}: its print goes over the bare figure`);
-    // It opens. No picture of the way is laid over the next one.
-    for (const [t, tile] of [[0.98, 0], [0.4, 0], [0, 0], [0, 0.5], [0, 1], [0, 0.3], [0.6, 0]]) { print.unfold({ t, tile }); print.paint(); }
-    assert.ok(!of().some((s) => String(s).startsWith('the last picture')), `${sig}: nothing of that on the way`);
+    // It opens. No picture of the way is laid over the next one, but for a print that is another at another size (a scroll that is far off is a dot, a jet's glow is so many px wide): that goes over once where the Pattern's own picture takes the
+    // place of the tile's, and once where it gives it back.
+    const over = [];
+    for (const [t, tile] of [[0.98, 0], [0.4, 0], [0, 0], [0, 0.4], [0, 0.5], [0, 0.6], [0, 0.7], [0, 1], [0, 0.7], [0, 0.5], [0, 0.3], [0.6, 0]]) { print.unfold({ t, tile }); print.paint(); if (of().some((s) => String(s).startsWith('the last picture'))) over.push(tile); }
+    assert.deepEqual(over, kind === 'clocks' || kind === 'jets' ? [0.6, 0.5] : [], `${sig}: nothing else of that on the way`);
     // Shut again, and the view with the copies goes.
     print.unfold({ t: 1, tile: 0 }); of();
     print.unfold(null);

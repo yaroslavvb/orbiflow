@@ -272,6 +272,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** The donut, which the stage draws closed itself, has a shape here from its first move until it is shut (torus-unfold.js). */
   const donut = () => (journey && (journey.t < 1 || journey.tile > 0) && page.view.m.st?.key === 'o' ? torusSheet(page.view.m, cell) : null);
   const isShut = () => !(journey && (journey.t < 1 || journey.tile > 0));
+  /**
+   * On the way, and back: does a print that is another at another size go over from the tile's own picture, which is drawn large, to the Pattern's, where the tile is as small as it is there? What glows in a
+   * fluid is so many px wide in both, and a scroll that is far off is a dot: on ∗237 a tenth of the pane's Jets was another in one picture. Of the other prints the two are the same (penOf).
+   */
+  const handsOver = (a, b) => !!a && !!journey && journey.tile > 0 && (a.way === 'pattern') !== (b.way === 'pattern') && (isFlow(page.print.kind) || usesScrollLayout(page.print.kind));
   /** What the stage is to show: the figure as it opens, from its first move until it is shut, and with a picture for as long as it wears one that was drawn for that; else as it stands. */
   function standing() {
     if (!shape) return donut();
@@ -659,7 +664,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const [a,b,c,d] = as.cell.basis ?? [1,0,0,1];
     const wear = () => {
       // (one picture gives way to another: a copy may have other colours, and the tile that opens is cut elsewhere than the closed figure's sheet)
-      if (isShut() && (waits || worn?.opens !== as.opens || (plainly && nowMs() < changing))) stage.keepLast?.();
+      if (isShut() ? waits || worn?.opens !== as.opens || (plainly && nowMs() < changing) : handsOver(worn, as)) stage.keepLast?.();
       plainly = false;
       stage.setTorusTile?.(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d));
       const had = cell, anew = waits;
