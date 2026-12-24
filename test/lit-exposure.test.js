@@ -62,8 +62,8 @@ function marksIn(filled, n) {
   return out;
 }
 
-/** The overlay over the surface m as `pane` shows it: `light(M)` a generator, `picture()` a picture of the page. */
-function bench(m, pane) {
+/** The overlay over the surface m as `pane` shows it: `light(M)` a generator, `picture()` a picture of the page. `more`: more of what it is handed. */
+function bench(m, pane, more = {}) {
   const base = baseFluidDomain(m), grp = base && tcGroup(base), pen = sketch();
   if (!grp) return null;
   let t = 1000;
@@ -71,7 +71,7 @@ function bench(m, pane) {
   globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => sketch().ctx }) };
   const over = createTcOverlay({
     canvas: { getContext: () => pen.ctx, clientWidth: W, clientHeight: H, width: 2 * W, height: 2 * H, hidden: true },
-    getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix,
+    getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix, ...more,
   });
   /** A picture of the page, that came by `motion`; `sharp`: the pattern is drawn sharp again (page-loop.js). */
   const picture = (motion = null, sharp = false) => over.frame(t += 1000 / 60, motion, sharp);
@@ -323,6 +323,26 @@ test('his view of 3333 through the shutter: each copy is laid along the way it c
     for (const l of rest) { const o = own.find((q) => Math.hypot(q.x - l.x, q.y - l.y) < 0.5); if (o) assert.ok(apart(l.a, o) < 1e-3); }
     picture(null, true); picture(null, true);
     assert.equal(pen.take().length, 0, 'and nothing more is drawn');
+  }
+});
+
+test('a turn brings its copies with it: after a quarter of one as many are drawn as of a generator that is lit then, at the corners of a window and in a chart that is not round', () => {
+  for (const [sig, chart, type, zoom] of [['442', 'plane', 'turn'], ['2222', 'plane', 'turn'], ['632', 'plane', 'turn'], ['*632', 'plane', 'mirror'], ['*642', 'disc', 'mirror', 2.6], ['*642', 'band', 'mirror', 1], ['3333', 'uhp', 'turn', 1]]) {
+    const m = makeModel(sig), pane = chartPane(m, chart), late = [], b = bench(m, pane, { defer: (fn) => late.push(fn), again: () => { asked++; } });
+    let asked = 0;
+    pane.zoom = zoom || 35 / pane.euclidGeom().scaleE;                  // (35 px a unit of the plane)
+    const cam = camera(m, pane), g = tcGenSets(b.base).flat().find((x) => x.what.type === type), drawn = (o) => { const c = o.state().copies; return c.marks + c.lines; };
+    const slack = () => { for (const fn of late.splice(0)) while (fn()); };
+    b.over.show(g.M); slack(); b.picture();
+    const first = drawn(b.over);
+    let looks = 0;
+    for (let i = 0; i < 34; i++) { b.picture(cam.frame(() => cam.turn(Math.PI / 2 / 34))); looks += late.length; slack(); }
+    assert.ok(looks <= 12, `${sig} ${chart}: ${looks} looks in a quarter turn`);
+    // (the motion is over: one look more, and the picture that shows it is asked for)
+    asked = 0; b.picture(null, true); slack();
+    if (asked) b.picture(null, true);
+    const fresh = bench(m, pane); fresh.light(g.M);
+    assert.ok(Math.abs(drawn(b.over) - drawn(fresh.over)) <= 1, `${sig} ${chart}: ${drawn(b.over)} copies, ${drawn(fresh.over)} of one lit then (${first} before)`);
   }
 });
 

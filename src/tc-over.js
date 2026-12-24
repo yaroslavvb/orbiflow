@@ -29,6 +29,7 @@ import { openShutter } from './lit-exposure.js';
 import { riemannLineRadius } from './euclid-chart.js';
 import { isSheetChart, sheetOf, sheetLift, sheetCopies, sheetNear, onKnot, PEIRCE_TILE } from './sphere-chart.js';
 import { UHP_ID, BAND_ID, PROJ_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { roundRim } from './chart-kinds.js';
 
 const TAU = 2 * Math.PI;
 /** What the disc says of its chart's place on the canvas (`name`: hypGeom, sphereGeom or euclidGeom), or null where it says nothing. */
@@ -452,7 +453,7 @@ function cutByGap(rows, globe, gap, bins, heads) {
  * The overlay. deps: { canvas, getModel(), getDomain() (the fluid's), getGroup() (tcGroup of the surface: kind, p0,
  * faces), getDisc() (toScreen), getTheta() (how far each feature's figure is turned), isDark(), picToDom(model, domain),
  * ink() → { home, image, halo } colours, defer(fn): fn in the slack after a picture (loop.js, later), and again after the
- * next while it answers true }.
+ * next while it answers true, again(): one more picture of what is lit }.
  * show(M) draws the generator M (a matrix in the frame of the fluid's domain) until hide(). It has no loop of its own: the
  * page's calls frame() when it has drawn the pattern (page-loop.js, 'pattern.lit'), so that the two are of one picture.
  */
@@ -560,22 +561,30 @@ export function createTcOverlay(deps) {
 
   /**
    * The generator's copies in the picture. They are looked for anew when the picture has moved by a good part of a
-   * step or grown by a tenth, not at every frame of a drag: each stands at its place of the surface meanwhile.
+   * step or grown by a tenth, not at every frame of a drag: each stands at its place of the surface meanwhile. When it has
+   * turned by ten degrees, too, which moves nothing in the middle and brings others in at the corners of the window, and
+   * anywhere in a chart that is not round; and by one degree when the motion is over (`still`). That look is taken between two
+   * pictures: a turn goes on and on, and the many copies of ∗642 take some milliseconds. Until 24 Dec 2026 a turn brought
+   * none: after a quarter of one, 82 of the 96 copies on 632 were drawn.
    */
-  function copiesFor({ grp, mp, disc, W, H, key }) {
+  function copiesFor({ grp, mp, disc, W, H, key }, still = false) {
     const fig = shown.fig, set = walkOf(grp), kind = grp.kind, few = fewCopies(grp);
-    const stepPx = (x, s) => {
-      if (!s) return 0;
+    /** Where a step of the surface from x goes on the canvas, x being at s: how far, px, and which way. */
+    const stepOn = (x, s) => {
       const d = kind === 'E' ? [x[0] + 0.1 * set.step, x[1], 1] : kind === 'H' ? between('H', x, gone(x), Math.min(1, 0.1 * set.step)) : between('S', x, goneS(x), Math.min(1, 0.1 * set.step));
-      const e = mp.at(d);
-      return e ? 10 * Math.hypot(e[0] - s[0], e[1] - s[1]) : 0;
+      const e = s && mp.at(d);
+      return e ? { px: 10 * Math.hypot(e[0] - s[0], e[1] - s[1]), dir: Math.atan2(e[1] - s[1], e[0] - s[0]) } : { px: 0, dir: 0 };
     };
     const was = shown.copies;
     const sameReach = !mp.globe || (was && Math.abs((was.lineReach || 0) - mp.lineReach) <= 0.1 * mp.lineReach);
     if (was && was.grp === grp && was.W === W && was.H === H && was.chart === disc.euclidChart + '|' + disc.chart && sameReach) {
       if (few) return was;
-      const s = mp.at(was.mid), px = s ? stepPx(was.mid, s) : 0;
-      if (s && Math.hypot(s[0] - was.at[0], s[1] - was.at[1]) < 0.3 * was.px && px > 0.9 * was.px && px < 1.1 * was.px) return was;
+      const s = mp.at(was.mid), { px, dir } = stepOn(was.mid, s);
+      if (s && Math.hypot(s[0] - was.at[0], s[1] - was.at[1]) < 0.3 * was.px && px > 0.9 * was.px && px < 1.1 * was.px) {
+        const turned = !was.whole && Math.cos(dir - was.dir) < Math.cos((still ? 1 : 10) * Math.PI / 180);
+        if (turned && deps.defer) deps.defer(lookAgain);
+        if (!turned || deps.defer) return was;
+      }
     }
     const pv = typeof disc.paintView === 'function' ? disc.paintView() : null;
     const midX = pv ? pv.cx : W / 2, midY = pv ? pv.cy : H / 2;
@@ -597,7 +606,14 @@ export function createTcOverlay(deps) {
         found.lineDirs.push(l.dir || null);
       }
     }
-    return (shown.copies = { grp, W, H, chart: disc.euclidChart + '|' + disc.chart, mid, at, lineReach: mp.lineReach, px: stepPx(mid, at), least: list.cut ? list.least : 0, ...found });
+    // (`whole`: all of a round picture is in the window, and a turn brings nothing into it)
+    const G = kind === 'H' ? geomOf(disc, 'hypGeom') : null, whole = !!G && roundRim(kind, G.chart) && G.cx >= G.Rpx && G.cy >= G.Rpx && G.cx + G.Rpx <= W && G.cy + G.Rpx <= H;
+    return (shown.copies = { grp, W, H, chart: disc.euclidChart + '|' + disc.chart, mid, at, lineReach: mp.lineReach, whole, ...stepOn(mid, at), least: list.cut ? list.least : 0, ...found });
+  }
+  function lookAgain() {
+    if (!shown || !shown.copies) return;
+    const v = viewNow();
+    if (v.mp) { shown.copies = null; copiesFor(v); drawnKey = ''; deps.again?.(); }
   }
   /** A point of the hyperbolic plane one unit from x (any way). */
   const gone = (x) => { const p = onH(x), l = Math.hypot(p[0], p[1]); return lineAt('H', p, l > 1e-9 ? [-p[1] / l, p[0] / l, 0] : [1, 0, 0], 1); };
@@ -867,7 +883,7 @@ export function createTcOverlay(deps) {
     const set = walkOf(grp), tally = { lines: 0, marks: 0, ways: 0, horos: 0 };
     const wantArrows = fig.type === 'slide' || fig.type === 'limit' || fig.type === 'glide';
     if (set.walls.length) {
-      const c = copiesFor(v), sets = [], arrowSets = [];
+      const c = copiesFor(v, rest && !motion), sets = [], arrowSets = [];
       const add = (of, t, px, what, oriented = false) => {
         const alpha = t && t.long > 0 ? copyAlpha(px, 4, 13) : 0;
         if (alpha > 0.02) {

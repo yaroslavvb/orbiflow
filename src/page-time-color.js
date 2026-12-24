@@ -54,7 +54,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     //  mouse on my computer it does nothing", was the Weave, not the mouse)
     canvas: $('tc-over'), getModel: () => page.view.m, getDomain: () => tcFluidDomain() || (fluidy() ? null : tcCardBase()), getDisc: () => disc, getTheta: () => parts.figures.figureTheta(), isDark: () => parts.theme.isDark(), picToDom: picToDomMatrix,
     getGroup: () => { const b = tcCardBase(); return b ? tcGroup(b) : null; },
-    defer: (fn) => later('tc-over', fn),
+    defer: (fn) => later('tc-over', fn), again: () => request('tc-over'),
     onChange: () => { page.pane.dirty2 = true; if (fluid && (fluidy() || fluid.hasOverlay?.())) fluid.setOverlayDirty(true); request('tc-over'); },
   });
   const tcDialog = createTcDialog({
