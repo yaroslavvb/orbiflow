@@ -67,7 +67,8 @@ export function createPixelProbe({ canvas, getGl, isReady, isActive }) {
     const tex = createColorTex(gl, size, size);
     const fbo = gl.createFramebuffer();
     if (!tex || !fbo) { safeDel(gl, 'deleteTexture', tex); safeDel(gl, 'deleteFramebuffer', fbo); return null; }
-    attachTex2D(gl, fbo, tex);                         // (RGBA8, which every card draws into: asked whether it does, it answers only when it is through with all it was told, and the frame waited for that)
+    // (every card draws into RGBA8: asked whether it does, it answers when it is through with all it was told, and the frame waited)
+    attachTex2D(gl, fbo, tex);
     return { tex, fbo };
   }
 

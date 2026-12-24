@@ -85,6 +85,19 @@ test('and in the page\'s own queue: a task to each step, so that a picture can c
   assert.deepEqual(tasks, [['a'], ['b'], ['c']]);
 });
 
+test('asked for at once, by a picture that would take longer without them: made in its own turn, every step; and a making that is begun is waited for', () => {
+  const p = page(), ran = [];
+  p.linked();
+  const o = { context: () => p.gl, specs: SPECS, furnish: () => [() => { ran.push('a'); return ran.length < 2; }, () => { ran.push('b'); }] };
+  const ahead = programsAhead(o, p.with);
+  assert.deepEqual([ahead.ask(null, true).length, p.calls.links, ran.join(''), p.rest(), p.compiler.getState().active], [2, 2, 'aab', 39, false], 'and nothing of it is left for a turn of its own');
+  const begun = programsAhead(o, p.with);
+  assert.deepEqual([begun.ask(), begun.ask(null, true), p.calls.links], [null, null, 2]);
+  p.rest();
+  assert.deepEqual([begun.ask().length, p.calls.links], [2, 4]);
+  assert.equal(programsAhead({ ...o, context: () => null }, p.with).ask(null, true), false);
+});
+
 test('refused by the card, no context, or a step that throws: false, said once, and not tried again at every picture', (t) => {
   const said = quietly(t);
   const refused = page({ refuses: 'fragment 2' }), none = page(), threw = page();
