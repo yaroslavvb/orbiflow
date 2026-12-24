@@ -7,6 +7,8 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 // and the row that the pointer came to had its generator's copies found and drawn inside a picture's own callback, 3 to
 // 9 ms of it for *642 on an M4. The class: every kind of chip on the card, and the three lists that light a generator
 // over the picture.
+// And the first press on the key for a surface: its generators' names were found inside it, where a mouse that comes to
+// the key or a finger that goes down on it leaves the time for them before the press.
 // Counts alone, no times: they are the same on every machine.
 
 /** From now on: how often the card is written, and how often the generator's canvas is drawn, inside a frame's callback and outside one. */
@@ -17,6 +19,10 @@ const watch = (P) => P.evaluate(() => {
   window.requestAnimationFrame = (f) => frame.call(window, (t) => { deep++; try { f(t); } finally { deep--; } });
   CanvasRenderingContext2D.prototype.clearRect = function (...a) { if (this.canvas.id === 'tc-over') { if (deep) log.inside++; else log.outside++; } return clear.apply(this, a); };
   Object.defineProperty(Element.prototype, 'innerHTML', { ...inner, set(v) { if (this.id === 'tc-pop') log.writes++; inner.set.call(this, v); } });
+  // (what a click has to work out: the calls of Math while the page is told of it)
+  const were = Object.fromEntries(Object.getOwnPropertyNames(Math).filter((k) => typeof Math[k] === 'function').map((k) => [k, Math[k]]));
+  window.addEventListener('click', () => { log.sums = 0; for (const k in were) Math[k] = (...a) => { log.sums++; return were[k](...a); }; }, true);
+  window.addEventListener('click', () => { Object.assign(Math, were); });
 });
 const take = (P) => P.evaluate(() => { const log = window.__press, got = { ...log }; log.writes = log.inside = log.outside = 0; return got; });
 const NOTE = (P) => P.evaluate(() => (document.getElementById('tc-note') || {}).textContent || '');
@@ -29,9 +35,14 @@ section('a press on a chip writes Time + Color once, and the generator of the ro
     await watch(P);
 
     // 1. The card.
+    await P.hover('#print-tc');
+    await waitFrames(P, 30);
+    await take(P);
     await P.click('#print-tc');
     await P.waitForSelector('#tc-pop .tc-gen');
-    ok((await take(P)).writes === 1, sig + ': the card opens with one writing');
+    const first = await take(P);
+    ok(first.writes === 1, sig + ': the card opens with one writing');
+    ok(first.sums < 500, sig + ': and what it says of the surface was worked out while the pointer was on the key', first.sums + ' calls of Math');
     const presses = [];
     for (const [tab, acts] of [['color', ['n', 'col', 'none', 'set']], ['time', ['m', 'time', 'dir', 'none']]]) {
       await P.click('#tc-tab-' + tab);

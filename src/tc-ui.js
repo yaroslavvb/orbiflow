@@ -32,6 +32,7 @@ import { createTcEdit } from './tc-edit.js';
 import { createTcHover, rowOf } from './tc-hover.js';
 import { createTcStand } from './tc-stand.js';
 import { noColoring } from './tc-open.js';
+import { tcGenSets } from './tc-kernel.js';
 import { genLabel, setLabel } from './tc-marks.js';
 
 export { fracText, timeDirSvg, genLabel, setLabel, genDiagramSvg, setDiagramHtml, parseCycles, inkCss } from './tc-marks.js';
@@ -75,6 +76,7 @@ const nameOf = (g, set) => (set ? wordText(g.word).replace(/ /g, '') : g.name);
  *   getBase()  the surface's own domain for the fluid (not a kernel's), or null while there is none
  *   overlay    tc-over.js's overlay: show(M), hide()
  *   still()    it stands still (the Scrolls): the card has the colours alone, and no tab for time
+ *   defer?(f)  f is called between two pictures, and once more after a later one as long as it returns true
  *   onBeforeOpen?(), onOpen(), onClose(), onChange(), onTabSwitch({ from, to, offsetPx }), onCentreGen(base, set, i)
  */
 export function createTcDialog(deps) {
@@ -133,6 +135,21 @@ export function createTcDialog(deps) {
     }
     lit.show();
   }
+
+  // What the first press on a surface has to work out: the smaller sets of generators, their names, and the counts that each
+  // tab has anything to set in. It was half of that press still on 23 Dec 2026. A mouse comes to the key before it presses it,
+  // and a finger is on it for some 80 ms: it is worked out then, a piece between two pictures, and the press finds it done.
+  let readied = { base: null, step: 0 };
+  function ready() {
+    const base = open || deps.key.dataset.none === '1' ? null : deps.getBase();
+    if (!base) return false;
+    if (readied.base !== base) readied = { base, step: 0 };
+    const step = readied.step++;
+    if (step === 0) tcGenSets(base);
+    else if (step < 4) { const v = look(); if (step > 1) panelHtml(v, step === 2 ? 'color' : 'time', told(v)); }
+    return step < 3;
+  }
+  if (deps.key && deps.defer) for (const on of ['pointerenter', 'pointerdown']) deps.key.addEventListener(on, () => deps.defer(ready));
 
   /** What a press does, and the card written for it, once: the assignment that it puts on would have it written as well. */
   function press(does) {

@@ -19,6 +19,8 @@ import { tcSet, tcClear } from '../src/tc-store.js';
 import { createPageState } from '../src/page-state.js';
 import { createPageTimeColor } from '../src/page-time-color.js';
 import { createPlayIso } from '../src/play-iso.js';
+import { createTcDialog } from '../src/tc-ui.js';
+import { cardPage } from './support/card-page.js';
 
 /** How often `does()` calls the methods `names` of `owner`: what it costs, on any machine. */
 function callsOf(owner, names, does) {
@@ -104,6 +106,40 @@ test('a press on a chip leaves the piece of surface as it is, and Play\'s list s
   const kept = held.tc.base;
   held = null;
   assert.equal(own.tcBase(), kept);
+  tcClear();
+});
+
+test('what the card has to work out for a surface is worked out while the pointer is on its key, a piece at a time, and the press finds it done', (t) => {
+  // (a first press took 19 ms on an M4 with all of the above, and a later one 6: more than one picture's time still.
+  //  A mouse comes to the key before it presses it, and a finger is on it for some 80 ms)
+  const { pop, key, come } = cardPage(t), page = { view: {} }, queue = [];
+  let base = null;
+  const card = createTcDialog({ pop, key, page, getBase: () => base, overlay: null, still: () => false, defer: (f) => queue.push(f) });
+  const turn = () => { const f = queue.shift(); if (f && f() === true) queue.push(f); };   // (as the loop does it: loop.js, later)
+  /** The calls of Math of each turn that follows. */
+  const pieces = () => { const out = []; while (queue.length) out.push(callsOf(Math, MATH, turn)); return out; };
+  const toOpen = () => { const n = callsOf(Math, MATH, () => card.open('color')); card.close(); return n; };
+  tcClear();
+  for (const sig of ['*642', 'oo', '*2223', '333', '3333', '*632']) {
+    // (another piece of the surface, in another shape where it has a cut: nothing is worked out for it yet)
+    let n = 0;
+    const anew = () => { const m = makeModel(sig), cut = cutsOf(m)[0]; if (cut) setLen(m, cut.id, 1.1 + 0.1 * n++); page.view.m = m; base = baseFluidDomain(m); };
+    anew();
+    const alone = toOpen();
+    anew();
+    come('pointerenter');
+    assert.equal(pieces().length, 4, `${sig}: the smaller sets, the names, and what each tab says`);
+    const pressed = toOpen();
+    assert.ok(pressed < 0.1 * alone, `${sig}: the press has ${pressed} calls of Math to make, ${alone} with nothing ready`);
+    // (a finger on the same key, or the mouse once more: there is nothing left to do)
+    come('pointerenter'); come('pointerdown');
+    assert.equal(pieces().reduce((a, x) => a + x, 0), 0, `${sig}: it is done once`);
+  }
+  // (a gray key opens no card, and nothing is worked out for it)
+  key.dataset.none = '1';
+  page.view.m = makeModel('*2224'); base = baseFluidDomain(page.view.m);
+  come('pointerenter');
+  assert.equal(pieces().reduce((a, x) => a + x, 0), 0, 'the key is gray');
   tcClear();
 });
 
