@@ -34,12 +34,12 @@ export function pastClass({ isPhone, gpuClass }, renderer) {
  * picture (cardMs, 0 where the browser does not tell it: Firefox, WebKit). A twelfth of the pictures may be lost: that is any
  * browser's, on any card. A card that tells its time is behind only while it is long: 10 ms and more, for with a picture every
  * 16.7 ms the browser needs its share of the card too (a UHD 600 lost a quarter of its pictures at 14.9 ms, and a few in a hundred
- * under 8.6), and on a locked desk the whole 16.7. One that does not tell it may be held up by anything, so a locked desk has to lose
- * a quarter.
+ * under 8.6), and on a locked desk the whole 16.7. One that does not tell it may be held up by anything (a print that lost one picture
+ * in twenty over a minute lost a quarter for three seconds of it), so it has to lose more: .15 of them, and on a locked desk a quarter.
  */
 export function arrears({ gpuClass }, { dFrames, dLost, cardMs }) {
   const locked = gpuClass === 'desktop_high', told = cardMs > 0;
-  const spare = locked && !told ? 0.25 : 0.08;
+  const spare = told ? 0.08 : locked ? 0.25 : 0.15;
   if (told && cardMs < (locked ? 16.7 : 10)) return -spare;
   return Math.min(0.5, dLost / Math.max(1, dFrames + dLost)) - spare;
 }

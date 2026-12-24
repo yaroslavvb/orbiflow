@@ -65,9 +65,10 @@ test('a card is behind while it is the card that is late, sooner the later it is
     ['a UHD 600, a print that costs it little', 'desktop_igpu', 0.07, 8.6, Infinity],
     ['the same with more lost, by what else goes on in the machine', 'desktop_igpu', 0.5, 8.6, Infinity],
     ['a UHD 620 that waits for the page\'s script', 'desktop_igpu', 0.5, 5, Infinity],
-    ['an HD Graphics in Firefox', 'desktop_igpu', 0.2, 0, 9],
-    ['an HD Graphics in Firefox, one picture in fifteen lost', 'desktop_igpu', 1 / 15, 0, Infinity],
-    ['an Adreno 650 in Firefox', 'mobile_low', 0.2, 0, 9],
+    ['an HD Graphics in Firefox', 'desktop_igpu', 0.4, 0, 4],
+    ['an HD Graphics in Firefox, a quarter lost', 'desktop_igpu', 0.25, 0, 10],
+    ['an HD Graphics in Firefox, one picture in eight lost', 'desktop_igpu', 1 / 8, 0, Infinity],
+    ['an Adreno 650 in Firefox', 'mobile_low', 0.25, 0, 10],
     ['an Arc 140T, held at level 0', 'desktop_high', 0.6, 47.5, 3],
     ['a strong card in a slow machine', 'desktop_high', 0.6, 4, Infinity],
     ['a strong card, just late, on a very large window', 'desktop_high', 0.3, 15, Infinity],
@@ -80,6 +81,13 @@ test('a card is behind while it is the card that is late, sooner the later it is
     assert.ok(arrears({ gpuClass }, { dFrames: 0, dLost: 0, cardMs: 0 }) < 0, gpuClass);
     // (however bad one look is, it does not do alone: a stall is not a card that stays late)
     assert.ok(arrears({ gpuClass }, look(1, 400)) < 0.5, gpuClass);
+  }
+  // Four seconds in which something else had the machine, on a card that does not tell: a Voronoi that lost one picture in twenty over the
+  // minute was given level 3 for them, and lost no fewer there.
+  let behind = 0;
+  for (const [dFrames, dLost] of [[60, 4], [54, 10], [51, 17], [45, 17], [45, 26], [59, 6], [58, 7]]) for (let k = 0; k < 2; k++) {
+    behind = Math.max(0, behind + arrears({ gpuClass: 'desktop_igpu' }, { dFrames, dLost, cardMs: 0 }));
+    assert.ok(behind < 1, `${dLost} of ${dFrames + dLost} lost: behind by ${behind.toFixed(2)}`);
   }
 });
 
