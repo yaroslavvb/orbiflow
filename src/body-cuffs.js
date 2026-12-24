@@ -7,7 +7,7 @@
 //
 // Pure: no DOM, no WebGL.
 //
-//   evenCuffs(cut, D, open, pause)     in steps (in-steps.js): D, where the points of the cut body go (body-cut.js, spreading) when the cuts of the set `open` are open, is changed in place
+//   evenCuffs(cut, D, c, pause)     in steps (in-steps.js): D, where the points of the cut body go (body-cut.js, spreading) when the cut c alone is open, is changed in place
 
 /** So many widths of a cuff from the rim the points beyond it are as they were. */
 const FADE = 2;
@@ -72,10 +72,11 @@ function heightOver(X, now, a, b, c) {
   return ((u1 * v2 - u2 * v1) * x + (u2 * v0 - u0 * v2) * y + (u0 * v1 - u1 * v0) * z) / (Math.sqrt(x * x + y * y + z * z) * side || 1);
 }
 
-export function* evenCuffs(cut, D, open, pause) {
+export function* evenCuffs(cut, D, c, pause) {
   const { X, n, tri, node, sides, wide } = cut, beside = (cut.beside ??= yield* besideRims(cut, FADE * wide, pause)), at = Float64Array.from(X, (x, i) => x + D[i]), go = new Float64Array(3 * n), goes = new Uint8Array(n);
-  for (const [k, { c, rim, lips }] of sides.entries()) {
-    if (!open.has(c) || !rim.length) continue;
+  for (const [k, side] of sides.entries()) {
+    const { rim, lips } = side;
+    if (side.c !== c || !rim.length) continue;
     yield* pause();
     const near = nearestOn(at, rim);
     for (const [v, was, spot, more] of beside[k]) {

@@ -53,6 +53,6 @@ test('a cuff that stands open is as wide everywhere as on the closed body: on th
 
 test('a body whose pieces have not moved is left as it is', () => {
   const m = of('333*i'), C = cutBody(bodyFor(m), m), D = new Float64Array(C.X.length);
-  whole(evenCuffs(C, D, new Set(C.cuts), function* () {}));
+  for (const c of C.cuts) whole(evenCuffs(C, D, c, function* () {}));
   assert.ok(D.every((v) => Math.abs(v) < 1e-9 * C.base.size));
 });

@@ -269,12 +269,19 @@ export function* spreading(cut, { cuts = cut.cuts, gap = cut.gap } = {}, pause) 
     for (const z of pants) for (const e of st.pants[z]) if (e.c !== undefined && isJoint(st.cuts[e.c]) && !open.has(Number(e.c))) for (const o of geo.sides[e.c]) if (pieceOf[o.y] < 0) { pieceOf[o.y] = pieces.length; pants.push(o.y); }
     pieces.push({ pants, shift: [0, 0, 0] });
   }
-  let D = new Float64Array(3 * n);
+  const D = new Float64Array(3 * n);
   if (open.size) {
     cut.courses ??= yield* coursesOf(cut, pause);
     cut.opening ??= yield* openingOf(cut, cut.courses, pause);
-    D = yield* cut.opening(cut.courses.flatMap(({ c }, k) => (open.has(c) ? [k] : [])), wide, pause);
-    yield* evenCuffs(cut, D, open, pause);
+    // (each cut by itself, once for a mesh, and they add up: one that opens leaves those that stand open as they are, and their cuffs)
+    cut.alone ??= new Map();
+    for (const [k, { c }] of cut.courses.entries()) {
+      if (!open.has(c)) continue;
+      const word = `${c} ${wide}`;
+      if (!cut.alone.has(word)) { const its = yield* cut.opening([k], wide, pause); yield* evenCuffs(cut, its, c, pause); cut.alone.set(word, its); }
+      const its = cut.alone.get(word);
+      for (let i = 0; i < D.length; i++) D[i] += its[i];
+    }
     yield* pause();
     // (how far each piece goes as a whole)
     const many = pieces.map(() => 0);
