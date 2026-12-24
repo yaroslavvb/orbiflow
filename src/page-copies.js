@@ -8,9 +8,11 @@
 //   painting()     a hand is painting, with Draw or in the fluid
 //   mirrorsUnder() the mirrors' lines are drawn with the print's copies, and not by the pane
 
-import { request, pictureDue } from './loop.js';
+import { loop, request, pictureDue } from './loop.js';
 import { requestFrame, cancelFrame } from './ahead.js';
 import { usesScrollLayout } from './print-kinds.js';
+import { shaderCompile } from './shader-compile.js';
+import { primsFor } from './draw-prims-gl.js';
 import { picToPieceRaw } from './fluid-domain.js';
 import { scrollToPiece } from './scroll-frame.js';
 import { createClocksView } from './clocks-view.js';
@@ -63,8 +65,10 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
     dark: parts.theme.isDark, asSeen: (draw) => parts.loop.asSeen(draw),
   };
+  let drawnAt = 0;                                                              // (when the pattern was last drawn, by the pane or by a view alone)
   /** A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it. */
   const ownFrame = (view) => (t) => {
+    drawnAt = performance.now();
     if (paintingTorus()) { parts.loop.torusPrint.paint(); return; }
     parts.meters.recordFrame('pattern', t);
     const gm = view().getGpuMetrics?.() || null;                                // (Draw measures none)
@@ -116,12 +120,45 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     onAct: (what) => { parts.meters.getSkipLog()?.recordAction('draw-' + what); },
   });
   const painting = () => (print.kind === 'draw' ? drawUi.isPainting() : fluid.isPainting());
+  // What one press can bring is made before it, once nothing has been drawn for a second: the programs of a print's first
+  // picture on a chart were linked in that picture, and it stood for 60 to 225 ms (his ask of Wed 23 Dec 2026, 12:40). One
+  // thing at a time, and none while anything moves, by itself or by a hand: the card is held by every program it has not met,
+  // 20 to 200 ms, and with it each picture of the page. Under Play the press itself has them made. Not what is two presses
+  // away, and nothing while the Surface is in front: the painters of the copies have a WebGL2 context each, and a phone has
+  // little room.
+  const STILL_MS = 1000;
+  const up = { kind: '', chart: '', print: '' };
+  let aheadTimer = 0, due = [];
+  function lookAhead() {
+    drawnAt = performance.now();
+    const kind = disc.kind, chart = kind === 'S' ? disc.sphereChart : kind === 'E' ? disc.euclidChart : disc.chart;
+    if (!parts.layout.shown2() || (up.kind === kind && up.chart === chart && up.print === print.kind)) return;
+    up.kind = kind; up.chart = chart; up.print = print.kind;
+    due = kind === 'B' ? [] : [
+      () => disc.prepareGL(),
+      () => disc.prepareAhead(),
+      () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw'),
+      () => { if (kind !== 'S') primsFor(disc.getChainGL()?.peekGL()); },
+    ];
+    if (!aheadTimer) aheadTimer = setTimeout(prepareAhead, STILL_MS);
+  }
+  function prepareAhead() {
+    aheadTimer = 0;
+    if (!parts.layout.shown2()) { up.kind = ''; return; }
+    let wait = loop.isActive() || loop.isPaused() ? STILL_MS : drawnAt + STILL_MS - performance.now();      // (paused: the page sleeps)
+    if (!(wait > 0)) {
+      wait = 100;                                                               // (first what the picture that is up waits for itself)
+      if (!shaderCompile.getState().active) due.shift()?.();
+    }
+    if (due.length) aheadTimer = setTimeout(prepareAhead, wait);
+  }
   let drawWasOn = null;
   function clocksSync() {
     const laid = usesScrollLayout(print.kind) && !!page.view.m && page.view.m.kind !== 'B', draws = laid && print.kind === 'draw';
     clocksView.setOn(laid && !draws, print.kind === 'scrolls');
     drawView.setOn(draws);
     if (draws !== drawWasOn) { drawWasOn = draws; drawUi.sync(); }
+    lookAhead();
   }
   // (the Clocks first, and Draw round them: while Draw is on they are off, and hand its `o` on as it is, and they give the
   // sphere its overlay for either)
