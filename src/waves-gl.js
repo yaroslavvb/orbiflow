@@ -25,7 +25,7 @@ import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
 import {
-  GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
+  GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
   createGlBuffer, createColorTex, attachTex2D, sizeCanvas,
 } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
@@ -469,13 +469,7 @@ uniform vec2 uInvPxScale;
 uniform vec2 uCenter;
 uniform float uRpx;
 out vec4 o;
-vec3 srgbToLin(vec3 c) {
-  vec3 x = max(c, vec3(0.0));
-  return x * (x * (0.305306011 * x + 0.682171111) + 0.012522878);
-}
-vec3 linToSrgb(vec3 c) {
-  return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2));
-}
+${SHUTTER_LIGHT_GLSL}
 float tapPhase() {
   if (uJitter <= 0.5) return 0.5;
   return ${tapNoiseGlsl('uTurn')};
@@ -489,16 +483,16 @@ vec4 sampleShutAt(vec2 posAt, out float valid) {
 `;
 
 // The shutter's blur, one shader for the three geometries: at a pixel of the picture it looks back along the frame's
-// step, takes the source picture at `taps` moments of it, and averages them as light. What is each chart's own, as
-// GLSL text that is put in where it stands:
+// step, takes the source picture at `taps` moments of it, and averages them as light. (There and back by the pair that
+// the Clocks' shutter has, gl-utils.js. A plain power out of the cubic took dark water of 9 of 255 to 16 in two passes:
+// until Wed 23 Dec 2026 the whole ground of the Ripples grew lighter in the one picture in which a hand began to move
+// it, and dark again in the one after it stopped, on every chart but the globe.) What is each chart's own, as GLSL text
+// that is put in where it stands:
 //   uniforms  its declarations, and the GLSL they call (after BLUR_HEAD)
 //   setup     in main(), before the taps: where the pixel is on the surface, and where that stood a step before
 //   at        in the loop: where it stands at the moment tau
 //   place     in the loop: its place on the screen then (posAt), and whether that is on the picture (ok)
-//   light     after the loop: the taps' light back to the colour `acc` (the sphere's has its own; the matched light
-//             pairs, CC-4, wait with the fixes)
-const BLUR_LIGHT = `  vec3 acc = wSum > 0.0 ? linToSrgb(accLin / wSum) : baseCol;`;
-const blurShader = ({ uniforms, setup, at, place, light = BLUR_LIGHT }) => `${BLUR_HEAD}
+const blurShader = ({ uniforms, setup, at, place }) => `${BLUR_HEAD}
 ${uniforms}
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
@@ -519,9 +513,9 @@ ${at}
 ${place}
     float v;
     vec4 s = ok > 0.5 ? sampleShutAt(posAt, v) : vec4(0.0);
-    if (ok > 0.5 && v > 0.5 && s.a > 0.02) { accLin += srgbToLin(s.a < 0.996 ? (s.rgb / s.a) : s.rgb); wSum += 1.0; }
+    if (ok > 0.5 && v > 0.5 && s.a > 0.02) { accLin += lightIn(s.a < 0.996 ? (s.rgb / s.a) : s.rgb); wSum += 1.0; }
   }
-${light}
+  vec3 acc = wSum > 0.0 ? lightOut(accLin / wSum) : baseCol;
   o = vec4(acc * base.a, base.a);
 }`;
 
@@ -669,16 +663,6 @@ ${INSIDE_GLSL}    pScreen = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 
       vec2 zAt = (baseZ - uPeircePan) + dz + panAt;
       posAt = uCenter + vec2(zAt.x, -zAt.y) * uSphereScale;
     }`,
-  light: `  vec3 linear = accLin / max(1.0, wSum);
-  vec3 acc = linToSrgb(linear);
-  // The fast cubic on the way in is not the inverse of pow(1/2.2).
-  // Refine its inverse so a switch between one and two passes does
-  // not brighten the dark water by several byte levels.
-  if (uSphereChart == 0) {
-    vec3 slope = acc * (0.915918033 * acc + 1.364342222) + 0.012522878;
-    acc -= (srgbToLin(acc) - linear) / slope;
-  }
-  if (wSum <= 0.0) acc = baseCol;`,
 });
 
 // h = 1 - dot(source, point). A source at depth z reaches a dot of

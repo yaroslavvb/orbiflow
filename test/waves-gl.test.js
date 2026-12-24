@@ -2,6 +2,7 @@
 // preserveDrawingBuffer, tier-stable canvas sizing, partial UBO uploads, and sRGB LUT math.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import { pick } from '../tools/lib/devices.mjs';
 import { createWavesGL, shortGlobeTaps, behindGlobe } from '../src/waves-gl.js';
@@ -290,4 +291,16 @@ test('only short turns on an orthographic globe take one unjittered pass, withou
       }
     }
   } finally { env.restore(); }
+});
+
+// (what stands under a shutter comes out of it as it went in: the way into light and the way out are one pair, in gl-utils.js for the
+// shaders and in gl-math.js for the script. The Ripples had the cubic in and a plain power out on every chart but the globe, and
+// their dark water went from 9 of 255 to 16 as a hand began to move it: his note of Sat 12 Dec 2026, 19:49, and the sweep of Wed 23 Dec)
+test('no shader has a way into light, or out of it, of its own', () => {
+  const src = new URL('../src/', import.meta.url), own = [];
+  for (const f of readdirSync(src)) {
+    if (!f.endsWith('.js') || f === 'gl-utils.js' || f === 'gl-math.js') continue;
+    if (/0\.305306011|1\.0 \/ 2\.2|vec3\(2\.2\)/.test(readFileSync(new URL(f, src), 'utf8'))) own.push(f);
+  }
+  assert.deepEqual(own, []);
 });
