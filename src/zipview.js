@@ -708,8 +708,8 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     hand.firstView();
     show(true);
     schedulePreCapture();
-    // (the Surface's own figure gives way to the patch: not at a stroke)
-    const under = (els.under || []).filter(Boolean);
+    // (the Surface's own figure gives way to the patch: not at a stroke. It stays where the card does not draw the patch)
+    const under = (stage.R.ok ? els.under || [] : []).filter(Boolean);
     if (was) fade([{ els: under, from: 0, to: 0 }], 0);
     else endFade = fade([{ els: [els.stageEl], from: 0, to: 1 }, { els: under, from: 1, to: 0 }], stage.R.reducedMotion ? 0 : SWAP_MS, () => { endFade = null; });
     if (goesOn) toggle();
@@ -775,7 +775,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       if (els.key) els.key.setAttribute('aria-pressed', 'false');
       // (the Surface's figure comes back as the patch goes; the strip goes at once)
       if (endFade) { endFade(); endFade = null; }
-      const under = (els.under || []).filter(Boolean), shut = () => { endFade = null; closing = false; if (open) return; activeMarks = null; activeCones = null; placeMarks(); els.root.hidden = true; delete els.root.dataset.closing; if (els.stageEl) els.stageEl.style.opacity = ''; };
+      const under = (!stage || stage.R.ok ? els.under || [] : []).filter(Boolean), shut = () => { endFade = null; closing = false; if (open) return; activeMarks = null; activeCones = null; placeMarks(); els.root.hidden = true; delete els.root.dataset.closing; if (els.stageEl) els.stageEl.style.opacity = ''; };
       closing = true;
       els.root.dataset.closing = '1';
       endFade = fade([{ els: [els.stageEl], from: 1, to: 0 }, { els: under, from: 0, to: 1 }], now || !stage || stage.R.reducedMotion ? 0 : SWAP_MS, shut);
