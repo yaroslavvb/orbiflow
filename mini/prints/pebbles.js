@@ -71,16 +71,26 @@ function stonesOf(scene) {
     const p = inner[room.findIndex((d) => d > best - 1e-6)];
     lay(free(p, 2 * best), p);
   }
+  // That leaves bare ground in a very wide cell. Go on from where the view opens, to the nearest
+  // place each time that is far from every stone, as long as there are inks.
+  const eye = apply(homeOf(scene, scene.opening), ORIGIN);
+  const outward = range(inner.length).sort((i, j) => G.dist(eye, inner[i]) - G.dist(eye, inner[j]));
+  while (lined && kinds.length < inks) {
+    const p = inner[outward.find((i) => depths[i] > 2.2)];
+    if (!p) break;
+    lay(free(p, 4.4), p);
+  }
 
   // A stone that meets its own reflection has another ink there, unless it lies on the mirror.
   const across = 2 * widest();
   const stones = kinds.flat();
-  const mirrored = (p) => walls.some((w) => w.what.type === 'mirror' && Math.abs(dot(w.normal, p)) < 1e-6);
+  const mirrored = ({ p }) =>
+    walls.some((w) => w.what.type === 'mirror' && Math.abs(dot(w.normal, p)) < 1e-5);
   for (const copies of kinds) {
     const [{ p, cusp, inks }] = copies;
     const between = (q, d) => stones.filter((s) => gap(G, s, G.mix(p, q, 0.5)) < d / 2 + 1e-4).length > 2;
     const meets = (q, d = G.dist(p, q)) => d < across && !between(q, d);
-    if (cusp || mirrored(p) || !copies.some((c) => c.hand < 0 && meets(c.p))) continue;
+    if (cusp || copies.some(mirrored) || !copies.some((c) => c.hand < 0 && meets(c.p))) continue;
     const pair = [inks[0], free(p, across)];
     for (const copy of copies) copy.inks = copy.hand > 0 ? pair : pair.toReversed();
   }

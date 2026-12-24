@@ -6,7 +6,7 @@ import { catalog } from '../catalog.js';
 import { charts } from '../charts.js';
 import { PERIOD } from '../clock.js';
 import { homeOf } from '../fold.js';
-import { apply, compose, dot, mix, mul, near } from '../math.js';
+import { apply, compose, dot, mix, mul, near, range } from '../math.js';
 import { describeIso } from '../motions.js';
 import { COLORS, INKS } from '../palette.js';
 import { prints } from '../prints.js';
@@ -88,12 +88,14 @@ test('Quotient has a hue for each pair of pants, and flags from the middle of ea
 });
 
 test('Pebbles has a stone on every cone, corner and cusp, and no wall cuts one', () => {
-  for (const sig of [...catalog, '99', '*2.3.99', '33333333', 'o*333', 'xxxx', '2f*554', '2*77777777']) {
+  const typed = ['99', '*2.3.99', '33333333', 'o*333', 'xxxx', '2f*554', 'o4i*222x', '2*77777777'];
+  for (const sig of [...catalog, ...typed]) {
     const scene = surface(sig);
     const { G, center, walls, features } = scene;
     const uniforms = pebbles.uniforms(scene);
     const at = (frame) => stoneAt(scene, uniforms, homeOf(scene, frame));
     for (const { frame, order, number } of features) {
+      // The cell of 2*77777777 reaches so far that some of its corners have none.
       if (!order || sig === '2*77777777') continue;
       const { ink, gap } = at(mul(frame, G.slide(order < Infinity ? 1e-3 : 1.5, -Math.PI / 2)));
       assert.ok(gap > 0 && ink === number % COLORS.length, `${sig} has no stone on ${number}`);
@@ -112,6 +114,43 @@ test('Pebbles has a stone on every cone, corner and cusp, and no wall cuts one',
       }
     }
     assert.ok(cut <= 0.02 * places, `${sig}: the walls cut stones at ${cut} of ${places} places`);
+  }
+});
+
+test('Pebbles leaves no view bare on a surface with lines', () => {
+  // The typed names have wide cells, with nothing but lines near the middle.
+  const wide = ['of*234', 'ff*33', 'f*23*', 'ff*2345', 'off*234', 'f*234x', '33f*2345'];
+  for (const sig of [...catalog, ...wide]) {
+    const scene = surface(sig);
+    const { G, kind, features, opening } = scene;
+    if (kind !== 'H' || features.every((f) => f.order)) continue;
+    const uniforms = pebbles.uniforms(scene);
+    // Places all over the disc that opens, as far as 0.8 of its radius.
+    const spots = range(200).map((i) => {
+      const place = G.slide(2 * Math.atanh(0.8 * Math.sqrt((i + 0.5) / 200)), 2.4 * i);
+      return stoneAt(scene, uniforms, homeOf(scene, mul(opening, place)));
+    });
+    const share = spots.filter(({ gap }) => gap > 0).length / 200;
+    assert.ok(share > 0.3, `${sig} is ${share} stone`);
+  }
+});
+
+test('stones on lines and bare balls come in three inks or more, and seldom meet their own', () => {
+  for (const sig of [...catalog, 'of*234']) {
+    const scene = surface(sig);
+    const { G, features, world, reach, inradius } = scene;
+    if (features.length && features.every((f) => f.order)) continue;
+    const uniforms = pebbles.uniforms(scene);
+    const far = G.kind === 'S' ? Math.PI : Math.max(reach, inradius);
+    const seen = range(600).map((i) => {
+      const place = mul(world, G.slide(far * Math.sqrt((i + 0.5) / 600), 2.4 * i));
+      return stoneAt(scene, uniforms, homeOf(scene, place));
+    });
+    assert.ok(new Set(seen.map((s) => s.ink)).size > 2, sig);
+    // Half way between two of them. A copy can lie beside its stone, but no mirror image does here.
+    const between = seen.filter((s) => s.farther < 1.15);
+    const alike = between.filter((s) => s.ink === s.next).length / between.length;
+    assert.ok(alike < (['22x', '23*', 'xxx'].includes(sig) ? 0.01 : 0.5), `${sig} ${alike}`);
   }
 });
 

@@ -176,6 +176,7 @@ await probe(async (open) => {
     { sig: 'iiii' },
     { sig: 'oo' },
     { sig: '23f' },
+    { sig: 'of*234' },
     { sig: '442' },
     { sig: '22x', chart: 'riemann' },
     { sig: '33' },

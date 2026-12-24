@@ -223,8 +223,10 @@ await probe(async (open) => {
         h = gl.drawingBufferHeight,
         shots = [];
       for (const link of links) {
+        // Tell of it at once. A view at rest can write its own address over this one before the
+        // browser does.
         location.hash = link;
-        await new Promise((resolve) => addEventListener('hashchange', resolve, { once: true }));
+        dispatchEvent(new Event('hashchange'));
         for (let n = 0; n < 4; n++) await new Promise(requestAnimationFrame);
         const pixels = new Uint32Array(w * h);
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pixels.buffer));
