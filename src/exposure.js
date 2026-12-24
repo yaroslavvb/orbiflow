@@ -19,7 +19,8 @@
 // once more over a fraction of the step, behind it, which makes a trapezoid (1 + softEnd) steps long, a tent of
 // two steps at 1, and keeps the product of the two averages of every wave: a twentieth where the box kept a
 // fifth. The soft end assumes the picture came the same way before the step, so it is never longer than the step
-// before really was.
+// before really was. (The Jets' and the Fluid's over the hyperbolic plane follows that step as it came:
+// fluid-display-hyp-shut.js, previousFlowTravel.)
 //
 // The numbers, in that view's own frames (tools/perf/motion-naturalness.mjs, its ghost reading: the weights of
 // ghost-model.js on every wave too fast for the frame rate, for an eye at rest; Chromium at the iPad's size, the

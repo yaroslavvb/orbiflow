@@ -21,6 +21,9 @@ export function createHypWalls(gl, maxFoldSteps) {
     makeTex() { wallTex = createNearestDataTex(gl, WALL_TEX_W, WALL_TEX_H, wallData); return wallTex; },
     forgetTex() { wallTex = null; },
 
+    /** How much of the plane a texel stands for in the middle of the piece's pictures, `res` texels wide: the least there is. */
+    texelOf: (res) => 4 * Math.max(domHalf[0], domHalf[1]) / res,
+
     /** The shift of the piece that takes one camera to another by the shortest way, over its walls where that is shorter. */
     shiftOf: (prevM, nextM) => findBestHypShift(prevM, nextM, walls, wallCount),
 

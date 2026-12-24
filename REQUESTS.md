@@ -27029,6 +27029,18 @@ Each was made on a branch of its own and tried again by somebody who had not wri
 
 **Being worked on.** What the telemetry says of the hitches is the entry above and its parts to come. Of the 1,128 pops since 22 Dec about two thirds look to be the meter's own: it compares pictures that stand too far apart in a motion and takes the motion for a jump. The others are steps that an eye can see.
 
+### A flick hopped as it came to rest
+
+**Cause.** A flick runs out in steps of a millionth to a billionth of the disc. The page made each step from the direction between its two ends, and between ends that close there is nothing but rounding. So in the last picture of a coast the whole print could stand 1 to 125 px away from the one before it, on the disc and on Klein's chart. It grows with the way that the picture has come since it opened: one strong flick is enough, or two or three ordinary ones the same way. The fault is older than this month's work, and the page's meter had never seen it.
+
+**Built.** A short step is made of two half turns, which need no direction, and there is one rule for a hand's step, a part of one and the slide from one place to another (`slideTwice`, [`src/hyp.js`](src/hyp.js)). A step longer than a thousandth is made as it was, to the last bit.
+
+**How it was checked.** Twenty-four flicks played whole through the built page in plain Node, on an iPad's, a phone's and a laptop's size: six ended with a hop of 0.6 to 37 px in the page before, none now. Of sixty ordinary flicks that the first reader followed step by step, 21 had hopped by more than 1 px and 8 by more than 10. A new unit test takes steps of 1e-4 to 1e-12 with the picture up to 8 units from where it opened; the source before fails it.
+
+**Not tried.** A real screen: the hop was seen in the built page played whole in plain Node, not by an eye.
+
+**Waiting for his look** · on the iPad, three quick flicks the same way, and the moment in which the picture comes to rest: [∗642 in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets).
+
 ## Wed 23 Dec 2026, 23:08, typed · Traces of liquid in the black areas of the Jets under a fast scroll · Hub #560
 
 *"After this is done, also address the fact that there's something wrong with the turbulence visualizer in the main app. ie, https://yaroslavvb.github.io/orbiflow/#k=iii&p=012&c=&print=jets&v=0_-2.5665517605_2.1228480365_3.1158679361 if I scroll fast with my fingers, then the black areas end up being filled with some traces of liquid. In the Orbiflow Mini, I don't have this problem, so maybe port the solutions of Orbiflow Mini to this."*
@@ -27037,7 +27049,50 @@ Each was made on a branch of its own and tried again by somebody who had not wri
 
 **Telemetry.** Sixteen episodes, 23:08:13 to 23:09:44, Chrome on a Mac at 1572 × 934 at two pixels to a point, build 9205c85, a wheel at 346 to 658 px a picture. The page's own meter saw nothing: one copy, no ghost.
 
-**Being worked on.** It is reproduced: at 160 px a picture the full version has broad smears and thin bright arcs across the black, and Mini only faint hairs. Both are clean at rest.
+**Cause.** The liquid was not the blur's, and Orbiflow Mini is clean because it lacks a part that the full version has. So nothing of Mini's was ported. Four things came together, all of them in the Jets and the Fluid over the hyperbolic plane:
+
+- **The finer ink.** The full version draws a finer picture of the ink over the middle of the disc. It goes with the view, and nearly every picture fills it anew out of itself. It kept its own old ink wherever that covered a place, however coarse it lay there. In its corners one dot of ink stands for a hundred times as much of the plane as in the middle. A fast scroll along a diagonal brought that ink over the middle, drawn out as much, and it stood there for about two seconds, while the hand moved and after it.
+- **The smear.** A moving picture was the average of one sharp picture, read along the whole way since the last one. That sharp picture was the one at the end of the way, at his pace up to 1,300 px from where the way began. Light from so far off lies a few pixels wide at the rim, or beyond it.
+- **The soft end** of the smear took the step before to have been like this one, which is wrong where the hand turns or changes its pace.
+- **Saw teeth.** The finer ink was sharpened by more than half at each filling, over and over, and the edges of the jets were torn.
+
+**Built.**
+
+- The finer ink keeps its own ink only where that lay fine enough, and reads the rest from the ink under it ([`src/fluid-hyp-grain.js`](src/fluid-hyp-grain.js)).
+- The sharp picture is taken in the middle of the way, and shows more of the plane on the maps where it was cut off ([`src/fluid-hyp-source.js`](src/fluid-hyp-source.js)). That holds with two fingers that slide and pinch at once too. The soft end follows the step before as it really came.
+- The sharpening is 0.15 where it was 0.55. The washed-out Jets of his note of 16 Dec do not come back: what had washed them out was the coarse ink.
+- The page's meter counts light that belongs elsewhere as a ghost. It had said "none" in all sixteen of his episodes.
+
+**How it was checked.** Each moving picture was set beside the exact average of 72 or more sharp pictures along its own way, by the builder and again by a second reader. Points of a thousand that are plainly off:
+
+| | before | now |
+|---|---|---|
+| his view, up the disc at 100 px a picture | 13.9 | 0.7 |
+| 200 px | 33 | 0.2 |
+| 350 px | 77 | 1.6 |
+| 500 px | 187 | 1.6 |
+| 660 px | 383 | 1.3 |
+| his view along a diagonal, 350 px | 111 | 0.3 |
+| two of his own scrolls, picture by picture | 3 to 58 | 0.4 to 2.7, and 14 in one step of 6 px |
+| the half-plane upward, 60 px | 443 | 4.9 |
+| the band, 350 px | 112 | 2.0 |
+| the iPad's size, 350 px | 107 | 0.8 |
+| the iPad's size, two fingers that slide and pinch a little, 300 px | 261 | 29 |
+| the phone's size, 150 px | 171 | 8 |
+| Safari's engine at the iPad's size, 300 px | 70 | 2.3 |
+
+- The light of those pictures was 8 to 36 percent too much in his view, and is 3 to 7 percent now.
+- The traces in the black under his scrolls: 7.9 points of a thousand at the most before, 0.5 now, 0.2 in Mini.
+- Stills of the old page, the new one and Mini under one another, at 160, 350 and 660 px a picture and under his own scroll, were looked at.
+- A picture costs the card what it did, within 0.1 to 0.4 ms on the mini's M4. The laptop's half-plane at 100 px a picture costs 0.8 ms more.
+
+**The release**, with the mend for the end of a flick (the entry above): the whole unit suite on the M5, 6,089 tests, 24 fail, all of them on main too. The 161 browser sections that the two touch, on the M5's card: 1,628 of 1,692 checks pass. The page before fails the others too, but for two things that were looked into. The check of Play on Peirce's map took its first still before the ball's painter had come, and waits for it now. The pop meter calls a pop in one run of three in the slowest stroke over 3333 at the phone's size. Its reading stands just under its limit there, and in twenty strokes side by side the two pages drew the same light picture by picture, to a third of a percent.
+
+**Worse.** Sliding sideways over the half-plane is 7 to 18 percent too bright, where it was up to 11 percent too dark. Fewer points are off there than before (`QUEUE.md`).
+
+**Not tried.** His trackpad in his own Chrome, a real iPad and a real phone. The other hyperbolic prints average their way as the Jets did; that was read in the code and not measured (`QUEUE.md`).
+
+**Waiting for his look** · in Chrome on the Mac, scrolled fast with the fingers: [∞∞∞ in the Jets, his own view](https://yaroslavvb.github.io/orbiflow/#k=iii&p=012&c=&print=jets&v=0_-2.5665517605_2.1228480365_3.1158679361).
 
 ## Wed 23 Dec 2026, about 18:00, typed · Orbiflow Mini: a disc stands beside the toolbar, as in the full version · Hub #548
 

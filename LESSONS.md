@@ -607,6 +607,10 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **A failure that main is known to have can hide one of the join.** Run the same sections on the live build on the same machine, and set the two lists side by side by name and by words.
 - **A check whose screen goes by its own clock gives the card and the workers their real time**, and counts only what its own hand asked for. Four checks failed for this alone when the machine was busy (Thu 24 Dec 2026).
 - **A check of one noisy pair fails by chance.** The film of the backwards Jets was compared with the fluid at one moment. Over eleven periods both builds were the same, and both failed at some of them. Measure the noise on both builds first.
+- **A picture that is filled out of itself keeps its old faults.** The finer ink of a disc read its own last picture wherever that covered a place, however coarse it lay there, and a fast scroll brought the coarse ink of its corners over the middle (Wed 23 Dec 2026, Hub #560). Ask of each point how coarse the old picture is there, and take the layer under it where that is finer (`src/fluid-hyp-grain.js`).
+- **A smear made of one sharp picture is taken from the middle of the way**, and that picture has to hold everything the way passes (`src/fluid-hyp-source.js`). From the end of the way, the light of the far half lay a few pixels wide at the rim. Judge a smear by the exact average of many sharp pictures along its own way, in points of a thousand that are plainly off, and not by its look.
+- **A still taken as a page comes to rest may be the stand-in's.** Until a painter's programs are made, the 2D canvas draws its picture, with other edges. A check that compares its first still with a later one waits for `orbiflow.waitShaders()` first. Peirce's failed for this when the programs moved out of the first picture, and it looked like a fault of the page (Thu 24 Dec 2026).
+- **"Mini does not have this" may mean that Mini lacks the part.** The liquid came from a finer picture of the ink that only the full version draws. Find the cause in the full version before you port anything.
 
 ## 4. Numbers on the hyperbolic plane
 
@@ -643,6 +647,7 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   walk filled its 60 000 with copies (Sun 20 Dec 2026). Keep the word's matrix, a product of the three mirrors of the
   first triangle in its own frame, and take the next triangle as that matrix times one mirror
   (`trianglesWithin`, `src/famous-shapes.js`): 1e-11 at 5.
+- **Between two points that nearly meet there is no direction, only rounding.** A motion made from the direction of a step of a millionth turned the whole picture by up to 125 px, and more the further it had come from where it opened (Thu 24 Dec 2026). A short step is two half turns, about its middle and about its end, and those need no direction (`slideTwice`, `src/hyp.js`). Try steps down to 1e-12, and with the picture 8 units from home.
 
 ## 5. Adding a print
 
