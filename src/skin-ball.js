@@ -17,9 +17,9 @@
 //
 //   ballSheet(pose, W, names, marks) -> { scene, pos, rails, stand } | null
 
-import { apply, form, dist, footOn, onSheet } from './vendor/folding/hyperbolic/h2.js';
+import { apply, form, dist, footOn, offLine, onSheet } from './vendor/folding/hyperbolic/h2.js';
 import { COLLAR } from './vendor/folding/hyperbolic/mesh.js';
-import { RINGS, foldMesh, sidePoints } from './unfold-handle-mesh.js';
+import { foldMesh, sidePoints } from './unfold-handle-mesh.js';
 import { ringsFor } from './unfold-handle.js';
 import { tubeHalves } from './unfold-handle-lead.js';
 import { HORN_LOG, HORN_MOUTH, HORN_TOP, ballReach, crownMark, crownWay, neckProfile } from './unfold-lead.js';
@@ -168,13 +168,39 @@ function pressing(openings) {
   return { flat, back };
 }
 
+/** How far a handle's tube is come up at the distance d from its cuff, `deep` the strip's own, evenly as a tube of one width has it; and how far from the cuff that is. */
+const upTube = (d, deep) => 1 - Math.atan(Math.tanh(Math.max(0, d) / 2)) / Math.atan(Math.tanh(deep / 2)), downTube = (up, deep) => 2 * Math.atanh(Math.tan((1 - up) * Math.atan(Math.tanh(deep / 2))));
+/** By how much a handle's tube may bend from one row of the mesh to the next, for its outline to look round; and how many rows a half of the handle that bends the most needs for that. */
+const TUBE_BEND = 0.105;
+const rowsUp = (tubes) => Math.max(12, ...tubes.map(({ path }) => {
+  let all = 0;
+  for (let i = 2; i < path.length; i++) { const [a, b] = [i - 1, i].map((j) => unit([0, 1, 2].map((x) => path[j][x] - path[j - 1][x]))); all += Math.acos(clampNum(dot(a, b), -1, 1)); }
+  return Math.ceil(all / 2 / TUBE_BEND);
+}));
+/** The mesh with the rows of its cuffs' strips evenly up the tube: foldMesh has them the closer the nearer the cuff, for a sheet that is cut there. */
+function upEvenly(W, mesh) {
+  const { A, depth, mouths } = W, { n, X, U, uv, piece } = mesh;
+  for (let v = 0; mouths.length && v < n; v++) {
+    const u = [U[3 * v], U[3 * v + 1], U[3 * v + 2]];
+    for (const m of mouths) {
+      const d = Math.asinh(form(u, m.n));
+      if (!(d < depth - 1e-9)) continue;
+      const to = offLine(footOn(m.n, u), m.n, downTube(1 - Math.sqrt(Math.max(0, d) / depth), depth)), x = apply(A, to);
+      if (piece[v]) x[0] = -x[0];
+      U.set(to, 3 * v); X.set(x, 3 * v); uv[2 * v] = x[0] / (1 + x[2]); uv[2 * v + 1] = x[1] / (1 + x[2]);
+      break;
+    }
+  }
+  return mesh;
+}
+
 /**
  * The cell twice over as a mesh (unfold-handle-mesh.js, foldMesh). A cusp's needle, and that of a mirror's corner at infinity, is cut off where it is HORN_TOP times as
  * wide as at its mouth: there a horn of the figure ends, and what the needle has beyond would all lie on that one ring. And a point of its rim is on its side to the last
- * digit, so that the two leaves meet there: beside a needle the mesh has it a millionth off.
+ * digit, so that the two leaves meet there: beside a needle the mesh has it a millionth off. `rows`: how many there are along each half of a handle's tube.
  */
-export function cellMesh(W, needles) {
-  const mesh = foldMesh(W, ringsFor(W.cell.k), RINGS.rows), { normals } = W.cell;
+export function cellMesh(W, needles, rows = 1) {
+  const mesh = upEvenly(W, foldMesh(W, ringsFor(W.cell.k), rows)), { normals } = W.cell;
   if (!needles.length) return mesh;
   const at = { Q: [0, 0, 0], f: 1 }, to = new Int32Array(mesh.n).fill(-1), beyond = new Uint8Array(mesh.n), tri = [], kept = [];
   for (let v = 0; v < mesh.n; v++) { for (let i = 0; i < 3; i++) at.Q[i] = mesh.U[3 * v + i]; beyond[v] = needles.some((H) => inNeedle(H, at).t < HORN_TOP) ? 1 : 0; }
@@ -196,21 +222,23 @@ export function cellMesh(W, needles) {
  */
 function finer(W, mesh, pos, stand, size) {
   const { normals } = W.cell, U = [...mesh.U], piece = [...mesh.piece], fade = mesh.fade ? [...mesh.fade] : null, P = pos, on = (v) => normals.findIndex((nm) => Math.abs(form([U[3 * v], U[3 * v + 1], U[3 * v + 2]], nm)) < 1e-9 * U[3 * v + 2]);
+  // (the points stay where they are, and so an edge that is straight enough is so for good: a round looks at what the one before it has cut, and at no other)
   let tri = [...mesh.tri];
+  const straight = new Set(), whole = [], keyOf = (a, b) => (a < b ? a * 2 ** 26 + b : b * 2 ** 26 + a);
   for (let round = 0; round < 4; round++) {
-    const edges = new Map(), told = new Map(), n = U.length / 3, keyOf = (a, b) => (a < b ? a * n + b : b * n + a), spot = (v) => [0, 1, 2].map((i) => Math.round((P[3 * v + i] / size) * 1e6)).join();
+    const edges = new Map(), told = new Map(), spot = (v) => [0, 1, 2].map((i) => Math.round((P[3 * v + i] / size) * 1e6)).join();
     for (let t = 0; t < tri.length; t += 3) for (let i = 0; i < 3; i++) { const a = tri[t + i], b = tri[t + ((i + 1) % 3)], k = keyOf(a, b), e = edges.get(k); if (e) e.rim = false; else edges.set(k, { a, b, rim: true, mid: -1 }); }
     let any = false;
     for (const e of edges.values()) {
       const { a, b, rim } = e, long = Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1], P[3 * a + 2] - P[3 * b + 2]);
-      if (!(long > 0.02 * size)) continue;
+      if (!(long > 0.02 * size) || straight.has(keyOf(a, b))) continue;
       const pair = rim ? [spot(a), spot(b)].sort().join('|') : '';
       let u = onSheet([0, 1, 2].map((i) => U[3 * a + i] + U[3 * b + i]));
       if (rim) { const s = on(a); if (s >= 0 && s === on(b)) u = footOn(normals[s], u); }
       // (the hinge's points are the front leaf's: an edge from one of them to the back is on the back)
       const leaf = Math.max(piece[a], piece[b]), q = stand(u, leaf), off = Math.hypot(...[0, 1, 2].map((i) => q[i] - (P[3 * a + i] + P[3 * b + i]) / 2)), bends = rim && told.has(pair) ? told.get(pair) : off > 0.08 * long;
       if (rim) told.set(pair, bends);
-      if (!bends) continue;
+      if (!bends) { straight.add(keyOf(a, b)); continue; }
       any = true; e.mid = U.length / 3;
       U.push(...u); P.push(...q); piece.push(leaf); if (fade) fade.push((fade[a] + fade[b]) / 2);
     }
@@ -218,7 +246,7 @@ function finer(W, mesh, pos, stand, size) {
     const out = [];
     for (let t = 0; t < tri.length; t += 3) {
       const v = [tri[t], tri[t + 1], tri[t + 2]], m = [0, 1, 2].map((i) => edges.get(keyOf(v[i], v[(i + 1) % 3])).mid), many = m.filter((x) => x >= 0).length;
-      if (!many) { out.push(...v); continue; }
+      if (!many) { whole.push(...v); continue; }
       if (many === 3) { out.push(v[0], m[0], m[2], m[0], v[1], m[1], m[2], m[1], v[2], m[0], m[1], m[2]); continue; }
       // (turned so that its first edge is halved, and with two of them its last too)
       const i = many === 1 ? m.findIndex((x) => x >= 0) : (m.findIndex((x) => x < 0) + 2) % 3, [a, b, c] = [v[i], v[(i + 1) % 3], v[(i + 2) % 3]], ab = m[i], ca = m[(i + 2) % 3];
@@ -227,6 +255,7 @@ function finer(W, mesh, pos, stand, size) {
     }
     tri = out;
   }
+  tri = [...whole, ...tri];
   const n = U.length / 3, X = new Float64Array(3 * n), uv = new Float32Array(2 * n);
   for (let v = 0; v < n; v++) { const x = apply(W.A, [U[3 * v], U[3 * v + 1], U[3 * v + 2]]); if (piece[v]) x[0] = -x[0]; X.set(x, 3 * v); uv[2 * v] = x[0] / (1 + x[2]); uv[2 * v + 1] = x[1] / (1 + x[2]); }
   return { ...mesh, n, X, U: Float64Array.from(U), uv, piece: Uint16Array.from(piece), tri: Uint32Array.from(tri), ...(fade ? { fade: Float32Array.from(fade) } : {}) };
@@ -238,9 +267,6 @@ function finer(W, mesh, pos, stand, size) {
  * that does so nowhere. (With the needle's point at infinity in the half plane, 1 / t is a height, and the line stands above the arc by the square root's excess over 1.)
  */
 const upNeedle = (nd, at) => { const { t, w } = inNeedle(nd, at), h = 1 / t + 1 - Math.sqrt(1 + nd.mouth * nd.mouth * w * (1 - w)); return { t: h > 1 ? 1 / h : 1, w }; };
-
-/** How far a handle's tube is come up at the distance d from its cuff, `deep` the strip's own: evenly as a tube of one width has it. */
-const upTube = (d, deep) => 1 - Math.atan(Math.tanh(Math.max(0, d) / 2)) / Math.atan(Math.tanh(deep / 2));
 
 /**
  * The sheet of the cell W (makeWorld) on the ball of the pose.
@@ -314,7 +340,7 @@ export function ballSheet(pose, W, names, marks) {
   // ---- the crowns
   const reach = ballReach({ R: ball.R, ends: ball.ends.filter((e) => e.kind !== 'crown') }, HORN_LOG);
   if (!reach) return null;
-  const cellOnce = cellMesh(W, [...cusps, ...tips]), paper = { n: cellOnce.n, pos: new Float32Array(3 * cellOnce.n) };
+  const cellOnce = cellMesh(W, [...cusps, ...tips], ports.length ? rowsUp(ports.map((a) => a.tube)) : 1), paper = { n: cellOnce.n, pos: new Float32Array(3 * cellOnce.n) };
   for (let v = 0; v < cellOnce.n; v++) { const c = 1 / (1 + cellOnce.U[3 * v + 2]); paper.pos[3 * v] = c * cellOnce.U[3 * v]; paper.pos[3 * v + 1] = c * cellOnce.U[3 * v + 1]; }
   for (const a of crowns) {
     const run = read.mouths.find((x) => x.side === a.side), on = marks[a.mirror];

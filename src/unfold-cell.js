@@ -287,10 +287,11 @@ export function evenWithin(ring) {
   /** tan of half the angle two places are seen under (below 0 where the ring bows in and is seen from behind) */
   const seen = (ax, ay, ra, bx, by, rb) => (ra * rb - ax * bx - ay * by) / (ax * by - ay * bx || 1e-300);
   return (P, out) => {
+    // (square roots: this goes once round the ring for every point, and Math.hypot takes many times as long)
     const x = P[0] / P[2], y = P[1] / P[2], lx = X[n - 1] - x, ly = Y[n - 1] - y;
-    let tx = X[0] - x, ty = Y[0] - y, rt = Math.hypot(tx, ty), was = seen(lx, ly, Math.hypot(lx, ly), tx, ty, rt), W = 0, a = 0, b = 0;
+    let tx = X[0] - x, ty = Y[0] - y, rt = Math.sqrt(tx * tx + ty * ty), was = seen(lx, ly, Math.sqrt(lx * lx + ly * ly), tx, ty, rt), W = 0, a = 0, b = 0;
     for (let i = 0; i < n; i++) {
-      const j = i + 1 < n ? i + 1 : 0, nx = X[j] - x, ny = Y[j] - y, rn = Math.hypot(nx, ny), now = seen(tx, ty, rt, nx, ny, rn), w = (was + now) / Math.max(1e-300, rt);
+      const j = i + 1 < n ? i + 1 : 0, nx = X[j] - x, ny = Y[j] - y, rn = Math.sqrt(nx * nx + ny * ny), now = seen(tx, ty, rt, nx, ny, rn), w = (was + now) / Math.max(1e-300, rt);
       W += w; a += w * A[i]; b += w * C[i];
       tx = nx; ty = ny; rt = rn; was = now;
     }
