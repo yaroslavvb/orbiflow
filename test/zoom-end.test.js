@@ -8,8 +8,10 @@ import { createDisc } from '../src/disc.js';
 import { createPageCamera } from '../src/page-camera.js';
 import { createPageAsk } from '../src/page-ask.js';
 import { createPageState } from '../src/page-state.js';
-import { zoomToward } from '../src/chart-common.js';
-import { euclidChartGeom, euclidZoomEnd, euclidZoomMax, defaultRiemannView, projectEuclid, unprojectEuclid, stepRiemannView } from '../src/euclid-chart.js';
+import { onBall, zoomToward } from '../src/chart-common.js';
+import { computeCameraFidelityMotion } from '../src/fidelity.js';
+import { turnAngle } from '../src/gl-math.js';
+import { euclidChartGeom, euclidZoomEnd, euclidZoomMax, defaultRiemannView, projectEuclid, unprojectEuclid, riemannTurnPx, spinRiemannView, stepRiemannView } from '../src/euclid-chart.js';
 import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { makeModel } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
@@ -260,6 +262,26 @@ test('the slider and the keys go in about the middle of the picture, and so does
       disc.turnBy(0.3); pic.run();
       assert.ok(pic.apart(pic.at(...mid), was) < 0.5, 'and a turn by the card is about it too');
     } finally { pic.end(); }
+  }
+});
+
+test('what the shutters and the meters take for the way of a turn, a slide and a zoom is what the picture shows of it, and not what the ball\'s far edge goes', () => {
+  const [W, H] = SIZES.laptop, one = euclidChartGeom('riemann', W, H, { riemannView: FAR_ASIDE });
+  for (const zoom of [0.5, 1, 4, 60, 1000]) for (const [x, y] of [[W / 2, H / 2], [600, 700], [1250, 300]]) for (const what of ['turn', 'slide', 'zoom']) {
+    // (the ball as a zoom about (x, y) has it, then a step of the hand there)
+    const was = euclidChartGeom('riemann', W, H, { riemannView: FAR_ASIDE, zoom, panX: (x - one.cx) * (1 - zoom), panY: (y - one.cy) * (1 - zoom) }), by = what === 'zoom' ? 1.01 : 1;
+    const on = (G, px, py) => onBall((px - G.cx) / G.Rpx, (G.cy - py) / G.Rpx), held = on(was, x, y), R = what === 'turn' ? spinRiemannView(FAR_ASIDE, 0.01, held) : what === 'slide' ? stepRiemannView(FAR_ASIDE, held, on(was, x + 6, y + 4)) : FAR_ASIDE;
+    const G = euclidChartGeom('riemann', W, H, { riemannView: R, zoom: zoom * by, panX: (x - one.cx) * (1 - zoom * by), panY: (y - one.cy) * (1 - zoom * by) });
+    let far = 0;
+    for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24; j++) {
+      const px = (W * i) / 24, py = (H * j) / 24, p = on(G, px, py); if (!p[2]) continue;
+      const q = [0, 1, 2].map((k) => R[k] * p[0] + R[3 + k] * p[1] + R[6 + k] * p[2]), b = [0, 1].map((k) => FAR_ASIDE[3 * k] * q[0] + FAR_ASIDE[3 * k + 1] * q[1] + FAR_ASIDE[3 * k + 2] * q[2]);
+      far = Math.max(far, Math.hypot(was.cx + was.Rpx * b[0] - px, was.cy - was.Rpx * b[1] - py));
+    }
+    const says = riemannTurnPx(G, FAR_ASIDE, W, H), met = computeCameraFidelityMotion({ kind: 'E', chart: 'riemann', W, H, Rpx: G.Rpx, zoom: zoom * by, prevZoom: zoom, riemannView: R, prevRiemannView: FAR_ASIDE, ballAt: [G.cx, G.cy] }), name = `${zoom} times, a ${what} at ${x}, ${y}: ${far.toFixed(1)} px`;
+    if (what === 'zoom') { if (zoom >= 4) assert.ok(met.zoomPx > 0.8 * far && met.zoomPx < 2.6 * far, `${name}, the meter ${met.zoomPx.toFixed(1)}`); assert.equal(says, 0); continue; }
+    assert.ok(says > 0.999 * far && says < 1.5 * far + 0.1 && Math.abs(met.flowPx / says - 1) < 1e-9, `${name}, says ${says.toFixed(1)}, the meter ${met.flowPx.toFixed(1)}`);
+    if (zoom <= 1) assert.ok(Math.abs(says / (turnAngle(R, FAR_ASIDE) * G.Rpx) - 1) < 1e-6, `${name}: all of the ball is in the picture, and its edge counts`);
   }
 });
 

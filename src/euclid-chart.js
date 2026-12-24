@@ -211,6 +211,25 @@ export function spinRiemannView(R, angle, at = null) {
   return fixSO3(mul3(axisTurn(x, y, z, angle), base));
 }
 
+/**
+ * How far the turn of that sphere from the view `was` to G's own takes the picture, px: no less than the place in it that goes farthest. Where
+ * the ball is no larger than the picture that is its edge. Far in, two fingers' turn about a place between them takes the picture a few px, and
+ * the edge, far outside it, thousands.
+ */
+export function riemannTurnPx(G, was, W, H) {
+  const now = G.riemannView, w = [0, 0, 0], at = (x, y) => onBall((x - G.cx) / G.Rpx, (G.cy - y) / G.Rpx);
+  if (!now || !was) return 0;
+  // (w: the turn's axis, as long as the sine of its angle)
+  let cos = -0.5;
+  for (let k = 0; k < 3; k++) {
+    const a = [was[k], was[3 + k], was[6 + k]], b = [now[k], now[3 + k], now[6 + k]], c = cross3(a, b);
+    cos += 0.5 * dot3(a, b); for (let i = 0; i < 3; i++) w[i] += 0.5 * c[i];
+  }
+  const sin = Math.hypot(...w), mid = at(0.5 * W, 0.5 * H), goes = sin > 1e-15 ? Math.hypot(...cross3(w, mid)) / sin : 1;
+  const reach = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(...at(x, y).map((v, i) => v - mid[i]))));
+  return Math.atan2(sin, cos) * Math.min(1, goes + reach) * G.Rpx;
+}
+
 // ---- Chart geometry & projections ----
 
 /**

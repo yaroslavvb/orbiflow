@@ -297,7 +297,15 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
   assert.ok(uniforms.get('uDPhi') > 0, 'coupled pan + phase sweep keeps uDPhi > 0');
   assert.ok(uniforms.get('uBack').some((v) => v > 0), 'coupled pan + phase sweep passes non-zero trailing uBack');
 
-  // 8) shutter=0 disables both spatial and phase sweeps
+  // 8) A zoom about a place far from the ball's own middle, a hundred times in: the middle goes by hundreds of px in the exposure, and that place stands in all of it
+  const at = [300, 200], about = (zoom) => euclidChartGeom('riemann', 443, 771, { subtype: 'wallpaper', zoom, panX: (at[0] - 443 / 2) * (1 - zoom), panY: (at[1] - 771 / 2) * (1 - zoom) });
+  const look = { set, W: 443, H: 771, dpr: 2, V: V0, kinds: kRest3, still: true, dark: true, ground: [19, 19, 23], shutter: 2 };
+  P.forget(); P.draw({ ...look, G: about(100), at: 300 }); P.draw({ ...look, G: about(103), at: 316.7 });
+  const mids = uniforms.get('uMid'), radii = [3, 7, 11].map((i) => uniforms.get('uV')[i]), places = radii.map((r, j) => [(at[0] - mids[2 * j]) / r, (771 - at[1] - mids[2 * j + 1]) / r]);
+  assert.ok(P.taps() > 0 && radii[0] < 0.98 * radii[2] && Math.hypot(mids[0] - mids[4], mids[1] - mids[5]) > 300, `the ball grew about it: ${radii}, ${mids}`);
+  for (const p of places) assert.ok(Math.hypot(p[0] - places[2][0], p[1] - places[2][1]) * radii[2] < 0.05, `it is at ${places}`);
+
+  // 9) shutter=0 disables both spatial and phase sweeps
   uniforms.clear();
   assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Griem, V: [1, 0, 0.24, 0, 1, 0, 0, 0, 1], kinds: kRest3, still: false, dark: true, ground: [19, 19, 23], shutter: 0, open: 0.0167, period: 6, at: 250 }), true);
   assert.equal(uniforms.get('uTaps'), 0);
