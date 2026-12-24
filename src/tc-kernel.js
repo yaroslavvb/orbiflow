@@ -22,8 +22,8 @@
 
 import { flipOf, mulInto, turnOf } from './hyp.js';
 import {
-  I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, cayleyBall, wordOf, mapBall, relationLattice, latticeAdd, dirichletFaces, dirichletCell,
-  standardGens, smallerSets, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
+  I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, inSteps, cayleyBall, cayleyBallBy, wordOf, mapBall, relationLatticeBy, latticeAdd, dirichletFaces, dirichletCell,
+  standardGensBy, smallerSetsBy, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
 } from './tc-group.js';
 import { tcGet, tcImages, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, TC_PERIOD } from './tc-store.js';
 import { TURN_MAX_WALLS } from './tc-turn.js';
@@ -61,20 +61,29 @@ function symPlane(d, s) {
   return [A[0], A[1], t0 * d.e1[0] + t1 * d.e2[0], A[2], A[3], t0 * d.e1[1] + t1 * d.e2[1], 0, 0, 1];
 }
 
+// (the groups of the last few hyperbolic pieces, by their walls. The fluid makes its piece anew at each press on a chip
+//  of the card, and it is the same piece to the bit: its generators, its relations and its smaller sets, 60 ms of work
+//  on `oo` and 150 on `ooo` on an Intel Mac, were found again for each, until 23 Dec 2026)
+const groups = new Map(), GROUPS_KEPT = 6;
+
 /**
  * The group of a surface as the fluid's own domain `base` has it (not a kernel's): its point p0, the symmetries
- * across the walls of the piece round p0 (`faces`), and the standard generators. Kept on the domain.
- *   { kind, p0, scale, reach, els (E: the elements near p0, S: all; H: null), faces: [M…], std: [{ M, what, move }…] }
+ * across the walls of the piece round p0 (`faces`), and the standard generators. Kept on the domain; a hyperbolic
+ * piece built again has the group it had.
+ *   { kind, p0, scale, reach, els (E: the elements near p0, S: all; H: null), faces: [M…], std: [{ M, what, move }…],
+ *     small: the smaller sets of generators, found: how far each of the two and the relations between `std` are found }
  */
 export function tcGroup(base) {
   if (!base || base.tc) return null;
   if (base._tcGroup) return base._tcGroup;
   const kind = base.kind;
-  let p0, scale = 1, reach = Infinity, els = null, faces;
+  let p0, scale = 1, reach = Infinity, els = null, faces, walls = '';
   if (kind === 'H') {
     if (!base.walls || !base.walls.length) return null;
     p0 = [0, 0, 1];
     faces = base.walls.map((w) => Array.from(w.g));
+    walls = String(faces);
+    if (groups.has(walls)) return keptOn(base, groups.get(walls));
     let far = 0;
     for (const M of faces) far = Math.max(far, moveOf('H', M, p0));
     reach = Math.min(13, 2.5 * far + 2);
@@ -123,28 +132,35 @@ export function tcGroup(base) {
     reach = 12 * scale;
   } else return null;
   // (the standard generators are found when they are first asked for: the Clocks with no assignment on need the
-  // walls alone, and on a surface of handles the generators take a third of a second to find, `ooo`, or most of
-  // one, `oooo`: every step of a slider there waited that long for a print that never read them)
-  const grp = { kind, p0, scale, reach, els, faces, small: undefined, rows: new Map(), words: null };
-  let std = null;
-  Object.defineProperty(grp, 'std', { enumerable: true, configurable: true, get: () => (std || (std = standardGens(kind, p0, faces, { scale, reach }))) });
-  Object.defineProperty(base, '_tcGroup', { value: grp, enumerable: false, writable: true });
-  return grp;
+  // walls alone, and on a surface of handles the generators took a third of a second to find, `ooo`, or most of
+  // one, `oooo`: every step of a slider there waited that long for a print that never read them. The relations and the
+  // smaller sets too; or each a step at a time before anybody asks, tcAhead, and it is gone on with from there)
+  const found = { std: inSteps(standardGensBy(kind, p0, faces, { scale, reach })) };
+  const grp = { kind, p0, scale, reach, els, faces, rows: new Map(), words: null, found, get std() { return found.std.get(); }, get small() { return found.small.get(); } };
+  found.rows = inSteps(rowsBy(grp));
+  found.small = inSteps(smallBy(grp, base.tcSig || ''));
+  if (walls) {
+    groups.set(walls, grp);
+    if (groups.size > GROUPS_KEPT) groups.delete(groups.keys().next().value);
+  }
+  return keptOn(base, grp);
 }
+const keptOn = (base, grp) => { Object.defineProperty(base, '_tcGroup', { value: grp, enumerable: false, writable: true }); return grp; };
 
 /**
  * Each wall of the surface's piece in the letters of the standard generators (null for one that was not found). They are
  * walked over, the nearest words first, and the walk ends as soon as it has the walls. Where it has not within 2000
  * elements, a wall is a product of two that it came to, which is twice as many letters as it has walked: on `oof`, two
  * handles and a funnel, and here and there along a slider of ∞∞∞∞, oo or o2222, the last wall did not come within 8000,
- * and the card then said that the generators did not reach every wall.
+ * and the card then said that the generators did not reach every wall. In steps.
  */
-function wallWords(grp) {
-  for (const most of grp.words ? [] : [2000, 8000]) {
-    const ball = cayleyBall(grp.kind, grp.p0, grp.std.map((g) => g.M), {
+function* wallWordsBy(grp) {
+  let words = grp.words;
+  for (const most of words ? [] : [2000, 8000]) {
+    const ball = yield* cayleyBallBy(grp.kind, grp.p0, grp.std.map((g) => g.M), {
       maxDepth: grp.kind === 'S' ? 60 : 12, maxCount: most, reach: grp.reach, scale: grp.scale, want: grp.faces,
     });
-    grp.words = grp.faces.map((M, i) => {
+    words = grp.faces.map((M, i) => {
       if (ball.wantIdx[i] >= 0) return wordOf(ball, ball.wantIdx[i]);
       for (let e = 1; e < ball.list.length; e++) {
         const rest = ball.find(mul3(invIso(grp.kind, ball.list[e].M), M));
@@ -152,10 +168,12 @@ function wallWords(grp) {
       }
       return null;
     });
-    if (grp.words.every(Boolean)) break;
+    if (words.every(Boolean)) break;
   }
-  return grp.words;
+  return (grp.words = words);
 }
+
+const wallWords = (grp) => inSteps(wallWordsBy(grp)).get();
 
 /** The same for a piece, by its walls' order (for the checks: the product of each word is the wall). */
 export const tcWallWords = (base) => { const grp = tcGroup(base); return grp && wallWords(grp); };
@@ -187,9 +205,8 @@ const isNothing = (kind, D, tol, scale = 1) => {
  *   { words, whole }   whole: every wall is a side of the piece as the chart has it and has its word, so no corner
  *                      was missed. (A sphere's piece can reach beyond the chart; its ball is the whole group.)
  */
-export function tcRelations(base) {
-  const grp = tcGroup(base);
-  if (!grp) return { words: [], whole: false };
+export const tcRelations = (base) => { const grp = tcGroup(base); return grp ? relationsOf(grp) : { words: [], whole: false }; };
+function relationsOf(grp) {
   if (grp.rels) return grp.rels;
   const kind = grp.kind, F = grp.faces, nF = F.length, std = grp.std, scale = grp.scale;
   const words = [];
@@ -266,21 +283,24 @@ export function tcRelations(base) {
 // its bound is not made again on the same surface reshaped, unless that surface has given a smaller set before)
 const noSmall = new Set(), someSmall = new Set();
 
-/** The smaller sets of generators of a surface, looked for once on each piece. */
-function smallOf(base, grp) {
-  if (grp.small === undefined) {
-    const sig = base.tcSig || '';
-    // (no use looking where the maps into Z/p already ask for every generator: a torus, ∗2222, a surface of handles)
-    const k = grp.std.length, least = k >= 2 && k <= 5 ? rankBound(tcRows(base, 0), k) : k;
-    if (!(least < k) || (sig && noSmall.has(sig))) grp.small = [];
-    else {
-      const stats = {};
-      grp.small = smallerSets(grp.kind, grp.p0, grp.std.map((g) => g.M), { scale: grp.scale, reach: grp.reach, max: 1, stats });
-      if (sig && grp.small.length) someSmall.add(sig);
-      else if (sig && stats.capped && !someSmall.has(sig)) noSmall.add(sig);
-    }
-  }
-  return grp.small;
+/** The smaller sets of generators of a surface, looked for once on each piece. In steps. */
+function* smallBy(grp, sig) {
+  // (no use looking where the maps into Z/p already ask for every generator: a torus, ∗2222, a surface of handles)
+  const k = grp.std.length, least = k >= 2 && k <= 5 ? rankBound(grp.found.rows.get(), k) : k;
+  if (!(least < k) || (sig && noSmall.has(sig))) return [];
+  const stats = {}, small = yield* smallerSetsBy(grp.kind, grp.p0, grp.std.map((g) => g.M), { scale: grp.scale, reach: grp.reach, max: 1, stats });
+  if (sig && small.length) someSmall.add(sig);
+  else if (sig && stats.capped && !someSmall.has(sig)) noSmall.add(sig);
+  return small;
+}
+
+/**
+ * One step more of what the card asks first of a piece: its generators, the relations between them, its smaller sets.
+ * Whether there was one to make.
+ */
+export function tcAhead(base) {
+  const grp = tcGroup(base);
+  return !!grp && [grp.found.std, grp.found.rows, grp.found.small].some((part) => part.on());
 }
 
 /**
@@ -292,7 +312,7 @@ export function tcGenSets(base) {
   if (!grp) return [];
   const named = (list) => list.map((g, i) => ({ ...g, name: LETTERS[i] }));
   const sets = [named(grp.std.map((g, i) => ({ M: g.M, what: g.what, move: g.move, word: [[i, 1]] })))];
-  for (const s of smallOf(base, grp)) {
+  for (const s of grp.small) {
     sets.push(named(s.mats.map((M, i) => ({ M, what: describeIso(grp.kind, M), move: moveOf(grp.kind, M, grp.p0), word: s.words[i] }))));
   }
   return sets;
@@ -335,6 +355,24 @@ function latticeHas(basis, vIn) {
   return true;
 }
 
+/** The rows of the standard generators (tcRows says of what). `signs`: +1 for each, and −1 for one that turns time round. In steps. */
+function* rowsBy(grp, signs = null) {
+  const basis = [], mats = grp.std.map((g) => g.M), k = mats.length;
+  const ball = yield* cayleyBallBy(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 9, maxCount: 6000, reach: grp.reach, scale: grp.scale });
+  for (const v of yield* relationLatticeBy(ball, signs)) basis.push({ piv: v.findIndex((x) => x), v });
+  for (const { w, n } of orderWords(grp.kind, mats)) {
+    latticeAdd(basis, signs ? twistSums(Array.from({ length: n }, () => w).flat(), signs, k).c : twistSums(w, null, k).c.map((x) => x * n));
+  }
+  // (and the relations the piece itself shows, tcRelations: a ball does not reach round the long ones. One that the
+  //  rows have already is not put to them again: where nothing was missing they stay as they were)
+  yield* wallWordsBy(grp);
+  for (const w of relationsOf(grp).words) {
+    const v = twistSums(w, signs, k).c;
+    if (!latticeHas(basis, v)) latticeAdd(basis, v);
+  }
+  return basis.map((r) => r.v);
+}
+
 /**
  * The lattice of relations between a set of generators, counted off (tc-group.js, relationLattice): offsets d fit
  * the group when r · d = 0 (mod n) for every row r. For the standard set: from a ball of the group and from what the
@@ -351,24 +389,14 @@ export function tcRows(base, set = 0, rev = null) {
   const grp = tcGroup(base);
   if (!grp) return [];
   const turned = Array.isArray(rev) && rev.some(Boolean);
+  if (!set && !turned) return grp.found.rows.get();
   const key = turned ? set + '|' + rev.map((x) => (x ? 1 : 0)).join('') : set;
   if (grp.rows.has(key)) return grp.rows.get(key);
-  const basis = [], sg = (list) => list.map((x) => (x ? -1 : 1));
-  if (!set) {
-    const mats = grp.std.map((g) => g.M), k = mats.length, signs = turned ? sg(Array.from({ length: k }, (_, i) => rev[i])) : null;
-    const ball = cayleyBall(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 9, maxCount: 6000, reach: grp.reach, scale: grp.scale });
-    for (const v of relationLattice(ball, signs)) basis.push({ piv: v.findIndex((x) => x), v });
-    for (const { w, n } of orderWords(grp.kind, mats)) {
-      latticeAdd(basis, signs ? twistSums(Array.from({ length: n }, () => w).flat(), signs, k).c : twistSums(w, null, k).c.map((x) => x * n));
-    }
-    // (and the relations the piece itself shows, tcRelations: a ball does not reach round the long ones. One that the
-    //  rows have already is not put to them again: where nothing was missing they stay as they were)
-    for (const w of tcRelations(base).words) {
-      const v = twistSums(w, signs, k).c;
-      if (!latticeHas(basis, v)) latticeAdd(basis, v);
-    }
-  } else {
-    const small = smallOf(base, grp)[set - 1];
+  const sg = (list) => list.map((x) => (x ? -1 : 1));
+  let rows;
+  if (!set) rows = inSteps(rowsBy(grp, sg(Array.from({ length: grp.std.length }, (_, i) => rev[i])))).get();
+  else {
+    const basis = [], small = grp.small[set - 1];
     if (!small) return [];
     const k = grp.std.length, ks = small.mats.length;
     // (each standard generator is a word in the set's, and turns time round as that word does)
@@ -378,8 +406,8 @@ export function tcRows(base, set = 0, rev = null) {
     const W = small.words.map((w) => twistSums(w, sStd, k).c), B = back.map((b) => b.c);   // W: ks × k, B: k × ks
     for (const r of tcRows(base, 0, sStd && sStd.map((x) => (x < 0 ? 1 : 0)))) latticeAdd(basis, Array.from({ length: ks }, (_, i) => r.reduce((a, x, j) => a + x * B[j][i], 0)));
     for (let i = 0; i < ks; i++) latticeAdd(basis, Array.from({ length: ks }, (_, l) => W[i].reduce((a, x, j) => a + x * B[j][l], 0) - (i === l ? 1 : 0)));
+    rows = basis.map((r) => r.v);
   }
-  const rows = basis.map((r) => r.v);
   grp.rows.set(key, rows);
   if (grp.rows.size > 80) grp.rows.delete([...grp.rows.keys()].find((x) => typeof x === 'string'));
   return rows;
@@ -429,7 +457,7 @@ export function tcChecker(base, set) {
     if (set) {
       // (a smaller set: each standard generator is a word in it, and has that word's value; the set's own members,
       // words in the standard ones, must then come out with the values they were given)
-      const small = smallOf(base, grp)[set - 1];
+      const small = grp.small[set - 1];
       std = small.back.map((w) => valueOfWord(w, images, m));
       for (let i = 0; i < images.length; i++) {
         if (valKey(valueOfWord(small.words[i], std, m)) !== valKey(images[i])) return { ok: false, bad: LETTERS[i] + ' does not come out with its own value', std: null };
@@ -506,7 +534,7 @@ export function tcMend(base, set, images, m, gen, { most = 720, tries = 60000, c
   const verify = check || tcChecker(base, set);
   const first = verify(images, m);
   if (first.ok) return { ok: true, perms: images.map((v) => v.p.slice()), moved: 0, changed: [] };
-  const n = images[0].p.length, mats = grp.std.map((g) => g.M), small = set ? smallOf(base, grp)[set - 1] : null;
+  const n = images[0].p.length, mats = grp.std.map((g) => g.M), small = set ? grp.small[set - 1] : null;
   const orders = orderWords(grp.kind, mats), id = { p: permId(n), t: 0 };
   // (what the generators and their products of two show by what they are: cheap, and no set that fails it fits)
   const quick = (vals) => {

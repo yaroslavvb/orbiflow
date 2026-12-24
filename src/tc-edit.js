@@ -19,7 +19,7 @@ const delaysOn = (v) => (v.a.m === v.m ? pad(v.a.time, v.k) : new Array(v.k).fil
 
 /**
  * page: the page's state; view(): what the card shows (tc-look.js); say(text): the card's line says it for a moment;
- * render(force): the card is written again; dropRow(): no generator is drawn over the picture any more;
+ * render(): the card is looked at again (after a press the card writes itself); dropRow(): no generator is drawn over the picture any more;
  * tellNoop(control, reason): the press changed nothing; onChange?(): told after each assignment.
  */
 export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onChange = null }) {
@@ -188,7 +188,7 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     } else if (fix.sure) {
       say(`No coloring of this surface has ${shown(v, gen).label} = ${permCycles(p)}`);
       tellNoop('tc-perm', 'impossible');
-    } else { draft = { sig: v.sig, set: v.set || 0, n, perms, bad: ck.bad }; render(true); }
+    } else draft = { sig: v.sig, set: v.set || 0, n, perms, bad: ck.bad };
   }
 
   return {

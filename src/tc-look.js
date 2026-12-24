@@ -2,7 +2,7 @@
 // the assignment that is on, and which counts have anything to set.
 
 import { tcGet, tcFresh } from './tc-store.js';
-import { tcGroup, tcGenSets, tcRows, tcTurnings } from './tc-kernel.js';
+import { tcAhead, tcGroup, tcGenSets, tcRows, tcTurnings } from './tc-kernel.js';
 import { offsetsOpen, countOpen, permId } from './tc-group.js';
 import { tcSigOf } from './fluid-domain.js';
 import { createGenNamer, namesOf, wordName } from './gen-names.js';
@@ -29,6 +29,7 @@ const bareView = (a) => ({
  *                   { sig, base, sets, set, gens, names, setNames, rows, trows, rev, pat, turnings, canTurn, a, k, n, m,
  *                   off (why nothing can be set, or ''), wait? (the fluid's piece is not there yet), and openingOf's }
  *   countsOf(v, dis) which counts have anything to set in it: hasSet(colors), hasTime(parts of the period)
+ *   lookBy(base)    look() for a piece that has just come, in steps: what it finds is kept, and look() has it at once
  */
 export function createTcLook({ page, getBase }) {
   const openMemo = { key: '', at: new Map() };   // (which counts have anything to set, for the surface and set that are up)
@@ -86,6 +87,15 @@ export function createTcLook({ page, getBase }) {
     return { sig, base, sets, set, gens, names: setNames[set] || [], setNames, rows, trows, rev, pat, turnings: turnMemo.list, canTurn: turnMemo.can, a, k, off, ...o, n: a.n > 1 ? a.n : o.turn || COLOR_COUNTS[0], m: a.m > 1 ? a.m : o.part || TIME_PARTS[0] };
   }
 
+  function* lookBy(base) {
+    while (tcAhead(base)) yield;
+    namesFor(page.view.m, base, tcGroup(base), tcGenSets(base)); yield;
+    const v = look(), { hasSet, hasTime } = countsOf(v, !!v.off);
+    for (const n of COLOR_COUNTS) { yield; hasSet(n); }
+    for (const n of TIME_PARTS) { yield; hasTime(n); }
+    return v;
+  }
+
   // (a count that gives no generator an offset to take has nothing to set, and its chip is gray: his note of Fri 11
   //  Dec 2026, 11:36, "if a period has no possible settings, gray it out". Found once for a surface and a set of
   //  generators, and kept: the relations do not change under the sliders.)
@@ -107,5 +117,5 @@ export function createTcLook({ page, getBase }) {
     return { hasSet, hasTime };
   }
 
-  return { look, countsOf };
+  return { look, lookBy, countsOf };
 }

@@ -17,7 +17,7 @@ import { kernelDomainH } from './fluid-domain-kernel.js';
 import { nowMs } from './browser.js';
 
 export { MAX_FLUID_WALLS, star238cWallSwapsFromMats, applyColorSwap };
-export { tcSigOf, tcKeySuffix, tcAddressText, domainShapeKey } from './fluid-domain-key.js';
+export { tcSigOf, tcKeySuffix, tcAddressText, domainShapeKey, shapeOfKey } from './fluid-domain-key.js';
 export { ROSETTE_RIM, ROSETTE_FADE, ROSETTE_SYMS } from './fluid-domain-flat.js';
 export { MAX_FLUID_CUSPS } from './fluid-domain-cusps.js';
 export { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
