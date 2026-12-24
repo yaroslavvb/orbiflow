@@ -26,6 +26,7 @@ import { tcSigOf } from './fluid-domain.js';
 import { skinParts, skinPrint } from './skin-print.js';
 import { nearCopies, reachOf } from './printed-near.js';
 import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
+import { countOf } from './open-count.js';
 import { poleOf } from './disc-pole.js';
 import { roundPicture } from './open-picture.js';
 import { inv3, mul3 } from './gl-math.js';
@@ -575,6 +576,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     /** Does its last picture stand over a Pattern in another chart, and go? */
     get goes() { return !!going; },
     follow() { if (lined && page.print.torusMode === 'tiled') edgesOver(); else if (plain() && journey) { zoom = page.view.patZoom; standShape(); } },
+    /** What there is of the open tile and of its copies now (open-count.js), for the page to say of itself; null where no figure of its own is open. */
+    count() { const open = lined ? opening() : journey && shape && opensOnStage(shape.id) ? opening() : null; return open && countOf(open, lined ? 0 : journey.t, lined ? 1 : journey.tile); },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.view[8])) : 0; },
     /**

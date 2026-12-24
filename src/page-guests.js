@@ -142,6 +142,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           torus: () => (ownOpening() || (stage.setTorusUnfold && parts.surfaceViews.now() && parts.surfaceViews.now() === printedShape(page.view.m))) && (print.unpainted ? 'plane' : print.kind),
           own: ownOpening,
           makeOwn: (ms) => makeSome(page.view.m, ms, poleOf(page.view.chartKind)),
+          // (what the stage has of the open tile and its copies, and where a place of the picture that it opens into stands: for unfold.state())
+          count: () => parts.loop.torusPrint.count(),
+          spot: (p) => stage.spot?.(p) ?? null,
           exposure: () => stage.blurInfo?.(),
           unroll: (journey) => {
             parts.loop.torusPrint.unfold(journey);

@@ -360,6 +360,7 @@ function middleOf(kappa, uv) {
 /** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. */
 export function createPrintPass(gl, program, unit, edges = null) {
   const { p, u } = program;
+  let seat = null;
   const buffers = Array.from({length: 4}, () => gl.createBuffer()), blank = gl.createBuffer();
   // All that this program draws has its corners laid out in one way, whichever of the four slots it reads: a figure, one in
   // parts, the flat copies, the whole sheet. To the graphics driver another layout is another program, and it builds what it
@@ -462,6 +463,7 @@ export function createPrintPass(gl, program, unit, edges = null) {
   function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null } = {}) {
     const { shape, t, tile, plain } = frame, copy = tile > 0, opens = !!shape.opens;
     const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
+    seat = t > 0 ? null : { x: w * (1 + f.shiftX) / 2, y: h / 2, unit: (w * f.x / 2) * (copy || !f.kappa ? 1 : shape.copies?.grown?.(0) ?? 1), M: f.kappa || !f.camera ? I3 : f.camera };
     const whole = f.full || frame.lines ? shape.whole?.() ?? shape.copies : null;
     const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over, over ? whole : shape.copies); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over, f.ball), over }); };
     gl.useProgram(p); common(program);
@@ -601,6 +603,8 @@ export function createPrintPass(gl, program, unit, edges = null) {
       triangles(m.tri, count);
     }
   }
+  /** Where a place of the flat picture stands as it was last drawn, css px: of the disc itself, whose radius is one, or of the plane that the tile lies in. null while the figure is still on its way. */
+  draw.spot = ([x, y]) => { if (!seat) return null; const q = apply(seat.M, [x, y, 1]); return { x: seat.x + q[0] * seat.unit, y: seat.y - q[1] * seat.unit }; };
   /** The first draws that belong to this pass (gl3.js, "what the stage is made of, and when"): 0, with this program, three corners in one place; 1 and 2, of the edges. */
   draw.first = (wear, n = 0) => { if (n) { edges?.first(n === 2); return; } gl.useProgram(p); wear.look(u); gl.bindVertexArray(sheet); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   return draw;
