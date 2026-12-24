@@ -21,7 +21,7 @@ import { coatGround, coatPixels } from './plan-surface.js';
 import { density, nowMs, screenDensity, setCoatDensity } from './browser.js';
 import { begunLate } from './rhythm.js';
 import { createCanvasBytes } from './canvas-bytes.js';
-import { engineDraws, isFlow, takesTc, usesScrollLayout } from './print-kinds.js';
+import { engineDraws, inksCopies, isFlow, takesTc, turnsBands, usesScrollLayout } from './print-kinds.js';
 import { tcApplies } from './tc-kernel.js';
 import { tcSigOf } from './fluid-domain.js';
 import { skinParts, skinPrint } from './skin-print.js';
@@ -354,12 +354,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    */
   function alike(model) {
     if (model.st.colorSym || (takesTc(page.print.kind) && tcApplies(tcSigOf(model)))) return false;
-    return (page.print.kind === 'kagome' && weaveKeeps(model)) || true;
+    return (turnsBands(page.print.kind) && weaveKeeps(model)) || true;
   }
   /** Has the print other colours in a copy that is a mirror image? (Pebbles, where two of them that touch over a mirror are not to have one colour) It is told by the list that was drawn last. */
   let inkOf = null, inked = false;
   function otherInk() {
-    const list = page.print.kind === 'pebbles' ? page.pane?.collar ?? null : null;
+    const list = inksCopies(page.print.kind) ? page.pane?.collar ?? null : null;
     if (list !== inkOf) { inkOf = list; inked = turnsInk(list); }
     return inked;
   }
