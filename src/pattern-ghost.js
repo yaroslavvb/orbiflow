@@ -76,6 +76,7 @@ export function createPatternGhost({
       blurActive: shutter.active, generatorDraw: marks.drew, unblurredMarks: marks.sharp, ...(marks.sharp ? { ghostSource: 'generators' } : {}),
       blurTaps: shutter.taps, blurPasses: shutter.passes, blurJitter: shutter.jitter,
       tentTravel: motion?.flowTaps?.tentTravel, prevTravel: motion?.flowTaps?.prevTravel, blurSteps: shutter.steps,
+      strayLight: motion?.flowTaps?.stray,
       // (the picture's shorter side: what the eye has to follow a point across)
       spanPx: Math.min(box?.width > 0 ? box.width : 800, box?.height > 0 ? box.height : 600),
     });

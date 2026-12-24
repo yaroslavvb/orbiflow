@@ -17,6 +17,7 @@ import { createSquareFbo, createZoomRuntime, createZoomFilm } from './fluid-zoom
 import { zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
 import { createHypSync, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
 import { createHypWalls, createCoarseSplat, createFilmFrames } from './fluid-hyp-zoom-parts.js';
+import { createInkGrain } from './fluid-hyp-grain.js';
 import {
   HYP_ZOOM_PASSES, HYP_ZOOM_SPLAT_VEL_FS, HYP_ZOOM_SPLAT_DYE_FS, SPLAT_BLIT_FS, HYP_ZOOM_INK, HYP_ZOOM_TURN_SHOW_FS,
 } from './fluid-hyp-zoom-shaders.js';
@@ -106,7 +107,8 @@ export function createFluidHypZoomGL(
   // (what the anchor's lever in step is handed, and its memory: hypAnchorCadence of src/plan-fluid-parts.js)
   const anchorS = { ...base, anchorDirty: true, iters: 0, anchorTick: 0 };
   const parentCrispNow = () => (st.multiscale ? PARENT_CRISP : ONE_SCALE.parentCrisp);
-  const sync = createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill: fillWindow });
+  const grain = createInkGrain();
+  const sync = createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill: fillWindow, grain });
 
   /** Where the window lies on its chart. */
   function bindWin(u) {
@@ -223,6 +225,7 @@ export function createFluidHypZoomGL(
   const baseMethods = methods(() => {
     rt.releaseSpareDye();
     sync.forget();
+    grain.forget();
     projectedSize = 0;
     sinceInk = 0;
     film.off(); frames.forgetMark();
@@ -255,6 +258,8 @@ export function createFluidHypZoomGL(
       return 0.85 * step * (2 / Math.max(0.08, 1 - (half[0] * half[0] + half[1] * half[1])));
     },
     childInvC: () => win.Cinv,
+    /** The part of the window's picture, 0 to 1, whose ink is coarse: what the page's meter asks (fluid-hyp-grain.js). */
+    coarseInk: grain.coarse,
     /**
      * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the
      * engine's (fluid-turn-gl.js, layer()), or null where none is shown; `warm`: a film may come, so the program is
@@ -335,6 +340,7 @@ export function createFluidHypZoomGL(
       const lockFrac = lockFactorNow(st.detailTimer);
       const oneScaleTaper = st.multiscale || win.halfR >= 0.15 ? 1.0 : Math.max(0.0, Math.min(1.0, (win.halfR - 0.03) / 0.12));
       const anchorRate = (st.multiscale ? ANCHOR_RATE : ONE_SCALE.anchorRate) * oneScaleTaper;
+      grain.heal(Math.exp(-anchorRate * dt));
       const { vel } = rt.getFbos();
 
       // One scale projects parent flow, with no local velocity solve. The

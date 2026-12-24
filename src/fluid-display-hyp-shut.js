@@ -24,6 +24,7 @@ import { bindLinMipUniforms } from './fluid-display-mip.js';
 import { uhpPeriodPx } from './fluid-display-hyp-uv.js';
 import { frameShutStep, softEndOf, bindTapLight } from './fluid-display-exposure.js';
 import { countPasses } from './fluid-display-metrics.js';
+import { strayLight } from './fluid-hyp-source.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 
 const ZERO_FLOW_X = Object.freeze({ k: 0, br: 0, bi: 0 });
@@ -356,6 +357,15 @@ function exposeHypFlow(ctx, frame, F, f) {
   history.pivotX = (G.deep ? W * 0.5 : cx) - (before.zoomOffsetX || 0);
   history.pivotY = (G.deep ? H * 0.5 : cy) - (before.zoomOffsetY || 0);
   countPasses(ctx, p.passes);
+  // (a view deep in the plane has a flow of its own, along a radius, and so has a zoom: their pictures are right as they are)
+  tellStray(ctx, F, G.deep || f.radial ? 0 : strayLight(G, W, H, f.flowX, p.reachT, p.soft));
+}
+
+// How much of the frame's light belongs elsewhere (ghost-model.js, STRAY_SEEN): the shutter's part of it, `share`, or the
+// fine window's, whose ink may be coarse (fluid-hyp-grain.js), by the weight the window was shown with.
+function tellStray(ctx, F, share) {
+  const coarse = F.hypChildOn && ctx.hypZoomGL?.coarseInk ? ctx.hypZoomGL.coarseInk() * (ctx.lastHypEffBlend || 0) : 0;
+  ctx.lastFlowTaps.stray = Math.max(share, coarse);
 }
 
 // The frame in one pass, at rest or folded at each moment. (Where the flow passes cannot run: the same step and no longer,
@@ -370,6 +380,7 @@ function exposeHypOnce(ctx, frame, F, f) {
   once.outW = wPx; once.outH = hPx; once.nTaps = nTaps; once.open = stepOpen; once.turn = frame.turnVal; once.mAlphaR = frame.mAlphaR; once.activePlay = !!frame.playing;
   once.opaqueRim = 0.0; once.dstLinear = 0.0; once.prevM = shut ? frame.before.M : null; once.flowX = f.flowX;
   drawDisplayHPass(ctx, frame, F, frame.useFastShutter ? ctx.displayHFastP : ctx.ensureDisplayHP(), once);
+  if (shut) tellStray(ctx, F, 0);
 }
 
 /** The picture as it stands or as it moves, into F.mainOutFbo (F: fluid-display-hyp.js). */

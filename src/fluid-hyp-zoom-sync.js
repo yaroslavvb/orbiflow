@@ -32,9 +32,9 @@ const familyOf = (key) => key.split('|').slice(0, 3).join('|');
 /**
  * `base`: the sizes the window was made with (hypZoomBase); `walls`: createHypWalls; `anchorS`: the record of the step's
  * anchor, whose anchorDirty is set where the window's picture has moved; `fill(target, parentTex, w, h, isVel, parentRes,
- * from, simTime)`: the pass that fills a picture of the window anew.
+ * from, simTime)`: the pass that fills a picture of the window anew; `grain`: how coarse its ink is (fluid-hyp-grain.js).
  */
-export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill }) {
+export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
   let lastCamera = I3, pausedAnchor = null, lastRequested = null;
   // (what the gate's lever is handed, with the window's own thresholds, and its answers: hypGateTimes)
   const gateS = { domain: null, enterPpt: ENTER_PPT, exitPpt: EXIT_PPT, ENTER_PPT, EXIT_PPT, minDwellS: HYP_ZOOM_MIN_DWELL_S, exitCooldownS: 0 };
@@ -269,6 +269,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
           dyeOnly ? null : () => fill(vel, parentVelTex, grid.simW, grid.simH, true, parentDyeRes, from, simTime),
           () => fill(dye, parentDyeTex, grid.dyeW, grid.dyeH, false, parentDyeRes, from, simTime),
         );
+        grain.fill(from, win, walls.texelOf(parentDyeRes));
       }
       st.valid = true;
       return true;
