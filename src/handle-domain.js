@@ -161,7 +161,7 @@ export function onOpening(mesh, { place, hexAt, sides }) {
  * view is the absolute st.view for the texture. camera carries the current
  * Pattern view into that view. frames[pants][piece] locates all the hexagons.
  *   point(U, piece)  a point of Unfold's cell on that leaf, in this disc
- *   uv(mesh)         a mesh of the cell in the Poincaré disc: radius 1, y up. One that lies on the opening sheet (onOpening) is not laid there again
+ *   uv(mesh)         a mesh that lies on the opening sheet (onOpening), in the Poincaré disc: radius 1, y up
  */
 export function handleDomain(model, family) {
   const { st, geo } = model, { hex } = geo, sheet = openingSheet(family), frames = family.frames(st, geo);
@@ -181,9 +181,8 @@ export function handleDomain(model, family) {
     sharesOf(maps[i], P, one.w, one.along, 0);
     return carry(P, i, piece, one, 0);
   }
-  function uv(mesh) {
-    const { V, hex: on, piece, shares } = mesh.V ? mesh : onOpening({ ...mesh }, sheet), n = piece.length;
-    const out = new Float32Array(2 * n), p = [0, 0, 0], brought = still.every(Boolean) ? null : shares();
+  function uv({ V, hex: on, piece, shares }) {
+    const n = piece.length, out = new Float32Array(2 * n), p = [0, 0, 0], brought = still.every(Boolean) ? null : shares();
     for (let i = 0; i < n; i++) {
       p[0] = V[3 * i]; p[1] = V[3 * i + 1]; p[2] = V[3 * i + 2];
       carry(p, on[i], piece[i], brought, 6 * i);
