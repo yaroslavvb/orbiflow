@@ -161,28 +161,31 @@ async function ballOf(t, print, chart, pane = () => {}) {
   const m = makeModel(parseSignature('*332')), canon = sceneSphere(m.st), base = baseFluidDomain(m);
   const nothing = new Proxy({}, { get: () => () => null }), canvases = { c2: D.canvas, clocks: makeCanvas(gl), drawing: makeCanvas(gl) };
   const parts = Object.fromEntries(['fluid', 'play', 'loop', 'meters', 'cuts', 'pick'].map((k) => [k, nothing]));
-  createPageCopies({
-    page: { print: { kind: print }, view: { m }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false },
+  const page = { print: { kind: print }, view: { m }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} };
+  const copies = createPageCopies({
+    page, ask: { paintingTorus: () => false },
     parts: {
       ...parts, disc: D, camera: { clocksCam: {} }, theme: { isDark: () => true }, pacer: { getConfig: () => ({ shutter: 1 }) },
       layout: { shown2: () => true, patternNeeded: () => true }, timeColor: { scrollBase: () => base, clocksPlan: () => null },
     },
     dom: { $: (id) => canvases[id] || null, stage2: null },
   });
+  const wear = (kind) => { page.print.kind = kind; copies.clocksSync(); };      // (as the page does when a print is chosen: page-print.js)
+  wear(print);
   const slides = ['peirce', 'lee', 'mercator'].includes(chart);
-  const turn = (w) => {
+  const turn = (w, marks = true) => {
     const told = [];
     rec.ops.length = 0;
     D.draw({
       kind: 'S', sphereChart: chart, scene: canon, sphereCanonScene: canon, sphereView: m.st.view, peircePan: [0, 0],
-      colors: ['#4af', '#fa4', '#4fa'], orders: [3, 3, 2], collar: [], names: [null, null, null], fluid: true, dark: true, marks: true, rest: !w,
+      colors: ['#4af', '#fa4', '#4fa'], orders: [3, 3, 2], collar: [], names: [null, null, null], fluid: true, dark: true, marks, rest: !w,
       motion: w ? { kind: 'S', open: 1 / 60, step: 1 / 60, shutter: 1, omega: { wx: 0, wy: w, wz: 0, radPerSec: w }, peirceVel: slides ? [0.4 * w, 0] : null } : null,
       onGeneratorDraw: (drawn, exposed) => told.push(drawn === 'hidden' ? drawn : !drawn ? 'empty' : exposed ? 'exposed' : 'sharp'),
     });
     const G = chart === 'globe' ? null : D.sphereGeom();
     return { ops: rec.ops.slice(), told, way: (w / 60) * (G ? G.originScale || D.Rpx() / 2 : D.Rpx()), card: D.isGlActive(), covered: made.some((c) => /clocks-gl/.test(c.className) && !c.hidden), shut: D.renderPath() === '2d-blur' && D.blurInfo().marksInTex };
   };
-  return turn;
+  return Object.assign(turn, { wear });
 }
 /** Radians a second of a hand's turn, from a crawl to a flick: 0.3 to 45 px a frame on the globe here. */
 const TURNS = [0.05, 0.1, 0.2, 0.5, 1, 3, 9];
@@ -211,18 +214,23 @@ test('where the print\'s own canvas covers the marks that the pane has laid on t
 
 test('a print that lays its own copies keeps the marks of a ball that turns on #c2, the strokes of the rest, and its shutter takes them from there', async (t) => {
   // (the rule: who exposes the print exposes the marks over it. So the pane paints them one way at every pace, and nothing of
-  // it stands on the card's canvas, which lies under the print's)
+  // it stands on the card's canvas, which lies under the print's. The rim does not turn with the ball: it is laid after the
+  // shutter has had the marks, and is not in the exposure)
   let shut = 0;
+  const ofRim = (op) => op === 'stroke:#5d6b68' || op === 'stroke:#8ca09b';                    // (the circle, and the arrows on the projective disc's)
   for (const print of PRINTS.filter(usesScrollLayout)) for (const chart of SPHERE_CHARTS) {
-    const turn = await ballOf(t, print, chart), rest = turn(0);
-    assert.ok(rest.ops.length > 0, `${print} on ${chart} has marks at rest`);
+    const turn = await ballOf(t, print, chart), rest = turn(0), rim = rest.ops.filter(ofRim), marks = rest.ops.filter((op) => !ofRim(op));
+    assert.ok(marks.length > 0, `${print} on ${chart} has marks at rest`);
+    assert.equal(rim.length, { globe: 1, projdisc: 2, lambert: 1 }[chart] || 0, `${print} on ${chart}: its rim at rest`);
     for (const w of [...TURNS, 0]) {
       const f = turn(w), at = `${print} on ${chart}, ${f.way.toFixed(1)} px a frame`;
       assert.equal(f.card, false, `${at}: the card's canvas is down`);
       assert.deepEqual(f.told, ['sharp'], `${at}: painted sharp, for the print's shutter to take`);
-      assert.deepEqual(f.ops, f.shut ? [...rest.ops, 'wiped'] : rest.ops, `${at}: the strokes of the rest, and off #c2 again where the shutter has them`);
+      assert.deepEqual(f.ops, [...marks, ...(f.shut ? ['wiped'] : []), ...rim], `${at}: the strokes of the rest, off #c2 again where the shutter has them, and the rim as it was`);
       if (f.shut) shut++;
     }
+    assert.deepEqual([turn(0, false).ops, turn(3, false).ops], [rim, []], `${print} on ${chart}, the marks off: the rim alone, and it is left as it is while the ball turns`);
+    if (chart === 'lambert') { turn.wear('jets'); turn(0, false); turn.wear(print); assert.deepEqual(turn(0, false).ops, rim, `${print} on ${chart}: its rim is there after the Jets, which have none on this chart`); }
   }
   assert.ok(shut > 40, `the shutter had them in ${shut} frames`);
 });

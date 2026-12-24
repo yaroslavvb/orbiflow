@@ -35,6 +35,8 @@ function layRound(disc, view, between = () => {}) {
     const r = paneDraw.call(disc, o);
     between(o);
     view.sync(o);
+    // (the rim of a ball does not turn with it: it is laid once the view has taken the marks through its shutter, or left them)
+    if (o && o.underPaint === under) disc.strokeBallRim?.();
     // (the group's marks on the pane's WebGL canvas, and the view's own canvas over it: nobody sees them, whatever their
     // painter says. His note of Wed 23 Dec 2026, 12:51: "the generators disappear while I'm turning")
     if (view.covers?.() && disc.isGlActive?.()) o?.onGeneratorDraw?.('hidden');

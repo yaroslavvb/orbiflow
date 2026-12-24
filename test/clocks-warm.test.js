@@ -306,16 +306,15 @@ for (const [sig, chart, wantMode, wantMoreTaps] of [
   ['*532', 'projdisc', 3, true],
   ['532', 'lambert', 4, false],
 ]) {
-  test(`${sig} ${chart} Clocks clips 2D disc, draws rim/antipodal arrows, and runs sphereShutter with uMode=${wantMode}`, t => {
+  test(`${sig} ${chart} Clocks clips 2D disc, leaves its rim to the pane, and runs sphereShutter with uMode=${wantMode}`, t => {
     const { sphere, ctx, view, sync, run, sg } = setup(t, sig, chart);
     sync();
     assert.ok(ctx.ops.some((op) => op[0] === 'clip'), `${chart} 2D draw clips to disc`);
-    const arcs = ctx.ops.filter((op) => op[0] === 'arc' && Math.abs(op[3] - sg.Rpx) < 1e-6);
-    assert.ok(arcs.length >= 2, `${chart} clips and strokes circular disc rim`);
-    const topArrow = ctx.ops.some((op) => op[0] === 'lineTo' && Math.abs(op[1] - (sg.cx + 3.0)) < 1e-6 && Math.abs(op[2] - (sg.cy - sg.Rpx)) < 1e-6);
-    const botArrow = ctx.ops.some((op) => op[0] === 'lineTo' && Math.abs(op[1] - (sg.cx - 3.0)) < 1e-6 && Math.abs(op[2] - (sg.cy + sg.Rpx)) < 1e-6);
-    assert.equal(topArrow, chart === 'projdisc', `${chart} top antipodal chevron`);
-    assert.equal(botArrow, chart === 'projdisc', `${chart} bottom antipodal chevron`);
+    // (the rim and its arrows are the pane's, at rest and in a turn: test/generator-marks-blur.test.js. Here they were on the
+    // canvas of the rest alone, and went out as the ball turned)
+    const arc = ctx.ops[ctx.ops.findIndex((op) => op[0] === 'clip') - 1];
+    assert.deepEqual(arc.slice(0, 4), ['arc', sg.cx, sg.cy, sg.Rpx], `${chart} is cut at its disc`);
+    assert.deepEqual(ctx.ops.slice(ctx.ops.findIndex((op) => op[0] === 'restore')), [['restore']], `${chart}: no rim is stroked round it`);
 
     run(); run();
     sync({ rest: false, motion: { kind: 'S', open: 1 / 60, omega: { wx: 1, wy: 0, wz: 0, radPerSec: 2.5 } } });

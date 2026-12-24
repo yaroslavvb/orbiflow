@@ -1024,23 +1024,39 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.patScale = 1.0;
     const scSMarks = sphereMarksSc(f, scS, false);
     // The globe (or projective/Lambert disc) turns under a fixed rim. When the print has its own canvas
-    // and no marks or names are visible, the rim (or empty overlay) is cached across frames.
+    // and no marks or names are visible, the rim (or empty overlay) is cached across frames. (On Lambert's disc a fluid has none.)
     const isDiscRimChart = isSphereDiscChart(D.sphereChart);
-    const rimKey = isDiscRimChart && isFluid && !o.fluidOverlaySkip && marksOff && !hasNames(o) ? sphereRimKey(dark) : '';
+    const rimKey = isDiscRimChart && isFluid && !o.fluidOverlaySkip && marksOff && !hasNames(o) ? sphereRimKey(dark) + (o.underPaint ? '|copies' : '') : '';
     if (rimKey && c2RimKey === rimKey) { setSphereShown(f, scSMarks); return true; }
     openBase();
+    // (what goes through a print's own shutter is #c2, and the rim does not turn with the ball: D.strokeBallRim)
+    const rim = !o.underPaint || !!rimKey;
+    rimLeft = rim ? null : { dark };
     if (D.sphereChart !== 'globe') {
       setSphereShown(f, scSMarks);
-      spherePainter.paintSphereProjected(ctx, sphereGeom(), o, { ground, edge, ink, dark, isFluid, marksOff, commaStats: drew.commaStats, markStats: drew.markStats });
+      spherePainter.paintSphereProjected(ctx, sphereGeom(), o, { ground, edge, ink, dark, isFluid, marksOff, rim, commaStats: drew.commaStats, markStats: drew.markStats });
       c2RimKey = rimKey;
       return true;
     }
     if (isFluid && o.fluidOverlaySkip) return true;
     setSphereShown(f, scSMarks);
-    spherePainter.paintSphereGlobe(ctx, { o, scS, viewS, nS, W, H, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, commaStats: drew.commaStats, markStats: drew.markStats });
+    spherePainter.paintSphereGlobe(ctx, { o, scS, viewS, nS, W, H, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, rim, commaStats: drew.commaStats, markStats: drew.markStats });
     c2RimKey = rimKey;
     return true;
   }
+  let rimLeft = null;                                    // (the theme of a ball that #c2 has no rim of yet)
+  /**
+   * The rim of a ball's round picture, over what #c2 holds, where rowSphere2D has left it out: the page asks for it once the
+   * print has taken #c2 through its shutter, or left it (page-copies.js). Exposed with the marks it was soft, and a quarter
+   * of its light was gone, as long as the ball turned; with the marks off it stood.
+   */
+  D.strokeBallRim = () => {
+    const left = rimLeft;
+    rimLeft = null;
+    if (!left || !isSphereDiscChart(D.sphereChart)) return;
+    baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    spherePainter.drawSphereDiscRim(baseCtx, cx, cy, Rpx, left.dark, D.sphereChart === 'projdisc');
+  };
 
   /**
    * D.draw's world of a flat surface in a chart other than the plane ('E'): what its rows share, and its rows as the plan
