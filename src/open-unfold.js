@@ -272,7 +272,7 @@ export function openShape(model, w, same = true, pole = 1) {
   const shape = {
     id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => same,
     flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home),
-    from: o.plane.inv(home), wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : near),
+    from: o.plane.inv(home), wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };
   if (H) return { ...shape, view: near, whole: () => (o.left ? o.copies : o.copies.about([-near[6], -near[7], near[8]])), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };

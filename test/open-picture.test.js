@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
 import { printFrame, printedUnfold } from '../src/printed-unfold.js';
-import { makeOpen, openOf, openShape } from '../src/open-unfold.js';
+import { makeOpen, openOf, openShape, pictureOf } from '../src/open-unfold.js';
 import { roundPicture } from '../src/open-picture.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
 import { whole } from '../src/in-steps.js';
@@ -37,5 +37,13 @@ test('the picture is seen from where the screen is, from the page\'s own view at
     // (in the disc its middle is the tile's, and the Pattern's own picture comes before the copies do: torus-print.js, MOST_OUT)
     if (shape.kappa < 0) from.forEach((v, i) => assert.ok(Math.abs(v - view[i]) < 1e-6, name)); else assert.equal(from, shape.from);
     mul(cell.seen, shape.from).forEach((v, i) => assert.ok(Math.abs(v - from[i]) < 1e-9, name));
+  }
+});
+
+test('the figure reads each place of the pattern where the picture has it', () => {
+  // (the picture is drawn of the pattern as it is seen from `from`, and a place of the tile is in the pattern where `home` puts it)
+  for (const [name, { shape }] of shapes) for (const tile of [0, 0.3, 0.7, 1]) {
+    const { from, cell } = roundPicture(shape, tile), drawn = mul(pictureOf(cell), mul(from, shape.home));
+    shape.seenIn(cell).forEach((v, i) => assert.ok(Math.abs(v - drawn[i]) < 1e-9, `${name} at ${tile}: ${v}, and it is drawn at ${drawn[i]}`));
   }
 });
