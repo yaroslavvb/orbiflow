@@ -108,8 +108,8 @@ function cellOf(model, print, a, b) {
 const MOST_OUT = 0.56;
 /** How far the pattern may slide before the surface is read off other copies and the stage laid anew for them, where the farthest place read lies D from the middle. */
 const slackOf = (D) => Math.min(0.3, 0.2 * D);
-/** So long the stage's last picture takes to go, ms, where the Pattern stands in another chart than the one it unfolded onto. */
-const GOES = 420;
+/** So long the stage's last picture takes to go, ms; and where the Pattern stands in another chart than the one it unfolded onto, so long it first stands there while that comes up round it. */
+const GOES = 420, COMES = 150;
 /** How long the page has to have stood still, ms, before the Pattern's painter draws a picture to be warm; and how many it draws. */
 const REST = 600, WARM = 2;
 /** So long after a press of Unfold, ms, the first picture that comes to a bare figure goes over it, and does not take its place at a stroke. */
@@ -491,7 +491,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (!anew && view === seen && end.meets === met && end.zoom === zoom && end.off.every((v, i) => v === off[i])) return;
     ({ zoom, off, meets: met } = end);
     if (!met) {
-      if (anew) going = setTimeout(emptied, GOES); else if (lined) emptied();
+      // (and it stands there until the Pattern has begun to come up round it. Another print at this end has no last picture to come from under: told)
+      if (anew && told) going = setTimeout(emptied, GOES + COMES); else if (anew || lined) emptied();
       lined = false; seen = view;
       return;
     }
