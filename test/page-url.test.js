@@ -15,12 +15,13 @@ const nothing = () => new Proxy(() => null, { get: (_, k) => (k === Symbol.toPri
 /** A page on 246 with its parts silent, a clock of its own, and every address that it writes. */
 function pageAt(run) {
   let T = 1000, id = 0;
-  const due = new Map(), was = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: performance.now, history: globalThis.history };
+  const due = new Map(), was = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: performance.now, history: globalThis.history, location: globalThis.location };
   const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true };
   globalThis.setTimeout = (f, ms) => { due.set(++id, { f, at: T + ms }); return id; };
   globalThis.clearTimeout = (k) => due.delete(k);
   performance.now = () => T;
-  globalThis.history = { replaceState: (_, __, a) => { written.push({ at: T, hash: a }); } };
+  globalThis.location = { hash: '#k=246' };
+  globalThis.history = { replaceState: (_, __, a) => { written.push({ at: T, hash: a }); globalThis.location.hash = encodeURI(a); } };
   try {
     const page = createPageState();
     page.view.m = decode('k=246');
@@ -54,7 +55,7 @@ function pageAt(run) {
     return run({ page, url, says, written, told, go, change, waiting: () => due.size });
   } finally {
     globalThis.setTimeout = was.setTimeout; globalThis.clearTimeout = was.clearTimeout; performance.now = was.now;
-    if (was.history === undefined) delete globalThis.history; else globalThis.history = was.history;
+    for (const k of ['history', 'location']) if (was[k] === undefined) delete globalThis[k]; else globalThis[k] = was[k];
   }
 }
 
@@ -122,6 +123,23 @@ test('a choice is written at once where the pattern rests, and once it does wher
   assert.equal(written.length, 2);
   go(5000);
   assert.equal(written.length, 2, 'and nothing more');
+  assert.equal(waiting(), 0);
+}));
+
+test('an address typed while a change waits to be written is not written over', () => pageAt(({ url, says, written, go, change, waiting }) => {
+  says.disc = true; change(); url.touch();
+  go(400);
+  says.disc = false;
+  globalThis.location.hash = '#k=333';                                  // (typed: its hashchange comes a task later, and this page's timer may come before)
+  url.flush();
+  assert.equal(written.length, 0, 'what waited gives way');
+  assert.equal(globalThis.location.hash, '#k=333');
+  assert.equal(url.waits(), true);
+  go(400);                                                              // (nobody answered it, so the bar says again what is on the screen)
+  assert.equal(written.length, 1);
+  assert.equal(written[0].hash, '#' + url.fullAddress());
+  go(5000);
+  assert.equal(written.length, 1);
   assert.equal(waiting(), 0);
 }));
 

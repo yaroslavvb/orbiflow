@@ -56,7 +56,8 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   // addresses a second: more than a third of the pictures lost there from 12 to 23 Dec 2026 stood on that beat.
   // (The script's own element, five of the document's megabytes, takes itself out as it starts: page.template.html.)
   const REST_MS = 250;
-  let addrTimer = 0, touchedAt = -Infinity;
+  const inBar = () => (typeof location === 'undefined' ? '' : location.hash);
+  let addrTimer = 0, touchedAt = -Infinity, bar = inBar();   // (`bar`: the words in the bar, as they were last put there or read)
   const askAgain = (ms) => { clearTimeout(addrTimer); addrTimer = setTimeout(onceStill, ms); };
   /** How long to wait before asking again whether the pattern rests, ms; 0: it does. */
   function patternMoves(now) {
@@ -84,18 +85,21 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   }
   function write() {
     clearTimeout(addrTimer); addrTimer = 0;
+    // (other words than those: somebody has typed an address, and its hashchange is on the way; what is written now would take its place)
+    if (inBar() !== bar) { bar = inBar(); touch(); return; }
     let a;
     try { a = fullAddress(); } catch { return; }
     if (a === page.layout.addrLast) return;
     const previous = page.layout.addrLast;
     page.layout.addrLast = a;
     try { history.replaceState(null, '', '#' + a); } catch { /* ignore */ }
+    bar = inBar();
     // Zip can cover the Surface without another draw of the canvas.
     if (previous && !page.figure.addrQuiet) parts.meters.getSkipLog()?.onAddressChange('#' + previous);
     if (framed) { try { window.parent.postMessage({ type: 'ss-hash', hash: '#' + a.replace(/[^A-Za-z0-9_.=&/-]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')) }, '*'); } catch { /* ignore */ } }
   }
   function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, clampPatZoom, defaultTabOf: parts.layout.defaultTabOf }); }
-  function openLook(model, hash) { const look = lookOf(hash, model); parts.load.load(model, { look, saved: /(?:^|[#&])v=./.test(hash) }); if (look.go && !parts.play.takeUp({})) address(); }
+  function openLook(model, hash) { bar = inBar(); const look = lookOf(hash, model); parts.load.load(model, { look, saved: /(?:^|[#&])v=./.test(hash) }); if (look.go && !parts.play.takeUp({})) address(); }
 
   return { noteFresh, fullAddress, address, touch, flush, waits, addressNow, openLook };
 }

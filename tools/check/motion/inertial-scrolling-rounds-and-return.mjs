@@ -1,4 +1,4 @@
-import { section, ok, open, rest } from '../harness.mjs';
+import { section, ok, open, rest, addressBar } from '../harness.mjs';
 import { HY } from '../helpers/hy.mjs';
 import { inertialHelpers } from '../helpers/inertial-helpers.mjs';
 
@@ -36,7 +36,7 @@ section('inertial scrolling: rounds and return', async () => {
     const centerPerPx = centerFirst / 500;
     const orthoPerPx = centerOrtho / 500;
     const rimRatio = (rimDisc / 120) / centerPerPx;
-    await W.waitForTimeout(300);
+    await addressBar(W);
     await W.evaluate(() => { window.location.hash = window.location.hash.replace(/&?chart=[^&]*/g, '') + '&chart=klein'; });
     await rest(W); await W.waitForTimeout(400);
     const kleinCenter = await measureWheel(W, 0, 0, -20, 0, 20);
@@ -48,6 +48,7 @@ section('inertial scrolling: rounds and return', async () => {
     ok(Math.abs(orthoPerPx / centerPerPx - 1) < 0.03 && Math.abs(rimRatio - 1 / (1 - 0.75 ** 2)) < 0.08 && Math.abs(kRadRatio - 1 / (1 - 0.75 ** 2)) < 0.08 && Math.abs(kTrnRatio - 1 / Math.sqrt(1 - 0.75 ** 2)) < 0.08,
       'two-finger scroll at the centre stays 1:1 without accelerating, and near the rim scales relative to the pointer on Poincaré and Klein discs',
       `(disc ortho/ctr=${(orthoPerPx / centerPerPx).toFixed(3)}, rim=${rimRatio.toFixed(2)} vs ${(1 / (1 - 0.75 ** 2)).toFixed(2)}; klein rad=${kRadRatio.toFixed(2)}, trn=${kTrnRatio.toFixed(2)} vs ${(1 / Math.sqrt(1 - 0.75 ** 2)).toFixed(2)})`);
+    await addressBar(W);
     await W.evaluate(() => { window.location.hash = window.location.hash.replace(/&?chart=[^&]*/g, ''); });
     await rest(W); await W.waitForTimeout(400);
     await aside();
