@@ -342,11 +342,18 @@ export function offsetsWith(rows, d, n, i, v) {
   return fit && offsetsFit(rows, fit, n) ? fit : null;
 }
 
-/** The offsets generator i can have in some fitting map into Z/n (a subgroup of Z/n, as a sorted list). */
+/**
+ * The offsets generator i can have in some fitting map into Z/n (a subgroup of Z/n, as a sorted list): the multiples of
+ * the least of them, which divides n. (Whether one can be had is asked of the relations at once. Until 23 Dec 2026 each
+ * was tried, with one and then two of the other generators changed beside it: that took a third of a second for the
+ * sevenths of 33333333333333.)
+ */
 export function offsetsOpen(rows, k, n, i) {
-  const out = [0], zero = new Array(k).fill(0);
-  for (let v = 1; v < n; v++) if (offsetsWith(rows, zero, n, i, v)) out.push(v);
-  return out;
+  const d = new Array(k).fill(0), others = [];
+  for (let j = 0; j < k; j++) if (j !== i) others.push(j);
+  let least = 1;
+  for (; least < n; least++) { d[i] = least; if (n % least === 0 && solveOffsets(rows, d, others, n)) break; }
+  return Array.from({ length: n / least }, (_, x) => x * least);
 }
 
 /** Whether some generator can have an offset other than 0 in a fitting map into Z/n: whether the count n has

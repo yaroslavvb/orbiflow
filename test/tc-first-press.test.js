@@ -13,8 +13,8 @@ import { readFileSync } from 'node:fs';
 import { makeModel, pan, shift, fence, settle, setLen, cutsOf } from '../src/model.js';
 import { mul, rot, tx } from '../src/hyp.js';
 import { baseFluidDomain, buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
-import { tcAhead, tcGroup, tcGenSets, tcTurnings } from '../src/tc-kernel.js';
-import { wordText } from '../src/tc-group.js';
+import { tcAhead, tcGroup, tcGenSets, tcRows, tcTurnings } from '../src/tc-kernel.js';
+import { countOpen, wordText } from '../src/tc-group.js';
 import { createGenNamer, namesOf } from '../src/gen-names.js';
 import { tcSet, tcClear } from '../src/tc-store.js';
 import { createPageState } from '../src/page-state.js';
@@ -61,6 +61,17 @@ test('the search for a smaller set of generators keeps the elements it walks to 
     let slices = 0;
     const sets = callsOf(Map.prototype, ['set'], () => { slices = callsOf(Array.prototype, ['slice'], () => tcGenSets(base)); });
     assert.ok(sets + slices < 0.05 * was, `${sig}: ${sets + slices} of them, ${was} until 23 Dec 2026`);
+  }
+});
+
+test('which offsets a generator can have is asked of all the relations at once: they are not tried one after another', () => {
+  // (a surface that he types can have a dozen generators or more: the sevenths of 33333333333333 took a third of a second)
+  for (const [sig, counts] of [['33333333333333', [3, 6, 9, 12]], ['2222222222222', [2, 4, 6, 8, 10, 12]]]) {
+    const base = baseFluidDomain(makeModel(sig)), rows = tcRows(base), k = tcGroup(base).std.length;
+    let open;
+    const tried = callsOf(Array.prototype, ['slice'], () => { open = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter((n) => countOpen(rows, k, n)); });
+    assert.deepEqual(open, counts, sig);
+    assert.ok(tried < 50, `${sig}: ${tried} lists of offsets are made to see which counts have anything to set`);
   }
 });
 
