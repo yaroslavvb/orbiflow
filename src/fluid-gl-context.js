@@ -157,13 +157,12 @@ export function installContext(ctx) {
 
   /** Show the engine's canvas, over the page's own, or put it away. */
   function setVisible(on) {
-    const stood = ctx.active;
     ctx.activeWant = !!on;
     if (ctx.activeWant && !ensureGL()) return;
     ctx.active = ctx.activeWant;
     ctx.restartDrs();
-    // (called up again it holds a picture of long ago: it is shown with its next one, fluid-gl-frame.js)
-    canvas.style.visibility = ctx.active && (stood || !ctx.renderCount) ? '' : 'hidden';
+    // (called up again it holds a picture of long ago: it stays hidden until its next one, fluid-gl-frame.js, however often it is called)
+    if (!ctx.active || !ctx.renderCount) canvas.style.visibility = ctx.active ? '' : 'hidden';
     if (ctx.active) ctx.setPendingDomain();
   }
 
