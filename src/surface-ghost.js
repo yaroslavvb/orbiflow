@@ -1,6 +1,7 @@
 // surface-ghost.js — the ghosts of a turn in the 3D panes (the Surface, Unfold, Zip it up): how far the picture went
 // since the frame before, and what of that way its renderer exposed.
-//   createSurfaceGhosts({ … })    the page's own panes: frame(t, pace) after each picture of theirs, reset() when they rest
+//   createSurfaceGhosts({ … })    the page's own panes: frame(t, pace) after each picture of theirs, reset() when they rest,
+//                                 takeStep() for the meter's look at that picture
 
 import { nowMs, screenDensity } from './browser.js';
 
@@ -136,12 +137,15 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
     return guest === 'zip' ? zipEye(canvas, rect) : guest === 'unf' ? unfoldEye(stage, canvas, rect) : figureEye(stage, rect);
   }
 
-  let last = null;
+  let last = null, seen = null, step = null;
   const reset = () => { last = null; };
+  /** How far the picture just told went from the one before it, however long that stood (null: nobody can say); once. For the look at the Surface. */
+  const takeStep = () => { const s = step; step = null; return s; };
 
   function frame(t, pace = null) {
     const from = last, eye = eyeNow();
-    last = eye;
+    step = eye && seen?.paneKey === eye.paneKey ? compute3dGhostStep(seen, eye) : null;
+    last = seen = eye;
     if (!eye) return;
     const now = Number.isFinite(t) ? t : nowMs();
     eye.t = now;
@@ -157,5 +161,5 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
     });
   }
 
-  return { frame, reset };
+  return { frame, reset, takeStep };
 }

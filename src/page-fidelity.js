@@ -331,7 +331,8 @@ export function createPageFidelity(deps) {
 
   /** A look at the canvas of each pane that drew (a flow's own was looked at as it was sampled). */
   function lookAtPanes(f) {
-    if (f.shown3Now && f.drewSurface3ThisFrame) surfaceQuality.look(f);
+    const step = surfaceGhosts.takeStep();
+    if (f.shown3Now && f.drewSurface3ThisFrame) surfaceQuality.look(f, step);
     if (f.isFluidNow || !f.shown2Now) return;
     if (f.sampled) patternQuality.look(f);
     f.disc.clearGlFrameDrawn?.();

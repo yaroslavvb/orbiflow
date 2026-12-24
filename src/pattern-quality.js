@@ -95,9 +95,9 @@ export function createPatternQuality({
     }
   }
 
-  /** What changed since the last look, handed to the probe that reads the canvas (page-meter.js): it looks at once after a switch, and else now and then. */
+  /** What changed since the last picture, handed to the probe that reads the canvas (meter-probes.js says which pictures). */
   function look(f) {
-    const { ctx, disc, fstate, blurNow, slidingNow, nonFluidZoomSettled, sampled } = f, source = page.print.kind;
+    const { disc, fstate, blurNow, slidingNow, nonFluidZoomSettled, sampled } = f, source = page.print.kind;
     const cStats = disc.commaStats?.();
     if (Number.isFinite(cStats?.maxSpanFrac) && cStats.maxSpanFrac > 0.85) {
       fidelity.recordAnomaly('comma-screen-fill', { maxSpanFrac: +cStats.maxSpanFrac.toFixed(3), severity: 'high', source });
@@ -115,8 +115,7 @@ export function createPatternQuality({
       causeHint: sampled.transitionKind || (nonFluidZoomSettled ? 'quality-switch' : ''),
       blurActive: blurNow, drsScale, ppt: fidelity.ppt() || (1 / drsScale),
       discMask: f.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isCircularOrRosette: f.isCircularOrRosette,
-      stepPx: f.stepPx, zooming: f.fidZoomingNow, sliding: slidingNow,
-      lateFrame: ctx.handoverMs >= 4 || ctx.dtSec > 0.025, t: f.t,
+      stepPx: f.stepPx, zooming: f.fidZoomingNow, sliding: slidingNow, held: f.playCtrl.getPlay()?.kind !== 'go', t: f.t,
     });
   }
 
