@@ -25,7 +25,7 @@ import { TileSet } from './tile-set.js';
 import { tileHere } from './tile-locate.js';
 import { rootTile, coshGapRow } from './tile-walk.js';
 import { featuresBy, cornerNo, cutFeat } from './scene-by-feature.js';
-import { protoStats, getSceneMeta, windowOf, windowOfKept, keptInWindow, idealInWindow, reachOf, tileLine, tileFunnel, movedLine, pushCollarSeg, horoMarkInto, CUSP, CONE, FUNNEL, LINE } from './pattern.js';
+import { protoStats, getSceneMeta, windowOf, windowOfKept, keptInWindow, idealInWindow, reachOf, tileLine, tileFunnel, movedLine, pushCollarSeg, spreadOf, horoMarkInto, CUSP, CONE, FUNNEL, LINE } from './pattern.js';
 
 /** How far past the picture's reach a copy is kept, so that a hand that sways does not take the same ones in again and again. */
 const KEEP = 0.15;
@@ -54,6 +54,13 @@ const IN = 1, BESIDE = 2;
  * leaves of a place, tile-set.js, and more farther out, where a copy that was moved with the way itself is off by up to 1e-5.)
  */
 const loose = (z) => Math.max(TileSet.slack(z), 2e-7 * (1 + z));
+
+/** How far down in the window a place of the picture lies (a unit has S / depth px there); and past which side of it: the left (-1), the right (1) or neither. */
+const depthIn = ({ inBand, uCos, uSin }, [x, y, z]) => (inBand ? Math.abs(y) : z - (uSin * x + uCos * y));
+function sideIn({ inBand, uCos, uSin, uXMin, uXMax }, [x, y, z]) {
+  const rx = uCos * x - uSin * y, den = inBand ? z : z - (uSin * x + uCos * y);
+  return rx < uXMin * den ? -1 : rx > uXMax * den ? 1 : 0;
+}
 
 /** The typed array a with room for n entries of `width` numbers, what is in it kept. */
 const grown = (a, n, width) => { const b = new a.constructor(n * width); b.set(a); return b; };
@@ -297,6 +304,25 @@ function createSet() {
   }
 
   /**
+   * Does a mirror of that copy that runs to a cusp cross the window, the cusp large (a unit there has 32 px and more) and the mirror
+   * with more than a pixel to itself (chain-gl-lines.js, layHypSegs)? It may be as long as the picture, and the copy's middle far
+   * outside: by the middles alone a tenth of the mirrors of *23∞ were missing in the half-plane and the band, a wedge by the
+   * picture's side that went and came under a hand (Wed 23 Dec 2026).
+   */
+  function armShows(i, win) {
+    const S = 1.8 * win.idealMaxDen;                                                   // (px to the chart's unit: pattern.js, windowOf)
+    for (let c = 0; c < 9; c++) here[c] = frames[9 * i + c];
+    mulInto(nine, rv, here);
+    for (const { a, b, Xa, Xb } of told.kinds[kindOf[i]].special) {
+      const A = Xa && apply(nine, Xa), B = Xb && apply(nine, Xb), byA = A && 32 * depthIn(win, A) < S, byB = B && 32 * depthIn(win, B) < S;
+      if (!byA && !byB) continue;
+      const p = apply(nine, a), q = apply(nine, b), side = sideIn(win, A || p);
+      if ((side === 0 || side !== sideIn(win, B || q)) && 4 * S * Math.max(byA ? spreadOf(p, A) : 0, byB ? spreadOf(q, B) : 0) > 1) return true;
+    }
+    return false;
+  }
+
+  /**
    * The copies that the view has come to, out to the reach R, are taken in, and those it has left let go. box: the picture has a
    * window (the half-plane's, the band's). most: so many are taken in at the most. True when none is left to be looked at.
    */
@@ -315,10 +341,11 @@ function createSet() {
       for (let i = 0; i < top; i++) if (is[i] !== 0) { const z = zOf(i); if (z < least) { least = z; near = i; } }
       boxed = near < 0 || inBox(near);
     }
+    const shows = told.deep && win.hasIdealCull ? (i) => inBox(i) || armShows(i, win) : inBox;
     for (let i = 0; i < top; i++) {
       if (is[i] === 0) continue;
-      if (boxed) { const inside = inBox(i); if (is[i] === IN ? !inside || look[i] <= way : inside && look[i] <= way) queue.push(i); }
-      else if (look[i] <= way) queue.push(i);
+      const due = look[i] <= way;
+      if (is[i] === IN ? due || (boxed && !shows(i)) : due && (!boxed || shows(i))) queue.push(i);
     }
     let q = 0;
     for (; q < queue.length && added < most; q++) {
@@ -328,7 +355,7 @@ function createSet() {
       // way: so long the copy need not be asked again)
       const off = Math.acosh(Math.max(1, coshGapRow(told.kinds[kindOf[i]].H, r6 * frames[o] + r7 * frames[o + 3] + r8 * frames[o + 6],
         r6 * frames[o + 1] + r7 * frames[o + 4] + r8 * frames[o + 7], r6 * frames[o + 2] + r7 * frames[o + 5] + r8 * frames[o + 8]))) - R;
-      const inside = !boxed || inBox(i);
+      const inside = !boxed || shows(i);
       if (is[i] === BESIDE) {
         if (!(off <= 0)) { look[i] = way + off; continue; }
         look[i] = -1;

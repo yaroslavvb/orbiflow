@@ -165,8 +165,6 @@ export function cancelFrame(id) {
   waiting.delete(e.id);
   noteRest();
 }
-/** Does a loop of the page that draws wait for a frame? Where none does, no picture is due. */
-export const framesWait = () => waiting.size > 0;
 /** Frames drawn ahead (true, the default) or inside the browser's call (false). Takes hold with the next frame asked for. */
 export function setFramesAhead(v) { on = !!v; }
 export function framesAhead() { return on && canDefer(); }

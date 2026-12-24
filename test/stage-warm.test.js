@@ -159,6 +159,7 @@ for (const [what, [pose, dress]] of Object.entries(WEARS)) test(`a figure is not
   assert.deepEqual(drawn(), [], 'and what the canvas shows goes on standing');
   assert.equal(stage.awaiting(), true, 'which the page is told, and does not take for its rest');
   stage.veil(true); assert.equal(stage.awaiting(), false, 'under a sheet nobody waits for it'); stage.veil(false);
+  gl.isContextLost = () => true; assert.equal(stage.awaiting(), false, 'nor in a context that is lost'); gl.isContextLost = () => false;
   await settled();
   assert.equal(stage.awaiting(), false);
   assert.equal(drawn()[0], 'drawn by 8', 'the first picture has the print on it');

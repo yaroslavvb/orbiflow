@@ -252,6 +252,7 @@ section('Frieze ring in motion keeps the full Draw picture through Play and back
       const { ctx, page } = await openBare(contextOf(device), hash);
       try {
         await rest(page);
+        await page.evaluate(() => window.orbiflow.waitShaders());   // (the chip's part is begun by the first picture at rest, and is there a tenth of a second later)
         if (print === 'draw') {
           const b = await page.evaluate(async () => {
             const b = await window.orbiflow.drawDo('beside');

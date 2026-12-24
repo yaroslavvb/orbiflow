@@ -4,11 +4,11 @@
 // the browser keeps that answer until the driver is through with them: 60 to 225 ms with the picture standing, in the
 // middle of what he was looking at (his ask of Wed 23 Dec 2026: "drops in frames, hitches"). So a draw asks here, and is
 // answered at once: the programs, where they are done; or not yet, and then it draws what it can without them. They are
-// begun in the turns between pictures (loop.js, later), by the first who asks, be it that draw or whoever saw it coming.
+// begun in the turns between pictures (loop.js, soon), by the first who asks, be it that draw or whoever saw it coming.
 
 import { shaderCompile } from './shader-compile.js';
 import { attachTex2D, compileProgramBatch, createColorTex } from './gl-utils.js';
-import { later as laterInTheLoop } from './loop.js';
+import { soon as soonInTheLoop } from './loop.js';
 
 const NO_MORE = () => [];
 let makings = 0;
@@ -24,7 +24,7 @@ let makings = 0;
  *               `atOnce`: made here and now, where nothing is begun: for a picture that takes longer without them than they do
  *   forget()    the context is lost, and what stood on it: the next to ask begins anew
  */
-export function programsAhead({ context, specs, furnish = NO_MORE }, { later = laterInTheLoop, compiler = shaderCompile } = {}) {
+export function programsAhead({ context, specs, furnish = NO_MORE }, { soon = soonInTheLoop, compiler = shaderCompile } = {}) {
   const label = 'Compiling pattern shaders', key = 'programs-ahead-' + (++makings);
   let now = null;                                        // this making of them: { gl, programs, steps, told, task }; or none yet
   function settle(it, programs) {
@@ -59,7 +59,7 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { later = l
     compiler.compileBatchAsync(gl, specs, {
       label, quiet: true, stageSliceMs: 0,               // (one to a turn)
       isCancelled: () => now !== it,
-      onDone: (programs) => later(key, () => step(it, programs)),
+      onDone: (programs) => soon(key, () => step(it, programs)),
       onError: (err) => refuse(it, err),
       onCancel: () => settle(it, false),
     });
@@ -75,7 +75,7 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { later = l
     ask(told = null, atOnce = false) {
       if (!now) {
         const it = now = { gl: null, programs: null, steps: null, told: new Set(), task: compiler.beginTask(label, 1, { quiet: true }) };
-        if (atOnce) makeNow(it); else later(key, () => begin(it));
+        if (atOnce) makeNow(it); else soon(key, () => begin(it));
       }
       if (told && now.programs === null) now.told.add(told);
       return now.programs;

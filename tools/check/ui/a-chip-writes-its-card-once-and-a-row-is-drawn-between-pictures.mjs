@@ -9,7 +9,7 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 // over the picture.
 // And the first press on the key for a surface: its generators' names were found inside it, where a mouse that comes to
 // the key or a finger that goes down on it leaves the time for them before the press, and a page at rest the more.
-// Counts alone, no times: they are the same on every machine.
+// Counts, which are the same on every machine, and one time: a row that no slack has come for.
 
 /** From now on: how often the card is written, and how often the generator's canvas is drawn, inside a frame's callback and outside one. */
 const watch = (P) => P.evaluate(() => {
@@ -17,7 +17,8 @@ const watch = (P) => P.evaluate(() => {
   const inner = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
   let deep = 0;
   window.requestAnimationFrame = (f) => frame.call(window, (t) => { deep++; try { f(t); } finally { deep--; } });
-  CanvasRenderingContext2D.prototype.clearRect = function (...a) { if (this.canvas.id === 'tc-over') { if (deep) log.inside++; else log.outside++; } return clear.apply(this, a); };
+  CanvasRenderingContext2D.prototype.clearRect = function (...a) { if (this.canvas.id === 'tc-over') { if (deep) log.inside++; else log.outside++; log.ms = performance.now() - log.came; } return clear.apply(this, a); };
+  window.addEventListener('pointermove', () => { log.came = performance.now(); }, true);
   Object.defineProperty(Element.prototype, 'innerHTML', { ...inner, set(v) { if (this.id === 'tc-pop') log.writes++; inner.set.call(this, v); } });
   // (what a click has to work out: the calls of Math while the page is told of it)
   const were = Object.fromEntries(Object.getOwnPropertyNames(Math).filter((k) => typeof Math[k] === 'function').map((k) => [k, Math[k]]));
@@ -79,10 +80,11 @@ section('a press on a chip writes Time + Color once, and the generator of the ro
         await P.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
         await P.waitForFunction(() => { const o = window.orbiflow.tc().over; return o.on && o.type; }, null, { timeout: 5000 }).catch(() => {});
         await waitFrames(P, 6);
-        const { inside, outside } = await take(P);
-        seen.push({ type: await P.evaluate(() => window.orbiflow.tc().over.type), inside, outside });
+        const { inside, outside, ms } = await take(P);
+        seen.push({ type: await P.evaluate(() => window.orbiflow.tc().over.type), inside, outside, ms: Math.round(ms) });
       }
-      ok(n > 0 && seen.every((s) => s.type && s.inside === 0 && s.outside === 1), `${sig}, ${list}: the generator of each row is drawn once, and not inside a picture`, JSON.stringify(seen));
+      // (a page that has had no time for it within 50 ms draws it inside a picture after all: a machine that is busy with other work)
+      ok(n > 0 && seen.every((s) => s.type && s.inside + s.outside === 1 && (!s.inside || s.ms >= 50)), `${sig}, ${list}: the generator of each row is drawn once, and not inside a picture`, JSON.stringify(seen));
       await P.mouse.move(6, 6);
       await P.keyboard.press('Escape');
     }

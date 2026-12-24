@@ -85,6 +85,7 @@ export function createFrameLoop(initialOpts = {}) {
   let frameEnd = null;
   const slackQueue = [];
   const slackByKey = new Map();
+  const overdue = new Map();                             // of soon(): by its key, the timer after which the next step takes a turn of its own
   let slackScheduled = false;
   let slackWaitingNextFrame = false;
   let slackDeadline = Infinity;
@@ -310,8 +311,34 @@ export function createFrameLoop(initialOpts = {}) {
     return later(key, fn, budgetMs);
   }
 
+  /**
+   * As later(), for what has to come although the pictures leave no time over: a step that has had no turn for `withinMs`
+   * takes one of its own, and the next one that it asks for (by answering true) waits as long at most. On a screen of 120 Hz a
+   * turn is a beat without a picture, and where one picture in sixteen comes a beat late there are none: a picture drawn the
+   * slow way for want of this very work would have stayed slow for as long as it moved (24 Dec 2026).
+   */
+  function soon(key, fn, withinMs = 50, budgetMs) {
+    const k = String(key);
+    const turn = (remainingMs) => {
+      notOverdue(k);
+      if (fn(remainingMs) !== true) return false;
+      wait();
+      return true;
+    };
+    const ownTurn = () => {
+      let more = false;
+      try { more = turn(budgetMs || defaultSlackBudgetMs); } catch (err) { reportErr(err); }
+      if (!more && slackByKey.get(k)?.fn === turn) cancelLater(k);
+    };
+    const wait = () => { notOverdue(k); overdue.set(k, setTimeout(ownTurn, withinMs)); };
+    wait();
+    return later(k, turn, budgetMs);
+  }
+  const notOverdue = (k) => { clearTimeout(overdue.get(k)); overdue.delete(k); };
+
   function cancelLater(key) {
     const k = String(key);
+    notOverdue(k);
     const existing = slackByKey.get(k);
     if (!existing) return false;
     slackByKey.delete(k);
@@ -565,6 +592,7 @@ export function createFrameLoop(initialOpts = {}) {
     if (idleSlackTimer) { clearTimeout(idleSlackTimer); idleSlackTimer = 0; }
     slackQueue.length = 0;
     slackByKey.clear();
+    for (const k of [...overdue.keys()]) notOverdue(k);
     expiredSlots = 0;
     slackDeadline = Infinity;
     drawT = -1;
@@ -587,6 +615,7 @@ export function createFrameLoop(initialOpts = {}) {
     stageNames: () => stages.map((s) => s.name),
     request,
     later,
+    soon,
     afterPicture,
     cancelLater,
     armFrameEnd,
@@ -621,6 +650,7 @@ export const loop = createFrameLoop();
 export const request = (reason) => loop.request(reason);
 export const later = (keyOrFn, fnOrBudget, maybeBudget) => loop.later(keyOrFn, fnOrBudget, maybeBudget);
 export const afterPicture = (key, fn, budgetMs) => loop.afterPicture(key, fn, budgetMs);
+export const soon = (key, fn, withinMs, budgetMs) => loop.soon(key, fn, withinMs, budgetMs);
 export const cancelLater = (key) => loop.cancelLater(key);
 /**
  * Whether the browser's frame of time `t` is a picture's turn, by the page's one pacer: for all that draws beside the

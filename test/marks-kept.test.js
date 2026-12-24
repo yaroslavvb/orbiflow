@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature, featuresOf, refresh, shift, settle, standAt, rootAt, cuspDepth, ROOT_NEAR } from '../src/model.js';
 import { setLength } from '../src/tree.js';
 import { createSceneHelper } from '../src/page-scene.js';
-import { setUhpViewport, protoStats } from '../src/pattern.js';
-import { ordersWith, mirrorCorners } from '../src/scene-by-feature.js';
+import { scene, setUhpViewport, protoStats } from '../src/pattern.js';
+import { ordersWith, mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { framesOf } from '../src/commas.js';
 import { chartGeom, cornerRadius, projectIdeal, projectInto, viewRadius } from '../src/chart.js';
 import { MARK_SHAPE_MIN, MARK_UNIT, hypLinePhase, isBend, isPort, markRefScale, markTurn, markUnits, marked, plainMarkSize } from '../src/marks.js';
@@ -41,7 +41,7 @@ function jetsOver(sig, chart, { zoom = 1, print = 'jets', len = 0, deps = {} } =
     : chart === 'band' ? { band: true, upright: !!G.upright, W, H, cx: G.cx, cy: G.cy, S: G.S, cosA: 1, sinA: 0, xHalf: (G.upright ? H : W) / (2 * G.S), cMin: Math.cos(Math.min(Math.PI / 2, (G.upright ? W : H) / (2 * G.S))) } : null);
   const make = (moving, whole, sliding = false) => { tellWindow(); buildSceneForCurrent(null, sliding, moving, false, false, whole); return sc; };
   return {
-    sig, chart, m, G, page, make, orders: ordersWith(feats, mirrorCorners(m)), frames: framesOf(m, feats.map(() => 0)),
+    sig, chart, m, G, page, disc, make, orders: ordersWith(feats, mirrorCorners(m)), frames: framesOf(m, feats.map(() => 0)),
     /** The picture after a step of the hand: what the painter is given. */
     step(d, dir) { shift(m, mul(rot(dir), mul(tx(d), rot(-dir)))); if (!(rootAt(m)[2] < ROOT_NEAR)) settle(m); page.view.moves++; return make(true, false); },
     /** All that stands in the same view, on a page that knows nothing yet. */
@@ -95,11 +95,16 @@ function lacking(a, b) {
   }
   return out;
 }
-/** The picture as the painter would have it from the kept marks, set beside the one it would have of all that stands there. */
+/**
+ * The picture as the painter would have it from the kept marks, set beside the one it would have of all that stands there. (By the
+ * window of the half-plane and of the band a walk from nothing leaves out mirrors that run to a cusp, and what is on their
+ * copies: what the kept marks have more must stand in a walk with no window.)
+ */
 function beside(v, sc, when) {
-  const whole = v.fromNothing(), of = (s) => ({ marks: marksSeen(v, s), ...linesSeen(v, s) }), now = of(sc), all = of(whole);
+  const of = (s) => ({ marks: marksSeen(v, s), ...linesSeen(v, s) }), now = of(sc), all = of(v.fromNothing());
+  const every = v.chart === 'uhp' || v.chart === 'band' ? of(sceneByFeature(scene(v.m, viewRadius(v.G), { cache: false }), v.m, v.page.view.feats, v.page.view.featAt, v.frames)) : all;
   for (const kind of Object.keys(all)) {
-    const name = `${v.sig} on the ${v.chart}, ${when}, ${kind}`, gone = lacking(all[kind], now[kind]), over = lacking(now[kind], all[kind]);
+    const name = `${v.sig} on the ${v.chart}, ${when}, ${kind}`, gone = lacking(all[kind], now[kind]), over = lacking(now[kind], every[kind]);
     assert.equal(gone.length, 0, `${name}: ${gone.length} of ${all[kind].length} are not there: ${gone.slice(0, 3).join('; ')}`);
     assert.equal(over.length, 0, `${name}: ${over.length} of ${now[kind].length} should not be there: ${over.slice(0, 3).join('; ')}`);
   }
@@ -188,13 +193,31 @@ test('the first list of a surface says how large each mark is as the whole scene
   }
 });
 
-/** The lines of those of the stretches that are drawn and stand 40 px and more over the half-plane's foot. */
-function linesOverTheFoot({ G }, segs) {
-  const p = [0, 0, 0], shows = ([a, b, spread]) => (spread === undefined || 4 * G.S * spread > 2)
-    && [0, 1, 2, 3, 4, 5, 6, 7, 8].some((i) => { projectInto(G, unitPt([0, 1, 2].map((c) => a[c] * (8 - i) + b[c] * i)), p); return p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H - 40; });
-  return segs.filter(shows).map(lineOf);
+/** The lines of those of the stretches that are drawn and stand 40 px and more off the half-plane's foot, or off the band's two sides. */
+function linesOffTheRim({ G, chart }, segs) {
+  const p = [0, 0, 0], mid = (a, b) => unitPt([a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
+  const seen = (q) => { projectInto(G, q, p); return p[0] >= 0 && p[0] <= W && p[1] >= (chart === 'band' ? 40 : 0) && p[1] <= H - 40; };
+  const shows = (a, b, n) => { const m = mid(a, b); return seen(m) || (n > 0 && (shows(a, m, n - 1) || shows(m, b, n - 1))); };
+  return segs.filter(([a, b, spread]) => (spread === undefined || 4 * G.S * spread > 2) && shows(a, b, 4)).map(lineOf);
 }
 const lineOf = ([a, b]) => { const n = mcross(a, b), w = Math.hypot(n[0], n[1]) * (n[2] < 0 ? -1 : 1); return n.map((x) => x / w); };
+/** Those of the lines that are not among the others. (One through the picture's middle may be told either way round.) */
+const lineLacking = (some, others) => some.filter((l) => !others.some((q) => [1, -1].some((s) => Math.abs(q[0] - s * l[0]) + Math.abs(q[1] - s * l[1]) + Math.abs(q[2] - s * l[2]) < 1e-5)));
+
+test('a mirror that runs to a cusp is there wherever it crosses the half-plane or the band, however far outside the middle of its copy lies', () => {
+  for (const [sig, chart] of [['*23∞', 'band'], ['*23∞', 'uhp'], ['*∞∞∞', 'uhp'], ['3*∞', 'band']]) {
+    const v = jetsOver(sig, chart);
+    v.make(false, false);
+    for (let k = 1; k <= 60; k++) {
+      const sc = v.step(0.3, 0.4 + 2.4 * Math.floor(k / 10));
+      if (k % 4) continue;
+      // (all that stands so far out, walked with no window)
+      const all = linesOffTheRim(v, scene(v.m, viewRadius(v.G), { cache: false }).segs), gone = lineLacking(all, [...sc.segs].map(lineOf));
+      assert.equal(gone.length, 0, `${sig} on the ${chart}, picture ${k}: ${gone.length} of ${all.length} mirrors are not there`);
+    }
+  }
+  setUhpViewport(null);
+});
 
 test('down a cusp of the half-plane, where a copy is a strip across the picture, and out of it: no mirror is missing on the way, none is left behind', () => {
   for (const [sig, aside] of [['*23∞', 0], ['*∞∞∞', 0], ['*∞∞∞', 0.31]]) {
@@ -203,14 +226,14 @@ test('down a cusp of the half-plane, where a copy is a strip across the picture,
     let sc = v.make(false, false), deepest = 0, most = 0;
     const first = sc.segs.length, { X } = sc.ideal.reduce((a, c) => (c.X[2] < a.X[2] ? c : a)), towards = Math.atan2(X[1], X[0]);
     for (let k = 1; k <= 52; k++) {
-      const by = k <= 26 ? -0.3 : 0.3, S = mul(rot(towards), mul(tx(by), rot(-towards))), were = linesOverTheFoot(v, [...sc.segs].map(([a, b, spread]) => [apply(S, a), apply(S, b), spread]));
+      const by = k <= 26 ? -0.3 : 0.3, S = mul(rot(towards), mul(tx(by), rot(-towards))), were = linesOffTheRim(v, [...sc.segs].map(([a, b, spread]) => [apply(S, a), apply(S, b), spread]));
       sc = v.step(by, towards);
       const depth = cuspDepth(v.m), when = `${sig}, ${depth.toFixed(1)} deep, picture ${k}`, segs = [...sc.segs];
       deepest = Math.max(deepest, depth); most = Math.max(most, segs.length);
       assert.ok(segs.every(([a, b]) => Number.isFinite(a[0] + a[2] + b[0] + b[2])), `${when}: a stretch has no place`);
-      if (sig === '*∞∞∞' && by < 0) {
-        // (*23∞ has a mirror that runs along the very way into the cusp, which the walk leaves out from 4.8 deep on)
-        const are = segs.map(lineOf), out = were.filter((l) => !are.some((q) => Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) + Math.abs(q[2] - l[2]) < 1e-5));
+      if (depth < 4.7) {
+        // (deeper down a copy's outline, which is cut off short of the cusp, no longer reaches the mirrors farthest out)
+        const out = lineLacking(were, segs.map(lineOf));
         assert.equal(out.length, 0, `${when}: ${out.length} of ${were.length} mirrors went out in the picture`);
       }
       if (k % 2) continue;
@@ -238,14 +261,17 @@ test('no picture under a quick hand walks the surface anew, and what is listed i
   setUhpViewport(null);
 });
 
-test('whoever asks for more than the marks has the whole scene: a thing chosen, the scissors, a slider, a place asked for, a name that fades', () => {
+test('whoever asks for more than the marks has the whole scene: a thing chosen, the scissors, a slider, a place asked for, a name that shows or fades', () => {
   const whole = (sc) => Array.isArray(sc.tiles) && sc.tiles.length > 0;
-  const v = jetsOver('*642', 'disc'), { choice, layout } = v.page;
+  const v = jetsOver('*642', 'disc'), { choice, layout, hand } = v.page, { disc } = v;
   assert.ok(!whole(v.make(false, false)), 'the marks alone');
   assert.ok(whole(v.make(false, true)), 'asked for whole');
   assert.ok(whole(v.make(true, false, true)), 'under a slider');
   choice.sel = [{ f: 0 }]; assert.ok(whole(v.make(true, false)), 'with a thing chosen'); choice.sel = [];
   layout.decomposing = true; assert.ok(whole(v.make(true, false)), 'under the scissors'); layout.decomposing = false;
+  hand.probe = { f: 0 }; assert.ok(whole(v.make(true, false)), 'with a name to put up'); hand.probe = null;
+  disc.fading = yes; assert.ok(whole(v.make(true, false)), 'while a name fades'); disc.fading = no;
+  disc.deep = yes; assert.ok(whole(v.make(true, false)), 'past 16 times'); disc.deep = no;
   assert.ok(!whole(v.make(true, false)), 'and the marks alone again');
   assert.ok(!whole(jetsOver('*642', 'disc', { print: 'clocks' }).make(true, false)), 'over the Clocks');
 });

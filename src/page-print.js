@@ -7,7 +7,7 @@
 //   takeUp()                                     the same for a surface just opened, whose figure is still to be made ('coming')
 //   setMarks(on, quiet)                          the marks of the group are shown, or hidden
 
-import { afterPicture, later, request } from './loop.js';
+import { afterPicture, request, soon } from './loop.js';
 import { PRINTS, SURFACE_PRINT, takesTc } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
 import { printedShape } from './printed-shapes.js';
@@ -70,7 +70,8 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     const steps = wears() && !print.unpainted && !page.layout.decomposing && !parts.guests.unfNow() && makeUnfold(page.view.m);
     if (!steps || steps.next().done) { syncTorus(true); return; }
     print.torusMode = 'coming';
-    later('figure', () => {
+    // (a step comes when the pictures leave time over, and all the same when three of them have left none: under the Jets the figure would never have come)
+    soon('figure', () => {
       if (print.torusMode !== 'coming') return false;
       if (!steps.next().done) return true;
       parts.meters.fidelity.suppress(450);                                      // (as at the opening: another picture is no pop)

@@ -36,7 +36,7 @@ const known = [
   'https://yaroslavvb.github.io/orbiflow/',
   'https://github.com/yaroslavvb/orbiflow/',
 ];
-// For 120 Hz on an iPad the page looks at the headers that it came with itself, before it is loaded another time.
+// For 120 Hz on an iPad the page asks whether the service worker is there, before it is loaded another time.
 const itself = /\bfetch\([\w$]+,\{method:"HEAD",cache:"no-cache"\}\)/;
 export function outside(page) {
   const html = page.replace(itself, '');
