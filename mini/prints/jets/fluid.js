@@ -39,13 +39,8 @@ export function fluid(gpu, scene, run, tc, source) {
   const width = (scene.span[0] + scene.span[1]) / 2;
   const aspect = scene.span.map((w) => width / w);
   const constants = { ...scene.uniforms(tc), ...source.uniforms, aspect };
-  const sheets = atlas(
-    gpu,
-    scene,
-    tc,
-    flowGLSL(aspect) + farGLSL + filmGLSL + source.glsl + inkGLSL,
-    constants,
-  );
+  const code = flowGLSL(aspect) + farGLSL + filmGLSL + source.glsl + inkGLSL;
+  const sheets = atlas(gpu, scene, tc, code, constants);
   const { turned, phases, planes, sideOf, pages, write } = sheets;
 
   const [side] = sideOf(1);

@@ -70,6 +70,7 @@ section('his note of Sat 12 Dec 2026, 17:31: dashed mirror and glide lines on th
               zoom: st ? st.zoom : 1,
               chart: st ? st.chart : '',
               view: mdl && mdl.st && mdl.st.view ? mdl.st.view.slice() : null,
+              at: window.orbiflow.paintView(),
             });
           }
         }
@@ -98,7 +99,8 @@ section('his note of Sat 12 Dec 2026, 17:31: dashed mirror and glide lines on th
     return s.length % 2 ? s[m] : 0.5 * (s[m - 1] + s[m]);
   };
   const bodyEndpointsFromGlobeStroke = (rec) => {
-    const G = SPHERE_CHART.sphereChartGeom('globe', rec.W, rec.H, null, rec.zoom || 1);
+    // (where the page says that the ball stands: on a wide window that is beside the card of controls, and not the middle of #c2)
+    const G = { ...SPHERE_CHART.sphereChartGeom('globe', rec.W, rec.H, null, rec.zoom || 1), cx: rec.at.cx, cy: rec.at.cy, Rpx: rec.at.Rpx };
     const V = rec.view;
     const Vt = [V[0], V[3], V[6], V[1], V[4], V[7], V[2], V[5], V[8]];
     const pts = [], lensFront = [], lensLimb = [];
@@ -131,9 +133,11 @@ section('his note of Sat 12 Dec 2026, 17:31: dashed mirror and glide lines on th
     }
     return { pts, lensFront, lensLimb };
   };
-  const medianNearestDrift = (ptsA, ptsB) => {
+  // (of the points that face him in the second picture too: after a long throw most of the first picture's have gone round the limb)
+  const medianNearestDrift = (ptsA, ptsB, viewB) => {
     const dists = [];
     for (const a of ptsA) {
+      if (viewB[6] * a[0] + viewB[7] * a[1] + viewB[8] * a[2] < 0.4) continue;
       let best = Infinity;
       for (const b of ptsB) {
         const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -168,7 +172,7 @@ section('his note of Sat 12 Dec 2026, 17:31: dashed mirror and glide lines on th
       : 0;
     const bFirst = firstS ? bodyEndpointsFromGlobeStroke(firstS) : null;
     const bLast = lastS ? bodyEndpointsFromGlobeStroke(lastS) : null;
-    const playDrift = bFirst && bLast && bFirst.pts.length > 20 ? medianNearestDrift(bFirst.pts, bLast.pts) : 99;
+    const playDrift = bFirst && bLast && bFirst.pts.length > 20 ? medianNearestDrift(bFirst.pts, bLast.pts, lastS.view) : 99;
     const frontMed = bFirst ? median(bFirst.lensFront) : NaN;
     const limbMed = bFirst ? median(bFirst.lensLimb) : NaN;
     const foreshortenOk = Number.isFinite(frontMed) && Number.isFinite(limbMed) && limbMed < 0.72 * frontMed;
@@ -194,7 +198,7 @@ section('his note of Sat 12 Dec 2026, 17:31: dashed mirror and glide lines on th
       const dStrokes = dragCap.strokes.filter((s) => s.id === 'c2' && s.subCount > 20);
       const d0 = dStrokes[0], d1 = dStrokes[dStrokes.length - 1];
       const dDiff = d0 && d1 ? d0.view.reduce((m, v, i) => Math.max(m, Math.abs(v - d1.view[i])), 0) : 0;
-      const dDrift = d0 && d1 ? medianNearestDrift(bodyEndpointsFromGlobeStroke(d0).pts, bodyEndpointsFromGlobeStroke(d1).pts) : 99;
+      const dDrift = d0 && d1 ? medianNearestDrift(bodyEndpointsFromGlobeStroke(d0).pts, bodyEndpointsFromGlobeStroke(d1).pts, d1.view) : 99;
       motionRes.push({
         label, mode: 'drag',
         setLineDash: dragCap.nonEmptyDashCalls.length,
@@ -222,7 +226,7 @@ section('his note of Sat 12 Dec 2026, 17:31: dashed mirror and glide lines on th
       const gStrokes = genCap.strokes.filter((s) => s.id === 'c2' && s.subCount > 20);
       const g0 = gStrokes[0], g1 = gStrokes[gStrokes.length - 1];
       const gDiff = g0 && g1 ? g0.view.reduce((m, v, i) => Math.max(m, Math.abs(v - g1.view[i])), 0) : 0;
-      const gDrift = g0 && g1 ? medianNearestDrift(bodyEndpointsFromGlobeStroke(g0).pts, bodyEndpointsFromGlobeStroke(g1).pts) : 99;
+      const gDrift = g0 && g1 ? medianNearestDrift(bodyEndpointsFromGlobeStroke(g0).pts, bodyEndpointsFromGlobeStroke(g1).pts, g1.view) : 99;
       motionRes.push({
         label, mode: 'gen-click',
         setLineDash: genCap.nonEmptyDashCalls.length,

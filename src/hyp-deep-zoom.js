@@ -255,7 +255,23 @@ function rimScale(d, tx, eps) {
   return Math.max(0.12, kap > 0 ? Math.sqrt((2 * numer) / kap) : numer);
 }
 
-/** Hyperbolic radius needed to walk visible tiles in deep mode (always bounded O(1)!). */
+/**
+ * How far from the camera's own middle the farthest place of the window lies: one of its corners, for a circle of the plane is
+ * convex in each of these pictures. Infinity where the rim comes into the window, or as good as into it: there a unit
+ * has some two px, and the smallest tiles that can be seen say how far the walk goes.
+ */
+function windowReach(d, W, H) {
+  let z = 1;
+  for (const x of [0, W]) for (const y of [0, H]) { const at = deepUnproject(d, W, H, x, y); if (!at) return Infinity; z = Math.max(z, at.p[2]); }
+  const far = Math.acosh(z);
+  return far < 5.3 ? far : Infinity;
+}
+
+/**
+ * Hyperbolic radius needed to walk visible tiles in deep mode (always bounded O(1)!). By the rim (modes 1, 3 and 4) it was 6.6 wherever the
+ * window stood until Thu 24 Dec 2026, also where the rim is a dozen windows away and the picture shows four tiles of ∗642: thirteen thousand
+ * were walked, told and sent in every picture, and those that lie as high as the window were each drawn as fine as the four.
+ */
 export function deepViewRadius(d, W, H) {
   if (!d) return 4;
   if (d.mode === 2) return Math.min(5.0, Math.max(0.6, Math.hypot(0.5 * W, 0.5 * H) / Math.max(1, interiorScale(d)) + 0.5));
@@ -265,12 +281,13 @@ export function deepViewRadius(d, W, H) {
   const vMax = Math.max(1, (Math.max(0, d.h0Px) + Math.max(W, H)) / vRef);
   const zBot = (1 + uSpan * uSpan) / vMin;
   const zTop = (1 + uSpan * uSpan + vMax * vMax) / (2 * vMax);
-  return Math.min(6.6, Math.acosh(Math.max(1.5, zBot, zTop)));
+  return Math.min(6.6, Math.acosh(Math.max(1.5, zBot, zTop)), windowReach(d, W, H) + 0.5);
 }
 
 /** Corner radius in deep mode (Infinity if rim is in view). */
 export function deepCornerRadius(d, W, H) {
-  return d && d.mode === 2 ? Math.min(6.0, Math.hypot(0.5 * W, 0.5 * H) / Math.max(1, interiorScale(d))) : Infinity;
+  if (!d) return Infinity;
+  return d.mode === 2 ? Math.min(6.0, Math.hypot(0.5 * W, 0.5 * H) / Math.max(1, interiorScale(d))) : windowReach(d, W, H);
 }
 
 /** The plane's side of the horizon in a window W x H, as a closed path: by the local line or arc of the rim, for its circle's radius may be too large for the canvas's arc. */

@@ -129,16 +129,16 @@ test('the picture of a strip begins again where its print does, and has all of i
 function atTheEnd(sig, { chart, kind = 'pebbles', marked = false } = {}) {
   globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
   const m = makeModel(sig), page = { view: { m, chartKind: 'disc', patZoom: 1 }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: false, mainTab: 'surface' }, pane: {} };
-  const said = { disc: [], stage: [] }, hears = (to, name) => (...v) => { said[to].push([name, ...v]); }, placed = { off: [0, 0], deep: null };
+  const said = { disc: [], stage: [] }, hears = (to, name) => (...v) => { said[to].push([name, ...v]); }, placed = { off: [0, 0], deep: null }, told = { lines: 0 };
   const box = { left: 0, top: 0, width: 900, height: 900 };
   const stage = { setTorusUnfold: hears('stage', 'unfold'), setSkin() {}, setTorusTile() {}, card: () => 'desktop_high', side: () => 900 };
   const disc = { cellScale: 1, whole: 0, cover: 0, scaleE: 200, setChart: hears('disc', 'chart'), setZoom: hears('disc', 'zoom'), putAside: hears('disc', 'aside'), placed: () => placed, invalidateSize() {} };
-  const print = createTorusPrint({ stage, disc, page, isDark: () => true, ownChart: () => page.chart, marked: () => marked, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [] } });
+  const print = createTorusPrint({ stage, disc, page, isDark: () => true, ownChart: () => page.chart, marked: () => marked, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [] }, onLines: () => { told.lines++; } });
   page.chart = chart;
   whole(makeOpen(m));
   print.reset('paint', 1); print.paint();
   const goTo = () => { for (const [t, tile] of [[0.5, 0], [0, 0.9], [0, 1]]) { print.unfold({ t, tile }); print.paint(); } page.print.torusMode = 'tiled'; print.reset('tiled', page.view.patZoom); };
-  return { m, page, print, said, placed, goTo, last: () => said.stage.at(-1)?.[1] };
+  return { m, page, print, said, placed, told, goTo, last: () => said.stage.at(-1)?.[1] };
 }
 
 test('at the end of Unfold the Pattern keeps the chart and the zoom that he has it in, however often the end is told', () => {
@@ -202,4 +202,38 @@ test('the lines of a print are as wide on the closed figure from the first pictu
   assert.ok(Math.abs(was[0] - 2 / (0.47 * 900)) < 1e-9, `${was}`);
   print.unfold({ t: 0.99, tile: 0 });
   assert.deepEqual(print.px(), was);
+});
+
+test('the Pattern leaves its mirrors to the edges that lie over it at the end of Unfold, and has them again when those are gone', () => {
+  const said = (sig, more) => { const all = atTheEnd(sig, { chart: 'disc', marked: true, ...more }); assert.equal(all.print.omits, null, `${sig}: on the figure`); all.goTo(); return all; };
+  for (const sig of ['*642', '*2223', '*632', '3*2']) {
+    const { page, print, placed, told } = said(sig, { chart: sig === '*632' ? 'plane' : sig === '3*2' ? 'globe' : 'disc' });
+    // (from the first picture of the Pattern on, while the last picture of the copies goes from under the edges)
+    assert.equal(print.omits?.omit.every, true, sig);
+    const same = print.omits, asked = told.lines;
+    print.reset('tiled', 1); print.follow();
+    assert.equal(print.omits, same, 'one word for it as long as it holds: a pane that keeps its picture is not to draw it again');
+    assert.equal(told.lines, asked, 'and it is not told anew');
+    if (sig !== '*642') continue;
+    // Past the zoom at which the stage has no edges to lay, the Pattern has its own.
+    placed.deep = { logZ: 3 }; page.view.patZoom = 16; print.follow();
+    assert.equal(print.omits, null);
+    assert.equal(told.lines, asked + 1);
+    placed.deep = null; page.view.patZoom = 1; print.follow();
+    assert.ok(print.omits);
+    page.print.torusMode = 'paint'; print.reset('paint', 1);
+    assert.equal(print.omits, null, 'back on the figure');
+    assert.equal(told.lines, asked + 3);
+  }
+  // No mirror, and nothing to leave out; and a tile that itself runs out to the rim has the edges of its first copies only.
+  for (const sig of ['oo', '532', '*iii']) assert.equal(said(sig).print.omits, null, sig);
+});
+
+test('a print that the Pattern lays on its globe copy by copy has no light on it, in the opening as at the end', () => {
+  // (the commas of 532 were shaded toward the lower right until the last copy was down, and then all at once were not)
+  for (const [kind, light] of [['scrolls', false], ['clocks', false], ['jets', false], ['quotient', true], ['pebbles', true]]) {
+    const { print, last } = atTheEnd('532', { chart: 'globe', kind });
+    print.unfold({ t: 0, tile: 0.5 }); print.paint();
+    assert.equal((last().lit ?? 0) > 0, light, `${kind}: ${last().lit}`);
+  }
 });

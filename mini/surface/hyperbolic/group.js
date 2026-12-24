@@ -3,6 +3,7 @@
 // two sheets of a piece are two vertices of that graph, even for one pair of pants. A
 // final reflection accounts for a doubled boundary.
 import { apply, flip, minus, sum, times } from '../../math.js';
+import { tooLarge } from '../signature.js';
 import { innermost } from './pieces.js';
 import { H, inverse, product, regular } from './plane.js';
 
@@ -25,10 +26,6 @@ export function basepoint(pieces) {
   return { piece, hand: 1, map: inverse(H.lift(H.norm(sum(center, offset)))) };
 }
 
-// The neighbors of a copy of a sheet, across each of its sides.
-export const beside = ({ piece, hand, map }) =>
-  piece[hand].map((step) => ({ ...step, map: product(map, step.map) }));
-
 // Choose nearby lifts first to avoid cancellations along long cuffs.
 export function loops(base, doubled) {
   const lifts = new Map();
@@ -36,8 +33,7 @@ export function loops(base, doubled) {
   const group = [];
   const height = ({ piece, map }) => apply(map, piece.center)[2];
   while (copies.length) {
-    const copy = copies.pop();
-    const { piece, hand, map } = copy;
+    const { piece, hand, map } = copies.pop();
     const sheet = piece[hand];
     const first = lifts.get(sheet);
     if (first) {
@@ -45,7 +41,7 @@ export function loops(base, doubled) {
       continue;
     }
     lifts.set(sheet, map);
-    copies.push(...beside(copy));
+    copies.push(...sheet.map((step) => ({ ...step, map: product(map, step.map) })));
     copies.sort((a, b) => height(b) - height(a));
   }
   if (doubled) {
@@ -135,5 +131,5 @@ export function dirichlet(group) {
       return faces.sort((a, b) => a[8] - b[8] || Math.atan2(a[5], a[2]) - Math.atan2(b[5], b[2]));
     sides = next;
   }
-  throw Error('This surface is too large for Orbiflow Mini.');
+  throw tooLarge();
 }

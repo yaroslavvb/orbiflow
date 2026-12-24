@@ -56,11 +56,13 @@ test('SPHERE_CHARTS, SPHERE_CENTRO_CHARTS, SPHERE_NONCENTRO_CHARTS, normSphereCh
   assert.deepEqual(SPHERE_NONCENTRO_CHARTS, ['globe', 'stereo', 'peirce', 'mercator', 'lambert', 'lee']);
   // (by their numbers: an address may name a chart by its number)
   assert.deepEqual(SPHERE_CHARTS, ['globe', 'stereo', 'peirce', 'projdisc', 'lambert', 'lee', 'mercator']);
-  // (the short list has Mercator's strip, which he asked for by name three times, and leaves Lee's triangle to the
-  // view's card; a ball that stands in Lee's has it in its list)
+  // (the short list has Mercator's strip, which he asked for by name three times, and leaves the equal-area disc, by his
+  // note of Wed 23 Dec 2026, 17:31, and Lee's triangle to the view's card; a ball that stands in one has it in its list,
+  // in its own place)
   assert.deepEqual(sphereChartsListed('centro'), ['globe', 'stereo', 'peirce', 'mercator', 'projdisc']);
-  assert.deepEqual(sphereChartsListed('noncentro'), ['globe', 'stereo', 'peirce', 'mercator', 'lambert']);
-  assert.deepEqual(sphereChartsListed('noncentro', 'lee'), ['globe', 'stereo', 'peirce', 'mercator', 'lambert', 'lee']);
+  assert.deepEqual(sphereChartsListed('noncentro'), ['globe', 'stereo', 'peirce', 'mercator']);
+  assert.deepEqual(sphereChartsListed('noncentro', 'lambert'), ['globe', 'stereo', 'peirce', 'mercator', 'lambert']);
+  assert.deepEqual(sphereChartsListed('noncentro', 'lee'), ['globe', 'stereo', 'peirce', 'mercator', 'lee']);
   assert.deepEqual(SPHERE_CHART_IDS, { globe: 0, stereo: 1, peirce: 2, projdisc: 3, lambert: 4, lee: 5, mercator: 6 });
   assert.equal(SPHERE_CHART_NAMES.globe, '3D globe');
   assert.equal(SPHERE_CHART_NAMES.stereo, 'Stereographic');

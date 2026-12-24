@@ -56,8 +56,6 @@ export const CHART_NAMES = {
 };
 export { isRadialChart, uhpTranslate, bandPoint, ZOOM_MIN, ZOOM_MAX, clampZoom };
 
-const HYP_ZOOM_MAX = Infinity;
-const clampHypZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_MIN, Math.min(HYP_ZOOM_MAX, z)) : 1);
 /** UHP minimum zoom = 1 keeps the real-axis boundary at the viewport floor (avoids blank region below the rim). */
 export const UHP_ZOOM_MIN = 1;
 /** (the band's too: at 1 its two edges are the picture's head and foot, and under 1 the ground would show beyond them) */
@@ -66,7 +64,7 @@ export const chartZoomMin = (chart) => (straightRim(normChart(chart)) ? UHP_ZOOM
  * The most a chart is zoomed. Poincaré's disc, Klein's, the half-plane and the band go on without end (past 16 the deep
  * camera takes over, hyp-deep-zoom.js, which knows those four); a radial view ends at 8, as a flat and a round one do.
  */
-export const chartZoomMax = (chart) => (isRadialChart(chart) ? ZOOM_MAX : HYP_ZOOM_MAX);
+export const chartZoomMax = (chart) => (isRadialChart(chart) ? ZOOM_MAX : Infinity);
 
 /**
  * Next UHP chart zoom so an optical zoom anchored at screen height `y` dilates screen pixels uniformly by `factor`
@@ -264,7 +262,7 @@ export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 
   const fw = !straightRim(c) && Number.isFinite(fitW) && fitW > 0 ? fitW : W;
   const cx = fw / 2 + (!straightRim(c) && Number.isFinite(panX) ? panX : 0);
   const cy = H / 2 + (!straightRim(c) && Number.isFinite(panY) ? panY : 0);
-  const zm = clampHypZoom(zoom);
+  const zm = clampZoom(zoom);
   const RpxBase = Math.max(10, (0.94 * Math.min(fw, H)) / 2);
   const Rpx = deep ? Math.min(1e300, RpxBase * Math.exp(Math.min(690, deep.logZ))) : RpxBase * zm;
   // (the half-plane's rim is at the foot of the picture itself. His note of Fri 11 Dec 2026, 16:40, on 3333:

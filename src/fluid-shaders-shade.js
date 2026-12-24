@@ -6,8 +6,8 @@ import { SRGB_GLSL } from './gl-utils.js';
 import { fluidGroundGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL } from './fluid-shaders-common.js';
 
 // How much the picture is enlarged at a pixel (viewMagFromUv, viewPptFromUv), the fine eddies an enlarged one is given (msCascade),
-// and the relief and the shine of the ink over its ground (shadeFluidCore).
-export const SHADE_FLUID_GLSL = `
+// and the relief and the shine of the ink over its ground (shadeFluidCore). `inked`: the question whether a pixel has any.
+const shadeFluidGLSL = (inked) => `
 uniform float uMsCascade;
 // Screen-space magnification factor in [0, 1] from domain UV derivatives:
 // 0 at well-sampled regions (e.g. bottom of UHP or normal disc), -> 1 when magnified (top of UHP, Klein o∞, phone *632, or zoomed in).
@@ -89,7 +89,7 @@ vec4 shadeFluidCore(vec4 dye, float dark, float rimCov, float rimSoft, float glo
   float dx = dFdx(relief);
   float dy = dFdy(relief);
   vec3 col = groundShaded;
-  if (inkAmt > 1e-4) {
+  if (${inked}) {
     vec3 inkCol = clamp(dye.rgb / inkAmt, 0.0, 1.0);
     float lum = dot(inkCol, vec3(0.299, 0.587, 0.114));
     float lodFade = smoothstep(0.5, 2.5, lod);
@@ -153,6 +153,11 @@ vec4 maybeLinearOut(vec4 col, float dstLin) {
   vec3 c = clamp(col.rgb / col.a, 0.0, 1.0);
   return vec4(mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(0.04045))) * col.a, col.a);
 }`;
+export const SHADE_FLUID_GLSL = shadeFluidGLSL('inkAmt > 1e-4');
+// The hyperbolic pictures ask after the relief's slopes too, though none is as steep as that: then every pixel of a quad works its own
+// out. The card's compiler may put them behind the question, and does so or not by the text about it; a pixel beside bare ground then
+// has no neighbour to take a slope from, and loses its shine.
+export const SHADE_FLUID_H_GLSL = shadeFluidGLSL('inkAmt > 1e-4 || abs(dx) + abs(dy) > 1e6');
 
 const LIN_MIP_UNIFORMS_GLSL = `uniform sampler2D uLinMip;
 uniform float uHasLinMip;

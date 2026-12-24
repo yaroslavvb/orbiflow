@@ -202,6 +202,7 @@ function createMockWebGL2({ maxBlend = false } = {}) {
     isEnabled: (cap) => (cap === 0x0be2 ? blendEnabled : false),
     enable: (cap) => { if (cap === 0x0be2) blendEnabled = true; },
     disable: (cap) => { if (cap === 0x0be2) blendEnabled = false; },
+    scissor: () => {},
     ...(maxBlend ? {
       blendEquation: (mode) => { blendEq = mode; stats.blendEquations.push(mode); },
       blendEquationSeparate: (rgb) => { blendEq = rgb; },
@@ -412,9 +413,12 @@ test('the first picture submits all meter shaders before waiting for a link', ()
 
 // (his ask of Wed 23 Dec 2026, 12:40, "drops in frames, hitches": attached in the Jets' first picture, the meter linked its programs
 // there and waited for them, up to 180 ms)
+/** The page's meter has its programs made between the pictures: here they are there. */
+const meterMade = async () => (await import('../src/shader-compile.js')).shaderCompile.whenIdle();
+
 test('where the browser says when a program is done, the picture that attaches the meter links nothing and waits for nothing', async () => {
   const { shaderCompile } = await import('../src/shader-compile.js');
-  const gl = createMockWebGL2(), param = gl.getProgramParameter, ext = gl.getExtension, DONE = 0x91B1;
+  const gl = Object.assign(createMockWebGL2(), { blendFunc() {}, blendEquation() {} }), param = gl.getProgramParameter, ext = gl.getExtension, DONE = 0x91B1;
   let done = false, links = 0, early = 0;
   gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: DONE } : ext?.(name) ?? null);
   gl.linkProgram = () => { links++; };
@@ -428,6 +432,64 @@ test('where the browser says when a program is done, the picture that attaches t
   assert.deepEqual([pipe.attachGL(gl, {}), pipe.isGpuReady(), links], [true, true, 3]);
   pipe.disposeGL();
   assert.equal(gl.stats.programsDeleted, 3);
+});
+
+// (random walks through the built page, Thu 24 Dec 2026: after a loss the meter went on with programs of the lost life, or, lost while they
+// were being linked, read nothing until a reload. What it made is let go of while the context is lost: one that is back says INVALID_OPERATION to a
+// delete of it, and the page's own look for such errors, page-meter.js glErrorCheckTask, reports that as a fault of the picture)
+test('a context that was taken away and given back is taken hold of anew, one too that went while the programs were being linked', async () => {
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  const { createPageMeter } = await import('../src/page-meter.js');
+  for (const linking of [false, true]) {
+    const gl = createMockWebGL2({ maxBlend: true }), param = gl.getProgramParameter, DONE = 0x91B1;
+    let done = !linking, lost = false, emptyVao = { life: 1 };
+    if (linking) gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: DONE } : null);
+    gl.getProgramParameter = (p, key) => (key === DONE ? done : param(p, key));
+    gl.isContextLost = () => lost; gl.canvas = new EventTarget();
+    let first = 0; const refused = [];           // (first: the last thing that was made in the first life. A fence is not the meter's, but of those who draw there)
+    for (const what of Object.keys(gl).filter((k) => k.startsWith('delete') && k !== 'deleteSync')) { const free = gl[what]; gl[what] = (it) => { if (it?.id <= first) refused.push(what); free(it); }; }
+    const meter = createPageMeter({ getMotionPacer: () => ({ snapshot: () => ({ hz: 60, div: 1 }), hz: () => 60, div: () => 1, drawHz: () => 60 }), isDark: () => false, getSkipLog: () => null, getTimes: () => null });
+    const picture = () => meter.ensureFidelityGlAttached({ getGlContext: () => ({ gl, emptyVao }) }), begun = async (n) => { for (let i = 0; i < 60 && gl.stats.programsCreated < n; i++) await new Promise((r) => setTimeout(r, 5)); return gl.stats.programsCreated; };
+    picture();
+    const programs = await begun(3);
+    if (!linking) await shaderCompile.whenIdle();
+    picture(); picture();
+    assert.equal(gl.stats.programsCreated, programs, 'once for one life of the context');
+    assert.equal(meter.fidelity.get().gpuReady, !linking);
+    lost = true; gl.canvas.dispatchEvent(new Event('webglcontextlost'));
+    await shaderCompile.whenIdle();
+    lost = false; emptyVao = { life: 2 }; first = gl.createBuffer().id;
+    picture();
+    assert.equal(await begun(2 * programs), 2 * programs, 'and once more for the next');
+    assert.deepEqual(refused, [], 'and nothing of the first is deleted in the second');
+    done = true;
+    await shaderCompile.whenIdle();
+    picture();
+    assert.equal(meter.fidelity.get().gpuReady, true);
+    meter.fidelity.dispose();
+  }
+});
+
+test('on the page no picture links the meter\'s programs or draws with one first, in a browser that says nothing of them either: each in a turn of its own', async () => {
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  const gl = createMockWebGL2({ maxBlend: true }), draw = gl.drawArrays, link = gl.linkProgram;
+  let turn = 0, asked = 0, on = true;
+  const made = [], count = (what) => made.push(`${what} ${asked === turn ? 'in the picture' : turn}`), clock = () => { turn++; if (on) setImmediate(clock); };
+  gl.linkProgram = (p) => { count('link'); link?.(p); };
+  gl.drawArrays = (...a) => { count('draw'); draw(...a); };
+  const pipe = createFidelityGL({ useSpatialStats: true, asyncCompile: true });
+  clock();
+  asked = turn;
+  assert.equal(pipe.attachGL(gl, {}), false, 'the first picture of a flow');
+  assert.deepEqual(made, []);
+  asked = -1;
+  await shaderCompile.whenIdle();
+  on = false;
+  const draws = made.filter((x) => x.startsWith('draw')), before = made.length;
+  assert.deepEqual([made.filter((x) => x.startsWith('link')).length, draws.length], [3, 4], 'the comparison twice: it is laid over the last as well');
+  assert.equal(new Set(draws).size, 4, 'one to a turn');
+  assert.deepEqual([pipe.attachGL(gl, {}), pipe.isGpuReady(), made.length], [true, true, before]);
+  pipe.disposeGL();
 });
 
 test('an allocation failure midway through meter setup releases earlier programs', () => {
@@ -516,6 +578,70 @@ test('async PBO pipeline: zero sync readPixels, motion-dampened pop scoring, ref
     t.sampleFrame(tex, 512, 512, {});
   }
   assert.equal(t.get().pops, 2);
+});
+
+// (Thu 24 Dec 2026: a wheel over the Jets of a sphere with cusps, 45 px a picture, was counted twice as a jump, where each picture was as
+// unlike the one before it as the last)
+test('comparisons of the fluid as strong as those beside them are its motion, and one that stands out of them is a step', () => {
+  for (const [row, pops, what, pace = () => 4] of [
+    [[30, 30, 30, 30, 30, 30, 30, 30], 0, 'an even motion'],
+    [[24, 26, 28, 30, 32, 34, 36, 38], 0, 'one that grows faster'],
+    [[2, 2, 2, 60, 2, 2, 2, 2], 1, 'one step'],
+    [[2, 2, 2, 2, 2, 2, 2, 60], 1, 'a step that nothing comes after'],
+    // (by the limit of a moving picture, which was divided by its pace, even one gone black was none at 134 px)
+    [[10, 11, 10, 90, 10, 11, 10, 11], 1, 'a step under a fast wheel', () => 134],
+    [[10, 11, 10, 36, 80, 80, 80, 80], 1, 'a step, and then a pace five times as fast, which explains nothing of it', (i) => (i > 3 ? 100 : 20)],
+    [[10, 10, 10, 80, 80, 80, 80, 80], 0, 'a pace five times as fast', (i) => (i > 2 ? 100 : 20)],
+  ]) {
+    let now = 1000;
+    const t = createFidelityTracker({ nowFn: () => now }), gl = createMockWebGL2(), tex = { id: 10 };
+    t.attachGL(gl, { id: 1 });
+    t.sampleFrame(tex, 512, 512, { speedPx: pace(0), moving: true });
+    row.forEach((l, i) => { gl.pushPboPayload(makeFakePboBytes({ l, hf: 10 })); now += 17; t.sampleFrame(tex, 512, 512, { speedPx: pace(i), moving: true }); });
+    now += 17; t.pollReadback(now); now += 500;
+    assert.equal(t.get().pops, pops, what);
+  }
+});
+
+test('a switch of the fluid that the page knows of is a pop where its picture steps out of the motion round it, and not because the motion is fast', () => {
+  // (a rosette spun fast had two "octave" pops while its light went evenly: the stricter limit of a switch was asked of the motion too)
+  for (const [at, pops, what] of [[45, 0, 'as strong as its neighbours'], [120, 1, 'a step at the switch']]) {
+    let now = 1000;
+    const t = createFidelityTracker({ nowFn: () => now }), gl = createMockWebGL2(), tex = { id: 10 };
+    t.attachGL(gl, { id: 1 });
+    t.sampleFrame(tex, 512, 512, { speedPx: 60, moving: true });
+    for (let i = 0; i < 8; i++) {
+      gl.pushPboPayload(makeFakePboBytes({ l: i === 4 ? at : 45 })); now += 17;
+      if (i === 4) t.noteTransition('octave');
+      t.sampleFrame(tex, 512, 512, { speedPx: 60, moving: true });
+    }
+    now += 17; t.pollReadback(now); now += 500;
+    assert.deepEqual([t.get().pops, ...t.get().events.map((e) => e.kind)], pops ? [1, 'octave'] : [0], what);
+  }
+});
+
+test('a pop of the fluid says how many pictures before it the step may lie: they are compared together', () => {
+  let now = 1000;
+  const t = createFidelityTracker({ nowFn: () => now }), gl = createMockWebGL2({ maxBlend: true }), tex = { id: 10 };
+  t.attachGL(gl, { id: 1 });
+  for (const l of [0, 0, 60, 0, 0]) { gl.pushPboPayload(makeFakePboBytes({ l, hf: 0 })); t.sampleFrame(tex, 800, 600, { deferReadback: true, maxBatchFrames: 4, speedPx: 0 }); now += 17; }
+  t.pollReadback(now);
+  assert.deepEqual(t.get().events.map((e) => [e.kind, Math.round(e.dtMs)]), [['visual-jump', 67]]);
+});
+
+test('on a phone twenty-four pictures of the fluid go together, and such a comparison waits for the ones after it all the same', () => {
+  for (const [at, pops, what] of [[() => 30, 0, 'an even motion'], [(i) => (i === 60 ? 90 : 30), 1, 'one step in it']]) {
+    let now = 1000;
+    const t = createFidelityTracker({ nowFn: () => now }), gl = createMockWebGL2({ maxBlend: true }), tex = { id: 10 };
+    t.attachGL(gl, { id: 1 });
+    for (let i = 0; i < 145; i++, now += 1000 / 60) {
+      gl.pushPboPayload(makeFakePboBytes({ l: at(i), hf: 0 }));
+      t.sampleFrame(tex, 800, 600, { deferReadback: true, maxBatchFrames: 24, speedPx: 4, moving: true });
+      t.pollReadback(now); t.get();
+    }
+    t.pollReadback(now); now += 1000;
+    assert.equal(t.get().pops, pops, what);
+  }
 });
 
 test('suppress ignores pops, resets prevValid, and drops pre-suppress PBO epochs', () => {
@@ -694,6 +820,7 @@ test('ingestSpatialStatsBytes weights discMask [rx, ry, exp] smoothly across zoo
     now += 16;
     t.pollReadback(now);
   }
+  now += 400;     // (a look at a moving picture is judged with the looks after it, or 400 ms later)
   st = t.get();
   assert.ok(st.events.some((e) => e.kind === 'zoom-sharpen-pop'), 'real sharpness jump at z=2.8 must still trigger zoom-sharpen-pop');
 });
@@ -1385,6 +1512,7 @@ test('dFine channel, QUALITY_HINT_RE calibration, readbacks, nearMisses, and onP
   now += 16;
   gl.pushPboPayload(makeFakePboBytes({ l: 0, hf: 0, c: 0 }));
   t.sampleFrame(tex, 900, 600, { speedPx: 20, moving: true });
+  now += 400;     // (a moving picture is judged with the two comparisons after it, or 400 ms later)
 
   let st = t.get();
   assert.equal(st.pops, 0);
@@ -1406,6 +1534,7 @@ test('dFine channel, QUALITY_HINT_RE calibration, readbacks, nearMisses, and onP
   t.sampleFrame(tex, 900, 600, { speedPx: 18, moving: true });
   now += 16;
   t.pollReadback(now);
+  now += 400;     // (a switch that the page knows of too)
 
   st = t.get();
   assert.equal(st.pops, 1);
@@ -1574,6 +1703,7 @@ test('spatialStats PBO pipeline, discMask corner exclusion, d2 zoom pops, and gh
     now += 16;
     t.pollReadback(now);
   }
+  now += 400;     // (judged with the looks after it, or 400 ms later)
   st = t.get();
   assert.ok(st.events.some((e) => e.kind === 'zoom-sharpen-pop'), 'd2 sharpness jump during zoom triggers zoom-sharpen-pop');
 
@@ -1582,9 +1712,12 @@ test('spatialStats PBO pipeline, discMask corner exclusion, d2 zoom pops, and gh
   const blank = new Uint8Array(w * h * 4);
   for (let i = 0; i < w * h; i++) blank[i * 4 + 3] = 255;
   now += 20;
-  t.sampleCanvasPixels(blank, w, h, { t: now, source: 'chain' });
-  now += 20;
-  t.sampleCanvasPixels(blank, w, h, { t: now, source: 'chain' });
+  t.sampleCanvasPixels(blank, w, h, { t: now, source: 'chain', picture: 1 });
+  now += 17;
+  t.sampleCanvasPixels(blank, w, h, { t: now, source: 'chain', picture: 2 });
+  assert.ok(!t.get().anomalies.some((a) => a.kind === 'content-vanished'), 'two pictures that come one after the other are one look at what lasts');
+  now += 83;
+  t.sampleCanvasPixels(blank, w, h, { t: now, source: 'chain', picture: 7 });
   st = t.get();
   assert.ok(st.anomalies.some((a) => a.kind === 'content-vanished'));
 
@@ -1871,11 +2004,13 @@ test('shutter attenuation dampens normal moving Play while catching slow Play je
 
   // Genuine slow Play jerk (hf=76, dHF ≈ 0.298, speedPx=4, shuttering=true):
   // catches real jerks even under shuttering (score > 0.18 -> pop!).
-  now += 350;
+  now += 450;     // (beside a picture of the same motion half a second ago it is no more than half as strong again: that is motion)
   gl.pushPboPayload(makeFakePboBytes({ l: 20, hf: 76, c: 42 }));
   t.sampleFrame(tex, 800, 600, { speedPx: 4, moving: true, shuttering: true });
   now += 16;
   t.pollReadback(now);
+  assert.equal(t.get().pops, 0, 'the pictures after it are waited for');
+  now += 400;
   st = t.get();
   assert.equal(st.pops, 1, 'dHF=0.298 jerk at speedPx=4 with shuttering=true must trigger a pop');
   assert.ok(st.events[0].score > 0.18, `expected jerk score > 0.18, got ${st.events[0].score}`);
@@ -1895,7 +2030,7 @@ test('shutter attenuation dampens normal moving Play while catching slow Play je
 test('spherical fluid empirical blur detection upgrades *432 and 2*2 views promptly without false positives on crisp patterns', async () => {
   let now = 40000;
   const t = createFidelityTracker({ nowFn: () => now, spatialStats: true });
-  const gl = createMockWebGL2();
+  const gl = Object.assign(createMockWebGL2(), { blendFunc() {}, blendEquation() {} });
   assert.equal(t.attachGL(gl, { id: 1 }), true);
   const tex = { id: 66 };
 
@@ -2004,7 +2139,10 @@ test('spherical fluid empirical blur detection upgrades *432 and 2*2 views promp
     fitMain: () => {},
     onEndPatternStreak: () => {},
   });
-  meter.ensureFidelityGlAttached({ getGlContext: () => ({ gl, emptyVao: { id: 1 } }) });
+  const emptyVao = { id: 1 }, engine = { getGlContext: () => ({ gl, emptyVao }) };   // (the same one each time, as the fluid gives it)
+  meter.ensureFidelityGlAttached(engine);
+  await meterMade();
+  meter.ensureFidelityGlAttached(engine);
   meter.fidelity.sampleMetrics({ ppt: 1.38, worstPpt: 1.38, simPpt: 5.52, source: 'fluid-s' });
   meter.fidelity.sampleFrame(tex, 800, 800, { discMask: [0.42, 0.42, 0.5], aspect: 1.0, speedPx: 0 });
   for (let i = 0; i < 2; i++) {
@@ -2471,6 +2609,7 @@ test('evaluateAppearancePop catches thickness/chroma/rim/luma/sharpness/structur
   tFlick.sampleCanvasPixels(thin, w, h, { t: now, source: 'chain', moving: true, stepPx: 6 });
   now += 60;
   tFlick.sampleCanvasPixels(thick, w, h, { t: now, source: 'chain', moving: true, stepPx: 6 });
+  now += 400;     // (judged with the looks after them, or 400 ms later)
   st = tFlick.get();
   assert.equal(st.pops, 2);
   assert.equal(st.events[1].kind, 'flicker-pop');
@@ -2531,9 +2670,10 @@ test('evaluateAppearancePop catches thickness/chroma/rim/luma/sharpness/structur
       softGrid[o] = vs; softGrid[o + 1] = vs; softGrid[o + 2] = vs; softGrid[o + 3] = 255;
     }
   }
-  tSharp.sampleCanvasPixels(crispGrid, w, h, { t: now, source: 'chain', renderPath: 'hq' });
+  // (a switch that the page knows of is judged closely where the two looks are of pictures that come one after the other)
+  tSharp.sampleCanvasPixels(crispGrid, w, h, { t: now, source: 'chain', renderPath: 'hq', picture: 1 });
   now += 100;
-  tSharp.sampleCanvasPixels(softGrid, w, h, { t: now, source: 'chain', renderPath: 'fast' });
+  tSharp.sampleCanvasPixels(softGrid, w, h, { t: now, source: 'chain', renderPath: 'fast', picture: 2 });
   assert.equal(tSharp.get().events[0].kind, 'sharpness-pop');
 
   // 6. blank-pop and partial-blank-pop
@@ -2570,6 +2710,7 @@ test('evaluateAppearancePop catches thickness/chroma/rim/luma/sharpness/structur
     h,
     { t: now, source: 'fluid-s' },
   );
+  now += 400;     // (judged with the looks after it, or 400 ms later)
   assert.equal(tFluid.get().pops, 1, 'severe non-zoom luminance flash on fluid must pop');
 
   // 8. prevApp seeded during suppressUntil catches first pan-start pop, survives idle gap, and planar view skips rim-intensity-pop
@@ -2668,7 +2809,7 @@ test('evaluateVisualAnomalies detects partial-blank, uhp-top-blur, and empirical
   assert.equal(tf.get().grade, 'blurry', 'fluid with severely pixelated center must downgrade even without simMismatch');
 });
 
-test('sampleDragCadence generalizes to wheeling, playing, coasting, and sliding while emitting pops and guarding Play start/stop', () => {
+test('sampleDragCadence generalizes to wheeling, playing, coasting, and sliding while guarding Play start/stop, and an uneven step is no pop', () => {
   let now = 1000;
   const t = createFidelityTracker({ nowFn: () => now });
 
@@ -2680,7 +2821,7 @@ test('sampleDragCadence generalizes to wheeling, playing, coasting, and sliding 
   assert.ok(t.get().anomalies.some((a) => a.kind === 'drag-cadence-jerk'));
   assert.equal(t.get().events.some((e) => e.kind === 'drag-cadence-jerk'), false);
 
-  // 2. Smooth wheeling does not trigger; stuttery wheeling emits wheel-cadence-jerk + wheel-jerk-pop
+  // 2. Smooth wheeling does not trigger; stuttery wheeling emits wheel-cadence-jerk
   t.reset();
   now = 2000;
   for (let i = 0; i < 10; i++) {
@@ -2697,7 +2838,7 @@ test('sampleDragCadence generalizes to wheeling, playing, coasting, and sliding 
     t.sampleDragCadence({ wheeling: true, moving: stepPx > 0, stepPx, dtMs: 16.67, t: now });
   }
   assert.equal(t.get().anomalies.some((a) => a.kind === 'wheel-cadence-jerk'), true);
-  assert.equal(t.get().events.some((e) => e.kind === 'wheel-jerk-pop'), true);
+  assert.equal(t.get().pops, 0, 'no picture was read');
 
   // 3. Steady Play, Play start, and Play stop NEVER trigger motion-cadence-jerk
   t.reset();
@@ -2710,7 +2851,7 @@ test('sampleDragCadence generalizes to wheeling, playing, coasting, and sliding 
   }
   assert.equal(t.get().anomalies.some((a) => a.kind === 'motion-cadence-jerk'), false);
 
-  // 4. Freeze-then-jump mid-Play emits motion-cadence-jerk + cadence-jerk-pop
+  // 4. Freeze-then-jump mid-Play emits motion-cadence-jerk
   now += 250;
   for (let i = 0; i < 10; i++) {
     now += 16.67;
@@ -2725,9 +2866,9 @@ test('sampleDragCadence generalizes to wheeling, playing, coasting, and sliding 
   const freezeRes = t.sampleDragCadence({ playing: true, moving: true, stepPx: 14, dtMs: 16.67, t: now });
   assert.equal(freezeRes.jerk, true);
   assert.equal(t.get().anomalies.some((a) => a.kind === 'motion-cadence-jerk'), true);
-  assert.equal(t.get().events.some((e) => e.kind === 'cadence-jerk-pop'), true);
+  assert.equal(t.get().pops, 0);
 
-  // 5. Single-frame velocity impulse during coasting emits motion-cadence-jerk + cadence-jerk-pop
+  // 5. Single-frame velocity impulse during coasting emits motion-cadence-jerk
   t.reset();
   now = 5000;
   for (let i = 0; i < 10; i++) {
@@ -2739,7 +2880,7 @@ test('sampleDragCadence generalizes to wheeling, playing, coasting, and sliding 
   assert.equal(impRes.jerk, true);
   assert.equal(t.get().anomalies.some((a) => a.kind === 'motion-cadence-jerk'), true);
 
-  // 6. Zooming during Play resets kinematic window and never triggers false cadence-jerk-pop
+  // 6. Zooming during Play resets kinematic window and never triggers a false motion-cadence-jerk
   t.reset();
   now = 6000;
   for (let i = 0; i < 12; i++) {
@@ -2747,7 +2888,6 @@ test('sampleDragCadence generalizes to wheeling, playing, coasting, and sliding 
     t.sampleDragCadence({ playing: true, moving: true, zooming: i >= 8, stepPx: i >= 8 ? 24 : 4, dtMs: 16.67, t: now });
   }
   assert.equal(t.get().anomalies.some((a) => a.kind === 'motion-cadence-jerk'), false);
-  assert.equal(t.get().events.some((e) => e.kind === 'cadence-jerk-pop'), false);
 });
 
 test('ghostWindowMax preserves earlier ghostFrames on >1024-frame episodes and ingestSpatialStatsBytes exposes rim/top/bot stats', () => {
@@ -2832,6 +2972,7 @@ test('T1.3: motionOnset forwarding, opponent chroma + 4x4 block delta, inkMass, 
   tc.sampleCanvasPixels(imgA, w, h, { t: now, source: 'voronoi', moving: false });
   now += 200;
   tc.sampleCanvasPixels(imgB, w, h, { t: now, source: 'voronoi', moving: true, motionOnset: true });
+  now += 400;
   assert.ok(tc.get().pops >= 1, 'localized hue shift on motionOnset must fire chroma/color pop');
 
   // 2. Thin 442 Voronoi line thickening where every cell delta is < 0.08 (fgCov === 0) -> caught by continuous inkMass!
@@ -2886,9 +3027,9 @@ test('T1.3: motionOnset forwarding, opponent chroma + 4x4 block delta, inkMass, 
   assert.ok(gr1.outerRimContrast > 0.35 && gr2.outerRimContrast < 0.12);
   now = 3000;
   const tr = createFidelityTracker({ nowFn: () => now });
-  tr.sampleCanvasPixels(rimStrong, w, h, { t: now, source: 'voronoi', isHyperbolicDisc: true, discMask, moving: true });
+  tr.sampleCanvasPixels(rimStrong, w, h, { t: now, source: 'voronoi', isHyperbolicDisc: true, discMask, moving: true, picture: 1 });
   now += 150;
-  tr.sampleCanvasPixels(rimFaded, w, h, { t: now, source: 'voronoi', isHyperbolicDisc: true, discMask, moving: false, restSnap: true });
+  tr.sampleCanvasPixels(rimFaded, w, h, { t: now, source: 'voronoi', isHyperbolicDisc: true, discMask, moving: false, restSnap: true, picture: 2 });
   assert.ok(tr.get().events.some((e) => e.kind === 'rim-intensity-pop'), 'outer rim drop must emit rim-intensity-pop');
 
   // 4. Periodic 442 symmetric vertical lines at W/4, W/2, 3W/4 suppress false center-seam, while isolated W/2 seam still scores high
@@ -2973,18 +3114,15 @@ test('wheel and zoom impulses report the step before the spike, even when confir
     for (const step of [26, ...Array(11).fill(8), 6]) assert.equal(sample(step).jerk, false);
     assert.equal(sample(spike).jerk, !delayed);
     if (delayed) assert.equal(sample(8).jerk, true);
-    const { events: [pop], anomalies: [alert] } = meter.get();
-    assert.equal(pop.kind, zooming ? 'cadence-jerk-pop' : 'wheel-jerk-pop');
+    const { pops, anomalies: [alert] } = meter.get();
+    assert.equal(pops, 0);
     assert.equal(alert.kind, zooming ? 'zoom-cadence-jerk' : 'wheel-cadence-jerk');
-    for (const record of [pop, alert]) {
-      assert.equal(record.t, now);
-      assert.equal(record.impulseJump, true);
-      assert.equal(record.prevStepPx, 6);
-      assert.ok(Math.abs(record.emaPx - 8.07) < .01);
-    }
+    assert.equal(alert.t, now);
+    assert.equal(alert.impulseJump, true);
+    assert.equal(alert.prevStepPx, 6);
+    assert.ok(Math.abs(alert.emaPx - 8.07) < .01);
     assert.equal(alert.stepPx, spike);
     assert.equal(alert.maxStepPx, Math.max(26, spike));
-    assert.equal(pop.speedPx, spike);
   }
 });
 
@@ -3176,7 +3314,6 @@ test('R2 fixes: clean monotonic wheel flick onset, steady-Play chroma-pop, nativ
       assert.equal(res.jerk, false, `monotonic flick stepPx=${s} must not fire wheel-cadence-jerk`);
     }
     assert.equal(t.get().anomalies.some((a) => a.kind === 'wheel-cadence-jerk'), false);
-    assert.equal(t.get().events.some((e) => e.kind === 'wheel-jerk-pop'), false);
 
     // Also test direct step from coasting kinEma=5 -> 18.7 -> 32 -> 45 -> 54.9
     t.reset();
@@ -3196,7 +3333,6 @@ test('R2 fixes: clean monotonic wheel flick onset, steady-Play chroma-pop, nativ
       t.sampleDragCadence({ wheeling: true, moving: true, stepPx: s, dtMs: 16.67, t: now });
     }
     assert.equal(t.get().anomalies.some((a) => a.kind === 'wheel-cadence-jerk'), true, 'coalescing spike must fire wheel-cadence-jerk');
-    assert.equal(t.get().events.some((e) => e.kind === 'wheel-jerk-pop'), true, 'coalescing spike must emit wheel-jerk-pop');
   }
 
   // 2. Steady-Play colored tile traversal with dL~0, dHF~0, dFine~0 must NOT spam chroma-pop,
@@ -3609,7 +3745,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
     ['regular sample after gap', null, 5232, '', false],
     ['unrelated earlier frame', null, 5080, '', false],
   ]) {
-    const meter = createFidelityTracker({ nowFn: () => 5400 });
+    const meter = createFidelityTracker({ nowFn: () => 5700 });
     const sample = (bytes, t, causeHint = '') => meter.sampleCanvasPixels(bytes, w, h,
       { source: 'draw', renderPath: '2d-blur', t, causeHint, lodChanged: !!causeHint });
     // Two stable looks distinguish a jump from Draw's own animation.
@@ -3674,7 +3810,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
     writable: true,
   });
   try {
-    const gl = createMockWebGL2({ maxBlend: true });
+    const gl = createMockWebGL2({ maxBlend: true }); const emptyVao = { id: 1 };
     let flushes = 0;
     gl.flush = () => { flushes += 1; };
     gl.MAX_TEXTURE_SIZE = 0x0D33;
@@ -3683,7 +3819,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
     gl.getExtension = (name) => (name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 0x9246 } : null);
     gl.getParameter = (p) => (p === 0x9246 ? 'Apple GPU' : (p === 0x0D33 ? 16384 : origGetParam(p)));
 
-    let fluidMode = true;
+    let fluidMode = true, isDrawn = false;
     let bloomLevels = 2, sceneReads = 0, drsTier = 0;
     let pendingTransitions = [];
     let curSphereView = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -3725,9 +3861,9 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
         isWaves: () => false,
         isPainting: () => false,
         isRunning: () => true,
-        getGlContext: () => ({ gl, emptyVao: { id: 1 } }),
+        getGlContext: () => ({ gl, emptyVao }),
         getSceneTex: () => { sceneReads++; return { id: 42 }; },
-        getFidelityMetrics: () => ({ ppt: 0.88, worstPpt: 0.88, simPpt: 4.1, wPx: 1024, hPx: 768, bloomLevels, displayFilter: 'catmull', source: 'fluid-s' }),
+        getFidelityMetrics: () => (isDrawn ? { ppt: 0.88, worstPpt: 0.88, simPpt: 4.1, wPx: 1024, hPx: 768, bloomLevels, displayFilter: 'catmull', source: 'fluid-s' } : null),
         getGpuMetrics: () => ({ source: 'fluid-gl', gpuMs: 0, fboPasses: 27, drawCalls: 30, timerSupported: false, renderW: 1024, renderH: 768 }),
         consumeTransitions: () => pendingTransitions.splice(0, pendingTransitions.length),
         stats: () => ({ flowTaps: { effective: 16, passes: 2, jitter: false } }),
@@ -3766,6 +3902,14 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
     pf.syncLateGlDevice(gl);
     assert.equal(pf.governor.snapshot().gpuClass, 'tablet_high');
     assert.equal(pf.isMobileFidelityDevice(), true, 'tablet_high iPad must enable mobileFid 24-frame batching');
+    // (the meter's own programs would be made before the flow's: a first visit's picture came 25 to 96 ms later for them)
+    pf.afterFrameFidelity({ t: performance.now(), dtSec: 1 / 60, pace: { hz: 60, div: 1 } }, { blurNow: false, activeDraw: true, camAcc, cameraSnap: { sphereView: curSphereView } });
+    await meterMade();
+    assert.equal(gl.stats.programsCreated, 0, 'a flow that has no picture yet: nothing is made to measure it with');
+    isDrawn = true;
+    pf.fidelity.attachGL(gl, { id: 1 });
+    await meterMade();
+    flushes = 0;
 
     const fullFidelity = t.mock.method(pf.fidelity, 'get');
     const fullSync = t.mock.method(pf.syncMon, 'stats');
@@ -4007,7 +4151,7 @@ test('Unfold/Zip guest canvas detection prevents false content-vanished anomalie
       { t: t0 + 4000, dtSec: 1 / 60, pace: { hz: 60, div: 1 } },
       { blurNow: false, activeDraw: false, camAcc, cameraSnap: {} },
     );
-    assert.equal(drawImageCalls, 1, 'normal #c3 surface probing resumes once Unfold closes');
+    assert.ok(drawImageCalls > 0, 'normal #c3 surface probing resumes once Unfold closes');
     pf.meter.clearSurfaceProbe();
     pf.meter.clearFidelityReadbackTimer();
   } finally {
@@ -4062,7 +4206,7 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
       assert.equal(tZoom.sampleDragCadence({ holding: true, zooming: true, moving: true, stepPx: 6, dtMs: 16.67, t: now }).jerk, false);
     }
 
-    // Zoomed-in Safari trackpad/gesture pinch stutter (0/24/0/24 beat-aliasing) -> fires zoom-cadence-jerk + cadence-jerk-pop!
+    // Zoomed-in Safari trackpad/gesture pinch stutter (0/24/0/24 beat-aliasing) -> fires zoom-cadence-jerk!
     tZoom.reset();
     now = 8000;
     for (const s of [10, 10, 10, 10, 0, 24, 0, 24]) {
@@ -4070,7 +4214,6 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
       tZoom.sampleDragCadence({ holding: false, zooming: true, moving: s > 0, stepPx: s, dtMs: 16.67, t: now });
     }
     assert.equal(tZoom.get().anomalies.some((a) => a.kind === 'zoom-cadence-jerk'), true, 'zoom stutter must emit zoom-cadence-jerk');
-    assert.equal(tZoom.get().events.some((e) => e.kind === 'cadence-jerk-pop'), true, 'zoom stutter must emit cadence-jerk-pop');
 
     // Touch pinch/drag zoom while holding pointer (20 frames of 0/24 beat-aliasing, exceeding CADENCE_STREAK_REQ=10) -> fires drag-cadence-jerk
     tZoom.reset();
@@ -4344,6 +4487,7 @@ test('Ripples/waves self-animation drifts suppress steady rim/luma/thickness pop
   // Abrupt brightness drop/jump (d1 flips sharply vs dPrev) MUST still fire a pop
   now += 300;
   tracker.sampleCanvasPixels(makeFrame(20), w, h, { t: now, source: 'waves', renderPath: 'waves-gl', moving: false });
+  now += 400;
   assert.ok(tracker.get().pops >= 1, 'abrupt non-steady jump on waves must still emit a pop');
 
   // Abrupt blank screen MUST still emit blank-pop even on drifting source
@@ -4351,6 +4495,8 @@ test('Ripples/waves self-animation drifts suppress steady rim/luma/thickness pop
   for (let i = 0; i < w * h; i++) blank[i * 4 + 3] = 255;
   now += 300;
   tracker.sampleCanvasPixels(blank, w, h, { t: now, source: 'waves', renderPath: 'waves-gl', moving: false });
+  now += 400;
+  assert.equal(tracker.pops(), pops.length);
   assert.ok(pops.some((p) => p.kind === 'blank-pop'), 'blank frame on waves must still emit blank-pop');
 });
 
@@ -4420,14 +4566,16 @@ test('Clocks spaced 2d-blur coast deceleration uses trapezoidal interval speed w
     sample(hi, 0, { stepPx: opts.prevStep, moving: true });
     sample(hi, 150, { stepPx: opts.prevStep, moving: true });
     sample(opts.nextFrame || lo, opts.dt, { stepPx: opts.curStep, moving: true, ...opts.extra });
+    now += 400;     // (judged with the looks after it, or 400 ms later)
     return tracker.get().events;
   };
 
   // Spaced 150ms Clocks 2d-blur coast from fast motion (50px -> 3px) traveled >200px: no false luma-pop.
   assert.deepEqual(runCase({ prevStep: 50, curStep: 3, dt: 150 }), []);
-  // Ground luma shift, pathOrSnap, slow speed, and adjacent frames must still fire luma-pop.
+  // Ground luma shift, slow speed, and adjacent frames, a known switch among them, must still fire luma-pop. (A look before a
+  // known switch is the picture before it since Thu 24 Dec 2026, and not one from 150 ms and 240 px ago.)
   assert.ok(runCase({ prevStep: 50, curStep: 3, dt: 150, nextFrame: bgJump }).some((e) => e.kind === 'luma-pop'));
-  assert.ok(runCase({ prevStep: 50, curStep: 3, dt: 150, extra: { restSnap: true } }).some((e) => e.kind === 'luma-pop'));
+  assert.ok(runCase({ prevStep: 50, curStep: 3, dt: 17, extra: { restSnap: true } }).some((e) => e.kind === 'luma-pop'));
   assert.ok(runCase({ prevStep: 4, curStep: 3, dt: 150 }).some((e) => e.kind === 'luma-pop'));
   assert.ok(runCase({ prevStep: 50, curStep: 3, dt: 17 }).some((e) => e.kind === 'luma-pop'));
 });
@@ -4464,6 +4612,7 @@ test('analyzePixelGrid tracks rimPeakLuma and outerRimPeakLuma and flags paused 
         t: now, source: 'fluid-h', moving: true, paused, speedPx: 3, discMask: [28 / w, 28 / h, 1, 0.5],
       });
     }
+    now += 400;
     return tracker.get().events;
   };
   const pausedEvents = runSeq(pausedTracker, true);

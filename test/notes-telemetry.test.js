@@ -263,7 +263,9 @@ test('what is written beside a note: his words, the views, the way back to his v
   const md = formatNote(note, summarize([ep(2, -60, { ghostMax: 1.9, skips: 11 }), ep(3, 25)], win), { win, buildNote: () => ' (this repository)', width: 0 });
   assert.match(md, /^## Fri 11 Dec 2026, 15:36, spoken\n\n> Requests for Orbiflow\. I am seeing some ghosting\.\n/);
   assert.match(md, /\*\*Telemetry\*\*, 15:32 to 15:41 \(2 episodes\):/);
-  assert.match(md, /- iPad · Chrome 159 · GPU, build `0fd3d57` \(this repository\), on Spacesheep: `\*22∞` · jets · plane, zoom 1\.26, picture 1872x1740; 2 episodes, 13 skips, 2 pops, ghost 1\.9; pan\n/);
+  assert.match(md, /- iPad · Chrome 159 · GPU, build `0fd3d57` \(this repository\), on Spacesheep: `\*22∞` · jets · plane, zoom 1\.26, picture 1872x1740; 2 episodes, 13 skips, 2 pops by the old count, ghost 1\.9; pan\n/);
+  // (a build that counts pops by the new rule says so with each episode, and its number stands bare)
+  assert.match(formatNote(note, summarize([ep(3, 25, { popRule: 2 })], win), { win, width: 0 }), /1 episode, 2 skips, 1 pop; pan\n[^]*2 skips and 1 pop in 600 frames/);
   assert.match(md, /nearest to the note: episode 3 on iPad · Chrome 159 · GPU, ended 15:36:25/);
   assert.match(md, /https:\/\/yaroslavvb\.github\.io\/orbiflow\/#k=\*22i&print=jets /);
   assert.match(md, /`node tools\/repro-episode\.mjs 3`/);

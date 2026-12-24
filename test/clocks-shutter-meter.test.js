@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createFidelityTracker } from '../src/fidelity.js';
 import { lightIn, lightOut } from '../src/gl-math.js';
-import { overlayUploadBounds, createClocksShutter } from '../src/clocks-shutter-gl.js';
+import { overlayUploadBounds, createClocksShutter, COPY_LIFT_BY_NIGHT } from '../src/clocks-shutter-gl.js';
 import { withPage } from './support/page-of.js';
 import { made } from './support/made.js';
+import { uniformNamesOf } from './_gl-mock.js';
 
 function makeCanvasFrame(w, h, bg, scrollRects, scrollRgb = [40, 175, 251]) {
   const buf = new Uint8Array(w * h * 4);
@@ -41,18 +42,18 @@ test('Principle 10: Clocks shutter turn detects dark-ground blackening (19->15 1
     tr.sampleCanvasPixels(makeCanvasFrame(W, H, bgMove, rectsBlur), W, H, {
       t: nowT, source: 'clocks', renderPath: '2d-blur', moving: true, stepPx: 20,
     });
-    const afterEntry = tr.get();
-    assert.equal(afterEntry.pops, 1, `${label}: shutter entry catches dark-ground drop`);
-    assert.equal(afterEntry.events[0].kind, 'luma-pop');
-    assert.equal(afterEntry.events[0].channel, 'ground-luma');
-    assert.equal(afterEntry.events[0].direction, 'drop');
+    assert.equal(tr.get().pops, 0, `${label}: a picture that goes on is judged with the looks after it`);
 
     nowT += 100;
     tr.sampleCanvasPixels(makeCanvasFrame(W, H, [19, 19, 23], rectsRest), W, H, {
       t: nowT, source: 'clocks', renderPath: '2d', moving: false, stepPx: 0,
     });
+    nowT += 400;
     const afterExit = tr.get();
-    assert.equal(afterExit.pops, 2, `${label}: shutter exit catches dark-ground restore`);
+    assert.equal(afterExit.pops, 2, `${label}: shutter entry catches dark-ground drop, and exit its restore`);
+    assert.equal(afterExit.events[0].kind, 'luma-pop');
+    assert.equal(afterExit.events[0].channel, 'ground-luma');
+    assert.equal(afterExit.events[0].direction, 'drop');
     assert.equal(afterExit.events[1].channel, 'ground-luma');
     assert.equal(afterExit.events[1].direction, 'restore');
   }
@@ -68,6 +69,7 @@ test('Principle 10: Clocks shutter turn detects dark-ground blackening (19->15 1
     tr.sampleCanvasPixels(makeCanvasFrame(W, H, [10, 10, 16], rectsBlur), W, H, {
       t: nowT, source: 'clocks', renderPath: '2d-blur', moving: true, stepPx: 80,
     });
+    nowT += 400;
     const g = tr.get();
     assert.equal(g.pops, 1, 'mid-motion 1-pass->2-pass dark shift is caught despite high speedPx');
     assert.equal(g.events[0].channel, 'ground-luma');
@@ -88,6 +90,7 @@ test('Principle 10: Clocks shutter turn detects dark-ground blackening (19->15 1
     tr.sampleCanvasPixels(makeCanvasFrame(W, H, bg, rectsRest), W, H, {
       t: nowT, source: 'clocks', renderPath: '2d', moving: false, stepPx: 0,
     });
+    nowT += 400;
     assert.equal(tr.get().pops, 0, `${name}: steady ground across shutter turn emits 0 pops`);
   }
 });
@@ -108,6 +111,7 @@ test('Continuous blurred Clocks/Scrolls motion across large inter-probe travel d
       });
       nowT += 100;
     }
+    nowT += 400;
     assert.equal(tr.get().pops, 0, 'fast continuous blurred rotation of 2-scroll surface emits 0 false pops');
   }
 
@@ -122,6 +126,7 @@ test('Continuous blurred Clocks/Scrolls motion across large inter-probe travel d
     tr.sampleCanvasPixels(makeCanvasFrame(W, H, [0, 0, 0], []), W, H, {
       t: nowT, source: 'clocks', renderPath: '2d-blur', moving: true, stepPx: 60,
     });
+    nowT += 400;
     assert.equal(tr.get().pops, 1, 'abrupt blank frame still fires during fast blurred motion');
     assert.equal(tr.get().events[0].kind, 'blank-pop');
   }
@@ -137,6 +142,83 @@ test('clocks-shutter-gl uses exact inverse SHUTTER_LIGHT_GLSL (lightIn/lightOut)
     const p2 = Math.round(255 * Math.max(0, Math.min(1, lightOut(lightIn(p1 / 255)))));
     assert.equal(p1, b, `1-pass sRGB byte ${b} round-trips bit-exact (got ${p1})`);
     assert.equal(p2, b, `2-pass sRGB byte ${b} round-trips bit-exact (got ${p2})`);
+  }
+});
+
+/** A card that answers whatever it is asked, and keeps of every draw what it read, what it wrote into and what the shader was told. (`old`: a WebGL1.) */
+function recordingCard(old = false) {
+  const draws = [], told = {}, bound = {};
+  const own = {
+    isContextLost: () => false, getExtension: () => null, getAttribLocation: () => 0, getUniformLocation: (_p, name) => name,
+    createTexture: () => ({}), createFramebuffer: () => ({}), createShader: () => ({}), createProgram: () => ({ names: [] }),
+    shaderSource(sh, src) { sh.names = uniformNamesOf(src); }, attachShader(p, sh) { p.names.push(...sh.names); },
+    getProgramParameter: (p, what) => (what === 'ACTIVE_UNIFORMS' ? p.names.length : true), getActiveUniform: (p, i) => ({ name: p.names[i] }),
+    bindTexture(_t, tex) { bound.tex = tex; }, bindFramebuffer(_t, fbo) { bound.fbo = fbo; bound.clear = false; }, clear() { bound.clear = true; },
+    texImage2D(_t, _l, kind, w, h) { bound.tex.kind = kind; bound.tex.size = [w, h]; }, texStorage2D(_t, _l, kind) { bound.tex.kind = kind; },
+    framebufferTexture2D(_t, _a, _k, tex) { bound.fbo.tex = tex; },
+    uniform1i(name, v) { told[name] = v; }, uniform1f(name, v) { told[name] = v; },
+    drawArrays() { draws.push({ read: bound.tex.kind, into: bound.fbo ? bound.fbo.tex.kind : 'the canvas', size: bound.fbo && bound.fbo.tex.size, clear: bound.clear, ...told }); },
+  };
+  if (old) own.createVertexArray = undefined;
+  const gl = new Proxy(own, { get: (o, k) => (k in o ? o[k] : /^[A-Z0-9_]+$/.test(String(k)) ? k : () => ({})) });
+  return { gl, draws };
+}
+
+test('between two pixels of its picture the shutter reads the mean of their light, in a short turn and in a long one', async (t) => {
+  const before = globalThis.document;
+  t.after(() => { if (before === undefined) delete globalThis.document; else globalThis.document = before; });
+  const shutterOn = async (old) => {
+    const card = recordingCard(old);
+    globalThis.document = { createElement: () => ({ setAttribute() {}, addEventListener() {}, remove() {}, getContext: (kind) => (old && kind === 'webgl2' ? null : card.gl) }) };
+    const shutter = createClocksShutter({ parentElement: { insertBefore() {} } });
+    assert.equal(await made(shutter.prepare), true);
+    return { ...card, turn(o) { card.draws.length = 0; assert.equal(shutter.blur({ src: { width: 2752, height: 1788 }, W: 1376, H: 894, geom: [688, 447, 400], axis: [0, 1, 0], ...o }), true); return card.draws; } };
+  };
+  const pad = await shutterOn(false);
+  for (const mode of [0, 1, 2, 3, 4, 5]) for (const [taps, passes] of [[8, 1], [64, 2]]) for (const paintMesh of [undefined, () => true]) {
+    const [laid, ...exposed] = pad.turn({ mode, taps, angle: 0.004 * taps, slide: [taps, 0], paintMesh }), of = `chart ${mode}, ${taps} moments${paintMesh ? ', a mesh' : ''}`;
+    assert.deepEqual([laid.uMode, laid.into, laid.size], [-3, 'SRGB8_ALPHA8', [2752, 1788]], `${of}: the picture once more, as light, at its own size`);
+    assert.equal(exposed.length, passes, of);
+    for (const draw of exposed) assert.deepEqual([draw.uMode, draw.uLit, draw.read], [mode, 1, 'SRGB8_ALPHA8'], `${of}, pass ${draw.uPass}`);
+    if (passes === 2) assert.deepEqual([exposed[0].into, exposed[0].size], ['SRGB8_ALPHA8', [1376, 894]], `${of}: a short exposure is light too`);
+    for (const draw of [laid, ...exposed]) assert.equal(draw.clear, true, `${of}: a picture painted whole is cleared first, or the card fetches the one it covers`);
+  }
+  // (a WebGL1 has no such picture: there it is read as the screen has it, and put into light after)
+  const oldCard = await shutterOn(true);
+  for (const taps of [8, 64]) assert.deepEqual(oldCard.turn({ mode: 0, taps, angle: 0.004 * taps }).map((d) => [d.uMode, d.uLit, d.read, d.into]), [[0, 0, 'RGBA', 'the canvas']]);
+});
+
+test('a pop of the ground is one that the barest cells of a look show too: exposed, the marks go over more of it than they do at rest (n-1223-125114)', () => {
+  // a look of 32 cells a side over the page's dark ground: at rest every second column has a mirror's line in it, and in a turn nine in ten have a part of one
+  const look = (lined, ground = 19) => Uint8Array.from({ length: 4 * 32 * 32 }, (_, i) => (i % 4 === 3 ? 255 : ground + (lined((i >> 2) % 32) ? 7 : 0)));
+  const second = (x) => x % 2, nineInTen = (x) => x % 10;
+  for (const [what, turning, pops] of [['the marks in a blur', look(nineInTen), 0], ['a ground that went darker under them', look(second, 14), 2]]) {
+    let t = 1000;
+    const tr = createFidelityTracker({ nowFn: () => t });
+    for (const [pixels, renderPath] of [[look(second), '2d'], [turning, '2d-blur'], [look(second), '2d']]) {
+      tr.sampleCanvasPixels(pixels, 32, 32, { t, source: 'clocks', renderPath, moving: renderPath !== '2d', stepPx: renderPath === '2d' ? 0 : 12 });
+      t += 100;
+    }
+    t += 400;                                                                // (a picture that goes on is judged with the looks after it)
+    assert.deepEqual(tr.get().events.map((e) => e.channel), Array(pops).fill('ground-luma'), what);
+  }
+});
+
+test('the first looks of a swipe see other scrolls at the limb of the ball, and that is no pop; seen in a picture that hardly moved it is one (n-1223-125114)', () => {
+  // (a look of 32 cells a side at a ball that fills it: a scroll's light in so much of the ring next to the limb)
+  const look = (share) => Uint8Array.from({ length: 4 * 32 * 32 }, (_, i) => {
+    const x = ((i >> 2) % 32) - 15.5, y = (i >> 7) - 15.5, q = Math.hypot(x, y) / (0.47 * 32);
+    return (q >= 0.7 && q <= 0.98 && Math.atan2(y, x) + Math.PI < 2 * Math.PI * share ? [40, 175, 251, 255] : [19, 19, 23, 255])[i % 4];
+  });
+  for (const [what, was, is, pops] of [['a swipe as it begins, 80 px between the looks', 9, 31, 0], ['a slow hand, 20 px', 5, 5, 1]]) {
+    let t = 1000;
+    const tr = createFidelityTracker({ nowFn: () => t });
+    for (const [share, stepPx] of [[0.3, was], [0.22, is]]) {
+      tr.sampleCanvasPixels(look(share), 32, 32, { t, source: 'scrolls', renderPath: '2d-blur', moving: true, stepPx, speedPx: stepPx, discMask: [0.47, 0.47] });
+      t += 67;
+    }
+    t += 400;
+    assert.equal(tr.pops(), pops, `${what}: ${tr.get().events.map((e) => e.kind)}`);
   }
 });
 
@@ -176,7 +258,7 @@ test('overlayUploadBounds crops circular sphere charts and downsamples >1.2 MP H
 
 test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full viewport after bounded overlay composite (n-1212-195231)', async (t) => {
   const viewports = [];
-  const uploads = { full: 0, sub: 0 };
+  const uploads = { full: 0, sub: 0 }, lifts = [];
   const drawCalls = [];
   const gl = {
     canvas: null, FRAMEBUFFER_COMPLETE: 1, FRAMEBUFFER: 2, TEXTURE_2D: 3, TEXTURE0: 4,
@@ -188,12 +270,12 @@ test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full vi
     createProgram: () => ({}), createShader: () => ({}), createBuffer: () => ({}),
     createTexture: () => ({}), createVertexArray: () => ({}), createFramebuffer: () => ({}),
     shaderSource() {}, compileShader() {}, attachShader() {}, bindAttribLocation() {}, deleteShader() {}, deleteProgram() {},
-    linkProgram() {}, getProgramParameter: () => true, getUniformLocation: (_p, name) => name, getAttribLocation: () => 0,
+    linkProgram() {}, getProgramParameter: () => true, getActiveUniform: () => ({ name: 'uLift' }), getUniformLocation: (_p, name) => name, getAttribLocation: () => 0,
     texStorage2D() {}, deleteTexture() {}, deleteFramebuffer() {},
     bindBuffer() {}, bufferData() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
     bindFramebuffer() {}, checkFramebufferStatus: () => 1, framebufferTexture2D() {},
     bindTexture() {}, texParameteri() {}, useProgram() {}, activeTexture() {}, pixelStorei() {},
-    enable() {}, disable() {}, blendFunc() {}, uniform1i() {}, uniform1f() {}, uniform2f() {}, uniform3f() {},
+    enable() {}, disable() {}, blendFunc() {}, clearColor() {}, clear() {}, uniform1i() {}, uniform1f(at, v) { if (at === 'uLift') lifts.push(v); }, uniform2f() {}, uniform3f() {},
     viewport(x, y, w, h) { viewports.push([x, y, w, h]); },
     texImage2D(_t, _l, _if, _w, _h, _b, _f, _ty, data) { if (data !== null) uploads.full++; },
     texSubImage2D() { uploads.sub++; },
@@ -231,25 +313,67 @@ test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full vi
   assert.deepEqual(drawCalls[0], [exp.x0, exp.y0, exp.sw, exp.sh]);
   assert.deepEqual(drawCalls[0], [708, 86, 1994, 1992]);
   assert.deepEqual(drawCalls[1], [0, 0, 3410, 2164]);
+  // The copy is laid as light over a dark page alone, and only where it was brought down.
+  shutter.blur({ ...opts, dark: true });
+  shutter.blur({ ...opts, dark: true, src: { width: 896, height: 896 }, W: 448, H: 448, mode: 1, geom: [224, 224, 200], overlay: { tagName: 'CANVAS', width: 896, height: 896 } });
+  assert.deepEqual(lifts, [1, 1, COPY_LIFT_BY_NIGHT, 1]);
+});
+
+test("a mirror's line has the light of the rest in the shutter's copy of the marks, by night and by day", () => {
+  // one row of pixels across a line 1.1 px wide, at rest at two pixels to a CSS pixel, and as the copy has it: the mean of
+  // two and two, read between its pixels, and laid over the ground with the shader's power
+  const lineIn = (ink, alpha, ground, lift) => {
+    let rest = 0, copied = 0;
+    const seen = (a) => lightIn(a * ink + (1 - a) * ground) - lightIn(ground);
+    for (let at = 20; at < 22; at += 0.05) {
+      const full = Array.from({ length: 44 }, (_, i) => alpha * Math.max(0, Math.min(i + 1, at + 2.2) - Math.max(i, at))), half = Array.from({ length: 22 }, (_, i) => (full[2 * i] + full[2 * i + 1]) / 2);
+      for (let i = 2; i < 42; i++) {
+        const u = (i + 0.5) / 2 - 0.5, j = Math.floor(u);
+        rest += seen(full[i]);
+        copied += seen(1 - (1 - (half[j] * (1 - u + j) + half[j + 1] * (u - j))) ** lift);
+      }
+    }
+    return copied / rest;
+  };
+  const night = [0.87, 0.44, 0.078], day = [0.25, 0.4, 0.97];          // (marks.js, MIRROR_INK over a print, on the page's own grounds)
+  assert.ok(lineIn(...night, 1) < 0.75, `as it was: ${lineIn(...night, 1).toFixed(2)}`);
+  assert.ok(Math.abs(lineIn(...night, COPY_LIFT_BY_NIGHT) - 1) < 0.1, `by night: ${lineIn(...night, COPY_LIFT_BY_NIGHT).toFixed(2)}`);
+  assert.ok(Math.abs(lineIn(...day, 1) - 1) < 0.1, `by day, as it is: ${lineIn(...day, 1).toFixed(2)}`);
 });
 
 test('mr-05: clocks-ball-gl reports renderPath clocks-ball-gl (not 2d-blur), ignores late-frame rotational pops on moving ball, and still catches forced quality steps (n-1213-091017)', async () => {
   const W = 64, H = 64;
   const sideA = [[6, 10, 28, 54]];
-  const sideB = [[36, 10, 58, 54], [18, 18, 30, 34]];
 
-  // 1) Late frames during moving clocks-ball-gl (dtMs >= 40 or lateFrame: true) emit 0 false pops
+  // 1) A ball that turns brings its scrolls in at one side and takes them out at the other: a picture that comes late turns
+  //    it further, and is no pop. (Until Thu 24 Dec 2026 two pictures took turns here, which is a flicker: 1b.)
   {
-    let nowT = 6000;
+    let nowT = 6000, turned = 0;
     const tr = createFidelityTracker({ nowFn: () => nowT });
-    for (let i = 0; i < 8; i++) {
-      const rects = i % 2 === 0 ? sideA : sideB;
+    for (let i = 0; i < 24; i++) {
+      const late = i % 3 === 2, px = late ? 28 : 14;
+      nowT += late ? 33 : 17; turned += px / 4;
+      const rects = [0, 1, 2].map((k) => { const x = Math.round(turned + 34 * k) % 102 - 38; return [Math.max(0, x), 10 + 6 * k, Math.min(W, x + 22), 54 - 4 * k]; }).filter((r) => r[2] > r[0]);
       tr.sampleCanvasPixels(makeCanvasFrame(W, H, [23, 34, 32], rects), W, H, {
-        t: nowT, source: 'clocks', renderPath: 'clocks-ball-gl', moving: true, stepPx: 14, lateFrame: i % 2 === 1,
+        t: nowT, source: 'clocks', renderPath: 'clocks-ball-gl', moving: true, stepPx: px,
       });
-      nowT += i % 2 === 0 ? 45 : 32;
     }
-    assert.equal(tr.get().pops, 0, 'late frames during moving clocks-ball-gl emit 0 false luma/sharpness/flicker pops');
+    nowT += 400;
+    assert.deepEqual(tr.get().events, [], 'late frames of a turning ball are no pops');
+  }
+
+  // 1b) Two pictures that take turns while the ball hardly turns are a flicker, late or not
+  {
+    let nowT = 6500;
+    const tr = createFidelityTracker({ nowFn: () => nowT });
+    for (let i = 0; i < 12; i++) {
+      nowT += 17;
+      tr.sampleCanvasPixels(makeCanvasFrame(W, H, [23, 34, 32], i % 2 ? [[2, 6, 32, 58]] : sideA), W, H, {
+        t: nowT, source: 'clocks', renderPath: 'clocks-ball-gl', moving: true, stepPx: 2,
+      });
+    }
+    nowT += 400;
+    assert.ok(tr.get().pops >= 1, 'a flicker of two pictures is counted');
   }
 
   // 2) Forced quality step (quality-switch / lodChanged / drsChanged) on late clocks-ball-gl STILL fires
@@ -266,8 +390,9 @@ test('mr-05: clocks-ball-gl reports renderPath clocks-ball-gl (not 2d-blur), ign
     nowT += 48;
     tr.sampleCanvasPixels(makeCanvasFrame(W, H, [23, 34, 32], [[4, 4, 60, 60]], [180, 230, 255]), W, H, {
       t: nowT, source: 'clocks', renderPath: 'clocks-ball-gl', moving: true, stepPx: 14,
-      lateFrame: true, lodChanged: true, causeHint: 'quality-switch',
+      lodChanged: true, causeHint: 'quality-switch',
     });
+    nowT += 400;
     assert.equal(tr.get().pops, 1, 'forced quality step on clocks-ball-gl is still caught on a late frame');
     assert.equal(tr.get().events[0].kind, 'quality-switch');
   }
@@ -316,7 +441,7 @@ test('mr-05: clocks-ball-gl reports renderPath clocks-ball-gl (not 2d-blur), ign
       cameraSnap: null,
     });
     assert.deepEqual(seenPaths, ['clocks-ball-gl']);
-    assert.equal(scheduled.lateFrame, true);
+    assert.equal(scheduled.moving, true);
     pf.fidelity.dispose();
   }
 });

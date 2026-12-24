@@ -16,7 +16,7 @@ import {
   fmtRate, fmtInt, fmtPct, fmtHours, shortDate, longDate, displayView, pageAddress, noteState, noteClock, unseen,
   labTotals, labCost, labDevKey, labMode, settings, rate, targetWords, fmtMs, lagOf, lagWords, leftRunningWords, BASIS_WORDS, withUse,
   recheckCounts, recheckNotLive, recheckUnseeable, whenText, isDetectorNote, costChange, costChanges, tabletLabel, returnPressure, returnReading,
-  isRequest, labNeeds, ghostBand, ghostTargetOf, requestFor, requestUrl, sameSkipRule, popSourceText, queueReadings,
+  isRequest, labNeeds, ghostBand, ghostTargetOf, requestFor, requestUrl, sameSkipRule, popSourceText, POPS_CHANGED, popWords, queueReadings,
 } from './score.mjs';
 import { withPace, rateOf, FAST } from './lab/cells.mjs';
 
@@ -646,6 +646,7 @@ function visualAlertsSection(summary, config) {
     (totals === a.atExit ? '<p class="meta">These episodes include input and drawn frames. A tab switch or navigation can affect the final samples. Skip totals include any skips excluded from the score at exit.</p>' : '') +
     visualBreakdown(totals, summary, config, which) + '</details>';
   return section('visual-alerts', 'Visual warnings',
+    '<p class="lede">' + POPS_CHANGED + '</p>' +
     '<p class="lede">A picture fault can also trigger a pop. Each episode counts once, using the original counters. Filters apply to listed episodes only. CPU pressure can coincide with a fault without explaining it.</p>' +
     (devices.size ? filters : '') +
     category('Zero skips and pops', a, 'with both counters at zero') +
@@ -665,7 +666,7 @@ function visualBreakdown(a, summary, config, which) {
       const rows = g.rows.map(e => {
         const fields = [when(e.ts, summary, config), devShort(summary, config, e.device), displayView(e.view),
           e.skips != null && plural(e.skips, 'skip'), e.excludedAtExit > 0 && fmtInt(e.excludedAtExit) + ' excluded at exit',
-          e.pops != null && plural(e.pops, 'pop'), e.detail];
+          e.pops != null && popWords(e), e.detail];
         const cpu = loadGroup({ v: 1, cpuStatus: 'observed', cpuPeak: e.pressure });
         return `<li data-id="${esc(e.id)}" data-dev="${esc(e.device)}" data-cpu="${cpu}">` +
           `${episodeLink(e.id, e.ts, e.build, config)} · ${fields.filter(Boolean).map(esc).join(' · ')}` +
@@ -806,7 +807,7 @@ function gridSection(summary, config) {
         (cs.webkitBegunLate ?? 0) > 0 ? `WebKit late ${fmtInt(cs.webkitBegunLate)}` : null,
         (cs.onsetSkips ?? 0) > 0 ? `onset ${fmtInt(cs.onsetSkips)}` : null,
       ].filter(Boolean).join(', ') : '';
-      const tip = `${o.short} · ${displayView(v.view)}: ${fmtRate(c.per1k)} skips per 1000 frames (${plural(c.skips ?? 0, 'skip')} in ${fmtInt(c.frames)} frames${Number.isFinite(c.pops) ? `, ${plural(c.pops, 'pop')}` : ''}${slowTip ? `; ${slowTip}` : ''}). ${loadBreakdown(c.load)}.${c.panDrift ? ' ' + panSummary(c.panDrift) + '.' : ''}${addr ? ' Opens this view.' : ''}`;
+      const tip = `${o.short} · ${displayView(v.view)}: ${fmtRate(c.per1k)} skips per 1000 frames (${plural(c.skips ?? 0, 'skip')} in ${fmtInt(c.frames)} frames${Number.isFinite(c.pops) ? `, ${popWords(c)}` : ''}${slowTip ? `; ${slowTip}` : ''}). ${loadBreakdown(c.load)}.${c.panDrift ? ' ' + panSummary(c.panDrift) + '.' : ''}${addr ? ' Opens this view.' : ''}`;
       const few = c.frames < minFrames;
       const lvl = few ? 'gray' : band(c.per1k, o.target);
       const up = !few && regressed.has(`${o.key}|${v.view}`) ? '<span class="up" title="worse than its 7-day median">↑</span>' : '';

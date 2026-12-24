@@ -118,7 +118,7 @@ export function panels({ state, preview }, clearNotice) {
     if (open && event.key === 'Escape') leave();
     else if (next) {
       next.focus();
-      if (next.role === 'tab') next.click();
+      if (/tab|radio/.test(next.role)) next.click();
     } else return;
     event.preventDefault();
   });

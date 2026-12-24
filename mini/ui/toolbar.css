@@ -74,25 +74,13 @@
   padding: 5px 13px 7px;
   font-size: 12.5px;
   pointer-events: none;
-  progress {
+  &::after {
+    content: '';
     display: block;
-    appearance: none;
-    width: 100%;
     height: 6px;
     margin-top: 5px;
-    overflow: hidden;
-    border: 0;
     border-radius: 3px;
-    background: var(--raised);
-    &::-webkit-progress-bar {
-      background: var(--raised);
-    }
-    &::-webkit-progress-value {
-      background: var(--accent);
-    }
-    &::-moz-progress-bar {
-      background: var(--accent);
-    }
+    background: linear-gradient(to right, var(--accent) var(--part), var(--raised) 0);
   }
 }
 
@@ -130,9 +118,11 @@ small {
 .bar {
   gap: 6px;
 }
+/* Each under one of the three keys above, where its menu opens. */
 .tools {
-  margin-top: 6px;
-  gap: 6px;
+  justify-content: flex-end;
+  margin: 6px 2px 0;
+  gap: 10px;
 }
 .bar button {
   width: var(--key);
@@ -162,9 +152,6 @@ button.floating {
   border-radius: 10px;
   color: var(--ink);
 }
-#marks {
-  margin-right: auto;
-}
 .signature {
   gap: 0;
   height: var(--key);
@@ -175,7 +162,7 @@ button.floating {
   /* What is typed is no symbol yet. */
   &:invalid {
     background: none;
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: var(--hair);
   }
   &:focus-within {
     outline: 2px solid var(--accent);
@@ -203,11 +190,17 @@ button.floating {
   height: calc(var(--key) - 5px);
   border-radius: 6px;
 }
+/* What is wrong. It stands above the picture where not even the toolbar could open. */
 #notice {
+  display: inline-block;
   flex: none;
+  padding: 8px;
   max-height: 6em;
   overflow: auto;
   color: var(--warn);
   font-size: 13px;
   overflow-wrap: anywhere;
+  &:empty {
+    display: none;
+  }
 }

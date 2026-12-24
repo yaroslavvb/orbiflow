@@ -81,6 +81,33 @@ export function pageOf({ app = '', origin = '' } = {}) {
   return 'cut';
 }
 
+/**
+ * By which rule an episode's pops were counted (src/fidelity.js). 2: the pictures that step out of their own motion. An episode
+ * without the field is of rule 1, until Thu 24 Dec 2026: whatever had changed over some pictures, mostly the motion itself, and
+ * uneven steps of the camera with them, many times as many. Orbiflow Mini counts no pops, and has no rule. The two are different
+ * units: a count of pops says its rule, and one that holds both says 'mixed'.
+ */
+export const popRuleOf = (ep) => ep.popRule ?? (ep.page === MINI ? null : 1);
+export const joinPopRules = (a, b) => (b == null || a === b ? a : a == null ? b : 'mixed');
+
+/** popRuleOf in SQL, from the rule as json_extract gives it. */
+export const popRuleSql = (rule, app) => `COALESCE(${rule}, CASE WHEN ${app} IN ('${MINI}', '${MINI_BEFORE}') THEN NULL ELSE 1 END)`;
+
+/** What one count of pops says of its rule, in the reports for agents. */
+export const popRuleWords = (rule) => (rule === 'mixed' ? 'both rules' : rule ? `rule ${rule}` : 'not counted');
+
+/** Each rule's own count, for a selection that may hold both: {1: {episodes, frames, pops, popRatePer1kFrames, firstTs, lastTs}, 2: …}. */
+export function addPopRule(rules, rule, { episodes, frames, pops, firstTs, lastTs }) {
+  if (rule == null) return;
+  const r = rules[rule] ??= { episodes: 0, frames: 0, pops: 0, popRatePer1kFrames: 0, firstTs, lastTs };
+  r.episodes += episodes;
+  r.frames += frames;
+  r.pops += pops;
+  r.popRatePer1kFrames = r.frames > 0 ? round2((r.pops * 1000) / r.frames) : 0;
+  r.firstTs = Math.min(r.firstTs, firstTs);
+  r.lastTs = Math.max(r.lastTs, lastTs);
+}
+
 export function ambiguousAppSql(alias = '') {
   const p = alias ? `${alias}.` : '';
   return `(TRIM(COALESCE(${p}app, '')) = '' OR LOWER(TRIM(${p}app)) IN ('unknown', 'unassigned', 'ambiguous'))`;
@@ -550,7 +577,8 @@ export const COMPACT_EPISODE_SELECT = `
          + (CASE WHEN json_type(diagnostics_json, '$.inputToShownMs') IS NOT NULL THEN 8 ELSE 0 END)
          + (CASE WHEN json_type(diagnostics_json, '$.visiblePanes') IS NOT NULL THEN 16 ELSE 0 END)
          + (CASE WHEN json_type(diagnostics_json, '$.firstDraw.inputToHandoffMs') IS NOT NULL THEN 32 ELSE 0 END)
-         + (CASE WHEN json_type(diagnostics_json, '$.firstDraw.inputToShownMs') IS NOT NULL THEN 64 ELSE 0 END)
+         + (CASE WHEN json_type(diagnostics_json, '$.firstDraw.inputToShownMs') IS NOT NULL THEN 64 ELSE 0 END),
+         json_extract(diagnostics_json, '$.popRule')
        ) ELSE NULL END AS compact_diag_json,
   CASE WHEN LENGTH(COALESCE(diagnostics_json, '')) > 2 AND (diagnostics_json LIKE '%"metricVersion"%' OR diagnostics_json LIKE '%"telemetryVersion"%') AND json_valid(diagnostics_json)
        THEN CAST(COALESCE(json_extract(diagnostics_json, '$.metricVersion'), json_extract(diagnostics_json, '$.telemetryVersion')) AS INTEGER) ELSE 1 END AS metric_version,
@@ -824,6 +852,7 @@ export function rowToEpisode(row, deviceMap = null, { compact = false, geoMap = 
       if (Array.isArray(packed) && Array.isArray(packed[0])) {
         const d = packed[0];
         const flags = Number(packed[1]) || 0;
+        if (packed[2] > 0) base.popRule = packed[2];
         if (typeof d[0] === 'number') base.fpsMotion = d[0];
         if (flags & 1) base.min1sFps = typeof d[1] === 'number' ? d[1] : null;
         if (typeof d[2] === 'number') base.lostPictures = d[2];
@@ -977,6 +1006,7 @@ export function rowToEpisode(row, deviceMap = null, { compact = false, geoMap = 
   if ('min1sFps' in parsedDiag) base.min1sFps = typeof parsedDiag.min1sFps === 'number' && Number.isFinite(parsedDiag.min1sFps) ? parsedDiag.min1sFps : null;
   if (typeof parsedDiag.lostPictures === 'number' && Number.isFinite(parsedDiag.lostPictures)) base.lostPictures = parsedDiag.lostPictures;
   if (typeof parsedDiag.skipRuns === 'number' && Number.isFinite(parsedDiag.skipRuns)) base.skipRuns = parsedDiag.skipRuns;
+  if (parsedDiag.popRule > 0) base.popRule = parsedDiag.popRule;
   if (stoodVal && typeof stoodVal === 'object' && Array.isArray(stoodVal.by)) base.stood = stoodVal;
   if (typeof parsedDiag.verySlowFrames === 'number' && Number.isFinite(parsedDiag.verySlowFrames)) base.verySlowFrames = parsedDiag.verySlowFrames;
   if (typeof parsedDiag.stallCount === 'number' && Number.isFinite(parsedDiag.stallCount)) base.stallCount = parsedDiag.stallCount;
@@ -1355,7 +1385,7 @@ export function formatEpisodeMarkdown(ep) {
     ...(trim?.reason === 'capture' ? [`- **Partial recording.** The recorder reached its trace limit. Omitted trace steps: ${trim.traceDropped}.`]
       : trim ? [`- **Partial recording.** The ${trim.reason} size limit shortened a ${trim.originalBytes} byte report. Omitted ${trim.traceDropped} trace steps, ${trim.swipesDropped} swipes, ${trim.anomaliesDropped} alerts, ${trim.popsDropped} pops and ${trim.skipsDropped} skips from the detail. Totals are preserved.`] : []),
     '',
-    `- **Visual Pops:** **${ep.pops || 0}** (maxScore=${ep.maxPopScore || 0}, readbacks=${ep.popReadbacks || 0}, session total=${ep.totalPops || 0})`,
+    `- **Visual Pops:** **${ep.pops || 0}** (${popRuleWords(popRuleOf(ep))}, maxScore=${ep.maxPopScore || 0}, readbacks=${ep.popReadbacks || 0}, session total=${ep.totalPops || 0})`,
     `- **Sharpness / Buffers:** grade=\`${ep.fidGrade || '-'}\` (worst \`${ep.fidWorstGrade || '-'}\`), ppt=${ep.fidPpt ?? '-'} (worst ${ep.fidWorstPpt ?? '-'}${ep.simPpt ? `, simPpt=${ep.simPpt}` : ''}), sim/dye=${ep.simRes || '-'}/${ep.dyeRes || '-'}, canvas=${ep.canvasPx || '-'}, drs=${ep.drsScale ?? 1}, child=${ep.childActive ? 'on' : 'off'}, filter=${ep.displayFilter || '-'}, bloom=${ep.bloomLevels || 0}`,
     `- **Scroll Ghosting (Watson):** score=${ep.ghostMax ?? 0} (\`${ep.ghostGrade || 'none'}\`), step=${ep.ghostStepPx ?? 0}px, copies=${ep.ghostCopies ?? 1}x, MPRT=${ep.mprtBlurPx ?? 0}px, vel=${ep.scrollVelPx ?? 0}px/s, shutter=${shutterSummary(ep)}`,
     ...(ep.anomalies || []).filter(a => [a.blurSteps, a.blurTaps, a.blurPasses, a.tentTravel].some(Number.isFinite))

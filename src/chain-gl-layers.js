@@ -8,10 +8,10 @@ import { projectInto, uhpReachSeen, funnelView, bandReachSeen } from './chart.js
 import { projectEuclidInto, euclidMarkAngle } from './euclid-chart.js';
 import { ringEdges } from './euclid-draw.js';
 import { cornerFrom } from './chart-common.js';
-import { rimRgb } from './chain-gl-geom.js';
+import { rimRgb, isCollapsedPoly } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb, safeHexRgb } from './gl-math.js';
 import { DEFAULT_RING_HALF, inkOf, MARK_RIM, GLOW, BEYOND_FLUID, BEYOND, ZERO4, toColor3, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeInstMat3, writeConeInst, projectPointCulled, funnelSeen } from './chain-gl-insts.js';
-import { drawRibbonsLayer, drawBandField, drawLineField, middleScale } from './chain-gl-ribbons.js';
+import { drawRibbonsLayer, drawBandField, drawLineField, middleScale, strandsOf } from './chain-gl-ribbons.js';
 import { drawLinesAndIdealLayer } from './chain-gl-lines.js';
 import { drawWeaveLayer } from './chain-gl-weaves.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
@@ -312,6 +312,31 @@ function drawConesLayer(ctx, frame) {
 }
 
 // ---- Scene orchestrator ----
+
+const some = (list) => !!(list && list.length);
+/**
+ * The programs that a picture of these parts is drawn with, by their names in chain-gl.js: so that each has made its first draw before the
+ * picture that needs it, and what it has no need of does not keep it waiting. `alone`: the marks, over a pattern that another painter has.
+ */
+export function programsOfScene({ kind, alone = false, collar, weave, woven, commas, funnels, cones, lines, segs, glides, ideal }) {
+  const names = new Set();
+  if (some(cones) || some(ideal)) names.add('cone');
+  if (some(segs) || some(glides) || (some(lines) && lines.some((l) => !l.open))) names.add('line');
+  if (alone) return names;
+  names.add('ground');
+  if (kind === 'E' && some(lines) && lines.some((l) => l.open)) names.add('flat');
+  if (some(funnels)) names.add('funnel').add('funnelCuff');
+  if (commas?.polys?.some(Boolean)) names.add('comma');
+  if (some(weave)) { names.add('weave'); if (woven) names.add('kagomePoly'); }
+  if (!some(collar)) return names;
+  if (collar.byTile && kind !== 'E') return names.add('sheetFill').add('sheetLine');
+  for (const got of collar) for (const poly of got ? strandsOf(got) : []) {
+    if (!poly) continue;
+    if (poly.look !== 'fill') names.add(isCollapsedPoly(poly) ? 'dot' : 'ribbon');
+    else { names.add('comma'); if (poly.cuspE > 0 && some(ideal)) names.add('cuspFill'); }
+  }
+  return names;
+}
 
 export function renderSceneContent(ctx, params, fluidMarks = false) {
   const { gl } = ctx;

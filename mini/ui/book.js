@@ -3,15 +3,12 @@
 // a few of them on the outside, and the sign of a bag leads to all that it holds. A choice
 // shuts the book, and so do Escape and a press beside it.
 import './book.css';
-import { bags, tabs } from '../catalog.js';
+import { bags, symbolsOf, tabs } from '../catalog.js';
 import { total } from '../math.js';
 import { typeset } from '../names.js';
 import { el } from './elements.js';
 import { icon } from './icons.js';
 import { sign } from './signs.js';
-
-const symbols = ({ lines }) => lines.split(/[ /]/);
-const columnsOf = ({ lines }) => lines.split('/')[0].split(' ').length;
 
 // How wide a symbol is, in digits.
 const widths = { '∞': 1.55, '○': 1.4, '∗': 0.9, f: 0.7, ',': 0.5, '|': 0.5 };
@@ -46,16 +43,16 @@ export function book({ state }, choose, dismiss) {
     const { trays } = page;
     const hue = own.hue ?? page.hue + (42 * trays.indexOf(own)) / (trays.length - 1);
     const mark = own.sign ? [el('span.sign', sign(own.sign, 27))] : [];
-    const keys = symbols(own).map((sig) => surfaceKey(sig));
+    const keys = own.lines.split(/[ /]/).map((sig) => surfaceKey(sig));
     const node = el('div.tray', { role: 'group', ariaLabel: own.name }, tint(hue), ...mark, ...keys);
-    node.style.setProperty('--columns', columnsOf(own));
+    node.style.setProperty('--columns', own.lines.split('/')[0].split(' ').length);
     return node;
   }
   function bag(kind) {
-    const { name, hue, few, families, trays } = kind;
+    const { name, hue, few, families } = kind;
     const keys = few.split(' ').map((sig, i) => surfaceKey(sig, hue + 14 * families[i]));
     keys.splice(4, 0, el('button.sign', sign(kind.sign, 29), { label: name, onclick: () => turn(kind) }));
-    const here = trays.some((tray) => symbols(tray).includes(state.scene.sig));
+    const here = symbolsOf(kind).includes(state.scene.sig);
     return el(here ? 'div.bag.here' : 'div.bag', { role: 'group', ariaLabel: name }, tint(hue), ...keys);
   }
 

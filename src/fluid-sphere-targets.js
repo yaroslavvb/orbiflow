@@ -236,6 +236,7 @@ export function createSphereTargets(gl, ball, formats) {
   }
   function drawFace(fbo) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.clear(gl.COLOR_BUFFER_BIT);   // (as drawFullscreen, gl-utils.js, which has why)
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     ball.lastFbo = fbo;
     countPass();

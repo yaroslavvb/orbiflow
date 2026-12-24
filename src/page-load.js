@@ -28,7 +28,7 @@ import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   const { fluid, disc, pane: { pane }, stage } = parts;
   const print = page.print;
-  const { marksDefault, activeChart, patZoomMax, patZoomMin, onBand, radialRefused, viewOf } = ask;
+  const { marksDefault, activeChart, clampPatZoom, onBand, radialRefused, viewOf } = ask;
   const { uhpAngleFor, aim, aims, aimLook } = parts.aim;
 
   // ---- the steps of an opening, in their order: what one of them leaves, the next ones read
@@ -109,10 +109,10 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     page.view.patLogZoom = ld.logZ;
     page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
   }
-  /** Any other zoom, within the surface's own two ends. */
+  /** Any other zoom, within the chart's own two ends. */
   function openZoom(look) {
     const m = page.view.m;
-    page.view.patZoom = Math.min(patZoomMax(m.kind), Math.max(patZoomMin(), look ? look.zoom : 1));
+    page.view.patZoom = clampPatZoom(look ? look.zoom : 1);
     page.view.patLogZoom = Math.log(page.view.patZoom);
     disc.setZoom(page.view.patZoom);
     if (m.kind === 'H' && page.view.patLogZoom > DEEP_ENTER_LOG_Z) {
@@ -163,7 +163,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     print.scrollFrame = look?.scrollFrame || null;
     print.theta = look ? look.theta : new Array(n).fill(0);
     print.cut = look && look.cut ? look.cut : 'own';                          // (the Pants layer's cut: an address's, or the surface's own)
-    const cutting = look ? look.dec : page.layout.decomposing;               // (the scissors are on: the page's own figure is bare, page-surface-views.js)
+    const cutting = look ? look.dec : page.layout.decomposing;               // (the scissors are on: a painted figure comes in the print of the cuts, the Pebbles, below)
     const targetTab = look ? look.tab : (page.layout.tabForBad && m.kind !== 'B' ? 'pattern' : page.layout.mainTab);
     if (look && look.named) {
       print.kind = noPrintOn(m, look.print) ? defaultPrintOf(m) : look.print;
@@ -234,7 +234,6 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
    */
   function load(model, { keepField = false, look = null, card = null, saved = false } = {}) {
     parts.meters.fidelity.suppress(450);
-    parts.meters.resetFidelityZoom(look && Number.isFinite(look.zoom) && look.zoom > 0 ? look.zoom : 1);
     const jetsWere = page.choice.marksHis !== null && !marksDefault();
     const keepGo = look ? null : parts.play.asked();
     parts.meters.endStreak();
@@ -249,6 +248,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // the picture
     standInChart(look, surfaceWas, saved);
     if (page.view.m.kind === 'H' && look && look.deep && !isRadialChart(page.view.chartKind)) openDeep(look.deep); else openZoom(look);
+    parts.meters.resetFidelityZoom(page.view.patZoom);
     if (pane && pane.setZoom) pane.setZoom(page.view.patZoom, { sync: false });
     if (isRosette(page.view.m)) parts.camera.fenceFlat();
     parts.views.syncChartUI();

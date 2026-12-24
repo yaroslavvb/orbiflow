@@ -16,7 +16,7 @@ import { shapeKey } from './hyp-pieces.js';
 import { centreView, cloneState, geometry, homeRoot } from './tree.js';
 import { tcEffective, tcGet } from './tc-store.js';
 import { transpose3, wrapPi } from './gl-math.js';
-import { I3, inv, mul, rot, tx, toOrigin } from './hyp.js';
+import { I3, inv, mul, rot, tidy, tx, toOrigin } from './hyp.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -39,21 +39,24 @@ export function discView(V, s) {
   return mul(rot(angle), mul(tx(Math.asinh(Math.hypot(p[0], p[1])) * s), mul(rot(-angle), turn)));
 }
 
+/** Is it a motion still? (Two that carry the middle 9 and 12 off have a product with few digits left, and one whose place is on no plane any more was the nearest of all: the opened shape was gone from the stage) */
+const isMotion = (M) => M[8] > 0.999 && Math.abs(M[8] * M[8] - M[2] * M[2] - M[5] * M[5] - 1) < 0.01 * M[8];
 /** A radian of turn is worth so much slide. */
 export const TURN_COST = 0.45;
 /**
  * The pattern looks the same from V and from V·g for every motion g of the surface's group: the tile lies in it once for every
  * copy. The one is taken that the open tile has least to go to: near the middle of the picture (where a print that is a texture
- * is sharpest too), and turned little from how the figure stands (stand). steps: the motions onto the tile's neighbours.
+ * is sharpest too), and turned little from how the figure stands (stand). steps: the motions onto the tile's neighbours; far: those that it is brought near by, if there are more. (A tile that a cut of
+ * his and a slider have drawn out has its own neighbours far off, and none of them nearer than it is: that of ooo cut about a and c, with its Length at 3, stood 8.6 from the picture's middle)
  */
-export function nearestCopy(V, steps, stand = 0) {
-  // down to the copy whose middle is nearest: each step takes the neighbour that comes nearest, while one does
+export function nearestCopy(V, steps, stand = 0, far = steps) {
+  // down to the copy whose middle is nearest: each step takes the one that comes nearest, while one does
   let near = V;
   for (let i = 0; i < 400; i++) {
     let next = near;
-    for (const s of steps) { const M = mul(near, s); if (M[8] < next[8] - 1e-9 * next[8]) next = M; }
+    for (const s of far) if (near[6] * s[2] + near[7] * s[5] + near[8] * s[8] < next[8] - 1e-9 * next[8]) { const M = mul(near, s); if (isMotion(M)) next = M; }
     if (next === near) break;
-    near = next;
+    near = tidy(next);
   }
   const cost = (M) => Math.acosh(Math.max(1, M[8])) + TURN_COST * Math.abs(wrapPi(turnIn(M) - stand));
   const most = Math.cosh(Math.acosh(Math.max(1, near[8])) + Math.PI * TURN_COST);
@@ -63,7 +66,7 @@ export function nearestCopy(V, steps, stand = 0) {
     const next = [];
     for (const M of ring) for (const s of steps) {
       const N = mul(M, s);
-      if (N[8] > most) continue;
+      if (N[8] > most || !isMotion(N)) continue;
       next.push(N);
       const c = cost(N);
       if (c < least - 1e-6) { least = c; best = N; }
@@ -185,11 +188,7 @@ export function printedUnfold(model, cell) {
   // (home: from the tile's own plane to the Pattern's with the view taken off, at the copy that was taken, for a print that is
   // a rule: skin-print.js)
   const strip = createCylinder(model, alike() ? nearestFlat : undefined), home = mul(inversePlane(model.st.view), strip.view), view = mul([a,-c,0.5, b,-d,0.5, 0,0,1], strip.view);
-  // Once flat, every strip copy is affine. Four corners suffice even
-  // during the projected half-turn about a mirror.
-  const { uv } = strip.mesh.at(0), L = model.st.len, h = uv[uv.length-1];
-  const flat = { uv: new Float32Array([0,0, L,0, 0,h, L,h]), tri: new Uint16Array([0,1,2, 2,1,3]) };
-  return { id, ...strip, home, view, flat };
+  return { id, ...strip, home, view };
 }
 
 const NOWHERE = [0, 0, 0], MIDDLE = Object.freeze([0, 0]);
@@ -202,6 +201,19 @@ function middleOf([x, y], zoom, pole = 1) {
 /** By geometry, the share of the way that the copies have to come in: from there on the picture is one sheet of the whole print, which comes to stand as the Pattern has it. (On the globe they are the whole of it, and the last lands as the Pattern stands there) */
 export const LANDS = Object.freeze({ 1: ALL_OUT, 0: ALL_OUT, '-1': 1 });
 
+/**
+ * The strip of keys stands at the pane's foot, over the picture, and hid the lowest corner of an open tile. So the tile is drawn that much smaller and higher, as it opens, that all of it stands above the strip; and as
+ * the copies come it goes to where the Pattern has it. foot: what the strip takes, of the pane's height. -> { size, up: of half the pane's height }
+ */
+const AT_ITS_PLACE = 0.6, FREE = Object.freeze({ size: 1, up: 0 });
+export function clearOf({ t, tile, foot = 0 }, width, height, openW = width) {
+  // (all of the pane's height: how far the tile goes from its middle, how much is free over it, and how far it may go from the middle of what is free)
+  const half = 0.47*Math.min(openW > 2 ? openW : width, height)/height, over = 0.5 - half, room = (1 - foot - over)/2;
+  if (!(foot > 0) || room >= half) return FREE;
+  const much = tile > 0 ? 1 - ease(tile/AT_ITS_PLACE) : ease((1 - t)/0.7);
+  return { size: 1 + much*(room/half - 1), up: 2*much*(0.5 - over - room) };
+}
+
 // Read each copy where it will land, including its colour and time phase.
 // As the last ring settles, fill the infinite remainder from the same
 // texture, then carry the eye to the saved Pattern camera.
@@ -209,22 +221,22 @@ export const LANDS = Object.freeze({ 1: ALL_OUT, 0: ALL_OUT, '-1': 1 });
 // and for the third of a second in which it goes the Pebbles of 22, x or 55 crowded to a point. whole, cover: a rosette is as large as the page has it, and stands where that does, in the middle of
 // the room beside the panel: euclid-rosette.js, open-space.js. off: where the Pattern has its middle, from that of its pane, as disc.js tells it, in 0.47 of the shorter side, y down. He zooms it about
 // the place under his hand, and until Thu 24 Dec 2026 the sheet ended about the middle all the same: the picture jumped, and the edges of the tiles stood beside the tiles)
-export function printFrame({ shape, t, tile, zoom, cellScale, whole = 0, cover = 0, off = MIDDLE, cell = null }, width, height, openW = width) {
+export function printFrame({ shape, t, tile, zoom, cellScale, whole = 0, cover = 0, off = MIDDLE, cell = null, foot = 0 }, width, height, openW = width) {
   const ball = shape.kappa < 0 && !!shape.opens, disc = ball || isDiscShape(shape.id), full = tile >= (ball ? LANDS[-1] : ALL_OUT) && !(ball && cell?.own);
   const fw = openW > 2 ? openW : width, held = !disc && (whole > 0 || cover > 0);
   const target = zoom * (disc ? 1 : flatFit(held ? fw : width, height, { whole, cover, cellScale })/(0.47*Math.min(fw, height)));
   const box = 0.94*Math.min(fw, height), e = ease((tile - ALL_OUT) / (1 - ALL_OUT)), grows = Math.pow(target, e), scale = box*grows;
   // (a small tile is drawn large, and the disc round it comes to its own size as the copies fill it)
-  const grown = tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1;
+  const clear = clearOf({ t, tile, foot }, width, height, openW), grown = clear.size * (tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1);
   const camera = shape.camera(tile, target);
   const shift = fw / width - 1;
   // (it goes there as it did under his hand: one place of the pane stands still)
-  const gone = Math.abs(target - 1) < 1e-6 ? e : (grows - 1)/(target - 1), at = [(disc || held ? shift : shift * (1 - e)) + off[0]*box*gone/width, -off[1]*box*gone/height];
+  const gone = Math.abs(target - 1) < 1e-6 ? e : (grows - 1)/(target - 1), at = [(disc || held ? shift : shift * (1 - e)) + off[0]*box*gone/width, clear.up - off[1]*box*gone/height];
   // (pole: which disc it lies in at the end, 1 Poincaré's, 0 Klein's: disc-pole.js)
   return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: grown*scale/width, y: grown*scale/height, shift: at, mid: disc && !ball && gone > 0 ? middleOf(off, zoom, shape.pole) : null, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
     read: full ? mul(shape.view, ball ? transpose3(camera) : disc ? inv(camera) : inversePlane(camera)) : shape.view,
     face: ease(1 - t/0.24), align: ease(shape.leans ? (1 - t)/0.6 : 1 - t/0.85),
     // (a figure that opens where it stands: about its own middle, `out` as large in the stage's world as its mesh says, and as large as its tile lies in the picture at the end:
     // gl3-printed.js, sizeOf)
-    centre: (shape.out && shape.centre) || NOWHERE, out: shape.out || 0, trim: shape.trim ? shape.trim(t) : 1, rise: ease(1 - t), half: 0.94*Math.min(fw, height)/height };
+    centre: (shape.out && shape.centre) || NOWHERE, out: shape.out || 0, trim: shape.trim ? shape.trim(t) : 1, rise: ease(1 - t), half: 0.94*clear.size*Math.min(fw, height)/height };
 }

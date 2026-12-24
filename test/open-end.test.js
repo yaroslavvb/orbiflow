@@ -323,6 +323,16 @@ test('a horn stands on its mouth, runs on as the two edges came in, and narrows 
   }
 });
 
+// (Its sheet took every third point of the outline for its border and cut the corners off: two of the three stood up as little flags, by a third of the height of the dome.)
+test('a plate comes down to its border at its corners too, with an open end and without', () => {
+  for (const name of ['*642', '*237', '*334', '*444', '*333', '*442', '*632', '*22222', '*2222', '*3333', '*23i', '*24i', '*2ii', '3*3', '4*2']) for (const pl of platesOf(poseOf(name))) {
+    const high = plateSheet(pl), corners = pl.cornerPts.filter((c) => !c.ideal);
+    assert.ok(corners.length, name);
+    for (const c of corners) assert.ok(Math.abs(high(c.u, c.v)) < 1e-3 * pl.dome, `${name}: its corner ${c.idx} stands ${high(c.u, c.v).toFixed(4)} up, of a dome of ${pl.dome}`);
+    assert.ok(high(0, 0) > 0.5 * pl.dome, `${name}: and it has its dome`);
+  }
+});
+
 test('a mouth is a gap between two points of a corner at infinity: an open gap of any other kind has no horn', () => {
   const ring = (flags) => flags.map((f, i) => ({ u: Math.cos((i / flags.length) * 2 * Math.PI), v: Math.sin((i / flags.length) * 2 * Math.PI), mirror: true, ...f }));
   const base = Array.from({ length: 12 }, () => ({}));

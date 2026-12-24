@@ -5,7 +5,7 @@
 // Ring after ring they make the pattern. One plan for every surface: until 24 Dec 2026 there were three, of the flat pillows, of the bent ones
 // and of the two handled surfaces, and every other surface had the paper sheet's.
 //
-//   openCopies({ plane, sides, mirrors, ring, reach, most }, rest)  in steps (in-steps.js)  -> { count, at, landed, depth, cover, far, steps, capped, about, net }
+//   openCopies({ plane, sides, mirrors, ring, reach, most }, rest)  in steps (in-steps.js)  -> { count, takes, at, landed, depth, cover, far, steps, capped, about, net }
 //        ring           points round the tile's border, as places of the tile's own frame (its middle at the origin)
 //        reach          how far from the middle the copies have to come: a distance of the plane
 //        meant(g, p)    the motion that g is meant to be, to the last digit (open-exact.js); p: the place of the tile that it leaves nearest the middle
@@ -15,6 +15,7 @@
 //        depth(i)       how many sides lie between it and the tile
 //        cover(share)   how far from the middle those at rest cover the plane by then
 //        far(share)     how far out they reach that have set off by then;   begun(share): so many of them, from the first on, the tile with them;   ring: the places round the tile
+//        takes          the seconds that all of it takes
 //        steps          when the copies of each turn come, [{ t0, t1, far }] in shares of the way, and how far out they and those before them reach
 //        capped         they end before `reach`, for there are `most` of them
 //        about(mid)     all of them at rest, and with them those that are nearest the place `mid`, { count, at, depth, capped }: for a picture that has its middle there
@@ -26,7 +27,6 @@
 //   seamsOf(plane, sides, ways, ring)    -> that number for each of the sides
 
 import { I3, apply, det, mul, partWay } from './three-planes.js';
-import { TIMING } from './vendor/folding/hyperbolic/tiling.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
 import { whole } from './in-steps.js';
 
@@ -43,7 +43,9 @@ const ONE = 0.25, SLACK = [1e-3, 0.03];
 function apartOf(plane, ways) {
   const O = [0, 0, 1], far = (g) => plane.dist(O, plane.unit(apply(g, O))), near = ways.filter((w) => far(w.g) < 1.5);
   let least = Infinity;
-  for (const w of ways) least = Math.min(least, far(w.g));
+  // (a side whose way over goes so far that its numbers have given out tells of no distance. One such made the least of them no number, no copy was then found to be there already, and the search never came to
+  // an end: a Möbius band with four corners at its shortest Lengths, Thu 24 Dec 2026)
+  for (const w of ways) { const d = far(w.g); if (d < least) least = d; }
   for (const a of near) for (const b of near) { const d = far(mul(a.g, b.g)); if (d > 4 * SLACK[0]) least = Math.min(least, d); }
   return least;
 }
@@ -109,13 +111,23 @@ const throughItself = (s) => { const c = Math.cos(Math.PI * s), n = Math.sin(Mat
 /** The number of the seam that each glued side is one side of. */
 export function seamsOf(plane, sides, ways, ring) {
   const same = sameOn(plane, ring);
-  return sides.map(({ g }) => ways.find((w) => same(w.g, g)).seam);
+  // (one that goes so far that its numbers have given out is not even the same as itself, by where it carries a place)
+  return sides.map(({ g }) => ways.find((w) => w.g === g || same(w.g, g)).seam);
 }
 
 export const createOpenCopies = (tile) => whole(openCopies(tile, function* () {}));
 
-/** The next turn begins when so much of the time of the one before it is over: what comes later hangs on what is still on its way, and all of it is one motion. */
-const FOLLOWS = 0.45;
+/**
+ * The seconds of it. first: of the tile's own neighbours over one kind of edge, and firsts: of all of them at the most (six kinds go faster than three); next, decay, least: of the second ring, by how much each
+ * one after that is quicker, and the quickest; later: of all those together.
+ */
+const PACE = Object.freeze({ first: 0.65, firsts: 3, next: 0.55, decay: 0.82, least: 0.16, later: 3 });
+/**
+ * The next turn begins when so much of the time of the one before it is over, which has a fifth of its way left to go then. All of it is one motion, and little of what comes lies over anything but the copy
+ * that it comes from. (Where each begins after the last is there, it stands still between them. With less than half of the time gone, two and three kinds of edge crossed one another all the while: his note of
+ * Fri 11 Dec 2026, 23:01, on oo: "it's too crowded. I think I should unfold one edge type at a time")
+ */
+const FOLLOWS = 0.7;
 /** Of the way that a page has gone on the globe when it stands upright, mostly out of sight, so much is counted: it is up there after an eighth of its time. */
 const RISES = 0.05;
 
@@ -161,13 +173,13 @@ function spanOf(plane, ring, reach) {
 }
 
 /**
- * When each copy comes: the tile's own neighbours side by side, and then ring after ring, each a little faster than the one before (TIMING). Sets t0 and t1 of each, in shares of all the
- * way, and puts them in the order that they come to rest. -> [{ t0, t1, copies }], the turns
+ * When each copy comes: the tile's own neighbours side by side, one kind of edge after the other, and then ring after ring, each a little faster than the one before (PACE). Sets t0 and t1 of each, in shares of
+ * all the way, and puts them in the order that they come to rest. -> { turns: [{ t0, t1, copies }], takes }: the seconds of all the way
  */
 function planned(copies, ways) {
   const turns = [], keys = [...new Set(copies.filter((c) => c.depth === 1).map((c) => ways[c.pair].key))], deepest = copies.reduce((m, c) => Math.max(m, c.depth), 0);
-  for (const key of keys) turns.push({ takes: TIMING.first, copies: copies.filter((c) => c.depth === 1 && ways[c.pair].key === key) });
-  const later = Array.from({ length: Math.max(0, deepest - 1) }, (_, k) => Math.max(TIMING.min, TIMING.next * TIMING.decay ** k)), sum = later.reduce((s, v) => s + v, 0), squeeze = Math.min(1, TIMING.later / sum);
+  for (const key of keys) turns.push({ takes: Math.min(PACE.first, PACE.firsts / keys.length), copies: copies.filter((c) => c.depth === 1 && ways[c.pair].key === key) });
+  const later = Array.from({ length: Math.max(0, deepest - 1) }, (_, k) => Math.max(PACE.least, PACE.next * PACE.decay ** k)), sum = later.reduce((s, v) => s + v, 0), squeeze = Math.min(1, PACE.later / sum);
   later.forEach((v, k) => turns.push({ takes: v * squeeze, copies: [] }));
   for (const c of copies) if (c.depth > 1) turns[keys.length + c.depth - 2].copies.push(c);
   let t = 0, all = 0;
@@ -177,7 +189,7 @@ function planned(copies, ways) {
   copies[0].t0 = copies[0].t1 = 0;
   copies.sort((a, b) => a.t1 - b.t1 || a.depth - b.depth);
   copies.forEach((c, i) => { c.index = i; });
-  return turns;
+  return { turns, takes: all };
 }
 
 export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, meant = (g) => g }, rest) {
@@ -187,10 +199,10 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, me
   function expand(parent) {
     ways.forEach((w, pair) => {
       const g = mul(parent.g, w.g);
-      if (plane.kappa > 0 && g[8] > 1e5) return;                              // (so far out a tile is no pixel, and its numbers are worn)
+      if (plane.kappa > 0 && !(g[8] <= 1e5)) return;                          // (so far out a tile is no pixel, and its numbers are worn, or none)
       if (seen.at(plane.unit(apply(g, O)))) return;
       const [near, far, at] = span(g), own = near <= reach ? meant(g, at) ?? g : g;
-      // (asked again of the motion that it is meant to be: the one that was found may be so far from it, out there, that the copy was not known again, and came a second time. On *642* sixteen did)
+      // (asked again of the motion that it is meant to be: the one that was found may be so far from it, out there, that the copy was not known again, and came a second time. On *642* sixteen did, and so did those of a cut whose Length had been pulled far)
       if (seen(plane.unit(apply(own, O)))) return;
       if (near <= reach) push({ g: own, near, far, parent, pair, depth: parent.depth + 1 }); else over.push({ g });
     });
@@ -201,7 +213,7 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, me
   copies.push(...first);
   for (const c of first) { expand(c); yield* rest(); }
   while (heap.length && copies.length < most) { const c = pop(); copies.push(c); expand(c); yield* rest(); }
-  const beyond = heap.reduce((m, c) => Math.min(m, c.near), reach), turns = planned(copies, ways), N = copies.length, paces = ways.map((w) => paceOf(plane, w, few.slice(0, 5)));
+  const beyond = heap.reduce((m, c) => Math.min(m, c.near), reach), { turns, takes } = planned(copies, ways), N = copies.length, paces = ways.map((w) => paceOf(plane, w, few.slice(0, 5)));
   yield* rest();
 
   // How far out the copies of each turn come, and those before them: what the picture has to hold by then. And how far the plane is covered, when so many of them are at rest.
@@ -266,5 +278,5 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, me
       mine(i) { if (!own) { const back = plane.inv(by); own = new Uint8Array(list.length); for (const c of copies) { const p = found.at(plane.unit(apply(mul(back, c.g), O))); if (p?.i !== undefined) own[p.i] = 1; } } return !!own[i]; },
     });
   }
-  return { net, count: N, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), begun: (made) => copies.reduce((n, c) => n + (c.index === 0 || c.t0 < made), 0), ring, steps, capped: beyond < reach, about };
+  return { net, count: N, takes, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), begun: (made) => copies.reduce((n, c) => n + (c.index === 0 || c.t0 < made), 0), ring, steps, capped: beyond < reach, about };
 }

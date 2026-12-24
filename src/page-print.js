@@ -15,7 +15,7 @@ import { afterPicture, loop, request, soon } from './loop.js';
 import { nowMs } from './browser.js';
 import { PRINTS, SURFACE_PRINT, takesTc } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
-import { printedShape } from './printed-shapes.js';
+import { homeShape, printedShape } from './printed-shapes.js';
 import { makeUnfold } from './printed-unfold.js';
 import { makeSome, opensOnStage } from './open-unfold.js';
 import { poleOf } from './disc-pole.js';
@@ -44,10 +44,12 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     const { lined, goes } = parts.loop.torusPrint;
     for (const [what, on] of [['lines', lined], ['goes', goes]]) if (on !== what in workEl.dataset) { if (on) workEl.dataset[what] = ''; else delete workEl.dataset[what]; }
   }
-  // As Unfold goes back from its end the Pattern leaves the pane in the same turn of the page that draws the sheet in its place. What is drawn ahead (ahead.js) is seen a picture after a change of the
-  // document that was made with it: the pane stood empty for that one.
-  let back = false;
-  loop.registerStage('surface.back', () => { if (back && page.view.m) { back = false; syncTorus(true, true, true); } }, { order: 5, perfSpan: false });
+  // Unfold's end: the Pattern comes into the pane, or leaves it, in the same turn of the page that draws it there, or draws the sheet in its place. What is drawn ahead (ahead.js) is seen a picture after
+  // a change of the document that was made without it: on the way back the pane stood empty for that one, and at the end the picture that the figure had worn stood in it, drawn out from a square to the
+  // shape of the pane.
+  let swaps = false;
+  const onStage = (mode) => mode === 'paint' || mode === 'plane';
+  loop.registerStage('surface.swap', () => { if (swaps && page.view.m) { swaps = false; syncTorus(true, true, true); } }, { order: 5, perfSpan: false });
   // (the Pattern may come under a hand into another camera than its edges are of, and out of it again)
   loop.registerStage('surface.edges', () => { if (onLoan) markEdges(); }, { order: 35, perfSpan: false });
   /** Is the drawing in front the one that wears the print? */
@@ -69,10 +71,10 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     const previous = print.torusMode;
     // (by now it is known whether the surface has a figure that can open: where it has none the key to Unfold goes gray before it is pressed)
     if (force || mode !== previous) parts.guests.guestKinds.sync();
-    if (mode === previous) back = false;
+    if (mode === previous) swaps = false;
     if (mode === previous && (!mode || !force)) return;
-    if (previous === 'tiled' && (mode === 'paint' || mode === 'plane') && !inTurn && parts.guests.unfNow()) { back = page.pane.dirty2 = page.pane.dirty3 = true; request(); return; }
-    back = false;
+    if (((previous === 'tiled' && onStage(mode)) || (mode === 'tiled' && onStage(previous))) && !inTurn && parts.guests.unfNow()) { swaps = page.pane.dirty2 = page.pane.dirty3 = true; request(); return; }
+    swaps = false;
     print.torusMode = mode;
     if (mode && !beside) workEl.dataset.torus = mode;
     else delete workEl.dataset.torus;
@@ -101,6 +103,8 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
       if (!wears() || print.torusMode === 'coming' || page.layout.decomposing || page.figure.phases.length) return false;
       if (makeSome(m, TURN, pole) || (isKind('H') && !!unf && !unf.busy() && makeSome(m, TURN, 1 - pole))) return true;
       parts.loop.torusPrint.openingMade();
+      // (it may be that it does not open as it stands: the key says so before a press)
+      parts.guests.guestKinds.sync();
       parts.body.makeAhead();
       return false;
     }, TURN);
@@ -110,14 +114,16 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
    * two and a half seconds on a phone where a surface has handles. And where there is room for the two pictures, the one that the scissors cut, for they put it beside the Pattern.
    */
   function makeFigure() {
-    const m = page.view.m;
-    if (!printedShape(m) || page.layout.mainTab !== 'pattern') return;
+    // (`cut`: it comes cut another way than it opens, and is shown on the figure it is cut on from the first look at the Surface: up to a second of work on Klein's, all of it in the tab's press until
+    // Thu 24 Dec 2026)
+    const m = page.view.m, own = printedShape(m), cut = !own && isKind('H') && !!homeShape(m);
+    if (!(own || cut) || page.layout.mainTab !== 'pattern') return;
     let steps = null;
     afterPicture('figure for the tab', (ms) => {
       if (page.view.m !== m || page.layout.mainTab !== 'pattern' || page.layout.decomposing) return false;
       steps ??= makeUnfold(m);
       for (const till = nowMs() + ms; !steps.next().done;) if (nowMs() >= till) return true;
-      if (parts.layout.roomy()) parts.body.makeAhead();
+      if (cut || parts.layout.roomy()) parts.body.makeAhead();
       return false;
     }, TURN);
   }

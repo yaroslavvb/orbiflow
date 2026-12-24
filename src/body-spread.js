@@ -8,8 +8,8 @@
 //
 // Pure: no DOM, no WebGL.
 //
-//   wayOut(x, n, { closed, size, ofCircle }, pause)  in steps (in-steps.js) -> { J, R }     for a line on the body, its points x and the normals n there, in order: J the way out to the left of it at each point,
-//                                         so long that the part of it square to the line is 1; R what the point goes besides, for the line to have no corners. ofCircle: how much is rounded (OF_CIRCLE)
+//   wayOut(x, n, { closed, size }, pause)  in steps (in-steps.js) -> { J, R }     for a line on the body, its points x and the normals n there, in order: J the way out to the left of it at each point, so long that
+//                                         the part of it square to the line is 1; R what the point goes besides, for the line to have no corners
 //   openingOf(cut, lines, pause) -> (which, wide, pause) => D     both in steps (in-steps.js): where the points of a cut body go, three numbers each, when these of its cuts stand open by so much: see below
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -38,7 +38,7 @@ function evened(row, closed, odd) {
   return out;
 }
 
-export function* wayOut(x, n, { closed = true, size = 1, ofCircle = OF_CIRCLE } = {}, pause) {
+export function* wayOut(x, n, { closed = true, size = 1 } = {}, pause) {
   const m = x.length / 3, far = [0], last = closed ? m : m - 1, p = (A, i) => { const k = 3 * (i % m); return [A[k], A[k + 1], A[k + 2]]; };
   for (let i = 0; i < last; i++) { const a = p(x, i), b = p(x, i + 1); far.push(far[i] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
   const all = far[last], step = all / (closed ? PLACES : PLACES - 1);
@@ -81,7 +81,7 @@ export function* wayOut(x, n, { closed = true, size = 1, ofCircle = OF_CIRCLE } 
   // the line with its corners rounded: evened out over that much of it, and what a wide bend has lost by it put back
   let plain = new Float64Array(3 * PLACES);
   for (let q = 0; q < PLACES; q++) plain.set(along(x, q * step), 3 * q);
-  const wide = Math.min(ROUNDED * size, (ofCircle * all * (closed ? 1 : 2)) / (2 * Math.PI)), times = Math.max(1, Math.round(2 * (wide / step) ** 2));
+  const wide = Math.min(ROUNDED * size, (OF_CIRCLE * all * (closed ? 1 : 2)) / (2 * Math.PI)), times = Math.max(1, Math.round(2 * (wide / step) ** 2));
   let once = plain;
   for (let k = 0; k < times; k++) once = evened(once, closed, true);
   let twice = once;

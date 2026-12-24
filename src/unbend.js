@@ -19,6 +19,7 @@
 
 import { whole } from './in-steps.js';
 import { matesOf } from './open-mates.js';
+import { PARTED, armsOf } from './unbend-arms.js';
 
 const TAU = 2 * Math.PI;
 /** No triangle turns farther than this, radians, between two places of the way that are solved for: a cubic through four of them is then right to a third of a pixel. So many there are at least, and at most. */
@@ -251,13 +252,15 @@ function* countedOut({ R, thin }, tri, n, root, rest) {
   return { W, most, jump };
 }
 
-export function* unbendOf({ closed, open, tri, root = 0 }, rest) {
+export function* unbendOf({ closed, open, tri, root = 0, alone = false }, rest) {
   const n = closed.length / 3, m = tri.length / 3;
   // from closed to open: each triangle's turn, as a matrix and as a vector
   const turns = yield* turnsOf(closed, open, tri, rest), { W, most, jump } = yield* countedOut(turns, tri, n, root, rest), { thin } = turns;
+  // (where a cross-cap's leaves turn away from one another they come first, and what is made evenly over the way is the turn of the sheet as a whole: unbend-arms.js)
+  const arms = jump > PARTED && !alone ? yield* armsOf({ open, tri, W, R: turns.R }, turnVector, rest) : null, way = arms ? arms.body : W;
 
   // Each triangle's axis, and its turn from one place of the way to the next (its cosine and sine); the turn itself is made up out of those, place by place.
-  const keys = Math.max(FEWEST, Math.min(MOST, 1 + Math.ceil(most / STRIDE))), axis = new Float64Array(3 * m), step = new Float64Array(2 * m), now = new Float64Array(2 * m);
+  const keys = arms ? MOST : Math.max(FEWEST, Math.min(MOST, 1 + Math.ceil(most / STRIDE))), axis = new Float64Array(3 * m), step = new Float64Array(2 * m), now = new Float64Array(2 * m);
   // The two sides from the first corner of each triangle: as they are closed, and as they are open with the whole turn undone. So much of the one and so much of the
   // other, turned by a share of the turn, is where they are between; and a triangle that has no size on one of the two (a horn at its tip) needs no more than that
   const A = new Float64Array(6 * m), O = new Float64Array(6 * m);
@@ -265,7 +268,8 @@ export function* unbendOf({ closed, open, tri, root = 0 }, rest) {
   const weight = new Float64Array(3 * m), count = new Int32Array(n + 1), P = new Float64Array(9);
   for (let f = 0; f < m; f++) {
     const w0 = W[3 * f], w1 = W[3 * f + 1], w2 = W[3 * f + 2], th = Math.hypot(w0, w1, w2), x = th ? w0 / th : 0, y = th ? w1 / th : 0, z = th ? w2 / th : 1, co = Math.cos(th), si = -Math.sin(th);
-    axis[3 * f] = x; axis[3 * f + 1] = y; axis[3 * f + 2] = z; step[2 * f] = Math.cos(th / (keys - 1)); step[2 * f + 1] = Math.sin(th / (keys - 1)); now[2 * f] = 1;
+    const b0 = way[3 * f], b1 = way[3 * f + 1], b2 = way[3 * f + 2], by = Math.hypot(b0, b1, b2);
+    axis[3 * f] = by ? b0 / by : 0; axis[3 * f + 1] = by ? b1 / by : 0; axis[3 * f + 2] = by ? b2 / by : 1; step[2 * f] = Math.cos(by / (keys - 1)); step[2 * f + 1] = Math.sin(by / (keys - 1)); now[2 * f] = 1;
     const a = 3 * tri[3 * f];
     for (let k = 0; k < 2; k++) {
       const b = 3 * tri[3 * f + 1 + k], o = 6 * f + 3 * k, p = open[b] - open[a], q = open[b + 1] - open[a + 1], s = open[b + 2] - open[a + 2], d = (1 - co) * (x * p + y * q + z * s);
@@ -311,14 +315,14 @@ export function* unbendOf({ closed, open, tri, root = 0 }, rest) {
   // The places of the way: its two ends are known.
   const b = new Float64Array(3 * n), x = new Float64Array(3 * n), made = [Float32Array.from(closed)];
   for (let key = 1; key < keys - 1; key++) {
-    const s = key / (keys - 1);
+    const s = key / (keys - 1), D = arms && (yield* arms.at(s, A, O, rest));
     b.fill(0);
     for (let f = 0; f < m; f++) {
       const c0 = now[2 * f], s0 = now[2 * f + 1], c1 = step[2 * f], s1 = step[2 * f + 1], co = c0 * c1 - s0 * s1, si = s0 * c1 + c0 * s1, x0 = axis[3 * f], y0 = axis[3 * f + 1], z0 = axis[3 * f + 2], o = 6 * f;
       now[2 * f] = co; now[2 * f + 1] = si;
       // its two sides there: p and q
-      const a0 = A[o] + s * (O[o] - A[o]), a1 = A[o + 1] + s * (O[o + 1] - A[o + 1]), a2 = A[o + 2] + s * (O[o + 2] - A[o + 2]), d = (1 - co) * (x0 * a0 + y0 * a1 + z0 * a2);
-      const e0 = A[o + 3] + s * (O[o + 3] - A[o + 3]), e1 = A[o + 4] + s * (O[o + 4] - A[o + 4]), e2 = A[o + 5] + s * (O[o + 5] - A[o + 5]), e = (1 - co) * (x0 * e0 + y0 * e1 + z0 * e2);
+      const a0 = D ? D[o] : A[o] + s * (O[o] - A[o]), a1 = D ? D[o + 1] : A[o + 1] + s * (O[o + 1] - A[o + 1]), a2 = D ? D[o + 2] : A[o + 2] + s * (O[o + 2] - A[o + 2]), d = (1 - co) * (x0 * a0 + y0 * a1 + z0 * a2);
+      const e0 = D ? D[o + 3] : A[o + 3] + s * (O[o + 3] - A[o + 3]), e1 = D ? D[o + 4] : A[o + 4] + s * (O[o + 4] - A[o + 4]), e2 = D ? D[o + 5] : A[o + 5] + s * (O[o + 5] - A[o + 5]), e = (1 - co) * (x0 * e0 + y0 * e1 + z0 * e2);
       const p0 = co * a0 + si * (y0 * a2 - z0 * a1) + d * x0, p1 = co * a1 + si * (z0 * a0 - x0 * a2) + d * y0, p2 = co * a2 + si * (x0 * a1 - y0 * a0) + d * z0;
       const q0 = co * e0 + si * (y0 * e2 - z0 * e1) + e * x0, q1 = co * e1 + si * (z0 * e0 - x0 * e2) + e * y0, q2 = co * e2 + si * (x0 * e1 - y0 * e0) + e * z0;
       // how each of its three sides pulls at its two ends
@@ -334,7 +338,7 @@ export function* unbendOf({ closed, open, tri, root = 0 }, rest) {
     yield* rest();
   }
   made.push(Float32Array.from(open));
-  return { at: wayBetween(made, n), n, m, most, jump, keys, size: factor.size };
+  return { at: wayBetween(made, n), n, m, most, jump, arms: !!arms, keys, size: factor.size };
 }
 
 export const createUnbend = (sheet) => whole(unbendOf(sheet, function* () {}));

@@ -1770,6 +1770,7 @@
         <svg id="timeline-svg" class="timeline-svg" viewBox="0 0 960 195" role="img" aria-label="Skips and Peak Delay Timeline"></svg>
         <div id="timeline-tooltip" class="timeline-tooltip"></div>
       </div>
+      <div id="timeline-pops"></div>
     </section>
 
     <section class="panel" aria-label="Telemetry Views">
@@ -2198,6 +2199,15 @@
     // histories can share a kind but retain different events.
     const detectorKinds = new Set([...FEATURED_LABELS.keys(), ...CADENCE_JERK_KINDS, 'tc-tab-jump', 'sampled-scene-fringe', 'sampled-scene-raised-ground']);
     const popKinds = new Set(POP_LABELS.keys());
+
+    // Two rules count two different things (popRuleOf in stats-episodes.js), the old one many times as many. A number of pops
+    // says which count it is, and one sentence stands where a table or the timeline holds both.
+    const popCount = rule => rule === 'mixed' ? 'old + new count' : rule === 1 ? 'old count' : rule ? 'new count' : '';
+    const popTag = rule => state.summary?.kpis?.popRule === 'mixed' && popCount(rule)
+      ? `<div style="font-size:11px; color:var(--muted);">${popCount(rule)}</div>` : '';
+    const newPops = () => Object.values(state.summary?.kpis?.popRules || {}).at(-1);
+    const popNote = () => state.summary?.kpis?.popRule === 'mixed'
+      ? `<div style="font-size:12px; color:var(--muted); margin:4px 0;">Pops are counted a new way since ${esc(fmtShortTime(newPops().firstTs))}. Most false alarms are gone, so do not compare the old count with the new one.</div>` : '';
 
     function popBadges(causes = {}) {
       const entries = Object.entries(causes);
@@ -3177,11 +3187,13 @@
       $('kpi-skips').className = `kpi-val num ${sevClass(skipSev)}`;
       $('kpi-skips-sub').textContent = `${fmtNum(skippedEps)}/${fmtNum(totalEps)} ops (${skippedPct}%) · ${rate.toFixed(2)}/1k · ${fmtNum(totalFrames)} fr`;
 
-      $('kpi-pops').textContent = fmtNum(totalPops);
+      const mixedPops = k.popRule === 'mixed';
+      $('kpi-pops').textContent = fmtNum(mixedPops ? newPops().pops : totalPops);
       $('kpi-pops').className = `kpi-val num ${totalPops > 0 ? 'sev-pop' : sevClass(popSev)}`;
       const popLinks = detectorLinks(k.popCauses, totalPops, true);
-      const popCoverage = `${state.popKind ? 'All pops in ' : ''}${fmtNum(poppedEps)} episode${poppedEps === 1 ? '' : 's'}`;
-      $('kpi-pops-sub').innerHTML = `<span>${popCoverage}${popLinks.samples} · maxScore <b class="num">${maxPopScore.toFixed(2)}</b> · <b class="num">${fmtNum(totalReadbacks)}</b> rb</span> ${popLinks.links} `;
+      const popSince = mixedPops ? `<span style="width:100%">New count, since ${esc(fmtShortTime(newPops().firstTs))}. The old count was ${fmtNum(totalPops - newPops().pops)}. Do not compare them.</span> ` : '';
+      const popCoverage = `${mixedPops ? 'Both counts · ' : ''}${state.popKind ? 'All pops in ' : ''}${fmtNum(poppedEps)} episode${poppedEps === 1 ? '' : 's'}${k.popRule === 1 && totalPops ? ', old count' : ''}`;
+      $('kpi-pops-sub').innerHTML = `${popSince}<span>${popCoverage}${popLinks.samples} · maxScore <b class="num">${maxPopScore.toFixed(2)}</b> · <b class="num">${fmtNum(totalReadbacks)}</b> rb</span> ${popLinks.links} `;
 
       $('kpi-quality').textContent = `${fmtNum(totalTierChanges)} shifts`;
       $('kpi-quality').className = `kpi-val num ${sevClass(qualSev)}`;
@@ -3204,7 +3216,7 @@
       }
       $('kpi-ops').textContent = fmtNum(totalEps);
       $('kpi-ops').className = 'kpi-val num';
-      $('kpi-ops-sub').innerHTML = `<span class="sev-ok">${fmtNum(smoothEps)} without skips</span> · <span class="${skippedEps > 0 ? 'sev-warn' : ''}">${fmtNum(skippedEps)} skipped</span>${poppedEps > 0 ? ` · <span class="sev-pop">${fmtNum(poppedEps)} pop</span>` : ''}${hzSplitParts.length ? ` · <span class="mono">${hzSplitParts.join(' / ')}</span>` : ''}`;
+      $('kpi-ops-sub').innerHTML = `<span class="sev-ok">${fmtNum(smoothEps)} without skips</span> · <span class="${skippedEps > 0 ? 'sev-warn' : ''}">${fmtNum(skippedEps)} skipped</span>${poppedEps > 0 ? ` · <span class="sev-pop">${fmtNum(poppedEps)} pop${mixedPops ? ', both counts' : ''}</span>` : ''}${hzSplitParts.length ? ` · <span class="mono">${hzSplitParts.join(' / ')}</span>` : ''}`;
 
       const devs = num(k.activeDevices);
       const sess = num(k.activeSessions);
@@ -3302,6 +3314,7 @@
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
       const timeline = Array.isArray(state.summary?.timeline) ? state.summary.timeline : [];
+      $('timeline-pops').innerHTML = timeline.length ? popNote() : '';
       if (!timeline.length) {
         svg.innerHTML = `<text x="${W / 2}" y="100" text-anchor="middle" fill="var(--muted)" font-size="13">No timeline buckets in current filter</text>`;
         return;
@@ -3528,7 +3541,7 @@
             <td>${esc(g.primaryAction || '—')}</td>
             <td>${esc(devLabel)}</td>
             <td class="num"><span class="badge ${badgeClass(sev)}">${fmtNum(skips)}</span></td>
-            <td class="num">${popsCell}${popBadges(g.popCauses)}</td>
+            <td class="num">${popsCell}${pops > 0 ? popTag(g.popRule) : ''}${popBadges(g.popCauses)}</td>
             <td class="num">${qualParts.length ? qualParts.join(' ') : '<span style="color:var(--muted);">—</span>'}</td>
             <td class="num">${rate.toFixed(2)}/1k</td>
             <td class="num">${fmtNum(eps)}</td>
@@ -3554,6 +3567,7 @@
       }).join('');
 
       container.innerHTML = `
+        ${popNote()}
         <div class="table-wrap">
           <table>
             <thead>
@@ -4077,6 +4091,7 @@
             <td class="num">
               ${pops > 0 ? `<span class="badge badge-pop">${fmtNum(pops)}</span>` : '<span style="color:var(--muted);">0</span>'}
               ${maxPop > 0 ? `<div class="mono" style="font-size:11px; color:var(--muted);">${maxPop.toFixed(2)}</div>` : ''}
+              ${pops > 0 ? popTag(ep.popRule ?? 1) : ''}
               ${popBadges(ep.popCauses)}
             </td>
             <td class="num ghost-risk">${ghostRisk(ep)}${renderGeneratorMarks(ep)}</td>
@@ -4233,7 +4248,7 @@
             <td class="num">${fmtNum(c.swipes)}</td>
             <td class="num">${fmtNum(c.flicks)}</td>
             <td class="num"><span class="badge ${badgeClass(sev)}">${fmtNum(skips)}</span></td>
-            <td class="num">${pops > 0 ? `<span class="badge badge-pop">${fmtNum(pops)}</span>` : '0'}</td>
+            <td class="num">${pops > 0 ? `<span class="badge badge-pop">${fmtNum(pops)}</span>${popTag(c.popRule)}` : '0'}</td>
             <td><span class="mono">${esc(c.dominantDir || 'diag')}</span></td>
             <td class="num mono">${num(c.medianDtMs ?? c.dtP50).toFixed(0)}ms · ${num(c.medianDist ?? c.distP50).toFixed(2)} · ${num(c.medianVMean ?? c.vMeanP50).toFixed(2)}/s</td>
           </tr>
@@ -4257,7 +4272,7 @@
             <td class="num mono">${num(s.dtMs).toFixed(0)}ms / ${num(s.coastMs).toFixed(0)}ms</td>
             <td class="num mono">${num(s.dist).toFixed(2)} (str ${num(s.straightness).toFixed(2)})</td>
             <td class="num mono">${num(s.vMean).toFixed(2)} / ${num(s.vPeakPx).toFixed(0)}px</td>
-            <td class="num"><span class="badge ${badgeClass(sev)}">${fmtNum(skips)} sk · ${fmtNum(pops)} pop</span>${gMax >= 0.40 ? ` <span class="badge badge-ghost">g=${gMax.toFixed(2)}</span>` : ''}</td>
+            <td class="num"><span class="badge ${badgeClass(sev)}">${fmtNum(skips)} sk · ${fmtNum(pops)} pop</span>${pops > 0 ? popTag(s.popRule) : ''}${gMax >= 0.40 ? ` <span class="badge badge-ghost">g=${gMax.toFixed(2)}</span>` : ''}</td>
             <td class="num mono">${num(s.handedMaxMs).toFixed(1)}ms</td>
             <td>${s.surrogate ? '<span class="badge badge-tier">2D-surr</span>' : '<span style="color:var(--muted)">full</span>'}</td>
           </tr>
@@ -4300,6 +4315,7 @@
           </div>
           <div class="breakdown-box">
             <h3>Top Real Swipe Corpus Hotspots</h3>
+            ${popNote()}
             <div class="table-wrap">
               <table>
                 <thead><tr><th>View</th><th class="num">Swipes</th><th class="num">Flicks</th><th class="num">Skips</th><th class="num">Pops</th><th>Dir</th><th class="num">Med dt / dist / v</th></tr></thead>
@@ -4412,7 +4428,7 @@
           <td><span class="code-tag">${esc(b.buildId || 'untagged')}</span>${webkitLateBadge(b)}</td>
           <td class="num">${fmtNum(b.episodes)}</td>
           <td class="num"><span class="badge ${badgeClass(sevFromSkipsAndDelay(b.skips, b.maxDelayMs))}">${fmtNum(b.skips)}</span> (${num(b.skipRatePer1kFrames).toFixed(2)}/1k)</td>
-          <td class="num">${num(b.pops) > 0 ? `<span class="badge badge-pop">${fmtNum(b.pops)}</span>` : '0'} (${num(b.popRatePer1kFrames).toFixed(2)}/1k)</td>
+          <td class="num">${num(b.pops) > 0 ? `<span class="badge badge-pop">${fmtNum(b.pops)}</span>` : '0'} (${num(b.popRatePer1kFrames).toFixed(2)}/1k)${popTag(b.popRule)}</td>
           <td class="num mono">${Number.isFinite(b.gpuMsP95Max) ? b.gpuMsP95Max.toFixed(1) + ' ms' : '—'}</td>
         </tr>
       `).join('') : `<tr><td colspan="5" class="empty-state">No build stats</td></tr>`;
@@ -4474,6 +4490,7 @@
           </div>
           <div class="breakdown-box">
             <h3>By Build SHA</h3>
+            ${popNote()}
             <div class="table-wrap">
               <table>
                 <thead><tr><th>Build</th><th class="num">Ops</th><th class="num">Skips (Rate)</th><th class="num">Pops (Rate)</th><th class="num">GPU p95</th></tr></thead>
@@ -5234,7 +5251,7 @@
           ${halfPlaneEdges(ep)}
           ${ep.fidelity?.droppedComparisons > 0 ? `<p class="sev-warn">Incomplete GPU coverage. ${fmtNum(ep.fidelity.droppedComparisons)} comparisons were lost.</p>` : ''}
           <div class="metric-grid">
-            <div class="metric-mini"><div class="m-k">Pops (ep / session)</div><div class="m-v num ${pops > 0 ? 'sev-pop' : ''}">${fmtNum(pops)} / ${fmtNum(ep.totalPops ?? pops)}</div></div>
+            <div class="metric-mini"><div class="m-k">Pops (ep / session)${pops > 0 && !ep.popRule ? ', old count' : ''}</div><div class="m-v num ${pops > 0 ? 'sev-pop' : ''}">${fmtNum(pops)} / ${fmtNum(ep.totalPops ?? pops)}</div></div>
             <div class="metric-mini"><div class="m-k">Max Score / Readbacks</div><div class="m-v num">${num(ep.maxPopScore ?? ep.fidelity?.maxScore).toFixed(3)} / ${fmtNum(ep.popReadbacks ?? ep.fidelity?.readbacks ?? 0)}</div></div>
             <div class="metric-mini"><div class="m-k">Tier (min→max) / Shifts</div><div class="m-v num">T${num(ep.tierMin ?? ep.tier)}→T${num(ep.tierMax ?? ep.tier)} / ${fmtNum(tierChanges)}</div></div>
             <div class="metric-mini"><div class="m-k">Sharpness (cur / worst)</div><div class="m-v num"><span class="${gradeCssClass(cGrade)}">${esc(cGrade)}</span> / <span class="${gradeCssClass(wGrade)}">${esc(wGrade)}</span></div></div>

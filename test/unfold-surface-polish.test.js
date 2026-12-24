@@ -37,7 +37,11 @@ test('n-1216-110837: gl3 and gl3-printed shaders expose two-sided Plain front/ba
   assert.match(gl3Src, /bool front = \$\{printed \? '[^']+' : 'gl_FrontFacing'\};/);
   // Which side is seen, by the program's own words, of a drawing that stands closed (the triangles of a hyperbolic one run the other way round), and of a figure as it opens: uSide 1, the front of its
   // open tile is the figure's outside, 2 its inside. Flat, the tile and its copies show the side that it opened to; under Plain a copy that has come over a mirror shows its other one.
-  const [, said] = /bool front = ([^;]+);/.exec(patchFragment(true)), front = new Function('uSide', 'uSheet', 'uCopies', 'uMotif', 'uFrame', 'gl_FrontFacing', `return ${said};`);
+  // (which side of a triangle the eye sees is the card's to say, but on the globe: there it is told by the place, and by whether the copy came over a mirror)
+  const [, said] = /bool front = ([^;]+);/.exec(patchFragment(true)), [, seen] = /bool foreseen\(\) \{ return ([^;]+); \}/.exec(PRINTED_FRAGMENT);
+  const foreseen = new Function('uCopies', 'uFrame', 'gl_FrontFacing', 'vBall', 'uPlace', 'determinant', `return ${seen};`);
+  const side3 = new Function('uSide', 'uSheet', 'uCopies', 'uMotif', 'uFrame', 'gl_FrontFacing', 'foreseen', `return ${said};`);
+  const front = (side, sheet, copies, motif, frame, facing, z = 1, turned = 1) => side3(side, sheet, copies, motif, frame, facing, () => foreseen(copies, frame, facing, { z }, turned, (d) => d));
   const closed = (bent, facing) => front(0, false, false, -1, { z: +bent }, facing), opens = (side, facing) => front(side, false, false, 0, { z: 0 }, facing);
   assert.deepEqual([closed(false, true), closed(false, false), closed(true, true), closed(true, false)], [true, false, false, true]);
   assert.deepEqual([opens(1, true), opens(1, false), opens(2, true), opens(2, false)], [true, false, false, true]);
@@ -45,6 +49,7 @@ test('n-1216-110837: gl3 and gl3-printed shaders expose two-sided Plain front/ba
     assert.equal(front(side, true, false, 0, { z: 0 }, facing), side === 1, 'the whole sheet');
     assert.equal(front(side, false, true, -1, { z: 0 }, facing), side === 1, 'a copy in its print');
     assert.equal(front(side, false, true, 0, { z: 0 }, facing), facing === (side === 1), 'a copy in Plain');
+    for (const [z, turned] of [[0.9, 1], [0.02, 1], [0.9, -1], [0.02, -1], [-0.5, 1]]) assert.equal(front(side, false, true, 0, { z: -1 }, facing, z, turned), (z > 0 === turned > 0) === (side === 1), 'a copy on the globe in Plain, however its triangle stands');
   }
   assert.match(gl3Src, /base = mix\(front \? uFront : uBack, tile\.rgb, tile\.a\);/);
 });

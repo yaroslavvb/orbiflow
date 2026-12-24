@@ -498,6 +498,7 @@ function sanitizePresentation(p) {
  * that older count, so the two can be set side by side. `stood` is how long each picture stood on the screen.
  * `onsetPictures`, `freezePictures` and `coveredPictures` are what no count of skips holds, and `pictureMs` is the time that
  * a picture has on that screen, 16.67 on one of 60 or 120 Hz (since 24 Dec 2026: formatUncounted in the same file).
+ * `popRule` is what `pops` counts, as `skipRule` is for the skips (popRuleOf in stats-episodes.js says the two).
  */
 function sanitizeSkipAccount(raw, diagRaw = {}) {
   const out = {};
@@ -528,6 +529,7 @@ function sanitizeSkipAccount(raw, diagRaw = {}) {
   for (const k of ['onsetPictures', 'freezePictures', 'coveredPictures']) if (isFinNum(srcVal(k))) out[k] = round2(clampNum(srcVal(k), 0, 1000000, 0));
   const pictureMs = round2(clampNum(srcVal('pictureMs'), 0, 1000, 0));
   if (pictureMs) out.pictureMs = pictureMs;
+  if (isFinNum(srcVal('popRule'))) out.popRule = clampInt(srcVal('popRule'), 1, 99, 1);
   const buildTs = sanitizeStr(raw.buildTs || diagRaw.buildTs || '', 40);
   const buildMark = sanitizeStr(raw.buildMark || diagRaw.buildMark || '', 48);
   if (buildTs) out.buildTs = buildTs;

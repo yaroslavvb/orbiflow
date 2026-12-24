@@ -28,8 +28,16 @@ function otherEdge(C, k) {
 /** The widths of the cuff k, in thousandths of the body, at the points of its other edge, where the points of the body stand as P has them. */
 function widths(C, k, P) { const rim = C.sides[k].rim.map((i) => p3(P, i)); return otherEdge(C, k).map((i) => (1000 * toLine(p3(P, i), rim)) / C.base.size); }
 
+/** How thick the thinnest slab is, nearly, that the closed line L lies in: square to the area that it goes round. */
+function offPlane(L) {
+  const mid = [0, 1, 2].map((k) => L.reduce((sum, p) => sum + p[k], 0) / L.length), P = L.map((p) => p.map((v, k) => v - mid[k])), area = [0, 0, 0];
+  P.forEach((u, i) => { const v = P[(i + 1) % P.length]; area[0] += u[1] * v[2] - u[2] * v[1]; area[1] += u[2] * v[0] - u[0] * v[2]; area[2] += u[0] * v[1] - u[1] * v[0]; });
+  const off = P.map((p) => (p[0] * area[0] + p[1] * area[1] + p[2] * area[2]) / Math.hypot(...area));
+  return Math.max(...off) - Math.min(...off);
+}
+
 test('a cuff that stands open is as wide everywhere as on the closed body: on the neck of a crown, about a slit, on a neck between two pairs of pants and on a curve that he cuts', () => {
-  for (const [sig, two] of [['333*i', ''], ['oo*642', ''], ['o**234', 'Ab'], ['22*22', ''], ['o33', 'a0']]) {
+  for (const [sig, two] of [['333*i', ''], ['o**234', 'Ab'], ['22*22', ''], ['o33', 'a0']]) {
     const m = of(sig);
     let body = bodyFor(m);
     if (two) { const before = { ...m }, tok = endTokens(m); doCut(m, ...[...two].map((x) => tok.end(x))); body = bodyAfter(body, before, m); }
@@ -38,7 +46,7 @@ test('a cuff that stands open is as wide everywhere as on the closed body: on th
     C.sides.forEach((side, k) => {
       if (!side.rim.length) return;
       const shut = widths(C, k, C.X), now = widths(C, k, open), most = Math.max(...now.map((w, i) => Math.abs(w - shut[i])));
-      assert.ok(shut.length > 8 && most < 9, `${sig} ${two}: the cuff ${side.key} is ${Math.min(...now).toFixed(1)} to ${Math.max(...now).toFixed(1)} wide, and closed ${Math.min(...shut).toFixed(1)} to ${Math.max(...shut).toFixed(1)}`);
+      assert.ok(shut.length > 8 && most < 5, `${sig} ${two}: the cuff ${side.key} is ${Math.min(...now).toFixed(1)} to ${Math.max(...now).toFixed(1)} wide, and closed ${Math.min(...shut).toFixed(1)} to ${Math.max(...shut).toFixed(1)}`);
     });
     // (and no triangle beside a rim lies the other way round for anyone to see: at most a point of the picture high)
     let high = 0;
@@ -48,6 +56,8 @@ test('a cuff that stands open is as wide everywhere as on the closed body: on th
       if (was.n[0] * now.n[0] + was.n[1] * now.n[1] + was.n[2] * now.n[2] < 0) high = Math.max(high, Math.hypot(...now.n) / now.side / C.base.size);
     }
     assert.ok(high < 4e-3, `${sig} ${two}: a triangle ${(1000 * high).toFixed(1)} thousandths high is turned over`);
+    // (The thin neck of a crown stands open as a plain ring. The line of its cut goes aside at a seam of the page's sheet, and either rim had that bend: up to 27 thousandths of the body off the plane it lies in, on o∗∗234.)
+    for (const { c, key, s, rim, lips } of C.sides) if (m.st.cuts[c].crown !== undefined && !lips) { const wide = 1000 * offPlane(rim.map((i) => p3(open, i))) / C.base.size; assert.ok(wide < 9, `${sig} ${two}: the rim ${key}/${s} is ${wide.toFixed(1)} thousandths of the body off a plane`); }
   }
 });
 

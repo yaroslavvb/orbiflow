@@ -7,12 +7,13 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature, featuresOf, refresh, shift, settle, standAt, rootAt, cuspDepth, ROOT_NEAR } from '../src/model.js';
 import { setLength } from '../src/tree.js';
 import { createSceneHelper } from '../src/page-scene.js';
-import { scene, setUhpViewport, protoStats } from '../src/pattern.js';
+import { createPagePick } from '../src/page-pick.js';
+import { FUNNEL, LINE, getSceneMeta, protoStats, scene, setUhpViewport, tileFunnel, tileLine } from '../src/pattern.js';
 import { ordersWith, mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { framesOf } from '../src/commas.js';
-import { chartGeom, cornerRadius, projectIdeal, projectInto, viewRadius } from '../src/chart.js';
+import { chartGeom, cornerRadius, projectIdeal, projectInto, scaleAt, unproject, viewRadius } from '../src/chart.js';
 import { MARK_SHAPE_MIN, MARK_UNIT, hypLinePhase, isBend, isPort, markRefScale, markTurn, markUnits, marked, plainMarkSize } from '../src/marks.js';
-import { apply, dist, mcross, mdot, mul, rot, tx, unitPt } from '../src/hyp.js';
+import { ORIGIN, apply, det, dist, mcross, mdot, mul, rot, tx, unitPt } from '../src/hyp.js';
 import { pick } from '../tools/lib/devices.mjs';
 
 const no = () => false, yes = () => true, noop = () => {};
@@ -30,18 +31,19 @@ function jetsOver(sig, chart, { zoom = 1, print = 'jets', len = 0, deps = {} } =
     choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern', decomposing: false }, hand: { probe: null },
   };
   let sc = null;
-  const { buildSceneForCurrent } = createSceneHelper({
+  const helper = createSceneHelper({
     page, ensureGeoFresh: noop, getDisc: () => disc, getFluid: () => ({ hasDomain: yes }), getLodGov: () => ({ jsEma: 0, lod: 0, hasDir: false }),
     getGovernor: () => null, isPaneOn: no, isInLodStill: no, strandy: no, both: no, fluidy: fluid ? yes : no, marksOn: yes, isFrieze: no, activeEuclidChart: () => null,
     fluidHasStructuralOverlay: no, getProtoStats: () => null, printHasMirrors: no, figureTheta: () => feats.map(() => 0), figured: no, ensureCommas: noop, layCorners: noop,
-    styleOf: () => null, setSceneState: (scene) => { sc = scene; }, ...deps,
-  });
+    styleOf: () => null, ...deps,
+    setSceneState: (scene, scStale, scOnlyLines, scMoves, scKey) => { sc = scene; Object.assign(page.pane, { sc, scStale, scOnlyLines, scMoves, scKey }); },
+  }), { buildSceneForCurrent } = helper;
   /** (disc.js tells the walk what part of the half-plane and of the band its picture shows) */
   const tellWindow = () => setUhpViewport(chart === 'uhp' ? { W, H, cx: G.cx, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA }
     : chart === 'band' ? { band: true, upright: !!G.upright, W, H, cx: G.cx, cy: G.cy, S: G.S, cosA: 1, sinA: 0, xHalf: (G.upright ? H : W) / (2 * G.S), cMin: Math.cos(Math.min(Math.PI / 2, (G.upright ? W : H) / (2 * G.S))) } : null);
   const make = (moving, whole, sliding = false) => { tellWindow(); buildSceneForCurrent(null, sliding, moving, false, false, whole); return sc; };
   return {
-    sig, chart, m, G, page, disc, make, orders: ordersWith(feats, mirrorCorners(m)), frames: framesOf(m, feats.map(() => 0)),
+    sig, chart, m, G, page, disc, helper, make, orders: ordersWith(feats, mirrorCorners(m)), frames: framesOf(m, feats.map(() => 0)),
     /** The picture after a step of the hand: what the painter is given. */
     step(d, dir) { shift(m, mul(rot(dir), mul(tx(d), rot(-dir)))); if (!(rootAt(m)[2] < ROOT_NEAR)) settle(m); page.view.moves++; return make(true, false); },
     /** All that stands in the same view, on a page that knows nothing yet. */
@@ -167,6 +169,35 @@ test('the arrows and the dashes of a line go on as they went from picture to pic
   setUhpViewport(null);
 });
 
+test('the arrows of a cut and of a cuff point the same way along it whichever copy on it says so, and so they stand when the copies are told anew', () => {
+  for (const sig of ['oo', 'ooo', '23×', '×××', '34*oox', 'o*×', 'oof', 'fff']) {
+    const m = makeModel(parseSignature(sig)), meta = getSceneMeta(m.geo, m.st), ways = new Map();
+    let again = 0;
+    for (const t of scene(m, 3.2, { cache: false }).tiles) for (const em of meta[t.y].lineEnds || []) {
+      const n = apply(t.M, em.n), l = (em.kind === FUNNEL ? tileFunnel : tileLine)(em, t.M, t.par, det(t.M) < 0 ? -1 : 1, n);
+      if (em.kind === LINE && !l.cross && !l.trans) continue;                                                    // (the others have no arrows)
+      const side = Math.sign(n.find((x) => Math.abs(x) > 1e-6)), at = `${l.loop ? 'handle ' : ''}${l.c} ${n.map((x) => Math.round(x * side * 1e4) || 0)}`, way = side * l.orient;
+      if (ways.has(at)) { again++; assert.equal(way, ways.get(at), `${sig}: two copies on the line ${at} point its arrows opposite ways`); }
+      ways.set(at, way);
+    }
+    assert.ok(again > 5, `${sig}: ${again} lines told by more than one copy`);
+  }
+  // (and under a hand, over a print whose marks are the scene's own: pattern.js, scene)
+  for (const [sig, chart] of [['ooo', 'disc'], ['×××', 'disc'], ['oo', 'equi']]) {
+    const v = jetsOver(sig, chart, { print: 'quotient' }), S = mul(rot(0.4), mul(tx(0.17), rot(-0.4))), told = (sc) => sc.lines.filter((l) => l.cross || l.trans).map((l) => ({ c: l.c, orient: l.orient, n: l.n.slice() }));
+    let was = told(v.make(false, false)), looked = 0;
+    for (let k = 0; k < 120; k++) {
+      const now = told(v.step(0.17, 0.4));
+      for (const l of was) {
+        const n = apply(S, l.n), same = now.find((x) => x.c === l.c && Math.abs(Math.abs(mdot(x.n, n)) - 1) < 1e-6);
+        if (same) { looked++; assert.equal(same.orient * Math.sign(mdot(same.n, n)), l.orient, `${sig} on the ${chart}, picture ${k}: the arrows of a line turned round`); }
+      }
+      was = now;
+    }
+    assert.ok(looked > 1500, `${sig} on the ${chart}: ${looked} lines followed`);
+  }
+});
+
 test('a mark goes on turned as it was from picture to picture: in Klein\'s disc its polygon lies otherwise by which of the copies round it tells its frame', () => {
   for (const [sig, chart] of [['*642', 'klein'], ['433', 'log']]) {
     const v = jetsOver(sig, chart), S = mul(rot(0.4), mul(tx(0.17), rot(-0.4))), told = (sc) => sc.cones.map((c) => ({ f: c.f, corner: c.corner, p: c.p.slice(), T: c.T.slice() }));
@@ -259,6 +290,33 @@ test('no picture under a quick hand walks the surface anew, and what is listed i
     if (chart === 'disc' || chart === 'klein') assert.ok(listed <= 1.1 * seen + 10, `${sig} on the ${chart}: ${listed} cone points listed, ${seen} seen`);
   }
   setUhpViewport(null);
+});
+
+// Found while the telemetry's fixes were joined (24 Dec 2026): the first right click after a rest or a slide listed the whole scene for one place, 27 ms on
+// ∗642 and 14 on 433, where it had taken 1 ms.
+test('a right click over marks listed alone finds what the whole scene has there, and in the middle of the picture does not list it', () => {
+  const same = (R) => R && R.map((v) => Math.round(1e4 * v) + 0);
+  let places = 0, mirrors = 0;
+  for (const chart of ['disc', 'klein', 'uhp', 'band', 'equi', 'soft']) for (const sig of ['433', '*642', '23∞', 'oo', '2*23', '2222×', 'f22']) {
+    const a = jetsOver(sig, chart), b = jetsOver(sig, chart);
+    for (const s of [a, b]) s.step(0.37, 0.7);
+    const marks = a.make(false, false), kept = { ...a.page.pane };
+    b.make(false, true);
+    const [press, whole] = [a, b].map(({ page, helper }) => createPagePick({ page, ask: { marksOn: yes }, parts: { scene: helper }, dom: {} }));
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 12; j++) {
+      const p = unproject(a.G, ((i + 0.5) * W) / 16, ((j + 0.5) * H) / 12)?.p;
+      if (!p) continue;
+      const unit = 1 / scaleAt(a.G, p), where = `${sig} on ${chart}, ${i} across and ${j} down`, place = press.placeAt(p, unit);
+      assert.equal(place?.id, whole.placeAt(p, unit)?.id, where);
+      const R = place ? null : press.mirrorAt(p, unit);
+      if (!place) assert.deepEqual(same(R), same(whole.mirrorAt(p, unit)), where);
+      if (place) places++;
+      if (R) mirrors++;
+      if (dist(ORIGIN, p) < 1.5 && sig !== 'f22') assert.ok(a.page.pane.sc === marks, `${where}: the whole scene was listed`);
+      Object.assign(a.page.pane, kept);
+    }
+  }
+  assert.ok(places > 1000 && mirrors > 100, `${places} presses on a place, ${mirrors} on a mirror`);
 });
 
 test('whoever asks for more than the marks has the whole scene: a thing chosen, the scissors, a slider, a place asked for, a name that shows or fades', () => {

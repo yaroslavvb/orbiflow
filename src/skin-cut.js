@@ -14,7 +14,7 @@ const row = (A, size, Row = A.constructor) => { const out = new Row(size); out.s
 
 /**
  * scene: Unfold's scene of a hyperbolic surface (its mesh: U each point in the cell's frame, X in the tile's, piece the leaf it is on); pos: where the figure has each point.
- * onto(p): where the figure is, beside the place p; or none is given, and a new point stays where it is made.
+ * onto(p, u, leaf): where the figure is, beside the place p, for the point u of the cell on that leaf; or none is given, and a new point stays where it is made.
  */
 export function createSheet(scene, pos, onto = null) {
   const { mesh, handle } = scene.hyp;
@@ -43,7 +43,7 @@ export function createSheet(scene, pos, onto = null) {
     A[3 * v] = x * k; A[3 * v + 1] = y * k; A[3 * v + 2] = z * k;
   }
   /** The point v is put on the figure. */
-  function put(v) { const p = onto([at[3 * v], at[3 * v + 1], at[3 * v + 2]]); for (let k = 0; k < 3; k++) at[3 * v + k] = p[k]; }
+  function put(v) { const p = onto([at[3 * v], at[3 * v + 1], at[3 * v + 2]], [U[3 * v], U[3 * v + 1], U[3 * v + 2]], piece[v]); for (let k = 0; k < 3; k++) at[3 * v + k] = p[k]; }
   /** The point t of the way from a to b (in the Klein picture, where the triangles are flat), once for every edge. */
   function between(a, b, t) {
     const low = Math.min(a, b), high = Math.max(a, b);
@@ -130,7 +130,8 @@ export function createSheet(scene, pos, onto = null) {
     /** Put every point on the figure, and halve every edge whose middle is farther than `limit` from it: four times over at the most. */
     raise(limit) {
       for (let v = 0; v < n; v++) put(v);
-      const m = [0, 0, 0], isDeep = (a, b) => { for (let k = 0; k < 3; k++) m[k] = (at[3 * a + k] + at[3 * b + k]) / 2; const p = onto(m); return Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) > limit; };
+      // (the middle of the edge on the cell is made in the row's first free place, and stays there for no longer than it is asked for)
+      const m = [0, 0, 0], isDeep = (a, b) => { if (n === room) makeRoom(); mix(U, n, a, 0.5 / U[3 * a + 2], b, 0.5 / U[3 * b + 2]); for (let k = 0; k < 3; k++) m[k] = (at[3 * a + k] + at[3 * b + k]) / 2; const p = onto(m, [U[3 * n], U[3 * n + 1], U[3 * n + 2]], leafOf(a, b)); return Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) > limit; };
       for (let round = 0, had = -1; round < 4 && n !== had; round++) { had = n; halve(isDeep); }
     },
     /** The sheet as it is now: { U, piece, pos, tile (each point in the tile's flat picture), tri, fade }. */

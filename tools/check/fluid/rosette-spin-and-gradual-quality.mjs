@@ -54,12 +54,13 @@ section('his notes of Thu 10 Dec (n-1210-140920) and Sun 7 Dec 2026 (n-1207-1431
       const fl = f.fluid();
       const q = f.fidelity.get();
       await S.frame(() => send('pointerup', ang, 0));
+      await S.frames(26);      // (a picture that moves is judged with those after it, or 400 ms later)
       return {
         steps: fl?.flowTaps?.steps ?? 0,
         passes: fl?.flowTaps?.passes ?? 0,
         ghostFrames: q?.ghost?.ghostFrames ?? -1,
         ghostMax: q?.ghost?.maxScore ?? -1,
-        pops: q?.pops ?? 0,
+        pops: f.fidelity.get()?.pops ?? 0,
       };
     }, c.angStep);
     await ctx.close();

@@ -7,13 +7,13 @@
 //                   picture is let go toward the rim (rFade), the rest by the names scene() reads it by, and whether there is
 //                   nothing to walk for (empty)
 
-import { cutsOf } from './model.js';
+import { cutsOf, funnelDepth } from './model.js';
 import { chartGeom, isRadialChart, radialSeen } from './chart.js';
 import { radialAcross } from './radial-chart.js';
 import { riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
 import { areaOfState, cusped, funnelled } from './tree.js';
 import { straightRim } from './chart-kinds.js';
-import { usesScrollLayout } from './print-kinds.js';
+import { isWoven, usesScrollLayout } from './print-kinds.js';
 import { marksSeenTo } from './marks.js';
 
 /**
@@ -72,8 +72,21 @@ export function createPageSceneReach({
     if (figured(print.kind)) reach = 0.83 * [...print.size, ...print.cornerSize].reduce((most, size) => (size > most ? size : most), 0);
     const corner = reach > 0 && disc.cornerAt ? disc.cornerAt() : Infinity;
     const whole = Number.isFinite(corner) ? corner + reach + 0.65 : 0;
-    return Math.min(7.4, Math.max(whole, disc.radius() + Math.max(glPad, strandy() ? reach - 0.65 : 0)));
+    // (an open funnel is listed by its cuff, and is all that lies beyond it: past 16 times the picture may stand in one whole, and the cuff farther
+    // away than the window reaches)
+    const deep = disc.deep && disc.deep(), cuff = deep ? funnelDepth(m) + 0.1 : 0;
+    const before = deep && deep.mode !== 2 && toldFromAfar(m) ? 6.6 : 0;
+    return Math.min(7.4, Math.max(whole, cuff, before, disc.radius() + Math.max(glPad, strandy() ? reach - 0.65 : 0)));
   }
+
+  /**
+   * Is something of the window told by what may lie far out of it? Past 16 times the walk ends with the window (hyp-deep-zoom.js, deepViewRadius), and for
+   * these it goes as far out as it did before, 6.6 (far inside, in mode 2, it always ended there): what runs into a cusp, for the outlines of the tiles
+   * round it and the stretches of the mirrors are cut off on the way there, and in a window past the cut every tile and every mirror went at one stroke,
+   * and the cusp's own tint; and a weave, whose bands have each a colour by the points on its two sides, told once and kept (weaving.js, partOf): from
+   * a few points about the window some got another, and kept it.
+   */
+  const toldFromAfar = (m) => cusped(m.st) || isWoven(page.print.kind);
 
   /**
    * A radial view (radial-chart.js) is not the disc: its rim is a circle of the plane, where a tile is as large as any and is
@@ -155,7 +168,7 @@ export function createPageSceneReach({
     // (rFade: the painters let their picture go over the last 0.65 before it, a radial view's over the last 0.35: chain-gl-insts.js, setFadeZUniform)
     // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms)
     const byTile = m.kind === 'H' && !uhpCull && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), arms = byTile ? (radial ? radial.to : Math.min(rBase, ARMS_TO)) : 0;
-    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: !preRaw && !want.whole && !marksAlone && tilesAlone(m), marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder };
+    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: !preRaw && !want.whole && !marksAlone && tilesAlone(m), marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding };
   }
 
   /**

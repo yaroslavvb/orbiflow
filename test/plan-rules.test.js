@@ -81,7 +81,7 @@ const GL_NUMBERS = {
 const UNMASKED_RENDERER = 0x9246;
 const GL_DOES_NOTHING = ['deleteProgram', 'deleteShader', 'useProgram', 'bindVertexArray', 'bindBuffer', 'bufferData', 'bufferSubData', 'bindBufferBase',
   'deleteTexture', 'bindTexture', 'activeTexture', 'texParameteri', 'texImage2D', 'texSubImage2D', 'deleteFramebuffer', 'bindFramebuffer',
-  'framebufferTexture2D', 'viewport', 'clearColor', 'clear', 'enable', 'disable', 'blendFunc', 'blendColor', 'drawArrays', 'uniformBlockBinding',
+  'framebufferTexture2D', 'viewport', 'scissor', 'clearColor', 'clear', 'enable', 'disable', 'blendFunc', 'blendColor', 'drawArrays', 'uniformBlockBinding',
   'uniform1i', 'uniform1iv', 'uniform1f', 'uniform1fv', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform2fv', 'uniform3fv', 'uniform4fv', 'uniformMatrix3fv'];
 
 /**

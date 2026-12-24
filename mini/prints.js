@@ -1,5 +1,5 @@
 // What a surface can be painted with. A print has
-//   id, name    for links and for the list. nameFor(scene) can give another name
+//   id, name    for links and for the list
 //   glsl        vec3 paint(Sample s), the color of a point. See render.js for Sample and
 //               surface/shader.js for what it can call. An ink i of the pattern shows as
 //               shifted(i,s.shift) in a copy

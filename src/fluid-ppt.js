@@ -9,7 +9,7 @@ import {
 import { I3, apply3 } from './gl-math.js';
 import { visibleDisc, HYP_CHILD_FEATHER, screenToWorld } from './fluid-child-plan.js';
 import { hypToUhp } from './fluid-hyp-window.js';
-import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 function computePercentile95(values) {
   if (!Array.isArray(values) || values.length === 0) return 0;
@@ -394,7 +394,10 @@ function flatPptGrid(domain, chart, opts) {
 
   // The centre of the ring is a hole. Measure at its middle radius,
   // and omit points beyond the two rims when estimating screen pitch.
-  const centerUnp = unprojectEuclid(Ge, Ge.cx, Ge.cy - (Ge.chartId === RING_ID ? Ge.ringMid : 0));
+  // (of a ball that reaches past the picture, the middle of what is in it, as hypPptGrid has it: a zoom about a pointer leaves the
+  // ball's own up to half a million px outside, and where infinity is in front the plane there is a thousand times as large)
+  const crop = Ge.chartId === RIEMANN_ID || Ge.chartId === PROJ_ID ? visibleDisc(Ge, W, H) : null;
+  const centerUnp = crop ? unprojectEuclid(Ge, (crop.left + crop.right) / 2, (crop.top + crop.bottom) / 2) : unprojectEuclid(Ge, Ge.cx, Ge.cy - (Ge.chartId === RING_ID ? Ge.ringMid : 0));
   const centerPpt = Ge.chartId === RING_ID
     ? evalEuclidSample(centerUnp, Ge.ringMid / Ge.ringKappa)
     : evalEuclidSample(centerUnp, centerUnp ? euclidScaleAt(Ge, centerUnp.p) : Ge.originScale);

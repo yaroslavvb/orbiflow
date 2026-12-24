@@ -30,17 +30,16 @@ export const flowGLSL = (aspect) => `
     vec2 g = aspect*vec2(abs(curl(p+dx))-abs(curl(p-dx)),abs(curl(p+dy))-abs(curl(p-dy)));
     return v+SWIRL*dt*curl(p)*vec2(g.y,-g.x)/(length(g)+.5*abs(curl(p))+1e-6);
   }
-  // Turn one direction by another. What goes straight from a to b in the disc turns
-  // by along(a,b), for a straight line is an arc there.
-  vec2 turn(vec2 a, vec2 b) { return mat2(a,-a.y,a.x)*b; }
+  // What goes straight from a to b in the disc turns by along(a,b), for a straight line is
+  // an arc there.
   vec2 along(vec2 a, vec2 b) {
-    vec2 way = normalize(vec2(1.,0.)+.25*curvature*turn(vec2(a.x,-a.y),b));
-    return turn(way,way);
+    vec2 way = normalize(vec2(1.,0.)+.25*curvature*times(bar(a),b));
+    return times(way,way);
   }
   // The flow after a wind has carried it along.
   vec2 moved(vec2 p, vec2 wind) {
     vec2 q = p-drift(wind,p,dt);
-    return exp(-DRAG*dt)*turn(along(fromPage(fract(q*side)),fromPage(fract(p*side))),stir(q));
+    return exp(-DRAG*dt)*times(along(fromPage(fract(q*side)),fromPage(fract(p*side))),stir(q));
   }
   ${pressureOf(aspect)}
   // The pressure half way, and the flow without its divergence with the whole of it.

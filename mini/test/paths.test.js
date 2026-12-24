@@ -4,28 +4,30 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { PERIOD } from '../clock.js';
-import { I3, apply, det, dot, mul } from '../math.js';
+import { I3, ORIGIN, apply, det, dot, mul } from '../math.js';
 import { motionTitle, namesOf, placeName } from '../names.js';
 import { surface } from '../surface.js';
 import { along, close, same } from './kit.js';
 
 test('each generator has a path that runs through it once in a period', () => {
   for (const sig of catalog) {
-    const { G, generators, paths, walls } = surface(sig);
+    const { generators, paths, walls } = surface(sig);
     assert.equal(new Set(paths.map((p) => p.id)).size, paths.length);
     for (const [i, { name, what, matrix }] of generators.entries()) {
       const path = paths.find((p) => p.generator === i);
       assert.ok(path, sig + ' ' + name);
       if (!what.flip) close(along(path, PERIOD), matrix, sig + ' ' + name, 1e-6);
       if (what.type !== 'mirror') continue;
-      const q = apply(along(path, 0.5), path.center);
-      assert.ok(!same(q, path.center, 1e-6) && same(apply(matrix, q), q, 1e-6), sig);
+      const center = apply(path.frame, ORIGIN);
+      const q = apply(along(path, 0.5), center);
+      assert.ok(!same(q, center, 1e-6) && same(apply(matrix, q), q, 1e-6), sig);
     }
     for (const path of paths) {
-      const { id, frame, center } = path;
+      const { id, frame } = path;
+      const center = apply(frame, ORIGIN);
       const motion = (seconds) => along(path, seconds);
       const label = sig + ' ' + id;
-      close([det(frame), ...apply(frame, G.origin)], [1, ...center], label, 1e-6);
+      close([det(frame)], [1], label, 1e-6);
       assert.ok(same(motion(0), I3, 1e-6) && !same(motion(0.5), I3, 1e-6), label);
       close(mul(motion(0.25), motion(0.25)), motion(0.5), label, 1e-6);
       if (!id.startsWith('orbit.')) continue;
@@ -48,9 +50,9 @@ test('named paths centre on their features and distinguish repeated orders', () 
     const known = paths.map((p) => p.id);
     for (const id of ids) assert.ok(known.includes(id), sig + ' ' + id);
     if (sig !== '*642') continue;
-    for (const { id, center } of paths.filter((p) => p.id.startsWith('orbit.')))
+    for (const { id, frame } of paths.filter((p) => p.id.startsWith('orbit.')))
       assert.ok(
-        vertices.some((v) => same(center, v, 1e-6)),
+        vertices.some((v) => same(apply(frame, ORIGIN), v, 1e-6)),
         id,
       );
   }
@@ -62,7 +64,8 @@ test('a motion is named after the places that it keeps, and no two have one name
     ['632', 'P6 Q3', '6-fold rotation'],
     ['22x', 'Q2 ×', '2-fold rotation'],
     ['o', 'o o′', 'translation'],
-    ['**', '∗₂ ∗₁ Slide', 'mirror'],
+    ['**', '∗₂ ∗₁ Translation', 'mirror'],
+    ['oo', 'o₁ o₂ Translation 1 Translation 2', 'translation'],
   ]) {
     const scene = surface(sig);
     const names = namesOf(scene, scene.generators).map((name) => name.label);
@@ -72,6 +75,10 @@ test('a motion is named after the places that it keeps, and no two have one name
   assert.deepEqual(
     surface('o').places.map((p) => p.label),
     ['o⁻', 'o⁺'],
+  );
+  assert.deepEqual(
+    surface('632').paths.map((p) => p.name),
+    ['6-fold rotation', '3-fold rotation', '2-fold rotation', 'Spin'],
   );
   for (const sig of catalog) {
     const scene = surface(sig);

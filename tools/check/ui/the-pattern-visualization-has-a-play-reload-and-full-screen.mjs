@@ -85,6 +85,8 @@ section('his note of Fri 11 Dec 2026, 16:40, of the Surface: "The pattern visual
         await mainTab(P, 'surface'); await rest(P);
         for (const [name, guest] of OVER) {
           const up = await putUp(P, device, guest);
+          // (Unfold plays to its tile, which lies in the picture's plane: no eye turns that, nor the copies. It is held where the surface stands half open)
+          if (guest === 'unf') { await P.evaluate(() => window.orbiflow.unfold.to(0.25)); await rest(P); }
           const e0 = await eye(P, guest), b0 = await box(P);
           await P.mouse.move(b0.x, b0.y); await P.mouse.down(); await P.mouse.move(b0.x + 90, b0.y + 40, { steps: 8 }); await P.waitForTimeout(160); await P.mouse.up();
           await P.keyboard.down('Control'); await P.mouse.wheel(0, -60); await P.keyboard.up('Control');

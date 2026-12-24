@@ -33,6 +33,7 @@ import {
   isDeltaBlankEpisode,
   detectorTag, observationDetails, generatorMarkSummary, shutterSummary,
   isSlowOrStalledEpisode, presentationSummary, inputTimingSummary,
+  addPopRule, joinPopRules, popRuleOf, popRuleWords,
   resolveEpisodeMetricVersion,
   rowToEpisode,
 } from './stats-episodes.js';
@@ -76,6 +77,7 @@ function createAggSlot(base) {
     webkitBegunLate: null,
     skips: 0,
     pops: 0,
+    popRule: null,
     tierChanges: 0,
     popReadbacks: 0,
     totalAnomalies: 0,
@@ -147,6 +149,7 @@ function accumulateSlot(slot, row, ep) {
   if (Number.isFinite(ep.webkitBegunLate)) slot.webkitBegunLate = (slot.webkitBegunLate ?? 0) + ep.webkitBegunLate;
   slot.skips += Number(row.skips || 0);
   slot.pops += ep.pops || 0;
+  slot.popRule = joinPopRules(slot.popRule, popRuleOf(ep));
   slot.tierChanges += ep.tierChanges || 0;
   slot.popReadbacks += ep.popReadbacks || 0;
   slot.totalAnomalies += ep.anomalyCount || 0;
@@ -284,6 +287,7 @@ function finalizeSlot(slot, includeDetails = false) {
     webkitBegunLate: slot.webkitBegunLate,
     skips: slot.skips,
     pops: slot.pops,
+    popRule: slot.popRule,
     tierChanges: slot.tierChanges,
     popReadbacks: slot.popReadbacks,
     totalAnomalies: slot.totalAnomalies,
@@ -571,6 +575,8 @@ export function buildSummary({
   let ambiguousBlankAnomalyEpisodes = 0;
   let totalSkips = 0;
   let totalPops = 0;
+  let popRule = null;
+  const popRules = {};
   let totalTierChanges = 0;
   let totalPopReadbacks = 0;
   let totalAnomalies = 0;
@@ -665,6 +671,8 @@ export function buildSummary({
     if (acVal === 0 && bfVal > 0 && !deltaBlank) ambiguousBlankAnomalyEpisodes += 1;
     totalSkips += ep.skips;
     totalPops += ep.pops;
+    popRule = joinPopRules(popRule, popRuleOf(ep));
+    addPopRule(popRules, popRuleOf(ep), { episodes: 1, frames: ep.frames, pops: ep.pops, firstTs: ep.ts, lastTs: ep.ts });
     totalTierChanges += ep.tierChanges;
     totalPopReadbacks += ep.popReadbacks;
     totalAnomalies += acVal;
@@ -804,6 +812,7 @@ export function buildSummary({
         anomalyEpisodes: 0,
         skips: 0,
         pops: 0,
+        popRule: null,
         frames: 0,
         totalAnomalies: 0,
         maxDelayMs: 0,
@@ -825,6 +834,7 @@ export function buildSummary({
     if (acVal > 0 || (deltaBlank && bfVal > 0)) bg.anomalyEpisodes += 1;
     bg.skips += ep.skips;
     bg.pops += ep.pops;
+    bg.popRule = joinPopRules(bg.popRule, popRuleOf(ep));
     bg.frames += ep.frames;
     bg.totalAnomalies += ep.anomalyCount || 0;
     if (ep.maxDelayMs > bg.maxDelayMs) bg.maxDelayMs = ep.maxDelayMs;
@@ -982,6 +992,7 @@ export function buildSummary({
       webkitBegunLate: null,
       skips: 0,
       pops: 0,
+      popRule: null,
       tierChanges: 0,
       popReadbacks: 0,
       totalAnomalies: 0,
@@ -1077,6 +1088,7 @@ export function buildSummary({
       anomalyEpisodes: bg.anomalyEpisodes,
       skips: bg.skips,
       pops: bg.pops,
+      popRule: bg.popRule,
       frames: bg.frames,
       totalAnomalies: bg.totalAnomalies,
       skipRatePer1kFrames: bg.frames > 0 ? round2((bg.skips * 1000) / bg.frames) : 0,
@@ -1165,6 +1177,8 @@ export function buildSummary({
       ambiguousBlankAnomalyEpisodes,
       totalSkips,
       totalPops,
+      popRule,
+      popRules,
       totalTierChanges,
       totalPopReadbacks,
       totalAnomalies,
@@ -1322,7 +1336,7 @@ export function episodesToCsv(episodes) {
     'ghostMovingFrames', 'ghostShutterFrames', 'imageSamples', 'imageSource',
     'inputToHandoffMs', 'inputToShownMs', 'firstDraw.inputToHandoffMs', 'firstDraw.inputToShownMs',
     'playSubmitMs', 'cameraResponse.kind', 'cameraResponse.actualMs', 'cameraResponse.ms',
-    'visiblePanes', 'surfaceView', 'vp', 'dpr', 'producer', 'clientIp', 'clientLocation',
+    'visiblePanes', 'surfaceView', 'vp', 'dpr', 'producer', 'popRule', 'clientIp', 'clientLocation',
   ];
   const lines = [headers.join(',')];
   for (const ep of episodes) {
@@ -1417,6 +1431,7 @@ export function episodesToCsv(episodes) {
       ep.playSubmitMs ?? '', ep.cameraResponse?.kind ?? '', ep.cameraResponse?.actualMs ?? '', ep.cameraResponse?.ms ?? '',
       ep.visiblePanes || '', ep.surfaceView || '', /^\d+[x×]\d+$/.test(ep.vp) ? ep.vp : '', ep.dpr ?? '',
       ep.producer || '',
+      popRuleOf(ep) ?? '',
       ep.clientIp || '',
       ep.clientLocation || '',
     ].map(csvCell).join(','));
@@ -1441,6 +1456,19 @@ function pressureBrief(p, ml = null) {
   return lines;
 }
 
+// Two rules count two different things (popRuleOf). A selection that holds both gives each rule its own count, never the sum.
+function popCounts(k) {
+  if (k.popRule !== 'mixed') return `**${k.totalPops || 0} pops**${k.popRule ? ` by rule ${k.popRule}` : ''}`;
+  return Object.entries(k.popRules).reverse().map(([rule, r]) => `**${r.pops} pops** by rule ${rule} in ${r.frames} frames`).join(' and ');
+}
+
+function popRuleNote(k) {
+  if (k.popRule !== 'mixed') return [];
+  return ['- **Two counts of pops.** Rule 2 counts the pictures that step out of their own motion. Rule 1, of the older builds, counted ' +
+    'whatever had changed over some pictures, mostly the motion itself, and gives many times as many. Never add or compare the two. ' +
+    'Each count below says its rule, and “both rules” is a sum of both. Ask for one build (`buildId`) to see one rule alone.'];
+}
+
 function isLegacyFenchelNielsenApp(app) {
   const a = String(app || '').trim().toLowerCase();
   return a === 'cut' || a === 'simple';
@@ -1458,8 +1486,9 @@ export function buildExportMarkdown(summary, episodes, filters = {}) {
     `- **Window:** \`${summary.window}\`${filters.device ? `, device=\`${filters.device}\`` : ''}${filters.host && filters.host !== 'all' ? `, host=\`${filters.host}\`` : ''}`,
     ...pressureBrief(k.cpuPressure, exportMl),
     `- **Operations:** ${k.totalEpisodes} total (${k.skippedEpisodes} skipped / ${k.skippedPct}%, ${k.smoothEpisodes} with zero recorded skips)`,
-    `- **Visual observations** · ${k.totalPops || 0} pops, ${k.totalAnomalies || 0} anomaly records. Counts can overlap.`,
-    ...(kindCounts(k.popCauses) ? [`- **Retained pop samples** · ${kindCounts(k.popCauses)}`] : []),
+    `- **Visual observations** · ${popCounts(k)}, ${k.totalAnomalies || 0} anomaly records. Counts can overlap.`,
+    ...popRuleNote(k),
+    ...(kindCounts(k.popCauses) ? [`- **Retained pop samples**${k.popRule === 'mixed' ? ' (both rules)' : ''} · ${kindCounts(k.popCauses)}`] : []),
     ...(kindCounts(k.anomalyKinds) ? [`- **Retained anomaly samples** · ${kindCounts(k.anomalyKinds)}`] : []),
     `- **Skips / Frames:** ${k.totalSkips} skips across ${k.totalFrames} frames (**${k.skipRatePer1kFrames} skips / 1k frames**)`,
     `- **Worst Delays:** handover ${k.worstHandoverMs} ms · work ${k.worstFrameWorkMs} ms · interval ${k.worstIntervalMs} ms · shown late ${k.worstShownLateMs} ms`,
@@ -1590,6 +1619,7 @@ function formatAgentEpisode(ep, baseUrl) {
       totalSkips: ep.totalSkips,
       pops: ep.pops ?? 0,
       totalPops: ep.totalPops ?? 0,
+      ...(ep.popRule ? { popRule: ep.popRule } : {}),
       popReadbacks: ep.popReadbacks ?? 0,
       ...(ep.fidelity?.droppedComparisons > 0 ? { droppedComparisons: ep.fidelity.droppedComparisons } : {}),
       ...(Number.isInteger(ep.fidelity?.blankProbes) ? { blankProbes: ep.fidelity.blankProbes } : {}),
@@ -1848,6 +1878,7 @@ export function buildAgentReport({
       episodes: c.episodes,
       skippedEpisodes: c.skippedEpisodes,
       pops: c.pops || 0,
+      popRule: c.popRule ?? null,
       poppedEpisodes: c.poppedEpisodes || 0,
       popCauses: c.popCauses || {},
       totalAnomalies: c.totalAnomalies || 0,
@@ -1969,6 +2000,8 @@ export function buildAgentReport({
       metricDefinitions: {
         skips: 'Missed or held frames detected by the sync monitor. A zero cannot rule out camera stalls, display-side losses or changes in the picture.',
         pops: 'Discontinuities flagged by pixel, layout or motion checks. The same event can also appear in anomalies. Keep the two counts separate.',
+        popRule: 'What pops count. 2: the pictures that step out of their own motion. An episode without the field is of rule 1, until 24 Dec 2026: whatever had changed over some pictures, mostly the motion itself, and uneven camera steps. The two are different units, and rule 1 gives many times as many. Never compare or add them. On a sum, mixed means that it holds both, and null that nothing there counts pops (Orbiflow Mini). worstPoppedEpisodes and sort=pops rank both rules together: ask for one buildId to see one rule alone.',
+        popRules: 'Each rule’s own episodes, frames, pops and rate in this selection, with the first and last episode of each. Read these when popRule is mixed.',
         maxPopScore: 'Peak score including near misses. Only the pops counter establishes how many pops were reported. Compare a sample with its own thresh and kind. Layout distances in CSS pixels and pixel differences have different units.',
         tierChanges: 'Count of quality/tier, render-res, dye-res, child-zoom, or DRS transitions recorded during the episode.',
         fidPpt: 'Physical screen pixels per fluid/atlas texel. Grades also account for hysteresis, sampled blur and motion exposure.',
@@ -2108,6 +2141,8 @@ export function buildAgentReport({
       skippedPct: k.skippedPct || 0,
       totalSkips: k.totalSkips || 0,
       totalPops: k.totalPops || 0,
+      popRule: k.popRule ?? null,
+      popRules: k.popRules || {},
       totalTierChanges: k.totalTierChanges || 0,
       totalAnomalies: k.totalAnomalies || 0,
       totalBlankFrames: k.totalBlankFrames || 0,
@@ -2348,7 +2383,7 @@ function appendObservations(lines, episodes, pops) {
     const m = ep.metrics;
     const observations = (pops ? ep.popEvents : ep.anomalies).filter(ev => ev?.kind);
     const details = [`${m.skips} skip${m.skips === 1 ? '' : 's'}/${m.frames}f`,
-      `${m.pops} pop${m.pops === 1 ? '' : 's'}`, `${m.anomalyCount} anomaly record${m.anomalyCount === 1 ? '' : 's'}`];
+      `${m.pops} pop${m.pops === 1 ? '' : 's'}${m.pops ? ` (${popRuleWords(m.popRule ?? 1)})` : ''}`, `${m.anomalyCount} anomaly record${m.anomalyCount === 1 ? '' : 's'}`];
     if (ep.view.surfaceView) details.push(`drawing=${ep.view.surfaceView}`);
     if (ep.view.visiblePanes) details.push(`panes=${ep.view.visiblePanes}`);
     const d = ep.diagnostics;
@@ -2397,8 +2432,9 @@ export function buildAgentMarkdown(report) {
     ...pressureBrief(k.cpuPressure, k.machineLoad),
     `- **Totals:** ${k.totalEpisodes} ops (${k.skippedEpisodes} skipped / ${k.skippedPct}%, ${k.smoothEpisodes} with zero recorded skips${k.slowEpisodes > 0 ? `, ${k.slowEpisodes} slow/stalled` : ''}; ${k.hz60Episodes || 0}@60Hz / ${k.hz120Episodes || 0}@120Hz${k.hzOtherEpisodes ? ` / ${k.hzOtherEpisodes}@other` : ''}), **${k.totalSkips} skips** / ${k.totalFrames} frames (**${k.skipRatePer1kFrames} skips/1k**)`,
     ...(report.skipBreakdown ? [`- **Skip Breakdown:** ${Object.entries(report.skipBreakdown).filter(([, v]) => v > 0).map(([bk, bv]) => `${bk}=${bv}`).join(', ') || 'none'}`] : []),
-    `- **Pops & Quality:** **${k.totalPops || 0} pops** (${k.poppedEpisodes || 0} ops, maxScore=${k.maxPopScore || 0}), ${k.totalTierChanges || 0} tier shifts (${k.tierChangedEpisodes || 0} ops), ${k.softEpisodes || 0} soft / ${k.blurryEpisodes || 0} blurry ops`,
-    ...(kindCounts(k.popCauses) ? [`- **Retained pop samples** · ${kindCounts(k.popCauses)}`] : []),
+    `- **Pops & Quality:** ${popCounts(k)} (${k.poppedEpisodes || 0} ops, maxScore=${k.maxPopScore || 0}), ${k.totalTierChanges || 0} tier shifts (${k.tierChangedEpisodes || 0} ops), ${k.softEpisodes || 0} soft / ${k.blurryEpisodes || 0} blurry ops`,
+    ...popRuleNote(k),
+    ...(kindCounts(k.popCauses) ? [`- **Retained pop samples**${k.popRule === 'mixed' ? ' (both rules)' : ''} · ${kindCounts(k.popCauses)}`] : []),
     `- **Ghosting & Anomalies** · Modelled ghosting risk maxGhost=${k.maxGhostScore || 0} (step=${k.maxGhostStepPx || 0}px, ${k.ghostedEpisodes || 0} at risk / ${k.severeGhostEpisodes || 0} severe ops), **${k.totalAnomalies || 0} anomaly records** (${k.anomalyEpisodes || 0} episodes with records or window-scoped blank probes, ${k.totalBlankFrames || 0} delta blank probes${anomKindStr ? ` · retained counts ${anomKindStr}` : ''})${(k.legacyBlankFrameRows > 0 || k.ambiguousBlankAnomalyEpisodes > 0) ? ` · _legacy v1 blank_frames: ${k.legacyBlankFrameRows || 0} ops (raw sum ${k.legacyBlankFramesRawSum || 0}, ${k.ambiguousBlankAnomalyEpisodes || 0} blank-only ambiguous; excluded from delta totals)_` : ''}`,
     `- **Worst Delays:** handover ${k.worstHandoverMs} ms · work ${k.worstFrameWorkMs} ms · interval ${k.worstIntervalMs} ms · shownLate ${k.worstShownLateMs} ms`,
   ];
@@ -2426,7 +2462,7 @@ export function buildAgentMarkdown(report) {
       const devCell = h.machineLoad?.reasons?.length
         ? `${h.deviceLabel} [${h.machineLoad.reasons.join(',')}]`
         : h.deviceLabel;
-      lines.push(`| ${h.rank} | \`${h.sig}\` · ${h.print} · ${h.chart} | ${h.primaryAction || '-'} | ${devCell} | ${skipsCell} | ${h.skipRatePer1kFrames} | ${h.pops}${pops ? ' · ' + pops : ''} | ${h.totalAnomalies}${retained ? ' · ' + retained : ''} | ${h.totalBlankFrames} | ${d.handoverMax}/${d.frameWorkMax}/${d.intervalWorst}/${d.shownLateMax} ms | ${stages} | ${reproCmd} |`);
+      lines.push(`| ${h.rank} | \`${h.sig}\` · ${h.print} · ${h.chart} | ${h.primaryAction || '-'} | ${devCell} | ${skipsCell} | ${h.skipRatePer1kFrames} | ${h.pops}${h.pops && k.popRule === 'mixed' ? ` (${popRuleWords(h.popRule)})` : ''}${pops ? ' · ' + pops : ''} | ${h.totalAnomalies}${retained ? ' · ' + retained : ''} | ${h.totalBlankFrames} | ${d.handoverMax}/${d.frameWorkMax}/${d.intervalWorst}/${d.shownLateMax} ms | ${stages} | ${reproCmd} |`);
     }
   }
 
@@ -2441,9 +2477,9 @@ export function buildAgentMarkdown(report) {
   }
 
   if (report.byBuildId?.length) {
-    lines.push('', '## By Build SHA', '', '| Build | Ops | Skips | Rate/1k | Pops | Pop/1k | GPU p95 | Max Delay |', '|---|---:|---:|---:|---:|---:|---:|---:|');
+    lines.push('', '## By Build SHA', '', '| Build | Ops | Skips | Rate/1k | Pops | Pop/1k | Pops counted by | GPU p95 | Max Delay |', '|---|---:|---:|---:|---:|---:|---|---:|---:|');
     for (const b of report.byBuildId) {
-      lines.push(`| \`${b.buildId}\` | ${b.episodes} | ${b.skips} | ${b.skipRatePer1kFrames} | ${b.pops} | ${b.popRatePer1kFrames} | ${b.gpuMsP95Max != null ? `${b.gpuMsP95Max} ms` : '-'} | ${b.maxDelayMs} ms |`);
+      lines.push(`| \`${b.buildId}\` | ${b.episodes} | ${b.skips} | ${b.skipRatePer1kFrames} | ${b.pops} | ${b.popRatePer1kFrames} | ${popRuleWords(b.popRule)} | ${b.gpuMsP95Max != null ? `${b.gpuMsP95Max} ms` : '-'} | ${b.maxDelayMs} ms |`);
     }
   }
 
@@ -2516,7 +2552,7 @@ export function buildAgentMarkdown(report) {
       '',
       '## Swipes & Corpus',
       '',
-      `- **Swipes:** ${sw.matchedSwipes ?? sw.totalSwipes} matched${sw.capped ? ` (sampled ${sw.sampledSwipes ?? sw.totalSwipes} at cap ${sw.rowCap})` : ''} across ${sw.parentEpisodeCount ?? '?'} parent ep(s) (${sw.flicks} flicks / ${sw.drags} drags, touch=${sw.touchSwipes}, surrogate=${sw.surrogateSwipes}), **${sw.totalSkips} skips**, ${sw.totalPops} pops${sf.excludedUnassignable > 0 || sf.excludedDuplicates > 0 ? ` · excluded: orphans=${sf.excludedOrphans || 0}, ambiguousApp=${sf.excludedAmbiguousApp || 0}, dupes=${sf.excludedDuplicates || 0}` : ''}`,
+      `- **Swipes:** ${sw.matchedSwipes ?? sw.totalSwipes} matched${sw.capped ? ` (sampled ${sw.sampledSwipes ?? sw.totalSwipes} at cap ${sw.rowCap})` : ''} across ${sw.parentEpisodeCount ?? '?'} parent ep(s) (${sw.flicks} flicks / ${sw.drags} drags, touch=${sw.touchSwipes}, surrogate=${sw.surrogateSwipes}), **${sw.totalSkips} skips**, ${sw.totalPops} pops${sw.totalPops ? ` (${popRuleWords(sw.popRule)})` : ''}${sf.excludedUnassignable > 0 || sf.excludedDuplicates > 0 ? ` · excluded: orphans=${sf.excludedOrphans || 0}, ambiguousApp=${sf.excludedAmbiguousApp || 0}, dupes=${sf.excludedDuplicates || 0}` : ''}`,
       `- **Kinematics (p50 / p90):** dt=${q.dtMs?.p50 ?? 0}/${q.dtMs?.p90 ?? 0}ms · dist=${q.dist?.p50 ?? 0}/${q.dist?.p90 ?? 0} · vMean=${q.vMean?.p50 ?? 0}/${q.vMean?.p90 ?? 0} scr/s · vRelease=${q.vRelease?.p50 ?? 0}/${q.vRelease?.p90 ?? 0} scr/s · handedMax=${q.handedMaxMs?.p50 ?? 0}/${q.handedMaxMs?.p90 ?? 0}ms`,
     );
     if (report.swipeCorpus?.combos?.length) {

@@ -7,6 +7,7 @@
 //   surface.render  30   the Surface (page-draw3.js)
 //   fluid.step      40   the painted fluid (page-fluid-step.js)
 //   pattern.render  50   the Pattern (page-draw2.js), or what stands over the fluid (page-bare-fluid.js, or draw2 again)
+//   pattern.lit     52   the generator that is lit, over the Pattern just drawn (tc-over.js)
 //   surface.torus   55   the donut, painted with the Pattern just drawn (torus-print.js)
 
 import { loop, request } from './loop.js';
@@ -67,6 +68,7 @@ export function createPageLoop(deps) {
     panePush,
     touch,
     landed,
+    drawLit,
     getTimes,
     onPaint,
     busy,
@@ -76,7 +78,7 @@ export function createPageLoop(deps) {
   // (the frame's state: one record for the loop's life, its fields and where each came from in src/frame-state.js)
   const fstate = createFrameState();
   const { setDraw3First, stepPhase, renderSurface } = createPageDraw3({
-    page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, landed, pageFidelity, fstate,
+    page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, landed, pageFidelity,
   });
   const camAcc = createCameraAccumulator();
   const { stepFluid } = createPageFluidStep({
@@ -89,7 +91,7 @@ export function createPageLoop(deps) {
     page, fluid, disc, playCtrl, governor, fluidy, activeChart, camAcc,
   });
   const { tendTiler } = createPageTiler({ page, activeChart, sceneCtrl });
-  const { snapshotCamera, sphereMoved, buildFrameMotion } = createPageMotion({
+  const { snapshotCamera, sphereMoved, buildFrameMotion, zoomFrameMotion } = createPageMotion({
     page, activeEuclidChart, getSphereChart, motionPacer, disc, camAcc,
   });
   const { probeEdgeBand } = createPageEdgeBand({ page, stage2, disc, shown2, pageFidelity, fstate });
@@ -102,12 +104,14 @@ export function createPageLoop(deps) {
   const coat = { apart: '', px: null };
   const { keepPlayExposure, easePlayExposure } = createPagePlayExposure({ page, still, shown2, disc, playCtrl, activeChart, fstate, last });
   let animatedScrollFallback = false;
+  // (the generator that is lit over the pattern: the motion its shutter goes by, and whether it stands exposed in the last picture)
+  let litMotion = null, litNow = false;
   let frameDrawCount = 0;
   let blurredDrawCount = 0;
   let slideSettleFrames = 0;
 
   // (the donut, painted: its print has a chart of its own)
-  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), isAwaited: () => !!fluid.isAwaited?.(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, busy, drawApart: (plain) => drawApart(plain), ownChart: activeChart, marked: () => marksOn() && !(fluidy() && stepIn.playing), inks: () => fluid.getWaveInks?.() });
+  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), isAwaited: () => !!fluid.isAwaited?.(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, onLines: () => { page.pane.dirty2 = true; request(); }, busy, drawApart: (plain) => drawApart(plain), ownChart: activeChart, marked: () => marksOn() && !(fluidy() && stepIn.playing), inks: () => fluid.getWaveInks?.() });
   const chartOnDisc = () => torusPrint.chart() || activeChart();
   const turnOnDisc = (uhpAngle) => (torusPrint.chart() ? 0 : uhpAngle);
   /** The pane is told what it is about to draw: the surface's kind, the chart and its turn, and what the view is by. */
@@ -207,10 +211,10 @@ export function createPageLoop(deps) {
     },
     afterFrame(ctx) {
       const t = ctx.t;
-      const blurNow = lastExposed(paneBridge.on, pane, disc);
+      const blurNow = !isPrintRuled() && lastExposed(paneBridge.on, pane, disc);
       frameDrawCount++;
       if (blurNow) blurredDrawCount++;
-      last.blurred = blurNow || fstate.fluidShutNow;
+      last.blurred = blurNow || fstate.fluidShutNow || litNow;
       keepPlayExposure(t, blurNow);
 
       // (is the fluid still running, and was this a frame drawn for motion: src/frame-state.js, drawn)
@@ -227,7 +231,7 @@ export function createPageLoop(deps) {
       movesAtFrameEnd = page.view.moves;
       probeEdgeBand(t, activeDraw, blurNow);
       // (does the loop ask for another frame: src/frame-state.js, keep; the frame's end info copies the answer)
-      keepIn.t = t; keepIn.blurNow = blurNow; keepIn.lastFrameReproj = last.reproj; keepIn.fluidActiveNow = fluidActiveNow; keepIn.fidRes = fidRes;
+      keepIn.t = t; keepIn.blurNow = blurNow || litNow; keepIn.lastFrameReproj = last.reproj; keepIn.fluidActiveNow = fluidActiveNow; keepIn.fidRes = fidRes;
       frameKeep(keepIn, keepAsk, fstate.end);
       _endInfo.keepGoing = fstate.end.keepGoing;
       _endInfo.flags = page.pane.flagsSnap;
@@ -269,6 +273,8 @@ export function createPageLoop(deps) {
 
     fstate.didMove = didMove;
     fstate.motion = motion;
+    // (the pattern's painters hear of a zoom from the pane, disc.js; what lies over them hears of it here)
+    litMotion = motion || (fstate.zoomChanged ? zoomFrameMotion(p) : null);
     // (does the picture keep moving, and is this frame the rest that sharpens it: src/frame-state.js, afterStep)
     stepIn.phases = phases; stepIn.gliding = gliding; stepIn.swiping = swiping; stepIn.playing = playing;
     stepIn.didMove = didMove; stepIn.lastFrameBlurred = last.blurred; stepIn.lastFrameReproj = last.reproj;
@@ -319,10 +325,15 @@ export function createPageLoop(deps) {
     }
   }
 
+  /**
+   * The Surface wears the print as a rule, and no small pane has the pattern in sight beside it (torus-print.js): the pattern is not drawn. Its
+   * last picture stays as it is, a blurred one where the Surface came up over a flick, and waits for no rest: until Thu 24 Dec 2026 the page
+   * asked for one with every frame, for as long as the Surface was up.
+   */
+  const isPrintRuled = () => torusPrint.ruled && !page.layout.decomposing;
   function renderPattern() {
     if (!page.view.m) return;
-    // (the Surface wears the print as a rule, and no small pane has the pattern in sight beside it: torus-print.js)
-    if (torusPrint.ruled && !page.layout.decomposing) { page.pane.dirty2 = false; page.pane.scStale = true; return; }
+    if (isPrintRuled()) { page.pane.dirty2 = last.reproj = false; page.pane.scStale = true; return; }
     // (another print stands here until the fluid that was put on has a picture: fluid-loop.js, arrive)
     if (fluid.isAwaited?.()) { page.pane.scStale = true; return; }
     if (fluidy() && fluid.hasDomain() && fluid.isActive()) {
@@ -372,6 +383,13 @@ export function createPageLoop(deps) {
   }, { order: 30, perfSpan: false });
   loop.registerStage('fluid.step', (ctx) => asSeen(() => stepFluid(ctx)), { order: 40, perfSpan: false });
   loop.registerStage('pattern.render', () => asSeen(renderPattern), { order: 50, perfSpan: false });
+  // The pattern stands while a fluid that was put on is awaited (renderPattern), and what is lit over it stands too. When a
+  // motion is over it is drawn sharp with the pattern and not before: a hand that holds still for a moment has the last
+  // exposed picture of both (frame-state.js, afterStep).
+  loop.registerStage('pattern.lit', (ctx) => {
+    const sharp = fstate.restSnap || fstate.drewPattern2 || fstate.fluidRunning;
+    litNow = !!page.view.m && shown2() && !fluid.isAwaited?.() && !!drawLit(ctx.t, litMotion, sharp);
+  }, { order: 52, perfSpan: false });
   // The donut needs the just-painted layers before WebGL discards them.
   // A camera-only turn can reuse the tile already uploaded.
   function paintSurface(ctx) {

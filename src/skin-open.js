@@ -74,6 +74,21 @@ function fanGrid(c, R, a0, a1, nu, nv) {
   for (let i = 0; i < nu; i++) { tri.push(0, id(i, 1), id(i + 1, 1)); for (let j = 1; j < nv; j++) tri.push(id(i, j), id(i, j + 1), id(i + 1, j + 1), id(i, j), id(i + 1, j + 1), id(i + 1, j)); }
   return { xy: Float32Array.from(xy), tri: Uint32Array.from(tri) };
 }
+/**
+ * The paper of 2∗∞, which folds round its cone point as a fan does (unfold-open.js, fanWorld): rays from that point to the paper's border, by even angles of the figure, nu half round, and nv rows on each, closer together
+ * near the point. An even grid ran across the cone aslant, and the cone's outline had teeth.
+ */
+function foldedFan([x0, y0, x1, y1], nu, nv) {
+  const w = x1 - x0, L = (y1 - y0) / 2, corner = Math.atan2(w, L), first = Math.max(2, Math.round((nu * corner) / Math.PI)), xy = [x1, (y0 + y1) / 2], tri = [], rays = [], id = (i, j) => 1 + i * nv + j - 1;
+  // (from the cut to the corner a ray's angle is the paper's own, and from there to the middle it is wider on the figure)
+  for (let i = 0; i <= nu; i++) rays.push(i <= first ? (corner * i) / first : corner + ((i - first) / (nu - first)) * (Math.PI / 2 - corner));
+  for (const [sign, all] of [[1, rays], [-1, rays.slice(0, -1).reverse()]]) for (const a of all) {
+    const far = Math.min(a > 1e-9 ? w / Math.sin(a) : Infinity, a < Math.PI / 2 - 1e-9 ? L / Math.cos(a) : Infinity);
+    for (let j = 1; j <= nv; j++) { const t = j / nv, r = far * t * (0.4 + 0.6 * t); xy.push(x1 - r * Math.sin(a), xy[1] + sign * r * Math.cos(a)); }
+  }
+  for (let i = 0; i < 2 * nu; i++) { tri.push(0, id(i, 1), id(i + 1, 1)); for (let j = 1; j < nv; j++) tri.push(id(i, j), id(i, j + 1), id(i + 1, j + 1), id(i, j), id(i + 1, j + 1), id(i + 1, j)); }
+  return { xy: Float32Array.from(xy), tri: Uint32Array.from(tri) };
+}
 /** The paper of a rosette: a cone's sector hangs from its point, a wedge stands on its corner, and the half of the plane lies to the right of its mirror. */
 function rosettePaper({ style, n, reach, apex }) {
   if (style === 'cone') return fanGrid([0, apex[2]], reach, -Math.PI / 2 - Math.PI / n, -Math.PI / 2 + Math.PI / n, 72, 16);
@@ -98,7 +113,7 @@ export function openScene(key) {
   const scene = buildUnfold(key, { bare: true });
   if (!isOpenScene(scene)) return scene;
   scene.edges = scene.edges.map((e) => { if (!e.mirror) return e; const pts = finer(e.pts); return { ...e, pts, out: new Float32Array((3 * pts.length) / 2) }; });
-  const { W } = scene.hyp, along = ALONG[W.shape], paper = along ? evenGrid(boxOf(W), ...(W.along ? [ACROSS, along] : [along, ACROSS])) : W.period ? null : rosettePaper(W.tube);
+  const { W } = scene.hyp, along = ALONG[W.shape], paper = along ? evenGrid(boxOf(W), ...(W.along ? [ACROSS, along] : [along, ACROSS])) : W.fold === 'fan' && W.period ? foldedFan(boxOf(W), 40, 24) : W.period ? null : rosettePaper(W.tube);
   if (paper) { const n = paper.xy.length / 2; Object.assign(scene, { M: { ...scene.M, ...paper, cell: new Uint16Array(n) }, n, pos: new Float32Array(3 * n) }); }
   return scene;
 }
@@ -185,7 +200,7 @@ export function* tubeSheet(key, P, tools) {
  */
 export function* tubePlaces(model, sheet) {
   const { tube, round, out } = sheet, { st } = model;
-  if (tube === '22f') return yield* casePlaces(model, sheet);
+  if (tube === '22f') return casePlaces(model, sheet);
   const L = st.cuts[1].len, P = new Float64Array(3 * round.length), way = tube === 'ff' ? -1 : 1, once = tube === 'fx' ? L / 2 : L;
   for (let i = 0; i < round.length; i++) {
     const x = -way * once * (round[i] - 0.5), y = way * (tube === 'fx' ? (once / 2) * out[i] : out[i]), c = Math.cosh(y);

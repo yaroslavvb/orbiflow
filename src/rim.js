@@ -249,7 +249,7 @@ export function cornerFeats(spots, port) {
  * ((p − at) · way) ^ (1 / pow) of the way out, and from the part `from` on there is less of it to see, down to nothing at the end. For a figure that is
  * drawn as one sheet and not piece by piece (skin-sheet.js): `leftAt` says how much is left at a point, and gl3-printed.js the same on the card.
  * An end with a `round` goes out every way at once, and is so far off at its rim: from the point `at`, a rosette's; or from the ring about it that has `way`
- * for its axis, as long as the ring is wide, the band's middle line.
+ * for its axis, as long as the ring is wide, the band's middle line. One that is `wide` has its far wall in sight through the near one where that pales (gl3-printed.js): a tube's, a band's. A horn has no room for it.
  */
 export function openEndsOf(pose) {
   const out = [], end = (at, tip, pow, from) => { const v = sub(tip, at), l = dot(v, v); if (l > 1e-9) out.push({ at, way: scale(v, 1 / l), pow, from }); };
@@ -264,7 +264,7 @@ export function openEndsOf(pose) {
     for (const ic of (p.plate && p.plate.interiorCones) || []) if (ic.cusp) end(ic.base, ic.tip, 1.35, CUSP_FADE);
     if (p.shape === 'tube' && p.tube) {
       const tb = p.tube, { put } = tubePlace(p);
-      out.push(...runsOut(tb, put));
+      out.push(...runsOut(tb, put).map((e) => ({ ...e, wide: true })));
       for (const { rim, way, foot } of tubeRims(tb)) rim.far.forEach((far, i) => { const a = rim.mid(i), to = (z) => put([tb.waistR * Math.cos(a), tb.waistR * Math.sin(a), way * z]); if (far) end(to(foot + rim.high), to(foot + rim.high + HORN_LEN), 1, HORN_FADE); });
     }
   }

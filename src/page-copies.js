@@ -37,6 +37,11 @@ function layRound(disc, view, between = () => {}) {
     const r = paneDraw.call(disc, o);
     between(o);
     view.sync(o);
+    // (the rim of a ball does not turn with it: it is laid once the view has taken the marks through its shutter, or left them)
+    if (o && o.underPaint === under) disc.strokeBallRim?.();
+    // (the group's marks on the pane's WebGL canvas, and the view's own canvas over it: nobody sees them, whatever their
+    // painter says. His note of Wed 23 Dec 2026, 12:51: "the generators disappear while I'm turning")
+    if (view.covers?.() && disc.isGlActive?.()) o?.onGeneratorDraw?.('hidden');
     return r;
   };
   // (on the sphere a view has a shutter of its own, clocks-shutter-gl.js: while it is on, the pane says so for it, so that
@@ -139,9 +144,10 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // little room (on Android these are not opened ahead at all: clocks-view.js, prepareAhead).
   const STILL_MS = 1000;
   const up = { kind: '', chart: '', print: '' };
-  let aheadTimer = 0, due = [];
+  let aheadTimer = 0, due = [], isOwn = false;                                  // (isOwn: the next picture may be one that this asked for itself, and no end of the rest)
   function lookAhead() {
-    drawnAt = performance.now();
+    if (!isOwn) drawnAt = performance.now();
+    isOwn = false;
     const kind = disc.kind, chart = kind === 'S' ? disc.sphereChart : kind === 'E' ? disc.euclidChart : disc.chart;
     if (!parts.layout.shown2()) return;
     if (up.kind !== kind || up.chart !== chart || up.print !== print.kind) {
@@ -151,8 +157,11 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
         () => disc.prepareAhead(),
         () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw'),
         () => { if (kind !== 'S') primsFor(disc.getChainGL()?.peekGL()); },
+        () => disc.firstDraw(),                                                 // (one at a time: as long as it says that there may be more)
       ];
     }
+    // (not for each view once: a context that the browser took away has them all before it again when it is given back)
+    if (!due.length && disc.hasFirstDraws()) due = [() => disc.firstDraw()];
     if (due.length && !aheadTimer) aheadTimer = setTimeout(prepareAhead, STILL_MS);
   }
   function prepareAhead() {
@@ -162,7 +171,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     let wait = loop.isActive() ? STILL_MS : drawnAt + STILL_MS - performance.now();
     if (!(wait > 0)) {
       wait = 100;                                                               // (first what the picture that is up waits for itself)
-      if (!shaderCompile.getState().active) due.shift()?.();
+      if (!shaderCompile.getState().active && due.length) { if ((isOwn = due[0]() === true)) wait = 24; else due.shift(); }
     }
     if (due.length) aheadTimer = setTimeout(prepareAhead, wait);
   }
@@ -179,7 +188,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // sphere its overlay for either)
   layRound(disc, clocksView, (o) => {
     // The sphere's canvas above the scrolls contains only the transparent
-    // marks, names and rim. Expose them along with the scrolls.
+    // marks and names (the rim is laid later, layRound). Expose them along
+    // with the scrolls.
     if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = $('c2');
     clocksSync();
   });

@@ -7,7 +7,7 @@
 // The line is found on the sheet itself (self-cross.js) at some moments of the way, while the opening is made, and followed from the one to the next. What is found is broken at a facet
 // here and there; so pieces that go on where another ends are joined, every line is told by the same number of points, and between two moments it lies between the two.
 //
-//   crossingOf(mesh, seams, rest)   in steps (in-steps.js). mesh: the sheet on its way (open-shape.js, openMesh), seams: the closed figure's own lines, [{ points: [[x, y, z]] }], as the mesh has
+//   crossingOf(mesh, seams, rest, moments)   in steps (in-steps.js). mesh: the sheet on its way (open-shape.js, openMesh), seams: the closed figure's own lines, [{ points: [[x, y, z]] }], as the mesh has
 //                                   its places -> null where there is none, or
 //        lines     what the rails draw (open-rims.js): [{ points, closed, much }], as they were last laid; much: how thick, of 1
 //        lay(t)    lays them as they are at t of the way (1 closed, 0 flat)
@@ -16,8 +16,9 @@
 
 import { createSelfCross } from './self-cross.js';
 
-/** So many moments of the way are looked at, and none after the last; and by so many points a line is told. */
-const MOMENTS = 40, LAST = 0.2, POINTS = 24;
+/** So many moments of the way are looked at (more of them where the leaves of a cross-cap come out from one another first, and soon: unbend-arms.js), and none after the last; and by so many points a line is told. */
+export const MOMENTS = 40, SOON = 60;
+const LAST = 0.2, POINTS = 24;
 /** Shares of the figure's size: two pieces no further apart than GAP are one line, one shorter than SHORT is a fold of the mesh and none, and a line is no further than NEAR from where it was a moment before. */
 const GAP = 0.06, SHORT = 0.045, NEAR = 0.09;
 
@@ -66,32 +67,33 @@ function apart(a, b) {
   return there <= back2 ? [there / POINTS, b] : [back2 / POINTS, back];
 }
 
-export function* crossingOf(mesh, seams, rest) {
+export function* crossingOf(mesh, seams, rest, moments = MOMENTS) {
   const own = (seams || []).filter((s) => s.points.length > 1);
   if (!own.length) return null;
   const { pos, tri } = mesh.at(1), low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < pos.length; i++) { low[i % 3] = Math.min(low[i % 3], pos[i]); high[i % 3] = Math.max(high[i % 3], pos[i]); }
-  const size = Math.max(...high.map((h, k) => h - low[k])), finder = createSelfCross(tri, pos.length / 3), here = new Float32Array(pos.length), ways = [];
+  const size = Math.max(...high.map((h, k) => h - low[k])), finder = createSelfCross(tri, pos.length / 3), here = new Float32Array(pos.length), ways = [], lost = Math.ceil(moments / MOMENTS);
   // (on the figure the two sheets only touch along the line, and it is told by whoever drew it: gl3-figure.js)
-  let now = own.map((s) => { const way = { from: 0, at: [evenly(Float32Array.from(s.points.flat()))] }; ways.push(way); return way; });
-  for (let k = 1, none = 0; k <= MOMENTS * (1 - LAST) && none < 4; k++) {
+  let now = own.map((s) => { const way = { from: 0, missed: 0, at: [evenly(Float32Array.from(s.points.flat()))] }; ways.push(way); return way; });
+  for (let k = 1, none = 0; k <= moments * (1 - LAST) && none < 4; k++) {
     yield* rest();
     // (its places in an array of its own: the page may draw the sheet between two steps)
-    here.set(mesh.at(1 - k / MOMENTS).pos);
+    here.set(mesh.at(1 - k / moments).pos);
     const found = joined(yield* finder.steps(here, rest), GAP * size).filter((l) => longOf(l) > SHORT * size).map(evenly), pairs = [];
     none = found.length ? 0 : none + 1;
     now.forEach((way, i) => found.forEach((l, j) => { const [d, laid] = apart(way.at[way.at.length - 1], l); if (d < NEAR * size) pairs.push({ i, j, d, laid }); }));
     const next = [], taken = new Set(), kept = new Set();
     for (const { i, j, laid } of pairs.sort((a, b) => a.d - b.d)) if (!kept.has(i) && !taken.has(j)) {
       const way = now[i];
-      // (one that a facet hid for a moment is where it would have been)
-      if (way.missed) way.at.push(way.at[way.at.length - 1].map((v, c) => (v + laid[c]) / 2));
-      way.at.push(laid); way.missed = false;
+      // (one that a facet hid for a moment, or two of the shorter ones, is where it would have been. On the figure itself the two sheets only touch, and just after it hardly pass through each other)
+      const was = way.at[way.at.length - 1];
+      for (let q = 1; q <= way.missed; q++) way.at.push(was.map((v, c) => (v * (way.missed + 1 - q) + laid[c] * q) / (way.missed + 1)));
+      way.at.push(laid); way.missed = 0;
       kept.add(i); taken.add(j); next.push(way);
     }
-    now.forEach((way, i) => { if (!kept.has(i) && !way.missed) { way.missed = true; next.push(way); } });
-    found.forEach((l, j) => { if (!taken.has(j)) { const way = { from: k, at: [l] }; ways.push(way); next.push(way); } });
-    now = next.filter((way) => way.from + way.at.length + 1 > k);
+    now.forEach((way, i) => { if (!kept.has(i) && way.missed < lost) { way.missed++; next.push(way); } });
+    found.forEach((l, j) => { if (!taken.has(j)) { const way = { from: k, missed: 0, at: [l] }; ways.push(way); next.push(way); } });
+    now = next.filter((way) => way.from + way.at.length + lost > k);
   }
   // (what was there for one or two moments alone is the mesh's, and not the surface's: but for the figure's own lines)
   const held = ways.filter((way) => !way.from || way.at.length > 2);
@@ -101,10 +103,10 @@ export function* crossingOf(mesh, seams, rest) {
   // (a line that ends where others begin is there until they are, and so are they: for half a moment both are)
   const until = (way) => way.from + way.at.length - 1, much = (way, x) => Math.max(0, Math.min(1, 2 * (x - way.from + 1), 2 * (until(way) + 1 - x)));
   let most = 0;
-  for (let k = 0; k <= 4 * MOMENTS; k++) most = Math.max(most, held.filter((way) => much(way, k / 4) > 0).length);
+  for (let k = 0; k <= 4 * moments; k++) most = Math.max(most, held.filter((way) => much(way, k / 4) > 0).length);
   const lines = Array.from({ length: most }, () => ({ points: Array.from({ length: POINTS }, () => [0, 0, 0]), closed: false, much: 0 }));
   /** The ways that are there at t, each with how much of it is and where. */
-  const there = (t) => { const x = (1 - t) * MOMENTS; return held.map((way) => ({ way, x, much: much(way, x) })).filter((w) => w.much > 0); };
+  const there = (t) => { const x = (1 - t) * moments; return held.map((way) => ({ way, x, much: much(way, x) })).filter((w) => w.much > 0); };
   function lay(t) {
     const all = there(t);
     lines.forEach((line, i) => {

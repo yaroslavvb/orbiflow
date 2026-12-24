@@ -18,7 +18,7 @@
 // where S is the chart's map from its sphere to the plane, X the plane's step (eExp) and w the sphere's turn
 // (sphere-shutter.js, sphereDeltaOmega: "Looking back tau seconds along the shutter maps screen point p -> exp(tau * omega) * p").
 // The exposure averages the sharp picture over those points (chain-gl-shaders.js, FLOW_ECHART_FS, which is this
-// file's map in GLSL).
+// file's map in GLSL: the page makes the matrices of it, chartWay).
 
 import { eApply, eExp } from './vendor/motion/motion-60hz.js';
 
@@ -70,6 +70,43 @@ export function turnPoint(omega, tau, p) {
 }
 
 const moves = (X) => !!X && (Math.abs(X.k || 0) + Math.abs(X.br || 0) + Math.abs(X.bi || 0)) > 0;
+
+// The way of the picture's points through an exposure. A step of the plane is linear as either sphere shows it: on p where the plane is
+// seen from the sphere's centre, and on (p, 1) on Riemann's sphere, where it is a Moebius map, as the sphere's own turn is. So one matrix
+// carries every point of the picture to where it stood tau seconds before. The shutter has it for five moments (chartWay). It finds a
+// pixel's places at those five, and lays a polynomial of the time through them (WAY_FIT): that is the pixel's way, and a moment of it costs
+// four sums. With its sines, its exponential and its two maps at each moment, a picture of 632 far in on the ball took an M5's card 36 to
+// 40 ms at the size of his window (the telemetry of Thu 24 Dec 2026).
+export const WAY_PARTS = 5;
+const WAY_AT = Array.from({ length: WAY_PARTS }, (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * (i + 0.5)) / WAY_PARTS));
+/** By how much the place at the i-th of the five moments goes into the polynomial's coefficient of s^k: WAY_FIT[i][k], s from 0 to 1 over the exposure. */
+export const WAY_FIT = WAY_AT.map((x, i) => WAY_AT.reduce((P, y, k) => (k === i ? P : [...P, 0].map((v, n) => ((n ? P[n - 1] : 0) - y * (P[n] || 0)) / (x - y))), [1]));
+
+const mul4 = (A, B) => A.map((_, n) => { const i = n >> 2, j = n & 3; return A[4 * i] * B[j] + A[4 * i + 1] * B[4 + j] + A[4 * i + 2] * B[8 + j] + A[4 * i + 3] * B[12 + j]; });
+const onRays = (R) => [R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, 0, 0, 0, 1];
+/** The plane's motion w -> e^(i angle) w + t as the sphere of chart `id` has it, by rows: on (p, 1), in proportion to (2z, 1 - |z|^2, 1 + |z|^2) with z = w / param; or on p, in proportion to (z, 1). */
+function planeOnRays(id, X, tau, param) {
+  const E = eExp({ k: X.k || 0, br: X.br || 0, bi: X.bi || 0 }, tau), o = eApply(E, [0, 0]), e = eApply(E, [1, 0]);
+  const c = e[0] - o[0], s = e[1] - o[1], a = o[0] / param, b = o[1] / param, n = 0.5 * (a * a + b * b), f = c * a + s * b, g = c * b - s * a;
+  return id === E_CHART_PROJ ? [c, -s, a, 0, s, c, b, 0, 0, 0, 1, 0, 0, 0, 0, 1] : [c, -s, a, a, s, c, b, b, -f, -g, 1 - n, -n, f, g, n, 1 + n];
+}
+
+/**
+ * The matrices of those five moments of the exposure from tau0 to tau1 seconds back, less the point itself: D = out[16 i ...] (p, 1), by
+ * columns as GL has it. From p to where its point stood then goes, on Riemann's sphere, (D.xyz - p D.w) / (1 + D.w); on the projective chart
+ * D.xyz with p's length kept. The zoom of the exposure, from z0 to z1 (logarithms), is in D.xy there, and here D.w is what it adds to 1
+ * (chain-gl-shaders.js, wayTo). Small numbers all, so that they keep their digits a thousand times in.
+ */
+export function chartWay(id, X, omega, param, R, tau0, tau1, z0 = 0, z1 = 0, out = new Float32Array(16 * WAY_PARTS)) {
+  const ball = id === E_CHART_RIEMANN, view = R || ID_R, back = onRays(view), there = onRays([0, 3, 6, 1, 4, 7, 2, 5, 8].map((i) => view[i]));
+  WAY_AT.forEach((s, i) => {
+    const tau = tau0 + s * (tau1 - tau0), zoom = Math.exp(z0 + s * (z1 - z0)), step = planeOnRays(id, X || {}, tau, param);
+    const axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => turnPoint(omega, tau, e)), turn = onRays([0, 1, 2].flatMap((r) => axes.map((a) => a[r])));
+    const M = ball ? mul4(back, mul4(step, mul4(there, turn))) : step;
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) out[16 * i + 4 * c + r] = M[4 * r + c] * ((ball ? r < 2 : r === 3) ? zoom : 1) - (r === c ? 1 : 0);
+  });
+  return out;
+}
 
 /** Whether the frame's motion moves the picture on chart `id`: the plane's step, or on Riemann's sphere its turn. */
 export function chartMotionMoves(id, X, omega) {

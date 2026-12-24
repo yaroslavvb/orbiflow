@@ -13,7 +13,8 @@
 //   poincareOf(x, y, pole) the place of Poincaré's disc that stands there: [x, y]
 //   POLE_GLSL              the two ways on the card: seenFrom(q, len, pole) of a vector q and its length, discOf(p, pole) of a place of the picture
 
-export const poleOf = (chart) => (chart === 'klein' ? 0 : 1);
+const POLE = { klein: 0 };
+export const poleOf = (chart) => POLE[chart] ?? 1;
 
 export function seenAt(p, pole) { const k = 1 / (p[2] + pole); return [p[0] * k, p[1] * k]; }
 

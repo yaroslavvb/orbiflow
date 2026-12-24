@@ -3,7 +3,7 @@
 // first visit and the first matching gesture. Never revise the old verdict.
 import {
   artifactAlert, classifyReport, figureComparisons, figureCompared, figureReading, firedText, handleAlert, jetReadingVisible, matchesAction, matchesNamedView, matchingClips, motionChecks, playEvidence,
-  bandReading, barGrade, fringeReading, fringeScale, matchingPops, missingEvidence, recordedTurn, sameBlurScale, sameDyeSettings, tabReading, visibleReading, VISUAL_FAMILIES,
+  bandReading, barGrade, fringeReading, fringeScale, matchingPops, missingEvidence, otherCount, recordedTurn, sameBlurScale, sameDyeSettings, tabReading, visibleReading, VISUAL_FAMILIES,
 } from './notes.mjs';
 import { delayedInk, hasJetMeasurements, jetRates, dyeDetails } from './jet-motion.mjs';
 import { panReading } from './pan-drift.mjs';
@@ -190,7 +190,10 @@ function visualProbe(key, original, gesture) {
           (e.blankProbes == null ? ' · probe count unknown' : ` in ${e.blankProbes} probes`));
         signal ||= e.blankFrames > 0;
       }
-      if (parts.length) return { detail: parts.join(' · ') + missingEvidence([e], family, key), signal };
+      // A fall from the old count of pops to the new one is no sign of a fix.
+      const count = original && otherCount(key, source, original);
+      if (parts.length) return { detail: parts.join(' · ') + (count ? count + ', not to be compared with the first recording' : '') +
+        missingEvidence([e], family, key), signal };
     },
   };
 }

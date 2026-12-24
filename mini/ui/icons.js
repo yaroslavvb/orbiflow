@@ -24,7 +24,6 @@ const bodies = {
   center: circle(5.2) + dot(10, 10, 1) + line('M10 1.8v3.2M10 15v3.2M1.8 10h3.2M15 10h3.2'),
   full: 'M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4',
   exit: 'M3.5 7.5h4v-4M12.5 3.5v4h4M16.5 12.5h-4v4M7.5 16.5v-4h-4',
-  marks: line('M10 4.6 3.9 15.4h12.2z') + dot(10, 4.6, 2.4) + dot(3.9, 15.4, 2.4) + dot(16.1, 15.4, 2.4),
   play: solid('M6.5 4.25v11.5L15.75 10z'),
   stop: solid('M5 5h10v10H5z'),
   pause: solid('M5.75 4.5h2.5v11h-2.5zM11.75 4.5h2.5v11h-2.5z'),
@@ -37,7 +36,6 @@ const bodies = {
   time:
     '<g stroke-width="2.2"><path stroke="#26abfb" d="M12.07 2.79A7.5 7.5 0 0 1 17.28 11.81"/><path stroke="#fd8223" d="M15.21 15.40A7.5 7.5 0 0 1 4.79 15.40"/><path stroke="#46cd7c" d="M2.72 11.81A7.5 7.5 0 0 1 7.93 2.79"/></g>' +
     line('M10 6.4V10l2.6 1.8'),
-  info: rim + dot(10, 6.4, 1) + line('M10 9.3v4.5'),
   // The way that time runs.
   forward: flat('M5.25 3.75v12.5l10-6.25z'),
   backward: flat('M14.75 3.75v12.5l-10-6.25z'),

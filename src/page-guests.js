@@ -84,14 +84,20 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
    * (a stage that opens no figure has the sheets of paper alone. A surface that is cut opens from the shape it is cut on, though the page's own figure
    * may wear no print once it is cut another way: oo∗642 about two of its ends)
    */
-  const unfoldKey = () => { const m = page.view.m; return !stage.setTorusUnfold ? unfoldKeyOf(m) : figureOf(m) ? unfoldKeyOf(m) ?? sheetKeyOf(m) : opensKeyOf(m); };
+  const unfoldKey = () => { const m = page.view.m; return !stage.setTorusUnfold ? unfoldKeyOf(m) : staysShut(m) ? null : figureOf(m) ? unfoldKeyOf(m) ?? sheetKeyOf(m) : opensKeyOf(m); };
+  /**
+   * Has it been tried, and cannot be opened as it stands (open-unfold.js, makeOpen), where there is no sheet of paper for it either? A Möbius band with five corners is such a one with all its Lengths near
+   * their shortest: its tile runs so far out in the pattern that no digit is left. The key stood there as ever, and a press did nothing (Thu 24 Dec 2026).
+   */
+  const staysShut = (m) => !!m && !unfoldKeyOf(m) && openOf(m, poleOf(page.view.chartKind)) === null;
   /**
    * Why this surface has no unfolding, in a few words ('' where it has one). One predicate: the key's look, its press,
    * the page's state and the checks read it.
    *   nothing to unfold     the bare sphere and the bare plane: one tile is all of the surface, and no copy is made
    *   no tile               a surface that is all funnel (ff, 22f): what is left of it without its funnels has no area
    *   no tiling             a bad orbifold: no pattern has it for its surface
-   *   not made yet          the rest
+   *   not at these Lengths  one that does not open as it stands now, and does at others
+   *   not made yet          the rest: none that is known since Thu 24 Dec 2026
    * The first three can never have one, and no key is there for it (UNFOLD_NEVER): his note of Fri 11 Dec 2026, 20:38,
    * on •, where the key was gray and said "No symmetry to unfold" at a press: "In such cases, you can just hide the
    * folding button." Where an unfolding is only not made yet a key for it is gray, and a press says so (principle 6:
@@ -113,7 +119,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
       for (const c of s.mirrors || []) for (const n of c) chi -= part(n) / 2;
       if (chi > -1e-9) return 'All funnel: no tile to unfold';
     }
-    return 'No unfolding yet';
+    return staysShut(page.view.m) ? 'No unfolding at these Lengths' : 'No unfolding yet';
   }
   /** The words of unfoldWhy for a surface that can never be unfolded: there the key is hidden. */
   const UNFOLD_NEVER = new Set(['No symmetry to unfold', 'All funnel: no tile to unfold', 'No pattern to unfold into']);
@@ -144,6 +150,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     }
     parts.popups.closePopups();
     if (zipNow()) hushed(() => zipView.close({ focus: false, now: true }));
+    // (what the stage shows now goes over what it is to show from the press on, and the figure goes from here to its place in the pane)
+    const plays = at === null && !quiet && !unfNow();
+    if (plays) parts.loop.torusPrint.changes();
     guestStage(quiet);
     if (print.torusMode === 'coming') parts.print.syncTorus();                  // (the sheet opens from the figure, which is made now)
     parts.cuts.finishMoves();
@@ -213,6 +222,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
       page.figure.guestOnce = unfView.once;
     }
     const opened = unfView.open(key, { at, from: unfOpenBtn });
+    if (plays && !unfView.onTorus()) stage.dropLast?.();                       // (a sheet of paper lies on the figure as that stands)
     const skipLog = parts.meters.getSkipLog();
     if (opened && skipLog) skipLog.recordEvent('unfold', { to: 'open', label: key });
     return opened;

@@ -11,7 +11,7 @@ section('shock filter sharpens paused zoomed Jets across geometries with zero li
   try {
     const res = await page.evaluate(async () => {
       const app = window.orbiflow, K = window.__ink;
-      await app.waitShaders?.();
+      await window.__step.made();               // (whoever waits for programs turns the clock meanwhile: at rest more are made ahead)
 
       function edgeGradStats(img) {
         const { w, h, o } = img;
@@ -99,7 +99,7 @@ section('shock filter sharpens paused zoomed Jets across geometries with zero li
   try {
     const eRes = await ePage.evaluate(async () => {
       const app = window.orbiflow, K = window.__ink;
-      await app.waitShaders?.();
+      await window.__step.made();
       app.shot();
       const fl = app.fluid();
       const img = K.grab(0.25);
@@ -116,7 +116,7 @@ section('shock filter sharpens paused zoomed Jets across geometries with zero li
   try {
     const sRes = await sPage.evaluate(async () => {
       const app = window.orbiflow, K = window.__ink;
-      await app.waitShaders?.();
+      await window.__step.made();
       app.shot();
       const fl = app.fluid();
       const img = K.grab(0.25);
@@ -134,7 +134,7 @@ section('shock filter sharpens paused zoomed Jets across geometries with zero li
   try {
     const lRes = await lPage.evaluate(async () => {
       const app = window.orbiflow, S = window.__step;
-      await app.waitShaders?.();
+      await window.__step.made();
       const at1 = { shockActive: app.fluid().shockActive, ppt: app.fidelity.get().ppt };
       app.setZoom(13.913, true);
       for (let i = 0; i < 90 && !(app.fluid().hypZoomActive && app.fidelity.get().centerPpt <= 1.65); i++) {

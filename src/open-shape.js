@@ -28,6 +28,7 @@ import { I3, PLANES, apply, det, mul, onto } from './three-planes.js';
 import { carried, middleOfPlaces, openSheet } from './open-sheet.js';
 import { wayOf } from './open-glue.js';
 import { turnsOf, unbendOf } from './unbend.js';
+import { finer } from './open-fine.js';
 import { openCopies, seamsOf, waysOf } from './open-copies.js';
 import { edgesOf } from './open-edges.js';
 import { commaSought } from './open-comma.js';
@@ -245,14 +246,19 @@ function rimOf(plane, O, P) {
   return out;
 }
 
-/** Is the front of the sheet's triangles the outside of the closed figure? By the volume they enclose. */
+/**
+ * Is the front of the sheet's triangles the outside of the closed figure? By the volume they enclose. A flat plate (∗n•) encloses none: its outside is the side that it shows the eye, as the page's own figure has
+ * it, along the third axis that it is told in. (Until Thu 24 Dec 2026 a digit's last place said it there, and under Plain the plate changed from the one colour to the other at the press)
+ */
 function outwardOf(X, tri) {
-  let v = 0;
+  let v = 0, up = 0, far = 0;
+  for (let i = 0; i < X.length; i++) far = Math.max(far, Math.abs(X[i]));
   for (let t = 0; t < tri.length; t += 3) {
     const a = 3 * tri[t], b = 3 * tri[t + 1], c = 3 * tri[t + 2];
     v += X[a] * (X[b + 1] * X[c + 2] - X[b + 2] * X[c + 1]) - X[a + 1] * (X[b] * X[c + 2] - X[b + 2] * X[c]) + X[a + 2] * (X[b] * X[c + 1] - X[b + 1] * X[c]);
+    up += (X[b] - X[a]) * (X[c + 1] - X[a + 1]) - (X[b + 1] - X[a + 1]) * (X[c] - X[a]);
   }
-  return v > 0;
+  return Math.abs(v) > 1e-3 * far ** 3 ? v > 0 : up > 0;
 }
 /** What the closed figure has of each point, where an end of it runs on for ever and fades (rim.js); null where none does. */
 function* leftOf({ ends, world }, closed, rest) {
@@ -295,32 +301,28 @@ function rimsOf(border) {
   return out;
 }
 
-/** A copy on the globe has corners so near one another, radians: its chords then lie no farther below the globe than a pixel of a large screen. */
-const CHORD = 0.13;
-/** The same tile in triangles that are small enough to lie round: every side longer than that is halved, for the two triangles that have it alike. null where that takes more than `most` points. */
-function curved({ uv, tri }, most) {
-  const { lift, flat, unit, dist } = PLANES[-1], at = Array.from({ length: uv.length / 2 }, (_, i) => lift(uv[2 * i], uv[2 * i + 1])), half = new Map();
-  const mid = (a, b) => {
-    const key = a < b ? a * 65536 + b : b * 65536 + a;
-    if (!half.has(key)) half.set(key, dist(at[a], at[b]) > CHORD ? at.push(unit([0, 1, 2].map((k) => at[a][k] + at[b][k]))) - 1 : -1);
-    return half.get(key);
-  };
-  let now = Array.from({ length: tri.length / 3 }, (_, i) => [tri[3 * i], tri[3 * i + 1], tri[3 * i + 2]]);
-  for (let more = true; more;) {
-    if (at.length > most) return null;
-    more = false;
-    now = now.flatMap(([a, b, c]) => {
-      const p = mid(a, b), q = mid(b, c), r = mid(c, a), n = (p >= 0) + (q >= 0) + (r >= 0);
-      if (!n) return [[a, b, c]];
-      more = true;
-      if (n === 3) return [[a, p, r], [p, b, q], [r, q, c], [p, q, r]];
-      // (turned so that the side that is whole, or the only one that is halved, is the last)
-      const [x, y, z, s, t] = n === 2 ? (r < 0 ? [a, b, c, p, q] : p < 0 ? [b, c, a, q, r] : [c, a, b, r, p]) : (r >= 0 ? [a, b, c, r] : p >= 0 ? [b, c, a, p] : [c, a, b, q]);
-      return n === 2 ? [[s, y, t], [x, s, t], [x, t, z]] : [[x, y, s], [y, z, s]];
-    });
+/**
+ * The border of a tile of the globe, with a point wherever the copy over that side has one of its own. Without them what two copies share is two rows of chords whose corners stand at other places, and between
+ * the two the globe's far side was to be seen, near its rim, in rows of hairs. (His note of Fri 11 Dec 2026, 20:35: "When I spin the sphere, I see the unevenness")
+ */
+function metBy(plane, ring, sides) {
+  const out = ring.slice(), next = (k) => out[(k + 1) % out.length], NEAR = 2e-3, OFF = 3e-3;
+  for (const { g } of sides) {
+    for (const p of ring) {
+      const q = plane.unit(apply(g, p)), k = out.findIndex((a, i) => { const b = next(i), l = plane.dist(a, b); return plane.dist(a, q) < l && plane.dist(q, b) < l && Math.abs(plane.off(q, plane.line(a, b))) < OFF; });
+      if (k >= 0 && plane.dist(out[k], q) > NEAR && plane.dist(next(k), q) > NEAR) out.splice(k + 1, 0, q);
+    }
   }
-  return { uv: Float32Array.from(at.flatMap(flat)), tri: Uint16Array.from(now.flat()) };
+  return out;
 }
+
+/**
+ * A copy on the globe has corners so near one another, radians: its chords then lie no farther below the globe than half a pixel of a large screen, and the globe's outline, the edges on it and Plain's comma are round.
+ * (They were twice as long until Thu 24 Dec 2026, and had corners to be seen.) The whole globe is of 30,000 to 60,000 triangles so, however many copies it takes.
+ */
+const CHORD = 2 * Math.sin(0.06 / 2);
+/** And one that turns over a mirror of the disc has none longer than this, of the disc's radius: a chord of its side's arc is then less than a pixel from it on a laptop. */
+const UPRIGHT = 0.08;
 
 export function* openParts(figure, { pole = 1, sheet = null, rest = createRest(), exact = null } = {}) {
   const { plane } = figure, O = sheet ?? (yield* openSheet(figure, rest)), G = yield* backTo(plane, O, figure.places, rest);
@@ -342,6 +344,8 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
   const uv = new Float32Array(2 * n), flat = new Float64Array(2 * n), places = new Float64Array(3 * n), seen = pole === 1 ? plane.flat : (p) => seenAt(p, pole);
   let wide = 0, reach = 0, most = 0;
   P.forEach((p, i) => { const [x, y] = plane.flat(p), [a, b] = seen(p); uv[2 * i] = x; uv[2 * i + 1] = y; flat[2 * i] = a; flat[2 * i + 1] = b; places.set(p, 3 * i); wide = Math.max(wide, Math.hypot(x, y)); most = Math.max(most, Math.hypot(a, b)); reach = Math.max(reach, plane.dist([0, 0, 1], p)); });
+  // (where a tile runs so far out in the pattern that its numbers have no digit left, it does not open)
+  if (!Number.isFinite(reach)) return null;
   yield* rest();
   // the triangles run round as the eye sees them in the flat tile
   let sum = 0;
@@ -355,27 +359,33 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
   const round = plane.kappa < 0, broad = round ? P.reduce((m, p) => Math.max(m, p[2] > 0 ? Math.hypot(p[0], p[1]) : 1), 0) : most;
   const long = Math.max(0.9, Math.min(2.4, scale * broad)) / broad, size = (plane.kappa ? FILL : FILL_FLAT) / broad, open = new Float64Array(3 * n);
   for (let i = 0; i < n; i++) { const p = round ? [P[i][0], P[i][1], P[i][2] - 1] : [flat[2 * i], flat[2 * i + 1], 0]; for (let k = 0; k < 3; k++) open[3 * i + k] = long * p[k]; }
-  const unbend = yield* unbendOf({ closed, open, tri, root: O.root }, rest), seams = closedSeams(closed), left = yield* leftOf(figure, O.closed, rest);
+  // (two petals are a cross-cap and nothing else: that it untwists is what there is to see, and it has the whole way for it)
+  const unbend = yield* unbendOf({ closed, open, tri, root: O.root, alone: O.petals === 2 }, rest), seams = closedSeams(closed), left = yield* leftOf(figure, O.closed, rest);
   yield* rest();
   const ring = rimOf(plane, O, P), rim = ring || O.border.map((b) => b.from), ringAt = rim.map((i) => P[i]);
+  // (nor where one of its sides' motions has none: that one carries no place of the tile to a place of the plane)
+  if (![...O.sides, ...O.mirrors].every((q) => { const { g } = inTile(q); return ringAt.some((p) => plane.unit(apply(g, p)).every(Number.isFinite)); })) return null;
   const meant = exact ? yield* exact(into, ringAt, rest) : (g) => g, { sides, mirrors, border } = endsOff(O, left, inTile, meant, (a, b) => plane.dist(P[a], P[b])), ways = waysOf(plane, sides, mirrors, ringAt);
   yield* rest();
   // (looked for from a few hundred of the tile's points)
   const every = Math.max(1, Math.floor(n / 300)), at = (i) => [uv[2 * i], uv[2 * i + 1]], comma = yield* commaSought(border.flatMap((b) => b.points.slice(0, -1)).map(at), Array.from({ length: Math.floor(n / every) }, (_, i) => at(i * every)), plane.kappa, rest);
   yield* rest();
-  let tile = null, copies = null;
+  let tile = null, small, copies = null;
   return {
     comma, plane, pole, beyond: !!over, n, tri, uv, places, closed, into, outward: outwardOf(closed, tri), wide, broad, reach, size, unit: long / size, turn3, petals: O.petals, border, ways, ring: ringAt, unbend, seams, fade: O.fade, left, rims: rimsOf(border), edges: edgesOf(border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
     /** The tile alone, light enough to be drawn for every copy. */
     get flat() {
       if (!tile) {
         // (in triangles as it lies in the picture that it opens into)
-        tile = ring ? { uv: Float32Array.from(rim.flatMap((i) => plane.flat(P[i]))), tri: Uint16Array.from(earsOf(rim.map((i) => seen(P[i])))) } : { uv, tri };
+        const line = ring && (round ? metBy(plane, ringAt, sides) : ringAt);
+        tile = line ? { uv: Float32Array.from(line.flatMap((p) => plane.flat(p))), tri: Uint16Array.from(earsOf(line.map(seen))) } : { uv, tri };
         // (a tile that goes half round the globe is as light as its own mesh)
-        if (round) tile = curved(tile, n / 2) ?? { uv, tri };
+        if (round) tile = finer(plane, tile, CHORD, n) ?? finer(plane, { uv, tri }, CHORD, 65535) ?? { uv, tri };
       }
       return tile;
     },
+    /** The same in small triangles, for a copy that turns over a mirror of Poincare's disc (in Klein's a straight side stays one); null where none does. */
+    fine() { return (small ??= (plane.kappa > 0 && pole === 1 && mirrors.length && finer(plane, this.flat, UPRIGHT, 65535)) || false) || null; },
     /** Its copies, out to where the picture ends: in steps, the first time they are asked for. */
     * copiesTo(far) { return (copies ??= yield* openCopies({ plane, sides, mirrors, ring: ringAt, reach: far, meant }, rest)); },
   };

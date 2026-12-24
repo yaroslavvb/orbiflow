@@ -78,17 +78,16 @@ test('signed modular equations honor pins, including noninvertible coefficients'
   assert.deepEqual([redivide([1, 0], 2, 6), redivide([1, 0], 4, 6)], [[3, 0], null]);
 });
 
-test('an assignment fills only free entries and checks every fixed one', () => {
+test('an assignment keeps the relations, or is refused', () => {
   const scene = surface('*642');
   const tc = assign(scene, 'c2.0.0.1_t2.0.0.1');
   assert.equal(tc.token, 'c2.0.0.1_t2.0.0.1');
   assert.deepEqual(tc.shifts[scene.generators[2].wall], [1 / 2, -1 / 2, 1, -1]);
   for (const sig of ['*237', '*532']) {
     const scene = surface(sig);
-    const free = { n: 2, col: [1, null, null], m: 12, time: [6, null, null] };
-    assert.equal(assign(scene, free).token, 'c2.1.1.1_t12.6.6.6');
-    assert.throws(() => assign(scene, { n: 2, col: [1, null, 0] }), /No solution/);
-    assert.throws(() => assign(scene, 't2.1.0.0'), /No solution/);
+    const token = 'c2.1.1.1_t12.6.6.6';
+    assert.equal(assign(scene, token).token, token);
+    for (const token of ['c2.1.0.0', 't2.1.0.0']) assert.throws(() => assign(scene, token), /No solution/);
   }
 });
 
@@ -98,7 +97,6 @@ test('opposite walls undo shifts, and a reversal of time changes the relation', 
   assert.deepEqual(ticks.sort(), [0, 0, 1, 5]);
   const torus = surface('o');
   for (const token of ['c3.1.2_t4.r2.2', 'c3.0.0_t4.0.0']) assert.equal(assign(torus, token).token, token);
-  assert.deepEqual(assign(torus, { m: 8, rev: [1, 0], time: [3, null] }).time, [3, 0]);
   for (const token of ['t4.r2.1', 't8.r3.1']) assert.throws(() => assign(torus, token), /No solution/);
 });
 
@@ -110,12 +108,8 @@ test('what a link or a patch cannot say is refused, with a reason', () => {
     ['p3.021.102', /full Orbiflow viewer/],
     ['c2.0.x', /Invalid Time \+ Color link/],
     [{ n: 9 }, /1–8 colors/],
-    [{ n: 2, col: '11' }, /one per generator/],
-    [{ n: 2, col: Array(2) }, /Invalid color/],
     [{ m: 2, time: [0, 2] }, /Invalid time/],
-    [{ rev: [1, 0] }, /at least two time divisions/],
     [{ n: 2, set: 7 }, /generator set is unavailable/],
-    [[], /Invalid Time \+ Color assignment/],
   ])
     assert.throws(() => assign(torus, request), reason);
   assert.throws(() => assign(surface('1'), { n: 2 }), /unavailable/);

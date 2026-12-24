@@ -73,11 +73,9 @@ function paintShockVelocity(ctx, frame, out, F) {
   });
 }
 
-// The picture, from the places kept for it where it stands still and they are good, with coarser copies of the ink read
-// where it shrinks.
-function paintHypPicture(ctx, frame, F) {
-  const { wPx, hPx, useBilinear, shut } = frame;
-  const { gl, currentDomain, uvCache } = ctx;
+// The ink of the frame, and coarser copies of it, or of a small picture of its light, for where the picture shrinks it.
+function mipHypDye(ctx, frame, F) {
+  const { gl, currentDomain } = ctx;
   const shownDyeFbo = F.shownDyeFbo = ctx.displayDye();
   // The fine window covers the magnified region only. The disc rim and
   // half-plane horizon still need the parent pyramid, especially when
@@ -85,13 +83,17 @@ function paintHypPicture(ctx, frame, F) {
   const canMip = !!(gl.LINEAR_MIPMAP_LINEAR && typeof gl.generateMipmap === 'function');
   const hasColorSymH = !!(currentDomain && currentDomain.colorSym);
   const linMipObjH = F.linMipObjH = canMip && !frame.overlay && !hasColorSymH && !currentDomain.hasFunnel
-    ? prepareLinMip(ctx, shownDyeFbo, fluidDarkMode(frame.dark, frame.args?.jets), gl.CLAMP_TO_EDGE, F.mainOutFbo, wPx, hPx)
+    ? prepareLinMip(ctx, shownDyeFbo, fluidDarkMode(frame.dark, frame.args?.jets), gl.CLAMP_TO_EDGE)
     : null;
-  const mipTargetH = linMipObjH || shownDyeFbo;
-  const didMip = F.didMip = canMip && (linMipObjH ? true : setMipFilter(gl, shownDyeFbo, true));
-  const cuspMip = didMip && F.showCusps;
+  F.didMip = canMip && (linMipObjH ? true : setMipFilter(gl, shownDyeFbo, true));
+  if (F.didMip && F.showCusps) ctx.cuspGL.displayMip(setMipFilter, true);
+}
+
+// The picture, from the places kept for it where it stands still and they are good.
+function paintHypPicture(ctx, frame, F) {
+  const { wPx, hPx, useBilinear, shut } = frame;
+  const { gl, uvCache } = ctx;
   try {
-    if (cuspMip) ctx.cuspGL.displayMip(setMipFilter, true);
     if (!shut && F.canCacheUv && uvCache.valid && uvCache.fbo && uvCache.fbo.isCusp === F.needCuspUv) {
       frame.uhpPeriod = uvCache.uhpPeriod;
       const displayCachedHP = ctx.displayCachedHP, u = displayCachedHP.u;
@@ -105,8 +107,8 @@ function paintHypPicture(ctx, frame, F) {
       drawHypPicture(ctx, frame, F);
     }
   } finally {
-    if (cuspMip) ctx.cuspGL.displayMip(setMipFilter, false);
-    if (didMip) setMipFilter(gl, mipTargetH, false);
+    if (F.didMip && F.showCusps) ctx.cuspGL.displayMip(setMipFilter, false);
+    if (F.didMip) setMipFilter(gl, F.linMipObjH || F.shownDyeFbo, false);
   }
 }
 
@@ -131,6 +133,13 @@ function sampleFold(ctx, frame, out, F) {
   }
 }
 
+// The part of the canvas that a round picture of radius r (CSS px) is in: left, bottom, right and top, of 1.
+const box = [0, 0, 1, 1];
+function roundBox({ W, H, cx, cy }, r) {
+  box[0] = (cx - r) / W; box[1] = 1 - (cy + r) / H; box[2] = (cx + r) / W; box[3] = 1 - (cy - r) / H;
+  return box;
+}
+
 const hypLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilinear: 0 };
 
 export function renderHyperbolicBranch(ctx, frame, out) {
@@ -152,6 +161,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   F.meshR = (G.deep || isUhp) ? 0 : (Rpx + 3.0 / curDpr) / COS_PI_12;
   F.meshYMax = G.deep ? H : (isUhp ? Math.max(0, Math.min(H, G.y0 + 3.0 / curDpr)) : H);
   F.drawVerts = G.deep ? 3 : (isUhp ? 6 : 30);
+  if (F.meshMode === 1) out.box = roundBox(frame, Rpx + 3.0 / curDpr);
 
   keepStaticUv(ctx, frame, F);
   const hypZoomGLPre = ctx.hypZoomGL;
@@ -160,12 +170,14 @@ export function renderHyperbolicBranch(ctx, frame, out) {
     : 0;
   const hPreActive = !!(hypChildOn && hypZoomGLPre && hypZoomGLPre.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, hPreBlend));
   const preGridH = hPreActive ? measureWithWindow(ctx, frame, M, hypPlan, hypZoomGLPre, hPreBlend) : parentGridH;
+  const paints = !isUhp || F.meshYMax > 0;
+  if (paints) mipHypDye(ctx, frame, F);
   beginTwoDBloomScene(ctx, frame, out, true, preGridH.centerPpt);
   F.mainOutFbo = sceneFboOf(out);
   if (out.shockActive && out.shockPassRef) out.shockVelFn = () => paintShockVelocity(ctx, frame, out, F);
 
   frame.uhpPeriod = null;
-  if (!isUhp || F.meshYMax > 0) paintHypPicture(ctx, frame, F);
+  if (paints) paintHypPicture(ctx, frame, F);
 
   // (the window's weight as it was shown: the frame's shutter may have faded it)
   const hypZoomGL = ctx.hypZoomGL;

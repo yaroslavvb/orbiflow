@@ -2,7 +2,7 @@
 
 [Open it](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-mini) · [its size](SIZE.md)
 
-A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of eighteen charts. Move it by hand or let it play, and give it symmetries of time and color. The ⓘ key lists the gestures. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. It is also [an app for the iPad](../mini-ipad/README.md), at 120 pictures a second. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
+A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of eighteen charts. Move it by hand or let it play, and give it symmetries of time and color. [How a picture moves](#how-a-picture-moves) tells the gestures and the four keys. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. It is also [an app for the iPad](../mini-ipad/README.md), at 120 pictures a second. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
 
 Everything it needs is in this folder. It runs on browser APIs and WebGL 2, and esbuild makes one HTML file of it.
 
@@ -41,7 +41,7 @@ These objects go from module to module.
 
 | Object | What it holds | Made in |
 | --- | --- | --- |
-| `scene` | One surface. Its geometry `G`, the center, walls and corners of a cell, its features, generators, places, paths and marks, and the shader code that folds a point into the cell | [surface.js](surface.js) |
+| `scene` | One surface. Its geometry `G`, the center, walls and corners of a cell, its features, generators, places, paths, marks and tiles, and the shader code that folds a point into the cell | [surface.js](surface.js) |
 | wall | One side of the cell. Its `normal` and `distance`, the motion `outward` to the neighbor, its inverse `inward`, and `what` kind of motion that is | [cell.js](surface/cell.js) |
 | feature | A cone, corner, mirror, crosscap, port or funnel. The matrix `frame` stands at its point, and `home` is the same folded into the cell | The table of its geometry |
 | generator | A named motion with its `matrix`, `what` it is, its `word` and the `wall` that it crosses | [presentation.js](surface/presentation.js) |
@@ -69,6 +69,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
 | What is painted | [prints/](prints/), [palette.js](palette.js), [render.js](render.js) |
 | The generators on the picture | [marks.js](surface/marks.js) for what stands for them, [marks.js](render/marks.js) for how it is drawn |
+| The pieces in Quotient | [tiles.js](surface/tiles.js), and [tiles.js](surface/hyperbolic/tiles.js) for pairs of pants |
 | Jets | [nozzles.js](prints/jets/nozzles.js) places them, [jets.js](prints/jets.js) says how they push and what they lay, [flow.js](prints/jets/flow.js), [pressure.js](prints/jets/pressure.js) and [far.js](prints/jets/far.js) move the fluid, [ink.js](prints/jets/ink.js) finds the ink in it, [film.js](prints/jets/film.js) lets time run backwards, [atlas.js](prints/jets/atlas.js) keeps the pages and [fluid.js](prints/jets/fluid.js) joins them |
 | Links | [link.js](viewer/link.js) |
 | Controls | [ui.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts under it, [sheets.js](ui/sheets.js), [cards.js](ui/cards.js) and [time-color.js](ui/time-color.js) for what stands there, [book.js](ui/book.js) for the catalog, [elements.js](ui/elements.js) for how it is written |
@@ -78,12 +79,12 @@ A folder holds the private parts of the module that it is named after: only `sur
 
 | | Touch | What fails when a step is missing |
 | --- | --- | --- |
-| A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` asks for a value of each uniform, in every chart and on every surface of the catalog |
+| A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print |
 | A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its geometry. The menu leaves out those that stand `aside`, and the card has them all | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures |
 | A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js), and `fullLink` if the full app does not know it | `viewer.test.js` sends every setting through a link |
 | A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Most tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
 | A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and the collector, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does |
-| A control | A key in [ui.js](ui.js) or a row in [cards.js](ui/cards.js), its icon in [icons.js](ui/icons.js), a line in `help` | Only a browser sees it: `node test/mini-view.browser.mjs` in the repository |
+| A control | A key in [ui.js](ui.js) or a row in [cards.js](ui/cards.js), its icon in [icons.js](ui/icons.js) | Only a browser sees it: `node test/mini-view.browser.mjs` in the repository |
 
 **A print.** This one is complete.
 
@@ -152,7 +153,11 @@ mini.link();
 
 A pixel is a point of the screen, of the chart in view radii, of the model and at last of the cell. The fold crosses the most violated wall again and again, and each crossing acts on the inks, the clock and the hand of the copy. The camera folds itself home in the same order, in doubles. How much a pixel covers is measured before the fold, so a seam between two cells does not widen the blur. A shader has seven digits, and a matrix that leads far out spends them all. So what the shader folds is a frame that stands at the pixel, as four numbers that a matrix would hold products of. They are seen from halfway between the eye and the middle of the cell. That keeps rounding under a pixel in the widest cells and up a cusp.
 
-**The generators on the picture.** A mirror is a line. A slide or a glide shows its axis, a closed line on the surface that runs through the cell once, or a few times in a funnel. A turn and a corner wear the mark of their order, and a cusp is a dot on the rim. Each has a frame in the cell, and a pixel finds its distance to it there, in pixels of the screen. So all of them are as thin at any zoom.
+**The generators on the picture.** A mirror is a line. A slide or a glide shows its axis, a closed line on the surface that runs through the cell once, or a few times in a funnel. A turn and a corner wear the mark of their order, and a cusp is a dot on the rim. Each has a frame in the cell, and a pixel finds its distance to it there, in pixels of the screen. So a line is as thin at any zoom. The mark of a point is light with a dark line around it, which shows on every ink. It is as large at any zoom in the middle of a chart, and shrinks with the pattern from there on.
+
+**The pieces in Quotient.** This print paints the surface and not its cell, so a piece goes on across every wall. A hyperbolic surface is sewn from pairs of pants, and each of them is two hexagons back to back. A shader starts in the hexagon that holds the middle of the cell and crosses one side after another, until it stands in the one of its pixel. Up a cusp hundreds can lie between, and it leaps over them at once. The hexagon has a hue, and rays from its middle that part light from deep. On a surface without cuts the pieces are the triangles of a bigger group.
+
+**The stones in Pebbles.** Every cone, corner and cusp is the middle of a stone, and so are a few places more on a surface that has lines, or on a bare ball. A stone ends where its middle is three quarters as far as the others. Their distances go into one smooth mean, so a corner between two neighbors is round. A shader measures to a list of stones, those in the cell and all around it that can shape an outline there.
 
 **Time + Color.** Each generator shifts up to eight inks and a clock of up to twelve ticks, and it may reverse time. A walk round each corner of the cell gives a relation, which is a linear equation in the shifts. They are solved modulo every prime power in the size of the palette or the clock.
 
@@ -179,7 +184,9 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 **The hand feels as in the full app.** A picture comes softly after a finger, through two stages of 24 ms, and through shorter ones after a mouse or two fingers. A finger holds the point of the picture under it. Two fingers move the middle as far as they go, and they turn and zoom about the place between them. A scroll goes as far as it is long, however close the rim is. When the hand lets go, the picture runs on as fast as it was at the very end and rests a second or two later. In the hyperbolic plane it depends on where the picture stands how it is turned, and not on the way there, so a hand that goes round and round does not turn it. `node tools/mini-feel.mjs` in the repository sends the same fingers through the code of both apps.
 
-**Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction.
+**The keyboard has four keys.** Space pauses, R goes to the middle, G shows the generators on the picture, and Esc brings the toolbar back.
+
+**Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction. A motion that is chosen in its card starts it at once.
 
 **Play keeps to one line.** A path repeats all over the tiling, and Play follows one copy of it. In the hyperbolic plane two lines that differ in the last digit are two ways after a hundred seconds. So at every wall [course.js](camera/course.js) takes the line again from the group. Where all copies are far, as out in a funnel, Play slows down. Up a cusp the numbers of a picture begin to fail some nine units beyond the corners of the cell. The hand has to stop after six, and Play turns back after two.
 
@@ -203,8 +210,8 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | `play`, `paused`, `marks` | `1` for on | `0` |
 | `rate`, `shutter` | Pace, and the open part of an exposure in percent | `1`, `100` |
 | `camera` | The whole pose, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |
-| `v`, `z`, `pan` | The place in a link of the full app, read and never written | |
+| `v`, `z`, `pan` | The place in a link of the full app, read and never written. With a `ball` of its own, `v` alone | |
 
 ## What is left out
 
-Rosettes, the seven friezes, cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. Of the full app’s Jets the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.
+Rosettes, the seven friezes, cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. Of the full app’s Jets the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim. A surface with funnels opens like any other, and not along a closed line. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.

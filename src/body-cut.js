@@ -41,7 +41,7 @@ import { createKnife } from './body-mesh.js';
 import { finish, inHexagons, isJoint, isRound, ON_LINE, SLIPPED, trueMotion } from './body-map.js';
 import { openingOf, wayOut } from './body-spread.js';
 import { createTiles, sidesOver } from './body-tiles.js';
-import { crownNames, crownOver, pastEdge } from './body-crown.js';
+import { crownNames, crownOver, pastEdge, ringNear } from './body-crown.js';
 import { evenCuffs } from './body-cuffs.js';
 import { createRest, whole } from './in-steps.js';
 
@@ -52,8 +52,8 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const at3 = (A, i) => [A[3 * i], A[3 * i + 1], A[3 * i + 2]];
 
-/** The neck of a crown is a short way round, and the page's sheet has a seam there that sets the cut aside by up to a quarter of the neck's radius: its bends are rounded over this share of the radius (body-spread.js, OF_CIRCLE). */
-const NECK = 0.7;
+/** The neck of a crown may be thin, and the page's sheet has a seam there that sets the cut aside by up to a third of the neck's radius. Up to this radius, in radii of the body, it opens as a plain ring (body-crown.js, ringNear), and from half as much again on as every other line. */
+const NECK = 0.2;
 /** A point nearer to the edge of a cuff than this share of its width is taken to be on it: no sliver is left there. */
 const BY_EDGE = 0.006;
 
@@ -250,7 +250,9 @@ function* coursesOf({ X, N, sides, base: { size }, ref: { st } }, pause) {
     // (a slit is a line from the one cone point to the other, and its two lips are the two halves of the rim)
     const half = lips ? rim.findIndex((i, q) => q > 0 && lips[q] === i) : -1, line = lips ? rim.slice(0, half + 1) : rim, x = new Float64Array(3 * line.length), n = new Float64Array(3 * line.length), far = [0];
     line.forEach((i, q) => { x.set(at3(X, i), 3 * q); n.set(at3(N, i), 3 * q); if (q) far.push(far[q - 1] + Math.hypot(...sub(at3(X, i), at3(X, line[q - 1])))); });
-    const { J, R } = yield* wayOut(x, n, { closed: !lips, size, ...(st.cuts[side.c].crown !== undefined && { ofCircle: NECK }) }, pause);
+    const plain = lips || st.cuts[side.c].crown === undefined ? 0 : Math.max(0, Math.min(1, 3 - far.at(-1) / (Math.PI * NECK * size)));
+    const ring = plain ? ringNear(x).map((v, q) => x[q] + plain * (v - x[q])) : x, { J, R } = yield* wayOut(ring, n, { closed: !lips, size }, pause);
+    if (plain) ring.forEach((v, q) => { R[q] += v - x[q]; });
     // (it opens like a mouth, most in its middle)
     if (lips) far.forEach((f, q) => { const wide = Math.sqrt(Math.max(0, Math.sin((Math.PI * f) / far.at(-1)))); for (let k = 0; k < 3; k++) J[3 * q + k] *= wide; });
     // (the way out is to the left of the line as the rim runs: into the piece of side 1, and out of the piece a slit is in, on the lip that it runs along)

@@ -68,9 +68,10 @@ export function createPlayWays({ deps, view, weaves, getTcBase }) {
       add(addOrbits, addMirrors, addHandles, addSlides, addGlides, addCuts);
       if (view.onBall()) w.moves.push(move('spin', 'Spin around pole axis', 'orbit', 'Spin'));
     }
-    const list = [...w.points, ...w.lines, ...w.moves];
+    const list = [...w.points, ...w.lines, ...w.moves], had = list.map((x) => x.name.label);
     tellApart(list.map((x) => x.name));
-    for (const x of list) x.label = x.name.label;
+    // (a mark that a name got, ∗2₁–∗2₂′, is told of the way too: "Slide along the mirror ∗2₁–∗2₂′")
+    list.forEach((x, i) => { x.label = x.name.label; x.title += x.label.slice(had[i].length); });
     return { list, meta: w.meta };
   }
 

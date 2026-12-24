@@ -134,8 +134,7 @@ export function createDrawView(deps) {
     const { set } = state, kind = set.kind, disc = gr.disc, { W, H } = paneSize();
     const b = gr.base, edge = kind === 'E' && b.frieze && b.stripHalf > 0 ? (x) => b.stripHalf - Math.abs(x[1]) : null;
     if (!(W > 2) || !(H > 2) || typeof disc.toPoint !== 'function') return startPlace(set, null, 0, 0, edge);
-    const pv = typeof disc.paintView === 'function' ? disc.paintView() : null;
-    const midX = pv ? pv.cx : W / 2, midY = pv ? pv.cy : H / 2;
+    const [midX, midY] = typeof disc.middle === 'function' ? disc.middle() : [W / 2, H / 2];
     const mid = disc.toPoint(midX, midY), near = disc.toPoint(midX + 8, midY);
     if (!mid || !mid.p) return startPlace(set, null, 0, 0, edge);
     const ref = fixPoint(kind, apply3(gr.F.toPieceM, mid.p)), home = fixPoint(kind, apply3(tcLocate(set.tc, ref).f, ref));
@@ -381,7 +380,7 @@ export function createDrawView(deps) {
   /**
    * One frame through the Clocks' shutter for a turning sphere (clocks-view.js, sphereShutter: the same reading of the
    * motion, and the same exposure, which fades at both ends from a step an eye cannot follow: exposure.js). `overlay`:
-   * the pane's canvas of marks, names and rim, exposed with the drawing where the pane hands it over.
+   * the pane's canvas of marks and names, exposed with the drawing where the pane hands it over.
    */
   function sphereShutter(motion, overlay) {
     // (the step before this one, if the shutter drew it and the frame is the next: after a rest an exposure has no soft end)
@@ -415,7 +414,7 @@ export function createDrawView(deps) {
     const opts = exposeSphere({ W: size.W, H: size.H, mode: plan.mode, geom: null, axis, angle, slide, taps: 0, soft: 0 }, G, motion, travel, stepBefore);
     // (laid by the chip straight into the shutter's own source where it can be, the pane's marks over it there:
     // draw-chip.js. Else painted on a canvas first and handed over, as before.)
-    let done = shutter.blur({ ...opts, src: canvas, paintMesh: (gl, dst, w, h, flip) => meshFrame(gl, dst, w, h, flip, pr, t, dt), overlay });
+    let done = shutter.blur({ ...opts, src: canvas, paintMesh: (gl, dst, w, h, flip) => meshFrame(gl, dst, w, h, flip, pr, t, dt), overlay, dark: pr.dark });
     if (done) chipFrames++;
     else {
       srcCv = sized(srcCv, canvas.width, canvas.height);
@@ -475,7 +474,7 @@ export function createDrawView(deps) {
     setOn, isOn: () => on, time,
     /** Whether the mirrors' lines of the surface that is up can be this view's to draw, and whether they are in the picture the pane is about to draw (as the Clocks': clocks-view.js). */
     foldsMirrors: () => on && lines.takes(deps) && !!ground() && canFold(state.set, deps.getDisc().hypGeom()),
-    beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder; },
+    beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder && !o.omitGen?.omit?.every; },
     /** The pane has drawn: this print for that same frame. */
     sync: (o) => {
       if (!on) return;
@@ -492,6 +491,7 @@ export function createDrawView(deps) {
       draw();
     },
     shuttered: () => (on && own && baked > 0 ? ownTaps : 0),
+    covers: () => on && shutter.isShown(),                                      // (as the Clocks': clocks-view.js)
     shutterPasses: shutter.passes,
     exposedMarks: () => on && own && baked > 0 && ownMarks,
     /** On Riemann's sphere and the projective disc a drawing has no shutter yet: it stands sharp while it moves. */

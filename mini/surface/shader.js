@@ -54,7 +54,7 @@ export function shaderOf(scene) {
     ${copyGLSL}
     const float PI = 3.14159265359, TAU = 2.*PI, PERIOD = ${PERIOD.toFixed(1)};
     const float curvature = ${G.curvature}.0;
-    const int MAX_WALLS = ${Math.max(walls.length, 3)};
+    const int MAX_WALLS = ${Math.max(walls.length, 3)}, TILES = ${scene.tiles.list.length};
     uniform int wallCount;
     uniform vec3 walls[MAX_WALLS];
     uniform vec4 inward[MAX_WALLS], shifts[MAX_WALLS]; // what each does to a frame and to a copy

@@ -347,3 +347,18 @@ void main() {
   if (alpha < 0.003) discard;
   o = vec4(col * alpha, alpha);
 }`;
+
+/** How many round holes a pane that cuts (createRenderer's `cuts`) can have in its sheet at once. */
+export const MOST_CUTS = 2;
+/**
+ * The sheet's two programs, [vertex, fragment], for a pane that cuts (R.setCuts): of what lies nearer than uCut.w to the point
+ * uCut.xyz, through space, neither colour nor depth is drawn. On a ball that is a round hole, whatever the mesh under it. A pane
+ * that never cuts keeps the programs above as they are.
+ */
+export const withCuts = ([vs, fs]) => [
+  vs.replace('void main() {', 'out highp vec3 vAt;\nvoid main() {\n  vAt = aPos;'),
+  fs.replace('void main() {', `in highp vec3 vAt;
+uniform highp vec4 uCut[${MOST_CUTS}];
+void main() {
+  for (int i = 0; i < ${MOST_CUTS}; i++) if (distance(vAt, uCut[i].xyz) < uCut[i].w) discard;`),
+];

@@ -255,7 +255,7 @@ export function createClocksView(deps) {
   /** One frame of a flat surface on Riemann's sphere or the projective disc, on the ball's own canvas. true if it was drawn there. */
   function drawBall(size) {
     const m = deps.getModel(), disc = deps.getDisc();
-    if (!m || m.kind !== 'E' || !disc || (disc.euclidChart !== 'riemann' && disc.euclidChart !== 'proj') || typeof disc.euclidGeom !== 'function' || !ball.prepare()) return false;
+    if (!m || m.kind !== 'E' || !disc || (disc.euclidChart !== 'riemann' && disc.euclidChart !== 'proj') || typeof disc.euclidGeom !== 'function' || !ball.prepare(disc.zoom > 8)) return false;   // (farther in than that, with the plane's infinity in sight, the canvas's walk has no copy large enough to draw)
     const t1 = nowMs(), dark = isDark(), bg = groundRgb(dark), at = bg && scene(size);
     if (!at) return false;
     const t = still ? CLOCK_PERIOD / 2 : time(), cls = kindsAt(set, still, t), tLay = nowMs();
@@ -366,7 +366,7 @@ export function createClocksView(deps) {
     // The globe has its own shutter. At phone sizes, resolving another
     // multisampled buffer cost more than the upload on the Pixel. The
     // iPads benefit from avoiding the full image transfer above 1 MP.
-    if (asMesh() && shutter.blur({ ...opts, src: canvas, paintMesh, overlay })) return onShutter(opts.soft, overlay);
+    if (asMesh() && shutter.blur({ ...opts, src: canvas, paintMesh, overlay, dark: isDark() })) return onShutter(opts.soft, overlay);
     const pr = prepare(size);
     if (!pr || typeof document === 'undefined') return false;
     srcCv = sized(srcCv, canvas.width, canvas.height);
@@ -528,7 +528,7 @@ export function createClocksView(deps) {
       else if (disc.euclidSubtype !== 'frieze' && (laid || disc.euclidChart !== 'plane')) ball.prepare();
     },
     /** What the pane is about to draw (its scene): whether it has left the mirrors' lines to this view. */
-    beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder; },
+    beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder && !o.omitGen?.omit?.every; },
     /** The pane has drawn (`o`: what it was asked to draw): the scrolls for that same frame. */
     sync: (o) => {
       if (!on) return;
@@ -549,6 +549,8 @@ export function createClocksView(deps) {
     },
     /** Whether the scrolls now stand on the sphere's shutter's canvas (the page tells its meters that a blur is on). */
     shuttered: () => (on && own && baked > 0 ? ownTaps : on && ball.isShown() ? ball.taps() : 0),
+    /** Whether that canvas is up, blurred or sharp: nothing is seen through it, so the pane's own under it is not seen. */
+    covers: () => on && shutter.isShown(),
     shutterPasses: () => (ball.isShown() ? 1 : shutter.passes()),
     getGpuMetrics: () => (on && ball.isShown() ? ball.getGpuMetrics() : on && fold.isShown() ? fold.getGpuMetrics() : (on && shutter.isShown() ? shutter.getGpuMetrics() : null)),
     exposedMarks: () => on && own && baked > 0 && ownMarks,
@@ -666,7 +668,7 @@ export function clocksPainter(clocksView, { setOn }) {
     draw: (plan, f, d) => {
       const o = f.o;
       // The sphere's canvas above the scrolls contains only the transparent
-      // marks, names and rim. Expose them along with the scrolls.
+      // marks and names. Expose them along with the scrolls.
       if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = f.c2;
       setOn(); clocksView.sync(o);
       return true;

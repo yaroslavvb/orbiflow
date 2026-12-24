@@ -15,9 +15,11 @@ import { nowMs, touchScreen } from './browser.js';
 import { createKagomeCells } from './kagome-geom.js';
 import {
   SRGB_GLSL, QUAD_VS, compileProgramBatch, createGlBuffer, createColorTex, uploadCanvasTex, attachTex2D, clearTarget, createLruPool,
-  probeFormat, safeDel, sizeCanvas,
+  probeFormat, safeDel, sizeCanvas, askAhead
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
+import { drawFirst, forgetTurns, nameOfTexts, turnsOf } from './first-draw.js';
+import { strandsShutter } from './plan-pane.js';
 import { programsAhead, programsAtOnce } from './programs-ahead.js';
 import {
   GROUND_VS, GROUND_FS, RIBBON_VS, RIBBON_FS, DOT_VS, DOT_FS, BAND_FIELD_VS, BAND_FIELD_DOT_VS, BAND_FIELD_FS, LINE_FIELD_FS,
@@ -26,7 +28,7 @@ import {
   COMMA_VS, COMMA_FS, KAGOME_POLY_VS, KAGOME_POLY_FS,
   FLOW_CHART_VS, FLOW_MAX_TAPS, FLOW_CHART_FS, FLOW_DISC_FAST_FS, FLOW_PLANE_FAST_FS, FLOW_ECHART_FS,
 } from './chain-gl-shaders.js';
-import { isDiscChart, chartTravelPx, chartPlanePoint } from './e-chart-motion.js';
+import { WAY_PARTS, isDiscChart, chartTravelPx, chartPlanePoint, chartWay } from './e-chart-motion.js';
 import {
   resolveBlurPlan, exposureSpan, rampedMotion, ringTravelPx, psuMul4, genExp4, uhpMob4, uhpMaxTravelPx, bandMaxTravelPx, discMaxTravelPx, fillPlaneTapMats,
   decimateClosedPoly, ID3, buildCommaMeshData, buildHypFillMeshData, isCollapsedPoly, buildStripData,
@@ -34,16 +36,24 @@ import {
   blurCapOf, tier0BlurCapOf, blurOnsetRamp, tierScaleOf,
 } from './chain-gl-geom.js';
 import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
-import { renderSceneContent } from './chain-gl-layers.js';
+import { renderSceneContent, programsOfScene } from './chain-gl-layers.js';
 import { createTileSheets, SHEET_FILL_VS, SHEET_FILL_FS, SHEET_LINE_VS, SHEET_LINE_FS } from './chain-gl-sheets.js';
 import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './paint-2d.js';
 
 import { perf } from './perf.js';
+import { soon } from './loop.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RIEMANN_ID } from './chart-ids.js';
 
 const NONE = Object.freeze([]);
 const EMPTY_SET = new Set();
+
+/**
+ * The last picture shown again, moved, in place of a drawn one (reproject) is read between its pixels, and that alone takes three
+ * tenths off its sharpness. Under a blur this long, CSS px, it is not seen. Until Thu 24 Dec 2026 it was shown under any blur and
+ * under none: in a slow turn about a point the picture was soft at every step and sharp again as the turn ended.
+ */
+const MOVED_LEAST_BLUR_PX = 1;
 
 defineFlag('sphere.gl', true, { desc: 'Hardware WebGL2 spherical cubemap renderer with exact SO(3) coprime 2-pass tent motion blur' });
 defineFlag('weave.gl', true, { desc: 'Native WebGL2 analytic plain Weave renderer during motion' });
@@ -67,11 +77,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // Opening the context waits for whatever the card is at, 5 to 380 ms. An owner that is told when a picture wants it opens
   // it between two (open): the picture is painted on the canvas until then, as it is while the programs compile.
   const tellWanted = opts && typeof opts.onWanted === 'function' ? opts.onWanted : null;
+  const isUnderHand = opts && typeof opts.isUnderHand === 'function' ? opts.isUnderHand : () => false;     // (whether a hand moves the picture)
   let compileJob = null;
-  let warmJob = null;
   const cancelAsyncJobs = () => {
     if (compileJob) { compileJob.cancel(); compileJob = null; }
-    if (warmJob) { warmJob.cancel(); warmJob = null; }
+    laterDraws.length = 0; underNext = null;
     chartShutter.forget(); fieldPrograms.forget();
   };
   const glCanvas = document.createElement('canvas');
@@ -81,7 +91,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   const openContext = () => {
     try {
-      return glCanvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false });
+      return askAhead(glCanvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false }));
     } catch {
       return null;
     }
@@ -123,15 +133,15 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return srgbFboCap;
   };
 
-  let poolDpr = 1, blurScales = DRS_TIERS.slice(), sharpScales = DRS_TIERS.slice();
+  let poolDpr = 1, blurScales = DRS_TIERS.slice();
   let bandFieldP = null, bandDotP = null, lineFieldP = null;   // (made ahead of the first field: fieldPrograms)
   let groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, flowChartP, flowDiscFastP, flowPlaneFastP, sheetFillP, sheetLineP;
   let emptyVao, sheetInstVbo, instVbo, loInstVbo, midInstVbo, tinyInstVbo, dotVbo, dotSlot, coneVbo, coneVao, funnelVbo, funnelVao, lineVbo, lineVao, lineStripVbo, lineStripVao, lineLongVao, flatVbo, flatVao;
   let weaveStripVbo, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao;
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
-  const chartSlots = [], meshSlots = [], chartUploadSlots = [], sharpDrsSlots = [], ringAnchorSlots = [];
+  const chartSlots = [], meshSlots = [], chartUploadSlots = [], ringAnchorSlots = [];
   let flowEChartP = null;   // (made ahead of the frame that needs it: chartShutter)
-  const echartMat = new Float32Array(9);
+  const echartMat = new Float32Array(9), echartWay = new Float32Array(16 * WAY_PARTS);
   let meshCopy = null, gather = null, externalTmpSlot = null, srgbLinSlot = null, activeChartSlot = null, chartSrcFlipped = false, sharpAnchorSlot = null, sharpAnchorMeta = null, ringAnchorMeta = null;
   let lastPreparedW = 0, lastPreparedH = 0, lastPreparedDpr = 0;
   let lastBlurActive = false, lastBlurTaps = 0, lastBlurEffectiveTaps = 0, lastBlurPasses = 0, lastBlurJitter = false;
@@ -302,15 +312,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
     poolDpr = dpr;
     const blurCap = blurCapOf(wPx, hPx, dpr), tier0Cap = tier0BlurCapOf(wPx, hPx);
     blurScales = DRS_TIERS.map((_, i) => tierScaleOf(i, dpr, i === 0 ? tier0Cap : blurCap));
-    sharpScales = DRS_TIERS.map((_, i) => tierScaleOf(i, dpr));
     if (flowBlur) prepareFlowTiers();
     const useSrgbSlot = isSrgbFboSupported();
     for (let i = 0; i < DRS_TIERS.length; i++) {
       const cap = i === 0 ? tier0Cap : blurCap;
       ensureChartSlot(chartSlots, i, Math.round(wPx * cap * blurScales[i]), Math.round(hPx * cap * blurScales[i]), true, false, useSrgbSlot);
-      if (i > 0 && sharpScales[i] < 1) {
-        ensureChartSlot(sharpDrsSlots, i, Math.round(wPx * sharpScales[i]), Math.round(hPx * sharpScales[i]), false, false, false);
-      }
     }
     if (useSrgbSlot) shownTarget = sizeTarget(shownTarget, chartSlots[0].w, chartSlots[0].h, false);
   }
@@ -409,11 +415,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return out;
   }
 
-  function beginBlurPass(progObj, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase = 0.5 }) {
+  function beginBlurPass(progObj, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase = 0.5 }) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo);
     gl.viewport(0, 0, dstW, dstH);
-    if (scissor1x1) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); }
-    else gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.SCISSOR_TEST);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
@@ -446,8 +451,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function runChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
-    const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, scissor1x1 = false, phase = 0.5 } = opts;
-    const u = beginBlurPass(flowChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
+    const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, phase = 0.5 } = opts;
+    const u = beginBlurPass(flowChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
     setDiscBlurUniforms(u, G.chartId, G, gH, dstFbo, dpr, srcRect);
     gl.uniform4f(u.uUhp, gH - G.y0, G.S, G.cosA, G.sinA);
     bindRadialUniform(gl, u, G);
@@ -480,8 +485,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function runFastDiscBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
-    const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, scissor1x1 = false, phase = 0.5 } = opts;
-    const u = beginBlurPass(flowDiscFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
+    const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, phase = 0.5 } = opts;
+    const u = beginBlurPass(flowDiscFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
     setDiscBlurUniforms(u, null, G, gH, dstFbo, dpr, srcRect);
     if (!motion && reprojPsu) {
       gl.uniform4f(u.uLabGen, 0, 0, 0, 0);
@@ -505,8 +510,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function runFastPlaneBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
-    const { G, gW, gH, scalePx, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, jit = false, scissor1x1 = false, phase = 0.5 } = opts;
-    const u = beginBlurPass(flowPlaneFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1 });
+    const { G, gW, gH, scalePx, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, jit = false, phase = 0.5 } = opts;
+    const u = beginBlurPass(flowPlaneFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear });
     const lat = motion.lattice, latMode = lat ? (lat.mode || 0) : 0;
     gl.uniform4f(u.uRect, G.cx, gH - G.cy, scalePx, latMode);
     setLatticeUniforms(gl, u, latMode > 0 ? lat : null);
@@ -526,14 +531,12 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // that comes before it is drawn sharp: linked in the first frame that asked for it, it held that one for 75 to 98 ms.
   const chartShutter = programsApart([[FLOW_CHART_VS, FLOW_ECHART_FS]], ([program]) => {
     flowEChartP = program;
-    return [() => onWarmSlot(rehearseChartShutter)];
-  });
-  function rehearseChartShutter({ sharpTex, sharpSrgb, tmpFbo, tmpSrgb }) {
-    runEChartBlurPass(sharpTex, tmpFbo, 2, 2, {
-      gW: 2, gH: 2, motion: {}, echart: { id: RIEMANN_ID, cx: 1, cy: 1, Rpx: 1, param: 1, riemannView: null, scaleE: 1 },
-      tau0: 0, tau1: 0, taps: 1, srcFlipY: 0, srcLinear: sharpSrgb ? 1 : 0, dstLinear: tmpSrgb ? 1 : 0,
+    // (its two passes, each in a turn: into a picture in light, and onto the canvas; where one is shown there, under the next at rest: firstDraw)
+    return ['light', 'canvas'].map((way) => () => {
+      const draw = () => drawFirst(gl, emptyVao, program, { into: kindOf(way) });
+      if (way === 'canvas' && active) laterDraws.push({ name: 'flowEChart', way, draw }); else draw();
     });
-  }
+  });
   // The fields that the folding painter has drawn here (renderToFbo, bandField and lineField; domain-gl.js, bakeField and bakeLines).
   const fieldPrograms = programsApart([[BAND_FIELD_VS, BAND_FIELD_FS], [BAND_FIELD_DOT_VS, BAND_FIELD_FS], [BAND_FIELD_VS, LINE_FIELD_FS]], (programs) => {
     [bandFieldP, bandDotP, lineFieldP] = programs;
@@ -545,18 +548,15 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // scaleE }, from domain-gl.js; the motion's sphere turn is `motion.omega` (page-motion.js, buildFrameMotion), its
   // lattice in CSS px of the plane chart's scale (scaleE), which this pass takes back to plane units.
   function runEChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
-    const { gW, gH, motion, echart, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, srcTransparent = 0, jit = false, scissor1x1 = false, phase = 0.5 } = opts;
-    const u = beginBlurPass(flowEChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
+    const { gW, gH, motion, echart, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, srcTransparent = 0, jit = false, phase = 0.5 } = opts;
+    const u = beginBlurPass(flowEChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
     if (u.uSrcTransparent !== undefined && u.uSrcTransparent !== null) gl.uniform1f(u.uSrcTransparent, srcTransparent ? 1.0 : 0.0);
     gl.uniform1f(u.uShade, opts.shade && !dstFbo ? 1.0 : 0.0);      // (by the pass that comes to the screen, once)
-    const X = motion.X || {}, om = echart.id === RIEMANN_ID ? motion.omega : null;
-    const rate = om && om.radPerSec > 0 ? om.radPerSec : 0;
-    const R = echart.riemannView || ID3;
+    const R = echart.riemannView || ID3, z0 = opts.z0 || 0, z1 = opts.z1 || 0;
     gl.uniform4f(u.uRect, echart.cx, gH - echart.cy, echart.Rpx, echart.id);
-    gl.uniform4f(u.uEGen, 2 * (X.k || 0), X.br || 0, X.bi || 0, echart.param);
-    gl.uniform4f(u.uOmega, rate ? om.wx / rate : 0, rate ? om.wy / rate : 0, rate ? om.wz / rate : 1, rate);
-    const z0 = opts.z0 || 0, z1 = opts.z1 || 0;
-    gl.uniform4f(u.uSpan, tau0, (tau1 - tau0) / taps, z0, (z1 - z0) / taps);
+    gl.uniform1f(u.uParam, echart.param);
+    gl.uniform2f(u.uZoomSpan, z0, (z1 - z0) / taps);
+    gl.uniformMatrix4fv(u.uWay, false, chartWay(echart.id, motion.X, echart.id === RIEMANN_ID ? motion.omega : null, echart.param, R, tau0, tau1, z0, z1, echartWay));
     echartMat.set(R);   // (row-major R read as column-major: the shader's matrix is R^T, q = uRiemannT * p, as domain-gl-shaders.js's)
     gl.uniformMatrix3fv(u.uRiemannT, false, echartMat);
     const lat = motion.lattice, k = 1 / (echart.scaleE > 0 ? echart.scaleE : 1);
@@ -800,18 +800,12 @@ export function createChainGL(overlayCanvas, opts = {}) {
     gl.bindVertexArray(null);
 
     flowBlur = null;
-    if (spherePass) { try { spherePass.dispose(); } catch {} spherePass = null; }
     lastSphereArgs = null;
     meshCopy = gather = flowEChartP = null;
-    chartSlots.length = meshSlots.length = chartUploadSlots.length = sharpDrsSlots.length = ringAnchorSlots.length = 0;
+    chartSlots.length = meshSlots.length = chartUploadSlots.length = ringAnchorSlots.length = 0;
     activeChartSlot = null; chartSrcFlipped = false; clearAnchor(); clearRingAnchor();
     lastPreparedW = lastPreparedH = 0;
     commaCache = new WeakMap();
-    if (externalTmpSlot) {
-      safeDel(gl, 'deleteTexture', externalTmpSlot.tex);
-      safeDel(gl, 'deleteFramebuffer', externalTmpSlot.fbo);
-      externalTmpSlot = null;
-    }
     srgbFboCap = null;
     isSrgbFboSupported();
     polyCache.clear(); fillPolyCache.clear(); stripPool.length = 0;
@@ -821,29 +815,20 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
     if (asyncCompile) {
       ready = false;
+      turnsOf(gl).holdWhile((one) => !!one.last && isUnderHand());     // (what the folding painter needs: the strands are up, and nobody waits for it)
       compileJob = shaderCompile.compileBatchAsync(gl, [...CORE_PROGRAM_SPECS, ...LIGHT_PROGRAM_SPECS], {
         label: 'Compiling pattern shaders',
         priority: 1,
         allowItemError: true,
         isCancelled: () => lost || !gl,
+        firstDraws: (idx, made) => dueNow(firstDrawsOf(idx, made)),
         onDone(compiled) {
           compileJob = null;
           if (lost || !gl || compiled.slice(0, CORE_PROGRAM_SPECS.length).includes(null)) return;      // (one of the core refused: no painter)
           assignCorePrograms(compiled);
           [meshCopy, gather] = compiled.slice(CORE_PROGRAM_SPECS.length);
-          warmJob = shaderCompile.runSlicedAsync([() => prewarmPrograms()], {
-            sliceMs: 6,
-            isCancelled: () => lost || !gl,
-            onDone() {
-              warmJob = null;
-              if (lost || !gl) return;
-              ready = true;
-              onShadersReady();
-            },
-            onCancel() {
-              warmJob = null;
-            },
-          });
+          ready = true;
+          onShadersReady();
         },
         onError() {
           compileJob = null;
@@ -858,182 +843,131 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
     assignCorePrograms(compileProgramBatch(gl, CORE_PROGRAM_SPECS));
     [meshCopy, gather] = LIGHT_PROGRAM_SPECS.map((spec) => { try { return compileProgramBatch(gl, [spec])[0]; } catch { return null; } });
-    prewarmPrograms();
+    [groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, flowChartP, flowDiscFastP, flowPlaneFastP, sheetFillP, sheetLineP, meshCopy, gather]
+      .forEach((made, idx) => { if (made) for (const one of firstDrawsOf(idx, made)) one.draw(); });
     ready = true;
   }
 
-  const prewarmPrograms = () => onWarmSlot(drawWarmPrograms);
-  /** Draws that nobody sees, onto a picture of 2 by 2 that is let go after them; and sent, as the steps of programs-ahead.js are. */
-  function onWarmSlot(draw) {
-    // prepare2DTargets can run while shaders compile. Resizing its tier 0
-    // here would leave the display-size cache pointing at a 2×2 texture.
-    const slot = ensureChartSlot([], 0, 2, 2, true, false, isSrgbFboSupported());
-    try {
-      draw(slot);
-    } finally {
-      gl.disable(gl.SCISSOR_TEST);
-      unbindAll();
-      safeDel(gl, 'deleteFramebuffer', slot.sharpFbo);
-      safeDel(gl, 'deleteFramebuffer', slot.tmpFbo);
-      safeDel(gl, 'deleteTexture', slot.sharpTex);
-      safeDel(gl, 'deleteTexture', slot.tmpTex);
-      gl.flush?.();
+  // THE FIRST DRAWS. What the driver draws with it builds at a program's first draw into each kind of picture, 40 to 150 ms apiece on an M5
+  // that never saw it, and nothing of any page is shown meanwhile. Until Thu 24 Dec 2026 all of them were sent in one go, 1.0 to 1.25 s of the
+  // card, and into a picture in light, where of all these only the shutter draws and the folding painter's atlas: the strands' were built
+  // again in the first picture on the canvas, and again under the first move of a hand (his ask of Wed 23 Dec 2026: "drops in frames,
+  // hitches"). Now each is a step of its own (first-draw.js). Those that the picture at hand needs come first, at rest and as it moves, and
+  // the painter is ready when the card is through with them; the rest are made while the page rests (firstDraw), and the shutter of a chart
+  // that comes up at once (prepareShutter).
+  //   canvas   what a picture at rest is painted on, and what the shutter's last pass draws on
+  //   shown    a picture that keeps its values as the screen does: what moves is painted in it (beginAsShown), and a print's marks (blurCanvas2D)
+  //   light    a picture in light: what the shutter reads and its first pass writes, and the folding painter's atlas (renderToFbo)
+  const PROGRAM_NAMES = [
+    'ground', 'ribbon', 'dot', 'cone', 'funnel', 'funnelCuff', 'cuspFill', 'line', 'flat', 'weave', 'comma', 'kagomePoly',
+    'flowChart', 'flowDiscFast', 'flowPlaneFast', 'sheetFill', 'sheetLine', 'meshCopy', 'gather',
+  ];
+  const isShutter = (name) => name.startsWith('flow'), isCopy = (name) => name === 'meshCopy' || name === 'gather';
+  const isFolding = (name) => name.startsWith('fold');                                // (the folding painter's own two: domain-gl.js)
+  /** The corners a program reads: draw(vao). (Any that lie as its own do.) */
+  function onCorners(name, draw) {
+    const bit = [[0, 0, 1], [0.02, 0, 1], [0, 0.02, 1]];
+    if (name === 'ribbon') {
+      const strip = createStripVao(bit);
+      draw(strip.vao);
+      recycleStrip(strip);
+    } else if (name === 'comma') {
+      const { data, vertCount } = buildCommaMeshData([bit], ID3, true, false), mesh = createCommaMeshVao(data, vertCount);
+      draw(mesh.vao);
+      gl.deleteVertexArray(mesh.vao); gl.deleteBuffer(mesh.vbo);
+    } else if (name === 'sheetFill' || name === 'sheetLine') layerCtx.sheets.withCorners(gl, draw);
+    else {
+      draw({
+        dot: dotSlot.vao, cone: coneVao, funnel: funnelVao, funnelCuff: funnelVao, cuspFill: funnelVao, line: lineStripVao, flat: flatVao,
+        weave: weaveVao, kagomePoly: kagomeVao,
+      }[name] || emptyVao);
     }
   }
+  /** The kind of picture that a way draws into, as drawFirst takes it. */
+  const kindOf = (way) => (way === 'canvas' ? null : { internal: way === 'light' && isSrgbFboSupported() ? gl.SRGB8_ALPHA8 : gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE });
+  /** The first draws with the idx-th program, one into each kind of picture. */
+  function firstDrawsOf(idx, made) {
+    const name = PROGRAM_NAMES[idx];
+    const ways = isCopy(name) ? ['light'] : isShutter(name) ? ['light', 'canvas'] : isSrgbFboSupported() ? ['canvas', 'shown', 'light'] : ['canvas', 'shown'];
+    const blend = name === 'ground' || isShutter(name) || isCopy(name) ? null : ['ONE', 'ONE_MINUS_SRC_ALPHA'];
+    const [vs, fs] = idx < CORE_PROGRAM_SPECS.length ? CORE_PROGRAM_SPECS[idx] : LIGHT_PROGRAM_SPECS[idx - CORE_PROGRAM_SPECS.length], texts = nameOfTexts(vs, fs);
+    return ways.map((way) => ({
+      name, way, key: texts + way,
+      weight: fs.length,                                                                // (the time goes by this text; the corners' own, as long, takes next to none)
+      draw: () => onCorners(name, (vao) => drawFirst(gl, vao, made, { into: kindOf(way), blend })),
+    }));
+  }
 
-  function drawWarmPrograms(warmSlot) {
-    const warmG = chartGeom('disc', 2, 2, 0);
-    const setWarmCommon = (u) => {
-      gl.uniform2f(u.uSize, 2, 2);
-      gl.uniform2f(u.uCenter, 1, 1);
-      gl.uniform1f(u.uRpx, 1);
-      gl.uniform1f(u.uDpr, 1);
-      setChartUniforms(u, warmG);
-    };
-    const drawWarmGround = () => {
-      gl.disable(gl.BLEND);
-      gl.useProgram(groundP.prog);
-      gl.bindVertexArray(emptyVao);
-      setWarmCommon(groundP.u);
-      gl.uniform2f(groundP.u.uInvPxScale, 1, 1);
-      if (groundP.u.uOpaqueRim !== undefined && groundP.u.uOpaqueRim !== null) gl.uniform1f(groundP.u.uOpaqueRim, 0);
-      gl.uniform3f(groundP.u.uGround, 0.05, 0.07, 0.07);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    };
-
-    clearTarget(gl, warmSlot.sharpFbo, 2, 2);
-    drawWarmGround();
-
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-
-    flatBuf[0] = 0; flatBuf[1] = 0; flatBuf[2] = 2; flatBuf[3] = 0; flatBuf[4] = 1; flatBuf[5] = 2;
-    gl.bindBuffer(gl.ARRAY_BUFFER, flatVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, flatBuf.subarray(0, 6));
-    gl.useProgram(flatP.prog);
-    gl.bindVertexArray(flatVao);
-    gl.uniform2f(flatP.u.uSize, 2, 2);
-    gl.uniform4f(flatP.u.uColor, 0, 0.4, 0.7, 0.1);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    funnelBuf.set([1, 0, 0, 1, 0.5, 0.5, 0.5, 0.1, 1, 0.42, 0, 0, 0.5, 0.5, 0.5, 0.1]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, funnelVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, funnelBuf.subarray(0, 16));
-    gl.bindVertexArray(funnelVao);
-    for (const progObj of [funnelP, funnelCuffP, cuspFillP]) {
-      gl.useProgram(progObj.prog);
-      setWarmCommon(progObj.u);
-      if (progObj.u.uHiCol) gl.uniform4f(progObj.u.uHiCol, 1, 0.8, 0, 0.95);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
+  let told = null;            // the picture at hand, as the pane tells of it: { kind, chart, alone, folds, isBall, names }
+  const laterDraws = [];
+  /** Does the picture at hand need it, at rest or as it moves? Where nobody told of one, it may. */
+  function isNeeded({ name, way }) {
+    if (!told) return true;
+    if (isCopy(name)) return !!told.kind;
+    if (told.folds === 'first') return name === 'fold' + told.kind || (way === 'light' && told.names.has(name));
+    if (isFolding(name)) return false;
+    if (isShutter(name)) return name === strandsShutter(told.kind, told.chart);
+    return way !== 'light' && told.names.has(name) && !(way === 'canvas' && told.alone);
+  }
+  /** Those of these first draws that the picture waits for. What the folding painter needs for its atlas, where it comes after the strands, goes to the card after them, and the others wait for the page to rest. */
+  function dueNow(draws) {
+    return draws.filter((one) => {
+      if (isNeeded(one)) return true;
+      if (told.folds === 'after' && (one.name === 'fold' + told.kind || (one.way === 'light' && told.names.has(one.name)))) turnsOf(gl).add({ ...one, last: true });
+      else laterDraws.push(one);
+      return false;
+    });
+  }
+  /**
+   * The pane tells of its picture while the programs are being made: { kind, chart, alone, folds, isBall, and its parts, as programsOfScene
+   * takes them (chain-gl-layers.js) }. kind: '' where nothing of it is drawn here. alone: another painter has the pattern, and these are the
+   * marks over it. folds: the folding painter is to have it, 'after' the painter of the strands, or 'first', where that one never draws it.
+   */
+  function foresee({ kind, chart = '', alone = false, folds = '', isBall = false, ...parts }) {
+    if (ready) return;
+    told = { kind, chart, alone, folds, isBall, names: kind ? programsOfScene({ kind, alone, ...parts }) : new Set() };
+    for (const one of dueNow(laterDraws.splice(0))) turnsOf(gl).add({ ...one, last: false });
+  }
+  let underNext = null;      // a first draw onto the shown canvas: the next picture at rest is painted over it (beginPicture)
+  /**
+   * One more first draw, with a program that the picture had no need of: one to a call, and none under a hand or while the card is at one.
+   * For a page that rests. True while there may be more. What another chart or print has for a picture that moves comes first, the
+   * shutters and then the folding painter's: it is a hand's first move there that would wait, 130 to 290 ms.
+   * (None is made by itself onto a canvas that is shown, for the browser would show the empty canvas. What a picture at rest draws with has
+   * its first draw there in one, as it is pressed. With a shutter none such draws: so the page paints its picture again, over that draw.)
+   * `only`: with this shutter, and no other program.
+   */
+  function firstDraw(only = '') {
+    if (!ready || lost) return false;
+    const turns = turnsOf(gl);
+    if (isUnderHand() || turns.busy()) return true;
+    const isFree = ({ way }) => way !== 'canvas' || !active, take = (isOne) => { const i = laterDraws.findIndex(isOne); return i < 0 ? null : laterDraws.splice(i, 1)[0]; };
+    const isOne = ({ name }) => (only ? name === only : isShutter(name));
+    let one = take((it) => isOne(it) && isFree(it));
+    if (!one && !underNext && (underNext = take(isOne))) { onShadersReady(); return true; }
+    if (!only) one ||= take((it) => isFolding(it.name) && isFree(it)) || take(isFree);
+    if (!one) return false;
+    turns.add(one);
+    if (!turns.busy()) gl.flush?.();     // (the card made it on an earlier visit, and nobody waits for it. Whether more wait behind it is asked in the next call)
+    return true;
+  }
+  /**
+   * The shutter of the chart that has come up, where the card has not drawn with it yet: made between this view's pictures, and not left for
+   * a page that rests. A hand comes sooner, and a print that moves by itself never rests: 3333's Clocks, pressed into Klein's chart, stood
+   * for 275 ms under the first move (the times of an M5; his ask of Wed 23 Dec 2026, "drops in frames, hitches").
+   */
+  function prepareShutter(kind, chart) {
+    const name = strandsShutter(kind, chart);
+    if (ready && laterDraws.some((one) => one.name === name)) soon('chain-gl.shutter', () => firstDraw(name));
+  }
+  /** A picture begins, whole, on the canvas. */
+  function beginPicture(isMoving) {
+    if (underNext && !isMoving && !isUnderHand() && !turnsOf(gl).busy()) {
+      underNext.draw();
+      underNext = null;
+      turnsOf(gl).sent();
     }
-
-    instBuf.set([1, 0, 0, 0, 1, 0, 0, 0, 1]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, instVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, instBuf.subarray(0, 9));
-
-    const warmStrip = createStripVao([[0, 0, 1], [0.02, 0, 1], [0, 0.02, 1]]);
-    gl.useProgram(ribbonP.prog);
-    bindInstAttrib(warmStrip, instVbo, 0);
-    for (const [progObj, isDot] of [[ribbonP, false], [dotP, true]]) {
-      gl.useProgram(progObj.prog);
-      if (isDot) bindDotInstAttrib(instVbo, 0);
-      setWarmCommon(progObj.u);
-      gl.uniform1f(progObj.u.uRib2, 0.15);
-      gl.uniform1f(progObj.u.uWmax, 11);
-      if (progObj.u.uFadeZ) gl.uniform2f(progObj.u.uFadeZ, 0, 0);
-      if (isDot) gl.uniform3f(progObj.u.uPt, 0, 0, 1);
-      else if (progObj.u.uCenterPt) gl.uniform3f(progObj.u.uCenterPt, 0, 0, 1);
-      gl.uniform2f(progObj.u.uPass, 0, 0);
-      if (progObj.u.uThin) gl.uniform1f(progObj.u.uThin, 0);
-      gl.uniform4f(progObj.u.uColor, 0, 0.4, 0.7, 1);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, isDot ? 4 : warmStrip.vertCount, 1);
-    }
-    recycleStrip(warmStrip);
-
-    const warmCommaMesh = buildCommaMeshData([[[0, 0, 1], [0.02, 0, 1], [0, 0.02, 1]]], ID3, true, false);
-    if (warmCommaMesh.vertCount > 0) {
-      const warmCommaSlot = createCommaMeshVao(warmCommaMesh.data, warmCommaMesh.vertCount);
-      gl.useProgram(commaP.prog);
-      setWarmCommon(commaP.u);
-      gl.uniform4f(commaP.u.uColor, 0, 0.4, 0.7, 1);
-      bindCommaInstAttrib(warmCommaSlot, instVbo, 0);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, warmCommaSlot.vertCount, 1);
-      gl.deleteVertexArray(warmCommaSlot.vao);
-      gl.deleteBuffer(warmCommaSlot.vbo);
-    }
-
-    layerCtx.sheets.warmPrograms(layerCtx, setWarmCommon);
-
-    coneBuf.fill(0, 0, CONE_FLOATS);
-    coneBuf[0] = 1; coneBuf[1] = 1; coneBuf[2] = 2; coneBuf[3] = 0.5;
-    coneBuf[4] = coneBuf[5] = coneBuf[6] = 0.5; coneBuf[7] = 1;
-    coneBuf[8] = coneBuf[9] = coneBuf[10] = 0.1; coneBuf[11] = 1; coneBuf[12] = 3;
-    gl.bindBuffer(gl.ARRAY_BUFFER, coneVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, coneBuf.subarray(0, CONE_FLOATS));
-    gl.useProgram(coneP.prog);
-    gl.bindVertexArray(coneVao);
-    setWarmCommon(coneP.u);
-    if (coneP.u.uClipRim) gl.uniform1f(coneP.u.uClipRim, 1);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
-
-    lineBuf.fill(0, 0, LINE_FLOATS);
-    lineBuf[0] = 1; lineBuf[3] = 0.65; lineBuf[6] = 2; lineBuf[7] = 2;
-    lineBuf[8] = lineBuf[9] = lineBuf[10] = lineBuf[11] = 0.5; lineBuf[15] = 1;
-    gl.bindBuffer(gl.ARRAY_BUFFER, lineVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, lineBuf.subarray(0, LINE_FLOATS));
-    gl.useProgram(lineP.prog);
-    gl.bindVertexArray(lineStripVao);
-    setWarmCommon(lineP.u);
-    if (lineP.u.uArcStrip) gl.uniform1f(lineP.u.uArcStrip, 1.0);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, LINE_STRIP_VERTS, 1);
-    gl.bindVertexArray(lineVao);
-    if (lineP.u.uArcStrip) gl.uniform1f(lineP.u.uArcStrip, 0.0);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
-
-    weaveBuf.set([1, 0, 0, 0.03, 0, 3.14, 0, 0]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, weaveInstVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, weaveBuf.subarray(0, WEAVE_FLOATS));
-    gl.useProgram(weaveP.prog);
-    gl.bindVertexArray(weaveVao);
-    setWarmCommon(weaveP.u);
-    gl.uniform1f(weaveP.u.uHalfMul, 1);
-    gl.uniform1f(weaveP.u.uHalfAdd, 0);
-    gl.uniform4f(weaveP.u.uColor, 0, 0.4, 0.7, 1);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, WEAVE_VERTS, 1);
-
-    kagomeVtxBuf.set([0, 0, 1, 2, 0, 1, 1, 2, 1]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, kagomeVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, kagomeVtxBuf.subarray(0, 9));
-    gl.useProgram(kagomePolyP.prog);
-    gl.bindVertexArray(kagomeVao);
-    setWarmCommon(kagomePolyP.u);
-    gl.uniform4f(kagomePolyP.u.uColor, 0, 0.4, 0.7, 1);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    const warmPass = {
-      G: warmG, gW: 2, gH: 2, scalePx: 1, motion: { X: { k: 0, br: 0, bi: 0 }, gate: 0, frameT: 1 / 60, lattice: null },
-      tau0: 0, tau1: 0, taps: 4, srcFlipY: 0, srcLinear: warmSlot.sharpSrgb ? 1 : 0,
-    };
-    for (const ch of ['uhp', 'klein', 'band']) {
-      runChartBlurPass(warmSlot.sharpTex, warmSlot.tmpFbo, 2, 2, { ...warmPass, G: chartGeom(ch, 2, 2, 0) });
-    }
-    runFastDiscBlurPass(warmSlot.sharpTex, warmSlot.tmpFbo, 2, 2, warmPass);
-    runFastPlaneBlurPass(warmSlot.sharpTex, warmSlot.tmpFbo, 2, 2, warmPass);
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, 2, 2);
-    gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(0, 0, 1, 1);
-    drawWarmGround();
-    const warmOnScreen = { ...warmPass, dstLinear: 1, scissor1x1: true };
-    runChartBlurPass(warmSlot.sharpTex, null, 2, 2, { ...warmOnScreen, G: chartGeom('uhp', 2, 2, 0) });
-    runFastDiscBlurPass(warmSlot.sharpTex, null, 2, 2, warmOnScreen);
-    runFastPlaneBlurPass(warmSlot.sharpTex, null, 2, 2, warmOnScreen);
-    if (warmSlot.tmpSrgb) {
-      const to = { fbo: warmSlot.tmpFbo, tex: warmSlot.tmpTex, w: 2, h: 2 };
-      linearizeTex(warmSlot.sharpTex, 2, 2, to);
-      linearizeTex(warmSlot.sharpTex, 2, 2, to, warmSlot);     // (a lower tier's, for the first step of the quality)
-    }
+    gpuTimer.beginFrame(isMoving);
   }
 
   /** The gated shutter's own targets, at the size and the scales the pools were prepared for last. */
@@ -1060,7 +994,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function ensureSpherePass() {
-    if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady, srgb: isSrgbFboSupported() });
+    if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady, srgb: isSrgbFboSupported(), isShown: () => active, isNext: () => !told || told.isBall });
     return spherePass;
   }
 
@@ -1080,13 +1014,15 @@ export function createChainGL(overlayCanvas, opts = {}) {
     glCanvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       cancelAsyncJobs();
+      forgetTurns(gl);
       lost = true; ready = false; active = false;
-      srgbLinSlot = shownTarget = null;
+      srgbLinSlot = shownTarget = externalTmpSlot = null;
       clearAnchor();
       clearRingAnchor();
       resetPixelProbe();
       gpuTimer.onContextLost();
       glCanvas.style.visibility = 'hidden';
+      spherePass?.dispose(); spherePass = null;  // (now, and not once the context is back: then it refuses even to delete what was made before)
     });
     glCanvas.addEventListener('webglcontextrestored', () => {
       lost = false;
@@ -1328,7 +1264,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       && (G.chartId === DISC_ID ? !!flowDiscFastP : !!flowChartP)
     );
 
-    let targetW = wPx, targetH = hPx, sharpDrsSlot = null, keptSlot = null, asShown = null;
+    let targetW = wPx, targetH = hPx, keptSlot = null, asShown = null;
     if (useBlur && !useSlotBlur) {
       const sz = flowBlur.beginSharpTier(tierIdx);
       if (sz) { targetW = sz.w; targetH = sz.h; } else flowBlur.beginSharp(wPx, hPx);
@@ -1337,11 +1273,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
       keptSlot = useBlur ? chartSlotAt(tierIdx) : chartSlots[0];
       asShown = beginAsShown(keptSlot);
       targetW = (asShown || keptSlot).w; targetH = (asShown || keptSlot).h;
-    } else if (tierIdx > 0 && sharpScales[tierIdx] < 1 && sharpDrsSlots[tierIdx]) {
-      sharpDrsSlot = sharpDrsSlots[tierIdx];
-      targetW = sharpDrsSlot.w; targetH = sharpDrsSlot.h;
-      clearTarget(gl, sharpDrsSlot.sharpFbo, targetW, targetH);
     } else {
+      // (with no blur the picture has the screen's own pixels at every tier. Until Thu 24 Dec 2026 it was painted as small as the tier
+      // says: its edges, half ink in larger pixels, were darker and thinner, and the Weave lost 8 % of its light on his phone as a finger
+      // that had gone fast came to a stand, and had it back when the finger was lifted. The moving picture before it costs more.)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, wPx, hPx);
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
@@ -1382,20 +1317,12 @@ export function createChainGL(overlayCanvas, opts = {}) {
       gl.bindTexture(gl.TEXTURE_2D, null);
       savedAnchor = true;
       resetBlurMeta();
-    } else if (sharpDrsSlot) {
-      gl.disable(gl.SCISSOR_TEST);
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, sharpDrsSlot.sharpFbo);
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-      gl.viewport(0, 0, wPx, hPx);
-      gl.blitFramebuffer(0, 0, targetW, targetH, 0, 0, wPx, hPx, gl.COLOR_BUFFER_BIT, gl.LINEAR);
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-      resetBlurMeta();
     } else {
       resetBlurMeta();
     }
 
     const keptW = keptSlot ? keptSlot.w : targetW;             // (what is shown is as fine as the slot, whatever it was painted at)
-    lastDrsScale = useBlur ? keptW / wPx : sharpDrsSlot ? sharpScales[tierIdx] : 1.0;
+    lastDrsScale = useBlur ? keptW / wPx : 1.0;
     lastPxPerCss = dpr * (keptW / wPx);
     if (savedAnchor) {
       sharpAnchorSlot = activeChartSlot;
@@ -1609,34 +1536,42 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // Separate from sceneParams so an atlas field or magnification cannot
   // be inherited by the next overlay.
   const overlayParams = {};
-  /** Feed a sharp pattern canvas or native ink into the same WebGL2 shutter. */
-  function blurCanvas2D({
-    sourceCanvas, paintMesh, marks = null, W, H, dpr, cx, cy, Rpx, scaleE,
-    kind = 'H', chart = 'disc', euclidChart = 'plane', euclidGeom = null,
-    reuseRingAnchor = false, ringAnchorKey = '', ringAnchorTx = 0,
-    uhpAngle = 0, zoom = 1, deep = null, drsTier = 0, motion = null, travelPx = null, patScale = 1.0,
-  }) {
-    clearAnchor();
-    const failBlur2D = (resetMarks = false) => { resetBlurMeta(); resetDrewMeta(resetMarks || lastMarksInTex); return false; };
+  /**
+   * Does the shutter for a finished picture open on this motion, and how far does the picture go under it? null where it stays shut: no
+   * shutter for the chart, the deep camera, a step too short for one. The pane asks here before it paints a picture for it (opens2D).
+   */
+  function opening2D({ W, H, cx, cy, Rpx, scaleE, kind = 'H', chart = 'disc', euclidChart = 'plane', euclidGeom = null, uhpAngle = 0, zoom = 1, deep = null, motion = null, travelPx = null }) {
+    if (!ready || lost || !motion || !(motion.open > 0) || !W || !H) return null;
     const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom, kind === 'E' ? null : deep);
     const isRingE = kind === 'E' && euclidChart === 'ring' && !!euclidGeom;
-    const useFastBlur = !motion || !(motion.gate > 0), useChartBlur = kind === 'H' && G.chartId !== DISC_ID;
-    const blurCapable = hasShutter(useChartBlur, useFastBlur) && !(kind === 'H' && G.deep);
-    const marksOnly = !!marks?.marksOnly && !paintMesh;
-    const hasRingSlot = !!(reuseRingAnchor && isRingE && ringAnchorKey && ringAnchorMeta && ringAnchorMeta.key === ringAnchorKey && ringAnchorSlots[0]?.sharpTex);
-    const native = !!paintMesh || marksOnly;
-    if (!ready || lost || !blurCapable || (!sourceCanvas && !native && !hasRingSlot) || !motion || !(motion.open > 0) || !W || !H) return failBlur2D();
-
+    const useFastBlur = !(motion.gate > 0), useChartBlur = kind === 'H' && G.chartId !== DISC_ID;
+    if (!hasShutter(useChartBlur, useFastBlur) || (kind === 'H' && G.deep)) return null;
     const rawTravel = travelPx ?? (isRingE
       ? ringTravelPx(motion.X, motion.open, euclidGeom, W, H, G.cx, G.cy)
       : computeMotionTravel(kind, G, W, H, motion, scaleE));
-    if (rawTravel < 1.5) return failBlur2D();
+    if (rawTravel < 1.5) return null;
     const travel = travelPx != null && kind === 'H' ? (G.chartId === UHP_ID ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, motion.X, motion.open) : rawTravel) : rawTravel;
-    const ramp2d = blurOnsetRamp(travel);
-    if (ramp2d <= 0.02) return failBlur2D();
+    const ramp = blurOnsetRamp(travel);
+    return ramp > 0.02 ? { G, isRingE, useFastBlur, useChartBlur, travel, ramp } : null;
+  }
+  /** Feed a sharp pattern canvas or native ink into the same WebGL2 shutter. */
+  function blurCanvas2D(args) {
+    const {
+      sourceCanvas, paintMesh, marks = null, W, H, dpr, scaleE, kind = 'H', euclidChart = 'plane', euclidGeom = null,
+      reuseRingAnchor = false, ringAnchorKey = '', ringAnchorTx = 0, zoom = 1, drsTier = 0, motion = null, patScale = 1.0,
+    } = args;
+    clearAnchor();
+    const failBlur2D = (resetMarks = false) => { resetBlurMeta(); resetDrewMeta(resetMarks || lastMarksInTex); return false; };
+    const opened = opening2D(args);
+    if (!opened) return failBlur2D();
+    const { G, isRingE, useFastBlur, useChartBlur, travel, ramp } = opened;
+    const marksOnly = !!marks?.marksOnly && !paintMesh;
+    const hasRingSlot = !!(reuseRingAnchor && isRingE && ringAnchorKey && ringAnchorMeta && ringAnchorMeta.key === ringAnchorKey && ringAnchorSlots[0]?.sharpTex);
+    const native = !!paintMesh || marksOnly;
+    if (!sourceCanvas && !native && !hasRingSlot) return failBlur2D();
 
-    const motion2d = rampedMotion(motion, ramp2d);
-    const effTravel2d = travel * ramp2d;
+    const motion2d = rampedMotion(motion, ramp);
+    const effTravel2d = travel * ramp;
     const wPx = Math.max(2, Math.round(W * dpr)), hPx = Math.max(2, Math.round(H * dpr));
     ensureCanvasActive(wPx, hPx);
     ensureDrsPools(wPx, hPx, dpr);
@@ -1753,6 +1688,13 @@ export function createChainGL(overlayCanvas, opts = {}) {
     peekGL: () => (inited && ready && !lost ? gl : null),
     getGL: () => (ensureReady() ? gl : null),
     getEmptyVao: () => (ensureReady() ? emptyVao : null),
+    foresee,
+    /** Is the folding painter to have the picture at hand, of this kind of plane, once its programs are there? */
+    willFold: (kind) => (told && told.kind === kind ? told.folds : ''),
+    keepForRest: (draws) => { laterDraws.push(...draws); },
+    firstDraw: () => firstDraw(),
+    hasFirstDraws: () => ready && !lost && laterDraws.length > 0,
+    prepareShutter,
     prewarmAll(wPx = 0, hPx = 0, dpr = poolDpr) {
       // Both initialisation paths warm the programs before setting ready.
       if (!ensureReady() || !ready) return false;
@@ -1818,29 +1760,17 @@ export function createChainGL(overlayCanvas, opts = {}) {
       if (G.chartId === DISC_ID ? !flowDiscFastP : !flowChartP) return false;
       const wPx = Math.max(2, Math.round(W * dpr)), hPx = Math.max(2, Math.round(H * dpr));
       if (glCanvas.width !== wPx || glCanvas.height !== hPx) return false;
+      const travel = motion && !(motion.gate > 0) ? computeMotionTravel('H', G, W, H, motion) : 0, ramp = blurOnsetRamp(travel);
+      if (travel * ramp < MOVED_LEAST_BLUR_PX) return false;
       if (!active) { glCanvas.style.visibility = ''; active = true; }
       activeChartSlot = sharpAnchorSlot;
       chartSrcFlipped = !!meta.flipped;
       const srcRect = [meta.cx, H - meta.cy, meta.Rpx, 1.0];
-      const useBlur = !!(motion && motion.open > 0 && (!motion.gate || motion.gate <= 0));
-      const travel = useBlur ? computeMotionTravel('H', G, W, H, motion) : 0;
       gpuTimer.beginFrame(true);
       try {
-        if (useBlur && travel >= 1.5) {
-          const rRamp = blurOnsetRamp(travel);
-          const rMotion = rampedMotion(motion, rRamp);
-          const info = applyFastBlur({ isEuclid: false, G, gW: W, gH: H, scalePx: G.Rpx, dstW: wPx, dstH: hPx, dpr, motion: rMotion, travelPx: travel * rRamp, reprojPsu, srcRect });
-          if (!info) return false;
-          setBlurMetaFromInfo(info, motion.passes === 1 ? 1 : 2, motion.taps || 12);
-        } else {
-          blurPassOf(false, G)(sharpAnchorSlot.sharpTex, null, wPx, hPx, {
-            G, gW: W, gH: H, motion: null, tau0: 0, tau1: 0, taps: 1,
-            srcFlipY: chartSrcFlipped ? 1 : 0, srcLinear: sharpAnchorSlot.sharpSrgb ? 1 : 0, dstLinear: 0, dpr, reprojPsu, srcRect,
-          });
-          gl.bindVertexArray(null);
-          gl.bindTexture(gl.TEXTURE_2D, null);
-          resetBlurMeta();
-        }
+        const info = applyFastBlur({ isEuclid: false, G, gW: W, gH: H, scalePx: G.Rpx, dstW: wPx, dstH: hPx, dpr, motion: rampedMotion(motion, ramp), travelPx: travel * ramp, reprojPsu, srcRect });
+        if (!info) return false;
+        setBlurMetaFromInfo(info, motion.passes === 1 ? 1 : 2, motion.taps || 12);
       } finally {
         gpuTimer.endFrame();
       }
@@ -1853,7 +1783,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     render(args) {
       if (!ensureReady()) return false;
       lastSphereArgs = null; lastSphereFaceSize = 0; lastArgs = args;
-      gpuTimer.beginFrame(Boolean(args && args.motion && args.motion.open > 0));
+      beginPicture(Boolean(args && args.motion && args.motion.open > 0));
       try { return drawFrame(args); } finally { gpuTimer.endFrame(); }
     },
     renderSphere(args) {
@@ -1865,7 +1795,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       const { W, H, dpr } = args;
       ensureCanvasActive(Math.max(2, Math.round(W * dpr)), Math.max(2, Math.round(H * dpr)));
       const lowTier = lowTierNow();
-      gpuTimer.beginFrame(Boolean(args && args.motion && args.motion.open > 0));
+      beginPicture(Boolean(args && args.motion && args.motion.open > 0));
       let info;
       try { info = spherePass.render({ ...args, lowTier }); } finally { gpuTimer.endFrame(); }
       if (!info) return false;
@@ -1921,13 +1851,15 @@ export function createChainGL(overlayCanvas, opts = {}) {
         }
       }
     },
+    /** Would blurCanvas2D's shutter open, handed the same? Asked before a picture is painted for it (src/plan-pane.js). */
+    opens2D: (args) => ensureReady() && !!opening2D(args),
     blurCanvas2D(args) {
       if (!ensureReady()) return false;
       lastSphereFaceSize = 0;
       gpuTimer.beginFrame(Boolean(args && args.motion && args.motion.open > 0));
       try { return blurCanvas2D(args); } finally { gpuTimer.endFrame(); }
     },
-    beginGpuFrame: (isMoving = false) => gpuTimer.beginFrame(isMoving),
+    beginGpuFrame: (isMoving = false) => beginPicture(isMoving),
     endGpuFrame: () => gpuTimer.endFrame(),
     getGpuMetrics: () => gpuTimer.getMetrics(),
     resetGpuMonitor: () => gpuTimer.resetTimer(),

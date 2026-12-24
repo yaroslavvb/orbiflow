@@ -531,7 +531,7 @@ export function compactReportForStorage(entry) {
     tier: entry.tier, tierMin: entry.tierMin ?? entry.tier ?? 0, tierMax: entry.tierMax ?? entry.tier ?? 0,
     tierChanges: entry.tierChanges ?? 0, frames: entry.frames, skips: entry.skips, totalSkips: entry.totalSkips,
     ...(Number.isFinite(entry.lostRefreshes) ? { lostRefreshes: entry.lostRefreshes } : {}),
-    pops: entry.pops ?? 0, totalPops: entry.totalPops ?? 0, maxPopScore: entry.maxPopScore ?? 0,
+    pops: entry.pops ?? 0, totalPops: entry.totalPops ?? 0, ...(entry.popRule ? { popRule: entry.popRule } : {}), maxPopScore: entry.maxPopScore ?? 0,
     fidPpt: entry.fidPpt ?? null,
     by: entry.by, fps: entry.fps, hz: entry.hz, slowFrames: entry.slowFrames,
     ...(entry.stood ? { skipRule: entry.skipRule, skipRuns: entry.skipRuns, lostPictures: entry.lostPictures, fpsMotion: entry.fpsMotion, stood: entry.stood } : {}),
@@ -962,11 +962,11 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
 }
 
 const POP_DIAG_NUM_FIELDS = ['dFg', 'dSat', 'dRimL', 'dRimSat', 'dRimC', 'cv', 'zeroFrac',
-  'dInk', 'dOpp', 'blkColorDelta', 'dOuterRimC', 'd2Fine', 'prevStepPx', 'emaPx',
+  'dInk', 'dOpp', 'blkColorDelta', 'dOuterRimC', 'd2Fine', 'prevStepPx', 'emaPx', 'dtMs',
   'offsetPx', 'topPx', 'bottomPx', 'leftPx', 'rightPx', 'viewportW', 'viewportH', 'paneW', 'paneH', 'px', 'copies', 'lost', 'gained', 'x', 'y'];
 
 const HISTORY_NUMBERS = [...POP_DIAG_NUM_FIELDS, 'score', 'thresh', 'dL', 'dHF', 'dFine', 'handleErrorPx',
-  'durationMs', 'heldFrames', 'missedFrames', 'meanStepPx', 'maxStepPx', 'streak', 'dtMs', 'dP',
+  'durationMs', 'heldFrames', 'missedFrames', 'meanStepPx', 'maxStepPx', 'streak', 'dP',
   'samples', 'driftPx', 'dxPx', 'dyPx', 'lumaMean', 'lumaStd', 'topBlackFrac', 'whiteFrac',
   'topSharpness', 'seamScore', 'borderFgFrac', 'effectiveFps', 'freshFrames', 'staleFrames', 'displayHz'];
 

@@ -5,7 +5,7 @@
 // is one repeat of the print (torus-print.js, periodCell): where the copies have colours or times of their own that is more than one tile, for the donut wears no less.
 //
 // Until Thu 24 Dec 2026 the stage's own shader rolled it out, alone of all surfaces: it had no coloured edges, its copies came in another order, and the picture drew back to a third for them and then came
-// nearer again. Now it is a sheet among the others: the same edges (open-edges.js), the same copies (open-copies.js) and the same way of the eye (open-unfold.js, flatCopies and flatCamera).
+// nearer again. Now it is a sheet among the others: the same edges (open-edges.js), the same copies (open-copies.js) and the same way of the eye (open-flat.js).
 //
 //   torusSheet(model, cell)   -> the shape for that pass, as `printedUnfold` tells the others, or null. cell: the repeat (torusCell). It is made when the donut begins to open, and kept while the repeat stands so
 //        mesh.at(t)    1 the donut, 0 flat; its frame has x to the right, y up and z to the eye that looks at the open tile
@@ -21,7 +21,8 @@ import { I3, PLANES } from './three-planes.js';
 import { openCopies, seamsOf, waysOf } from './open-copies.js';
 import { edgesOf } from './open-edges.js';
 import { commaIn } from './open-comma.js';
-import { flatCamera, flatCopies, pictureOf, trimOf } from './open-unfold.js';
+import { flatCamera, flatCopies } from './open-flat.js';
+import { pictureOf, trimOf } from './open-unfold.js';
 import { inversePlane } from './printed-unfold.js';
 import { whole } from './in-steps.js';
 

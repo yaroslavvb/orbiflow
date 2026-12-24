@@ -18,6 +18,7 @@ const GREY = '#6b6b75';
  *              kind   'cone' | 'cusp' | 'seam' (out to a mirror, a funnel or a crown) | 'cross' (crosscap) | 'tube' (a handle's a) | 'waist' (its b) | 'sphere'
  *              label, feat   the name of the feature it makes (the picture shows no names: a pair is told by its colour)
  *              order         a cone point's order;   index, of   a point's number among the points, and how many there are
+ *              tips, first   of a seam to a mirror with corners: [{ at, order, color }], at: the stretch of the mirror that ends there; and the id of its first stretch
  *   order    the ids in the order they are zipped: the points, then the seams, then crosscaps, then each handle's a and b
  *   edges    how many edges the polygon has; free: how many of them are zipped to nothing
  *   parts    the stretch of the polygon each feature has, in order round it (zippieces.js cuts the patch there):
@@ -97,6 +98,7 @@ export function patchOf(feats) {
         orders: g.map((c) => (c.kind === 'halfFunnel' ? Infinity : (c.order ?? 2))),
         name: '∗' + g.map((c) => (c.kind === 'halfFunnel' ? '|' : orderSym(c.order))).join(''),
         color: g[0].color || GREY,
+        tips: g.map((c, at) => ({ at, order: c.order ?? 2, color: c.color || GREY })).filter(({ at }) => g[at].kind !== 'halfFunnel'),      // (a half funnel is no corner)
       });
     }
   }
@@ -137,7 +139,8 @@ export function patchOf(feats) {
     if (open) for (const t of roundRim(nCorners, open, n)) { tokens.push(t); free++; }
     else for (let s = 0; s < stretches; s++) { tokens.push('m' + n + (stretches > 1 ? 'x' + (s + 1) : '') + '!'); free++; }
     tokens.push(h + '-');
-    zips.set(h, { id: h, kind: 'seam', label: h, color: x.color || GREY, feat: sym, rim: rimKind, stretches, corners: nCorners, open });
+    const tips = open ? [] : x.tips || (x.orders || []).map((order, at) => ({ at, order, color: x.color || GREY })), first = tokens[tokens.indexOf(h) + 1].slice(0, -1);
+    zips.set(h, { id: h, kind: 'seam', label: h, color: x.color || GREY, feat: sym, rim: rimKind, stretches, corners: nCorners, open, tips, first });
     seams.push(h);
   });
   // Bare sphere '1' (no features at all): a two-edge digon zipped into a closed sphere

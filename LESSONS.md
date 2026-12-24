@@ -210,6 +210,11 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   `fff` still replaced the whole picture in one frame. Set the frame before a press beside the one after it.
 - **Read the thing he presses, and open it twice.** Three sections read a hidden element that only stores a key's drawing. And
   a list's form was measured where the list had stood the last time: the first press was right and every later one wrong.
+- **Press one spot twice, as a finger does.** A check asks the page where a key is before each press; a finger does not. With one
+  view fewer the views' list went from two columns to one on his phone in Spacesheep's frame (23 Dec), the page slid up 61 px for
+  it, and "3D globe" came under the finger: the second tap, meant to shut the list, chose the globe. Thirteen new checks had
+  passed. And they failed on a busy machine, for they measured the key while the page was still sliding back: measure a thing once
+  it has stood still for a few frames.
 - **A check that presses and then looks is too late on a busy machine.** Begin the look inside the page before the press, and
   read it afterwards. Give events the check makes a time of their own: by the machine's clock a quick hand was a slow one.
 - **The browser can give two frames one time.** After a slow first drawing Chrome called the page twice with the same time. A
@@ -367,6 +372,28 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 - **A still opened at its address is not the end of a play.** Since Sun 20 Dec 2026 a play of Unfold in the band ended on a torn picture, and every check opened the pattern by its address, where it was whole. Compare "opened at 1" with "played to 1" in every chart, and ask a map for the same place twice.
 - **When a reason to draw a frame sharp is taken away, try every jump again** (a key, the round key, an address, the page's bars), at rest, in a coast and in a play. Each new picture of the Jets had broken the shutter's chain, and that had hidden three jumps that would otherwise have been smeared (Unfold's sheet, Wed 23 Dec 2026).
 - **Time the first press of a visit, on a page where nothing was asked before.** It was the worst one on the way home, 56 to 75 ms, and repeated presses hide it. And when a cost leaves one act, compare whole visits: it may have moved to another act (Wed 23 Dec 2026).
+- **A check that takes any ink passes with the thing gone.** From 17 to 23 Dec 2026 the generators' marks over a ball that turned
+  under the Clocks lay on a canvas that the Clocks' own covered, until he said that they disappear. Three things had
+  said that all was well. The browser section on those marks asked for ink in the picture, and the scrolls have ink. The
+  marks' painter told the meter "drawn, exposed", which they were. And the sweep of 108 views that had looked at that very
+  canvas was a tool in no gate: the commit that hid the marks does not name it among its checks, and three days later it
+  was deleted as dead code. Ask for the light that the thing adds, the same motion with it and without
+  (`tools/check/helpers/marks-light.mjs`), and give a sweep its place among the sections.
+- **A name that is used and never declared passes a syntax check, the build and most tests.** The boot catches what an
+  address throws and opens the page's own surface, so for some hours of Thu 24 Dec 2026 every address of another surface
+  with `unf=` in it opened `∗642` without a word. `tools/undeclared.cjs` finds such names, and `test/undeclared.test.js`
+  asks it. The marks of a merge that was not ended are no fault of syntax either where they stand in a comment.
+- **Run the whole page in Node when its parts pass and the page does not.** The built page (`--no-minify`) on a stand-in
+  for the document and the card, as `tools/lib/page-tape.mjs` has one, opens an address in a second or two. So hundreds of
+  random walks through presses, prints and addresses fit into a quarter of an hour, where a browser takes half a minute for
+  one. It found work that never ended under an open Unfold, a leap at a second press of the key, and a link whose Pattern
+  came up out of the hand's reach. The readers of the code had seen none of the three.
+- **Look at the first picture beside the closed one.** Thirty films of surfaces that open had said that nothing changes
+  at the press. The colours of 23 did, and it showed only with the still of before the press in the same row.
+- **A guard is asked what one sees.** One that was to keep a tile from opening where its copies lie on one another
+  counted pairs of copies too near, and refused `oo` for two pairs that stood within the last pixel of the disc's rim.
+  It asks a hundred places of the picture on how many copies each lies. And the test before it had asked only whether
+  the numbers fit into a card: a tile with 294 of 400 places on no copy had passed.
 
 ## 3. Measuring motion
 
@@ -570,6 +597,12 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   none, so no shutter ran, while the ghost meter, which measures between two views, counted every ghost (Mon 14 Dec
   2026, n-1214-204840). A chart that moves by a view of its own carries that view's change into the frame's motion
   (`buildFrameMotion`, `motion.omega`).
+- **Far in on that ball its own middle and its edge are not in the picture.** Since Thu 24 Dec 2026 a zoom about a
+  pointer takes them up to half a million px away. Ten things still went by them, and all ten were right at a zoom of 1:
+  the shutters of the Jets, the Clocks and Ripples, the meters, the Jets' window of finer ink, a lit generator's marks,
+  Draw's first drawing, the keys' zoom, a turn with Shift, and the canvas's lines in 72 straight pieces round the ball.
+  Whoever asks a flat chart for `cx`, `Rpx` or `originScale` tries it at 1,000 times about a pointer beside infinity
+  (`test/zoom-end.test.js`, `test/far-in.test.js`).
 - **Two passes need their moments past the screen's edge.** The second pass fills between the first's moments only
   where it has all of its own. Near the edge the picture moves toward, a pixel's trail lies past the edge, and a
   shutter that left those moments out, in both passes, drew an outline there in copies a first pass's pitch apart, a
@@ -611,6 +644,19 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **A smear made of one sharp picture is taken from the middle of the way**, and that picture has to hold everything the way passes (`src/fluid-hyp-source.js`). From the end of the way, the light of the far half lay a few pixels wide at the rim. Judge a smear by the exact average of many sharp pictures along its own way, in points of a thousand that are plainly off, and not by its look.
 - **A still taken as a page comes to rest may be the stand-in's.** Until a painter's programs are made, the 2D canvas draws its picture, with other edges. A check that compares its first still with a later one waits for `orbiflow.waitShaders()` first. Peirce's failed for this when the programs moved out of the first picture, and it looked like a fault of the page (Thu 24 Dec 2026).
 - **"Mini does not have this" may mean that Mini lacks the part.** The liquid came from a finer picture of the ink that only the full version draws. Find the cause in the full version before you port anything.
+- **A pop is one picture that steps out of its own motion on both sides.** Two looks that stand seven pictures apart measure the motion between them. The old meter had 291 of its 321 pops from that (Thu 24 Dec 2026). Look at pictures that come one after the other, and try a meter in the rhythm in which a phone or an iPad looks as well, not only with every picture looked at.
+- **A recording made to try a rule on holds the looks of its hour.** When the look changes, record again before you explain a pop.
+- **A moving picture that is painted smaller weighs its averages by the window's pixels** and not by its own, or its light changes with its size. Measure the light with the glow off as well: a glow held down in motion hid half of it.
+- **A change to a page's first seconds is timed on the visit after as well**, for every painter. A wait that costs nothing beside a first draw costs a picture's time at each step once the card knows them all.
+- **A stand-in card has to say that a fence has passed.** One that answered with an empty object let every first draw wait out its limit of eight seconds, and one file of tests took fifteen minutes. A file that is suddenly slow is read before the suite is run again.
+- **The card's time for one pass needs that pass alone.** A timer round a whole frame also counts the wait for the frame before, and passes that overlap twice: on an M4 it said 165 ms where the passes took 52 (Thu 24 Dec 2026). Draw the pass some forty times into its own target, read one pixel back after each, and take the least. The least of 80 repeats to about a tenth on a machine full of other work.
+- **A shutter pays for a sine as many times as it has moments.** Work out where a pixel's point stood at five moments and lay a polynomial through them: the picture is the same, and Riemann's sphere took a third of the card's time (`chartWay`, `src/e-chart-motion.js`). Whether the way leaves the picture is asked once of the pixel, not of each moment.
+- **A change of the document made in an event is on the screen one picture before the canvas that is drawn for it.** The
+  page draws after the browser has taken its picture (`src/ahead.js`), so a pane that changed its size at the press showed
+  the old drawing stretched for one picture. Make such a change in the same task as the drawing.
+- **A painter that is lent takes its own state along.** The disc paints what the figure wears, and for that while it has
+  to put its own offset and zoom aside (`placed`, `putAside`, `takeBack` in `src/disc.js`); else the Pattern stood
+  elsewhere when it came back.
 
 ## 4. Numbers on the hyperbolic plane
 
@@ -648,6 +694,25 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   first triangle in its own frame, and take the next triangle as that matrix times one mirror
   (`trianglesWithin`, `src/famous-shapes.js`): 1e-11 at 5.
 - **Between two points that nearly meet there is no direction, only rounding.** A motion made from the direction of a step of a millionth turned the whole picture by up to 125 px, and more the further it had come from where it opened (Thu 24 Dec 2026). A short step is two half turns, about its middle and about its end, and those need no direction (`slideTwice`, `src/hyp.js`). Try steps down to 1e-12, and with the picture 8 units from home.
+- **What Unfold and Cut on one shape cost** (Wed 23 and Thu 24 Dec 2026). Each of these showed on a few surfaces of the
+  hundreds, and only once a sweep asked all of them.
+  - Walk by each hexagon's own middle (`geo.hc[y].verts`, `geo.nb[y][par][k].Mc`). In a frame whose origin lies at the
+    distance d every step loses e^(2d) · 1e-16, and after a cut far out the walk found no way at all.
+  - A tile is known again by its middle within a share of its height (`TileSet.slack`). Within a fixed 1e-6 a far one was
+    listed twice, and within the thousandth that cured that, two steps of a cusp were one.
+  - Two long ways to one copy differ by more than any slack. Tell the motion exactly, from the group's own words, before
+    you ask whether the copy is there (`src/open-exact.js`).
+  - To find the nearest copy ask all of them. A walk from neighbour to neighbour stops where each neighbour is farther,
+    8.6 from the nearest one on `ooo`.
+  - A sheet that is told in one piece from a far corner has no digits at its other end. Lay it about its own middle.
+  - A turn that begins just where an arc begins may be passed over by the last digit. Give the comparison a hair of slack.
+  - A mesh is cut by lines, so a new point may fall on an edge that is there, and both sides of a waist have to choose the
+    same place for it.
+  - A hexagon with a mirror along its middle stands in the pattern in both hands. Its place is not enough: ask its hand too.
+  - Do not probe at the middle of a triangle, for on a symmetric surface it lies on a line of the pattern. Take weights
+    that nobody would choose, 0.4, 0.33 and 0.27.
+  - The root of a surface's tree changes under a hand that drags the pattern. What is numbered from it changes with it: go
+    by the root that the surface opens with (`homeRoot`).
 
 ## 5. Adding a print
 

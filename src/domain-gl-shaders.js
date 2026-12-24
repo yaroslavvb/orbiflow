@@ -142,7 +142,7 @@ uniform highp sampler2D uField;
 uniform highp sampler2D uField2;
 uniform highp sampler2D uField3;
 uniform highp sampler2D uField4;
-uniform vec2 uBand[${BAND_MOST}];       // of each: half its width in the plane's unit, and the widest it is drawn, CSS px
+uniform vec3 uBand[${BAND_MOST}];       // of each: half its width in the plane's unit, and the widest and the least it is drawn, CSS px
 uniform vec3 uBandInk[${2 * BAND_MOST}];   // of each: its colour and its border's, in the atlas's light
 uniform float uBandLeast;  // the thinnest half width
 uniform float uBandOver;   // 1: the bands are laid over the atlas's picture, which has something beside them; 0: they stand for it
@@ -155,10 +155,11 @@ uniform vec4 uBandLaw;     // bandLaw: how far the widths have gone from the atl
 out vec4 o;
 ` + SRGB_GLSL + `
 // A band's width and what its border adds, as the other painter has them (chain-gl-shaders.js, RIBBON_WIDTH_GLSL, and
-// the passes of chain-gl-layers.js, drawRibbonsLayer, for a \`fine\` strand).
-vec2 bandWide(float w0, float most) {
-  float w = min(w0, most);
-  return vec2(w, max(0.34 * max(0.5, w), min(1.1, 0.55 * w0)));
+// the passes of chain-gl-layers.js, drawRibbonsLayer). least: nothing for a \`fine\` strand, whose border goes with it and
+// which pales under half a pixel. The Rings keep half a pixel, their ink and the whole of their border.
+vec2 bandWide(float w0, float most, float least) {
+  float w = clamp(w0, least, most);
+  return vec2(w, max(0.34 * max(0.5, w), least > 0.0 ? 1.1 : min(1.1, 0.55 * w0)));
 }
 // How far the nearest thin line lies, in the atlas's disc. Half way between two lines that run side by side the way to the
 // nearest turns round, from one texel to the next, and comes down to nothing between them, where no line is. So it is
@@ -192,9 +193,9 @@ vec4 bandsAt(vec2 uv, float k, float kb, vec3 qPic, vec2 dzDx, vec2 dzDy) {
     float off = d[i / 4][i % 4], rib2 = 2.0 * uBand[i].x, kHere = k;
     if (off > 2.0 * rib2) continue;   // (no band is as wide as that, and the field ends a little further out)
     if (uChart == 2) kHere = acrossKlein(uv, i, qPic, dzDx, dzDy);
-    vec2 w = bandWide(rib2 * kHere, uBand[i].y * uBandLaw.z);
+    vec2 w = bandWide(rib2 * kHere, uBand[i].y * uBandLaw.z, uBand[i].z);
     if (uBandLaw.x < 1.0 || uBandOver > 0.5) {
-      vec2 atlas = bandWide(rib2 * kb, uBand[i].y) * (kHere / kb);
+      vec2 atlas = bandWide(rib2 * kb, uBand[i].y, uBand[i].z) * (kHere / kb);
       w = mix(atlas, w, uBandLaw.x);
       if (uBandOver > 0.5) w = max(w, atlas);   // (or the atlas's own would look out from under it)
     }

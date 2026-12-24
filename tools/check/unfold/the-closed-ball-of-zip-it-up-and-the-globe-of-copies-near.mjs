@@ -1,5 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, open, rest } from '../harness.mjs';
+import { steppedAt } from '../helpers/stepped-at.mjs';
 
 // ---- where he was when he spoke of the unevenness, and the figures that were cut. (By the telemetry his iPad had 532 up
 // in Unfold at unf=0.973 until 20:34:18 and on the last step of Zip it up from 20:34:39 to 20:35:29, and the note is of
@@ -55,70 +56,80 @@ section('his note of Fri 11 Dec 2026, 20:35, where he was ("When I spin the sphe
   }
   ok(uneven.length === 0 && said.length === 4, 'at the iPad\'s size the closed ball of Zip it up shows one light at one place of its round, whichever way a hand has turned it: on 532, where he spoke, 432, 2222 and 23∞', uneven.length ? uneven.join('; ') : `(of 255, at 99 places in a hundred; places off by over 2, its points among them: ${said.join('; ')})`);
 
-  // -- the globe of copies, at his place of the journey and at its end. Through a crack in a copy the far side of the globe
-  // shows, in the sheet's other colour: a speck of teal with sand all round it. (The copies were made piece by piece, each
-  // with points of its own along their common edge: hundreds of specks in dashed lines, which came and went as it turned.)
+  // -- the globe of copies, at his place of the journey and a hair before its end, from where on the Pattern's own canvas has it. Through a crack in a copy, or between two, the far side of the globe shows,
+  // in the sheet's other colour, or the page itself: a speck of the one with the other all round it. (On paper the copies were made piece by piece, each with points of its own along their common edge:
+  // hundreds of specks in dashed lines, which came and went as it turned.) The stage's own picture is read, in the task that draws it. That the two colours are told apart by what is read, 3∗2 says: half of its
+  // copies come over a mirror, and show the other side
   const specks = [], seen = [];
-  for (const [sig, unf] of [['532', 0.973], ['532', 1], ['432', 0.973], ['332', 1], ['3*2', 1]]) {
+  for (const [sig, unf, both = false] of [['532', 0.973], ['532', 0.999999], ['432', 0.973], ['332', 0.999999], ['3*2', 0.999999, true]]) {
     await up(`k=${encodeURIComponent(sig)}&print=jets&tab=surface&coat=plane&unf=${unf}`);
     await P.waitForFunction(() => { const u = window.orbiflow.unfold.state(); return u.open && u.drawn && u.tile > 0; }, null, { timeout: 30000 });
     const n = await P.evaluate(async () => {
-      const O = window.orbiflow, home = O.stage.view; let all = 0, sheet = 0;
+      const O = window.orbiflow, home = O.stage.view, R = 6; let all = 0, near = 0, far = 0;
       for (const [az, el] of [[-2.689, -0.439], [0.239, -0.145], [1.4, 0.5], [2.9, 0.1], [-1.1, -0.7]]) {
         O.stage.view = { az, el }; await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
-        O.unfold.to(O.unfold.state().j); const { w, h, d } = window.__read('unfc');
-        const teal = (i) => d[i + 1] - d[i] > 24 && d[i + 2] - d[i] > 12, sand = (i) => d[i + 3] > 250 && d[i] - d[i + 2] > 30, R = 6;
+        O.unfold.to(O.unfold.state().j); O.stage.render(performance.now()); const { w, h, d } = window.__read('c3');
+        const teal = (i) => d[i + 3] > 250 && d[i + 1] - d[i] > 24 && d[i + 2] - d[i] > 12, sand = (i) => d[i + 3] > 250 && d[i] - d[i + 2] > 30, kind = (i) => (teal(i) ? 1 : sand(i) ? 2 : d[i + 3] < 128 ? 3 : 0);
+        let teals = 0, sands = 0;
         for (let y = R; y < h - R; y++) for (let x = R; x < w - R; x++) {
-          const i = 4 * (y * w + x); if (sand(i)) { sheet++; continue; } if (!teal(i)) continue;
-          if ([[R, 0], [-R, 0], [0, R], [0, -R], [5, 5], [-5, 5], [5, -5], [-5, -5]].every(([a, b]) => sand(i + 4 * (b * w + a)))) all++;
+          const i = 4 * (y * w + x), k = kind(i); if (k === 1) teals++; else if (k === 2) sands++; if (!k) continue;
+          const by = kind(i + 4 * R); if (by === k || by === 0 || by === 3) continue;
+          if ([[-R, 0], [0, R], [0, -R], [5, 5], [-5, 5], [5, -5], [-5, -5]].every(([a, b]) => kind(i + 4 * (b * w + a)) === by)) all++;
         }
+        near += Math.max(teals, sands); far += Math.min(teals, sands);
       }
       O.stage.view = home;
-      return { all, sheet };
+      return { all, near, far, own: O.unfold.state().own };
     });
-    seen.push(`${sig} at ${unf}: ${n.all}`);
-    if (!(n.all <= 3 && n.sheet > 300000)) specks.push(`${sig} at unf=${unf}: ${n.all} specks of the far side in ${n.sheet} px of the near one`);
+    seen.push(`${sig} at ${unf}: ${n.all}${both ? `, with ${n.near} and ${n.far} px of its two colours` : ''}`);
+    if (!(n.own && n.near > 300000 && n.all <= 3 && (!both || n.far > 300000))) specks.push(`${sig} at unf=${unf}: ${n.all} specks, ${n.near} px of the one side and ${n.far} of the other${n.own ? '' : ', and it is not the stage that has it'}`);
   }
-  ok(specks.length === 0, 'and the globe of copies has no crack, from five sides, at unf=0.973, where he spun 532, and at the end: 532, 432, 332 and 3∗2', specks.length ? specks.join('; ') : `(specks: ${seen.join('; ')})`);
-
-  // -- a surface that was cut. Cut and Unfold are pressed as he presses them; the other states are put up by their address.
-  // At every step of the first leg where two pictures are in sight, the page's figure and the sheet, they are one shape.
-  const cut = [], legs = [];
-  const leg = (name) => P.evaluate(async (name) => {
-    const O = window.orbiflow, U = O.unfold, s = U.state(), end = s.a * s.lam, W = 420, ink = ({ d }) => { const m = new Uint8Array(d.length / 4); for (let i = 0; i < m.length; i++) m[i] = d[4 * i + 3] > 127 ? 1 : 0; return m; };
-    let was = null, most = 0, least = 1, both = 0, pieces = 0;
-    for (let k = 0; k <= 40; k++) {
-      U.to((end * k) / 40); await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
-      const u = U.state(); O.stage.render(performance.now()); const A = ink(window.__read('c3', W)); U.to((end * k) / 40); const B = ink(window.__read('unfc', W)), M = new Uint8Array(A.length);
-      if (!k) pieces = O.stage.pose.pieces.length;
-      let one = 0, all = 0, diff = 0, sum = 0;
-      for (let i = 0; i < M.length; i++) { const a = u.page > 0.05 && A[i], b = u.guest > 0.05 && B[i]; M[i] = a || b ? 1 : 0; if (a || b) { all++; if (a && b) one++; } if (was && (M[i] || was[i])) { sum++; if (M[i] !== was[i]) diff++; } }
-      if (u.page > 0.15 && u.guest > 0.15) { both++; least = Math.min(least, one / Math.max(1, all)); }
-      if (was) most = Math.max(most, diff / Math.max(1, sum));
-      was = M;
-    }
-    const z = U.state();
-    return { name, lead: s.lead, secs: s.leadSeconds, gather: s.gatherSeconds || 0, pieces, most, least, both, bad: z.nonFinite, alone: z.page === 0 && z.guest === 1 };
-  }, name);
-  const judge = (r, parted) => { legs.push(`${r.name} ${r.gather.toFixed(1)} s`); if (!(r.lead !== 'fade' && Math.abs(r.secs - 2.4) < 1e-9 && r.gather > 0.4 && r.pieces === parted && r.both > 0 && r.least > 0.88 && r.most < 0.3 && r.bad === 0 && r.alone)) cut.push(`${r.name}: ${r.lead}, gathered in ${r.gather} s from ${r.pieces} pieces; where both are in sight they share ${(100 * r.least).toFixed(0)} % (${r.both} steps), and ${(100 * r.most).toFixed(0)} % of the outline changes at a step${r.alone ? '' : '; the sheet is not alone at the end'}`); };
-  await up('k=3333&print=jets&tab=surface&coat=plane');
-  await P.evaluate(() => window.orbiflow.setDecompose(true)); await waitFrames(P, 3);
-  await P.click('.feat[data-key="f0"]'); await P.click('.feat[data-key="f1"]'); await P.click('#cut'); await P.waitForTimeout(300); await rest(P);
-  const two = await P.evaluate(() => ({ pieces: window.orbiflow.stage.pose.pieces.length, cuts: window.orbiflow.state().cuts.map((c) => [c.len, c.tw].join()).join(' ') }));
-  await P.evaluate(() => window.orbiflow.unfold.open(0)); await P.waitForFunction(() => window.orbiflow.unfold.state().drawn, null, { timeout: 30000 });
-  judge(await leg('3333 cut in two'), 2);
-  await P.evaluate(() => window.orbiflow.unfold.close()); await P.waitForTimeout(500); await waitFrames(P, 3);
-  const back = await P.evaluate(() => ({ pieces: window.orbiflow.stage.pose.pieces.length, cuts: window.orbiflow.state().cuts.map((c) => [c.len, c.tw].join()).join(' ') }));
-  if (!(two.pieces === 2 && back.pieces === 2 && back.cuts === two.cuts)) cut.push(`shut, 3333 stands in ${back.pieces} pieces (${two.pieces} before), its cuts ${back.cuts} (${two.cuts})`);
-  for (const [name, hash, parted, rejoin] of [['twisted', 'k=3333&p=01a.a23&c=2.63392_0.3_1', 2], ['twisted and joined', 'k=3333&p=01a.a23&c=2.63392_0.3_1', 1, true], ['22222 in three', 'k=22222&p=01a.23b.ab4&c=2.12255_0_1/2.12255_0_2', 3], ['222f cut', 'k=222f', 2, 'cut']]) {
-    await up(hash + '&print=jets&tab=surface&coat=plane');
-    if (rejoin === true) { await P.evaluate(() => window.orbiflow.join(window.orbiflow.state().cuts[0].id)); await P.waitForTimeout(300); await rest(P); }
-    if (rejoin === 'cut') { await P.evaluate(() => window.orbiflow.setDecompose(true)); await waitFrames(P, 3); await P.click('.feat[data-key="f0"]'); await P.click('.feat[data-key="f1"]'); await P.click('#cut'); await P.waitForTimeout(300); await rest(P); }
-    await P.evaluate(() => window.orbiflow.unfold.open(0)); await P.waitForFunction(() => window.orbiflow.unfold.state().drawn, null, { timeout: 30000 });
-    judge(await leg(name), parted);
-    await P.evaluate(() => window.orbiflow.unfold.close()); await waitFrames(P, 2);
-  }
-  ok(cut.length === 0 && legs.length === 5, 'a surface that was cut comes together before its sheet opens, and nothing fades through another shape: 3333 cut with the scissors, twisted, and joined again after the Twist; 22222 in three; 222f cut. Shut, it stands cut as it was', cut.length ? cut.join('; ') : `(together in: ${legs.join('; ')})`);
+  ok(specks.length === 0, 'and the globe of copies has no crack, from five sides, at unf=0.973, where he spun 532, and just before the end: 532, 432, 332 and 3∗2', specks.length ? specks.join('; ') : `(specks: ${seen.join('; ')})`);
   await xc.close();
+
+  // -- a surface that is cut. Since Thu 24 Dec 2026 the figure stands open along its cuts for as long as the scissors are on (src/body-figure.js), and the press of Unfold puts them away: it comes together as it
+  // does when he puts them away himself, and only then does it open. (Until then its pieces stood apart, came together in half a second of the journey, and a sheet of paper came up over them.) So the journey
+  // waits until the last cuff has closed, no picture changes much from the one before, and nothing else than the page's own figure is there. Shut again it is whole, and has the cuts it had, with
+  // their Lengths and Twists. (With the press the cuts' cards go, and the figure has their part of the page too, at one stroke, as when the scissors are put away by their key: between two pictures of another
+  // room nothing is compared.) The page goes by a clock of its own, a sixtieth of a second to a picture
+  const cut = [], together = [];
+  for (const [name, hash] of [
+    ['3333 cut in two and twisted', 'k=3333&p=01a.a23&c=2.63392_0.3_1&coat=plane'], ['the same in its print', 'k=3333&p=01a.a23&c=2.63392_0.3_1&print=quotient'],
+    ['22222 in three', 'k=22222&p=01a.23b.ab4&c=2.12255_0_1/2.12255_0_2&coat=plane'], ['222f cut', 'k=222f&coat=plane'],
+  ]) {
+    const { ctx, page: Q } = await steppedAt(safari, hash + '&tab=surface&dec=1&theme=dark', '', false);
+    const r = await Q.evaluate(async () => {
+      const S = window.__step, W = 420, cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+      for (let n = 0, still = 0; n < 900 && still < 30; n++) { await S.frame(); const s = window.orbiflow.state(); still = s.moving || s.settling ? 0 : still + 1; }
+      const O = window.orbiflow, U = O.unfold, cuts = () => O.state().cuts.map((c) => [c.len, c.tw].join()).join(' ');
+      const ink = () => { O.stage.render(performance.now()); const c = document.getElementById('c3'), h = Math.round((W * c.height) / c.width); cv.width = W; cv.height = h; g.clearRect(0, 0, W, h); g.drawImage(c, 0, 0, W, h); const { data: d } = g.getImageData(0, 0, W, h), m = new Uint8Array(W * h); for (let i = 0; i < m.length; i++) m[i] = d[4 * i + 3] > 127 ? 1 : 0; return m; };
+      const change = (A, B) => { let one = 0, all = 0; for (let i = 0; i < A.length; i++) if (A[i] || B[i]) { all++; if (A[i] !== B[i]) one++; } return one / Math.max(1, all); };
+      const had = cuts(), apart = O.stage.cuff().at, room = () => { const r = document.getElementById('c3').getBoundingClientRect(), c = O.stage.camera(); return [r.left, r.width, r.height, c.openAspect.toFixed(3), c.shiftX.toFixed(3)].join(); };
+      let was = ink(), in_ = room(), rooms = 0, most = 0, closed = 0, sets = 0, back = false, soon = 0, other = 0, last = apart;
+      document.getElementById('unf-open').click();
+      for (let n = 1; n < 1500 && (!sets || n < sets + 60); n++) {
+        await S.frame();
+        const u = U.state(), at = O.stage.cuff().at, now = ink();
+        if (at > last + 1e-9) back = true;
+        last = at;
+        if (!closed && at === 0) closed = n;
+        if (!sets && u.j > 0) sets = n;
+        if (u.j > 0 && at > 0) soon++;
+        if (u.page !== 1 || u.guest !== 0) other++;
+        const r = room(); if (r === in_) most = Math.max(most, change(was, now)); else { rooms++; in_ = r; }
+        was = now;
+      }
+      const s = U.state();
+      U.close(); await S.frames(40);
+      const whole = O.stage.cuff().at === 0 && !U.state().open && cuts() === had;
+      O.setDecompose(true); await S.frames(40);
+      return { rooms, apart, own: s.own, bad: s.nonFinite, most, closed, sets, back, soon, other, whole, again: O.stage.cuff().at === 1 && cuts() === had, had };
+    });
+    together.push(`${name} ${r.closed} pictures after the press, on its way ${r.sets} after it, at most ${(100 * r.most).toFixed(1)} % of its outline from one to the next`);
+    if (!(r.apart === 1 && r.own && r.bad === 0 && r.closed > 10 && r.closed < 60 && r.sets >= r.closed && !r.back && r.soon === 0 && r.other === 0 && r.rooms <= 2 && r.most < 0.1 && r.whole && r.again))
+      cut.push(`${name}: stood ${r.apart} apart, together after ${r.closed} pictures${r.back ? ' (and came apart again on the way)' : ''}, on its way after ${r.sets}; ${r.soon} pictures of its way still apart, ${r.other} with something else than the page's own figure, own ${r.own}, ${r.bad} bad points; ${(100 * r.most).toFixed(1)} % of its outline changes at a step, the room ${r.rooms} times; shut ${r.whole ? 'whole' : 'not whole, or its cuts are others'}, and with the scissors on again ${r.again ? 'cut as it was' : 'not as it was'} (${r.had})`);
+    await ctx.close();
+  }
+  ok(cut.length === 0 && together.length === 4, 'a surface that is cut comes together before it opens, by small steps, and it alone is there: 3333 in two and twisted, bare and in its print; 22222 in three; 222f cut. Shut it is whole, and the scissors find it cut as it was', cut.length ? cut.join('; ') : `(together: ${together.join('; ')})`);
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
 }, 30);

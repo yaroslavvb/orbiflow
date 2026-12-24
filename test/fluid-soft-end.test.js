@@ -287,6 +287,38 @@ test('only dark Jets use a black ground in still and moving views', () => {
   } finally { restore(); }
 });
 
+test('on the light ground the glow of a moving picture goes by how far it goes in the plane\'s own unit: alike on every chart and at every size, and whole at rest, on the dark ground and on a ball', () => {
+  // (as strong as at rest it made the moving Jets of the light theme 1 to 9 % lighter than those at rest. By the way of the picture's
+  //  fastest place, in pixels, they were as much too dark on the half-plane, on Klein's disc and zoomed 3 times: Thu 24 Dec 2026)
+  const { f, draws, size: [W, H], wait, restore } = flatEngine('tablet'), E = (x) => ({ kind: 'E', Vi: [1, 0, x, 0, 1, 0] }), V = defaultRiemannView('wallpaper');
+  try {
+    resetFlags();
+    const glow = (o) => { draws.length = 0; wait(400); assert.ok(f.render({ W, H, dpr: 2, jets: true, dark: false, ...o })); const d = draws.filter((x) => 'uIntensity' in x.u); assert.equal(d.length, 1, 'one glow a picture'); return d[0].u.uIntensity; };
+    // (one step and no soft end, so that every chart is exposed over the same way)
+    const moved = { open: 1, taps: 8, exposed: 1, shutter: 1 }, rule = (way) => 0.10 / (1 + 0.85 * way / (way + 0.22)), near = (is, want, label) => assert.ok(Math.abs(is - want) < 5e-4, `${label}: ${is}, not ${want}`);
+    const H0 = { kind: 'H', M: I3, flip: false }, slide = (a) => ({ kind: 'H', M: boost(a, 0.3), flip: false }), S0 = { kind: 'S', view: I3 };
+    const ways = [0.05, 0.12, 0.5];
+    f.setDomain(buildFluidDomain(makeModel(parseSignature('3333'))), { preserve: false, burst: false });
+    for (const [chart, zoom] of [['disc', 1], ['disc', 3], ['klein', 1], ['uhp', 1], ['band', 1]]) {
+      const at = { chart, zoom, picToDom: H0 }, label = `3333 ${chart} at ${zoom}`; near(glow(at), 0.10, `${label}, at rest`);
+      for (const a of ways) { near(glow({ ...at, ...moved, before: slide(a) }), rule(a), `${label}, by ${a}`); near(glow({ ...at, ...moved, before: slide(a), dark: true }), 0.36, `${label}, dark`); }
+    }
+    // (a turn about the middle and a zoom, by as much as they are; a half-plane that goes sideways slides and turns at once, and counts once)
+    near(glow({ chart: 'disc', picToDom: H0, ...moved, before: { kind: 'H', M: spin(0.2), flip: false } }), rule(0.2), 'a turn');
+    near(glow({ chart: 'disc', picToDom: H0, ...moved, zooming: true, before: { ...H0, zoomLogDelta: 0.06, zoomOffsetX: 0, zoomOffsetY: 0 } }), rule(0.06), 'a zoom');
+    near(glow({ chart: 'uhp', picToDom: H0, ...moved, before: { kind: 'H', M: psuToSO21Mat(genExp({ k: 0.1, br: 0, bi: 0.1 }, 1)), flip: false } }), rule(0.2), 'a half-plane sideways');
+    f.setDomain(buildFluidDomain(makeModel(parseSignature('2222'))), { preserve: false, burst: false });
+    for (const chart of ['plane', 'proj']) {
+      const at = { chart, subtype: 'wallpaper', zoom: 1, scaleE: 100, picToDom: E(0) }; near(glow(at), 0.10, `2222 ${chart}, at rest`);
+      const all = ways.map((a) => glow({ ...at, ...moved, before: E(a) })); assert.ok(all[0] < 0.0995 && all[1] < all[0] && all[2] < all[1], `2222 ${chart}: ${all}`);
+      if (chart === 'plane') ways.forEach((a, i) => near(all[i], rule(a / 4), `2222 ${chart}, by ${a}`));   // (a flat pattern's unit is a quarter of the curved plane's, beside its streams)
+    }
+    near(glow({ chart: 'riemann', subtype: 'wallpaper', picToDom: E(0), riemannView: mul(V, yaw(0.2)), ...moved, before: { ...E(0), riemannView: V } }), 0.10, 'Riemann\'s sphere, turning');
+    f.setDomain(buildFluidDomain(makeModel('*532')), { burst: false });
+    near(glow({ chart: 'globe', picToDom: S0, ...moved, before: { kind: 'S', view: yaw(0.1) } }), 0.10, 'the globe, turning');
+  } finally { resetFlags(); restore(); }
+});
+
 /**
  * The light of passes laid one in another: `passes` from the first to the last, each a list of moments [steps back,
  * weight], put together and held against the exposure's shape over a step `part` long with a soft end of `soft` of it.

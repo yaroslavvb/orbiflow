@@ -2,6 +2,7 @@
 import { checkDetectorFilters } from './dashboard-detectors.js';
 import { checkOverload } from './dashboard-overload.js';
 import { checkCadence } from './dashboard-cadence.js';
+import { checkPopCounts } from './dashboard-pops.js';
 import { interactionFromEpisodes } from '../src/interaction.js';
 import { pick } from '../../tools/lib/devices.mjs';
 import assert from 'node:assert/strict';
@@ -1277,6 +1278,8 @@ async function run() {
       await checkOverload({ context, baseUrl, phone, laptop, screenshotDir: SCREENSHOT_DIR });
       console.log('PASS: overload recovery, partial results, single-flight filters and lazy swipe analysis');
       if (process.argv.includes('--overload')) return;
+      await checkPopCounts({ context, baseUrl, phone, laptop, screenshotDir: SCREENSHOT_DIR });
+      console.log('PASS: the old count of pops and the new one are told apart');
     }
     if (!process.argv.includes('--quota') && !process.argv.includes('--cadence')) {
       await checkEpisodeLinks(page, baseUrl, store, requests, phone);

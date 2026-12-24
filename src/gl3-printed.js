@@ -15,6 +15,7 @@ import { GLOBE_LIGHT_GLSL } from './sphere-gl-shaders.js';
 import { globeLightInk, rimInk } from './marks.js';
 import { liftOf, skinParts, skinStart } from './skin-print.js';
 import { WHOLE } from './open-shape.js';
+import { fadeCol } from './gl3-mesh.js';
 import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
 import { beyondInk } from './open-beyond.js';
@@ -270,6 +271,12 @@ uniform int uEnds, uEndPart;
 uniform vec4 uEndAt[ENDS], uEndWay[ENDS];
 // (so much of the bare figure is to stand over this one: gl3.js, bareLeft. Where that is half gone itself the two would be there twice)
 uniform float uOver;
+uniform vec4 uPale;                                       // the colour that a flat surface's end pales into under Plain, and how far
+uniform mat3 uPlace;
+// Is it the front of the sheet that is seen here? A copy that lies on the globe shows it on the near half, or its back if it came over a mirror, and so says the place itself. (Along a copy's border there are
+// triangles that are as thin as a hair and stand steep. Near the globe's rim they turned their back to the eye, and there were hairs of the other colour)
+bool foreseen() { return uCopies && uFrame.z < 0. ? (vBall.z > 0.) == (determinant(uPlace) > 0.) : gl_FrontFacing; }
+vec3 paled(vec3 c) { return mix(c, uPale.rgb, uPale.a*(1. - min(1., vT.x))); }
 float endLeft(vec3 p) {
   if (uEndPart == 0) return 1.;
   float left = uEnds < 0 && vT.x < .998 ? vT.x : 1.;
@@ -379,6 +386,10 @@ const GATHERS = 0.5;
  * shows its other side here and there: so the tile comes over the figure in the first hundredth of the way, and goes as it shuts. (The bare figures have the same: gl3.js, bareLeft)
  */
 const SHUT_TILL = 0.02;
+/** The copies fewer sides away from the tile than this are the near ones. */
+const NEAR = 3;
+/** How far a flat surface's end pales in the bare figure (gl3-shaders.js, vT.y 2). */
+const PALE = 0.72;
 function shutLeft({ shape, t, plain }) {
   const x = plain && shape.opens && shape.turns && shape.closed?.figure ? 1 - (1 - t) / SHUT_TILL : 0;
   return x > 0 ? x * x * (3 - 2 * x) : 0;
@@ -423,6 +434,18 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     last = m; time = t; step = steps;
   }
   const put = (slot, M) => gl.uniformMatrix3fv(slot, false, M);
+  /** The tile of the disc, which is on the card already, with its corners moved by M: a layout of its own, whose triangles are the tile's. */
+  const lone = { vao: null, uv: gl.createBuffer(), at: new Float32Array(0) };
+  function placed({ uv }, M) {
+    if (!lone.vao) { lone.vao = layout(buffers[0], buffers[1], lone.uv, buffers[0]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[3]); }
+    if (lone.at.length !== uv.length) lone.at = new Float32Array(uv.length);
+    for (let i = 0; i < uv.length; i += 2) {
+      const x = 2 * uv[i], y = 2 * uv[i + 1], z = 1 + (x * x + y * y) / 4, a = M[0] * x + M[1] * y + M[2] * z, b = M[3] * x + M[4] * y + M[5] * z, c = M[6] * x + M[7] * y + M[8] * z, w = c + Math.sqrt(Math.max(0, c * c - a * a - b * b));
+      lone.at[i] = a / w; lone.at[i + 1] = b / w;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, lone.uv); gl.bufferData(gl.ARRAY_BUFFER, lone.at, gl.DYNAMIC_DRAW);
+    return lone.vao;
+  }
   // (a mesh of more than 65535 points has indices of 32 bits: handle-sheet.js, indicesOf)
   const triangles = (tri, count = tri.length) => gl.drawElements(gl.TRIANGLES, count, tri.BYTES_PER_ELEMENT === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
   // The VAO already has positions and normals at the hull shader's slots.
@@ -498,12 +521,13 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
     seat = t > 0 ? null : { x: w * (1 + f.shift[0]) / 2, y: h * (1 - f.shift[1]) / 2, unit: (w * f.x / 2) * (copy || !f.kappa ? 1 : shape.copies?.grown?.(0) ?? 1), M: f.kappa || !f.camera ? I3 : f.camera };
     // (a strip and a rosette do not fill the plane: what is there beside them is no sheet, and a rule says where the strip's print ends)
-    const alone = !!shape.fades && !f.disc && (plain || !!wear?.on);
+    const alone = !!shape.fades && !f.disc && (plain || !!wear?.on), beside = !!shape.fades && !f.disc && !alone;
     // (at the end: the copies whose edges are drawn, of a small tile a net of thousands; and those that are drawn themselves, where the whole print is on no one sheet)
     const last = f.ball && tile >= LANDS[-1], all = f.full || last || frame.lines, net = (all && shape.net?.(f.mid)) || null, whole = all && !(net && !plain) ? shape.whole?.(f.mid) ?? shape.copies : null;
-    const late = f.full && f.disc && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1;
-    // (past the waist of a funnel no copy lies, however many there are: what the pattern has there comes up over the last picture of them)
-    const past = late < 1 && shape.edges?.goesOn;
+    const comes = f.full && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1, late = f.disc ? comes : 1;
+    // (past the waist of a funnel no copy lies, however many there are, nor beside a strip: what the pattern has there comes up over the last picture of them. Beside a strip of stones that is their
+    // ground, and until Thu 24 Dec 2026 a third of the pane went black at a stroke)
+    const past = comes < 1 && (f.disc ? shape.edges?.goesOn : beside);
     const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over, over ? net ?? whole : shape.copies, late); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
     gl.useProgram(p); common(program);
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
@@ -546,7 +570,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     put(u.uSource, plain ? I3 : f.read);
     if (frame.lines && !(frame.gone < 1)) { if (pen) edging(true, 1); return; }
     if (f.full) {
-      const gone = past ? 1 - late : frame.gone > 0 ? frame.gone : 0;
+      const gone = past ? 1 - comes : frame.gone > 0 ? frame.gone : 0;
       if (past) { gl.depthMask(false); gl.uniform1i(u.uSheet, 0); copiesOver(1); gl.uniform1i(u.uSheet, 1); gl.depthMask(true); put(u.uSource, plain ? I3 : f.read); motif(shape.turns ? 0.5 : 0, NONE); }
       if (gone) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, gone); }
       if (worn) {
@@ -573,7 +597,10 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       put(u.uAxes, axes);
       if (u.uCentre) gl.uniform3fv(u.uCentre, at);
       put(u.uPlace, way);
-      const ends = t === 1 ? (shape.ends || []).slice(0, ENDS) : [], fading = ends.length > 0 || (opens && shape.fades && t > 1 - WHOLE);
+      const ends = t === 1 ? (shape.ends || []).slice(0, ENDS) : [], fades = opens && shape.fades && t > 1 - WHOLE;
+      // (under Plain a flat surface's end pales into the page's own colour and stays solid, and what lies behind it does not show through. As it opens it begins as that)
+      const pales = fades && plain && !f.kappa, fading = !pales && (ends.length > 0 || fades);
+      if (pales) gl.uniform4f(u.uPale, ...fadeCol(theme), PALE);
       const all = () => {
         if (worn) drawParts(dress(m, shape, wear.rule), ({ start }) => wear.from(u, start));
         else if (frame.fine && sharp?.sound(frame.fine.pictures.length)) {
@@ -600,15 +627,22 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       }
       all();
       if (fading) {
-        // (over what stands behind, and of each end only what is nearest the eye, as gl3.js, paint, has the bare figure's)
+        // (over what stands behind, and of each end only what is nearest the eye, as gl3.js, paint, has the bare figure's. But of an end as wide as its tube both walls, the far one first, which is seen from
+        // inside: else that was there at a stroke, behind the near one, as far as it had not begun to pale itself)
+        const walls = ends.some((x) => x.wide) ? [gl.FRONT, gl.BACK] : [0];
         gl.uniform1i(u.uEndPart, 2);
         gl.depthFunc(gl.LEQUAL);
-        gl.colorMask(false, false, false, false); all(); gl.colorMask(true, true, true, true);
-        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); all(); gl.disable(gl.BLEND);
+        for (const other of walls) {
+          if (other) { gl.enable(gl.CULL_FACE); gl.cullFace(other); }
+          gl.colorMask(false, false, false, false); all(); gl.colorMask(true, true, true, true);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); all(); gl.disable(gl.BLEND);
+        }
+        gl.disable(gl.CULL_FACE);
         gl.depthFunc(gl.LESS);
         gl.uniform1i(u.uEndPart, 0);
       }
       if (shut) { gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform1f(u.uGone, 0); }
+      if (pales) gl.uniform4f(u.uPale, 0, 0, 0, 0);
       const cuffs = (t === 1 && theme && shape.figure?.cuffs(theme, chosen)) || [];
       if (cuffs.length) {
         gl.bindVertexArray(vao);
@@ -654,7 +688,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       if (resting) {
         const first = Math.min(resting, shape.copies.count);
         // (all those that rest under Plain together, as the landed ones are above; the ones that the opening had not planned come up)
-        const rest = (from, to, gone) => many.draw(f, { flat: shape.flat, copies, from, to, camera: f.camera, depth: (to - 0.75)/copies.count, side: shape.side, comma: shape.comma, inks: [theme.front, theme.back], gone });
+        const rest = (from, to, gone) => many.draw(f, { flat: shape.flat, copies, landed: shape.landed, from, to, camera: f.camera, depth: (to - 0.75)/copies.count, side: shape.side, comma: shape.comma, inks: [theme.front, theme.back], gone });
         rest(0, first, frame.gone > 0 ? frame.gone : 0);
         if (late < 1 && resting > first) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
         rest(first, resting, late < 1 ? 1 - late : frame.gone > 0 ? frame.gone : 0);
@@ -663,23 +697,30 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       for (let i = still?.count ?? resting; i < copies.count; ++i) {
         const placement = copies.at(i, made);
         if (late < 1 && i === shape.copies.count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, 1 - late); }
+        if (!placement) continue;
+        // (one that turns over a mirror stands upright first, a sliver along an arc, and in long triangles it went out over that: the near ones, large as they are, are drawn in small ones, open-fine.js)
+        const single = shape.landed?.worn?.[i] === 2, m = shape.fine && !single && copies.depth(i) < NEAR && Math.abs(det(placement)) < 1 - 1e-6 ? shape.fine : shape.flat;
+        upload(m, t);
         // (a copy on its way shows the ink of the place it will land on)
-        if (placement) lay(shape.flat, placement, own ?? copies.at(i, 1), layerOf(i, copies.count), () => landing(shape, wear.rule, i));
+        lay(m, placement, own ?? copies.at(i, 1), layerOf(i, copies.count), () => landing(shape, wear.rule, i), undefined, single);
       }
       if (late < 1) { gl.disable(gl.BLEND); gl.uniform1f(u.uGone, 0); }
     }
     // (from: where the way of its places begins, told in its own disc, for a print that is a rule)
-    function lay(m, placement, rest, depth, from, count) {
+    // (single: a copy that the card's numbers would tear, and its places are reckoned here: open-landed.js, TORN)
+    function lay(m, placement, rest, depth, from, count, single = false) {
       // (read where the place lies in the picture. The sheet's own way there, f.read, begins on the screen: with it the copies under a horn's or a funnel's last picture showed the print a second time, turned)
       const at = product(f.camera, placement), read = plain ? rest : product(shape.view, rest), size = Math.abs(det(placement)), turning = f.kappa > 0 && size < 1 - 1e-6;
       if (size < 0.01 && !f.ball) return;          // (seen from the side)
       const back = f.ball ? null : turning ? inv3(at) : undo(at);
       if (u.uTurning) gl.uniform1i(u.uTurning, +turning);
-      put(u.uPlace, at);
+      put(u.uPlace, single ? I3 : at);
       put(u.uSource, f.kappa > 0 ? product(read, back) : read);
       if (worn) { const { M, at: begins, R } = from(); wear.from(u, { M: back ? product(M, back) : M, at: begins, R, turning }); }
       gl.uniform1f(u.uDepth, depth);
+      if (single) gl.bindVertexArray(placed(m, at));
       triangles(m.tri, count);
+      if (single) gl.bindVertexArray(vao);
     }
   }
   /** Where a place of the flat picture stands as it was last drawn, css px: of the disc itself, whose radius is one, or of the plane that the tile lies in. null while the figure is still on its way. */

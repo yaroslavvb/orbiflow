@@ -5,18 +5,12 @@
 
 import { cutsOf, piecesOf } from './model.js';
 import { keyOf } from './tree.js';
-import { chartZoomMin, chartZoomMax, isRadialChart } from './chart.js';
+import { chartZoomMin, chartZoomMax, isRadialChart, ZOOM_MIN, ZOOM_MAX } from './chart.js';
 import { sphereSubtype } from './sphere-chart.js';
-import { euclidSubtype, isRosette } from './euclid-chart.js';
+import { euclidSubtype, euclidZoomMax, isRosette } from './euclid-chart.js';
 import { ROSETTE_ZOOM_MIN, rosetteLocked } from './euclid-rosette.js';
 import { radialViewDraws } from './plan-views.js';
 import { figureStyle, isStrands, isFlow, isWoven } from './print-kinds.js';
-
-const PAT_ZOOM_MIN = 0.35;
-/** The most a flat or a round pattern is magnified; the hyperbolic plane's charts have a rule of their own (chart.js, chartZoomMax). */
-export const PAT_ZOOM_MAX = 8;
-/** … and a frieze on the ring, where the strip closes on itself. */
-const RING_ZOOM_MAX = 3.2;
 
 /** A cut that came with the surface (a handle's waist, a mirror, a crown's neck): its card has no Join. */
 export const isFixedCut = (c) => !!(c && (c.o !== undefined || c.mir !== undefined || c.crown !== undefined || c.cross !== undefined || c.arc !== undefined || c.halfFunnel !== undefined || c.elementary || c.twoCrown || c.fixed));
@@ -58,10 +52,10 @@ export function createPageAsk(page, { fluidHasPiece }) {
   const renderMarks = () => !paintingTorus() && marksOn();
   /** Whether `chart` is a radial view that does not draw the print that is up: which do is the plan's to say (plan-views.js, radialViewDraws). */
   const radialRefused = (chart) => isKind('H') && isRadialChart(chart) && !radialViewDraws(page.print.kind);
-  /** The least and the most that the pattern is magnified, and a number brought between the two. */
-  const patZoomMin = () => (isRosette(page.view.m) ? Math.max(PAT_ZOOM_MIN, ROSETTE_ZOOM_MIN) : isKind('H') ? Math.max(PAT_ZOOM_MIN, chartZoomMin(page.view.chartKind)) : PAT_ZOOM_MIN);
-  const patZoomMax = (kind = (page.view.m ? page.view.m.kind : 'H')) => (kind === 'H' ? chartZoomMax(page.view.chartKind) : kind === 'E' && activeEuclidChart() === 'ring' ? RING_ZOOM_MAX : PAT_ZOOM_MAX);
-  const clampPatZoom = (z, kind) => (Number.isFinite(z) && z > 0 ? Math.max(PAT_ZOOM_MIN, Math.min(patZoomMax(kind), z)) : 1);
+  /** The least and the most that the pattern is magnified in the chart it is in, and a number brought between the two. (Where a hand's own zoom of a flat pattern ends goes by the place it zooms about: page-camera.js, zoomEnd.) */
+  const patZoomMin = () => (isRosette(page.view.m) ? Math.max(ZOOM_MIN, ROSETTE_ZOOM_MIN) : isKind('H') ? Math.max(ZOOM_MIN, chartZoomMin(page.view.chartKind)) : ZOOM_MIN);
+  const patZoomMax = () => (isKind('H') ? chartZoomMax(page.view.chartKind) : isKind('E') ? euclidZoomMax(activeEuclidChart(), euclidSubtype(page.view.m)) : ZOOM_MAX);
+  const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(patZoomMin(), Math.min(patZoomMax(), z)) : 1);
   /** A rosette that a hand turns about its middle and does not slide (euclid-rosette.js, rosetteLocked). */
   const lockedRosette = () => isRosette(page.view.m) && activeEuclidChart() === 'plane' && rosetteLocked(page.view.m.st.rosette);
 

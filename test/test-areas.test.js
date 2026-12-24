@@ -607,8 +607,9 @@ test("the map: its ids are registered sections or retired ones, and every regist
 test('the map: smoke and always name unit files that are there', () => {
   const map = readMap(ROOT);
   for (const f of [...map.smoke.units, ...map.always]) assert.ok(isUnitFile(f) && fs.existsSync(path.join(ROOT, f)), f);
-  // (the four that list a folder, and the sweep that keeps every driven browser away from the collector: it reads every tool and test)
-  assert.deepEqual(map.always, ['test/pacer-beats.test.js', 'test/stage-none.test.js', 'test/no-device-ids.test.js', 'tools/jerk-daily/test/no-private.test.mjs', 'test/collector-guard.test.js']);
+  // (the four that list a folder; the sweep that keeps every driven browser away from the collector, which reads every tool and test; and the finder of names that nobody declares and of a merge's marks,
+  // which reads every file there is)
+  assert.deepEqual(map.always, ['test/pacer-beats.test.js', 'test/stage-none.test.js', 'test/no-device-ids.test.js', 'tools/jerk-daily/test/no-private.test.mjs', 'test/collector-guard.test.js', 'test/undeclared.test.js']);
 });
 
 test('the map: what a changed file is, on fixed inputs', () => {

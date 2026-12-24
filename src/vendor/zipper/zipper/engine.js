@@ -14,8 +14,9 @@
 //   one component, two rims        opposite senses: a handle, hole U W                          Figures 8.3 / 8.9
 //                                  same sense: a cross-handle, hole U W^-1                      Figures 8.3 / 8.8
 //   one rim                        opposite senses: a cap; holes U and W                        Figures 8.4 / 8.6
-//                                  same sense: a crosscap; hole U W^-1                          Figures 8.4 / 8.7
-// An empty word is no hole at all: that is the "snug" case, the others are "gaping".
+//                                  same sense: a crosscap; hole W U^-1                          Figures 8.4 / 8.7
+// An empty word is no hole at all: that is the "snug" case, the others are "gaping". (Beside a crosscap a hole can be
+// listed either way round, W U^-1 as well as U W^-1: it is read here as it lay on the rim, where all of it lay together.)
 // (Joining two components whose zips run the same way turns one of them over first; a tidy surface turned over is
 // the same tidy surface.)
 
@@ -99,7 +100,7 @@ export function zip(state, id) {
   const rim = comp.rims[A.r];
   const U = rim.slice(A.p + 1, B.p), W = rim.slice(B.p + 1).concat(rim.slice(0, A.p));
   comp.rims = comp.rims.filter((r, i) => i !== A.r);
-  if (A.s !== B.s) { keep(comp, info, U); keep(comp, info, W); info.kind = 'cap'; } else { keep(comp, info, U.concat(inv(W))); comp.x++; info.kind = 'crosscap'; }
+  if (A.s !== B.s) { keep(comp, info, U); keep(comp, info, W); info.kind = 'cap'; } else { keep(comp, info, W.length ? W.concat(inv(U)) : U); comp.x++; info.kind = 'crosscap'; }
   return { state: st, info };
 }
 

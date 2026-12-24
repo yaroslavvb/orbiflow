@@ -180,7 +180,7 @@ export function dayVerdicts(date, notes, episodes, config) {
       const outcome = overcount ? 'overcount' : observed == null ? 'unknown' : expected ? observed ? 'hit' : 'miss' : observed ? 'false-alarm' : 'quiet';
       rows.set(n.id + '/' + meter, { id: n.id, date, device, view, print, build, meter, expected, observed,
         outcome, basis, episodeId: measured ? count(n.episodeId) : null, readings: measured,
-        ...(figure && { figure }), ...(play && { playSkips: play }),
+        ...(figure && { figure }), ...(play && { playSkips: play }), ...(meter === 'pops' && e?.popRule && { popRule: e.popRule }),
         ...(cpuPeak && build && count(n.episodeId) > 0 ? { cpuPeak } : {}) });
     }
   }
@@ -220,8 +220,9 @@ export function verdictSummary(from, to, daily) {
     if (!day.telemetry) missingTelemetryDays.push(d);
     for (const row of day.rows) {
       rows.push(row);
-      const key = row.meter + '/' + row.print;
-      if (!groups.has(key)) groups.set(key, { meter: row.meter, print: row.print,
+      // The new count of pops is another meter than the old one, with hits and false alarms of its own.
+      const key = [row.meter, row.print, row.popRule].filter(Boolean).join('/');
+      if (!groups.has(key)) groups.set(key, { meter: row.meter, print: row.print, ...(row.popRule && { popRule: row.popRule }),
         hits: 0, misses: 0, overcounts: 0, falseAlarms: 0, correctQuiet: 0, unknown: 0 });
       groups.get(key)[outcomeKeys[row.outcome]]++;
     }
