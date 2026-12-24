@@ -12,6 +12,7 @@ import { straightRim } from '../src/chart-kinds.js';
 import { RADIAL_CHARTS } from '../src/radial-chart.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 import { createMockGl } from './_gl-mock.js';
+import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 
 function makeChainMock() {
   let currentProg = null;
@@ -681,6 +682,33 @@ test('late shader warm-up preserves the chart targets prepared for motion, inclu
   }
 });
 
+// (Thu 24 Dec 2026, the second reader of the Surface's own loss, test/stage-warm.test.js: fourteen to sixteen such refusals in Chrome and in WebKit at every
+// return, and the page's own look for errors, page-meter.js glErrorCheckTask, takes one that nobody has asked for as a fault of the picture)
+test('what the painter made before a loss is let go of while the context is away: once it is back, not even a delete of it is asked', async (t) => {
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  const { canvas, overlayCanvas } = makeChainMock(), gl = canvas.getContext('webgl2'), heard = {}, made = [], old = new Set(), refused = [];
+  for (const kind of ['Program', 'VertexArray', 'Buffer', 'Texture', 'Framebuffer']) {
+    const make = gl[`create${kind}`];
+    gl[`create${kind}`] = (...a) => { const it = make(...a); made.push(it); return it; };
+    gl[`delete${kind}`] = (it) => { if (old.has(it)) refused.push(kind); };
+  }
+  canvas.addEventListener = (what, f) => { heard[what] = f; };
+  const page = swapGlobals({ document: { createElement: () => canvas } });
+  t.after(page.restore);
+  const chain = createChainGL(overlayCanvas, { asyncCompile: true });
+  const there = async () => { for (let i = 0; i < 8; i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); } };
+  const ball = () => chain.warmSpherePass({ W: 900, H: 700, dpr: 1, onBall: true });
+  chain.prepare2DTargets(900, 700, 900, 700, 1);
+  await there(); ball(); await there();
+  assert.equal(ball(), true);
+
+  heard.webglcontextlost({ preventDefault() {} });                         // (while it is away a delete is asked of nobody, and says nothing)
+  for (const it of made) old.add(it);
+  heard.webglcontextrestored();
+  await there(); ball(); await there();
+  assert.deepEqual([ball(), refused], [true, []]);
+});
+
 // A ball that is on the screen while the programs are still being made (Tue 22 Dec 2026): its picture comes to rest 180 ms
 // after the load, the page asks once for what the ball's other views need, and on a slow start that was before any program
 // was there. Nobody asked again: the first press on Peirce's square, Lee's triangle or Mercator's strip showed a frame or
@@ -737,12 +765,181 @@ test('the first picture that wants the painter opens no context and links nothin
   assert.deepEqual([chain.prepareChartShutter(), chain.prepareFields(), links - core, wanted], [true, true, 4, 4]);
 });
 
+// The same ask. Some 24 of its programs were drawn with for the first time in one step, 1.0 to 1.25 s of the card on an M5 that had never
+// seen them: nothing of any page was shown meanwhile, and the page stood for all of it in the next question that anybody asked.
+/** A painter on a card that never saw its programs, by a clock that goes on as it is asked: `turns`, what was drawn for the first time between two fences, and the ms of it, as on an M5. */
+function onColdCard(t, opts = {}) {
+  const { canvas, overlayCanvas } = makeChainMock(), gl = canvas.getContext('webgl2'), listeners = {}, watch = watchFirstDraws(gl), turns = [], length = new Map();
+  const page = swapGlobals({ document: { createElement: () => canvas } }), clock = performance.now.bind(performance);
+  let ahead = 0;
+  t.after(page.restore);
+  t.mock.method(performance, 'now', () => clock() + ahead);
+  canvas.addEventListener = (event, cb) => { listeners[event] = cb; };
+  gl.shaderSource = (_, text) => { if (!/gl_Position/.test(text)) length.latest = text.length; };
+  gl.attachShader = (program) => { length.set(program, length.latest); };
+  const next = () => {
+    const drew = watch.take(), ms = drew.reduce((sum, { prog }) => sum + 0.008 * length.get(prog), 0);
+    if (drew.length) turns.push({ drew, ms });
+    return ms;
+  };
+  Object.assign(gl, {
+    SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, ALREADY_SIGNALED: 3, deleteSync() {},
+    fenceSync: () => ({ at: performance.now() + next() }), clientWaitSync: (fence) => { if (performance.now() >= fence.at) return 3; ahead += 20; return 2; },
+  });
+  return { gl, turns, next, listeners, chain: createChainGL(overlayCanvas, { asyncCompile: true, ...opts }) };
+}
+const QUOTIENT = { kind: 'H', chart: 'disc', cones: [{}], lines: [{}] };
+const isMade = async (chain) => {
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  for (let i = 0; i < 8 && !chain.isInitialized(); i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+};
+
+test('the painter\'s first draws are made one at a time, those that the picture needs and no more before it is ready; the rest while the page rests, and none on a canvas that is shown', async (t) => {
+  const { gl, turns, next, chain } = onColdCard(t), box = {}, had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => box[k] ?? null, setItem(k, v) { box[k] = v; } }, configurable: true, writable: true });
+  t.after(() => { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; });
+  chain.foresee?.(QUOTIENT);
+  chain.open();
+  await isMade(chain);
+  next();
+  assert.ok(chain.isReady() && chain.isInitialized());
+  const isShort = ({ drew, ms }) => drew.length === 1 || ms < 50, told = () => turns.map(({ drew, ms }) => `${drew.length} in ${Math.round(ms)}`).join(', ');
+  assert.ok(turns.every(isShort), `one between two fences, or as many as take some 40 ms: ${told()}`);
+  const into = (drew) => drew.reduce((n, { into: kind }) => { const k = { canvas: 'canvas', [gl.RGBA8]: 'shown', [gl.SRGB8_ALPHA8]: 'light' }[kind]; return { ...n, [k]: (n[k] || 0) + 1 }; }, {});
+  const row = turns.flatMap(({ drew }) => drew);
+  assert.deepEqual(into(row), { canvas: 4, shown: 3, light: 3 }, 'its ground, cones and lines on the canvas and as they move; the shutter of its chart, and the two copies');
+  assert.equal(new Set(JSON.parse(box['orbiflow.card'] || '{}').met).size, row.length, 'each is known to the next visit, by a name of its own (first-draw.js, createMet)');
+
+  chain.setVisible(true);                                                             // (its first picture is up)
+  turns.length = 0;
+  for (const until = performance.now() + 9000; chain.firstDraw() && performance.now() < until;) await new Promise((r) => setTimeout(r, 4));
+  next();
+  const rest = turns.flatMap(({ drew }) => drew);
+  assert.ok(turns.every(isShort), told());
+  assert.ok(rest.length > 20 && rest.every(({ into: kind }) => kind !== 'canvas'), `${rest.length} more, and the browser would have shown an empty canvas`);
+});
+
+// (in Safari's engine on an M4 the band was pressed, two seconds went by, and the first move of a finger there stood for 295 ms)
+test('the other charts\' shutters come first at rest, and what they draw on the canvas under a picture that lies over it: a hand\'s first move in another chart waits for neither', async (t) => {
+  let asked = 0, hand = false;
+  const { gl, turns, next, chain } = onColdCard(t, { onReady: () => { asked++; }, isUnderHand: () => hand }), kindsOf = () => { next(); return turns.splice(0).flatMap(({ drew }) => drew.map(({ into }) => into)); };
+  chain.foresee(QUOTIENT);
+  chain.open();
+  await isMade(chain);
+  chain.setVisible(true);
+  kindsOf();
+  const rest = async () => { for (const until = performance.now() + 9000; chain.firstDraw() && performance.now() < until;) await new Promise((r) => setTimeout(r, 4)); };
+  const paint = () => {                                                                // (what is drawn for the first time before each time that the canvas is wiped: a first draw wipes its own pixel, the picture all of it)
+    const { clear } = gl, laid = [];
+    gl.clear = (...a) => { laid.push(...kindsOf(), 'wiped'); return clear.apply(gl, a); };
+    assert.ok(chain.render({
+      W: 900, H: 700, dpr: 1, cx: 450, cy: 350, Rpx: 330, scaleE: 100, kind: 'H', chart: 'disc', ground: '#000000', edge: '#333944', ink: '#dddddd', ribbon: 0.075, collar: [], byF: [], rims: [],
+      colors: ['#335588', '#cc6622'], selC: new Set(), selK: new Set(), n: 2, orders: [2, 3], cones: [], lines: [], sceneR: 4, motion: null, drsTier: 0,
+    }));
+    gl.clear = clear;
+    return laid.slice(0, 3);
+  };
+  asked = 0;
+  assert.ok(chain.firstDraw());
+  assert.deepEqual(kindsOf(), [String(gl.SRGB8_ALPHA8)], 'the shutter of the other charts, into a picture in light');
+  await rest();
+  assert.equal(asked, 1, 'and the page is asked for its picture, once');
+  assert.ok(!kindsOf().includes('canvas'), 'nothing is drawn on the canvas by itself');
+  hand = true;
+  assert.deepEqual([paint()[0], chain.firstDraw(), kindsOf().length], ['wiped', true, 0], 'under a hand nothing is made, there or elsewhere');
+  hand = false;
+  assert.deepEqual(paint(), ['canvas', 'wiped', 'wiped'], 'at rest it is, and the picture lies over it');
+  await rest();
+  assert.equal(asked, 2, 'the flat plane\'s has the next');
+  assert.deepEqual([paint(), paint()[0], chain.firstDraw(), asked], [['canvas', 'wiped', 'wiped'], 'wiped', false, 2]);
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  chain.prepareChartShutter();                                                         // (the projective chart's and Riemann's sphere's, begun once a flat pattern is up)
+  for (let i = 0; i < 4; i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+  await rest();
+  assert.deepEqual([kindsOf(), paint(), chain.firstDraw()], [[String(gl.SRGB8_ALPHA8)], ['canvas', 'wiped', 'wiped'], false], 'and theirs too');
+});
+
+// (3333's Clocks, which turn by themselves and never rest, pressed into Klein's chart: the first move of a finger there stood for 275 ms by the
+// times of an M5, on each visit until one had come. On the live page of that day everything had been made as it opened, in one go)
+test('the shutter of a chart that comes up is made between its pictures, though the page does not rest, and not under a hand: the first move finds it', async (t) => {
+  let asked = 0, hand = false;
+  const { gl, turns, next, chain } = onColdCard(t, { onReady: () => { asked++; }, isUnderHand: () => hand }), light = String(gl.SRGB8_ALPHA8);
+  const kindsOf = () => { next(); return turns.splice(0).flatMap(({ drew }) => drew.map(({ into }) => into)); };
+  /** What is drawn for the first time in the next quarter of a second, or until there are `n`. */
+  const made = async (n = 9) => { const all = []; for (const until = Date.now() + 250; all.length < n && Date.now() < until;) { await new Promise((r) => setTimeout(r, 5)); all.push(...kindsOf()); } return all; };
+  chain.foresee(QUOTIENT);
+  chain.open();
+  await isMade(chain);
+  kindsOf();
+  chain.prepareShutter('H', 'disc');
+  chain.prepareShutter('S', 'disc');
+  assert.deepEqual(await made(), [], 'the disc\'s was made with the picture that was up, and a ball has none here');
+  hand = true;
+  chain.prepareShutter('H', 'klein');
+  assert.deepEqual(await made(), [], 'none under a hand');
+  hand = false;
+  assert.deepEqual(await made(2), [light, 'canvas'], 'the other charts\', into the picture in light and, where nothing is shown yet, onto the canvas');
+  assert.deepEqual(await made(), [], 'and nothing else: the rest is for a page that rests');
+  chain.setVisible(true);
+  asked = 0;
+  chain.prepareShutter('E', 'plane');
+  assert.deepEqual([await made(), asked], [[light], 1], 'on a canvas that is shown it waits for the pane\'s next picture, which is asked for');
+});
+
+// (a finger from 0.4 s on: the strands were up at 0.65 s, and what the folding painter needs held the card for four more steps of 55 to 195 ms under it)
+test('what only the folding painter needs is not made under a hand that moves the picture, but when it lets go', async (t) => {
+  let hand = true;
+  const { gl, turns, next, chain } = onColdCard(t, { isUnderHand: () => hand }), light = () => { next(); return turns.flatMap(({ drew }) => drew).filter(({ into }) => into === String(gl.SRGB8_ALPHA8)).length; };
+  chain.foresee({ ...QUOTIENT, folds: 'after' });
+  chain.open();
+  await isMade(chain);
+  assert.ok(chain.isReady(), 'the painter of the strands is ready under the hand');
+  const { turnsOf } = await import('../src/first-draw.js'), line = turnsOf(gl), before = light();
+  for (let n = 0; n < 20; n++) line.busy();
+  assert.deepEqual([light(), line.isHeld()], [before, true]);
+  hand = false;
+  while (line.busy());
+  assert.deepEqual([light() - before, line.isHeld()], [3, false], 'its ground, its cones and its lines, into its atlas');
+});
+
+// (Riemann's sphere, *632: ten first draws of 869 ms with programs that its picture is not drawn with, and the one that it is came after them)
+test('in a chart of the whole flat plane the folding painter has the picture first: what it draws with is made at once, under a hand too, and the strands\' own for the canvas while the page rests', async (t) => {
+  const { gl, turns, next, chain } = onColdCard(t, { isUnderHand: () => true });
+  chain.foresee({ kind: 'E', chart: 'riemann', cones: [{}], lines: [{ open: true }], folds: 'first' });
+  chain.open();
+  await isMade(chain);
+  next();
+  assert.ok(chain.isReady());
+  assert.deepEqual(turns.flatMap(({ drew }) => drew).map(({ into }) => into), Array(5).fill(String(gl.SRGB8_ALPHA8)), 'its ground, cones and open lines in the atlas, and the two copies');
+  assert.deepEqual([chain.willFold('E'), chain.willFold('H')], ['first', '']);
+});
+
+test('a context that is lost in the middle of them has no more, and all of them again when it is given back', async (t) => {
+  const { turns, next, listeners, chain } = onColdCard(t);
+  chain.foresee?.(QUOTIENT);
+  chain.open();
+  for (let n = 0; n < 200 && turns.length < 3; n++) await new Promise((r) => setTimeout(r, 1));
+  listeners.webglcontextlost({ preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 40));
+  next();
+  assert.ok(turns.length <= 4 && !chain.isInitialized(), `${turns.length} until then`);
+  turns.length = 0;
+  assert.equal(chain.hasFirstDraws(), false, 'while it is away there are none to make');
+  listeners.webglcontextrestored();
+  await isMade(chain);
+  assert.ok(chain.isInitialized());
+  assert.equal(chain.hasFirstDraws(), true, 'and those for a page that rests are to be made again too (page-copies.js, lookAhead)');
+  for (const until = performance.now() + 9000; chain.firstDraw() && performance.now() < until;) await new Promise((r) => setTimeout(r, 4));
+  assert.equal(chain.hasFirstDraws(), false, 'until all of them are made');
+});
+
 test('where the pictures leave no turn between them the pane opens its context in a turn of its own', async (t) => {
   const { loop } = await import('../src/loop.js'), { createDisc } = await import('../src/disc.js');
   const { canvas, overlayCanvas } = makeChainMock(), gl = canvas.getContext('webgl2');
   let opened = 0;
   canvas.getContext = (kind) => { if (kind === 'webgl2') opened++; return gl; };
   overlayCanvas.getContext = () => ({});
+  overlayCanvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 900, height: 700 });
   const page = swapGlobals({ document: { createElement: () => canvas }, HTMLCanvasElement: class {}, WebGL2RenderingContext: class {}, window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: true }) } });
   t.after(page.restore);
   Object.setPrototypeOf(overlayCanvas, HTMLCanvasElement.prototype);
@@ -816,6 +1013,7 @@ test('n-1222-125955: a moving picture is painted as the still one is, thing for 
   hear('bindFramebuffer', (_, f) => { fbo = f; }); hear('framebufferTexture2D', (_, at, kind, x) => { paints.set(fbo, x); });
   for (const name of ['uniform1f', 'uniform2f', 'uniform3f', 'uniform4f']) hear(name, (at, ...v) => { if (!at || at.name !== 'uOpaqueRim') given.push([at && at.name, ...v.map((x) => +Number(x).toFixed(6))]); });   // (uOpaqueRim: the rim of a moving picture is cut by its exposure)
   hear('bufferSubData', (_, from, data) => { given.push(['data', from, ...Array.from(data.subarray ? data.subarray(0, 400) : [], (x) => +x.toFixed(5))]); });
+  gl.blitFramebuffer ??= () => {};                             // (what a smaller picture would be copied up by)
   const into = () => (fbo ? (format.get(paints.get(fbo)) === gl.SRGB8_ALPHA8 ? 'light' : 'as shown') : 'the screen');
   for (const name of ['drawArrays', 'drawArraysInstanced']) hear(name, () => { log.push({ into: into(), given }); given = []; });
   const chain = createChainGL(overlayCanvas), row = (x, y, z) => [x, y, z];
@@ -834,6 +1032,9 @@ test('n-1222-125955: a moving picture is painted as the still one is, thing for 
     const motion = { kind, X: { k: 0, br: 2, bi: 0 }, open: 1 / 30, frameT: 1 / 60 };
     drawn(null); drawn(motion);                                // (the first of each makes what is made once)
     const still = drawn(null);
+    // (the still one is itself at every tier: until Thu 24 Dec 2026 a finger that had gone fast and stood had it in a lower one's larger pixels,
+    // darker and thinner, until it was lifted)
+    for (const tier of [1, 2]) assert.deepEqual(drawn(null, tier), still, `${chart}, ${dark ? 'dark' : 'light'}, tier ${tier}: a picture with no blur is the one at rest`);
     // (at every tier of the quality: in the larger pixels of a lower one it was darker, and a step of the quality a step of the light)
     for (const tier of [0, 1, 2]) {
       const what = `${chart}, ${dark ? 'dark' : 'light'}, tier ${tier}`, moving = drawn(motion, tier), laid = moving.findIndex((d) => d.into === 'light');
@@ -881,6 +1082,51 @@ test('flat Clocks keep drawing the moving mesh without clearing the empty overla
   pan('frieze');
   assert.equal(clearRect.mock.callCount(), 3);
   assert.equal(underMesh.mock.callCount(), 5);
+});
+
+// (his ask of Wed 23 Dec 2026, 22:53, "common causes of hitches and pops": the pane painted the picture for a shutter that then stayed shut, and
+// showed what it had painted: 1.1 pixels to the CSS pixel on a wide pane, stretched. A slow hand went over that length and back with every step)
+test('a print under the pane is painted for the shutter only where the shutter opens on it: a picture without a blur is the one of rest', async (t) => {
+  const { createDisc } = await import('../src/disc.js');
+  const { canvas, overlayCanvas } = makeChainMock();
+  const drawImage = t.mock.fn(), underPaint = t.mock.fn();
+  const ctx = {
+    setTransform() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, closePath() {}, rect() {}, clip() {}, fill() {}, stroke() {}, fillRect() {},
+    moveTo() {}, lineTo() {}, arc() {}, setLineDash() {}, measureText: () => ({ width: 14 }), fillText() {}, drawImage,
+  };
+  overlayCanvas.getContext = () => ctx;
+  overlayCanvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 900, height: 700 });
+  const getGL = canvas.getContext;
+  canvas.getContext = (kind) => (kind === '2d' ? { ...ctx, drawImage() {} } : getGL(kind));
+  const page = swapGlobals({
+    document: { createElement: () => canvas },
+    window: { devicePixelRatio: 2, addEventListener() {}, matchMedia: () => ({ matches: false }) },
+    Path2D: class { moveTo() {} lineTo() {} arc() {} rect() {} closePath() {} },
+  });
+  t.after(page.restore);
+  const disc = createDisc(overlayCanvas), deep = { chartId: 0, mode: 1, nx: 0, ny: 1, h0Px: 500, kap: 1e-4, logZ: Math.log(20), vRefPx: 400, logScalePx: 6, scalePx: 400 };
+  const steps = Array.from({ length: 61 }, (_, i) => 0.05 * i);                  // (how far the picture goes in this frame, CSS px)
+  for (const [chart, camera] of [['disc'], ['klein'], ['uhp'], ['band'], ['log'], ['disc', deep], ['plane'], ['ring']]) {
+    const flat = chart === 'plane' || chart === 'ring', ways = new Set(), kind = flat ? 'E' : 'H';
+    disc.kind = kind;
+    if (flat) disc.setEuclidSubtype(chart === 'ring' ? 'frieze' : 'wallpaper');
+    disc.setChart(chart);
+    disc.setDeep(camera || null);
+    const scale = chart === 'ring' ? 2 * Math.hypot(450, 350) : flat ? disc.scaleE : disc.Rpx();   // (a ring turns about the middle: its way is a corner's)
+    for (const px of steps) {
+      underPaint.mock.resetCalls(); drawImage.mock.resetCalls();
+      const v = 60 * px / scale;
+      disc.draw({
+        kind, chart, ...(flat ? { euclidSubtype: chart === 'ring' ? 'frieze' : 'wallpaper' } : null), fluid: true, marks: false, print: 'clocks',
+        scene: { cones: [], lines: [], segs: [], glides: [], rims: [] }, colors: [], collar: [], underPaint,
+        motion: { kind, X: chart === 'ring' ? { k: v, br: 0, bi: 0 } : { k: 0, br: v, bi: 0 }, open: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 },
+      });
+      const way = [disc.renderPath(), underPaint.mock.callCount(), drawImage.mock.callCount()].join(' ');
+      assert.ok(way === '2d 0 0' || way === '2d-blur 1 0', `${chart}${camera ? ', past 16 times' : ''}, a step of ${px.toFixed(2)} px: ${way} (the path, how often the print was painted, and how often a canvas was laid on the pane's)`);
+      ways.add(way);
+    }
+    assert.equal(ways.size, camera ? 1 : 2, `${chart}: ${[...ways].join(', ')}`);
+  }
 });
 
 test('unmarked H Clocks paint moving names above both the native mesh and its canvas fallback', async (t) => {
@@ -1032,7 +1278,7 @@ test('createDisc withZoomStep maintains zoom shutter continuity across slow fram
   const drawAt = (z, dtMs) => {
     clock += dtMs;
     disc.draw({
-      kind: 'H', chart: 'disc', print: 'chain', model: '33ii', colors: ['#18a'], names: ['c0'], collar,
+      kind: 'H', chart: 'disc', print: 'chain', colors: ['#18a'], names: ['c0'], collar,
       scene: { cones: [{ f: 0, p: [0, 0, 1] }], lines: [], rims: [], funnels: [] },
       zoom: z, underPaint() {},
     });
@@ -1045,4 +1291,60 @@ test('createDisc withZoomStep maintains zoom shutter continuity across slow fram
   assert.equal(limitHold.blurActive, true);
   const atLimit = drawAt(32.0, 16.7);
   assert.equal(atLimit.blurActive, false, 'holding at the zoom=32 limit clears blur cleanly');
+});
+
+// (his ask of Wed 23 Dec 2026, 22:53, "common causes of hitches and pops", and his rule of Mon 7 Dec, "I don't want to have these sharp transitions
+// between qualities while I'm looking at the picture". The last picture is shown again, moved, for a drawn one: in a slow turn it stood with no blur
+// over it, a third less sharp than the drawn ones round it; and in a pinch up to 1.05 times it had the zoom's blur and the drawn ones had none)
+test('the last picture is shown again, moved, only under a blur that hides it, and in a pinch the drawn ones have the blur that it has', async (t) => {
+  const { createDisc } = await import('../src/disc.js');
+  const { canvas, overlayCanvas, recordedPasses } = makeChainMock(), nothing = () => {};
+  overlayCanvas.getContext = () => ({
+    setTransform: nothing, clearRect: nothing, save: nothing, restore: nothing, beginPath: nothing, closePath: nothing, rect: nothing, clip: nothing, fill: nothing, stroke: nothing,
+    fillRect: nothing, moveTo: nothing, lineTo: nothing, arc: nothing, setLineDash: nothing, quadraticCurveTo: nothing, measureText: () => ({ width: 14 }), fillText: nothing, drawImage: nothing,
+  });
+  overlayCanvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 900, height: 700 });
+  const page = swapGlobals({
+    document: { createElement: () => canvas },
+    window: { devicePixelRatio: 2, addEventListener() {}, matchMedia: () => ({ matches: false }) },
+    Path2D: class { moveTo() {} lineTo() {} arc() {} rect() {} closePath() {} },
+  });
+  t.after(page.restore);
+  const realNow = Object.getOwnPropertyDescriptor(performance, 'now');
+  let clock = 1000;
+  performance.now = () => clock;
+  t.after(() => { if (realNow) Object.defineProperty(performance, 'now', realNow); else delete performance.now; });
+  const disc = createDisc(overlayCanvas);
+  const collar = [[{ T: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: [0, 0, 1], poly: [[0, 0, 1], [0.2, 0, 1], [0, 0.2, 1]] }]];
+  // (a turn by which the rim goes `px` CSS px in a frame)
+  const turn = (px) => ({ kind: 'H', X: { k: px / (1e3 * discMaxTravelPx({ Rpx: disc.Rpx(), cx: 450, cy: 350 }, 900, 700, { k: 1e-3, br: 0, bi: 0 }, 1 / 60)), br: 0, bi: 0 }, open: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 });
+  const drawn = (chart, zoom, motion, captureSharp) => {
+    clock += 1000 / 60;
+    disc.draw({
+      kind: 'H', chart, print: 'chain', model: null, colors: ['#18a'], names: null, marks: false, collar, zoom, motion, captureSharp,
+      scene: { cones: [], lines: [], rims: [], funnels: [] },
+    });
+    return !!disc.blurInfo()?.blurActive;
+  };
+  for (const chart of ['disc', 'klein']) {
+    // a turn about the middle, ever faster, from a sharp picture each time
+    const shown = [];
+    for (let px = 0; px <= 6; px += 0.25) {
+      drawn(chart, 1, null, true);
+      const passes = recordedPasses.length, ok = disc.reprojectGL({ chart, motion: px ? turn(px) : null, reprojPsu: [1, 0, 0, 0] });
+      shown.push(ok ? px : null);
+      if (ok) assert.ok(disc.blurInfo().blurActive && disc.blurInfo().blurSteps > 0, `${chart}, ${px} px: the moved picture has a blur`);
+      else assert.ok(recordedPasses.length === passes && disc.renderPath() !== 'reproj', `${chart}, ${px} px: where it is refused nothing is drawn in its place`);
+    }
+    const first = shown.find((px) => px !== null);
+    assert.ok(first >= 2 && first <= 3, `${chart}: the first moved picture comes at a step of ${first} px: ${shown.join(' ')}`);
+    assert.ok(shown.slice(shown.indexOf(first)).every((px) => px !== null), `${chart}: and at every longer one`);
+    // a pinch from half the size to twice it, the pictures drawn and moved by turns while the disc is whole
+    drawn(chart, 0.5, null, true);
+    for (let zoom = 0.5 * 1.03, i = 0; zoom < 2; zoom *= 1.03, i++) {
+      const movedNow = i % 2 === 1 && zoom <= 1.15;
+      if (movedNow) { clock += 1000 / 60; assert.ok(disc.reprojectGL({ chart, motion: null, zoom, reprojPsu: [1, 0, 0, 0] }), `${chart}, ${zoom.toFixed(2)} times: moved`); }
+      assert.ok(movedNow ? disc.blurInfo().blurActive : drawn(chart, zoom, null, zoom <= 1.05), `${chart}, ${zoom.toFixed(2)} times, ${movedNow ? 'moved' : 'drawn'}: the zoom's step is exposed`);
+    }
+  }
 });

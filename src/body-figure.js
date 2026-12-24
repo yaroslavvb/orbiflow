@@ -28,11 +28,11 @@ import { arcsOn, cutBody, cutting, endAt, hitOn, loopOn, namesOn, numbersOn, sho
 import { dressed } from './body-print.js';
 import { openedAs } from './body-open.js';
 import { createRest, whole as atOnce } from './in-steps.js';
-import { doCut } from './model.js';
+import { doCut, makeModel, sigOf } from './model.js';
 import { cloneState, geometry } from './tree.js';
 import { wornShape, PAINTED } from './skin-sheet.js';
 import { figureOf } from './printed-shapes.js';
-import { printedUnfold, turnIn } from './printed-unfold.js';
+import { makeUnfold, printedUnfold, turnIn } from './printed-unfold.js';
 
 /** So long a cut takes to open, or to close, ms. */
 const OPENS = 900;
@@ -77,7 +77,10 @@ export const createBodyFigure = (model) => atOnce(making(model, createRest()));
 export function* figureAhead(model) { return yield* making(still(model), createRest()); }
 function* making(model, pause) {
   // (a pair of pants with nothing to cut on it, as 237 is: the page's own figure stays, and it is that shape. A plate, as ∗642 is, has corners to be named and tapped, and wears its print meanwhile)
-  let body = Object.keys(model.st?.cuts ?? {}).length || model.st?.mirrorDouble ? yield* bodyOf(model, pause) : null;
+  if (!Object.keys(model.st?.cuts ?? {}).length && !model.st?.mirrorDouble) return null;
+  // (the page's own sheet first, in the steps it has: begun with the body, it was all made in the second of them, .1 to .8 s where nothing was made yet)
+  yield* makeUnfold(makeModel(sigOf(model)));
+  let body = yield* bodyOf(model, pause);
   if (!body) return null;
   // (the cuts it shows are in the mesh from the first, closed: the scissors open them)
   const first = yield* cutting(body, model, { cuts: shownCuts(model.st) }, pause);

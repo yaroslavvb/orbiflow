@@ -19,7 +19,7 @@ test('off-center zoom survives sharing, including a move back to 1× with a diff
   globalThis.window = { devicePixelRatio: dpr, addEventListener() {} };
   globalThis.document = { createElement: canvas };
   const opts = {
-    prints: ['jets'], flatChartOf: euclidChartOf, clampPatZoom: z => z, defaultTabOf: () => 'pattern',
+    prints: ['jets'], flatChartOf: euclidChartOf, defaultTabOf: () => 'pattern',
   };
   for (const [sig, chart] of [
     ['3333', 'disc'], ['*iii', 'klein'], ['*632', 'proj'], ['442', 'riemann'],

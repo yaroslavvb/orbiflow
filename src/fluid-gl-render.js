@@ -24,7 +24,7 @@ export function finishTwoDRender(ctx, frame, out) {
   const { wPx, hPx, useBilinear, kindNow, zooming, resized2D, shut, bloomLevels } = frame;
   const gl = ctx.gl;
 
-  endScene(ctx, frame, out, out.fidelityChildActive);
+  endScene(ctx, frame, out);
   // Leave the other geometry for after the gesture. The brush has its
   // own input flag, and autonomous Play still gets one program a frame.
   const movingHand = ctx.activeMovingTouch || frame.movingTouch || frame.painting;

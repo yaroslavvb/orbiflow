@@ -16,16 +16,17 @@ export const own = `
 // What the address or an earlier visit said, or else whether this is his Mac.
 // Safari does not let a secure page reach the program.
 function wanted(env) {
-  const said = /\bsync=(no)?screen\b/.exec(env.location.href);
+  const [asked] = env.location.href.match(/\bsync=(no)?screen\b/) ?? [];
+  const said = asked && (asked === 'sync=screen' ? '1' : '0');
   try {
-    if (said) env.localStorage.setItem(key, said[1] ? '0' : '1');
-    const kept = said ? (said[1] ? '0' : '1') : env.localStorage.getItem(key);
+    if (said) env.localStorage.setItem(key, said);
+    const kept = said ?? env.localStorage.getItem(key);
     if (kept) return kept === '1';
     const { userAgent, maxTouchPoints } = env.navigator;
     const mac = /Macintosh.*Chrome\//.test(userAgent) && !(maxTouchPoints > 1);
     return (mac && own.includes(env.localStorage.getItem('fn.skipLog.deviceId'))) || undefined;
   } catch {
-    return said ? !said[1] : undefined; // nothing may be kept
+    return said && said === '1'; // nothing may be kept
   }
 }
 

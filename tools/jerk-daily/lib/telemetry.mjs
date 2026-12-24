@@ -696,6 +696,8 @@ export function slim(raw, config) {
   // Old slim files filled missing skipRuns with 0, so their unit is unknowable.
   const rule = int(r.skipRule ?? diag.skipRule) || ('lostPics' in r ? 0
     : runs !== null || r.stood || diag.stood || (r.lostPictures ?? diag.lostPictures) != null ? 2 : 1);
+  // What the pops count. The page sends it since rule 2, and an episode without it is of rule 1.
+  const popRule = int(r.popRule ?? diag.popRule);
   const frames = int(r.frames);
   const reason = str(r.reason);
   const hidden = !!(ui?.hidden ?? r.hidden);
@@ -786,6 +788,7 @@ export function slim(raw, config) {
     skips: int(r.skips),
     counted: 0,
     pops: int(r.pops),
+    ...(popRule > 1 ? { popRule } : {}),
     popKinds,
     by: str(r.by),
     hz: finiteOrNull(r.hz),
@@ -976,6 +979,9 @@ function runFields(bucket) {
   const s = bucket.runSeries;
   return s ? { skipRule: s.rule, runSeries: { runs: s.runs, frames: s.frames, omitted: s.omitted, per1k: per1k(s.runs, s.frames) } } : {};
 }
+// The rule of a sum of pops: that of its episodes, or 'mixed', which is no count of anything. Like an episode, a sum without it is of rule 1.
+const addPopRule = (bucket, ep) => { const rule = ep.popRule ?? 1; bucket.popRule = (bucket.popRule ?? rule) === rule ? rule : 'mixed'; };
+const popRuleField = (bucket) => (bucket.popRule === 1 ? {} : { popRule: bucket.popRule });
 const WORST_VIEWS = 5;
 
 function mostCommonDay(eps, config) {
@@ -1328,6 +1334,7 @@ export function aggregate(slimEpisodes, config, { date = null, recent = null } =
       devAcc.set(devKey, d);
     }
     d.episodes++; d.frames += frames; d.skips += counted; d.allSkips += skips; d.pops += pops;
+    addPopRule(d, ep);
     for (const [k, n] of Object.entries(allocate(ep.skipBy, counted))) addTo(d.culprits, k, n);
     for (const [k, n] of Object.entries(allocate(ep.causes, counted))) addTo(d.causes, k, n);
     for (const [why, n] of Object.entries(v.apart)) if (n > 0) addTo(d.apart, why, n);
@@ -1384,6 +1391,7 @@ export function aggregate(slimEpisodes, config, { date = null, recent = null } =
     const ck = `${devKey}\u0000${basis}\u0000${side}`;
     const pd = va.get(ck) || { episodes: 0, frames: 0, skips: 0, pops: 0, best: null, slow: att ? newSlowness() : null };
     pd.episodes++; pd.frames += frames; pd.skips += counted; pd.pops += pops;
+    addPopRule(pd, ep);
     if (att && pd.slow) {
       addSlowness(pd.slow, ep, config);
       countRuns(pd, ep, frames, counted);
@@ -1441,7 +1449,7 @@ export function aggregate(slimEpisodes, config, { date = null, recent = null } =
       ...(byModel ? { byModel } : {}),
       // how long the two halves drew (the sum of their episodes' durations), for "left running … over 34.6 h"
       attendedMs: Math.round(B.att.ms), unattendedMs: Math.round(B.un.ms),
-      pops: d.pops, popsPer1k: per1k(d.pops, d.frames),
+      pops: d.pops, popsPer1k: per1k(d.pops, d.frames), ...popRuleField(d),
       smoothPct: B.drew > 0 ? Math.round((1000 * B.smooth) / B.drew) / 10 : null,
       worstViews, buildsBySkips, otherWindow: otherWindowStats(d.spans, basis),
       byHost: hostsOut(B.hosts, config),
@@ -1462,7 +1470,7 @@ export function aggregate(slimEpisodes, config, { date = null, recent = null } =
       const pd = va.get(`${k}\u0000${basis}\u0000att`);
       if (!pd) continue;
       const cell = { episodes: pd.episodes, frames: pd.frames, skips: pd.skips, per1k: per1k(pd.skips, pd.frames),
-        pops: pd.pops, popsPer1k: per1k(pd.pops, pd.frames), url: pd.best?.url || '', basis, ...runFields(pd), ...loadFields(pd, per1k) };
+        pops: pd.pops, popsPer1k: per1k(pd.pops, pd.frames), ...popRuleField(pd), url: pd.best?.url || '', basis, ...runFields(pd), ...loadFields(pd, per1k) };
       if (pd.panDrift) cell.panDrift = pd.panDrift;
       const cs = slownessOut(pd.slow);
       if (cs) cell.slowness = cs;

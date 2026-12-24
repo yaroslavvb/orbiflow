@@ -110,7 +110,8 @@ test('viewFamily: by the surface\'s kind, by whether a sphere\'s group turns it 
   assert.equal(nextSphereChart('lee', 'centro'), 'globe');
   assert.equal(nextSphereChart('mercator', 'centro'), 'projdisc');
   assert.equal(nextSphereChart('projdisc', 'centro'), 'globe');
-  assert.equal(nextSphereChart('mercator', 'noncentro'), 'lambert');
+  // (the equal-area disc is the card's alone since his note of Wed 23 Dec 2026, 17:31: the steps go past it, and on from it)
+  assert.equal(nextSphereChart('mercator', 'noncentro'), 'globe');
   assert.equal(nextSphereChart('lambert', 'noncentro'), 'globe');
   assert.equal(nextSphereChart('projdisc', 'noncentro'), 'stereo');
 });

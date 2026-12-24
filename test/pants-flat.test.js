@@ -317,7 +317,7 @@ test('a mirror\'s polygon of the hyperbolic plane shows its sides too, thin unde
 test('the cut of a flat surface is in the address, and the page hands it to the flat painters', () => {
   const m = makeModel('*2222');
   const said = (a) => { const hit = /(?:^|[#&?])cut=([^&]*)/.exec(a); return hit ? hit[1] : null; };
-  const opts = { prints: ['jets', 'chain', 'pants'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', clampPatZoom: (z) => z, defaultTabOf: () => 'pattern' };
+  const opts = { prints: ['jets', 'chain', 'pants'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
   assert.equal(lookOf('#k=*2222&print=pants&cut=across', m, opts).cut, 'across');
   assert.equal(said('k=*2222&print=pants&cut=across'), 'across');
   assert.equal(typeof fullAddress, 'function');

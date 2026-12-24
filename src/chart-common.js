@@ -27,9 +27,27 @@ export function chartMeant(list, chart) {
   return list.includes(s) ? s : null;
 }
 
+/** The least that a picture is magnified; and the most, where its chart says no other (chart.js, chartZoomMax; euclid-chart.js, euclidZoomEnd). */
 export const ZOOM_MIN = 0.35;
 export const ZOOM_MAX = 8.0;
-export const clampZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)) : 1);
+/** A zoom as a chart takes it, 1 for what is none. How far in one may go is the page's to say (page-ask.js, patZoomMax). */
+export const clampZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_MIN, z) : 1);
+
+/** The last stretch before a zoom's end, half as far again, in logarithm. */
+const SOFT = Math.log(1.5);
+/**
+ * The zoom that a hand comes to which stands at `was` and asks for `factor`. The end is soft: over the last stretch
+ * the picture comes nearer more and more slowly, as a wheel under the brake, and stands at `end`. A picture that stands past
+ * the end already, zoomed in about another place, is left where it is. Out of either it comes as fast as the hand goes.
+ *   held   how far in this hand has had it: so far it goes back in at the hand's own pace, and fingers that tremble at the
+ *          end do not wear the zoom down
+ */
+export function zoomToward(was, factor, end, held = was) {
+  const asked = was * factor, free = Math.max(was, held, end * Math.exp(-SOFT));
+  if (!(asked > free) || free >= end) return Math.min(asked, free);
+  const left = Math.sqrt(Math.log(end / free)) - Math.log(asked / free) / (2 * Math.sqrt(SOFT));
+  return left > 0 ? end * Math.exp(-left * left) : end;
+}
 
 /** How far the farthest corner of a picture of W by H is from the place (cx, cy) in it. */
 export const cornerFrom = (cx, cy, W, H) => Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));

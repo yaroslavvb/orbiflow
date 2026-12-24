@@ -10,11 +10,15 @@
 //     walk moved the anchor, the list went on in the coordinates of the anchor before;
 //   - Centre is no step, so it lets the kept camera go (forgetCam), and told nobody: the next step reckoned the camera
 //     from the middle of the surface, and the tiles took it for a step from wherever the page had opened.
+// And of a shape that a slider only passes nothing is kept at all: its scene is told once, and is the same.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature, shift, settle, recentre, viewToken, applyView } from '../src/model.js';
+import { makeModel, parseSignature, shift, settle, recentre, refresh, viewToken, applyView } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { mul, tx, rot } from '../src/hyp.js';
+import { chartGeom, viewRadius, cornerRadius } from '../src/chart.js';
+import { createPageSceneReach } from '../src/page-scene-reach.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
 
 const R = 4.2, NEAR = 2.4;
 const SURFACES = ['3333', '2223', '237', 'oo', 'ooo', 'o33', 'of', 'off', '22f', '23∞', '22∞∞', '*237', '*2223', '33*23', '2*33', '3*∞', '*23∞', '23×', '2××', '2o*'];
@@ -132,4 +136,38 @@ test('an independent upper half-plane walk cannot replace the main walk’s cach
     assert.deepEqual(after.lines, expected.lines, sig);
     assert.deepEqual(after.funnels, expected.funnels, sig);
   }
+});
+
+// (Until Thu 24 Dec 2026 every step of a slider had its tiles and its marks laid out to be kept, for a picture whose surface the
+// next step threw away: half of what the scene cost, in every frame of it.)
+test('a shape that a slider only passes is told once and not laid out to be kept, and its scene is the kept one, mark by mark, in every chart', () => {
+  const LISTS = ['cones', 'rows', 'corners', 'segs', 'edges', 'cusps', 'ideal', 'tips', 'funnels'], no = () => false;
+  // (a line may be told from either side, with its way turned round)
+  const oneSide = (ls) => ls.map((l) => { const s = Math.sign(l.n[2] || l.n[0] || l.n[1]); return { ...l, n: l.n.map((v) => v * s), orient: l.orient * s }; });
+  const told = (sc) => ({ ...Object.fromEntries(LISTS.map((k) => [k, sc[k]])), lines: oneSide(sc.lines), tiles: sc.tiles.map((t) => [t.y, t.par, t.Mc]) });
+  let tiles = 0, mirrors = 0;
+  for (const [marks, { viewport: { width, height } }] of [[true, DEVICES[0]], [false, DEVICES[1]]]) for (const chart of ['disc', 'uhp', 'klein', 'band']) for (const k of SURFACES) {
+    const m = model(k), G = chartGeom(chart, width, height, 0, 1), what = `${k} on the ${chart}, ${width} by ${height}, marks ${marks ? 'on' : 'off'}`;
+    const page = { view: { m, chartKind: chart, uhpAngle: 0, patZoom: 1 }, print: { kind: 'chain', size: [], cornerSize: [] }, pane: { collar: [Object.assign([[0, 0, 1]], { reach: 0.9 })] }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' }, hand: { probe: null } };
+    const disc = { Rpx: () => G.Rpx, radius: () => Math.min(5.2, viewRadius(G)), cornerAt: () => cornerRadius(G), chainGL: () => true, hasChainGL: () => true, rect: () => ({ width, height }) };
+    const R0 = createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: no, strandy: () => true, figured: no, marksOn: () => marks, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null });
+    // (the slider's picture with the walk as the page asks for it, and the same picture asked for without a slider)
+    const walk = R0.walkOf({ m, disc, sliding: true, moving: true, fluid: { hasDomain: no }, governor: { tier: 0 }, lodGov: { jsEma: 1, lod: 0, hasDir: false } }), at = Math.min(5, walk.rBase);
+    scene(m, at, { ...walk, sliding: false });
+    const cut = Object.values(m.st.cuts).find((c) => c.len > 0), first = m._tiler && m._tiler.anchorNo;
+    if (!cut || !m._tiler) continue;
+    for (let i = 0; i < 3; i++) {
+      cut.len *= 1.01; if (cut.tw !== undefined && cut.mir === undefined && cut.cross === undefined) cut.tw += 0.01;
+      refresh(m);
+      const passed = scene(m, at, walk);
+      assert.equal(m._tiler.anchorNo, first, `${what}: step ${i} of the slider laid its tiles out to be kept`);
+      const own = { ...m }; delete own._tiler; delete own._featCache; delete own._lineCache; delete own._anchorNo;
+      assert.deepEqual(told(passed), told(scene(own, at, { ...walk, sliding: false })), `${what}: step ${i} of the slider`);
+      tiles += passed.tiles.length; mirrors += passed.segs.length;
+    }
+    // (the slider stands still, or the picture moves by itself while it is held: the shape stays, and is kept)
+    scene(m, at, walk);
+    assert.notEqual(m._tiler.anchorNo, first, `${what}: a shape asked for a second time is kept`);
+  }
+  assert.ok(tiles > 1e5 && mirrors > 1e4, `${tiles} tiles and ${mirrors} stretches of mirror were compared`);
 });

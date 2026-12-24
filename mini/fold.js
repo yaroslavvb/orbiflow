@@ -44,11 +44,11 @@ export const foldGLSL = `
       vec2 a = times(m.xy,m.xy), b = curvature*times(m.zw,m.zw), c = -2.*curvature*times(bar(m.xy),m.zw);
       return mat3(a-b,c.x,hand*vec3(-a.y-b.y,a.x+b.x,c.y),placeOf(m));
     }
-    vec3 fold(inout vec4 frame, inout vec4 copy, out float edge) {
+    vec3 fold(inout vec4 frame, inout vec4 copy) {
       vec3 p = placeOf(frame);
       for (int step = 0; step < ${limits.steps}; step++) {
         int wall = 0;
-        edge = 1e5;
+        float edge = 1e5;
         for (int i = 0; i < wallCount; i++) {
           float d = -dot(walls[i],p);
           if (d < edge) { edge = d; wall = i; }

@@ -19,7 +19,7 @@ test('the address restores a Riemann rotation and omits the default rotation', (
   const chart = 'riemann';
   for (const sig of ['*2222', '442', '5.', '*3.']) {
     const m = makeModel(sig), sub = euclidSubtype(m) || 'wallpaper', open = defaultRiemannView(sub), viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
-    const opts = { prints: ['jets', 'chain', 'clocks'], eye0: eye, flatChartOf: () => chart, clampPatZoom: (z) => z, defaultTabOf: () => 'pattern' };
+    const opts = { prints: ['jets', 'chain', 'clocks'], eye0: eye, flatChartOf: () => chart, defaultTabOf: () => 'pattern' };
     const state = {
       m, viewOf, fresh: { key: '', v: '', g: '' }, L: build(viewOf()), chartKind: 'disc', sphereChart: 'globe', activeEuclidChart: chart, opensIn: () => 'plane', print: { kind: 'clocks', theta: [0, 0, 0, 0] }, marksOn: true, marksDefault: true,
       jetsLook: 'glow', jetsViscosity: 0.25, waveInks: 'kind', patZoom: 2, riemannView: open, stageView: eye, eye0: eye, sel: [], mainTab: 'pattern', defaultTabOf: () => 'pattern',
@@ -48,7 +48,7 @@ test('the address restores a Riemann rotation and omits the default rotation', (
   assert.ok(ballOf('2_0_0_0').every((x, i) => x === [1, 0, 0, 0, -1, 0, 0, 0, -1][i]), 'four numbers of any length are a turn');
   assert.equal(ballToken(null), ''); assert.equal(ballToken([1, 0, 0]), '');
   // Only a Euclidean chart reads a Riemann rotation.
-  const opts = { prints: ['clocks'], eye0: eye, flatChartOf: () => 'riemann', clampPatZoom: (z) => z, defaultTabOf: () => 'pattern' };
+  const opts = { prints: ['clocks'], eye0: eye, flatChartOf: () => 'riemann', defaultTabOf: () => 'pattern' };
   const h = lookOf('#k=3333&ball=1_0_0_0', makeModel('3333'), opts);
   assert.equal(h.ball, null);
 });

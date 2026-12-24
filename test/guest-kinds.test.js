@@ -172,7 +172,7 @@ test('the address says his choice where it is not Unfold, and an address that na
     zipPos: null, unfPos: null, playPath: null, isPlayingGo: false,
   };
   const gk = (a) => { const hit = /(?:^|[#&?])gk=([^&]*)/.exec(a); return hit ? hit[1] : null; };
-  const opts = { prints: ['jets'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', clampPatZoom: (z) => z, defaultTabOf: () => 'pattern' };
+  const opts = { prints: ['jets'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
   assert.equal(gk(fullAddress({ ...base, guestKind: 'unf' })), null, 'Unfold, the choice the page opens with: nothing said');
   assert.equal(gk(fullAddress({ ...base })), null, 'and nothing where the page has no such state');
   const a = fullAddress({ ...base, guestKind: 'zip' });

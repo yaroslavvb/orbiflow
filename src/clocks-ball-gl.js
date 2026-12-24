@@ -28,10 +28,12 @@
 import { SCROLLS, SCROLL, clockCopies, cellOn, cellOfCopies, copiesInCell, placeIn, fillSpan, CLOCK_FAINT } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
 import { unitWay } from './motifs.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, bindTex2D, setTexParams, setAnisotropy, attachTex2D, probeFormat, sizeCanvas } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, bindTex2D, setTexParams, setAnisotropy, attachTex2D, probeFormat, sizeCanvas, askAhead } from './gl-utils.js';
 import { programsAhead } from './programs-ahead.js';
 import { I3 } from './hyp.js';
-import { softEnd } from './exposure.js';
+import { radialTravelPx, softEnd } from './exposure.js';
+import { RIEMANN_GLSL } from './fluid-shaders-common.js';
+import { riemannTurnPx } from './euclid-chart.js';
 import { lightIn } from './gl-math.js';
 import { nowMs } from './browser.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
@@ -372,10 +374,9 @@ void main() {
   vec3 c = scrollsAt(gl_FragCoord.xy / uSide, uA / uSide, uB / uSide, vec2(0.0), 0.0, 0.0, uBackA, uBackB, l, go);
   o = vec4(uSrgb > 0.5 ? (uDPhi > 1e-7 ? l : srgbToLin(c)) : (uDPhi > 1e-7 ? lightOut(l) : c), 1.0);
 }`;
-const BALL_FS = `${GLSL_HEAD}${SHUTTER_LIGHT_GLSL}${SCROLLS_GLSL}${SRGB_GLSL}
+const BALL_FS = `${GLSL_HEAD}${SHUTTER_LIGHT_GLSL}${SCROLLS_GLSL}${SRGB_GLSL}${RIEMANN_GLSL}
 uniform sampler2D uCell;
 uniform vec4 uLi;
-uniform vec2 uMid;                // the disc's middle, css px from the picture's foot
 uniform float uDpr, uStereo, uReach, uPeriodic, uSrgb;
 uniform int uChart;               // 1: projective disc (projR in uStereo), 2: Riemann's sphere (stereoR in uStereo)
 uniform int uTaps;                // how many moments; 0: the picture stands
@@ -388,6 +389,7 @@ uniform float uLight[${TAPS}];     // each moment's share of the light
 uniform mat3 uR[3];
 uniform vec4 uV[3];               // (its cosine, its sine, 1 or -1 for a mirrored plane, the radius)
 uniform vec2 uT[3];
+uniform vec2 uMid[3];             // the disc's middle, css px from the picture's foot: a zoom about another place takes it along
 out vec4 o;
 vec2 plane(vec4 v, vec2 t) { return vec2(v.x * t.x + v.y * t.y, v.z * (v.x * t.y - v.y * t.x)); }
 /** The point of the plane under the place u of the disc (1 at the rim), in the piece's frame; q: the place on the ball; z: how far in front of the rim. */
@@ -399,20 +401,20 @@ vec2 under(int j, vec2 u, out vec3 q, out float z) {
   }
   z = sqrt(max(1e-6, 1.0 - dot(u, u)));
   q = uR[j] * vec3(u, z);
-  return plane(uV[j], uStereo * q.xy / max(1e-5, 1.0 + q.z)) + uT[j];
+  return plane(uV[j], uStereo * q.xy / riemannDenom(q)) + uT[j];
 }
 void main() {
-  vec2 at = gl_FragCoord.xy / uDpr - uMid;
-  float r = length(at), Ra = uV[0].w, Rb = uV[2].w, z;
-  if (r > max(Ra, Rb) + 1.0) { o = vec4(uGround, 1.0); return; }
+  vec2 px = gl_FragCoord.xy / uDpr, from = px - uMid[0], at = px - uMid[1], to = px - uMid[2];
+  float ra = length(from), r = length(at), rb = length(to), Ra = uV[0].w, Rb = uV[2].w, z;
+  if (ra > Ra + 1.0 && rb > Rb + 1.0) { o = vec4(uGround, 1.0); return; }
   // The way of the plane under this pixel: where it begins, its middle, its end, and between them the curve through the
   // three. (Each moment worked out for itself gave the same picture at a third more of the card's time: the way is that smooth.
   // Where the disc grows or shrinks and the place is off it for a part of the way, it counts as on the rim.)
   vec3 q;
-  vec2 xa = under(0, at / max(Ra, r), q, z), xb = under(2, at / max(Rb, r), q, z), x = under(1, at / max(uV[1].w, r), q, z);
+  vec2 xa = under(0, from / max(Ra, ra), q, z), xb = under(2, to / max(Rb, rb), q, z), x = under(1, at / max(uV[1].w, r), q, z);
   vec2 way = 0.5 * (xb - xa), bend = 0.5 * (xa + xb) - x;
   // how far the plane goes by in a device pixel to the right, and in one up: in the middle of that part of the way in which the place is on the disc
-  float R = 0.5 * (max(Ra, r) + max(Rb, r));
+  float R = 0.5 * (max(Ra, ra) + max(Rb, rb));
   vec2 u = at / R, uv;
   under(1, u, q, z);
   vec2 gx, gy;
@@ -424,11 +426,11 @@ void main() {
     size = uReach * R * z * z / uStereo;
     large = smoothstep(${SMALL.toFixed(1)}, ${LARGE.toFixed(1)}, size * z);
   } else {
-    float inv = 1.0 / max(1e-5, 1.0 + q.z), k = uStereo * inv / (R * uDpr);
+    float near = riemannDenom(q), inv = 1.0 / near, k = uStereo * inv / (R * uDpr);
     vec3 d0 = uR[1] * vec3(1.0, 0.0, -u.x / z), d1 = uR[1] * vec3(0.0, 1.0, -u.y / z);
     gx = plane(uV[1], k * (d0.xy - q.xy * inv * d0.z));
     gy = plane(uV[1], k * (d1.xy - q.xy * inv * d1.z));
-    size = uReach * R * (1.0 + q.z) / uStereo;
+    size = uReach * R * near / uStereo;
     large = smoothstep(${SMALL.toFixed(1)}, ${LARGE.toFixed(1)}, size * z);
   }
   // (the outline as the other charts have it: from nothing at a reach of 5 px to all of it at 8.5. clocks.js, clockEdge)
@@ -436,10 +438,12 @@ void main() {
   float xx = gx.x * gx.x + gy.x * gy.x, xy = gx.x * gx.y + gy.x * gy.y, yy = gx.y * gx.y + gy.y * gy.y, c1 = gx.x * gy.y - gx.y * gy.x;
   vec3 sum = vec3(0.0), one = uGround;
   vec2 x0 = x + uAt[0] * (way + uAt[0] * bend);
+  // (how far inside the ball's edge the place is, along the same curve)
+  float ran = 0.5 * (rb - ra), curl = 0.5 * (ra + rb) - r, in0 = uRim[0] - r - uAt[0] * (ran + uAt[0] * curl);
   for (int j = 0; j < max(1, uTaps); j++) {
-    float s1 = uAt[j + 1], s = 0.5 * (uAt[j] + s1);
+    float s1 = uAt[j + 1], s = 0.5 * (uAt[j] + s1), in1 = uRim[j + 1] - r - s1 * (ran + s1 * curl);
     // (the ball's own edge is spread over its way in the moment, as everything on the ball is)
-    float rim = clamp((0.5 * (uRim[j] + uRim[j + 1]) - r) * uDpr / (1.0 + abs(uRim[j + 1] - uRim[j]) * uDpr) + 0.5, 0.0, 1.0);
+    float rim = clamp(0.5 * (in0 + in1) * uDpr / (1.0 + abs(in1 - in0) * uDpr) + 0.5, 0.0, 1.0);
     vec2 x1 = x + s1 * (way + s1 * bend), mid = x + s * (way + s * bend), slid = x1 - x0;
     vec3 c = uGround, light = uGroundL;
     uv = vec2(dot(uLi.xy, mid - uO), dot(uLi.zw, mid - uO));
@@ -464,7 +468,7 @@ void main() {
       c = mix(uGround, c, rim); light = mix(uGroundL, light, rim);
     }
     one = c; sum += uLight[j] * light;
-    x0 = x1;
+    x0 = x1; in0 = in1;
   }
   o = vec4(uTaps == 0 ? one : lightOut(sum), 1.0);
 }`;
@@ -502,10 +506,10 @@ function turned(R, axis, w, out, off = 0) {
 export function createBallPainter(under, { scrolls = () => null, ready = null } = {}) {
   let cv = null, gl = null, shown = false, P = null, T = null, cellOf = null, cell = null, cellStamp = null, was = null, taps = 0, steps = 0, side = 0, srgb = true;
   let fence = null, frameSeq = 0, lastPasses = 1, kBuf = null, cellKindBuf = null, cellKindLen = 0, wasPhBuf = null, wasPhLen = 0;
-  const Rbuf = new Float32Array(27), VsBuf = new Float32Array(12), TsBuf = new Float32Array(6), pRawBuf = new Float64Array(6);
+  const Rbuf = new Float32Array(27), VsBuf = new Float32Array(12), TsBuf = new Float32Array(6), MsBuf = new Float32Array(6), pRawBuf = new Float64Array(6);
   const lightBuf = new Float32Array(TAPS), atBuf = new Float32Array(TAPS + 1), backBuf = new Float32Array(TAPS + 1), rimBuf = new Float32Array(TAPS + 1);
   const tintBuf = new Float32Array(3), groundLBuf = new Float32Array(3);
-  const turnAxisBuf = new Float64Array(4), nowCutDefault = { at: [0, 0], light: [1] }, way = { turn: null, spin: 0, dx: 0, dy: 0, far: 0 };
+  const turnAxisBuf = new Float64Array(4), nowCutDefault = { at: [0, 0], light: [1] }, way = { turn: null, spin: 0, dx: 0, dy: 0, mx: 0, my: 0, far: 0 };
   const stats = { frames: 0, cells: 0, cellDraws: 0, programs: 0, moments: 0, scale: 1 };
   // What the ball needs is never made in a picture of it: the context, the two programs, the scroll's bake and the first draw of
   // both, each in a turn of its own (programs-ahead.js). In the first such picture, all at once, they held it 126 to 224 ms.
@@ -521,7 +525,7 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     if (typeof document === 'undefined' || !under || !under.parentElement) return null;
     cv = document.createElement('canvas');
     cv.className = 'clocks clocks-gl clocks-ball'; cv.setAttribute('aria-hidden', 'true'); cv.hidden = true;
-    gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });   // (kept between pictures: the page's probe of what is shown looks when it has time)
+    gl = askAhead(cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }));   // (kept between pictures: the page's probe of what is shown looks when it has time)
     if (!gl) return null;
     // (made ahead, it can be taken away before its first picture, as an iPad does with a page that was put away: the scrolls
     // are laid until it is given back)
@@ -598,27 +602,31 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     attachTex2D(gl, T.smallFbo, T.small);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
-  /** The way from the picture before to `now`: the ball's turn (null: no ball, or nothing before it), the disc's spin and slide, and how
-   *  far a place of the disc goes in it, css px. The blur comes on by degrees, as the sphere's does: none at a pixel and a half of it,
-   *  all of it from three on. */
+  /** The way from the picture before to `now`: the ball's turn (null: no ball, or nothing before it), the disc's spin and slide, from its middle
+   *  to the place that a zoom was made about (mx, my: a thousand times in the middle is half a million px outside the picture, and goes by
+   *  thousands of px in a frame while that place stands), and how far a place of the picture goes in it, css px. The blur comes on by
+   *  degrees, as the sphere's does: none at a pixel and a half of it, all of it from three on. */
   function wayTo(now, o) {
-    way.turn = null; way.spin = way.dx = way.dy = way.far = 0;
+    way.turn = null; way.spin = way.dx = way.dy = way.mx = way.my = way.far = 0;
     if (!(o.shutter > 0 && was && was.chart === now.chart && was.flip === now.flip && was.sr === now.sr && was.w === now.w && was.h === now.h)) return way;
     const { W, H } = o, spin = way.spin = Math.atan2(now.s * was.c - now.c * was.s, now.c * was.c + now.s * was.s);
     const cs = Math.cos(spin), sn = Math.sin(spin);
     const dx = way.dx = now.x - (cs * was.x - sn * was.y);
     const dy = way.dy = now.y - (sn * was.x + cs * was.y);
-    const seen = Math.min(1, (0.5 * Math.hypot(W, H)) / now.Rpx);       // (how much of the disc's radius the picture holds)
+    const grown = now.Rpx / was.Rpx, by = 1 - 1 / grown;
+    if (Math.abs(by) > 1e-9) { way.mx = (was.mx - now.mx) / by; way.my = (was.my - now.my) / by; }
+    const zoomed = radialTravelPx(Math.log(grown), now.Rpx, now.mx, now.my, W, H, -way.mx, -way.my);
     let far;
     if (now.chart === PROJ_ID) {
-      far = (Math.hypot(dx, dy) * now.Rpx) / now.sr + Math.abs(spin) * now.Rpx * seen + Math.abs(now.Rpx - was.Rpx) * seen;
+      const seen = Math.min(1, (0.5 * Math.hypot(W, H)) / now.Rpx);       // (how much of the disc's radius the picture holds)
+      far = (Math.hypot(dx, dy) * now.Rpx) / now.sr + Math.abs(spin) * now.Rpx * seen + zoomed;
       // (a leap is no motion: a new view, a reset)
-      if (!(far > 1.5 && Math.abs(spin) < 0.7 && Math.abs(Math.log(now.Rpx / was.Rpx)) < 0.4 && far < 0.8 * Math.hypot(W, H))) far = 0;
+      if (!(far > 1.5 && Math.abs(spin) < 0.7 && Math.abs(Math.log(grown)) < 0.4 && far < 0.8 * Math.hypot(W, H))) far = 0;
     } else {
       const turn = way.turn = turnBetween(was.R, now.R, turnAxisBuf);
       const slide = Math.hypot(dx, dy) + Math.abs(spin) * now.sr;
-      far = turn[3] * now.Rpx + (2 * slide * now.Rpx) / now.sr + Math.abs(now.Rpx - was.Rpx) * seen;
-      if (!(far > 1.5 && turn[3] < 0.7 && Math.abs(spin) < 0.7 && Math.abs(Math.log(now.Rpx / was.Rpx)) < 0.4)) far = 0;
+      far = riemannTurnPx(o.G, was.R, W, H) + (2 * slide * now.Rpx) / now.sr + zoomed;
+      if (!(far > 1.5 && turn[3] < 0.7 && Math.abs(spin) < 0.7 && Math.abs(Math.log(grown)) < 0.4)) far = 0;
     }
     way.far = far;
     return way;
@@ -663,7 +671,7 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
   /** The disc's radius so far back on the way from the picture before, css px. */
   const radiusAt = (now, back) => (back ? now.Rpx * Math.pow(was.Rpx / now.Rpx, back) : now.Rpx);
   /** Where the ball stood at the beginning of the exposure, its middle and its end (`from` and `to`: how far back on the way): its turns, the
-   *  chart's rows and the plane's slides, in Rbuf, VsBuf and TsBuf. */
+   *  chart's rows, the plane's slides and the disc's middle, in Rbuf, VsBuf, TsBuf and MsBuf. */
   function placeBall(now, from, to) {
     const R = Rbuf, Vs = VsBuf, Ts = TsBuf, pRaw = pRawBuf, { turn, spin, dx, dy } = way;
     const baseAng = Math.atan2(now.s, now.c);
@@ -674,7 +682,9 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
         if (back) turned(now.R, turn, -back * turn[3], R, 9 * j);
         else { const r0 = now.R, o9 = 9 * j; for (let u = 0; u < 9; u++) R[o9 + u] = r0[u]; }
       }
-      Vs[4 * j] = cb; Vs[4 * j + 1] = sb; Vs[4 * j + 2] = now.flip; Vs[4 * j + 3] = radiusAt(now, back);
+      const Rpx = radiusAt(now, back), less = 1 - Rpx / now.Rpx;
+      Vs[4 * j] = cb; Vs[4 * j + 1] = sb; Vs[4 * j + 2] = now.flip; Vs[4 * j + 3] = Rpx;
+      MsBuf[2 * j] = now.mx + less * way.mx; MsBuf[2 * j + 1] = now.my + less * way.my;
       let tx = now.x, ty = now.y;
       if (back) {
         const csb = Math.cos(back * spin), snb = Math.sin(back * spin);
@@ -696,7 +706,7 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     }
     for (let j = 0; j < 3; j++) { Ts[2 * j] = pRaw[2 * j] - fx; Ts[2 * j + 1] = pRaw[2 * j + 1] - fy; }
   }
-  const canDraw = () => !!made.ask(ready) && !gl.isContextLost();
+  const canDraw = (now = false) => !!made.ask(ready, now === true) && !gl.isContextLost();
   function draw(o) {
     const { W, H, dpr, G } = o, w = Math.round(W * dpr), h = Math.round(H * dpr);
     if (!G || (G.chartId !== PROJ_ID && G.chartId !== RIEMANN_ID) || !(w > 2 && h > 2) || !canDraw() || !lay(o.set)) return false;
@@ -717,7 +727,7 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     gl.bindVertexArray(T.vao); gl.disable(gl.BLEND);
     // -- the disc (Riemann's sphere or the projective disc)
     const isProj = chartId === PROJ_ID, sr = isProj ? G.projR : G.stereoR;
-    const now = { chart: chartId, R: G.riemannView, Rpx: G.Rpx, c: V[0], s: V[3], flip: V[0] * V[4] - V[1] * V[3] < 0 ? -1 : 1, x: V[2], y: V[5], sr, w, h, still: !!o.still };
+    const now = { chart: chartId, R: G.riemannView, Rpx: G.Rpx, c: V[0], s: V[3], flip: V[0] * V[4] - V[1] * V[3] < 0 ? -1 : 1, x: V[2], y: V[5], mx: G.cx, my: H - G.cy, sr, w, h, still: !!o.still };
     const { far } = wayTo(now, o), openSec = openFor(o), N = o.kinds.length;
     let open = 0, soft = 0, cut = nowCutDefault;
     const period = o.period > 0 ? o.period : (o.set?.period > 0 ? o.set.period : 6);
@@ -750,7 +760,7 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     const at = P.ball.at;
     const part = o.part || (far && T.small ? scaleOf(w, h, n, dpr, o.tier) : 1);
     const pw = part < 1 ? Math.min(T.smallW, Math.round(part * w)) : w, ph = part < 1 ? Math.min(T.smallH, Math.round(part * h)) : h;
-    gl.uniform1i(at.uCell, 4); gl.uniform4f(at.uLi, cell.Li[0], cell.Li[1], cell.Li[2], cell.Li[3]); gl.uniform2f(at.uMid, G.cx, H - G.cy);
+    gl.uniform1i(at.uCell, 4); gl.uniform4f(at.uLi, cell.Li[0], cell.Li[1], cell.Li[2], cell.Li[3]); gl.uniform2fv(at.uMid, MsBuf);
     gl.uniform1f(at.uDpr, (dpr * pw) / w); gl.uniform1f(at.uStereo, sr); gl.uniform1f(at.uReach, cell.r); gl.uniform1f(at.uPeriodic, cell.periodic ? 1 : 0);
     gl.uniform1i(at.uChart, chartId);
     gl.uniform1i(at.uTaps, (far || activeFront) ? n : 0);

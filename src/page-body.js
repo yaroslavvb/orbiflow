@@ -46,7 +46,7 @@ export function createPageBody({ page, parts }) {
   function begin(m) { if (coming?.of !== m.st || coming.word !== wordOf(m)) coming = { of: m.st, word: wordOf(m), steps: figureAhead(m), made: null }; return coming; }
   function makeAhead() {
     const m = page.view.m;
-    if (!m || m.kind !== 'H' || figureOf(m) || none.has(m.st) || !printedShape(m)) return;
+    if (!m || m.kind !== 'H' || figureOf(m) || none.has(m.st) || !(printedShape(m) || homeShape(m))) return;
     if (begin(m).steps) afterPicture('figure ahead', () => (coming?.of === page.view.m?.st && !page.figure.phases.length && coming.steps ? some(coming, TURN) : false), TURN);
   }
   const figureFor = (m) => { const had = coming?.of === m.st && coming.word === wordOf(m) ? coming : null; coming = null; return had ? all(had) : tried(null, () => createBodyFigure(m), null); };

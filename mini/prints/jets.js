@@ -76,7 +76,7 @@ const jetsGLSL = (jets, copies) => `
       if (copy.z*clock.y < 0.) continue;
       float k = float(rhythms[id]), time = timeOf(copy,clock,seconds), x = progress(id,time);
       float angle = jet.z*sin(TAU*rounds(time,7.9+.83*k)+2.4*k) + jet.w*sin(TAU*rounds(time,20.5)+k);
-      vec2 ahead = turn(along(place.xy,xy),turn(place.zw,vec2(cos(angle),copy.w*sin(angle))));
+      vec2 ahead = times(along(place.xy,xy),times(place.zw,vec2(cos(angle),copy.w*sin(angle))));
       float strength = waking(seconds)*jet.y*(.58+1.05*flash(x)+.18*black(x));
       v += dt*strength*exp(-gap(p,place.xy)/(jet.x*jet.x))*ahead;
     }

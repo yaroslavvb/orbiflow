@@ -403,6 +403,10 @@ ${foldHomeGLSL('  ', 'q', ['q = overWallFast(q, best);', 'if (uColorSym != 0) pe
   return q;
 }`;
 
+// The levels of the ink's coarser copies from which its light is averaged (uLinMip): from the first on the average is mixed in, from the
+// second on it is all that is seen.
+const LIGHT_FROM = '1.2', LIGHT_ALONE = '2.6';
+
 // The ink of one moment of an exposure, at a place that is home: averaged as light (uLinMip) where many texels fall on a pixel.
 export const SAMPLE_TAP_H_GLSL = `
 vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
@@ -414,7 +418,7 @@ vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
     gHypSparkCount += 1.0;
   }
   float lodTap = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvTap, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
-  if (uHasLinMip > 0.5 && uUseMip > 0.5 && uColorSym == 0 && uHasFunnel == 0 && lodTap > 1.2) {
+  if (uHasLinMip > 0.5 && uUseMip > 0.5 && uColorSym == 0 && uHasFunnel == 0 && lodTap > ${LIGHT_FROM}) {
     float topLod = log2(max(2.0, float(uDyeRes)));
     float topLinLod = max(2.0, topLod - uLinMipShift);
     vec4 m = textureLod(uLinMip, clamp(uvTap, vec2(0.002), vec2(0.998)), max(0.0, lodTap - uLinMipShift));
@@ -426,9 +430,9 @@ vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
     if (ma <= 1e-4) return vec4(0.0);
     vec3 mSrgb = linToSrgb(clamp(m.rgb / ma, 0.0, 1.0));
     vec4 mDye = vec4(mSrgb * ma, ma);
-    if (lodTap >= 2.6 || uFilter == 1) return mDye;
+    if (lodTap >= ${LIGHT_ALONE} || uFilter == 1) return mDye;
     vec4 bDye = sampleDyeTapLod(uDye, uvTap, float(uDyeRes), uFilter, 0.0, 0.0);
-    return mix(bDye, mDye, smoothstep(1.2, 2.6, lodTap));
+    return mix(bDye, mDye, smoothstep(${LIGHT_FROM}, ${LIGHT_ALONE}, lodTap));
   }
   return sampleDyeTapLod(uDye, uvTap, float(uDyeRes), uFilter, lodTap, uUseMip);
 }`;
@@ -453,7 +457,18 @@ export const rimSetupH = (opaque = false, needSoft = true) => `
   if (uChart == 5) rimSoft = 1.0;   // (a radial view's rim is a circle as the disc's is)` : ''}`;
 
 // The last lines: the ink averaged as light where many copies fall on a pixel, and along a disc's rim the light of them all.
+// Where that average covers the pixel whole (onlyLightH), the ink itself need be neither read nor shaded: on *642's disc three
+// pixels in four. (The relief goes by the ink's slope from a pixel to the next, so none is left out beside one that is seen.)
+//
+// The average is the brighter of the two where the ink is thin: it lays the ink over the ground as light, and the ink itself is laid
+// as color. So a moving frame's smaller picture takes as much of it as the window's own pixels would (uCoarser: by how many levels
+// its pixels are larger). Until Thu 24 Dec 2026 it went by its own pixels, and the moving Jets were 4 to 7 % too bright, on a phone
+// up to 13 %.
 export const HYP_RIM_FINISH_GLSL = LIN_MIP_HELPER_GLSL + `
+uniform float uCoarser;
+bool onlyLightH(float lod) {
+  return lod - uCoarser - fwidth(lod) >= ${LIGHT_ALONE} && uHasLinMip > 0.5 && uUseMip > 0.5 && uOverlay <= 0.5 && uHasFunnel == 0;
+}
 vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim, float rimCov, float cuspShare, int colorSym, int isOpaqueRim) {
   if (uOverlay > 0.5 || uHasFunnel != 0) return shaded;
   float topLod = log2(max(2.0, float(uDyeRes)));
@@ -467,11 +482,11 @@ vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim,
     float topLinLod = max(2.0, topLod - uLinMipShift);
     infMean = sampleDomainInteriorMean(uLinMip, max(1.0, topLinLod - 2.0));
     haveInf = true;
-    if (lod > 1.2 && (1.0 - cuspShare) > 0.01) {
+    if (lod - uCoarser > ${LIGHT_FROM} && (1.0 - cuspShare) > 0.01) {
       vec4 m = textureLod(uLinMip, clamp(uvDom, vec2(0.002), vec2(0.998)), max(0.0, lod - uLinMipShift));
       if (lod > topLod - 3.2) m = mix(m, infMean, smoothstep(topLod - 3.2, topLod - 0.8, lod));
       vec3 mipLin = linMipOpticalLin(m, groundShaded);
-      float lodW = smoothstep(1.2, 2.6, lod) * (1.0 - cuspShare * (1.0 - smoothstep(topLod - 2.5, topLod - 0.5, lod)));
+      float lodW = smoothstep(${LIGHT_FROM}, ${LIGHT_ALONE}, lod - uCoarser) * (1.0 - cuspShare * (1.0 - smoothstep(topLod - 2.5, topLod - 0.5, lod)));
       colLin = mix(colLin, mipLin, lodW);
     }
   } else if (isDiscRim && uUseMip > 0.5) {

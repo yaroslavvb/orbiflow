@@ -20,12 +20,14 @@
 
 export const BASE = 'df5c945';
 
-/** Whether the glow is composed the cheap way this frame (isFastBloom). */
+/**
+ * Whether the glow is composed the cheap way this frame (isFastBloom): on a phone at a lowered level, moving or not. A
+ * motion was a reason too until Wed 23 Dec 2026, and the picture's light stepped as one began and after it ended.
+ */
 export function bloomFast(dev, s) {
-  const { isPhone } = dev, gpuClassNow = dev.gpuClass;
-  const { tierR, mAlphaR, childActive, shut, wPx, hPx } = s;
-  return (isPhone && (tierR >= 1 || mAlphaR > 0.25))
-    || (gpuClassNow === 'tablet_high' && (childActive || shut || mAlphaR > 0.20 || (mAlphaR > 0.35 && wPx * hPx > 2.0e6)));
+  const { isPhone } = dev;
+  const { tierR } = s;
+  return isPhone && tierR >= 1;
 }
 
 /**
@@ -381,16 +383,9 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl-render.js:438-439',
     dev: 'devNow',
     when: 'frame',
-    reads: ['tierR', 'mAlphaR', 'childActive', 'shut', 'wPx', 'hPx'],
-    edges: {
-      tierR: [0, 1, 2, 3],
-      mAlphaR: [0, 0.19, 0.195, 0.20, 0.21, 0.24, 0.25, 0.26, 0.34, 0.35, 0.36, 1],
-      childActive: [false, true],
-      shut: [false, true],
-      wPx: [1900, 1950, 2000, 2050, 2100],
-      hPx: [1000],
-    },
-    odd: 'the last clause, mAlphaR > 0.35 && wPx * hPx > 2.0e6, is never what decides: where mAlphaR > 0.35 holds, mAlphaR > 0.20 before it has already held. And the tablet here is the class tablet_high alone; elsewhere in the file a tablet is told by touch too (sphereParentUnderChild, flowShortPasses)',
+    reads: ['tierR'],
+    edges: { tierR: [0, 1, 2, 3] },
+    odd: '',
   },
   childColdDefer: {
     from: 'src/fluid-gl-render.js:500',

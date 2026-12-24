@@ -348,7 +348,7 @@ function summarize(episodes, config, atExit = false) {
     const timing = browserTiming(e);
     if (!kinds.size && !readings.length && !timing.length) continue;
     const row = replay(e, config);
-    if (atExit || e.skips || e.pops) Object.assign(row, { skips: e.skips, pops: e.pops });
+    if (atExit || e.skips || e.pops) Object.assign(row, { skips: e.skips, pops: e.pops, ...(e.popRule && { popRule: e.popRule }) });
     if (atExit) row.excludedAtExit = countedSkips(e, config).apart.hiding ?? 0;
     const put = (key, label, detail, isTiming = false) => {
       if (!groups.has(key)) groups.set(key, { label, alert: alerts.has(key), ...(isTiming && { timing: true }), rows: [] });
@@ -440,7 +440,8 @@ export function visualAlerts(date, episodes, config) {
     }
     seen.add(e.id);
     // Compare the raw counters before any tail exclusions. The original
-    // zero-counter series stays comparable with earlier days.
+    // zero-counter series stays comparable with earlier days, up to the
+    // new count of pops (popRule 2), which leaves more episodes at zero.
     if (exit) atExit.push(e);
     else (e.skips || e.pops ? withCounters : zero).push(e);
   }

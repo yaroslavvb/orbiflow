@@ -10,7 +10,6 @@ import { roundOutline, noteSpan, edgeInk, outlinesFirst, conesByFeature, collarP
 import { createCopyLabelChooser } from './copy-labels.js';
 import { apply3, mul3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
-import { flatSphereDisc } from './chart-kinds.js';
 
 const TAU = 2 * Math.PI;
 const rpxBaseOf = (W, H, Rpx, zoom) => {
@@ -271,7 +270,7 @@ export function createSpherePainter(labelTracker) {
    * Paint native-DPR 2D overlays (dashed mirrors, glides, cone marks, and feature name pills)
    * on top of the WebGL2 spherical canvas.
    */
-  function paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart, G, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw, hasNamesS, commaStats, markStats }) {
+  function paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart, G, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw, hasNamesS, rim, commaStats, markStats }) {
     const mRef = marksRefSc || refSc;
     if (!skipMarksDraw) {
       if (sphereChart === 'globe') {
@@ -316,9 +315,7 @@ export function createSpherePainter(labelTracker) {
         return;
       }
     }
-    if (skipMarksDraw && flatSphereDisc(sphereChart)) {
-      drawSphereDiscRim(ctx, cx, cy, Rpx, dark, sphereChart === 'projdisc');
-    }
+    if (skipMarksDraw && rim) drawSphereDiscRim(ctx, cx, cy, Rpx, dark, sphereChart === 'projdisc');
     if (!hasNamesS) { labelChooser.clear(); return; }
     const selCS = (o.sel && o.sel.cones) || new Set();
     paintSphereNamePills(ctx, labelChooser, labelTracker, {
@@ -339,7 +336,7 @@ export function createSpherePainter(labelTracker) {
   /**
    * Paint the 2D canvas 3D orthographic globe (weave, commas, collars, mirrors, glides, marks, name pills, shading, rim).
    */
-  function paintSphereGlobe(ctx, { o, scS, viewS, nS, W = 0, H = 0, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, commaStats, markStats }) {
+  function paintSphereGlobe(ctx, { o, scS, viewS, nS, W = 0, H = 0, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, rim = true, commaStats, markStats }) {
     const minDim = Math.max(1, Math.min(W > 0 ? W : 2 * cx, H > 0 ? H : 2 * cy));
     const byFS = conesByFeature(scS, nS);
     const selCS = (o.sel && o.sel.cones) || new Set();
@@ -572,7 +569,7 @@ export function createSpherePainter(labelTracker) {
     // 6. Subtle 3D rim shading overlay (skipped in fluid mode so WebGL2 shows through cleanly)
     if (!isFluid) shadeLimb(ctx, cx, cy, Rpx, dark);
     ctx.restore();
-    strokeRim(ctx, cx, cy, Rpx, 1.3, dark);
+    if (rim) strokeRim(ctx, cx, cy, Rpx, 1.3, dark);
   }
 
   return {

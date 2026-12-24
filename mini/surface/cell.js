@@ -1,21 +1,6 @@
 // Find the cell, every point that is nearer to the center than to any of its images.
 import { describeIso } from '../motions.js';
-import {
-  I3,
-  TAU,
-  apply,
-  azimuth,
-  clamp,
-  cross,
-  minus,
-  mul,
-  near,
-  spaces,
-  sum,
-  total,
-  transpose,
-  unit,
-} from '../math.js';
+import { I3, apply, azimuth, clamp, cross, minus, mul, near, spaces, sum, transpose, unit } from '../math.js';
 
 // A feature of the surface is seen from a frame at its point.
 export const marker = (G) => (kind, point, order) => ({ kind, order, frame: G.lift(point) });
@@ -27,8 +12,9 @@ export function triangular(G, corners, orders, mirrored) {
   return {
     steps: mirrored
       ? [G.mirror(a, b), G.mirror(a, c), G.mirror(b, c)]
-      : corners.map((p, i) => G.rotate(p, TAU / orders[i])),
+      : corners.map((p, i) => G.turn(p, orders[i])),
     features: corners.map((p, i) => mark(mirrored ? 'corner' : 'cone', p, orders[i])),
+    tile: [corners, orders],
   };
 }
 
@@ -75,24 +61,16 @@ function facesOf(observer, generators) {
   return walls.filter((_, i) => shows(points[i])).map((w) => w.outward);
 }
 
-// Two neighboring walls meet where both covectors vanish. An ideal corner,
-// on the rim of the disc, keeps its direction and gets a finite stand-in for
-// drawing. Beyond the rim the walls never meet and the cell is open.
+// Two neighboring walls meet where both covectors vanish, in a point that has the angle
+// between them. An ideal corner, on the rim of the disc, keeps its direction and gets a finite
+// stand-in for drawing. Beyond the rim the walls never meet and the cell is open.
 function corner(G, a, b) {
   const p = unit(cross(a.normal, b.normal));
-  if (G.curvature > 0) return G.norm(p);
-  const rim = G.curvature ? 1 : Infinity;
-  const radius = Math.hypot(p[0], p[1]) / p[2];
-  if (!(p[2] > 0 && radius < rim + 8e-7)) return;
-  return radius < rim - 1e-10 ? G.norm(p) : Object.assign(G.polar(8, azimuth(p)), { ideal: true });
-}
-
-// The angles of a closed cell in the hyperbolic plane tell its area.
-export function areaOf({ G, walls }) {
-  const angle = ({ normal, to }, next) =>
-    to.ideal ? 0 : Math.PI - Math.acos(clamp(G.form(normal, next.normal), -1, 1));
-  const ring = walls.toSorted((a, b) => a.azimuth - b.azimuth);
-  return Math.PI * (walls.length - 2) - total(ring.map((a, i) => angle(a, ring[(i + 1) % ring.length])));
+  const radius = G.curvature < 0 ? Math.hypot(p[0], p[1]) / p[2] : 0;
+  if ((G.curvature <= 0 && !(p[2] > 0)) || radius > 1 + 8e-7) return;
+  const ideal = radius > 1 - 1e-10;
+  const angle = ideal ? 0 : Math.acos(clamp(-G.form(a.normal, b.normal), -1, 1));
+  return Object.assign(ideal ? G.polar(8, azimuth(p)) : G.norm(p), { ideal, angle });
 }
 
 // The cell of a center in the space G, with the frame that stands there, as

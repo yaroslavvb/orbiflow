@@ -247,8 +247,12 @@ export function createPictureCadence({ nowFn, recordAnomaly, getSource }) {
   return { sample: samplePictureCadence, onBurst: onCadenceBytes, snapshot: getCadenceSnapshot, suppress, resetWindow: resetCadenceWindow };
 }
 
-/** The cadence of the camera's steps under one tracker: a drag's, and those of what goes on by itself or under a wheel. */
-export function createCameraCadence({ nowFn, recordAnomaly, recordPop, popIsPast, getPpt }) {
+/**
+ * The cadence of the camera's steps under one tracker: a drag's, and those of what goes on by itself or under a wheel. An uneven step
+ * is an anomaly and no pop: it reads no picture, and a pop is a picture that is another one than its motion makes it (fidelity.js;
+ * until Thu 24 Dec 2026 it was counted as both).
+ */
+export function createCameraCadence({ nowFn, recordAnomaly }) {
   const cadSteps = new Float32Array(CADENCE_WIN), kinSteps = new Float32Array(CADENCE_WIN);
   let cadHead = 0, cadCount = 0, cadStreak = 0, cadStillMs = 0, cadLastT = -Infinity, cadJerks = 0, cadWorstCv = 0, cadWorstZeroFrac = 0;
   let kinHead = 0, kinCount = 0, kinStreak = 0, kinStillMs = 0, kinLastT = -Infinity, kinMovedAt = -Infinity;
@@ -408,12 +412,7 @@ export function createCameraCadence({ nowFn, recordAnomaly, recordPop, popIsPast
           const logEma = confirmed?.ema ?? kinEma;
           const logPrev = confirmed?.prev ?? prevStepForLog;
           const anomKind = kinMode === 'zoom' ? 'zoom-cadence-jerk' : 'wheel-cadence-jerk';
-          const popKind = kinMode === 'zoom' ? 'cadence-jerk-pop' : 'wheel-jerk-pop';
           recordAnomaly(anomKind, { t: nowT, mode: kinMode, cv: +kCv.toFixed(3), zeroFrac: +kZeroFrac.toFixed(3), maxStepPx: +kMax.toFixed(2), meanStepPx: +kMean.toFixed(2), stepPx: +logStep.toFixed(2), prevStepPx: +logPrev.toFixed(2), emaPx: +logEma.toFixed(2), streak: kinStreak, impulseJump: wheelImp, sawtooth: sawtoothStutter });
-          if (popIsPast(nowT)) {
-            recordPop({ t: nowT, kind: popKind, mode: kinMode, score: clampVal((wheelFreeze || wheelImp) ? logStep / Math.max(1, logEma) : kCv, 0.5, 3.0), thresh: wheelImp ? 2.4 : (wheelFreeze ? 2.2 : (sawtoothStutter && !zeroWheelStutter ? 0.65 : 0.80)), speedPx: wheelImp ? logStep : Math.max(logStep, kMax), cv: kCv, zeroFrac: kZeroFrac, ppt: getPpt(),
-              freezeJump: wheelFreeze, impulseJump: wheelImp, sawtooth: sawtoothStutter, prevStepPx: logPrev, emaPx: logEma });
-          }
         }
         return { active: true, jerk: wheelJerk, stall, cv: kCv, zeroFrac: kZeroFrac, meanStepPx: kMean, maxStepPx: kMax, streak: kinStreak };
       }
@@ -445,9 +444,6 @@ export function createCameraCadence({ nowFn, recordAnomaly, recordPop, popIsPast
         const peak = recovery?.high ?? step, prior = recovery?.low ?? prevStepForLog, base = recovery?.speed ?? kinEma;
         const flags = { freezeJump, impulseJump, headingJump, ...(recovery && { sawtooth: true }) };
         recordAnomaly('motion-cadence-jerk', { t: nowT, mode: kinMode, ...flags, stepPx: +peak.toFixed(2), prevStepPx: +prior.toFixed(2), emaPx: +base.toFixed(2), cv: +kCv.toFixed(3), zeroFrac: +kZeroFrac.toFixed(3), maxStepPx: +kMax.toFixed(2) });
-        if (popIsPast(nowT)) recordPop({ t: nowT, kind: 'cadence-jerk-pop', score: clampVal(peak / Math.max(1, base), 1.0, 4.0), thresh: recovery ? 1.4 : freezeJump ? 2.2 : 2.8,
-          speedPx: peak, mode: kinMode, cv: kCv, zeroFrac: kZeroFrac, ppt: getPpt(),
-          ...flags, prevStepPx: prior, emaPx: base });
       }
       return { active: true, jerk: motionJerk, stall, cv: kCv, zeroFrac: kZeroFrac, meanStepPx: kMean, maxStepPx: kMax, streak: kinStreak };
     }

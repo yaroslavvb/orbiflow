@@ -4,6 +4,7 @@
 import { permId, gcd } from './tc-group.js';
 import { tcInk } from './jets.js';
 import { genIconHtml } from './gen-chip.js';
+import { KIND_WORDS } from './gen-names.js';
 
 const PART_WORDS = { 2: 'halves', 3: 'thirds', 4: 'quarters', 5: 'fifths', 6: 'sixths', 8: 'eighths', 12: 'twelfths' };
 export const partWord = (x) => PART_WORDS[x] || x + 'ths';
@@ -23,15 +24,11 @@ export function timeDirSvg(back) {
   return `<svg class="tc-dirmark" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="${back ? 'M11.8 3v10L3.8 8z' : 'M4.2 3v10l8-5z'}" fill="currentColor"/></svg>`;
 }
 
-/** What a generator is, in a word or three. */
+/** What a generator is, in a word or three: the word for its kind, with the order of a turn. */
 export function genLabel(what) {
-  if (what.type === 'mirror') return 'mirror';
-  if (what.type === 'turn') return what.order ? `${what.order}-fold rotation` : 'rotation';
-  if (what.type === 'roto') return what.antipodal ? 'point reflection' : what.order ? `${what.order}-fold rotoreflection` : 'rotoreflection';
-  if (what.type === 'slide') return 'translation';
-  if (what.type === 'glide') return 'glide reflection';
-  if (what.type === 'limit') return 'rotation about a cusp';
-  return what.type;
+  if (what.type === 'roto' && what.antipodal) return 'point reflection';
+  const word = KIND_WORDS[what.type] || what.type;
+  return what.order && (what.type === 'turn' || what.type === 'roto') ? `${what.order}-fold ${word}` : word;
 }
 
 /** A set of generators in a few words: "3 mirrors", "mirror + 6-fold rotation", "3-fold rotation + two 2-fold rotations". */

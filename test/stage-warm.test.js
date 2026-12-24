@@ -21,23 +21,26 @@ const COMPLETION = 0x91B1;
  * A context whose programs are linked once they have been asked three times whether they are, and whose card's process is
  * `card.behind` looks from the last fence. `waits`: whatever else was asked while one was not, or while that process was behind;
  * `early`: the programs that were finished before they were linked; `beside`: how many were begun when each mesh was handed over;
- * `ways`: each draw onto the canvas, by its program, the slots of its corners, whether it is laid over what is there, and whether it has colour.
+ * `ways`: each draw onto the canvas, by its program, the slots of its corners, whether it is laid over what is there, and whether it has colour;
+ * `gone`: what was used after a loss of the context (card.life) that had been made before it. `card.reset`: it is being reset,
+ * and tells of no program that it linked; the page hears of the loss later.
  */
 function makeGl(canvas, { parallel = true } = {}) {
-  const names = new Map(), given = new Set(), log = [], waits = [], early = [], begun = [], beside = [], ways = [], asked = new Map(), card = { behind: 0 };
+  const names = new Map(), given = new Set(), log = [], waits = [], early = [], begun = [], beside = [], ways = [], asked = new Map(), gone = [], card = { behind: 0, life: 1, lost: false, reset: false };
   const linked = (p) => !parallel || asked.get(p) >= 3, busy = () => begun.some((p) => !linked(p));
   let using = null, onto = null, corners = null, laid = false, colour = true;
   const ask = (what) => { log.push(what); if (busy() || card.behind) waits.push(what); };
   const draw = () => { if (!onto) { log.push('drawn by ' + using.id); ways.push(`${using.id}: ${[...corners?.slots ?? []].sort()}${laid ? ', laid over' : ''}${colour ? '' : ', with no colour'}`); } };
+  const use = (x) => { if (x && x.life !== card.life) gone.push(x.make || 'Program'); return x; };
   const own = {
-    canvas, log, waits, early, begun, beside, ways, ask, card,
-    isContextLost: () => false,
+    canvas, log, waits, early, begun, beside, ways, ask, card, gone,
+    isContextLost: () => card.lost,
     createShader: (type) => ({ type }), shaderSource: (s, src) => { s.src = src; }, attachShader: (p, s) => { (p.shaders ??= []).push(s); },
-    createProgram: () => ({ id: begun.length + 1 }),
+    createProgram: () => ({ id: begun.length + 1, life: card.life }),
     linkProgram: (p) => { begun.push(p); log.push('begun'); },
     getProgramParameter: (p, what) => {
       if (what === COMPLETION) { asked.set(p, (asked.get(p) || 0) + 1); return linked(p); }
-      if (what === gl.LINK_STATUS) { ask('finished'); if (!linked(p)) early.push(p.id); return true; }
+      if (what === gl.LINK_STATUS) { ask('finished'); if (!linked(p)) early.push(p.id); return !card.reset; }
       return 0;
     },
     // (the browser knows these two answers by itself, and an extension that it has given before)
@@ -51,14 +54,14 @@ function makeGl(canvas, { parallel = true } = {}) {
     getError: () => { ask('error'); return 0; },
     fenceSync: () => ({}), clientWaitSync: () => { if (!card.behind) return gl.ALREADY_SIGNALED; card.behind--; return gl.TIMEOUT_EXPIRED; },
     bufferData: () => { beside.push(begun.length); },
-    useProgram: (p) => { using = p; },
-    bindFramebuffer: (_, f) => { onto = f; },
-    bindVertexArray: (v) => { corners = v; },
+    useProgram: (p) => { using = use(p); },
+    bindFramebuffer: (_, f) => { onto = use(f); }, bindBuffer: (_, b) => { use(b); }, bindTexture: (_, x) => { use(x); },
+    bindVertexArray: (v) => { corners = use(v); },
     enableVertexAttribArray: (i) => { (corners.slots ??= new Set()).add(i); }, disableVertexAttribArray: (i) => { corners.slots.delete(i); },
     enable: (what) => { if (what === gl.BLEND) laid = true; }, disable: (what) => { if (what === gl.BLEND) laid = false; }, colorMask: (r) => { colour = r; },
     drawElements: draw, drawArrays: draw, drawArraysInstanced: draw, drawElementsInstanced: draw,
   };
-  for (const make of ['VertexArray', 'Buffer', 'Texture', 'Framebuffer', 'Renderbuffer']) own['create' + make] = () => ({ make });
+  for (const make of ['VertexArray', 'Buffer', 'Texture', 'Framebuffer', 'Renderbuffer']) own['create' + make] = () => ({ make, life: card.life });
   const gl = new Proxy(own, { get(t, k) { if (k in t) return t[k]; if (!/^[A-Z0-9_]+$/.test(String(k))) return () => null; if (!names.has(k)) names.set(k, 0x10000 + names.size); return names.get(k); } });
   return gl;
 }
@@ -71,11 +74,7 @@ function openStage(t, glOpts) {
     get width() { return this.#size.width; } set width(v) { this.#size.width = v; gl.ask('canvas'); }
     get height() { return this.#size.height; } set height(v) { this.#size.height = v; gl.ask('canvas'); }
     style = {}; parentElement = null;
-    setAttribute() {}
-    heard = new Map();
-    addEventListener(what, tell) { this.heard.set(what, [...this.heard.get(what) ?? [], tell]); }
-    /** What the browser tells the canvas: does the page keep it from what it would do by itself? */
-    tell(what) { let kept = false; for (const tell of this.heard.get(what) ?? []) tell({ preventDefault() { kept = true; } }); return kept; }
+    heard = {}; addEventListener(what, f) { (this.heard[what] ??= []).push(f); } setAttribute() {}
     getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 600 }; }
     getContext() { return gl; }
   }
@@ -87,7 +86,15 @@ function openStage(t, glOpts) {
     pacer: createMotionPacer(), loop: { request() {} }, onShadersReady: () => stage.render(at += 16),
   });
   let at = 1000;
-  return { stage, gl };
+  /** The browser takes the context away, or gives it back. Tells whether the page asked for it. */
+  const lose = (lost) => {
+    let asked = false;
+    if (!lost) gl.card.life++;
+    gl.card.lost = lost;
+    for (const f of canvas.heard[lost ? 'webglcontextlost' : 'webglcontextrestored'] || []) f({ preventDefault() { asked = true; } });
+    return asked;
+  };
+  return { stage, gl, lose };
 }
 const settled = async () => { do await new Promise((r) => setTimeout(r, 20)); while (shaderCompile.getState().active); };
 
@@ -184,26 +191,48 @@ for (const [what, [pose, dress]] of Object.entries(WEARS)) test(`a figure is not
   assert.deepEqual([gl.waits.filter((x) => x !== 'finished'), gl.early], [[], []], 'and nobody has waited for it');
 });
 
-test('a context that the card takes away is asked back, and the stage makes all of itself again in it', async (t) => {
-  // (a driver that starts anew, or a phone with more contexts than it keeps. The Surface was empty from then on until the page was loaded again)
-  for (const [what, [pose, dress]] of Object.entries(WEARS)) for (const early of [false, true]) {
-    const { stage, gl } = openStage(t), drawn = () => gl.log.filter((x) => x.startsWith('drawn')), { canvas } = gl;
-    stage.setPose(pose); dress(stage); stage.render(900);
-    if (!early) await settled();                                                 // (early: while its programs are being linked)
-    const { length } = gl.begun, before = drawn().length;
-    assert.equal(before > 0, !early, what);
-    gl.isContextLost = () => true;
-    assert.equal(canvas.tell('webglcontextlost'), true, 'without that the browser never gives it back');
-    stage.render(916); await settled(); stage.render(932);
-    gl.isContextLost = () => false;
-    canvas.tell('webglcontextrestored');
-    const at = gl.ways.length;
-    assert.equal(stage.awaiting(), true, 'the figure is due once more');
-    for (let now = 948; now < 1000; now += 16) stage.render(now);
-    await settled();
-    assert.equal(gl.begun.length - length, what.startsWith('the print') ? 10 : 8, `${what}: every program that it is drawn with is made again`);
-    const with_ = gl.ways.slice(at).map((way) => Number(way.split(':')[0]));
-    assert.ok(with_.length > 0 && with_.every((id) => id > length), `${what}: and it is drawn with those, and with none of the old: ${with_}`);
-    assert.equal(stage.ok, true); assert.equal(stage.awaiting(), false);
-  }
+for (const [what, [pose, dress]] of Object.entries(WEARS)) for (const drawnBefore of [true, false]) test(`a context that was taken away is asked for again, and the figure comes back with it: ${what}, ${drawnBefore ? 'once it was drawn' : 'while its programs were being linked'}`, async (t) => {
+  const { stage, gl, lose } = openStage(t), drawn = () => gl.log.filter((x) => x.startsWith('drawn')).length;
+  stage.setPose(pose); dress(stage); stage.render(900);
+  if (drawnBefore) await settled();
+  const n = drawn();
+  assert.equal(n > 0, drawnBefore);
+  assert.equal(lose(true), true, 'asked for');
+  stage.render(2000);
+  await settled();
+  assert.deepEqual([stage.ok, stage.awaiting(), drawn()], [true, false, n], 'nothing is drawn meanwhile, nothing is waited for, and nothing is given up');
+  lose(false);
+  assert.equal(stage.awaiting(), true, 'the figure is due again');
+  stage.render(3000);
+  await settled();
+  assert.equal(stage.awaiting(), false);
+  assert.ok(drawn() > n, 'and drawn');
+  assert.deepEqual(gl.gone, [], 'with nothing that was made before');
+});
+
+// (the second reader of that change, Thu 24 Dec 2026)
+test('what a card said of its programs while it was being reset is not held against the Surface once the context is back', async (t) => {
+  const { stage, gl, lose } = openStage(t);
+  gl.card.reset = true;
+  stage.setPose(modelPose('torus')); stage.render(900);
+  await settled();
+  assert.equal(stage.ok, false, 'none was linked, by its word');
+  lose(true); gl.card.reset = false; lose(false);
+  stage.render(3000);
+  await settled();
+  assert.deepEqual([stage.ok, stage.awaiting(), gl.log.at(-1).startsWith('drawn')], [true, false, true]);
+});
+
+test("the card's queue is another after a loss, and says so: the page's meter would wait until as many pictures were drawn as before it", async (t) => {
+  const { stage, lose } = openStage(t);
+  stage.setPose(modelPose('torus')); stage.render(900);
+  await settled();
+  for (let at = 1000; at < 1200; at += 16) stage.render(at);
+  const before = stage.getGpuMetrics();
+  lose(true); lose(false);
+  stage.render(3000);
+  await settled();
+  const after = stage.getGpuMetrics();
+  assert.ok(after.gpuFenceSeq < before.gpuFenceSeq && after.gpuFrameSeq > before.gpuFrameSeq, 'its fences are numbered from the first again, and its pictures are not');
+  assert.notEqual(after.gpuFenceGen, before.gpuFenceGen, 'so it has another number (page-meter.js, noteGpuMetrics)');
 });

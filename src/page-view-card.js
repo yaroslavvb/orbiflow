@@ -2,13 +2,12 @@
 // page, and what its keys do. Its zoom is the + and − keys' and its turn the wheel's, about the picture's middle and
 // through its shutter (pattern-gestures.js, D.zoomBy and D.turnBy); its places are Reload's.
 
-import { CHARTS_OFFERED, CHARTS_MORE, isRadialChart } from './chart.js';
+import { CHARTS_OFFERED, CHARTS_MORE, isRadialChart, ZOOM_MAX } from './chart.js';
 import { isFrieze } from './euclid-chart.js';
 import { sphereChartsFor, sphereSubtype } from './sphere-chart.js';
 import { specialPointsOf } from './centre-pop.js';
 import { RADIAL_RANGE, RADIAL_SNAP, radialParam, radialStartNow } from './radial-chart.js';
 import { installViewPop } from './page-pops.js';
-import { PAT_ZOOM_MAX } from './page-ask.js';
 
 export function installViewCard({ page, ask, parts, dom: { $ } }) {
   const { disc } = parts;
@@ -21,15 +20,21 @@ export function installViewCard({ page, ask, parts, dom: { $ } }) {
       const v = parts.views.viewsNow();
       // (each view keeps its place in the card whichever is in front: the list's own, then the four radial ones in
       //  their order. The list has the radial one in front as its last line; here it stands among the four.)
-      // (a ball's card has Lee's triangle beside the list's: sphere-chart.js, SPHERE_CHARTS_MORE)
+      // (a ball's card has the equal-area disc and Lee's triangle beside the list's: sphere-chart.js, SPHERE_CHARTS_MORE)
       const ids = v.family === 'H' ? [...CHARTS_OFFERED, ...CHARTS_MORE, ...(v.now === 'uhp' ? ['uhp'] : [])]
         : isKind('S') ? sphereChartsFor(sphereSubtype(page.view.m) || 'noncentro') : v.ids;
       return { ...v, ids, picOf: (id) => parts.views.viewPic(v.family, id), whyNot: parts.charts.whyNotView };
     },
     setView: (id) => parts.charts.setChart(id),
-    // (the slider ends at 8, where a flat and a round picture's zoom ends; a hyperbolic one goes on under a wheel)
-    zoom: () => (hasPattern() ? { z: page.view.patZoom, min: patZoomMin(), max: Math.min(patZoomMax(), PAT_ZOOM_MAX) } : null),
-    zoomBy: (d) => disc.zoomBy(d),
+    // (the slider goes from the chart's one end to the other, and stands still as the picture moves. `end`: how far in the place in the middle
+    //  of the picture lets one go, which on Riemann's sphere is another with every step of the ball; or how far in it stands already, taken there
+    //  by a pointer. A hyperbolic picture goes on past the slider's 8 under a wheel alone)
+    zoom: () => {
+      if (!hasPattern()) return null;
+      const z = page.view.patZoom, max = isKind('H') ? ZOOM_MAX : patZoomMax();
+      return { z, min: patZoomMin(), max, end: isKind('E') ? Math.max(parts.camera.zoomEnd(), z) : max };
+    },
+    zoomBy: (d) => disc.zoomBy(d, undefined, undefined, 'asked'),
     // (a radial view's own number, its reach or the soft disc's pull: radial-chart.js)
     param: () => {
       const chart = page.view.chartKind;

@@ -118,10 +118,10 @@ export function bandLaw({ chartId, Rpx, zoom = 1, dpr, bakeSize, bakeZoom, atlas
 const NO_MIRROR = [0, 0, 0, 0];
 export const mirrorOf = (ink, linear, p) => (!ink ? NO_MIRROR : linear ? rgbaOverGroundToLin(ink, p.groundSrgb, p.groundLin) : ink);
 
-/** What the shader is told of them: `law` (half width, widest), `ink` (colour, border) in the atlas's light, the thinnest. */
+/** What the shader is told of them: `law` (half width, widest, least), `ink` (colour, border) in the atlas's light, the thinnest. */
 export function packBands(bands, linear) {
-  const law = new Float32Array(2 * BAND_MOST), ink = new Float32Array(6 * BAND_MOST), light = (c) => (linear ? rgbToLin(c) : c);
-  bands.forEach((b, i) => { law.set([b.rib, b.wmax], 2 * i); ink.set(light(b.ink), 6 * i); ink.set(light(b.edge), 6 * i + 3); });
+  const law = new Float32Array(3 * BAND_MOST), ink = new Float32Array(6 * BAND_MOST), light = (c) => (linear ? rgbToLin(c) : c);
+  bands.forEach((b, i) => { law.set([b.rib, b.wmax, b.least], 3 * i); ink.set(light(b.ink), 6 * i); ink.set(light(b.edge), 6 * i + 3); });
   return { n: bands.length, law, ink, least: Math.min(...bands.map((b) => b.rib)) };
 }
 
@@ -172,10 +172,13 @@ export function packMarks(marks, G, { cssScale, over = false, dark = false, mirr
 /**
  * The bands of a hyperbolic picture for the field, or null where the picture is not bands alone on the ground (a print
  * of figures, a fill, a weave, a mark, a funnel's tint unless `tinted`) or has more of them than the field holds:
- * [{ f, rib (half the width, the plane's unit), wmax (the widest, CSS px), ink, edge (colours, 0 to 1) }] in the
- * features' order. What makes a band is the collar's: one strand or more, of one width, in the chainmail's look.
+ * [{ f, rib (half the width, the plane's unit), wmax (the widest, CSS px), least (the least, CSS px), ink, edge (colours,
+ * 0 to 1) }] in the features' order. What makes a band is the collar's: one strand or more, of one width, in the chainmail's
+ * look. `rings`: the Rings' too, which are no `fine` strands: the painter of rest gives them half a pixel at least, and all
+ * their ink. They are asked for in the half-plane alone, where that one draws the rest and this field the motion. Until Thu
+ * 24 Dec 2026 they came from the atlas there: 3333's Rings swelled to five times their width at the top as a hand came down.
  */
-export function fieldBandsOf(o, tinted = false) {
+export function fieldBandsOf(o, tinted = false, rings = false) {
   if (!o || !o.collar || (o.commas && o.commas.polys && o.commas.polys.some((p) => p && p.length)) || (o.weave && o.weave.length) || (!tinted && o.funnels && o.funnels.length)) return null;
   if ((o.cones && o.cones.length && o.drawCones !== false) || (o.mark && o.mark.size)) return null;
   const out = [], edgeRgb = safeHexRgb(o.edge, [0.07, 0.09, 0.09]);
@@ -185,12 +188,12 @@ export function fieldBandsOf(o, tinted = false) {
     if (got.outlineOnly) return null;
     const strands = got.strands ? got : [got], rib = strands[0] && (strands[0].rib || o.ribbon || 0.075), wmax = (strands[0] && strands[0].wmax) || 11;
     for (const s of strands) {
-      if (!s || s.length < 3 || (s.look || 'mail') !== 'mail' || !s.fine || s.level !== undefined) return null;
+      if (!s || s.length < 3 || (s.look || 'mail') !== 'mail' || !(s.fine || rings) || s.level !== undefined || s.color) return null;
       if (Math.abs((s.rib || o.ribbon || 0.075) - rib) > 1e-9 || (s.wmax || 11) !== wmax) return null;
     }
     if (!strands.length || out.length === BAND_MOST) return null;
     const ink = safeHexRgb(o.colors && o.colors[f], [0.5, 0.5, 0.5]);
-    out.push({ f, rib, wmax, ink, edge: rimRgb(ink, edgeRgb) });
+    out.push({ f, rib, wmax, least: strands[0].fine ? 0 : 0.5, ink, edge: rimRgb(ink, edgeRgb) });
   }
   return out.length ? out : null;
 }

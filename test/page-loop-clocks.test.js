@@ -188,3 +188,58 @@ test('clamped animating frame keeps Clocks and Draw synced without drawing stati
     assert.equal(r.activeDraw, false, `${kind}: activeDraw stays false`);
   }
 });
+
+// (a flick on the Quotient's pattern, and the Surface in front of its coast: there the print is a rule, the pattern is not drawn, and its last
+// picture, a blurred one, waited for a rest that never came. The page asked for a frame sixty times a second until the Pattern was up again)
+test('a page whose Surface wears the print as a rule comes to rest, though the last picture of the pattern is a blurred one', (t) => {
+  const noop = () => {}, no = () => false, zero = () => 0, empty = () => [];
+  const { viewport, dpr } = pick('laptop')[0], ground = decode('k=3333');
+  globalThis.window = { devicePixelRatio: dpr };
+  t.after(() => { delete globalThis.window; });
+  t.mock.method(globalThis, 'setTimeout', zero);
+  t.mock.method(loop, 'request', noop);
+  const stages = new Map(), pane = { moves: true, scissors: false, exposed: false };
+  let hooks = null, now = 1000, draws = 0;
+  t.mock.method(loop, 'configure', (h) => { hooks = h; });
+  t.mock.method(loop, 'registerStage', (name, fn) => { stages.set(name, fn); });
+  const others = (given) => new Proxy(given, { get: (o, k) => (k in o ? o[k] : noop) });
+  const page = createPageLoop(others(withPage({
+    disc: others({
+      rect: () => viewport, moving: () => pane.moves, step: () => pane.moves, holding: no, fading: no, chainGL: no,
+      blurInfo: () => ({ blurActive: pane.exposed }), lodInfo: undefined, draw: () => { draws++; pane.exposed = pane.moves; },
+    }),
+    stage: { loopState: () => ({ wantTick: false }) },
+    motionPacer: { step: () => ({ draw: true, stepSec: 1 / 60, openSec: 1 / 60, frameT: 1 / 60 }) },
+    sceneCtrl: { wv: {}, buildSceneForCurrent: () => ({ raw: { cones: [], lines: [] }, frames: [] }) },
+    spans: {}, paneBridge: { on: false }, playCtrl: { getPlay: no, hasWarmLine: () => true },
+    pageFidelity: others({
+      meter: others({}), governor: { noteMotion: noop, snapshot: () => ({ tier: 0, gpuClass: 'desktop_high', mode: 'locked' }) },
+      afterFrameFidelity: () => ({ lastActiveAt: 0, idleTicks: 0 }), getLastActiveAt: zero, getIdleTicks: zero, getSkipLog: undefined,
+    }),
+    fluid: others({ isRunning: no, isActive: no, hasDomain: no, getNeedsRender: no, isAwaited: no }),
+    getModel: () => ground, getFeats: empty, getPrint: () => ({ kind: 'quotient', size: [1], cornerSize: [] }), getSel: empty, getMoves: zero, getMovedAt: () => -1000,
+    getPhases: empty, getPendingSlide: () => null, getGlide: () => null, getPatZoom: () => 1, isDecomposing: () => pane.scissors,
+    shown2: () => true, shown3: no, isDark: () => true, activeChart: () => 'disc', getSphereChart: () => 'globe', getCollar: empty, figureTheta: empty,
+    getTimes: () => ({}), getSc: () => ({ cones: [], lines: [] }), fluidy: no, stepGlide: no, stepPlay: no,
+  })));
+  /** The frames that the page asks for, one after the other, 40 at most. */
+  function frames() {
+    let n = 0;
+    for (let asked = true; asked && n < 40; n++) {
+      now += 1000 / 60;
+      const plan = hooks.beforeFrame(now);
+      if (!plan.run) { asked = plan.keepGoing; continue; }
+      const ctx = { t: now, dtMs: 1000 / 60, dtSec: 1 / 60, pace: plan.pace };
+      for (const name of ['input.step', 'pattern.render']) stages.get(name)(ctx);
+      asked = hooks.afterFrame(ctx).keepGoing;
+    }
+    return n;
+  }
+  assert.equal(frames(), 40, 'the flick');
+  assert.ok(pane.exposed, 'and its last picture is a blurred one');
+  Object.defineProperty(page.torusPrint, 'ruled', { value: true });
+  pane.moves = false; draws = 0;
+  assert.ok(frames() <= 3 && !draws, 'the Surface is up: the page rests, and draws no pattern');
+  pane.scissors = pane.exposed = pane.moves = true; frames(); pane.moves = false; draws = 0;
+  assert.ok(frames() <= 3 && draws === 1 && !pane.exposed, 'with the scissors on the pattern is in sight beside it, and is made sharp, once');
+});

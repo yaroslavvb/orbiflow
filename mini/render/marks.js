@@ -1,6 +1,12 @@
 // The generators on the picture, as in the full app. A cone and a corner wear the mark of
 // their order, a lens, a triangle, a square and so on, and a cusp is a dot on the rim. A
 // mirror is a line. So is the axis of a slide, with darts, and that of a glide, in dashes.
+
+// The marks of points are light with a dark line around them, to show on every print and
+// apart from the lines that meet there. Both are colors with the share of them that covers.
+export const light = [0.96, 0.96, 0.98, 0.95];
+export const dark = [0.05, 0.07, 0.07, 0.75];
+
 const flat = (list) =>
   list.flatMap(({ along, across, number, order, every }) => [...along, number, ...across, order ?? every]);
 
@@ -14,6 +20,7 @@ export default {
     uniform vec4 points[${2 * points.length || 1}], lines[${2 * lines.length || 1}];
     uniform vec3 cusps[${cusps.length || 1}];
     uniform int show, highlight; // 1 to show them all, the number of the one lit or 0
+    uniform float unit; // the pixels to a unit of length in the middle of the chart
 
     // How far q lies outside the mark of a turn, with a corner on the x axis, in CSS pixels
     // like all that follows.
@@ -28,11 +35,14 @@ export default {
     }
     float cover(float d) { return 1. - smoothstep(-.55,.55,d*dpr); }
     float isLit(float number) { return highlight > 0 && abs(number) == float(highlight) ? 1. : 0.; }
-    // The strongest mark is seen. The one that is lit has an ink of its own and glows at a
-    // distance d. It is alone with the others off, and one with a minus only shows when lit.
+    // What is lit has an ink of its own and glows at a distance d.
+    const vec3 gold = vec3(1.,.84,.25);
+    float glow(float d) { return .4*exp(-.065*d*d); }
+    // The strongest line is seen. The one that is lit is alone with the others off, and one
+    // with a minus only shows when lit.
     void lay(inout vec4 top, float number, vec4 ink, float band, float d, float seen) {
       ink.a *= number < 0. || show == 0 ? 0. : band;
-      if (isLit(number) > 0.) ink = vec4(1.,.84,.25,max(band,.4*exp(-.065*d*d)));
+      if (isLit(number) > 0.) ink = vec4(gold,max(band,glow(d)));
       if (ink.a*seen > top.a) top = vec4(ink.rgb,ink.a*seen);
     }
     vec3 mark(Sample s, vec3 color) {
@@ -41,6 +51,9 @@ export default {
       float pixel = s.pixel*inradius*dpr, room = ${radius.toFixed(4)}/pixel;
       for (int i = 0; i < ${cusps.length}; i++) room = min(room,-dot(vec3(cusps[i].xy,-1.),s.p)/pixel);
       float seen = smoothstep(2.,12.,room);
+      // In the middle of the chart the mark of a point has a radius of six pixels, or less in a
+      // small cell. From there on it shrinks with the pattern around it.
+      float size = min(6.,min(6./unit,${(0.4 * radius).toFixed(4)})/pixel);
       vec4 top = vec4(0.);
       for (int i = 0; i < ${lines.length}; i++) {
         vec4 along = lines[2*i], across = lines[2*i+1], ink = vec4(.82,.87,.91,.54);
@@ -58,21 +71,30 @@ export default {
         }
         lay(top,along.w,ink,band,off,seen);
       }
+      color = mix(color,top.rgb,top.a);
+      // The nearest mark of a point: how far it is, how large, how much of it is seen, and
+      // whether it is lit.
+      vec4 near = vec4(1e5,0.,0.,0.);
       for (int i = 0; i < ${points.length}; i++) {
         vec4 along = points[2*i], across = points[2*i+1];
-        vec2 q = vec2(dot(along.xyz,s.p),dot(across.xyz,s.p))/pixel;
-        float lit = isLit(along.w), d = outside(q,across.w,min(5.6+3.*lit,.18*room));
-        lay(top,along.w,vec4(.82,.87,.91,.8),cover(d),d,seen);
+        float lit = isLit(along.w), wide = size*(1.+.5*lit);
+        if (show == 0 && lit == 0.) continue;
+        float d = outside(vec2(dot(along.xyz,s.p),dot(across.xyz,s.p))/pixel,across.w,wide);
+        if (d < near.x) near = vec4(d,wide,seen,lit);
       }
       for (int i = 0; i < ${cusps.length}; i++) {
+        float lit = isLit(cusps[i].z);
+        if (show == 0 && lit == 0.) continue;
         // The covector of the cusp as the model of the chart has it, and its place on the rim.
         vec3 tip = vec3(cusps[i].xy,-1.)*s.view;
         vec2 rim = fromModel(vec3(tip.xy/-tip.z,1.)*1e18,s.spot.xy,s.p);
-        float lit = isLit(cusps[i].z), size = min(4.5+3.*lit,9./-tip.z);
-        float d = distance(rim,s.spot.xy)*s.spot.z-size;
-        lay(top,cusps[i].z,vec4(.91,.91,.93,1.),cover(d),d,smoothstep(0.,3.,size));
+        float wide = min(4.5+3.*lit,9./-tip.z), d = distance(rim,s.spot.xy)*s.spot.z-wide;
+        if (d < near.x) near = vec4(d,wide,smoothstep(0.,3.,wide),lit);
       }
-      return mix(color, top.rgb, top.a);
+      const vec4 light = vec4(${light}), dark = vec4(${dark});
+      color = mix(color,gold,near.z*near.w*glow(near.x));
+      color = mix(color,dark.rgb,near.z*dark.a*(1.-.5*near.w)*cover(near.x-.2*near.y));
+      return mix(color,mix(light.rgb,gold,near.w),near.z*light.a*cover(near.x));
     }
   `,
 };

@@ -210,6 +210,11 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   `fff` still replaced the whole picture in one frame. Set the frame before a press beside the one after it.
 - **Read the thing he presses, and open it twice.** Three sections read a hidden element that only stores a key's drawing. And
   a list's form was measured where the list had stood the last time: the first press was right and every later one wrong.
+- **Press one spot twice, as a finger does.** A check asks the page where a key is before each press; a finger does not. With one
+  view fewer the views' list went from two columns to one on his phone in Spacesheep's frame (23 Dec), the page slid up 61 px for
+  it, and "3D globe" came under the finger: the second tap, meant to shut the list, chose the globe. Thirteen new checks had
+  passed. And they failed on a busy machine, for they measured the key while the page was still sliding back: measure a thing once
+  it has stood still for a few frames.
 - **A check that presses and then looks is too late on a busy machine.** Begin the look inside the page before the press, and
   read it afterwards. Give events the check makes a time of their own: by the machine's clock a quick hand was a slow one.
 - **The browser can give two frames one time.** After a slow first drawing Chrome called the page twice with the same time. A
@@ -367,6 +372,13 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 - **A still opened at its address is not the end of a play.** Since Sun 20 Dec 2026 a play of Unfold in the band ended on a torn picture, and every check opened the pattern by its address, where it was whole. Compare "opened at 1" with "played to 1" in every chart, and ask a map for the same place twice.
 - **When a reason to draw a frame sharp is taken away, try every jump again** (a key, the round key, an address, the page's bars), at rest, in a coast and in a play. Each new picture of the Jets had broken the shutter's chain, and that had hidden three jumps that would otherwise have been smeared (Unfold's sheet, Wed 23 Dec 2026).
 - **Time the first press of a visit, on a page where nothing was asked before.** It was the worst one on the way home, 56 to 75 ms, and repeated presses hide it. And when a cost leaves one act, compare whole visits: it may have moved to another act (Wed 23 Dec 2026).
+- **A check that takes any ink passes with the thing gone.** From 17 to 23 Dec 2026 the generators' marks over a ball that turned
+  under the Clocks lay on a canvas that the Clocks' own covered, until he said that they disappear. Three things had
+  said that all was well. The browser section on those marks asked for ink in the picture, and the scrolls have ink. The
+  marks' painter told the meter "drawn, exposed", which they were. And the sweep of 108 views that had looked at that very
+  canvas was a tool in no gate: the commit that hid the marks does not name it among its checks, and three days later it
+  was deleted as dead code. Ask for the light that the thing adds, the same motion with it and without
+  (`tools/check/helpers/marks-light.mjs`), and give a sweep its place among the sections.
 
 ## 3. Measuring motion
 
@@ -570,6 +582,12 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   none, so no shutter ran, while the ghost meter, which measures between two views, counted every ghost (Mon 14 Dec
   2026, n-1214-204840). A chart that moves by a view of its own carries that view's change into the frame's motion
   (`buildFrameMotion`, `motion.omega`).
+- **Far in on that ball its own middle and its edge are not in the picture.** Since Thu 24 Dec 2026 a zoom about a
+  pointer takes them up to half a million px away. Ten things still went by them, and all ten were right at a zoom of 1:
+  the shutters of the Jets, the Clocks and Ripples, the meters, the Jets' window of finer ink, a lit generator's marks,
+  Draw's first drawing, the keys' zoom, a turn with Shift, and the canvas's lines in 72 straight pieces round the ball.
+  Whoever asks a flat chart for `cx`, `Rpx` or `originScale` tries it at 1,000 times about a pointer beside infinity
+  (`test/zoom-end.test.js`, `test/far-in.test.js`).
 - **Two passes need their moments past the screen's edge.** The second pass fills between the first's moments only
   where it has all of its own. Near the edge the picture moves toward, a pixel's trail lies past the edge, and a
   shutter that left those moments out, in both passes, drew an outline there in copies a first pass's pitch apart, a
@@ -611,6 +629,11 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **A smear made of one sharp picture is taken from the middle of the way**, and that picture has to hold everything the way passes (`src/fluid-hyp-source.js`). From the end of the way, the light of the far half lay a few pixels wide at the rim. Judge a smear by the exact average of many sharp pictures along its own way, in points of a thousand that are plainly off, and not by its look.
 - **A still taken as a page comes to rest may be the stand-in's.** Until a painter's programs are made, the 2D canvas draws its picture, with other edges. A check that compares its first still with a later one waits for `orbiflow.waitShaders()` first. Peirce's failed for this when the programs moved out of the first picture, and it looked like a fault of the page (Thu 24 Dec 2026).
 - **"Mini does not have this" may mean that Mini lacks the part.** The liquid came from a finer picture of the ink that only the full version draws. Find the cause in the full version before you port anything.
+- **A pop is one picture that steps out of its own motion on both sides.** Two looks that stand seven pictures apart measure the motion between them. The old meter had 291 of its 321 pops from that (Thu 24 Dec 2026). Look at pictures that come one after the other, and try a meter in the rhythm in which a phone or an iPad looks as well, not only with every picture looked at.
+- **A recording made to try a rule on holds the looks of its hour.** When the look changes, record again before you explain a pop.
+- **A moving picture that is painted smaller weighs its averages by the window's pixels** and not by its own, or its light changes with its size. Measure the light with the glow off as well: a glow held down in motion hid half of it.
+- **A change to a page's first seconds is timed on the visit after as well**, for every painter. A wait that costs nothing beside a first draw costs a picture's time at each step once the card knows them all.
+- **A stand-in card has to say that a fence has passed.** One that answered with an empty object let every first draw wait out its limit of eight seconds, and one file of tests took fifteen minutes. A file that is suddenly slow is read before the suite is run again.
 
 ## 4. Numbers on the hyperbolic plane
 

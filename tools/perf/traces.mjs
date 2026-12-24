@@ -1595,7 +1595,7 @@ export function buildAttendedHotspotTraces(episodes, { limit = 6, includeIdle = 
       replayedFrames: frames,
       expectedActions: built.expectedActions,
       executedActions: built.executedActions,
-      label: `Live hotspot ${sig} · ${chart} · ${print} · ${primaryAction} (skips=${ep.skips || 0}, pops=${ep.pops || 0})`,
+      label: `Live hotspot ${sig} · ${chart} · ${print} · ${primaryAction} (skips=${ep.skips || 0}, pops=${ep.pops || 0}${ep.pops > 0 && !ep.popRule ? ' by the old count' : ''})`,
       sig,
       chart,
       print,

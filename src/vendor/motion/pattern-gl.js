@@ -1082,8 +1082,9 @@ function markCopies(D, marked, markTiles) {
 /**
  * Create a WebGL2 Poincaré disc renderer paired behind `canvas2d`.
  * Returns `null` cleanly in Node/headless or non-WebGL2 environments so the caller keeps Canvas2D active.
+ * `changed()`: the context was taken away, or is back and holds nothing: the caller draws by itself, or hands the model over again.
  */
-export function createHyperbolicGL(canvas2d) {
+export function createHyperbolicGL(canvas2d, changed = () => {}) {
   if (typeof document === 'undefined' || !canvas2d || !canvas2d.parentElement) return null;
   const wrap = canvas2d.parentElement;
   const glCanvas = document.createElement('canvas');
@@ -1113,10 +1114,11 @@ export function createHyperbolicGL(canvas2d) {
 
   let lost = false;
 
-  glCanvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
+  glCanvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; changed(); });
   glCanvas.addEventListener('webglcontextrestored', () => {
     lost = false;
     initResources();
+    changed();
   });
 
   let bakeProg = null, mainProg = null, emptyVao = null;

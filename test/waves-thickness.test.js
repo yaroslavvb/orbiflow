@@ -18,10 +18,11 @@ function grid(dark, lit, value) {
 }
 
 function measure(before, after, options = {}, gap = 183) {
-  const meter = createFidelityTracker({ nowFn: () => 0 });
+  const meter = createFidelityTracker({ nowFn: () => 5000 });
   for (const [i, pixels] of [before, before, after].entries()) {
     meter.sampleCanvasPixels(pixels, 32, 32, {
       source: 'waves', renderPath: 'waves-gl', moving: true, t: 1000 + i * gap,
+      ...(options.restSnap ? { picture: i + 1 } : {}),      // (the picture that rests, and the one before it)
       ...options,
     });
   }
@@ -42,7 +43,7 @@ test('Ripples retain uncertain thickness readings without reporting a pop', () =
     assert.equal(near?.reason, reason);
     assert.ok(near.score >= near.thresh && Number.isFinite(near.dFg) && Number.isFinite(near.dInk));
     for (const control of [measure(a, b, {}, 16), measure(a, b, { restSnap: true }),
-      measure(a, b, { stepPx: 8 }), measure(a, b, { source: 'chain' })]) {
+      measure(a, b, { stepPx: 8 }, 16), measure(a, b, { source: 'chain' })]) {
       assert.ok(control.events.some(e => e.kind === 'thickness-pop'));
     }
   }

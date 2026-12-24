@@ -755,6 +755,8 @@ export function goldenPage(eye, { gw, gh, q, touch = false }) {
     // (the half-plane is out of the page's steps since Thu 17 Dec 2026, and a link still opens it: it stays in the plan,
     //  where it stood, so that the frames of a refactor go on covering it and a plan of before is the plan of after)
     if (st.kind === 'H' && !charts.includes('uhp')) { o.setChart('uhp'); await frames(2); if (o.state().chart === 'uhp') charts.splice(Math.min(1, charts.length), 0, 'uhp'); }
+    // (so is the equal-area disc since Wed 23 Dec 2026, which stood last on a ball that has it)
+    if (st.kind === 'S' && !charts.includes('lambert')) { o.setChart('lambert'); await frames(2); if (o.state().chart === 'lambert') charts.push('lambert'); }
     o.setChart(st.chart); await frames(2);
     const offers = [...document.querySelectorAll('.print-opt')].filter((b) => !b.hidden).map((b) => b.dataset.print);
     const before = said.length;

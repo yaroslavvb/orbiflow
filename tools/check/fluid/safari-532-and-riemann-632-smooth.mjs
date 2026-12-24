@@ -75,6 +75,7 @@ section('his notes of Fri 12 Dec (n-1212-194413) and Sat 13 Dec 2026 (n-1213-160
         for (let i = 0; i < 24; i++) await S.frame();
         on = false;
         O.goOn(false);
+        await S.frames(26);      // (a picture that moves is judged with those after it, or 400 ms later)
         const fid = O.fidelity.get();
         return { waits, pops: fid.events.length };
       } finally {

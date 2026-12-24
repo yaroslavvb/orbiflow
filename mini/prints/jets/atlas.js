@@ -47,8 +47,8 @@ const seams = `
     if (lost) { result = vec4(0.); return; }
     // The derivative of stereographic projection in the x direction.
     vec3 dx = world*(vec3(1.,0.,0.)-curvature*z.x*vec3(.5*z,1.)*conformal(z));
-    vec4 frame = stand(p), way = here; float edge;
-    vec2 hit = project(fold(frame,way,edge));
+    vec4 frame = stand(p), way = here;
+    vec2 hit = project(fold(frame,way));
     vec4 copy = act(vec4(0.,clockAt(uv),1.),way);
     vec3 v = local*matrixOf(frame,way.w)*vec3(within(p,dx),0.);
     vec2 t = normalize(v.xy-.5*hit*v.z), off = abs(toPage(hit)-.5);

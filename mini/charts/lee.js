@@ -6,7 +6,7 @@
 // On one face the map is s(t) with s′² = 1 − s³, for complex numbers from its middle. The
 // knots are at the cube roots of 1 times A. The other faces are half turns of the first.
 import { backGLSL } from './peirce.js';
-import { dot, range } from '../math.js';
+import { dot, range, sum } from '../math.js';
 
 const A = 1.4021821053254543; // the integral of ds / √(1 − s³) from 0 to 1
 const wide = Math.sqrt(3) * A; // a face, and how high it is
@@ -16,21 +16,13 @@ const [p, q] = [Math.sqrt(1 / 3), Math.sqrt(2 / 3)];
 // s = Σ aₙ t³ⁿ⁺¹, from s″ = −3/2 s². At a knot each term is an eighth of the last.
 const series = [1];
 for (const n of range(12).slice(1)) {
-  const square = series.reduce((sum, a, i) => sum + a * series[n - 1 - i], 0);
+  const square = series.reduce((all, a, i) => all + a * series[n - 1 - i], 0);
   series.push((-1.5 * square) / (3 * n * (3 * n + 1)));
 }
 const slopes = series.map((a, n) => (3 * n + 1) * a);
 const product = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c];
 const cube = (t) => product(t, product(t, t));
-function polynomial(list, x) {
-  return list.reduceRight(
-    (sum, a) => {
-      const [u, v] = product(sum, x);
-      return [u + a, v];
-    },
-    [0, 0],
-  );
-}
+const polynomial = (list, x) => list.reduceRight((all, a) => sum(product(all, x), [a, 0]), [0, 0]);
 
 // The half turns of the sphere that take the first face to itself and the three others, and
 // where the middle of each face is.

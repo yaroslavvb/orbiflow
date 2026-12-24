@@ -4,6 +4,7 @@
 //   sphereMoved(m)        have the sphere's view or Peirce's pan gone anywhere since the frame began?
 //   buildFrameMotion(p)   the picture's motion over the frame p, by the way the camera went in it (camera-accumulator.js):
 //                         a turn of the sphere, a generator of the plane's motions; null where nothing moved
+//   zoomFrameMotion(p)    that motion for what lies over a picture that was zoomed: how long the shutter is open, if nothing else moved
 
 import { isSheetChart, sheetStep } from './sphere-chart.js';
 import { genLog, genIsZero, buildPlaneLattice, eLog, eIsId } from './vendor/motion/motion-60hz.js';
@@ -87,5 +88,10 @@ export function createPageMotion({ page, activeEuclidChart, getSphereChart, moti
     return null;
   }
 
-  return { snapshotCamera, sphereMoved, buildFrameMotion };
+  function zoomFrameMotion(p) {
+    const { shutter } = motionPacer.getConfig();
+    return buildFrameMotion(p) || (shutter > 0 && p.openSec > 0 && p.stepSec > 1e-6 ? { kind: page.view.m.kind, open: p.openSec, step: p.stepSec, shutter, frameT: p.frameT } : null);
+  }
+
+  return { snapshotCamera, sphereMoved, buildFrameMotion, zoomFrameMotion };
 }

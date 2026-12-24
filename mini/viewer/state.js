@@ -3,7 +3,7 @@
 // id. update makes the next state of it, or fails and leaves this one alone.
 import { charts, tune } from '../charts.js';
 import { PERIOD, roundRate } from '../clock.js';
-import { TAU, apply, clamp } from '../math.js';
+import { TAU, apply } from '../math.js';
 import { prints } from '../prints.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
@@ -17,7 +17,6 @@ const offers = (scene) => ({
   dir: null,
   placeId: null,
   charts: charts.filter((c) => c.kind === scene.kind && [undefined, scene.opposite].includes(c.opposite)),
-  prints: prints.map((p) => (p.nameFor ? { ...p, name: p.nameFor(scene) } : p)),
 });
 
 // A dial angle is measured in the viewer's frame, after any pan or turn. Go that way as fast
@@ -50,14 +49,14 @@ export function update(old, patch) {
   const next = { ...old, ...fresh, ...settings, preview: -1 };
   next.dir ||= null;
   next.rate = roundRate(next.rate);
-  next.shutter = clamp(+next.shutter, 0, 100);
+  next.shutter = next.shutter >= 0 && next.shutter <= 100 ? +next.shutter : 100;
   next.path = pathOf(next);
   next.place = find(next.scene.places, next.placeId);
   // The two discs that hold a ball stand in for each other.
   const twin = { projdisc: 'lambert', lambert: 'projdisc' }[chart];
   next.chart =
     find(next.charts, chart) ?? find(next.charts, twin) ?? (fresh && !patch.chart && next.charts[0]);
-  next.print = find(next.prints, print);
+  next.print = find(prints, print);
   if (!next.path) throw Error('No such trajectory on this surface.');
   if (!next.chart) throw Error('View unavailable on this geometry.');
   if (!next.print) throw Error('Unknown pattern.');

@@ -218,6 +218,7 @@ parts.places = createPagePlaces(all);
     getDrawing: () => surfaceViews.drawing(),
     getActiveTouchPtrs: () => activeTouchPtrs,
     getOmitGen: () => (parts.timeColor.tcOverlay && parts.timeColor.tcOverlay.omitFilter ? parts.timeColor.tcOverlay.omitFilter() : null),
+    drawLit: (t, motion, sharp) => parts.timeColor.tcOverlay.frame(t, motion, sharp),
     ensureGeoFresh, ensureLayoutFresh, ensureCommas, figureTheta, viewOf,
     activeChart: renderChart, activeEuclidChart: renderFlatChart, isFrieze, isRosette, isDark, shown2: patternNeeded, shown3,
     fluidy, strandy, woven, figured, styleOf, marksOn: renderMarks, cutNo, carvedSide,
@@ -257,8 +258,8 @@ parts.catalog = createPageCatalog(all);
 parts.about = createPageAbout(all);
 parts.sigField = createPageSigField(all);
 {
-  const { figureAlone, resetFigure } = parts.layout, { centre, placeChosen, wayHome, lightPlace, keptPlace, wayChosen } = parts.places;
-  parts.paths = installPathPop({ $, still, playCtrl: parts.play, fullAddress: parts.url.fullAddress, framed: dom.framed, FULL, overlay: parts.timeColor.tcOverlay, getBase: parts.timeColor.tcCardBase, onWayChosen: wayChosen, onOpen: () => closePopups('path') });
+  const { figureAlone, resetFigure } = parts.layout, { centre, placeChosen, wayHome, lightPlace, keptPlace, wayChosen, centreOnWayId } = parts.places;
+  parts.paths = installPathPop({ $, still, playCtrl: parts.play, fullAddress: parts.url.fullAddress, framed: dom.framed, FULL, overlay: parts.timeColor.tcOverlay, getBase: parts.timeColor.tcCardBase, onWayChosen: wayChosen, onWayRight: centreOnWayId, onOpen: () => closePopups('path') });
   parts.centre = installCentrePop({ $, page, figureAlone, resetFigure, centre, centreOn: placeChosen, wayHome, lightPlace, kept: () => keptPlace()?.id ?? null, closeOthers: () => closePopups('centre') });
 }
 parts.viewCard = installViewCard(all);

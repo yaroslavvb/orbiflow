@@ -93,6 +93,7 @@ function bakeDisplayUv(ctx, frame, F, fmt, cusps) {
     }
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, uvCache.fbo.fbo);
+  gl.clear(gl.COLOR_BUFFER_BIT);   // (as drawFullscreen, gl-utils.js, which has why: 26 MB on his iPad)
   ctx.syncViewport(wPx, hPx);
   const bakeDisplayUvP = ctx.bakeDisplayUvP, u = bakeDisplayUvP.u;
   gl.useProgram(bakeDisplayUvP.prog);
