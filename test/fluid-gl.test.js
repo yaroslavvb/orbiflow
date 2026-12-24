@@ -6136,3 +6136,21 @@ test('the bloom is taken and laid on within the box of a round picture, beside w
     env.restore();
   }
 });
+
+// Wed 23 Dec 2026: where many copies fall on a pixel the light of the ink is averaged, and there the ink itself is neither read nor shaded. The
+// average covers it whole from one level of the coarser copies on; and the relief of a pixel that is seen goes by the ink of those beside it.
+test('the ink is left unread only where the average of its light covers it whole, at a pixel and at those beside it', () => {
+  for (const label of ['DISPLAY_H_FS', 'DISPLAY_H_FAST_FS', 'DISPLAY_CACHED_H_FS']) {
+    const src = stripComments(FLUID_SHADERS[label]);
+    const covers = /float lodW = smoothstep\(([\d.]+), ([\d.]+), lod\)/.exec(src), left = /return lod - fwidth\(lod\) >= ([\d.]+) && ([^;]*);/.exec(src);
+    assert.ok(covers && left, `${label}: both levels stand in it`);
+    assert.equal(left[1], covers[2], `${label}: the ink is left where its average has all the weight`);
+    for (const need of ['uHasLinMip > 0.5', 'uUseMip > 0.5', 'uOverlay <= 0.5', 'uHasFunnel == 0']) assert.ok(left[2].includes(need), `${label}: and where there is an average (${need})`);
+    // the ink's reading stands behind the question, and so does the fine window's
+    const asked = src.indexOf('onlyLightH(lod) &&'), read = src.indexOf('sampleDyeClampedLod(uDye', asked), child = src.indexOf('applyHypChild(dye, pos', asked);
+    assert.ok(asked > 0 && read > asked && child > read, `${label}: asked before it is read`);
+    assert.equal(src.slice(0, asked).split('sampleDyeClampedLod(uDye').length, 1, `${label}: not read before`);
+    // (and the question that the shading of the ink stands behind asks after the relief's slopes, so that no pixel of a quad leaves its own out)
+    assert.match(src, /float dy = dFdy\(relief\);\s*vec3 col = groundShaded;\s*if \(inkAmt > 1e-4 \|\| abs\(dx\) \+ abs\(dy\) > 1e6\)/, `${label}: the slopes are worked out before the question`);
+  }
+});
