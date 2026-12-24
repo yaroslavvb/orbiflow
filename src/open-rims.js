@@ -1,0 +1,80 @@
+// open-rims.js — the red lines of the page's own figure while it opens (open-unfold.js): the rail along every mirror, and the thin line where a cross-cap passes
+// through itself. Pure: no DOM; `createRailPass` is handed the stage's context.
+//
+// The closed figure has them in its own mesh (gl3-figure.js, lay), which is gone when it opens. A mirror's rim is the open tile's border there: so its rail goes with
+// the tile, and thins away as that comes to lie flat, where the print has the mirror as the pattern has it. The other line belongs to the closed figure alone, and is
+// gone as soon as the sheets that crossed there have parted.
+//
+//   createRails(rims, seams)   rims: [{ points (of a mesh), closed }], seams: [{ points: [[x, y, z]], closed }] (where the closed mesh has them)
+//        -> { verts, tri, lay(mesh, rail, seam, color) }, or null where there is neither. verts: laid out as the figure's own (gl3.js, STRIDE), for its own program
+//   createRailPass(gl)         -> draw(rails, mesh, rail, seam, color): the buffers on the card; the program is the caller's
+
+/** Sides of a rail, and numbers to a point: its place, its normal, its colour with how much of it there is, and what the program is to make of it (a solid colour). */
+const SIDES = 8, WIDE = 12, SOLID = 3;
+const CS = Array.from({ length: SIDES }, (_, j) => Math.cos((2 * Math.PI * j) / SIDES)), SN = Array.from({ length: SIDES }, (_, j) => Math.sin((2 * Math.PI * j) / SIDES));
+
+export function createRails(rims, seams = []) {
+  const lines = [...rims, ...seams].filter((r) => r.points.length > 1), rings = lines.reduce((s, r) => s + r.points.length, 0);
+  if (!rings) return null;
+  const verts = new Float32Array(WIDE * SIDES * rings), tri = [];
+  let first = 0;
+  for (const { points: { length: n }, closed } of lines) {
+    for (let i = 0; i < (closed ? n : n - 1); i++) for (let j = 0; j < SIDES; j++) {
+      const a = SIDES * (first + i), b = SIDES * (first + ((i + 1) % n)), k = (j + 1) % SIDES;
+      tri.push(a + j, b + j, a + k, a + k, b + j, b + k);
+    }
+    first += n;
+  }
+  for (let i = 0; i < verts.length; i += WIDE) { verts[i + 10] = 1; verts[i + 11] = SOLID; }
+
+  /** Thickness and colour as they are now, in the units of the mesh. */
+  function lay({ pos: P, norm: N }, rail, seam, color) {
+    const p = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0];
+    let o = 0;
+    for (const { points, closed } of lines) {
+      const n = points.length, held = typeof points[0] !== 'number', thick = held ? seam : rail;
+      const take = (i, out) => { if (held) { out[0] = points[i][0]; out[1] = points[i][1]; out[2] = points[i][2]; } else { const k = 3 * points[i]; out[0] = P[k]; out[1] = P[k + 1]; out[2] = P[k + 2]; } };
+      let ux = 0, uy = 0, uz = 0, tx = 0, ty = 0, tz = 1;
+      for (let i = 0; i < n; i++) {
+        take(i, p); take(closed ? (i + n - 1) % n : Math.max(0, i - 1), a); take(closed ? (i + 1) % n : Math.min(n - 1, i + 1), b);
+        const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2];
+        let l = Math.hypot(x, y, z);
+        if (l > 1e-9) { tx = x / l; ty = y / l; tz = z / l; }
+        // (across the line, from ring to ring the same way as near as its bends let it)
+        const d = ux * tx + uy * ty + uz * tz;
+        ux -= d * tx; uy -= d * ty; uz -= d * tz; l = Math.hypot(ux, uy, uz);
+        if (l < 1e-6) { if (Math.abs(tx) < 0.8) { ux = 1 - tx * tx; uy = -tx * ty; uz = -tx * tz; } else { ux = -ty * tx; uy = 1 - ty * ty; uz = -ty * tz; } l = Math.hypot(ux, uy, uz); }
+        ux /= l; uy /= l; uz /= l;
+        const vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
+        // (a normal of the mesh is as long as there is left to see of its point: open-shape.js, openMesh)
+        const k = held ? 0 : 3 * points[i], left = held ? 1 : Math.min(1, Math.hypot(N[k], N[k + 1], N[k + 2]));
+        for (let j = 0; j < SIDES; j++, o += WIDE) {
+          const nx = CS[j] * ux + SN[j] * vx, ny = CS[j] * uy + SN[j] * vy, nz = CS[j] * uz + SN[j] * vz;
+          verts[o] = p[0] + thick * nx; verts[o + 1] = p[1] + thick * ny; verts[o + 2] = p[2] + thick * nz;
+          verts[o + 3] = nx; verts[o + 4] = ny; verts[o + 5] = nz;
+          verts[o + 6] = color[0]; verts[o + 7] = color[1]; verts[o + 8] = color[2]; verts[o + 9] = left;
+        }
+      }
+    }
+  }
+  return { verts, tri: Uint32Array.from(tri), lay };
+}
+
+export function createRailPass(gl) {
+  const vao = gl.createVertexArray(), points = gl.createBuffer(), faces = gl.createBuffer();
+  let last = null;
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, points);
+  [3, 3, 4, 2].reduce((from, wide, slot) => { gl.enableVertexAttribArray(slot); gl.vertexAttribPointer(slot, wide, gl.FLOAT, false, 4 * WIDE, 4 * from); return from + wide; }, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces);
+  gl.bindVertexArray(null);
+  return (rails, mesh, rail, seam, color) => {
+    rails.lay(mesh, rail, seam, color);
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, points);
+    gl.bufferData(gl.ARRAY_BUFFER, rails.verts, gl.DYNAMIC_DRAW);
+    if (last !== rails) { gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, rails.tri, gl.STATIC_DRAW); last = rails; }
+    gl.drawElements(gl.TRIANGLES, rails.tri.length, gl.UNSIGNED_INT, 0);
+    gl.bindVertexArray(null);
+  };
+}

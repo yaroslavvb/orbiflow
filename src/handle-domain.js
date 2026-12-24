@@ -162,6 +162,7 @@ export function onOpening(mesh, { place, hexAt, sides }) {
  * Pattern view into that view. frames[pants][piece] locates all the hexagons.
  *   point(U, piece)  a point of Unfold's cell on that leaf, in this disc
  *   uv(mesh)         a mesh of the cell in the Poincaré disc: radius 1, y up. One that lies on the opening sheet (onOpening) is not laid there again
+ *   places(mesh)     the same as vectors, in full: three numbers a point
  */
 export function handleDomain(model, family) {
   const { st, geo } = model, { hex } = geo, sheet = openingSheet(family), frames = family.frames(st, geo);
@@ -181,15 +182,23 @@ export function handleDomain(model, family) {
     sharesOf(maps[i], P, one.w, one.along, 0);
     return carry(P, i, piece, one, 0);
   }
-  function uv(mesh) {
-    const { V, hex: on, piece, shares } = mesh.V ? mesh : onOpening({ ...mesh }, sheet), n = piece.length;
-    const out = new Float32Array(2 * n), p = [0, 0, 0], brought = still.every(Boolean) ? null : shares();
-    for (let i = 0; i < n; i++) {
+  function each(mesh, put) {
+    const { V, hex: on, piece, shares } = mesh.V ? mesh : onOpening({ ...mesh }, sheet), p = [0, 0, 0], brought = still.every(Boolean) ? null : shares();
+    for (let i = 0; i < piece.length; i++) {
       p[0] = V[3 * i]; p[1] = V[3 * i + 1]; p[2] = V[3 * i + 2];
       carry(p, on[i], piece[i], brought, 6 * i);
-      out[2 * i] = p[0] / (1 + p[2]); out[2 * i + 1] = p[1] / (1 + p[2]);
+      put(p, i);
     }
+  }
+  function uv(mesh) {
+    const out = new Float32Array(2 * mesh.piece.length);
+    each(mesh, (p, i) => { out[2 * i] = p[0] / (1 + p[2]); out[2 * i + 1] = p[1] / (1 + p[2]); });
     return out;
   }
-  return { view, camera, frames, point, uv };
+  function places(mesh) {
+    const out = new Float64Array(3 * mesh.piece.length);
+    each(mesh, (p, i) => { out[3 * i] = p[0]; out[3 * i + 1] = p[1]; out[3 * i + 2] = p[2]; });
+    return out;
+  }
+  return { view, camera, frames, point, uv, places };
 }

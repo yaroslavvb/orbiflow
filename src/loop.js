@@ -620,6 +620,7 @@ export const loop = createFrameLoop();
 
 export const request = (reason) => loop.request(reason);
 export const later = (keyOrFn, fnOrBudget, maybeBudget) => loop.later(keyOrFn, fnOrBudget, maybeBudget);
+export const afterPicture = (key, fn, budgetMs) => loop.afterPicture(key, fn, budgetMs);
 export const cancelLater = (key) => loop.cancelLater(key);
 /**
  * Whether the browser's frame of time `t` is a picture's turn, by the page's one pacer: for all that draws beside the

@@ -350,7 +350,9 @@ export function createPageLoop(deps) {
   loop.registerStage('input.step', stepInput, { order: 10, perfSpan: false });
   loop.registerStage('pane.sync', syncPane, { order: 20, perfSpan: false });
   loop.registerStage('surface.render', (ctx) => {
-    if (!paintingTorus()) renderSurface(ctx);
+    if (paintingTorus()) return;
+    torusPrint.follow();
+    renderSurface(ctx);
   }, { order: 30, perfSpan: false });
   loop.registerStage('fluid.step', (ctx) => asSeen(() => stepFluid(ctx)), { order: 40, perfSpan: false });
   loop.registerStage('pattern.render', () => asSeen(renderPattern), { order: 50, perfSpan: false });

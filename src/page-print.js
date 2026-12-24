@@ -7,11 +7,12 @@
 //   takeUp()                                     the same for a surface just opened, whose figure is still to be made ('coming')
 //   setMarks(on, quiet)                          the marks of the group are shown, or hidden
 
-import { later, request } from './loop.js';
+import { afterPicture, later, request } from './loop.js';
 import { PRINTS, SURFACE_PRINT, takesTc } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
 import { printedShape } from './printed-shapes.js';
 import { makeUnfold } from './printed-unfold.js';
+import { makeSome, opensOnStage } from './open-unfold.js';
 
 export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, workEl, slotMain, slotSmall } }) {
   const { disc, fluid } = parts;
@@ -47,9 +48,16 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     }
     if (mode) parts.cuts.ensureGeoFresh();
     parts.loop.torusPrint.reset(mode, page.view.patZoom);
+    workEl.toggleAttribute('data-lines', parts.loop.torusPrint.lined);
+    if (mode === 'paint') makeOpening();
     parts.layout.invalidateLayouts();
     parts.printMenu.syncPrintUI();
     parts.layout.redrawAll();
+  }
+  /** How the figure opens (open-unfold.js) is made as soon as it stands, a little at a time in the page's spare time: a press of Unfold then finds it. */
+  function makeOpening() {
+    if (!opensOnStage(printedShape(page.view.m))) return;
+    afterPicture('opening', () => wears() && print.torusMode === 'paint' && !page.layout.decomposing && !page.figure.phases.length && makeSome(page.view.m, 3), 3);
   }
   /**
    * A figure is the longest work of a surface that is opened (that of oooo a third of a second on his phone, after those of o, oo and ooo on the way to it).

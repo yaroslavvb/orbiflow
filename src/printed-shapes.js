@@ -2,8 +2,6 @@ import { isStandardTriple } from './triple-domain.js';
 import { drawsHypPillow } from './hyp-pillow-domain.js';
 import { PAINTED, wearsPrint } from './skin-sheet.js';
 
-const PILLOW_KEYS = new Set(['2222', '333', '442', '632']);
-
 export const isDiscShape = (id) => id === 'double' || id === 'triple' || id === 'hyp-pillow' || id === PAINTED.H;
 
 // Live drawings with cuts of their own. A different pants decomposition
@@ -12,7 +10,7 @@ export const isDiscShape = (id) => id === 'double' || id === 'triple' || id === 
 export function printedShape(m) {
   if (m?.kind === 'E') {
     const k = m.euclid ? m.st.key : '2222';
-    return k === 'o' ? 'torus' : k === '**' ? 'cylinder' : PILLOW_KEYS.has(k) ? 'pillow' : wearsPrint(m);
+    return k === 'o' ? 'torus' : k === '**' ? 'cylinder' : wearsPrint(m);
   }
   if (m?.kind === 'S') return wearsPrint(m);
   if (m?.kind !== 'H' || !m.st) return '';

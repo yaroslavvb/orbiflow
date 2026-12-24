@@ -111,9 +111,8 @@ void main() {
   gl_Position = vec4((p.x / uCssSize.x) * 2.0 - 1.0, (p.y / uCssSize.y) * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-const GLOBE_SHADE_GLSL = `
-${SRGB_GLSL}
-
+/** The light on the Pattern's globe; the stage has it too, where a round surface opens into one (gl3-printed.js). It wants SRGB_GLSL. */
+export const GLOBE_LIGHT_GLSL = `
 // Viewer-locked 3D globe highlight + Lambertian/Fresnel/specular shading (light + dark mode pebbles keep 3D relief)
 vec3 applyGlobeLighting(vec3 rgbLin, vec2 cssPos, vec2 center, float rpx, vec3 hiTintLin, float dark) {
   vec2 q = (cssPos - center) / max(1.0, rpx);
@@ -133,6 +132,9 @@ vec3 applyGlobeLighting(vec3 rgbLin, vec2 cssPos, vec2 center, float rpx, vec3 h
   return max(lit, vec3(0.0));
 }
 `;
+const GLOBE_SHADE_GLSL = `
+${SRGB_GLSL}
+${GLOBE_LIGHT_GLSL}`;
 
 const rgss4 = (fn) => `0.25 * (
   ${fn}(cssPos + vec2( 0.375,  0.125) * px) +

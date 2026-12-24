@@ -206,6 +206,7 @@ export function createHypPillowMesh(domain) {
     seams: closedSeams(raw),
     fillAt: (t) => { fold.fill(t, raw); return raw; },
     getFrame: (t) => (t === 1 ? closedFrame : frameOf(raw, n, 1)),
+    leaves: { places: srcMesh.X, piece: Uint8Array.from(srcMesh.piece, (p) => +(p !== srcMesh.root)), cellAt: srcMesh.U },
   });
 }
 

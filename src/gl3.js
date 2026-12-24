@@ -35,11 +35,14 @@ import { perf as defaultPerf } from './perf.js';
 import { defineFlag, flag, onFlagsChange } from './flags.js';
 import { defineKnob, knob, onKnobsChange } from './knobs.js';
 import { HOME_EYE } from './round-plate.js';
-import { icosphere, shadeOf, CORNER_BEAD } from './gl3-mesh.js';
+import { icosphere, shadeOf, mirrorCol, CORNER_BEAD, RAIL } from './gl3-mesh.js';
+import { SEAM } from './gl3-model.js';
 import { wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
-import { createPrintPass, printedHullCamera, PRINTED_VERTEX } from './gl3-printed.js';
+import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
+import { createRailPass } from './open-rims.js';
+import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX } from './open-edges.js';
 import { setRollUniforms } from './torus-unfold.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
@@ -217,7 +220,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
   let gpuFence = null, gpuFrameSeq = 0;
-  let ball = null, patch = null, bead = null, printPass = null, skinPatch = null, wear = null;
+  let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null;
   let ico = null, ballMesh = null, hullMesh = null, beadMesh = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
@@ -275,7 +278,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
         blur.attachPrograms(made.slice(3));
       });
-      printProg = programs([[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)]], ([made]) => { if (made) printPass = createPrintPass(gl, made, TORUS_UNIT); });
+      printProg = programs([[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT]], ([made, edge]) => { if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge)); });
       skinProg = programs([[VS_PATCH, patchFragment(false, true)]], ([made]) => { skinPatch = made; });
     },
     () => { blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
@@ -347,6 +350,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let meshDirty = true;
   let tileDirty = false, torusUnfold = null, printMotion = null;
   const foldedPrint = frame => frame?.t === 1 && !frame.tile ? frame.shape : undefined;
+  /** The closed shape that the figure's own mesh is made of. (One that opens in its own figure's place, open-unfold.js, has it still: no mesh is made as it begins to open, nor as it has shut) */
+  const closedPrint = frame => frame?.shape?.closed ?? foldedPrint(frame);
   /** Does the figure wear the print of its own shape (gl3-printed.js)? Or is it a torus that wears a rule (skin-print.js)? */
   const printed = () => !!torusUnfold?.shape && torusUnfold.shape.id === S.pose?.model;
   const ruled = () => !!wear?.on && S.pose?.model === 'torus';
@@ -365,7 +370,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.setTorusUnfold = (journey) => {
     if (!journey && !torusUnfold) return;
     // (a slide of the pattern moves the print on the same mesh)
-    if (foldedPrint(journey)?.mesh !== foldedPrint(torusUnfold)?.mesh) meshDirty = true;
+    if (closedPrint(journey)?.mesh !== closedPrint(torusUnfold)?.mesh) meshDirty = true;
     torusUnfold = journey;
     tileDirty = true;
     request();
@@ -396,7 +401,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     request();
   };
   /** What the program that wears the print is told of it: the pixels of the picture being drawn to a CSS pixel, and the most that a line may be wide, which grows as the figure is brought near and does not shrink with it, as in the Pattern. */
-  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom) });
+  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme });
   // The figure's sheets that are no balls, coarse (gl3-mesh.js, shadeOf). One hides a point when it is nearer to the eye by
   // more than a corner's bead stands out of its own sheet.
   let shade = null;
@@ -414,7 +419,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     q: null, interpQ: [0, 0, 0, 1], dist: 0,
   });
   const _camCur = mkCamSlot(), _camStart = mkCamSlot(), _camMoment = mkCamSlot(), _camSeg0 = mkCamSlot(), _camSeg1 = mkCamSlot();
-  const _scratchV = new Float32Array(16), _scratchLight = new Float32Array(3);
+  const _scratchV = new Float32Array(16), _scratchLight = new Float32Array(3), _lineEye = { VP: new Float32Array(16), r: new Float32Array(3), u: new Float32Array(3), eye: new Float32Array(3), light: new Float32Array(3) };
   const _scratchTg = [0, 0, 0];
   const _lastA = { q: null, dist: 0, tg: new Float32Array(3), t: 0, shape: 0, w: 0, h: 0 };
   const _lastB = { q: null, dist: 0, tg: new Float32Array(3), t: 0, shape: 0, w: 0, h: 0 };
@@ -507,7 +512,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.torusSampling = () => cam && S.pose?.model === 'torus' && tileWidth && tileHeight &&
     (!torusUnfold || torusUnfold.t === 1) ? { vp: cam.VP, width: tileWidth, height: tileHeight } : null;
   /** And of a printed figure, closed, that wears a picture: its corners as they stand, and the frame that says where each is read (fidelity-printed.js). null where it wears none. */
-  S.printSampling = () => (cam && tileSide > 0 && !wear?.on && foldedPrint(torusUnfold) && torusUnfold.shape.id === S.pose?.model && fig.pn > 0
+  S.printSampling = () => (cam && tileSide > 0 && !wear?.on && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0
     ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide } : null);
   /** css px of a world point, and its depth along the view; null behind the eye */
   function project(p) {
@@ -583,7 +588,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function rebuildMesh(coarseMesh = false) {
     meshDirty = false;
     meshBuiltCoarse = !!coarseMesh;
-    const printed = foldedPrint(torusUnfold), body = (printed && printed.id === S.pose?.model && printed.mesh.at(1).body) || null;
+    const printed = closedPrint(torusUnfold), body = (printed && printed.id === S.pose?.model && printed.mesh.at(1).body) || null;
     if (body && body === laidBody) return;
     laidBody = body;
     if (fig.pn > 0 && cachedBallDraws.length > 0) {
@@ -770,6 +775,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.drawElements(gl.TRIANGLES, fig.piSolid - fig.linesFrom, gl.UNSIGNED_INT, 4 * fig.linesFrom);
         gl.disable(gl.BLEND);
         gl.bindVertexArray(null);
+      }
+      const { t, shape: { opens, rails, mesh } } = torusUnfold;
+      if (printMotion && opens && rails) {
+        // (as it opens they go with it: open-rims.js)
+        const unit = linesOnPrint(printMotion.frame, c, _scratchLight, _lineEye), thin = (from, to) => { const x = Math.max(0, Math.min(1, (t - from) / (to - from))); return x * x * (3 - 2 * x); };
+        gl.useProgram(patch.p); common(patch);
+        gl.uniformMatrix4fv(patch.u.uVP, false, _lineEye.VP); gl.uniform3fv(patch.u.uEye, _lineEye.eye); gl.uniform3fv(patch.u.uLight, _lineEye.light);
+        gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        (railPass ??= createRailPass(gl))(rails, mesh.at(t), RAIL * thin(0, 0.7) / unit, SEAM * thin(0.86, 1) / unit, mirrorCol(th));
+        gl.disable(gl.BLEND);
       }
       return;
     }
@@ -1181,7 +1197,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     S.times.drawMs = tLabel0 - tDraw0;
     if (perfHooks) perfHooks.startSpan(spanLabels);
     try {
-      names.look(cam, rectW, rectH, start ? start.VP : null);
+      names.look(cam, rectW, rectH, start ? start.VP : null, printed() && torusUnfold.shape.opens && (torusUnfold.t < 1 || torusUnfold.tile > 0) ? sheetOnScreen(torusUnfold, cam, rectW, rectH, openW) : null);
       names.place(S.pose.named || S.pose, S.deco, radius, shade, moving || smeared);
       S.times.labelMs = performance.now() - tLabel0;
     } finally {

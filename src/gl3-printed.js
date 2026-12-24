@@ -4,13 +4,17 @@
 // exposure and material (gl3.js).
 import { axesOf, qconj, qpow, qmul, rollQ, viewOf } from './turn.js';
 import { HOME_EYE } from './round-plate.js';
-import { I3, inv, mul as product, rot } from './hyp.js';
-import { inv3, smooth } from './gl-math.js';
-import { printFrame } from './printed-unfold.js';
+import { I3, apply, det, inv, mul as product, rot } from './hyp.js';
+import { inv3, parseHexRgb, rgbToLin, smooth } from './gl-math.js';
+import { LANDS, printFrame } from './printed-unfold.js';
 import { isDiscShape } from './printed-shapes.js';
 import { chartGeom, viewRadius } from './chart.js';
 import { SKIN_GLSL } from './skin-shaders.js';
+import { GLOBE_LIGHT_GLSL } from './sphere-gl-shaders.js';
+import { globeLightInk, rimInk } from './marks.js';
 import { liftOf, skinParts, skinStart } from './skin-print.js';
+import { WHOLE } from './open-shape.js';
+import { depthOf } from './open-edges.js';
 
 const home = viewOf(HOME_EYE.az + 0.16, HOME_EYE.el + 0.31);
 // Turn the band so the jet near its seam is visible from the start.
@@ -27,26 +31,73 @@ function printAxes(f, q) {
   return axesOf(qmul(qpow(qmul(facing, qconj(start)), f.align), start));
 }
 
+/**
+ * How large one unit of the mesh is in the stage's world, and where the mesh has its middle. The page's own figure opens where it stands and as large as it stands
+ * (open-unfold.js: f.out, f.centre), and comes on its way to the size and the place its tile has in the picture: half the picture's height is c.dist / c.P[5] of the
+ * world, there where the eye looks at. Every other shape opens about the world's middle, as large as its mesh says.
+ */
+const sizeOf = (f, c) => (f.out ? f.trim * f.out ** (1 - f.rise) * ((f.half * c.dist) / c.P[5]) ** f.rise : 1);
+const placeOf = (f, c) => (f.out ? f.centre.map((v, i) => v + f.rise * (c.tg[i] - v)) : f.centre);
+
 // The motion pass reads local vertices directly from the colour pass.
 // Fold its changing axes and its mix towards the flat sheet into a single
 // clip matrix, before the perspective divide, just as in PRINTED_VERTEX.
 export function printedHullCamera(f, c, out) {
-  const { r, u, e } = printAxes(f, c.q);
+  const { r, u, e } = printAxes(f, c.q), size = sizeOf(f, c), [mx, my, mz] = placeOf(f, c);
   const P = c.VP, M = out.VP, k = 1 - f.face;
   for (let i = 0; i < 3; i++) {
     const v = i === 0 ? r : i === 1 ? u : e;
-    for (let j = 0; j < 4; j++) M[4*i+j] = k * (P[j]*v[0] + P[4+j]*v[1] + P[8+j]*v[2]);
+    for (let j = 0; j < 4; j++) M[4*i+j] = k * size * (P[j]*v[0] + P[4+j]*v[1] + P[8+j]*v[2]);
     out.r[i] = c.r[0]*v[0] + c.r[1]*v[1] + c.r[2]*v[2];
     out.u[i] = c.u[0]*v[0] + c.u[1]*v[1] + c.u[2]*v[2];
   }
   const c1 = Math.cos(f.turn), s1 = Math.sin(f.turn);
   M[0] += f.face * f.x * c1; M[4] -= f.face * f.x * s1;
   M[1] += f.face * f.y * s1; M[5] += f.face * f.y * c1;
-  M[12] = k * P[12] + f.face * f.shiftX;
-  M[13] = k * P[13];
-  M[14] = k * P[14];
-  M[15] = k * P[15] + f.face;
+  for (let j = 0; j < 4; j++) M[12+j] = k * (P[12+j] + P[j]*mx + P[4+j]*my + P[8+j]*mz);
+  M[12] += f.face * f.shiftX;
+  M[15] += f.face;
   return out;
+}
+/** What the figure's own program (gl3-shaders.js, VS_PATCH) is told to draw lines that are laid in the mesh's own units, where it stands now: `eye` and `light` as they are seen from there. -> how large a unit is */
+export function linesOnPrint(f, c, light, out) {
+  const { r, u, e } = printAxes(f, c.q), size = sizeOf(f, c), at = placeOf(f, c), d = [0, 1, 2].map((i) => c.eye[i] - at[i]);
+  printedHullCamera(f, c, out);
+  [r, u, e].forEach((v, i) => { out.eye[i] = (v[0]*d[0] + v[1]*d[1] + v[2]*d[2]) / size; out.light[i] = v[0]*light[0] + v[1]*light[1] + v[2]*light[2]; });
+  return size;
+}
+
+/**
+ * Where the points of a figure that opens (open-unfold.js) stand in the picture, css px, as PRINTED_VERTEX has them, for the marks that go with it (gl3-names.js):
+ *   at(p)   of the point of the sheet that is at p, in the stage's world, when it is shut -> { x, y, w }
+ *   mid     of the sheet's middle;   way: how far it is on its way to lie flat, for what the marks do meanwhile;   left: how much there is of them (they go as the copies come)
+ */
+export function sheetOnScreen(frame, c, w, h, openW) {
+  const { shape, t, tile } = frame, f = printFrame(frame, w, h, openW), { closed, unit } = shape.shut, M = tile > 0 ? f.camera : rot(f.turn);
+  const flat = (x, y) => {
+    const r = f.kappa * (x * x + y * y), q = apply(M, f.disc ? [2 * x, 2 * y, 1 + r] : [x, y, 1]), k = f.ball && tile > 0 ? 1 - r : f.disc ? q[2] + 1 - r : 1;
+    return [(q[0] / k) * f.x + f.shiftX, (q[1] / k) * f.y, 0, 1];
+  };
+  const { r, u, e } = printAxes(f, c.q), size = sizeOf(f, c), mid = placeOf(f, c), pos = tile > 0 ? null : shape.mesh.at(t).pos;
+  const px = (own, x, y) => {
+    const on = [0, 1, 2].map((i) => mid[i] + size * (r[i] * own[0] + u[i] * own[1] + e[i] * own[2])), there = flat(x, y);
+    const [a, b, , k] = [0, 1, 2, 3].map((j) => (1 - f.face) * (c.VP[j] * on[0] + c.VP[4 + j] * on[1] + c.VP[8 + j] * on[2] + c.VP[12 + j]) + f.face * there[j]);
+    return { x: ((a / k) * 0.5 + 0.5) * w, y: (0.5 - (b / k) * 0.5) * h, w: k };
+  };
+  const from = axesOf(standOf(f, f.disc)), known = (shape.shut.known ??= new Map());
+  function nearest(p) {
+    const word = p.map((v) => v.toFixed(3)).join();
+    if (known.has(word)) return known.get(word);
+    const d = p.map((v, i) => v - f.centre[i]), at = [from.r, from.u, from.e].map((v) => ((v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / f.out) * unit);
+    let best = 0, low = Infinity;
+    for (let i = 0; i < closed.length; i += 3) { const s = (closed[i] - at[0]) ** 2 + (closed[i + 1] - at[1]) ** 2 + (closed[i + 2] - at[2]) ** 2; if (s < low) { low = s; best = i / 3; } }
+    known.set(word, best);
+    return best;
+  }
+  return {
+    mid: px([0, 0, 0], 0, 0), way: 1 - t, left: 1 - smooth(tile / 0.12),
+    at(p) { const v = nearest(p), x = shape.uv[2 * v], y = shape.uv[2 * v + 1]; return pos ? px([pos[3 * v], pos[3 * v + 1], pos[3 * v + 2]], pos[3 * v], pos[3 * v + 1]) : px([0, 0, 0], x, y); },
+  };
 }
 
 // The folded double torus and cylinder use a separate colour pass. Put the
@@ -75,28 +126,34 @@ layout(location=2) in vec2 aUV;
 layout(location=3) in vec3 aPlace;
 uniform mat4 uVP;
 uniform mat3 uAxes, uPlace, uSource, uNearest;
+uniform vec3 uCentre;
 uniform vec4 uFrame;
 uniform float uShiftX;
-uniform bool uSheet, uCopies;
+uniform bool uSheet, uCopies, uTurning;
 uniform float uDepth;
+out vec3 vBall;                      // on a round surface: where on the globe the place lies, as the globe is seen
 out vec3 vN; out vec3 vWorld; out vec4 vCol; out vec2 vT;
 // The place in the flat picture; and as a vector, for a print that is a rule (skin-shaders.js): once for how it changes from
 // pixel to pixel, and once taken inside the triangle, where a pixel on its edge has its middle outside.
 out vec2 vPic; out vec3 vPlace; centroid out vec3 vInside;
 
 // Transforms arrive in row-major order. Homogeneous coordinates avoid
-// division by 1-r² near the rim of the Poincaré disc.
+// division by 1-r² near the rim of the Poincaré disc. (uFrame.z: the
+// geometry, 1, 0 or -1. uTurning: a copy that turns over a mirror as a
+// card does. That is no motion of the disc, and its length is taken anew)
 vec2 project(vec2 p, mat3 M) {
   if (uFrame.z == 0.) return (vec3(p,1.) * M).xy;
-  float r = dot(p,p);
+  float r = uFrame.z*dot(p,p);
   vec3 q = vec3(2.*p,1.+r) * M;
-  return q.xy / (q.z + (1.-r));
+  return q.xy / (q.z + (uTurning ? sqrt(max(0., q.z*q.z - uFrame.z*dot(q.xy,q.xy))) : 1.-r));
 }
+// The place of the globe that a place of the flat picture is, its top at the picture's middle.
+vec3 onBall(vec2 p) { float r = dot(p, p); return vec3(2.*p, 1. - r)/(1. + r); }
 void main() {
   vT = vec2(0., 6.);
   vN = vec3(0.,0.,1.);
   vWorld = vec3(0.);
-  vPlace = vInside = vec3(0.,0.,1.);
+  vPlace = vInside = vBall = vec3(0.,0.,1.);
   if (uSheet) {
     vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1)*2.-1.;
     gl_Position = vec4(p,0.,1.);
@@ -108,6 +165,11 @@ void main() {
   // picture's middle (printed-near.js), which comes as a vector, in the frame of the hexagon it lies in.
   vec3 near = aPlace*uNearest;
   vCol = vec4(project(aUV, uSource), near.xy/(near.z + 1.));
+  if (uFrame.z < 0.) {
+    // (the globe is a round body: what is nearer the eye is before what is not, and of copies in one place the earlier before the later)
+    vPlace = onBall(aUV); vBall = vPlace*uPlace; vPic = aUV;
+    if (uCopies) { gl_Position = vec4(vBall.xy*uFrame.xy + vec2(uShiftX, 0.), .05*uDepth - .9*vBall.z, 1.); return; }
+  }
   if (uCopies) {
     // (in the disc a pixel's ink is read off where the pixel lies, as the whole sheet's is: sampleAt. Mixed from the triangle's
     // corners it was up to 80 px out on a tile with strong Twists, and the pattern's lines were torn along the waists)
@@ -120,8 +182,9 @@ void main() {
   // in the disc would bend it)
   vPic = aUV;
   vPlace = vInside = aPlace;
-  vWorld = uAxes*aPos;
+  vWorld = uCentre + uAxes*aPos;
   vN = uAxes*aNrm;
+  vT.x = length(aNrm);
   vec4 p = uVP*vec4(vWorld,1.);
   gl_Position = mix(p, vec4(project(aPos.xy, uPlace)*uFrame.xy + vec2(uShiftX, 0.), 0., 1.), uFrame.w);
 }`;
@@ -131,16 +194,17 @@ const ENDS = 16;
 export const PRINTED_FRAGMENT = `
 #define ENDS ${ENDS}
 uniform vec4 uFrame;
-uniform bool uSheet, uCopies;
+uniform bool uSheet, uCopies, uTurning;
 uniform mat3 uSource;
 uniform float uDiscReach, uLens, uNear;
 vec2 sampleAt(vec2 p) {
   if (uFrame.z == 0.) return uSheet ? (vec3(p,1.) * uSource).xy : p;
-  if (uSheet || uCopies) {
-    float r = dot(p,p);
+  // (a copy on the globe has where it is read from its own corners, near one another as they are)
+  if (uSheet || (uCopies && uFrame.z > 0.)) {
+    float r = uFrame.z*dot(p,p);
     if (r > 1.) discard;
     vec3 q = vec3(2.*p,1.+r) * uSource;
-    p = q.xy / (q.z + (1.-r));
+    p = q.xy / (q.z + (uTurning ? sqrt(max(0., q.z*q.z - uFrame.z*dot(q.xy,q.xy))) : 1.-r));
   }
   if (uDiscReach > 0.0) {
     float rp = length(p);
@@ -152,22 +216,38 @@ vec2 sampleAt(vec2 p) {
       p *= min(1.0, re) / rp;
     }
   }
+  // (the ball's equal-area picture has the whole of it)
+  if (uLens < 0.) p *= -1./sqrt(1. + dot(p, p));
   return vec2(0.5) + vec2(0.47,-0.47)*uLens*p;
 }
 ${SKIN_GLSL}
-in vec2 vPic; in vec3 vPlace; centroid in vec3 vInside;
+in vec2 vPic; in vec3 vPlace; centroid in vec3 vInside; in vec3 vBall;
+// On a round surface: how much of the Pattern's own light lies on the globe (sphere-gl-shaders.js), whether the page is dark, half the line of its rim, px, and how much of that line there is;
+// the light's colour, and the rim's.
+uniform vec4 uGlobe;
+uniform float uGlobePx;                                   // the globe's radius, px
+uniform vec3 uGlobeShine, uGlobeRim;
+${GLOBE_LIGHT_GLSL}
+/** A colour of the globe in its light, at q of its radius from the middle; seen from within, through where a copy is still to come, it lies in the shade. */
+vec3 globeLit(vec3 c, vec3 q) {
+  vec3 lit = mix(c, linToSrgb(applyGlobeLighting(srgbToLin(c), q.xy, vec2(0.), 1., uGlobeShine, uGlobe.y)), uGlobe.x);
+  return lit*mix(.42, 1., smoothstep(-.12, .06, q.z));
+}
 // The page's own figure, painted (skin-sheet.js), has two sides, and the other one has each piece in its other tone, as the pattern has a
 // mirror image: 0, all is seen as the pattern is; 2, all as its mirror image; 1 and 3, the front of a triangle so and its back the other way.
 uniform int uBehind;
 // Is the open tile seen from within the closed figure? Then its ground is the figure's inside, on the copies too (a flat pillow: unfold-pillow.js).
 uniform bool uWithin;
+// And for the page's own figure as it opens (open-unfold.js): 1, the front of its open tile is the figure's outside; 2, its inside; 0, it is another shape.
+uniform int uSide;
 // The page's own figure has ends that run on for ever and fade: a cusp's horn, a corner at infinity (rim.js, openEndsOf; leftAt is this). uEndPart: 0 there is
-// none; 1 only what has not begun to fade; 2 only what has, which is drawn after the rest and over it.
+// none; 1 only what has not begun to fade; 2 only what has, which is drawn after the rest and over it. (uEnds -1: the figure opens, and a normal is as long as there is
+// left to see of its point: open-shape.js, openMesh)
 uniform int uEnds, uEndPart;
 uniform vec4 uEndAt[ENDS], uEndWay[ENDS];
 float endLeft(vec3 p) {
   if (uEndPart == 0) return 1.;
-  float left = 1.;
+  float left = uEnds < 0 && vT.x < .998 ? vT.x : 1.;
   for (int i = 0; i < uEnds; i++) {
     vec3 v = p - uEndAt[i].xyz; float t = dot(v, uEndWay[i].xyz), l = 1./dot(uEndWay[i].xyz, uEndWay[i].xyz);
     if (t > 0. && dot(v, v) - t*t*l < 0.16*l) left = min(left, 1. - smoothstep(uEndAt[i].w, 1., pow(t, uEndWay[i].w)));
@@ -189,15 +269,17 @@ void smoothStep(inout vec3 qx, inout vec3 qy) {
   vec3 x = qx, y = qy;
   qx = k.x*x + k.y*y; qy = m.x*x + m.y*y;
 }
+/** The place of the globe that is seen at p of its radius from the middle. */
+vec3 ballAt(vec2 p) { p *= min(1., .9999/max(1e-6, length(p))); return vec3(p, sqrt(1. - dot(p, p))); }
 float printed = 1.;                     // how much of the pixel the print covers: less where a sheet ends
 // The print as a rule. Once the mesh lies flat, a place is read off where it stands in the picture and not off its corners,
 // so the sheet, its copies and the Pattern's own canvas after them show one picture.
 vec4 skinTile() {
   skBehind = (uBehind > 1) != ((uBehind & 1) == 1 && !gl_FrontFacing);
-  bool flatly = uSheet || uCopies || uFrame.w == 1., disc = uSheet && uSkinK > 0.;
+  bool flatly = uSheet || uCopies || uFrame.w == 1., disc = uSheet && uSkinK > 0., ball = uSkinK < 0. && (uSheet || uCopies);
   float r = length(vPic), pixel = max(1e-6, length(vec2(dFdx(r), dFdy(r))));
   if (disc && r > 1. + 3.*pixel) discard;
-  vec3 there = flatly || uFrame.w > 0. ? skinAt(disc ? vPic*min(1., .9999/max(r, 1e-6)) : vPic) : vPlace;
+  vec3 there = ball ? (uSheet ? ballAt(vPic) : vPlace)*uSkinFrom : flatly || uFrame.w > 0. ? skinAt(disc ? vPic*min(1., .9999/max(r, 1e-6)) : vPic) : vPlace;
   vec3 q = skinSheet(flatly ? there : mix(vPlace, there, uFrame.w)), qx = dFdx(q), qy = dFdy(q);
   if (!flatly) { smoothStep(qx, qy); q = skinSheet(mix(vInside, there, uFrame.w)); }
   // (called in this one place: a compiler lays a function out wherever it is called, and this one is most of the program. With two, a card that had not
@@ -211,8 +293,18 @@ vec4 skinTile() {
 // other while it opens, where nobody sees it.
 vec4 printTile() {
   if (uSkin > 0) return skinTile();
-  vec4 there = texture(uTorus, sampleAt(vCol.rg));
+  vec3 q = uSheet && uFrame.z < 0. ? ballAt(vPic) : vec3(0.);
+  vec4 there = texture(uTorus, sampleAt(uSheet && uFrame.z < 0. ? q.xy/(1. + q.z) : vCol.rg));
   return uNear > 0. ? mix(there, texture(uTorus, sampleAt(vCol.ba)), uNear) : there;
+}
+/** The colour of a pixel of an open sheet, that no light of the figure's falls on any more. The globe has its own, and a rim. */
+vec3 openInk(vec3 c) {
+  if (uFrame.z >= 0.) return c;
+  vec3 q = uSheet ? ballAt(vPic) : vBall;
+  float r = uSheet ? length(vPic) : length(vBall.xy), d = (r - 1.)*uGlobePx, line = uGlobe.w*step(-.02, q.z)*clamp(uGlobe.z - abs(d) + .5, 0., 1.);
+  if (uSheet) printed = max(clamp(.5 - d, 0., 1.), line);
+  if (printed <= 0.) discard;
+  return mix(globeLit(c, q), uGlobeRim, line/printed);
 }`;
 
 /** The middle of a flat picture's corners, as a vector. */
@@ -222,7 +314,8 @@ function middleOf(kappa, uv) {
   return c;
 }
 
-export function createPrintPass(gl, program, unit) {
+/** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. */
+export function createPrintPass(gl, program, unit, edges = null) {
   const { p, u } = program;
   const buffers = Array.from({length: 4}, () => gl.createBuffer()), blank = gl.createBuffer();
   // All that this program draws has its corners laid out in one way, whichever of the four slots it reads: a figure, one in
@@ -296,6 +389,7 @@ export function createPrintPass(gl, program, unit) {
   /** The mesh dressed for a rule, as long as mesh and rule stand. And (landed) where the way of each flat copy begins. */
   const dressed = { uv: null, rule: null, made: null }, landed = { shape: null, rule: null, starts: [] };
   function dress(m, shape, rule) {
+    if (shape.partsOf) return shape.partsOf(rule);
     if (dressed.uv !== m.uv || dressed.rule !== rule) Object.assign(dressed, { uv: m.uv, rule, made: skinParts(rule, m, shape.home) });
     return dressed.made;
   }
@@ -305,44 +399,57 @@ export function createPrintPass(gl, program, unit) {
     return landed.starts[i] ??= skinStart(rule, product(shape.home ?? I3, shape.copies.at(i, 1)), middleOf(rule.kappa, shape.flat.uv));
   }
   // wear, px, near: the rule that the print is, where it is one (skin-shaders.js); the pixels of this picture to a CSS
-  // pixel; and how much nearer than at home the eye is, for the most that a line may be wide. behind: how a painted figure's sides are seen (uBehind), where not as it stands
-  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null } = {}) {
-    const { shape, t, tile } = frame, copy = tile > 0;
-    const f = printFrame(frame, w, h, openW);
+  // pixel; and how much nearer than at home the eye is, for the most that a line may be wide. behind: how a painted figure's sides are seen (uBehind), where not as it stands.
+  // theme: the figure's colours, by which its edges have theirs. (frame.lines: only the edges are drawn, over the Pattern itself, which stands behind the stage: torus-print.js, edgesOver)
+  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null } = {}) {
+    const { shape, t, tile } = frame, copy = tile > 0, opens = !!shape.opens;
+    const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
+    const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
     gl.useProgram(p); common(program);
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
     // shrinks with it too. The flat tile before has the page's plain widths)
     const e = smooth((tile - 0.8)/0.2), most = (near + (1 - near)*f.face)**(1 - e) * (f.disc ? Math.max(1, frame.zoom) : frame.zoom)**e;
-    const worn = wear?.on, undo = f.disc ? inv : inv3;
+    const worn = wear?.on, undo = f.kappa > 0 ? inv : inv3;
     wear?.look(u, px, most);
     if (u.uWithin) gl.uniform1i(u.uWithin, +!!shape.within);
-    if (u.uBehind) gl.uniform1i(u.uBehind, behind ?? { up: 1, down: 3 }[shape.front] ?? 0);
+    if (u.uBehind) gl.uniform1i(u.uBehind, behind ?? (opens ? +(!copy && !!shape.closed.front) : { up: 1, down: 3 }[shape.front] ?? 0));
+    if (u.uSide) gl.uniform1i(u.uSide, shape.side || 0);
+    if (u.uTurning) gl.uniform1i(u.uTurning, 0);
     gl.uniform1i(u.uTorus, unit);
     gl.uniform4f(u.uRoll, 0, 1-f.face, 0, 0);
-    gl.uniform4f(u.uFrame, f.x, f.y, +f.disc, f.face);
+    gl.uniform4f(u.uFrame, f.x, f.y, f.kappa, f.face);
+    if (f.ball && u.uGlobe) {
+      const dark = !!theme && theme.ink[0] > 0.5;
+      gl.uniform1f(u.uGlobePx, f.x * w / 2);
+      gl.uniform4f(u.uGlobe, frame.lit ?? 1, +dark, 0.65 * px, e);
+      gl.uniform3fv(u.uGlobeShine, rgbToLin(parseHexRgb(globeLightInk(dark)))); gl.uniform3fv(u.uGlobeRim, parseHexRgb(rimInk(dark)));
+    }
     if (u.uShiftX) gl.uniform1f(u.uShiftX, f.shiftX);
     if (u.uDiscReach) gl.uniform1f(u.uDiscReach, frame.cell?.reach || 0);
-    if (u.uLens) gl.uniform1f(u.uLens, frame.cell?.lens || 1);
+    if (u.uLens) gl.uniform1f(u.uLens, (frame.cell?.lens || 1) * (frame.cell?.even ? -1 : 1));
     gl.uniform1i(u.uSheet, +f.full); gl.uniform1i(u.uCopies, +copy);
     if (u.uEndPart) gl.uniform1i(u.uEndPart, 0);
     put(u.uSource, f.read);
+    if (frame.lines) { if (pen) edging(true, 1); return; }
     if (f.full) {
       if (worn) {
         wear.from(u, skinStart(wear.rule, product(shape.home ?? I3, undo(f.camera))));
-        if (f.disc) wear.rim(u, viewRadius(chartGeom('disc', w, h, 0, frame.zoom, openW)), px, e);
+        if (f.kappa > 0) wear.rim(u, viewRadius(chartGeom('disc', w, h, 0, frame.zoom, openW)), px, e);
       }
       gl.bindVertexArray(sheet);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (pen) edging(true, 1);
       return;
     }
     gl.bindVertexArray(vao);
     if (!copy) {
       const m = shape.mesh.at(t);
       upload(m, t);
-      const { r, u: up, e } = printAxes(f, c.q);
-      put(u.uAxes, [...r,...up,...e]);
-      put(u.uPlace, rot(f.turn));
-      const ends = t === 1 ? (shape.ends || []).slice(0, ENDS) : [];
+      const { r, u: up, e } = printAxes(f, c.q), size = sizeOf(f, c), axes = [...r,...up,...e].map((v) => size*v), at = placeOf(f, c), way = rot(f.turn);
+      put(u.uAxes, axes);
+      if (u.uCentre) gl.uniform3fv(u.uCentre, at);
+      put(u.uPlace, way);
+      const ends = t === 1 ? (shape.ends || []).slice(0, ENDS) : [], fading = ends.length > 0 || (opens && shape.fades && t > 1 - WHOLE);
       const all = () => {
         if (worn) drawParts(dress(m, shape, wear.rule), ({ start }) => wear.from(u, start));
         else if (frame.near) {
@@ -351,13 +458,13 @@ export function createPrintPass(gl, program, unit) {
           gl.uniform1f(u.uNear, 0);
         } else motion.draw();
       };
-      if (ends.length) {
+      if (fading) {
         gl.uniform1i(u.uEndPart, 1);
-        gl.uniform1i(u.uEnds, ends.length);
-        gl.uniform4fv(u.uEndAt, ends.flatMap((x) => [...x.at, x.from])); gl.uniform4fv(u.uEndWay, ends.flatMap((x) => [...x.way, 1/x.pow]));
+        gl.uniform1i(u.uEnds, ends.length || -1);
+        if (ends.length) { gl.uniform4fv(u.uEndAt, ends.flatMap((x) => [...x.at, x.from])); gl.uniform4fv(u.uEndWay, ends.flatMap((x) => [...x.way, 1/x.pow])); }
       }
       all();
-      if (ends.length) {
+      if (fading) {
         // (over what stands behind, and of each end only what is nearest the eye, as gl3.js, paint, has the bare figure's)
         gl.uniform1i(u.uEndPart, 2);
         gl.depthFunc(gl.LEQUAL);
@@ -366,6 +473,7 @@ export function createPrintPass(gl, program, unit) {
         gl.depthFunc(gl.LESS);
         gl.uniform1i(u.uEndPart, 0);
       }
+      if (pen && t < 1) edges.onSheet(pen, shape, way, { mesh: m, place: { VP: c.VP, eye: c.eye, at, axes }, left: edges.comes(t), depth: -0.001 });
       if (t > 0 && t < 1) {
         motion.frame = f;
         return motion;
@@ -373,16 +481,19 @@ export function createPrintPass(gl, program, unit) {
       return;
     }
     // Earlier rings stay in front while new tiles move out from under them.
-    const copies = shape.copies, made = f.disc ? tile/0.8 : tile;
+    const copies = shape.copies, made = f.disc ? tile/LANDS[f.kappa] : tile;
     // Where all the copies are alike each has the ink of the tile itself, which lies nearest the middle of the print and is the
     // sharpest of them. Where a coloring tells them apart each is read where it will land, so that it brings its own colours.
     const own = shape.alike?.() ? copies.at(0, 1) : null;
     // (from: where the way of its places begins, told in its own disc, for a print that is a rule)
     function lay(m, placement, rest, depth, from) {
-      const at = product(f.camera, placement), read = product(f.read, rest);
+      const at = product(f.camera, placement), read = product(f.read, rest), size = Math.abs(det(placement)), turning = f.kappa > 0 && size < 1 - 1e-6;
+      if (size < 0.01) return;                     // (seen from the side)
+      const back = f.ball ? null : turning ? inv3(at) : undo(at);
+      if (u.uTurning) gl.uniform1i(u.uTurning, +turning);
       put(u.uPlace, at);
-      put(u.uSource, f.disc ? product(read, inv(at)) : read);
-      if (worn) { const { M, at: begins, R } = from(); wear.from(u, { M: product(M, undo(at)), at: begins, R }); }
+      put(u.uSource, f.kappa > 0 ? product(read, back) : read);
+      if (worn) { const { M, at: begins, R } = from(); wear.from(u, { M: back ? product(M, back) : M, at: begins, R, turning }); }
       gl.uniform1f(u.uDepth, depth);
       triangles(m.tri);
     }
@@ -395,8 +506,9 @@ export function createPrintPass(gl, program, unit) {
       // (a copy on its way shows the ink of the place it will land on)
       if (placement) lay(shape.flat, placement, own ?? copies.at(i, 1), i/copies.count, () => landing(shape, wear.rule, i));
     }
+    if (pen) edging(false, made);
   }
   /** The first draw with this program (gl3.js, "what the stage is made of, and when"): three corners in one place. */
-  draw.first = (wear) => { gl.useProgram(p); wear.look(u); gl.bindVertexArray(sheet); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  draw.first = (wear) => { gl.useProgram(p); wear.look(u); gl.bindVertexArray(sheet); gl.drawArrays(gl.TRIANGLES, 0, 3); edges?.first(); };
   return draw;
 }
