@@ -26,7 +26,7 @@ function openQuality(print = 'weave') {
   let t = 1000;
   const picture = (path, more = {}) => {
     Object.assign(drew, { renderPath: path, lod: 0, ...more });
-    const f = { ctx: { handoverMs: 0, dtSec: 1 / 60 }, t: t += 1000 / 60, disc, fstate, blurNow: true, slidingNow: false, nonFluidZoomSettled: false };
+    const f = { ctx: { handoverMs: 0, dtSec: 1 / 60 }, t: t += 1000 / 60, disc, fstate, blurNow: true, slidingNow: false, nonFluidZoomSettled: false, playCtrl: { getPlay: () => null } };
     f.sampled = quality.sampleNonFluidFidelity(f);
     quality.look(f);
     return looks.at(-1);

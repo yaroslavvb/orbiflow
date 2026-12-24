@@ -160,7 +160,7 @@ test('the look at the Surface is told of either motion, and the rest after it wa
   const stage = { loopState: () => does, handleStats: () => { looked++; return null; } }, m = { kind: 'H' };
   const quality = createSurfaceQuality({
     page: { view: { m } }, c3El: { width: 800, height: 600 }, getStage: () => stage, getSkipLog: () => null, isShown3: () => true, isDark: () => true, isPageHiddenNow: () => false,
-    guests: { active: () => false },
+    guests: { active: () => false, view: () => null },
     meter: { fidelity: { observeSurfaceAlias() {} }, clearSurfaceProbe() {}, maybeScheduleSurfaceProbe: ({ moving }) => { asked.push(moving); } },
   });
   for (const [animating, shaping] of [[false, false], [true, false], [false, true], [true, true]]) { Object.assign(does, { animating, shaping }); quality.look({ t: clock.now(), m, stage, shown2Now: false, fstate: {} }); }
