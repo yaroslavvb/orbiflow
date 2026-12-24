@@ -14,6 +14,8 @@ import { TRIPLE, tripleDomain } from '../src/triple-domain.js';
 import { createFoldedSurfaceMesh, foldOf } from '../src/double-mesh.js';
 import { printedUnfold } from '../src/printed-unfold.js';
 import { modelPose } from '../src/gl3-model.js';
+import { skinPrint } from '../src/skin-print.js';
+import { nearCopies } from '../src/printed-near.js';
 import { createStage3 } from '../src/gl3.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 
@@ -80,12 +82,13 @@ test('one closed body for every Length and Twist, and each mesh folds by itself'
   }
 });
 
-/** A stage on a card that draws nothing and says what it is sent: sent = the arrays, in turn. */
-function stageOf(sent) {
+/** A stage on a card that draws nothing and says what it is told: sent = the arrays, in turn; read = where each part of a print begins, in bytes. */
+function stageOf(sent, read) {
   const gl = new Proxy({}, { get(o, k) {
     if (k in o || typeof k === 'symbol') return o[k];
     if (/^[A-Z][A-Z\d_]*$/.test(k)) return (o[k] = [...k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 65521, 7));
     if (k === 'bufferData' || k === 'bufferSubData') return (...a) => { const data = a.find((x) => ArrayBuffer.isView(x)); if (data) sent.push(data); };
+    if (k === 'vertexAttribPointer') return (slot, ...a) => { if (slot === 3) read.push(a[4]); };
     if (k === 'getProgramParameter' || k === 'getShaderParameter') return (_, what) => what !== gl.ACTIVE_UNIFORMS && 1;
     if (k === 'checkFramebufferStatus') return () => gl.FRAMEBUFFER_COMPLETE;
     if (k === 'getParameter') return (what) => (what === gl.MAX_TEXTURE_SIZE ? 4096 : 0);
@@ -102,20 +105,21 @@ test('while a slider moves, the card is sent where the pattern lies and nothing 
   globalThis.window = { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
   globalThis.document = { addEventListener() {}, createElement: () => ({ style: {}, getContext: () => null, addEventListener() {}, setAttribute() {}, remove() {} }) };
   try {
-    const sent = [], stage = stageOf(sent);
+    const sent = [], read = [], stage = stageOf(sent, read);
     let at = 1000;
-    /** What is sent for one picture of the closed figure (t: Unfold's own way, for a sheet that is on its way open). */
-    const show = (sig, by, t = 1) => {
-      const m = moved(sig, by), shape = printedUnfold(m, { disc: true });
-      sent.length = 0;
-      stage.setTorusUnfold({ t, tile: 0, shape });
+    /** What is sent for one picture of the closed figure (t: Unfold's own way, for a sheet that is on its way open; parts: read off the nearest copies). */
+    const show = (sig, by, t = 1, parts = false) => {
+      const m = moved(sig, by), shape = printedUnfold(m, { disc: true }), { uv, tri } = shape.mesh.at(t);
+      const near = parts ? nearCopies(m, skinPrint(m, 'quotient'), { uv, tri }, shape.home) : null;
+      sent.length = read.length = 0;
+      stage.setTorusUnfold({ t, tile: 0, shape, view: m.st.view, near });
       stage.setPose(modelPose(FAMILIES.find((f) => f[0] === sig)[3]));
       stage.render(at += 17);
-      return { uv: shape.mesh.at(t).uv, body: sent.filter((a) => a !== shape.mesh.at(t).uv), all: sent.length };
+      return { uv, tri, near, body: sent.filter((a) => a !== uv), all: sent.length };
     };
     for (const sig of ['oo', 'ooo']) {
       const first = show(sig, {});
-      assert.ok(sent.includes(first.uv) && first.body.length > 3, `${sig} is laid: ${first.all} arrays`);
+      assert.ok(sent.includes(first.uv) && sent.includes(first.tri) && first.body.length > 3, `${sig} is laid: ${first.all} arrays`);
       for (const by of [{ 1: [null, 0.05] }, { 1: [null, 0.1] }, { 2: [2.3, null] }, { 2: [2.4, 0.1] }]) {
         const { uv, all } = show(sig, by);
         assert.ok(all === 1 && sent[0] === uv, `${sig} ${JSON.stringify(by)}: ${all} arrays sent`);
@@ -125,5 +129,15 @@ test('while a slider moves, the card is sent where the pattern lies and nothing 
     assert.ok(show('ooo', {}, 0.9).body.length > 1);
     assert.ok(show('ooo', {}, 1).body.length > 1);
     assert.equal(show('ooo', { 1: [null, 0.2] }).all, 1);
+    // (the bare figure between: what is lit under the pattern is laid again)
+    stage.setTorusUnfold(null);
+    stage.render(at += 17);
+    assert.ok(show('ooo', { 1: [null, 0.2] }).body.length > 1);
+    // (and where the pattern is read in parts, each is read from where its own places begin)
+    for (const tw of [0.3, 0.1]) {
+      const { near } = show('ooo', { 1: [null, tw], 2: [null, -0.2] }, 1, true);
+      assert.ok(sent.includes(near.places) && sent.includes(near.tri));
+      assert.deepEqual(read.slice(0, near.parts.length), near.parts.map((part) => 12 * part.from));
+    }
   } finally { Object.assign(globalThis, were); }
 });
