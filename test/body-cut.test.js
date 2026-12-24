@@ -205,9 +205,26 @@ test('after a cut of his own every point keeps the place it has: nothing moves',
     }
     assert.ok(many > 0.95 * all && worst < 1e-7, `${a}${b}: moved by ${worst}, ${many} points of ${all}`);
     const { sum, turned } = areas(A, m);
-    assert.ok(turned === 0 && cracks(A) === 0 && Math.abs(sum - areaOfState(m.st)) < 1e-6, `${a}${b}: ${turned} turned, ${cracks(A)} cracks, area ${sum}`);
+    assert.ok(!A.afresh && turned === 0 && cracks(A) === 0 && Math.abs(sum - areaOfState(m.st)) < 1e-6, `${a}${b}: ${turned} turned, ${cracks(A)} cracks, area ${sum}`);
     B = A;
   }
+});
+
+test('a cut 7 long may be twisted by nearly half a turn before the next: the body is carried on; and where it cannot be, it says so', () => {
+  const start = () => { const m = makeModel(parseSignature('ooo')); return { m, B: bodyFor(m) }; }, cutAt = (at, a, b) => { const { m } = at, before = { ...m }, tok = endTokens(m), { id } = doCut(m, tok.end(a), tok.end(b)); at.B = bodyAfter(at.B, before, m); return id; };
+  const whole = ({ m, B }) => { const { sum } = areas(B, m); return fits(B, m) && cracks(B) === 0 && Math.abs(sum - areaOfState(m.st)) < 1e-6; };
+  const one = start(), id = cutAt(one, 'A', 'b');
+  setTw(one.m, id, 0.45);
+  doJoin(one.m, id);
+  cutAt(one, 'a', 'B');
+  assert.ok(!one.B.afresh && whole(one));
+  // (three hidden cuts twisted that he has no sliders for, two of them 7 and 9 long, the print would be folded over a fiftieth of itself)
+  const two = start();
+  setLen(two.m, 1, 1.748); setTw(two.m, 5, -0.16);
+  doJoin(two.m, cutAt(two, 'B', 'c'));
+  for (const [c, tw] of [[1, -0.38], [3, -0.31], [7, 0.35], [8, 0.28]]) setTw(two.m, c, tw);
+  cutAt(two, 'b', 'c');
+  assert.ok(two.B.afresh && whole(two));
 });
 
 test('the pieces stand apart by an even gap, and closed they are the body', () => {

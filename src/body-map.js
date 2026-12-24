@@ -15,7 +15,8 @@
 //
 //   bodyFor(model)                  -> body | null     the body of a model whose cuts' history is not known: an address, a famous shape. Null where the surface has no
 //                                                      closed figure in a hyperbolic pattern, or its model has mirrors with corners, crowns or arcs (body-chain.js)
-//   bodyAfter(body, before, after)  -> body | null     the body after a cut that he makes: every point keeps the place it has, so that nothing moves
+//   bodyAfter(body, before, after)  -> body | null     the body after a cut that he makes: every point keeps the place it has, so that nothing moves. Where the Twists
+//                                                      before it had wound the print past all following it is bodyFor(after), and says so (afresh: true): the print jumps
 //   fits(body, model)               -> is it still the body of this model: are its pairs of pants joined as they were? A slider leaves it so, a new cut does not
 //   placesOf(body, model, { uv, places, whole }) -> { uv, places, home }     the map: what a slider's step costs (see below)
 //   inHexagons(body, model)         -> the places again, each in the frame of its own hexagon, where no number is long
@@ -516,9 +517,11 @@ export function bodyFor(model) {
 
 /**
  * The body after a cut of his own (or after one is joined again, with other pairs of pants than before). before: the model as it was at that moment, `{ ...model }` taken
- * before doCut; after: as it is with it; the page's Cut leaves the picture where it is, and so each point of the body keeps the place it has there.
+ * before doCut; after: as it is with it; the page's Cut leaves the picture where it is, and so each point of the body keeps the place it has there. (With `afresh` it does
+ * not: that is the body of the model alone, bodyFor.)
  */
 export function bodyAfter(body, before, after) {
+  const anew = () => { const fresh = bodyFor(after); return fresh && { ...fresh, afresh: true }; };
   // the closed body's own mesh, each point where the last cuts have drawn it to, for there it has the place it has; made finer where a slider has sheared it
   const { base } = body, { n } = base, first = (A, w) => A.slice(0, w * n);
   let mesh = { ...body, n, X: first(body.X, 3), N: first(body.N, 3), P: first(body.P, 3), W: first(body.W, 6), S: first(body.S, 3), deep: body.deep && first(body.deep, 2), tile: first(body.tile, 1), tri: base.tri, twin: base.weld, triTile: null, kept: undefined }, told = null;
@@ -527,9 +530,9 @@ export function bodyAfter(body, before, after) {
     if (!told.marked.size || mesh.n + told.marked.size > CARRIED * closedBody(after).n) break;
     mesh = halve(mesh, told.marked).body;
   }
-  if (told.folded > FOLDED) return bodyFor(after);
+  if (told.folded > FOLDED) return anew();
   const { y, par, M } = body.tiles.list[0], next = ready(layOn(told.base, after.st, told.base.P, mul(mul(inv(after.st.view), before.st.view), told.home), endsNear(before.geo, y, par, M)), after);
-  return holds(next) ? next : bodyFor(after);
+  return holds(next) ? next : anew();
 }
 /**
  * The closed body's mesh gets at most so many times the points it has as the surface opens. A Twist of more than half a turn round a cut as long as 8 shears the strip
