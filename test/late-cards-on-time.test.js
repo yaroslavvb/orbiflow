@@ -59,12 +59,18 @@ test('a page that is on time at every beat moves no level, whatever the screen\'
   }
 });
 
-test('a small card that is in time comes back to its level after a battery saver, and after three seconds of something else in the machine', () => {
+test('a small card that is in time comes back to its level after a battery saver, and after some seconds of something else in the machine', () => {
   // (Chrome holds its clock at 30 Hz while the battery is low. The card takes 12 ms, and 5.5 at level 3: too long for level 2 to be given back
-  // from there, and short enough for every picture)
-  for (const [what, stretches] of [['a minute at 30 Hz', [[60, 20], [30, 60], [60, 120]]], ['every second beat for three seconds', [[60, 20], [60, 3, (k) => k % 2], [60, 120]]]]) {
-    const r = visit('a UHD 620 in Chrome', stretches, [24, 12, 12, 5.5]);
-    assert.ok(r.tier === 1 && r.moves.every(([, level]) => level < 3), `${what}: ${JSON.stringify(r.moves)}`);
+  // from there, and short enough for every picture. However many of its pictures something else takes for some seconds, the card was at work
+  // for less than half of that time)
+  const every = (n) => (k) => k % n === n - 1, only = (n) => (k) => k % n !== 0;       // one beat in n is lost; one in n is given
+  const busy = [['one beat in five lost', every(5)], ['one in four', every(4)], ['one in three', every(3)], ['half', every(2)], ['two in three', only(3)], ['three in four', only(4)]];
+  for (const card of [[24, 12, 12, 5.5], [21, 10.5, 10.5, 4.2]]) for (const [what, stretches] of [
+    ['a minute at 30 Hz', [[60, 20], [30, 60], [60, 120]]],
+    ...busy.flatMap(([said, missed]) => [3, 6].map((seconds) => [`${said} for ${seconds} s`, [[60, 20], [60, seconds, missed], [60, 60]]])),
+  ]) {
+    const r = visit('a UHD 620 in Chrome', stretches, card);
+    assert.ok(r.tier === 1 && r.moves.every(([, level]) => level < 3), `${card[1]} ms, ${what}: ${JSON.stringify(r.moves)}`);
   }
 });
 

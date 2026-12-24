@@ -1,7 +1,7 @@
 // What stands on the picture: the keys under it, the names of the sides, the counter, and now and then a word.
 import { el, refresh } from '../mini/ui/elements.js';
 import { icon, keys } from './parts.js';
-import { rateOf } from './predict.js';
+import { askedOf, rateOf } from './predict.js';
 import { methodOf } from './settings.js';
 import { why } from './sixty.js';
 import { framed } from './unlock.js';
@@ -14,8 +14,13 @@ export function bar(lab) {
 
   // ---- the names of the sides
 
-  /** What a side shows here, in a few words. */
-  const spell = (side) => (methodOf(state[side])?.id === 'today' ? '' : round(rateOf(state[side], live.hz())) + ' fps · ') + nameOf(state[side]);
+  /** What a side shows here, in a few words. Eye view has the rate that it asks for. */
+  function spell(side) {
+    const [hz, name] = [live.hz(), nameOf(state[side])];
+    // Where one stands alone and both have every refresh the counter tells the rate.
+    const told = state.view !== 'both' && !state.eye && ['a', 'b'].every((s) => rateOf(state[s], hz) === hz);
+    return told || methodOf(state[side])?.id === 'today' ? name : `${round((state.eye ? askedOf : rateOf)(state[side], hz))} fps · ${name}`;
+  }
   const tag = (side) =>
     el('button.tag.' + side, el('b', side.toUpperCase()), el('span', () => spell(side)), {
       ariaPressed: () => String(state.view === side),
@@ -99,7 +104,7 @@ export function bar(lab) {
   /** What to do, or what this is. */
   function hint() {
     if (state.trial) return '';
-    if (state.eye) return 'Look at the dot. Your eye adds this up in a tenth of a second' + (lab.model.isFlat() ? '' : ', and sees less of it further out');
+    if (state.eye) return 'Look at the dot. Your eye adds this up in a tenth of a second' + (state.dot === 'stays' ? '. Flicker is left out' : lab.model.isFlat() ? '' : ', and sees less of it further out');
     if (state.kind === 'hand') return state.playing || lab.dragged() ? '' : 'Drag the picture, or throw it';
     if (lab.touched()) return '';
     const eyes = state.dot === 'moves' ? 'Follow a white dot' : 'Keep your eye on the dot';

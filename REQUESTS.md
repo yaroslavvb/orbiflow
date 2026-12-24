@@ -26731,11 +26731,11 @@ A real browser with its card drawn in software, the page of main beside the new 
 
 Each was made on a branch of its own, and somebody who had not written it read it and tried it again. Then the join of all seven was read:
 
-- **For the devices.** Two rules that were right alone were wrong together. Part 6 goes by the pictures lost, and the meter counts them in another way since: a page on time could pass for one that is late, on a screen of 90 Hz, under a battery saver, or on a card that tells no time. Eight cases, each mended with a test that fails without it.
+- **For the devices.** Two rules that were right alone were wrong together. Part 6 goes by the pictures lost, and the meter counts them in another way since: a page on time could pass for one that is late, on a screen of 90 Hz, under a battery saver, or on a card that tells no time. Eight cases, seven of them mended, each with a test that fails without it. The eighth stands as it was, by his own rule of 7 Dec (no sharp transitions while he looks): a desk that is in time at level 2 alone stays there for as long as the print does. Let back up, its level went up and down 22 times in ten minutes.
 - **For the order in which a hand does things.** The built page was played beside main's in plain Node, through some three hundred random orders on 19 surfaces. The painter that Unfold ends on was still cold, and a print that came while Unfold's drawing context was gone left the sheet without one until the next load. Both are mended, each with a test.
 - **By the browser suite.** The key of the prints stayed in Zip's bar until the patch came, up to a second and a half after the press. It goes with the press.
 
-**How it was checked.** The whole unit suite on the M5: 5,839 tests, 23 fail, all of them on main too. The browser suite, 359 of its 364 sections, in a Linux Chrome that draws in software, and 73 sections on the M5's real card, those in doubt and those too long for the first run among them: no failure is left that main does not have. Unfold under the Jets in the M5's own WebKit at the iPad's size, beside the live page: the same twelve pictures.
+**How it was checked.** The whole unit suite on the M5: 5,854 tests, 24 fail, all of them on main too. The browser suite, 359 of its 364 sections, in a Linux Chrome that draws in software, and 73 sections on the M5's real card, those in doubt and those too long for the first run among them: no failure is left that main does not have. Unfold under the Jets in the M5's own WebKit at the iPad's size, beside the live page: the same twelve pictures.
 
 **Tests ran on his laptop**, by his word of 22:38 (*"feel free to use m5 for tests when intel is loaded"*), so what the telemetry has of that laptop from 22:40 on is no measure of the page.
 
@@ -26815,20 +26815,20 @@ The complaint behind it is his of 09:26 that morning, *"When I'm scrolling fast 
 
 - **A slide that he tracks** shows no ghosts whatever the blur, and every blur makes it less sharp. 120 frames a second halve the width of an edge, 18.7 px to 9.3 at 1,400 px/s. Nothing at 60 makes up for that. Crisp takes 5 % more off.
 - **For an eye that lets go** one frame of blur is enough at 120 at any speed. At 60 it is up to about 1,000 px/s on his laptop, 1,900 in a window of 3008 by 1692 and 600 on a phone, and beyond that it takes up to half a frame more. Orbiflow gives up to a whole one more, which costs an edge of 52.5 px where 45.7 would do at 2,400 px/s.
-- **On a wheel** no blur of the usual kind is free of ghosts at 60 for an eye that tracks. A blur by the motion past the eye is, and as sharp as none at the place he looks at.
+- **On a wheel at half a turn a second** no blur of the usual kind is free of ghosts at 60 for an eye that tracks. A blur by the motion past the eye is, and as sharp as none at the place he looks at.
 - The pixels of his MacBook take 10 to 40 ms to change and hide half to nine tenths of what 120 gains. An iPad Pro M4 or a phone shows it.
 
 **The ghosts are counted from pictures.** The first versions took them from Orbiflow's own meter (`src/ghost-model.js`), and pictures of the Jets that the lab drew had 1.4 times as many at 60 frames a second and 1.8 times at 120, whatever the blur. So the lab has the waves of its own pictures, and `blur-lab/check/frames.mjs --ghosts` holds the one against the other. The meter in Orbiflow is not changed here (`QUEUE.md`, item 18).
 
 **How it was checked.**
 
-- 83 unit tests of the lab, and 26 faults put back into the model one at a time: each is noticed.
+- 86 unit tests of the lab, and 30 faults put back into the model one at a time: each is noticed.
 - Its shutters beside the mean of hundreds of sharp pictures, on the plane and the disc and some by hand, and its ghosts beside those that 26 drawn slides of `∗632` leave, at three sizes (`blur-lab/check/frames.mjs`, on the mini's graphics chip).
-- 43 walks through the built page on a made-up screen of 60 and of 120 Hz, at the sizes of his laptop, his iPad and his phones: every method in every motion, a pause, a drag, a throw, a scroll, two fingers, the map, the notices, the names, the address, **Find my numbers**. 50 faults put back into the page: each is noticed.
+- 49 walks through the built page on a made-up screen of 60 and of 120 Hz, at the sizes of his laptop, his iPad and his phones: every method in every motion, a pause, a drag, a throw, a scroll, two fingers, the map, the notices, the names, the address, **Find my numbers**. 59 faults put back into the page: each is noticed.
 - In the mini's own WebKit at the size of the iPad: a slide, a wheel of `∗642` and Eye view are drawn, with no error.
 - Beside Orbiflow by its own link: the same size and the same colors. Stills at the size of the laptop, of the iPad both ways up, and of the phone.
 - On the M5 at 120 Hz, 1705 × 1082 at two pixels to a point: full size, 3 to 5 ms a picture and one skip (Chrome for Testing, an earlier version).
-- Three rounds of readers who had not written it went through the page, the code, the model and the claims, and others tried to refute each finding.
+- Four rounds of readers who had not written it went through the page, the code, the model and the claims, and others tried to refute each finding. The last one found that **Find my numbers** had written down ghosts on a wheel that nobody was asked about, up to ten times the line; it is mended.
 
 By principle:
 
