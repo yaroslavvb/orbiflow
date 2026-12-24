@@ -1,6 +1,6 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **9,655 lines in 93 files** on 24 December 2026, about 1,370 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 194,000 characters.
+The whole viewer has **9,665 lines in 93 files** on 24 December 2026, about 1,380 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 195,000 characters.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
@@ -8,12 +8,12 @@ The whole viewer has **9,655 lines in 93 files** on 24 December 2026, about 1,37
 | Geometry, words and names: `math`, `motions`, `fold`, `copies`, `words`, `names` | 6 | 417 |
 | Time + Color: `time-color` | 5 | 273 |
 | Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 13 | 1,860 |
-| Prints and inks: `prints`, `palette`, `compute` | 15 | 1,402 |
+| Prints and inks: `prints`, `palette`, `compute` | 15 | 1,412 |
 | Renderer: `render` | 5 | 526 |
 | Account of the skips, and the report: `meter` | 5 | 485 |
 | State, links and start: `main`, `viewer`, `page.html` | 6 | 432 |
 | Controls and styles: `ui` | 18 | 2,301 |
-| **Viewer** | **93** | **9,655** |
+| **Viewer** | **93** | **9,665** |
 
 The build script adds 51 lines and `test/` about 4,200. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
@@ -50,8 +50,8 @@ The build script adds 51 lines and `test/` about 4,200. Package metadata, docume
 | 24 Dec 2026 | 9,368 | | In the iPad app a slide on the trackpad runs on when the fingers have left |
 | 24 Dec 2026 | 9,611 | | One fluid for both directions of time, in place of a film laid over a fluid that knew nothing of it. Its pressure reaches from cell to cell, and two inks never share a place. The ink of every view is found by a walk to a sheet of a moment ago and not carried from sheet to sheet, so it is a third sharper and costs half as much |
 | 24 Dec 2026 | 9,639 | | Quotient paints the surface and not its cell, as in the full app. Each pair of pants has flags of its own, and the cuts are in ink. The rays through a whole cell are gone, and so is the search for its symmetries |
-| 24 Dec 2026 | 9,668 | | Pebbles are whole round stones, one on every cone, corner and cusp and a few more on lines and bare balls, on black. Before, a wall cut them and their corners were bitten |
-| 24 Dec 2026 | 9,690 | | The mark of a point stands out from every ink, light on a dark line, and shrinks with the pattern as in the full app |
-| 24 Dec 2026 | 9,655 | | Three buttons in the second row of the toolbar, each under one of the keys above. The sheet behind ⓘ and the key of the generators are gone, and G still shows them |
+| 24 Dec 2026 | 9,678 | | Pebbles are whole round stones, one on every cone, corner and cusp and a few more on lines and bare balls, on black. Before, a wall cut them and their corners were bitten |
+| 24 Dec 2026 | 9,700 | | The mark of a point stands out from every ink, light on a dark line, and shrinks with the pattern as in the full app |
+| 24 Dec 2026 | 9,665 | | Three buttons in the second row of the toolbar, each under one of the keys above. The sheet behind ⓘ and the key of the generators are gone, and G still shows them |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.
