@@ -287,11 +287,13 @@ function* sidesOfEye(plane, { X, standard, tri, piece, folded }, tall, rest) {
 
 /**
  * The front and the back, with the few triangles of the one that stand alone among those of the other counted to where they stand: where a figure's sheet is
- * folded over, or a triangle is as thin as a line, the way that it runs round says nothing of its side.
+ * folded over, or a triangle is as thin as a line, the way that it runs round says nothing of its side. And at the tip of a cross-cap's line a triangle may lie in the
+ * plane between front and back: there the sheet goes on over the line, from the one side to the other. inPlane: does a triangle lie so?
  */
-function* gathered(two, tri, mates, beside, rest) {
+function* gathered(two, tri, mates, beside, inPlane, rest) {
   const m = tri.length / 3, up = Int32Array.from({ length: m }, (_, f) => f), find = (f) => { while (up[f] !== f) f = up[f] = up[up[f]]; return f; }, isFront = new Uint8Array(m), size = new Int32Array(m);
   for (const f of two[0]) isFront[f] = 1;
+  for (const [x, o] of beside) { const f = Math.floor(x / 3); if (o.over && isFront[f] === isFront[o.f] && inPlane(f)) isFront[f] = 1 - isFront[f]; }
   for (let x = 0; x < 3 * m; x++) {
     const f = Math.floor(x / 3), over = mates[x] < 0 ? beside.get(x) : null, g = mates[x] >= 0 ? Math.floor(mates[x] / 3) : over && !over.over ? over.f : -1;
     if (g >= 0 && isFront[g] === isFront[f]) up[find(f)] = find(g);
@@ -347,7 +349,8 @@ function* petals(plane, figure, rest) {
   // what lies beside each triangle where the sheet is cut
   const beside = new Map();
   for (const [e, o] of glued) beside.set(3 * e.f + e.k, o);
-  const [front, back] = yield* gathered(two, tri, mates, beside, rest), isFront = new Uint8Array(tri.length / 3);
+  const inPlane = (f) => [0, 1, 2].every((k) => Math.abs(X[3 * tri[3 * f + k] + 2]) < 1e-6 * tall);
+  const [front, back] = yield* gathered(two, tri, mates, beside, inPlane, rest), isFront = new Uint8Array(tri.length / 3);
   for (const f of front) isFront[f] = 1;
   const sheet = { mates, beside, sides: cuts.map((e) => 3 * e.f + e.k) };
   // the middle of the back: where the axis of the eye comes out of it

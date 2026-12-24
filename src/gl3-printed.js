@@ -17,6 +17,7 @@ import { liftOf, skinParts, skinStart } from './skin-print.js';
 import { WHOLE } from './open-shape.js';
 import { depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
+import { beyondInk } from './open-beyond.js';
 import { PRINT_TONE } from './unfold-look.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -316,7 +317,8 @@ vec4 skinTile() {
   // (called in this one place: a compiler lays a function out wherever it is called, and this one is most of the program. With two, a card that had not
   // seen the program took 200 ms over its first draw and not 150)
   vec4 c = skinInk(q, qx, qy);
-  if (disc) { c = skinRim(c.rgb, r, pixel, uPole == 1. ? r : length(at)); printed = c.a; c.a = 1.; }
+  // (beyond the waist of an open funnel there is no print: open-beyond.js)
+  if (disc) { c = skinRim(mix(uBack, c.rgb, c.a), r, pixel, uPole == 1. ? r : length(at)); printed = c.a; c.a = 1.; }
   return c;
 }
 // The print as a picture. The closed figure reads the nearest copies (uNear 1), and the tile, once it is flat, itself: a band is as
@@ -470,7 +472,9 @@ export function createPrintPass(gl, program, unit, edges = null) {
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
     // shrinks with it too. The flat tile before has the page's plain widths)
     const e = smooth((tile - ALL_OUT) / (1 - ALL_OUT)), most = (near + (1 - near)*f.face)**(1 - e) * (f.disc ? Math.max(1, frame.zoom) : frame.zoom)**e;
-    const worn = wear?.on, undo = f.kappa > 0 ? inv : inv3;
+    const worn = wear?.on, undo = f.kappa > 0 ? inv : inv3, made = f.disc ? tile/LANDS[f.kappa] : tile;
+    // (both sides have one colour there: a copy that is turned over shows its other one)
+    if (worn && copy && theme && f.kappa > 0) for (const slot of [u.uFront, u.uBack]) gl.uniform3fv(slot, beyondInk(shape.side === 1 ? theme.front : theme.back, shape.funnel, theme.ink[0] > 0.5, made));
     wear?.look(u, px, most);
     if (u.uBehind) gl.uniform1i(u.uBehind, behind ?? (opens ? +(!copy && !!shape.closed.front) : { up: 1, down: 3 }[shape.front] ?? 0));
     if (u.uSide) gl.uniform1i(u.uSide, shape.side || 0);
@@ -567,7 +571,6 @@ export function createPrintPass(gl, program, unit, edges = null) {
       }
       return;
     }
-    const made = f.disc ? tile/LANDS[f.kappa] : tile;
     // The pattern itself, behind them all: it comes out from under the last ones to the rim of the disc, where they end.
     const ground = shape.ground?.(made);
     if (ground) { gl.bindVertexArray(vao); upload(ground, tile); lay(ground, I3, I3, 0.9999, () => skinStart(wear.rule, shape.home)); }

@@ -375,6 +375,7 @@
     "src/mirror-cylinder.js": "unfold",
     "src/model.js": "model",
     "src/motifs.js": "ripples",
+    "src/open-beyond.js": "unfold",
     "src/open-comma.js": "unfold",
     "src/open-copies.js": "unfold",
     "src/open-count.js": "unfold",
