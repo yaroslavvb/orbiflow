@@ -19,6 +19,8 @@ import { createPageDraw3 } from '../src/page-draw3.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
 import { build } from '../src/figure-layout.js';
+import { posedAs } from '../src/gl3-model.js';
+import { createSurfaceQuality } from '../src/surface-quality.js';
 
 const FRAME = 1000 / 60;
 
@@ -114,4 +116,55 @@ test('nor one that waits for its programs', async (t) => {
   there = true;
   await clock.run(200);
   assert.ok(held(turns(10), 'they are there') >= 1);
+});
+
+// ---- the figure's own motion, which the meter asks for beside the eye's (src/surface-quality.js, look)
+// Two hundred of the 1,128 pops that his devices counted from 22 to 23 Dec 2026 had no hand near them: Unfold was on its way on oo's or
+// ooo's printed figure, the eye stood still, and the way was looked at as a picture at rest is: every 480 ms, and judged by the rest's limits.
+const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], triangle = { pos: new Float32Array(9), norm: new Float32Array(9), uv: new Float32Array(6), tri: new Uint16Array([0, 1, 2]) };
+const sheet = { id: 'sheet', mesh: { at: () => triangle }, flat: triangle, view: I3, camera: () => I3, copies: { count: 0 } };
+
+test('a figure that changes from picture to picture is told as moving, whoever moves it, and one that has changed once is not', (t) => {
+  const { page, stage, clock, turns } = openSurface(t);
+  const moves = () => { const s = stage.loopState(clock.now()); return [s.animating, s.shaping]; };
+  turns(30);
+  assert.deepEqual(moves(), [false, false], 'a figure at rest');
+  turns(1, () => { page.pane.dirty3 = true; });
+  assert.deepEqual(moves(), [false, false], 'another figure at a stroke: a step, and no way');
+  turns(30);
+  turns(4, () => { page.pane.dirty3 = true; });
+  assert.deepEqual(moves(), [false, true], 'a slider under the hand, or a cut that opens');
+  turns(12);
+  assert.deepEqual(moves(), [false, false], 'and it stands again');
+  // (a phone with 55 ms a picture)
+  for (let i = 0; i < 4; i++) { turns(2); turns(1, () => { page.pane.dirty3 = true; }); }
+  assert.deepEqual(moves(), [false, true], 'the same at eighteen pictures a second');
+  turns(30);
+  // Unfold on a printed shape draws on this stage, and poses no figure anew: its way is the journey's
+  page.view.m = null;                                        // (nothing of the page is posed from here on)
+  stage.setPose(posedAs('sheet', [0, 0, 0], 1));
+  const way = (at) => stage.setTorusUnfold({ shape: sheet, t: 1 - at, tile: 0, zoom: 1 }), step = () => { clock.tick(FRAME); stage.render(clock.now()); };
+  way(0); step(); clock.tick(300); step();
+  assert.deepEqual(moves(), [false, false]);
+  for (let i = 1; i <= 5; i++) { way(i / 100); step(); }
+  assert.deepEqual(moves(), [false, true], 'the way of Unfold');
+  clock.tick(300); step();
+  for (let i = 0; i < 6; i++) { way(0.05); step(); }
+  assert.deepEqual(moves(), [false, false], 'a print that is told anew where it stands (a flow, a zoom of the pattern) moves no figure');
+});
+
+test('the look at the Surface is told of either motion, and the rest after it waits for its handles', (t) => {
+  const clock = fakeClock({ now: 1000 }).install(['timers', 'performance']), asked = [], does = { animating: false, shaping: false };
+  t.after(() => clock.uninstall());
+  let looked = 0;
+  const stage = { loopState: () => does, handleStats: () => { looked++; return null; } }, m = { kind: 'H' };
+  const quality = createSurfaceQuality({
+    page: { view: { m } }, c3El: { width: 800, height: 600 }, getStage: () => stage, getSkipLog: () => null, isShown3: () => true, isDark: () => true, isPageHiddenNow: () => false,
+    guests: { active: () => false },
+    meter: { fidelity: { observeSurfaceAlias() {} }, clearSurfaceProbe() {}, maybeScheduleSurfaceProbe: ({ moving }) => { asked.push(moving); } },
+  });
+  for (const [animating, shaping] of [[false, false], [true, false], [false, true], [true, true]]) { Object.assign(does, { animating, shaping }); quality.look({ t: clock.now(), m, stage, shown2Now: false, fstate: {} }); }
+  assert.deepEqual(asked, [false, true, true, true]);
+  clock.tick(200);
+  assert.equal(looked, 1, 'the handles are looked at once the eye stands, as before');
 });

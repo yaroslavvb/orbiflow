@@ -193,7 +193,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (with no WebGL, or shaders that will not compile, the page still asks these of the stage)
   S.rect = () => ({ left: 0, top: 0, width: 2, height: 2 }); S.wheeling = S.awaiting = () => false; S.invalidateRect = () => {};
   S.blurInfo = () => ({ ok: false, blurActive: false, travel: 0, taps: 0, shutter: 0, draws: 0, smears: 0 }); S.setMotion = () => null;
-  S.loopState = () => ({ wantTick: false, dirty: false, animating: false, autonomous: false, smeared: false, grace: false });
+  S.loopState = () => ({ wantTick: false, dirty: false, animating: false, autonomous: false, smeared: false, grace: false, shaping: false });
   S.tick = () => false;
   S.stop = () => {};
   S.camera = () => null;                // (a stage that cannot draw has no eye to lend: unfoldview.js then looks from its own)
@@ -366,6 +366,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!journey && !torusUnfold) return;
     // (a slide of the pattern moves the print on the same mesh)
     if (foldedPrint(journey)?.mesh !== foldedPrint(torusUnfold)?.mesh) meshDirty = true;
+    if (journey?.t !== torusUnfold?.t || journey?.tile !== torusUnfold?.tile) openedOn = true;
     torusUnfold = journey;
     tileDirty = true;
     request();
@@ -974,6 +975,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const isHeld = () => pts.size > 0 && moved > 5;
   const isAnim = () => wheeling || !!run || isEasing() || isHeld();
 
+  // Does the figure itself move, whatever the eye does: a cut under its slider, a cut that opens or closes, the way of Unfold on a printed
+  // shape? Its shape was another one in two pictures within SHAPING_MS, and the last of them is no older. (One change is a step and no way.)
+  const SHAPING_MS = 120;
+  let shapedAt = -Infinity, shapedBefore = -Infinity, openedOn = false;
+  const isShaping = (at) => at - shapedAt < SHAPING_MS && shapedAt - shapedBefore < SHAPING_MS;
+
   const endPoseGrace = () => { lastPoseAt = 0; poseIdleTicks = 0; };
   const idleSurface = () => {
     endPoseGrace();
@@ -1161,6 +1168,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (cuff !== cuffTo) request();
     }
     const hadMesh = freshMesh(at, pace);
+    if ((hadMesh || openedOn) && at > shapedAt) { shapedBefore = shapedAt; shapedAt = at; }
+    openedOn = false;
     const tDraw0 = performance.now();
     const { start, K, taps, small, posed, warming } = openShutter(at, pace, hadMesh, moving);
     gpuFence.poll();
@@ -1211,6 +1220,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     autonomous: !!run && pts.size === 0,
     smeared,
     grace: poseGraceActive(at),
+    shaping: isShaping(at),
   });
   S.tick = (now, pace) => {
     if (!wantTick) return false;

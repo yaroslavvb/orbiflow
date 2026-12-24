@@ -72,11 +72,14 @@ export function createSurfaceQuality({
       return;
     }
     if (!c3El || c3El.width < 32 || c3El.height < 32) return;
-    const moving = !!stage?.loopState?.(t)?.animating;
-    if (!moving && (stage?.handleStats || stage?.cutBandInfo) && handleTimer === null) handleTimer = setTimeout(checkHandles, 100);
+    const does = stage?.loopState?.(t), turning = !!does?.animating;
+    if (!turning && (stage?.handleStats || stage?.cutBandInfo) && handleTimer === null) handleTimer = setTimeout(checkHandles, 100);
     fidelity.observeSurfaceAlias(stage, t, isDark(), () =>
       stage === getStage() && m === page.view.m && isShown3() && !guests.active() && !isPageHiddenNow());
-    if (!shown2Now) maybeScheduleSurfaceProbe({ moving, drawn: true, t });
+    // (the picture moves with the figure as well as with the eye. Until Wed 23 Dec 2026 the eye alone was asked: a printed figure on its way
+    // through Unfold, played or under its slider, was looked at as one at rest is, twice a second, and judged as one. A fifth of all the
+    // pops that his devices counted from 22 Dec on came of it)
+    if (!shown2Now) maybeScheduleSurfaceProbe({ moving: turning || !!does?.shaping, drawn: true, t });
   }
 
   return { rest, getStats, sample, look };
