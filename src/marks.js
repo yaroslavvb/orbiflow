@@ -3,6 +3,7 @@
 
 import { projectEuclidInto } from './euclid-chart.js';
 import { bandCurve, bandLineScale, markAngleChart, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
+import { radialRho } from './radial-chart.js';
 import { unitPt } from './hyp.js';
 import { lightOut, smooth, wrapPi } from './gl-math.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
@@ -148,8 +149,16 @@ export function markArrowSize(kind, G, x, y, baseSize = 6.2, scaleE = 0, minSize
   return sz >= minSize ? sz : 0;
 }
 
-/** How a line's arrowheads are laid (px): `size` large where the pattern is as large as it gets, none smaller than `least`, 85 apart. */
-export const markArrowOpts = (kind, G, scaleE, size = 6.2, least = 1.1) => ({ size, sizeAt: (x, y) => markArrowSize(kind, G, x, y, size, scaleE, least), spacing: 85, minLen: 20, edgeMargin: 16 });
+/** The least an arrowhead is drawn, px. */
+const ARROW_LEAST = 1.1;
+/**
+ * How a line's arrowheads are laid (px): `size` large where the pattern is as large as it gets, none smaller than `least`, 85 apart;
+ * and in how many px to the unit one is large enough at all (leastScale: hypLineArrowPlacements looks for none where there are fewer).
+ */
+export const markArrowOpts = (kind, G, scaleE, size = 6.2, least = ARROW_LEAST) => ({
+  size, sizeAt: (x, y) => markArrowSize(kind, G, x, y, size, scaleE, least), spacing: 85, minLen: 20, edgeMargin: 16,
+  leastScale: kind === 'H' ? (markRefScale(kind, G, scaleE) * Math.max(ARROW_LEAST, least)) / size : 0,
+});
 
 /**
  * How large each point's mark may be, on the surface: MARK_ROOM of the way to the nearest wall of its cell, taken as
@@ -821,7 +830,7 @@ function arrowSizeAt(opts, k, periodPx, x, y) {
   const crowd = arrowCrowdFade(k, periodPx);
   if (!(crowd > 0.02)) return 0;
   const size = (typeof opts?.sizeAt === 'function' ? opts.sizeAt(x, y) : opts?.size ?? 6.2) * crowd;
-  return size >= 1.1 ? size : 0;
+  return size >= ARROW_LEAST ? size : 0;
 }
 /** Of `count` arrows, every how many-th is tried: a power of two, so that no more than `most` are. */
 export const arrowStep = (count, most) => (count > most ? 1 << Math.ceil(Math.log2(count / most)) : 1);
@@ -1040,6 +1049,37 @@ function hypLineScaleAt(G, flags, p, v0) {
   return G.Rpx / (1 + p[2]);
 }
 
+/** The s where |a cosh(s) + b sinh(s)| is at most d: from and to; null where it never is. */
+function reachOfCosh(a, b, d) {
+  const up = a + b, down = a - b, q = d * d - up * down;
+  if (!(d > 0 && q >= 0)) return null;
+  const r = d + Math.sqrt(q);
+  return [Math.log(Math.abs(down) / r), Math.log(r / Math.abs(up))];
+}
+/** The cosh of how far from its middle a radial view has `least` px to the unit; none of them has more farther out. Found once for all the lines of a picture. */
+const radialFar = { rk: -1, ra: 0, Rpx: 0, least: 0, z: 0 };
+function radialReachOver(G, least) {
+  const { rk, ra, Rpx } = G, was = radialFar;
+  if (was.rk === rk && was.ra === ra && was.Rpx === Rpx && was.least === least) return was.z;
+  const over = (r) => radialScaleAtPx(G, G.cx + r * Rpx, G.cy) >= least;
+  let lo = 0, hi = 1 - 1e-9;
+  if (over(hi)) lo = hi; else if (!over(lo)) hi = lo;
+  for (let i = 0; i < 44 && hi > lo; i++) { const r = 0.5 * (lo + hi); if (over(r)) lo = r; else hi = r; }
+  return Object.assign(was, { rk, ra, Rpx, least, z: hi > 0 ? Math.cosh(radialRho(rk, ra, hi)) : 0 }).z;
+}
+/**
+ * Where on a line p(s) = cosh(s) p0 + sinh(s) v0 the chart has `least` px to the unit: [from, to]; null where it has so many nowhere
+ * on it. (screenScaleAt, by the place on the line and not by the pixel)
+ */
+function lineReachOver(G, p0, v0, least) {
+  const { chartId, S, Rpx } = G;
+  if (!(least > 0)) return [-Infinity, Infinity];
+  if (chartId === RADIAL_ID) return reachOfCosh(p0[2], v0[2], radialReachOver(G, least));
+  if (chartId === UHP_ID) return reachOfCosh(p0[2] - G.sinA * p0[0] - G.cosA * p0[1], v0[2] - G.sinA * v0[0] - G.cosA * v0[1], S / least);
+  if (chartId === BAND_ID) return reachOfCosh(p0[1], v0[1], Math.sqrt((S / least) ** 2 - 1));
+  return reachOfCosh(p0[2], v0[2], chartId === KLEIN_ID ? Math.pow(Rpx / least, 2 / 3) : Rpx / least - 1);
+}
+
 /**
  * Surface-anchored directional arrowhead placements `[{ x, y, ux, uy, ang, size }]` along hyperbolic geodesic `rawN`
  * across all hyperbolic charts (`disc`, `uhp`, `klein`, `band`, `equi`, `log`, `area`, `soft`).
@@ -1061,7 +1101,11 @@ export function hypLineArrowPlacements(G, flags, rawN, orient, arrowSpec, s0 = 0
   const stepK = arrowStep(kMax - kMin + 1, 128);
   const out = [];
   const eps = 1e-3;
-  for (let k = Math.ceil(kMin / stepK) * stepK; k <= kMax; k += stepK) {
+  // (most of a line runs where an arrow would be a speck, and all of it was tried until 24 Dec 2026: 2 ms of every picture of oo in the band)
+  const large = lineReachOver(G, p0, v0, opts?.leastScale);
+  if (!large) return out;
+  const kFrom = Math.max(kMin, Math.floor((large[0] - s0) / periodH)), kTo = Math.min(kMax, Math.ceil((large[1] - s0) / periodH));
+  for (let k = Math.ceil(kFrom / stepK) * stepK; k <= kTo; k += stepK) {
     const s = s0 + k * periodH;
     const p = geodesicPoint(p0, v0, s);
     const pt = project(G, p);
