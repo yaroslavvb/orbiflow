@@ -59,6 +59,29 @@ export function steppedClock() {
   S.frames = async (n) => { for (let i = 0; i < n; i++) await S.frame(); };
   // (a change of address is told by the browser in a task of its own, and a worker answers in one)
   S.breathe = async (n = 20) => { for (let i = 0; i < n; i++) await S.tick(); };
+  // (a program is there by the frame after the one it was begun in, as a card has it in the tens of milliseconds that it takes. The
+  // page asks for one until it is, src/programs-ahead.js, and here it was as many frames as this machine's own card needed)
+  const GL2 = WebGL2RenderingContext.prototype, link = GL2.linkProgram, gone = GL2.deleteProgram, linking = new Map(), frame = S.frame;
+  GL2.linkProgram = function (p) { linking.set(p, this); return link.call(this, p); };
+  GL2.deleteProgram = function (p) { linking.delete(p); return gone.call(this, p); };
+  S.frame = async (act) => {
+    const ms = await frame(act), until = real() + 20000;
+    for (const [p, gl] of linking) {
+      const ext = gl.getExtension('KHR_parallel_shader_compile');
+      while (ext && real() < until && linking.has(p) && !gl.isContextLost() && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)) await S.tick();
+      linking.delete(p);
+    }
+    return ms;
+  };
+  // (until nothing is in the making. At rest until nothing has been for more than a second: what one press can bring is made one thing
+  // after another, each once nothing has been drawn for a second, src/page-copies.js. In Play nothing is, and it goes no further than it must)
+  S.made = async () => {
+    const f = () => window.orbiflow;
+    for (let i = 0, still = 0; i < 1200 && still < 75; i++) {
+      if (f()?.shaders?.().active) still = 0; else if (f()?.state?.().moving) return; else still++;
+      await S.frame();
+    }
+  };
 }
 
 /** The light of the picture: every canvas of the Pattern pane laid on one, in linear light, and two frames compared. */
