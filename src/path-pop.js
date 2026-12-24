@@ -9,7 +9,7 @@
 // it's too wordy." The address still carries the path (rate=, dir=), and a pace below nought there is the other
 // way, as before: a link is the address itself.
 import { PATH, RATE_SLIDER, RATE_DETENTS, rateOfSlider, sliderOfRate } from './play-path.js';
-import { placeUnderBar, putAt } from './float-place.js';
+import { capTo, placeUnderBar, putAt, roomOf } from './float-place.js';
 import { wheelSlide } from './wheel-slide.js';
 import { genChipEl } from './gen-chip.js';
 import { createPathDial } from './path-dial.js';
@@ -261,7 +261,11 @@ export function createPathPop(deps) {
   //  views and the (i) wherever the row and the bar stand one over the other)
   function place() {
     if (!frame.isOpen()) return;
-    putAt(pop, placeUnderBar(pop, { key: deps.key }));
+    pop.style.maxHeight = '';
+    const spot = placeUnderBar(pop, { key: deps.key });
+    putAt(pop, spot);
+    // (it ends inside the window, and a list that is too long for that scrolls in it: ooooooo has 24 paths)
+    capTo(pop, roomOf(doc).b - 8 - spot.top, 200);
   }
   function openPop() {
     if (frame.isOpen()) return;

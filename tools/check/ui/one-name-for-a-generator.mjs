@@ -10,13 +10,19 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 // feature (cone points, mirror corners, a mirror with no corner, a crosscap, a handle, a cusp, an ideal corner, a
 // funnel) on the sphere, on the plane and on the hyperbolic plane, and a frieze. On each, the names come from the cut
 // row (the keys the scissors show), and nothing else may be shown as a name.
+// And what each is, is said by one word. His note of Wed 23 Dec 2026, 11:01, at o∗∞∞ with Time + Color open: "I have slide
+// and I have translation, but I think they're both translations" (n-1223-110112). A generator of no feature has its mark
+// alone in a row of Time + Color, beside that word; in Play's list the word is its name.
 const SWEEP = [
   '*642', '*2223', '2222', '3333', '23*', '442', 'o22', '23i', '**', '532', '*532', '22x', 'o', '2*22', '4*2', 'xx',
   '222f', '*33i', '22222', 'oo', '*2222', '3*3', '22*', '*x', '*632', '333', '632', 'x2222', '*', '2*', '3x', '*22i',
+  'o*ii', '2223', 'off', '*|*|*', '*iii',
 ];
 // (a generator that is no feature's has the word for its kind, numbered where there are several; Spin, Left and
 // Right are Play's moves of the view, which follow no generator)
-const WORD = /^(Mirror|Turn|Rotoreflection|Slide|Glide|Horocycle|Spin|Left|Right)( \d+)?′*$/;
+const WORD = /^(Mirror|Rotation|Rotoreflection|Translation|Glide reflection|Rotation about a cusp|Spin|Left|Right)( \d+)?′*$/;
+/** The word that a name or a row says of a generator's kind: with no order before it and no number after. */
+const wordOf = (s) => s.replace(/^\d+-fold /, '').replace(/ \d+$/, '').toLowerCase();
 const unprimed = (s) => s.replace(/′+$/, '');
 const noPort = (s) => s.replace(/[⁻⁺]/g, '');
 
@@ -74,13 +80,15 @@ section('his note of Thu 17 Dec 2026, 11:48: a generator has one name and one ch
     const coloursFor = (s) => (exact.has(s) ? [exact.get(s)] : feats.filter((f) => noPort(f.name) === noPort(unprimed(s))).map((f) => f.color));
     const isFeat = (s) => coloursFor(s).length > 0;
     const isSide = (s) => unprimed(s).includes('–') && unprimed(s).split('–').every((x) => colorOf.has(x));
-    const inWords = (s) => WORD.test(s) || isFeat(s) || isSide(s) || /^∗[₀-₉]*′*$/.test(s);
+    // (on o∗∞∞ the cut row has the mirror whole, ∗∞∞, as one key; the lists name its two corners, ∗∞₁ and ∗∞₂)
+    const ofWhole = (s) => feats.some((f) => /^∗[∞\d]{2,}$/.test(f.name)) && /^∗[∞\d][₀-₉](–∗[∞\d][₀-₉])?[′″]*$/.test(s);
+    const inWords = (s) => WORD.test(s) || isFeat(s) || isSide(s) || ofWhole(s) || /^∗[₀-₉]*′*$/.test(s);
     const bad = [];
     const chipFaults = (x, where) => {
       if (!x.chip || !x.ico || !x.shapes) bad.push(where + ' "' + x.text + '" has no chip with a mark');
-      if (!x.label) bad.push(where + ' has a chip with no name');
-      if (x.label && x.text !== x.label) bad.push(where + ' "' + x.text + '" shows more than its name "' + x.label + '"');
-      if (x.label && !inWords(x.label)) bad.push(where + ' "' + x.label + '" is no name of the cut row (' + feats.map((f) => f.name).join(' ') + ') and no word for a kind');
+      if (!x.label && !x.what) bad.push(where + ' has a chip with no name');
+      if (x.text !== x.label) bad.push(where + ' "' + x.text + '" shows more than its name "' + x.label + '"');
+      if (x.label && !inWords(x.label) && !(where === 'Play' && /^Cut( \d+)?$/.test(x.label))) bad.push(where + ' "' + x.label + '" is no name of the cut row (' + feats.map((f) => f.name).join(' ') + ') and no word for a kind');
       if (x.weight && x.weight < 600) bad.push(where + ' "' + x.label + '" is not bold as the cut cards\' names are (' + x.weight + ')');
       // (the colours: each part that is a feature's name is in that feature's colour, and the mark in the first's)
       for (const q of x.parts) if (q.color && isFeat(q.text) && !coloursFor(q.text).includes(q.color)) bad.push(where + ' "' + x.label + '": ' + q.text + ' is ' + q.color + ', its key ' + coloursFor(q.text).join(' or '));
@@ -92,16 +100,25 @@ section('his note of Thu 17 Dec 2026, 11:48: a generator has one name and one ch
     places.forEach((p) => chipFaults(p, 'Reload'));
     rows.forEach((r) => chipFaults(r, 'Time + Color'));
     for (const [list, where] of [[ways, 'Play'], [places, 'Reload'], [rows, 'Time + Color']]) {
-      const twice = list.map((x) => x.label).filter((l, i, all) => l && all.indexOf(l) !== i);
+      const twice = list.map((x) => (x.label ? x.label : x.what)).filter((l, i, all) => l && all.indexOf(l) !== i);
       if (twice.length) bad.push(where + ' has ' + twice.join(', ') + ' twice');
     }
     // Reload's places are the cut row's features, by its names, in its colours
-    for (const p of places) if (!exact.has(p.label)) bad.push('Reload\'s "' + p.label + '" is not a key of the cut row');
-    // what goes round a point is called by the point's name, in all three
+    for (const p of places) if (!exact.has(p.label) && !ofWhole(p.label)) bad.push('Reload\'s "' + p.label + '" is not a key of the cut row');
+    // what goes round a point is called by the point's name, in all three (round which of its three cusps Play goes on ∗∞∞∞ is not said)
     const placeNames = new Set(places.map((p) => p.label));
-    for (const w of ways) if (/^(orbit|horo)/.test(w.id) && !placeNames.has(w.label)) bad.push('Play\'s ' + w.id + ' "' + w.label + '" is no place of Reload\'s list');
+    for (const w of ways) if (/^(orbit|horo)/.test(w.id) && !placeNames.has(w.label) && !(w.id === 'horo' && WORD.test(w.label))) bad.push('Play\'s ' + w.id + ' "' + w.label + '" is no place of Reload\'s list');
     for (const r of rows) if (/rotation$/.test(r.what) && !placeNames.has(r.label)) bad.push('Time + Color\'s ' + r.what + ' "' + r.label + '" is no place of Reload\'s list');
     for (const r of rows) if (!r.what) bad.push('Time + Color\'s "' + r.label + '" does not say its kind');
+    // one word for one kind, in the lists of a surface: what has one mark (a translation's arrow, a glide's broken one) is
+    // called by one word, in the rows and in Play's names and what is said of them; and a row says its word once
+    const kinds = new Map();
+    for (const [mark, word, where] of [...rows.map((r) => [r.paths.join('|'), wordOf(r.what), 'Time + Color']), ...ways.filter((w) => WORD.test(w.label) && /^(slide|handle|glide|mirror)/.test(w.id)).map((w) => [w.paths.join('|'), wordOf(w.label), 'Play'])]) {
+      if (kinds.has(mark) && kinds.get(mark) !== word) bad.push(where + ' says "' + word + '" of what is "' + kinds.get(mark) + '"');
+      if (!kinds.has(mark)) kinds.set(mark, word);
+    }
+    for (const w of ways) { const word = /^(slide|handle)/.test(w.id) ? 'Translation' : /^glide/.test(w.id) ? 'Glide reflection' : /^horo/.test(w.id) ? 'Rotation about' : ''; if (!w.title.startsWith(word)) bad.push('Play\'s ' + w.id + ' is told as "' + w.title + '"'); }
+    for (const r of rows) if (r.label && wordOf(r.label) === wordOf(r.what)) bad.push('Time + Color says "' + r.label + '" and "' + r.what + '" in one row');
     // one generator, one look: a name that stands in two lists is drawn the same in both
     const look = new Map();
     for (const x of [...ways, ...places, ...rows]) {
@@ -120,11 +137,46 @@ section('his note of Thu 17 Dec 2026, 11:48: a generator has one name and one ch
     seen.handles += ways.filter((x) => /^o[₀-₉]*$/.test(x.label)).length;
     ok(bad.length === 0 && feats.length > 0 && ways.length > 0,
       sig + ': Play\'s paths, Reload\'s places and Time + Color\'s rows are chips named from the cut row, in its colours',
-      bad.slice(0, 6).join('; ') + ' | ' + JSON.stringify({ feats: feats.map((f) => f.name), play: ways.map((w) => w.label), reload: places.map((p) => p.label), tc: rows.map((r) => r.label) }));
+      bad.slice(0, 6).join('; ') + ' | ' + JSON.stringify({ feats: feats.map((f) => f.name), play: ways.map((w) => w.label), reload: places.map((p) => p.label), tc: rows.map((r) => (r.label + ' ' + r.what).trim()) }));
     await ctx.close();
   }
   ok(stale.length === 0, 'no Auto in Play\'s list and no Origin in Reload\'s, on any of the ' + SWEEP.length + ' surfaces', stale.slice(0, 6).join('; '));
   ok(seen.surfaces === SWEEP.length && seen.ways > 100 && seen.places > 80 && seen.rows > 60 && seen.sides > 30 && seen.handles >= 3,
     'the sweep read every list: paths, places, rows, mirrors named by their two corners, handles', JSON.stringify(seen));
+  // (a translation is a longer word than a slide, and ooooooo has sixteen that belong to no handle: the card ends inside the
+  //  window on each of his screens, and what has no room there is a scroll away)
+  for (const device of pickDevices('all')) {
+    const bad = [], told = [];
+    for (const sig of ['ooooooo', 'oooo', '*iii']) {
+      const { ctx, page: P } = await openBare(contextOf(device), 'k=' + sig + '&print=chain&dec=0&tab=pattern');
+      await rest(P).catch(() => {});
+      await P.evaluate(() => window.orbiflow.path.open());
+      await waitFrames(P, 3);
+      const g = await P.evaluate(() => {
+        const pop = document.getElementById('path-pop'), box = pop.getBoundingClientRect(), chips = [...document.querySelectorAll('#path-ways .path-way')], lost = [];
+        const more = pop.scrollHeight > pop.clientHeight + 1, inside = box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth;
+        for (const b of chips) {
+          b.scrollIntoView({ block: 'nearest' });
+          const r = b.getBoundingClientRect();
+          if (r.top < box.top - 1 || r.bottom > box.bottom + 1 || r.right > box.right - 6 || document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)?.closest('.path-way') !== b) lost.push(b.textContent);
+        }
+        pop.scrollTop = 0;
+        const c = chips[0].getBoundingClientRect();
+        return { n: chips.length, lost, more, inside, wide: pop.scrollWidth > pop.clientWidth + 1, card: [box.top, box.bottom, innerHeight].map(Math.round), at: { x: (c.left + c.right) / 2, y: (c.top + c.bottom) / 2 } };
+      });
+      if (!g.inside || g.wide || g.lost.length) bad.push(`${sig}: ${JSON.stringify(g)}`);
+      // (a finger that pulls the list, or a wheel over it, moves it, and chooses nothing)
+      if (g.more) {
+        if (device.touch) await (await ctx.newCDPSession(P)).send('Input.synthesizeScrollGesture', { ...g.at, yDistance: -160, gestureSourceType: 'touch', speed: 800 });
+        else { await P.mouse.move(g.at.x, g.at.y); await P.mouse.wheel(0, 160); }
+        await P.waitForTimeout(300);
+        const s = await P.evaluate(() => ({ top: document.getElementById('path-pop').scrollTop, dir: window.orbiflow.path.get().dir, on: !!window.orbiflow.play() }));
+        if (!(s.top > 20) || s.dir !== null || s.on) bad.push(`${sig}, pulled: ${JSON.stringify(s)}`);
+      }
+      told.push(`${sig} ${g.n} names to ${g.card[1]} of ${g.card[2]} px${g.more ? ', scrolls' : ''}`);
+      await ctx.close();
+    }
+    ok(bad.length === 0, device.name + ': Play\'s card ends inside the window, and every name of its longest lists is seen or a scroll away', bad.length ? bad.join('; ') : `(${told.join('; ')})`);
+  }
   ok(errors.length === err0, 'no error on the page while the lists were read', errors.slice(err0, err0 + 3).join(' | '));
-}, 9);
+}, 24);

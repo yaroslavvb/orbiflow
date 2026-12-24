@@ -16,8 +16,12 @@ import assert from 'node:assert/strict';
 import { makeModel, pan } from '../src/model.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
-import { createGenNamer, namedPlaces, namesOf, tellApart, wordName, placeIcon, handleName } from '../src/gen-names.js';
+import { createGenNamer, namedPlaces, namesOf, tellApart, wordName, placeIcon, handleName, KIND_WORDS } from '../src/gen-names.js';
 import { genChipHtml, genIconHtml, genChipEl } from '../src/gen-chip.js';
+import { FAMOUS } from '../src/famous-data.js';
+import { createTcLook } from '../src/tc-look.js';
+import { panelHtml } from '../src/tc-panel.js';
+import { tcClear, tcFresh, tcSet } from '../src/tc-store.js';
 
 /** The surface's places, and the names of every set of its generators, with the view as `move` leaves it. */
 function namesAt(sig, move = null) {
@@ -33,31 +37,31 @@ function namesAt(sig, move = null) {
 const TABLE = [
   // the hyperbolic plane
   ['*642', ['∗6', '∗4', '∗2'], [['∗6–∗4', '∗6–∗2', '∗4–∗2']]],
-  ['*2223', ['∗2₁', '∗2₂', '∗2₃', '∗3'], [['∗2₁–∗3', '∗2₁–∗2₂', '∗2₃–∗3', '∗2₂–∗2₃'], ['∗2₁–∗2₂', '∗2₃–∗3', 'Slide']]],
-  ['23*', ['P2', 'Q3', '∗'], [['∗', 'Q3', 'P2'], ['Glide 1', 'Glide 2']]],
+  ['*2223', ['∗2₁', '∗2₂', '∗2₃', '∗3'], [['∗2₁–∗3', '∗2₁–∗2₂', '∗2₃–∗3', '∗2₂–∗2₃'], ['∗2₁–∗2₂', '∗2₃–∗3', 'Translation']]],
+  ['23*', ['P2', 'Q3', '∗'], [['∗', 'Q3', 'P2'], ['Glide reflection 1', 'Glide reflection 2']]],
   ['3333', ['P3', 'Q3', 'R3', 'S3'], [['P3', 'Q3', 'S3']]],
   ['237', ['P2', 'Q3', 'R7'], [['R7', 'Q3']]],
-  ['2223', ['P2', 'Q2', 'R2', 'S3'], [['S3', 'P2', 'Q2'], ['Slide 1', 'Slide 2']]],
+  ['2223', ['P2', 'Q2', 'R2', 'S3'], [['S3', 'P2', 'Q2'], ['Translation 1', 'Translation 2']]],
   ['23i', ['P2', 'Q3', 'R∞'], [['Q3', 'P2']]],
   ['*238', ['∗2', '∗3', '∗8'], [['∗2–∗8', '∗3–∗8', '∗2–∗3'], ['∗2–∗3', '∗8']]],
   ['*23i', ['∗2', '∗3', '∗∞'], [['∗2–∗∞', '∗3–∗∞', '∗2–∗3'], ['∗2–∗3', '∗∞']]],
   ['*33i', ['∗3₁', '∗3₂', '∗∞'], [['∗3₁–∗∞', '∗3₂–∗∞', '∗3₁–∗3₂']]],
-  ['o22', ['P2', 'Q2', 'o⁻', 'o⁺'], [['Q2', 'o', 'Slide']]],
-  ['o33', ['P3', 'Q3', 'o⁻', 'o⁺'], [['Q3', 'o', 'Slide']]],
-  ['oo', ['o₁⁻', 'o₁⁺', 'o₂⁻', 'o₂⁺'], [['o₁', 'o₂', 'Slide 1', 'Slide 2']]],
-  ['of', ['o⁻', 'o⁺', 'f'], [['Slide', 'o']]],
-  ['off', ['o⁻', 'o⁺', 'f₁', 'f₂'], [['o', 'Slide', 'f₂']]],
+  ['o22', ['P2', 'Q2', 'o⁻', 'o⁺'], [['Q2', 'o', 'Translation']]],
+  ['o33', ['P3', 'Q3', 'o⁻', 'o⁺'], [['Q3', 'o', 'Translation']]],
+  ['oo', ['o₁⁻', 'o₁⁺', 'o₂⁻', 'o₂⁺'], [['o₁', 'o₂', 'Translation 1', 'Translation 2']]],
+  ['of', ['o⁻', 'o⁺', 'f'], [['Translation', 'o']]],
+  ['off', ['o⁻', 'o⁺', 'f₁', 'f₂'], [['o', 'Translation', 'f₂']]],
   ['222f', ['P2', 'Q2', 'R2', 'f'], [['P2', 'Q2', 'R2']]],
   ['ff', ['f₁', 'f₂'], [['f₁']]],
-  ['23x', ['P2', 'Q3', '×'], [['Q3', 'Glide']]],
-  ['o*', ['o⁻', 'o⁺', '∗'], [['∗', 'Slide', 'o']]],
-  ['2*23', ['P2', '∗2', '∗3'], [['∗2–∗3', '∗2–∗3′', 'P2'], ['∗2–∗3', 'Glide']]],
+  ['23x', ['P2', 'Q3', '×'], [['Q3', 'Glide reflection']]],
+  ['o*', ['o⁻', 'o⁺', '∗'], [['∗', 'Translation', 'o']]],
+  ['2*23', ['P2', '∗2', '∗3'], [['∗2–∗3', '∗2–∗3′', 'P2'], ['∗2–∗3', 'Glide reflection']]],
   ['2*34', ['P2', '∗3', '∗4'], [['∗3–∗4', '∗3–∗4′', 'P2']]],
-  ['*2*3', ['∗2', '∗3'], [['∗', '∗′', 'Slide']]],
+  ['*2*3', ['∗2', '∗3'], [['∗', '∗′', 'Translation']]],
   ['2f*', ['P2', 'f', '∗'], [['∗', 'P2', 'f']]],
   ['ii*', ['P∞', 'Q∞', '∗'], [['∗', 'P∞', 'Q∞']]],
-  ['**x', ['∗₁', '∗₂', '×'], [['∗₁', '∗₂', '×', 'Slide']]],
-  ['o*23', ['o⁻', 'o⁺', '∗2', '∗3'], [['∗2–∗3', '∗2–∗3′', '∗2–∗3″', 'Slide', 'o']]],
+  ['**x', ['∗₁', '∗₂', '×'], [['∗₁', '∗₂', '×', 'Translation']]],
+  ['o*23', ['o⁻', 'o⁺', '∗2', '∗3'], [['∗2–∗3', '∗2–∗3′', '∗2–∗3″', 'Translation', 'o']]],
   // the plane: wallpapers
   ['2222', ['P2', 'Q2', 'R2', 'S2'], [['Q2', 'P2', 'R2']]],
   ['442', ['P4', 'Q4', 'R2'], [['Q4', 'P4']]],
@@ -70,13 +74,13 @@ const TABLE = [
   ['2*22', ['P2', '∗2₁', '∗2₂'], [['∗2₁–∗2₂', '∗2₁–∗2₂′', 'P2']]],
   ['4*2', ['P4', '∗2'], [['∗', 'P4']]],
   ['22*', ['P2', 'Q2', '∗'], [['∗', 'Q2', 'P2']]],
-  ['**', ['∗₁', '∗₂'], [['∗₂', '∗₁', 'Slide']]],
+  ['**', ['∗₁', '∗₂'], [['∗₂', '∗₁', 'Translation']]],
   ['*x', ['∗', '×'], [['∗', '×']]],
   ['22x', ['P2', 'Q2', '×'], [['Q2', '×']]],
   ['xx', ['×₁', '×₂'], [['×₂', '×₁']]],
-  ['o', ['o⁻', 'o⁺'], [['Slide', 'o']]],
+  ['o', ['o⁻', 'o⁺'], [['Translation', 'o']]],
   // the plane: friezes and rosettes
-  ['ii', [], [['Slide']]],
+  ['ii', [], [['Translation']]],
   ['22i', ['P2', 'Q2'], [['Q2', 'P2']]],
   ['2*i', ['P2', '∗'], [['∗', 'P2']]],
   ['*22i', ['∗2₁', '∗2₂'], [['∗', '∗′', '∗2₁–∗2₂']]],
@@ -139,7 +143,7 @@ test('a name says which places it is of, and its mark is the feature\'s: a point
         assert.ok(n.label && Array.isArray(n.parts) && n.parts.map((q) => q.text).join('') === n.label, `${sig} ${n.label}: its parts spell its label`);
         assert.ok(n.icon && typeof n.icon.shape === 'string', `${sig} ${n.label}: it has a mark`);
         for (const e of n.ends) assert.ok(ids.has(e), `${sig} ${n.label}: ${e} is a place of the surface`);
-        if (!n.ends.length) assert.match(n.label, /^(Mirror|Turn|Rotoreflection|Slide|Glide|Horocycle)( \d+)?[′″‴]?$/, `${sig} ${n.label}: a generator of no feature is called what it is`);
+        if (!n.ends.length) assert.match(n.label, /^(Mirror|Rotation|Rotoreflection|Translation|Glide reflection|Rotation about a cusp)( \d+)?$/, `${sig} ${n.label}: a generator of no feature is called what it is`);
       }
     }
   }
@@ -162,7 +166,8 @@ test('names that are one another\'s are told apart by a mark, and a word is numb
   const list = tellApart([{ label: 'A', parts: [{ text: 'A', color: null }] }, { label: 'B' }, { label: 'A', parts: [{ text: 'A', color: null }] }, { label: 'A' }]);
   assert.deepEqual(list.map((x) => x.label), ['A', 'B', 'A′', 'A″']);
   assert.deepEqual(list[2].parts.map((q) => q.text), ['A', '′']);
-  assert.deepEqual([wordName('slide').label, wordName('slide', 2).label, wordName('glide', 1).label, wordName('roto').label, wordName('limit').label], ['Slide', 'Slide 2', 'Glide 1', 'Rotoreflection', 'Horocycle']);
+  assert.deepEqual([wordName('slide').label, wordName('slide', 2).label, wordName('glide', 1).label, wordName('roto').label, wordName('limit').label], ['Translation', 'Translation 2', 'Glide reflection 1', 'Rotoreflection', 'Rotation about a cusp']);
+  assert.deepEqual([wordName('slide').n, wordName('slide', 2).n], [0, 2], 'the number is told by itself too');
   assert.deepEqual(wordName('turn', 0, 5).icon, { shape: 'mark', order: 5, colors: [] }, 'a turn of no feature still has its order\'s mark');
   assert.equal(wordName('mirror').ends.length, 0);
   assert.equal(handleName('o₁⁻'), 'o₁');
@@ -204,4 +209,45 @@ test('the chip: the mark in the feature\'s colour and the name in it, as markup 
   assert.equal(nameEl.className, 'gen-name');
   assert.deepEqual(nameEl.children.map((c) => c.textContent || c.text), ['∗6', '–', '∗4']);
   assert.equal(nameEl.children[0].style.color, star.parts[0].color);
+});
+
+// His note of Wed 23 Dec 2026, 11:01, at o∗∞∞ with the card open: "I have slide and I have translation, but I think they're
+// both translations" (n-1223-110112). Two of its rows read "Slide translation" and "o translation". The class is the word
+// for each kind of generator, on every surface and in every set.
+test('n-1223-110112: a row of Time + Color says what its generator is once, by one word a kind, on every surface and in every set of generators', () => {
+  const TYPED = ['o*ii', 'o3', 'o23', 'o*2', 'oo2', 'oo*', '22**', '3**', 'ff*', '3*', '5*', '7*', '4x2'];
+  const plain = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ''), seen = new Map(), rowsOf = new Map();
+  for (const sig of new Set([...FAMOUS.entries.map((e) => e.ascii), ...TYPED])) {
+    const m = makeModel(sig);
+    if (m.kind === 'B') continue;
+    const base = baseFluidDomain(m), { look, countsOf } = createTcLook({ page: { view: { m } }, getBase: () => base });
+    tcClear();
+    const first = look();
+    for (let set = 0; set < first.sets.length; set++) {
+      tcSet({ ...tcFresh(), sig: first.sig, set });
+      const v = look(), ctx = { dis: false, ...countsOf(v, false), plainTime: true, plainColor: true, draft: null, pinned: -1, noTime: false, whyNot: '', problem: '' };
+      for (const tab of ['color', 'time']) {
+        const rows = [...panelHtml(v, tab, ctx).html.matchAll(/<span class="tc-name" title="([^"]*)">([\s\S]*?)<\/span><span class="tc-what">([^<]*)<\/span>/g)].map(([, title, chip, what]) => ({ title, chip, name: plain(chip), what }));
+        if (!rows.length) continue;   // (nothing to set in this half: the card has no rows)
+        assert.equal(rows.length, v.gens.length, `${sig}, set ${set}, ${tab}: a row to a generator`);
+        assert.equal(new Set(rows.map((r) => r.name + '|' + r.what)).size, rows.length, `${sig}, set ${set}, ${tab}: no two rows read alike: ${rows.map((r) => r.name + ' ' + r.what).join('; ')}`);
+        rowsOf.set(`${sig} ${set}`, rows.map((r) => `${r.name} ${r.what}`.trim()));
+        rows.forEach((r, i) => {
+          const { what } = v.gens[i], nm = v.names[i], says = `${sig}, set ${set}, ${tab}: "${r.name}" "${r.what}", told as "${r.title}"`;
+          const word = r.what.replace(/^\d+-fold /, '').replace(/ \d+$/, '');
+          assert.equal(word, what.antipodal ? 'point reflection' : KIND_WORDS[what.type], says);
+          assert.ok(r.chip.includes(genIconHtml(nm.icon)), `${says}: with its mark`);
+          // (a generator of a feature has the feature's name; the others the mark alone, and their number after the word)
+          if (nm.ends.length) assert.ok(r.name === nm.label && !/ \d+$/.test(r.what) && r.title === `${nm.label}: ${r.what} · right-click to centre`, says);
+          else assert.ok(r.name === '' && (nm.n ? r.what.endsWith(' ' + nm.n) : !/ \d+$/.test(r.what)) && r.title.toLowerCase() === `${r.what} · right-click to centre`, says);
+          seen.set(what.antipodal ? 'antipodal' : what.type, (seen.get(what.antipodal ? 'antipodal' : what.type) || 0) + 1);
+        });
+      }
+    }
+  }
+  tcClear();
+  assert.deepEqual(rowsOf.get('o*ii 0'), ['∗∞₁–∗∞₂ mirror', '∗∞₁–∗∞₂′ mirror', '∗∞₁–∗∞₂″ mirror', 'translation', 'o translation'], 'his own');
+  assert.deepEqual(rowsOf.get('oo 0'), ['o₁ translation', 'o₂ translation', 'translation 1', 'translation 2']);
+  assert.deepEqual(rowsOf.get('23* 1'), ['glide reflection 1', 'glide reflection 2']);
+  assert.deepEqual([...seen.keys()].sort(), ['antipodal', 'glide', 'limit', 'mirror', 'roto', 'slide', 'turn'], `every kind was read: ${[...seen].map((x) => x.join(' ')).join(', ')}`);
 });

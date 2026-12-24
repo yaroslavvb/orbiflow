@@ -656,6 +656,9 @@ of the 19; the rest are his choices of where a thing goes).
   sizes of their own (`QUEUE.md`, item 4).
 - A view's name has a capital for its first letter and for a person's name, and no other
   (`test/views-note.test.js`, 12 Dec).
+- A kind of generator has one word wherever one is named or told of: `KIND_WORDS` in `src/gen-names.js`, and the same
+  in Mini (his note of 23 Dec, 11:01: *"I have slide and I have translation, but I think they're both translations"*;
+  `test/gen-names.test.js` reads every row of Time + Color, `test/play-way-dial.test.js` every line of Play's list).
 - Not built: a check that walks every pane and sheet in every state (a cut open, Unfold open, each picker open)
   at his sizes (that table) and fails on a visible sentence outside the ⓘ cards, on a target under 44 px, on a
   control out of sight, and on a control that moved when the pane changed.

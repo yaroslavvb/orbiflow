@@ -18,15 +18,19 @@ export const plain = (label, shape) => ({ label, parts: [{ text: label, color: n
 /** The name of a generator that is a place's own. */
 const ofPlace = (pl, kind) => ({ kind, label: pl.label, parts: [{ text: pl.label, color: pl.color }], icon: placeIcon(pl), ends: [pl.id] });
 
+/** What a way says that follows a generator of a feature, in the word for its kind: "Translation round the handle o", "Glide reflection along the crosscap ×". */
+const ROUND = { port: 'round the handle', funnel: 'round the funnel', halfFunnel: 'round the half-funnel', cross: 'along the crosscap' };
+const byFeature = ({ byId }, type, name) => [wordName(type).label, ROUND[byId.get(name.ends[0])?.kind], name.label].filter(Boolean).join(' ');
+
 const ofType = (grp, type) => (grp ? grp.std.filter((g) => g.what.type === type) : []);
 
-/** The lines of one kind, by their names. One that has none is called by the word for its kind, numbered where several have none. title(label, own): own, whether the name is its own. */
+/** The lines of one kind, by their names. One that has none is called by the word for its kind, numbered where several have none. title(name, own): own, whether the name is its own. */
 function addLines({ lines }, id, word, names, title) {
   const bare = names.filter((n) => !n).length;
   let k = 0;
   names.forEach((own, i) => {
     const name = own || wordName(word, bare > 1 ? ++k : 0);
-    lines.push({ id: names.length === 1 ? id : `${id}.${i}`, title: title(name.label, !!own), kind: 'line', name });
+    lines.push({ id: names.length === 1 ? id : `${id}.${i}`, title: title(name, !!own), kind: 'line', name });
   });
 }
 
@@ -53,7 +57,7 @@ export function addHoros({ m, onHalfPlane, byId, places, feats, meta, points, mo
   if (!cusped(m.st)) {
     if (!onHalfPlane) return;
     meta.horos = [{ f: null }];
-    moves.push({ id: 'horo', title: 'Glide along horocycle', kind: 'line', name: plain('Horocycle', 'ideal') });
+    moves.push({ id: 'horo', title: 'Slide along a horocycle', kind: 'line', name: plain('Horocycle', 'ideal') });
     return;
   }
   const ideals = places.filter((pl) => pl.kind === 'cusp' || pl.kind === 'ideal-corner');
@@ -61,8 +65,7 @@ export function addHoros({ m, onHalfPlane, byId, places, feats, meta, points, mo
   meta.horos = cusps.length ? cusps.map((f) => ({ f })) : [{ f: null }];
   meta.horos.forEach(({ f }, i) => {
     const pl = f !== null ? byId.get('f' + f) : (ideals.length === 1 ? ideals[0] : null);
-    const name = pl ? ofPlace(pl, 'limit') : plain('Horocycle', 'ideal');
-    const title = pl ? `Glide along the horocycle of ${name.label}` : 'Glide along cusp horocycle';
+    const name = pl ? ofPlace(pl, 'limit') : wordName('limit'), title = pl ? `Rotation about the cusp ${name.label}` : name.label;
     points.push({ id: meta.horos.length === 1 ? 'horo' : `horo.${i}`, title, kind: onHalfPlane ? 'line' : 'orbit', name });
   });
 }
@@ -78,13 +81,14 @@ export function addMirrors(w) {
   meta.mirrors = own.length > 0 ? own.map((g) => ({ M: g.M })) : seen() ? [{ M: null }] : [];
   const its = w.places.filter((pl) => pl.kind === 'mirror'), only = meta.mirrors.length === 1 && its.length === 1 ? its[0] : null;
   const verb = m.kind === 'S' || w.isRosette ? 'Roll' : 'Slide';
-  addLines(w, 'mirror', 'mirror', meta.mirrors.map((x) => w.named(x.M) || (only && ofPlace(only, 'mirror'))), (label) => `${verb} along the mirror ${label}`);
+  addLines(w, 'mirror', 'mirror', meta.mirrors.map((x) => w.named(x.M) || (only && ofPlace(only, 'mirror'))), ({ label }, own) => `${verb} along ${own ? 'the mirror ' + label : label.toLowerCase()}`);
 }
 
 export function addHandles(w) {
   const { m, grp, meta } = w;
   meta.handles = (m.kind === 'H' ? (m.st.H || 0) > 0 : m.st.key === 'o') ? ofType(grp, 'slide').map((g) => ({ M: g.M })) : [];
-  addLines(w, 'handle', 'slide', meta.handles.map((x) => w.named(x.M)), (label, own) => (own ? `Slide round the handle ${label}` : 'Slide along a loop of the handle'));
+  const one = w.places.filter((pl) => pl.kind === 'port').length < 3;
+  addLines(w, 'handle', 'slide', meta.handles.map((x) => w.named(x.M)), (name, own) => (own ? byFeature(w, 'slide', name) : `${wordName('slide').label} through ${one ? 'the' : 'a'} handle`));
 }
 
 /** The slides that Time + Color's sets of generators have beside the handles': each axis once, and none that a cut of the list runs along. */
@@ -108,7 +112,7 @@ export function addSlides(w) {
     had.push(slide);
     meta.slides.push({ M: g.M });
   }
-  addLines(w, 'slide', 'slide', meta.slides.map((x) => w.named(x.M)), (label) => `Slide along translation ${label}`);
+  addLines(w, 'slide', 'slide', meta.slides.map((x) => w.named(x.M)), (name, own) => (own ? byFeature(w, 'slide', name) : name.label));
 }
 
 /** Where the cuts are that the list has (addCuts): the axis of each, and its length. */
@@ -125,7 +129,7 @@ function linesOfCuts({ m, sc }) {
 
 export function addGlides(w) {
   w.meta.glides = glidesOf(w);
-  addLines(w, 'glide', 'glide', w.meta.glides.map((x) => w.named(x.M)), (label, own) => (own ? `Slide along the crosscap ${label}` : 'Slide along a glide axis'));
+  addLines(w, 'glide', 'glide', w.meta.glides.map((x) => w.named(x.M)), (name, own) => (own ? byFeature(w, 'glide', name) : name.label));
 }
 
 /** The group's own glides; where it names none, one for all of them on a hyperbolic surface, one for each heading on the plane (`t`: on the surface itself, for the list stands while the picture is turned). */
@@ -155,14 +159,14 @@ function glidesOf(w) {
 }
 
 export function addCuts(w) {
-  const { m, places, meta, lines } = w, cuts = cutsOf(m);
+  const { m, meta, lines } = w, cuts = cutsOf(m);
   // (the ids count every cut that could be followed, as they did: dir=cut.1 of an address still means the same cut)
   if (m.kind === 'H') meta.cuts = cuts.filter((c) => !(c.mir !== undefined && !c.open));
   else if ((w.sc.lines || []).some((l) => (l.c !== undefined || l.waist) && !l.mirror)) meta.cuts = cuts;
   const has = new Set(lines.map((x) => x.name.label));
   meta.cuts.forEach((c, i) => {
     if (c.arc !== undefined) return;
-    const { name, title } = nameOfCut(c, cuts, places);
+    const { name, title } = nameOfCut(c, cuts, w);
     if (has.has(name.label)) return;
     has.add(name.label);
     lines.push({ id: meta.cuts.length === 1 ? 'cut' : `cut.${i}`, title, kind: 'line', name });
@@ -170,19 +174,19 @@ export function addCuts(w) {
 }
 
 /** A cut is called by what it goes round: a handle, a funnel, a crosscap. Else it has its number. */
-function nameOfCut(c, cuts, places) {
-  const its = (...kinds) => places.filter((pl) => kinds.includes(pl.kind) && pl.cut === c.id);
+function nameOfCut(c, cuts, w) {
+  const its = (...kinds) => w.places.filter((pl) => kinds.includes(pl.kind) && pl.cut === c.id);
   // (a handle's waist is both its ports'; the waist of the cylinder ff is both its funnels', and has the first one's name)
   const ports = c.o !== undefined ? its('port') : [];
   if (ports.length) {
     const { color } = ports[0], label = handleName(ports[0].label);
     const name = { kind: 'slide', label, parts: [{ text: label, color }], icon: { shape: 'slide', colors: [color].filter(Boolean) }, ends: ports.map((pl) => pl.id) };
-    return { name, title: 'Slide along the cut' };
+    return { name, title: byFeature(w, 'slide', name) };
   }
   const owns = its('funnel', 'halfFunnel', 'cross');
   if (owns.length) {
-    const name = { ...ofPlace(owns[0], owns[0].kind === 'cross' ? 'glide' : 'slide'), ends: owns.map((pl) => pl.id) };
-    return { name, title: `Slide round ${name.label}` };
+    const type = owns[0].kind === 'cross' ? 'glide' : 'slide', name = { ...ofPlace(owns[0], type), ends: owns.map((pl) => pl.id) };
+    return { name, title: byFeature(w, type, name) };
   }
   return { name: plain(cuts.length > 1 ? `Cut ${cuts.indexOf(c) + 1}` : 'Cut', 'cut'), title: 'Slide along the cut' };
 }
