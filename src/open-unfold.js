@@ -229,7 +229,7 @@ export function* makeOpen(model, pole = 1) {
   const { turn3: Q } = o, axes = [0, 1, 2].map((r) => [0, 1, 2].map((d) => (Q ? Q[3 * r] * PAPER.r[d] + Q[3 * r + 1] * PAPER.u[d] + Q[3 * r + 2] * PAPER.e[d] : [PAPER.r, PAPER.u, PAPER.e][r][d])));
   yield* rest();
   // (a drawing's body says itself how it stands: printed-unfold.js, `stand`)
-  const made = { ...o, told, shut: { closed: o.closed, unit: o.unit }, get flat() { return o.flat; }, copiesTo: o.copiesTo, steps: far, turnOver: over.length ? over[0].g : null, start: w.radius ? fromAxes(...axes) : null, spots: spotsOf(plane, told), mesh: openMesh(o), pinched: seamsOf(o), worn: null };
+  const made = { ...o, told, shut: { closed: o.closed, unit: o.unit }, get flat() { return o.flat; }, fine: () => o.fine(), copiesTo: o.copiesTo, steps: far, turnOver: over.length ? over[0].g : null, start: w.radius ? fromAxes(...axes) : null, spots: spotsOf(plane, told), mesh: openMesh(o), pinched: seamsOf(o), worn: null };
   made.rails = createRails(o.rims, made.pinched);
   yield* rest();
   made.trim = yield* trimOf({ n: o.n, at: (t, pos, every) => o.unbend.at(ease(1 - t), pos, every), unit: o.unit, shut: o.unit / 1.048 }, made.start, rest);
@@ -242,6 +242,8 @@ export function* makeOpen(model, pole = 1) {
   made.nearBy = all;
   yield* rest();
   o.flat;
+  yield* rest();
+  o.fine();
   yield* rest();
   if (plane.kappa > 0) made.landed = yield* landedOf(o.flat, made.copies, rest);
   // (the figure as it stands, and its first picture on the way: the normals are reckoned the first time here, and not in a frame)
@@ -324,7 +326,7 @@ export function openShape(model, w, same = true, pole = 1) {
   const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, near = H ? nearestCopy(V, steps, stand, one ? o.nearBy : steps) : S ? nearestOn(V, steps, stand) : nearestFlat(V, steps, [0, 0], 0), turn = H ? turnIn(near) : S ? turnOn(near) : Math.atan2(near[3], near[0]);
   const shape = {
     id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => one,
-    flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
+    flat: o.flat, fine: o.fine(), copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
     from, wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };
   /** The place of the plane that lies in the pane's middle: where he has the picture, `mid` of the disc; else the disc's own middle. */
