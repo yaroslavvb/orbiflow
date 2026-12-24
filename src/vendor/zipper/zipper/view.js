@@ -128,8 +128,10 @@ export const zippedLine = (kind) => ({ color: THEME.soft, width: LINE_W, alpha: 
  * The finished pieces of a ball: its tubes, its crosscaps and every rim except those whose key is in skipKeys.
  * Returns { L, taken }; the caller adds what it draws itself and then calls fillEmpty.
  *   seam   (kind, i) -> what the line of handle i, or of crosscap i, is drawn with now: zippedLine's, unless it has only just been zipped
+ *   crown  (scene, rim, hole) -> { ring, n }, the edge that the rim's word runs on where more stands on the hole than its rim (../../../zipcrown.js); null: the
+ *          rim itself. hole: { put, r(), turn }, as addCrown takes it
  */
-export function drawBallStatic(scene, comp, look, slot, n, { colorOf, hot = null, picks = [], skipKeys = null, seam = zippedLine }) {
+export function drawBallStatic(scene, comp, look, slot, n, { colorOf, hot = null, picks = [], skipKeys = null, seam = zippedLine, crown = null }) {
   const L = ballOf(slot, n, look), taken = new Set();
   const seamed = (ring, kind, i) => scene.addLines((sc) => ({ points: ringPoints(sc, ring, n, 0, n), xray: 0.4, ...seam(kind, i) }));
   look.tubes.forEach((t, i) => { seamed(addTube(scene, L, t.a, t.b, { progress: () => 1 })[0], 'handle', i); taken.add(t.a); taken.add(t.b); });
@@ -140,7 +142,8 @@ export function drawBallStatic(scene, comp, look, slot, n, { colorOf, hot = null
     if (s === undefined || taken.has(s) || (skipKeys && skipKeys.has(key))) return;
     taken.add(s);
     const { site, boundary } = L.sites[s], r = holeRadius(rim.length) * slot.R, turn = look.turns.get(key) || 0, cell = addCell(scene, { site, boundary, Rs: L.Rs, hole: roundHole(r) });
-    drawWord(scene, rim, cell.rim, n, { colorOf, hot, picks, size: 0.11 * slot.R, turn });
+    const edge = crown && crown(scene, rim, { put: site.toWorld, r: () => r, turn });
+    drawWord(scene, rim, edge ? edge.ring : cell.rim, edge ? edge.n : n, { colorOf, hot, picks, size: 0.11 * slot.R, turn: edge ? 0 : turn });
   });
   return { L, taken };
 }
@@ -155,15 +158,15 @@ function drawPoly(scene, comp, slot, { colorOf, hot, picks }) {
 }
 
 /**
- * buildScene(state, looks, { colorOf, hot }) -> { scene, picks, frame, slotList }
+ * buildScene(state, looks, { colorOf, hot, crown }) -> { scene, picks, frame, slotList }
  *   picks    the ids of the zips to be seen, one for each of a pair's two edges
  */
-export function buildScene(state, looks, { colorOf, hot = null }) {
+export function buildScene(state, looks, { colorOf, hot = null, crown = null }) {
   const scene = new Scene(), picks = [], S = slots(state.comps.length);
   state.comps.forEach((comp, ci) => {
     const slot = S.list[ci], look = looks[ci];
     if (look.kind === 'poly') { drawPoly(scene, comp, slot, { colorOf, hot, picks }); return; }
-    const { L, taken } = drawBallStatic(scene, comp, look, slot, SAMPLES, { colorOf, hot, picks });
+    const { L, taken } = drawBallStatic(scene, comp, look, slot, SAMPLES, { colorOf, hot, picks, crown });
     fillEmpty(scene, L, taken);
   });
   return { scene, picks, frame: S.frame, slotList: S.list };

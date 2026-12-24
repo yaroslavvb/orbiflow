@@ -35,16 +35,16 @@ const timeFor = (long, [least, most]) => Math.min(most, Math.max(least, (1.5 * l
  * The motion of a step (one of stepsOf's, zipview.js), as a row of phases: [{ scene, seconds, step(u) }]. A phase
  * draws any of its moments (u: 0 .. 1) whatever was drawn before it: its scene is a function of u alone. One with no
  * scene is a rest on the picture before it; the one that goes over to the next picture is marked `over`. point: the cone point
- * or cusp that the zip makes, if it makes one.
+ * or cusp that the zip makes, if it makes one. crown: what stands on a hole beside its rim (view.js, drawBallStatic).
  */
-export function phasesOf(s, colorOf, point = null) {
+export function phasesOf(s, colorOf, point = null, crown = null) {
   try {
-    const comp = s.before.comps[0], [slot] = slots(1).list, a = { s, comp, slot, look: ballLook(s.looks0[0], comp), rims: rimsOf(s), colorOf, ink: inkOf(colorOf), point, size: 0.11 * slot.R };
+    const comp = s.before.comps[0], [slot] = slots(1).list, a = { s, comp, slot, look: ballLook(s.looks0[0], comp), rims: rimsOf(s), colorOf, ink: inkOf(colorOf), point, crown, size: 0.11 * slot.R };
     return [...(s.looks0[0].kind === 'poly' ? [blowUp(a)] : []), ...gather(a), SHUTS[s.info.kind](a), rest(REST), over(a), rest(LANDED)];
   } catch (err) {
     if (typeof console !== 'undefined') console.warn('phasesOf: no motion for this zip', err);
     // (the two arrows stand out for a moment, then the picture changes)
-    return [phase(0.7, () => buildScene(s.before, s.looks0, { colorOf, hot: () => s.id }).scene)];
+    return [phase(0.7, () => buildScene(s.before, s.looks0, { colorOf, hot: () => s.id, crown }).scene)];
   }
 }
 /** A phase that lasts `seconds`: build(at) makes its scene, which reads at every draw how far it has come, at.u. */
@@ -54,7 +54,7 @@ const rest = (seconds) => ({ scene: null, seconds, step() {} });
 /** The picture of the ball before the zip: the rims that the zip touches are drawn by `draw(scene, L)`, and the rest of it as it stands. */
 function ballWith(a, draw) {
   const scene = new Scene(), sites = a.rims.map((g) => g.site), skipKeys = new Set(rimKeys(a.comp).filter((k) => sites.includes(a.look.rims.get(k))));
-  const { L, taken } = drawBallStatic(scene, a.comp, a.look, a.slot, n, { colorOf: a.colorOf, skipKeys });
+  const { L, taken } = drawBallStatic(scene, a.comp, a.look, a.slot, n, { colorOf: a.colorOf, skipKeys, crown: a.crown });
   fillEmpty(scene, L, new Set([...taken, ...sites]));
   scene.still();
   draw(scene, L);
@@ -191,11 +191,16 @@ function over(a) {
     /** The line that was just zipped goes from the pair's, bold and in its colour, to what is left of it: `to`. */
     const paling = (to) => { const k = ramp(at.u, 0, goes ? 0.45 : 1); return { color: lerp(a.colorOf(s.id), to.color, k), width: BOLD_W + (to.width - BOLD_W) * k, alpha: 1 + (to.alpha - 1) * k }; };
     const newest = { handle: after.tubes.length - 1, crosscap: after.caps.length - 1 }[kind], seam = (of, i) => (of === kind && i === newest ? paling(zippedLine(of)) : zippedLine(of));
-    fillEmpty(scene, L, drawBallStatic(scene, s.after.comps[0], after, slot, n, { colorOf: a.colorOf, skipKeys: new Set(g.loops.map(keyOf)), seam }).taken);
+    fillEmpty(scene, L, drawBallStatic(scene, s.after.comps[0], after, slot, n, { colorOf: a.colorOf, skipKeys: new Set(g.loops.map(keyOf)), seam, crown: a.crown }).taken);
     const turned = turnsAsOne(scene, slot.center, turn.axis, () => (go() - 1) * turn.angle);
     g.loops.forEach((l, i) => {
       const now = () => { const hole = ways[i].at(go()); return { ...hole, p: turned(hole.p), rim: hole.rim.map(turned) }; };
-      addLoop(scene, now, () => laid(l.edges, 0, 1, a.ink), { size: a.size, hot: () => s.next, heat: () => ramp(at.u, 0.6, 1) });
+      // (a mirror's corners rise while its hole goes to its place)
+      const crown = a.crown && ((hole) => a.crown(scene, l.edges, {
+        put(x, y, z, P, q) { hole().site.toWorld(x, y, z, P, q); const v = turned([P[q], P[q + 1], P[q + 2]]); P[q] = v[0]; P[q + 1] = v[1]; P[q + 2] = v[2]; },
+        r: () => hole().r, turn: 0, grow: () => smooth((at.u - 0.25) / 0.75),
+      }));
+      addLoop(scene, now, () => laid(l.edges, 0, 1, a.ink), { size: a.size, hot: () => s.next, heat: () => ramp(at.u, 0.6, 1) }, crown);
     });
     if (kind === 'cap') {                                    // (the next picture has no line where a purse has shut: it goes altogether)
       const { site } = L.sites[g.site], line = Array.from({ length: n + 1 }, (_, i) => siteBeside(site, g.r1 * L.R * ((2 * i) / n - 1), g.a1).origin);

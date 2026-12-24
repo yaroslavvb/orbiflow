@@ -9,14 +9,14 @@ import { stillsApart } from '../helpers/stills-apart.mjs';
 // step of oo, where he was, and whether the renderer cuts the hole where its line runs.
 section('his note of Wed 23 Dec 2026, 17:40, on oo ("the third step when the handles get merged. The other parts just jump to the other side ... the other lines should just gradually migrate to make the hole on the other side"): Zip it up goes from each shape to the next without a leap', async () => {
   const err0 = errors.length, leaps = [], pictures = [], eyes = [], said = [];
-  const read = (P) => P.evaluate(() => { const z = window.orbiflow.zip.state(); return { edges: z.edges, cones: z.cones, ball: z.ball, steps: z.steps, pre: z.pre }; });
+  const read = (P) => P.evaluate(() => { const z = window.orbiflow.zip.state(); return { edges: z.edges, cones: z.cones, corners: z.corners, ball: z.ball, steps: z.steps, pre: z.pre }; });
   const to = async (P, x) => { await P.evaluate((x) => window.orbiflow.zip.to(x), x); await waitFrames(P, 3); };
   const px = (a, b) => (a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : Infinity);
-  /** How far the middle of an edge, or the tip of a cone point, is from where the other picture has it; of the two edges of a pair, from the nearer. */
+  /** How far the middle of an edge, or the tip of a cone point or of a corner, is from where the other picture has it; of the two edges of a pair, from the nearer. */
   const farthest = (A, B) => {
     let most = 0;
     for (const e of A.edges) { const same = B.edges.filter((q) => q.id === e.id); if (same.length) most = Math.max(most, Math.min(...same.map((q) => px(e.at, q.at)))); }
-    for (const c of A.cones) { const q = B.cones.find((x) => x.id === c.id); if (q) most = Math.max(most, px(c.tip, q.tip)); }
+    for (const k of ['cones', 'corners']) for (const c of A[k]) { const q = B[k].find((x) => x.id === c.id); if (q) most = Math.max(most, px(c.tip, q.tip)); }
     return most;
   };
   for (const id of ['laptop', 'ipad-chrome']) {
@@ -41,7 +41,7 @@ section('his note of Wed 23 Dec 2026, 17:40, on oo ("the third step when the han
     }
     await ctx.close();
   }
-  ok(leaps.length === 0 && said.length === 20, 'at each landing the edges still to be zipped and the cone points stand where they stood a moment before, a five hundredth of a step: on oo, oooo, o33, o∞∞∞, fff, 2222, ∗22∗, 2∗32, ×× and o2×, at the laptop\'s size and the iPad\'s', leaps.length ? leaps.slice(0, 8).join('; ') : `(the farthest, px: ${said.join('; ')})`);
+  ok(leaps.length === 0 && said.length === 20, 'at each landing the edges still to be zipped, the cone points and the mirrors\' corners stand where they stood a moment before, a five hundredth of a step: on oo, oooo, o33, o∞∞∞, fff, 2222, ∗22∗, 2∗32, ×× and o2×, at the laptop\'s size and the iPad\'s', leaps.length ? leaps.slice(0, 8).join('; ') : `(the farthest, px: ${said.join('; ')})`);
   ok(pictures.length === 0, 'and the picture stays as it was: a landing changes less than four in a thousand of it', pictures.slice(0, 8).join('; '));
   ok(eyes.length === 0, 'no zip moves the eye: the ball is as large in the picture after every one', eyes.slice(0, 8).join('; '));
 

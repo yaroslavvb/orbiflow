@@ -116,11 +116,13 @@ export function addPurse(scene, L, s, { r, axis, progress }) {
 
 /**
  * A loop: the small round hole that a stretch of the word has to itself, cut into whatever sheet is under it (../geo/charts.js). at(): where it
- * is now, { p, size, rim }; edges(hole): the stretch on its rim, as draw.js lays it; opts: wordLines'
+ * is now, { p, size, rim }; edges(hole): the stretch on its rim, as draw.js lays it; opts: wordLines'. crown(hole) -> the edge that the word runs on
+ * in place of the rim, if more stands on the hole (view.js, drawBallStatic); hole(): as at() has it now
  */
-export function addLoop(scene, at, edges, opts) {
+export function addLoop(scene, at, edges, opts, crown = null) {
   let hole = null;
   scene.onUpdate(() => { hole = at(); });
-  scene.addCut(() => hole);
-  scene.addLines(() => wordLines({ point: (i) => hole.rim[i] }, (j) => j, hole.rim.length, edges(hole), opts));
+  const edge = crown && crown(() => hole);
+  scene.addCut(() => (edge ? { ...hole, size: 0.99 * hole.size } : hole));      // (a hair inside the foot of what stands on it: no gap shows between the two)
+  scene.addLines((sc) => (edge ? wordLines(sc, edge.ring, edge.n, edges(hole), opts) : wordLines({ point: (i) => hole.rim[i] }, (j) => j, hole.rim.length, edges(hole), opts)));
 }

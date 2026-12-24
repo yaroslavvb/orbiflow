@@ -85,8 +85,8 @@ export function holeOn(chart, q, psi, size) {
   });
   return { p, size, rim: evenly(rays) };
 }
-/** The same on the ball alone: a hole of radius r, along the ball, about `site`, its rim from the site's first axis on. */
+/** The same on the ball alone: a hole of radius r, along the ball, about `site`, its rim from the site's first axis on. It says these two as well. */
 export function holeAt(site, r) {
   const rim = Array.from({ length: RIM }, (_, i) => { const o = [0, 0, 0], g = (TAU * i) / RIM; site.toWorld(r * Math.cos(g), r * Math.sin(g), 0, o, 0); return o; });
-  return { p: site.origin, size: 2 * site.R * Math.sin(r / (2 * site.R)), rim };
+  return { p: site.origin, size: 2 * site.R * Math.sin(r / (2 * site.R)), rim, site, r };
 }

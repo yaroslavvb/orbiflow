@@ -682,6 +682,7 @@
     "src/wheel-slide.js": "motion",
     "src/wheel-tail.js": "motion",
     "src/zip-unfold.js": "unfold",
+    "src/zipcrown.js": "unfold",
     "src/zippieces.js": "unfold",
     "src/ziprail.js": "unfold",
     "src/zipspike.js": "unfold",
