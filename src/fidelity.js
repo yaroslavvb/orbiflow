@@ -1,6 +1,6 @@
 // fidelity.js — asynchronous GPU perceptual pop detector and sharpness tracker.
 
-import { clampVal, analyzePixelGrid, discMaskOf, meanOr } from './fidelity-math.js';
+import { clampVal, analyzePixelGrid, discMaskOf, explainedByMotion, outOfMotion, meanOr } from './fidelity-math.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { createFidelityGL, CADENCE_BURST_LEN } from './fidelity-gl.js';
 import { createGhostWindows } from './fidelity-ghosts.js';
@@ -27,6 +27,25 @@ const HINT_TTL_FRAMES = 2;
 // at rest. Only allow a fallback for a probe close to the transition.
 const CANVAS_HINT_MS = 80;
 const QUALITY_HINT_RE = /^(?:tier-change|child-drop|child-init|child-blend|dye-res|render-res|drs-snap|res-snap|lod-switch|render-path-switch|quality-switch|bloom-levels|octave|zoom-quality-pop)$/;
+const PICTURE_MS = 1000 / 60;
+// Two looks at the picture and the motion round them (evaluateAppearancePop): how many looks a pair waits for and how long, how
+// many are kept, and how far apart the looks are that the anomalies are told from.
+const LOOKS_AFTER = 3, LOOK_WAITS_MS = 400, LOOKS_KEPT = 8, LOOK_THROUGH_MS = 80;
+// What is still motion: of two neighbouring pictures, so many times what its own unevenness is (outOfMotion); over a gap, so many
+// times what neighbours show of it (explainedByMotion). And from so many px a picture on, a step is believed the less the faster
+// it goes: one picture has little to do with the one before it then.
+const EVEN_SPARE = 2.5, MOTION_SPARE = 1.5, FAR_PX = 120;
+// What is still the shutter: a blur averages light, and a look is the mean of the values as they are stored, by which a line spread
+// over ten times its width is three times as light as the line itself. So a picture that goes further than the one before it, and
+// has a longer blur, reads lighter, and fuller of ink and colour, where its light is the same to a thousandth (237's Weave as a
+// wheel begins, measured on Thu 24 Dec 2026: .0238 of white in every picture, and by the stored values .093, .110, .119). Of 230
+// such pairs of pictures, of every print, 224 went that way. This part of a measure may be the shutter's for each e-fold of the
+// pace, which counts from so many px on, and so much at most. (The Surface is a shaded body and not thin lines: a quarter of it)
+const SHUTTER = 0.4, SHUTTER_FROM_PX = 6, SHUTTER_MOST = 0.5, OF_SURFACE = 0.25;
+// By how much the mean light of the picture steps to be seen: this part of it, and so much of white at least.
+const LIGHT_STEP = 0.05, LEAST_LIGHT = 0.01;
+// What a batch of the fluid's pictures must show beyond the batches beside it: a step of the light by a twenty-seventh of white.
+const BATCH_STEP = 0.08;
 const NEAR_MISS_CAP = 16;
 const ANOMALY_CAP = 24;
 const ANOMALY_COOLDOWN_MS = 1500;
@@ -69,6 +88,9 @@ export function createFidelityTracker({
   const onPopCb = typeof onPop === 'function' ? onPop : null;
   const onAnomalyCb = typeof onAnomaly === 'function' ? onAnomaly : null;
 
+  // What `pops` counts: 2, the pictures that step out of their own motion. Until Thu 24 Dec 2026 it was 1, whatever was another
+  // than it had been some pictures before, and uneven steps of the camera with them. An episode carries the number, as it does the skips'.
+  const popRule = 2;
   let generation = 0, pops = 0, popSeq = 0, nearSeq = 0, anomalySeq = 0, lastPopAt = -Infinity;
   const events = [], nearMisses = [], anomalies = [], lastAnomalyAt = new Map();
   let reportedPop = 0, reportedAnomaly = 0, reportWorstPpt = null;
@@ -151,20 +173,19 @@ export function createFidelityTracker({
   }
 
   const spatial = makeDefaultSpatial();
-  let prevValidLumaStd = 0, hadValidFrame = false, prevLumaMean = 0, prevMeanEdge = 0;
+  let prevValidLumaStd = 0, hadValidFrame = false;
   let blankStreak = 0, partialBlankStreak = 0, uhpTopBlurStreak = 0, blankFrames = 0, blankProbes = 0;
   let whiteSwathStreak = 0, centerBlurStreak = 0, seamStreak = 0, anomalyCount = 0, lastZoomAt = -Infinity;
-  const fineHist = [0, 0, 0];
-  let fineHistCount = 0, prevApp = null, prevApp2 = null, lastAppPop = null;
+  let lastAppPop = null;
+  const looks = [], batches = [];
+  let lastLookedThrough = -Infinity;
 
   const ghosts = createGhostWindows({
     nowFn, spatial, recordAnomaly,
     severeIsPast: (t) => { const at = lastAnomalyAt.get('severe-ghosting'); return at === undefined || t - at >= ANOMALY_COOLDOWN_MS; },
   });
   const pictureCadence = createPictureCadence({ nowFn, recordAnomaly, getSource: () => source });
-  const cameraCadence = createCameraCadence({
-    nowFn, recordAnomaly, recordPop, popIsPast: (t) => t - lastPopAt >= REFRACTORY_MS, getPpt: () => ppt,
-  });
+  const cameraCadence = createCameraCadence({ nowFn, recordAnomaly });
 
   let canvasGeneration = 0;
   let suppressUntil = -Infinity, suppressEpoch = 0, keepBlankWatchActive = false, pendingHint = '', pendingHintFrames = 0;
@@ -400,16 +421,17 @@ export function createFidelityTracker({
     const compSpeed = meta.zooming ? (Math.max(0, meta.flowPx ?? 0) + 0.12 * Math.max(0, speed - (meta.flowPx ?? 0))) : speed;
     const isQualityHint = QUALITY_HINT_RE.test(meta.causeHint || '');
     const shutterMix = meta.shuttering ? (isQualityHint ? 1 : (0.65 + 0.35 * clampVal((speed - 5) / 10, 0, 1))) : 0;
-    const denom = isQualityHint
-      ? ((meta.sliding ? 1.4 : 1.0) + 0.012 * Math.min(compSpeed, 25) + 0.12 * shutterMix)
-      : ((meta.sliding ? 1.85 : 1.0) + 0.028 * compSpeed + 0.24 * shutterMix);
-    const score = Math.max(dL * 2.2, dHF * (1.1 - 0.45 * shutterMix), dFine * ((isQualityHint ? 1.25 : 1.05) - (isQualityHint ? 0.40 : 0.50) * shutterMix)) / denom;
+    const usual = (meta.sliding ? 1.85 : 1.0) + 0.028 * compSpeed + 0.24 * shutterMix;
+    const denom = isQualityHint ? (meta.sliding ? 1.4 : 1.0) + 0.012 * Math.min(compSpeed, 25) + 0.12 * shutterMix : usual;
+    const change = Math.max(dL * 2.2, dHF * (1.1 - 0.45 * shutterMix), dFine * ((isQualityHint ? 1.25 : 1.05) - (isQualityHint ? 0.40 : 0.50) * shutterMix));
+    const score = change / denom;
     const thresh = isQualityHint ? (meta.moving ? 0.14 : 0.12) : (meta.moving ? 0.18 : 0.14);
 
     lastScore = score;
     raiseMaxima(score, dL, dHF, dFine);
 
-    const fields = { dL, dHF, dFine, speedPx: speed, ppt: meta.ppt };
+    // (the pictures go together, up to 24 of them on a phone: the step lies somewhere in these ms before nowT)
+    const fields = { dL, dHF, dFine, dtMs: (meta.count || 1) * PICTURE_MS, speedPx: speed, ppt: meta.ppt };
     const kind = meta.causeHint || 'visual-jump';
     if (meta.isUhPlane) {
       // A single bright jet entering a strip can change one block. Two adjacent blocks must change
@@ -426,12 +448,47 @@ export function createFidelityTracker({
         return;
       }
     }
-    if (score > thresh) emitOrNearMiss(nowT, kind, score, thresh, fields);
-    else if (score >= thresh * 0.55 || isQualityHint) {
-      const refractory = Math.abs(nowT - lastPopAt) < REFRACTORY_MS;
-      pushNearMiss({ t: nowT, kind, score, thresh, ...fields, suppressed: nowT < suppressUntil || refractory,
-        reason: nowT < suppressUntil ? 'suppress-window' : (refractory ? 'refractory' : 'below-threshold') });
+    batches.push({ t: nowT, change, denom, usual, score, thresh, kind, fields, known: isQualityHint, moving: Boolean(meta.moving), judged: false });
+    if (batches.length > LOOKS_KEPT) batches.shift();
+    judgeBatches(nowT);
+  }
+
+  /** How long two batches after this one may take: on a phone each is 24 pictures. */
+  const waitOf = (b) => Math.max(LOOK_WAITS_MS, 2.2 * b.fields.dtMs);
+  const nearBy = (a, b) => Math.abs(a.t - b.t) < Math.max(waitOf(a), waitOf(b));
+
+  /**
+   * The fluid's own pictures are compared each with the one before it, where the camera has taken that, and four or more go together
+   * (fidelity-gl.js). What such a batch shows beyond the two before it, or the two after it, is no motion. A picture that stands waits
+   * for nobody.
+   */
+  function judgeBatches(now) {
+    for (let i = 0; i < batches.length; i++) {
+      const b = batches[i], after = batches.slice(i + 1, i + 3), before = batches.slice(Math.max(0, i - 2), i);
+      if (b.judged) continue;
+      if (b.moving && after.length < 2 && !after.some((x) => !x.moving) && now - b.t < waitOf(b)) return;
+      b.judged = true;
+      // (a switch that the page knows of has a stricter measure: the motion beside it is taken by the same one)
+      const least = (near) => (near.length ? Math.min(...near.map((x) => (nearBy(x, b) ? x.change / x.usual : 0))) : 0);
+      const { t, kind, fields } = b, beyond = b.moving ? beyondItsLike(b, before.reverse(), after) : 0;
+      let { thresh } = b, score = b.score - (b.moving ? MOTION_SPARE * Math.max(least(before), least(after)) * b.usual / b.denom : 0);
+      if (beyond / BATCH_STEP > score / thresh) { score = beyond; thresh = BATCH_STEP; }
+      if (score > thresh) emitOrNearMiss(t, kind, score, thresh, fields);
+      else if (score >= thresh * 0.55 || b.known) {
+        const refractory = Math.abs(t - lastPopAt) < REFRACTORY_MS;
+        pushNearMiss({ t, kind, score, thresh, ...fields, suppressed: t < suppressUntil || refractory,
+          reason: t < suppressUntil ? 'suppress-window' : (refractory ? 'refractory' : 'below-threshold') });
+      }
     }
+  }
+
+  /** How far a batch goes beyond the ones next to it that went at about its pace, and beyond how even they are among themselves. */
+  function beyondItsLike(b, before, after) {
+    const pace = (x) => Math.max(10, x.fields.speedPx), like = (x) => x.moving && nearBy(x, b) && Math.max(pace(x), pace(b)) <= 2 * Math.min(pace(x), pace(b));
+    const sides = [before, after].map((l) => l.filter(like).map((x) => x.change)).filter((l) => l.length);
+    if (!sides.length) return 0;
+    const uneven = Math.max(...sides.map((l) => (l.length > 1 ? Math.abs(l[0] - l[1]) : 0)));
+    return sides.some((l) => l.length > 1) ? b.change - Math.max(...sides.map((l) => l[0])) - MOTION_SPARE * uneven : 0;
   }
 
   const glPipe = createFidelityGL({
@@ -569,249 +626,292 @@ export function createFidelityTracker({
     }
   }
 
-  /** The Clocks' picture passing into the pane's shutter or out of it (see evaluateAppearancePop). */
+  /** The Clocks' picture passing into the pane's shutter or out of it (see compareLooks). */
   const clocksShutterTurn = (srcName, from, to) => usesScrollLayout(srcName) && from !== to && (from === '2d-blur' || to === '2d-blur');
 
+  // What is a step of the picture, and what only its motion? Until Thu 24 Dec 2026 a look was held against the one before
+  // it, seven pictures ago in the Pattern and eleven on the Surface, by the limits of a picture at rest, or by limits half
+  // as wide again where the page said that it moved. His devices counted 2,133 pops on Sat 19 Dec. Of thirty tried again
+  // picture by picture, one was a step: the others were what seven pictures of one motion add up to, and steps of one
+  // picture went by uncounted (his ask of Wed 23 Dec 2026, 22:53: "go through the telemetry and look at the hitches and
+  // pops"). Now the motion is measured and not guessed. A motion goes on: what it changes in one picture it changes by about as
+  // much in the pictures beside it. So of two pictures next to each other each measure counts as far as its change stands out
+  // of the changes on both sides (outOfMotion), and over a gap as far as it goes beyond what they add up to (explainedByMotion);
+  // and that is judged by the limits of a picture at rest. A pair of looks at a picture that goes on waits until the looks after
+  // it are there.
   function evaluateAppearancePop(st, nowT, meta = null, opts = {}) {
-    const speedPx = Number.isFinite(meta?.stepPx) ? meta.stepPx : (Number.isFinite(meta?.speedPx) ? meta.speedPx : 0);
-    const look = { ...st, t: nowT, renderPath: String(meta?.renderPath || ''), speedPx };
-    const goesOn = Boolean(prevApp) && !(nowT < suppressUntil) && compareLooks(look, meta, opts);
-    prevApp2 = goesOn ? prevApp : null;
-    prevApp = look;
-  }
-
-  /** Judge one look at the picture by the one before it (prevApp). False where the two are no step of one motion, so that the next has none to go on from. */
-  function compareLooks(st, meta, opts) {
-    const { t: nowT, renderPath: curRenderPath, speedPx: speedVal } = st;
-    const dtMs = nowT - prevApp.t, srcName = String(opts?.source || source || ''), isFluid = srcName.startsWith('fluid');
+    // (a look at the whole pane and one at the disc in it measure two things)
+    if (looks.length && !discMaskOf(looks[looks.length - 1].meta) !== !discMaskOf(meta)) looks.length = 0;
+    const was = looks[looks.length - 1], srcName = String(opts?.source || source || ''), isFluid = srcName.startsWith('fluid');
+    const stepPx = Number.isFinite(meta?.stepPx) ? meta.stepPx : (Number.isFinite(meta?.speedPx) ? meta.speedPx : 0);
+    const renderPath = String(meta?.renderPath || ''), hint = String(meta?.causeHint || '');
+    const turned = Boolean(renderPath && was?.renderPath && renderPath !== was.renderPath);
+    const lodOrZoomSnap = Boolean(meta?.lodChanged || meta?.zoomSettled || hint === 'lod-switch' || hint === 'quality-switch');
+    const known = turned || lodOrZoomSnap || Boolean(meta?.restSnap || meta?.motionOnset || meta?.blurChanged || meta?.drsChanged
+      || (isFluid ? hint && hint !== 'visual-jump' : QUALITY_HINT_RE.test(hint)));
     // (a print that moves by itself while the picture stands, and is not looked at then: the Clocks' scrolls fill and
     // empty, so a look taken seconds ago shows other scrolls full. Like a fluid's, such a look is no measure of a pop.)
-    const selfMoving = isFluid || srcName === 'clocks' || srcName === 'draw';
-    if (!(dtMs > 0) || (selfMoving && dtMs > 250)) return false;
+    const self = (isFluid && !meta?.paused) || srcName === 'clocks' || srcName === 'waves' || srcName === 'draw' || Boolean(meta?.alive);
+    const going = Boolean(meta?.moving || meta?.sliding || meta?.zooming || stepPx > 0);
+    // How many pictures the pane drew from that look to this one: what the two panes' own count says, or else the time.
+    const ms = was ? nowT - was.t : 0, n = meta?.picture;
+    const pictures = n > was?.meta?.picture ? n - was.meta.picture : Math.max(1, Math.round(ms / PICTURE_MS));
+    // (over a gap the picture went on at about the mean of the two paces it was seen at)
+    const px = pictures > 1 ? 0.5 * (stepPx + was.speedPx) * pictures : stepPx;
+    looks.push({
+      ...st, t: nowT, unsettled: nowT < suppressUntil, srcName, renderPath, meta, speedPx: stepPx, ppt: meta?.ppt ?? ppt, turned, lodOrZoomSnap, known, self, going,
+      ms, pictures, px, moved: ms > 0 && (going || self || was.going), fineToo: !opts.skipZoomPop,
+      nearZoom: nowT - lastZoomAt <= 450,
+      // (a look at a view that was still being made is no measure either, where the pane drew others since that nobody looked at. The Clocks,
+      // which stand and still go on, are looked at every half second, and what they do in that time their looks tell)
+      judged: !(ms > 0) || nowT < suppressUntil || (was.unsettled && n > was.meta?.picture + 1)
+        || (srcName === 'clocks' ? ms > 600 : ms > 250 && (isFluid || srcName === 'draw' || Boolean(meta?.alive))),
+    });
+    if (looks.length > LOOKS_KEPT) looks.shift();
+    judgeLooks(nowT);
+  }
 
-    const prevRenderPath = String(prevApp.renderPath || '');
-    const renderPathChanged = Boolean(curRenderPath && prevRenderPath && curRenderPath !== prevRenderPath);
-    const pptVal = meta?.ppt ?? ppt;
-    const hasBg = Number.isFinite(st.bgLuma) && Number.isFinite(prevApp.bgLuma);
-    const groundVisible = (!Number.isFinite(st.fgCov) || st.fgCov < 0.75) && (!Number.isFinite(prevApp.fgCov) || prevApp.fgCov < 0.75);
-    const samePolarity = hasBg && ((st.lumaMean < 0.5) === (prevApp.lumaMean < 0.5));
-    const dBgL = hasBg ? st.bgLuma - prevApp.bgLuma : 0;
-    const bgGroundPop = groundVisible && samePolarity && Math.abs(dBgL) >= 0.012;
-    const lastPopOfEither = () => (lastAppPop ? Math.max(lastAppPop.t, lastPopAt) : lastPopAt);
-    const emitBgGroundPop = () => {
-      const score = Math.abs(dBgL), thresh = 0.012;
-      raiseMaxima(score, score);
-      emitOrNearMiss(nowT, 'luma-pop', score, thresh,
-        { dL: dBgL, dBgL, dHF: st.meanEdge - prevApp.meanEdge, dFine: st.meanFine - prevApp.meanFine, speedPx: speedVal, ppt: pptVal },
-        {
-          refT: lastPopOfEither(),
-          refWindow: 40,
-          popExtra: { channel: 'ground-luma', direction: dBgL >= 0 ? 'restore' : 'drop', flicker: false, renderPathFrom: prevRenderPath, renderPathTo: curRenderPath },
-        });
-    };
-    // (the Clocks are small figures apart from one another: when the pane's shutter comes on or goes off, they cover
-    // more of the picture or less, and are softer or sharper, as a blur must make them. That is the page's own
-    // shutter at a start, a stop or a turn of the hand, and no pop — EXCEPT the stage ground itself must hold the
-    // same black or white across the turn: n-1212-194952, "*532's black areas get blacker while moving".)
-    if (clocksShutterTurn(srcName, prevRenderPath, curRenderPath)) {
-      if (bgGroundPop) emitBgGroundPop();
-      return false;
+  /** Judge every pair of looks that has what it waits for, in the order of the pictures. */
+  function judgeLooks(now) {
+    judgeBatches(now);
+    for (let i = 1; i < looks.length; i++) {
+      const l = looks[i];
+      if (l.judged) continue;
+      if (l.moved && (l.going || l.self) && looks.length - 1 - i < LOOKS_AFTER && now - l.t < LOOK_WAITS_MS
+        && !looks.some((x, j) => j > i && !x.going && !x.self)) return;
+      l.judged = true;
+      fineStep(i);
+      compareLooks(i);
     }
-    // Readbacks carry the cause captured with the frame. A pending
-    // transition at delivery time can belong to a newer frame.
-    const hintStr = String(meta?.causeHint || ''), isQualityHint = QUALITY_HINT_RE.test(hintStr);
-    const lodOrZoomSnap = Boolean(meta?.lodChanged || meta?.zoomSettled || hintStr === 'lod-switch' || hintStr === 'quality-switch');
-    const pathOrSnap = renderPathChanged || lodOrZoomSnap || Boolean(meta?.restSnap || meta?.motionOnset || meta?.blurChanged || meta?.drsChanged || isQualityHint);
-    const hasFluidHint = Boolean(hintStr && hintStr !== 'visual-jump') || pathOrSnap;
-    const hasDiscMask = onDisc(meta);
+  }
 
-    // What the two looks both measured, and by how much it changed (0 where either has no measure of it).
-    const both = (k) => Number.isFinite(st[k]) && Number.isFinite(prevApp[k]);
-    const change = (k) => (both(k) ? st[k] - prevApp[k] : 0);
-    const dL = st.lumaMean - prevApp.lumaMean, dHF = st.meanEdge - prevApp.meanEdge, dFine = st.meanFine - prevApp.meanFine;
-    const hasFg = both('fgCov'), dFg = change('fgCov');
-    const hasInk = both('inkMass'), dInk = change('inkMass');
-    const hasSat = both('satMean'), dSat = change('satMean');
-    const hasOpp = both('rgMean') && both('ybMean');
-    const dRg = hasOpp ? st.rgMean - prevApp.rgMean : 0, dYb = hasOpp ? st.ybMean - prevApp.ybMean : 0, dOpp = hasOpp ? Math.hypot(dRg, dYb) : 0;
+  /** Is this look the next picture of a motion, after the look before it? */
+  const nextTo = (l) => Boolean(l?.moved && l.pictures <= 2);
+
+  /** What the motion leaves unexplained of a change `d` of the measure kx (or of kx and ky together) at look `i`. */
+  function unexplained(i, d, kx, ky = null) {
+    const l = looks[i];
+    if (!l.moved || !d) return d;
+    const out = outOfMotion(looks, i, EVEN_SPARE, kx, ky);
+    if (out !== null) return Math.sign(d) * out / (1 + Math.max(0, l.px - FAR_PX) / FAR_PX);
+    const motion = explainedByMotion(looks, i, kx, ky);
+    // (over a gap, and where no pair of pictures beside it tells of the motion, this much is known: the further the picture went, the
+    // more it may have changed. Of 24,000 pairs of pictures 99 in 100 kept to that. Where one pair alone tells, half of it is known.
+    // How far it went nobody says where it moves by itself, by a slider or on Unfold's way: with no pair beside it either, such a one
+    // is not judged)
+    if (motion === null && !l.known && (l.self || (l.going && l.px < 1))) return 0;
+    const unsure = motion === null || !nextTo(l) ? 1 : nextTo(looks[i - 1]) && nextTo(looks[i + 1]) ? 0 : 0.5;
+    return Math.sign(d) * Math.max(0, Math.abs(d) - MOTION_SPARE * (motion ?? 0)) / (1 + l.px / 60) ** unsure;
+  }
+
+  /**
+   * The same of a peak, which is the light of the ten brightest of a rim's three hundred pixels: as the figures pass over them, it
+   * jumps, and falls back in the next picture. So of a picture that goes further than a figure's edge it counts as far as the look
+   * after holds it, and the look before had none of it.
+   */
+  function unexplainedPeak(i, k) {
+    const d = unexplained(i, looks[i][k] - looks[i - 1][k], k), s = Math.sign(d), next = looks[i + 1], before = looks[i - 2];
+    if (!looks[i].moved || looks[i].px < 8) return d;
+    return s * Math.max(0, Math.min(s * d, next ? s * (next[k] - looks[i - 1][k]) : Infinity, before ? s * (looks[i][k] - before[k]) : Infinity));
+  }
+
+  /** What part of a measure the shutter may have changed at look `i`, that went at another pace than the look before it (see SHUTTER). */
+  const byShutter = (i) => Math.min(SHUTTER_MOST, SHUTTER * Math.abs(Math.log((looks[i].speedPx + SHUTTER_FROM_PX) / (looks[i - 1].speedPx + SHUTTER_FROM_PX))))
+    * (looks[i].srcName === 'surface' ? OF_SURFACE : 1);
+
+  /**
+   * What the shutter leaves of a change `d` of the measure kx (or of kx and ky together) at look `i`. The mean light a longer blur
+   * only raises: a picture that sets out and is darker has lost light.
+   */
+  function unblurred(i, d, kx, ky = null) {
+    const l = looks[i], was = looks[i - 1], of = (x) => (ky ? Math.hypot(x[kx], x[ky]) : Math.abs(x[kx]));
+    if (!d || (kx === 'lumaMean' && d * (l.speedPx - was.speedPx) < 0)) return d;
+    return Math.sign(d) * Math.max(0, Math.abs(d) - byShutter(i) * Math.max(of(l), of(was)));
+  }
+
+  /** The fine detail of a picture that is zoomed, or was a moment ago: did it come or go at once? */
+  function fineStep(i) {
+    const st = looks[i], was = looks[i - 1], meta = st.meta, hint = String(meta?.causeHint || '');
+    // (the Clocks' picture is drawn one way only, and the one switch it knows is its shutter coming on or going
+    // off: for a few looks after it the page still says so, and a step of fine detail in them is the blur finding
+    // its length as the hand finds its speed. 3333 at a phone's size, dragged slowly to and fro: the look after each
+    // turn of the hand was a quarter softer than the look at it, and was counted at every pass.)
+    const shutterSaid = usesScrollLayout(st.srcName) && hint === 'render-path-switch', isHint = QUALITY_HINT_RE.test(hint);
+    if (!st.fineToo || clocksShutterTurn(st.srcName, was.renderPath, st.renderPath) || !(meta?.zooming || (isHint && !shutterSaid) || st.nearZoom)) return;
+    const d = unblurred(i, unexplained(i, st.meanFine - was.meanFine, 'meanFine'), 'meanFine'), relStep = Math.abs(d) / Math.max(0.035, was.meanFine);
+    if (!(Math.abs(d) >= 0.016 && relStep >= 0.14)) return;
+    const score = Math.min(1.5, relStep * 0.85), kind = isHint ? hint : (d > 0 ? 'zoom-sharpen-pop' : 'zoom-blur-pop');
+    const fields = {
+      dL: Math.abs(st.lumaMean - was.lumaMean), dHF: Math.abs(st.meanEdge - was.meanEdge), dFine: Math.abs(st.meanFine - was.meanFine),
+      dtMs: st.ms, speedPx: Math.max(0, meta?.flowPx ?? st.speedPx), ppt: st.ppt,
+    };
+    raiseMaxima(score, 0, 0, Math.abs(d));
+    if (score >= 0.22) emitOrNearMiss(st.t, kind, score, 0.22, fields, { popExtra: { direction: d > 0 ? 'sharpen' : 'blur' } });
+    else pushNearMiss({ t: st.t, kind: d > 0 ? 'zoom-sharpen-pop' : 'zoom-blur-pop', score, thresh: 0.22, ...fields, suppressed: false, reason: 'below-threshold' });
+  }
+
+  /** Judge the look `i` by the one before it. */
+  function compareLooks(i) {
+    const st = looks[i], was = looks[i - 1], { t, meta, srcName, lodOrZoomSnap } = st;
+    // (a switch that the page knows of is judged more closely, by the picture just before it alone: over a gap the motion is in it too)
+    const known = st.known && st.pictures <= 2, close = st.pictures <= 2;
+    const isFluid = srcName.startsWith('fluid'), hintStr = String(meta?.causeHint || '');
+    // What the two looks both measured, by how much it changed (0 where either has no measure of it), and what of that is no motion.
+    const both = (k) => Number.isFinite(st[k]) && Number.isFinite(was[k]);
+    const change = (k) => (both(k) ? st[k] - was[k] : 0), rest = (k) => (both(k) ? unblurred(i, unexplained(i, change(k), k), k) : 0);
+    const samePace = byShutter(i) < 0.2;
+    const dBgL = change('bgLuma'), dL = change('lumaMean'), dRg = change('rgMean'), dYb = change('ybMean');
     let blkColorDelta = 0, blkChromaDelta = 0;
-    if (st.blockRgb && prevApp.blockRgb && st.blockChroma && prevApp.blockChroma) {
+    if (st.blockRgb && was.blockRgb && st.blockChroma && was.blockChroma) {
       for (let b = 0; b < 16; b++) {
         const o3 = b * 3, o2 = b * 2;
-        blkColorDelta = Math.max(blkColorDelta, Math.hypot(st.blockRgb[o3] - prevApp.blockRgb[o3], st.blockRgb[o3 + 1] - prevApp.blockRgb[o3 + 1], st.blockRgb[o3 + 2] - prevApp.blockRgb[o3 + 2]));
-        blkChromaDelta = Math.max(blkChromaDelta, Math.hypot(st.blockChroma[o2] - prevApp.blockChroma[o2], st.blockChroma[o2 + 1] - prevApp.blockChroma[o2 + 1]));
+        blkColorDelta = Math.max(blkColorDelta, Math.hypot(st.blockRgb[o3] - was.blockRgb[o3], st.blockRgb[o3 + 1] - was.blockRgb[o3 + 1], st.blockRgb[o3 + 2] - was.blockRgb[o3 + 2]));
+        blkChromaDelta = Math.max(blkChromaDelta, Math.hypot(st.blockChroma[o2] - was.blockChroma[o2], st.blockChroma[o2 + 1] - was.blockChroma[o2 + 1]));
       }
     }
-    const hasRim = st.rimLuma !== undefined && prevApp.rimLuma !== undefined && both('rimContrast');
-    const dRimL = hasRim ? st.rimLuma - prevApp.rimLuma : 0;
-    const dRimSat = hasRim ? change('rimSat') : 0;
-    const dRimC = hasRim ? change('rimContrast') : 0;
-    const dRimFg = hasRim ? change('rimCov') : 0;
-    const hasOuterRim = both('outerRimContrast');
-    const dOuterRimC = change('outerRimContrast');
-    const dOuterRimL = hasOuterRim ? change('outerRimLuma') : 0;
-    const dOuterRimSat = hasOuterRim ? change('outerRimSat') : 0;
-    const brightEnough = (k) => both(k) && Math.max(st[k], prevApp[k]) >= 0.20;
-    const hasRimPeak = brightEnough('rimPeakLuma'), dRimPeak = hasRimPeak ? change('rimPeakLuma') : 0;
-    const hasOuterRimPeak = brightEnough('outerRimPeakLuma'), dOuterRimPeak = hasOuterRimPeak ? change('outerRimPeakLuma') : 0;
+    const hasRim = both('rimLuma') && both('rimContrast');
+    const fields = {
+      dL, dHF: change('meanEdge'), dFine: change('meanFine'), dFg: change('fgCov'), dInk: change('inkMass'), dSat: change('satMean'),
+      dOpp: Math.hypot(dRg, dYb), blkColorDelta, dRimL: hasRim ? change('rimLuma') : 0, dRimSat: hasRim ? change('rimSat') : 0,
+      dRimC: hasRim ? change('rimContrast') : 0, dOuterRimC: change('outerRimContrast'), dtMs: st.ms, speedPx: st.speedPx, ppt: st.ppt,
+    };
+    const lastPopOfEither = () => (lastAppPop ? Math.max(lastAppPop.t, lastPopAt) : lastPopAt);
 
     let best = null, bestNear = null, uncertainThickness = null;
-    // (a picture that moves by itself: the fluid, the Clocks, whose scrolls fill and empty and so change the
-    // picture's colour all the while, and Ripples/waves, whose glowing rings expand and fade continuously. A step that
-    // goes on as the step before it went is that motion and no pop. With the Clocks on the globe under Play, the
-    // colour at the rim went by a tenth to a sixth from one look to the next, as scrolls came round the limb and
-    // drained, and the meter counted twelve pops in six seconds of a picture that did nothing at once; the Scrolls
-    // and the Commas, which do not change, gave none. When a fluid print is paused, its picture no longer drifts.)
-    const pausedFluid = isFluid && Boolean(meta?.paused);
-    const drifts = (isFluid && !hasFluidHint && !pausedFluid) || srcName === 'clocks' || srcName === 'waves' || srcName === 'draw';
-    const consider = (kind, score, thresh, sign, d1, dPrev) => {
-      const ratio = thresh > 0 ? score / thresh : 0;
-      if (drifts && kind !== 'blank-pop' && kind !== 'partial-blank-pop') {
-        if (!prevApp2 || !Number.isFinite(dPrev) || Math.abs(d1 - dPrev) < 0.75 * Math.abs(d1)) return;
-      }
-      const cand = { kind, score, thresh, ratio, sign };
+    const consider = (kind, score, thresh, d) => {
+      const ratio = thresh > 0 ? score / thresh : 0, cand = { kind, score, thresh, ratio, sign: d >= 0 ? 1 : -1 };
       // Between sparse looks at expanding Ripples, many pixels can cross the
       // foreground cutoff together. The estimated ground can also step as a
       // ring crosses its percentile. Neither alone shows that a line jumped.
       // Keep the observation, and still judge every other channel. Adjacent
       // pictures, camera motion and known quality changes keep the direct test.
-      if (kind === 'thickness-pop' && ratio >= 1 && srcName === 'waves' && dtMs >= 50 && hasInk
-        && !pathOrSnap && !meta?.zooming && !meta?.sliding && speedVal === 0 && samePolarity) {
-        const reason = Math.abs(dInk) <= Math.abs(dBgL) ? 'waves-background-shift'
-          : Math.abs(dInk) < MIN_INK_STEP ? 'waves-coverage-only' : null;
+      if (kind === 'thickness-pop' && ratio >= 1 && srcName === 'waves' && st.ms >= 50 && both('inkMass')
+        && !known && !meta?.zooming && !meta?.sliding && st.speedPx === 0 && (st.lumaMean < 0.5) === (was.lumaMean < 0.5)) {
+        const reason = Math.abs(fields.dInk) <= Math.abs(dBgL) ? 'waves-background-shift'
+          : Math.abs(fields.dInk) < MIN_INK_STEP ? 'waves-coverage-only' : null;
         if (reason) { uncertainThickness = { kind, score, thresh, reason }; return; }
       }
       if (!bestNear || ratio > bestNear.ratio) bestNear = cand;
-      if (ratio >= 1.0 && (!best || ratio > best.ratio)) best = cand;
+      if (ratio >= 1 && (!best || ratio > best.ratio)) best = cand;
     };
-    const prevDelta = (k) => (prevApp2 && Number.isFinite(prevApp2[k]) ? prevApp[k] - prevApp2[k] : NaN);
     // How far a change of `d` goes past both of its limits: `abs` by itself, and `rel` beside what it was (`floor` at least).
-    const past = (d, abs, floor, was, rel) => Math.min(Math.abs(d) / abs, (Math.abs(d) / Math.max(floor, was)) / rel);
-    const considerChange = (kind, times, rel, d, k) => consider(kind, times * rel, rel, d >= 0 ? 1 : -1, d, prevDelta(k));
+    const past = (d, abs, floor, before, rel) => Math.min(Math.abs(d) / abs, (Math.abs(d) / Math.max(floor, before)) / rel);
+    const considerChange = (kind, times, rel, d) => consider(kind, times * rel, rel, d);
 
-    const abruptBlankPop = prevApp.lumaStd >= 0.05 && st.lumaStd < 0.015 && (!isFluid || !meta?.zooming)
-      && (st.blackFrac >= 0.88 || (st.flatFrac >= 0.96 && (st.lumaMean < 0.04 || st.lumaMean > 0.96)) || (st.lumaMean < 0.02 && prevApp.lumaMean >= 0.08));
-    const partialBlankPop = !hasDiscMask && Number.isFinite(prevApp.botBlackFrac) && Number.isFinite(st.botBlackFrac) && prevApp.botBlackFrac < 0.45 && st.botBlackFrac >= 0.88;
+    // (a picture may also run out by its motion, as the Commas do that are zoomed until their ground fills the pane)
+    const ranOut = st.pictures > 2 && st.going && MOTION_SPARE * (explainedByMotion(looks, i, 'lumaStd') ?? 0) >= was.lumaStd - st.lumaStd;
+    const abruptBlankPop = was.lumaStd >= 0.05 && st.lumaStd < 0.015 && !ranOut && !(was.inkMass < MIN_INK_STEP) && (!isFluid || !meta?.zooming)
+      && (st.blackFrac >= 0.88 || (st.flatFrac >= 0.96 && (st.lumaMean < 0.04 || st.lumaMean > 0.96)) || (st.lumaMean < 0.02 && was.lumaMean >= 0.08));
+    const partialBlankPop = !onDisc(meta) && both('botBlackFrac') && was.botBlackFrac < 0.45 && st.botBlackFrac >= 0.88;
 
-    if (abruptBlankPop) best = bestNear = { kind: 'blank-pop', score: 1.0, thresh: 0.5, ratio: 2.0, sign: -1 };
-    else if (partialBlankPop) best = bestNear = { kind: 'partial-blank-pop', score: st.botBlackFrac, thresh: 0.88, ratio: st.botBlackFrac / 0.88, sign: -1 };
-    else if (prevApp.lumaStd < 0.015 && st.lumaStd < 0.015 && prevApp.lumaMean < 0.05 && st.lumaMean < 0.05) return true;
-    else {
-      const allowScalePop = !meta?.zooming || renderPathChanged || lodOrZoomSnap || Boolean(meta?.drsChanged || isQualityHint);
+    // (the Clocks and the Scrolls stand on the stage's own ground, which must hold the same black or white while the pane's
+    // shutter is on and as it comes on and goes off: n-1212-194952, "*532's black areas get blacker while moving")
+    const shutterOn = usesScrollLayout(srcName) && [was.renderPath, st.renderPath].some((p) => p === '2d-blur' || p === 'clocks-ball-gl');
+    const groundStep = shutterOn && was.bgSure && st.bgSure && (st.lumaMean < 0.5) === (was.lumaMean < 0.5)
+      ? Math.abs(dBgL) - MOTION_SPARE * (explainedByMotion(looks, i, 'bgLuma') ?? 0) : 0;
 
-      // (the Clocks under their shutter are thin outlines that a blur makes thinner or thicker with its length, which
-      // is the picture's speed: from one blurred look to the next that is the shutter, and no change of thickness)
-      const clocksBall = prevRenderPath === 'clocks-ball-gl' && curRenderPath === 'clocks-ball-gl';
-      const blurToBlur = usesScrollLayout(srcName) && ((prevRenderPath === '2d-blur' && curRenderPath === '2d-blur') || clocksBall);
-      if (blurToBlur && bgGroundPop) { emitBgGroundPop(); return true; }
-      // Spaced-out probes (>= 50 ms, >= 120 CSS px travel) during continuous blurred Clocks/Scrolls motion look at a
-      // different part of the orbifold rather than a single-frame pop (e.g. rotating ×'s two giant scrolls, n-1213-090452,
-      // or fast Play x16 in 3333 UHP). Ground shifts (bgGroundPop above), blank frames, path/LOD snaps, and adjacent frames
-      // still fire normally.
-      const blurSpeed = Number.isFinite(prevApp.speedPx) ? 0.5 * (speedVal + prevApp.speedPx) : speedVal;
-      if (blurToBlur && !pathOrSnap && dtMs >= 50 && blurSpeed * (dtMs / 16.67) >= 120) return true;
-      // On Riemann's sphere/ball (clocks-ball-gl), a late frame during continuous motion turns the ball further
-      // between probes and shifts pixel turnover without any pop (n-1213-091017). Forced quality steps
-      // (pathOrSnap), blank frames, and ground shifts still fire cleanly.
-      if (clocksBall && !pathOrSnap && (meta?.moving || meta?.sliding || speedVal > 0) && (dtMs >= 40 || meta?.lateFrame)) return true;
-      if (!isFluid && !blurToBlur && allowScalePop && (hasFg || hasInk)) {
-        const denseFullBleed = srcName === 'pebbles' || ((prevApp.fgCov ?? 0) >= 0.85 && (st.fgCov ?? 0) >= 0.85);
-        if (!denseFullBleed || (Math.abs(dFg) >= 0.12 && Math.abs(dSat) >= 0.04)) {
-          const minRelFg = pathOrSnap ? 0.14 : 0.16, minRelInk = pathOrSnap ? 0.18 : 0.24;
-          const rFg = hasFg ? past(dFg, pathOrSnap ? 0.055 : 0.065, 0.15, prevApp.fgCov, minRelFg) : 0;
-          const rInk = (hasInk && Math.abs(dBgL) <= 0.04 && (Math.min(prevApp.fgCov ?? 1, st.fgCov ?? 1) < 0.25 || Math.abs(dL) >= 0.008))
-            ? past(dInk, pathOrSnap ? 0.008 : MIN_INK_STEP, 0.015, prevApp.inkMass, minRelInk) : 0;
-          if (rInk > rFg) considerChange('thickness-pop', rInk, minRelInk, dInk, 'inkMass');
-          else if (hasFg) considerChange('thickness-pop', rFg, minRelFg, dFg, 'fgCov');
+    if (abruptBlankPop) best = { kind: 'blank-pop', score: 1.0, thresh: 0.5, ratio: 2.0, sign: -1 };
+    else if (partialBlankPop) best = { kind: 'partial-blank-pop', score: st.botBlackFrac, thresh: 0.88, ratio: st.botBlackFrac / 0.88, sign: -1 };
+    else if (was.lumaStd < 0.015 && st.lumaStd < 0.015 && was.lumaMean < 0.05 && st.lumaMean < 0.05) return;
+    else if (groundStep >= 0.012) {
+      raiseMaxima(groundStep, groundStep);
+      emitOrNearMiss(t, 'luma-pop', groundStep, 0.012, { ...fields, dBgL }, {
+        refT: lastPopOfEither(), refWindow: 40,
+        popExtra: { channel: 'ground-luma', direction: dBgL >= 0 ? 'restore' : 'drop', flicker: false, renderPathFrom: was.renderPath, renderPathTo: st.renderPath },
+      });
+      return;
+    } else {
+      const rL = rest('lumaMean'), rFg = rest('fgCov'), rSat = rest('satMean');
+      // (the Clocks are small figures apart from one another: when the pane's shutter comes on or goes off, they cover more of
+      // the picture or less, and are softer or sharper, as a blur must make them. Their light and colour it leaves as they were)
+      const shutterTurn = clocksShutterTurn(srcName, was.renderPath, st.renderPath);
+      if (!isFluid && !shutterTurn && (both('fgCov') || both('inkMass'))) {
+        const denseFullBleed = srcName === 'pebbles' || ((was.fgCov ?? 0) >= 0.85 && (st.fgCov ?? 0) >= 0.85);
+        if (!denseFullBleed || (Math.abs(rFg) >= 0.12 && Math.abs(rSat) >= 0.04)) {
+          const minRelFg = close ? 0.14 : 0.16, minRelInk = close ? 0.18 : 0.24, dInk = rest('inkMass');
+          // (what is lit is told from the ground, and where the two are about as many the meter takes now the one for the ground and
+          // now the other: then the picture has not changed)
+          const byFg = both('fgCov') && (Math.abs(dBgL) <= 0.02 || Math.abs(dL) >= 0.5 * Math.abs(dBgL)) ? past(rFg, close ? 0.055 : 0.065, 0.15, was.fgCov, minRelFg) : 0;
+          const byInk = (both('inkMass') && Math.abs(dBgL) <= 0.04 && (Math.min(was.fgCov ?? 1, st.fgCov ?? 1) < 0.25 || Math.abs(dL) >= 0.008))
+            ? past(dInk, close ? 0.008 : MIN_INK_STEP, 0.015, was.inkMass, minRelInk) : 0;
+          if (byInk > byFg) considerChange('thickness-pop', byInk, minRelInk, dInk);
+          else if (both('fgCov')) considerChange('thickness-pop', byFg, minRelFg, rFg);
         }
       }
 
-      if (!isFluid && allowScalePop && (hasSat || hasOpp)) {
-        const steadyMoving = Boolean(meta?.moving && !pathOrSnap);
-        const flat = Math.abs(dL) < 0.015 && Math.abs(dHF) < 0.015 && Math.abs(dFine) < 0.015;
-        const minRelSat = steadyMoving ? (flat ? 0.45 : 0.28) : (pathOrSnap ? 0.15 : 0.18);
-        const rSat = hasSat ? past(dSat, steadyMoving ? (flat ? 0.08 : 0.04) : (pathOrSnap ? 0.020 : 0.024), 0.06, prevApp.satMean, minRelSat) : 0;
-        const minOpp = steadyMoving ? (flat ? 0.14 : 0.075) : (pathOrSnap ? 0.022 : 0.032), rOpp = hasOpp ? dOpp / minOpp : 0;
-        const allowBlkChroma = !meta?.moving || (Number.isFinite(meta?.stepPx) && meta.stepPx < 0.05 && !meta?.sliding) || (!Number.isFinite(meta?.stepPx) && pathOrSnap);
-        const minBlk = pathOrSnap ? 0.06 : 0.095, rBlk = (allowBlkChroma && blkChromaDelta > 0 && blkColorDelta >= minBlk) ? blkChromaDelta / minBlk : 0;
-        const signC = (dSat !== 0 ? dSat : (dRg + dYb)) >= 0 ? 1 : -1;
-        if (rBlk >= rSat && rBlk >= rOpp && rBlk > 0) consider('chroma-pop', blkChromaDelta, minBlk, signC, blkChromaDelta, NaN);
-        else if (rOpp > rSat) consider('chroma-pop', dOpp, minOpp, signC, dOpp, NaN);
-        else if (hasSat) considerChange('chroma-pop', rSat, minRelSat, dSat, 'satMean');
+      if (!isFluid && (both('satMean') || both('rgMean'))) {
+        const minRelSat = close ? 0.15 : 0.18, minOpp = close ? 0.022 : 0.032, minBlk = known ? 0.06 : 0.095;
+        const bySat = both('satMean') ? past(rSat, close ? 0.020 : 0.024, 0.06, was.satMean, minRelSat) : 0;
+        const dOpp = both('rgMean') && both('ybMean') ? unblurred(i, unexplained(i, fields.dOpp, 'rgMean', 'ybMean'), 'rgMean', 'ybMean') : 0, byOpp = dOpp / minOpp;
+        // (a block of the picture is told apart from its motion only where there is none)
+        const stands = !st.moved || (samePace && meta?.stepPx < 0.05 && !st.self && !meta.sliding && !meta.zooming);
+        const byBlk = stands && blkColorDelta >= minBlk ? blkChromaDelta / minBlk : 0;
+        const signC = fields.dSat !== 0 ? fields.dSat : dRg + dYb;
+        if (byBlk >= bySat && byBlk >= byOpp && byBlk > 0) consider('chroma-pop', blkChromaDelta, minBlk, signC);
+        else if (byOpp > bySat) consider('chroma-pop', dOpp, minOpp, signC);
+        else if (both('satMean')) considerChange('chroma-pop', bySat, minRelSat, rSat);
       }
 
-      if (hasDiscMask && discInside(meta) && hasRim && !meta?.zooming && (st.rimContrast >= 0.03 || prevApp.rimContrast >= 0.03 || (hasOuterRim && (st.outerRimContrast >= 0.03 || prevApp.outerRimContrast >= 0.03)) || hasOuterRimPeak)) {
-        const flMov = drifts && meta?.moving;
-        const minRSat = pathOrSnap ? 0.15 : (flMov ? 0.45 : 0.20), minRC = pathOrSnap ? 0.15 : (flMov ? 0.45 : 0.18), minROut = pathOrSnap ? 0.14 : (flMov ? 0.45 : 0.18);
-        const rRimSat = past(dRimSat, flMov ? 0.050 : 0.022, 0.05, prevApp.rimSat, minRSat);
-        const rRimC = Math.min(past(dRimC, flMov ? 0.055 : 0.018, 0.05, prevApp.rimContrast, minRC), Math.max(Math.abs(dRimL) / (flMov ? 0.050 : 0.015), Math.abs(dRimFg) / 0.06));
-        const rOuterC = hasOuterRim ? Math.min(past(dOuterRimC, pathOrSnap ? 0.015 : (flMov ? 0.055 : 0.018), 0.04, prevApp.outerRimContrast, minROut), Math.max(Math.abs(dOuterRimL) / (flMov ? 0.050 : 0.012), Math.abs(dOuterRimSat) / (flMov ? 0.050 : 0.018))) : 0;
-        const minPeak = pausedFluid ? 0.08 : 0.22, absPeakMin = pausedFluid ? 0.045 : 0.08;
-        const rRimPeak = (!drifts && hasRimPeak) ? past(dRimPeak, absPeakMin, 0.20, prevApp.rimPeakLuma, minPeak) : 0;
-        const rOuterPeak = (!drifts && hasOuterRimPeak) ? past(dOuterRimPeak, absPeakMin, 0.20, prevApp.outerRimPeakLuma, minPeak) : 0;
-        if (rOuterPeak >= rRimPeak && rOuterPeak > rOuterC && rOuterPeak > rRimSat && rOuterPeak > rRimC) considerChange('rim-intensity-pop', rOuterPeak, minPeak, dOuterRimPeak, 'outerRimPeakLuma');
-        else if (rRimPeak > rOuterC && rRimPeak > rRimSat && rRimPeak > rRimC) considerChange('rim-intensity-pop', rRimPeak, minPeak, dRimPeak, 'rimPeakLuma');
-        else if (rOuterC > rRimSat && rOuterC > rRimC) considerChange('rim-intensity-pop', rOuterC, minROut, dOuterRimC, 'outerRimContrast');
-        else if (rRimSat >= rRimC) considerChange('rim-intensity-pop', rRimSat, minRSat, dRimSat, 'rimSat');
-        else considerChange('rim-intensity-pop', rRimC, minRC, dRimC, 'rimContrast');
+      const brightEnough = (k) => both(k) && Math.max(st[k], was[k]) >= 0.20, hasOuterRim = both('outerRimContrast');
+      if (onDisc(meta) && discInside(meta) && hasRim && !meta?.zooming && !shutterTurn
+        && (Math.max(st.rimContrast, was.rimContrast) >= 0.03 || (hasOuterRim && Math.max(st.outerRimContrast, was.outerRimContrast) >= 0.03) || brightEnough('outerRimPeakLuma'))) {
+        const minRSat = close ? 0.15 : 0.20, minRC = close ? 0.15 : 0.18, minROut = close ? 0.14 : 0.18;
+        const dRimSat = rest('rimSat'), dRimC = rest('rimContrast'), dOuterC = rest('outerRimContrast');
+        const byRimSat = past(dRimSat, 0.022, 0.05, was.rimSat, minRSat);
+        const byRimC = Math.min(past(dRimC, 0.018, 0.05, was.rimContrast, minRC), Math.max(Math.abs(rest('rimLuma')) / 0.015, Math.abs(rest('rimCov')) / 0.06));
+        const byOuterC = hasOuterRim ? Math.min(past(dOuterC, close ? 0.015 : 0.018, 0.04, was.outerRimContrast, minROut), Math.max(Math.abs(rest('outerRimLuma')) / 0.012, Math.abs(rest('outerRimSat')) / 0.018)) : 0;
+        const pausedFluid = isFluid && Boolean(meta?.paused), minPeak = pausedFluid ? 0.08 : 0.22, absPeakMin = pausedFluid ? 0.045 : 0.08;
+        const byPeak = (k) => (!st.self && brightEnough(k) ? past(unblurred(i, unexplainedPeak(i, k), k), absPeakMin, 0.20, was[k], minPeak) : 0);
+        const byRimPeak = byPeak('rimPeakLuma'), byOuterPeak = byPeak('outerRimPeakLuma'), most = Math.max(byRimSat, byRimC, byOuterC, byRimPeak, byOuterPeak);
+        if (most === byOuterPeak && most > 0) considerChange('rim-intensity-pop', most, minPeak, change('outerRimPeakLuma'));
+        else if (most === byRimPeak && most > 0) considerChange('rim-intensity-pop', most, minPeak, change('rimPeakLuma'));
+        else if (most === byOuterC) considerChange('rim-intensity-pop', most, minROut, dOuterC);
+        else if (most === byRimSat) considerChange('rim-intensity-pop', most, minRSat, dRimSat);
+        else considerChange('rim-intensity-pop', most, minRC, dRimC);
       }
 
-      const lumaSign = (both('lumaContrast') && Math.abs(st.lumaContrast - prevApp.lumaContrast) >= 0.015)
-        ? (st.lumaContrast >= prevApp.lumaContrast ? 1 : -1) : (dL >= 0 ? 1 : -1);
-      if ((!isFluid || pausedFluid) && allowScalePop) {
-        const hasAux = Math.abs(dFg) >= 0.05 || Math.abs(dSat) >= 0.02 || pathOrSnap, lThresh = hasAux ? 0.026 : 0.045;
-        const rLuma = Math.max(Math.abs(dL) / 0.045, hasAux ? Math.abs(dL) / 0.026 : Math.min(Math.abs(dL) / 0.026, Math.max(Math.abs(dFg) / 0.05, Math.abs(dSat) / 0.02)));
-        consider('luma-pop', rLuma * lThresh, lThresh, lumaSign, dL, prevDelta('lumaMean'));
-      } else if (!meta?.zooming && Math.abs(dL) >= 0.12) {
-        consider('luma-pop', Math.abs(dL), 0.12, lumaSign, dL, prevDelta('lumaMean'));
+      const dContrast = change('lumaContrast'), hasAux = Math.abs(rFg) >= 0.05 || Math.abs(rSat) >= 0.02 || known, minL = hasAux ? 0.026 : 0.045;
+      // (the finer measure is for a pair whose motion its neighbours tell. The Jets are looked at in pairs that stand alone)
+      const told = !st.moved || nextTo(looks[i - 1]) || nextTo(looks[i + 1]);
+      const byLuma = close ? Math.abs(rL) / (told ? Math.min(0.026, Math.max(LEAST_LIGHT, LIGHT_STEP * was.lumaMean)) : 0.026) : hasAux ? Math.abs(rL) / 0.026 : Math.max(Math.abs(rL) / 0.045, Math.min(Math.abs(rL) / 0.026, Math.max(Math.abs(rFg) / 0.05, Math.abs(rSat) / 0.02)));
+      considerChange('luma-pop', byLuma, minL, Math.abs(dContrast) >= 0.015 ? dContrast : dL);
+
+      if (!isFluid && !shutterTurn) {
+        const dFine = rest('meanFine'), fineAbsMin = lodOrZoomSnap ? 0.018 : 0.028, fineRelMin = lodOrZoomSnap ? 0.16 : 0.22;
+        const byFine = Math.min(past(dFine, fineAbsMin, 0.035, was.meanFine, fineRelMin), (known || meta?.zooming) ? Infinity : Math.max(Math.abs(rL) / 0.02, Math.abs(rSat) / 0.018));
+        considerChange('sharpness-pop', byFine, fineRelMin, dFine);
       }
 
-      if (!isFluid && allowScalePop) {
-        const relFine = Math.abs(dFine) / Math.max(0.035, prevApp.meanFine);
-        const fineAbsMin = lodOrZoomSnap ? 0.018 : 0.028;
-        const fineRelMin = lodOrZoomSnap ? 0.16 : 0.22;
-        const rSharp = Math.min(Math.abs(dFine) / fineAbsMin, relFine / fineRelMin, (pathOrSnap || meta?.zooming) ? Infinity : Math.max(Math.abs(dL) / 0.02, Math.abs(dSat) / 0.018));
-        considerChange('sharpness-pop', rSharp, fineRelMin, dFine, 'meanFine');
-      }
-
-      if (!isFluid && both('diagAniso') && both('hvAniso')) {
-        const dDiag = st.diagAniso - prevApp.diagAniso, dHv = st.hvAniso - prevApp.hvAniso, useDiag = Math.abs(dDiag) >= Math.abs(dHv);
-        const rStruct = Math.min(Math.max(Math.abs(dDiag), Math.abs(dHv)) / 0.24, Math.max(st.meanEdge, prevApp.meanEdge) / 0.04);
-        considerChange('structure-pop', rStruct, 0.24, useDiag ? dDiag : dHv, useDiag ? 'diagAniso' : 'hvAniso');
+      if (!isFluid && !shutterTurn && samePace && both('diagAniso') && both('hvAniso')) {
+        const dDiag = rest('diagAniso'), dHv = rest('hvAniso'), d = Math.abs(dDiag) >= Math.abs(dHv) ? dDiag : dHv;
+        considerChange('structure-pop', Math.min(Math.abs(d) / 0.24, Math.max(st.meanEdge, was.meanEdge) / 0.04), 0.24, d);
       }
     }
 
-    const appFields = { dL, dHF, dFine, dFg, dInk, dSat, dOpp, blkColorDelta, dRimL, dRimSat, dRimC, dOuterRimC, speedPx: speedVal, ppt: pptVal };
-
-    if (uncertainThickness) {
-      pushNearMiss({ t: nowT, ...uncertainThickness, ...appFields, suppressed: true });
-    }
+    if (uncertainThickness) pushNearMiss({ t, ...uncertainThickness, ...fields, suppressed: true });
 
     if (best) {
-      const sign = best.sign || 0, isOpposite = sign !== 0 && lastAppPop !== null && sign === -lastAppPop.sign;
-      raiseMaxima(best.score, Math.abs(dL), Math.abs(dHF), Math.abs(dFine));
-      const dtLastPop = lastAppPop ? nowT - lastAppPop.t : Infinity;
-      const prevRevs = lastAppPop?.recentReversals ? lastAppPop.recentReversals.filter((rt) => nowT - rt <= 800) : [];
-      if (isOpposite && dtLastPop <= 800) prevRevs.push(nowT);
+      const sign = best.sign, isOpposite = lastAppPop !== null && sign === -lastAppPop.sign;
+      raiseMaxima(best.score, Math.abs(dL), Math.abs(fields.dHF), Math.abs(fields.dFine));
+      const dtLastPop = lastAppPop ? t - lastAppPop.t : Infinity;
+      const prevRevs = lastAppPop?.recentReversals ? lastAppPop.recentReversals.filter((rt) => t - rt <= 800) : [];
+      if (isOpposite && dtLastPop <= 800) prevRevs.push(t);
       const flicker = Boolean((isOpposite && dtLastPop <= 320 && !meta?.restSnap) || prevRevs.length >= 2);
-      const midMotion = Boolean(meta?.moving || meta?.sliding || meta?.zooming || speedVal > 0);
       const explicitSwitchKind = (hintStr === 'drs-snap' || hintStr === 'lod-switch' || hintStr === 'quality-switch') ? hintStr : (meta?.lodChanged ? 'lod-switch' : (meta?.zoomSettled ? 'quality-switch' : ''));
-      const popKind = (flicker && midMotion && !meta?.restSnap) ? 'flicker-pop' : (explicitSwitchKind || best.kind);
-      const emitted = emitOrNearMiss(nowT, popKind, best.score, best.thresh, appFields, {
+      const popKind = (flicker && st.going && !meta?.restSnap) ? 'flicker-pop' : (explicitSwitchKind || best.kind);
+      const emitted = emitOrNearMiss(t, popKind, best.score, best.thresh, fields, {
         refT: lastPopOfEither(),
         refWindow: isOpposite ? 40 : REFRACTORY_MS,
-        popExtra: { channel: best.kind, direction: sign >= 0 ? 'restore' : 'drop', flicker, renderPathFrom: prevRenderPath, renderPathTo: curRenderPath },
+        popExtra: { channel: best.kind, direction: sign >= 0 ? 'restore' : 'drop', flicker, renderPathFrom: was.renderPath, renderPathTo: st.renderPath },
       });
-      if (emitted) lastAppPop = { t: nowT, channel: best.kind, sign, recentReversals: prevRevs };
+      if (emitted) lastAppPop = { t, channel: best.kind, sign, recentReversals: prevRevs };
     } else if (bestNear && bestNear.ratio >= 0.65) {
       raiseMaxima(bestNear.score);
-      pushNearMiss({ t: nowT, kind: bestNear.kind, score: bestNear.score, thresh: bestNear.thresh, dL, dHF, dFine, dFg, dSat, dRimL, dRimSat, dRimC, speedPx: speedVal, ppt: pptVal, suppressed: false, reason: 'below-threshold' });
+      pushNearMiss({ t, kind: bestNear.kind, score: bestNear.score, thresh: bestNear.thresh, ...fields, suppressed: false, reason: 'below-threshold' });
     }
-    return true;
   }
 
   function applySpatialSnapshot(st, nowT, meta = null, opts = {}) {
-    prevLumaMean = spatial.lumaMean; prevMeanEdge = spatial.meanEdge;
     spatial.valid = true;
     for (const k of SPATIAL_NUMERIC_KEYS) {
       if (k === 'seamScore') { if (Number.isFinite(st.seamScore)) spatial.seamScore = st.seamScore; }
@@ -827,31 +927,11 @@ export function createFidelityTracker({
     imageSamples++;
     imageSource = opts.isPixelProbe ? 'canvas' : 'gpu';
 
-    fineHist[0] = fineHist[1]; fineHist[1] = fineHist[2]; fineHist[2] = st.meanFine; fineHistCount += 1;
-    if (fineHistCount >= 3 && !opts.skipZoomPop) {
-      const e2 = fineHist[0], e1 = fineHist[1], e0 = fineHist[2], d1 = e0 - e1, d2 = d1 - (e1 - e2);
-      const relStep = Math.abs(d1) / Math.max(0.035, e1);
-      // (the Clocks' picture is drawn one way only, and the one switch it knows is its shutter coming on or going
-      // off: for a few looks after it the page still says so, and a step of fine detail in them is the blur finding
-      // its length as the hand finds its speed. 3333 at a phone's size, dragged slowly to and fro: the look after each
-      // turn of the hand was a quarter softer than the look at it, and was counted at every pass.)
-      const fineSrc = String(opts?.source || source || '');
-      const shutterSaid = usesScrollLayout(fineSrc) && meta?.causeHint === 'render-path-switch';
-      const isZoomCtx = Boolean(meta?.zooming || (QUALITY_HINT_RE.test(meta?.causeHint || '') && !shutterSaid) || (nowT - lastZoomAt <= 450))
-        && !clocksShutterTurn(fineSrc, String(prevApp?.renderPath || ''), String(meta?.renderPath || ''));
-      const zFields = { dL: Math.abs(spatial.lumaMean - prevLumaMean), dHF: Math.abs(spatial.meanEdge - prevMeanEdge), dFine: Math.abs(d1), d2Fine: d2, speedPx: Math.max(0, meta?.flowPx ?? meta?.speedPx ?? 0), ppt: meta?.ppt ?? ppt };
-      if (isZoomCtx && Math.abs(d1) >= 0.016 && relStep >= 0.22 && Math.abs(d2) >= 0.014) {
-        const zScore = Math.min(1.5, relStep * 0.85);
-        const kind = QUALITY_HINT_RE.test(meta?.causeHint || '') ? meta.causeHint : (d1 > 0 ? 'zoom-sharpen-pop' : 'zoom-blur-pop');
-        raiseMaxima(zScore, 0, 0, Math.abs(d1));
-        emitOrNearMiss(nowT, kind, zScore, 0.22, zFields, { popExtra: { direction: d1 > 0 ? 'sharpen' : 'blur' } });
-      } else if (isZoomCtx && relStep >= 0.14) {
-        const zScore = Math.min(1.5, relStep * 0.85);
-        raiseMaxima(zScore);
-        pushNearMiss({ t: nowT, kind: d1 > 0 ? 'zoom-sharpen-pop' : 'zoom-blur-pop', score: zScore, thresh: 0.22, ...zFields, suppressed: false, reason: 'below-threshold' });
-      }
-    }
     evaluateAppearancePop(st, nowT, meta, opts);
+    // (what these find must last for some looks, and each of their counts was set for looks a tenth of a second apart, not for a
+    // look at every picture)
+    if (meta?.picture && Math.abs(nowT - lastLookedThrough) < LOOK_THROUGH_MS) return;
+    lastLookedThrough = nowT;
     evaluateVisualAnomalies(st, nowT, opts, meta);
   }
 
@@ -920,7 +1000,7 @@ export function createFidelityTracker({
     exposurePx = Number.isFinite(exposedStep) ? Math.max(0, exposedStep) : 0;
     motionSoft = exposurePx >= (motionSoft ? 2 : 2.5);
     const nextSrc = String(src || '');
-    if (nextSrc !== source) { prevApp = null; prevApp2 = null; lastAppPop = null; }
+    if (nextSrc !== source) dropLooks();
     source = nextSrc;
     regionPpt = readRegionPpt(regions, peakRegionPpt);
     // Metrics can be read again at flush. Never count that as another
@@ -992,7 +1072,7 @@ export function createFidelityTracker({
       // (and a look at a turning ball's marks alone, on black, disc.js, is compared with its like: beside one at the print the
       // ground went out, a pop where nothing had changed, and whether it was counted hung on when the card was ready)
       const nextSrc = String(opts.source || ''), marksOnly = Boolean(opts.marksOnly);
-      if (nextSrc !== source || marksOnly !== ofMarks) { prevApp = null; prevApp2 = null; lastAppPop = null; clearPausedStars(); }
+      if (nextSrc !== source || marksOnly !== ofMarks) { dropLooks(); clearPausedStars(); }
       source = nextSrc; ofMarks = marksOnly;
     }
     const age = nowT - pendingHintAt;
@@ -1008,9 +1088,9 @@ export function createFidelityTracker({
       isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isCircularOrRosette: Boolean(opts.isCircularOrRosette),
       discMask: opts.discMask || null, moving: Boolean(opts.moving), paused: Boolean(opts.paused), motionOnset: Boolean(opts.motionOnset), restSnap: Boolean(opts.restSnap),
       blurChanged: Boolean(opts.blurChanged), drsChanged: Boolean(opts.drsChanged), lodChanged, zoomSettled,
-      zooming: Boolean(opts.zooming), sliding: Boolean(opts.sliding),
+      zooming: Boolean(opts.zooming), sliding: Boolean(opts.sliding), alive: Boolean(opts.alive),
       blurActive: Boolean(opts.blurActive), renderPath: opts.renderPath ? String(opts.renderPath) : '', causeHint: activeHint,
-      drsScale: opts.drsScale, stepPx: opts.stepPx, ppt: opts.ppt !== undefined ? opts.ppt : ppt,
+      drsScale: opts.drsScale, stepPx: opts.stepPx, picture: opts.picture, ppt: opts.ppt !== undefined ? opts.ppt : ppt,
     };
     applySpatialSnapshot(parsed, nowT, meta, { skipZoomPop: !enableZoomPop, skipBlank: Boolean(opts.skipBlank), isPixelProbe: true, isUhPlane: Boolean(opts.isUhPlane), source: opts.source || source });
     return parsed;
@@ -1038,10 +1118,10 @@ export function createFidelityTracker({
     pendingHint = ''; pendingHintFrames = 0; drsSnaps.reset();
     blankStreak = partialBlankStreak = uhpTopBlurStreak = whiteSwathStreak = centerBlurStreak = seamStreak = 0;
     empiricalBlurGrade = null;
-    prevApp2 = lastAppPop = null;
+    lastAppPop = null;
     clearPausedStars();
   }
-  function dropFineHistory() { fineHist[0] = fineHist[1] = fineHist[2] = 0; fineHistCount = 0; }
+  function dropLooks() { looks.length = batches.length = 0; lastAppPop = null; lastLookedThrough = -Infinity; }
 
   function suppress(ms = 350, opts = null) {
     if (!opts?.keepGeneratorLine) previousLine = null;
@@ -1051,8 +1131,7 @@ export function createFidelityTracker({
     if (!opts?.keepGhostMotion) ghosts.suppress(until);
     suppressEpoch += 1; keepBlankWatchActive = keepBlankWatch;
     glPipe.onSuppress(suppressEpoch);
-    dropPendingLooks(); dropFineHistory();
-    prevApp = null;
+    dropPendingLooks(); dropLooks();
     if (!keepBlankWatch) { prevValidLumaStd = 0; hadValidFrame = false; }
     pictureCadence.suppress(until); cameraCadence.suppress(until);
   }
@@ -1080,7 +1159,8 @@ export function createFidelityTracker({
     anomalyCount = blankFrames = blankProbes = 0;
     dropPendingLooks();
     hadValidFrame = keepBlankWatchActive = false;
-    if (!spatial.valid) prevApp = null;
+    looks.splice(0, spatial.valid ? looks.length - 1 : looks.length);
+    batches.length = 0;
     ghosts.reset();
     lastScore = maxScore = maxDL = maxDHF = maxDFine = 0;
     cameraCadence.reset();
@@ -1089,7 +1169,7 @@ export function createFidelityTracker({
   function resetMetrics() {
     previousLine = null;
     aliasWindow++;
-    dropPendingLooks(); dropFineHistory();
+    dropPendingLooks(); dropLooks();
     glPipe.onSuppress(++suppressEpoch);
     // A different chart, print, pane or model has its own settled checks.
     // A recent alert on the old view cannot suppress the first one here.
@@ -1105,7 +1185,6 @@ export function createFidelityTracker({
     prevValidLumaStd = 0;
     resetImageWindow();
     Object.assign(spatial, makeDefaultSpatial());
-    prevApp = null;
     ghosts.reset();
     pictureCadence.resetWindow();
   }
@@ -1113,12 +1192,13 @@ export function createFidelityTracker({
   const episodeWorstPpt = () => reportWorstPpt ?? curWorstPpt;
 
   function get(options) {
+    judgeLooks(nowFn());
     const episode = Boolean(options?.episode);
     const reportRegions = episode && Object.keys(peakRegionPpt).length > 0;
     const cadenceSnap = pictureCadence.snapshot(episode);
     return {
       generation, ghostGeneration: ghosts.generation(), ghostSerial: ghosts.serial(),
-      pops, grade: effectiveGrade(), ppt, pptEma,
+      pops, popRule, grade: effectiveGrade(), ppt, pptEma,
       worstPpt: episode ? episodeWorstPpt() : worstPpt, simPpt, exposurePx, motionSoft,
       ...(dyeFootprintCssPx !== null && { dyeFootprintCssPx }),
       ...(episode && peakDyeFootprintCssPx !== null && { peakDyeFootprintCssPx }),
@@ -1153,7 +1233,7 @@ export function createFidelityTracker({
       pboKicks: () => glPipe.getKickCount(),
       // Per-frame queries read the live values. Only a full report needs copies of the histories and spatial metrics.
       readFidelityGrade: note => note(effectiveGrade(), episodeWorstPpt() ?? ppt),
-      grade: effectiveGrade, pops: () => pops, ppt: () => ppt, drsScale: () => drsScale, hasValidSpatial: () => spatial.valid,
+      grade: effectiveGrade, pops: () => { judgeLooks(nowFn()); return pops; }, ppt: () => ppt, drsScale: () => drsScale, hasValidSpatial: () => spatial.valid,
       noteLocalFigurePop: detail => noteVisualFault('local-figure-pop', detail),
       noteLabelJump: detail => noteVisualFault('feature-label-jump', detail),
       observeGeneratorLine,

@@ -121,7 +121,7 @@ test('steady Play reports a short step and matching jump after normal speed retu
     const confirmed = advance(1);
     assert.ok(confirmed.jerk && !confirmed.stall);
     advance(1);
-    assert.equal(meter.pops(), 1);
+    assert.equal(meter.pops(), 0);                                   // (it reads no picture: a pop is one that steps)
     const [event] = events();
     assert.equal(event.kind, 'motion-cadence-jerk');
     assert.equal(event.sawtooth, true);
