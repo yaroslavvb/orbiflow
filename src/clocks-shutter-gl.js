@@ -265,9 +265,10 @@ export function createClocksShutter(under, ready = null) {
     context: open, specs: [[VERT, FRAG, { label: 'clocks-shutter' }]],
     furnish: ([P]) => [() => furnish(P), firstDraw, intoPicture(firstDraw), intoPicture(overPicture), () => { layer?.(gl, ready); }],
   });
-  const canDraw = () => !!made.ask(ready) && !!gl;
+  const canDraw = () => !!made.ask(ready);
   const prepare = (mesh = null) => { layer = mesh || layer; return canDraw() && (!mesh || mesh(gl, ready) !== null); };
   function open() {
+    if (gl) return gl.isContextLost() ? null : gl;
     if (typeof document === 'undefined' || !under || !under.parentElement) return null;
     cv = document.createElement('canvas');
     cv.className = 'clocks clocks-gl';
@@ -279,8 +280,11 @@ export function createClocksShutter(under, ready = null) {
     gl = cv.getContext('webgl2', options) || cv.getContext('webgl', options);
     if (!gl) { cv.remove(); return null; }
     fence = createGpuFenceTracker(gl);
-    // (a context that is lost is not opened again: the turning sphere is sharp from then on)
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; shown = false; cv.hidden = true; overlayTex = null; overlayTexW = 0; overlayTexH = 0; fence.onContextLost(); });
+    // (made ahead, it can be taken away before its first picture, as an iPad does with a page that was put away: the turning
+    // sphere is sharp until it is given back)
+    const anew = () => { made.forget(); if (ready) ready(); };
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; target = shortTex = shortTarget = overlayTex = null; shortW = shortH = 0; fence.onContextLost(); anew(); });
+    cv.addEventListener('webglcontextrestored', () => { fence.reinit(gl); anew(); });
     return gl;
   }
   function furnish(P) {

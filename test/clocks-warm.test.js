@@ -219,6 +219,22 @@ test('the sphere shutter stays hidden while warming and reuses its context and t
   assert.equal(lenses.length, 1);
 });
 
+test('the sphere shutter\'s context taken away and given back: the turning sphere is sharp meanwhile, and exposed again after', async t => {
+  const { sphere, view, sync, run } = await setup(t, '532', 'globe');
+  const turned = () => { sync({ rest: false, motion: { kind: 'S', open: 1/60, omega: { wx: 1, wy: 0, wz: 0, radPerSec: 1 } } }); return [view.state().shutter, sphere.canvas.hidden]; };
+  const later = async () => { for (let i = 0; i < 40; i++) { run(); await new Promise(setImmediate); } };
+  sync(); run(); run();
+  assert.deepEqual(turned(), ['own', false]);
+  sphere.isContextLost = () => true; sphere.canvas.dispatchEvent(new Event('webglcontextlost'));
+  turned(); await later();
+  assert.deepEqual(turned(), ['', true]);
+  sphere.isContextLost = () => false; sphere.canvas.dispatchEvent(new Event('webglcontextrestored'));
+  const targets = t.mock.method(sphere, 'createFramebuffer');
+  turned(); await later();
+  assert.deepEqual(turned(), ['own', false]);
+  assert.ok(targets.mock.callCount() > 0, 'into targets of the new context');
+});
+
 test('each long globe shutter spans the whole frame in evenly spaced midpoint samples', () => {
   let previous = 0;
   for (let taps = 24; taps <= 96; taps++) {

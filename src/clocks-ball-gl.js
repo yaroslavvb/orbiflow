@@ -512,12 +512,17 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     },
   });
   function open() {
+    if (gl) return gl.isContextLost() ? null : gl;
     if (typeof document === 'undefined' || !under || !under.parentElement) return null;
     cv = document.createElement('canvas');
     cv.className = 'clocks clocks-gl clocks-ball'; cv.setAttribute('aria-hidden', 'true'); cv.hidden = true;
     gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });   // (kept between pictures: the page's probe of what is shown looks when it has time)
-    // (a context that is lost is not opened again: the other painter draws from then on)
-    if (gl) cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; shown = false; cv.hidden = true; cellStamp = null; was = null; if (fence) fence.onContextLost(); });
+    if (!gl) return null;
+    // (made ahead, it can be taken away before its first picture, as an iPad does with a page that was put away: the scrolls
+    // are laid until it is given back)
+    const anew = () => { cellOf = cellStamp = was = null; made.forget(); if (ready) ready(); };
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; if (fence) fence.onContextLost(); anew(); });
+    cv.addEventListener('webglcontextrestored', anew);
     return gl;
   }
   function furnish() {
@@ -686,7 +691,7 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     }
     for (let j = 0; j < 3; j++) { Ts[2 * j] = pRaw[2 * j] - fx; Ts[2 * j + 1] = pRaw[2 * j + 1] - fy; }
   }
-  const canDraw = () => !!made.ask(ready) && !!gl && !gl.isContextLost();
+  const canDraw = () => !!made.ask(ready) && !gl.isContextLost();
   function draw(o) {
     const { W, H, dpr, G } = o, w = Math.round(W * dpr), h = Math.round(H * dpr);
     if (!G || (G.chartId !== PROJ_ID && G.chartId !== RIEMANN_ID) || !(w > 2 && h > 2) || !canDraw() || !lay(o.set)) return false;

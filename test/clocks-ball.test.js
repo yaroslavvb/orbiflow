@@ -16,6 +16,8 @@ import { SCROLL, buildClocks, clockAt, inScroll, alongScroll, frameAt } from '..
 import { bakeScroll, edgeAt, flatCell, cellAt, frontAt, momentsOf, scaleOf, BAKE_HALF, createBallPainter } from '../src/clocks-ball-gl.js';
 import { softEnd, exposureSteps } from '../src/exposure.js';
 import { shaderCompile } from '../src/shader-compile.js';
+import { createProxyMockGl } from './_gl-mock.js';
+import { made } from './support/made.js';
 
 tcSetRetryMs(0);
 function lay(model, text) {
@@ -313,4 +315,29 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
   assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Griem, V: [1, 0, 0.24, 0, 1, 0, 0, 0, 1], kinds: kRest3, still: false, dark: true, ground: [19, 19, 23], shutter: 0, open: 0.0167, period: 6, at: 250 }), true);
   assert.equal(uniforms.get('uTaps'), 0);
   assert.equal(uniforms.get('uDPhi'), 0);
+});
+
+// (an iPad takes the contexts of a page that was put away. This one is there before its first picture, so it can be taken before it too:
+// the ball was then never drawn again until the page was opened anew)
+test('its context taken away and given back: the page is asked for its picture anew each time, and the ball is there again', async (t) => {
+  const { euclidChartGeom } = await import('../src/euclid-chart.js');
+  let taken = false, asked = 0;
+  const cv = Object.assign(new EventTarget(), { setAttribute() {}, getContext: () => gl }), card = createProxyMockGl(), gl = new Proxy(card, { get: (o, k) => (k === 'isContextLost' ? () => taken : o[k]) });
+  const old = globalThis.document;
+  t.after(() => { if (old === undefined) delete globalThis.document; else globalThis.document = old; });
+  globalThis.document = { createElement: () => cv };
+  const set = lay('*2222'), kinds = [{ ink: [0.95, 0.55, 0.2], ph: 0.5 }];
+  const P = createBallPainter({ parentElement: { insertBefore() {} } }, { scrolls: () => ({ set, kinds }), ready: () => { asked++; } });
+  const drawn = () => P.draw({ set, W: 443, H: 771, dpr: 2, G: euclidChartGeom('riemann', 443, 771, { subtype: 'wallpaper', zoom: 1 }), V: [1, 0, 0, 0, 1, 0, 0, 0, 1], kinds, still: true, dark: true, ground: [19, 19, 23], shutter: 2, at: 0 });
+  for (const seen of [false, true]) {                    // (before its first picture, and while it shows one)
+    assert.ok(await made(P.prepare));
+    if (seen) assert.deepEqual([drawn(), P.isShown()], [true, true]);
+    const before = P.stats(), was = asked;
+    taken = true; cv.dispatchEvent(new Event('webglcontextlost'));
+    assert.deepEqual([await made(P.prepare), drawn(), P.isShown(), cv.hidden, asked > was], [false, false, false, true, true], 'the scrolls are laid meanwhile');
+    taken = false; cv.dispatchEvent(new Event('webglcontextrestored'));
+    assert.ok(await made(P.prepare), 'made anew');
+    assert.deepEqual([drawn(), P.isShown(), P.stats().cells > before.cells], [true, true, true], 'and what stood on the card is laid there again');
+    P.hide();
+  }
 });
