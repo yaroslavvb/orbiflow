@@ -431,7 +431,8 @@ test('where the browser says when a program is done, the picture that attaches t
 });
 
 // (random walks through the built page, Thu 24 Dec 2026: after a loss the meter went on with programs of the lost life, or, lost while they
-// were being linked, read nothing until a reload)
+// were being linked, read nothing until a reload. What it made is let go of while the context is lost: one that is back says INVALID_OPERATION to a
+// delete of it, and the page's own look for such errors, page-meter.js glErrorCheckTask, reports that as a fault of the picture)
 test('a context that was taken away and given back is taken hold of anew, one too that went while the programs were being linked', async () => {
   const { shaderCompile } = await import('../src/shader-compile.js');
   const { createPageMeter } = await import('../src/page-meter.js');
@@ -440,7 +441,8 @@ test('a context that was taken away and given back is taken hold of anew, one to
     let done = !linking, lost = false, emptyVao = { life: 1 };
     if (linking) gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: DONE } : null);
     gl.getProgramParameter = (p, key) => (key === DONE ? done : param(p, key));
-    gl.isContextLost = () => lost;
+    gl.isContextLost = () => lost; gl.canvas = new EventTarget();
+    const deletes = () => Object.keys(gl.stats).reduce((n, k) => n + (/Deleted$/.test(k) ? gl.stats[k] : 0), 0);
     const meter = createPageMeter({ getMotionPacer: () => ({ snapshot: () => ({ hz: 60, div: 1 }), hz: () => 60, div: () => 1, drawHz: () => 60 }), isDark: () => false, getSkipLog: () => null, getTimes: () => null });
     const picture = () => meter.ensureFidelityGlAttached({ getGlContext: () => ({ gl, emptyVao }) }), begun = async (n) => { for (let i = 0; i < 60 && gl.stats.programsCreated < n; i++) await new Promise((r) => setTimeout(r, 5)); return gl.stats.programsCreated; };
     picture();
@@ -448,11 +450,13 @@ test('a context that was taken away and given back is taken hold of anew, one to
     picture(); picture();
     assert.equal(gl.stats.programsCreated, programs, 'once for one life of the context');
     assert.equal(meter.fidelity.get().gpuReady, !linking);
-    lost = true;
+    lost = true; gl.canvas.dispatchEvent(new Event('webglcontextlost'));
     await shaderCompile.whenIdle();
     lost = false; emptyVao = { life: 2 };
+    const gone = deletes();
     picture();
     assert.equal(await begun(2 * programs), 2 * programs, 'and once more for the next');
+    assert.equal(deletes(), gone, 'and nothing of the first is deleted in the second');
     done = true;
     await shaderCompile.whenIdle();
     picture();

@@ -377,8 +377,10 @@ export function createPageMeter(deps) {
   function ensureFidelityGlAttached(fluid) {
     const ctxGl = fluid.getGlContext();
     if (!ctxGl?.gl || (fidelityGlAttached && ctxGl.emptyVao === fidelityGlOf)) return;
-    if (fidelityGlOf && ctxGl.emptyVao !== fidelityGlOf) fidelity.dispose();
-    fidelityGlOf = ctxGl.emptyVao;
+    if (ctxGl.emptyVao !== fidelityGlOf) {       // (let go of while it is lost: once it is back it refuses even to delete what was made before)
+      fidelityGlOf = ctxGl.emptyVao;
+      ctxGl.gl.canvas?.addEventListener?.('webglcontextlost', () => fidelity.dispose(), { once: true });
+    }
     fidelityGlAttached = fidelity.attachGL(ctxGl.gl, ctxGl.emptyVao);
     deps.onGlReady?.(ctxGl.gl);
   }
