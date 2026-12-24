@@ -26465,3 +26465,44 @@ His words, typed to a session: *"I added a change to orbiflow mini, somethign li
 By principle: 0, both apps, and Mac, iPad, phone and Safari in the unit cases. 10, the meter gains the screen's skips on his Macs.
 
 **Not tried.** His own browsers: Chrome asks once for each site before a page may reach the helper, and the Spacesheep space's frame may not be allowed to ask. A Mac whose browser id is not in the list. **Waiting for his look** · Chrome on the M5, with the helper running: [Orbiflow](https://yaroslavvb.github.io/orbiflow/) and [Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), where the line should read `60 fps` with no star.
+
+## Wed 23 Dec 2026, 12:40, typed · The pictures that the telemetry says were lost · Hub #544
+
+*"Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches, fix the most impactful problems"*
+
+**Class.** Every device that reports, every print, chart and pane, under the hand, under Play and at rest. The telemetry of 12 to 23 Dec was read from one copy on disk, and its lost pictures were sorted by cause, not by view.
+
+### 1. A stall every half second in Chrome on the M5
+
+**Telemetry.** 14,338 of the 34,297 lost pictures that this browser told one by one stand on a beat of 500 ms. In the three builds before this one (58f277a, 5513e79, f08a11d, an hour of use) it is 564 of 840. No view and no print has it to itself: it follows whatever moves while the address is new.
+
+**Cause.** A browser extension there looks at the page's address twice a second. When the address has changed, it takes the whole document as text and reads it eleven times over, 20 to 45 ms of the page's thread. The page fed it. A turn of the Surface gave it a new address three times a second, because nobody asked whether the figure had come to rest. And 4.97 of the document's 5.15 million characters were the page's own script.
+
+**Built.**
+
+- **No address is written while a picture moves**, in any pane and under any slider. It is written once the pattern and the figure rest and the hand has changed nothing for a quarter of a second ([`src/page-url.js`](src/page-url.js)). Whatever leaves the page or reads its address has it written at once: a click into the browser's bar, the first key of a reload or of a copy, the tab going out of sight.
+- **The script takes its own element out of the document as it starts.** What is left to read is 199,536 characters.
+- The telemetry is told the address that is due, written or not, so an episode still opens the view it speaks of.
+- **An address that a visitor types is not written over.** A change that waits to be written could be written between their Enter and the browser's word of it, and the typed address was gone. Waiting had made that likely: a probe of the step lost 9 typed addresses of 28 before the mend and none of 32 after it.
+
+**How it was checked.**
+
+- A stand-in for the extension's look, 8 s of strokes over the Surface in the Quotient print, on the mini, twice: the build before made 16 reads of 54 to 56 ms and had 15 and 18 late frames, this one 6 reads of 2.3 to 2.8 ms and 2 and 1.
+- A new browser section has 25 checks over the Pattern, the Surface, Unfold, Zip, the sliders and the ways to leave the page. The build before passed 12 of its first 17.
+- Safari's engine on a Mac, off the screen, at the iPad's size, 1.5 s of scrolling: the build before wrote 0, 4, 10 and 4 addresses over the Pattern, the Surface in Quotient, the Surface in Jets and Unfold. This one wrote none, and then one, half a second after the hand.
+- The whole unit suite on the mini: 5,680 tests, 21 fail, each of them on main too.
+- The whole browser suite, 359 sections, once on this tree and once on main, in a Linux Chrome that draws in software: 354 failing checks here, 352 on main. The sections where the two differed ran 3 to 13 times more on both trees. One difference was real, the typed address above. The others come and go on both alike. Seven sections need more than the 20 minutes that a run had there: four of them ran on the mini, 101 checks, with two failures, both of them main's.
+- Three older checks read or wrote the browser's bar in the same moment that a hand let go. They wait for it now.
+
+By principle:
+
+- 0 and 1. Every pane, every slider and both hosts, for the address is one.
+- 7. The picture is the same, and so is what an address says.
+- 8. A stroke no longer pays for its own address.
+- 10. The meter had seen this all along and could not name it: the stalls of a script that is not the page's look like the page's own.
+
+**What it costs.** A page that the browser saves whole ("Webpage, Complete") is saved without its script, so that copy stands still. A link, a bookmark and a reload are as they were.
+
+**Not tried.** The extension itself, his M5, his iPads, his phones and Safari itself.
+
+**Waiting for his look** · in Chrome on the M5, turned without a pause for some seconds: [∗642 on the Surface](https://yaroslavvb.github.io/orbiflow/#k=*642&print=quotient&tab=surface).

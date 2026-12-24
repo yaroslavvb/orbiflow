@@ -347,6 +347,11 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   alone on a quiet machine, then run the check's own steps against both builds several times under the same load,
   and set the shares side by side (Sun 20 Dec 2026: a quarter of an hour, where taking the change apart would
   have found nothing).
+- **The next such check was the change's.** Three days later a section failed in 2 of 4 runs of a tree and in 0 of 4 of
+  clean main's, among some thirty checks that had differed by chance. It was a race: the page wrote its address between
+  a visitor's Enter and the browser's `hashchange`, and the words they had typed were gone. A probe of that one step lost
+  9 typed addresses of 28, and 0 of 32 once it was mended (Wed 23 Dec 2026). Run a check in doubt until the two shares
+  decide, ten times a side or more, before you call it chance.
 - **Read back the address the page took before you read its picture.** A look at the reversed Jets under three
   charts handed `#k=…` to a helper that puts the `#` on itself. The page read none of it and opened its opening
   surface, which was the one asked for, with no assignment: "no film under Klein's chart, the band and the half
@@ -402,6 +407,12 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   builds, over a whole cycle or at the same place in it. `tools/frame-truth` counts these skips with no recording
   and tells the page (`sync=screen`). It came over from the old repository that day. The recorder, which reads a
   page off the screen, and `sync-vs-screen.mjs` are still there.
+- **A stall on a beat is another clock's.** Fold the times of one browser's lost pictures by half a second, a second
+  and five before you look for their cause in the page. On the M5's Chrome 14,338 of 34,297 stood within 50 ms of
+  one beat of 500 ms, and for two weeks each had been read as a fault of the print it fell on. It was an extension
+  that reads the whole document at every new address (23 Dec 2026, `src/page-url.js`). The same browser inside
+  Spacesheep's frame has no beat, which is a quick control. And the page pays for whatever follows it: an address
+  or a title written in the middle of a motion is not free, however little it costs the page's own script.
 - **A test browser on the machine he looks at makes its screens skip.** While headless browsers of reviewing agents
   ran on the M5, out of sight and at a low priority, both its screens lost about two pictures a second. A sweep of
   the same session ran there from 12:15 to 12:21 on 22 Dec, across the visit in which he counted skips. Keep such
