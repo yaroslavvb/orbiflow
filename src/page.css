@@ -1263,6 +1263,8 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 @media (pointer: coarse) { .path-ticks { height: 40px; } .path-detent { align-items: center; padding-top: 8px; font-size: 13px; } }
 .path-dial { flex: none; touch-action: none; cursor: pointer; border-radius: 50%; }
 .path-dial[hidden] { display: none; }
+/* (where Play's list is longer than its card it scrolls past the dial, which stays in sight) */
+#path-dial { position: sticky; top: 8px; bottom: 8px; }
 .path-dir { justify-content: center; gap: 10px; padding: 4px 0 0; }
 .path-dir[hidden] { display: none; }
 .path-dir.no-dial { justify-content: flex-start; }
@@ -1412,6 +1414,10 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   .tc-gen-four { row-gap: 4px; padding-bottom: 5px; }
   .tc-gen-four > .tc-chips { grid-column: 1 / -1; max-width: none; }
 }
+/* (and three or four of them anywhere, where a word would be cut short beside them: on his laptop "translation" had 49 px
+   of 62 beside the names of o∗∞∞. tc-stand.js, giveWordsRoom) */
+.tc-gens-tight > .tc-gen:has(.tc-chip:nth-child(3)) { row-gap: 4px; padding-bottom: 5px; }
+.tc-gens-tight > .tc-gen > .tc-chips:has(.tc-chip:nth-child(3)) { grid-column: 1 / -1; max-width: none; }
 /* (a generator's switch for the way its time runs. It looks as a chip looks and is none: a chip in a generator's row is
    a value on offer, and the arrow keys, the checks and the tools that count a row's chips go by that) */
 .tc-dir { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 30px; min-height: 30px; margin-right: 2px; padding: 0 6px; border: 0; border-radius: 8px; background: var(--card); color: var(--muted); box-shadow: inset 0 0 0 1px var(--hairline); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }

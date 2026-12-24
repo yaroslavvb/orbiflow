@@ -195,7 +195,7 @@ test('n-1216-095037 / n-1216-095216 / n-1216-095237 / n-1216-102112 / n-1216-103
           name: { kind: 'mirror', label: '∗6–∗4', parts: [{ text: '∗6', color: '#e6194b' }, { text: '–', color: null }, { text: '∗4', color: '#3cb44b' }], icon: { shape: 'mirror', colors: ['#e6194b', '#3cb44b'] }, ends: ['k0', 'k1'] },
         },
         {
-          id: 'orbit.2', label: '∗2', title: 'Orbit the 2-fold point ∗2', kind: 'orbit',
+          id: 'orbit.2', label: '∗2', title: 'Rotation about the 2-fold point ∗2', kind: 'orbit',
           name: { kind: 'turn', label: '∗2', parts: [{ text: '∗2', color: '#4363d8' }], icon: { shape: 'mark', order: 2, colors: ['#4363d8'] }, ends: ['k2'] },
         },
       ],
@@ -272,7 +272,7 @@ test('n-1216-095037 / n-1216-095216 / n-1216-095237 / n-1216-102112 / n-1216-103
     assert.ok(dom.waysBox.children.every((b) => b.dataset.way !== ''), 'no key puts the path down by a name of its own');
     const textOf = (n) => (n.children && n.children.length ? n.children.map(textOf).join('') : (n.textContent || ''));
     const chipOf = (b) => b.children.find((c) => String(c.className).split(/\s+/).includes('gen-chip'));
-    for (const [b, label, title, colours] of [[mirrorBtn, '∗6–∗4', 'Slide along the mirror ∗6–∗4', ['#e6194b', null, '#3cb44b']], [orbitBtn, '∗2', 'Orbit the 2-fold point ∗2', ['#4363d8']]]) {
+    for (const [b, label, title, colours] of [[mirrorBtn, '∗6–∗4', 'Slide along the mirror ∗6–∗4', ['#e6194b', null, '#3cb44b']], [orbitBtn, '∗2', 'Rotation about the 2-fold point ∗2', ['#4363d8']]]) {
       const chip = chipOf(b);
       assert.ok(chip, `${label}: the key holds the chip`);
       const ico = chip.children.find((c) => c.className === 'gen-ico'), nm = chip.children.find((c) => c.className === 'gen-name');

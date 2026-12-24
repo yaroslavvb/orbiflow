@@ -117,7 +117,9 @@ section('his note of Thu 17 Dec 2026, 11:48: a generator has one name and one ch
       if (kinds.has(mark) && kinds.get(mark) !== word) bad.push(where + ' says "' + word + '" of what is "' + kinds.get(mark) + '"');
       if (!kinds.has(mark)) kinds.set(mark, word);
     }
-    for (const w of ways) { const word = /^(slide|handle)/.test(w.id) ? 'Translation' : /^glide/.test(w.id) ? 'Glide reflection' : /^horo/.test(w.id) ? 'Rotation about' : ''; if (!w.title.startsWith(word)) bad.push('Play\'s ' + w.id + ' is told as "' + w.title + '"'); }
+    for (const w of ways) { const word = /^(slide|handle)/.test(w.id) ? 'Translation' : /^glide/.test(w.id) ? 'Glide reflection' : /^(orbit|horo)/.test(w.id) ? 'Rotation about' : ''; if (!w.title.startsWith(word)) bad.push('Play\'s ' + w.id + ' is told as "' + w.title + '"'); }
+    const alike = ways.map((w) => w.title).filter((t, i, all) => all.indexOf(t) !== i);
+    if (alike.length) bad.push('two of Play\'s paths are told alike: ' + alike.join(', '));
     for (const r of rows) if (r.label && wordOf(r.label) === wordOf(r.what)) bad.push('Time + Color says "' + r.label + '" and "' + r.what + '" in one row');
     // one generator, one look: a name that stands in two lists is drawn the same in both
     const look = new Map();
@@ -144,39 +146,69 @@ section('his note of Thu 17 Dec 2026, 11:48: a generator has one name and one ch
   ok(seen.surfaces === SWEEP.length && seen.ways > 100 && seen.places > 80 && seen.rows > 60 && seen.sides > 30 && seen.handles >= 3,
     'the sweep read every list: paths, places, rows, mirrors named by their two corners, handles', JSON.stringify(seen));
   // (a translation is a longer word than a slide, and ooooooo has sixteen that belong to no handle: the card ends inside the
-  //  window on each of his screens, and what has no room there is a scroll away)
+  //  window on each of his screens, over the next key of the page, and what has no room there is a scroll away. The Jets
+  //  have two keys of their own in the picture)
   for (const device of pickDevices('all')) {
     const bad = [], told = [];
-    for (const sig of ['ooooooo', 'oooo', '*iii']) {
-      const { ctx, page: P } = await openBare(contextOf(device), 'k=' + sig + '&print=chain&dec=0&tab=pattern');
+    for (const [sig, print] of [['ooooooo', 'chain'], ['oooo', 'jets'], ['*iii', 'chain']]) {
+      const { ctx, page: P } = await openBare(contextOf(device), 'k=' + sig + '&print=' + print + '&dec=0&tab=pattern');
       await rest(P).catch(() => {});
       await P.evaluate(() => window.orbiflow.path.open());
       await waitFrames(P, 3);
       const g = await P.evaluate(() => {
         const pop = document.getElementById('path-pop'), box = pop.getBoundingClientRect(), chips = [...document.querySelectorAll('#path-ways .path-way')], lost = [];
         const more = pop.scrollHeight > pop.clientHeight + 1, inside = box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth;
+        const dialSeen = () => { const d = document.getElementById('path-dial').getBoundingClientRect(); return !d.height || (d.top >= box.top && d.bottom <= box.bottom); };
+        const dial = dialSeen();
         for (const b of chips) {
           b.scrollIntoView({ block: 'nearest' });
+          if (!dialSeen()) lost.push('the dial, at ' + b.textContent);
           const r = b.getBoundingClientRect();
           if (r.top < box.top - 1 || r.bottom > box.bottom + 1 || r.right > box.right - 6 || document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)?.closest('.path-way') !== b) lost.push(b.textContent);
         }
         pop.scrollTop = 0;
         const c = chips[0].getBoundingClientRect();
-        return { n: chips.length, lost, more, inside, wide: pop.scrollWidth > pop.clientWidth + 1, card: [box.top, box.bottom, innerHeight].map(Math.round), at: { x: (c.left + c.right) / 2, y: (c.top + c.bottom) / 2 } };
+        const covers = [...document.querySelectorAll('button, input, select, a[href], [role="slider"]')].filter((e) => {
+          const r = e.getBoundingClientRect();
+          return !pop.contains(e) && r.width > 4 && r.height > 4 && r.left < box.right - 1 && r.right > box.left + 1 && r.top < box.bottom - 1 && r.bottom > box.top + 1 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+        }).map((e) => e.id || e.className);
+        return { n: chips.length, lost, dial, covers, more, inside, wide: pop.scrollWidth > pop.clientWidth + 1, card: [box.top, box.bottom, innerHeight].map(Math.round), at: { x: (c.left + c.right) / 2, y: (c.top + c.bottom) / 2 } };
       });
-      if (!g.inside || g.wide || g.lost.length) bad.push(`${sig}: ${JSON.stringify(g)}`);
+      if (!g.inside || g.wide || !g.dial || g.lost.length || g.covers.length) bad.push(`${sig}: ${JSON.stringify(g)}`);
       // (a finger that pulls the list, or a wheel over it, moves it, and chooses nothing)
       if (g.more) {
         if (device.touch) await (await ctx.newCDPSession(P)).send('Input.synthesizeScrollGesture', { ...g.at, yDistance: -160, gestureSourceType: 'touch', speed: 800 });
         else { await P.mouse.move(g.at.x, g.at.y); await P.mouse.wheel(0, 160); }
         await P.waitForTimeout(300);
-        const s = await P.evaluate(() => ({ top: document.getElementById('path-pop').scrollTop, dir: window.orbiflow.path.get().dir, on: !!window.orbiflow.play() }));
-        if (!(s.top > 20) || s.dir !== null || s.on) bad.push(`${sig}, pulled: ${JSON.stringify(s)}`);
+        const s = await P.evaluate(() => { const pop = document.getElementById('path-pop'); return { top: pop.scrollTop, all: pop.scrollHeight - pop.clientHeight, dir: window.orbiflow.path.get().dir, on: !!window.orbiflow.play() }; });
+        if (!(s.top >= Math.min(20, s.all - 1)) || s.dir !== null || s.on) bad.push(`${sig}, pulled: ${JSON.stringify(s)}`);
       }
       told.push(`${sig} ${g.n} names to ${g.card[1]} of ${g.card[2]} px${g.more ? ', scrolls' : ''}`);
       await ctx.close();
     }
-    ok(bad.length === 0, device.name + ': Play\'s card ends inside the window, and every name of its longest lists is seen or a scroll away', bad.length ? bad.join('; ') : `(${told.join('; ')})`);
+    ok(bad.length === 0, device.name + ': Play\'s card ends inside the window and covers no key of the page; every name of its longest lists is seen or a scroll away, and the dial is always seen', bad.length ? bad.join('; ') : `(${told.join('; ')})`);
+  }
+  // (and in a row of Time + Color the word is all that names a generator of no feature: it is whole beside the longest names,
+  //  with four offsets on offer. On his laptop o∗∞∞ read "transl…")
+  for (const [name, opts] of [...['laptop', 'ipad-chrome', 'pixel-10'].map((id) => pickDevices(id)[0]).map((d) => [d.name, contextOf(d)]), ['a small phone', { viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, colorScheme: 'dark' }]]) {
+    const bad = [];
+    let rows = 0;
+    for (const sig of ['o*ii', '*22*', 'oo']) {
+      const { ctx, page: P } = await openBare(opts, 'k=' + sig + '&print=clocks');
+      await rest(P).catch(() => {});
+      await P.click('#print-tc');
+      await P.click('#tc-tab-time');
+      await P.click('#tc-pop [data-act="m"][data-val="4"]');
+      await waitFrames(P, 3);
+      const g = await P.evaluate(() => {
+        const pop = document.getElementById('tc-pop'), all = [...pop.querySelectorAll('.tc-gen')];
+        return { n: all.length, four: all.filter((r) => r.querySelectorAll('.tc-chip').length === 4).length, wide: pop.scrollWidth > pop.clientWidth + 1, cut: all.map((r) => r.querySelector('.tc-what')).filter((w) => w.scrollWidth > w.clientWidth).map((w) => `"${w.textContent}" has ${w.clientWidth} of ${w.scrollWidth} px`) };
+      });
+      rows += g.n;
+      if (!g.four || g.wide || g.cut.length) bad.push(`${sig}: ${JSON.stringify(g)}`);
+      await ctx.close();
+    }
+    ok(bad.length === 0 && rows > 10, name + ': with the period in four, no word of a row of Time + Color is cut short', bad.length ? bad.join('; ') : `(${rows} rows)`);
   }
   ok(errors.length === err0, 'no error on the page while the lists were read', errors.slice(err0, err0 + 3).join(' | '));
 }, 24);

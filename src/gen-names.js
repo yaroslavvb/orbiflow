@@ -158,8 +158,8 @@ export function tellApart(list) {
 /**
  * The one word for each kind of generator (describeIso's type), wherever one is named or told of. Until his note of Wed 23
  * Dec 2026, 11:01, there were two tables, and a row of o∗∞∞ read "Slide translation" over "o translation": "I have slide and
- * I have translation, but I think they're both translations". The word is his. ("Slide" is still said of what the picture
- * does as Play goes, along a mirror or a strip.)
+ * I have translation, but I think they're both translations". The word is his. ("Slide", "roll" and "turn" are still said
+ * of what the picture does as Play goes: along a mirror, a cut or a strip, and round the middle of a rosette.)
  */
 export const KIND_WORDS = { mirror: 'mirror', turn: 'rotation', roto: 'rotoreflection', slide: 'translation', glide: 'glide reflection', limit: 'rotation about a cusp' };
 /** With a capital, as a name or a sentence begins. */

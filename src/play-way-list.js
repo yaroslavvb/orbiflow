@@ -45,7 +45,7 @@ export function addOrbits({ m, byId, places, feats, meta, points }) {
       const pid = m.kind === 'H' ? (it.source === 'corner' ? 'k' : 'f') + it.key : (feats[it.key] ? feats[it.key].key : null);
       const pl = pid ? byId.get(pid) : null;
       const name = pl ? ofPlace(pl, 'turn') : plain(m.kind === 'S' ? `${ord}-fold${no}` : `Orbit ${ord}${no}`, 'turn');
-      const title = m.kind === 'S' ? `Turn about the ${ord}-fold axis ${name.label}` : `Orbit the ${ord}-fold point ${name.label}`;
+      const title = `${wordName('turn').label} about the ${ord}-fold ${m.kind === 'S' ? 'axis' : 'point'} ${name.label}`;
       made.push({ way: { id, title, kind: 'orbit', name }, at: pl ? places.indexOf(pl) : 1e9 });
     });
   }
@@ -88,7 +88,7 @@ export function addHandles(w) {
   const { m, grp, meta } = w;
   meta.handles = (m.kind === 'H' ? (m.st.H || 0) > 0 : m.st.key === 'o') ? ofType(grp, 'slide').map((g) => ({ M: g.M })) : [];
   const one = w.places.filter((pl) => pl.kind === 'port').length < 3;
-  addLines(w, 'handle', 'slide', meta.handles.map((x) => w.named(x.M)), (name, own) => (own ? byFeature(w, 'slide', name) : `${wordName('slide').label} through ${one ? 'the' : 'a'} handle`));
+  addLines(w, 'handle', 'slide', meta.handles.map((x) => w.named(x.M)), (name, own) => (own ? byFeature(w, 'slide', name) : `${name.label} through ${one ? 'the' : 'a'} handle`));
 }
 
 /** The slides that Time + Color's sets of generators have beside the handles': each axis once, and none that a cut of the list runs along. */

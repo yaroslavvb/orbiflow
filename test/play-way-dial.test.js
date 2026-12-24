@@ -710,6 +710,9 @@ test('p-1921d119-1217-1148: on every surface of the catalogue, every choice of P
     }
     const list = rig.ctrl.pathWays(), wl = list.map((w) => w.label);
     assert.equal(new Set(wl).size, wl.length, `${sig}: no two ways of Play's list have one name [${wl.join(' | ')}]`);
+    // (and none is told as another is: a reader of the screen hears what is told, and not the name. ooooooo had sixteen alike)
+    const told = list.map((w) => w.title);
+    assert.equal(new Set(told).size, told.length, `${sig}: no two ways of Play's list are told alike [${told.join(' | ')}]`);
     for (const w of list) {
       assert.ok(w.label && !/auto/i.test(w.label), `${sig} ${w.id}: a way has a name, and none is "Auto"`);
       assert.ok(VIEW.test(w.label) || CUT.test(w.label) || named(w.label), `${sig} ${w.id}: "${w.label}" is a feature's name, two of them, a ∗ or the word for its kind [${plNames.join(' ')}]`);
@@ -719,7 +722,7 @@ test('p-1921d119-1217-1148: on every surface of the catalogue, every choice of P
       //  of Wed 23 Dec 2026, 11:01, n-1223-110112. "Slide" is what the picture does, along a mirror, a cut or a strip)
       const word = KIND_WORDS[w.name.kind], says = `${sig} ${w.id}: "${w.label}", told as "${w.title}"`;
       if (word && !w.name.ends.length) assert.equal(bare(w.label).replace(/ \d+$/, ''), capital(word), says);
-      if (['slide', 'glide', 'limit'].includes(w.name.kind)) assert.ok(w.title.startsWith(w.name.kind === 'limit' ? 'Rotation about ' : capital(word)), says);
+      if (['turn', 'slide', 'glide', 'limit'].includes(w.name.kind)) assert.ok(w.title.startsWith(/^(turn|limit)$/.test(w.name.kind) ? 'Rotation about ' : capital(word)), says);
       assert.ok(!/\bglide (?!reflection)|\bglide$|translation slide|horocycle/i.test(w.title + ' ' + w.label), says);
       if (/\bslide\b/i.test(w.title)) assert.match(w.title, /^Slide (along (the mirror ∗|mirror \d|the cut$)|(left|right) along strip$)/, says);
       ways++;
