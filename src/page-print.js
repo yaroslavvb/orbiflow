@@ -72,6 +72,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
       if (!wears() || print.torusMode === 'coming' || page.layout.decomposing || page.figure.phases.length) return false;
       if (makeSome(m, 3, pole) || (isKind('H') && !!unf && !unf.busy() && makeSome(m, 3, 1 - pole))) return true;
       parts.loop.torusPrint.openingMade();
+      parts.body.makeAhead();
       return false;
     }, 3);
   }

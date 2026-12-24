@@ -6,7 +6,7 @@
 //
 //   createTiles(geo, y0, par0, M0)  -> { geo, list, next, beyond, find, sheetOf }     the hexagons that a walk has met
 //   tilesUnder(home, centre)        -> the same for the surface as it opens, about the middle of a body's sheet
-//   sewnAsLaid(body, tiles)         -> for each point the first that is the same one of the surface
+//   sewnAsLaid(body, tiles, pause)  -> in steps (in-steps.js), for each point the first that is the same one of the surface
 
 import { apply, dist, I3, inv, mul, unitPt } from './hyp.js';
 
@@ -106,18 +106,20 @@ const BESIDE = 2e-3, ONTO = 0.02, HAIR = 3e-4, EXACT = 1e-6;
  * surface the figure has the two copies of a handle's seam up to 7e-4 of its size apart; at the tip of a cusp there are many within a millionth of each other; and where a cross-cap passes
  * through itself, two that are not one stand at one place.) Points that are one are put at one place then, the middle between them.
  */
-export function sewnAsLaid({ X, P, tri, size }, tiles) {
+export function* sewnAsLaid({ X, P, tri, size }, tiles, pause) {
   const { geo, list } = tiles, n = X.length / 3, near = BESIDE * size, open = [], back = new Map(), grid = new Map(), one = Int32Array.from({ length: n }, (_, i) => i), top = (i) => { while (one[i] !== i) i = one[i] = one[one[i]]; return i; }, box = (p) => p.map((x) => Math.floor(x / near));
   let last = 0;
-  sidesOver(tri, n).forEach((o, at) => {
-    if (o >= 0) return;
+  const over = sidesOver(tri, n);
+  for (let at = 0; at < over.length; at++) {
+    if (over[at] >= 0) continue;
+    if (open.length % 64 === 0) yield* pause();
     const j = at - (at % 3), v = [0, 1, 2].map((k) => tri[j + ((at + k) % 3)]), p = v.map((i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]]), t = last = tiles.find(unitPt([0, 1, 2].map((k) => p[0][k] + p[1][k] + p[2][k])), last), { y, par, M } = list[t];
     if (!back.has(t)) back.set(t, inv(M));
     const mid = [0, 1, 2].map((k) => (X[3 * v[0] + k] + X[3 * v[1] + k]) / 2), key = box(mid).join();
     if (!grid.has(key)) grid.set(key, []);
     grid.get(key).push(open.length);
     open.push({ v, mid, y, par, q: p.map((x) => apply(back.get(t), x)), long: dist(p[0], p[1]), to: null });
-  });
+  }
   /**
    * The motions from the hexagon y, par to the ones beside it, and to the ones beside those: [{ y, par, M }]. Over a mirror there is nothing; and a pair of pants with two cone points of order 2
    * is squeezed to a segment: the way leads through it, over the cut and round one of its points back to the hexagon it came from.
@@ -134,7 +136,8 @@ export function sewnAsLaid({ X, P, tri, size }, tiles) {
     return steps.get(2 * y + par);
   };
   const side = ([a, b, c]) => (a[1] * b[2] - a[2] * b[1]) * c[0] + (a[2] * b[0] - a[0] * b[2]) * c[1] + (a[0] * b[1] - a[1] * b[0]) * c[2], off = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));
-  open.forEach((e, k) => {
+  for (const [k, e] of open.entries()) {
+    if (k % 32 === 0) yield* pause();
     let least = Math.max(HAIR, ONTO * Math.min(1, e.long));
     const [x, y, z] = box(e.mid);
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const o of grid.get(`${x + a},${y + b},${z + c}`) || []) {
@@ -146,7 +149,7 @@ export function sewnAsLaid({ X, P, tri, size }, tiles) {
         if (d < least && side(e.q) * side(same < turned ? q : [q[1], q[0], q[2]]) < 0) { least = d; e.to = same < turned ? [f.v[0], f.v[1]] : [f.v[1], f.v[0]]; }
       }
     }
-  });
+  }
   // (a cushion with a dozen cone points and more has folds whose two sides are more steps apart than that. What is left alone stands there point on point with one other that is alone, and with no third)
   for (const e of open.filter((x) => !x.to)) {
     const [x, y, z] = box(e.mid), found = [], stand = (i, j) => Math.hypot(X[3 * i] - X[3 * j], X[3 * i + 1] - X[3 * j + 1], X[3 * i + 2] - X[3 * j + 2]) < EXACT * size;

@@ -8,7 +8,7 @@
 // Pure: no DOM, no WebGL.
 //
 //   shownCuts(st)       -> [c, …]     the cuts that open: a handle's own and those he has made, as they are shown
-//   cutBody(body, model, { cuts, gap, cuff }) -> cut
+//   cutBody(body, model, { cuts, gap, cuff }) -> cut          cutting(…, pause): the same in steps (in-steps.js); and so are spreadOf and spreading(…, pause)
 //        A body itself (placesOf(cut, model) gives its places at every step of a slider), made finer along the edges of the cuffs, with:
 //          sides   for each cut its two sides: { c, s, y, i, key, rim, from, count, other }: the pants y and the end i of it, the end's name (tree.js, keyOf), and
 //                  rim, the numbers of its points in order round the cut; the two rims of a cut list the same points of the body, and the last is joined to the first.
@@ -38,8 +38,9 @@ import { findArc } from './carve.js';
 import { keyOf, stepOf } from './tree.js';
 import { createKnife } from './body-mesh.js';
 import { finish, inHexagons, isJoint, ON_LINE, SLIPPED, trueMotion } from './body-map.js';
-import { createOpening, wayOut } from './body-spread.js';
+import { openingOf, wayOut } from './body-spread.js';
 import { createTiles, sidesOver } from './body-tiles.js';
+import { createRest, whole } from './in-steps.js';
 
 /** How far the pieces stand apart, and how wide a cuff is: in radii of the body. */
 export const GAP = 0.12, CUFF = 0.045;
@@ -171,34 +172,44 @@ function fromRims({ n, tri, X }, node, sides, wide) {
   return { d, whose };
 }
 
-export function cutBody(body, model, { cuts = shownCuts(model.st), gap = GAP, cuff = CUFF } = {}) {
+export const cutBody = (body, model, options) => whole(cutting(body, model, options, createRest()));
+export function* cutting(body, model, { cuts = shownCuts(model.st), gap = GAP, cuff = CUFF } = {}, pause) {
   const { tiles, ref: { st, geo }, base, twin } = body, wide = cuff * base.size, knife = createKnife({ ...body, weld: twin }), triTile = Array.from(body.triTile), facet = Array.from(body.facet);
   const sides = cuts.flatMap((c) => geo.sides[c].map(({ y, i }, s) => ({ c: Number(c), s, y, i, key: keyOf(st.pants[y][i]) })));
   // the two rims of a cut, point for point; and what stays together when the cuts are open: a point of one is another on either side of it (its `node`)
   const node = Int32Array.from(twin);
   for (let k = 0; k < sides.length; k += 2) {
+    yield* pause();
     sides[k].other = k + 1; sides[k + 1].other = k;
     const lone = [sides[k], sides[k + 1]].find(({ y }) => geo.hex[y].flat);
     if (lone) { lone.rim = []; slitOf(body, sides[lone.other], node); continue; }
     const [a, b] = [sides[k], sides[k + 1]].map((side) => { const first = new Map(); return rimOf(body, side, (i) => { if (!first.has(twin[i])) first.set(twin[i], i); node[i] = first.get(twin[i]); }); }), to = new Map(b.map(({ i }) => [twin[i], i])), both = a.filter(({ i }) => to.has(twin[i]));
     sides[k].rim = both.map(({ i }) => i); sides[k + 1].rim = both.map(({ i }) => to.get(twin[i]));
   }
+  yield* pause();
   // (what is not to be drawn onto the edge of a cuff: the points of the sheet's own edges, which are there twice, and those on a hexagon's sides)
   const many = new Uint8Array(body.n);
   for (const t of twin) many[t] = Math.min(2, many[t] + 1);
   for (let i = 0; i < body.n; i++) { let zero = 0; for (let k = 0; k < 6; k++) if (body.W[6 * i + k] < 1e-9) zero++; if (many[twin[i]] > 1 || zero > body.polys[tiles.list[body.tile[i]].y].nought) knife.hold(i); }
   // the cuffs: the mesh is cut along the line that keeps the same way from the rims, and what lies between is theirs
-  const { d, whose } = fromRims(body, node, sides, wide), f = knife.each((i) => { const x = d[node[i]] - wide; return !(x < Infinity) ? 1 : Math.abs(x) < BY_EDGE * wide ? 0 : x; });
+  const { d, whose } = fromRims(body, node, sides, wide);
+  yield* pause();
+  const f = knife.each((i) => { const x = d[node[i]] - wide; return !(x < Infinity) ? 1 : Math.abs(x) < BY_EDGE * wide ? 0 : x; });
   for (const j of knife.cut(f)) { triTile.push(triTile[j]); facet.push(facet[j]); }
+  yield* pause();
   const { tri } = knife, band = triTile.map((_, j) => {
     let side = -1, least = Infinity;
     for (let k = 0; k < 3; k++) { const i = tri[3 * j + k]; if (f.a[i] > 0) return -1; if (i < body.n && d[node[i]] < least) { least = d[node[i]]; side = whose[node[i]]; } }
     return side;
   });
+  yield* pause();
   const cut = finish(knife, triTile, { ...body, facet });
+  yield* pause();
   // the print first, then cuff by cuff, and each of them hexagon by hexagon
-  const hexagon = triTile.map((t) => 2 * tiles.list[t].y + tiles.list[t].par), order = Array.from(band.keys()).sort((a, b) => band[a] - band[b] || hexagon[a] - hexagon[b] || a - b);
-  cut.tri = Uint32Array.from(order.flatMap((j) => [cut.tri[3 * j], cut.tri[3 * j + 1], cut.tri[3 * j + 2]]));
+  // (numbers alone are put in order in a tenth of the time)
+  const hexagon = triTile.map((t) => 2 * tiles.list[t].y + tiles.list[t].par), count = band.length, room = 2 * geo.hex.length, order = Float64Array.from(band, (b, j) => ((b + 1) * room + hexagon[j]) * count + j).sort().map((x) => x % count);
+  yield* pause();
+  { const from = cut.tri; cut.tri = new Uint32Array(3 * count); order.forEach((j, k) => { for (let q = 0; q < 3; q++) cut.tri[3 * k + q] = from[3 * j + q]; }); }
   cut.triTile = Uint16Array.from(order, (j) => triTile[j]);
   cut.facet = Int32Array.from(order, (j) => facet[j]);
   cut.band = Int8Array.from(order, (j) => band[j]);
@@ -213,30 +224,35 @@ export function cutBody(body, model, { cuts = shownCuts(model.st), gap = GAP, cu
   cut.cuts = cuts.map(Number); cut.sides = sides; cut.gap = gap;
   // (a point that the cuffs' edges have made is on no rim)
   cut.node = Int32Array.from(cut.twin, (t, i) => (i < body.n ? node[i] : t));
-  cut.open = spreadOf(cut);
+  yield* pause();
+  cut.open = yield* spreading(cut, {}, pause);
   return cut;
 }
 
 // ---- the pieces apart ---------------------------------------------------------------------------------------------------
 
 /**
- * The lines the body is cut along, as they open: for each cut { c, closed, x, J, R, sides } (body-spread.js, wayOut and createOpening), sides: the numbers of its rim's points on either side.
+ * The lines the body is cut along, as they open: for each cut { c, closed, x, J, R, sides } (body-spread.js, wayOut and openingOf), sides: the numbers of its rim's points on either side.
  */
-function coursesOf({ X, N, sides, base: { size } }) {
-  return sides.filter((side) => side.s === 0).map((side) => {
+function* coursesOf({ X, N, sides, base: { size } }, pause) {
+  const courses = [];
+  for (const side of sides.filter((x) => x.s === 0)) {
+    yield* pause();
     const has = side.rim.length ? side : sides[side.other], { rim, lips } = has;
     // (a slit is a line from the one cone point to the other, and its two lips are the two halves of the rim)
     const half = lips ? rim.findIndex((i, q) => q > 0 && lips[q] === i) : -1, line = lips ? rim.slice(0, half + 1) : rim, x = new Float64Array(3 * line.length), n = new Float64Array(3 * line.length), far = [0];
     line.forEach((i, q) => { x.set(at3(X, i), 3 * q); n.set(at3(N, i), 3 * q); if (q) far.push(far[q - 1] + Math.hypot(...sub(at3(X, i), at3(X, line[q - 1])))); });
-    const { J, R } = wayOut(x, n, { closed: !lips, size });
+    const { J, R } = yield* wayOut(x, n, { closed: !lips, size }, pause);
     // (it opens like a mouth, most in its middle)
     if (lips) far.forEach((f, q) => { const wide = Math.sqrt(Math.max(0, Math.sin((Math.PI * f) / far.at(-1)))); for (let k = 0; k < 3; k++) J[3 * q + k] *= wide; });
     // (the way out is to the left of the line as the rim runs: into the piece of side 1, and out of the piece a slit is in, on the lip that it runs along)
-    return { c: side.c, closed: !lips, x, J, R, sides: lips ? [rim.slice(1, half), lips.slice(1, half)] : [rim, sides[side.other].rim] };
-  });
+    courses.push({ c: side.c, closed: !lips, x, J, R, sides: lips ? [rim.slice(1, half), lips.slice(1, half)] : [rim, sides[side.other].rim] });
+  }
+  return courses;
 }
 
-export function spreadOf(cut, { cuts = cut.cuts, gap = cut.gap } = {}) {
+export const spreadOf = (cut, options) => whole(spreading(cut, options, createRest()));
+export function* spreading(cut, { cuts = cut.cuts, gap = cut.gap } = {}, pause) {
   const { ref: { st, geo }, tiles: { list }, sides, base, n, tile } = cut, wide = gap * base.size, open = new Set(cuts.map(Number).filter((c) => sides.some((s) => s.c === c))), pieceOf = st.pants.map(() => -1), pieces = [];
   for (let y = 0; y < pieceOf.length; y++) {
     if (pieceOf[y] >= 0) continue;
@@ -247,9 +263,10 @@ export function spreadOf(cut, { cuts = cut.cuts, gap = cut.gap } = {}) {
   }
   let D = new Float64Array(3 * n);
   if (open.size) {
-    cut.courses ??= coursesOf(cut);
-    cut.opening ??= createOpening(cut, cut.courses);
-    D = cut.opening(cut.courses.flatMap(({ c }, k) => (open.has(c) ? [k] : [])), wide);
+    cut.courses ??= yield* coursesOf(cut, pause);
+    cut.opening ??= yield* openingOf(cut, cut.courses, pause);
+    D = yield* cut.opening(cut.courses.flatMap(({ c }, k) => (open.has(c) ? [k] : [])), wide, pause);
+    yield* pause();
     // (how far each piece goes as a whole)
     const many = pieces.map(() => 0);
     for (let i = 0; i < n; i++) { const p = pieceOf[list[tile[i]].y]; many[p]++; for (let k = 0; k < 3; k++) pieces[p].shift[k] += D[3 * i + k]; }

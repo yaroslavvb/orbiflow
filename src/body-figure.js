@@ -12,20 +12,24 @@
 // Pure: no DOM, no WebGL.
 //
 //   printedNow(model, cell)    the shape that wears its print now: the figure's, or the one a surface has with no cut (printed-unfold.js)
-//   createBodyFigure(model)    -> figure, or null where the surface has no closed shape in a hyperbolic pattern (body-map.js, bodyFor)
+//   createBodyFigure(model)    -> figure, or null where the surface has no closed shape in a hyperbolic pattern (body-map.js, bodyFor); figureAhead(model) the same in steps (in-steps.js), for
+//                              the page to make it before it is asked for, from a copy of the model as it stands: that one may be slid or dragged meanwhile
 //     record(model)            the shape for the printed pass, with the places the model has now
 //     cutAs(model)             its cuts are those the model shows: at once while it is closed, and else on their way
 //     after(before, model)     the model has been cut another way: the body goes on from where it is
+//     foresee(model, ends)     in steps: what `after` will ask for when the model as it stands is cut about these two ends. wordOf(model): what it is known by
 //     stand(apart, at)         how far the cuffs are out, 0 to 1, at that time: puts the points where they stand. true while a cut is on its way
 //     loopAbout(model, ends)   the loop that Cut would cut along, about two ends; none for fewer
 //     whole(model)             in steps: its closed shape as Unfold opens it (open-unfold.js), and formOf(model): what that opening is known by
 
 import { I3, inv, mul } from './hyp.js';
-import { bodyAfter, bodyFor, fits, foundOn, isJoint, placesOf } from './body-map.js';
-import { cutBody, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreadOf } from './body-cut.js';
+import { bodyAfter, bodyNext, bodyOf, fits, foundOn, isJoint, placesOf } from './body-map.js';
+import { cutBody, cutting, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreading, spreadOf } from './body-cut.js';
 import { dressed } from './body-print.js';
 import { openedAs } from './body-open.js';
-import { whole as atOnce } from './in-steps.js';
+import { createRest, whole as atOnce } from './in-steps.js';
+import { doCut } from './model.js';
+import { cloneState, geometry } from './tree.js';
 import { wornShape, PAINTED } from './skin-sheet.js';
 import { figureOf } from './printed-shapes.js';
 import { printedUnfold, turnIn } from './printed-unfold.js';
@@ -42,7 +46,7 @@ export const printedNow = (model, cell) => figureOf(model)?.record(model) ?? pri
 let count = 0;
 const smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 /** Everything of a model that the places of its points go by; a slide of the pattern is none of it. */
-const wordOf = ({ st }) => `${st.root}|${st.pants.map((p) => p.map((e) => [e.f, e.c, e.s].join('.')).join()).join(';')}|${Object.entries(st.cuts).map(([c, x]) => [c, x.len, x.tw].join(':')).join()}`;
+export const wordOf = ({ st }) => `${st.root}|${st.pants.map((p) => p.map((e) => [e.f, e.c, e.s].join('.')).join()).join(';')}|${Object.entries(st.cuts).map(([c, x]) => [c, x.len, x.tw].join(':')).join()}`;
 
 /** For each of the points `at` the number of the mesh's point nearest to it. */
 function nearestOf({ X, n }, at) {
@@ -64,10 +68,19 @@ function coarse({ X, n, tri, piece }, box) {
   return { of: Int32Array.from(of), tri: Uint32Array.from(out) };
 }
 
-export function createBodyFigure(model) {
+/** The model as it stands now, whatever becomes of it. */
+const still = (m) => { const st = cloneState(m.st); return { ...m, st, geo: geometry(st) }; };
+/** How the one stands to the other in the home frame: a cut may tell the pattern by another of its hexagons. */
+const turnOf = (before, now) => mul(inv(now.st.view), before.st.view);
+
+export const createBodyFigure = (model) => atOnce(making(model, createRest()));
+export function* figureAhead(model) { return yield* making(still(model), createRest()); }
+function* making(model, pause) {
   // (a pair of pants with nothing to cut on it, as 237 is: the page's own figure stays, and it is that shape)
-  let body = Object.keys(model.st?.cuts ?? {}).length ? bodyFor(model) : null;
+  let body = Object.keys(model.st?.cuts ?? {}).length ? yield* bodyOf(model, pause) : null;
   if (!body) return null;
+  // (the cuts it shows are in the mesh from the first, closed: the scissors open them)
+  const first = yield* cutting(body, model, { cuts: shownCuts(model.st) }, pause);
   const { base } = body, { home, size, id = PAINTED.H } = base, round = !!base.id, worn = round ? null : wornShape(home), lined = !!(worn?.rails?.length || worn?.seams?.length);
   /** How it stands in the stage's world (gl3-printed.js, standing). */
   const stance = round ? { id, stand: base.stand } : { id, start: worn.start };
@@ -80,14 +93,15 @@ export function createBodyFigure(model) {
   const name = ++count;
   let bodies = 0, lift = null;
 
-  /** The mesh is opened along these cuts, and maybe along others that stay closed. */
-  function lay(cuts) {
-    if (cut && cut.of === body && cuts.every((c) => cut.cuts.includes(c))) return;
-    cut = Object.assign(cutBody(body, latest, { cuts }), { of: body, spreads: new Map(), named: null, held: null });
+  /** The mesh is this one now, of the body as it is. spreads: how its points stand apart with some of its cuts open, as far as that is known (spread). */
+  function use(made, spreads = new Map()) {
+    cut = Object.assign(made, { of: body, spreads, named: null, held: null });
     pos = Float32Array.from(cut.X); norm = Float32Array.from(cut.N);
     step++; token = {}; stood = said = ''; shade = lines = parts = null; loopFor = ''; loop = null;
   }
-  lay([]);
+  /** The mesh is opened along these cuts, and maybe along others that stay closed. */
+  function lay(cuts) { if (!(cut && cut.of === body && cuts.every((c) => cut.cuts.includes(c)))) use(cutBody(body, latest, { cuts })); }
+  use(first);
 
   /** The model's places on the mesh, where they are not those of the last call. */
   function tell(now) {
@@ -248,14 +262,39 @@ export function createBodyFigure(model) {
     return out;
   }
 
+  /**
+   * A cut that is about to be made, made ready: the body after it, its mesh, and how that stands with the cuts open that are open now. Every point of a new body is told by the pattern, and the
+   * mesh is cut along each of its lines: a tenth to half a second, that a press of Cut had to wait for.
+   */
+  let ahead = null;
+  function* foresee(model, [a, b]) {
+    const before = still(model), now = { ...before }, from = wordOf(before), pause = createRest(), of = body;
+    try { doCut(now, a, b); } catch { return null; }
+    // (a cut that was there and not shown is one line more in the mesh, of the body as it is)
+    const to = wordOf(now), stay = open.filter((c) => now.st.cuts[c]), cuts = union(stay, shownCuts(now.st)), same = fits(of, now);
+    if ((ahead?.of === of && ahead.from === from && ahead.to === to) || (same && cuts.every((c) => cut.cuts.includes(c)))) return null;
+    yield;
+    const next = same ? of : yield* bodyNext(of, before, now, pause);
+    if (!next) return null;
+    const made = yield* cutting(next, now, { cuts }, pause), spreads = new Map();
+    if (stay.length && stay.length < made.cuts.length) spreads.set(stay.join(), yield* spreading(made, { cuts: stay }, pause));
+    ahead = { of, from, to, turn: turnOf(before, now), body: next, made, spreads };
+    return made;
+  }
+  /** Is it this cut that was made ready? */
+  const foreseen = (before, now) => { if (!(ahead?.of === body && ahead.from === wordOf(before) && ahead.to === wordOf(now))) return false; const turn = turnOf(before, now); return ahead.turn.every((v, i) => Math.abs(v - turn[i]) < 1e-6 * (1 + Math.abs(v))); };
+
   /** The model has been cut another way, or one of its cuts was joined: every point of the body keeps its place in the pattern. before: the model as it was, { ...model }. false: there is no body for it. */
   function after(before, now) {
     latest = now;
     // (it stands open where it stood open, and what is new of it opens: cutAs)
-    if (!fits(body, now)) {
-      const next = bodyAfter(body, before, now) || bodyFor(now);
+    const had = foreseen(before, now) ? ahead : null;
+    if (had || !fits(body, now)) {
+      const next = had ? had.body : bodyAfter(body, before, now);
       if (!next) return false;
-      body = next; cut = null; way = null; bodies++;
+      if (next !== body) { body = next; bodies++; }
+      cut = null; way = ahead = null;
+      if (had) use(had.made, had.spreads);
     }
     cutAs(now);
     if (!cut) lay(open);
@@ -263,7 +302,7 @@ export function createBodyFigure(model) {
   }
 
   const figure = {
-    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, after, whole, formOf,
+    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, after, foresee, whole, formOf,
     /** Does it go with this model as it stands? (One that was cut or joined with no word to the figure has another body.) */
     fits: (now) => fits(body, now),
     get step() { return step; }, get apart() { return apart; }, get moving() { return !!way; }, get cuts() { return open; },

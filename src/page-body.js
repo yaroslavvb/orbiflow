@@ -5,12 +5,16 @@
 //   parts.body.changed(before)    a cut was made, or one was joined. before: the model as it was, { kind, st, geo }
 //   parts.body.has()              is the surface shown on such a figure?
 //   parts.body.pose(pose)         its drawing as the stage has it: with the names of its ends and the numbers of its cuts, and with what a tap on it means
+//   parts.body.makeAhead()        the surface stands: the figure it would be cut on is made in the page's spare time, for the scissors to find it
 //
 // A surface needs one while the scissors are on (beside the Pattern as well, where that is in front), and for good once it is cut another way than it opens with, or slid out of its drawing (a cushion with a Length of his own):
 // no drawing of the page's is made for that. It is kept by the model's state, which a slider changes in place and a cut replaces.
 
-import { createBodyFigure } from './body-figure.js';
-import { figureOf, giveFigure, homeShape, ownShape } from './printed-shapes.js';
+import { createBodyFigure, figureAhead, wordOf } from './body-figure.js';
+import { figureOf, giveFigure, homeShape, ownShape, printedShape } from './printed-shapes.js';
+import { whole } from './in-steps.js';
+import { nowMs } from './browser.js';
+import { afterPicture } from './loop.js';
 import { standing } from './gl3-printed.js';
 import { rayAt } from './gl3-pick.js';
 
@@ -19,16 +23,44 @@ const ROOM = 1.05;
 /** So near a rim, px, a tap means the end that it is of. */
 const NEAR = { mouse: 14, touch: 24 };
 
+/** A turn of the page's spare time is so long, ms; and so long a slider is to have stood still. */
+const TURN = 3, STILL = 250;
+
 export function createPageBody({ page, parts }) {
   const none = new WeakSet();
   let shown = null, poses = null;
+
+  /** What is made ahead, a little at a time: { of, word, steps, made }. `of` and `word`: what for, and for which state of it. */
+  const some = (job, ms) => { const until = nowMs() + ms; for (;;) { const { done, value } = job.steps.next(); if (done) { job.steps = null; job.made = value; return false; } if (nowMs() >= until) return true; } };
+  /** All of it, now. */
+  const all = (job) => { if (job.steps) { job.made = whole(job.steps); job.steps = null; } return job.made; };
+  // The figure of a surface that is shown and has not been cut: the scissors ask for it, and it takes a tenth to a quarter of a second
+  let coming = null;
+  function makeAhead() {
+    const m = page.view.m;
+    if (!m || m.kind !== 'H' || figureOf(m) || none.has(m.st) || !printedShape(m)) return;
+    if (coming?.of !== m.st || coming.word !== wordOf(m)) coming = { of: m.st, word: wordOf(m), steps: figureAhead(m), made: null };
+    if (coming.steps) afterPicture('figure ahead', () => (coming?.of === page.view.m?.st && !page.figure.phases.length && coming.steps ? some(coming, TURN) : false), TURN);
+  }
+  const figureFor = (m) => { const had = coming?.of === m.st && coming.word === wordOf(m) ? coming : null; coming = null; return had ? all(had) : createBodyFigure(m); };
+  // The body after the cut about two chosen ends: made while he looks at the loop, and there when he presses Cut
+  let next = null, wait = 0;
+  function foresee(figure, m, ends) {
+    const same = next?.of === figure && next.ends.every((e, i) => e === ends[i]);
+    if (same && next.word === wordOf(m)) return;
+    const job = (next = { of: figure, word: wordOf(m), ends: ends.slice(), steps: figure.foresee(m, ends), made: null });
+    const begin = () => afterPicture('cut ahead', () => (next === job && job.steps ? some(job, TURN) : false), TURN);
+    clearTimeout(wait);
+    // (the same two ends again: a slider moves, and all of it would be for nothing with its next step)
+    if (same) wait = setTimeout(begin, STILL); else begin();
+  }
 
   function take(look = null) {
     const m = page.view.m, { tab, dec } = look ?? { tab: page.layout.mainTab, dec: page.layout.decomposing };
     if (!m || m.kind !== 'H') { shown = null; return false; }
     // (it has a cut to show on it, or has not the drawing that it opens with. Beside the Pattern it is in sight only where there is room for the two: page-layout.js, both)
     if (!figureOf(m) && !none.has(m.st) && (tab === 'surface' ? dec || ownShape(m) !== homeShape(m) : dec && !look && parts.layout.both())) {
-      const figure = createBodyFigure(m);
+      const figure = figureFor(m);
       if (figure) { giveFigure(m, figure); parts.surfaceViews.drawn(); } else none.add(m.st);
     }
     const figure = figureOf(m);
@@ -38,8 +70,11 @@ export function createPageBody({ page, parts }) {
     return anew && !!now;
   }
   function changed(before) {
-    const m = page.view.m, figure = figureOf(before);
-    if (figure && figure.after(before, m)) giveFigure(m, figure);
+    const m = page.view.m, figure = figureOf(before), job = next;
+    next = null;
+    if (!figure) return;
+    if (job?.of === figure && job.word === wordOf(before)) all(job);
+    if (figure.after(before, m)) giveFigure(m, figure);
   }
 
   /** The drawing `pose` (gl3-model.js, posedAs) while the surface is shown on its figure. */
@@ -47,7 +82,7 @@ export function createPageBody({ page, parts }) {
     const m = page.view.m, figure = figureOf(m);
     if (!figure || !p || p.model !== figure.id) return p;
     const { decomposing } = page.layout, { sel } = page.choice;
-    figure.loopAbout(m, decomposing && sel.length === 2 ? sel : []);
+    if (figure.loopAbout(m, decomposing && sel.length === 2 ? sel : [])) foresee(figure, m, sel);
     const wide = decomposing && figure.cuts.length ? ROOM : 1;
     if (poses?.figure !== figure || poses.wide !== wide || poses.of !== p) poses = { figure, wide, of: p, pose: { ...p, radius: p.radius * wide, named: named(figure) } };
     return poses.pose;
@@ -86,5 +121,5 @@ export function createPageBody({ page, parts }) {
     };
   }
 
-  return { take, changed, pose, has: () => !!figureOf(page.view.m) };
+  return { take, changed, pose, makeAhead, has: () => !!figureOf(page.view.m) };
 }
