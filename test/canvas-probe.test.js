@@ -442,3 +442,17 @@ test('non-fluid Clocks WebGL underlayer (shutter or ball) uses lookAt with c2El 
   assert.equal(lookCalls.length, 1);
   assert.ok(drawn.includes(shutter), 'Chromium look fallback draws shutter onto 2D probe');
 });
+
+// His ask of Wed 23 Dec 2026, 12:40 ("drops in frames, hitches"): asked in a visitor's first seconds, the card answered the meters when it
+// was through with the programs it was making, and the page stood until then.
+test('what the meters ask the card waits while programs are made, and is asked once when they are', async () => {
+  const { afterPrograms } = await import('../src/meter-probes.js'), { shaderCompile } = await import('../src/shader-compile.js');
+  let n = 0;
+  const again = () => { n++; };
+  assert.deepEqual([afterPrograms(again), n], [false, 0], 'nothing is made: it asks now');
+  const task = shaderCompile.beginTask('programs', 1, { quiet: true });
+  assert.deepEqual([afterPrograms(again), afterPrograms(again), n], [true, true, 0]);
+  task.finish();
+  await new Promise((done) => { setTimeout(done, 5); });
+  assert.deepEqual([n, afterPrograms(again)], [1, false]);
+});

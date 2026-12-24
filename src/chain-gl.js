@@ -15,7 +15,7 @@ import { nowMs, touchScreen } from './browser.js';
 import { createKagomeCells } from './kagome-geom.js';
 import {
   SRGB_GLSL, QUAD_VS, compileProgramBatch, createGlBuffer, createColorTex, uploadCanvasTex, attachTex2D, clearTarget, createLruPool,
-  probeFormat, safeDel, sizeCanvas,
+  probeFormat, safeDel, sizeCanvas, askAhead
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import { programsAhead, programsAtOnce } from './programs-ahead.js';
@@ -81,7 +81,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   const openContext = () => {
     try {
-      return glCanvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false });
+      return askAhead(glCanvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false }));
     } catch {
       return null;
     }

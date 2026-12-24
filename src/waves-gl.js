@@ -26,7 +26,7 @@ import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
-  createGlBuffer, createColorTex, attachTex2D, sizeCanvas,
+  createGlBuffer, createColorTex, attachTex2D, sizeCanvas, askAhead
 } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
@@ -872,7 +872,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
   function init() {
     if (tried) return ready;
     tried = true;
-    gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    gl = askAhead(canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }));
     if (!gl) { log.failed = 'no WebGL2'; return false; }
     parallelExt = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
     vao = gl.createVertexArray();

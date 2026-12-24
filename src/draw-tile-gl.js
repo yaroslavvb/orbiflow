@@ -21,7 +21,7 @@
 
 import { nowMs } from './browser.js';
 import { TILE_WALLS_MOST, TILE_BAND_PX } from './draw-tile.js';
-import { setTexParams, setAnisotropy, fitTarget, sizeCanvas } from './gl-utils.js';
+import { setTexParams, setAnisotropy, fitTarget, sizeCanvas, askAhead } from './gl-utils.js';
 import { onSmallPicture, programsAhead } from './programs-ahead.js';
 
 const VERT = `#version 300 es
@@ -182,7 +182,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     }
     const c = cv = doc.createElement('canvas');
     c.width = 2; c.height = 2;
-    gl = c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
+    gl = askAhead(c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }));
     c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); forget(); dead = true; });
     c.addEventListener('webglcontextrestored', () => { dead = false; });
     return gl;

@@ -15,7 +15,7 @@ import { isDiscChart, chartTravelPx } from './e-chart-motion.js';
 import { bandMaxTravelPx, blurOnsetRamp, exposureSpan, parseCssColor, rampedMotion, uhpMaxTravelPx } from './chain-gl-geom.js';
 import { mirrorInk4 } from './marks.js';
 import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
-import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas } from './gl-utils.js';
+import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, limitsOf, slantExtOf } from './gl-utils.js';
 import { touchScreen, density } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
@@ -135,15 +135,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   const init = () => {
     if (compileJob) { compileJob.cancel(); compileJob = null; }
     try {
-      maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
-      anisoExt = gl.getExtension('EXT_texture_filter_anisotropic')
-        || gl.getExtension('MOZ_EXT_texture_filter_anisotropic')
-        || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic')
-        || null;
-      if (anisoExt) {
-        const hwMax = gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1;
-        maxAniso = Math.max(1, Math.min(DOMAIN_ANISO_MAX, hwMax));
-      }
+      maxTexSize = limitsOf(gl).side;
+      anisoExt = slantExtOf(gl);
+      maxAniso = Math.min(DOMAIN_ANISO_MAX, limitsOf(gl).slant);
       wallUbo = createGlBuffer(gl, gl.UNIFORM_BUFFER, wallBuf.byteLength, gl.DYNAMIC_DRAW);
       wallDomain = null;
       wallCountCached = 0;

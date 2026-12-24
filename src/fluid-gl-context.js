@@ -3,7 +3,7 @@
 
 import { classifyGpu, readGlRenderer } from './governor.js';
 import { deviceView } from './device-profile.js';
-import { probeFormat, createGlBuffer } from './gl-utils.js';
+import { probeFormat, createGlBuffer, askAhead } from './gl-utils.js';
 import { turnsOf } from './first-draw.js';
 import { NO_FRAME } from './fluid-gl-record.js';
 
@@ -81,10 +81,8 @@ export function installContext(ctx) {
       powerPreference: 'high-performance',
     });
     if (!gl) return false;
+    askAhead(gl);
     readCard(gl);
-    gl.getExtension('EXT_color_buffer_float');
-    gl.getExtension('EXT_color_buffer_half_float');
-    gl.getExtension('OES_texture_float_linear');
     ctx.parallelExt = gl.getExtension('KHR_parallel_shader_compile');
     ctx.hasParallelCompile = !!(ctx.parallelExt && typeof ctx.parallelExt.COMPLETION_STATUS_KHR === 'number');
     ctx.gpuMonitor.reinit(gl);

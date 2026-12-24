@@ -126,6 +126,9 @@ export function createShaderCompileManager({
     return () => { listeners.delete(fn); };
   }
 
+  /** Whether any program is being made, or made ready by its first draw: a question to the card waits until it is through. */
+  const isActive = () => activeJobs.size > 0;
+
   function whenIdle() {
     if (activeJobs.size === 0) return Promise.resolve(getState());
     return new Promise((resolve) => { idleWaiters.push(resolve); });
@@ -570,6 +573,7 @@ export function createShaderCompileManager({
   return {
     getState,
     subscribe,
+    isActive,
     whenIdle,
     beginTask,
     compileBatchAsync,

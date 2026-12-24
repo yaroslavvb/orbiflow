@@ -1753,6 +1753,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** The context and the programs, now, where they are still to be begun (glSoon). The ball has no folding pass. */
   D.prepareGL = () => {
+    // (the canvas has its size before its context: given after, it waits until the card is through with all it was sent)
+    if (chainGL && !chainGL.isInitialized()) { ensureSize(); if (W > 0 && H > 0) syncChainGLSize(); }
     if (!chainGL || !chainGL.open(D.kind === 'S') || domainGLPass || !(foldingAsked || D.kind !== 'S')) return;
     domainGLPass = createDomainGLPass(chainGL.getGL(), chainGL.getEmptyVao(), chainGL, { asyncCompile, onReady: onShadersReady });
   };

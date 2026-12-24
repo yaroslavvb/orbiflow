@@ -44,7 +44,7 @@ import { setRollUniforms } from './torus-unfold.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
-import { GLSL_HEAD, createGlBuffer, sizeCanvas } from './gl-utils.js';
+import { GLSL_HEAD, createGlBuffer, sizeCanvas, askAhead } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { openCanvasBounds } from './open-space.js';
 import { TORUS_UNIT, fluidTile, createTorusTile } from './gl3-torus-tile.js';
@@ -147,11 +147,10 @@ const angleBetween = (p, q) => 2 * Math.acos(p && q ? Math.min(1, Math.abs(p[0] 
 export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, onShadersReady = null } = {}) {
   const isDomCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
   const gl = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true }) : null;
-  // What has to be asked of the graphics card is asked here, before anything is being made: the name it goes by, for its class; how
-  // far along a slant it can read the print; and whether it can add up light, a name that blur3.js asks for again and is given at once.
+  // What has to be asked of the graphics card is asked here, before anything is being made (gl-utils.js, askAhead); and the name it
+  // goes by, for its class.
   const stage3GpuClass = gl ? classifyGpu(readGlRenderer(gl), detectGovernorDevice(typeof window !== 'undefined' ? window : undefined, gl)).gpuClass : 'desktop_high';
-  const slanted = gl?.getExtension?.('EXT_texture_filter_anisotropic'), slant = slanted ? gl.getParameter(slanted.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 0;
-  gl?.getExtension?.('EXT_color_buffer_float');
+  askAhead(gl);
   let glFailed = false;
   const S = { ok: !!gl, gl: gl || null, canvas, pose: null, deco: null, tubeLines: [], theme: { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.80, 0.16] }, times: { meshMs: 0, drawMs: 0, labelMs: 0 } };
   // Where the eye is: any view at all (turn.js), and how near. Until Thu 3 Dec 2026 it was an azimuth and an
@@ -266,7 +265,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       gpuFence = createGpuFenceTracker(gl);
       if (canvas && typeof canvas.addEventListener === 'function') canvas.addEventListener('webglcontextlost', () => gpuFence.onContextLost());
       if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
-      uploadTorus = createTorusTile(gl, () => { tileDirty = true; request(); }, slant);
+      uploadTorus = createTorusTile(gl, () => { tileDirty = true; request(); });
       aliasProbe = createSurfaceAliasProbe(gl);
       plainProgs = programs([[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS], (made, errors) => {
         const err = errors[0] || errors[1] || errors[2];

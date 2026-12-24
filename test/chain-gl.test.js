@@ -743,6 +743,7 @@ test('where the pictures leave no turn between them the pane opens its context i
   let opened = 0;
   canvas.getContext = (kind) => { if (kind === 'webgl2') opened++; return gl; };
   overlayCanvas.getContext = () => ({});
+  overlayCanvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 900, height: 700 });
   const page = swapGlobals({ document: { createElement: () => canvas }, HTMLCanvasElement: class {}, WebGL2RenderingContext: class {}, window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: true }) } });
   t.after(page.restore);
   Object.setPrototypeOf(overlayCanvas, HTMLCanvasElement.prototype);
@@ -1032,7 +1033,7 @@ test('createDisc withZoomStep maintains zoom shutter continuity across slow fram
   const drawAt = (z, dtMs) => {
     clock += dtMs;
     disc.draw({
-      kind: 'H', chart: 'disc', print: 'chain', model: '33ii', colors: ['#18a'], names: ['c0'], collar,
+      kind: 'H', chart: 'disc', print: 'chain', colors: ['#18a'], names: ['c0'], collar,
       scene: { cones: [{ f: 0, p: [0, 0, 1] }], lines: [], rims: [], funnels: [] },
       zoom: z, underPaint() {},
     });

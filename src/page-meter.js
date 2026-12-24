@@ -12,7 +12,7 @@ import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTi
 import { createCoveredClock } from './covered-clock.js';
 import { createScreenLink, screenByDefault } from './screen.js';
 import { createFidelityTracker, fidelityMark, fidelityTitle } from './fidelity.js';
-import { createCanvasProbes, inFrame } from './meter-probes.js';
+import { afterPrograms, createCanvasProbes, inFrame } from './meter-probes.js';
 import { OWNER_DEVICE_IDS, SKIP_LOG_DEVICE_ID_KEY, readParam, gpuTimerMs } from './skip-log-format.js';
 import { yesOrNo } from './url-param-store.js';
 
@@ -251,7 +251,7 @@ export function createPageMeter(deps) {
 
   const glErrorCheckTask = () => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    if (inMotion()) return;
+    if (inMotion() || afterPrograms(glErrorCheckTask)) return;
     const shown2 = deps.isShown2 ? !!deps.isShown2() : true, shown3 = !!deps.isShown3?.();
     const fluid = shown2 ? deps.getFluid() : null;
     const g2 = shown2 ? (fluid?.getGlContext?.()?.gl || fluid?.gl?.gl || deps.getChainGl()) : null;
@@ -379,9 +379,10 @@ export function createPageMeter(deps) {
     deps.onGlReady?.(ctxGl.gl);
   }
 
+  const readAgain = () => { runFidelityReadback(true); };
   function runFidelityReadback(flushStale = false) {
     if (!fidelityGlAttached || !fidelity.hasPendingReadback()) return false;
-    if (inFrame(deps)) return false;
+    if (inFrame(deps) || afterPrograms(readAgain)) return false;
     const now = performance.now();
     const gradeBefore = fidelity.grade();
     // A short gesture can stop before the batch fills. Let a quiet batch
