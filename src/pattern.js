@@ -211,7 +211,7 @@ const beyond = (p, X) => { const c = -mdot(p, X), t = FAR + Math.max(0, Math.log
  * (The measure goes with how near the line comes to the middle, as the walk that lists the stretches does: the lines
  * have faded out before the walk stops listing them.)
  */
-function spreadOf(p, X) {
+export function spreadOf(p, X) {
   let n0 = p[1] * X[2] - p[2] * X[1], n1 = p[2] * X[0] - p[0] * X[2], n2 = -(p[0] * X[1] - p[1] * X[0]);
   const nn = n0 * n0 + n1 * n1 - n2 * n2;
   if (!(nn > 0)) return 0;
