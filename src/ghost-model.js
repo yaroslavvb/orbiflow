@@ -103,6 +103,16 @@ export function exposureGain(phi, steps = 1, perStep = 0, box = false) {
 export const GAP_SEEN_PX = 1.4;
 
 /**
+ * The part of a moving picture's light, 0 to 1, that may come from where it does not belong before the picture counts as
+ * wrong. An exposure can lie over its whole step with no gap between its moments and still show what never stood there: the
+ * liquid of other places in areas that are black. A painter that can reckon that part tells it (fluid-hyp-source.js,
+ * strayLight; fluid-hyp-grain.js, coarse). Set on Thu 24 Dec 2026 beside 97 moving pictures of the Jets in the hyperbolic
+ * charts, each laid by the mean of its exact ones: from here on it takes in 25 of the 34 that were plainly wrong, and 2 of
+ * the 50 that were right.
+ */
+export const STRAY_SEEN = 0.14;
+
+/**
  * What the gaps between the moments leave, beside what rowGain says of them (a factor on the light squared). Read on
  * Sun 13 Dec 2026 from the frames of the Jets on Riemann's sphere and the projective disc, whose one pass has 28
  * moments on a phone and 72 elsewhere (tools/lib/jets-bench.js and the count of tools/lib/retina.mjs): tents of two

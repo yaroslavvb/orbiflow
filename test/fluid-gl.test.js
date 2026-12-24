@@ -3788,7 +3788,8 @@ test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of on
     };
     // Inspect the matrices the GPU sees. A slide of x over one step gives sinh(x*tau/2) in the third
     // entry of each tap (up to direction). The passes compose by adding their times. Their joint
-    // moments must cover exactly the caller's exposure, including a late frame and a fading hold.
+    // moments must cover exactly the caller's exposure, including a late frame and a fading hold: they are
+    // told from the sharp picture's own moment, which is the middle one.
     for (const [x, open, exposed, passes] of [[0.025, 2, undefined, 2], [0.5, 2, undefined, 3], [-0.5, 4 / 3, 1, 3], [0.5, 1.2, 0.6, 3]]) {
       capturedTapMats.length = 0;
       fPhone.render({ W: 448, H: 998, dpr: 2.5, chart: 'disc', picToDom: slide(x), before: M0, open, exposed, taps: 8, movingTouch: true });
@@ -3799,7 +3800,7 @@ test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of on
       assert.equal(ft.passes, passes);
       const counts = passes === 3 ? [ft.n0, ft.n1, ft.n2] : [ft.n1, ft.n2];
       assert.equal(ft.total, counts.reduce((a, b) => a + b));
-      const way = Math.sign(capturedTapMats.at(-1)[2]);
+      const way = Math.sign(capturedTapMats.at(-1)[4 * (ft.n2 - 1) + 2]);
       assert.ok(way !== 0, 'the final pass looks back along the step');
       let moments = [0];
       for (const [p, n] of counts.entries()) {
@@ -3812,7 +3813,7 @@ test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of on
       assert.equal(ft.effective, Math.floor(moments.length / ft.steps));
       assert.ok(moments.length >= ft.tentTravel, 'no gap over one CSS pixel for these slides');
       for (const [i, t] of moments.entries()) {
-        const want = (exposed ?? 1) * (i + 0.5) / moments.length;
+        const want = (exposed ?? 1) * ((i + 0.5) / moments.length - 0.5);
         assert.ok(Math.abs(t - want) < 1e-4, `H open ${open}, exposed ${exposed}, moment ${i} at ${t} instead of ${want}`);
       }
     }

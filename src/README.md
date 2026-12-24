@@ -103,9 +103,9 @@ The largest engine, some hundred and forty files, from the page down to the card
 |---|---|
 | The loop: what the page asks of it, frame by frame | `fluid-loop.js`, put together from `fluid-loop-domain.js` (the piece of surface it is kept on), `fluid-step.js` and `fluid-feed.js` (a step, and what streams in before it), `fluid-shutter.js` (how a frame is exposed), `fluid-settings.js`, `fluid-paint.js` (the pencil), `fluid-turn-solve.js`, `fluid-told.js` and `fluid-ui.js`; what they know together is `fluid-loop-state.js` |
 | The engine on the planes | `fluid-gl.js`, parts that share one record, `fluid-gl-record.js`: a step is `fluid-gl-step.js`, a frame `fluid-gl-frame.js`, the programs `fluid-gl-compile.js`, each drawn with ahead of the frame that needs it: `fluid-gl-warm.js`, by `first-draw.js` |
-| A frame, drawn | `fluid-gl-render.js`, and `fluid-display-*.js`: `-flat`, `-hyp` and `-sphere` begin the three geometries |
+| A frame, drawn | `fluid-gl-render.js`, and `fluid-display-*.js`: `-flat`, `-hyp` and `-sphere` begin the three geometries; the one sharp picture that a moving frame of the hyperbolic plane is averaged from, `fluid-hyp-source.js` |
 | The ball | `fluid-sphere-gl.js`, and its parts over one record: `fluid-sphere-step.js`, `fluid-sphere-render.js`, … |
-| The finer window of a zoom | what the three have alike: `fluid-zoom-core.js`, `fluid-zoom-runtime.js`, `fluid-zoom-step.js`; the plane's `fluid-zoom-gl.js`, the hyperbolic plane's `fluid-hyp-zoom-gl.js`, the ball's `fluid-sphere-zoom-gl.js` |
+| The finer window of a zoom | what the three have alike: `fluid-zoom-core.js`, `fluid-zoom-runtime.js`, `fluid-zoom-step.js`; the plane's `fluid-zoom-gl.js`, the hyperbolic plane's `fluid-hyp-zoom-gl.js` (how coarse its ink is, place by place: `fluid-hyp-grain.js`), the ball's `fluid-sphere-zoom-gl.js` |
 | Beside the flow | the cusps `fluid-cusp-gl.js`, the sparks `fluid-sparks-gl.js`, the glow `fluid-bloom-gl.js`, the shock filter `fluid-shock-gl.js` |
 | "Time + Color" on the fluid | a hand on the film `fluid-hold-gl.js`, the film run backwards `fluid-turn-gl.js`, how much ink shows on a copied piece `fluid-veil.js` |
 | The shaders | `fluid-shaders-*.js`, a subject a file; the tables by name are `fluid-shaders-display.js`, `fluid-shaders-sim.js` and `fluid-sphere-shaders.js` |

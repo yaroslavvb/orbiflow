@@ -242,6 +242,8 @@
     "src/fluid-gl.js": "fluid",
     "src/fluid-hold-gl.js": "fluid",
     "src/fluid-hold-shaders.js": "fluid",
+    "src/fluid-hyp-grain.js": "fluid",
+    "src/fluid-hyp-source.js": "fluid",
     "src/fluid-hyp-window.js": "fluid",
     "src/fluid-hyp-zoom-gl.js": "fluid",
     "src/fluid-hyp-zoom-parts.js": "fluid",
