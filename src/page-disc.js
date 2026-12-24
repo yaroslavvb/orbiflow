@@ -9,7 +9,9 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
   const print = page.print;
   return createDisc($('c2'), {
     asyncCompile: true,
-    onShadersReady: () => { page.pane.dirty2 = true; request(); },
+    // (over a fluid the pane is drawn where its own word for it says so: the painter that has the marks on a ball came after the first
+    //  picture, and was asked for them only when something moved)
+    onShadersReady: () => { parts.fluid?.setOverlayDirty(true); page.pane.dirty2 = true; request(); },
     onTap: (p, unit) => { if (!page.layout.decomposing) { if (!page.hand.goCaught) parts.play.playAt(p, unit); return; } const hit = parts.pick.hitAt(p, unit); parts.cuts.choose(hit ? parts.cuts.promote(hit) : null); },
     onPan: (from, to, batch = false, anew = false, source = 'drag') => {
       parts.meters.getSkipLog()?.recordAction(source);
