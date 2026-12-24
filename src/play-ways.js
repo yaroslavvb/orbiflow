@@ -43,10 +43,17 @@ export function createPlayWays({ deps, view, weaves, getTcBase }) {
   // a way must not become another one when the list is opened.
   function buildOrbifoldWays(m, kind = '', named = true) {
     if (!m || m.kind === 'B') return { list: [], meta: null };
-    const key = view.playViewKey(m), bare = `${kind} unnamed`;
-    if (kept.key !== key) kept = { key, at: { view: m.st.view.slice(), root: m.st.root }, ways: {} };
+    const key = view.playViewKey(m), bare = `${kind} unnamed`, first = kept.key !== key;
+    if (first) kept = { key, at: { view: m.st.view.slice(), root: m.st.root }, ways: {} };
     const { at, ways } = kept, had = ways[''] || ways[kind] || (!named && ways[bare]);
-    return had || (ways[named ? kind : bare] = makeWays(stoodAt(m, at), kind, named));
+    if (had) return had;
+    try { return (ways[named ? kind : bare] = makeWays(stoodAt(m, at), kind, named)); } catch (e) {
+      // (ten deep in a cusp of o∞, in the half-plane, the numbers run out and the slides cannot be told: nothing is kept
+      //  of it, so that the list opens again once the picture is somewhere else)
+      kept = { key: '', at: null, ways: {} };
+      if (first) throw e;
+      return buildOrbifoldWays(m, kind, named);
+    }
   }
 
   function makeWays(m, kind, named) {

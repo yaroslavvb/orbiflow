@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { playState } from './support/play-state.js';
-import { makeModel, parseSignature, featuresOf, shift, pan, settle, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, encode, cutsOf, setLen } from '../src/model.js';
+import { makeModel, parseSignature, featuresOf, shift, pan, settle, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, encode, cutsOf, setLen, recentre } from '../src/model.js';
 import { I3, ORIGIN, apply, mul, inv, slide, tidy, turnAbout } from '../src/hyp.js';
 import { chartGeom } from '../src/chart.js';
 import { sphereChartGeom } from '../src/sphere-chart.js';
@@ -868,6 +868,20 @@ test('a way keeps its number and its name, whatever was asked first and wherever
       settle(m);
       assert.deepEqual(ctrl.pathWays(), home, `${sig}, ${first} asked first and the picture ${d} away`);
     }
+  }
+});
+
+test('Play\'s list opens once the picture is home, though it could not be told from deep in a cusp', () => {
+  // (about ten deep, which the half-plane alone allows, the numbers run out: which slides there are cannot be told, and the
+  //  one who asks is told so by an error. What was asked first there says where the later answers are told from.)
+  for (const sig of ['o∞', 'o∞∞']) for (const first of ['the list', 'horo', 'handle.0']) for (let deep = 8; deep <= CUSP_DEPTH_MAX_UHP; deep++) {
+    const { ctrl, m } = makeRig(sig, { chartKind: 'uhp' });
+    const X = scene(m, 5, { cache: false }).ideal.map((x) => x.X).sort((a, b) => a[2] - b[2])[0], a = Math.atan2(X[1], X[0]), d = (deep + Math.log(X[2])) / 24;
+    for (let k = 0; k < 24; k++) { shift(m, slide([Math.sinh(d) * Math.cos(a), Math.sinh(d) * Math.sin(a), Math.cosh(d)], ORIGIN)); settle(m); }
+    try { if (first === 'the list') ctrl.pathWays(); else ctrl.wayMatrix(first); } catch { /* as said */ }
+    recentre(m);
+    const ids = ctrl.pathWays().map((w) => w.id);
+    assert.ok(ids.includes('handle.0') && ids.includes('handle.1'), `${sig}, ${first} asked first, ${deep} deep: ${ids}`);
   }
 });
 
