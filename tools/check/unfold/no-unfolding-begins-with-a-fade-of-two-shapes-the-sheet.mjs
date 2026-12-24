@@ -11,7 +11,8 @@ section('his notes of Fri 11 Dec 2026, 20:54 ("The transition is clunky. I need 
   // The figure (c3) is read from its canvas in the task that draws it, so that no still is taken: a canvas of WebGL is clear where nothing is drawn, and its alpha is the ink.
   const reader = (P) => P.evaluate(() => {
     const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
-    const now = (W) => { window.orbiflow.stage.render(performance.now()); const c = document.getElementById('c3'), w = W || c.width, h = Math.round((w * c.height) / c.width); cv.width = w; cv.height = h; g.clearRect(0, 0, w, h); g.drawImage(c, 0, 0, w, h); return { w, h, d: g.getImageData(0, 0, w, h).data }; };
+    // (without the last picture of before, which goes over the first ones for a third of a second, and would hide a jump: helpers/opens.mjs, bare)
+    const now = (W) => { window.orbiflow.stage.dropLast?.(); window.orbiflow.stage.render(performance.now()); const c = document.getElementById('c3'), w = W || c.width, h = Math.round((w * c.height) / c.width); cv.width = w; cv.height = h; g.clearRect(0, 0, w, h); g.drawImage(c, 0, 0, w, h); return { w, h, d: g.getImageData(0, 0, w, h).data }; };
     /** Of what there is of the figure, the part that the ground shows through; not an edge's own pixels, which are half clear on any figure, and more of them on a narrow one: those have a clear one beside them.
      *  inner: of what lies nearer its middle than half its size. (Where a surface runs on without end, at a cusp, past
      *  the waist of a funnel, along a strip, it pales toward that end, shut and open) */

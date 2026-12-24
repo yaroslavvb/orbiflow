@@ -65,7 +65,8 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   const rims = [], rimSaid = [];
   for (const [sig, lines] of [['*5.', 'two mirrors'], ['5.', 'one cut'], ['*ii', 'two mirrors'], ['fff', 'three cuts']]) {
     await load(P, `k=${encodeURIComponent(sig)}&tab=surface&coat=plane&unf=0.5`); await isUp(P); await rest(P); await waitFrames(P, 3);
-    await take(P, 'tile');
+    // (without the marks: that of a cone point stands beside the tile's tip, and was taken for the tile's end)
+    await take(P, 'tile', false);
     const b = await borderOf('tile'), bare = b.filter((q) => q.ink < 14).length, lined = b.filter((q) => q.ink > 26).length, soft = Math.max(...b.map((q) => q.fall));
     rimSaid.push(`${sig}, with ${lines}: ${bare} and ${lined}, ${soft.toFixed(1)}`);
     if (!(bare >= 8 && lined >= 24 && soft <= 3)) rims.push(`${sig}, with ${lines}: of 72 directions ${bare} have no line at the border and ${lined} have one; the sheet's colour goes in ${soft.toFixed(1)} px of 240 at most`);
