@@ -4,11 +4,11 @@
 // Jets on the iPad: "it was really slow".
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature, featuresOf, refresh, shift, settle, standAt, rootAt, cuspDepth, ROOT_NEAR } from '../src/model.js';
+import { makeModel, parseSignature, cutsOf, setLen, setTw, featuresOf, refresh, shift, settle, standAt, rootAt, cuspDepth, ROOT_NEAR } from '../src/model.js';
 import { setLength } from '../src/tree.js';
 import { createSceneHelper } from '../src/page-scene.js';
 import { createPagePick } from '../src/page-pick.js';
-import { FUNNEL, LINE, getSceneMeta, protoStats, scene, setUhpViewport, tileFunnel, tileLine } from '../src/pattern.js';
+import { FUNNEL, LINE, getSceneMeta, normalOf, protoStats, scene, setUhpViewport, tileFunnel, tileLine } from '../src/pattern.js';
 import { ordersWith, mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { framesOf } from '../src/commas.js';
 import { chartGeom, cornerRadius, projectIdeal, projectInto, scaleAt, unproject, viewRadius } from '../src/chart.js';
@@ -169,12 +169,34 @@ test('the arrows and the dashes of a line go on as they went from picture to pic
   setUhpViewport(null);
 });
 
+// (A handle's line is also told by the mirror images of the pants. Over a twist that is neither nothing nor a half they lie another way along the cut,
+// and took the line of the first half for theirs: on ooo with a twist of .35 two of the six lines near the middle were loops of the surface. Seen on
+// Thu 24 Dec 2026.)
+test('a line with arrows through a handle is a loop of the surface, however the handle is twisted: carried on along it by its length, the tiles lie on tiles', () => {
+  /** The motion by d along the line n. */
+  const along = (n, d) => {
+    const k = 1 / Math.sqrt(mdot(n, n)), N = n.map((v) => v * k), q = Math.hypot(N[0], N[1]), F = unitPt([(N[0] * N[2]) / q, (N[1] * N[2]) / q, q]), T = mcross(N, F), c = Math.cosh(d), h = Math.sinh(d);
+    return (x) => { const f = -mdot(x, F), t = mdot(x, T), e = mdot(x, N); return [0, 1, 2].map((i) => f * (c * F[i] + h * T[i]) + t * (h * F[i] + c * T[i]) + e * N[i]); };
+  };
+  for (const [sig, len, tw] of [['ooo', 1.8, 0], ['ooo', 1.8, 0.35], ['ooo', 1.8, 0.5], ['oo', 2.2, 0.2], ['o22', 1.8, 0.35], ['o33', 1.2, -0.3], ['of', 1.8, 0.35], ['o∗∗', 1.8, 0.35]]) {
+    const m = makeModel(parseSignature(sig));
+    for (const { id } of cutsOf(m)) { setLen(m, id, len); setTw(m, id, tw); }
+    settle(m); shift(m, mul(mul(rot(0.7), tx(0.6)), rot(-0.7))); settle(m);
+    const middles = scene(m, 5.2, { cache: false }).tiles.map((t) => ({ y: t.y, par: t.par, p: [t.Mc[2], t.Mc[5], t.Mc[8]] })), near = middles.filter((t) => t.p[2] < Math.cosh(1.6));
+    const isTile = (t, p) => middles.some((q) => q.y === t.y && q.par === t.par && -mdot(q.p, p) < 1 + 1e-6);
+    const loops = scene(m, 3.4, { cache: false }).lines.filter((l) => l.loop && Math.abs(l.n[2]) < Math.sinh(1.6));
+    assert.ok(loops.length > 0 && near.length > 1, `${sig}: ${loops.length} loops near the middle, ${near.length} tiles`);
+    const no = loops.filter((l) => ![l.loopLen, -l.loopLen].some((d) => { const on = along(l.n, d); return near.every((t) => { const p = on(t.p); return p[2] > Math.cosh(4.6) || isTile(t, p); }); }));
+    assert.equal(no.length, 0, `${sig}, cuts of ${len}, a twist of ${tw}: ${no.length} of ${loops.length} are no loops`);
+  }
+});
+
 test('the arrows of a cut and of a cuff point the same way along it whichever copy on it says so, and so they stand when the copies are told anew', () => {
   for (const sig of ['oo', 'ooo', '23×', '×××', '34*oox', 'o*×', 'oof', 'fff']) {
     const m = makeModel(parseSignature(sig)), meta = getSceneMeta(m.geo, m.st), ways = new Map();
     let again = 0;
     for (const t of scene(m, 3.2, { cache: false }).tiles) for (const em of meta[t.y].lineEnds || []) {
-      const n = apply(t.M, em.n), l = (em.kind === FUNNEL ? tileFunnel : tileLine)(em, t.M, t.par, det(t.M) < 0 ? -1 : 1, n);
+      const n = apply(t.M, normalOf(em, t.par)), l = (em.kind === FUNNEL ? tileFunnel : tileLine)(em, t.M, t.par, det(t.M) < 0 ? -1 : 1, n);
       if (em.kind === LINE && !l.cross && !l.trans) continue;                                                    // (the others have no arrows)
       const side = Math.sign(n.find((x) => Math.abs(x) > 1e-6)), at = `${l.loop ? 'handle ' : ''}${l.c} ${n.map((x) => Math.round(x * side * 1e4) || 0)}`, way = side * l.orient;
       if (ways.has(at)) { again++; assert.equal(way, ways.get(at), `${sig}: two copies on the line ${at} point its arrows opposite ways`); }

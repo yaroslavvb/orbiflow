@@ -361,13 +361,15 @@ function endRecord(geo, st, y, i, collar) {
 function loopRecord(geo, y, i, e) {
   const G = geo.glueOf && geo.glueOf[y + ':' + i], gd = G ? describeIso('H', G) : null;
   if (!(gd && gd.axis && (gd.type === 'slide' || gd.type === 'glide'))) return null;
-  const ax = gd.axis, q = footOf(ax);
+  // (own: as the mirror image of the pants has it, over the seam between the two cuffs that are one: it is no copy of the loop that lies as the first has it)
+  const ax = gd.axis, q = footOf(ax), R = geo.hex[y].refl[3 - i - geo.st.pants[y].findIndex((x, j) => j !== i && x.c === e.c)];
   return {
     f: undefined, k: undefined, c: undefined, cInt: (Number(e.c) | 0) + 10000, s: undefined,
     isCorner: false, isRow: false, isEdge: false, isHalfFunnelOpen: false,
     isMirror: false, isCross: false, isArc: false, isTrans: true, isLoop: true,
     loopOrigin: q, loopLen: gd.length || 0,
     baseOrient: mdot(apply(G, q), mcross(ax, q)) >= 0 ? 1 : -1, n: ax, kind: LINE,
+    n1: apply(R, ax), loopOrigin1: apply(R, q),
   };
 }
 /** What each pair of pants shows: { collarSegs, collarVerts, activeEnds, lineEnds }; lineEnds: the ends that show a line or a funnel. */
@@ -416,11 +418,12 @@ const cuffOrigin = (em, par) => (par === 0 ? em.Kp0 || em.end.a : em.Kp1 || (em.
  * pair of pants run along a cut opposite ways, and so do its two sides: until Thu 24 Dec 2026 each told its own, and where the copies
  * were told anew under a hand, a dozen arrows and more turned round at once.
  */
+export const normalOf = (em, par) => (par && em.n1) || em.n;
 export function tileLine(em, Ma, par, flip, n) {
-  const line = { c: em.c, orient: flip * (em.baseOrient || 1) * (em.isLoop || par === (em.s || 0) ? 1 : -1), n };
+  const line = { c: em.c, orient: flip * (em.baseOrient || 1) * (par === (em.s || 0) ? 1 : -1), n };
   if (em.isMirror) line.mirror = true;
   if (em.isCross || em.isArc || em.isTrans) {
-    const p = em.isLoop ? em.loopOrigin : em.isTrans && em.s === 1 && em.transP0 ? (par === 0 ? em.transP0 : em.transP1) : cuffOrigin(em, par);
+    const p = em.isLoop ? (par ? em.loopOrigin1 : em.loopOrigin) : em.isTrans && em.s === 1 && em.transP0 ? (par === 0 ? em.transP0 : em.transP1) : cuffOrigin(em, par);
     if (p) line.dashOrigin = apply3(Ma, p);
     if (em.isCross) line.cross = true;
     if (em.isArc) line.arc = true;
@@ -487,7 +490,7 @@ export function extractTileFeats(geo, st, t) {
       const F = mul9(Ma, par === 0 ? em.K0 : em.K1);
       cusps = add(cusps, { f: em.f, F, p: posOf(F) });
       ideal = add(ideal, { f: em.f, X: apply3(Ma, par === 0 ? em.X0 : em.X1) });
-    } else if (em.kind === LINE) lines = add(lines, tileLine(em, Ma, par, flipOf(Ma), apply3(Ma, em.n)));
+    } else if (em.kind === LINE) lines = add(lines, tileLine(em, Ma, par, flipOf(Ma), apply3(Ma, normalOf(em, par))));
     else if (em.kind === FUNNEL) funnels = add(funnels, tileFunnel(em, Ma, par, flipOf(Ma), apply3(Ma, em.n)));
   }
   return { segs, corners, tips, rows, edges, cusps, ideal, cones, funnels, lines };
@@ -743,7 +746,7 @@ function emitCachedLines(src, out, shmax, rvIsId, rv) {
 
 /** The line or the funnel of an end's record as the tile Ma has it, where it comes within the reach and is not in the scene yet. */
 function addTileLine(out, sc, em, Ma, par, shmax) {
-  const na = em.n;
+  const na = normalOf(em, par);
   const n2 = Ma[6] * na[0] + Ma[7] * na[1] + Ma[8] * na[2];
   if (Math.abs(n2) > shmax) return;
   const n0 = Ma[0] * na[0] + Ma[1] * na[1] + Ma[2] * na[2];
@@ -764,7 +767,7 @@ function ingestTileLinesIntoCache(lc, meta, t) {
   const m0 = Ma[0], m1 = Ma[1], m2 = Ma[2], m3 = Ma[3], m4 = Ma[4], m5 = Ma[5], m6 = Ma[6], m7 = Ma[7], m8 = Ma[8];
   const seenL = lc.seenL, seenF = lc.seenF, outL = lc.lines, outF = lc.funnels;
   for (let i = 0; i < lEnds.length; i++) {
-    const em = lEnds[i], na = em.n;
+    const em = lEnds[i], na = normalOf(em, t.par);
     const n0 = m0 * na[0] + m1 * na[1] + m2 * na[2];
     const n1 = m3 * na[0] + m4 * na[1] + m5 * na[2];
     const n2 = m6 * na[0] + m7 * na[1] + m8 * na[2];

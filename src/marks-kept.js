@@ -25,7 +25,7 @@ import { TileSet } from './tile-set.js';
 import { tileHere } from './tile-locate.js';
 import { rootTile, coshGapRow } from './tile-walk.js';
 import { featuresBy, cornerNo, cutFeat } from './scene-by-feature.js';
-import { protoStats, getSceneMeta, windowOf, windowOfKept, keptInWindow, idealInWindow, reachOf, tileLine, tileFunnel, movedLine, pushCollarSeg, spreadOf, horoMarkInto, CUSP, CONE, FUNNEL, LINE } from './pattern.js';
+import { protoStats, getSceneMeta, windowOf, windowOfKept, keptInWindow, idealInWindow, reachOf, tileLine, tileFunnel, normalOf, movedLine, pushCollarSeg, spreadOf, horoMarkInto, CUSP, CONE, FUNNEL, LINE } from './pattern.js';
 
 /** How far past the picture's reach a copy is kept, so that a hand that sways does not take the same ones in again and again. */
 const KEEP = 0.15;
@@ -153,7 +153,7 @@ function kindsOf(geo, st, feats, featAt, skipSegs) {
         else k.points.push({ tag: 2 * em.k + 1, p: here(par ? em.cornerP1 : em.cornerP0), T: mul(Ci, par ? em.cornerT1 : em.cornerT0), f: cornerNo(by, em.k), corner: true });
       } else if (em.kind === CONE) k.points.push({ tag: 2 * em.f, p: here(par ? em.P1 : em.P0), T: mul(Ci, par ? em.T1 : em.T0 || I3), f: em.f, corner: false });
       else if (em.kind === CUSP) k.ideals.push({ tag: 2 * em.f, X: here(par ? em.X1 : em.X0), is: { f: em.f } });
-      else if (em.kind === LINE || em.kind === FUNNEL) k.lines.push({ em, n: here(em.n) });
+      else if (em.kind === LINE || em.kind === FUNNEL) k.lines.push({ em, n: here(normalOf(em, par)) });
     }
     if (k.ideals.length || k.lines.length || k.plain.length || k.special.length) alone = false;
     nbs = Math.max(nbs, k.nb.length);
