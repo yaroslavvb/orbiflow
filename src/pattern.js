@@ -1447,7 +1447,9 @@ export function scene(model, R, opts = null) {
     if (onlyLines) keptLines(out, model, geo, st, tiles, rv, reach);
     else keptMarks(out, model, geo, st, tiles, rv, win, reach, skipSegs);
   } else {
-    const tiles = out.tiles = tilesNear(geo, reach.rWalk, { from: opts && opts.from, dirCull: reach.dirCull, uhpFrustum: win.tileFrustum });
+    // (tiles: the copies that the caller has found himself, page-scene.js, sceneRound: none of them is left out for where its middle lies)
+    if (opts.tiles) reach.tileScaleZMax = Infinity;
+    const tiles = out.tiles = opts.tiles || tilesNear(geo, reach.rWalk, { from: opts.from, dirCull: reach.dirCull, uhpFrustum: win.tileFrustum });
     if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);
     else freshMarks(out, geo, st, tiles, win, reach, skipSegs);
   }
