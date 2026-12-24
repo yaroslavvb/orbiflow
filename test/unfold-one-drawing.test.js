@@ -27,6 +27,7 @@ import { makeModel, parseSignature, piecesOf, cutsOf, featuresOf } from '../src/
 import { build } from '../src/figure-layout.js';
 import { pose } from '../src/figure.js';
 import { wornShape } from '../src/skin-sheet.js';
+import { skinPrint } from '../src/skin-print.js';
 
 const calm = { matches: false, addEventListener() {} };
 /** An element of the page, as much of it as the view and its renderer touch. fire: what it listens for happens. */
@@ -72,9 +73,9 @@ function openSheet(sig, { at = 1 } = {}) {
   const view = createUnfoldView({ root: element(), canvas, labels: null, next: element(), scrub: element(), range, under: [element()] }, {
     onFrame: (t) => told.push(t),
     host: {
-      figure: () => fig, frame: (f) => { framed = f; }, inspectSeams: meter.frame,
+      figure: () => fig, frame: (f) => { framed = f; }, inspectSeams: meter.frame, moving: () => !!want.coast,
       camera: () => ({ q: [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)], target: [...(framed?.c ?? fig.pose.centre)], radius: framed?.r ?? fig.pose.radius, zoom: 1, fov: 0.5, margin: 1.02, openAspect: 4 / 3 }),
-      wear: () => (shape ? { key: 'picture ' + picture.picture, shape, rule: null, cell: null, picture } : null),
+      wear: () => (!shape ? null : want.rule ? { key: 'a rule', shape, rule: skinPrint(m, 'quotient'), cell: null, picture: null } : { key: 'picture ' + picture.picture, shape, rule: null, cell: null, picture }),
     },
   });
   // (as page-loop.js has it: the print is painted, the stage takes its turn, and the sheet is drawn for the two)
@@ -88,7 +89,7 @@ function openSheet(sig, { at = 1 } = {}) {
     const loop = () => { if (mine !== turnOf) return; requestFrame(loop); const was = told.length; view.once(paint); inLoop = told.length - was; };
     requestFrame(loop);
   }
-  /** One beat: what the hand does (asked.strip: the thumb to that place), then both loops in one task, in the order in which they asked. -> what it cost, and what the shutter said */
+  /** One beat: what the hand does (asked.strip: the thumb to that place; asked.coast: the turn goes on by itself), then both loops in one task, in the order in which they asked. -> what it cost, and what the shutter said */
   async function beat(asked = {}) {
     want = asked;
     const before = { ...n, frames: view.state().stats.frames, told: told.length, looks };
@@ -130,6 +131,27 @@ onEach(SURFACES, 'at rest a beat draws the sheet once for the print, the turn, o
   assert.equal(total((await u.beats(20)).slice(-10), 'drawings'), 0, `${sig}: and at rest nothing is drawn`);
 });
 
+onEach(WORN, 'before the journey\'s first step, where the figure stands alone, the sheet is clear: no next picture and no turn has it drawn, and the first step has the newest of both', { at: 0 }, async (u, sig) => {
+  u.run();
+  await u.beats(20);
+  // (a surface that is its own tile, a plate between mirrors, has its sheet in sight from the start)
+  const clear = sig !== '*642';
+  assert.equal(u.view.clear(), clear, sig);
+  for (const asked of ASKS) for (const b of (await u.beats(4, asked)).slice(1)) if (clear) assert.deepEqual([b.drawings, b.taken, b.geometry], [0, 0, 0], `${sig}, ${words(asked)}`);
+  // (a print of another kind is laid all the same: the first step would have to make its texture)
+  for (const [kind, laid] of [[{ print: true, rule: true }, 1], [{ print: true }, 2]]) { const b = await u.beat(kind); assert.deepEqual([b.drawings, b.mipmaps], [1, laid], `${sig}, ${kind.rule ? 'a rule' : 'and a picture again'}`); }
+  if (clear) assert.equal(total(await u.beats(3, { print: true }), 'drawings'), 0, `${sig}: and its next pictures are not`);
+  u.view.play('pattern');
+  let first = null;
+  for (let k = 0; k < 4; k++) { const b = await u.beat({ print: true, turn: true }); if (b.drawings) first ??= b; }
+  assert.deepEqual([first?.drawings, first?.newest, u.view.clear()], [1, true, false], `${sig}: the first step`);
+  if (clear) assert.equal(first.moments, 0, `${sig}: it is drawn sharp, not smeared from where the eye was when the sheet was last drawn`);
+  u.view.pause();
+  const seen = u.view.state().view;
+  u.view.to(u.view.pos());
+  assert.deepEqual(u.view.state().view, seen, `${sig}: through the eye as it stands`);
+});
+
 for (const first of ['the loop', 'the journey']) onEach(SURFACES, `in a play each beat draws the sheet once, ${first} first, and a turn is exposed over the journey's step`, { at: 0 }, async (u, sig) => {
   for (const j of [0, 0.3, 0.8]) {
     u.view.to(j);
@@ -160,14 +182,19 @@ onEach(WORN, 'the strip\'s thumb: each step is drawn once, with the print where 
   u.run();
   await u.beats(2);
   // (0.05 to 0.95: the first leg, the sheet, and the copies of the tile)
-  for (const [title, asked] of [['a still print', {}], ['a print that flows', { print: true }], ['a print that has just stood still', {}]]) {
-    if (asked.print) await u.beats(2, asked);
+  const coast = { turn: true, coast: true };
+  for (const [title, asked] of [['a still print', {}], ['a print that flows', { print: true }], ['a print that has just stood still', {}], ['the figure going on from a hand', coast], ['that under a print that flows', { print: true, ...coast }]]) {
+    if (asked.print || asked.turn) await u.beats(2, asked);
+    const sharp = [];
     for (let k = 1; k < 20; k++) {
       const b = await u.beat({ ...asked, strip: k / 20 });
       assert.equal(b.drawings, 1, `${sig}, ${title}, at ${k / 20}: ${b.drawings} drawings`);
       assert.ok(b.newest, `${sig}, ${title}, at ${k / 20}: the newest print is on the sheet`);
       assert.ok(Math.abs(u.view.pos() - k / 20) < 0.05, `${sig}: the thumb's place`);
+      if (!(b.moments > 1)) sharp.push(k / 20);
     }
+    // (sharp all the same: the first step, and the one where the copies of the tile, another surface, take the sheet's place)
+    if (asked.turn) assert.ok(sharp.length <= 2, `${sig}, ${title}: the turn is exposed, but at ${sharp.join(', ')}`);
   }
 });
 

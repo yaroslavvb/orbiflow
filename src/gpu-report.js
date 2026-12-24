@@ -40,7 +40,8 @@ export function createGpuReport({
   function ofSurface(alone) {
     const shown = guests.canvas(), guest = guests.view(shown.guest);
     // Printed Unfold lives on the ordinary stage, even with the guest controls up.
-    const ofStage = !shown.guest || guest?.onTorus?.() ? getStage()?.getGpuMetrics?.() : null;
+    // So does any other before its first step: the sheet is clear and not drawn.
+    const ofStage = !shown.guest || guest?.onTorus?.() || guest?.clear?.() ? getStage()?.getGpuMetrics?.() : null;
     if (ofStage || !alone) return ofStage;
     return guest?.getGpuMetrics?.() || uncounted(shown.guest ? `gl3-${shown.guest}` : 'gl3', shown.canvas || c3El);
   }

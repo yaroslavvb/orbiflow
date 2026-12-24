@@ -72,6 +72,14 @@ section('one picture of Unfold\'s sheet is one drawing of it, whatever moves it:
     const play = await go(page, 40), both = await go(page, 40, 'wheel'), going = await page.evaluate(() => window.orbiflow.unfold.state().playing);
     ok(going && once(play.sheet) && once(both.sheet) && play.geometry === (3 + byView) * 40 && both.exposed >= 36, `${sig}, the Jets in a play, and in a play under two fingers: one drawing for the step, the print and the turn, its geometry sent once; the turn is exposed`,
       `(drawings a frame ${tally(play.sheet)}, and ${tally(both.sheet)}; ${play.geometry} arrays in 40 frames; ${both.exposed} of 40 exposed)`);
+    // (*642 is its own tile, and has its sheet in sight from the start)
+    if (sig !== '*642') {
+      await unfold(page, 'to', 0); await frames(page, 60);
+      const start = await go(page, 24), spun = await go(page, 24, 'wheel'), none = (l) => l.every((v) => v === 0);
+      ok(once(start.figure) && once(spun.figure) && start.printBehind === 24 && none(start.sheet) && none(spun.sheet) && start.print + spun.print + start.geometry + spun.geometry === 0,
+        `${sig}, the Jets before the first step, where the figure stands alone: each picture is one drawing of the figure, at rest and under two fingers, and nothing of the sheet`,
+        `(drawings of the figure a frame ${tally(start.figure)}, and ${tally(spun.figure)}; of the sheet ${tally(start.sheet)}, and ${tally(spun.sheet)}; prints to the sheet ${start.print + spun.print})`);
+    }
     await ctx.close();
   }
   // (the surfaces that the stage unrolls itself have no sheet: there it is the figure)

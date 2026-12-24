@@ -148,6 +148,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
             const s = stage.loopState(performance.now());
             return s.animating || s.wantTick || s.smeared;
           },
+          moving: () => stage.loopState(performance.now()).animating,
           // (the sheet is seen through the stage's camera, so the camera is given the frame at every place: drawn
           // at once where the page's figure shows, and only held where the sheet stands over it, opaque. There the
           // stage is veiled: its eye goes on under a hand, and the figure, which is not seen, is not drawn.)

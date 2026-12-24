@@ -131,18 +131,19 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   let marksSmeared = 0;                    // how many marks the latest frame drew as a smear (for the checks)
   let crossNow = null;                     // the red line the latest frame drew where the sheet passes through itself (unfold-look.js, crossShown; for the checks)
   // The hand on the Surface under this view (every pointer is the Surface's own): while one is down, or a wheel has
-  // just turned there, the camera's steps are a motion, which the renderer exposes; a step this view knows to be a
-  // jump (its own key for the first view) is drawn sharp. What nobody's hand moves is left to the renderer's own
-  // rule: it goes on from a motion, or it is a jump (render3d.js, "The shutter").
+  // just turned there, or the eye still goes on from one (goesOn), the camera's steps are a motion, which the renderer
+  // exposes; a step this view knows to be a jump (its own key for the first view) is drawn sharp. What nobody's hand
+  // moves is left to the renderer's own rule: it goes on from a motion, or it is a jump (render3d.js, "The shutter").
   const hands = new Set();
   let wheelAt = -1e9, jumpNext = false;
+  const goesOn = () => typeof host.moving === 'function' && host.moving();
   /**
    * stepped: the sheet has gone on as well, and its frame with it, which is drawn sharp. A motion is then what the eye itself has done
    * (turned), under a hand, or in a play by what a hand has set going.
    */
   const howEye = (stepped, turned) => {
     if (jumpNext) { jumpNext = false; return 'cut'; }
-    const hand = hands.size > 0 || performance.now() - wheelAt < HAND_WHEEL_MS || (typeof host.moving === 'function' && host.moving()), plays = inFrame || timeline.isPlaying();
+    const hand = hands.size > 0 || performance.now() - wheelAt < HAND_WHEEL_MS || goesOn(), plays = inFrame || timeline.isPlaying();
     return (plays || stepped ? turned && (plays || hand) : hand) ? 'move' : undefined;
   };
   const still = () => scene?.printed ? calmMotion() : !!R?.reducedMotion;
@@ -204,6 +205,13 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   /** Is there a sheet to draw? (A printed surface unrolls on the page's own stage.) */
   const sheetUp = () => !!((open || closing) && R && scene && !scene.printed);
   /**
+   * Is it clear, and the page's own figure alone in sight, as before the journey's first step? Nothing is drawn then for a turn of the
+   * eye, nor for a picture where another lies already, as the Jets bring one in every beat: the first step takes the newest of both.
+   * (A print of another kind is laid at once all the same: that step would have to make its texture.)
+   */
+  const isClear = () => !alpha.guest;
+  const nextPicture = () => worn?.sides === 1 && !!host.wear(id)?.picture;
+  /**
    * A frame of this view's asking: drawn, and the marks set down on it where anything of them has changed. (rendering: the
    * renderer's word that it drew, onDraw in ensure(), is then not acted on a second time.)
    */
@@ -218,7 +226,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   // own, and the print's sent the whole sheet to the card again: two or three for every picture of the Jets, and his laptop lost 111
   // pictures in 11 s of such a play. Now each says what is due, and settle() has it drawn: as the loop's stage ends that has painted the
   // print and turned the eye (once, below); in a play when the journey's step has come as well, which it does before the loop's frame or
-  // after it; and at once where neither is under way, except for the strip's thumb under a print that flows (awaitPrint).
+  // after it; and at once where neither is under way, except for the strip's thumb where a print flows or the eye goes on by itself
+  // (awaitLoop).
   const due = { sheet: false, print: false, eye: false, told: 0 };      // (told: the time of the beat's step, whose picture onFrame is still to hear of)
   let held = false, promised = false, awaited = false;
   let drawn = { sheet: false, print: false };                           // (what the latest drawing was for)
@@ -232,8 +241,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     promised = true;
     queueMicrotask(() => { promised = false; drawDue(); });
   }
-  /** With the loop's next picture, which comes in this same frame of the browser's; or in it all the same, where the print has just stood still. */
-  function awaitPrint() {
+  /** With the loop's next picture, which comes in this same frame of the browser's; or in it all the same, where the print or the eye has just stood still. */
+  function awaitLoop() {
     if (awaited) return;
     awaited = true;
     requestFrame(function next(t) { if (!pictureDue(t)) { requestFrame(next); return; } awaited = false; settle(); });
@@ -242,8 +251,9 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     const { sheet, print, eye, told } = due;
     due.sheet = due.print = due.eye = false; due.told = 0;
     if ((sheet || print || eye) && sheetUp()) {
-      draws++; drawn = { sheet, print };
-      try {
+      drawn = { sheet, print };
+      if (sheet || !isClear() || (print && !nextPicture())) try {
+        draws++;
         if (print) setPaper(state.w < 1 ? 1 : state.t, lookNow(), leadLook(place, state.w).tone);
         renderNow(sheet || eye || marksSmeared > 0);
       } catch (e) { if (typeof console !== 'undefined') console.error('Unfold: drawing ' + id, e); }
@@ -368,7 +378,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       aimEye(true);
       R.setLines(lines);                 // (the frame gives a dashed line the length of its dashes: this picture's, not the last one's)
       due.sheet = true; due.print = false;
-      if (thumb && drawn.print) awaitPrint(); else settle();
+      if (thumb && (drawn.print || goesOn())) awaitLoop(); else settle();
     } catch (e) { if (typeof console !== 'undefined') console.error('Unfold: drawing ' + id, e); }
   }
   /** The tile as the labels name it: flat, or, of a surface of the sphere, on the globe. */
@@ -757,7 +767,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     pause() { if (!open) return; const wasResting = cancelHold(); if (timeline.isPlaying() || wasResting) pausePlay(wasResting); },
     toggle() { if (open) toggle(); },
     /** The Surface's camera moved (a hand turned it, its zoom, its target key): the picture follows. */
-    eye() { if (aimEye(false)) { due.eye = true; settle(); } },
+    eye() { if (isClear()) jumpNext = true; else if (aimEye(false)) { due.eye = true; settle(); } },
     /** The loop's stage that paints the print and turns the eye, `run`: the sheet is drawn once for what it does, when it is done. -> is it? (in a play its step tells onFrame of the picture) */
     once(run, ctx) {
       let asked = false;
@@ -765,6 +775,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       try { run(ctx); } finally { held = false; asked = (due.print || due.eye) && !timeline.isPlaying(); settle(); }
       return asked;
     },
+    /** Is the page's own figure alone in sight under the open view? (Then the meters ask the Surface what was drawn.) */
+    clear: () => open && isClear(),
     getGpuMetrics() { return scene?.printed ? null : R?.getGpuMetrics?.(); },
     /** The renderer's word on the frame it shows, or is about to draw: was it exposed, with how many moments, how far apart (render3d.js, R.blurInfo). */
     blurInfo: exposure,
