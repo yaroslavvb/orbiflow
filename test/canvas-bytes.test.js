@@ -9,7 +9,9 @@
 // nothing at all is asked of it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bytesOf, createCanvasBytes, placeOf } from '../src/canvas-bytes.js';
+import { bytesOf, createCanvasBytes, onItsWay, placeOf } from '../src/canvas-bytes.js';
+import { installPace } from '../src/fluid-gl-pace.js';
+import { deviceView } from '../src/device-profile.js';
 import { createTorusTile } from '../src/gl3-torus-tile.js';
 import { createTorusPrint } from '../src/torus-print.js';
 import { decode } from '../src/model.js';
@@ -245,6 +247,19 @@ test('one fetch serves the figure and the sheet beside it, and the canvas serves
   assert.ok(got[0][2] === got[1][2] && got[0][2] instanceof Uint8Array, 'the same bytes');
   assert.deepEqual(got[0][2], rowsOf(5, 4, picture(2)));
   assert.deepEqual(s.c.calls, [], 'with nothing more asked of the engine\'s context');
+});
+
+test('the engine is not taken for hot by a card that has still to make the picture on its way', () => {
+  // (the page waited for the card in each of those pictures before, and found it done with the last. In WebKit, which has no timer,
+  // nothing cools the latch: the Jets of the figure were softer from the first hiccup on, 14 % on o and 19 % on 2222)
+  const s = print(), ctx = { canvas: s.c.canvas, devGl: deviceView({}, 'tablet_high'), gpuHot: false, gpuHotCoolFrames: 0, gpuMonitor: { snapshot: () => ({ gpuMs: 0, gpuQueueMs: 16.7 }) } };
+  installPace(ctx);
+  for (let k = 0; k < 3; k++) s.next();
+  assert.deepEqual([onItsWay(s.c.canvas), ctx.updateGpuHot()], [true, false]);
+  s.late.rest();
+  assert.deepEqual([onItsWay(s.c.canvas), ctx.updateGpuHot()], [false, true], 'with none on its way it is, as on the Pattern alone');
+  s.next(); s.next();
+  assert.deepEqual([onItsWay(s.c.canvas), ctx.updateGpuHot()], [true, true], 'and it stays what it was');
 });
 
 test('a context that is lost takes the picture on its way with it, and the next run begins anew', () => {

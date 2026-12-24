@@ -33,6 +33,9 @@ export function bytesOf(canvas) {
   const it = held.get(canvas);
   return it && it.w === canvas.width && it.h === canvas.height ? it.px : null;
 }
+const askers = new WeakMap();
+/** Is the last picture of an engine's canvas on its way? (The page has not waited for the card then, as it does where it reads the canvas itself.) */
+export const onItsWay = (canvas) => !!askers.get(canvas)?.();
 
 /** For the middle of a pixel of the tile, the place on the picture (0..1, from its upper left corner) that a 2D canvas draws there with setTransform(...to, size / 2, size / 2), translate(-mid) and drawImage(picture, ...where). */
 export function placeOf({ size, to: [a, b, c, d], mid, where: [x, y, w, h] }) {
@@ -97,7 +100,7 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
   function ready(layer, lay) {
     const g = layer.getContext('webgl2'), tw = lay ? lay.size : layer.width, th = lay ? lay.size : layer.height;
     if (!g || g.isContextLost()) return false;
-    if (g !== gl) { leave(); gl = g; layer.addEventListener('webglcontextlost', leave); }
+    if (g !== gl) { leave(); gl = g; layer.addEventListener('webglcontextlost', leave); askers.set(layer, () => !!coming); }
     if (!px || layer.width !== w || layer.height !== h || tw !== W || th !== H || !lay !== !tile) {
       drop();
       w = layer.width; h = layer.height; W = tw; H = th; untried = true;
