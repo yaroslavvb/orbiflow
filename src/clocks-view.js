@@ -30,7 +30,7 @@
 // there is to draw, a frame by each of its ways, and the loop.
 
 import { apply3, mul3 } from './tc-group.js';
-import { fix0, clock, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
+import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
 import { createFigureAudit } from './figure-pop.js';
 import { tcGroup } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
@@ -466,11 +466,9 @@ export function createClocksView(deps) {
   const tick = (t) => {
     raf = 0;
     if (!on) { endIdleAnim(); return; }
-    // Only skip this tick when sync() already drew in the *same* animation frame (not a prior frame
-    // where loop ran after tick in ahead.js's flush, which otherwise drops a frame when zooming/motion stops: n-1212-195919).
-    const frameT = clock(), hasTimeline = typeof document !== 'undefined' && document.timeline && typeof document.timeline.currentTime === 'number';
     const stale = isGeoStale(deps.getModel?.());
-    if (hasTimeline ? frameT === syncedAt : Math.abs(frameT - syncedAt) < 4) { syncedAt = -Infinity; idleAnimating = false; }
+    // (the pane has drawn them in this frame: their own motion goes on in its picture where it stood, and ends where the pane moves)
+    if (inThisFrame(syncedAt)) { syncedAt = -Infinity; idleAnimating &&= !!deps.onPaneFrame?.(t); }
     else if (baked > 0) {
       // (the pane has not drawn for a while: it is asked for its sharp picture, and the scrolls come back with it, in
       // sync(). They are not drawn here over the pane's blurred picture of them. Only if it does not come at all.)

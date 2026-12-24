@@ -37,7 +37,7 @@ import { apply3, mul3 } from './tc-group.js';
 import { tcGroup, tcLocate } from './tc-kernel.js';
 import { clocksOn, clockCopies, walkPlaces } from './clocks.js';
 import { carrier } from './chart-carrier.js';
-import { fix0, clock, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
+import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { sheetCopies, sheetOf } from './sphere-chart.js';
 import { exposureSpan } from './chain-gl-geom.js';
@@ -96,7 +96,7 @@ export function createDrawView(deps) {
   // no end of them to walk then. clocks-fold-gl.js. `mirrorsHere`: the pane has left them to this view)
   const lines = createFoldStage(canvas, redrawn, true);
   let mirrorsHere = false, linesKey = '';
-  let srcCv = null, synced = false, prevT = null;
+  let srcCv = null, syncedAt = -Infinity, prevT = null;
   // (for the checks: the moving frames the chip laid and the ones the canvas did)
   let chipFrames = 0, canvasFrames = 0;
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
@@ -442,7 +442,7 @@ export function createDrawView(deps) {
   const tick = (t) => {
     raf = 0;
     if (!on) { endOwnMotion(); return; }
-    if (synced) { synced = false; ownMotion = false; }      // (the pane drew this frame, and the page counted it)
+    if (inThisFrame(syncedAt)) { syncedAt = -Infinity; ownMotion &&= !!deps.onPaneFrame?.(t); }      // (the pane drew this frame: clocks-view.js)
     else if (baked > 0) {
       if (nowMs() - baked > BAKED_MOST) { if (deps.redraw) deps.redraw(); if (nowMs() - baked > 4 * BAKED_MOST) drawSeen(); }
     } else if (held === null && deps.isShown?.() !== false && !deps.paneAnimating?.()) {
@@ -479,7 +479,7 @@ export function createDrawView(deps) {
     /** The pane has drawn: this print for that same frame. */
     sync: (o) => {
       if (!on) return;
-      synced = true;
+      syncedAt = clock();
       cancelWarm();
       // (what the pane last drew at rest: which shutter a motion from here would go through)
       restKind = o && o.rest && !o.motion ? o.kind || '' : '';
