@@ -50,13 +50,13 @@ export function createCoveredClock(mon, { on = slowsWhenCovered(), inFocus = () 
     onTold();
   }
 
-  function clock(t, restedMs = 0) {
+  function clock(t, restedMs = 0, waitedMs = 0) {
     const gap = t - beatT, slow = beatT > 0 && gap >= SLOW_MS && scriptMs < SIXTIETH && !(restedMs > REST_MS) && !inFocus();
     beatT = t;
     clearTimeout(timer);
     tell(slow ? t - DELAY_MS : Infinity);             // (what has waited for longer than Chrome's second was slow for another reason)
-    if (!slow || (!held.length && gap > SLOW_FIRST_MS)) return mon.clock(t, restedMs);
-    held.push({ t, gap, calls: [() => mon.clock(t, restedMs)], pictures: [] });
+    if (!slow || (!held.length && gap > SLOW_FIRST_MS)) return mon.clock(t, restedMs, waitedMs);
+    held.push({ t, gap, calls: [() => mon.clock(t, restedMs, waitedMs)], pictures: [] });
     timer = setTimeout(tell, DELAY_MS);
     timer.unref?.();
     return false;

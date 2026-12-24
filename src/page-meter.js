@@ -1,6 +1,6 @@
 // page-meter.js — Top-bar sync/fidelity/latency meter & readback/probe scheduling extracted from page.js.
 
-import { setFramesAhead, framesAhead, isFrameHandoverPending } from './ahead.js';
+import { setFramesAhead, framesAhead, isFrameHandoverPending, requestBeat } from './ahead.js';
 import { loop, later } from './loop.js';
 import { isTypingTarget, nowMs, screenDensity } from './browser.js';
 import { perf } from './perf.js';
@@ -578,7 +578,7 @@ export function createPageMeter(deps) {
       // event as the Unfold's scrubber draws, has ended the rest: the next one follows that.)
       const rested = restedMs > REST_MS && !(syncSerialT > beatT);
       beatT = t;
-      if (syncMon.clock(t, rested ? restedMs : Math.min(restedMs, REST_MS))) { metaDirty = true; clearTimeout(hzPaint); hzPaint = setTimeout(() => schedulePaintLatency(true), 200); }
+      if (syncMon.clock(t, rested ? restedMs : Math.min(restedMs, REST_MS), performance.now() - t)) { metaDirty = true; clearTimeout(hzPaint); hzPaint = setTimeout(() => schedulePaintLatency(true), 200); }
       if (rested) latencyMeter.breakStreak();
     },
     onFrameEnd: (n, at, drawT, start, end) => {
@@ -848,12 +848,25 @@ export function createPageMeter(deps) {
     if (!stream || stream === 'pattern') deps.onEndPatternStreak();
     syncMon.inTurn(() => latencyMeter.breakStreak(stream));
     syncMon.rest(stream);
+    hearClock();
     deps.getSkipLog()?.onMotionEnd();
     if (metaDirty) {
       paintAll();
       metaDirty = false;
     }
     scheduleGlErrorCheck(performance.now(), { atRest: true });
+  }
+
+  // A beat too slow for sixty pictures a second is a slow page's, or all that the browser gives: to a page on a phone that
+  // saves its battery, 30 a second. Under the pictures the two are alike, and with nothing drawn they are not (clock-rate.js):
+  // so where a motion ends in which the beat was such a one, a few frames more are asked for, and nothing is drawn in them.
+  // (Not while something else moves on, as the Clocks do when the hand has let go: they ask for their own.)
+  let hearing = 0;
+  function hearClock() {
+    if (hearing || !syncMon.doubtsClock() || typeof requestAnimationFrame !== 'function' || document.hidden) return;
+    let left = 10;
+    const hear = () => { hearing = --left > 0 && syncMon.doubtsClock() ? requestBeat(hear) : 0; };
+    hearing = requestBeat(hear);
   }
 
   function setTopline(on, keep = true) {

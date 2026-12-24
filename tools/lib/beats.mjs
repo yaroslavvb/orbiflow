@@ -7,6 +7,8 @@
 // that, for Chrome gives a frame its refresh's time. So here is the screen, the engine and the page's main thread, in
 // numbers, and the real pacer runs on them. tools/pacer-beats.mjs prints the table, test/pacer-beats.test.js holds it.
 
+import { pictureEvery } from '../../src/vendor/motion/motion-60hz.js';
+
 const SIXTIETH = 1000 / 60;
 // Chrome shows a picture a refresh later when it is handed over more than this after the time of the frame that takes it
 // (measured beside a recording of the screen on Thu 3 Dec 2026, and the meter's own limit: src/skip-account.js,
@@ -91,13 +93,8 @@ export function drive(pacer, { clock, webkit = false, late = () => 0, round = 0,
   return judge(pics, { swings, native, unit: Math.min(...all.map((b) => b.P)) });
 }
 
-/** The time a picture has on a screen of `hz` (src/skip-account.js, pace()): a sixtieth of a second, or the refreshes that make a little less. */
-export function pictureTime(hz, native = false) {
-  const P = 1000 / hz;
-  if (native || hz < 58) return P;
-  const n = Math.floor(SIXTIETH / P + 1e-3);
-  return n * P >= 13 ? n * P : SIXTIETH;
-}
+/** The time a picture has on a screen of `hz` (src/vsync.js, bestMs): the refreshes that the pacer takes for one, on a screen of 90, 100 or 165 Hz more than a sixtieth of a second. */
+export const pictureTime = (hz, native = false) => (native ? 1 : pictureEvery(hz)) * (1000 / hz);
 
 /**
  * What stood on the screen. fps: pictures a second; by: how many stood for 0 (never seen), 1, 2, 3, 4, 5 and more of its

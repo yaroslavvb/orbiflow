@@ -162,7 +162,7 @@ export function createSkipLogger(deps = {}) {
   let reports = transport.loadStoredReports();
   let episodeSeq = 0;
   const sealedJsonByEntry = new WeakMap();
-  let lastReportedSyncGen = null, lastReportedFrames = 0, lastReportedSkips = 0, lastReportedLostRefreshes = 0, lastReportedSlowFrames = 0;
+  let lastReportedSyncGen = null, lastReportedAccount = null, heldAccount = null, lastReportedFrames = 0, lastReportedSkips = 0, lastReportedLostRefreshes = 0, lastReportedSlowFrames = 0;
   let lastReportedHitches = 0, lastReportedOnsetSkips = 0, lastReportedWebkitBegunLate = 0;
   let lastReportedSyncSerial = -1, lastReportedSyncEventSeq = 0, lastReportedCounts = null;
   let lastReportedCauseCounts = {};
@@ -722,6 +722,7 @@ export function createSkipLogger(deps = {}) {
   function syncCursors(st, fid) {
     if (st) {
       if (Number.isFinite(st.generation)) lastReportedSyncGen = st.generation;
+      if (Number.isFinite(st.account)) lastReportedAccount = heldAccount = st.account;
       lastReportedSkips = Number(st.skips) || 0;
       lastReportedFrames = Number(st.frames) || 0;
       lastReportedLostRefreshes = Number(st.lostRefreshes) || 0;
@@ -757,6 +758,13 @@ export function createSkipLogger(deps = {}) {
     }
   }
 
+  // The skips' account can begin again, by the screen's own rate (vsync.js, onScreen): the events held back from the one
+  // before are of no count then.
+  function followAccount(st) {
+    if (newSeries(st?.account, heldAccount)) { epPendingSkipEvents.length = 0; resetRingCursor(eventCursor); }
+    if (Number.isFinite(st?.account)) heldAccount = st.account;
+  }
+
   // Nothing reported yet: of the skips' account, of the whole sync meter, of the fidelity tracker.
   function forgetAccount() {
     lastReportedSkips = lastReportedLostRefreshes = lastReportedSyncEventSeq = 0;
@@ -778,11 +786,11 @@ export function createSkipLogger(deps = {}) {
 
   // A meter that began again since the last report, whole or in one of its counts, is read from nothing there. `rewindSync`
   // answers whether the skips' account did.
-  function rewindSync({ syncGen, totalFrames, totalSkips }) {
+  function rewindSync({ syncGen, account, totalFrames, totalSkips }) {
     const syncReset = newSeries(syncGen, lastReportedSyncGen) || totalFrames < lastReportedFrames;
-    const skipReset = syncReset || totalSkips < lastReportedSkips;
+    const skipReset = syncReset || totalSkips < lastReportedSkips || newSeries(account, lastReportedAccount);
     if (syncReset) forgetSync();
-    else if (skipReset) forgetAccount();      // (it began again for a screen of 48 or 50 Hz; its frames go on)
+    else if (skipReset) forgetAccount();      // (it began again by the screen's own rate; its frames go on)
     return skipReset;
   }
   function rewindFidelity({ fidGen, totalPops, totalReadbacks, totalBlankFrames, totalAnomalies, totalBlankProbes }) {
@@ -803,9 +811,10 @@ export function createSkipLogger(deps = {}) {
 
   // `wm` and `gw` are the windows of the sync meter and of the ghosts that the report has read.
   function advanceCursors(st, syncTotals, wm, fid, fidTotals, gw) {
-    const { syncGen, totalFrames, totalSkips, totalLostRefreshes, totalOnsetSkips, totalWebkitBegunLate, totalSlowFrames } = syncTotals;
+    const { syncGen, account, totalFrames, totalSkips, totalLostRefreshes, totalOnsetSkips, totalWebkitBegunLate, totalSlowFrames } = syncTotals;
     if (syncGen !== null) lastReportedSyncGen = syncGen;
     else if (wm && Number.isFinite(wm.generation)) lastReportedSyncGen = wm.generation;
+    lastReportedAccount = account;
     if (Number.isFinite(wm?.serial)) lastReportedSyncSerial = wm.serial;
     lastReportedSyncEventSeq = [wm?.eventSeq, st.eventSeq].find(Number.isFinite) ?? lastReportedSyncEventSeq;
     lastReportedSkips = totalSkips;
@@ -911,6 +920,7 @@ export function createSkipLogger(deps = {}) {
     syncTrackedUiChanges({ fromFlush: true, view: viewOverride || currentView });
     if (!st) return null;
 
+    followAccount(st);
     const syncTotals = syncTotalsOf(st), skipReset = rewindSync(syncTotals);
     const { hasExplicitFrames, totalFrames, totalSkips, totalLostRefreshes, totalOnsetSkips, totalWebkitBegunLate, totalSlowFrames } = syncTotals;
     const fid = snapshotFidelity();
@@ -1264,6 +1274,7 @@ export function createSkipLogger(deps = {}) {
         lastCapturedEventIdx = events.length;
       }
     }
+    followAccount(st);
     drainOld(events, eventCursor, epPendingSkipEvents);
     drainOld(st?.slowFrames, slowCursor, epPendingSlowFrames);
     scheduleFlush(); armPeriodic();
@@ -1526,7 +1537,7 @@ export function createSkipLogger(deps = {}) {
     forgetSync(); forgetFidelity();
     lastReportedGhostFidFrames = sameViewAnomOnlyBursts = sameViewGhostOnlyBursts = lastCapturedEventIdx = lastCapturedEventId = 0;
     lastReportedGhostSerial = lastCapturedEventFirst = -1;
-    lastReportedSyncGen = lastReportedFidGen = lastReportedGhostGen = lastReportedGhostFidGen = null;
+    lastReportedSyncGen = lastReportedAccount = heldAccount = lastReportedFidGen = lastReportedGhostGen = lastReportedGhostFidGen = null;
     resetEpisodeWindow(safeGetAddressHash());
   }
 
