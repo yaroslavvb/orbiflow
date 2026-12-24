@@ -22,10 +22,11 @@ const COMPLETION = 0x91B1;
  * `card.behind` looks from the last fence. `waits`: whatever else was asked while one was not, or while that process was behind;
  * `early`: the programs that were finished before they were linked; `beside`: how many were begun when each mesh was handed over;
  * `ways`: each draw onto the canvas, by its program, the slots of its corners, and whether it is laid over what is there;
- * `gone`: what was used after a loss of the context (card.life) that had been made before it.
+ * `gone`: what was used after a loss of the context (card.life) that had been made before it. `card.reset`: it is being reset,
+ * and tells of no program that it linked; the page hears of the loss later.
  */
 function makeGl(canvas, { parallel = true } = {}) {
-  const names = new Map(), given = new Set(), log = [], waits = [], early = [], begun = [], beside = [], ways = [], asked = new Map(), gone = [], card = { behind: 0, life: 1, lost: false };
+  const names = new Map(), given = new Set(), log = [], waits = [], early = [], begun = [], beside = [], ways = [], asked = new Map(), gone = [], card = { behind: 0, life: 1, lost: false, reset: false };
   const linked = (p) => !parallel || asked.get(p) >= 3, busy = () => begun.some((p) => !linked(p));
   let using = null, onto = null, corners = null, laid = false;
   const ask = (what) => { log.push(what); if (busy() || card.behind) waits.push(what); };
@@ -39,7 +40,7 @@ function makeGl(canvas, { parallel = true } = {}) {
     linkProgram: (p) => { begun.push(p); log.push('begun'); },
     getProgramParameter: (p, what) => {
       if (what === COMPLETION) { asked.set(p, (asked.get(p) || 0) + 1); return linked(p); }
-      if (what === gl.LINK_STATUS) { ask('finished'); if (!linked(p)) early.push(p.id); return true; }
+      if (what === gl.LINK_STATUS) { ask('finished'); if (!linked(p)) early.push(p.id); return !card.reset; }
       return 0;
     },
     // (the browser knows these two answers by itself, and an extension that it has given before)
@@ -193,4 +194,31 @@ for (const [what, [pose, dress]] of Object.entries(WEARS)) for (const drawnBefor
   assert.equal(stage.awaiting(), false);
   assert.ok(drawn() > n, 'and drawn');
   assert.deepEqual(gl.gone, [], 'with nothing that was made before');
+});
+
+// (the second reader of that change, Thu 24 Dec 2026)
+test('what a card said of its programs while it was being reset is not held against the Surface once the context is back', async (t) => {
+  const { stage, gl, lose } = openStage(t);
+  gl.card.reset = true;
+  stage.setPose(modelPose('torus')); stage.render(900);
+  await settled();
+  assert.equal(stage.ok, false, 'none was linked, by its word');
+  lose(true); gl.card.reset = false; lose(false);
+  stage.render(3000);
+  await settled();
+  assert.deepEqual([stage.ok, stage.awaiting(), gl.log.at(-1).startsWith('drawn')], [true, false, true]);
+});
+
+test("the card's queue is another after a loss, and says so: the page's meter would wait until as many pictures were drawn as before it", async (t) => {
+  const { stage, lose } = openStage(t);
+  stage.setPose(modelPose('torus')); stage.render(900);
+  await settled();
+  for (let at = 1000; at < 1200; at += 16) stage.render(at);
+  const before = stage.getGpuMetrics();
+  lose(true); lose(false);
+  stage.render(3000);
+  await settled();
+  const after = stage.getGpuMetrics();
+  assert.ok(after.gpuFenceSeq < before.gpuFenceSeq && after.gpuFrameSeq > before.gpuFrameSeq, 'its fences are numbered from the first again, and its pictures are not');
+  assert.notEqual(after.gpuFenceGen, before.gpuFenceGen, 'so it has another number (page-meter.js, noteGpuMetrics)');
 });

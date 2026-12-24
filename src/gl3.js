@@ -268,8 +268,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // Before any of them is begun: what has to be asked.
   const toAsk = () => [
     () => {                                      // (nothing yet: this one waits for no other)
-      gpuFence = createGpuFenceTracker(gl);
-      if (!uploadTorus && perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
+      gpuFence ??= createGpuFenceTracker(gl);
+      if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
       uploadTorus ??= createTorusTile(gl, () => { tileDirty = true; request(); }, slant);   // (it comes back from a loss by itself)
       aliasProbe = createSurfaceAliasProbe(gl);
       plainProgs = programs([[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS], (made, errors) => {
@@ -1615,7 +1615,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   });
   canvas.addEventListener?.('webglcontextrestored', () => {
     life = {};
-    fences.reinit(gl);
+    glFailed = false; S.ok = true;               // (a card that is reset says of a program that it did not link, before the page is told of the loss)
+    gpuFence?.reinit(gl); fences.reinit(gl);
     ball = patch = bead = printPass = skinPatch = laidBody = null;
     asks = toAsk(); meshes = toMesh(); firsts = toDraw();
     pvbCap = prevPvbCap = pibCap = prevTopo = 0;
