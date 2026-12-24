@@ -15,7 +15,8 @@ import {
   movingScale,
   regionPpt,
 } from '../src/fluid-quality.js';
-import { CHARTS } from '../src/chart.js';
+import { CHARTS, chartGeom } from '../src/chart.js';
+import { bindHypScreenUniforms } from '../src/fluid-display-uniforms.js';
 import { SPHERE_CHARTS, sphereChartGeom, unprojectSphere } from '../src/sphere-chart.js';
 import { createFidelityTracker, fidelityTitle } from '../src/fidelity.js';
 import { quatToMat3 } from '../src/sphere.js';
@@ -379,6 +380,23 @@ test('under a long smear the moving picture goes on down to its far size, by the
   }
   // (a phone and a desk hand no far size, and one that is no less than the least changes nothing)
   for (const px of [0, 5, 20, 60, 400]) for (const far of [undefined, 1, 0.78]) assert.equal(movingScale(px, 0.78, far), movingScale(px, 0.78));
+});
+
+// Thu 24 Dec 2026: the average of the ink's light is brighter than the ink itself where that is thin, and a moving frame's smaller picture, whose
+// larger pixels asked for more of it, was up to 13 % too bright.
+test('a smaller picture of a moving frame is told by how many levels its pixels are larger, and one of the window\'s size that they are not', () => {
+  const told = (outW, outH) => {
+    const set = {}, gl = new Proxy({}, { get: () => (name, ...v) => { set[name] = v; } }), u = new Proxy({}, { get: (_, name) => name });
+    const frame = { W: 1376, H: 894, wPx: 2237, hPx: 1453, cx: 688, cy: 447, Rpx: 420, curDpr: 2237 / 1376, G: chartGeom('disc', 1376, 894) };
+    bindHypScreenUniforms({ gl, domCx: 0, domCy: 0, domHx: 1, domHy: 1 }, frame, { meshMode: 0, meshR: 0, meshYMax: 0 }, u, outW, outH);
+    return { coarser: set.uCoarser[0], byDpr: Math.log2(frame.curDpr / set.uDpr[0]) };
+  };
+  assert.equal(told(2237, 1453).coarser, 0, 'at the window\'s size: none, to the last bit');
+  for (const by of [0.95, 0.78, 0.62, 0.55]) {
+    const t = told(Math.round(2237 * by), Math.round(1453 * by));
+    assert.ok(Math.abs(t.coarser - Math.log2(1 / by)) < 1e-3, `${by} of its size: ${t.coarser}`);
+    assert.ok(Math.abs(t.coarser - t.byDpr) < 1e-9, `${by} of its size: as many as the level of the ink is reckoned with (uDpr)`);
+  }
 });
 
 test('n-1206-201950: Pixel 10 UHP child plan covers upper 76% width-to-width and keeps UHP as sharp as disc across 444, 3333, 23i, *642 with/without tc', async () => {

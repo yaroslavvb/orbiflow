@@ -6142,7 +6142,7 @@ test('the bloom is taken and laid on within the box of a round picture, beside w
 test('the ink is left unread only where the average of its light covers it whole, at a pixel and at those beside it', () => {
   for (const label of ['DISPLAY_H_FS', 'DISPLAY_H_FAST_FS', 'DISPLAY_CACHED_H_FS']) {
     const src = stripComments(FLUID_SHADERS[label]);
-    const covers = /float lodW = smoothstep\(([\d.]+), ([\d.]+), lod\)/.exec(src), left = /return lod - fwidth\(lod\) >= ([\d.]+) && ([^;]*);/.exec(src);
+    const covers = /float lodW = smoothstep\(([\d.]+), ([\d.]+), lod - uCoarser\)/.exec(src), left = /return lod - uCoarser - fwidth\(lod\) >= ([\d.]+) && ([^;]*);/.exec(src);
     assert.ok(covers && left, `${label}: both levels stand in it`);
     assert.equal(left[1], covers[2], `${label}: the ink is left where its average has all the weight`);
     for (const need of ['uHasLinMip > 0.5', 'uUseMip > 0.5', 'uOverlay <= 0.5', 'uHasFunnel == 0']) assert.ok(left[2].includes(need), `${label}: and where there is an average (${need})`);
