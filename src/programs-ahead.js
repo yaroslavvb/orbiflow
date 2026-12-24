@@ -7,6 +7,7 @@
 // begun in the turns between pictures (loop.js, soon), by the first who asks, be it that draw or whoever saw it coming.
 
 import { shaderCompile } from './shader-compile.js';
+import { cardIsBusy, turnsOf } from './first-draw.js';
 import { attachTex2D, compileProgramBatch, createColorTex } from './gl-utils.js';
 import { soon as soonInTheLoop } from './loop.js';
 
@@ -40,12 +41,13 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { soon = so
   /** One step more. True while there is another: so the queue takes it in a later turn. (Handed to it anew, it would come in this one.) */
   function step(it, programs) {
     if (now !== it) { settle(it, false); return false; }
+    if (cardIsBusy()) return true;                       // (at the first draw of the step before, or of another painter: what is asked of it now, it answers after that)
     try {
-      it.steps ??= furnish(programs);
-      if (it.steps.length && it.steps[0]() !== true) it.steps.shift();
+      if (!it.steps) it.steps = furnish(programs);
+      else if (it.steps.length && it.steps[0]() !== true) it.steps.shift();
       // (sent, each in its own turn: what a canvas that nobody sees is told stays with the page until its first picture, and
       // the driver built there what these steps had been to build before it, 125 to 145 ms on an M4)
-      it.gl.flush?.();
+      turnsOf(it.gl).sent();
     } catch (err) { refuse(it, err); return false; }
     if (it.steps.length) return true;
     settle(it, programs);

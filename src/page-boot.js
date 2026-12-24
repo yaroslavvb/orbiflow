@@ -66,7 +66,7 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
       if (!quiet()) soon(200);
       else if (stage.warm(torus)) soon(24);
       else if (restedFor() < 500) soon(350);
-      else if (stage.firstDraw(torus)) soon(24);
+      else if (stage.firstDraw(torus) || disc.firstDraw()) soon(24);   // (the pane's: what another print or chart would wait for)
     };
     soon(650);
   }

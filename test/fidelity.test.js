@@ -202,6 +202,7 @@ function createMockWebGL2({ maxBlend = false } = {}) {
     isEnabled: (cap) => (cap === 0x0be2 ? blendEnabled : false),
     enable: (cap) => { if (cap === 0x0be2) blendEnabled = true; },
     disable: (cap) => { if (cap === 0x0be2) blendEnabled = false; },
+    scissor: () => {},
     ...(maxBlend ? {
       blendEquation: (mode) => { blendEq = mode; stats.blendEquations.push(mode); },
       blendEquationSeparate: (rgb) => { blendEq = rgb; },
@@ -412,9 +413,12 @@ test('the first picture submits all meter shaders before waiting for a link', ()
 
 // (his ask of Wed 23 Dec 2026, 12:40, "drops in frames, hitches": attached in the Jets' first picture, the meter linked its programs
 // there and waited for them, up to 180 ms)
+/** The page's meter has its programs made between the pictures: here they are there. */
+const meterMade = async () => (await import('../src/shader-compile.js')).shaderCompile.whenIdle();
+
 test('where the browser says when a program is done, the picture that attaches the meter links nothing and waits for nothing', async () => {
   const { shaderCompile } = await import('../src/shader-compile.js');
-  const gl = createMockWebGL2(), param = gl.getProgramParameter, ext = gl.getExtension, DONE = 0x91B1;
+  const gl = Object.assign(createMockWebGL2(), { blendFunc() {}, blendEquation() {} }), param = gl.getProgramParameter, ext = gl.getExtension, DONE = 0x91B1;
   let done = false, links = 0, early = 0;
   gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: DONE } : ext?.(name) ?? null);
   gl.linkProgram = () => { links++; };
@@ -428,6 +432,28 @@ test('where the browser says when a program is done, the picture that attaches t
   assert.deepEqual([pipe.attachGL(gl, {}), pipe.isGpuReady(), links], [true, true, 3]);
   pipe.disposeGL();
   assert.equal(gl.stats.programsDeleted, 3);
+});
+
+test('on the page no picture links the meter\'s programs or draws with one first, in a browser that says nothing of them either: each in a turn of its own', async () => {
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  const gl = createMockWebGL2({ maxBlend: true }), draw = gl.drawArrays, link = gl.linkProgram;
+  let turn = 0, asked = 0, on = true;
+  const made = [], count = (what) => made.push(`${what} ${asked === turn ? 'in the picture' : turn}`), clock = () => { turn++; if (on) setImmediate(clock); };
+  gl.linkProgram = (p) => { count('link'); link?.(p); };
+  gl.drawArrays = (...a) => { count('draw'); draw(...a); };
+  const pipe = createFidelityGL({ useSpatialStats: true, asyncCompile: true });
+  clock();
+  asked = turn;
+  assert.equal(pipe.attachGL(gl, {}), false, 'the first picture of a flow');
+  assert.deepEqual(made, []);
+  asked = -1;
+  await shaderCompile.whenIdle();
+  on = false;
+  const draws = made.filter((x) => x.startsWith('draw')), before = made.length;
+  assert.deepEqual([made.filter((x) => x.startsWith('link')).length, draws.length], [3, 4], 'the comparison twice: it is laid over the last as well');
+  assert.equal(new Set(draws).size, 4, 'one to a turn');
+  assert.deepEqual([pipe.attachGL(gl, {}), pipe.isGpuReady(), made.length], [true, true, before]);
+  pipe.disposeGL();
 });
 
 test('an allocation failure midway through meter setup releases earlier programs', () => {
@@ -1895,7 +1921,7 @@ test('shutter attenuation dampens normal moving Play while catching slow Play je
 test('spherical fluid empirical blur detection upgrades *432 and 2*2 views promptly without false positives on crisp patterns', async () => {
   let now = 40000;
   const t = createFidelityTracker({ nowFn: () => now, spatialStats: true });
-  const gl = createMockWebGL2();
+  const gl = Object.assign(createMockWebGL2(), { blendFunc() {}, blendEquation() {} });
   assert.equal(t.attachGL(gl, { id: 1 }), true);
   const tex = { id: 66 };
 
@@ -2004,7 +2030,10 @@ test('spherical fluid empirical blur detection upgrades *432 and 2*2 views promp
     fitMain: () => {},
     onEndPatternStreak: () => {},
   });
-  meter.ensureFidelityGlAttached({ getGlContext: () => ({ gl, emptyVao: { id: 1 } }) });
+  const engine = { getGlContext: () => ({ gl, emptyVao: { id: 1 } }) };
+  meter.ensureFidelityGlAttached(engine);
+  await meterMade();
+  meter.ensureFidelityGlAttached(engine);
   meter.fidelity.sampleMetrics({ ppt: 1.38, worstPpt: 1.38, simPpt: 5.52, source: 'fluid-s' });
   meter.fidelity.sampleFrame(tex, 800, 800, { discMask: [0.42, 0.42, 0.5], aspect: 1.0, speedPx: 0 });
   for (let i = 0; i < 2; i++) {
@@ -3683,7 +3712,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
     gl.getExtension = (name) => (name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 0x9246 } : null);
     gl.getParameter = (p) => (p === 0x9246 ? 'Apple GPU' : (p === 0x0D33 ? 16384 : origGetParam(p)));
 
-    let fluidMode = true;
+    let fluidMode = true, isDrawn = false;
     let bloomLevels = 2, sceneReads = 0, drsTier = 0;
     let pendingTransitions = [];
     let curSphereView = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -3727,7 +3756,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
         isRunning: () => true,
         getGlContext: () => ({ gl, emptyVao: { id: 1 } }),
         getSceneTex: () => { sceneReads++; return { id: 42 }; },
-        getFidelityMetrics: () => ({ ppt: 0.88, worstPpt: 0.88, simPpt: 4.1, wPx: 1024, hPx: 768, bloomLevels, displayFilter: 'catmull', source: 'fluid-s' }),
+        getFidelityMetrics: () => (isDrawn ? { ppt: 0.88, worstPpt: 0.88, simPpt: 4.1, wPx: 1024, hPx: 768, bloomLevels, displayFilter: 'catmull', source: 'fluid-s' } : null),
         getGpuMetrics: () => ({ source: 'fluid-gl', gpuMs: 0, fboPasses: 27, drawCalls: 30, timerSupported: false, renderW: 1024, renderH: 768 }),
         consumeTransitions: () => pendingTransitions.splice(0, pendingTransitions.length),
         stats: () => ({ flowTaps: { effective: 16, passes: 2, jitter: false } }),
@@ -3766,6 +3795,14 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
     pf.syncLateGlDevice(gl);
     assert.equal(pf.governor.snapshot().gpuClass, 'tablet_high');
     assert.equal(pf.isMobileFidelityDevice(), true, 'tablet_high iPad must enable mobileFid 24-frame batching');
+    // (the meter's own programs would be made before the flow's: a first visit's picture came 25 to 96 ms later for them)
+    pf.afterFrameFidelity({ t: performance.now(), dtSec: 1 / 60, pace: { hz: 60, div: 1 } }, { blurNow: false, activeDraw: true, camAcc, cameraSnap: { sphereView: curSphereView } });
+    await meterMade();
+    assert.equal(gl.stats.programsCreated, 0, 'a flow that has no picture yet: nothing is made to measure it with');
+    isDrawn = true;
+    pf.fidelity.attachGL(gl, { id: 1 });
+    await meterMade();
+    flushes = 0;
 
     const fullFidelity = t.mock.method(pf.fidelity, 'get');
     const fullSync = t.mock.method(pf.syncMon, 'stats');

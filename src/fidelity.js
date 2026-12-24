@@ -63,7 +63,7 @@ function gradeWithHysteresis(curGrade, v, hadValid) {
 
 /** Create a perceptual pop detector + sharpness/fidelity tracker. */
 export function createFidelityTracker({
-  log = 24, nowFn = () => performance.now(), onPop = null, onAnomaly = null, spatialStats = false,
+  log = 24, nowFn = () => performance.now(), onPop = null, onAnomaly = null, spatialStats = false, asyncCompile = false,
 } = {}) {
   const maxLog = Math.max(0, Math.floor(Number(log) || 0));
   const onPopCb = typeof onPop === 'function' ? onPop : null;
@@ -442,6 +442,7 @@ export function createFidelityTracker({
     onRedBytes,
     onStatsBytes: (bytes, nowT, meta) => ingestSpatialStatsBytes(bytes, nowT, meta),
     onCadenceBytes: pictureCadence.onBurst,
+    asyncCompile,
   });
 
   // Globe Play on *532, 532 and *225 retained only 59–61% of the

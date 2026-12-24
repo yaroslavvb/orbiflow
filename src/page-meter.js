@@ -195,7 +195,7 @@ export function createPageMeter(deps) {
   const faceChanged = () => { metaDirty = true; schedulePaintLatency(true); };
   const popsChanged = () => { faceChanged(); deps.getSkipLog()?.onPopsChanged(); };
   const fidelity = createFidelityTracker({
-    spatialStats: true,
+    spatialStats: true, asyncCompile: true,
     onPop: popsChanged,
     onAnomaly: () => { faceChanged(); deps.getSkipLog()?.onAnomalyChanged?.(); },
   });

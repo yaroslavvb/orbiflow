@@ -661,6 +661,10 @@ test('sphere-gl: a turn\'s marked texture is made at rest, off the frame (warmMa
   const moved = warm.frame({ motion: turning });
   assert.equal(moved.faces, 0, 'the turn finds its marked texture made');
   assert.equal(moved.info.marksInTex, true);
+  // asked before the ball's first picture, which waits for its programs: that picture finds its faces painted too
+  const early = cardPass();
+  assert.equal(early.warmMarks(), true);
+  assert.deepEqual([early.frame().faces, early.frame({ motion: turning }).faces], [0, 0]);
   const cold = cardPass();
   cold.frame();
   const first = cold.frame({ motion: turning });

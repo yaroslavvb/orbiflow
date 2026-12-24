@@ -15,6 +15,7 @@
 // onto a 2D one waits as it is drawn. The card pays 1 ms for its own copy, and 2.3 where the canvas is antialiased (the
 // Surface); to draw the same picture on a 2D canvas took 4 to 5, after the frame was done.
 
+import { cardIsBusy } from './first-draw.js';
 import { begunLate } from './rhythm.js';
 
 const SIZE = 32, FINE = 4;
@@ -201,7 +202,7 @@ export function createCardLook(gl) {
     if (gl.isContextLost()) { forget(); return false; }
     for (const s of waiting) s.beats++;
     const s = waiting[0];
-    if (!s || s.beats < BEATS) return waiting.length > 0;
+    if (!s || s.beats < BEATS || (cardIsBusy() && s.beats < 120)) return waiting.length > 0;   // (at a program's first draw: the page would stand until that is through)
     const is = gl.clientWaitSync(s.fence, 0, 0);
     if (is === gl.TIMEOUT_EXPIRED && s.beats < 120) return true;
     waiting.shift(); gl.deleteSync(s.fence); s.fence = null; spare.push(s);
@@ -231,7 +232,7 @@ export function createCardLook(gl) {
       if (gl.isContextLost()) { forget(); return false; }
       const cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight;
       if (!(Math.min(cw, ch) >= SIZE)) return false;
-      if (waiting.length >= MOST) return true;      // (the card is far behind: this look is let go)
+      if (waiting.length >= MOST || cardIsBusy()) return true;      // (the card is far behind, or at a program's first draw: this look is let go)
       let fresh = false;
       keeping(() => {
         if (!tex || W !== cw || H !== ch) { fresh = true; while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost()) { /* what others left */ } fit(cw, ch); }

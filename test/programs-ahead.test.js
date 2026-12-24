@@ -71,7 +71,7 @@ test('one step to a turn, sent in that turn, and one that answers true comes aga
   ahead.ask();
   const each = [];
   while (p.turn()) { if (ran.length) each.push(ran.splice(0).join('')); }
-  assert.deepEqual(each, ['a!', 'b!', 'b!', 'b!', 'c!']);
+  assert.deepEqual(each, ['!', 'a!', 'b!', 'b!', 'b!', 'c!'], 'what they are furnished with has a turn of its own too: a table is drawn there');
   assert.ok(ahead.ask());
 });
 

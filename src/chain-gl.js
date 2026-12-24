@@ -18,6 +18,7 @@ import {
   probeFormat, safeDel, sizeCanvas, askAhead
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
+import { drawFirst, forgetTurns, turnsOf } from './first-draw.js';
 import { programsAhead, programsAtOnce } from './programs-ahead.js';
 import {
   GROUND_VS, GROUND_FS, RIBBON_VS, RIBBON_FS, DOT_VS, DOT_FS, BAND_FIELD_VS, BAND_FIELD_DOT_VS, BAND_FIELD_FS, LINE_FIELD_FS,
@@ -34,7 +35,7 @@ import {
   blurCapOf, tier0BlurCapOf, blurOnsetRamp, tierScaleOf,
 } from './chain-gl-geom.js';
 import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
-import { renderSceneContent } from './chain-gl-layers.js';
+import { renderSceneContent, programsOfScene } from './chain-gl-layers.js';
 import { createTileSheets, SHEET_FILL_VS, SHEET_FILL_FS, SHEET_LINE_VS, SHEET_LINE_FS } from './chain-gl-sheets.js';
 import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './paint-2d.js';
@@ -67,11 +68,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // Opening the context waits for whatever the card is at, 5 to 380 ms. An owner that is told when a picture wants it opens
   // it between two (open): the picture is painted on the canvas until then, as it is while the programs compile.
   const tellWanted = opts && typeof opts.onWanted === 'function' ? opts.onWanted : null;
+  const isUnderHand = opts && typeof opts.isUnderHand === 'function' ? opts.isUnderHand : () => false;     // (whether a hand moves the picture)
   let compileJob = null;
-  let warmJob = null;
   const cancelAsyncJobs = () => {
     if (compileJob) { compileJob.cancel(); compileJob = null; }
-    if (warmJob) { warmJob.cancel(); warmJob = null; }
+    laterDraws.length = 0;
     chartShutter.forget(); fieldPrograms.forget();
   };
   const glCanvas = document.createElement('canvas');
@@ -409,11 +410,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return out;
   }
 
-  function beginBlurPass(progObj, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase = 0.5 }) {
+  function beginBlurPass(progObj, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase = 0.5 }) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo);
     gl.viewport(0, 0, dstW, dstH);
-    if (scissor1x1) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); }
-    else gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.SCISSOR_TEST);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
@@ -446,8 +446,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function runChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
-    const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, scissor1x1 = false, phase = 0.5 } = opts;
-    const u = beginBlurPass(flowChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
+    const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, phase = 0.5 } = opts;
+    const u = beginBlurPass(flowChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
     setDiscBlurUniforms(u, G.chartId, G, gH, dstFbo, dpr, srcRect);
     gl.uniform4f(u.uUhp, gH - G.y0, G.S, G.cosA, G.sinA);
     bindRadialUniform(gl, u, G);
@@ -480,8 +480,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function runFastDiscBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
-    const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, scissor1x1 = false, phase = 0.5 } = opts;
-    const u = beginBlurPass(flowDiscFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
+    const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, phase = 0.5 } = opts;
+    const u = beginBlurPass(flowDiscFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
     setDiscBlurUniforms(u, null, G, gH, dstFbo, dpr, srcRect);
     if (!motion && reprojPsu) {
       gl.uniform4f(u.uLabGen, 0, 0, 0, 0);
@@ -505,8 +505,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function runFastPlaneBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
-    const { G, gW, gH, scalePx, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, jit = false, scissor1x1 = false, phase = 0.5 } = opts;
-    const u = beginBlurPass(flowPlaneFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1 });
+    const { G, gW, gH, scalePx, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, jit = false, phase = 0.5 } = opts;
+    const u = beginBlurPass(flowPlaneFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear });
     const lat = motion.lattice, latMode = lat ? (lat.mode || 0) : 0;
     gl.uniform4f(u.uRect, G.cx, gH - G.cy, scalePx, latMode);
     setLatticeUniforms(gl, u, latMode > 0 ? lat : null);
@@ -526,14 +526,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // that comes before it is drawn sharp: linked in the first frame that asked for it, it held that one for 75 to 98 ms.
   const chartShutter = programsApart([[FLOW_CHART_VS, FLOW_ECHART_FS]], ([program]) => {
     flowEChartP = program;
-    return [() => onWarmSlot(rehearseChartShutter)];
+    // (its two passes, each in a turn: into a picture in light, and onto the canvas as long as nothing is shown there)
+    return ['light', 'canvas'].map((way) => () => { if (way !== 'canvas' || !active) drawFirst(gl, emptyVao, program, { into: kindOf(way) }); });
   });
-  function rehearseChartShutter({ sharpTex, sharpSrgb, tmpFbo, tmpSrgb }) {
-    runEChartBlurPass(sharpTex, tmpFbo, 2, 2, {
-      gW: 2, gH: 2, motion: {}, echart: { id: RIEMANN_ID, cx: 1, cy: 1, Rpx: 1, param: 1, riemannView: null, scaleE: 1 },
-      tau0: 0, tau1: 0, taps: 1, srcFlipY: 0, srcLinear: sharpSrgb ? 1 : 0, dstLinear: tmpSrgb ? 1 : 0,
-    });
-  }
   // The fields that the folding painter has drawn here (renderToFbo, bandField and lineField; domain-gl.js, bakeField and bakeLines).
   const fieldPrograms = programsApart([[BAND_FIELD_VS, BAND_FIELD_FS], [BAND_FIELD_DOT_VS, BAND_FIELD_FS], [BAND_FIELD_VS, LINE_FIELD_FS]], (programs) => {
     [bandFieldP, bandDotP, lineFieldP] = programs;
@@ -545,8 +540,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // scaleE }, from domain-gl.js; the motion's sphere turn is `motion.omega` (page-motion.js, buildFrameMotion), its
   // lattice in CSS px of the plane chart's scale (scaleE), which this pass takes back to plane units.
   function runEChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
-    const { gW, gH, motion, echart, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, srcTransparent = 0, jit = false, scissor1x1 = false, phase = 0.5 } = opts;
-    const u = beginBlurPass(flowEChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
+    const { gW, gH, motion, echart, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, srcTransparent = 0, jit = false, phase = 0.5 } = opts;
+    const u = beginBlurPass(flowEChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
     if (u.uSrcTransparent !== undefined && u.uSrcTransparent !== null) gl.uniform1f(u.uSrcTransparent, srcTransparent ? 1.0 : 0.0);
     gl.uniform1f(u.uShade, opts.shade && !dstFbo ? 1.0 : 0.0);      // (by the pass that comes to the screen, once)
     const X = motion.X || {}, om = echart.id === RIEMANN_ID ? motion.omega : null;
@@ -821,29 +816,20 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
     if (asyncCompile) {
       ready = false;
+      turnsOf(gl).holdWhile((one) => !!one.last && isUnderHand());     // (what the folding painter needs: the strands are up, and nobody waits for it)
       compileJob = shaderCompile.compileBatchAsync(gl, [...CORE_PROGRAM_SPECS, ...LIGHT_PROGRAM_SPECS], {
         label: 'Compiling pattern shaders',
         priority: 1,
         allowItemError: true,
         isCancelled: () => lost || !gl,
+        firstDraws: (idx, made) => dueNow(firstDrawsOf(idx, made)),
         onDone(compiled) {
           compileJob = null;
           if (lost || !gl || compiled.slice(0, CORE_PROGRAM_SPECS.length).includes(null)) return;      // (one of the core refused: no painter)
           assignCorePrograms(compiled);
           [meshCopy, gather] = compiled.slice(CORE_PROGRAM_SPECS.length);
-          warmJob = shaderCompile.runSlicedAsync([() => prewarmPrograms()], {
-            sliceMs: 6,
-            isCancelled: () => lost || !gl,
-            onDone() {
-              warmJob = null;
-              if (lost || !gl) return;
-              ready = true;
-              onShadersReady();
-            },
-            onCancel() {
-              warmJob = null;
-            },
-          });
+          ready = true;
+          onShadersReady();
         },
         onError() {
           compileJob = null;
@@ -858,182 +844,101 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
     assignCorePrograms(compileProgramBatch(gl, CORE_PROGRAM_SPECS));
     [meshCopy, gather] = LIGHT_PROGRAM_SPECS.map((spec) => { try { return compileProgramBatch(gl, [spec])[0]; } catch { return null; } });
-    prewarmPrograms();
+    [groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, flowChartP, flowDiscFastP, flowPlaneFastP, sheetFillP, sheetLineP, meshCopy, gather]
+      .forEach((made, idx) => { if (made) for (const one of firstDrawsOf(idx, made)) one.draw(); });
     ready = true;
   }
 
-  const prewarmPrograms = () => onWarmSlot(drawWarmPrograms);
-  /** Draws that nobody sees, onto a picture of 2 by 2 that is let go after them; and sent, as the steps of programs-ahead.js are. */
-  function onWarmSlot(draw) {
-    // prepare2DTargets can run while shaders compile. Resizing its tier 0
-    // here would leave the display-size cache pointing at a 2×2 texture.
-    const slot = ensureChartSlot([], 0, 2, 2, true, false, isSrgbFboSupported());
-    try {
-      draw(slot);
-    } finally {
-      gl.disable(gl.SCISSOR_TEST);
-      unbindAll();
-      safeDel(gl, 'deleteFramebuffer', slot.sharpFbo);
-      safeDel(gl, 'deleteFramebuffer', slot.tmpFbo);
-      safeDel(gl, 'deleteTexture', slot.sharpTex);
-      safeDel(gl, 'deleteTexture', slot.tmpTex);
-      gl.flush?.();
+  // THE FIRST DRAWS. What the driver draws with it builds at a program's first draw into each kind of picture, 40 to 150 ms apiece on an M5
+  // that never saw it, and nothing of any page is shown meanwhile. Until Thu 24 Dec 2026 all of them were sent in one go, 1.0 to 1.25 s of the
+  // card, and into a picture in light, where of all these only the shutter draws and the folding painter's atlas: the strands' were built
+  // again in the first picture on the canvas, and again under the first move of a hand (his ask of Wed 23 Dec 2026: "drops in frames,
+  // hitches"). Now each is a step of its own (first-draw.js). Those that the picture at hand needs come first, at rest and as it moves, and
+  // the painter is ready when the card is through with them; the rest are made while the page rests (firstDraw).
+  //   canvas   what a picture at rest is painted on, and what the shutter's last pass draws on
+  //   shown    a picture that keeps its values as the screen does: what moves is painted in it (beginAsShown), and a print's marks (blurCanvas2D)
+  //   light    a picture in light: what the shutter reads and its first pass writes, and the folding painter's atlas (renderToFbo)
+  const PROGRAM_NAMES = [
+    'ground', 'ribbon', 'dot', 'cone', 'funnel', 'funnelCuff', 'cuspFill', 'line', 'flat', 'weave', 'comma', 'kagomePoly',
+    'flowChart', 'flowDiscFast', 'flowPlaneFast', 'sheetFill', 'sheetLine', 'meshCopy', 'gather',
+  ];
+  const isShutter = (name) => name.startsWith('flow'), isCopy = (name) => name === 'meshCopy' || name === 'gather';
+  const isFolding = (name) => name.startsWith('fold');                                // (the folding painter's own two: domain-gl.js)
+  /** The corners a program reads: draw(vao). (Any that lie as its own do.) */
+  function onCorners(name, draw) {
+    const bit = [[0, 0, 1], [0.02, 0, 1], [0, 0.02, 1]];
+    if (name === 'ribbon') {
+      const strip = createStripVao(bit);
+      draw(strip.vao);
+      recycleStrip(strip);
+    } else if (name === 'comma') {
+      const { data, vertCount } = buildCommaMeshData([bit], ID3, true, false), mesh = createCommaMeshVao(data, vertCount);
+      draw(mesh.vao);
+      gl.deleteVertexArray(mesh.vao); gl.deleteBuffer(mesh.vbo);
+    } else if (name === 'sheetFill' || name === 'sheetLine') layerCtx.sheets.withCorners(gl, draw);
+    else {
+      draw({
+        dot: dotSlot.vao, cone: coneVao, funnel: funnelVao, funnelCuff: funnelVao, cuspFill: funnelVao, line: lineStripVao, flat: flatVao,
+        weave: weaveVao, kagomePoly: kagomeVao,
+      }[name] || emptyVao);
     }
   }
+  /** The kind of picture that a way draws into, as drawFirst takes it. */
+  const kindOf = (way) => (way === 'canvas' ? null : { internal: way === 'light' && isSrgbFboSupported() ? gl.SRGB8_ALPHA8 : gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE });
+  /** The first draws with the idx-th program, one into each kind of picture. */
+  function firstDrawsOf(idx, made) {
+    const name = PROGRAM_NAMES[idx];
+    const ways = isCopy(name) ? ['light'] : isShutter(name) ? ['light', 'canvas'] : isSrgbFboSupported() ? ['canvas', 'shown', 'light'] : ['canvas', 'shown'];
+    const blend = name === 'ground' || isShutter(name) || isCopy(name) ? null : ['ONE', 'ONE_MINUS_SRC_ALPHA'];
+    const [, fs] = idx < CORE_PROGRAM_SPECS.length ? CORE_PROGRAM_SPECS[idx] : LIGHT_PROGRAM_SPECS[idx - CORE_PROGRAM_SPECS.length];
+    return ways.map((way) => ({
+      name, way, weight: fs.length,                                                     // (the time goes by this text; the corners' own, as long, takes next to none)
+      draw: () => onCorners(name, (vao) => drawFirst(gl, vao, made, { into: kindOf(way), blend })),
+    }));
+  }
 
-  function drawWarmPrograms(warmSlot) {
-    const warmG = chartGeom('disc', 2, 2, 0);
-    const setWarmCommon = (u) => {
-      gl.uniform2f(u.uSize, 2, 2);
-      gl.uniform2f(u.uCenter, 1, 1);
-      gl.uniform1f(u.uRpx, 1);
-      gl.uniform1f(u.uDpr, 1);
-      setChartUniforms(u, warmG);
-    };
-    const drawWarmGround = () => {
-      gl.disable(gl.BLEND);
-      gl.useProgram(groundP.prog);
-      gl.bindVertexArray(emptyVao);
-      setWarmCommon(groundP.u);
-      gl.uniform2f(groundP.u.uInvPxScale, 1, 1);
-      if (groundP.u.uOpaqueRim !== undefined && groundP.u.uOpaqueRim !== null) gl.uniform1f(groundP.u.uOpaqueRim, 0);
-      gl.uniform3f(groundP.u.uGround, 0.05, 0.07, 0.07);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    };
-
-    clearTarget(gl, warmSlot.sharpFbo, 2, 2);
-    drawWarmGround();
-
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-
-    flatBuf[0] = 0; flatBuf[1] = 0; flatBuf[2] = 2; flatBuf[3] = 0; flatBuf[4] = 1; flatBuf[5] = 2;
-    gl.bindBuffer(gl.ARRAY_BUFFER, flatVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, flatBuf.subarray(0, 6));
-    gl.useProgram(flatP.prog);
-    gl.bindVertexArray(flatVao);
-    gl.uniform2f(flatP.u.uSize, 2, 2);
-    gl.uniform4f(flatP.u.uColor, 0, 0.4, 0.7, 0.1);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    funnelBuf.set([1, 0, 0, 1, 0.5, 0.5, 0.5, 0.1, 1, 0.42, 0, 0, 0.5, 0.5, 0.5, 0.1]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, funnelVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, funnelBuf.subarray(0, 16));
-    gl.bindVertexArray(funnelVao);
-    for (const progObj of [funnelP, funnelCuffP, cuspFillP]) {
-      gl.useProgram(progObj.prog);
-      setWarmCommon(progObj.u);
-      if (progObj.u.uHiCol) gl.uniform4f(progObj.u.uHiCol, 1, 0.8, 0, 0.95);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
-    }
-
-    instBuf.set([1, 0, 0, 0, 1, 0, 0, 0, 1]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, instVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, instBuf.subarray(0, 9));
-
-    const warmStrip = createStripVao([[0, 0, 1], [0.02, 0, 1], [0, 0.02, 1]]);
-    gl.useProgram(ribbonP.prog);
-    bindInstAttrib(warmStrip, instVbo, 0);
-    for (const [progObj, isDot] of [[ribbonP, false], [dotP, true]]) {
-      gl.useProgram(progObj.prog);
-      if (isDot) bindDotInstAttrib(instVbo, 0);
-      setWarmCommon(progObj.u);
-      gl.uniform1f(progObj.u.uRib2, 0.15);
-      gl.uniform1f(progObj.u.uWmax, 11);
-      if (progObj.u.uFadeZ) gl.uniform2f(progObj.u.uFadeZ, 0, 0);
-      if (isDot) gl.uniform3f(progObj.u.uPt, 0, 0, 1);
-      else if (progObj.u.uCenterPt) gl.uniform3f(progObj.u.uCenterPt, 0, 0, 1);
-      gl.uniform2f(progObj.u.uPass, 0, 0);
-      if (progObj.u.uThin) gl.uniform1f(progObj.u.uThin, 0);
-      gl.uniform4f(progObj.u.uColor, 0, 0.4, 0.7, 1);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, isDot ? 4 : warmStrip.vertCount, 1);
-    }
-    recycleStrip(warmStrip);
-
-    const warmCommaMesh = buildCommaMeshData([[[0, 0, 1], [0.02, 0, 1], [0, 0.02, 1]]], ID3, true, false);
-    if (warmCommaMesh.vertCount > 0) {
-      const warmCommaSlot = createCommaMeshVao(warmCommaMesh.data, warmCommaMesh.vertCount);
-      gl.useProgram(commaP.prog);
-      setWarmCommon(commaP.u);
-      gl.uniform4f(commaP.u.uColor, 0, 0.4, 0.7, 1);
-      bindCommaInstAttrib(warmCommaSlot, instVbo, 0);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, warmCommaSlot.vertCount, 1);
-      gl.deleteVertexArray(warmCommaSlot.vao);
-      gl.deleteBuffer(warmCommaSlot.vbo);
-    }
-
-    layerCtx.sheets.warmPrograms(layerCtx, setWarmCommon);
-
-    coneBuf.fill(0, 0, CONE_FLOATS);
-    coneBuf[0] = 1; coneBuf[1] = 1; coneBuf[2] = 2; coneBuf[3] = 0.5;
-    coneBuf[4] = coneBuf[5] = coneBuf[6] = 0.5; coneBuf[7] = 1;
-    coneBuf[8] = coneBuf[9] = coneBuf[10] = 0.1; coneBuf[11] = 1; coneBuf[12] = 3;
-    gl.bindBuffer(gl.ARRAY_BUFFER, coneVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, coneBuf.subarray(0, CONE_FLOATS));
-    gl.useProgram(coneP.prog);
-    gl.bindVertexArray(coneVao);
-    setWarmCommon(coneP.u);
-    if (coneP.u.uClipRim) gl.uniform1f(coneP.u.uClipRim, 1);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
-
-    lineBuf.fill(0, 0, LINE_FLOATS);
-    lineBuf[0] = 1; lineBuf[3] = 0.65; lineBuf[6] = 2; lineBuf[7] = 2;
-    lineBuf[8] = lineBuf[9] = lineBuf[10] = lineBuf[11] = 0.5; lineBuf[15] = 1;
-    gl.bindBuffer(gl.ARRAY_BUFFER, lineVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, lineBuf.subarray(0, LINE_FLOATS));
-    gl.useProgram(lineP.prog);
-    gl.bindVertexArray(lineStripVao);
-    setWarmCommon(lineP.u);
-    if (lineP.u.uArcStrip) gl.uniform1f(lineP.u.uArcStrip, 1.0);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, LINE_STRIP_VERTS, 1);
-    gl.bindVertexArray(lineVao);
-    if (lineP.u.uArcStrip) gl.uniform1f(lineP.u.uArcStrip, 0.0);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
-
-    weaveBuf.set([1, 0, 0, 0.03, 0, 3.14, 0, 0]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, weaveInstVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, weaveBuf.subarray(0, WEAVE_FLOATS));
-    gl.useProgram(weaveP.prog);
-    gl.bindVertexArray(weaveVao);
-    setWarmCommon(weaveP.u);
-    gl.uniform1f(weaveP.u.uHalfMul, 1);
-    gl.uniform1f(weaveP.u.uHalfAdd, 0);
-    gl.uniform4f(weaveP.u.uColor, 0, 0.4, 0.7, 1);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, WEAVE_VERTS, 1);
-
-    kagomeVtxBuf.set([0, 0, 1, 2, 0, 1, 1, 2, 1]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, kagomeVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, kagomeVtxBuf.subarray(0, 9));
-    gl.useProgram(kagomePolyP.prog);
-    gl.bindVertexArray(kagomeVao);
-    setWarmCommon(kagomePolyP.u);
-    gl.uniform4f(kagomePolyP.u.uColor, 0, 0.4, 0.7, 1);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    const warmPass = {
-      G: warmG, gW: 2, gH: 2, scalePx: 1, motion: { X: { k: 0, br: 0, bi: 0 }, gate: 0, frameT: 1 / 60, lattice: null },
-      tau0: 0, tau1: 0, taps: 4, srcFlipY: 0, srcLinear: warmSlot.sharpSrgb ? 1 : 0,
-    };
-    for (const ch of ['uhp', 'klein', 'band']) {
-      runChartBlurPass(warmSlot.sharpTex, warmSlot.tmpFbo, 2, 2, { ...warmPass, G: chartGeom(ch, 2, 2, 0) });
-    }
-    runFastDiscBlurPass(warmSlot.sharpTex, warmSlot.tmpFbo, 2, 2, warmPass);
-    runFastPlaneBlurPass(warmSlot.sharpTex, warmSlot.tmpFbo, 2, 2, warmPass);
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, 2, 2);
-    gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(0, 0, 1, 1);
-    drawWarmGround();
-    const warmOnScreen = { ...warmPass, dstLinear: 1, scissor1x1: true };
-    runChartBlurPass(warmSlot.sharpTex, null, 2, 2, { ...warmOnScreen, G: chartGeom('uhp', 2, 2, 0) });
-    runFastDiscBlurPass(warmSlot.sharpTex, null, 2, 2, warmOnScreen);
-    runFastPlaneBlurPass(warmSlot.sharpTex, null, 2, 2, warmOnScreen);
-    if (warmSlot.tmpSrgb) {
-      const to = { fbo: warmSlot.tmpFbo, tex: warmSlot.tmpTex, w: 2, h: 2 };
-      linearizeTex(warmSlot.sharpTex, 2, 2, to);
-      linearizeTex(warmSlot.sharpTex, 2, 2, to, warmSlot);     // (a lower tier's, for the first step of the quality)
-    }
+  let told = null;            // the picture at hand, as the pane tells of it: { kind, chart, alone, folds, isBall, names }
+  const laterDraws = [];
+  /** Does the picture at hand need it, at rest or as it moves? Where nobody told of one, it may. */
+  function isNeeded({ name, way }) {
+    if (!told) return true;
+    if (isCopy(name)) return !!told.kind;
+    if (told.folds === 'first') return name === 'fold' + told.kind || (way === 'light' && told.names.has(name));
+    if (isFolding(name)) return false;
+    if (isShutter(name)) return name === (told.kind === 'E' ? 'flowPlaneFast' : told.kind === 'H' ? (told.chart === 'disc' ? 'flowDiscFast' : 'flowChart') : '');
+    return way !== 'light' && told.names.has(name) && !(way === 'canvas' && told.alone);
+  }
+  /** Those of these first draws that the picture waits for. What the folding painter needs for its atlas, where it comes after the strands, goes to the card after them, and the others wait for the page to rest. */
+  function dueNow(draws) {
+    return draws.filter((one) => {
+      if (isNeeded(one)) return true;
+      if (told.folds === 'after' && (one.name === 'fold' + told.kind || (one.way === 'light' && told.names.has(one.name)))) turnsOf(gl).add({ ...one, last: true });
+      else laterDraws.push(one);
+      return false;
+    });
+  }
+  /**
+   * The pane tells of its picture while the programs are being made: { kind, chart, alone, folds, isBall, and its parts, as programsOfScene
+   * takes them (chain-gl-layers.js) }. kind: '' where nothing of it is drawn here. alone: another painter has the pattern, and these are the
+   * marks over it. folds: the folding painter is to have it, 'after' the painter of the strands, or 'first', where that one never draws it.
+   */
+  function foresee({ kind, chart = '', alone = false, folds = '', isBall = false, ...parts }) {
+    if (ready) return;
+    told = { kind, chart, alone, folds, isBall, names: kind ? programsOfScene({ kind, alone, ...parts }) : new Set() };
+    for (const one of dueNow(laterDraws.splice(0))) turnsOf(gl).add({ ...one, last: false });
+  }
+  /**
+   * One more first draw, with a program that the picture had no need of: one to a call, and none while the card is at one. For a page
+   * that rests. (Onto the canvas only while no picture is shown there: the browser would show the empty canvas.) True while there may be more.
+   */
+  function firstDraw() {
+    if (!ready || lost) return false;
+    const turns = turnsOf(gl);
+    if (turns.busy()) return true;
+    const i = laterDraws.findIndex(({ way }) => way !== 'canvas' || !active);
+    if (i < 0) return false;
+    turns.add(laterDraws.splice(i, 1)[0]);
+    return turns.busy();
   }
 
   /** The gated shutter's own targets, at the size and the scales the pools were prepared for last. */
@@ -1060,7 +965,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function ensureSpherePass() {
-    if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady, srgb: isSrgbFboSupported() });
+    if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady, srgb: isSrgbFboSupported(), isShown: () => active, isNext: () => !told || told.isBall });
     return spherePass;
   }
 
@@ -1080,6 +985,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     glCanvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       cancelAsyncJobs();
+      forgetTurns(gl);
       lost = true; ready = false; active = false;
       srgbLinSlot = shownTarget = null;
       clearAnchor();
@@ -1753,6 +1659,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
     peekGL: () => (inited && ready && !lost ? gl : null),
     getGL: () => (ensureReady() ? gl : null),
     getEmptyVao: () => (ensureReady() ? emptyVao : null),
+    foresee,
+    /** Is the folding painter to have the picture at hand, of this kind of plane, once its programs are there? */
+    willFold: (kind) => (told && told.kind === kind ? told.folds : ''),
+    keepForRest: (draws) => { laterDraws.push(...draws); },
+    firstDraw,
     prewarmAll(wPx = 0, hPx = 0, dpr = poolDpr) {
       // Both initialisation paths warm the programs before setting ready.
       if (!ensureReady() || !ready) return false;

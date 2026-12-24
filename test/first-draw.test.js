@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTurns, drawFirst, forgetTurns, turnsOf } from '../src/first-draw.js';
+import { cardIsBusy, createTurns, drawFirst, forgetTurns, turnsOf } from '../src/first-draw.js';
 import { createShaderCompileManager } from '../src/shader-compile.js';
 import { createMockGl } from './_gl-mock.js';
 
@@ -38,11 +38,21 @@ test('a page that waits for its picture has the card make as many at a time as t
   card.through = true; card.at = 410;
   assert.ok(turns.busy());
   assert.equal(card.made.length, 2, '410 ms for one: one more');
-  card.at += 10; turns.busy();
-  assert.equal(card.made.length, 6, '10 ms for one: four of them take 40');
-  card.at += 40; turns.busy();
+  card.at += 26; turns.busy();
+  assert.equal(card.made.length, 6, '10 ms for one, and a picture\'s time until the page saw it: four of them take 40');
+  card.at += 56; turns.busy();
   assert.deepEqual(card.made, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.ok(turns.busy() === false && card.made.length === 10, 'and it is through');
+});
+
+// The second visit, on a card that kept what it built: the time until the page looks again is no work of the card's, and counted as such it
+// gave one or two of them a picture's time apiece (measured Thu 24 Dec 2026: a pattern came to its card 100 to 270 ms later than in one go).
+test('a card that kept what it built has them all in three turns, though the page looks at it once in a picture\'s time', () => {
+  const { gl, card, now } = slowCard(), turns = createTurns(gl, { now });
+  for (const one of some(card, 40)) turns.add(one);
+  const made = [];
+  while (turns.busy()) { made.push(card.made.length); card.at += 17; }
+  assert.deepEqual(made, [1, 9, 40]);
 });
 
 test('under a picture that moves it makes one at a time, however quick it is', () => {
@@ -69,6 +79,18 @@ test('they wait for as long as the page says so, though the card is free, and go
   assert.deepEqual(card.made, [0, 1, 2]);
 });
 
+test('some may wait and the others not: whoever holds them is told which is the next', () => {
+  const { gl, card, now } = slowCard(), turns = createTurns(gl, { now, card: new Set() }), [a, b, c] = some(card, 3);
+  let moves = true;
+  turns.holdWhile((one) => !!one.last && moves);
+  turns.add({ ...c, last: true }); turns.add(a); turns.add(b);
+  while (turns.busy() && !turns.isHeld()) card.at += 100;
+  assert.deepEqual([card.made, turns.isThrough()], [[0, 1], true]);
+  moves = false;
+  while (turns.busy()) card.at += 100;
+  assert.deepEqual(card.made, [0, 1, 2]);
+});
+
 test('a card without fences has them one after another too; one that fails is passed over; and a lost context has none', () => {
   const { gl, card } = slowCard({ fences: false }), turns = createTurns(gl);
   for (const one of some(card, 3, { running: true })) turns.add(one);
@@ -85,6 +107,56 @@ test('a card without fences has them one after another too; one that fails is pa
   forgetTurns(gl);
   assert.equal(turnsOf(gl).busy(), false);
   assert.equal(card.made.length, 4);
+});
+
+// The card has one thread for all the contexts of a page: two that each kept to a line of their own came to it together, and a question on
+// the one waited for the first draws of the other (his ask of Wed 23 Dec 2026, 12:40: "drops in frames, hitches").
+test('the page has one line to its card: a context waits with its first draws while the card is at another\'s, and who has a question is told', () => {
+  const a = slowCard(), b = slowCard(), one = new Set(), mine = createTurns(a.gl, { now: a.now, card: one }), other = createTurns(b.gl, { now: b.now, card: one });
+  assert.equal(cardIsBusy(one), false);
+  for (const draw of some(a.card, 2)) mine.add(draw);
+  for (const draw of some(b.card, 1)) other.add(draw);
+  mine.busy();
+  a.card.through = false; a.card.at = 100;
+  assert.deepEqual([cardIsBusy(one), other.busy(), b.card.made.length], [true, true, 0], 'the other context\'s are not given to it');
+  a.card.through = true;
+  assert.deepEqual([other.busy(), b.card.made.length], [true, 1], 'and are, when it is through');
+  b.card.through = false;
+  assert.deepEqual([mine.busy(), a.card.made.length], [true, 1]);
+  b.card.through = true;
+  while (mine.busy() || other.busy()) a.card.at += 100;
+  assert.deepEqual([a.card.made, b.card.made, cardIsBusy(one)], [[0, 1], [0], false]);
+  // (and what somebody draws who keeps an order of his own: programs-ahead.js, the Surface's, the ball's)
+  mine.sent();
+  a.card.through = false;
+  assert.deepEqual([cardIsBusy(one), mine.isThrough()], [true, false]);
+  a.card.through = true;
+  assert.deepEqual([cardIsBusy(one), mine.isThrough()], [false, true]);
+});
+
+test('a first draw that no picture waits for lets those go first that one waits for, and is not waited for', () => {
+  const { gl, card, now } = slowCard(), turns = createTurns(gl, { now, card: new Set() });
+  const [a, b, c, d] = some(card, 4);
+  turns.add(a); turns.add({ ...c, last: true }); turns.add({ ...d, last: true }); turns.add(b);
+  const seen = [];
+  for (let n = 0; n < 9 && turns.busy(); n++) { card.at += 100; seen.push(turns.isThrough()); }
+  assert.deepEqual([card.made, seen], [[0, 1, 2, 3], [false, true, true, true]]);
+});
+
+test('a batch asks nothing of the card while it is at the first draw of another context', () => {
+  const { gl, card } = slowCard(), other = slowCard(), clock = steps(), queue = createShaderCompileManager(clock);
+  let asked = 0, made = null;
+  const query = gl.getProgramParameter;
+  gl.getProgramParameter = (...a) => { asked++; return query(...a); };
+  other.card.through = false;
+  turnsOf(other.gl).sent();
+  queue.compileBatchAsync(gl, [['v', 'a'], ['v', 'b']], { onDone(all) { made = all; } });
+  for (let n = 0; n < 20; n++) clock.step();
+  assert.deepEqual([asked, card.links, made], [0, 0, null]);
+  other.card.through = true;
+  for (let n = 0; n < 20 && !made; n++) clock.step();
+  assert.equal(made?.length, 2);
+  forgetTurns(other.gl);
 });
 
 test('a first draw goes into one pixel of a picture of its own, and leaves the card as it was, in the middle of a picture too', () => {
@@ -131,6 +203,7 @@ function steps() {
   const waiting = new Map();
   return {
     now: () => now,
+    pass(ms) { now += ms; },
     schedule: (fn, ms = 0) => { waiting.set(++id, { fn, at: now + ms }); return id; },
     clearSchedule: (which) => waiting.delete(which),
     step() {
@@ -163,6 +236,17 @@ for (const khr of [true, false]) {
     assert.deepEqual([queue.getState().done, queue.getState().active], [3, false]);
   });
 }
+
+// (the second visit: given a few of them between every few questions, the pattern came to its card 100 to 270 ms later than in one go, Thu 24 Dec 2026)
+test('programs that are linked all at once are all asked for before the first of them is drawn with', () => {
+  const { gl } = slowCard(), clock = steps(), queue = createShaderCompileManager(clock), done = [], ask = gl.getProgramParameter;
+  gl.getProgramParameter = (p, key) => { if (key === gl.LINK_STATUS) { done.push('asked'); clock.pass(3); } return ask(p, key); };
+  queue.compileBatchAsync(gl, Array.from({ length: 12 }, (_, i) => ['v', 'f' + i]), {
+    finalizeSliceMs: 6, onDone() { done.push('ready'); }, firstDraws: () => [{ weight: 1000, draw() { done.push('drawn'); } }],
+  });
+  while (clock.step());
+  assert.deepEqual(done, [...Array(12).fill('asked'), ...Array(12).fill('drawn'), 'ready']);
+});
 
 test('a batch that is let go draws with nothing more', () => {
   const { gl, card } = slowCard(), clock = steps(), queue = createShaderCompileManager(clock);

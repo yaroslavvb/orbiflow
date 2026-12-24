@@ -46,6 +46,7 @@ import { createWheelReader } from './wheel-route.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
 import { GLSL_HEAD, createGlBuffer, sizeCanvas, askAhead } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
+import { cardIsBusy, turnsOf } from './first-draw.js';
 import { openCanvasBounds } from './open-space.js';
 import { TORUS_UNIT, fluidTile, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
@@ -1580,17 +1581,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     ev.preventDefault(); ev.stopPropagation(); request();
   });
   // One thing made, one program begun, or, once none is being linked, one finished; behind it a fence, which is looked at, and not
-  // waited for, before the next. (WebKit hands a fence over only when its card's process has come to it: there the page stands for
-  // as long as a first draw takes, 150 to 220 ms for the print's on a Mac that never saw it, and hardly at all for the rest.)
+  // waited for, before the next, as every other canvas's is (first-draw.js: the card has one thread for them all). (WebKit hands a fence
+  // over only when its card's process has come to it: there the page stands for as long as a first draw takes, 150 to 220 ms for the
+  // print's on a Mac that never saw it, and hardly at all for the rest.)
   // The programs are begun as soon as nothing is left to ask, those of the surface at hand first, and are linked beside the rest.
   // (torus: it is one, and may wear a rule. The canvas keeps the size it has: the one it stands at while the Pattern alone is up is
-  // another than the figure's. A fence that has not been passed in five seconds is given up.)
-  const fences = createGpuFenceTracker(gl, { staleMs: 5000 });
+  // another than the figure's.)
   const inTurn = (work) => {
     if (glFailed) return false;
-    if (fences.look() < fences.stats().fenceSeq) return true;
+    if (cardIsBusy()) return true;
     const more = work();
-    if (more) fences.push();
+    if (more) turnsOf(gl).sent();
     return more;
   };
   S.warm = (torus = false) => inTurn(() => {

@@ -23,6 +23,7 @@ import { createChainGL } from './chain-gl.js';
 import { ringTravelPx } from './chain-gl-geom.js';
 import { createDomainGLPass } from './domain-gl.js';
 import { shaderCompile } from './shader-compile.js';
+import { cardIsBusy } from './first-draw.js';
 import { soon } from './loop.js';
 import { isRingOrder, mirrorInk, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
@@ -101,7 +102,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   let prevDrawChart = '';
   let prevDrawModel = null;
   let prevDrawAt = 0;
-  const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady, onWanted: asyncCompile ? glSoon : null });
+  const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady, onWanted: asyncCompile ? glSoon : null, isUnderHand: () => D.hasHand() || D.moving() });
   let domainGLPass = null, foldingAsked = false, glTask = null;
   let euclidUploadTex = null, euclidUploadGL = null, euclidUploadW = 0, euclidUploadH = 0;
   function uploadEuclidCanvas(gl, srcCanvas) {
@@ -167,7 +168,35 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   function glSoon() {
     if (glTask) return;
     glTask = shaderCompile.beginTask('Compiling pattern shaders', 1, { quiet: true });   // (from now on, for whoever waits for the programs)
-    soon('pane-gl', () => { if (glTask) { D.prepareGL(); glTask.finish(); glTask = null; } });
+    const asked = nowMs();
+    soon('pane-gl', () => {
+      if (!glTask) return false;
+      // (a context opens when the card is through with what it has, 270 ms on an iPad with another painter's programs there. For a while only: that painter may have a row of them)
+      if (cardIsBusy() && nowMs() - asked < 400) return true;
+      D.prepareGL();
+      glTask.finish(); glTask = null;
+      return false;
+    });
+  }
+  /**
+   * While chain-gl's programs are being made it is told what this picture would be drawn with: those have their first draws first, and
+   * the painter is ready with them (chain-gl.js, foresee). Of a sphere, and of a fluid without marks, it draws nothing. `folds`: one that
+   * the folding painter has, once it is there (plan-pattern.js, planPainter: none of whole pieces side by side, no weave and no marks over
+   * another painter's print): 'after' the painter of the strands, or 'first' in a chart of the whole flat plane, which nobody else draws
+   * on the card (planFlat).
+   */
+  function tellChain(o, f) {
+    if (!chainGL || chainGL.isInitialized()) return;
+    const alone = !!o.fluid, isBall = o.kind === 'S';
+    if (isBall || (alone && !f.underPaint && f.marksOff)) { chainGL.foresee({ kind: '', alone, isBall }); return; }
+    const flat = o.kind === 'E', isProjected = flat && D.euclidChart !== 'plane';
+    const folds = !f.over && (flat ? D.euclidSubtype === 'wallpaper' : !isRadialChart(f.chart))
+      && (isProjected || (!alone && !(o.weave && o.weave.length) && o.print !== 'quotient' && o.print !== 'pants'));
+    chainGL.foresee({
+      kind: o.kind, chart: f.chart, alone, folds: !folds ? '' : isProjected ? 'first' : 'after',
+      collar: o.collar, weave: o.weave, woven: o.woven, commas: o.commas, funnels: f.sc.funnels,
+      cones: f.conesShown, lines: f.linesShown, segs: f.segsShown, glides: f.glidesShown, ideal: f.idealShown,
+    });
   }
   const canUseChainGL = (collar) => {
     if (!collar || !collar.length) return false;
@@ -813,7 +842,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (plan.world === 'bad') return walk(o, f, plan);
 
     // ---- Spherical orbifolds ('S'): 3D globe (orthographic), Stereographic, or Peirce Quincuncial
-    if (plan.world === 'sphere') return drawSphere(o, f, plan);
+    if (plan.world === 'sphere') { tellChain(o, f); return drawSphere(o, f, plan); }
 
     // o.underPaint(ctx): a print that has a canvas of its own under this one, and no fluid (the Clocks,
     // clocks-view.js). While the picture moves it is asked to draw itself onto the pattern's canvas here, so that it
@@ -823,7 +852,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (isFluid) {
       if (chainGL && !underPaint) chainGL.setVisible(false);
       drew.renderPath = ROWS['2d'].path;
-      if (o.fluidOverlaySkip) return;
+      if (o.fluidOverlaySkip) { f.underPaint = underPaint; tellChain(o, f); return; }
     }
     // o.over: the print is drawn by the pane under this canvas; here only what is said about it (what is chosen, the
     // names, the cuts as lines, what Cut would do)
@@ -858,6 +887,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.underPaint = underPaint; f.over = over; f.sc = sc; f.n = n; f.selC = selC; f.selK = selK; f.byF = byF;
     f.chosen = chosen; f.conesShown = conesShown; f.linesShown = linesShown; f.segsShown = segsShown;
     f.glidesShown = glidesShown; f.idealShown = idealShown; f.RIB = RIB;
+    tellChain(o, f);
 
     if (plan.world === 'projected') return drawProjected(o, f);
     return drawPlane(o, f);
@@ -1766,6 +1796,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'H') chainGL.prepareFields();
     if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
   };
+  /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
+  D.firstDraw = () => !!chainGL && chainGL.firstDraw();
   D.prepareGLTargets = () => {
     if (lastDrawFluidNoMarks || !chainGL || !chainGL.prepare2DTargets) return false;
     D.prepareGL();

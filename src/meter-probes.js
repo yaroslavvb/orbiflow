@@ -6,6 +6,7 @@ import { usesScrollLayout } from './print-kinds.js';
 import { loop, later } from './loop.js';
 import { createLooker } from './canvas-probe.js';
 import { shaderCompile } from './shader-compile.js';
+import { cardIsBusy } from './first-draw.js';
 import { createDiscRimTracker, paintRim, rimRegion } from './disc-rim-gap.js';
 import { discMaskFor } from './fidelity.js';
 
@@ -18,12 +19,16 @@ export const inFrame = (deps) => loop.isInTick() || deps.isInTick() || isFrameHa
 
 const waiting = new Set();
 /**
- * Are programs being made? Then what the card is asked now it answers when it is through with them, and the page stands until
- * then: a second, where it knows none of them. `again` is run once they are made.
+ * Are programs being made, or is the card at the first draw with one? Then what it is asked now it answers when it is through, and the
+ * page stands until then: a second, where it knows none of them. `again` is run once they are made.
  */
 export function afterPrograms(again) {
-  if (!shaderCompile.isActive()) return false;
-  if (!waiting.size) shaderCompile.whenIdle().then(() => { const all = [...waiting]; waiting.clear(); for (const run of all) run(); });
+  const making = shaderCompile.isActive();
+  if (!making && !cardIsBusy()) return false;
+  if (!waiting.size) {
+    const go = () => { const all = [...waiting]; waiting.clear(); for (const run of all) run(); };
+    if (making) shaderCompile.whenIdle().then(go); else setTimeout(go, 40);
+  }
   waiting.add(again);
   return true;
 }

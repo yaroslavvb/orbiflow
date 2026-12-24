@@ -22,6 +22,7 @@ import { nowMs } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { programsAhead, programsAtOnce, onSmallPicture } from './programs-ahead.js';
 import { later } from './loop.js';
+import { cardIsBusy, drawFirst, turnsOf } from './first-draw.js';
 import { blurOnsetRamp, exposureSpan } from './chain-gl-geom.js';
 import { softEnd } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
@@ -217,8 +218,11 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   if (!gl) return null;
   const asyncCompile = !!(opts && opts.asyncCompile);
   const onShadersReady = opts && typeof opts.onReady === 'function' ? opts.onReady : null;
+  const isShown = opts && typeof opts.isShown === 'function' ? opts.isShown : () => true;   // (whether a picture is up on the context's canvas)
+  const isNext = opts && typeof opts.isNext === 'function' ? opts.isNext : () => true;      // (whether the picture at hand is a ball)
 
   let restP = null, pass1P = null, pass2P = null, zoomPatchP = null;
+  let screenWarmed = false;
   let shadersReady = !asyncCompile;
   let disposed = false;
   let compileJob = null;
@@ -249,6 +253,16 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       label: 'Compiling sphere pattern shaders',
       priority: 1,
       isCancelled: () => disposed,
+      // (the still ball's program and the one that ends a turn draw onto the canvas, and are made there one by one as long as nothing is
+      // shown on it: the ball's first picture made both, 131 ms on an M5)
+      firstDraws: (i, made) => (isShown() || (i !== 0 && i !== 2) ? [] : [{
+        weight: GLOBE_SPECS[i][0].length + GLOBE_SPECS[i][1].length, last: !isNext(),
+        draw() {
+          if (isShown()) return;
+          if (i === 2) screenWarmed = true;
+          drawFirst(gl, emptyVao, made, { into: null });
+        },
+      }]),
       onDone([r, p1, p2, zp]) {
         compileJob = null;
         if (disposed) return;
@@ -430,7 +444,6 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   // (chain-gl.js has asked whether the card draws in display colours, when it opened the context. Asked again in the ball's
   // first picture it answered when the card was through with all it had been told: 40 ms, and once 760)
   let srgbFboCap = typeof opts.srgb === 'boolean' ? opts.srgb : null;
-  let screenWarmed = false;
   let warmed = false;
   let zoomWarmed = false;
   const turn = sphereTurnBank();
@@ -782,8 +795,14 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   }
   function warmMotion(side, wantZoomSize, cubeTex) {
     if (warmed && zoomWarmed) return;
-    if (asyncCompile) later('sphere-motion', () => warmMotionPipelines(side, wantZoomSize));
-    else while (warmMotionPipelines(side, wantZoomSize, cubeTex));
+    if (asyncCompile) {
+      later('sphere-motion', () => {
+        if (cardIsBusy()) return true;
+        const more = warmMotionPipelines(side, wantZoomSize);
+        turnsOf(gl).sent();
+        return more;
+      });
+    } else while (warmMotionPipelines(side, wantZoomSize, cubeTex));
   }
 
   /** The second pass's first draw: on the screen, where it goes, one pixel under the still picture that is drawn next. */
@@ -1622,6 +1641,12 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // Also build the zoom VBO off-frame at rest so zooming past 1.05 * faceSize never triangulates mid-gesture.
     const G = sphereChartGeom(sphereChart, W, H, peircePan, zoom), refBase = RpxBase > 0 ? RpxBase : G.RpxBase;
     const { faceSize, rBucket, key: m0Key, maxCache } = resolveCubeTarget(o, canonScene, refBase, Rpx, dpr, isPhone);
+    // (asked before the ball has its first picture, which waits for its programs: the faces without marks are painted now and not in that
+    // picture, and those with marks are laid on them, as they are after it)
+    if (!o.fluidMarks && !cubeCache.has(m0Key)) {
+      const { tex, entry } = acquireCubeTex(m0Key, faceSize, maxCache);
+      Object.assign(entry, bakeCubemap(tex, o, canonScene, faceSize, rBucket, false, false), { meshArgs: { o, canonScene, rRef: rBucket } });
+    }
     ensureEntryZoomMesh(cubeCache.get(m0Key));
     // A deep zoom has its marks from triangles of their own, cut for the zoom: up to 14 ms of work, and it stood in
     // the first frame of the turn.

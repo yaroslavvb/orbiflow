@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createProbeReader, createPatientReader, createCardLook, createLooker, shrink, laid } from '../src/canvas-probe.js';
 import { createFidelityTracker } from '../src/fidelity.js';
+import { turnsOf } from '../src/first-draw.js';
 
 function setup(t) {
   const oldCanvas = globalThis.OffscreenCanvas, oldWorker = globalThis.Worker;
@@ -455,4 +456,31 @@ test('what the meters ask the card waits while programs are made, and is asked o
   task.finish();
   await new Promise((done) => { setTimeout(done, 5); });
   assert.deepEqual([n, afterPrograms(again)], [1, false]);
+
+  const other = busyCard();
+  assert.deepEqual([afterPrograms(again), n], [true, 1], 'nor while the card is at the first draw with one, for whichever canvas');
+  other.through = true;
+  await new Promise((done) => { setTimeout(done, 60); });
+  assert.deepEqual([n, afterPrograms(again)], [2, false]);
+});
+
+/** Another canvas of the page, with a program's first draw at the card until `through`. */
+function busyCard() {
+  const card = { through: false };
+  turnsOf({ SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, ALREADY_SIGNALED: 3, fenceSync: () => ({}), clientWaitSync: () => (card.through ? 3 : 2), deleteSync() {}, flush() {} }).sent();
+  return card;
+}
+
+test('the card\'s own copy is not asked for while the card is at the first draw of another canvas, and no new one is begun', (t) => {
+  const S = screen(t), gl = card(S), seen = [], look = createCardLook(gl);
+  gl.gray = 30; look.look((p) => seen.push(p[0]));
+  const other = busyCard(), wait = gl.clientWaitSync, had = gl.alive.size;
+  let asked = 0;
+  gl.clientWaitSync = (...a) => { asked++; return wait.apply(gl, a); };
+  for (let i = 0; i < 20; i++) S.frame();
+  assert.ok(look.look(assert.fail), 'let go');
+  assert.deepEqual([asked, seen, gl.alive.size], [0, [], had]);
+  other.through = true;
+  for (let i = 0; i < 4; i++) S.frame();
+  assert.deepEqual([seen, asked], [[30], 1]);
 });

@@ -282,7 +282,8 @@ export function createPageFidelity(deps) {
   /** Everything that is measured of a flow's picture in one frame. */
   function sampleFlow(f) {
     const { t, fluid, exposurePx, gpuMFrame, isWavesNow, fm } = f;
-    if (!isWavesNow) ensureFidelityGlAttached(fluid);
+    // (a flow says how its picture is made once it has one: the programs of the look at it would be made before the flow's own)
+    if (fm) ensureFidelityGlAttached(fluid);
     if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
     if (fm) fidelity.sampleMetrics(fm, exposurePx);
     else if (isWavesNow) waves.sample(fluid, exposurePx);
