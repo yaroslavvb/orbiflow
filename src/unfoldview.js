@@ -138,13 +138,13 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   let wheelAt = -1e9, jumpNext = false;
   const goesOn = () => typeof host.moving === 'function' && host.moving();
   /**
-   * stepped: the sheet has gone on as well, and its frame with it, which is drawn sharp. A motion is then what the eye itself has done
-   * (turned), under a hand, or in a play by what a hand has set going.
+   * stepped: the sheet has gone on as well, and its frame with it, which is drawn sharp. Of such a step, as of any in a play, the motion is
+   * what the eye itself has turned (turned), under a hand or by what one has set going.
    */
   const howEye = (stepped, turned) => {
     if (jumpNext) { jumpNext = false; return 'cut'; }
-    const hand = hands.size > 0 || performance.now() - wheelAt < HAND_WHEEL_MS || goesOn(), plays = inFrame || timeline.isPlaying();
-    return (plays || stepped ? turned && (plays || hand) : hand) ? 'move' : undefined;
+    const hand = hands.size > 0 || performance.now() - wheelAt < HAND_WHEEL_MS || goesOn();
+    return hand && (turned || !(stepped || inFrame || timeline.isPlaying())) ? 'move' : undefined;
   };
   const still = () => scene?.printed ? calmMotion() : !!R?.reducedMotion;
   const canDraw = () => scene?.printed || !!(R && R.ok !== false);

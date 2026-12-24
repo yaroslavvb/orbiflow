@@ -109,8 +109,8 @@ const onEach = (sigs, name, opts, run) => test(name, async () => { for (const si
 const total = (all, k) => all.reduce((s, b) => s + b[k], 0);
 
 const SURFACES = ['*642', '246', '532', '2*22', '22x', '3*x', '5.', '22i'], WORN = SURFACES.filter((sig) => wornShape(makeModel(parseSignature(sig))));
-const ASKS = [{ print: true }, { turn: true }, { print: true, turn: true }, {}];
-const words = (a) => [a.print && 'a print', a.turn && 'a turn'].filter(Boolean).join(' and ') || 'nothing';
+const ASKS = [{ print: true }, { turn: true }, { print: true, turn: true }, {}], COAST = { turn: true, coast: true };
+const words = (a) => [a.print && 'a print', a.turn && (a.coast ? 'a turn that goes on from a hand' : 'a turn')].filter(Boolean).join(' and ') || 'nothing';
 
 onEach(SURFACES, 'at rest a beat draws the sheet once for the print, the turn, or both, and sends no geometry for the print', { at: 1 }, async (u, sig) => {
   u.run();
@@ -152,7 +152,7 @@ onEach(WORN, 'before the journey\'s first step, where the figure stands alone, t
   assert.deepEqual(u.view.state().view, seen, `${sig}: through the eye as it stands`);
 });
 
-for (const first of ['the loop', 'the journey']) onEach(SURFACES, `in a play each beat draws the sheet once, ${first} first, and a turn is exposed over the journey's step`, { at: 0 }, async (u, sig) => {
+for (const first of ['the loop', 'the journey']) onEach(SURFACES, `in a play each beat draws the sheet once, ${first} first, and what a hand turns is exposed over the journey's step, where a key's jump is sharp`, { at: 0 }, async (u, sig) => {
   for (const j of [0, 0.3, 0.8]) {
     u.view.to(j);
     u.run();
@@ -160,7 +160,7 @@ for (const first of ['the loop', 'the journey']) onEach(SURFACES, `in a play eac
     if (first === 'the journey') u.run();
     await u.beats(3);
     const step = (await u.beat()).geometry;
-    for (const asked of ASKS) {
+    for (const asked of [{ print: true }, COAST, { print: true, ...COAST }, { turn: true }, {}]) {
       const [, ...all] = await u.beats(3, asked), title = `${sig} at ${j}, ${words(asked)}`;
       for (const b of all) {
         assert.equal(b.drawings, 1, `${title}: ${b.drawings} drawings`);
@@ -169,8 +169,8 @@ for (const first of ['the loop', 'the journey']) onEach(SURFACES, `in a play eac
         assert.equal(b.inLoop, first === 'the journey' ? 1 : 0, `${title}: drawn as soon as both have come`);
         assert.ok(b.geometry <= step, `${title}: ${b.geometry} arrays sent, ${step} for a step`);
         assert.ok(b.newest, `${title}: the newest print is on the sheet`);
-        if (asked.turn) assert.ok(!b.why && b.moments > 1, `${title}: the turn is exposed (${b.why || b.moments})`);
-        else assert.equal(b.moments, 0, `${title}: the journey's own step is drawn sharp`);
+        if (asked.coast) assert.ok(!b.why && b.moments > 1, `${title}: the turn is exposed (${b.why || b.moments})`);
+        else assert.equal(b.moments, 0, `${title}: the journey's own step is drawn sharp, and so is a turn that no hand has made`);
       }
     }
     u.view.pause();
@@ -182,8 +182,7 @@ onEach(WORN, 'the strip\'s thumb: each step is drawn once, with the print where 
   u.run();
   await u.beats(2);
   // (0.05 to 0.95: the first leg, the sheet, and the copies of the tile)
-  const coast = { turn: true, coast: true };
-  for (const [title, asked] of [['a still print', {}], ['a print that flows', { print: true }], ['a print that has just stood still', {}], ['the figure going on from a hand', coast], ['that under a print that flows', { print: true, ...coast }]]) {
+  for (const [title, asked] of [['a still print', {}], ['a print that flows', { print: true }], ['a print that has just stood still', {}], ['the figure going on from a hand', COAST], ['that under a print that flows', { print: true, ...COAST }]]) {
     if (asked.print || asked.turn) await u.beats(2, asked);
     const sharp = [];
     for (let k = 1; k < 20; k++) {
