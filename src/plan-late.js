@@ -10,8 +10,8 @@
 // His ask, Wed 23 Dec 2026: "Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches, fix the most
 // impactful problems". On a small card levels 1 and 2 draw a picture of one size and cost the same: a UHD 600 took 55 ms for a
 // picture of the Jets at both, and lost three of every four for as long as the visitor stayed. Level 3 draws .38 of the pixels, from
-// ink as fine as they can show. It is softer, and it moves: right for a card that loses a quarter of its pictures at its lowest
-// level, and for no other.
+// ink as fine as they can show. It is softer, and it moves: right for a card that is still late at the last level of its class, and
+// for no other.
 //
 // The class of a card goes by its name (device-profile.js), and a name says little: "Intel(R) Arc(TM) 140T GPU" is a laptop's, shares
 // its memory, and took 51 to 84 ms at 2545 by 1271, where an Arc B390 takes 2; "AMD Radeon(TM) Graphics" is as often the one as the
