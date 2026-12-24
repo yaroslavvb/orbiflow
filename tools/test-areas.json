@@ -685,6 +685,7 @@
     "src/uhp-angle.js": "motion",
     "src/uhp-axis.js": "pane",
     "src/uhp-fold.js": "meters",
+    "src/unbend-arms.js": "unfold",
     "src/unbend.js": "unfold",
     "src/unfold-cell.js": "unfold",
     "src/unfold-copies.js": "unfold",

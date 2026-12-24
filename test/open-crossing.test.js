@@ -25,12 +25,17 @@ const nearest = (p, list) => list.reduce((d, q) => Math.min(d, Math.hypot(p[0] -
 /** How many lines the closed figure of each has: one to a cross-cap. */
 const CAPS = { x: 1, '2x': 1, '3x': 1, '22x': 1, xx: 2 };
 
+/** × has the whole way for its untwisting; the leaves of the others come out from one another first, and soon (src/unbend-arms.js). */
+const LASTS = { x: 0.6, '2x': 0.725, '3x': 0.725, '22x': 0.725, xx: 0.7 };
+
 test('from the figure on each cross-cap has its line, and it is gone once the sheet has come through itself', () => {
   for (const [name, caps] of Object.entries(CAPS)) {
-    const { shape } = shapeOf(name), told = (t) => countOf(shape, t, 0).cross;
+    const { shape } = shapeOf(name), told = (t) => countOf(shape, t, 0).cross, { tri, pos } = shape.mesh.at(1), finder = createSelfCross(tri, pos.length / 3), found = (t) => finder.at(Float32Array.from(shape.mesh.at(t).pos)).length;
     assert.equal(told(1).lines, caps, `${name}: on the figure`);
-    for (const t of [0.999, 0.99, 0.95, 0.9, 0.8, 0.7, 0.6]) { const c = told(t); assert.ok(c.lines >= 1 && c.length > 0.05 && c.at.length === 3 * c.lines, `${name} at ${t}: ${c.lines} lines, ${c.length.toFixed(2)} of the figure long`); }
+    for (const t of [0.999, 0.99, 0.98, 0.97, 0.96, 0.95, 0.9, 0.85, 0.8, 0.75, 0.725, 0.7, 0.6].filter((t) => t >= LASTS[name])) { const c = told(t); assert.ok(c.lines >= 1 && c.length > 0.05 && c.at.length === 3 * c.lines, `${name} at ${t}: ${c.lines} lines, ${c.length.toFixed(2)} of the figure long`); }
     for (const t of [0.3, 0.1, 0]) assert.equal(told(t).lines, 0, `${name}: none at ${t}`);
+    // (and wherever the sheet has not passed through itself for a while there is none)
+    for (let t = 0.65; t > 0; t -= 0.05) if (![t - 0.025, t, t + 0.025, t + 0.05].some(found)) assert.equal(told(t).lines, 0, `${name}: none at ${t.toFixed(2)}, where the sheet does not pass through itself`);
     assert.equal(countOf(shape, 0, 0.5).cross.lines, 0, `${name}: nor in the pattern`);
   }
 });
