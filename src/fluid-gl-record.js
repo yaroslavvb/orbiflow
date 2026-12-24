@@ -52,7 +52,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     glRenderer: (opts && typeof opts.renderer === 'string') ? opts.renderer : '',
     glMaxTextureSize: 0, parallelExt: null, hasParallelCompile: false,
     simFormatName: 'none', simIsFloat: false, rgba32fNearestCap: false, srgbFboCap: false,
-    velFmt: null, scalarFmt: null, dyeFmt: null, lutFmt: null, displayUvFmt: null, displayUvCuspFmt: null,
+    velFmt: null, scalarFmt: null, dyeFmt: null, lutFmt: null, foldDyeFmt: null, displayUvFmt: null, displayUvCuspFmt: null,
     emptyVao: null, wallUbo: null, splatUbo: null,
 
     // ---- the programs, by name (fluid-gl-compile.js)

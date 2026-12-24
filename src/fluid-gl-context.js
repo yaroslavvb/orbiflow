@@ -43,6 +43,8 @@ export function installContext(ctx) {
     ctx.lutFmt = rgba32fNearest ? floats() : rgba16fNearest ? halves(gl.NEAREST) : bytes(gl.NEAREST);
     ctx.displayUvCuspFmt = rgba32fNearest ? floats() : null;
     ctx.displayUvFmt = rg32fNearest ? fmt(gl.RG32F, gl.RG, gl.FLOAT, gl.NEAREST) : (rgba32fNearest ? floats() : null);
+    // (the ink's table of the fold, for a piece without colours of its own: foldDye in fluid-shaders-common.js)
+    ctx.foldDyeFmt = rgba32fNearest && rg32fNearest ? ctx.displayUvFmt : ctx.lutFmt;
     ctx.simIsFloat = rgba16f;
     ctx.simFormatName = rgba16f ? (rg16f && r16f ? 'R16F/RG16F/RGBA16F' : 'RGBA16F') : 'RGBA8';
     ctx.rgba32fNearestCap = rgba32fNearest;

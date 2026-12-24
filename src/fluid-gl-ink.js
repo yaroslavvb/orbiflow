@@ -16,7 +16,7 @@
 
 import { defineFlag, flag } from './flags.js';
 import {
-  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, blendInkIntoCurGLSL,
+  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, blendInkIntoCurGLSL, FOLD_DYE_GLSL,
 } from './fluid-shaders-common.js';
 import { COLOR_TWIST_GLSL } from './fluid-shaders-sim.js';
 import { createGlBuffer } from './gl-utils.js';
@@ -168,7 +168,7 @@ export const INK_H_VS = GLSL_HDR + WALL_UBO_GLSL + INK_TILE_VS_GLSL + `
 uniform sampler2D uFoldDye;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
-uniform int uWallCount;` + HYP_MINKOWSKI_GLSL + H_NEAR_GLSL + `
+uniform int uWallCount;` + HYP_MINKOWSKI_GLSL + H_NEAR_GLSL + FOLD_DYE_GLSL + `
 void main() {
   vec2 lo, hi;
   tileTexels(lo, hi);
@@ -179,7 +179,7 @@ void main() {
     vec2 far = vec2((k & 1) == 0 ? lo.x - 1.5 : hi.x + 1.5, (k & 2) == 0 ? lo.y - 1.5 : hi.y + 1.5) / res;
     circle = max(circle, spread(z, inDisc(uvToZ(far, uDomCenter, uDomHalf))));
   }
-  vec4 f = texelFetch(uFoldDye, ivec2(mid), 0);
+  vec4 f = foldDye(texelFetch(uFoldDye, ivec2(mid), 0));
   vec3 q = fromDisc(uvToZ(f.z > 0.5 ? uv : f.xy, uDomCenter, uDomHalf));
   float sinhC = sqrt(circle * (circle + 2.0)), inside = 1e6;
   for (int i = 0; i < 48; i++) {
@@ -197,10 +197,10 @@ void main() {
 export const INK_H_FS = INK_FS_HEAD + `
 uniform sampler2D uFoldDye;
 uniform vec2 uDomCenter;
-uniform vec2 uDomHalf;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + `
+uniform vec2 uDomHalf;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
-  vec4 f = texelFetch(uFoldDye, ivec2(gl_FragCoord.xy), 0);
+  vec4 f = foldDye(texelFetch(uFoldDye, ivec2(gl_FragCoord.xy), 0));
   bool isHome = f.z > 0.5;
   vec2 uvDom = isHome ? uv : f.xy;
   vec2 z = uvToZ(uvDom, uDomCenter, uDomHalf);

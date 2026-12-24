@@ -3,7 +3,7 @@
 
 import {
   GLSL_HDR, HYP_MINKOWSKI_GLSL, SPLAT_W_GLSL, clampVelGLSL, blendInkIntoCurGLSL, E_SYM_MATS_GLSL, COLOR_TWIST_GLSL,
-  SIM_GRID_UNIFORMS_GLSL, unrotateSimVelGLSL,
+  FOLD_DYE_GLSL, SIM_GRID_UNIFORMS_GLSL, unrotateSimVelGLSL,
 } from './fluid-shaders-common.js';
 
 // (the copies of one splat; and of a batch, the copies of all its jets together, and the jets)
@@ -203,7 +203,7 @@ ${JET_OF_BATCH_GLSL}
 // The ink of all of a step's jets at once, one after another in their order, each in the colours of its copy.
 export const BATCH_SPLAT_DYE_FS = BATCH_COMMON_UNIFORMS_GLSL + `
 uniform sampler2D uFoldDye;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 float batchSplatW(float arg, float hard) {
   if (hard > 0.5) return arg < 1.0 ? (1.0 - smoothstep(0.42, 1.0, arg)) : 0.0;
   return arg < 14.0 ? exp(-arg) : 0.0;
@@ -211,7 +211,7 @@ float batchSplatW(float arg, float hard) {
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec2 uv = gl_FragCoord.xy / float(uRes);
-  vec4 f = texelFetch(uFoldDye, ij, 0);
+  vec4 f = foldDye(texelFetch(uFoldDye, ij, 0));
   bool isInterior = uFuseSync == 0 || f.z > 0.5;
   vec2 uvDom = isInterior ? uv : f.xy;
   vec4 cur = isInterior ? texelFetch(uTarget, ij, 0) : texture(uTarget, uvDom);
