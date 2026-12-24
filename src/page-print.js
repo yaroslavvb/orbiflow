@@ -101,6 +101,8 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
       if (!wears() || print.torusMode === 'coming' || page.layout.decomposing || page.figure.phases.length) return false;
       if (makeSome(m, TURN, pole) || (isKind('H') && !!unf && !unf.busy() && makeSome(m, TURN, 1 - pole))) return true;
       parts.loop.torusPrint.openingMade();
+      // (it may be that it does not open as it stands: the key says so before a press)
+      parts.guests.guestKinds.sync();
       parts.body.makeAhead();
       return false;
     }, TURN);

@@ -12,6 +12,7 @@ import { createFigureMesh } from '../src/gl3-figure.js';
 import { doCut } from '../src/model.js';
 import { createRailPass, createRails } from '../src/open-rims.js';
 import { makeOpen, openOf } from '../src/open-unfold.js';
+import { createPageGuests } from '../src/page-guests.js';
 import { cornerSpots } from '../src/rim.js';
 import { openScene } from '../src/skin-open.js';
 import { wearsPrint, wornShape } from '../src/skin-sheet.js';
@@ -134,6 +135,22 @@ function outline({ pos, tri }, axis, middle, size, N = 220) {
   }
   return on;
 }
+test('where a surface does not open as it stands, and has no sheet of paper either, Unfold says so before a press; at other Lengths it has its key', () => {
+  const page = { print: {}, view: { m: long('*25i3ix', 0.62) } }, { unfoldKey, unfoldWhy } = createPageGuests({ page, ask: {}, parts: { stage: { setTorusUnfold() {} } }, dom: { $: () => null } });
+  assert.ok(unfoldKey(), 'before it has been tried');
+  for (const _ of makeOpen(page.view.m));
+  assert.equal(unfoldKey(), null);
+  assert.equal(unfoldWhy(), 'No unfolding at these Lengths');
+  page.view.m = model('*25i3ix');
+  for (const _ of makeOpen(page.view.m));
+  assert.ok(unfoldKey() && openOf(page.view.m), 'at home');
+  assert.equal(unfoldWhy(), '');
+  // (and one with a sheet of paper keeps its key: that opens in its stead)
+  page.view.m = long('33x', 0.6);
+  for (const _ of makeOpen(page.view.m));
+  assert.ok(unfoldKey());
+});
+
 test('a handle, a mirror and a funnel beside a cross-cap leave the body by the neck that the bare figure has: the outline of the two is one', () => {
   const theme = { front: [1, 1, 1], back: [1, 1, 1], ink: [0, 0, 0], hi: [1, 1, 0], mirror: [1, 0, 0] }, N = 220;
   for (const sig of ['ox', 'o2x', '2*x', '**x', 'ffx', '3fx', 'o4fxx']) {
