@@ -24,6 +24,7 @@ import { tcSigOf } from './fluid-domain.js';
 import { skinPrint } from './skin-print.js';
 import { nearCopies, reachOf } from './printed-near.js';
 import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
+import { roundPicture } from './open-picture.js';
 import { inv3, mul3 } from './gl-math.js';
 
 // True when all hexagons of the oo/ooo fundamental domain sit inside 92% of the equidistant disc radius,
@@ -248,7 +249,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    *   own            the page's own figure has a picture of its own (ownCell)
    *   tile           and so has a figure that opens, from the press on: a picture of the one tile, which its copies are read off too, where they are alike. The figure that opens
    *                  stands there from then on, shut as yet. (Until Thu 24 Dec 2026 the page's own read the picture it had closed, at the places it has open)
-   *   pattern        once so many copies are out that the pattern itself comes up between them, and where they are not alike as soon as it lies flat: the picture is
+   *   round          where they are not alike, in the disc and on the globe, once it lies flat: a picture of the pattern round the tile, as far out as there are copies by now (open-picture.js)
+   *   pattern        once so many copies are out that the pattern itself comes up between them, and in the plane as soon as they come, where they are not alike: the picture is
    *                  of the whole disc, or of the repeat, as the Pattern has it
    *   pane           with the scissors on the stage is in sight as the small pane, and stands as it does there: in the
    *                  equidistant disc where the strands' painter draws the print and all of the figure fits it (a fluid is
@@ -272,7 +274,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function wayNow() {
     const free = !!shape && !rule && owns(), open = free && journey && opening();
     // (on the globe the tile's own picture does to the end: the Pattern's would have but the half of it that is to be seen)
-    if (open) return (shape.kappa >= 0 && journey.tile > MOST_OUT) || (!open.alike() && journey.t === 0) ? 'pattern' : 'tile';
+    if (open && shape.kappa >= 0 && journey.tile > MOST_OUT) return 'pattern';
+    if (open) return open.alike() || journey.t > 0 ? 'tile' : shape.kappa ? 'round' : journey.tile > 0 ? 'pattern' : 'tile';
     if (free && isPainted(shape.id)) return 'own';
     if (!isDiscShape(shape?.id)) return shape?.id === PAINTED.S ? 'ball' : 'repeat';
     return paneDraws() ? 'whole' : page.layout.decomposing ? 'pane' : rule ? 'unread' : 'close';
@@ -283,6 +286,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       const s = way === 'own' ? shape : opening(), c = ownCell(s, kind, disc.cellScale);
       return { way, opens: way === 'tile', from: s.from, mark: `${c.reach}|${c.lens}`, chart: c.ball ? 'projdisc' : c.plane ? 'plane' : c.reach ? 'equi' : 'disc', zoom: c.lens || 1, cell: c };
     }
+    if (way === 'round') { const c = roundPicture(opening(), journey.tile); return { way, opens: true, mark: c.zoom, ...c }; }
     const opens = way === 'pattern';
     if (way === 'repeat' || (opens && shape.kappa === 0)) {
       const c = periodCell(model, kind);
@@ -290,8 +294,6 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       return c && { way, opens, mark: c.key, chart: 'plane', zoom: 4.7 / (c.span * disc.cellScale), cell: c };
     }
     if (way === 'ball') return { way, opens, chart: 'projdisc', zoom: 1, cell: { disc: true, ball: true, lens: 1 } };
-    // (the whole ball)
-    if (opens && shape.kappa < 0) return { way, opens, chart: 'lambert', zoom: 1, cell: { disc: true, ball: true, lens: 1, even: true } };
     const A = radialPainter(kind) === 'strands' ? radialParam('equi') : 0, equi = way === 'pane' && A > 0 && fitsEqui(model, A), chart = equi ? 'equi' : 'disc';
     const far = way !== 'close' ? 0 : near ? near.reach + slid(model.st.view, askedAt) : reachOf(shape.mesh.at(1), mul(model.st.view, shape.home));
     return { way, opens, mark: A, far, chart, zoom: 1, cell: { disc: true, chart, reach: equi ? A : 0, lens: 1 } };

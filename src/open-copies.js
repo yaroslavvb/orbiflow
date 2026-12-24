@@ -5,7 +5,7 @@
 // Ring after ring they make the pattern. One plan for every surface: until 24 Dec 2026 there were three, of the flat pillows, of the bent ones
 // and of the two handled surfaces, and every other surface had the paper sheet's.
 //
-//   openCopies({ plane, sides, mirrors, ring, reach, most }, rest)  in steps (in-steps.js)  -> { count, at, landed, depth, cover, steps }
+//   openCopies({ plane, sides, mirrors, ring, reach, most }, rest)  in steps (in-steps.js)  -> { count, at, landed, depth, cover, far, steps }
 //        ring           points round the tile's border, as places of the tile's own frame (its middle at the origin)
 //        reach          how far from the middle the copies have to come: a distance of the plane
 //        at(i, share)   where copy i stands when `share` of all of them are made: a matrix, null until it leaves. (On its way over a mirror it is no
@@ -13,6 +13,7 @@
 //        landed(share)  how many of them are at rest by then: they are told in the order that they come to it, the tile itself first
 //        depth(i)       how many sides lie between it and the tile
 //        cover(share)   how far from the middle those at rest cover the plane by then
+//        far(share)     how far out they reach that have set off by then
 //        steps          when the copies of each turn come, [{ t0, t1, far }] in shares of the way, and how far out they and those before them reach
 //   createOpenCopies(…)                  the same at once
 //   waysOf(plane, sides, mirrors, ring)  -> the ways out of the tile, [{ g, seam, key, mirror, over, way(share) }]: seam, the number of the two sides that are one on the surface
@@ -151,5 +152,5 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700 }, 
     if (told !== made) { told = made; now = new Array(N); }
     return (now[i] ??= mul(at(c.parent.index, made), ways[c.pair].way(paces[c.pair]((made - c.t0) / (c.t1 - c.t0)))));
   }
-  return { count: N, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], steps };
+  return { count: N, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), steps };
 }
