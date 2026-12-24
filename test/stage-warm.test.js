@@ -80,7 +80,6 @@ function openStage(t, glOpts) {
   t.after(() => Object.assign(globalThis, before));
   const canvas = new Canvas(), gl = makeGl(canvas, glOpts);
   const stage = createStage3(canvas, { appendChild() {}, style: {} }, {
-    asyncCompile: true,                                        // (what the page asked for until that day)
     pacer: createMotionPacer(), loop: { request() {} }, onShadersReady: () => stage.render(at += 16),
   });
   let at = 1000;
