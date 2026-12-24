@@ -10,6 +10,8 @@ import { buildWaves } from '../src/waves.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { RIEMANN_ID } from '../src/chart-ids.js';
+import { chartGeom } from '../src/chart.js';
+import { enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { swapGlobals } from './_dom.js';
 
 function makeMockGLCanvasEnv() {
@@ -324,6 +326,29 @@ test('the Ripples blur a turn of Riemann\'s sphere back along it, each moment wi
       for (const i of [0, 1, 2]) assert.ok(Math.abs(found[i] - stands[i]) < 1e-6, 'what stood at a place a frame ago is looked for where it stands now');
     }
     assert.ok(shaders.some((s) => s.includes('mix(psAt, uPrevFromNow * psAt, tau)')), 'and a moment between, between them');
+  } finally { env.restore(); }
+});
+
+// (from Fri 18 to Thu 24 Dec 2026 it was painted there for a blur that the deep camera has not, and nothing brought it to the canvas: the
+// Ripples stood still under a hand, and jumped to their place as it stopped)
+test('past 16 times a moving picture of the Ripples is painted on the canvas itself, for no blur brings it there', () => {
+  const env = makeMockGLCanvasEnv(), onto = [];
+  let target = null;
+  Object.assign(env.gl, { bindFramebuffer: (_, fbo) => { target = fbo; }, drawArrays: () => onto.push(target) });
+  try {
+    const wgl = createWavesGL(env.overlay), W = 1200, H = 900, c = Math.cosh(0.1), s = Math.sinh(0.1);
+    wgl.setVisible(true);
+    const model = makeModel(parseSignature('3333')), domain = buildFluidDomain(model), set = buildWaves(model, domain);
+    const shut = { open: 1, exposed: 1, taps: 16, before: { M: [c, 0, s, 0, 1, 0, s, 0, c] } };
+    for (const chart of ['disc', 'klein', 'uhp', 'band']) {
+      const near = chartGeom(chart, W, H, 0, 16), { deep } = enterDeepFromChart(near, W, H, Math.log(16)), far = chartGeom(chart, W, H, 0, 16, W, 0, 0, deep);
+      for (const [geom, passes] of [[near, 2], [far, 0]]) for (const isMoving of [true, false]) {
+        onto.length = 0;
+        assert.equal(wgl.render({ W, H, dpr: 2, dark: true, set, domain, picToDom: { M: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, view: { chart, geom }, shut: isMoving ? shut : null, tier: 0 }), true);
+        assert.equal(onto.at(-1), null, `${chart}${geom.deep ? ', the deep camera' : ''}, ${isMoving ? 'moving' : 'at rest'}: the last thing painted is the canvas`);
+        assert.equal(wgl.stats().blurPasses, isMoving ? passes : 0);
+      }
+    }
   } finally { env.restore(); }
 });
 

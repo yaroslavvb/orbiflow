@@ -1132,7 +1132,8 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       sizeCanvas(canvas, wPx, hPx);
       const u = p.u;
       const shut = args.shut;
-      const canShut = !!(shut && shut.open > 0 && shut.taps > 1 && shut.before);
+      // (the blur knows the charts and not the deep camera: past 16 times a moving picture has none, and is painted on the canvas itself)
+      const canShut = !!(shut && shut.open > 0 && shut.taps > 1 && shut.before) && !(K === 'H' && view.geom.deep);
       const useShut = !!(canShut && blurProgramFor(K));
       const bwPx = useShut ? Math.max(2, Math.round(wPx * shutSlow)) : wPx;
       const bhPx = useShut ? Math.max(2, Math.round(hPx * shutSlow)) : hPx;
@@ -1158,7 +1159,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       let shutTaps = 0, shutN1 = 0, shutN2 = 0, blurPasses = 0, blurJitter = false;
-      if (fbo && !(K === 'H' && view.geom.deep)) {
+      if (fbo) {
         const bp = blurProgramFor(K);
         const bu = bp.u;
         shutTurn = (shutTurn + 1) % 1024;
