@@ -19,17 +19,26 @@ export async function checkPopCounts({ context, baseUrl, phone, laptop, screensh
     for (const c of json.byCombo) Object.assign(c, { popRule: mixed ? 'mixed' : 1, pops: 7 });
     await route.fulfill({ json });
   });
+  await page.route('**/api/swipes?**', async route => {
+    const json = await (await route.fetch()).json();
+    json.swipes.forEach((s, i) => Object.assign(s, { popRule: i + 1, pops: 4 - i }));
+    await route.fulfill({ json });
+  });
   const text = async sel => (await page.textContent(sel)).replace(/\s+/g, ' ');
   try {
     await page.setViewportSize(laptop.viewport);
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     assert.equal((await text('#kpi-pops')).trim(), '50');
     assert.match(await text('#kpi-pops-sub'), /New count, since .+\. The old count was 6,310\. Do not compare them\. Both counts · /);
+    assert.match(await text('#kpi-ops-sub'), /pop, both counts/);
     const note = /Pops are counted a new way since .+ do not compare the old count with the new one\./;
     assert.match(await text('#timeline-pops'), note);
     await page.click('[data-tab="hotspots"]');
     assert.match(await text('#tab-panel-hotspots'), note);
     assert.match(await text('#tab-panel-hotspots tbody'), /7 ?.*old \+ new count/);
+    await page.click('[data-tab="swipes"]');
+    await page.waitForSelector('#tab-panel-swipes [data-inspect-id]');
+    assert.match(await text('#tab-panel-swipes'), /4 pop ?old count.+3 pop ?new count/);
     await page.click('[data-tab="breakdowns"]');
     const builds = page.locator('.breakdown-box').filter({ has: page.locator('h3', { hasText: 'By Build SHA' }) });
     assert.match((await builds.textContent()).replace(/\s+/g, ' '), note);

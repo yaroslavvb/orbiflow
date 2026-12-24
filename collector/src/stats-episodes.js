@@ -83,9 +83,9 @@ export function pageOf({ app = '', origin = '' } = {}) {
 
 /**
  * By which rule an episode's pops were counted (src/fidelity.js). 2: the pictures that step out of their own motion. An episode
- * without the field is of rule 1, until Thu 24 Dec 2026: whatever was another than it had been some pictures before, and uneven
- * steps of the camera with them, many times as many. Orbiflow Mini counts no pops, and has no rule. The two are different units:
- * a count of pops says its rule, and one that holds both says 'mixed'.
+ * without the field is of rule 1, until Thu 24 Dec 2026: whatever had changed over some pictures, mostly the motion itself, and
+ * uneven steps of the camera with them, many times as many. Orbiflow Mini counts no pops, and has no rule. The two are different
+ * units: a count of pops says its rule, and one that holds both says 'mixed'.
  */
 export const popRuleOf = (ep) => ep.popRule ?? (ep.page === MINI ? null : 1);
 export const joinPopRules = (a, b) => (b == null || a === b ? a : a == null ? b : 'mixed');

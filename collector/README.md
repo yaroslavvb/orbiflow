@@ -96,8 +96,8 @@ the simulation at the live service.
 Thu 24 Dec 2026.
 
 - **2**: the pictures that step out of their own motion.
-- **1**, an episode without the field: whatever was another than it had been some pictures before, and uneven steps of the
-  camera with them. Over the same 224 recorded scenes rule 1 counts 321 pops and rule 2 counts 13. Most of what fell away was a false alarm.
+- **1**, an episode without the field: whatever had changed over some pictures, which is mostly the motion itself, and uneven steps of
+  the camera with them. Over the same 224 recorded scenes rule 1 counts 321 pops and rule 2 counts 13. Most of what fell away was a false alarm.
 
 The two are different units. Never add them or set one beside the other. A tab that was opened before goes on sending rule 1 for days.
 Orbiflow Mini counts no pops, and has no rule (`null`).
@@ -109,12 +109,17 @@ Orbiflow Mini counts no pops, and has no rule (`null`).
 | `/api/summary`, `/agent.json`: every row that adds pops (`byBuildId`, `byCombo`, `hotspots`, `byPrint`, `byAction`, `byOrbifold`, `byHz`, `devices`) | `popRule`: 1, 2, or `mixed` where the row holds both. A build has one |
 | `kpis` of both | `popRule`, and `popRules` with each rule's own `episodes`, `frames`, `pops`, `popRatePer1kFrames`, `firstTs` and `lastTs` |
 | `/api/swipes`, `/api/swipes/corpus` | `popRule` on a swipe that has a pop, on a view and on the report |
-| `/agent.md`, `/api/export?format=md`, the dashboard | each rule's own count in place of the sum, the rule beside a build's pops, and one sentence where a table or the timeline holds both |
+| `/agent.md`, `/api/export?format=md`, the dashboard | each rule's own count in place of the sum, its rule beside every other count, and one sentence where a table or the timeline holds both |
 
-Four answers add or tell pops and say nothing of the rule, since it would cost a second reading of `diagnostics_json`: `timeline` (the new
-count begins at `kpis.popRules[2].firstTs`), `availableBuilds` and `sessions[].steps` (one build, one episode each: `byBuildId` has its rule),
-and the `pops` of `/api/health`, which is every pop that was ever sent. The rule itself costs next to nothing: it stands in `diagnostics_json`, which
-the summary's one scan has decoded already, and a swipe asks its episode for it only when it has a pop.
+Five answers add or tell pops and say nothing of the rule, since it would cost a second reading of `diagnostics_json`:
+
+- `timeline`: the new count begins at `kpis.popRules[2].firstTs`;
+- `availableBuilds` and `sessions[].steps`: one build, one episode each, and `byBuildId` has its rule;
+- `devices` where one device is asked for: `kpis` has its rule;
+- the `pops` of `/api/health`: every pop that was ever sent.
+
+The rule itself costs next to nothing: it stands in `diagnostics_json`, which the summary's one scan has decoded already, and a swipe
+asks its episode for it only when it has a pop.
 
 ## Find a detector event
 

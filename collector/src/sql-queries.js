@@ -302,7 +302,7 @@ function formatSlotBase(raw) {
     webkitBegunLate: raw.webkitBegunLate ?? null,
     skips,
     pops,
-    popRule: raw.popRule ?? null,
+    popRule: raw.popRule,   // (absent in the rows of noDeviceSql, which does not ask for it: null would say that nothing there counts pops)
     tierChanges: Number(raw.tierChanges || 0),
     popReadbacks: Number(raw.popReadbacks || 0),
     totalAnomalies: Number(raw.totalAnomalies || 0),

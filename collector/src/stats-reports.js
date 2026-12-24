@@ -1465,8 +1465,8 @@ function popCounts(k) {
 function popRuleNote(k) {
   if (k.popRule !== 'mixed') return [];
   return ['- **Two counts of pops.** Rule 2 counts the pictures that step out of their own motion. Rule 1, of the older builds, counted ' +
-    'whatever was another than some pictures before, many times as many. Never add or compare the two. A sum below that says ' +
-    '“both rules” holds both. Ask for one build (`buildId`) to see one rule alone.'];
+    'whatever had changed over some pictures, mostly the motion itself, and gives many times as many. Never add or compare the two. ' +
+    'Each count below says its rule, and “both rules” is a sum of both. Ask for one build (`buildId`) to see one rule alone.'];
 }
 
 function isLegacyFenchelNielsenApp(app) {
@@ -2000,7 +2000,7 @@ export function buildAgentReport({
       metricDefinitions: {
         skips: 'Missed or held frames detected by the sync monitor. A zero cannot rule out camera stalls, display-side losses or changes in the picture.',
         pops: 'Discontinuities flagged by pixel, layout or motion checks. The same event can also appear in anomalies. Keep the two counts separate.',
-        popRule: 'What pops count. 2: the pictures that step out of their own motion. An episode without the field is of rule 1, until 24 Dec 2026: whatever was another than it had been some pictures before, and uneven camera steps. The two are different units, and rule 1 gives many times as many. Never compare or add them. On a sum, mixed means that it holds both, and null that nothing there counts pops (Orbiflow Mini). worstPoppedEpisodes and sort=pops rank both rules together: ask for one buildId to see one rule alone.',
+        popRule: 'What pops count. 2: the pictures that step out of their own motion. An episode without the field is of rule 1, until 24 Dec 2026: whatever had changed over some pictures, mostly the motion itself, and uneven camera steps. The two are different units, and rule 1 gives many times as many. Never compare or add them. On a sum, mixed means that it holds both, and null that nothing there counts pops (Orbiflow Mini). worstPoppedEpisodes and sort=pops rank both rules together: ask for one buildId to see one rule alone.',
         popRules: 'Each rule’s own episodes, frames, pops and rate in this selection, with the first and last episode of each. Read these when popRule is mixed.',
         maxPopScore: 'Peak score including near misses. Only the pops counter establishes how many pops were reported. Compare a sample with its own thresh and kind. Layout distances in CSS pixels and pixel differences have different units.',
         tierChanges: 'Count of quality/tier, render-res, dye-res, child-zoom, or DRS transitions recorded during the episode.',
@@ -2462,7 +2462,7 @@ export function buildAgentMarkdown(report) {
       const devCell = h.machineLoad?.reasons?.length
         ? `${h.deviceLabel} [${h.machineLoad.reasons.join(',')}]`
         : h.deviceLabel;
-      lines.push(`| ${h.rank} | \`${h.sig}\` · ${h.print} · ${h.chart} | ${h.primaryAction || '-'} | ${devCell} | ${skipsCell} | ${h.skipRatePer1kFrames} | ${h.pops}${h.popRule === 'mixed' && h.pops ? ' (both rules)' : ''}${pops ? ' · ' + pops : ''} | ${h.totalAnomalies}${retained ? ' · ' + retained : ''} | ${h.totalBlankFrames} | ${d.handoverMax}/${d.frameWorkMax}/${d.intervalWorst}/${d.shownLateMax} ms | ${stages} | ${reproCmd} |`);
+      lines.push(`| ${h.rank} | \`${h.sig}\` · ${h.print} · ${h.chart} | ${h.primaryAction || '-'} | ${devCell} | ${skipsCell} | ${h.skipRatePer1kFrames} | ${h.pops}${h.pops && k.popRule === 'mixed' ? ` (${popRuleWords(h.popRule)})` : ''}${pops ? ' · ' + pops : ''} | ${h.totalAnomalies}${retained ? ' · ' + retained : ''} | ${h.totalBlankFrames} | ${d.handoverMax}/${d.frameWorkMax}/${d.intervalWorst}/${d.shownLateMax} ms | ${stages} | ${reproCmd} |`);
     }
   }
 

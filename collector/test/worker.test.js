@@ -3691,8 +3691,13 @@ test('a selection that holds both counts of pops says so, and gives each rule it
   assert.match(await (await callApi(worker, env, '/agent.md?buildId=ne3ne3e')).text(), /\*\*3 pops\*\* by rule 2 \(/);
   assert.doesNotMatch(await (await callApi(worker, env, '/agent.md?buildId=ne3ne3e')).text(), /Two counts of pops/);
   assert.deepEqual([(await read('/api/summary?buildId=none')).kpis.popRule], [null]);
-  await postEpisodes(worker, env, [popsOf(now, 5, { buildId: 'n3xtn3x', popRule: 3, pops: 1 })]);
+  await postEpisodes(worker, env, [popsOf(now, 5, { buildId: 'n3xtn3x', popRule: 3, pops: 1, print: 'commas' })]);
   assert.deepEqual((await read('/api/summary?window=30d')).kpis.popRules[3], { episodes: 1, frames: 1000, pops: 1, popRatePer1kFrames: 1, firstTs: now - 55000, lastTs: now - 55000 });
+  // Where both rules are in the window, each view of the report's table says its own.
+  assert.match(await (await callApi(worker, env, '/agent.md?window=30d')).text(), /· commas · .*\| 1 \(rule 3\) \|/);
+  // With one device asked for, its totals have the rule. The rows of the devices were not asked for theirs, and claim none.
+  const mine = await read('/api/summary?device=dev_pops');
+  assert.deepEqual([mine.kpis.popRule, mine.devices[0].pops, 'popRule' in mine.devices[0]], ['mixed', 44, false]);
 });
 
 test('Orbiflow is a page of its own: app orbiflow, and links and replay commands to its own addresses', async () => {
