@@ -354,6 +354,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let rectLeft = 0, rectTop = 0, rectW = 2, rectH = 2, openW = 2, shiftX = 0, sizeDirty = true, rectDirty = true;
   let meshDirty = true;
   let tileDirty = false, torusUnfold = null, printMotion = null;
+  // (the last picture of Unfold goes in so many ms over the Pattern itself: torus-print.js, edgesOver)
+  const LEAVES_MS = 340;
+  let leftAt = -1;
   const foldedPrint = frame => frame?.t === 1 && !frame.tile ? frame.shape : undefined;
   /** The closed shape that the figure's own mesh is made of. (One that opens in its own figure's place, open-unfold.js, has it still: no mesh is made as it begins to open, nor as it has shut) */
   const closedPrint = frame => (frame?.bare ? undefined : frame?.shape?.closed ?? foldedPrint(frame));
@@ -380,6 +383,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (a slide of the pattern moves the print on the same mesh)
     if (closedPrint(journey)?.mesh !== closedPrint(torusUnfold)?.mesh) meshDirty = true;
     torusUnfold = journey;
+    leftAt = -1;
     tileDirty = true;
     request();
   };
@@ -795,15 +799,16 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.disable(gl.BLEND);
         gl.bindVertexArray(null);
       }
-      const { t, shape: { opens, mesh, rims, rails = null } } = torusUnfold, along = opens ? rails : rims;
+      const { t, shape: { opens, mesh, rims, rails = null, crossing = null } } = torusUnfold, along = opens ? rails : rims;
       if (printMotion && along) {
-        // (as it opens they go with it: open-rims.js)
+        // (as it opens they go with it: open-rims.js. And the line where the sheet passes through itself, where that is by now)
+        crossing?.lay(t);
         const unit = linesOnPrint(printMotion.frame, c, _scratchLight, _lineEye), thin = (from, to) => { const x = Math.max(0, Math.min(1, (t - from) / (to - from))); return x * x * (3 - 2 * x); };
         gl.useProgram(patch.p); common(patch);
         gl.uniformMatrix4fv(patch.u.uVP, false, _lineEye.VP); gl.uniform3fv(patch.u.uEye, _lineEye.eye); gl.uniform3fv(patch.u.uLight, _lineEye.light);
         gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        (railPass ??= createRailPass(gl))(along, mesh.at(t), RAIL * thin(0, 0.7) / unit, SEAM * thin(0.86, 1) / unit, mirrorCol(th));
+        (railPass ??= createRailPass(gl))(along, mesh.at(t), RAIL * thin(0, 0.7) / unit, SEAM * (crossing ? 1 : thin(0.86, 1)) / unit, mirrorCol(th));
         gl.disable(gl.BLEND);
       }
       if (!bare) return;
@@ -1205,6 +1210,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       cuff = u >= 1 ? cuffTo : cuffFrom + (cuffTo - cuffFrom) * u * u * (3 - 2 * u);
       meshDirty = true;
       if (cuff !== cuffTo) request();
+    }
+    if (torusUnfold?.goes) {
+      if (leftAt < 0) leftAt = at;
+      const u = Math.min(1, Math.max(0, (at - leftAt) / LEAVES_MS));
+      torusUnfold.gone = u * u * (3 - 2 * u);
+      if (u < 1) request();
     }
     // (a shape that is cut comes apart as the cuffs come out, and a new cut opens on it in its own time: body-figure.js)
     const cutOn = printed() ? closedPrint(torusUnfold)?.figure : null;

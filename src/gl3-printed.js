@@ -303,6 +303,7 @@ void smoothStep(inout vec3 qx, inout vec3 qy) {
 /** The place of the globe that is seen at p of its radius from the middle. */
 vec3 ballAt(vec2 p) { p *= min(1., .9999/max(1e-6, length(p))); return vec3(p, sqrt(1. - dot(p, p))); }
 float printed = 1.;                     // how much of the pixel the print covers: less where a sheet ends
+uniform float uBare;                    // how much is gone of what a strip's sheet has beyond its print (which is as wide as the Pattern draws it, skin-open.js): nothing on the tile, all in the pattern
 // The print as a rule. Once the mesh lies flat, a place is read off where it stands in the picture and not off its corners,
 // so the sheet, its copies and the Pattern's own canvas after them show one picture.
 vec4 skinTile() {
@@ -319,6 +320,7 @@ vec4 skinTile() {
   vec4 c = skinInk(q, qx, qy);
   // (beyond the waist of an open funnel there is no print: open-beyond.js)
   if (disc) { c = skinRim(mix(uBack, c.rgb, c.a), r, pixel, uPole == 1. ? r : length(at)); printed = c.a; c.a = 1.; }
+  else if (uBare > 0.) printed = mix(1., c.a, uBare);
   return c;
 }
 // The print as a picture. The closed figure reads the nearest copies (uNear 1), and the tile, once it is flat, itself: a band is as
@@ -359,6 +361,11 @@ function middleOf(kappa, uv) {
   return c;
 }
 
+/**
+ * The copies that are gathered round the eye's own middle once those that came one after the other are out (open-copies.js, about) come up in this share of what is left of the way.
+ * Until Thu 24 Dec 2026 the outermost ring of 237, 500 tiles with their edges, stood there at a stroke.
+ */
+const GATHERS = 0.5;
 /** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. */
 export function createPrintPass(gl, program, unit, edges = null) {
   const { p, u } = program;
@@ -459,7 +466,8 @@ export function createPrintPass(gl, program, unit, edges = null) {
   }
   // wear, px, near: the rule that the print is, where it is one (skin-shaders.js); the pixels of this picture to a CSS
   // pixel; and how much nearer than at home the eye is, for the most that a line may be wide. behind: how a painted figure's sides are seen (uBehind), where not as it stands.
-  // theme: the figure's colours, by which its edges have theirs. (frame.lines: only the edges are drawn, over the Pattern itself, which stands behind the stage: torus-print.js, edgesOver)
+  // theme: the figure's colours, by which its edges have theirs. (frame.lines: only the edges are drawn, over the Pattern itself, which stands behind the stage: torus-print.js, edgesOver;
+  // and, while the last picture goes, that under them: so much of it has gone, frame.gone)
   // chosen: which ends of a figure that is cut are chosen: their cuffs are lit.
   // sharp: the textures of the pictures that a figure at rest is read off (frame.fine: which part of it is read in which, and how)
   function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null } = {}) {
@@ -467,7 +475,12 @@ export function createPrintPass(gl, program, unit, edges = null) {
     const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
     seat = t > 0 ? null : { x: w * (1 + f.shiftX) / 2, y: h / 2, unit: (w * f.x / 2) * (copy || !f.kappa ? 1 : shape.copies?.grown?.(0) ?? 1), M: f.kappa || !f.camera ? I3 : f.camera };
     const whole = f.full || frame.lines ? shape.whole?.() ?? shape.copies : null;
-    const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over, over ? whole : shape.copies); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
+    // (a strip and a rosette do not fill the plane: what is there beside them is no sheet, and a rule says where the strip's print ends)
+    const alone = !!shape.fades && !f.disc && (plain || !!wear?.on);
+    const late = f.full && f.disc && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1;
+    // (past the waist of a funnel no copy lies, however many there are: what the pattern has there comes up over the last picture of them)
+    const past = late < 1 && shape.edges?.goesOn;
+    const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over, over ? whole : shape.copies, late); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
     gl.useProgram(p); common(program);
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
     // shrinks with it too. The flat tile before has the page's plain widths)
@@ -504,17 +517,24 @@ export function createPrintPass(gl, program, unit, edges = null) {
     gl.uniform1i(u.uSheet, +f.full); gl.uniform1i(u.uCopies, +copy);
     if (u.uEndPart) gl.uniform1i(u.uEndPart, 0);
     put(u.uSource, plain ? I3 : f.read);
-    if (frame.lines) { if (pen) edging(true, 1); return; }
+    if (frame.lines && !(frame.gone < 1)) { if (pen) edging(true, 1); return; }
     if (f.full) {
+      const gone = past ? 1 - late : frame.gone > 0 ? frame.gone : 0;
+      if (past) { gl.depthMask(false); gl.uniform1i(u.uSheet, 0); copiesOver(1); gl.uniform1i(u.uSheet, 1); gl.depthMask(true); put(u.uSource, plain ? I3 : f.read); motif(shape.turns ? 0.5 : 0, NONE); }
+      if (gone) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, gone); }
       if (worn) {
         wear.from(u, skinStart(wear.rule, product(shape.home ?? I3, undo(f.camera))));
         if (f.kappa > 0) wear.rim(u, viewRadius(chartGeom(f.pole ? 'disc' : 'klein', w, h, 0, frame.zoom, openW)), px, e);
       }
       gl.bindVertexArray(sheet);
-      // (no rule and no picture has the motif at every place of it: the copies lie on the sheet with theirs)
-      if (plain) gl.depthMask(false);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      if (plain) { gl.depthMask(true); gl.uniform1i(u.uSheet, 0); tiles(1, whole); }
+      // (no rule and no picture has the motif at every place of it: the copies lie on the sheet with theirs. So do a strip's, whose print goes on between them, and the bare rest of them goes now)
+      if (plain || alone) gl.depthMask(false);
+      if (u.uBare) gl.uniform1f(u.uBare, +alone);
+      if (!(plain && alone)) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (past) { gl.disable(gl.BLEND); gl.uniform1f(u.uGone, 0); }
+      if (plain || alone) { gl.depthMask(true); gl.uniform1i(u.uSheet, 0); if (u.uBare) gl.uniform1f(u.uBare, plain ? 0 : e); tiles(1, whole); }
+      if (u.uBare) gl.uniform1f(u.uBare, 0);
+      if (frame.gone > 0) { gl.disable(gl.BLEND); gl.uniform1f(u.uGone, 0); }
       if (pen) edging(true, 1);
       return;
     }
@@ -571,11 +591,15 @@ export function createPrintPass(gl, program, unit, edges = null) {
       }
       return;
     }
-    // The pattern itself, behind them all: it comes out from under the last ones to the rim of the disc, where they end.
-    const ground = shape.ground?.(made);
-    if (ground) { gl.bindVertexArray(vao); upload(ground, tile); lay(ground, I3, I3, 0.9999, () => skinStart(wear.rule, shape.home)); }
-    tiles(made);
+    copiesOver(made);
     if (pen) edging(false, made);
+    /** The copies, and the pattern itself behind them all: it comes out from under the last ones to the rim of the disc, where they end. */
+    function copiesOver(made) {
+      // (where the last of them land they reach further at a stroke, and it with them)
+      const ground = shape.ground?.(Math.min(made, 1 - 1e-6));
+      if (ground) { gl.bindVertexArray(vao); upload(ground, tile); lay(ground, I3, I3, 0.9999, () => skinStart(wear.rule, shape.home)); }
+      tiles(made);
+    }
     /** Every copy, when the share `made` of them is made. Earlier rings stay in front while new tiles move out from under them. */
     function tiles(made, copies = shape.copies) {
       // Where all the copies are alike each has the ink of the tile itself, which lies nearest the middle of the print and is the
@@ -589,9 +613,11 @@ export function createPrintPass(gl, program, unit, edges = null) {
       upload(shape.flat, t);
       for (let i = still?.count ?? 0; i < copies.count; ++i) {
         const placement = copies.at(i, made);
+        if (late < 1 && i === shape.copies.count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, 1 - late); }
         // (a copy on its way shows the ink of the place it will land on)
         if (placement) lay(shape.flat, placement, own ?? copies.at(i, 1), layerOf(i, copies.count), () => landing(shape, wear.rule, i));
       }
+      if (late < 1) { gl.disable(gl.BLEND); gl.uniform1f(u.uGone, 0); }
     }
     // (from: where the way of its places begins, told in its own disc, for a print that is a rule)
     function lay(m, placement, rest, depth, from, count) {

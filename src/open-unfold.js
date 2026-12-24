@@ -15,7 +15,8 @@
 //        from, wide, reach   where a picture of the tile alone is seen from, and how far the tile reaches in it; broad: and in the disc it opens into
 //        side      1 the front of its triangles is the figure's outside, 2 its inside;   turns: copies of it come over a mirror, or slid along one, and show the other
 //        closed    the closed shape; leans: the whole figure turns in space to face the eye
-//        rails     the mirrors' rails that go with it (open-rims.js), `thick` of the figure's own world
+//        rails     the mirrors' rails that go with it (open-rims.js), `thick` of the figure's own world, and the line where the sheet passes through itself: crossing (open-crossing.js),
+//                  which is found when all else is made
 //        edges, uv its border's stretches and where its points lie in the flat picture (open-edges.js); runsOut: the tile itself goes out to the rim
 //        whole()   on a hyperbolic surface, the copies that the picture shows at the end, whose middle is not the tile's (open-copies.js, about)
 //        shut      { closed, unit }: where its points are when it is shut, in the mesh's own units times `unit` (gl3-printed.js, sheetOnScreen)
@@ -25,6 +26,7 @@
 import { I3, PLANES, apply, det, mul, onto, partWay } from './three-planes.js';
 import { PAPER, openMesh, openParts, paperOf } from './open-shape.js';
 import { createRails } from './open-rims.js';
+import { crossingOf } from './open-crossing.js';
 import { landedOf } from './open-landed.js';
 import { funnelInk } from './open-beyond.js';
 import { exactOf } from './open-exact.js';
@@ -194,7 +196,8 @@ export function* makeOpen(model, pole = 1) {
   const { turn3: Q } = o, axes = [0, 1, 2].map((r) => [0, 1, 2].map((d) => (Q ? Q[3 * r] * PAPER.r[d] + Q[3 * r + 1] * PAPER.u[d] + Q[3 * r + 2] * PAPER.e[d] : [PAPER.r, PAPER.u, PAPER.e][r][d])));
   yield* rest();
   // (a drawing's body says itself how it stands: printed-unfold.js, `stand`)
-  const made = { ...o, told, shut: { closed: o.closed, unit: o.unit }, get flat() { return o.flat; }, copiesTo: o.copiesTo, steps: far, turnOver: over.length ? over[0].g : null, start: w.radius ? fromAxes(...axes) : null, spots: spotsOf(plane, told), mesh: openMesh(o), rails: createRails(o.rims, seamsOf(o)), worn: null };
+  const made = { ...o, told, shut: { closed: o.closed, unit: o.unit }, get flat() { return o.flat; }, copiesTo: o.copiesTo, steps: far, turnOver: over.length ? over[0].g : null, start: w.radius ? fromAxes(...axes) : null, spots: spotsOf(plane, told), mesh: openMesh(o), pinched: seamsOf(o), worn: null };
+  made.rails = createRails(o.rims, made.pinched);
   yield* rest();
   made.trim = yield* trimOf(o, made.start, rest);
   made.copies = yield* copiesOf(o);
@@ -231,6 +234,13 @@ function* makeReady(model, rule, pole) {
   yield* makeOpen(model, pole);
   const o = rule && openOf(model, pole), w = o && (figureOf(model)?.record(model) ?? printedUnfold(model)), home = w && homeOf(o, model, w);
   if (home) yield* wear(o, rule, home, createRest());
+  // (the red line where the sheet passes through itself, last: the surface can open without)
+  const made = openOf(model, pole);
+  if (made && made.crossing === undefined) {
+    const crossing = yield* crossingOf(made.mesh, made.pinched, createRest());
+    made.crossing = crossing;
+    if (crossing) made.rails = createRails(made.rims, crossing.lines);
+  }
 }
 
 let under = null;
@@ -273,7 +283,7 @@ export function openShape(model, w, same = true, pole = 1) {
   const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, near = !same ? V : H ? nearestCopy(V, o.steps, stand) : S ? nearestOn(V, o.steps, stand) : nearestFlat(V, o.steps, [0, 0], 0), turn = H ? turnIn(near) : S ? turnOn(near) : Math.atan2(near[3], near[0]);
   const shape = {
     id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => same,
-    flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
+    flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
     from: o.plane.inv(home), wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };
   if (H) return { ...shape, view: near, whole: () => (o.left ? o.copies : o.copies.about([-near[6], -near[7], near[8]])), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, funnel: funnelInk(model) };

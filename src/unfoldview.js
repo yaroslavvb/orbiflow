@@ -916,7 +916,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
         // (solid: the sheet lets nothing show through it; stats.solid: the renderer drew it so, the nearest sheet alone, and sorted nothing; marksOf: the marks the surface has, seen or behind the sheet)
         solid: sheetIsSolid(scene), marksOf: points.length,
         // (the red line where the sheet passes through itself, as the last draw handed it to the renderer: how many lines, how long together in The Folding's units, the palest of them, and a few of its points for probe())
-        cross: crossNow || { lines: 0, length: 0, alpha: 0, at: [] },
+        cross: own ? own.cross : crossNow || { lines: 0, length: 0, alpha: 0, at: [] },
         // (the edges between the copies, as the last draw handed them to the renderer: how many, the palest, and how far
         //  out the farthest goes in the pattern's own disc of radius 1; whole: every edge of every copy is among them, out
         //  to the rim (tiling.js, OUTLINE_FAINT). Counted when asked for: a pattern has thousands)
