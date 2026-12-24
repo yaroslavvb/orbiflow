@@ -3,6 +3,7 @@ import { turnBy } from '../helpers/turn-by.mjs';
 
 section('his notes of Wed 2 Dec 2026', async () => {
   const { page: J } = await open({ viewport: { width: 1280, height: 860 } }, 'k=22*i', true);
+  await J.evaluate(() => window.orbiflow.perf.tier(0));      // (the level held, for on a slow card it goes down between two pictures that are compared)
   await settled(J);
   const jb = await J.locator('#c2').boundingBox();
   await J.mouse.move(jb.x + jb.width / 2, jb.y + jb.height / 2);

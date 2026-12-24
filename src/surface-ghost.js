@@ -102,9 +102,10 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
     return st?.open && Array.isArray(st.q) ? guestEye('zip', { q: st.q, zoom: st.zoom }, canvas, rect, view) : null;
   }
 
-  /** (the Surface's own camera leads while its veil is on, or where the view names it) */
+  /** (the Surface's own camera leads while its veil is on, or where the view names it; and where the sheet is clear, before the journey's first step, the picture is the figure's) */
   function unfoldEye(stage, canvas, rect) {
     const view = guests.view('unf'), veiled = !!stage?.veiled?.()?.on;
+    if (view?.clear?.()) return figureEye(stage, rect);
     const lead = c3El?.parentElement?.querySelector?.('#unfview')?.dataset?.lead || '';
     const cam = veiled || (lead && lead !== 'none') ? stage?.camera?.() : null;
     if (Array.isArray(cam?.q)) return guestEye('unf', cam, canvas, rect, view);

@@ -70,6 +70,52 @@ test('sample the sharp redraw, preserve the worst frame and reject late reads af
   assert.equal(meter.snapshot().phase, 2);
 });
 
+test('under a print that flows the card is asked once for each rest of the sheet, and the answer stands for the next record', () => {
+  let now = 0, looks = 0, weak = 0, waiting = null;
+  const meter = createUnfoldSeamMeter({
+    inspect: () => ({ expected: 12, missing: 0, faint: 0, sites: [{}] }),
+    probe: (gl, w, h, sites, done) => { const look = { done, due: now + 50 }; looks++; waiting = look; return () => { if (waiting === look) waiting = null; }; },
+  });
+  /** So many pictures, 16 ms apart, and what each brought: how often was the card asked? (It answers three pictures later.) */
+  const pictures = (n, brought = {}) => {
+    const was = looks;
+    for (let i = 0; i < n; i++) {
+      now += 16;
+      if (waiting && now >= waiting.due) { const { done } = waiting; waiting = null; done({ sampled: 8, weak }); }
+      meter.frame({ phase: 3, at: 1000, now, still: true, ...brought });
+    }
+    return looks - was;
+  };
+  const flow = { print: true }, step = { sheet: true, print: true }, reading = () => { const { sampled, weak, checks } = meter.snapshot(); return [sampled, weak, checks]; };
+  pictures(1, { sheet: true });
+  pictures(60, flow);
+  assert.equal(pictures(400, flow), 0, 'at rest');
+  meter.reset();
+  assert.equal(meter.snapshot(), null);
+  assert.equal(pictures(400, flow), 0, 'nor for a record that begins meanwhile,');
+  assert.deepEqual(reading(), [8, 0, 1], 'which has the answer all the same');
+  assert.equal(pictures(400, step), 0, 'not while the sheet moves');
+  weak = 3;
+  assert.equal(pictures(400, flow), 1, 'and once when it has come to rest');
+  assert.equal(reading()[1], 3);
+  // An answer cut off by a new record is asked for again. One that comes when the sheet has gone on is not of its next rest.
+  pictures(1, step);
+  pictures(1, flow);
+  meter.reset();
+  assert.equal(pictures(400, flow), 1);
+  assert.deepEqual(reading().slice(0, 2), [8, 3]);
+  pictures(1, step);
+  pictures(1, flow);
+  pictures(1, step);
+  weak = 0;
+  pictures(400, flow);
+  meter.reset();
+  pictures(1, flow);
+  assert.deepEqual(reading(), [8, 0, 1]);
+  // Under a still print each new picture is looked at, as before.
+  for (const brought of [{}, { sheet: true }, flow, step]) { now += 1000; assert.equal(pictures(1, brought), 1, JSON.stringify(brought)); }
+});
+
 test('a still can show missing seams before any animation beat, then close into the correct visit', () => {
   for (const sample of [measured, gap]) {
     let reading, mode = 'unfold';

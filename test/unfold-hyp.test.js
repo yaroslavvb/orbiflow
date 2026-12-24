@@ -1127,3 +1127,19 @@ test('still kaleidoscope plates skip the leftover plain figure leg and open dire
     assert.equal(leadSecondsFor(sc, pl), 2.4, `${s}: 2.4 s morph`);
   }
 });
+
+test('in every chart the pattern lies where its place on the journey puts it, however often it was drawn on the way', () => {
+  // (the copies at rest were put into the six charts that are neither the disc nor Klein's again at every drawing: in the
+  // logarithmic disc the tile of ∗642 was a point after a second of the journey. Found on Wed 23 Dec 2026)
+  const apart = (a, b) => { let d = Math.abs(a.length - b.length); for (let i = 0; i < a.length; i++) d = Math.max(d, Math.abs(a[i] - b[i])); return d; };
+  for (const [s, charts] of [['*642', ['disc', 'klein', 'log', 'band', 'equi', 'area', 'soft', 'uhp']], ['23i', ['log', 'band', 'uhp']], ['o2', ['log', 'band', 'uhp']]]) for (const chart of charts) {
+    const often = buildUnfold(keyOf(s), { chart });
+    for (const u of [0, 0.3, 0.6]) mapTiling(often, u);
+    for (const u of [1, 0.6]) {
+      mapTiling(often, u);
+      const T = mapTiling(often, u), once = mapTiling(buildUnfold(keyOf(s), { chart }), u);
+      const edges = T.outlines.map((L, i) => (L.shown || once.outlines[i].shown ? apart(L.out, once.outlines[i].out) : 0));
+      near(Math.max(apart(T.pos, once.pos), apart(T.frame.center, once.frame.center), ...edges), 0, 1e-6, `${s} in the ${chart} at ${u}:`);
+    }
+  }
+});

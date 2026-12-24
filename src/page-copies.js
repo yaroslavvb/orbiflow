@@ -66,6 +66,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   /** A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it. */
   const ownFrame = (view) => (t) => {
     if (paintingTorus()) { parts.loop.torusPrint.paint(); return; }
+    parts.loop.noteOwnFrame();
     parts.meters.recordFrame('pattern', t);
     const gm = view().getGpuMetrics?.() || null;                                // (Draw measures none)
     if (gm) parts.meters.meter.noteGpuMetrics(gm, t);

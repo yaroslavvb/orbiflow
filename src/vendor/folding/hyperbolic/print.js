@@ -354,13 +354,9 @@ export const BOX_WHOLE = 0.9;
 /** A tile that reaches the rim (domain.js, D.cusped): how far beyond its corners in the plane its commas are baked. */
 export const PRINT_DEEP = 3.4;
 
-/**
- * The renderer's shape print of the round discs [x, y, r, …] over the square box = [x0, y0, side] of the paper: a
- * signed-distance texture of `size` texels a side. (bakePrint's, and Unfold's own for its handles, its open surfaces
- * and the sphere: unfold-handle.js, unfold-open.js, unfold-sph.js)
- */
-export function bakeDiscs(discs, box, size) {
-  const side = box[2], texel = side / size, range = RANGE_TEXELS * texel;
+/** The texels of that print (bakeDiscs): how far the middle of each lies from the nearest outline, as a byte. */
+function texelsOf(discs, box, size, range) {
+  const side = box[2], texel = side / size;
   const nd = discs.length / 3, G = 48, cell = side / G, hd = (cell * Math.SQRT2) / 2, start = new Int32Array(G * G + 1), count = new Int32Array(G * G);
   const span = (q) => {
     const x = discs[3 * q], y = discs[3 * q + 1], r = discs[3 * q + 2] + range;
@@ -385,9 +381,23 @@ export function bakeDiscs(discs, box, size) {
       data[j * size + i] = v < 1 ? 1 : v > 255 ? 255 : v;
     }
   }
+  return data;
+}
+
+/**
+ * The renderer's shape print of the round discs [x, y, r, …] over the square box = [x0, y0, side] of the paper: a
+ * signed-distance texture of `size` texels a side. (bakePrint's, and Unfold's own for its handles, its open surfaces
+ * and the sphere: unfold-handle.js, unfold-open.js, unfold-sph.js)
+ * The texels are worked out when they are first read, and so are the discs, where a function lists them: a sheet that wears
+ * the figure's own print never shows this one. They were a third of what the press of Unfold took on ∗642, and more than half
+ * of it on 23∞ (Wed 23 Dec 2026).
+ */
+export function bakeDiscs(discs, box, size) {
+  const side = box[2], range = RANGE_TEXELS * (side / size), listed = () => (typeof discs === 'function' ? (discs = discs()) : discs);
+  let data = null;
   return {
     mode: 3, A: new Float32Array([side, 0, 0, side]), I: new Float32Array([1 / side, 0, 0, 1 / side]), O: new Float32Array([box[0], box[1], range]),
-    tex: { size, data, range }, box, discs: nd, kind: 'shapes',
+    tex: { size, get data() { return (data ??= texelsOf(listed(), box, size, range)); }, range }, box, get discs() { return listed().length / 3; }, kind: 'shapes',
   };
 }
 
@@ -411,5 +421,5 @@ export function bakePrint(O, D, opts = {}) {
     near = { centre: D.centre, radius: D.radius + 2 * (Math.atanh(Math.min(0.99995, rt + range)) - Math.atanh(rt)) };
   }
   // (the discs that can be within `range` of a point of the square, baked by bakeDiscs over a grid of buckets)
-  return bakeDiscs(printDiscs(O, box, range, opts.marks || null, near), box, size);
+  return bakeDiscs(() => printDiscs(O, box, range, opts.marks || null, near), box, size);
 }

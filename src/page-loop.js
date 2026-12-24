@@ -69,6 +69,7 @@ export function createPageLoop(deps) {
     landed,
     getTimes,
     onPaint,
+    busy,
     page,
   } = deps;
 
@@ -84,7 +85,7 @@ export function createPageLoop(deps) {
   const { meter, governor, afterFrameFidelity } = pageFidelity;
   const { wv } = sceneCtrl;
 
-  const { lodGov, scheduleRestRedraw, finishRestTimer, resetLodGov, noteMotion, noteStill } = createPageLod({
+  const { lodGov, scheduleRestRedraw, finishRestTimer, resetLodGov, noteMotion, noteOwnFrame, noteStill } = createPageLod({
     page, fluid, disc, playCtrl, governor, fluidy, activeChart, camAcc,
   });
   const { tendTiler } = createPageTiler({ page, activeChart, sceneCtrl });
@@ -103,7 +104,7 @@ export function createPageLoop(deps) {
   let slideSettleFrames = 0;
 
   // (the donut, painted: its print has a chart of its own)
-  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint });
+  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, busy });
   const chartOnDisc = () => torusPrint.chart() || activeChart();
   const turnOnDisc = (uhpAngle) => (torusPrint.chart() ? 0 : uhpAngle);
   /** The pane is told what it is about to draw: the surface's kind, the chart and its turn, and what the view is by. */
@@ -353,17 +354,22 @@ export function createPageLoop(deps) {
   loop.registerStage('pattern.render', () => asSeen(renderPattern), { order: 50, perfSpan: false });
   // The donut needs the just-painted layers before WebGL discards them.
   // A camera-only turn can reuse the tile already uploaded.
-  loop.registerStage('surface.torus', (ctx) => {
-    if (!page.view.m || !paintingTorus()) return;
+  function paintSurface(ctx) {
     torusPrint.paint(fstate.drewPattern2);
     renderSurface(ctx);
+  }
+  loop.registerStage('surface.torus', (ctx) => {
+    if (!page.view.m || !paintingTorus()) return;
+    // (Unfold's sheet wears the print too, and is seen through the stage's eye: it is drawn once for what the two of them do)
+    if (!page.figure.guestOnce) paintSurface(ctx);
+    else if (page.figure.guestOnce(paintSurface, ctx)) fstate.drewSurface3 = true;
   }, { order: 55, perfSpan: false });
 
   return {
     torusPrint, camAcc, asSeen,
     beforePan: () => camAcc.beforePan(snapshotCamera()),
     protoStats,
-    lodGov,
+    lodGov, noteOwnFrame,
     fstate,
     isFluidBare,
     isBareFluidRimCurrent,

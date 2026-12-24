@@ -415,7 +415,7 @@ const baked = [];                                                     // [{ prin
  *   range           BAKE_RANGE times the longer side of a texel, in world units
  * The same object every time for the same print, while it is among the BAKE_KEEP textures asked for last (the renderer
  * uploads a texture when the data array is another one: asking again per frame costs nothing); a print that was dropped
- * is baked again when it comes back, a few milliseconds.
+ * is baked again when it comes back, a few milliseconds. (The data is baked when it is first read, as print.js's is.)
  * What a texture of 1024 holds: a texel is 0.0015 (o) to 0.0036 (*632) tile sizes; a mark or a gap thinner than about
  * two texels is not held.
  */
@@ -428,8 +428,8 @@ export function bakeShapes(print) {
   // every copy that comes within the range of the cell: those that can touch the cell's box, widened by the range
   const x0 = ox + Math.min(0, ux, vx, ux + vx), x1 = ox + Math.max(0, ux, vx, ux + vx), y0 = oy + Math.min(0, uy, vy, uy + vy), y1 = oy + Math.max(0, uy, vy, uy + vy);
   const pad = range * (1 + 1e-9);
-  const tex = { size: BAKE_SIZE, data: null, range, origin: [ox, oy], e1: [ux, uy], e2: [vx, vy] };
-  tex.data = bakeSDF(tex, copiesIn(print, [x0 - pad, y0 - pad, x1 + pad, y1 + pad]));
+  let data = null;
+  const tex = { size: BAKE_SIZE, get data() { return (data ??= bakeSDF(tex, copiesIn(print, [x0 - pad, y0 - pad, x1 + pad, y1 + pad]))); }, range, origin: [ox, oy], e1: [ux, uy], e2: [vx, vy] };
   baked.push({ print, tex });
   if (baked.length > BAKE_KEEP) baked.shift();
   return tex;

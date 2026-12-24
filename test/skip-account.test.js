@@ -470,6 +470,23 @@ test('a load a little over a picture\'s time, the script\'s or the GPU\'s: the l
   assert.equal(m.skips(), 1);
 });
 
+test('the governor is told the pictures lost beside the runs of late frames, but for those that the page\'s own script cost', () => {
+  // (his ask of Wed 23 Dec 2026 about the pictures lost: src/plan-late.js. Late frames side by side are one run, five of them at the most:
+  // a card that is late in every frame has a run in every five, whether half of its pictures are lost or four of five)
+  for (const of of [2, 3, 5]) {
+    const m = meter();
+    m.play(times(20, () => T));
+    m.play(times(120, () => of * T));
+    const { skips, lost } = m.mon.runStats();
+    assert.equal(lost, m.mon.skips(), `one picture drawn of ${of}`);
+    assert.ok(lost >= 118 * (of - 1) && skips <= 25, `one picture drawn of ${of}: ${lost} lost, in ${skips} runs`);
+  }
+  // the script's 21 ms leave a picture out, and no smaller picture mends that
+  const m = createSyncMonitor({ targetHz: 60 });
+  for (let i = 0, t = 1000; i < 60; i++, t += T) { m.clock(t); m.ended(m.frame('pattern', t, 60, 1), t + (i === 40 ? 21 : 3)); }
+  assert.deepEqual([m.skips(), m.runStats().lost], [1, 0]);
+});
+
 test('whatever comes, the two numbers agree second by second, and no count goes back', () => {
   for (const [hz, every, native] of [[60, 1, false], [120, 2, false], [120, 1, true], [90, 1, true], [60, 1, true]]) for (const seed of [3, 5, 8, 13]) {
     const d = dice(seed), m = meter({ hz, every, native }), beat = 1000 / hz, full = native ? hz : 60;

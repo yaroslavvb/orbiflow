@@ -79,7 +79,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | The prints | `print-kinds.js`, `print-on.js`, `commas.js`, `motifs.js`, `weave.js`, `weaving.js`, `kagome-geom.js`, `pebbles.js`, `prints.js`, `subtiling.js`, `kaleido.js`, `pants-*.js`, `clocks*.js`, `draw-*.js`, `print-canvas.js`, `waves*.js` | `print-kinds.js`, one row a print |
 | The fluid: Jets, Fluid | `fluid-*.js`, `jets.js`, `jet-*.js`, `stream-ink.js`, `ink-palette.js`, `slider-pace.js` | the next section |
 | "Time + Color" | `tc-*.js`, `gen-*.js`, `color-sym.js`, `stroke-round.js` | `tc-store.js`, `tc-group.js`, `tc-kernel.js`; its card is `tc-ui.js` |
-| The Surface in 3D | `figure.js` and `figure-*.js`, `gl3*.js`, `surface-*.js`, `printed-shapes.js`, `torus-print.js`, `rim.js`, `blur3.js`; the page's own figure, painted, `skin-sheet.js` with `skin-map.js`, `skin-rigid.js` and `skin-cut.js`; the print it wears as a rule and not as a picture, `skin-print.js` and on the card `skin-shaders.js`; a print that is a picture, read off the nearest copies, `printed-near.js`; how large its pictures are, `plan-surface.js` | `figure.js` (what stands where), `gl3.js` (draws it) |
+| The Surface in 3D | `figure.js` and `figure-*.js`, `gl3*.js`, `surface-*.js`, `printed-shapes.js`, `torus-print.js`, `rim.js`, `blur3.js`; the page's own figure, painted, `skin-sheet.js` with `skin-map.js`, `skin-rigid.js` and `skin-cut.js`; the print it wears as a rule and not as a picture, `skin-print.js` and on the card `skin-shaders.js`; a print that is a picture, read off the nearest copies, `printed-near.js`; how large its pictures are, `plan-surface.js`; how they come from the engine's canvas in WebKit, `canvas-bytes.js` | `figure.js` (what stands where), `gl3.js` (draws it) |
 | Unfold and Zip it up | `unfold*.js`, `zip*.js`, `vendor/folding/`, `vendor/zipper/`; the surfaces that open in their print (`printed-unfold.js`): `handle-*.js`, `double-*.js`, `triple-domain.js` with two and three holes, `hyp-pillow-domain.js` | `unfoldview.js`, `zipview.js` |
 | Motion | `loop.js`, `ahead.js`, `frame-clock.js`, `rhythm.js`, `vendor/motion/`, `pattern-gestures.js`, `hand-chart.js`, `wheel-*.js`, `release.js`, `slide.js` | `loop.js` |
 | Play | `play-*.js` | `play-controller.js` |
@@ -109,7 +109,7 @@ The largest engine, some hundred and forty files, from the page down to the card
 | The shaders | `fluid-shaders-*.js`, a subject a file; the tables by name are `fluid-shaders-display.js`, `fluid-shaders-sim.js` and `fluid-sphere-shaders.js` |
 | The piece of surface | `fluid-domain.js`, and `fluid-domain-*.js`; how finely it is kept, `fluid-quality.js`, `fluid-ppt.js`, `fluid-child-plan.js` |
 | The jets | `jets.js` lays them on a piece: `jet-look.js`, `jet-anchors.js`, `jet-nozzles.js`, `jet-packets.js`; their inks `ink-palette.js`, `stream-ink.js` |
-| How much a device gets | `governor.js`, `governor-device.js`, `governor-window.js`, by the levers of `plan-fluid.js` and its family and `plan-governor.js` |
+| How much a device gets | `governor.js`, `governor-device.js`, `governor-window.js`, by the levers of `plan-fluid.js` and its family and `plan-governor.js`; what a card that stays late is given past its class, `plan-late.js` |
 
 ## Where a change goes
 

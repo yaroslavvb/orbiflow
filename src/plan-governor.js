@@ -52,19 +52,21 @@ function rowOf(row, isPhone, gpuClass) {
   }
 }
 
-/** Return the hardware-validated knob preset for Tier 0 (`full`), Tier 1 (`balanced`), or Tier 2 (`smooth`). */
+/** Return the hardware-validated knob preset for Tier 0 (`full`), Tier 1 (`balanced`), Tier 2 (`smooth`), or Tier 3 (`least`). */
 export function tierPreset(tier, { baseIters = 14, isPhone = false } = {}) {
   const iters0 = Number.isFinite(baseIters) && baseIters > 0 ? baseIters : rowOf(BASE_ITERS, isPhone);
   // Each knob by the level, in one record made at each call, its fields in the order the governor walks them: levels 1
-  // and 2 (`low`) part from level 0 (`full`, and any other value), and level 2 (`t2`) from level 1 where it differs.
-  // Three knobs are the same at every level.
-  const low = tier === 2 || tier === 1, t2 = tier === 2;
+  // to 3 (`low`) part from level 0 (`full`, and any other value), levels 2 and 3 (`t2`) from level 1 where they differ,
+  // and level 3 (`least`) from level 2 in the size of the fluid's picture. Two knobs are the same at every level.
+  const least = tier === 3, t2 = tier === 2 || least, low = tier === 1 || t2;
   return {
     'fluid.pressureIters': low ? (t2 ? 5 : 6) : iters0,
     'fluid.dyeAdvect': low ? 'semilag' : 'maccormack',
     'fluid.shutterTaps': low ? 4 : 8,
     'fluid.stepRate': 1,
-    'fluid.drsScale': 1,
+    // (.38 of the pixels, whatever the pane: levels 1 and 2 draw a picture of one size and cost a small card the same.
+    // Who is ever given this level: plan-late.js)
+    'fluid.drsScale': least ? 0.62 : 1,
     'fluid.displayFilter': t2 ? 'bilinear' : 'catmull',
     'fluid.cuspCadence': low ? (t2 ? 'zoom' : 'half') : 'auto',
     // (fewer taps, in two passes as at tier 0: 8 and 9 of them lay 72 moments at equal distances over the step, 6
@@ -239,7 +241,7 @@ export const LEVERS = Object.freeze({
       tier: [0, 1, 2, 3],
       baseIters: [undefined, null, NaN, Infinity, '14', -1, 0, 1, 10, 14],
     },
-    odd: 'the phone\'s fallback of the base (10 on a phone, 14 elsewhere) is not reached from the page: the governor hands the base it resolved, which there is its caller\'s or the knob\'s, a positive number; the same fallback is written a second time where the base is resolved (src/governor.js:216 at df5c945, the lever baseIters; in this module the two read one row since the levers\' wave 3, BASE_ITERS). Three knobs are the same at every level: fluid.stepRate 1, fluid.drsScale 1 and chain.blurPasses 2. The default isPhone = false of the head is never taken here: a view\'s phone flag is a boolean. Level 2\'s fluid.displayFilter \'bilinear\' is put back to \'catmull\' for the sizes of the grids by the fluid, unless its class is mobile_low (src/fluid-gl.js 846-849 at df5c945, lane A\'s gridDisplayFilter)',
+    odd: 'the phone\'s fallback of the base (10 on a phone, 14 elsewhere) is not reached from the page: the governor hands the base it resolved, which there is its caller\'s or the knob\'s, a positive number; the same fallback is written a second time where the base is resolved (src/governor.js:216 at df5c945, the lever baseIters; in this module the two read one row since the levers\' wave 3, BASE_ITERS). Two knobs are the same at every level: fluid.stepRate 1 and chain.blurPasses 2 (and until level 3, of Wed 23 Dec 2026, fluid.drsScale 1). The default isPhone = false of the head is never taken here: a view\'s phone flag is a boolean. Level 2\'s fluid.displayFilter \'bilinear\' is put back to \'catmull\' for the sizes of the grids by the fluid, unless its class is mobile_low (src/fluid-gl.js 846-849 at df5c945, lane A\'s gridDisplayFilter)',
   },
   reasons: {
     from: 'src/governor.js:171-175,331',

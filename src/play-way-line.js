@@ -10,7 +10,6 @@ import { reversed } from './play-keep.js';
 import { inv, mul, apply, slideOn, matDiff, unitPt } from './hyp.js';
 import { tilesWithin } from './tile-walk.js';
 import { cusped } from './tree.js';
-import { scene } from './pattern.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { describeIso } from './tc-group.js';
 import { rosetteLap } from './play-own-line.js';
@@ -54,7 +53,7 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
   function lineOfPath(way, baseLine) {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B' || !way) return null;
-    const { meta } = buildOrbifoldWays(m), { kind, param } = way;
+    const { kind, param } = way, { meta } = buildOrbifoldWays(m, kind, false);
     switch (kind) {
       case 'deg': return lineAtAngle(m, way.deg, baseLine);
       case 'horo': return lineOfHoro(m, horoFeature(meta, param));
@@ -79,8 +78,8 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     if (m.kind !== 'H') return null;
     const level = onHalfPlane(m) ? horoUp(deps.page.view.uhpAngle || 0) : null;
     if (level && !cusped(m.st)) return level;
-    const sc = scene(m, 6, { cache: false }), cusp = cuspNear(sc, f) || cuspNear(sc, null);
-    return cusp && cusp.X ? { horo: true, X: cusp.X.slice(), sense: 1, len: horoPeriod(m, cusp.X) } : level;
+    const cusp = cuspNear(m, f) || (f !== null && cuspNear(m, null));
+    return cusp ? { horo: true, X: cusp.X.slice(), sense: 1, len: horoPeriod(m, cusp.X) } : level;
   }
 
   function lineOfOrbit(m, target) {

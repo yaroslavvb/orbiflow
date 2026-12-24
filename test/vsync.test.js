@@ -221,6 +221,31 @@ test('the address: sync=direct draws inside the browser\'s call, sync=probe also
   assert.match(syncTitle(createSyncMonitor().stats(), { ahead: true }), /drawn ahead and its handover timed: a skip is a picture handed to the browser more than 5\.3 ms after the frame's time.*still not shown cannot be seen from a page/);
 });
 
+test('the mark that asks when a picture was shown is never drawn, and no mark is a layer of its own', (t) => {
+  // (Chrome tells when a text was painted whether or not its layer faces the screen. What faces it gets a tile painted for
+  // every picture; what is positioned gets a layer, and the browser lists all the page's layers again. The section "sync
+  // mark" counts both in the browser's own trace.)
+  const old = globalThis.PerformanceObserver;
+  t.after(() => { if (old) globalThis.PerformanceObserver = old; else delete globalThis.PerformanceObserver; });
+  globalThis.PerformanceObserver = class { static supportedEntryTypes = ['element']; observe() {} };
+  const made = [], on = [];
+  const doc = { body: { appendChild(el) { on.push(el); } }, createElement: (tag) => { const el = { tag, style: {}, kids: [], at: {}, appendChild(c) { el.kids.push(c); }, remove() {}, setAttribute(k, v) { el.at[k] = v; } }; made.push(el); return el; } };
+  const probe = createPresentationProbe(() => {}, { doc });
+  probe.set(true);
+  for (let n = 1; n <= 9; n++) probe.mark(n);
+  const rules = (el) => Object.fromEntries(el.style.cssText.split(';').filter(Boolean).map((r) => r.split(/:(.*)/).map((x) => x.trim())));
+  const [host] = on, marks = made.filter((el) => el !== host);
+  assert.deepEqual([on.length, marks.length, host.kids.length, host.kids[8].at.elementtiming], [1, 8, 9, 'fnsync9']);
+  assert.deepEqual([rules(host).transform, rules(host)['backface-visibility']], ['rotateY(180deg)', 'hidden']);
+  for (const el of marks) {
+    const r = rules(el);
+    assert.equal(r.position, undefined);
+    for (const k of ['transform', 'opacity', 'will-change', 'z-index']) assert.equal(r[k], undefined, k);
+    // (the newest mark stands where the oldest did, inside the holder's 8 by 8 px: one outside it is never painted)
+    assert.deepEqual([r.display, r.height, r['margin-bottom']], ['block', '6px', '-6px']);
+  }
+});
+
 test('merged skips keep callback delay paired with the largest handover', () => {
   for (const lag of [0, 2.5, 13, undefined, -1, 14, NaN]) {
     const mon = createSyncMonitor();

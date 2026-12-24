@@ -1,6 +1,7 @@
-// guesthelp.js — Accessible help-popover toggle, rAF opacity cross-fade, and cone-point mark overlay for Surface guest views (Zip/Unfold).
+// guesthelp.js — Accessible help-popover toggle, rAF opacity cross-fade, a guest's making in turns, and cone-point mark overlay for Surface guest views (Zip/Unfold).
 
 import { markPath, marked } from './marks.js';
+import { requestFrame, cancelFrame } from './ahead.js';
 
 const GUEST_MARK_PX = 20;
 const GUEST_MARK_R = 6.2;
@@ -65,6 +66,21 @@ export function fade(parts, ms, done = null) {
   set(0);
   id = requestAnimationFrame(tick);
   return finish;
+}
+
+/** How long after its press a guest waits for the card to have made its programs, ms. Then all else stands still for them, as it did before. */
+export const PROGRAMS_WITHIN_MS = 1500;
+
+/**
+ * What a guest takes to make, in turns: a piece of it to a frame of the page, which goes on drawing meanwhile and answers a hand.
+ * Until Wed 23 Dec 2026 the press of Unfold or Zip it up made it all, and the page stood still for 80 to 420 ms on his machines.
+ *   work   a generator: it yields after each piece, and is given true there where the rest is wanted at once
+ *   -> { now, drop }   now(): all that is left, at once;   drop(): no more of it
+ */
+export function inTurns(work) {
+  const turn = () => { id = work.next(false).done ? 0 : requestFrame(turn); }, drop = () => { cancelFrame(id); };
+  let id = requestFrame(turn);
+  return { drop, now() { drop(); while (!work.next(true).done); } };
 }
 
 /**

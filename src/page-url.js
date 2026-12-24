@@ -5,7 +5,7 @@
 //   touch()                 the same for what a hand changes many times a second: once it has changed no more for REST_MS, and both pictures rest
 //   flush()                 it is written now, whatever moves: the page is about to be left, or its address to be read
 //   waits()                 is there a change that waits to be written?
-//   addressNow()            the address of what is on the screen, written already or waiting to be
+//   addressNow()            the address of what is on the screen, written already or waiting to be; while it waits, no older than REST_MS
 //   fullAddress()           what it would be now
 //   openLook(model, hash)   a surface, as an address has it
 //   noteFresh(v)            a surface has opened with no address: how it stands is what a bare one shows
@@ -66,6 +66,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     return parts.disc && (parts.disc.hasHand() || parts.disc.moving()) ? REST_MS : 0;
   }
   function address() {
+    told.at = -Infinity;
     const ms = patternMoves(performance.now());
     if (ms) askAgain(ms); else write();
   }
@@ -78,10 +79,17 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   }
   function flush() { if (page.view.m) write(); }
   const waits = () => addrTimer !== 0;
+  // The meters ask at every step of a slider and of a pinch, and to put an address together takes a millisecond and more:
+  // while one waits, its words are made four times a second at most, and at once after a choice.
+  let told = { at: -Infinity, m: null, words: '' };
   function addressNow() {
     // (a slider in motion leaves the figure's layout for later, page-cuts.js: it is not made for this)
-    if (waits() && !page.figure.layoutStale) { try { return fullAddress(); } catch { /* then the one last written */ } }
-    return page.layout.addrLast;
+    if (!waits() || page.figure.layoutStale) return page.layout.addrLast;
+    const now = performance.now(), m = page.view.m;
+    if (now - told.at >= REST_MS || told.m !== m) {
+      try { told = { at: now, m, words: fullAddress() }; } catch { return page.layout.addrLast; }
+    }
+    return told.words;
   }
   function write() {
     clearTimeout(addrTimer); addrTimer = 0;

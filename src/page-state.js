@@ -107,6 +107,7 @@ export function createPageState() {
       eyeAt: null,                          // where the eye stood when the dashed line of a cut to come was drawn
       eyeSeen: null,                        // the eye's last place, as text: another one is a turn of the Surface
       guestEye: null,                       // tells the guest that the eye has moved
+      guestOnce: null,                      // paints the print and turns the eye, with the guest drawn once for the two (unfoldview.js, once)
       guestFrame: null,                     // the frame that the guest asks the camera for: { c, r }
       guestFigure: null,                    // a figure of the guest's own, drawn in place of the page's: { view, layout }
       guestOpaque3: false,                  // the guest covers the figure, which is then not drawn

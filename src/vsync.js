@@ -1144,10 +1144,15 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   const known = () => (trusted() ? lastShown : serial);      // (the browser's word of a picture comes 70 ms after it)
   const witness = () => (trusted() ? 'shown' : serial - lastHanded <= 90 ? 'handover' : 'clock');
   const fpsLine = (now = 0) => (serial < 0 ? 0 : wholeRate(now - lostAt > RECENT_MS ? acc.full() : acc.fps(known())));
-  /** The counts by runs, as they were before the account: what the governor goes by. */
+  /**
+   * The counts by runs, as they were before the account: what the governor goes by. And of the account the pictures lost but for
+   * those the page's own script cost: late frames side by side are one run, however many pictures each of them costs (plan-late.js, arrears).
+   * `short`: what share of a picture's time the screen itself takes from each: at 90 Hz one is drawn in every second refresh, 22.2 ms, and
+   * the account counts a third of a picture lost with it, by no fault of the card.
+   */
   const runStats = () => ({
     frames: n, shown, skips: runs, hitches, clockSkips, inTimeSkips: trust ? inTime : 0, gpuShownSkips: trust ? gpuShown : 0,
-    by: witness(),
+    lost: acc.skips() - causeCounts['work-overrun'], short: serial < 0 ? 0 : Math.max(0, div * 1000 / hz / acc.place() - 1), by: witness(),
   });
   const cursor = () => ({
     generation, serial, eventSeq, frames: n, skips: acc.skips(), hitches, slow, lostRefreshes, onsetSkips, webkitBegunLate,
@@ -1386,18 +1391,21 @@ export function parseSyncConfig(search = '', hash = '') {
 export function createPresentationProbe(shown, { doc = typeof document !== 'undefined' ? document : null, prefix = 'fnsync' } = {}) {
   const PO = typeof PerformanceObserver === 'function' ? PerformanceObserver : null;
   if (!doc || !PO || !(PO.supportedEntryTypes || []).includes('element')) return null;
-  let host = null, on = false, k = 0, color = 'rgb(127,127,127)';
+  let host = null, on = false, k = 0;
   const pool = [];
   function ensure() {
     if (host || !doc.body) return !!host;
     host = doc.createElement('div');
     host.setAttribute('aria-hidden', 'true');
     host.className = 'sync-probe';
-    host.style.cssText = 'position:fixed;left:0;top:0;width:8px;height:8px;overflow:hidden;contain:strict;pointer-events:none;z-index:2147483000';
+    // (turned away from the screen, so never drawn, and no tile is painted for it. The browser still tells when the mark's frame was
+    // shown, because the picture changes in that frame: for one in which nothing changes it gives the moment it found that out)
+    host.style.cssText = 'position:fixed;left:0;top:0;width:8px;height:8px;overflow:hidden;contain:strict;pointer-events:none;z-index:2147483000;transform:rotateY(180deg);backface-visibility:hidden';
     for (let i = 0; i < 8; i++) {
       const el = doc.createElement('span');
       el.textContent = '.';
-      el.style.cssText = `position:absolute;left:0;top:0;font:6px/6px ui-monospace,Menlo,monospace;color:${color}`;
+      // (one over the other in the flow: a positioned mark is a layer of its own, and with each new one the browser lists the whole page's layers again)
+      el.style.cssText = 'display:block;height:6px;margin-bottom:-6px;font:6px/6px ui-monospace,Menlo,monospace';
       pool.push(el);
     }
     doc.body.appendChild(host);
@@ -1416,7 +1424,6 @@ export function createPresentationProbe(shown, { doc = typeof document !== 'unde
   return {
     get on() { return on; },
     set(v) { on = !!v; if (!on && host) { host.remove(); host = null; pool.length = 0; } },
-    tint(r, g, b) { color = `rgb(${r},${g},${b > 127 ? b - 1 : b + 1})`; for (const el of pool) el.style.color = color; },
     mark(n) {
       if (!on || !ensure()) return;
       const el = pool[k++ & 7];

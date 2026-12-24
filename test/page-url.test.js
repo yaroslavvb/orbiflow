@@ -16,6 +16,7 @@ const nothing = () => new Proxy(() => null, { get: (_, k) => (k === Symbol.toPri
 function pageAt(run) {
   let T = 1000, id = 0;
   const due = new Map(), was = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: performance.now, history: globalThis.history, location: globalThis.location };
+  let puts = 0;
   const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true };
   globalThis.setTimeout = (f, ms) => { due.set(++id, { f, at: T + ms }); return id; };
   globalThis.clearTimeout = (k) => due.delete(k);
@@ -26,7 +27,7 @@ function pageAt(run) {
     const page = createPageState();
     page.view.m = decode('k=246');
     const parts = {
-      cuts: { ensureLayoutFresh() {} }, about: { about: null },
+      cuts: { ensureLayoutFresh() { puts++; } }, about: { about: null },
       layout: { shown3: () => says.surface, defaultTabOf: () => 'pattern' },
       stage: { wheeling: () => says.wheel, view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } },
       disc: { hasHand: () => says.hand, moving: () => says.disc, deep: () => null, viewOffset: () => [0, 0], RpxBase: () => 300 },
@@ -52,7 +53,7 @@ function pageAt(run) {
     const change = () => { page.view.patZoom *= 1.001; };
     url.address();
     written.length = told.length = 0;
-    return run({ page, url, says, written, told, go, change, waiting: () => due.size });
+    return run({ page, url, says, written, told, go, change, waiting: () => due.size, made: () => puts });   // (`made`: how often an address has been put together)
   } finally {
     globalThis.setTimeout = was.setTimeout; globalThis.clearTimeout = was.clearTimeout; performance.now = was.now;
     for (const k of ['history', 'location']) if (was[k] === undefined) delete globalThis[k]; else globalThis[k] = was[k];
@@ -162,6 +163,19 @@ test('the telemetry is told the address of what is on the screen, written or not
   assert.equal(url.addressNow(), url.fullAddress());
   says.wheel = false; go(600);
   assert.equal(url.addressNow(), page.layout.addrLast);
+}));
+
+test('asked at every step of a slider or a pinch, the address is put together four times a second at most, and at once after a choice', () => pageAt(({ page, url, says, go, change, made }) => {
+  let steps = 0;
+  says.disc = true; change(); url.touch();
+  const from = made();
+  go(2000, () => { change(); url.touch(); steps++; assert.equal(url.addressNow(), url.addressNow()); });
+  const puts = made() - from;
+  assert.ok(steps >= 119 && puts >= 7 && puts <= 9, `${steps} steps, put together ${puts} times`);
+  change(); url.address();                                              // (a print, a chart, a cut: chosen in the middle of the motion)
+  assert.equal(url.addressNow(), url.fullAddress());
+  change(); page.view.m = decode('k=333');                              // (another surface is on the screen, and its own choice has not come yet)
+  assert.equal(url.addressNow(), url.fullAddress());
 }));
 
 test('the telemetry\'s question does not have a slider\'s figure made before its time', () => pageAt(({ page, url, written, go, change }) => {

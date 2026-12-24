@@ -65,7 +65,7 @@ const APPLE_KEYS = /Mac|iPhone|iPad|iPod/.test((typeof navigator !== 'undefined'
 const TOPLINE_HINT = ` ${APPLE_KEYS ? '\u2318D' : 'Ctrl+D'} puts this line away, and brings it back.`;
 const FPS_W = 412, FPS_H = 16;
 const METER_INTERVAL_MS = 150, METER_MAX_AGE_MS = 250;
-const QUALITY_NAMES = ['high', 'medium', 'low'];
+const QUALITY_NAMES = ['high', 'medium', 'low', 'lowest'];
 const FIDELITY_POLL_MIN_MS = 120;
 const FIDELITY_IDLE_POLL_MIN_MS = 1000;
 const SCREEN_KEY = 'orbiflow-sync-screen';
@@ -208,6 +208,8 @@ export function createPageMeter(deps) {
   // A painter can leave and return while its last completed query stays
   // in the snapshot. Each painter owns a timer and a separate fence ring.
   const gpuCursors = new Map();
+  // What the card took for its pictures, by its own word, since the governor last asked (takeCardMs).
+  let cardSum = 0, cardCount = 0;
   let viewSwitchStartAt = nowMs();
   let viewSwitchPending = false;
   const isMobile = () => (deps.getIsMobile ? !!deps.getIsMobile() : SYNC_ANDROID);
@@ -321,7 +323,10 @@ export function createPageMeter(deps) {
         if (id > 0 && id !== cur.timer.queryId + 1) cur.timer.overrunRun = 0;
         cur.timer.queryId = id || 0;
         if (gm.gpuSampleOverWall || ms === 0) cur.timer.overrunRun = 0;
-        else if (syncMon.noteGpuOverrun(now, ms, budgetMs, cur.timer, gm.gpuSampleIssuedAt)) added = true;
+        else {
+          cardSum += ms; cardCount++;
+          if (syncMon.noteGpuOverrun(now, ms, budgetMs, cur.timer, gm.gpuSampleIssuedAt)) added = true;
+        }
       }
     }
     if (Number.isFinite(gm.gpuFenceSeq) && gm.gpuFenceSeq > cur.fence) {
@@ -754,8 +759,8 @@ export function createPageMeter(deps) {
       try { q = governor.snapshot(); } catch { /* (the governor is made further down: not yet) */ }
     }
     if (!q || !qualityName(q)) return '';
-    const who = q.mode === 'manual' ? 'held there by the address (tier=)' : q.mode === 'locked' ? 'this device draws everything in full' : 'the page lowers the detail by itself while frames come late, and raises it again';
-    return ` Quality: ${qualityName(q)} (level ${q.tier + 1} of 3; ${who}).`;
+    const who = q.mode === 'manual' ? 'held there by the address (tier=)' : q.mode === 'locked' && q.tier === 0 ? 'this device draws everything in full' : 'the page lowers the detail by itself while frames come late, and raises it again';
+    return ` Quality: ${qualityName(q)} (level ${q.tier + 1} of ${Math.max(3, q.tier + 1)}; ${who}).`;
   }
 
   function syncLatencyMeta() {
@@ -925,11 +930,6 @@ export function createPageMeter(deps) {
     meterPal = dark
       ? { ink: '#ececf0', muted: '#9a9aa6', faint: '#6e6e7a', warn: '#f08a4b', bad: '#f46b6b', ok: '#5fd08a', screen: '#6aa9ff' }
       : { ink: '#1a1a1f', muted: '#62615a', faint: '#8a8a93', warn: '#c2500a', bad: '#c82333', ok: '#1f8a4c', screen: '#1d6fd8' };
-    if (syncProbe) {            // (the mark that asks when a frame was shown is drawn one step from the page's own colour)
-      let bg = null;
-      try { for (const el of [document.body, rootEl]) { const c = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(getComputedStyle(el).backgroundColor || ''); if (c && c[4] !== '0') { bg = c; break; } } } catch { bg = null; }
-      if (bg) syncProbe.tint(Number(bg[1]), Number(bg[2]), Number(bg[3])); else syncProbe.tint(dark ? 16 : 250, dark ? 16 : 250, dark ? 18 : 248);
-    }
     paintLatency(true);
   }
 
@@ -1023,6 +1023,12 @@ export function createPageMeter(deps) {
     triggerImmediateProbe: probes.triggerImmediateProbe,
     scheduleGlErrorCheck,
     noteGpuMetrics,
+    /** What the card took for a picture since the last call, in ms, on the average; 0 where the browser told nothing of it. */
+    takeCardMs() {
+      const ms = cardCount > 0 ? cardSum / cardCount : 0;
+      cardSum = 0; cardCount = 0;
+      return ms;
+    },
     clearFidelityReadbackTimer,
     ensureFidelityGlAttached,
     runFidelityReadback,

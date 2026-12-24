@@ -2,6 +2,7 @@
 // fluid.
 
 import { createTex2D } from './gl-utils.js';
+import { bytesOf } from './canvas-bytes.js';
 
 // The shutter uses units 0 and 1. Keep the print on its own unit for every moment, including the sharp
 // frame. A transparent texel leaves the torus plain and the patch sampler complete on all other figures.
@@ -26,8 +27,11 @@ export function createTorusTile(gl, changed) {
       } else gl.bindTexture(gl.TEXTURE_2D, tex);
       if (source && tex) {
         // The first row is y = 0. The same canvas can carry a fresh picture every frame.
+        // (in WebKit as bytes, while it runs: the canvas itself holds the page up there, canvas-bytes.js)
+        const bytes = bytesOf(source);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        if (bytes) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+        else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
         gl.generateMipmap(gl.TEXTURE_2D);
       }
     } finally { gl.activeTexture(gl.TEXTURE0); }

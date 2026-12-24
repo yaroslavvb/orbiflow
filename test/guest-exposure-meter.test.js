@@ -34,7 +34,7 @@ const SHARP = { ok: true, on: true, blurActive: false, moments: 0, gap: 0, trave
 const OFF = { ok: true, on: false, blurActive: false, moments: 0, gap: 0, travel: 45.5, capped: false, why: 'off' };
 
 /** A page with one pane open, whose view turns by `stepPx` css px a frame and says `info` of each frame. */
-function spin({ pane = 'unf', stepPx = 41, info = undefined, frames = 12, led = false, gpu = null } = {}) {
+function spin({ pane = 'unf', stepPx = 41, info = undefined, frames = 12, led = false, gpu = null, clear = false, figure = { blurActive: false, taps: 0 } } = {}) {
   let q = [0, 0, 0, 1];
   const unfOpen = pane === 'unf', zipOpen = pane === 'zip';
   const canvas = { width: PANE.bw, height: PANE.bh, clientWidth: PANE.cw, clientHeight: PANE.ch };
@@ -43,6 +43,7 @@ function spin({ pane = 'unf', stepPx = 41, info = undefined, frames = 12, led = 
     canvas: () => canvas,
     state,
     onTorus: () => pane === 'unf' && gpu?.printed,
+    clear: () => clear,
     getGpuMetrics: () => gpu?.guest && { source: `gl3-${pane}`, ...gpu.guest },
     ...(info === undefined ? {} : { blurInfo: () => (typeof info === 'function' ? info() : info) }),
   });
@@ -79,7 +80,7 @@ function spin({ pane = 'unf', stepPx = 41, info = undefined, frames = 12, led = 
       veiled: () => ({ on: false, frames: 0 }),
       camera: () => ({ q, zoom: 1, margin: 1.02 }),          // (the eye that leads the Unfold view when it is led)
       rect: () => ({ width: PANE.cw, height: PANE.ch }),
-      blurInfo: () => pane === 'gl3' ? info : { blurActive: false, taps: 0 },
+      blurInfo: () => pane === 'gl3' ? info : figure,
     }),
     getPaneBridge: () => ({ on: false, getGl: () => null }),
     getPane: () => null,
@@ -289,6 +290,14 @@ test('Unfold led by the Surface\'s eye: the picture in the pane is still the Unf
   assert.equal(even.maxScore, 0);
 });
 
+
+test('before the journey\'s first step the sheet is clear and the figure alone is in sight: a turn there is the Surface\'s, whatever the sheet\'s renderer last said', () => {
+  const exposed = { blurActive: true, moments: 6, taps: 12, steps: 2, samples: 72 }, turn = (info, figure, clear) => spin({ led: true, stepPx: 24, info, figure, clear });
+  assert.equal(turn(SHARP, exposed, true).ghostFrames, 0);
+  assert.ok(turn(softOf(46, 0.99), undefined, true).ghostFrames >= 8, 'and a figure drawn sharp is counted');
+  assert.ok(turn(SHARP, exposed, false).ghostFrames >= 8, 'once the sheet is in sight its own renderer is asked');
+  assert.equal(spin({ clear: true, gpu: { guest: { fboPasses: 17 } } }).source, 'gl3', 'and what the card was asked for is the Surface\'s too');
+});
 
 test('a live but hidden Jets simulation cannot supply the GPU counters for a surface turn', () => {
   // M5 *532 with Unfold at .9, both guest renderers, their stage fallback and a visible split.
