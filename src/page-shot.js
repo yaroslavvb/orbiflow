@@ -30,7 +30,8 @@ export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFlui
     if (resetLodGov()) page.pane.dirty2 = true;
     fluid.stepForShot(box, k);
     if (page.pane.dirty2 || preScene || last.blurred || last.reproj || last.dark !== isDark() || (fluidy() && fluid.getOverlayDirty())) {
-      page.pane.dirty2 = false; fluid.setOverlayDirty(false);
+      // (a Surface that wears the print takes it from the loop's own picture, and has none yet where one was due: it stood bare for good)
+      page.pane.dirty2 &&= page.print.torusMode === 'paint'; fluid.setOverlayDirty(false);
       if (isFluidBare()) draw2BareFluid(); else draw2(preScene, null);
       if (!isFluidBare() && !fluidy()) pageFidelity.sampleNonFluidFidelity();
       last.blurred = false;
