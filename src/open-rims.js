@@ -2,10 +2,10 @@
 // through itself. Pure: no DOM; `createRailPass` is handed the stage's context.
 //
 // The closed figure has them in its own mesh (gl3-figure.js, lay), which is gone when it opens. A mirror's rim is the open tile's border there: so its rail goes with
-// the tile, and thins away as that comes to lie flat, where the print has the mirror as the pattern has it. The other line belongs to the closed figure alone, and is
-// gone as soon as the sheets that crossed there have parted.
+// the tile, and thins away as that comes to lie flat, where the print has the mirror as the pattern has it. The other line goes with the place where the sheet passes
+// through itself (open-crossing.js); until that has been found it is the closed figure's, and is gone as soon as the sheets that crossed there have parted.
 //
-//   createRails(rims, seams)   rims: [{ points (of a mesh), closed }], seams: [{ points: [[x, y, z]], closed }] (where the closed mesh has them)
+//   createRails(rims, seams)   rims: [{ points (of a mesh), closed }], seams: [{ points: [[x, y, z]], closed, much }] (where they are now; much: how thick, of 1, which it is without)
 //        -> { verts, tri, lay(mesh, rail, seam, color) }, or null where there is neither. verts: laid out as the figure's own (gl3.js, STRIDE), for its own program
 //   createRailPass(gl)         -> draw(rails, mesh, rail, seam, color): the buffers on the card; the program is the caller's
 
@@ -31,8 +31,8 @@ export function createRails(rims, seams = []) {
   function lay({ pos: P, norm: N }, rail, seam, color) {
     const p = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0];
     let o = 0;
-    for (const { points, closed } of lines) {
-      const n = points.length, held = typeof points[0] !== 'number', thick = held ? seam : rail;
+    for (const { points, closed, much = 1 } of lines) {
+      const n = points.length, held = typeof points[0] !== 'number', thick = held ? seam * much : rail;
       const take = (i, out) => { if (held) { out[0] = points[i][0]; out[1] = points[i][1]; out[2] = points[i][2]; } else { const k = 3 * points[i]; out[0] = P[k]; out[1] = P[k + 1]; out[2] = P[k + 2]; } };
       let ux = 0, uy = 0, uz = 0, tx = 0, ty = 0, tz = 1;
       for (let i = 0; i < n; i++) {

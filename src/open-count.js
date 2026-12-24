@@ -7,6 +7,7 @@
 //        copies, shown        how many tiles there will be, and how many are out by now: the first tile is one of them, and none is before the copies come
 //        layers, layer        in how many turns they come, and which one is the last to have set off
 //        bad                  how many points of the mesh, or copies, have no place now
+//        cross                of the red line where the sheet passes through itself (open-crossing.js, told)
 //        outlines             of the lines between the copies (open-edges.js): { of, n, far, near, whole, capped }
 //             of, n           all the sides of all the copies, and how many of those are drawn by now
 //             far, near       in a disc, whose radius is 1: how far out they go on the side where they go farthest, and on the one where they go least far. (0 on the plane and on the globe)
@@ -31,6 +32,7 @@ export function countOf(shape, t, tile) {
     get triangles() { return mesh.at(t).tri.length / 3; },
     get shown() { return tile > 0 ? out().length : 0; },
     get layer() { return tile > 0 ? steps.filter(({ t0 }) => t0 < made).length : 0; },
+    get cross() { return (tile > 0 ? null : shape.crossing?.told(t)) ?? { lines: 0, length: 0, alpha: 0, at: [] }; },
     get bad() { const { pos, norm } = mesh.at(t); return lost(pos) + lost(norm) + out().filter(([, M]) => lost(M)).length; },
     get outlines() {
       const drawn = out().filter(([i]) => i > 0 && (shape.runsOut ? AWAY[plan.depth(i)] ?? 0 : 1) > 0), reach = new Float64Array(PARTS);
