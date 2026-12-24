@@ -20,7 +20,7 @@
 // An end: { kind: 'point' (a cone point, a cusp; a corner of a plate) | 'cuff' (one of a handle's two) | 'mirror' | 'open' (a funnel's
 // waist) | 'cross' | 'crown' (a mirror with corners) }.
 
-import { apply, inv, mcross, mdot, mul, tx, rot, unitPt, dist, footOn, reflect, I3, ROT_PI } from './hyp.js';
+import { apply, inv, mcross, mdot, mul, tx, rot, unitPt, dist, footOn, reflect, slideRound, I3, ROT_PI } from './hyp.js';
 import { glue } from './pants.js';
 
 const len2 = (v) => mdot(v, v), less = (v) => [-v[0], -v[1], -v[2]];
@@ -92,17 +92,16 @@ export function frontOf(model) {
 
 /**
  * The corners of a crown about its top pair of pants, in that pair's own coordinates, and the lines between them. They stand round the neck (the
- * pair's end 0: a cuff, or a cone point), and `u` says where: along the cuff from its in-foot, or the angle back from the seam there, so that seam 1
- * is at 0, seam 2 half a turn on, and the front between them.
+ * pair's end 0: a cuff, a cone point, or a cusp), and `u` says where: along the cuff from its in-foot, or the angle back from the seam there, so that seam 1
+ * is at 0, seam 2 half a turn on, and the front between them. (Round a cusp the angle is a stretch of its horocycle of length 1.)
  */
 function ringOf(st, geo, y, k) {
-  const H = geo.hex[y], end = H.end[0], home = inv(geo.M[y]), cone = end.kind !== 'cuff', turn = cone ? (2 * Math.PI) / end.order : end.len;
-  if (cone && !(end.order < Infinity)) return null;
+  const H = geo.hex[y], end = H.end[0], home = inv(geo.M[y]), cusp = end.kind === 'cusp', cone = end.kind !== 'cuff', turn = cusp ? 1 : cone ? (2 * Math.PI) / end.order : end.len, tip = cusp ? end.X : end.P;
   // (the frame at the neck: at the cuff's in-foot along the cuff, or at the cone point along seam 2, the x axis)
-  const N = cone ? tx(Math.asinh(end.P[0])) : end.K, Ni = inv(N);
-  const uOf = (P) => { const p = apply(Ni, P); return cone ? turn / 2 - Math.atan2(p[1], p[0]) : Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, p[0] / p[2]))); };
+  const N = cusp ? I3 : cone ? tx(Math.asinh(end.P[0])) : end.K, Ni = inv(N);
+  const uOf = (P) => { if (cusp) return turn / 2 + P[1] / mdot(P, tip); const p = apply(Ni, P); return cone ? turn / 2 - Math.atan2(p[1], p[0]) : Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, p[0] / p[2]))); };
   /** The motion that takes what stands at u to u + du. */
-  const by = (du) => mul(mul(N, cone ? rot(-du) : tx(du)), Ni);
+  const by = (du) => (cusp ? slideRound(tip, -du) : mul(mul(N, cone ? rot(-du) : tx(du)), Ni));
   const Q = st.crowns[k].corners.map((j) => {
     const h = geo.corner[j], e = geo.hex[h.y].end[h.i], P = apply(mul(home, geo.M[h.y]), e.kind === 'cusp' ? e.X : e.P), u = uOf(P), n = Math.round(-u / turn);
     return { order: st.corners[j], u: u + n * turn, P: n ? apply(by(n * turn), P) : P };
@@ -111,14 +110,14 @@ function ringOf(st, geo, y, k) {
   const line = (j) => across2(around(j).P, around(j + 1).P);
   /** Where a seam from the neck meets the side after the corner j: at the foot of the perpendicular from the neck, but well inside the side. */
   const middle = (j) => {
-    const a = around(j).u, b = around(j + 1).u, n = line(j), room = 0.1 * (a - b), p = cone ? null : across2(end.n, n), x = cone ? footOn(end.P, n) : p && unitPt(mcross(n, p));
+    const a = around(j).u, b = around(j + 1).u, n = line(j), room = 0.1 * (a - b), p = cone ? null : across2(end.n, n), x = cone ? footOn(tip, n) : p && unitPt(mcross(n, p));
     let u = x ? uOf(x) : (a + b) / 2;
     u = Math.max(b + room, Math.min(a - room, u + turn * Math.round(((a + b) / 2 - u) / turn)));
     // (the line square to the cuff at u, or the ray from the cone point)
-    const r = apply(N, cone ? [-Math.sin(turn / 2 - u), Math.cos(turn / 2 - u), 0] : [Math.cosh(u), 0, Math.sinh(u)]);
+    const r = cone ? apply(by(u - turn / 2), [0, 1, 0]) : apply(N, [Math.cosh(u), 0, Math.sinh(u)]);
     return { order: 0, u, P: unitPt(mcross(r, n)) };
   };
-  return { m, turn, by, around, line, middle, neck: cone ? null : end.n, free: cone || st.cuts[st.pants[y][0].c].crown === undefined, foot1: cone ? end.P : end.a, foot2: cone ? end.P : end.b };
+  return { m, turn, by, around, line, middle, neck: cone ? null : end.n, free: cone || st.cuts[st.pants[y][0].c].crown === undefined, foot1: cone ? tip : end.a, foot2: cone ? tip : end.b };
 }
 
 /**
@@ -262,9 +261,9 @@ function tableOf(src, dst, even) {
   });
   return { m, src: lines, dst, T, keep };
 }
-/** The two halves of a crown share the seams at its first and its last corner but one (from the neck: `c` 1 for a cuff, 0 for a cone point): the back's corners there are made to weigh as the front's. */
+/** The two halves of a crown share the seams at its first and its last corner but one (from the neck: `c` 1 for a cuff, 0 for a cone point): the back's corners there are made to weigh as the front's. (A cusp's is one point of the light cone on both.) */
 function weighAlike(A, B, c) {
-  const norm = (t) => Math.sqrt(Math.abs(len2(t))), scale = (k, f) => { B.T[k] = B.T[k].map((x) => x * f); };
+  const norm = (t) => (Math.abs(len2(t)) < 1e-9 * t[2] * t[2] ? Math.abs(t[2]) : Math.sqrt(Math.abs(len2(t)))), scale = (k, f) => { B.T[k] = B.T[k].map((x) => x * f); };
   for (const k of new Set([0, c])) scale(k, norm(A.T[k]) / norm(B.T[k]));
   for (const [near, end] of [[c, c + 1], [0, A.m - 1]]) scale(end, mdot(A.T[near], A.T[end]) / mdot(B.T[near], B.T[end]));
 }

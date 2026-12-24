@@ -254,6 +254,8 @@ export function openEndsOf(pose) {
     }
     const on = ([u, v]) => [p.c[0] - u, p.c[1], p.c[2] + v];
     for (const hn of (p.plate && p.plate.horns) || []) end(on(hn.mouth), on(hn.tip), 1, HORN_FADE);
+    // (a cusp in the middle of a plate stands out of it as gl3-mesh.js draws it there, emitLocalSpike)
+    for (const ic of (p.plate && p.plate.interiorCones) || []) if (ic.cusp) end(ic.base, ic.tip, 1.35, CUSP_FADE);
     if (p.shape === 'tube' && p.tube) {
       const tb = p.tube, { put } = tubePlace(p);
       for (const { rim, way, foot } of tubeRims(tb)) rim.far.forEach((far, i) => { const a = rim.mid(i), to = (z) => put([tb.waistR * Math.cos(a), tb.waistR * Math.sin(a), way * z]); if (far) end(to(foot + rim.high), to(foot + rim.high + HORN_LEN), 1, HORN_FADE); });
