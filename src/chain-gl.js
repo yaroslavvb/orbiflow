@@ -72,7 +72,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   let compileJob = null;
   const cancelAsyncJobs = () => {
     if (compileJob) { compileJob.cancel(); compileJob = null; }
-    laterDraws.length = 0;
+    laterDraws.length = 0; underNext = null;
     chartShutter.forget(); fieldPrograms.forget();
   };
   const glCanvas = document.createElement('canvas');
@@ -526,8 +526,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // that comes before it is drawn sharp: linked in the first frame that asked for it, it held that one for 75 to 98 ms.
   const chartShutter = programsApart([[FLOW_CHART_VS, FLOW_ECHART_FS]], ([program]) => {
     flowEChartP = program;
-    // (its two passes, each in a turn: into a picture in light, and onto the canvas as long as nothing is shown there)
-    return ['light', 'canvas'].map((way) => () => { if (way !== 'canvas' || !active) drawFirst(gl, emptyVao, program, { into: kindOf(way) }); });
+    // (its two passes, each in a turn: into a picture in light, and onto the canvas; where one is shown there, under the next at rest: firstDraw)
+    return ['light', 'canvas'].map((way) => () => {
+      const draw = () => drawFirst(gl, emptyVao, program, { into: kindOf(way) });
+      if (way === 'canvas' && active) laterDraws.push({ name: 'flowEChart', way, draw }); else draw();
+    });
   });
   // The fields that the folding painter has drawn here (renderToFbo, bandField and lineField; domain-gl.js, bakeField and bakeLines).
   const fieldPrograms = programsApart([[BAND_FIELD_VS, BAND_FIELD_FS], [BAND_FIELD_DOT_VS, BAND_FIELD_FS], [BAND_FIELD_VS, LINE_FIELD_FS]], (programs) => {
@@ -928,18 +931,34 @@ export function createChainGL(overlayCanvas, opts = {}) {
     told = { kind, chart, alone, folds, isBall, names: kind ? programsOfScene({ kind, alone, ...parts }) : new Set() };
     for (const one of dueNow(laterDraws.splice(0))) turnsOf(gl).add({ ...one, last: false });
   }
+  let underNext = null;      // a first draw onto the shown canvas: the next picture at rest is painted over it (beginPicture)
   /**
-   * One more first draw, with a program that the picture had no need of: one to a call, and none while the card is at one. For a page
-   * that rests. (Onto the canvas only while no picture is shown there: the browser would show the empty canvas.) True while there may be more.
+   * One more first draw, with a program that the picture had no need of: one to a call, and none under a hand or while the card is at one.
+   * For a page that rests. True while there may be more. What another chart or print has for a picture that moves comes first, the
+   * shutters and then the folding painter's: it is a hand's first move there that would wait, 130 to 290 ms.
+   * (None is made by itself onto a canvas that is shown, for the browser would show the empty canvas. What a picture at rest draws with has
+   * its first draw there in one, as it is pressed. With a shutter none such draws: so the page paints its picture again, over that draw.)
    */
   function firstDraw() {
     if (!ready || lost) return false;
     const turns = turnsOf(gl);
-    if (turns.busy()) return true;
-    const i = laterDraws.findIndex(({ way }) => way !== 'canvas' || !active);
-    if (i < 0) return false;
-    turns.add(laterDraws.splice(i, 1)[0]);
+    if (isUnderHand() || turns.busy()) return true;
+    const isFree = ({ way }) => way !== 'canvas' || !active, take = (isOne) => { const i = laterDraws.findIndex(isOne); return i < 0 ? null : laterDraws.splice(i, 1)[0]; };
+    let one = take((it) => isShutter(it.name) && isFree(it));
+    if (!one && !underNext && (underNext = take(({ name }) => isShutter(name)))) { onShadersReady(); return true; }
+    one ||= take((it) => isFolding(it.name) && isFree(it)) || take(isFree);
+    if (!one) return false;
+    turns.add(one);
     return turns.busy();
+  }
+  /** A picture begins, whole, on the canvas. */
+  function beginPicture(isMoving) {
+    if (underNext && !isMoving && !isUnderHand() && !turnsOf(gl).busy()) {
+      underNext.draw();
+      underNext = null;
+      turnsOf(gl).sent();
+    }
+    gpuTimer.beginFrame(isMoving);
   }
 
   /** The gated shutter's own targets, at the size and the scales the pools were prepared for last. */
@@ -1765,7 +1784,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     render(args) {
       if (!ensureReady()) return false;
       lastSphereArgs = null; lastSphereFaceSize = 0; lastArgs = args;
-      gpuTimer.beginFrame(Boolean(args && args.motion && args.motion.open > 0));
+      beginPicture(Boolean(args && args.motion && args.motion.open > 0));
       try { return drawFrame(args); } finally { gpuTimer.endFrame(); }
     },
     renderSphere(args) {
@@ -1777,7 +1796,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       const { W, H, dpr } = args;
       ensureCanvasActive(Math.max(2, Math.round(W * dpr)), Math.max(2, Math.round(H * dpr)));
       const lowTier = lowTierNow();
-      gpuTimer.beginFrame(Boolean(args && args.motion && args.motion.open > 0));
+      beginPicture(Boolean(args && args.motion && args.motion.open > 0));
       let info;
       try { info = spherePass.render({ ...args, lowTier }); } finally { gpuTimer.endFrame(); }
       if (!info) return false;
@@ -1839,7 +1858,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       gpuTimer.beginFrame(Boolean(args && args.motion && args.motion.open > 0));
       try { return blurCanvas2D(args); } finally { gpuTimer.endFrame(); }
     },
-    beginGpuFrame: (isMoving = false) => gpuTimer.beginFrame(isMoving),
+    beginGpuFrame: (isMoving = false) => beginPicture(isMoving),
     endGpuFrame: () => gpuTimer.endFrame(),
     getGpuMetrics: () => gpuTimer.getMetrics(),
     resetGpuMonitor: () => gpuTimer.resetTimer(),

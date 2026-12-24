@@ -792,6 +792,46 @@ test('the painter\'s first draws are made one at a time, those that the picture 
   assert.ok(rest.length > 20 && rest.every(({ into: kind }) => kind !== 'canvas'), `${rest.length} more, and the browser would have shown an empty canvas`);
 });
 
+// (in Safari's engine on an M4 the band was pressed, two seconds went by, and the first move of a finger there stood for 295 ms)
+test('the other charts\' shutters come first at rest, and what they draw on the canvas under a picture that lies over it: a hand\'s first move in another chart waits for neither', async (t) => {
+  let asked = 0, hand = false;
+  const { gl, turns, next, chain } = onColdCard(t, { onReady: () => { asked++; }, isUnderHand: () => hand }), kindsOf = () => { next(); return turns.splice(0).flatMap(({ drew }) => drew.map(({ into }) => into)); };
+  chain.foresee(QUOTIENT);
+  chain.open();
+  await isMade(chain);
+  chain.setVisible(true);
+  kindsOf();
+  const rest = async () => { for (const until = performance.now() + 9000; chain.firstDraw() && performance.now() < until;) await new Promise((r) => setTimeout(r, 4)); };
+  const paint = () => {                                                                // (what is drawn for the first time before each time that the canvas is wiped: a first draw wipes its own pixel, the picture all of it)
+    const { clear } = gl, laid = [];
+    gl.clear = (...a) => { laid.push(...kindsOf(), 'wiped'); return clear.apply(gl, a); };
+    assert.ok(chain.render({
+      W: 900, H: 700, dpr: 1, cx: 450, cy: 350, Rpx: 330, scaleE: 100, kind: 'H', chart: 'disc', ground: '#000000', edge: '#333944', ink: '#dddddd', ribbon: 0.075, collar: [], byF: [], rims: [],
+      colors: ['#335588', '#cc6622'], selC: new Set(), selK: new Set(), n: 2, orders: [2, 3], cones: [], lines: [], sceneR: 4, motion: null, drsTier: 0,
+    }));
+    gl.clear = clear;
+    return laid.slice(0, 3);
+  };
+  asked = 0;
+  assert.ok(chain.firstDraw());
+  assert.deepEqual(kindsOf(), [String(gl.SRGB8_ALPHA8)], 'the shutter of the other charts, into a picture in light');
+  await rest();
+  assert.equal(asked, 1, 'and the page is asked for its picture, once');
+  assert.ok(!kindsOf().includes('canvas'), 'nothing is drawn on the canvas by itself');
+  hand = true;
+  assert.deepEqual([paint()[0], chain.firstDraw(), kindsOf().length], ['wiped', true, 0], 'under a hand nothing is made, there or elsewhere');
+  hand = false;
+  assert.deepEqual(paint(), ['canvas', 'wiped', 'wiped'], 'at rest it is, and the picture lies over it');
+  await rest();
+  assert.equal(asked, 2, 'the flat plane\'s has the next');
+  assert.deepEqual([paint(), paint()[0], chain.firstDraw(), asked], [['canvas', 'wiped', 'wiped'], 'wiped', false, 2]);
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  chain.prepareChartShutter();                                                         // (the projective chart's and Riemann's sphere's, begun once a flat pattern is up)
+  for (let i = 0; i < 4; i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+  await rest();
+  assert.deepEqual([kindsOf(), paint(), chain.firstDraw()], [[String(gl.SRGB8_ALPHA8)], ['canvas', 'wiped', 'wiped'], false], 'and theirs too');
+});
+
 // (a finger from 0.4 s on: the strands were up at 0.65 s, and what the folding painter needs held the card for four more steps of 55 to 195 ms under it)
 test('what only the folding painter needs is not made under a hand that moves the picture, but when it lets go', async (t) => {
   let hand = true;
