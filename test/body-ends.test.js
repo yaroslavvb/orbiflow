@@ -7,7 +7,7 @@ import { decode, doCut, endTokens, makeModel, pan, preview, setLen, setTw, settl
 import { parseSignature } from '../src/signature.js';
 import { areaOfState, keyOf } from '../src/tree.js';
 import { closedBody } from '../src/body-mesh.js';
-import { bodyAfter, bodyFor, createTiles, inHexagons, placesOf, standOn } from '../src/body-map.js';
+import { bodyAfter, bodyFor, createTiles, fits, inHexagons, placesOf, standOn } from '../src/body-map.js';
 import { cutBody, endAt, loopOn, namesOn, standAt } from '../src/body-cut.js';
 import { sidesOver } from '../src/body-tiles.js';
 import { createHypPillowMesh, hypPillowDomain } from '../src/hyp-pillow-domain.js';
@@ -27,6 +27,21 @@ test('the sheet is sewn as the pattern has it, whatever ends the surface has, an
     const m = makeModel(parseSignature(sig)), B = bodyFor(m), { base } = B;
     assert.equal(alone(base, base.weld).length, open, `${sig}: the closed body`);
     assert.equal(alone(B, B.twin).length, open, `${sig}: the body on its reference`);
+  }
+});
+
+test('a cross-cap is lit by its own outside on either side of the line where it passes through itself', () => {
+  // (there the sheet comes back with its other side out. Its two sides lit as one, the light along the line came to nothing: a bright wedge, and a black triangle beside it)
+  for (const [sig, most] of [['oxx', 0.002], ['ox', 0.002], ['xxx', 0.01]]) {
+    const { X, N, tri } = bodyFor(makeModel(parseSignature(sig)));
+    let beside = 0, all = 0;
+    for (let j = 0; j < tri.length; j += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => p3(X, tri[j + k])), u = b.map((x, k) => x - a[k]), v = c.map((x, k) => x - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n);
+      // (seen from outside the triangles run clockwise: they are counter-clockwise in the pattern)
+      all += l;
+      if ([0, 1, 2].some((k) => -n.reduce((s, x, q) => s + x * N[3 * tri[j + k] + q], 0) < Math.SQRT1_2 * l)) beside += l;
+    }
+    assert.ok(beside < most * all, `${sig}: ${((100 * beside) / all).toFixed(2)} % of it is lit from more than 45 degrees beside`);
   }
 });
 
@@ -79,6 +94,30 @@ test('the picture may be moved: the page then stands on another pair of pants, a
       }
     }
     assert.ok(address !== 'k=ooo' || stood.size > 1);
+  }
+});
+
+test('the page may make a cut ready on a copy of the model, before he presses: it is the cut he gets, though he has moved the picture meanwhile', () => {
+  for (const [sig, a, b] of [['oo', 'a', 'b'], ['ooo', 'A', 'c'], ['o33', '0', 'A'], ['3333', '0', '1']]) {
+    const m = makeModel(parseSignature(sig)), B = bodyFor(m), was = JSON.stringify(m.st), next = { ...m }, press = (x) => { const tok = endTokens(x); doCut(x, tok.end(a), tok.end(b)); };
+    press(next);
+    const ready = cutBody(bodyAfter(B, m, next), next), at = Float64Array.from(inHexagons(ready, next));
+    assert.equal(JSON.stringify(m.st), was, `${sig}: the model he is looking at has been changed`);
+    pan(m, [0, 0], [-0.7, 0.2]); settle(m); pan(m, [0, 0], [-0.6, 0.3]); settle(m);
+    const before = { ...m };
+    press(m);
+    // the same pairs of pants; and each point of the body shows the place of them that it was made for, and that a body made at the press shows there
+    const late = cutBody(bodyAfter(B, before, m), m), Q = inHexagons(ready, m), then = inHexagons(late, m), spot = (C, i) => { const { y, par } = C.tiles.list[C.tile[i]]; return [y, par, ...p3(C.X, i).map((x) => Math.round(1e7 * x))].join(); };
+    assert.ok(!ready.afresh && fits(ready, m) && ready.sides.length === late.sides.length, sig);
+    const there = new Map(Array.from({ length: late.n }, (_, i) => [spot(late, i), i]));
+    let same = 0;
+    for (let i = 0; i < ready.n; i++) {
+      assert.ok(dist(p3(Q, i), p3(at, i)) < 1e-5, `${sig}: point ${i} is ${dist(p3(Q, i), p3(at, i))} from where it was made`);
+      const o = there.get(spot(ready, i));
+      if (o !== undefined && dist(p3(Q, i), p3(then, o)) < 1e-5) same++;
+    }
+    // (counted from another pair of pants a point here and there is drawn onto a line along another edge)
+    assert.ok(same > 0.99 * ready.n, `${sig}: ${same} of ${ready.n} points are as the press has them`);
   }
 });
 

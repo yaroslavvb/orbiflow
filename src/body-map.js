@@ -409,12 +409,16 @@ function ready(body, model) {
     // (a slider changes the hexagons of the pants beside its cut, and no other)
     return { hexagons: hexagonsOf(body, { st: other, geo: geometry(other) }), pants: [...new Set(geo.sides[c].map((q) => q.y))] };
   };
+  let well = null;
   const joints = Object.keys(st.cuts).filter((c) => isJoint(st.cuts[c])), { n } = body, go = (settings) => {
+    // (no finer since it was last looked at)
+    if (settings === own && well === body) return;
     for (let round = 0, fresh = null; round < ROUNDS; round++) {
       const marked = tooCoarse(body, settings, fresh, settings === own && round < 2);
       if (!marked.size || body.n + marked.size > (settings === own ? MOST : FOR_SLIDERS * body.base.n) || (settings !== own && marked.size * SHARE > body.n)) break;
       ({ body, fresh } = halve(body, marked));
     }
+    if (settings === own) well = body;
   };
   go(own);
   // (its own setting again after the others: a triangle that was well as a whole need not be so in its parts)

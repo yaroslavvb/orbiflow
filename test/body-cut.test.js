@@ -26,7 +26,7 @@ const kept = new Map(), opened = new Map();
 const at = (address) => { if (!kept.has(address)) kept.set(address, (() => { const m = decode(address); return { m, B: bodyFor(m) }; })()); return kept.get(address); };
 /** That body opened along the cuts of its model, made once too. */
 const cutAt = (address) => { if (!opened.has(address)) { const { m, B } = at(address); opened.set(address, cutBody(B, m)); } return opened.get(address); };
-const p3 = (A, i) => A.subarray(3 * i, 3 * i + 3);
+const p3 = (A, i) => A.subarray(3 * i, 3 * i + 3), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const places = (B, m, whole = false) => placesOf(B, m, { places: new Float64Array(3 * B.n), whole }).places;
 
 /** The areas of the triangles as they lie in the pattern, each told in its own hexagon (a back one from behind): their sum, and how many are turned over. */
@@ -196,7 +196,7 @@ function underOf({ X, tri }, x) {
   for (let j = 0; j < tri.length; j += 3) {
     if (Math.abs(X[3 * tri[j]] - x[0]) > 0.3 || Math.abs(X[3 * tri[j] + 1] - x[1]) > 0.3) continue;
     const v = [tri[j], tri[j + 1], tri[j + 2]], [a, b, c] = v.map((i) => p3(X, i)), g = [0, 1, 2].map((k) => b[k] - a[k]), h = [0, 1, 2].map((k) => c[k] - a[k]), d = [0, 1, 2].map((k) => x[k] - a[k]);
-    const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], gg = dot(g, g), gh = dot(g, h), hh = dot(h, h), all = gg * hh - gh * gh;
+    const gg = dot(g, g), gh = dot(g, h), hh = dot(h, h), all = gg * hh - gh * gh;
     if (!(all > 1e-12 * gg * hh)) continue;
     const s = (dot(d, g) * hh - dot(d, h) * gh) / all, t = (dot(d, h) * gg - dot(d, g) * gh) / all, w = [1 - s - t, s, t];
     if (Math.min(...w) < -1e-6) continue;
@@ -287,9 +287,9 @@ test('the pieces stand apart by an even gap, and closed they are the body', () =
     const C = cutAt(address), shut = standAt(C, C.open, 0, new Float64Array(3 * C.n)), open = standAt(C, C.open, 1, new Float64Array(3 * C.n));
     assert.ok(shut.every((x, i) => x === C.X[i]));
     for (const c of cuts) {
-      // (point by point the one rim stands over the other, as far from it everywhere: also where the cut is no plane curve, and goes in at one hole of the body and out at another)
-      const [a, b] = C.sides.filter((x) => x.c === c), off = Math.max(...a.rim.map((i, k) => Math.abs(Math.hypot(...[0, 1, 2].map((q) => open[3 * b.rim[k] + q] - open[3 * i + q])) - C.open.gap)));
-      assert.ok(Math.abs(C.open.gap - 0.12 * C.base.size) < 1e-9 && off < 8e-3, `${address}: cut ${c} opens unevenly, by ${off}`);
+      // (point by point the one rim stands over the other, as far from it everywhere, measured square to the curve: also where the cut is no plane curve, and goes in at one hole of the body and out at another)
+      const [a, b] = C.sides.filter((x) => x.c === c), n = a.rim.length, wide = a.rim.map((i, k) => { const d = sub(p3(open, b.rim[k]), p3(open, i)), t = sub(p3(C.X, a.rim[(k + 1) % n]), p3(C.X, a.rim[(k + n - 1) % n])); return Math.sqrt(dot(d, d) - dot(d, t) ** 2 / dot(t, t)); }), off = Math.max(...wide.map((w) => Math.abs(w - C.open.gap)));
+      assert.ok(Math.abs(C.open.gap - 0.12 * C.base.size) < 1e-9 && off < 0.02 * C.open.gap, `${address}: cut ${c} opens unevenly, by ${off}`);
     }
     // the two sides of every other edge stay together
     const spots = new Map(), rims = new Set(C.sides.flatMap((s) => s.rim.map((i) => C.twin[i])));
@@ -322,11 +322,11 @@ function roundOf(B, m, L) {
 
 test('the loop is found for every two ends that he may choose, whatever the sliders are, and whatever he has cut before', () => {
   // (with several Twists far round at once a cut 7 long and more has a triangle turned over here and there, where the loop goes back by its width. A curve that is not shown has no slider)
-  // (and with a cut about c and B made and joined again, and one about b and A, the hidden pairs of pants of ooo are others, some of them far from the first; `stays` is one 8.59 long that is not joined)
-  for (const [address, twists, most, made = [], stays = 0] of [['k=oo', [0.31, -0.2, 0.44], 1e-6], ['k=ooo', [-0.4, 0.27, 0.5, 0.36, -0.29, 0.18], 1e-6], [ONE, [0.5, -0.5, 0.5, -0.5], 1e-4], ['k=ooo', [], 1e-6, ['cB', 'bA']], ['k=ooo', [0.5, 0.5, -0.5, 0.5], 1e-3, ['Ab'], 1], ['k=o222', [0.3, -0.45, 0.2], 1e-6]]) {
+  // (and with a cut about c and B made and joined again, and one about b and A, the hidden pairs of pants of ooo are others, some of them far from the first; `stays`: cuts 8.59 and 9.16 long that are not joined)
+  for (const [address, twists, most, made = [], stays = 0] of [['k=oo', [0.31, -0.2, 0.44], 1e-6], ['k=ooo', [-0.4, 0.27, 0.5, 0.36, -0.29, 0.18], 1e-6], [ONE, [0.5, -0.5, 0.5, -0.5], 1e-4], ['k=ooo', [], 1e-6, ['cB', 'bA']], ['k=ooo', [0.5, 0.5, -0.5, 0.5], 1e-3, ['ab'], 8.5], ['k=ooo', [0.5, -0.5, 0.5, -0.5], 1e-3, ['aB'], 9], ['k=o222', [0.3, -0.45, 0.2], 1e-6]]) {
     const m = decode(address);
     let { B } = at(address);
-    for (const [a, b] of made) { const before = { ...m }, { id } = doCut(m, endTokens(m).end(a), endTokens(m).end(b)); B = bodyAfter(B, before, m); if (!stays) doJoin(m, id); }
+    for (const [a, b] of made) { const before = { ...m }, { id } = doCut(m, endTokens(m).end(a), endTokens(m).end(b)); B = bodyAfter(B, before, m); if (stays) assert.ok(m.st.cuts[id].len > stays); else doJoin(m, id); }
     const tok = endTokens(m), ends = [...'AaBbCc012'].flatMap((x) => { try { return [tok.end(x) || []].flat(); } catch { return []; } });
     const sliders = address === ONE || stays ? shownCuts(m.st) : Object.keys(m.st.cuts);
     twists.forEach((tw, k) => setTw(m, sliders[k], tw));

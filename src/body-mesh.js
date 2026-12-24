@@ -19,7 +19,7 @@
 //   createKnife({ X, N, P, tri, weld }) -> { n, count, X, N, P, tri, pt(i), each(of), cut(f, which, name), hold(i), mend(), done() }     the mesh, to be cut finer: see below
 //   partedAt(v, m, first) -> triangles     a triangle parted at points on its edges
 //   sewn(X, eps)       -> for each point the first one that stands where it does
-//   litAsOne(X, tri, weld, way) -> the normals of a closed mesh, sewn points lit as one
+//   litAsOne(X, tri, weld, way) -> the normals of a closed mesh, sewn points lit as one (over a cross-cap each with its own side out)
 
 import { DOUBLE, doubleDomain } from './double-domain.js';
 import { TRIPLE, tripleDomain } from './triple-domain.js';
@@ -317,18 +317,35 @@ export function sewn(X, eps = NEARBY) {
   return id;
 }
 
+/**
+ * For each point of a sheet with its edges sewn whether its outside is the outside of the first point that is one with it (1), or that one's inside (−1): over a cross-cap the sheet comes
+ * back with its other side out.
+ */
+function outsides(tri, weld) {
+  const edges = sewnEdges(tri, weld.length, weld), out = new Int8Array(weld.length).fill(1), over = (e) => weld[edges[e.mate].a] === weld[e.a], next = new Map(), join = (a, b, s) => { if (!next.has(a)) next.set(a, []); next.get(a).push([b, s]); };
+  if (!edges.some(over)) return out;
+  for (const e of edges) { const f = edges[e.mate], [a, b, s] = over(e) ? [f.a, f.b, -1] : [f.b, f.a, 1]; join(e.a, a, s); join(e.b, b, s); }
+  const seen = new Set();
+  for (const v of next.keys()) {
+    if (seen.has(weld[v])) continue;
+    const todo = [weld[v]];
+    seen.add(weld[v]);
+    for (const p of todo) for (const [q, s] of next.get(p) ?? []) if (!seen.has(q)) { seen.add(q); out[q] = s * out[p]; todo.push(q); }
+  }
+  return out;
+}
 /** The normals of a closed mesh, its sewn points lit as one. way: 1 where its triangles run counter-clockwise seen from outside, −1 where they run the other way. */
 export function litAsOne(X, tri, weld, way = 1) {
-  const N = new Float64Array(X.length);
+  const N = new Float64Array(X.length), out = outsides(tri, weld);
   for (let j = 0; j < tri.length; j += 3) {
     const a = 3 * tri[j], b = 3 * tri[j + 1], c = 3 * tri[j + 2];
     const x = X[b] - X[a], y = X[b + 1] - X[a + 1], z = X[b + 2] - X[a + 2], u = X[c] - X[a], v = X[c + 1] - X[a + 1], w = X[c + 2] - X[a + 2];
     const p = way * (y * w - z * v), q = way * (z * u - x * w), r = way * (x * v - y * u);
-    for (let k = 0; k < 3; k++) { const i = 3 * weld[tri[j + k]]; N[i] += p; N[i + 1] += q; N[i + 2] += r; }
+    for (let k = 0; k < 3; k++) { const v = tri[j + k], i = 3 * weld[v], s = out[v]; N[i] += s * p; N[i + 1] += s * q; N[i + 2] += s * r; }
   }
   for (let i = 0; i < weld.length; i++) {
     const k = 3 * weld[i], o = 3 * i, l = weld[i] === i ? Math.hypot(N[k], N[k + 1], N[k + 2]) || 1 : 1;
-    N[o] = N[k] / l; N[o + 1] = N[k + 1] / l; N[o + 2] = N[k + 2] / l;
+    for (let q = 0; q < 3; q++) N[o + q] = (out[i] * N[k + q]) / l;
   }
   return N;
 }
