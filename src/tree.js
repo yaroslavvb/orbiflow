@@ -886,11 +886,18 @@ export function tubeView(st, V, flip = det(V) < 0) {
  * pieces(st) -> { of: [piece index of each pair of pants], list: [{ pants: [y], ends: [{ f } | { c }] }] }
  * A piece's ends are its cone points and the visible cuts on its rim, in the order they come round its front (skin-map.js, frontOf): the walk goes on into the
  * next pair of pants where it meets the cut between them, and not after its own ends, so that the figure, which has its ends in this order, can wear the pattern.
+ * A piece with no ends but its handles' has them in the order it always had, every pair of pants' own before the next one's: the three hoops of Klein's surface
+ * (figure-hoops.js) go round the ball by it.
  */
 export function pieces(st) {
   if (st.elementary) return { of: [], list: [{ pants: [], ends: [{ c: 1 }] }] };
   const { sides } = incidence(st);
   const of = new Array(st.pants.length).fill(-1), list = [];
+  const ofHandles = (y, seen) => {
+    seen.add(y);
+    const p = st.pants[y].filter((e) => e.c !== undefined), shown = p.filter((e) => st.cuts[e.c].vis).map((e) => ({ c: e.c, s: e.s }));
+    return [...shown, ...p.filter((e) => !st.cuts[e.c].vis).flatMap((e) => sides[e.c].flatMap((s) => (seen.has(s.y) ? [] : ofHandles(s.y, seen))))];
+  };
   for (let y0 = 0; y0 < st.pants.length; y0++) {
     if (of[y0] >= 0) continue;
     const id = list.length, piece = { pants: [], ends: [] };
@@ -908,6 +915,7 @@ export function pieces(st) {
       }
     };
     walk(y0, 2);
+    if (piece.ends.every((e) => e.s !== undefined)) piece.ends = ofHandles(y0, new Set());
     piece.pants.sort((a, b) => a - b);
     list.push(piece);
   }

@@ -147,18 +147,27 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
   // (the motions that were found to be the pattern's own, from the edges whose places are nearest: a far one's own numbers would say less. An edge goes by one of them if it carries the two ends where they belong)
   // (a motion that was found far from here has no digits left for these points: what it makes of them is then nowhere near, or no point at all)
   const motions = [], carried = (h, D, A) => { const p = carry(h, D); return Math.hypot(p[0] - A[0], p[1] - A[1], p[2] - A[2]) < 0.01 * A[2] && dist(p, A) < 1e-6 + 1e-11 * A[2] * D[2]; }, known = (D, E, A, B, way) => motions.find((h) => h.ok && h.way === way && carried(h, D, A) && carried(h, E, B));
-  /** Is h one of the pattern's motions? Asked at three points beside the edge a b. */
-  const inGroup = (h, a, b, c) => { let yes = 0, no = 0; for (const w of [[0.4, 0.35, 0.25], [0.25, 0.45, 0.3], [0.5, 0.2, 0.3], [0.31, 0.33, 0.36], [0.2, 0.6, 0.2]]) { const x = unitPt([0, 1, 2].map((i) => w[0] * a[i] + w[1] * b[i] + w[2] * c[i])); if (same(x, carry(h, x))) yes++; else no++; if (yes === 3) return true; if (no === 3) return false; } return yes > no; };
+  /** Is h one of the pattern's motions? Asked at three points a good way off the edge it was found at: one is moved by less than it is told by where the triangle beside the edge is a sliver. */
+  const inGroup = (h) => {
+    let yes = 0, no = 0;
+    for (const [x, y] of [[0.13, 0.21], [0.31, -0.17], [-0.22, 0.16], [0.07, -0.3], [0.2, 0.27]]) {
+      const { V, c, s } = h.from, at = unitPt(apply(V, [c * x - s * y, s * x + c * y, Math.hypot(1, x, y)]));
+      if (same(at, carry(h, at))) yes++; else no++;
+      if (yes === 3) return true;
+      if (no === 3) return false;
+    }
+    return false;
+  };
   let glued = 0, free = 0, many = 0, apart = 0;
   const far = (e) => Math.max(P[e.a][2], P[e.b][2]), rows = [...by.values()].map((l) => ({ l, far: Math.max(...l.map(far)) })).sort((a, b) => a.far - b.far).map((x) => x.l);
   for (const l of rows) {
     if (l.length > 2) { many++; continue; }
-    const [e, o] = l, A = P[e.a], B = P[e.b], C = P[e.c], long = dist(A, B);
+    const [e, o] = l, A = P[e.a], B = P[e.b], long = dist(A, B);
     if (!o) {
       free++;
       if (!(long > 1e-6)) continue;
       if (known(A, B, A, B, -1)) continue;
-      const F = stand(A, B), h = { from: F, to: F, way: -1 }, end = roomOf(A), ok = inGroup(h, A, B, C);
+      const F = stand(A, B), h = { from: F, to: F, way: -1 }, end = roomOf(A), ok = inGroup(h);
       if (!ok && end && end === roomOf(B)) { if (!across.has(end)) across.set(end, []); across.get(end).push([e.a, e.b]); continue; }
       motions.push({ ...h, ok });
       if (!ok) say(`a free edge at ${[0, 1, 2].map((k) => (pos[3 * e.a + k] - shape.centre[k]).toFixed(3))} is on no mirror`);
@@ -175,7 +184,7 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
     // (the triangles of the two edges stand on the two sides of the seam: the motion is one that keeps the way round, unless the two edges run the same way)
     const way = back ? 1 : -1;
     if (known(D, E, A, B, way)) continue;
-    const h = { from: stand(D, E), to: stand(A, B), way }, ok = inGroup(h, D, E, P[o.c]);
+    const h = { from: stand(D, E), to: stand(A, B), way }, ok = inGroup(h);
     motions.push({ ...h, ok });
     if (!ok) say(`the seam at ${[0, 1, 2].map((k) => (pos[3 * e.a + k] - shape.centre[k]).toFixed(3))} is sewn by a motion that is none of the pattern's`);
   }
