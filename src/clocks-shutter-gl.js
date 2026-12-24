@@ -218,10 +218,10 @@ export function globeExposure(taps, soft = 0) {
   return { groups, inner: Math.ceil(taps / groups) };
 }
 
-// Bounded upload region + motion-blurred resolution for the transparent sphere overlay (marks/names/rim).
+// Bounded upload region + motion-blurred resolution for the transparent sphere overlay (marks/names).
 // On a full-bleed retina laptop (3410x2164 = 7.38 MP), uploading the entire 2D canvas to WebGL2 every frame
 // stalls WebKit CoreGraphics readback for ~17 ms (dropping Scrolls/Clocks with marks=1 to 30 fps; n-1212-195231).
-// Circular sphere charts (globe=0, projdisc=3, lambert=4) clip all overlay ink to (cx, cy, R) plus the thin rim,
+// Circular sphere charts (globe=0, projdisc=3, lambert=4) clip all overlay ink to (cx, cy, R),
 // and shutter frames are motion-blurred over >= 1.5 CSS px (>= 3 device px), so downsampling > 1.2 MP HiDPI
 // overlays to 1x CSS pixels cuts upload bandwidth 4-8x while leaving rest frames at native 2x DPR.
 export function overlayUploadBounds(mode, W, H, w, h, geom) {

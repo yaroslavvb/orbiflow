@@ -649,7 +649,7 @@ export function clocksPainter(clocksView, { setOn }) {
     draw: (plan, f, d) => {
       const o = f.o;
       // The sphere's canvas above the scrolls contains only the transparent
-      // marks, names and rim. Expose them along with the scrolls.
+      // marks and names. Expose them along with the scrolls.
       if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = f.c2;
       setOn(); clocksView.sync(o);
       return true;

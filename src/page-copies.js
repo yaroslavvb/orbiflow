@@ -133,7 +133,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // sphere its overlay for either)
   layRound(disc, clocksView, (o) => {
     // The sphere's canvas above the scrolls contains only the transparent
-    // marks, names and rim. Expose them along with the scrolls.
+    // marks and names (the rim is laid later, layRound). Expose them along
+    // with the scrolls.
     if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = $('c2');
     clocksSync();
   });
