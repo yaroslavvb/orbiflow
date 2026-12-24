@@ -14,13 +14,13 @@
 //
 //   crossKeyOf(model)             the name of the sheet of such a surface, or null for every other surface
 //   crossSheet(model, tools)      the sheet, as skin-sheet.js keeps it for a surface, or null
-//   crossPlaces(model, sheet, …)  where its points lie in the pattern: { mesh, places }, or null
+//   crossPlaces(model, sheet, …)  where its points lie in the pattern: { mesh, places, from }, or null
 
 import { build } from './figure-layout.js';
 import { pose } from './figure.js';
-import { apply, dist, inv, mcross, mdot, mul, unitPt } from './hyp.js';
+import { ORIGIN, apply, dist, footOn, inv, mcross, mdot, mul, toOrigin, unitPt } from './hyp.js';
 import { cutsOf, featuresOf, makeModel, piecesOf, sigOf } from './model.js';
-import { bandEndsOf, openEndsOf } from './rim.js';
+import { bandEndsOf, leftAt, openEndsOf } from './rim.js';
 import { bandOn, crownChart, cupOn, rimLines, ringOn } from './skin-crown.js';
 import { createSheet } from './skin-cut.js';
 import { cellOf, frontOf, skinMap } from './skin-map.js';
@@ -33,6 +33,9 @@ import { buildUnfold, canUnfold, mapUnfold } from './unfold.js';
 
 /** An edge of the sheet is no longer than this in the pattern, where halving it twice can see to that (skin-sheet.js, LONGEST). */
 const LONGEST = 0.2;
+
+/** Less than this left to see of a point (rim.js, leftAt), and it is gone. */
+const GONE = 1e-3;
 
 const plainSig = (sig) => ({ ...sig, mirrors: sig.mirrors.map(() => []) });
 
@@ -110,7 +113,7 @@ function rimOf(tri, n, leafOf) {
  */
 function sewnOf({ U, piece, pos, tri }, scene) {
   const { cell } = scene.hyp.handle.W, { sides, normals: N } = cell, k = sides.length, n = U.length, hinge = cell.hinge;
-  const flat = (u) => [u[0] / u[2], u[1] / u[2]], onSide = (i, s) => Math.abs(mdot(U[i], N[s])) < 1e-7 * U[i][2], leafOf = (a, b, c) => piece[[a, b, c].find((i) => !onSide(i, hinge)) ?? a];
+  const onSide = (i, s) => Math.abs(mdot(U[i], N[s])) < 1e-7 * U[i][2], leafOf = (a, b, c) => piece[[a, b, c].find((i) => !onSide(i, hinge)) ?? a];
   const groups = new Map(), still = new Set(), sewn = [], mirrors = [], feet = new Map();
   for (const e of rimOf(tri, n, leafOf)) {
     const s = N.findIndex((_, j) => onSide(e.a, j) && onSide(e.b, j)), key = s + '/' + e.leaf;
@@ -119,14 +122,15 @@ function sewnOf({ U, piece, pos, tri }, scene) {
     groups.get(key).edges.push(e);
   }
   const end = (s, t) => { const c = mcross(N[s], N[t]); return unitPt(c[2] < 0 ? [-c[0], -c[1], -c[2]] : c); };
-  /** The points of a side, each once, and how they are met: `to` gives where a point of it is looked for on the other. */
-  const sew = (p, q, spot, other) => {
-    const at = new Map(), a = [], b = [];
-    for (const e of q.edges) for (const i of [e.a, e.b]) at.set(other(i), i);
-    const seen = new Set(), find = (key) => { for (const x of key) if (at.has(x)) return at.get(x); return undefined; };
+  /** How far along the side s a place of the cell is: told in lengths, for toward a point at infinity all places of a flat picture run together. */
+  const along = (s) => { const way = mcross(N[s], footOn(ORIGIN, N[s])); return (u) => Math.asinh(mdot(u, way)); };
+  /** The points of two edges of the sheet, each once, and which of the second is at the same mark as one of the first: the nearest, and no farther off than `off`. apart(m, m2): how far two marks are. */
+  const sew = (p, q, mark, other, apart, off) => {
+    const all = [...new Set(q.edges.flatMap((e) => [e.a, e.b]))].map((i) => [i, other(i)]), near = new Map(), a = [], b = [], seen = new Set();
+    const find = (i) => { if (!near.has(i)) { const m = mark(i); let best = off, at; for (const [j, x] of all) { const d = apart(m, x); if (d < best) { best = d; at = j; } } near.set(i, at); } return near.get(i); };
     let turn = 0;
     for (const e of p.edges) {
-      const x = find(spot(e.a)), y = find(spot(e.b));
+      const x = find(e.a), y = find(e.b);
       if (x === undefined || y === undefined) { still.add(e.a); still.add(e.b); continue; }
       // (two edges that run the same way along are sewn with the other hand)
       if (!turn) { const f = q.edges.find((g) => (g.a === x && g.b === y) || (g.a === y && g.b === x)); if (f) turn = f.a === x ? -1 : 1; }
@@ -134,26 +138,24 @@ function sewnOf({ U, piece, pos, tri }, scene) {
     }
     if (a.length > 1) sewn.push({ a, b, turn: turn || 1, s: p.s });
   };
-  // (a place on the flat cell, and its neighbours in a fine grid: the two leaves' points are the same to the last few bits)
-  const G = 1e6, cells = ([x, y]) => { const X = Math.round(x * G), Y = Math.round(y * G), out = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) out.push((X + i) + ',' + (Y + j)); return out; }, cellAt = ([x, y]) => Math.round(x * G) + ',' + Math.round(y * G);
-  const R = 2e4, inSpace = (i) => { const q = [0, 1, 2].map((c) => Math.round(pos[3 * i + c] * R)), out = []; for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) out.push([q[0] + x, q[1] + y, q[2] + z].join()); return out; }, spaceAt = (i) => [0, 1, 2].map((c) => Math.round(pos[3 * i + c] * R)).join();
+  const onLine = (x, y) => Math.abs(x - y), spot = (i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], inSpace = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), none = { edges: [] };
   for (const g of groups.values()) {
     const { s, leaf, type } = g;
+    const far = along(s), at = (i) => far(U[i]);
     if (type === 'mirror') {
-      const points = [...new Set(g.edges.flatMap((e) => [e.a, e.b]))];
+      const points = [...new Set(g.edges.flatMap((e) => [e.a, e.b]))], way = far(end((s + k - 1) % k, s)) < far(end(s, (s + 1) % k)) ? 1 : -1;
       mirrors.push({ s, points });
       if (!feet.has(s)) feet.set(s, []);
-      const from = end((s + k - 1) % k, s), way = (i) => -mdot(U[i], from);
-      feet.get(s)[leaf] = { points: points.slice().sort((i, j) => way(i) - way(j)), along: way(g.edges[0].b) > way(g.edges[0].a) ? 1 : -1 };
+      feet.get(s)[leaf] = { points: points.slice().sort((i, j) => way * (at(i) - at(j))), along: way * (at(g.edges[0].b) - at(g.edges[0].a)) > 0 ? 1 : -1 };
     } else if (type === 'cuff') {
       const o = [...groups.values()].find((h) => h.type === 'cuff' && h.s > s && h.unit === g.unit && h.leaf === leaf);
-      if (o) sew(g, o, inSpace, spaceAt);
+      if (o) sew(g, o, spot, spot, inSpace, 1e-4);
     } else if (type === 'cross') {
       if (leaf) continue;
-      const A = end((s + k - 1) % k, s), B = end(s, (s + 1) % k), mid = unitPt([A[0] + B[0], A[1] + B[1], A[2] + B[2]]), over = (u) => { const d = -2 * mdot(u, mid); return unitPt([d * mid[0] - u[0], d * mid[1] - u[1], d * mid[2] - u[2]]); };
-      sew(g, groups.get(s + '/1') || { edges: [] }, (i) => cells(flat(over(U[i]))), (i) => cellAt(flat(U[i])));
+      const both = far(end((s + k - 1) % k, s)) + far(end(s, (s + 1) % k));
+      sew(g, groups.get(s + '/1') || none, (i) => both - at(i), at, onLine, 1e-6);
     } else if (type === 'open') for (const e of g.edges) { still.add(e.a); still.add(e.b); }
-    else if (!leaf) sew(g, groups.get(s + '/1') || { edges: [] }, (i) => cells(flat(U[i])), (i) => cellAt(flat(U[i])));
+    else if (!leaf) sew(g, groups.get(s + '/1') || none, at, at, onLine, 1e-6);
   }
   return { sewn, mirrors, still, feet };
 }
@@ -217,6 +219,8 @@ function ringed(sheet, m, parts, map, as) {
   const cut = cutting.done(), { sewn, mirrors, still, feet } = sewnOf(cut, scene), necks = necksOf(m, parts, map), body = cut.U.length, P = new Float64Array(3 * body);
   const lay = (parts, map, P) => cut.U.forEach((u, i) => P.set(apply(parts.from, map.place(u, cut.piece[i])), 3 * i));
   lay(parts, map, P);
+  // (what has faded at the tip of a cusp's needle stays: the rows that go on there are all in one place on the figure)
+  for (let i = 0; i < body; i++) if (leftAt(sheet.ends, [cut.pos[3 * i], cut.pos[3 * i + 1], cut.pos[3 * i + 2]]) < GONE) still.add(i);
   const pos = [cut.pos], tri = Array.from(cut.tri), piece = cut.piece.slice(), rims = mirrors.filter(({ s }) => !necks.some((x) => x.s === s)).map(({ points }) => points), rings = [];
   let n = body;
   for (const neck of necks) {
@@ -237,7 +241,7 @@ function ringed(sheet, m, parts, map, as) {
   const all = new Float32Array(3 * n); { let o = 0; for (const x of pos) { all.set(x, o); o += x.length; } }
   const T = n > 65535 ? Uint32Array.from(tri) : Uint16Array.from(tri), relaxer = createRelaxer({ pos: all, tri: T, sewn, mirrors: rims, still });
   return {
-    pos: all, tri: T, relaxer, n, piece, rings,
+    pos: all, tri: T, relaxer, n, piece, rings, sewn,
     place(m, P) {
       const parts = bodyOf(m), map = skinMap(parts.body, scene, () => 0, as);
       if (!map) return false;
@@ -251,17 +255,24 @@ function ringed(sheet, m, parts, map, as) {
 
 const made = new WeakMap();
 /**
- * Where every point of the sheet lies in the pattern: { mesh: { pos, norm, tri, piece }, places (three numbers a point, in the pattern's home frame) }, or null. cutsOf(model): a word for the way a surface is cut. For each way the
- * sheet is made and settled once: for a surface cut as it is at home by its shape there, else by the first shape asked for.
+ * Where every point of the sheet lies in the pattern: { mesh: { pos, norm, tri, piece }, places (three numbers a point), from }, or null. The places are told in a frame of their own, with their middle at its origin, for there
+ * they have the most digits; `from` carries the pattern's home frame to it. cutsOf(model): a word for the way a surface is cut. For each way the sheet is made and settled once: for a surface cut as it is at home by
+ * its shape there, else by the first shape asked for. middleOf(places): the middle of the disc that holds them.
  */
-export function crossPlaces(model, sheet, cutsOf) {
+export function crossPlaces(model, sheet, { cutsOf, middleOf }) {
   const m = isGeoStale(model) ? { ...model, geo: geometry(model.st) } : model, cuts = cutsOf(m);
   if (!made.has(sheet)) made.set(sheet, new Map());
-  const kept = made.get(sheet), placed = (mesh, m) => { const P = new Float64Array(3 * mesh.n); return mesh.place(m, P) && P.every(Number.isFinite) ? P : null; };
+  const kept = made.get(sheet), placed = (mesh, m) => {
+    const P = new Float64Array(3 * mesh.n);
+    if (!mesh.place(m, P) || !P.every(Number.isFinite)) return null;
+    const W = toOrigin(middleOf(P));
+    for (let i = 0; i < P.length; i += 3) { const [x, y] = apply(W, [P[i], P[i + 1], P[i + 2]]); P[i] = x; P[i + 1] = y; P[i + 2] = Math.hypot(1, x, y); }
+    return { P, W };
+  };
   if (!kept.has(cuts)) {
-    const first = cutsOf(sheet.home) === cuts ? sheet.home : m, mesh = (sheet.shape ? bandMesh : bodyMesh)(sheet, first), P = mesh && placed(mesh, first);
-    kept.set(cuts, P ? { ...mesh, norm: mesh.relaxer.normals(), bent: mesh.relaxer.settle(P) } : null);
+    const first = cutsOf(sheet.home) === cuts ? sheet.home : m, mesh = (sheet.shape ? bandMesh : bodyMesh)(sheet, first), at = mesh && placed(mesh, first);
+    kept.set(cuts, at ? { ...mesh, norm: mesh.relaxer.normals(), bent: mesh.relaxer.settle(at.P) } : null);
   }
-  const mesh = kept.get(cuts), P = mesh && placed(mesh, m);
-  return P ? { mesh, places: mesh.relaxer.relax(P, mesh.bent) } : null;
+  const mesh = kept.get(cuts), at = mesh && placed(mesh, m);
+  return at ? { mesh, places: mesh.relaxer.relax(at.P, mesh.bent), from: at.W } : null;
 }

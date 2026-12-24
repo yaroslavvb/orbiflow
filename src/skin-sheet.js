@@ -178,11 +178,11 @@ function sheetPlaces(model, sheet, key) {
  */
 const placed = {
   H(model, sheet, key) {
-    const got = sheet.cross ? crossPlaces(model, sheet, (m) => foundKeyOf(m, key)) : sheetPlaces(model, sheet, key);
+    const got = sheet.cross ? crossPlaces(model, sheet, { cutsOf: (m) => foundKeyOf(m, key), middleOf }) : sheetPlaces(model, sheet, key);
     if (!got) return null;
-    const { mesh, places } = got, n = places.length / 3, W = toOrigin(middleOf(places)), uv = new Float32Array(2 * n), at = new Float64Array(3 * n);
+    const { mesh, places } = got, n = places.length / 3, W = got.from || toOrigin(middleOf(places)), uv = new Float32Array(2 * n), at = new Float64Array(3 * n);
     let far = 1;
-    for (let i = 0; i < 3 * n; i += 3) { const p = apply(W, [places[i], places[i + 1], places[i + 2]]), k = 1 / (1 + p[2]); uv[2 * i / 3] = p[0] * k; uv[2 * i / 3 + 1] = p[1] * k; at.set(p, i); far = Math.max(far, p[2]); }
+    for (let i = 0; i < 3 * n; i += 3) { const v = [places[i], places[i + 1], places[i + 2]], p = got.from ? v : apply(W, v), k = 1 / (1 + p[2]); uv[2 * i / 3] = p[0] * k; uv[2 * i / 3 + 1] = p[1] * k; at.set(p, i); far = Math.max(far, p[2]); }
     if (!Number.isFinite(far)) return null;
     return { mesh: { pos: mesh.pos, norm: mesh.norm, uv, places: at, tri: mesh.tri, tile: mesh.tile, piece: mesh.piece, cellAt: mesh.U, fade: mesh.fade }, home: inv(W), from: W, reach: Math.acosh(far), wide: Math.sqrt((far - 1) / (far + 1)), sheet };
   },

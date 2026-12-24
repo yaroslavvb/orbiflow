@@ -45,7 +45,7 @@ export const motionBy = (p, q, r, s, turn = 1) => mul(turn > 0 ? frameAt(r, s) :
 
 /** Two of the points, far apart and not too far out: the indices into the list. */
 function farTwo(at, list) {
-  const out = (i) => at(list[i])[2], some = list.map((_, i) => i).filter((i) => out(i) < NEAR), pick = some.length > 1 ? some : list.map((_, i) => i);
+  const all = list.map((_, i) => i), out = list.map((i) => at(i)[2]), limit = Math.max(NEAR, 4 * out.reduce((x, y) => Math.min(x, y), Infinity)), some = all.filter((i) => out[i] < limit), pick = some.length > 1 ? some : all;
   let a = pick[0], b = pick[0];
   for (let round = 0; round < 2; round++) {
     const o = at(list[a]); let most = -1;
@@ -147,14 +147,15 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [] })
     const out = new Float64Array(3 * n), home = M.map((m, w) => (w ? inv(m) : null));
     for (let i = 0; i < n; i++) {
       const c = 3 * cls[i], x = X[c], y = X[c + 1], z = X[c + 2], m = home[word[i]];
-      if (!m) { out[3 * i] = x; out[3 * i + 1] = y; out[3 * i + 2] = z; } else { out[3 * i] = m[0] * x + m[1] * y + m[2] * z; out[3 * i + 1] = m[3] * x + m[4] * y + m[5] * z; out[3 * i + 2] = m[6] * x + m[7] * y + m[8] * z; }
+      if (!m) { out[3 * i] = x; out[3 * i + 1] = y; out[3 * i + 2] = z; } else { const p = m[0] * x + m[1] * y + m[2] * z, q = m[3] * x + m[4] * y + m[5] * z; out[3 * i] = p; out[3 * i + 1] = q; out[3 * i + 2] = Math.hypot(1, p, q); }
     }
     return out;
   }
-  /** The triangles that are turned over: that run the other way round from the most of them. */
-  function turned(P) {
+  /** The triangles that are turned over: that run the other way round from the most of them. (Those that stay as they are laid are not asked: far out toward a cusp they are no larger than what the numbers there leave open.) */
+  function turned(P, stays) {
     const up = [], down = [];
     for (let t = 0; t < tri.length; t += 3) {
+      if (stays[cls[tri[t]]] && stays[cls[tri[t + 1]]] && stays[cls[tri[t + 2]]]) continue;
       const a = 3 * tri[t], b = 3 * tri[t + 1], c = 3 * tri[t + 2], d = P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]);
       if (d > 0) up.push(t); else if (d < 0) down.push(t);
     }
@@ -163,16 +164,16 @@ export function createRelaxer({ pos, tri, sewn = [], mirrors = [], still = [] })
   /** At rest: the places after so many rounds, and after as many more as it takes until no triangle is turned over. */
   function rested(X, state, rounds) {
     go(X, state, rounds, weight);
-    let P = spread(X, state), bad = turned(P);
-    for (let k = 0; k < MORE && bad.length > 40; k++) { go(X, state, STEP, weight); P = spread(X, state); bad = turned(P); }
+    let P = spread(X, state), bad = turned(P, state.stays);
+    for (let k = 0; k < MORE && bad.length > 40; k++) { go(X, state, STEP, weight); P = spread(X, state); bad = turned(P, state.stays); }
     // the few that are left: the points about them, and farther about them each time
     for (let k = 1; k <= MORE && bad.length; k++) {
       let about = new Set(bad.flatMap((t) => [cls[tri[t]], cls[tri[t + 1]], cls[tri[t + 2]]]));
       for (let r = 0; r < k; r++) { const next = new Set(about); for (const c of about) for (let e = room[c]; e < end[c]; e++) next.add(to[e]); about = next; }
       go(X, state, 30 * k, safe, [...about]);
-      P = spread(X, state); bad = turned(P);
+      P = spread(X, state); bad = turned(P, state.stays);
     }
-    for (let k = 0; k < 2 * MORE && bad.length; k++) { go(X, state, STEP, safe); P = spread(X, state); bad = turned(P); }
+    for (let k = 0; k < 2 * MORE && bad.length; k++) { go(X, state, STEP, safe); P = spread(X, state); bad = turned(P, state.stays); }
     return P;
   }
   const frameOf = (places, c) => { const i = 3 * first[c], j = 3 * beside[c]; return frameAt([places[i], places[i + 1], places[i + 2]], [places[j], places[j + 1], places[j + 2]]); };

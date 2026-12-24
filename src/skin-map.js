@@ -471,7 +471,8 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
       break;
     }
     const r = apply(M[q], p || twisted(q, through(table, U, tmp), back));
-    out[0] = r[0]; out[1] = r[1]; out[2] = r[2];
+    // (far out toward a cusp a place's length is a small difference of large numbers: z is told by the other two there)
+    out[0] = r[0]; out[1] = r[1]; out[2] = Math.hypot(1, r[0], r[1]);
     return out;
   }
   const crowns = ends.map((e, i) => (e.kind === 'crown' ? parted(e, cell.ends[at[i]], turn).j : null));
