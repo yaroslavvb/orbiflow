@@ -22,7 +22,7 @@ export function createPageFidelity(deps) {
   const {
     rootEl, fpsBtn, fpsHideBtn, fpsCanvas, c2El, c3El, isDark,
     getDisc, getFluid, getChainGl, getClocksView = null, getMotionPacer, getStage, getPaneBridge, getPane,
-    getPlayCtrl, getFluidInitStats, getFstate, getLodGov,
+    getPlayCtrl, getFluidInitStats, getFstate, getLodGov, getLit,
     getSlideSettleFrames, decSlideSettleFrames, getFrameDrawCount, getLastFrameBlurred,
     isShown2, isShown3, fluidy, activeChart, isRosette,
     getTimes, fitMain, request, onTierInvalidate,
@@ -162,7 +162,7 @@ export function createPageFidelity(deps) {
   });
   const sceneSample = createSceneSample({ meter, paintMode, isMobileFidelityDevice });
   const patternGhost = createPatternGhost({
-    meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags,
+    meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, getLit,
   });
 
   /**
