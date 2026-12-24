@@ -516,6 +516,7 @@
     "src/printed-unfold.js": "unfold",
     "src/print-kinds.js": "ui",
     "src/prints.js": "model",
+    "src/programs-ahead.js": "pane",
     "src/quotient-palette.js": "pane",
     "src/radial-chart.js": "model",
     "src/raf-gate.js": "motion",
