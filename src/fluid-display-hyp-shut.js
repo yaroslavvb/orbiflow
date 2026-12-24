@@ -288,7 +288,8 @@ function runHypPasses(ctx, frame, F, f, p) {
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, outFbo);
     if (outFbo === mainOutFbo) ctx.syncViewport(w, h);
-    else if (boundDisc) gl.clear(gl.COLOR_BUFFER_BIT); // No stale corners on reused targets.
+    // No stale corners on reused targets, and nothing of what they held read back (drawFullscreen, gl-utils.js).
+    gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(fu.uDstInv, 1 / w, 1 / h);
     gl.uniform1i(fu.uSrc, srcFbo.attach(0));
     gl.uniform1f(fu.uSrcLinear, srcLin);

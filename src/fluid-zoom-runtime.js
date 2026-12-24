@@ -397,8 +397,8 @@ export function createZoomRuntime(gl, { emptyVao = null, perf = null, ...spec })
       return resized;
     },
     setPassState() { setPassStateGl(gl, vao); },
-    blit(fbo, w, h = w) {
-      drawFullscreen(gl, fbo, w, h, perfHooks);
+    blit(fbo, w, h = w, over = false) {
+      drawFullscreen(gl, fbo, w, h, perfHooks, over);
       lastFbo = fbo;
     },
     /** A draw that was not a blit: the picture it wrote, and one pass more. */

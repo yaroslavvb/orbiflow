@@ -213,15 +213,15 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
     ({ scene, mips } = entry);
   }
 
-  const drawPass = (fbo, w, h) => drawFullscreen(gl, fbo, w, h, perfHooks);
+  const drawPass = (fbo, w, h, over = false) => drawFullscreen(gl, fbo, w, h, perfHooks, over);
 
-  function runMipPass(p, src, dst) {
+  function runMipPass(p, src, dst, over = false) {
     bindUniforms(gl, p, {
       uTex: { tex: src.tex, unit: 0 },
       uSrcTexelSize: [1 / src.w, 1 / src.h],
       uDstTexelSize: [1 / dst.w, 1 / dst.h],
     });
-    drawPass(dst.fbo, dst.w, dst.h);
+    drawPass(dst.fbo, dst.w, dst.h, over);
   }
 
   function ensureTargets(wPx, hPx) {
@@ -292,7 +292,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
         gl.blendColor(0.5, 0.5, 0.5, 0.5);
         gl.blendFunc(gl.CONSTANT_COLOR, gl.CONSTANT_COLOR);
         gl.useProgram(upsampleP.prog);
-        for (let i = endIdx - 1; i >= startIdx + 1; i--) runMipPass(upsampleP, mips[i], mips[i - 1]);
+        for (let i = endIdx - 1; i >= startIdx + 1; i--) runMipPass(upsampleP, mips[i], mips[i - 1], true);
         gl.disable(gl.BLEND);
       }
 

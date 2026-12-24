@@ -57,7 +57,7 @@ function paintShockVelocity(ctx, frame, out, Vi) {
 
 // The ink of the frame, and coarser copies of it where Riemann's sphere shrinks the plane.
 function mipFlatDye(ctx, frame, F) {
-  const { Ge, euclidChartId, subtypeE, shut, before, wPx, hPx } = frame, gl = ctx.gl;
+  const { Ge, euclidChartId, subtypeE, shut, before } = frame, gl = ctx.gl;
   const shownDyeObjE = ctx.displayDye();
   // The zoom patch only covers a finite part of the plane. At infinity
   // even the lean pass needs the parent tile's coarsest mip levels.
@@ -66,7 +66,7 @@ function mipFlatDye(ctx, frame, F) {
   const canMipE = euclidChartId === RIEMANN_ID && (poleMip || (!F.zoomChildOn && frame.tierR < 2)) &&
     shownDyeObjE?.tex && typeof gl.generateMipmap === 'function' && gl.LINEAR_MIPMAP_LINEAR;
   const linMipObjE = canMipE && !frame.overlay && subtypeE === 'wallpaper'
-    ? prepareLinMip(ctx, shownDyeObjE, fluidDarkMode(frame.dark, frame.args?.jets), gl.REPEAT, F.mainOutFbo, wPx, hPx)
+    ? prepareLinMip(ctx, shownDyeObjE, fluidDarkMode(frame.dark, frame.args?.jets), gl.REPEAT)
     : null;
   F.shownDyeObjE = shownDyeObjE;
   F.linMipObjE = linMipObjE;
@@ -202,13 +202,13 @@ export function renderEuclideanBranch(ctx, frame, out) {
     : parentGridE;
 
   // the picture
+  mipFlatDye(ctx, frame, F);
   beginTwoDBloomScene(ctx, frame, out, !!(currentDomain.frieze || currentDomain.rosette || euclidChartId !== PLANE_ID || frame.overlay), fidelityGridE.centerPpt);
   F.skipSymFold = !!(flag('fluid.fusePasses') && !currentDomain.frieze);
   F.displayEP = ctx.displayEP;
   F.mainOutFbo = sceneFboOf(out);
   if (out.shockActive && out.shockPassRef) out.shockVelFn = () => paintShockVelocity(ctx, frame, out, Vi);
   const flow = measureFlatFlow(ctx, frame, Vi);
-  mipFlatDye(ctx, frame, F);
   try {
     if (flow.canFlowBlurE) exposeFlatFlow(ctx, frame, F, flow);
     else exposeFlatOnce(ctx, frame, F);

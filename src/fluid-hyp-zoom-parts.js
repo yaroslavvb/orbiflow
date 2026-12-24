@@ -97,7 +97,7 @@ export function createCoarseSplat(gl, dyeFmt) {
       gl.useProgram(blitP.prog);
       gl.uniform1i(blitP.u.uSrc, fbo.attach(0));
       gl.uniform2f(blitP.u.uDstInv, 1 / w, 1 / h);
-      rt.blit(dyeFbo, w, h);
+      rt.blit(dyeFbo, w, h, true);
       gl.disable(gl.BLEND);
     },
 
