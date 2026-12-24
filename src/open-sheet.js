@@ -182,6 +182,37 @@ function pointAt(plane, L, s) {
 }
 
 /** A leaf cut along the straight way (in its standard frame) from its point `pole` as far as it goes through its point `aim`: no triangle has points on both sides of it. `on`: for each point the number of the line it is on, this one's being `line` */
+/** Two sides of the tile that a glide brings one onto the other, and that bend by less than this where they meet, a ratio of lengths, are meant to be one straight side. */
+const BENDS = 0.2;
+/**
+ * The place nearest to p of the flat plane that lies on the line of a glide which brings one corner of the tile to the next, and that one to the one after; null where there is no such glide, or it is far.
+ * (The Klein bottle's tile is a triangle: one of its sides is two such, and was bent in its middle by seven degrees, for the middle of the figure's front lay beside the line)
+ */
+function onGlide(plane, ways, p) {
+  const K = ways.length, step = (k) => mul(ways[(k + 1) % K], plane.inv(ways[k])), half = (a, b) => [0, 1, 2].map((i) => (a[i] + b[i]) / 2);
+  let best = null;
+  for (let k = 0; k < K; k++) {
+    const h = step(k), next = step((k + 1) % K);
+    if (!(det(h) < 0) || h.some((v, i) => Math.abs(v - next[i]) > 1e-3 * (1 + Math.abs(v)))) continue;
+    // (half-way between a place and where the glide brings it is a place of its line, and twice the glide goes along that)
+    const c = plane.unit(apply(ways[k], p)), to = plane.unit(apply(h, c)), far = plane.unit(apply(h, to)), m = half(c, to), x = far[0] - c[0], y = far[1] - c[1], l = Math.hypot(x, y);
+    if (!(l > 1e-9)) continue;
+    const along = ((c[0] - m[0]) * x + (c[1] - m[1]) * y) / (l * l), on = [m[0] + along * x, m[1] + along * y, 1], off = (4 * Math.hypot(on[0] - c[0], on[1] - c[1])) / l;
+    if (off < BENDS && (!best || off < best.off)) best = { off, at: plane.unit(apply(plane.inv(ways[k]), on)) };
+  }
+  return best?.at ?? null;
+}
+/** Where a place of the flat plane is on the chart that the leaf is cut on; null outside of it. */
+function chartOf(plane, { P, S, tri, flat }, [x, y]) {
+  for (let t = 0; t < tri.length; t += 3) {
+    const [a, b, c] = [tri[t], tri[t + 1], tri[t + 2]], p = P[a], q = P[b], r = P[c], D = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    if (Math.abs(D) < 1e-14) continue;
+    const v = ((x - p[0]) * (r[1] - p[1]) - (y - p[1]) * (r[0] - p[0])) / D, w = ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) / D, u = 1 - v - w;
+    if (u >= -1e-9 && v >= -1e-9 && w >= -1e-9) return (flat ?? plane).unit([0, 1, 2].map((k) => u * S[a][k] + v * S[b][k] + w * S[c][k]));
+  }
+  return null;
+}
+
 function* cutAlong(plane, L, pole, aim, on, number, rest) {
   const { S, X, P, from, tri } = L, flat = L.flat ?? plane, line = flat.line(S[pole], S[aim]), T = flat.toOrigin(S[pole]), way = apply(T, S[aim]), n = S.length, d = new Array(n), along = new Array(n);
   // how far each point is off the way, and how far along it (both are sums over a vector's numbers, so between two points they go straight)
@@ -429,6 +460,9 @@ function* petals(plane, figure, rest) {
     }
     if (s) { const i = pointAt(plane, A, s); if (i >= 0) pole = i; }
   }
+  // (the corners of the tile are this place, brought over each seam. Over a cross-cap of the flat plane three of them follow one another by one glide, and are on one line only where the place is on the glide's own)
+  const onLine = plane.kappa ? null : onGlide(plane, seams.map((r) => r.g), A.P[pole]);
+  if (onLine) { const s = chartOf(plane, A, onLine), i = s ? pointAt(plane, A, s) : -1; if (i >= 0) pole = i; }
   A.fixed.add(pole);
   yield* rest();
   const K = seams.length, on = [], seamAt = new Map(seams.flatMap((r, k) => r.at.map((i) => [i, k])));

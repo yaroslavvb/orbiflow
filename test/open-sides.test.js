@@ -44,6 +44,15 @@ test('what lies beyond a small pleat in the sheet does not turn all the way roun
   assert.ok(off < 0.6, `it goes ${off} away on the way`);
 });
 
+test('the Klein bottle opens into a triangle: two sides that one glide brings one onto the other are one straight side', () => {
+  // (the corners are the middle of the figure's front, and that lay beside the glide's line: the side was bent by six degrees half-way along)
+  const { places, border } = whole(openSheet(figureOf('xx'))), at = (i) => places[i], way = (i, j) => [at(j)[0] - at(i)[0], at(j)[1] - at(i)[1]];
+  const turns = border.map((b, k) => { const n = border[(k + 1) % border.length], u = way(b.points[0], b.points[b.points.length - 1]), v = way(n.points[0], n.points[n.points.length - 1]); return (Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])) * 180) / Math.PI; }).sort((x, y) => x - y);
+  assert.equal(turns.length, 4);
+  assert.ok(turns[0] < 0.1, `it turns by ${turns[0].toFixed(2)} degrees there`);
+  assert.ok(turns[1] > 100 && Math.abs(turns[1] + turns[2] + turns[3] - 360) < 0.1, `and by ${turns.slice(1).map((v) => v.toFixed(1)).join(', ')} at its corners`);
+});
+
 test('a few triangles that stand alone among those of the other side are counted to it', () => {
   const { tri } = sheetOf(40, 20, (i, j) => [i, j, 0]), m = tri.length / 3, none = function* () {}, mates = whole(inner.matesOf(tri, 800, none));
   const isFront = (f) => tri[3 * f] % 40 >= 20, alone = new Set([2 * (39 * 10 + 5), 2 * (39 * 10 + 30), 2 * (39 * 10 + 30) + 1]), two = [[], []];
