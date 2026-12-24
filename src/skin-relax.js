@@ -18,8 +18,9 @@
 // A long slider lays the far side of a surface so far out in the pattern that a motion of the whole of it has no digits left to tell how two points there lie to each other: seams would open and
 // triangles turn over by rounding alone. So no motion of the whole is told here. The sheet is taken in patches, and every place, every seam and every mirror is told from a point near it.
 //
-// Where a figure is its own mirror image, front to back, the pattern on it is too, and the crease between the two is one of the pattern's straight lines. A sheet is not quite alike on both sides, nor is it ever quite at
-// rest: so its crease would come to lie beside that line, by a ten-thousandth here and there. It is laid on it, so that the figure can be cut there along the pattern's line (body-map.js) and nothing is left over.
+// Where a figure is its own mirror image, front to back, the pattern on it is too, and the crease between the two is one of the pattern's straight lines. So is the waist of a handle, where it is as narrow as it gets. A
+// sheet is not quite alike on both sides, nor is it ever quite at rest: so its crease would come to lie beside that line, by a ten-thousandth here and there. It is laid on it, so that the figure can be cut there along
+// the pattern's line (body-map.js) and nothing is left over.
 //
 //   createRelaxer({ pos, tri, sewn, mirrors, creases, still, one })  (in steps: in-steps.js)  -> { settle(places), relax(places, bent, rounds), weld(pos), drawn(), normals(), many }
 //       sewn     [{ a, b, turn }]   the points a[k] and b[k] of the sheet are one point of the surface. One motion of the pattern carries every place of b
@@ -53,8 +54,8 @@ const AT_ONCE = 1e5, READ = 12000;
 const FAR = 1.02;
 /** The cosh of how far a point is at the most from the one that its place is told from, and of how far two points are apart that tell which way a seam goes on. */
 const WIDE = 1.8, APART = 1.005;
-/** So far off a straight line, as a sine, may a crease go on from a point of it and be laid straight; and so far from its line it may come to rest and be taken to belong there. */
-const STRAIGHT = 1e-6, BESIDE = 2e-3;
+/** So far off a straight line, as a sine, may a crease go on from a point of it and be laid straight; and so far from its line it may come to rest and be taken to belong there (the long needle of a cusp is the last to come to rest). */
+const STRAIGHT = 1e-4, BESIDE = 2e-2;
 
 /**
  * The frame at a place has its first axis straight outward from the middle of the picture and its second to the left of that; its third is the place. This is the frame at the place b of P as the one
@@ -166,8 +167,15 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], creases = []
     return best;
   }
 
-  /** Whether a crease is laid along one line: from each of its points the ways to the two beside it run opposite. */
-  const isStraight = (P, list) => list.every((i, x) => { if (!x || x + 1 === list.length) return true; const [a, b] = wayTo(P, i, list[x - 1]), [c, d] = wayTo(P, i, list[x + 1]); return a * c + b * d < 0 && Math.abs(a * d - b * c) < STRAIGHT; });
+  /** Whether a crease is laid straight on past its point x: the ways to the two beside that run opposite. */
+  const goesOn = (P, list, x) => { const [a, b] = wayTo(P, list[x], list[x - 1]), [c, d] = wayTo(P, list[x], list[x + 1]); return a * c + b * d < 0 && Math.abs(a * d - b * c) < STRAIGHT; };
+  const isStraight = (P, list) => list.every((_, x) => !x || x + 1 === list.length || goesOn(P, list, x));
+  /** The longest part of a crease that is laid along one line. (Toward a point at infinity all lines run together, and the last of its points may be some of the sheet's end.) */
+  function straightPart(P, list) {
+    let from = 0, best = [0, 0];
+    for (let x = 1; x < list.length; x++) if (x + 1 === list.length || !goesOn(P, list, x)) { if (x - from > best[1] - best[0]) best = [from, x]; from = x; }
+    return list.slice(best[0], best[1] + 1);
+  }
   /** The line of a mirror or of a crease, as its point x has it: told in the frame of that point's hub. */
   const lineAt = (P, frameOf, list, x) => { const [e, f] = wayTo(P, list[x], list[onward(P, list, x)]); return apply(frameOf(list[x]), [-f, e, 0]); };
   const apartFrom = (line, c, [u, v, w]) => Math.abs(Math.abs(u * line[3 * c] + v * line[3 * c + 1] - w * line[3 * c + 2]) - 1) > 1e-6;
@@ -302,7 +310,7 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], creases = []
     yield;
     yield* rested(X, state, ROUNDS);
     yield;
-    straight = creases.filter((list) => isStraight(places, list) && list.every((i, x) => { const j = 3 * cls[i], [u, v, w] = lineAt(places, state.frameOf, list, x); return Math.abs(X[j] * u + X[j + 1] * v - X[j + 2] * w) < BESIDE; }));
+    straight = creases.map((list) => straightPart(places, list)).filter((list) => list.length > 2 && list.every((i, x) => { const j = 3 * cls[i], [u, v, w] = lineAt(places, state.frameOf, list, x); return Math.abs(X[j] * u + X[j + 1] * v - X[j + 2] * w) < BESIDE; }));
     for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) for (const q of [1, 2]) {
       const i = tri[t + k], j = tri[t + ((k + q) % 3)], c = cls[i];
       if (first[c] !== i) continue;

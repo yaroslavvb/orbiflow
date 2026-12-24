@@ -198,12 +198,12 @@ export function buildUnfoldBook(key, opts = {}) {
   return W ? buildBookScene(W, key, opts) : null;
 }
 
-function buildBookScene(W, key, { bare = false, chart = 'disc', fine = 1 } = {}) {
+function buildBookScene(W, key, { bare = false, chart = 'disc', fine = 1, rings = 0, rows = 0 } = {}) {
   const hypChart = chart === 'klein' ? 'klein' : 'disc';
   const xyOf = (x, y) => { if (hypChart !== 'klein') return [x, y]; const k = 2 / (1 + x * x + y * y); return [x * k, y * k]; };
   const { D, O, cell } = W, k = cell.k;
-  // (fine: how much finer than for Unfold, whose sheet is made anew at every step. The rows are the ones along a handle's tube)
-  const mesh = foldMesh(W, Math.round(ringsFor(k) * Math.sqrt(fine)), Math.round(RINGS.rows * fine)), n = mesh.n;
+  // (fine: how much finer than for Unfold, whose sheet is made anew at every step. The rows are the ones along a handle's tube. rings, rows: or just so many)
+  const mesh = foldMesh(W, rings || Math.round(ringsFor(k) * Math.sqrt(fine)), rows || Math.round(RINGS.rows * fine)), n = mesh.n;
   // (a point of the second leaf is its twin on the first, mirrored)
   const recs = new Array(n);
   mesh.twin.forEach((w, v) => {
