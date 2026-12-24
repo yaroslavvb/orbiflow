@@ -1082,6 +1082,28 @@ test('disc and Klein zoom passes reconstruct the exposed radii and stop at rever
   }
 });
 
+test('two fingers that slide the disc and pinch it at once: the sharp picture is the middle moment\'s, and the last pass counts the size from now', () => {
+  // Two fingers never slide without spreading a little, and a picture with any zoom in it was averaged from its last moment,
+  // as every slide was until Thu 24 Dec 2026: under two fingers on the iPad the traces in the black would have stayed.
+  const { f, draws, size: [W, H], restore } = flatEngine('tablet'), piece = buildFluidDomain(makeModel(parseSignature('∞∞∞')));
+  try {
+    resetFlags();
+    f.setDomain(piece, { preserve: false, burst: false });
+    for (const chart of ['disc', 'klein']) for (const far of [0.3, 1]) for (const delta of [0.002, 0.05, -0.05]) {
+      const S = boost(far, 0.6), X = genLog(so21StepToPSU(invO21Mul(I3, S)), 1);
+      for (let i = 0; i < 2; i++) {
+        draws.length = 0;
+        assert.ok(f.render({ W, H, dpr: 2, chart, jets: true, dark: true, picToDom: { kind: 'H', M: I3 }, before: { kind: 'H', M: S, zoomLogDelta: delta, zoomOffsetX: 40, zoomOffsetY: -25 }, open: 2, exposed: 1, taps: 8, shutter: 2, movingTouch: true }));
+      }
+      const ft = f.stats().flowTaps, last = draws.filter((d) => d.u.uTapsMat && !d.clip).at(-1).u, part = ft.steps / last.uTaps;
+      const label = `${chart}, a slide of ${far} and a zoom of ${delta}`;
+      assert.ok(ft.steps > 1.5 && Math.abs(whenTaken(draws, piece, X) - ft.steps / 2) < 1e-3, `${label}: the sharp picture stood in the middle of ${ft.steps.toFixed(2)} steps`);
+      assert.ok(Math.abs(Math.log(last.uRadiusStep[0]) - delta * part / 2) < 1e-6 && Math.abs(Math.log(last.uRadiusStep[1]) - delta * part) < 1e-6, `${label}: from this frame's size back`);
+      assert.ok(ft.stray < STRAY_SEEN, `${label}: ${ft.stray.toFixed(3)} of the light is not at hand`);
+    }
+  } finally { resetFlags(); restore(); }
+});
+
 test('Riemann zoom strides compose to the previous radius and mixed turns leave the sheet', () => {
   const Vi = [1, 0, 0, 0, 1, 0], V = defaultRiemannView('wallpaper');
   for (const device of ['phone', 'tablet', 'desktop']) {

@@ -335,8 +335,9 @@ function runHypPasses(ctx, frame, F, f, p, source) {
     if (radial) {
       // Same midpoints as the camera matrices. Centre the inner passes
       // on zero so their scales multiply to the full exposure's scale.
-      const stride = radial * (tau1 - tau0) / tapsCount;
-      gl.uniform2f(fu.uRadiusStep, Math.exp(radial * tau0 + stride / 2), Math.exp(stride));
+      // (The sharp picture has this frame's radius whenever it was taken: the last pass counts the scale from now.)
+      const stride = radial * (tau1 - tau0) / tapsCount, from = rim ? tau0 + source.back : tau0;
+      gl.uniform2f(fu.uRadiusStep, Math.exp(radial * from + stride / 2), Math.exp(stride));
     }
     gl.uniform4fv(fu.uTapsMat, flowTapsBuf);
     bindTapLight(ctx, fu, tapsCount, softNow);
@@ -365,11 +366,11 @@ function runHypPasses(ctx, frame, F, f, p, source) {
 
 // The frame's one sharp picture (fluid-hyp-source.js): the middle moment's of its exposure `p`, and as far past the window as the
 // rest of it is read. (The last 15 % of a whole soft end have a fiftieth of the light: it is not made coarser for them.)
-// A zoom's and a deep view's is this frame's own, whose light is all at hand; and so is an even slide's along the band, which
-// is read at the texels' own centres (bandOuterPairs).
+// Where the plane is not carried, under a zoom alone or in a deep view, it is this frame's own; and so is an even slide's along
+// the band, which is read at the texels' own centres (bandOuterPairs).
 function sourceOf(ctx, frame, F, f, p) {
   const { W, H, G } = frame, { flowX } = f, half = p.reachT / 2;
-  const own = G.deep || f.radial || (G.chartId === BAND_ID && !(p.soft > 0) && Math.abs(flowX.bi) + Math.abs(flowX.k) <= 1e-12);
+  const own = Math.abs(flowX.bi) + Math.abs(flowX.k) <= 1e-12 && (Math.abs(flowX.br) <= 1e-12 || (G.chartId === BAND_ID && !(p.soft > 0)));
   return sourceAt(G, W, H, ctx.currentDomain.walls || [], F.M, frame.picToDom?.colorPerm || null, flowX, own ? 0 : half, own ? 0 : half * (1 - 0.15 * p.soft), f.before);
 }
 
@@ -401,8 +402,8 @@ function exposeHypFlow(ctx, frame, F, f) {
   history.pivotX = (G.deep ? W * 0.5 : cx) - (before.zoomOffsetX || 0);
   history.pivotY = (G.deep ? H * 0.5 : cy) - (before.zoomOffsetY || 0);
   countPasses(ctx, p.passes);
-  // (a view deep in the plane has a flow of its own, along a radius, and so has a zoom: their pictures are right as they are)
-  tellStray(ctx, F, G.deep || f.radial ? 0 : strayLight(G, W, H, f.flowX, p.reachT, p.soft, source.back, source, f.before));
+  // (a view deep in the plane only grows or shrinks, about a point: its picture is right as it is)
+  tellStray(ctx, F, G.deep ? 0 : strayLight(G, W, H, f.flowX, p.reachT, p.soft, source.back, source, f.before));
 }
 
 // How much of the frame's light belongs elsewhere (ghost-model.js, STRAY_SEEN): the shutter's part of it, `share`, or the
