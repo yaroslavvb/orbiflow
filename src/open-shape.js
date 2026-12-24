@@ -11,6 +11,7 @@
 //                         figure's middle at the origin, its size 1, x to the right, y up and z to the eye that looks at its front; `home` carries its places to the pattern
 //        pole             on the hyperbolic plane, which disc it opens into: 1 Poincaré's, 0 Klein's (disc-pole.js). The tile's frame, its cut and its copies are the same in both
 //        sheet            the open sheet of the same figure, where it is there already (of the other disc's opening)
+//        exact            function* (into, ring, rest) -> (g, p) => what the motion g is meant to be, or null where the pattern has no such motion (open-exact.js)
 //        -> { plane, n, tri, uv, places, closed, into, wide, broad, reach, size, unit, turn3, petals, outward, ways, ring, unbend, seams, left, rims, comma, flat, copiesTo(far), … } or null.
 //           uv: where a point lies in Poincaré's disc, `wide` how far that goes out; broad: how far it goes out in the disc it opens into;
 //           into: from the tile's frame to the figure's places; outward: is the front of a triangle the figure's outside; left: how much there is left to see of a point
@@ -256,6 +257,23 @@ function* leftOf({ ends, world }, closed, rest) {
   for (let i = 0; i < left.length; i++) { left[i] = leftAt(ends, world([closed[3 * i], closed[3 * i + 1], closed[3 * i + 2]])); if (!(i & 127)) yield* rest(); }
   return left.some((v) => v < 1) ? left : null;
 }
+/** So little is left to see of an end's own rim, all along it; and so short a side, in the plane, may be none. */
+const GONE = 0.01, SCRAP = 0.05;
+/**
+ * The sides, the mirrors and the border of an open sheet, each side and mirror as the pattern has it, without those that are none:
+ *   - what lies along the rim of an end, where nothing is left to see. At the tip of a horn the figure is as thin as a mirror's rim, and stands as closed as a seam does, and was taken for the one or
+ *     the other: on o∗23∞ and ∞∗∞ every copy of the tile came twice for it;
+ *   - a scrap of a side whose motion the pattern does not have: by the point that a cross-cap's line runs out into more stands together than belongs together.
+ * left: how much is left to see of each point, or null. inTile(q): a side or a mirror in the tile's frame. meant(g): the motion that it is meant to be, null where there is none.
+ */
+function endsOff(O, left, inTile, meant) {
+  const told = (list) => list.map((q) => { const { g } = inTile(q), m = meant(g); return { g: m ?? g, none: !m && q.length < SCRAP }; }), all = { side: told(O.sides), mirror: told(O.mirrors) };
+  const gone = (b) => (b.side >= 0 ? all.side[b.side].none : b.mirror >= 0 && all.mirror[b.mirror].none) || ((b.side >= 0 || b.mirror >= 0) && !!left && b.points.every((i) => left[i] < GONE));
+  if (!O.border.some(gone)) return { sides: all.side, mirrors: all.mirror, border: O.border };
+  const border = O.border.map((b) => (gone(b) ? { ...b, side: -1, mirror: -1 } : { ...b }));
+  const kept = (of) => { const at = all[of].map(() => -1), out = []; for (const b of border) if (b[of] >= 0) { if (at[b[of]] < 0) at[b[of]] = out.push(all[of][b[of]]) - 1; b[of] = at[b[of]]; } return out; };
+  return { sides: kept('side'), mirrors: kept('mirror'), border };
+}
 /** The mirrors' rims along the tile, as few lines as they make: [{ points, closed }]. */
 function rimsOf(border) {
   const out = [];
@@ -298,7 +316,7 @@ function curved({ uv, tri }, most) {
   return { uv: Float32Array.from(at.flatMap(flat)), tri: Uint16Array.from(now.flat()) };
 }
 
-export function* openParts(figure, { pole = 1, sheet = null, rest = createRest() } = {}) {
+export function* openParts(figure, { pole = 1, sheet = null, rest = createRest(), exact = null } = {}) {
   const { plane } = figure, O = sheet ?? (yield* openSheet(figure, rest)), G = yield* backTo(plane, O, figure.places, rest);
   if (!G) return null;
   let { lay, turn3, scale } = yield* layOf(plane, O, pole, rest), into = G;
@@ -333,14 +351,14 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
   const unbend = yield* unbendOf({ closed, open, tri, root: O.root }, rest), seams = closedSeams(closed), left = yield* leftOf(figure, O.closed, rest);
   yield* rest();
   const ring = rimOf(plane, O, P), rim = ring || O.border.map((b) => b.from), ringAt = rim.map((i) => P[i]);
-  const sides = O.sides.map(inTile), mirrors = O.mirrors.map(inTile), ways = waysOf(plane, sides, mirrors, ringAt);
+  const meant = exact ? yield* exact(into, ringAt, rest) : (g) => g, { sides, mirrors, border } = endsOff(O, left, inTile, meant), ways = waysOf(plane, sides, mirrors, ringAt);
   yield* rest();
   // (looked for from a few hundred of the tile's points)
-  const every = Math.max(1, Math.floor(n / 300)), at = (i) => [uv[2 * i], uv[2 * i + 1]], comma = commaIn(O.border.flatMap((b) => b.points.slice(0, -1)).map(at), Array.from({ length: Math.floor(n / every) }, (_, i) => at(i * every)), plane.kappa);
+  const every = Math.max(1, Math.floor(n / 300)), at = (i) => [uv[2 * i], uv[2 * i + 1]], comma = commaIn(border.flatMap((b) => b.points.slice(0, -1)).map(at), Array.from({ length: Math.floor(n / every) }, (_, i) => at(i * every)), plane.kappa);
   yield* rest();
   let tile = null, copies = null;
   return {
-    comma, plane, pole, n, tri, uv, places, closed, into, outward: outwardOf(closed, tri), wide, broad, reach, size, unit: long / size, turn3, petals: O.petals, border: O.border, ways, ring: ringAt, unbend, seams, fade: O.fade, left, rims: rimsOf(O.border), edges: edgesOf(O.border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
+    comma, plane, pole, n, tri, uv, places, closed, into, outward: outwardOf(closed, tri), wide, broad, reach, size, unit: long / size, turn3, petals: O.petals, border, ways, ring: ringAt, unbend, seams, fade: O.fade, left, rims: rimsOf(border), edges: edgesOf(border, seamsOf(plane, sides, ways, ringAt), ring && rim, round ? (a, b) => plane.dist(P[a], P[b]) < CHORD : null), pinch: figure.pinch, sheet: O,
     /** The tile alone, light enough to be drawn for every copy. */
     get flat() {
       if (!tile) {
@@ -352,7 +370,7 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
       return tile;
     },
     /** Its copies, out to where the picture ends: in steps, the first time they are asked for. */
-    * copiesTo(far) { return (copies ??= yield* openCopies({ plane, sides, mirrors, ring: ringAt, reach: far }, rest)); },
+    * copiesTo(far) { return (copies ??= yield* openCopies({ plane, sides, mirrors, ring: ringAt, reach: far, meant }, rest)); },
   };
 }
 

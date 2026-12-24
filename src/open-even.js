@@ -7,7 +7,7 @@
 //   figure   as open-sheet.js has it: { X, places, standard, tri, near, piece, rails, pinch, folded }
 
 import { apply } from './hyp.js';
-import { NEAR, fromLine, gluedOf, sewn, wayOf } from './open-glue.js';
+import { NEAR, alongPinch, fromLine, gluedOf, sewn, wayOf } from './open-glue.js';
 import { MANY, aloneOf, matesOf } from './open-mates.js';
 
 const mix = (a, b, t) => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
@@ -129,7 +129,7 @@ export function* stitched(plane, figure, rest) {
  * pattern; and each is given the other's points. The rims of mirrors are glued to nothing, and stay as they are.
  */
 export function* evened(plane, figure, rest) {
-  const { X, places: P, standard: S, tri, piece, near, rails } = figure, { edges, glued } = yield* borderNow(figure, rest), size = near / NEAR, rim = (i) => rails.some((r) => fromLine([X[3 * i], X[3 * i + 1], X[3 * i + 2]], r) < 1.5e-3 * size);
+  const { X, places: P, standard: S, tri, piece, near, rails, pinch } = figure, { edges, glued } = yield* borderNow(figure, rest), size = near / NEAR, rim = (i) => rails.some((r) => fromLine([X[3 * i], X[3 * i + 1], X[3 * i + 2]], r) < 1.5e-3 * size);
   const lone = new Set(edges.filter((e) => !glued.has(e) && !(rim(e.a) && rim(e.b)))), after = new Map(edges.map((e) => [e.a, e]));
   if (!lone.size) return figure;
   yield* rest();
@@ -159,6 +159,8 @@ export function* evened(plane, figure, rest) {
         spot(c, Math.min(a, end - 1), t0 + t, p); spot(d, along ? Math.min(b, last - 1) : Math.max(0, b - 1), along ? s0 + t : s0 - t, q);
         const off = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
         if (off > APART * size && off > 0.25 * Math.max(p[3], q[3])) return good;
+        // (two that run against each other do not belong together on a cross-cap's line, however near they stand)
+        if (!along && pinch.length && alongPinch(pinch, [X[3 * c.points[i]], X[3 * c.points[i] + 1], X[3 * c.points[i] + 2]], p, near)) return good;
         if (off < 60 * near) good = t;
       }
       if (ta <= t) a++;

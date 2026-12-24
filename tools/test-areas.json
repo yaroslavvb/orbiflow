@@ -380,6 +380,7 @@
     "src/open-edges.js": "unfold",
     "src/open-end.js": "motion",
     "src/open-even.js": "unfold",
+    "src/open-exact.js": "unfold",
     "src/open-glue.js": "unfold",
     "src/open-halves.js": "unfold",
     "src/open-landed.js": "unfold",

@@ -8,6 +8,7 @@
 //   openCopies({ plane, sides, mirrors, ring, reach, most }, rest)  in steps (in-steps.js)  -> { count, at, landed, depth, cover, far, steps, about }
 //        ring           points round the tile's border, as places of the tile's own frame (its middle at the origin)
 //        reach          how far from the middle the copies have to come: a distance of the plane
+//        meant(g, p)    the motion that g is meant to be, to the last digit (open-exact.js); p: the place of the tile that it leaves nearest the middle
 //        at(i, share)   where copy i stands when `share` of all of them are made: a matrix, null until it leaves. (On its way over a mirror it is no
 //                       motion of the plane but the picture of one in space, seen from above: three-planes.js, partWay). One that hangs on a copy that is on its way goes with it
 //        landed(share)  how many of them are at rest by then: they are told in the order that they come to it, the tile itself first
@@ -92,6 +93,23 @@ function paceOf(plane, { mirror, way }, few) {
 }
 
 /**
+ * So many points round a tile that the nearest of them is as good as the tile's nearest. Along a straight side the ring has its two ends alone, and the nearest place of a tile that comes in from
+ * the rim is the middle of its long side more often than not: by its corners it was taken to be out of the picture, and there was a gap (on xxxx).
+ */
+function pointsRound(plane, ring) {
+  const n = ring.length, long = ring.map((p, i) => plane.dist(p, ring[(i + 1) % n])), step = Math.max(0.3 * Math.min(1, Math.max(...long)), long.reduce((s, v) => s + v, 0) / 48), out = [];
+  let left = 0;
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % n], parts = Math.floor(long[i] / step);
+    left += long[i];
+    if (left < step && parts < 1) return;
+    left = 0;
+    for (let k = 0; k <= parts; k++) { const f = k / (parts + 1); out.push(k ? plane.unit(p.map((v, c) => v + f * (q[c] - v))) : p); }
+  });
+  return out.length > 4 ? out : ring;
+}
+
+/**
  * When each copy comes: the tile's own neighbours side by side, and then ring after ring, each a little faster than the one before (TIMING). Sets t0 and t1 of each, in shares of all the
  * way, and puts them in the order that they come to rest. -> [{ t0, t1, copies }], the turns
  */
@@ -111,9 +129,9 @@ function planned(copies, ways) {
   return turns;
 }
 
-export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700 }, rest) {
-  const ways = waysOf(plane, sides, mirrors, ring), seen = createSeen(plane), O = [0, 0, 1], few = ring.filter((_, i) => !(i % Math.max(1, Math.floor(ring.length / 48))));
-  const span = (g) => { let near = plane.dist(O, plane.unit(apply(g, O))), far = near; for (const p of few) { const d = plane.dist(O, plane.unit(apply(g, p))); if (d < near) near = d; if (d > far) far = d; } return [near, far]; };
+export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, meant = (g) => g }, rest) {
+  const ways = waysOf(plane, sides, mirrors, ring), seen = createSeen(plane), O = [0, 0, 1], few = pointsRound(plane, ring);
+  const span = (g) => { let near = plane.dist(O, plane.unit(apply(g, O))), far = near, at = O; for (const p of few) { const d = plane.dist(O, plane.unit(apply(g, p))); if (d < near) { near = d; at = p; } if (d > far) far = d; } return [near, far, at]; };
   const copies = [{ g: I3, depth: 0, pair: -1, near: 0, far: span(I3)[1] }], heap = [], over = [];
   seen(O);
   // (the nearest first: a heap by `near`)
@@ -124,8 +142,8 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700 }, 
       const g = mul(parent.g, w.g);
       if (plane.kappa > 0 && g[8] > 1e5) return;                              // (so far out a tile is no pixel, and its numbers are worn)
       if (seen(plane.unit(apply(g, O)))) return;
-      const [near, far] = span(g);
-      if (near <= reach) push({ g, near, far, parent, pair, depth: parent.depth + 1 }); else over.push({ g });
+      const [near, far, at] = span(g);
+      if (near <= reach) push({ g: meant(g, at) ?? g, near, far, parent, pair, depth: parent.depth + 1 }); else over.push({ g });
     });
   }
   expand(copies[0]);

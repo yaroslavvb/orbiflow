@@ -6,7 +6,7 @@
 //   parts.body.has()              is the surface shown on such a figure?
 //   parts.body.pose(pose)         its drawing as the stage has it: with the names of its ends and the numbers of its cuts, and with what a tap on it means
 //
-// A surface needs one while the scissors are on, and for good once it is cut another way than it opens with, or slid out of its drawing (a cushion with a Length of his own):
+// A surface needs one while the scissors are on (beside the Pattern as well, where that is in front), and for good once it is cut another way than it opens with, or slid out of its drawing (a cushion with a Length of his own):
 // no drawing of the page's is made for that. It is kept by the model's state, which a slider changes in place and a cut replaces.
 
 import { createBodyFigure } from './body-figure.js';
@@ -26,8 +26,8 @@ export function createPageBody({ page, parts }) {
   function take(look = null) {
     const m = page.view.m, { tab, dec } = look ?? { tab: page.layout.mainTab, dec: page.layout.decomposing };
     if (!m || m.kind !== 'H') { shown = null; return false; }
-    // (it has a cut to show on it, or has not the drawing that it opens with)
-    if (!figureOf(m) && !none.has(m.st) && !page.print.unpainted && tab === 'surface' && (dec || ownShape(m) !== homeShape(m))) {
+    // (it has a cut to show on it, or has not the drawing that it opens with. Beside the Pattern it is in sight only where there is room for the two: page-layout.js, both)
+    if (!figureOf(m) && !none.has(m.st) && (tab === 'surface' ? dec || ownShape(m) !== homeShape(m) : dec && !look && parts.layout.both())) {
       const figure = createBodyFigure(m);
       if (figure) { giveFigure(m, figure); parts.surfaceViews.drawn(); } else none.add(m.st);
     }

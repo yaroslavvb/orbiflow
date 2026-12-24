@@ -75,7 +75,7 @@ export function createPageState() {
       torusMode: '',                        // the Surface wears it: 'paint', 'tiled' while it is unfolded, 'plane' with nothing on it, or 'coming' while the figure is being made or waits for a fluid's first picture; '' when it does not
       unpainted: false,                     // he took it off the Surface (Plain): a coating only, the pattern keeps its print
       /** What the Surface shows, by the names of the list of prints: 'plane', the print's own, or '' for its figure. */
-      get surfacePrint() { return this.torusMode === 'plane' ? 'plane' : this.torusMode && this.kind; },
+      get surfacePrint() { return this.torusMode === 'plane' ? 'plane' : this.torusMode === 'beside' ? '' : this.torusMode && this.kind; },
     }),
 
     /** What the hand is doing, and has just done. */

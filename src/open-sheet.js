@@ -325,6 +325,25 @@ function overAxis(X, tri, least) {
   return -1;
 }
 
+/** So short a part of a cross-cap's line, in the plane, is none of its own. */
+const SCRAP = 0.05;
+/**
+ * The parts of a border, with each cross-cap's line in one. It runs out into a point, where more stand together than belong together, and an edge or two by the point may be
+ * taken for one that is not as long, and fit no motion: that is no end of the sheet, to which a cut would go (on xxxx the cut then went twice along the line, and a petal
+ * as thin as a thread hung out of the tile). So whatever is as short as that beside such a line is the line's. over(i): does the sheet come back turned over beside the edge i; long(i): its length. What is taken in is left without a partner in `seam`.
+ */
+function crossedWhole(runs, over, long, seam) {
+  const all = runs.map((r) => ({ ...r, over: r.at.every(over), long: r.at.reduce((s, i) => s + long(i), 0) }));
+  for (let k = 0; k < all.length && all.length > 2;) {
+    const n = all.length, r = all[k], a = all[(k + n - 1) % n], b = all[(k + 1) % n], into = r.long > SCRAP ? null : [a, b].filter((q) => q.over && !q.end && q.long > r.long).sort((p, q) => q.long - p.long)[0];
+    if (!into) { k++; continue; }
+    for (const i of r.at) seam[i] = null;
+    into.at = into === a ? [...a.at, ...r.at] : [...r.at, ...b.at];
+    all.splice(k, 1); k = 0;
+  }
+  return all;
+}
+
 /** The cut of a figure with a front and a back: the whole back and the front's petals about it; null where the figure is of another kind. */
 function* petals(plane, figure, rest) {
   const { near, pinch } = figure;
@@ -375,7 +394,7 @@ function* petals(plane, figure, rest) {
     return e && backAt[e.f] >= 0 ? { e: { a: B.at(e.f, e.a), b: B.at(e.f, e.b), f: backAt[e.f] }, o: { a: a + k0, b: b + k0, f: f + F0 } } : null;
   });
   yield* rest();
-  const runs = (yield* runsOf(plane, both, bothP, seam, true, rest)).map((r) => ({ ...r, end: !r.g }));
+  const runs = crossedWhole((yield* runsOf(plane, both, bothP, seam, true, rest)).map((r) => ({ ...r, end: !r.g })), (i) => { const { f, k } = edgeAt.get(ring[i]); return !!beside.get(3 * A.src[f] + k)?.over; }, (i) => plane.dist(A.P[ring[i]], A.P[ring[(i + 1) % N]]), seam);
   const seams = runs.filter((r) => !r.end);
   if (seams.length < 2) return no(`seams: ${seams.length}`);
   // the ends, between each seam and the next: a tip, or the foremost point of a rim

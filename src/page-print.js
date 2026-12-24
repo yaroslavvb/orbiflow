@@ -33,20 +33,22 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (allowDefault && available && !print.unpainted && !page.choice.printExplicit && !page.layout.decomposing && printedShape(page.view.m) && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
       setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
     }
-    const mode = !available ? '' : print.unpainted ? 'plane' : parts.loop.torusPrint.tiled ? 'tiled' : 'paint';
+    // (beside the Pattern stands the shape that the scissors cut, in its two colours: the print is in front, on the Pattern)
+    const beside = page.layout.mainTab === 'pattern' && page.layout.decomposing && parts.layout.both() && parts.body.has();
+    const mode = beside ? 'beside' : !available ? '' : print.unpainted ? 'plane' : parts.loop.torusPrint.tiled ? 'tiled' : 'paint';
     // (the pattern that paints the surface is in sight beside it while the scissors are on: a hand may slide it there)
     slotSmall.inert = mode === 'paint' && !parts.layout.both();
     if (mode === print.torusMode && (!mode || !force)) return;
     const previous = print.torusMode;
     print.torusMode = mode;
-    if (mode) workEl.dataset.torus = mode;
+    if (mode && !beside) workEl.dataset.torus = mode;
     else delete workEl.dataset.torus;
     // Above the fully tiled print, keep the Unfold scrubber and controls.
     // This is the real Pattern stage at its own zoom, chart and resolution.
     // Put it back before a tab switch, refold, print change or another guest.
     if (previous === 'tiled' && mode !== 'tiled') { slotSmall.append(stage2); stage2.inert = false; }
     if (mode === 'tiled' && previous !== 'tiled') { slotMain.insertBefore(stage2, stage3El); stage2.inert = true; }
-    if (previous && !mode) parts.printMenu.closePrintMenu(false);
+    if (previous && previous !== 'beside' && !(mode && !beside)) parts.printMenu.closePrintMenu(false);
     if (previous === 'paint' && !paintingTorus()) {
       disc.setChart(activeChart(), page.view.uhpAngle);
       disc.setZoom(page.view.patZoom);
@@ -68,7 +70,9 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     afterPicture('opening', () => {
       const m = page.view.m, unf = parts.guests.unfNow(), pole = poleOf(page.view.chartKind);
       if (!wears() || print.torusMode === 'coming' || page.layout.decomposing || page.figure.phases.length) return false;
-      return makeSome(m, 3, pole) || (isKind('H') && !!unf && !unf.busy() && makeSome(m, 3, 1 - pole));
+      if (makeSome(m, 3, pole) || (isKind('H') && !!unf && !unf.busy() && makeSome(m, 3, 1 - pole))) return true;
+      parts.loop.torusPrint.openingMade();
+      return false;
     }, 3);
   }
   /**
@@ -102,7 +106,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
   }
   function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) {
     if (kind === 'plane' || kind === 'plain') {
-      if (!print.torusMode) return;
+      if (!print.torusMode || print.torusMode === 'beside') return;
       print.unpainted = true;
       syncTorus();
       if (!quiet) parts.url.address();
