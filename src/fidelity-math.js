@@ -323,7 +323,7 @@ export function explainedByMotion(looks, i, kx, ky = null) {
     const rank = (to.known ? 2 : 0) + (Math.max(1, ofWay / ofPictures) > LIKE_PACE ? 1 : 0);
     most[rank] = Math.max(most[rank], size * stretch);
   };
-  for (let k = 1; k <= NEIGHBOURS; k++) { ask(i - k, k === 1); ask(i + k, k === 1); }
+  for (let k = 1; k <= NEIGHBOURS; k++) for (const j of [i - k, i + k]) ask(j, k === 1 || (now.pictures <= 2 && looks[j]?.pictures <= 2));
   const found = most.find((v) => v >= 0);
   return found === undefined ? null : found;
 }
@@ -345,8 +345,11 @@ export function outOfMotion(looks, i, spare, kx, ky = null) {
   const sides = [i - 1, i + 1].filter(beside), ends = sides.filter((j) => !undoes(j, i)).map(like);
   if (sides.length > 1 && !ends.length) return 0;                         // (to and fro at every picture: that was told at its first)
   if (!ends.length) return null;
+  // (nor is what takes this change back two or three pictures away: so does a blink, and so does a picture that flickers. One on each side)
+  const taker = (from) => [from, from + 1].filter((j) => beside(j) && undoes(j, i)).sort((a, b) => Math.hypot(...way(b)) - Math.hypot(...way(a)))[0];
+  const takers = [taker(i - 3), taker(i + 2)];
   let noise = -1;
-  const uneven = (j) => { if (beside(j) && beside(j + 1)) { const a = like(j), b = like(j + 1); noise = Math.max(noise, Math.hypot(a[0] - b[0], a[1] - b[1])); } };
+  const uneven = (j) => { if (beside(j) && beside(j + 1) && !takers.includes(j) && !takers.includes(j + 1)) { const a = like(j), b = like(j + 1); noise = Math.max(noise, Math.hypot(a[0] - b[0], a[1] - b[1])); } };
   // (what takes this change back is no measure of the motion, nor is what goes on to and fro after it where the picture went as fast before)
   const pace = (j) => Math.max(1, looks[j].px), before = beside(i - 1) && !undoes(i - 1, i), asFast = before && pace(i) <= LIKE_PACE * pace(i - 1);
   let from = i + 1;

@@ -57,6 +57,13 @@ test('a picture that is another one for one picture alone is one pop', () => {
   assert.deepEqual([pops, at], [1, [23]]);
 });
 
+test('a picture that comes back two or three pictures on has stepped, and one that flickers steps as long as it does', () => {
+  const lit = (on) => motion(64, (i) => steady(i) + (i >= 30 && i < 60 && on(i - 30) ? 300 : 0), { looked: () => true }).at;
+  assert.deepEqual([1, 2, 3, 4].map((n) => lit((q) => q < n)), [[30], [30], [30, 33], [30, 34]]);
+  assert.deepEqual(lit((q) => q % 6 < 3), [30, 33, 36, 39, 42, 45, 48, 51, 54, 57]);
+  assert.deepEqual(lit((q) => q % 4 < 2), [30, 36, 42, 48, 54, 60]);
+});
+
 test('a print that moves faster, or shows more, from one picture on does not step: the pictures after it say so', () => {
   const quicker = (i) => 200 + (i < 23 ? 0 : 60 * (i - 22));
   assert.equal(motion(36, quicker, { looked: (i) => i >= 20 }).pops, 0);
