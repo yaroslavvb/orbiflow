@@ -124,7 +124,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   let submitted = null;             // the line set that belongs to the renderer's current surface
   let lead = 'pattern';             // the way the last play went
   let route = [], leg = null;       // the legs still ahead of the play under way, and where the leg under way ends
-  let loaded = null, paperKey = '', printKey = '', draws = 0, plays = 0, holdTimer = 0, eyeKey = '', eyeTurn = '', shownFrame = null, alpha = { guest: 1, page: 0 };
+  let loaded = null, paperKey = '', printKey = '', draws = 0, plays = 0, holdTimer = 0, eyeKey = '', eyeTurn = '', eyeOpen = 0, shownFrame = null, alpha = { guest: 1, page: 0 };
   let resting = false;                                       // (the rest at the tile, on the way to the pattern: holdTimer has its end)
   let frameT = 0, inFrame = false, wasPlaying = false, points = [], padFull = 0, feats = [], closing = false, endFade = null;
   const markEls = [];
@@ -303,7 +303,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     const e = eyeFor(place, cam, a, RN, state.tile);
     R.setView({ q: e.q, zoom: e.zoom }, howEye(stepped, eyeTurn !== '' && turn !== eyeTurn));
     R.setFrame({ center: e.center, radius: e.radius }, true);
-    eyeKey = key; eyeTurn = turn;
+    eyeKey = key; eyeTurn = turn; eyeOpen = a;
     return true;
   }
   /** The state as it stands, handed to the renderer, and the frame it asks for handed to the page. thumb: a step of the strip's thumb. */
@@ -766,8 +766,17 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     play(dir) { if (open) playToward(dir === 'surface' ? 'surface' : 'pattern'); },
     pause() { if (!open) return; const wasResting = cancelHold(); if (timeline.isPlaying() || wasResting) pausePlay(wasResting); },
     toggle() { if (open) toggle(); },
-    /** The Surface's camera moved (a hand turned it, its zoom, its target key): the picture follows. */
-    eye() { if (isClear()) jumpNext = true; else if (aimEye(false)) { due.eye = true; settle(); } },
+    /**
+     * The Surface's camera moved (a hand turned it, its zoom, its target key): the picture follows. Where another part of the canvas is open,
+     * as the page's bars go or come back, that is a jump, and the room round the picture may be another one too.
+     */
+    eye() {
+      if (isClear()) { jumpNext = true; return; }
+      const was = eyeOpen;
+      if (!aimEye(false)) return;
+      due.eye = true;
+      if (open && eyeOpen !== was) { jumpNext = true; draw(); } else settle();
+    },
     /** The loop's stage that paints the print and turns the eye, `run`: the sheet is drawn once for what it does, when it is done. -> is it? (in a play its step tells onFrame of the picture) */
     once(run, ctx) {
       let asked = false;

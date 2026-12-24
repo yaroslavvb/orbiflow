@@ -56,44 +56,54 @@ function countingCanvas() {
   return { canvas, n };
 }
 /** The page's clock, and as much of its window as is asked for. */
-function pageClock() {
+function pageClock(document = undefined) {
   const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']);
-  const page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => calm } });
+  const page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => calm }, ...(document && { document }) });
   return { clock, restore() { clock.uninstall(); page.restore(); } };
 }
+/** The page about it with the card of its controls over the right of the picture (open-space.js), until its bars are put away. */
+const documentWith = (bars) => ({
+  documentElement: { classList: { contains: (c) => c === 'bleed' || (c === 'full' && bars.away) } }, getElementById: () => null,
+  querySelector: () => element({ getBoundingClientRect: () => ({ left: 500, width: 300 }) }), createElement: () => element({ firstChild: { style: {} } }),
+});
 const figureOf = (m) => { const v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }; return pose(build(v), v); };
 
-/** Unfold open on a surface, with the page's loop beside it: beat() is one beat of the page. */
-function openSheet(sig, { at = 1 } = {}) {
-  const { clock, restore } = pageClock();
+/** Unfold open on a surface, with the page's loop beside it: beat() is one beat of the page. bars: with the page's card beside the picture, its marks over it, and the page's own stage under it. */
+function openSheet(sig, { at = 1, bars = null } = {}) {
+  const { clock, restore } = pageClock(bars && documentWith(bars));
   const m = makeModel(parseSignature(sig)), shape = wornShape(m), fig = { pose: shape?.sheet.pose ?? figureOf(m), feats: featuresOf(m) };
   const { canvas, n } = countingCanvas(), range = element({ min: 0, max: 1, value: 0 }), picture = { picture: 0, width: 64, height: 64 }, told = [];
-  let angle = 0, want = {}, turnOf = 0, inLoop = 0, looks = 0, framed = null;
+  let angle = 0, want = {}, turnOf = 0, inLoop = 0, looks = 0, framed = null, stage = null;
+  const marks = [];
   const meter = createUnfoldSeamMeter({ inspect: () => ({ expected: 1, missing: 0, faint: 0, sites: [{}] }), probe: (gl, w, h, sites, done) => { looks++; done({ sampled: 1, weak: 0 }); } });
-  const view = createUnfoldView({ root: element(), canvas, labels: null, next: element(), scrub: element(), range, under: [element()] }, {
+  const view = createUnfoldView({ root: element(), canvas, labels: bars && element({ appendChild: (el) => marks.push(el) }), nav: element(), next: element(), scrub: element(), range, under: [element()] }, {
     onFrame: (t) => told.push(t),
     host: {
-      figure: () => fig, frame: (f) => { framed = f; }, inspectSeams: meter.frame, moving: () => !!want.coast,
-      camera: () => ({ q: [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)], target: [...(framed?.c ?? fig.pose.centre)], radius: framed?.r ?? fig.pose.radius, zoom: 1, fov: 0.5, margin: 1.02, openAspect: 4 / 3 }),
+      figure: () => fig, frame: (f) => { framed = f; if (f) stage?.frame(f.c, f.r, true, { defer: true, cut: true }); }, inspectSeams: meter.frame, moving: () => !!want.coast,
+      camera: () => stage?.camera() ?? ({ q: [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)], target: [...(framed?.c ?? fig.pose.centre)], radius: framed?.r ?? fig.pose.radius, zoom: 1, fov: 0.5, margin: 1.02, openAspect: 4 / 3 }),
       wear: () => (!shape ? null : want.rule ? { key: 'a rule', shape, rule: skinPrint(m, 'quotient'), cell: null, picture: null } : { key: 'picture ' + picture.picture, shape, rule: null, cell: null, picture }),
     },
   });
   // (as page-loop.js has it: the print is painted, the stage takes its turn, and the sheet is drawn for the two)
   const paint = () => {
     if (want.print) { picture.picture++; view.wearAnew(); }
-    if (want.turn) { angle += 0.06; view.eye(); }
+    if (want.turn) angle += 0.06;
+    if (want.turn && stage) { stage.view = { ...stage.view, az: angle }; stage.request(); } else if (want.turn) view.eye();
+    stage?.tick(clock.now(), { draw: true, stepSec: 1 / 60 });
   };
+  if (bars) { stage = createStage3(countingCanvas().canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), onChange: () => view.eye() }); stage.veil(true); stage.render(clock.now()); }
   /** The page's loop, from now on the last to ask for the browser's next frame. */
   function run() {
     const mine = ++turnOf;
     const loop = () => { if (mine !== turnOf) return; requestFrame(loop); const was = told.length; view.once(paint); inLoop = told.length - was; };
     requestFrame(loop);
   }
-  /** One beat: what the hand does (asked.strip: the thumb to that place; asked.coast: the turn goes on by itself), then both loops in one task, in the order in which they asked. -> what it cost, and what the shutter said */
+  /** One beat: what the hand does (asked.strip: the thumb to that place; asked.coast: the turn goes on by itself; asked.away: the page's bars, away or back), then both loops in one task, in the order in which they asked. -> what it cost, and what the shutter said */
   async function beat(asked = {}) {
     want = asked;
     const before = { ...n, frames: view.state().stats.frames, told: told.length, looks };
     if (asked.strip !== undefined) { range.value = String(asked.strip); range.fire('input'); }
+    if (asked.away !== undefined) { bars.away = asked.away; stage.invalidateRect(); }
     clock.frame();
     while (isFrameHandoverPending()) await new Promise((r) => setImmediate(r));
     const { stats, blur } = view.state();
@@ -102,7 +112,9 @@ function openSheet(sig, { at = 1 } = {}) {
   }
   const beats = async (k, asked) => { const all = []; for (let i = 0; i < k; i++) all.push(await beat(asked)); return all; };
   assert.equal(view.open(unfoldKeyOf(m), { at }), true, sig);
-  return { view, beat, beats, run, wears: !!shape, canvas, sent: () => n.sent, close() { turnOf++; view.close({ now: true }); restore(); } };
+  /** Where the sheet and its marks stand. */
+  const stands = () => { const { view: eye, room } = view.state(); return { eye, room, marks: marks.filter((el) => el.style.visibility !== 'hidden').map((el) => el.style.transform) }; };
+  return { view, beat, beats, run, wears: !!shape, canvas, stands, sent: () => n.sent, close() { turnOf++; view.close({ now: true }); restore(); } };
 }
 /** test() over surfaces, each with a sheet of its own. */
 const onEach = (sigs, name, opts, run) => test(name, async () => { for (const sig of sigs) { const u = openSheet(sig, opts); try { await run(u, sig); } finally { u.close(); } } });
@@ -194,6 +206,30 @@ onEach(WORN, 'the strip\'s thumb: each step is drawn once, with the print where 
     }
     // (sharp all the same: the first step, and the one where the copies of the tile, another surface, take the sheet's place)
     if (asked.turn) assert.ok(sharp.length <= 2, `${sig}, ${title}: the turn is exposed, but at ${sharp.join(', ')}`);
+  }
+});
+
+test('the page\'s bars go, and come back: the sheet has another part of the canvas in one sharp drawing, its marks at their points and the room that a view drawn anew has', async () => {
+  for (const sig of ['*642', '2*22', '532']) {
+    const u = openSheet(sig, { at: 1, bars: { away: false } });
+    try {
+      u.run();
+      for (const [title, asked, play] of [['at rest', {}], ['under a print that flows', { print: true }], ['as the figure goes on from a hand', { print: true, ...COAST }], ['in a play', { print: true, ...COAST }, true]]) {
+        if (play) { u.view.to(0.3); u.view.play('pattern'); }
+        await u.beats(4, asked);
+        for (const away of [true, false]) {
+          const was = u.stands(), b = await u.beat({ ...asked, away }), now = u.stands();
+          assert.deepEqual([b.drawings, b.moments], [1, 0], `${sig}, ${title}, the bars ${away ? 'away' : 'back'}: one drawing, and a jump`);
+          assert.ok(now.marks.length > 1 && now.marks.every((m, i) => m !== was.marks[i]) && now.room !== was.room, `${sig}, ${title}: the marks and the room are others`);
+          if (play) u.view.pause();
+          u.view.to(u.view.pos());
+          assert.deepEqual(now, u.stands(), `${sig}, ${title}, the bars ${away ? 'away' : 'back'}: where a view drawn anew has them`);
+          if (play) u.view.play('pattern');
+          await u.beats(3, asked);
+        }
+        if (play) u.view.pause();
+      }
+    } finally { u.close(); }
   }
 });
 

@@ -443,8 +443,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return { left: rectLeft, top: rectTop, width: rectW, height: rectH };
   }
   S.rect = getRect;
-  /** The canvas may have moved on the page (the page says so when what stands above it changed its size): its place is read anew at its next use. */
-  S.invalidateRect = () => { rectDirty = true; };
+  /**
+   * The canvas may have moved on the page, or another part of it be open (the page says so when what stands above it changed its size, or its bars
+   * go or come): its place is read anew at its next use. Under a sheet (veiled) that is at once, for the sheet is seen through this camera.
+   */
+  S.invalidateRect = () => { rectDirty = true; if (veiled) request(); };
   if (typeof window !== 'undefined') {
     window.addEventListener('resize', () => { sizeDirty = true; rectDirty = true; request(); }, { passive: true });
     window.addEventListener('scroll', () => { rectDirty = true; }, { passive: true });

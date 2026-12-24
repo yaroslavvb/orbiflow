@@ -34,14 +34,27 @@ const go = (page, n, hand = '') => page.evaluate(async ([n, hand]) => {
 }, [n, hand]);
 const frames = (page, n) => page.evaluate((n) => window.__step.frames(n).then(() => 0), n);
 const unfold = (page, f, ...a) => page.evaluate(([f, a]) => { window.orbiflow.unfold[f](...a); }, [f, a]);
-/** Opened on the way of Unfold (or not at all) and come to rest, on a clock of its own at his laptop's size (one pixel to a CSS pixel: the counts do not go by the density). */
-const opened = async (hash, at = null) => {
-  const got = await steppedAt({ ...pick('laptop')[0], dpr: 1 }, `${hash}&tab=surface&marks=0${at === null ? '' : `&unf=${at}`}`, 'tier=0');
+/** Opened on the way of Unfold (or not at all) and come to rest, on a clock of its own at the size of his laptop's window (one pixel to a CSS pixel: the counts do not go by the density). */
+const opened = async (hash, at = null, { device = 'laptop', marks = 0 } = {}) => {
+  const got = await steppedAt({ ...pick(device)[0], dpr: 1 }, `${hash}&tab=surface&marks=${marks}${at === null ? '' : `&unf=${at}`}`, 'tier=0');
   for (let k = 0; k < 40; k++) { await frames(got.page, 10); if (await got.page.evaluate((at) => !!window.orbiflow?.stage && (at === null || window.orbiflow.unfold.state().drawn === true), at)) break; }
   await frames(got.page, 60);
   await watch(got.page);
   return got;
 };
+/** The page's bars put away, or back, and n frames: how often the sheet was drawn, whether it was smeared, how far its marks have gone, and how far they stand from where the view drawn anew has them, css px. */
+const bars = (page, away, n) => page.evaluate(async ([away, n]) => {
+  const O = window.orbiflow, U = O.unfold, drawn = () => U.state().stats.frames, stands = () => U.state().marks.map((m) => [m.x, m.y]);
+  const was = drawn(), before = stands();
+  O.setFull(away);
+  await window.__step.frame();
+  const drawings = drawn() - was, moments = U.state().stats.moments;
+  await window.__step.frames(n);
+  const now = stands();
+  U.to(U.state().j);
+  const far = (a, b) => (a.length === b.length ? Math.max(...a.map((m, i) => Math.hypot(m[0] - b[i][0], m[1] - b[i][1]))) : 1e9);
+  return { drawings, moments, marks: now.length, went: far(now, before), off: far(now, stands()) };
+}, [away, n]);
 /** The figure's own pixels, as the stage draws it now. */
 const figure = (page) => page.evaluate(() => {
   window.orbiflow.stage.render(performance.now());
@@ -80,6 +93,14 @@ section('one picture of Unfold\'s sheet is one drawing of it, whatever moves it:
         `${sig}, the Jets before the first step, where the figure stands alone: each picture is one drawing of the figure, at rest and under two fingers, and nothing of the sheet`,
         `(drawings of the figure a frame ${tally(start.figure)}, and ${tally(spun.figure)}; of the sheet ${tally(start.sheet)}, and ${tally(spun.sheet)}; prints to the sheet ${start.print + spun.print})`);
     }
+    await ctx.close();
+  }
+  // (the page's bars put away, and back: another part of the canvas is open, and the sheet goes to its middle)
+  for (const [sig, print] of [['*642', 'jets'], ['532', 'weave']]) {
+    const { ctx, page } = await opened(`k=${sig}&print=${print}`, 1, { device: 'laptop-frame', marks: 1 }), got = [await bars(page, true, 10), await bars(page, false, 10)];
+    ok(got.every((b) => b.drawings === 1 && !b.moments && b.marks > 1 && b.went > 50 && b.off < 0.5),
+      `${sig} in ${print}, the page's bars put away and back: one sharp drawing each, and the sheet's marks stand where a view drawn anew has them`,
+      `(${got.map((b) => `${b.drawings} drawings, ${b.moments} moments; ${b.marks} marks, ${b.went.toFixed(0)} px on and ${b.off.toFixed(1)} px off`).join(' | ')})`);
     await ctx.close();
   }
   // (the surfaces that the stage unrolls itself have no sheet: there it is the figure)
