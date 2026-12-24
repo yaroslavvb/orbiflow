@@ -2,9 +2,10 @@
 // (On the first body-cut.js, whose pieces moved apart as they were, the first of these failed, and the last, where nothing opened: a reader's tries of Thu 24 Dec 2026.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { doCut, makeModel, preview } from '../src/model.js';
+import { mul } from '../src/hyp.js';
+import { doCut, doJoin, makeModel, preview, setTw } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
-import { keyOf } from '../src/tree.js';
+import { cloneState, geometry, keyOf } from '../src/tree.js';
 import { bodyAfter, bodyFor } from '../src/body-map.js';
 import { cutBody, numbersOn, shownCuts, spreadOf, standAt } from '../src/body-cut.js';
 
@@ -92,4 +93,36 @@ test('a cut about two cone points of order 2 opens too: a slit from the one to t
     const { points } = numbersOn(C).find((x) => x.c === id);
     assert.ok(points[0] !== points[1] && len(sub(p3(open, points[0]), p3(open, points[1]))) > 0.9 * C.open.gap);
   }
+});
+
+/** The same surface with the same picture, told as its own mirror image: the back of each pair of pants is its front, and every Twist goes the other way. */
+function mirrored(m) {
+  const st = cloneState(m.st);
+  for (const cut of Object.values(st.cuts)) if (cut.tw) cut.tw = -cut.tw;
+  st.view = mul(m.st.view, m.geo.hex[st.root].refl[2]);
+  return { ...m, st, geo: geometry(st) };
+}
+/** For each open cut the share of its rims' points that do not go back into their own piece. */
+function astray(C) {
+  const { X, tri, node, sides, open: { D } } = C, into = new Map(sides.flatMap(({ rim }) => rim.map((i) => [node[i], [0, 0, 0]])));
+  for (let j = 0; j < tri.length; j++) { const w = into.get(node[tri[j]]), a = j - (j % 3); if (w) for (let k = 0; k < 3; k++) w[k] += X[3 * tri[a] + k] + X[3 * tri[a + 1] + k] + X[3 * tri[a + 2] + k] - 3 * X[3 * tri[j] + k]; }
+  return sides.filter((side) => side.rim.length).map(({ rim, lips, other }) => rim.filter((i, k) => dot(sub(p3(D, i), p3(D, (lips ?? sides[other].rim)[k])), into.get(node[i])) < 0).length / rim.length);
+}
+
+test('either side of a cut goes back into its own piece, also where the page tells the surface as its own mirror image', () => {
+  // (the page does so where it comes to stand on an image of a tile: its view turns the plane over then. The rims were told backwards, and the two sides of every cut went into each other)
+  for (const [sig, k] of [['oo', 2], ['2223', 0], ['o2222', 0], ['o**', 0]]) {
+    const m = makeModel(parseSignature(sig)), first = bodies.get(sig) ?? bodyFor(m);
+    // (with a Twist a surface is not its own mirror image)
+    if (m.st.cuts[1].vis) setTw(m, 1, 0.1);
+    const before = { ...m }, { a, b } = cutsOf(m)[k];
+    doCut(m, a, b);
+    const [A, B] = [m, mirrored(m)].map((after) => { const body = bodyAfter(first, before, after); assert.ok(!body.afresh); return cutBody(body, after); });
+    for (const [name, C] of [['as it is', A], ['as its mirror image', B]]) assert.ok(astray(C).every((x) => x < 0.1), `${sig}, ${name}: ${astray(C)} of the rims go astray`);
+    assert.ok(A.tiles.hand === 1 && B.tiles.hand === -1 && Math.abs(B.n / A.n - 1) < 0.01, `${sig}: ${A.n} points, and ${B.n}`);
+  }
+  // (so it was found: a cut of o2222 made and joined again, and then one about two of its cone points)
+  const m = makeModel(parseSignature('o2222')), cut = (B, long) => { const before = { ...m }, { a, b } = cutsOf(m).find((x) => Math.abs(x.len - long) < 0.005), { id } = doCut(m, a, b); return { id, B: bodyAfter(B, before, m) }; }, one = cut(bodies.get('o2222'), 6.91);
+  doJoin(m, one.id);
+  assert.ok(astray(cutBody(cut(one.B, 1.84).B, m)).every((x) => x < 0.1));
 });

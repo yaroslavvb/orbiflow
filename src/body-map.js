@@ -447,7 +447,7 @@ function squeezed({ tri, twin, P }, js, about, area0, img, sum, marked) {
 
 /** The edges (edgeOf) that are to be halved, of the triangles `fresh`, or of all. long: those that are too long in the model's own pattern, too. */
 function tooCoarse(body, settings, fresh, long) {
-  const { n, tri, triTile, twin, P, tiles: { list } } = body, count = triTile.length, marked = new Set(), isFresh = new Uint8Array(count);
+  const { n, tri, triTile, twin, P, tiles: { list, hand } } = body, count = triTile.length, marked = new Set(), isFresh = new Uint8Array(count);
   if (fresh) for (const j of fresh) isFresh[j] = 1; else isFresh.fill(1);
   // for each pair of pants the triangles to be looked at, and those about them, to be compared with
   const look = body.polys.map(() => []), about = body.polys.map(() => []), by = new Uint8Array(n), area0 = new Float64Array(count), img = new Float64Array(count), places = new Float64Array(3 * n), sum = new Float64Array(2 * n), told = new Int32Array(n).fill(-1);
@@ -460,7 +460,7 @@ function tooCoarse(body, settings, fresh, long) {
       if (told[a] !== time) { told[a] = time; pointIn(body, H, side, a, places, 3 * a); }
       if (told[b] !== time) { told[b] = time; pointIn(body, H, side, b, places, 3 * b); }
       if (told[c] !== time) { told[c] = time; pointIn(body, H, side, c, places, 3 * c); }
-      img[j] = side * areaOf(places, 3 * a, 3 * b, 3 * c);
+      img[j] = hand * side * areaOf(places, 3 * a, 3 * b, 3 * c);
     }
   };
   settings.forEach(({ hexagons, pants }, time) => {

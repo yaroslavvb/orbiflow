@@ -56,13 +56,16 @@ export const shownCuts = (st) => Object.keys(st.cuts).filter((c) => st.cuts[c].v
 
 // ---- the rims and their cuffs -------------------------------------------------------------------------------------------
 
-/** The frame of a side: how far a place q of its hexagon (q in the hexagon's own frame) lies from the cut, and how far along it. par: is it the back hexagon? */
-function sideFrame({ ref: { geo } }, { y, i }) {
+/**
+ * The frame of a side: how far a place q of its hexagon (q in the hexagon's own frame) lies from the cut, and how far along it. par: is it the back hexagon? The way along goes by side 0 of the cut on
+ * its right and side 1 on its left, seen from outside; so where the pattern lies on the body as its own mirror image (body-tiles.js, hand) it is told backwards.
+ */
+function sideFrame({ tiles: { hand }, ref: { geo } }, { y, i }) {
   const { n, K, len } = geo.hex[y].end[i], k = inv(K);
   return {
     len,
     from: (q) => q[0] * n[0] + q[1] * n[1] - q[2] * n[2],
-    along: (q, par) => { const s = Math.atanh((k[0] * q[0] + k[1] * q[1] + k[2] * q[2]) / (k[6] * q[0] + k[7] * q[1] + k[8] * q[2])) * (par ? -1 : 1); return s - len * Math.floor(s / len); },
+    along: (q, par) => { const s = Math.atanh((k[0] * q[0] + k[1] * q[1] + k[2] * q[2]) / (k[6] * q[0] + k[7] * q[1] + k[8] * q[2])) * (par ? -hand : hand); return s - len * Math.floor(s / len); },
   };
 }
 /** The points of the pants y, each once, with its place in its own hexagon: f(i, q, par). */
@@ -349,7 +352,7 @@ export function namesOn(cut, { eye, up, was = [] } = cut.base) {
 /** The way from the rim into the side's own piece, along the body, at the k-th of its points. */
 function inward({ X, N }, { rim, s, lips }, k) {
   const m = rim.length, a = at3(X, rim[(k + m - 1) % m]), b = at3(X, rim[(k + 1) % m]), t = unit(sub(b, a)), n = at3(N, rim[k]);
-  // (a rim is told in the order of side 0, which has its pants on the left of it, seen from outside; the page's body is seen from inside by its pattern)
+  // (a rim is told in the order that has side 0 on the right of it and side 1 on the left, seen from outside: sideFrame)
   const w = unit(cross(n, t));
   return s === 0 || lips ? w.map((v) => -v) : w;
 }
