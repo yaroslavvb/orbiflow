@@ -14,13 +14,18 @@ section('his note of Sun 13 Dec 2026, 08:16, from his phone ("I just loaded it o
 
   // -- the moving picture against the sharp ones that go by while the shutter is open
   for (const [id, theme, want, views] of [
-    ['pixel-10', 'dark', 20, [['3333', 'disc', 'drag', [14, 50]], ['3333', 'disc', 'drag', [30], 2.5], ['3333', 'klein', 'drag', [50]], ['3333', 'uhp', 'drag', [30]], ['2222', 'plane', 'drag', [14, 50]], ['2222', 'plane', 'drag', [30], 2.5], ['22∞', 'strip', 'drag', [50]], ['*632', 'plane', 'turn', [20]], ['6•', 'plane', 'turn', [20]], ['6•', 'riemann', 'drag', [8, 20]], ['2222', 'riemann', 'drag', [14, 50]], ['2222', 'proj', 'drag', [30]], ['532', 'globe', 'drag', [14, 50]], ['532', 'stereo', 'drag', [14]], ['532', 'peirce', 'drag', [14]]]],
+    ['pixel-10', 'dark', 22, [['3333', 'disc', 'drag', [14, 50]], ['3333', 'disc', 'drag', [30], 2.5], ['3333', 'klein', 'drag', [50]], ['3333', 'uhp', 'drag', [30]], ['2222', 'plane', 'drag', [14, 50]], ['2222', 'plane', 'drag', [30], 2.5], ['22∞', 'strip', 'drag', [50]], ['*632', 'plane', 'turn', [20]], ['6•', 'plane', 'turn', [20]], ['6•', 'riemann', 'drag', [8, 20]], ['2222', 'riemann', 'drag', [14, 50]], ['2222', 'proj', 'drag', [30]], ['532', 'globe', 'drag', [14, 50]], ['532', 'stereo', 'drag', [14]], ['532', 'peirce', 'drag', [14]],
+      ['∞∞∞', 'disc', 'drag', [150], 1, [0.6, 0]], ['3333', 'disc', 'drag', [150], 1, [0.6, 0]]]],
     ['pixel-10', 'light', 8, [['3333', 'disc', 'drag', [14, 50]], ['2222', 'plane', 'drag', [14]], ['6•', 'riemann', 'drag', [20]], ['2222', 'riemann', 'drag', [14]], ['2222', 'proj', 'drag', [30]], ['532', 'globe', 'drag', [14, 50]]]],
-    ['ipad-chrome', 'dark', 7, [['3333', 'disc', 'drag', [14, 50]], ['2222', 'plane', 'drag', [50]], ['6•', 'riemann', 'drag', [20]], ['2222', 'riemann', 'drag', [50]], ['532', 'globe', 'drag', [14, 50]]]],
-    ['laptop', 'dark', 7, [
+    ['ipad-chrome', 'dark', 8, [['3333', 'disc', 'drag', [14, 50]], ['3333', 'disc', 'drag', [300], 1, [0.6, 0]], ['2222', 'plane', 'drag', [50]], ['6•', 'riemann', 'drag', [20]], ['2222', 'riemann', 'drag', [50]], ['532', 'globe', 'drag', [14, 50]]]],
+    ['laptop', 'dark', 10, [
       ['3333', 'disc', 'drag', [14, 50]], ['3333', 'uhp', 'drag', [30]], ['22∞', 'strip', 'drag', [50]], ['532', 'globe', 'drag', [50]],
       // The uncropped hardware-filtered path, with a soft end and off-axis ink.
       ['2225', 'disc', 'drag', [82]], ['2225', 'klein', 'turn', [50], 1, [0.45, 0]],
+      // His paces of Wed 23 Dec 2026, 23:08 (the phone's and the iPad's, above): on the side that the light comes from, where it
+      // had stood in the picture too small to be read, and the light was wrong by a sixth to a half (over more than 72 pictures:
+      // two px apart, tools/lib/jets-bench.js).
+      ['∞∞∞', 'disc', 'drag', [380], 1, [0.6, 0]], ['∞∞∞', 'log', 'drag', [380], 1, [0.6, 0]], ['3333', 'klein', 'drag', [250], 1, [0.5, 0]],
     ]],
   ]) {
     const rows = await alone(id, theme, 'movingAgainstSharp', views), say = (r) => (r.why ? `${r.name}: ${r.why}` : `${r.name}: ${r.steps.toFixed(2)} steps of ${r.rule.toFixed(2)}, light ${pct(r.light)}, ${pct(r.off, 2)} of white apart where a sharp picture is ${pct(r.sharp, 2)}`);

@@ -2,7 +2,7 @@
 // draw, and what the draws of a stretch came to, since the start or since whoever asks last asked.
 
 import { clampVal, computePerceptualGhosting } from './fidelity-math.js';
-import { GAP_SEEN_PX } from './ghost-model.js';
+import { GAP_SEEN_PX, STRAY_SEEN } from './ghost-model.js';
 import { GHOST_COUNTED, ghostGradeOf } from './meter-words.js';
 
 const GHOST_RING = 1024;
@@ -80,7 +80,10 @@ export function createGhostWindows({ nowFn, spatial, recordAnomaly, severeIsPast
     const uncovered = step * Math.max(0, 1 - g.exposureSteps);
     const missingGather = opts.missingGather && step > GAP_SEEN_PX * opts.blurTaps;
     const blurFailure = uncovered > GAP_SEEN_PX || missingGather;
-    const score = blurFailure ? g.score : 0;
+    // An exposure without a gap can still be filled with what does not belong there. It leaves one picture and no copies,
+    // so it is graded by how much of the light went astray: counted from STRAY_SEEN on.
+    const stray = opts.strayLight >= STRAY_SEEN ? Math.min(1, GHOST_COUNTED * opts.strayLight / STRAY_SEEN) : 0;
+    const score = Math.max(blurFailure ? g.score : 0, stray);
     const copies = blurFailure ? g.copies : 1;
     const register = step >= 18 || (step >= 1.5 && prevGhostStep >= 1.5);
     const activeMotion = register && ghostT >= ghostSuppressUntil;
@@ -120,6 +123,7 @@ export function createGhostWindows({ nowFn, spatial, recordAnomaly, severeIsPast
           ...(Number.isFinite(opts.tentTravel) ? { tentTravel: +opts.tentTravel.toFixed(2) } : {}),
           ...(Number.isFinite(opts.prevTravel) ? { prevTravel: +opts.prevTravel.toFixed(2) } : {}),
           ...(g.exposureSteps > 0 ? { leakScore: +g.leakScore.toFixed(3) } : {}),
+          ...(stray > 0 ? { strayLight: +opts.strayLight.toFixed(3) } : {}),
         }),
         ...(isGenGhost ? { source: 'generators' } : {}),
       };
