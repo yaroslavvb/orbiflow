@@ -347,20 +347,20 @@ test('a star\'s sheet is its tiles\' sheets, each where it lies: every piece and
   }
 });
 
-test('a quick stroke over a print that is laid by tiles is no hard motion on the band and the half-plane, as it is none in the disc: it moves at full size', () => {
+test('a quick stroke over a print that is laid by tiles is no hard motion on the band and the half-plane, as it is none in the disc: it moves at full size; and under the Clocks and the Weave, which want no layer, the one that the Quotient left says nothing', () => {
   const asked = globalThis.requestAnimationFrame, timers = [globalThis.setTimeout, globalThis.clearTimeout];
   globalThis.requestAnimationFrame = () => 1; globalThis.setTimeout = () => 0; globalThis.clearTimeout = noop;
   try {
-    for (const chart of ['band', 'uhp', 'disc']) for (const [laid, fluid] of [[true, false], [false, false], [true, true]]) {
+    for (const chart of ['band', 'uhp', 'disc']) for (const [laid, kind] of [[true, 'quotient'], [true, 'pants'], [false, 'chain'], ...['jets', 'clocks', 'scrolls', 'draw', 'weave'].map((kind) => [true, kind])]) {
+      const fluid = kind === 'jets';
       const heard = [], m = makeModel(parseSignature('642'));
       const lod = createPageLod({
-        page: { pane: { dirty2: false, collar: Object.assign([], laid ? { byTile: true } : null) }, view: { m, chartKind: chart, movedAt: 0 }, print: { kind: fluid ? 'jets' : 'quotient' }, figure: { phases: [] }, hand: {} },
+        page: { pane: { dirty2: false, collar: Object.assign([], laid ? { byTile: true } : null) }, view: { m, chartKind: chart, movedAt: 0 }, print: { kind }, figure: { phases: [] }, hand: {} },
         fluid: { setOverlayDirty: noop }, playCtrl: { getPlay: () => null }, camAcc: { frame: {} }, disc: { invalidateSize: noop, moving: no, holding: yes, Rpx: () => 420, renderPath: () => 'chain-gl' },
         governor: { snapshot: () => ({ tier: 0, isTouch: true, gpuClass: 'tablet_high', mode: 'auto' }), noteMotion: (_t, o) => heard.push(o.hardMotion), noteRest: noop }, fluidy: () => fluid, activeChart: () => chart,
       });
       for (let i = 0; i < 8; i++) lod.noteMotion(1000 + 16 * i, { stepSec: 1 / 60 }, m, { X: { br: 3, bi: 2, k: 0 }, open: 1 / 60 });
-      const hard = chart !== 'disc' && (!laid || fluid);
-      assert.equal(heard.at(-1), hard, `${chart}, ${laid ? 'laid by tiles' : 'not laid by tiles'}${fluid ? ', the Jets over it' : ''}`);
+      assert.equal(heard.at(-1), chart !== 'disc' && kind !== 'quotient' && kind !== 'pants', `${chart}, ${kind}${laid ? ', a layer of tiles in hand' : ''}`);
     }
   } finally { globalThis.requestAnimationFrame = asked; [globalThis.setTimeout, globalThis.clearTimeout] = timers; }
 });

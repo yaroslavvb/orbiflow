@@ -14,7 +14,7 @@
 import { request } from './loop.js';
 import { sigText } from './model.js';
 import { genLog } from './vendor/motion/motion-60hz.js';
-import { usesScrollLayout } from './print-kinds.js';
+import { isStrands, usesScrollLayout } from './print-kinds.js';
 import { straightRim } from './chart-kinds.js';
 import { paneShare } from './plan-late.js';
 import { densityShare, setDensityShare } from './browser.js';
@@ -207,7 +207,8 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
     // (a print that is laid by tiles asks of the card so many corners, whatever the size of the picture, and moves at full size in the radial views
     // and the disc. On the half-plane and the band it was given half the pixels with the first quick picture, and went from soft to sharp and back in
     // one stroke: his 642 of Wed 23 Dec 2026, 17:42)
-    const byTiles = !fluidy() && !!(page.pane.collar && page.pane.collar.byTile);
+    // (the print is asked first: under the Clocks, the Weave and the others that lay none the pane still has the layer of the print before)
+    const byTiles = isStrands(page.print.kind) && !!(page.pane.collar && page.pane.collar.byTile);
     governor.noteMotion(t, { workloadKey, hardMotion: hardMotion && !byTiles, isFluid: fluidy() });
     scheduleGovRest();
     scheduleDrsSnap();
