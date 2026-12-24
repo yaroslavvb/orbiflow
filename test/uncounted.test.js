@@ -13,7 +13,7 @@ import { createSyncMonitor } from '../src/vsync.js';
 import { compactReportForStorage, formatUncounted } from '../src/skip-log-format.js';
 import { CHROME_MAC, monitorOnBeats, pageOnBeats, steady } from './support/page-on-beats.js';
 
-const T = 1000 / 60;
+const T = 1000 / 60, FIREFOX = { userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0', vendor: '' };
 const near = (got, want, by, what) => assert.ok(Math.abs(got - want) <= by, `${what}: ${got}, and ${want} were lost`);
 const sums = (mon) => { const st = mon.stats(); return { counted: st.lostPictures, first: st.onsetPictures, frozen: st.freezePictures }; };
 
@@ -70,20 +70,26 @@ test('an even motion says none, and no note', (t) => {
 
 test('a page that nobody sees does not freeze: Firefox calls a hidden one after 1, 2, 4 and 8 seconds', (t) => {
   // (36927, 36928 and 38059: three visitors had such freezes and stalls)
-  const page = pageOnBeats(t, { userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0', vendor: '' }).play(steady(40));
+  const page = pageOnBeats(t, FIREFOX).play(steady(40));
   assert.equal(page.hide(5).skips, 0);
   const ep = page.play([1000, 2000, 4000, 8000]).sent('visit');
   assert.deepEqual([ep.freezePictures, ep.stallCount, ep.maxStallMs, ep.anomalies.length], [0, 0, 0, 0]);
 });
 
+test('nor does one that was opened out of sight, as a link in a tab behind this one is: no word comes that it went', (t) => {
+  const ep = pageOnBeats(t, { ...FIREFOX, hidden: true }).play([1000, 2000, 4000, 8000]).sent('visit');
+  assert.deepEqual([ep.skips, ep.hitches, ep.freezePictures, ep.stallCount, ep.maxStallMs, ep.anomalies.length], [0, 0, 0, 0, 0, 0]);
+});
+
 test('a page that comes back has not been frozen while it was away, by the browser\'s own times either', () => {
   // (29685, 30273, 30277 and 37202, his Pixel: the picture drawn last before he left the tab reached the screen when he came back)
-  for (const slept of [300, 900, 2552, 5988]) for (const hidAfter of [3, 20]) {
+  for (const rested of [false, true]) for (const slept of [300, 900, 2552, 5988]) for (const hidAfter of [3, 20]) {
     const mon = createSyncMonitor({ targetHz: 60, trust: true, late: false }), page = monitorOnBeats(mon).play(steady(40)), left = page.t();
+    if (rested) mon.rest('pattern');                                                  // (the motion had ended with that picture)
     mon.away(left + hidAfter); mon.away(left + slept);
     page.play([slept + 8, ...steady(40)]);
     for (const [s, at] of mon.trace()) mon.presented(s, at === left ? left + slept + 20 : at + 30);
-    assert.deepEqual([sums(mon), mon.stats().freezeStalls, mon.runStats().skips], [{ counted: 0, first: 0, frozen: 0 }, 0, 0], `away for ${slept} ms, ${hidAfter} ms after the picture`);
+    assert.deepEqual([sums(mon), mon.stats().freezeStalls, mon.runStats().skips], [{ counted: 0, first: 0, frozen: 0 }, 0, 0], `away for ${slept} ms, ${hidAfter} ms after the picture${rested ? ', at rest' : ''}`);
   }
   // (and one that stood on a page in sight is a freeze)
   const mon = createSyncMonitor({ targetHz: 60, trust: true, late: false });

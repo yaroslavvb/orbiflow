@@ -1159,7 +1159,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   }
 
   /** The page went out of sight, or came back: what was not drawn meanwhile nobody missed. The account begins a new stretch. */
-  function away(now = performance.now()) { unasked = true; if (lastT > goneT) goneT = now; }      // (`goneT`: when it went)
+  function away(now = performance.now()) { unasked = true; if (tRaf[serial % ring] > goneT) goneT = now; }      // (`goneT`: when it went)
 
   function setTrust(v) { if (!!v !== trust) streakFrom = Math.max(0, serial); trust = !!v; }
   function setTargetHz(hzNext) {

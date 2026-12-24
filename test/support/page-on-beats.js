@@ -54,12 +54,12 @@ export function monitorOnBeats(mon, { hz = 60, div = 1, direct = false } = {}) {
  * hand draws at its own event, so long after the last beat (the scrubber of the Unfold). asked(): how many frames the meter
  * itself waits for; they come with the beats.
  */
-export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.', inFocus = true, hz = 60, div = 1 } = {}) {
+export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.', inFocus = true, hidden = false, hz = 60, div = 1 } = {}) {
   let now = 1000, handover, clock, draw, end, frames = [];
   const heard = {}, stubs = {
     navigator: { userAgent, vendor, maxTouchPoints: 0 },
     requestAnimationFrame: (cb) => frames.push(cb), cancelAnimationFrame: () => {},
-    document: { hidden: false, visibilityState: 'visible', hasFocus: () => inFocus, addEventListener(type, fn) { (heard[type] ||= []).push(fn); } },
+    document: { hidden, visibilityState: hidden ? 'hidden' : 'visible', hasFocus: () => inFocus, addEventListener(type, fn) { (heard[type] ||= []).push(fn); } },
   };
   for (const [name, value] of Object.entries(stubs)) {
     const was = Object.getOwnPropertyDescriptor(globalThis, name);

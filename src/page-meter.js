@@ -218,7 +218,7 @@ export function createPageMeter(deps) {
   });
 
   let syncSerial = -1, syncSerialT = 0, beatT = 0, syncDrew2 = -1, syncDrew3 = -1, syncDrew3T = 0, syncRebuildsSeen = 0, syncFade = 0, syncSkipsSeen = 0, syncLostSeen = -Infinity, perfSkipsSeen = 0, syncLag = 0, syncLagT = 0;
-  let overlapTime = -1, priorDraw, priorDrain, frameDrawOverlap, frameDrainOverlap, outOfSight = false;
+  let overlapTime = -1, priorDraw, priorDrain, frameDrawOverlap, frameDrainOverlap;
   let pendingLatencyForce = false;
   let hzPaint = 0;
 
@@ -801,7 +801,8 @@ export function createPageMeter(deps) {
     const src = pace || deps.getMotionPacer().snapshot();
     paceOpts.hz = src.hz;
     paceOpts.div = src.div;
-    if (outOfSight) { syncMon.away(); latencyMeter.breakStreak(); }      // (Firefox goes on calling a hidden page, after 1, 2, 4 and 8 s: nobody waits for those pictures)
+    // (Firefox goes on calling a hidden page, one opened out of sight too, after 1, 2, 4 and 8 s: nobody waits for those pictures)
+    if (typeof document !== 'undefined' && document.hidden) { syncMon.away(); latencyMeter.breakStreak(); }
     const sn = syncMon.frame(stream, t, src.hz, src.div, directDraw);
     if (syncMon.skips() !== syncSkipsSeen || syncMon.lostAt() !== syncLostSeen) syncChanged();      // (a skip that waited for the browser's word and got none is counted with this frame)
     const i = sn & 63;
@@ -943,7 +944,6 @@ export function createPageMeter(deps) {
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => {
     skipMeter.cancelPending();
     syncDrawSerial.fill(-1);
-    outOfSight = document.hidden;
     syncMon.away();
   });
 
