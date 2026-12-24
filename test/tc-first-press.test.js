@@ -1,5 +1,6 @@
 // What the first press on "Time + Color" for a surface has to work out, and what it finds ready: the surface's smaller set
-// of generators (tc-group.js, smallerSets) and the names of its generators (gen-names.js).
+// of generators (tc-group.js, smallerSets), the names of its generators (gen-names.js), and the piece of surface they are
+// read off, which the card has in common with Play's list, the Clocks and Draw.
 //
 // His ask of Wed 23 Dec 2026, 12:40: "Look at the fn-telemetry to see problems with rendering speed, drops in frames,
 // hitches, fix the most impactful problems". On his laptop 26 of 91 first presses for a surface lost a picture, and 3 of
@@ -10,11 +11,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { makeModel, pan, setLen, cutsOf } from '../src/model.js';
-import { baseFluidDomain } from '../src/fluid-domain.js';
+import { baseFluidDomain, buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcGroup, tcGenSets, tcTurnings } from '../src/tc-kernel.js';
 import { wordText } from '../src/tc-group.js';
 import { createGenNamer, namesOf } from '../src/gen-names.js';
-import { tcClear } from '../src/tc-store.js';
+import { tcSet, tcClear } from '../src/tc-store.js';
+import { createPageState } from '../src/page-state.js';
+import { createPageTimeColor } from '../src/page-time-color.js';
+import { createPlayIso } from '../src/play-iso.js';
 
 /** How often `does()` calls the methods `names` of `owner`: what it costs, on any machine. */
 function callsOf(owner, names, does) {
@@ -68,6 +72,39 @@ test('a piece of surface that is built again has the group and the sets that wer
   const c = baseFluidDomain(m);
   assert.notEqual(tcGroup(c), tcGroup(a), 'another length of a cut: another group');
   assert.notDeepEqual(tcGroup(c).std.map((g) => g.M), tcGroup(a).std.map((g) => g.M));
+});
+
+test('a press on a chip leaves the piece of surface as it is, and Play\'s list stands on that same piece', () => {
+  tcClear();
+  const m = makeModel('*2223'), sig = tcSigOf(m), page = createPageState(), none = () => {};
+  page.view.m = m; page.print.kind = 'clocks';
+  let held = null;   // (the fluid's own piece, where the fluid runs)
+  const parts = {
+    fluid: { getDomain: () => held, getDomainKey: () => held && held.key, loopProblem: () => '' }, disc: null,
+    printMenu: { syncTimeColorKey: none }, charts: { syncRingCopies: none }, url: { touch: none }, popups: { closePopups: none },
+  };
+  const own = createPageTimeColor({ page, ask: { fluidy: () => false }, parts, dom: { $: () => null } }), play = createPlayIso(() => own.tcBase());
+  const base = own.tcBase();
+  assert.ok(tcGroup(base));
+  assert.equal(play.getTcBase(m).base, base, 'Play\'s list is told in the generators of the card\'s piece');
+  for (const col of [[1, 1, 1, 1], [1, 0, 0, 1], [0, 0, 0, 0]]) {
+    tcSet({ sig, set: 0, n: 2, col });
+    assert.equal(own.tcBase(), base, `the assignment ${col.join('')}: the piece stays`);
+    assert.equal(own.scrollBase(), base, 'and so it does under the Clocks');
+  }
+  // (another shape of the surface is another piece, for Play too)
+  setLen(m, cutsOf(m)[0].id, 1.7);
+  const next = own.tcBase();
+  assert.notEqual(next, base);
+  assert.equal(play.getTcBase(m).base, next);
+  // (where the fluid runs, the piece is the fluid's; and when it no longer has one of this surface, that one is kept)
+  tcSet({ sig, set: 0, n: 2, col: [1, 1, 1, 1] });
+  held = buildFluidDomain(m);
+  assert.ok(held.tc && own.tcBase() === held.tc.base, 'the piece the fluid\'s copies are made of');
+  const kept = held.tc.base;
+  held = null;
+  assert.equal(own.tcBase(), kept);
+  tcClear();
 });
 
 // Every surface of the page's list on that day, and sixty more by their symbols: each generator as the card and Play's

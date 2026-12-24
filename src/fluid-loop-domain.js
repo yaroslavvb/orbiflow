@@ -2,7 +2,7 @@
 // changes, handed to the engine with the ink that stays, and, while a slider changes the surface at every frame, rebuilt in
 // slices after a frame is handed over, no more often than a rebuild costs (slider-pace.js).
 
-import { buildFluidDomain, domainShapeKey, tcKeySuffix, picToDomMatrix } from './fluid-domain.js';
+import { buildFluidDomain, domainShapeKey, shapeOfKey, tcKeySuffix, picToDomMatrix } from './fluid-domain.js';
 import { jetVelocityGrid } from './jet-velocity-grid.js';
 import { mul, inv } from './hyp.js';
 import { readRealNow } from './perf.js';
@@ -28,7 +28,7 @@ function domainTopologyKey(m, shapeKey) {
 }
 
 /** Two pieces of one surface in one shape, whatever assignment each is for (domainShapeKey has the assignment's number in it). */
-const sameShapeH = (a, b) => !!(a && b && a.kind === 'H' && b.kind === 'H' && String(a.key).replace(/#tc\d+/, '') === String(b.key).replace(/#tc\d+/, ''));
+const sameShapeH = (a, b) => !!(a && b && a.kind === 'H' && b.kind === 'H' && shapeOfKey(a.key) === shapeOfKey(b.key));
 const computeRemapH = (prevDom, nextDom, oldPic, newPic = null, m = null) => {
   if (!prevDom || prevDom.kind !== 'H' || !nextDom || nextDom.kind !== 'H' || !oldPic || !oldPic.M) return null;
   const np = newPic || (m ? picToDomMatrix(m, nextDom) : null);

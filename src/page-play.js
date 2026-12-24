@@ -40,6 +40,7 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
       }
     },
     orderAt, playable, moveStep, movePattern, turnPattern, fenceFlat, settleAll, panePush, refreshPreview,
+    getPageBase: () => parts.timeColor.tcBase(),
     fluidMarkDirty: () => parts.fluid.markDirty(), markDirty2: () => { page.pane.dirty2 = true; }, request, address,
     clearGlide: () => { page.hand.glide = null; }, unslide, finishMoves, looseWeave: () => parts.scene.looseWeave(),
     onPlayDirFlip: (d) => {
