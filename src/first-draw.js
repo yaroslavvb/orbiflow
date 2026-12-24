@@ -169,8 +169,10 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore }
     /** They wait, though the card is free, for as long as `fn` says so of the next: where nobody sees the picture that needs it, and another moves. */
     holdWhile(fn) { held = fn; },
     isHeld: () => waiting.length > 0 && through() && held(waiting[0]),
-    /** What was drawn on this context just now, by somebody who keeps his own order (programs-ahead.js), may be first draws too. */
-    sent() { send(); },
+    /** What was drawn on this context just now, by somebody who keeps his own order (programs-ahead.js), may be first draws too. `key`: as in add, of all that he made. */
+    sent(key = '') { if (key) atCard.push(key); send(); },
+    /** Whether the card made what goes by this key on an earlier visit. */
+    isMet: (key) => met.has(key),
     /** Whether the card is through with all that a picture waits for. (Nothing more is given to it here.) */
     isThrough: () => through() && !waiting.some((w) => !w.last),
     /**

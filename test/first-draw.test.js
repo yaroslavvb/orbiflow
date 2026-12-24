@@ -102,6 +102,16 @@ test('what the card was at when its context was lost is not known on the next vi
   assert.deepEqual(JSON.parse(box.kept['orbiflow.card']).met, ['made']);
 });
 
+test('who keeps an order of his own has one key for all that he made: known on the next visit, once the card is through with it', () => {
+  const box = drawer(), visit = () => { const { gl, card, now } = slowCard(); return { card, turns: createTurns(gl, { now, card: new Set(), met: createMet({ storage: () => box, browser: 'one' }) }) }; };
+  const { card, turns } = visit();
+  card.through = false;
+  turns.sent(); turns.sent('all of it');
+  assert.deepEqual([turns.busy(), turns.isMet('all of it'), box.kept], [true, false, {}]);
+  card.through = true; turns.busy();
+  assert.deepEqual([turns.isMet('all of it'), visit().turns.isMet('all of it'), visit().turns.isMet('')], [false, true, false]);
+});
+
 test('under a picture that moves it makes one at a time, however quick it is', () => {
   const { gl, card, now } = slowCard(), turns = createTurns(gl, { now });
   for (const one of [...some(card, 3, { running: true }), ...some(card, 2)]) turns.add(one);
