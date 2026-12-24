@@ -1,15 +1,13 @@
-// timing.js, meter/skips.js, meter/screen.js, render/stopwatch.js and the governor of
-// shutter.js, against a simulated screen that knows which pictures it missed.
+// timing.js, meter/skips.js, meter/screen.js and render/stopwatch.js, against a simulated
+// screen that knows which pictures it missed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compute } from '../compute.js';
 import { total } from '../math.js';
 import { OWNER_DEVICE_IDS } from '../../src/skip-log-format.js';
 import { own, witness } from '../meter/screen.js';
 import { account } from '../meter/skips.js';
 import { stopwatch } from '../render/stopwatch.js';
-import { sampling } from '../shutter.js';
-import { pacing } from '../timing.js';
+import { pacing, tolerance } from '../timing.js';
 import { dice } from './kit.js';
 
 let clock = 0;
@@ -23,16 +21,7 @@ performance.now = () => clock;
 // the frame itself.
 const calm = 75;
 const lostIn = (list) => total(list.map(({ lost }) => lost));
-function show({
-  hz,
-  card,
-  script = () => 1,
-  stall = () => 0,
-  active = () => true,
-  instants = 1,
-  sampler,
-  safari = false,
-}) {
+function show({ hz, card, script = () => 1, stall = () => 0, active = () => true, safari = false }) {
   const T = 1000 / hz;
   const div = hz / 60;
   const pictures = [];
@@ -54,22 +43,18 @@ function show({
   for (const name of ['endQuery', 'deleteQuery', 'flush', 'deleteSync', 'getParameter']) gl[name] = () => 0;
   const watch = stopwatch(gl);
   const pacer = pacing();
-  const meter = account(!safari, (frame) => {
-    judged.push(frame);
-    sampler?.observe(frame);
-  });
+  const meter = account(!safari, (frame) => judged.push(frame), tolerance);
 
   function draw(now, beat) {
     const n = pictures.length;
-    const count = sampler?.choose(60) ?? instants;
-    const picture = { ms: n < calm ? 5 : card(n, count), active: active(n), of: beat.refresh };
+    const picture = { ms: n < calm ? 5 : card(n), active: active(n), of: beat.refresh };
     const work = watch.time(() => {
       clock += script(n);
       picture.done = free = Math.max(free, clock) + picture.ms;
       pictures.push(picture);
       if (query) query.of = picture;
     });
-    meter.drawn({ now, beat, work, active: picture.active, exposure: { instants: count } });
+    meter.drawn({ now, beat, work, active: picture.active, exposure: { instants: 1 } });
     return picture;
   }
   // The browser takes it in the frame of this time, and shows it a refresh
@@ -155,24 +140,6 @@ test('a stop counts for what it cost, up to one second', () => {
     }
 });
 
-test('a graphics card that cannot carry five instants settles on fewer, and stops losing pictures', () => {
-  for (const setup of [{ hz: 120 }, { hz: 60 }, { hz: 60, safari: true }])
-    for (const card of [(_, n) => 4 + 2.7 * n, (_, n) => 3 + 3.5 * n]) {
-      const sampler = sampling(compute());
-      const { judged } = show({ ...setup, card, sampler });
-      const late = judged.slice(judged.length / 2);
-      const counts = late.map(({ exposure }) => exposure.instants);
-      assert.ok(Math.min(...counts) >= 3);
-      assert.ok(counts.filter((n, i) => i && n !== counts[i - 1]).length <= 3);
-      assert.ok(lostIn(late) <= 2);
-    }
-  // One with room for all five goes back to them soon after a slow picture.
-  const sampler = sampling(compute());
-  const { judged } = show({ hz: 120, card: (n, count) => (n % 600 === 400 ? 40 : 2) + 0.8 * count, sampler });
-  const counts = judged.map(({ exposure }) => exposure.instants);
-  assert.ok(Math.min(...counts) < 5 && counts.filter((n) => n < 5).length < 0.2 * counts.length);
-});
-
 test('every clock gives the same time to every picture, and a slow page is not a slow screen', () => {
   // Chrome gives the time of the refresh, WebKit that of its own late start.
   for (const hz of [60, 72, 75, 90, 100, 120, 144, 165, 240])
@@ -204,7 +171,7 @@ test('every clock gives the same time to every picture, and a slow page is not a
 
 test('one skip takes one from the rate for a second, and half a skip begins one', () => {
   const said = [];
-  const meter = account(false, (frame) => said.push(frame));
+  const meter = account(false, (frame) => said.push(frame), tolerance);
   const beat = (refresh) => ({ refresh, div: 2, hz: 120, drawHz: 60, nominalMs: 1000 / 120 });
   function draw(refresh) {
     const now = (refresh * 1000) / 120;
@@ -239,7 +206,7 @@ test('one skip takes one from the rate for a second, and half a skip begins one'
 // its frame, and which ones move. Returns how many are lost.
 function thirty(done, active = () => true) {
   const said = [];
-  const meter = account(true, (frame) => said.push(frame));
+  const meter = account(true, (frame) => said.push(frame), tolerance);
   const T = 1000 / 60;
   for (let i = 0; i < 30; i++) {
     const now = i * T;
@@ -284,7 +251,7 @@ test('a slow hand leaves some pictures still, and only a longer stop ends a moti
 test('the browser may have a picture a third of its time late', () => {
   function lost(ms) {
     const said = [];
-    const meter = account(false, (picture) => said.push(picture));
+    const meter = account(false, (picture) => said.push(picture), tolerance);
     const T = 1000 / 60;
     let before;
     for (let i = 0; i < 30; i++) {
@@ -301,9 +268,37 @@ test('the browser may have a picture a third of its time late', () => {
   assert.deepEqual([5, 6, 13, 14].map(lost), [0, 0.5, 0.5, 1]);
 });
 
+test('the iPad shows a picture that comes late by less than its own time', () => {
+  // The lateness of each picture in ms, and what is lost. No card answers there.
+  function lost(tolerance, late) {
+    const said = [];
+    const meter = account(true, (picture) => said.push(picture), tolerance);
+    const T = 1000 / 120;
+    let work = {};
+    for (let i = 0; i < 60; i++) {
+      const beat = { refresh: i, div: 1, hz: 120, drawHz: 120, nominalMs: T };
+      meter.handed(beat, late(i));
+      work.answered = true;
+      meter.drawn({ now: i * T, beat, active: true, work: (work = {}) });
+    }
+    meter.rest();
+    return lostIn(said);
+  }
+  // The clock of its page counts in whole ms.
+  assert.equal(
+    lost(1, (i) => i % 6),
+    0,
+  );
+  assert.equal(
+    lost(1, (i) => (i % 10 ? 2 : 10)),
+    5,
+  );
+  assert.ok(lost(0.32, (i) => i % 6) > 5);
+});
+
 test('a graphics card that never answers does not hold the account up', () => {
   const said = [];
-  const meter = account(true, (picture) => said.push(picture));
+  const meter = account(true, (picture) => said.push(picture), tolerance);
   const beat = { refresh: 0, div: 1, hz: 60, drawHz: 60, nominalMs: 16 };
   for (let i = 0; i < 20; i++) meter.drawn({ now: 16 * i, beat, active: true, work: {} });
   assert.equal(said.length, 12);
@@ -314,7 +309,7 @@ test('the screen has a word too, for as long as something moves', () => {
   // and told 0.3 seconds later, that it left one refresh out.
   function hear(hz, moments, active = () => true) {
     const said = [];
-    const meter = account(true, (frame) => said.push(frame));
+    const meter = account(true, (frame) => said.push(frame), tolerance);
     const div = hz / 60;
     const T = 1000 / hz;
     for (let i = 0; i < 180; i++) {

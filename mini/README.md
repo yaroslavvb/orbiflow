@@ -25,13 +25,13 @@ flowchart LR
   cell --> places[Places and paths]
   places --> camera
   hand[Hand] --> camera[Camera]
-  camera --> shutter[Instants of an exposure]
+  camera --> shutter[Exposure]
   shutter --> picture[Record of one picture]
   cell --> print[Print]
   tc --> print
   picture --> draw[Chart → fold → paint → marks]
   print --> draw
-  draw --> smear[Smear between the instants]
+  draw --> smear[Spread over the exposure]
   smear --> meter[Skips and report]
 ```
 
@@ -65,7 +65,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | Generators, relations and names | [presentation.js](surface/presentation.js), [basis.js](surface/basis.js), [names.js](names.js) |
 | Time + Color | [time-color.js](time-color.js), and [its sheet](ui/time-color.js) |
 | Where to look and what to follow | [places.js](surface/places.js), [paths.js](surface/paths.js), [camera.js](camera.js), and [course.js](camera/course.js) for the way that Play goes |
-| How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js) and the [trail](input/trail.js) that both read |
+| How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js) and the [trail](input/trail.js) that both read. [gestures.js](test/gestures.js) says where the full app takes a view under seventeen gestures |
 | How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
 | What is painted | [prints/](prints/), [palette.js](palette.js), [render.js](render.js) |
 | The generators on the picture | [marks.js](surface/marks.js) for what stands for them, [marks.js](render/marks.js) for how it is drawn |
@@ -160,15 +160,18 @@ A pixel is a point of the screen, of the chart in view radii, of the model and a
 
 ## How a picture moves
 
-A screen shows a moving pattern as a row of copies, unless each picture is blurred over the way to the next. The page follows five rules of the full app.
+A screen shows a moving pattern as a row of copies, unless each picture is blurred over the way to the next. The page follows four rules of the full app.
 
 - **Every picture gets the same time.** The page counts the refreshes of the screen and draws at every one or every few of them, as close to 60 a second as it gets, or 120 with `?hz=120` before the `#`, as the iPad app asks. The camera and the pattern go on by one equal step.
-- **An exposure is one step long.** It covers the way since the picture before, and a stop is sharp at once. A step that is too long for an eye to follow fades at both ends and goes on into the step before.
-- **Nothing stands between two copies.** The first pass draws up to five instants exactly and adds their light. Each pass after it takes the mean of three places along the way that a point goes, back and forth in the chart, three times as far apart as in the pass before. Up to six of them leave no two places more than two pixels apart, in a scroll of 400 pixels a picture too.
-- **A scroll goes as far as it is long**, however close the rim is. A finger holds its point instead.
+- **An exposure is a 60th of a second long.** That is the way since the picture before, or since the last two at 120 a second, and a stop is sharp at once. A step that is too long for an eye to follow fades at both ends and goes on into the step before.
+- **No copies stand apart.** The first pass draws one instant exactly, from the middle of the exposure. Each pass after it takes the light of five places along the way that a point goes, back and forth in the chart, three or five times as far apart as in the pass before. The last one goes by where the view really was, so the blur of a turning hand bends as its way does. Up to five passes leave no two places more than two pixels apart, or three in the iPad app, in a scroll of 400 pixels a picture too.
 - **The hand is read at the time of the picture**, between two of its reports, as far behind as the last one was old.
 
-In Chrome a picture is drawn right after the browser has taken the last one, so the graphics card has until the frame after the next for it.
+In Chrome and in the iPad app a picture is drawn right after the browser has taken the last one, so the graphics card has until the frame after the next for it.
+
+**The hand feels as in the full app.** A picture comes softly after a finger, through two stages of 24 ms, and through shorter ones after a mouse or two fingers. A finger holds the point of the picture under it. Two fingers move the middle as far as they go, and they turn and zoom about the place between them. A scroll goes as far as it is long, however close the rim is. When the hand lets go, the picture runs on as fast as it was at the very end and rests a second or two later. In the hyperbolic plane it depends on where the picture stands how it is turned, and not on the way there, so a hand that goes round and round does not turn it. `node tools/mini-feel.mjs` in the repository sends the same fingers through the code of both apps.
+
+**Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction.
 
 **Play keeps to one line.** A path repeats all over the tiling, and Play follows one copy of it. In the hyperbolic plane two lines that differ in the last digit are two ways after a hundred seconds. So at every wall [course.js](camera/course.js) takes the line again from the group. Where all copies are far, as out in a funnel, Play slows down. Up a cusp the numbers of a picture begin to fail some nine units beyond the corners of the cell. The hand has to stop after six, and Play turns back after two.
 
@@ -190,7 +193,7 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | `reach`, `pull` | The number of a chart that has one | what suits the surface |
 | `dir` | A path by id, or a bearing in degrees | |
 | `play`, `paused`, `marks` | `1` for on | `0` |
-| `rate`, `shutter` | Pace, and the open part of a step in percent | `1`, `100` |
+| `rate`, `shutter` | Pace, and the open part of an exposure in percent | `1`, `100` |
 | `camera` | The whole pose, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |
 | `v`, `z`, `pan` | The place in a link of the full app, read and never written | |
 

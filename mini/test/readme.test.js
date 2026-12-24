@@ -52,7 +52,7 @@ test('its chart says its map four times', () => {
 test('its shutter gives more light near the present', () => {
   const [, curve] = readme.match(/`shutter\((\(x, soft\) => [^`]+)\)`/);
   const lens = shutter(Function('return ' + curve)());
-  lens.record({ at: (t) => ({ t }), pixels: 9 });
+  lens.record({ at: (t) => ({ t }), pixels: 9, dt: 1 / 60 });
   const { poses } = lens.expose({}, 1, 900, () => 4);
   const light = poses.map((p) => p.light);
   assert.deepEqual(light, [0.875, 0.625, 0.375, 0.125]);

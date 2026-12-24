@@ -45,6 +45,7 @@ test('a mirror and a handle stay under Play for six minutes', () => {
     ['ooooooo', 'handle.5'],
   ]) {
     const { eye, step } = play(sig, dir);
+    step(40); // until Play has its pace
     const { matrix } = eye.pose();
     step((3600 * PERIOD) / 8);
     assert.ok(same(matrix, eye.pose().matrix, 1e-3), sig);

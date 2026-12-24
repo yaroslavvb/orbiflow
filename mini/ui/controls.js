@@ -1,11 +1,7 @@
 // The two controls of the cards, a slider and a dial.
-import { bearingOf, clamp, mod, range } from '../math.js';
+import { bearingOf, clamp, degrees, mod, range, shortest } from '../math.js';
 import { el } from './elements.js';
 import { draw } from './icons.js';
-
-// Angles are shown in whole degrees from east.
-export const degrees = (angle) => mod(Math.round(angle), 360);
-const shortest = (angle) => mod(angle + 540, 360) - 180;
 
 // One mouse notch, or enough accumulated trackpad travel, moves one step. A
 // side-to-side slide moves in the direction of the thumb.

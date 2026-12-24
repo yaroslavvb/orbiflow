@@ -1,5 +1,5 @@
-// One record becomes one picture on the canvas. Run the simulation, draw the instants
-// of the exposure and smear the gaps between them.
+// One record becomes one picture on the canvas. Run the simulation, draw an instant of the
+// exposure, or a few, and spread their light over the way of the view.
 import { chartGLSL } from './charts.js';
 import { pictureHz } from './clock.js';
 import { apply, compose, I3, mul, transpose } from './math.js';
@@ -13,8 +13,11 @@ import { maxInstants } from './shutter.js';
 // before the last one draw half as many pixels, or a flick would take longer than there is
 // time. The blur is then far longer than such a pixel. What they show is as wide as in the
 // whole picture, so nothing gets darker or thinner.
-const swift = pictureHz > 60 ? 20 : Infinity;
+const swift = pictureHz > 60 ? 25 : Infinity;
 const coarse = 0.7;
+// How many pixels of the screen two places on the way of a point may be apart in the end.
+// With three a fine comb shows at the rim of a still, but the app needs a pass less now and then.
+const close = pictureHz > 60 ? 3 : 2;
 
 // Both passes look through a lens, with a center and a radius in CSS pixels, and
 // find the place in the chart that a pixel shows. The last one develops the light, so
@@ -111,6 +114,7 @@ function halfway({ G, walls, center }, views) {
 export function renderer(canvas, run) {
   const watch = stopwatch(gpu(canvas).gl);
   let current = {};
+  let small; // whether the passes before the last one draw fewer pixels
   // Another chart replaces only the shaders of the display. Another assignment of
   // colors or times changes the neighbors in the atlas and restarts the fluid.
   function configure({ scene, print, chart, tc }) {
@@ -157,45 +161,37 @@ export function renderer(canvas, run) {
     const { views, size, time, delta, smear } = picture;
     const { scene, display, simulation } = current;
     const dpr = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
-    const fine = picture.step > swift && dpr > 1 ? coarse : 1;
+    // Not to and fro at every other picture of a hand that goes at about that speed.
+    small = dpr > 1 && picture.step > (small ? 0.7 : 1) * swift;
+    const fine = small ? coarse : 1;
     const scale = dpr * picture.scale;
     const { grid, solved, ...uniforms } = simulation?.advance({ ...picture, scale }) ?? {};
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    // More passes close the gaps, from short steps to long ones, until no two places are
-    // more than two pixels apart. The light of two instants can differ. Then let one fade
-    // into the other, a gap away, or else let it end where the next begins.
-    const steps = [];
-    let part = smear?.fades ? 1 / 2 : 1 / 3;
-    for (let apart = 1; apart * smear?.pixels * dpr > 2; part /= 3) steps.unshift((apart = part));
-    const sheets = steps.length ? display.offscreen(fine) : [];
-    const show = (target, more) =>
+    // More passes spread the light over the way, from short steps to long ones.
+    const passes = smear?.(close / dpr) ?? [];
+    const sheets = passes.length ? display.offscreen(fine) : [];
+    const show = (target) =>
       current.pass(target, {
         ...uniforms,
         ...picture.uniforms,
         size,
         dpr,
         fine: target ? fine : 1,
+        more: target ? 1 : 0,
         count: views.length,
-        more,
         ...halfway(scene, views),
         lens: views.flatMap((v) => [...v.center, v.radius]),
         copies: views.flatMap((v) => v.copy),
-        instants: views.flatMap((v) => [v.light, time - v.ago * delta]),
+        instants: views.flatMap((v) => [v.light, time - (delta && v.ago)]),
       });
     if (!current.warm) warm(show, picture.uniforms, views[0], size);
-    show(sheets[0] ?? null, steps.length ? 1 : 0);
-    steps.forEach((part, i) => {
-      const last = i === steps.length - 1;
-      current.smear(last ? null : sheets[(i + 1) % 2], {
-        ...picture.uniforms,
-        ...smear.over(part),
-        size,
-        light: sheets[i % 2],
-        share: last && smear.fades ? 0.5 : 1,
-        more: last ? 0 : 1,
-      });
+    show(sheets[0]);
+    passes.forEach((pass, i) => {
+      const target = i < passes.length - 1 ? sheets[(i + 1) % 2] : null;
+      const more = target ? 1 : 0;
+      current.smear(target, { ...picture.uniforms, ...pass, size, light: sheets[i % 2], more });
     });
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = display.gl;
     return { solved, gpu: { ...grid, renderW, renderH } };
@@ -204,10 +200,10 @@ export function renderer(canvas, run) {
   // a tenth of a second. Do that with the first picture and not under the first touch.
   function warm(show, uniforms, { center, radius }, size) {
     const lens = [...center, radius];
-    const still = { ...uniforms, size, lens, old: lens, back: I3, forth: I3, share: 0 };
+    const still = { ...uniforms, size, lens, lenses: lens, turns: I3, places: 1, share: [0, 0, 0, 0] };
     for (const fine of swift < Infinity ? [1, coarse] : [1]) {
       const [one, two] = current.display.offscreen(fine);
-      show(one, 1);
+      show(one);
       current.smear(two, { ...still, light: one, more: 1 });
       current.smear(null, { ...still, light: two, more: 0 });
     }

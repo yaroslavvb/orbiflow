@@ -3,14 +3,15 @@
 import { witness } from './meter/screen.js';
 import { account } from './meter/skips.js';
 import { telemetry } from './meter/telemetry.js';
-import { ahead } from './timing.js';
+import { ahead, tolerance } from './timing.js';
 
 export function meter(build, tell) {
   const { record, close: send, episodes } = telemetry(build);
-  const { drawn, handed, missed, rest, clear } = account(ahead, (picture) => {
+  function book(picture) {
     record(picture);
     tell(picture);
-  });
+  }
+  const { drawn, handed, missed, rest, clear } = account(ahead, book, tolerance);
   const { listen, watched } = witness(missed);
   // Judge the pictures that still wait, so that the report has them, and send it.
   function close(reason) {
