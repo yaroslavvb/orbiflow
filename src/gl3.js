@@ -450,6 +450,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     u[0] = 2 * (xy + wz); u[1] = 1 - 2 * (xx + zz); u[2] = 2 * (yz - wx);
     e[0] = 2 * (xz - wy); e[1] = 2 * (yz + wx); e[2] = 1 - 2 * (xx + yy);
   }
+  /** Is the picture that stands drawn for another size of the pane? It then stands in its own shape, and is not drawn out, until the next one is there. (Nothing is said at rest: there the two are the same but for a part of a pixel, over which "contain" would draw the whole picture anew.) */
+  let otherSize = false;
+  const standAsDrawn = (on) => { if (on !== otherSize) { otherSize = on; canvas.style.objectFit = on ? 'contain' : ''; } };
   function syncRect() {
     const rect = canvas.getBoundingClientRect();
     rectLeft = rect.left; rectTop = rect.top;
@@ -459,7 +462,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const w = Math.max(2, Math.round(rect.width * dpr)), h = Math.max(2, Math.round(rect.height * dpr));
       sizeCanvas(canvas, w, h);
       rectW = rect.width; rectH = rect.height;
-      sizeDirty = false;
+      sizeDirty = false; standAsDrawn(false);
     }
     const ob = openCanvasBounds(canvas, rectW, rectH);
     openW = ob.openW || rectW; shiftX = ob.shiftX || 0;
@@ -1664,6 +1667,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return step(asks) || progs.some((p) => p.begin()) || step(meshes) || progs.some((p) => p.linking()) || progs.some((p) => p.finish());
   });
   S.firstDraw = (torus = false) => inTurn(() => step(firsts, torus));
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeDirty = true; rectDirty = true; request(); }).observe(canvas);
+  // (it is told between the layout and the painting of one frame, and the stage draws in the next: where Unfold puts the scissors away, or a phone is turned, one picture stood drawn out)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeDirty = true; rectDirty = true; standAsDrawn(true); request(); }).observe(canvas);
   return S;
 }
