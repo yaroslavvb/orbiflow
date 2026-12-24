@@ -157,12 +157,12 @@ test('a link of the full app opens at the same place, and Full leads back to it'
     // Construct both models independently. Only the final camera matrices
     // should agree, even when their internal domains have different shapes.
     const pose = eye.pose();
-    close(pose.matrix, standing(hash), hash);
+    // Such a link may spell a length, with five decimals.
+    close(pose.matrix, standing(hash), hash, /&c=/.test(hash) ? 1e-5 : undefined);
     const there = fullLink({ ...state, shutter: 35 }, { ...pose, zoom: 2, pan: [0.1, 0] }, new URL(github));
     const { hash: link } = new URL(there);
     if (state.scene.G.hand(pose.matrix) > 0) {
-      // The full app has more digits in its usual lengths.
-      close(standing(link), pose.matrix, link, 1e-5);
+      close(standing(link), pose.matrix, link);
       assert.match(link, /&v=.*&z=2&pan=0.1_0/);
     }
     assert.doesNotMatch(link, /camera|shutter/);
@@ -270,9 +270,9 @@ test('saved assignments keep the same ordered generators wherever the old list w
     }
     assert.equal(scene.generators.length, previous.length, sig);
     for (const [i, g] of scene.generators.entries()) {
-      // The full app has more digits in its usual lengths.
       const scale = Math.max(...g.matrix.map(Math.abs));
-      assert.ok(matDiff(g.matrix, previous[i].M) < 1e-5 * scale, sig + ' ' + g.name);
+      const hair = scene.kind === 'E' ? 1e-5 : 1e-9; // Mini's flat square has one side a hair longer
+      assert.ok(matDiff(g.matrix, previous[i].M) < hair * scale, sig + ' ' + g.name);
     }
   }
 });

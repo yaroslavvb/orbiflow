@@ -13,6 +13,7 @@
   --wash: #3cb8ab2e;
   --warn: #ffb086;
   --ring: inset 0 0 0 1.5px var(--accent);
+  --hair: inset 0 0 0 1px var(--line);
   --key: 42px;
   --target: 32px;
   --chip: 30px;
@@ -52,15 +53,6 @@ canvas {
     cursor: grabbing;
   }
 }
-body > output:not(:empty) {
-  position: fixed;
-  inset: auto 1rem 4rem;
-  padding: 0.75rem;
-  background: #20161b;
-  color: white;
-  font: 15px system-ui;
-  overflow-wrap: anywhere;
-}
 
 /* A key looks the same everywhere. Where it stands gives it a size, and any
    face it has there wins over the one under a pointer. */
@@ -69,7 +61,6 @@ button {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-width: 0;
   padding: 0;
   border: 0;
   border-radius: 9px;
@@ -96,6 +87,13 @@ button {
       background: var(--raised);
     }
   }
+}
+/* Among other controls it stands on a ground of its own. */
+:where(.card, #tc-panel, .tc-foot) button {
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: var(--hair);
+  color: var(--ink);
 }
 :is(button, input, [tabindex]):focus-visible {
   outline: 2px solid var(--accent);

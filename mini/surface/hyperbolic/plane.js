@@ -4,22 +4,13 @@ import { compose, flip, mul, rotation, spaces } from '../../math.js';
 export const { H } = spaces;
 export const { inverse, slide, dual } = H;
 
-// Compose large motions through their 2 × 2 disc representatives.
-// A disc map z → (a z + b)/(conj(b) z + conj(a)) has coefficients of
-// size exp(d/2), avoiding most cancellation when long steps undo one
-// another. A reflection additionally conjugates z before the map.
-function disc(m) {
-  const sign = H.hand(m) || 1;
-  const angle = Math.atan2(m[3] - sign * m[1], m[0] + sign * m[4]) / 2;
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  const h = Math.sqrt((1 + m[8]) / 2);
-  return [h * c, h * s, (c * m[2] + s * m[5]) / (2 * h), (c * m[5] - s * m[2]) / (2 * h), sign];
-}
+// Compose large motions by their spinors, which are of size exp(d/2). That avoids most
+// cancellation when long steps undo one another.
 export function product(m, n) {
   if (m[8] * n[8] < 100) return mul(m, n);
-  const [a, b, c, d, p] = disc(m);
-  const [e, f, g, h, q] = disc(n);
+  const [p, q] = [m, n].map(H.hand);
+  const [a, b, c, d] = H.spinor(m);
+  const [e, f, g, h] = H.spinor(n);
   const u = a * e + c * g + p * (d * h - b * f);
   const v = b * e + d * g + p * (a * f - c * h);
   const x = a * g + c * e + p * (d * f - b * h);
@@ -28,15 +19,9 @@ export function product(m, n) {
   const aa = u * u - v * v;
   const bb = x * x - y * y;
   return [
-    aa + bb,
-    2 * k * (x * y - u * v),
-    2 * (u * x - v * y),
-    2 * (u * v + x * y),
-    k * (aa - bb),
-    2 * (u * y + v * x),
-    2 * (u * x + v * y),
-    2 * k * (u * y - v * x),
-    u * u + v * v + x * x + y * y,
+    ...[aa + bb, 2 * k * (x * y - u * v), 2 * (u * x - v * y)],
+    ...[2 * (u * v + x * y), k * (aa - bb), 2 * (u * y + v * x)],
+    ...[2 * (u * x + v * y), 2 * k * (u * y - v * x), u * u + v * v + x * x + y * y],
   ];
 }
 
@@ -45,7 +30,7 @@ export function product(m, n) {
 // of the image and preimage instead.
 export function regular(m) {
   if (m[8] < 100) return H.fix(m);
-  const sign = H.hand(m) || 1;
+  const sign = H.hand(m);
   const bearing = Math.atan2(m[5], m[2]);
   const twist = Math.atan2(-sign * m[7], m[6]);
   const result = compose(rotation(bearing), slide(Math.acosh(m[8])), rotation(twist));

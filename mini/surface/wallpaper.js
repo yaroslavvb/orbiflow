@@ -1,13 +1,13 @@
 // The seventeen flat groups, with cells of area 2. Each gives its generating
 // motions, an observer off every axis so that no stabilizer hides a side, the
 // opening view and the named points.
-import { I3, TAU, compose, flip, mul, rotation, spaces } from '../math.js';
+import { I3, compose, flip, mul, rotation, spaces } from '../math.js';
 import { marker, triangular } from './cell.js';
 
-const E = spaces.E;
+const { E } = spaces;
 const at = (x, y) => [x, y, 1];
 const shift = (x, y) => E.lift(at(x, y));
-const turn = (p, n = 2) => E.rotate(p, TAU / n);
+const turn = (x, y) => E.turn(at(x, y));
 // Mirrors along the lines of constant y and of constant x.
 const level = (y) => E.reflect([0, 1, -y]);
 const upright = (x) => E.reflect([1, 0, -x]);
@@ -34,63 +34,39 @@ function triangle(orders, area, [u, v], parts = (...abc) => triangular(E, abc, o
 }
 
 // Nothing fixes the shape of the others. They stand on whole coordinates or on a
-// square. A hair on one side of the square puts its two directions in order.
+// square. A hair on one side of the square puts its two directions in order. A row has the
+// observer, the steps, the features, all of order two, and the view or tile that is not usual.
 const wide = 1.41421;
 const high = 2 / wide;
+const group = ([x, y], steps, features, more) => ({ center: at(x, y), steps, features, ...more });
+const [free, mirror, cross] = ['free', 'mirror', 'cross'].map((kind) => (x, y) => mark(kind, at(x, y)));
+const [cone, corner] = ['cone', 'corner'].map((kind) => (x, y) => mark(kind, at(x, y), 2));
+const around = (feature, x, y) => [feature(0, 0), feature(x, 0), feature(x, y), feature(0, y)];
+const between = { opening: shift(1, 0.5) };
+const squares = { tile: square(0.5) };
 const groups = {
-  o: {
-    center: at(0.137 * wide, 0.289 * high),
-    steps: [shift(wide, 0), shift(0, high)],
+  o: group([0.137 * wide, 0.289 * high], [shift(wide, 0), shift(0, high)], [free(0, 0)], {
     opening: I3,
-    features: [mark('free', at(0, 0))],
     tile: half(wide / 2),
-  },
-  2222: {
-    center: at(0.542, 0.286),
-    steps: [shift(2, 0), shift(0, 2), turn(at(1, 0))],
-    tile: square(0.5),
-    features: [at(0, 0), at(1, 0), at(1, 1), at(0, 1)].map((p) => mark('cone', p, 2)),
-  },
-  '**': {
-    center: at(0.274, 0.578),
-    steps: [level(0), level(1), shift(2, 0)],
-    opening: shift(1, 0.5),
-    features: [mark('mirror', at(0, 0)), mark('mirror', at(0, 1))],
-  },
-  '*x': {
-    center: at(0.563, 0.578),
-    steps: [level(0), glide(1, 1)],
-    features: [mark('mirror', at(0, 0)), mark('cross', at(0, 1))],
-  },
-  xx: {
-    center: at(0.274, 0.578),
-    steps: [glide(1, 0), shift(0, 2)],
-    opening: shift(1, 0.5),
-    features: [mark('cross', at(1, 0)), mark('cross', at(1, 1))],
-  },
-  '22*': {
-    center: at(0.542, 0.572),
-    steps: [level(0), turn(at(0, 1)), shift(2, 0)],
-    features: [mark('cone', at(0, 1), 2), mark('cone', at(1, 1), 2), mark('mirror', at(0, 0))],
-  },
-  '22x': {
-    center: at(0.542, 0.572),
-    steps: [turn(at(0, 0)), glide(1, 1), shift(2, 0)],
-    features: [mark('cone', at(0, 0), 2), mark('cone', at(1, 0), 2), mark('cross', at(0, 1))],
-  },
-  '2*22': {
-    center: at(-0.612, 1.064),
-    steps: [level(0), upright(0), turn(at(-1, 1))],
-    tile: square(0.5),
-    features: [mark('cone', at(1, 1), 2), mark('corner', at(0, 0), 2), mark('corner', at(2, 0), 2)],
-  },
-  '*2222': {
-    center: at(0.542 * wide, 0.286 * high),
-    steps: [level(0), level(high), upright(0), upright(wide)],
-    opening: shift(Math.SQRT1_2, Math.SQRT1_2),
-    tile: square(high / 2),
-    features: [at(0, 0), at(wide, 0), at(wide, high), at(0, high)].map((p) => mark('corner', p, 2)),
-  },
+  }),
+  2222: group([0.542, 0.286], [shift(2, 0), shift(0, 2), turn(1, 0)], around(cone, 1, 1), squares),
+  '**': group([0.274, 0.578], [level(0), level(1), shift(2, 0)], [mirror(0, 0), mirror(0, 1)], between),
+  '*x': group([0.563, 0.578], [level(0), glide(1, 1)], [mirror(0, 0), cross(0, 1)]),
+  xx: group([0.274, 0.578], [glide(1, 0), shift(0, 2)], [cross(1, 0), cross(1, 1)], between),
+  '22*': group([0.542, 0.572], [level(0), turn(0, 1), shift(2, 0)], [cone(0, 1), cone(1, 1), mirror(0, 0)]),
+  '22x': group([0.542, 0.572], [turn(0, 0), glide(1, 1), shift(2, 0)], [cone(0, 0), cone(1, 0), cross(0, 1)]),
+  '2*22': group(
+    [-0.612, 1.064],
+    [level(0), upright(0), turn(-1, 1)],
+    [cone(1, 1), corner(0, 0), corner(2, 0)],
+    squares,
+  ),
+  '*2222': group(
+    [0.542 * wide, 0.286 * high],
+    [level(0), level(high), upright(0), upright(wide)],
+    around(corner, wide, high),
+    { opening: shift(Math.SQRT1_2, Math.SQRT1_2), tile: square(high / 2) },
+  ),
   '*632': triangle([6, 3, 2], 2, [0.563, 0.867]),
   632: triangle([6, 3, 2], 1, [0.563, 0.867]),
   '*442': triangle([4, 4, 2], 2, [0.386, 0.742]),
@@ -98,12 +74,12 @@ const groups = {
   '*333': triangle([3, 3, 3], 2, [0.563, 0.867]),
   333: triangle([3, 3, 3], 1, [0.685, 0.429]),
   '4*2': triangle([4, 4, 2], 2, [0.542, 0.286], (a, b, c) => ({
-    steps: [turn(a, 4), E.mirror(c, E.mix(a, b, 0.5))],
+    steps: [E.turn(a, 4), E.mirror(c, E.mix(a, b, 0.5))],
     features: [mark('cone', a, 4), mark('corner', c, 2)],
     tile: [[a, c, E.mix(a, b, 0.5)]],
   })),
   '3*3': triangle([3, 3, 3], 2, [0.685, 0.429], (a, b, c) => ({
-    steps: [level(0), E.mirror(a, E.mix(b, c, 0.5)), turn(b, 3)],
+    steps: [level(0), E.mirror(a, E.mix(b, c, 0.5)), E.turn(b, 3)],
     features: [mark('cone', b, 3), mark('corner', a, 3)],
     tile: [[a, at(b[0], 0), b]],
   })),

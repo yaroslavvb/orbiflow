@@ -6,7 +6,7 @@ import { gcd, range } from '../math.js';
 import { motionTitle, namesOf } from '../names.js';
 import { palette } from '../palette.js';
 import { editors, inBasis, openSizes } from '../time-color.js';
-import { el, lit, neighbor } from './elements.js';
+import { el, lit } from './elements.js';
 import { featureIcon, icon, nameTag } from './icons.js';
 
 // The part v / m of a period, in lowest terms.
@@ -72,7 +72,7 @@ function entry({ a, half, size, editor }, name, i) {
   const fitting = editor.entries(i);
   const values = fitting.length === 1 && size <= 3 ? range(size) : fitting;
   const look = (v) => [...half.show(v, size), remark(!fitting.includes(v) && 'No solution for this offset')];
-  return chips(half.entry, name + half.entryLabel, values, a[half.entry][i], look, i);
+  return chips('entry', name + half.entryLabel, values, a[half.entry][i], look, i);
 }
 // The way that time runs in the copy behind a generator, and the switch that
 // turns it round where the group allows that.
@@ -114,7 +114,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
   const clear = el('button.tc-key', 'Clear', { 'data-act': 'none' });
   const root = el(
     'div#tc-sheet',
-    { onclick: press, onkeydown: walk },
+    { onclick: press },
     el('div.tc-head.row', tabs, close),
     panel,
     el('div.tc-foot.row', note, clear),
@@ -127,7 +127,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
   function sizes({ half, size, editor }) {
     const offered = tab === 'time' ? [2, 3, 4, 5, 6, 8, 12, size, ...open] : [2, 3, 4, 5, 6, 7, 8];
     const values = range(13).filter((n) => offered.includes(n));
-    return row(half.sizeLabel, half.size, values, size, (n) => [n, remark(editor.closed(n) && half.none)]);
+    return row(half.sizeLabel, 'size', values, size, (n) => [n, remark(editor.closed(n) && half.none)]);
   }
   function bases() {
     const look = (set) => [
@@ -190,10 +190,8 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     },
     none: (editor) => editor.clear(),
     set: (_, value) => inBasis(state.tc, sets[value].gens, +value),
-    n: (editor, value) => editor.resize(+value),
-    m: (editor, value) => editor.resize(+value),
-    col: (editor, value, i) => editor.put(i, +value),
-    time: (editor, value, i) => editor.put(i, +value),
+    size: (editor, value) => editor.resize(+value),
+    entry: (editor, value, i) => editor.put(i, +value),
     dir: (editor, _, i) => editor.turn(i),
   };
   function press(event) {
@@ -220,13 +218,6 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
       ({ dataset: d }) => d.act === act && d.gen === gen && d.val === val,
     );
     next?.focus({ preventScroll: true });
-  }
-  function walk(event) {
-    const next = neighbor(event);
-    if (!next) return;
-    event.preventDefault();
-    next.focus();
-    next.click();
   }
   render();
   return root;

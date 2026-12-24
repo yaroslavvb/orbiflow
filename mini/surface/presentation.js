@@ -1,8 +1,9 @@
 // Read the generators of the group and the relations between them off the cell. Pair
 // its sides, walk the cycles of vertices, then substitute away the letters which are
 // products of simpler motions.
-import { TAU, apply, clamp, matDiff, minus } from '../math.js';
+import { TAU, matDiff, minus } from '../math.js';
 import { smallerBasis } from './basis.js';
+import { tooLarge } from './signature.js';
 import { letterName, reverse, substitute } from '../words.js';
 
 // The same preference order is used for names and links in every geometry.
@@ -29,19 +30,17 @@ function preference(corners) {
 
 // The mate of a side is the one that leads back. Name one of the two, turning
 // counterclockwise or moving to the right, and give both a signed letter.
-function sidesOf(walls, center, corners) {
+function sidesOf(walls, corners) {
   const sides = walls.map((w, wall) => ({ ...w, wall }));
   const named = [];
   for (const a of sides) {
     if (a.mate) continue;
     const error = (b) => matDiff(a.inward, b.outward);
     const b = sides.reduce((x, y) => (error(x) < error(y) ? x : y));
-    if (b.mate || error(b) > 5e-4 * Math.max(1, ...a.inward.map(Math.abs)))
-      throw Error('This surface is too large for Orbiflow Mini.');
+    if (b.mate || error(b) > 5e-4 * Math.max(1, ...a.inward.map(Math.abs))) throw tooLarge();
     a.mate = b;
     b.mate = a;
-    const [p, q] = [a, b].map((side) => apply(side.outward, center));
-    const [x, y] = minus(p, q);
+    const [x, y] = minus(a.normal, b.normal);
     named.push((a.what.angle ?? (Math.abs(x) > 1e-9 ? x : y)) < 0 ? b : a);
   }
   named.sort(preference(corners)).forEach((side, i) => {
@@ -52,40 +51,37 @@ function sidesOf(walls, center, corners) {
 }
 
 const repeat = (word, n) => Array(n).fill(word).flat();
-function relationsOf(G, sides, named) {
+function relationsOf(sides, named) {
   // A side that is its own mate stands for an involution, however far away.
   const relations = named.flatMap((side) => {
     const order = side.mate === side ? 2 : side.what.order;
     return order ? [repeat([side.letter], order)] : [];
   });
-  if (sides.length < 2) return relations;
 
   // Order sides about the interior point. At a crossing the mate of
   // that side is now behind. Continue at its next side (previous
   // after reflection). No products of distant matrices are needed.
   const ring = sides.toSorted((a, b) => a.azimuth - b.azimuth);
   const around = (side, dir) => ring.at((ring.indexOf(side) + dir) % ring.length);
-  const angle = (a, b) => Math.acos(clamp(-G.form(a.normal, b.normal), -1, 1));
   const visited = new Set();
   for (const start of ring) {
-    // Ideal corners and open ends have no angle and no finite circuit.
-    if (visited.has(start) || !start.to || start.to.ideal) continue;
+    // Ideal corners and open ends have no finite circuit.
+    if (visited.has(start.to) || !start.to || start.to.ideal) continue;
     const word = [];
     let side = start;
     let dir = 1;
     let sector = 0;
     do {
-      const next = around(side, dir);
-      visited.add(dir > 0 ? side : next);
-      sector += angle(side, next);
+      const corner = dir > 0 ? side.to : side.from;
+      visited.add(corner);
+      sector += corner?.angle;
       word.push(side.letter);
       if (side.what.flip) dir = -dir;
       side = around(side.mate, -dir);
     } while (side !== start || dir !== 1);
     // One circuit about a cone visits a sector of angle 2π/n.
     const n = Math.round(TAU / sector);
-    if (!(n <= 1024 && Math.abs(n * sector - TAU) < 1e-3))
-      throw Error('This surface is too large for Orbiflow Mini.');
+    if (!(n <= 1024 && Math.abs(n * sector - TAU) < 1e-3)) throw tooLarge();
     relations.push(repeat(word, n));
   }
   return relations;
@@ -127,15 +123,12 @@ function eliminate(gens, relations, wallWords, keep) {
   return { gens, relations, wallWords };
 }
 
-export function presentation({ G, center, walls }, { sig, corners }) {
-  const { sides, named } = sidesOf(walls, center, corners);
-  const all = relationsOf(G, sides, named);
-  const { gens, relations, wallWords } = eliminate(
-    named,
-    all,
-    sides.map((side) => [side.letter]),
-    /^o+$/.test(sig) ? cuffs(named, all) : [],
-  );
+export function presentation({ G, walls }, { sig, corners }) {
+  const { sides, named } = sidesOf(walls, corners);
+  const all = relationsOf(sides, named);
+  const words = sides.map((side) => [side.letter]);
+  const keep = /^o+$/.test(sig) ? cuffs(named, all) : [];
+  const { gens, relations, wallWords } = eliminate(named, all, words, keep);
   const generators = gens.map(({ wall, outward, what }, i) => ({
     name: letterName(i),
     word: [i + 1],
