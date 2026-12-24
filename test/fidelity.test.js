@@ -437,26 +437,27 @@ test('a context that was taken away and given back is taken hold of anew, one to
   const { shaderCompile } = await import('../src/shader-compile.js');
   const { createPageMeter } = await import('../src/page-meter.js');
   for (const linking of [false, true]) {
-    const gl = createMockWebGL2(), param = gl.getProgramParameter, DONE = 0x91B1;
+    const gl = createMockWebGL2({ maxBlend: true }), param = gl.getProgramParameter, DONE = 0x91B1;
     let done = !linking, lost = false, emptyVao = { life: 1 };
     if (linking) gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: DONE } : null);
     gl.getProgramParameter = (p, key) => (key === DONE ? done : param(p, key));
     gl.isContextLost = () => lost; gl.canvas = new EventTarget();
-    const deletes = () => Object.keys(gl.stats).reduce((n, k) => n + (/Deleted$/.test(k) ? gl.stats[k] : 0), 0);
+    let first = 0; const refused = [];           // (first: the last thing that was made in the first life. A fence is not the meter's, but of those who draw there)
+    for (const what of Object.keys(gl).filter((k) => k.startsWith('delete') && k !== 'deleteSync')) { const free = gl[what]; gl[what] = (it) => { if (it?.id <= first) refused.push(what); free(it); }; }
     const meter = createPageMeter({ getMotionPacer: () => ({ snapshot: () => ({ hz: 60, div: 1 }), hz: () => 60, div: () => 1, drawHz: () => 60 }), isDark: () => false, getSkipLog: () => null, getTimes: () => null });
     const picture = () => meter.ensureFidelityGlAttached({ getGlContext: () => ({ gl, emptyVao }) }), begun = async (n) => { for (let i = 0; i < 60 && gl.stats.programsCreated < n; i++) await new Promise((r) => setTimeout(r, 5)); return gl.stats.programsCreated; };
     picture();
     const programs = await begun(3);
+    if (!linking) await shaderCompile.whenIdle();
     picture(); picture();
     assert.equal(gl.stats.programsCreated, programs, 'once for one life of the context');
     assert.equal(meter.fidelity.get().gpuReady, !linking);
     lost = true; gl.canvas.dispatchEvent(new Event('webglcontextlost'));
     await shaderCompile.whenIdle();
-    lost = false; emptyVao = { life: 2 };
-    const gone = deletes();
+    lost = false; emptyVao = { life: 2 }; first = gl.createBuffer().id;
     picture();
     assert.equal(await begun(2 * programs), 2 * programs, 'and once more for the next');
-    assert.equal(deletes(), gone, 'and nothing of the first is deleted in the second');
+    assert.deepEqual(refused, [], 'and nothing of the first is deleted in the second');
     done = true;
     await shaderCompile.whenIdle();
     picture();
