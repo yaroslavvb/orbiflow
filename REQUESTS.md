@@ -27990,3 +27990,43 @@ By principle:
 **Not tried.** His iPad, his phones, and Safari under a hand. The iPad app carries a copy of the page and is as it was.
 
 **Waiting for his look** · [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets), which should look and feel as it did, and how [`fff`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=fff&print=quotient), [`off`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=off&print=quotient) and [`oof`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=oof&print=quotient) open.
+
+## Thu 24 Dec 2026, 11:01, spoken · n-1224-110154 · Orbiflow Mini: the Quotient as in the full app, and called Quotient · Hub #557
+
+> The quotient view should mirror the OrbiFlow Full. Right now, the triangles look different, and it's called quotient [fan]; Just call it quotient.
+
+**Telemetry.** He had the iPad app of Mini open, build `e39ef26e`, on `4∗3`, and beside it the full app in Chrome on `3333`.
+
+**What answers it.** The entry of n-1223-110225 above, which was live on the web 52 minutes after he spoke (Mini build fe2c1851). Beside the full app at the size of his iPad, `3333`, `4∗3`, `∗642` and `2223` show the same triangles in the same two tones and the same cuts, and the list of prints says Jets, Clocks, Pebbles, Quotient.
+
+**Left.** The iPad app carries a copy of the page and is still the old one. It has this when it is deployed from the M5 again.
+
+**Waiting for his look** · in the iPad app after that, and on the web now: [`3333`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=3333&print=quotient) beside [the full app](https://yaroslavvb.github.io/orbiflow/#k=3333&print=quotient&marks=0).
+
+## Thu 24 Dec 2026, 11:05, spoken · n-1224-110540 · Orbiflow Mini and its iPad app: a point pressed in the card of Play starts at once · Hub #566
+
+> as soon as I click in the trajectory selector, when I click a point, it should start simulating the trajectory right away. Right now it requires two clicks.
+
+**Telemetry.** Episode 41038: the iPad app of Mini, build `e39ef26e`, `4∗3` in the Jets, 2 skips in 4,932 frames.
+
+**Reading.** He says "OrbiFlow app", and the telemetry has him in the iPad app, which carries Orbiflow Mini. The full app starts a path at once (n-1219-121612, Hub #550, live since that noon). There the entry had said that Mini's card never starts Play. Now it does.
+
+**Class.** Whatever is chosen in the card of Play in Mini: each motion of its list, the one that is lit already, the dial; and what is pressed next.
+
+**Built** ([`ui.js`](mini/ui.js), [`cards.js`](mini/ui/cards.js), 13 lines), by the rule of the full app.
+
+| Press, with the card up | Play stands | Play runs |
+|---|---|---|
+| a motion | comes to the middle and **starts**; it was only chosen | Play goes on along it, as before |
+| the motion that is lit | **starts**; it was let go | is let go and Play goes its own way, as before |
+| the dial | **starts** that way | aims Play, as before |
+| Play's key, after a choice in the card | | **puts the card away and Play goes on**; it stopped Play |
+| Play's key, nothing chosen | starts Play and puts the card away, as before | stops Play and puts the card away, as before |
+
+The pace starts nothing. A name in Time + Color still only aims Play.
+
+**How it was checked.** The browser probe of Mini's view presses all of these, and fails on the page before at the first of them. Mini's unit tests pass, 162 of 162.
+
+**Not tried.** His iPad and the app.
+
+**Waiting for his look** · in the iPad app when it is deployed again, and on the web: [`4∗3`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=4*3&print=jets), hold Play, press a point.

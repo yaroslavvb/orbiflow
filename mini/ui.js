@@ -63,7 +63,7 @@ export function ui(viewer, recount) {
   const play = el('button#play', () => icon(state.playing ? 'stop' : 'go'), {
     label: () => (state.playing ? 'Stop' : 'Play') + ' · Hold for pace and direction',
     ariaPressed: () => state.playing,
-    onclick: () => choose({ playing: !state.playing }),
+    onclick: () => (chosen && play.ariaExpanded === 'true' ? dismiss() : choose({ playing: !state.playing })),
   });
   const centre = el('button#centre', icon('center'), {
     label: 'Centre (R) · Hold to choose a place',
@@ -86,8 +86,19 @@ export function ui(viewer, recount) {
 
   // What a key keeps behind it.
   hold(bookKey, () => catalog.open(bags));
-  const pace = playCard(viewer);
-  behind(play, 'Pace and direction', (close) => [close, ...pace]);
+  // What is chosen in its card starts Play at once. The key then only puts the card away, or
+  // a hand that is used to press it next would stop Play again.
+  let chosen;
+  function go(dir) {
+    chosen = true;
+    viewer.follow(dir);
+    if (!state.playing) change({ playing: true });
+  }
+  const pace = playCard({ ...viewer, go });
+  behind(play, 'Pace and direction', (close) => {
+    chosen = false;
+    return [close, ...pace];
+  });
   const places = placeList(viewer, (id) => {
     dismiss();
     lookAt(id);

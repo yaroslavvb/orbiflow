@@ -107,12 +107,37 @@ await probe(async (open) => {
   assert.equal(await page.locator('.place').count(), 3);
   await page.locator('.place').first().click();
   await page.click('#play', { delay: 620 });
-  await page.click('#play-card [data-way="mirror.1"]');
+  // Setting the pace starts nothing. A motion starts as it is chosen, in one press, also the
+  // one that is lit. The key then puts the card away, and Play goes on.
+  const plays = async () => (await page.getAttribute('#play', 'aria-pressed')) === 'true';
+  const way = '#play-card [data-way="mirror.1"]';
   await page.click('#play-card [title="Pace 8"]');
-  assert.match(await page.evaluate(() => mini.link()), /dir=mirror.1.*rate=8/);
-  assert.equal(await page.getAttribute('#play', 'aria-pressed'), 'false');
+  assert.equal(await plays(), false);
+  await page.click(way);
+  assert.match(await page.evaluate(() => mini.link()), /dir=mirror.1.*play=1.*rate=8/);
+  await page.click('#play');
+  assert.ok((await page.isHidden('#sheet')) && (await plays()));
+  await page.click('#play');
+  assert.equal(await plays(), false);
+  await page.click('#play', { delay: 620 });
+  await page.click(way);
+  assert.ok((await plays()) && (await page.getAttribute(way, 'aria-pressed')) === 'true');
+  // While Play runs, a press on it lets it go, and Play goes its own way. The dial starts it too.
+  await page.click(way);
+  assert.ok((await plays()) && (await page.getAttribute(way, 'aria-pressed')) === 'false');
   await page.keyboard.press('Escape');
   await page.click('#play');
+  assert.equal(await plays(), false);
+  await page.click('#play', { delay: 620 });
+  await page.click('#direction', { position: { x: 100, y: 56 } });
+  assert.ok((await plays()) && /dir=0&/.test(await page.evaluate(() => mini.link())));
+  await page.click(way);
+  await page.keyboard.press('Escape');
+  await page.click('#play');
+  assert.equal(await plays(), false);
+  await page.click('#play', { delay: 620 });
+  await page.click('#play');
+  assert.ok((await page.isHidden('#sheet')) && (await plays()));
   await page.waitForFunction(() => mini.frame().exposure.pixels > 1);
   const frame = await page.evaluate(() => mini.frame());
   assert.ok(frame.view.paused && frame.view.playing);

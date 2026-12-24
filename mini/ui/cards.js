@@ -44,7 +44,7 @@ function paceRow({ state, change }) {
 
 // The dial shows the bearing of the selected path, and can set any other. The rim has
 // the compass and, on a flat surface, the axes of its generators.
-function directionDial({ state, eye, follow }) {
+function directionDial({ state, eye, go }) {
   function ticks() {
     const { kind, generators } = state.scene;
     const axes = generators.flatMap(({ what: { axis } }) => {
@@ -57,13 +57,15 @@ function directionDial({ state, eye, follow }) {
   const read = () => ({ angle: eye.bearing(), inherited: state.dir == null, ticks: ticks() });
   function aim(angle) {
     const dir = String(degrees(angle));
-    if (dir !== state.dir) follow(dir);
+    if (dir !== state.dir || !state.playing) go(dir);
   }
   return dial('direction', 'Direction', compass, read, aim);
 }
-// The named motions to follow. Only a sphere spins as a whole.
+// The named motions to follow. Only a sphere spins as a whole. A press on the one that is
+// chosen lets it go while Play runs, and starts Play while it stands.
 function pathList(viewer) {
-  const { state, follow } = viewer;
+  const { state, go } = viewer;
+  const choose = (id) => go(id ?? (state.playing ? null : state.dir));
   function ways(paths) {
     const { scene } = state;
     const names = namesOf(scene, scene.generators);
@@ -73,13 +75,13 @@ function pathList(viewer) {
         : (names[generator] ?? (id === 'glide' ? motionName(id) : { parts: [{ text: name }] }));
     return paths
       .filter((p) => p.id !== 'spin' || scene.kind === 'S')
-      .map((p) => chip(viewer, 'dir', nameOf(p), p, follow, { label: p.name, 'data-way': p.id }));
+      .map((p) => chip(viewer, 'dir', nameOf(p), p, choose, { label: p.name, 'data-way': p.id }));
   }
   const list = each(() => state.scene.paths, ways);
   return el('div#paths.keys.options', list);
 }
 export function playCard(viewer) {
-  const text = 'Set the pace, aim the dial or choose a motion to follow. Press that again to let it go.';
+  const text = 'Aim the dial or choose a motion, and Play starts. Press the motion again to let it go.';
   const note = el('p.muted', text, { hidden: true });
   const help = el('button#help', '?', { label: 'About Play', onclick: () => (note.hidden = !note.hidden) });
   const aim = el('div.aim', directionDial(viewer), pathList(viewer));
