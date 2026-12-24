@@ -289,23 +289,136 @@ export function discMaskOf(o) {
 /** The mean of `n` things that come to `sum`, or `other` where there were none. */
 export const meanOr = (sum, n, other) => (n > 0 ? sum / n : other);
 
+const NEIGHBOURS = 3, LIKE_PACE = 3, NEAR_MS = 600, ELSEWHERE_PX = 120;
+/**
+ * What the motion explains of the change between the looks `i - 1` and `i` of `looks` in the measure `kx` (or in two that
+ * go together, `kx` and `ky`): the greatest change between two looks next to each other among the three pairs before and
+ * the three after, stretched to this pair's own pictures, travel and time. null: nothing near by moved, so nothing is known.
+ * A look says how it came from the one before it: `moved`, `pictures`, `px`, `ms`, whether the page knows of a switch
+ * between the two (`known`), and whether the picture moves by itself (`self`).
+ */
+export function explainedByMotion(looks, i, kx, ky = null) {
+  const now = looks[i], was = looks[i - 1], apart = (j, k) => (k ? looks[j][k] - looks[j - 1][k] : 0);
+  const dx = apart(i, kx), dy = apart(i, ky);
+  // (the picture that stands after a moving one still leaves half of that one's way: its shutter was open on it)
+  const px = now.px > 0 || now.self ? now.px : 0.5 * was.px;
+  const most = [-1, -1, -1, -1];
+  // (a change that the next look takes back is a blink. Over a gap, and further than this, the picture has gone elsewhere
+  // and come upon something like it: *×'s two giant scrolls round a globe, n-1213-090452)
+  const undoes = (j) => looks[j].pictures <= 2 || looks[j].px < ELSEWHERE_PX;
+  const ask = (j, beside) => {
+    const to = looks[j];
+    if (j < 1 || !to || !to.moved || !(Math.abs(to.t - now.t) <= NEAR_MS)) return;
+    const x = apart(j, kx), y = apart(j, ky);
+    if (!Number.isFinite(x + y)) return;
+    if (beside && undoes(j) && x * dx + y * dy < -0.5 * (dx * dx + dy * dy)) return;
+    if (px >= 1 && to.px < 1 && !to.self) return;                            // it stood: that says nothing of a picture that goes
+    // (nor does a picture that goes to and fro go anywhere: what the pair beside it takes back does not count)
+    let size = Math.hypot(x, y), on = -1;
+    for (const k of [j - 1, j + 1]) if (k >= 1 && looks[k] && undoes(j) && undoes(k)) { const o = Math.hypot(x + apart(k, kx), y + apart(k, ky)); if (o > on) on = o; }
+    if (on >= 0 && on < size) size = on;
+    const ofPictures = now.pictures / to.pictures, ofWay = px > 0 && to.px >= 1 ? px / to.px : 0;
+    const stretch = Math.max(ofPictures, ofWay, to.self ? now.ms / to.ms : 0);
+    // (first the pairs that went about as fast and with no switch between them)
+    const rank = (to.known ? 2 : 0) + (Math.max(1, ofWay / ofPictures) > LIKE_PACE ? 1 : 0);
+    most[rank] = Math.max(most[rank], size * stretch);
+  };
+  for (let k = 1; k <= NEIGHBOURS; k++) { ask(i - k, k === 1); ask(i + k, k === 1); }
+  const found = most.find((v) => v >= 0);
+  return found === undefined ? null : found;
+}
+
+/**
+ * How far the change between the looks `i - 1` and `i`, two pictures next to each other, stands out of the motion that both
+ * pictures beside them show: a motion goes on, so what it changes in one picture it changes by about as much in the next, and
+ * a step does not. From how far the change lies off its neighbours' is taken `spare` times the most that neighbours near by
+ * lie off each other. null: no such neighbour, or none that tells how even the motion is.
+ */
+export function outOfMotion(looks, i, spare, kx, ky = null) {
+  const now = looks[i], beside = (j) => { const l = looks[j]; return j > 0 && l?.moved && l.pictures <= 2 && Math.abs(l.t - now.t) <= NEAR_MS; };
+  const way = (j) => [looks[j][kx] - looks[j - 1][kx], ky ? looks[j][ky] - looks[j - 1][ky] : 0];
+  // (stretched to this pair's own travel, where both say how far they went, or else to its pictures)
+  const like = (j) => { const [x, y] = way(j), l = looks[j], k = l.px >= 1 && now.px >= 1 ? now.px / l.px : now.pictures / l.pictures; return [x * k, y * k]; };
+  const undoes = (j, k) => { const [x, y] = way(j), [u, v] = way(k); return x * u + y * v < -0.5 * (u * u + v * v); };
+  const d = way(i), size = Math.hypot(d[0], d[1]);
+  if (!beside(i) || !(size > 0)) return null;
+  const sides = [i - 1, i + 1].filter(beside), ends = sides.filter((j) => !undoes(j, i)).map(like);
+  if (sides.length > 1 && !ends.length) return 0;                         // (to and fro at every picture: that was told at its first)
+  if (!ends.length) return null;
+  let noise = -1;
+  const uneven = (j) => { if (beside(j) && beside(j + 1)) { const a = like(j), b = like(j + 1); noise = Math.max(noise, Math.hypot(a[0] - b[0], a[1] - b[1])); } };
+  // (what takes this change back is no measure of the motion, nor is what goes on to and fro after it where the picture went as fast before)
+  const pace = (j) => Math.max(1, looks[j].px), before = beside(i - 1) && !undoes(i - 1, i), asFast = before && pace(i) <= LIKE_PACE * pace(i - 1);
+  let from = i + 1;
+  while (beside(from) && undoes(from, from - 1) && (asFast || from === i + 1)) from++;
+  for (let j = Math.max(1, i - 6); j < (before ? i - 1 : i - 2); j++) uneven(j);
+  for (let j = from; j < i + 5; j++) uneven(j);
+  if (noise < 0) return null;
+  const [a, b = a] = ends, vx = b[0] - a[0], vy = b[1] - a[1], v2 = vx * vx + vy * vy;
+  const at = v2 > 0 ? Math.max(0, Math.min(1, ((d[0] - a[0]) * vx + (d[1] - a[1]) * vy) / v2)) : 0;
+  return Math.max(0, Math.min(size, Math.hypot(d[0] - a[0] - at * vx, d[1] - a[1] - at * vy)) - spare * noise);
+}
+
+// Where a pixel of a look lies.
+const IN = 1, CORE = 2, RIM = 4, OUTER = 8, BORDER = 16, TOP = 32, FOOT = 64, HEART = 128;
+let plan = null;
+/** Of each pixel, where it lies and which of the 16 blocks it is in: the same for every look at one view, so the last is kept. */
+function planOf(width, height, dm) {
+  const centreX = dm?.[3] ?? 0.5;
+  if (plan && plan.width === width && plan.height === height && plan.rx === dm?.[0] && plan.ry === dm?.[1] && plan.centreX === centreX) return plan;
+  const n = width * height, at = new Uint8Array(n), block = new Uint8Array(n);
+  const topBandEnd = height / 3, botBandStart = (2 * height) / 3;
+  const cxMin = width * 0.25, cxMax = width * 0.75, cyMin = height * 0.25, cyMax = height * 0.75;
+  let inside = 0;
+  for (let y = 0; y < height; y++) {
+    const v = (y + 0.5) / height, by = Math.min(3, Math.floor((y * 4) / height)), band = (y < topBandEnd ? TOP : 0) | (y >= botBandStart ? FOOT : 0);
+    for (let x = 0; x < width; x++) {
+      const u = (x + 0.5) / width, idx = y * width + x;
+      const q = dm ? Math.hypot((u - centreX) / dm[0], (v - 0.5) / dm[1]) : Math.hypot((u - 0.5) * 2, (v - 0.5) * 2);
+      let k = band;
+      if (!dm || q <= 0.98) { k |= IN; inside++; }
+      if (q < 0.65) k |= CORE;
+      else if (q >= 0.70 && q <= (dm ? 0.98 : 0.96)) k |= q >= 0.82 ? RIM | OUTER : RIM;
+      if ((y === 0 || y === height - 1 || x === 0 || x === width - 1) && (!dm || q > 1.02)) k |= BORDER;
+      if (x >= cxMin && x < cxMax && y >= cyMin && y < cyMax) k |= HEART;
+      at[idx] = k; block[idx] = by * 4 + Math.min(3, Math.floor((x * 4) / width));
+    }
+  }
+  // (a disc smaller than a pixel: the whole picture is looked at)
+  if (!inside) for (let i = 0; i < n; i++) at[i] |= IN;
+  plan = { width, height, rx: dm?.[0], ry: dm?.[1], centreX, at, block, lumas: new Float32Array(n), sats: new Float32Array(n), some: new Float32Array(n), rim: new Float32Array(n), outer: new Float32Array(n) };
+  return plan;
+}
+
+/** The k-th smallest of a[0..n), which is put in its place, with none after it smaller and none before it larger. */
+function nth(a, n, k) {
+  let lo = 0, hi = n - 1;
+  while (lo < hi) {
+    const p = a[(lo + hi) >> 1];
+    let i = lo, j = hi;
+    while (i <= j) {
+      while (a[i] < p) i++;
+      while (a[j] > p) j--;
+      if (i <= j) { const t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; }
+    }
+    if (k <= j) hi = j; else if (k >= i) lo = i; else break;
+  }
+  return a[k];
+}
+
 /** Analyze an RGBA pixel buffer for empirical sharpness, blank/white screens, seams, and appearance descriptors. */
 export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
   const width = Math.max(4, Math.floor(Number(w) || 0));
   const height = Math.max(4, Math.floor(Number(h) || 0));
   if (!rgbaBytes || rgbaBytes.length < width * height * 4) return null;
   const dm = discMaskOf(opts);
-  const centreX = dm?.[3] ?? 0.5;
   const flipY = Boolean(opts?.flipY), n = width * height;
-  const lumas = new Float32Array(n), sats = new Float32Array(n);
-  const validMask = dm ? new Uint8Array(n) : null, validLumaBuf = new Float32Array(n);
+  const { at, block, lumas, sats, some, rim, outer } = planOf(width, height, dm);
   const blkSumRgb = new Float32Array(48), blkCnt = new Uint16Array(16), blkAllRgb = new Float32Array(48), blkAllCnt = new Uint16Array(16);
   let validCnt = 0, sumL = 0, sumSat = 0, sumRg = 0, sumYb = 0, blackCnt = 0, whiteCnt = 0;
-  let allSumL = 0, allSumSat = 0, allSumRg = 0, allSumYb = 0, allBlackCnt = 0, allWhiteCnt = 0;
 
   for (let y = 0; y < height; y++) {
     const srcRow = (flipY ? (height - 1 - y) : y) * width, dstRow = y * width;
-    const v = (y + 0.5) / height, by = Math.min(3, Math.floor((y * 4) / height));
     for (let x = 0; x < width; x++) {
       const idx = dstRow + x, o = (srcRow + x) * 4;
       const r = rgbaBytes[o], g = rgbaBytes[o + 1], b = rgbaBytes[o + 2];
@@ -313,19 +426,12 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
       const l = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
       const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
       const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
-      const sat = (maxC - minC) / 255, rg = rf - gf, yb = 0.5 * (rf + gf) - bf;
-      const bi = by * 4 + Math.min(3, Math.floor((x * 4) / width)), bo = bi * 3;
+      const sat = (maxC - minC) / 255, bi = block[idx], bo = bi * 3;
       lumas[idx] = l; sats[idx] = sat;
-      allSumL += l; allSumSat += sat; allSumRg += rg; allSumYb += yb;
       blkAllRgb[bo] += rf; blkAllRgb[bo + 1] += gf; blkAllRgb[bo + 2] += bf; blkAllCnt[bi] += 1;
-      if (l < 0.03) allBlackCnt += 1;
-      if (l > 0.94) allWhiteCnt += 1;
-
-      const inMask = !dm || Math.hypot(((x + 0.5) / width - centreX) / dm[0], (v - 0.5) / dm[1]) <= 0.98;
-      if (inMask) {
-        if (dm) validMask[idx] = 1;
-        validLumaBuf[validCnt++] = l;
-        sumL += l; sumSat += sat; sumRg += rg; sumYb += yb;
+      if (at[idx] & IN) {
+        some[validCnt++] = l;
+        sumL += l; sumSat += sat; sumRg += rf - gf; sumYb += 0.5 * (rf + gf) - bf;
         blkSumRgb[bo] += rf; blkSumRgb[bo + 1] += gf; blkSumRgb[bo + 2] += bf; blkCnt[bi] += 1;
         if (l < 0.03) blackCnt += 1;
         if (l > 0.94) whiteCnt += 1;
@@ -333,15 +439,12 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
     }
   }
 
-  const useValid = !dm || validCnt > 0, effCnt = useValid ? validCnt : n;
-  const lumaMean = (useValid ? sumL : allSumL) / effCnt, satMean = (useValid ? sumSat : allSumSat) / effCnt;
-  const rgMean = (useValid ? sumRg : allSumRg) / effCnt, ybMean = (useValid ? sumYb : allSumYb) / effCnt;
-  const blackFrac = (useValid ? blackCnt : allBlackCnt) / effCnt, whiteFrac = (useValid ? whiteCnt : allWhiteCnt) / effCnt;
+  const effCnt = validCnt, lumaMean = sumL / effCnt, satMean = sumSat / effCnt, rgMean = sumRg / effCnt, ybMean = sumYb / effCnt;
+  const blackFrac = blackCnt / effCnt, whiteFrac = whiteCnt / effCnt;
   const blockRgb = new Float32Array(48), blockChroma = new Float32Array(32);
   for (let bi = 0; bi < 16; bi++) {
     const bo = bi * 3, co = bi * 2;
-    const cnt = (useValid && blkCnt[bi] > 0) ? blkCnt[bi] : blkAllCnt[bi];
-    const src = (useValid && blkCnt[bi] > 0) ? blkSumRgb : blkAllRgb;
+    const cnt = blkCnt[bi] > 0 ? blkCnt[bi] : blkAllCnt[bi], src = blkCnt[bi] > 0 ? blkSumRgb : blkAllRgb;
     if (cnt > 0) {
       const mr = src[bo] / cnt, mg = src[bo + 1] / cnt, mb = src[bo + 2] / cnt;
       blockRgb[bo] = mr; blockRgb[bo + 1] = mg; blockRgb[bo + 2] = mb;
@@ -349,100 +452,88 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
     }
   }
 
-  let varL = 0;
-  for (let i = 0; i < n; i++) {
-    if (dm && useValid && validMask[i] === 0) continue;
-    const d = lumas[i] - lumaMean;
-    varL += d * d;
-  }
-  const lumaStd = Math.sqrt(varL / effCnt);
-  const sortedL = (useValid ? validLumaBuf.subarray(0, validCnt) : lumas).slice().sort();
-  const bgPct = lumaMean < 0.5 ? 0.15 : 0.85;
-  const bgL = sortedL.length > 0 ? sortedL[Math.min(sortedL.length - 1, Math.max(0, Math.floor((sortedL.length - 1) * bgPct)))] : lumaMean;
+  // The ground is told by the picture's darkest tones (its lightest, on a light one), and for sure where a quarter of it is of one tone.
+  const groundAt = (part) => nth(some, validCnt, Math.floor((validCnt - 1) * (lumaMean < 0.5 ? part : 1 - part)));
+  const bgL = groundAt(0.15), bgSure = Math.abs(groundAt(0.05) - groundAt(0.25)) <= 0.006;
 
-  const topBandEnd = height / 3, botBandStart = (2 * height) / 3;
-  let fgCnt = 0, inkMassSum = 0, coreL = 0, coreS = 0, coreFg = 0, coreCnt = 0;
+  let varL = 0, fgCnt = 0, inkMassSum = 0, coreL = 0, coreS = 0, coreFg = 0, coreCnt = 0;
   let rimL = 0, rimS = 0, rimFg = 0, rimCnt = 0, outerRimL = 0, outerRimS = 0, outerRimFg = 0, outerRimCnt = 0;
-  let topBandCnt = 0, topBlackCnt = 0, botBandCnt = 0, botBlackCnt = 0;
-  const borderLumas = [], borderSats = [], rimLumas = [], outerRimLumas = [];
-
-  for (let y = 0; y < height; y++) {
-    const rowOff = y * width, v = (y + 0.5) / height, inTop = y < topBandEnd, inBot = y >= botBandStart, isBorderY = y === 0 || y === height - 1;
-    for (let x = 0; x < width; x++) {
-      const idx = rowOff + x, l = lumas[idx], sat = sats[idx], absDiff = Math.abs(l - bgL);
-      const fgW = Math.max(0, Math.min(1, (Math.max(absDiff, sat) - 0.08) / 0.08)), isFg = fgW > 0;
-      if (!dm || !useValid || validMask[idx] === 1) {
-        inkMassSum += absDiff; fgCnt += fgW;
-        if (inTop) { topBandCnt += 1; if (l < 0.03) topBlackCnt += 1; }
-        if (inBot) { botBandCnt += 1; if (l < 0.03) botBlackCnt += 1; }
-      }
-      const u = (x + 0.5) / width;
-      const q = dm ? Math.hypot((u - centreX) / dm[0], (v - 0.5) / dm[1]) : Math.hypot((u - 0.5) * 2, (v - 0.5) * 2);
-      if ((isBorderY || x === 0 || x === width - 1) && (!dm || q > 1.02)) { borderLumas.push(l); borderSats.push(sat); }
-      if (q < 0.65) {
-        coreL += l; coreS += sat; if (isFg) coreFg += 1; coreCnt += 1;
-      } else if (q >= 0.70 && q <= (dm ? 0.98 : 0.96)) {
-        rimL += l; rimS += sat; if (isFg) rimFg += 1; rimCnt += 1; rimLumas.push(l);
-        if (q >= 0.82) { outerRimL += l; outerRimS += sat; if (isFg) outerRimFg += 1; outerRimCnt += 1; outerRimLumas.push(l); }
-      }
+  let topBandCnt = 0, topBlackCnt = 0, botBandCnt = 0, botBlackCnt = 0, borderCnt = 0;
+  for (let idx = 0; idx < n; idx++) {
+    const l = lumas[idx], sat = sats[idx], k = at[idx], absDiff = Math.abs(l - bgL);
+    const fgW = Math.max(0, Math.min(1, (Math.max(absDiff, sat) - 0.08) / 0.08)), isFg = fgW > 0;
+    if (k & IN) {
+      varL += (l - lumaMean) * (l - lumaMean);
+      inkMassSum += absDiff; fgCnt += fgW;
+      if (k & TOP) { topBandCnt += 1; if (l < 0.03) topBlackCnt += 1; }
+      if (k & FOOT) { botBandCnt += 1; if (l < 0.03) botBlackCnt += 1; }
+    }
+    if (k & BORDER) some[borderCnt++] = l;
+    if (k & CORE) {
+      coreL += l; coreS += sat; if (isFg) coreFg += 1; coreCnt += 1;
+    } else if (k & RIM) {
+      rimL += l; rimS += sat; if (isFg) rimFg += 1; rim[rimCnt++] = l;
+      if (k & OUTER) { outerRimL += l; outerRimS += sat; if (isFg) outerRimFg += 1; outer[outerRimCnt++] = l; }
     }
   }
 
+  const lumaStd = Math.sqrt(varL / effCnt);
   const fgCov = fgCnt / effCnt, inkMass = inkMassSum / effCnt, lumaContrast = Math.abs(lumaMean - bgL);
   const coreLuma = meanOr(coreL, coreCnt, lumaMean), coreSat = meanOr(coreS, coreCnt, satMean);
   const coreCov = meanOr(coreFg, coreCnt, fgCov), coreContrast = Math.abs(coreLuma - bgL);
   const rimLuma = meanOr(rimL, rimCnt, lumaMean), rimSat = meanOr(rimS, rimCnt, satMean);
   const rimCov = meanOr(rimFg, rimCnt, fgCov), rimContrast = Math.abs(rimLuma - bgL);
-  const topFracMean = (vals, frac, fallback) => {
-    if (!vals.length) return fallback;
-    const sorted = vals.slice().sort((a, b) => a - b);
-    const k = Math.max(1, Math.ceil(sorted.length * frac));
+  const topFracMean = (vals, count, frac, fallback) => {
+    if (!count) return fallback;
+    const k = Math.max(1, Math.ceil(count * frac));
+    nth(vals, count, count - k);
     let sum = 0;
-    for (let i = sorted.length - k; i < sorted.length; i++) sum += sorted[i];
+    for (let i = count - k; i < count; i++) sum += vals[i];
     return sum / k;
   };
   const outerRimLuma = meanOr(outerRimL, outerRimCnt, rimLuma), outerRimSat = meanOr(outerRimS, outerRimCnt, rimSat);
   const outerRimCov = meanOr(outerRimFg, outerRimCnt, rimCov), outerRimContrast = Math.abs(outerRimLuma - bgL);
-  const rimPeakLuma = topFracMean(rimLumas, 0.03, rimLuma);
-  const outerRimPeakLuma = outerRimLumas.length > 0 ? topFracMean(outerRimLumas, 0.03, outerRimLuma) : rimPeakLuma;
+  const rimPeakLuma = topFracMean(rim, rimCnt, 0.03, rimLuma);
+  const outerRimPeakLuma = topFracMean(outer, outerRimCnt, 0.03, rimPeakLuma);
   let borderFgFrac = 0;
-  if (borderLumas.length > 0) {
-    const borderBgL = borderLumas.slice().sort((a, b) => a - b)[borderLumas.length >> 1];
+  if (borderCnt > 0) {
+    const borderBgL = nth(some, borderCnt, borderCnt >> 1);
     let bFg = 0;
-    for (let i = 0; i < borderLumas.length; i++) if (Math.abs(borderLumas[i] - borderBgL) > 0.08 || borderSats[i] > 0.08) bFg += 1;
-    borderFgFrac = bFg / borderLumas.length;
+    for (let i = 0; i < n; i++) if (at[i] & BORDER && (Math.abs(lumas[i] - borderBgL) > 0.08 || sats[i] > 0.08)) bFg += 1;
+    borderFgFrac = bFg / borderCnt;
   }
 
-  const cxMin = width * 0.25, cxMax = width * 0.75, cyMin = height * 0.25, cyMax = height * 0.75;
   const s = Math.max(1, Math.min(2, Math.floor(Math.min(width, height) / 16)));
-  const runInnerLoop = (maskCheck) => {
+  const far = (a, b) => Math.sqrt(a * a + b * b);
+  const runInnerLoop = (all) => {
     let fineSum = 0, edgeSum = 0, lapSum = 0, flatCnt = 0, innerN = 0;
     let centerFineSum = 0, centerCnt = 0, edgeFineSum = 0, edgeCnt = 0;
     let sumAbsGx = 0, sumAbsGy = 0, sumAbsGd1 = 0, sumAbsGd2 = 0, topFineSum = 0, topFineCnt = 0, botFineSum = 0, botFineCnt = 0;
     for (let y = s; y < height - s; y++) {
-      const rowOff = y * width, inTop = y < topBandEnd, inBot = y >= botBandStart;
+      const rowOff = y * width;
       for (let x = s; x < width - s; x++) {
-        const idx = rowOff + x;
-        if (maskCheck && validMask[idx] === 0) continue;
-        const gx1 = lumas[idx + 1] - lumas[idx - 1], gy1 = lumas[idx + width] - lumas[idx - width];
-        const gd1 = lumas[idx + width + 1] - lumas[idx - width - 1], gd2 = lumas[idx + width - 1] - lumas[idx - width + 1];
-        const g1 = Math.min(1, Math.hypot(gx1, gy1) * 0.8);
-        const g2 = Math.min(1, Math.hypot(lumas[idx + s] - lumas[idx - s], lumas[idx + s * width] - lumas[idx - s * width]) * 0.65);
-        const lap = Math.min(1, Math.hypot(Math.abs(lumas[idx + 1] - 2 * lumas[idx] + lumas[idx - 1]), Math.abs(lumas[idx + width] - 2 * lumas[idx] + lumas[idx - width])));
-        fineSum += g1; edgeSum += g2; lapSum += lap; innerN += 1;
-        sumAbsGx += Math.abs(gx1); sumAbsGy += Math.abs(gy1); sumAbsGd1 += Math.abs(gd1); sumAbsGd2 += Math.abs(gd2);
+        const idx = rowOff + x, k = at[idx];
+        if (!all && !(k & IN)) continue;
+        const l = lumas[idx], left = lumas[idx - 1], right = lumas[idx + 1], up = lumas[idx - width], down = lumas[idx + width];
+        const gx1 = right - left, gy1 = down - up;
+        const g1 = Math.min(1, far(gx1, gy1) * 0.8);
+        fineSum += g1; innerN += 1;
+        edgeSum += Math.min(1, far(lumas[idx + s] - lumas[idx - s], lumas[idx + s * width] - lumas[idx - s * width]) * 0.65);
+        lapSum += Math.min(1, far(right - 2 * l + left, down - 2 * l + up));
+        sumAbsGx += Math.abs(gx1); sumAbsGy += Math.abs(gy1);
+        sumAbsGd1 += Math.abs(lumas[idx + width + 1] - lumas[idx - width - 1]); sumAbsGd2 += Math.abs(lumas[idx + width - 1] - lumas[idx - width + 1]);
         if (g1 < 0.012) flatCnt += 1;
-        if (x >= cxMin && x < cxMax && y >= cyMin && y < cyMax) { centerFineSum += g1; centerCnt += 1; }
+        if (k & HEART) { centerFineSum += g1; centerCnt += 1; }
         else { edgeFineSum += g1; edgeCnt += 1; }
-        if (inTop) { topFineSum += g1; topFineCnt += 1; }
-        if (inBot) { botFineSum += g1; botFineCnt += 1; }
+        if (k & TOP) { topFineSum += g1; topFineCnt += 1; }
+        if (k & FOOT) { botFineSum += g1; botFineCnt += 1; }
       }
     }
     return { fineSum, edgeSum, lapSum, flatCnt, innerN, centerFineSum, centerCnt, edgeFineSum, edgeCnt, sumAbsGx, sumAbsGy, sumAbsGd1, sumAbsGd2, topFineSum, topFineCnt, botFineSum, botFineCnt };
   };
 
-  let inner = runInnerLoop(Boolean(dm && useValid));
-  if (inner.innerN === 0) inner = runInnerLoop(false);
+  let inner = runInnerLoop(false);
+  if (inner.innerN === 0) inner = runInnerLoop(true);
   const meanFine = meanOr(inner.fineSum, inner.innerN, 0);
   const meanEdge = meanOr(inner.edgeSum, inner.innerN, 0);
   const meanLap = meanOr(inner.lapSum, inner.innerN, 0);
@@ -491,7 +582,7 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
     centerSharpness, edgeSharpness,
     centerBlurRatio: centerSharpness / Math.max(0.015, edgeSharpness),
     seamScore: Math.max(centerSeam(true), centerSeam(false)),
-    bgLuma: bgL, satMean, rgMean, ybMean, blockRgb, blockChroma,
+    bgLuma: bgL, bgSure, satMean, rgMean, ybMean, blockRgb, blockChroma,
     fgCov, inkMass, lumaContrast,
     coreLuma, coreSat, coreCov, coreContrast,
     rimLuma, rimSat, rimCov, rimContrast, rimPeakLuma,
