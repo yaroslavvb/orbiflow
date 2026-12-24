@@ -106,6 +106,20 @@ test('the stage is made a little at a time, and the card is asked nothing while 
   assert.deepEqual([...new Set(gl.log.slice(opened))], ['framebuffer', 'begun', 'finished'], 'what else there is to ask was asked as the page was made; the canvas has its size when a figure is drawn, and not the one it stands at now');
 });
 
+test('where its pane has another size, the picture that stands keeps its shape until the next one is drawn for it', (t) => {
+  let told = null;
+  globalThis.ResizeObserver = class { constructor(tell) { told = tell; } observe() {} };
+  t.after(() => { delete globalThis.ResizeObserver; });
+  const { stage, gl: { canvas } } = openStage(t), stands = () => [canvas.width, canvas.height, canvas.style.objectFit || ''];
+  stage.rect();
+  assert.deepEqual(stands(), [1600, 1200, '']);
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 300 });
+  told();   // (the browser tells of it after the layout and before it paints: this frame has the old picture yet)
+  assert.deepEqual(stands(), [1600, 1200, 'contain'], 'it is not drawn out to the new pane');
+  stage.rect();
+  assert.deepEqual(stands(), [1600, 600, ''], 'and at rest nothing is said of it: the picture has the size of its pane');
+});
+
 test('where the browser cannot say whether a program is linked, none is asked for before a figure is to be seen', async (t) => {
   const { stage, gl } = openStage(t, { parallel: false });
   let turns = 0; while ((stage.warm(true) || stage.firstDraw(true)) && turns < 200) turns++;
