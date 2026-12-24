@@ -2,6 +2,7 @@
 // of the full app and the features. Each is known in the frame of a pair of
 // pants first, and then folded home.
 import { I3, ORIGIN, TAU, apply, azimuth, compose, flip, mul, rotation, sum, times } from '../../math.js';
+import { describeIso } from '../../motions.js';
 import { beside, descend } from './group.js';
 import { endNamed, innermost, placements } from './pieces.js';
 import { H, inverse, slide } from './plane.js';
@@ -29,14 +30,14 @@ function geodesics(home, center) {
     for (const { kind, inside } of piece.ends)
       if (kind === 'funnel' || kind === 'halfFunnel') rims.push(apply(map, inside));
     if (piece !== home || hand < 0) continue;
-    // Square a glide. The skew part of a motion gives its axis.
-    const m = H.hand(map) < 0 ? mul(map, map) : map;
-    const cosh = (m[0] + m[4] + m[8] - 1) / 2;
-    if (!(cosh > 1 + 1e-7)) continue;
-    const axis = H.norm([m[7] + m[5], -m[6] - m[2], m[1] - m[3]]);
+    const { axis: line, length, flip } = describeIso(H, map);
+    if (!length) continue;
+    const axis = H.dual(line);
     const d = H.form(center, axis);
     const foot = H.norm(sum(center, times(-d, axis)));
-    axes.push({ axis, foot, length: Math.acosh(cosh), away: Math.abs(d), near: at[2] < Math.cosh(5.5) });
+    // A glide closes after two rounds.
+    const round = flip ? 2 * length : length;
+    axes.push({ axis, foot, round, away: Math.abs(d), near: at[2] < Math.cosh(5.5) });
   }
   return axes.filter(({ axis }) => !rims.some((n) => Math.abs(Math.abs(H.form(n, axis)) - 1) < 1e-7));
 }
@@ -44,14 +45,14 @@ function geodesics(home, center) {
 // Stand at the foot of a short closed geodesic, with the line upright.
 function funnelCamera(home, center, central) {
   // Prefer short axes, then close ones, then a foot high and to the right.
-  const rank = ({ length, away, foot }) => [length, away, -foot[1], -foot[0]];
+  const rank = ({ round, away, foot }) => [round, away, -foot[1], -foot[0]];
   const axes = geodesics(home, center).sort((a, b) => {
     const [x, y] = [rank(a), rank(b)];
     const i = x.findIndex((v, j) => Math.abs(v - y[j]) >= 1e-6);
     return i < 0 ? 0 : x[i] - y[i];
   });
   // An inner piece of a central plan can have an axis through its middle.
-  const body = central && axes.find(({ away, length }) => away < 0.25 && length < 6.9);
+  const body = central && axes.find(({ away, round }) => away < 0.25 && round < 6.9);
   const best = body || axes.find((a) => a.near) || axes[0];
   if (!best) return H.lift(center);
   const base = H.lift(body ? center : ORIGIN);

@@ -23,12 +23,12 @@ export function input(canvas, state, eye, { reset, aim } = {}) {
   function carry(G, p, q, far) {
     if (G.curvature >= 0) return (t) => G.translate(G.mix(p, q, t), p);
     const from = stand.half;
-    const back = G.rotate(from, Math.PI);
+    const back = G.turn(from);
     const to = G.norm(sum(apply(back, p), q));
     const half = G.norm(G.mix(from, to, far));
     const off = G.dist(ORIGIN, half);
     stand.half = off > 4 ? G.mix(ORIGIN, half, 4 / off) : half;
-    return (t) => mul(back, G.rotate(G.mix(from, to, t), Math.PI));
+    return (t) => mul(back, G.turn(G.mix(from, to, t)));
   }
 
   // The hand goes some way: across, down, by an angle and in log scale. A finger holds the

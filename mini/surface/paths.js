@@ -22,7 +22,7 @@ export function pathsOf(scene) {
   // A path goes so far in one period of the clock.
   function add(id, name, frame, step, distance, generator, place) {
     const motion = (seconds) => step((distance * seconds) / PERIOD);
-    list.push({ id, name, frame, center: apply(frame, G.origin), motion, generator, place });
+    list.push({ id, name, frame, motion, generator, place });
   }
 
   // An axis can be approached from either pole. Measure a complete generator
@@ -35,7 +35,8 @@ export function pathsOf(scene) {
     const own = generators[place.generator];
     const step = own && fixes(own.matrix, pointOf(frame, order)) && measure(frame, own);
     const generator = step ? place.generator : undefined;
-    if (order === Infinity) add('horo', motionName('limit').label, frame, horo, step ? step[2] : 1, generator, place);
+    if (order === Infinity)
+      add('horo', motionName('limit').label, frame, horo, step ? step[2] : 1, generator, place);
     else {
       const angle = step ? azimuth([step[0], step[3]]) : TAU / order;
       const name = motionTitle({ type: 'turn', center: place, order });

@@ -174,13 +174,7 @@ export const charts = [
       '2.*setting.x*atanh(r)',
       'tanh(.5*d/setting.x)',
     ],
-    {
-      name: 'Pull',
-      min: 1,
-      max: 4,
-      start: 2.5,
-      fit: (ball) => Math.max(1.5, ball / (2 * Math.atanh(0.55))),
-    },
+    { name: 'Pull', min: 1, max: 4, start: 2.5, fit: (ball) => Math.max(1.5, ball / (2 * Math.atanh(0.55))) },
   ),
   {
     id: 'uhp',

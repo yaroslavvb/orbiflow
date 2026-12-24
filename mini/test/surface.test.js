@@ -1,7 +1,7 @@
 // surface.js, its folder and catalog.js. From a symbol to a cell and its group.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bags, catalog, tabs } from '../catalog.js';
+import { bags, catalog, symbolsOf, tabs } from '../catalog.js';
 import { homeOf } from '../fold.js';
 import {
   I3,
@@ -42,16 +42,15 @@ test('each catalog entry supplies a coherent cell, inward maps and named generat
 });
 
 test('the tabs show famous surfaces of one geometry each, and a bag shows eight of its own', () => {
-  const symbols = ({ trays }) => trays.flatMap(({ lines }) => lines.match(/[^ /-]+/g));
   for (const [i, kind] of ['E', 'S', 'H'].entries())
-    for (const sig of symbols(tabs[i])) assert.ok(catalog.includes(sig) && surface(sig).kind === kind, sig);
+    for (const sig of symbolsOf(tabs[i])) assert.ok(catalog.includes(sig) && surface(sig).kind === kind, sig);
   const wallpapers = catalog.filter((sig) => surface(sig).kind === 'E');
-  assert.deepEqual(symbols(tabs[0]).sort(), wallpapers.sort());
+  assert.deepEqual(symbolsOf(tabs[0]).sort(), wallpapers.sort());
   assert.equal(wallpapers.length, 17);
   for (const bag of bags) {
     const few = bag.few.split(' ');
     assert.deepEqual([few.length, bag.families.length], [8, 8], bag.name);
-    for (const sig of few) assert.ok(symbols(bag).includes(sig), sig);
+    for (const sig of few) assert.ok(symbolsOf(bag).includes(sig), sig);
   }
   // The first line of a tray says how many columns it has.
   for (const { lines } of [...bags, ...tabs].flatMap(({ trays }) => trays)) {

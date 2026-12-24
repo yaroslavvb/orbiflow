@@ -16,7 +16,7 @@ function tube(sig) {
   const ways = { ff: [slide(length)], fx: [mul(slide(length / 2), mirror)], 'f*': [slide(length), mirror] };
   const marks = { ff: ['funnel', 'funnel'], fx: ['cross'], 'f*': ['mirror'] };
   const map = slide(sig === 'ff' ? 0 : -0.27, TAU / 4);
-  const piece = { id: 0, ends: [], center: H.origin };
+  const piece = { ends: [], center: H.origin };
   piece[1] = ways[sig].map((step) => ({ piece, hand: 1, map: step }));
   const back = mul(map, rotation(TAU / 2));
   const features = marks[sig].map((kind, i) => ({ kind, length, frame: i ? back : map }));

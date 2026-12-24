@@ -26,14 +26,14 @@ export const farGLSL = `
     return vec4(sum/(6.*scale(p)*scale(p)));
   }
   vec4 farOf(vec2 p) {
-    float reach = min(.5*${reach}.*dx.x*side.x*span.x*scale(p),.5), sum = 0., edge;
+    float reach = min(.5*${reach}.*dx.x*side.x*span.x*scale(p),.5), sum = 0.;
     vec4 center = stand(lift(fromPage(fract(p*side))));
     for (int i = 0; i < ${rings * spokes}; i++) {
       float ring = float(i/${spokes})+.5, r = ring/${rings}., angle = TAU/${spokes}.*(float(i%${spokes})+.5*ring);
       vec2 w = reach*r*vec2(cos(angle),sin(angle));
       float c = 1./(1.+curvature*dot(w,w));
       vec4 way = here, frame = after(center,1.,vec4(1.,0.,w)*sqrt(c));
-      vec2 hit = toPage(project(fold(frame,way,edge)));
+      vec2 hit = toPage(project(fold(frame,way)));
       vec4 copy = act(vec4(0.,clockAt(p),1.),way);
       sum += log(r)*r*c*c*read(surplus,address(hit,copy.yz,0)).x;
     }

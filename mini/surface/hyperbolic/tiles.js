@@ -18,12 +18,9 @@ function coloring(pieces) {
 
 // Half the strip across a waist, from one mirror to the next. It has no end.
 export function strip(frame, width) {
-  const lines = [
-    [0, -1, 0],
-    [-1, 0, 0],
-    [Math.cosh(width), 0, -Math.sinh(width)],
-  ];
-  return { entry: inverse(frame), list: [{ hue: 0, sides: lines.map((l) => reflecting(H, l)), rays: [] }] };
+  const end = [Math.cosh(width), 0, -Math.sinh(width)];
+  const sides = [[0, -1, 0], [-1, 0, 0], end].map((line) => reflecting(H, line));
+  return { entry: inverse(frame), list: [{ hue: 0, sides, rays: [] }] };
 }
 
 export function tilesOf(pieces, base) {
@@ -33,12 +30,8 @@ export function tilesOf(pieces, base) {
   if (pieces.length === 1) {
     const corners = ends.map((e) => apply(base.map, e.tip ?? e.vertices[0]));
     if (flat) return strip(H.frame(corners[0], corners[1]), H.dist(corners[0], corners[1]));
-    if (!ends.some((e) => e.cut))
-      return mirrored(
-        H,
-        corners,
-        ends.map((e) => e.order),
-      );
+    const orders = ends.map((e) => e.order);
+    if (!ends.some((e) => e.cut)) return mirrored(H, corners, orders);
   }
   const hues = coloring(pieces);
   // Across a twisted cut the back of a piece has other neighbors than its front.
@@ -60,13 +53,8 @@ export function tilesOf(pieces, base) {
       cut ? [p, q].map((at) => ({ at, first: at, last: at })) : [{ at: tip ?? p, first: p, last: q }],
     );
     const middles = corners.map(({ last }, i) => H.mix(last, corners[(i + 1) % corners.length].first, 0.5));
-    const flags = piece.flat
-      ? []
-      : rays(
-          inverse(pose(piece)),
-          middles,
-          corners.map((c) => c.at),
-        );
+    const places = corners.map((c) => c.at);
+    const flags = piece.flat ? [] : rays(inverse(pose(piece)), middles, places);
     return { hue: hues[piece.id], sides, rays: flags };
   }
   return {

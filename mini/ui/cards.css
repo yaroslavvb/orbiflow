@@ -23,13 +23,7 @@
 .card button {
   min-height: var(--target);
   padding: 0 9px;
-  border-radius: 8px;
-  color: var(--ink);
   font-size: 12.5px;
-  &:not([aria-pressed='true']) {
-    background: var(--raised);
-    box-shadow: inset 0 0 0 1px var(--line);
-  }
 }
 
 /* A row: its name, the control and, of a slider, the value. Under a slider stands
@@ -114,7 +108,6 @@
   margin-right: 34px;
   button {
     width: calc(var(--target) - 2px);
-    padding: 0;
   }
 }
 /* On a phone, and in a low window, they are three short rows, with a smaller dial beside

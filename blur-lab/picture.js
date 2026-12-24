@@ -44,13 +44,14 @@ const inkGLSL = `
   }`;
 
 const sharpGLSL = `
-  struct Sample { vec3 p; vec2 xy, uv, clock; float phase, shift, hand, pixel, edge; };
+  struct Sample { vec3 p; vec2 xy, uv, clock; float phase, shift, hand, pixel; };
   uniform int lines;
   PRINT
   // The walls in gray, two pixels wide. Near a rim they thin out before they run together.
   vec3 wall(Sample s) {
-    float w = min(1.1*dpr,.09/s.pixel);
-    return vec3(.78*(1.-smoothstep(w-.6,w+.6,s.edge/s.pixel))*min(1.,w));
+    float w = min(1.1*dpr,.09/s.pixel), edge = 1e5;
+    for (int i = 0; i < wallCount; i++) edge = min(edge,-dot(walls[i],s.p));
+    return vec3(.78*(1.-smoothstep(w-.6,w+.6,edgeDistance(edge)/(inradius*s.pixel)))*min(1.,w));
   }
   void main() {
     vec2 w = through(uv);
@@ -61,10 +62,9 @@ const sharpGLSL = `
     }
     vec4 frame = stood(w), way = here;
     Sample s;
-    s.p = fold(frame,way,s.edge);
+    s.p = fold(frame,way);
     vec4 there = act(copy,way);
     s.pixel = 2.*HALF/(lens.z*dpr*(1.+curvature*dot(w,w))*inradius);
-    s.edge = edgeDistance(s.edge)/inradius;
     s.xy = tangent(local*s.p);
     s.uv = toPage(project(s.p));
     s.shift = there.x; s.clock = there.yz; s.hand = there.w; s.phase = 0.;

@@ -114,7 +114,7 @@ function steps(piece, hand) {
   function beyond(end) {
     const { kind, middle, side } = end;
     if (kind === 'mirror') return [{ piece, hand, map: reflection(end.inside) }];
-    if (kind === 'cross') return [{ piece, hand: back, map: compose(middle, halfTurn, inverse(middle)) }];
+    if (kind === 'cross') return [{ piece, hand: back, map: H.about(middle, halfTurn) }];
     if (side !== 't') return end[hand] ?? [];
     return (ends[0][hand] ?? []).map((step) => ({ ...step, map: mul(flip(-1, 1), step.map) }));
   }
