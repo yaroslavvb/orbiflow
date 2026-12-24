@@ -7,7 +7,11 @@ import { section, errors, ok, openBare, rest } from '../harness.mjs';
 // in wayFbo's depth buffer, triggering surfaceAliasRisk (5–6 teeth, 16–30 CSS px period) on 3333.
 section('his note of Mon 14 Dec 2026, 13:12 (n-1214-131207): spinning a 3D surface fast shows a smooth arc with no sawtooth teeth or stepped flank bands', async () => {
   const err0 = errors.length;
-  const ready3 = (P) => P.waitForFunction(() => !!(window.orbiflow?.stage?.pose && window.orbiflow?.stage?.blurInfo), null, { timeout: 15000 });
+  // (and the page's programs are made: it is up while they still are, and a crop is waited for no longer than 240 ms)
+  const ready3 = async (P) => {
+    await P.waitForFunction(() => !!(window.orbiflow?.stage?.pose && window.orbiflow?.stage?.blurInfo), null, { timeout: 15000 });
+    await P.evaluate(() => window.orbiflow.waitShaders());
+  };
   // probeAlias returns immediately. Only the callback means that the GPU
   // supplied the crop. Its own deadline is 240 ms, before this safety timer.
   const installReader = P => P.evaluate(() => {

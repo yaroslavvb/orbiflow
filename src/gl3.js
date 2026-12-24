@@ -14,6 +14,7 @@
 //                             two coordinates to the model's home frame (a printed shape brings its own, shape.home)
 //   S.card()                  the class of the graphics card (device-profile.js)
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
+//   S.warm(torus)             a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more
 //
 // A ball is one unit sphere mesh, moved and scaled; where an end stands on it the fragments are dropped (a clean
 // round hole at every size), and the end's own surface (a spike, a neck: surfaces of revolution about the end's axis)
@@ -41,7 +42,7 @@ import { setRollUniforms } from './torus-unfold.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
-import { GLSL_HEAD, compileProgramWithUniforms, createGlBuffer, finalizeStagedProgram, sizeCanvas, stageProgramSpec } from './gl-utils.js';
+import { GLSL_HEAD, createGlBuffer, sizeCanvas } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { openCanvasBounds } from './open-space.js';
 import { TORUS_UNIT, fluidTile, createTorusTile } from './gl3-torus-tile.js';
@@ -141,10 +142,15 @@ export const EYE0 = { az: HOME_EYE.az, el: HOME_EYE.el, zoom: 1 };
 /** The angle (radians) between two views. */
 const angleBetween = (p, q) => 2 * Math.acos(p && q ? Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])) : 1);
 
-export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, asyncCompile = false, onShadersReady = null } = {}) {
+export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, onShadersReady = null } = {}) {
   const isDomCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
   const gl = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true }) : null;
-  let glFailed = false, glResourcesInited = false, stage3GpuClass = 'desktop_high';
+  // What has to be asked of the graphics card is asked here, before anything is being made: the name it goes by, for its class; how
+  // far along a slant it can read the print; and whether it can add up light, a name that blur3.js asks for again and is given at once.
+  const stage3GpuClass = gl ? classifyGpu(readGlRenderer(gl), detectGovernorDevice(typeof window !== 'undefined' ? window : undefined, gl)).gpuClass : 'desktop_high';
+  const slanted = gl?.getExtension?.('EXT_texture_filter_anisotropic'), slant = slanted ? gl.getParameter(slanted.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 0;
+  gl?.getExtension?.('EXT_color_buffer_float');
+  let glFailed = false;
   const S = { ok: !!gl, gl: gl || null, canvas, pose: null, deco: null, tubeLines: [], theme: { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.80, 0.16] }, times: { meshMs: 0, drawMs: 0, labelMs: 0 } };
   // Where the eye is: any view at all (turn.js), and how near. Until Thu 3 Dec 2026 it was an azimuth and an
   // elevation, the elevation stopped short of each pole (his note that day: "I can't rotate the shape freely, when I
@@ -207,131 +213,95 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
-  let gpuFence = null, gpuFrameSeq = 0, compileJob = null;
-  let ball = null, patch = null, bead = null, skinPatch = null, wear = null, progsReady = !asyncCompile;
+  let gpuFence = null, gpuFrameSeq = 0;
+  let ball = null, patch = null, bead = null, printPass = null, skinPatch = null, wear = null;
   let ico = null, ballMesh = null, hullMesh = null, beadMesh = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
   let prevPverts = null;
   let uploadTorus = null;
   let blur = null, aliasProbe = null;
-  const compile = (vs, fs) => {
-    const { prog, u } = compileProgramWithUniforms(gl, vs, fs, 'gl3');
-    return { p: prog, u };
-  };
-  // The program that wears a print (gl3-printed.js) is a large one: the first time a machine sees it, it takes a quarter of a
-  // second to make. Where the page has its programs made beside its own work, this one is begun with the rest, and is asked for
-  // when a print is first worn.
-  const PRINT_PROGRAM = () => [GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)];
-  let begun = null;
-  const printProgram = () => {
-    if (!begun) return compile(...PRINT_PROGRAM());
-    const { prog, u } = finalizeStagedProgram(gl, begun);
-    begun = null;
-    return { p: prog, u };
-  };
   const NOOP_GPU = () => {};
   const gl3Finish = () => finishGl(gl);
   const spanOf = (name) => (perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage(name) : -1);
   const spanMesh = spanOf('gl3.mesh'), spanDraw = spanOf('gl3.draw'), spanBlur = spanOf('blur'), spanLabels = spanOf('gl3.labels');
-  const contextLost = () => typeof gl.isContextLost === 'function' && gl.isContextLost();
-  const ensureGl = () => {
-    if (glFailed) return false;
-    if (glResourcesInited) return true;
-    glResourcesInited = true;
-    stage3GpuClass = gl ? classifyGpu(readGlRenderer(gl), detectGovernorDevice(typeof window !== 'undefined' ? window : undefined, gl)).gpuClass : 'desktop_high';
-    gpuFence = createGpuFenceTracker(gl);
-    if (canvas && typeof canvas.addEventListener === 'function') {
-      canvas.addEventListener('webglcontextlost', () => {
-        if (compileJob) { compileJob.cancel(); compileJob = null; }
-        if (gpuFence) gpuFence.onContextLost();
-      });
-    }
-    if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
-    ico = icosphere(4);
-    const icoHull = icosphere(3), icoSmall = icosphere(2);
-    const mkMesh = (m) => {
-      const vao = gl.createVertexArray();
-      gl.bindVertexArray(vao);
-      createGlBuffer(gl, gl.ARRAY_BUFFER, m.pos, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-      createGlBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
-      gl.bindVertexArray(null);
-      return { vao, n: m.idx.length };
-    };
-    ballMesh = mkMesh(ico); hullMesh = mkMesh(icoHull); beadMesh = mkMesh(icoSmall);
-    pvao = gl.createVertexArray(); pvb = gl.createBuffer(); prevPvb = gl.createBuffer(); pib = gl.createBuffer();
-    gl.bindVertexArray(pvao); gl.bindBuffer(gl.ARRAY_BUFFER, pvb);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE, 0);
-    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE, 12);
-    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, STRIDE, 24);
-    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, STRIDE, 40);
-    gl.bindBuffer(gl.ARRAY_BUFFER, prevPvb);
-    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 12, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, pib); gl.bindVertexArray(null);
-    prevPverts = new Float32Array(3 * 4096);
-    uploadTorus = createTorusTile(gl, () => { tileDirty = true; request(); });
-    blur = createBlur3(gl, compile, { perf: perfHooks, deferPrograms: asyncCompile, card: stage3GpuClass });
-    aliasProbe = createSurfaceAliasProbe(gl);
-    if (!asyncCompile) {
-      try {
-        ball = compile(VS_BALL, FS_BALL);
-        patch = compile(VS_PATCH, patchFragment(false));
-        bead = compile(VS_BEAD, FS_BEAD);
+  // ---- what the stage is made of, and when
+  // While the Pattern alone is up it is made a step at a time, each in a turn of the page's spare time (S.warm; page-boot.js).
+  // What is still to be made when a figure is to be seen is made then, at once (ensureGl). A question to the card waits, and
+  // the page's pictures behind it, for all that was sent to the browser's card process before it. So what has to be asked is
+  // asked before the first program is begun, and no step is taken before that process has come as far as the last one. Until
+  // Wed 23 Dec 2026 all of it was one turn, 0.6 s into an opening, and the canvas was given its size, which asks, right behind
+  // eight programs: 10 to 35 ms on a Mac that had made every one of them before, and 500 on one that had made none, where the
+  // fluid's first pictures were still being got ready (his ask of that day: "drops in frames, hitches").
+  const mkMesh = (m) => {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    createGlBuffer(gl, gl.ARRAY_BUFFER, m.pos, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    createGlBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, n: m.idx.length };
+  };
+  // The programs: those of every figure and its shutter (plainProgs); the one of a figure that wears the print of its own shape
+  // (printProg: gl3-printed.js) and the one of a torus that wears a rule (skinProg: skin-print.js). Those two are large, a tenth
+  // to a quarter of a second on a machine that sees them first. awaited: a frame was turned away for want of one of them.
+  let plainProgs = null, printProg = null, skinProg = null, awaited = false;
+  const programs = (specs, take) => shaderCompile.compileAside(gl, specs.map(([vs, fs]) => [vs, fs, { label: 'gl3' }]), {
+    label: 'Compiling 3D surface shaders',
+    priority: 0,
+    onReady(made, errors) {
+      take(made.map((c) => c && { p: c.prog, u: c.u }), errors);
+      if (!awaited || glFailed) return;
+      awaited = false;
+      request();
+      if (typeof onShadersReady === 'function') onShadersReady();
+    },
+  });
+  // Before any of them is begun: what has to be asked.
+  const asks = [
+    () => {                                      // (nothing yet: this one waits for no other)
+      gpuFence = createGpuFenceTracker(gl);
+      if (canvas && typeof canvas.addEventListener === 'function') canvas.addEventListener('webglcontextlost', () => gpuFence.onContextLost());
+      if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
+      uploadTorus = createTorusTile(gl, () => { tileDirty = true; request(); }, slant);
+      aliasProbe = createSurfaceAliasProbe(gl);
+      plainProgs = programs([[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS], (made, errors) => {
+        const err = errors[0] || errors[1] || errors[2];
+        if (err) { S.ok = false; S.error = String(err.message || err); glFailed = true; return; }
+        [ball, patch, bead] = made;
         gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
-        progsReady = true;
-      } catch (e) {
-        S.ok = false; S.error = String(e.message || e); glFailed = true;
-        return false;
-      }
-    } else {
-      const specs = [
-        [VS_BALL, FS_BALL, { label: 'gl3' }],
-        [VS_PATCH, patchFragment(false), { label: 'gl3' }],
-        [VS_BEAD, FS_BEAD, { label: 'gl3' }],
-        ...BLUR3_PROGRAM_SPECS.map(([vs, fs]) => [vs, fs, { label: 'gl3-blur' }]),
-      ];
-      compileJob = shaderCompile.compileBatchAsync(gl, specs, {
-        label: 'Compiling 3D surface shaders',
-        priority: 0,
-        allowItemError: true,
-        isCancelled: contextLost,
-        onDone(compiled, errors) {
-          compileJob = null;
-          if (contextLost()) return;
-          if (!compiled[0] || !compiled[1] || !compiled[2] || errors[0] || errors[1] || errors[2]) {
-            S.ok = false;
-            S.error = String((errors[0] || errors[1] || errors[2] || new Error('gl3 compile failed')).message || 'gl3 compile failed');
-            glFailed = true;
-            return;
-          }
-          ball = { p: compiled[0].prog, u: compiled[0].u };
-          patch = { p: compiled[1].prog, u: compiled[1].u };
-          bead = { p: compiled[2].prog, u: compiled[2].u };
-          gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
-          const blurCompiled = compiled.slice(3, 7);
-          if (blur && blurCompiled.every(Boolean)) {
-            blur.attachPrograms(blurCompiled.map((c) => ({ p: c.prog, u: c.u })));
-          }
-          progsReady = true;
-          dirty = true;
-          request();
-          if (typeof onShadersReady === 'function') onShadersReady();
-        },
-        onError(err) {
-          compileJob = null;
-          S.ok = false;
-          S.error = String((err && err.message) || err);
-          glFailed = true;
-        },
-        onCancel() {
-          compileJob = null;
-        },
+        blur.attachPrograms(made.slice(3));
       });
-      if (!contextLost()) begun = stageProgramSpec(gl, [...PRINT_PROGRAM(), { label: 'gl3' }]);
-    }
-    return true;
+      printProg = programs([[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)]], ([made]) => { if (made) printPass = createPrintPass(gl, made, TORUS_UNIT); });
+      skinProg = programs([[VS_PATCH, patchFragment(false, true)]], ([made]) => { skinPatch = made; });
+    },
+    () => { blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
+  ];
+  // While they are being linked: what asks nothing.
+  const meshes = [
+    () => { beadMesh = mkMesh(icosphere(2)); },
+    () => { hullMesh = mkMesh(icosphere(3)); },
+    () => { ico = icosphere(4); ballMesh = mkMesh(ico); },
+    () => {
+      pvao = gl.createVertexArray(); pvb = gl.createBuffer(); prevPvb = gl.createBuffer(); pib = gl.createBuffer();
+      gl.bindVertexArray(pvao); gl.bindBuffer(gl.ARRAY_BUFFER, pvb);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, STRIDE, 24);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, STRIDE, 40);
+      gl.bindBuffer(gl.ARRAY_BUFFER, prevPvb);
+      gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 12, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, pib); gl.bindVertexArray(null);
+      prevPverts = new Float32Array(3 * 4096);
+    },
+  ];
+  const step = (list) => list.length > 0 && (list.shift()(), true);
+  /** All of it is there, but for the programs, which are asked for. false where they cannot be made. */
+  const ensureGl = () => {
+    while (step(asks) || step(meshes));
+    plainProgs.want();
+    return !glFailed;
   };
   if (!isDomCanvas && !ensureGl()) return blind();
   S.resetGpuMonitor = () => { if (gpuFence) gpuFence.reset(); };
@@ -350,12 +320,23 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let target = [0, 0, 0], radius = 2, goal = { c: [0, 0, 0], r: 2 }, dirty = true;
   let rectLeft = 0, rectTop = 0, rectW = 2, rectH = 2, openW = 2, shiftX = 0, sizeDirty = true, rectDirty = true;
   let meshDirty = true;
-  let tileDirty = false, torusUnfold = null, printPass = null, printMotion = null;
+  let tileDirty = false, torusUnfold = null, printMotion = null;
   const foldedPrint = frame => frame?.t === 1 && !frame.tile ? frame.shape : undefined;
+  /** Does the figure wear the print of its own shape (gl3-printed.js)? Or is it a torus that wears a rule (skin-print.js)? */
+  const printed = () => !!torusUnfold?.shape && torusUnfold.shape.id === S.pose?.model;
+  const ruled = () => !!wear?.on && S.pose?.model === 'torus';
+  /**
+   * Are the programs there that this figure is drawn with? Those that are not are asked for, all at once. Until they have come
+   * the stage goes on showing what it shows: the page does not wait, and no plain figure is seen before the painted one. (One
+   * that cannot be made leaves the figure plain.)
+   */
+  const dressed = () => {
+    const plain = plainProgs.want(), worn = printed() ? printProg.want() : !ruled() || skinProg.want();
+    return plain && worn;
+  };
   // A fully open printed sheet and all of its tiles use screen coordinates.
   // The eye still turns for the journey back, without moving these pixels.
-  const screenFixed = () => !!torusUnfold?.shape && torusUnfold.shape.id === S.pose?.model &&
-    (torusUnfold.t === 0 || torusUnfold.tile > 0);
+  const screenFixed = () => printed() && (torusUnfold.t === 0 || torusUnfold.tile > 0);
   S.setTorusUnfold = (journey) => {
     if (!journey && !torusUnfold) return;
     // (a slide of the pattern moves the print on the same mesh)
@@ -373,7 +354,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
   };
   /** The class of the graphics card (device-profile.js), for one who chooses the size of a picture it is handed (plan-surface.js). */
-  S.card = () => { ensureGl(); return stage3GpuClass; };
+  S.card = () => stage3GpuClass;
   let skinWorld = null;
   S.setSkin = (rule, world = null) => {
     if (!wear && !rule) return;
@@ -738,8 +719,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (first) { gl.uniform3fv(pr.u.uFront, th.front); gl.uniform3fv(pr.u.uBack, th.back); }
     };
     printMotion = null;
-    if (torusUnfold?.shape && torusUnfold.shape.id === S.pose.model) {
-      printPass ??= createPrintPass(gl, printProgram(), TORUS_UNIT);
+    if (printed() && printPass) {
       printMotion = printPass(torusUnfold, c, rectW, rectH, common, openW, wearing(small));
       if (!printMotion && foldedPrint(torusUnfold) && fig.linesFrom >= 0 && fig.piSolid > fig.linesFrom) {
         gl.useProgram(patch.p); common(patch);
@@ -771,7 +751,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     // the ends (cached VBO)
     if (fig.pi > 0) {
-      const skinned = wear?.on && S.pose.model === 'torus', skin = skinned ? (skinPatch ??= compile(VS_PATCH, patchFragment(false, true))) : patch;
+      const skinned = ruled() && !!skinPatch, skin = skinned ? skinPatch : patch;
       gl.useProgram(skin.p); common(skin);
       if (first) {
         gl.uniform1i(skin.u.uTorus, TORUS_UNIT);
@@ -1130,8 +1110,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       else idleSurface();
       return;
     }
-    if (!ensureGl()) { noFigure(); idleSurface(); return; }
-    if (!progsReady) { idleSurface(); return; }
+    if (!ensureGl() || !dressed()) { awaited = true; noFigure(); idleSurface(); return; }
     if (!S.pose) { paintSharp(); noFigure(); idleSurface(); return; }
     if (cuff !== cuffTo) {
       if (cuffAt < 0) cuffAt = at;
@@ -1167,7 +1146,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     } finally {
       if (perfHooks) perfHooks.endSpan(spanLabels, NOOP_GPU);
     }
-    const hadTile = tileDirty && (S.pose.model === 'torus' || (torusUnfold?.shape && torusUnfold.shape.id === S.pose.model));
+    const hadTile = tileDirty && (S.pose.model === 'torus' || printed());
     tileDirty = false;
     onChange();
     const activeMotion = wasMoving || moving || smeared || hadMesh || hadTile;
@@ -1557,11 +1536,18 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     viewSet = true;
     ev.preventDefault(); ev.stopPropagation(); request();
   });
-  S.warm = () => {
-    if (!ensureGl()) return false;
-    ensureSize();
-    if (blur && Math.min(rectW, rectH) >= 350) blur.size(canvas.width, canvas.height, rectW, rectH);
-    return true;
+  // One thing made, one program begun, or, once none is being linked, one finished; behind it a fence, which is looked at, and not
+  // waited for, before the next. The programs are begun as soon as nothing is left to ask, those of the surface at hand first, and
+  // are linked beside the rest. (torus: it is one, and may wear a rule. The canvas keeps the size it has: the one it stands at
+  // while the Pattern alone is up is another than the figure's. A fence that has not been passed in five seconds is given up.)
+  const fences = createGpuFenceTracker(gl, { staleMs: 5000 });
+  S.warm = (torus = false) => {
+    if (glFailed) return false;
+    if (fences.look() < fences.stats().fenceSeq) return true;
+    const progs = torus ? [skinProg, plainProgs, printProg] : [printProg, plainProgs];
+    const more = step(asks) || progs.some((p) => p.begin()) || step(meshes) || progs.some((p) => p.linking()) || progs.some((p) => p.finish());
+    if (more) fences.push();
+    return more;
   };
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeDirty = true; rectDirty = true; request(); }).observe(canvas);
   return S;

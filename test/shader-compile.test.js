@@ -347,6 +347,87 @@ test('overlapping jobs aggregate totals monotonically, prioritize labels, and su
   assert.equal(idle.failed, 1);
 });
 
+/** Three programs made aside, on a driver of the given kind: what each step did, and what the driver was asked. */
+function makeAside(glOpts) {
+  const sched = makeFakeScheduler(), mgr = createShaderCompileManager(sched), gl = makeMockGl(glOpts), asked = [], told = [];
+  const ask = gl.getProgramParameter;
+  gl.getProgramParameter = (p, param) => { asked.push(param === 0x91B1 ? 'linked?' : param === gl.LINK_STATUS ? 'status' : 'uniforms'); return ask(p, param); };
+  const aside = mgr.compileAside(gl, [['v', 'f0'], ['v', 'f1'], ['v', 'f2']], { onReady: (made, errors) => told.push([made, errors]) });
+  return { sched, mgr, gl, asked, told, aside };
+}
+
+test('programs made aside: one is begun in a turn, nothing is asked but whether they are linked, and one is finished in a turn once all of them are', () => {
+  const { mgr, gl, asked, told, aside } = makeAside({ parallel: true });
+  for (let n = 1; n <= 3; n++) {
+    assert.equal(aside.begin(), true);
+    assert.equal(gl._programs.size, n, 'one is begun in a turn');
+  }
+  assert.equal(aside.begin(), false);
+  assert.deepEqual(asked, [], 'and nothing is asked while they are');
+  gl.markComplete(0); gl.markComplete(1);
+  for (let i = 0; i < 3; i++) assert.equal(aside.linking(), true);
+  assert.deepEqual([...new Set(asked)], ['linked?'], 'a question that would wait is not asked while one of them is being linked');
+  assert.equal(told.length, 0);
+  gl.markComplete(2);
+  for (let n = 1; n <= 3; n++) {
+    assert.equal(told.length, 0);
+    assert.equal(aside.linking(), false);
+    assert.equal(aside.finish(), true);
+    assert.equal(asked.filter((x) => x === 'status').length, n, 'one is finished in a turn');
+  }
+  assert.equal(told.length, 1);
+  assert.deepEqual(told[0][0].map((c) => c.prog.id), [1, 2, 3]);
+  assert.deepEqual(told[0][1], [null, null, null]);
+  assert.equal(aside.finish(), false);
+  assert.equal(aside.want(), true);
+  assert.equal(gl._linkStatusBeforeComplete.length, 0);
+  assert.equal(mgr.getState().total, 0, 'the bar was told of none of it: nobody waited');
+});
+
+test('programs made aside that are wanted before they are there: the rest is made at once, told of in the bar, and none is begun twice', () => {
+  for (const parallel of [true, false]) {
+    const { sched, mgr, gl, asked, told, aside } = makeAside({ parallel });
+    aside.begin(); aside.begin();
+    assert.equal(aside.want(), false);
+    assert.equal(mgr.getState().active, true);
+    if (parallel) assert.equal(gl._programs.size, 3, 'the third is begun there and then');
+    assert.equal(asked.filter((x) => x !== 'linked?').length, 0, 'and nothing waits for it');
+    assert.deepEqual([aside.begin(), aside.linking(), aside.finish()], [false, false, false], 'spare turns have nothing left to do');
+    gl.markAllComplete();
+    sched.flushAll();
+    assert.equal(told.length, 1);
+    assert.deepEqual(told[0][0].map((c) => c.prog.id), [1, 2, 3]);
+    assert.equal(gl._programs.size, 3);
+    assert.equal(aside.want(), true);
+    assert.equal(mgr.getState().active, false);
+  }
+  // (a browser that cannot say whether a program is linked: none is finished before somebody wants it, however many turns there are)
+  const blind = makeAside({ parallel: false });
+  let turns = 0; while (blind.aside.begin() || blind.aside.linking() || blind.aside.finish()) turns++;
+  assert.equal(turns, 3);
+  assert.deepEqual(blind.asked, []);
+  assert.equal(blind.told.length, 0);
+});
+
+test('programs made aside: one that will not link leaves the others, in their places, and a lost context ends it', () => {
+  for (const wanted of [false, true]) {
+    const { sched, gl, told, aside } = makeAside({ parallel: true, failFragment: (src) => src === 'f1' });
+    while (aside.begin());
+    gl.markAllComplete();
+    if (wanted) { aside.want(); sched.flushAll(); } else while (aside.finish());
+    assert.equal(told.length, 1);
+    const [made, errors] = told[0];
+    assert.deepEqual(made.map((c) => c && c.prog.id), [1, null, 3]);
+    assert.ok(errors[1] instanceof Error && !errors[0] && !errors[2]);
+    assert.equal(aside.want(), true);
+  }
+  const { gl, told, aside } = makeAside({ parallel: true });
+  aside.begin(); gl.setLost(true);
+  assert.deepEqual([aside.begin(), aside.linking(), aside.finish()], [false, false, false]);
+  assert.equal(gl._programs.size, 1);
+  assert.equal(told.length, 0);
+});
+
 test('runSlicedAsync slices warmup steps across macrotasks and supports cancel', async () => {
   const sched = makeFakeScheduler();
   const mgr = createShaderCompileManager(sched);

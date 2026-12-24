@@ -4,7 +4,7 @@
 //   restOutOfSight(…)          the meters rest while the page is hidden
 //   drawWhenBackInSight(…)     both pictures are drawn anew as it is seen again
 
-import { loop, request, later } from './loop.js';
+import { loop, request } from './loop.js';
 import { makeModel, parseSignature, decode } from './model.js';
 import { shaderCompile } from './shader-compile.js';
 import { jetsLike } from './print-kinds.js';
@@ -49,14 +49,21 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
     refresh();
   }
 
-  /** The Surface's programs are made ready while the pattern alone is up and nothing moves. */
+  /**
+   * The Surface is made ready while nothing moves under a hand: a little of it right after a picture (loop.js, afterPicture), one
+   * whole picture between two of them, and none while anything else is being compiled. It was all made in one turn until Wed 23 Dec
+   * 2026, and most openings lost pictures to it (gl3.js, "what the stage is made of, and when").
+   */
   function warmStageLater() {
-    const idle = () => !parts.layout.shown3() && page.view.m && !parts.play.getPlay() && !disc.moving() && !disc.holding() && !page.hand.glide && !activeAllPtrs.size;
-    setTimeout(() => {
-      // Stage setup queries GL synchronously. Don't make it wait behind
-      // the initial pattern's driver work on a cold cache.
-      if (idle()) shaderCompile.whenIdle().then(() => later('stage3.warm', () => { if (idle()) stage.warm(); }, 2));
-    }, 650);
+    // (the pause between two strokes of a scroll is no rest)
+    const handRests = () => !activeAllPtrs.size && performance.now() - page.hand.lastInputAt > 250 && !disc.holding() && !disc.moving() && !page.hand.glide && !stage.wheeling();
+    const quiet = () => page.view.m && handRests() && !parts.play.getPlay() && !shaderCompile.getState().active;
+    const soon = (ms) => setTimeout(() => loop.afterPicture('stage3.warm', step, 2), ms);
+    const step = () => {
+      if (!quiet()) soon(200);
+      else if (stage.warm(page.view.m.st?.key === 'o')) soon(24);
+    };
+    soon(650);
   }
 
   let pageBooted = false;

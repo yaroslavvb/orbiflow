@@ -316,10 +316,8 @@ export function createShaderCompileManager({
       while (stageIdx < list.length) {
         if (checkAborted()) return false;
         const idx = stageIdx++;
-        const item = list[idx];
         try {
-          const st = (item && !Array.isArray(item) && item.st) ? item.st : stageProgramSpec(gl, item);
-          staged.push({ idx, st });
+          staged.push({ idx, st: stageProgramSpec(gl, list[idx]) });
         } catch (err) {
           if (!handleItemFailure(idx, null, err)) return false;
         }
@@ -432,6 +430,54 @@ export function createShaderCompileManager({
   }
 
   /**
+   * Programs that are made before anybody waits for them, a little in each turn of the page's spare time (loop.js, later).
+   *   begin()     one more of them is begun; false once all of them are.
+   *   linking()   is one of them still being linked?
+   *   finish()    one more is finished, which is to wait until none is being linked; false when there is nothing left to do.
+   *   want()      somebody waits: what is left is made as fast as it can be beside the page's own work, and told of in the bar
+   *               (compileBatchAsync). true once they are made.
+   * onReady(programs, errors) is told once, when they are. Of a program that is being linked the driver is asked only whether it
+   * is through: any other question waits in the browser's card process behind all that has been begun there, and the page's
+   * pictures wait behind it. Where the browser cannot say that one is linked (Firefox), none is finished before it is wanted.
+   */
+  function compileAside(gl, specs, { onReady, ...opts } = {}) {
+    const ext = getParallelExt(gl), staged = [], made = [], errors = new Array(specs.length).fill(null);
+    let asked = false, over = false;
+    const end = () => { over = true; onReady(made, errors); };
+    const rests = () => over || asked || isGlLost(gl);
+    function begin() {
+      const i = staged.length;
+      if (rests() || i === specs.length) return false;
+      try { staged.push(stageProgramSpec(gl, specs[i])); } catch (err) { staged.push(null); errors[i] = err; }
+      gl.flush?.();                            // (the card's process has it now, and not all of them at the next question)
+      return true;
+    }
+    const linking = () => !rests() && !!ext && staged.some((st, i) => st && !made[i] && !gl.getProgramParameter(st.prog, ext.COMPLETION_STATUS_KHR));
+    function finish() {
+      const k = made.length;
+      if (rests() || !ext || k === staged.length) return false;
+      try { made.push(staged[k] && finalizeStagedProgram(gl, staged[k])); } catch (err) {
+        cleanupStagedPrograms(gl, [staged[k]]);
+        made.push(null); errors[k] = err;
+      }
+      if (made.length === specs.length) end();
+      return true;
+    }
+    function want() {
+      if (over || asked) return over;
+      asked = true;
+      const k = made.length;
+      compileBatchAsync(gl, specs.slice(k).map((spec, i) => (staged[k + i] ? { st: staged[k + i] } : spec)), {
+        ...opts,
+        allowItemError: true,
+        onDone(list, errs) { made.push(...list); errs.forEach((err, i) => { errors[k + i] = err; }); end(); },
+      });
+      return over;
+    }
+    return { begin, linking, finish, want };
+  }
+
+  /**
    * Run an array of small synchronous warmup callbacks across macrotask slices so PSO warmup
    * draws never lock the main thread.
    */
@@ -494,6 +540,7 @@ export function createShaderCompileManager({
     whenIdle,
     beginTask,
     compileBatchAsync,
+    compileAside,
     runSlicedAsync,
   };
 }

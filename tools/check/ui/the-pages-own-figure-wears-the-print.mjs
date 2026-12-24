@@ -164,13 +164,16 @@ section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface tha
   for (const sig of ['of', 'o2223']) {
     const { ctx, page } = await openBare(contextOf(pick('laptop')[0]), `k=${sig}&print=jets&tab=surface`);
     await page.addInitScript(() => {
-      const P = WebGL2RenderingContext.prototype, names = new WeakMap(), { getUniformLocation, uniform1f, texSubImage2D } = P, seen = (window.__worn = {});
+      const P = WebGL2RenderingContext.prototype, names = new WeakMap(), { getUniformLocation, uniform1f, texSubImage2D } = P, seen = (window.__worn = { pictures: 0 });
       P.getUniformLocation = function (p, n) { const l = getUniformLocation.call(this, p, n); if (l) names.set(l, n); return l; };
       P.uniform1f = function (l, v) { if (this.canvas.id === 'c3' && l) seen[names.get(l)] = v; return uniform1f.call(this, l, v); };
-      P.texSubImage2D = function (...a) { if (this.canvas.id === 'c3' && a[6] instanceof HTMLCanvasElement) seen.tile = a[6]; return texSubImage2D.apply(this, a); };
+      P.texSubImage2D = function (...a) { if (this.canvas.id === 'c3' && a[6] instanceof HTMLCanvasElement) { seen.tile = a[6]; seen.pictures++; } return texSubImage2D.apply(this, a); };
     });
     await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__worn && window.__worn.tile, null, { timeout: 60000 });
-    await page.waitForTimeout(12000);                                          // (till the streams have come to the seams)
+    // (till the streams have come to the seams: 12 s, and no fewer than 60 pictures. Since 23 Dec 2026 the first of them does not wait for all that the page
+    // has begun: on a machine that draws in software it comes 17 s sooner, and 12 s after it there have been ten)
+    await page.waitForTimeout(12000);
+    await page.waitForFunction(() => window.__worn.pictures >= 60, null, { timeout: 60000 }).catch(() => null);
     const r = await page.evaluate((pairs) => {
       const { tile, uDiscReach: reach, uLens: lens } = window.__worn, { width: w, height: h } = tile, d = tile.getContext('2d').getImageData(0, 0, w, h).data;
       // (as the figure's program reads it: gl3-printed.js, sampleAt)

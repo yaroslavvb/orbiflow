@@ -160,9 +160,11 @@ export function linkProgram(gl, vsOrSrc, fsOrSrc, label = '', beforeLink = null)
 }
 
 /**
- * Stage a [vsSrc, fsSrc, uboOpts] program spec for parallel shader compilation.
+ * Stage a [vsSrc, fsSrc, uboOpts] program spec for parallel shader compilation. ({ st }, a spec that was staged before, is what it was staged as.)
  */
-export function stageProgramSpec(gl, [vsSrc, fsSrc, uboOpts = false]) {
+export function stageProgramSpec(gl, spec) {
+  if (spec.st) return spec.st;
+  const [vsSrc, fsSrc, uboOpts = false] = spec;
   const usesWallUbo = typeof uboOpts === 'boolean' ? uboOpts : !!(uboOpts && uboOpts.wall);
   const usesSplatUbo = !!(uboOpts && typeof uboOpts === 'object' && uboOpts.splat);
   const label = (uboOpts && typeof uboOpts === 'object' && uboOpts.label) ? uboOpts.label : '';
