@@ -204,7 +204,11 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
       (m.kind === 'H' && straightRim(chartKind) && (lodGov.velEma >= 0.20 || (m.st && (m.st.B || 0) > 0 && lodGov.velEma >= 0.14)))
       || (m.kind === 'H' && fluidy() && chartKind !== 'disc' && lodGov.velEma >= 0.28)
     );
-    governor.noteMotion(t, { workloadKey, hardMotion, isFluid: fluidy() });
+    // (a print that is laid by tiles asks of the card so many corners, whatever the size of the picture, and moves at full size in the radial views
+    // and the disc. On the half-plane and the band it was given half the pixels with the first quick picture, and went from soft to sharp and back in
+    // one stroke: his 642 of Wed 23 Dec 2026, 17:42)
+    const byTiles = !fluidy() && !!(page.pane.collar && page.pane.collar.byTile);
+    governor.noteMotion(t, { workloadKey, hardMotion: hardMotion && !byTiles, isFluid: fluidy() });
     scheduleGovRest();
     scheduleDrsSnap();
   }

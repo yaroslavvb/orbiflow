@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature, shift, settle, rootAt, featuresOf, standAt, ROOT_NEAR } from '../src/model.js';
 import { createSceneHelper } from '../src/page-scene.js';
+import { createPageLod } from '../src/page-lod.js';
 import { setUhpViewport, protoStats } from '../src/pattern.js';
 import { chartGeom, cornerRadius, projectInto, scaleMax, unproject, viewRadius } from '../src/chart.js';
 import { locate } from '../src/tile-locate.js';
@@ -266,4 +267,22 @@ test('a star\'s sheet is its tiles\' sheets, each where it lies: every piece and
       }
     });
   }
+});
+
+test('a quick stroke over a print that is laid by tiles is no hard motion on the band and the half-plane, as it is none in the disc: it moves at full size', () => {
+  const asked = globalThis.requestAnimationFrame, timers = [globalThis.setTimeout, globalThis.clearTimeout];
+  globalThis.requestAnimationFrame = () => 1; globalThis.setTimeout = () => 0; globalThis.clearTimeout = noop;
+  try {
+    for (const chart of ['band', 'uhp', 'disc']) for (const [laid, fluid] of [[true, false], [false, false], [true, true]]) {
+      const heard = [], m = makeModel(parseSignature('642'));
+      const lod = createPageLod({
+        page: { pane: { dirty2: false, collar: Object.assign([], laid ? { byTile: true } : null) }, view: { m, chartKind: chart, movedAt: 0 }, print: { kind: fluid ? 'jets' : 'quotient' }, figure: { phases: [] }, hand: {} },
+        fluid: { setOverlayDirty: noop }, playCtrl: { getPlay: () => null }, camAcc: { frame: {} }, disc: { invalidateSize: noop, moving: no, holding: yes, Rpx: () => 420, renderPath: () => 'chain-gl' },
+        governor: { snapshot: () => ({ tier: 0, isTouch: true, gpuClass: 'tablet_high', mode: 'auto' }), noteMotion: (_t, o) => heard.push(o.hardMotion), noteRest: noop }, fluidy: () => fluid, activeChart: () => chart,
+      });
+      for (let i = 0; i < 8; i++) lod.noteMotion(1000 + 16 * i, { stepSec: 1 / 60 }, m, { X: { br: 3, bi: 2, k: 0 }, open: 1 / 60 });
+      const hard = chart !== 'disc' && (!laid || fluid);
+      assert.equal(heard.at(-1), hard, `${chart}, ${laid ? 'laid by tiles' : 'not laid by tiles'}${fluid ? ', the Jets over it' : ''}`);
+    }
+  } finally { globalThis.requestAnimationFrame = asked; [globalThis.setTimeout, globalThis.clearTimeout] = timers; }
 });
