@@ -231,12 +231,22 @@ export function faultsOf(m, shape, { tips = [] } = {}) {
     if (l.length === 2 && Math.PI - angleAt(P[i], x, y) < 1e-4 + DIGITS / Math.min(dist(P[i], x), dist(P[i], y))) run.set(first(l[0]), first(l[1]));
   }
   for (const e of alone) { const k = first(e); if (runs.has(k)) runs.get(k).push(e); else runs.set(k, [e]); }
+  const endsOf = (list) => { const l = list.flatMap((e) => [e.a, e.b]), ends = l.filter((i, k) => l.indexOf(i) === l.lastIndexOf(i)).sort((i, j) => P[i][2] - P[j][2]); return ends.length === 2 ? ends : [list[0].a, list[0].b]; };
+  const longOf = (list) => { const [i, j] = endsOf(list); return dist(P[i], P[j]); }, lying = new Map();
   for (const list of runs.values()) {
-    const ends = list.flatMap((e) => [e.a, e.b]).filter((i, k, l) => l.indexOf(i) === l.lastIndexOf(i)).sort((i, j) => P[i][2] - P[j][2]), [i, j] = ends.length === 2 ? ends : [list[0].a, list[0].b];
+    const [i, j] = endsOf(list);
     if (!(dist(P[i], P[j]) > 1e-6)) continue;
-    const F = stand(P[i], P[j]), h = { from: F, to: F, way: -1 }, ok = inGroup(h, DIGITS / dist(P[i], P[j]));
-    motions.push({ ...h, ok });
-    if (ok) continue;
+    const F = stand(P[i], P[j]), h = { from: F, to: F, way: -1 };
+    lying.set(list, { h, ok: inGroup(h, DIGITS / dist(P[i], P[j])) });
+  }
+  // (where a horn of a corner at infinity is a hundred-thousandth wide at its end, the cut across it goes so slantwise that it passes for a mirror. But no two mirrors meet up there: where the rim has a
+  // sharp corner in that room and both of the runs that make it pass for one, the shorter is the cut)
+  const cutsAcross = (list) => list.every((e) => roomOf(P[e.a]) && roomOf(P[e.a]) === roomOf(P[e.b])) && endsOf(list).some((v) => {
+    const l = beside.get(v), [x, y] = l.map((e) => runs.get(first(e))), beyond = list === x ? y : x;
+    return l.length === 2 && x !== y && lying.get(beyond)?.ok && angleAt(P[v], P[other(l[0], v)], P[other(l[1], v)]) < 0.1 && longOf(list) < longOf(beyond);
+  });
+  for (const [list, { h, ok }] of lying) {
+    if (!ok || !cutsAcross(list)) { motions.push({ ...h, ok }); if (ok) continue; }
     for (const e of list) {
       const end = roomOf(P[e.a]);
       if (end && end === roomOf(P[e.b])) { if (!across.has(end)) across.set(end, []); across.get(end).push([e.a, e.b]); } else say(`a free edge at ${[0, 1, 2].map((k) => (pos[3 * e.a + k] - shape.centre[k]).toFixed(3))} is on no mirror`);

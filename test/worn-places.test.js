@@ -55,6 +55,8 @@ test('and so are the figures of the other kinds that the made sheets lie on', ()
   // corners, one of which went over with a Twist)
   for (const name of ['39*239ii*', '66*23ii', '36*23i']) check(model(name), name, figureOf(name));
   check(moved(model('36*6i')), '36*6i');
+  // (a horn a hundred-thousandth wide at its end, so that the cut across it runs all but along the mirror)
+  check(model('o66*23ii'), 'o66*23ii');
 });
 
 test('a horn and a corner\'s open end show the pattern as far as anybody sees it, however large the orders beside them, and end straight across', () => {
