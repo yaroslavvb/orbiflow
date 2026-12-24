@@ -27492,6 +27492,18 @@ By principle:
 
 **Waiting for his look** · the app Orbiflow Mini on the M4 iPad: two fingers on the glass, two on the trackpad, a flick, and Play at ×4 beside the full app.
 
+**His verdict** · Thu 24 Dec 2026, 13:11, typed, of build `e39ef26e`: gone. *"Feels right"*
+
+**What the iPad had reported of that build by then.** 29 episodes from 08:36 to 12:41, 4.8 minutes in all: one finger, Play, Time + Color, all four prints and twelve surfaces. None has two fingers in it, on the glass or on the trackpad, so for those there is his word alone. By the app's own count:
+
+| Build | What went on | Pictures | Lost | In a thousand |
+| --- | --- | ---: | ---: | ---: |
+| `3f437be5` | his hand on the picture, or Play | 16,946 | 72 | 4.2 |
+| `e39ef26e` | the same | 24,298 | 80 | 3.3 |
+| `e39ef26e` | another surface was chosen | 8,373 | 55 | 6.6 |
+
+The two builds count by different rules, so the first two rows cannot be held against each other, and neither count sees all that the screen misses. 30 of the 80 were lost in five seconds on `o∗23`, just after he had brought the app back to the front (episode 41123, 18 of them held up by the graphics chip). An hour and a half later the same surface lost one in 44 seconds. Nobody has looked into that stretch.
+
 ## Wed 23 Dec 2026, about 23:15, typed · Orbiflow Mini: is its time reversal the right algorithm, and what Tenet can give it · Hub #562
 
 *"Double-check that orbiflow mini time-reversal uses correct algorithm. I like the quality of fluid navier stokes. See if there is a way to increase the fidelity or quality, or rendering speed of the current orbiflow mini implementation using the lessons of these."*
