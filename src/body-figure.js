@@ -65,7 +65,8 @@ function coarse({ X, n, tri, piece }, box) {
 }
 
 export function createBodyFigure(model) {
-  let body = bodyFor(model);
+  // (a pair of pants with nothing to cut on it, as 237 is: the page's own figure stays, and it is that shape)
+  let body = Object.keys(model.st?.cuts ?? {}).length ? bodyFor(model) : null;
   if (!body) return null;
   const { base } = body, { home, size, id = PAINTED.H } = base, round = !!base.id, worn = round ? null : wornShape(home), lined = !!(worn?.rails?.length || worn?.seams?.length);
   /** How it stands in the stage's world (gl3-printed.js, standing). */

@@ -11,13 +11,14 @@
 //        parts   [{ part, first, count, start }], as gl3-printed.js draws them (drawParts): the triangles that wear the print. tri is cut.tri itself, and all have their
 //                places in one row, three numbers a point (part: 0)
 //        cuffs   the same for the cuffs, each with its side (cut.sides). They are white; what lies under them is there for a cuff that comes and goes softly
-//        rule    skinPrint(model, …) of the model as it stands; places: the row of the step before, to be filled again (none, or another body's: there is a new one)
+//        rule    skinPrint(asItStands(model), …), of the model as it stands (body-map.js: while a slider is dragged its geometry is put off); places: the row of the step before, to be filled again (none, or another body's: there is a new one)
 
 import { mul } from './hyp.js';
-import { inHexagons, standOn } from './body-map.js';
+import { asItStands, inHexagons, standOn } from './body-map.js';
 import { skinStart } from './skin-print.js';
 
 export function dressed(cut, model, rule, places = null) {
+  model = asItStands(model);
   if (places?.length !== 3 * cut.n) places = new Float32Array(3 * cut.n);
   const { at, home } = standOn(cut, model), starts = new Map(), all = cut.hexagons.map(({ side, y, par, tile, from, count }) => {
     const key = 2 * y + par;
