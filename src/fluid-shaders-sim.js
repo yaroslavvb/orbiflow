@@ -4,8 +4,8 @@
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import {
-  GLSL_HDR, HYP_MINKOWSKI_GLSL, clampVelGLSL, buildSeep8TapGLSL, ROSETTE_GLSL, COLOR_TWIST_GLSL, SIM_GRID_UNIFORMS_GLSL,
-  unrotateSimVelGLSL,
+  GLSL_HDR, HYP_MINKOWSKI_GLSL, clampVelGLSL, buildSeep8TapGLSL, ROSETTE_GLSL, COLOR_TWIST_GLSL, FOLD_DYE_GLSL,
+  SIM_GRID_UNIFORMS_GLSL, unrotateSimVelGLSL,
 } from './fluid-shaders-common.js';
 export { BAKE_FOLD_LUT_FS, REMAP_FS, SYNC_VEL_FS, SYNC_DYE_FS } from './fluid-shaders-fold.js';
 export {
@@ -257,7 +257,7 @@ const DYE_STEP_PREAMBLE_GLSL = `
   bool isHome = true;
   int twist = 0;
   if (uFuseSync != 0) {
-    vec4 fDye = texelFetch(uFoldDye, ij, 0);
+    vec4 fDye = foldDye(texelFetch(uFoldDye, ij, 0));
     if (fDye.z <= 0.5) {
       isHome = false;
       uv = fDye.xy;
@@ -292,7 +292,7 @@ function dyePostGLSL(seepTex) {
 
 // The ink carried back along the flow for a step, in one pass.
 export const ADVECT_DYE_FS = GLSL_HDR + DYE_STEP_UNIFORMS_GLSL + `
-out vec4 o;` + HYP_MINKOWSKI_GLSL + ROSETTE_GLSL + SAMPLE_IDX_GLSL + COLOR_TWIST_GLSL + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + ROSETTE_GLSL + SAMPLE_IDX_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 void main() {` + DYE_STEP_PREAMBLE_GLSL + `
   vec2 uvPrev = uMode == 1 ? (uv - stepUv) : clamp(uv - stepUv, 0.001, 0.999);
   if (uMode == 1 && uFrieze != 0) uvPrev.y = clamp(uvPrev.y, 0.001, 0.999);
@@ -304,7 +304,7 @@ void main() {` + DYE_STEP_PREAMBLE_GLSL + `
 // The same, mended by the way on (MacCormack): uDyeHat is the ink as ADVECT_DYE_FS carried it.
 export const MACCORMACK_DYE_FS = GLSL_HDR + DYE_STEP_UNIFORMS_GLSL + `
 uniform sampler2D uDyeHat;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + ROSETTE_GLSL + SAMPLE_IDX_GLSL + COLOR_TWIST_GLSL + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + ROSETTE_GLSL + SAMPLE_IDX_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 void main() {` + DYE_STEP_PREAMBLE_GLSL + `
   vec2 uvBack = uMode == 1 ? (uv - stepUv) : clamp(uv - stepUv, 0.001, 0.999);
   vec2 uvFwd = uMode == 1 ? (uv + stepUv) : clamp(uv + stepUv, 0.001, 0.999);
@@ -335,7 +335,7 @@ uniform int uFuseSync;
 uniform float uRate;
 uniform float uCap;
 uniform int uReach;
-out vec4 o;` + SAMPLE_IDX_GLSL + `
+out vec4 o;` + SAMPLE_IDX_GLSL + FOLD_DYE_GLSL + `
 vec4 tap(ivec2 c) {
   return texelFetch(uDye, sampleIdx(c, uMode, uFrieze, uRes), 0);
 }
@@ -344,7 +344,7 @@ void main() {
   bool folded = false;
   vec2 uvFold = vec2(0.0);
   if (uFuseSync != 0) {
-    vec4 fDye = texelFetch(uFoldDye, ij, 0);
+    vec4 fDye = foldDye(texelFetch(uFoldDye, ij, 0));
     if (fDye.z <= 0.5) {
       folded = true;
       uvFold = fDye.xy;

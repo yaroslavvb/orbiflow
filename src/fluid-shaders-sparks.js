@@ -3,7 +3,7 @@
 // over the ink (SPARK_LIT_FS).
 
 import {
-  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, COLOR_TWIST_GLSL, worstWallGLSL, overWallXYGLSL,
+  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, COLOR_TWIST_GLSL, FOLD_DYE_GLSL, worstWallGLSL, overWallXYGLSL,
 } from './fluid-shaders-common.js';
 
 // (how many texels the state has; the last four emitters are the brushes'; and how many of the texels are specks)
@@ -36,7 +36,7 @@ uniform float uSeed;
 uniform int uWallCount;
 uniform int uHasFunnel;
 out vec4 o;
-` + WALL_UBO_GLSL + HYP_MINKOWSKI_GLSL + worstWallGLSL('worstWallSpark') + overWallXYGLSL('overWallSpark') + `
+` + WALL_UBO_GLSL + HYP_MINKOWSKI_GLSL + worstWallGLSL('worstWallSpark') + overWallXYGLSL('overWallSpark') + FOLD_DYE_GLSL + `
 // Evenly spaced quasi-random seed placement in [0, 1]^2 (Roberts R2 low-discrepancy sequence).
 vec2 speckSeat(float k, float g) {
   float n = k + 1.0 + ${SPECK_N}.0 * g;
@@ -90,7 +90,7 @@ void speck(float k, vec4 s) {
   }
   // (beside the piece of the surface the ink is kept on: it is at the place there that is the same)
   ivec2 tj = clamp(ivec2(floor(uv * float(uRes))), ivec2(0), ivec2(uRes - 1));
-  vec4 f = texelFetch(uFoldDye, tj, 0);
+  vec4 f = foldDye(texelFetch(uFoldDye, tj, 0));
   if (f.z <= 0.5) {
     // (its cell of the grid lies off the piece the ink is kept on. The table has where the cell's middle belongs,
     // which is up to a cell from where the speck does: on the hyperbolic plane the place itself is brought onto
@@ -130,7 +130,7 @@ void main() {
   }
   if (!advectSparkUv(uv, vel, 0.985)) { o = vec4(s.xy, 1.0e6, s.w); return; }
   ivec2 tj = clamp(ivec2(floor(uv * float(uRes))), ivec2(0), ivec2(uRes - 1));
-  vec4 f = texelFetch(uFoldDye, tj, 0);
+  vec4 f = foldDye(texelFetch(uFoldDye, tj, 0));
   if (f.z <= 0.5) {
     // it has left the piece of the surface the ink is kept on: it goes on from the place there that is the same,
     // and what is left of its push is turned as the surface is (the table of the flow's images says how)
@@ -245,11 +245,11 @@ uniform sampler2D uSpark;
 uniform sampler2D uFoldDye;
 uniform vec3 uRosette;
 uniform float uShown;
-out vec4 o;` + COLOR_TWIST_GLSL + `
+out vec4 o;` + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec4 d = texelFetch(uDye, ij, 0);
-  vec4 f = texelFetch(uFoldDye, ij, 0);
+  vec4 f = foldDye(texelFetch(uFoldDye, ij, 0));
   vec4 s = f.z > 0.5 ? texelFetch(uSpark, ij, 0) : textureLod(uSpark, f.xy, 0.0);
   if (uColorSym != 0 && f.z <= 0.5) s.rgb = inkTwist(s.rgb, foldCode(f));
   if (uRosette.x > 0.0 && length((vec2(ij) + 0.5) / vec2(textureSize(uDye, 0)) - 0.5) >= uRosette.x) s = vec4(0.0);

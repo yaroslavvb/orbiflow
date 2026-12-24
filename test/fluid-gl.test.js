@@ -28,12 +28,14 @@ import { readCuspCadence } from '../src/fluid-gl-cusps.js';
 import { createFluidBloomPass } from '../src/fluid-bloom-gl.js';
 import { createHoldGL, createSphereHoldGL } from '../src/fluid-hold-gl.js';
 import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
-import { INK_H_FS, INK_TILE } from '../src/fluid-gl-ink.js';
+import { INK_H_FS, INK_H_VS, INK_TILE } from '../src/fluid-gl-ink.js';
 import { jetWellPresets } from '../src/jet-wells.js';
 import { buildJets, jetPackets, setJetLook, jetLook, TUNE } from '../src/jets.js';
 import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settle } from '../src/model.js';
 import { mul, tx, rot, apply } from '../src/hyp.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
+import { FOLD_AT_HOME_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js';
+import { SPARK_UPDATE_FS, SPARK_LIT_FS } from '../src/fluid-shaders-sparks.js';
 import { createMockGl } from './_gl-mock.js';
 import { deviceView } from '../src/device-profile.js';
 
@@ -5717,6 +5719,58 @@ test('n-1213-094926: Euclidean wallpaper Riemann pole uses linear-light mip chai
       }
       assert.ok(wraps.includes(gl.REPEAT), `${sig}: linear-light mip FBO uses REPEAT wrapping for wallpaper tiling`);
     }
+  } finally {
+    resetFlags();
+    env.restore();
+  }
+});
+
+// Every pass over the ink reads where its texels come home to. The table held four numbers of 32 bits a texel, twice the ink itself, and
+// a surface with narrow jets carries its ink twice in a step: 64 MB of it for a picture at 1024 (his ask of Wed 23 Dec 2026 about
+// rendering speed). Two numbers say all of it, but for *238c, whose copies are in other colours.
+test('the ink\'s table of the fold holds two numbers a texel, and four for the piece whose copies are in other colours', () => {
+  const readers = { ...FLUID_SHADERS, INK_H_VS, INK_H_FS, SPARK_UPDATE_FS, SPARK_LIT_FS };
+  let reads = 0;
+  for (const [name, src] of Object.entries(readers)) {
+    for (const [, by] of String(src).matchAll(/(\w+\()?tex\w+\(u(?:Old)?FoldDye\b/g)) { reads++; assert.equal(by, 'foldDye(', `${name} reads the table as if it had four numbers`); }
+  }
+  assert.ok(reads >= 11, `${reads} reads found`);
+  // (a texel at home is told by its place in two numbers: one that no piece has, for a piece reaches past its box, and there are places below 0)
+  const written = Number(FOLD_AT_HOME_GLSL.match(/-[\d.]+/)[0]), told = Number(FOLD_DYE_GLSL.match(/f\.x < (-[\d.]+)/)[1]);
+  assert.ok(written < told && told <= -100, `written as ${written}, told below ${told}`);
+
+  const env = createMockWebGL2Env(), { gl } = env, live = new Map();
+  let bound = null;
+  const image = gl.texImage2D, bind = gl.bindTexture;
+  Object.assign(gl, {
+    bindTexture: (target, tex) => { bound = tex; bind(target, tex); },
+    texImage2D: (target, level, internal, w, h, ...rest) => { live.set(bound, { internal, w, h }); image(target, level, internal, w, h, ...rest); },
+    deleteTexture: (tex) => { live.delete(tex); },
+  });
+  try {
+    resetFlags();
+    setFlags({ 'perf.governor': true });
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high' }), names = new Map([[gl.RG32F, 'two'], [gl.RGBA32F, 'four']]);
+    f.setVisible(true);
+    const pieces = Object.fromEntries(['3333', '*642', '*238c'].map((k) => { const m = makeModel(parseSignature(k)); return [k, { m, d: buildFluidDomain(m) }]; }));
+    /** What the table of the ink's size is kept in, once the piece is open and a picture of that level is drawn. */
+    const tableOf = (k, tier) => {
+      const { m, d } = pieces[k];
+      f.setDomain(d, { preserve: false, burst: false, chart: 'disc' });
+      for (let i = 0; i < 2; i++) {
+        f.step(1 / 60, { tier, gpuClass: 'tablet_high' });
+        f.render({ W: 1118, H: 726, dpr: 2, chart: 'disc', picToDom: picToDomMatrix(m, d), tier, gpuClass: 'tablet_high' });
+      }
+      const { dyeRes, simRes } = f.stats();
+      assert.notEqual(dyeRes, simRes);
+      return [...live.values()].filter((t) => t.w === dyeRes && t.h === dyeRes && names.has(t.internal)).map((t) => names.get(t.internal)).join(' and ');
+    };
+    const sizes = new Set();
+    for (const [k, tier] of [['3333', 0], ['*238c', 0], ['*642', 0], ['*238c', 3], ['3333', 3], ['*238c', 3], ['3333', 0], ['*642', 3], ['*238c', 0]]) {
+      assert.equal(tableOf(k, tier), k === '*238c' ? 'four' : 'two', `${k} at level ${tier}, ink of ${f.stats().dyeRes}`);
+      sizes.add(f.stats().dyeRes);
+    }
+    assert.ok(sizes.size > 1, 'the ink had two sizes, one put away while the other was in use');
   } finally {
     resetFlags();
     env.restore();

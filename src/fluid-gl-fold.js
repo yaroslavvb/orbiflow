@@ -34,6 +34,7 @@ const wallCountOf = (domain) => Math.min(MAX_FLUID_WALLS, domain.walls ? domain.
 /** The tables of the piece: for each cell of the flow's grid and of the ink's, where it comes home to. */
 export function bakeFold(ctx, domain, { sim = true, dye = true } = {}) {
   const { gl } = ctx, { prog, u } = ctx.bakeFoldP;
+  if (dye) ctx.fitFoldDye(domain);
   gl.useProgram(prog);
   ctx.setDomainModeUniforms(u);
   gl.uniform1i(u.uWallCount, domain.kind === 'E' ? 0 : wallCountOf(domain));

@@ -176,6 +176,8 @@ export function createSphereFolds(gl, ball, { most, formats, targets, programs, 
 
   return {
     bake, simTable, dyeTable,
+    /** Whether the tables bring a texel home. On a card that draws in bytes they do not: a symmetry's number comes back as 0 or 1. */
+    bringsHome: formats.isFloat,
     syncVel(mrtW) {
       if (ball.groupSize <= 1) return;
       const p = programs.sim(mrtW).syncVel.get(), { velCube } = ball;

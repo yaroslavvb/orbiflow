@@ -73,19 +73,15 @@ const FLOW_BAND_GLSL = `  if (uChart == 4) {
       return;
     }
     vec2 w0 = exp(z.x) * vec2(-sin(z.y), cos(z.y));
+    if (uBandCubics > 0 && bandOnCubics(w0, cssPos, bandUpright, invCss * srcScale, acc)) {
+      o = encodeOut(acc / float(uTaps));
+      return;
+    }
+    acc = vec4(0.0);
     float sum = 0.0;
     for (int j = 0; j < 24; j++) {
       if (j >= uTaps) break;
-      vec4 m = uTapsMat[j];
-      vec2 posj;
-      if (abs(m.y) + abs(m.z) < 1e-6) {
-        float ds = log(m.x / m.w) * uUhp.y;
-        posj = cssPos + (bandUpright ? vec2(0.0, ds) : vec2(ds, 0.0));   // (a slide along the strip: every place goes as far)
-      } else {
-        vec2 wj = uhpMobApplyF(m, w0);
-        vec2 zj = vec2(0.5 * log(max(1e-20, dot(wj, wj))), atan(-wj.x, wj.y)) * uUhp.y;
-        posj = uRect.xy + (bandUpright ? vec2(-zj.y, zj.x) : zj);
-      }
+      vec2 posj = bandPlace(uTapsMat[j], w0, cssPos, bandUpright);
       float weight = visibleTap(posj, prev, j, vec2(0.0));
       if (uShaped > 0.5) weight *= uTapW[j];
       prev = posj;
@@ -140,6 +136,7 @@ uniform int uChart;      // 0: Disc, 1: UHP, 2: Klein, 4: Band
 uniform vec4 uRect;      // (cx, H - cy, Rpx, log radius change) in Y-up CSS px
 uniform vec2 uRadiusStep; // First projected scale and factor per tap in this pass
 uniform vec2 uZoomOffset; // Current centre minus pivot, disc radii, Y up
+uniform int uBandCubics; // an inner pass of the band: in how many stretches its moments stand on cubics (0: each exact)
 uniform int uBandPairs;
 uniform vec2 uBandReads[4]; // signed texel offset, fraction of the exposure
 uniform vec4 uUhp;       // (H - y0, S, cosA, sinA) in Y-up CSS px
@@ -164,6 +161,42 @@ vec2 uhpMobApplyF(vec4 m, vec2 z) {
   float invD = 1.0 / max(1e-20, dr * dr + di * di);
   float nr = m.x * z.x + m.y;
   return vec2((nr * dr + m.x * z.y * di) * invD, z.y * invD);
+}
+// Where the camera move m takes a place of the band (w0: that place as a point of the half-plane).
+vec2 bandPlace(vec4 m, vec2 w0, vec2 cssPos, bool upright) {
+  if (abs(m.y) + abs(m.z) < 1e-6) {
+    float ds = log(m.x / m.w) * uUhp.y;
+    return cssPos + (upright ? vec2(0.0, ds) : vec2(ds, 0.0));   // (a slide along the strip: every place goes as far)
+  }
+  vec2 wj = uhpMobApplyF(m, w0);
+  vec2 zj = vec2(0.5 * log(max(1e-20, dot(wj, wj))), atan(-wj.x, wj.y)) * uUhp.y;
+  return uRect.xy + (upright ? vec2(-zj.y, zj.x) : zj);
+}
+// The moments of an inner pass, alike in weight, along a short piece of the way: in each stretch four of them are placed
+// exactly and the rest stand on the cubic through those four. (A finger across the strip asks for 29 moments a pixel before
+// the last pass, and each exact place costs a logarithm and an arc tangent.) It is false where the way may leave the picture,
+// for there each moment is weighed by what of its time is inside, and where it bends too much for a cubic: with a last term
+// of 16 px a moment still stands within 0.3 px of its place.
+bool bandOnCubics(vec2 w0, vec2 cssPos, bool upright, vec2 toUv, inout vec4 acc) {
+  for (int k = 0; k < 5; k++) {   // (24 moments at the most, and over four to a stretch: bandCubics)
+    if (k >= uBandCubics) break;
+    int first = k * uTaps / uBandCubics, last = (k + 1) * uTaps / uBandCubics - 1 - first, i1 = (last + 1) / 3, i2 = last - i1;
+    vec2 a = bandPlace(uTapsMat[first], w0, cssPos, upright), b = bandPlace(uTapsMat[first + i1], w0, cssPos, upright);
+    vec2 c = bandPlace(uTapsMat[first + i2], w0, cssPos, upright), d = bandPlace(uTapsMat[first + last], w0, cssPos, upright);
+    vec2 lo = min(min(a, b), min(c, d)), hi = max(max(a, b), max(c, d)), room = 1.0 + 0.5 * (hi - lo);
+    // (Newton's divided differences)
+    float t1 = float(i1), t2 = float(i2), t3 = float(last);
+    vec2 ab = (b - a) / t1, bc = (c - b) / (t2 - t1), cd = (d - c) / (t3 - t2);
+    vec2 abc = (bc - ab) / t2, bcd = (cd - bc) / (t3 - t1), abcd = (bcd - abc) / t3, bend = t3 * t3 * t3 * abcd;
+    if (any(lessThan(lo, room)) || any(greaterThan(hi + room, uCssSize)) || dot(bend, bend) > 256.0) return false;
+    a *= toUv; ab *= toUv; abc *= toUv; abcd *= toUv;
+    for (int i = 0; i < 24; i++) {
+      if (i > last) break;
+      float t = float(i);
+      acc += sampleLin(a + t * (ab + (t - t1) * (abc + (t - t2) * abcd)));
+    }
+  }
+  return true;
 }
 // Each tap covers a time interval. Clip that interval to the visible
 // source using its local projected width.
