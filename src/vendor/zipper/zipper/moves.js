@@ -15,7 +15,7 @@ import { Scene, addCell, roundHole } from '../geo/scene.js';
 import { addCrosscapFeature, addTube } from '../geo/features.js';
 import { handleChart, crosscapChart, holeOn, holeAt, beside } from '../geo/charts.js';
 import { siteBeside } from '../geo/sites.js';
-import { TAU, add, sub, cross, dot, len, lerp, rotate, scale, smooth, ramp } from '../geo/vec.js';
+import { TAU, add, sub, cross, dot, len, lerp, norm, rotate, smooth, ramp } from '../geo/vec.js';
 import { buildScene, drawBallStatic, fillEmpty, rimKeys, holeRadius, slots, ballOf, ballLook, inkOf, zippedLine, SAMPLES } from './view.js';
 import { addPurse, addInflate, addLoop } from './parts.js';
 import { wordLines, laid, fracPoint, BOLD_W } from './draw.js';
@@ -163,7 +163,9 @@ function wayOf(a, L, g, loop) {
 /** The turn that takes the ball L0 onto the ball L1: { axis, angle }. */
 function turnBetween(L0, L1) {
   const p = L0.sites[0].site, q = L1.sites[0].site, v = add(add(cross(p.n, q.n), cross(p.e1, q.e1)), cross(p.e2, q.e2)), l = len(v);
-  return { axis: l > 1e-9 ? scale(v, 1 / l) : p.n, angle: Math.atan2(l / 2, (dot(p.n, q.n) + dot(p.e1, q.e1) + dot(p.e2, q.e2) - 1) / 2) };
+  // (after half a turn v is nothing: what goes half a turn about an axis has that axis in the middle between where it was and where it is)
+  const middles = [add(p.n, q.n), add(p.e1, q.e1), add(p.e2, q.e2)].sort((a, b) => len(b) - len(a));
+  return { axis: norm(l > 1e-6 ? v : middles[0]), angle: Math.atan2(l / 2, (dot(p.n, q.n) + dot(p.e1, q.e1) + dot(p.e2, q.e2) - 1) / 2) };
 }
 /** All that stands in the scene so far is turned as one about c and `axis`, by angle() now. -> turned(p): a point turned with it */
 function turnsAsOne(scene, c, axis, angle) {
