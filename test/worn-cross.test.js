@@ -9,6 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apartOn, cutsOf, makeModel, parseSignature, setLen, setTw } from './_skin-helpers.js';
+import { stripHeight } from '../src/collars-h.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { FRIEZE_STRIP_SCALE, ROSETTE_VIEW, rosetteOfKey } from '../src/euclid-rosette.js';
 import { apply, inv, mcross, mdot, reflect, triArea, unitLn } from '../src/hyp.js';
@@ -271,6 +272,8 @@ test('22f, a pillowcase: the line between its two points is the closed end, each
     // along the bell the print goes as far as the bell does, as on every funnel (figure-sizes.js, bellOf)
     const lip = Math.acosh(bell.bell.wide), neck = Math.min(...all.filter((i) => { const v = [0, 1, 2].map((k) => pos[3 * i + k] - bell.rimC[k]); return v[0] * bell.dir[0] + v[1] * bell.dir[1] + v[2] * bell.dir[2] > -1e-6; }).map((i) => Math.abs(at(sh, i)[1])));
     assert.ok(Math.abs(far - neck - lip) < 0.02, `from ${neck} to ${far}, and the bell is ${lip} long`);
+    // and it begins where the Pattern's tile of the surface ends
+    assert.ok(Math.abs(neck - stripHeight(L)) < 1e-6, `the neck is ${neck} out`);
   }
 });
 

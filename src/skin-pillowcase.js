@@ -7,12 +7,14 @@
 //
 // The page draws it as every surface with two cone points and a funnel: a round body, two spikes and a bell. So Unfold's closed sheet of another of those lies on it,
 // with all its triangles. A point of that sheet is laid on the half strip by how far it is from the three sides of the sheet's cell, which is only near enough; then
-// all of them are made even at once (skin-relax.js), and the bell alone is laid by its own shape: it is a true funnel, and wears the print in proportion.
+// all of them are made even at once (skin-relax.js). The neck of the bell is where the Pattern's tile of the surface ends (collars-h.js, stripHeight). The bell alone is
+// laid by its own shape: it is a true funnel, and wears the print in proportion.
 //
 //   caseSheet(pose, { laid, feats })   the sheet on the page's figure, as tubeSheet has it (skin-open.js), or null. laid(scene, pose, feats): Unfold's sheet on a figure
 //                                      (skin-sheet.js); feats: the surface's features
 //   casePlaces(model, sheet)           the places of its points in the pattern's home frame, three numbers each
 
+import { stripHeight } from './collars-h.js';
 import { dist, mdot } from './hyp.js';
 import { createSheet } from './skin-cut.js';
 import { cellOf } from './skin-map.js';
@@ -21,13 +23,8 @@ import { buildUnfold } from './unfold.js';
 
 /** Unfold's sheet that lies on the figure, and the order it takes both cone points to be of. */
 const LIKE = 'h:3.3f', ORDER = 3;
-/** The Length the page opens the surface with: twice the way from the one point to the other. */
-const HOME = 2.4;
-/**
- * The bell begins so far out from the line between the points. (Nearer, and the print on the body is drawn out from that line toward the bell; farther, and it is finer yet on the bell than on the body.)
- * And an edge of the sheet is no longer than this in the pattern (skin-sheet.js, LONGEST).
- */
-const NECK = 0.8, LONGEST = 0.2;
+/** The Length the page opens the surface with: twice the way from the one point to the other. And an edge of the sheet is no longer than so in the pattern (skin-sheet.js, LONGEST). */
+const HOME = 2.4, LONGEST = 0.2;
 
 export function caseSheet(P, { laid, feats }) {
   const scene = buildUnfold(LIKE, { bare: true }), on = scene && laid(scene, P, feats.map((f) => (f.kind === 'cone' ? { ...f, order: ORDER } : f)));
@@ -35,7 +32,7 @@ export function caseSheet(P, { laid, feats }) {
   if (!C || !bell) return null;
   const { inCell, onLeaf } = stripOf(scene, C, on.featOf), cutting = createSheet(scene, on.pos);
   cutting.refine((u, leaf) => placeOf(onLeaf(inCell(u), leaf), HOME), dist, LONGEST);
-  const { U, piece, pos, tri: apart } = cutting.done(), at = new Float64Array(2 * U.length), still = [], onBell = (u) => inCell(u)[1] > NECK - 1e-6;
+  const { U, piece, pos, tri: apart } = cutting.done(), at = new Float64Array(2 * U.length), still = [], onBell = (u) => inCell(u)[1] > 1 - 1e-6;
   // (round the bell a point is told by the bell's own shape: how far round, from the side of the first cone point over the front to that of the second, and how far out along it)
   const side = [bell.dir[2], 0, -bell.dir[0]], { dir } = ends.find((e) => e.f === 0), way = side[0] * dir[0] + side[2] * dir[2] > 0 ? 1 : -1;
   U.forEach((u, i) => {
@@ -43,24 +40,31 @@ export function caseSheet(P, { laid, feats }) {
     if (onBell(u)) {
       const v = [0, 1, 2].map((k) => pos[3 * i + k] - c[k]), x = way * (v[0] * side[0] + v[2] * side[2]), y = Math.abs(v[1]), wide = Math.hypot(x, y) / bell.rimR;
       // (at the neck itself the last digits of the figure's numbers would tell a way out)
-      spot = [Math.atan2(y, x) / Math.PI, wide < 1.00001 ? NECK : NECK + Math.acosh(wide)];
+      spot = [Math.atan2(y, x) / Math.PI, wide < 1.00001 ? 1 : 1 + Math.acosh(wide)];
       still.push(i);
     }
     at.set(onLeaf(spot, piece[i]), 2 * i);
   });
-  const tri = oneNeck(apart, still.filter((i) => at[2 * i + 1] === NECK), (i) => at[2 * i]);
+  const tri = oneNeck(apart, still.filter((i) => at[2 * i + 1] === 1), (i) => at[2 * i]);
   const relaxer = createRelaxer({ pos, tri, sewn: petalsSewn({ U, piece, tri }, C.words.findIndex((w) => !w.length), onBell), still });
   relaxer.weld(pos);
   const lay = (L) => { const out = new Float64Array(pos.length); for (let i = 0; i < U.length; i++) out.set(placeOf([at[2 * i], at[2 * i + 1]], L), 3 * i); return out; };
   return { ...on, tube: '22f', scene: null, pos, tri: relaxer.drawn(), norm: relaxer.normals(), piece, relaxer, bent: relaxer.settle(lay(HOME)), lay };
 }
 
-/** The place in the home frame, whose first axis is the line through the two points and whose middle is between them: x along that line, in ways from the one to the other, and y out from it. */
-const placeOf = ([x, y], L) => { const a = (x * L) / 2, h = Math.cosh(y); return [h * Math.sinh(a), Math.sinh(y), h * Math.cosh(a)]; };
+/**
+ * The place in the home frame, whose first axis is the line through the two points and whose middle is between them. x: along that line, in ways from the one to the other; far: out from it, to 1 at the neck, and as many
+ * units more as it is on along the bell.
+ */
+function placeOf([x, far], L) {
+  const neck = stripHeight(L), out = Math.abs(far), y = Math.sign(far) * (out < 1 ? out * neck : neck + out - 1), a = (x * L) / 2, h = Math.cosh(y);
+  return [h * Math.sinh(a), Math.sinh(y), h * Math.cosh(a)];
+}
 
 /**
- * The half strip, as Unfold's sheet tells it. inCell(u): where the point u of the sheet's cell lies on it, [how much of the way from the first cone point to the second, how far out], near enough; the sheet goes on
- * past the cell, over the bell. onLeaf(spot, leaf): the spot on a leaf of the sheet, as [x, y] of placeOf: the front itself, or the back, the front's mirror image in the seam that the leaf hangs on.
+ * The half strip, as Unfold's sheet tells it. inCell(u): where the point u of the sheet's cell lies on it, [how much of the way from the first cone point to the second, how much of the way from there to the neck], near
+ * enough; the sheet goes on past the cell, over the bell. onLeaf(spot, leaf): the spot on a leaf of the sheet, as [x, far] of placeOf: the front itself, or the back, the front's mirror image in the seam that the leaf
+ * hangs on.
  */
 function stripOf({ hyp }, C, featOf) {
   // (round the cell: the funnel, a cone point, the other one; and after each of them the seam to the next)
@@ -69,7 +73,7 @@ function stripOf({ hyp }, C, featOf) {
   return {
     inCell(u) {
       const a = off(u, one), b = off(u, two), under = off(u, foot), over = inside * mdot(u, neck), t = a / (a + b);
-      return [first ? t : 1 - t, over > 0 ? (NECK * under) / (under + over) : NECK];
+      return [first ? t : 1 - t, over > 0 ? under / (under + over) : 1];
     },
     onLeaf([t, out], leaf) {
       const x = t - 0.5, [seam] = C.words[leaf];
