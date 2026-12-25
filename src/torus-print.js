@@ -577,9 +577,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /**
    * Is the picture that the figure wears now another print than the one before? Not where it was drawn again for no other reason than that the stage stands another way: as the figure
    * begins to open, and when it is shut. While it opens a painter may draw it once or twice more, of itself. (Oftener: the print runs)
+   * And it is another where its lines are of another width on the surface, as they are under the scissors (as.pen, penOf). Until Thu 24 Dec 2026 the figure that the scissors had been taken from kept, at
+   * rest, the sharp pictures that were painted under them: its bands were a third wider than before the scissors, until the Pattern had been in front once.
    */
-  function another() {
-    const now = `${page.print.kind}|${isDark()}|${page.view.m._rev || 0}|${page.print.cut}|${inks()}`, same = now === look && (relaid || (!!journey && more < 2));
+  function another(as) {
+    const now = `${page.print.kind}|${isDark()}|${page.view.m._rev || 0}|${page.print.cut}|${inks()}|${as.pen?.[0]}`, same = now === look && (relaid || (!!journey && more < 2));
     more = relaid ? 0 : more + 1; relaid = false; look = now;
     return !same;
   }
@@ -676,7 +678,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       if (anew || cell !== had || shown !== standing()) updateRoll();
       drawnAt++;
       onPaint();
-      if (another()) fine.behind(); else fine.again();
+      if (another(as)) fine.behind(); else fine.again();
     };
     // (a print that runs, in one canvas in WebGL with nothing over it: the card can lay it on the tile itself. The other prints are drawn anew where a hand has asked for another picture, and it is not to wait)
     const [one, more] = pieces.filter(([l]) => !(l.id === 'c2' && fluidAlone())), [layer, ...where] = one && !more && isFlow(page.print.kind) && drawnInGl(one[0]) ? one : [];
