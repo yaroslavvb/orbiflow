@@ -24,8 +24,8 @@ import { RAIL, chosen as isChosen, emitCornerBeads, extrudeCurve, mirrorCol } fr
 import { dot3 as dot } from './gl-math.js';
 
 export const TINT = Object.freeze({ tip: 1, thorn: 2, horn: 3, spire: 4, neck: 5, cross: 6 });
-/** The most ends with a colour that the card is told of: as many as a ball has room for (gl3-figure.js, MAXE). */
-export const TINTS = 48;
+/** The most ends with a colour that the card is told of. (Each is twelve numbers of the program's, and a card need not have room for more than 224 times four in all: with 48 of them it was 207. The rest has none) */
+export const TINTS = 32;
 /** How thick the ring in ink is that the bare figure has round a waist, half of it: on a tube, on a half funnel's mouth and round a tube of two mirrors (gl3-mesh.js, CUFF). */
 const CUFF = 0.03, MOUTH = 0.021, WAIST = 0.02;
 /** A neck's band is so much of its way from the foot to the rim (gl3-shaders.js: vT.x < 0.17). */

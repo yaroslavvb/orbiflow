@@ -300,6 +300,7 @@ float endLeft(vec3 p) {
   if ((left < 1.) != (uEndPart == 2) || left < 0.004) discard;
   return left < 1. ? left*(1. - uOver)/max(1e-4, 1. - uOver*left) : left;
 }
+bool onCuff = false;                                      // a cuff goes over all that is on the shape but a point's tip: a cut about two half-turns ends on both, and they were white there
 vec3 tinted(vec3 c, bool front) {
   vec3 dx = dFdx(vPlace), dy = dFdy(vPlace);
   float full = front ? 1. : .55;                        // (the inside of an end has as much less of its colour as the bare figure gives it: gl3-shaders.js)
@@ -307,6 +308,7 @@ vec3 tinted(vec3 c, bool front) {
     if (i >= uTints) break;
     vec3 v = vPlace - uTintAt[i].xyz, n = uTintWay[i].xyz; vec4 by = uTintBy[i];
     int kind = int(uTintAt[i].w + .5);
+    if (onCuff && kind != ${TINT.tip} && kind != ${TINT.thorn}) continue;
     float h = dot(v, n), far = length(v), s = 0.; vec3 aside = v - h*n; float r = max(1e-6, length(aside)), code = uTintWay[i].w;
     bool lit = by.w > 1.5;
     vec3 ink = code < -1.5 ? uTintInk[2] : code < 0. ? uTintInk[0] : vec3(floor(code/65536.), floor(mod(code, 65536.)/256.), mod(code, 256.))/255.;
@@ -740,7 +742,6 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       if (shut) { gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform1f(u.uGone, 0); }
       if (pales) gl.uniform4f(u.uPale, 0, 0, 0, 0);
       if (inks) { feed(3, buffers[0]); gl.uniform1f(u.uShutInk, 0); }
-      if (tints) { gl.uniform1i(u.uTints, 0); feed(3, buffers[0]); }
       const cuffs = (t === 1 && theme && shape.figure?.cuffs(theme, chosen)) || [];
       if (cuffs.length) {
         gl.bindVertexArray(vao);
@@ -749,6 +750,8 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
         gl.uniform4f(u.uCuff, 0, 0, 0, 0);
         gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
       }
+      // (a tip has its colour over a cuff that ends on it)
+      if (tints) { gl.bindVertexArray(vao); gl.uniform1i(u.uTints, 0); feed(3, buffers[0]); }
       if (pen && t < 1 && told) told.lined = true;
       if (pen && t < 1) edges.onSheet(pen, shape, way, { mesh: m, t, place: { VP: c.VP, eye: c.eye, at, axes }, left: edges.comes(t), depth: -0.001 });
       if (t > 0 && t < 1) {

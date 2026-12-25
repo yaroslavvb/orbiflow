@@ -119,7 +119,7 @@ void figure() {
   if (vT.y < 0.5) base = mix(base, vCol.rgb, smoothstep(0.36 + w, 0.24, vT.x) * vCol.a);
   else if (vT.y > 6.5) { vec3 tinted = mix(base, vCol.rgb, vT.x * (gl_FrontFacing ? 1.0 : 0.3)); o = vec4(shade(tinted, n, vWorld) * vCol.a, vCol.a); return; }
   else if (vT.y > 5.5) {
-    ${printed ? 'if (uCuff.a > 0.) { if (dot(n, uEye - vWorld) < 0.) n = -n; o = vec4(shade(uCuff.rgb, n, vWorld), 1.)*uCuff.a; return; }' : ''}
+    ${printed ? 'if (uCuff.a > 0.) { if (dot(n, uEye - vWorld) < 0.) n = -n; vec3 cuff = uCuff.rgb; if (uTints != 0) { onCuff = true; cuff = tinted(cuff, true); } o = vec4(shade(cuff, n, vWorld), 1.)*uCuff.a; return; }' : ''}
     vec4 tile = ${printed ? 'printTile()' : skinned ? 'torusSkin(vCol.rg)' : 'torusInk(vCol.rg)'};
     bool front = ${printed ? 'uSide > 0 ? (uSheet || (uCopies && uMotif < 0.) || foreseen()) == (uSide == 1) : uCopies || uSheet || (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'gl_FrontFacing'};
     base = front ? uFront : uBack;

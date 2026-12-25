@@ -107,12 +107,22 @@ function evenRims({ X, n, node, wide }, D, { R, sides: [one, two] }) {
 
 /**
  * For each side the points of its cuff's other edge, by their `node`. The mesh was cut there along a straight line through each triangle, and the way from the rim does not grow as evenly: over a large triangle that
- * edge was up to three thousandths of the body too near or too far, and had a notch there (333∗4, Thu 24 Dec 2026).
+ * edge was up to three thousandths of the body too near or too far, and had a notch there (333∗4, Thu 24 Dec 2026). In steps (in-steps.js): asked of each cuff in turn it was up to 15 ms of work at once.
  */
-function edgesOf({ tri, band, node, sides }) {
-  const in_ = sides.map(() => new Set()), out = sides.map(() => new Set());
-  for (const [k, x] of sides.entries()) for (let j = 3 * x.from; j < 3 * (x.from + x.count); j++) in_[k].add(node[tri[j]]);
-  for (let j = 0; j < tri.length; j++) { const v = node[tri[j]], b = band[(j - (j % 3)) / 3]; for (const [k, its] of in_.entries()) if (b !== k && its.has(v)) out[k].add(v); }
+function* edgesOf({ tri, band, node, sides, n }, pause) {
+  const on = new Int16Array(n).fill(-1), more = new Map(), out = sides.map(() => new Set());
+  for (const [k, x] of sides.entries()) for (let j = 3 * x.from; j < 3 * (x.from + x.count); j++) {
+    const v = node[tri[j]];
+    if (on[v] < 0) on[v] = k; else if (on[v] !== k) more.set(v, (more.get(v) ?? new Set()).add(k));
+  }
+  for (let j = 0; j < tri.length; j++) {
+    if (j % 6000 === 0) yield* pause();
+    const v = node[tri[j]], k = on[v];
+    if (k < 0) continue;
+    const b = band[(j - (j % 3)) / 3];
+    if (b !== k) out[k].add(v);
+    for (const q of more.get(v) ?? []) if (b !== q) out[q].add(v);
+  }
   return out;
 }
 
@@ -122,7 +132,7 @@ export function* evenCuffs(cut, D, c, pause) {
   if (!sides.some((x) => x.c === c && x.rim.some((i) => Math.abs(D[3 * i]) + Math.abs(D[3 * i + 1]) + Math.abs(D[3 * i + 2]) > 1e-9 * wide))) return;
   const beside = (cut.beside ??= yield* besideRims(cut, FADE * wide, pause)), line = courses?.find((x) => x.c === c && x.closed);
   yield* pause();
-  const edges = (cut.edges ??= edgesOf(cut));
+  const edges = (cut.edges ??= yield* edgesOf(cut, pause));
   if (line) evenRims(cut, D, line);
   const at = Float64Array.from(X, (x, i) => x + D[i]), go = new Float64Array(3 * n), goes = new Uint8Array(n);
   for (const [k, side] of sides.entries()) {

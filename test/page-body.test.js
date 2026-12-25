@@ -124,3 +124,23 @@ test('where motion is to be reduced the pieces stand apart, and together, with t
     assert.ok(still ? moves() < 1e-6 : moves() > 0.02);
   }
 });
+
+test('under Plain a surface that the bare figure shows otherwise is on the shape that is cut from the first; and one that is let go is kept for the next press', () => {
+  // (a reader, Thu 24 Dec 2026: with a Length of its own in the address, with a crown beside two other ends and on a plate with arcs the surface was one shape before the scissors and another under them)
+  const slid = (name, c, len) => { const m = model(name); setLen(m, c, len); return m; };
+  for (const [name, m, own] of [...['333*', 'o33', 'fff', '3333', '*642'].map((s) => [s, model(s), false]), ...['33*22', '22*33', '333*4', '*23456'].map((s) => [s, model(s), true]), ['o33 slid', slid('o33', 1, 7), true], ['333* slid', slid('333*', 2, 5), true]]) {
+    const { page, body } = pageOf(m, { decomposing: false });
+    page.print = { unpainted: true };
+    assert.equal(body.ownInPlain(m), own, name);
+    body.take();
+    assert.equal(body.has(), own, `${name}: before the scissors`);
+    page.layout.decomposing = true; body.take();
+    const figure = figureOf(m);
+    if (own) { assert.ok(figure, `${name}: under them`); page.print.unpainted = false; assert.equal(body.has(), true); continue; }
+    if (!figure) continue;
+    page.layout.decomposing = false; body.letGo();
+    assert.equal(body.has(), false, `${name}: bare again`);
+    page.layout.decomposing = true; body.take();
+    assert.equal(figureOf(m), figure, `${name}: the same one at the next press`);
+  }
+});

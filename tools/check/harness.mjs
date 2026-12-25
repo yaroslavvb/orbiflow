@@ -371,12 +371,6 @@ export const diff = (page, a, b) => page.evaluate(([a, b]) => { const A = window
 export const box = (page) => page.evaluate(() => JSON.stringify(window.__box));
 export const inked = (page, id) => page.evaluate((id) => { const c = document.getElementById(id); if (id === 'c2') { const d = window.orbiflow.shot().data; const seen = new Set(); for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); return seen.size; } return c.width * c.height > 100 ? 99 : 0; }, id);
 /**
- * where every cone point of the bare figure points, by key; and the most any of them has turned between two such readings (degrees). What the scissors cut is no bare figure, and has no such ends: of that
- * turnedApart tells it (helpers/cut-shape.mjs). With nothing to measure turned() throws: until Thu 24 Dec 2026 it gave minus infinity there, which is under any limit
- */
-export const spikeDirs = (page) => page.evaluate(() => { const o = {}; for (const p of window.orbiflow.stage.pose.pieces) for (const e of p.ends) if (e.kind === 'spike') o[e.key] = e.dir; return o; });
-export const turned = (a, b) => { const keys = Object.keys(a).filter((k) => b[k]); if (!keys.length) throw new Error('turned(): the figure has no cone points to measure (helpers/cut-shape.mjs, turnedApart)'); return Math.max(...keys.map((k) => { const u = a[k], v = b[k], c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; return (Math.atan2(Math.hypot(...c), u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) * 180) / Math.PI; })); };
-/**
  * The figure's view as its stage holds it: [x, y, z, w, zoom], the unit quaternion that takes the world to the eye and
  * the zoom. And how the figure has turned ON THE SCREEN from one such view to another, as a turn about one line:
  * [about the screen's horizontal (the front goes down), about its upright (the front goes right), about the line

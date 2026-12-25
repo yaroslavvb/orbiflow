@@ -81,6 +81,8 @@ function ringAbout(cut, size, i, others) {
 }
 
 export function withLights(figure) {
+  // (one that was let go and is taken up again has them: page-body.js, letGo)
+  if (figure.light) return figure;
   const { dashes, arcs } = figure, rings = new Map();
   let model = null, keys = [];
   const mesh = () => figure.record(model).mesh.at(1), of = (pos, i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]];

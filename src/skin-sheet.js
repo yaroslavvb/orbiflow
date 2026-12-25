@@ -221,14 +221,14 @@ const WAIST = 4;
  * of the body off it at those: it was ragged.
  */
 function waistsOf({ U, tri, fade }) {
-  const met = new Map(), out = [];
+  const out = [];
   if (!fade) return out;
-  for (let h = 0; h < tri.length; h++) {
-    const j = h - (h % 3), a = tri[h], b = tri[j + ((h + 1) % 3)], in_ = !fade[tri[j + ((h + 2) % 3)]];
-    if (fade[a] || fade[b]) continue;
-    const key = a < b ? a * 4194304 + b : b * 4194304 + a;
-    if (!met.has(key)) { met.set(key, in_); continue; }
-    if (met.get(key) === in_) continue;
+  // (the edges beside a triangle that fades first, and then those of them with a triangle that does not: they are few, and all edges of the sheet in one list were up to 20 ms of work at once)
+  const beside = new Set(), on = new Uint8Array(fade.length), key = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
+  for (let j = 0; j < tri.length; j += 3) for (let q = 0; q < 3; q++) { const a = tri[j + q], b = tri[j + ((q + 1) % 3)]; if (!fade[tri[j + ((q + 2) % 3)]] || fade[a] || fade[b]) continue; beside.add(key(a, b)); on[a] = on[b] = 1; }
+  for (let j = 0; j < tri.length; j += 3) for (let q = 0; q < 3; q++) {
+    const a = tri[j + q], b = tri[j + ((q + 1) % 3)];
+    if (!on[a] || !on[b] || fade[tri[j + ((q + 2) % 3)]] || !beside.has(key(a, b))) continue;
     const [x, y, z, u, v, w] = [U[3 * a], U[3 * a + 1], U[3 * a + 2], U[3 * b], U[3 * b + 1], U[3 * b + 2]], l = [y * w - z * v, z * u - x * w, y * u - x * v], long = Math.sqrt(Math.max(1e-300, l[0] ** 2 + l[1] ** 2 - l[2] ** 2));
     const had = out.find(({ line: o }) => Math.abs(Math.abs(o[0] * l[0] + o[1] * l[1] - o[2] * l[2]) / long - 1) < 1e-6);
     if (had) had.many++; else out.push({ line: l.map((q) => q / long), many: 1 });

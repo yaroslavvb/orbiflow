@@ -7,6 +7,7 @@
 //   parts.body.changed(before, joined)  a cut was made, or one was joined. before: the model as it was, { kind, st, geo }
 //   parts.body.has()              is the surface shown on such a figure?
 //   parts.body.pose(pose)         its drawing as the stage has it: with the names of its ends and the numbers of its cuts, and with what a tap on it means
+//   parts.body.ownInPlain(m)      is the surface on that shape under Plain as well, without the scissors?   parts.body.letGo(): it goes back to its bare figure
 //   parts.body.makeAhead()        the surface stands: the figure it would be cut on is made in the page's spare time, for the scissors to find it
 //
 // A surface needs one while the scissors are on (beside the Pattern as well, where that is in front), and for good once it is cut another way than it opens with, or slid out of its drawing (a cushion with a Length of his own):
@@ -28,6 +29,7 @@ import { withLights } from './body-lit.js';
 import { litAlready } from './body-tints.js';
 import { isPainted, wornShape } from './skin-sheet.js';
 import { keyOf } from './tree.js';
+import { makeModel, sigOf, sigToken } from './model.js';
 
 /** Pieces apart are seen with so much more room round them. */
 const ROOM = 1.05;
@@ -81,8 +83,22 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     if (same) wait = setTimeout(go, STILL); else go();
   }
 
+  const opened = new Map(), cutsOf = ({ st }) => Object.entries(st.cuts ?? {}).map(([c, x]) => [c, x.len, x.tw, x.vis].join(':')).join();
+  /**
+   * Is the bare figure, which stands there under Plain, another shape than the one that the scissors cut? It is where he has cut the surface or slid a Length, for its balls and tubes are as wide as those say; where
+   * it has a crown, which stands off from its own neck as though it were cut there; and on a plate with arcs, that it shows where the other has none until the scissors are on. Such a surface is on the shape
+   * that is cut under Plain too, before the scissors and after them: until Thu 24 Dec 2026 it was one shape with them and another without.
+   */
+  function ownInPlain(m) {
+    if (m?.kind !== 'H' || !m.st.cuts) return false;
+    const its = Object.values(m.st.cuts), key = sigToken(m);
+    if (!its.length) return false;
+    if (m.st.mirrorDouble || its.some((x) => x.crown !== undefined)) return true;
+    if (!opened.has(key)) opened.set(key, cutsOf(makeModel(sigOf(m))));
+    return opened.get(key) !== cutsOf(m);
+  }
   /** Is the surface to be shown on a figure that it has not? (It has a cut to show on it, or has not the drawing that it opens with. Beside the Pattern it is in sight only where there is room for the two: page-layout.js, both) */
-  const lacks = (m, { tab, dec }, look) => canBeCut(m) && !figureOf(m) && !none.has(m.st) && (tab === 'surface' ? dec || (isPillow(m) ? !asItOpens(m) : ownShape(m) !== homeShape(m)) : dec && !look && parts.layout.both());
+  const lacks = (m, { tab, dec }, look) => canBeCut(m) && !figureOf(m) && !none.has(m.st) && (tab === 'surface' ? dec || (isPillow(m) ? !asItOpens(m) : ownShape(m) !== homeShape(m)) || (!!page.print?.unpainted && ownInPlain(m)) : dec && !look && parts.layout.both());
   const laid = () => ({ tab: page.layout.mainTab, dec: page.layout.decomposing });
   function toCome() {
     const m = page.view.m;
@@ -193,5 +209,12 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     };
   }
 
-  return { take, toCome, changed, pose, makeAhead, has: () => !!figureOf(page.view.m) };
+  /** The surface goes back to its bare figure (page-surface-views.js, closes). The one that it was cut on is kept as one that is made ahead, for the next press of the scissors. */
+  function letGo() {
+    const m = page.view.m, made = figureOf(m);
+    giveFigure(m, null);
+    if (made) coming = { of: m.st, word: wordOf(m), steps: null, made };
+  }
+
+  return { take, toCome, changed, pose, makeAhead, ownInPlain, letGo, has: () => !!figureOf(page.view.m) };
 }

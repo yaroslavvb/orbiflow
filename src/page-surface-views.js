@@ -21,7 +21,7 @@
 
 import { sigOf } from './model.js';
 import { SHAPES } from './surface-shapes.js';
-import { figureOf, giveFigure, printedShape, movingShapes } from './printed-shapes.js';
+import { figureOf, printedShape, movingShapes } from './printed-shapes.js';
 import { drawingsOf, figureName, orbifoldKey, surfaceOf } from './surface-views.js';
 import { seamsOf } from './surface-mesh.js';
 import { modelPose, posedAs } from './gl3-model.js';
@@ -276,13 +276,13 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   /**
    * Under Plain the bare figure comes back once the scissors are away. Until Thu 24 Dec 2026 the shape that is cut kept its place for good. While the rims still close the page draws every picture, to see when they have. Then that
    * shape is let go, its last picture going over the bare one's, and the page stands as it did before the scissors, for Unfold too. (The next press of them finds another made ahead: page-body.js.) Only where the surface is as it
-   * opens: the bare figure of another cut or another Length has another shape than the one he was looking at, and there the one that was cut stays.
+   * opens, and bare is the shape he was looking at (page-body.js, ownInPlain): else the one that was cut stays.
    */
   function closes() {
-    const figure = figureOf(page.view.m), rests = () => print.unpainted && figureOf(page.view.m) === figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && asItOpens(page.view.m, figure);
+    const figure = figureOf(page.view.m), rests = () => print.unpainted && figureOf(page.view.m) === figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && asItOpens(page.view.m, figure) && !parts.body.ownInPlain(page.view.m);
     if (!figure?.home || !isPainted(figure.id) || !rests()) return;
     if (figure.apart || figure.moving) { page.pane.dirty3 = true; request(); return; }
-    afterPicture('bare again', () => { if (rests() && !figure.apart) { parts.stage.keepLast?.(); giveFigure(page.view.m, null); parts.print.syncTorus(true, false); } return false; }, 8);
+    afterPicture('bare again', () => { if (rests() && !figure.apart) { parts.stage.keepLast?.(); parts.body.letGo(); parts.print.syncTorus(true, false); } return false; }, 8);
   }
   const beaded = new WeakMap();
   /** Under Plain the corners of the shape that is cut have their beads (body-tints.js): their names stand so much farther out than on one that wears a print. */
