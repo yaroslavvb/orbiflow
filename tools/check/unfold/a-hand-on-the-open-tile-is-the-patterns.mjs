@@ -7,7 +7,7 @@ import { PLANES, apply, mul } from '../../../src/three-planes.js';
 // The class: every kind of surface, from its tile to its pattern, under every hand there is, in a print that is a rule, in one that is a picture, in one that flows, and under Plain. Each of them is in the
 // rows below, and each hand on each of the three planes; not all their products. What is asked of each row:
 //   the place under the hand stays under it, to a px and a half: by where the stage says that its picture stands, and for one finger or a mouse by the pixels round it as well;
-//   a swipe runs on the way that it went and comes to rest, and however strong it was the middle of the pane has something of the surface;
+//   a swipe runs on the way that it went and comes to rest, and however strong it was something of the surface is in the pane; so it is where two fingers have drawn the picture back at the side of the pane, and nothing leaps;
 //   0 (on a touch screen a second tap at once) takes it home: the picture that lay there before the hand; so does the way back, and the closed figure is the one that was opened;
 //   a hair before the end the stage's picture is the one that the Pattern has at the end;
 //   no address is written while it moves, and nothing goes wrong.
@@ -36,9 +36,9 @@ export const prepare = (page) => page.evaluate(() => {
     H.lift = () => send(el, 'pointerup', way.at(-1), more);
     if (up) await D.frame(H.lift);
   };
-  /** Two fingers, which part, turn and go on together; then held. */
-  H.two = async ([x, y], [dx, dy], { n = 14, hold = 30 } = {}) => {
-    const el = document.elementFromPoint(x, y), of = (s) => { const a = 0.4 + 0.35 * s, r = 46 + 22 * s, c = [x + dx * s, y + dy * s]; return [1, -1].map((k) => [c[0] + k * r * Math.cos(a), c[1] + k * r * Math.sin(a)]); }, ids = [{ pointerId: 7 }, { pointerId: 8, isPrimary: false }];
+  /** Two fingers, which part (or, from `wide` to `to` px off, come together), turn and go on together; then held. */
+  H.two = async ([x, y], [dx, dy], { n = 14, hold = 30, wide = 46, to = 68, turn = 0.35 } = {}) => {
+    const el = document.elementFromPoint(x, y), of = (s) => { const a = 0.4 + turn * s, r = wide + (to - wide) * s, c = [x + dx * s, y + dy * s]; return [1, -1].map((k) => [c[0] + k * r * Math.cos(a), c[1] + k * r * Math.sin(a)]); }, ids = [{ pointerId: 7 }, { pointerId: 8, isPrimary: false }];
     await D.frame(() => of(0).forEach((at, i) => send(el, 'pointerdown', at, ids[i])));
     for (let i = 1; i <= n; i++) await D.frame(() => of(i / n).forEach((at, k) => send(el, 'pointermove', at, ids[k])));
     await D.frames(hold);
@@ -78,8 +78,9 @@ export const prepare = (page) => page.evaluate(() => {
     for (let v = 0; v <= 2; v++) for (let u = 0; u <= 2; u++) { let e = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) e += (A.at(i, j) - B.at(i + u, j + v)) ** 2; least = Math.min(least, e); }
     return least / Math.max(1, all);
   };
-  /** How much of the pane's middle, 90 px about where the picture has its own with no hand in it, the stage has something on. */
-  H.inSight = () => { const [x, y] = H.middle(), b = box(), k = S.canvas.width / b.width, n = 60; S.dropLast?.(); S.render(performance.now()); cv.width = cv.height = n; g.clearRect(0, 0, n, n); g.drawImage(S.canvas, (x - b.left - 90) * k, (y - b.top - 90) * k, 180 * k, 180 * k, 0, 0, n, n); const { data: d } = g.getImageData(0, 0, n, n); let on = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) on++; return on / (n * n); };
+  /** How much there is of it in the pane, px² of the window: what the stage has something on, but for what the panel and the strip of keys lie over. */
+  H.clear = () => { const b = box(), app = document.querySelector('main.app')?.getBoundingClientRect(), right = document.documentElement.classList.contains('bleed') && app?.left > b.left + 1 ? Math.min(b.right, app.left) : b.right; return { left: b.left, top: b.top, right, bottom: b.bottom - 0.08 * b.height }; };
+  H.inSight = () => { const { left, top, right, bottom } = H.clear(), b = box(), k = S.canvas.width / b.width, w = Math.round((right - left) / 6), h = Math.round((bottom - top) / 6); S.dropLast?.(); S.render(performance.now()); cv.width = w; cv.height = h; g.clearRect(0, 0, w, h); g.drawImage(S.canvas, (left - b.left) * k, (top - b.top) * k, (right - left) * k, (bottom - top) * k, 0, 0, w, h); const { data: d } = g.getImageData(0, 0, w, h); let on = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) on++; return 36 * on; };
 });
 export const frames = (page, n) => page.evaluate((n) => window.__step.frames(n).then(() => 0), n);
 export const hand = (page, what, ...a) => page.evaluate(([what, a]) => window.__hand[what](...a), [what, a]);
@@ -121,7 +122,7 @@ export async function take(page, name) {
 }
 export const differ = (page, a, b) => page.evaluate(([a, b]) => { const A = window.__takes[a], B = window.__takes[b], bare = (T, i) => Math.max(Math.abs(T[i] - T[0]), Math.abs(T[i + 1] - T[1]), Math.abs(T[i + 2] - T[2])) <= 1; let sum = 0, off = 0; for (let i = 0; i < A.length; i += 4) { if (bare(A, i) && bare(B, i)) continue; const d = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])); sum += d; if (d > 24) off++; } return { mean: (4 * sum) / A.length, off: (4000 * off) / A.length }; }, [a, b]);
 // (at the end one painter gives way to another, and their lines are smoothed each in its own way: more of the light, and no more places that the eye sees)
-const isSame = (d, mean = 0.5) => d.mean < mean && d.off < 4, words = (d) => `${d.mean.toFixed(2)} of 255, ${d.off.toFixed(1)} in a thousand places`;
+const SEEN = 1500, isSame = (d, mean = 0.5) => d.mean < mean && d.off < 4, words = (d) => `${d.mean.toFixed(2)} of 255, ${d.off.toFixed(1)} in a thousand places`;
 
 /** Each hand, over what lies there now. → what is wrong with it, in words, or '' */
 const HANDS = {
@@ -133,6 +134,18 @@ const HANDS = {
     const now = await stands(page), off = apart(pxOf(now, place), [from[0] + way[0], from[1] + way[1]]), nearer = now.zoom / was.zoom;
     await page.evaluate(() => window.__step.frame(window.__hand.lift).then(() => 0));
     return off <= HELD && Math.abs(nearer - 68 / 46) < 0.05 ? '' : `the place between them is ${off.toFixed(1)} px off, and it is ${nearer.toFixed(2)} times nearer, not ${(68 / 46).toFixed(2)}`;
+  },
+  /**
+   * Two fingers at the side of the pane draw it back to under half its size. (The disc stands aside then. Until Fri 25 Dec 2026 the picture was thrown out from under them to the disc's rim, by up to 360 px, and every other
+   * hand here passed)
+   */
+  async 'drawn back'(page) {
+    const at = await hand(page, 'middle'), { right, bottom, top } = await hand(page, 'clear'), wide = Math.min(120, 0.28 * (right - at[0]) + 40), from = [Math.min(right - wide - 6, at[0] + 0.62 * (right - at[0])), Math.min(bottom - 60, Math.max(top + 60, at[1] + 10))], was = await stands(page), place = placeAt(was, from), on = place.every(Number.isFinite);
+    await page.evaluate(([from, wide]) => window.__hand.two(from, [0, 0], { n: 18, wide, to: 0.45 * wide, turn: 0 }), [from, wide]);
+    const now = await stands(page), off = on ? apart(pxOf(now, place), from) : 0, nearer = now.zoom / was.zoom, stood = pxOf(now, [0, 0, 1]);
+    await page.evaluate(() => window.__step.frame(window.__hand.lift).then(() => 0)); await frames(page, 70);
+    const then = await stands(page), gone = apart(pxOf(then, [0, 0, 1]), stood), sight = await hand(page, 'inSight');
+    return off <= HELD && Math.abs(nearer - 0.45) < 0.05 && gone < 40 && !then.moving && sight > SEEN / 3 ? '' : `drawn back to ${nearer.toFixed(2)} at the side the place between them is ${off.toFixed(1)} px off; let go of it went ${gone.toFixed(0)} px, and ${sight} px² of it are in the pane`;
   },
   /** (the picture's middle goes as far as the fingers go: along a disc, over a globe's round, or straight on) */
   async trackpad(page) {
@@ -179,7 +192,7 @@ async function stroke(page, still, mouse) {
   await frames(page, 130);
   const a = await stands(page); await frames(page, 12); const b = await stands(page), sight = await hand(page, 'inSight');
   if (a.moving || b.moving || !b.by.every((v, i) => Math.abs(v - a.by[i]) <= 1e-9)) bad.push('it does not come to rest');
-  if (!(sight > 0.1)) bad.push(`two strong swipes, and of the middle of the pane ${(100 * sight).toFixed(0)} % has something of it`);
+  if (!(sight > SEEN)) bad.push(`two strong swipes, and ${sight} px² of it are in the pane`);
   return bad.join(', ');
 }
 
@@ -235,11 +248,11 @@ async function goThrough(rows) {
 section('his word of Thu 24 Dec 2026, 22:32 ("Slide it"): from the flat tile of Unfold on the hand is the Pattern\'s, on the hyperbolic plane: 3333, ∗237 in Klein\'s disc, ooo', () => goThrough([
   ['3333', 'print=quotient', 'laptop', [[0.5, 'mouse'], [0.95, 'trackpad']]],
   ['*237', 'print=pebbles&chart=klein', 'ipad-chrome', [[0.62, 'finger'], [0.78, 'two fingers']]],
-  ['ooo', 'print=jets', 'laptop', [[0.78, 'notch'], [0.5, 'keys']]],
+  ['ooo', 'print=jets', 'laptop', [[0.78, 'notch'], [0.62, 'drawn back'], [0.5, 'keys']]],
 ]), 25);
 
 section('his word of Thu 24 Dec 2026, 22:32 ("Slide it"): from the flat tile of Unfold on the hand is the Pattern\'s, on the plane: 442, 22∞, o, ∗∗ and a rosette', () => goThrough([
-  ['442', 'print=pebbles', 'pixel-10', [[0.5, 'two fingers'], [0.95, 'finger']]],
+  ['442', 'print=pebbles', 'pixel-10', [[0.5, 'two fingers'], [0.5, 'drawn back'], [0.95, 'finger']]],
   ['22i', 'print=quotient', 'laptop', [[0.62, 'trackpad'], [0.78, 'mouse']]],
   ['o', 'coat=plane', 'laptop', [[0.5, 'notch'], [1, 'mouse']]],
   ['**', 'print=jets', 'ipad-chrome', [[0.78, 'finger'], [0.5, 'two fingers']]],

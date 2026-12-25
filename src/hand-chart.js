@@ -13,8 +13,8 @@ import { flatSphereDisc, isSheetChart } from './chart-kinds.js';
 /** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
 const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
 export const fingerAt = (v) => { const d = Math.hypot(v[0], v[1]); if (d < 1e-12) return [0, 0]; const r = Math.tanh(d / 2) / d; return [v[0] * r, v[1] * r]; };
-/** Map a wheel-filter step (sx, sy) at normalized disc/klein pointer (u, v) via the chart Jacobian to a geodesic step. */
-const hypWheelStep = (chart, u, v, sx, sy) => {
+/** Map a wheel-filter step (sx, sy) at normalized disc/klein pointer (u, v) via the chart Jacobian to a geodesic step, of `most` units at the most. */
+const hypWheelStep = (chart, u, v, sx, sy, most = 12) => {
   const isKlein = chart === 'klein';
   const maxR2 = isKlein ? 0.9998 : 0.9985;
   let r2 = u * u + v * v;
@@ -45,7 +45,7 @@ const hypWheelStep = (chart, u, v, sx, sy) => {
   const d2 = vx * vx + vy * vy - vz * vz;
   if (!(d2 > 1e-24)) return null;
   const d = Math.sqrt(d2);
-  const cap = d > 12 ? 12 / d : 1;
+  const cap = d > most ? most / d : 1;
   return { p, v: [vx * cap, vy * cap, vz * cap], d: d * cap, from: toDisc(p) };
 };
 
@@ -208,6 +208,11 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
     for (let i = 0; i < parts; i++) onPan([0, 0], [sx / parts, sy / parts], i + 1 < parts, false, source);
   };
   /**
+   * By the rim a px is many units, and a slide there takes the whole picture along by hundreds of px. What Unfold has laid open has places that it goes no farther than, and leapt from the one to the other. So in the last
+   * fifteenth of the way to the rim it goes no more than eight times as far as it would in the middle, and nowhere more than a unit in one picture. (x, y): the step as it would be in the middle
+   */
+  const mostOf = (x, y, free) => (D.wall ? Math.min(1, 8 * Math.hypot(x, y)) : free);
+  /**
    * Shared pointer-anchored hyperbolic step used by both trackpad wheel (`stepWheel`) and
    * touch/pen/mouse drag inertia (`stepRun`) so both produce identical rim speed & direction.
    * Returns false only when blocked by a cusp/funnel fence.
@@ -255,7 +260,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
       const u = (ax - cx) / Rpx, v = -(ay - cy) / Rpx;
       const atCenter = Math.hypot(u, v) < 1e-6;
       if (freshReset && !atCenter) onPan([0, 0], [0, 0], true, true, source);
-      const step = hypWheelStep(chart, u, v, sx, sy);
+      const step = hypWheelStep(chart, u, v, sx, sy, mostOf(sx, sy, 12));
       if (!step) return true;
       const parts = Math.max(1, Math.ceil(step.d));
       const subD = step.d / parts;
@@ -304,7 +309,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
           }
           const rawAng = Math.hypot(dp[0], dp[1], dp[2]);
           if (!(rawAng > 1e-12)) return;
-          const ang = Math.min(Math.PI, rawAng), scale = ang / rawAng;
+          const ang = Math.min(mostOf(du, dv, Math.PI), rawAng), scale = ang / rawAng;
           const parts = Math.max(1, Math.ceil(ang / 0.25)), subAng = ang / parts;
           const c = Math.cos(subAng), s = (Math.sin(subAng) / ang) * scale;
           const q = combine3(c, p, s, dp);

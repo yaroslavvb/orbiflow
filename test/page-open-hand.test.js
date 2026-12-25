@@ -522,22 +522,29 @@ test('a chart that has the ball stand by its own axes has there what the hand di
   }
 });
 
-test('as the copies go in the picture comes in with them by and by, and where they stop it rests in sight; under a hand it is there at once', () => {
+test('as the copies go in the picture comes in with them by and by, and where they stop it rests in sight; a hand has it where it holds it, and it comes in as that lets go', () => {
   // (a copy by the disc's rim goes in by half a unit in one picture, and took all of it along at a stroke. A walk by lot found it, Fri 25 Dec 2026)
   const over = (S) => S.parts.stage.sheetSeen().wall.over;
   for (const [sig, a] of [['3333', 4.9], ['*237', 0.7], ['2223', 4.9], ['442', 0.7]]) {
-    const S = openSheet(sig, { tile: 0.97, fenced: true }), says = sig, by = sig === '442' ? [1, 0, 5 * Math.cos(a), 0, 1, 5 * Math.sin(a), 0, 0, 1] : mul(rot(a), mul(tx(3), rot(-a)));
+    const S = openSheet(sig, { tile: 0.97, fenced: true }), says = sig, by = sig === '442' ? [1, 0, 12 * Math.cos(a), 0, 1, 12 * Math.sin(a), 0, 0, 1] : mul(rot(a), mul(tx(5.5), rot(-a)));
     S.parts.openHand.put({ by }); S.frames(3);
-    let was = far(S), most = 0;
-    for (let tile = 0.96; tile > 0.4; tile -= 0.018) { S.way(0, tile); S.frames(); most = Math.max(most, Math.abs(far(S) - was)); was = far(S); }
-    assert.ok(most > 0.05 && most < 0.25, `${says}: by ${most.toFixed(2)} in one picture`);
+    let was = far(S); const steps = [], look = () => { steps.push(was - far(S)); was = far(S); };
+    for (let tile = 0.96; tile > 0.4; tile -= 0.018) { S.way(0, tile); S.frames(); look(); }
     let n = 0;
-    while (S.frames() && n < 90) n++;
+    while (S.frames() && n < 90) { n++; look(); }
+    // (and it neither sets off at a stroke nor stops at one, though a whole turn of copies is gone at one)
+    const most = Math.max(...steps), jerk = Math.max(...steps.slice(1).map((v, i) => Math.abs(v - steps[i])));
+    assert.ok(most > 0.05 && most < (sig === '442' ? 0.4 : 0.25) && jerk < 0.1, `${says}: by ${most.toFixed(2)} in one picture, and by ${jerk.toFixed(2)} more than in the one before`);
     assert.ok(n < 60 && over(S) < 2e-3 && S.print.hand && !S.disc.moving(), `${says}: ${n} pictures, ${over(S)} beyond`);
-    // (and what he holds meanwhile is where it can be)
+    // (and what he holds meanwhile stays where he has it: until Fri 25 Dec 2026 it was taken from under the finger)
     const Q = openSheet(sig, { tile: 0.97, fenced: true }); Q.parts.openHand.put({ by }); Q.frames(3);
-    Q.say('pointerdown', 1, A); Q.say('pointermove', 1, at(-50, 40)); Q.frames(3); Q.way(0, 0.5);
-    assert.ok(Q.disc.hasHand() && over(Q) < 2e-3, `${says}: ${over(Q)} beyond, under a hand`);
+    Q.say('pointerdown', 1, A); Q.say('pointermove', 1, at(-50, 40)); Q.frames(20);
+    const held = Q.under(at(-50, 40)), stood = far(Q);
+    for (let tile = 0.96; tile > 0.5; tile -= 0.03) { Q.way(0, tile); Q.frames(); }
+    assert.ok(Q.disc.hasHand() && over(Q) > 0.3 && Math.abs(far(Q) - stood) < 1e-6 && held.every(Number.isFinite), `${says}: ${over(Q)} beyond, under a hand`);
+    assert.equal(Q.disc.moving(), false, `${says}: and it goes nowhere`);
+    Q.say('pointerup', 1, at(-50, 40)); Q.frames(60);
+    assert.ok(over(Q) < 2e-3 && !Q.disc.moving(), `${says}: ${over(Q)} beyond, let go of`);
   }
 });
 

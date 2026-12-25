@@ -187,8 +187,9 @@ test('what a tile far out reads is painted from near the tile that the pattern i
       far = Math.max(far, hand.by[8]);
       if (hand.by[8] > 40) assert.ok(from[8] < 30, `${says}: painted from ${Math.acosh(from[8]).toFixed(1)} units off`);
       // (each mark of the picture, as a place of the tile that it lies on)
-      const places = marks.map((p) => { const q = apply(inv3(read), p); let best = null; for (let i = 0; i < copies.count; i++) { const t = apply(PLANES[1].inv(copies.at(i, 1)), q); if (!best || t[2] < best[2]) best = t; } return best; });
-      own ??= places;
+      const onEach = marks.map((p) => { const q = apply(inv3(read), p); let best = [[0, 0, Infinity]]; for (let i = 0; i < copies.count; i++) { const t = apply(PLANES[1].inv(copies.at(i, 1)), q), more = t[2] - best[0][2]; if (more < -1e-6) best = [t]; else if (more < 1e-6) best.push(t); } return best; }), places = onEach.map((all) => all[0]);
+      // (one on the side between two copies is a place of each, and which of them is the nearer goes by the last digit)
+      own ??= onEach.flat();
       for (const p of places) assert.ok(own.some((q) => PLANES[1].dist(p, q) < 2e-3), `${says}: a mark of the picture lies where the tile has none, ${Math.min(...own.map((q) => PLANES[1].dist(p, q))).toFixed(3)} off`);
       if (sig !== 'oo') assert.ok(places.length > 3, `${says}: ${places.length} marks`);
     }

@@ -111,7 +111,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   const hearing = () => { const heard = {}; return { heard, addEventListener: (type, fn) => { (heard[type] ??= []).push(fn); } }; };
   const gl = createProxyMockGl(), own3 = hearing(), c3 = canvasOf(paneRect, { id: 'c3', getContext: (what) => (what === 'webgl2' ? gl : null), setPointerCapture: noop, releasePointerCapture: noop, hasPointerCapture: no, ...own3 }), stage3El = hearing();
   gl.canvas = c3;
-  const stage = parts.stage = createPageStage({ page, parts, dom: { $: (id) => (id === 'c3' ? c3 : null) } }), tell = stage.setTorusUnfold;
+  const stage = parts.stage = beside(() => createPageStage({ page, parts, dom: { $: (id) => (id === 'c3' ? c3 : null) } })), tell = stage.setTorusUnfold;
   stage.setTorusUnfold = (w) => { told = w; said.stage++; if (w?.shape && stage.pose?.model !== w.shape.id) stage.setPose(posedAs(w.shape.id, [0, 0, 0], 1)); tell(w); };
   if (!fenced) { const { sheetSeen } = stage; stage.sheetSeen = () => { const seen = sheetSeen(); return seen && { ...seen, wall: null }; }; }
   // (at the end of Unfold the Pattern's own stage stands in the Surface's pane: page-print.js, lend)
@@ -161,7 +161,8 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
     stands: () => ({ view: m.st.view.slice(), root: m.st.root, zoom: page.view.patZoom, ...disc.placed() }),
     toEnd: () => S.way(0, 1), fromEnd: (tileNow, tNow = 0) => S.way(tNow, tileNow),
   };
-  print.unfold({ t: 1, tile: 0, foot }); print.reset(mode, zoom);
+  // (the stage measures its pane as it is first told of a figure, and once: until Fri 25 Dec 2026 the panel stood nowhere then, and the stage had all of the pane where the test had the picture beside the panel)
+  beside(() => { print.unfold({ t: 1, tile: 0, foot }); print.reset(mode, zoom); });
   for (const [a, b] of [[0.5, 0], [t, 0], ...(tile ? [[0, tile / 2], [0, tile]] : [])]) { S.way(a, b); S.frames(3); }
   return S;
 }

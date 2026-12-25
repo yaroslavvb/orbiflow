@@ -461,13 +461,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const liesSeen = (so = null) => (screenFixed() ? printFrame({ ...torusUnfold, tile: torusUnfold.tile || 1e-9, ...so }, rectW, rectH, openW) : null);
   /**
    * Where their picture stands on the page, for a hand on it (page-open-hand.js): the pane, px of the window; the picture's middle in that; the radius of its disc or its globe, px; and the disc's name.
-   * wall: how much farther a hand may take it, px, and what is wanting where it has taken it too far, by more than is given it (open-wall.js); null where none has a part in it
+   * wall: how much farther it may be thrown, px, and what is wanting where it has gone too far (open-wall.js, wallOf, which has `given`); null where no hand has a part in it
    */
-  S.sheetSeen = (given = 0) => {
+  S.sheetSeen = (given) => {
     getRect();
     const f = liesSeen(), hand = f && torusUnfold.hand;
-    const wall = hand ? wallOf(torusUnfold.shape, torusUnfold.tile || 1e-9, f, liesSeen({ hand: null, zoom: hand.zoom, off: hand.off }), given) : null;
-    if (wall) wall.room *= rectW / 2;
+    // (what is clear of the pane: neither the panel stands there, nor the strip of keys)
+    const clear = (openW > 2 ? openW : rectW) / rectW, foot = torusUnfold?.foot || 0, wall = hand ? wallOf(torusUnfold.shape, torusUnfold.tile || 1e-9, f, liesSeen({ hand: null, zoom: hand.zoom, off: hand.off }), { middle: [clear - 1, foot], half: [clear, 1 - foot], px: rectW / 2 }, given) : null;
     return f && { wall, left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, chart: f.pole ? 'disc' : 'klein' };
   };
   /** The last picture over the one that has just been painted. */
