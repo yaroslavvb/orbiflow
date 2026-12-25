@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import * as plan from '../src/plan-fluid-step.js';
 import { stepFluidFrame } from '../src/fluid-gl-step.js';
 import * as legacy from './legacy/plan-fluid-step.mjs';
+import { DEVICE_ROWS } from '../src/device-profile.js';
 import { proveLevers, freeOf } from '../tools/lib/plan-proof.mjs';
 
 // The spoilings of the plan that change nothing (node tools/plan-mutate.mjs src/plan-fluid-step.js), each by its id,
@@ -82,6 +83,23 @@ proveLevers(test, {
   },
 });
 
+// "Time + Color" with a time reversal on a ball (his note of Tue 22 Dec 2026, 20:23, on 432: "it says only the sources follow the tab
+// reversal, so it failed to solve it"). A film is kept of the whole ball. Under its window the ball took one step in 2, 4 or 6, and laid
+// that one frame's jets alone: 150 packets of 600 a second on a laptop, and a film of that is of another, dimmer fluid.
+const CELLS = [undefined, 6, 14].flatMap((kItersS) => [null, { dyeAdvect: 'semilag' }].flatMap((stepOpts) => [false, true].flatMap((gpuHot) => [false, true].flatMap((forceStep) => [1 / 240, 1 / 60, 1 / 30, 1 / 24, 1 / 20].flatMap((dt) => [0, 1 / 60, 1 / 24].map((waitedS) => (
+  { kItersS, stepOpts, gpuHot, forceStep, dt, waitedS, kAdvS: 'maccormack', stepCount: 1 })))))));
+test('sphereStep, while a film of the ball is kept: one short frame is sat out at most, and the step after it has the time of both and home\'s pressure', () => {
+  for (const { id, view } of DEVICE_ROWS) for (const cell of CELLS) for (const [childCoveredS, sphereChildDeep] of [[false, false], [true, false], [true, true]]) {
+    const at = `${id}, ${JSON.stringify(cell)}, ${childCoveredS ? (sphereChildDeep ? 'deep under' : 'under') : 'without'} a window`;
+    const s = { ...cell, childCoveredS, sphereChildDeep, filmed: true }, film = plan.sphereStep(view, s, {}), plain = plan.sphereStep(view, { ...s, filmed: false }, {});
+    assert.equal(film.runParentSphereStep, !childCoveredS || cell.waitedS > 0 || cell.dt > 1 / 24 || cell.forceStep, at);
+    assert.equal(film.parentSphereDt, cell.dt + cell.waitedS, at);
+    assert.equal(film.parentSphereIters, cell.kItersS, at);
+    // (how the ink is carried under the window, and whose window it is, stay as they are without a film)
+    for (const key of ['parentAdvS', 'tabletTouchS', 'tabletSphereCadence']) assert.equal(film[key], plain[key], `${at}: ${key}`);
+  }
+});
+
 test('zoom cadence levers keep visible zoomed children stepping during gpuHot Play/Paint and swipe surrogates', () => {
   assert.equal(plan.sphereChildStagger(null, {
     sphereChildDeep: true, runParentSphereStep: true, forceStep: false, playOrPaint: true, sphereMustStep: false, stepCount: 6, gpuHot: true,
@@ -92,6 +110,29 @@ test('zoom cadence levers keep visible zoomed children stepping during gpuHot Pl
   ]) {
     assert.equal(plan.hypChildHalfCadence(null, s), false, 'hypChildHalfCadence never skips visible child');
   }
+});
+
+/** A ball and its window as the engine's step sees them (fluid-gl-sphere-step.js); `over`: what of the record is another. */
+const sphereCtx = (sg, sphereZoomGL, over = {}) => ({
+  ready: true, lost: false, active: true,
+  currentDomain: { kind: 'S', key: '532' },
+  gpuMonitor: { beginGpuFrameCounters() {}, snapshot() {} },
+  updateMovingTouchState() {}, updateGpuHot() {}, updateDrs() {},
+  ensureSphereGL: () => sg,
+  sphereZoomGL,
+  lastViewS: { suppress: true, synced: true },
+  prevRenderInfo: { domainSeq: 1, childActive: true, childBlend: 0.75 },
+  lastShut: { taps: 3, open: 1.5 },
+  devGl: { gpuClass: 'desktop_high', isPhone: false, isTouch: false },
+  dev: { gpuClass: 'desktop_high', isPhone: false, isTouch: false },
+  readKnob: () => undefined,
+  readCuspCadence: () => 'full',
+  splatQueue: [], pendingParentSphereSplats: [], pendingTransitions: [],
+  setVp() {}, setLastWritten() {}, wake() {}, decayEnergy() {},
+  stepCount: 1, skippedSphereChildDt: 0, simTime: 0, multiscale: false,
+  gpuHot: false, PRESSURE_ITERS: 12,
+  velFade: 0.985, dyeFade: 0.9975, curlStrength: 28, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
+  ...over,
 });
 
 test('stepSphereFrame avoids stale lastViewS.suppress lock and tracks effectiveBlendWeight < 0.5', () => {
@@ -118,26 +159,7 @@ test('stepSphereFrame avoids stale lastViewS.suppress lock and tracks effectiveB
     dyeRes: 512,
     step: (opts) => { childCalls.push(opts); return !opts.suppress; },
   };
-  const ctx = {
-    ready: true, lost: false, active: true,
-    currentDomain: { kind: 'S', key: '532' },
-    gpuMonitor: { beginGpuFrameCounters() {}, snapshot() {} },
-    updateMovingTouchState() {}, updateGpuHot() {}, updateDrs() {},
-    ensureSphereGL: () => sg,
-    sphereZoomGL,
-    lastViewS: { suppress: true, synced: true },
-    prevRenderInfo: { domainSeq: 1, childActive: true, childBlend: 0.75 },
-    lastShut: { taps: 3, open: 1.5 },
-    devGl: { gpuClass: 'desktop_high', isPhone: false, isTouch: false },
-    dev: { gpuClass: 'desktop_high', isPhone: false, isTouch: false },
-    readKnob: () => undefined,
-    readCuspCadence: () => 'full',
-    splatQueue: [], pendingParentSphereSplats: [], pendingTransitions: [],
-    setVp() {}, setLastWritten() {}, wake() {}, decayEnergy() {},
-    stepCount: 1, skippedSphereChildDt: 0, simTime: 0, multiscale: false,
-    gpuHot: false, PRESSURE_ITERS: 12,
-    velFade: 0.985, dyeFade: 0.9975, curlStrength: 28, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
-  };
+  const ctx = sphereCtx(sg, sphereZoomGL);
 
   // 1. Stale lastViewS.suppress from previous frame must not re-arm step({ suppress: true }) once composite cleared it.
   const clock1 = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
@@ -156,6 +178,47 @@ test('stepSphereFrame avoids stale lastViewS.suppress lock and tracks effectiveB
     assert.equal(clock.childSteps, 1, `child steps on frame ${i}`);
   }
   assert.equal(parentCalls, 4);
+});
+
+// What the jets give a ball under its window in two seconds, and what comes to its cube: `frames`, how long each picture stands, in
+// sixtieths of a second, round and round.
+function twoSecondsUnderWindow(frames, { filmed, dev, cover = 1 }) {
+  const steps = [];
+  let old = 0, oldest = 0, given = 0, time = 0;               // (how old the cube is as a picture is drawn, and at the most)
+  const sg = { isReady: () => true, simFaceRes: 160, dyeFaceRes: 768, step: (o) => { steps.push({ dt: o.dt, laid: (o.splats || []).map((x) => x.n), forced: o.forceStep, film: o.film }); return true; } };
+  const sphereZoomGL = { isActive: () => cover > 0, blendWeight: () => cover, effectiveBlendWeight: () => cover, dyeRes: 1280, step: () => true, applySplatBatch: () => true };
+  const film = { flow() {}, keep() {} }, ctx = sphereCtx(sg, sphereZoomGL, { lastShut: null, lastViewS: null, dev, devGl: dev, ballFilmed: () => filmed, ballFilm: film });
+  for (let i = 0; time < 2 - 1e-9; i++) {
+    const dt = frames[i % frames.length] / 60;
+    for (let k = 0; k < 6; k++) ctx.splatQueue.push({ kind: 'S', n: given++ });
+    const before = steps.length;
+    stepFluidFrame(ctx, dt, { tier: 1 });
+    time += dt; old = steps.length > before ? 0 : old + dt; oldest = Math.max(oldest, old);
+  }
+  return { steps, given, time, oldest, laid: steps.flatMap((x) => x.laid), carried: steps.reduce((a, x) => a + x.dt, 0), film };
+}
+test('while a film of the ball is kept its cube has all of the jets and all of the time under a window too, however long the pictures stand', () => {
+  const DEVICES = [['a laptop', { gpuClass: 'desktop_high', isPhone: false, isTouch: false }], ['an iPad', { gpuClass: 'tablet_high', isPhone: false, isTouch: true }], ['a phone', { gpuClass: 'mobile_mid', isPhone: true, isTouch: true }]];
+  // (a picture a refresh at 60 a second; 30 and 20 a second; a card that is late in every picture whose step it takes; a late one now and then)
+  for (const frames of [[1], [2], [3], [2, 1], [1, 1, 2, 1, 1]]) for (const [who, dev] of DEVICES) {
+    const at = `${who}, pictures of ${frames.join(', ')} sixtieths`, r = twoSecondsUnderWindow(frames, { filmed: true, dev });
+    // (the last frame may be one that waits for the next)
+    const missing = r.given - r.laid.length, late = r.time - r.carried;
+    assert.deepEqual(r.laid, Array.from({ length: r.given - missing }, (_, i) => i), `${at}: each packet is laid, once and in its order`);
+    assert.ok(missing <= 6 && late <= Math.max(...frames) / 60 + 1e-9, `${at}: ${missing} packets and ${late.toFixed(3)} s left`);
+    assert.ok(r.oldest <= 1 / 24 + 1e-9, `${at}: the film's newest picture is ${r.oldest.toFixed(3)} s old at most, and the ring may be read 0.06 s past it`);
+    assert.ok(r.steps.every((x) => x.dt <= 1 / 12 + 1e-9), `${at}: no step is longer than a step carries`);
+    assert.ok(r.steps.every((x) => x.forced && x.film === r.film), `${at}: no step is put off again, and each is told of the film`);
+    if (frames.length === 1 && frames[0] < 3) assert.equal(r.steps.length, 60 / frames[0], `${at}: every second frame`);
+  }
+  // (without a film the cube under a window goes as it went: a quarter of the jets, on an iPad a sixth, whose flow falls behind too)
+  const plain = DEVICES.map(([, dev]) => twoSecondsUnderWindow([1], { filmed: false, dev }));
+  assert.deepEqual(plain.map((r) => r.steps.length), [30, 20, 30]);
+  assert.deepEqual(plain.map((r) => r.laid.length), [180, 120, 180]);
+  assert.deepEqual(plain.map((r) => +r.carried.toFixed(2)), [2, 1.33, 2]);
+  assert.ok(plain.every((r) => r.steps.every((x) => !x.forced && x.film === null)));
+  // (and where no window covers the ball, every frame is a step of its own, film or none)
+  for (const filmed of [false, true]) { const r = twoSecondsUnderWindow([1], { filmed, dev: DEVICES[0][1], cover: 0 }); assert.equal(r.steps.length, 120); assert.equal(r.laid.length, r.given); }
 });
 
 test('stepTwoDFrame steps visible zoomed child on every swipeSurrogate tick with per-frame dt', () => {

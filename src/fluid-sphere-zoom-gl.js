@@ -265,22 +265,25 @@ export function createFluidSphereZoomGL(
   return {
     ...baseMethods,
     shownTex,
-    /** Before a frame is drawn: the window's ink with the film in it, where a film is shown (`layer`: fluid-turn-gl.js, layer()). `warm`: one may come. Gives whether the picture was made. */
+    /**
+     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the film's layer and the
+     * mark, pictures of the ball's page (fluid-turn-gl.js, layer()), or null where none is shown; `warm`: a film may come, so the program
+     * is begun. A place of the window comes home by the window's own table. Gives whether the picture was made.
+     */
     showFilm(layer, simTime = 0, warm = false) {
       film.off();
       if (warm || layer) film.warm();
-      const { dye } = stands() && curHalfR > 0 && layer && layer.page ? rt.getFbos() : {};
-      if (!dye) return false;
-      return film.show(dye.read, DYE_RES, DYE_RES, (u) => {
+      if (!layer?.page || !stands() || !(curHalfR > 0)) return false;
+      return film.show(baseMethods.dyeTex(), DYE_RES, DYE_RES, (u) => {
         gl.uniform1i(u.uLayer, rt.bindTex(layer.layer, 1));
         gl.uniform1i(u.uMask, rt.bindTex(layer.mark, 2));
+        gl.uniform1f(u.uLayerRes, layer.res);
+        gl.uniformMatrix3fv(u.uPage, false, layer.page.cols);
+        gl.uniform2f(u.uHalf, layer.page.half[0], layer.page.half[1]);
         home.bind(u, 3, 4);
         gl.uniform1i(u.uUseFold, home.useFold());
         gl.uniform1f(u.uWinHalf, curHalfR);
         bindView(u);
-        gl.uniformMatrix3fv(u.uPage, false, layer.page.cols);
-        gl.uniform2f(u.uHalf, layer.page.half[0], layer.page.half[1]);
-        gl.uniform1f(u.uLayerRes, layer.res);
         gl.uniform1f(u.uGain, layer.gain);
         gl.uniform1f(u.uFlip, layer.flip);
       });

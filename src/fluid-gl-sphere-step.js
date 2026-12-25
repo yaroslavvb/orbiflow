@@ -44,16 +44,18 @@ function readCover(ctx, S) {
   return suppressed;
 }
 
+/** What a step of the whole cube lays: this frame's splats, or, where it has none, those that have waited; for a film of the ball, both. */
+function takeSplats(ctx, S) {
+  const { splatQueue, pendingParentSphereSplats: waiting } = ctx;
+  if (!waiting.length || (splatQueue.length && !S.filmed)) return splatQueue.length ? splatQueue : null;
+  return [...waiting, ...splatQueue];
+}
+
 /** The whole cube, with the splats of this frame, or with those that have waited for it. */
 function stepCube(ctx, sg, devS, stepOpts, S) {
-  const { splatQueue, pendingParentSphereSplats, perfHooks } = ctx;
+  const { pendingParentSphereSplats, perfHooks } = ctx;
   const isZooming = !!(stepOpts && stepOpts.zooming);
-  const waited = pendingParentSphereSplats;
-  const splats = S.filmed && waited.length
-    ? [...waited, ...splatQueue]
-    : splatQueue.length > 0
-      ? splatQueue
-      : (waited.length ? waited.slice() : null);
+  const splats = takeSplats(ctx, S);
   if (perfHooks) {
     perfHooks.startSpan(ctx.spanAdvect);
     if (splats && splats.length) perfHooks.addCount('fluidSplats', splats.length);
@@ -80,7 +82,8 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
       zooming: isZooming,
       playing: S.isPlaying,
       painting: S.isPainting,
-      forceStep: S.forceStep || (S.filmed && S.childCoveredS),
+      // (a step that a film has waited for, or one of a long frame, is not put off again)
+      forceStep: S.forceStep || (S.filmed && (S.childCoveredS || S.dt > plan.FILMED_FRAME_MOST)),
       holdClock: ctx.holdClock,
       holdRate: ctx.holdRate,
       film: S.filmed ? ctx.ballFilm : null,
@@ -94,9 +97,9 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
   }
 }
 
-/** A frame the cube sits out: its splats wait for its next step, as many as it will take. */
+/** A frame the cube sits out: its splats wait for its next step, as many as it will take; for a film of the ball, all of them. */
 function holdSplats(ctx, S) {
-  const { splatQueue, pendingParentSphereSplats } = ctx, most = S.filmed ? 64 : plan.sphereHeldSplatCap(null, S);
+  const { splatQueue, pendingParentSphereSplats } = ctx, most = S.filmed ? splatQueue.length : plan.sphereHeldSplatCap(null, S);
   pendingParentSphereSplats.length = 0;
   for (let i = 0; i < splatQueue.length && i < most; i++) pendingParentSphereSplats.push(splatQueue[i]);
 }
@@ -152,10 +155,12 @@ export function stepSphereFrame(ctx, dt, stepOpts, S) {
   S.gpuHot = (stepOpts && stepOpts.seeding) ? false : ctx.gpuHot;
   S.stepCount = ctx.stepCount;
   readSphereKnobs(ctx, sg, stepOpts, S);
-  // (a film of the ball is wanted, and this card can keep one: it is of the whole fluid, so the cube under a window keeps its pace)
+  // ("Time + Color" with a time reversal: a film of the ball is kept, fluid-turn-gl.js, and it is of all that the fluid is given)
   S.filmed = !!ctx.ballFilmed?.();
+  S.waitedS = ctx.skippedSphereDt || 0;
   const suppressed = readCover(ctx, S);
   plan.sphereStep(devS, S, S);
+  ctx.skippedSphereDt = S.filmed && !S.runParentSphereStep ? dt : 0;
 
   const hadSplats = splatQueue.length > 0;
   let ok = true;
