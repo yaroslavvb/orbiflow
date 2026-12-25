@@ -124,7 +124,8 @@ export function createFluidLoop(deps) {
     //  made anew, as where its piece changes)
     onGl(gl) {
       if (!gl || !isJetsOn() || isWaves()) return;
-      if (isPrintPaused()) loop.needsSeed = true; else solve.arm();
+      solve.arm(true);
+      if (isPrintPaused()) loop.needsSeed = true;
     },
     holdOff: () => !deps.isShown2() && restedFor() < STILL_MS,
   });

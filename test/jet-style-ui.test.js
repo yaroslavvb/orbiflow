@@ -106,14 +106,17 @@ test('only chosen departures override the Glow or Fill look and all finite trail
   assert.deepEqual(jetOverrides('fill', {}, { kick: 4, trail: 0 }), { kick: 4 });
   assert.deepEqual(jetOverrides('glow', { speed: 14 }, { curl: 0, fresh: true }), { speed: 14, curl: 0, fresh: true });
   assert.deepEqual(jetOverrides('glow', { speed: 14 }, { curl: 90, fresh: true }), { speed: 14 });
+  // (a number of his own that the look's own happens to be where time turns round is his still, when another is moved there)
+  assert.deepEqual(jetOverrides('glow', { curl: 0 }, { kick: 2 }, true), { curl: 0, kick: 2 });
+  assert.deepEqual(jetOverrides('glow', { curl: 0, kick: 2 }, { curl: 0 }, true), { kick: 2 }, 'and one that is put back is none');
   assert.equal(jetDyeFade(0), 1);
   assert.equal(jetDyeFade(2.56), 0.9955);
   for (const seconds of JET_TRAILS.filter(Boolean))
     assert.ok(Math.abs(Math.pow(jetDyeFade(seconds), seconds * 60) - 0.5) < 0.001);
 });
 
-test('where time turns round the style opens with no added swirl and an ink that fades, and the flow has Orbiflow Mini\'s friction; a visitor\'s own numbers count; the address says what is no default', async () => {
-  const { makeModel } = await import('../src/model.js'), { buildFluidDomain, tcSigOf, tcAddressText } = await import('../src/fluid-domain.js');
+test('where time turns round the style opens with no added swirl and an ink that fades, and the flow has more friction and no seep; a visitor\'s own numbers count; the address says what is no default', async () => {
+  const { makeModel } = await import('../src/model.js'), { buildFluidDomain, domainShapeKey, tcSigOf, tcAddressText } = await import('../src/fluid-domain.js');
   const { tcSet, tcClear, tcParse } = await import('../src/tc-store.js'), { createLoopState } = await import('../src/fluid-loop-state.js'), { createFluidSettings } = await import('../src/fluid-settings.js');
   const { fullAddress } = await import('../src/page-address.js'), { build } = await import('../src/figure-layout.js'), { cutsOf, piecesOf } = await import('../src/model.js'), { setJetLook } = await import('../src/jets.js');
   const EYE = { az: 0, el: 0, zoom: 1, roll: 0 }, no = () => false, yes = () => true;
@@ -133,6 +136,13 @@ test('where time turns round the style opens with no added swirl and an ink that
     for (const [look, fades, turnedFade] of [['glow', 0.9955, 0.9955], ['fill', 1, 0.9977]]) {
       loop.jetsLook = setJetLook(look);
       assert.deepEqual(numbers('*642', 't4.r1.0.r2'), [0, 0.986, turnedFade], look);
+      // (a seep keeps old ink as strong as its floor, and of two inks as strong as each other neither would have the place)
+      assert.equal(settings.numbersFor('jets', lay('*642', 't4.r1.0.r2')).seep, 0);
+      // (one that the group refuses turns nothing round, as the piece shows once it is there)
+      Object.assign(loop, { fluidDomain: lay('*642', 't5.r1.r3.r2'), fluidDomainKey: domainShapeKey(m) });
+      const { curl, velFade } = settings.numbersFor('jets', loop.fluidDomain);
+      assert.deepEqual([curl, velFade], [6, 0.992], look + ', refused');
+      Object.assign(loop, { fluidDomain: null, fluidDomainKey: '' });
       assert.equal(tuneOf(), null, look + ': as it opens the address says nothing of the style');
       assert.deepEqual(numbers('*4.', 't2.r0.r0'), [0, 0.98, turnedFade], look + ', a rosette');
       // (offsets alone, or none: the look as it was)

@@ -264,9 +264,8 @@ export function createFluidHypZoomGL(
     /**
      * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the
      * engine's (fluid-turn-gl.js, layer()), or null where none is shown; `warm`: a film may come, so the program is
-     * begun. The layer and the mark are pictures of the piece: each is brought into the window's frame as the piece's
-     * ink is for the anchor (plainly: neither is sharpened), the layer at every call, the mark when the window or the
-     * mark is another. Gives whether the picture was made.
+     * begun. The layer and how strong the inks are round about are pictures of the piece: each is brought into the window's frame at
+     * every call, as the piece's ink is for the anchor (plainly: neither is sharpened). Gives whether the picture was made.
      */
     showFilm(layer, simTime = 0, warm = false) {
       film.off();

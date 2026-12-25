@@ -1,7 +1,7 @@
 // fluid-settings.js — what the Fluid, the Jets and the Ripples are set to: the Jets' look and style, the viscosity, the wells,
 // the Ripples' inks; the numbers of the engine those come to; and the set of jets, or of pebbles, that streams into the piece.
 
-import { tcAddressText } from './fluid-domain.js';
+import { domainShapeKey, tcAddressText } from './fluid-domain.js';
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
 import { defaultJetStyle, jetOverrides, jetDyeFade } from './jet-style.js';
 import { buildJets, carryJets, setJetLook, tcInk, TUNE as JET_TUNE, JET_ENGINE } from './jets.js';
@@ -19,9 +19,9 @@ import { engineRetuning, engineTuning } from './plan-fluid-loop.js';
  * What the picture says of a law of "Time + Color" that its fluid does not keep in full, or ''. `partial`: what is wrong with the sources
  * themselves, where some copies could be given none.
  *
- * A symmetry that turns time round is no law of a flow, which loses its motion to friction whichever way its film is run. The flow is held
- * to the symmetries that keep time's direction, and the copies whose value turns time round show the fluid of the others as a film run
- * backwards (fluid-turn-gl.js). Where they do, nothing need be said, but on a strip and on a rosette, whose fluid is held to no offset.
+ * A symmetry that turns time round is no law that a flow can be held to, for it loses its motion to friction whichever way its film is run. The flow is
+ * held to the symmetries that keep time's direction, and has the others by its jets, of which those in the copies whose value turns time round catch
+ * what the rest blow (fluid-turn-gl.js). Where they do, nothing need be said, but on a strip and on a rosette, whose fluid is held to no offset.
  */
 export function lawSaid(domain, partial = '') {
   const { tc } = domain;
@@ -47,8 +47,11 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
 
   const PEN = { ...JETS_PEN_LOOK };                           // (tools may try other numbers: jetsTune({ pen }))
   const brushKick = () => styledJets() ? loop.styleOverrides.kick ?? 1 : 1;
-  /** Whether the assignment that is on for the surface turns time round. (Told from the assignment: an address's style is taken up before there is a piece.) */
-  const turned = () => tcTurns() && !!tcAddressText(deps.getModel());
+  /** Whether the assignment that is on for the surface turns time round. (Told from the assignment, for an address's style is taken up before there is a piece; where the piece is there, by whether it can be worked on it.) */
+  function turned() {
+    const m = deps.getModel();
+    return tcTurns() && !!tcAddressText(m) && (!loop.fluidDomain || loop.fluidDomainKey !== domainShapeKey(m) || !!turnFor(loop.fluidDomain));
+  }
   const getJetStyle = () => ({ ...defaultJetStyle(loop.jetsLook, turned()), ...loop.styleOverrides });
   function setJetStyle(patch, quiet = false) {
     loop.styleOverrides = jetOverrides(loop.jetsLook, loop.styleOverrides, patch, turned());
@@ -68,11 +71,12 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
   /**
    * The engine's numbers under the Jets, on this domain. A rosette's plane has no ground to fill: it is dark where no
    * ink has come, and its ink thins out towards the edge of its fluid. A seep would lay a dim floor all the way to
-   * that edge and draw it as a line.
+   * that edge and draw it as a line. And where time turns round it would keep all old ink as strong as that floor, where the stronger of two inks
+   * has a place for being the younger: half of the picture was both at once.
    */
   const jetEngineFor = (domain) => ({
     ...JET_ENGINE, viscosity: loop.jetsViscosity, multiscale: loop.jetsMultiscale, dyeOnly: false,
-    seep: (domain && (domain.rosette || domain.hasFunnel)) || isClocksOverlay()
+    seep: (domain && (domain.rosette || domain.hasFunnel)) || isClocksOverlay() || (styledJets() && turned())
       || (styledJets() && deps.isDark?.() && loop.jetsLook === 'glow') ? 0 : JET_ENGINE.seep,
     curl: styleNow().curl ?? JET_ENGINE.curl,
     dyeFade: jetFade(),

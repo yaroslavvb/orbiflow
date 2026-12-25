@@ -1058,7 +1058,7 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   measured a seam had nothing left to measure.
 - **A film stands for the next period only where the flow comes round.** With the look's friction and its added swirl the flow of one period was 14 to 47 in a
   hundred off the last on `o2`, `2∗∞`, the balls and the rosettes, and the two directions of time parted by as much. A steady pull to the last
-  period made it worse; a running mean of the film much worse. What cured it was in the fluid: Mini's friction and no added swirl (`turnedVelFade`, `src/jet-look.js`;
+  period made it worse; a running mean of the film much worse. What cured it was in the fluid: more friction and no added swirl (`turnedVelFade`, `src/jet-look.js`;
   `defaultJetStyle`, `src/jet-style.js`). Before a hand is laid on a flow that wanders, try the numbers that make it wander.
 - **A pressure of few rounds is a wall to nobody.** Jacobi's rounds reach a few texels. With all jets alike nobody saw it; with cells that blow beside cells that catch the
   wind went from all of the one into all of the other, 4 to 12 in a hundred of their area a second. The long waves are taken off on a coarse sheet (`src/fluid-far-gl.js`),

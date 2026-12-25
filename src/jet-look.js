@@ -70,9 +70,10 @@ export const JET_LOOKS = {
   glow: { velFade: 0.992, dyeFade: 0.9955, curl: 6, viscosity: JETS_VISCOSITY, seep: 0.1, seepCap: 0.01, seepReach: 2 },
 };
 /**
- * What the flow keeps in a sixtieth of a second where time runs backwards (tc-turn.js): Orbiflow Mini's friction, .846 a second. What the jets that catch
- * do is a film of the last period, and with the .992 of the looks the flow of one period was not that of the next on `o2`, `2*∞` and the rosettes. A
- * rosette's plane has no wall that would calm it: 1.2 a second there.
+ * What the flow keeps in a sixtieth of a second where time runs backwards (tc-turn.js; at the page's viscosity 1.75 times as much is lost, fluid-quality.js:
+ * 1.5 of itself a second). What the jets that catch do is a film of the last period, so the flow has to come round. With the .992 of the looks, which is
+ * Orbiflow Mini's friction, .85 a second, it does so where there are mirrors, and on `2222`, `o` and `××` never: the picture went by 25 to 41 of 255 from one
+ * period to the next, by .988 it settles on some, and by this on all (an M5's card, Fri 25 Dec 2026). A rosette's plane has no wall that would calm it: 2.1 a second there.
  */
 export const turnedVelFade = (domain) => (domain?.rosette ? 0.98 : 0.986);
 /** The engine's numbers as they stand (the look that is on; tools may change them: fluid-settings.js, jetsTune). This module opens with `fill`, the look its own tests measure; the page opens with `glow` (fluid-loop.js). */

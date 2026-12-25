@@ -14,7 +14,7 @@ import { tcSet, tcClear, tcInfo, tcParse } from '../src/tc-store.js';
 import { tcLocate, tcTurnings, tcTurnSide } from '../src/tc-kernel.js';
 import {
   TURN_MAX_WALLS, TURN_FADE, TURN_AHEAD, TURN_SHOTS, TURN_SOLVE, TURN_PAGE_MARGIN, turnLag, turnTimes, turnBracket, turnHues, turnEvery, turnSlots, turnNeed,
-  turnFor, turnSolveSteps, turnInkSteps, createTurnPace, turnPastEnds, turnPage, inkStrength, turnMeet,
+  turnFor, turnSolveSteps, turnInkSteps, turnFirstSteps, createTurnPace, turnPastEnds, turnPage, inkStrength, turnMeet,
 } from '../src/tc-turn.js';
 import { TURN_MEET_GLSL } from '../src/fluid-shaders-common.js';
 import { turnInkRes, createTurnGL } from '../src/fluid-turn-gl.js';
@@ -292,23 +292,28 @@ test('the solve takes as many steps a frame as its frames bear', () => {
   assert.equal(fast.next(16.7, 8.33), 3, 'a frame of two pictures\' time is late there');
 });
 
-test('the solve finds the flow first, at three steps for one of its pace, and then lets the ink follow; the jets that catch are silent from its first step', () => {
+test('the solve finds the flow at three steps for one of its pace, and then lets the ink follow; where there is no ink yet the jets of all copies blow some before it', () => {
   const { d } = lay('*442', 't4.r1.0.r2'), T = turnFor(d).period;
   for (const touch of [false, true]) {
     const loop = { fluidDomain: d, jetClock: 0, jetSet: null, turnGain: 0, turnCatches: false }, solve = createTurnSolve({ deps: {}, loop, turnWanted: () => true, fluidGL: { turnStats: () => ({ touch, ready: false }), turnAwaited: () => false, setTurn() {} } });
-    assert.equal(solve.begin(), turnSolveSteps(T));
-    assert.equal(loop.turnCatches, true);
-    const ran = { flow: 0, ink: 0 }, frames = [];
-    while (solve.left() > 0) {
-      const n = solve.frameSteps(), of = { n, flow: 0, ink: 0 };
-      for (let i = 0; i < n && solve.left() > 0; i++) { of[solve.flowOnly() ? 'flow' : 'ink']++; solve.took(); }
-      ran.flow += of.flow; ran.ink += of.ink; frames.push(of);
+    // (`flowed`: the steps that the ink has flowed on a field that was empty; null: on one that was not)
+    for (const flowed of [null, 0, 72, 1000]) {
+      solve.arm(flowed !== null);
+      assert.equal(loop.turnCatches, false, 'a new piece: all of its jets blow');
+      for (let i = 0; i < (flowed || 0); i++) solve.drive();
+      const first = flowed === null ? 0 : Math.max(0, turnFirstSteps(T) - flowed), ran = { first: 0, flow: 0, ink: 0 }, frames = [];
+      assert.equal(solve.begin(), first + turnSolveSteps(T));
+      while (solve.left() > 0) {
+        const n = solve.frameSteps(), of = { n, first: 0, flow: 0, ink: 0 };
+        // (the jets of the copies that turn time round are silent from the first step of the flow alone)
+        for (let i = 0; i < n && solve.left() > 0; i++) { of[!loop.turnCatches ? 'first' : solve.flowOnly() ? 'flow' : 'ink']++; solve.drive(); solve.took(); }
+        for (const part of ['first', 'flow', 'ink']) ran[part] += of[part];
+        frames.push(of);
+      }
+      assert.deepEqual(ran, { first, flow: turnSolveSteps(T) - turnInkSteps(T), ink: turnInkSteps(T) });
+      assert.ok(frames.every((f) => [f.first, f.flow, f.ink].filter(Boolean).length === 1), 'no frame has steps of two parts');
+      if (!first) assert.equal(frames[0].flow, TURN_SOLVE.light * createTurnPace(touch).n);
     }
-    assert.deepEqual(ran, { flow: turnSolveSteps(T) - turnInkSteps(T), ink: turnInkSteps(T) });
-    assert.ok(frames.every((f) => !(f.flow && f.ink)), 'no frame has steps of both kinds');
-    assert.equal(frames[0].flow, TURN_SOLVE.light * createTurnPace(touch).n);
-    solve.arm();
-    assert.equal(loop.turnCatches, false, 'a new piece: all of its jets blow till its own solve begins');
   }
   tcClear();
 });

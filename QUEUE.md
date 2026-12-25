@@ -823,6 +823,9 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
 - **The window's pass that lets the two inks meet covers the whole window.** Each frame one pass at the ink's own size: about 2 ms of a frame's 16 at the
   laptop's size, in headless Chrome on the mini's card. The screen shows a part of that ink. Not tried: the pass held to the part the screen shows and a margin for
   the motion's shutter.
+- **A jet that catches does not take the other ink away.** What the jets that blow have laid flows through such a nozzle and out behind it, where Mini's
+  takes it in (`mini/prints/jets.js`, `left`). The law holds all the same. In an arithmetic copy of the step on 2222 the picture
+  differed for it by more than 20 of 255 on 0.7 % of it (not tried on the page). It would be a splat that weakens ink, which the engine has none of.
 - **A nozzle has a dim cap for up to a sixth of a second when its puff begins or ends between two pictures of the film.**
   One picture has it lit and the other dark, and neither says when it changed. It comes once a puff. With a picture every
   second step it is gone, at five times the memory (the entry of Tue 22 Dec 2026, Hub #538).

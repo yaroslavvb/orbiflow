@@ -176,7 +176,7 @@ export function createMockGl({
     bindFramebuffer: () => {},
     framebufferTexture2D: () => {},
     checkFramebufferStatus: () => GL_ENUMS.FRAMEBUFFER_COMPLETE,
-    viewport: () => {},
+    viewport: () => {}, colorMask: () => {},
     scissor: () => {},
     clearColor: () => {},
     clear: () => {},

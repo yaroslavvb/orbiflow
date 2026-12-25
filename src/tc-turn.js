@@ -227,14 +227,16 @@ export function turnPage(group, turn, radius = 0) {
 // round the period for a first film, and on, in each period with the film of the one before. Friction makes each round's change smaller
 // than the last: after TURN_SOLVE.flow periods a second film is a tenth and less from the first (tools/jets-turn.mjs). The ink asks for
 // nothing of that and costs the most, so it stands still under the bar until the flow is there, and then follows for the periods `ink`: what its own
-// film needs, and the rest to come in.
+// film needs, and the rest to come in. (Where there is no ink yet, as when a page opens, that would be a black picture for most of the bar: so there the
+// jets of all copies blow first, for the periods `first`, with no film.)
 // The fluid is run at several steps to a frame for it, as many as the frames can take and stay on time; of the flow alone `light` times as many. (Such a
 // step costs a tenth of a whole one where the ink is dear and three quarters where it is not, as on an M5's card: the pace finds what either can bear.)
-export const TURN_SOLVE = Object.freeze({ rate: 60, flow: 3, ink: 1.5, light: 3, ramp: 0.6, standMs: 350 });
+export const TURN_SOLVE = Object.freeze({ rate: 60, first: 0.5, flow: 3, ink: 2, light: 3, ramp: 0.6, standMs: 350 });
 
-/** How many steps of the fluid the solve takes, for a period in seconds; and with how many of them left the ink begins to flow. */
+/** How many steps of the fluid the solve takes, for a period in seconds, once there is ink; with how many of them left the ink follows; and how many steps of ink there are to be before them. */
 export const turnSolveSteps = (period) => Math.ceil((TURN_SOLVE.flow + TURN_SOLVE.ink) * period * TURN_SOLVE.rate);
 export const turnInkSteps = (period) => Math.ceil(TURN_SOLVE.ink * period * TURN_SOLVE.rate);
+export const turnFirstSteps = (period) => Math.ceil(TURN_SOLVE.first * period * TURN_SOLVE.rate);
 
 /**
  * How many steps of the fluid a frame of the solve takes: it begins with a few, takes one more after six frames that

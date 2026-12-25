@@ -1114,7 +1114,7 @@ stands and say so.
   which no symmetry of the picture gives. (`REQUESTS.md`, the entries of Sun 20 Dec, 12:02, and Fri 25 Dec.)
 - **Whether the Jets are plain Navier and Stokes without a reversal too.** 24 Dec, about 09:40, of Orbiflow Mini, shown six views of before and
   after: *"yes, plain Navier Stokes everywhere"*. That was asked of Mini and answered of it. 25 Dec: *"Back port: the changes … into
-  the full Orbiflow"*, of the change that gave Mini one fluid for both directions of time. So the full app has Mini's numbers where time turns
+  the full Orbiflow"*, of the change that gave Mini one fluid for both directions of time. So the full app has a plain fluid where time turns
   round (no added swirl, more friction, a pressure that reaches from cell to cell), and every other view keeps the look he
   chose on 21 Dec. There the plumes would be shorter and their curls neater. His to say. (`REQUESTS.md`, the entry of Fri 25 Dec.)
 

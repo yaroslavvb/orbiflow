@@ -37,5 +37,8 @@ export function jetOverrides(look, previous, patch, turned = false) {
   const defaults = defaultJetStyle(look, turned);
   const next = { ...defaults, ...previous, ...patch };
   if (!valid(next)) return previous;
-  return Object.fromEntries(Object.keys(defaults).filter(k => next[k] !== defaults[k]).map(k => [k, next[k]]));
+  // (what this press has put back to the look's own number is no departure. One that was set before, and that the look's own happens to be
+  //  now, as the swirl's nought is where time runs backwards, stays the visitor's)
+  const own = { ...previous, ...patch };
+  return Object.fromEntries(Object.keys(defaults).filter(k => k in own && !(k in patch && own[k] === defaults[k])).map(k => [k, own[k]]));
 }

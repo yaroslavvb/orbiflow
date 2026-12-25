@@ -43,7 +43,7 @@ export function installFilm(ctx) {
   // With a time reversal: the jets of the copies whose value turns time round catch what the others blow. Made when the loop asks for
   // it on a piece of surface that has such copies (the Jets do, setTurn), and let go with its pictures when that is no
   // longer so.
-  let turnGL = null, turnOn = false, turnClock = 0, turnGain = 0, turnNozzle = 0, turnPicture = null;
+  let turnGL = null, turnOn = false, turnFilms = true, turnClock = 0, turnGain = 0, turnNozzle = 0, turnPicture = null;
   function letTurnGo() {
     if (turnGL) { turnGL.dispose(); turnGL = null; }
     turnPicture = ctx.windFbo = null;
@@ -52,7 +52,7 @@ export function installFilm(ctx) {
     const t = turnOn ? turnFor(ctx.currentDomain) : null;
     if (!t) { letTurnGo(); return null; }
     if (!turnGL) turnGL = createTurnGL({ gl: ctx.gl, program: ctx.turnProgram, createFbo: ctx.createFbo });
-    turnGL.setClock(turnClock); turnGL.setGain(turnGain); turnGL.setNozzle(turnNozzle);
+    turnGL.setFilms(turnFilms); turnGL.setClock(turnClock); turnGL.setGain(turnGain); turnGL.setNozzle(turnNozzle);
     return t;
   }
 
@@ -107,15 +107,17 @@ export function installFilm(ctx) {
     },
     /**
      * "Time + Color" with a time reversal (fluid-turn-gl.js): whether time runs backwards at all
-     * (`on`: it does not until it is asked for, and its pictures are let go when it is asked for no longer), the jets'
+     * (`on`: it does not until it is asked for, and its pictures are let go when it is asked for no longer), whether there is to be a
+     * film of it (`films`: none while the jets of all copies blow), the jets'
      * clock at the end of the step that follows, how much of the film's ink is shown (0: the fluid's own everywhere, while
      * the film is kept), and the nozzles' radius. Only what is given is changed.
      */
-    setTurn({ on, clock, gain, band, nozzle } = {}) {
+    setTurn({ on, films, clock, gain, band, nozzle } = {}) {
       if (on !== undefined) {
         turnOn = !!on;
         if (!turnOn && turnGL) letTurnGo();
       }
+      if (films !== undefined) turnFilms = !!films;
       if (Number.isFinite(clock)) turnClock = clock;
       if (Number.isFinite(gain)) turnGain = Math.max(0, Math.min(1, gain));
       if (Number.isFinite(nozzle) && nozzle >= 0) turnNozzle = nozzle;
