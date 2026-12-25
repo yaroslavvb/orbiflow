@@ -27397,6 +27397,8 @@ A new browser section moves one finger by one step between two rests on 36 views
 | the Pixel 10 | 11,680 | 159 | 13.6 | 59 | 22 |
 | the M4 iPad in Chrome | 3,165 | 53 | 16.7 | 23 | 7 |
 
+These are the views that he happened to look at, so the two days are no fair race. And about a quarter of the drop is the counting's, which leaves out pictures behind another window (part 14 of the entry above).
+
 - Of the phone's 159, 26 were lost in one stall of 0.4 s in the first second, while its card built the new build's programs, and 30 as he came back to the page. Flicks over the Jets lost 1 to 3 in 1,000.
 - Of the laptop's 39, 27 came in time and were left out by the screen, as the program that watches it says.
 - The iPad lost all of its 53 within a minute, while he painted into the Jets of 2∗32 over the whole screen. Its card needs all the time of a picture there. Whether it may go softer is his to decide.
