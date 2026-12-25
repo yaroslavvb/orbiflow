@@ -121,7 +121,9 @@ export function torusSheet(model, cell, hand = null) {
   // (a slide of the pattern moves the print over it, and nothing else)
   if (told?.sheet !== kept.sheet || told.cell !== cell || told.seen !== model.st.view || told.hand !== hand) {
     const by = hand?.by ?? I3;
-    told = { sheet: kept.sheet, cell, seen: model.st.view, hand, shape: { ...kept.sheet, view: mul(pictureOf(cell), by), goes: I3, home: mul(inversePlane(model.st.view), by) } };
+    // (near, from: where it lies in the Pattern now, and how that lies seen from it, as open-unfold.js has them; seen: the picture is an earlier one, and it lay so then: torus-print.js, drawnFrom)
+    const home = mul(inversePlane(model.st.view), by);
+    told = { sheet: kept.sheet, cell, seen: model.st.view, hand, shape: { ...kept.sheet, view: mul(pictureOf(cell), cell.seen ?? by), goes: I3, near: by, home, from: inversePlane(home) } };
   }
   return told.shape;
 }

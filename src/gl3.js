@@ -35,7 +35,7 @@ import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
 import { calmMotion, screenDensity } from './browser.js';
 import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, createStepClock, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
-import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, tooSwift, BLUR3_PROGRAM_SPECS } from './blur3.js';
+import { createBlur3, createGuard, MAX_TAPS, MOST, momentHullParts, hullSegmentCount, gatherTapCount, tooSwift, BLUR3_PROGRAM_SPECS } from './blur3.js';
 import { shaderCompile } from './shader-compile.js';
 import { createSurfaceAliasProbe, upperTrack } from './surface-alias.js';
 import { perf as defaultPerf } from './perf.js';
@@ -49,7 +49,8 @@ import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
-import { between, wallOf } from './open-hand.js';
+import { between } from './open-hand.js';
+import { wallOf } from './open-wall.js';
 import { exposureSteps } from './exposure.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX, WIDE as EDGE } from './open-edges.js';
@@ -464,7 +465,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const lies = () => (screenFixed() ? printFrame(torusUnfold, rectW, rectH, openW) : null);
   /**
    * Where their picture stands on the page, for a hand on it (page-open-hand.js): the pane, px of the window; the picture's middle in that; the radius of its disc or its globe, px; and the disc's name.
-   * wall: how much farther a hand may take it, px, and what is wanting where it has taken it too far, by more than is given it (open-hand.js, wallOf); null where none has a part in it
+   * wall: how much farther a hand may take it, px, and what is wanting where it has taken it too far, by more than is given it (open-wall.js); null where none has a part in it
    */
   S.sheetSeen = (given = 0) => {
     getRect();
@@ -798,6 +799,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // at once when the canvas changes its size or the page sets the shutter anew.
   const guard = createGuard();
   const SMEAR_MIN = 0.35, STEP = 4;   // px: the least way that is smeared; and (css px) the way to each further moment drawn
+  const BENDS = 32;                   // (css px) the same for a slide in the hyperbolic plane
   let shape = 0;                // a number that changes when the figure's own shape does (rebuildMesh)
   let last = null, ref = null;  // the eye at the latest frame drawn, and at the latest frame drawn before this one's time
   let smeared = false, warm = true, probe = null, draws = 0, smears = 0, lastFar = 0, lastTaps = 0, lastK = 0, lastSmall = false;
@@ -1356,8 +1358,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const px = Math.max(1, w / Math.max(1, rectW)), step1 = (gone(1) * rectW) / 2, steps = exposureSteps(step1, shutter, was.step, Math.min(rectW, rectH)), far = (gone(steps) * w) / 2;
     if (!(far >= SMEAR_MIN)) return null;
     blur.size(w, h, rectW, rectH);
-    const step = STEP * px, K = blur.many ? Math.max(1, Math.min(guard.most, Math.ceil(far / step))) : 1, small = blur.small && (K >= 2 || !guard.fine);
     blur.pick(guard.large);
+    // It is one motion of one flat picture, and each pixel's own way through that is known: a second drawing is for what comes in at the pane's edge, and more are for a way that the gather has no taps for,
+    // or that bends, in the hyperbolic plane. (Against an average of 24 drawings, at 40 px a picture, in levels of 255: two are 0.8 off on the globe and 1.2 on the plane, three are 2.5 off in the disc. As
+    // many as a turn of the figure has, six, took twice the time of that turn)
+    const bends = now.shape.kappa > 0 ? far / (BENDS * px) : 0, swift = (far * blur.mw) / w / (2 * MAX_TAPS);
+    const K = blur.many && far > STEP * px ? Math.max(1, Math.min(guard.most, Math.max(2, Math.ceil(bends), Math.ceil(swift)))) : 1, small = blur.small && (K >= 2 || !guard.fine);
     return { lying, steps, step: step1, far, K, small, taps: gatherTapCount(12, far, K, small, blur.mw, w) };
   }
   function exposeSlide({ lying, steps, K, small, taps }) {

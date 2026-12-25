@@ -187,8 +187,8 @@ export function printedUnfold(model, cell, hand = null) {
   // colour/time repeat. Adjacent mirror images can carry different inks.
   // (home: from the tile's own plane to the Pattern's with the view taken off, at the copy that was taken, for a print that is
   // a rule: skin-print.js)
-  const strip = createCylinder(model, alike() ? nearestFlat : undefined, hand), home = mul(inversePlane(model.st.view), strip.view), view = mul([a,-c,0.5, b,-d,0.5, 0,0,1], strip.view);
-  return { id, ...strip, home, view };
+  const strip = createCylinder(model, alike() ? nearestFlat : undefined, hand), home = mul(inversePlane(model.st.view), strip.view), view = mul([a,-c,0.5, b,-d,0.5, 0,0,1], cell?.seen ?? strip.view);
+  return { id, ...strip, home, near: strip.view, from: inversePlane(home), view };
 }
 
 /** Of the places in a picture, the longest way that one has gone since an earlier one (backTo's), of half the picture's width: told by a dozen of them, out to where the plane goes on or the disc is all but thin. */

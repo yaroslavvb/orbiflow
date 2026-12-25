@@ -44,7 +44,6 @@ import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
-import { tcNoteStep } from './tc-kernel.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
 import { isHalfPlane } from './plan-pattern.js';
@@ -699,7 +698,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       t.v[2] >= 1 - 1e-9 && t.v[2] <= near && Math.abs(mdot(t.v, t.v) + 1) < 1e-8);
   };
   /** The page has moved the picture by the motion S (the hyperbolic plane): the names go with their copies. */
-  D.carry = (S) => { tcNoteStep(S); for (const t of tags.list) t.v = apply(S, t.v); tags.picked = false; };
+  D.carry = (S) => { for (const t of tags.list) t.v = apply(S, t.v); tags.picked = false; };
   /** ... or by a slide of the flat plane. */
   D.carryFlat = (dx, dy) => { for (const t of tags.list) if (t.kind === 'p') t.v = [t.v[0] + dx, t.v[1] + dy, 1]; tags.picked = false; };
   /** ... or by any motion of the flat plane (a turn under two fingers): at(point) is where the point comes to. */

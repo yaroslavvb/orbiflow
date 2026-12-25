@@ -4,6 +4,7 @@
 import { calmMotion } from './browser.js';
 import { wrapPi } from './gl-math.js';
 import { createHandChart, fingerAt } from './hand-chart.js';
+import { fromDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import {
   flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
@@ -412,8 +413,17 @@ export function attachPatternGestures(
   /** A mouse has the picture go from one place to another: played out by stepHardDrag. */
   const dragBy = (step) => { pend = step; dragFresh = true; dragMissed = 0; onMotion(); };
   const flush = () => { if (!pend) { resetHardDrag(); return false; } const p = pend; pend = null; resetHardDrag(); wayEnds(); onPan(p.from, p.to); return true; };
+  // On another stage (disc.js, seenAs) the picture grows, or goes, by itself while a mouse holds it, as the copies of an open tile come. So what the mouse has still to go is kept there in px of the pane, `px`,
+  // and told in the picture as it is now: told in the one before, a mouse that hardly moved took the plane along with it, up to 10 px a picture.
+  const placeNow = ([x, y]) => { const at = D.toPoint(x, y); return at && coordAt(at, x, y); };
+  const retell = () => {
+    if (!pend?.px || !D.isElsewhere?.()) return;
+    const from = placeNow(pend.px[0]), to = placeNow(pend.px[1]);
+    if (from && to) Object.assign(pend, { from, to: D.lockY ? [to[0], from[1]] : to });
+  };
   const stepHardDrag = (now, dtOverrideMs = NaN) => {
     if (!pend) { resetHardDrag(); return false; }
+    retell();
     if (pts.size !== 1) return flush();
     const dt = clock.since(now, dragPrev, dtOverrideMs, 16.6667);
     dragPrev = now;
@@ -430,6 +440,8 @@ export function attachPatternGestures(
     }
     const mid = lerpCoord(pend.from, pend.to, f), from = pend.from;
     pend.from = mid;
+    // (in Klein's disc a part of the way is not that part of its px)
+    if (pend.px) { const [a, b] = pend.px; pend.px = [(D.kind === 'H' && D.toScreen(fromDisc(...mid))) || a.map((v, i) => v + f * (b[i] - v)), b]; }
     wayEnds();
     onPan(from, mid);
     if (distCoord(pend.from, pend.to) < least) flush();
@@ -620,7 +632,8 @@ export function attachPatternGestures(
     }
     const [x, y] = local(ev), at = D.toPoint(x, y), now = at ? { z: coordAt(at, x, y), p: at.p, x, y } : null, t = performance.now();
     // (the picture is another stage's, and grows there, or goes, by itself: the pointer's last px is another place of it by now, and what a mouse held slips under it as under a finger, and does not leap back)
-    if (last && D.isElsewhere?.()) { const q = D.toPoint(last.x, last.y); if (q) last.z = coordAt(q, last.x, last.y); }
+    const here = !!last && !!D.isElsewhere?.();
+    if (here) { last.z = placeNow([last.x, last.y]) ?? last.z; retell(); }
     // (the moves of one frame are made as one, in D.step: a pointer that exits/re-enters across a chart rim
     // clips symmetrically to the boundary so round trips keep 0 px slip, while starting outside does not jump)
     if (last && now) {
@@ -633,7 +646,7 @@ export function attachPatternGestures(
       trimTrail(trail, t, 120);
       mouseSeenInside = true;
       mouseOutPt = null;
-      dragBy({ from: zFrom, to: zNow });
+      dragBy({ from: zFrom, to: zNow, px: here ? [pend?.px?.[0] ?? [last.x, last.y], [x, y]] : null });
     } else if (last && !now) {
       const edge = edgePoint(last.x, last.y, x, y, true);
       if (edge) {

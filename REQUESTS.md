@@ -28586,7 +28586,7 @@ By principle:
 
 - In a long session of cuts the print can jump at about one cut in thirty, and a Join followed within a second by another cut snaps. The more he cuts and slides in turn, the more the print is drawn out.
 - The band about a cut between two points of a low order (`23ff`, `22222222`, `234567`) shows corners when it is near. The page counts them.
-- Under Plain a hand moves nothing at the end of Unfold on the disc and the plane; the globe turns.
+- Under Plain a hand moves nothing at the end of Unfold on the disc and the plane; the globe turns. (Mended that night, with his "Slide it".)
 - A change between Poincaré's and Klein's disc while a surface stands open is a jump, as before.
 - Surfaces with nine cross-caps and more have no unfolding.
 - The commas, which only an address brings now, are drawn by a pane of their own. On a wide window it stands in the window's middle, and the disc's lines in the middle of the room beside the column; and under the scissors a closed surface wears the lines and the names without the commas. Both were so before.
@@ -28595,7 +28595,7 @@ By principle:
 
 **His to decide.**
 
-- At the flat tile and among its copies, should a drag turn the sheet in space, as it does now, or slide the picture, as at the end?
+- At the flat tile and among its copies, should a drag turn the sheet in space, or slide the picture, as at the end? **Answered** that evening, 22:32: *"Slide it"* (the last entry here). I had asked it with a wrong word: that the sheet turned in space under a drag "as it does now". A drag moved nothing there.
 - The Jets on a closed shape stand at its back, for it opens from the middle of its front: `oo`, `ooo` and `∞∞` look dark from the front until the streams have come round. It was so before. Bring them to the front, and the seams to the back?
 - Under Plain the scissors used to bring the Pebbles. They leave Plain now, as a choice of his. Is that right?
 - A pebble of two colours on a ball: on `×`, `2×`, `3×` and their like, and on `22`, `44`, `55` and `66`, a stone lies on its own copy, and the Pattern colours copies apart. One colour mends the ball, and puts stones of one colour side by side in places of the Pattern.

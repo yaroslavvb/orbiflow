@@ -39,7 +39,7 @@ export const tcSetRetryMs = (ms) => { tcRetryMs = Math.max(0, Number(ms) || 0); 
 function tcLinkOf(model) {
   if (!(model && model.kind === 'H' && model.st && !model.st.elementary && Array.isArray(model.st.pants))) return null;
   const geo = model.geo || geometry(model.st);
-  return { frames: geo.M, pantsKey: model.st.pants.map((pp) => pp.map(keyOf).join(',')).join(';') };
+  return { st: model.st, frames: geo.M, pantsKey: model.st.pants.map((pp) => pp.map(keyOf).join(',')).join(';') };
 }
 
 /**

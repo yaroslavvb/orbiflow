@@ -1018,6 +1018,7 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
     const stage2 = part('stage2', { getBoundingClientRect: () => viewport, querySelectorAll: () => self.canvases || [] });
     // (the drawings of the surface, page-surface-views.js: in every run the page's own figure is in front)
     const surfaceViews = part('surfaceViews', { drawing: () => null });
+    self.disc = disc;
     const tcOverlay = part('tcOverlay', { omitFilter: () => null, frame: () => {} });
     return { disc, fluid, playCtrl, stage, pane, paneBridge, sceneCtrl, pageFidelity, motionPacer, stage2, surfaceViews, tcOverlay };
   };
@@ -1052,6 +1053,8 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
       W.dirty2 = W.dirty3 = true;
       return moving ? self.preScene() : null;
     },
+    // (the hand's step, since 24 Dec 2026: the disc's own, wherever its picture is seen, src/page-open-hand.js. Here nothing lies open)
+    stepHand: (t, dtMs) => self.disc.step(t, dtMs),
     stepGlide: () => {
       const g = W.glide;
       if (!g) return false;

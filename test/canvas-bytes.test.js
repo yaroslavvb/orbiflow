@@ -115,6 +115,19 @@ test('a picture that runs is worn with the next one, whole and the right way up'
   assert.equal(s.wears.length, 6, 'once');
 });
 
+test('where the picture that is worn is right until the next one comes, that comes a picture late from the first on, whatever it goes by', () => {
+  // (the copies that a hand slides under Unfold: each picture of the pattern is read where they lay as it was drawn)
+  const s = print(), { late } = s, { take } = late;
+  late.take = (...a) => take(...a, s.k > 1);
+  s.next(); s.next(400); s.by = ['dark', 'another view']; s.next(150); s.by = ['dark', 'a third']; s.next(300);
+  assert.deepEqual(s.took, [false, true, true, true]);
+  // (no other picture follows at once: a frame without one fetches it)
+  assert.deepEqual(s.say(), ['1 at 1 by canvas', '2 at 3 by bytes', '3 at 4 by bytes']);
+  s.late.rest();
+  assert.equal(s.say().at(-1), '4 at 4 by bytes');
+  for (const [k, , how, px] of s.wears) if (how === 'bytes') assert.deepEqual(px, rowsOf(5, 4, picture(k)), `picture ${k}`);
+});
+
 test('a picture that runs asks nothing the page would have to wait for but its own bytes, once', () => {
   // (each of these holds the page in WebKit until the card has taken in all that was asked of it before)
   const waits = ['getError', 'isEnabled', 'checkFramebufferStatus', 'getProgramParameter', 'clientWaitSync', 'fenceSync', 'finish'];

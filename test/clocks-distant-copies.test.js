@@ -10,7 +10,7 @@ import { rot, tx, mul } from '../src/hyp.js';
 import { chartGeom, project, unproject } from '../src/chart.js';
 import { createClocksView } from '../src/clocks-view.js';
 import { buildClocks } from '../src/clocks.js';
-import { tcGroup, tcNoteStep } from '../src/tc-kernel.js';
+import { tcGroup } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { apply3 } from '../src/tc-group.js';
 
@@ -42,7 +42,7 @@ function checkWalk(hash, { chart = 'disc', zoom = 1, device = 'ipad-chrome', ang
   const step = mul(mul(rot(angle), tx(distance / zoom)), rot(-angle));
   view.setOn(true, true);
   for (let i = 0; i <= steps; i++) {
-    if (i) { shift(m, step); settle(m); if (plan) tcNoteStep(step); travel = mul(step, travel); }
+    if (i) { shift(m, step); settle(m); travel = mul(step, travel); }
     view.sync();
     if (walks === checked) continue;
     checked = walks;

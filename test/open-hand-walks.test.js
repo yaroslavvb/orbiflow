@@ -1,7 +1,8 @@
 // What a hand has done with a surface that Unfold has laid open (src/open-hand.js), where hands tried at random on the built page, and in a browser, had found it wrong on the night to Fri 25 Dec 2026.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { between, isNone, lessOf, moved, wallOf } from '../src/open-hand.js';
+import { between, isNone, lessOf, moved } from '../src/open-hand.js';
+import { wallOf } from '../src/open-wall.js';
 import { I3, PLANES, mul } from '../src/three-planes.js';
 import { apply, rot, tx } from '../src/hyp.js';
 import { smooth } from '../src/gl-math.js';
@@ -19,9 +20,9 @@ const about = (axis, a) => { const c = Math.cos(a), s = Math.sin(a); return axis
 /** How far two motions are apart, in the largest of their numbers. */
 const apart = (A, B) => Math.max(...A.map((v, i) => Math.abs(v - B[i])));
 
-// (Three swipes over oo left its tile five units away. Each step of the way back takes the one before it off by its inverse, which is one only of a true motion: what that lacked grew by the square of its length at
-// each step, the tile went to pieces on its way home, and for a dozen pictures there was nothing. On the globe it doubled at each step)
-test('the way back takes a hand\'s part away step by step, and what is left stays a motion, on each of the three planes', () => {
+// (Three swipes over oo left its tile five units away. Each step of the way back took the one before it off by its inverse, and what that lacked of a true motion grew by the square of its length at each step: the
+// tile went to pieces on its way home, and for a dozen pictures there was nothing. On the globe it doubled at each step. The way tells each step itself now, and what is left of the hand)
+test('the way back takes a hand\'s part away step by step, and the Pattern goes as the way says to its end, on each of the three planes', () => {
   const HANDS = [
     ['the hyperbolic plane, a unit and a half away', 1, (i) => mul(mul(rot(0.3 * i), tx(0.2)), rot(0.01 - 0.3 * i)), 40],
     ['the hyperbolic plane, five units and a half away', 1, () => mul(mul(rot(0.9), tx(0.35)), rot(-0.9)), 16],
@@ -30,14 +31,16 @@ test('the way back takes a hand\'s part away step by step, and what is left stay
   ];
   for (const [name, kappa, step, n] of HANDS) {
     let hand = null;
-    for (let i = 0; i < n; i++) hand = moved(hand, step(i), NOW, kappa);
+    for (let i = 0; i < n; i++) hand = moved(hand, step(i), NOW);
     const less = lessOf(hand, kappa, NOW), size = Math.max(...hand.by.map(Math.abs)), steps = 84;            // (0.7 s of a screen of 120 Hz)
-    for (let i = 1; i <= steps; i++) {
-      const { by } = less(smooth(i / steps));
-      hand = moved(hand, mul(by, PLANES[kappa].inv(hand.by)), NOW, kappa);
-      assert.ok(apart(hand.by, by) < 1e-6 * size, `${name}: step ${i} of ${steps} is ${apart(hand.by, by)} off its place`);
+    // (P: the Pattern, which stood at I before the hand)
+    let P = hand.by;
+    for (let i = 1, from = 0; i <= steps; i++) {
+      const s = smooth(i / steps), at = less(s, from);
+      P = mul(at.step, P); from = s;
+      assert.ok(apart(P, at.by) < 1e-9 * size, `${name}: at step ${i} of ${steps} it is ${apart(P, at.by)} off its place`);
     }
-    assert.ok(isNone(hand, NOW), `${name}: nothing is left of it`);
+    assert.ok(isNone({ ...hand, by: less(1).by }, NOW) && apart(P, I3) < 1e-8, `${name}: nothing is left of it`);
   }
 });
 
@@ -81,9 +84,9 @@ const wallAt = (shapeWith, hand, tile, own, given = 0) => { const shape = shapeW
 /** The hand pushed on by a motion, and brought in as far as it has to be. */
 function push(shapeWith, hand, step, tile, now, own) {
   const kappa = shapeWith(null).kappa ?? 0;
-  hand = moved(hand, step, now, kappa);
+  hand = moved(hand, step, now);
   const wall = wallAt(shapeWith, hand, tile, own);
-  return { hand: wall.back ? moved(hand, wall.back, now, kappa) : hand, wall };
+  return { hand: wall.back ? moved(hand, wall.back, now) : hand, wall };
 }
 /** A slide of the picture that way, by so much. */
 const slid = (kappa, a, s) => {
@@ -126,8 +129,8 @@ test('as the copies go in again the picture comes in with them by little at a ti
     let hand = null, most = 0, was = null;
     for (let i = 0; i < 30; i++) hand = push(shapeWith, hand, slid(kappa, 0.7, 0.2), 0.8, now, frameOf(bare, 0.8)).hand;
     for (let tile = 0.8; tile > 0; tile -= 0.004) {
-      const shape = shapeWith(hand), own = frameOf(bare, tile), { back } = wallOf(shape, tile, frameOf(shape, tile, hand), own);
-      if (back) hand = moved(hand, back, now, kappa);
+      const { back } = wallAt(shapeWith, hand, tile, frameOf(bare, tile));
+      if (back) hand = moved(hand, back, now);
       const far = PLANES[kappa].dist([0, 0, 1], PLANES[kappa].unit(apply(hand.by, [0, 0, 1])));
       if (was !== null) most = Math.max(most, Math.abs(far - was));
       was = far;
@@ -141,13 +144,13 @@ test('as the copies go in again the picture comes in with them by little at a ti
 // the wall had moved the strip down, and the Pattern, which goes along that line alone, had not gone with it)
 test('a hand that takes hold beyond the wall has the picture where it is, and takes it no farther; and a frieze is brought in along its strip alone', () => {
   const shapeWith = openShapeOf('3333'), bare = shapeWith(null), now = { ...NOW, goes: bare.goes }, own = frameOf(bare, 1e-9), wallFor = (hand, given) => wallAt(shapeWith, hand, 1e-9, own, given);
-  const hand = moved(null, slid(1, 0.7, 3), now, 1), { over } = wallFor(hand);
+  const hand = moved(null, slid(1, 0.7, 3), now), { over } = wallFor(hand);
   assert.ok(over > 1, `it stands ${over} beyond`);
   assert.equal(wallFor(hand, over).back, null);
-  assert.equal(wallFor(moved(hand, slid(1, 0.7 + Math.PI, 0.3), now, 1), over).back, null, 'nearer');
-  const on = moved(hand, slid(1, 0.7, 0.3), now, 1), { back } = wallFor(on, over);
+  assert.equal(wallFor(moved(hand, slid(1, 0.7 + Math.PI, 0.3), now), over).back, null, 'nearer');
+  const on = moved(hand, slid(1, 0.7, 0.3), now), { back } = wallFor(on, over);
   assert.ok(Math.abs(PLANES[1].dist([0, 0, 1], apply(back, [0, 0, 1])) - 0.3) < 0.02, 'and what goes farther is taken back');
-  const strip = openShapeOf('22i'), flat = strip(null), far = moved(null, slid(0, 0, 9), { ...NOW, goes: flat.goes }, 0), wall = wallAt(strip, far, 1e-9, frameOf(flat, 1e-9));
+  const strip = openShapeOf('22i'), flat = strip(null), far = moved(null, slid(0, 0, 9), { ...NOW, goes: flat.goes }), wall = wallAt(strip, far, 1e-9, frameOf(flat, 1e-9));
   assert.ok(wall.back[2] < -3 && wall.back[5] === 0, `the frieze is brought in by ${wall.back[2]}, ${wall.back[5]}`);
 });
 
