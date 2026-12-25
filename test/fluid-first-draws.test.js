@@ -441,6 +441,36 @@ test('the film of a time reversal is drawn whole in the frames that make a windo
   }
 });
 
+test('a ball whose fluid runs backwards has the programs of its film with its own, or has them made beside the frames where the reversal comes later', async () => {
+  const tc = 'c2.1.0_t2.r0.0';
+  for (const khr of [true, false]) {
+    for (const [chart, phone, later] of [['globe', false, false], ['globe', false, true], ['stereo', false, false], ['stereo', false, true], ['globe', true, false], ['stereo', true, true]]) {
+      const v = visit({ khr, phone }), window = chart === 'stereo';
+      const name = `432 in ${chart}${phone ? ' on a phone' : ''}, ${later ? 'given a reversal' : 'opened with one'}${khr ? '' : ', where the card does not say when a program is linked'}`;
+      const films = (which = /^film /) => [...v.events.drawsByTag].reduce((n, [tag, draws]) => n + (which.test(tag) ? draws : 0), 0);
+      try {
+        await v.open('432', chart, { tc: later ? '' : tc, load: true });
+        holds(name + ' at first', v.frames(6), { window, still: true });
+        if (later) {
+          assert.equal(films(), 0, name + ': a ball without a reversal has no program of the film');
+          await v.open('432', chart, { tc });
+        }
+        // (until the film is shown: the solve begins when the piece has stood a while, and runs under a picture that moves. The zoom window's
+        //  programs and the hand's are made in those frames too: a link of each may be asked after, and each is linked by then)
+        const solved = [];
+        for (let i = 0; i < 900 && films(/^film ballShow/) < 8; i++) solved.push(...v.frames(1));
+        assert.ok(films(/^film ballShow/) >= 8, name + ' comes to show its film');
+        holds(name + ' solving', solved, { window: true, still: true, links: 3 });
+        const late = solved.flatMap(({ first }) => first.map(({ prog }) => prog.tag.replace(/\d$/, ''))).filter((tag) => /^film /.test(tag)).sort();
+        assert.deepEqual(late, later ? ['film ballFlow', 'film ballShow', 'film layer', 'film mask', 'film pageShot', 'film pageShot'] : [], name + ': the film\'s programs that are drawn with first beside the frames');
+        holds(name + ' at rest', v.frames(6), { window: true, still: true });
+        holds(name + ' under Play', v.frames(6, { move: true, playing: true }), { window: true });
+        holds(name + ' under a hand', v.frames(6, { move: true }), { window: true });
+      } finally { v.restore(); }
+    }
+  }
+});
+
 test('where the card does not say when a program is linked, a zoom at which the window would be no finer than the piece\'s own ink makes none', async () => {
   // (on an integrated card and on a tablet the window has as many texels as the piece's ink is given when a zoom comes to rest)
   const v = visit({ khr: false, card: 'Intel(R) UHD Graphics 630' });
