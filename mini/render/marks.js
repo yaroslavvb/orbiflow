@@ -2,6 +2,8 @@
 // their order, a lens, a triangle, a square and so on, and a cusp is a dot on the rim. A
 // mirror is a line. So is the axis of a slide, with darts, and that of a glide, in dashes.
 
+import { room } from '../math.js';
+
 // The marks of points are light with a dark line around them, to show on every print and
 // apart from the lines that meet there. Both are colors with the share of them that covers.
 export const light = [0.96, 0.96, 0.98, 0.95];
@@ -11,16 +13,21 @@ const flat = (list) =>
   list.flatMap(({ along, across, number, order, every }) => [...along, number, ...across, order ?? every]);
 
 export default {
-  uniforms: ({ marks: { points, lines, cusps } }) => ({
+  uniforms: ({ radius, marks: { points, lines, cusps } }) => ({
     points: flat(points),
     lines: flat(lines),
     cusps: cusps.flat(),
+    pointCount: points.length,
+    lineCount: lines.length,
+    cuspCount: cusps.length,
+    cellRadius: radius,
   }),
-  glsl: ({ radius, marks: { points, lines, cusps } }) => `
-    uniform vec4 points[${2 * points.length || 1}], lines[${2 * lines.length || 1}];
-    uniform vec3 cusps[${cusps.length || 1}];
+  glsl: ({ marks: { points, lines, cusps } }) => `
+    uniform vec4 points[${2 * room(points.length, 8)}], lines[${2 * room(lines.length, 8)}];
+    uniform vec3 cusps[${room(cusps.length, 4)}];
+    uniform int pointCount, lineCount, cuspCount;
     uniform int show, highlight; // 1 to show them all, the number of the one lit or 0
-    uniform float unit; // the pixels to a unit of length in the middle of the chart
+    uniform float unit, cellRadius; // the pixels to a unit of length in the middle of the chart
 
     // How far q lies outside the mark of a turn, with a corner on the x axis, in CSS pixels
     // like all that follows.
@@ -38,24 +45,17 @@ export default {
     // What is lit has an ink of its own and glows at a distance d.
     const vec3 gold = vec3(1.,.84,.25);
     float glow(float d) { return .4*exp(-.065*d*d); }
-    // The strongest line is seen. The one that is lit is alone with the others off, and one
-    // with a minus only shows when lit.
-    void lay(inout vec4 top, float number, vec4 ink, float band, float d, float seen) {
-      ink.a *= number < 0. || show == 0 ? 0. : band;
-      if (isLit(number) > 0.) ink = vec4(gold,max(band,glow(d)));
-      if (ink.a*seen > top.a) top = vec4(ink.rgb,ink.a*seen);
-    }
     vec3 mark(Sample s, vec3 color) {
       if (show == 0 && highlight == 0) return color;
       // How large a cell looks. Up a cusp it gets narrow. What is too small has no marks.
-      float pixel = s.pixel*inradius*dpr, room = ${radius.toFixed(4)}/pixel;
-      for (int i = 0; i < ${cusps.length}; i++) room = min(room,-dot(vec3(cusps[i].xy,-1.),s.p)/pixel);
+      float pixel = s.pixel*inradius*dpr, room = cellRadius/pixel;
+      for (int i = 0; i < cuspCount; i++) room = min(room,-dot(vec3(cusps[i].xy,-1.),s.p)/pixel);
       float seen = smoothstep(2.,12.,room);
       // In the middle of the chart the mark of a point has a radius of six pixels, or less in a
       // small cell. From there on it shrinks with the pattern around it.
-      float size = min(6.,min(6./unit,${(0.4 * radius).toFixed(4)})/pixel);
+      float size = min(6.,min(6./unit,.4*cellRadius)/pixel);
       vec4 top = vec4(0.);
-      for (int i = 0; i < ${lines.length}; i++) {
+      for (int i = 0; i < lineCount; i++) {
         vec4 along = lines[2*i], across = lines[2*i+1], ink = vec4(.82,.87,.91,.54);
         vec2 slope = vec2(dot(across.xyz,s.right),dot(across.xyz,s.up));
         float off = abs(dot(across.xyz,s.p))/max(1e-8,length(slope)), every = abs(across.w);
@@ -69,20 +69,24 @@ export default {
           band = max(band,cover(dart(vec2(ahead*gap,off),min(6.5+3.*lit,.3*gap))));
           ink = across.w < 0. ? vec4(.91,.78,.55,.68) : vec4(.58,.89,.88,.68);
         }
-        lay(top,along.w,ink,band,off,seen);
+        // The strongest line is seen. The one that is lit is alone with the others off, and one
+        // with a minus only shows when lit.
+        ink.a *= along.w < 0. || show == 0 ? 0. : band;
+        if (lit > 0.) ink = vec4(gold,max(band,glow(off)));
+        if (ink.a*seen > top.a) top = vec4(ink.rgb,ink.a*seen);
       }
       color = mix(color,top.rgb,top.a);
       // The nearest mark of a point: how far it is, how large, how much of it is seen, and
       // whether it is lit.
       vec4 near = vec4(1e5,0.,0.,0.);
-      for (int i = 0; i < ${points.length}; i++) {
+      for (int i = 0; i < pointCount; i++) {
         vec4 along = points[2*i], across = points[2*i+1];
         float lit = isLit(along.w), wide = size*(1.+.5*lit);
         if (show == 0 && lit == 0.) continue;
         float d = outside(vec2(dot(along.xyz,s.p),dot(across.xyz,s.p))/pixel,across.w,wide);
         if (d < near.x) near = vec4(d,wide,seen,lit);
       }
-      for (int i = 0; i < ${cusps.length}; i++) {
+      for (int i = 0; i < cuspCount; i++) {
         float lit = isLit(cusps[i].z);
         if (show == 0 && lit == 0.) continue;
         // The covector of the cusp as the model of the chart has it, and its place on the rim.

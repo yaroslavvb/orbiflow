@@ -1,16 +1,16 @@
 // Look for a smaller set of generators of the same group. It is offered only with a
 // spelling for each standard generator, so that an assignment and every relation can be
 // read in either set.
-import { I3, mul, near } from '../math.js';
+import { I3, apply, mul, near } from '../math.js';
 import { describeIso } from '../motions.js';
 import { evaluator, letterName, reverse, substitute } from '../words.js';
 
-const isometries = (G, gens) =>
-  evaluator(
-    { one: I3, times: mul, inverse: G.inverse },
-    gens.map((g) => g.matrix),
-  );
-const key = (M) => M.map((v) => Math.round(v * 1e5)).join();
+function isometries(G, gens) {
+  const letters = gens.map((g) => g.matrix);
+  return evaluator({ one: I3, times: mul, inverse: G.inverse }, letters);
+}
+// Two motions of a group are the same if they take this place, off every line of symmetry, to one.
+const key = (p) => p.map((v) => Math.round(v * 1e5)).join();
 
 // Meet in the middle. If target·b = a then a·b⁻¹ spells the target.
 // This bounded search is optional. Missing a shortcut can never weaken
@@ -21,25 +21,25 @@ function spell(G, gens, targets) {
     [i + 1, matrix],
     ...(what.order === 2 ? [] : [[-i - 1, G.inverse(matrix)]]),
   ]);
-  const paths = [{ M: I3, word: [] }];
-  const known = new Map([[key(I3), []]]);
+  const place = G.polar(0.123, 4.567);
+  const paths = new Map([[key(place), { M: I3, p: place, word: [] }]]); // by where they lead
   function extend({ M, word }) {
     for (const [l, L] of letters) {
-      const path = { M: mul(M, L), word: [...word, l] };
-      if (l === -word.at(-1) || known.has(key(path.M))) continue;
-      known.set(key(path.M), path.word);
-      paths.push(path);
+      const next = mul(M, L);
+      const p = apply(next, place);
+      if (l === -word.at(-1) || paths.has(key(p))) continue;
+      paths.set(key(p), { M: next, p, word: [...word, l] });
     }
   }
   function find(target) {
-    for (const { M, word } of paths) {
-      const spelling = known.get(key(mul(target, M)))?.concat(reverse(word));
+    for (const { p, word } of paths.values()) {
+      const spelling = paths.get(key(apply(target, p)))?.word.concat(reverse(word));
       if (spelling && near(target, product(spelling), 1e-6)) return spelling;
     }
   }
   let found = [];
-  for (let depth = 0, next = 0; depth < 6 && paths.length < 800; depth++) {
-    for (const end = paths.length; next < end && paths.length < 800; next++) extend(paths[next]);
+  for (let depth = 0; depth < 6 && paths.size < 800; depth++) {
+    for (const path of paths.values()) if (path.word.length === depth && paths.size < 800) extend(path);
     found = targets.map(({ matrix }, i) => found[i] ?? find(matrix));
     if (found.every(Boolean)) return found;
   }

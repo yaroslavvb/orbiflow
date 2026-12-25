@@ -33,8 +33,8 @@ function uniformsOf(source) {
   // Only a compiler knows which of two functions with one name is meant.
   const reached = new Set(['main']);
   for (const word of reached) if (reads[word]?.length === 1) reads[word][0].forEach((w) => reached.add(w));
-  const [, walls, tiles] = code.match(/int MAX_WALLS = (\d+), TILES = (\d+)/) ?? [];
-  const sizeOf = Function('text', 'MAX_WALLS', 'TILES', 'max', 'return eval(text)');
+  const [, walls, tiles] = code.match(/int WALLS = (\d+), TILES = (\d+)/) ?? [];
+  const sizeOf = Function('text', 'WALLS', 'TILES', 'max', 'return eval(text)');
   return [...code.matchAll(/uniform (\w+) ([^;]+);/g)]
     .flatMap(([, type, names]) =>
       [...names.matchAll(/(\w+)(?:\[([^\]]+)\])?/g)].map(([, name, size]) => ({
@@ -60,6 +60,9 @@ export function screen() {
       value.length % each === 0 && value.length <= each * size,
       `${name} has ${value.length} numbers`,
     );
+    // A program keeps the numbers that it was given for the surface before. No count stands beside
+    // the walls, so all places of their list have to be filled.
+    assert.ok(name !== 'walls' || value.length === each * size, 'the walls of the surface before stay');
   }
   const known = {
     drawingBufferWidth: 1,

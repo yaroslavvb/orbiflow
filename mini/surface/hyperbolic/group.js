@@ -65,7 +65,6 @@ function visible(line, others) {
   let hi = Math.sqrt(2 / (1 + line.m[8]));
   let lo = -hi;
   for (const side of others) {
-    if (side === line) continue;
     const slope = u * side.v - v * side.u;
     const gap = side.r - r * (u * side.u + v * side.v);
     if (slope > 1e-12) hi = Math.min(hi, gap / slope);

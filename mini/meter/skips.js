@@ -23,14 +23,15 @@ function arrival({ now, beat, taken, work }, next, tolerance) {
   const parts = hz > 80 ? 1 : 2; // of a refresh
   const after = (ms) => Math.ceil((parts * ms) / nominalMs) / parts;
   const due = refresh + Math.max(div, next + 1);
-  const had = taken.refresh + 1 + Math.max(0, after(taken.ms - tolerance * div * nominalMs));
+  const late = Math.max(0, after(taken.ms - tolerance * div * nominalMs)); // in the frame that took it
+  const had = taken.refresh + 1 + late;
   const done = work.done ? refresh + after(work.done - now) : (work.busy ?? refresh) + 1;
   // After a long script the card is late too, and not to blame.
   const slow = done > had && !(work.start - now > work.done - work.start);
   return {
     due,
     over: Math.min(Math.max(due, had, done), refresh + hz) - due,
-    by: slow ? 'gpu' : 'handover',
+    by: slow ? 'gpu' : late ? 'handover' : 'clock',
   };
 }
 

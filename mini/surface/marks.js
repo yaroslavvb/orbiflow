@@ -8,13 +8,10 @@ import { axisFrame } from '../motions.js';
 
 // A wall has the number of its generator, also where it is a copy of one, as in the word
 // b a b⁻¹.
-function numbersOf({ walls, generators, group }) {
+function numbersOf({ generators, group }) {
   const undoes = (a, b) => a === -b || (a === b && generators[Math.abs(a) - 1].what.order === 2);
   const core = (word) => (word.length > 2 && undoes(word[0], word.at(-1)) ? core(word.slice(1, -1)) : word);
-  return walls.map((_, i) => {
-    const [letter, ...rest] = core(group.wallWords[i]);
-    return rest.length ? 0 : Math.abs(letter);
-  });
+  return group.wallWords.map(core).map(([letter, ...rest]) => (rest.length ? 0 : Math.abs(letter)));
 }
 
 // A line as often as it runs through the cell, or so near by that its glow does. Go along
@@ -71,11 +68,9 @@ function cuspsOf({ vertices, generators }) {
 export function marksOf(scene) {
   const { G, sig, center, walls, vertices, generators, features } = scene;
   const numbers = numbersOf(scene);
-  const lines = [];
-  walls.forEach(({ what, normal }, i) => {
-    if (what.type === 'mirror')
-      lines.push({ along: [0, 0, 0], across: normal, every: 0, number: numbers[i] });
-  });
+  const lines = walls.flatMap(({ what, normal }, i) =>
+    what.type === 'mirror' ? [{ along: [0, 0, 0], across: normal, every: 0, number: numbers[i] }] : [],
+  );
   // A slide that runs along a mirror has its number with a minus, and shows when it is lit.
   function draw(frame, length, number = 0, flip = false) {
     for (const { along, across, every } of strandsOf(scene, frame, length)) {
@@ -84,17 +79,13 @@ export function marksOf(scene) {
       lines.push({ along, across, every: flip ? -every : every, number: there ? -number : number });
     }
   }
-  // Every parallel to the axis of a flat slide is another axis. Take the sides of a torus,
-  // and halfway between the mirrors of **.
-  function axesOf(generator) {
-    const one = G.curvature || generator.what.flip;
-    const from = one ? [center] : sig === 'o' ? vertices : [G.middle(vertices)];
-    return from.map((center) => axisFrame({ G, center }, generator));
-  }
   generators.forEach((generator, i) => {
-    const { type, length, angle, flip } = generator.what;
+    const { type, angle, length = Math.abs(angle), flip } = generator.what;
     if (!['slide', 'glide', 'roto'].includes(type)) return;
-    for (const axis of axesOf(generator)) draw(axis, length ?? Math.abs(angle), i + 1, flip);
+    // Every parallel to the axis of a flat slide is another axis. Take the sides of a torus,
+    // and halfway between the mirrors of **.
+    const from = G.curvature || flip ? [center] : sig === 'o' ? vertices : [G.middle(vertices)];
+    for (const center of from) draw(axisFrame({ G, center }, generator), length, i + 1, flip);
   });
   for (const { kind, frame, length } of features)
     if (['funnel', 'halfFunnel'].includes(kind)) draw(frame, length);

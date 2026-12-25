@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { charts } from '../charts.js';
 import { compute } from '../compute.js';
 import { homeOf } from '../fold.js';
-import { ORIGIN, apply, compose, inv, mul, placeOf, range, rotation, total } from '../math.js';
+import { I3, ORIGIN, apply, compose, inv, mul, placeOf, range, rotation, total } from '../math.js';
 import { counting, shutter } from '../shutter.js';
 import { update } from '../viewer/state.js';
 import { close, example, load, sampleFor, stand } from './kit.js';
@@ -223,8 +223,8 @@ test('the passes spread the instants over the whole exposure, with the light of 
         [15, 2],
         [18, 2],
         [24, 3],
-        [60, 4],
-        [400, 5],
+        [60, 3],
+        [400, 4],
       ]) {
         // So many pixels in a 60th of a second, on a screen where 12 are a long step.
         const lens = shutter();
@@ -255,6 +255,21 @@ test('the passes spread the instants over the whole exposure, with the light of 
         const all = points.map(([x]) => x).sort((a, b) => a - b);
         assert.ok(all.every((x, i) => !i || x - all[i - 1] <= 2 + 1e-9));
       }
+});
+
+test('the blur of a slow hand comes in softly', () => {
+  // How much of the light comes from other places than the middle.
+  const others = (pixels) => {
+    const lens = shutter();
+    lens.record({ at: (t) => ({ x: pixels * t }), pixels, dt: 1 / 60 });
+    const [pass] = lens.expose({}, 1, 864, () => 1).passes(2);
+    return pass ? total(pass.share) / (1 + total(pass.share)) : 0;
+  };
+  const parts = range(41).map((i) => others(1.6 * 1.03 ** i));
+  assert.equal(parts[0], 0);
+  close(parts.at(-1), 0.8);
+  const steps = parts.slice(1).map((x, i) => x - parts[i]);
+  assert.ok(Math.min(...steps) >= 0 && Math.max(...steps) < 0.08, `${steps.map((x) => x.toFixed(2))}`);
 });
 
 test('the widest pass goes through the places where the view was, also on an arc', () => {
@@ -441,10 +456,24 @@ test('a pass looks where the picture has what a pixel showed at another time', (
   }
 });
 
+test('where a drag or a zoom moves only the lens, every pass leaves the model as it is', () => {
+  const state = load('#k=*532&chart=peirce');
+  const { eye } = stand(state, wide);
+  let shot;
+  for (let i = 0; i < 4; i++) {
+    eye.shift(30, 10, 'drag');
+    eye.zoom(1.05, [900, 400]);
+    shot = eye.expose(1 / 60, () => 1);
+  }
+  const turns = shot.smear(1).flatMap((pass) => pass.turns);
+  assert.ok(turns.length > 4);
+  for (const turn of turns) assert.deepEqual(turn, I3);
+});
+
 test('a view that moves draws one instant, and a pattern can ask for more', () => {
   const count = counting(compute());
   assert.deepEqual([count(0.4, 1), count(200, 1), count(200, 4), count(0, 4)], [1, 1, 4, 4]);
   // An experiment can have its way, within what the shader takes.
-  const other = (n) => counting((stage, work) => (assert.equal(stage, 'shutter'), n))(10, 1);
-  assert.deepEqual([1000, 2.5, 0, NaN].map(other), [5, 2, 1, 1]);
+  const other = (n) => counting((stage, work) => (assert.equal(stage, 'shutter'), n))(10, 4);
+  assert.deepEqual([1000, 2.5, 0, NaN].map(other), [5, 2, 1, 4]);
 });

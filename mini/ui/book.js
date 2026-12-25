@@ -19,7 +19,7 @@ export function book({ state }, choose, dismiss) {
   let page;
   let pressed;
   const head = el('div.head');
-  const board = el('div.board.keys');
+  const board = el('div.board.keys.grow');
   const dialog = el('dialog.book', head, board, {
     ariaLabel: 'Orbifold catalog',
     // The hand that held the key lifts here, and a drag can end beside the sheet.

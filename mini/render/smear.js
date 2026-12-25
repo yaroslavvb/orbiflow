@@ -11,19 +11,22 @@ export default `
   uniform mat3 turns[4];        // from the model as it was seen there to the model here
   uniform int places;           // how many of the four are given
   uniform float share[4];       // the light of each, beside that of this one
-  uniform int more;             // yet another pass follows
   // Where the picture has what a pixel showed at another place, and how far that is from the
   // edge of the chart.
   vec3 spotAt(vec2 here, vec3 point, mat3 turn, vec3 there) {
-    vec2 z = fromModel(turn*point,here,point), spot = (there.xy+z*vec2(1.,-1.)*there.z)/size;
+    vec2 z = here;
+    if (turn != mat3(1.)) z = fromModel(turn*point,here,point); // it takes long on the square and the triangle
+    vec2 spot = (there.xy+z*vec2(1.,-1.)*there.z)/size;
     return vec3(spot.x,1.-spot.y,chartEdge(z));
   }
   void main() {
     vec2 here = through(lens);
     float rim = chartEdge(here);
+    // Round a disc or a ball it is black, without a look. That is half of a wide screen.
+    if (rim < -.05) { result = vec4(0.,0.,0.,1.); return; }
     vec3 still = textureLod(light,uv,0.).rgb;
     // The rim itself stands still, and beyond it there is nothing to spread.
-    if (rim*lens.z <= .5) { result = more == 1 ? vec4(still,1.) : develop(still); return; }
+    if (rim*lens.z <= .5) { result = develop(still); return; }
     vec3 point = toModel(here), spot = vec3(uv,rim), way;
     vec4 sum = vec4(still,1.);
     for (int i = 0; i < 4; i++) {
@@ -37,6 +40,5 @@ export default `
       if (other.z > 0.) sum += share[i]*vec4(textureLod(light,other.xy,0.).rgb,1.);
       else if (places == 1) way = vec3(0.);
     }
-    vec3 mean = mix(still,sum.rgb/sum.a,smoothstep(.5,2.5,rim*lens.z));
-    result = more == 1 ? vec4(mean,1.) : develop(mean);
+    result = develop(mix(still,sum.rgb/sum.a,smoothstep(.5,2.5,rim*lens.z)));
   }`;

@@ -56,8 +56,6 @@ export function describeIso(G, M) {
   return { type: flip ? 'glide' : 'slide', flip, axis, length };
 }
 
-export const fixes = (M, point) => near(apply(M, point), point);
-
 // A motion keeps a place that it fixes, or one on its axis. An axis is named
 // only by the kinds of place that belong to one.
 const hosts = {
@@ -69,7 +67,7 @@ const hosts = {
 export function keeps({ matrix, what: { type, axis } }, { kind, point }) {
   if (hosts[type] && !hosts[type].includes(kind)) return false;
   // Ask a mirror itself. Its axis loses precision when it is far away.
-  return axis && type !== 'mirror' ? Math.abs(dot(axis, point)) < 1e-5 : fixes(matrix, point);
+  return axis && type !== 'mirror' ? Math.abs(dot(axis, point)) < 1e-5 : near(apply(matrix, point), point);
 }
 
 // Stand on the axis where it is nearest to the center of the cell, and look along it.

@@ -44,16 +44,14 @@ function paceRow({ state, change }) {
 // The dial shows the bearing of the selected path, and can set any other. The rim has
 // the compass and, on a flat surface, the axes of its generators.
 function directionDial({ state, eye, go }) {
-  function ticks() {
-    const { kind, generators } = state.scene;
-    const axes = generators.flatMap(({ what: { axis } }) => {
-      if (kind !== 'E' || !axis) return [];
-      const angle = degrees(bearingOf([axis[1], -axis[0]]));
-      return [angle, degrees(angle + 180)];
-    });
-    return [...new Set([0, 45, 90, 135, 180, 225, 270, 315, ...axes])];
-  }
-  const read = () => ({ angle: eye.bearing(), inherited: state.dir == null, ticks: ticks() });
+  const { kind, generators } = state.scene;
+  const axes = generators.flatMap(({ what: { axis } }) => {
+    if (kind !== 'E' || !axis) return [];
+    const angle = degrees(bearingOf([axis[1], -axis[0]]));
+    return [angle, degrees(angle + 180)];
+  });
+  const ticks = [...new Set([0, 45, 90, 135, 180, 225, 270, 315, ...axes])];
+  const read = () => ({ angle: eye.bearing(), inherited: state.dir == null, ticks });
   function aim(angle) {
     const dir = String(degrees(angle));
     if (dir !== state.dir || !state.playing) go(dir);
@@ -80,7 +78,7 @@ export function playCard(viewer) {
   const text = 'Aim the dial or choose a motion, and Play starts. Press the motion again to let it go.';
   const note = el('p.muted', text, { hidden: true });
   const help = el('button#help', '?', { label: 'About Play', onclick: () => (note.hidden = !note.hidden) });
-  const aim = el('div.aim', directionDial(viewer), pathList(viewer));
+  const aim = el('div.aim.line', directionDial(viewer), pathList(viewer));
   return [help, note, el('div#play-card.card', paceRow(viewer), aim)];
 }
 
@@ -117,12 +115,11 @@ function settingRow({ state, change }) {
   function read() {
     const { setting } = state.chart;
     if (!setting) return null;
-    const { own, value } = setting;
     return {
       ...setting,
       step: 0.05,
-      text: String(+value.toFixed(2)),
-      title: 'Surface default ' + own,
+      text: String(+setting.value.toFixed(2)),
+      title: 'Surface default ' + setting.own,
       near: 0.1,
     };
   }

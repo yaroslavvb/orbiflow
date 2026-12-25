@@ -28563,7 +28563,7 @@ By principle: 0, every surface, print, chart and panel is compared and not the s
 - *In Node, the geometry.* Every surface of the catalog and every one that he has opened, in both discs: each opens; sixty places of the picture lie on exactly one copy each; each side of the tile lies on the side that it is glued to; and the same with every slider at its ends. Every cut that is offered on `oo` (6), `ooo` (15), `oo3` (10), `oooo` (28), `ooooooo` (29) and Klein's surface (12) is made, and a thousand random chains of cuts, slides and joins. 627 surfaces that a random chain of cuts, slides and joins had changed were opened again from their addresses. How far the edge of the opening sheet strays from a smooth line was measured on all of them before and after: 1.23 thousandths of the figure in the mean, and 0.48 now.
 - *In Node, the whole page.* 1,481 random walks on the sizes of the laptop, the iPad and the Pixel 10; the scissors on every name, with two ends chosen, cut, slid and joined; eighteen names of prints on eleven surfaces of eleven kinds, each opened, brought to its end and back.
 - *By eye.* Films of all the surfaces in the Quotient, and of others in the Jets, Pebbles, Kagome, Chain, Clocks, Ripples, Plain, Klein's disc, the Pants and the commas, on the laptop's, the iPad's and the phones' sizes, dark and light; the Cut button pressed on some thirty surfaces; and eight surfaces in WebKit, the engine of his iPad.
-- *Browser sections.* On the last tree, headless on the mini under a load of 130 to 200: 277 sections, all of those about Unfold, the shapes in space, the models, motion, the interface and the pattern's pane; 3,371 of 3,488 checks pass. Of the 117 that fail 96 fail on a clean main in the same words or are in the baseline; six had found a fault that was mended, or asked for what stood there before, and pass now; the others are of timing, and passed when they were asked again or fail by turns on main. The sections of the Scrolls, the fluid and the Ripples ran on the tree of the morning, and those four of them that this work had broken, on the light ground, again in the afternoon.
+- *Browser sections.* On the last tree, headless on the mini under a load of 130 to 200: 277 sections, all of those about Unfold, the shapes in space, the models, motion, the interface and the pattern's pane; 3,371 of 3,488 checks pass. Of the 117 that fail 96 fail on a clean main in the same words or are in the baseline; six had found a fault that was mended, or asked for what stood there before, and pass now; the others are of timing, and passed when they were asked again or fail by turns on main. The Scrolls, the Ripples and the Jets, 76 sections more, ran late that evening: 511 of 545 checks pass, and none of the other 34 is this work's (they are in the baseline, or a clean main fails them too, by turns with this source where it is a matter of time).
 - *The second build of the evening* (the Jets, Clocks and Scrolls that were seen twice): the change-over looked at picture by picture, on a clock of its own, on `∗237`, in Klein's disc, on `442`, `532` and `oo`, on the way there and back, and in WebKit; the sections of Unfold (410 of 413, and the three fail on a clean main under the same load or pass beside it) and of the shapes in space (107 of 107) once more; 101 random walks among the prints that change over.
 - *Unit tests.* The whole suite of 539 files on the tree of 17:07: 16 files with a failure, 14 of them on a clean main as well, one that pinned old words and was brought up, and one of timing that passes alone. The 89 files that touch what changed after that: all pass.
 
@@ -28730,6 +28730,62 @@ By principle:
 **Not tried.** His iPad, his phones, and Safari itself. Play on these charts was not measured.
 
 **Waiting for his look** · the iPad in Chrome, flicked up and down: [642 on the band](https://yaroslavvb.github.io/orbiflow/#k=642&p=012&c=&chart=band&print=quotient&marks=0&v=0_-1.3407997709_1.0604170791_-1.4863313936), then [237 there](https://yaroslavvb.github.io/orbiflow/#k=237&chart=band&print=quotient&marks=0) and [∗642 with its mirrors](https://yaroslavvb.github.io/orbiflow/#k=*642&chart=band&print=quotient&marks=1). And the lines of a twisted handle: [o2 with a quarter of a turn](https://yaroslavvb.github.io/orbiflow/#k=o2&p=aA0&c=1.5_0.3_1_o0&print=quotient&marks=1).
+
+## Thu 24 Dec 2026, about 15:15, typed · Orbiflow Mini: what the work on the full app's speed had taught, where it applies · Hub #569
+
+*"Once that's done, transfer any relevant optimization lessons to Orbiflow Mini."*
+
+**Class.** Each lesson of the two days on the full app (the entries of Wed 23 Dec, 12:40, 22:53 and 23:08), held against Mini: does it apply, what does it give, and what does it cost in lines. Five readers took some of the lessons each and tried every proposal in a copy, and a sixth tried the best ones again.
+
+**What Mini had right already.** It writes no address under a moving hand, so there is nothing for a browser's extension to read then. Nothing is searched for on the way home. Its script takes 1 to 2 ms a picture, and an hour of Play leaves nothing behind. A zoom is exposed about the place under the hand. A moving picture is painted as the one at rest, and light is averaged as light. No pass of the fluid writes what nobody reads.
+
+**Built.**
+
+1. **A new surface opens in a fraction of the time.** A graphics card builds a program for each text. Numbers of the surface stood in that text, and every program was thrown away with its view, so nearly every surface had to wait for eleven new ones in the Jets. The numbers are uniforms now, the lists have room to spare, and the page keeps what it has built. All 124 surfaces of the catalog take 204 programs in place of 1,364, and 103 of them need none of their own.
+2. **A name that is typed quickly opens once.** Letters that wait go first, and only the name that they make opens.
+3. **A picture asks less of the card.** The loop over the walls counts to a constant. A print that shows one instant has a program that knows it. Only the widest pass of the blur has soft ends, which saves a pass, and in a flick on a dense screen all passes but the last draw half as many pixels, as in the iPad app. On Peirce's square and Lee's triangle a drag no longer asks for a way back that it does not need. Black corners are not looked at.
+4. **A picture at rest is drawn once.** Before, the Quotient, the Pebbles and all that is paused were drawn sixty times a second for nothing.
+5. **The ink of the Jets has square texels.** A long page had up to 2.6 times as many one way as the eye can use. At the start its sheets take 15 MB in place of 35, and their pass takes less than half of the time.
+6. **A flick up a cusp or out in a funnel comes to rest softly.** The view goes only so deep there. The picture stood dead in such a flick and leapt on half a second later: one flick in eleven at the iPad's size, one in eight at the phone's. Now none does.
+7. **The blur of a slow hand comes in by degrees.** The whole picture went from sharp to soft at one stroke, and back at the end of every coast.
+8. **The clock and the count.** In a browser that calls thirty times a second to save power the pattern ran at half its pace, with thirty skips a second. It is believed now where the page has time to spare. A gap that the browser made is not put down to the page. What is late in a window behind another one is not counted. A page that lost the graphics card in its first five seconds stayed black, and comes back now. A browser that a program drives sends no report, also where only its name says so.
+
+| His laptop's M5 with nothing else to do, the page before and now by turns | before | now |
+| --- | ---: | ---: |
+| `3333` after `*642`, on programs that no cache has met, in Chrome | 318 ms | 254 ms |
+| then `2223` | 316 ms | 43 ms |
+| `442` after `632` | 283 ms | 36 ms |
+| `3333` after `*642` in Safari's engine at the iPad's size | 848 ms | 435 ms |
+| then `2223` | 858 ms | 66 ms |
+| `442` after `632` | 684 ms | 70 ms |
+| the page stands while `oooo` is typed, a key every 120 ms | 886 ms | 504 ms |
+| the card's time for a picture of `*642` in the Jets, at rest | 0.37 ms | 0.27 ms |
+| in a flick of 120 px a picture | 0.81 ms | 0.42 ms |
+| `*532` in the Quotient on Peirce's square, a drag of 12 px a picture | 2.31 ms | 1.11 ms |
+| `3333` in the Pebbles, at rest | 0.31 ms | 0 |
+
+The first surface of another geometry takes as long as before, 0.35 s in Chrome and 1 s in Safari's engine, and so does the opening. The mini's M4 takes some five times as long for each picture.
+
+**The price.** The lessons took some hundred lines. Three readers then found as many that said something twice, so 9,439 lines are 9,425 now.
+
+**Not taken, and why.**
+
+- Fewer pixels for a card that cannot keep up, as the full app has them. That is 30 lines and an idea of its own, and on a busy evening his laptop would show a softer picture for twenty seconds. **His to decide.**
+- Only the box round a disc is drawn: 17 lines, where two in the shader give as much.
+- Programs made ahead for the next press. Safari's engine would stand still for them for a second or more.
+- Fewer instants in the Clocks where their ink hardly moves. That is another picture.
+
+**Found on the way and left.** The account of the skips puts down to the browser some of what a slow card loses, though it counts them right. On a screen of 120 Hz the screen's own word may count a lost picture twice, in the full app as well, which nobody has measured.
+
+**How it was checked.** Mini's 175 unit tests, each of the new ones failing on the page before, and the 25 beside the full app. In Chrome on the M5 all six browser checks at 60 and at 120 pictures a second, and 35 exposures of 21 views held against sharp pictures, as near to the truth as before. 22 views on 15 of the 18 charts, pixel by pixel beside the page before: at rest the same but for a few pixels, and for the Jets, whose ink has other texels. 85 stills of the panels, the same. The numbers of 742 surfaces and assignments, 1.2 million, are the same to the last bit after the shortening. Five views in Safari's engine are the same at rest, again but for the Jets. A check that read the line of the meter too soon is mended.
+
+**What went wrong.** The first build of it, `b69a6b87`, was live from 21:33 to about 21:46 on Thu 24 Dec with a fault of mine. Programs that surfaces share kept walls of the surface before where that had more of them, so `*442` after `o` in the Quotient had broken seams. One of the readers of this change found it minutes after the release. None of my comparisons had gone from a surface with many walls to one with few. Now 240 views in one visit go that way, each the same as on the page before the change, and a test refuses such a list.
+
+By principle: 0, every surface, print, chart and pace, and not the views of the telemetry; 7, a moving picture and the one at rest are the same painter's, and the blur has no step of its own any more; 8, the table; 10, the clock and the count.
+
+**Not tried.** His iPads, his phones and Safari itself. A phone that saves power and a window that is truly covered were played, not met. The app on his iPad shows none of this until it is deployed again (`node mini-ipad/ipad.mjs`, from the M5).
+
+**Waiting for his look** · on the laptop and the iPad in [the page](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/): type `oooo` without a pause; flick up a cusp of [`iii`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=iii&print=quotient); drag [`*642` in the Quotient](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=%2A642&print=quotient) very slowly; and see whether the ink of [the Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=%2A642&print=jets) is as he likes it.
 
 ## Thu 24 Dec 2026, 12:10, 15:10 and 15:12, spoken · n-1224-121001, n-1224-151208, n-1224-151039 · Orbiflow Mini: the mouse's wheel zooms, and View keeps its place · Hub #571
 

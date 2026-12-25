@@ -13,8 +13,7 @@ export function openSizes(basis) {
 // The entries nearest to those before, with the one that was pressed kept.
 function relink(what, rows, before, size, tell, i, value) {
   const after = nearest(rows, before, size, i, value);
-  if (!after)
-    throw Error('No solution for ' + (i == null ? 'these ' + what : 'this ' + what.slice(0, -1)) + '.');
+  if (!after) throw Error(`No solution for this ${what.slice(0, -1)}.`);
   if (after.some((v, j) => j !== i && v !== before[j])) tell(`Linked ${what} updated.`);
   return after;
 }

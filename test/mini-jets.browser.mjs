@@ -13,7 +13,7 @@ const hash =
 // over the wall, swapping the two ink slots in the second time phase.
 // The fluid should carry it as one uninterrupted plume. Six times a second
 // the sheet on show is also the one that the next pictures are drawn from.
-function sample({ uv, points, hz }) {
+function sample({ uv, points, tall, hz }) {
   const {
     gpu: { dyeRes: w },
     views: [
@@ -26,21 +26,23 @@ function sample({ uv, points, hz }) {
   const gl = document.querySelector('canvas').getContext('webgl2');
   const program = gl.getParameter(gl.CURRENT_PROGRAM);
   gl.activeTexture(gl.TEXTURE0 + gl.getUniform(program, gl.getUniformLocation(program, 'dye')));
-  const data = new Float32Array(4 * w * w),
-    side = w / 2;
-  for (let y = 0; y < side; y++)
+  // Two pages of so many texels in a row, and two rows. A texel is a square.
+  const side = w / 2,
+    high = 2 * Math.round((side * tall) / 2),
+    data = new Float32Array(4 * w * 2 * high);
+  for (let y = 0; y < high; y++)
     for (let x = 0; x < side; x++) {
-      const r2 = ((x + 0.5) / side - uv[0]) ** 2 + ((y + 0.5) / side - uv[1]) ** 2;
+      const r2 = ((x + 0.5) / side - uv[0]) ** 2 + ((y + 0.5) / high - uv[1]) ** 2;
       const v = 0.67 * Math.exp(-50 * r2);
       // One ink has the color in each phase, and all have its amount.
       for (const ink of [0, 1])
         for (const phase of [0, 1]) {
-          const i = 4 * ((y + side * ink) * w + x + side * phase);
+          const i = 4 * ((y + high * ink) * w + x + side * phase);
           data[i] = ink === phase ? v : 0;
           data[i + 3] = v;
         }
     }
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, w, gl.RGBA, gl.FLOAT, data);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, 2 * high, gl.RGBA, gl.FLOAT, data);
   gl.generateMipmap(gl.TEXTURE_2D);
   draw(12);
   const width = gl.drawingBufferWidth,
@@ -81,7 +83,7 @@ await probe(async (open) => {
   const uv = scene.project(G.mix(from, to, 0.5)).map((v, i) => (v - low[i]) / span[i]);
   const points = range(400).map((i) => apply(back, G.mix(from, to, (i + 0.5) / 400)));
   const page = await open(hash),
-    stats = await page.evaluate(sample, { uv, points, hz });
+    stats = await page.evaluate(sample, { uv, points, tall: span[1] / span[0], hz });
   await page.close();
   console.log('Jets mirror, 400 pixel pairs', stats);
   assert.equal(stats.error, 0);

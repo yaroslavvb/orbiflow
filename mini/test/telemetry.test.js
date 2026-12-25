@@ -64,6 +64,7 @@ test('no skip while hidden or idle, and history stays bounded across scene chang
 test('only real visits on the two published pages can send', () => {
   for (const [url, opts] of [
     [github, { webdriver: true }],
+    [github, { userAgent: 'Mozilla/5.0 (Macintosh) HeadlessChrome/158.0 Safari/537.36' }],
     [space, { disabled: true }],
     [github + '#k=*642&repro=7'],
     [space + '?lab=budget'],

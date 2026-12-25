@@ -35,6 +35,14 @@ function clock(hz) {
   };
 }
 
+// A picture at rest is drawn once. Keep it in the canvas for a check that reads it later.
+function keep() {
+  const { getContext } = HTMLCanvasElement.prototype;
+  HTMLCanvasElement.prototype.getContext = function (kind, options) {
+    return getContext.call(this, kind, { ...options, preserveDrawingBuffer: true });
+  };
+}
+
 export const hz = +(process.env.HZ ?? 60);
 // A long list of views can go to several machines: PART=2/3 takes the second third of it.
 const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
@@ -53,6 +61,7 @@ export async function probe(check) {
   async function open(hash, { device = 'laptop', running = false, ...options } = {}) {
     const page = await browser.newPage({ viewport: pick(device)[0].viewport, offline: true, ...options });
     page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(keep);
     if (!running) await page.addInitScript(clock, hz);
     await page.goto(pathToFileURL(file).href + (hz === 120 ? '?hz=120' : '') + hash);
     // The page waits for the picture of its landing, and the clock above counts no time.

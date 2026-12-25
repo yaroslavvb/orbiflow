@@ -23,7 +23,7 @@ function jacobi(t) {
 
 // Stereographic projection of cn(K(1-x-iy)). Combining the complex
 // addition law with the projection cancels the poles at the four corners.
-export function toSphere([x, y]) {
+export function toModel([x, y]) {
   const [u, s] = jacobi(1 - x);
   const [v, t] = jacobi(y);
   const d = 1 + u * u * v * v;
@@ -44,7 +44,7 @@ function inverse(c) {
   return t;
 }
 
-export function fromSphere([x, y, z]) {
+export function fromModel([x, y, z]) {
   const product = x / (1 + Math.hypot(y, z));
   const difference = z * (1 + product * product);
   const sum = Math.hypot(difference, 2 * product);
@@ -56,7 +56,7 @@ export function fromSphere([x, y, z]) {
 // The body of the shader's map. Evaluate the same series on both axes
 // together. Rotate by twice the first angle to reach each successive odd
 // harmonic.
-export const peirceGLSL = `
+export const glsl = `
     vec2 a = vec2(1.-z.x,z.y) * (PI*.5);
     vec2 c = cos(a), s = sin(a), dc = c*c-s*s, ds = 2.*s*c;
     vec2 cn = vec2(0.), sn = vec2(0.);
@@ -95,6 +95,6 @@ export const newtonGLSL = (fold) => `${fold}
     }
     return z;`;
 // Peirce's are those with whole coordinates and an odd sum.
-export const peirceBackGLSL = newtonGLSL(`
+export const backGLSL = newtonGLSL(`
     vec2 odd = 2.*floor(vec2(z.x+z.y,z.x-z.y)*.5)+1.;
     vec2 fold = vec2(odd.x+odd.y,odd.x-odd.y)*.5;`);

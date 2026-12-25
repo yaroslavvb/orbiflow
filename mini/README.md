@@ -102,7 +102,7 @@ export default {
 };
 ```
 
-`s.xy` is the point in the tangent plane at the center of the cell, in inradii, `s.phase` the clock of its copy modulo one, and `s.pixel` how much a pixel covers, in inradii. `Sample` in [render.js](render.js) has the rest, and [prints.js](prints.js) lists what else a print can say. [Clocks](prints/clocks.js) is a short one with inks, [Jets](prints/jets.js) one with a memory.
+`s.xy` is the point in the tangent plane at the center of the cell, in inradii, `s.phase` the clock of its copy modulo one, and `s.pixel` how much a pixel covers, in inradii. `Sample` in [render.js](render.js) has the rest, and [prints.js](prints.js) lists what else a print can say. What it has to know of a surface goes into its `uniforms`, for a number in the text would give every surface a program of its own. [Clocks](prints/clocks.js) is a short one with inks, [Jets](prints/jets.js) one with a memory.
 
 **A chart.** This flat one doubles the apparent size.
 
@@ -181,10 +181,12 @@ A screen shows a moving pattern as a row of copies, unless each picture is blurr
 
 - **Every picture gets the same time.** The page counts the refreshes of the screen and draws at every one or every few of them, as close to 60 a second as it gets, or 120 with `?hz=120` before the `#`, as the iPad app asks. The camera and the pattern go on by one equal step.
 - **An exposure is a 60th of a second long.** That is the way since the picture before, or since the last two at 120 a second, and a stop is sharp at once. A step that is too long for an eye to follow fades at both ends and goes on into the step before.
-- **No copies stand apart.** The first pass draws one instant exactly, from the middle of the exposure. Each pass after it takes the light of five places along the way that a point goes, back and forth in the chart, three or five times as far apart as in the pass before. The last one goes by where the view really was, so the blur of a turning hand bends as its way does. Up to five passes leave no two places more than two pixels apart, or three in the iPad app, in a scroll of 400 pixels a picture too.
+- **No copies stand apart.** The first pass draws one instant exactly, from the middle of the exposure. Each pass after it takes the light of five places along the way that a point goes, back and forth in the chart, three or five times as far apart as in the pass before. The last one goes by where the view really was, so the blur of a turning hand bends as its way does. Up to five passes leave no two places more than two pixels apart, or three in the iPad app, in a scroll of 400 pixels a picture too. In a flick of 3000 pixels a second and more, on a dense screen, all but the last draw half as many pixels.
 - **The hand is read at the time of the picture**, between two of its reports, as far behind as the last one was old.
 
 In Chrome and in the iPad app a picture is drawn right after the browser has taken the last one, so the graphics card has until the frame after the next for it.
+
+**The card does nothing twice.** At rest it draws nothing, as long as a picture would look like the last one. A program can take it a tenth of a second to build, so the page keeps every one of them, under its text, for the next view that has the same. The lists in that text have room to spare, and so most surfaces have the same.
 
 **The hand feels as in the full app.** A picture comes softly after a finger, through two stages of 24 ms, and through shorter ones after a mouse or two fingers. A finger holds the point of the picture under it. Two fingers move the middle as far as they go, and they turn and zoom about the place between them. A scroll goes as far as it is long, however close the rim is. When the hand lets go, the picture runs on as fast as it was at the very end and rests a second or two later. In the hyperbolic plane it depends on where the picture stands how it is turned, and not on the way there, so a hand that goes round and round does not turn it. `node tools/mini-feel.mjs` in the repository sends the same fingers through the code of both apps.
 

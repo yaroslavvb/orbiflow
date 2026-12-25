@@ -55,7 +55,8 @@ export function shutter(curve = trapezoid) {
   //
   // A view that moves needs only the instant in the middle, and the last of the passes that
   // follow takes the other places from that. Those before it spread the light around a place,
-  // each over five that are three or five times as close, until they are `close` enough.
+  // each over five that are five times as close, until they are `close` enough. Only the widest
+  // of them has soft ends if the exposure has, over places three times as close.
   function expose(pose, open, side, choose) {
     const [now] = moves;
     if (!open || !(now?.pixels || now?.instants))
@@ -81,11 +82,13 @@ export function shutter(curve = trapezoid) {
       if (count === 1 && way > close) {
         const [a, b, middle, c, d] = places;
         const from = [a, b, c, d];
-        list.push({ to: middle, from, share: from.map((place) => place.light / middle.light) });
+        // It comes in softly. A slow hand would leave the picture sharp and soft by turns.
+        const part = Math.min(1, way / close - 1) ** 2 / middle.light;
+        list.push({ to: middle, from, share: from.map(({ light }) => part * light) });
       }
-      const share = fades ? [1 / 3, 2 / 3, 2 / 3, 1 / 3] : [1, 1, 1, 1];
-      for (let apart = way / parts; apart > close;) {
-        apart /= fades ? 3 : 5;
+      for (let apart = way / parts, soft = fades; apart > close; soft = false) {
+        apart /= soft ? 3 : 5;
+        const share = soft ? [1 / 3, 2 / 3, 2 / 3, 1 / 3] : [1, 1, 1, 1];
         const from = [poseAt(way / 2 - 2 * apart, 'pixels')];
         list.unshift({ to: poseAt(way / 2, 'pixels'), from, share });
       }
@@ -97,10 +100,10 @@ export function shutter(curve = trapezoid) {
 }
 
 // How many instants of an exposure are drawn. A pattern can ask for more than one, for what
-// moves in it by itself.
+// moves in it by itself. Only then its shader can draw more.
 export const maxInstants = pictureHz > 60 ? 3 : 5;
 export const counting = (run) => (pixels, asked) => {
   const suggested = Math.min(asked, maxInstants);
   const n = run('shutter', { pixels, suggested }, (w) => w.suggested);
-  return Number.isFinite(n) ? clamp(Math.floor(n), 1, maxInstants) : suggested;
+  return Number.isFinite(n) ? clamp(Math.floor(n), 1, asked > 1 ? maxInstants : 1) : suggested;
 };

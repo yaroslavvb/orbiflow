@@ -130,31 +130,25 @@ small {
   margin: 6px 2px 0;
   gap: 10px;
 }
-.bar button {
+.bar > button {
   width: var(--key);
   height: var(--key);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
 }
 .tools button {
   height: calc(var(--key) - 4px);
 }
 button.floating {
-  width: 32px;
-  height: 32px;
-  @media (pointer: coarse) {
-    width: 36px;
-    height: 36px;
-  }
+  width: max(32px, var(--chip));
+  height: max(32px, var(--chip));
 }
 #exit {
   inset: 10px 10px auto auto;
   width: 44px;
   height: 44px;
   border-radius: 50%;
-}
-.bar > button {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--ink);
 }
 .signature {
   gap: 0;

@@ -4,8 +4,6 @@ import { keeps } from '../motions.js';
 import { numbered } from '../names.js';
 import { COLORS } from '../palette.js';
 
-// The point a frame stands at, or the ideal point of its horocycle.
-export const pointOf = (frame, order) => apply(frame, order === Infinity ? TIP : ORIGIN);
 // Fold a point into the cell. The ideal point of a cusp can lie outside while its frame
 // stands inside. To fold the frame once more would round it, and move a far point.
 function inside(point, walls) {
@@ -45,7 +43,7 @@ export function placesOf(scene) {
     .map((f) => {
       const { kind, order, number, home } = f;
       const [id, label] = idAndLabel(f);
-      const point = inside(pointOf(home, order), scene.walls);
+      const point = inside(apply(home, order === Infinity ? TIP : ORIGIN), scene.walls);
       // Only a cone and a corner have an order. See one from inside the cell. Flipping the heading
       // rather than the normal keeps a cusp on the right of its horocycle.
       const frame = order ? mul(home, flip(G.hand(home), 1)) : f.frame;

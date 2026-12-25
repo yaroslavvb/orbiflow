@@ -19,10 +19,14 @@ const up = (f) => field((i, j) => (y / 2) * (at(f, i, j + 1) - at(f, i, j - 1)))
 const size = (f) => Math.hypot(...f);
 
 // Do what a function of the GLSL says: every line adds a matrix times the three numbers of a texel.
-function run(glsl, state) {
-  const lines = glsl
-    .match(/all \+= .*/g)
-    .map((line) => line.match(/-?\d+(\.\d+)?(?=[,)]|\.\*d)/g).map(Number));
+const { glsl, uniforms } = pressureOf(span);
+function run(name, state) {
+  const [body] = glsl.match(RegExp(`vec3 ${name}[^}]*`));
+  const lines = body.match(/all \+= .*/g).map((line, i) => {
+    assert.ok(line.includes(`mat3(${[0, 1, 2].map((k) => `${name}Weights[${3 * i + k}]`)})`));
+    const ways = line.match(/-?\d+(?=\.\*d)/g).map(Number);
+    return [...uniforms[name + 'Weights'].slice(9 * i, 9 * i + 9), ...ways];
+  });
   assert.ok(lines.every((m) => m.length === 11));
   return range(3).map((row) =>
     field((i, j) => {
@@ -56,7 +60,7 @@ test('the passes solve for as much of the pressure as nine sweeps, whatever the 
       );
     }
     let now = [null, null, old];
-    for (const pass of pressureOf(span).split('\n}\n')) now = run(pass, [u, v, now[2]]);
+    for (const pass of ['early', 'late']) now = run(pass, [u, v, now[2]]);
     const apart = (f, g) => size(f.map((s, m) => s - g[m])) / (size(old) + size(g));
     const errors = [now[2], now[0], now[1]].map((f, m) => apart(f, [p, across(p), up(p)][m]));
     assert.ok(Math.max(...errors) < (k < 3 ? 0.06 : 0.13), `${k}, ${l}: ${errors}`);
@@ -67,7 +71,7 @@ test('the old pressure fades within some seconds, so that rounding cannot pile u
   const none = field(() => 0);
   for (const mode of [() => 1, (i, j) => (-1) ** (i + j)]) {
     let old = field(mode);
-    for (const pass of pressureOf(span).split('\n}\n')) old = run(pass, [none, none, old])[2];
+    for (const pass of ['early', 'late']) old = run(pass, [none, none, old])[2];
     const left = size(old) / size(field(mode)); // after a 120th of a second
     assert.ok(left > 0.998 && left < 0.9995, `${left}`);
   }
@@ -112,7 +116,7 @@ test('no wave gets more than its share of the far pressure, and the long ones ge
 });
 
 test('the flow spreads by one length each way, however fast it goes and however long the page is', () => {
-  const [, spread, share] = flowGLSL([1, 1]).match(/SPREAD = ([\d.]+);[^]* s = (.*);\n/);
+  const [, spread, share] = flowGLSL.match(/SPREAD = ([\d.]+);[^]* s = (.*);\n/);
   const body = share.replace('span.yx/span', 'long');
   const code = `const dt = 1/120, SPREAD = ${spread}; return ${body}`;
   const shareOf = Function('clamp', 'f', 'long', code).bind(null, clamp);

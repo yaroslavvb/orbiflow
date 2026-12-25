@@ -6,8 +6,6 @@ const rise = (age) => {
   const u = Math.min(1, age / 0.32);
   return u ** 3 * (10 - 15 * u + 6 * u * u);
 };
-// How fast a motion takes the view across, up and round.
-const speedOf = (motion) => [2, 5, 3].map((i) => 1e3 * motion(1e-3)[i]);
 
 export function pace() {
   let age, last, fading; // in seconds, the last speed, and what is left of other ones
@@ -20,7 +18,7 @@ export function pace() {
     // The next picture comes after dt, and so many seconds further on. Its motion has two
     // parts, what is left of other ways and the present one. In both t runs from 0 to 1.
     step(G, dt, seconds, motion, turns) {
-      const speed = speedOf(motion);
+      const speed = [2, 5, 3].map((i) => 1e3 * motion(1e-3)[i]); // across, up and round
       if (turns && last) fading.push({ age: 0, more: minus(last, speed) });
       last = speed;
       age += dt;
