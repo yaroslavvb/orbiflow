@@ -564,6 +564,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (cell && painted) {
       if (isDiscShape(id) && (!isPainted(id) || (shape.figure && !own)) && !rule) standNear();
       if (lay(true)) { worn = laid; cell = laid.cell; }
+      // (the strip of ∗∗ is read by its cell, and under a hand that is another by now: with another print the picture lay half a repeat beside its tile until the hand moved again)
+      if (cell.seen && shape && !cell.disc) shape = printedNow(model, cell, hand);
     }
     updateRoll();
     // (a rule, or none: no picture is to come that would say so)
@@ -658,11 +660,14 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (shape) { shape = printedNow(model, cell, hand); shapeView = seen = model.st.view; shapeRoot = model.st.root; }
     updateRoll();
   }
-  /** What the figure wears is laid for its next picture, where that is to be another. (Once the hand's call is over: the disc is the hand's in it, and two fingers lost their picture by hundreds of px) */
+  /**
+   * What the figure wears is laid for its next picture, where that is to be another. (Once the hand's call is over: the disc is the hand's in it, and two fingers lost their picture by hundreds of px)
+   * A print that is a rule needs none. But the donut has its two sides from there: until Fri 25 Dec 2026 its tile stayed turned in the Quotient when two fingers' turn had gone home, by all of it in the page that a link opened.
+   */
   function layAnew() {
-    if (!laid || rule || !lay()) return;
+    if (!laid || (rule && !isDonut()) || !lay()) return;
     // (the donut's fluid makes the picture itself, for the repeat that it is told: turned by two fingers, that is another. Until Fri 25 Dec 2026 its streams were cut along the squares of the one before)
-    if (fluidCell()) { worn = laid; cell = laid.cell; updateRoll(); }
+    if (rule || fluidCell()) { worn = laid; cell = laid.cell; if (rule) dress(); updateRoll(); }
     onCellChange?.();
   }
   /** Have the scissors come on, or gone, since the stage was laid? */
