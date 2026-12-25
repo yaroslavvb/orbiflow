@@ -6,7 +6,7 @@ import { ROOT_NEAR, cutsOf, decode, piecesOf, rootAt, settle, shift } from '../s
 import { apply, mul, rot, tx } from '../src/hyp.js';
 import { baseFluidDomain, picToPieceRaw, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { tcCopyWord, tcLocate, tcStandOn, tcStanding, tcViewInto } from '../src/tc-kernel.js';
-import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { tcClear, tcParse, tcSet, tcSetLiveTest } from '../src/tc-store.js';
 import { valKey } from '../src/tc-group.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { build } from '../src/figure-layout.js';
@@ -78,6 +78,13 @@ test('an assignment put on or taken off under a hand: the copy of the tile that 
     S.frames(3);
     assert.ok(steps.length > 10 && steps.at(-1) < 4 && Math.max(...steps) < 25, `${says}: ${steps.map((v) => v.toFixed(0)).join(' ')}`); assert.ok(apart(S.at([0, 0, 1]), N.at([0, 0, 1])) < 1e-3, `${says}: and it is home`);
   }
+});
+
+test('an assignment that the page keeps for another print changes nothing of what lies open: no address says it', (t) => {
+  // (the strip of ∗∗ was rolled out on its own copy in the Quotient, wherever he had slid that before, and in the page of a link on the nearest one)
+  t.after(() => { tcClear(); tcSetLiveTest(null); });
+  const goes = (sig, law) => { const S = openSheet(sig, { tile: 0.24, kind: 'quotient', ready: (m) => { tcClear(); tcSetLiveTest(() => false); if (law) tcSet({ ...tcParse(law), sig: tcSigOf(m) }); if (m.kind === 'E') m.st.view = mul([1, 0, 2.6, 0, 1, 0.2, 0, 0, 1], m.st.view); else for (let k = 0; k < 3; k++) drag(m, 2.1 * k + 0.4, 1.9); } }); stroke(S, [580, 500], [700, 460])(); S.frames(40); return S.told.shape.goes; };
+  for (const [sig, law] of [['**', 'c2.1.0'], ['442', 'c2.1.0'], ['3333', 'c3.1.1.1'], ['oo', 'c2.1.0.0.0']]) { const none = goes(sig, ''); goes(sig, law).forEach((v, i) => assert.ok(Math.abs(v - none[i]) < 1e-6 * (1 + Math.abs(v)), `${sig}: the tile goes to ${v}, and with none to ${none[i]}`)); }
 });
 
 const LAWS = [['3333', 'c3.1.1.1'], ['3333', 'c3.0.1.2'], ['o3', 'c3.1.0'], ['*642', 'c2.0.0.1_t2.0.0.1'], ['23∞', 'c3.1.0_t2.0.1']];
