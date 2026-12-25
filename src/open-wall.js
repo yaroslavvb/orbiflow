@@ -7,7 +7,7 @@
 // whose tile has the pane's middle on its side, a drag one way did nothing)
 //
 //   wallOf(shape, tile, now, own, pane, given)  { back, over, room(x, y) }: what is wanting where it has gone too far, and how much farther it may go some way
-//   isInSight(shape, tile, now)                 does the pane show as much of what is open as anybody would see?
+//   isInSight(shape, tile, now)                 does the pane show as much of what is open as a look of the page's meter can tell from nothing?
 
 import { LANDS } from './printed-unfold.js';
 import { I3, PLANES, apply } from './three-planes.js';
@@ -156,8 +156,10 @@ export function wallOf(shape, tile, now, own, pane, given = 0) {
   wall.back = kappa ? straight(plane, p0, p1) : [1, 0, (p1[0] - p0[0]) / now.step, 0, 1, strip ? 0 : (p1[1] - p0[1]) / now.step, 0, 0, 1];
   return wall;
 }
+/** So many places of the pane, of sixteen rows of sixteen. Of 3,039 looks at twelve views (Fri 25 Dec 2026) 942 were blank to the meter, 0.015 of spread or less, and none of those had as many; with two, 130 had. */
+const ENOUGH = 12;
 /**
- * Of sixteen rows of sixteen places of the pane two at the least lie on the tile, or on a copy that is out. now: the frame of the picture (printed-unfold.js, printFrame)
+ * Do as many lie on the tile, or on the copies that are out? now: the frame of the picture (printed-unfold.js, printFrame)
  * (A hand that holds it may take it out of the pane, or to the rim of the disc, where it is a speck. What sees nothing there sees nothing wrong: meter-probes.js)
  */
 export function isInSight(shape, tile, { kappa, pole, camera, x, y, shift }) {
@@ -168,7 +170,7 @@ export function isInSight(shape, tile, { kappa, pole, camera, x, y, shift }) {
     const u = (((i % 16) + 0.5) / 8 - 1 - shift[0]) / x, v = ((Math.floor(i / 16) + 0.5) / 8 - 1 - shift[1]) / y, s = u * u + v * v;
     if (kappa && s >= 1) continue;
     const place = apply(home, kappa < 0 ? [u, v, Math.sqrt(1 - s)] : pole || !kappa ? plane.lift(u, v) : plane.unit([u, v, 1]));
-    for (let k = 0; k < count; k++) { const q = apply((backs[k] ??= plane.inv(copies.at(k, 1))), place); if (lines.every((l) => past(l, q) <= 0)) { if (++seen > 1) return true; break; } }
+    for (let k = 0; k < count; k++) { const q = apply((backs[k] ??= plane.inv(copies.at(k, 1))), place); if (lines.every((l) => past(l, q) <= 0)) { if (++seen >= ENOUGH) return true; break; } }
   }
   return false;
 }

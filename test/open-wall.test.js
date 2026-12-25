@@ -138,6 +138,17 @@ test('what is let go of far out sets off softly, and comes in no faster than a s
   }
 });
 
+test('and from much farther off, where it has been brought many times nearer, it takes no longer', () => {
+  // (two fingers take hold by the rim of a disc that has been drawn back, and part: it is ten times nearer then, and up to 13,600 px out of sight. At a flick's pace that took it 289 pictures, with nothing in the pane)
+  for (const [sig, chart, at, a] of [['3333', 'disc', 0.93, 2.5], ['2223', 'disc', 0.8, 0.3], ['2223', 'disc', 0.93, 2.5], ['*642', 'klein', 0.93, 2.5], ['532', null, 0.93, 2.5]]) {
+    const S = openSheet(sig, { tile: 0, chart, size: [1000, 1000] }), says = `${sig}, two fingers at ${at} of the radius`; notches(S, -4, S.picture().mid); S.frames(60);
+    const { mid, r } = S.picture(), c = [mid[0] + at * r * Math.cos(a), mid[1] + at * r * Math.sin(a)], pair = (d) => [[c[0] - d, c[1]], [c[0] + d, c[1]]], lift = twoFingers(S, pair(14), pair(260), { moves: 30, stay: 14 });
+    const { over, px } = S.parts.stage.sheetSeen().wall; assert.ok(over * px > 4000, `${says}: ${(over * px).toFixed(0)} px out of sight`);
+    lift(); let n = 0; do { S.frames(); n++; } while (S.disc.moving() && n < 400);
+    assert.ok(n < 65 && outOfSight(S) < 8, `${says}: from ${(over * px).toFixed(0)} px off it was in after ${n} pictures, and is ${outOfSight(S).toFixed(0)} px out of sight`);
+  }
+});
+
 test('how much farther it may go some way is told in px of the picture’s middle: so far it is in sight, and a little farther on it is not', () => {
   // (in the hyperbolic plane on 3333, whose tile lies in the middle of the Pattern: a finger takes that along a straight line, and a middle beside it along a bent one. And before its copies lie there: between two of them
   // a straight way may lead out and in again)

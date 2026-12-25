@@ -137,8 +137,8 @@ test('one piece of the print may fill the pane once a hand has brought what lies
 test('what a hand holds may be taken out of the pane, and the stage says so: a pane that shows none of it is blank of right, and one that shows some of it is not', (t) => {
   // (what is held goes where the hand takes it since the morning of Fri 25 Dec 2026, page-open-hand.js, and till then a wall had kept it in the pane. A finger that begins beside the tile takes it out at the other side, and by the rim of the disc
   // it is a speck: after one second to three of that the page said that its picture had vanished)
-  // (so far it is in sight still, and so far no more: of the pane, whose half is 500 px by 400, or of the disc)
-  for (const [sig, still, out] of [['3333', 2, 4.5], ['ooo', 2, 6], ['532', 0.5, 1.2], ['442', 3, 5.5], ['**', 2.8, 5.5], ['o', 3.5, 5.5]]) for (const dir of [0, Math.PI / 2]) {
+  // (so far it is in sight still, and so far no more: of the pane, whose half is 500 px by 400, or of the disc. In sight is a twentieth of the pane, for of less a look at 32 px may see nothing)
+  for (const [sig, still, out] of [['3333', 1.8, 4.5], ['ooo', 1.5, 6], ['532', 0.6, 1.2], ['442', 3.1, 5.5], ['**', 2.8, 5.5], ['o', 3.5, 5.5]]) for (const dir of [0, Math.PI / 2]) {
     const S = openStage(t, sig), at = (d, tile = 0) => { S.show(d ? moved(null, mul(turn(dir), mul(slide(S.kappa, d), turn(-dir))), S0) : null, { tile }); return S.turns(2).at(-1).slid.inSight(); };
     assert.deepEqual([at(0), at(still), at(out), at(20)], [true, true, false, S.kappa < 0 ? at(20) : false], `${sig}, toward ${dir}`);
     // (some of its copies lie where it was, and once they are all out the plane has no end)
