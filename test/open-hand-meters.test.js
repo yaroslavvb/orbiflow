@@ -5,7 +5,7 @@
 // px of a pane that nobody saw; and with the stage's own shutter switched off they counted no other number. How far a hand has taken what is in sight is the stage's to say (gl3.js, slid).
 //
 // The class: a slide, a run, a zoom and a turn on the disc, the plane and the globe; the shutter on and off; a hand that holds still, one that sets out and one that stops; a picture that leaps, one that comes home at a stroke, one
-// brought so near that a piece of it fills the pane, and one that is not drawn at all. What the page makes of all this by its own lines is in open-hand-meters-page.test.js.
+// brought so near that a piece of it fills the pane, and one that is not drawn at all. What the page's tracker makes of the looks is in open-hand-looks.test.js, and what the whole page does by its own lines in open-hand-page.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createProxyMockGl } from './_gl-mock.js';
@@ -30,8 +30,6 @@ import { createSurfaceGhosts, ghostExposureFields } from '../src/surface-ghost.j
 import { createSurfaceQuality } from '../src/surface-quality.js';
 import { createFidelityTracker } from '../src/fidelity.js';
 import { createFrameTravel } from '../src/frame-travel.js';
-import { createCanvasProbes } from '../src/meter-probes.js';
-import { createPanDrift } from '../src/pan-drift.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
 import { createPageOpenHand } from '../src/page-open-hand.js';
 import { createSkipLogger } from '../src/skip-log.js';
