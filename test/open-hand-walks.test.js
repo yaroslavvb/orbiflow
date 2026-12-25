@@ -11,7 +11,7 @@ import { makeModel, parseSignature } from '../src/model.js';
 import { createCylinder } from '../src/mirror-cylinder.js';
 import { createPageOpenHand } from '../src/page-open-hand.js';
 import { openShape } from '../src/open-unfold.js';
-import { printFrame, printedUnfold } from '../src/printed-unfold.js';
+import { eyeLeft, printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { torusSheet } from '../src/torus-unfold.js';
 import { CELL, openedOf } from './_open-helpers.js';
 
@@ -83,8 +83,9 @@ const frameOf = (shape, tile, hand = null) => printFrame({ shape, t: 0, tile, zo
 const wallAt = (shapeWith, hand, tile, own, given = 0) => { const shape = shapeWith(hand); return wallOf(shape, tile, frameOf(shape, tile, hand), own, given); };
 /** The hand pushed on by a motion, and brought in as far as it has to be. */
 function push(shapeWith, hand, step, tile, now, own) {
-  const kappa = shapeWith(null).kappa ?? 0;
-  hand = moved(hand, step, now);
+  const kappa = shapeWith(null).kappa ?? 0, left = kappa > 0 ? eyeLeft(shapeWith(null), own.camera) : null;
+  // (it is told in the picture as that is seen; in the hyperbolic plane the Pattern lies past the rest of the eye's own way)
+  hand = moved(hand, left ? mul(mul(PLANES[1].inv(left), step), left) : step, now);
   const wall = wallAt(shapeWith, hand, tile, own);
   return { hand: wall.back ? moved(hand, wall.back, now) : hand, wall };
 }

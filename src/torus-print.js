@@ -2,7 +2,7 @@
 // needed to get back to the same colour and time. Keep the visible camera
 // and its URL independent of the plane used to supply the texture.
 import { printedNow, recordWith } from './body-figure.js';
-import { printedUnfold } from './printed-unfold.js';
+import { eyeLeft, printedUnfold } from './printed-unfold.js';
 import { figureOf, isDiscShape, printedShape } from './printed-shapes.js';
 import { PAINTED, isPainted, sheetKeyOf } from './skin-sheet.js';
 import { I3, sameView } from './three-planes.js';
@@ -600,7 +600,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** The picture has gone by the motion M, or, without one, the Pattern has been brought nearer. before: how that stood as this hand began (page-open-hand.js, standsNow);  left: on the way back, what is left of the hand's motion */
   function movedBy(M, before, left = null) { hand = left ? { ...hand, by: left } : moved(hand, M ?? I3, { ...before, goes: shown.goes, basis: shown.basis }); stoodAnew(); }
   /** The Pattern has gone by M, and no hand has done it;  and it stands in its pane as another chart has it. */
-  function carriedBy(M, kappa) { if (hand) { hand = carried(hand, M, kappa); stoodAnew(); } }
+  function carriedBy(M) { if (hand) { hand = carried(hand, M); stoodAnew(); } }
+  /** Where a place of the open picture is in the Pattern, in the hyperbolic plane: past what is left of the eye's own way (printed-unfold.js, eyeLeft). */
+  function inPattern(p) { if (!(shown?.kappa > 0) || !flat()) return p; const [x, y] = apply(inv(eyeLeft(shown, shown.camera(told.tile))), p); return [x, y, Math.hypot(1, x, y)]; }
   function standsAt(zoom, off) { if (hand) { hand = { ...hand, zoom, off }; stoodAnew(); } }
   /** And it is back where it would have been. */
   function letGo() { if (hand) { hand = null; stoodAnew(); } }
@@ -802,7 +804,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     nearer: () => endOf().zoom,
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
-    get flat() { return flat(); }, get hand() { return hand; }, movedBy, carriedBy, standsAt, stoodAnew, layAnew, letGo, rested,
+    get flat() { return flat(); }, get hand() { return hand; }, movedBy, carriedBy, standsAt, inPattern, stoodAnew, layAnew, letGo, rested,
     get steady() { return steady(); },
     /** Does the shape stand as the Pattern does now, and by the same name? */
     get told() { return seen === page.view.m.st.view; },

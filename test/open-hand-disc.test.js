@@ -66,8 +66,9 @@ const HANDS = {
 
 test('it is the Pattern’s own hand: whatever it does, with its run, the Pattern stands as after the same hand at the end', () => {
   for (const [sig, how = {}] of SURFACES) for (const [name, hand] of Object.entries(HANDS)) {
-    // (so late that the disc and the globe are as large as they will be: the globe is that at the very end alone)
-    const late = { tile: /^(532|3\*2|x)$/.test(sig) ? 1 - 1e-9 : 0.95, ...how }, S = openSheet(sig, late), E = openSheet(sig, late);
+    // (so late that the disc and the globe are as large as they will be: the globe is that at the very end alone. And where the tile does not lie in the middle of the Pattern, a place that is held on it is
+    // where it was held in the Pattern once nothing is left of the eye's way)
+    const late = { tile: /^(532|3\*2|x|oo|\*642|22\*3)$/.test(sig) ? 1 - 1e-9 : 0.95, ...how }, S = openSheet(sig, late), E = openSheet(sig, late);
     E.toEnd(); E.frames(2);
     hand(S); hand(E);
     const a = S.stands(), b = E.stands(), off = Math.max(...a.view.map((v, i) => Math.abs(v - b.view[i])), Math.abs(a.zoom - b.zoom), ...a.off.map((v, i) => Math.abs(v - b.off[i])));

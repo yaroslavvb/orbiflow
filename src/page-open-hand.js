@@ -16,7 +16,7 @@
 
 import { request } from './loop.js';
 import { calmMotion, nowMs } from './browser.js';
-import { farOf, isNone, lessOf } from './open-hand.js';
+import { isNone, lessOf, wayOf } from './open-hand.js';
 import { isRosette } from './euclid-chart.js';
 import { smooth } from './gl-math.js';
 
@@ -73,7 +73,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function moved(M) {
     if (!on()) return;
     // (another chart was taken, and has a rule of its own for how the Pattern stands in it: what the hand did stays as it is)
-    if (before) { stirred = true; print().movedBy(M, before, left); } else print().carriedBy(M, kappaOf());
+    if (before) { stirred = true; print().movedBy(M, before, left); } else print().carriedBy(M);
   }
   /** Another chart: the Pattern stands in the middle of its pane, and so it would have stood before the hand. (At the end it is the Pattern's own affair: the stage was told of the closed figure there, which stood over it) */
   function chartTaken() { const { hand } = print(); if (hand && on()) print().standsAt(ask.clampPatZoom(hand.zoom), [0, 0]); }
@@ -91,7 +91,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
       const { hand } = print();
       const now = { zoom: page.view.patZoom, off: disc.placed().off }, kappa = kappaOf(), less = lessOf(hand, kappa, now);
       if (isNone(hand, now) || calmMotion()) { goTo(less(1)); isBack(); return 0; }
-      const s = Math.min(BACK_MOST, BACK + BACK_FAR * farOf(hand, kappa) + BACK_FAR * Math.abs(Math.log(now.zoom / hand.zoom)));
+      const s = Math.min(BACK_MOST, BACK + BACK_FAR * wayOf(hand, kappa) + BACK_FAR * Math.abs(Math.log(now.zoom / hand.zoom)));
       goHome({ at: nowMs(), ms: 1000 * s, less, gone: 0 });
       request();
     }

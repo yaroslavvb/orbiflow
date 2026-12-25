@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { apart, clock, drag, notches, openSheet, reader, swipe, twoFingers } from './_open-hand-helpers.js';
 import { farOf } from '../src/open-hand.js';
 import { restand, shift, standAt } from '../src/model.js';
-import { mul, rot, tx } from '../src/hyp.js';
+import { apply, mul, rot, tx } from '../src/hyp.js';
+import { locate } from '../src/tile-locate.js';
 
 const KAPPA = { H: 1, E: 0, S: -1 };
 /** A place of the pane by its way from the middle, and how far the picture has gone under the hand. */
@@ -74,6 +75,19 @@ test('a pointer that is held as the tile begins to fold is let go of, and turns 
   }
 });
 
+/**
+ * Is it the picture of before, whatever it is called? The tile that a place of it lies in is there in both, of one kind and with its middle at one place. (restand of model.js asks for a tile by its matrix. On
+ * 22∗3 a mirror goes through the tile: it has two of them, and the walk may come by the other one)
+ */
+function onePicture(m, was) {
+  const { st } = m, { view, root } = st, spots = Array.from({ length: 24 }, (_, k) => { const r = 0.12 * (k + 1), a = 2.4 * k; return [r * Math.cos(a), r * Math.sin(a), Math.hypot(1, r)]; });
+  const tiles = () => spots.map((p) => { const q = locate(m.geo, p); return [q.y, ...apply(q.M, m.geo.hex[q.y].centre)]; }), now = tiles();
+  st.root = was.root; standAt(m, was.view);
+  const then = tiles();
+  st.root = root; standAt(m, view);
+  return now.every((q, k) => q.every((v, i) => Math.abs(v - then[k][i]) < 1e-4 * then[k][3]));
+}
+
 test('a hand that has gone six units and brought it nearer comes home to the very view, tile, size and middle that were there before it', () => {
   for (const sig of ['3333', 'o3', '22*3', '*238c', 'oo', '442', 'o', '**', '532', '*4.']) for (const tile of [0, 0.7]) {
     // (he has slid the Pattern a little, and its view is told from a tile that is not the nearest any more: of itself it would not be told from that one again)
@@ -88,7 +102,7 @@ test('a hand that has gone six units and brought it nearer comes home to the ver
     const { nameAgain } = S.parts.pane; let one = null;
     S.parts.pane.nameAgain = (name) => {
       const { st } = S.m, { view, root, colorPerm } = st;
-      one = S.m.kind === 'H' ? restand(S.m, was.view, was.root, 1e-5) && String(st.colorPerm) === String(perm) : was.view.every((v, i) => Math.abs(v - st.view[i]) < 1e-9);
+      one = S.m.kind === 'H' ? (restand(S.m, was.view, was.root, 1e-5) && String(st.colorPerm) === String(perm)) || (!perm && onePicture(S.m, was)) : was.view.every((v, i) => Math.abs(v - st.view[i]) < 1e-9);
       if (S.m.kind === 'H') { Object.assign(st, { root }, colorPerm && { colorPerm }); standAt(S.m, view); }
       nameAgain(name);
     };
