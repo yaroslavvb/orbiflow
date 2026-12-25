@@ -250,6 +250,7 @@ export function createPageCamera({ page, ask, parts }) {
   function slideDisc(from, to, batch, anew, sample, anchor) {
     const [a, b] = [from, to].map((z) => inPattern(fromDisc(z[0], z[1])));
     if (!(a[2] >= 1) || !(b[2] >= 1) || !Number.isFinite(a[2] + b[2])) return false;
+    if (sample && onSheet()) sample.left = parts.loop.torusPrint.eyeNow();
     const deep = disc.deep();
     if (deep) return slideDeep(deep, a, b, batch, anew, sample);
     const side = anchor ? null : aimedDisc(!(to[1] - from[1] > Math.abs(to[0] - from[0])));
