@@ -6,7 +6,7 @@ import { eyeLeft, printedUnfold } from './printed-unfold.js';
 import { figureOf, isDiscShape, printedShape } from './printed-shapes.js';
 import { PAINTED, isPainted, sheetKeyOf } from './skin-sheet.js';
 import { I3, PLANES, kindOf, sameView } from './three-planes.js';
-import { nameView, refreshView } from './model.js';
+import { comeBack, nameView, refreshView } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { flatFit, FRIEZE_PERIOD, FRIEZE_STRIP_SCALE } from './euclid-rosette.js';
 import { modelOf } from './flat.js';
@@ -315,7 +315,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (!from) return flat() ? standing(draw) : draw();
     const m = page.view.m, { st } = m, was = st.view;
     st.view = from; refreshView(m);
-    try { return standing(draw); } finally { st.view = was; refreshView(m); }
+    try { return standing(draw); } finally { st.view = was; refreshView(m); comeBack(m); }
   }
   /**
    * How the Pattern stands in its pane, for the sheet to come to lie on it: how near it is, and where its middle is (disc.js, placed). meets: does it? The stage unfolds onto the two discs, the plane

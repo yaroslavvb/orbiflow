@@ -15,7 +15,7 @@ import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, CO
 import { defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
 import { tileHere, locate } from './tile-locate.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
-import { combine3 } from './gl-math.js';
+import { combine3, inv3, sameMat9 } from './gl-math.js';
 import {
   isFlat, defaultFlat, piecesFlat, canCutFlat, findArcFlat, cutFlat, joinFlat,
   setLengthFlat, setTwistFlat, move, modelOf, FLAT_LEN_MIN, FLAT_LEN_MAX,
@@ -442,6 +442,16 @@ const funnelAtMiddle = (m) => {
 
 /** This is the view that `cam` stands for: the tile lists step on from their last one while they find it here (tiler.js, update). */
 const expectView = (m) => { m.geo._expectedView = m.st.view.slice(); m.geo._expectedRoot = m.st.root; };
+/**
+ * The page's own view stands again, after a picture that was drawn from another place, with the same tile at its root (torus-print.js, through): the camera, which the tiles were counted by there, comes back with it. Until Fri 25 Dec 2026 it
+ * stayed, the next step of a hand was added to it, and the Pattern at the end of Unfold had the marks of another place.
+ */
+export function comeBack(m) {
+  const { st, geo } = m;
+  if (m.kind !== 'H' || !geo?.cam || !geo._expectedView || geo._expectedRoot !== st.root || sameMat9(geo._expectedView, st.view)) return;
+  geo.cam = tidyHigh(mul(mul(st.view, inv3(geo._expectedView)), geo.cam));
+  expectView(m);
+}
 /** The picture is put where the view says, and its geometry expects it there, so that the tiles laid so far are kept (tile-set.js, TileSet). */
 export function standAt(m, view) {
   m.st.view = view;
