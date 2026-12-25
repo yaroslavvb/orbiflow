@@ -104,10 +104,13 @@ export const atlasStretch = (Rpx, dpr, bakeSize, bakeZoom, domain = null) => Mat
  * domain in the middle has it, smaller in every copy further out, and the other painter 11 px wherever there is the room
  * (his note of Fri 11 Dec 2026, 22:04: "If I zoom out, the, the outline of the thing just appears and disappears"). So
  * over the last third of that zoom a band goes from the one width to the other. At zoom 1 and below nothing changes.
+ * finer: a part of a picture that the Surface wears, painted so many times as large (disc.js, setPart). That one is drawn at
+ * zoom 1, so here too the bands are as wide as the atlas has them, and all from the field, whose edges are sharp at any size.
  */
-export function bandLaw({ chartId, Rpx, zoom = 1, dpr, bakeSize, bakeZoom, atlasRpx, domain = null }) {
+export function bandLaw({ chartId, Rpx, zoom = 1, finer = 1, dpr, bakeSize, bakeZoom, atlasRpx, domain = null }) {
   const most = Math.max(1, zoom);
   if (straightId(chartId)) return [1, 1, most, atlasRpx];
+  if (finer > 1) return [0, 1, 1, atlasRpx];
   const s = atlasStretch(Rpx, dpr, bakeSize, bakeZoom, domain), one = s / zoom, from = one < 1 ? Math.max(2 / 3, one) : 2 / 3;
   if (!(s > from) || from > 0.97) return null;
   const t = Math.min(1, (s - from) / (1 - from));

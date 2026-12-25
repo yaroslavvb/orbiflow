@@ -67,6 +67,9 @@ export const isStrands = (kind) => FAMILY[kind] === 'strands' || !(kind in FAMIL
 export const usesScrollLayout = (kind) => FAMILY[kind] === 'copies';
 /** … and a scroll in each: the Scrolls, and the Clocks, which alone animate the fill. */
 export const usesClockCopies = (kind) => usesScrollLayout(kind) && kind !== 'draw';
+/** Of those the Scrolls stand still. The Clocks, and what he drew, go on by themselves while the pattern stands, as a flow does. */
+const STANDS = { scrolls: true };
+export const runsOn = (kind) => isFlow(kind) || (usesScrollLayout(kind) && !STANDS[kind]);
 /** The prints that an assignment of "Time + Color" is live for (the Scrolls stand still, and take its colours alone). */
 export const takesTc = (kind) => kind === 'jets' || usesScrollLayout(kind);
 

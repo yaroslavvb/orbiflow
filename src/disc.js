@@ -48,7 +48,7 @@ import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
 import { isHalfPlane } from './plan-pattern.js';
 
-const TAU = 2 * Math.PI;
+const TAU = 2 * Math.PI, MIDDLE = Object.freeze([0, 0]);
 
 export const PAT_TIER_FACTORS = [1.0, 0.85, 0.74];
 export const PAT_MAX_SIDE = 1200;
@@ -74,7 +74,7 @@ const hasChosen = (o, selC, selK) => selC.size > 0 || selK.size > 0 || !!(o.mark
 const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) && cones.length > 0;
 
 export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null } = {}) {
-  const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, D.kind === 'H' || D.kind === 'E' ? z : Math.min(8.0, z)) : 1);
+  const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, aside || D.kind === 'H' || D.kind === 'E' ? z : Math.min(8.0, z)) : 1);
   let deepState = null;
   // Where a zoom about another place than the middle has brought the picture, and the deep camera, are the Pattern's own. While the disc paints what the Surface wears (torus-print.js, lay) they are put
   // aside, and that picture has its middle in the middle: the figure reads it so, and wore other parts of the pattern than belong there. { off, deep }, or null.
@@ -294,7 +294,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   let W = 2, H = 2, openW = 2, dpr = 1, cx = 1, cy = 1, RpxBase = 1, Rpx = 1;
   let viewOffX = 0, viewOffY = 0; // screen-space chart center offset in units of RpxBase for pure Euclidean zoom
   let rectLeft = 0, rectTop = 0, sizeDirty = true, rectDirty = true;
-  const hasViewOffset = () => (D.kind === 'H' && !straightRim(D.chart))
+  const hasViewOffset = () => !!aside || (D.kind === 'H' && !straightRim(D.chart))
     || (D.kind === 'E' && (D.euclidChart !== 'plane' || D.euclidSubtype === 'rosette'));
   const fitWidth = () => (isOpenCenteredView({
     kind: D.kind,
@@ -386,6 +386,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const isSphereChartName = (c) => flatSphereDisc(c) || SPHERE_CHARTS.includes(c);
   const sphereGeom = () => {
     const G = asElsewhere(sphereChartGeom(D.sphereChart, W, H, D.peircePan, D.zoom, fitWidth()));
+    if (aside) { G.cx = cx; G.cy = cy; }                  // (a part of what the figure wears: setPart)
     if (G.chartId === GLOBE_ID && flatSphereDisc(D.sphereChart)) {
       return {
         ...G,
@@ -497,6 +498,17 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     deepState = null;
     bumpLayout();
     syncUhpViewport();
+  };
+  /**
+   * Put aside, the disc paints a part of the picture that the figure wears (torus-print.js, paintPart), `finer` times as large as the picture itself is painted: the picture's own middle stands `off` from the pane's then, in
+   * the radius that the disc has at zoom 1. What a painter holds to so many px is as wide on the figure as in the picture itself: it has `finer` times as many here (chain-gl-layers.js, pen). Without a word: all of the picture.
+   */
+  D.finer = 1;
+  D.setPart = (finer = 1, off = MIDDLE) => {
+    if (!aside) return;
+    D.finer = finer;
+    [viewOffX, viewOffY] = off;
+    bumpLayout();
   };
   /** The disc is the Pattern's again, in the chart that it is in now and so near. */
   D.takeBack = (zoom) => {
@@ -1091,7 +1103,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       o: { ...o, ground, edge, ink, mirrorInk: o.mirrorInk || mirrorInk(dark, false) },
       canonScene: o.sphereCanonScene, viewS, W, H, fitW: fitWidth(), dpr, cx, cy, Rpx, RpxBase,
       sphereChart: D.sphereChart, peircePan: o.peircePan || D.peircePan, zoom: o.zoom || D.zoom,
-      motion: f.effMotion, isPhone: phoneForGlobeDraw(),
+      motion: f.effMotion, isPhone: phoneForGlobeDraw(), worn: !!aside,
     });
     if (!drewSphereGL) return false;
     countSphereGL(o, f);
@@ -1528,7 +1540,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         motion: effMotion, cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
         funnels, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, sceneIdeal: sc.ideal || null, marksOff: !!marksOff,
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
-        gap: o.gap || 0.5, levelGap: o.levelGap || 0,
+        gap: o.gap || 0.5, levelGap: (o.levelGap || 0) / D.finer, finer: D.finer,
         chart, uhpAngle, lod, drsTier, sceneR: o.sceneR || 0, magnify: o.kind === 'E' && D.euclidSubtype === 'wallpaper',
         captureSharp: !!o.captureSharp, px: o.px || null,
       };
@@ -1832,7 +1844,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (!domainGLPass || !domainGLPass[what] || !opts) return false;
     ensureSize();
     return !!domainGLPass[what]({
-      W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, uhpAngle: D.uhpAngle,
+      W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, finer: D.finer, uhpAngle: D.uhpAngle,
       ...opts,
     });
   };

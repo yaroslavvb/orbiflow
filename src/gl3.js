@@ -10,6 +10,7 @@
 //   S.frame(centre, radius, immediate)   what must stay in view (eased)
 //   S.render()                draw now;  S.resetView();  S.ok (false without WebGL2)
 //   S.setFine(k, canvas)      one of the sharp pictures that a figure at rest is read off (fine-coat.js); null gives back the k-th and all after it
+//   S.setPart(k, canvas, n)   the k-th of n finer parts of the picture that what lies open wears (open-picture.js, finerParts); null gives them all back;  S.wearParts()  all are there, and are worn: where they lie is told with the journey
 //   S.figurePx()              how many pixels of the canvas the figure's own radius has, as the eye stands
 //   S.whenLarger(px, fn)      fn is called once, when the figure is drawn with more of them than that
 //   S.side()                  the shorter side of the stage, CSS px
@@ -65,7 +66,7 @@ import { cardIsBusy, turnsOf } from './first-draw.js';
 import { openCanvasBounds } from './open-space.js';
 import { boxOnItsWay, heldPlace, onItsWay } from './picture-place.js';
 import { createLastPicture, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
-import { TORUS_UNIT, fluidTile, createFineTiles, createTorusTile } from './gl3-torus-tile.js';
+import { TORUS_UNIT, fluidTile, createFineTiles, createFinerTiles, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
 import { createSkinWear } from './skin-shaders.js';
 import { skinStart } from './skin-print.js';
@@ -223,7 +224,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.getGpuMetrics = () => null;
   S.resetGpuMonitor = () => {};
   S.setTheme = (t) => { Object.assign(S.theme, t); };
-  S.setTorusTile = S.setSkin = S.setFine = S.keepLast = S.dropLast = () => {};
+  S.setTorusTile = S.setSkin = S.setFine = S.setPart = S.wearParts = S.keepLast = S.dropLast = () => {};
   S.figurePx = S.side = () => 0; S.whenLarger = () => {};
   S.card = () => '';
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
@@ -502,6 +503,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.dropLast = () => { letGo(); moves = null; request(); };
   let sharp = null;
   S.setFine = (k, picture) => { if (picture) { if (ensureGl()) (sharp ??= createFineTiles(gl)).put(k, picture); } else sharp?.drop(k); };
+  let finer = null;
+  S.setPart = (k, picture, n) => { if (picture) { if (ensureGl()) (finer ??= createFinerTiles(gl)).put(k, picture, n); } else finer?.drop(); };
+  S.wearParts = () => finer?.wear();
   S.figurePx = () => { ensureSize(); return (canvas.height / 2) * zoom * Math.cos(FOV / 2) / 1.02 / Math.max(1, 1 / Math.min(1, openW > 2 && rectH > 2 ? openW / rectH : canvas.width / Math.max(1, canvas.height))); };
   S.side = () => { ensureSize(); return Math.min(rectW, rectH); };
   let larger = null;
@@ -522,7 +526,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     request();
   };
   /** What the program that wears the print is told of it: the pixels of the picture being drawn to a CSS pixel, and the most that a line may be wide, which grows as the figure is brought near and does not shrink with it, as in the Pattern. */
-  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key), sharp, runs: fluidInk });
+  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key), sharp, finer, runs: fluidInk });
   // The figure's sheets that are no balls, coarse (gl3-mesh.js, shadeOf). One hides a point when it is nearer to the eye by
   // more than a corner's bead stands out of its own sheet.
   let shade = null;

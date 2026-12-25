@@ -349,6 +349,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   }
   /** May this picture be drawn from a field? (getOrBakeEntry says which are.) Then it is the other painter's until chain-gl has the fields' programs. */
   const mayField = (opts, domain) => domain.kind === 'H' && (straightRim(opts.chart) ? !domain.hasFunnel : opts.marks === false) && !domain.colorSym && flag('domain.gl.bands');
+  const hasField = (opts, domain) => !!domain && mayField(opts, domain) && !!fieldBandsOf({ ...opts, cones: null }, true) && canRenderField();
   const awaitsField = (opts, domain) => mayField(opts, domain) && !!chainGL && !!chainGL.prepareFields && canRenderField() && chainGL.prepareFields(onShadersReady) === null;
   const canDraw = (opts, domain) => canRenderDomainGL(opts, { gl, chainGL, domain }) && (opts.kind !== 'H' || !awaitsField(opts, domain));
 
@@ -545,8 +546,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const dpr = dprOf(opts), bakeSize = resolvedBakeSize(opts), G = chartGeomOf(opts);
     if (opts.kind === 'H') {
       if (G.chartId === UHP_ID) return false; // UHP top can magnify arbitrarily
-      const dom = resolveDomain(opts);
-      return atlasStretch(midRpx(G), dpr, bakeSize, computeHypBakeZoom(dom), dom) <= 1;
+      const dom = resolveDomain(opts), { finer = 1 } = opts;
+      // (a part of a picture that the Surface wears, disc.js, setPart: where the bands come from a field they are sharp at any size, and it is drawn by whoever drew that picture. The other painter has them wider in the far copies)
+      return atlasStretch(midRpx(G) / (finer > 1 && hasField(opts, dom) ? finer : 1), dpr, bakeSize, computeHypBakeZoom(dom), dom) <= 1;
     }
     if (opts.kind === 'E') {
       if (lawOf(opts)) return true;
@@ -940,7 +942,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           mirrorInk: straightId(G.chartId) && opts.marks !== false ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null,
           // (a tint goes with the disc alone: Klein's chart is twice as large in the middle, so that there the atlas's
           // bands are the wider ones, and nothing laid over them would hide them)
-          bandLaw: entry.fields && !(entry.tinted && G.chartId === KLEIN_ID) ? bandLaw({ chartId: G.chartId, Rpx: G.Rpx, zoom: G.zoom, dpr, bakeSize, bakeZoom: entry.bakeZoom, atlasRpx: entry.atlasRpx, domain }) : null,
+          bandLaw: entry.fields && !(entry.tinted && G.chartId === KLEIN_ID) ? bandLaw({ chartId: G.chartId, Rpx: G.Rpx, zoom: G.zoom, finer: opts.finer, dpr, bakeSize, bakeZoom: entry.bakeZoom, atlasRpx: entry.atlasRpx, domain }) : null,
         });
         if (!targetFbo) psoWarmedH = true;
       }

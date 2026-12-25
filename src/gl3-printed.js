@@ -22,6 +22,7 @@ import { TINT, TINTS, tintsOf, tintTable } from './body-tints.js';
 import { featuresOf } from './model.js';
 import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
+import { PARTS, WORN } from './open-picture.js';
 import { PRINT_TONE } from './unfold-look.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -215,6 +216,10 @@ uniform mat3 uSource;
 uniform float uDiscReach, uLens, uNear, uPole, uFineLens;
 uniform vec2 uHeld;                                       // 1 where a flat picture ends at its edge, across a strip and round a rosette, and does not begin again there
 uniform highp sampler2D uFine;
+// The finer parts of that picture, of what lies open and has been brought nearer (open-picture.js, finerParts): how many; the middle of each in the picture, and its corner among the others in uFine; from there to the part, of its
+// own side, by columns; one over how many stand beside one another and one over another in uFine, and whether the picture begins again beside itself.
+uniform int uParts;
+uniform vec4 uPartAt[${PARTS}], uPartBy[${PARTS}], uPartsIn;
 ${POLE_GLSL}
 /** Where the print is read of a place of the picture: a place of the plane, or of Poincare's disc. */
 vec2 readAt(vec2 p) {
@@ -384,6 +389,21 @@ vec4 skinTile() {
   else if (uBare > 0.) printed = mix(1., c.a, uBare);
   return c;
 }
+/** What the picture has at that place, off the part of it that has the place farthest within; by its border the picture itself comes in again, and that is all there is where no part reaches. */
+vec4 finely(vec4 there, vec2 at) {
+  if (uParts == 0) return there;
+  // (how it changes from pixel to pixel is taken here, before one pixel goes another way than the next)
+  vec2 ax = dFdx(at), ay = dFdy(at), from = vec2(0.);
+  float much = 0.;
+  mat2 by = mat2(1.);
+  for (int i = 0; i < uParts; i++) {
+    vec2 d = at - uPartAt[i].xy, p = mat2(uPartBy[i])*(d - uPartsIn.zw*floor(d + .5));
+    float has = 1. - smoothstep(${WORN[0]}, ${WORN[1]}, max(abs(p.x), abs(p.y)));
+    if (has > much) { much = has; from = uPartAt[i].zw + .5 + p; by = mat2(uPartBy[i]); }
+    if (much >= 1.) break;
+  }
+  return much > 0. ? mix(there, textureGrad(uFine, from*uPartsIn.xy, (by*ax)*uPartsIn.xy, (by*ay)*uPartsIn.xy), much) : there;
+}
 // The print as a picture. The closed figure reads the nearest copies (uNear 1), and the tile, once it is flat, itself: a band is as
 // wide in the picture as so many pixels at the most, and so not quite as wide in every copy. It goes over from the one to the
 // other while it opens, where nobody sees it.
@@ -392,7 +412,7 @@ vec4 printTile() {
   if (uSkin > 0) return skinTile();
   vec3 q = uSheet && uFrame.z < 0. ? ballAt(vPic) : vec3(0.);
   vec2 at = sampleAt(uSheet && uFrame.z < 0. ? q.xy/(1. + q.z) : vCol.rg);
-  vec4 there = texture(uTorus, at);
+  vec4 there = finely(texture(uTorus, at), at);
   if (max(uNear, uCrisp) <= 0.) return there;
   // (a triangle's inside is a mix of its corners' vectors here as well: of their places in the picture, a line had teeth far from the picture's middle, one to a triangle)
   vec2 near = vNear.xy/(vNear.z + sqrt(max(0., vNear.z*vNear.z - dot(vNear.xy, vNear.xy))));
@@ -588,8 +608,9 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   // and, while the last picture goes, that under them: so much of it has gone, frame.gone)
   // chosen: which ends of a figure that is cut are chosen: their cuffs are lit.
   // sharp: the textures of the pictures that a figure at rest is read off (frame.fine: which part of it is read in which, and how)
+  // finer: the texture of the finer parts of what lies open (frame.parts: where each lies in the picture)
   // over: how much of the bare figure is to stand over this one. runs: the picture is the Jets' own canvas
-  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null, over = 0, runs = false } = {}) {
+  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null, finer = null, over = 0, runs = false } = {}) {
     const { shape, t, tile, plain } = frame, copy = tile > 0, opens = !!shape.opens, shut = shutLeft(frame);
     if (shut) {
       draw({ ...frame, shape: shape.closed, t: 1 }, c, w, h, common, openW, { wear, px, near, theme, chosen, runs });
@@ -622,7 +643,14 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (u.uSide) gl.uniform1i(u.uSide, shape.side || 0);
     if (u.uTurning) gl.uniform1i(u.uTurning, 0);
     gl.uniform1i(u.uTorus, unit);
-    if (u.uFine) { gl.uniform1i(u.uFine, unit); gl.uniform1f(u.uFineLens, 0); }
+    const parts = !t && !plain && !wear?.on && finer?.grid && frame.parts?.length ? frame.parts : null;
+    if (u.uFine) { gl.uniform1i(u.uFine, parts ? finer.unit : unit); gl.uniform1f(u.uFineLens, 0); gl.uniform1i(u.uParts, parts ? parts.length : 0); }
+    if (parts) {
+      const [across, down] = finer.grid, [endsU, endsV] = frame.cell?.ends || [0, 0], again = frame.cell?.inverse ? 1 : 0;
+      finer.bind();
+      gl.uniform4fv(u.uPartAt, parts.flatMap(({ mid }, k) => [...mid, k % across, Math.floor(k / across)])); gl.uniform4fv(u.uPartBy, parts.flatMap(({ by }) => by));
+      gl.uniform4f(u.uPartsIn, 1 / across, 1 / down, again * (1 - endsU), again * (1 - endsV));
+    }
     // (as the closed donut has them, which the stage draws itself: gl3.js. Read otherwise as it began to open, they went soft in one picture. On the tile the Pattern's own follows)
     if (u.uCrisp) gl.uniform1f(u.uCrisp, runs && !copy ? smooth((t - 0.35) / 0.4) : 0);
     gl.uniform4f(u.uRoll, 0, 1-f.face, 0, 0);
@@ -704,7 +732,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       }
       const all = () => {
         if (worn) drawParts(dress(m, shape, wear.rule), ({ start }) => wear.from(u, start));
-        else if (frame.fine && sharp?.sound(frame.fine.pictures.length)) {
+        else if (!parts && frame.fine && sharp?.sound(frame.fine.pictures.length)) {
           const { pictures } = frame.fine;
           let on = -1;
           gl.uniform1i(u.uFine, sharp.unit); gl.uniform1f(u.uNear, smooth((t - 0.35)/0.4));

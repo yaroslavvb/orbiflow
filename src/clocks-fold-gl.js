@@ -365,8 +365,9 @@ function createFoldPainter(gl, P) {
  *   closed    the surface has no open end: the far copies merge into a ring at a round rim
  *   mirrors   the mirrors' lines are this painter's to draw
  */
-export function foldPicture({ set, G, T, W, H, dark, bg, still, cls, expo, closed, mirrors }) {
+export function foldPicture({ set, G, T, W, H, dark, bg, still, cls, expo, closed, mirrors, finer = 1 }) {
   if (!canFold(set, G) || !bg) return null;
+  if (finer > 1) { G = { ...G, cx: G.cx / finer, cy: G.cy / finer, Rpx: G.Rpx / finer }; W /= finer; H /= finer; }
   const round = G.chartId === DISC_ID || G.chartId === KLEIN_ID;
   const ring = closed && round && set.cover > 0 ? clockRimRing({ cx: G.cx, cy: G.cy, Rpx: G.Rpx, klein: G.chartId === KLEIN_ID }, set.r, FOLD_LEAST, FOLD_DOT_FULL, W, H) : null;
   return { set, G, W, H, dark, bg, still, cls, expo, mirrors: !!mirrors, over: false, seeds: seedsOf(set, G, T, W, H), ring };
