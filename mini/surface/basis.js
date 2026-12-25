@@ -64,12 +64,11 @@ export function smallerBasis(G, { gens, relations }) {
   // Every map to Z/2 has to remain visible, so the parities of the new
   // generators and the relations together have to span all bits.
   const parity = (word) => word.reduce((bits, l) => bits ^ (1 << (Math.abs(l) - 1)), 0);
-  const span = (words, start) =>
-    words.map(parity).reduce((s, v) => (s.includes(v) ? s : [...s, ...s.map((x) => x ^ v)]), start);
+  const span = (words) =>
+    words.map(parity).reduce((s, v) => (s.includes(v) ? s : [...s, ...s.map((x) => x ^ v)]), [0]);
   const product = isometries(G, gens);
-  const even = span(relations, [0]);
   for (const words of candidates(gens)) {
-    if (span(words, even).length < 2 ** gens.length) continue;
+    if (span([...relations, ...words]).length < 2 ** gens.length) continue;
     const smaller = words.map((word, i) => {
       const matrix = product(word);
       return { name: letterName(i), word, matrix, what: describeIso(G, matrix) };
