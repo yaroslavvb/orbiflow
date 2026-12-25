@@ -28888,3 +28888,38 @@ In the third:
 **Not tried.** His iPads and his phones, Safari itself, a real finger, two real fingers on a trackpad, a pencil, a screen at 120 Hz.
 
 **Waiting for his look** · the iPad and the M5, in Chrome: drag, flick and pinch at the flat tile and among the copies, then press Play each way, on [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&print=pebbles&tab=surface&unf=0.5), [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=quotient&tab=surface&unf=0.75), [`442` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tab=surface&unf=0.75), [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=pebbles&tab=surface&unf=0.5) and [`ooo` in Plain](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=quotient&coat=plane&tab=surface&unf=1).
+
+## Thu 24 Dec 2026, 12:10, 15:10 and 15:12, spoken · n-1224-121001, n-1224-151208, n-1224-151039 · Orbiflow Mini: the mouse's wheel zooms, and View keeps its place · Hub #571
+
+> Feedback to OrbiFlow Mini. The scroll wheel on the mouse should … zoom in instead of the current behavior, which scrolls. So basically, OrbiFlow Mini user interface should match the full.
+
+(12:10. Again at 15:12: "The mouse wheel should zoom in instead of scrolling up and down".)
+
+> Feedback for Orbiflow Mini. It looks like, some of the views like, pebbles and quotient, they're hard-coded to band, but I want to keep the original choice so I can … be able to select how I view them. This is under 642 on Orbiflow Mini.
+
+(15:10.)
+
+**Telemetry**
+
+- 12:10: Chrome on a Mac, Mini build `adeef51f`, on Spacesheep: `iii`, `*642` and `*2222` in the Jets, with a wheel. Nearest episode 41146.
+- 15:10: Chrome on a Mac, Mini build `f668ca03`, on Spacesheep: `*642`. In order: the Clocks, the Pebbles, the Jets and the Clocks on the disc, then the Band chosen for the Jets, then the Quotient, the Clocks and the Jets on the band, four times to and fro, and the Quotient again. No view was chosen after the band. Nearest episode 41509.
+- 15:12: the same page, `ooo`, a wheel. Nearest episode 41520.
+
+- His mouse, as the full app wrote it down that day (episodes 41321 to 41339): a slow notch is 4 px, and a quick spin comes in steps of 43, 414 or 565 px, one to a picture.
+
+**Class.** 1. What the wheel of a mouse and two fingers on a trackpad do, as Chrome, Firefox and Windows tell of them, with and without a key, on a page of any size. 2. A key keeps its place: every key of the toolbar, over every print.
+
+**Built.**
+
+- **A notch zooms**, by 15 %, about the place under the pointer, and with Shift it turns by 15°, as in the full app. Mini knew a wheel by the size of its step in pixels, and Chrome on a Mac makes four pixels of a notch, so it was taken for two fingers. It goes by the older count now, 120 to a notch, that browsers still give; two fingers have three of it to a pixel. Notches that come one by one make an even zoom, through three stages of 52 ms as in the full app.
+- **A slide stays a slide** when Cmd, Ctrl or Shift comes down while it runs out, as in the full app since his note of Wed 9 Dec, 10:31.
+- **View and Layers keep their places.** No print is tied to the band. But the Pebbles and the Quotient stand still, so Time + Color has nothing to offer there; its key went away and the two beside it moved into its place. A press where View had stood opened Layers, and no view could be chosen. The place stays empty now, as in the full app.
+- **In the list of views the arrow down goes to the next one.** It opened the settings and lost the keyboard's place.
+
+**How it was checked.** Unit tests send the notch of Chrome on a Mac (slow, quick, and his spin), of Windows, of Firefox and of a fine wheel; two fingers on a page that a pinch has magnified up to four times; a key and a pinch in the middle of a slide. The browser probe of Mini's view looks where the keys stand over all four prints, and fails on the page before. A second reader found the magnified page: my first rule zoomed there under two fingers.
+
+**Left.** At another size of the page (Cmd and +) a quick spin of a mouse slides now and then, in the full app too. A mouse's tool that sends whole lines, exactly 40 px a notch, is taken for two fingers.
+
+**Not tried.** A real mouse; Safari, which tells of a mouse as of two fingers, so there a wheel slides the picture in Mini as in the full app; Firefox itself.
+
+**Waiting for his look** on the laptop: [`*642` in the Quotient](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=quotient&chart=band): turn the wheel over the picture, then press View, the second of the three keys, and choose the disc.
