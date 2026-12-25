@@ -1216,10 +1216,12 @@ export function createChainGL(overlayCanvas, opts = {}) {
     }
     entry = { collapsed: false, tiny, mid, lo, hi, hiFactor, ...bounds, centerPt };
     polyCache.set(poly, entry);
+    if (finerLeft < Infinity) finerLeft = 0;
     return drawnNow(entry);
   }
 
-  // How many more points of finer strips the picture in hand may make: FINER_A_PICTURE while the view moves, and all that it wants at rest (drawFrame) and in a cell's picture.
+  // How many more points of finer strips the picture in hand may make: FINER_A_PICTURE while the view moves, none once it has made a strand's first strips (as this painter takes over from the folding one, in the middle of a zoom of ∗237:
+  // 19 ms with both, Fri 25 Dec 2026), and all that it wants at rest (drawFrame) and in a cell's picture.
   let finerLeft = Infinity;
   function finerCurveOf(poly, isEuclid, within) {
     const got = (isEuclid ? subdivideE2 : subdivideH2)(poly, { within });

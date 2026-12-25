@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { mulSO3, transpSO3, rodriguesSO3, logSO3, sphereDeltaOmega, chooseSphereBlurPlan, directSphereTaps, directSphereRotations, sphereTurnBank, globeMapWindow, chooseChartBlurTaps, sphereShutterMoments, SPHERE_MAX_TAPS, SPHERE_CHART_MAX_TAPS } from '../src/sphere-shutter.js';
-import { traceSphereRibbonOnFace, buildDashedRibbons } from '../src/sphere-cube-faces.js';
+import { traceSphereRibbonOnFace, buildDashedRibbons, emitSpherePolyTris, subdivideSphereSmooth } from '../src/sphere-cube-faces.js';
 import { createSphereCubemapPass, sheetInk, ballInk } from '../src/sphere-gl.js';
 import { makeModel, parseSignature } from '../src/model.js';
+import { printOf } from '../src/prints.js';
 import { collarsSphere, sceneSphere } from '../src/sphere.js';
 import { sphereChartGeom, sphereScaleAt, sheetOf, isSheetChart, unprojectSphere, onKnot } from '../src/sphere-chart.js';
 import { standSphere } from '../src/sphere.js';
@@ -1038,4 +1039,19 @@ test('sphere-gl: warmPipelines and z=1 render pre-allocate zoom and motion targe
   }
   assert.equal(createdBuf - bufBeforeTurn, 0, 'deep-zoom Play reuses marksZoomVbo warmed by warmMarks');
   assert.equal(drawZoomCalls, 2, 'deep-zoom Play rebakes only on first motion marks transition, not every rotating frame');
+});
+
+test('sphere-gl: the triangles that a stone of a ball is filled with meet side to side, so no ground shows between two of them', () => {
+  let halved = 0;
+  for (const sig of ['532', '*532', '432', '*432', '332', '3*2', '222', '33', 'x']) for (const poly of Object.values(printOf(makeModel(sig), {}, 'pebbles')).flatMap((g) => (g?.strands ? [...g] : [])).filter((p) => p.look === 'fill')) {
+    const line = subdivideSphereSmooth(poly, true, 0.02), arr = [], once = new Map(), nameOf = (p) => p.map((v) => v.toFixed(9)).join();
+    emitSpherePolyTris(arr, line, null, [1, 1, 1, 1]);
+    const corners = Array.from({ length: arr.length / 7 }, (_, i) => nameOf(arr.slice(7 * i, 7 * i + 3)));
+    halved += corners.length / 3 - (line.length - 2);
+    // (a side of a triangle is that of its neighbour the other way round, or a piece of the outline)
+    corners.forEach((a, i) => { const b = corners[i % 3 === 2 ? i - 2 : i + 1]; if (!once.delete(`${b} ${a}`)) once.set(`${a} ${b}`, 1); });
+    const own = line.map(nameOf), outline = new Set(own.flatMap((a, i) => { const b = own[(i + 1) % own.length]; return [`${a} ${b}`, `${b} ${a}`]; }));
+    assert.equal([...once.keys()].filter((side) => !outline.has(side)).length, 0, `${sig}: sides that no other triangle has, of ${corners.length / 3} triangles`);
+  }
+  assert.ok(halved > 100, `${halved} more triangles than the outlines ask`);
 });
