@@ -7,6 +7,7 @@
 //
 //   roundPicture(shape, tile, by)   shape: as it opens (open-unfold.js), in the disc or on the globe; tile: how much of the copies' way is made; by: how a hand has turned the globe (open-hand.js)
 //        -> { chart, zoom, from, cell }, as the stage is laid for it (torus-print.js, layOut). from: the view that it is seen from; cell.seen: how the tile's own places are seen there
+//   inkOf(view, copies)             of copies in the hyperbolic plane that are all alike, where the one lies that is nearest the middle of the picture: each may be read there. view: how the tile's own places are seen in it
 
 import { LANDS } from './printed-unfold.js';
 import { I3, PLANES, apply, mul } from './three-planes.js';
@@ -55,6 +56,16 @@ function asideOf({ near, goes, camera }, tile, far) {
   if (!off) return HERE;
   const turns = Math.ceil((2 * Math.PI * Math.sinh(off)) / STEP), a = (2 * Math.PI * Math.round((Math.atan2(eye[5], eye[2]) * turns) / (2 * Math.PI))) / turns;
   return { seen: plane.toOrigin([Math.sinh(off) * Math.cos(a), Math.sinh(off) * Math.sin(a), Math.cosh(off)]), off };
+}
+
+/**
+ * In the picture of the pattern the middle is finest, and by the rim a tile has a few pixels. With no hand the tile itself lies nearest the middle. A hand slides it to the rim, and copies that were read there were a blur, and
+ * grey in the Jets (3333 and oo, four units out, while the last copies come: found Fri 25 Dec 2026).
+ */
+export function inkOf(view, copies) {
+  let own = copies.at(0, 1), least = view[8];
+  for (let i = 1; i < copies.count; i++) { const M = copies.at(i, 1), high = view[6] * M[2] + view[7] * M[5] + view[8] * M[8]; if (high < least - 1e-6) { least = high; own = M; } }
+  return own;
 }
 
 export function roundPicture(shape, tile, by = null) {

@@ -23,6 +23,7 @@ import { featuresOf } from './model.js';
 import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
 import { createStand, meshOff } from './open-landed.js';
+import { inkOf } from './open-picture.js';
 import { PRINT_TONE } from './unfold-look.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -807,9 +808,10 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     }
     /** Every copy, when the share `made` of them is made. Earlier rings stay in front while new tiles move out from under them. */
     function tiles(made, copies = shape.copies) {
-      // Where all the copies are alike each has the ink of the tile itself, which lies nearest the middle of the print and is the
-      // sharpest of them. Where a coloring tells them apart each is read where it will land, so that it brings its own colours.
-      const own = plain ? I3 : shape.alike?.() ? copies.at(0, 1) : null, planned = shape.copies.count;
+      // Where all the copies are alike each has the ink of the one that lies nearest the middle of the print and is the sharpest of them:
+      // the tile itself, until a hand has slid that away. Where a coloring tells them apart each is read where it will land, so that it
+      // brings its own colours.
+      const own = plain ? I3 : shape.alike?.() ? (frame.hand && f.kappa > 0 ? inkOf(shape.view, copies) : copies.at(0, 1)) : null, planned = shape.copies.count;
       // (how deep they lie is told among those that the opening had planned, as their edges tell it: open-edges.js, depthOf. The others lie behind them all)
       const deep = (i) => (i < planned ? layerOf(i, planned) : OUTERMOST);
       motif(+!!shape.comma);

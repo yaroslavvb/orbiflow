@@ -12,14 +12,14 @@ import { apply as applyTo, det, mul } from '../src/three-planes.js';
 import { createEdgePass, depthOf } from '../src/open-edges.js';
 import { drag, notches, openSheet } from './_open-hand-helpers.js';
 
-/** A card that notes what is drawn: `ones`, the copies by themselves, by how deep each lies; `many`, [how many copies, from which on] of each draw of them together; `told`, how those stand: { rows, size, count, place }, of so many numbers each. */
+/** A card that notes what is drawn: `ones`, the copies by themselves, by how deep each lies; `many`, [how many copies, from which on] of each draw of them together; `told`, how those stand: { rows, size, count, place }, of so many numbers each; `read`, of each by itself, where it stands and where it is read. */
 function card() {
   const out = { ones: 0, many: [], rows: null, deep: [], told: [] };
-  let from = 0, depth = 0, place = null, size = 0, last = null;
+  let from = 0, depth = 0, place = null, source = null, size = 0, last = null;
   const own = {
     createBuffer: () => ({}), createVertexArray: () => ({}),
-    drawElements: () => { out.ones++; }, drawElementsInstanced: (mode, n, type, at, count) => { out.many.push([count, from]); out.deep.push(depth); out.told.push({ rows: last, size, count, place }); },
-    uniformMatrix3fv: (slot, turned, M) => { if (slot === 'uPlace') place = [...M]; },
+    drawElements: () => { out.ones++; out.read?.push({ place, source }); }, drawElementsInstanced: (mode, n, type, at, count) => { out.many.push([count, from]); out.deep.push(depth); out.told.push({ rows: last, size, count, place }); },
+    uniformMatrix3fv: (slot, turned, M) => { if (slot === 'uPlace') place = [...M]; else if (slot === 'uSource') source = [...M]; },
     uniform1f: (slot, v) => { if (slot === 'uDepth') depth = v; },
     bufferData: (to, data, use) => { if (!(data instanceof Float32Array)) return; if (data.length % 10 === 0) out.rows = data; if (use === 'DYNAMIC_DRAW' && data.length % 12 === 0) { last = data; size = 12; } else if (use === 'STATIC_DRAW' && data.length % 10 === 0) { last = data; size = 10; } },
     vertexAttribPointer: (i, size, type, norm, stride, at) => { if (stride === 40 && i === 1) from = at / 40; },
@@ -103,5 +103,21 @@ test('where a hand has taken the open copies far out, the card has each of them,
       assert.ok(far < 0.6, `${says}: the edges ${i} are ${far.toFixed(1)} px off`);
     }
     assert.ok(lines.count >= whole.count - 1 - torn.length, `${says}: ${lines.count} have edges, of ${whole.count}`);
+  }
+});
+
+test('where all copies are alike and a hand has slid them, one on its way is read off the copy that the picture has nearest its middle', () => {
+  // (each was read off the tile itself, and a hand slides that to the rim of the picture: on 3333 they were a blur there, and on oo grey in the Jets)
+  for (const [name, chart] of [['3333', null], ['3333', 'klein'], ['oo', null], ['*237', null]]) {
+    const S = openSheet(name, { tile: 0.72, chart }), { gl, out, program } = card(), draw = createPrintPass(gl, program(), 3), says = `${name}${chart ? ` in ${chart}` : ''}`;
+    for (let n = 0; n < 4; n++) { drag(S, [200, 440], [900, 560], { moves: 12, stay: 6 })(); S.frames(60); S.print.rested(); S.frames(3); }
+    const { told } = S, { f } = S.picture(), { shape } = told, high = [];
+    assert.ok(shape.alike() && shape.view[8] > 6, `${says}: the tile lies ${Math.acosh(shape.view[8]).toFixed(1)} from the picture's middle`);
+    out.read = high;
+    draw(told, { VP: new Float32Array(16), eye: [0, 0, 5], q: [0, 0, 0, 1] }, 1200, 800, () => {}, 1200, { theme: null, px: 2 });
+    // (where the middle of each copy that is drawn by itself is read, by how high it lies over the picture's middle; the mesh of those at rest and the tile's own come first)
+    const ways = high.filter(({ place }) => Math.abs(det(place)) > 0.5 && place.some((v, i) => Math.abs(v - f.camera[i]) > 1e-6)).map(({ place, source }) => applyTo(mul(source, place), [0, 0, 1])[2]), most = Math.max(...ways);
+    assert.ok(ways.length > 5, `${says}: ${ways.length} copies are drawn by themselves`);
+    assert.ok(most < 3.8, `${says}: one is read ${Math.acosh(most).toFixed(1)} from the picture's middle, where the tile lies ${Math.acosh(shape.view[8]).toFixed(1)}; the pane's middle ${Math.acosh(f.camera[8]).toFixed(1)} from the tile`);
   }
 });
