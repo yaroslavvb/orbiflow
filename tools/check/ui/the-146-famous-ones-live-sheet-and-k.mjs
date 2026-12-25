@@ -48,6 +48,10 @@ section('the 146 famous ones live: sheet & #k=...', async () => {
     const as = await state(A);
     let c2Ink = await inked(A, 'c2');
     for (let i = 0; i < 12 && c2Ink <= 4; i++) { await A.waitForTimeout(120); c2Ink = await inked(A, 'c2'); }
+    // (its shape is asked for where it is in sight. Until Thu 24 Dec 2026 it was asked with the Pattern alone on the page, and the stage, which draws nothing there, had one figure for all 148)
+    await A.evaluate((h) => { location.hash = h; }, `k=${tok}&tab=surface`);
+    await A.waitForFunction((w) => window.orbiflow.state().sig === w && window.orbiflow.state().main === 'surface', wantSig, { timeout: 10000 });
+    await rest(A);
     const c3Ok = await c3Painted();
     if (as.sig !== wantSig || c2Ink <= 4 || !c3Ok) hashWrong.push(`${id}(#k=${tok}) -> ${as.sig} c2=${c2Ink} c3=${c3Ok}`);
   }

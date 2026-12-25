@@ -70,7 +70,6 @@ section('an old tab says that it is old: "New version" within a minute of a newe
     Unfold: [() => { document.getElementById('unf-open').click(); const v = window.orbiflow.unfold; v.to(0.2); v.play(); }, () => window.orbiflow.unfold.pause()],
   };
   for (const [id, frame, view, flows, moves] of [
-    // (on the paper's sheet: in its print ooo is open in 8 s, and here it has to be on its way for 10)
     ['laptop', false, 'k=ooo&sv=figure&print=jets&v=0.3_0.2_0.4&eye=0.381_-0.08_1_-2.664', true, Object.keys(MOVES)],
     ['pixel-9', false, 'k=3333&print=pebbles&v=1_0.3_0.2_0.4', false, ['a hand on the pattern', 'Play']],
     ['ipad-frame', true, 'k=3333&print=waves&v=1_0.3_0.2_0.4', true, ['a hand on the pattern']],
@@ -93,7 +92,8 @@ section('an old tab says that it is old: "New version" within a minute of a newe
       await pass(55000);
       const n1 = asked('beside');
       await app().evaluate(begin, arg);
-      const s = await app().evaluate(() => window.__screen.go({ P: 50, ms: 10000 }));
+      // (ooo is open in 8 s. Until Thu 24 Dec 2026 its sheet of paper took longer, and was looked at for 10 as the others are)
+      const s = await app().evaluate((ms) => window.__screen.go({ P: 50, ms }), what === 'Unfold' ? 7000 : 10000);
       await answered();
       const under = asked('beside') - n1;
       await app().evaluate(end);

@@ -65,6 +65,8 @@ section('iPad Safari startup skips unused engines before first picture and activ
     for (const pr of ['chain', 'scrolls', 'clocks', 'commas']) {
       await page.evaluate((p) => window.orbiflow.setPrint(p), pr);
       await waitFrames(page, 3);
+      // (its programs are built beside the page, and take as many frames as the machine lets them: 3 to 12 on the mini)
+      if (pr === 'chain') await page.waitForFunction(() => window.orbiflow.state().chainGL, null, { timeout: 8000 }).catch(() => null);
       const st = await page.evaluate(() => ({
         print: window.orbiflow.state().print,
         chainGL: window.orbiflow.state().chainGL,

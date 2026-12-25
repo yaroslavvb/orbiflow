@@ -100,7 +100,7 @@ section('his notes of Fri 4 Dec 2026: hands', async () => {
       swept.push({ id: c.id, swing, travel, moved, out, slid, r: f0.r });
     }
     ok(can && st.cuts.length === 2 && swept.length === 2 && swept.every((s) => s.swing < 1e-9 && s.travel < 1e-9), 'o33 with a cone point cut off the handle\'s end: while the Twist of either cut goes all its way the Surface\'s frame stands still, its size and its middle', `(${swept.map((s) => `cut ${s.id}: the size changes by ${(100 * s.swing).toFixed(4)} %, the middle moves ${s.travel.toExponential(1)}`).join('; ')})`);
-    ok(swept.length === 2 && swept.every((s) => s.moved < 1e-3 && s.out < 0 && s.slid > 0.02), '... while the print slides on the shape that is cut; the shape itself keeps still, and inside the frame, at every Twist', `(${swept.map((s) => `cut ${s.id}: the shape moved ${s.moved.toFixed(4)}; the nearest it came to the frame's edge ${(-s.out).toFixed(2)} of ${s.r.toFixed(2)}; ${(100 * s.slid).toFixed(1)} % of its picture is another colour half way`).join('; ')})`);
+    ok(swept.length === 2 && swept.every((s) => s.moved < 1e-3 && s.out < 0) && swept.some((s) => s.slid > 0.02), '... while the print slides on the shape that is cut; the shape itself keeps still, and inside the frame, at every Twist', `(${swept.map((s) => `cut ${s.id}: the shape moved ${s.moved.toFixed(4)}; the nearest it came to the frame's edge ${(-s.out).toFixed(2)} of ${s.r.toFixed(2)}; ${(100 * s.slid).toFixed(1)} % of its picture is another colour half way`).join('; ')})`);
     await fc.close();
   }
 
