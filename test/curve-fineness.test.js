@@ -308,6 +308,17 @@ test('deep in a zoom a rim that is one point is a dot in the window, and none be
   for (const [T, seen] of [[tx(0), true], [tx(0.01), true], [tx(0.3), false]]) { draw([dot], { W, H, zoom: 150, T, deep }); assert.equal(drawn.length > 0, seen, `${T[2]} from the middle`); }
 });
 
+test('deep in a zoom a stone that runs into a cusp or a funnel is filled there too, far beyond its line', (t) => {
+  const { draw, fills } = painter(t), W = 1180, H = 820, deep = { mode: 2, chartId: 0, nx: 0, ny: 1, h0Px: 1e5, kap: 1e-5, vRefPx: 385, logZ: Math.log(150), logScalePx: Math.log(28905), scalePx: 28905 }, reach = (p) => Math.acosh(Math.max(...p.map((q) => q[2]))); let asked = 0;
+  for (const sig of ['23i', '2ii', 'oi', '33f', '23f', '22*i']) for (const got of Object.values(printOf(makeModel(sig), {}, 'pebbles')).filter(Boolean)) got.forEach((fill, i) => {
+    if (!(fill.half > 0)) return;
+    const line = got[i + 1], beyond = fill.filter((q) => Math.acosh(q[2]) > reach(line) + 0.02);
+    // (the window's middle on the fill's own edge out there: at the first of those points and at the last)
+    for (const q of beyond.length ? [beyond[0], beyond.at(-1)] : []) { asked++; draw([Object.assign([fill, line], { strands: true, reach: got.reach })], { W, H, zoom: 150, T: inv(fromOrigin(q)), deep }); assert.ok(fills.length > 0, `${sig}: nothing at ${Math.acosh(q[2]).toFixed(2)}, and its line goes to ${reach(line).toFixed(2)}`); }
+  });
+  assert.ok(asked >= 12, `${asked} places`);
+});
+
 test('a strand keeps the pieces it was cut into until they are too coarse, or finer than the picture wants by a good deal', () => {
   const kept = {}, made = [], at = (px) => finerKept(kept, px, (within) => { made.push(within); return {}; });
   const first = at(900);

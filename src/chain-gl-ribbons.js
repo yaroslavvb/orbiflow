@@ -49,12 +49,12 @@ function windowOf(G) {
  * The circle about that window for one strand: its middle, and as cosh of how far from there, within: a point of the outline of a copy that comes into the window, and beside: the middle of such a copy. The camera shows next to nothing of
  * the plane, and is handed every copy all the same. null: any copy may come into the picture, for the rim does, or it is not that camera's.
  */
-function sightFor(G, poly, entry, ribbon) {
+function sightFor(G, poly, entry, ribbon, maxR = entry.maxR) {
   const { p, far } = G.deep ? windowOf(G) : {};
   if (far === undefined) return null;
   // (wider by the way from any place of the outline to the nearest of its points, half its longest piece, and by what a band has to either side of it. A rim that is one point, and drawn as a dot, has no pieces)
   const r = far + 0.6 * Math.max(0.035, (entry.hiFactor || 0) / (2 * entry.maxScaleMul)) + 1.4 * (poly.rib || ribbon);
-  return { x: p[0], y: p[1], z: p[2], within: Math.cosh(r), beside: Math.cosh(r + entry.maxR) };
+  return { x: p[0], y: p[1], z: p[2], within: Math.cosh(r), beside: Math.cosh(r + maxR) };
 }
 /** Does a copy lie beside it, with nothing in the window? Told by its middle and its size alone. (Such copies were drawn all the same, and looked at longer than the others: Fri 25 Dec 2026) */
 const isBeside = (T, { x, y, z, beside }) => z * T[8] - x * T[2] - y * T[5] > beside;
@@ -182,7 +182,8 @@ function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, tot
     // (at the top of the half-plane a stone is four to six times as large as in the disc and its line no wider, and as the line went round the curve and the fill along its old pieces, ground showed between the two: the
     // orange stone of 2223, Fri 25 Dec 2026. So a copy whose line would not hide how the fill is cut has a finer one. The line has the same points, and has told how far its pieces stand off if any copy of it has the finer strip)
     const lined = frame.nearer && line && !isEuclid ? ctx.getPolyEntry(line) : null, off = lined && (frame.noLines ? ctx.standsOff(lined, line, false) : lined.off);
-    const sight = lined && sightFor(G, line, lined, frame.ribbon);
+    // (a stone that runs into a cusp or a funnel is filled far beyond its line)
+    const sight = lined && sightFor(G, line, lined, frame.ribbon, Math.max(entry.maxR, lined.maxR));
     let count = 0, near = null, finePx = 0;
     for (let li = 0; li < 2; li++) {
       const list = li === 0 ? baseList : extraList;
