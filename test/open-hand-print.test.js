@@ -310,12 +310,13 @@ test('what a hand has brought nearer is painted finer once the hand rests, a par
       const [u, v] = s.map((x) => (x - 290) / 580 / room), [x, y] = S.said.apart.at(-1).spots[n].map((p, k) => p / 580 - mid[k]);
       assert.ok(Math.hypot(a * x + c * y - u, b * x + d * y - v) < 1e-9 * Math.max(1, Math.hypot(u, v)), `${says}, part ${i + 1}: place ${n} of the pattern lies at ${u}, ${v} in it, and is read at ${a * x + c * y}, ${b * x + d * y}`);
     }));
-    // A hand takes hold again: what was sharp stays so, and nothing is painted
+    // A hand takes hold again: what was sharp stays so, and nothing is painted. (Nor does it go where the page has the picture painted again meanwhile, as its governor does on a slow machine)
     const drawn = S.said.draws, n = S.said.apart.length;
-    S.say('pointerdown', 1, [600, 440]); for (let k = 1; k <= 8; k++) { S.say('pointermove', 1, [600 + 2 * k, 440 + k]); go(S, 1); assert.equal(S.told.parts, parts, `${says}: step ${k} of a hand`); }
-    assert.deepEqual([S.said.draws, S.said.apart.length], [drawn, n], `${says}: painted under the hand`);
+    S.say('pointerdown', 1, [600, 440]);
+    for (let k = 1; k <= 12; k++) { if (k === 9) assert.equal(S.said.draws, drawn, `${says}: painted under the hand`); if (k > 8) S.page.pane.dirty2 = true; S.say('pointermove', 1, [600 + 2 * k, 440 + k]); go(S, 1); assert.equal(S.told.parts, parts, `${says}: step ${k} of a hand`); }
+    assert.deepEqual([S.said.draws, S.said.apart.length], [drawn + 4, n], `${says}: painted under the hand`);
     // (and as the pattern's own picture is painted anew for where it lies now, the one before it is worn with its parts until that has its own)
-    S.say('pointerup', 1, [616, 448]); let bare = 0; stands(S, go, 40, () => { bare += !S.told.parts; }); assert.equal(bare, 0, `${says}: ${bare} pictures with no parts, though the hand rests`);
+    S.say('pointerup', 1, [624, 452]); let bare = 0; stands(S, go, 40, () => { bare += !S.told.parts; }); assert.equal(bare, 0, `${says}: ${bare} pictures with no parts, though the hand rests`);
     // Another print, and another place of the way of Unfold: that picture is gone, and its parts with it
     calls.length = 0; S.page.print.kind = S.page.print.kind === 'pebbles' ? 'rings' : 'pebbles'; S.print.reset('paint', S.page.view.patZoom); assert.ok(calls.includes('dropped') && !S.told.parts, `${says}: another print`);
     S.page.pane.dirty2 = true; stands(S, go, 40); S.page.pane.dirty2 = true; S.way(0, 1 - tile > 0.5 ? tile + 0.2 : 0.3); go(S, 2);
