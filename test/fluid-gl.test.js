@@ -36,6 +36,8 @@ import { buildJets, jetPackets, setJetLook, jetLook, TUNE } from '../src/jets.js
 import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settle } from '../src/model.js';
 import { mul, tx, rot, apply } from '../src/hyp.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
+import { tcGens, tcRows, tcTurnings } from '../src/tc-kernel.js';
+import { offsetsWith } from '../src/tc-group.js';
 import { FOLD_AT_HOME_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js';
 import { SPARK_UPDATE_FS, SPARK_LIT_FS } from '../src/fluid-shaders-sparks.js';
 import { createMockGl, watchPasses } from './_gl-mock.js';
@@ -790,6 +792,53 @@ test('handles E wallpapers, E friezes, S spherical LUTs, and H elementary/half-f
       assert.equal(okRender, true, `${sig}: render failed`);
     }
   } finally {
+    resetFlags();
+    env.restore();
+  }
+});
+
+// (a flat or a hyperbolic piece has carried its ink over since 11 Dec 2026. A ball's was swept, for the piece's key has the number of
+//  the assignment in it, and the smaller group asked for a coarser flow: the Jets went black at each press in the card and took 1 to 4 s
+//  to come back, for the loop took the ink for kept and laid none. Fri 25 Dec 2026)
+test('an assignment put on, changed or taken off sweeps nothing off a ball, and leaves its flow as fine as it was: every ball of the catalogue', () => {
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    // (a pass over a whole grid empties it first: a clear that a draw follows sweeps nothing)
+    let sweeps = 0, begun = false, changes = 0;
+    const { gl } = env, { clear, bindFramebuffer, drawArrays } = gl;
+    gl.clear = (...a) => { sweeps++; begun = true; return clear(...a); };
+    gl.bindFramebuffer = (...a) => { begun = false; return bindFramebuffer(...a); };
+    gl.drawArrays = (...a) => { if (begun) { sweeps--; begun = false; } return drawArrays(...a); };
+    const f = createFluidGL(env.overlayCanvas);
+    f.setVisible(true);
+    for (const sig of precoded()) {
+      const m = makeModel(parseSignature(sig));
+      if (m.kind !== 'S') continue;
+      tcClear();
+      const base = buildFluidDomain(m), rows = tcRows(base, 0), k = tcGens(base, 0).length, none = new Array(k).fill(0);
+      const offsets = [2, 3, 4, 5].flatMap((n) => none.map((_, i) => ({ n, d: offsetsWith(rows, none, n, i, 1) }))).find(({ d }) => d && d.some(Boolean));
+      f.setDomain(base, { preserve: false, burst: false });
+      f.step(1 / 60);
+      const fine = f.stats().sphereSimFaceRes;
+      const put = (what) => {
+        if (what) tcSet({ sig: tcSigOf(m), set: 0, generic: false, perms: [], n: 1, col: none, m: 1, time: none, rev: [], ...what }); else tcClear();
+        sweeps = 0;
+        f.setDomain(buildFluidDomain(m), { preserve: true, burst: false });
+        assert.deepEqual([sweeps, f.stats().sphereSimFaceRes], [0, fine], `${sig}, ${what ? JSON.stringify(what) : 'nothing on'}: grids swept, and the side of the flow's faces`);
+        f.step(1 / 60);
+        changes++;
+      };
+      if (offsets) { put({ n: offsets.n, col: offsets.d }); put({ m: offsets.n, time: offsets.d }); }
+      const rev = tcTurnings(base, 0).list[1];
+      if (rev) put({ m: 2, rev });
+      put(null);
+      sweeps = 0;
+      f.setDomain(base, { preserve: false, burst: false });
+      assert.ok(sweeps > 0, `${sig}: where the loop has it made anew the grids are swept`);
+    }
+    assert.ok(changes >= 90, `${changes} changes`);
+  } finally {
+    tcClear();
     resetFlags();
     env.restore();
   }

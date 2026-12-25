@@ -185,7 +185,8 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       // High-order spherical orbifolds (|G| >= 24: *532, 532, *432, 432, *332, 3*2) get 160/96;
       // moderate spherical symmetry groups (|G| >= 4: 222, *222, 2*2, 332, 432) lift from 96/64 to 128/80
       // so spherical turbulence fidelity matches *432 and *237 while keeping bare sphere / lowTier at base res.
-      const G = Array.isArray(domain.group) ? domain.group.length : 1;
+      // (by the surface's own group: that of a piece under an assignment is smaller, and another grid is an empty one)
+      const own = domain.tc?.base?.group || domain.group, G = Array.isArray(own) ? own.length : 1;
       const wantSimRes = simFaceRes(dev, { lowTier, G, BASE_SIM_RES });
       const firstSimInit = !ball.velCube;
       if (setSimRes(wantSimRes) && !firstSimInit) preserve = false;
