@@ -239,8 +239,11 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   // mine: the pointers that the Pattern's hand has;  old: those that are down and that it has not, which came down before the tile lay flat, or were let go of. One of them holds the picture from its next move on.
   const mine = new Set(), old = new Set();
   let held = false, began = false, wheelAt = -Infinity, pinches = false;
-  /** May one take hold of it? Not once the fold is to come up: a pointer that was kept down and went on took hold again in the one picture between the way back and the fold, and the tile never folded. */
-  const free = () => on() && !late;
+  /**
+   * May one take hold of it? Not once the fold is to come up: a pointer that was kept down and went on took hold again in the one picture between the way back and the fold, and the tile never folded. (Where the thumb has come back out of it
+   * no fold is to come)
+   */
+  const free = () => on() && !(late && told?.t > 0);
   const asPress = ({ pointerId, pointerType, clientX, clientY, shiftKey, ctrlKey, altKey, metaKey, timeStamp }) =>
     ({ type: 'pointerdown', button: 0, target: canvas, pointerId, pointerType, clientX, clientY, shiftKey, ctrlKey, altKey, metaKey, timeStamp });
   // (what still comes of a pinch then would begin another one: it turned the picture on its way home, and the Pattern after it)
