@@ -111,7 +111,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   const hearing = () => { const heard = {}; return { heard, addEventListener: (type, fn) => { (heard[type] ??= []).push(fn); } }; };
   const gl = createProxyMockGl(), own3 = hearing(), c3 = canvasOf(paneRect, { id: 'c3', getContext: (what) => (what === 'webgl2' ? gl : null), setPointerCapture: noop, releasePointerCapture: noop, hasPointerCapture: no, ...own3 }), stage3El = hearing();
   gl.canvas = c3;
-  const stage = parts.stage = createPageStage({ page, parts, dom: { $: (id) => (id === 'c3' ? c3 : null) } }), tell = stage.setTorusUnfold;
+  const stage = parts.stage = beside(() => createPageStage({ page, parts, dom: { $: (id) => (id === 'c3' ? c3 : null) } })), tell = stage.setTorusUnfold;
   stage.setTorusUnfold = (w) => { told = w; said.stage++; if (w?.shape && stage.pose?.model !== w.shape.id) stage.setPose(posedAs(w.shape.id, [0, 0, 0], 1)); tell(w); };
   if (!fenced) { const { sheetSeen } = stage; stage.sheetSeen = () => { const seen = sheetSeen(); return seen && { ...seen, wall: null }; }; }
   // (at the end of Unfold the Pattern's own stage stands in the Surface's pane: page-print.js, lend)
@@ -124,7 +124,10 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   parts.loop = { camAcc: quiet(), isFluidBare: no, isBareFluidRimCurrent: no, beforePan: noop, invalidateBareFluidRimKey: noop, draw2In: {} };
   parts.pane = createPaneBridge({ canvas: null, stage2: null, perf: quiet(), spanPanePush: 0, finishGlSync: noop, page, getDisc: () => disc, getTimes: () => null, getLastFrameBlurred: no, marksOn: no, ensureCommas: noop, ensureGeoFresh: noop });
   Object.assign(parts.pane, { pane: quiet(), paneBuild: noop });
-  const stage2 = { getBoundingClientRect: smallRect, querySelectorAll: () => [canvasOf(smallRect)], querySelector: () => null }, redraw = () => { page.pane.dirty2 = true; };
+  // (the page's loop sleeps as soon as a frame asks for no other, goes on once something asks (loop.js, request), and plays no frame that has no work: frame-state.js, frameGate. Until Fri 25 Dec 2026 every frame was played
+  // here, and no test saw that a finger which had rested and was lifted woke nothing on the page: what it had taken out of the pane stayed out there)
+  let awake = true;
+  const stage2 = { getBoundingClientRect: smallRect, querySelectorAll: () => [canvasOf(smallRect)], querySelector: () => null }, redraw = () => { awake = page.pane.dirty2 = true; };
   // (as page.js has the loop make it: the chart that it is told is the one that the Pattern is painted in)
   const print = parts.loop.torusPrint = createTorusPrint({ stage, disc, page, isDark: () => true, ownChart: ask.renderChart, stage2, onCellChange: () => { said.asked++; redraw(); }, onLines: redraw });
   parts.print = createPagePrint({ page, ask, parts, dom: { stage2, stage3El, workEl: { dataset: {} }, slotMain: { insertBefore: moves }, slotSmall: { append: moves } } });
@@ -146,12 +149,24 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
     for (const { heard } of [stage3El, ...(ev.target === c3 ? [own3] : [])]) for (const fn of heard[type] ?? []) fn(ev);
     return ev;
   }
+  const works = () => disc.moving() || disc.holding() || page.pane.dirty2 || page.pane.dirty3, stirs = () => { awake = page.pane.dirty3 = true; };
   const S = {
     page, disc, print, parts, m, said, pane, c3,
     /** The way of Unfold as the page tells it (page-guests.js, unroll): so much of the figure, so much of the copies' way. At its end the Pattern's own stage stands there, and goes as the way goes back. */
-    way(tNow, tileNow) { beside(() => { parts.openHand.unroll({ t: tNow, tile: tileNow, foot }); parts.print.syncTorus(false, true, true); loop.cancelLater('opening'); }); },
+    way(tNow, tileNow) { stirs(); beside(() => { parts.openHand.unroll({ t: tNow, tile: tileNow, foot }); parts.print.syncTorus(false, true, true); loop.cancelLater('opening'); }); },
+    /** The page has another print, or other colours: it has the panes drawn again, and asks for a frame. */
+    wake() { awake = page.pane.dirty2 = page.pane.dirty3 = true; },
     /** So many frames, `each` before each of them. → does the last one ask for another? */
-    frames(n = 1, each = noop) { let more = false; for (let i = 0; i < n; i++) { each(i); clock.now += 1000 / 60; beside(() => { page.hand.inTick = true; more = parts.openHand.step(clock.now, 1000 / 60); page.hand.inTick = false; draw(); }); } return more; },
+    frames(n = 1, each = noop) {
+      let more = false;
+      for (let i = 0; i < n; i++) {
+        each(i); clock.now += 1000 / 60;
+        const asked = awake || loop.isActive(); loop.close();
+        if (!asked || !works()) { awake = more = false; continue; }
+        page.pane.dirty3 = false; beside(() => { page.hand.inTick = true; more = parts.openHand.step(clock.now, 1000 / 60); page.hand.inTick = false; draw(); }); awake = more;
+      }
+      return more;
+    },
     say: (type, pointerId, xy, more = {}) => beside(() => send(type, pointerId, xy, more)),
     get told() { return told; },
     picture: () => pictureOn(told, m.kind, pane),
@@ -161,8 +176,9 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
     stands: () => ({ view: m.st.view.slice(), root: m.st.root, zoom: page.view.patZoom, ...disc.placed() }),
     toEnd: () => S.way(0, 1), fromEnd: (tileNow, tNow = 0) => S.way(tNow, tileNow),
   };
-  print.unfold({ t: 1, tile: 0, foot }); print.reset(mode, zoom);
-  for (const [a, b] of [[0.5, 0], [t, 0], ...(tile ? [[0, tile / 2], [0, tile]] : [])]) { S.way(a, b); S.frames(3); }
+  // (the stage measures its pane as it is first told of a figure, and once: until Fri 25 Dec 2026 the panel stood nowhere then, and the stage had all of the pane where the test had the picture beside the panel)
+  beside(() => { print.unfold({ t: 1, tile: 0, foot }); print.reset(mode, zoom); });
+  for (const [a, b] of [[0.5, 0], [t, 0], ...(tile ? [[0, tile / 2], [0, tile]] : [])]) { S.way(a, b); S.frames(3, stirs); }
   return S;
 }
 

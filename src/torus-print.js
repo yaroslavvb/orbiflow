@@ -284,6 +284,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   let opened = null, hand = null;
   function opening() {
     const one = alike(page.view.m), turned = otherInk(), pole = poleOf(page.view.chartKind);
+    // (Time + Color put on, or taken off, has another copy lie open, as another print may: what a hand has done goes on from that one. Until Fri 25 Dec 2026 the tile became it at the end of its way home, up to 300 px off)
+    if (hand && opened?.hand && (opened.one === true) !== (one === true)) hand = toldFor(hand);
     if (!opened?.shape || opened.of !== shape || opened.one !== one || opened.turned !== turned || opened.pole !== pole || opened.hand !== hand) {
       const open = openShape(page.view.m, shape, one, pole, hand);
       // (a copy that is a mirror image is read where it lies, and so are all of them then: open-picture.js)
@@ -627,7 +629,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** Does what the tile wears stand, whatever a hand does with the tile and its copies? It is a picture of the one tile, seen from a place of its own: it is drawn once, and not again for every step. */
   const steady = () => flat() && !rule && owns() && !!laid?.from;
   /** The picture has gone by the motion M, or, without one, the Pattern has been brought nearer. before: how that stood as this hand began (page-open-hand.js, standsNow);  left: on the way back, what is left of the hand's motion */
-  function movedBy(M, before, left = null) { const { goes, basis } = laidOpen(); hand = left ? { ...hand, by: left } : moved(hand, M ?? I3, { ...before, goes, basis }); stoodAnew(); }
+  function movedBy(M, before, left = null) { const { goes, basis } = laidOpen(); hand = left ? { ...hand, by: left } : moved(hand, M ?? I3, { ...before, goes, basis }, shape?.kappa ?? 0); stoodAnew(); }
   /** The Pattern has gone by M, and no hand has done it;  and it stands in its pane as another chart has it. */
   function carriedBy(M) { if (hand) { hand = carried(hand, M); stoodAnew(); } }
   /** The Pattern as it stood before the hand goes by M, and what lies slid stays where it is. (Another copy may lie open there, as with no hand) */

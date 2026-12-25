@@ -29,13 +29,14 @@ export const ADDRESSES = [
   ['laptop', '#k=2222&tab=surface&info=1&debug=1&coat=plane', '', { person: true }],
   ['laptop', '#k=oo&print=pants&cut=other&s=ab&dec=1&eye=0.5_0.3_1.4'],
   ['pixel-9', '#k=3333&print=jets&play=1&debug=1', 'light', { person: true }],
-  // (what Unfold has laid open, on its flat tile and among the copies, where the hand is the Pattern's since Thu 24 Dec 2026. New ones go in at the end: a walk's hand is drawn from its number)
-  ['laptop', '#k=3333&print=quotient&tab=surface&unf=0.5'], ['laptop', '#k=532&print=jets&tab=surface&unf=0.7'],
-  ['ipad-chrome', '#k=2222&print=pebbles&tab=surface&unf=0.7'], ['pixel-9', '#k=o&print=chain&tab=surface&unf=0.5'],
+  // (what Unfold has laid open, on its flat tile and among the copies, where the hand is the Pattern's since Thu 24 Dec 2026. New ones go in at the end: a walk's hand is drawn from its number. That of four of them, at the seed
+  // that is played, shuts Unfold before it takes hold of anything there: they come with what a hand has done in their address, or they would say nothing of it)
+  ['laptop', '#k=3333&print=quotient&tab=surface&unf=0.5&hand=0.4_1.1_0.3'], ['laptop', '#k=532&print=jets&tab=surface&unf=0.7&hand=0.2_0.35_0.1_0.909'],
+  ['ipad-chrome', '#k=2222&print=pebbles&tab=surface&unf=0.7&hand=0.7_-0.4_0.25'], ['pixel-9', '#k=o&print=chain&tab=surface&unf=0.5'],
   ['laptop', '#k=**&print=weave&tab=surface&unf=0.7', 'light'], ['pixel-10', '#k=22i&print=quotient&tab=surface&unf=0.7'],
   ['ipad-frame', '#k=33&print=jets&tab=surface&unf=0.5'], ['laptop', '#k=3333&tab=surface&coat=plane&unf=0.7'],
   ['ipad-chrome', '#k=532&tab=surface&coat=plane&unf=0.5'],
-  ['laptop', '#k=ooo&print=pebbles&chart=klein&tab=surface&unf=0.7', '', { still: true }],
+  ['laptop', '#k=ooo&print=pebbles&chart=klein&tab=surface&unf=0.7&hand=2.1_0.8_-0.2_1.2_0.05_-0.03', '', { still: true }],
 ].map(([device, address, theme, more = {}], i) => {
   const number = String(i).padStart(2, '0');
   return { id: `${number} ${device} ${address || '(no address)'}`, number: i, device, address, theme: theme || 'dark', ...more };
