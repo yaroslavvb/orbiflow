@@ -492,10 +492,12 @@ black first view of `o` (7 Dec 09:39, principle 4).
 **How to hold it.**
 
 - Today: the address is written in one function, `fullAddress` in `src/page-address.js`: the surface (`k`, with
-  `p` and `c`, or `e`), then `chart print marks jets visc tc inks a v z eye sv g s tab dec info toy gk zip unf hand`,
+  `p` and `c`, or `e`), then `chart print marks jets visc tc inks a v copy z dp eye sv g s tab dec info toy gk zip unf hand`,
   Play's path (`rate`, `dir`) and `play`. `tools/check.mjs` round-trips many of them, a section a note.
 - `hand` is what a hand has done with the picture that Unfold has laid open (his "Slide it", 24 Dec 2026). While it is
   there, `v`, `z` and `pan` say how the Pattern stood before the hand, for which copy of the tile lies open goes by that.
+- `copy`, with Time + Color, and `dp`, on ∗238c, say which copy of the pattern `v` is told from: the page tells it from
+  whatever tile the middle is on, and until 25 Dec 2026 a link made after a drag came in other colours.
 - Since 12 Dec Play waits while the pattern is out of sight and goes on when it is back (`held`, `seen`,
   `sightChanged` in `src/play-controller.js`). Its key stays pressed and the address keeps `play=1`. What stops it:
   its key, Space, a cut's target, the scissors. The way home does not, by any hand, since 17 Dec (`wayHome` in

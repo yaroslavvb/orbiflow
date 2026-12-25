@@ -18,7 +18,8 @@ import { createTorusPrint } from '../src/torus-print.js';
 import { createDisc } from '../src/disc.js';
 import { makeOpen } from '../src/open-unfold.js';
 import { printFrame } from '../src/printed-unfold.js';
-import { baseFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
+import { baseFluidDomain, picToDomMatrix, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
+import { tcCopyWord, tcStandOn, tcStanding } from '../src/tc-kernel.js';
 import { foldPoint } from '../src/fluid-domain-fold.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { whole } from '../src/in-steps.js';
@@ -120,7 +121,7 @@ test('a long way off from the tile of before the picture is the same: its Length
   // (in five places a tile eight units away lay a px beside its place in the picture, and one twelve away twenty-eight)
   const m = makeModel('3333'), id = Object.keys(m.st.cuts)[0], words = addressOf(m, { hand: { by: tx(12), view: m.st.view, root: m.st.root, ...STILL, now: STILL } }), few = decode(addressOf(m)), all = decode(words);
   assert.ok(Math.abs(all.st.cuts[id].len - m.st.cuts[id].len) < 1e-10, words);
-  for (const hand of [null, { by: tx(3), view: m.st.view, root: m.st.root, ...STILL, now: STILL }]) assert.match(addressOf(m, { hand }), new RegExp(`c=${Math.round(m.st.cuts[id].len * 1e5) / 1e5}_`), 'and five where it is no long way');
+  for (const hand of [null, { by: tx(2.9), view: m.st.view, root: m.st.root, ...STILL, now: STILL }]) assert.match(addressOf(m, { hand }), new RegExp(`c=${Math.round(m.st.cuts[id].len * 1e5) / 1e5}_`), 'and five where it is no long way');
   let least = Infinity, most = 0;
   for (let k = 0; k < 12; k++) {
     const goes = (x) => { const y = decode(encode(x, true)); for (const S of stridesOf(far(k / 2, 12, 0.7))) { y.st.view = mul(S, y.st.view); refreshView(y); settle(y); } return y; };
@@ -226,6 +227,12 @@ test('with Time + Color the Pattern is told from the tile of before as its first
     assert.equal(same, on, on ? 'it keeps its name' : 'else it is told from the tile that the middle is on');
     assert.ok(near(p.print.hand.by, by, 1e-9));
     assert.ok(near(p.pushed.at(-1), p.m.st.view), 'and the commas\' own pane is told of it');
+    if (!on) continue;
+    // (and where the address named the copy that it stands on: test/copy-address.test.js)
+    const q = pageAt(t, { m: makeModel('3333'), print: 'scrolls', first: false }), tc = tcPlanOn(q.m, baseFluidDomain(q.m)).tc;
+    tcStandOn(q.m.st, '1.2.0_0');
+    q.hand.put({ by, zoom: null, off: null });
+    assert.deepEqual([tcStanding(q.m.st), q.hand.part().stood].map((list) => tcCopyWord(list, tc)), ['1.2.0_0', '1.2.0_0'], 'it stands on that one still, and the address says so again');
   }
 });
 
