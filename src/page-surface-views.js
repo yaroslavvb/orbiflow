@@ -19,7 +19,7 @@
 //     place, painted or, with the print Plain, as it always was. So it has no tile, and brings no key where there was none.
 // The page asks drawing() as it draws the Surface (page-draw3.js, draw3), and load() as it takes up a surface.
 
-import { sigOf } from './model.js';
+import { featuresOf, sigOf } from './model.js';
 import { SHAPES } from './surface-shapes.js';
 import { figureOf, printedShape, movingShapes } from './printed-shapes.js';
 import { drawingsOf, figureName, orbifoldKey, surfaceOf } from './surface-views.js';
@@ -39,8 +39,8 @@ const KEY_PX = 26, TILE_PX = 64;
 /** Is the surface cut as it opens: by the same curves at the same Lengths and Twists, and with none of them shown that was not? (A cut of his own may be a curve that the surface had already and did not show.) */
 const shownIn = ({ st }) => Object.entries(st.cuts ?? {}).filter(([, x]) => x.vis).map(([c]) => c).join();
 const asItOpens = (m, { home, cuts }) => wordOf(m) === wordOf(home) && shownIn(m) === shownIn(home) && (!!m.st.cuts || !cuts.length);
-/** So much farther from a corner its name stands where that has a bead, in the stage's own unit: as the bead is thick (gl3-mesh.js, CORNER_BEAD). */
-const BEAD_ROOM = 0.048;
+/** So much farther from a corner its name stands where that has a bead, in the stage's own unit. (The bead is 0.048 thick, gl3-mesh.js, CORNER_BEAD, and a name as wide as they come reached a hair into it. By all of that farther its sign was 75 px from its corner at the iPad's size) */
+const BEAD_ROOM = 0.02;
 /** The surface as it is cut when it opens: the shape that it is cut on is made for that (body-figure.js). */
 const homeOf = (m) => figureOf(m)?.home ?? m;
 
@@ -285,10 +285,11 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
     afterPicture('bare again', () => { if (rests() && !figure.apart) { parts.stage.keepLast?.(); parts.body.letGo(); parts.print.syncTorus(true, false); } return false; }, 8);
   }
   const beaded = new WeakMap();
-  /** Under Plain the corners of the shape that is cut have their beads (body-tints.js): their names stand so much farther out than on one that wears a print. */
+  /** Under Plain the corners of the shape that is cut have their beads (body-tints.js): their names stand so much farther out than on one that wears a print. (A corner at infinity has none, and its name stood past the picture's edge by that) */
   function besideBeads(p) {
     if (!print.unpainted || !p?.named?.marks) return p;
-    const clear = (q) => { const d = Math.hypot(...q.at.map((v, i) => v - q.x[i])); return q.number || !(q.order || /^k/.test(q.key)) || !(d > 0) ? q : { ...q, at: q.at.map((v, i) => v + (BEAD_ROOM / d) * (v - q.x[i])) }; };
+    const ideal = new Set(featuresOf(page.view.m).filter((x) => x.kind === 'ideal-corner').map((x) => x.key));
+    const clear = (q) => { const d = Math.hypot(...q.at.map((v, i) => v - q.x[i])); return q.number || !(q.order || /^k/.test(q.key)) || ideal.has(q.key) || !(d > 0) ? q : { ...q, at: q.at.map((v, i) => v + (BEAD_ROOM / d) * (v - q.x[i])) }; };
     if (!beaded.has(p)) beaded.set(p, { ...p, named: { ...p.named, marks: (cam) => p.named.marks(cam).map(clear) } });
     return beaded.get(p);
   }
