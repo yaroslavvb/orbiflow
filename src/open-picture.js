@@ -28,7 +28,8 @@
 //        mid, by    for the card: the same place in the picture as it is worn, and from there (by columns) to the part, of its own side
 //        ends       where it gives way to the picture itself toward the disc's rim (endsOf);   none: nowhere
 //   finerPartsInSteps(…, rest)   the same in steps (in-steps.js): some thousand places are asked and a dozen plans made, up to 20 ms on the mini in one turn of the page, a third of a second after each rest, when a finger is apt to come down
-//   partsAt(parts, cell, at, than)   how much of what is read at a place of their picture is theirs, and how many times finer that is.  than: where another picture is worn, how many times finer than that one theirs is there; 0: it is theirs
+//   partsAt(parts, cell, at, soft, than)   how much of what is read at a place of their picture is theirs, and how many times finer that is.  soft: how many of the screen's px one of their picture's covers there;  than: where another picture is
+//                              worn, how many times finer than that one theirs is there; 0: it is theirs
 
 import { meshOff } from './open-landed.js';
 import { whole } from './in-steps.js';
@@ -125,6 +126,11 @@ export const PARTS = 6;
 export const WORN = Object.freeze([0.46, 0.49]);
 /** Over another picture than its own a part is seen where it is finer than that one, from so many times finer on, and all of it from there (gl3-printed.js, finely). */
 export const FINER = Object.freeze([1, 1.25]);
+/**
+ * And where so many of its px and more go to one of the screen's it gives way to the picture, as a hand draws that back, or the disc's rim comes near: that is fine enough by then, or nearly. So the card has a part in one size alone, and not
+ * in all the smaller ones too, which were a quarter of what it held for them.
+ */
+export const SMALL = Object.freeze([2, 3]);
 /** A part goes on beyond what is seen of it by so much of that, for the hand's next stroke; and so many places are asked which part they want before one is taken. */
 const FREE = 1.25, TRIED = 5;
 /** The pane in pieces side by side, a part for each: so many across, and so many up (abreast). */
@@ -197,12 +203,12 @@ const ramp = ([a, b], x) => { const s = Math.max(0, Math.min(1, (x - a) / (b - a
  * again. (Until Fri 25 Dec 2026 the page took the finest that reaches there and the card the first in the list, and where the one had been painted for a place that the other covered too it was never seen)
  * -> { much: how much of it is theirs, k: how many times finer, each by its share, one: a number for the part that has it all, and for which of the picture's repeats that is there;  0: none has }
  */
-export function partsAt(parts, cell, at, than = 0) {
+export function partsAt(parts, cell, at, soft = Infinity, than = 0) {
   const again = goesOn(cell), out = Math.hypot(at[0] - 0.5, at[1] - 0.5);
   let left = 1, k = 0, one = 0;
   for (let n = 0; n < parts.length; n++) {
     const part = parts[n], turns = at.map((v, i) => (again[i] ? Math.round(v - part.mid[i]) : 0)), [x, y] = at.map((v, i) => v - part.mid[i] - turns[i]), [a, b, c, d] = part.by;
-    const has = left * (1 - ramp(WORN, Math.max(Math.abs(a * x + c * y), Math.abs(b * x + d * y)))) * (part.ends ? 1 - ramp(part.ends, out) : 1) * (than ? ramp(FINER, than * part.k) : 1);
+    const has = left * (1 - ramp(WORN, Math.max(Math.abs(a * x + c * y), Math.abs(b * x + d * y)))) * (part.ends ? 1 - ramp(part.ends, out) : 1) * (1 - ramp(SMALL, part.k / soft)) * (than ? ramp(FINER, than * part.k) : 1);
     if (has === 1) one = 1 + n + PARTS * (turns[0] + 1e4 * turns[1]);
     k += has * part.k; left -= has;
     if (left <= 0) break;
@@ -254,7 +260,7 @@ export function sightOf(frame, { width, height, openW, density, lies = null }, s
     const beside = [at, y, placeAt(gx + px, gy), placeAt(gx, gy + py), placeAt(gx, gy - py)], p = own(...beside), q = parts && p && (other ? other(...beside) : p);
     if (!p) return null;
     // (on the plane every picture has the same px everywhere)
-    const { much, k, one } = q ? partsAt(parts, (partsIn ?? frame).cell, q.worn, other && kappa ? p.soft / q.soft : 0) : NONE;
+    const { much, k, one } = q ? partsAt(parts, (partsIn ?? frame).cell, q.worn, q.soft, other && kappa ? p.soft / q.soft : 0) : NONE;
     return { ...p, ...(other && q && { was: q.soft }), one, copy: at && at.i >= rest && inked ? 1 + at.i : 0, seen: much > 0 ? 1 / ((partsMuch * k) / q.soft + (1 - partsMuch * much) / p.soft) : p.soft };
   };
 }

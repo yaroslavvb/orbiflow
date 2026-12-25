@@ -18,8 +18,8 @@ import { beside, glsl, listener, square } from './_glsl.js';
 const SOURCE = PRINTED_VERTEX + PRINTED_FRAGMENT, CAMERA = { VP: new Float32Array(16), eye: [0, 0, 5], q: [0, 0, 0, 1], dist: 5, tg: [0, 0, 0], P: new Float32Array(16).fill(1), r: [1, 0, 0], u: [0, 1, 0] };
 
 export function drawsOf(told, { width, height, openW = width, density = 2 }, parts = null, size = 1) {
-  // (how a value changes from pixel to pixel is asked only where it is to be known which of two pictures is the finer: that is four times the work)
-  const { gl, told: now } = listener(SOURCE), draws = [], list = told.parts ?? [], next = told.partsIn && [2 / (width * density), 2 / (height * density)], drawn = (sheet) => { draws.push(drawOf({ ...now }, sheet, list, told.shape.view, { size, next, side: parts?.grid.map((n) => n * (told.partsIn?.size ?? size) * (list[0]?.room ?? 1)) })); };
+  // (how a value changes from pixel to pixel is asked only where there are parts: that is four times the work)
+  const { gl, told: now } = listener(SOURCE), draws = [], list = told.parts ?? [], next = list.length > 0 && [2 / (width * density), 2 / (height * density)], drawn = (sheet) => { draws.push(drawOf({ ...now }, sheet, list, told.shape.view, { size, next, side: parts?.grid.map((n) => n * (told.partsIn?.size ?? size) * (list[0]?.room ?? 1)) })); };
   gl.drawElements = () => drawn(false); gl.drawArrays = () => drawn(true);
   createPrintPass(gl, { p: {}, u: new Proxy({}, { get: (_, k) => String(k) }) }, 3)(told, CAMERA, width, height, () => {}, openW, { theme: null, px: density, finer: parts && { unit: 4, bind() {}, ...parts } });
   return draws;
@@ -50,7 +50,7 @@ function drawOf(uniforms, sheet, parts, view, { size, next, side }) {
         return true;
       }
       if (!put(gx, gy)) return null;
-      const show = () => fragment('printTile'), c = next && kappa ? beside((n) => { put(gx + (n === 1 && next[0]), gy + (n === 2 && next[1])); }, show) : show();
+      const show = () => fragment('printTile'), c = next ? beside((n) => { put(gx + (n === 1 && next[0]), gy + (n === 2 && next[1])); }, show) : show();
       // (what lies past the waist of a funnel has one colour, and no picture)
       return c && got.at && { at: got.at, base: c[0], k: c[1], from: got.from };
     },

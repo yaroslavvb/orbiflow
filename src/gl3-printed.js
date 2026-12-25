@@ -23,7 +23,7 @@ import { featuresOf } from './model.js';
 import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
 import { createStand, meshOff } from './open-landed.js';
-import { FINER, PARTS, WORN, inkOf } from './open-picture.js';
+import { FINER, PARTS, SMALL, WORN, inkOf } from './open-picture.js';
 import { PRINT_TONE } from './unfold-look.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -407,14 +407,17 @@ vec4 finely(vec4 there, vec2 p, vec2 at) {
   }
   // (how it changes from pixel to pixel is taken here, before one pixel goes another way than the next)
   vec2 ax = dFdx(at), ay = dFdy(at);
-  float left = 1., outward = distance(at, vec2(.5)), side = own > 0. ? float(textureSize(uFine, 0).x)*uPartsIn.x : 0.;
+  float left = 1., outward = distance(at, vec2(.5)), side = float(textureSize(uFine, 0).x)*uPartsIn.x;
   vec4 seen = vec4(0.);
   for (int i = 0; i < uParts; i++) {
     mat2 by = mat2(uPartBy[i]);
     vec2 d = at - uPartAt[i].xy, q = by*(d - uPartsIn.zw*floor(d + .5));
     float has = left*(1. - smoothstep(${WORN[0]}, ${WORN[1]}, max(abs(q.x), abs(q.y))));
     if (uPartEnds[i].y > 0.) has *= 1. - smoothstep(uPartEnds[i].x, uPartEnds[i].y, outward);
-    if (own > 0.) has *= smoothstep(${FINER[0].toFixed(2)}, ${FINER[1].toFixed(2)}, along((by*ax)*side, (by*ay)*side)/own);
+    // (one that is read much smaller than it was painted gives way as well, and over another picture than its own it is seen where it is the finer: open-picture.js, SMALL and FINER)
+    float px = along((by*ax)*side, (by*ay)*side);
+    has *= 1. - smoothstep(${SMALL[0].toFixed(1)}, ${SMALL[1].toFixed(1)}, px);
+    if (own > 0.) has *= smoothstep(${FINER[0].toFixed(2)}, ${FINER[1].toFixed(2)}, px/own);
     if (has <= 0.) continue;
     seen += has*textureGrad(uFine, (uPartAt[i].zw + .5 + q)*uPartsIn.xy, (by*ax)*uPartsIn.xy, (by*ay)*uPartsIn.xy);
     left -= has;

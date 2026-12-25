@@ -773,7 +773,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
         if (pieces.length) { layDown(fineTile, kept, [scale, 0, 0, scale], box, pieces); put(fineTile.canvas); done = true; }
       }
     } finally { stand(was); }
-    if (back) drawApart(false);
+    // (and the canvas that they were laid on is given back with the last of them: 17 MB)
+    if (back) { drawApart(false); fineTile.canvas.width = fineTile.canvas.height = 1; }
     return done;
   }
   // ---- at rest: the parts of what lies open that the pane shows, painted finer (open-picture.js, finerParts)
@@ -801,14 +802,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * And are their lines as wide on the surface as those of the picture `as`, which is worn by now, to a quarter? By the plane's measure they are (penOf), on the plane, and where the folding painter drew both. Else a painter holds
    * them to so many px of the picture, and a scroll's outline always: then it is asked at places all over the pane how many of the screen's px one covers there of the one picture and of the other. (Until Fri 25 Dec 2026 it was
    * asked in the middle alone, and of the Scrolls not at all: 3333, pulled 220 px on an iPad, had outlines three times as wide as they are for as long as the finger was held)
+   * And is anything of them seen yet, finer than that picture is? Else the card has their room back, before the next ones are painted.   -> { seen, wide }
    */
-  const WIDER = 1.25, ASKED = [-0.8, -0.4, 0, 0.4, 0.8];
-  function asWide(as) {
-    if (!shape || shape.kappa === 0 || !(usesScrollLayout(page.print.kind) || (parts.pen === 'null' && !(as.folded && parts.folded)))) return true;
-    const pane = stage.sheetSeen?.(), was = shown; shown = standing();
-    const look = pane && sightOf(toTell(), { ...pane, density: screenDensity() }, wornSize), sides = look ? ASKED.flatMap((x) => ASKED.map((y) => look(x, y))).filter((p) => p?.was).map((p) => p.was / p.soft) : [];
-    shown = was;
-    return sides.filter((k) => !(k < WIDER && k > 1 / WIDER)).length <= 0.1 * sides.length;
+  const WIDER = 1.25, ASKED = [-0.9, -0.7, -0.5, -0.3, -0.1, 0.1, 0.3, 0.5, 0.7, 0.9];
+  function besideIt(as) {
+    const pane = shape?.kappa && !readsAs(parts.cell, asDrawn(cell)) && stage.sheetSeen?.(); if (!pane) return { seen: true, wide: true };
+    const was = shown; shown = standing();
+    const look = sightOf(toTell(), { ...pane, density: screenDensity() }, wornSize), all = ASKED.flatMap((x) => ASKED.map((y) => look(x, y))).filter((p) => p?.was); shown = was;
+    const byPx = usesScrollLayout(page.print.kind) || (parts.pen === 'null' && !(as.folded && parts.folded));
+    return { seen: all.some((p) => p.seen < 0.95 * p.soft), wide: !byPx || all.filter((p) => !(p.was < WIDER * p.soft && p.soft < WIDER * p.was)).length <= 0.1 * all.length };
   }
   /** Then they go, by and by, so many ms, and not at a stroke under the finger: all of the pane went from sharp to soft in one picture. (Each picture has as much less of them as the one before, or the last of them were a leap again) */
   const LEAVES = 160, leaves = (u) => (u < 1 ? (8 ** (1 - u) - 1) / 7 : 0);
@@ -974,8 +976,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       waits = false;
       worn = as; cell = as.cell; wornSize = size;
       // (under a hand old ones stay too: nobody changes the print then, and the page has it painted again of itself, as where it is slow)
-      const go = !!parts && !(looksSo && (!parts.old || nowMs() - slidAt < STOOD) && lieOver(parts.cell, cell));
-      if (go) noParts(); else if (parts && !parts.goes && !asWide(as)) parts.goes = nowMs();
+      let go = !!parts && !(looksSo && (!parts.old || nowMs() - slidAt < STOOD) && lieOver(parts.cell, cell));
+      if (parts && !go) { const { seen, wide } = besideIt(as); go = !seen; if (!wide) parts.goes ??= nowMs(); }
+      if (go) noParts();
       // (and once more as the last of a hand is gone: the picture is read where it lies by the Pattern's own view then)
       if (cell !== had && (hand || had?.seen) && shape && !cell.disc) shape = printedNow(page.view.m, cell, hand);
       if (anew || go || cell !== had || shown !== standing()) updateRoll();

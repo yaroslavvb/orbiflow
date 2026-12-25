@@ -61,14 +61,15 @@ export function createFinerTiles(gl) {
       const side = canvas.width;
       if (!k) {
         next = free(next);
-        const across = Math.ceil(Math.sqrt(n)), grid = [across, Math.ceil(n / across)];
-        // (read slantwise too, as the picture under them is: the equidistant picture of ooo is drawn out three times as far one way as the other, and there its parts came out softer than that. Found Fri 25 Dec 2026)
-        at(null, () => { next = { grid, side, tex: createTex2D(gl, grid[0] * side, grid[1] * side, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE, gl.LINEAR) }; setAnisotropy(gl, gl.TEXTURE_2D, slantExtOf(gl), 8); });
+        // (three and five stand in one row, where the card has a texture so wide: in two rows there was room for one more, 21 MB of nothing)
+        const square = Math.ceil(Math.sqrt(n)), across = square * Math.ceil(n / square) > n && n * side <= gl.getParameter(gl.MAX_TEXTURE_SIZE) ? n : square, grid = [across, Math.ceil(n / across)];
+        // (in one size alone: open-picture.js, SMALL. Read slantwise too, as the picture under them is: the equidistant picture of ooo is drawn out three times as far one way as the other, and there its parts came out softer than that. Found Fri 25 Dec 2026)
+        at(null, () => { next = { grid, side, tex: createTex2D(gl, grid[0] * side, grid[1] * side, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, gl.CLAMP_TO_EDGE) }; setAnisotropy(gl, gl.TEXTURE_2D, slantExtOf(gl), 8); });
       }
       if (next && next.side !== side) next = free(next);
       if (next) at(next.tex, () => { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, (k % next.grid[0]) * side, Math.floor(k / next.grid[0]) * side, gl.RGBA, gl.UNSIGNED_BYTE, canvas); });
     },
-    wear() { if (!next) return; at(next.tex, () => gl.generateMipmap(gl.TEXTURE_2D)); free(worn); worn = next; next = null; },
+    wear() { if (!next) return; free(worn); worn = next; next = null; },
     bind() { at(worn.tex); },
     drop(all = true) { if (all) worn = free(worn); next = free(next); },
     get grid() { return worn?.grid ?? null; },

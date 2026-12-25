@@ -373,8 +373,8 @@ function stands(S, go, n, each) { for (let i = 0, was = [], still = 0; still < 3
 test('what a hand has brought nearer is painted finer once the hand rests, a part to a picture, and nothing is painted for that under a hand; it goes with the picture that it is a part of', (t) => {
   const go = withTurns(t);
   for (const [sig, tile, how] of [['3333', 0], ['*237', 0.3, { chart: 'klein' }], ['532', 0], ['3333', 0.9], ['oo', 0.5], ['442', 0], ['442', 0.9], ['o', 0.9], ['532', 0.4], ['3333', 0, { kind: 'scrolls' }], ['3333', 0, { kind: 'weave' }]]) {
-    const S = sheet(sig, tile, { size: [1200, 800], apart: true, ...how }), says = `${sig} ${how?.kind ?? ''} at ${tile}`, { stage } = S.parts, calls = [];
-    for (const f of ['setPart', 'wearParts', 'setTorusTile']) { const own = stage[f]; stage[f] = (...a) => { calls.push(f === 'setPart' && !a[1] ? 'dropped' : f); return own(...a); }; }
+    const S = sheet(sig, tile, { size: [1200, 800], apart: true, ...how }), says = `${sig} ${how?.kind ?? ''} at ${tile}`, { stage } = S.parts, calls = []; let canvas = null;
+    for (const f of ['setPart', 'wearParts', 'setTorusTile']) { const own = stage[f]; stage[f] = (...a) => { calls.push(f === 'setPart' && !a[1] ? 'dropped' : f); if (f === 'setPart' && a[1]) canvas = a[1]; return own(...a); }; }
     { const { rested } = S.print; S.print.rested = () => { calls.push('rested'); rested(); }; }
     S.wake(); go(S, 4);
     // (the wheel comes a notch at a time, and the picture runs on after each: nothing is painted before that is over)
@@ -383,6 +383,7 @@ test('what a hand has brought nearer is painted finer once the hand rests, a par
     let most = 0, was = 0; stands(S, go, 40, () => { most = Math.max(most, S.said.apart.length - was); was = S.said.apart.length; });
     const { parts } = S.told, painted = S.said.apart.map(({ finer }) => finer), spots = S.said.apart.map((a) => a.spots);
     // (and the Pattern's stage has back what it showed, for what is painted from it next)
+    assert.ok(canvas?.width === 1, `${says}: the canvas that they were laid on has ${canvas?.width} px yet`);
     assert.ok(parts?.length > 0, `${says}: ${S.told.zoom} times nearer, and no part`); assert.deepEqual(painted, [...parts.map(({ k }) => k), 1], says); assert.ok(most <= 2, `${says}: ${most} at once`);
     // (and not before the hand's rest is told, with which the picture itself may be made finer)
     assert.deepEqual(calls.filter((c) => c !== 'setTorusTile' && c !== 'dropped'), ['rested', ...parts.map(() => 'setPart'), 'wearParts'], says);
@@ -494,18 +495,38 @@ test('past a funnel\'s waist, where the sheet comes up over its copies, each of 
   assert.ok(both === 8 && other > 1, `${both} pictures had both, and in ${other} of them the last copy reads its parts elsewhere`);
 });
 
+test('as a hand draws the picture back a finer part that would be read at less than half its size gives way to that by and by, for the card has it in one size alone', (t) => {
+  // (all its smaller sizes were a quarter of what the card held for the parts, up to 64 MB at his iPad's size, Fri 25 Dec 2026)
+  const go = withTurns(t);
+  for (const [sig, tile, how] of [['3333', 0, {}], ['442', 0.3, {}], ['3333', 0.95, { kind: 'scrolls' }]]) {
+    const S = sheet(sig, tile, { size: [1200, 800], apart: true, ...how }), says = `${sig} at ${tile}`; S.said.reach = 0.3; S.wake(); go(S, 4); nearer(S, go, 12); stands(S, go, 40); const { parts } = S.told; assert.ok(parts?.length, says);
+    // (about the place that it is drawn back from: what comes in from beyond the parts is soft at once, as ever)
+    const places = Array.from({ length: 63 }, (_, i) => [-0.24 + 0.06 * (i % 9), -0.18 + 0.06 * Math.floor(i / 9)]), look = () => { const at = sightOf(S.told, PANE, 2048); return places.map((p) => at(...p)); }; let was = look(), gone = 0, held = 0, checked = 0;
+    for (let k = 0; k < 14; k++) {
+      S.say('wheel', 0, [640, 460], { deltaX: 0, deltaY: 4.000244, deltaMode: 0, wheelDeltaY: -120 });
+      for (let j = 0; j < 3; j++) { go(S, 1); if (S.told.parts !== parts) break; const now = look(); now.forEach((p, i) => { const q = was[i]; if (!p || !q) return; const small = Math.min(...parts.map((part) => part.k)) / p.soft; assert.ok(p.seen < 1.3 * Math.max(q.seen, 1), `${says}, ${k} notches back: from ${q.seen.toFixed(2)} to ${p.seen.toFixed(2)} px of the screen to one`); if (small > 3) { gone++; assert.equal(p.seen, p.soft, `${says}: read ${small.toFixed(1)} times smaller than it was painted`); } held += p.seen < 0.6 * p.soft; }); was = now; }
+      if (S.told.parts === parts && k % 5 === 4) { const { none } = besideThePage(S.told, PANE, 2048, { nx: 10, ny: 7 }); assert.ok(!none, `${says}, ${k} notches back: ${none}`); checked++; }
+    }
+    assert.ok(gone > 50 && held > 50 && checked, `${says}: ${held} places read off a part, ${gone} where it had given way`);
+  }
+});
+
 test('under a hand that goes far each place is read off the finer of the two pictures, the one painted anew and the parts of the one before: nowhere is it coarser than it would be without those', (t) => {
   // (what a hand draws in from the rim of the picture was a few px of an old part, stretched over the middle of the pane: 71 px of the screen to one, where the new picture had 1.4, for as long as the finger was held. Found Fri 25 Dec 2026)
   const go = withTurns(t); let off = 0, on = 0;
   for (const [sig, tile, notch, how] of [['3333', 0.8, 0, { kind: 'pebbles' }], ['3333', 0.95, 5, { kind: 'rings' }], ['*237', 0.8, 0, { kind: 'chain', chart: 'klein' }], ['oo', 0.8, 0, {}], ['3333', 0.95, 5, { kind: 'scrolls' }], ['532', 0.6, 3, { kind: 'scrolls', tc: 'c2.1.0' }]]) {
     const S = sheet(sig, tile, { size: [1200, 800], apart: true, ...how }), says = `${sig} ${how.kind ?? ''} at ${tile}`; S.said.reach = 0.3; S.disc.renderPath = () => 'domain-gl'; S.parts.stage.card = () => 'mobile'; S.print.reset('paint', 1); let size = 1160; { const { stage } = S.parts, own = stage.setTorusTile; stage.setTorusTile = (c) => { size = c?.width ?? size; own(c); }; } S.wake(); go(S, 4); nearer(S, go, notch); stands(S, go, 40);
-    assert.ok(S.told.parts?.length, `${says}: parts at rest`); S.say('pointerdown', 1, [1050, 440]);
+    assert.ok(S.told.parts?.length, `${says}: parts at rest`); S.say('pointerdown', 1, [1050, 440]); let worn = S.told.cell;
     for (let k = 1; k <= 90; k++) {
-      S.say('pointermove', 1, [1050 - 10 * Math.min(k, 60), 440 + 2 * Math.min(k, 60)]); go(S, 1); if (k % 5) continue;
+      S.say('pointermove', 1, [1050 - 10 * Math.min(k, 60), 440 + 2 * Math.min(k, 60)]); go(S, 1);
+      // (and those of which nothing is seen any more are given back as the next picture comes: the card would hold them, and the next ones beside them)
+      if (S.told.partsIn && S.told.cell !== worn) { const at = sightOf(S.told, PANE, size); let seen = 0; for (let x = -0.975; x < 1; x += 0.05) for (let y = -0.975; y < 1; y += 0.05) { const p = at(x, y); seen += !!p && p.seen < 0.95 * p.soft; } assert.ok(seen, `${says}, step ${k}: parts of which nothing is seen`); }
+      worn = S.told.cell; if (k % 5) continue;
       const look = sightOf(S.told, PANE, size); for (let x = -0.95; x < 1; x += 0.1) for (let y = -0.95; y < 1; y += 0.15) { const p = look(x, y); if (!p || !S.told.partsIn) continue; assert.ok(p.seen < 1.001 * p.soft, `${says}, step ${k}: ${p.seen.toFixed(1)} px of the screen to one, and ${p.soft.toFixed(1)} without the parts`); if (p.was) { on += p.seen < 0.9 * p.soft; off += p.seen === p.soft; } }
       // (and the card has it so: _print-card.js)
       if (S.told.partsIn && k % 30 === 0) { const { none } = besideThePage(S.told, PANE, size, { nx: 12, ny: 8 }); assert.ok(!none, `${says}, step ${k}: ${none}`); }
     }
+    if (sig === '3333' && !notch) assert.ok(!S.told.parts, `${says}: gone, by the end of a long stroke`);
     S.say('pointerup', 1, [450, 560]); stands(S, go, 40);
   }
   assert.ok(on > 200 && off > 1000, `${on} places are read off an old part, and ${off} are not, where one reaches`);
