@@ -809,28 +809,34 @@ export function applyView(m, token) {
   return true;
 }
 
-/** A model from an address, or null if it does not describe one. */
+/**
+ * A model from an address, or null if it names none. What nobody can make out beside the name leaves the surface as it opens. (Until Fri 25 Dec 2026 a word of its shape that broke off, e=0 on 2222 or p=1-2 on 3333, took the
+ * surface with it, and the page opened its own first one.)
+ */
 export function decode(text) {
   try {
     const q = new URLSearchParams(String(text || '').replace(/^#/, '')), sig = parseSignature(q.get('k') || '');
     if (!sig.orders) return null;
-    const m = makeModel(sig), v = q.get('v');
-    if (m.kind === 'H') return decodeHyp(m, sig, q);
-    if (m.euclid) { decodeEuclid(m.st, q); return m; }
-    const e = m.kind === 'E' && q.get('e');
-    if (e) {
-      const [who, len, tw, vis] = e.split('_'), [pair, other] = who.split('.').map((s) => [...s].map(Number));
-      if ([...pair, ...other].sort().join('') !== '0123') return m;
-      Object.assign(m.st, { pair, other, len: Math.max(FLAT_LEN_MIN, Math.min(FLAT_LEN_MAX, Number(len))), tw: Math.max(-0.5, Math.min(0.5, Number(tw))), vis: Number(vis) | 0, born: Number(vis) | 0 });
-      m._rev = (m._rev || 0) + 1;
-      if (!Number.isFinite(m.st.len + m.st.tw)) return makeModel(sig);
-      recentre(m);
-    }
-    // (two of the ball's charts have a stand of their own: the view an address gives is told from there)
-    if (m.kind === 'S') standSphere(m.st, (q.get('chart') || '').trim().toLowerCase());
-    if (v) applyView(m, v);
-    return m;
+    try { return modelAt(sig, q); } catch { return makeModel(sig); }
   } catch { return null; }
+}
+function modelAt(sig, q) {
+  const m = makeModel(sig), v = q.get('v');
+  if (m.kind === 'H') return decodeHyp(m, sig, q);
+  if (m.euclid) { decodeEuclid(m.st, q); return m; }
+  const e = m.kind === 'E' && q.get('e');
+  if (e) {
+    const [who, len, tw, vis] = e.split('_'), [pair, other] = who.split('.').map((s) => [...s].map(Number));
+    if ([...pair, ...other].sort().join('') !== '0123') return m;
+    Object.assign(m.st, { pair, other, len: Math.max(FLAT_LEN_MIN, Math.min(FLAT_LEN_MAX, Number(len))), tw: Math.max(-0.5, Math.min(0.5, Number(tw))), vis: Number(vis) | 0, born: Number(vis) | 0 });
+    m._rev = (m._rev || 0) + 1;
+    if (!Number.isFinite(m.st.len + m.st.tw)) return makeModel(sig);
+    recentre(m);
+  }
+  // (two of the ball's charts have a stand of their own: the view an address gives is told from there)
+  if (m.kind === 'S') standSphere(m.st, (q.get('chart') || '').trim().toLowerCase());
+  if (v) applyView(m, v);
+  return m;
 }
 
 function decodeHyp(m, sig, q) {

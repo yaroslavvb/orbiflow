@@ -93,5 +93,10 @@ export function createPageSigField({ page, parts, dom: { $ } }) {
     syncCost(sigOf(m));
     say('');
   });
-  return { syncCost };
+  /** The name of a surface that an address had (its words, without the '#') and that cannot be read stands here as though it had been typed, with what is wrong with it below. */
+  function refused(words) {
+    const name = new URLSearchParams(words).get('k'), { error } = name ? parseSignature(name) : {};
+    if (error) { field.value = name.slice(0, PAD_MAX).replace(/\*/g, '∗'); refuse(error); }
+  }
+  return { syncCost, refused };
 }

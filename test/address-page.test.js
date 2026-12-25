@@ -26,7 +26,9 @@ after(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
 // ---- what is asked of the page: written here, and run there
 const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), run = (js) => ({ act: 'run', js: `${js}; return '';` }), press = (on, n = 0) => [{ act: 'click', on, n }, ...rest(6)];
 /** The words in the browser's bar, and what the page says of itself. */
-const SAYS = { act: 'run', js: `const s = o.state(); return JSON.stringify({ bar: decodeURIComponent(location.hash), sig: s.sig, print: s.print, chart: s.chart, zoom: s.zoom, tab: s.main, dec: s.dec, sel: s.sel, dark: s.dark, address: String(s.address).replace(/^[^#]*#/, '') });` };
+const SAYS = { act: 'run', js: `const s = o.state(), says = document.getElementById('custom-pop'); return JSON.stringify({ bar: decodeURIComponent(location.hash), sig: s.sig, print: s.print, chart: s.chart, zoom: s.zoom, tab: s.main, dec: s.dec, sel: s.sel, dark: s.dark, address: String(s.address).replace(/^[^#]*#/, ''), field: document.getElementById('custom-in').value, says: says.hidden ? '' : says.textContent });` };
+/** Another address typed over the page's own, and the time that the page takes to answer. */
+const type = (hash) => [{ act: 'address', hash }, ...rest(50)];
 /** The page opened at an address (its # with it), and what it says at each SAYS of the steps. */
 async function walk(address, ...steps) {
   const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'an address', device: 'laptop', address, theme: 'dark', steps: [...rest(40), ...steps.flat(Infinity)] } });
@@ -47,4 +49,23 @@ test('what is chosen in the row of features is chosen after a reload, with the s
     const [back] = await again(s, rest(2));
     assert.deepEqual([back.sel, back.dec, back.bar], [s.sel, true, s.bar], `${sig}: the page that ${s.bar} opens`);
   }));
+});
+
+test('an address that names no surface, or none that can be read, changes nothing of the page it is typed over: its own words go back into the bar, and what was typed for a surface is said to be wrong', async () => {
+  // (it stayed in the bar and put the picture back to the disc, and the page that was loaded again opened ∗642 in the Jets: Fri 25 Dec 2026)
+  const HERE = '#k=3333&print=weave&chart=klein&z=1.5', as = (s) => [s.sig, s.print, s.chart, s.zoom, s.dec];
+  await Promise.all(['k=33x3y', 'k=', 'nonsense', 'z=2', 'print=chain', '', 'chart=band', 'chart=zzz', 'debug=1', 'screen=60', 'k=1*1&print=jets&chart=band'].map(async (words) => {
+    const [was, s] = await walk(HERE, SAYS, type(words), SAYS), names = new URLSearchParams(words), band = names.get('chart') === 'band';
+    assert.deepEqual(as(s), band ? ['3333', 'weave', 'band', 1.5, false] : as(was), `#${words}`);
+    assert.equal(s.bar, `#${s.address}`, `#${words}: the page's own address is in the bar`);
+    assert.match(s.bar, /^#k=3333&/);
+    if (!band && words !== 'debug=1') assert.equal(s.bar, was.bar, `#${words}`);
+    assert.deepEqual([s.field, !!s.says], names.get('k') ? [names.get('k').replace('*', '∗'), true] : [was.field, false], `#${words}: the field says ${s.says}`);
+    const [back] = await again(s);
+    assert.deepEqual(as(back), as(s), `#${words}, loaded again`);
+  }));
+  // a surface that can be read opens, whatever else is wrong beside it, over a page and in one of its own; and so says a page that opens at a name that cannot be read
+  const [over, own, first] = (await Promise.all([walk(HERE, type('k=2222&e=0'), SAYS), walk('#k=*642&p=zz-1-2&print=chain', SAYS), walk('#k=33x3y', SAYS, type('k=532'), SAYS)]));
+  assert.deepEqual([over[0].sig, own[0].sig, own[0].print], ['2222', '*642', 'chain']);
+  assert.deepEqual([first[0].sig, first[0].field, !!first[0].says, first[1].field, first[1].says], ['*642', '33x3y', true, '532', '']);
 });

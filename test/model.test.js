@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature, cutsOf, piecesOf, preview, doCut, doJoin, setLen, setTw, encode, decode, pan, settle, canCutM } from '../src/model.js';
+import { makeModel, parseSignature, cutsOf, piecesOf, preview, doCut, doJoin, setLen, setTw, encode, decode, pan, settle, sigText, canCutM } from '../src/model.js';
 import { collars, rims, scene, pick } from '../src/pattern.js';
 import { areaOf } from '../src/tree.js';
 import { apply, inv, toOrigin, dist, fromDisc, mdot } from '../src/hyp.js';
@@ -111,6 +111,20 @@ test('2222: the flat pillow is cut round any pair without moving, and the addres
   assert.equal(piecesOf(m).length, 2);
   assert.equal(scene(m, 4).lines.length > 2, true);
   void r; void modelOf; void inv; void fromDisc; void mdot;
+});
+
+test('whatever cannot be made out beside the name of a surface, that surface is there, as it opens or as the rest of the address has it', () => {
+  // (e=0 on 2222, and a p= that broke off on 3333, took the surface with them, and the page opened ∗642: Fri 25 Dec 2026)
+  const WORDS = ['', '0', '01', '_', '.', '-', '1-2', 'zz-1-2', 'k9-k9-k9', 'c1-c1-c1', '01a.a23', '01.32_', '3.2_x_y', '1e999', '%', '%E0%A4%A', '∞', '{}', '1'.repeat(300), '0_0_1e9_0', '1_1_1_1_f'];
+  for (const sig of ['3333', '2222', '*2222', 'o', '**', '632', '532', '*532', 'x', '22', '*642', '*2223', '3*4', 'o33', 'oo', 'ff', 'f*', '*23_*', '*33x', 'o*2', '23i', '5.', 'ii', '7', '*37', '2.3.11', '*238c']) {
+    const name = sigText(decode('#k=' + sig));
+    for (const word of ['p', 'c', 'e', 'v', 'chart']) for (const w of WORDS) {
+      const m = decode(`#k=${sig}&${word}=${w}`);
+      assert.equal(m && sigText(m), name, `#k=${sig}&${word}=${w}`.slice(0, 80));
+      assert.equal(encode(decode('#' + encode(m))), encode(m), `and its own address is one: ${encode(m).slice(0, 80)}`);
+    }
+  }
+  for (const none of ['', '#', '#k=', '#k=33x3y', '#nonsense', '#p=01a.a23', '#z=2']) assert.equal(decode(none), null, none);
 });
 
 // (an address has five decimals. Until Fri 25 Dec 2026 a surface that nobody had touched came back a millionth off, and whoever asks whether it stands as it opens was told no: under Plain ∞∞∞∞ had thinner horns)

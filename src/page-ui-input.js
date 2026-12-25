@@ -193,8 +193,11 @@ function addressTyped({ page, ask, parts }) {
     if (d) { try { url.openLook(d, location.hash); return; } catch { /* fall through */ } }
     const m = page.view.m;
     const ch = m && m.kind === 'S' ? sphereChartOf(location.hash) : m && m.kind === 'E' ? euclidChartOf(location.hash, euclidSubtype(m) || 'wallpaper') : chartOf(location.hash);
-    if (ch !== ask.activeChart()) parts.charts.setChart(ch, true);
-    if (t !== null) url.address();
+    if (ch === (new URLSearchParams(h).get('chart') || '').trim().toLowerCase() && ch !== ask.activeChart()) parts.charts.setChart(ch, true);
+    // (no surface that can be read: this one stays as it is, and its own address goes back into the bar. Until Fri 25 Dec 2026 what was typed stayed there, the picture went back to the disc, and the page that was loaded again opened its first surface)
+    page.layout.addrLast = '';
+    url.address();
+    parts.sigField.refused(h);
   });
 }
 
