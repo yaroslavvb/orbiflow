@@ -20,6 +20,9 @@ import { nowMs } from './browser.js';
 import { afterPicture, reportErr, request } from './loop.js';
 import { standing } from './gl3-printed.js';
 import { rayAt } from './gl3-pick.js';
+import { CORNER_BEAD } from './gl3-mesh.js';
+import { hiddenBehind } from './vendor/zipper/render3d-mesh.js';
+import { alongEdge, edgesOf, edgeStats } from './cut-band-edge.js';
 
 /** Pieces apart are seen with so much more room round them. */
 const ROOM = 1.05;
@@ -120,7 +123,7 @@ export function createPageBody({ page, parts }) {
   function named(figure) {
     // (r, u, e: how the figure's own frame stands in the stage's world)
     const { r, u, e } = standing(figure.stance), out = (p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]), back = (v) => [r, u, e].map((a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]);
-    let hides = null, step = -1;
+    let hides = null, step = -1, edges = { step: -1 };
     /** An end as the page's cuts name it. */
     const endOf = (q) => (q.f !== undefined ? { key: q.key, f: q.f } : q.k !== undefined ? { key: q.key, k: q.k, kind: 'corner' } : q.s !== undefined ? { key: q.key, c: q.c, s: q.s } : { key: 'c' + q.c, c: q.c });
     return {
@@ -135,6 +138,20 @@ export function createPageBody({ page, parts }) {
           hides = { ...s, pos, scratch: null }; step = figure.step;
         }
         return hides;
+      },
+      /**
+       * The highlighted bands, for the page's meter of jagged ones: how smooth the inside edge of each chosen cuff is in the picture (cut-band-edge.js). null: none is in sight, or the pieces are on their way.
+       * The meter looked where a neck comes through a ball (cut-band-jagged.js), and until Thu 24 Dec 2026 it said nothing of the shape that is cut. chosen: is the end of that key highlighted?
+       */
+      bandInfo({ cam, chosen, ...look }) {
+        const { cut, cuts } = figure, its = cut.sides.map((side, k) => k).filter((k) => cuts.includes(cut.sides[k].c) && chosen(cut.sides[k].key));
+        if (!its.length || figure.moving || figure.apart < 1) return null;
+        if (edges.step !== figure.step) edges = { step: figure.step, of: new Map() };
+        const { pos, norm } = figure.record(page.view.m).mesh.at(1), inWorld = (A) => { for (let i = 0; i < A.length; i += 3) A.set(out(A.subarray(i, i + 3)), i); return A; };
+        const edgeOf = (line) => { const x = alongEdge(line, pos, norm, cut.wide); return { n: x.n, at: inWorld(x.at), even: inWorld(x.even), norm: inWorld(x.norm) }; };
+        for (const k of its) if (!edges.of.has(k)) edges.of.set(k, edgesOf(cut)[k].map(edgeOf));
+        const s = this.shade();
+        return edgeStats(its.map((k) => ({ port: /[+-]$/.test(cut.sides[k].key), edges: edges.of.get(k) })), { ...look, eye: cam.eye, hidden: (points) => hiddenBehind(s.pos, s.n, s.tri, s.m, cam.VP, points, CORNER_BEAD) });
       },
       /** The end that a tap at x, y of the picture means, or null: the one whose rim is near it, else the one whose part of the figure is there. */
       hit(x, y, { cam, rectW, rectH, fov, project, touch }) {

@@ -30,6 +30,8 @@ const OPENS = 900;
 const NEAR_END = 0.62;
 /** Where the line passes a point of the mesh by less than this share of an edge, the point is taken to be on it: no splinter is left there. */
 const SNUG = 0.03;
+/** The same for the edge of a cuff, which nobody sees put right after: the rim opens with its bends rounded, and the edge kept every one of these. At 0.03 it had corners of two pixels where he brings the figure near, and the page's meter of jagged bands found them (cut-band-edge.js, Thu 24 Dec 2026). */
+const BY_CUFF = 0.01;
 
 export const isPillow = (m) => !!m && m.kind === 'E' && !m.euclid && !!m.st?.pair;
 export const pillowWord = ({ st }) => `${st.pair}|${st.other}|${st.len}|${st.tw || 0}`;
@@ -100,9 +102,9 @@ const pairOf = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
  * The mesh with the line f = 0 in it. f: a number for each point, the same on both copies of one; it is changed in place where the line passes close by one. The new points are told alike on both copies of an edge.
  * -> the mesh, its points from the first n on new, with `side`: on which side of the line each triangle is, 1 or −1; `f` for all its points; `from`: the triangle that each is a part of
  */
-function sliced({ X, N, Q, tri, twin, corner, facet, n }, f) {
+function sliced({ X, N, Q, tri, twin, corner, facet, n }, f, snug = SNUG) {
   const on = new Uint8Array(n);
-  for (let k = 0; k < tri.length; k++) { const a = tri[k], b = tri[k % 3 === 2 ? k - 2 : k + 1]; if (f[a] * f[b] < 0) { const t = f[a] / (f[a] - f[b]); if (t < SNUG) on[twin[a]] = 1; if (t > 1 - SNUG) on[twin[b]] = 1; } }
+  for (let k = 0; k < tri.length; k++) { const a = tri[k], b = tri[k % 3 === 2 ? k - 2 : k + 1]; if (f[a] * f[b] < 0) { const t = f[a] / (f[a] - f[b]); if (t < snug) on[twin[a]] = 1; if (t > 1 - snug) on[twin[b]] = 1; } }
   const F = Array.from(f, (v, i) => (on[twin[i]] ? 0 : v)), P = { X: Array.from(X), N: Array.from(N), Q: Array.from(Q), twin: Array.from(twin), corner: Array.from(corner) }, made = new Map(), first = new Map(), out = [], parts = [], side = [], from = [];
   const make = (a, b) => {
     const own = pairOf(a, b);
@@ -159,7 +161,7 @@ function* cutBy(mark, pause) {
   yield* pause();
   const halves = parted(line, base.way);
   yield* pause();
-  const { d } = fromRims(halves, halves.node, halves.sides, wide), edge = sliced(halves, Float64Array.from(halves.node, (v) => { const x = d[v] - wide; return x < Infinity ? x : 1; }));
+  const { d } = fromRims(halves, halves.node, halves.sides, wide), edge = sliced(halves, Float64Array.from(halves.node, (v) => { const x = d[v] - wide; return x < Infinity ? x : 1; }), BY_CUFF);
   yield* pause();
   // (a point that the cuffs' edges have made is on no rim)
   const node = Int32Array.from(edge.twin, (t, i) => (i < halves.n ? halves.node[i] : t)), band = edge.side.map((s, j) => (s > 0 ? -1 : halves.side[edge.from[j]] > 0 ? 0 : 1)), order = band.map((_, j) => j).sort((p, q) => band[p] - band[q] || p - q);

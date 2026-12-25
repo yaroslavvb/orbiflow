@@ -41,6 +41,7 @@ export const FILES = [
   'ui/the-picture-first-phone.mjs',
   'ui/the-picture-first-widths-desktop.mjs',
   'ui/the-scissors-and-the-names.mjs',
+  'ui/the-scissors-put-away-leave-the-print-as-it-was.mjs',
   'pane/the-marks.mjs',
   'pane/the-ribbons-widths.mjs',
   'unfold/a-rosettes-surface-and-what-zip-it-up-makes-of-an-open-flat.mjs',

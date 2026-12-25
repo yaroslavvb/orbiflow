@@ -311,7 +311,11 @@ including leading zeros. A null selection means the mesh could not be
 matched to the current selection. Older samples omit the field. The final
 address may show a different selection. A generic overlap warning alone
 cannot confirm a fault at the end of a particular handle.
-`maxPx` is the peak projected overlap in CSS pixels. Repeated samples never add
+Builds from Thu 24 Dec 2026 on cut the page's own closed shape, which has no
+such joins. There the same counts are of the inside edge of each highlighted
+cuff in the mesh (`src/cut-band-edge.js`). A tooth lies nine tenths of a device
+pixel or more off the smooth line along the edge, and more on a wide band.
+`maxPx` is the peak projected overlap in CSS pixels, or how far off that line. Repeated samples never add
 to the number of bands. A missing sample tells us nothing about smoothness.
 The detector does not check the outer edge, waist, antialiasing or every pixel.
 

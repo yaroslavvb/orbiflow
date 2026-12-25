@@ -394,6 +394,18 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   counted pairs of copies too near, and refused `oo` for two pairs that stood within the last pixel of the disc's rim.
   It asks a hundred places of the picture on how many copies each lies. And the test before it had asked only whether
   the numbers fit into a card: a tile with 294 of 400 places on no copy had passed.
+- **When a thing is replaced, list what the old one did, and look for each in the new one.** The shape that is cut took
+  the place of the bare figure on Thu 24 Dec 2026, and all that had been built for it passed. What it had lost was found
+  last, by the old browser checks and by a reader with the live page beside it: a tap on the very point of a cone, the
+  line of a handle's Twist, the colours of the tips under Plain, the names of six funnels, and two meters of the
+  telemetry that had gone silent. A silent meter reads as a page without faults.
+- **A check that finds nothing to measure must fail.** Thirty sections still asked for the balls and the tubes that were
+  gone. Some of them passed: the most that a point had turned was minus infinity, which is under any limit, and one had
+  looked for months at a figure that never changed, on a stage that was not in sight.
+- **A colour on its way is no colour to be read.** The pane's ground was given half a second to go over from one colour to
+  another, for one print, by a rule for the whole page. The Clocks, the Scrolls and Draw ask once what ground is behind
+  them, and by day they asked in that half second: they had a dark ground for good (`src/print-canvas.js`). Only the light
+  theme shows it.
 - **A solver can look right in every picture and be held up by the motion around it.** On Thu 24 Dec 2026 the far pressure of Mini's
   Jets was live for nine hours while it grew by 6 % a step in sharp corners, and only the wind of the jets hid it. Run such a
   part alone, on noise in a fluid at rest, with its drag, over every link of the catalog, and ask whether anything grows.

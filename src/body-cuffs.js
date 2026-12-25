@@ -5,6 +5,7 @@
 // the other edge of the cuff kept the bends that the rim had lost, and the cuff was here three quarters and there five quarters as wide as elsewhere. So the points beside an open rim are moved along the
 // body, straight to it or away from it, until each is as far from it as it was from the closed one; and beyond the cuff less and less.
 //
+// And before that the two rims are put on the line that they were to open along, to the last digit (evenRims).
 // Pure: no DOM, no WebGL.
 //
 //   evenCuffs(cut, D, c, pause)     in steps (in-steps.js): D, where the points of the cut body go (body-cut.js, spreading) when the cut c alone is open, is changed in place
@@ -13,6 +14,8 @@
 const FADE = 2;
 /** So many points of the rim to either side of the one that a point is nearest to, closed, are looked at for the one that it is nearest to when it is open. (Where the line went aside at a seam they stand close: with 12 one of them was missed on o∗∗234, and the cuff had a notch.) */
 const ABOUT = 32;
+/** So far to either side, in widths of a cuff, the way that the two rims of a cut go together is evened out along them. */
+const ALONG = 1.5;
 /** A point is moved by all of it where another rim is farther from it than the nearest by this share of a cuff's width: half way between two rims it goes by neither. */
 const APART = 0.5;
 /**
@@ -72,8 +75,56 @@ function heightOver(X, now, a, b, c) {
   return ((u1 * v2 - u2 * v1) * x + (u2 * v0 - u0 * v2) * y + (u0 * v1 - u1 * v0) * z) / (Math.sqrt(x * x + y * y + z * z) * side || 1);
 }
 
+/**
+ * The two rims of a cut themselves, x its line on the closed body and R what each point of it goes for the line to have no corners (body-spread.js, wayOut). As the body opens every point of it near the line goes
+ * by the mean of what the line's points about it are to go, and so do the line's own. Where the page's sheet has a seam, that sets the neck of a crown on 333∗4 aside by six thousandths of the body within a few of
+ * its points; a sixth of that was left, a notch of a pixel or two in both rims (seen from the side at 1.8 times, Thu 24 Dec 2026). So each goes by all of its own R, and what else takes the two rims along
+ * together, the sheet about them, by as much as the points beside it on the rim.
+ */
+function evenRims({ X, n, node, wide }, D, { R, sides: [one, two] }) {
+  const m = one.length, E = new Float64Array(3 * m), far = [0], about = ALONG * wide, gone = [0, 0, 0], by = new Float64Array(3 * n);
+  for (let q = 0; q < m; q++) {
+    const a = 3 * one[q], b = 3 * two[q], c = 3 * one[(q + 1) % m];
+    for (let k = 0; k < 3; k++) E[3 * q + k] = (D[a + k] + D[b + k]) / 2 - R[3 * q + k];
+    far.push(far[q] + Math.hypot(X[c] - X[a], X[c + 1] - X[a + 1], X[c + 2] - X[a + 2]));
+  }
+  const all = far[m], long = (q) => (q + m) % m;
+  for (let q = 0; q < m; q++) {
+    let sum = 0;
+    gone.fill(0);
+    // (each point stands for the stretch about it)
+    for (const way of [1, -1]) for (let o = way > 0 ? 0 : 1; o < m >> 1; o++) {
+      const w = long(q + way * o), off = way * (far[w] - far[q]), d = (off + all) % all, t = d / about;
+      if (!(t < 1)) break;
+      const its = (1 - t * t) ** 2 * (far[w + 1] - far[w] + (w ? far[w] - far[w - 1] : far[m] - far[m - 1]));
+      sum += its;
+      for (let k = 0; k < 3; k++) gone[k] += its * E[3 * w + k];
+    }
+    if (sum > 0) for (let k = 0; k < 3; k++) by[3 * node[one[q]] + k] = by[3 * node[two[q]] + k] = gone[k] / sum - E[3 * q + k];
+  }
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) D[3 * i + k] += by[3 * node[i] + k];
+}
+
+/**
+ * For each side the points of its cuff's other edge, by their `node`. The mesh was cut there along a straight line through each triangle, and the way from the rim does not grow as evenly: over a large triangle that
+ * edge was up to three thousandths of the body too near or too far, and had a notch there (333∗4, Thu 24 Dec 2026).
+ */
+function edgesOf({ tri, band, node, sides }) {
+  const in_ = sides.map(() => new Set()), out = sides.map(() => new Set());
+  for (const [k, x] of sides.entries()) for (let j = 3 * x.from; j < 3 * (x.from + x.count); j++) in_[k].add(node[tri[j]]);
+  for (let j = 0; j < tri.length; j++) { const v = node[tri[j]], b = band[(j - (j % 3)) / 3]; for (const [k, its] of in_.entries()) if (b !== k && its.has(v)) out[k].add(v); }
+  return out;
+}
+
 export function* evenCuffs(cut, D, c, pause) {
-  const { X, n, tri, node, sides, wide } = cut, beside = (cut.beside ??= yield* besideRims(cut, FADE * wide, pause)), at = Float64Array.from(X, (x, i) => x + D[i]), go = new Float64Array(3 * n), goes = new Uint8Array(n);
+  const { X, n, tri, node, sides, wide, courses } = cut;
+  // (a cut that is not open is left as it is)
+  if (!sides.some((x) => x.c === c && x.rim.some((i) => Math.abs(D[3 * i]) + Math.abs(D[3 * i + 1]) + Math.abs(D[3 * i + 2]) > 1e-9 * wide))) return;
+  const beside = (cut.beside ??= yield* besideRims(cut, FADE * wide, pause)), line = courses?.find((x) => x.c === c && x.closed);
+  yield* pause();
+  const edges = (cut.edges ??= edgesOf(cut));
+  if (line) evenRims(cut, D, line);
+  const at = Float64Array.from(X, (x, i) => x + D[i]), go = new Float64Array(3 * n), goes = new Uint8Array(n);
   for (const [k, side] of sides.entries()) {
     const { rim, lips } = side;
     if (side.c !== c || !rim.length) continue;
@@ -83,7 +134,8 @@ export function* evenCuffs(cut, D, c, pause) {
       // (the place it is nearest to may be another one now, a little way along. The two lips of a slit lie on one line when it is closed: of them it is the one that is near when they are open)
       const p = [at[3 * v], at[3 * v + 1], at[3 * v + 2]], { far, foot } = near(...p, spot, lips ? rim.length : ABOUT), share = Math.min(1, (FADE * wide - was) / ((FADE - 1) * wide)) * Math.min(1, more / (APART * wide));
       if (!(far > 1e-6 * wide)) continue;
-      for (let q = 0; q < 3; q++) go[3 * v + q] = (share * (was - far) * (p[q] - foot[q])) / far;
+      const to = edges[k].has(v) ? wide : was;
+      for (let q = 0; q < 3; q++) go[3 * v + q] = (share * (to - far) * (p[q] - foot[q])) / far;
       goes[v] = 1;
     }
   }

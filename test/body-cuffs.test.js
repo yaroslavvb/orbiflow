@@ -61,6 +61,29 @@ test('a cuff that stands open is as wide everywhere as on the closed body: on th
   }
 });
 
+/** The deepest notch of the closed line L, over the length h: the fourth difference of places so far apart, nothing where the bend of a line changes evenly. */
+function notch(L, h) {
+  const m = L.length, s = [0];
+  for (let i = 0; i < m; i++) s.push(s[i] + Math.hypot(...L[(i + 1) % m].map((v, k) => v - L[i][k])));
+  const at = (t) => { t = ((t % s[m]) + s[m]) % s[m]; let i = 0; while (i < m - 1 && s[i + 1] <= t) i++; const f = (t - s[i]) / (s[i + 1] - s[i] || 1); return L[i].map((v, k) => v + f * (L[(i + 1) % m][k] - v)); };
+  let most = 0;
+  for (let t = 0; t < s[m]; t += h / 6) { const [a, b, c, d, e] = [-2, -1, 0, 1, 2].map((k) => at(t + k * h)); most = Math.max(most, Math.hypot(...c.map((v, k) => v - (4 * (b[k] + d[k]) - a[k] - e[k]) / 6))); }
+  return most;
+}
+
+test('the rims of a crown\'s neck and the other edges of its cuffs have no notches', () => {
+  // (seen from the side at 1.8 times, Thu 24 Dec 2026: both rims of 333∗4 had one of a pixel or two where the seam of the page's sheet crosses the neck, up to 3.1 thousandths of the body deep; and the other
+  // edges of the cuffs stood up to 2.8 thousandths too near to the rim, or too far)
+  for (const sig of ['333*4', '333*i', '23*45']) {
+    const m = of(sig), C = cutBody(bodyFor(m), m), { D } = spreadOf(C), open = Float64Array.from(C.X, (x, i) => x + D[i]);
+    C.sides.forEach((side, k) => {
+      const deep = (1000 * notch(side.rim.map((i) => p3(open, i)), 0.02 * C.base.size)) / C.base.size, wide = widths(C, k, open);
+      assert.ok(deep < 1.9, `${sig}: a notch of ${deep.toFixed(2)} thousandths of the body in the rim ${side.key}/${side.s}`);
+      assert.ok(wide.every((w) => Math.abs(w - 45) < 0.5), `${sig}: the cuff ${side.key}/${side.s} is ${Math.min(...wide).toFixed(1)} to ${Math.max(...wide).toFixed(1)} wide`);
+    });
+  }
+});
+
 test('a body whose pieces have not moved is left as it is', () => {
   const m = of('333*i'), C = cutBody(bodyFor(m), m), D = new Float64Array(C.X.length);
   for (const c of C.cuts) whole(evenCuffs(C, D, c, function* () {}));

@@ -322,7 +322,7 @@ const stateApi = ({
       cuts: cutsOf(m),
       pieces: piecesOf(m),
       sel: page.choice.sel.map(keyOf),
-      moving: page.figure.phases.length > 0 || !!page.hand.glide || !!play.getPlay() || disc.moving() || (isShown3() && stage.wheeling()),
+      moving: page.figure.phases.length > 0 || !!page.hand.glide || !!play.getPlay() || disc.moving() || (isShown3() && (stage.wheeling() || stage.parting())),
       playWaits: play.isWaiting(),                                     // (Play is on and the pattern is out of sight)
       figureWaits,                                                     // (the Surface is in sight, and its figure's programs are still being made)
       address: fullAddress(),

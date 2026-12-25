@@ -57,11 +57,11 @@ section('Visible panes in a settled Cut recording', async () => {
   // Until Thu 24 Dec 2026 the bare figure stood there, a ball with necks,
   // and the record told how many ends of the chosen handle the meter of
   // jagged bands had measured on it: 1 and 2. The page's own shape is cut
-  // now. It is one mesh with no such join, so the meter is silent and the
-  // record has nothing of it (highlighted-cut-bands-... measures those
-  // bands in the picture). Whatever the record says of bands has to be
-  // what the stage measured, and of the handle that is chosen; and the
-  // stage has the handle's two ends and the cut that is made in sight.
+  // now. It is one mesh with no such join, and the meter goes along the
+  // inside edges of its bands (src/cut-band-edge.js). What the record says
+  // of bands has to be what the stage measured, and of the handle that is
+  // chosen; and the stage has the handle's two ends and the cut that is
+  // made in sight.
   for (const [label, hash, cuts] of [
     ['reported', handle, 'c1'], ['comparison', handle.replace('3.6_0_0', '3.6_-0.226_4'), 'c1,c4'],
   ]) {
@@ -78,7 +78,7 @@ section('Visible panes in a settled Cut recording', async () => {
       const shape = await shapeOf(page);
       result.numbers = shape && Object.keys(shape.numbers).sort().join();
       ok(result.cut && result.panes === 'both' && result.ends === result.sampled &&
-        (result.ends === undefined || result.selection === 'aA') &&
+        result.ends > 0 && result.selection === 'aA' &&
         result.chosen === 'c1+,c1-' && !!shape?.names['c1-'] && !!shape?.names['c1+'] && result.numbers === cuts,
         label + ' Cut records both panes, and ties the sampled ends to the visible handle', JSON.stringify(result));
       if (process.env.ORBIFLOW_CUT_SHOTS) await page.locator('#slot-main').screenshot({

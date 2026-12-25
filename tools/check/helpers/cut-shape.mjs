@@ -81,8 +81,8 @@ export function turnedApart(a, b, names = a.names, now = b.names) {
 }
 
 /**
- * The way of the shape, picture by picture: watched before a press, and read when the pieces stand (watched). Until then the page itself says that nothing moves: a cut opens in the stage's own
- * time, some 0.9 s (body-figure.js, OPENS), and state().moving knows nothing of it.
+ * The way of the shape, picture by picture: watched before a press, and read when the pieces stand (watched): a cut opens in the stage's own time, some 0.9 s (body-figure.js, OPENS). (Until Thu 24 Dec
+ * 2026 state().moving knew nothing of it, and said that nothing moved.)
  */
 export const watchShape = (page) => page.evaluate(() => {
   const w = window.__shape = { on: true, seen: [], step: -1 }, S = window.orbiflow.stage;
