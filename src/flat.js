@@ -47,17 +47,18 @@ export function sceneFlat(st, R, opts = null) {
   const m = modelOf(st), V = st.view, Vi = invMove(V), o = apply(Vi, [0, 0, 1]);
   const coneR = Number.isFinite(opts?.coneR) && opts.coneR > R ? opts.coneR : R;
   const lineR = Number.isFinite(opts?.lineR) && opts.lineR > R ? opts.lineR : R;
-  const cones = [], lines = [];
+  // (far: how far past the picture a cone point still counts, as in euclid-scene.js: under the sliders the Quotient goes 4 from its places, and more)
+  const cones = [], lines = [], far = Math.max(1, opts?.reach || 0);
   // lattice coordinates of the picture's centre, and how far to go
   const det = m.v1[0] * m.v2[1] - m.v1[1] * m.v2[0];
   const reach = (rad, v, w) => Math.ceil((rad * Math.hypot(w[0], w[1])) / Math.abs(det)) + 1;      // steps along v to cover a disc of radius rad
-  const na = reach(coneR, m.v1, m.v2), nb = reach(coneR, m.v2, m.v1);
+  const na = reach(coneR + far, m.v1, m.v2), nb = reach(coneR + far, m.v2, m.v1);
   const a0 = Math.round((o[0] * m.v2[1] - o[1] * m.v2[0]) / det), b0 = Math.round((m.v1[0] * o[1] - m.v1[1] * o[0]) / det);
   for (let i = a0 - na; i <= a0 + na; i++) for (let j = b0 - nb; j <= b0 + nb; j++) {
     const tx = i * m.v1[0] + j * m.v2[0], ty = i * m.v1[1] + j * m.v2[1];
     for (let f = 0; f < 4; f++) {
       const q = [m.pts[f][0] + tx, m.pts[f][1] + ty, 1];
-      if (Math.hypot(q[0] - o[0], q[1] - o[1]) > coneR + 1) continue;
+      if (Math.hypot(q[0] - o[0], q[1] - o[1]) > coneR + far) continue;
       cones.push({ f, T: mul(V, move(tx, ty)), p: apply(V, q) });
     }
   }

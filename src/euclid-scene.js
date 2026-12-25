@@ -24,7 +24,8 @@ export function latticeRange(m, o, R) {
 // Scene generation (compatible with disc.js / pattern.js)
 
 /**
- * Everything the pattern pane draws within radius R of the picture's centre:
+ * Everything the pattern pane draws within radius R of the picture's centre (opts.reach: how far the print goes from the
+ * place that it hangs on; coneR and lineR: another radius for the places and for the lines):
  *   kind:    'E'
  *   key:     canonical wallpaper/frieze key
  *   frieze:  frieze key or null
@@ -40,8 +41,12 @@ export function sceneEuclid(st, R = 4, opts = null) {
   const m = modelOfEuclid(st), V = st.view, Vi = invE(V), o = apply(Vi, [0, 0, 1]);
   const coneR = Number.isFinite(opts?.coneR) && opts.coneR > R ? opts.coneR : R;
   const lineR = Number.isFinite(opts?.lineR) && opts.lineR > R ? opts.lineR : R;
-  const { a0, na, b0, nb } = latticeRange(m, o, coneR);
   const pad = Math.max(1.5, m.L);
+  // (far: how far past the picture a place still counts: as far as the print goes from it, opts.reach, 3.04 in the Quotient of ∗632.
+  // off: how far a place may lie from the corner of its cell, 4.3 on 3∗3. The cells are gone through by their corners, and until Fri
+  // 25 Dec 2026 one whose corner lay out of the picture was left out with a place that stood in it: 3∗3 opened with a black corner)
+  const far = Math.max(pad, opts?.reach || 0), off = Math.max(m.L, ...[...m.pointSites, ...m.bandSites].map((s) => Math.hypot(s.x, s.y)));
+  const { a0, na, b0, nb } = latticeRange(m, o, coneR + far + off);
   const cones = [], rims = [], rows = [], corners = [], lines = [], segs = [], glides = [];
   const pushPointSite = (s, Tr, latI = 0, latJ = 0) => {
     const T = mul(V, Tr ? mul(Tr, frameE(s.x, s.y, s.ang, s.flip)) : frameE(s.x, s.y, s.ang, s.flip));
@@ -59,12 +64,12 @@ export function sceneEuclid(st, R = 4, opts = null) {
       const tx = i * m.v1[0] + (m.v2 ? j * m.v2[0] : 0), ty = i * m.v1[1] + (m.v2 ? j * m.v2[1] : 0);
       const Tr = move(tx, ty);
       const dOrigin = Math.hypot(tx - o[0], ty - o[1]);
-      if (dOrigin <= coneR + pad + m.L) {
-        for (const s of m.pointSites) if (Math.hypot(s.x + tx - o[0], s.y + ty - o[1]) <= coneR + pad) pushPointSite(s, Tr, i, j);
+      if (dOrigin <= coneR + far + off) {
+        for (const s of m.pointSites) if (Math.hypot(s.x + tx - o[0], s.y + ty - o[1]) <= coneR + far) pushPointSite(s, Tr, i, j);
       }
-      if (m.bandSites.length && dOrigin <= R + pad + m.L) {
+      if (m.bandSites.length && dOrigin <= R + far + off + m.L) {
         for (const b of m.bandSites) {
-          if (Math.hypot(b.x + tx - o[0], b.y + ty - o[1]) > R + pad + 0.5 * b.span) continue;
+          if (Math.hypot(b.x + tx - o[0], b.y + ty - o[1]) > R + far + 0.5 * b.span) continue;
           const T = mul(V, mul(Tr, frameE(b.x, b.y, b.ang, b.flip)));
           rims.push({ f: b.f, T, p: [T[2], T[5], 1], kind: b.kind });
         }

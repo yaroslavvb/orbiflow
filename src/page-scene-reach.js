@@ -196,13 +196,16 @@ export function createPageSceneReach({
         lineR = riemannLineRadius(Ge);
       }
     }
+    // (reach: a flat scene has the places that lie as far past the picture as the strands in hand go from theirs, euclid-scene.js and flat.js, far)
+    const hung = m.kind === 'E' && (strandy() || figured(page.print.kind) || (fluidy() && !fluidOn)) && page.pane.collar;
+    const reach = hung ? hung.reduce((far, p) => Math.max(far, (p && p.reach) || 0), 0) : 0;
     // (rFade: the painters let their picture go over the last 0.65 before it, a radial view's over the last 0.35: chain-gl-insts.js, setFadeZUniform)
     // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms)
     const byTile = m.kind === 'H' && !uhpCull && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), arms = byTile ? (radial ? radial.to : Math.min(rBase, ARMS_TO)) : 0;
     const alone = !preRaw && !want.whole && !marksAlone && tilesAlone(m);
     // (a print laid by tiles has them from its own short list, and the marks over it, where they are shown, from theirs)
     const stars = laid && (alone || marksAlone) ? { cull: uhpCull, R: reachOf(m.geo, rBase, { scaleCull }, !!uhpCull).rWalk, leastPx: endOfPieces(), farther: FARTHER[page.view.chartKind] } : null;
-    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: alone, stars, marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding };
+    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: alone, stars, marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, reach, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding };
   }
 
   /**
