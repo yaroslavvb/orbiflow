@@ -41,13 +41,12 @@ test('most surfaces find all programs of the jets built already', () => {
   assert.ok(built.filter((n) => !n).length > 0.6 * catalog.length, `${built}`);
 });
 
-test('the walls to spare are zeros, or a program would keep those of the surface before', () => {
+test('no point lies beyond a wall to spare', () => {
   for (const sig of catalog) {
-    const { scene, tc } = load('#k=' + sig);
-    const count = Number(scene.glsl.match(/WALLS = (\d+)/)[1]);
-    const { walls } = scene.uniforms(tc);
-    assert.equal(walls.length, 3 * count, sig);
-    assert.ok(walls.slice(3 * scene.walls.length).every((x) => x === 0));
+    const { glsl, sides, walls } = load('#k=' + sig).scene;
+    assert.equal(sides.length, Number(glsl.match(/WALLS = (\d+)/)[1]), sig);
+    assert.deepEqual(sides.slice(0, walls.length), walls);
+    for (const { normal } of sides.slice(walls.length)) assert.deepEqual(normal, [0, 0, 0]);
   }
 });
 

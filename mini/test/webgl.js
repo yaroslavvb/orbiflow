@@ -60,6 +60,9 @@ export function screen() {
       value.length % each === 0 && value.length <= each * size,
       `${name} has ${value.length} numbers`,
     );
+    // A program keeps the numbers that it was given for the surface before. No count stands beside
+    // the walls, so all places of their list have to be filled.
+    assert.ok(name !== 'walls' || value.length === each * size, 'the walls of the surface before stay');
   }
   const known = {
     drawingBufferWidth: 1,

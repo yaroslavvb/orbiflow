@@ -101,15 +101,15 @@ const pictureGLSL = (most) => `
 
 // The walls and the cameras as seen from halfway between the middle of the cell and the
 // eye, worked out in doubles. Far out in a long cell the numbers stay small at both ends.
-function halfway({ G, walls, center }, views) {
+function halfway({ G, sides, center }, views) {
   const eye = placeOf(views[0].matrix);
   const base = G.lift(G.mix(center, eye, 0.5));
   const back = G.inverse(base);
   return {
     base,
     camera: views.flatMap((v) => G.spinor(mul(back, v.matrix))),
-    walls: walls.flatMap((w) => apply(transpose(base), w.normal)),
-    inward: walls.flatMap((w) => G.spinor(compose(back, w.inward, base))),
+    walls: sides.flatMap((w) => apply(transpose(base), w.normal)),
+    inward: sides.flatMap((w) => G.spinor(compose(back, w.inward, base))),
   };
 }
 
