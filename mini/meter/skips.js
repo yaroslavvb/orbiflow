@@ -75,7 +75,6 @@ function motion() {
     return { ms, ticks, lost, cause: lost && (late ? page : 'screen'), idle: !before };
   }
   const missed = (at, refreshes) => told.push({ at, refreshes });
-  // The next picture is not late, whatever held it up.
   function rest() {
     before = null;
   }

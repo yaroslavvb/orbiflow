@@ -1,7 +1,6 @@
-// Another pass over a moving picture. The first one has drawn an instant from the middle of
-// its exposure, or a few. Spread the light of every point over its way, so that nothing is
-// left to see between two instants. A point goes with the motion of the model, so it follows
-// the arcs of the chart, faster here and slower there.
+// Another pass over a moving picture. The first one has drawn the instant in the middle of
+// its exposure. Spread the light of every point over its way. A point goes with the motion of
+// the model, so it follows the arcs of the chart, faster here and slower there.
 //
 // One pass takes the light of five places on the way, this one and two to either side. The
 // next takes that of five such means, further apart, and so on. See shutter.js.
@@ -14,9 +13,7 @@ export default `
   // Where the picture has what a pixel showed at another place, and how far that is from the
   // edge of the chart.
   vec3 spotAt(vec2 here, vec3 point, mat3 turn, vec3 there) {
-    vec2 z = here;
-    if (turn != mat3(1.)) z = fromModel(turn*point,here,point); // it takes long on the square and the triangle
-    vec2 spot = (there.xy+z*vec2(1.,-1.)*there.z)/size;
+    vec2 z = fromModel(turn*point,here,point), spot = (there.xy+z*vec2(1.,-1.)*there.z)/size;
     return vec3(spot.x,1.-spot.y,chartEdge(z));
   }
   void main() {

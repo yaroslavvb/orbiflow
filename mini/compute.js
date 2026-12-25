@@ -7,7 +7,6 @@
 //   sheet       texels of the ink along its longer side, from { scene, side, pixels, present }
 //   blow, pressure    a 120th of a second of the flow, see march() in flow.js
 //   ink         a picture of the ink, see show() in ink.js
-//   shutter     how many instants of an exposure to draw, from { pixels, suggested }
 //   display     device pixels to a CSS pixel, from { size, ratio }
 export function compute({ available = () => Infinity, alternatives = {} } = {}) {
   return (stage, input, standard) => {

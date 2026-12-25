@@ -28735,7 +28735,7 @@ By principle:
 
 *"Once that's done, transfer any relevant optimization lessons to Orbiflow Mini."*
 
-**Class.** Each lesson of the two days on the full app (the entries of Wed 23 Dec, 12:40, 22:53 and 23:08), held against Mini: does it apply, what does it give, and what does it cost in lines. Five readers took some of the lessons each and tried every proposal in a copy, and a sixth tried the best ones again.
+**Class.** Each lesson of the two days on the full app (the entries of Wed 23 Dec, 12:40, 22:53 and 23:08), held against Mini: does it apply, what does it give, and what does it cost in lines. Five readers took some of the lessons each and tried every proposal in a copy, and a sixth tried them all again, each alone and all together.
 
 **What Mini had right already.** It writes no address under a moving hand, so there is nothing for a browser's extension to read then. Nothing is searched for on the way home. Its script takes 1 to 2 ms a picture, and an hour of Play leaves nothing behind. A zoom is exposed about the place under the hand. A moving picture is painted as the one at rest, and light is averaged as light. No pass of the fluid writes what nobody reads.
 
@@ -28743,12 +28743,12 @@ By principle:
 
 1. **A new surface opens in a fraction of the time.** A graphics card builds a program for each text. Numbers of the surface stood in that text, and every program was thrown away with its view, so nearly every surface had to wait for eleven new ones in the Jets. The numbers are uniforms now, the lists have room to spare, and the page keeps what it has built. All 124 surfaces of the catalog take 204 programs in place of 1,364, and 103 of them need none of their own.
 2. **A name that is typed quickly opens once.** Letters that wait go first, and only the name that they make opens.
-3. **A picture asks less of the card.** The loop over the walls counts to a constant. A print that shows one instant has a program that knows it. Only the widest pass of the blur has soft ends, which saves a pass, and in a flick on a dense screen all passes but the last draw half as many pixels, as in the iPad app. On Peirce's square and Lee's triangle a drag no longer asks for a way back that it does not need. Black corners are not looked at.
-4. **A picture at rest is drawn once.** Before, the Quotient, the Pebbles and all that is paused were drawn sixty times a second for nothing.
+3. **A picture asks less of the card.** The loop over the walls counts to a constant. Every print is drawn at one instant, by a program that knows it. The Clocks had been painted four times, to soften the edge of the ink that runs through them, and that edge knows now how far it goes while the shutter is open. In a flick on a dense screen all passes of the blur but the last draw half as many pixels, as in the iPad app. On Peirce's square and Lee's triangle a drag no longer asks for a way back that it does not need. Black corners are not looked at. And the two sheets between the passes stay with the page, where each change of print or chart had made new ones, 59 MB on his laptop.
+4. **A picture at rest is drawn once a second.** Before, the Quotient, the Pebbles and all that is paused were drawn sixty times a second for nothing. Not once and for all, for a browser may lose a picture while the page is out of sight, though none was seen to.
 5. **The ink of the Jets has square texels.** A long page had up to 2.6 times as many one way as the eye can use. At the start its sheets take 15 MB in place of 35, and their pass takes less than half of the time.
 6. **A flick up a cusp or out in a funnel comes to rest softly.** The view goes only so deep there. The picture stood dead in such a flick and leapt on half a second later: one flick in eleven at the iPad's size, one in eight at the phone's. Now none does.
 7. **The blur of a slow hand comes in by degrees.** The whole picture went from sharp to soft at one stroke, and back at the end of every coast.
-8. **The clock and the count.** In a browser that calls thirty times a second to save power the pattern ran at half its pace, with thirty skips a second. It is believed now where the page has time to spare. A gap that the browser made is not put down to the page. What is late in a window behind another one is not counted. A page that lost the graphics card in its first five seconds stayed black, and comes back now. A browser that a program drives sends no report, also where only its name says so.
+8. **The clock and the count.** In a browser that calls thirty times a second to save power the pattern ran at half its pace, with thirty skips a second. It is believed now where the page has time to spare. A gap that the browser made is not put down to the page. A page that lost the graphics card in its first five seconds stayed black, and comes back now. A browser that a program drives sends no report, also where only its name says so.
 
 | His laptop's M5 with nothing else to do, the page before and now by turns | before | now |
 | --- | ---: | ---: |
@@ -28759,27 +28759,32 @@ By principle:
 | then `2223` | 858 ms | 66 ms |
 | `442` after `632` | 684 ms | 70 ms |
 | the page stands while `oooo` is typed, a key every 120 ms | 886 ms | 504 ms |
-| the card's time for a picture of `*642` in the Jets, at rest | 0.37 ms | 0.27 ms |
-| in a flick of 120 px a picture | 0.81 ms | 0.42 ms |
-| `*532` in the Quotient on Peirce's square, a drag of 12 px a picture | 2.31 ms | 1.11 ms |
-| `3333` in the Pebbles, at rest | 0.31 ms | 0 |
+| the card's time for a picture of `*642` in the Jets, at rest | 0.37 ms | 0.26 ms |
+| in a flick of 120 px a picture | 0.81 ms | 0.44 ms |
+| `*532` in the Clocks on the globe, at rest | 0.68 ms | 0.20 ms |
+| in a drag of 12 px a picture | 0.76 ms | 0.35 ms |
+| `*532` in the Quotient on Peirce's square, a drag of 12 px a picture | 2.31 ms | 1.15 ms |
+| `3333` in the Pebbles, at rest | 0.31 ms | 0, but for one a second |
 
 The first surface of another geometry takes as long as before, 0.35 s in Chrome and 1 s in Safari's engine, and so does the opening. The mini's M4 takes some five times as long for each picture.
 
-**The price.** The lessons took some hundred lines. Three readers then found as many that said something twice, so 9,439 lines are 9,425 now.
+**The price.** The lessons took some hundred lines. The readers then found more than that which said something twice or did too little, so 9,439 lines are 9,378 now. The largest part, 33 lines, is that no print has more than one instant.
 
 **Not taken, and why.**
 
 - Fewer pixels for a card that cannot keep up, as the full app has them. That is 30 lines and an idea of its own, and on a busy evening his laptop would show a softer picture for twenty seconds. **His to decide.**
 - Only the box round a disc is drawn: 17 lines, where two in the shader give as much.
 - Programs made ahead for the next press. Safari's engine would stand still for them for a second or more.
-- Fewer instants in the Clocks where their ink hardly moves. That is another picture.
+- One pass of the blur less in a flick. It was in the first build. On a dense screen at 60 pictures a second, as his laptop's, `*642` was then 4.54 levels off the sharp pictures at 300 px a picture. The limit is 4.5, and before it was 4.30.
+- That what is late behind another window is not counted, as in the full app. It was in the first build too, and went by the focus of the page. Spacesheep's frame has none before the first click, so real stalls there would have gone uncounted, and none of Mini's 322 episodes shows a covered window.
 
-**Found on the way and left.** The account of the skips puts down to the browser some of what a slow card loses, though it counts them right. On a screen of 120 Hz the screen's own word may count a lost picture twice, in the full app as well, which nobody has measured.
+**Found on the way and left.** The Pebbles fail on some names of twenty letters and more, such as `o23253i9*i34(31)i(31)`, as they did before. The account of the skips puts down to the browser some of what a slow card loses, though it counts them right. On a screen of 120 Hz the screen's own word may count a lost picture twice, in the full app as well, which nobody has measured.
 
-**How it was checked.** Mini's 175 unit tests, each of the new ones failing on the page before, and the 25 beside the full app. In Chrome on the M5 all six browser checks at 60 and at 120 pictures a second, and 35 exposures of 21 views held against sharp pictures, as near to the truth as before. 22 views on 15 of the 18 charts, pixel by pixel beside the page before: at rest the same but for a few pixels, and for the Jets, whose ink has other texels. 85 stills of the panels, the same. The numbers of 742 surfaces and assignments, 1.2 million, are the same to the last bit after the shortening. Five views in Safari's engine are the same at rest, again but for the Jets. A check that read the line of the meter too soon is mended.
+**How it was checked.** Mini's 173 unit tests, each of the new ones failing on the page before, the 25 beside the full app and the 87 of the Motion Blur Lab. In Chrome on the M5 the six browser checks, at 60 and at 120 pictures a second. 35 exposures of 21 views held against sharp pictures, also at the density of his laptop and as in the iPad app: as near to the truth as before, but for a flick on a dense screen at 60. There the passes draw half as many pixels, and the error is up to a tenth larger. Two pixels in a thousand may be far off at a rim there now, where it was one and a half. The Pebbles on Klein's disc have 1.8, as they had in the iPad app before. 22 views on 15 of the 18 charts, pixel by pixel beside the page before: at rest the same but for a few pixels, for the Jets, whose ink has other texels, and for the edge of the ink in the Clocks. In a scroll over the plane the Clocks have the light of the edge of the screen for what lies past it, as the other prints do; before, it was drawn. 85 stills of the panels, the same. The numbers of 742 surfaces and assignments, 1.2 million, are the same to the last bit after the shortening. Five views in Safari's engine are the same at rest, again but for the Jets. A check that read the line of the meter too soon is mended.
 
-**What went wrong.** The first build of it, `b69a6b87`, was live from 21:33 to about 21:46 on Thu 24 Dec with a fault of mine. Programs that surfaces share kept walls of the surface before where that had more of them, so `*442` after `o` in the Quotient had broken seams. One of the readers of this change found it minutes after the release. None of my comparisons had gone from a surface with many walls to one with few. Now 240 views in one visit go that way, each the same as on the page before the change, and a test refuses such a list.
+**What went wrong.** The first build of it, `b69a6b87`, was live from 21:33 to 21:43 on Thu 24 Dec with a fault of mine. Programs that surfaces share kept walls of the surface before where that had more of them, so `*442` after `o` in the Quotient had broken seams. One of the readers of this change found it minutes after the release. None of my comparisons had gone from a surface with many walls to one with few. Now 240 views in one visit go that way, each the same as on the page before the change, and a test refuses such a list.
+
+The [Motion Blur Lab](blur-lab/README.md) takes its fluid and its surfaces from Mini, and since that first build it could not have been built again: its painter read a number that the shaders of a surface do not declare any more. The page that is published is older and was whole all the time. Another reader found that, for I had not looked who else uses these modules. A name that nobody declares fails in `npm test` now, for Mini and for the lab.
 
 By principle: 0, every surface, print, chart and pace, and not the views of the telemetry; 7, a moving picture and the one at rest are the same painter's, and the blur has no step of its own any more; 8, the table; 10, the clock and the count.
 

@@ -8,7 +8,6 @@ export default {
   id: 'clocks',
   name: 'Clocks',
   animated: true,
-  instants: 4, // in an exposure, for the edge of the ink that moves through a scroll
   uniforms: (scene, { n }) => ({
     clockInks: palette(n).flatMap(({ deep, light }) => blend(deep, light, 0.7)),
   }),
@@ -45,7 +44,8 @@ export default {
       // A single wipe fills from the foot, then drains in the same direction.
       float u = (along + .19) / 5.115;
       float front = 2. * fract(s.phase + .25) - u; // half full on a paused start
-      float fill = smoothstep(-.5, .5, min(front, 1. - front) * 5.115 / pixel);
+      // The front moves on in an exposure, and is as soft as that way is long.
+      float fill = smoothstep(-.5, .5, min(front, 1. - front) * 5.115 / (pixel + 10.23 * open));
       vec3 band = mix(mix(paper, vec3(1), .1), ink, fill);
       float rim = 1. - smoothstep(0., pixel, abs(d));
       vec3 color = mix(paper, band, 1. - smoothstep(-.5, .5, d / pixel));

@@ -175,10 +175,10 @@ await probe(async (open) => {
     await page.click('[data-print="' + print + '"]');
     await page.waitForFunction((id) => mini.frame().view.print === id, print);
     const drawn = await page.evaluate(() => {
-      const { views, exposure, gpu } = mini.frame();
+      const { views, gpu } = mini.frame();
       const gl = document.querySelector('canvas').getContext('webgl2');
       return [
-        views.length === exposure.instants,
+        views.length === 1,
         gpu.renderW === gl.drawingBufferWidth,
         gpu.renderH === gl.drawingBufferHeight,
         gpu.dyeRes > 0 && gpu.simRes > 0,

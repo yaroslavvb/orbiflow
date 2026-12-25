@@ -1,5 +1,4 @@
 // Over what time a picture is exposed, and where the view was meanwhile.
-import { pictureHz } from './clock.js';
 import { clamp, range } from './math.js';
 
 // A picture shows the way the view came in the last 60th of a second, or since the picture
@@ -23,8 +22,8 @@ export function shutter(curve = trapezoid) {
     moves = [];
   }
   // Once for every picture. A move is the path of the pose from the picture before, as t
-  // runs from 0 to 1, its length in pixels, the seconds that it took, and how many instants
-  // show what else moves. A view that stands still is sharp at once.
+  // runs from 0 to 1, its length in pixels, and the seconds that it took. A view that stands still
+  // is sharp at once.
   function record(move) {
     moves = [move, ...moves].slice(0, 4);
   }
@@ -49,61 +48,47 @@ export function shutter(curve = trapezoid) {
     return way;
   }
   // An exposure from now back. The shutter can be open for a part of the time. The light goes
-  // through five places, or through as many as there are instants to draw. It rises from
-  // nothing, falls back to it, and goes straight from one place to the next. An exposure that
-  // is hardly soft has the same light all the way, up to halfway to the next place.
+  // through five places. It rises from nothing, falls back to it, and goes straight from one place
+  // to the next. An exposure that is hardly soft has the same light all the way, up to halfway to
+  // the next place.
   //
-  // A view that moves needs only the instant in the middle, and the last of the passes that
-  // follow takes the other places from that. Those before it spread the light around a place,
-  // each over five that are five times as close, until they are `close` enough. Only the widest
-  // of them has soft ends if the exposure has, over places three times as close.
-  function expose(pose, open, side, choose) {
+  // Only the view in the middle is drawn, and the last of the passes that follow takes the other
+  // places from that. Those before it spread the light around a place, each over five that are three
+  // or five times as close, until they are `close` enough.
+  function expose(pose, open, side) {
     const [now] = moves;
-    if (!open || !(now?.pixels || now?.instants))
-      return { poses: [{ ...pose, light: 1, ago: 0 }], pixels: 0, passes: () => [] };
+    if (!open || !now?.pixels) return { middle: pose, pixels: 0, passes: () => [] };
     const step = Math.max(1 / 60, now.dt);
-    const pixels = now.pixels && waySince(step);
+    const pixels = waySince(step);
     const before = waySince(2 * step) - pixels;
     const long = clamp(side, 346, 1080) / 72;
-    const alike = pixels && before ? Math.min(before / pixels, pixels / before) : 0;
+    const alike = before ? Math.min(before / pixels, pixels / before) : 0;
     const soft = clamp(pixels / long - 1, 0, alike);
     const fades = soft > 0.07;
     const steps = open * (1 + soft);
     const way = steps * pixels;
-    const count = choose(way, now.instants || 1);
-    const stops = count > 1 ? count : 5;
-    const parts = stops + (fades ? 1 : 0);
-    const places = range(stops).map((i) => {
+    const parts = fades ? 6 : 5;
+    const [a, b, middle, c, d] = range(5).map((i) => {
       const x = ((i + (fades ? 1 : 0.5)) * steps) / parts;
-      return { ...(pixels ? poseAt(x * step) : pose), light: curve(x / open, soft), ago: x * step };
+      return { ...poseAt(x * step), light: curve(x / open, soft) };
     });
     function passes(close) {
       const list = [];
-      if (count === 1 && way > close) {
-        const [a, b, middle, c, d] = places;
+      if (way > close) {
         const from = [a, b, c, d];
         // It comes in softly. A slow hand would leave the picture sharp and soft by turns.
         const part = Math.min(1, way / close - 1) ** 2 / middle.light;
         list.push({ to: middle, from, share: from.map(({ light }) => part * light) });
       }
-      for (let apart = way / parts, soft = fades; apart > close; soft = false) {
-        apart /= soft ? 3 : 5;
-        const share = soft ? [1 / 3, 2 / 3, 2 / 3, 1 / 3] : [1, 1, 1, 1];
+      const share = fades ? [1 / 3, 2 / 3, 2 / 3, 1 / 3] : [1, 1, 1, 1];
+      for (let apart = way / parts; apart > close;) {
+        apart /= fades ? 3 : 5;
         const from = [poseAt(way / 2 - 2 * apart, 'pixels')];
         list.unshift({ to: poseAt(way / 2, 'pixels'), from, share });
       }
       return list;
     }
-    return { poses: count > 1 ? places : [places[2]], pixels: way, passes };
+    return { middle, pixels: way, passes };
   }
   return { clear, record, follow, expose };
 }
-
-// How many instants of an exposure are drawn. A pattern can ask for more than one, for what
-// moves in it by itself. Only then its shader can draw more.
-export const maxInstants = pictureHz > 60 ? 3 : 5;
-export const counting = (run) => (pixels, asked) => {
-  const suggested = Math.min(asked, maxInstants);
-  const n = run('shutter', { pixels, suggested }, (w) => w.suggested);
-  return Number.isFinite(n) ? clamp(Math.floor(n), 1, asked > 1 ? maxInstants : 1) : suggested;
-};

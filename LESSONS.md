@@ -694,6 +694,13 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **Ask for the lines back in the same change.** The lessons that came over to Mini took some hundred lines. Three readers,
   a third of the viewer each, found as many that said something twice, and each cut was proved: every number of 742
   surfaces, and 264 pictures, the same to the last bit.
+- **When the lessons are all in, take each one out again and look.** A reader who did that for Mini found three
+  that did harm where nobody had measured them: a pass of the blur less went over the limit at the density of his
+  laptop, a test in every chart's shader cost the disc, where nine tenths of his pictures are, more than it gave the two
+  charts that it was for, and a rule that went by the focus of the page would have hidden real stalls in Spacesheep's frame
+  (Thu 24 Dec 2026). So measure at his own screen, on what the change is not for as well, and one against the others.
+- **Ask who else uses a module before you change what it gives.** `git grep -l "mini/" -- blur-lab tools test` names them for
+  Mini. The Motion Blur Lab could not have been built for an hour, and its own tests, which never saw a shader, passed.
 
 ## 4. Numbers on the hyperbolic plane
 

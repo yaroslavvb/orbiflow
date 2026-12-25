@@ -113,7 +113,7 @@ function summary(pictures) {
       timerSupported: pictures.some((p) => p.work.ms > 0),
       gpuTimerSamples: count((p) => p.work.ms > 0),
       ...of((p) => p.work.ms, { gpuMsP50: 0.5, gpuMsP95: 0.95, gpuMsMax: 1 }),
-      ...of((p) => p.exposure.instants, { shutTaps: 1 }),
+      shutTaps: 1, // instants in a picture. The collector takes a number that is missing for a zero
     },
     diagnostics: {
       skipBreakdown: { gpuBackpressure: causes.gpu ?? 0, displayExternal: causes.screen ?? 0 },

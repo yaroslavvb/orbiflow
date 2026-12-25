@@ -5,7 +5,7 @@ import { zoomRange } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
-import { I3, apply, bearingOf, clamp, compose, minus, mix, mul, near, placeOf, sum, times } from './math.js';
+import { apply, bearingOf, clamp, compose, minus, mix, mul, placeOf, sum, times } from './math.js';
 import { shutter } from './shutter.js';
 
 // Only the surface knows what the numbers of a saved view mean, the v of a link. One
@@ -15,10 +15,8 @@ function openingOf(scene, v) {
   return frame.every((x) => Math.abs(x) <= 1e4) ? frame : scene.world;
 }
 
-// Where the point q of the model that one view shows is in another. It is where it was if only
-// the lens has moved.
-const turnOf = (G, { matrix }, other) =>
-  near(matrix, other.matrix, 1e-12) ? I3 : mul(G.inverse(other.matrix), matrix);
+// Where the point q of the model that one view shows is in another.
+const turnOf = (G, view, other) => mul(G.inverse(other.matrix), view.matrix);
 // How many pixels the picture went from one view to the next, at one of the fastest points
 // of the part of the screen that the chart covers. One that crosses a seam of the chart seems to
 // go over all of the map.
@@ -190,16 +188,14 @@ export function camera(canvas, state, changed) {
   }
 
   // Take the step to the next picture, by the hand or along the path, and expose it.
-  // When the view stands still the pattern itself may move, and says how many
-  // instants show that.
-  function expose(dt, choose, { navigating, instants } = {}) {
+  function expose(dt, navigating) {
     const { scene, chart } = state;
     if (state.playing) playOn(dt, navigating);
     else play.clear();
     const { G } = scene;
     const step = move ? travel(G, view(move.at(0)), view(move.at(1)), chart, size) : 0;
     const start = pose;
-    blur.record({ at: move?.at ?? (() => start), pixels: step, dt, instants });
+    blur.record({ at: move?.at ?? (() => start), pixels: step, dt });
     if (move) {
       const crossed = move.end.copy !== pose.copy;
       pose = move.end;
@@ -213,7 +209,7 @@ export function camera(canvas, state, changed) {
       changed(move.action);
       move = null;
     }
-    const { poses, pixels, passes } = blur.expose(pose, state.shutter / 100, Math.min(...size), choose);
+    const { middle, pixels, passes } = blur.expose(pose, state.shutter / 100, Math.min(...size));
     // A pass takes light from other places of the way. There the model stood elsewhere behind
     // the lens. Where the lens itself was another, a lens as far off on the other side shows
     // what was seen there where it is now.
@@ -234,10 +230,10 @@ export function camera(canvas, state, changed) {
     // How long a thousandth of the radius is in the middle of the chart.
     const near = G.dist(chart.toModel([0, 0]), chart.toModel([1e-3, 0]));
     return {
-      views: poses.map(view),
+      views: [view(middle)],
       step,
       smear: (close) => passes(close).map(pass),
-      exposure: { instants: poses.length, pixels },
+      exposure: { pixels },
       scale: (1e-3 * view().radius) / near, // the pixels to a unit of length there
       size,
     };

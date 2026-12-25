@@ -29,10 +29,7 @@ export function parseSignature(text) {
   if (s.length > 320) throw Error('Signature is too long.');
   if (/[.•·]$/.test(s)) throw Error('Rosettes are available in the full Orbiflow viewer.');
   if (s === '*238c') throw Error('Special colorings are available in the full Orbiflow viewer.');
-  const count = (letter) => s.split(letter).length - 1;
-  const handles = count('o');
-  const cross = count('x');
-  const funnels = count('f');
+  const [handles, cross, funnels] = ['o', 'x', 'f'].map((letter) => s.split(letter).length - 1);
   const [prefix, ...chunks] = s.replace(/[ox]/g, '').split('*');
   const orders = ordersOf(s === '1' ? '' : prefix.replaceAll('f', ''));
   const interrupted = s.includes('_');

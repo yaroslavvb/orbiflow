@@ -120,7 +120,7 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     let shot;
     while (n--) {
       now += 1000 / hz;
-      shot = eye.expose(1 / hz, () => 6, { navigating: hand.step(now, 1 / hz) });
+      shot = eye.expose(1 / hz, hand.step(now, 1 / hz));
     }
     return shot;
   }
@@ -229,7 +229,7 @@ export function record(id, now, hz = 60) {
     cpuMs: 4,
     work: { ms: 9, done: now + 9 },
     step: 8,
-    exposure: { instants: 2, pixels: 8 },
+    exposure: { pixels: 8 },
     view: { sig: '*642', kind: 'H', print: 'jets', chart: 'disc', zoom: 1, hash: 'k=*642&print=jets' },
   };
 }
