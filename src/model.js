@@ -20,7 +20,7 @@ import {
   isFlat, defaultFlat, piecesFlat, canCutFlat, findArcFlat, cutFlat, joinFlat,
   setLengthFlat, setTwistFlat, move, modelOf, FLAT_LEN_MIN, FLAT_LEN_MAX,
 } from './flat.js';
-import { defaultEuclid, featuresEuclid, cutsEuclid, piecesEuclid, setLengthEuclid, setTwistEuclid, rangeEuclid, panEuclid, fenceEuclid, recentreEuclid, encodeEuclid, decodeEuclid, viewTokenEuclid, applyViewEuclid, num } from './euclidean.js';
+import { defaultEuclid, featuresEuclid, cutsEuclid, piecesEuclid, setLengthEuclid, setTwistEuclid, rangeEuclid, panEuclid, fenceEuclid, recentreEuclid, encodeEuclid, decodeEuclid, viewTokenEuclid, applyViewEuclid, num, numOf } from './euclidean.js';
 import {
   defaultSphere, featuresSphere, piecesSphere,
   panSphere, recentreSphere, standSphere, viewTokenSphere, applyViewSphere, subNum, twinNum,
@@ -872,7 +872,7 @@ function decodeState(opens, sig, pants, cuts) {
     }
   });
   const list = cuts ? cuts.split(/[,/]/) : [];
-  list.forEach((t, i) => decodeCut(st, i + 1, t));
+  list.forEach((t, i) => decodeCut(st, i + 1, t, opens.cuts[i + 1]));
   // For two-border with 2 crowns, both crowns share neck c1
   if (md === 'two-border' && st.cuts[1]) {
     for (const cr of st.crowns) if (cr && !cr.neck) cr.neck = 1;
@@ -891,10 +891,10 @@ function decodeState(opens, sig, pants, cuts) {
   return st;
 }
 
-/** One cut, `len_tw_vis` and then what it is, as `encode` marks it: o handle, h half-funnel, m mirror or funnel, x crosscap, c crown, a arc. */
-function decodeCut(st, id, text) {
+/** One cut, `len_tw_vis` and then what it is, as `encode` marks it: o handle, h half-funnel, m mirror or funnel, x crosscap, c crown, a arc. first: the cut of that number as the surface opens (numOf). */
+function decodeCut(st, id, text, first) {
   const [len, tw, vis, mark] = text.split('_'), [, what, digits] = /^([ohmxca])(\d+)$/.exec(mark || '') || [], k = Number(digits);
-  const cut = st.cuts[id] = { len: Math.max(LEN_FLOOR, Math.min(LEN_CEIL, Number(len))), tw: Math.max(-0.5, Math.min(0.5, Number(tw))), vis: Number(vis) | 0 };
+  const cut = st.cuts[id] = { len: Math.max(LEN_FLOOR, Math.min(LEN_CEIL, numOf(len, first?.len))), tw: Math.max(-0.5, Math.min(0.5, numOf(tw, first?.tw))), vis: Number(vis) | 0 };
   if (what === 'h' || what === 'm' || what === 'x') cut.tw = 0;
   if (what === 'o') cut.o = k;
   else if (what === 'h') { cut.halfFunnel = k; cut.mir = k; cut.open = 1; }

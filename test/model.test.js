@@ -5,6 +5,7 @@ import { collars, rims, scene, pick } from '../src/pattern.js';
 import { areaOf } from '../src/tree.js';
 import { apply, inv, toOrigin, dist, fromDisc, mdot } from '../src/hyp.js';
 import { cutFlat, defaultFlat, sceneFlat, modelOf } from '../src/flat.js';
+import { FAMOUS } from '../src/famous-data.js';
 
 test('signatures', () => {
   assert.deepEqual(parseSignature('3333').orders, [3, 3, 3, 3]);
@@ -110,6 +111,24 @@ test('2222: the flat pillow is cut round any pair without moving, and the addres
   assert.equal(piecesOf(m).length, 2);
   assert.equal(scene(m, 4).lines.length > 2, true);
   void r; void modelOf; void inv; void fromDisc; void mdot;
+});
+
+// (an address has five decimals. Until Fri 25 Dec 2026 a surface that nobody had touched came back a millionth off, and whoever asks whether it stands as it opens was told no: under Plain ∞∞∞∞ had thinner horns)
+test('a surface as it opens comes back from its address as it opens, every Length and Twist to its last digit; and one that has been slid comes back slid', () => {
+  const numbers = (m) => (m.st.cuts ? Object.values(m.st.cuts).flatMap((c) => [c.len, c.tw]) : [m.st.len, m.st.tw].filter(Number.isFinite)), five = (v) => Math.round(v * 1e5) / 1e5;
+  let some = 0;
+  for (const sig of new Set([...FAMOUS.entries.map((x) => x.sig), '3333', '2345', '33333', '222222', '234567', '22∞∞', '2222∞', '3∞3∞', 'o∞∞', '333f', 'ff', 'f∗', 'o', '2222', '∗2222', '2∗22', '∗∗', '∗2223', '∗222222', '∗3∗4', '3∗22', 'oo∗', 'o××', '∗23|∗'])) {
+    const m = makeModel(parseSignature(sig)), opens = numbers(m), words = encode(m);
+    assert.deepEqual(numbers(decode(words)), opens, `${sig}: ${words}`);
+    if (opens.some((v) => v !== five(v))) some++;
+    const c = cutsOf(m).find((x) => !x.crown);
+    if (!c) continue;
+    setLen(m, c.id, c.len * 1.01);
+    const slid = numbers(m);
+    if (slid.every((v, i) => v === opens[i])) continue;                          // (it has no slider)
+    numbers(decode(encode(m))).forEach((v, i) => { assert.ok(Math.abs(v - slid[i]) < 6e-6, `${sig}, slid: ${v} for ${slid[i]}`); if (slid[i] !== opens[i]) assert.equal(v, five(slid[i]), sig); });
+  }
+  assert.ok(some >= 20, `${some} open with a number that five decimals do not hold`);
 });
 
 // his ask, Sun 29 Nov 2026: "make sure that the URL encoded whatever I'm doing on the screen"
