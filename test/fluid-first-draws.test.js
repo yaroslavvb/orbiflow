@@ -442,18 +442,21 @@ test('the film of a time reversal is drawn whole in the frames that make a windo
 });
 
 test('a ball whose fluid runs backwards has the programs of its film with its own, or has them made beside the frames where the reversal comes later', async () => {
-  const tc = 'c2.1.0_t2.r0.0';
+  // (the last has offsets beside its reversal, and the hand's program is asked for in the same steps)
+  const HIS = ['432', 'c2.1.0_t2.r0.0'], BOTH = ['*22', 't2.1.r0'];
   for (const khr of [true, false]) {
-    for (const [chart, phone, later] of [['globe', false, false], ['globe', false, true], ['stereo', false, false], ['stereo', false, true], ['globe', true, false], ['stereo', true, true]]) {
+    for (const [[sig, tc], chart, phone, later] of [
+      [HIS, 'globe', false, false], [HIS, 'globe', false, true], [HIS, 'stereo', false, false], [HIS, 'stereo', false, true], [HIS, 'globe', true, false], [HIS, 'stereo', true, true], [BOTH, 'globe', false, false], [BOTH, 'globe', false, true],
+    ]) {
       const v = visit({ khr, phone }), window = chart === 'stereo';
-      const name = `432 in ${chart}${phone ? ' on a phone' : ''}, ${later ? 'given a reversal' : 'opened with one'}${khr ? '' : ', where the card does not say when a program is linked'}`;
+      const name = `${sig} in ${chart}${phone ? ' on a phone' : ''}, ${later ? 'given a reversal' : 'opened with one'}${khr ? '' : ', where the card does not say when a program is linked'}`;
       const films = (which = /^film /) => [...v.events.drawsByTag].reduce((n, [tag, draws]) => n + (which.test(tag) ? draws : 0), 0);
       try {
-        await v.open('432', chart, { tc: later ? '' : tc, load: true });
+        await v.open(sig, chart, { tc: later ? '' : tc, load: true });
         holds(name + ' at first', v.frames(6), { window, still: true });
         if (later) {
           assert.equal(films(), 0, name + ': a ball without a reversal has no program of the film');
-          await v.open('432', chart, { tc });
+          await v.open(sig, chart, { tc });
         }
         // (until the film is shown: the solve begins when the piece has stood a while, and runs under a picture that moves. The zoom window's
         //  programs and the hand's are made in those frames too: a link of each may be asked after, and each is linked by then)

@@ -148,8 +148,8 @@ export function installPrograms(ctx) {
    * is begun: `ahead`, 1 where a step asks, whose picture is still to come.
    */
   function mayBegin(ahead = 0) {
-    const frame = ctx.renderCount + ahead, may = begunAt !== frame;
-    begunAt = frame;
+    const frame = ctx.renderCount + ahead, may = frame > begunAt;
+    if (may) begunAt = frame;
     return may;
   }
 

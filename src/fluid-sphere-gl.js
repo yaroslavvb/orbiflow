@@ -51,7 +51,7 @@ export function cubeDirJS(face, u, v) {
 /**
  * `piece`: the sphere it is made for, which an async engine makes its programs by (whether they are to have a hand's among them).
  * `filmPrograms(piece, flowW, inkW)`: those of the film run backwards that this sphere wants, for passes of so many faces (fluid-gl-compile.js).
- * `mayBegin`: whether a program may be begun in this frame of a picture that runs.
+ * `mayBegin(ahead)`: whether a program may be begun in this frame of a picture that runs (`ahead`, 1: a step asks, whose picture is still to come).
  */
 export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuClass = undefined, highResTouch = undefined, emptyVao = null, perf = null, asyncCompile = false, piece = null, filmPrograms = null, mayBegin = () => true, onReady = null } = {}) {
   // (the view of the two flags as they were given, before a class is held: the plan's levers are handed it until then)
@@ -109,7 +109,8 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   if (!asyncCompile) targets.ensureDye();       // (in the page they are made with the piece, as large as its first frame wants them)
   const folds = createSphereFolds(gl, ball, { most: caches(dev), formats, targets, programs, setPassState });
   const laySplats = createSphereSplats(gl, ball, { targets, folds, programs });
-  const hand = createSphereHand(gl, ball, { parallelExt, asyncCompile, mayBegin, vao: ownedVao, targets, folds, fmt: formats.vecFmt });
+  let inStep = 0;                               // (1 while a step is taken: the hand asks for its program there, and at idle in a picture)
+  const hand = createSphereHand(gl, ball, { parallelExt, asyncCompile, mayBegin: () => mayBegin(inStep), vao: ownedVao, targets, folds, fmt: formats.vecFmt });
   const stepper = createSphereStep(gl, ball, { dev, baseIters: PRESSURE_ITERS, formats, targets, programs, folds, laySplats, hand, setPassState });
   const tent = createSphereTent(gl, { dev, fmt: formats.vecFmt, parallelExt, linkMade: programs.linkMade });
   const picture = createSphereRender(gl, ball, { dev, baseDyeRes: BASE_DYE_RES, formats, targets, programs, tent, vao: ownedVao, setDyeRes, setPassState });
@@ -234,7 +235,10 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       if (res !== ball.dyeRes) setDyeRes(res);
     },
 
-    step: stepper.step,
+    step(options) {
+      inStep = 1;
+      try { return stepper.step(options); } finally { inStep = 0; }
+    },
     render: picture.render,
     lastBlurStats: picture.lastBlurStats,
 
