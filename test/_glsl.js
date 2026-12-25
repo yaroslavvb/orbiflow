@@ -116,7 +116,9 @@ function translate(source) {
   /** `x = …`, `x.yz += …`, `k++`, or a call by itself. */
   function assignment() {
     if (isName(peek()) && peek(1) === '++') { const name = next(); next(); return `${name}++`; }
-    const start = at, name = next(), part = has('.') ? next() : '';
+    const start = at, whole = next(), cell = has('[') ? `[${expression()}]` : '', name = whole + cell;
+    if (cell) eat(']');
+    const part = has('.') ? next() : '';
     if (!/^([-+*/]?=)$/.test(peek() || '')) { at = start; return expression(); }
     const op = next(), value = expression(), old = part ? `$.get(${name}, '${part}')` : name, now = op === '=' ? value : `$.${NAMES[op[0]]}(${old}, ${value})`;
     return part ? `${name} = $.put(${name}, '${part}', ${now})` : `${name} = ${now}`;
@@ -124,7 +126,10 @@ function translate(source) {
   function declaration() {
     next();
     const parts = [];
-    do { const name = next(); parts.push(has('=') ? `${name} = ${expression()}` : name); } while (has(','));
+    do {
+      const name = next();
+      if (has('[')) { parts.push(`${name} = Array(${expression()}).fill(0)`); eat(']'); } else parts.push(has('=') ? `${name} = ${expression()}` : name);
+    } while (has(','));
     return `let ${parts.join(', ')}`;
   }
   const isType = () => TYPES.has(peek()) && isName(peek(1));

@@ -269,8 +269,8 @@ uniform float uGain;`,
 /**
  * The programs of time that runs backwards, by name, each with what it draws into (fluid-gl-warm.js), for the engine, which has the card make them
  * with those of the piece that turns time round, or in its idle time (fluid-gl-compile.js, LAZY_WARM_LIST). The far part of the pressure is among
- * them (fluid-far-shaders.js), for no other fluid asks for it. A piece needs seven: TURN_FLAT on a flat one and on the hyperbolic plane, whose table
- * of the partners is the hand's own (HOLD_PROGRAMS.table); turnOnBall on the ball.
+ * them (fluid-far-shaders.js), for no other fluid asks for it. A piece needs seven: TURN_ON.E on a flat one, turnOnBall on the ball; and TURN_ON.H on
+ * the hyperbolic plane, with a table more, beside that of the partners, which is the hand's own (HOLD_PROGRAMS.table).
  */
 const program = (fs, into) => Object.freeze([QUAD_VS, fs, Object.freeze({ into })]);
 export const TURN_PROGRAMS = Object.freeze({
@@ -289,6 +289,7 @@ export const TURN_PROGRAMS = Object.freeze({
   ])),
 });
 /** What is drawn with, by its part in it: the far pressure's two, a picture for the ring, the wind, the layer, how strong the inks are round about, the picture that is shown. */
-export const TURN_FLAT = Object.freeze({ surplus: 'surplus', far: 'far', shot: 'shot', wind: 'wind', layer: 'layer', strong: 'strong', show: 'show' });
+const ON_PIECE = { shot: 'shot', wind: 'wind', layer: 'layer', strong: 'strong', show: 'show' };
+export const TURN_ON = Object.freeze({ E: Object.freeze({ surplus: 'surplusE', far: 'farE', ...ON_PIECE }), H: Object.freeze({ places: 'placesH', surplus: 'surplusH', far: 'farH', ...ON_PIECE }) });
 /** The same on the ball, where a pass writes `flowW` faces of the flow, or `inkW` of the ink. */
 export const turnOnBall = (flowW, inkW) => ({ surplus: `ballSurplus${flowW}`, far: `ballFar${flowW}`, shot: 'pageShot', wind: `ballWind${flowW}`, layer: 'layer', strong: 'pageStrong', show: `ballShow${inkW}` });

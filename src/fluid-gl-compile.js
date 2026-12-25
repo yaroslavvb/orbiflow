@@ -15,7 +15,7 @@ import {
 } from './fluid-shaders-display.js';
 import { FLOW_PLANE_FAST_FS } from './chain-gl-shaders.js';
 import { HOLD_PROGRAMS } from './fluid-hold-shaders.js';
-import { TURN_PROGRAMS, TURN_FLAT, turnOnBall } from './fluid-turn-shaders.js';
+import { TURN_PROGRAMS, TURN_ON, turnOnBall } from './fluid-turn-shaders.js';
 import { CHART_PROGRAMS } from './fluid-shaders-chart-shut.js';
 import { LIGHT_PROGRAM } from './fluid-display-mip.js';
 import { turnFor } from './tc-turn.js';
@@ -80,8 +80,8 @@ const coreList = () => [
   ['displayHFastP', 'H'], ['flowFluidHP', 'H'], ['bakeDisplayUvP', 'H'], ['displayCachedHP', 'H'], ['displayEP', 'E'], ['flowPlaneFastP', 'E'],
 ];
 
-/** Those of a film run backwards on a flat or a hyperbolic piece. */
-const FILM_FLAT = Object.values(TURN_FLAT).map((name) => 'turn.' + name);
+/** Those of time that runs backwards, on a flat and on a hyperbolic piece. */
+const FILM = Object.fromEntries(Object.entries(TURN_ON).map(([kind, parts]) => [kind, Object.values(parts).map((name) => 'turn.' + name)]));
 
 /**
  * What the piece `d` is drawn with besides, in the chart it opens in: the light of its ink where the picture shrinks it, the chart's
@@ -95,7 +95,7 @@ function alsoFor(d, chart) {
     ...(bent !== 'plane' ? ['chart.shut'] : []), ...(sphere ? ['chart.up'] : []),
     ...(sphere && flag('fluid.riemannSheet') ? ['chart.bake', 'chart.read', 'chart.span', 'chart.sum'] : []),
     ...(hold ? ['hold.flat'] : []), ...((hold || turn) && H ? ['hold.table'] : []), ...(hold && H ? ['hold.plane'] : []),
-    ...(turn ? FILM_FLAT : []),
+    ...(turn ? FILM[H ? 'H' : 'E'] : []),
   ];
 }
 
@@ -121,7 +121,7 @@ export function installPrograms(ctx) {
     { key: 'clearP', when: warmFallbackFuse }, { key: 'seepDyeP', when: warmFallbackFuse },
     { key: 'displayHP', when: warmFallbackShutter },
     { key: 'hold.flat', when: canHold }, { key: 'hold.table', when: canHoldH }, { key: 'hold.plane', when: canHoldH },
-    ...FILM_FLAT.map((key) => ({ key, when: hasTurn })),
+    ...[...new Set([...FILM.E, ...FILM.H])].map((key) => ({ key, when: (d) => hasTurn(d) && FILM[d.kind].includes(key) })),
   ];
   const notNow = (entry) => !!entry.when && !entry.when(ctx.currentDomain);
 

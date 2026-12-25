@@ -34,7 +34,7 @@
 
 import { toColMajor3, clamp01 } from './gl-math.js';
 import { TURN_SOLVE, turnEvery, turnSlots, turnNeed, turnTimes, turnBracket } from './tc-turn.js';
-import { TURN_FLAT } from './fluid-turn-shaders.js';
+import { TURN_ON } from './fluid-turn-shaders.js';
 import { createFarGL } from './fluid-far-gl.js';
 import { setTablePiece, setTableMotion } from './fluid-hold-gl.js';
 import { freeTargets, waitedPrograms } from './fluid-kept-gl.js';
@@ -221,8 +221,8 @@ export function createTurnGL({ gl, program, createFbo }) {
   /** The ball's own side of the film (fluid-sphere-turn.js), or null on another kind of piece, and until the ball's engine is there. */
   const ballOf = (ctx, domain) => (domain?.kind === 'S' ? ctx.sphereGL?.film || null : null);
   let ballHeld = null;                                   // (the ball that has cubes of the film's)
-  /** The program for a part of the film (TURN_FLAT has the parts), or null while the card is making it. */
-  const programFor = (part, ball) => programs.get(ball ? ball.programs()[part] : TURN_FLAT[part]);
+  /** The program for a part of the film (TURN_ON has the parts), or null while the card is making it. (The `kind` of a piece that is no ball: the far pressure's alone are not the same on both.) */
+  const programFor = (part, ball, kind = 'E') => programs.get((ball ? ball.programs() : TURN_ON[kind])[part]);
 
   // ---- the partner's place on the hyperbolic plane
 
@@ -266,7 +266,7 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   /** The programs that a film draws with on such a piece. */
   function programsOf(kind, ball) {
-    const names = Object.values(ball ? ball.programs() : TURN_FLAT);
+    const names = Object.values(ball ? ball.programs() : TURN_ON[kind]);
     if (kind === 'H') names.push('table');
     return names;
   }
@@ -306,7 +306,7 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   function farStep(ctx, turn, domain) {
     if (!ready(ctx, turn, domain)) return null;
-    const ball = ballOf(ctx, domain), program = (part) => programFor(part, ball);
+    const ball = ballOf(ctx, domain), program = (part) => programFor(part, ball, domain.kind);
     return (ball ? ball.far(program) : far.lay(ctx, domain, program)) || noRoom();
   }
 

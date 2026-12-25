@@ -8,11 +8,11 @@ import { makeModel } from '../src/model.js';
 import { buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { FAR_GRID, farSide } from '../src/fluid-far-gl.js';
-import { FAR_PROGRAMS, FAR_REACH } from '../src/fluid-far-shaders.js';
+import { FAR_PLACES, FAR_PROGRAMS, FAR_REACH } from '../src/fluid-far-shaders.js';
 import { cubeDirJS } from '../src/fluid-sphere-gl.js';
 import { dot3, norm3 } from '../src/gl-math.js';
 
-const run = Object.fromEntries(['surplus', 'far', 'ballSurplus1', 'ballFar1'].map((name) => [name, glsl(FAR_PROGRAMS[name][1])]));
+const run = Object.fromEntries(['surplusE', 'farE', 'farH', 'placesH', 'ballSurplus1', 'ballFar1'].map((name) => [name, glsl(FAR_PROGRAMS[name][1])]));
 /** A picture of n by n numbers that goes round, read between its cells as a card reads it. */
 function sheet(n, of) {
   const kept = new Map(), cell = (i, j) => { const a = ((i % n) + n) % n, b = ((j % n) + n) % n, k = b * n + a; if (!kept.has(k)) kept.set(k, of(a, b)); return kept.get(k); };
@@ -26,11 +26,11 @@ test('on a flat piece it takes a part of every long wave off, the larger the sho
   for (const [m, n] of [[1, 0], [1, 1], [2, 1], [4, 1], [5, 3], [0, 8]]) {
     const k = [2 * Math.PI * (m * inv[0] + n * inv[2]), 2 * Math.PI * (m * inv[1] + n * inv[3])], k2 = k[0] ** 2 + k[1] ** 2;
     const flow = { at: ([u, v]) => { const a = -Math.cos(2 * Math.PI * (m * u + n * v)) / k2; return [a * k[0], a * k[1], 0, 1]; } };
-    const uniforms = { uMode: 1, uRes: side, uInv: inv, uEnds: [0, 0], uTexel: 1 / 256, uReach: FAR_REACH * Math.sqrt(det) / side };
-    const surplus = sheet(side, (i, j) => run.surplus({ ...uniforms, uVelocity: flow, uPressure: nothing }, [i + 0.5, j + 0.5]).o[0]);
+    const uniforms = { uRes: side, uInv: inv, uTexel: 1 / 256, uReach: FAR_REACH * Math.sqrt(det) / side };
+    const surplus = sheet(side, (i, j) => run.surplusE({ ...uniforms, uVelocity: flow, uPressure: nothing }, [i + 0.5, j + 0.5]).o[0]);
     let along = 0, all = 0, off = 0;
     for (let i = 0; i < 24; i++) {
-      const at = [(i * 7) % side + 0.5, (i * 5) % side + 0.5], wave = Math.sin(2 * Math.PI * (m * at[0] + n * at[1]) / side), p = run.far({ ...uniforms, uSurplus: surplus }, at).o[0];
+      const at = [(i * 7) % side + 0.5, (i * 5) % side + 0.5], wave = Math.sin(2 * Math.PI * (m * at[0] + n * at[1]) / side), p = run.farE({ ...uniforms, uSurplus: surplus }, at).o[0];
       along += wave * p; all += wave * wave; off = Math.max(off, Math.abs(p));
     }
     const share = -k2 * along / all, wave = side / Math.hypot(m, n);
@@ -76,7 +76,11 @@ test('on a hyperbolic piece every place of the circle comes home across the wall
     const m = makeModel(sig);
     tcClear(); tcSet({ ...tcParse(text), sig: tcSigOf(m) });
     const d = buildFluidDomain(m), c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox, d.rBox], rows = (k) => Float64Array.from(d.walls.flatMap(({ gInv }) => [gInv[k], gInv[3 + k], gInv[6 + k], 0]));
-    const uniforms = { uMode: 0, uRes: 24, uDomCenter: c, uDomHalf: h, uEnds: [0, 0], uWallCount: d.walls.length, uReach: FAR_REACH * (h[0] + h[1]) / 24, uSurplus: { at: () => [1, 0, 0, 1] }, uWallW: Float64Array.from(d.walls.flatMap(({ w }) => [...w, 0])), uWallInv0: rows(0), uWallInv1: rows(1), uWallInv2: rows(2) };
+    const uniforms = { uRes: 24, uDomCenter: c, uDomHalf: h, uEnds: [0, 0], uWallCount: d.walls.length, uReach: FAR_REACH * (h[0] + h[1]) / 24, uSurplus: { at: () => [1, 0, 0, 1] }, uWallW: Float64Array.from(d.walls.flatMap(({ w }) => [...w, 0])), uWallInv0: rows(0), uWallInv1: rows(1), uWallInv2: rows(2) };
+    // (the table: where each place of each texel's circle is at home)
+    uniforms.uPlaces = { fetch: ([i, j]) => run.placesH(uniforms, [i + 0.5, j + 0.5]).o };
+    const [u, v] = uniforms.uPlaces.fetch([12 * FAR_PLACES[0] + 3, 12 * FAR_PLACES[1] + 4]);
+    assert.ok(u >= 0 && u <= 1 && v >= 0 && v <= 1);
     let tried = 0;
     for (let j = 0; j < 24; j += 3) for (let i = 0; i < 24; i += 3) {
       const x = c[0] + (2 * (i + 0.5) / 24 - 1) * h[0], y = c[1] + (2 * (j + 0.5) / 24 - 1) * h[1], z2 = x * x + y * y;
@@ -85,7 +89,7 @@ test('on a hyperbolic piece every place of the circle comes home across the wall
       const R = Math.min(0.5 * uniforms.uReach * 2 / (1 - z2), 0.5);
       let want = 0;
       for (let k = 0; k < 5; k++) { const r = (k + 0.5) / 5, m2 = (2 / (1 - R * R * r * r)) ** 2; want += (12 / 60) * R * R * (Math.log(r) + 0.5 - 0.5 * r * r) * r * m2; }
-      const got = run.far(uniforms, [i + 0.5, j + 0.5]).o[0];
+      const got = run.farH(uniforms, [i + 0.5, j + 0.5]).o[0];
       assert.ok(Math.abs(got - want) < 1e-6 * Math.abs(want), `${sig} at ${x.toFixed(2)}, ${y.toFixed(2)}: ${got}, and ${want} is asked`);
       tried++;
     }

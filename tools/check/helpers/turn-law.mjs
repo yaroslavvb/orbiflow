@@ -48,15 +48,13 @@ export async function carriedTo(page, pts, reach) {
 
 /**
  * The stopped Jets stepped through a period and a half, the picture read `PER` times a period, small and blurred
- * (160 px across). For each reading of the last half period, the mean absolute difference of the colours (0..255)
+ * (`wide` px across, 160 where nothing is said: more where a generator carries the middle far out, for there the blur covers more of the surface). For each reading of the last half period, the mean absolute difference of the colours (0..255)
  * over the places the generator carries to a place the picture shows:
  *
  *   turned   the picture at g x now against the picture at x at the time τ − s: the law. Where the generator moves
  *            the colours, the picture at x has every ink turned as far as its colour is moved on, and `plain` is the
  *            same without the inks' turn
- *   film     `turned` over those places alone that g carries into a copy that runs backwards. There the picture is the film
- *            of x, and what is left is the film's own error; in the copies that run forwards it is how far the fluid is
- *            from what it was a period ago, which a film cannot mend
+ *   film     `turned` over those places alone that g carries into a copy that runs backwards, most of whose ink is the film's
  *   onward   against the picture at x at the time s − τ: what a symmetry that keeps time's way would ask
  *   still    against the picture at x now
  *   half     the picture against itself half a period before: how much there is to see
@@ -69,17 +67,19 @@ export async function carriedTo(page, pts, reach) {
  *
  * Gives { gen, name, tau, turned, film, plain, onward, still, half, round, lit, places, readings } or { why }.
  */
-export async function turnLaw(page, { reach = 1.6, PER = 24 } = {}) {
-  // (the places of the picture, 160 px across, that the page is asked for)
-  const box = await stageOf(page), W = 160, H = Math.round(160 * box.height / box.width), sx = W / box.width, sy = H / box.height, pts = [];
+export async function turnLaw(page, { reach = 1.6, PER = 24, wide = 160 } = {}) {
+  // (the places of the picture, so many px across, that the page is asked for)
+  const box = await stageOf(page), W = wide, H = Math.round(W * box.height / box.width), sx = W / box.width, sy = H / box.height, pts = [];
   for (let y = 8; y < H - 8; y += 2) for (let x = 8; x < W - 8; x += 2) pts.push([(x + 0.5) / sx, (y + 0.5) / sy]);
   const asked = await onTurnsRow(page, async (card, gi) => ({ card, gi, to: await carriedTo(page, pts, reach) }));
   if (!asked) return { why: 'no generator of the card turns time round' };
   const { card, gi, to } = asked;
   if (!to) return { why: 'the page gave no map of the generator' };
+  // (sparks and specks go where chance sends them, so they keep no law and never come round: the reading is of the ink)
+  const lit = await page.evaluate(() => { const f = window.orbiflow, { sparks, sparkWell, specks } = f.jetsTune().jets; f.jetsTune({ jets: { sparks: 0, sparkWell: 0, specks: 0 } }); f.jetsStep(60); return { sparks, sparkWell, specks }; });
   const gen = card.gens[gi], grid = to.map((q) => (q ? [q[0] * sx - 0.5, q[1] * sy - 0.5] : null));
-  const res = await page.evaluate(async ({ PER, tauK, grid, turns, T }) => {
-    const f = window.orbiflow, box = document.getElementById('stage2').getBoundingClientRect(), W = 160, H = Math.round(160 * box.height / box.width);
+  const res = await page.evaluate(async ({ PER, W, tauK, grid, turns, T }) => {
+    const f = window.orbiflow, box = document.getElementById('stage2').getBoundingClientRect(), H = Math.round(W * box.height / box.width);
     const small = document.createElement('canvas'); small.width = W; small.height = H;
     const g = small.getContext('2d', { willReadFrequently: true });
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
@@ -155,6 +155,7 @@ export async function turnLaw(page, { reach = 1.6, PER = 24 } = {}) {
     const out = { lit: lit / (px.length / 4), readings: cnt.turned, places: grid.filter((q) => q && q[0] >= 8 && q[1] >= 8 && q[0] < W - 9 && q[1] < H - 9).length };
     for (const k of Object.keys(acc)) out[k] = cnt[k] ? acc[k] / cnt[k] : null;
     return out;
-  }, { PER, tauK: Math.round(PER * gen.time / card.m), grid, turns: turnsOf(card.text, gi, card.gens.length), T: card.period || 6 });
+  }, { PER, W, tauK: Math.round(PER * gen.time / card.m), grid, turns: turnsOf(card.text, gi, card.gens.length), T: card.period || 6 });
+  await page.evaluate((jets) => window.orbiflow.jetsTune({ jets }), lit);
   return { gen: gi, name: gen.name, what: gen.what, tau: gen.time / card.m, ...res };
 }

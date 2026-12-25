@@ -11,7 +11,7 @@
 // wide there, and what it takes for a wave is none.
 
 import { freeTargets } from './fluid-kept-gl.js';
-import { FAR_REACH } from './fluid-far-shaders.js';
+import { FAR_PLACES, FAR_REACH } from './fluid-far-shaders.js';
 
 /** A texel of the sheet is so much of the side of a square as large as the surface's own piece, and so many of the flow's at least. */
 export const FAR_GRID = Object.freeze({ across: 16, texels: 4, least: 12 });
@@ -23,15 +23,16 @@ export const farSide = (cells, res) => Math.max(FAR_GRID.least, Math.min(Math.ro
 
 /**
  * deps: { gl, createFbo(w, h, internal, format, type, filter, wrap) }.
- *   lay(ctx, domain, program)   in a step, after the rounds of the pressure, by program('surplus') and program('far'): gives { fbo, gain }, the
+ *   lay(ctx, domain, program)   in a step, after the rounds of the pressure, by program('surplus') and program('far'), and on a hyperbolic piece that
+ *                       is new program('places'): gives { fbo, gain }, the
  *                       pressure and what it counts beside the other's (the engine's own is in texels of the flow), or null where the card would
  *                       not give a picture for it
  */
 export function createFarGL({ gl, createFbo }) {
-  let surplus = null, far = null, dims = '', side = 0;
+  let surplus = null, far = null, places = null, placesOf = null, dims = '', side = 0;
   const out = { fbo: null, gain: 0 };
 
-  function drop() { freeTargets(gl, [surplus, far]); surplus = far = null; dims = ''; }
+  function drop() { freeTargets(gl, [surplus, far, places]); surplus = far = places = placesOf = null; dims = ''; }
   function fit(ctx, domain, half) {
     const flat = domain.kind === 'E', res = ctx.SIM_RES, { N } = domain.tc, { scalarFmt: f } = ctx;
     // (the side of the piece's grid, beside that of a square as large as one of the copies on it: on the disc by its measure at the middle)
@@ -40,12 +41,13 @@ export function createFarGL({ gl, createFbo }) {
     if (far && now === dims) return true;
     drop();
     try {
-      const wrap = flat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+      const wrap = flat ? gl.REPEAT : gl.CLAMP_TO_EDGE, t = ctx.displayUvFmt || ctx.lutFmt;
+      if (!flat) places = createFbo(FAR_PLACES[0] * n, FAR_PLACES[1] * n, t.internal, t.format, t.type, gl.NEAREST);
       surplus = createFbo(n, n, f.internal, f.format, f.type, f.filter || gl.LINEAR, wrap);
       far = createFbo(n, n, f.internal, f.format, f.type, f.filter || gl.LINEAR, wrap);
     } catch { drop(); return false; }
     dims = now; side = n;
-    return !!(surplus && far);
+    return !!(surplus && far && (flat || places));
   }
 
   return {
@@ -55,32 +57,39 @@ export function createFarGL({ gl, createFbo }) {
       const ends = !flat && (domain.hasIdeal || domain.hasFunnel) ? FAR_ENDS : [0, 0];
       const begin = ({ prog, u }) => {
         gl.useProgram(prog);
-        gl.uniform1i(u.uMode, flat ? 1 : 0);
         gl.uniform1i(u.uRes, side);
-        gl.uniform2f(u.uEnds, ends[0], ends[1]);
         if (flat) { const { inv } = domain; gl.uniform4f(u.uInv, inv[0], inv[1], inv[2], inv[3]); } else {
           gl.uniform2f(u.uDomCenter, box.cx, box.cy);
           gl.uniform2f(u.uDomHalf, box.hx, box.hy);
+          gl.uniform2f(u.uEnds, ends[0], ends[1]);
         }
+        gl.uniform1f(u.uReach, reach);
         return u;
       };
-      let u = begin(program('surplus'));
+      const reach = FAR_REACH * (flat ? Math.sqrt(Math.abs(domain.e1[0] * domain.e2[1] - domain.e1[1] * domain.e2[0])) : half) / side;
+      let u;
+      if (places && placesOf !== domain) {
+        u = begin(program('places'));
+        gl.uniform1i(u.uWallCount, domain.walls.length);
+        ctx.blit(places.fbo, places.w, places.h);
+        placesOf = domain;
+      }
+      u = begin(program('surplus'));
       gl.uniform1i(u.uVelocity, ctx.velFbo.read.attach(0));
       gl.uniform1i(u.uPressure, ctx.pressureFbo.read.attach(1));
       gl.uniform1f(u.uTexel, 1 / res);
       ctx.blit(surplus.fbo, side, side);
       u = begin(program('far'));
       gl.uniform1i(u.uSurplus, surplus.attach(0));
-      gl.uniform1i(u.uWallCount, flat ? 0 : domain.walls.length);
-      gl.uniform1f(u.uReach, FAR_REACH * (flat ? Math.sqrt(Math.abs(domain.e1[0] * domain.e2[1] - domain.e1[1] * domain.e2[0])) : half) / side);
+      if (places) gl.uniform1i(u.uPlaces, places.attach(1));
       ctx.blit(far.fbo, side, side);
       out.fbo = far; out.gain = flat ? res : res / half;
       return out;
     },
     side: () => side,
-    bytes: () => (far ? 2 * 2 * side * side : 0),
+    bytes: () => (far ? 2 * 2 * side * side : 0) + (places ? 8 * places.w * places.h : 0),
     drop,
-    /** The card's context is gone, and the two pictures with it. */
-    lost() { surplus = far = null; dims = ''; },
+    /** The card's context is gone, and the pictures with it. */
+    lost() { surplus = far = places = placesOf = null; dims = ''; },
   };
 }

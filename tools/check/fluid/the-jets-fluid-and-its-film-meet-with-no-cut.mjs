@@ -53,7 +53,7 @@ async function cutOn(views, words) {
     if (!(done && whole(t))) filmBad.push(own);
     await waitFrames(page, 6);
     const r = done ? await seamCut(page, { lines }) : { why: 'the solve did not end' };
-    const line = r.why ? `${what}: ${r.why}` : `${what}: the picture's step near the seam ${f2(r.near)} against ${f2(r.away)} away, ${f2(r.peak)} times (${r.cuts} of ${r.lit} lit crossings with a step of their own, six readings of ${r.crossings} crossings)`;
+    const line = r.why ? `${what}: ${r.why}` : `${what}: the picture's step near the wall ${f2(r.near)} against ${f2(r.away)} away, ${f2(r.peak)} times (${r.cuts} of ${r.lit} lit crossings with a step of their own, six readings of ${r.crossings} crossings)`;
     said.push(line);
     // (enough ink at the seam to judge by; the first film gave 2.8 to 13.1 times on the first eleven, this 1.0 to 2.0: the
     // glides the highest, 1.4 to 2.0 from one run to the next with the machine's load, and no line to be seen there)
@@ -62,7 +62,7 @@ async function cutOn(views, words) {
   }
   ok(filmBad.length === 0, `the page's own account, on each of the ${views.length}: the film is whole and shown, and all of its flow is in the wind that carries both inks`,
     filmBad.length ? filmBad.join(' | ') : filmSaid.join(' | '));
-  ok(bad.length === 0, `NO CUT at the seam, the stopped Jets read six times a second of the fluid apart: where a scan line of the picture crosses from a copy that runs forwards into one that runs backwards, the picture's step is no more than 2.4 times what it is a little further away (the first film: 2.8 to 13.1 times), ${words}`,
+  ok(bad.length === 0, `NO CUT where time turns round, the stopped Jets read six times a second of the fluid apart: where a scan line of the picture crosses from a copy that runs forwards into one that runs backwards, the picture's step is no more than 2.4 times what it is a little further away (the first film: 2.8 to 13.1 times), ${words}`,
     bad.length ? bad.join(' | ') : said.join(' | '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }
@@ -92,7 +92,7 @@ async function leakOn(views, words) {
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }
 
-section('his report of Sun 20 Dec 2026, 12:02 ("I appear to have some hard transition, which I think is a discontinuity, so this looks unphysical"): under a time reversal the Jets\' picture has no cut where a copy that runs forwards meets one that runs backwards; the fluid and its film are each laid over the other across the seam', () => cutOn([
+section('his report of Sun 20 Dec 2026, 12:02 ("I appear to have some hard transition, which I think is a discontinuity, so this looks unphysical"): under a time reversal the Jets\' picture has no cut where a copy that runs forwards meets one that runs backwards, for one flow goes through both', () => cutOn([
   ['his view of 442 (quarter turns), a zoom\'s flat window', 'laptop', HIS_442],
   ['the same at his iPad\'s size', 'ipad-chrome', HIS_442],
   ['the same at his phone\'s size', 'pixel-10', HIS_442],
@@ -102,24 +102,25 @@ section('his report of Sun 20 Dec 2026, 12:02 ("I appear to have some hard trans
   ['a torus, one slide turning time round, the piece alone', 'laptop', 'k=o&print=jets&tc=t2.r0.r1'],
   ['∗333 with two colours moved by every mirror, a zoom\'s flat window', 'laptop', 'k=*333&print=jets&tc=c2.1.1.1_t2.r0.r0.r0&z=3'],
   ['hyperbolic mirrors, ∗642, a zoom\'s hyperbolic window', 'laptop', 'k=*642&print=jets&tc=t4.r1.0.r2&z=4'],
-  ['a hyperbolic handle, o2, a zoom\'s hyperbolic window', 'laptop', 'k=o2&print=jets&tc=t2.r0&z=3'],
+  // (nearer than twice there is little ink at o2's walls)
+  ['a hyperbolic handle, o2, a zoom\'s hyperbolic window', 'laptop', 'k=o2&print=jets&tc=t2.r0&z=2', { lines: 56 }],
   ['a cusp, 23∞, a zoom\'s hyperbolic window', 'laptop', 'k=23∞&print=jets&tc=t2.0.r0&z=3'],
 ], 'on his view of 442 at his laptop\'s, his iPad\'s and his phone\'s size, and under mirrors, half turns, glides, a slide, a handle, a cusp and a reversal that moves the colours'), 60);
 
-// (a ball's seam is made of arcs of great circles, and its film is a page of the ball laid flat: his note of Tue 22 Dec 2026, 20:23, on 432)
-section('his report of Sun 20 Dec 2026, 12:02 ("some hard transition"), on the ball of his note of Tue 22 Dec, 20:23: 432 has no cut where its fluid meets its film, on the globe at his three screens\' sizes, zoomed, and on the stereographic view', () => cutOn([
+// (a ball's walls are arcs of great circles, and its film is a page of the ball laid flat: his note of Tue 22 Dec 2026, 20:23, on 432)
+section('his report of Sun 20 Dec 2026, 12:02 ("some hard transition"), on the ball of his note of Tue 22 Dec, 20:23: 432 has no cut where the two ways of time meet, on the globe at his three screens\' sizes, zoomed, and on the stereographic view', () => cutOn([
   ['his 432 on the globe', 'laptop', HIS_432],
-  ['the same at his iPad\'s size', 'ipad-chrome', HIS_432],
-  // (on a phone the whole ball is 1,000 px wide and the two sides change over within 28 px of the seam, so the change-over is a part of the
-  //  step that is read there: 2.4 times with the soft mark, and 4.1 with a hard one, the band's zone and reach at 0)
+  // (the inks of the two kinds meet along a ball's walls more often than elsewhere, and a line where they meet is a step like a plume's own side: 2.0
+  //  times at the laptop's size, 2.4 and 2.2 at these two; a yes or a no for each side gave 4.1)
+  ['the same at his iPad\'s size', 'ipad-chrome', HIS_432, { most: 3 }],
   ['the same at his phone\'s size', 'pixel-10', HIS_432, { most: 3 }],
   ['zoomed 4 times, a zoom\'s round window', 'laptop', HIS_432 + '&z=4'],
   ['on the stereographic view, whose window is open at home', 'laptop', HIS_432 + '&chart=stereo'],
-], 'on 432 (3 times at his phone\'s size, where a hard mark gives 4)'), 60);
+], 'on 432 (3 times at his iPad\'s and his phone\'s size, where a yes or a no for each side gives 4)'), 60);
 
-section('his report of Sun 20 Dec 2026, 12:02 ("some hard transition"), on the other balls, a strip and a rosette: ∗532, ∗, ∗∞∞ on its ring and ∗5• on Riemann\'s sphere have no cut where the fluid meets its film', () => cutOn([
+section('his report of Sun 20 Dec 2026, 12:02 ("some hard transition"), on the other balls, a strip and a rosette: ∗532, ∗, ∗∞∞ on its ring and ∗5• on Riemann\'s sphere have no cut where the two ways of time meet', () => cutOn([
   ['∗532, whose copies are the smallest', 'laptop', 'k=*532&print=jets&tc=t2.r0.r0.r0'],
-  ['∗, a seam that is one whole circle', 'laptop', 'k=*&print=jets&chart=stereo&tc=t2.r0', { lines: 56 }],
+  ['∗, a wall that is one whole circle', 'laptop', 'k=*&print=jets&chart=stereo&tc=t2.r0', { lines: 56 }],
   ['∗∞∞ on its ring', 'laptop', 'k=*∞∞&print=jets&chart=ring&tc=t2.r0'],
   ['∗5• on Riemann\'s sphere', 'laptop', 'k=*5.&print=jets&chart=riemann&tc=t2.r0.r0'],
 ], 'on each of the four'), 60);

@@ -11,10 +11,11 @@ import { filmOf, jetsUp, solvedFilm, solvedAtOnce } from '../helpers/turn-film.m
 //
 // Under "Time + Color" with a time reversal half of the copies of the surface's piece have a value that turns time
 // round. Until this ask only their nozzles ran their round backwards, and the page said "Only the sources follow the
-// time reversal. A fluid cannot run backwards." Now the fluid of the copies that run forwards is kept for a period
-// (src/fluid-turn-gl.js), and the others show it as a film run backwards: ink there gathers and runs into the
-// nozzles. A fluid begun from nothing has no film yet, so the page first runs the fluid on a few periods at several
-// steps a frame (the solve; src/tc-turn.js, src/fluid-loop.js) under a bar that says so.
+// time reversal. A fluid cannot run backwards." Then the fluid of the copies that run forwards was kept for a period, and the others showed it as
+// a film run backwards: ink there gathers and runs into the nozzles. Since Fri 25 Dec 2026 it is one fluid ("Back port: the changes" of Orbiflow Mini
+// "into the full Orbiflow"): the jets of those copies catch, and what they do to the fluid is what their partners blew at the mirrored moment, turned
+// round, by the same film (src/fluid-turn-gl.js). A fluid begun from nothing has no film yet, so the page first runs the fluid on a few periods at several
+// steps a frame (the solve; src/tc-turn.js, src/fluid-turn-solve.js) under a bar that says so.
 //
 // The list (principle 0). Surfaces: mirrors, half turns, a slide and a glide of the plane; mirrors, a handle and a
 // cusp of the hyperbolic plane; since Thu 24 Dec 2026 the balls, the strips and the rosettes too (his note of Tue 22 Dec,
@@ -104,7 +105,7 @@ async function underZoom(views) {
 }
 
 /**
- * The law on some views, each opened with the print stopped: [what, address, { reach, hidden, byItself }] (`hidden`: read once more with the film's
+ * The law on some views, each opened with the print stopped: [what, address, { reach, wide, hidden, byItself }] (`reach`, `wide`: turnLaw's; `hidden`: read once more with the film's
  * ink hidden, the control of the measure; `byItself`: the page solves in its own frames, else all at once). Says it in two checks, and a third for the controls.
  */
 async function lawOn(views, words) {
@@ -143,7 +144,8 @@ section('his ask of Sat 19 Dec 2026, 22:57 ("introduce the fluid running backwar
   ['a torus, one slide turning time round', 'k=o&print=jets&tc=t2.r0.r1'],
   ['glides, ××', 'k=xx&print=jets&tc=t2.r0.r1'],
   ['hyperbolic mirrors, ∗642', 'k=*642&print=jets&tc=t4.r1.0.r2', { byItself: true, hidden: true }],
-  ['a hyperbolic handle, o2', 'k=o2&print=jets&tc=t2.r0'],
+  // (its generator carries the middle to a place near the rim, and nothing of the middle's own to be seen: read farther out, and finer)
+  ['a hyperbolic handle, o2', 'k=o2&print=jets&tc=t2.r0', { reach: 2.2, wide: 480 }],
   ['a cusp, 23∞', 'k=23∞&print=jets&tc=t2.0.r0', { reach: 1.2 }],
   ['∗333 with two colours moved by every mirror', 'k=*333&print=jets&tc=c2.1.1.1_t2.r0.r0.r0'],
   ['∗642 with two colours moved by every mirror', 'k=*642&print=jets&tc=c2.1.1.1_t2.r0.r0.r0'],
@@ -175,8 +177,8 @@ section('his note of Tue 22 Dec 2026, 20:23, on strips and rosettes: the Jets\' 
   ['a rosette whose turn is no shuffle of a square, ∗5•', 'k=*5.&print=jets&chart=plane&tc=t2.r0.r0'],
 ], 'each of the four'), 60);
 
-// How fine the film is. A copy that runs backwards is a film of its partner, and a film that is kept too coarse makes it stand soft beside its
-// neighbour, which no check of the law, of the seam or of the beat says: they read a small picture, a line and a rhythm. On the six faces of
+// How fine the film is. Most of the ink in a copy that runs backwards is a film of its partner's, and a film that is kept too coarse makes it stand soft beside its
+// neighbour, which no check of the law, of the walls or of the beat says: they read a small picture, a line and a rhythm. On the six faces of
 // a cube, in the memory it has, a ball's film would be three times as coarse as on its page. (Read here Thu 24 Dec 2026: 0.83, 0.79 and 0.91
 // at the three sizes. The page's engine without a browser reads 0.05 more of the first two, 0.88 and 0.84, and 0.77 and 0.71 of films half as wide:
 // those are what the limit must see.)

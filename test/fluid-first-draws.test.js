@@ -433,10 +433,15 @@ test('the film of a time reversal is drawn whole in the frames that make a windo
     const v = visit({ phone }), name = `${sig} with ${tc}`, films = () => v.events.drawsByTag.get('film show') || 0;
     try {
       await v.open(sig, chart, { tc, load: true });
-      // (a solve is some 1,600 steps, and one to a frame where the machine is busy)
-      for (let i = 0; i < 2400 && films() < 2; i++) v.frames(1);               // (one is its first draw, in a corner)
+      // (the solve begins when the piece has stood for a third of a second, and these frames run through periods in that time; it is some 1,600 steps,
+      //  one to a frame where the machine is busy. One show of the film is its first draw, in a corner)
+      v.frames(1);
+      await new Promise((done) => setTimeout(done, 400));
+      const solved = () => { const { solve } = v.loop.jetsTurn(); return solve.total > 0 && !solve.left; };
+      for (let i = 0; i < 2400 && !(solved() && films() > 1); i++) v.frames(1);
       const was = films(), frames = await look(v);
-      assert.ok(films() - was >= 60 && frames.some(({ made }) => made), name + ' shows its film while it makes a window');
+      const shown = films() - was, windows = frames.filter(({ made }) => made).length;
+      assert.ok(shown >= 60 && windows, `${name} shows its film (${shown} times in ${frames.length} pictures) while it makes a window (in ${windows} of them)`);
       assert.deepEqual(frames.flatMap(({ astray }, i) => astray.map((what) => `picture ${i}, ${what}`)), [], name);
     } finally { v.restore(); }
   }

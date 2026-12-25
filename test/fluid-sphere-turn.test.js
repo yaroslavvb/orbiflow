@@ -19,7 +19,7 @@ import { buildJets, jetPackets, jetRadius, JET_ENGINE, tcInk, tcRecolour } from 
 import { apply3, cross3, dot3, norm3, scale3, add3, sub3, transpose3 } from '../src/gl-math.js';
 import { createTurnGL } from '../src/fluid-turn-gl.js';
 import { createSphereTurn } from '../src/fluid-sphere-turn.js';
-import { TURN_PROGRAMS, TURN_FLAT, turnOnBall } from '../src/fluid-turn-shaders.js';
+import { TURN_PROGRAMS, TURN_ON, turnOnBall } from '../src/fluid-turn-shaders.js';
 import { cubeDirJS, sphereChartPace } from '../src/fluid-sphere-gl.js';
 import { SPHERE_ZOOM_COMPOSITE_FS, SPHERE_ZOOM_TURN_SHOW_FS } from '../src/fluid-sphere-zoom-shaders.js';
 import { DISPLAY_FS, TENT_PASS1_FS } from '../src/fluid-sphere-shaders.js';
@@ -633,7 +633,7 @@ test('a program that the card refuses the ball is no loss to a wallpaper that co
   made = true;
   assert.deepEqual(step(flat), { stuck: false, problem: false, kept: 1 }, 'and the film begins');
   assert.deepEqual(step(round), { stuck: true, problem: true, kept: 0 }, 'the ball has none still');
-  assert.ok(Object.values(TURN_FLAT).every((name) => asked.has(name)));
+  assert.ok(Object.values(TURN_ON.E).every((name) => asked.has(name)));
   tcClear();
 });
 

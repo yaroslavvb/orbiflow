@@ -1,7 +1,7 @@
 // ---- The seam of the Jets under a time reversal ("Time + Color"), read off the Jets' own picture.
 //
-// The seam is where a copy whose time runs forwards meets one whose time runs backwards. The picture is one fluid
-// that runs forwards and its film run backwards, each over the other across the seam (src/tc-turn.js, "The seam";
+// The seam is where a copy whose time runs forwards meets one whose time runs backwards. Since Fri 25 Dec 2026 one flow goes through both and
+// carries two inks, of which a place shows the stronger: the fluid's own, and what is going to be caught, which is on film (src/tc-turn.js;
 // src/fluid-turn-gl.js). Two faults of the first film are measured here, on a stopped print the check steps itself:
 //
 //   a cut    the picture stepped at the seam: a copy showed the fluid or the film, a yes or a no for each cell of the
