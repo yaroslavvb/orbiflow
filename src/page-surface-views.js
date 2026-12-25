@@ -32,14 +32,17 @@ import { dismissOutside } from './float-place.js';
 import { focusQuiet, walkList } from './pop-card.js';
 import { chosenIn } from './view-list.js';
 import { registerApi } from './api.js';
-import { request } from './loop.js';
+import { afterPicture, request } from './loop.js';
+import { wordOf } from './body-figure.js';
 
 const KEY_PX = 26, TILE_PX = 64;
+/** So much farther from a corner its name stands where that has a bead, in the stage's own unit: as the bead is thick (gl3-mesh.js, CORNER_BEAD). */
+const BEAD_ROOM = 0.048;
 /** The surface as it is cut when it opens: the shape that it is cut on is made for that (body-figure.js). */
 const homeOf = (m) => figureOf(m)?.home ?? m;
 
 export function createSurfaceViews(deps) {
-  const { key, board, stage, getModel, figureOnly, foremost = () => '', isDark, redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
+  const { key, board, stage, getModel, figureOnly, foremost = () => '', isDark, redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, closes = () => {}, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
   const chosen = new Map();                 // the drawing chosen for each surface (its key: surface-views.js); none: the figure
   const poses = new Map();
   let open = false, shown = '', shownCoat = '', selected = '', keyFor = '', boardFor = '', work = 0;
@@ -192,8 +195,9 @@ export function createSurfaceViews(deps) {
     if (only && open) close(false);
     // (another thing in front than at the last picture, whoever asked: a tile, the scissors, Zip it up closing. The
     // page is told before it is drawn, so that its meter of pops does not take the change for a fault)
-    if (anew || painted !== shownCoat) swapped();
+    if (anew || painted !== shownCoat) swapped(!anew && !!painted);
     shown = id; shownCoat = painted;
+    closes();
     syncKey();
     if (open) syncBoard();
     return { pose: asCut(id ? poseOf(id) : painted ? poseOfCoat(painted) : null), anew };
@@ -266,8 +270,29 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   // tile that the ball wears may lie on the other: it was torn there)
   const figureKeeps = () => !page.figure.phases.length && wornUnderScissors(page.view.m) && (page.view.m.kind !== 'S' || !!skinPrint(page.view.m, print.kind, { cut: print.cut, dark: true }));
   const keepPrintOnDec = () => page.layout.decomposing && !!printedShape(page.view.m) && (parts.body.has() || (page.layout.mainTab === 'surface' && !print.unpainted && (!isPainted(printedShape(page.view.m)) || figureKeeps())));
+  // Under Plain the bare figure comes back once the scissors are away: its rims in glass, its beads and its panes are its own, and the shape that is cut kept its place for good until Thu 24 Dec 2026. It comes when the rims have closed,
+  // and only where the surface is as it opens: the bare figure of another cut or another Length has another shape than the one he was looking at. `shut`: the figure that has closed and whose last picture goes over the bare one's.
+  let shut = null;
+  const asBare = (figure) => !!figure?.home && !page.layout.decomposing && wordOf(page.view.m) === wordOf(figure.home);
+  const bareAgain = () => { const figure = figureOf(page.view.m); return shut === figure && asBare(figure) && !figure.apart; };
+  /** While they close the page draws every picture, to see when they have; and then the bare figure takes the place of the closed one, not at a stroke. */
+  function closes() {
+    const figure = figureOf(page.view.m), again = () => { page.pane.dirty3 = true; request(); };
+    if (!print.unpainted || !asBare(figure)) { shut = null; return; }
+    if (shut === figure) return;
+    if (figure.apart || figure.moving) { again(); return; }
+    afterPicture('bare again', () => { if (figureOf(page.view.m) === figure && asBare(figure) && !figure.apart) { parts.stage.keepLast?.(); shut = figure; again(); } return false; }, 8);
+  }
+  const beaded = new WeakMap();
+  /** Under Plain the corners of the shape that is cut have their beads (body-tints.js): their names stand so much farther out than on one that wears a print. */
+  function besideBeads(p) {
+    if (!print.unpainted || !p?.named?.marks) return p;
+    const clear = (q) => { const d = Math.hypot(...q.at.map((v, i) => v - q.x[i])); return q.number || !(q.order || /^k/.test(q.key)) || !(d > 0) ? q : { ...q, at: q.at.map((v, i) => v + (BEAD_ROOM / d) * (v - q.x[i])) }; };
+    if (!beaded.has(p)) beaded.set(p, { ...p, named: { ...p.named, marks: (cam) => p.named.marks(cam).map(clear) } });
+    return beaded.get(p);
+  }
   return createSurfaceViews({
-    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark, asCut: parts.body.pose,
+    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark, asCut: (p) => besideBeads(parts.body.pose(p)),
     figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!(guests.unfNow() && !guests.unfNow().onTorus()),
     // (what Unfold opens on the stage is the page's own shape, whichever drawing was in front when the key was pressed. That one comes back after. Until Thu 24 Dec 2026 the strip played to its end over it,
     // and nothing opened)
@@ -275,10 +300,13 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
     // (Unfold's sheet lies on the figure, and the two wear one print. What is cut or zipped is the page's own, and wears none)
     worked: () => (page.layout.decomposing && !keepPrintOnDec()) || !!guests.zipNow()?.shows(),
     // (Plain, the figure is drawn bare; but it opens as with any print, by the same mesh, and the shape that is cut has its own: torus-print.js)
-    bare: () => print.unpainted && !parts.body.has() && !guests.unfNow()?.onTorus(),
+    bare: () => print.unpainted && !guests.unfNow()?.onTorus() && (!parts.body.has() || bareAgain()),
+    closes,
     redraw: () => { parts.print.syncTorus(); meters.markViewSwitch(); page.pane.dirty3 = true; request(); },
     changed: () => { if (page.view.m && !page.figure.addrQuiet) parts.url.address(); },
-    swapped: () => {
+    // (toCut: the shape that is cut comes in the bare figure's place, as the scissors are taken up. The stage has the bare one's picture still)
+    swapped: (toCut) => {
+      if (toCut && print.unpainted && parts.body.has()) parts.stage.keepLast?.();
       // The scissors and the guest views can also change the drawing.
       meters.getSkipLog()?.onViewChange('surface-view');
       meters.fidelity.resetMetrics();

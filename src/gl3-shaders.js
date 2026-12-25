@@ -125,6 +125,7 @@ void figure() {
     base = front ? uFront : uBack;
     ${printed ? 'if (uShutInk > 0.) base = mix(base, mix(uBack, uFront, clamp(gl_FrontFacing ? vPlace.x : vPlace.y, 0., 1.)), uShutInk);' : ''}
     base = mix(base, tile.rgb, tile.a);
+    ${printed ? 'if (uTints != 0) base = tinted(base, front);' : ''}
     if (dot(n, uEye - vWorld) < 0.0) n = -n;
     // Keep some of the print's original light even on the inner wall. An empty tile has the figure's full shading.
     vec3 lit = mix(shade(base, n, vWorld), base, 0.25 * tile.a);

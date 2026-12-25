@@ -378,6 +378,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** The closed shape that the figure's own mesh is made of. (One that opens in its own figure's place, open-unfold.js, has it still: no mesh is made as it begins to open, nor as it has shut. The donut and
    *  the strip, which open by formulas of their own, have it for as long as the closed figure's lines stand: STILL_SHUT) */
   const closedPrint = frame => (frame?.bare ? undefined : frame?.shape?.closed ?? (frame?.t > 1 - STILL_SHUT && !frame.tile ? frame.shape : undefined)), bodyOf = (frame) => (frame?.bare ? 'bare' : closedPrint(frame)?.mesh);
+  /** Is it a shape that is cut, and under Plain? Its mirrors and corners are drawn as the bare figure has them then (body-tints.js, layBare). */
+  const cutBare = (frame) => !!(frame?.plain && closedPrint(frame)?.figure && closedPrint(frame).sheet?.pose);
   /** Does the figure wear the print of its own shape (gl3-printed.js)? Or is it a torus that wears a rule (skin-print.js)? */
   const printed = () => !!torusUnfold?.shape && torusUnfold.shape.id === S.pose?.model;
   const ruled = () => !!wear?.on && S.pose?.model === 'torus';
@@ -417,6 +419,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!journey && !torusUnfold) return;
     // (a slide of the pattern moves the print on the same mesh)
     if (bodyOf(journey) !== bodyOf(torusUnfold)) meshDirty = true;
+    if (cutBare(journey) !== cutBare(torusUnfold)) { meshDirty = true; laidBody = null; }
     if (journey?.t !== torusUnfold?.t || journey?.tile !== torusUnfold?.tile) openedOn = true;
     const turned = onGlobe();
     torusUnfold = journey;
@@ -744,7 +747,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     shape = 0;
     topoMatches = false;
     if (!S.pose) return;
-    fig.lay((torusUnfold?.bare && S.pose.named) || S.pose, { ...(S.deco || {}), openCusps: true }, S.theme, { cuff, coarse: coarseMesh, printed, tubeLines: S.tubeLines });
+    fig.lay((torusUnfold?.bare && S.pose.named) || S.pose, { ...(S.deco || {}), openCusps: true }, S.theme, { cuff, coarse: coarseMesh, printed, bare: cutBare(torusUnfold), tubeLines: S.tubeLines });
     const { pn, pi, pverts, pidx } = fig;
     shade = shadeOf(fig.grids, pverts);
     // (a number for the figure's own shape, whatever its colours: for as long as it stays, only the eye has moved)
