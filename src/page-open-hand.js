@@ -129,7 +129,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     page.view.gone = mul(PLANES[1].inv(hand.by), gone); parts.pane.nameAgain(hand);
     const M = find();
     page.view.gone = gone; parts.pane.nameAgain(now);
-    if (M) print().stoodBy(M);
+    if (M) print().wentBefore(M);
     return true;
   }
   /**
