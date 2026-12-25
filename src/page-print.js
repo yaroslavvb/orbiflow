@@ -173,7 +173,8 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     // (from Plain: bare until this print is laid, and not for a while in the one that he had taken off)
     if (print.unpainted) { print.unpainted = false; if (print.torusMode) print.torusMode = 'coming'; }
     if (!parts.printMenu.applyPrint(kind, exact, { explicit, quiet })) return;
-    if (print.torusMode) takeUp();
+    // (nor does it stay bare where it stood so under the scissors, in Plain, on a surface that no hand can cut: 3∗3)
+    if (print.torusMode || wears()) takeUp();
     // (a print that a radial view does not draw: the picture goes back to Poincaré's disc, where every print is drawn)
     if (radialRefused(page.view.chartKind)) { parts.charts.setChart('disc', true); if (!quiet) parts.url.address(); }
     if (!takesTc(print.kind)) parts.timeColor.tcDialog.close(false);                          // (a print that takes no assignment)
