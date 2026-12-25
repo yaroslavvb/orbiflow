@@ -42,11 +42,12 @@ section('his ask of Wed 23 Dec 2026, 22:53 ("look at the hitches and pops"): a p
         O.fidelity.reset(); await go(30);
         // (round the step each picture has more of it: a look that comes back eighteen pictures late is let go, as on a machine that other checks keep busy)
         if (steps) { await go(4, () => {}, 40); await go(2, (i) => O.motion.set({ shutter: i ? 1 : 0 }), 40); await go(8, () => {}, 40); }
-        await go(40); const stepped = pops();
+        await go(40); const stepped = pops(), went = !O.unfold.state().open || !!O.unfold.state().hand;
         if (turned) pointer('pointerup', 0);
         await S.frames(60);
-        return { even, stepped };
+        return { even, stepped, went };
       }, { pace, steps, turned: /surface/.test(hash) });
+      if (!r.went) moved.push(`${name} at ${pace}: nothing has gone with the hand`);
       if (r.even.length) moved.push(`${name} at ${pace} px a picture: ${r.even.length} (${r.even.slice(0, 3).join(', ')})`);
       if (steps && r.stepped.length !== 1) missed.push(`${name} at ${pace}: ${r.stepped.length}${r.stepped.length ? ` (${r.stepped.slice(0, 3).join(', ')})` : ''}`);
       if (steps) said.push(`${name} at ${pace}: ${r.stepped[0]}`);
@@ -83,6 +84,7 @@ section('his ask of Wed 23 Dec 2026, 22:53 ("look at the hitches and pops"): a p
       await go(60);
       await looked('two fingers', async () => { await go(20, (i) => wheel(i < 10 ? 9 : -9)); await go(40); });
       await looked('a run', async () => { await swipe(9); await go(140); });
+      if (!O.unfold.state().hand) out.push('nothing has gone with the hand');
       await looked('the way back', async () => { document.activeElement?.blur?.(); el.focus?.(); el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: '0' })); await go(90); });
       if (O.unfold.state().hand) out.push('it is not at home after 0');
       await looked('a run and the way back at once', async () => { await swipe(-9); await go(4); O.unfold.play('surface'); await go(40); });
