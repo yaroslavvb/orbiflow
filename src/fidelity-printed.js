@@ -17,27 +17,26 @@
 
 import { apply, mul } from './hyp.js';
 import { isDiscShape } from './printed-shapes.js';
+import { PLANES } from './three-planes.js';
 
 /**
- * What lies open wears a picture of its tile, drawn for that as it lies there by itself, and not again under a hand that brings it nearer (page-open-hand.js). So many pixels of a canvas W wide one texel of it covers where it is
- * drawn largest: at the place of the pane that is nearest the middle of the disc or the globe.
+ * What lies open wears a picture of its tile, drawn for that as it lies there by itself, and not again under a hand that brings it nearer (page-open-hand.js). So many pixels of a canvas W wide one texel covers, whichever
+ * way it is drawn out most, at the place of the pane that is nearest the middle of the disc or the globe. (Where a copy lies there that is read off the tile's own ink, as much as in the middle of the tile)
  */
-function openPpt({ lies: { kappa, pole, camera, x, y, shift }, frame: { shape: { view }, cell }, size }, W) {
-  const R = (x * W) / 2, { reach = 0, lens = 1, pole: worn = 1 } = cell || {};
-  if (!kappa) {
-    // (from the picture's texels to the pixels, whichever way they are drawn out most)
-    const [a, b, , c, d] = camera, [e, f, , g, h] = view, D = (e * h - f * g) * size / R, m = [(a * h - b * g) / D, (b * e - a * f) / D, (c * h - d * g) / D, (d * e - c * f) / D], s = m.reduce((t, v) => t + v * v, 0), det = m[0] * m[3] - m[1] * m[2];
-    return Math.sqrt((s + Math.sqrt(Math.max(0, s * s - 4 * det * det))) / 2);
-  }
-  const off = [x, y].map((k, i) => (Math.max(-1, Math.min(1, shift[i])) - shift[i]) / k), r = Math.min(0.92, off[0] ** 2 + off[1] ** 2), long = kappa < 0 ? R : pole ? (R * (1 - r)) / 2 : R * Math.sqrt(1 - r);
-  const read = (u) => {
-    const q = apply(view, [2 * u, 0, 1 + kappa * u * u]), w = q[2] + 1 - kappa * u * u, p = [q[0] / w, q[1] / w], far = Math.hypot(...p);
-    // (as the sheet is read: gl3-printed.js, sampleAt)
-    const k = 0.47 * size * Math.abs(lens) * (worn ? 1 : 2 / (1 + far * far)) * (reach > 0 && far > 1e-6 ? (2 * Math.atanh(Math.min(0.99999, far))) / reach / far : 1) * (cell?.even ? 1 / Math.sqrt(1 + far * far) : 1);
-    return p.map((v) => v * k);
+function openPpt({ lies: { kappa, pole, camera, x, y, shift }, frame: { shape, cell }, size }, W) {
+  const plane = PLANES[kappa], { reach = 0, lens = 1, pole: worn = 1, even = false } = cell || {}, home = plane.inv(camera);
+  const seen = (u, v) => { const s = u * u + v * v; return kappa > 0 && !pole ? [u, v, 1].map((c) => c / Math.sqrt(1 - s)) : kappa < 0 ? [u, v, Math.sqrt(1 - s)] : plane.lift(u, v); };
+  const [u, v] = [x, y].map((k, i) => (kappa ? Math.max(-0.65, Math.min(0.65, (Math.max(-1, Math.min(1, shift[i])) - shift[i]) / k)) : 0)), there = seen(u, v);
+  const M = mul(shape.view, kappa && shape.alike?.() && plane.dist([0, 0, 1], apply(home, there)) > shape.reach ? plane.toOrigin(there) : home);
+  /** Where a place of the pane is read, in texels: as the sheet is (gl3-printed.js, sampleAt). */
+  const read = (a, b) => {
+    const p = plane.flat(apply(M, seen(a, b))), r = Math.hypot(...p);
+    const k = !kappa ? size : 0.47 * size * lens * (worn ? 1 : 2 / (1 + r * r)) * (reach > 0 && r > 1e-6 ? (2 * Math.atanh(Math.min(0.99999, r))) / reach / r : 1) * (even ? 1 / Math.sqrt(1 + r * r) : 1);
+    return p.map((c) => c * k);
   };
-  const [from, to] = [read(-1e-3), read(1e-3)];
-  return long / (Math.hypot(to[0] - from[0], to[1] - from[1]) / 4e-3);
+  // (by two small steps from there: the shorter of the two ways that a step of one pixel can be in the picture)
+  const e = 1e-4, px = (e * x * W) / 2, o = read(u, v), [a, b] = [read(u + e, v), read(u, v + e)].map((p) => p.map((c, i) => (c - o[i]) / px)), sum = a[0] ** 2 + a[1] ** 2 + b[0] ** 2 + b[1] ** 2, det = a[0] * b[1] - a[1] * b[0];
+  return 1 / Math.sqrt((sum - Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2);
 }
 
 /** How many triangles are looked at, about. */

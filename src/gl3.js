@@ -1340,12 +1340,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     shut.start = start; shut.far = far; shut.K = K; shut.taps = taps; shut.small = small; shut.posed = posed; shut.steps = steps; shut.warming = warming; shut.w = w; shut.h = h;
     return shut;
   }
-  /** How a hand has taken what lies open since it lay as `was`: { lying: how it lay x of that way ago, gone: and how far any of it has gone in so much of it, CSS px }; null where it has not. (What the way itself moves meanwhile is none of it) */
+  /**
+   * How a hand has taken what lies open since it lay as `was`: { lying: how it lay x of that way ago, gone: how far any of it has gone in so much of it, CSS px, step: and in all of it, nearer: the logarithm of how much nearer it was
+   * brought, or farther away }; null where it has not. (What the way itself moves meanwhile is none of it)
+   */
   function slidSince(was) {
     const now = torusUnfold, moves = was && screenFixed() && was.mesh === now.shape.mesh ? between(was, now, now.shape.kappa ?? 0) : null;   // (o and ∗∗ do not say it: they are flat)
     if (!moves) return null;
-    const lying = (x) => ({ ...now, ...moves(x) }), at = (x) => printFrame(lying(x), rectW, rectH, openW), nearer = Math.abs(Math.log(now.zoom / was.zoom));
-    return { lying, gone: (x) => (farthest(backTo(at(x), at(0))) * rectW) / 2, nearer };
+    const lying = (x) => ({ ...now, ...moves(x) }), at = (x) => printFrame(lying(x), rectW, rectH, openW), gone = (x) => (farthest(backTo(at(x), at(0))) * rectW) / 2;
+    return { lying, gone, step: gone(1), nearer: Math.abs(Math.log(now.zoom / was.zoom)) };
   }
   /**
    * What the page's meters ask of what lies open (surface-ghost.js, surface-quality.js); null: nothing does.
@@ -1361,7 +1364,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (in a pane of another size, or with another room beside the panel, it stands elsewhere of right)
     const { lay, w, h } = last, was = ref?.lay?.mesh === lay.mesh && ref.w === w && ref.h === h && ref.lay.openW === lay.openW ? ref.lay.lies : null;
     return {
-      stepPx: slid ? slid.gone(1) : 0, zoomPx: slid ? (slid.nearer * Math.min(rectW, rectH)) / 2 : 0,
+      stepPx: slid?.step ?? 0, zoomPx: slid ? (slid.nearer * Math.min(rectW, rectH)) / 2 : 0,
       get wentPx() { const way = backTo(was, lay.lies); return way ? (farthest(way) * rectW) / 2 : 0; },
       get away() { return !!lay.hand && !isInPane(lay.lies, torusUnfold.shape, torusUnfold.tile); },
       get aside() { return !!lay.hand && !hasMiddle(lay.lies); },
@@ -1375,7 +1378,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function openOnSlide() {
     const w = canvas.width, h = canvas.height, { shutter } = pacer.getConfig();
     if (!slid || !(shutter > 0) || !lastPicture || !blur.ok || ref.w !== w || ref.h !== h) return null;
-    const { lying, gone } = slid, px = Math.max(1, w / Math.max(1, rectW)), step1 = gone(1), steps = exposureSteps(step1, shutter, ref.lay.step, Math.min(rectW, rectH)), far = gone(steps) * (w / rectW);
+    const { lying, gone, step: step1 } = slid, px = Math.max(1, w / Math.max(1, rectW)), steps = exposureSteps(step1, shutter, ref.lay.step, Math.min(rectW, rectH)), far = gone(steps) * (w / rectW);
     if (!(far >= SMEAR_MIN)) return null;
     blur.size(w, h, rectW, rectH);
     const step = STEP * px, K = blur.many ? Math.max(1, Math.min(guard.most, Math.ceil(far / step))) : 1, small = blur.small && (K >= 2 || !guard.fine);
