@@ -91,9 +91,19 @@ export function chooseSphereBlurPlan(travelPx, { lowTier = false, soft = 0, phon
 // A short turn fits into one native-resolution pass at a pitch of at
 // most half a backing pixel, including on a high-DPR panel. Longer turns
 // use the factored plan above so the moments never grow widely spaced.
-export function directSphereTaps(travelPx, dpr) {
-  const pixels = travelPx * dpr;
-  return travelPx >= 0.75 && pixels <= 12 ? Math.max(8, 4 * Math.ceil(0.5 * pixels)) : 0;
+// (That plan's map of the ball knows no zoom. A ball that is zoomed stays in the
+// one pass, with as many moments as keep them 1.2 CSS px apart, up to 48.)
+export function directSphereTaps(travelPx, dpr, zoomed = false) {
+  const pixels = travelPx * dpr, most = zoomed ? Math.min(DIRECT_MAX_TAPS, Math.max(24, 4 * Math.ceil(travelPx / 4.8))) : 24;
+  return travelPx >= 0.75 && (zoomed || pixels <= 12) ? Math.min(most, Math.max(8, 4 * Math.ceil(0.5 * pixels))) : 0;
+}
+/** The most moments of that one pass (the loops of its shader). */
+export const DIRECT_MAX_TAPS = 48;
+/** What `n` moments weigh together that stand at the middles of n parts of an exposure with this soft end (shutW, sphere-gl-shaders.js). */
+export function shutterWeight(n, soft) {
+  let sum = 0;
+  for (let i = 0; i < n; i++) { const u = ((1 + soft) * (i + 0.5)) / n; sum += soft > 1e-4 ? Math.max(0, Math.min(1, Math.min(u, 1 + soft - u) / soft)) : 1; }
+  return sum;
 }
 
 // The same angular steps recur over a Play turn. Keep only the rotations in

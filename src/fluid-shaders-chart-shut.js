@@ -109,7 +109,16 @@ export const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {
       }
     }
   } else {
-    vec2 xp = xmOf(uVi0p, uVi1p, wp);
+    // (the projective chart as it was before a zoom: another place of the plane stood at this pixel)
+    vec2 wpWas = wp;
+    if (uEuclidChart == 1 && uZoomLogDelta != 0.0) {
+      float gain = exp(uZoomLogDelta);
+      vec2 uWas = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx * gain + uZoomOffset * (gain - 1.0);
+      float r2Was = dot(uWas, uWas);
+      if (r2Was > 0.9994) uWas *= inversesqrt(r2Was) * sqrt(0.9994);
+      wpWas = uEuclidParam.x * uWas * inversesqrt(max(6e-4, 1.0 - r2Was));
+    }
+    vec2 xp = xmOf(uVi0p, uVi1p, wpWas);
     for (int j = 0; j < 72; j++) {
       if (j >= taps) break;
       float part = (float(j) + ph) / float(taps), wJ = softLight(part), tFrac = uOpen * part;

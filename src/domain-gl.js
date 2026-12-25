@@ -57,14 +57,14 @@ const FAR_SIZE = 256;
 const NO_GROUND = [0, 0, 0];
 /**
  * What the flat shader is told of a frame's exposure, where it exposes by itself (exposedFrom): the ball's turn over the open time, its
- * axis and its angle; and the plane's own turn, its slide and the zoom's logarithm. As chain-gl's shutter reads a motion
+ * axis and its angle; the plane's own turn, its slide and the zoom's logarithm; and the point that the zoom goes about. As chain-gl's shutter reads a motion
  * (runEChartBlurPass, runPlannedBlur). null where nothing is open.
  */
 function exposureOf(motion, onBall) {
   const T = exposureSpan(motion);
   if (!(T > 0)) return null;
   const X = motion.X || {}, om = onBall ? motion.omega : null, rate = om && om.radPerSec > 0 ? om.radPerSec : 0, part = motion.step > 1e-6 ? Math.min(1, T / motion.step) : 1;
-  return { turn: rate ? [om.wx / rate, om.wy / rate, om.wz / rate, rate * T] : [0, 0, 1, 0], slide: [2 * (X.k || 0) * T, (X.br || 0) * T, (X.bi || 0) * T, Number.isFinite(motion.zoomLog) ? motion.zoomLog * part : 0] };
+  return { turn: rate ? [om.wx / rate, om.wy / rate, om.wz / rate, rate * T] : [0, 0, 1, 0], slide: [2 * (X.k || 0) * T, (X.br || 0) * T, (X.bi || 0) * T, Number.isFinite(motion.zoomLog) ? motion.zoomLog * part : 0], about: motion.zoomAbout || [0, 0] };
 }
 /** How far from a line its field is written, the plane's unit: the widest half of one, and a pixel, where the unit has nine. */
 const LINE_REACH = 0.14;
@@ -710,7 +710,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     gl.uniform1f(u.uOver, p.over ? 1 : 0);
     gl.uniform1f(u.uShade, p.shadeLater ? 0 : 1);
     gl.uniform1f(u.uOpen, p.opened ? 1 : 0);
-    if (p.opened) { gl.uniform4f(u.uTurn, ...p.opened.turn); gl.uniform4f(u.uSlide, ...p.opened.slide); }
+    if (p.opened) { gl.uniform4f(u.uTurn, ...p.opened.turn); gl.uniform4f(u.uSlide, ...p.opened.slide); gl.uniform2f(u.uPivot, p.opened.about[0] / p.Rpx, -p.opened.about[1] / p.Rpx); }
     gl.uniform1f(u.uFar, far ? 1 : 0);
     // (a sampler with nothing of its own to read looks at the atlas, which is bound)
     gl.uniform1i(u.uFarTex, far ? 1 : 0);

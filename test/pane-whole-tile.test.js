@@ -18,7 +18,7 @@ function paneOf(sig, radius) {
   const drop = [[0, 0, 1], [0.02, 0, 1], [0, 0.02, 1]], commas = { kind: 'commas', theta: feats.map(() => 0), polys: feats.map(() => [drop]), corner: (m.st.corners || []).map(() => [drop]), cornerSize: [] };
   const bridge = createPaneBridge(withPage({
     canvas: canvas(), stage2: { dataset: {}, querySelector: () => made[1] || null }, perf: { registerGl() {}, startSpan() {}, endSpan() {} }, spanPanePush: -1, finishGlSync() {},
-    getModel: () => m, getFeats: () => feats, ensureCommas() {}, getDisc: () => ({ radius: () => radius, chart: 'disc', uhpAngle: 0 }), getPrint: () => commas, getChartKind: () => 'disc', marksOn: () => true,
+    getModel: () => m, getFeats: () => feats, ensureCommas() {}, getDisc: () => ({ radius: () => radius, chart: 'disc', uhpAngle: 0, deep: () => null, cx: () => 400, cy: () => 300, Rpx: () => 282 }), getPrint: () => commas, getChartKind: () => 'disc', marksOn: () => true,
     getTimes: () => ({}), getPatZoom: () => 1, getLastFrameBlurred: () => false, ensureGeoFresh() {}, setDirty2() {}, request() {}, setPaneGl() {},
   }));
   return { bridge, asked: feats.filter((x) => /^(cone|port|mirror|cross|funnel)$/.test(x.kind)).length + (m.st.corners || []).length, back: globals.restore };

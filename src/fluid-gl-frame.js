@@ -10,7 +10,7 @@ import { withClass, POWERVR_D_RE } from './device-profile.js';
 import { turnAngle } from './gl-math.js';
 import * as fluidPlan from './plan-fluid.js';
 import { renderSphericalBranch, renderEuclideanBranch, renderHyperbolicBranch, finishTwoDRender, shutterStepOf } from './fluid-gl-render.js';
-import { UHP_ID } from './chart-ids.js';
+import { UHP_ID, PLANE_ID } from './chart-ids.js';
 import { nowMs } from './browser.js';
 import { isSphereDiscChart } from './chart-kinds.js';
 
@@ -229,15 +229,19 @@ export function installFrame(ctx) {
     // The soft end looks back along this step. A pinch reversal, pivot jump, or a
     // transition between zoom and pan cannot extend into the old path. A pivot that
     // two fingers carry along a little each frame can (exposure.js, zoomPivotHolds).
-    const stepZoom = shut ? before.zoomLogDelta || 0 : 0;
+    // (And two fingers that only slide zoom a little too, in and out by turns, for the way between them trembles: a zoom counts where it makes a
+    // quarter of the step. The plane's shutter and the hyperbolic one weigh the two steps themselves: trackPlaneTravel, previousFlowTravel)
+    const stepZoom = shut ? before.zoomLogDelta || 0 : 0, zoomPx = stepZoom ? before.zoomPx ?? Infinity : 0;
+    const weighed = frame.kindNow === 'H' || (frame.kindNow === 'E' && frame.euclidChartId === PLANE_ID);
+    const turned = !weighed && stepZoom * ctx.stepZoomDelta <= 0 && Math.max(zoomPx, ctx.stepZoomPx) > 0.25 * (before?.wayPx || 0);
     const stepPivotX = stepZoom ? cx - (before.zoomOffsetX || 0) : 0;
     const stepPivotY = stepZoom ? cy - (before.zoomOffsetY || 0) : 0;
     if ((stepZoom || ctx.stepZoomDelta)
-        && (stepZoom * ctx.stepZoomDelta <= 0
-          || !zoomPivotHolds(stepPivotX - ctx.stepZoomPivotX, stepPivotY - ctx.stepZoomPivotY, stepZoom))) {
+        && (turned || (stepZoom && ctx.stepZoomDelta && !zoomPivotHolds(stepPivotX - ctx.stepZoomPivotX, stepPivotY - ctx.stepZoomPivotY, stepZoom)))) {
       px = 0;
     }
     ctx.stepZoomDelta = stepZoom;
+    ctx.stepZoomPx = zoomPx;
     ctx.stepZoomPivotX = stepPivotX;
     ctx.stepZoomPivotY = stepPivotY;
     ctx.stepNowPx = 0;

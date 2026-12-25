@@ -529,11 +529,12 @@ uniform float uShade;          // 1: the ball's shade is laid here; 0: by the sh
 uniform float uOpen;           // 1: the shutter is open in this pass (the marks alone), and over that time
 uniform vec4 uTurn;            // the ball turns: about this way, by this angle
 uniform vec4 uSlide;           // and the plane: it turns by x, slides by yz, and the picture grows by the power w of e
+uniform vec2 uPivot;           // about this point, in the rim's radii from the middle
 out vec4 o;
 ` + SRGB_GLSL + RIEMANN_GLSL + LINES_GLSL + FLAT_LAW_GLSL + FLAT_MARKS_GLSL + `
 // The place of the plane that stood at the point u of the ball or the disc as the shutter opened (e-chart-motion.js, chartTapPoint).
 vec2 exposedFrom(vec2 u) {
-  u *= exp(uSlide.w);
+  u = mix(uPivot, u, exp(uSlide.w));
   float r2 = dot(u, u);
   if (r2 > 0.9994) { u *= inversesqrt(r2) * sqrt(0.9994); r2 = 0.9994; }
   vec3 p = vec3(u, sqrt(1.0 - r2));

@@ -24,7 +24,7 @@ import { programsAhead, programsAtOnce, onSmallPicture } from './programs-ahead.
 import { later } from './loop.js';
 import { cardIsBusy, drawFirst, nameOfTexts, turnsOf } from './first-draw.js';
 import { blurOnsetRamp, exposureSpan } from './chain-gl-geom.js';
-import { softEnd } from './exposure.js';
+import { radialTravelPx, softEnd } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
 import { globeMarkRadius, sphereMarkFade, chartMarkSize } from './sphere-marks.js';
 import { featureCount, conesByFeature, collarPlaces } from './paint-2d.js';
@@ -32,7 +32,7 @@ import { plainBandW, plainBandEdge, kagomeBandW, kagomeBandEdge, kagomeBandHalo,
 import { sphereMarksWithout } from './gen-omit.js';
 import { CUBE_FACES, subdivideSphereSmooth, subdivideSphereQuadratic, buildBaseRibbon, capHitsFace, traceFacePoly, loadRibbonWorld, traceLoadedRibbon, buildDashedRibbons, drawFaceMark, emitLoadedRibbonTris, emitSpherePolyTris, emitConeMarkTris } from './sphere-cube-faces.js';
 import { GLOBE_SPECS, CHART_SPECS, SHEET_SPECS } from './sphere-gl-shaders.js';
-import { GLOBE_MAP_RMAX, mulSO3, SPHERE_MAX_TAPS, chooseSphereBlurPlan, directSphereTaps, sphereTurnBank, directSphereRotations, globeMapWindow, chooseChartBlurTaps, sphereShutterMoments } from './sphere-shutter.js';
+import { GLOBE_MAP_RMAX, mulSO3, SPHERE_MAX_TAPS, chooseSphereBlurPlan, directSphereTaps, shutterWeight, sphereTurnBank, directSphereRotations, globeMapWindow, chooseChartBlurTaps, sphereShutterMoments } from './sphere-shutter.js';
 import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 
 const EDGE_MIN = 0.85;
@@ -40,6 +40,8 @@ const EDGE_MIN = 0.85;
 // The map's texture is made at rest as large as a fast turn of the view asks for: a quarter of a radian a step, and an
 // exposure of two steps, its soft end and all (exposure.js).
 const FAST_TURN = 0.5;
+/** The turn of a ball that only grows. */
+const STILL = { wx: 0, wy: 0, wz: 0, radPerSec: 0 };
 const I3_F32 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
 
 // ---- Color helpers ----
@@ -365,7 +367,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     gl.bindTexture(gl.TEXTURE_2D, null);
   }
 
-  function drawChartQuad(progObj, cubeTex, lutTex, useLutFlag, chartId, vMat, centerX, centerY, scale, ox, oy, W, H, wPx, hPx, dpr, taps, omegaT, peirceDelta, turn, rimColLin = null, soft = 0) {
+  function drawChartQuad(progObj, cubeTex, lutTex, useLutFlag, chartId, vMat, centerX, centerY, scale, ox, oy, W, H, wPx, hPx, dpr, taps, omegaT, peirceDelta, turn, rimColLin = null, soft = 0, grown = 0) {
     const u = progObj.u;
     gl.useProgram(progObj.prog);
     bindZoomUniforms(u);
@@ -395,6 +397,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       gl.uniform2f(u.uPeirceDelta, peirceDelta ? peirceDelta[0] : 0, peirceDelta ? peirceDelta[1] : 0);
       gl.uniform1i(u.uTaps, taps);
       if (u.uSoft !== undefined && u.uSoft !== null) gl.uniform1f(u.uSoft, soft);
+      gl.uniform1f(u.uGrown, grown);
       gl.uniform1f(u.uTurn, turn);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1416,7 +1419,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const G = sphereChartGeom(sphereChart, W, H, peircePan, zoom, fw);
     const chartId = G.chartId;
     const refBase = RpxBase > 0 ? RpxBase : G.RpxBase;
-    const hasMotion = !!(motion && motion.kind === 'S' && (motion.omega || motion.peirceVel) && motion.open > 0);
+    const hasMotion = !!(motion && motion.kind === 'S' && (motion.omega || motion.peirceVel || motion.zoomLog) && motion.open > 0);
     const omega = hasMotion && motion.omega ? motion.omega : null;
     const peirceVel = hasMotion && motion.peirceVel ? motion.peirceVel : null;
     // The exposure is the step itself: from the pose of the frame before to this one, and no longer (motion.step, the
@@ -1424,9 +1427,15 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // (exposureSpan, chain-gl-geom.js): a shutter set to less than a frame is shorter than the step, and a motion
     // that names no step keeps the half of `open` it had.
     const tentT = hasMotion ? exposureSpan(motion) : 0;
-    const globeTravelPx = (chartId === GLOBE_ID && omega) ? omega.radPerSec * tentT * Rpx : 0;
+    // (a zoom of the same step: the pane's, disc.js, withZoomStep. It goes about the chart's middle, and the turn or the slide beside it
+    // brings the place under the pointer back there. Until Thu 24 Dec 2026 the turn alone was exposed, and smeared the one place that stood)
+    const zoomStep = hasMotion && motion.zoomLog ? motion.zoomLog * (motion.step > 1e-6 ? Math.min(1, tentT / motion.step) : 1) : 0, turnPx = chartId === GLOBE_ID && omega ? omega.radPerSec * tentT * Rpx : 0;
+    const zoomWay = zoomStep ? radialTravelPx(zoomStep, [GLOBE_ID, PROJDISC_ID, LAMBERT_ID].includes(chartId) ? Rpx : Infinity, cx, cy, W, H) : 0;
+    // (the globe's two passes know no zoom, and it is left out there beside a turn that goes four times as far. Two fingers that slide the ball
+    // always zoom a little too, in and out by turns, and the picture went from the one shutter to the other with it)
+    const zoomed = zoomWay < 0.25 * turnPx ? 0 : zoomStep, zoomPx = zoomed ? zoomWay : 0, globeTravelPx = chartId === GLOBE_ID ? turnPx + zoomPx : 0;
     const chartTravel = chartId !== GLOBE_ID
-      ? ((omega ? omega.radPerSec * tentT * (G.originScale || 0.5 * Rpx) : 0) + ((isSheetChart(chartId) && peirceVel) ? Math.hypot(peirceVel[0], peirceVel[1]) * tentT * G.S : 0))
+      ? zoomPx + ((omega ? omega.radPerSec * tentT * (G.originScale || 0.5 * Rpx) : 0) + ((isSheetChart(chartId) && peirceVel) ? Math.hypot(peirceVel[0], peirceVel[1]) * tentT * G.S : 0))
       : 0;
     const blurTravel = chartId === GLOBE_ID ? globeTravelPx : chartTravel;
     // The soft end of a fast frame's exposure (exposure.js): as long as the rule asks at this step and this shutter
@@ -1439,14 +1448,15 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const softWant = hasMotion ? softEnd(blurTravel, shutterFrames, prevTravelPx, Math.min(W, H)) : 0;
     lastTravelPx = hasMotion ? blurTravel : 0;
     lastTravelAt = drawnAt;
-    const globePlan = (chartId === GLOBE_ID && hasMotion && omega) ? chooseSphereBlurPlan(globeTravelPx, { lowTier, soft: softWant, phone: isPhone }) : { passes: 0, n1: 0, n2: 0, effective: 1, soft: 0, steps: 1 };
+    const globePlan = (chartId === GLOBE_ID && omega && !zoomed) ? chooseSphereBlurPlan(globeTravelPx, { lowTier, soft: softWant, phone: isPhone }) : { passes: 0, n1: 0, n2: 0, effective: 1, soft: 0, steps: 1 };
     const fluidMarks = !!(o && o.fluidMarks);
     const wantChartBlur = chartId !== GLOBE_ID && hasMotion && chartTravel >= 0.75;
-    const blurActiveNow = chartId === GLOBE_ID ? globePlan.passes === 2 : wantChartBlur;
+    const blurActiveNow = chartId === GLOBE_ID ? globePlan.passes === 2 || (!!zoomed && globeTravelPx >= 0.75) : wantChartBlur;
     if (fluidMarks && !blurActiveNow) return null;
-    const effTentT = tentT * (blurActiveNow ? blurOnsetRamp(blurTravel, 0.75) : 0);
+    // (a zoom of next to nothing is none: the shaders divide by exp(grown) - 1, which is 0 on a card for a millionth)
+    const onset = blurActiveNow ? blurOnsetRamp(blurTravel, 0.75) : 0, effTentT = tentT * onset, grown = Math.abs(zoomed * onset) > 1e-4 ? zoomed * onset : 0;
     // the exposure's soft end and its whole length in time: what the shutter reads back over
-    const softNow = blurActiveNow ? (chartId === GLOBE_ID ? globePlan.soft : softWant) : 0;
+    const softNow = blurActiveNow ? (chartId === GLOBE_ID && !zoomed ? globePlan.soft : softWant) : 0;
     const reachT = effTentT * (1 + softNow);
     const cyUp = H - cy;
     const viewT = transpose3(viewS);
@@ -1537,7 +1547,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       const meshR = (Rpx + 3.0) * 1.036;
       const useMesh = meshR < 0.88 * Math.hypot(W, H) ? 1 : 0;
 
-      const taps = directSphereTaps(globeTravelPx, dpr);
+      const softZoom = zoomed ? softNow : 0, taps = directSphereTaps(globeTravelPx * (1 + softZoom), dpr, !!zoomed);
       if (plan.passes === 2 && !taps) {
         const T = effTentT;
         // (a window of the map about what the view shows, so that a deep zoom has the map's whole sharpness where the
@@ -1601,8 +1611,11 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, cubeTex);
       gl.uniform1i(restP.u.uCube, 0);
       gl.uniform1i(restP.u.uTaps, taps);
+      gl.uniform1f(restP.u.uGrown, grown);
+      gl.uniform1f(restP.u.uSoft, softZoom);
+      gl.uniform1f(restP.u.uEach, 1 / shutterWeight(Math.max(1, taps), softZoom));
       if (taps) {
-        const { first, stride } = directSphereRotations(viewS, viewT, omega, effTentT, taps, turn);
+        const { first, stride } = directSphereRotations(viewS, viewT, omega || STILL, effTentT * (1 + softZoom), taps, turn);
         for (let i = 0; i < 4; i++) toColMajor3(first[i], firstViews[i]);
         gl.uniformMatrix3fv(restP.u.uFirstCan, false, firstMats);
         gl.uniformMatrix3fv(restP.u.uStrideCan, false, toColMajor3(stride, stepMat));
@@ -1625,7 +1638,8 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
         blurActive: taps > 0,
         blurPasses: taps ? 1 : 0,
         blurTaps: taps,
-        effectiveTaps: taps || 4,
+        blurSteps: taps ? 1 + softZoom : 0,
+        effectiveTaps: Math.floor(taps / (1 + softZoom)) || 4,
         blurJitter: false,
         marksInTex: effectiveMarksInTex,
         faceSize,
@@ -1656,7 +1670,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       const oz = omega ? omega.wz * effTentT : 0;
       const px = peirceVel ? peirceVel[0] * effTentT : 0;
       const py = peirceVel ? peirceVel[1] * effTentT : 0;
-      drawChartQuad(by.blur, cubeTex, lut ? lut.tex : null, lut ? lut.useLut() : 0, chartId, viewTMat, cx, cyUp, G.S, G.ox, G.oy, W, H, wPx, hPx, dpr, taps, [ox, oy, oz], [px, py], blurTurn, rimColLin, softNow);
+      drawChartQuad(by.blur, cubeTex, lut ? lut.tex : null, lut ? lut.useLut() : 0, chartId, viewTMat, cx, cyUp, G.S, G.ox, G.oy, W, H, wPx, hPx, dpr, taps, [ox, oy, oz], [px, py], blurTurn, rimColLin, softNow, grown);
     } else {
       drawChartQuad(by.rest, cubeTex, lut ? lut.tex : null, lut ? lut.useLut() : 0, chartId, viewTMat, cx, cyUp, G.S, G.ox, G.oy, W, H, wPx, hPx, dpr, 0, null, null, 0, rimColLin);
     }

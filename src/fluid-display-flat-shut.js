@@ -16,10 +16,23 @@ import { PLANE_ID, RING_ID } from './chart-ids.js';
 // ---- the way of the picture over the exposure
 
 // (written again at each frame. sweepStepsE: how many steps of a turn the caps below let a frame's exposure sweep, its
-//  soft end too)
-const flow = { canFlowBlurE: false, flowXE: null, flowTravelE: 0, shutOpenE: 0, latticeE: null, sweepStepsE: Infinity };
+//  soft end too. grownE: the logarithm of what a zoom made the picture larger by over the step)
+const flow = { canFlowBlurE: false, flowXE: null, grownE: 0, flowTravelE: 0, shutOpenE: 0, latticeE: null, sweepStepsE: Infinity };
 
-// The plane, by the motion of the picture from its last pose to this one.
+/** How far the farthest corner of the picture goes in `open` steps of the plane's motion X with a zoom by e^grown a step, CSS px. */
+const oneTap = new Float64Array(4), oneStep = new Float64Array(4);
+function similarityTravelPx(X, grown, open, W, H, cx, cy, scaleE) {
+  const slides = fillPlaneTapMats(oneTap, oneStep, X, 0, open, 1, 1, scaleE, 0, grown * open, 0, 1), [c, s, tx, ty] = oneTap;
+  if (slides) return Math.hypot(tx, ty);                              // (a slide alone, and a zoom of a millionth, is handed over in pixels)
+  let far = 0;
+  for (const x of [0, W]) for (const y of [0, H]) {
+    const u = (x - cx) / scaleE, v = (cy - y) / scaleE;
+    far = Math.max(far, scaleE * Math.hypot((c - 1) * u - s * v + tx, s * u + (c - 1) * v + ty));
+  }
+  return far;
+}
+
+// The plane, by the motion of the picture from its last pose to this one: a slide and a turn, and what a zoom made it larger by.
 function measurePlaneFlow(ctx, frame, Vi, f) {
   const { W, H, wPx, hPx, cx, cy, scaleE } = frame;
   const currentDomain = ctx.currentDomain;
@@ -33,9 +46,12 @@ function measurePlaneFlow(ctx, frame, Vi, f) {
   const s = iv3 * Vp[0] + iv4 * Vp[3];
   const tx = iv0 * Vp[2] + iv1 * Vp[5] + iv2;
   const ty = iv3 * Vp[2] + iv4 * Vp[5] + iv5;
-  const candX = eLog([c, s, tx, ty], 1.0);
+  // (the pose before is told for the size of now: fluid-shutter.js, asItGrew)
+  const size = Math.hypot(c, s), grown = Math.abs(size - 1) > 1e-7 ? size : 1;
+  const candX = eLog([c / grown, s / grown, tx, ty], 1.0);
   if (!(candX && Number.isFinite(candX.k + candX.br + candX.bi))) return;
   f.flowXE = candX;
+  f.grownE = Math.log(grown);
   const rotSweep = Math.abs(2 * (candX.k || 0) * f.shutOpenE);
   // Rosettes use the same angular sweep budget as the other Euclidean surfaces so fast spins keep
   // their soft-ended tent (otherwise 0.45*2pi/nRos cuts off blurSteps ~ 1 on 6• and leaves ghosts).
@@ -44,7 +60,7 @@ function measurePlaneFlow(ctx, frame, Vi, f) {
     f.shutOpenE *= maxRotSweep / rotSweep;
   }
   f.sweepStepsE = maxRotSweep / Math.max(1e-6, Math.abs(2 * (candX.k || 0)));
-  f.flowTravelE = eMaxTravelPx(candX, f.shutOpenE, W, H, cx, cy, scaleE);
+  f.flowTravelE = f.grownE ? similarityTravelPx(candX, f.grownE, f.shutOpenE, W, H, cx, cy, scaleE) : eMaxTravelPx(candX, f.shutOpenE, W, H, cx, cy, scaleE);
   if (f.flowTravelE >= 0.75 && ctx.ensureFlowPlaneFastP() && ctx.ensureShutFbos(wPx, hPx)) {
     if (!currentDomain.rosette && currentDomain.e1) {
       const e1 = currentDomain.e1, e2 = currentDomain.e2;
@@ -81,7 +97,7 @@ function measureRingFlow(ctx, frame, Vi, f) {
 /** The one motion that carried the picture here, and whether the passes along it can run (canFlowBlurE). */
 export function measureFlatFlow(ctx, frame, Vi) {
   const { Ge, euclidChartId, before, picToDom } = frame, f = flow;
-  f.canFlowBlurE = false; f.flowXE = null; f.flowTravelE = 0; f.shutOpenE = frame.shutOpen; f.latticeE = null; f.sweepStepsE = Infinity;
+  f.canFlowBlurE = false; f.flowXE = null; f.grownE = 0; f.flowTravelE = 0; f.shutOpenE = frame.shutOpen; f.latticeE = null; f.sweepStepsE = Infinity;
   if (frame.shut && frame.useFastShutter && before && before.Vi && picToDom && picToDom.Vi) {
     if (euclidChartId === PLANE_ID) measurePlaneFlow(ctx, frame, Vi, f);
     else if (euclidChartId === RING_ID && Ge) measureRingFlow(ctx, frame, Vi, f);
@@ -89,22 +105,23 @@ export function measureFlatFlow(ctx, frame, Vi) {
   return f;
 }
 
-// A plane step moves a point p by the velocity b + 2 k J p, where J is
+// A plane step moves a point p by the velocity b + 2 k J p + grown p, where J is
 // a quarter turn. Average the dot product across the viewport in CSS
 // pixels. About its centre the cross terms vanish and the mean squared
 // radius is (W² + H²)/12. This also covers a ring rotating in the plane.
-function trackPlaneTravel(ctx, frame, X) {
+function trackPlaneTravel(ctx, frame, X, grown) {
   const { W, H, cx, cy, scaleE, euclidChartId, stepBeforePx } = frame;
   const omega = 2 * X.k;
-  const x = scaleE * X.br - omega * (cy - H / 2);
-  const y = scaleE * X.bi + omega * (W / 2 - cx);
+  const x = scaleE * X.br - omega * (cy - H / 2) + grown * (W / 2 - cx);
+  const y = scaleE * X.bi + omega * (W / 2 - cx) + grown * (cy - H / 2);
   const spin = omega * Math.sqrt((W * W + H * H) / 12);
+  const swell = grown * Math.sqrt((W * W + H * H) / 12);
   const p = ctx.lastPlaneFlow;
   let along = 0;
   if (stepBeforePx > 0 && p.at === ctx.renderCount - 1 && p.domain === ctx.domainSeq && p.chart === euclidChartId) {
-    const dot = x * p.x + y * p.y + spin * p.spin;
+    const dot = x * p.x + y * p.y + spin * p.spin + swell * p.swell;
     if (dot > 0) {
-      const scale = Math.sqrt((x * x + y * y + spin * spin) * (p.x * p.x + p.y * p.y + p.spin * p.spin));
+      const scale = Math.sqrt((x * x + y * y + spin * spin + swell * swell) * (p.x * p.x + p.y * p.y + p.spin * p.spin + p.swell * p.swell));
       const alignment = dot / scale;
       if (alignment > 1e-12) along = alignment >= 1 - 1e-12 ? stepBeforePx : alignment * stepBeforePx;
     }
@@ -112,7 +129,7 @@ function trackPlaneTravel(ctx, frame, X) {
   p.at = ctx.renderCount;
   p.domain = ctx.domainSeq;
   p.chart = euclidChartId;
-  p.x = x; p.y = y; p.spin = spin;
+  p.x = x; p.y = y; p.spin = spin; p.swell = swell;
   return along;
 }
 
@@ -190,7 +207,7 @@ export const flatSmear = (px, scaleE) => px / (4 * scaleE);
 
 // How many moments the frame has, in how many passes, and over how much of the way: told to the meter (ctx.lastFlowTaps).
 function planFlatPasses(ctx, frame, lowTierE, f) {
-  const { flowXE, flowTravelE, shutOpenE, latticeE, sweepStepsE } = f;
+  const { flowXE, grownE, flowTravelE, shutOpenE, latticeE, sweepStepsE } = f;
   const { shutOpen } = frame;
   const currentDomain = ctx.currentDomain;
   // (the budget's knob is read at every frame here: a plain lookup. The two options of the blur plan below are
@@ -223,7 +240,7 @@ function planFlatPasses(ctx, frame, lowTierE, f) {
   //  and this one, chain-gl-geom.js)
   const T = Math.min(planE.tentT || stepE, stepE);
   const tentTravelE = flowTravelE * (T / Math.max(1e-6, shutOpenE));
-  const prevTravel = trackPlaneTravel(ctx, frame, flowXE);
+  const prevTravel = trackPlaneTravel(ctx, frame, flowXE, grownE);
   const sTaps = flatFlowTapsS;
   sTaps.tentTravelE = tentTravelE; sTaps.fastTouchShut = frame.fastTouchShut; sTaps.rosetteTouchSpin = rosetteTouchSpin; sTaps.planE = planE;
   sTaps.currentDomain = currentDomain; sTaps.flowTravelE = flowTravelE;
@@ -261,7 +278,7 @@ const planeJitStep = new Float64Array(4);   // (the plane pass's uJitStep, as fi
 export function exposeFlatFlow(ctx, frame, F, f) {
   const { W, H, wPx, hPx, cx, cy, scaleE, turnVal } = frame;
   const { gl, shutSharpFbo, shutTmpFbo, shutTmpSrgb } = ctx;
-  const { flowXE, latticeE } = f;
+  const { flowXE, grownE, latticeE } = f;
   const { n0, n1, n2, passesE, reachE, soft, useJitE } = planFlatPasses(ctx, frame, F.lowTierE, f);
 
   // (this pass, and each after it, begins on an empty target: drawFullscreen, gl-utils.js, has why)
@@ -297,9 +314,9 @@ export function exposeFlatFlow(ctx, frame, F, f) {
     }
     gl.uniform1i(fu.uTaps, taps);
     gl.uniform2f(fu.uJit, jitterOn ? 1 : 0, jitterOn ? turnVal : 0);
-    // (the moments' maps, by the plane shutter's one rule, chain-gl-geom.js: no zoom here; the middle of each
-    //  moment's share unless the pixel's phase places it)
-    const pureTrans = fillPlaneTapMats(flowTapsBuf, planeJitStep, flowXE, tau0, tau1, taps, jitterOn ? 0.0 : 0.5, scaleE);
+    // (the moments' maps, by the plane shutter's one rule, chain-gl-geom.js; the middle of each moment's share unless
+    //  the pixel's phase places it)
+    const pureTrans = fillPlaneTapMats(flowTapsBuf, planeJitStep, flowXE, tau0, tau1, taps, jitterOn ? 0.0 : 0.5, scaleE, grownE * tau0, grownE * tau1, 0, 1);
     gl.uniform1i(fu.uPureTrans, pureTrans ? 1 : 0);
     gl.uniform4f(fu.uJitStep, planeJitStep[0], planeJitStep[1], planeJitStep[2], planeJitStep[3]);
     gl.uniform4fv(fu.uTapsMat, flowTapsBuf);

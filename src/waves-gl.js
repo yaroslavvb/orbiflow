@@ -470,6 +470,8 @@ uniform vec2 uSize;
 uniform vec2 uInvPxScale;
 uniform vec2 uCenter;
 uniform float uRpx;
+uniform float uGrown;   // the logarithm of what a zoom made the picture larger by over the step
+uniform vec2 uPivot;    // and the point of the screen that it left where it was
 out vec4 o;
 ${SHUTTER_LIGHT_GLSL}
 float tapPhase() {
@@ -508,14 +510,18 @@ ${setup}
   float wSum = 0.0;
   for (int j = 0; j < 16; j++) {
     if (j >= taps) break;
-    float tau = uOpen * (float(j) + ph) / float(taps);
+    // (the slide or the turn beside a zoom goes with it: besideZoom, exposure.js)
+    float u = uOpen * (float(j) + ph) / float(taps), tau = uGrown != 0.0 ? (1.0 - exp(-uGrown * u)) / (exp(uGrown) - 1.0) : u;
 ${at}
     vec2 posAt;
     float ok = 1.0;
 ${place}
+    posAt = mix(uPivot, posAt, exp(uGrown * u));
     float v;
     vec4 s = ok > 0.5 ? sampleShutAt(posAt, v) : vec4(0.0);
     if (ok > 0.5 && v > 0.5 && s.a > 0.02) { accLin += lightIn(s.a < 0.996 ? (s.rgb / s.a) : s.rgb); wSum += 1.0; }
+    // (what a zoom brought in past the rim: the pixel's own water stands for it. Left out, it left the bright line of the rim alone in the mean)
+    else if (uGrown != 0.0 && ok > 0.5 && v > 0.5) { accLin += lightIn(baseCol); wSum += 1.0; }
   }
   vec3 acc = wSum > 0.0 ? lightOut(accLin / wSum) : baseCol;
   o = vec4(acc * base.a, base.a);
@@ -1044,7 +1050,15 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     }
   }
   /** The picture's step since the frame before (`bef`), told to the blur's program. -> how far it goes on the screen, CSS px. */
-  function setStep(bu, { W, H, domain, picToDom, view }, bef) {
+  function setStep(bu, args, bef) {
+    // (a zoom of the same step is one of the screen, about the chart's middle or the point under the hand: fluid-shutter.js, zoomTravelPx)
+    const { view } = args, G = view.geom || view.euclidGeom || view.sphereGeom || {}, cx = G.cx ?? view.cx ?? 0.5 * args.W, cy = G.chartId === UHP_ID && args.domain.kind === 'H' ? G.y0 - G.S : G.cy ?? view.cy ?? 0.5 * args.H;
+    // (none under a tenth of a pixel in the farthest corner: the last pictures of a pinch that runs out zoom by a hundred-millionth, and the card's exp(x) - 1 is 0 there, by which the moments divide)
+    gl.uniform1f(bu.uGrown, Math.abs(bef.zoomLogDelta) > 1e-4 ? bef.zoomLogDelta : 0);
+    gl.uniform2f(bu.uPivot, cx - (bef.zoomOffsetX || 0), cy - (bef.zoomOffsetY || 0));
+    return setSurfaceStep(bu, args, bef) + (bef.zoomPx || 0);
+  }
+  function setSurfaceStep(bu, { W, H, domain, picToDom, view }, bef) {
     if (domain.kind === 'H') {
       const G = view.geom;
       setHypUniforms(bu, G);

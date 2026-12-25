@@ -8,10 +8,12 @@ for (const [where, views, most = 0.05] of [
   // (his own address has cuts in it, and opens with Decompose on, as he had it: one painter draws every zoom then. With it
   // off the folding painter draws up to some zoom, and gives way to the other there)
   ['the disc and Klein\'s chart', { 'disc, his own': HIS_OO + '&chart=disc', disc: HIS_OO + '&chart=disc&dec=0', klein: HIS_OO + '&chart=klein&dec=0' }],
-  ['the half-plane', { 'half-plane, his own': HIS_OO + '&chart=uhp', 'half-plane': HIS_OO + '&chart=uhp&dec=0' }],
-  // (the band: a zoom out ends at 1 with the shutter still open, and the picture that stands after it is half a step, a
-  // pixel at the window's side, from the middle of the smear before it: 5.6% where a wide band's edge lies in the cell)
-  ['the band', { 'band, his own': HIS_OO + '&chart=band', band: HIS_OO + '&chart=band&dec=0' }, 0.07],
+  // (these two: a zoom out ends at 1 with the shutter still open, and the picture that stands after it is half a step, a pixel at the
+  // window's side, from the middle of the smear before it: 5.6% where a wide band's edge lies in the cell. Since Thu 24 Dec 2026 a zoom's
+  // exposure has its soft end from the speed at which a drag's has it, and the smear then reaches a whole step back: 5.3% in one cell of
+  // the half-plane's Pebbles. And the Clocks are exposed under a zoom as the others are: 7.5% on the band, where a clock's rim lies in the cell)
+  ['the half-plane', { 'half-plane, his own': HIS_OO + '&chart=uhp', 'half-plane': HIS_OO + '&chart=uhp&dec=0' }, 0.06],
+  ['the band', { 'band, his own': HIS_OO + '&chart=band', band: HIS_OO + '&chart=band&dec=0' }, 0.08],
   ['the plane and the globe', { 632: 'k=632', '∗532': 'k=*532' }],
 ]) {
   section(`his note of Fri 11 Dec 2026, 22:04, from the iPad ("If I zoom out, the, the outline of the thing just appears and disappears"): zoomed by hundredths from 0.4 to 4 and back, no figure, outline, filling or line comes, goes or changes its thickness in one frame, in any print of figures or lines: ${where}`, async () => {

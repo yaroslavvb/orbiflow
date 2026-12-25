@@ -119,12 +119,12 @@ export function createFluidRecord(overlayCanvas, opts) {
     // How far the picture went over the step of the frame drawn last, CSS px, and when that was drawn: the soft end of
     // the next frame's exposure reaches no further back than that (exposure.js). 0 for a frame drawn sharp.
     stepNowPx: 0,
-    stepZoomDelta: 0,
+    stepZoomDelta: 0, stepZoomPx: 0,
     stepZoomPivotX: 0,
     stepZoomPivotY: 0,
     stepNowAt: -Infinity,
     lastHypFlow: { at: -1, domain: -1, chart: -1, angle: 0, X: null, radial: 0 },
-    lastPlaneFlow: { at: -1, domain: -1, chart: -1, x: 0, y: 0, spin: 0 },
+    lastPlaneFlow: { at: -1, domain: -1, chart: -1, x: 0, y: 0, spin: 0, swell: 0 },
     prevRenderInfo: { ...NO_FRAME },
     pendingTransitions: [],
     lastSceneTex: null,

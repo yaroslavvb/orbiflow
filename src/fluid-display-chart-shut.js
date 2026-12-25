@@ -33,7 +33,7 @@ export function euclidChartTravelPx(Ge, euclidChartId, Vi, before, open, W, H) {
   const Rpx = Ge.Rpx || Math.min(W, H) * 0.44;
   const cx = Ge.cx != null ? Ge.cx : 0.5 * W;
   const cy = Ge.cy != null ? Ge.cy : 0.5 * H;
-  const zoomPx = euclidChartId === RIEMANN_ID && before.zoomLogDelta
+  const zoomPx = euclidChartId !== RING_ID && before.zoomLogDelta
     ? radialTravelPx(before.zoomLogDelta, Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * open
     : 0;
   let travelPx = 0;

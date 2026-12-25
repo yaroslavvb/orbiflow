@@ -8,6 +8,7 @@
 // make the shape the rule asks for, over the path the picture took, in every chart and on every class of device.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mul3 } from '../src/gl-math.js';
 import { createFluidGL } from '../src/fluid-gl.js';
 import { createSphereFluidGL, softSphereTentPlan, SPHERE_FLUID_MAX_TAPS } from '../src/fluid-sphere-gl.js';
 import { shutterMoments } from '../src/plan-fluid-sphere.js';
@@ -1266,6 +1267,33 @@ test('a pinch whose point slides a little each frame keeps the soft end; a zoom 
       } finally { resetFlags(); restore(); }
     }
   }
+});
+
+// (Thu 24 Dec 2026, by a reader of the change that gave the plane, the band and the projective disc a zoom's exposure: the way between two fingers always trembles
+// by half a pixel, the page makes a small zoom of it, in and out by turns, and at each turn the soft end was given up, so that the pattern pulsed)
+test('two fingers that slide the Jets zoom a little too, in and out by turns: every picture keeps the soft end, on every chart; a pinch that turns round has none for a picture', () => {
+  const slid = (x, f = 1) => [f, 0, x, 0, f, 0], turned = (w) => mul3(defaultRiemannView('wallpaper'), [Math.cos(w), 0, Math.sin(w), 0, 1, 0, -Math.sin(w), 0, Math.cos(w)]), V = defaultRiemannView('wallpaper');
+  const { f, size: [W, H], restore } = flatEngine('tablet');
+  try {
+    resetFlags();
+    for (const [sig, chart, step] of [['442', 'plane', { Vi: slid(0.09) }], ['442', 'proj', { Vi: slid(0.2) }], ['442', 'riemann', { Vi: slid(0), riemannView: turned(0.06) }], ['3333', 'disc', { M: boost(0.12, 0.6) }], ['3333', 'band', { M: boost(0.12, 0) }]]) {
+      const kind = step.M ? 'H' : 'E', now = kind === 'H' ? { kind, M: I3 } : { kind, Vi: slid(0) };
+      f.setDomain(buildFluidDomain(makeModel(parseSignature(sig))), { preserve: false, burst: false });
+      // (`share`: how much of the step's way the zoom makes, as the loop says it: fluid-shutter.js. On the plane the pose before says the growth too)
+      const steps = (zooms, share, x = step.Vi?.[2], aside = 0) => zooms.map((zoomLogDelta) => {
+        assert.ok(f.render({ W, H, dpr: 2, chart, zoom: 1.4, ...(kind === 'E' ? { subtype: 'wallpaper', riemannView: V } : null), picToDom: now, open: 2, exposed: 1, taps: 8, shutter: 2,
+          before: { kind, riemannView: V, ...step, ...(chart === 'plane' && { Vi: slid(x, Math.exp(zoomLogDelta)) }), zoomLogDelta, zoomOffsetX: zoomLogDelta ? aside : 0, zoomOffsetY: 0, zoomPx: 30 * share, wayPx: 30 } }));
+        return f.stats().flowTaps.steps;
+      }).slice(1);
+      const even = steps([0, 0, 0], 0), hand = steps([0, 1.4e-3, -1.1e-3, 0, 9e-4, -1.6e-3, 1.2e-3], 0.05), least = Math.min(...even);
+      assert.ok(least > 1.3 && hand.every((n) => n > least - 0.12), `${sig} ${chart}: ${even.map((n) => n.toFixed(2))} steps long in a slide, and with the tremble of two fingers ${hand.map((n) => n.toFixed(2))}`);
+      // (fingers that are told in whole pixels: some steps have a zoom, about a place 600 px aside, and some have none)
+      const whole = steps([0, 3.3e-3, 0, -3.3e-3, 0, 3.3e-3, 0], 0.1, undefined, 600);
+      assert.ok(whole.every((n) => n > least - 0.12), `${sig} ${chart}: and in whole pixels ${whole.map((n) => n.toFixed(2))}`);
+      const round = steps([0.06, 0.06, -0.06], 0.9, 0);
+      if (kind === 'E') assert.ok(round[0] > 1.3 && round[1] < 1.05, `${sig} ${chart}: a pinch that turns round: ${round.map((n) => n.toFixed(2))} steps`);
+    }
+  } finally { resetFlags(); restore(); }
 });
 
 test('Riemann\'s sphere turned over a standing plane: the sheet is painted once, and its readers are handed the step, the strides and the soft end the rule asks', () => {

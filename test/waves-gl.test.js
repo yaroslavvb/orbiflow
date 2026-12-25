@@ -347,6 +347,29 @@ test('the Ripples blur a turn of Riemann\'s sphere back along it, each moment wi
   } finally { env.restore(); }
 });
 
+// (until Thu 24 Dec 2026 the Ripples stood sharp through a zoom, or were smeared by the slide alone that brings the place under the hand back)
+test('the Ripples expose a zoom about the place that it leaves where it is, over as long a way as its farthest thing goes', () => {
+  const env = makeMockGLCanvasEnv(), said = {}, W = 800, H = 600, I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  Object.assign(env.gl, {
+    getProgramParameter: (p, what) => (what === env.gl.ACTIVE_UNIFORMS ? 2 : true), getActiveUniform: (p, i) => ({ name: ['uGrown', 'uPivot'][i] }), getUniformLocation: (p, name) => name,
+    uniform1f: (where, x) => { said[where] = x; }, uniform2f: (where, x, y) => { said[where] = [x, y]; },
+  });
+  try {
+    const wgl = createWavesGL(env.overlay);
+    wgl.setVisible(true);
+    for (const [sig, view] of [['442', { chart: 'plane', cx: 400, cy: 300, Rpx: 280, scaleE: 120, euclidGeom: { chartId: 0, cx: 400, cy: 300, Rpx: 280 } }], ['3333', { chart: 'disc', cx: 400, cy: 300, Rpx: 280, geom: chartGeom('disc', W, H) }]]) {
+      const model = makeModel(parseSignature(sig)), domain = buildFluidDomain(model), set = buildWaves(model, domain), pose = model.kind === 'H' ? { kind: 'H', M: I } : { kind: 'E', Vi: I };
+      const paint = (step) => { delete said.uGrown; assert.equal(wgl.render({ W, H, dpr: 1, dark: true, set, domain, picToDom: pose, view, tier: 0, shut: { open: 1, exposed: 1, taps: 2, before: { ...pose, ...step } } }), true); return wgl.stats().shutTaps; };
+      paint({}); assert.ok(!said.uGrown, `${sig}: no zoom, and none told`);
+      const at = view.geom || view.euclidGeom, near = paint({ zoomLogDelta: 0.01, zoomPx: 5, zoomOffsetX: 120, zoomOffsetY: -70 });
+      assert.equal(said.uGrown, 0.01); assert.deepEqual(said.uPivot, [at.cx - 120, at.cy + 70], `${sig}: the place that stands`);
+      assert.ok(near > 1 && paint({ zoomLogDelta: 0.1, zoomPx: 50 }) > near, `${sig}: ${near} moments for 5 px, and more for 50`);
+      // (a pinch that runs out beside Play ends in a step like this, and exp(x) - 1 is 0 on the card there: 0 divided by 0, and one sharp picture among blurred ones)
+      for (const tiny of [3e-8, -6e-9, 9e-5]) { paint({ zoomLogDelta: tiny, zoomPx: 0.01 }); assert.equal(said.uGrown, 0, `${sig}: a zoom by ${tiny} is none`); }
+    }
+  } finally { env.restore(); }
+});
+
 // (from Fri 18 to Thu 24 Dec 2026 it was painted there for a blur that the deep camera has not, and nothing brought it to the canvas: the
 // Ripples stood still under a hand, and jumped to their place as it stopped)
 test('past 16 times a moving picture of the Ripples is painted on the canvas itself, for no blur brings it there', () => {

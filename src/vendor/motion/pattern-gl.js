@@ -1351,7 +1351,7 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
   }
 
   /** Does the motion carry the picture (R px to the disc's radius) far enough, while the shutter is open, to be blurred? */
-  const blurs = (motion, R) => !!(motion && motion.open > 0 && flowBlur && flowBlur.isReady() && psuMaxTravel(motion.X, motion.open) * R >= 0.35);
+  const blurs = (motion, R) => !!(motion && motion.open > 0 && flowBlur && flowBlur.isReady() && (psuMaxTravel(motion.X, motion.open) * R >= 0.35 || motion.zoomTravelPx > 0));
   function noteBlur(on, motion) {
     lastBlurActive = on;
     lastBlurTaps = on ? (motion.taps || (motion.open > 1.5 * (motion.frameT || (1 / 60)) ? 12 : 8)) : 0;
@@ -1444,7 +1444,9 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
 
     render({ W, H, dpr, cx, cy, R, vPsu, interactive, motion }) {
       if (lost || !modelInfo || !W || !H) return;
-      const pad = 4;
+      const useBlur = blurs(motion, R);
+      // (a disc that shrinks was larger while the shutter was open, and its outline is exposed as well)
+      const pad = 4 + (useBlur && motion.zoomLog < 0 ? Math.ceil(motion.zoomTravelPx) : 0);
       const gLeft = Math.max(0, Math.floor(cx - R - pad));
       const gTop = Math.max(0, Math.floor(cy - R - pad));
       const gRight = Math.min(W, Math.ceil(cx + R + pad));
@@ -1461,7 +1463,6 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
       }
       lastRenderScale = scale;
 
-      const useBlur = blurs(motion, R);
       const scaled = scale < 0.95;
       const targetW = scaled ? Math.max(64, Math.round(wPx * scale)) : wPx;
       const targetH = scaled ? Math.max(64, Math.round(hPx * scale)) : hPx;

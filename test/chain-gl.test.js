@@ -1277,6 +1277,7 @@ test('createDisc withZoomStep maintains zoom shutter continuity across slow fram
   const collar = [[{ T: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: [0, 0, 1], poly: [[0, 0, 1], [0.2, 0, 1], [0, 0.2, 1]] }]];
   const drawAt = (z, dtMs) => {
     clock += dtMs;
+    disc.setZoomAbout(z);                                     // (a hand's zoom: page-camera.js, zoomPlain. What draw is told is the zoom it came to)
     disc.draw({
       kind: 'H', chart: 'disc', print: 'chain', colors: ['#18a'], names: ['c0'], collar,
       scene: { cones: [{ f: 0, p: [0, 0, 1] }], lines: [], rims: [], funnels: [] },
@@ -1320,6 +1321,7 @@ test('the last picture is shown again, moved, only under a blur that hides it, a
   const turn = (px) => ({ kind: 'H', X: { k: px / (1e3 * discMaxTravelPx({ Rpx: disc.Rpx(), cx: 450, cy: 350 }, 900, 700, { k: 1e-3, br: 0, bi: 0 }, 1 / 60)), br: 0, bi: 0 }, open: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 });
   const drawn = (chart, zoom, motion, captureSharp) => {
     clock += 1000 / 60;
+    disc.setZoomAbout(zoom);
     disc.draw({
       kind: 'H', chart, print: 'chain', model: null, colors: ['#18a'], names: null, marks: false, collar, zoom, motion, captureSharp,
       scene: { cones: [], lines: [], rims: [], funnels: [] },
@@ -1343,7 +1345,7 @@ test('the last picture is shown again, moved, only under a blur that hides it, a
     drawn(chart, 0.5, null, true);
     for (let zoom = 0.5 * 1.03, i = 0; zoom < 2; zoom *= 1.03, i++) {
       const movedNow = i % 2 === 1 && zoom <= 1.15;
-      if (movedNow) { clock += 1000 / 60; assert.ok(disc.reprojectGL({ chart, motion: null, zoom, reprojPsu: [1, 0, 0, 0] }), `${chart}, ${zoom.toFixed(2)} times: moved`); }
+      if (movedNow) { clock += 1000 / 60; disc.setZoomAbout(zoom); assert.ok(disc.reprojectGL({ chart, motion: null, zoom, reprojPsu: [1, 0, 0, 0] }), `${chart}, ${zoom.toFixed(2)} times: moved`); }
       assert.ok(movedNow ? disc.blurInfo().blurActive : drawn(chart, zoom, null, zoom <= 1.05), `${chart}, ${zoom.toFixed(2)} times, ${movedNow ? 'moved' : 'drawn'}: the zoom's step is exposed`);
     }
   }

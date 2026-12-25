@@ -349,6 +349,7 @@ export const FILES = [
   'fluid/black-stays-black-under-a-fast-scroll.mjs',
   'meters/a-picture-that-only-moves-is-no-pop-and-one-that-steps-is.mjs',
   'pane/a-moving-picture-has-the-light-and-the-lines-of-the-one-at-rest.mjs',
+  'pane/a-zoom-is-exposed-about-the-place-under-the-hand.mjs',
   'unfold/zip-landing.mjs',
   'unfold/zip-corners.mjs',
   'unfold/past-the-waist-of-a-funnel-there-is-nothing.mjs',

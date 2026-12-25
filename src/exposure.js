@@ -223,3 +223,10 @@ export function ringSoftEnd(
 ) {
   return softEnd(ringSpinStepPx(angleRad, ringMid, ringKappa, stripHalf, maxRadius), shutter, prevStepPx, spanPx);
 }
+
+/**
+ * Of a slide or a turn that is laid before a zoom, the part that belongs to the moment `u` steps back, where the zoom made the picture larger
+ * by e^grown over the step and the slide brought the place under the hand back there: with these parts that place stands still at every
+ * moment, and not at the two ends of the step alone. (The slide is the step's at the size of now.)
+ */
+export const besideZoom = (u, grown) => (Math.abs(grown) > 1e-6 ? -Math.expm1(-grown * u) / Math.expm1(grown) : u);

@@ -263,7 +263,7 @@ test('a value a painter draws is on the tape: an argument of a call, a property 
   // (an argument of a try, and nothing else: the globe's phone rule turned round, which the sphere painter's stand-in
   // does not read: seen only by the try's line, `try sphere-gl #<its arguments>`; the review's H22 is of this kind)
   // (by a pattern that takes the rule under any name, called or not: P2 step 2 names it phoneForGlobeDraw)
-  const phone = await play({ root: ROOT, script: DRAWN_SCRIPT, against: clean.lines, discText: spoilAt(DISC, /(motion: o\.motion \|\| null, isPhone: )([A-Za-z_$][\w$]*(?:\(\))?),/, '$1!$2,') });
+  const phone = await play({ root: ROOT, script: DRAWN_SCRIPT, against: clean.lines, discText: spoilAt(DISC, /(motion: f\.effMotion, isPhone: )([A-Za-z_$][\w$]*(?:\(\))?)(,\s*\}\);\s*if \(!drewSphereGL\))/, '$1!$2$3') });
   assert.ok(phone.seen, 'the globe\'s phone rule turned round: the tape did not see it');
   assert.match(phone.seen.line, /^try sphere-gl #/);
   assert.match(at(phone), /^# 6 /, 'seen where the globe is drawn in GL');

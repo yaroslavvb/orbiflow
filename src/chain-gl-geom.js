@@ -364,9 +364,11 @@ export function uhpMob4(X, tau, cosA, sinA) {
  * numbers into `out` (the turn's cos and sin, then the slide, all times exp of a zoom that goes from z0 to z1 over the
  * span). Into `jitStep` go the four numbers by which a jittered pixel moves on from one moment to the next (uJitStep).
  * Returns whether the motion is a pure slide (no turn and no zoom): its maps are then [1, 0, slide in pixels].
- * Allocates nothing.
+ * `stepT`: the time of the whole step that the zoom and the slide were made in together. They are one motion then, a similarity that
+ * leaves one point where it is, the place under the hand, and each moment is that motion's own. (A slide at an even pace beside a growth
+ * at an even rate moves that point: 260 px aside of the middle by 2 px, at 9 % a picture.) Allocates nothing.
  */
-export function fillPlaneTapMats(out, jitStep, X, tau0, tau1, taps, off, scalePx, z0 = 0, z1 = 0, baseTheta = 0) {
+export function fillPlaneTapMats(out, jitStep, X, tau0, tau1, taps, off, scalePx, z0 = 0, z1 = 0, baseTheta = 0, stepT = 0) {
   const k = X.k || 0, br = X.br || 0, bi = X.bi || 0;
   const hasZoom = Math.abs(z0) + Math.abs(z1) > 1e-6;
   const pureTrans = Math.abs(k) < 1e-6 && Math.abs(baseTheta) < 1e-6 && !hasZoom;
@@ -387,6 +389,14 @@ export function fillPlaneTapMats(out, jitStep, X, tau0, tau1, taps, off, scalePx
       const B = Math.abs(th) > 1e-4 ? (1 - c) / th : 0.5 * th;
       const o = j * 4;
       out[o] = c * zScale; out[o + 1] = s * zScale;
+      if (hasZoom && stepT > 0) {
+        // (the step's slide, S, at the size of now, and of it (g^u e^(i u a) - 1) / (g e^(i a) - 1), with a the step's turn, g its growth, u = tau / stepT)
+        const a = 2 * k * stepT, g = Math.exp(((z1 - z0) / (tau1 - tau0)) * stepT), a1 = Math.abs(a) > 1e-4 ? Math.sin(a) / a : 1 - (a * a) / 6, b1 = Math.abs(a) > 1e-4 ? (1 - Math.cos(a)) / a : 0.5 * a;
+        const sx = stepT * (br * a1 - bi * b1), sy = stepT * (br * b1 + bi * a1), nx = zScale * c - 1, ny = zScale * s, dx = g * Math.cos(a) - 1, dy = g * Math.sin(a), d = 1 / (dx * dx + dy * dy);
+        const qx = (nx * dx + ny * dy) * d, qy = (ny * dx - nx * dy) * d;
+        out[o + 2] = qx * sx - qy * sy; out[o + 3] = qx * sy + qy * sx;
+        continue;
+      }
       out[o + 2] = tau * (br * A - bi * B) * zScale; out[o + 3] = tau * (br * B + bi * A) * zScale;
     }
   }

@@ -45,6 +45,8 @@ uniform int uMode;       // 0 the globe, 1 the stereographic chart, 2 a slide, 3
 uniform vec3 uAxis;      // the turn's axis
 uniform float uAngle;    // the turn over this pass's whole exposure (radians): the step and its soft end, or one short exposure
 uniform vec2 uSlide;     // the slide over that time (css pixels)
+uniform float uGrown;    // the logarithm of what a zoom made the picture larger by over that time, about the chart's middle
+uniform sampler2D uSharp; // the picture itself, for the pass that collects a zoom's short exposures
 uniform float uTaps;
 uniform int uPass;       // 0 direct, 1 short exposure, 2 collect the short exposures
 uniform vec2 uPixels;    // native backing pixels
@@ -63,6 +65,14 @@ ${SHUTTER_LIGHT_GLSL}
 ${SRGB_GLSL}
 vec4 light(vec4 c) { return uLit > 0.5 ? c : vec4(lightIn(c.rgb), c.a); }
 vec4 stored(vec4 c) { return uLit < 0.5 ? vec4(clamp(lightOut(c.rgb), 0.0, 1.0), c.a) : uPass == 1 ? c : vec4(linToSrgb(c.rgb), c.a); }
+// the ball's point at a place of its chart (g: from the middle, up, in the chart's scale), and the place of such a point, css pixels
+vec3 lifted(vec2 g, float g2) { return uMode == 0 ? vec3(g, sqrt(max(0.0, 1.0 - g2))) : uMode == 4 ? vec3(2.0 * sqrt(max(0.0, 1.0 - g2)) * g, 1.0 - 2.0 * g2) : vec3(2.0 * g, 1.0 - g2) / (1.0 + g2); }
+vec2 laid(vec3 w) { return uGeom.xy + uGeom.z * vec2(w.x, -w.y) / (uMode == 0 ? 1.0 : uMode == 4 ? sqrt(max(1e-4, 2.0 * (1.0 + w.z))) : max(0.02, 1.0 + w.z)); }
+// Does this place collect the short exposures? They are kept at half the screen's points, and a zoom leaves the place under the hand where it is:
+// where a place goes no farther than a few pixels, it takes its moments of the picture itself.
+bool gathers;
+vec4 read(vec2 uv) { return light(uPass == 2 && !gathers ? texture2D(uSharp, uv) : texture2D(uTex, uv)); }
+void gather(float way) { gathers = uPass == 2 && (uGrown == 0.0 || way > 6.0); }
 void main() {
   // Draw the transparent layer once into the mesh texture. Texture row
   // zero is the top of the canvas and the bottom row of the framebuffer.
@@ -82,11 +92,18 @@ void main() {
   vec4 acc = vec4(0.0);
   float n = 0.0;
   if (uMode == 2) {
+    // (beside a zoom a place goes as far as it lies from the one that stands, and has moments by that)
+    float taps = uTaps, way = uGrown == 0.0 ? 0.0 : length((s - uGeom.xy) * (exp(uGrown) - 1.0) + uSlide) * (uPass == 2 ? 1.0 : 1.0 + uSoft);
+    gather(way);
+    if (uGrown != 0.0 && !gathers) taps = clamp(ceil(way / 0.75), 1.0, uPass == 2 ? 8.0 : uTaps);
     for (int j = 0; j < 96; j++) {
-      if (float(j) >= uTaps) break;
-      float u = (1.0 + uSoft) * (float(j) + 0.5) / uTaps, wt = shutW(u);
-      if (uPass == 2) u = float(j) / uTaps;
-      acc += wt * light(texture2D(uTex, (s + u * uSlide) / uSize));
+      if (float(j) >= taps) break;
+      float u = (1.0 + uSoft) * (float(j) + 0.5) / taps, wt = shutW(u);
+      if (gathers) u = float(j) / taps;
+      else if (uPass == 2) u /= 1.0 + uSoft;
+      // (a zoom beside the slide: the two are one motion about the place under the hand)
+      vec2 at = uGrown == 0.0 ? s + u * uSlide : mix(uGeom.xy, s, exp(uGrown * u)) + uSlide * (exp(uGrown * u) - 1.0) / (exp(uGrown) - 1.0);
+      acc += wt * read(at / uSize);
       n += wt;
     }
     gl_FragColor = stored(acc / max(n, 1e-5));
@@ -138,13 +155,7 @@ void main() {
   if (uMode == 0 || uMode == 3 || uMode == 4) {
     if (r2 >= 1.0) { gl_FragColor = stored(light(texture2D(uTex, uv))); return; }
   }
-  if (uMode == 0) {
-    p = vec3(q, sqrt(1.0 - r2));
-  } else if (uMode == 4) {
-    p = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * q, 1.0 - 2.0 * r2);
-  } else {
-    p = vec3(2.0 * q, 1.0 - r2) / (1.0 + r2);
-  }
+  p = lifted(q, r2);
   // (as many moments as leave under a pixel between one and the next at this place: the picture moves the faster
   // the farther the place is from the turn's axis, and in the stereographic chart the farther out it lies)
   float scaleAtP = uMode == 0 ? uGeom.z
@@ -154,24 +165,39 @@ void main() {
   float speed = length(velocity);
   if (uMode == 0) speed = min(speed, length(velocity.xy) + speed * uAngle);
   float here = uAngle * speed * scaleAtP;
-  float taps = uPass == 2 ? uTaps : clamp(ceil(here / 0.75), uPass == 1 ? 1.0 : 4.0, uTaps);
+  // (a zoom and the turn beside it cancel at the place under the hand: the way of both, as far as the place at its end is on the ball)
+  if (uGrown != 0.0) {
+    vec2 g = q * exp(uGrown);
+    float g2 = dot(g, g);
+    here = uMode != 1 && g2 >= 1.0 ? here + abs(uGrown) * length(s - uGeom.xy) : length(laid(turned(lifted(g, g2), uAngle)) - s);
+  }
+  gather(here);
+  float taps = gathers ? uTaps : clamp(ceil(here / 0.75), uPass == 1 ? 1.0 : 4.0, uPass == 2 ? 8.0 : uTaps);
   float dA = uAngle / taps;
   // (a moment's place in the exposure, in steps back from the frame's own: the middle of its part; collected short
   // exposures are the stairs under the same shape)
   float du = (1.0 + uSoft) / taps;
   float cStep = cos(dA), sStep = sin(dA), oneMc = 1.0 - cStep;
   // (from the frame's own moment back to the frame before: step w incrementally so zero trig executes inside the loop)
-  vec3 w = uPass == 2 ? p : turned(p, 0.5 * dA);
+  vec3 w = gathers ? p : turned(p, 0.5 * dA);
   for (int j = 0; j < 96; j++) {
     if (float(j) >= taps) break;
     vec2 o;
-    float wt = shutW((float(j) + 0.5) * du);
+    float wt = shutW((float(j) + 0.5) * du), gain = uGeom.z;
+    // (a hand zooms first and turns the ball then, so back in time a place is made larger and then turned. Past the rim there was the ground)
+    if (uGrown != 0.0) {
+      float part = (float(j) + (gathers ? 0.0 : 0.5)) / taps;
+      vec2 g = q * exp(uGrown * part);
+      float g2 = dot(g, g);
+      if (uMode != 1 && g2 >= 1.0) { acc += wt * read((uGeom.xy + uGeom.z * vec2(g.x, -g.y)) / uSize); n += wt; continue; }
+      w = turned(lifted(g, g2), uAngle * part);
+    }
     if (uMode == 0) {
       if (w.z >= 0.0) {
-        o = uGeom.xy + uGeom.z * vec2(w.x, -w.y);
+        o = uGeom.xy + gain * vec2(w.x, -w.y);
         vec4 sampleLight;
         if (uPass == 2) {
-          sampleLight = light(texture2D(uTex, o / uSize));
+          sampleLight = read(o / uSize);
         } else {
           // The source edges have already had pixel coverage applied (4x MSAA
           // or canvas). Narrow the linear sampler's second tent at each texel
@@ -180,34 +206,34 @@ void main() {
           vec2 at = floor(pixel) + 0.5 + smoothstep(vec2(0.1), vec2(0.9), fract(pixel));
           sampleLight = light(texture2D(uTex, at / uPixels));
         }
-        float weight = wt * (uPass == 2 ? sampleLight.a : 1.0);
+        float weight = wt * (gathers ? sampleLight.a : 1.0);
         acc += weight * sampleLight;
         n += weight;
       }
     } else if (uMode == 3) {
       vec3 wa = w.z < 0.0 ? -w : w;
-      o = uGeom.xy + (uGeom.z / (1.0 + wa.z)) * vec2(wa.x, -wa.y);
-      acc += wt * light(texture2D(uTex, o / uSize));
+      o = uGeom.xy + (gain / (1.0 + wa.z)) * vec2(wa.x, -wa.y);
+      acc += wt * read(o / uSize);
       n += wt;
     } else if (uMode == 4) {
       if (w.z >= -0.995) {
         float den = sqrt(max(1e-4, 2.0 * (1.0 + w.z)));
-        o = uGeom.xy + (uGeom.z / den) * vec2(w.x, -w.y);
-        vec4 sampleLight = light(texture2D(uTex, o / uSize));
-        float weight = wt * (uPass == 2 ? sampleLight.a : 1.0);
+        o = uGeom.xy + (gain / den) * vec2(w.x, -w.y);
+        vec4 sampleLight = read(o / uSize);
+        float weight = wt * (gathers ? sampleLight.a : 1.0);
         acc += weight * sampleLight;
         n += weight;
       }
     } else if (w.z >= -0.98) {
-      o = uGeom.xy + (uGeom.z / (1.0 + w.z)) * vec2(w.x, -w.y);
-      vec4 sampleLight = light(texture2D(uTex, o / uSize));
-      float weight = wt * (uPass == 2 ? sampleLight.a : 1.0);
+      o = uGeom.xy + (gain / (1.0 + w.z)) * vec2(w.x, -w.y);
+      vec4 sampleLight = read(o / uSize);
+      float weight = wt * (gathers ? sampleLight.a : 1.0);
       acc += weight * sampleLight;
       n += weight;
     }
     w = w * cStep + cross(uAxis, w) * sStep + uAxis * (dot(uAxis, w) * oneMc);
   }
-  gl_FragColor = stored(n > 1e-5 ? acc / n : light(texture2D(uTex, uv)));
+  gl_FragColor = stored(n > 1e-5 ? acc / n : read(uv));
   // A short exposure straddling the limb contributes only its visible part.
   gl_FragColor.a = uPass == 1 ? n / taps : 1.0;
 }`;
@@ -270,7 +296,7 @@ export const COPY_LIFT_BY_NIGHT = 1.3;
  *   prepare(mesh)   whether it can draw, and nothing is being made of what lays its picture (`mesh`: that painter, of
  *     programs-ahead.js's painterAhead). The first to ask has all of it made, its context too, in the turns between pictures:
  *     in the first picture of a sphere that turned they held it 65 ms, and up to 290
- *   blur({ src, W, H, mode, geom: [cx, cy, scale], axis, angle, slide, taps, soft })   true if the picture was drawn
+ *   blur({ src, W, H, mode, geom: [cx, cy, scale], axis, angle, slide, grown, taps, soft })   true if the picture was drawn
  *     (`soft`: the exposure's soft end, in steps; `taps` are laid over the whole of it. With `paintMesh` in place of a painted
  *     `src`: `overlay`, the canvas of the marks, and `dark`, the theme it is seen in)
  *   hide()                                                                       the canvas put away
@@ -475,9 +501,13 @@ export function createClocksShutter(under, ready = null) {
     const maxCap = o.mode === 5 ? 128 : 96;
     const taps = Math.max(1, Math.min(maxCap, Math.round(o.taps || 8)));
     // (the moments stand over the whole exposure: the step and, behind it, its soft end)
-    const soft = o.soft > 0 ? Math.min(1, o.soft) : 0, reach = (o.angle || 0) * (1 + soft);
+    // (a zoom of next to nothing is none: the shader divides by exp(uGrown) - 1, which is 0 on a card for a millionth)
+    const soft = o.soft > 0 ? Math.min(1, o.soft) : 0, reach = (o.angle || 0) * (1 + soft), zoomed = Math.abs(o.grown) > 1e-4 ? o.grown : 0, grown = zoomed * (1 + soft);
+    // (the slide's share in a pass that is `part` steps long)
+    const share = (part) => (zoomed ? Math.expm1(zoomed * part) / Math.expm1(zoomed) : part);
     const [sw, sh] = shortSize(w, h, o.W, o.H);
-    const long = ((o.mode >= 0 && o.mode <= 4) || (o.mode === 5 && !(soft > 0))) && taps >= 16;
+    // (the short exposures are kept at half the screen's points, where a turn blurs all of the picture. A zoom has a place that stands, and that is looked at)
+    const long = ((o.mode >= 0 && o.mode <= 4) || (o.mode === 5 && !(soft > 0))) && taps >= (zoomed ? 48 : 16);
     if (long && lit) { short = lightTarget(short, sw, sh); gl.bindTexture(gl.TEXTURE_2D, lit.tex); }
     const split = long && short ? globeExposure(taps, soft) : null;
     if (split) {
@@ -485,18 +515,24 @@ export function createClocksShutter(under, ready = null) {
       gl.uniform1i(loc.uPass, 1);
       gl.uniform1f(loc.uSoft, 0);
       gl.uniform1f(loc.uAngle, reach / split.groups);
-      gl.uniform2f(loc.uSlide, (sx * (1 + soft)) / split.groups, (sy * (1 + soft)) / split.groups);
+      gl.uniform1f(loc.uGrown, grown / split.groups);
+      const short1 = share((1 + soft) / split.groups);
+      gl.uniform2f(loc.uSlide, sx * short1, sy * short1);
       gl.uniform1f(loc.uTaps, split.inner);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (zoomed) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lit ? lit.tex : tex); gl.activeTexture(gl.TEXTURE0); }
       gl.bindTexture(gl.TEXTURE_2D, short.tex);
     }
+    // (each sampler has its own unit, in every pass: two of one unit would be one)
+    gl.uniform1i(loc.uSharp, split && zoomed ? 1 : 0);
     // (each of these passes paints its picture whole, and clears it first all the same: the card would else fetch what was there,
     // a fifth of a millisecond a picture at the iPad's size on an M4)
     clearTarget(gl, null, w, h);
     gl.uniform1i(loc.uPass, split ? 2 : 0);
     gl.uniform1f(loc.uSoft, soft);
     gl.uniform1f(loc.uAngle, reach);
-    gl.uniform2f(loc.uSlide, split ? sx * (1 + soft) : sx, split ? sy * (1 + soft) : sy);
+    gl.uniform1f(loc.uGrown, o.mode === 2 && !split ? zoomed : grown);
+    gl.uniform2f(loc.uSlide, split ? sx * share(1 + soft) : sx, split ? sy * share(1 + soft) : sy);
     gl.uniform1f(loc.uTaps, split ? split.groups : taps);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return end(split ? 2 : 1, split ? split.groups * split.inner : taps);
@@ -549,6 +585,7 @@ export function createClocksShutter(under, ready = null) {
       gl.uniform1i(loc.uPass, 0);
       gl.uniform1f(loc.uSoft, 0);
       gl.uniform1f(loc.uAngle, 0.01);
+      gl.uniform1f(loc.uGrown, 0);
       gl.uniform1f(loc.uTaps, 6);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disable(gl.SCISSOR_TEST);

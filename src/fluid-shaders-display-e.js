@@ -25,8 +25,8 @@ uniform vec4 uVi0;
 uniform vec4 uVi1;
 uniform vec4 uVi0p;
 uniform vec4 uVi1p;
-uniform float uZoomLogDelta; // Riemann only, log(current radius / previous radius)
-uniform vec2 uZoomOffset;   // Riemann only, current centre minus pivot, sphere radii, Y up
+uniform float uZoomLogDelta; // the two round charts, log(current radius / previous radius)
+uniform vec2 uZoomOffset;   // the two round charts, current centre minus pivot, sphere radii, Y up
 ` + E_SYM_UNIFORMS_GLSL.replace('uniform vec4 uSymA[12];\n', '') + `uniform int uFrieze;
 uniform float uStripHalf;
 `;

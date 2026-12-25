@@ -55,14 +55,15 @@ test('a last drag applied between frames enters the shutter once, before the coa
   }
 });
 
-test('n-1214-143546: createDisc withZoomStep keeps shutter blur active during off-center setZoomAbout on Disc and Klein while suppressing non-zoom jumps', async (t) => {
+test('n-1214-143546: createDisc withZoomStep keeps shutter blur active during off-center setZoomAbout on every round chart while suppressing non-zoom jumps', async (t) => {
   const { createDisc } = await import('../src/disc.js');
   const { decode } = await import('../src/model.js');
   const { fakeCanvas, swapGlobals } = await import('./_dom.js');
   const { createMockGl } = await import('./_gl-mock.js');
   const model238 = decode('k=238');
-  const { gl: glMock } = createMockGl({
+  const { gl: glMock, events } = createMockGl({
     uniforms: 'program',
+    tagOf: (src) => (src.includes('uniform vec2 uZoomPivot') ? 'shutter' : 'other'),
     own: () => ({
       ARRAY_BUFFER: 0x8892,
       STATIC_DRAW: 0x88e4,
@@ -104,8 +105,12 @@ test('n-1214-143546: createDisc withZoomStep keeps shutter blur active during of
 
   const disc = createDisc(overlay);
   const collar = [[{ T: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: [0, 0, 1], poly: [[0, 0, 1], [0.2, 0, 1], [0, 0.2, 1]] }]];
+  // (the chart is said before every picture, as the page says it: page-loop.js. Until Thu 24 Dec 2026 this test drew without, and passed,
+  // while on the page that very call forgot the zoom's shift, and no zoom about a pointer had a shutter)
   const draw = (chart, dtMs = 16.7) => {
     clock += dtMs;
+    events.uniformsByTag.clear();
+    disc.setChart(chart);
     disc.draw({
       kind: 'H', chart, print: 'chain', model: model238, colors: ['#18a'], names: ['c0'], collar,
       scene: { cones: [{ f: 0, p: [0, 0, 1] }], lines: [], rims: [], funnels: [] },
@@ -114,7 +119,7 @@ test('n-1214-143546: createDisc withZoomStep keeps shutter blur active during of
     return disc.blurInfo();
   };
 
-  for (const chart of ['disc', 'klein']) {
+  for (const chart of ['disc', 'klein', 'log']) {
     disc.setChart(chart);
     disc.setViewOffset(0, 0);
     disc.setZoom(1);
@@ -122,9 +127,19 @@ test('n-1214-143546: createDisc withZoomStep keeps shutter blur active during of
     disc.setZoomAbout(1.22, 180, 140);
     const pinchBlur = draw(chart, 16.7);
     assert.equal(pinchBlur.blurActive, true, `${chart}: off-center setZoomAbout keeps zoom shutter active`);
+    // ... and it is exposed about the place under the hand, which is where the picture stands still (in the rim's radii from the middle, up)
+    const pivot = events.uniformsByTag.get('shutter')?.uZoomPivot, held = [(180 - disc.cx()) / disc.Rpx(), (disc.cy() - 140) / disc.Rpx()];
+    assert.ok(pivot && Math.hypot(pivot[0] - held[0], pivot[1] - held[1]) < 1e-9, `${chart}: about ${pivot}, and the hand is at ${held}`);
     disc.setZoomAbout(0.95, 180, 140);
     disc.setViewOffset(0.35, -0.2);
     const jumpedBlur = draw(chart, 16.7);
     assert.equal(jumpedBlur.blurActive, false, `${chart}: explicit viewOffset shift still suppresses zoom shutter`);
+    // (the setting of the page's shutter holds for a zoom that nothing else goes with: mblur=0 is no exposure at all, mblur=1 the plain box)
+    for (const [shutter, blurs, soft] of [[0, false, 0], [1, true, 0], [2, true, 1]]) {
+      disc.shutter = shutter; disc.setZoom(1); draw(chart, 400);
+      const [, info] = [1.22, 1.22 ** 2].map((zoom) => { disc.setZoomAbout(zoom, 180, 140); return draw(chart, 16.7); });
+      assert.equal(info.blurActive, blurs, `${chart}: a shutter of ${shutter}`);
+      if (blurs) assert.equal(info.blurSteps > 1, !!soft, `${chart}: a shutter of ${shutter}, ${info.blurSteps} steps long`);
+    }
   }
 });
