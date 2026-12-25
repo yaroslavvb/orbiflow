@@ -34,8 +34,8 @@ export function waitedPrograms(make) {
       return progs[name];
     },
     has: (name) => !!progs[name],
-    /** Whether one that was asked for cannot be made. */
-    failed: () => failed.size > 0,
+    /** Whether one that was asked for cannot be made; `names`: one of these. */
+    failed: (names = null) => (names ? names.some((name) => failed.has(name)) : failed.size > 0),
     forget() { progs = {}; failed.clear(); },
   };
 }

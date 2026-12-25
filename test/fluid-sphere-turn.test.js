@@ -19,7 +19,7 @@ import { buildJets, jetPackets, jetRadius, JET_ENGINE, tcInk, tcRecolour } from 
 import { apply3, cross3, dot3, norm3, scale3, add3, smoothstep, transpose3 } from '../src/gl-math.js';
 import { createTurnGL } from '../src/fluid-turn-gl.js';
 import { createSphereTurn } from '../src/fluid-sphere-turn.js';
-import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
+import { TURN_PROGRAMS, TURN_FLAT, turnOnBall } from '../src/fluid-turn-shaders.js';
 import { cubeDirJS, sphereChartPace } from '../src/fluid-sphere-gl.js';
 import { SPHERE_ZOOM_COMPOSITE_FS, SPHERE_ZOOM_TURN_SHOW_FS } from '../src/fluid-sphere-zoom-shaders.js';
 import { DISPLAY_FS, TENT_PASS1_FS } from '../src/fluid-sphere-shaders.js';
@@ -573,6 +573,24 @@ test('a card that cannot fold, has no room or will not have a program is told of
     e.card.room = Infinity;
     assert.ok(e.lay('432', 't2.r0.0').solve().ready, 'another assignment');
   } finally { e.restore(); }
+});
+
+test('a program that the card refuses the ball is no loss to a wallpaper that comes straight after it: its own are waited for', () => {
+  // (an address, or a letter with an assignment kept for it, goes from the one to the other with no moment without a reversal between them)
+  const { gl, createFbo, program } = paperCard(), pair = { read: createFbo(64, 64, 'RGBA16F') }, asked = new Set();
+  let made = false;
+  const film = createTurnGL({ gl, createFbo, program(name) { asked.add(name); if (name === 'ballFlow6') throw new Error('refused'); return made ? program(name) : null; } });
+  const ball = { canFold: true, programs: () => turnOnBall(6, 3) }, ctx = { dev: {}, sphereGL: { film: ball }, SIM_RES: 64, DYE_RES: 64, velFmt: { internal: 'RG16F' }, velFbo: pair, dyeFbo: pair, setVp() {}, blit() {} };
+  let clock = 0;
+  const step = ({ d, turn }) => { film.setClock(clock += 1 / 60); film.ink(ctx, turn, d); const { stuck, problem, kept } = film.stats(); return { stuck, problem: problem !== '', kept }; };
+  const round = lay('432', 'c2.1.0_t2.r0.0'), flat = lay('*442', 't4.r1.0.r2');
+  assert.deepEqual(step(round), { stuck: true, problem: true, kept: 0 });
+  for (let k = 0; k < 3; k++) assert.deepEqual(step(flat), { stuck: false, problem: false, kept: 0 }, 'the card is still making them');
+  made = true;
+  assert.deepEqual(step(flat), { stuck: false, problem: false, kept: 1 }, 'and the film begins');
+  assert.deepEqual(step(round), { stuck: true, problem: true, kept: 0 }, 'the ball has none still');
+  assert.ok(Object.values(TURN_FLAT).every((name) => asked.has(name)));
+  tcClear();
 });
 
 test('a context that is lost takes the film with it, and on the new one it fills again', () => {

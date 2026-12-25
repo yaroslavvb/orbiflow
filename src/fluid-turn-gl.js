@@ -365,10 +365,14 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   // ---- a step
 
-  /** Whether its programs are there. Each is asked for, so that the card makes them side by side. */
-  function haveAll(kind, ball) {
+  /** The programs that a film draws with on such a piece. */
+  function programsOf(kind, ball) {
     const names = Object.values(ball ? ball.programs() : TURN_FLAT);
     if (kind === 'H') names.push('table');
+    return names;
+  }
+  /** Whether they are there. Each is asked for, so that the card makes them side by side. */
+  function haveAll(names) {
     let all = true;
     for (const name of names) if (!programs.get(name)) all = false;
     return all;
@@ -385,8 +389,10 @@ export function createTurnGL({ gl, program, createFbo }) {
     if (key !== filmKey) { ring.forget(); filmKey = key; stuck = false; }
     if (stuck) return fail(NO_ROOM);
     if (ball && !ball.canFold) return noRoom();
-    made = haveAll(kind, ball);
-    if (!made) return programs.failed() ? noRoom() : fail('');
+    const names = programsOf(kind, ball);
+    made = haveAll(names);
+    // (one that the card refuses a ball is no loss to a wallpaper, whose own are still being made)
+    if (!made) return programs.failed(names) ? noRoom() : fail('');
     // (the ball's own passes set the viewport themselves, and the engine's account of it is no longer so)
     if (ball) { ctx.setVp(0, 0); ball.fitPage(turn, domain, nozzle); }
     ring.fit(ctx, turn, kind === 'E', ball ? ball.sides() : { ink: ctx.DYE_RES, flow: ctx.SIM_RES });
