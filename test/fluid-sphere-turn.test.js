@@ -505,6 +505,16 @@ test('the layer goes by the clock, also where the ball\'s steps are held back', 
   } finally { e.restore(); }
 });
 
+test('steps as long as a twelfth of a second all find the film\'s flow, and their frames its ink', () => {
+  // (the flow is asked for at the end of a step, when the newest picture is a step old: past the film's turning points it was not found)
+  const e = engineOn(PHONE);
+  try {
+    assert.ok(e.lay('432', 'c2.1.0_t2.r0.0').solve().ready);
+    for (let k = 0; k < 220; k++) { e.step(0.0813); e.frame(); assert.equal(of(e.card.take(), 'ballFlow').length, 1); }
+    assert.equal(e.f.turnStats().misses, 0);
+  } finally { e.restore(); }
+});
+
 test('a stopped print under a hand asks nothing more of the film; an ink of another side, a clear and a change of the chart make the shown cube anew, in that same frame', () => {
   const e = engineOn(LAPTOP), faces = () => `${e.f.stats().sphereDyeFaceRes} by ${e.f.stats().sphereDyeFaceRes}`, frame = () => { e.frame(); return e.card.take(); };
   try {

@@ -57,6 +57,8 @@ import { freeTargets, waitedPrograms } from './fluid-kept-gl.js';
 const INK_BUDGET_TOUCH = 48e6, INK_BUDGET = 120e6;
 /** A picture of the flow is at most this many cells a side. */
 const VEL_RES_MAX = 256;
+/** A step asks for the film's flow at its own end, when the newest picture is a whole step old: up to a twelfth of a second. (In a frame the newest is of that moment: tc-turn.js, TURN_AHEAD.) */
+const FLOW_AHEAD = 0.1;
 /**
  * `edge`: the film's flow is all there is where the mark has reached it (the mark is a half at the seam: the fluid's
  * own side of the seam takes none of the film's flow). `flow` and `ink`: how much of the film's flow is laid and how
@@ -154,12 +156,12 @@ function createRing({ gl, createFbo, forgotten }) {
       return true;
     },
 
-    /** What the film shows at the clock's time: the pictures round it, or null where the ring does not hold them yet. */
-    at(turn, clock) {
+    /** What the film shows at the clock's time: the pictures round it, or null where the ring does not hold them yet. `ahead`: how far past the newest it may be asked. */
+    at(turn, clock, ahead) {
       const t = turnTimes(clock, turn.at * turn.part, turn.period);
-      const b1 = turnBracket(times, newest, count, t.at);
+      const b1 = turnBracket(times, newest, count, t.at, ahead);
       if (!b1 || !ink[b1.a] || !ink[b1.b]) return null;
-      const b2 = t.w2 > 0 ? turnBracket(times, newest, count, t.at2) : null;
+      const b2 = t.w2 > 0 ? turnBracket(times, newest, count, t.at2, ahead) : null;
       if (t.w2 > 0 && (!b2 || !ink[b2.a] || !ink[b2.b])) return null;
       return { b1, b2, w2: b2 ? t.w2 : 0 };
     },
@@ -427,7 +429,7 @@ export function createTurnGL({ gl, program, createFbo }) {
   /** The flow of the copies that run backwards, before the pressure. Gives whether it was written. */
   function flow(ctx, turn, domain) {
     if (!ready(ctx, turn, domain) || !baked || !(gain > 0)) return false;
-    const now = ring.at(turn, clock), ball = ballOf(ctx, domain), share = gain * clamp01(band.flow);
+    const now = ring.at(turn, clock, FLOW_AHEAD), ball = ballOf(ctx, domain), share = gain * clamp01(band.flow);
     if (!now) { misses++; return false; }
     const p = programFor('vel', ball), { u } = p, SIM = ctx.SIM_RES;
     if (ball) {

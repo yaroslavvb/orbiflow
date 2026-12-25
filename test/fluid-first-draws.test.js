@@ -61,7 +61,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   const { gl, events } = createMockGl({
     shaders: [FLUID_SHADERS, FILM],
     own: () => ({
-      SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, MAX: 0x8008, FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, MAX_TEXTURE_SIZE: 0x0d33, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5,
+      SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, TEXTURE_2D_ARRAY: 0x8c1a, FRAMEBUFFER_UNSUPPORTED: 0x8cdd, MAX: 0x8008, FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, MAX_TEXTURE_SIZE: 0x0d33, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5,
       getParameter: (name) => (name === 0x8ca6 ? onto : name === 0x85b5 ? corners : name === 0x0d33 ? 16384 : name === 0x8824 || name === 0x8cdf ? 8 : name === 0x9246 ? card : 0),
       bindFramebuffer: (_, fbo) => { onto = fbo; }, bindVertexArray: (vao) => { corners = vao; },
       getExtension: (name) => (name === 'KHR_parallel_shader_compile' ? (khr ? { COMPLETION_STATUS_KHR: 0x91B1 } : null) : name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 0x9246 } : {}),
