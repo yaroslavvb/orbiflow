@@ -1543,7 +1543,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         motion: effMotion, cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
         funnels, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, sceneIdeal: sc.ideal || null, marksOff: !!marksOff,
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
-        gap: o.gap || 0.5, levelGap: (o.levelGap || 0) / D.finer, finer: D.finer,
+        gap: o.gap || 0.5, levelGap: (o.levelGap || 0) / D.finer, finer: D.finer, folded: D.folded,
         chart, uhpAngle, lod, drsTier, sceneR: o.sceneR || 0, magnify: o.kind === 'E' && D.euclidSubtype === 'wallpaper',
         captureSharp: !!o.captureSharp, px: o.px || null,
       };
@@ -1853,6 +1853,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   D.isDomainGLCrisp = (opts) => askDomainGL('isCrisp', opts);
   D.isDomainGLCoarse = (opts) => askDomainGL('isCoarse', opts);
+  D.widerAt = (model, q) => domainGLPass?.widerAt?.({ model }, q) ?? null;
   D.warmDomainGL = (o) => {
     ensureDomainGLPass();
     if (!o || !domainGLPass || !domainGLPass.warm) return false;

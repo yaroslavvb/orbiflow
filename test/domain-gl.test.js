@@ -15,7 +15,7 @@ import { rims } from '../src/pattern.js';
 import { printOf, voronoiOutlineOf } from '../src/prints.js';
 import { rimsMapToCollar } from '../src/page-scene.js';
 import { pick } from '../tools/lib/devices.mjs';
-import { DOMAIN_MAX_WALLS, DOMAIN_H_VS, DOMAIN_H_FS, DOMAIN_E_VS, DOMAIN_E_FS, BAND_MOST } from '../src/domain-gl-shaders.js';
+import { DOMAIN_MAX_WALLS, DOMAIN_H_VS, DOMAIN_H_FS, DOMAIN_E_VS, DOMAIN_E_FS, BAND_MOST, CUFF_MOST } from '../src/domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, buildDomainBakeKey, litBandsOf, packDomainWalls, computeEuclidBakeMetrics, canRenderDomainGL, FAR_TEXELS, farTexels } from '../src/domain-bake.js';
 import { foldStepsForDomain, createDomainGLPass } from '../src/domain-gl.js';
 import { fieldBandsOf, fieldLinesOf, bandLaw } from '../src/domain-cell.js';
@@ -702,6 +702,40 @@ test('a finer part of a picture that the Surface wears is drawn by the painter t
   // (what is no band has no field: then it is as sharp as the cell's picture is)
   assert.equal(pass.isCrisp({ ...part(12), collar: rims_ }), false); assert.equal(pass.isCrisp({ ...part(12), finer: 1 }), false, 'the Pattern itself, as near');
   pass.destroy();
+});
+
+test('how much wider a line of the cell\'s picture is at a place, by the plane\'s measure, than in the cell\'s middle: once there and wherever a copy of that lies, and more toward the cell\'s ends', () => {
+  for (const sig of ['3333', 'o33', '*237', '23i', 'of']) {
+    const m = makeModel(parseSignature(sig)), pass = createDomainGLPass(createMockGL(), { id: 9 }, { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: () => true }), domain = buildFluidDomain(m);
+    pan(m.st, 0.7, -0.4); const { M } = picToDomMatrix(m, domain), out = inv(M), at = (d, a) => apply(out, [Math.sinh(d) * Math.cos(a), Math.sinh(d) * Math.sin(a), Math.cosh(d)]); assert.ok(Math.abs(pass.widerAt({ model: m }, at(0, 0)) - 1) < 1e-9, sig);
+    // (the atlas is a disc: ds = 2 dx / (1 - r²), so a px at r is (1 + cosh d) / 2 times as long as one in its middle)
+    for (const a of [0.3, 1.9, 4]) { const d = 0.06, r = Math.tanh(d / 2); assert.ok(Math.abs(pass.widerAt({ model: m }, at(d, a)) - 1 / (1 - r * r)) < 1e-9, sig); }
+    for (const { g } of domain.walls.slice(0, 3)) { const far = pass.widerAt({ model: m }, apply(out, apply(g, [0, 0, 1]))); assert.ok(Math.abs(far - 1) < 1e-6, `${sig}: ${far} in a copy's middle`); }
+    pass.destroy();
+  }
+  const flat = makeModel(parseSignature('442')), pass = createDomainGLPass(createMockGL(), { id: 9 }, { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: () => true }); assert.equal(pass.widerAt({ model: flat }, [0, 0, 1]), null); pass.destroy();
+});
+
+test('the line at a funnel\'s waist lies over the bands of a finer part as it does over those of the picture, in its own ink and as wide: the atlas goes without it there, and the shader lays it last', () => {
+  // (the bands of a finer part come from the field and are laid over the atlas, which had the line in it: on the Voronoi of 23f it went under them as the part came. Found Fri 25 Dec 2026)
+  for (const sig of ['23f', 'ff', 'of']) {
+    const { m, collar } = voronoiOf(sig), gl = createMockGL(), baked = []; resetFlags(); let told = {};
+    Object.assign(gl, { MIN: 0x8007, RGBA16F: 0x881a, HALF_FLOAT: 0x140b, uniform3fv: (loc, v) => { if (loc) told[loc.name] = [...v]; }, uniform4fv() {}, uniform1i: (loc, v) => { if (loc) told[loc.name] = v; } });
+    const ext = gl.getExtension, link = gl.linkProgram; gl.getExtension = (name) => (name === 'EXT_color_buffer_float' ? {} : ext(name)); gl.linkProgram = (p) => { link(p); p.uniformNames.push('uBands', 'uField', 'uBand', 'uBandInk', 'uBandLeast', 'uBandLaw', 'uBandOver', 'uCuffs', 'uCuff', 'uCuffInk'); };
+    const pass = createDomainGLPass(gl, { id: 9 }, { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: (_fbo, _w, _h, opts) => { if (!opts.bandField) baked.push(opts); return true; } }), base = { kind: 'H', model: m, W: 900, H: 700, dpr: 2, dark: true, chart: 'disc', marks: false, commas: {}, collar, colors: featuresOf(m).map((_, i) => ['#e06040', '#40a0e0', '#60c060', '#c0a040'][i % 4]) };
+    const draw = (more) => { told = {}; assert.equal(pass.render({ ...base, ...more }).rendered, true, sig); return told; };
+    assert.equal(draw({ zoom: 1, Rpx: 329 }).uCuffs, 0, `${sig}: the picture itself has it from the atlas`); assert.ok(baked.at(-1).funnels.length && !baked.at(-1).noCuffs);
+    const part = draw({ finer: 6, zoom: 6, Rpx: 329 * 6 }), { funnels, colors } = baked.at(-1); assert.ok(baked.at(-1).noCuffs && baked.length === 2, `${sig}: an atlas of its own`); assert.ok(part.uCuffs > 0 && part.uCuffs <= CUFF_MOST, `${sig}: ${part.uCuffs} lines`);
+    // (each is a funnel's own: nothing of the pattern lies beyond it, and the domain's middle lies on the near side. They are the nearest there are)
+    const ways = Array.from({ length: part.uCuffs }, (_, i) => part.uCuff.slice(3 * i, 3 * i + 3)), off = (n) => Math.asinh(Math.abs(n[2]));
+    ways.forEach((w, i) => { const l = funnels.find(({ n }) => n.slice(0, 3).every((v, c) => Math.abs(v - w[c]) < 1e-5)); assert.ok(l, `${sig}: line ${i}`); const hex = colors[l.f].match(/\w\w/g).map((x) => parseInt(x, 16) / 255); assert.ok(part.uCuffInk.slice(3 * i, 3 * i + 3).every((v, c) => Math.abs(v - hex[c]) < 1e-2 || Math.abs(v - hex[c] ** 2.2) < 0.03), `${sig}: in the ink of its end`); });
+    assert.ok(funnels.every(({ n }) => off(n) >= off(ways.at(-1)) - 1e-6 || ways.some((w) => n.slice(0, 3).every((v, c) => Math.abs(v - w[c]) < 1e-5))), `${sig}: none is nearer`);
+    draw({ finer: 9, zoom: 9, Rpx: 329 * 9 }); assert.equal(baked.length, 2, `${sig}: baked once`); assert.equal(draw({ zoom: 1, Rpx: 329 }).uCuffs, 0, `${sig}: and the picture again`);
+    // (in Klein's disc its bands cannot lie over a funnel's tint, and the other painter draws the part)
+    assert.equal(pass.isCrisp({ ...base, chart: 'klein', finer: 12, zoom: 12, Rpx: 329 * 12 }), false, sig); if (sig === '23f') assert.equal(pass.isCrisp({ ...base, finer: 12, zoom: 12, Rpx: 329 * 12 }), true);
+    pass.destroy();
+  }
+  assert.match(DOMAIN_H_FS, /uBandLaw\.y \* seen\);\s+for \(int i = 0; i < uCuffs; i\+\+\)/, 'after the bands');
 });
 
 test('the bands\' field: the half-plane has it beside an atlas of its own, the disc and Klein\'s chart beside theirs; baked once, for every pan and zoom, freed with it, and done without where the card cannot draw it', () => {

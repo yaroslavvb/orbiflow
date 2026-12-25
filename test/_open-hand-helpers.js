@@ -89,7 +89,7 @@ const CHART_OF = { H: () => 'chartKind', S: () => 'sphereChart', E: (m) => ({ ro
  *   chart, flat, zoom, off   how he has the Pattern (flat: a wallpaper);  kind: the print;  mode: 'plane' for Plain
  *   fenced                false: a hand takes it as far as it likes, and what lies open does not stay in sight (open-wall.js)
  *   apart                 the Pattern can be painted apart from any frame, for what the Surface alone has (page-loop.js, drawApart): S.said.apart, how the disc stood each time, and where it had SPOTS of the pattern, or those
- *                         places of the open tile that S.said.marks names, px of its stage
+ *                         places of the open tile that S.said.marks names, px of its stage; and after them those of the pattern that S.said.places names
  */
 export const SPOTS = [[0, 0], [0.31, 0.12], [-0.2, 0.37], [0.05, -0.44]];
 export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'paint', size = [1200, 800], corner = [40, 60], openW = size[0], foot = 0.08, chart = null, flat = null, zoom = 1, off = [0, 0], ready = noop, fenced = true, apart = false } = {}) {
@@ -131,7 +131,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   // (as page.js has the loop make it: the chart that it is told is the one that the Pattern is painted in)
   const print = parts.loop.torusPrint = createTorusPrint({ stage, disc, page, isDark: () => !said.light, ownChart: ask.renderChart, stage2, onCellChange: () => { said.asked++; redraw(); }, onLines: redraw, ...(apart && { drawApart: () => {
     // (where a place of the tile lies in the pattern: by where the picture that is worn has it, and the view that this was drawn from)
-    const { cell, shape } = told, at = said.marks && mul(plane.inv(said.view), cell.own ? I3 : cell.seen ?? shape.near), spots = said.marks?.map((x) => apply(at, x)) ?? SPOTS.map((p) => plane.lift(...p));
+    const { cell, shape } = told, at = said.marks && mul(plane.inv(said.view), cell.own ? I3 : cell.seen ?? shape.near), spots = [...(said.marks?.map((x) => apply(at, x)) ?? SPOTS.map((p) => plane.lift(...p))), ...(said.places ?? [])];
     print.through(() => said.apart.push({ finer: disc.finer, folded: disc.folded, px: print.px(), spots: spots.map((p) => disc.toScreen(apply(m.st.view, p))) }), (draw) => draw()); return true;
   } }) });
   parts.print = createPagePrint({ page, ask, parts, dom: { stage2, stage3El, workEl: { dataset: {} }, slotMain: { insertBefore: moves }, slotSmall: { append: moves } } });

@@ -29,7 +29,7 @@ import { ROWS, skinParts, skinPrint } from './skin-print.js';
 import { nearCopies, reachOf } from './printed-near.js';
 import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
 import { countOf } from './open-count.js';
-import { poleOf } from './disc-pole.js';
+import { poincareOf, poleOf } from './disc-pole.js';
 import { unfoldsOnto } from './chart-kinds.js';
 import { endsOf, finerParts, roundPicture, sightOf } from './open-picture.js';
 import { inv3, mul3, smooth } from './gl-math.js';
@@ -833,11 +833,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       if (parts && (parts.old || frame.partsIn || parts.pen !== `${laid.pen}`)) frame.parts = frame.partsIn = null;
       const list = finerParts(frame, as, { size: tile.width, now: sightOf(told, as, wornSize) });
       if (list.length && list === frame.parts) return false;
-      coming = { as: laid, of, list, done: 0 };
+      coming = { as: laid, of, list, done: 0, pen: laid.folded && list.length ? foldedPen(laid, list) : laid.pen };
       if (list.length) return true;
     }
     const { as, of, list } = coming, k = coming.done++, last = coming.done >= list.length;
-    if (list.length && !paintApart(partOf(as, list[k]), list[k].room, (picture) => { list[k].ends = as.folded ? endsOf(as.cell, disc.wholeTo?.() ?? Infinity) : null; stage.setPart(k, picture, list.length); }, last)) { coming = null; askedOf = []; return false; }
+    if (list.length && !paintApart(partOf(as, list[k], coming.pen), list[k].room, (picture) => { list[k].ends = as.folded ? endsOf(as.cell, disc.wholeTo?.() ?? Infinity) : null; stage.setPart(k, picture, list.length); }, last)) { coming = null; askedOf = []; return false; }
     if (!last) return true;
     if (list.length) stage.wearParts(); else stage.setPart(0, null);
     parts = list.length ? { list, cell: asDrawn(of), size: tile.width, pen: `${as.pen}`, folded: !!as.folded, tile: journey.tile } : null; coming = null;
@@ -845,11 +845,18 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     updateRoll();
     return false;
   }
+  /**
+   * How wide a px of a line is, by the plane's measure, in the parts of a picture that the folding painter drew. Its cell is a picture of its own, of the disc about the cell's middle: a line has there what the disc gives it, and more the
+   * farther from there. So it goes by where the parts lie in the cell, one width for all of them, that no line steps from part to part. (Until Fri 25 Dec 2026 they had what the most of a tile has, 1.1: a ring of the Ripples on o33 went
+   * from 40 px to 23 as they came. Where they are not too fine for that painter it draws them itself, as wide: domain-cell.js, bandLaw)
+   */
+  function foldedPen(as, list) {
+    const now = mul(page.view.m.st.view, inv(as.from ?? page.view.m.st.view)), unit = 0.47 * as.zoom, there = list.map(({ at: [x, y] }) => disc.widerAt?.(page.view.m, apply(now, PLANES[1].lift(...poincareOf((x - 0.5) / unit, (0.5 - y) / unit, as.cell.pole ?? 1)))) ?? 1.1);
+    return [unitOf() * there.reduce((s, v) => s + v, 0) / there.length, 0];
+  }
   /** How the stage is laid for that part of its picture: turned about its middle, and that stands elsewhere. (A flat pattern is slid for it, as a hand slides it) */
-  function partOf(as, { at, k, turn }) {
+  function partOf(as, { at, k, turn }, pen) {
     const c = Math.cos(turn), s = Math.sin(turn), [dx, dy] = at.map((v) => v - 0.5), x = c * dx + s * dy, y = c * dy - s * dx, from = mul(rot(turn), as.from ?? page.view.m.st.view), part = { ...as, zoom: as.zoom * k, finer: k };
-    // (the folding painter's cell has a line as wide as the disc has it where the tile lies in it, wider the farther from the middle. Where the part is too fine for that one the strands' painter draws it, with what the most of the tile has)
-    const pen = as.folded ? [1.1 * unitOf(), 0] : as.pen;
     if (page.view.m.kind !== 'E') return { ...part, pen, from, off: [x, y].map((v) => (-v * k) / RADIUS) };
     const unit = as.cell.fit ?? as.cell.k;
     return { ...part, from: mul([1, 0, -x / unit, 0, 1, y / unit, 0, 0, 1], from) };

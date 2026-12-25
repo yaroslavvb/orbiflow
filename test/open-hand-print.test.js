@@ -16,7 +16,7 @@ import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { settle } from '../src/model.js';
 import { tcSigOf } from '../src/fluid-domain.js';
 import { sightOf } from '../src/open-picture.js';
-import { drawsOf } from './_print-card.js';
+import { besideThePage, drawsOf } from './_print-card.js';
 
 const at = (x, y) => [40 + 600 + x, 60 + 400 + y], A = at(-60, 40), B = at(90, -30);
 /** Where the first of the copies' own picture gives way to the Pattern's, of their way (torus-print.js, MOST_OUT). */
@@ -363,6 +363,34 @@ test('what a hand has brought nearer is painted finer once the hand rests, a par
   }
 });
 
+test('after a small move of the hand the parts that are worn do, unless it has brought a strip into the pane that is soft; and where the rest has the picture painted anew that one is worn in the end, with parts of its own', (t) => {
+  const go = withTurns(t); let anew = 0, same = 0;
+  for (const [sig, tile, how] of [['3333', 0], ['532', 0], ['3333', 0.9], ['oo', 0.5], ['442', 0.9], ['3333', 0, { kind: 'weave' }]]) {
+    const S = sheet(sig, tile, { size: [1200, 800], apart: true, ...how }), says = `${sig} at ${tile}`; S.page.pane.dirty2 = true; go(S, 4); nearer(S, go, S.m.kind === 'E' ? 14 : 9); stands(S, go, 40);
+    const { parts, cell } = S.told, n = S.said.apart.length, drawn = S.said.draws; assert.ok(parts?.length, says);
+    S.say('pointerdown', 1, [600, 440]); for (let k = 1; k <= 12; k++) { S.say('pointermove', 1, [600 + k, 440 + k / 2]); go(S, 1); }
+    const look = sightOf(S.told, PANE, 2048), soft = Array.from({ length: 40 * 26 }, (_, i) => look(-1 + (i % 40) / 19.5, -1 + Math.floor(i / 40) / 12.5)).some((p) => p?.seen > 1.6); S.say('pointerup', 1, [612, 446]); stands(S, go, 40);
+    if (S.said.draws === drawn) { same += !soft; assert.deepEqual([S.told.parts === parts, S.told.cell === cell, S.said.apart.length === n], [!soft, true, !soft], `${says}: ${soft ? 'a strip of it is soft still' : 'painted once more'}`); } else { anew++; assert.ok(S.told.cell !== cell && S.told.parts !== parts && !S.told.partsIn, `${says}: the picture before it is worn still`); }
+  }
+  assert.ok(anew === 1 && same >= 3, `the disc among its copies alone is painted from where it stands: ${anew}; and ${same} times nothing was painted`);
+});
+
+test('what was as fine as the screen under a hand is so once it rests, where the rest has the picture painted anew too: that one waits, and its parts are asked for by what is seen meanwhile', (t) => {
+  // (the disc's picture is painted from where it stands as a hand rests. Drawn back from close by it is a px and a quarter of the screen's to one there, for which nothing is painted; and the parts of the one before had been finer)
+  const go = withTurns(t); let anew = 0, close = 0;
+  for (const [sig, tile, back, how] of [['3333', 0.9, 6], ['3333', 0.7, 6], ['*237', 0.9, 6, { chart: 'klein' }], ['3333', 0.9, 4]]) {
+    const S = sheet(sig, tile, { size: [1200, 800], apart: true, ...how }), says = `${sig} at ${tile}, ${back} notches back`; S.disc.renderPath = () => 'domain-gl'; S.page.pane.dirty2 = true; go(S, 4); nearer(S, go, 9); stands(S, go, 40); nearer(S, go, -back);
+    S.say('pointerdown', 1, [560, 440]); for (let k = 1; k <= 12; k++) { S.say('pointermove', 1, [560 + 2 * k, 440 + k]); go(S, 1); } S.say('pointerup', 1, [584, 452]);
+    const places = Array.from({ length: 96 }, (_, i) => [-1 + ((i % 12) + 0.5) / 6, -1 + (Math.floor(i / 12) + 0.5) / 4]); let was = null;
+    stands(S, go, 40, () => {
+      const { cell, parts, zoom, off } = S.told, now = sightOf(S.told, PANE, 2048), seen = places.map((p) => now(...p));
+      if (was && was.zoom === zoom && `${was.off}` === `${off}` && (was.cell !== cell || was.parts !== parts)) { anew += was.cell !== cell; seen.forEach((p, i) => { const q = was.seen[i]; if (p && q && q.seen < 1.1) { close += p.soft > 1.15 && p.soft < 1.3; assert.ok(p.seen < Math.max(1.2, 1.1 * q.seen), `${says}: a place of the pane went from ${q.seen.toFixed(2)} px to ${p.seen.toFixed(2)} at rest`); } }); }
+      was = { cell, parts, zoom, off, seen };
+    });
+  }
+  assert.ok(anew > 0 && close > 0, `${anew} pictures were painted anew at rest, and ${close} places in them were a little coarser than the screen by themselves`);
+});
+
 /** At every place of the pane that a part of an earlier picture has: is it the same place of the surface as the one that the picture of now has there? (In Poincaré's disc. from: the view that the earlier one was drawn from) -> [how many are, how many are not] */
 function sameInk(S, from) {
   const { parts, partsIn, cell } = S.told, across = Math.ceil(Math.sqrt(parts.length)), draws = drawsOf(S.told, PANE, { grid: [across, Math.ceil(parts.length / across)] }), { inv: back, lift } = PLANES[1], n = [0, 0];
@@ -377,8 +405,8 @@ function sameInk(S, from) {
 test('a stroke that takes the picture so far that it is painted anew about another place leaves what was sharp as it was: the parts stay, and each place of them is read where it had been painted', (t) => {
   // (the disc's picture is drawn anew after half a unit and more, and the globe's after a third of a radian: torus-print.js, drawnFrom and turnedBy. Until Fri 25 Dec 2026 the parts went with it, all at once in the middle of a stroke of 300 to 700 px,
   // and the print was soft for as long as the finger was down)
-  const go = withTurns(t); let anew = 0;
-  for (const [sig, tile, notch, how] of [['3333', 0.9, 6], ['3333', 0.7, 8], ['*237', 0.9, 5, { chart: 'klein' }], ['3333', 0.4, 8, { kind: 'scrolls', tc: 'c2.1.0.0.1' }], ['332', 0.5, 4, { kind: 'scrolls', tc: 'c3.1.2.0' }], ['442', 0.9, 13]]) {
+  const go = withTurns(t); let anew = 0, laid = 0;
+  for (const [sig, tile, notch, how] of [['3333', 0.9, 6], ['3333', 0.7, 8], ['237', 0.6, 4], ['*237', 0.9, 5, { chart: 'klein' }], ['3333', 0.4, 8, { kind: 'scrolls', tc: 'c2.1.0.0.1' }], ['332', 0.5, 4, { kind: 'scrolls', tc: 'c3.1.2.0' }], ['442', 0.9, 13]]) {
     // (the folding painter draws the pattern of such a tile, with lines that are as wide by the plane's own measure wherever the picture has its middle)
     const S = sheet(sig, tile, { size: [1200, 800], apart: true, ...how }), says = `${sig} ${how?.kind ?? ''} at ${tile}`; S.disc.renderPath = () => 'domain-gl'; S.page.pane.dirty2 = true; go(S, 4);
     nearer(S, go, notch); const xs = ABOUT.map((p) => S.under(p)); S.said.marks = xs; stands(S, go, 40);
@@ -389,6 +417,7 @@ test('a stroke that takes the picture so far that it is painted anew about anoth
       assert.equal(S.told.parts, parts, `${says}: gone after ${7 * k} px of a stroke`);
       if (k % 6 === 0) { const seen = readsRight(S, xs, spots, `${says}, ${7 * k} px on`), there = xs.map((x) => S.at(x)).filter(([x, y]) => x > 45 && x < 1235 && y > 65 && y < 855); assert.equal(seen, there.length, `${says}, ${7 * k} px on: ${seen} of the ${there.length} places in sight are sharp`);
         // (and all else in the pane, too: the copies that are on their way as well, which have the ink of another one in the new picture)
+        if (from && k % 18 === 0) { const { none, laid: read } = besideThePage(S.told, PANE, 2048, { nx: 10, ny: 7 }); assert.ok(!none, `${says}, ${7 * k} px on: ${none}`); laid += read; }
         if (from && sig === '3333' && !how && S.m.st.root === root) inks = sameInk(S, view).map((c, i) => c + inks[i]);
         for (const [x, y] of there) { const p = look()((2 * (x - 40)) / 1200 - 1, 1 - (2 * (y - 60)) / 800); assert.ok(p && p.seen < 2.2, `${says}, ${7 * k} px on: ${p?.seen} px of the screen to one of what is read`); } }
     }
@@ -397,7 +426,7 @@ test('a stroke that takes the picture so far that it is painted anew about anoth
     // (and at rest the new picture has its own)
     S.say('pointerup', 1, [300, 530]); let bare = 0; stands(S, go, 40, () => { bare += !S.told.parts; }); assert.ok(!bare && S.told.parts !== parts && !S.told.partsIn, `${says}: at rest`);
   }
-  assert.ok(anew >= 5, `the picture was painted anew under ${anew} of the strokes`);
+  assert.ok(anew >= 5 && laid > 100, `the picture was painted anew under ${anew} of the strokes, and ${laid} places were read off the parts of the one before`);
   // Where a painter holds a line to so many px of the picture it is another width on the surface once the picture has its middle elsewhere: there they stay for a unit of the way, and no longer
   const S = sheet('oo', 0.95, { size: [1200, 800], apart: true }); S.disc.renderPath = () => 'chain-gl'; S.page.pane.dirty2 = true; go(S, 4); nearer(S, go, 5); stands(S, go, 40);
   const { parts, cell } = S.told, film = []; assert.ok(parts); S.say('pointerdown', 1, [900, 440]); for (let k = 1; k <= 90; k++) { S.say('pointermove', 1, [900 - 7 * k, 440]); go(S, 1); const far = S.told.cell === cell ? 0 : Math.acosh(Math.max(1, mul(cell.seen, inv3(S.told.cell.seen))[8])); film.push([far, S.told.parts === parts]); }
@@ -454,6 +483,21 @@ test('a finer part gives way to the picture itself where its own print ends towa
     const S = sheet('3333', tile, { size: [1200, 800], apart: true, ...how }), says = `${tile} ${path} ${how.chart ?? ''}`; S.disc.renderPath = () => path; S.disc.wholeTo = () => 4;
     S.page.pane.dirty2 = true; go(S, 4); notches(S, 9, [560, 440]); stands(S, go, 40);
     assert.ok(S.told.parts?.length, says); for (const { ends } of S.told.parts) assert.deepEqual(ends?.map((v) => +v.toFixed(9)) ?? null, want?.map((v) => +v.toFixed(9)) ?? null, says);
+  }
+});
+
+test('the lines in the finer parts of a picture that the folding painter drew are as wide as in its cell where the parts lie, and one width in all of them', (t) => {
+  // (its cell is the disc about the cell's own middle, and a line there is wider by the plane's measure the farther from that. With what the most of a tile has everywhere a ring of the Ripples on o33 went from 40 px to 23 as the parts
+  // came: found Fri 25 Dec 2026)
+  const go = withTurns(t);
+  for (const [tile, zoomed, how, slid] of [[0.9, 9, {}], [0.95, 12, { chart: 'klein' }], [0.8, 5, {}], [0.6, 9, {}, true], [0.7, 8, {}, true]]) {
+    const S = sheet('o33', tile, { size: [1200, 800], apart: true, ...how }), says = `at ${tile} ${how.chart ?? ''}${slid ? ', slid' : ''}`, asked = S.said.places = []; S.disc.renderPath = () => 'domain-gl';
+    S.disc.widerAt = (m, q) => { asked.push(apply(inv3(m.st.view), q)); return 1 + 0.3 * asked.length; }; S.page.pane.dirty2 = true; go(S, 60); asked.length = S.said.apart.length = 0; nearer(S, go, zoomed);
+    // (and slid on as well: the page tells the pattern from another tile then, and the picture is drawn by the name that it had)
+    if (slid) { stands(S, go, 40); S.say('pointerdown', 1, [600, 440]); for (let k = 1; k <= 14; k++) { S.say('pointermove', 1, [600 + 20 * k, 440 - 7 * k]); go(S, 1); } asked.length = S.said.apart.length = 0; S.say('pointerup', 1, [880, 342]); } stands(S, go, 40);
+    const n = S.told.parts?.length, apart = S.said.apart.filter(({ finer }) => finer > 1), unit = 2 / (0.47 * 580); assert.ok(n && apart.length === n && asked.length === n, `${says}: ${n} parts, ${apart.length} painted, asked about ${asked.length} places`);
+    asked.forEach((_, i) => { const [x, y] = apart[i].spots.at(i - n); assert.ok(Math.hypot(x - 290, y - 290) < 1e-6, `${says}: it was asked about the middle of part ${i + 1}, and that lies ${x - 290}, ${y - 290} px beside`); });
+    for (const { px } of apart) assert.ok(Math.abs(px[0] / unit - (1 + 0.15 * (n + 1))) < 1e-6 && px[1] === 0, `${says}: ${px[0] / unit} px of the picture, and ${1 + 0.15 * (n + 1)} is their mean`);
   }
 });
 
