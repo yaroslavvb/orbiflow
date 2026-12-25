@@ -9,34 +9,29 @@ import { follower, none, pixels, trail } from './trail.js';
 const turnPerPixel = Math.PI / 520;
 
 // How many notches of a mouse's wheel an event is, up counting as more, and 0 for two fingers.
-// Browsers still give the older count of 120 to a notch, however many pixels they make of one: 4 in
-// Chrome on a Mac, 100 on Windows. Two fingers have three of it to a pixel, but for the rounding. A
-// quick notch on a Mac can be 40.0024 pixels, so where the count is whole the fingers' is exact.
-// With Shift a wheel can come sideways.
-function notches(e) {
-  const way = e.deltaY || !e.shiftKey ? 'Y' : 'X';
-  const count = e['wheelDelta' + way] ?? 0;
-  const slack = count % 120 ? Math.max(1.5, Math.abs(count) / 20) : 0;
-  const fingers = !e.deltaMode && Math.abs(count + 3 * e['delta' + way]) <= slack;
-  return fingers ? 0 : clamp(count / 120, -3, 3);
-}
-// A modifier decides first. Once the fingers start a slide, its momentum packets can look like
-// anything, so they stay a slide. Whatever goes sideways is one too.
-function wheelAction(e, sliding) {
-  if (e.ctrlKey || e.metaKey || e.altKey) return 'zoom';
-  if (e.shiftKey) return 'turn';
-  return sliding || e.deltaX || !notches(e) ? 'pan' : 'zoom';
+// Browsers also give an older count of 120 to a notch, be it the 4 pixels of Chrome on a Mac or the
+// 100 of Windows, and a multiple of that for a quick one. Two fingers have exactly three to a
+// pixel, or more where the page is magnified. With Shift a wheel can come sideways.
+function notches({ deltaMode, shiftKey, deltaX, deltaY, wheelDeltaX, wheelDeltaY }) {
+  const sideways = shiftKey && !deltaY;
+  if (deltaX && !sideways) return 0;
+  const [delta, count = 0] = sideways ? [deltaX, wheelDeltaX] : [deltaY, wheelDeltaY];
+  const [size, fingers] = [Math.abs(count), 3 * Math.abs(delta)];
+  const broken = size + 2 < 0.8 * fingers || size > 4.5 * fingers; // a part of a notch
+  return deltaMode || (size % 120 ? broken : size !== fingers) ? clamp(count / 120, -3, 3) : 0;
 }
 
 export function wheel(canvas, emit, touch, midpoint) {
   const slide = trail();
   const soft = follower();
-  let asked, pivot, pinch, coast, slideEnd, quietEnd;
-  const left = () => sum(asked, soft.left());
+  const even = follower(3); // for the notches of a mouse, which come one by one
+  let asked, spun, pivot, pinch, coast, slideEnd, quietEnd;
+  const left = () => [asked, spun, soft.left(), even.left()].reduce(sum);
   const ask = (turn, zoom) => (asked = sum(asked, [0, 0, turn, zoom]));
   function stop() {
-    asked = none;
+    asked = spun = none;
     soft.clear();
+    even.clear();
     slide.start(0, none);
     pinch = coast = null;
     slideEnd = quietEnd = 0;
@@ -62,15 +57,21 @@ export function wheel(canvas, emit, touch, midpoint) {
     const y = e.deltaY * unit;
     if (!x && !y) return;
     coast = null;
-    const sliding = t <= slideEnd;
-    const action = wheelAction(e, sliding);
-    slideEnd = action === 'pan' ? t + 120 : 0;
+    // A pinch comes with Ctrl, in small steps that each count as a notch.
+    const steps = notches(e);
+    const pinched = steps && e.ctrlKey && !e.deltaMode;
+    // Once the fingers start a slide, its momentum packets can look like anything, and a key
+    // that comes down meanwhile is about something else. So they stay a slide.
+    const sliding = t <= slideEnd && !pinched;
+    const zooms = !sliding && (e.ctrlKey || e.metaKey || e.altKey || (steps && !e.shiftKey));
+    const turns = !sliding && !zooms && e.shiftKey;
+    slideEnd = zooms || turns ? 0 : t + 120;
     pivot = locate(canvas, e);
-    const turned = e.ctrlKey && !e.deltaMode ? 0 : notches(e); // a pinch comes as small steps with Ctrl
-    if (action === 'turn') ask(turned ? (-turned * Math.PI) / 12 : (y || x) * turnPerPixel, 0);
-    else if (action === 'zoom') {
-      ask(0, turned ? 0.14 * turned : clamp(-(y || x) * (e.ctrlKey ? 0.01 : 0.002), -0.7, 0.7));
-    } else {
+    if (steps && !sliding && !pinched)
+      spun = sum(spun, turns ? [0, 0, (-steps * Math.PI) / 12, 0] : [0, 0, 0, 0.14 * steps]);
+    else if (turns) ask((y || x) * turnPerPixel, 0);
+    else if (zooms) ask(0, clamp(-(y || x) * (e.ctrlKey ? 0.01 : 0.002), -0.7, 0.7));
+    else {
       // The fingers went the way of the first event in the time before it.
       const { place } = slide.marks().at(-1);
       if (!sliding) slide.add(t - 8, place);
@@ -133,10 +134,11 @@ export function wheel(canvas, emit, touch, midpoint) {
     const [from, to, took] = slide.read(now);
     const further = glide(coast, ms - took);
     const way = [asked, wayOf(from, to), further.way].reduce(sum);
-    [asked, coast] = [none, further.rest];
-    const shown = soft.step(way, ms, reducedMotion() ? 0 : 24);
+    const slow = reducedMotion() ? 0 : 1;
+    const shown = sum(soft.step(way, ms, 24 * slow), even.step(spun, ms, 52 * slow));
+    [asked, spun, coast] = [none, none, further.rest];
     if (pixels(shown)) emit({ at: pivot, way: shown, holds: true, runs: true, source: 'wheel' });
-    return !!coast || !soft.rests();
+    return !!coast || !soft.rests() || !even.rests();
   }
   function askInMiddle(turn, zoom) {
     pivot = midpoint();

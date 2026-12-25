@@ -58,13 +58,14 @@ export function trail(kept = 100) {
 export const none = [0, 0, 0, 0];
 export const pixels = ([x, y, angle, zoom]) => Math.hypot(x, y, 800 * angle, 800 * zoom);
 
-// The picture comes after the hand through two stages, and each holds back a part of the
+// The picture comes after the hand through some stages, and each holds back a part of the
 // way. So the picture starts, stops and turns round softly, and its steps are even where
 // the reports of the hand are not.
-export function follower() {
-  let stages = [none, none]; // the way that is still to go
-  const left = () => sum(...stages);
-  const clear = () => (stages = [none, none]);
+export function follower(count = 2) {
+  const empty = Array(count).fill(none);
+  let stages = empty; // the way that is still to go
+  const left = () => stages.reduce(sum);
+  const clear = () => (stages = empty);
   return {
     left,
     clear,
@@ -73,11 +74,12 @@ export function follower() {
     // stage lets two thirds of its way go in the time `slow`.
     step(way, ms, slow) {
       const part = -Math.expm1(-ms / slow);
-      const waiting = sum(stages[0], way);
-      const through = times(part, waiting);
-      const next = sum(stages[1], through);
-      const shown = times(part, next);
-      stages = [minus(waiting, through), minus(next, shown)];
+      let shown = way;
+      stages = stages.map((kept) => {
+        const waiting = sum(kept, shown);
+        shown = times(part, waiting);
+        return minus(waiting, shown);
+      });
       // The last thousandth of a pixel goes at once, or this would never end.
       const rest = left();
       if (pixels(rest) > 1e-3) return shown;

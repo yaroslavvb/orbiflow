@@ -403,6 +403,13 @@ await probe(async (open) => {
     await desk.locator('[data-chart]').evaluateAll((keys) => keys.map((k) => k.dataset.chart)),
     ['disc', 'log', 'band', 'klein'],
   );
+  // The arrows go from one to the next, and Escape back to the key.
+  await desk.focus('[data-chart="disc"]');
+  await desk.keyboard.press('ArrowDown');
+  assert.equal(await desk.evaluate(() => document.activeElement.dataset.chart), 'log');
+  await desk.keyboard.press('Escape');
+  assert.equal(await desk.evaluate(() => document.activeElement.id), 'view');
+  await desk.click('#view');
   await desk.click('[data-chart="disc"]');
   // Time + Color goes with the prints that stand still. The keys beside it keep their places, or a
   // press where View stood would open Layers.

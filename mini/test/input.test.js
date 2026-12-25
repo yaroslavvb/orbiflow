@@ -4,51 +4,86 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { charts } from '../charts.js';
 import { trail } from '../input/trail.js';
-import { ORIGIN, mul, placeOf, total } from '../math.js';
+import { ORIGIN, mul, near, placeOf, total } from '../math.js';
 import { pacing } from '../timing.js';
 import { decode, encode } from '../viewer/link.js';
 import { close, dice, load, sampleFor, screens, stand, tick } from './kit.js';
 
 // One notch of a mouse's wheel, away from the hand, as Chrome on a Mac tells of it.
 const notch = { deltaY: -4.000244140625, wheelDeltaY: 120 };
+// A step of two fingers down a trackpad, on a page that is magnified so many times.
+const finger = (pixels, magnified = 1) => ({
+  deltaY: pixels / magnified,
+  wheelDeltaY: Math.trunc(-3 * pixels),
+});
+const slide = [1, 3, 8, 15, 22, 30, 40, 36, 24, 12, 5, 2];
 
-test('a notch of a mouse zooms, whatever a browser makes of it, and two fingers slide', () => {
+// What some events do, each so many ms after the one before.
+function deed(events, { gap = 16, more = {} } = {}) {
   const { eye, step, send } = stand(load('#k=*642&paused=1'));
-  const after = (event) => {
-    const { zoom, matrix } = eye.pose();
-    step(60);
-    send('wheel', { deltaX: 0, ...event });
-    step(60);
-    const now = eye.pose();
-    return [Math.log(now.zoom / zoom), String(now.matrix) !== String(matrix)];
+  const [start, { turned }] = [eye.pose(), eye.view()];
+  const zooms = [];
+  let time = 0;
+  const all = events.map((event) => ({ ...event, ...more }));
+  for (let picture = 0; picture < 60 + (all.length * gap * 60) / 1000; picture++) {
+    while (all.length && time <= (picture * 1000) / 60) {
+      send('wheel', all.shift());
+      time += gap;
+    }
+    step();
+    zooms.push(Math.log(eye.pose().zoom / start.zoom));
+  }
+  const { matrix } = eye.pose();
+  return {
+    zoom: zooms.at(-1),
+    zooms,
+    moved: !near(matrix, start.matrix, 1e-9),
+    turned: eye.view().turned - turned,
   };
-  const one = after(notch)[0];
-  close(one, 0.14, 'Chrome on a Mac', 1e-3);
+}
+
+test('a notch of a mouse zooms by 15 %, as Chrome, Firefox and Windows tell of it', () => {
   for (const [name, event, notches] of [
-    ['a quick turn on a Mac', { deltaY: 40.0024, wheelDeltaY: -120 }, -1],
+    ['a Mac', notch, 1],
+    ['a Mac, the page at 110 %', { deltaY: 3.6365, wheelDeltaY: -109 }, -109 / 120],
+    ['a quick one there', { deltaY: 40.0024, wheelDeltaY: -120 }, -1],
+    ['a spin', { deltaY: 413.79, wheelDeltaY: -1200 }, -3],
     ['Windows', { deltaY: -100, wheelDeltaY: 120 }, 1],
-    ['Windows, magnified', { deltaY: 80, wheelDeltaY: -120 }, -1],
+    ['Windows, the page at 125 %', { deltaY: 80, wheelDeltaY: -96 }, -96 / 120],
     ['a fine wheel', { deltaY: -12.5, wheelDeltaY: 15 }, 1 / 8],
     ['Firefox', { deltaMode: 1, deltaY: 3, wheelDeltaY: -120 }, -1],
-    ['nine notches at once', { deltaY: -36.0022, wheelDeltaY: 1080 }, 3],
   ])
-    close(after(event)[0], notches * one, name, 1e-3);
-  // Fingers have three counts to a pixel, also where these make whole notches.
-  for (const deltaY of [0.25, 1.5, 40, -80, 120, -400]) {
-    const [zoomed, slid] = after({ deltaY, wheelDeltaY: Math.trunc(-3 * deltaY) });
-    close(zoomed, 0, String(deltaY));
-    assert.ok(slid, String(deltaY));
-  }
+    close(deed([event]).zoom, 0.14 * notches, name, 1e-4);
+  for (const event of [notch, { deltaX: -4.000244140625, wheelDeltaX: 120 }])
+    close(Math.abs(deed([event], { more: { shiftKey: true } }).turned), Math.PI / 12, 'with Shift');
 });
 
-test('with Shift a notch turns by 15 degrees, also where it comes sideways', () => {
-  for (const event of [notch, { deltaX: -4.000244140625, wheelDeltaX: 120 }]) {
-    const { eye, step, send } = stand(load('#k=*642&paused=1'));
-    const { turned } = eye.view();
-    send('wheel', { ...event, shiftKey: true });
-    step(60);
-    close(Math.abs(eye.view().turned - turned), Math.PI / 12, JSON.stringify(event), 1e-3);
+test('notches that come one by one make an even zoom', () => {
+  const steps = deed(Array(14).fill(notch), { gap: 80 }).zooms.map((z, i, all) => z - (all[i - 1] ?? 0));
+  const steady = steps.slice(24, 60);
+  assert.ok(Math.min(...steady) > 0.8 * Math.max(...steady), steady.map((x) => x.toFixed(3)).join(' '));
+});
+
+test('two fingers slide, also on a page that is magnified', () => {
+  for (const magnified of [1, 1.05, 1.1, 1.2, 1.25, 1.4, 2, 3, 4])
+    for (const way of [1, -1]) {
+      const { zoom, moved, turned } = deed(slide.map((pixels) => finger(way * pixels, magnified)));
+      assert.deepEqual([zoom, moved, turned], [0, true, 0], magnified + ' times');
+    }
+  for (const pixels of [0.25, 1.5, 40, -80, 120, -400]) close(deed([finger(pixels)]).zoom, 0, String(pixels));
+});
+
+test('a key that comes down while a slide runs out is not about it, and a pinch is', () => {
+  const coast = [18, 14, 11, 8, 6, 4, 3, 2, 1];
+  for (const key of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey']) {
+    const { zoom, turned } = deed([
+      ...slide.map((p) => finger(p)),
+      ...coast.map((p) => ({ ...finger(p), [key]: true })),
+    ]);
+    assert.deepEqual([zoom, turned], [0, 0], key);
   }
+  const pinch = { deltaY: -2.5, wheelDeltaY: 120, ctrlKey: true };
+  close(deed([...slide.map((p) => finger(p)), ...Array(8).fill(pinch)]).zoom, 0.2, 'a pinch');
 });
 
 test('wheel and trackpad actions stay distinct across all projections', () => {
@@ -62,7 +97,7 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
     close(eye.pose().zoom, start.zoom);
     step(10);
     send('wheel', notch);
-    step(45);
+    step(90);
     assert.ok(eye.pose().zoom > start.zoom, id);
     const zoomed = eye.pose();
     send('wheel', { deltaY: 20, shiftKey: true });

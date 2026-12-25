@@ -28803,14 +28803,20 @@ By principle: 0, every surface, print, chart and pace, and not the views of the 
 - 15:10: Chrome on a Mac, Mini build `f668ca03`, on Spacesheep: `*642`. In order: the Clocks, the Pebbles, the Jets and the Clocks on the disc, then the Band chosen for the Jets, then the Quotient, the Clocks and the Jets on the band, four times to and fro, and the Quotient again. No view was chosen after the band. Nearest episode 41509.
 - 15:12: the same page, `ooo`, a wheel. Nearest episode 41520.
 
-**Class.** 1. What the wheel of a mouse does, as every browser tells of it, with and without Shift. 2. A key keeps its place: every key of the toolbar, over every print.
+- His mouse, as the full app wrote it down that day (episodes 41321 to 41339): a slow notch is 4 px, and a quick spin comes in steps of 43, 414 or 565 px, one to a picture.
+
+**Class.** 1. What the wheel of a mouse and two fingers on a trackpad do, as Chrome, Firefox and Windows tell of them, with and without a key, on a page of any size. 2. A key keeps its place: every key of the toolbar, over every print.
 
 **Built.**
 
-- **A notch zooms**, by 15 %, about the place under the pointer, and with Shift it turns by 15°, as in the full app. Mini knew a wheel by the size of its step in pixels, and Chrome on a Mac makes four pixels of a notch, so it was taken for two fingers. It goes by the older count now, 120 to a notch, that every browser still gives; two fingers have three of it to a pixel.
+- **A notch zooms**, by 15 %, about the place under the pointer, and with Shift it turns by 15°, as in the full app. Mini knew a wheel by the size of its step in pixels, and Chrome on a Mac makes four pixels of a notch, so it was taken for two fingers. It goes by the older count now, 120 to a notch, that browsers still give; two fingers have three of it to a pixel. Notches that come one by one make an even zoom, through three stages of 52 ms as in the full app.
+- **A slide stays a slide** when Cmd, Ctrl or Shift comes down while it runs out, as in the full app since his note of Wed 9 Dec, 10:31.
 - **View and Layers keep their places.** No print is tied to the band. But the Pebbles and the Quotient stand still, so Time + Color has nothing to offer there; its key went away and the two beside it moved into its place. A press where View had stood opened Layers, and no view could be chosen. The place stays empty now, as in the full app.
+- **In the list of views the arrow down goes to the next one.** It opened the settings and lost the keyboard's place.
 
-**How it was checked.** Two new unit tests send the notch of Chrome on a Mac (slow and quick), of Windows (also magnified), of Firefox and of a fine wheel, and the steps of two fingers, 40 pixels among them. The browser probe of Mini's view looks where the keys stand over all four prints, and fails on the page before.
+**How it was checked.** Unit tests send the notch of Chrome on a Mac (slow, quick, and his spin), of Windows, of Firefox and of a fine wheel; two fingers on a page that a pinch has magnified up to four times; a key and a pinch in the middle of a slide. The browser probe of Mini's view looks where the keys stand over all four prints, and fails on the page before. A second reader found the magnified page: my first rule zoomed there under two fingers.
+
+**Left.** At another size of the page (Cmd and +) a quick spin of a mouse slides now and then, in the full app too. A mouse's tool that sends whole lines, exactly 40 px a notch, is taken for two fingers.
 
 **Not tried.** A real mouse; Safari, which tells of a mouse as of two fingers, so there a wheel slides the picture in Mini as in the full app; Firefox itself.
 
