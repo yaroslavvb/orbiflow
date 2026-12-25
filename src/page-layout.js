@@ -100,7 +100,8 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     const changed = tab !== page.layout.mainTab || big.parentElement !== slotMain;
     page.layout.mainTab = tab;
     if (tab === 'pattern') print.unpainted = false;
-    if (big.parentElement !== slotMain) { disc.letGo(); slotSmall.append(small); slotMain.append(big); }
+    // (a throw ends here: the Pattern's stage is laid for the figure from now on, and there it went on out of sight, by hundreds of units in a second)
+    if (big.parentElement !== slotMain) { disc.stop(); disc.letGo(); slotSmall.append(small); slotMain.append(big); }
     if (cutBtnEl.parentElement !== big) big.prepend(cutBtnEl);
     workEl.dataset.main = tab;
     if (barEl) barEl.dataset.main = tab;
