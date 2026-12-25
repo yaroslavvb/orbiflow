@@ -2,7 +2,7 @@
 // Draws K camera moments through the exposure (at full size for K=1, or in small FBOs for K>=2, whose size
 // is the card's: plan-surface.js), then gathers them along screen-space motion vectors rendered by HULL_VS/HULL_FS.
 
-import { GLSL_HEAD, QUAD_VS, ENCODE_PREMUL_GLSL as SRGB_GLSL, bindTex2D, setTexParams } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, bindTex2D, setTexParams } from './gl-utils.js';
 import { momentSize } from './plan-surface.js';
 
 const DMAX = 1024;      // max encoded motion displacement (16-bit signed: 1/32 px resolution)
@@ -49,16 +49,33 @@ void main() {
   o = vec4(hi.x, lo.x, hi.y, lo.y) / 255.0;
 }`;
 const FULL_VS = QUAD_VS;
+/**
+ * What is added up is the light that is seen: that of a moment's picture as it lies over the page's ground. Behind the canvas is that ground, and the browser lays the canvas over it in the screen's own
+ * numbers. Until Thu 24 Dec 2026 the light of the canvas alone was added up, with how much of a pixel it had covered, and the ground was mixed into that as numbers: where a red rim passed over the bare
+ * ground it was too dark by 40 to 50 of 255 at the outer end of its smear (found by the check of a drag beside the light of 72 sharp pictures).
+ *   seen(t)        a pixel of the canvas (premultiplied, the screen's numbers) -> the light there over the ground, and how much of it the canvas covers
+ *   asCanvas(s)    that light -> the pixel of the canvas that shows it, over the ground. What did not move is again what it was, a soft edge and an end that fades among it
+ */
+const SEEN = `uniform vec3 uGround;
+vec4 seen(vec4 t) { return vec4(srgbToLin(t.rgb + (1.0 - t.a) * uGround), t.a); }
+vec4 asCanvas(vec4 s) {
+  float a = clamp(s.a, 0.0, 1.0);
+  if (a <= 1e-4) return vec4(0.0);
+  return vec4(clamp(linToSrgb(s.rgb) - (1.0 - a) * uGround, 0.0, 1.0), a);
+}`;
 const ADD_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc; out vec4 o;
 ${SRGB_GLSL}
-void main() { o = toLinPremul(texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0)); }`;
+${SEEN}
+void main() { o = seen(texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0)); }`;
 const PRESENT_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc; uniform vec2 uInv; uniform float uScale; out vec4 o;
 ${SRGB_GLSL}
-void main() { o = encodePremul(texture(uSrc, gl_FragCoord.xy * uInv) * uScale); }`;
+${SEEN}
+void main() { o = asCanvas(texture(uSrc, gl_FragCoord.xy * uInv) * uScale); }`;
 const GATHER_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc; uniform highp sampler2D uWay;
 uniform vec2 uInv; uniform vec2 uSmall; uniform vec2 uSpan; uniform int uTaps; uniform float uScale; uniform int uLinear; uniform int uEncode;
 out vec4 o;
 ${SRGB_GLSL}
+${SEEN}
 vec2 wayAt(ivec2 p) {
   vec4 t = texelFetch(uWay, p, 0);
   vec2 u = floor(t.xz * 255.0 + 0.5) * 256.0 + floor(t.yw * 255.0 + 0.5);
@@ -79,9 +96,9 @@ void main() {
     vec4 t = texture(uSrc, px * uInv);
     if (uEncode == 1) {
       vec4 s = t * uScale;
-      o = uLinear == 1 ? encodePremul(s) : s;
+      o = uLinear == 1 ? asCanvas(s) : s;
     } else {
-      o = (uLinear == 1 ? t : toLinPremul(t)) * uScale;
+      o = (uLinear == 1 ? t : seen(t)) * uScale;
     }
     return;
   }
@@ -90,10 +107,10 @@ void main() {
   for (int i = 0; i < ${MAX_TAPS}; i++) {
     if (i >= uTaps) break;
     vec4 t = texture(uSrc, (px + mix(uSpan.x, uSpan.y, (float(i) + 0.5) / n) * d) * uInv);
-    acc += uLinear == 1 ? t : toLinPremul(t);
+    acc += uLinear == 1 ? t : seen(t);
   }
   vec4 lin = acc * (uScale / n);
-  o = uEncode == 1 ? encodePremul(lin) : lin;
+  o = uEncode == 1 ? asCanvas(lin) : lin;
 }`;
 
 /**
@@ -220,6 +237,7 @@ export function createGuard(watch = 60, late = 5, calm = 300) {
  *   B.hull(cam, VPs)        the small drawing of the ways is begun (cam: the eye now, VPs: the eye when the shutter
  *                           opened); after it the caller draws every surface with B.prog (uBall, then its mesh)
  *   B.gather(taps, K, small)  the smear is made, onto the canvas, of the K moments (small: were they drawn small?)
+ *   B.ground                the colour of what is behind the canvas on the page, three numbers of 0 to 1: the caller says it
  */
 export const BLUR3_PROGRAM_SPECS = [
   [HULL_VS, HULL_FS],
@@ -232,7 +250,7 @@ export function createBlur3(gl, compile, opts = {}) {
   const perfHooks = opts && opts.perf ? opts.perf : null;
   const count = (name) => { if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount(name, 1); };
   const deferPrograms = !!(opts && opts.deferPrograms);
-  const B = { ok: false, small: false, many: false, perMoment: false, large: false, prog: null, w: 0, h: 0, mw: 0, mh: 0, widest: 0 };
+  const B = { ok: false, small: false, many: false, perMoment: false, large: false, prog: null, w: 0, h: 0, mw: 0, mh: 0, widest: 0, ground: [0, 0, 0] };
   let gather = null, adder = null, present = null;
   let progsAttached = false, capsInited = false, syncFailed = false;
   let fine = false, samples = 0, tri = null;
@@ -388,7 +406,7 @@ export function createBlur3(gl, compile, opts = {}) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, sumFbo);
       blendMoment(k);
       gl.bindTexture(gl.TEXTURE_2D, little);
-      gl.useProgram(adder.p); gl.bindVertexArray(tri);
+      gl.useProgram(adder.p); gl.bindVertexArray(tri); gl.uniform3fv(adder.u.uGround, B.ground);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       count('fboPasses');
       gl.bindTexture(gl.TEXTURE_2D, null);
@@ -432,7 +450,7 @@ export function createBlur3(gl, compile, opts = {}) {
     gl.uniform1i(u.uTaps, n);
     gl.uniform2f(u.uInv, 1 / B.mw, 1 / B.mh); gl.uniform2f(u.uSmall, 1, 1);
     gl.uniform2f(u.uSpan, -0.5, 0.5); gl.uniform1f(u.uScale, 1);
-    gl.uniform1i(u.uLinear, 0); gl.uniform1i(u.uEncode, 0);
+    gl.uniform1i(u.uLinear, 0); gl.uniform1i(u.uEncode, 0); gl.uniform3fv(u.uGround, B.ground);
     drawGather(waySmall, little, 'fboPasses');
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
@@ -443,7 +461,7 @@ export function createBlur3(gl, compile, opts = {}) {
     gl.viewport(0, 0, B.w, B.h);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.useProgram(present.p); gl.bindVertexArray(tri);
-    gl.uniform2f(u.uInv, 1 / B.w, 1 / B.h); gl.uniform1f(u.uScale, 1 / K);
+    gl.uniform2f(u.uInv, 1 / B.w, 1 / B.h); gl.uniform1f(u.uScale, 1 / K); gl.uniform3fv(u.uGround, B.ground);
     bindTex2D(gl, sum, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     count('blurPasses');
@@ -462,6 +480,7 @@ export function createBlur3(gl, compile, opts = {}) {
     // when segmented hulls already encode one K-th step per segment, spanDiv is 1)
     gl.uniform2f(u.uSpan, -0.5 / spanDiv, 0.5 / spanDiv); gl.uniform1f(u.uScale, 1 / K);
     gl.uniform1i(u.uLinear, small && K >= 2 ? 1 : 0); gl.uniform1i(u.uEncode, 1);
+    gl.uniform3fv(u.uGround, B.ground);
     drawGather(way, !small ? shot : K < 2 ? little : sum, 'blurPasses');
     gl.enable(gl.DEPTH_TEST);
   };

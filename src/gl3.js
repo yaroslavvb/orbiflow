@@ -1058,7 +1058,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (fig.pi > 0) { gl.uniform4f(u.uBall, 0, 0, 0, 0); gl.bindVertexArray(pvao); gl.drawElements(gl.TRIANGLES, fig.pi, gl.UNSIGNED_INT, 0); }
     drawHullSpheres(beadMesh, cachedBeads, prevBeads, false, usePosePrev, u);
   }
+  /** What is behind the canvas: the page's own ground (page.css, --ground). */
+  const GROUND = { dark: [19 / 255, 19 / 255, 23 / 255], light: [1, 1, 1] };
   function expose(start, K, taps, small, usePosePrev = false) {
+    blur.ground = S.theme.ink[0] > 0.5 ? GROUND.dark : GROUND.light;
     if (small && K >= 2 && !usePosePrev && blur.perMoment) {
       // Per-moment arc-hull gather in linear RGBA16F: each moment k smears ONLY its own picture along its own
       // local 1/K velocity (no cross-time depth overwriting on turning flanks, no chord sagitta gaps at tips).
