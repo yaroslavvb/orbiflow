@@ -354,7 +354,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function unfold(frame) {
     if (!frame && isShut() && journey) changes();
     // (shut, the Pattern stays where the hand had it. And from the end the way back begins where that stands, whatever was done on the way there)
-    if (!frame || (journey?.tile === 1 && frame.tile < 1)) hand = frame && hand && isDonut() ? goesOn() : null;
+    // (the donut's tile keeps the hand's part from there, but where it is to stand folded at once: it lay flat in the middle of the pane, and leapt to that place as it came to lie there)
+    if (!frame || (journey?.tile === 1 && frame.tile < 1)) hand = frame?.t === 0 && hand && isDonut() ? goesOn() : null;
     journey = frame;
     // (Plain, the page's own figure is drawn bare, and has a sheet only while it is open: reset)
     if (plain() && isPainted(printedShape(page.view.m)) && !shape === !!frame) reset(page.print.torusMode, zoom);

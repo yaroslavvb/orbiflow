@@ -332,6 +332,10 @@ test('it holds the open tile and its copies, and neither the figure nor the Patt
   const R = openSheet('3333', { tile: 0.8 }); drag(R, A, B)(); R.frames(90);
   R.toEnd(); R.frames(3); R.fromEnd(0, 0.4); R.frames(2);
   assert.deepEqual([R.told.t, R.print.hand, R.disc.moving()], [0.4, null, false]);
+  // (and the donut's tile, which has the hand's part from the end on, comes to lie in the middle again and not beside it)
+  const D = openSheet('o', { tile: 0.8 }); drag(D, A, B)(); D.frames(90);
+  D.toEnd(); D.frames(3); D.fromEnd(0, 0.4); D.frames(2); D.way(0, 0); D.frames(2);
+  assert.deepEqual([D.told.t, D.told.hand, D.print.hand], [0, null, null]);
   // (Plain has no Pattern at the end, and the hand is its to the last)
   const P = openSheet('3333', { mode: 'plane', tile: 0.9 }); P.way(0, 1); P.frames(2);
   assert.equal(P.parts.openHand.on(), true); drag(P, A, B)(); assert.ok(far(P) > 0.1);
