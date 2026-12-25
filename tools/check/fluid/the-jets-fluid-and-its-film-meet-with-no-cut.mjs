@@ -74,12 +74,11 @@ async function leakOn(views, words) {
     const { ctx, page } = await open(contextOf(pickDevices(id)[0]), hash + '&paused=1', true, true);
     const done = await solvedAtOnce(page);
     const r = done ? await filmLeak(page) : { why: 'the solve did not end' };
-    const line = r.why ? `${what}: ${r.why}` : `${what}: the fluid's own picture a period apart, ${r.hidden.map(f2).join(', ')} after a period with the film hidden and ${r.shown.map(f2).join(', ')} after one with it shown (of 255; the picture's mean colour ${f2(r.lit)})`;
+    const line = r.why ? `${what}: ${r.why}` : `${what}: the fluid's own picture a period apart, ${r.hidden.map(f2).join(', ')} after a period with the film hidden and ${r.shown.map(f2).join(', ')} after one with it shown, and half a period apart ${f2(r.half)} (of 255; the picture's mean colour ${f2(r.lit)})`;
     said.push(line);
-    // (the first film gave 20.0 to 28.2 after a period with it shown, against 4.8 to 8.9 with it hidden; this 2.1 to 6.8
-    // against 3.3 to 8.5. A ball's fluid comes round less truly: up to 16 with the film hidden)
+    // (the first film gave 20.0 to 28.2 after a period with it shown, against 4.8 to 8.9 with it hidden. The one flow comes round to 0.1 to 4.3 either way)
     const mean = r.why ? 0 : r.hidden.reduce((x, y) => x + y, 0) / r.hidden.length;
-    if (r.why || !(r.lit > 2 && mean > 0.2 && Math.min(...r.shown) <= 1.5 * mean + 1)) bad.push(line);
+    if (r.why || !(r.lit > 2 && r.half > 1 && Math.min(...r.shown) <= 1.5 * mean + 1)) bad.push(line);
     // (and the film is shown again when the measure ends)
     await waitFrames(page, 4);
     const t = await filmOf(page);

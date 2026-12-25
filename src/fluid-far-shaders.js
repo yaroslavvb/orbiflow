@@ -25,9 +25,9 @@ ${ring}
 const CIRCLE_GLSL = `
 vec2 placeOnCircle(float i, float ring) { float a = 0.5235987756 * (i + 0.5 * ring + 0.25); return (ring + 0.5) / 5.0 * vec2(cos(a), sin(a)); }`;
 
-// ---- a flat piece, and one of the hyperbolic plane. (The sheet is so small that few of a card's cores are at it, and each of them has its programs for
-// itself: one for both kinds that asked at every reading which it was took four times as long on an M5's card, and one that waited for each place before
-// it read there eight times: together 0.5 ms of a step, Fri 25 Dec 2026)
+// ---- a flat piece, and one of the hyperbolic plane: a program for each. (The sheet is so small that few of a card's cores are at it. On an M5's card one for both
+// that asked at every reading which it was took four times as long, and one that waited for each place before it read there eight times: 0.70 ms of a
+// step, where these take 0.12. Fri 25 Dec 2026)
 
 const FLAT_GLSL = `
 uniform int uRes;

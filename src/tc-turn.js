@@ -228,8 +228,8 @@ export function turnPage(group, turn, radius = 0) {
 // than the last: after TURN_SOLVE.flow periods a second film is a tenth and less from the first (tools/jets-turn.mjs). The ink asks for
 // nothing of that and costs the most, so it stands still under the bar until the flow is there, and then follows for the periods `ink`: what its own
 // film needs, and the rest to come in.
-// The fluid is run at several steps to a frame for it, as many as the frames can take and stay on time; of the flow alone `light` times as many, for such a
-// step costs a fifth of a whole one at the most.
+// The fluid is run at several steps to a frame for it, as many as the frames can take and stay on time; of the flow alone `light` times as many. (Such a
+// step costs a tenth of a whole one where the ink is dear and three quarters where it is not, as on an M5's card: the pace finds what either can bear.)
 export const TURN_SOLVE = Object.freeze({ rate: 60, flow: 3, ink: 1.5, light: 3, ramp: 0.6, standMs: 350 });
 
 /** How many steps of the fluid the solve takes, for a period in seconds; and with how many of them left the ink begins to flow. */
