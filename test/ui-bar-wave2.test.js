@@ -1,5 +1,5 @@
 // Isolated Wave 2 unit tests for:
-//   1. n-1213-082025 (+ n-1213-125451, n-1214-142406): Colour button order & no green dot
+//   1. n-1213-082025 (+ n-1213-125451, n-1214-142406): Colour button order & no green dot; n-1224-110313: every key of the row keeps its place
 //   2. n-1213-115904: Typed dot '.' -> central dot '•' across rosettes without breaking multi-digit '.' separators
 //   3. n-1214-131922 (+ n-1214-132424): Conway cost '$x.xx' formatter, hover tooltip, and narrow-box fallback
 //   4. n-1214-090301: Inline Poincaré-disk SVG favicon & build.mjs <link> allowlist guard
@@ -26,17 +26,27 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 // ------------------------------------------------------------------ 1. Colour button order & no green dot
-test('n-1213-082025: #print-tc has no green dot and sits between #views-key and #dec/#info-btn, keeping printTcEl.hidden', () => {
+test('n-1213-082025: #print-tc has no green dot and sits between #views-key and #info-btn, keeping printTcEl.hidden', () => {
   const html = read('src/page.template.html');
   const css = read('src/page.css');
   const ui = uiSrc();
   const bar = html.slice(html.indexOf('<div class="win-bar">'), html.indexOf('id="print-menu"'));
   const keys = [...bar.matchAll(/<button class="btn-icon[^"]*" type="button" id="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(keys, ['print-pick', 'views-key', 'print-tc', 'dec', 'info-btn']);
+  // (the scissors stood before the ⓘ until his note of Thu 24 Dec 2026, 11:03: "I need a better location for the cut button, so I can always activate it")
+  assert.deepEqual(keys, ['dec', 'print-pick', 'views-key', 'print-tc', 'info-btn']);
   assert.doesNotMatch(css, /\.print-tc[^{]*::(before|after)/, 'no green dot pseudo-element');
   assert.doesNotMatch(ui, /printTcEl\.dataset\.on/, 'no data-on toggle');
   assert.ok(ui.includes("printTcEl.hidden = (!!m && m.kind === 'B') || !takesTc(kind);"), 'preserves hidden wiring for clocks/scrolls tests');
-  assert.match(css, /\.work\[data-main="pattern"\] \.print-tc\[hidden\] \{ display: inline-grid !important; visibility: hidden; \}/);
+  assert.match(css, /^\.win-bar \.print-tc\[hidden\] \{ display: inline-grid !important; visibility: hidden; \}/m);
+});
+
+test('n-1224-110313: a key of the row that is not offered goes out of sight and leaves its place: no rule of the page takes one out of the row, nor the pencil from beside the key that pauses', () => {
+  const css = read('src/page.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  // (the element a selector is about is its last part: "#views-key .views-q" is about a drawing in the key)
+  const key = /(?:#dec|#print-pick|#views-key|#print-tc|#info-btn|#draw-btn|\.print-tc|\.btn-scissors|\.draw-toggle)(?![\w-])[^\s>+~]*$/;
+  const out = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , does]) => /display:\s*none/.test(does)).flatMap(([, where]) => where.split(/,(?![^(]*\))/)).map((s) => s.trim()).filter((s) => key.test(s));
+  assert.deepEqual(out, ['.jet-lab #draw-btn'], 'the Jets\' lab, which has none of the page\'s keys, is the only place without them');
+  assert.match(css, /^\.stage-tools \.draw-toggle\[hidden\] \{ display: inline-grid !important; visibility: hidden; \}/m, 'the pencil that a print has not keeps its place too');
 });
 
 // ------------------------------------------------------------------ 2. Dot -> central dot •

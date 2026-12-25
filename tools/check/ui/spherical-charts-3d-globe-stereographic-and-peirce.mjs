@@ -13,7 +13,7 @@ section('spherical charts: 3D globe, stereographic, and Peirce quincuncial', asy
     const f = document.getElementById('custom-in').getBoundingClientRect();
     const overlap = (a, q) => !!(q && a.left < q.right - 0.5 && a.right > q.left + 0.5 && a.top < q.bottom - 0.5 && a.bottom > q.top + 0.5);
     return {
-      vis: !document.getElementById('views-key').disabled && b.width >= 30 && b.height >= 30,
+      vis: !document.getElementById('views-key').disabled && document.getElementById('views-key').checkVisibility({ visibilityProperty: true }) && b.width >= 30 && b.height >= 30,
       // (or, on a wide window, in the column over the picture's right side: his notes of Fri 11 Dec 2026, 16:38 and 18:24)
       inRow: (b.top >= s.bottom - 0.5 || (getComputedStyle(document.getElementById('slot-main')).position === 'fixed' && b.left >= document.querySelector('main.app').getBoundingClientRect().left)) && b.left >= 0 && b.right <= window.innerWidth,
       noResetOverlap: !overlap(b, r),

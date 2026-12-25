@@ -58,7 +58,7 @@ section('his note of Tue 8 Dec 2026, 13:54 ("get the unfolding for the hyperboli
     const v = window.orbiflow.views(), s = window.orbiflow.state(), u = window.orbiflow.unfold.state();
     return {
       chart: s.chart, uChart: u.chart, nonFinite: u.nonFinite, addr: s.address,
-      vis: getComputedStyle(k).display !== 'none' && kr.width > 20 && kr.height > 20,
+      vis: k.checkVisibility({ visibilityProperty: true }) && kr.width > 20 && kr.height > 20,
       vFamily: v.family, vNow: v.now, vIds: v.rows.map((r) => r.id).join(','),
     };
   });

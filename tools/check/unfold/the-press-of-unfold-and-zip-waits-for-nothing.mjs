@@ -48,7 +48,7 @@ const press = (P) => P.evaluate(() => { const S = window.__spy; window.__at = pe
 const after = (P, frames) => P.evaluate(async (frames) => {
   await window.__step.frames(frames);
   const c3 = document.getElementById('c3'), u = window.orbiflow.unfold.state(), z = window.orbiflow.zip.state(), strip = document.getElementById(z.open ? 'zip-range' : 'unf-range').getBoundingClientRect();
-  const said = { ms: performance.now() - window.__at, unf: { open: u.open, holding: !!u.holding, playing: !!u.playing, j: u.j }, zip: { open: z.open, busy: z.busy, auto: z.auto, pos: z.pos }, ...window.__spy, page: Number(getComputedStyle(c3).opacity), strip: strip.width > 40 && strip.height > 0, prints: document.getElementById('print-pick').getClientRects().length > 0 };
+  const said = { ms: performance.now() - window.__at, unf: { open: u.open, holding: !!u.holding, playing: !!u.playing, j: u.j }, zip: { open: z.open, busy: z.busy, auto: z.auto, pos: z.pos }, ...window.__spy, page: Number(getComputedStyle(c3).opacity), strip: strip.width > 40 && strip.height > 0, prints: document.getElementById('print-pick').checkVisibility({ visibilityProperty: true }) };
   window.orbiflow.stage.render(performance.now());
   const t = document.createElement('canvas'), n = 120; t.width = t.height = n;
   const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(c3, 0, 0, n, n);

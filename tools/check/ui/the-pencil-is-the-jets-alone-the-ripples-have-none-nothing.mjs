@@ -9,8 +9,8 @@ section('his note of Wed 9 Dec 2026, 12:34: the pencil is the Jets\' alone: the 
   const { ctx, page: G } = await openBare(DESK, 'k=3333&print=jets');
   await settled(G);
   const look = () => G.evaluate(() => {
-    const b = document.getElementById('draw-btn'), st = document.getElementById('stage2'), c = document.getElementById('c2'), r = b.getBoundingClientRect();
-    return { print: window.orbiflow.state().print, hidden: b.hidden, shown: !b.hidden && getComputedStyle(b).display !== 'none' && r.width > 0, pressed: b.getAttribute('aria-pressed'), mode: window.orbiflow.state().fluidMode, stage: st.dataset.fluidMode, prog: st.dataset.programme || '', cursor: getComputedStyle(c).cursor, label: c.getAttribute('aria-label') || '' };
+    const b = document.getElementById('draw-btn'), st = document.getElementById('stage2'), c = document.getElementById('c2');
+    return { print: window.orbiflow.state().print, hidden: b.hidden, shown: !b.hidden && b.checkVisibility({ visibilityProperty: true }), pressed: b.getAttribute('aria-pressed'), mode: window.orbiflow.state().fluidMode, stage: st.dataset.fluidMode, prog: st.dataset.programme || '', cursor: getComputedStyle(c).cursor, label: c.getAttribute('aria-label') || '' };
   });
   // (a drag across the middle of the picture: how far the pattern has gone under it; a stroke of the pencil moves nothing)
   const drag = async () => {

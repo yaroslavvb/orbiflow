@@ -205,6 +205,7 @@ export const FILES = [
   'ui/the-full-screen-key-stands-at-one-place-in-every-view-the.mjs',
   'ui/the-few-words-a-gray-key-says-the-scissors-of-a-rigid.mjs',
   'ui/the-scissors-keep-their-place-while-a-surface-unfolds.mjs',
+  'ui/every-key-of-the-row-has-one-place-in-every-state.mjs',
   'ui/on-a-wide-window-why-a-name-is-refused-is-said-beside-the.mjs',
   'ui/a-bad-orbifold-shows-nothing-under-the-field-no-paragraph.mjs',
   'meters/one-account-at-59-frames-a-second-there-is-one-skip-in-that.mjs',

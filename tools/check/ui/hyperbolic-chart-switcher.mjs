@@ -29,7 +29,7 @@ section('hyperbolic chart switcher', async () => {
     const c = cutEl.getClientRects().length ? cutEl.getBoundingClientRect() : null;
     const overlap = (a, q) => !!(q && a.left < q.right - 0.5 && a.right > q.left + 0.5 && a.top < q.bottom - 0.5 && a.bottom > q.top + 0.5);
     return {
-      vis: !document.getElementById('views-key').disabled && b.width >= 30 && b.height >= 30,
+      vis: !document.getElementById('views-key').disabled && document.getElementById('views-key').checkVisibility({ visibilityProperty: true }) && b.width >= 30 && b.height >= 30,
       one: document.querySelectorAll('.chart-cycle').length === 1 && !document.getElementById('chart-bar') && document.querySelectorAll('.chart-btn').length === 0,
       // (in the bar under the picture; on a wide window, where the picture is the window, in the column over its right side)
       inRow: (b.top >= s.bottom - 0.5 || (getComputedStyle(document.getElementById('slot-main')).position === 'fixed' && b.left >= document.querySelector('main.app').getBoundingClientRect().left)) && b.left >= 0 && b.right <= window.innerWidth,

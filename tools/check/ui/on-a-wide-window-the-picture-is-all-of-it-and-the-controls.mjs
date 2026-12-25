@@ -58,7 +58,7 @@ for (const host of ['pages', 'frame']) {
               if (e.classList.contains('jkey')) return 'next';
               return [...e.querySelectorAll('svg')].find((svg) => svg.getClientRects().length)?.getAttribute('class');
             }).join(' ');
-          return { dec: document.getElementById('dec').getClientRects().length > 0, order };
+          return { dec: document.getElementById('dec').checkVisibility({ visibilityProperty: true }), order };
         }));
         await opens(name, name === 'the Surface' || name === 'the scissors, no cut' ? ['the ⓘ'] : null);
         if (name === 'the pattern') {

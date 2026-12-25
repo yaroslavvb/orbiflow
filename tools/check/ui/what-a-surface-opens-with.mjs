@@ -155,7 +155,7 @@ section('his notes of Fri 4 Dec 2026: what a surface opens with', async () => {
   {
     const sizeOf = (pg) => pg.evaluate(() => {
       const r = (el) => el.getBoundingClientRect(), b = document.getElementById('views-key'), o = r(b), st = r(document.getElementById('stage2'));
-      const others = ['dec', 'info-btn'].map((id) => document.getElementById(id)).filter((el) => el && el.getClientRects().length).map(r);
+      const others = ['dec', 'info-btn'].map((id) => document.getElementById(id)).filter((el) => el && el.checkVisibility({ visibilityProperty: true })).map(r);
       const meets = (p, q) => p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5;
       const rows = [...document.querySelectorAll('#views-rows .views-row')].filter((el) => el.getClientRects().length).map((el) => { const q = r(el); return { id: el.dataset.view, x: q.left, y: q.top, w: q.width, h: q.height }; });
       return { w: o.width, h: o.height, under: o.top >= st.bottom - 0.5 || (getComputedStyle(document.getElementById('slot-main')).position === 'fixed' && o.left >= document.querySelector('main.app').getBoundingClientRect().left), clear: others.every((q) => !meets(o, q)), other: others.length ? Math.min(...others.map((q) => q.width)) : 0, same: others.every((q) => Math.abs(q.width - o.width) < 0.5 && Math.abs(q.height - o.height) < 0.5), x: o.left, y: o.top, rows, open: window.orbiflow.views().open };

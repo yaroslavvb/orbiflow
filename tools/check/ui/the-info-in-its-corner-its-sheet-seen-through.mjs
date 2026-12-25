@@ -4,7 +4,9 @@ import { section, errors, ok, waitFrames, aboutRest, open, state, rest } from '.
 // 15:57: "When I switch between the surface and the orbit fold view, the pattern and the surface view, the
 // information button jumps. Uh, I think the I button should remain in the bottom right corner". The scissors come to
 // the bar with the Surface tab and go with it, and they stood after the ⓘ, which a key's width therefore moved. The ⓘ
-// is the bar's last key now, and the scissors stand before it.
+// is the bar's last key now, and the scissors stand before it. (Since his note of Thu 24 Dec 2026, 11:03, "I need a better
+// location for the cut button, so I can always activate it", they stand before all the others, and their place stays empty
+// where they are not offered.)
 // 15:36 (after 15:32, which it takes back): "when I navigate in the catalog, it already updates the one, but currently
 // I don't see it. Can you make the catalog pane slightly translucent so I can see, uh, it being rendered underneath?"
 // The pane is the ⓘ's sheet: its cards are browsed without the page changing, and "Show ... on the page" on one of
@@ -14,7 +16,7 @@ section('his notes of Sat 5 Dec 2026, afternoon: the ⓘ in its corner, its shee
   const err0 = errors.length;
   const boxOf = (pg) => pg.evaluate(() => {
     const b = document.getElementById('info-btn'), r = b.getBoundingClientRect(), bar = document.querySelector('.win-bar').getBoundingClientRect();
-    const kids = [...document.querySelectorAll('.win-bar .tabs, .win-bar .btn-icon')].filter((el) => el.getBoundingClientRect().width > 0);
+    const kids = [...document.querySelectorAll('.win-bar .tabs, .win-bar .btn-icon')].filter((el) => el.checkVisibility({ visibilityProperty: true }));
     const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), s = window.orbiflow.state();
     return { l: r.left - bar.left, t: r.top - bar.top, x: r.left, w: r.width, end: bar.right - r.right, last: kids[kids.length - 1] === b, order: kids.filter((el) => el.id !== 'print-tc').map((el) => el.id || 'tabs').join(' '), hit: !!at && !!at.closest('#info-btn'), main: s.main, dec: s.dec };
   });
@@ -39,19 +41,21 @@ section('his notes of Sat 5 Dec 2026, afternoon: the ⓘ in its corner, its shee
     // (in the bar the ⓘ never moves; on the screen it does not move when a tab is pressed: a to b, c to d. A wide
     // screen lays the two pictures side by side while the cutting is on, and there the whole window moves, b to c)
     const inBar = Math.max(...all.map((x) => apart(x, a))), tab = Math.max(Math.abs(a.x - b.x), Math.abs(c.x - d.x), Math.abs(a.x - e.x));
-    ok(inBar < 0.6 && tab < 0.6 && all.every((x) => x.last && x.hit && x.end >= 0 && x.end < 12 && x.w >= 30) && a.main === 'pattern' && b.main === 'surface' && c.dec && d.dec && d.main === 'pattern' && !e.dec && /dec info-btn$/.test(b.order) && /dec info-btn$/.test(d.order) && !/dec/.test(a.order),
+    ok(inBar < 0.6 && tab < 0.6 && all.every((x) => x.last && x.hit && x.end >= 0 && x.end < 12 && x.w >= 30) && a.main === 'pattern' && b.main === 'surface' && c.dec && d.dec && d.main === 'pattern' && !e.dec && /^tabs dec .*info-btn$/.test(b.order) && /^tabs dec .*info-btn$/.test(d.order) && !/dec/.test(a.order),
       `${name} the ⓘ keeps the far corner of the bar under the picture: a tap on the Surface tab or the Pattern tab does not move it, with the scissors pressed or not; it is the bar's last key each time, and the scissors come and go before it (his note of 15:57)`,
       `(moved in the bar ${inBar.toFixed(2)} px at most, on the screen at a tab ${tab.toFixed(2)}; ${Math.round(a.end)} px from the bar's end; the Surface's bar: ${b.order})`);
     await ctx.close();
   }
-  // the keys follow what is seen: Tab goes from the scissors to the ⓘ
+  // the keys follow what is seen: Tab goes from the scissors to the ⓘ, by the keys between them
   {
     const { ctx, page: D } = await open({ viewport: { width: 1100, height: 800 } }, 'k=33333', true, true);
     await rest(D);
     await D.click('#tab-surface'); await rest(D);
-    await D.focus('#dec'); await D.keyboard.press('Tab');
-    const on = await D.evaluate(() => document.activeElement && document.activeElement.id);
-    ok(on === 'info-btn', 'with the keys, Tab goes from the scissors on to the ⓘ: the order of the keys is the order they stand in', `(on ${on})`);
+    const seen = await D.evaluate(() => [...document.querySelectorAll('.win-bar .btn-icon')].filter((el) => el.checkVisibility({ visibilityProperty: true })).sort((p, q) => p.getBoundingClientRect().left - q.getBoundingClientRect().left).map((el) => el.id).join(' '));
+    await D.focus('#dec');
+    const by = ['dec'];
+    while (by.length < 6 && by[by.length - 1] !== 'info-btn') { await D.keyboard.press('Tab'); by.push(await D.evaluate(() => document.activeElement && document.activeElement.id)); }
+    ok(by.join(' ') === seen && /^dec .*info-btn$/.test(seen), 'with the keys, Tab goes from the scissors on to the ⓘ: the order of the keys is the order they stand in', `(by ${by.join(', ')}; seen: ${seen})`);
     await ctx.close();
   }
   // the sheet, seen through. The picture is hidden and shown again under the open sheet, and the part of the screen

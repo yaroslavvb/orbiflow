@@ -52,7 +52,7 @@ section('Clocks paint overlay works across mouse, pen, touch, Time+Color, charts
         const glc = document.querySelector('.fluid-gl');
         return {
           mode: st.fluidMode,
-          btnVisible: !!btn && getComputedStyle(btn).display !== 'none' && !btn.hidden,
+          btnVisible: !!btn && btn.checkVisibility({ visibilityProperty: true }) && !btn.hidden,
           glActive: fl.active,
           glVis: glc ? getComputedStyle(glc).visibility : 'missing',
           copies: window.orbiflow.clocks().copies,
@@ -125,9 +125,9 @@ section('Clocks paint overlay works across mouse, pen, touch, Time+Color, charts
       const afterPrint = await page.evaluate(() => ({
         print: window.orbiflow.state().print,
         active: window.orbiflow.fluid().active,
-        btnVis: getComputedStyle(document.getElementById('draw-btn')).display,
+        btnSeen: document.getElementById('draw-btn').checkVisibility({ visibilityProperty: true }),
       }));
-      ok(afterPrint.print === 'scrolls' && !afterPrint.active && afterPrint.btnVis === 'none',
+      ok(afterPrint.print === 'scrolls' && !afterPrint.active && !afterPrint.btnSeen,
         `switching to Scrolls hides & deactivates fluid overlay (${JSON.stringify(afterPrint)})`);
       ok(pageErrs.length === 0, `desktop Clocks paint had 0 pageerrors (got ${pageErrs.join('; ')})`);
     } finally {

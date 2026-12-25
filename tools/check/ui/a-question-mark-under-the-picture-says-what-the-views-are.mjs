@@ -5,8 +5,8 @@ import { section, ok, waitFrames, openBare, rest } from '../harness.mjs';
 // "Maybe add a question mark to the UI, which tells me more about ... I basically wanna know about the different
 // views. So put the question mark in the UI somewhere so that I can learn what the views are. 'Cause right now for
 // wallpaper groups, there is now three different views, and I'm not sure what they are." (On his iPad.) The key
-// stands in the bar under the picture, after the prints' key (the scissors, when they are in that bar, and the ⓘ
-// keep the bar's end, as his notes of Fri 4 Dec settled them); its note lists the views this surface has, in the order
+// stands in the bar under the picture, after the prints' key (the ⓘ keeps the bar's end, as his notes of Fri 4 Dec settled
+// it, and the scissors its beginning since that of Thu 24 Dec 2026, 11:03); its note lists the views this surface has, in the order
 // the page steps through them, each with its drawing; a row puts its view in front. The rows said what each view shows
 // until his notes of Thu 10 Dec 2026, 12:44 ("I don't need explanation for the view selector ... I just need the,
 // labels, like Poincaré disk. Drop the description") and 14:20 ("I just need the name"): they are names alone.
@@ -19,7 +19,8 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
   /** The note, its key and the page's boxes, as they stand. */
   const look = (pg) => pg.evaluate(() => {
     const $ = (id) => document.getElementById(id), box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
-    const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+    // (a key that is not offered keeps its place out of sight since his note of Thu 24 Dec 2026, 11:03: a box says nothing of whether it is there)
+    const shown = (e) => !!e && e.checkVisibility({ visibilityProperty: true });
     const painted = (e) => { if (!shown(e)) return false; const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4; };
     const flat = (t) => t.replace(/\s+/g, ' ').trim();
     const v = window.orbiflow.views(), n = $('views-note'), k = $('views-key'), cb = $('chart-btn'), st = window.orbiflow.state();
@@ -245,7 +246,7 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
     await rest(P);
     await P.click('#views-key'); await opened(P);
     await P.evaluate(() => { location.hash = 'k=23'; }); await P.waitForFunction(() => window.orbiflow.state().kind === 'B'); await waitFrames(P, 3);
-    const b = await look(P), keyAway = await P.evaluate(() => document.getElementById('views-key').disabled && document.getElementById('views-key').getClientRects().length === 0);
+    const b = await look(P), keyAway = await P.evaluate(() => document.getElementById('views-key').disabled && !document.getElementById('views-key').checkVisibility({ visibilityProperty: true }));
     await P.evaluate(() => { location.hash = 'k=2222'; }); await P.waitForFunction(() => window.orbiflow.state().kind === 'E'); await rest(P);
     const e = await look(P);
     ok(b.kind === 'B' && !b.key.shown && keyAway && !b.open && b.hidden && b.family === null && e.key.shown && !e.open && e.hidden,
@@ -482,14 +483,15 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
   {
     const { ctx, page: P } = await openBare(SMALL(360, 740), 'k=2222&dec=1');
     await rest(P);
-    const g = await look(P), run = [g.tabs, g.print, g.key.box, g.dec, g.info];
-    const inRow = run.every((b) => !!b) && run.every((b, i) => i === 0 || run[i - 1][i === 1 ? 1 : 2] <= b[0] + 0.5) && [g.print, g.key.box, g.dec, g.info].every((b) => b[2] - b[0] >= 36) && g.info[2] <= g.bar[2] + 0.5 && g.tabs[0] >= g.bar[0] - 0.5;
-    // (the scissors keep the place his notes of Fri 4 Dec gave them, the last of the icons but the ⓘ: right before it)
-    const decLast = !!g.dec && g.info[0] - g.dec[2] >= 0 && g.info[0] - g.dec[2] < 12;
+    const g = await look(P), run = [g.tabs, g.dec, g.print, g.key.box, g.info];
+    const inRow = run.every((b) => !!b) && run.every((b, i) => i === 0 || run[i - 1][i === 1 ? 1 : 2] <= b[0] + 0.5) && [g.dec, g.print, g.key.box, g.info].every((b) => b[2] - b[0] >= 36) && g.info[2] <= g.bar[2] + 0.5 && g.tabs[0] >= g.bar[0] - 0.5;
+    // (the scissors stood right before the ⓘ, by his notes of Fri 4 Dec 2026, until that of Thu 24 Dec, 11:03: "I need a better
+    //  location for the cut button, so I can always activate it". They are the first of the icons since, right before the print's key)
+    const decFirst = !!g.dec && !!g.print && g.print[0] - g.dec[2] >= 0 && g.print[0] - g.dec[2] < 12;
     await P.tap('#views-key'); await opened(P);
     const o = await look(P);
-    ok(inRow && decLast && g.sw <= g.vw + 1 && o.open && o.flip === 'down' && asList(o) && inWindow(o) && o.note[1] >= o.foot[3] && o.scrollY === 0,
-      'a phone 360 px wide with the scissors on, where the bar is fullest: the two tabs, the print, the views\' key, the scissors and the ⓘ stand in one row in that order, none over another, each at least 36 px wide; the scissors are still right before the ⓘ, where they stand in the Surface\'s bar too. (With the scissors on, a phone\'s page keeps to one screen: the list lies under the bar there, inside the screen.) Nothing sticks out sideways, with the list up or away',
+    ok(inRow && decFirst && g.sw <= g.vw + 1 && o.open && o.flip === 'down' && asList(o) && inWindow(o) && o.note[1] >= o.foot[3] && o.scrollY === 0,
+      'a phone 360 px wide with the scissors on, where the bar is fullest: the two tabs, the scissors, the print, the views\' key and the ⓘ stand in one row in that order, none over another, each at least 36 px wide; the scissors are the first of the icons, as they are in the Surface\'s bar too. (With the scissors on, a phone\'s page keeps to one screen: the list lies under the bar there, inside the screen.) Nothing sticks out sideways, with the list up or away',
       `(tabs to ${r1(g.tabs[1])}, print from ${r1(g.print[0])}; the key from ${g.key.box ? r1(g.key.box[0]) : '?'}, the scissors from ${g.dec ? r1(g.dec[0]) : '?'}; the ⓘ ends at ${r1(g.info[2])} of ${g.vw})`);
     await ctx.close();
   }
