@@ -145,19 +145,20 @@ test('clocks-shutter-gl uses exact inverse SHUTTER_LIGHT_GLSL (lightIn/lightOut)
   }
 });
 
-/** A card that answers whatever it is asked, and keeps of every draw what it read, what it wrote into and what the shader was told. (`old`: a WebGL1.) */
+/** A card that answers whatever it is asked, and keeps of every draw what it read, what it wrote into, what the shader was told, and the samplers for whose sake a true card refuses it: they point at the picture that is drawn into. (`old`: a WebGL1.) */
 function recordingCard(old = false) {
-  const draws = [], told = {}, bound = {};
+  const draws = [], told = {}, bound = {}, units = [];
+  let unit = 0;
   const own = {
     isContextLost: () => false, getExtension: () => null, getAttribLocation: () => 0, getUniformLocation: (_p, name) => name,
     createTexture: () => ({}), createFramebuffer: () => ({}), createShader: () => ({}), createProgram: () => ({ names: [] }),
     shaderSource(sh, src) { sh.names = uniformNamesOf(src); }, attachShader(p, sh) { p.names.push(...sh.names); },
     getProgramParameter: (p, what) => (what === 'ACTIVE_UNIFORMS' ? p.names.length : true), getActiveUniform: (p, i) => ({ name: p.names[i] }),
-    bindTexture(_t, tex) { bound.tex = tex; }, bindFramebuffer(_t, fbo) { bound.fbo = fbo; bound.clear = false; }, clear() { bound.clear = true; },
+    activeTexture(name) { unit = Number(name.slice(7)); }, bindTexture(_t, tex) { bound.tex = units[unit] = tex; }, bindFramebuffer(_t, fbo) { bound.fbo = fbo; bound.clear = false; }, clear() { bound.clear = true; },
     texImage2D(_t, _l, kind, w, h) { bound.tex.kind = kind; bound.tex.size = [w, h]; }, texStorage2D(_t, _l, kind) { bound.tex.kind = kind; },
     framebufferTexture2D(_t, _a, _k, tex) { bound.fbo.tex = tex; },
     uniform1i(name, v) { told[name] = v; }, uniform1f(name, v) { told[name] = v; },
-    drawArrays() { draws.push({ read: bound.tex.kind, into: bound.fbo ? bound.fbo.tex.kind : 'the canvas', size: bound.fbo && bound.fbo.tex.size, clear: bound.clear, ...told }); },
+    drawArrays() { draws.push({ read: bound.tex.kind, into: bound.fbo ? bound.fbo.tex.kind : 'the canvas', size: bound.fbo && bound.fbo.tex.size, clear: bound.clear, refusedFor: ['uTex', 'uSharp'].filter((name) => bound.fbo && units[told[name] ?? 0] === bound.fbo.tex), ...told }); },
   };
   if (old) own.createVertexArray = undefined;
   const gl = new Proxy(own, { get: (o, k) => (k in o ? o[k] : /^[A-Z0-9_]+$/.test(String(k)) ? k : () => ({})) });
@@ -186,6 +187,23 @@ test('between two pixels of its picture the shutter reads the mean of their ligh
   // (a WebGL1 has no such picture: there it is read as the screen has it, and put into light after)
   const oldCard = await shutterOn(true);
   for (const taps of [8, 64]) assert.deepEqual(oldCard.turn({ mode: 0, taps, angle: 0.004 * taps }).map((d) => [d.uMode, d.uLit, d.read, d.into]), [[0, 0, 'RGBA', 'the canvas']]);
+});
+
+test('however long a zoom runs, no picture is drawn into while a sampler points at it: a card refuses that, and the pane goes black', async (t) => {
+  // (from 24 Dec 2026, 19:17, to the next day the second picture of a quick zoom on a ball was refused, and half of its pictures were black)
+  const before = globalThis.document;
+  t.after(() => { if (before === undefined) delete globalThis.document; else globalThis.document = before; });
+  const card = recordingCard();
+  globalThis.document = { createElement: () => ({ setAttribute() {}, addEventListener() {}, remove() {}, getContext: () => card.gl }) };
+  const shutter = createClocksShutter({ parentElement: { insertBefore() {} } });
+  assert.equal(await made(shutter.prepare), true);
+  const zoom = { taps: 64, angle: 0.1, grown: 0.4, slide: [30, 10] }, turn = { taps: 64, angle: 0.3 };
+  for (const mode of [0, 1, 2, 3, 4, 5]) for (const paintMesh of [undefined, () => true]) for (const step of [zoom, zoom, { ...zoom, taps: 8 }, zoom, turn, zoom]) {
+    card.draws.length = 0;
+    shutter.blur({ src: { width: 2752, height: 1788 }, W: 1376, H: 894, geom: [688, 447, 400], axis: [0, 1, 0], mode, paintMesh, ...step });
+    assert.ok(card.draws.length > 1);
+    for (const draw of card.draws) assert.deepEqual(draw.refusedFor, [], `chart ${mode}${paintMesh ? ', a mesh' : ''}, ${step.taps} moments, ${step.grown ? 'a zoom' : 'a turn'}: the draw ${draw.uMode}, pass ${draw.uPass}`);
+  }
 });
 
 test('a pop of the ground is one that the barest cells of a look show too: exposed, the marks go over more of it than they do at rest (n-1223-125114)', () => {

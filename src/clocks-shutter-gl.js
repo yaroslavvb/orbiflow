@@ -535,6 +535,8 @@ export function createClocksShutter(under, ready = null) {
     gl.uniform2f(loc.uSlide, split ? sx * share(1 + soft) : sx, split ? sy * share(1 + soft) : sy);
     gl.uniform1f(loc.uTaps, split ? split.groups : taps);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // (and lets go of its second texture: the next picture is laid into that one, and a card refuses to draw into what a sampler points at, whether the pass reads it or not. The pane went black)
+    gl.uniform1i(loc.uSharp, 0);
     return end(split ? 2 : 1, split ? split.groups * split.inner : taps);
   }
   function getGpuMetrics() {
