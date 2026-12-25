@@ -26,7 +26,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   const ask = {
     dt: 0, stepClock: null, splats: null, velFade: 0, dyeFade: 0, curlStrength: 0, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
     pressureIters: undefined, dyeAdvect: undefined, useFuse: undefined, motionAlpha: 0, tier: 0, swipeFast: false,
-    zooming: false, playing: false, painting: false, forceStep: false, holdClock: undefined, holdRate: undefined, chart: undefined,
+    zooming: false, playing: false, painting: false, forceStep: false, holdClock: undefined, holdRate: undefined, chart: undefined, film: null,
   };
   const now = {
     mrtW: 1, dyeMrtW: 1, sim: null, dye: null,                       // the faces of a pass and the programs, of the flow and of the ink
@@ -239,7 +239,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
       curlStrength: ask.curlStrength = 28.0, viscosity: ask.viscosity = 0.5, seepRate: ask.seepRate = 0, seepCap: ask.seepCap = 0.7,
       seepReach: ask.seepReach = 2, pressureIters: ask.pressureIters, dyeAdvect: ask.dyeAdvect, useFuse: ask.useFuse, motionAlpha: ask.motionAlpha = 0,
       tier: ask.tier = 0, swipeFast: ask.swipeFast = false, zooming: ask.zooming = false, playing: ask.playing = false,
-      painting: ask.painting = false, forceStep: ask.forceStep = false, holdClock: ask.holdClock, holdRate: ask.holdRate, chart: ask.chart,
+      painting: ask.painting = false, forceStep: ask.forceStep = false, holdClock: ask.holdClock, holdRate: ask.holdRate, chart: ask.chart, film: ask.film = null,
     } = options);
     const { dt, stepClock, splats, chart } = ask;
     if (chart && SPHERE_CHART_PACE[chart]) ball.chart = chart;
@@ -275,15 +275,21 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     setPassState();
     if (effSplats && effSplats.length > 0) laySplats(effSplats, mrtW, dyeMrtW, pace);
     now.calm = hand.pull(effDt, mrtW, ask.holdClock, ask.holdRate);
+    // (the film run backwards, fluid-turn-gl.js: its flow in the copies that run backwards, before the pressure. The eddies of noise
+    //  have neither its period nor its symmetry, and are left out as under the hand)
+    const { film } = ask;
+    if (film) { now.calm = true; if (film.flow()) setPassState(); }
     readFades(effDt / nSub);
     now.fuseFold = ball.groupSize > 1 && now.fuse ? 1 : 0;
 
+    ball.inkTurn++;
     for (let sub = 0; sub < nSub; sub++) {
       stirFlow();
       projectFlow();
       carryFlow();
       carryInk();
     }
+    if (film) film.keep();
 
     // A cadence hold above also returns true. Count only the pass
     // that used effDt, including its capped catch-up on resumption.

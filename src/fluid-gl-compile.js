@@ -92,13 +92,13 @@ function alsoFor(d, chart) {
     ...(bent !== 'plane' ? ['chart.shut'] : []), ...(sphere ? ['chart.up'] : []),
     ...(sphere && flag('fluid.riemannSheet') ? ['chart.bake', 'chart.read', 'chart.span', 'chart.sum'] : []),
     ...(hold ? ['hold.flat'] : []), ...((hold || turn) && H ? ['hold.table'] : []), ...(hold && H ? ['hold.plane'] : []),
-    ...(turn ? Object.keys(TURN_PROGRAMS).map((name) => 'turn.' + name) : []),
+    ...(turn ? ['turn.mask', 'turn.shot', 'turn.vel', 'turn.layer', 'turn.show'] : []),
   ];
 }
 
 const canHold = (d) => !!d && (d.kind === 'E' ? !d.frieze && !d.rosette : d.kind === 'H');      // (a piece with cusps takes an offset too since Sat 12 Dec 2026)
 const canHoldH = (d) => canHold(d) && d.kind === 'H';
-const hasTurn = (d) => !!turnFor(d);
+const hasTurn = (d) => d?.kind !== 'S' && !!turnFor(d);        // (the ball's are asked for by its steps: fluid-turn-gl.js, ready)
 
 export function installPrograms(ctx) {
   const { programs } = ctx, { isTouch } = ctx.detected;
@@ -515,6 +515,11 @@ export function installPrograms(ctx) {
     /** A program of the hand (fluid-hold-gl.js); and of the film run backwards (fluid-turn-gl.js), whose table on a hyperbolic piece is the hand's. */
     holdProgram: (name) => waitedProgram('hold.' + name),
     turnProgram: (name) => waitedProgram(name === 'table' ? 'hold.table' : 'turn.' + name),
+    /** The film's programs on a ball that opens with a time reversal, for the ball's own first batch (fluid-sphere-gl.js): each with its first draws, and what takes it. */
+    ballFilmPrograms: (d, flowW, inkW) => (turnFor(d) ? ['mask', 'pageShot', 'layer', `ballFlow${flowW}`, `ballShow${inkW}`] : []).map((name) => {
+      const key = 'turn.' + name, spec = SPECS[key], draws = firstDrawsOf(ctx, [spec]);
+      return { spec, draws: (made) => draws(0, made), take(p) { if (p) put(key, p); else refused.add(key); } };
+    }),
     ensureInkP, ensureFlowFluidHP: () => ensureFlowP('flowFluidHP'), ensureFlowPlaneFastP: () => ensureFlowP('flowPlaneFastP'),
     ensure2DResources, ensureKindProgramsAsync, beginBloom, beginSphereBloom, cuspFirstDraws, stageCorePending, stageOnePending, warmLazyProgramsStep, mayBegin,
     isCompilingNow, isKindShadersReady, clearPendingPrograms, forgetPrograms,

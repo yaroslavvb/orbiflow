@@ -48,9 +48,12 @@ function readCover(ctx, S) {
 function stepCube(ctx, sg, devS, stepOpts, S) {
   const { splatQueue, pendingParentSphereSplats, perfHooks } = ctx;
   const isZooming = !!(stepOpts && stepOpts.zooming);
-  const splats = splatQueue.length > 0
-    ? splatQueue
-    : (pendingParentSphereSplats.length ? pendingParentSphereSplats.slice() : null);
+  const waited = pendingParentSphereSplats;
+  const splats = S.filmed && waited.length
+    ? [...waited, ...splatQueue]
+    : splatQueue.length > 0
+      ? splatQueue
+      : (waited.length ? waited.slice() : null);
   if (perfHooks) {
     perfHooks.startSpan(ctx.spanAdvect);
     if (splats && splats.length) perfHooks.addCount('fluidSplats', splats.length);
@@ -77,9 +80,10 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
       zooming: isZooming,
       playing: S.isPlaying,
       painting: S.isPainting,
-      forceStep: S.forceStep,
+      forceStep: S.forceStep || (S.filmed && S.childCoveredS),
       holdClock: ctx.holdClock,
       holdRate: ctx.holdRate,
+      film: S.filmed ? ctx.ballFilm : null,
     });
     pendingParentSphereSplats.length = 0;
     ctx.setVp(0, 0);
@@ -92,7 +96,7 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
 
 /** A frame the cube sits out: its splats wait for its next step, as many as it will take. */
 function holdSplats(ctx, S) {
-  const { splatQueue, pendingParentSphereSplats } = ctx, most = plan.sphereHeldSplatCap(null, S);
+  const { splatQueue, pendingParentSphereSplats } = ctx, most = S.filmed ? 64 : plan.sphereHeldSplatCap(null, S);
   pendingParentSphereSplats.length = 0;
   for (let i = 0; i < splatQueue.length && i < most; i++) pendingParentSphereSplats.push(splatQueue[i]);
 }
@@ -148,6 +152,8 @@ export function stepSphereFrame(ctx, dt, stepOpts, S) {
   S.gpuHot = (stepOpts && stepOpts.seeding) ? false : ctx.gpuHot;
   S.stepCount = ctx.stepCount;
   readSphereKnobs(ctx, sg, stepOpts, S);
+  // (a film of the ball is wanted, and this card can keep one: it is of the whole fluid, so the cube under a window keeps its pace)
+  S.filmed = !!ctx.ballFilmed?.();
   const suppressed = readCover(ctx, S);
   plan.sphereStep(devS, S, S);
 

@@ -101,7 +101,7 @@ export function createSpherePrograms(gl, { formats, parallelExt, asyncCompile, v
         priority: 3,
         allowItemError: true,
         isCancelled: () => stopped,
-        firstDraws: (i, made) => (into[i] ? [{ weight: all[i][0].length + all[i][1].length, draw: () => drawFirst(gl, vao, made, { into: into[i] }) }] : []),
+        firstDraws: (i, made) => beside[i - specs.length]?.draws?.(made) ?? (into[i] ? [{ weight: all[i][0].length + all[i][1].length, draw: () => drawFirst(gl, vao, made, { into: into[i] }) }] : []),
         onDone(compiled) {
           job = null;
           if (stopped) return;

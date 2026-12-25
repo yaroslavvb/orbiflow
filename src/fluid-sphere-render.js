@@ -92,10 +92,13 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     return dyeFaceRes(dev, renderFacts);
   }
 
+  /** The finest side the ink's faces have on this device for the sphere that is on: the globe's at rest, at the full level. */
+  const finestDyeRes = () => dyeFaceRes(dev, { curLowTier: false, tier: 0, G: ball.groupSize, Gs: { chartId: GLOBE_ID }, wPx: 1e4, BASE_DYE_RES: baseDyeRes });
+
   // One frame, written anew at each: what the caller asks (render), and what follows from it (openFrame).
   const f = {
     wPx: 0, hPx: 0, W: 0, H: 0, fitW: 0, cx: 0, cy: 0, Rpx: 0, chart: 'globe', zoom: 1, dark: false, jets: false, picToDom: null, before: null,
-    nTaps: 0, open: 0, exposed: 0, shutter: 0, stepBeforePx: 0, turn: 0, filter: 0, targetFbo: null, tier: 0, overlay: false,
+    nTaps: 0, open: 0, exposed: 0, shutter: 0, stepBeforePx: 0, turn: 0, filter: 0, targetFbo: null, tier: 0, overlay: false, shown: null,
     Gs: null, lut: null, outFbo: null, dpr: 1, meshR: 1, V: null, Vt: null, Vcol: null, darkMode: 0,
     tentT: 0,                                     // the part of the way back to the frame before that it is exposed over
   };
@@ -130,6 +133,9 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     f.Vcol = toColMajor3(f.Vt, mat3View);
     f.darkMode = fluidDarkMode(f.dark, f.jets);
   }
+
+  /** The ink that is shown: the fluid's own, or the picture with the film in it that the caller made for this frame (as large as the ink). */
+  const shownInk = () => f.shown || ball.dyeCube.read;
 
   /** What a pass onto the screen is told of the view. `light`: its moments are averaged in linear light. */
   function bindView({ prog, u }, light) {
@@ -239,7 +245,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     gl.clear(gl.COLOR_BUFFER_BIT);   // (as drawFullscreen, gl-utils.js, which has why)
     gl.viewport(0, 0, side, side);
     gl.useProgram(p1.prog);
-    gl.uniform1i(u1.uDyeCube, ball.dyeCube.read.attach(0));
+    gl.uniform1i(u1.uDyeCube, shownInk().attach(0));
     gl.uniformMatrix3fv(u1.uStartCan, false, toColMajor3(startCan1, mat3Scratch));
     gl.uniformMatrix3fv(u1.uStepCan, false, toColMajor3(stepCan1, mat3Scratch));
     gl.uniform1i(u1.uTaps, plan.n1);
@@ -257,7 +263,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     openScreen();
     bindView(p2, sheetLight);
     gl.uniform1i(u2.uTmp, tent.sheet().attach(0));
-    gl.uniform1i(u2.uDyeCube, ball.dyeCube.read.attach(1));
+    gl.uniform1i(u2.uDyeCube, shownInk().attach(1));
     bindPeirceLut(u2, 2);
     if (u2.uPeircePan != null) gl.uniform2f(u2.uPeircePan, f.Gs.ox, f.Gs.oy);
     gl.uniformMatrix3fv(u2.uStartRot, false, turnCol(ux, uy, uz, 0.5 * dt2 * th));
@@ -305,7 +311,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     openScreen();
     setPassState();
     bindView(p, true);
-    gl.uniform1i(u.uDyeCube, ball.dyeCube.read.attach(0));
+    gl.uniform1i(u.uDyeCube, shownInk().attach(0));
     bindPeirceLut(u, 1);
     gl.uniform2f(u.uPeircePan, Gs.ox, Gs.oy);
     gl.uniform1i(u.uTaps, one.taps);
@@ -345,7 +351,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
       wPx: f.wPx, hPx: f.hPx, W: f.W, H: f.H, fitW: f.fitW = 0, cx: f.cx, cy: f.cy, Rpx: f.Rpx, chart: f.chart = 'globe', zoom: f.zoom = 1,
       dark: f.dark = false, jets: f.jets = false, picToDom: f.picToDom = null, before: f.before = null, nTaps: f.nTaps = 0, open: f.open = 0,
       exposed: f.exposed = 0, shutter: f.shutter = 0, stepBeforePx: f.stepBeforePx = 0, turn: f.turn = 0, filter: f.filter = 0,
-      targetFbo: f.targetFbo = null, tier: f.tier = 0, overlay: f.overlay = false,
+      targetFbo: f.targetFbo = null, tier: f.tier = 0, overlay: f.overlay = false, shown: f.shown = null,
     } = options);
     openFrame();
     lastBlurStats = null;
@@ -379,7 +385,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   }
 
   return {
-    render, wantDyeRes,
+    render, wantDyeRes, finestDyeRes,
     lastBlurStats: () => lastBlurStats,
     /** The table of the sheet that the last frame showed, Peirce's or Lee's; null for a chart that reads none. (The shock filter
      *  reads the flow through it, after the picture: fluid-display-sphere.js.) */

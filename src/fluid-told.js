@@ -13,6 +13,9 @@ const mapHueSlot = (arr, extra) => (arr || []).map((x) => ({
   ...(x.hue ? { slot: x.cslot, hue: x.hue.name } : null), ...extra(x),
 }));
 
+/** A point of the ball in the picture, on the piece itself: turned back by the view V. */
+const onPiece = (V, p) => [V[0] * p[0] + V[3] * p[1] + V[6] * p[2], V[1] * p[0] + V[4] * p[1] + V[7] * p[2], V[2] * p[0] + V[5] * p[1] + V[8] * p[2]];
+
 /** What one loop tells. `loop` is the loop's record (fluid-loop-state.js), `ask` its questions. */
 export function createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPaused }) {
   const { isJetsOn, isWaves } = ask;
@@ -48,7 +51,7 @@ export function createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPau
     const m = deps.getModel(), d = loop.fluidDomain, t = turnFor(d), pt = pointAt(x, y);
     if (!t || !m || !pt || !pt.p) return -1;
     const pic = picToDomMatrix(m, d);
-    const q = d.kind === 'H' ? foldPoint(d, apply(pic.M, pt.p)).q : apply(pic.Vi, [pt.p[0], pt.p[1], 1]);
+    const q = d.kind === 'H' ? foldPoint(d, apply(pic.M, pt.p)).q : d.kind === 'S' ? onPiece(pic.view, pt.p) : apply(pic.Vi, [pt.p[0], pt.p[1], 1]);
     return q && q.every(Number.isFinite) ? tcTurnSide(t, q) : -1;
   }
 
@@ -66,7 +69,7 @@ export function createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPau
       let q;
       if (d.kind === 'H') q = apply(pic.M, pt.p);
       else if (d.kind === 'E') q = apply(pic.Vi, [pt.p[0], pt.p[1], 1]);
-      else { const V = pic.view, p = pt.p; q = [V[0] * p[0] + V[3] * p[1] + V[6] * p[2], V[1] * p[0] + V[4] * p[1] + V[7] * p[2], V[2] * p[0] + V[5] * p[1] + V[8] * p[2]]; }
+      else q = onPiece(pic.view, pt.p);
       if (!q.every(Number.isFinite)) return null;
       // (a frieze's band has two edges, and its picture ends there)
       if (d.kind === 'E' && d.frieze && Math.abs(d.inv[2] * q[0] + d.inv[3] * q[1]) > 0.47) return null;

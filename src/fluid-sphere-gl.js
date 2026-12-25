@@ -17,6 +17,7 @@ import { createSpherePrograms } from './fluid-sphere-programs.js';
 import { createSphereFolds } from './fluid-sphere-folds.js';
 import { createSphereSplats } from './fluid-sphere-splats.js';
 import { createSphereHand, handPrograms } from './fluid-sphere-hand.js';
+import { createSphereTurn } from './fluid-sphere-turn.js';
 import { createSphereStep } from './fluid-sphere-step.js';
 import { createSphereTent, tentPrograms } from './fluid-sphere-tent.js';
 import { createSphereRender, softSphereTentPlan, globeSheetRadius, SPHERE_FLUID_MAX_TAPS } from './fluid-sphere-render.js';
@@ -51,7 +52,7 @@ export function cubeDirJS(face, u, v) {
  * `piece`: the sphere it is made for, which an async engine makes its programs by (whether they are to have a hand's among them).
  * `mayBegin`: whether a program may be begun in this frame of a picture that runs.
  */
-export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuClass = undefined, highResTouch = undefined, emptyVao = null, perf = null, asyncCompile = false, piece = null, mayBegin = () => true, onReady = null } = {}) {
+export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuClass = undefined, highResTouch = undefined, emptyVao = null, perf = null, asyncCompile = false, piece = null, filmPrograms = null, mayBegin = () => true, onReady = null } = {}) {
   // (the view of the two flags as they were given, before a class is held: the plan's levers are handed it until then)
   const devHead = deviceView({ isPhone, isTouch });
   const { BASE_SIM_RES, SIM_RES, BASE_DYE_RES } = base(devHead, {}, {});
@@ -77,6 +78,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     simRes: SIM_RES, dyeRes: BASE_DYE_RES,               // the side of a face, of the flow and of the ink
     velCube: null, pressureCube: null, divCube: null, curlCube: null, dyeCube: null, dyeTmpCube: null,
     groupSize: 1, idIdx: 0,                              // the sphere's group: how many, and which of them does nothing
+    inkTurn: 0,                                          // (goes on by one wherever the ink, or the scratch cube of its step, is written)
     lastFbo: null, perfHooks: perf || null,              // the target last drawn into (null: the screen, or none), and the meter's counters
   };
   let pendingDomainArgs = null;
@@ -86,11 +88,13 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   // (in the page the ball is shown when all it draws with has been drawn with once: the shutter of a turn too, and the hand of a
   //  piece that opens with an offset)
   const handW = formats.mrtWidth(), itsHand = asyncCompile ? handPrograms(piece, formats.vecFmt, handW) : [];
+  const itsFilm = asyncCompile && filmPrograms ? filmPrograms(piece, handW, formats.dyeMrtWidth(handW)) : [];
   const programs = createSpherePrograms(gl, {
-    formats, parallelExt, asyncCompile, vao: ownedVao, beside: asyncCompile ? [...tentPrograms(gl, formats.vecFmt), ...itsHand] : [],
+    formats, parallelExt, asyncCompile, vao: ownedVao, beside: asyncCompile ? [...tentPrograms(gl, formats.vecFmt), ...itsHand, ...itsFilm] : [],
     onCompiled(made) {
       if (made) tent.give(made[0], made[1]);
       if (made && itsHand.length) hand.give(handW, made[2]);
+      if (made) itsFilm.forEach((one, i) => one.take(made[2 + itsHand.length + i]));
       if (made && pendingDomainArgs) {
         const { domain, opts } = pendingDomainArgs;
         pendingDomainArgs = null;
@@ -123,6 +127,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   /** The ink given another side of a face, and carried over to it. */
   function setDyeRes(wantRes) {
     const was = ball.dyeCube;
+    ball.inkTurn++;
     ball.dyeRes = wantRes;
     targets.ensureDye();
     folds.forgetDye();
@@ -138,6 +143,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   }
 
   function clearAll() {
+    ball.inkTurn++;
     targets.ensureSim();
     targets.ensureDye();
     const { velCube, dyeCube, dyeTmpCube, pressureCube, divCube, curlCube } = ball;
@@ -216,6 +222,14 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
 
     /** "Time + Color": what the hand on the sphere's flow is doing (fn.fluid.hold). */
     holdStats: hand.stats,
+
+    /** The film run backwards on the ball's own cubes (fluid-turn-gl.js); and the ink given the side that a picture in that chart, of that width, at that level wants. */
+    film: createSphereTurn(gl, ball, { formats, targets, folds, setPassState, finestInk: () => picture.finestDyeRes() }),
+    fitInk(Gs, wPx, tier) {
+      if (!programs.isReady() || !ball.domain) return;
+      const res = picture.wantDyeRes(Gs, wPx, tier);
+      if (res !== ball.dyeRes) setDyeRes(res);
+    },
 
     step: stepper.step,
     render: picture.render,

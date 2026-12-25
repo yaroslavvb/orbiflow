@@ -69,9 +69,15 @@ export function installFilm(ctx) {
     turnShow() {
       turnPicture = null;
       const t = turnGain > 0 ? turnNow() : null;
-      if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, ctx.shownDye());
+      if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, ctx.currentDomain.kind === 'S' ? null : ctx.shownDye());
       return turnPicture;
     },
+    // (the ball's step asks for the two at their places in it, fluid-sphere-step.js)
+    ballFilm: { flow: () => ctx.turnFlow(), keep: () => ctx.turnInk() },
+    /** Whether the ball's step works for a film: one is wanted, and this card is not known to be without the room for it. */
+    ballFilmed: () => turnOn && !!turnFor(ctx.currentDomain) && !(turnGL && turnGL.stuck()),
+    /** Whether the film's own programs are there: the ball's window begins its own after them, so that no frame begins two. */
+    turnMade: () => !!(turnGL && turnGL.made()),
     displayDye: () => turnPicture || ctx.shownDye(),
     turnLayer: () => (turnPicture && turnGL ? turnGL.layer() : null),
     // (a film may come to be shown on this piece: a zoom window begins the program that weighs its ink with it)

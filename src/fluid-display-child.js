@@ -109,18 +109,19 @@ export function stepChildLifecycle(ctx, frame, viewKey, existing, ensureFn, want
  * Dec 2026).
  */
 export function showTurnFilm(ctx, child, childOn) {
-  if (typeof ctx.turnShow !== 'function') return;
+  if (typeof ctx.turnShow !== 'function') return null;
   const window = child && typeof child.showFilm === 'function' ? child : null;
   // (no time reversal on this piece: nothing is asked of the graphics)
-  if (!ctx.turnWanted()) { if (window) window.showFilm(null, ctx.simTime, false); return; }
+  if (!ctx.turnWanted()) { if (window) window.showFilm(null, ctx.simTime, false); return null; }
   ctx.setPassState();
   const shown = ctx.turnShow();
   const film = shown ? ctx.turnLayer() : null;
   if (window) {
-    window.showFilm(film && childOn && window.isActive() ? film : null, ctx.simTime, true);
+    window.showFilm(film && childOn && window.isActive() ? film : null, ctx.simTime, ctx.currentDomain?.kind !== 'S' || ctx.turnMade());
     ctx.setVp(0, 0);
   }
   ctx.setPassState();
+  return shown;
 }
 
 export function applyChildStep(ctx, viewKey, existing, step, domain, viewState, syncOpts) {

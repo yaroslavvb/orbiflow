@@ -53,14 +53,15 @@ function rowOf(dev, row) {
  */
 export function sphereStep(dev, s, out) {
   const { isPhone, isTouch, gpuClass } = dev;
-  const { childCoveredS, sphereChildDeep, forceStep, kItersS, dt, stepOpts, kAdvS } = s, ctx = s;
+  const { childCoveredS, sphereChildDeep, forceStep, kItersS, dt, stepOpts, kAdvS, filmed } = s, ctx = s;
   const tabletTouchS = !isPhone && (gpuClass === 'tablet_high' || isTouch);
   const tabletSphereCadence = tabletTouchS && childCoveredS;
-  const parentStepPeriod = tabletSphereCadence
+  // (not of BASE: `filmed`, a film of the whole ball is kept, "Time + Color" with a time reversal: every second frame, with home's pressure)
+  const parentStepPeriod = filmed && childCoveredS ? 2 : tabletSphereCadence
     ? ((sphereChildDeep || ctx.gpuHot) ? 6 : 4)
     : (sphereChildDeep ? 4 : (childCoveredS ? 2 : 1));
   const runParentSphereStep = !childCoveredS || (ctx.stepCount % parentStepPeriod) === 0 || forceStep;
-  const parentSphereIters = (sphereChildDeep || tabletSphereCadence)
+  const parentSphereIters = filmed ? kItersS : (sphereChildDeep || tabletSphereCadence)
     ? Math.min(Number.isFinite(kItersS) ? kItersS : 10, 4)
     : (childCoveredS ? Math.min(Number.isFinite(kItersS) ? kItersS : 10, 6) : kItersS);
   const parentSphereDt = childCoveredS ? Math.min(1 / 15, dt * parentStepPeriod) : dt;
@@ -362,7 +363,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl-step.js:593,614-623',
     dev: 'devNow',
     when: 'frame',
-    reads: ['childCoveredS', 'sphereChildDeep', 'forceStep', 'kItersS', 'dt', 'stepOpts', 'stepOpts.dyeAdvect', 'kAdvS', 'gpuHot', 'stepCount'],
+    reads: ['childCoveredS', 'sphereChildDeep', 'forceStep', 'kItersS', 'dt', 'stepOpts', 'stepOpts.dyeAdvect', 'kAdvS', 'gpuHot', 'stepCount', 'filmed'],
     edges: {
       childCoveredS: [false, true],
       sphereChildDeep: [false, true],
@@ -373,6 +374,7 @@ export const LEVERS = Object.freeze({
       kAdvS: ['maccormack', 'semilag', undefined],
       gpuHot: [false, true],
       stepCount: [0, 1, 2, 3, 4, 5, 6, 7],
+      filmed: [false],                     // (not of BASE: with a film the period is 2 and the turns are home's: test/fluid-sphere-turn.test.js)
     },
     odd: 'the period 1 (617) is chosen only where the window does not cover the sphere, and there neither the test of 618 nor the time step of 622 reads it; and the 10 that stands for a pressure count the knob did not give (620, 621) is under a cap of 4 or 6 wherever it stands: neither decides anything. The reader: a phone is no tabletTouchS, so under a covering window it steps the whole grid every 2nd frame with 6 turns where an iPad steps it every 4th with 4 (in the 2D step the phone is the weaker device)',
   },

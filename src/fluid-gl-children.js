@@ -91,6 +91,7 @@ export function installChildren(ctx) {
         perf: ctx.perfHooks,
         asyncCompile: ctx.asyncCompile,
         piece: ctx.currentDomain,
+        filmPrograms: ctx.ballFilmPrograms,
         mayBegin: () => ctx.mayBegin(),
         onReady: () => {
           ctx.setVp(0, 0);

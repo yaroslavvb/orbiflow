@@ -41,8 +41,8 @@
 // and after the turn's own moment.
 
 import { createLruPool, setTexParams } from './gl-utils.js';
-import { toColMajor3, I3 } from './gl-math.js';
-import { TURN_MAX_WALLS, TURN_SEAM_MAX, turnEvery, turnSlots, turnNeed, turnTimes, turnBracket, turnSeams, turnZone, turnReach } from './tc-turn.js';
+import { toColMajor3, I3, mul3, det3 } from './gl-math.js';
+import { TURN_MAX_WALLS, TURN_SEAM_MAX, turnEvery, turnSlots, turnNeed, turnTimes, turnBracket, turnSeams, turnZone, turnReach, turnPage } from './tc-turn.js';
 import { setTablePiece, setTableMotion } from './fluid-hold-gl.js';
 import { bankOf, freeTargets, waitedPrograms } from './fluid-kept-gl.js';
 
@@ -76,7 +76,7 @@ export function turnInkRes(dye, slots, touch) {
  * is told when the film starts again.
  */
 function createRing({ gl, createFbo, forgotten }) {
-  const free = (list) => freeTargets(gl, list), inkPool = createLruPool(2, free), velPool = createLruPool(2, free);
+  const free = (list) => freeTargets(gl, list), inkPool = createLruPool(1, free), velPool = createLruPool(2, free);
   let inkBank = [], velBank = [], ink = [], vel = [], times = new Float64Array(2), key = '';
   let newest = -1, count = 0, stays = true, lastStayed = -1e9, slots = 0, every = 1, need = Infinity;
   let inkRes = 0, velRes = 0, shots = 0;
@@ -108,9 +108,9 @@ function createRing({ gl, createFbo, forgotten }) {
      * keeps its pictures where the engine changes its grids under it (the pictures are read between their own cells,
      * whatever the grid's).
      */
-    fit(ctx, turn, isE) {
+    fit(ctx, turn, isE, inkSide = ctx.DYE_RES, flowSide = ctx.SIM_RES) {
       const n = turnSlots(turn.period), vf = ctx.velFmt, wrap = isE ? 'r' : 'c', now = `${n}|${wrap}|${vf.internal}|${vf.type}`;
-      const wantInk = turnInkRes(ctx.DYE_RES, n, !!(ctx.dev && ctx.dev.isTouch)), wantVel = Math.min(ctx.SIM_RES, VEL_RES_MAX);
+      const wantInk = turnInkRes(inkSide, n, !!(ctx.dev && ctx.dev.isTouch)), wantVel = Math.min(flowSide, VEL_RES_MAX);
       if (now === key && (count > 0 || (wantInk === inkRes && wantVel === velRes))) return;
       inkBank = bankOf(inkPool, `${wantInk}|${wrap}`);
       velBank = bankOf(velPool, `${wantVel}|${wrap}|${vf.internal}|${vf.type}`);
@@ -122,18 +122,19 @@ function createRing({ gl, createFbo, forgotten }) {
       forget();
     },
 
-    /** The fluid as it is now, kept by the program `shot`. Gives whether there is a picture for it. */
-    keep(ctx, { prog, u }, clock, isE) {
+    /** The fluid as it is now, kept by the program `shot` (`aim`: what the ball's is told besides). Gives whether there is a picture for it. */
+    keep(ctx, { prog, u }, clock, isE, { ink: inkSrc, vel: velSrc, aim } = { ink: ctx.dyeFbo?.read, vel: ctx.velFbo?.read }) {
       if (count > 0 && clock - times[newest] > 4 * every) forget();                  // (a hole in the film: it starts again)
       let w = newest;
       if (count === 0 || (stays && clock - times[newest] > 1e-6)) { w = (newest + 1) % slots; count = Math.min(slots, count + 1); }
       if (!place(ctx, w, isE)) return false;
       gl.useProgram(prog);
-      gl.uniform1i(u.uSrc, ctx.dyeFbo.read.attach(0));
+      aim?.(u);
+      gl.uniform1i(u.uSrc, inkSrc.attach(0));
       gl.uniform1i(u.uRes, inkRes);
       gl.uniform1f(u.uEnc, 1);
       ctx.blit(ink[w].fbo, inkRes, inkRes);
-      gl.uniform1i(u.uSrc, ctx.velFbo.read.attach(0));
+      gl.uniform1i(u.uSrc, velSrc.attach(0));
       gl.uniform1i(u.uRes, velRes);
       gl.uniform1f(u.uEnc, 0);
       ctx.blit(vel[w].fbo, velRes, velRes);
@@ -155,6 +156,7 @@ function createRing({ gl, createFbo, forgotten }) {
     },
     ink: (i) => ink[i],
     vel: (i) => vel[i],
+    side: () => inkRes,
 
     drop() { for (const pool of [inkPool, velPool]) for (const list of pool.values()) free(list); letGo(); forget(); },
     lost() { letGo(); inkRes = velRes = 0; forget(); },
@@ -185,12 +187,12 @@ function createRing({ gl, createFbo, forgotten }) {
  */
 export function createTurnGL({ gl, program, createFbo }) {
   const programs = waitedPrograms(program);
-  let clock = 0, gain = 0, flip = 0, nozzle = 0, on = false, baked = false, stuck = false, problem = '', filmKey = '';
+  let clock = 0, gain = 0, flip = 0, nozzle = 0, on = false, made = false, baked = false, stuck = false, problem = '', filmKey = '';
   let shown = 0, bakes = 0, misses = 0;
   const band = { ...BAND }, mat3 = new Float32Array(9);
   // (the film's layer: made once for each step of the fluid, at the size the mark and the table have)
-  let layerFbo = null, showDims = '', serial = 0, shownOf = -1, shownOk = false;
-  const layerOut = { mark: null, layer: null, res: 0, gain: 0, flip: 0, key: '' };
+  let layerFbo = null, showDims = '', serial = 0, shownOf = -1, shownAt = -1, shownOk = false;
+  const layerOut = { mark: null, layer: null, res: 0, gain: 0, flip: 0, key: '', page: null };
   const ring = createRing({ gl, createFbo, forgotten() { serial++; shownOk = false; } });
   const fail = (why) => { problem = why; return false; };
   const noRoom = () => { ring.forget(); stuck = true; return fail(NO_ROOM); };
@@ -201,14 +203,30 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   /** What of the fluid's piece the film, the mark and the table are of. */
   function pieceKey(ctx, domain) {
+    if (domain.kind === 'S') return `S|${domain.key}`;
     if (domain.kind === 'E') return `E|${domain.e1[0]},${domain.e1[1]}|${domain.e2[0]},${domain.e2[1]}`;
     const box = ctx.domainBox(domain), walls = Array.isArray(domain.walls) ? domain.walls.length : 0;
     return `H|${box.cx}|${box.cy}|${box.hx}|${box.hy}|${walls}|${ctx.inradiusCosh}`;
   }
 
+  // ---- the ball: its page (tc-turn.js, "The page"), and what its engine does for the film (fluid-sphere-turn.js)
+
+  let page = null, pageFor = '', shownCube = null, shownKey = '';
+  const pageM = new Float32Array(9), fromM = new Float32Array(9);
+  function ensurePage(turn, domain, pk) {
+    const key = `${pk}|${nozzle.toFixed(5)}`;
+    if (pageFor === key) return;
+    const { B, half } = turnPage(domain.group, turn, nozzle);
+    page = { B, half }; pageFor = key;
+    toColMajor3(B, pageM); toColMajor3(mul3(turn.G, B), fromM);
+  }
+  const setPage = (u) => { gl.uniformMatrix3fv(u.uPage, false, pageM); gl.uniform2f(u.uHalf, page.half[0], page.half[1]); };
+  /** As many cells to a page as the cube has texels to the same part of the ball. */
+  const pageSide = (face) => 64 * Math.ceil(2 * Math.sqrt(page.half[0] * page.half[1]) * face / 64);
+
   // ---- the mark: how much of the film each place shows (TURN_MASK_FS)
 
-  let mask = null, maskKey = '', maskRes = 0, seamTex = null, zone = 0, reach = 0, seamN = 0, depth = 0;
+  let mask = null, maskKey = '', maskRes = 0, maskWraps = null, seamTex = null, zone = 0, reach = 0, seamN = 0, depth = 0;
   const wallW = new Float32Array(4 * TURN_MAX_WALLS), wallG0 = new Float32Array(4 * TURN_MAX_WALLS), wallG1 = new Float32Array(4 * TURN_MAX_WALLS);
   const seamNone = new Float32Array(12 * TURN_SEAM_MAX);
 
@@ -237,13 +255,13 @@ export function createTurnGL({ gl, program, createFbo }) {
   }
 
   /** The walls of the surface's own piece, for the walk over them. Gives how many. */
-  function packWalls({ walls }) {
+  function packWalls({ walls, kind }) {
     const n = Math.min(TURN_MAX_WALLS, walls.length);
     wallW.fill(0); wallG0.fill(0); wallG1.fill(0);
     for (let i = 0; i < n; i++) {
       const wl = walls[i], g = wl.gInv, o = 4 * i;
       wallW[o] = wl.w[0]; wallW[o + 1] = wl.w[1]; wallW[o + 2] = wl.w[2]; wallW[o + 3] = wl.r ? 1 : 0;
-      wallG0[o] = g[0]; wallG0[o + 1] = g[1]; wallG0[o + 2] = g[2];
+      wallG0[o] = g[0]; wallG0[o + 1] = g[1]; wallG0[o + 2] = g[2]; wallG0[o + 3] = kind === 'S' ? Math.sign(det3(g)) : 0;
       wallG1[o] = g[3]; wallG1[o + 1] = g[4]; wallG1[o + 2] = g[5];
     }
     return n;
@@ -251,20 +269,20 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   /** Baked when the piece, the assignment, the grid or the zone is another. */
   function ensureMask(ctx, turn, domain, isE, pk) {
-    const res = ctx.DYE_RES, key = `${turn.key}|${pk}|${res}|${nozzle.toFixed(5)}|${band.zone}|${band.reach}`;
+    const isS = domain.kind === 'S', res = isS ? ring.side() : ctx.DYE_RES, key = `${turn.key}|${pk}|${res}|${nozzle.toFixed(5)}|${band.zone}|${band.reach}`;
     if (mask && key === maskKey) return true;
     const p = programs.get('mask');
     if (!p) return false;
-    if (!mask || maskRes !== res) {
+    if (!mask || maskRes !== res || maskWraps !== isE) {
       freeTargets(gl, [mask]);
       mask = pictureOf(res, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, isE);
       if (!mask) return false;
-      maskRes = res;
+      maskRes = res; maskWraps = isE;
     }
     measureSeam(turn);
     const { u } = p, n = packWalls(turn);
     gl.useProgram(p.prog);
-    gl.uniform1i(u.uKind, isE ? 1 : 0);
+    gl.uniform1i(u.uKind, isE ? 1 : isS ? 2 : 0);
     gl.uniform1i(u.uRes, res);
     gl.uniform1i(u.uWalls, n);
     gl.uniform4fv(u.uTW, wallW); gl.uniform4fv(u.uTG0, wallG0); gl.uniform4fv(u.uTG1, wallG1);
@@ -275,8 +293,10 @@ export function createTurnGL({ gl, program, createFbo }) {
     gl.activeTexture(gl.TEXTURE0 + 3);
     gl.bindTexture(gl.TEXTURE_2D, seamTex);
     gl.uniform1i(u.uSeam, 3);
-    if (isE) {
+    if (isS) setPage(u);
+    else if (isE) {
       const L = turn.lat;
+      gl.uniform1f(u.uMid, domain.frieze ? 0.5 : 0);
       gl.uniform2f(u.uE1, domain.e1[0], domain.e1[1]);
       gl.uniform2f(u.uE2, domain.e2[0], domain.e2[1]);
       gl.uniform4f(u.uLatE, L.e1[0], L.e1[1], L.e2[0], L.e2[1]);
@@ -343,12 +363,15 @@ export function createTurnGL({ gl, program, createFbo }) {
   function ready(ctx, turn, domain) {
     on = false;
     if (!turn || !domain || !(turn.period > 0)) { if (ring.begun()) ring.forget(); filmKey = ''; problem = ''; stuck = false; return false; }
-    const isE = domain.kind === 'E';
+    const isE = domain.kind === 'E', isS = domain.kind === 'S', ball = isS ? ctx.sphereGL?.film : null;
     on = true;
+    if (isS && !ball) return fail('');
+    if (isS && !ball.canFold) { stuck = true; return fail(NO_ROOM); }
     // (each is asked for, so that the card makes them side by side)
     let all = true;
-    for (const name of NEEDS) if (!programs.get(name)) all = false;
-    if (!isE && !programs.get('table')) all = false;
+    for (const name of isS ? ['mask', 'pageShot', 'layer', ...ball.programs()] : NEEDS) if (!programs.get(name)) all = false;
+    if (domain.kind === 'H' && !programs.get('table')) all = false;
+    made = all;
     if (!all) {
       stuck = programs.failed();
       return fail(stuck ? NO_ROOM : '');
@@ -356,23 +379,23 @@ export function createTurnGL({ gl, program, createFbo }) {
     const pk = pieceKey(ctx, domain), key = `${turn.key}|${pk}|${flip}`;
     if (key !== filmKey) { ring.forget(); filmKey = key; stuck = false; }
     if (stuck) return fail(NO_ROOM);
-    ring.fit(ctx, turn, isE);
+    if (isS) { ensurePage(turn, domain, pk); const { flow: f, ink: k } = ball.sides(); ring.fit(ctx, turn, false, pageSide(k), pageSide(f)); } else ring.fit(ctx, turn, isE);
     problem = '';
     // (the mark and the tables are baked once the film has run a while: under a slider the piece is another at every
     // step, the film starts again with each, and nothing is baked for a piece that is gone the next moment)
     baked = false;
     if (!ring.hasRun()) return true;
-    baked = ensureMask(ctx, turn, domain, isE, pk) && (isE || ensureTables(ctx, turn, domain, pk));
+    baked = ensureMask(ctx, turn, domain, isE, pk) && (isE || isS || ensureTables(ctx, turn, domain, pk));
     // (the programs are there, so what is missing is a picture the card would not give: it will not give it later)
     return baked || noRoom();
   }
 
   function setPlace(u, turn, domain, res, lut) {
     const isE = domain.kind === 'E';
-    gl.uniform1i(u.uMode, isE ? 1 : 0);
+    gl.uniform1i(u.uMode, isE ? 1 : domain.kind === 'S' ? 2 : 0);
     gl.uniform1i(u.uRes, res);
     gl.uniform1i(u.uMask, mask.attach(1));
-    gl.uniform1i(u.uLut, isE ? 1 : lut.attach(2));
+    gl.uniform1i(u.uLut, lut ? lut.attach(2) : 1);
     if (isE) {
       const F = turn.flat;
       gl.uniform4f(u.uGM, F.M[0], F.M[1], F.M[2], F.M[3]);
@@ -383,20 +406,32 @@ export function createTurnGL({ gl, program, createFbo }) {
     gl.uniform1f(u.uEdge, band.edge);
   }
 
+  const setMark = (u, share) => { gl.uniform1i(u.uMask, mask.attach(1)); gl.uniform1f(u.uGain, share); gl.uniform1f(u.uFlip, flip); };
+
   function flow(ctx, turn, domain) {
     if (!ready(ctx, turn, domain) || !baked || !(gain > 0)) return false;
     const now = ring.at(turn, clock);
     if (!now) { misses++; return false; }
-    const { prog, u } = programs.get('vel'), SIM = ctx.SIM_RES, { b1, b2, w2 } = now;
-    gl.useProgram(prog);
-    setPlace(u, turn, domain, SIM, lutSim);
-    if (band.flow !== 1) gl.uniform1f(u.uGain, gain * Math.max(0, Math.min(1, band.flow)));
-    gl.uniform1i(u.uVelocity, ctx.velFbo.read.attach(0));
+    const { b1, b2, w2 } = now, setFlow = (u) => {
     const ua = ring.vel(b1.a).attach(3), ub = ring.vel(b1.b).attach(4);
     gl.uniform1i(u.uVA, ua); gl.uniform1i(u.uVB, ub);
     gl.uniform1i(u.uVA2, b2 ? ring.vel(b2.a).attach(5) : ua); gl.uniform1i(u.uVB2, b2 ? ring.vel(b2.b).attach(6) : ub);
     gl.uniform2f(u.uMix, Math.max(0, Math.min(1, b1.mix)), b2 ? Math.max(0, Math.min(1, b2.mix)) : 0);
     gl.uniform1f(u.uW2, w2);
+    };
+    const part = gain * Math.max(0, Math.min(1, band.flow));
+    if (domain.kind === 'S') {
+      const ball = ctx.sphereGL.film;
+      ball.flow(programs.get(ball.programs()[0]), (u) => { setPage(u); setMark(u, part); setFlow(u); gl.uniform1f(u.uEdge, band.edge); gl.uniform1f(u.uPace, ball.pace()); });
+      ctx.setVp(0, 0);
+      return true;
+    }
+    const { prog, u } = programs.get('vel'), SIM = ctx.SIM_RES;
+    gl.useProgram(prog);
+    setPlace(u, turn, domain, SIM, domain.kind === 'E' ? null : lutSim);
+    if (band.flow !== 1) gl.uniform1f(u.uGain, part);
+    gl.uniform1i(u.uVelocity, ctx.velFbo.read.attach(0));
+    setFlow(u);
     if (domain.kind === 'E') { const A = turn.flat.A; gl.uniform4f(u.uGA, A[0], A[1], A[2], A[3]); }
     ctx.blit(ctx.velFbo.write.fbo, SIM, SIM);
     ctx.velFbo.swap();
@@ -407,7 +442,11 @@ export function createTurnGL({ gl, program, createFbo }) {
   function inkStep(ctx, turn, domain) {
     serial++;
     if (!ready(ctx, turn, domain)) return false;
-    if (!ring.keep(ctx, programs.get('shot'), clock, domain.kind === 'E')) noRoom();
+    if (domain.kind === 'S') {
+      const ball = ctx.sphereGL.film, aim = (u) => { setPage(u); gl.uniformMatrix3fv(u.uFrom, false, fromM); gl.uniform1f(u.uPace, ball.pace()); };
+      ctx.setVp(0, 0);
+      if (!ring.keep(ctx, programs.get('pageShot'), clock, false, { ink: { attach: ball.attachInk }, vel: { attach: ball.attachFlow }, aim })) noRoom();
+    } else if (!ring.keep(ctx, programs.get('shot'), clock, domain.kind === 'E')) noRoom();
     return baked && gain > 0;
   }
 
@@ -436,7 +475,7 @@ export function createTurnGL({ gl, program, createFbo }) {
   function drawLayer(ctx, turn, domain, { b1, b2, w2 }) {
     const { prog, u } = programs.get('layer'), res = layerFbo.w;
     gl.useProgram(prog);
-    setPlace(u, turn, domain, res, lutDye);
+    setPlace(u, turn, domain, res, domain.kind === 'H' ? lutDye : null);
     const ia = ring.ink(b1.a).attach(3), ib = ring.ink(b1.b).attach(4), va = ring.vel(b1.a).attach(5), vb = ring.vel(b1.b).attach(6);
     gl.uniform1i(u.uIA, ia); gl.uniform1i(u.uIB, ib); gl.uniform1i(u.uVA, va); gl.uniform1i(u.uVB, vb);
     gl.uniform1i(u.uIA2, b2 ? ring.ink(b2.a).attach(7) : ia); gl.uniform1i(u.uIB2, b2 ? ring.ink(b2.b).attach(8) : ib);
@@ -448,7 +487,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     if (domain.kind === 'E') {
       const { inv } = domain;
       gl.uniform4f(u.uInv, inv[0], inv[1], inv[2], inv[3]);
-    } else setBox(ctx, u, domain);
+    } else if (domain.kind === 'H') setBox(ctx, u, domain);
     const hues = Array.isArray(turn.hues) ? turn.hues : null, hn = hues ? Math.min(8, hues.length) : 0;
     gl.uniform1i(u.uHueN, hn);
     if (hn && u.uHue != null) {
@@ -457,7 +496,7 @@ export function createTurnGL({ gl, program, createFbo }) {
       gl.uniform2fv(u.uHue, hueBuf);
     }
     ctx.blit(layerFbo.fbo, res, res);
-    shownOk = true; shownOf = serial;
+    shownOk = true; shownOf = serial; shownAt = clock;
     shown++;
   }
 
@@ -467,13 +506,14 @@ export function createTurnGL({ gl, program, createFbo }) {
    */
   function show(ctx, turn, domain, src) {
     layerOut.mark = null;
-    if (!turn || !domain || !src || !on || !baked || !mask || !(gain > 0) || stuck || `${turn.key}|${pieceKey(ctx, domain)}|${flip}` !== filmKey) return notShown();
+    const isS = domain?.kind === 'S';
+    if (!turn || !domain || !(src || isS) || !on || !baked || !mask || !(gain > 0) || stuck || `${turn.key}|${pieceKey(ctx, domain)}|${flip}` !== filmKey) return notShown();
     const share = Math.max(0, Math.min(1, band.ink)) * gain;
     if (!(share > 0)) return notShown();
     const isE = domain.kind === 'E', DYE = ctx.DYE_RES, out = ctx.dyeTmpFbo;
-    if (!out || (!isE && !lutDye)) return notShown();
-    // (the layer: once for each step of the fluid)
-    if (!(shownOk && shownOf === serial && layerFbo)) {
+    if (!isS && (!out || (!isE && !lutDye))) return notShown();
+    // (the layer: once for each step of the fluid; the ball's, whose steps may be held back, by the clock)
+    if (!(shownOk && (isS ? shownAt === clock : shownOf === serial) && layerFbo)) {
       shownOk = false;
       const now = ring.at(turn, clock);
       if (!now) { misses++; return null; }
@@ -482,6 +522,17 @@ export function createTurnGL({ gl, program, createFbo }) {
     }
     // (the picture: at every frame, on the scratch picture of the ink's step, which nothing reads between two steps.
     // So the two exposures hold no picture of their own but the layer, and nothing of the film can reach the fluid.)
+    const tell = () => { layerOut.mark = mask; layerOut.layer = layerFbo; layerOut.res = layerFbo.w; layerOut.gain = share; layerOut.flip = flip; layerOut.key = maskKey; layerOut.page = isS ? { cols: pageM, half: page.half } : null; };
+    if (isS) {
+      const ball = ctx.sphereGL.film, now = `${ball.stands()}|${shown}|${share}|${flip}|${maskKey}`;
+      // (a print that stands, under a hand that turns the view: the cube of the frame before is this one's)
+      if (!(shownCube && now === shownKey)) shownCube = ball.show(programs.get(ball.programs()[1]), (u) => { setPage(u); setMark(u, share); gl.uniform1i(u.uLayer, layerFbo.attach(2)); });
+      shownKey = `${ball.stands()}|${shown}|${share}|${flip}|${maskKey}`;
+      const cube = shownCube;
+      ctx.setVp(0, 0);
+      tell();
+      return cube;
+    }
     const { prog, u } = programs.get('show');
     gl.useProgram(prog);
     gl.uniform1i(u.uSrc, src.attach(0));
@@ -491,7 +542,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     gl.uniform1f(u.uGain, share);
     gl.uniform1f(u.uFlip, flip);
     ctx.blit(out.fbo, DYE, DYE);
-    layerOut.mark = mask; layerOut.layer = layerFbo; layerOut.res = layerFbo.w; layerOut.gain = share; layerOut.flip = flip; layerOut.key = maskKey;
+    tell();
     return out;
   }
 
@@ -502,6 +553,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     mask = lutSim = lutDye = layerFbo = seamTex = null;
     maskKey = lutKey = lutDims = showDims = '';
     maskRes = 0;
+    page = null; pageFor = ''; shownCube = null; shownKey = '';
     shownOk = false;
   }
   const bytes = () => ring.bytes() + (mask ? 2 * maskRes * maskRes : 0) + (lutSim ? 16 * lutSim.w * lutSim.h : 0)
@@ -509,6 +561,8 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   return {
     flow, ink: inkStep, show,
+    /** Whether its programs are all there; and whether the card cannot do it, which nothing will change for this piece. */
+    made: () => made, stuck: () => stuck,
     /** What a zoom window weighs its own ink with, after a show() that gave a picture; else null. */
     layer: () => (shownOk && layerOut.mark ? layerOut : null),
     setClock: (t) => { if (Number.isFinite(t)) { if (t < clock - 1e-6) ring.forget(); clock = t; } },
@@ -523,7 +577,7 @@ export function createTurnGL({ gl, program, createFbo }) {
       forgetBaked();
       programs.forget();
     },
-    lost() { ring.lost(); forgetBaked(); filmKey = ''; stuck = false; programs.forget(); },
+    lost() { ring.lost(); forgetBaked(); filmKey = ''; stuck = made = false; programs.forget(); },
     stats() {
       const { covered, full, need, kept, slots, inkRes, velRes, shots } = ring.stats();
       return {

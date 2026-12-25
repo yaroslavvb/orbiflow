@@ -145,7 +145,10 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     //  and where the sources themselves are not all placed, that is said, for then they do not keep it either.
     //  Where the engine can, the copies whose value turns time round show the fluid of the others as a film run
     //  backwards, and nothing need be said: fluid-turn-gl.js. A sphere, a frieze and a rosette have the sources alone.)
-    if (tc.turns) return partial || (turnFor(fluidDomain) ? '' : 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.');
+    if (tc.turns) {
+      return partial || (!turnFor(fluidDomain) ? 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.'
+        : tc.unheld ? 'Only the sources follow the offsets. Flow feedback is unavailable here.' : '');
+    }
     if (!tc.hold || fluidDomain.frieze || fluidDomain.rosette)
       return 'Only the sources follow the offsets. Flow feedback is unavailable here.';
     return partial;
