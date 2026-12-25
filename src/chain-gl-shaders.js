@@ -221,7 +221,8 @@ void main() {
     return;
   }
   float bandD = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
-  float d = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandD : (length(pos - uCenter) - uRpx);
+  // (a window deep in a zoom has a rim of its own. Until Fri 25 Dec 2026 its ground was a disc of one px, and past 16 times the pane's black turned to the page's dark grey)
+  float d = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandD : (length(pos - uCenter) - uRpx);
   if (uChart != 1 && uChart != 4 && uOpaqueRim > 0.5) {
     float padRim = 4.0 / max(1.0, uDpr);
     if (d > padRim) discard;
@@ -274,7 +275,8 @@ ${STRIP_WAYS_GLSL}
   vec2 sumN = n1 + n2;
 ${STRIP_MITER_GLSL}
   float kWidth = kCurr;
-  if (uChart == 2) {
+  if (uChart == 2 && uDeepAxis.z > 0.5) kWidth = deepKleinAcross(PCurr, uSize, bn, kCurr);
+  else if (uChart == 2) {
     float invZ = 1.0 / max(1.0, pCurr.z);
     vec2 q = pCurr.xy * invZ;
     float qt = q.x * bn.y + q.y * bn.x;

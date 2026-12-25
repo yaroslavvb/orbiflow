@@ -1545,7 +1545,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
         gap: o.gap || 0.5, levelGap: (o.levelGap || 0) / D.finer, finer: D.finer, folded: D.folded,
         chart, uhpAngle, lod, drsTier, sceneR: o.sceneR || 0, magnify: o.kind === 'E' && D.euclidSubtype === 'wallpaper',
-        captureSharp: !!o.captureSharp, px: o.px || null,
+        captureSharp: !!o.captureSharp, px: o.px || null, sliding: !!o.sliding,
+        // (is this a picture that another one follows at rest? page-lod.js, finishRestTimer. What the Surface has painted for itself is one by itself)
+        rest: apart || o.rest !== false,
       };
       f.commonGLOpts = commonGLOpts;
       if (plan.folding) {
