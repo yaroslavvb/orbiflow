@@ -27387,6 +27387,29 @@ A new browser section moves one finger by one step between two rests on 36 views
 
 **Waiting for his look** · on the iPad, three quick flicks the same way, and the moment in which the picture comes to rest: [∗642 in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets).
 
+### A finger that catches a flick was a pop
+
+**Telemetry.** The first evening of build `7423608` on three of his devices, Thu 24 Dec, 17:53 to 19:52, beside build `9205c85` of the day before:
+
+| | pictures | lost | in 1,000 | in 1,000 the day before | pops |
+|---|---|---|---|---|---|
+| the laptop | 22,437 | 39 | 1.7 | 10.6 | 5 |
+| the Pixel 10 | 11,680 | 159 | 13.6 | 59 | 22 |
+| the M4 iPad in Chrome | 3,165 | 53 | 16.7 | 23 | 7 |
+
+- Of the phone's 159, 26 were lost in one stall of 0.4 s in the first second, while its card built the new build's programs, and 30 as he came back to the page. Flicks over the Jets lost 1 to 3 in 1,000.
+- Of the laptop's 39, 27 came in time and were left out by the screen, as the program that watches it says.
+- The iPad lost all of its 53 within a minute, while he painted into the Jets of 2∗32 over the whole screen. Its card needs all the time of a picture there. Whether it may go softer is his to decide.
+- The time to the phone's screen, which part 7 of the entry above asks to watch, was 46 ms in the first sitting, as before. In the second it was 68 ms, with the older build `6ff42da` as well, and the screen stayed at 60 Hz under the finger. So that was the phone and not the page.
+
+**Cause.** At least 16 of the phone's 22 pops fell on a finger that caught a flick. It stops the picture within one of its steps, from a long blur to a sharp stand. The meter judged the two pictures by the pace of the second, which stood.
+
+**Built.** Where one of two pictures went more than twice as far as the other, they are judged by the faster, and not by their neighbours ([`src/fidelity-gl.js`](src/fidelity-gl.js)). An episode says `popRule: 3` from this build on.
+
+**How it was checked.** Nine flicks that a finger catches, at the phone's and the iPad's size: 6 pops before, none now. Of 88 steps put into the Jets on purpose both rules find 16, and neither finds one in 5,039 pictures with none. Of 1,093 unit tests that reach the meter two fail, both on main too. The 92 browser sections of the meters and the fluid ran on his laptop while nobody was at it: 798 checks pass and 30 fail, 29 of them in earlier runs too. The other one is about painting black, and stands in the list of what main fails.
+
+**Not tried.** The phone.
+
 ## Wed 23 Dec 2026, 23:08, typed · Traces of liquid in the black areas of the Jets under a fast scroll · Hub #560
 
 *"After this is done, also address the fact that there's something wrong with the turbulence visualizer in the main app. ie, https://yaroslavvb.github.io/orbiflow/#k=iii&p=012&c=&print=jets&v=0_-2.5665517605_2.1228480365_3.1158679361 if I scroll fast with my fingers, then the black areas end up being filled with some traces of liquid. In the Orbiflow Mini, I don't have this problem, so maybe port the solutions of Orbiflow Mini to this."*

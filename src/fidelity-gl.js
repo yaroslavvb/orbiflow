@@ -46,6 +46,19 @@ function parseShiftUv(shiftUv) {
   return [0, 0];
 }
 
+/**
+ * How two pictures went that are held against each other: as the newer one, or as the one before where that went more than twice as far,
+ * for then its blur is what they differ by. A finger that catches a flick stops the picture within one of its steps: by the pace of the
+ * picture that stands, 16 of the 22 pops of an evening on his phone were such catches (Thu 24 Dec 2026). `uneven`: their paces are so far
+ * apart that no pair beside them is their like.
+ */
+function pairOf(was, now) {
+  const uneven = Math.max(was.speedPx, now.speedPx) > 2 * Math.max(10, Math.min(was.speedPx, now.speedPx));
+  return { ...(uneven && was.speedPx > now.speedPx ? was : now), uneven };
+}
+/** Some pairs that go together, by the fastest of them. */
+const alsoPair = (a, b) => ({ speedPx: Math.max(a.speedPx, b.speedPx), flowPx: Math.max(a.flowPx, b.flowPx), shuttering: a.shuttering || b.shuttering, uneven: a.uneven || b.uneven });
+
 /** Create the WebGL2 PBO readback pipeline controller used by `createFidelityTracker`. */
 export function createFidelityGL({
   useSpatialStats = false,
@@ -101,16 +114,17 @@ export function createFidelityGL({
   const slots = Array.from({ length: NORMAL_SLOTS + 1 }, () => ({ pbo: null, sync: null, meta: null }));
   let head = 0, queued = 0, droppedComparisons = 0;
   let redKickCount = 0, dsWriteSlot = 0, prevValid = false, hasMaxBlend = false;
+  let went = { speedPx: 0, flowPx: 0, shuttering: false };   // how the picture before this one went
   // One CPU transfer per fence. Always reserve the fifth reduction row so
   // stats start at the same offset for every chart, including the half-plane.
   const combined = new Uint8Array(useSpatialStats ? 2 * PBO_BYTES : PBO_BYTES);
   const readBuf = combined.subarray(0, PBO_BYTES), statsReadBuf = combined.subarray(PBO_BYTES);
 
-  const batch = { count: 0, epoch: 0, capturedAt: 0, ready: false, skipStats: false, flush: false, speedPx: 0, flowPx: 0, zooming: false, moving: false, paused: false, sliding: false, shuttering: false, hint: '', ppt: null, discMask: null, aspect: 1, isHyperbolicDisc: false, isUhPlane: false };
+  const batch = { count: 0, epoch: 0, capturedAt: 0, ready: false, skipStats: false, flush: false, speedPx: 0, flowPx: 0, zooming: false, moving: false, paused: false, sliding: false, shuttering: false, pair: null, hint: '', ppt: null, discMask: null, aspect: 1, isHyperbolicDisc: false, isUhPlane: false };
 
   function resetBatch(epoch = getEpoch()) {
     batch.count = 0; batch.ready = false; batch.epoch = epoch; batch.speedPx = 0; batch.flowPx = 0;
-    batch.zooming = false; batch.moving = false; batch.paused = false; batch.sliding = false; batch.shuttering = false;
+    batch.zooming = false; batch.moving = false; batch.paused = false; batch.sliding = false; batch.shuttering = false; batch.pair = null;
     batch.hint = ''; batch.ppt = null; batch.discMask = null; batch.aspect = 1; batch.isHyperbolicDisc = false; batch.isUhPlane = false;
   }
 
@@ -119,7 +133,7 @@ export function createFidelityGL({
   const snapshotBatchMeta = () => ({
     capturedAt: batch.capturedAt, count: batch.count, skipStats: batch.skipStats,
     epoch: batch.epoch, speedPx: batch.speedPx, flowPx: batch.flowPx,
-    zooming: batch.zooming, moving: batch.moving, paused: batch.paused, sliding: batch.sliding, shuttering: batch.shuttering,
+    zooming: batch.zooming, moving: batch.moving, paused: batch.paused, sliding: batch.sliding, shuttering: batch.shuttering, pair: batch.pair,
     causeHint: batch.hint || 'visual-jump', ppt: batch.ppt, discMask: batch.discMask,
     aspect: batch.aspect, isHyperbolicDisc: batch.isHyperbolicDisc, isUhPlane: batch.isUhPlane,
   });
@@ -326,6 +340,9 @@ export function createFidelityGL({
 
     const curEpoch = getEpoch(), curPpt = getPpt();
     let didMaxBlend = false;
+    const curSpeed = Number.isFinite(opts.speedPx) ? Math.max(0, opts.speedPx) : 0, curFlowPx = Number.isFinite(opts.flowPx) ? Math.max(0, opts.flowPx) : curSpeed;
+    const goes = { speedPx: curSpeed, flowPx: curFlowPx, shuttering: Boolean(opts.shuttering) }, pair = pairOf(went, goes);
+    went = goes;
     // Refreshing a stale baseline must not erase a short gesture made
     // before the idle gap, or measure a new change across the gap.
     if (batch.count && (opts.skipCompare || !deferReadback)) finishBatch(g, prevIdx);
@@ -335,9 +352,7 @@ export function createFidelityGL({
       const [sx, sy] = parseShiftUv(opts.shiftUv);
       const zoomRatio = Number.isFinite(opts.zoomRatio) && opts.zoomRatio > 0.05 && opts.zoomRatio < 20 ? opts.zoomRatio : 1.0;
       const warpZoom = Number.isFinite(opts.warpZoom) && opts.warpZoom > 0.05 && opts.warpZoom < 20 ? opts.warpZoom : zoomRatio;
-      const curSpeed = Number.isFinite(opts.speedPx) ? Math.max(0, opts.speedPx) : 0;
-      const curFlowPx = Number.isFinite(opts.flowPx) ? Math.max(0, opts.flowPx) : curSpeed;
-      const curZooming = Boolean(opts.zooming), curMoving = Boolean(opts.moving), curPaused = Boolean(opts.paused), curSliding = Boolean(opts.sliding), curShuttering = Boolean(opts.shuttering);
+      const curZooming = Boolean(opts.zooming), curMoving = Boolean(opts.moving), curPaused = Boolean(opts.paused), curSliding = Boolean(opts.sliding), curShuttering = goes.shuttering;
       const isUhPlane = !!opts.isUhPlane;
       const maxBatchFrames = Number.isFinite(opts.maxBatchFrames) ? Math.max(1, Math.min(32, Math.round(opts.maxBatchFrames))) : 4;
 
@@ -357,12 +372,12 @@ export function createFidelityGL({
           g.enable(g.BLEND); g.blendEquation(g.MAX); g.blendFunc(g.ONE, g.ONE);
           batch.count += 1;
           batch.speedPx = Math.max(batch.speedPx, curSpeed); batch.flowPx = Math.max(batch.flowPx, curFlowPx);
-          batch.zooming ||= curZooming; batch.moving ||= curMoving; batch.sliding ||= curSliding; batch.shuttering ||= curShuttering;
+          batch.zooming ||= curZooming; batch.moving ||= curMoving; batch.sliding ||= curSliding; batch.shuttering ||= curShuttering; batch.pair = alsoPair(batch.pair, pair);
           if (activeHint && (!batch.hint || isQualityHint(activeHint))) batch.hint = activeHint;
         } else {
           batch.count = 1; batch.epoch = curEpoch;
           batch.speedPx = curSpeed; batch.flowPx = curFlowPx;
-          batch.zooming = curZooming; batch.moving = curMoving; batch.paused = curPaused; batch.sliding = curSliding; batch.shuttering = curShuttering;
+          batch.zooming = curZooming; batch.moving = curMoving; batch.paused = curPaused; batch.sliding = curSliding; batch.shuttering = curShuttering; batch.pair = pair;
           batch.hint = activeHint;
         }
         batch.capturedAt = nowT;
@@ -398,7 +413,7 @@ export function createFidelityGL({
         submitRedToPbo(g, {
           capturedAt: nowT, count: 1, skipStats: Boolean(opts.skipStats),
           epoch: curEpoch, speedPx: curSpeed, flowPx: curFlowPx, zooming: curZooming, moving: curMoving, paused: curPaused,
-          sliding: curSliding, shuttering: curShuttering, causeHint: activeHint || 'visual-jump',
+          sliding: curSliding, shuttering: curShuttering, pair, causeHint: activeHint || 'visual-jump',
           ppt: curPpt, discMask: curDiscMask, aspect: curAspect, isHyperbolicDisc: curIsHypDisc, isUhPlane,
         }, currIdx);
       } else {
