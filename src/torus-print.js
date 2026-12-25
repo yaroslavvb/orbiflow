@@ -281,7 +281,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   // The figure as it opens (open-unfold.js), of the closed shape `of` seen as the pattern stands now; and a hyperbolic one, into the disc that the Pattern has it in, Klein's or
   // Poincaré's (disc-pole.js). Where there is none (nothing of it is made as yet, or the surface has none) the closed figure stands, and it is asked for again.
-  let opened = null, hand = null;
+  // (oneBy: were the copies alike as the last picture came? paint)
+  let opened = null, hand = null, oneBy = true;
   function opening() {
     const one = alike(page.view.m), turned = otherInk(), pole = poleOf(page.view.chartKind);
     if (!opened?.shape || opened.of !== shape || opened.one !== one || opened.turned !== turned || opened.pole !== pole || opened.hand !== hand) {
@@ -526,13 +527,13 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     drawnAt++;
   }
   /**
-   * Another print may have another copy lie open (the Kagome's bands have other colours in some), or a repeat of another size: what a hand has done goes on from those that this one has, as the Pattern stood
-   * before the hand. (Until Fri 25 Dec 2026 the tile became another one at the end of its way home, 400 px off)
+   * Another print, or another assignment, may have another copy lie open (the Kagome's bands have other colours in some), or a repeat of another size: what a hand has done goes on from those that this one has, as
+   * the Pattern stood before the hand. (Until Fri 25 Dec 2026 the tile became another one at the end of its way home, 400 px off)
    */
   function toldFor(part) {
     const model = page.view.m, { st } = model, now = { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice() };
     nameView(model, part);
-    const { basis = part.basis } = (st.key === 'o' && periodCell(model, page.print.kind)) || {}, of = opensOnStage(printedShape(model)) && printedNow(model, cell), open = of && openShape(model, of, alike(model), poleOf(page.view.chartKind));
+    const { basis = part.basis } = (st.key === 'o' && periodCell(model, page.print.kind)) || {}, of = printedNow(model, cell), open = of && (opensOnStage(of.id) ? openShape(model, of, alike(model), poleOf(page.view.chartKind)) : of);
     nameView(model, now);
     return { ...part, basis, goes: open?.goes ?? part.goes };
   }
@@ -765,6 +766,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       onCellChange?.();
       return;
     }
+    // (an assignment has come, or gone, and another copy of the tile lies open by it. Until Fri 25 Dec 2026 a hand's part went on from the one before: that leapt by 270 px on 442 as it came home, and a link had it there)
+    const by = alike(page.view.m);
+    if (hand && by !== oneBy) { hand = toldFor(hand); stoodAnew(); }
+    oneBy = by;
     // A slide of the pattern moves the disc under the coat: read it from where it stands now, in this same frame.
     // (The picture that has just been drawn stands as the stage was laid for it, whatever is laid for the next.)
     let as = laid;
