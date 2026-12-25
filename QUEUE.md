@@ -1003,10 +1003,6 @@ In the middle of a stroke the moving Jets go from 78 % of their size to 62 in on
 
 A cure of one line was tried in the built page. `bindHypScreenUniforms` (`src/fluid-display-uniforms.js`) counts `uCoarser` from the pixels of the canvas that was made smaller. Counted from those of level 0 the step is 0.3 to 1.9 %. It was tried on the laptop's size alone. Before it lands: with the print running, whose ink gets a smaller grid once the hand lifts; on a tablet at level 2; on a phone; in the light theme. At level 0 the picture has to stay the same to the bit.
 
-### 57. On a twisted handle most of the lines with arrows are no loops
-
-With the marks on and a handle's twist neither 0 nor a half, the lines drawn through the handles are told by the mirrored tiles too, in whose frame they are other lines (`loopRecord`, `src/pattern.js`). On ooo with a twist of 0.35 two of the six near the middle are loops of the surface, on oo at 0.2 one of eight. The live page has had it all along. A mend stands on the branch `claude/twisted-loops`, with its test: no false one is left on ten shapes, and the arrows of 410 pairs of tiles agree. It changes the picture at rest of every twisted handle, so it wants stills and his look first.
-
 ### 58. Small ones of the big release of 24 December
 
 - **The arrows on the cuts vanish as the zoom passes 16 times**, and stay away: ooo's disc has 28 at 15.8 times and 1 at 16.4. `hypLineSeen` (`src/marks.js`) judges by the disc in the middle of the window and not by the deep camera's own frame.
@@ -1067,6 +1063,8 @@ With the marks on and a handle's twist neither 0 nor a half, the lines drawn thr
 
 ## Done
 
+- **On a twisted handle every line with arrows is a loop of the surface** (item 57, 24 Dec): the back of the pants tells the line as it lies there
+  (`loopRecord` and `endLine`, `src/pattern.js`; `REQUESTS.md`, Wed 23 Dec 2026, 17:42). Two sessions came to the same cure apart from each other.
 - **The tiler on the band under a hand** (item 46, 24 Dec): the walk keeps its tiles and asks for each neighbor once. A drag of `642`'s and `oo`'s Quotient on the band costs the script half of what it did, and 28 random walks over 4.7 million tiles lose none (`REQUESTS.md`, Wed 23 Dec 2026, part 16).
 - **The Jets' work is uneven from frame to frame** (item 40, 24 Dec): on a quiet machine every resting frame of the Jets has the same passes and the same time, to 0.1 ms. The 9, 16, 10 and 19 ms were read beside other work on the card. The globe's heavy step is mended (`REQUESTS.md`, Wed 23 Dec 2026, 12:40, part 8).
 - **A quick drag in the Jets on the iPad: the flow in one picture, its ink in the next** (item 48, 24 Dec): tried to its end and not taken. "Jets print" ran through three times on a real card. But on the mini's quiet M4, old and new by turns at the iPad's size, the heavier of two pictures took 5.7 ms in place of 6.0 on `3333` and 6.2 in place of 6.5 on `433`, both at level 1, and 3.6 in place of 3.9 on the globe at level 2. That is four to eight percent, and the ink would stand one picture later under the finger.

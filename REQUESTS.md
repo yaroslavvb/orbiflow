@@ -28296,7 +28296,7 @@ The sweep found one more: the ring of the long book's three arrows was cut too. 
 - **Orbiflow Mini in the browser**: the probes of its prints and of its view pass.
 - **Stills, looked at**: every print at the size of the laptop by night, of the iPad by day and of the Pixel 10 by night; 21 views of these requests, nine of them in motion; and eight of Mini.
 
-**Not tried.** Nothing of this night has run on his laptop, his iPads or his phones, in Safari itself or on a screen of 120 Hz. The iPad app of Orbiflow Mini carries a copy of the page: it has the new prints, marks and buttons when it is deployed from the M5 again.
+**Not tried.** Nothing of this night has run on his laptop, his iPads or his phones, in Safari itself or on a screen of 120 Hz. The iPad app of Orbiflow Mini carries a copy of the page. It has the new prints, marks and buttons since 12:40 that day, build `cfecafa1`, and nobody but him has tried them there.
 
 **His to decide**, each told in its entry: whether Mini should have the turning figure of `ooo` too; whether its thin mirror lines should stand out more, and its marks start larger; whether the keyboard's ring on the catalogue's chosen sign should go when a hand opens the book in WebKit; whether Zip it up should end on the bell of a funnel, as it ends on the corners of a mirror now; what the plane's infinity itself should show on Riemann's sphere.
 
@@ -28356,9 +28356,9 @@ By principle:
 
 **What answers it.** The entry of n-1223-110225 above, which was live on the web 52 minutes after he spoke (Mini build fe2c1851). Beside the full app at the size of his iPad, `3333`, `4∗3`, `∗642` and `2223` show the same triangles in the same two tones and the same cuts, and the list of prints says Jets, Clocks, Pebbles, Quotient.
 
-**Left.** The iPad app carries a copy of the page and is still the old one. It has this when it is deployed from the M5 again.
+**In the iPad app** since 12:40 that day, build `cfecafa1`, put there at his word.
 
-**Waiting for his look** · in the iPad app after that, and on the web now: [`3333`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=3333&print=quotient) beside [the full app](https://yaroslavvb.github.io/orbiflow/#k=3333&print=quotient&marks=0).
+**Waiting for his look** · in the iPad app, and on the web: [`3333`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=3333&print=quotient) beside [the full app](https://yaroslavvb.github.io/orbiflow/#k=3333&print=quotient&marks=0).
 
 ## Thu 24 Dec 2026, 11:05, spoken · n-1224-110540 · Orbiflow Mini and its iPad app: a point pressed in the card of Play starts at once · Hub #566
 
@@ -28384,9 +28384,11 @@ The pace starts nothing. A name in Time + Color still only aims Play.
 
 **How it was checked.** The browser probe of Mini's view presses all of these, and fails on the page before at the first of them. Mini's unit tests pass, 162 of 162.
 
-**Not tried.** His iPad and the app.
+**In the iPad app** since 12:40 that day, build `cfecafa1`, put there at his word.
 
-**Waiting for his look** · in the iPad app when it is deployed again, and on the web: [`4∗3`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=4*3&print=jets), hold Play, press a point.
+**Not tried.** The press itself on his iPad.
+
+**Waiting for his look** · in the iPad app, and on the web: [`4∗3`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=4*3&print=jets), hold Play, press a point.
 
 ## Thu 24 Dec 2026, about 09:40, typed · Orbiflow Mini: plain Navier and Stokes in every view of the Jets · Hub #565
 
@@ -28662,3 +28664,69 @@ By principle:
 **Not tried.** His iPad.
 
 **Waiting for his look** · the iPad in Chrome: [his view, `3333` on the band](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&chart=band&print=quotient&marks=0&v=1_-2.0312970828_0.784307868_1.6724289204&eye=-0.068_0.365_1_0.193&sv=hyp-pillow&tab=surface). Unfold, then the scissors.
+
+## Wed 23 Dec 2026, 17:42, with Sat 19 Dec, 13:05, spoken · n-1223-174249, n-1219-130503 · The Quotient on the band keeps its pace, and goes to the edge in its own colour · Hub #563
+
+> I'm scrolling down in the band view for 642, and it's not meeting the 60 fps. It's jumpy.
+
+> rotating. I see significant skips when I'm rotating in the band view.
+
+The second was answered for the Clocks and the Scrolls (the entry of Sat 19 Dec, Hub #532). This is the band under the prints that are laid tile by tile.
+
+**Telemetry.** Episode 40106 (iPad M4 · Chrome, 642 in the Quotient on the band, 1376 × 894, the marks off): 46 skips in 985 dragged frames. The script took 11.1 ms a picture where a refresh is 8.3: 7.0 to list the tiles in sight, 1.8 to sort them and send their places. The same surface in the log-radial view, twenty seconds before: 3 ms, and 12 skips in 634. The picture's size went 1, ½, ¾, ½, ¾, ½, 1 in one stroke. A drift of up to 50 px that the episode tells of did not happen.
+
+**Class.** What is laid tile by tile, the Quotient and the Pants with each of its cuts, on every hyperbolic surface that has no open end, on the band and the half-plane, under every hand, with the group's marks shown and without; and in Poincaré's disc and Klein's on the surfaces with the most tiles there, 237, 238, 245, 642 and their like.
+
+**Cause.** 11,900 tiles were walked anew at every picture. Seven in ten of them lay in the outermost 6 px, each under 3 px wide.
+
+**Built.**
+
+- **A copy is a star where that is worth it.** The tiles round one point, the front and the back of a pair of pants by turns, are one figure with one mesh ([`src/stars-kept.js`](src/stars-kept.js)): 12 tiles on 642, 14 on 237, 16 on 238. One mesh is as fine all over as its nearest place has to be, so a star goes no farther than 1.35 from its middle and never up a cusp. Every other tile is a copy by itself.
+- **The copies are kept from picture to picture**, as the group's marks are ([`src/marks-kept.js`](src/marks-kept.js)). A picture works on those that come and go, and each is asked a yes or a no.
+- **The list is one at rest and in motion.** On the band and the half-plane it ends, always, where a piece is a pixel and a half of the screen wide. A shorter list in motion would have been a strip of 6 to 11 px along the edge that loses its pieces under the hand.
+- **Under the edge lies the print's own colour**, its pieces with their lines and, where they are shown, the mirrors. There was the page's ground, black by night and white by day: a ragged strip of up to 7 px in the band's corners, a broken line along the rest, and a half-disc by every cusp.
+- **The rim of the two discs has the light that it had**, and the radial views are as they were.
+- **The marks over such a print are the kept ones**, and their mirrors and lines go to the edge and into the corners.
+- **It moves at full size.** A quick stroke on these two charts was called hard whatever drew it, and on a touch screen that took the picture's size down at once. In the disc and the radial views the same print had always moved at full size. The governor still takes the size down where pictures come late.
+- **The meter** read the band's places as Poincaré's disc has them. An exact slide told of 8.7 px of drift, and tells of none now.
+
+**Found on the way: most of the lines with arrows on a twisted handle were wrong**, in every chart and under every print that shows the marks, since Tue 15 Dec. A handle's closed line runs half on the front of the pants and half on their back, and the back told it where the front has it. With no Twist the two are one. Under a Twist the back's is the mirror image, which is no loop of the surface: two to five wrong lines to every right one, 119 lines a picture on o2's band where 27 belong. Each copy tells the line as it lies there now. (Item 57 of `QUEUE.md`. Another session had come to the same cure by itself.) It changes the picture of every surface whose handle has a Twist, with the marks on.
+
+| the iPad's size, a hand of 20 px a picture, the page before and now | script of a frame in Chrome, ms | million corners for the card |
+|---|---|---|
+| 642 on the band | 14.1 and 6.2 | 1.5 and 2.1 |
+| 237 on the band | 34.0 and 6.2 | 2.5 and 1.7 |
+| ∗642 on the band, its mirrors shown | 26.5 and 17.2 | not counted |
+| 642 on the half-plane | 6.6 and 3.2 | not counted |
+| 237 in the disc | 8.1 and 2.7 | not counted |
+| 23∞ on the band | not timed in Chrome | 8.0 and 6.0 |
+
+(On the mini at a load of 25 to 60, by turns. Only the two beside each other say anything.)
+
+**How it was checked.**
+
+- Two people built and joined it, a third who had not written it tried to break it and found three faults, and each is mended with a test that fails without the mend: lines of a twisted handle that came and went under a hand (above); a Quotient that came back as one flat colour, deep in a zoom, after another print had been on; and how a star is painted, which no test had held.
+- 934 tossed views (charts, zooms, sliders, shapes, sizes, prints) laid pixel by pixel from the painter's own draws: inside the edge no cell differs from the page before, and nothing is left bare. The page before left something bare in 51 of them.
+- In Chrome 1,033 tossed things to do on five screens, both pages side by side: 1,002 comparisons at rest and 440 in motion, and no difference but the ones that are meant.
+- The edge, row by row, by night and by day, at rest, in a drag and after it, on the band and the half-plane: no ground shows, to the corners.
+- 26.5 million copies in 11,502 lists beside a list worked out the long way: four differ, hairs of a cusp at the very limit.
+- Seventeen faults put back into the list and twelve into the painter, one at a time, are all noticed by the unit tests.
+- Every unit file on the tree joined with that evening's main, 5,606 tests on a lab machine: 34 fail. The 24 files of these were run on both trees on the mini: 15 fail on each, the same by name.
+- 34 browser sections that the change can reach, on the joined tree in Chrome on an M5: 264 of 271 checks pass, and the seven that fail do so on the page before in the same words. On the branch by itself 27 sections, with the same outcome.
+- Stills of eight views at the laptop's and the iPad's size, by night and by day, beside the page before: on the band no pixel differs but in the outermost rows; on o2 with a Twist the false lines are gone.
+
+By principle:
+
+- 0 and 1. The sweeps above, by surface, chart, zoom, depth and screen.
+- 3. One list and one ground for both prints, at rest and in motion.
+- 7. Nothing at the edge comes or goes as a motion begins or ends. The picture itself differs from the one before in its last two pixels, in the corners, by a cusp, by a hair along the rim of the two discs, and in the lines of a twisted handle.
+- 8. The table above.
+- 10. The meter's false alarm was mended first.
+
+**What it costs.** On the laptop's widest window, 2646 by 1541, a surface with cusps takes a little more script than before: 2∞∞ 6.3 ms for 4.6, 24∞ 6.1 for 4.0, ∞∞∞ 4.4 for 3.1. The copies that make the difference are the four corners and the foot of each cusp, which stood black. At the iPad's size those are level or quicker. A star asks the card for more corners than its tiles did, 1.8 times as many at the most, on 2,3,11 in the disc.
+
+**Left.** The tiles are walked as before with a thing chosen, under a slider, with the scissors on, deep in a zoom, and on a surface with an open end. So they are where mirrors are shown that run to a cusp, as on ∗23∞.
+
+**Not tried.** His iPad, his phones, and Safari itself. Play on these charts was not measured.
+
+**Waiting for his look** · the iPad in Chrome, flicked up and down: [642 on the band](https://yaroslavvb.github.io/orbiflow/#k=642&p=012&c=&chart=band&print=quotient&marks=0&v=0_-1.3407997709_1.0604170791_-1.4863313936), then [237 there](https://yaroslavvb.github.io/orbiflow/#k=237&chart=band&print=quotient&marks=0) and [∗642 with its mirrors](https://yaroslavvb.github.io/orbiflow/#k=*642&chart=band&print=quotient&marks=1). And the lines of a twisted handle: [o2 with a quarter of a turn](https://yaroslavvb.github.io/orbiflow/#k=o2&p=aA0&c=1.5_0.3_1_o0&print=quotient&marks=1).
