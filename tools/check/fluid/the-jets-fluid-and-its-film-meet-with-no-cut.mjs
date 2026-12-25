@@ -38,16 +38,19 @@ const HIS_432 = 'k=432&print=jets&tc=c2.1.0_t2.r0.0';
 const soft = (t) => t.ready && t.shown >= 1 && t.problem === '' && t.loop === '' && t.hard === false && t.seam > 0 && t.zone > 0 && t.reach >= t.zone && t.depth >= t.reach;
 const account = (t) => `${t.ready ? 'the film whole' : 'no film'}, ${t.hard === false ? 'a soft mark' : t.hard ? 'A YES-OR-NO MARK' : 'the mark not said'} from ${t.seam} sides of the seam, the two sides changing over within ${f3(t.zone)}, the other side shown as far as ${f3(t.reach)} of a copy ${f3(t.depth)} deep${t.loop ? ', "' + t.loop + '"' : ''}${t.problem ? ', "' + t.problem + '"' : ''}`;
 
-/** The seam on some views, [what, device, address, the most that the step may be where it is not 2.4 times], the print stopped: the page's account of it, and the cut read off the picture. */
+/**
+ * The seam on some views, [what, device, address, { most, lines }], the print stopped: the page's account of it, and the cut read off the picture.
+ * `most`: how large the step may be, where that is not 2.4 times; `lines`: how many scan lines each way are read, for a seam that few of the 28 cross where there is ink.
+ */
 async function cutOn(views, words) {
   const err0 = errors.length, bad = [], said = [], softBad = [], softSaid = [];
-  for (const [what, id, hash, most = 2.4] of views) {
+  for (const [what, id, hash, { most = 2.4, lines } = {}] of views) {
     const { ctx, page } = await open(contextOf(pickDevices(id)[0]), hash + '&paused=1', true, true);
     const done = await solvedAtOnce(page), t = await filmOf(page), own = `${what}: ${account(t)}`;
     softSaid.push(own);
     if (!(done && soft(t))) softBad.push(own);
     await waitFrames(page, 6);
-    const r = done ? await seamCut(page) : { why: 'the solve did not end' };
+    const r = done ? await seamCut(page, { lines }) : { why: 'the solve did not end' };
     const line = r.why ? `${what}: ${r.why}` : `${what}: the picture's step near the seam ${f2(r.near)} against ${f2(r.away)} away, ${f2(r.peak)} times (${r.cuts} of ${r.lit} lit crossings with a step of their own, six readings of ${r.crossings} crossings)`;
     said.push(line);
     // (enough ink at the seam to judge by; the first film gave 2.8 to 13.1 times on the first eleven, this 1.0 to 2.0: the
@@ -107,14 +110,14 @@ section('his report of Sun 20 Dec 2026, 12:02 ("some hard transition"), on the b
   ['the same at his iPad\'s size', 'ipad-chrome', HIS_432],
   // (on a phone the whole ball is 1,000 px wide and the two sides change over within 28 px of the seam, so the change-over is a part of the
   //  step that is read there: 2.4 times with the soft mark, and 4.1 with a hard one, the band's zone and reach at 0)
-  ['the same at his phone\'s size', 'pixel-10', HIS_432, 3],
+  ['the same at his phone\'s size', 'pixel-10', HIS_432, { most: 3 }],
   ['zoomed 4 times, a zoom\'s round window', 'laptop', HIS_432 + '&z=4'],
   ['on the stereographic view, whose window is open at home', 'laptop', HIS_432 + '&chart=stereo'],
 ], 'on 432 (3 times at his phone\'s size, where a hard mark gives 4)'), 60);
 
 section('his report of Sun 20 Dec 2026, 12:02 ("some hard transition"), on the other balls, a strip and a rosette: ∗532, ∗, ∗∞∞ on its ring and ∗5• on Riemann\'s sphere have no cut where the fluid meets its film', () => cutOn([
   ['∗532, whose copies are the smallest', 'laptop', 'k=*532&print=jets&tc=t2.r0.r0.r0'],
-  ['∗, a seam that is one whole circle', 'laptop', 'k=*&print=jets&chart=stereo&tc=t2.r0'],
+  ['∗, a seam that is one whole circle', 'laptop', 'k=*&print=jets&chart=stereo&tc=t2.r0', { lines: 56 }],
   ['∗∞∞ on its ring', 'laptop', 'k=*∞∞&print=jets&chart=ring&tc=t2.r0'],
   ['∗5• on Riemann\'s sphere', 'laptop', 'k=*5.&print=jets&chart=riemann&tc=t2.r0.r0'],
 ], 'on each of the four'), 60);

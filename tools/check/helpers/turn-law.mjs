@@ -63,6 +63,10 @@ export async function carriedTo(page, pts, reach) {
  *   round    the picture against itself a period before: how truly the fluid comes round
  *   places   how many places of the picture were read so
  *
+ * The picture is blurred as it stands on the screen, so the law is read truly only where the chart draws a place and its copy about as large as
+ * each other: toward a globe's limb it does not (`reach`), and on the ring of 22∞, whose half turns change the outer rim for the inner one, it
+ * does nowhere: there this gave 17.7 against 23.1, and a reading by equal patches of the surface 3.0 against 10.5 (Thu 24 Dec 2026).
+ *
  * Gives { gen, name, tau, turned, film, plain, onward, still, half, round, lit, places, readings } or { why }.
  */
 export async function turnLaw(page, { reach = 1.6, PER = 24 } = {}) {

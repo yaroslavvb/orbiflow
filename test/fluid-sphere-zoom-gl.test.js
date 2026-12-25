@@ -730,6 +730,12 @@ test('432 on the stereographic view, whose window is open at home: the jets and 
     assert.ok(Math.abs(carried - 2) < 1e-9, `and its flow is carried for ${carried.toFixed(3)} s`);
     assert.equal(steps, 60, 'in every second frame');
     assert.equal(layers, 120, 'and the film moves in every one');
+    // (a slow screen: over a whole period, in which the film's time comes twice to the clock's own, no picture finds the film missing)
+    for (const dt of [1 / 25, 1 / 20]) for (let t = 0; t < p.period; t += dt) {
+      p.step(dt);
+      const own = p.draw().filter((x) => SHOWS.test(x.tag) && !x.film.length).map((x) => x.tag);
+      assert.deepEqual(own, [], `at ${Math.round(1 / dt)} pictures a second, the clock at ${p.at.clock.toFixed(2)}`);
+    }
 
     const films = (frame) => frame.filter((x) => /^film/.test(x.tag)).map((x) => x.tag);
     const home = p.at.view, turned = (a) => ({ ...home, view: mul3([Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)], home.view) });
