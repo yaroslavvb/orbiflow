@@ -1,5 +1,5 @@
 // The signs of the catalog, as the full app draws them, each a path on a grid of 24 units.
-import { TAU, range } from '../math.js';
+import { TAU, blend, range } from '../math.js';
 import { draw, solid } from './icons.js';
 
 const oval = (rx, ry = rx, y = 12) =>
@@ -9,11 +9,10 @@ const oval = (rx, ry = rx, y = 12) =>
 // tiles meet, both sides go on.
 function tile(n, four) {
   const corner = (i, r) => [12 + r * Math.sin((TAU * i) / n), 12 - r * Math.cos((TAU * i) / n)];
-  const beyond = (a, b) => a.map((x, k) => 1.36 * x - 0.36 * b[k]);
   const stroke = (a, b) => `M${a.map((x) => x.toFixed(1))}L${b.map((x) => x.toFixed(1))}`;
   function side(i) {
     const [a, b] = [corner(i, 6.9), corner(i + 1, 6.9)];
-    return four ? stroke(beyond(a, b), beyond(b, a)) : stroke(a, b) + stroke(a, corner(i, 9.5));
+    return four ? stroke(blend(a, b, -0.36), blend(b, a, -0.36)) : stroke(a, b) + stroke(a, corner(i, 9.5));
   }
   return range(n).map(side).join('');
 }

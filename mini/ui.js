@@ -164,8 +164,6 @@ export function ui(viewer, recount) {
     error(text);
   }
   // An open card shows where the hand has taken the view.
-  function moved() {
-    if (!sheet.hidden) refresh(sheet);
-  }
+  const moved = () => refresh(sheet);
   return { sync, report, solving, moved, fit };
 }

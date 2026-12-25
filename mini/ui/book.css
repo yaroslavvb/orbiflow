@@ -70,7 +70,6 @@
     }
   }
   .board {
-    flex: 1;
     display: block;
     padding: 7px 9px 11px;
     align-content: safe center;

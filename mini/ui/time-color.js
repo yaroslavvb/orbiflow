@@ -102,7 +102,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     return { a, basis, half, size, editor: editors[tab]({ a, basis, size, tell }) };
   }
 
-  const tabs = el('div.tc-tabs', { role: 'tablist', ariaLabel: 'Color or time' });
+  const tabs = el('div.tc-tabs.grow', { role: 'tablist', ariaLabel: 'Color or time' });
   const panel = el('div#tc-panel', { role: 'tabpanel' });
   const note = el('div#tc-note.muted.grow', { role: 'status' });
   const clear = el('button', 'Clear', { 'data-act': 'none' });
