@@ -19,6 +19,33 @@ export function turnsOf(text, gen, k) {
   return Array.from({ length: 360 }, (_, h) => hue(tcRecolour(a.n, pure(h), im.p)) - h);
 }
 
+const stageOf = (page) => page.evaluate(() => { const { width, height } = document.getElementById('stage2').getBoundingClientRect(); return { width, height }; });
+
+/**
+ * With the card open and the pointer on the row of its first generator that turns time round, what `ask(card, its number)` gives; null where
+ * no generator does. While it stands there the page says where that generator carries places of the picture (carriedTo).
+ */
+export async function onTurnsRow(page, ask) {
+  await page.evaluate(() => window.orbiflow.tcCard('time'));
+  await page.waitForSelector('#tc-pop .tc-gen');
+  const card = await page.evaluate(() => { const t = window.orbiflow.tc(); return { gens: t.card.gens, m: t.card.m, text: t.text, period: t.period }; });
+  const gi = card.gens.findIndex((g) => g.back);
+  if (gi >= 0) await page.hover(`.tc-gen[data-gen="${gi}"] .tc-name`);
+  const answer = gi >= 0 ? await ask(card, gi) : null;
+  await page.evaluate(() => window.orbiflow.tcCard(false));
+  await page.mouse.move(5, 5);
+  return answer;
+}
+/** Where the generator under the pointer carries points of the picture (css px), each, or null for one that it carries out of the picture; null where the page has no map of it. `reach`: how far from the picture's middle both may stand. */
+export async function carriedTo(page, pts, reach) {
+  let to = null;
+  for (let i = 0; i < 40 && !to; i++) {
+    await page.waitForTimeout(100);
+    to = await page.evaluate(({ pts, reach }) => window.orbiflow.tcCarry(pts, reach), { pts, reach });
+  }
+  return to;
+}
+
 /**
  * The stopped Jets stepped through a period and a half, the picture read `PER` times a period, small and blurred
  * (160 px across). For each reading of the last half period, the mean absolute difference of the colours (0..255)
@@ -27,35 +54,26 @@ export function turnsOf(text, gen, k) {
  *   turned   the picture at g x now against the picture at x at the time τ − s: the law. Where the generator moves
  *            the colours, the picture at x has every ink turned as far as its colour is moved on, and `plain` is the
  *            same without the inks' turn
+ *   film     `turned` over those places alone that g carries into a copy that runs backwards. There the picture is the film
+ *            of x, and what is left is the film's own error; in the copies that run forwards it is how far the fluid is
+ *            from what it was a period ago, which a film cannot mend
  *   onward   against the picture at x at the time s − τ: what a symmetry that keeps time's way would ask
  *   still    against the picture at x now
  *   half     the picture against itself half a period before: how much there is to see
+ *   round    the picture against itself a period before: how truly the fluid comes round
+ *   places   how many places of the picture were read so
  *
- * Gives { gen, name, tau, turned, plain, onward, still, half, lit, readings } or { why }.
+ * Gives { gen, name, tau, turned, film, plain, onward, still, half, round, lit, places, readings } or { why }.
  */
 export async function turnLaw(page, { reach = 1.6, PER = 24 } = {}) {
-  await page.evaluate(() => window.orbiflow.tcCard('time'));
-  await page.waitForSelector('#tc-pop .tc-gen');
-  const card = await page.evaluate(() => { const t = window.orbiflow.tc(); return { gens: t.card.gens, m: t.card.m, text: t.text, period: t.period }; });
-  const gi = card.gens.findIndex((g) => g.back);
-  if (gi < 0) { await page.evaluate(() => window.orbiflow.tcCard(false)); return { why: 'no generator of the card turns time round' }; }
-  await page.hover(`.tc-gen[data-gen="${gi}"] .tc-name`);
-  // (where the generator carries the places of the picture: the page's own map, once the pointer is on its row)
-  let grid = null;
-  for (let i = 0; i < 40 && !grid; i++) {
-    await page.waitForTimeout(100);
-    grid = await page.evaluate(({ reach }) => {
-      const box = document.getElementById('stage2').getBoundingClientRect(), W = 160, H = Math.round(160 * box.height / box.width);
-      const sx = W / box.width, sy = H / box.height, pts = [];
-      for (let y = 8; y < H - 8; y += 2) for (let x = 8; x < W - 8; x += 2) pts.push([(x + 0.5) / sx, (y + 0.5) / sy]);
-      const to = window.orbiflow.tcCarry(pts, reach);
-      return to ? to.map((q) => (q ? [q[0] * sx - 0.5, q[1] * sy - 0.5] : null)) : null;
-    }, { reach });
-  }
-  await page.evaluate(() => window.orbiflow.tcCard(false));
-  await page.mouse.move(5, 5);
-  if (!grid) return { why: 'the page gave no map of the generator' };
-  const gen = card.gens[gi];
+  // (the places of the picture, 160 px across, that the page is asked for)
+  const box = await stageOf(page), W = 160, H = Math.round(160 * box.height / box.width), sx = W / box.width, sy = H / box.height, pts = [];
+  for (let y = 8; y < H - 8; y += 2) for (let x = 8; x < W - 8; x += 2) pts.push([(x + 0.5) / sx, (y + 0.5) / sy]);
+  const asked = await onTurnsRow(page, async (card, gi) => ({ card, gi, to: await carriedTo(page, pts, reach) }));
+  if (!asked) return { why: 'no generator of the card turns time round' };
+  const { card, gi, to } = asked;
+  if (!to) return { why: 'the page gave no map of the generator' };
+  const gen = card.gens[gi], grid = to.map((q) => (q ? [q[0] * sx - 0.5, q[1] * sy - 0.5] : null));
   const res = await page.evaluate(async ({ PER, tauK, grid, turns, T }) => {
     const f = window.orbiflow, box = document.getElementById('stage2').getBoundingClientRect(), W = 160, H = Math.round(160 * box.height / box.width);
     const small = document.createElement('canvas'); small.width = W; small.height = H;
@@ -82,12 +100,14 @@ export async function turnLaw(page, { reach = 1.6, PER = 24 } = {}) {
       if (i % 6 === 5) await new Promise((r) => setTimeout(r, 0));          // (the page's own turn, now and then)
     }
     const byK = new Map(frames.map((fr) => [fr.k, fr]));
-    // (this frame at g x against the other frame at x)
-    const diff = (A, B, carried) => {
+    // (which way time runs where a place is carried to)
+    const kept = grid.map((q, i) => (q ? i : -1)).filter((i) => i >= 0), sideOf = new Map((f.jetsTurn({ at: kept.map((i) => [(grid[i][0] + 0.5) * box.width / W, (grid[i][1] + 0.5) * box.height / H]) }).sides || []).map((v, i) => [kept[i], v]));
+    // (this frame at g x against the other frame at x; `side`: where g x runs so alone)
+    const diff = (A, B, carried, side = -1) => {
       let sum = 0, n = 0, k = 0;
       for (let y = 8; y < H - 8; y += 2) for (let x = 8; x < W - 8; x += 2, k++) {
         const q = grid[k];
-        if (!q) continue;
+        if (!q || (side >= 0 && sideOf.get(k) !== side)) continue;
         const u = q[0], v = q[1], u0 = Math.floor(u), v0 = Math.floor(v), fu = u - u0, fv = v - v0;
         if (u0 < 8 || v0 < 8 || u0 + 1 >= W - 8 || v0 + 1 >= H - 8) continue;
         const i = 4 * (y * W + x);
@@ -114,20 +134,21 @@ export async function turnLaw(page, { reach = 1.6, PER = 24 } = {}) {
       return out;
     };
     const mod = (a) => ((a % PER) + PER) % PER;
-    const acc = { turned: 0, plain: 0, onward: 0, still: 0, half: 0 }, cnt = { turned: 0, plain: 0, onward: 0, still: 0, half: 0 };
+    const acc = { turned: 0, film: 0, plain: 0, onward: 0, still: 0, half: 0, round: 0 }, cnt = { turned: 0, film: 0, plain: 0, onward: 0, still: 0, half: 0, round: 0 };
     const add = (name, v) => { if (v !== null) { acc[name] += v; cnt[name]++; } };
     for (const fr of frames) {
       if (fr.k < frames[0].k + PER) continue;                                 // (the readings that have a period behind them)
-      const lag = mod(2 * fr.k - tauK), a = byK.get(fr.k - lag), b = byK.get(fr.k - mod(tauK)), h = byK.get(fr.k - PER / 2);
-      if (a) { add('turned', diff(fr.px, inked(a.px), true)); if (turns) add('plain', diff(fr.px, a.px, true)); }
+      const lag = mod(2 * fr.k - tauK), a = byK.get(fr.k - lag), b = byK.get(fr.k - mod(tauK)), h = byK.get(fr.k - PER / 2), was = byK.get(fr.k - PER);
+      if (a) { const then = inked(a.px); add('turned', diff(fr.px, then, true)); add('film', diff(fr.px, then, true, 1)); if (turns) add('plain', diff(fr.px, a.px, true)); }
       if (b) add('onward', diff(fr.px, inked(b.px), true));
       add('still', diff(fr.px, inked(fr.px), true));
       if (h) add('half', diff(fr.px, h.px, false));
+      if (was) add('round', diff(fr.px, was.px, false));
     }
     const px = frames[frames.length - 1].px;
     let lit = 0;
     for (let i = 0; i < px.length; i += 4) lit += px[i] + px[i + 1] + px[i + 2];
-    const out = { lit: lit / (px.length / 4), readings: cnt.turned };
+    const out = { lit: lit / (px.length / 4), readings: cnt.turned, places: grid.filter((q) => q && q[0] >= 8 && q[1] >= 8 && q[0] < W - 9 && q[1] < H - 9).length };
     for (const k of Object.keys(acc)) out[k] = cnt[k] ? acc[k] / cnt[k] : null;
     return out;
   }, { PER, tauK: Math.round(PER * gen.time / card.m), grid, turns: turnsOf(card.text, gi, card.gens.length), T: card.period || 6 });
