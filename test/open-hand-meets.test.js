@@ -2,25 +2,25 @@
 // has not, a second hand on the thumb; and a plane that is slid past the copies that were planned. Four readers found each of these on the built page in the night to Fri 25 Dec 2026.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apart, clock, drag, openSheet, swipe } from './_open-hand-helpers.js';
+import { apart, clock, drag, notches, openSheet, swipe } from './_open-hand-helpers.js';
 import { apply } from '../src/three-planes.js';
 
 const at = (x, y) => [40 + 600 + x, 60 + 400 + y], A = at(-60, 40), B = at(60, 0);
 const home = (S, most = 80) => { let n = 0; while (S.print.hand && n < most) { S.frames(); n++; } return n; };
 
-test('a plane that is slid has tiles all over its pane, however far, and those that were planned are the first of them', () => {
-  // (under Plain two drags over 442 left half of the pane bare, and one flick all of it; with a print half of it had no edges at the end)
-  for (const sig of ['442', '*632', '22x', 'o', '**', '22i']) for (const mode of ['plane', 'paint']) {
-    const S = openSheet(sig, { tile: 0.95, mode }), says = `${sig}, ${mode}`, level = S.m.st.frieze;
-    for (let n = 0; n < 9; n++) { drag(S, at(-380, 60), at(380, level ? 60 : -90), { moves: 10, stay: 4 })(); S.frames(30); }
-    const { shape } = S.told, copies = shape.whole(null);
-    assert.ok(copies.count > shape.copies.count, `${says}: ${copies.count} tiles`);
+test('a plane that is slid, or drawn back, has tiles all over its pane, however far, and those that were planned are the first of them', () => {
+  // (under Plain two drags over 442 left half of the pane bare, and one flick all of it; with a print half of it had no edges at the end. And drawn back about a place by the pane's side its other side was bare)
+  for (const sig of ['442', '*632', '22x', 'o', '**', '22i']) for (const mode of ['plane', 'paint']) for (const back of [false, true]) {
+    const S = openSheet(sig, { tile: 0.95, mode }), says = `${sig}, ${mode}${back ? ', drawn back' : ''}`, level = S.m.st.frieze;
+    if (back) notches(S, -9, at(-420, -200)); else for (let n = 0; n < 9; n++) { drag(S, at(-380, 60), at(380, level ? 60 : -90), { moves: 10, stay: 4 })(); S.frames(30); }
+    const { shape } = S.told, copies = shape.whole(null, [at(-600, -400), at(600, -400), at(600, 400), at(-600, 400)].map((p) => S.under(p)));
     for (let i = 0; i < shape.copies.count; i++) assert.deepEqual([...copies.at(i, 1)], [...shape.copies.at(i, 1)], `${says}: tile ${i}`);
     const { uv } = shape.flat, corners = Array.from({ length: uv.length / 2 }, (_, i) => [uv[2 * i], uv[2 * i + 1], 1]), mid = corners.reduce((s, p) => s.map((v, k) => v + p[k] / corners.length), [0, 0, 0]), reach = Math.max(...corners.map((p) => Math.hypot(p[0] - mid[0], p[1] - mid[1])));
     // (each place of the pane, of a strip those along it, lies no farther from a tile's middle than its corners do)
     const spots = Array.from({ length: 60 }, (_, k) => at(-580 + 20 * k, level ? 0 : ((k * 137) % 760) - 380)), list = (c) => Array.from({ length: c.count }, (_, i) => apply(c.at(i, 1), mid));
-    const near = (tiles) => spots.filter((p) => { const q = S.under(p); return tiles.some((c) => Math.hypot(q[0] - c[0], q[1] - c[1]) <= reach * 1.0001); }).length;
-    assert.equal(near(list(copies)), 60, `${says}: places of the pane with a tile`); assert.ok(near(list(shape.copies)) < 60, `${says}: and the planned ones alone do not reach`);
+    const near = (tiles) => spots.filter((p) => { const q = S.under(p); return tiles.some((c) => Math.hypot(q[0] - c[0], q[1] - c[1]) <= reach * 1.0001); }).length, all = level && back ? near(list(copies)) : 60;
+    assert.equal(near(list(copies)), all, `${says}: places of the pane with a tile`);
+    if (!back) assert.ok(near(list(shape.copies)) < 60, `${says}: and the planned ones alone do not reach`);
   }
 });
 

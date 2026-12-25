@@ -4,7 +4,7 @@
 // until Thu 24 Dec 2026: over its mirrors two copies came at a stroke, in a twentieth of a second each.
 //
 //   flatCopies({ size, copiesTo })       in steps (in-steps.js) -> what `openCopies` tells (open-copies.js), by `tile`, the share of the way from the tile to the Pattern. copiesTo(far): them, out to that distance
-//   slidAway(copies, view)               and those that the pane has where a hand has slid the plane: view, where the tile lies in it now
+//   slidAway(copies, view, corners)      and those that the pane has where a hand has slid the plane: view, where the tile lies in it now; corners: the pane's own, as places of the tile's plane
 //   flatCamera(size, near, turn, thin)   -> (tile, end) => the picture of the tile's own plane then
 //   setOff(tile, seconds, more)          how much of the way to where the page has the picture is made then, in any of the geometries
 //   secondsOf(takes, share, size)        so many seconds the pattern takes, whose copies want `takes` for themselves in that share of its way; size: how large the tile is drawn before them
@@ -29,7 +29,7 @@ export function* flatCopies({ size, copiesTo }) {
   const c = yield* copiesTo(FAR_FLAT / (SPREAD * size));
   return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED), landed: (tile) => c.landed(tile / LANDED), roundTo: c.roundTo, seconds: secondsOf(c.takes, LANDED) };
 }
-export const slidAway = (copies, view) => copies.roundTo(apply(PLANES[0].inv(view), [0, 0, 1]));
+export const slidAway = (copies, view, corners = []) => copies.roundTo([apply(PLANES[0].inv(view), [0, 0, 1]), ...corners]);
 /**
  * The eye's way over them, to the Pattern's own view: `near`, where the tile lies in that, and `turn`, how it is turned there. (end: how large the picture is drawn at the end. It draws back for the copies, or
  * comes nearer after them, and never the one and then the other)
