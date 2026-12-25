@@ -80,7 +80,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     cuspState: createCuspState(),
     lastCuspCadence: 'auto',
     lastViewE: null, lastViewH: null, lastViewS: null,
-    skippedSphereChildDt: 0, skippedHypChildDt: 0, skippedFlatChildDt: 0,
+    skippedSphereDt: 0, skippedSphereChildDt: 0, skippedHypChildDt: 0, skippedFlatChildDt: 0,
 
     // ---- what the fluid runs on (setTuning)
     velFade: TUNING.velFade, dyeFade: TUNING.dyeFade, curlStrength: TUNING.curl, viscosity: TUNING.viscosity,

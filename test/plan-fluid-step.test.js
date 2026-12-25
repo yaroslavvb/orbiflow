@@ -129,7 +129,7 @@ const sphereCtx = (sg, sphereZoomGL, over = {}) => ({
   readCuspCadence: () => 'full',
   splatQueue: [], pendingParentSphereSplats: [], pendingTransitions: [],
   setVp() {}, setLastWritten() {}, wake() {}, decayEnergy() {},
-  stepCount: 1, skippedSphereChildDt: 0, simTime: 0, multiscale: false,
+  stepCount: 1, skippedSphereDt: 0, skippedSphereChildDt: 0, simTime: 0, multiscale: false,
   gpuHot: false, PRESSURE_ITERS: 12,
   velFade: 0.985, dyeFade: 0.9975, curlStrength: 28, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
   ...over,

@@ -48,6 +48,7 @@ const S = {
   // ---- the sphere (fluid-gl-sphere-step.js)
   kd: undefined, rawK: 0, simFaceRes: 0, kItersS: undefined, kdAdvS: undefined, dyeFaceRes: 0, kAdvS: undefined,
   childCoveredS: false, sphereChildDeep: false, sphereMustStep: false,
+  filmed: false, waitedS: 0,                               // (a film of the ball is kept; the time of the frame its cube sat out)
   tabletTouchS: false, tabletSphereCadence: false, runParentSphereStep: false, parentSphereIters: undefined, parentSphereDt: 0, parentAdvS: undefined,
   childItersS: 0, childAdvectS: undefined,
 };

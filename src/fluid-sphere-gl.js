@@ -2,8 +2,8 @@
 // and fused geodesic advection, seep, and symmetry sync passes.
 //
 // This file puts the engine together and gives its handle; its parts are the files fluid-sphere-*.js: the card's formats, the
-// cubes, the programs, the folds by the sphere's group, the splats, a step, the hand of "Time + Color", the shutter's
-// programs, and the picture.
+// cubes, the programs, the folds by the sphere's group, the splats, a step, the hand of "Time + Color" and what its film run
+// backwards takes of the cubes and gives them, the shutter's programs, and the picture.
 
 import { readGlRenderer, classifyGpu } from './governor.js';
 import { deviceView } from './device-profile.js';
