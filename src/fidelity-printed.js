@@ -31,7 +31,7 @@ function openPpt({ lies, frame, size }, W, H) {
   const seen = (u, v) => { const s = u * u + v * v; return kappa > 0 && !pole ? [u, v, 1].map((c) => c / Math.sqrt(1 - s)) : kappa < 0 ? [u, v, Math.sqrt(1 - s)] : plane.lift(u, v); };
   const [u, v] = [x, y].map((k, i) => (kappa ? Math.max(-0.65, Math.min(0.65, (Math.max(-1, Math.min(1, shift[i])) - shift[i]) / k)) : 0)), there = seen(u, v);
   // (which of the copies lies there, and which place of the picture that is read at. Until Fri 25 Dec 2026 every one was taken to be as sharp as the middle of the tile)
-  const spot = frame.hand && shape.copies ? sightOf(frame, { width: W, height: H, density: 1, lies }, size)(u * x + shift[0], v * y + shift[1]) : null;
+  const spot = frame.hand && cell && shape.copies ? sightOf(frame, { width: W, height: H, density: 1, lies }, size)(u * x + shift[0], v * y + shift[1]) : null;
   if (spot) return spot.soft / finerAt(parts, cell, spot.worn);
   const M = mul(shape.view, kappa && shape.alike?.() && plane.dist([0, 0, 1], apply(home, there)) > shape.reach ? plane.toOrigin(there) : home);
   /** Where a place of the pane is read, in texels: as the sheet is (gl3-printed.js, sampleAt). */
