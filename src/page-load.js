@@ -19,6 +19,7 @@ import { patchOf } from './zipword.js';
 import { stepCountOf } from './zipview.js';
 import { tcSigOf } from './fluid-domain.js';
 import { tcGet, tcSet, tcClear, tcParse } from './tc-store.js';
+import { tcStandOn } from './tc-kernel.js';
 import { AIM } from './page-views.js';
 import { setRadialParam, startRadialParams } from './radial-chart.js';
 import { printedShape } from './printed-shapes.js';
@@ -195,7 +196,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (look) parts.printMenu.setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
     else if (fluid && typeof fluid.setViscosity === 'function') fluid.setViscosity(parts.printMenu.getViscosity());
     // ("Time + Color": an address's assignment is this surface's; without an address, one made on another surface is put down)
-    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) tcSet({ ...a, sig: tcSigOf(page.view.m) }); else if (tcGet().sig) tcClear(); }
+    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) tcSet({ ...a, sig: tcSigOf(page.view.m) }); else if (tcGet().sig) tcClear(); if (a && look.copy) tcStandOn(page.view.m.st, look.copy); }
     else if (tcGet().sig && tcGet().sig !== tcSigOf(page.view.m)) tcClear();
     if (look && (look.jets || (look.named && look.print === 'jets'))) fluid.setJetsLook(look.jets || 'glow', true);
     if (look) fluid.setJetStyle(look.jetStyle || 'reset', true);

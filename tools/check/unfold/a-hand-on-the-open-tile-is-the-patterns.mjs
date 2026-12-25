@@ -244,7 +244,8 @@ section('his word of Thu 24 Dec 2026, 22:32 ("Slide it"): from the flat tile of 
   ['o', 'coat=plane', 'laptop', [[0.5, 'notch'], [1, 'mouse']]],
   ['**', 'print=jets', 'ipad-chrome', [[0.78, 'finger'], [0.5, 'two fingers']]],
   // (a hand turns it about its point, and brings it nearer: nothing slides it)
-  ['5.', 'print=weave', 'laptop', [[0.62, 'notch'], [0.5, 'keys']]],
+  // (a rosette wears few prints: of those that stand the Scrolls)
+  ['5.', 'print=scrolls', 'laptop', [[0.62, 'notch'], [0.5, 'keys']]],
 ]), 25);
 
 section('his word of Thu 24 Dec 2026, 22:32 ("Slide it"): from the flat tile of Unfold on the hand is the Pattern\'s, on the globe: 532, 33 and ×', () => goThrough([

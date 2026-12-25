@@ -2,7 +2,7 @@
 // globe and the hyperbolic plane.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { between, carried, farOf, isNone, lessOf, moved, wayOf } from '../src/open-hand.js';
+import { between, carried, farOf, goneBefore, isNone, lessOf, moved, wayOf } from '../src/open-hand.js';
 import { I3, PLANES, apply, mul } from '../src/three-planes.js';
 import { rot } from '../src/hyp.js';
 
@@ -36,6 +36,15 @@ test('where the Pattern goes by itself, what the hand did stays on the tile, and
     const hand = moved(null, slide(kappa, 0.8, 2.2), stood(kappa)), after = carried(hand, M), { inv } = PLANES[kappa], onTile = (h) => mul(inv(h.goes), mul(h.by, h.goes));
     assert.deepEqual([after.zoom, after.off, after.root, after.perm], [hand.zoom, hand.off, hand.root, hand.perm], says);
     same(onTile(after), onTile(hand), `${says}: on the tile`); same(mul(after.by, after.view), mul(M, mul(hand.by, hand.view)), `${says}: the Pattern`);
+  });
+});
+
+test('where the Pattern goes as it stood before the hand, what lies slid stays where it is, and the way back leads there', () => {
+  each((kappa, M, says) => {
+    if (!(kappa > 0)) return;
+    const hand = moved(null, slide(kappa, 0.8, 2.2), stood(kappa)), after = goneBefore(hand, M);
+    same(mul(after.by, after.goes), mul(hand.by, hand.goes), `${says}: the open tile`); same(mul(after.by, after.view), mul(hand.by, hand.view), `${says}: the Pattern`);
+    same(after.view, mul(M, hand.view), `${says}: before the hand`); assert.deepEqual([after.zoom, after.off, after.root, after.perm], [hand.zoom, hand.off, hand.root, hand.perm], says);
   });
 });
 

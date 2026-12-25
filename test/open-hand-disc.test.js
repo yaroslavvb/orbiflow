@@ -15,8 +15,10 @@ test('what a finger, a pen or a mouse has hold of is under it still when it has 
   each((open, m, says) => {
     // (a rosette with a point is turned about it, and is not slid)
     if (m.st.rosette && m.st.rosette !== '.') return;
+    // (what lies open stays in sight, open-wall.js: the one tile of 532, and the first copies of ∗642, end sooner)
+    const k = /^(532 at 0|\*642 at 0\.3)$/.test(says) ? 0.4 : 1;
     for (const pointerType of ['touch', 'pen', 'mouse']) {
-      const S = open(), A = round(S, [-60, 40]), B = round(S, [110, -50]), held = S.under(A);
+      const S = open(), A = round(S, [-60 * k, 40 * k]), B = round(S, [110 * k, -50 * k]), held = S.under(A);
       drag(S, A, B, { pointerType });
       const [x, y] = S.at(held);
       // (a strip goes along itself alone)

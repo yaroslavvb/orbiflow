@@ -88,7 +88,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
       disc.setChart(activeChart(), page.view.uhpAngle);
       disc.takeBack(page.view.patZoom);
     }
-    if (mode === 'tiled') parts.charts.afterSheet(parts.loop.torusPrint.hand);
+    if (mode === 'tiled' && previous !== mode) parts.charts.afterSheet(parts.loop.torusPrint.hand);
     if (mode) parts.cuts.ensureGeoFresh();
     parts.loop.torusPrint.reset(mode, page.view.patZoom);
     markEdges();

@@ -25,6 +25,7 @@ import { makeModel, parseSignature } from '../src/model.js';
 import { torusSheet } from '../src/torus-unfold.js';
 import { torusCell } from '../src/torus-print.js';
 import { createSurfaceQuality } from '../src/surface-quality.js';
+import { createFidelityTracker } from '../src/fidelity.js';
 import { createPageOpenHand } from '../src/page-open-hand.js';
 import { createSkipLogger } from '../src/skip-log.js';
 import { throughCollector } from './support/visual-report.js';
@@ -109,6 +110,14 @@ for (const [sig, d] of [['3333', 0.04], ['442', 0.05], ['532', 0.05]]) test(`how
   }
 });
 
+test('the pane may be of one colour once a hand has slid the tile\'s middle out of it, or brought it so near that one piece of the print fills it, and nowhere else', (t) => {
+  // (the gap between the Pebbles of 3333 fills the pane at twelve times, and the meter said that the picture had vanished)
+  for (const sig of ['3333', '442', '532']) {
+    const S = openStage(t, sig), hand = moved(null, slide(S.kappa, 0.05), S0), bare = (part, zoom) => { S.show(part, { zoom }); return S.turns(2).at(-1).slid.bare; };
+    assert.deepEqual([bare(null, 1), bare(hand, 1), bare(hand, 2), bare(hand, 7), bare(moved(null, slide(S.kappa, S.kappa < 0 ? 1.4 : S.kappa ? 3 : 12), S0), 1), bare(null, 7)], [false, false, false, true, true, false], sig);
+  }
+});
+
 test('and it lies away once a hand has slid all of it out of the pane, and not before', (t) => {
   for (const sig of ['3333', '442', '532', 'o']) {
     const S = openStage(t, sig), M = slide(S.kappa, 0.25), away = () => S.turns(1)[0].slid.away;
@@ -134,6 +143,16 @@ test('at the end of Unfold, where the stage has the edges alone and the Pattern 
     const S = openStage(t, sig, { tile: 1 });
     let zoom = 1;
     for (const x of S.turns(5, () => S.show(null, { zoom: (zoom *= 1.05), lines: true }))) assert.equal(x.slid.stepPx, 0, sig);
+  }
+});
+
+test('and as Unfold is shut nothing is thrown: the next picture has nothing that lies open, and it was asked for a hand\'s way there', (t) => {
+  // (the scissors shut it, and the stage threw in the middle of the page's frame. A walk by lot found it, Fri 25 Dec 2026)
+  for (const sig of ['3333', '442', '532', 'o']) for (const by of [0, 0.2]) {
+    const S = openStage(t, sig, { tile: 0.4 });
+    if (by) S.by(slide(S.kappa, by));
+    S.turns(2); S.stage.setTorusUnfold(null);
+    assert.deepEqual(S.turns(3).map((x) => x.slid), [null, null, null], sig);
   }
 });
 
@@ -239,7 +258,7 @@ function lookAt() {
   });
   const look = (slid, { held = false, moves = false, way = at, fluid = false } = {}) => {
     animating = held; at = way; if (moves) page.view.m.st.view = [1];
-    quality.look({ t: 1, m: page.view.m, stage, shown2Now: false, fstate: { fluidRunning: fluid }, slidingNow: false, slid: slid && { zoomPx: 0, wentPx: slid.stepPx, aside: false, ...slid } }, null);
+    quality.look({ t: 1, m: page.view.m, stage, shown2Now: false, fstate: { fluidRunning: fluid }, slidingNow: false, slid: slid && { zoomPx: 0, wentPx: slid.stepPx, bare: false, ...slid } }, null);
     return told.pop();
   };
   look(null);
@@ -248,13 +267,36 @@ function lookAt() {
 
 test('the look at what lies open is told how far the hand took it, and a picture that stands under a hand is one at rest', (t) => {
   t.mock.method(globalThis, 'setTimeout', () => 0);
-  const { look } = lookAt(), said = (c) => [c.moving, c.stepPx, c.zooming, c.alive, c.mayBeEmpty()];
+  const { look } = lookAt(), said = (c) => { assert.ok(c.flat, 'and that it lies flat'); return [c.moving, c.stepPx, c.zooming, c.alive, c.mayBeEmpty()]; };
   assert.deepEqual(said(look({ stepPx: 31 }, { held: true, moves: true })), [true, 31, false, false, false], 'the first of a drag');
   assert.deepEqual(said(look({ stepPx: 0.02 }, { moves: true })), [true, 0.02, false, false, false], 'the last of its run');
   assert.deepEqual(said(look({ stepPx: 0 }, { held: true })), [false, 0, false, false, false], 'the sharp one after it, with the hand still down');
   assert.deepEqual(said(look({ stepPx: 40, zoomPx: 22 }, { moves: true })), [true, 40, true, false, false]);
   assert.deepEqual(said(look({ stepPx: 9 }, { moves: true, way: 0.6 })), [true, 9, false, true, false], 'the way goes on under the hand: nobody says how far the copies went');
-  assert.deepEqual(said(look({ stepPx: 0, aside: true }, { fluid: true })), [false, 0, false, true, true]);
+  assert.deepEqual(said(look({ stepPx: 0, bare: true }, { fluid: true })), [false, 0, false, true, true]);
+});
+
+test('a slide that is stopped at once is no step of colour: what lies open flat is judged as the pattern\'s own lines, and what has another colour in the next picture is one', () => {
+  // (of 22 slides stopped from 45 px a picture 8 to 10 were such steps to the meter, in Chromium: its last look at the slide was seven pictures old, and a quarter of what the shutter does to the pattern was allowed for)
+  const tile = (x0, turned = false) => {
+    const a = new Uint8Array(32 * 32 * 4);
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) a.set([...(x < x0 || x >= x0 + 14 || y < 9 || y >= 23 ? [19, 19, 23] : (x - x0 < 7) !== turned ? [178, 76, 60] : [40, 116, 150]), 255], 4 * (32 * y + x));
+    return a;
+  };
+  const pops = (looks, flat) => {
+    let now = 5000;
+    const meter = createFidelityTracker({ nowFn: () => now });
+    for (const [picture, x0, stepPx, turned] of looks) {
+      now = 5000 + picture * FRAME;
+      meter.sampleCanvasPixels(tile(x0, turned), 32, 32, { source: 'surface', picture, moving: stepPx > 0, motionOnset: false, restSnap: !(stepPx > 0), stepPx, zooming: false, sliding: false, alive: false, flat, t: now });
+    }
+    now += 500;
+    return meter.get().events.map((e) => e.channel);
+  };
+  const stopped = [[1, 3, 45], [2, 4, 45], [3, 5, 45], [10, 9, 0]];
+  assert.deepEqual(pops(stopped, true), [], 'the slide');
+  assert.deepEqual(pops(stopped, false), ['chroma-pop'], 'and a figure that is turned as ever');
+  assert.deepEqual(pops([[1, 9, 0], [2, 9, 0], [3, 9, 0, true]], true), ['chroma-pop'], 'its two colours change places while it stands');
 });
 
 test('what lies open and goes some px though nothing has moved it is a pop; under a hand, on the way, or by less than two px it is none', (t) => {

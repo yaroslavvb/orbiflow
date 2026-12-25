@@ -2,10 +2,12 @@
 // stands is, and lies where the pattern is by then; the stage is told of every step, and the disc is laid for the next picture only when the hand's call is over.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apart, notches, openSheet, twoFingers } from './_open-hand-helpers.js';
+import { apart, drag, notches, openSheet, twoFingers } from './_open-hand-helpers.js';
 import { farOf } from '../src/open-hand.js';
+import { sheetOnScreen } from '../src/gl3-printed.js';
+import { locate } from '../src/tile-locate.js';
 import { torusCell } from '../src/torus-print.js';
-import { apply, mul } from '../src/three-planes.js';
+import { PLANES, apply, mul } from '../src/three-planes.js';
 import { inv3 } from '../src/gl-math.js';
 import { inv, rot } from '../src/hyp.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
@@ -93,7 +95,7 @@ test('the disc is laid for the next picture when the hand’s call is over, and 
 /** The place of the pattern that a place of the tile wears now: through the picture that is on it (told.cell), and what that picture is of. */
 const wornAt = (S, p) => { const q = apply(mul(S.told.cell.home, S.told.shape.view), p); return [q[0] / q[2], q[1] / q[2]]; };
 
-test('o and ∗∗, which wear the pattern’s repeat, wear at each place what lay there before the hand, in every picture', () => {
+test('o and ∗∗, which wear the pattern’s repeat, wear at each place what lay there before the hand, in every picture, and once they are home', () => {
   for (const [sig, how] of [['o', {}], ['**', {}], ['o', { kind: 'scrolls', tc: 'c2.1.0' }], ['o', { ready: (m) => { m.st.view = mul(rot(0.7), m.st.view); } }], ['442', { kind: 'scrolls', tc: 'c2.1.0.1' }]]) for (const tile of [0, 0.4, 0.8, 1 - 1e-9]) {
     const S = sig === '442' && tile === 0 ? null : sheet(sig, tile, how), says = `${sig} ${how.kind ?? ''} at ${tile}`;
     if (!S) continue;
@@ -108,6 +110,9 @@ test('o and ∗∗, which wear the pattern’s repeat, wear at each place what l
     S.say('pointerup', 1, at(-108, 48)); S.say('pointerup', 2, at(84, -72)); for (let k = 0; k < 100; k++) { S.frames(); look(); }
     assert.ok(most < 1e-6, `${says}: the print slips by ${most} on the tile`);
     assert.ok(farOf(S.print.hand, 0) > 0.05 && Math.abs(S.print.hand.by[1]) > 0.3, `${says}: and it has been slid and turned`);
+    // (home again it is of the Pattern's own view. Until Fri 25 Dec 2026 it was read there as it had lain under the hand, and the chainmail of ∗∗ stood 40 px beside its tile until something else moved)
+    S.parts.openHand.comeBack(); for (let k = 0; k < 80; k++) S.frames(); look();
+    assert.ok(!S.print.hand && most < 1e-6, `${says}: home, and the print is ${most} beside its place`);
   }
   tcClear();
 });
@@ -134,7 +139,7 @@ test('o that two fingers turn is turned once, and its tile is the one that it wa
 
 test('where another picture lies on every copy the tile wears its own place, and is painted anew no oftener than the page tells its view from another tile', () => {
   // (∗238c: the picture is made in the colours of the tile that the view is told from)
-  const S = sheet('*238c', 0.3), { asked } = S.said;
+  const S = sheet('*238c', 0.5), { asked } = S.said;
   let anew = 0, { root } = S.m.st, V = S.m.st.view;
   for (let n = 0; n < 5; n++) {
     S.say('pointerdown', 1, at(-150, 30)); S.frames();
@@ -148,8 +153,85 @@ test('where another picture lies on every copy the tile wears its own place, and
     const { shape } = S.told, there = mul(S.m.st.view, shape.home), lies = mul(S.print.hand.by, shape.goes);
     there.forEach((v, i) => assert.ok(Math.abs(v - lies[i]) < 1e-6 * (1 + Math.abs(v)), `after ${n + 1} drags it wears another copy's`));
   }
-  assert.ok(farOf(S.print.hand, 1) > 3 && anew > 0, `it has gone ${farOf(S.print.hand, 1)}, told anew ${anew} times`);
-  assert.ok(S.said.asked > asked && S.said.asked - asked <= anew + 5, `asked for ${S.said.asked - asked} times`);
+  assert.ok(farOf(S.print.hand, 1) > 0.9 && anew > 0, `it has gone ${farOf(S.print.hand, 1)}, told anew ${anew} times`);
+  // (and once for each half unit that its middle goes after the hand)
+  assert.ok(S.said.asked > asked && S.said.asked - asked <= anew + 10, `asked for ${S.said.asked - asked} times, and told anew ${anew}`);
+});
+
+/** Is the tile that lies open one of the pattern's, as that stands now? By three of its places: each is to be the same place of the surface as by the tile's own frame. (In the hyperbolic plane) */
+function isCopy(S, own) {
+  const { m, told: { shape } } = S, { inv: back } = PLANES[1], places = (M) => [[0.1, 0.05], [-0.2, 0.15], [0.05, -0.3]].map(([x, y]) => { const q = apply(M, [x, y, Math.hypot(1, x, y)]), t = locate(m.geo, q); return [t.y, ...apply(back(t.M), q)]; });
+  const a = places(shape.near), b = places(mul(m.st.view, own));
+  return a.every((p, i) => p.every((v, k) => Math.abs(v - b[i][k]) < 1e-5 * (1 + Math.abs(v))));
+}
+/** Where the Pattern itself, which stands in the pane at the end, has a place of the open tile: px of the window. */
+const onPattern = (S, p) => { const [x, y] = S.disc.toScreen(apply(S.told.shape.near ?? S.told.shape.goes, p)); return [x + 40, y + 60]; };
+
+test('from a hand’s first touch on the stage is told of a little of the copies’ way: the tile alone is the mesh that folds, and no hand moves that', () => {
+  // (without that line the flat tile stood still under every hand, and the tests of it passed: they said it themselves. Found Fri 25 Dec 2026)
+  const cam = { VP: new Float32Array(16), q: [0, 0, 0, 1], eye: [0, 0, 5], dist: 5, tg: [0, 0, 0], P: new Float32Array(16).fill(1) };
+  for (const mode of ['paint', 'plane']) for (const sig of ['3333', '*642', '442', 'o', '**', '532', '*4.']) {
+    const S = sheet(sig, 0, { mode }), says = `${sig}, ${mode}`, tell = S.parts.stage.setTorusUnfold, told = [];
+    assert.deepEqual([S.told.t, S.told.tile, S.told.hand], [0, 0, null], says);
+    S.parts.stage.setTorusUnfold = (w) => { told.push(w); tell(w); };
+    const before = S.told, { mid } = S.picture(), from = [mid[0] - 50, mid[1] + 20], to = [mid[0] + 30, mid[1] - 10];
+    drag(S, from, to)(); S.frames(60); S.parts.openHand.zoomBy(0.3); S.frames(30);
+    const under = told.filter((w) => w.hand);
+    assert.ok(under.length > 20 && under.every((w) => w.t === 0 && w.tile > 0 && w.tile < 1e-6), `${says}: told of a hand ${under.length} times, and once that the way is at ${under.find((w) => !(w.tile > 0))?.tile}`);
+    // (where the stage itself draws the middle of what it opens: gl3-printed.js)
+    if (S.told.shape.shut && sig !== '*4.') { const [a, b] = [before, S.told].map((w) => sheetOnScreen(w, cam, 1200, 800, 1200).mid), went = Math.hypot(a.x - b.x, a.y - b.y); assert.ok(went > 60, `${says}: a hand has gone 85 px, and the middle ${went}`); }
+    S.parts.openHand.comeBack(); for (let n = 0; S.print.hand && n < 90; n++) S.frames();
+    assert.deepEqual([S.told.tile, S.told.hand], [0, null], `${says}: and home it is the tile alone again`);
+  }
+});
+
+test('another print, or another assignment, under a hand: the tile of the donut is that print’s, and what lies open stays where the hand has it', () => {
+  // (the sides of the donut's tile were kept from the hand's first touch: chosen in the list under a slid tile, the Quotient lay on one twice as long as its own. Found Fri 25 Dec 2026)
+  const TWO = 'c2.1.0', sides = (S) => { const { basis } = S.told.shape; return [0, 2].map((i) => Math.hypot(basis[i], basis[i + 1])); };
+  const turns = (S) => { S.say('pointerdown', 1, at(-60, 0)); S.say('pointerdown', 2, at(60, 0)); S.frames(); for (let k = 1; k <= 12; k++) { S.say('pointermove', 1, at(-60 - k, 3 * k)); S.say('pointermove', 2, at(60 + k, -4 * k)); S.frames(); } S.frames(20); S.say('pointerup', 1, at(-72, 36)); S.say('pointerup', 2, at(72, -48)); S.frames(120); };
+  for (const [from, to, tc, then] of [['scrolls', 'quotient', TWO, TWO], ['scrolls', 'pebbles', TWO, TWO], ['quotient', 'scrolls', TWO, TWO], ['scrolls', 'scrolls', '', TWO], ['scrolls', 'scrolls', TWO, '']]) for (const tile of [0, 0.4, 0.9]) {
+    const [N, S] = [false, true].map((hand) => {
+      const T = sheet('o', tile, { kind: from, tc }); if (hand) turns(T);
+      const mid = T.at([0, 0, 1]), was = sides(T);
+      T.page.print.kind = to; tcClear(); if (then) tcSet({ ...tcParse(then), sig: tcSigOf(T.m) });
+      if (from === to) { T.page.pane.dirty2 = true; T.frames(4); } else { T.parts.print.syncTorus(true, true, true); T.frames(4); }
+      const now = T.at([0, 0, 1]); assert.ok(apart(now, mid) < 1e-6, `${from} to ${to} at ${tile}: the tile's middle has gone ${apart(now, mid)} px`);
+      return Object.assign(T, { was });
+    });
+    const says = `${from} ${tc} to ${to} ${then} at ${tile}`, [a, b] = [N, S].map(sides);
+    assert.ok(Math.abs(a[0] * a[1] - N.was[0] * N.was[1]) > 0.5, `${says}: with no hand its sides were ${N.was}, and are ${a}`);
+    a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-9, `${says}: its sides are ${b}, and with no hand ${a}`));
+  }
+  tcClear();
+  for (const [sig, how, to] of [['3333', {}, 'quotient'], ['oo', { kind: 'quotient' }, 'pebbles'], ['442', {}, 'scrolls'], ['**', {}, 'quotient'], ['532', {}, 'quotient'], ['3333', { mode: 'plane' }, null]]) for (const tile of [0, 0.4, 0.9]) {
+    const S = sheet(sig, tile, how), P = S.m.kind === 'H' ? [0.2, 0.1, Math.hypot(1, 0.2, 0.1)] : S.m.kind === 'S' ? [0.2, 0.1, Math.sqrt(0.95)] : [0.2, 0.1, 1];
+    drag(S, at(-30, 20), at(40, -15))(); S.frames(60); const was = S.at(P), { by } = S.print.hand;
+    if (to) S.page.print.kind = to; else S.page.print.unpainted = false;                              // (from Plain: the print that he had)
+    S.parts.print.syncTorus(true, true, true); S.frames(4);
+    assert.ok(apart(S.at(P), was) < 1e-6 && S.print.hand?.by === by, `${sig} to ${to ?? 'its print'} at ${tile}: it leaps by ${apart(S.at(P), was)} px`);
+  }
+});
+
+test('shut where a hand has it, and opened again, it lies where the Pattern stands now', () => {
+  // (∗∗ rolls out as it lies: it lay where it had been before the hand, 91 px off, and the Pattern leapt there at the end. Found by a walk by lot, Fri 25 Dec 2026)
+  for (const sig of ['**', 'o', '442', '22i', '3333', '532']) for (const [kind, mode] of [['quotient', 'paint'], ['pebbles', 'paint'], ['pebbles', 'plane']]) {
+    if (sig === 'o' && mode === 'plane') continue;                       // (its tile is of the repeat that it was laid for, and nothing lays another under Plain: 2 px)
+    const S = sheet(sig, 0.9, { kind, mode }), says = `${sig}, ${kind}, ${mode}`, P = S.m.kind === 'H' ? [0.2, 0.1, Math.hypot(1, 0.2, 0.1)] : S.m.kind === 'S' ? [0.2, 0.1, Math.sqrt(0.95)] : [0.2, 0.1, 1];
+    twoFingers(S, [at(-90, 0), at(90, 0)], [at(-60, -70), at(100, 40)])(); S.frames(60); S.parts.openHand.unroll(null); S.frames(2); S.way(0, 0.9); S.frames(2);
+    const lies = S.at(P); S.parts.print.syncTorus(true, true, true); S.frames(2);
+    assert.ok(apart(S.at(P), lies) < 1e-6, `${says}: it lies ${apart(S.at(P), lies)} px beside where it lies once it is laid anew`);
+  }
+});
+
+test('at the end the edges lie on the Pattern where the hand has left it, and go with it when that is slid on', () => {
+  for (const [sig, how] of [['3333', {}], ['*642', {}], ['oo', {}], ['3333', { chart: 'klein', zoom: 1.4, off: [0.2, -0.1] }], ['442', {}], ['532', {}], ['22i', {}]]) {
+    const S = sheet(sig, 0.95, how), says = `${sig} ${how.chart ?? ''}`, { home } = S.told.shape, places = [[0.1, 0.05], [-0.2, 0.15]].map(([x, y]) => (S.m.kind === 'H' ? [x, y, Math.hypot(1, x, y)] : S.m.kind === 'S' ? [x, y, Math.sqrt(1 - x * x - y * y)] : [x, y, 1]));
+    const lies = (what) => { assert.ok(S.told.lines && S.told.tile === 1, `${says}: ${what}`); for (const p of places) assert.ok(apart(S.at(p), onPattern(S, p)) < 1e-6, `${says}, ${what}: a place of the tile stands at ${S.at(p)}, and the Pattern has it at ${onPattern(S, p)}`); if (S.m.kind === 'H') assert.ok(isCopy(S, home), `${says}, ${what}: no copy of the tile lies there`); };
+    drag(S, A, B)(); S.frames(90); notches(S, 2, A); S.way(0, 1 - 1e-9); S.frames(2); const slid = S.at(places[0]);
+    S.toEnd(); S.frames(3); lies('as it comes to the end'); assert.ok(apart(S.at(places[0]), slid) < 1e-3, `${says}: it leaps there by ${apart(S.at(places[0]), slid)} px`);
+    drag(S, at(-30, 0), at(70, 30))(); S.frames(120); notches(S, -1, B); S.frames(3); lies('slid on there');
+    S.fromEnd(0.9); S.frames(3); if (S.m.kind === 'H') assert.ok(isCopy(S, home), `${says}: and on the way back`);
+  }
 });
 
 test('the globe’s picture round the tile, where copies differ, is laid anew when the hand has turned it a third of a radian on, and is drawn all the while', () => {

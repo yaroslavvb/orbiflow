@@ -187,7 +187,6 @@ test('n-1219-153741: hashchange persists topline with keep=true and fullAddress 
     deepZoom: null,
     deepView: null,
     deepPerm: null,
-    deepBaseUnit: 400,
     riemannView: null,
     stageView: null,
     eye0: { az: -0.32, el: 0.2, zoom: 1, roll: 0 },

@@ -33,7 +33,7 @@ import { poleOf } from './disc-pole.js';
 import { unfoldsOnto } from './chart-kinds.js';
 import { finerParts, roundPicture } from './open-picture.js';
 import { inv3, mul3 } from './gl-math.js';
-import { carried, moved } from './open-hand.js';
+import { carried, goneBefore, moved } from './open-hand.js';
 import { createFineCoat } from './fine-coat.js';
 import { turnsInk } from './pebbles.js';
 import { torusSheet } from './torus-unfold.js';
@@ -326,7 +326,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (a flat surface ends as the plane has it, no nearer than the plane goes: on Riemann's sphere the zoom is the ball's)
     const zoomNow = page.view.m?.kind === 'E' ? Math.min(ZOOM_MAX, patZoom) : patZoom;
     const { kind } = page.view.m, { off = MIDDLE, deep = null } = disc.placed?.() ?? {}, known = unfoldsOnto(ownChart());
-    return { zoom: deep ? 1 : zoomNow, off: deep || !(known || kind === 'H') ? MIDDLE : off, meets: known && !deep };
+    // (under a hand the Pattern stands as the open picture does, in whatever chart: page-open-hand.js, putAside)
+    return { zoom: deep ? 1 : zoomNow, off: deep || !(known || kind === 'H' || hand) ? MIDDLE : off, meets: known && !deep };
   }
   // (waits: the stage is laid for another picture by now, and goes on with the one that it wears until that is drawn: paint)
   let waits = false;
@@ -361,7 +362,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (!frame && isShut() && journey) changes();
     settled = false;
     // (shut, the Pattern stays where the hand had it. And from the end the way back begins where that stands, whatever was done on the way there)
-    if (!frame || (journey?.tile === 1 && frame.tile < 1)) hand = frame && hand && isDonut() ? goesOn() : null;
+    // (the donut's tile keeps the hand's part from there, but where it is to stand folded at once: it lay flat in the middle of the pane, and leapt to that place as it came to lie there)
+    const had = hand;
+    if (!frame || (journey?.tile === 1 && frame.tile < 1)) hand = frame?.t === 0 && hand && isDonut() ? goesOn() : null;
+    // (∗∗ rolls out as it lies, and lay for the hand: shut and opened again it went to where it had been before that, and the Pattern leapt there at the end by as much. Found by a walk by lot, Fri 25 Dec 2026)
+    if (had && !hand && shape && !cell?.disc) shape = printedNow(page.view.m, cell);
     journey = frame;
     // (Plain, the page's own figure is drawn bare, and has a sheet only while it is open: reset)
     if (plain() && isPainted(printedShape(page.view.m)) && !shape === !!frame) reset(page.print.torusMode, zoom);
@@ -625,6 +630,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function movedBy(M, before, left = null) { const { goes, basis } = laidOpen(); hand = left ? { ...hand, by: left } : moved(hand, M ?? I3, { ...before, goes, basis }); stoodAnew(); }
   /** The Pattern has gone by M, and no hand has done it;  and it stands in its pane as another chart has it. */
   function carriedBy(M) { if (hand) { hand = carried(hand, M); stoodAnew(); } }
+  /** The Pattern as it stood before the hand goes by M, and what lies slid stays where it is. (Another copy may lie open there, as with no hand) */
+  function stoodBy(M) { hand = toldFor(goneBefore(hand, M)); stoodAnew(); }
   /** Where a place of the open picture is in the Pattern, in the hyperbolic plane: past what is left of the eye's own way (printed-unfold.js, eyeLeft). */
   function inPattern(p) { if (!(shown?.kappa > 0) || !flat()) return p; const [x, y] = apply(inv(eyeLeft(shown, shown.camera(told.tile))), p); return [x, y, Math.hypot(1, x, y)]; }
   function standsAt(zoom, off) { if (hand) { hand = { ...hand, zoom, off }; stoodAnew(); } }
@@ -854,7 +861,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       waits = false;
       worn = as; cell = as.cell;
       if (parts && (other || parts.cell !== cell)) noParts();
-      if (cell !== had && hand && shape && !cell.disc) shape = printedNow(page.view.m, cell, hand);
+      // (and once more as the last of a hand is gone: the picture is read where it lies by the Pattern's own view then)
+      if (cell !== had && (hand || had?.seen) && shape && !cell.disc) shape = printedNow(page.view.m, cell, hand);
       if (anew || cell !== had || shown !== standing()) updateRoll();
       drawnAt++;
       onPaint();
@@ -904,9 +912,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     },
     /** How many times nearer than at home the Pattern stands that the sheet comes to lie on: so far back the picture goes before the copies fold up (unfoldview.js, foldUp). */
     nearer: () => endOf().zoom,
+    /** So near it comes to lie, and its middle there: the Pattern's own, but where the stage has not that picture (endOf). */
+    ends() { const { zoom, off } = endOf(); return { zoom, off }; },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
-    get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, standsAt, inPattern, stoodAnew, layAnew, letGo, rested,
+    get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, stoodBy, standsAt, inPattern, stoodAnew, layAnew, letGo, rested,
     get steady() { return steady(); },
     /** Does the shape stand as the Pattern does now, and by the same name? */
     get told() { return seen === page.view.m.st.view; },

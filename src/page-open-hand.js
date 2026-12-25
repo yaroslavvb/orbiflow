@@ -6,10 +6,13 @@
 //   on()            does a hand on the stage hold the open tile and its copies now?   has()  has the Pattern the hand there, and the keys: so, or as it stands there itself at the end (page-print.js, lent)?
 //   step(t, dt)     the frame's step of the Pattern's hand, wherever it is; and of the picture's way back
 //   moved(M)        the Pattern has gone by the motion M (page-camera.js): what lies open goes with it (open-hand.js, torus-print.js);  chartTaken()  it stands in another chart, in the middle of its pane
+//   turns(find)     another chart has the Pattern go by the motion that `find` says;  → false: with no hand on what lies open that is the page's own to do
 //   zoomBy(log)     a key brings it nearer, about the middle, by that logarithm
 //   comeBack()      the picture goes back to where it would have been without the hand, before the tile folds up. → the seconds that it takes
 //   unroll(journey) the way, for the stage to show it: the tile stays flat until the picture is back
 //   put(part)       a hand's part as an address has it (open-hand.js, handOf), as the page opens;  part()  what the address is to say of it, null where there is none
+//   stoodBy(stand)  the ball is stood for another chart, by stand()
+//   placedBefore()  how near the Pattern stood before the hand, and where it had its middle: { zoom, off }; null where none has moved it
 //
 // What the hand does is done to the Pattern itself, which stands behind this stage as it will at the end: its view, its zoom and its middle. The hand's px are told to it in the picture as it is seen here, which is
 // larger and higher up as yet (disc.js, seenAs).
@@ -17,9 +20,10 @@
 import { request } from './loop.js';
 import { calmMotion, nowMs } from './browser.js';
 import { isNone, lessOf, wayOf } from './open-hand.js';
-import { I3, mul } from './three-planes.js';
+import { I3, PLANES, mul } from './three-planes.js';
 import { DEEP_ENTER_LOG_Z } from './hyp-deep-zoom.js';
 import { tcAddressText } from './fluid-domain.js';
+import { tcStandAgain, tcStanding } from './tc-kernel.js';
 import { isRosette } from './euclid-chart.js';
 import { smooth } from './gl-math.js';
 import { WHEEL } from './wheel-kind.js';
@@ -28,8 +32,8 @@ import { WHEEL } from './wheel-kind.js';
 const BACK = 0.3, BACK_FAR = 0.12, BACK_MOST = 0.7, CATCH = 0.25;
 /** A thumb takes the picture back before it comes to the tile: so few copies are out by then, and so much farther out they were. (One that trembles as it goes on, or goes back a little, leaves it where it is) */
 const FEW = 0.35, SWING = 0.06;
-/** Farther out than what lies open by so much of the plane's own unit, and with no hand on it, the picture comes home. */
-const BEYOND = 1e-3;
+/** Farther out than what lies open by so much of the plane's own unit, and with no hand on it, the picture comes in: all but a third of the way in so long, ms. */
+const BEYOND = 1e-3, IN = 90;
 /** The hand rests, ms after the picture last moved. */
 const REST = 260;
 
@@ -44,7 +48,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   // ---- what is done to the Pattern
   // (before: how that stood as what is under way began, for the first motion of a hand. null: nothing is, and what moves the Pattern then is no hand;  left: on the way back, what is left of the hand's motion then)
   let before = null, stirred = false, left = null;
-  const standsNow = () => { const { st } = page.view.m; return { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice(), zoom: page.view.patZoom, off: disc.placed().off }; };
+  const standsNow = () => { const { st } = page.view.m; return { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice(), stood: tcStanding(st), zoom: page.view.patZoom, off: disc.placed().off }; };
   function under(act, given = over()) {
     if (before) return act();
     const was = before = standsNow();
@@ -59,7 +63,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   }
   /**
    * What lies open stays in sight (open-wall.js): as far as a hand has taken it beyond that, it is brought in again. given: how far beyond it stood already, as it does on its way home from among copies that are in
-   * by now. A hand that takes hold of it there has it where it is, and only no farther; and once that is gone the way home goes on (step). (A rosette stands about its point, which nothing slides)
+   * by now. A hand that takes hold of it there has it where it is, and only no farther; and once that is gone it comes in (stepIn). (A rosette stands about its point, which nothing slides)
    */
   function keepIn(given) { const back = wall(given)?.back; if (back) parts.camera.carryBy(back); }
   const wall = (given) => (print().hand && on() && !isRosette(page.view.m) ? stage.sheetSeen(given)?.wall ?? null : null), over = () => wall()?.over ?? 0;
@@ -73,20 +77,22 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     try { return under(() => disc.seenAs({ ...seen, zoom: page.view.patZoom }, act)); } finally { disc.wall = null; }
   }
   /**
-   * What the Pattern has and the picture that lies open has not: its deep camera (hyp-deep-zoom.js), and a zoom of Riemann's sphere that is nearer than the plane goes. A hand puts it aside with its first
-   * motion, and the picture goes on as it lies. The Pattern has it back once that is home again, or where nothing has moved after all. (Until Fri 25 Dec 2026 a look at Unfold took 735 times down to 16, with no
-   * hand on it, and at 126 times on the sphere the open tile shrank to a sixteenth of its size under the first drag)
+   * What the Pattern has and the picture that lies open has not: its deep camera (hyp-deep-zoom.js), a zoom of Riemann's sphere that is nearer than the plane goes, and under Plain that ball's own middle, wherever a
+   * wheel has brought it. A hand puts it aside with its first motion, and the picture goes on as it lies. The Pattern has it back once that is home again, or where nothing has moved after all. (Until Fri 25 Dec 2026
+   * a look at Unfold took 735 times down to 16, with no hand on it, and at 126 times on the sphere the open tile shrank to a sixteenth of its size under the first drag. And under Plain it leapt then by as much as
+   * the ball stood aside, 600 px)
    */
   let aside = null;
   function putAside() {
-    const { deep } = disc.placed(), most = print().nearer();
-    if (print().hand || aside || !(deep || page.view.patZoom > most)) return;
+    const { deep, off } = disc.placed(), lies = print().ends();
+    if (print().hand || aside || !(deep || page.view.patZoom > lies.zoom || lies.off.some((v, i) => v !== off[i]))) return;
     aside = { ...standsNow(), deep, log: page.view.patLogZoom };
     // (the view stays: the tile is laid by it, and would turn at a stroke)
     if (deep) disc.setDeep(null);
-    parts.camera.placeAt(most, deep ? [0, 0] : aside.off);
+    parts.camera.placeAt(lies.zoom, lies.off);
     print().stoodAnew();
   }
+  const placedBefore = () => (print().hand ? aside ?? print().hand : null);
   function giveBack() {
     if (!aside) return;
     const { deep, log, zoom, off, ...name } = aside;
@@ -101,14 +107,51 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     // (another chart was taken, and has a rule of its own for how the Pattern stands in it: what the hand did stays as it is)
     if (before) { stirred = true; print().movedBy(M, before, left); } else print().carriedBy(M);
   }
-  /** Another chart: the Pattern stands in the middle of its pane, and so it would have stood before the hand. (At the end it is the Pattern's own affair: the stage was told of the closed figure there, which stood over it) */
-  function chartTaken() { const { hand } = print(); aside = null; if (hand && on()) print().standsAt(ask.clampPatZoom(hand.zoom), [0, 0]); if (home) { home = null; comeBack(); } }
+  /**
+   * Another chart: the Pattern stands in the middle of its pane, and so it would have stood before the hand. (With no hand what lies open is told of that too: until Fri 25 Dec 2026 it kept the middle of the chart before, and leapt by as much
+   * under the first px of a drag, or at the end. There it is the Pattern's own affair: the stage was told of the closed figure, which stood over it)
+   */
+  function chartTaken() {
+    const { hand } = print();
+    aside = null;
+    if (on()) { if (hand) print().standsAt(ask.clampPatZoom(hand.zoom), [0, 0]); else print().stoodAnew(); }
+    if (home) { home = null; comeBack(); }
+  }
+  /**
+   * The band has its line level, and the next chart has it as it was before (page-charts.js). While a hand has slid what lies open that is asked of the Pattern as it stood before, for so it stands at home; and the open tile stays where it is.
+   * (By the slid one it was level at home by a place that he had left, and the tile leapt by up to 340 px as the band was taken and by 270 more as it came home. Found by a walk by lot, Fri 25 Dec 2026)
+   */
+  function turns(find) {
+    const { hand } = print();
+    if (!hand || !told || !on() || kappaOf() <= 0) return false;
+    const now = standsNow(), gone = page.view.gone;
+    page.view.gone = mul(PLANES[1].inv(hand.by), gone); parts.pane.nameAgain(hand);
+    const M = find();
+    page.view.gone = gone; parts.pane.nameAgain(now);
+    if (M) print().stoodBy(M);
+    return true;
+  }
+  /**
+   * Lee's triangle and Mercator's strip have the ball stand by their own axes (sphere.js, standSphere). It was to stand so before the hand, with the tile open that is nearest to the middle there; and what the hand did
+   * comes after it. (Until Fri 25 Dec 2026 the strip leaned once the picture had come home, and at the end the globe had nothing of a slide that was made while the Pattern had the strip)
+   */
+  function stoodBy(stand) {
+    const { hand } = print(), { st } = page.view.m, was = st.view;
+    if (!hand || !isLaid()) { stand(); return; }
+    st.view = hand.view;
+    if (!stand()) { st.view = was; return; }
+    print().letGo();
+    const home = { ...standsNow(), zoom: hand.zoom, off: hand.off };
+    st.view = mul(hand.by, st.view);
+    print().movedBy(hand.by, home);
+  }
   const zoomBy = (log) => { touched(); onSheet(() => disc.zoomBy(log)); };
 
   // ---- the way back
   // home: { at: when it began, ms, less: what is left of the hand's part when a share of the way is gone, gone: that share };  late: since when the fold comes up with the way
-  let home = null, late = null;
-  disc.carried = () => !!(home || late);
+  // strays: when it last came in a step from beyond what lies open, ms; 0: it is not beyond that
+  let home = null, late = null, strays = 0;
+  disc.carried = () => !!(home || late || strays);
   function comeBack() {
     if (!print().hand || !isLaid()) return 0;
     if (!home) {
@@ -148,7 +191,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
       // (the end of Unfold came first: the Pattern itself stands there now, and has what is left of the way at once)
       const { hand } = print();
       home = null;
-      if (hand && told?.tile === 1) { parts.pane.nameAgain(hand); parts.camera.placeAt(hand.zoom, hand.off); }
+      if (hand && told?.tile === 1) { parts.pane.nameAgain(hand); parts.camera.placeAt(hand.zoom, hand.off); giveBack(); }
       return false;
     }
     const s = (t - home.at) / home.ms, gone = smooth(s);
@@ -164,25 +207,26 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   /** A hand does something: the way home that was under way stops, and how far out the copies are is counted from now. */
   const touched = () => { home = null; peak = told?.tile ?? 0; };
   function shownOf(journey) {
-    // (shut where it lay slid: the Pattern stands so, in its own chart, as at the end)
-    if (!journey) { if (print().hand) parts.charts.afterSheet(print().hand); home = late = null; return null; }
+    // (shut where it lay slid: the Pattern stands so, in its own chart, as at the end. There that has been told already, and what he has done since is the Pattern's own)
+    if (!journey) { if (print().hand && page.print.torusMode !== 'tiled') parts.charts.afterSheet(print().hand); home = late = null; return null; }
     if (!print().hand) return late && journey.t > 0 ? { ...journey, t: journey.t * late.share } : journey;
     peak = Math.max(peak, journey.tile);
     // (as far as the tile all of it goes back, and a little before that)
     if (journey.t > 0 || (!home && journey.tile < FEW && peak - journey.tile > SWING)) comeBack();
-    // (the fold waits for a way home that is under way, and for nothing else)
+    // (the fold waits for a way home that is under way, and for nothing else: from the end the way sets out as the Pattern stands there, and a press on the thumb's rail before the tile had it wait half-way up for ever)
     if (!home || !(journey.t > 0)) return journey;
     late = { at: Infinity, share: 0 };
     return { ...journey, t: 0, tile: 0 };
   }
   function unroll(journey) {
-    const given = over(), had = print().hand;
+    const given = over(), wasEnd = told?.tile === 1;
     told = journey;
     print().unfold(shownOf(journey));
-    // (shut, and on the way back from the end, the Pattern stays as a hand has left it, and nothing is given back)
-    if (had && !print().hand) aside = null;
-    // (as the copies go in again there is less room for what a hand has done, and the picture comes in with them)
-    if (!home && !before && print().hand && on()) under(() => { stirred = true; }, given);
+    // (shut, and from the end on, the Pattern stays as a hand has left it, and nothing is given back. Until Fri 25 Dec 2026 it leapt there under the first drag, from 1 to 29 times and to where it had stood before all
+    // of it: step)
+    if (!journey || (wasEnd && journey.tile < 1)) aside = null;
+    // (as the copies go in again there is less room for what a hand has done, and the picture comes in with them: under a hand at once, and else by and by)
+    if (!home && !before && print().hand && on()) { if (disc.hasHand()) under(() => { stirred = true; }, given); else if (over() > BEYOND) strays ||= nowMs(); }
     // (it folds up: the figure has the hands again that turn it, those that are down already too)
     if ((mine.size || pinches) && (!journey || journey.t > 0) && !on()) letGo();
     // (and shut, what still ran on of a throw ends: the disc is laid for the closed figure, and there it went twelve units in a picture, out of sight)
@@ -198,13 +242,21 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     unroll(told);
     return more;
   }
+  /** It comes in as fast as it has far to go, and not at a stroke: a copy by the disc's rim goes in by half a unit in one picture, and took all of it along. */
+  function stepIn(t) {
+    const far = home || disc.hasHand() ? 0 : over();
+    if (!(far > BEYOND)) { strays = 0; return false; }
+    const ms = Math.min(50, Math.max(0, strays ? t - strays : 17));
+    under(() => { stirred = true; }, calmMotion() ? 0 : far * Math.exp(-ms / IN));
+    strays = t;
+    return true;
+  }
   let went = false, resting = 0;
   function step(t, dtMs) {
     // (while no hand is at work nothing is asked of the picture there)
-    const swiping = disc.hasHand() || disc.moving() ? onSheet(() => disc.step(t, dtMs), disc.moving()) : disc.step(t, dtMs), homing = stepHome(t), folding = stepLate(t);
-    const comes = !home && !disc.hasHand() && !disc.moving() && over() > BEYOND && comeBack() > 0, goes = swiping || homing || folding || comes;
+    const swiping = disc.hasHand() || disc.moving() ? onSheet(() => disc.step(t, dtMs), disc.moving()) : disc.step(t, dtMs), homing = stepHome(t), folding = stepLate(t), coming = stepIn(t), goes = swiping || homing || folding || coming;
     // (a while after the last of it: what the tile wears may be made finer then, or as it was, and that takes longer than a picture has)
-    if (aside && !goes && !print().hand && !disc.hasHand()) giveBack();
+    if (aside && told?.tile !== 1 && !goes && !print().hand && !disc.hasHand()) giveBack();
     if (went && !goes) rests();
     went = goes;
     return goes;
@@ -218,21 +270,22 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
    */
   function put({ by, zoom, off }) {
     if (!isLaid()) return;
-    const { view, root, perm } = standsNow();
+    const { view, root, perm, stood } = standsNow();
     peak = told.tile;
+    putAside();
     under(() => { parts.camera.carryBy(by); if (zoom) parts.camera.placeAt(Math.min(ask.clampPatZoom(zoom), Math.exp(DEEP_ENTER_LOG_Z)), off); });
     // (with Time + Color the copies are counted from the tile that the Pattern is told from as its first picture is drawn. That is to be the one of before: two units away it was another, and all had other colours)
-    if (kappaOf() > 0 && tcAddressText(page.view.m)) { parts.pane.nameAgain({ view: mul(by, view), root, perm }); print().stoodAnew(); }
+    if (kappaOf() > 0 && tcAddressText(page.view.m)) { parts.pane.nameAgain({ view: mul(by, view), root, perm }); tcStandAgain(page.view.m.st, stood); print().stoodAnew(); }
     // (the commas are drawn by a pane of their own, page-pane.js, which follows in a frame that something moves in)
     parts.pane.panePush();
     // (and it is no travel to the meters, as no view is that an address sets: camera-accumulator.js)
     parts.loop.camAcc.resetFidelity();
   }
-  /** (On the way back it is told as it stands when that is over; and at the very end the Pattern has all of it) */
+  /** (On the way back it is told as it stands when that is over; and at the very end the Pattern has all of it.  own: how that stood before the hand, with what is put aside) */
   function part() {
     const { hand } = print();
     if (!hand || !(told?.tile < 1)) return null;
-    return home ? { ...hand, by: I3, now: hand } : { ...hand, now: { zoom: page.view.patZoom, off: disc.placed().off } };
+    return { ...hand, own: aside ?? hand, ...(home ? { by: I3, now: hand } : { now: { zoom: page.view.patZoom, off: disc.placed().off } }) };
   }
 
   // ---- the pointers, the wheel and Safari's two fingers on the stage's canvas. The stage hears them too, and does nothing with them while the picture is flat (gl3.js).
@@ -261,11 +314,11 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     // (at the end it is the Pattern's own, which lets go of it as the way back begins)
     if (type === 'pointerdown') { if (free()) take(ev); else old.add(id); return; }
     if (mine.has(id)) {
-      // (the page may have let go of it, as the other hand drew the thumb over the end and back: it holds the picture again from its next move on)
+      // (the page may have let go of it, as the other hand drew the thumb over the end and back: it holds the picture again from this move on)
       const had = onSheet(() => disc.pointer(ev));
       if (ends || !had) mine.delete(id);
       if (ends) rests(); else if (!had) old.add(id);
-      return;
+      if (ends || had) return;
     }
     if (ends) old.delete(id); else if (old.has(id) && (ev.buttons & 1) && !home && free()) take(asPress(ev));
   }
@@ -297,5 +350,5 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   stage3El.addEventListener('dblclick', (ev) => { if (ev.target === canvas) comeBack(); });
   stage3El.addEventListener('contextmenu', (ev) => { if (ev.target === canvas && on()) ev.preventDefault(); });
 
-  return { on, has, step, moved, chartTaken, zoomBy, comeBack, unroll, put, part };
+  return { on, has, step, moved, chartTaken, turns, stoodBy, zoomBy, comeBack, unroll, put, part, placedBefore };
 }

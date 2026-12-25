@@ -1442,13 +1442,24 @@ function countFor(list, tc, vi) {
  */
 function besideIn(list, tc) {
   for (const [other, vi] of list) if (other.uid === tc.uid && other.base === tc.base) return tc.index.get(valKey(other.vals[vi])) || 0;
-  return 0;
+  return tc.index.get(list.named) || 0;
 }
 
 /** What the view of the state `st` stands on: to be kept with st.view and st.root by whoever takes them away and puts them back (tcStandAgain). */
 export const tcStanding = (st) => standings.get(st) || null;
 /** And that is put back; null: the picture has leapt to a place that no motion led to, and stands on the first copy again, as when the surface was opened. */
 export function tcStandAgain(st, list) { if (list) standings.set(st, list); else standings.delete(st); }
+
+/**
+ * That copy in an address (page-address.js, `copy=`): its value, for the plan `tc` (null: the Jets' piece is still to be made), and '' for the one that the surface opens on. A view is told from whatever tile its middle is on,
+ * and until Fri 25 Dec 2026 a link made after a drag had it stand on the first copy there: all of the picture had other colours, or other times.
+ */
+export function tcCopyWord(list, tc) {
+  const vi = list && tc && (list.has(tc) ? list.get(tc) : besideIn(list, tc)), value = vi ? valKey(tc.vals[vi]) : tc ? '' : list?.named;
+  return value ? value.replace('|', '_') : '';
+}
+/** And read back: the view of the state `st` stands on that copy, for whichever plan looks by it first. */
+export function tcStandOn(st, word) { standings.set(st, Object.assign(new Map(), { named: word.replace('_', '|') })); }
 
 /**
  * The view of the state `st` is told from another tile by now, and the picture is the same. `was`, `now`: where the
