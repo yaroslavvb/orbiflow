@@ -14,10 +14,11 @@ import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcAddressText, tcPlanOn
 import { cutsOf, makeModel, piecesOf, refresh, rootAt, ROOT_NEAR, setLen, settle, shift } from '../src/model.js';
 import { build } from '../src/figure-layout.js';
 import { tcLocate, tcStanding } from '../src/tc-kernel.js';
-import { tcClear, tcInfo, tcParse, tcSet, tcUid } from '../src/tc-store.js';
+import { tcClear, tcInfo, tcParse, tcSet, tcSetLiveTest, tcUid } from '../src/tc-store.js';
 import { valKey } from '../src/tc-group.js';
 import { apply, mul, rot, tx } from '../src/hyp.js';
 import { resetFlags } from '../src/flags.js';
+import { takesTc } from '../src/print-kinds.js';
 import { I3 } from '../src/gl-math.js';
 import { createProxyMockGl } from './_gl-mock.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
@@ -26,13 +27,15 @@ import { rng } from './support.js';
 const noop = () => {}, quiet = (own = {}) => new Proxy(own, { get: (o, k) => (k in o ? o[k] : noop) });
 const onH = (x, y) => [x, y, Math.hypot(1, x, y)], PLACES = [[0, 0], [0.4, 0.1], [-0.3, 0.5], [0.9, 0.7], [-1.1, 0.2], [-0.5, -1.4], [2, 1], [-2, 1.5]].map(([x, y]) => onH(x, y));
 
-/** A page with the surface `sig` under the assignment `law`, opened in the Jets, and with the Clocks taken after that, as the page opens with them: the Jets' loop has its piece. */
-function pageOf(t, sig, law, cut = false) {
+/** A page with the surface `sig` under the assignment `law`, opened in the Jets, and with the Clocks taken after that, as the page opens with them: the Jets' loop has its piece. (bare: opened in the Clocks, and it has none) */
+function pageOf(t, sig, law, cut = false, bare = false) {
   const canvas = fakeCanvas({ gl: createProxyMockGl(), getAttribute() {}, without: ['parentElement', 'remove'] }), globals = swapGlobals({ document: { createElement: () => canvas } });
-  t.after(() => { globals.restore(); tcClear(); resetFlags(); });
+  t.after(() => { globals.restore(); tcClear(); resetFlags(); tcSetLiveTest(null); });
   resetFlags(); tcSetRetryMs(0); tcClear();
   const m = makeModel(sig), page = createPageState(), { print } = page, viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
   page.view.m = m; print.kind = 'jets';
+  // (as page.js has it: under another print the assignment waits, and nobody has a plan)
+  tcSetLiveTest(() => takesTc(print.kind));
   const fluid = createFluidLoop({
     canvas: fakeCanvas({ without: ['width', 'height', 'style', 'getContext', 'addEventListener', 'remove'] }), getModel: () => m, getPrintKind: () => print.kind, getChartKind: () => 'disc', getUhpAngle: () => 0,
     isDark: () => true, isShown2: () => true, isDecomposing: () => false, request: noop, getDisc: () => quiet({ rect: () => ({ width: 800, height: 600 }), paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }),
@@ -60,7 +63,8 @@ function pageOf(t, sig, law, cut = false) {
   };
   if (cut) { const { ends } = piecesOf(m).find((p) => p.ends.length > 3); it.cutRound(ends[0], ends[1]); }
   tcSet({ ...tcParse(law), sig: tcSigOf(m) });
-  it.take('jets'); it.look(); it.take('clocks');
+  if (!bare) { it.take('jets'); it.look(); }
+  it.take('clocks');
   assert.ok(it.look(), `${sig} takes ${law}: ${tcInfo().problem}`);
   return it;
 }
@@ -133,4 +137,30 @@ test('a cut leaves every scroll of the Clocks and the Scrolls its colour and its
     }
   }
   assert.ok(made > 25 && turned > 5, `${made} cuts were made, ${turned} of them where the view stood on another copy`);
+});
+
+test('cuts and sliders under a print without colours: the next print that has some has those that it would have had somebody looked at each step', (t) => {
+  // (the assignment waits there, and after a cut the next piece was laid over one of the shape of before the slider: of 32 ways 16 ended in other colours, and a slider that came after the cut did the same)
+  let made = 0;
+  for (const [sig, law] of [['3333', 'c3.0.1.2'], ['22222', 'c2.0.1.1.0_t2.1.0.0.1'], ['222∞', 'c2.1.0.1'], ['o22', 'c2.1.0.0']]) for (const order of ['a slider, a cut', 'a cut, a slider', 'a slider, a cut, a slider']) for (let k = 0; k < 4; k++) {
+    const goes = (looks) => {
+      const it = pageOf(t, sig, law, true, true), { m, page, lot } = it, pairs = () => piecesOf(m).filter((p) => p.ends.length > 3).flatMap(({ ends }) => ends.flatMap((x, i) => ends.slice(i + 1).map((y) => [x, y])));
+      for (let i = 0; i < 5 * k; i++) lot();
+      it.go(1 + 3 * lot());
+      page.print.kind = 'weave';
+      for (const what of order.split(', ')) {
+        if (what === 'a slider') it.slider(0.8 + 2.4 * lot(), 24, noop); else {
+          if (!pairs().length) it.join();
+          const all = pairs(), was = m.st;
+          it.cutRound(...all[Math.floor(all.length * lot())]);
+          if (m.st !== was) made++;
+        }
+        assert.equal(it.look(), null, `${sig}: the assignment waits`);
+        if (looks) { it.take('clocks'); assert.ok(it.look()); page.print.kind = 'weave'; }
+      }
+      return ['clocks', 'jets'].map((kind) => { it.take(kind); return it.look(); }).concat(it.says());
+    };
+    assert.deepEqual(goes(false), goes(true), `${sig} under ${law}, ${order}, ${k}`);
+  }
+  assert.ok(made > 60, `${made} cuts`);
 });

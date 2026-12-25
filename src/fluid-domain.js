@@ -51,12 +51,13 @@ function tcLinkOf(model) {
 
 /**
  * The assignment's plan on the surface's own piece `base`, for a print that needs no fluid (clocks.js): { tc, … } of
- * tc-kernel.js's tcPlan, or null where none is on or it cannot be met (tcInfo() then says why).
+ * tc-kernel.js's tcPlan, or null where none is on or it cannot be met (tcInfo() then says why). `waits`: also while a
+ * print is up that takes none, and the assignment waits for the next one that does.
  */
-export function tcPlanOn(model, base) {
+export function tcPlanOn(model, base, waits = false) {
   if (!model || !base || base.tc) return null;
   const sig = tcSigOf(model);
-  if (!tcApplies(sig)) return null;
+  if (!tcApplies(sig, waits)) return null;
   if (model.st && model.st.colorSym) { tcSetInfo({ sig, problem: 'This surface has a colouring of its own.', index: 1 }); return null; }
   try { return tcPlan(base, sig, tcLinkOf(model), true); } catch { tcSetInfo({ sig, problem: 'The offsets could not be worked out on this surface.', index: 1 }); return null; }
 }

@@ -709,7 +709,7 @@ export function tcValidPerms(base, set, n, gen, { cap = 40, ms = 60 } = {}) {
 }
 
 /** The surface a domain belongs to, as the assignment names it (fluid-domain.js gives the text). */
-export const tcApplies = (sig) => { const a = tcGet(); return tcLive() && !!a.sig && a.sig === sig && !tcIsPlain(a); };
+export const tcApplies = (sig, waits = false) => { const a = tcGet(); return (waits || tcLive()) && !!a.sig && a.sig === sig && !tcIsPlain(a); };
 
 // (what the check said of an assignment: kept with the piece it was made on, and, where it passed, by its words
 //  for an assignment followed from one piece to the next: planOf)

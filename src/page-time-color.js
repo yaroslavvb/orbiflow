@@ -7,6 +7,8 @@
 //   scrollBase()           the piece that the Scrolls, the Clocks and Draw are laid on
 //   tcCardBase()           the piece whose generators the card lists
 //   clocksPlan(m, base)    the assignment's plan on such a piece, and currentLoopProblem(), why it has none
+//   planNow()              the plan that the print in front goes by
+//   countOn()              the copies are counted on to the surface as it is now, before a cut and after it
 
 import { request, later, soon } from './loop.js';
 import { usesScrollLayout } from './print-kinds.js';
@@ -14,8 +16,8 @@ import { rosetteFlows } from './print-on.js';
 import { isRosette } from './euclid-chart.js';
 import { isGeoStale } from './tree.js';
 import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, shapeOfKey, picToDomMatrix, tcPlanOn } from './fluid-domain.js';
-import { tcListen, tcUid, tcInfo } from './tc-store.js';
-import { tcGroup, tcTakeUp } from './tc-kernel.js';
+import { tcListen, tcLive, tcUid, tcInfo } from './tc-store.js';
+import { tcApplies, tcGroup, tcTakeUp } from './tc-kernel.js';
 import { createTcDialog } from './tc-ui.js';
 import { createTcOverlay } from './tc-over.js';
 
@@ -92,11 +94,12 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     if (print.kind !== 'draw' && print.kind !== 'clocks') return '';
     return page.view.m && clocksPlanMemo.problem && clocksPlanMemo.uid === tcUid() && clocksPlanMemo.base === scrollBase() ? clocksPlanMemo.problem : '';
   }
-  function clocksPlan(model, base) {
+  function clocksPlan(model, base, waits = false) {
+    if (!waits && !tcLive()) return null;
     const uid = tcUid();
     if (clocksPlanMemo.base !== base || clocksPlanMemo.uid !== uid) {
       let plan = null;
-      try { plan = tcPlanOn(model, base); } catch { /* no plan, and tcInfo says why */ }
+      try { plan = tcPlanOn(model, base, waits); } catch { /* no plan, and tcInfo says why */ }
       const problem = !plan && tcAddressText(model)
         ? 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.') : '';
       const previous = clocksPlanMemo.problem;
@@ -133,5 +136,11 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
 
   /** The plan that the print in front goes by, where an assignment is on; null while the Jets' piece is still to be made. */
   const planNow = () => ((fluidy() ? tcFluidDomain() : clocksPlan(page.view.m, scrollBase()))?.tc ?? null);
-  return { tcFluidDomain, tcBase, tcCardBase, tcOverlay, tcDialog, currentLoopProblem, clocksPlan, scrollBase, planNow };
+  /**
+   * The copies are counted on to the surface as it is now, whatever print is up. The page asks for it right before a cut and right after it: a cut has other pairs of pants, and its pieces are laid over the last one of before
+   * (tc-kernel.js, tcCutAnew), which has to have this very shape. (Under a print without colours the assignment waits, and a slider that moved there had been seen by nobody: after a cut the Jets came back in other colours,
+   * Fri 25 Dec 2026)
+   */
+  const countOn = () => { if (!fluidy() && tcApplies(tcSigOf(page.view.m), true)) clocksPlan(page.view.m, scrollBase(), true); };
+  return { tcFluidDomain, tcBase, tcCardBase, tcOverlay, tcDialog, currentLoopProblem, clocksPlan, scrollBase, planNow, countOn };
 }
