@@ -24,8 +24,8 @@ import { createRest, whole } from './in-steps.js';
 
 /** How far the line runs from either rim, in radii of the shape: over a cut between two pieces; and along a handle at most, for it ends so far short of where the tube has grown so much wider than it is at the cut. */
 const REACH = 0.55, TUBE = 1.4, WIDE = 1.6, SHORT = 0.15;
-/** In how many steps it is told; how far from the cut it is looked for in the pattern, and by how many places; and at how many places round it a tube is measured. */
-const STEPS = 32, DEEP = 2.6, FINE = 60, ROUND = 12;
+/** In how many steps it is told; how far from the cut it is looked for in the pattern, in all and as a share of the way to the next end, and by how many places; and at how many places round it a tube is measured. */
+const STEPS = 32, DEEP = 2.6, SHY = 0.85, FINE = 60, ROUND = 12;
 
 const at3 = (A, i) => [A[3 * i], A[3 * i + 1], A[3 * i + 2]], after = (k) => (k % 3 === 2 ? k - 2 : k + 1), wrap = (x) => x - Math.floor(x);
 /** The volume between three vectors: on which side of the line a b the place c lies. */
@@ -44,7 +44,12 @@ function hyperbolic({ tiles: { list, hand }, ref: { geo }, P, triTile }) {
   /** Which way the cut runs in the hexagon t, as its side 0 has it. */
   const way = (side, t) => (list[t].par ? -hand : hand) * (side.s === 0 ? 1 : -1);
   return {
-    P, hand, deep: DEEP,
+    P, hand,
+    /** How far from the cut the line may go: on a small piece, short of the nearest of its other ends. (It went up a spike and down on its other side) */
+    deep({ y, i }, tube) {
+      const { end } = geo.hex[y], { n } = end[i], far = end.map((e, j) => (j === i || e.kind === 'cusp' ? Infinity : e.kind === 'cuff' ? Math.acosh(Math.max(1, Math.abs(mdot(e.n, n)))) : Math.asinh(Math.abs(mdot(e.P, n)))));
+      return tube ? DEEP : Math.min(DEEP, SHY * Math.min(...far));
+    },
     from(side, i, j) { const F = own(side), t = triTile[j]; return (way(side, t) * F.x(apply(back(t), at3(P, i)))) / F.len; },
     to(side, j, i, turn, h) {
       const t = triTile[j], F = own(side), x = F.x(apply(back(t), at3(P, i))) + way(side, t) * turn * F.len, ch = Math.cosh(h), sh = Math.sinh(h), c = Math.cosh(x), s = Math.sinh(x);
@@ -65,10 +70,10 @@ function flat({ Q, n, tri, line: [c, d] }) {
   let [a, b] = [1, 0];
   search: for (let r = 0; r < 200; r++) for (const p of [r, -r]) { if (d !== 0 && Number.isInteger((1 + p * c) / d)) { a = (1 + p * c) / d; b = p; break search; } if (d === 0) { b = -1 / c; a = 0; break search; } }
   /** On which sheet the triangle j is told: 1 where side 1 lies farther up, −1 where it lies farther down. */
-  const up = (side, j) => { let v = 0; for (let k = 0; k < 3; k++) { const i = tri[3 * j + k], o = side.rim[0]; const h = Q[2 * i] * c + Q[2 * i + 1] * d; if (Math.abs(h - Math.round(h - 0.5) - 0.5) > Math.abs(v)) v = h - Math.round(h - 0.5) - 0.5; } return Math.sign(v) * (side.s ? 1 : -1) || 1; };
+  const up = (side, j) => { let most = 0; for (let k = 0; k < 3; k++) { const i = tri[3 * j + k], v = Q[2 * i] * c + Q[2 * i + 1] * d, off = v - Math.round(v - 0.5) - 0.5; if (Math.abs(off) > Math.abs(most)) most = off; } return Math.sign(most) * (side.s ? 1 : -1) || 1; };
   return {
     // (up to the row of cone points: beyond it is the pillow's other face)
-    P, hand: 1, deep: 0.47 / l,
+    P, hand: 1, deep: () => 0.47 / l,
     from: (side, i, j) => (up(side, j) * (a * Q[2 * i] + b * Q[2 * i + 1])) / 2,
     to(side, j, i, turn, h) { const w = up(side, j), g = 2 * w * turn, o = ((side.s ? w : -w) * h) / l; return [Q[2 * i] + g * d + o * c, Q[2 * i + 1] - g * c + o * d, 1]; },
     motion(p, q, r, s, turned) { const f = (x, y) => { const e = Math.hypot(y[0] - x[0], y[1] - x[1]) || 1; return [(y[0] - x[0]) / e, (y[1] - x[1]) / e]; }, [e, g] = f(p, q), [m, k] = f(r, s), z = turned ? -1 : 1, A = [m * e + z * k * g, m * g - z * k * e, k * e - z * m * g, k * g + z * m * e]; return [A[0], A[1], r[0] - A[0] * p[0] - A[1] * p[1], A[2], A[3], r[1] - A[2] * p[0] - A[3] * p[1], 0, 0, 1]; },
@@ -80,11 +85,14 @@ export function createTwists(cut, eye = cut.base.eye) {
   const { sides, tri, twin, band, X, N, base: { size } } = cut, about = cut.Q ? null : hyperbolic(cut), rims = new Map(), edges = new Set();
   let over = null;
   for (const { rim } of sides) rim.forEach((i, k) => edges.add(pairOf(twin[i], twin[rim[(k + 1) % rim.length]])));
-  /** The cut c: { chart, k: how many places its rim has, turn: how far round each of them is, begins: for either half of the line { side, edge: for each place the triangle that begins there and the two points of it that are on the rim }, front }. */
+  /**
+   * The cut c: { chart, m: how many places its rim has, turn: how far round each of them is, begins: for each side { side, edge: for each place the triangle that begins there and the two points of it that
+   * are on the rim }, front: where on the rim the line goes through, deep: for either half of the line how far from the cut each step of it is }; and of a slit { lone: its one side, across }. Or null.
+   */
   const rimsOf = (c) => (rims.has(c) ? rims.get(c) : whole(measured(c, createRest())));
   function* measured(c, pause) {
     if (rims.has(c)) return rims.get(c);
-    const own = sides.filter((x) => x.c === c), lone = own.find((x) => x.lips), chart = about ?? flat({ ...cut, line: cut.line });
+    const own = sides.filter((x) => x.c === c), lone = own.find((x) => x.lips), chart = about ?? flat(cut);
     if (own.length < 2 || !(lone ?? own[0]).rim.length) { rims.set(c, null); return null; }
     /** Its triangles along the rim: for the k-th place of it { j, a, b }, a at that place and b at the next. */
     const along = (side) => {
@@ -155,7 +163,7 @@ export function createTwists(cut, eye = cut.base.eye) {
   const place = ({ tri: j, at }) => [0, 1, 2].map((k) => at[0] * X[3 * tri[3 * j] + k] + at[1] * X[3 * tri[3 * j + 1] + k] + at[2] * X[3 * tri[3 * j + 2] + k]);
   /** How far from the cut, in the pattern, the straight line at `turn` is after each of STEPS equal parts of its way on the shape. tube: it runs along a handle, as far as that is a tube. */
   function* depths(r, { side, edge }, turn, tube, pause) {
-    const h = Array.from({ length: FINE + 1 }, (_, q) => (r.chart.deep * q) / FINE), run = (turn) => { const { k, off } = spotOf(r, wrap(turn)), { j, a } = edge[k]; return walk(r.chart, j, h.map((d) => r.chart.to(side, j, a, off, d))).map(place); }, at = run(turn), far = [0], out = [], apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    const deep = r.chart.deep(side, tube), h = Array.from({ length: FINE + 1 }, (_, q) => (deep * q) / FINE), run = (turn) => { const { k, off } = spotOf(r, wrap(turn)), { j, a } = edge[k]; return walk(r.chart, j, h.map((d) => r.chart.to(side, j, a, off, d))).map(place); }, at = run(turn), far = [0], out = [], apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
     for (let q = 1; q < at.length; q++) far.push(far[q - 1] + apart(at[q], at[q - 1]));
     let all = Math.min((tube ? TUBE : REACH) * size, far.at(-1));
     if (tube) {
