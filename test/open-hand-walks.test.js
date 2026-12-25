@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { between, isNone, lessOf, moved } from '../src/open-hand.js';
-import { I3, PLANES, mul } from '../src/three-planes.js';
+import { I3, mul } from '../src/three-planes.js';
 import { apply, rot, tx } from '../src/hyp.js';
 import { smooth } from '../src/gl-math.js';
 import { flatFit } from '../src/euclid-rosette.js';
@@ -13,9 +13,9 @@ const about = (axis, a) => { const c = Math.cos(a), s = Math.sin(a); return axis
 /** How far two motions are apart, in the largest of their numbers. */
 const apart = (A, B) => Math.max(...A.map((v, i) => Math.abs(v - B[i])));
 
-// (Three swipes over oo left its tile five units away. Each step of the way back takes the one before it off by its inverse, which is one only of a true motion: what that lacked grew by the square of its length at
-// each step, the tile went to pieces on its way home, and for a dozen pictures there was nothing. On the globe it doubled at each step)
-test('the way back takes a hand\'s part away step by step, and what is left stays a motion, on each of the three planes', () => {
+// (Three swipes over oo left its tile five units away. Each step of the way back took the one before it off by its inverse, and what that lacked of a true motion grew by the square of its length at each step: the
+// tile went to pieces on its way home, and for a dozen pictures there was nothing. On the globe it doubled at each step. The way tells each step itself now, and what is left of the hand)
+test('the way back takes a hand\'s part away step by step, and the Pattern goes as the way says to its end, on each of the three planes', () => {
   const HANDS = [
     ['the hyperbolic plane, a unit and a half away', 1, (i) => mul(mul(rot(0.3 * i), tx(0.2)), rot(0.01 - 0.3 * i)), 40],
     ['the hyperbolic plane, five units and a half away', 1, () => mul(mul(rot(0.9), tx(0.35)), rot(-0.9)), 16],
@@ -24,14 +24,16 @@ test('the way back takes a hand\'s part away step by step, and what is left stay
   ];
   for (const [name, kappa, step, n] of HANDS) {
     let hand = null;
-    for (let i = 0; i < n; i++) hand = moved(hand, step(i), NOW, kappa);
+    for (let i = 0; i < n; i++) hand = moved(hand, step(i), NOW);
     const less = lessOf(hand, kappa, NOW), size = Math.max(...hand.by.map(Math.abs)), steps = 84;            // (0.7 s of a screen of 120 Hz)
-    for (let i = 1; i <= steps; i++) {
-      const { by } = less(smooth(i / steps));
-      hand = moved(hand, mul(by, PLANES[kappa].inv(hand.by)), NOW, kappa);
-      assert.ok(apart(hand.by, by) < 1e-6 * size, `${name}: step ${i} of ${steps} is ${apart(hand.by, by)} off its place`);
+    // (P: the Pattern, which stood at I before the hand)
+    let P = hand.by;
+    for (let i = 1, from = 0; i <= steps; i++) {
+      const s = smooth(i / steps), at = less(s, from);
+      P = mul(at.step, P); from = s;
+      assert.ok(apart(P, at.by) < 1e-9 * size, `${name}: at step ${i} of ${steps} it is ${apart(P, at.by)} off its place`);
     }
-    assert.ok(isNone(hand, NOW), `${name}: nothing is left of it`);
+    assert.ok(isNone({ ...hand, by: less(1).by }, NOW) && apart(P, I3) < 1e-8, `${name}: nothing is left of it`);
   }
 });
 
