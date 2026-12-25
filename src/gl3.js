@@ -709,13 +709,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
 
   // (a printed surface with handles has one body at all its Lengths and Twists, double-mesh.js: while a slider moves the
   // pattern on it, it stays on the card as it is)
-  let laidBody = null;
+  let laidBody = null, laidLit = '';
   function rebuildMesh(coarseMesh = false) {
     meshDirty = false;
     meshBuiltCoarse = !!coarseMesh;
     const printed = closedPrint(torusUnfold), body = (printed && printed.id === S.pose?.model && printed.mesh.at(1).body) || null;
-    if (body && body === laidBody) return;
-    laidBody = body;
+    const lit = S.pose?.named?.lit ?? '';                                   // (the lines of what he has chosen on a shape that is cut: page-body.js)
+    if (body && body === laidBody && lit === laidLit) return;
+    laidBody = body; laidLit = lit;
     if (fig.pn > 0 && cachedBallDraws.length > 0) {
       snapshotPrevMesh(topologyNow());
     } else {
@@ -1479,7 +1480,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // are there, the pieces wait, and nobody is to wait for them. Until Thu 24 Dec 2026 the page said that nothing moved while a new cut still opened)
   S.parting = () => !veiled && !awaited && !glFailed && !!S.pose && (cuff !== cuffTo || (printed() && !!closedPrint(torusUnfold)?.figure?.moving));
   S.setPose = (pose, deco, opts = null) => { S.pose = pose; if (deco) S.deco = deco; meshDirty = true; if (!opts || !opts.defer) request(); };
-  S.setTheme = (t) => { Object.assign(S.theme, t); meshDirty = true; request(); };
+  // (and a body that stays on the card has its lines in the colours of before: the dashes of an arc kept those of the night by day, till Thu 24 Dec 2026)
+  S.setTheme = (t) => { Object.assign(S.theme, t); laidBody = null; meshDirty = true; request(); };
   /** The handles' cuffs come (on) or go, in CUFF_MS; at once with `now`. S.cuff(): how far they are out, and where they are going. */
   S.setCuff = (on, now = false) => {
     const to = on ? 1 : 0;

@@ -259,6 +259,16 @@ test('evaluateVisualAnomalies suppresses center-seam on sparse light ground whil
     true,
     'dark/filled pattern center seam must still trigger center-seam',
   );
+
+  // The gap of a surface that is cut may lie across the middle of its picture, white between dark halves: 2222 in the chain said so of itself, Thu 24 Dec 2026.
+  now = 5000;
+  const cutShape = createFidelityTracker({ now: () => now });
+  for (let i = 0; i < 3; i++) {
+    now += 500;
+    cutShape.sampleCanvasPixels(darkGrid, w, h, { t: now, source: 'surface' });
+  }
+  assert.ok(cutShape.get().spatial.seamScore >= 0.15, 'the measure is there all the same');
+  assert.equal(cutShape.get().anomalies.some((a) => a.kind === 'center-seam'), false, 'the cuffs of a cut are no seam of the picture');
 });
 
 test('resolveBlurPlan scales fast-flick tent taps cleanly up to budget for desktop and touch without non-monotonic dips', () => {

@@ -23,6 +23,8 @@ import { rayAt } from './gl3-pick.js';
 import { CORNER_BEAD } from './gl3-mesh.js';
 import { hiddenBehind } from './vendor/zipper/render3d-mesh.js';
 import { alongEdge, edgesOf, edgeStats } from './cut-band-edge.js';
+import { withLights } from './body-lit.js';
+import { keyOf } from './tree.js';
 
 /** Pieces apart are seen with so much more room round them. */
 const ROOM = 1.05;
@@ -35,8 +37,10 @@ const TURN = 5, NEXT = 8, STILL = 250;
 /** Is it a surface that a hand can cut: a hyperbolic one, or the flat pillow? */
 const canBeCut = (m) => m?.kind === 'H' || isPillow(m);
 
-export function createPageBody({ page, parts }) {
+export function createPageBody({ page, parts, dom: { still = false } = {} }) {
   const none = new WeakSet();
+  /** Where motion is to be reduced the pieces stand apart, or together, with the press, as on the bare figure (page-draw3.js, stepPhase). Until Thu 24 Dec 2026 they took their second all the same. */
+  const atOnce = (figure) => { if (still && figure.moving) { figure.stand(figure.apart, 0); figure.stand(figure.apart, Infinity); } };
   let shown = null, poses = null;
 
   /** What is made ahead, a little at a time: { of, word, steps, made }. `of` and `word`: what for, and for which state of it. */
@@ -87,10 +91,10 @@ export function createPageBody({ page, parts }) {
     if (lacks(m, how, look)) {
       if (later) { begin(m); return false; }
       const figure = figureFor(m);
-      if (figure) { giveFigure(m, figure); parts.surfaceViews.drawn(); } else none.add(m.st);
+      if (figure) { giveFigure(m, withLights(figure)); parts.surfaceViews.drawn(); } else none.add(m.st);
     }
     const figure = figureOf(m);
-    if (figure && dec) tried(null, () => figure.cutAs(m));
+    if (figure && dec) tried(null, () => { figure.cutAs(m); atOnce(figure); });
     const now = figure ? figure.cut : null, anew = now !== shown;
     shown = now;
     return anew && !!now;
@@ -100,7 +104,7 @@ export function createPageBody({ page, parts }) {
     next = null;
     if (!figure) return;
     if (!joined && job?.of === figure && job.word === wordOf(before)) all(job);
-    if (tried(null, () => figure.after(before, m))) giveFigure(m, figure);
+    if (tried(null, () => figure.after(before, m))) { giveFigure(m, figure); atOnce(figure); }
   }
 
   /**
@@ -116,6 +120,8 @@ export function createPageBody({ page, parts }) {
     // (where the page has just looked for that cut and found none, it is not looked for once more: on a surface drawn out by far each time takes seconds)
     if (figure.loopAbout(m, decomposing && sel.length === 2 && page.choice.pv?.ok !== false ? sel : [])) foresee(figure, m, sel);
     figure.choose(page.choice.active);
+    // (and what is chosen is lit on the shape too: body-lit.js)
+    figure.light?.(m, decomposing ? [...sel.map(keyOf), ...(page.choice.active === null ? [] : ['c' + page.choice.active])] : []);
     const wide = decomposing && figure.cuts.length ? ROOM : 1;
     if (poses?.figure !== figure || poses.wide !== wide || poses.of !== p) poses = { figure, wide, of: p, pose: { ...p, radius: p.radius * wide, named: named(figure) } };
     return poses.pose;
@@ -128,6 +134,8 @@ export function createPageBody({ page, parts }) {
     const endOf = (q) => (q.f !== undefined ? { key: q.key, f: q.f } : q.k !== undefined ? { key: q.key, k: q.k, kind: 'corner' } : q.s !== undefined ? { key: q.key, c: q.c, s: q.s } : { key: 'c' + q.c, c: q.c });
     return {
       pieces: [], tubes: [],
+      /** A word for the lines of what is chosen: with another one the stage lays them anew. */
+      get lit() { return figure.lit ?? ''; },
       /** The names of its ends and the numbers of its cuts, as the eye sees them: gl3-names.js, place. */
       marks: (cam) => figure.marks(back(cam.f.map((v) => -v))).map((q) => ({ ...q, x: out(q.x), at: out(q.at), end: q.number && !q.whole ? null : endOf(q) })),
       /** What hides them: the figure itself, coarse. */

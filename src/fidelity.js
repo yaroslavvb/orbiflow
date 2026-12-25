@@ -627,7 +627,9 @@ export function createFidelityTracker({
     }
 
     if (uhpTopBlurStreak >= 3 && (GRADE_RANK[empiricalBlurGrade] || 0) < GRADE_RANK.soft) empiricalBlurGrade = 'soft';
-    if (!isLightSparseGround && st.seamScore >= 0.15) { if (++seamStreak >= 2) recordAnomaly('center-seam', { t: nowT, seamScore: +st.seamScore.toFixed(3), source: srcOut }); }
+    // (a seam through the middle is where a painter of the Pattern joins two halves of a picture. The Surface's is painted whole, and what lies across its middle is the figure: the white cuffs of 2222 cut in
+    // two were told as such a seam, Thu 24 Dec 2026)
+    if (!isLightSparseGround && srcOut !== 'surface' && st.seamScore >= 0.15) { if (++seamStreak >= 2) recordAnomaly('center-seam', { t: nowT, seamScore: +st.seamScore.toFixed(3), source: srcOut }); }
     else seamStreak = 0;
 
     if ((meta?.isCircularOrRosette || onDisc(meta)) && discInside(meta) && nowT >= suppressUntil && Number.isFinite(st.borderFgFrac) && st.borderFgFrac > 0.08 && st.flatFrac > 0.65) {
