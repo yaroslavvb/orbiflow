@@ -616,7 +616,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (back) drawApart(false);
     return done;
   }
-  const fine = createFineCoat({ stage, page, busy, subject, paint: paintFine, tell: () => updateRoll(), inSight: () => page.layout.decomposing });
+  // (they are painted once the pieces of a cut stand, too: each takes some milliseconds of a frame)
+  const fine = createFineCoat({ stage, page, busy: () => busy() || !!stage.parting?.(), subject, paint: paintFine, tell: () => updateRoll(), inSight: () => page.layout.decomposing });
   /** The print is put on the surface: as the rule it is, or as the picture the Pattern has just drawn (drawn). */
   function paint(drawn = true) {
     if (!cell || page.print.torusMode !== 'paint') return;

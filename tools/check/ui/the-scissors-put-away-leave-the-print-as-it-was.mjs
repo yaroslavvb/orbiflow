@@ -27,3 +27,28 @@ section('the scissors put away leave the print of the Surface as wide as it was'
   }
   ok(!far.length, 'the Chain on o33, 333∗ and 23f, the scissors on and off again: under two hundredths of the figure is another colour', `(${said.join(', ')})`);
 }, 3);
+
+// Until Thu 24 Dec 2026 the page said that nothing moved while the pieces of a cut were still going from each other, for the last 0.7 of 0.9 s: what waits for its rest, a check or a still, saw them on their way.
+section('the page says that it moves until the pieces of a cut stand', async () => {
+  const { ctx, page } = await open(DESK, 'k=3333&tab=surface&dec=1&print=chain', true, true);
+  await rest(page); await page.waitForTimeout(400);
+  await page.evaluate(() => { for (const f of [0, 1]) window.orbiflow.choose({ f }); }); await waitFrames(page, 6);
+  /** For two seconds after a press, picture by picture: did the shape change in it, and does the page say that something moves? */
+  const film = (what) => page.evaluate(async (what) => {
+    const o = window.orbiflow, own = () => Float32Array.from(o.stage.pose.named.shade().pos), t0 = performance.now(), seen = [];
+    let was = own();
+    if (what === 'cut') o.cut(); else o.setDecompose(what === 'on');
+    while (performance.now() - t0 < 2000) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const now = own();
+      seen.push([now.length !== was.length || now.some((v, i) => Math.abs(v - was[i]) > 1e-4), o.state().moving]);
+      was = now;
+    }
+    // (the last step of the way is drawn, and the pieces stand: of that one picture it may say either)
+    const last = seen.map(([changed]) => changed).lastIndexOf(true);
+    return { pictures: seen.length, goes: last + 1, silent: seen.slice(0, Math.max(0, last)).filter(([, moves]) => !moves).length, after: seen.slice(last + 1).filter(([, moves]) => moves).length };
+  }, what);
+  const cut = await film('cut'), off = await film('off'), on = await film('on');
+  ok([cut, off, on].every((r) => r.goes > 8 && !r.silent && r.after <= 2), 'P and Q of 3333 cut off, the scissors off, and on: the page says that it moves for as long as the pieces go, and then that nothing does', JSON.stringify({ cut, off, on }));
+  await ctx.close();
+}, 2);
