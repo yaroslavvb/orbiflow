@@ -8,8 +8,9 @@ section('the 146 famous ones live: sheet & #k=...', async () => {
   const hashPairs = [];
   const c3Painted = () => A.evaluate(() => {
     const c = document.getElementById('c3');
-    const p = window.orbiflow.stage && window.orbiflow.stage.pose && window.orbiflow.stage.pose.pieces;
-    if (!c || c.width * c.height <= 100 || !p || p.length < 1) return false;
+    // (with the scissors on it is the page's own shape that stands there, which has no balls and tubes to be counted: `named`, since Thu 24 Dec 2026)
+    const p = window.orbiflow.stage && window.orbiflow.stage.pose;
+    if (!c || c.width * c.height <= 100 || !p || !(p.named || (p.pieces && p.pieces.length))) return false;
     window.orbiflow.stage.render(performance.now());
     const t = document.createElement('canvas'); t.width = 48; t.height = 48;
     const g = t.getContext('2d'); g.drawImage(c, 0, 0, 48, 48);
@@ -47,6 +48,10 @@ section('the 146 famous ones live: sheet & #k=...', async () => {
     const as = await state(A);
     let c2Ink = await inked(A, 'c2');
     for (let i = 0; i < 12 && c2Ink <= 4; i++) { await A.waitForTimeout(120); c2Ink = await inked(A, 'c2'); }
+    // (its shape is asked for where it is in sight. Until Thu 24 Dec 2026 it was asked with the Pattern alone on the page, and the stage, which draws nothing there, had one figure for all 148)
+    await A.evaluate((h) => { location.hash = h; }, `k=${tok}&tab=surface`);
+    await A.waitForFunction((w) => window.orbiflow.state().sig === w && window.orbiflow.state().main === 'surface', wantSig, { timeout: 10000 });
+    await rest(A);
     const c3Ok = await c3Painted();
     if (as.sig !== wantSig || c2Ink <= 4 || !c3Ok) hashWrong.push(`${id}(#k=${tok}) -> ${as.sig} c2=${c2Ink} c3=${c3Ok}`);
   }

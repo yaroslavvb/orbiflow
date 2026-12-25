@@ -644,6 +644,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.project = project;
   /** css px of a place of the flat picture that a printed surface opens into, as it was last drawn (gl3-printed.js, `spot`). */
   S.spot = (p) => (printed() ? printPass?.spot(p) : null) ?? null;
+  /** Its seams in the picture just drawn, for the telemetry, which reads them from the canvas in the same task: { gl, width, height, outline }, the last worked out when it is asked for (gl3-printed.js, `seams`); or null. */
+  S.seams = () => (printed() && printPass ? { gl, width: rectW, height: rectH, get outline() { return printPass.seams(); } } : null);
 
   const WHEEL_TAU = 26, WHEEL_EPS = 1e-4;
   // (what is still to be played out: H, the front of the figure to the right; V, down; Ro, the picture turned
@@ -1807,7 +1809,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // another than the figure's.)
   const inTurn = (work) => {
     if (glFailed) return false;
-    if (cardIsBusy()) return true;
+    // (nor while the context is lost: what is drawn then is made of nothing, and was taken for made when it came back)
+    if (!life || cardIsBusy()) return true;
     const more = work();
     if (more) turnsOf(gl).sent();
     return more;

@@ -9,6 +9,7 @@ import { inv3, parseHexRgb, rgbToLin, smooth } from './gl-math.js';
 import { LANDS, printFrame } from './printed-unfold.js';
 import { isDiscShape } from './printed-shapes.js';
 import { chartGeom, viewRadius } from './chart.js';
+import { seamsSeen } from './open-seams.js';
 import { SKIN_GLSL } from './skin-shaders.js';
 import { POLE_GLSL } from './disc-pole.js';
 import { GLOBE_LIGHT_GLSL } from './sphere-gl-shaders.js';
@@ -404,7 +405,7 @@ function shutLeft({ shape, t, plain }) {
 /** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. many: what draws the copies at rest that wear no print (open-plain.js, createPlainPass); null: each is a draw of its own. */
 export function createPrintPass(gl, program, unit, edges = null, many = null) {
   const { p, u } = program;
-  let seat = null;
+  let seat = null, told = null;                                                // (told: what an open figure was last drawn as, for the telemetry: open-seams.js)
   const buffers = Array.from({length: 4}, () => gl.createBuffer()), blank = gl.createBuffer(), faced = { faces: null, at: null };
   // All that this program draws has its corners laid out in one way, whichever of the four slots it reads: a figure, one in
   // parts, the flat copies, the whole sheet. To the graphics driver another layout is another program, and it builds what it
@@ -531,6 +532,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     }
     const f = printFrame(frame, w, h, openW), pen = edges && theme && shape.edges ? { f, w, h, px, theme } : null;
     seat = t > 0 ? null : { x: w * (1 + f.shift[0]) / 2, y: h * (1 - f.shift[1]) / 2, unit: (w * f.x / 2) * (copy || !f.kappa ? 1 : shape.copies?.grown?.(0) ?? 1), M: f.kappa || !f.camera ? I3 : f.camera };
+    told = t > 0 || !opens ? null : { shape, tile, camera: copy ? f.camera : shape.camera(0), lined: false, width: w, height: h };
     // (a strip and a rosette do not fill the plane: what is there beside them is no sheet, and a rule says where the strip's print ends)
     const alone = !!shape.fades && !f.disc && (plain || !!wear?.on), beside = !!shape.fades && !f.disc && !alone;
     // (at the end: the copies whose edges are drawn, of a small tile a net of thousands; and those that are drawn themselves, where the whole print is on no one sheet)
@@ -542,7 +544,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     // (past the waist of a funnel no copy lies, however many there are, nor beside a strip: what the pattern has there comes up over the last picture of them. Beside a strip of stones that is their
     // ground, and until Thu 24 Dec 2026 a third of the pane went black at a stroke)
     const past = comes < 1 && (f.disc ? shape.edges?.goesOn : beside);
-    const edging = (over, share) => { edges.onCopies(pen, shape, f.camera, share, over, over ? net ?? whole : shape.copies, late); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
+    const edging = (over, share) => { if (told) told.lined = true; edges.onCopies(pen, shape, f.camera, share, over, over ? net ?? whole : shape.copies, late); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
     gl.useProgram(p); common(program);
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
     // shrinks with it too. The flat tile before has the page's plain widths)
@@ -684,6 +686,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
         gl.uniform4f(u.uCuff, 0, 0, 0, 0);
         gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
       }
+      if (pen && t < 1 && told) told.lined = true;
       if (pen && t < 1) edges.onSheet(pen, shape, way, { mesh: m, t, place: { VP: c.VP, eye: c.eye, at, axes }, left: edges.comes(t), depth: -0.001 });
       if (t > 0 && t < 1) {
         motion.frame = f;
@@ -774,6 +777,8 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   }
   /** Where a place of the flat picture stands as it was last drawn, css px: of the disc itself, whose radius is one, or of the plane that the tile lies in. null while the figure is still on its way. */
   draw.spot = ([x, y]) => { if (!seat) return null; const q = apply(seat.M, [x, y, 1]); return { x: seat.x + q[0] * seat.unit, y: seat.y - q[1] * seat.unit }; };
+  /** The seams of the open tile and of the copies beside it, as they were last drawn (open-seams.js); null while the figure is on its way, and of one that does not open. */
+  draw.seams = () => (told ? seamsSeen(told, draw.spot) : null);
   /**
    * The first draws that belong to this pass (gl3.js, "what the stage is made of, and when"): 0, with this program, three corners in one place; 1 and 2, of the edges; 3 and 4, of the copies that wear no print;
    * 5 and 6, with this program again, laid over what is there, as the last copies come and a cut opens, and with no colour, as the depth of what comes as one thing is laid.

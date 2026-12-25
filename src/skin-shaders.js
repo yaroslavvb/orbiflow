@@ -242,7 +242,7 @@ vec4 skinRim(vec3 c, float r, float pixel, float in1) {
 
 export function createSkinWear(gl) {
   let rule = null, block = null, laid = null;
-  gl.canvas?.addEventListener?.('webglcontextlost', () => { block = laid = null; });
+  for (const what of ['webglcontextlost', 'webglcontextrestored']) gl.canvas?.addEventListener?.(what, () => { block = laid = null; });
   /** The table where the program reads it, written anew where another rule is worn. (With none worn the program reads no entry, but a program that has a block and finds no buffer there does not draw.) */
   function lay() {
     block ??= createGlBuffer(gl, gl.UNIFORM_BUFFER, 16 * WIDE * ROWS, gl.DYNAMIC_DRAW);
