@@ -669,7 +669,7 @@ export function createDiscPaint2D() {
     const bucketStep = fastLod ? 4 : 6, invLn2 = bucketStep / Math.LN2;
     const bucketIn = (map, w) => bucketInMap(map, w, invLn2, bucketStep);
     const pathIn = (t, look, w) => (look === 'fill' ? tierBody(t) : bucketIn(tierMap(t, look), w).d);
-    const levelGap = o.levelGap || 0, near = isNearer(p.zoom, isUhp) ? density() : 0;
+    const levelGap = o.levelGap || 0, near = !o.sliding && isNearer(p.zoom, isUhp) ? density() : 0;
     // (the points a, a + s, ... below b of a strand, as the picture shows them at the copy with the frame TT: where
     // they fall goes to X2Buf and Y2Buf, the picture's scale there to K2Buf, and what they come to into `seen`)
     const unseen = () => { seen.k = 0; seen.kMax = 0; seen.xlo = Infinity; seen.xhi = -Infinity; seen.ylo = Infinity; seen.yhi = -Infinity; };
