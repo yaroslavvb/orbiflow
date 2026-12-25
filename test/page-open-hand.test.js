@@ -469,6 +469,13 @@ test('another chart: the Pattern stands in the middle of its pane, and so it doe
   assert.deepEqual(S.print.hand.by, by); assert.deepEqual([S.print.hand.zoom, S.print.hand.off], [1.5, [0, 0]]); assert.deepEqual(S.stands().off, [0, 0]);
   S.parts.openHand.comeBack(); home(S);
   assert.deepEqual(S.stands(), { ...was, off: [0, 0] });
+  // (the band and the half-plane have no middle but the pane's: they stood aside by as much as the wheel had taken the open tile's, once Unfold was shut or at its end. A walk by lot found it, Fri 25 Dec 2026)
+  for (const chart of ['band', 'uhp']) for (const ends of [(Q) => Q.parts.openHand.unroll(null), (Q) => Q.toEnd()]) {
+    const Q = openSheet('3333', { tile: 0.6, chart });
+    notches(Q, 2, at(160, 90)); Q.frames(60);
+    assert.ok(Math.hypot(...Q.stands().off) > 0.05, chart); ends(Q); Q.frames(2);
+    assert.deepEqual(Q.stands().off, [0, 0], chart);
+  }
   // (the ring has its end nearer than the plane: the picture is told of it at once, and not at the hand's next motion, when it shrank to less than two thirds. A walk by lot found it, Fri 25 Dec 2026)
   const F = openSheet('22i', { tile: 0.6, zoom: 5.4 }); drag(F, A, B)(); F.frames(90);
   F.parts.charts.setChart('ring'); F.frames(3);
