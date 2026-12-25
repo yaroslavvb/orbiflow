@@ -49,11 +49,19 @@ export function isUnitFile(rel) {
 // ------------------------------------------------------------------------------------------------ the tokenizer
 // Enough of JavaScript to tell code from strings, templates, comments and regular expressions, which is all the graph
 // and the outline of tools/check.mjs need. A '/' after ')', ']', '}', a name or a value divides; anywhere else it
-// opens a regular expression.
+// opens a regular expression. A word of the language after a dot is a name like any other (`next.of / 3`): until Thu 24 Dec
+// 2026 what followed was read as a regular expression, up to the next '/' of the line, and a file of sections lost those that came after it.
 const WORDS_BEFORE_REGEX = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'instanceof', 'yield', 'await']);
 const isIdStart = (c) => (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || c === 36 || c === 95 || c >= 128;
 const isIdPart = (c) => (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 36 || c === 95 || c >= 128;
 const isDigit = (c) => c >= 48 && c <= 57;
+/** A name after '.' is a member, unless the dot is the last of a spread's three (`...helper()`). */
+const isMember = (toks, k) => {
+  const b = toks[k - 1];
+  if (!(b && b.t === 'p' && b.v === '.')) return false;
+  const b2 = toks[k - 2], b3 = toks[k - 3];
+  return !(b2 && b2.t === 'p' && b2.v === '.' && b3 && b3.t === 'p' && b3.v === '.');
+};
 
 /** A string's text from its source: the escapes made into what they stand for. */
 export function cooked(raw) {
@@ -81,7 +89,7 @@ export function tokensOf(text) {
   const out = [], n = text.length, open = [], templates = [];
   let i = 0, line = 1, fresh = true, prev = null;
   const emit = (t, v, at, end) => { const tok = { t, v, line, nl: fresh, at, end }; fresh = false; out.push(tok); prev = tok; return tok; };
-  const regexMayStart = () => !prev || (prev.t === 'p' ? !(prev.v === ')' || prev.v === ']' || prev.v === '}') : prev.t === 'id' && WORDS_BEFORE_REGEX.has(prev.v));
+  const regexMayStart = () => !prev || (prev.t === 'p' ? !(prev.v === ')' || prev.v === ']' || prev.v === '}') : prev.t === 'id' && WORDS_BEFORE_REGEX.has(prev.v) && !isMember(out, out.length - 1));
   // A template's text from i to its end or to its next ${ (then the expression is read as code, up to its }).
   // After it, what comes is read as after a value when the template ended, and as after '{' when an expression opens.
   const templateText = (tok) => {
@@ -784,13 +792,6 @@ export function sectionFileArea(file) {
 }
 const STATEMENT_WORDS = new Set(['const', 'let', 'var', 'function', 'async', 'class', 'for', 'if', 'while', 'section', 'import', 'export', 'await', 'try', 'switch', 'do', 'return', 'throw']);
 const GOES_ON = new Set(['.', ',', ')', ']', '}', ';', '?', ':', '(', '[', '=', '+', '-', '*', '/', '%', '&', '|', '^', '<', '>', '!']);
-/** A name after '.' is a member, unless the dot is the last of a spread's three (`...helper()`). */
-const isMember = (toks, k) => {
-  const b = toks[k - 1];
-  if (!(b && b.t === 'p' && b.v === '.')) return false;
-  const b2 = toks[k - 2], b3 = toks[k - 3];
-  return !(b2 && b2.t === 'p' && b2.v === '.' && b3 && b3.t === 'p' && b3.v === '.');
-};
 
 /**
  * tools/check.mjs by its top-level statements: { start, end (the markers' lines), statements: [{ first, from, to,

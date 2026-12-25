@@ -21,6 +21,7 @@
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //   S.warm(torus)             a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more
 //   S.awaiting()              the figure to be drawn waits for its programs, and the canvas shows what it showed
+//   S.parting()               the pieces of a shape that is cut go apart, or together, in the picture that is shown
 //   S.canOpen()               is the program there that a surface opens with (it is asked for where it is not)
 //   S.firstDraw(torus)        once all of it is there: the first draw with one of its programs, with nothing to see; true while there may be more
 //
@@ -204,7 +205,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** The view as it is held: the unit quaternion [x, y, z, w] that takes the world to the eye (turn.js). A copy, for the checks. */
   Object.defineProperty(S, 'q', { enumerable: false, get: () => turner.q.slice() });
   // (with no WebGL, or shaders that will not compile, the page still asks these of the stage)
-  S.rect = () => ({ left: 0, top: 0, width: 2, height: 2 }); S.wheeling = S.awaiting = () => false; S.invalidateRect = () => {};
+  S.rect = () => ({ left: 0, top: 0, width: 2, height: 2 }); S.wheeling = S.awaiting = S.parting = () => false; S.invalidateRect = () => {};
   S.blurInfo = () => ({ ok: false, blurActive: false, travel: 0, taps: 0, shutter: 0, draws: 0, smears: 0 }); S.setMotion = () => null;
   S.loopState = () => ({ wantTick: false, dirty: false, animating: false, autonomous: false, smeared: false, grace: false, shaping: false });
   S.tick = () => false;
@@ -1474,6 +1475,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (a frame was turned away; or one is due and will be. A context that is lost waits for nothing)
   S.awaiting = () => !glFailed && !veiled && !gl.isContextLost() && (awaited || (dirty && !(ball && (printed() ? printPass : !ruled() || skinPatch))));
   S.wheeling = () => wheeling || !!run || smeared;
+  // (as the scissors come on or go, in CUFF_MS, and for each cut that is made or joined, in the shape's own time: body-figure.js. What is not drawn does not move: behind Unfold's sheet, and before its programs
+  // are there, the pieces wait, and nobody is to wait for them. Until Thu 24 Dec 2026 the page said that nothing moved while a new cut still opened)
+  S.parting = () => !veiled && !awaited && !glFailed && !!S.pose && (cuff !== cuffTo || (printed() && !!closedPrint(torusUnfold)?.figure?.moving));
   S.setPose = (pose, deco, opts = null) => { S.pose = pose; if (deco) S.deco = deco; meshDirty = true; if (!opts || !opts.defer) request(); };
   S.setTheme = (t) => { Object.assign(S.theme, t); meshDirty = true; request(); };
   /** The handles' cuffs come (on) or go, in CUFF_MS; at once with `now`. S.cuff(): how far they are out, and where they are going. */

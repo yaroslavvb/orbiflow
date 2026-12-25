@@ -1,6 +1,7 @@
 import {
-  section, ok, waitFrames, settled, open, state, rest, pick, snap, diff, spikeDirs, turned, named, setRange,
+  section, ok, waitFrames, settled, open, state, rest, pick, snap, diff, named, setRange,
 } from '../harness.mjs';
+import { pieceOf, stands, turnedApart, watchShape, watched } from '../helpers/cut-shape.mjs';
 import { markPath } from '../../../src/marks.js';
 
 section('2222, the flat one + typing a surface + crowns ("mirror with corner points is a crown")', async () => {
@@ -13,15 +14,17 @@ section('2222, the flat one + typing a surface + crowns ("mirror with corner poi
   await snap(page, 'e0');
   await page.evaluate(() => { window.orbiflow.choose({ f: 0 }); window.orbiflow.choose({ f: 2 }); }); await waitFrames(page, 2);
   ok(await page.evaluate(() => { const l = window.orbiflow.stage.deco.loop; return !!(l && !l.cap && l.total > 3); }), 'two opposite corners: the arc between them is drawn over the front, and no loop yet (they have to lean first)');
-  const opp0 = await spikeDirs(page);
-  await page.evaluate(() => window.orbiflow.cut()); await page.waitForTimeout(330);
-  const oppLean = turned(opp0, await spikeDirs(page));
+  const opp0 = await stands(page);
+  await watchShape(page); await page.evaluate(() => window.orbiflow.cut());
+  const { at: opp1, seen } = await watched(page);
   await rest(page);
   st = await state(page);
   ok(st.cuts.length === 1 && Math.abs(st.cuts[0].len - 2 * Math.SQRT2) < 1e-6, 'its cut round opposite corners is 2.83 long');
   {
-    const t = turned(opp0, await spikeDirs(page));
-    ok(oppLean > 3 && oppLean < 30 && t < 70, 'the four corners lean a little, and none whirls round', `(${oppLean.toFixed(1)} degrees while they lean, ${t.toFixed(1)} at most in all)`);
+    // (on the bare figure of before the four corners leaned, for the loop to lie between them. The shape that is cut opens where the loop lies on it, body-pillow.js: its two halves go from each other as they are)
+    const goes = seen.map((names) => turnedApart(opp0, opp1, opp0.names, names)), turn = Math.max(...goes.map((g) => g.turn)), way = Math.max(...goes.map((g) => g.way)), on = ['f0', 'f1', 'f2', 'f3'].map((k) => pieceOf(opp1, k)).join('');
+    ok(seen.length > 8 && turn < 0.5 && way > 0.04 && way < 0.15 && opp1.pieces.length === 2 && /^(0101|1010)$/.test(on), 'P and R come off on the one half and Q and S on the other: the corners of a half stay as they stand to one another, and none whirls round',
+      `(on the halves ${on}; ${turn.toFixed(4)} degrees at most in ${seen.length} pictures, and ${way.toFixed(3)} of the figure's size)`);
     ok((await named(page)) === 'P2 Q2 R2 S2' && (await page.locator('.fig-label.is-cut').count()) === 1, 'the far piece comes off to the side: all four corners and the cut are in sight', `(${await named(page)})`);
   }
   await snap(page, 'e1');
