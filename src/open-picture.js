@@ -9,16 +9,17 @@
 //        -> { chart, zoom, from, cell }, as the stage is laid for it (torus-print.js, layOut). from: the view that it is seen from; cell.seen: how the tile's own places are seen there
 //
 // And whatever picture it wears, a hand may bring it so near that one of the picture's px covers four and eight of the screen's. Then, once it rests, the parts of that picture that the pane shows are painted once
-// more, each so many times finer (torus-print.js, paintPart), and read in its place where they reach (gl3-printed.js, finely). They are parts of the same picture, by the same painter: nothing in it lies elsewhere or is of
+// more, each so many times finer (torus-print.js, paintParts), and read in its place where they reach (gl3-printed.js, finely). They are parts of the same picture, by the same painter: nothing in it lies elsewhere or is of
 // another width. One part is enough mostly. Where copies meet that are read off the tile's own ink, each corner of the tile that comes there is another place of the picture; and in the disc a place far out in the tile
 // has few px, and wants a part of its own.
 //
-//   finerParts(frame, pane, { size, side, had })   -> [{ at, k, room, mid, by }], none where the picture is fine enough, and `had` itself where those do
+//   finerParts(frame, pane, { size, had })   -> [{ at, k, turn, room, mid, by }], none where the picture is fine enough, and `had` itself where those do
 //        frame      what the stage is told of it (torus-print.js, updateRoll);   pane: { width, height, openW }, CSS px, and density: the screen's px to one of them
-//        size       the side of the picture it wears, px;   side: and that of a part's own
+//        size       the side of the picture it wears, px, and of each part;   had: those that are worn
 //        at, k      the place that the part has in its middle, of the painted picture's side (0..1, from the upper left corner), and how many times finer it is painted
 //        turn       and turned by how much, with the clock, for the picture lies turned on the screen and a part is square;   room: so much of what is painted then is kept, each way
 //        mid, by    for the card: the same place in the picture as it is worn, and from there (by columns) to the part, of its own side
+//   finerAt(parts, cell, at)   how many times finer that picture is seen at a place of it, for those parts
 
 import { LANDS, printFrame } from './printed-unfold.js';
 import { I3, PLANES, apply, mul } from './three-planes.js';
@@ -189,17 +190,17 @@ function nearestTo(c, cell) {
 /** The place s as it lies about `at` once the picture is turned back by that angle. (With the clock: down is the picture's second way) */
 const turned = (at, by) => { const c = Math.cos(by), n = Math.sin(by); return ([x, y]) => [c * (x - at[0]) + n * (y - at[1]), c * (y - at[1]) - n * (x - at[0])]; };
 
-export function finerParts(frame, pane, { size, side = size, had = [] }) {
-  const { cell } = frame, look = sightOf(frame, pane, size), wide = Math.min(pane.openW, pane.width), nx = Math.ceil(wide / APART), ny = Math.ceil(pane.height / APART), hop = 0.5 * pane.density * Math.max(wide / nx, pane.height / ny);
+export function finerParts(frame, pane, { size, had = [] }) {
+  const { cell } = frame, look = sightOf(frame, pane, size), nx = Math.ceil(pane.width / APART), ny = Math.ceil(pane.height / APART), hop = 0.5 * pane.density * Math.max(pane.width / nx, pane.height / ny);
   let left = [];
-  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const p = look(-1 + (2 * wide * i) / (nx * pane.width), -1 + (2 * j) / ny); if (p?.soft > SOFT && p.soft < STEEP * Math.max(1, frame.zoom)) left.push(p); }
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const p = look(-1 + (2 * i) / nx, -1 + (2 * j) / ny); if (p?.soft > SOFT && p.soft < STEEP * Math.max(1, frame.zoom)) left.push(p); }
   /** Is the place p seen well in that part? */
   const holds = ({ at, k, room, turn }) => { const near = nearestTo(at, cell), as = turned(at, turn), least = (WORN[0] * room) / k; return ({ s, soft }) => soft < 1.001 * MOST * k && as(near(s)).every((v) => Math.abs(v) < 1.001 * least); };
   if (had.length && left.every((p) => had.some((part) => holds(part)(p)))) return left.length ? had : [];
   const parts = [];
   /** The part that a place asks for: fine enough for it, it is so wide, and stands where it takes in the most of the others that ask for no more. (Told from that place, and turned as the screen lies there. Each place stands for what lies round it, halfway to the next) */
   function partFor(first) {
-    const { turn } = first, near = nearestTo(first.s, cell), as = turned(first.s, turn), reach = (2 * WORN[0] * MOST * side) / (first.soft * size), beside = [];
+    const { turn } = first, near = nearestTo(first.s, cell), as = turned(first.s, turn), reach = (2 * WORN[0] * MOST) / first.soft, beside = [];
     for (const { s, soft, wide } of left) { if (soft > first.soft) continue; const [x, y] = as(near(s)), pad = hop * wide; if (Math.abs(x) < reach && Math.abs(y) < reach) beside.push([x - pad, y - pad, x + pad, y + pad]); }
     const most = -hop * first.wide, edges = (c) => { const l = [...new Set(beside.map((q) => Math.min(q[c], most)))].sort((a, b) => a - b); return l.filter((_, i) => i % Math.ceil(l.length / 8) === 0 || i === l.length - 1); };
     let has = 0, box = null;
@@ -222,4 +223,15 @@ export function finerParts(frame, pane, { size, side = size, had = [] }) {
   // (one part has all of what is painted for it. Of several each keeps what is seen, and a border: they lie side by side in one texture)
   const room = parts.length > 1 ? Math.min(1, Math.max(...parts.map(({ k, half }) => (FREE * half * k) / WORN[0]))) : 1, sides = unsheared(cell) || [1, 0, 0, 1], [a, b, c, d] = sides, det = a * d - b * c;
   return parts.map(({ at, k, turn }) => { const x = at[0] - 0.5, y = at[1] - 0.5, as = turned([0, 0], turn); return { at, k, turn, room, mid: [0.5 + (d * x - c * y) / det, 0.5 + (a * y - b * x) / det], by: [...as([a, b]), ...as([c, d])].map((v) => (v * k) / room) }; });
+}
+
+/** How many times finer the picture is seen at the place `at` of it, as it is worn, for the parts that are worn over it (as the card reads them: gl3-printed.js, finely). 1: none reaches there. */
+export function finerAt(parts, cell, at) {
+  const [endsU, endsV] = cell?.ends || [0, 0], again = cell?.inverse ? [!endsU, !endsV] : [];
+  let k = 1;
+  for (const part of parts || []) {
+    const [x, y] = at.map((v, i) => { const d = v - part.mid[i]; return again[i] ? d - Math.round(d) : d; }), [a, b, c, d] = part.by;
+    if (Math.max(Math.abs(a * x + c * y), Math.abs(b * x + d * y)) < WORN[0]) k = Math.max(k, part.k);
+  }
+  return k;
 }

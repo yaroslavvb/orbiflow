@@ -16,14 +16,16 @@
 // Pure: no DOM, no GL.
 
 import { apply, mul } from './hyp.js';
+import { finerAt } from './open-picture.js';
 import { isDiscShape } from './printed-shapes.js';
 import { PLANES } from './three-planes.js';
 
 /**
  * What lies open wears a picture of its tile, drawn for that as it lies there by itself, and not again under a hand that brings it nearer (page-open-hand.js). So many pixels of a canvas W wide one texel covers, whichever
  * way it is drawn out most, at the place of the pane that is nearest the middle of the disc or the globe. (Where a copy lies there that is read off the tile's own ink, as much as in the middle of the tile)
+ * Until the hand rests: then the parts of it that the pane shows are drawn finer (open-picture.js, finerParts).
  */
-function openPpt({ lies: { kappa, pole, camera, x, y, shift }, frame: { shape, cell }, size }, W) {
+function openPpt({ lies: { kappa, pole, camera, x, y, shift }, frame: { shape, cell, parts }, size }, W) {
   const plane = PLANES[kappa], { reach = 0, lens = 1, pole: worn = 1, even = false } = cell || {}, home = plane.inv(camera);
   const seen = (u, v) => { const s = u * u + v * v; return kappa > 0 && !pole ? [u, v, 1].map((c) => c / Math.sqrt(1 - s)) : kappa < 0 ? [u, v, Math.sqrt(1 - s)] : plane.lift(u, v); };
   const [u, v] = [x, y].map((k, i) => (kappa ? Math.max(-0.65, Math.min(0.65, (Math.max(-1, Math.min(1, shift[i])) - shift[i]) / k)) : 0)), there = seen(u, v);
@@ -36,7 +38,9 @@ function openPpt({ lies: { kappa, pole, camera, x, y, shift }, frame: { shape, c
   };
   // (by two small steps from there: the shorter of the two ways that a step of one pixel can be in the picture)
   const e = 1e-4, px = (e * x * W) / 2, o = read(u, v), [a, b] = [read(u + e, v), read(u, v + e)].map((p) => p.map((c, i) => (c - o[i]) / px)), sum = a[0] ** 2 + a[1] ** 2 + b[0] ** 2 + b[1] ** 2, det = a[0] * b[1] - a[1] * b[0];
-  return 1 / Math.sqrt((sum - Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2);
+  // (and where the hand has rested a finer part of the picture is read there)
+  const at = kappa ? [0.5 + o[0] / size, 0.5 - o[1] / size] : [o[0] / size, o[1] / size];
+  return 1 / Math.sqrt((sum - Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2) / finerAt(parts, cell, at);
 }
 
 /** How many triangles are looked at, about. */

@@ -678,10 +678,29 @@ test('the Rings go into the half-plane\'s field, as wide as they rest there; the
   const ext = gl.getExtension, link = gl.linkProgram; gl.getExtension = (name) => (name === 'EXT_color_buffer_float' ? {} : ext(name));
   gl.linkProgram = (p) => { link(p); p.uniformNames.push('uBands', 'uField', 'uBand', 'uBandInk', 'uBandLeast', 'uBandLaw', 'uBandOver'); };
   const chain = { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: (_fbo, w, _h, opts) => { if (opts.clear !== false) baked.push([opts.bandField ? opts.bandField.length : 0, !!opts.wholeBands]); return true; } };
-  const pass = createDomainGLPass(gl, { id: 9 }, chain), draw = (chart) => { baked.length = told.length = 0; assert.equal(pass.render({ kind: 'H', model: m, W: 900, H: 700, dpr: 2, dark: true, colors: collar.map(() => '#40a0e0'), collar, commas: {}, marks: false, chart }).rendered, true); return [[...baked], [...told]]; };
+  const pass = createDomainGLPass(gl, { id: 9 }, chain), draw = (chart, more = {}) => { baked.length = told.length = 0; assert.equal(pass.render({ kind: 'H', model: m, W: 900, H: 700, dpr: 2, dark: true, colors: collar.map(() => '#40a0e0'), collar, commas: {}, marks: false, chart, ...more }).rendered, true); return [[...baked], [...told]]; };
   assert.deepEqual(draw('uhp'), [[[4, false], [0, true]], [[0.075, 11, 0.5]]]);
   assert.deepEqual(draw('band'), [[[0, false]], []]);
   assert.deepEqual([draw('disc'), draw('klein')], [[[], []], [[], []]], 'from the band\'s own atlas');
+  // (a finer part of a picture that the Surface wears, disc.js, setPart: from a field too, or it had rings of another width than the picture round it. Fri 25 Dec 2026)
+  assert.deepEqual(draw('disc', { zoom: 4, finer: 4 }), [[[4, false], [0, false]], [[0.075, 11, 0.5]]], 'and a finer part of the disc\'s has them from a field beside it');
+  assert.deepEqual(draw('disc', { zoom: 6, finer: 6 }), [[], [[0.075, 11, 0.5]]], 'which is baked once');
+  pass.destroy();
+});
+
+test('a finer part of a picture that the Surface wears is drawn by the painter that drew the picture, and its bands are as wide as they are there', () => {
+  const m = makeModel(parseSignature('3333')), { collar } = voronoiOf('3333'), gl = createMockGL(), laws = []; resetFlags();
+  Object.assign(gl, { MIN: 0x8007, RGBA16F: 0x881a, HALF_FLOAT: 0x140b, uniform3fv() {}, uniform4fv: (loc, v) => { if (loc && loc.name === 'uBandLaw') laws.push([...v].map((x) => +x.toFixed(3))); } });
+  const ext = gl.getExtension, link = gl.linkProgram; gl.getExtension = (name) => (name === 'EXT_color_buffer_float' ? {} : ext(name)); gl.linkProgram = (p) => { link(p); p.uniformNames.push('uBands', 'uField', 'uBand', 'uBandInk', 'uBandLeast', 'uBandLaw', 'uBandOver'); };
+  const pass = createDomainGLPass(gl, { id: 9 }, { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: () => true }), base = { kind: 'H', model: m, W: 900, H: 700, dpr: 2, dark: true, chart: 'disc', marks: false, commas: {}, colors: collar.map(() => '#40a0e0') };
+  const part = (k) => ({ ...base, collar, finer: k, zoom: k, Rpx: 329 * k }), pebbles = printOf(m, Object.fromEntries(featuresOf(m).map((f) => [f.key, 0])), 'pebbles'), rims_ = featuresOf(m).map((f) => pebbles[f.key] || null);
+  assert.equal(pass.isCrisp({ ...base, collar, zoom: 1, Rpx: 329 }), true, 'the picture itself');
+  for (const k of [1.4, 4, 12]) {
+    assert.equal(pass.isCrisp(part(k)), true, `${k} times finer: the bands' field has their edges at any size`);
+    assert.equal(pass.render(part(k)).rendered, true); assert.deepEqual(laws.at(-1).slice(0, 3), [0, 1, 1], `${k} times finer: as wide as the cell's own picture has them, and all of them from the field`);
+  }
+  // (what is no band has no field: then it is as sharp as the cell's picture is)
+  assert.equal(pass.isCrisp({ ...part(12), collar: rims_ }), false); assert.equal(pass.isCrisp({ ...part(12), finer: 1 }), false, 'the Pattern itself, as near');
   pass.destroy();
 });
 

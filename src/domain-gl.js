@@ -349,7 +349,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   }
   /** May this picture be drawn from a field? (getOrBakeEntry says which are.) Then it is the other painter's until chain-gl has the fields' programs. */
   const mayField = (opts, domain) => domain.kind === 'H' && (straightRim(opts.chart) ? !domain.hasFunnel : opts.marks === false) && !domain.colorSym && flag('domain.gl.bands');
-  const hasField = (opts, domain) => !!domain && mayField(opts, domain) && !!fieldBandsOf({ ...opts, cones: null }, true) && canRenderField();
+  const hasField = (opts, domain) => !!domain && mayField(opts, domain) && !!fieldBandsOf({ ...opts, cones: null }, true, true) && canRenderField();
   const awaitsField = (opts, domain) => mayField(opts, domain) && !!chainGL && !!chainGL.prepareFields && canRenderField() && chainGL.prepareFields(onShadersReady) === null;
   const canDraw = (opts, domain) => canRenderDomainGL(opts, { gl, chainGL, domain }) && (opts.kind !== 'H' || !awaitsField(opts, domain));
 
@@ -482,8 +482,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     // the atlas there, and are nowhere narrower than its own, which they hide)
     const uhp = straightRim(bakeInputOpts.chart);   // (the band's too: both have a unit from no pixels to hundreds)
     const fields = mayField(bakeInputOpts, domain);
-    // (the Rings' too in the half-plane, which rests with the other painter. The band rests with this one, from the atlas)
-    const rings = isHalfPlane(bakeInputOpts.chart), bandsIn = (o) => fieldBandsOf(o, !uhp, rings);
+    // (the Rings' too in the half-plane, which rests with the other painter, and for a finer part of a picture that the Surface wears. The band rests with this one, from the atlas)
+    const rings = isHalfPlane(bakeInputOpts.chart) || opts.finer > 1, bandsIn = (o) => fieldBandsOf(o, !uhp, rings);
     const wantBands = fields && !!bandsIn({ ...bakeInputOpts, cones: null }) && canRenderField();
     // (and the half-plane's thin lines: the atlas then goes without them)
     const wantLines = fields && uhp && !wantBands && !!fieldLinesOf(bakeInputOpts) && canRenderField();
@@ -547,7 +547,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (opts.kind === 'H') {
       if (G.chartId === UHP_ID) return false; // UHP top can magnify arbitrarily
       const dom = resolveDomain(opts), { finer = 1 } = opts;
-      // (a part of a picture that the Surface wears, disc.js, setPart: where the bands come from a field they are sharp at any size, and it is drawn by whoever drew that picture. The other painter has them wider in the far copies)
+      // (a part of a picture that the Surface wears, disc.js, setPart: bands from a field are sharp at any size)
       return atlasStretch(midRpx(G) / (finer > 1 && hasField(opts, dom) ? finer : 1), dpr, bakeSize, computeHypBakeZoom(dom), dom) <= 1;
     }
     if (opts.kind === 'E') {

@@ -259,8 +259,9 @@ export function* planPainter(v, phase) {
   // Quotient there, since Sun 20 Dec 2026: its pieces are whole triangles of a bigger group given to one feature's
   // copies, with such lines between them, and a cut in ink on 2222, ∗2222 and 2∗22. Where the whole plane is in the
   // picture the folding painter has no cell's picture of them, and draws them always: lawDrawn)
-  // (nor what the Surface wears, whose bands go by the plane's measure, torus-print.js, penOf: the folding painter's are as wide as in the cell's own picture)
-  const strandsOnly = cellTooLarge || (v.worn && !v.figured && !symPainted) || (fills && !lawDrawn) || (v.decomposing && (v.kind === 'E'
+  // (nor what the Surface wears, whose bands go by the plane's measure, torus-print.js, penOf: the folding painter's are as wide as in the cell's own picture. But a finer part of a picture that this
+  // one drew it draws too, where it is as sharp: disc.js, setPart)
+  const strandsOnly = cellTooLarge || (v.worn && !v.figured && !symPainted && !(v.refolds && isDomainGLCrisp)) || (fills && !lawDrawn) || (v.decomposing && (v.kind === 'E'
     ? isWallpaper && v.euclidChart === 'plane'
     : v.kind === 'H' && !symPainted && !!v.st.cuts && Object.keys(v.st.cuts).length > 0 && !(yield* manyFigures(v))));
   // The Voronoi of the hyperbolic plane and of the flat one goes by one rule under Play, in its last exposure and at

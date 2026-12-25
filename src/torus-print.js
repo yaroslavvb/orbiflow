@@ -207,6 +207,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (px !== wide) stage2.parentElement?.style?.setProperty('--worn', wide = px);
   }
   const paneSide = () => (isFlow(page.print.kind) ? 0 : Math.round(stage.side?.() || 0));
+  /** So much of the hyperbolic plane's unit a px has in the middle of the Pattern. */
+  const unitOf = () => 2 / (RADIUS * (side || PLAIN));
   /**
    * How wide the painters' px is, [so much of the plane's unit, 0 to 1]. In a picture of the hyperbolic plane what is held to so many px is another width of the
    * surface at each place, and the figure, which is read off several copies, and at rest off several pictures, would have a step where one meets the next. So it is
@@ -214,7 +216,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    */
   function penOf(way, tile = 0) {
     if (shape?.kappa !== 1 || isFlow(page.print.kind) || !['own', 'close', 'pane', 'tile', 'round'].includes(way)) return null;
-    const box = side || PLAIN, unit = 2 / (RADIUS * box), b = way === 'tile' || way === 'round' ? Math.min(1, Math.round(PENS * tile / MOST_OUT) / PENS) : 0;
+    const unit = unitOf(), b = way === 'tile' || way === 'round' ? Math.min(1, Math.round(PENS * tile / MOST_OUT) / PENS) : 0;
     // (the scissors' pane is in sight, and small. Half its own px: neither its lines too thin nor the figure's too thick)
     return [way === 'pane' ? Math.max(unit / 2, 2 / (RADIUS * (stage.side?.() || PLAIN))) : unit, b];
   }
@@ -732,7 +734,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function paintApart(as, room, put, back) {
     const box = stage2.getBoundingClientRect(), was = laid, size = tile?.width, kept = Math.round(size * room);
     if (!was || !size || !box.width || !box.height) return false;
-    const stand = (as) => { laid = as; disc.setChart(as.chart, 0); disc.setZoom(as.zoom); disc.setPart?.(as.finer, as.off); };
+    const stand = (as) => { laid = as; disc.setChart(as.chart, 0); disc.setZoom(as.zoom); disc.setPart?.(as.finer, as.off, as.folded); };
     if (!fineTile) fineTile = document.createElement('canvas').getContext('2d', { alpha: false });
     if (!fineTile) return false;
     if (fineTile.canvas.width !== kept) fineTile.canvas.width = fineTile.canvas.height = kept;
@@ -754,6 +756,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // it is worn with its own: { as, wear }. (As a hand rests among the copies of a hyperbolic surface the pattern is painted from where it stands now, and for a quarter of a second all of it was soft.)  settled: the hand rests (rested), and since then nothing has moved
   let parts = null, coming = null, held = null, settled = false, askAt = 0, partsTimer = 0, askedOf = [];
   function noParts() { if (parts || coming) stage.setPart?.(0, null); parts = coming = held = null; askedOf = []; }
+  /** Is a place read in the one picture as in the other? (Where a hand's run ends the page may tell the pattern from another tile, and the picture is painted once more, the same) */
+  const readsAs = (a, b) => a === b || (sameView(a.seen, b.seen) && ['chart', 'lens', 'reach', 'pole', 'k', 'fit'].every((of) => a[of] === b[of]) && `${a.basis}` === `${b.basis}`);
   /** So long after what lies open has last changed they are looked for, ms; and where the hand is known to rest. */
   const STOOD = 230, RESTS = 30;
   function partsSoon(ms = settled ? RESTS : STOOD) {
@@ -787,7 +791,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (list.length && !paintApart(partOf(as, list[k]), list[k].room, (picture) => stage.setPart(k, picture, list.length), last)) { coming = null; askedOf = []; return false; }
     if (!last) return true;
     if (list.length) stage.wearParts(); else stage.setPart(0, null);
-    parts = list.length ? { cell: of, list } : null; coming = null;
+    parts = list.length ? { cell: of, pen: `${as.pen}`, list } : null; coming = null;
     held?.wear();
     updateRoll();
     return false;
@@ -795,7 +799,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** How the stage is laid for that part of its picture: turned about its middle, and that stands elsewhere. (A flat pattern is slid for it, as a hand slides it) */
   function partOf(as, { at, k, turn }) {
     const c = Math.cos(turn), s = Math.sin(turn), [dx, dy] = at.map((v) => v - 0.5), x = c * dx + s * dy, y = c * dy - s * dx, from = mul(rot(turn), as.from ?? page.view.m.st.view), part = { ...as, zoom: as.zoom * k, finer: k };
-    if (page.view.m.kind !== 'E') return { ...part, from, off: [x, y].map((v) => (-v * k) / RADIUS) };
+    // (the folding painter's cell has a line as wide as the disc has it where the tile lies in it, wider the farther from the middle. Where the part is too fine for that one the strands' painter draws it, with what the most of the tile has)
+    const pen = as.folded ? [1.1 * unitOf(), 0] : as.pen;
+    if (page.view.m.kind !== 'E') return { ...part, pen, from, off: [x, y].map((v) => (-v * k) / RADIUS) };
     const unit = as.cell.fit ?? as.cell.k;
     return { ...part, from: mul([1, 0, -x / unit, 0, 1, y / unit, 0, 0, 1], from) };
   }
@@ -839,6 +845,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     }
     const box = stage2.getBoundingClientRect();
     if (!as || !box.width || !box.height || (!as.cell.disc && !disc.scaleE)) return;
+    as.folded = as.way === 'pattern' && shape?.kappa === 1 && disc.renderPath?.() === 'domain-gl';
     // (a view that slides under the pattern's repeat moves where that begins, and not how large it is drawn)
     if (as.way === 'pattern' && as.cell.inverse && !as.from) { const now = layOut('pattern'); if (now && Math.abs(now.zoom - as.zoom) < 1e-9 * as.zoom) as = laid = now; }
     if (as.cell.plane) as.cell.k = disc.scaleE / box.width; else if (as.cell.inverse) as.cell.fit = disc.scaleE / box.width;
@@ -860,7 +867,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       const had = cell, anew = waits, other = another(as);
       waits = false;
       worn = as; cell = as.cell;
-      if (parts && (other || parts.cell !== cell)) noParts();
+      if (parts && !other && parts.pen === `${as.pen}` && readsAs(parts.cell, cell)) parts.cell = cell; else if (parts) noParts();
       // (and once more as the last of a hand is gone: the picture is read where it lies by the Pattern's own view then)
       if (cell !== had && (hand || had?.seen) && shape && !cell.disc) shape = printedNow(page.view.m, cell, hand);
       if (anew || cell !== had || shown !== standing()) updateRoll();
@@ -868,7 +875,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       onPaint();
       if (other) fine.behind(); else fine.again();
     };
-    const wearOrWait = () => { if (settled && parts && flat() && as.cell !== cell && lookOf(as) === look) { held = { as, wear }; partsSoon(); } else wear(); };
+    const wearOrWait = () => { if (settled && parts && flat() && !readsAs(as.cell, cell) && lookOf(as) === look) { held = { as, wear }; partsSoon(); } else wear(); };
     // (while a hand slides the copies, the picture before this one is read where they lay then, and is right until this one comes)
     const asGood = !!as.cell.seen && !!worn?.cell.seen;
     // (a print that runs, in one canvas in WebGL with nothing over it: the card can lay it on the tile itself. The other prints are drawn anew where a hand has asked for another picture, and it is not to wait)

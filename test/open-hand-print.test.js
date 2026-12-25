@@ -3,6 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apart, drag, notches, openSheet, twoFingers } from './_open-hand-helpers.js';
+import { loop } from '../src/loop.js';
+import { scene } from '../src/pattern.js';
 import { farOf } from '../src/open-hand.js';
 import { sheetOnScreen } from '../src/gl3-printed.js';
 import { locate } from '../src/tile-locate.js';
@@ -264,4 +266,66 @@ test('the Pattern’s painter is not warmed on the resting tile while a hand is 
   assert.ok(S.disc.moving()); assert.equal(S.said.draws, 0);
   S.frames(200); S.way(0, 0); S.frames(5);
   assert.equal(S.said.draws, 2, 'and when it rests they are');
+});
+
+test('a picture of the tile, drawn from a place of its own between two steps of a hand, leaves the Pattern its own marks', () => {
+  // (the tiles are counted by a camera, which that picture took with it: at the end of Unfold the Pattern stood there with the marks of another place. Found Fri 25 Dec 2026)
+  const far = (m) => { const near = (more) => scene(m, 4, more).cones.filter((c) => c.p[2] < 5), all = near({ cache: false }); return Math.max(...near({}).map((c) => Math.min(...all.map((d) => Math.hypot(c.p[0] - d.p[0], c.p[1] - d.p[1]))))); };
+  for (const [sig, tile] of [['3333', 0.5], ['642', 0.9]]) {
+    const S = sheet(sig, tile), from = at(-60, 40); S.say('pointerdown', 1, from); S.frames();
+    for (let k = 1; k <= 12; k++) { S.print.through(() => scene(S.m, 4, {}), (draw) => draw()); S.say('pointermove', 1, [from[0] + 14 * k, from[1] + 4 * k]); S.frames(); const off = far(S.m); assert.ok(off < 1e-9, `${sig} at ${tile}, step ${k}: a mark ${off} off`); }
+  }
+});
+
+// ---- the finer parts of that picture, once the hand rests (torus-print.js, paintParts)
+/** Frames, with the page's timers and its spare time: one turn of that comes after each picture. → go(S, n, each) */
+function withTurns(t) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { afterPicture } = loop, turns = []; loop.afterPicture = (key, fn, ...more) => (key === 'finer parts' ? turns.push(fn) : afterPicture(key, fn, ...more)); t.after(() => { loop.afterPicture = afterPicture; });
+  return (S, n, each = () => {}) => { for (let i = 0; i < n; i++) { S.frames(1); t.mock.timers.tick(17); const fn = turns.shift(); if (fn?.(5)) turns.unshift(fn); each(i); } };
+}
+const by = (S) => [...(S.print.hand?.by ?? []), S.page.view.patZoom];
+/** Until the picture stands (a swipe runs on), and then so many frames. */
+function stands(S, go, n, each) { for (let i = 0, was = [], still = 0; still < 3; i++) { assert.ok(i < 400); go(S, 1); const now = by(S); still = now.every((v, k) => v === was[k]) ? still + 1 : 0; was = now; } go(S, n, each); }
+
+test('what a hand has brought nearer is painted finer once the hand rests, a part to a picture, and nothing is painted for that under a hand; it goes with the picture that it is a part of', (t) => {
+  const go = withTurns(t);
+  for (const [sig, tile, how] of [['3333', 0], ['*237', 0.3, { chart: 'klein' }], ['532', 0], ['3333', 0.9], ['oo', 0.5], ['3333', 0, { kind: 'scrolls' }], ['3333', 0, { kind: 'weave' }]]) {
+    const S = sheet(sig, tile, { size: [1200, 800], apart: true, ...how }), says = `${sig} ${how?.kind ?? ''} at ${tile}`, { stage } = S.parts, calls = [];
+    for (const f of ['setPart', 'wearParts', 'setTorusTile']) { const own = stage[f]; stage[f] = (...a) => { calls.push(f === 'setPart' && !a[1] ? 'dropped' : f); return own(...a); }; }
+    S.page.pane.dirty2 = true; go(S, 4);
+    // (the wheel comes a notch at a time, and the picture runs on after each: nothing is painted before that is over)
+    for (let k = 0; k < 9; k++) { S.say('wheel', 0, [560, 440], { deltaX: 0, deltaY: -4.000244, deltaMode: 0, wheelDeltaY: 120 }); go(S, 4); }
+    assert.equal(S.said.apart.length, 0, `${says}: painted while it comes nearer`);
+    let most = 0, was = 0; stands(S, go, 40, () => { most = Math.max(most, S.said.apart.length - was); was = S.said.apart.length; });
+    const { parts } = S.told, painted = S.said.apart.map(({ finer }) => finer);
+    // (and the Pattern's stage has back what it showed, for what is painted from it next)
+    assert.ok(parts?.length > 0, `${says}: ${S.told.zoom} times nearer, and no part`); assert.deepEqual(painted, [...parts.map(({ k }) => k), 1], says); assert.ok(most <= 2, `${says}: ${most} at once`);
+    assert.deepEqual(calls.filter((c) => c !== 'setTorusTile' && c !== 'dropped'), [...parts.map(() => 'setPart'), 'wearParts'], says);
+    // Each part is the same pattern, where the card reads it: a place of it in the part lies there in the picture
+    if (S.m.kind === 'H') parts.forEach(({ mid, by: [a, b, c, d], room }, i) => S.said.apart[i].spots.forEach((s, n) => {
+      const [u, v] = s.map((x) => (x - 290) / 580 / room), [x, y] = S.said.apart.at(-1).spots[n].map((p, k) => p / 580 - mid[k]);
+      assert.ok(Math.hypot(a * x + c * y - u, b * x + d * y - v) < 1e-9 * Math.max(1, Math.hypot(u, v)), `${says}, part ${i + 1}: place ${n} of the pattern lies at ${u}, ${v} in it, and is read at ${a * x + c * y}, ${b * x + d * y}`);
+    }));
+    // A hand takes hold again: what was sharp stays so, and nothing is painted
+    const drawn = S.said.draws, n = S.said.apart.length;
+    S.say('pointerdown', 1, [600, 440]); for (let k = 1; k <= 8; k++) { S.say('pointermove', 1, [600 + 2 * k, 440 + k]); go(S, 1); assert.equal(S.told.parts, parts, `${says}: step ${k} of a hand`); }
+    assert.deepEqual([S.said.draws, S.said.apart.length], [drawn, n], `${says}: painted under the hand`);
+    // (and as the pattern's own picture is painted anew for where it lies now, the one before it is worn with its parts until that has its own)
+    S.say('pointerup', 1, [616, 448]); let bare = 0; stands(S, go, 40, () => { bare += !S.told.parts; }); assert.equal(bare, 0, `${says}: ${bare} pictures with no parts, though the hand rests`);
+    // Another print, and another place of the way of Unfold: that picture is gone, and its parts with it
+    calls.length = 0; S.page.print.kind = S.page.print.kind === 'pebbles' ? 'rings' : 'pebbles'; S.print.reset('paint', S.page.view.patZoom); assert.ok(calls.includes('dropped') && !S.told.parts, `${says}: another print`);
+    S.page.pane.dirty2 = true; stands(S, go, 40); S.page.pane.dirty2 = true; S.way(0, 1 - tile > 0.5 ? tile + 0.2 : 0.3); go(S, 2);
+    if (S.m.kind === 'H') assert.ok(!S.told.parts, `${says}: the way goes on, and the bands are of another width by now`);
+    assert.ok(!S.disc.finer || S.disc.finer === 1, says);
+  }
+});
+
+test('nothing is painted finer of a print that runs, nor of one that is a rule, nor of the bare figure, nor where no hand has been', (t) => {
+  const go = withTurns(t);
+  for (const [how, n] of [[{ kind: 'jets' }, 9], [{ kind: 'clocks' }, 9], [{ kind: 'quotient' }, 9], [{ mode: 'plane' }, 9], [{}, 0]]) {
+    const S = sheet('3333', 0, { size: [1200, 800], apart: true, ...how }); S.page.pane.dirty2 = true; go(S, 4);
+    if (n) notches(S, n, [560, 440]);
+    stands(S, go, 60); assert.deepEqual([S.said.apart.length, S.told.parts], [0, undefined], JSON.stringify(how));
+  }
 });

@@ -10,6 +10,7 @@ import { torusCell } from '../src/torus-print.js';
 import { skinPrint } from '../src/skin-print.js';
 import { nearCopies } from '../src/printed-near.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
+import { sightOf } from '../src/open-picture.js';
 import { shapeOf } from './_open-helpers.js';
 
 const HIS_OO = 'k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0';
@@ -107,5 +108,10 @@ test('what lies open is as sharp as it is seen: brought nearer a texel covers as
       if (cell.lens > 1 && !cell.even) assert.ok(Math.abs(apart / less - 1) < 0.01 && Math.abs(less - 1) > 0.15, `${what}, each in its own colours: ${apart} of ${less}`);
     }
     assert.equal(read({ lies: lie(shape), frame: { shape, cell: cells[0] }, size: 0 }, W, H), null, 'a print that is a rule has no texels');
+    // (and where a hand has rested, a finer part of the picture may be read there: open-picture.js, finerParts, which finds the place and its softness by itself)
+    const [cell] = cells, hand = { by: I, zoom: 1, off: [0, 0] }, frame = { shape, cell, t: 0, tile: 1e-9, zoom: 8, off: [0, 0], cellScale: 1, hand }, sample = { lies: lie(shape, 8), frame, size: 2000 }, { ppt } = read(sample, W, H);
+    const { s, soft } = sightOf(frame, { width: W / 2, height: H / 2, openW: W / 2, density: 2 }, 2000)(0, 0), of = (mid) => read({ ...sample, frame: { ...frame, parts: [{ k: 5, mid, by: [5, 0, 0, 5] }] } }, W, H).ppt / ppt;
+    assert.ok(Math.abs(soft / ppt - 1) < 0.01, `${sig}: ${ppt} px to a texel, and by the other count ${soft}`);
+    assert.ok(Math.abs(of(s) - 0.2) < 1e-9 && of(s.map((v) => v + 0.3)) === 1, `${sig}: with a part five times finer there it is ${of(s)}, and with one elsewhere ${of(s.map((v) => v + 0.3))}`);
   }
 });
