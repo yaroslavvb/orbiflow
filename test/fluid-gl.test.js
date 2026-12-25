@@ -6206,6 +6206,38 @@ test('the bloom is taken and laid on within the box of a round picture, beside w
   }
 });
 
+// The average of the ink's light is brighter than the ink where that is thin, and which of the two a pixel shows goes by how many cells of ink fall on it. Until Fri 25 Dec 2026 a level down, which makes the canvas
+// smaller, had more of the average: his iPad's Jets were 8 % brighter from one picture to the next on 3333, in the middle of a stroke (QUEUE.md, item 56).
+test('the average of the ink\'s light is weighed by the window\'s pixels at level 0, at every level of every class, in a picture that rests and in one that moves', () => {
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  let dprNow = 0, told = null;                               // (the pixels to a CSS pixel that the program was told just before, and it)
+  env.gl.uniform1f = (loc, v) => { if (loc?.name === 'uDpr') dprNow = v; else if (loc?.name === 'uCoarser') told = [dprNow, v]; };
+  try {
+    resetFlags(); clearForcedKnobs();
+    for (const [gpuClass, W, H, dpr] of [['tablet_high', 1376, 894, 2], ['desktop_igpu', 1440, 900, 2], ['mobile_low', 412, 915, 2.6], ['mobile_mid', 412, 915, 2.6], ['desktop_high', 1705, 1082, 2]]) {
+      const f = createFluidGL(env.overlayCanvas, { gpuClass }), m = makeModel(parseSignature('3333')), d = buildFluidDomain(m), p = picToDomMatrix(m, d);
+      f.setVisible(true); f.setDomain(d, { preserve: false, burst: false });
+      const sizes = new Set();
+      let full = 0;
+      for (const [tier, drsScale] of [[0, 1], [1, 1], [2, 1], [3, 0.62]]) for (const moves of [null, { before: { ...p, M: mul(tx(0.02), p.M) }, open: 1, taps: 6, movingTouch: true, motionAlpha: 0.8 }]) {
+        told = null;
+        f.render({ W, H, dpr, chart: 'disc', picToDom: p, dark: true, tier, drsScale, gpuClass, ...moves });
+        const where = `${gpuClass}, level ${tier}, ${moves ? 'moving' : 'at rest'}`;
+        assert.ok(told, `${where}: the picture is told it`);
+        const [has, coarser] = told;
+        if (!tier && !moves) { full = has; assert.equal(coarser, 0, `${where}: to the last bit`); }
+        sizes.add(f.getFidelityMetrics().wPx);
+        assert.ok(Math.abs(Math.log2(has) + coarser - Math.log2(full)) < 2e-3, `${where}: by ${(has * 2 ** coarser).toFixed(3)} pixels to a CSS pixel, and at level 0 by ${full.toFixed(3)}`);
+      }
+      assert.ok(sizes.size > 1, `${gpuClass}: a level makes the canvas smaller, or nothing is tried here`);
+      f.dispose?.();
+    }
+  } finally {
+    resetFlags();
+    env.restore();
+  }
+});
+
 // Wed 23 Dec 2026: where many copies fall on a pixel the light of the ink is averaged, and there the ink itself is neither read nor shaded. The
 // average covers it whole from one level of the coarser copies on; and the relief of a pixel that is seen goes by the ink of those beside it.
 test('the ink is left unread only where the average of its light covers it whole, at a pixel and at those beside it', () => {
