@@ -294,6 +294,9 @@ export function createPageLoop(deps) {
       const motion = fstate.zoomChanged ? disc.zoomStep(fstate.motion) : fstate.motion;
       panePush(fstate.didMove || !!motion, motion, ctx.t);
       fstate.drewPattern2 = true;
+    } else if (paneBridge.on && shown2() && paneBridge.isAside()) {
+      paneBridge.pane.draw();
+      fstate.drewPattern2 = true;
     }
   }
 

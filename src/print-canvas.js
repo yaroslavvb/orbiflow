@@ -104,6 +104,11 @@ export function pieceFrames(deps, m, base, tc) {
   const V = m.st.view;
   return { toPicM: V, toPieceM: invIso(m.kind === 'S' ? 'S' : 'E', V) };
 }
+/**
+ * Where the chart's own middle stands on the screen, css pixels: a part of the picture that a print keeps, as its size, its zoom and its view are. It moves
+ * while those stay: the picture alone on the whole screen stands in the middle of the window, and else in that of the room beside the controls.
+ */
+export const chartMiddle = (disc) => (typeof disc.cx === 'function' ? [disc.cx(), disc.cy()] : [0, 0]);
 /** Where the page's deep camera stands (disc.deep()), as part of a picture's key; '' where it is not on. */
 export const deepKey = (d) => (d ? `d${d.mode}_${d.logZ.toFixed(4)}_${d.h0Px.toFixed(1)}_${d.nx.toFixed(4)}_${d.ny.toFixed(4)}` : '');
 

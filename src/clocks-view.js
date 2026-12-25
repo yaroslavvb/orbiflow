@@ -30,7 +30,7 @@
 // there is to draw, a frame by each of its ways, and the loop.
 
 import { apply3, mul3 } from './tc-group.js';
-import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
+import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, chartMiddle, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
 import { createFigureAudit } from './figure-pop.js';
 import { tcGroup } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
@@ -152,7 +152,7 @@ export function createClocksView(deps) {
     pic.set = set; pic.kind = kind; pic.disc = disc; pic.chart = kind === 'S' ? disc.sphereChart : ''; pic.C = C; pic.F = F; pic.T = F.toPicM;
     pic.W = W; pic.H = H; pic.mesh = mesh; pic.closed = closed; pic.rehearsing = rehearsing;
     pic.chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + (deepNow ? '|' + deepKey(deepNow) : '');
-    pic.zoom = deepNow ? deepNow.logZ : (disc.zoom || 1); pic.ox = peirce ? peirce.ox : 0; pic.oy = peirce ? peirce.oy : 0;
+    pic.zoom = deepNow ? deepNow.logZ : (disc.zoom || 1); [pic.ox, pic.oy] = peirce ? [peirce.ox, peirce.oy] : chartMiddle(disc);
     pic.onDisc = kind === 'H' && disc.chart === 'disc' && !deepNow;
     pic.travel = kind === 'H' && deps.cameraTravel ? deps.cameraTravel() : null;
   }
