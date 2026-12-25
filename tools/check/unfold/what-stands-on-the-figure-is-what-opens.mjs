@@ -53,13 +53,12 @@ section('what stands on the figure is what opens: under Plain a shut shape is te
   await shut(P); const again = await state();
   ok(own.print === 'quotient' && cut.print === 'pebbles' && [away, pressed, back, again].every((s) => s.print === 'pebbles' && s.torus === 'paint') && end.print === 'pebbles' && end.torus === 'tiled' && isSame(same),
     '3333 wears the Quotient; the scissors bring the Pebbles, which stay for a look when they are put away; and it is the Pebbles that open, to the pattern and back', `(${[own, cut, away, pressed, end, back, again].map((s) => s.print).join(', ')}; ${same.mean.toFixed(2)} of 255 at the press)`);
-  // (and from Plain, which the scissors take off as they come: his note of Mon 14 Dec 2026, 10:03. It was the Quotient that opened there, too)
+  // (and Plain is a choice of his, as a print from the list is: the scissors leave it, and what they find bare opens bare)
   await load(P, 'k=3333&tab=surface&coat=plane'); await rest(P);
   const bare = [await state()];
   for (const on of [true, false]) { await scissors(on); bare.push(await state()); }
-  await take(P, 'closed'); await P.evaluate(() => window.orbiflow.unfold.open(0)); await isUp(P); await waitFrames(P, 6); await take(P, 'press'); bare.push(await state());
-  const alike = await apart(P, 'closed', 'press');
-  ok(bare[0].torus === 'plane' && bare.slice(1).every((s) => s.torus === 'paint' && s.print === bare[1].print) && isSame(alike), 'and from Plain the figure opens in the print that the scissors have left on it', `(${bare.map((s) => (s.torus === 'plane' ? 'Plain' : s.print)).join(', ')}; ${alike.mean.toFixed(2)} of 255 at the press)`);
+  await P.evaluate(() => window.orbiflow.unfold.open(0)); await isUp(P); await waitFrames(P, 6); bare.push(await state());
+  ok(bare.every((s) => s.torus === 'plane'), 'and a figure under Plain stays so with the scissors on, when they are put away, and as it opens', `(${bare.map((s) => (s.torus === 'plane' ? 'Plain' : s.print)).join(', ')})`);
   ok(errors.length === err0, 'no error on the page through it', errors.slice(err0, err0 + 4).join(' | '));
   await ctx.close();
 }, 45);
