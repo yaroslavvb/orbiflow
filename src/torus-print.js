@@ -193,7 +193,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * Has a hand brought what lies open so much nearer that its picture is soft? Then that is made anew once the hand rests (rested), as fine as the first class of cards has it (plan-surface.js), and stays so
    * until it rests again. A print that runs is drawn in every frame, and stays as it is.
    */
-  const broughtNearer = () => !!hand && flat() && zoom > 1.25 * hand.zoom && !flowsOrCopies(page.print.kind);
+  const broughtNearer = () => !!hand && !!laidOpen() && zoom > 1.25 * hand.zoom && !flowsOrCopies(page.print.kind);
   /** The hand rests. */
   function rested() { if (shape?.kappa) lying = null; finer = broughtNearer(); layAnew(); if (fill()) onCellChange?.(); }
   /**
