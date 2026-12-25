@@ -52,13 +52,13 @@ function halfOf(step) {
 
 export function createPageCamera({ page, ask, parts }) {
   const { fluid, disc, pane: { pane } } = parts;
-  const { patZoomMin, clampPatZoom } = ask;
+  const { patZoomMin } = ask;
   // (a hand on the open tile of Unfold and its copies is on a disc, on the globe or on the plane, whichever chart he has the Pattern in: page-open-hand.js)
   const onSheet = () => !!page.hand.onSheet, chartKind = () => (onSheet() ? 'disc' : page.view.chartKind);
   const activeSphereChart = () => (onSheet() ? 'globe' : ask.activeSphereChart()), activeEuclidChart = () => (onSheet() ? 'plane' : ask.activeEuclidChart());
   const lockedRosette = () => (onSheet() ? isRosette(page.view.m) && rosetteLocked(page.view.m.st.rosette) : ask.lockedRosette());
   // (and the deep camera is the Pattern's alone)
-  const patZoomMax = () => (onSheet() ? Math.min(ask.patZoomMax(), Math.exp(DEEP_ENTER_LOG_Z)) : ask.patZoomMax());
+  const patZoomMax = () => (onSheet() ? Math.min(ask.patZoomMax(), Math.exp(DEEP_ENTER_LOG_Z)) : ask.patZoomMax()), clampPatZoom = (z) => Math.min(patZoomMax(), ask.clampPatZoom(z));
   const { railUhp, aimedDisc, railAlong, aims, aim, aimKept, aimNow } = parts.aim;
 
   // (the hyperbolic picture's own motion since the Clocks last looked: clocks-view.js tells by it which copy of one

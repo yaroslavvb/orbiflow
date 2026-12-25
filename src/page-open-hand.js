@@ -141,7 +141,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     return more;
   }
   function step(t, dtMs) {
-    const swiping = onSheet(() => disc.step(t, dtMs)), homing = stepHome(t), folding = stepLate(t);
+    // (while no hand is at work nothing is asked of the picture there, and the Pattern keeps the deep camera that he has it in)
+    const swiping = disc.hasHand() || disc.moving() ? onSheet(() => disc.step(t, dtMs)) : disc.step(t, dtMs), homing = stepHome(t), folding = stepLate(t);
     return swiping || homing || folding;
   }
 
