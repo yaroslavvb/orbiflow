@@ -26,7 +26,7 @@ import { filmOf, jetsUp, solvedFilm, solvedAtOnce } from '../helpers/turn-film.m
 // What the film may hold of the card's memory, with its marks and tables: where a mouse is, and under a finger. (∗642 at his iPad's size holds
 // 72.15 MB where the page keeps its finest level: 44 of ink, 8 of flow, 20 of mark, tables and layer. The limit was 72 until Thu 24 Dec 2026, and
 // only a machine too busy for that level came under it.)
-const ROOM = 165e6, ROOM_TOUCH = 86e6;
+const ROOM = 160e6, ROOM_TOUCH = 73e6;
 const bar = (pg) => pg.evaluate(() => {
   const e = document.getElementById('shader-progress');
   if (!e || e.hidden) return { hidden: true, label: '', meta: '' };

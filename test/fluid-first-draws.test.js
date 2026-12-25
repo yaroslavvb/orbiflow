@@ -542,7 +542,8 @@ test('a ball whose fluid runs backwards has the programs of its film with its ow
         }
         // (until the film is shown: the solve begins when the piece has stood a while, and runs under a picture that moves. The zoom window's
         //  programs and the hand's are made in those frames too: a link of each may be asked after, and each is linked by then)
-        const solved = [];
+        const solved = v.frames(1);
+        await new Promise((done) => setTimeout(done, 400));
         for (let i = 0; i < 2400 && films(/^film ballShow/) < 8; i++) solved.push(...v.frames(1));
         assert.ok(films(/^film ballShow/) >= 8, name + ' comes to show its film');
         holds(name + ' solving', solved, { window: true, still: true, links: 3 });

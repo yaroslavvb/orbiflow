@@ -60,7 +60,7 @@ export function turnInkRes(dye, slots, touch) {
 
 /**
  * The ring: one period and a little of the fluid, a picture of its flow and one of its ink each. The flow is that of the jets that blow, for the others
- * to catch, and beside it (zw) the wind, by which the ink is carried from one picture to the next. The newest picture is
+ * to catch. The newest picture is
  * always the fluid as it is now; it stays where a sixth of a second has gone by since the last that stayed. A picture may have its flow alone
  * (while a solve finds the flow the ink stands still). `forgotten()` is told when the film starts again. The ring holds the pictures of one
  * film: on the ball every group has a page of its own size, and those of the last assignment would stand beside this one's.
@@ -84,7 +84,7 @@ function createRing({ gl, createFbo, forgotten }) {
 
   /** A place in the ring, made when its first picture is kept. */
   function place(ctx, i, wrap) {
-    const { internal, format, type, filter } = ctx.dyeFmt;                            // (four numbers of sixteen bits)
+    const { internal, format, type, filter } = ctx.velFmt;
     try {
       ink[i] ||= createFbo(inkRes, inkRes, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, wrap);
       vel[i] ||= createFbo(velRes, velRes, internal, format, type, filter || gl.LINEAR, wrap);
@@ -114,7 +114,7 @@ function createRing({ gl, createFbo, forgotten }) {
      * are read between their own cells, whatever the grid's).
      */
     fit(ctx, turn, wrap, sides) {
-      const n = turnSlots(turn.period), { internal, type } = ctx.dyeFmt, now = `${n}|${wrap}|${internal}|${type}`;
+      const n = turnSlots(turn.period), { internal, type } = ctx.velFmt, now = `${n}|${wrap}|${internal}|${type}`;
       const wantInk = turnInkRes(sides.ink, n, !!(ctx.dev && ctx.dev.isTouch)), wantVel = Math.min(sides.flow, VEL_RES_MAX);
       if (now === key && (count > 0 || (wantInk === inkRes && wantVel === velRes))) return;
       drop();
@@ -140,12 +140,6 @@ function createRing({ gl, createFbo, forgotten }) {
       shots++;
       return true;
     },
-    /** And the wind that was made of it, in the picture's other half. (Where there is none yet the flow is the wind, and stands there already.) */
-    keepWind(ctx, shot, from) {
-      gl.colorMask(false, false, true, true);
-      take(ctx, shot, from, from.vel, vel[newest], velRes, 0);
-      gl.colorMask(true, true, true, true);
-    },
     /** The ink as it is now, for the picture that has the flow of this step. */
     keepInk(ctx, shot, from) {
       if (newest < 0) return;
@@ -166,7 +160,7 @@ function createRing({ gl, createFbo, forgotten }) {
     vel: (i) => vel[i],
 
     lost() { letGo(); forget(); },
-    bytes: () => 4 * inkRes * inkRes * made(ink) + 8 * velRes * velRes * made(vel),
+    bytes: () => 4 * inkRes * inkRes * made(ink) + 4 * velRes * velRes * made(vel),
     /** `full`: the film has its ink, at every moment that may be asked for. */
     stats: () => ({ covered: covered(false), full: covered(true) >= need, need: Number.isFinite(need) ? need : 0, kept: count, slots, inkRes, velRes, shots }),
   };
@@ -350,28 +344,23 @@ export function createTurnGL({ gl, program, createFbo }) {
   /** After the pressure, and only after a far() that gave something. */
   function wind(ctx, turn, domain, keeps) {
     if (!on || !made || stuck || !films) return null;
-    const ball = ballOf(ctx, domain), wrap = wrapOf(gl, domain), from = ball ? ball.source() : { vel: ctx.velFbo.read };
-    if (keeps && !ring.keepFlow(ctx, programFor('shot', ball), from, clock, wrap)) return noRoom();
+    const ball = ballOf(ctx, domain), wrap = wrapOf(gl, domain);
+    if (keeps && !ring.keepFlow(ctx, programFor('shot', ball), ball ? ball.source() : { vel: ctx.velFbo.read }, clock, wrap)) return noRoom();
     if (!baked) return null;
     const now = ring.at(turn, clock, FLOW_AHEAD);
     // (in the first period the ring has some of the mirrored moments and not others: what the film brings comes in anew by degrees after each gap)
     if (!now) { if (ring.comesRound()) misses++; share = 0; return null; }
     if (keeps) { share = Math.min(1, share + (share > 0 ? clamp01(clock - sharedAt) : 1 / 60) / TURN_SOLVE.ramp); sharedAt = clock; }
     const p = programFor('wind', ball), { u } = p, much = share * clamp01(band.flow), SIM = ctx.SIM_RES;
-    let out = null;
-    if (ball) out = ball.wind(p, () => setFlow(u, now, much));
-    else if (fitWind(ctx, wrap)) {
-      gl.useProgram(p.prog);
-      setPartner(u, turn, domain, SIM, domain.kind === 'H' ? lutSim : null);
-      gl.uniform1i(u.uVelocity, ctx.velFbo.read.attach(0));
-      setFlow(u, now, much);
-      if (domain.kind === 'E') { const { A } = turn.flat; gl.uniform4f(u.uGA, A[0], A[1], A[2], A[3]); }
-      ctx.blit(windFbo.fbo, SIM, SIM);
-      out = windFbo;
-    }
-    if (!out) return noRoom();
-    if (keeps) { if (ball) ctx.setVp(0, 0); ring.keepWind(ctx, programFor('shot', ball), { ...from, vel: out }); }
-    return out;
+    if (ball) return ball.wind(p, () => setFlow(u, now, much)) || noRoom();
+    if (!fitWind(ctx, wrap)) return noRoom();
+    gl.useProgram(p.prog);
+    setPartner(u, turn, domain, SIM, domain.kind === 'H' ? lutSim : null);
+    gl.uniform1i(u.uVelocity, ctx.velFbo.read.attach(0));
+    setFlow(u, now, much);
+    if (domain.kind === 'E') { const { A } = turn.flat; gl.uniform4f(u.uGA, A[0], A[1], A[2], A[3]); }
+    ctx.blit(windFbo.fbo, SIM, SIM);
+    return windFbo;
   }
 
   function inkStep(ctx, turn, domain, keeps) {

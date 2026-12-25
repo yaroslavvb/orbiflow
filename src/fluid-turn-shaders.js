@@ -28,7 +28,7 @@ vec2 pageRolled(vec2 at, vec3 v) { vec2 s = pageIn(at); float z = 1.0 - dot(s, s
 vec3 pageFlow(vec2 at, vec2 a) { vec2 s = pageIn(at); float k = dot(s, a); return vec3(a - k * s, -k * sqrt(2.0 - dot(s, s))); }
 `;
 
-/** A picture for the ring: the fluid as it is, at the ring's own size; the ink by its cube root, so that eight bits hold its faint ends, and a flow twice over (fluid-turn-gl.js, keepWind). */
+/** A picture for the ring: the fluid as it is, at the ring's own size; the ink by its cube root, so that eight bits hold its faint ends. */
 const TURN_SHOT_FS = `${GLSL_HEAD}
 uniform sampler2D uSrc;
 uniform int uRes;
@@ -36,7 +36,7 @@ uniform float uEnc;
 out vec4 o;
 void main() {
   vec4 c = texture(uSrc, gl_FragCoord.xy / float(uRes));
-  o = uEnc > 0.5 ? pow(max(c, vec4(0.0)), vec4(1.0 / 3.0)) : c.xyxy;
+  o = uEnc > 0.5 ? pow(max(c, vec4(0.0)), vec4(1.0 / 3.0)) : c;
 }`;
 
 /**
@@ -60,8 +60,7 @@ void main() {
       + textureLod(uSrc, uFrom * pageDir(s + vec2(h.x, -h.y)), 0.0) + textureLod(uSrc, uFrom * pageDir(s - h), 0.0);
     o = pow(max(0.25 * c, vec4(0.0)), vec4(1.0 / 3.0));
   } else {
-    o.xy = uPace * pageRolled(s, textureLod(uSrc, uFrom * pageDir(s), 0.0).xyz * uFrom);
-    o.zw = o.xy;
+    o = vec4(uPace * pageRolled(s, textureLod(uSrc, uFrom * pageDir(s), 0.0).xyz * uFrom), 0.0, 1.0);
   }
 }`;
 
@@ -117,9 +116,11 @@ void main() {
 }`;
 
 /**
- * The layer: the film's ink at every place of the grid, each kept picture carried along the film's wind to the
+ * The layer: the film's ink at every place of the grid, each kept picture carried along the film's flow to the
  * film's time (at a nozzle as it stands: film), carried over by ρ and its inks turned. It is a picture of its own;
- * nothing of it goes into the fluid.
+ * nothing of it goes into the fluid. (It was the wind that carried that ink. A ring that kept the wind too was tried, Fri 25 Dec 2026: read place by
+ * place on an M5's card the picture half way between two of the film's was no nearer to the law, 6.3 to 14.4 of 255 beside 6.2 to 14.3, and on a
+ * phone's grid the nozzles of `*642` flickered again.)
  */
 const TURN_LAYER_FS = GLSL_HDR + `
 uniform sampler2D uIA, uIB, uVA, uVB, uIA2, uIB2, uVA2, uVB2;
@@ -141,20 +142,19 @@ vec2 carried(vec2 x, float t, vec2 m, vec2 v) {
     ? vec2(uInv.x * v.x + uInv.y * v.y, uInv.z * v.x + uInv.w * v.y)
     : v / (2.0 * uDomHalf * lamH(clamp(m, 0.0, 1.0), uDomCenter, uDomHalf)));
 }
-// (by the wind, which carried it: beside the flow of the jets that blow, a picture has that)
-vec2 windAt(sampler2D a, sampler2D b, vec2 x, float k) { return mix(texture(a, x).zw, texture(b, x).zw, k); }
+vec2 flowAt(sampler2D a, sampler2D b, vec2 x, float k) { return mix(texture(a, x).xy, texture(b, x).xy, k); }
 float apart(vec4 a, vec4 b) { vec4 d = a - b; float s = dot(d, d); return s * s; }
 // The film at the place x and a time between the pictures A and B: t = (how far from A to B, seconds since A, seconds
-// to B). The ink now at x stood, at A's time, where the wind of the time between brings it from; and will stand, at
+// to B). The ink now at x stood, at A's time, where the flow of the time between brings it from; and will stand, at
 // B's, where it carries it to. Two short steps each way (the midpoint rule).
 // But ink comes out of a nozzle on the spot, and not from behind it. There the two pictures are far apart once they are
 // carried and alike as they stand, so there they are shown as they stand, or the nozzle fades between any two of them.
 // A thin thread that goes by between the two is on neither as it stands: more ink in the carried ones speaks for them.
 vec4 film(sampler2D ia, sampler2D ib, sampler2D va, sampler2D vb, vec2 x, vec3 t) {
   float ka = 0.5 * t.x, kb = 0.5 + 0.5 * t.x;
-  vec2 fa = texture(va, x).zw, fb = texture(vb, x).zw;
-  vec2 xm = carried(x, -0.5 * t.y, x, mix(fa, fb, ka)), xa = carried(x, -t.y, xm, windAt(va, vb, xm, ka));
-  vec2 xn = carried(x, 0.5 * t.z, x, mix(fa, fb, kb)), xb = carried(x, t.z, xn, windAt(va, vb, xn, kb));
+  vec2 fa = texture(va, x).xy, fb = texture(vb, x).xy;
+  vec2 xm = carried(x, -0.5 * t.y, x, mix(fa, fb, ka)), xa = carried(x, -t.y, xm, flowAt(va, vb, xm, ka));
+  vec2 xn = carried(x, 0.5 * t.z, x, mix(fa, fb, kb)), xb = carried(x, t.z, xn, flowAt(va, vb, xn, kb));
   vec4 a = dec(texture(ia, xa)), b = dec(texture(ib, xb)), a0 = dec(texture(ia, x)), b0 = dec(texture(ib, x));
   float k = clamp(t.x, 0.0, 1.0), moved = apart(a, b);
   float still = moved / (moved + apart(a0, b0) + 0.03 * apart(max(a + b, a0 + b0), a0 + b0) + 1e-4);
@@ -280,12 +280,12 @@ uniform float uGain;`,
 const program = (fs, into) => Object.freeze([QUAD_VS, fs, Object.freeze({ into })]);
 export const TURN_PROGRAMS = Object.freeze({
   ...FAR_PROGRAMS,
-  shot: program(TURN_SHOT_FS, 'shown dye'),
+  shot: program(TURN_SHOT_FS, 'shown vel'),
   wind: program(TURN_WIND_FS, 'vel'),
   layer: program(TURN_LAYER_FS, 'dye'),
   strong: program(TURN_STRONG_FS, 'vel'),
   show: program(TURN_SHOW_FS, 'dye'),
-  pageShot: program(TURN_PAGE_SHOT_FS, 'shown dye'),
+  pageShot: program(TURN_PAGE_SHOT_FS, 'shown vel'),
   pageStrong: program(TURN_PAGE_STRONG_FS, 'vel'),
   // (for passes of one, three and six faces of the ball: the card and the flags say which)
   ...Object.fromEntries([1, 3, 6].flatMap((w) => [
