@@ -117,13 +117,13 @@ test('how the picture lay a part of a step ago: as now, as in the picture before
   });
 });
 
-test('the first step of a hand, and the last one of its way back, are steps like any other', () => {
+test('the first step of a hand is a step like any other, and where its part is dropped the picture stands', () => {
+  // (it is dropped where the picture is home, and where the way sets out from the end as the Pattern stands there: one picture was smeared along 260 px for that)
   for (const kappa of KAPPAS) {
     const M = slide(kappa, 0.2, 1), before = stood(kappa), hand = moved(null, M, before), none = { hand: null, zoom: before.zoom, off: before.off }, on = { ...none, hand };
-    for (const [was, now, one, two] of [[none, on, I3, PLANES[kappa].inv(M)], [on, none, M, mul(M, M)]]) {
-      const lay = between(was, now, kappa);
-      same(lay(1).hand.by, one, NAMED[kappa]); same(lay(2).hand.by, two, NAMED[kappa]); assert.deepEqual(lay(1).hand.goes, before.goes);
-    }
+    const lay = between(none, on, kappa);
+    same(lay(1).hand.by, I3, NAMED[kappa]); same(lay(2).hand.by, PLANES[kappa].inv(M), NAMED[kappa]); assert.deepEqual(lay(1).hand.goes, before.goes);
+    assert.equal(between(on, none, kappa), null, NAMED[kappa]);
   }
 });
 

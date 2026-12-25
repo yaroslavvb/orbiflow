@@ -12,7 +12,7 @@ import { AREA } from './euclidean.js';
 import { commaIn } from './open-comma.js';
 import { openCopies } from './open-copies.js';
 import { edgesOf } from './open-edges.js';
-import { flatCamera, flatCopies } from './open-flat.js';
+import { flatCamera, flatCopies, slidAway } from './open-flat.js';
 import { createRails } from './open-rims.js';
 import { whole } from './in-steps.js';
 import { I3, PLANES, apply, mul } from './three-planes.js';
@@ -75,7 +75,14 @@ function stripCopies(L, h, fit, frame, back) {
   const ring = [[0, 0], [L, 0], [L, h], [0, h]].map(([x, y]) => apply(frame, [x, y, 1])), copiesTo = (far) => openCopies({ plane: PLANES[0], sides, mirrors, ring, reach: far }, function* () {});
   let copies = null, rest = null;
   const own = (g) => g && mul(back, mul(g, frame)), all = () => copies ?? (copies = whole(flatCopies({ size: fit, copiesTo })), rest = Array.from({ length: copies.count }, (_, i) => ({ g: copies.at(i, 1), own: i ? own(copies.at(i, 1)) : I3 })), copies);
+  let about = null;
   return {
+    /** (told in the tile's own frame, and back in the strip's) */
+    roundTo(mid) {
+      const found = all().roundTo(apply(frame, mid));
+      if (about?.of !== found) { const more = Array.from({ length: found.count - copies.count }, (_, i) => own(found.at(copies.count + i))); about = { of: found, count: found.count, at: (i) => (i < copies.count ? rest[i].own : more[i - copies.count]), depth: found.depth }; }
+      return about;
+    },
     get count() { return all().count; }, get steps() { return all().steps; }, depth: (i) => all().depth(i), landed: (tile) => all().landed(tile),
     at: (i, tile) => { const g = all().at(i, tile); return g === rest[i]?.g ? rest[i].own : own(g); },
   };
@@ -92,7 +99,7 @@ export function createCylinder(model, near = (V) => V, hand = null) {
   const { frame, back, ...body } = bodyOf(L, h, fit, flip), angle = Math.atan2(goes[3], goes[0]), way = flatCamera(fit, mul(goes, back), angle);
   // (the strip is already turned as it will lie there: the figure makes that turn as it opens)
   // (side: it rolls out with its outside to the eye, and a copy that comes over a mirror shows the other)
-  return { ...body, camera: (tile, end) => (tile >= 1 ? goes : mul(way(tile, end), frame)), view, goes, turn: angle, side: 1, turns: true };
+  return { ...body, camera: (tile, end) => (tile >= 1 ? goes : mul(way(tile, end), frame)), view, goes, turn: angle, side: 1, turns: true, ...(hand && { whole: () => slidAway(body.copies, view) }) };
 }
 
 /** The border of the strip, as open-sheet.js tells that of a sheet: along the one mirror, up the cut, back along the other and down. Its corners are all that a copy's edges need. */

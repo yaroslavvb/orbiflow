@@ -603,13 +603,14 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     const alone = !!shape.fades && !f.disc && (plain || !!wear?.on), beside = !!shape.fades && !f.disc && !alone;
     // (at the end: the copies whose edges are drawn, of a small tile a net of thousands; and those that are drawn themselves, where the whole print is on no one sheet)
     const last = f.ball && tile >= LANDS[-1], all = f.full || last || frame.lines, net = (all && shape.net?.(f.mid)) || null, whole = all && !(net && !plain) ? shape.whole?.(f.mid) ?? shape.copies : null;
-    const comes = f.full && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1, late = f.disc ? comes : 1;
-    const soon = plain && f.disc ? smooth((tile - RUNS_OUT) / (ALL_OUT - RUNS_OUT)) : late, more = plain && f.disc && !all && soon > 0 ? shape.whole?.(f.mid) : null;
+    // (gathers: may the pane lack some of those that were planned round the tile? In the hyperbolic plane it does, and on the flat one where a hand has slid that)
+    const gathers = f.disc || (!f.ball && !!frame.hand), comes = f.full && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1, late = gathers ? comes : 1;
+    const soon = plain && gathers ? smooth((tile - RUNS_OUT) / (ALL_OUT - RUNS_OUT)) : late, more = plain && gathers && !all && soon > 0 ? shape.whole?.(f.mid) : null;
     // (past the waists of its funnels nothing of the ring is seen that comes out from under the last copies; and the bells that the copies have there go when all of those are at rest, with the edges on them)
     if (pen && f.full && f.disc) pen.bells = 1 - comes;
     // (past the waist of a funnel no copy lies, however many there are, nor beside a strip: what the pattern has there comes up over the last picture of them. Beside a strip of stones that is their
-    // ground, and until Thu 24 Dec 2026 a third of the pane went black at a stroke)
-    const past = comes < 1 && (f.disc ? shape.edges?.goesOn : beside);
+    // ground, and until Thu 24 Dec 2026 a third of the pane went black at a stroke. And a hand may have the picture so much smaller, or so far off, that the copies do not fill the pane)
+    const past = comes < 1 && (f.disc ? shape.edges?.goesOn : beside || !!frame.hand);
     const edging = (over, share) => { if (told) told.lined = true; edges.onCopies(pen, shape, f.camera, share, over, over ? net ?? whole : shape.copies, late); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
     gl.useProgram(p); common(program);
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper

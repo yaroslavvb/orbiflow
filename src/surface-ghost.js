@@ -1,5 +1,5 @@
-// surface-ghost.js — the ghosts of a turn in the 3D panes (the Surface, Unfold, Zip it up): how far the picture went
-// since the frame before, and what of that way its renderer exposed.
+// surface-ghost.js — the ghosts of a turn in the 3D panes (the Surface, Unfold, Zip it up), and of a slide where the Surface
+// lies open flat: how far the picture went since the frame before, and what of that way its renderer exposed.
 //   createSurfaceGhosts({ … })    the page's own panes: frame(t, pace) after each picture of theirs, reset() when they rest,
 //                                 takeStep() for the meter's look at that picture
 
@@ -49,8 +49,8 @@ export function guestExposure(view) {
 }
 
 /**
- * The Surface averages a row of camera pictures with equal weights. Its renderer reports how many
- * samples contributed across the entire exposure, including any gather along the motion hull.
+ * The Surface averages a row of camera pictures with equal weights, and one that lies open flat ('flat') the pictures of a
+ * slide. Its renderer reports how many samples contributed across the entire exposure, including any gather along the motion hull.
  * A guest pane's renderer gives the distance between its moments, so the taps
  * are the meter's step over that distance and the model's gap is the renderer's own: close moments
  * (1 CSS px) cover the step, and a cap that left them further apart is counted as the comb it leaves.
@@ -58,7 +58,7 @@ export function guestExposure(view) {
  * two-pass case.
  */
 export function ghostExposureFields(snap, stepPx) {
-  const surface = snap?.paneKey === 'gl3';
+  const surface = snap?.paneKey === 'gl3' || snap?.paneKey === 'flat';
   const box = surface && snap.blurSamples !== undefined && snap.blurSteps !== undefined;
   // A single picture without a motion hull is sharp. Reject invalid lengths and densities
   // outside the telemetry contract before dividing, even if the renderer flagged a smear.
@@ -120,9 +120,11 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
     const b3 = stage.blurInfo?.();
     // A saved eye can turn behind flat printed tiles. Drop both ends of
     // that camera interval, including the first frame on the way back.
-    if (b3?.screenFixed) return null;
+    // (There a hand slides the picture, since Thu 24 Dec 2026: page-open-hand.js. How far it went is the stage's to say)
+    const slid = b3?.screenFixed ? stage.slid?.() ?? null : null;
+    if (b3?.screenFixed && !slid) return null;
     return {
-      paneKey: 'gl3', q: cam.q.slice(), zoom: Number(cam.zoom) || 1, margin: cam.margin || 1.02,
+      paneKey: slid ? 'flat' : 'gl3', slid, q: cam.q.slice(), zoom: Number(cam.zoom) || 1, margin: cam.margin || 1.02,
       w: rect?.width > 0 ? rect.width : cssSize(c3El, rect).w, h: rect?.height > 0 ? rect.height : cssSize(c3El, rect).h,
       blurActive: !!b3?.blurActive, blurTaps: Number(b3?.taps) || 0, blurSteps: b3?.steps, blurSamples: b3?.samples,
       // gl3 reports a single sample per camera pose when it couldn't
@@ -141,10 +143,11 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
   const reset = () => { last = null; };
   /** How far the picture just told went from the one before it, however long that stood (null: nobody can say); once. For the look at the Surface. */
   const takeStep = () => { const s = step; step = null; return s; };
+  const stepOf = (was, now) => now.slid || compute3dGhostStep(was, now);
 
   function frame(t, pace = null) {
     const from = last, eye = eyeNow();
-    step = eye && seen?.paneKey === eye.paneKey ? compute3dGhostStep(seen, eye) : null;
+    step = eye && seen?.paneKey === eye.paneKey ? stepOf(seen, eye) : null;
     last = seen = eye;
     if (!eye) return;
     const now = Number.isFinite(t) ? t : nowMs();
@@ -153,8 +156,9 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
     const dtMs = pace && Number.isFinite(pace.stepSec) && pace.stepSec > 0
       ? pace.stepSec * 1000
       : Math.max(4, Math.min(250, now - from.t));
-    const { stepPx, zoomPx } = compute3dGhostStep(from, eye);
-    if (!(stepPx > 0.1)) return;
+    const { stepPx, zoomPx } = stepOf(from, eye);
+    // (where a hand has slid all of it out of the pane there is nothing to be seen twice)
+    if (!(stepPx > 0.1) || eye.slid?.away) return;
     tell.ghost({ stepPx, zoomPx, t: now, dtMs, drawHz: syncMon.drawHz() || 60 }, {
       unblurredMarks: false, ...ghostExposureFields(eye, stepPx), missingGather: eye.missingGather,
       spanPx: Math.min(eye.w > 0 ? eye.w : 800, eye.h > 0 ? eye.h : 600),

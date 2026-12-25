@@ -19,8 +19,8 @@ import { pan, shift, fence, forgetCam, refreshView, cuspDepth, CUSP_DEPTH_MAX, C
 import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
 import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
 import { euclidZoomEnd, isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
-import { zoomToward } from './chart-common.js';
-import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, ORIGIN } from './hyp.js';
+import { zoomToward, ZOOM_MAX } from './chart-common.js';
+import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, rot, tx, ORIGIN } from './hyp.js';
 import { funnelAt, funnelled } from './tree.js';
 import { transpose3, wrapPi } from './gl-math.js';
 import { atMost } from './release.js';
@@ -51,6 +51,16 @@ function halfOf(step) {
   return step.F ? partStep(step, step.d / 2) : null;
 }
 
+/** So far the hyperbolic plane goes in one step at the most. The tile that its middle comes to is looked for from the last one, and after a step of six and a half it was not found on 22222: the picture stayed where it was. */
+const STRIDE = 2;
+/** The motion M in steps no longer than that: all of its turn with the first, and straight on. */
+export function stridesOf(M) {
+  const far = Math.asinh(Math.hypot(M[2], M[5])), n = Math.ceil(far / STRIDE);
+  if (n < 2) return [M];
+  const way = Math.atan2(M[5], M[2]), S = mul(mul(rot(way), tx(far / n)), rot(-way));
+  return [mul(S, rot(Math.atan2(M[3] - M[1], M[0] + M[4]))), ...new Array(n - 1).fill(S)];
+}
+
 export function createPageCamera({ page, ask, parts }) {
   const { fluid, disc, pane: { pane } } = parts;
   const { patZoomMin } = ask;
@@ -58,8 +68,8 @@ export function createPageCamera({ page, ask, parts }) {
   const onSheet = () => !!page.hand.onSheet, chartKind = () => (onSheet() ? 'disc' : page.view.chartKind);
   const activeSphereChart = () => (onSheet() ? 'globe' : ask.activeSphereChart()), activeEuclidChart = () => (onSheet() ? 'plane' : ask.activeEuclidChart());
   const lockedRosette = () => (onSheet() ? isRosette(page.view.m) && rosetteLocked(page.view.m.st.rosette) : ask.lockedRosette());
-  // (and the deep camera is the Pattern's alone)
-  const patZoomMax = () => (onSheet() ? Math.min(ask.patZoomMax(), Math.exp(DEEP_ENTER_LOG_Z)) : ask.patZoomMax()), clampPatZoom = (z) => Math.min(patZoomMax(), ask.clampPatZoom(z));
+  // (and the deep camera is the Pattern's alone, and so is what Riemann's sphere has beyond the plane's nearest: torus-print.js, endOf)
+  const patZoomMax = () => (onSheet() ? Math.min(ask.patZoomMax(), page.view.m.kind === 'E' ? ZOOM_MAX : Math.exp(DEEP_ENTER_LOG_Z)) : ask.patZoomMax()), clampPatZoom = (z) => Math.min(patZoomMax(), ask.clampPatZoom(z));
   const { railUhp, aimedDisc, railAlong, aims, aim, aimKept, aimNow } = parts.aim;
 
   // (the hyperbolic picture's own motion since the Clocks last looked: clocks-view.js tells by it which copy of one
@@ -396,10 +406,10 @@ export function createPageCamera({ page, ask, parts }) {
     return m.st.view.every(Number.isFinite) && placed(m);
   }
 
-  /** The whole picture goes by the motion M, whatever asks for it: as an open tile comes back to where it lay before a hand (page-open-hand.js). */
+  /** The whole picture goes by the motion M, whatever asks for it: as an open tile comes back to where it lay before a hand, and as an address has one slid (page-open-hand.js). */
   function carryBy(M) {
     const { kind } = page.view.m;
-    if (kind === 'H') { moveStep({ S: M, allowExcursion: true }, 0, true, true); page.view.home = ORIGIN.slice(); return; }
+    if (kind === 'H') { for (const S of stridesOf(M)) moveStep({ S, allowExcursion: true }, 0, true, true); page.view.home = ORIGIN.slice(); return; }
     if (kind === 'S') { turnPattern([0, 0, 1], 1, true, false, M); return; }
     const { st } = page.view.m, at = (q) => [M[0] * q[0] + M[1] * q[1] + M[2], M[3] * q[0] + M[4] * q[1] + M[5], 1];
     carryMarksFlat(at);

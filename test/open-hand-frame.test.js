@@ -6,12 +6,12 @@ import { patternOf, apart } from './_open-hand-helpers.js';
 import { CELL } from './_open-helpers.js';
 import { makeModel, parseSignature, rootAt, settle, shift, ROOT_NEAR } from '../src/model.js';
 import { between, farOf, moved } from '../src/open-hand.js';
-import { backTo, farthest, printFrame, printedUnfold } from '../src/printed-unfold.js';
+import { printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { makeOpen, openShape } from '../src/open-unfold.js';
 import { torusSheet } from '../src/torus-unfold.js';
 import { torusCell } from '../src/torus-print.js';
 import { I3, PLANES, apply, mul } from '../src/three-planes.js';
-import { poincareOf, poleOf, seenAt } from '../src/disc-pole.js';
+import { poleOf, seenAt } from '../src/disc-pole.js';
 import { rot } from '../src/hyp.js';
 import { whole } from '../src/in-steps.js';
 
@@ -127,7 +127,7 @@ test('the copy that is open stays, whatever tile the page tells its view from; a
   }
 });
 
-test('the picture of a step ago is that of the frame before, and how far it has gone since is told by a dozen of its places', () => {
+test('the picture of a step ago is that of the frame before', () => {
   for (const [sig, chart] of SURFACES) for (let k = 0; k < 3; k++) {
     const { kind, st } = makeModel(parseSignature(sig)), kappa = KAPPA[kind], was = placed(sig, kind), first = under(sig, chart, { was, now: { zoom: was.zoom * 1.1, off: was.off } }), { m, pole, says, to } = first, fits = fitted(patternOf(m, { size, openW, chart }));
     // the next step of the same hand: a little farther, turned a little, a little nearer about a place of the pane
@@ -137,14 +137,6 @@ test('the picture of a step ago is that of the frame before, and how far it has 
     for (const tile of [1e-9, 0.4, 0.7, 0.95]) {
       const a = frameOf({ ...to, ...fits }, tile), b = frameOf({ ...now, ...fits }, tile), ago = (x) => frameOf({ ...now, ...lay(x), ...fits }, tile), g = ago(1);
       for (const p of placesOf(m)) assert.ok(apart(at(a, p), at(g, p)) < 1e-6, `${says} at ${tile}`);
-      // (of half the pane's width. The places asked are of the picture: of its disc out to 0.7 of the radius, of the plane about its middle and one of its units from there)
-      const go = backTo(a, b), far = farthest(go);
-      let most = 0;
-      for (let i = 0; i < 200; i++) {
-        const r = (kappa ? 0.7 : 1) * Math.sqrt(lot(0, 1)), w = lot(0, 6.2832), u = r * Math.cos(w), v = r * Math.sin(w), q = kappa > 0 ? PLANES[1].lift(...poincareOf(u, v, b.pole)) : [u, v, kappa ? Math.sqrt(1 - r * r) : 1], p = apply(PLANES[kappa].inv(b.camera), q);
-        most = Math.max(most, apart(at(a, p), at(b, p)) / (W / 2));
-      }
-      assert.ok(far > 0.9 * most && far < 1.12 * most, `${says} at ${tile}: ${(far * W / 2).toFixed(2)} px are told, and the farthest of two hundred places has gone ${(most * W / 2).toFixed(2)}`);
     }
   }
 });

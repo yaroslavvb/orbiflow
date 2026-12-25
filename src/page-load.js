@@ -244,6 +244,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     letGo(look, card);
     takePath(look, model);
     const surfaceWas = page.view.m ? sigText(page.view.m) : null;
+    if (look?.colorPerm) model.st.colorPerm = look.colorPerm;
     page.view.m = model;
 
     // the picture
@@ -294,7 +295,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
 
     // what an address opened over it, and what was going goes on
     if (look && look.zip !== null) parts.guests.zipUp(look.zip, true); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
-    if (!(look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) && parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
+    if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { if (look.hand) parts.openHand.put(look.hand); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
     if (!(keepGo && parts.play.takeUp(keepGo))) { parts.url.address(); page.pane.dirty2 = page.pane.dirty3 = true; request(); }
     parts.meters.viewChanged('orbifold');
     parts.playWarm.schedulePlayWarm(420);

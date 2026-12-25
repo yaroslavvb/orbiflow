@@ -19,6 +19,7 @@
 //   S.keepLast(moving, goes)  what stands there is to give way to other pictures of the figure, and (moving) to another pane: not at a stroke;  S.dropLast()  it is, after all
 //   S.card()                  the class of the graphics card (device-profile.js)
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
+//   S.slid()                  how a hand has what lies open, and how far it took it in that frame; null: nothing lies open there
 //   S.warm(torus)             a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more
 //   S.awaiting()              the figure to be drawn waits for its programs, and the canvas shows what it showed
 //   S.parting()               the pieces of a shape that is cut go apart, or together, in the picture that is shown
@@ -48,7 +49,7 @@ import { wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
-import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
+import { backTo, clearOf, farthest, hasMiddle, isInPane, printFrame } from './printed-unfold.js';
 import { between } from './open-hand.js';
 import { wallOf } from './open-wall.js';
 import { exposureSteps } from './exposure.js';
@@ -208,7 +209,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   Object.defineProperty(S, 'q', { enumerable: false, get: () => turner.q.slice() });
   // (with no WebGL, or shaders that will not compile, the page still asks these of the stage)
   S.rect = () => ({ left: 0, top: 0, width: 2, height: 2 }); S.wheeling = S.awaiting = S.parting = () => false; S.invalidateRect = () => {};
-  S.blurInfo = () => ({ ok: false, blurActive: false, travel: 0, taps: 0, shutter: 0, draws: 0, smears: 0 }); S.setMotion = S.sheetSeen = () => null;
+  S.blurInfo = () => ({ ok: false, blurActive: false, travel: 0, taps: 0, shutter: 0, draws: 0, smears: 0 }); S.setMotion = S.sheetSeen = S.slid = () => null;
   S.loopState = () => ({ wantTick: false, dirty: false, animating: false, autonomous: false, smeared: false, grace: false, shaping: false });
   S.tick = () => false;
   S.stop = () => {};
@@ -417,8 +418,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (a slide of the pattern moves the print on the same mesh)
     if (bodyOf(journey) !== bodyOf(torusUnfold)) meshDirty = true;
     if (cutBare(journey) !== cutBare(torusUnfold)) { meshDirty = true; laidBody = null; }
-    // (and a hand that slides what lies open, and its run, move all of it: page-open-hand.js)
-    if (journey?.t !== torusUnfold?.t || journey?.tile !== torusUnfold?.tile || journey?.hand !== torusUnfold?.hand) openedOn = true;
+    // (what a hand does with what lies open is none of it: S.slid)
+    if (journey?.t !== torusUnfold?.t || journey?.tile !== torusUnfold?.tile) openedOn = true;
     const flat = screenFixed();
     torusUnfold = journey;
     // (what still ran on of a hand's turn was the figure's, and there is none to be turned)
@@ -463,15 +464,16 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function letGo() { kept = null; lastPicture?.drop(); }
   /** How the open tile and its copies lie in the picture: flat, in one plane, disc or globe. null while nothing of that is there. */
   const lies = () => (screenFixed() ? printFrame(torusUnfold, rectW, rectH, openW) : null);
+  /** And as they are seen there. (The tile alone is as large as it is with its first copies, which its own frame does not say: gl3-printed.js) so: what of it is to be otherwise */
+  const liesSeen = (so = null) => (screenFixed() ? printFrame({ ...torusUnfold, tile: torusUnfold.tile || 1e-9, ...so }, rectW, rectH, openW) : null);
   /**
    * Where their picture stands on the page, for a hand on it (page-open-hand.js): the pane, px of the window; the picture's middle in that; the radius of its disc or its globe, px; and the disc's name.
    * wall: how much farther a hand may take it, px, and what is wanting where it has taken it too far, by more than is given it (open-wall.js); null where none has a part in it
    */
   S.sheetSeen = (given = 0) => {
     getRect();
-    // (the tile alone is as large as it is with its first copies, which its own frame does not say: gl3-printed.js)
-    const now = screenFixed() ? { ...torusUnfold, tile: torusUnfold.tile || 1e-9 } : null, f = now && printFrame(now, rectW, rectH, openW), { hand } = now ?? {};
-    const wall = hand ? wallOf(now.shape, now.tile, f, printFrame({ ...now, hand: null, zoom: hand.zoom, off: hand.off }, rectW, rectH, openW), given) : null;
+    const f = liesSeen(), hand = f && torusUnfold.hand;
+    const wall = hand ? wallOf(torusUnfold.shape, torusUnfold.tile || 1e-9, f, liesSeen({ hand: null, zoom: hand.zoom, off: hand.off }), given) : null;
     if (wall) wall.room *= rectW / 2;
     return f && { wall, left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, chart: f.pole ? 'disc' : 'klein' };
   };
@@ -652,7 +654,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.torusSampling = () => cam && S.pose?.model === 'torus' && tileWidth && tileHeight &&
     (!torusUnfold || torusUnfold.t === 1) ? { vp: cam.VP, width: tileWidth, height: tileHeight } : null;
   /** And of a printed figure, closed, that wears a picture: its corners as they stand, and the frame that says where each is read (fidelity-printed.js). null where it wears none. */
-  S.printSampling = () => (cam && tileSide > 0 && !wear?.on && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0
+  S.printSampling = () => (tileSide > 0 && !wear?.on && last?.lay?.hand ? { lies: last.lay.lies, frame: torusUnfold, size: tileSide } : cam && tileSide > 0 && !wear?.on && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0
     ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide } : null);
   /** css px of a world point, and its depth along the view; null behind the eye */
   function project(p) {
@@ -799,11 +801,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // at once when the canvas changes its size or the page sets the shutter anew.
   const guard = createGuard();
   const SMEAR_MIN = 0.35, STEP = 4;   // px: the least way that is smeared; and (css px) the way to each further moment drawn
-  const BENDS = 32;                   // (css px) the same for a slide in the hyperbolic plane
+  const BENDS = 32, APART = 1.6;      // (css px) the same for a slide in the hyperbolic plane; (canvas px) so far apart the gather's taps may lie on a slide's way
   let shape = 0;                // a number that changes when the figure's own shape does (rebuildMesh)
   let last = null, ref = null;  // the eye at the latest frame drawn, and at the latest frame drawn before this one's time
   let smeared = false, warm = true, probe = null, draws = 0, smears = 0, lastFar = 0, lastTaps = 0, lastK = 0, lastSmall = false;
   let lastSteps = 0, lastSamples = 0;
+  let slid = null;              // how a hand has taken what lies open since the frame before (slidSince)
   let swift = false;            // is the turn too fast for the larger picture of a moment (blur3.js, tooSwift)
   let coarse = false, before = null;   // (coarse: is the turn drawn small now; before: how the frame before this one was smeared, if it was, and came by the clock)
   /** The furthest that anything on the sphere the figure is framed by goes on the screen between two eyes (canvas px). */
@@ -1261,7 +1264,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
   /** A frame with no figure drawn in it: the next to have one is sharp, with no smear from where the eye was. */
   function noFigure() {
-    last = ref = null; smeared = coarse = false; probe = null;
+    last = ref = slid = null; smeared = coarse = false; probe = null;
     S.times.meshMs = 0; S.times.drawMs = 0; S.times.labelMs = 0;
   }
   /** The figure sharp on the canvas, as the eye stands now. */
@@ -1345,26 +1348,60 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return shut;
   }
   /**
+   * How a hand has taken what lies open since it lay as `was`: { lying: how it lay x of that way ago, gone: how far any of it has gone in so much of it, CSS px, step: and in all of it, nearer: the logarithm of how much nearer it was
+   * brought, or farther away }; null where it has not. (What the way itself moves meanwhile is none of it)
+   */
+  function slidSince(was) {
+    // (at the end the Pattern itself is moved, under the edges of its tiles, and those are sharp)
+    const now = torusUnfold, moves = was && !now.lines && screenFixed() && was.mesh === now.shape.mesh ? between(was, now, now.shape.kappa ?? 0) : null;   // (o and ∗∗ do not say it: they are flat)
+    if (!moves) return null;
+    const lying = (x) => ({ ...now, ...moves(x) }), at = (x) => printFrame(lying(x), rectW, rectH, openW), gone = (x) => (farthest(backTo(at(x), at(0))) * rectW) / 2;
+    return { lying, gone, step: gone(1), nearer: Math.abs(Math.log(now.zoom / was.zoom)) };
+  }
+  /**
+   * What the page's meters ask of what lies open (surface-ghost.js, surface-quality.js); null: nothing does.
+   *   stepPx, zoomPx  how far a hand took it since the frame before, and how far of that by a zoom, CSS px, whether the shutter was open or not
+   *   wentPx          how far it went in all, whatever moved it: the way of Unfold too, and what should have moved nothing
+   *   away            a hand has slid all of it out of the pane;  aside: the tile's own middle at the least, and what is left there may be next to nothing
+   * One flick toward the disc's rim takes it 17 units of the plane away, where two motions have no digit left to tell a third by: nothing is told of it there, and it is away.
+   */
+  const FAR_OUT = 1e6, GONE = Object.freeze({ stepPx: 0, zoomPx: 0, wentPx: 0, away: true, aside: true });
+  S.slid = () => {
+    if (!last?.lay) return null;
+    if ([last, ref].some((frame) => frame?.lay?.hand?.by[8] > FAR_OUT)) return GONE;
+    // (in a pane of another size, or with another room beside the panel, it stands elsewhere of right)
+    const { lay, w, h } = last, was = ref?.lay?.mesh === lay.mesh && ref.w === w && ref.h === h && ref.lay.openW === lay.openW ? ref.lay.lies : null;
+    return {
+      stepPx: slid?.step ?? 0, zoomPx: slid ? (slid.nearer * Math.min(rectW, rectH)) / 2 : 0,
+      get wentPx() {
+        // (a print that plays there asks this of every picture, and mostly nothing has moved)
+        const all = ({ x, y, shift, camera }) => [x, y, ...shift, ...camera], now = all(lay.lies), way = !was || all(was).every((v, i) => v === now[i]) ? null : backTo(was, lay.lies);
+        return way ? (farthest(way) * rectW) / 2 : 0;
+      },
+      get away() { return !!lay.hand && !isInPane(lay.lies, torusUnfold.shape, torusUnfold.tile); },
+      get aside() { return !!lay.hand && !hasMiddle(lay.lies); },
+    };
+  };
+  /**
    * The shutter, where a hand slides what lies open (page-open-hand.js): the picture is flat, and each place of it has a way of its own on the screen, which is known (printed-unfold.js, backTo). It is open as long
    * as the Pattern's is at the end (exposure.js), and has as many moments as for a turn of the figure. What the way itself moves meanwhile, the copies that come and the picture that draws back, is sharp as ever.
    * → { lying: how it lay x steps ago, steps, step: how far any of it went in one, CSS px, far: and in all of them, canvas px, K, taps, small }; null: it is drawn sharp
    */
-  function openOnSlide(pace) {
-    const now = torusUnfold, was = ref?.lay, w = canvas.width, h = canvas.height;
-    if (!was || !lastPicture || !blur.ok || !screenFixed() || ref.w !== w || ref.h !== h || was.mesh !== now.shape.mesh) return null;
-    const { shutter } = pacer.getConfig(), moves = shutter > 0 ? between(was, now, now.shape.kappa ?? 0) : null;   // (o and ∗∗ do not say it: they are flat)
-    if (!moves) return null;
-    const lying = (x) => ({ ...now, ...moves(x) }), gone = (x) => farthest(backTo(printFrame(lying(x), rectW, rectH, openW), printFrame(lying(0), rectW, rectH, openW)));
-    const px = Math.max(1, w / Math.max(1, rectW)), step1 = (gone(1) * rectW) / 2, steps = exposureSteps(step1, shutter, was.step, Math.min(rectW, rectH)), far = (gone(steps) * w) / 2;
+  function openOnSlide() {
+    const w = canvas.width, h = canvas.height, { shutter } = pacer.getConfig();
+    if (!slid || !(shutter > 0) || !lastPicture || !blur.ok || ref.w !== w || ref.h !== h) return null;
+    const { lying, gone, step: step1 } = slid, px = Math.max(1, w / Math.max(1, rectW)), steps = exposureSteps(step1, shutter, ref.lay.step, Math.min(rectW, rectH)), far = gone(steps) * (w / rectW);
     if (!(far >= SMEAR_MIN)) return null;
     blur.size(w, h, rectW, rectH);
     blur.pick(guard.large);
     // It is one motion of one flat picture, and each pixel's own way through that is known: a second drawing is for what comes in at the pane's edge, and more are for a way that the gather has no taps for,
     // or that bends, in the hyperbolic plane. (Against an average of 24 drawings, at 40 px a picture, in levels of 255: two are 0.8 off on the globe and 1.2 on the plane, three are 2.5 off in the disc. As
     // many as a turn of the figure has, six, took twice the time of that turn)
-    const bends = now.shape.kappa > 0 ? far / (BENDS * px) : 0, swift = (far * blur.mw) / w / (2 * MAX_TAPS);
-    const K = blur.many && far > STEP * px ? Math.max(1, Math.min(guard.most, Math.max(2, Math.ceil(bends), Math.ceil(swift)))) : 1, small = blur.small && (K >= 2 || !guard.fine);
-    return { lying, steps, step: step1, far, K, small, taps: gatherTapCount(12, far, K, small, blur.mw, w) };
+    // (few: one drawing as fine as the canvas, while the gather has taps for its way, as the Pattern has it at the end. More of them are small ones, and until Fri 25 Dec 2026 nearly every slide on an iPad was
+    // drawn 800 px wide for a canvas of 2752, and was crisp again at the end. Against the light of 64 sharp pictures, at 5 px a step: 2.4 levels of 255 off with the one, 12.8 with the two)
+    const bends = torusUnfold.shape.kappa > 0 ? far / (BENDS * px) : 0, few = far <= APART * MAX_TAPS && bends <= 1.5, swift = (far * blur.mw) / w / (2 * MAX_TAPS);
+    const K = blur.many && !few ? Math.max(1, Math.min(guard.most, Math.max(2, Math.ceil(bends), Math.ceil(swift)))) : 1, small = blur.small && (K >= 2 || !guard.fine);
+    return { lying, steps, step: step1, far, K, small, taps: small ? gatherTapCount(12, far, K, small, blur.mw, w) : Math.max(12, Math.min(MAX_TAPS, Math.ceil(far / APART))) };
   }
   function exposeSlide({ lying, steps, K, small, taps }) {
     const now = torusUnfold, mid = printFrame(lying(steps / 2), rectW, rectH, openW);
@@ -1382,20 +1419,21 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     blur.gather(taps, K, small, K);
   }
   /** What the frame drawn at `at` leaves to the next one, and to those who ask how it was drawn. */
-  function keepFrame(at, { start, far, K, taps, small, steps, w, h, step = 0 }) {
+  function keepFrame(at, { start, far, K, taps, small, steps, w, h, step = 0, lying = null }) {
     probe = null; viewSet = false;
     const nextLast = ref === _lastA ? _lastB : _lastA;
     nextLast.q = cam.q; nextLast.dist = cam.dist;
     nextLast.tg[0] = cam.tg[0]; nextLast.tg[1] = cam.tg[1]; nextLast.tg[2] = cam.tg[2];
-    nextLast.lay = screenFixed() ? { hand: torusUnfold.hand ?? null, zoom: torusUnfold.zoom, off: torusUnfold.off, mesh: torusUnfold.shape.mesh, step } : null;
+    nextLast.lay = screenFixed() ? { hand: torusUnfold.hand ?? null, zoom: torusUnfold.zoom, off: torusUnfold.off, mesh: torusUnfold.shape.mesh, step, lies: liesSeen(), openW } : null;
     nextLast.t = at; nextLast.shape = shape; nextLast.w = w; nextLast.h = h;
     last = nextLast;
     draws++; if (smeared) smears++;
     lastFar = far; lastTaps = smeared ? taps : 0; lastK = smeared ? K : 0; lastSmall = smeared && small;
     // Each picture is sampled over its own fraction of the exposure. With
     // no geometry in the motion pass the gather can only repeat that picture.
+    // (a slide has no such pass, and knows the way of every pixel: exposeSlide)
     lastSteps = smeared ? steps : 0;
-    lastSamples = lastK * (printMotion || fig.pi || cachedBallDraws.length || cachedBeads.length ? taps : 1);
+    lastSamples = lastK * (lying || printMotion || fig.pi || cachedBallDraws.length || cachedBeads.length ? taps : 1);
   }
 
   /** One frame. pace: the loop's for this turn, or null (a frame that something outside the loop asks for at once). */
@@ -1455,7 +1493,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if ((hadMesh || openedOn) && at > shapedAt) { shapedBefore = shapedAt; shapedAt = at; }
     openedOn = false;
     const tDraw0 = performance.now();
-    const { start, K, taps, small, posed, warming } = openShutter(at, pace, hadMesh, moving), slides = start || warming ? null : openOnSlide(pace);
+    const { start, K, taps, small, posed, warming } = openShutter(at, pace, hadMesh, moving);
+    slid = slidSince(ref?.lay);
+    const slides = start || warming ? null : openOnSlide();
     gpuFence.poll();
     if (warming) {
       // (the first frame goes through every pass, with no way to go, and ends as the sharp frame it is: all is made ready before the first swipe)
@@ -1477,7 +1517,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     S.times.drawMs = tLabel0 - tDraw0;
     if (perfHooks) perfHooks.startSpan(spanLabels);
     try {
-      names.look(cam, rectW, rectH, start ? start.VP : null, printed() && torusUnfold.shape.opens && (torusUnfold.t < 1 || torusUnfold.tile > 0) ? sheetOnScreen(torusUnfold, cam, rectW, rectH, openW) : null);
+      // (a sheet that a hand slides was elsewhere as the shutter opened, and the signs on it with it)
+      const onSheet = printed() && torusUnfold.shape.opens && (torusUnfold.t < 1 || torusUnfold.tile > 0), sheetAs = (lay) => (onSheet && lay ? sheetOnScreen(lay, cam, rectW, rectH, openW) : null);
+      names.look(cam, rectW, rectH, start ? start.VP : null, sheetAs(torusUnfold), sheetAs(slides?.lying(slides.steps)));
       names.place(S.pose.named || S.pose, S.deco, radius, S.pose.named?.shade?.() ?? shade, moving || smeared);
       S.times.labelMs = performance.now() - tLabel0;
     } finally {

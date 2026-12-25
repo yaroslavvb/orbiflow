@@ -263,13 +263,30 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, me
     while (left.length && list.length < NET && left[0].near <= within) { const { g, p } = next(); p.i = list.length; list.push(g); for (const w of ways) add(mul(g, w.g)); yield* rest(); }
     return { list, found, capped: left.length > 0 && left[0].near <= within };
   }
+  /** The motion onto the tile that the place `mid` lies in, or next to it: from the tile that it was last, over the side beyond which that place is nearer. (A picture slides by little) */
+  function onto(mid, by = I3) {
+    const off = (g) => plane.dist(mid, plane.unit(apply(g, O)));
+    let least = off(by);
+    for (let going = true; going;) { going = false; for (const w of ways) { const g = mul(by, w.g), d = off(g); if (d < least - 1e-6) { least = d; by = g; going = true; break; } } }
+    return by;
+  }
+  /**
+   * The planned copies, and as many round the tile that the pane has in its middle, `mid`: a hand slides the plane, and the planned ones lie round the tile that opened. (Until Fri 25 Dec 2026 the pattern ran out there: under
+   * Plain two drags over 442 left half of the pane bare, and with a print half of it had no edges at the end.) Those that no plan has come last: gl3-printed.js, tiles.
+   */
+  let beside = null;
+  function roundTo(mid) {
+    const to = onto(mid, beside?.to);
+    if (beside?.to === to) return beside;
+    const place = (g) => plane.unit(apply(g, O)), planned = createSeen(plane, ways);
+    for (const c of copies) planned(place(c.g));
+    const more = copies.map((c) => mul(to, c.g)).filter((g) => !planned.at(place(g)));
+    return (beside = { to, count: N + more.length, at: (i) => (i < N ? copies[i].g : more[i - N]), depth: (i) => copies[i]?.depth ?? Infinity });
+  }
   let netted = null;
   function net(mid) {
     if (!wide) return null;
-    // (from tile to tile, over the side beyond which the middle is nearer: a picture slides by little)
-    const off = (g) => plane.dist(mid, plane.unit(apply(g, O)));
-    let by = netted?.by ?? I3, least = off(by);
-    for (let going = true; going;) { going = false; for (const w of ways) { const g = mul(by, w.g), d = off(g); if (d < least - 1e-6) { least = d; by = g; going = true; break; } } }
+    const by = onto(mid, netted?.by);
     if (netted?.by === by) return netted;
     const { list, found, capped } = wide;
     let own = null;
@@ -278,5 +295,5 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, me
       mine(i) { if (!own) { const back = plane.inv(by); own = new Uint8Array(list.length); for (const c of copies) { const p = found.at(plane.unit(apply(mul(back, c.g), O))); if (p?.i !== undefined) own[p.i] = 1; } } return !!own[i]; },
     });
   }
-  return { net, count: N, takes, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), begun: (made) => copies.reduce((n, c) => n + (c.index === 0 || c.t0 < made), 0), ring, steps, capped: beyond < reach, about };
+  return { net, roundTo, count: N, takes, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), begun: (made) => copies.reduce((n, c) => n + (c.index === 0 || c.t0 < made), 0), ring, steps, capped: beyond < reach, about };
 }

@@ -569,7 +569,7 @@ export function cuspDepth(m) {
 
 export function settle(m) {
   if (m.kind !== 'H' || m.st.elementary) return;
-  const was = m.geo.M;
+  const was = m.geo?.M;
   reroot(m.st, m.geo); standAt(m, m.st.view);
   tcToldAnew(m.st, was, m.geo.M);
 }
@@ -688,15 +688,19 @@ export function endTokens(m) {
   };
 }
 
-export function encode(m) {
-  const k = sigToken(m);
+/** Ten places of a number: what a long way in the hyperbolic plane makes larger. */
+const finer = (v) => String(Math.round(v * 1e10) / 1e10);
+
+/** far: a place a long way off is to be told from here (page-address.js, a hand's part). Each Length and Twist has ten places then: with five a tile eight units away lay a px beside its place, and one twelve away twenty-eight. */
+export function encode(m, far = false) {
+  const k = sigToken(m), size = far ? finer : num;
   if (m.kind === 'B' || m.kind === 'S') return `k=${k}`;
   if (m.kind === 'E') {
     if (m.euclid) return `k=${k}${encodeEuclid(m.st)}`;
     return `k=${k}&e=${m.st.pair.join('')}.${m.st.other.join('')}_${num(m.st.len)}_${num(m.st.tw)}_${m.st.vis | 0}`;
   }
   const st = m.st;
-  if (st.elementary) return `k=${k}&c=${num(st.cuts[1].len)}_0_1`;
+  if (st.elementary) return `k=${k}&c=${size(st.cuts[1].len)}_0_1`;
   const ids = Object.keys(st.cuts).map(Number).sort((a, b) => a - b);
   const mark = (q) => (
     q.o !== undefined ? '_o' + q.o
@@ -707,7 +711,7 @@ export function encode(m) {
       : q.arc !== undefined ? '_a' + q.arc
       : ''
   );
-  const c = ids.map((id) => `${num(st.cuts[id].len)}_${num(st.cuts[id].tw)}_${st.cuts[id].vis | 0}` + mark(st.cuts[id])).join('/');
+  const c = ids.map((id) => `${size(st.cuts[id].len)}_${size(st.cuts[id].tw)}_${st.cuts[id].vis | 0}` + mark(st.cuts[id])).join('/');
   const useExtendedP = !!st.mirrorDouble || st.orders.length > 10 || ids.length + (st.corners || []).length > 26;
   let p;
   if (useExtendedP) {
@@ -740,7 +744,6 @@ export function viewToken(m) {
   const flip = det(V) < 0, P = flip ? mul(V, FLIP_Y) : V;
   const p = posOf(P), d = Math.acosh(Math.max(1, p[2])), phi = d > 1e-9 ? Math.atan2(p[1], p[0]) : 0;
   const R = mul(inv(mul(rot(phi), tx(d))), P);
-  const finer = (v) => String(Math.round(v * 1e10) / 1e10);
   return `${m.st.root}_${finer(phi)}_${finer(d)}_${finer(Math.atan2(R[3], R[0]))}` + (flip ? '_f' : '');
 }
 
