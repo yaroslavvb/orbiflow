@@ -152,7 +152,7 @@ test('once a hand has rested no px of what is read covers more than 1.7 of the s
 
 test('nothing that was sharp under a hand goes soft as the hand rests: drawn back from close by, the middle of the pane stays as fine as it was', () => {
   // (the one part that has all of the pane has 1.6 px of the screen to one of its own: what had been as fine as the screen, seen from nearer by, was given up for that a third of a second after the hand had stopped. Found Fri 25 Dec 2026)
-  // (The panes of his laptop, his iPad and a phone, and the picture that each of them has. On the iPad, whose parts are small, it was so in half of what he can come back to, for the parts were chosen one after the other, and left strips)
+  // (The panes of his laptop, his iPad and a phone, and the picture that each of them has: the iPad's is that of a tile that no hand has brought near, as after the end of Unfold. There it was so in half of what he can come back to, for the parts were chosen one after the other, and left strips)
   for (const [width, height, size, rows] of [[1200, 800, SIZE, [['3333', 0], ['442', 0], ['532', 0], ['3333', 0.9], ['*237', 0.3, { chart: 'klein' }], ['oo', 0]]], [1376, 838, 1160, [['3333', 0], ['3333', 0.9], ['442', 0.9], ['532', 0], ['o', 0.9]]], [1705, 1026, SIZE, [['3333', 0.9], ['ooo', 0]]], [432, 438, 896, [['442', 0], ['3333', 0]]]]) for (const [sig, tile, how] of rows) for (const back of [2, 4, 7]) {
     const pane = { width, height, openW: width, density: 2 }, at = [0.47 * width, 0.55 * height], S = sheet(sig, tile, { size: [width, height], ...how }), says = `${sig} at ${tile} on ${width} by ${height}, ${back} notches back`; notches(S, 11, at);
     // (all that a phone shows is one part)

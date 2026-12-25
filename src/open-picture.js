@@ -11,7 +11,7 @@
 //
 // And whatever picture it wears, a hand may bring it so near that one of the picture's px covers four and eight of the screen's. Then, once it rests, the parts of that picture that the pane shows are painted once
 // more, each so many times finer (torus-print.js, paintParts), and read in its place where they reach (gl3-printed.js, finely). They are parts of the same picture, by the same painter: nothing in it lies elsewhere or is of
-// another width. One part or two are enough mostly. Where copies meet that are read off the tile's own ink, each corner of the tile that comes there is another place of the picture; and in the disc a place far out in the tile
+// another width. They are the pane's own pieces, side by side: mostly one of them on a phone and two on his laptop and his iPad, or six there while no hand has brought it near, for that picture is smaller. Where copies meet that are read off the tile's own ink, each corner of the tile that comes there is another place of the picture; and in the disc a place far out in the tile
 // has few px, and wants a part of its own.
 //
 // Under a hand that goes far the picture itself is drawn anew, about another place of the pattern. The parts stay then, and are parts of the picture that was before: which place of that lies at a place of this one is told.
@@ -287,8 +287,8 @@ export function finerParts(frame, pane, { size, now = null }) {
   }
   /**
    * The pane itself in pieces side by side, and a part of the picture for each: null where one of them would be too large. They are not of one size, for the picture may be coarser at one place of the pane than at another: a column or a row
-   * that asks for too much of a part has less of the pane the next time. (Chosen one after the other, each the one with the most in it, the first lies in the middle and leaves a strip on every side: his iPad's pane had 1.6 px of the
-   * screen to one of a part, where six of them have one to one)
+   * that asks for too much of a part has less of the pane the next time. (Chosen one after the other, each the one with the most in it, the first lies in the middle and leaves a strip on every side: his iPad's pane, whose
+   * picture has 1160 px while no hand has brought it near, had 1.6 px of the screen to one of a part, where six of them have one to one)
    */
   function abreast(asked, grid) {
     const least = [0, 1].map((c) => Math.min(...asked.map(({ ij }) => ij[c]))), span = [0, 1].map((c) => Math.max(...asked.map(({ ij }) => ij[c])) - least[c] + 1), shares = grid.map((n) => Array(n).fill(1 / n));
