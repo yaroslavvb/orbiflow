@@ -3,11 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
 import { chartGeom } from '../src/chart.js';
+import { edgeAt } from '../src/clocks-ball-gl.js';
+import { SCROLLS } from '../src/clocks.js';
 import { tx } from '../src/hyp.js';
 import { makeModel } from '../src/model.js';
+import { scrollSpine } from '../src/motifs.js';
 import { collars, rims } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
-import { FINE_PX, subdivideE2, subdivideH2 } from '../src/smooth.js';
+import { FINE_PX, finerKept, subdivideE2, subdivideH2 } from '../src/smooth.js';
 import { subdivideSphereSmooth } from '../src/sphere-cube-faces.js';
 import { pick } from '../tools/lib/devices.mjs';
 
@@ -57,6 +60,7 @@ test('no place of a curve is farther than a quarter of a px from the pieces that
 test("the lines of a zoomed ball stand no farther than that from theirs, and go through today's points", () => {
   for (const sig of PLANES.S) for (const print of ['pebbles', 'chain']) for (const p of strandsOf(makeModel(sig), print)) {
     const curve = curveOf.S(p, 1e-9), pieces = curveOf.S(p, 3e-5), has = new Set(pieces.map(key));
+    assert.ok(curve.length > 10 * p.length, 'the curve that it is held against is told by few points');
     assert.ok(farthest('S', pieces, curve) < 1.1 * 3e-5, `${sig} ${print}: ${farthest('S', pieces, curve)}`);
     assert.ok(curveOf.S(p).every((q) => has.has(key(q))));
   }
@@ -90,4 +94,31 @@ test('only the copies that are large on the screen have the finer strip, and non
   assert.deepEqual([near.fine, near.others], [1, 1]);
   // (as fine as the nearer one wants, whose middle is the picture's: half a radius to the unit there)
   assert.ok(Math.abs(near.asked[0] - chartGeom('disc', W, H, 0, 4).Rpx) < 1e-6);
+});
+
+test('a strand keeps the pieces it was cut into until they are too coarse, or finer than the picture wants by a good deal', () => {
+  const kept = {}, made = [], at = (px) => finerKept(kept, px, (within) => { made.push(within); return {}; });
+  const first = at(900);
+  assert.equal(made[0], FINE_PX / 1024);
+  assert.equal(at(1000), first);
+  assert.notEqual(at(1100), first);
+  const near = at(8000);
+  // (zoomed out again: what was made for eight times as near is let go)
+  assert.equal(at(1100), near);
+  assert.notEqual(at(1000), near);
+  assert.deepEqual(made.map((w) => FINE_PX / w), [1024, 2048, 8192, 1024]);
+});
+
+test("the Scroll is baked about the arcs of its middle line, so its coil has no sides however near it is", () => {
+  const { frame: { cx, cy, far } } = SCROLLS[0], S = scrollSpine([0.17, -0.2], 0.72, Math.PI, 1.05 * 0.72, 64), way = [0];
+  for (let i = 1; i < S.pts.length; i++) way.push(way[i - 1] + Math.hypot(S.pts[i][0] - S.pts[i - 1][0], S.pts[i][1] - S.pts[i - 1][1]));
+  let all = 0, off = 0;
+  // (the outer side of the coil's first turn, where the scroll reaches 3,000 px. A straight piece stands half a px off there; what is left is by the bend at which the band begins to thin)
+  for (let i = 1; i + 1 < S.pts.length; i++) {
+    const u = way[i] / way.at(-1), a = S.pts[i - 1], b = S.pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), h = S.half(u);
+    if (u < 0.3 || u > 0.6) continue;
+    all++;
+    if (Math.abs(edgeAt((S.pts[i][0] + ((b[1] - a[1]) / l) * h - cx) / far, -(S.pts[i][1] - ((b[0] - a[0]) / l) * h - cy) / far)) * 3000 > 0.3) off++;
+  }
+  assert.ok(all > 500 && off < 0.05 * all, `${off} of ${all} places are more than 0.3 px off`);
 });
