@@ -330,9 +330,9 @@ test('a drag\'s rhythm on what lies open goes by the way of the picture in sight
 });
 
 test('the rhythm of a drag and the time to its first picture go by the step of the picture in sight, and the Pattern that turns behind it has no part in them', () => {
-  const first = [], beats = [], travel = createFrameTravel({
+  const first = [], beats = [], wheels = [], travel = createFrameTravel({
     page: { hand: { lastWheelAt: -1e9 }, view: {} }, tell: { pop() {} }, activeChart: () => 'plane', isRosette: () => false, getSkipLog: () => ({ noteCameraFrame: (...v) => first.push(v) }),
-    meter: { fidelity: { pops: () => 0, sampleDragCadence: (c) => { beats.push([c.drew, c.stepPx, c.turnPx]); return null; } }, noteDragCadenceFrame() {} },
+    meter: { fidelity: { pops: () => 0, sampleDragCadence: (c) => { beats.push([c.drew, c.stepPx, c.turnPx]); wheels.push(c.wheeling); return null; } }, noteDragCadenceFrame() {} },
   });
   for (const [slid, shown2Now] of [[{ stepPx: 0 }, false], [{ stepPx: 17 }, false], [null, true], [null, false]]) {
     const f = { t: 1, dtMs: FRAME, slid, shown2Now, fstate: { didMove: true, zoomChanged: false }, camMotion: { zoomRatio: 1, turnPx: 80, shiftUv: [0, 0] }, stepPx: 60, fidSnap: { E: [1, 0.1, 0, 0] }, isFluidNow: false, activeDraw: true, holdingNow: true, slidingNow: false, box: null, disc: { moving: () => false }, playCtrl: { getPlay: () => null } };
@@ -340,6 +340,10 @@ test('the rhythm of a drag and the time to its first picture go by the step of t
   }
   assert.deepEqual(first, [[0, 0], [17, 0], [80, 0.1]], 'and a closed figure has none');
   assert.deepEqual(beats, [[true, 0, 0], [true, 17, 0], [true, 80, 80], [false, 80, 80]]);
+  // (a swipe that has come to the wall is stopped dead there, and its events go on: the rhythm ends. Until noon of Fri 25 Dec 2026 such a one could be told as a broken one, and his daily count of jerks had it)
+  wheels.length = 0;
+  for (const walled of [false, true]) travel.sampleDrag({ t: 1, dtMs: FRAME, slid: { stepPx: 0 }, walled, wheelActiveNow: true, shown2Now: false, fstate: { didMove: true }, camMotion: null, stepPxCombined: 0, turnPx: 0, activeDraw: true, holdingNow: false, slidingNow: false, box: null, disc: { moving: () => false, wheelKind: () => 'pad' }, playCtrl: { getPlay: () => null } });
+  assert.deepEqual(wheels, [true, false]);
 });
 
 /** The look at the Surface: what its probe is told of a picture, and the pops that need no look. */

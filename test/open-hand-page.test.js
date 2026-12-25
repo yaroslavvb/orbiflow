@@ -154,6 +154,10 @@ test('the page counts a hand on the open tile by the picture that it moves: its 
     assert.ok(episode.releaseTurn?.samples === 1 && !episode.releaseTurn.flagged && episode.releaseTurn.beforePx > 2, `${address}: ${JSON.stringify(episode.releaseTurn)}`);
     assert.ok(slid.ppt !== 1 && slid.ppt < 2.5 && nearer.ppt > 4 * slid.ppt && slid.grade !== 'blurry' && nearer.grade === 'blurry', `${address}: ${slid.ppt} px to a texel, ${slid.grade}; brought nearer ${nearer.ppt}, ${nearer.grade}`);
   }
+  // (a strong swipe ends at the wall, dead, and its events go on: that is no broken rhythm)
+  const strong = Array.from({ length: 46 }, (_, i) => { const v = 90 * (i < 5 ? (i + 1) / 5 : Math.exp(-(i - 5) / 9)); return { act: 'wheel', x: 0.45, y: 0.45, dx: Math.round(-0.8 * v), dy: Math.round(0.6 * v) }; }).filter((s) => s.dx || s.dy);
+  const [held] = await walk('k=442&print=weave&unf=0.5', [forget, strong, rest(30), strong, rest(40), asked(METERS)]);
+  assert.deepEqual([held.pops, held.said, held.ghosts], [[], [], 0]); assert.ok(held.moved > 5);
   // (the end of a swipe that has turned the figure moves nothing on the tile, and a key a second later stopped its clock)
   const [turned] = await walk('k=3333&print=quotient&unf=0.45', [forget, swipes(10, 9), run('o.unfold.to(0.55)'), swipes(12, 6), rest(60), { act: 'key', key: '+' }, rest(40), asked(EPISODE)]);
   assert.deepEqual([step(turned, 'wheel').events > 20, step(turned, 'wheel').actualMs], [true, undefined], JSON.stringify(step(turned, 'wheel')));
