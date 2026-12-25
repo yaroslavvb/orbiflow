@@ -151,7 +151,7 @@ export function createClocksView(deps) {
     const deepNow = kind === 'H' && typeof disc.deep === 'function' ? disc.deep() : null;
     pic.set = set; pic.kind = kind; pic.disc = disc; pic.chart = kind === 'S' ? disc.sphereChart : ''; pic.C = C; pic.F = F; pic.T = F.toPicM;
     pic.W = W; pic.H = H; pic.mesh = mesh; pic.closed = closed; pic.rehearsing = rehearsing;
-    pic.chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + (deepNow ? '|' + deepKey(deepNow) : '');
+    pic.chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + (deepNow ? '|' + deepKey(deepNow) : '') + (disc.finer > 1 ? '|' + disc.viewOffset() : '');
     pic.zoom = deepNow ? deepNow.logZ : (disc.zoom || 1); pic.ox = peirce ? peirce.ox : 0; pic.oy = peirce ? peirce.oy : 0;
     pic.onDisc = kind === 'H' && disc.chart === 'disc' && !deepNow;
     pic.travel = kind === 'H' && deps.cameraTravel ? deps.cameraTravel() : null;
@@ -182,7 +182,7 @@ export function createClocksView(deps) {
     walk.follow(pic);
     const tWalk = nowMs();
     if (layout.stale(pic)) layPicture(popsBefore);
-    return { W: size.W, H: size.H, dark, kind, chart, still, laid: layout.laid, discClip: flatSphereDisc(chart) ? C.limb : null, copies: walk.copies.length, t1, tWalk, tLay: nowMs() };
+    return { W: size.W, H: size.H, dark, kind, chart, still, finer: at.disc.finer ?? 1, laid: layout.laid, discClip: flatSphereDisc(chart) ? C.limb : null, copies: walk.copies.length, t1, tWalk, tLay: nowMs() };
   }
 
   /** The picture, from what `prepare` laid, onto the canvas g (css pixels). `layers`: it is the canvas here, and the two kept pictures may be used. `target`: the mesh's, and then no canvas. */
@@ -278,7 +278,7 @@ export function createClocksView(deps) {
     if (!G || !canFold(set, G)) return null;
     const t = still ? CLOCK_PERIOD / 2 : time(), dark = isDark(), most = set.r * (G.originScale || G.Rpx);
     const expo = clocksExposure(size.W, size.H, most), cls = kindsAt(set, still, t, false, expo);
-    const pic = foldPicture({ set, G, T: at.F.toPieceM, W: size.W, H: size.H, dark, bg: groundRgb(dark), still, cls, expo, closed: at.closed, mirrors: mirrorsHere });
+    const pic = foldPicture({ set, G, T: at.F.toPieceM, W: size.W, H: size.H, dark, bg: groundRgb(dark), still, cls, expo, closed: at.closed, mirrors: mirrorsHere, finer: at.disc.finer });
     return pic && { pic, cls, t, t1 };
   }
   /** The frame that was drawn from it is the last one. `lent`: into the pane's own shutter. */
@@ -289,7 +289,7 @@ export function createClocksView(deps) {
   /** One frame of a hyperbolic surface on its own canvas. true if it was drawn there. */
   function drawOnFold(size) {
     const now = foldNow(size);
-    if (!now || !fold.draw(now.pic, density())) return false;
+    if (!now || !fold.draw(now.pic, (density() * size.W) / now.pic.W)) return false;
     noteFold(now);
     return true;
   }

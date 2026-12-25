@@ -28,6 +28,7 @@ export const GLIDE_E = inksOf(planeGlideInk), GLIDE_E_FLUID = inksOf((dark) => g
 export const CROSS_H = inksOf(crossInk), ARC_H = inksOf(arcInk);
 
 export const ZERO4 = [0, 0, 0, 0];
+const ONE_PX = Object.freeze([0, 1]);
 
 export const toColor3 = (rgb, sharpLinear) => (sharpLinear ? rgbToLin(rgb) : rgb);
 export function toColor4Over(rgba, sharpLinear, gRgb, gCol) {
@@ -63,6 +64,7 @@ export function bindChartProgram(ctx, frame, progObj, vao = null, isEuclid = fra
   gl.uniform1f(progObj.u.uDpr, fboDpr);
   ctx.setChartUniforms(progObj.u, G, isEuclid);
   if (progObj.u.uPen) gl.uniform2f(progObj.u.uPen, frame.px ? frame.px[0] : 0, frame.px ? frame.px[1] : 1);
+  if (progObj.u.uLinePen) gl.uniform2f(progObj.u.uLinePen, ...(frame.linePen || ONE_PX));
   setFadeZUniform(gl, progObj.u.uFadeZ, isEuclid, G, sceneR, open);
 }
 

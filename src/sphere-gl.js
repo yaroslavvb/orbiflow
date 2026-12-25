@@ -217,6 +217,19 @@ function globeSight(W, H, cx, cyUp, Rpx, pad) {
   return { toward, tanCorner };
 }
 
+/** The same of the ball's two flat discs, where the Surface wears them: which way the middle of the picture looks, and how far round from there it goes. */
+function discSight(chartId, W, H, cx, cyUp, Rpx) {
+  const lies = (x, y) => {
+    const u = (x - cx) / Math.max(1, Rpx), v = (y - cyUp) / Math.max(1, Rpx), r = u * u + v * v;
+    if (chartId === PROJDISC_ID) return [(2 * u) / (1 + r), (2 * v) / (1 + r), (1 - r) / (1 + r)];
+    const k = 2 * Math.sqrt(Math.max(0, 1 - r));
+    return r < 1 ? [k * u, k * v, 1 - 2 * r] : [0, 0, -1];
+  };
+  const toward = lies(W / 2, H / 2), at = [0, 0.5, 1].flatMap((i) => [0, 0.5, 1].map((j) => [i * W, j * H])).concat(cx > 0 && cx < W && cyUp > 0 && cyUp < H ? [[cx, cyUp]] : []);
+  const far = Math.acos(Math.max(-1, Math.min(...at.map(([x, y]) => dot3(lies(x, y), toward)))));
+  return { toward, tanCorner: far < 0.92 ? Math.tan(far) : 99 };
+}
+
 /** A flat chart's scale at the middle of the picture, in CSS px to the radian of the ball. */
 function flatScaleAtMiddle({ chartId, S, ox, oy }, W, H, cx, cyUp, Rpx) {
   if (chartId === PROJDISC_ID || chartId === LAMBERT_ID) return 0.5 * Rpx;
@@ -1410,7 +1423,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   function render({
     o, canonScene, viewS, W, H, fitW = 0, dpr, cx, cy, Rpx, RpxBase = 0,
     sphereChart = 'globe', peircePan = null, zoom = 1,
-    motion = null, lowTier = false, isPhone = false,
+    motion = null, lowTier = false, isPhone = false, worn = false,
   }) {
     if (!shadersReady || disposed || !restP) return null;
     const wPx = Math.max(2, Math.round(W * dpr));
@@ -1466,8 +1479,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const pxDiam = 2 * (chartId === GLOBE_ID ? Rpx : flatScaleAtMiddle(G, W, H, cx, cyUp, Rpx)) * dpr;
     const wantZoomSize = zoomSideWanted(lowTier, isPhone);
     // Determine whether hardware gnomonic zoom patch (zoomTex) engages to keep deep zoom <= 1.0 ppt
-    const sight = chartId === GLOBE_ID && !fluidMarks && zoomPatchP && pxDiam > 1.05 * faceSize
-      ? globeSight(W, H, cx, cyUp, Rpx, blurActiveNow && omega ? Math.min(0.42, 0.70 * omega.radPerSec * reachT) : 0) : null;
+    // (and for what the Surface wears of a ball, which is painted once: an open tile of 532 had one px of these faces for three of the picture, and a part of it that a hand has brought near one for twenty)
+    const patched = !fluidMarks && zoomPatchP && pxDiam > 1.05 * faceSize, sight = !patched ? null : chartId === GLOBE_ID
+      ? globeSight(W, H, cx, cyUp, Rpx, blurActiveNow && omega ? Math.min(0.42, 0.70 * omega.radPerSec * reachT) : 0)
+      : worn && !hasMotion && (chartId === PROJDISC_ID || chartId === LAMBERT_ID) ? discSight(chartId, W, H, cx, cyUp, Rpx) : null;
     const wantZoomPatch = !!sight && sight.tanCorner < 1.15;
 
     // At deep zoom where zoomTex covers the full viewport, render motion-blurred marks directly into

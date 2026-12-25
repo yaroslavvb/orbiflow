@@ -117,6 +117,19 @@ test('a print that is no fluid moves with fewer pixels at level 3 alone, and nev
   }
 });
 
+test('a picture is drawn whole once it has rested, and not in the middle of a stroke that slides it with none drawn, as a hand slides the open tile', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const asked = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = () => 1;
+  let now = 5000, drawn = 0; t.mock.method(performance, 'now', () => now);
+  const page = { pane: { dirty2: false }, view: { movedAt: now } }, lod = createPageLod({ page, disc: { fading: () => false } });
+  const goes = (frames, moves) => { for (let i = 0; i < frames; i++) { now += 16; if (moves) page.view.movedAt = now; t.mock.timers.tick(16); if (page.pane.dirty2) { page.pane.dirty2 = false; drawn++; lod.finishRestTimer(now - page.view.movedAt >= 180, now, false); } } };
+  try {
+    // (the governor has asked for one picture as the stroke begins)
+    page.pane.dirty2 = true; goes(90, true); assert.equal(drawn, 1, 'in a stroke of a second and a half');
+    goes(10, false); assert.equal(drawn, 1, 'and it has rested for 160 ms'); goes(3, false); assert.equal(drawn, 2, 'whole, once it has rested'); goes(60, false); assert.equal(drawn, 2, 'and that is all');
+  } finally { globalThis.requestAnimationFrame = asked; }
+});
+
 test('the page moves such a print with .7 of the screen\'s pixels each way at level 3, through a run of strokes, and has all of them again at rest', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const asked = globalThis.requestAnimationFrame;

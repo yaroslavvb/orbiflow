@@ -11,6 +11,12 @@ import { giveFigure } from '../src/printed-shapes.js';
 import { createSurfaceViews } from '../src/page-surface-views.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { tcSigOf } from '../src/fluid-domain.js';
+import { renderSceneContent } from '../src/chain-gl-layers.js';
+import { chartGeom } from '../src/chart.js';
+import { RIBBON_WIDTH_GLSL } from '../src/chain-gl-shaders.js';
+import { createClocksPaint } from '../src/clocks-paint.js';
+import { createFinerTiles } from '../src/gl3-torus-tile.js';
+import { glsl } from './_glsl.js';
 
 test('o defaults to the donut, preserves an explicit figure and keeps Cut on the figure', () => {
   let m = makeModel('o'), cut = false;
@@ -236,4 +242,52 @@ test('a print that the Pattern lays on its globe copy by copy has no light on it
     print.unfold({ t: 0, tile: 0.5 }); print.paint();
     assert.equal((last().lit ?? 0) > 0, light, `${kind}: ${last().lit}`);
   }
+});
+
+/** How wide a strand is in such a picture, by the lines of the program and what it is told (chain-gl-shaders.js, RIBBON_WIDTH_GLSL): a place where the plane's unit has K px -> of each of its passes half its width, px, and how much of its ink is there. */
+function strandIn({ G, look = 'mail', ...more }) {
+  const told = {}, names = ['uRib2', 'uWmax', 'uPass', 'uPen', 'uLinePen', 'uThin'], u = Object.fromEntries(names.map((n) => [n, n])), prog = { prog: {}, u }, poly = Object.assign(Array.from({ length: 9 }, (_, i) => [0.2 * Math.cos(i), 0.2 * Math.sin(i), Math.hypot(1, 0.2)]), look === 'edge' ? { look, rib: 0.011, wmax: 1.25 } : { fine: true, rib: 0.075 });
+  const note = (loc, ...v) => { if (typeof loc === 'string') (told[loc] ??= []).push(v); }, gl = new Proxy({}, { get: (_t, k) => (/^uniform/.test(k) ? note : typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? 1 : () => {}) }), slot = { vertCount: 12, poly }, entry = { maxR: 0.2, maxScaleMul: 1.3, sinhMaxR: 0.21, expNegMaxR: 0.8, maxExtent: 2, collapsed: false, tiny: null, mid: null, lo: slot, hi: slot, hiFactor: 1 };
+  const buf = () => new Float32Array(90), ctx = { gl, _frame: {}, _sceneRes: {}, _rimByF: [], _p3: [0, 0, 0], _strandCounts: {}, instVbo: {}, loInstVbo: {}, midInstVbo: {}, tinyInstVbo: {}, instBuf: buf(), loInstBuf: buf(), midInstBuf: buf(), tinyInstBuf: buf(), ensureInstCap() {}, setChartUniforms() {}, bindInstAttrib() {}, bindCommaInstAttrib() {}, ribbonP: prog, dotP: prog, commaP: prog, ribbonWmax: (q, z) => (q.wmax || 11) * z, strandWmaxPad: (q, z) => (q.wmax || 11) * z, getPolyEntry: () => entry, getFillPolyEntry: () => entry };
+  renderSceneContent(ctx, { W: 900, H: 900, targetW: 900, targetH: 900, fboDpr: 1, G, ground: '#000000', edge: '#0c1211', dark: true, collar: [poly], byF: [[{ f: 0, T: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: [0, 0, 1] }]], colors: ['#0072b2'], selC: new Set(), n: 1, ribbon: 0.075, drawGround: false, drawCones: false, drawLines: false, useCull: false, ...more });
+  assert.ok(told.uWmax && told.uPen && told.uPass, 'a strand was drawn');
+  return (K) => told.uPass.map((_, i) => { const now = Object.fromEntries(names.map((n) => [n, told[n][i].length > 1 ? told[n][i] : told[n][i][0]])), { halfW, vis } = glsl(RIBBON_WIDTH_GLSL, { ...now, uDpr: 1, uChart: 0, uFadeZ: [0, 0] })('ribbonWidthAndVis', K, 1); return [halfW, vis]; });
+}
+
+/** What a program that draws a funnel is told of its lines' px: so much of the plane's unit, and so many px. */
+function linePenOf(more) {
+  let got = null; const ctx = { gl: new Proxy({}, { get: (_t, k) => (k === 'uniform2f' ? (loc, ...v) => { if (loc === 'uLinePen') got = v; } : typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? 1 : () => {}) }), _frame: {}, _sceneRes: {}, _rimByF: [], setChartUniforms() {}, funnelBuf: new Float32Array(16), ensureFunnelCap() {} }, prog = { prog: {}, u: { uLinePen: 'uLinePen' } };
+  renderSceneContent({ ...ctx, funnelP: prog, funnelCuffP: prog, _frame: ctx._frame }, { W: 900, H: 900, targetW: 900, targetH: 900, fboDpr: 1, G: chartGeom('disc', 900, 900, 0, more.finer ?? 1), ground: '#000000', edge: '#0c1211', dark: true, collar: null, byF: [[]], colors: ['#0072b2'], selC: new Set(), n: 1, funnels: [{ f: 0, n: [0.9, 0, 0.3] }], drawGround: false, drawCones: false, drawLines: false, ...more });
+  return got;
+}
+
+test('a line in a finer part of the picture that an open tile wears is as wide on the tile as in the picture itself, by each of the rules that a painter holds a px to', () => {
+  // the strands: in the disc by the plane's own measure (penOf), half way over to the Pattern's px, all the way, and by the Pattern's px alone; and on the plane, where a zoom is a magnifying glass
+  const unit = 2 / (0.47 * 900), cases = [['H', { px: [unit, 0] }], ['H', { px: [unit, 0.5] }], ['H', { px: [unit, 1] }], ['H', {}], ['E', { magnify: true, zoom: 1.7 }], ['E', { magnify: true, zoom: 0.6 }]];
+  for (const [kind, more] of cases) for (const finer of [1.4, 3, 9]) {
+    const { zoom = 1 } = more, at = (k) => ({ kind, isEuclid: kind === 'E', ...more, zoom: zoom * k, scaleE: 60 * zoom * k, finer: k, G: kind === 'E' ? { chartId: 0, cx: 450, cy: 450, Rpx: 423 * zoom * k } : chartGeom('disc', 900, 900, 0, zoom * k) });
+    for (const look of ['mail', 'edge']) { const whole = strandIn({ ...at(1), look }), part = strandIn({ ...at(finer), look });
+      // (small copies too, whose lines have the least that they may have, and pale. Until Fri 25 Dec 2026 the outlines under the Commas went from 31 px to 17 there)
+      for (const K of [1.5, 7, 20, 60, 210, 700]) part(K * finer).forEach(([half, ink], i) => { const [was, had] = whole(K)[i], says = `${kind} ${JSON.stringify(more)}, ${look}, ${finer} times finer, ${K} px to a unit`; assert.ok(Math.abs(half / finer - was) < 1e-6 * Math.max(1, was), `${says}: ${half / finer} px of the picture, and ${was} in it`); assert.ok(Math.abs(ink - had) < 1e-6, `${says}: ${ink} of its ink, and ${had} in it`); }); }
+  }
+  // the lines of a funnel, at its waist and beyond it: as wide as in the picture; and as wide by the plane's measure as the folding painter has them, where that one drew it (torus-print.js, foldedPen)
+  for (const [more, want] of [[{}, [0, 1]], [{ finer: 7 }, [0, 7]], [{ finer: 7, px: [unit, 0] }, [0, 7]], [{ finer: 7, px: [1.1 * unit, 0], folded: true }, [1.1 * unit, 0]]]) assert.deepEqual(linePenOf(more), want, JSON.stringify(more));
+  // a scroll's outline
+  globalThis.Path2D ??= class {}; const pen = (finer) => { const widths = [], g = new Proxy({}, { get: (_t, k) => () => {}, set: (_t, k, v) => { if (k === 'lineWidth') widths.push(v); return true; } }), path = { both: {}, fill: null, edge: null, poled: false, body: 1, line: 1, sizes: [Object.assign({ both: {}, body: 0.5, line: 0.4 })] };
+    createClocksPaint({ width: 900, height: 900 })(g, { W: 900, H: 900, dark: true, still: true, finer, laid: { paths: [path], items: [], flats: [], slid: [], dots: [], faint: [], frames: 0, rimRing: null } }, [], { dPhi: 0, soft: 0 }, null, false); return widths; };
+  assert.deepEqual(pen(1).map((w) => +w.toFixed(3)), [1, 0.85]); for (const k of [2, 5.5]) assert.deepEqual(pen(k).map((w) => +(w / k).toFixed(3)), [1, 0.85], `${k} times finer`);
+});
+
+test('the finer parts lie side by side in one texture on the card, which gives way to the next ones when all of those are there, and each is given back', () => {
+  const made = new Set(), laid = [], gl = { TEXTURE0: 100, TEXTURE_2D: 1, RGBA8: 2, RGBA: 3, UNSIGNED_BYTE: 4, LINEAR: 5, LINEAR_MIPMAP_LINEAR: 6, CLAMP_TO_EDGE: 7, canvas: { addEventListener: (type, fn) => { lose = fn; } }, isContextLost: () => false, createTexture: () => { const t = {}; made.add(t); return t; }, deleteTexture: (t) => { assert.ok(made.delete(t)); }, activeTexture() {}, bindTexture: (_t, t) => { bound = t; }, texImage2D: (...a) => { bound.size = [a[3], a[4]]; }, texStorage2D: (_t, _n, _f, w, h) => { bound.size = [w, h]; }, texParameteri() {}, pixelStorei() {}, texSubImage2D: (_t, _l, x, y) => laid.push([bound, x, y]), generateMipmap: () => { bound.whole = true; } };
+  let bound = null, lose = null; const tiles = createFinerTiles(gl), part = { width: 300 }, put = (n) => { for (let k = 0; k < n; k++) tiles.put(k, part, n); };
+  assert.equal(tiles.grid, null); put(5); assert.equal(tiles.grid, null, 'not before they are all there'); tiles.wear();
+  assert.deepEqual([tiles.grid, laid.map(([, x, y]) => [x, y])], [[3, 2], [[0, 0], [300, 0], [600, 0], [0, 300], [300, 300]]]);
+  tiles.bind(); const [first] = laid[0]; assert.ok(bound === first && first.whole && made.size === 1);
+  put(1); tiles.bind(); assert.ok(bound === first && made.size === 2, 'the ones before are worn meanwhile'); tiles.wear(); tiles.bind(); assert.ok(bound !== first && made.size === 1 && !made.has(first)); assert.deepEqual(tiles.grid, [1, 1]);
+  put(2); put(3); assert.equal(made.size, 2, 'some that never were worn'); tiles.drop(); assert.deepEqual([made.size, tiles.grid], [0, null]);
+  // (one of another size among them: the card would take it for none, and what it is read for would be black)
+  put(1); tiles.wear(); const { grid } = tiles; tiles.put(0, part, 2); tiles.put(1, { width: 500 }, 2); tiles.wear(); assert.ok(tiles.grid === grid && made.size === 1, 'the ones before stay');
+  tiles.drop();
+  put(1); tiles.wear(); lose(); assert.equal(tiles.grid, null, 'nor is one worn that went with its context');
 });

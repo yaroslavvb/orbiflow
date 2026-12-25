@@ -402,13 +402,13 @@ test('the donut under a flow is as sharp as its open tile is seen, by a picture 
   const given = (S, w, h) => { S.stage.setTorusTile({ width: 2000, height: 2000 }, w, h); S.show(moved(null, slide(0, 0.05), S0)); S.turns(2); const { size, high } = S.stage.printSampling(); return [size, high]; };
   assert.deepEqual(given(S, 300, 500), [300, 500]); assert.deepEqual(given(S, Infinity, Infinity), [2000, 2000]);
   for (const sig of ['3333', '532']) { const other = openStage(t, sig); assert.deepEqual(given(other, 300, 300), [2000, 2000], sig); }
-  // (and with no hand it is one, as before)
-  S.show(null); S.turns(2); quality.sample({ stage: S.stage, m, print: { kind: 'jets', torusMode: 'paint' }, fluid: null });
-  assert.equal(said.pop(), 1);
+  // (and with no hand it is asked in the same way. Until Fri 25 Dec 2026 that was one, whatever was seen: what came back from the end of Unfold brought nearer had twelve)
+  S.stage.setTorusTile({ width: 1120, height: 2520 }); S.show(null); S.turns(2); quality.sample({ stage: S.stage, m, print: { kind: 'jets', torusMode: 'paint' }, fluid: null });
+  near(said.pop(), Math.max(wide / 1120, high / 2520));
   // (nor is the donut asked as it folds up, where its own meter has nothing to say: that is no flat picture)
   const folds = { torusSampling: () => null, printSampling: () => ({ vp: new Float64Array(16), corners: new Float32Array(36), stride: 12, size: 1120, get frame() { assert.fail('it is not to be read'); } }) };
   quality.sample({ stage: folds, m, print: { kind: 'jets', torusMode: 'paint' }, fluid: null }); assert.equal(said.pop(), 1);
-  assert.equal(S.stage.printSampling(), null, 'where no hand has touched it nothing is said of it');
+  assert.ok(S.stage.printSampling().lies, 'where no hand has touched it that says how it lies too');
 });
 
 test('a slide that is stopped at once is no step of colour: what lies open flat is judged as the pattern\'s own lines, and what has another colour in the next picture is one', () => {
