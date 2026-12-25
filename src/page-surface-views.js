@@ -36,6 +36,9 @@ import { afterPicture, request } from './loop.js';
 import { wordOf } from './body-figure.js';
 
 const KEY_PX = 26, TILE_PX = 64;
+/** Is the surface cut as it opens: by the same curves at the same Lengths and Twists, and with none of them shown that was not? (A cut of his own may be a curve that the surface had already and did not show.) */
+const shownIn = ({ st }) => Object.entries(st.cuts ?? {}).filter(([, x]) => x.vis).map(([c]) => c).join();
+const asItOpens = (m, { home, cuts }) => wordOf(m) === wordOf(home) && shownIn(m) === shownIn(home) && (!!m.st.cuts || !cuts.length);
 /** So much farther from a corner its name stands where that has a bead, in the stage's own unit: as the bead is thick (gl3-mesh.js, CORNER_BEAD). */
 const BEAD_ROOM = 0.048;
 /** The surface as it is cut when it opens: the shape that it is cut on is made for that (body-figure.js). */
@@ -276,7 +279,7 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
    * opens: the bare figure of another cut or another Length has another shape than the one he was looking at, and there the one that was cut stays.
    */
   function closes() {
-    const figure = figureOf(page.view.m), rests = () => print.unpainted && figureOf(page.view.m) === figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && wordOf(page.view.m) === wordOf(figure.home);
+    const figure = figureOf(page.view.m), rests = () => print.unpainted && figureOf(page.view.m) === figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && asItOpens(page.view.m, figure);
     if (!figure?.home || !isPainted(figure.id) || !rests()) return;
     if (figure.apart || figure.moving) { page.pane.dirty3 = true; request(); return; }
     afterPicture('bare again', () => { if (rests() && !figure.apart) { parts.stage.keepLast?.(); giveFigure(page.view.m, null); parts.print.syncTorus(true, false); } return false; }, 8);
