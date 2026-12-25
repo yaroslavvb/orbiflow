@@ -15,7 +15,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DREW, createDrew, blurInfoOf, lodStateOf } from '../src/pane-report.js';
+import { DREW, createDrew, blurInfoOf, blurInfoUnder, lodStateOf } from '../src/pane-report.js';
+import { hasUnblurredPatternMarks } from '../src/ghost-model.js';
 import { drewAtFirst, blurInfoOld, lodStateOld } from './legacy/disc-cut.mjs';
 import { sameValue, show } from '../tools/lib/plan-proof.mjs';
 
@@ -147,4 +148,17 @@ test('the twin tells a spoiled copy of each kind of line of the two answers from
     const r = twin({ info: mod.blurInfoOf, state: mod.lodStateOf });
     assert.ok(r.first, `${what}: the twin did not tell it (${r.cells} cells)`);
   }
+});
+
+// (the Clocks on 632's Riemann's sphere, marks on: 14 moving pictures of 15 counted as severe ghosts under a drag, and all under a zoom)
+test('under a view of copies with a shutter of its own the marks are exposed by that shutter, or by one of the pane\'s own', () => {
+  const view = (taps, marked, steps = 1) => ({ shuttered: () => taps, exposedMarks: () => marked, shutterSteps: () => steps, shutterPasses: () => 1 }), shut = blurInfoOf(createDrew(), null);
+  const ghosts = (b, path) => hasUnblurredPatternMarks({ blurActive: b.blurActive, renderPath: path, marksVisible: true, marksShown: { off: false, cones: 6, lines: 2, segs: 1, glides: 0 }, blurInfo: b });
+  assert.equal(blurInfoUnder(view(0, false), shut, '2d'), shut, 'its shutter shut: the pane\'s own answer');
+  for (const [what, marked, path, sharp] of [['a flat surface\'s ball, whose marks the pane exposed', false, '2d-blur', false], ['a ball, whose marks the view took through its shutter', true, '2d', false], ['marks that were not made yet', false, '2d', true]]) {
+    const b = blurInfoUnder(view(98, marked, 2), shut, path);
+    assert.deepEqual([b.blurActive, b.blurTaps, b.effectiveTaps, b.blurSteps, b.drewCones, b.marksInTex], [true, 98, 49, 2, !sharp, !sharp], what);
+    assert.equal(ghosts(b, '2d-blur'), sharp, `${what}: ${sharp ? 'ghosts' : 'none'}`);
+  }
+  assert.equal(blurInfoUnder(view(98, true), { ...shut, unblurredMarks: true }, '2d-blur').unblurredMarks, true, 'what the pane says it left sharp is still said');
 });

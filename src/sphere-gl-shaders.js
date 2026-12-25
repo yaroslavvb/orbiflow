@@ -3,7 +3,7 @@
 
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL, SHEET_GLSL } from './sphere-chart.js';
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, tapNoiseGlsl } from './gl-utils.js';
-import { GLOBE_MAP_RMAX, SPHERE_MAX_TAPS, SPHERE_CHART_MAX_TAPS } from './sphere-shutter.js';
+import { GLOBE_MAP_RMAX, SPHERE_MAX_TAPS, SPHERE_CHART_MAX_TAPS, DIRECT_MAX_TAPS } from './sphere-shutter.js';
 
 const FULLSCREEN_VS = QUAD_VS;
 
@@ -205,17 +205,39 @@ const chartSamplers = (n = '') => Object.entries(CHART_POINT_GLSL).map(([chart, 
 
 /**
  * The flat charts' moments over the exposure, each the ball read where the pixel's point has turned to by then (`n` = 4:
- * the fluid's marks). Peirce's view slides as well, so there the point itself is found at each moment (`slides`).
+ * the fluid's marks). Peirce's view slides as well, so there the point itself is found at each moment (`slides`); and on the
+ * others too where the picture has grown by a zoom since (uGrown): the turn or the slide goes with it then, so that the place under the
+ * hand stands still at every moment (beside).
  */
 const chartTaps = (n, indent, slides = false) => `for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
   if (j >= uTaps) break;
-  float u = (float(j) + ph) * invT;${slides ? `
-  vec3 pSc = peirceToS2Fast(baseZ - (uPeircePan - uPeirceDelta * u), uPeirceLut, uUsePeirceLut);` : ''}
-  vec3 pRot = rotVec(uOmegaT * u, ${slides ? 'pSc' : 'pScreen'});
+  float u = (float(j) + ph) * invT, gain = uGrown != 0.0 ? exp(uGrown * u) : 1.0, beside = uGrown != 0.0 ? (gain - 1.0) / (exp(uGrown) - 1.0) : u;
+  vec3 pSc = ${slides ? 'peirceToS2Fast(baseZ * gain - (uPeircePan - uPeirceDelta * beside), uPeirceLut, uUsePeirceLut)' : 'uGrown != 0.0 ? chartPoint(baseZ * gain) : pScreen'};
+  vec3 pRot = rotVec(uOmegaT * beside, pSc);
   float w = shutW(u);
   acc${n} += w * sampleSphere${n}(uViewT * pRot);
   wSum += w;
 }`.replace(/^/gm, indent);
+// One of the globe's four rows of moments. Where a zoom goes on as well, the pixel's point is found anew at each: it lay as much nearer
+// the ball's middle, in radii, as the ball has grown since.
+const globeTaps = (acc, sample) => `
+        vec2 at = cssPos + offset[i] * px;
+        if (uGrown != 0.0) {
+          mat3 can = uFirstCan[i];
+          for (int j = 0; j < ${DIRECT_MAX_TAPS}; j += 4) {
+            if (j >= uTaps) break;
+            float u = (1.0 + uSoft) * (float(j + i) + 0.5) / float(uTaps);
+            ${acc} += shutW(u) * ${sample}(can * globePoint(mix(uCenter, at, exp(uGrown * u))));
+            can = uStrideCan * can;
+          }
+          continue;
+        }
+        vec3 q = uFirstCan[i] * globePoint(at);
+        for (int j = 0; j < ${DIRECT_MAX_TAPS}; j += 4) {
+          if (j >= uTaps) break;
+          ${acc} += ${sample}(q);
+          q = uStrideCan * q;
+        }`;
 // 3D Globe: 4-tap RGSSAA at rest or the shutter directly from the mipmapped SRGB8_ALPHA8 cubemap.
 // Kept separate from PEIRCE_GLSL so initial 3D Globe load compiles in < 5 ms (no Jacobi theta trig loops!).
 const SPHERE_REST_FS = `${GLSL_HEAD}uniform samplerCube uCube;
@@ -223,6 +245,9 @@ uniform mat3 uViewT;       // V^T: screen S^2 -> canonical S^2
 uniform mat3 uFirstCan[4];
 uniform mat3 uStrideCan;
 uniform int uTaps;
+uniform float uGrown;      // the logarithm of what a zoom made the ball larger by over the step
+uniform float uSoft;       // the soft end of a zoom's exposure, in steps (0: the even step, as a short turn has it)
+uniform float uEach;       // one over what the moments weigh together
 uniform vec2 uCenter;      // (cx, H - cy) Y-up CSS px
 uniform float uRpx;
 uniform vec2 uCssSize;
@@ -235,6 +260,7 @@ out vec4 o;
 ${GLOBE_SHADE_GLSL}
 ${SPHERE_SAMPLE_GLSL}
 
+float shutW(float u) { return uSoft > 1e-4 ? clamp(min(u, 1.0 + uSoft - u) / uSoft, 0.0, 1.0) : 1.0; }
 vec3 globePoint(vec2 cssPos) {${GLOBE_DISC_GLSL}
   vec3 p = vec3(q.x, q.y, sqrt(max(0.0, 1.0 - r2)));
   return p;
@@ -250,15 +276,9 @@ void main() {${GLOBE_RIM_COV_GLSL}
     if (uTaps > 0) {
       const vec2 offset[4] = vec2[4](vec2(0.375, 0.125), vec2(-0.375, -0.125),
                                      vec2(-0.125, 0.375), vec2(0.125, -0.375));
-      for (int i = 0; i < 4; i++) {
-        vec3 q = uFirstCan[i] * globePoint(cssPos + offset[i] * px);
-        for (int j = 0; j < 24; j += 4) {
-          if (j >= uTaps) break;
-          acc4 += sampleSphere4(q);
-          q = uStrideCan * q;
-        }
+      for (int i = 0; i < 4; i++) {${globeTaps('acc4', 'sampleSphere4')}
       }
-      acc4 /= float(uTaps);
+      acc4 *= uEach;
     } else {
       acc4 = ${rgss4('sampleGlobeAt4')};
     }
@@ -270,15 +290,9 @@ void main() {${GLOBE_RIM_COV_GLSL}
     const vec2 offset[4] = vec2[4](vec2(0.375, 0.125), vec2(-0.375, -0.125),
                                    vec2(-0.125, 0.375), vec2(0.125, -0.375));
     vec3 acc = vec3(0.0);
-    for (int i = 0; i < 4; i++) {
-      vec3 q = uFirstCan[i] * globePoint(cssPos + offset[i] * px);
-      for (int j = 0; j < 24; j += 4) {
-        if (j >= uTaps) break;
-        acc += sampleSphere(q);
-        q = uStrideCan * q;
-      }
+    for (int i = 0; i < 4; i++) {${globeTaps('acc', 'sampleSphere')}
     }
-    rgbLin = acc / float(uTaps);
+    rgbLin = acc * uEach;
   } else {
     rgbLin = ${rgss4('sampleGlobeAt')};
   }
@@ -479,6 +493,7 @@ uniform vec2 uPeircePan;
 uniform vec2 uPeirceDelta; // peirceVel * T (the slide of the step, Z-units)
 uniform int uTaps;
 uniform float uSoft;       // the soft end of the exposure, in steps (0: the even step)
+uniform float uGrown;      // the logarithm of what a zoom made the picture larger by over the step, about the chart's middle
 uniform float uTurn;
 uniform vec2 uCenter;
 uniform float uSphereScale;
@@ -509,6 +524,16 @@ float shutW(float u) {
   return uSoft > 1e-4 ? clamp(min(u, 1.0 + uSoft - u) / uSoft, 0.0, 1.0) : 1.0;
 }
 
+// the ball's point at a place of the stereographic chart, or of one of the two discs, where the place is held inside the rim
+vec3 chartPoint(vec2 uv) {
+  float r2 = dot(uv, uv);
+  if (uSphereChart != 1 && r2 >= 0.9999) {
+    uv *= inversesqrt(max(1e-8, r2)) * 0.9999;
+    r2 = dot(uv, uv);
+  }
+  return uSphereChart == 4 ? vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2) : vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
+}
+
 void main() {
   vec2 cssPos = (gl_FragCoord.xy * uDstInv) * uCssSize;
   vec2 baseZ = (cssPos - uCenter) / uSphereScale;
@@ -518,15 +543,7 @@ void main() {
   float wSum = 0.0;
 
   if (uSphereChart == 3 || uSphereChart == 4) {${CHART_RIM_COV_GLSL}
-    vec2 uv = baseZ;
-    float r2 = dot(uv, uv);
-    if (r2 >= 0.9999) {
-      uv *= inversesqrt(max(1e-8, r2)) * 0.9999;
-      r2 = dot(uv, uv);
-    }
-    vec3 pScreen = uSphereChart == 3
-      ? vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2)
-      : vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2);
+    vec3 pScreen = chartPoint(baseZ);
     if (uFluidMarks > 0.5) {
       vec4 acc4 = vec4(0.0);
 ${chartTaps(4, '      ')}
@@ -543,8 +560,7 @@ ${chartTaps('', '    ')}
   if (uFluidMarks > 0.5) {
     vec4 acc4 = vec4(0.0);
     if (uSphereChart == 1) {
-      float r2 = dot(baseZ, baseZ);
-      vec3 pScreen = vec3(2.0 * baseZ, 1.0 - r2) / (1.0 + r2);
+      vec3 pScreen = chartPoint(baseZ);
 ${chartTaps(4, '      ')}
     } else {
 ${chartTaps(4, '      ', true)}
@@ -556,8 +572,7 @@ ${chartTaps(4, '      ', true)}
   }
 
   if (uSphereChart == 1) {
-    float r2 = dot(baseZ, baseZ);
-    vec3 pScreen = vec3(2.0 * baseZ, 1.0 - r2) / (1.0 + r2);
+    vec3 pScreen = chartPoint(baseZ);
 ${chartTaps('', '    ')}
   } else {
 ${chartTaps('', '    ', true)}
@@ -601,8 +616,8 @@ void main() {
 
 const sheetTaps = (n) => `for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
     if (j >= uTaps) break;
-    float u = (float(j) + ph) * invT;
-    vec3 pRot = rotVec(uOmegaT * u, sheetToS2Fast(uSphereChart, baseZ - (uPeircePan - uPeirceDelta * u), uPeirceLut, uUsePeirceLut));
+    float u = (float(j) + ph) * invT, gain = uGrown != 0.0 ? exp(uGrown * u) : 1.0, beside = uGrown != 0.0 ? (gain - 1.0) / (exp(uGrown) - 1.0) : u;
+    vec3 pRot = rotVec(uOmegaT * beside, sheetToS2Fast(uSphereChart, baseZ * gain - (uPeircePan - uPeirceDelta * beside), uPeirceLut, uUsePeirceLut));
     float w = shutW(u);
     acc${n} += w * sampleSphere${n}(uViewT * pRot);
     wSum += w;
@@ -615,6 +630,7 @@ uniform vec3 uOmegaT;      // omega * T (the turn of the step, radians)
 uniform vec2 uPeirceDelta; // the slide of the step, in the plane's units
 uniform int uTaps;
 uniform float uSoft;       // the soft end of the exposure, in steps (0: the even step), as SPHERE_CHART_BLUR_FS has it
+uniform float uGrown;      // and what a zoom made the picture larger by over the step
 uniform float uTurn;
 vec3 rotVec(vec3 w, vec3 p) {
   float th = length(w);

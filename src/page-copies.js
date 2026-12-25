@@ -18,6 +18,7 @@ import { scrollToPiece } from './scroll-frame.js';
 import { createClocksView } from './clocks-view.js';
 import { createDrawView } from './draw-view.js';
 import { createDrawUi } from './draw-ui.js';
+import { blurInfoUnder } from './pane-report.js';
 
 /**
  * Lay a view of copies round the pane. While the view is on, the pane paints its copies under the marks, through its own
@@ -46,13 +47,7 @@ function layRound(disc, view, between = () => {}) {
   };
   // (on the sphere a view has a shutter of its own, clocks-shutter-gl.js: while it is on, the pane says so for it, so that
   // the loop draws the sharp picture when the motion ends, and the meters know a blur is on)
-  disc.blurInfo = () => {
-    const b = paneBlur.call(disc), taps = view.shuttered();
-    if (!taps) return b;
-    // (the moments stand over the exposure's whole length, so over one step there are that many fewer)
-    const marked = view.exposedMarks(), steps = view.shutterSteps() || 1;
-    return { ...b, blurActive: true, blurTaps: taps, effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: view.shutterPasses(), blurSteps: steps, marksInTex: marked, drewCones: marked };
-  };
+  disc.blurInfo = () => blurInfoUnder(view, paneBlur.call(disc), panePath.call(disc));
   disc.renderPath = () => (view.shuttered() ? '2d-blur' : panePath.call(disc));
 }
 

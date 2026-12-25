@@ -28,7 +28,8 @@ import {
   COMMA_VS, COMMA_FS, KAGOME_POLY_VS, KAGOME_POLY_FS,
   FLOW_CHART_VS, FLOW_MAX_TAPS, FLOW_CHART_FS, FLOW_DISC_FAST_FS, FLOW_PLANE_FAST_FS, FLOW_ECHART_FS,
 } from './chain-gl-shaders.js';
-import { WAY_PARTS, isDiscChart, chartTravelPx, chartPlanePoint, chartWay } from './e-chart-motion.js';
+import { besideZoom } from './exposure.js';
+import { WAY_PARTS, isDiscChart, chartTravelPx, chartPlanePoint, chartWay, zoomGrowth } from './e-chart-motion.js';
 import {
   resolveBlurPlan, exposureSpan, rampedMotion, ringTravelPx, psuMul4, genExp4, uhpMob4, uhpMaxTravelPx, bandMaxTravelPx, discMaxTravelPx, fillPlaneTapMats,
   decimateClosedPoly, ID3, buildCommaMeshData, buildHypFillMeshData, isCollapsedPoly, buildStripData,
@@ -141,7 +142,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
   const chartSlots = [], meshSlots = [], chartUploadSlots = [], ringAnchorSlots = [];
   let flowEChartP = null;   // (made ahead of the frame that needs it: chartShutter)
-  const echartMat = new Float32Array(9), echartWay = new Float32Array(16 * WAY_PARTS);
+  const echartMat = new Float32Array(9), echartWay = new Float32Array(16 * WAY_PARTS), echartGrown = new Float32Array(WAY_PARTS);
   let meshCopy = null, gather = null, externalTmpSlot = null, srgbLinSlot = null, activeChartSlot = null, chartSrcFlipped = false, sharpAnchorSlot = null, sharpAnchorMeta = null, ringAnchorMeta = null;
   let lastPreparedW = 0, lastPreparedH = 0, lastPreparedDpr = 0;
   let lastBlurActive = false, lastBlurTaps = 0, lastBlurEffectiveTaps = 0, lastBlurPasses = 0, lastBlurJitter = false;
@@ -391,27 +392,28 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // A pass's taps stand at tau0 + (j + phase) * (tau1 - tau0) / taps: in the middle of their parts of the span
   // (phase 0.5), or at their starts (phase 0: the first of two passes, runPlannedBlur). A jittered pass lays them at
   // the starts and each pixel moves on by its own part of a part, in the shader.
-  function fillHypTapMats(X, tau0, tau1, taps, jit, isUhp, cosA, sinA, reprojPsu = null, phase = 0.5) {
+  // (`zoomed`: a zoom of the same step beside a slide of the strip or of the half-plane, { stepT, grown }: besideZoom, exposure.js)
+  function fillHypTapMats(X, tau0, tau1, taps, jit, isUhp, cosA, sinA, reprojPsu = null, phase = 0.5, zoomed = null) {
     const dt = (tau1 - tau0) / taps, off = jit ? 0 : phase;
     const slot = hypTaps[phase === 0 ? 0 : 1];
     // A reprojected frame also needs its particular anchor, so use scratch
     // space for those. For the ordinary shutter the generator and times
     // determine the transforms completely (also the pole in the half-plane).
-    if (!reprojPsu && slot.k === X.k && slot.br === X.br && slot.bi === X.bi &&
+    if (!reprojPsu && !zoomed && slot.k === X.k && slot.br === X.br && slot.bi === X.bi &&
         slot.tau0 === tau0 && slot.tau1 === tau1 && slot.taps === taps && slot.off === off &&
         slot.isUhp === isUhp && (!isUhp || (slot.cosA === cosA && slot.sinA === sinA))) {
       preparedTaps += taps;
       return slot.values;
     }
-    const out = reprojPsu ? tapsMatBuf : slot.values;
+    const out = reprojPsu || zoomed ? tapsMatBuf : slot.values;
     for (let j = 0; j < taps; j++) {
-      const tau = tau0 + (j + off) * dt;
+      const at = tau0 + (j + off) * dt, tau = zoomed ? zoomed.stepT * besideZoom(at / zoomed.stepT, zoomed.grown) : at;
       let m = isUhp ? uhpMob4(X, tau, cosA, sinA) : genExp4(X, tau);
       if (!isUhp && reprojPsu) m = psuMul4(reprojPsu, m);
       const o = j * 4;
       out[o] = m[0]; out[o + 1] = m[1]; out[o + 2] = m[2]; out[o + 3] = m[3];
     }
-    if (!reprojPsu) Object.assign(slot, { k: X.k, br: X.br, bi: X.bi, tau0, tau1, taps, off, isUhp, cosA, sinA });
+    if (!reprojPsu && !zoomed) Object.assign(slot, { k: X.k, br: X.br, bi: X.bi, tau0, tau1, taps, off, isUhp, cosA, sinA });
     return out;
   }
 
@@ -439,8 +441,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   // What the chart's and the fast disc's blur passes set alike after beginBlurPass, in the order they set it: the rim,
   // the device pixels, the chart (the chart pass's program alone has uChart: chartId is null for the fast disc's),
-  // the picture's rectangle and the source's.
-  function setDiscBlurUniforms(u, chartId, G, gH, dstFbo, dpr, srcRect) {
+  // the picture's rectangle and the source's, and the point that a zoom leaves where it is (disc.js, withZoomStep).
+  const setZoomPivot = (u, motion, Rpx) => { const at = motion && motion.zoomAbout; gl.uniform2f(u.uZoomPivot, at ? at[0] / Rpx : 0, at ? -at[1] / Rpx : 0); };
+  function setDiscBlurUniforms(u, chartId, G, gH, dstFbo, dpr, srcRect, motion) {
+    setZoomPivot(u, motion, G.Rpx);
     if (u.uApplyRim !== undefined && u.uApplyRim !== null) gl.uniform1f(u.uApplyRim, dstFbo === null ? 1.0 : 0.0);
     if (u.uDpr !== undefined && u.uDpr !== null) gl.uniform1f(u.uDpr, dpr);
     if (chartId !== null) gl.uniform1i(u.uChart, chartId);
@@ -453,7 +457,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function runChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
     const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, phase = 0.5 } = opts;
     const u = beginBlurPass(flowChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
-    setDiscBlurUniforms(u, G.chartId, G, gH, dstFbo, dpr, srcRect);
+    setDiscBlurUniforms(u, G.chartId, G, gH, dstFbo, dpr, srcRect, motion);
     gl.uniform4f(u.uUhp, gH - G.y0, G.S, G.cosA, G.sinA);
     bindRadialUniform(gl, u, G);
     if (!motion && reprojPsu) {
@@ -479,7 +483,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const useFast = gate <= 0 && u.uFast !== undefined && u.uTapsMat;
     if (u.uFast !== undefined && u.uFast !== null) gl.uniform1i(u.uFast, useFast ? 1 : 0);
     if (useFast) {
-      gl.uniform4fv(u.uTapsMat, fillHypTapMats(X, tau0, tau1, taps, jit, G.chartId === UHP_ID || G.chartId === BAND_ID, G.cosA, G.sinA, reprojPsu, phase));
+      const straight = G.chartId === UHP_ID || G.chartId === BAND_ID, zoomed = straight && motion.zoomLog && motion.step > 1e-6 ? { stepT: motion.step, grown: motion.zoomLog } : null;
+      gl.uniform4fv(u.uTapsMat, fillHypTapMats(X, tau0, tau1, taps, jit, straight, G.cosA, G.sinA, reprojPsu, phase, zoomed));
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -487,7 +492,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function runFastDiscBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
     const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, phase = 0.5 } = opts;
     const u = beginBlurPass(flowDiscFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
-    setDiscBlurUniforms(u, null, G, gH, dstFbo, dpr, srcRect);
+    setDiscBlurUniforms(u, null, G, gH, dstFbo, dpr, srcRect, motion);
     if (!motion && reprojPsu) {
       gl.uniform4f(u.uLabGen, 0, 0, 0, 0);
       gl.uniform2f(u.uLabSpan, 0, 0);
@@ -517,7 +522,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     setLatticeUniforms(gl, u, latMode > 0 ? lat : null);
     gl.uniform1i(u.uTaps, taps);
     setJitter(u, jit);
-    const pureTrans = fillPlaneTapMats(tapsMatBuf, planeJitStep, motion.X, tau0, tau1, taps, jit ? 0 : phase, scalePx, opts.z0 || 0, opts.z1 || 0, opts.baseTheta || 0);
+    const pureTrans = fillPlaneTapMats(tapsMatBuf, planeJitStep, motion.X, tau0, tau1, taps, jit ? 0 : phase, scalePx, opts.z0 || 0, opts.z1 || 0, opts.baseTheta || 0, motion.step > 1e-6 ? motion.step : 0);
     gl.uniform1i(u.uPureTrans, pureTrans ? 1 : 0);
     gl.uniform4f(u.uJitStep, planeJitStep[0], planeJitStep[1], planeJitStep[2], planeJitStep[3]);
     gl.uniform4fv(u.uTapsMat, tapsMatBuf);
@@ -556,7 +561,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     gl.uniform4f(u.uRect, echart.cx, gH - echart.cy, echart.Rpx, echart.id);
     gl.uniform1f(u.uParam, echart.param);
     gl.uniform2f(u.uZoomSpan, z0, (z1 - z0) / taps);
-    gl.uniformMatrix4fv(u.uWay, false, chartWay(echart.id, motion.X, echart.id === RIEMANN_ID ? motion.omega : null, echart.param, R, tau0, tau1, z0, z1, echartWay));
+    setZoomPivot(u, motion, echart.Rpx);
+    gl.uniform1fv(u.uGrown, zoomGrowth(z0, z1, echartGrown));
+    gl.uniformMatrix4fv(u.uWay, false, chartWay(echart.id, motion.X, echart.id === RIEMANN_ID ? motion.omega : null, echart.param, R, tau0, tau1, echartWay));
     echartMat.set(R);   // (row-major R read as column-major: the shader's matrix is R^T, q = uRiemannT * p, as domain-gl-shaders.js's)
     gl.uniformMatrix3fv(u.uRiemannT, false, echartMat);
     const lat = motion.lattice, k = 1 / (echart.scaleE > 0 ? echart.scaleE : 1);
@@ -1420,7 +1427,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
     const motion = opts.motion;
     const rawTravel = Number.isFinite(opts.travelPx) ? opts.travelPx
-      : ech ? chartTravelPx(ech.id, motion.X, motion.omega, motion.open, { W, H, cx: ech.cx, cy: ech.cy, Rpx: ech.Rpx, param: ech.param, R: ech.riemannView })
+      : ech ? Math.hypot(chartTravelPx(ech.id, motion.X, motion.omega, motion.open, { W, H, cx: ech.cx, cy: ech.cy, Rpx: ech.Rpx, param: ech.param, R: ech.riemannView }), motion.zoomTravelPx || 0)
         : computeMotionTravel(kind, G, W, H, motion, scaleE);
     if (rawTravel < (Number.isFinite(opts.travelPx) ? 0.01 : 1.5)) { noteRest(); return false; }
     const travel = !isEuclid && G.chartId === UHP_ID ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawTravel;

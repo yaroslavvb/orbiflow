@@ -263,8 +263,11 @@ export function createPageLoop(deps) {
     const fr = camAcc.frame;
     fstate.zoomLogDelta = fr.zoomLogDelta;
     fstate.zoomChanged = fr.zoomLogDelta !== 0;
+    if (fstate.zoomChanged) disc.shutter = motionPacer.getConfig().shutter;
     const didMove = hadPan || page.view.moves !== fstate.moved0 || Math.hypot(fr.E[2], fr.E[3]) > 1e-9 || sphereMoved(m);
-    const motion = didMove && (!fstate.zoomChanged || Math.abs(fstate.zoomLogDelta) < 0.05) ? buildFrameMotion(p) : null;
+    // (beside a zoom that has no exposure a slide has one only while the zoom is slow: the two are one motion, and half of it is a smear in
+    // the wrong place. Until Thu 24 Dec 2026 that held for every chart, and a quick pinch aside of the middle smeared what the fingers held)
+    const motion = didMove && (!fstate.zoomChanged || Math.abs(fstate.zoomLogDelta) < 0.05 || disc.exposesZoom()) ? buildFrameMotion(p) : null;
     if (didMove && p.stepSec > 1e-6) noteMotion(t, p, m, motion);
     else if (!fstate.animating) noteStill(t);
 
@@ -283,7 +286,8 @@ export function createPageLoop(deps) {
   function syncPane(ctx) {
     if (!page.view.m || fluid.isAwaited?.()) return;
     if (paneBridge.on && shown2() && (fstate.didMove || fstate.zoomChanged || fstate.restSnap)) {
-      panePush(fstate.didMove || !!fstate.motion, fstate.motion, ctx.t);
+      const motion = fstate.zoomChanged ? disc.zoomStep(fstate.motion) : fstate.motion;
+      panePush(fstate.didMove || !!motion, motion, ctx.t);
       fstate.drewPattern2 = true;
     }
   }

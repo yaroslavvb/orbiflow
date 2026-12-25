@@ -735,7 +735,9 @@ export async function recordRun({ root: rootGiven, run = null, script: given = n
   label(clocksView.paintMesh, 'clocks.paintMesh');
   const clocksSync = () => { const c = A().clocks || {}; clocksView.setOn(!!c.layout, !!c.scrolls); };
   const $ = (id) => (id === 'c2' ? c2 : null);
-  if (clocksBlock) new Function('disc', 'clocksView', 'clocksSync', '$', clocksBlock)(D, clocksView, clocksSync, $);
+  // (what the block takes from another module, by its name there; a tree from before Thu 24 Dec 2026 has none and asks for none)
+  const { blurInfoUnder } = await src('pane-report.js').catch(() => ({}));
+  if (clocksBlock) new Function('disc', 'clocksView', 'clocksSync', '$', 'blurInfoUnder', clocksBlock)(D, clocksView, clocksSync, $, blurInfoUnder);
 
   // the surfaces, made once each (the same model, scene and collar objects are handed again, as the page does)
   const lib = { modelMod, patternMod, collarsH, printsMod, sceneMod, euc, eucChart, chartMod, commasMod, motionMod, marksMod, hyp };

@@ -1262,6 +1262,7 @@ uniform vec4 uUhp;
 uniform vec4 uLabGen;
 uniform vec2 uLabSpan;
 uniform vec2 uZoomSpan;
+uniform vec2 uZoomPivot;   // (a round chart: the point that a zoom leaves where it is, in the rim's radii from the middle)
 uniform vec4 uLabGate;
 uniform int uFast;
 uniform float uTapPhase;
@@ -1412,7 +1413,8 @@ void main() {
       r2 = dot(q, q);
     }
     vec2 w = roundToW(q, r2);
-    if (uJit.x > 0.5) w = labApply(labExp((uLabSpan.y - uLabSpan.x) * ph * invN), w);
+    vec4 own = uJit.x > 0.5 ? labExp((uLabSpan.y - uLabSpan.x) * ph * invN) : vec4(1.0, 0.0, 0.0, 0.0);
+    if (uJit.x > 0.5) w = labApply(own, w);
     vec2 srcCenter = uSrcRect.z > 0.0 ? uSrcRect.xy : uRect.xy;
     float srcR = uSrcRect.z > 0.0 ? uSrcRect.z : uRect.z;
     vec4 acc = vec4(0.0);
@@ -1432,10 +1434,13 @@ void main() {
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
       float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
-      vec2 wj = labApply(uTapsMat[j], w);
-      vec2 qj = roundFromW(wj) * zScale;
-      if (dot(qj, qj) < 0.9995) {
-        vec2 posj = srcCenter + qj * srcR;
+      // (a hand zooms first, about the place that it leaves where it is, and slides and turns then)
+      vec2 qj = mix(uZoomPivot, q, zScale);
+      float rj = dot(qj, qj);
+      if (rj < 0.9995) {
+        vec2 wj = roundToW(qj, rj);
+        if (uJit.x > 0.5) wj = labApply(own, wj);
+        vec2 posj = srcCenter + roundFromW(labApply(uTapsMat[j], wj)) * srcR;
         acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
         wSumK += 1.0;
       }
@@ -1498,6 +1503,7 @@ uniform vec4 uSrcRect;
 uniform vec4 uLabGen;
 uniform vec2 uLabSpan;
 uniform vec2 uZoomSpan;
+uniform vec2 uZoomPivot;
 uniform float uTapPhase;
 out vec4 o;
 ${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}
@@ -1517,9 +1523,12 @@ void main() {
   }
   float invN = 1.0 / float(uTaps);
   float ph = uTapPhase;
+  vec2 q = w;
+  vec4 own = vec4(1.0, 0.0, 0.0, 0.0);
   if (uJit.x > 0.5) {
     ph = ${tapNoiseGlsl('uJit.y')};
-    w = labApply(labExp((uLabSpan.y - uLabSpan.x) * ph * invN), w);
+    own = labExp((uLabSpan.y - uLabSpan.x) * ph * invN);
+    w = labApply(own, w);
   }
   vec2 invCss = 1.0 / uCssSize;
   vec2 uvOrigin = (uSrcRect.z > 0.0 ? uSrcRect.xy : uRect.xy) * invCss;
@@ -1537,9 +1546,10 @@ void main() {
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
       float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
-      vec2 wj = labApply(uTapsMat[j], w) * zScale;
+      vec2 wj = mix(uZoomPivot, q, zScale);              // (the zoom first, as in the chart's pass)
       if (dot(wj, wj) < 0.9995) {
-        acc += sampleLin(clamp(uvOrigin + wj * uvScale, vec2(0.0), vec2(1.0)));
+        if (uJit.x > 0.5) wj = labApply(own, wj);
+        acc += sampleLin(clamp(uvOrigin + labApply(uTapsMat[j], wj) * uvScale, vec2(0.0), vec2(1.0)));
         wSumZ += 1.0;
       }
     }
@@ -1627,8 +1637,8 @@ void main() {
 // point stood then: by the plane's step carried through the chart, and on Riemann's sphere by the sphere's own turn. The
 // page has that as a matrix for each of five moments (uWay: e-chart-motion.js, chartWay). wayTo makes a place of one, and
 // the pixel's way is a polynomial through its five. The moments stand at (j + phase) / uTaps of the exposure, or at a
-// pixel's own part of a part along when jittered, as in the plane's pass; a zoom over the step (uZoomSpan) widens the disc
-// about its centre. Of a pixel whose whole way is on the picture nothing more is asked, and that is nearly every one.
+// pixel's own part of a part along when jittered, as in the plane's pass; a zoom over the step (uZoomSpan, uGrown) widens the
+// picture about the point that it leaves where it is (uZoomPivot). Of a pixel whose whole way is on the picture nothing more is asked, and that is nearly every one.
 // A sample that falls off the screen, or behind the sphere, goes by the pattern's lattice (plane units) to the copy nearest
 // the plane point at the screen's centre (uLatMode.yz: copyOf). If that copy is off the screen too, a sample still on the
 // sphere's front and inside the disc is taken at the screen's edge, as the plane's pass takes it; one behind the sphere or
@@ -1643,7 +1653,9 @@ const WAY_K = [0, 1, 2, 3, 4];
 export const FLOW_ECHART_FS = `${FLOW_COMMON_HEAD}uniform vec4 uRect;
 uniform float uParam;
 uniform vec2 uZoomSpan;
+uniform vec2 uZoomPivot;
 uniform mat4 uWay[${WAY_PARTS}];
+uniform float uGrown[${WAY_PARTS}];
 uniform mat3 uRiemannT;
 uniform vec4 uLatE;
 uniform vec4 uLatInv;
@@ -1654,17 +1666,16 @@ uniform float uSrcTransparent;
 uniform float uShade;
 out vec4 o;
 ${SRGB_LINEAR_GLSL}
-// from p to where its point stood at one of the five moments: x and y in the disc's radii, z toward the eye
-vec3 wayTo(mat4 way, vec3 p, bool riem) {
+// from p to where its point stood at one of the five moments, since when a zoom has made the picture larger by the share grown: x and y in the disc's radii, z toward the eye
+vec3 wayTo(mat4 way, float grown, vec3 p, bool riem) {
   vec4 d = way * vec4(p, 1.0);
-  if (riem) return (d.xyz - p * d.w) / (1.0 + d.w);
-  float q = dot(d.xyz, 2.0 * p + d.xyz), n = sqrt(1.0 + q);
-  vec3 e = (d.xyz - p * (q / (1.0 + n))) / n;
-  return vec3(e.xy + (p.xy + e.xy) * d.w, e.z);
+  float q = dot(d.xyz, 2.0 * p + d.xyz), n = riem ? 1.0 + d.w : sqrt(1.0 + q);
+  vec3 e = (d.xyz - p * (riem ? d.w : q / (1.0 + n))) / n;
+  return vec3(e.xy + (p.xy + e.xy - uZoomPivot) * grown, e.z);
 }
 // the copy, by the lattice, of what the chart shows at the point p of its sphere that is nearest the middle of the screen: whether the picture has it, and where
 bool copyOf(vec3 p, bool riem, float zs, out vec2 pos) {
-  vec3 q = vec3(p.xy / zs, p.z);
+  vec3 q = vec3(uZoomPivot + (p.xy - uZoomPivot) / zs, p.z);
   if (riem) q = uRiemannT * q;
   float below = !riem ? q.z : q.z < 0.0 ? dot(q.xy, q.xy) / (1.0 - q.z) : 1.0 + q.z;   // (as riemannDenom, fluid-shaders-common.js: by the plane's infinity 1 + q.z has no digits left)
   vec2 w = uParam * q.xy / max(riem ? 1e-12 : 1e-6, below), d = uLatMode.yz - w;
@@ -1677,8 +1688,9 @@ bool copyOf(vec3 p, bool riem, float zs, out vec2 pos) {
   w /= uParam;
   float w2 = dot(w, w), inv = 1.0 / (1.0 + w2);
   q = riem ? transpose(uRiemannT) * vec3(2.0 * w * inv, (1.0 - w2) * inv) : normalize(vec3(w, 1.0));
-  pos = uRect.xy + q.xy * zs * uRect.z;
-  return q.z > 0.0 && dot(q.xy, q.xy) * zs * zs < 1.0 && all(greaterThanEqual(pos, vec2(0.0))) && all(lessThanEqual(pos, uCssSize));
+  q.xy = mix(uZoomPivot, q.xy, zs);
+  pos = uRect.xy + q.xy * uRect.z;
+  return q.z > 0.0 && dot(q.xy, q.xy) < 1.0 && all(greaterThanEqual(pos, vec2(0.0))) && all(lessThanEqual(pos, uCssSize));
 }
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv, cssPos = uv0 * uCssSize, u = (cssPos - uRect.xy) / uRect.z;
@@ -1689,7 +1701,7 @@ void main() {
   float ph = uJit.x > 0.5 ? ${tapNoiseGlsl('uJit.y')} : uTapPhase, part = 1.0 / float(uTaps);
   vec4 acc = vec4(0.0);
   float wSum = 0.0;
-  vec3 ${WAY_K.map((i) => `e${i} = wayTo(uWay[${i}], p, riem)`).join(', ')};
+  vec3 ${WAY_K.map((i) => `e${i} = wayTo(uWay[${i}], uGrown[${i}], p, riem)`).join(', ')};
   vec3 ${WAY_K.map((k) => `a${k} = ${WAY_K.map((i) => `(${WAY_FIT[i][k].toFixed(6)}) * e${i}`).join(' + ')}`).join(',\n    ')};
   vec3 reach = ${WAY_K.map((k) => `abs(a${k})`).join(' + ')};
   vec2 far = reach.xy * uRect.z, toUv = uRect.z / uCssSize;

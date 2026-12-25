@@ -4,7 +4,8 @@
 
 import { invIso } from './tc-group.js';
 import { tcViewInto } from './tc-kernel.js';
-import { softEnd } from './exposure.js';
+import { radialTravelPx, softEnd } from './exposure.js';
+import { planDrawSphereShutter } from './plan-draw.js';
 import { nowMs } from './browser.js';
 
 export const onH = (q) => [q[0], q[1], Math.sqrt(1 + q[0] * q[0] + q[1] * q[1])];
@@ -107,9 +108,34 @@ export function pieceFrames(deps, m, base, tc) {
 export const deepKey = (d) => (d ? `d${d.mode}_${d.logZ.toFixed(4)}_${d.h0Px.toFixed(1)}_${d.nx.toFixed(4)}_${d.ny.toFixed(4)}` : '');
 
 /**
+ * The step that the picture of a ball made, for the shutter of a print with a canvas of its own (clocks-shutter-gl.js), over the `open`
+ * seconds of `motion` that are exposed, in a pane of W by H: the ball's turn or the sheet's slide, and a zoom beside it, about the chart's
+ * middle. → what that shutter is told, `travel`, how far the picture went, CSS px, and `why`, where it has none (`turns`: for the ball
+ * itself turned in Peirce's square, which that shutter does not know). Until Thu 24 Dec 2026 a zoom had no exposure here, or had that of
+ * the turn alone which brings the place under the pointer back there, so that the one place that stood still was smeared.
+ */
+export function stepOnBall(chart, G, motion, open, W, H) {
+  const plan = planDrawSphereShutter(chart), om = motion.omega, w = om && om.radPerSec > 0 ? om.radPerSec : 0;
+  const grown = motion.zoomLog ? motion.zoomLog * (motion.step > 1e-6 ? Math.min(1, open / motion.step) : 1) : 0;
+  const zoomPx = grown ? radialTravelPx(grown, plan.span === 'S' ? Infinity : G.Rpx, G.cx, G.cy, W, H) : 0;
+  const step = { mode: plan.mode, axis: null, angle: 0, slide: null, grown, zoomPx, travel: zoomPx, why: '', turns: false };
+  if (plan.slides) {
+    const v = motion.peirceVel, ball = w * open * G.S, slide = v ? [G.S * v[0] * open, -G.S * v[1] * open] : [0, 0], travel = zoomPx + Math.hypot(slide[0], slide[1]);
+    // (two fingers that part turn a little too, by a third of a degree a picture: a turn of the ball that makes less than a quarter of the way is left out)
+    if ((ball > 0.75 && ball > 0.25 * travel) || !(v || grown)) return { ...step, turns: ball > 0.75, why: 'the sphere turns in the square' };
+    Object.assign(step, { slide, travel });
+  } else if (w > 1e-9) {
+    step.angle = w * open;
+    step.axis = [om.wx / w, om.wy / w, om.wz / w];
+    step.travel += step.angle * (plan.span === 'R' ? G.Rpx : plan.span === 'halfR' ? G.Rpx * 0.5 : G.S);
+  } else if (!grown) step.why = 'no turn';
+  return step;
+}
+
+/**
  * A sphere that moved in a frame, as the prints' shutter (clocks-shutter-gl.js, blur) is to expose it. `o`: what the
  * shutter is given, with the picture's size (W, H), the chart's `mode` (plan-draw.js, planDrawSphereShutter) and the
- * whole way of the exposure (the turn's axis and angle, or Peirce's slide); its geom, taps and soft are filled in here
+ * whole way of the exposure (stepOnBall: the turn's axis and angle, or Peirce's slide, and a zoom); its geom, taps and soft are filled in here
  * and the way is cut to what is exposed. `G`: the chart's geometry (disc.sphereGeom()); `travel`: how far the way is on
  * the screen, css px, a pixel and a half at least; `stepBefore`: the travel of the step before it.
  */
@@ -120,10 +146,12 @@ export function exposeSphere(o, G, motion, travel, stepBefore) {
   // (the exposure's soft end, as the rule asks at this step, this shutter setting and this picture's size)
   const frames = motion.shutter >= 0 ? motion.shutter : motion.open / (motion.frameT > 0 ? motion.frameT : 1 / 60);
   o.soft = softEnd(travel, frames, stepBefore, Math.min(o.W, o.H));
-  const most = mode === 1 ? travel * 0.5 * (1 + (G.rVis || 1) ** 2) : (mode === 3 ? 2 * travel : travel);
+  // (a turn goes farther toward the edge of these two charts than it is said to; a zoom's way is the farthest place's already)
+  const zoomPx = o.zoomPx || 0, most = zoomPx + (travel - zoomPx) * (mode === 1 ? 0.5 * (1 + (G.rVis || 1) ** 2) : mode === 3 ? 2 : 1);
   o.taps = Math.max(6, Math.min(96, Math.ceil((most * ramp * (1 + o.soft)) / 0.75)));
   o.geom = [G.cx, G.cy, (mode === 0 || mode === 3 || mode === 4) ? G.Rpx : G.S];
   o.angle *= ramp;
+  o.grown = (o.grown || 0) * ramp;
   if (slide) { slide[0] *= ramp; slide[1] *= ramp; }
   return o;
 }

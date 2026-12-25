@@ -79,6 +79,7 @@ uniform vec2 uDstInv;    // (1/dstW, 1/dstH)
 uniform vec4 uLabGen;    // (k, Re b, Im b, |b|^2 - k^2), per second
 uniform vec2 uLabSpan;   // (tau0, tau1) in seconds
 uniform vec4 uLabGate;   // (d0, d1, frameT, R)
+uniform vec4 uZoom;      // (a hand's zoom beside the flow: its growth per second, as a logarithm; the place it leaves where it is, in radii from the middle, Y up; 0)
 ${FLOW_TAPS_GLSL}
 
 ${LAB_FLOW_GLSL}
@@ -93,14 +94,16 @@ void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv;
   vec2 cssPos = uv0 * uCssSize;
   vec2 w = (cssPos - uRect.xy) / uRect.z;
-  if (dot(w, w) >= 0.9999) {
+  if (uZoom.x == 0.0 && dot(w, w) >= 0.9999) {
     o = encodeOut(sampleLin(uv0));
     return;
   }
-  float g = labGate(w);
+  float g = uZoom.x == 0.0 ? labGate(w) : 1.0;
   vec4 acc = vec4(0.0);
 ${FLOW_WALK_GLSL}
-    vec2 wj = labApply(labExp(tau), w);
+    // (the hand zooms first and moves the pattern then. What stood outside the disc is as the picture has it there)
+    vec2 wz = uZoom.x == 0.0 ? w : uZoom.yz + (w - uZoom.yz) * exp(uZoom.x * tau);
+    vec2 wj = dot(wz, wz) < 0.9999 ? labApply(labExp(tau), wz) : wz;
     vec2 uvj = (uRect.xy + wj * uRect.z) / uCssSize;
     acc += sampleLin(uvj);
   }
@@ -380,6 +383,8 @@ export function createFlowBlurPass(gl) {
     } else {
       const X = motion.X;
       gl.uniform4f(u.uLabGen, X.k || 0, X.br || 0, X.bi || 0, genDelta(X));
+      const about = motion.zoomLog && motion.zoomAbout;
+      gl.uniform4f(u.uZoom, about ? motion.zoomLog / motion.step : 0, about ? about[0] / scalePx : 0, about ? -about[1] / scalePx : 0, 0);
     }
     gl.uniform2f(u.uLabSpan, tau0, tau1);
     const gate = motion.gate > 0 ? motion.gate : 0;

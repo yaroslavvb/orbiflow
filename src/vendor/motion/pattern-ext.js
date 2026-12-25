@@ -429,7 +429,7 @@ export function createPattern(canvas, opts = {}) {
 
   function wants2DBlur(L, motion) {
     if (usingGL || !gl || !gl.isReady() || !motion || !(motion.open > 0) || typeof document === 'undefined') return false;
-    return psuMaxTravel(motion.X, motion.open) * L.R >= 0.35;
+    return psuMaxTravel(motion.X, motion.open) * L.R >= 0.35 || motion.zoomTravelPx > 0;
   }
 
   function size(force = false) {
@@ -446,10 +446,10 @@ export function createPattern(canvas, opts = {}) {
     if (gl && !usingGL) prepare2DBlur();
     overlayDirty = true;
   }
-  // what a unit of the geometry is on the screen, and where its origin goes
+  // what a unit of the geometry is on the screen, and where its origin goes: as the page's own disc stands (opts.stands), or in the middle
   const lay = () => {
     const half = Math.min(W, H) / 2;
-    return { cx: W / 2, cy: H / 2, R: half * 0.94 * zoom, half };
+    return { half, ...(opts.stands?.() || { cx: W / 2, cy: H / 2, R: half * 0.94 * zoom }) };
   };
 
   /** The view is the spinor g: V and its hand go with it. */

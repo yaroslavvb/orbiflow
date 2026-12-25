@@ -24,11 +24,13 @@ export function createPaneBridge(deps) {
     }
     return paneGl;
   };
+  /** Where the page's disc stands, CSS px: the pane's is the same one. (Until Thu 24 Dec 2026 the pane's stood in the middle of the window, and a zoom about the hand parted the two.) */
+  const stands = () => { const d = deps.getDisc(); return d && !d.deep() ? { cx: d.cx(), cy: d.cy(), R: d.Rpx() } : null; };
   const clampPaneZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.25, Math.min(16, z)) : 1);
   const ensurePane = () => {
     if (realPane || paneTried) return realPane;
     paneTried = true;
-    try { realPane = createPattern(canvas, { canWheel: () => true, externalPacer: true }); } catch { realPane = null; }
+    try { realPane = createPattern(canvas, { canWheel: () => true, externalPacer: true, stands }); } catch { realPane = null; }
     if (realPane) {
       ensurePaneGl();
       if (pendingZoom !== null && realPane.setZoom) realPane.setZoom(pendingZoom, { sync: false });

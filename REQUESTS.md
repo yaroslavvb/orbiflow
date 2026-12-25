@@ -27231,6 +27231,71 @@ By principle:
 
 **Waiting for his look** · on the laptop, in the large window, a quick drag: [632 on Riemann's sphere, 185 times in](https://yaroslavvb.github.io/orbiflow/#k=632&chart=riemann&print=quotient&marks=0&ball=-0.7656526_-0.63644_-0.0111545_0.0927138&z=185.54&pan=-13.3669386_-29.2437766).
 
+### 20. A zoom stood sharp, or was smeared where the hand holds the picture
+
+**Telemetry.** From 19 to 24 Dec the painted prints were zoomed on Riemann's sphere for 1,685 pictures. 1,114 of them count as ghosts, two in three, and only a third had an exposure at all. His laptop's own line counted 940 ghosts in the hour of part 19. He had asked for it on Fri 18 Dec, 08:54 (n-1218-085443): *"Zoom should also have motion blur"*. The Jets got it then on the disc and on the balls, and `QUEUE.md`, item 17, listed the rest as open.
+
+**Cause.** A zoom goes about the place under the hand. That place stands still, and everything else goes away from it.
+
+- On the round charts the chart's own middle goes with such a zoom, and the pane is told by how much. But the page says the chart before every picture, and that made the pane forget it. So no zoom about a pointer had an exposure in any painted print on the disc, on Klein's chart, on Riemann's sphere and on the projective one. The test for it drew without saying the chart, and passed for ten days.
+- The balls, the Ripples, the Clocks and Draw had no exposure for a zoom.
+- On the plane, the band and the balls the page zooms about the middle and then slides or turns the picture back under the hand. Only that slide was exposed. So the one place that stands still was the one that was smeared: by 8 px in the Jets of 632, at a step of 2.5 %.
+
+**Built.** Every painter takes the zoom and the slide or the turn beside it as one motion, about the place under the hand.
+
+- The pane counts by how much a hand has zoomed since the last picture, and where that took the chart's middle ([`src/disc.js`](src/disc.js), `withZoomStep`). Every shutter for a finished picture is told the place that stands ([`src/chain-gl.js`](src/chain-gl.js)).
+- On the plane the step is one exact turn, stretch and slide, also for a rosette, which is kept by its point. On the band and in the half-plane the slide goes at the zoom's own pace ([`src/exposure.js`](src/exposure.js), `besideZoom`).
+- The Jets have it on the plane, on the projective chart, on the band and in the half-plane as well ([`src/fluid-shutter.js`](src/fluid-shutter.js)), and the balls, the Clocks, the Scrolls, Draw and the Ripples on every chart that has a shutter.
+- A zoom that the page sets by itself is a leap, and has none: Reload under Play, a double tap, the way home. The page before drew the whole way from three times to once into one picture, on the disc, the plane and the band.
+- The first picture of a pinch has its exposure. Before, it had the slide alone.
+- A zoom fades at both ends from the speed at which a drag does. It had needed twice that speed.
+- With the motion blur switched off a zoom has none either, as the setting says.
+- **The Commas on the disc** are drawn by a pane of their own under the page's, and that pane stood in the middle of the window whatever the hand did. A wheel aside of the middle drew the commas and the lines and names over them as two discs, 570 px apart by three times the size. The pane now stands where the page's disc stands ([`src/page-pane.js`](src/page-pane.js)), and its shutter has the zoom, the edge of the disc with it. (Nobody had drawn them there in the week of telemetry.)
+- Two smaller faults met on the way. Under the Clocks on Riemann's sphere and the projective chart every moving picture with marks counted as a severe ghost, though the marks were exposed ([`src/pane-report.js`](src/pane-report.js)). And a zoom that the page sets left the outline of Riemann's sphere round the Jets at its old size ([`src/page-camera.js`](src/page-camera.js)).
+
+**How it was checked.** One turn of the wheel by 2.5 %, the pointer 270 px from the middle. The picture that the page shows, against the mean of sharp pictures at the poses in between, on the mini's M4 at the iPad's size and its own pixels. How far off, in % of white (a perfect shutter has 0; a sharp picture has what stands in the last column):
+
+| | before | now | a sharp picture |
+|---|---|---|---|
+| the Quotient on the disc | 6.7 | 0.2 | 6.7 |
+| the Weave on Klein's chart, zoomed out | 6.6 | 0.1 | 6.6 |
+| the Pebbles on the radial chart | 4.1 | 0.1 | 4.1 |
+| the Clocks on the disc | 9.6 | 0.2 | 9.6 |
+| Draw on the disc, zoomed out | 10.1 | 0.4 | 10.1 |
+| the Ripples on the disc | 3.2 | 0.4 | 3.2 |
+| the Jets of 632 on the plane | 9.2 | 1.8 | 10.1 |
+| the Clocks on the plane, zoomed out | 10.0 | 0.3 | 11.5 |
+| the Pebbles on Riemann's sphere | 5.0 | 0.1 | 5.0 |
+| the Quotient on the projective chart | 6.2 | 0.2 | 6.2 |
+| the Jets on the projective chart | 12.9 | 2.1 | 13.4 |
+| the Quotient of ∗532 on the globe | 2.8 | 0.2 | 4.1 |
+| its Clocks on the globe, zoomed out | 9.3 | 0.3 | 11.2 |
+| its Clocks on the stereographic chart | 8.3 | 0.5 | 10.0 |
+| Draw on Peirce's square | 7.7 | 0.4 | 10.6 |
+
+(The rim of a round chart is left out, which is drawn where it is now, and a strip at the window's edge.) In the 60 px round the hand the Clocks on the stereographic chart were 9.5 % off where nothing should move at all. Now it is 0.4, less than a sharp picture's 0.5.
+
+- A new browser section holds 24 such views to it ([`tools/check/pane/a-zoom-is-exposed-about-the-place-under-the-hand.mjs`](tools/check/pane/a-zoom-is-exposed-about-the-place-under-the-hand.mjs)).
+- Under a wheel that zooms for 26 pictures, on 77 views (seven prints, fourteen charts), every moving picture has an exposure and the page's own meter calls none a ghost. (The ring and Draw on the two round charts of a flat pattern are not among them: they have no shutter for it.)
+- Four readers tried to break the first version, each with one group of painters, and two more tried to refute what they found. They named 34 places, and 33 of them stood. What they saw that none of my own checks had: two fingers that slide always zoom a little too, in and out by turns, and with every change of that sign the Jets lost their soft end and the globe went from one shutter to another; a rosette was exposed about its middle; the first picture of a quick pinch showed the slide alone; Reload under Play drew a whole leap into one picture; and the Commas stood in two places. All of that is mended, and each has a test that fails without the mend. What is not is in `QUEUE.md`, item 17.
+- In the 111 browser sections that zoom, 833 checks pass and 53 failed. 47 of those fail on the page before as well, and four pass again. The other two are limits of a check that reads how much a picture changes as a zoom stops dead: the smear before such a stop is as long as a drag's now, and I raised them from 5 to 6 % of white in the half-plane and from 7 to 8 % on the band.
+- Of 6,355 unit tests 6,330 pass and 21 fail, the same 21 as on main. 26 copies of the source, each with one part of this spoiled, fail a test each.
+
+By principle:
+
+- 0. Every print on every chart that has a shutter, by one pointer and by two fingers, in and out.
+- 3. One shutter: the zoom goes through the same exposure as a slide, with the same soft end from the same speed.
+- 7. A picture that is not zoomed is the one before: of the 3,206 numbers that the pane hands to the card in 146 motions without a zoom, and of all that the Jets and the Ripples hand to it on 21 charts, none is another.
+- 8. A zoomed picture costs what a dragged one does: the same passes, with as many looks. On the globe it is one pass of 48 looks at most where a turn has two of 23 together.
+- 10. The meter was right about the zoom and wrong about the Clocks' marks, and both are mended.
+- 11. His ask was for the Jets under two fingers; the telemetry's was for the painted prints under a pointer.
+
+**Left** (`QUEUE.md`, item 17). Draw on Riemann's sphere and on the projective chart, the ring, and the painted prints past 16 times on a hyperbolic surface have no exposure of a zoom. The outline of a disc or a ball stands sharp through one. And the marks of a ball grow with a zoom until it rests.
+
+**Not tried.** His devices.
+
+**Waiting for his look** · on the iPad, two fingers that part a little aside of the middle, and on the laptop a pinch on the trackpad: [632 in the Jets](https://yaroslavvb.github.io/orbiflow/#k=632&print=jets&chart=plane), [632 in the Quotient on Riemann's sphere](https://yaroslavvb.github.io/orbiflow/#k=632&chart=riemann&print=quotient), [∗532 in the Clocks on the globe](https://yaroslavvb.github.io/orbiflow/#k=*532&print=clocks&chart=globe).
+
 ## Wed 23 Dec 2026, 22:53, typed · The common causes of the hitches and of the pops · Hub #544
 
 *"Also, go through the telemetry and look at the hitches and pops. Try to come up with some common causes and go ahead and fix them."*

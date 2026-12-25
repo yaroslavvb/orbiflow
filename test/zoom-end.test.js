@@ -30,7 +30,7 @@ const SIZES = { laptop: [1705, 1082], phone: [412, 860] };
 const scaleOf = (m) => { const det = m.euclid ? modelOfEuclid(m.st).det : 0; return det > 4.01 ? 2 / Math.sqrt(det) : 1; };
 
 /** A flat surface on a canvas of the page, with the page's camera and a hand on it. */
-function picture(sig, { chart = 'riemann', ball = FAR_ASIDE, size = SIZES.laptop } = {}) {
+function picture(sig, { chart = 'riemann', ball = FAR_ASIDE, size = SIZES.laptop, fluid = quiet(), loop = {} } = {}) {
   const [W, H] = size, m = makeModel(sig), box = () => ({ left: 0, top: 0, width: W, height: H });
   const canvas = () => fakeCanvas({ ctx2d: quiet, width: W, height: H, getBoundingClientRect: box });
   const clock = { now: 1000 }, globals = swapGlobals({
@@ -49,8 +49,8 @@ function picture(sig, { chart = 'riemann', ball = FAR_ASIDE, size = SIZES.laptop
   camera = createPageCamera({
     page, ask,
     parts: {
-      disc, fluid: none, url: none, cuts: none, play: { getPlay: () => play }, charts: {}, pane: { pane: none, settleAll: noop, panePush: noop },
-      meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop }, aim: {},
+      disc, fluid, url: none, cuts: none, play: { getPlay: () => play }, charts: {}, pane: { pane: none, settleAll: noop, panePush: noop },
+      meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop, ...loop }, aim: {},
     },
   });
   const pic = Object.assign(clock, {
@@ -381,3 +381,12 @@ const ADDRESS = {
   viewOf: () => ({ orders: [], pieces: [], cuts: [] }), fresh: { key: '', v: '', g: '' }, L: { pieces: [] }, chartKind: 'disc', sphereChart: 'globe', activeEuclidChart: 'riemann', opensIn: () => 'plane',
   marksOn: false, marksDefault: false, jetsLook: 'glow', tc: '', stageView: null, eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, sel: [], mainTab: 'pattern', defaultTabOf: () => 'pattern', decomposing: false,
 };
+
+// (the page's own zoom, which an episode is played again with: until Thu 24 Dec 2026 the outline of Riemann's sphere stayed as large as it was round the Jets)
+test('a zoom that the page sets has the rim round a fluid drawn again where it is not the rim of this size, on every chart', () => {
+  for (const chart of ['riemann', 'proj', 'plane']) for (const good of [false, true]) {
+    const said = [], pic = picture('632', { chart, fluid: { markDirty: () => said.push('with its rim'), setNeedsRender: () => said.push('alone') }, loop: { isFluidBare: () => true, isBareFluidRimCurrent: () => good } });
+    pic.camera.setZoom(0.7, true); pic.end();
+    assert.deepEqual(said, [good ? 'alone' : 'with its rim'], `${chart}: a rim that is ${good ? 'still good' : 'of another size'}`);
+  }
+});

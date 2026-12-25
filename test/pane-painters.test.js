@@ -229,6 +229,9 @@ test('past 16 times the pane hands the shutter the deep camera, with a print\'s 
   assert.equal(draw(), ROWS.mesh.path);
   assert.deepEqual(asked, [['mesh', null]]);
   D.setDeep(deep);
+  // (the picture on the way there has a part of the hand's step in each of two cameras: no shutter is asked for it)
+  assert.equal(draw(), ROWS['2d'].path);
+  assert.deepEqual(asked, []);
   assert.equal(draw(), ROWS['2d'].path);
   assert.deepEqual(asked, [['mesh', deep], ['opens', deep]]);
   assert.equal(painted, 0, 'nothing is painted for a shutter that stays shut');

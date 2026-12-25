@@ -88,9 +88,9 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
 
   // A pinch or wheel can change the projected radius without a pan or turn.
   // Only expose the step the gesture actually made. A reset, a new address or a missed frame
-  // can put the previous picture at a different zoom. Ripples has its own fixed-radius shader.
-  const madeByZoom = (pic, chart, dZoom, frameMotion) => dZoom !== 0 && !isWaves()
-    && (pic.kind === 'S' || (pic.kind === 'E' ? chart === 'riemann' : roundRim(pic.kind, chart)))
+  // can put the previous picture at a different zoom. (The Ripples lay a zoom on every chart as one of the screen: waves-gl.js, setStep.)
+  const madeByZoom = (pic, disc, dZoom, frameMotion) => dZoom !== 0
+    && (pic.kind !== 'E' || !disc?.exposesZoom || disc.exposesZoom(pic.kind))
     && Number.isFinite(frameMotion?.zoomLogDelta) && frameMotion.zoomLogDelta !== 0
     && Math.abs(frameMotion.zoomLogDelta - dZoom) < 1e-8;
 
@@ -116,14 +116,25 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
         const fraction = -Math.expm1(-dZoom);
         before.zoomOffsetX = (cx - was.cx) / fraction;
         before.zoomOffsetY = (cy - was.cy) / fraction;
-        const r = (pic.kind === 'E' && disc.euclidGeom?.()?.Rpx) || radius;
+        const r = !roundRim(pic.kind, chart) ? Infinity : (pic.kind === 'E' && disc.euclidGeom?.()?.Rpx) || radius;
         px = radialTravelPx(dZoom, r, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
       }
     } else {
       px = radialTravelPx(dZoom, isSphereDiscChart(chart) ? radius : Infinity, cx, cy, W, H);
     }
     before.zoomLogDelta = dZoom;
+    before.zoomPx = px;
     return px;
+  }
+
+  /**
+   * The flat plane's pose before a zoom, for a pixel's place as the picture is large now: a zoom is a similarity of the plane, and the pose
+   * says it with the slide and the turn. (Until Thu 24 Dec 2026 the Jets were exposed along the slide alone that brings the place under a
+   * pointer back there. So the one place that stood still was smeared, and a zoom about the middle had no exposure at all.)
+   */
+  function asItGrew(V, dZoom, now, was, disc) {
+    const f = Math.exp(dZoom), scale = disc && disc.scaleE > 0 ? disc.scaleE : 1, x = (f * (now.cx - was.cx)) / scale, y = (-f * (now.cy - was.cy)) / scale;
+    return [f * V[0], f * V[1], V[0] * x + V[1] * y + V[2], f * V[3], f * V[4], V[3] * x + V[4] * y + V[5], 0, 0, 1];
   }
 
   // How far the whole step from `before` carried the picture, CSS px, `camPx` of it the chart's own turn and zoom.
@@ -179,7 +190,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     if (!was && exactStep === null) return bare();
 
     const dZoom = was ? Math.log(now.zoom / Math.max(1e-6, was.zoom)) : 0;
-    const zoomStep = madeByZoom(pic, now.chart, dZoom, frameMotion);
+    const zoomStep = madeByZoom(pic, disc, dZoom, frameMotion);
     // A zoom about a pointer moves both the radius and centre. Match
     // their measured changes to the input accumulated since the last draw.
     // Holding a stationary pinch cannot reuse that displacement.
@@ -202,6 +213,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     if (!before) { fluidShutLog.apart++; return bare(); }
     if (pic.kind === 'E') before = { ...before, riemannView: was ? was.riemannView : null };
     if (zoomStep) camPx += zoomTravelPx(before, now, was, dZoom, pivotZoom, deep, disc, frameMotion);
+    if (zoomStep && pic.kind === 'E' && !roundRim(pic.kind, now.chart) && !isWaves()) before.Vi = asItGrew(before.Vi, dZoom, now, was, disc);
 
     const gapLimitMs = Math.max(70, 3000 * p.stepSec);
     const gapScale = (!exactMotion && gapMs > gapLimitMs) ? gapLimitMs / Math.max(1, gapMs) : 1;
@@ -212,7 +224,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     // half under a shutter of two frames, open 1.33, which read as "half of open" left the last third of the step out.
     const exposed = Math.min(1, p.openSec / p.stepSec) * gapScale;
     const px = stepTravelPx(before, now, camPx, disc) * open;
-    lastFramePx = open > 0 ? px / open : 0;
+    before.wayPx = lastFramePx = open > 0 ? px / open : 0;
     const fastShut = !!flag('fluid.fastShutter');
     const holding = !!(frameMotion && frameMotion.holding);
     belowIn.px = px; belowIn.fastShut = fastShut;
@@ -222,8 +234,9 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     const taps = shutterTaps(devLoop, tapsIn);
     fluidShutLog.shut++;
     now.shut = true;
-    // A stationary pinch must not replay the last change of radius during the hold.
-    lastShutHold = holding && !zoomStep
+    // A stationary pinch must not replay the last change of radius during the hold. (Two fingers that slid and stop fade as one finger does:
+    // the little that they zoomed is no change of radius to speak of)
+    lastShutHold = holding && !(zoomStep && before.zoomPx > 0.5 * lastFramePx)
       ? { key: now.key, chart: now.chart, uhp: now.uhp, zoom: now.zoom, cx: now.cx, cy: now.cy, W, H, picKind: pic.kind, at, before, open, exposed, taps, px, beats: 0 }
       : null;
     // (`shutter`: the motion setting, in frames, by which a fast frame's exposure gets its soft end: exposure.js)

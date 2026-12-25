@@ -78,10 +78,12 @@ const FLOW_BAND_GLSL = `  if (uChart == 4) {
       return;
     }
     acc = vec4(0.0);
-    float sum = 0.0;
+    float sum = 0.0, gain = uRect.w != 0.0 ? uRadiusStep.x : 1.0;
     for (int j = 0; j < 24; j++) {
       if (j >= uTaps) break;
       vec2 posj = bandPlace(uTapsMat[j], w0, cssPos, bandUpright);
+      // (a zoom of the same step, about the strip's middle)
+      if (uRect.w != 0.0) { posj = mix(uRect.xy, posj, gain); gain *= uRadiusStep.y; }
       float weight = visibleTap(posj, prev, j, vec2(0.0));
       if (uShaped > 0.5) weight *= uTapW[j];
       prev = posj;
@@ -103,11 +105,13 @@ const FLOW_HALF_PLANE_GLSL = `  if (uChart == 1) {
       o = uApplyRim > 0.5 ? res * rimCov : res;
       return;
     }
-    float wSum = 0.0;
+    float wSum = 0.0, gain = uRect.w != 0.0 ? uRadiusStep.x : 1.0;
     vec2 origin = vec2(uRect.x, uUhp.x);
     for (int j = 0; j < 24; j++) {
       if (j >= uTaps) break;
       vec2 posj = origin + uhpMobApplyF(uTapsMat[j], uhp) * uUhp.y;
+      // (a zoom makes the picture larger about the chart's own middle, one unit over its foot)
+      if (uRect.w != 0.0) { posj = mix(origin + vec2(0.0, uUhp.y), posj, gain); gain *= uRadiusStep.y; }
       float weight = visibleTap(posj, prev, j, vec2(0.0, max(0.0, uUhp.x)));
       if (uShaped > 0.5) weight *= uTapW[j];
       prev = posj;

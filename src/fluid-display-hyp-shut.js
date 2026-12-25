@@ -134,10 +134,11 @@ function previousFlowTravel(ctx, frame, f) {
       || p.chart !== frame.G.chartId || p.angle !== frame.uhpAngle) return 0;
   // Equal changes of radius about different points can move the
   // same pixel in opposite directions. End the trail at a pivot change,
-  // unless the two ways part by less than can be told (exposure.js).
+  // unless the two ways part by less than can be told (exposure.js). A step
+  // without a zoom has no pivot: two fingers that slide have many of those.
   const pivotBaseX = frame.G.deep ? frame.W * 0.5 : frame.cx;
   const pivotBaseY = frame.G.deep ? frame.H * 0.5 : frame.cy;
-  if (radial && !zoomPivotHolds(pivotBaseX - (frame.before.zoomOffsetX || 0) - p.pivotX,
+  if (radial && p.radial && !zoomPivotHolds(pivotBaseX - (frame.before.zoomOffsetX || 0) - p.pivotX,
     pivotBaseY - (frame.before.zoomOffsetY || 0) - p.pivotY, radial)) return 0;
   const dot = flowDot(X, radial, p.X, p.radial);
   if (!(dot > 0)) return 0;
@@ -165,7 +166,7 @@ function measureHypFlow(frame, M, f) {
   // Always measure the exposed step. Halving a double turn's chord can
   // make a half turn look stationary and disable the flow passes entirely.
   const sShort = flowShortPassesS;
-  const radial = f.radial = shut && G.chartId !== UHP_ID && G.chartId !== BAND_ID ? before.zoomLogDelta || 0 : 0;
+  const radial = f.radial = shut ? before.zoomLogDelta || 0 : 0;
   sShort.G = G; sShort.fastTouchShut = frame.fastTouchShut;
   const { tabletUhpFlow, shortPasses } = plan.flowShortPasses(frame.devNow, sShort, flowShortPassesOut);
   f.tabletUhpFlow = tabletUhpFlow; f.shortPasses = shortPasses;
@@ -185,7 +186,7 @@ function measureHypFlow(frame, M, f) {
     const Sstep = invO21Mul(M, before.M, invO21Scratch);
     f.flowX = genLog(so21StepToPSU(Sstep), 1.0);
     f.flowTravelPx = hypFlowTravelPx(G, W, H, f.flowX, stepOpen, Rpx);
-    if (radial) f.flowTravelPx += radialTravelPx(radial, Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * stepOpen;
+    if (radial) f.flowTravelPx += radialTravelPx(radial, G.chartId === BAND_ID || G.chartId === UHP_ID ? Infinity : Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * stepOpen;
   }
 }
 
@@ -297,7 +298,7 @@ function runHypPasses(ctx, frame, F, f, p, source) {
   const boundDisc = bindFlowProgram(ctx, frame, F, f, fu, source);
 
   const runFlowPass = (outFbo, w, h, srcFbo, srcLin, dstLin, rim, tapsCount, tau0, tau1, softNow) => {
-    if (G.chartId === BAND_ID && !rim && !softNow && tau0 === -tau1) {
+    if (G.chartId === BAND_ID && !radial && !rim && !softNow && tau0 === -tau1) {
       const span = bandInnerSpan(flowX, tau1 - tau0, tapsCount, G.S * (G.upright ? shutH / source.H : shutW / source.W));
       if (span) {
         // Report actual texture reads, keeping the equivalent exposure
@@ -322,7 +323,7 @@ function runHypPasses(ctx, frame, F, f, p, source) {
     gl.uniform1i(fu.uTaps, tapsCount);
     const dt = (tau1 - tau0) / tapsCount;
     gl.uniform1f(fu.uFirstSpan, Math.min(2, dt / Math.abs(tau0 + dt / 2)));
-    fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA);
+    fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA, isUhpF ? radial : 0);
     if (rim && f.before) {
       // (beyond this step the picture is followed along the one before, as it really came)
       for (let j = Math.ceil(1 / dt - 0.5); j < tapsCount; j++) {
@@ -333,12 +334,12 @@ function runHypPasses(ctx, frame, F, f, p, source) {
     if (G.chartId === BAND_ID) {
       // Combining samples requires bilinear filtering in linear light,
       // equal weights and matching source and destination texel centres.
-      const pairs = rim && !source.back && !softNow && srcLin && w === shutW && h === shutH &&
+      const pairs = !radial && rim && !source.back && !softNow && srcLin && w === shutW && h === shutH &&
         Math.abs(flowX.bi) + Math.abs(flowX.k) <= 1e-12
         ? bandOuterPairs(bandReads, 2 * flowX.br * G.sinA * tau1 * G.S * (G.upright ? h / H : w / W), tapsCount) : 0;
       gl.uniform1i(fu.uBandPairs, pairs);
       if (pairs) gl.uniform2fv(fu.uBandReads, bandReads);
-      gl.uniform1i(fu.uBandCubics, rim ? 0 : bandCubics(f.flowTravelPx * (tau1 - tau0) / f.stepOpen, G.S, tapsCount));
+      gl.uniform1i(fu.uBandCubics, rim || radial ? 0 : bandCubics(f.flowTravelPx * (tau1 - tau0) / f.stepOpen, G.S, tapsCount));
     }
     if (radial) {
       // Same midpoints as the camera matrices. Centre the inner passes

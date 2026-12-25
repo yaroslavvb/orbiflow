@@ -94,19 +94,20 @@ function planeOnRays(id, X, tau, param) {
 /**
  * The matrices of those five moments of the exposure from tau0 to tau1 seconds back, less the point itself: D = out[16 i ...] (p, 1), by
  * columns as GL has it. From p to where its point stood then goes, on Riemann's sphere, (D.xyz - p D.w) / (1 + D.w); on the projective chart
- * D.xyz with p's length kept. The zoom of the exposure, from z0 to z1 (logarithms), is in D.xy there, and here D.w is what it adds to 1
- * (chain-gl-shaders.js, wayTo). Small numbers all, so that they keep their digits a thousand times in.
+ * D.xyz with p's length kept (chain-gl-shaders.js, wayTo). Small numbers all, so that they keep their digits a thousand times in.
  */
-export function chartWay(id, X, omega, param, R, tau0, tau1, z0 = 0, z1 = 0, out = new Float32Array(16 * WAY_PARTS)) {
+export function chartWay(id, X, omega, param, R, tau0, tau1, out = new Float32Array(16 * WAY_PARTS)) {
   const ball = id === E_CHART_RIEMANN, view = R || ID_R, back = onRays(view), there = onRays([0, 3, 6, 1, 4, 7, 2, 5, 8].map((i) => view[i]));
   WAY_AT.forEach((s, i) => {
-    const tau = tau0 + s * (tau1 - tau0), zoom = Math.exp(z0 + s * (z1 - z0)), step = planeOnRays(id, X || {}, tau, param);
+    const tau = tau0 + s * (tau1 - tau0), step = planeOnRays(id, X || {}, tau, param);
     const axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => turnPoint(omega, tau, e)), turn = onRays([0, 1, 2].flatMap((r) => axes.map((a) => a[r])));
     const M = ball ? mul4(back, mul4(step, mul4(there, turn))) : step;
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) out[16 * i + 4 * c + r] = M[4 * r + c] * ((ball ? r < 2 : r === 3) ? zoom : 1) - (r === c ? 1 : 0);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) out[16 * i + 4 * c + r] = M[4 * r + c] - (r === c ? 1 : 0);
   });
   return out;
 }
+/** By what share a zoom has made the picture larger since each of those moments, from z0 to z1 (logarithms) over the exposure. */
+export const zoomGrowth = (z0, z1, out = new Float32Array(WAY_PARTS)) => { WAY_AT.forEach((s, i) => { out[i] = Math.expm1(z0 + s * (z1 - z0)); }); return out; };
 
 /** Whether the frame's motion moves the picture on chart `id`: the plane's step, or on Riemann's sphere its turn. */
 export function chartMotionMoves(id, X, omega) {

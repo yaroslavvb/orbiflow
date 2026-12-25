@@ -491,7 +491,10 @@ for (const [sig, subtype, programme] of [
     const stepIn = Math.log(1.2);
     const inward = draw(1.2, { zoomLogDelta: stepIn, holding: true });
     if (programme === 'waves') {
-      assert.equal(loop.wasShut(), false, 'Ripples cannot expose a change of radius');
+      // (until Thu 24 Dec 2026 the Ripples stood sharp through a zoom, or were smeared by the turn beside it alone)
+      assert.equal(loop.wasShut(), true, 'the Ripples have the zoom exposed too');
+      draw(1.2, { zoomLogDelta: stepIn, holding: true });
+      assert.equal(loop.wasShut(), false, 'and stand sharp under a pinch that stands');
       return;
     }
     assert.equal(inward.zoomLogDelta, stepIn);

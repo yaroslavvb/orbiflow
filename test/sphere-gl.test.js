@@ -201,11 +201,34 @@ test('sphere-gl: the moving globe\'s two passes lay n1 * n2 moments at equal dis
   // and no shader keeps the tent over [-0.5, 1.5]
   const card = cardPass();
   card.frame({ sphereChart: 'stereo' });
-  assert.equal(card.fragment('chartBlur').split('float u = (float(j) + ph) * invT;').length - 1, 6, 'the one-pass views lay their moments over [0, 1] of the step, in every chart\'s loop (plain + fluidMarks)');
+  assert.equal(card.fragment('chartBlur').split('float u = (float(j) + ph) * invT,').length - 1, 6, 'the one-pass views lay their moments over [0, 1] of the step, in every chart\'s loop (plain + fluidMarks)');
   for (const kind of ['rest', 'pass1', 'pass2', 'chartRest', 'chartBlur']) {
     const fs = card.fragment(kind);
     assert.ok(fs && !fs.includes('float u = -0.5 + 2.0 * s;') && !fs.includes('1.0 - abs(u - 0.5)'), `${kind}: no longer a tent over [-0.5, 1.5]`);
   }
+});
+
+// (until Thu 24 Dec 2026 a zoom had no exposure on a ball, and beside a turn the turn alone was exposed, which smeared the place under the hand)
+test('a ball that is zoomed is exposed over the zoom in every view, as long as its farthest thing goes, and with a turn beside it over both', () => {
+  const still = { kind: 'S', omega: null, open: 2 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 2 }, zoom = { ...still, zoomLog: 0.03 };
+  for (const sphereChart of ['globe', 'stereo', 'projdisc', 'lambert', 'mercator', 'peirce', 'lee']) {
+    const card = cardPass(), step = (motion, ms) => { const { info, draws } = card.frame({ sphereChart, motion }, ms); return { info, last: draws.at(-1) }; };
+    card.frame({ sphereChart });
+    assert.ok(!step(still, 1017).info.blurActive, `${sphereChart}: nothing moved`);
+    const grew = step(zoom, 1033), shrank = step({ ...zoom, zoomLog: -0.03 }, 1050), both = step({ ...zoom, omega: turnOf(0, 1.5, 0) }, 1067), half = step({ ...zoom, open: 1 / 120 }, 1083);
+    for (const [what, { info, last }, log] of [['larger', grew, 0.03], ['smaller', shrank, -0.03], ['larger and turned', both, 0.03], ['a shutter of half a frame', half, 0.015]]) {
+      assert.ok(info.blurActive && info.blurTaps >= 8 && last.screen, `${sphereChart}, ${what}: ${info.blurTaps} moments`);
+      assert.ok(Math.abs(last.u.get('uGrown') - log) < 1e-12, `${sphereChart}, ${what}: grown by ${last.u.get('uGrown')}`);
+    }
+    assert.ok(!step({ ...zoom, zoomLog: 0.0005 }, 1100).info.blurActive, `${sphereChart}: a third of a pixel is no motion`);
+  }
+  // two fingers that slide the globe zoom it a little too, in and out by turns: the turn keeps its two passes and their soft end; and a quick zoom has moments enough
+  const card = cardPass(), of = (motion, ms) => card.frame({ motion: { ...still, ...motion } }, ms).info, slide = turnOf(0, 3.2, 0);
+  const passes = [0, 0.003, -0.002, 0, 0.004, -0.0035].map((zoomLog, i) => of({ omega: slide, zoomLog }, 2000 + 17 * i)).map((x) => [x.blurPasses, x.blurSteps > 1.2]);
+  assert.deepEqual(passes.slice(1), Array(5).fill([2, true]), 'under the tremble of two fingers');
+  // (and a quick pinch fades at both ends, as on every other chart of the ball: by the page's own model of the eye it is a ghost else)
+  const pinch = [0.06, 0.06, 0.06].map((zoomLog, i) => of({ zoomLog }, 2500 + 17 * i)); assert.ok(pinch[0].blurSteps === 1 && pinch[2].blurSteps > 1.5 && pinch[2].blurTaps > pinch[0].blurTaps, `${pinch.map((x) => x.blurSteps.toFixed(2))} steps`);
+  for (const zoomLog of [0.05, 0.1, 0.13]) { const { blurPasses, blurTaps } = of({ zoomLog }, 3000 + 1e4 * zoomLog); assert.ok(blurPasses === 1 && (423 * zoomLog) / blurTaps < 1.25, `a zoom by ${zoomLog}: ${blurTaps} moments`); }
 });
 
 test('the shutter reuses angular steps without reusing a pose or accumulating roundoff', () => {

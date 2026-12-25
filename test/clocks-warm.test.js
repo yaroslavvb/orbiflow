@@ -489,26 +489,32 @@ test('clocks-shutter-gl weighs every moment of every chart by the exposure\'s sh
   assert.ok(fs.includes('uniform float uSoft;'));
   assert.ok(fs.includes('float shutW(float u) { return uSoft > 1e-4 ? clamp(min(u, 1.0 + uSoft - u) / uSoft, 0.0, 1.0) : 1.0; }'), 'the light rises over uSoft, holds to 1, falls to 1 + uSoft');
   // the slide (Peirce's square): moments at the middles of uTaps parts of (1 + uSoft) steps
-  assert.ok(fs.includes('float u = (1.0 + uSoft) * (float(j) + 0.5) / uTaps, wt = shutW(u);'));
-  assert.ok(fs.includes('acc += wt * light(texture2D(uTex, (s + u * uSlide) / uSize));'));
+  assert.ok(fs.includes('float u = (1.0 + uSoft) * (float(j) + 0.5) / taps, wt = shutW(u);'));
+  assert.ok(fs.includes('vec2 at = uGrown == 0.0 ? s + u * uSlide : '), 'by the slide, or with a zoom beside it by both');
+  assert.ok(fs.includes('acc += wt * read(at / uSize);'));
+  // (a zoom's short exposures are kept at half the screen's points: where a place goes no farther than six pixels it takes its moments of the picture itself)
+  assert.ok(fs.includes('vec4 read(vec2 uv) { return light(uPass == 2 && !gathers ? texture2D(uSharp, uv) : texture2D(uTex, uv)); }'));
+  assert.ok(fs.includes('void gather(float way) { gathers = uPass == 2 && (uGrown == 0.0 || way > 6.0); }'));
+  assert.equal(fs.split(/\n\s*gather\(/).length - 1, 2, 'the slide\'s charts and the balls\' each say how far the place goes');
+  assert.ok(src.includes('gl.uniform1i(loc.uSharp, split && zoomed ? 1 : 0);') && /if \(zoomed\) \{ gl\.activeTexture\(gl\.TEXTURE1\); gl\.bindTexture\(gl\.TEXTURE_2D, lit \? lit\.tex : tex\);/.test(src), 'and it has that picture at hand');
   // the turn: the angle the pass is given is its whole exposure's, the step and its soft end, and each moment is
   // weighed by its place in it
   assert.ok(fs.includes('float dA = uAngle / taps;') && fs.includes('float du = (1.0 + uSoft) / taps;'));
   assert.ok(fs.includes('float wt = shutW((float(j) + 0.5) * du);'));
-  assert.ok(src.includes('const soft = o.soft > 0 ? Math.min(1, o.soft) : 0, reach = (o.angle || 0) * (1 + soft);'));
+  assert.ok(src.includes('const soft = o.soft > 0 ? Math.min(1, o.soft) : 0, reach = (o.angle || 0) * (1 + soft), zoomed = Math.abs(o.grown) > 1e-4 ? o.grown : 0, grown = zoomed * (1 + soft);'));
   assert.ok(src.includes('gl.uniform1f(loc.uSoft, soft);\n    gl.uniform1f(loc.uAngle, reach);'), 'the pass that draws the picture: the whole exposure, shaped');
   // a long exposure on the globe: short even exposures, each a stair under the shape, collected by their visible part
   assert.ok(src.includes('gl.uniform1f(loc.uSoft, 0);\n      gl.uniform1f(loc.uAngle, reach / split.groups);'), 'a short exposure is even, one part of the whole length');
-  assert.ok(fs.includes('float weight = wt * (uPass == 2 ? sampleLight.a : 1.0);') && fs.includes('acc += weight * sampleLight;') && fs.includes('n += weight;'));
+  assert.ok(fs.includes('float weight = wt * (gathers ? sampleLight.a : 1.0);') && fs.includes('acc += weight * sampleLight;') && fs.includes('n += weight;'));
   // every sample of every chart is weighed, and the average is over the light that was there
-  assert.equal(fs.split('acc += wt * light(').length - 1, 2, 'the slide and projective disc');
+  assert.equal(fs.split('acc += wt * read(').length - 1, 3, 'the slide, the projective disc, and the ground that a zoom brings in past the rim');
   assert.equal(fs.split('acc += weight * sampleLight;').length - 1, 4, 'the globe, stereographic, Lambert discs, and conformal ring');
-  assert.equal(fs.split('n += wt;').length - 1, 2);
+  assert.equal(fs.split('n += wt;').length - 1, 3);
   assert.equal(fs.split('n += weight;').length - 1, 4);
-  assert.ok(!/acc \+= light\(/.test(fs) && !/n \+= 1\.0;/.test(fs), 'no sample is left that counts alike whatever the shape');
-  // the page tells its meter the exposure's length and the moments in one step of it
+  assert.ok(!/acc \+= (?:light|read)\(/.test(fs) && !/n \+= 1\.0;/.test(fs), 'no sample is left that counts alike whatever the shape');
+  // the page tells its meter the exposure's length and the moments in one step of it (test/pane-report.test.js has the numbers)
   const page = pageSrc();
-  assert.ok(page.includes('effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: view.shutterPasses(), blurSteps: steps'));
+  assert.ok(page.includes('disc.blurInfo = () => blurInfoUnder(view, paneBlur.call(disc), panePath.call(disc));'));
   // (Draw, whose shutter is of the same make, is laid round the pane by the same function, and tells the meter the same of its own passes)
   for (const view of ['clocksView', 'drawView']) assert.match(page, new RegExp(`\\nlayRound\\(disc, ${view}[,)]`), view);
 });

@@ -1,6 +1,7 @@
 // fluid-gl-programs.js — Pure matrix/flow math helpers for the fluid's engine (fluid-gl.js and its parts). (The program
 // staging and compilation and the FBO helpers it once re-exported are gl-utils.js's, where every engine takes them.)
 
+import { besideZoom } from './exposure.js';
 import { toColMajor3, combine3, cross3, dot3, norm3 } from './gl-math.js';
 import { psuMaxTravel } from './vendor/motion/motion-60hz.js';
 import { bandMaxTravelPx } from './chain-gl-geom.js';
@@ -169,10 +170,10 @@ export function motionInto(out, o, c, g1, g2, g3, isUhp, cosA, sinA) {
   }
 }
 
-/** The flow of X at the middle of each of `taps` equal parts of the time from tau0 to tau1: four numbers to a tap. */
-export function fillFlowTapMatsH(outBuf, X, tau0, tau1, taps, isUhp, cosA, sinA) {
+/** The flow of X at the middle of each of `taps` equal parts of the time from tau0 to tau1, in steps: four numbers to a tap. (`grown`: a zoom of the strip beside it, exposure.js.) */
+export function fillFlowTapMatsH(outBuf, X, tau0, tau1, taps, isUhp, cosA, sinA, grown = 0) {
   const dt = (tau1 - tau0) / taps;
-  for (let j = 0; j < taps; j++) flowInto(outBuf, j * 4, X, tau0 + (j + 0.5) * dt, isUhp, cosA, sinA);
+  for (let j = 0; j < taps; j++) flowInto(outBuf, j * 4, X, besideZoom(tau0 + (j + 0.5) * dt, grown), isUhp, cosA, sinA);
 }
 
 export function packHypWallBuf(walls, maxWalls, rowStride, out) {

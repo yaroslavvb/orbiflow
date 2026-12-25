@@ -388,10 +388,9 @@ export function createPageCamera({ page, ask, parts }) {
   }
   /** The pattern is drawn again at its new size. (A fluid that has the picture to itself draws alone, where the rim it stands in is still good.) */
   function markZoomDirty() {
-    const m = page.view.m, bare = parts.loop.isFluidBare();
-    const paneStands = (bare && parts.loop.isBareFluidRimCurrent()) || (!!m && m.kind === 'E' && activeEuclidChart() === 'riemann');
-    if (paneStands) page.pane.scStale = true;
-    if (paneStands && bare) fluid.setNeedsRender(true); else fluid.markDirty();
+    const m = page.view.m, alone = parts.loop.isFluidBare() && parts.loop.isBareFluidRimCurrent();
+    if (alone || (!!m && m.kind === 'E' && activeEuclidChart() === 'riemann')) page.pane.scStale = true;
+    if (alone) fluid.setNeedsRender(true); else fluid.markDirty();
     page.pane.dirty2 = true;
     page.view.movedAt = performance.now();
     request();
@@ -546,10 +545,10 @@ export function createPageCamera({ page, ask, parts }) {
       disc.setZoomAbout(next, x, y);
       // Only the displacement caused by this gesture can be exposed.
       // A layout change or a recentre between draws must stay sharp.
-      if (m.kind === 'H' || activeEuclidChart() === 'riemann') { dx = disc.cx() - cx; dy = disc.cy() - cy; }
+      dx = disc.cx() - cx; dy = disc.cy() - cy;
       page.pane.sharpAnchor = null;
       disc.invalidateSharpAnchor();
-    } else disc.setZoom(next);
+    } else disc.setZoomAbout(next);
     pane.setZoom(next, { sync: false });
     if (before) {
       const after = pointUnder(x, y, halfPlane());

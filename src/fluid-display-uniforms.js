@@ -139,7 +139,7 @@ export function bindEuclidChartUniforms(ctx, frame, u) {
   const { Ge, euclidChartId, Rpx, curDpr, cx, cy, subtypeE, shut, before } = frame;
   if (u.uEuclidChart != null) gl.uniform1i(u.uEuclidChart, euclidChartId);
   const rpxE = Ge ? Ge.Rpx : Rpx;
-  const zoomR = shut && euclidChartId === RIEMANN_ID ? before?.zoomLogDelta || 0 : 0;
+  const zoomR = shut && (euclidChartId === RIEMANN_ID || euclidChartId === PROJ_ID) ? before?.zoomLogDelta || 0 : 0;
   if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, zoomR);
   if (u.uZoomOffset != null) {
     gl.uniform2f(

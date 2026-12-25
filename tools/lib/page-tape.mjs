@@ -974,7 +974,7 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
     });
     const disc = part('disc', {
       kind: m.kind, cellScale: 1, scaleE: 100,
-      rect: () => viewport, Rpx: () => 300, moving: () => H.moving, holding: () => H.holding, hasHand: () => H.hasHand,
+      rect: () => viewport, Rpx: () => 300, zoomStep: (motion) => motion, exposesZoom: () => true, moving: () => H.moving, holding: () => H.holding, hasHand: () => H.hasHand,
       isAutonomous: () => H.autonomous, fading: () => H.fading, canCarryNames: () => H.carry, chainGL: () => !!cfg.gl && !H.glLost,
       renderPath: () => (cfg.gl ? 'domain-gl' : '2d'), blurInfo: () => ({ blurActive: H.blur }),
       lodInfo: () => ({ blurPasses: H.blur ? 1 : 0, drsScale: 1, patScale: 1 }),

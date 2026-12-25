@@ -30,7 +30,7 @@
 // there is to draw, a frame by each of its ways, and the loop.
 
 import { apply3, mul3 } from './tc-group.js';
-import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
+import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
 import { createFigureAudit } from './figure-pop.js';
 import { tcGroup } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
@@ -49,7 +49,7 @@ import { createClocksShutter } from './clocks-shutter-gl.js';
 import { createBallPainter } from './clocks-ball-gl.js';
 import { canFold, createFoldStage, drawFold, foldPainter, foldPicture } from './clocks-fold-gl.js';
 import { exposureSpan } from './chain-gl-geom.js';
-import { planDrawWalk, planDrawSphereShutter } from './plan-draw.js';
+import { planDrawWalk } from './plan-draw.js';
 import { nowMs, density } from './browser.js';
 import { flatSphereDisc } from './chart-kinds.js';
 
@@ -335,9 +335,6 @@ export function createClocksView(deps) {
     if (why) return false;
     const disc = deps.getDisc(), G = disc && disc.sphereGeom ? disc.sphereGeom() : null;
     if (!G) { why = 'no chart'; return false; }
-    // (the turn a second: sphere-shutter.js, sphereDeltaOmega, { wx, wy, wz, radPerSec }. And the time the shutter counts
-    // for, as the pane's own sphere has it: half of a shutter that stands open longer than a frame)
-    const plan = planDrawSphereShutter(disc.sphereChart), om = motion.omega, w = om && om.radPerSec > 0 ? om.radPerSec : 0;
     // (the shutter's way is the frame's own step, the turn the picture really made since the frame before it: a
     // frame that came late has a longer way, none is longer than what was travelled, and a shutter set to less
     // than a frame is shorter than the step. One reading for every shutter: exposureSpan, chain-gl-geom.js)
@@ -345,24 +342,13 @@ export function createClocksView(deps) {
     if (open > 0) fronts.moved(open, clock());
     // (until it is made the sphere that turns is drawn as it stands: a tenth of a second of the same picture, sharp)
     if (!shutter.prepare(meshOf())) { why = 'being made'; return false; }
-    let travel = 0, axis = null, angle = 0, slide = null;
-    if (plan.slides) {
-      // (the sphere itself turning in Peirce's square: no shutter here for that)
-      if (w * open * G.S > 0.75 || !motion.peirceVel) { shutSharpOk = w * open * G.S > 0.75; why = 'the sphere turns in the square'; return false; }
-      slide = [G.S * motion.peirceVel[0] * open, -G.S * motion.peirceVel[1] * open];
-      travel = Math.sqrt(slide[0] * slide[0] + slide[1] * slide[1]);
-    } else {
-      if (!(w > 1e-9)) { why = 'no turn'; return false; }
-      angle = w * open;
-      axis = [om.wx / w, om.wy / w, om.wz / w];
-      travel = angle * (plan.span === 'R' ? G.Rpx : plan.span === 'halfR' ? G.Rpx * 0.5 : G.S);
-    }
+    const size = paneSize(), step = stepOnBall(disc.sphereChart, G, motion, open, size.W, size.H), { travel } = step;
+    if (step.why) { shutSharpOk = step.turns; why = step.why; return false; }
     shutSharpOk = travel >= 0.6;
     if (!(travel >= 1.5)) { why = 'under a pixel and a half of travel'; return false; }
     shutTravelPx = travel;
-    const size = paneSize();
     clear(size, true); ball.hide(); fold.hide();
-    const opts = exposeSphere({ W: size.W, H: size.H, mode: plan.mode, geom: null, axis, angle, slide, taps: 0, soft: 0 }, G, motion, travel, stepBefore);
+    const opts = exposeSphere({ W: size.W, H: size.H, geom: null, taps: 0, soft: 0, ...step }, G, motion, travel, stepBefore);
     // The globe has its own shutter. At phone sizes, resolving another
     // multisampled buffer cost more than the upload on the Pixel. The
     // iPads benefit from avoiding the full image transfer above 1 MP.
@@ -538,7 +524,7 @@ export function createClocksView(deps) {
       // A static print needs only the sharp-frame recovery after a shutter.
       if (still && !raf && (bakedNow || o?.motion)) raf = reqTick(tick);
       if (baked > 0 && bakedNow) { bakedNow = false; return; }              // (they are in the pane's own picture)
-      if (o && o.kind === 'S' && sphereShutter(o.motion, o.sphereOverlay)) {
+      if (o && o.kind === 'S' && sphereShutter(o.shown ?? o.motion, o.sphereOverlay)) {
         // Leave the sharp layer intact when the shutter cannot draw.
         if (o.sphereOverlay) wipe(o.sphereOverlay);
         return;

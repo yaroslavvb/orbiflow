@@ -278,21 +278,25 @@ resting eye sees of the page and of the motion; `REQUESTS.md`, the entry of Fri 
 - **What the Clocks' longer exposure costs on his devices** is not measured: on the sphere at ×16 it takes 12
   short exposures of 8 moments, 20 lookups a pixel where the even step took 17.
 
-- **A pinch.** Under two fingers that pinch, most prints have no exposure: of 90 views at the iPad's size (ten
-  charts, nine prints), 54 have no shutter on most frames of a pinch (`REQUESTS.md`, "Under a pinch most prints have
-  no exposure", Mon 14 Dec 2026; one episode of his iPad that afternoon graded "severe" at 28 px a frame). Wanted, in
-  order: a pinch for the frame reader, and the frames read; then the zoom's exposure where a shutter can lay one
-  already (the Clocks, the Scrolls and Draw on the plane and in the hyperbolic charts); then the sphere's charts and
-  the flat surface's others; then the Jets. **Built since, for the Jets:** the zoom is exposed on the disc and Klein's
-  (`22465101`, Wed 16 Dec), on a sphere's charts and Riemann's sphere (`e5edf574`, Fri 18 Dec), and under two fingers
-  it has the soft end there (his note of Fri 18 Dec, 08:54, *"Zoom should also have motion blur"*: `REQUESTS.md`, that
-  entry; `tools/check/fluid/pinch-soft-end.mjs` makes the hand's pinch on the page). **Still open,** by the same pinch
-  at 6 % a frame at the iPad's size, in frames of 48 the page counts as ghosts: the Jets on the flat plane 42 (the
-  slide is exposed, the zoom is not), on the flat surfaces' projective disc 48 (no shutter), on the band 42; the
-  Voronoi, the Weave, the Pebbles, the Ripples and the Clocks 27 to 48 with no frame exposed on the disc, on Klein's,
-  on a sphere's four charts, on Riemann's sphere and the projective disc. They are clean on the flat plane and the band
-  (0 of 48, the Clocks excepted). The flat plane's Jets are the next. Not tried: every motion of that chart is a
-  similarity of the screen, the kind of step the sheet of Riemann's sphere lays (`src/riemann-sheet.js`).
+- **A pinch.** *Resolved Thu 24 Dec 2026* for every print on every chart that has a shutter (`REQUESTS.md`, the entry of Wed 23 Dec 2026, 12:40, part 20):
+  a zoom and the slide or the turn beside it are exposed as one motion about the place under the hand. **Still without a zoom's exposure:**
+  - **Draw on Riemann's sphere and on the projective chart** has no shutter for any motion. Nobody has used it there so far. What it paints could go through the pane's own shutter for a finished picture (`FLOW_ECHART_FS`), as the strands do.
+  - **The ring** of a frieze. A zoom makes its hole and its rim grow, and the exposure knows only its turn.
+  - **Past 16 times on a hyperbolic surface**, in the painted prints on every chart and in the Jets on the disc, on Klein's chart and in the half-plane. The camera there
+    goes by a frame of its own. A drag has an exposure there and a zoom has none. Nobody's episode since 19 Dec was there.
+  - **The marks of a ball under a zoom.** They lie in the ball's faces and grow with it, and at rest they are small again: at 1.8 times twice as thick in the last moving
+    picture. (`inkFor`, `src/sphere-gl.js`. To paint the six faces anew on the way took 77 to 200 ms in Safari's engine.)
+  - **A pinch that also slides, on Riemann's sphere, the projective chart and the band**: the far end of the exposure is off by the growth times the slide, 4 px of 37 at 4 % and
+    12 px of slide. A hand zooms first and slides then, and these three lay it the other way round (`wayTo`, `src/chain-gl-shaders.js`; the disc, Klein's and the plane are exact).
+  - **At the window's edge** a picture has nothing of what a zoom out of it brings in, and a strip as wide as the step is the edge's own pixels drawn out. A drag has it too.
+  - **The outline of a round chart.** The pattern inside is exposed, and the edge of the disc or the ball stands sharp at its new place, 10 to 16 px from the last one at 2.5 % a
+    picture: in the strip that it crossed 6 to 8 % of white off the truth, on the disc, the globe and Riemann's sphere (19, 17 and 8 of the just noticeable steps of which the page
+    counts 8). The cover there should be the share of the moments that lie inside, which the loops of `src/chain-gl-shaders.js` count already (`wSumZ`), and a picture that shrinks has
+    to be drawn as far as its larger outline. Tried on the globe alone: 5.9 % became 1.5 as the picture grows, and 5.8 became 2.1 as it shrinks. Seven shaders have the edge as it is
+    now (`rimCov`), and the thin line round it is drawn on `#c2` (`strokeRim`). The Commas' pane has it right (`src/vendor/motion/flow-blur.js`).
+  - **The Kagome on Riemann's sphere and on the projective chart** has no shutter for any motion. It is opened there by an address only.
+  - **The ball's own turn on its three sheets**, where it is over a quarter of the way beside it: Peirce's square, Lee's triangle and Mercator's strip have no shutter for it in the
+    Clocks, the Scrolls and Draw. The Quotient and the Chain have one there (`rotVec` beside `uPeirceDelta`, `src/sphere-gl-shaders.js`).
 
 **Done when** each of these stands at its yardstick in the night's table (item 16), or has a line here that
 says why it cannot.

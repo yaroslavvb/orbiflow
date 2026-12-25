@@ -50,6 +50,19 @@ export function blurInfoOf(drew, chainGL) {
   return drew.unblurredMarks ? { ...base, unblurredMarks: true } : base;
 }
 
+/**
+ * The same while a view of copies laid round the pane (page-copies.js) has a shutter of its own on: the pane's answer `b` with that shutter's
+ * numbers. The marks are exposed where the view took them through its shutter, or where the pane took them through one of its own (`path`, its
+ * renderPath), as it does on a flat surface's ball: until Thu 24 Dec 2026 nobody said so, and every moving picture of the Clocks there counted
+ * as a severe ghost. (The moments stand over the exposure's whole length, so over one step there are that many fewer.)
+ */
+export function blurInfoUnder(view, b, path) {
+  const taps = view.shuttered();
+  if (!taps) return b;
+  const marked = view.exposedMarks() || path === '2d-blur', steps = view.shutterSteps() || 1;
+  return { ...b, blurActive: true, blurTaps: taps, effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: view.shutterPasses(), blurSteps: steps, marksInTex: marked, drewCones: marked };
+}
+
 /** Was the last picture exposed to its motion? By the pattern's pane (page-pane.js) where it is the one that draws, else by the disc. */
 export const lastExposed = (paneOn, pane, disc) => (paneOn && pane && pane.state().glInfo
   ? !!pane.state().glInfo.blurActive
