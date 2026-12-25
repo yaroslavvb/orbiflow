@@ -161,7 +161,7 @@ function copyAt({ copies, flat }, kappa, made) {
     const k = 1 / Math.sqrt(d); return q.map((v) => v * k);
   };
   // (some thousand places are asked in one turn of the page: so by the square of the chord to a copy's middle, with no root and no logarithm, and first the copy that lay at the place before this one, if it is at rest: no two of those lie over
-  // each other. Until Fri 25 Dec 2026 that turn took 35 to 112 ms of 4∗3 at every rest)
+  // each other)
   const landed = made < 1 ? copies.landed?.(made) ?? 1 : copies.count; let last = null;
   function liesOn(it, y) {
     const { i, mid } = it, dx = mid[0] - y[0], dy = mid[1] - y[1], dz = mid[2] - y[2];
@@ -190,30 +190,32 @@ const ramp = ([a, b], x) => { const s = Math.max(0, Math.min(1, (x - a) / (b - a
 /**
  * What the card reads of the finer parts at the place `at` of the picture that they are parts of, as that is worn (gl3-printed.js, finely): the finest lies over the others, and by the border of each what lies under it comes in
  * again. (Until Fri 25 Dec 2026 the page took the finest that reaches there and the card the first in the list, and where the one had been painted for a place that the other covered too it was never seen)
- * -> { much: how much of it is theirs, k: how many times finer, each by its share }
+ * -> { much: how much of it is theirs, k: how many times finer, each by its share, one: a number for the part that has it all, and for which of the picture's repeats that is there;  0: none has }
  */
 export function partsAt(parts, cell, at) {
   const again = goesOn(cell), out = Math.hypot(at[0] - 0.5, at[1] - 0.5);
-  let left = 1, k = 0;
-  for (const part of parts) {
-    const [x, y] = at.map((v, i) => { const d = v - part.mid[i]; return again[i] ? d - Math.round(d) : d; }), [a, b, c, d] = part.by;
+  let left = 1, k = 0, one = 0;
+  for (let n = 0; n < parts.length; n++) {
+    const part = parts[n], turns = at.map((v, i) => (again[i] ? Math.round(v - part.mid[i]) : 0)), [x, y] = at.map((v, i) => v - part.mid[i] - turns[i]), [a, b, c, d] = part.by;
     const has = left * (1 - ramp(WORN, Math.max(Math.abs(a * x + c * y), Math.abs(b * x + d * y)))) * (part.ends ? 1 - ramp(part.ends, out) : 1);
+    if (has === 1) one = 1 + n + PARTS * (turns[0] + 1e4 * turns[1]);
     k += has * part.k; left -= has;
     if (left <= 0) break;
   }
-  return { much: 1 - left, k };
+  return { much: 1 - left, k, one };
 }
-const NONE = Object.freeze({ much: 0, k: 0 });
+const NONE = Object.freeze({ much: 0, k: 0, one: 0 });
 
 /**
  * What is read at a place of the pane (gx, gy), which is told from its middle (-1..1, up) -> { s, worn, soft, wide, turn, seen }: the place in the picture as it is painted, and the same in it as it is worn; how many of the screen's px
- * one of the picture's covers; how much of its side a px of the screen has; which way a row of the screen goes there; and how many of the screen's px one px of what is seen there covers, with the finer parts. null: nothing of the
- * picture is seen there. lies: how the sheet lies, where that is known;  size, high: the picture's sides, px, which differ in a flow on the plane alone
+ * one of the picture's covers; how much of its side a px of the screen has; which way a row of the screen goes there; and how many of the screen's px one px of what is seen there covers, with the finer parts. (copy, one: which copy
+ * lies there, if that is read off the tile's ink, and 0 for all those that are read where they lie; and which of the parts has all of it: partsAt.) null: nothing of the picture is seen there. lies: how the sheet lies, where that is known;  size, high: the picture's sides, px, which differ in a flow on the plane alone
  */
 export function sightOf(frame, { width, height, openW, density, lies = null }, size, high = size) {
   const { shape, cell, tile, parts, partsIn, partsMuch = 1 } = frame, f = lies ?? printFrame({ ...frame, tile: tile || 1e-9 }, width, height, openW), { kappa, pole } = f, plane = PLANES[kappa], made = f.disc ? Math.min(1, tile / LANDS[kappa]) : tile;
   // (as the card has them: gl3-printed.js, tiles. In the disc the copies that have come to rest are read where they lie; of those on their way, where all are alike, each off one and the same)
   const { copies } = shape, rest = cell.own || meshOff(f.camera, (f.x * width * density) / 2) ? 0 : shape.landed?.at(made).count ?? 0, on = f.full ? null : copyAt(shape, kappa, made), back = plane.inv(f.camera);
+  const inked = !!shape.alike?.();
   /** The place of the tile's own plane that lies there. */
   const placeAt = (gx, gy) => {
     const u = (gx - f.shift[0]) / f.x, v = (gy - f.shift[1]) / f.y, s = u * u + v * v;
@@ -246,8 +248,8 @@ export function sightOf(frame, { width, height, openW, density, lies = null }, s
     if (!y || (on && !at)) return null;
     const beside = [at, y, placeAt(gx + px, gy), placeAt(gx, gy + py), placeAt(gx, gy - py)], p = own(...beside), q = parts && p && (other ? other(...beside) : p);
     if (!p) return null;
-    const { much, k } = q ? partsAt(parts, (partsIn ?? frame).cell, q.worn) : NONE;
-    return { ...p, seen: much > 0 ? 1 / ((partsMuch * k) / q.soft + (1 - partsMuch * much) / p.soft) : p.soft };
+    const { much, k, one } = q ? partsAt(parts, (partsIn ?? frame).cell, q.worn) : NONE;
+    return { ...p, one, copy: at && at.i >= rest && inked ? 1 + at.i : 0, seen: much > 0 ? 1 / ((partsMuch * k) / q.soft + (1 - partsMuch * much) / p.soft) : p.soft };
   };
 }
 
@@ -266,9 +268,10 @@ const turned = (at, by) => { const c = Math.cos(by), n = Math.sin(by); return ([
 const isPast = ({ s }, end) => end !== undefined && Math.hypot(s[0] - 0.5, s[1] - 0.5) > end;
 
 export function finerParts(frame, pane, { size, now = null, ends = null }) {
-  const { cell } = frame, steep = (frame.shape.kappa > 0 ? DEEP : STEEP) * Math.max(1, frame.zoom), look = sightOf(frame, pane, size), nx = Math.ceil(pane.width / APART), ny = Math.ceil(pane.height / APART), hop = 0.5 * pane.density * Math.max(pane.width / nx, pane.height / ny), places = [];
+  const { cell } = frame, steep = (frame.shape.kappa > 0 ? DEEP : STEEP) * Math.max(1, frame.zoom), look = sightOf(frame, pane, size), nx = Math.ceil(pane.width / APART), ny = Math.ceil(pane.height / APART), hop = 0.5 * pane.density * Math.max(pane.width / nx, pane.height / ny), places = [], asked = [];
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) {
     const at = [-1 + (2 * i) / nx, -1 + (2 * j) / ny], p = look(...at);
+    asked.push(p);
     if (!p) continue;
     const had = now ? now(...at)?.seen ?? Infinity : p.seen;
     if (!isPast(p, ends?.[1]) && p.soft > (had < 0.95 * p.soft ? FINE : SOFT) && p.soft < steep) places.push({ ...p, had, ij: [i, j] });
@@ -276,8 +279,15 @@ export function finerParts(frame, pane, { size, now = null, ends = null }) {
   if (!places.length) return places;
   // (those that are worn may do. That is asked at places three times as close: a picture of the plane's repeat goes on beside itself and its parts with it, and where a hand has slid it a strip between two of them, no wider than those places
   // stand apart, was soft and stayed so. Found Fri 25 Dec 2026)
-  const last = (ends ?? frame.parts?.[0]?.ends)?.[0], does = (gx, gy) => { const p = look(gx, gy); return !p || p.seen < 1.001 * MOST || isPast(p, last) || p.soft <= SOFT || p.soft >= steep; }, all = (n, fn) => { for (let i = 0; i <= n; i++) if (!fn(-1 + (2 * i) / n)) return false; return true; };
-  if (frame.parts && all(3 * nx, (gx) => all(3 * ny, (gy) => does(gx, gy)))) return frame.parts;
+  // (but only in a square whose corners are not all on one copy and in one part, or fine enough without: no strip lies in the others. All six thousand places of his iPad's pane were 40 ms of a lab machine at every rest, in one turn of the page)
+  const last = (ends ?? frame.parts?.[0]?.ends)?.[0], does = (p) => !p || p.seen < 1.001 * MOST || isPast(p, last) || p.soft <= SOFT || p.soft >= steep;
+  function strips(i, j) {
+    const a = asked[i * (ny + 1) + j], corners = [a, ...[[1, 0], [0, 1], [1, 1]].map(([x, y]) => asked[(i + x) * (ny + 1) + j + y])];
+    if (a && corners.every((p) => p && p.copy === a.copy && (a.one ? p.one === a.one : p.soft <= SOFT && a.soft <= SOFT))) return false;
+    for (let x = 0; x <= 3; x++) for (let y = 0; y <= 3; y++) if (!does(look(-1 + (2 * (i + x / 3)) / nx, -1 + (2 * (j + y / 3)) / ny))) return true;
+    return false;
+  }
+  if (frame.parts && asked.every(does) && !asked.some((_, n) => { const i = Math.floor(n / (ny + 1)), j = n % (ny + 1); return i < nx && j < ny && strips(i, j); })) return frame.parts;
   /** Is the place p seen well in that part? needs: so many times finer it is to be there. */
   const holds = ({ at, k, turn }) => { const near = nearestTo(at, cell), as = turned(at, turn), least = WORN[0] / k; return ({ s, needs }) => needs < 1.001 * k && as(near(s)).every((v) => Math.abs(v) < 1.001 * least); };
   /** The part that a place asks for: fine enough for it, it is so wide, and stands where it takes in the most of the others that ask for no more. (Told from that place, and turned as the screen lies there. Each place stands for what lies round it, halfway to the next) */
@@ -285,8 +295,8 @@ export function finerParts(frame, pane, { size, now = null, ends = null }) {
     const { turn, needs } = first, near = nearestTo(first.s, cell), as = turned(first.s, turn), reach = (2 * WORN[0]) / needs, beside = [];
     for (const { s, needs: k, wide } of left) { if (k > needs) continue; const [x, y] = as(near(s)), pad = hop * wide; if (Math.abs(x) < reach && Math.abs(y) < reach) beside.push([x - pad, y - pad, x + pad, y + pad]); }
     const most = -hop * first.wide, edges = (c) => { const l = [...new Set(beside.map((q) => Math.min(q[c], most)))].sort((a, b) => a - b); return l.filter((_, i) => i % Math.ceil(l.length / 8) === 0 || i === l.length - 1); };
-    let has = 0, box = null;
-    for (const x of edges(0)) for (const y of edges(1)) {
+    let has = 0, box = null; const xs = edges(0), ys = edges(1);
+    for (const x of xs) for (const y of ys) {
       if (x + reach < -most || y + reach < -most) continue;
       const inside = beside.filter((q) => q[0] >= x && q[1] >= y && q[2] <= x + reach && q[3] <= y + reach);
       if (inside.length > has) { has = inside.length; box = [0, 1].map((c) => [Math.min(...inside.map((q) => q[c])), Math.max(...inside.map((q) => q[c + 2]))]); }
