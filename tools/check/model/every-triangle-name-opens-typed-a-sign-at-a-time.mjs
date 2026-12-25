@@ -48,7 +48,9 @@ section('opening 777, 999 and the other names of cone points (Hub #507): each is
   // copies lie over it and tell where the point is, and a hair before, on the stage's own sheet)
   {
     const { apply, boost, toDisc } = await import(path.join(here, '..', 'src', 'vendor/folding/hyperbolic/h2.js')), R = 0.17;
-    const { ctx, page: P } = await openBare({ ...contextOf(pickDevices('laptop')[0]), colorScheme: 'light' }, 'k=237&print=jets&theme=light');
+    // (in a narrow window: on one with the page's column beside the picture the commas, which a pane of their own draws, stand in the window's middle and the disc's lines in the middle of the room that is
+    // left, in the Pattern as well, and before 24 December too. The sheet of paper had its own commas and hid that)
+    const { ctx, page: P } = await openBare({ viewport: { width: 900, height: 1000 }, deviceScaleFactor: 2, colorScheme: 'light' }, 'k=237&print=jets&theme=light');
     await load(P, 'k=237&print=commas&tab=surface&theme=light&unf=1');
     const there = await unfoldIsUp(P, 60000), rows = [];
     for (const [j, where] of [[1, 'at the pattern'], [0.9999, 'a hair before it']]) {
