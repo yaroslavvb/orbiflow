@@ -572,7 +572,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** Does what the tile wears stand, whatever a hand does with the tile and its copies? It is a picture of the one tile, seen from a place of its own: it is drawn once, and not again for every step. */
   const steady = () => flat() && !rule && owns() && !!laid?.from && !laid.cell.even;
   /** The picture has gone by the motion M, or, without one, the Pattern has been brought nearer. before: how that stood as this hand began (page-open-hand.js, standsNow) */
-  function movedBy(M, before) { hand = moved(hand, M ?? I3, { ...before, goes: shown.goes, basis: shown.basis }); stoodAnew(); }
+  function movedBy(M, before) { hand = moved(hand, M ?? I3, { ...before, goes: shown.goes, basis: shown.basis }, shown.kappa ?? 0); stoodAnew(); }
   /** The Pattern has gone by M, and no hand has done it;  and it stands in its pane as another chart has it. */
   function carriedBy(M, kappa) { if (hand) { hand = carried(hand, M, kappa); stoodAnew(); } }
   function standsAt(zoom, off) { if (hand) { hand = { ...hand, zoom, off }; stoodAnew(); } }

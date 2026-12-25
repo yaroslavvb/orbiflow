@@ -476,6 +476,7 @@
     "src/page-layout.js": "ui",
     "src/page-load.js": "ui",
     "src/page-loop.js": "motion",
+    "src/page-open-hand.js": "unfold",
     "src/page-meter.js": "meters",
     "src/page-pane.js": "pane",
     "src/page-pick.js": "motion",
@@ -932,7 +933,11 @@
     "sec:96981882c66d": ["motion", "pane"],
     "sec:59a045d849d4": ["model"],
     "sec:e2f4e529f8a0": ["model"],
-    "sec:b1b28ef644d6": ["unfold"]
+    "sec:b1b28ef644d6": ["unfold"],
+    "sec:7db7c74d9b6e": ["motion"],
+    "sec:bbf16a38d4e8": ["motion"],
+    "sec:02366ee6b8c6": ["motion"],
+    "sec:fcf1470c1258": ["unfold"]
   },
   "retired": {},
   "smoke": {

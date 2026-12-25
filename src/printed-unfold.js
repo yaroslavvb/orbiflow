@@ -243,8 +243,8 @@ export function printFrame({ shape, t, tile, zoom: zoomNow, cellScale, whole = 0
   const box = 0.94*Math.min(fw, height), e = ease((tile - ALL_OUT) / (1 - ALL_OUT)), grows = Math.pow(target, e), scale = box*grows;
   // (a small tile is drawn large, and the disc round it comes to its own size as the copies fill it)
   const clear = clearOf({ t, tile, foot, shape }, width, height, openW), grown = clear.size * (tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1);
-  // (on the plane the picture's unit is not the Pattern's until the end, and a px of the hand is a px of the picture, though the strip of keys has made that smaller)
-  const q = disc ? 1 : target ** (1 - e) / clear.size, own = shape.camera(tile, target), camera = hand ? mul(hand.by.map((v, i) => (i === 2 || i === 5 ? v * q : v)), own) : own;
+  // (on the plane the picture's unit is not the Pattern's until the end, and a tile that stands above the strip of keys is drawn smaller: a px of the hand is a px of both)
+  const q = disc ? 1 : target ** (1 - e) / grown, own = shape.camera(tile, target), camera = hand ? mul(hand.by.map((v, i) => (i === 2 || i === 5 ? v * q : v)), own) : own;
   const shift = fw / width - 1;
   // (it goes there as it did under his hand: one place of the pane stands still)
   const gone = Math.abs(target - 1) < 1e-6 ? e : (grows - 1)/(target - 1), at = [(disc || held ? shift : shift * (1 - e)) + off[0]*box*gone/width, clear.up - off[1]*box*gone/height];
