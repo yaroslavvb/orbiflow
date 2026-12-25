@@ -964,16 +964,31 @@ test('a way is said by the generators\' places, and the places are the piece\'s:
     assert.equal(tcText(tcGet()), then, `${text}: where the mirrors have changed places it is said by the new ones`);
   }
 
-  // in one jump the page cannot follow it: the words then stand by place on the new piece, and the new piece says
-  // what they are worth there. (The verdict was kept by the surface's name: the first shape's word passed here, and
-  // the Clocks drew what is no symmetry of the group.)
-  for (const [text, word] of [['t2.r0.0.r0.0', 'This time reversal does not fit the group'], ['t2.1.0.1.0', 'These offsets do not fit the group']]) {
+  // and in one jump of the slider just the same, there and back: each symmetry is known by the tiles that it leads over.
+  // (Until Fri 25 Dec 2026 a jump was not followed: the words stayed as they were, and fitted no longer.)
+  for (const [text, then] of [['t2.r0.0.r0.0', 't2.r0.r0.0.0'], ['t2.1.0.1.0', 't2.1.1.0.0'], ['t4.r1.0.r1.0', 't4.r1.r1.0.0']]) {
     tcClear();
     setLen(m, id, 4);
     tcSet({ ...tcParse(text), sig });
     assert.ok(planAt(4).plan, `${text} is planned where the length is 4`);
     const at = planAt(1.92);
-    assert.equal(tcText(tcGet()), text, 'not followed: the words are as they were');
+    assert.equal(tcText(tcGet()), then, `${text}: said by the new places after one jump`);
+    assert.ok(at.plan && fits(at.base) && !tcInfo().problem, `${text}: and planned there (${tcInfo().problem})`);
+    assert.ok(planAt(4).plan && tcText(tcGet()) === text, `${text}: and back at 4 it is as it was given`);
+  }
+
+  // words that are given on a piece (an address, a press) stand by place there, and that piece says what they are
+  // worth. (The verdict was kept by the surface's name: the first shape's word passed here, and the Clocks drew what
+  // is no symmetry of the group.)
+  for (const [text, word] of [['t2.r0.0.r0.0', 'This time reversal does not fit the group'], ['t2.1.0.1.0', 'These offsets do not fit the group']]) {
+    tcClear();
+    setLen(m, id, 4);
+    tcSet({ ...tcParse(text), sig });
+    assert.ok(planAt(4).plan, `${text} is planned where the length is 4`);
+    tcClear();
+    tcSet({ ...tcParse(text), sig });
+    const at = planAt(1.92);
+    assert.equal(tcText(tcGet()), text, 'given anew: the words are as they were');
     assert.equal(fits(at.base), false, 'and by place they are no map of the group on this piece');
     assert.equal(at.plan, null, `${text}: so no plan is made of them`);
     assert.ok(tcInfo().problem.startsWith(word), `${text}: and the page says why (${tcInfo().problem})`);
