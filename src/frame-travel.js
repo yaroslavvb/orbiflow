@@ -53,20 +53,20 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
   }
 
   let lastFidZoomAt = -1e9, prevNonFluidZooming = false;
-  /** What of the frame's motion was a zoom, and all of it as one step in px. */
+  /** What of the frame's motion was a zoom, and all of it as one step in px: that of the picture in sight, the Pattern's own or what lies open on the stage (f.slid). */
   function measureTravel(f) {
-    const { t, fstate, camMotion, stepPx, fidSnap, isFluidNow, shown2Now } = f;
+    const { t, fstate, camMotion, stepPx, fidSnap, isFluidNow, shown2Now, slid } = f;
     const zoomActiveGlobal = !!(fstate.zoomChanged || (camMotion && Math.abs((camMotion.zoomRatio || 1) - 1) > 1e-3));
     const nonFluidZoomSettled = prevNonFluidZooming && !zoomActiveGlobal;
     prevNonFluidZooming = !isFluidNow && zoomActiveGlobal;
     if (zoomActiveGlobal) lastFidZoomAt = t;
     const fidZoomingNow = !!(zoomActiveGlobal || (t - lastFidZoomAt) < 160);
-    const turnPx = camMotion?.turnPx || 0;
-    const stepPxCombined = Math.max(stepPx, Math.abs(turnPx));
-    if (shown2Now && (fstate.didMove || fstate.zoomChanged)) {
+    const turnPx = slid ? 0 : camMotion?.turnPx || 0;
+    const stepPxCombined = slid ? slid.stepPx : Math.max(stepPx, Math.abs(turnPx));
+    if ((shown2Now || slid) && (fstate.didMove || fstate.zoomChanged)) {
       // Play can turn a rosette under a fixed Riemann sphere. The view's
       // rotation alone then has zero travel, but the Euclidean step turned.
-      getSkipLog()?.noteCameraFrame(stepPxCombined, fidSnap.E?.[1]);
+      getSkipLog()?.noteCameraFrame(stepPxCombined, slid ? 0 : fidSnap.E?.[1]);
     }
     f.zoomActiveGlobal = zoomActiveGlobal; f.nonFluidZoomSettled = nonFluidZoomSettled; f.fidZoomingNow = fidZoomingNow;
     f.turnPx = turnPx; f.stepPxCombined = stepPxCombined; f.wheelActiveNow = (t - page.hand.lastWheelAt) < 220;
@@ -74,10 +74,10 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
 
   /** The rhythm of a drag, a wheel or a coast: a frame whose step jerks or stalls between its neighbours. */
   function sampleDrag(f) {
-    const { t, dtMs, disc, playCtrl, fstate, box, camMotion, activeDraw, shown2Now, holdingNow, slidingNow, zoomActiveGlobal, turnPx, stepPxCombined, wheelActiveNow } = f;
+    const { t, dtMs, disc, playCtrl, fstate, box, camMotion, activeDraw, shown2Now, slid, holdingNow, slidingNow, zoomActiveGlobal, turnPx, stepPxCombined, wheelActiveNow } = f;
     const moving = !!(fstate.didMove || zoomActiveGlobal), wheelKind = disc.wheelKind?.() || '', popsBefore = fidelity.pops();
     const dragCadRes = fidelity.sampleDragCadence({
-      drew: !!(activeDraw && shown2Now),
+      drew: !!(activeDraw && (shown2Now || slid)),
       holding: holdingNow, moving, wheeling: wheelActiveNow, wheelKind,
       playing: playCtrl.getPlay()?.kind === 'go', coasting: !!(disc.moving() && !holdingNow),
       sliding: slidingNow, zooming: zoomActiveGlobal,

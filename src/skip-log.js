@@ -369,7 +369,7 @@ export function createSkipLogger(deps = {}) {
   function measuredMovement(openMotions) {
     return !!gestureCapture.cameraResponse() || episodeTrace.some(step => step.op === 'pointer-motion' ||
       ((step.op === 'wheel' || step.op === 'zoom') && step.events > 0) ||
-      ((step.op === 'drag' || step.op === 'play') && Number.isFinite(step.actualMs)))
+      ((step.op === 'drag' || step.op === 'surface-drag' || step.op === 'play') && Number.isFinite(step.actualMs)))
       || openMotions.some(step => Number.isFinite(step.actualMs));
   }
 

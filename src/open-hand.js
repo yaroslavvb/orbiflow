@@ -51,15 +51,16 @@ export function lessOf(hand, kappa, now) {
 }
 
 export function between(was, now, kappa) {
-  // (at the end the Pattern is brought nearer under the edges of its tiles, and that is not this hand's)
-  const hand = now.hand ?? was.hand;
+  // (its part is dropped where the picture is home again, and where the way sets out from the end, which begins as the Pattern stands there: nothing goes anywhere by that, and it was smeared along 260 px in one
+  // picture. Nor is there one at the end, where the Pattern itself is brought nearer: it threw there, with every zoom)
+  const { hand } = now;
   if (!hand) return null;
-  const plane = PLANES[kappa], M = mul(now.hand?.by ?? I3, plane.inv(was.hand?.by ?? I3)), k = was.zoom / now.zoom, stood = Math.abs(k - 1) < NEAR && was.off.every((v, i) => Math.abs(v - now.off[i]) < NEAR);
+  const plane = PLANES[kappa], M = mul(hand.by, plane.inv(was.hand?.by ?? I3)), k = was.zoom / now.zoom, stood = Math.abs(k - 1) < NEAR && was.off.every((v, i) => Math.abs(v - now.off[i]) < NEAR);
   // (the same part is no motion, whatever its numbers say: from eleven units away on they gave another than none, the picture at rest was smeared for ever, and its address was never written)
-  if (stood && (was.hand === now.hand || M.every((v, i) => Math.abs(v - I3[i]) < NEAR))) return null;
+  if (stood && (was.hand === hand || M.every((v, i) => Math.abs(v - I3[i]) < NEAR))) return null;
   const { zoom, off, goes } = hand, way = partWay(plane, plane.inv(M)), back = (x) => (x > 1 ? mul(way(x - 1), way(1)) : way(x));
   // (it was brought nearer about one place, which stood still)
-  return (x) => { const by = k ** x, u = Math.abs(k - 1) < 1e-9 ? x : (by - 1) / (k - 1); return { hand: { zoom, off, goes, by: mul(back(x), now.hand?.by ?? I3) }, zoom: now.zoom * by, off: now.off.map((v, i) => v + u * (was.off[i] - v)) }; };
+  return (x) => { const by = k ** x, u = Math.abs(k - 1) < 1e-9 ? x : (by - 1) / (k - 1); return { hand: { zoom, off, goes, by: mul(back(x), now.hand.by) }, zoom: now.zoom * by, off: now.off.map((v, i) => v + u * (was.off[i] - v)) }; };
 }
 
 // ---- in an address
