@@ -16,7 +16,9 @@ import { GLOBE_LIGHT_GLSL } from './sphere-gl-shaders.js';
 import { globeLightInk, rimInk } from './marks.js';
 import { liftOf, skinParts, skinStart } from './skin-print.js';
 import { WHOLE } from './open-shape.js';
-import { fadeCol } from './gl3-mesh.js';
+import { fadeCol, mirrorCol } from './gl3-mesh.js';
+import { TINT, TINTS, tintsOf, tintTable } from './body-tints.js';
+import { featuresOf } from './model.js';
 import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
 import { beyondInk } from './open-beyond.js';
@@ -206,6 +208,7 @@ void main() {
 const ENDS = 16;
 export const PRINTED_FRAGMENT = `
 #define ENDS ${ENDS}
+#define TINTS ${TINTS}
 uniform vec4 uFrame;
 uniform bool uSheet, uCopies, uTurning;
 uniform mat3 uSource;
@@ -263,6 +266,11 @@ vec3 globeLit(vec3 c, vec3 q) {
 uniform int uBehind;
 // The cuffs of a figure that is cut (body-figure.js) are drawn over its print in one colour: how much of them there is.
 uniform vec4 uCuff;
+// Under Plain a figure that is cut has the colours of its ends as the bare figure has them (body-tints.js, which says what the numbers are): how many ends (less than 0: its front is the surface's inside), and the ink of a neck's
+// band, of a ring that is lit, and of a mirror. The place is told on the closed shape (vPlace is that then), so the colours go with the pieces.
+uniform int uTints;
+uniform vec4 uTintAt[TINTS], uTintWay[TINTS], uTintBy[TINTS];
+uniform vec3 uTintInk[3];
 // For a figure as it opens (open-unfold.js): 1, the front of its open tile is the figure's outside; 2, its inside; 0, it is another shape.
 uniform int uSide;
 // The page's own figure has ends that run on for ever and fade: a cusp's horn, a corner at infinity, a strip's end, a rosette's rim (rim.js, openEndsOf; leftAt is this). uEndPart: 0 there is
@@ -291,6 +299,45 @@ float endLeft(vec3 p) {
   }
   if ((left < 1.) != (uEndPart == 2) || left < 0.004) discard;
   return left < 1. ? left*(1. - uOver)/max(1e-4, 1. - uOver*left) : left;
+}
+vec3 tinted(vec3 c, bool front) {
+  bool outside = front == (uTints > 0);
+  vec3 dx = dFdx(vPlace), dy = dFdy(vPlace);
+  float full = outside ? 1. : .55;                        // (the inside of an end has as much less of its colour as the bare figure gives it: gl3-shaders.js)
+  for (int i = 0; i < TINTS; i++) {
+    if (i >= abs(uTints)) break;
+    vec3 v = vPlace - uTintAt[i].xyz, n = uTintWay[i].xyz; vec4 by = uTintBy[i];
+    int kind = int(uTintAt[i].w + .5);
+    float h = dot(v, n), far = length(v), s = 0.; vec3 aside = v - h*n; float r = max(1e-6, length(aside)), code = uTintWay[i].w;
+    bool lit = by.w > 1.5;
+    vec3 ink = code < -1.5 ? uTintInk[2] : code < 0. ? uTintInk[0] : vec3(floor(code/65536.), floor(mod(code, 65536.)/256.), mod(code, 256.))/255.;
+    if (kind == ${TINT.neck}) {
+      // (an edge across the axis is a plane, and as sharp as a pixel; the bell begins under the band)
+      if (r > by.z || h < by.x - 1.) continue;
+      float px = max(1e-7, abs(dot(n, dx)) + abs(dot(n, dy)));
+      if (mod(by.w, 2.) > .5) c = mix(c, ink, clamp((h - by.y)/px + 1.5, 0., 1.)*min(1., 1.35*full));
+      c = mix(c, uTintInk[int(lit)], clamp((h - by.x)/px + .5, 0., 1.)*clamp((by.y - h)/px + .5, 0., 1.)*full);
+    } else if (kind == ${TINT.tip}) {
+      if (h <= 0. || far > by.y) continue;
+      vec3 to = (aside*(h/r) - n*r)/(far*far);
+      float t = atan(r, h), w = 1.2*(abs(dot(to, dx)) + abs(dot(to, dy))), foot = 1./by.x;
+      c = mix(c, ink, 1. - smoothstep(.24, .36 + w*by.x, t*by.x));
+      if (lit) c = mix(c, uTintInk[1], smoothstep(foot, foot + min(w, .035), t)*(1. - smoothstep(foot + .1, foot + .1 + w, t)));
+    } else if (kind == ${TINT.cross}) {
+      if (h < by.y) continue;
+      vec3 to = aside/r;
+      c = mix(c, lit ? uTintInk[1] : ink, clamp((by.x - r)/max(1e-7, abs(dot(to, dx)) + abs(dot(to, dy))) + .5, 0., 1.)*min(by.z, full));
+    } else if (kind == ${TINT.thorn}) {
+      if (abs(h) > by.y) continue;
+      vec3 to = aside/r;
+      c = mix(c, ink, 1. - smoothstep(.24, .36 + 1.2*by.x*(abs(dot(to, dx)) + abs(dot(to, dy))), r*by.x));
+    } else {
+      if (kind == ${TINT.horn}) { if (h < by.z*far) continue; s = pow(max(0., (far - by.x)*by.y), .6667); }
+      else { if (r > by.z || h < -.1) continue; s = pow(max(0., (h + .035)*by.y), .7407); }
+      c = mix(c, ink, smoothstep(.16, .44, s)*(outside ? 1. : .3));
+    }
+  }
+  return c;
 }
 // The figure wears no print: how much of its motif there is on it (less than 0: it wears one), and where that lies on the tile (open-comma.js; uComma.z 0: it has none, and uMotif is
 // how much of the other side's colour is mixed in). A copy that has come over a mirror shows its other side then, as a card does. Of the rim that the whole sheet has round a disc then, half its line, px, and how much of that there is.
@@ -500,6 +547,18 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (dressed.uv !== m.uv || dressed.rule !== rule) Object.assign(dressed, { uv: m.uv, rule, made: skinParts(rule, m, shape.home) });
     return dressed.made;
   }
+  /** Under Plain a figure that is cut has the colours of its ends (body-tints.js): the ends of the bare figure that it stands for, once for each, and where its points are on the closed shape, once for each mesh. */
+  const tinted = { cut: null, at: gl.createBuffer(), sheet: null, tints: null };
+  function tintsOn({ figure, sheet, turned }, theme, chosen) {
+    if (tinted.sheet !== sheet) { const by = new Map(featuresOf(figure.home).map((x) => [x.key, x.color])); Object.assign(tinted, { sheet, tints: tintsOf(sheet.pose, (key) => by.get(key)) }); }
+    if (!tinted.tints.length) return false;
+    if (tinted.cut !== figure.cut) { tinted.cut = figure.cut; gl.bindBuffer(gl.ARRAY_BUFFER, tinted.at); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(figure.cut.X), gl.STATIC_DRAW); }
+    const { n, at, way, by } = tintTable(tinted.tints, chosen);
+    gl.uniform4fv(u.uTintAt, at); gl.uniform4fv(u.uTintWay, way); gl.uniform4fv(u.uTintBy, by); gl.uniform3fv(u.uTintInk, [...theme.ink, ...(theme.hi || theme.ink), ...mirrorCol(theme)]);
+    gl.uniform1i(u.uTints, turned ? -n : n);
+    feed(3, tinted.at);
+    return true;
+  }
   /** Where the way of the places of copy i begins, told in the flat mesh's own picture: the same for as long as rule and shape stand, wherever the copy is on its way. */
   function landing(shape, rule, i) {
     if (landed.shape !== shape || landed.rule !== rule) Object.assign(landed, { shape, rule, starts: [] });
@@ -622,6 +681,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
         gl.uniform1i(u.uEnds, ends.length || -1);
         if (ends.length) { gl.uniform4fv(u.uEndAt, ends.flatMap((x) => [...x.at, x.from])); gl.uniform4fv(u.uEndWay, ends.flatMap((x) => [...x.way, x.round ? -1/x.round : 1/x.pow])); }
       }
+      const tints = !!u.uTints && plain && t === 1 && !!theme && !!shape.figure && !!shape.sheet?.pose && tintsOn(shape, theme, chosen);
       if (shut) {
         // (it comes as one thing, and no part of it shows through another: its depth is laid first)
         gl.colorMask(false, false, false, false); all(); gl.colorMask(true, true, true, true);
@@ -645,6 +705,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       }
       if (shut) { gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform1f(u.uGone, 0); }
       if (pales) gl.uniform4f(u.uPale, 0, 0, 0, 0);
+      if (tints) { gl.uniform1i(u.uTints, 0); feed(3, buffers[0]); }
       const cuffs = (t === 1 && theme && shape.figure?.cuffs(theme, chosen)) || [];
       if (cuffs.length) {
         gl.bindVertexArray(vao);
