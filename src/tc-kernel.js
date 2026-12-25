@@ -720,9 +720,9 @@ const checked = new WeakMap(), checkedSaid = new Map();
 // walls, and so with other generators (the list of them changes ten or twenty times along one slider). The
 // assignment must stay the same map of the group all the while, or the picture would change under the hand. So the
 // last piece's own account of it is kept (`last`), and the new piece is laid over the last one (linkOf: the reshaped
-// surface is the same surface a little moved); each new generator then has the value of the copy of the last piece
-// that it carries the last piece's own point into. If the new generators are other ones than the offsets were
-// given for, the offsets are said anew for them (tc-store.js, tcRewrite).
+// surface is the same surface, moved); each new generator then has the value of the symmetry that it was on the last
+// piece, by the copy that it carried that piece's own point into. If the new generators are other ones than the offsets
+// were given for, the offsets are said anew for them (tc-store.js, tcRewrite).
 
 let last = null;   // { sig, uid, tc }
 
@@ -752,7 +752,13 @@ function linkOf(prev, base, link) {
   if (kind === 'E') {
     if (!ob.inv || !base.inv || !!ob.frieze !== !!base.frieze) return null;
     let U = [1, 0, 0, 1];
-    if (!base.frieze) {
+    // (how a piece's two sides are made of the two slides that the sliders give, which stay themselves however far one is
+    // pulled: the pillow's are the shortest two of its lattice, every other surface's are those)
+    const sides = (d) => (d.euclidKey ? U : d.gaussU), P = sides(ob), Q = sides(base);
+    if (P && Q && ob.euclidKey === base.euclidKey && ob.gaussPair === base.gaussPair) {
+      const d = P[0] * P[3] - P[1] * P[2];
+      U = [(P[3] * Q[0] - P[1] * Q[2]) / d, (P[3] * Q[1] - P[1] * Q[3]) / d, (P[0] * Q[2] - P[2] * Q[0]) / d, (P[0] * Q[3] - P[2] * Q[1]) / d];
+    } else if (!base.frieze) {
       const oi = ob.inv, m00 = oi[0] * base.e1[0] + oi[1] * base.e1[1], m01 = oi[0] * base.e2[0] + oi[1] * base.e2[1];
       const m10 = oi[2] * base.e1[0] + oi[3] * base.e1[1], m11 = oi[2] * base.e2[0] + oi[3] * base.e2[1];
       U = [Math.round(m00), Math.round(m01), Math.round(m10), Math.round(m11)];
@@ -780,17 +786,21 @@ function linkOf(prev, base, link) {
 
 /**
  * The values of the new piece's standard generators, read off the last piece: { A, Ai, std: [{ p, t }…] }, or null
- * where the new piece is not the last one a little reshaped (another shape of the surface altogether: the offsets
- * then stay with the generators' places in the list, as when they were first given).
+ * where the new piece is not the last one reshaped (the offsets then stay with the generators' places in the list, as
+ * when they were first given).
  */
 function carryOver(prev, base, grp, link) {
   const L = linkOf(prev, base, link);
   if (!L) return null;
-  const kind = grp.kind, fix = fixOf(kind), o = prev.p0, depth = tcDepth(prev);
-  const q = fix(apply3(L.Ai, o));            // (the last piece's own point, in the new coordinates)
+  const kind = grp.kind, fix = fixOf(kind), o = prev.p0, depth = tcDepth(prev), { base: { domPants: y, C0, C0inv }, shape } = prev;
   const std = [];
   for (const g of grp.std) {
-    const x = fix(apply3(L.A, apply3(g.M, q))), loc = tcLocate(prev, x);
+    // (the generator in the last piece's coordinates; and where a slider has reshaped the surface, the symmetry that it was
+    // there. Until Fri 25 Dec 2026 that was looked for by the place where the last piece's own point comes to, which goes far
+    // when a generator turns about a far point: after one long step of a slider, of a hand that is fast or a page that is slow,
+    // most copies of oo and ooo had other colours, and on ∗3232 the offsets fitted no longer)
+    const now = mul3(mul3(L.A, g.M), L.Ai), was = shape && link.asIn && prev.pantsKey === link.pantsKey ? link.asIn(shape, y, mul3(mul3(C0inv, now), C0)) : null;
+    const x = fix(apply3(was ? mul3(mul3(C0, was), C0inv) : now, o)), loc = tcLocate(prev, x);
     // (the copy of the last piece that the point came into: that copy's own point must stand close by)
     if (!(gapOf(kind, x, fix(apply3(loc.g, o))) < 0.7 * depth) || flipsIso(kind, loc.g) !== flipsIso(kind, g.M)) return null;
     std.push(prev.vals[loc.vi]);
@@ -835,7 +845,7 @@ function expressIn(base, a, stdVals) {
  *   lat (E)        the surface's own lattice, and the values of its two slides
  *   base           the surface's own domain (the jets are laid on it and then copied)
  *   uid, prev      the assignment's number, and where the piece is the last one reshaped: { tc, A, Ai } (see linkOf)
- * `link`: what fluid-domain.js knows of how the surface stands (hyperbolic surfaces: { st, frames, pantsKey }).
+ * `link`: what fluid-domain.js knows of how the surface stands (hyperbolic surfaces: { st, frames, pantsKey, shape, asIn }).
  */
 export function tcPlan(base, sig, link = null, clocks = false) {
   const plan = planOf(base, sig, link, clocks);
@@ -1046,7 +1056,7 @@ function planOf(base, sig, link, clocks) {
     vals: Q.list, index: Q.index, N, mul: mulTab, inv: invTab, reps: null, base, p0: Array.from(p0), scale: grp.scale,
     turns: Q.list.some((v) => v.r),   // (some copy runs its round backwards)
     gens: gens.map((g) => ({ M: g.M, what: g.what, name: g.name })),
-    pantsKey: link && link.pantsKey ? link.pantsKey : '', prev: null, track: null, laid: null,
+    pantsKey: link && link.pantsKey ? link.pantsKey : '', shape: (link && link.shape) || null, prev: null, track: null, laid: null,
   };
   if (carry) {
     // (the last piece's own account is kept for the jets, which take their colours and times over from it; no farther back)
