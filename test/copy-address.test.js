@@ -62,6 +62,23 @@ test('words that name no copy leave the view on the first', (t) => {
 
 // ---- while a hand has slid what Unfold has laid open (src/page-open-hand.js): the address has the view of before the hand, and so the copy that that stands on
 
+test('an assignment put on or taken off under a hand: the copy of the tile that lies open is the one that would with no hand, and nothing leaps as the picture comes home', (t) => {
+  // (the hand's part went on from the copy of before: that became another one in the last picture of its way home, 270 px off on 442 and 390 on 532, and in the page of a link at once. Found Fri 25 Dec 2026)
+  t.after(tcClear);
+  const LAW = { 442: 'c2.1.0', '*2222': 'c2.1.0.1.0', 532: 'c2.1.0', '*33': 'c2.1.0', '*642': 'c2.0.0.1', o3: 'c3.1.0', '*2223': 'c2.1.0.1.0', '**': 'c2.1.0', '3333': 'c3.1.1.1' };
+  for (const [sig, law] of Object.entries(LAW)) for (const on of [true, false]) {
+    const says = `${sig}, ${on ? 'put on' : 'taken off'}`, set = (m, is) => { tcClear(); if (is) tcSet({ ...tcParse(law), sig: tcSigOf(m) }); };
+    // (the strip as he has it a repeat and a half along, or its own copy is the nearest)
+    const page = (hand) => { const S = openSheet(sig, { tile: 0.24, kind: 'scrolls', ready: (m) => { set(m, !on); if (sig === '**') m.st.view = mul([1, 0, 2.6, 0, 1, 0.2, 0, 0, 1], m.st.view); } }); if (hand) { stroke(S, [580, 500], [700, 460])(); S.frames(80); } set(S.m, on); S.page.pane.dirty2 = true; S.frames(4); return S; };
+    const N = page(false), S = page(true), { goes } = N.told.shape;
+    S.told.shape.goes.forEach((v, i) => assert.ok(Math.abs(v - goes[i]) < 1e-6 * (1 + Math.abs(v)), `${says}: ${S.told.shape.goes}, and with no hand ${goes}`));
+    S.parts.openHand.comeBack();
+    const steps = []; for (let last = S.at([0, 0, 1]); S.print.hand && steps.length < 80;) { S.frames(); const now = S.at([0, 0, 1]); steps.push(apart(now, last)); last = now; }
+    S.frames(3);
+    assert.ok(steps.length > 10 && steps.at(-1) < 4 && Math.max(...steps) < 25, `${says}: ${steps.map((v) => v.toFixed(0)).join(' ')}`); assert.ok(apart(S.at([0, 0, 1]), N.at([0, 0, 1])) < 1e-3, `${says}: and it is home`);
+  }
+});
+
 const LAWS = [['3333', 'c3.1.1.1'], ['3333', 'c3.0.1.2'], ['o3', 'c3.1.0'], ['*642', 'c2.0.0.1_t2.0.0.1'], ['23∞', 'c3.1.0_t2.0.1']];
 /** The painter of a print looks by the view, as for each of its pictures (print-canvas.js, pieceFrames), with a plan of its own: another print has another. */
 const painter = (m) => { const tc = planOf(m); return () => Array.from({ length: 60 }, (_, k) => valKey(tc.vals[tcLocate(tc, apply(mul(tcViewInto(tc, picToPieceRaw(m, tc.base), m.st), mul(rot(2.4 * k), tx(0.04 * k + 0.02))), [0, 0, 1])).vi])).join(' '); };

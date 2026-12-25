@@ -3,9 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apart, clock, drag, notches, openSheet, swipe } from './_open-hand-helpers.js';
-import { PLANES, apply, mul } from '../src/three-planes.js';
-import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
-import { tcSigOf } from '../src/fluid-domain.js';
+import { PLANES, apply } from '../src/three-planes.js';
 import { createPanDrift } from '../src/pan-drift.js';
 import { scene } from '../src/pattern.js';
 import { settle } from '../src/model.js';
@@ -60,23 +58,6 @@ test('another print under a slid tile has its own copy lie open at once, and not
     S.parts.openHand.comeBack();
     const steps = []; for (let last = spots.map((p) => S.at(p)); S.print.hand && steps.length < 80;) { S.frames(); const now = spots.map((p) => S.at(p)); steps.push(Math.max(...now.map((q, i) => apart(q, last[i])))); last = now; }
     assert.ok(steps.length > 10 && steps.at(-1) < 3 && Math.max(...steps) < 25, `${says}: ${steps.map((v) => v.toFixed(0)).join(' ')}`);
-  }
-});
-
-test('and so has Time + Color, put on or taken off: the copy that lies open is the one that would with no hand, and nothing leaps as the picture comes home', (t) => {
-  // (the hand's part went on from the copy of before: that became another one in the last picture of its way home, 270 px off on 442 and 390 on 532, and in the page of a link at once. Found Fri 25 Dec 2026)
-  t.after(tcClear);
-  const LAW = { 442: 'c2.1.0', '*2222': 'c2.1.0.1.0', 532: 'c2.1.0', '*33': 'c2.1.0', '*642': 'c2.0.0.1', o3: 'c3.1.0', '*2223': 'c2.1.0.1.0', '**': 'c2.1.0', '3333': 'c3.1.1.1' };
-  for (const [sig, law] of Object.entries(LAW)) for (const on of [true, false]) {
-    const says = `${sig}, ${on ? 'put on' : 'taken off'}`, set = (m, is) => { tcClear(); if (is) tcSet({ ...tcParse(law), sig: tcSigOf(m) }); };
-    // (the strip as he has it a repeat and a half along, or its own copy is the nearest)
-    const page = (hand) => { const S = openSheet(sig, { tile: 0.24, kind: 'scrolls', ready: (m) => { set(m, !on); if (sig === '**') m.st.view = mul([1, 0, 2.6, 0, 1, 0.2, 0, 0, 1], m.st.view); } }); if (hand) { drag(S, A, B)(); S.frames(80); } set(S.m, on); S.page.pane.dirty2 = true; S.frames(4); return S; };
-    const N = page(false), S = page(true), { goes } = N.told.shape;
-    S.told.shape.goes.forEach((v, i) => assert.ok(Math.abs(v - goes[i]) < 1e-6 * (1 + Math.abs(v)), `${says}: ${S.told.shape.goes}, and with no hand ${goes}`));
-    S.parts.openHand.comeBack();
-    const steps = []; for (let last = S.at([0, 0, 1]); S.print.hand && steps.length < 80;) { S.frames(); const now = S.at([0, 0, 1]); steps.push(apart(now, last)); last = now; }
-    S.frames(3);
-    assert.ok(steps.length > 10 && steps.at(-1) < 4 && Math.max(...steps) < 25, `${says}: ${steps.map((v) => v.toFixed(0)).join(' ')}`); assert.ok(apart(S.at([0, 0, 1]), N.at([0, 0, 1])) < 1e-3, `${says}: and it is home`);
   }
 });
 

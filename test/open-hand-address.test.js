@@ -16,6 +16,7 @@ import { createPageCamera, stridesOf } from '../src/page-camera.js';
 import { createPageOpenHand } from '../src/page-open-hand.js';
 import { createTorusPrint } from '../src/torus-print.js';
 import { createDisc } from '../src/disc.js';
+import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import { makeOpen, openShape } from '../src/open-unfold.js';
 import { printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { baseFluidDomain, picToDomMatrix, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
@@ -198,7 +199,7 @@ function pageAt(t, { m, print: kind = 'chain', tile = 0.24, zoom = 1, off = [0, 
   const stage = { setTorusUnfold: (f) => told.push(f), setSkin: noop, setTorusTile: noop, setFine: noop, keepLast: noop, card: () => card, side: () => 700, sheetSeen: () => null };
   const print = createTorusPrint({ stage, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [layer] }, disc, page, isDark: () => true }), pushed = [];
   const pane = { pane: none, on: false, settleAll: () => settle(m), panePush: () => pushed.push(m.st.view.slice()), nameAgain: (name) => nameView(m, name) }, clampPatZoom = (z) => Math.max(0.35, z);
-  const parts = { disc, stage, fluid: none, pane, loop: { torusPrint: print, camAcc: none, beforePan: noop, isFluidBare: () => false, isBareFluidRimCurrent: () => false }, url: none, cuts: none, charts: none, play: null, meters: { governor: none }, print: { lent: () => false }, aim: { aims: () => false, aim: {}, aimKept: noop, aimNow: noop } };
+  const parts = { disc, stage, fluid: none, pane, loop: { torusPrint: print, camAcc: createCameraAccumulator(), beforePan: noop, isFluidBare: () => false, isBareFluidRimCurrent: () => false }, url: none, cuts: none, charts: none, play: null, meters: { governor: none }, print: { lent: () => false }, aim: { aims: () => false, aim: {}, aimKept: noop, aimNow: noop } };
   const ask = { activeSphereChart: () => 'globe', activeEuclidChart: () => 'plane', lockedRosette: () => false, patZoomMin: () => 0.35, patZoomMax: () => 32, clampPatZoom };
   parts.camera = createPageCamera({ page, ask, parts });
   parts.openHand = createPageOpenHand({ page, ask, parts, dom: { $: canvas, stage3El: { addEventListener: noop } } });
@@ -207,7 +208,7 @@ function pageAt(t, { m, print: kind = 'chain', tile = 0.24, zoom = 1, off = [0, 
   const paint = () => { print.paint(); print.paint(); };
   parts.openHand.unroll({ t: 0, tile });
   if (first) paint();
-  return { m, page, print, disc, hand: parts.openHand, told, paint, pushed, address: () => addressOf(m, { hand: parts.openHand.part(), zoom: page.view.patZoom, off: disc.placed().off, print: kind }), now: () => told.at(-1) };
+  return { m, page, print, disc, hand: parts.openHand, camAcc: parts.loop.camAcc, told, paint, pushed, address: () => addressOf(m, { hand: parts.openHand.part(), zoom: page.view.patZoom, off: disc.placed().off, print: kind }), now: () => told.at(-1) };
 }
 /** The same page at what an address says, before anything is drawn, as src/page-load.js has it. */
 function openedAt(t, words, more = {}) {
@@ -299,6 +300,30 @@ test('with Time + Color the Pattern is told from the tile of before as its first
     tcStandOn(q.m.st, '1.2.0_0');
     q.hand.put({ by, zoom: null, off: null });
     assert.deepEqual([tcStanding(q.m.st), q.hand.part().stood].map((list) => tcCopyWord(list, tc)), ['1.2.0_0', '1.2.0_0'], 'it stands on that one still, and the address says so again');
+  }
+});
+
+test('what an address puts to the open tile is no travel to the meters, and no nearer than a hand can bring it', (t) => {
+  // (the way that the view had been put went to the first picture of the next stroke, as one leap)
+  const still = createCameraAccumulator().fid;
+  for (const sig of ['3333', '442']) {
+    const p = pageAt(t, { m: makeModel(sig), first: false }), [one, two] = SLID[p.m.kind];
+    p.hand.put({ by: one, zoom: null, off: null });
+    assert.deepEqual([p.camAcc.fid.H, p.camAcc.fid.E], [still.H, still.E], sig);
+    p.disc.stop(); p.hand.put({ by: two, zoom: 500, off: [0, 0] });
+    assert.ok(p.print.hand && p.page.view.patZoom > 5 && p.page.view.patZoom < 16.01, `${sig}: asked for 500 times it is ${p.page.view.patZoom} times nearer`);
+    p.hand.put({ by: I3, zoom: 0.001, off: [0, 0] });
+    assert.equal(p.page.view.patZoom, 0.35, `${sig}: nor farther`);
+  }
+});
+
+test('a thumb that is drawn back from where a link opened takes the picture home as after a hand', (t) => {
+  // (how far the copies were out is counted from when a hand last did anything, and that is when the link was opened)
+  for (const sig of ['3333', '442', '532']) for (const [from, to, back] of [[0.34, 0.27, true], [0.34, 0.3, false], [0.7, 0.6, false]]) {
+    const a = pageAt(t, { m: makeModel(sig), tile: from }); a.hand.put({ by: SLID[a.m.kind][0], zoom: null, off: null });
+    const p = openedAt(t, a.address(), { tile: from }); p.paint();
+    p.hand.unroll({ t: 0, tile: to });
+    assert.equal(p.hand.part().by === I3, back, `${sig}: from ${from} to ${to}`);
   }
 });
 
