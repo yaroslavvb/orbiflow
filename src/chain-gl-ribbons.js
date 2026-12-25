@@ -206,12 +206,12 @@ export const middleScale = ({ chartId, Rpx, rk, ra }) => (chartId === DISC_ID ? 
 /** The light about the bands of a chosen end is so wide at the least, px. */
 const LIT_LEAST = 0.8;
 /**
- * That light: `px` wide in the middle of a round picture, and farther out as much narrower as the bands themselves are. So it has one width in every copy of the pattern, as the
- * pattern measures. (Until Thu 24 Dec 2026 it had `px` at every place of the picture. A closed surface reads its print off several copies, and the light had a step, or a row of
- * teeth, wherever one of them met the next: Pebbles on oo with two ends chosen for Cut.)
+ * That light: `px` wide at every place of the picture, so that each copy of what is chosen is told from the others, by the rim as well. But in a picture that the Surface wears (frame.pxUnit) it is
+ * `px` wide in the middle, and farther out as much narrower as the bands themselves are: one width in every copy, as the pattern measures. A closed surface reads its print off several copies, and until
+ * Thu 24 Dec 2026 the light had a step there, or a row of teeth, wherever one of them met the next: Pebbles on oo with two ends chosen for Cut.
  */
 function runLitPassList(ctx, frame, batches, look, px, mulAdd, [r, g, b, a]) {
-  const { ribbon } = frame, middle = frame.pxUnit > 0 ? 1 / frame.pxUnit : frame.isEuclid ? 0 : middleScale(frame.G);
+  const { ribbon } = frame, middle = frame.pxUnit > 0 ? 1 / frame.pxUnit : 0;
   for (const q of batches) if (q.look === look) drawRibbonBatchPass(ctx, frame, q, middle ? LIT_LEAST : px, middle ? Math.max(mulAdd, (px * (frame.pen || 1)) / (2 * (q.poly.rib || ribbon) * middle)) : mulAdd, r, g, b, a, 0);
 }
 

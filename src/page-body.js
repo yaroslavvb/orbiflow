@@ -14,6 +14,7 @@
 
 import { createBodyFigure, figureAhead, wordOf } from './body-figure.js';
 import { asItOpens, isPillow } from './body-pillow.js';
+import { cushionSigns } from './body-signs.js';
 import { figureOf, giveFigure, homeShape, ownShape, printedShape } from './printed-shapes.js';
 import { whole } from './in-steps.js';
 import { nowMs } from './browser.js';
@@ -109,9 +110,13 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
 
   /**
    * The cushion of cone points alone (237, 3333) has no bare figure by which the signs of its points stand, as the other shapes have (page-surface-views.js, poseOfCoat): until Thu 24 Dec 2026 it was the one
-   * closed shape without signs, and had them from the first time that the scissors were on. It has those of the figure that is made ahead for the scissors.
+   * closed shape without signs, and had them from the first time that the scissors were on. It has those of the figure that is made ahead for the scissors; or its own, where nothing can be cut (body-signs.js).
    */
-  const lentTo = (m) => (coming && coming.of === m?.st && !coming.steps && coming.made?.id === 'hyp-pillow' ? coming.made : null);
+  function lentTo(m) {
+    if (!coming || coming.of !== m?.st || coming.steps) return null;
+    if (!coming.made && coming.signs === undefined) coming.signs = tried(null, () => cushionSigns(m), null);
+    return coming.made ? (coming.made.id === 'hyp-pillow' ? coming.made : null) : coming.signs;
+  }
   /** The drawing `pose` (gl3-model.js, posedAs) while the surface is shown on its figure. */
   function pose(p) {
     const m = page.view.m, figure = figureOf(m) ?? lentTo(m);
