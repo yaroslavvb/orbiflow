@@ -2,7 +2,7 @@
 // fills, the discs at a cusp, and the bands and lines of a field.
 
 import { scaleMax } from './chart.js';
-import { deepPixelScale } from './hyp-deep-zoom.js';
+import { deepPixelScale, deepProjectInto } from './hyp-deep-zoom.js';
 import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
 import { ringStep } from './paint-2d.js';
@@ -11,14 +11,21 @@ import { radialDr } from './radial-chart.js';
 import { DISC_ID, UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
 
-const DEFAULT_CENTER_PT = [0, 0, 1];
+const DEFAULT_CENTER_PT = [0, 0, 1], deepAt = [0, 0, 0];
 
 /**
  * How many px the plane's unit has where a copy is drawn largest: at its nearest place to the middle of a round picture, and at the farthest too of a radial one, the equal-area view of which grows outward; at
- * its highest in the half-plane and in the band, but no larger than the picture has any. Of the deep camera's window, which shows next to nothing of the plane, the largest there is.
+ * its highest in the half-plane and in the band, but no larger than the picture has any. In the deep camera's window, which shows next to nothing of the plane and is handed every copy all the same, 0 for one that
+ * does not reach into it.
  */
 export function largestPx(G, p, { maxR, maxScaleMul }) {
-  if (G.deep) return Math.max(...[0, 0.5, 1].flatMap((x) => [0, 0.5, 1].map((y) => deepPixelScale(G.deep, G.W, G.H, x * G.W, y * G.H))));
+  if (G.deep) {
+    const { deep, W, H } = G;
+    deepProjectInto(deep, W, H, p, deepAt);
+    const [x, y] = deepAt, k = deepPixelScale(deep, W, H, x, y), r = k * (maxScaleMul - 1);
+    if (x + r < 0 || x - r > W || y + r < 0 || y - r > H) return 0;
+    return Math.min(k * maxScaleMul, Math.max(...[0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => deepPixelScale(deep, W, H, u * W, v * H)))));
+  }
   if (G.chartId === UHP_ID) return Math.min(Math.max(1, G.y0), scaleMax(G, p) * maxScaleMul);
   if (G.chartId === BAND_ID) return Math.min(G.S, scaleMax(G, p) * maxScaleMul);
   const way = Math.acosh(Math.max(1, p[2])), at = (d) => scaleMax(G, [Math.sinh(d), 0, Math.cosh(d)]), near = at(Math.max(0, way - maxR));
