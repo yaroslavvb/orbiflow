@@ -402,6 +402,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     const meta = {
       source: 'surface', moving, motionOnset: turned && moving, restSnap: turned && !moving, picture: surfaceRuns.picture,
       stepPx: ctx.stepPx, zooming: !!ctx.zooming, sliding: !!ctx.sliding, alive: !!ctx.alive, t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
+      skipBlank: !!ctx.isAway?.(),
     };
     const here = inTurn(), got = (pixels) => here(() => {
       if (!onlySurfaceShown() || isSurfaceGuestNow()) return;

@@ -191,11 +191,19 @@ export function printedUnfold(model, cell, hand = null) {
   return { id, ...strip, home, view };
 }
 
-/** Of the places in a picture, the longest way that one has gone since an earlier one (backTo's), of half the picture's width: told by a dozen of them, out to where the plane goes on or the disc is all but thin. */
+/**
+ * Of the places of a picture that the pane shows, the longest way that one has gone since an earlier one (backTo's), of half the pane's width: told by five rows of five over the pane, or over as much of it as the
+ * disc or the globe takes up, as the Pattern's own is (chain-gl-geom.js, discMaxTravelPx). (Until the last hour of Thu 24 Dec 2026 it was told by places of the disc, wherever those lay: of a tile brought
+ * twenty times nearer they went 500 px, far outside the pane)
+ */
+const RIM = 0.96;
 export function farthest({ back, now, then, kappa, pole }) {
+  const box = [0, 1].map((k) => (kappa ? [Math.max(-1, now[k + 2] - RIM * now[k]), Math.min(1, now[k + 2] + RIM * now[k])] : [-1, 1]));
   let far = 0;
-  for (const r of kappa ? [0, 0.35, 0.7] : [0, 1]) for (let i = 0; i < (r ? 6 : 1); i++) {
-    const x = r * Math.cos(i * Math.PI / 3), y = r * Math.sin(i * Math.PI / 3), s = r * r, q = kappa > 0 ? mulAt(back, ...(pole ? [2 * x, 2 * y, 1 + s] : [x, y, 1])) : mulAt(back, x, y, kappa ? Math.sqrt(1 - s) : 1);
+  for (let i = 0; i < 25; i++) {
+    const [x, y] = [i % 5, Math.floor(i / 5)].map((j, k) => (box[k][0] + (j / 4) * (box[k][1] - box[k][0]) - now[k + 2]) / now[k]), s = x * x + y * y;
+    if (kappa && s > RIM * RIM + 1e-6) continue;
+    const q = kappa > 0 ? mulAt(back, ...(pole ? [2 * x, 2 * y, 1 + s] : [x, y, 1])) : mulAt(back, x, y, kappa ? Math.sqrt(1 - s) : 1);
     const k = kappa > 0 ? (pole ? q[2] + 1 - s : q[2]) : 1, dx = x * now[0] + now[2] - (q[0] / k) * then[0] - then[2], dy = y * now[1] + now[3] - (q[1] / k) * then[1] - then[3];
     far = Math.max(far, Math.hypot(dx, dy * now[0] / now[1]));
   }
