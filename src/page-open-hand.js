@@ -17,7 +17,6 @@
 import { request } from './loop.js';
 import { calmMotion, nowMs } from './browser.js';
 import { farOf, isNone, lessOf } from './open-hand.js';
-import { PLANES, mul } from './three-planes.js';
 import { smooth } from './gl-math.js';
 
 /** So long the picture takes to come back, s: for a hand's width and for a long way. And so long the fold takes to come up with a thumb that has gone on into it meanwhile. */
@@ -34,8 +33,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   const on = () => !!page.view.m && !!print().flat;
 
   // ---- what is done to the Pattern
-  // (before: how that stood as what is under way began, for the first motion of a hand. null: nothing is, and what moves the Pattern then is no hand)
-  let before = null, stirred = false;
+  // (before: how that stood as what is under way began, for the first motion of a hand. null: nothing is, and what moves the Pattern then is no hand;  left: on the way back, what is left of the hand's motion then)
+  let before = null, stirred = false, left = null;
   const standsNow = () => { const { st } = page.view.m; return { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice(), zoom: page.view.patZoom, off: disc.placed().off }; };
   function under(act) {
     if (before) return act();
@@ -59,14 +58,14 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function moved(M) {
     if (!on()) return;
     // (another chart was taken, and has a rule of its own for how the Pattern stands in it: what the hand did stays as it is)
-    if (before) { stirred = true; print().movedBy(M, before); } else print().carriedBy(M, kappaOf());
+    if (before) { stirred = true; print().movedBy(M, before, left); } else print().carriedBy(M, kappaOf());
   }
   /** Another chart: the Pattern stands in the middle of its pane, and so it would have stood before the hand. */
   function chartTaken() { const { hand } = print(); if (hand) print().standsAt(ask.clampPatZoom(hand.zoom), [0, 0]); }
   const zoomBy = (log) => { goHome(null); return onSheet(() => disc.zoomBy(log)); };
 
   // ---- the way back
-  // home: { at: when it began, ms, less: what is left of the hand's part when a share of the way is gone };  late: since when the fold comes up with the way
+  // home: { at: when it began, ms, less: what is left of the hand's part when a share of the way is gone, gone: that share };  late: since when the fold comes up with the way
   let home = null, late = null;
   const goHome = (way) => { home = way; disc.carried = !!home || !!late; };
   function comeBack() {
@@ -79,14 +78,18 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
       const now = { zoom: page.view.patZoom, off: disc.placed().off }, kappa = kappaOf(), less = lessOf(hand, kappa, now);
       if (isNone(hand, now) || calmMotion()) { goTo(less(1)); isBack(); return 0; }
       const s = Math.min(BACK_MOST, BACK + BACK_FAR * farOf(hand, kappa) + BACK_FAR * Math.abs(Math.log(now.zoom / hand.zoom)));
-      goHome({ at: nowMs(), ms: 1000 * s, less });
+      goHome({ at: nowMs(), ms: 1000 * s, less, gone: 0 });
       request();
     }
     return Math.max(0, home.ms - (nowMs() - home.at)) / 1000;
   }
-  /** The Pattern goes to where so much of the hand's part is left, and what lies open goes along. */
-  const goTo = ({ by, zoom, off }) => under(() => {
-    parts.camera.carryBy(mul(by, PLANES[kappaOf()].inv(print().hand.by)));
+  /**
+   * The Pattern goes a step on, to where so much of the hand's part is left, and what lies open goes along. (Both are told by the way itself: a step that was reckoned from where the last one had come to
+   * had that one's error twice over. From five units off, in forty pictures, that threw the open tile across the pane. Found Thu 24 Dec 2026)
+   */
+  const goTo = ({ by, step, zoom, off }) => under(() => {
+    left = by;
+    try { parts.camera.carryBy(step); } finally { left = null; }
     if (page.view.patZoom !== zoom || off.some((v, i) => v !== disc.placed().off[i])) parts.camera.placeAt(zoom, off);
   });
   /** Nothing is left of it. The Pattern has its first name again, too: a hand that has gone far has it told from another tile, which another picture may lie on. */
@@ -100,8 +103,9 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function stepHome(t) {
     if (!home) return false;
     if (!print().hand || !on()) { goHome(null); return false; }
-    const s = Math.min(1, Math.max(0, (t - home.at) / home.ms));
-    goTo(home.less(smooth(s)));
+    const s = Math.min(1, Math.max(0, (t - home.at) / home.ms)), gone = smooth(s);
+    goTo(home.less(gone, home.gone));
+    home.gone = gone;
     if (s >= 1) isBack();
     return true;
   }
@@ -123,7 +127,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     told = journey;
     print().unfold(shownOf(journey));
     // (it folds up: the figure has the hands again that turn it, those that are down already too)
-    if (mine.size && (!journey || journey.t > 0) && !on()) letGo();
+    if ((mine.size || pinches) && (!journey || journey.t > 0) && !on()) letGo();
     putWanted();
   }
   /** The tile has waited for the picture, and the thumb has gone on: the fold comes up with it, and does not leap there. */
@@ -157,11 +161,14 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   // mine: the pointers that the Pattern's hand has;  old: those that are down and that it has not, which came down before the tile lay flat, or were let go of. One of them holds the picture from its next move on.
   const mine = new Set(), old = new Set();
   let held = false, wheelAt = -Infinity, pinches = false;
+  /** May one take hold of it? Not once the fold is to come up: a pointer that was kept down and went on took hold again in the one picture between the way back and the fold, and the tile never folded. */
+  const free = () => on() && !late;
   const asPress = (ev) => ({
     ...Object.fromEntries(['pointerId', 'pointerType', 'clientX', 'clientY', 'shiftKey', 'ctrlKey', 'altKey', 'metaKey', 'timeStamp', 'isPrimary'].map((k) => [k, ev[k]])),
     type: 'pointerdown', button: 0, buttons: 1, target: canvas, preventDefault() {},
   });
-  function letGo() { for (const id of mine) old.add(id); mine.clear(); disc.letGo(); }
+  // (what still comes of a pinch then would begin another one: it turned the picture on its way home, and the Pattern after it)
+  function letGo() { for (const id of mine) old.add(id); mine.clear(); pinches = false; disc.letGo(); }
   function take(ev) {
     goHome(null);
     peak = told?.tile ?? 0;
@@ -170,16 +177,16 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function pointer(ev) {
     if (ev.target !== canvas) return;
     const { pointerId: id, type } = ev, ends = type === 'pointerup' || type === 'pointercancel';
-    if (type === 'pointerdown') { if (on()) take(ev); else if (!parts.print.lent()) old.add(id); return; }
+    if (type === 'pointerdown') { if (free()) take(ev); else if (!parts.print.lent()) old.add(id); return; }
     if (mine.has(id)) { onSheet(() => disc.pointer(ev)); if (ends) mine.delete(id); return; }
-    if (ends) old.delete(id); else if (old.has(id) && (ev.buttons & 1) && !home && on()) take(asPress(ev));
+    if (ends) old.delete(id); else if (old.has(id) && (ev.buttons & 1) && !home && free()) take(asPress(ev));
   }
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage3El.addEventListener(type, pointer, { capture: true });
 
   // (a swipe on a trackpad is the picture's that it began on: what still runs on of one that turned the figure does not slide the tile, nor one that slid it the way back)
   stage3El.addEventListener('wheel', (ev) => {
     if (ev.target !== canvas) return;
-    if (ev.timeStamp - wheelAt > STREAM) held = on();
+    if (ev.timeStamp - wheelAt > STREAM) held = free();
     wheelAt = ev.timeStamp;
     if (!on() && !(held && parts.print.lent())) return;
     if (!held) { ev.preventDefault(); return; }
@@ -190,7 +197,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   }, { capture: true, passive: false });
   // (one that began here is told to its end, wherever the picture is by then: the page would wait for it for ever)
   const pinch = (ev) => {
-    if (ev.type === 'gesturestart') { if (ev.target !== canvas || !on()) return; pinches = true; goHome(null); peak = told?.tile ?? 0; }
+    if (ev.type === 'gesturestart') { if (ev.target !== canvas || !free()) return; pinches = true; goHome(null); peak = told?.tile ?? 0; }
     if (!pinches) return;
     onSheet(() => disc.gesture(ev));
     if (ev.type === 'gestureend') pinches = disc.hasHand();
