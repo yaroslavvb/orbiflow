@@ -8,11 +8,17 @@ import assert from 'node:assert/strict';
 import { createTcOverlay } from '../src/tc-over.js';
 import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, traceCurve } from '../src/tc-copies.js';
 import { tcGenShapes } from '../src/tc-over.js';
-import { apply3, invIso, mul3 } from '../src/tc-group.js';
+import { apply3, fixOf, gapOf, invIso, mul3, permCycles, permShift } from '../src/tc-group.js';
 import { tcGroup, tcGenSets, tcLocate } from '../src/tc-kernel.js';
-import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
-import { makeModel, applyView } from '../src/model.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcSigOf } from '../src/fluid-domain.js';
+import { pieceFrames } from '../src/print-canvas.js';
+import { createPageState } from '../src/page-state.js';
+import { createPageTimeColor } from '../src/page-time-color.js';
+import { makeModel, applyView, doCut, pan, settle } from '../src/model.js';
+import { scrollFrameAfter } from '../src/scroll-frame.js';
 import { chartGeom, project } from '../src/chart.js';
+import { cardPage } from './support/card-page.js';
 
 const W = 800, H = 640;
 const onH = (q) => [q[0], q[1], Math.hypot(1, q[0], q[1])];
@@ -302,6 +308,72 @@ function overlayOn({ kind, model, domain, group, disc, P }) {
     picToDom: () => P, ink: () => ({ home: '#fff', image: '#ff0', halo: '#000' }),
   });
 }
+
+// (where the values do not commute a copy of the generator beside another copy of the piece is worth something else: on ∗223 under t6.r5.r1.3 the row
+//  said "backwards, ⅚ of a period later", and the mirror that it lit over the globe ran ⅙ later. And after a Cut the rows were those of the surface's
+//  new piece, with the offsets of the old one's generators: after 9 of the 16 cuts of 3333 and 22222 some row said another one's. Fri 25 Dec 2026)
+test('the generator that a row of the card lights does what the row says, wherever the picture stands and whatever was cut: under the Clocks, the Scrolls and Draw', (t) => {
+  const SURFACES = [
+    ['*223', 't6.r5.r1.3'], ['223', 't3.1.r1'], ['532', 'p5.24310.12034'], ['432', 'p3.102.120'], ['*332', 't3.r2.r0.r2'], ['*226', 'p3.021.102.012'],
+    ['*333', 't3.r2.r2.r1'], ['333', 'p4.0231.1320'], ['2222', 't4.r3.r1.r2'], ['*632', 'p3.210.102.102'], ['*442', 'p5.21034.31402.21043'], ['22x', 't6.r1.r5'], ['22*', 'p3.210.102.102'],
+    ['*433', 't3.r2.r2.r1'], ['2223', 't3.2.r1.0'], ['*2223', 't6.r2.3.r0.3'], ['*642', 'p3.021.102.012'], ['3333', 'p4.2130.2013.1203'], ['oo', 't4.r3.1.1.r3'],
+    ['3333', 't3.1.0.0', 1, 2], ['3333', 'p4.2130.2013.1203', 0, 2], ['22222', 'c2.1.0.1.0', 2, 4], ['22222', 't2.1.1.0.0', 0, 3], ['2223', 't3.2.r1.0', 1, 3], ['2222', 't4.r3.r1.r2', 0, 1],
+  ];
+  const { pop, key, over } = cardPage(t), canvas = { getContext: () => new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } }), clientWidth: W, clientHeight: H, width: W, height: H, hidden: true };
+  const asked = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = () => 1;
+  t.after(() => { if (asked) globalThis.requestAnimationFrame = asked; else delete globalThis.requestAnimationFrame; });
+  const none = () => {}, pts = Array.from({ length: 40 }, (_, k) => [W / 2 + 14 * Math.sqrt(k) * Math.cos(2.4 * k), H / 2 + 14 * Math.sqrt(k) * Math.sin(2.4 * k)]);
+  let lit = 0, elsewhere = 0;
+  for (const [n, [sig, text, ...cut]] of SURFACES.entries()) {
+    const m = makeModel(sig), page = createPageState(), pane = paneOf(m.kind, { scale: scaleFor(tcGroup(baseFluidDomain(m))) }), colors = /^[cp]/.test(text);
+    page.view.m = m; page.print.kind = ['clocks', colors ? 'scrolls' : 'clocks', 'draw'][n % 3];
+    tcClear(); tcSet({ ...tcParse(text), sig: tcSigOf(m) });
+    const own = createPageTimeColor({
+      page, ask: { fluidy: () => false }, dom: { $: (id) => ({ 'tc-over': canvas, 'tc-pop': pop, 'print-tc': key })[id] ?? null },
+      parts: { fluid: null, disc: pane, figures: { figureTheta: () => [] }, theme: { isDark: () => true }, meters: { getSkipLog: () => null }, printMenu: { syncTimeColorKey: none }, charts: { syncRingCopies: none }, url: { touch: none }, popups: { closePopups: none } },
+    });
+    if (cut.length) {
+      // (as page-cuts.js makes one)
+      const before = { ...m }, oldBase = own.scrollBase();
+      own.countOn(); doCut(m, { f: cut[0] }, { f: cut[1] });
+      page.print.scrollFrame = scrollFrameAfter(before, oldBase, m, own.tcBase()); own.countOn();
+    }
+    const base = own.scrollBase(), tc = own.clocksPlan(m, base).tc, { N, mul, inv } = tc, fix = fixOf(m.kind);
+    own.tcDialog.open(colors ? 'color' : 'time');
+    const card = own.tcDialog.state();
+    for (let step = 0; step < 14; step++) {
+      // (the picture is dragged along a wide bend, and told from the tile that has come under its middle)
+      const a = 0.35 * step, r = m.kind === 'E' ? 0.5 * (tcGroup(base).scale || 1) : 0.6, k = m.kind === 'H' ? Math.sinh(r) : r;
+      if (step) { pan(m, [k * Math.cos(a), k * Math.sin(a), m.kind === 'H' ? Math.cosh(r) : m.kind === 'S' ? Math.sqrt(1 - r * r) : 1], [0, 0, 1]); settle(m); }
+      // the value of the copy at a place of the canvas, as the print that is up has it there (print-canvas.js, pieceFrames); -1: hard by a wall, where the last digit says which copy it is
+      const { toPieceM } = pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc);
+      const valueAt = (s) => {
+        const x = fix(apply3(toPieceM, pane.toPoint(s[0], s[1]).p)), at = tcLocate(tc, x), y = fix(apply3(at.f, x)), room = gapOf(m.kind, y, tc.p0);
+        return tc.walls.some((wl) => gapOf(m.kind, y, wl.w) < room + 1e-3 * (tc.scale || 1)) ? -1 : at.vi;
+      };
+      card.gens.forEach((row, i) => {
+        over(i);
+        const to = own.tcOverlay.carry(pts, 2.5), label = `${sig} ${text}${cut.length ? ` cut round ${cut}` : ''}, the row of ${row.label}, place ${step}`;
+        let seen = 0;
+        pts.forEach((s, j) => {
+          const from = valueAt(s), into = to[j] ? valueAt(to[j]) : -1;
+          if (from < 0 || into < 0) return;
+          const does = tc.vals[mul[into * N + inv[from]]];
+          assert.equal(does.t * card.m, colors ? 0 : row.time * tc.m, `${label}: its offset`);
+          assert.equal(!!does.r, row.back, `${label}: the way time runs`);
+          assert.equal(permCycles(does.p), row.perm ?? permCycles(permShift(does.p.length, row.col)), `${label}: the colors`);
+          seen++;
+        });
+        if (seen) lit++;
+      });
+      if (tcLocate(tc, fix(apply3(toPieceM, [0, 0, 1]))).vi) elsewhere++;
+    }
+    own.tcDialog.close();
+  }
+  tcClear();
+  assert.ok(lit > 800 && elsewhere > 200, `${lit} lit ones were followed, and another copy than the home one was in the middle ${elsewhere} times`);
+});
 
 test('nothing is carried while no generator is drawn', () => {
   const disc = { toPoint: (x, y) => ({ p: [(x - 200) / 100, -(y - 200) / 100, 1] }), toScreen: (p) => [200 + 100 * p[0], 200 - 100 * p[1]] };

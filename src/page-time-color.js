@@ -5,7 +5,8 @@
 //   tcFluidDomain()        the fluid's own piece, where it is this surface's
 //   tcBase()               that one, or one built here once
 //   scrollBase()           the piece that the Scrolls, the Clocks and Draw are laid on
-//   tcCardBase()           the piece whose generators the card lists
+//   tcCardBase()           the piece that Play's and Reload's lists and the generator that is lit from them go by
+//   tcListed()             the piece whose generators the card lists: the one that the offsets are said on
 //   clocksPlan(m, base)    the assignment's plan on such a piece, and currentLoopProblem(), why it has none
 //   planNow()              the plan that the print in front goes by
 //   countOn()              the copies are counted on to the surface as it is now, before a cut and after it
@@ -54,9 +55,12 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     if (tcBaseMemo.shape !== shape) { let base = null; try { base = baseFluidDomain(m); } catch { /* it has none */ } tcBaseMemo = { of: m, shape, base }; }
     return tcBaseMemo.base;
   }
-  // (the piece whose generators the card lists. A rosette of more symmetries than the fluid has room for has a piece of
-  // its own for the Scrolls alone.)
+  // (a rosette of more symmetries than the fluid has room for has a piece of its own for the Scrolls alone)
   const tcCardBase = () => tcBase() || (usesScrollLayout(print.kind) ? scrollBase() : null);
+  // (after a Cut the Scrolls, the Clocks and Draw go on round the place where they stood, scroll-frame.js, and the offsets are said for the
+  //  generators of that piece. Until Fri 25 Dec 2026 the card listed the surface's new piece there: on 3333 with a third on P3, the second
+  //  and the third point cut round, its first row was Q3 with a third)
+  const tcListed = () => (usesScrollLayout(print.kind) ? scrollBase() : tcBase());
   /** How light the picture is under what is lit over it, a stored value: the Quotient and the Pants fill it with colours, every other print stands on black, by day on near white. */
   const groundUnder = () => (print.kind === 'quotient' || print.kind === 'pants' ? 0.4 : parts.theme.isDark() ? 0.04 : 0.96);
   const tcOverlay = createTcOverlay({
@@ -64,15 +68,18 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     // (and under every other print with no fluid, the Weave, the Chain, Draw: Play's list and Reload's light a generator
     //  there too. Until Thu 17 Dec 2026 nothing was drawn under those: his note of that day, 11:51, "hovering with a
     //  mouse on my computer it does nothing", was the Weave, not the mouse)
-    canvas: $('tc-over'), getModel: () => page.view.m, getDomain: () => tcFluidDomain() || (fluidy() ? null : tcCardBase()), getDisc: () => disc, getTheta: () => parts.figures.figureTheta(), ground: groundUnder, picToDom: picToDomMatrix,
-    getGroup: () => { const b = tcCardBase(); return b ? tcGroup(b) : null; },
+    // (`row`: for one that a row of the card tells of)
+    canvas: $('tc-over'), getModel: () => page.view.m, getDisc: () => disc, getTheta: () => parts.figures.figureTheta(), ground: groundUnder, picToDom: picToDomMatrix,
+    getDomain: (row) => { const b = row ? tcListed() : null; return b && b !== tcCardBase() ? b : tcFluidDomain() || (fluidy() ? null : tcCardBase()); },
+    getGroup: (row) => { const b = row ? tcListed() : tcCardBase(); return b ? tcGroup(b) : null; },
+    getPlan: () => { const b = usesScrollLayout(print.kind) ? scrollBase() : null; return b ? clocksPlan(page.view.m, b)?.tc : null; },
     defer: (fn) => later('tc-over', fn), soon: (fn) => soon('tc-look', fn),
     // (a frame that is only asked for draws nothing: frame-state.js, gate)
     again: () => { page.pane.dirty2 = true; request('tc-over'); },
     onChange: () => { page.pane.dirty2 = true; if (fluid && (fluidy() || fluid.hasOverlay?.())) fluid.setOverlayDirty(true); request('tc-over'); },
   });
   const tcDialog = createTcDialog({
-    pop: $('tc-pop'), key: $('print-tc'), back: $('print-tc'), getBase: tcCardBase, overlay: tcOverlay,
+    pop: $('tc-pop'), key: $('print-tc'), back: $('print-tc'), getBase: tcListed, overlay: { show: (M) => tcOverlay.show(M, { row: true }), hide: tcOverlay.hide },
     defer: (fn, ms) => later('tc-ready', fn, ms),
     atRest: () => !parts.playWarm.busy() && performance.now() - page.hand.lastInputAt > 1500,
     // (the Scrolls are the Clocks standing still: they take the colours and no times. His note of Sat 12 Dec 2026,
