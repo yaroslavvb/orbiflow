@@ -241,6 +241,20 @@ test('the far corner of a large tile, slid to the middle of the pane, is painted
   assert.ok(far >= 3, `${far} of them so far out`);
 });
 
+test('no place is left to a part that is so much finer than it has px for that it gives way there to the picture', () => {
+  // (a tile that runs out to a cusp has places that want nine times finer beside places that want three, and one part for all of them would be read small at those: 6 % of the pane was soft on 26∞. Fri 25 Dec 2026)
+  let uneven = 0;
+  for (const [sig, n] of [['26∞', 8], ['2∞∞', 8], ['33∞', 5]]) {
+    const pane = { width: 1376, height: 838, openW: 1376, density: 2 }, S = sheet(sig, 0.35, { size: [1376, 838] }); notches(S, n, [560, 440]);
+    for (const to of [null, [560, 330], [900, 560]]) {
+      if (to) { drag(S, [728, 479], to)(); S.frames(60); } const parts = finerParts({ ...S.told, parts: null }, pane, { size: SIZE }), look = sightOf({ ...S.told, parts }, pane, SIZE); let all = 0, soft = 0;
+      for (let i = 0; i < 60; i++) for (let j = 0; j < 38; j++) { const p = look(-1 + (i + 0.5) / 30, -1 + (j + 0.5) / 19); if (!p || p.soft > 6 * S.told.zoom) continue; all++; soft += p.seen > 1.65; uneven += parts.some(({ k }) => k > 2 * p.soft) && p.soft > 1.3; }
+      assert.ok(all > 500 && soft < 0.012 * all, `${sig}, ${n} notches, ${to}: ${soft} of ${all} places are soft, ${parts.length} parts`);
+    }
+  }
+  assert.ok(uneven > 100, `${uneven} places want much less than some part of their pane has`);
+});
+
 test('where its finer parts are known to end none is painted beyond that, and it is asked for by no place there', () => {
   const S = sheet('3333', 0.95); notches(S, 6, [560, 440]); const bare = { ...S.told, parts: null }, any = finerParts(bare, PANE, { size: SIZE }), look = sightOf(bare, PANE, SIZE), out = (p) => Math.hypot(p.s[0] - 0.5, p.s[1] - 0.5);
   const farthest = Math.max(...Array.from({ length: 40 * 26 }, (_, i) => look(-1 + (i % 40) / 19.5, -1 + Math.floor(i / 40) / 12.5)).filter(Boolean).map(out)), ends = [0.5 * farthest, 0.6 * farthest], some = finerParts(bare, PANE, { size: SIZE, ends }), worn = sightOf({ ...bare, parts: some }, PANE, SIZE); assert.ok(any.length && any.every((part) => !('ends' in part)));

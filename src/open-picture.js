@@ -309,12 +309,12 @@ export function* finerPartsInSteps(frame, pane, { size, now = null, ends = null 
   let good = !!frame.parts && asked.every(does);
   for (let i = 0; good && i < nx; i++) { yield* rest(); for (let j = 0; good && j < ny; j++) good = !strips(i, j); }
   if (good) return frame.parts;
-  /** Is the place p seen well in that part? needs: so many times finer it is to be there. */
-  const holds = ({ at, k, turn, sides }) => { const near = nearestTo(at, cell), as = turned(at, turn); return ({ s, needs }) => needs < 1.001 * k && as(near(s)).every((v, c) => Math.abs(v) < 1.001 * Math.min(WORN[0] / k, bordered(sides)[c])); };
+  /** Is the place p seen well in that part? needs: so many times finer it is to be there. (And so much finer than the place has px for that it gives way there it is not to be: SMALL) */
+  const holds = ({ at, k, turn, sides }) => { const near = nearestTo(at, cell), as = turned(at, turn); return ({ s, needs, soft }) => needs < 1.001 * k && k < 1.001 * SMALL[0] * soft && as(near(s)).every((v, c) => Math.abs(v) < 1.001 * Math.min(WORN[0] / k, bordered(sides)[c])); };
   /** The part that a place asks for: fine enough for it, it is so wide, and stands where it takes in the most of the others that ask for no more. (Told from that place, and turned as the screen lies there. Each place stands for what lies round it, halfway to the next) */
   function partFor(first, left) {
     const { turn, needs } = first, near = nearestTo(first.s, cell), as = turned(first.s, turn), reach = (2 * WORN[0]) / needs, beside = [];
-    for (const { s, needs: k, wide } of left) { if (k > needs) continue; const [x, y] = as(near(s)), pad = hop * wide; if (Math.abs(x) < reach && Math.abs(y) < reach) beside.push([x - pad, y - pad, x + pad, y + pad]); }
+    for (const { s, needs: k, wide, soft } of left) { if (k > needs || first.soft > SMALL[0] * soft) continue; const [x, y] = as(near(s)), pad = hop * wide; if (Math.abs(x) < reach && Math.abs(y) < reach) beside.push([x - pad, y - pad, x + pad, y + pad]); }
     const most = -hop * first.wide, edges = (c) => { const l = [...new Set(beside.map((q) => Math.min(q[c], most)))].sort((a, b) => a - b); return l.filter((_, i) => i % Math.ceil(l.length / 8) === 0 || i === l.length - 1); };
     let has = 0, box = null; const xs = edges(0), ys = edges(1);
     for (const x of xs) for (const y of ys) {
@@ -335,7 +335,7 @@ export function* finerPartsInSteps(frame, pane, { size, now = null, ends = null 
   function abreast(asked, grid) {
     const least = [0, 1].map((c) => Math.min(...asked.map(({ ij }) => ij[c]))), span = [0, 1].map((c) => Math.max(...asked.map(({ ij }) => ij[c])) - least[c] + 1), shares = grid.map((n) => Array(n).fill(1 / n));
     for (let again = 0; again < 5; again++) {
-      const ends = shares.map((l) => { let sum = 0; return l.map((v) => (sum += v)); }), pieces = Array.from({ length: grid[0] * grid[1] }, () => []), asks = shares.map((l) => l.map(() => 0)), parts = [];
+      const ends = shares.map((l) => { let sum = 0; return l.map((v) => (sum += v)); }), pieces = Array.from({ length: grid[0] * grid[1] }, () => []), asks = shares.map((l) => l.map(() => 0)), parts = []; let even = true;
       for (const p of asked) { const [u, v] = p.ij.map((n, c) => { const k = ends[c].findIndex((end) => (n - least[c] + 0.5) / span[c] < end); return k < 0 ? grid[c] - 1 : k; }); pieces[u + grid[0] * v].push(p); }
       pieces.forEach((l, m) => {
         if (!l.length) return;
@@ -344,9 +344,10 @@ export function* finerPartsInSteps(frame, pane, { size, now = null, ends = null 
         for (const p of l) { const q = as(near(p.s)); needs = Math.max(needs, p.needs); for (const c of [0, 1]) { const pad = p.ij[c] % [nx, ny][c] ? hop * p.wide : 0; box[c] = Math.min(box[c], q[c] - pad); box[c + 2] = Math.max(box[c + 2], q[c] + pad); } }
         const sides = [0, 1].map((c) => box[c + 2] - box[c]), half = Math.max(...sides) / 2;
         [m % grid[0], Math.floor(m / grid[0])].forEach((n, c) => { asks[c][n] = Math.max(asks[c][n], (sides[c] * needs) / (2 * WORN[0])); });
-        parts.push({ at: turned([0, 0], -first.turn)([0, 1].map((c) => (box[c] + box[c + 2]) / 2)).map((v, c) => v + first.s[c]), turn: first.turn, sides: sides.map((v) => v / 2), k: Math.max(needs, Math.min(first.soft, WORN[0] / half / FREE)) });
+        const k = Math.max(needs, Math.min(first.soft, WORN[0] / half / FREE)); even &&= k < 1.001 * SMALL[0] * Math.min(...l.map((p) => p.soft));
+        parts.push({ at: turned([0, 0], -first.turn)([0, 1].map((c) => (box[c] + box[c + 2]) / 2)).map((v, c) => v + first.s[c]), turn: first.turn, sides: sides.map((v) => v / 2), k });
       });
-      if (asks.flat().every((v) => v <= 1)) return parts;
+      if (asks.flat().every((v) => v <= 1)) return even ? parts : null;
       if (asks.some((l) => l.reduce((a, b) => a + b) > 1.1 * l.length)) return null;
       shares.forEach((l, c) => { const now = l.map((v, n) => v / Math.sqrt(Math.max(0.3, asks[c][n]))), sum = now.reduce((a, b) => a + b); shares[c] = now.map((v) => v / sum); });
     }

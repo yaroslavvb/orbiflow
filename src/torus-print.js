@@ -863,8 +863,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const now = [held ? laid.cell : cell, hand, zoom, journey.tile, tile.width, pane.width, pane.height, pane.openW], asked = now.every((v, i) => v === askedOf[i]);
     if (coming?.as !== laid || (coming.steps && !asked)) {
       const [of] = now, was = cell, stood = shown;
-      // (asked and answered: there may be more of them wanted than there are to be)
-      if (asked) return false;
+      // (asked and answered: there may be more of them wanted than there are to be. Not where the answer was still on its way, and the stage has been laid anew since)
+      if (asked && !coming) return false;
       askedOf = now;
       cell = of; shown = standing();
       const frame = toTell(), as = { ...pane, density: screenDensity() };
