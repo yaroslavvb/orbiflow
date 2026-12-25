@@ -193,7 +193,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * Has a hand brought what lies open so much nearer that its picture is soft? Then that is made anew once the hand rests (rested), as fine as the first class of cards has it (plan-surface.js), and stays so
    * until it rests again. A print that runs is drawn in every frame, and stays as it is.
    */
-  const broughtNearer = () => !!hand && flat() && zoom > 1.25 * hand.zoom && !flowsOrCopies(page.print.kind);
+  const broughtNearer = () => !!hand && !!laidOpen() && zoom > 1.25 * hand.zoom && !flowsOrCopies(page.print.kind);
   /** The hand rests. */
   function rested() { if (shape?.kappa) lying = null; finer = broughtNearer(); layAnew(); if (fill()) onCellChange?.(); }
   /**
@@ -624,7 +624,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** The Pattern has gone by M, and no hand has done it;  and it stands in its pane as another chart has it. */
   function carriedBy(M) { if (hand) { hand = carried(hand, M); stoodAnew(); } }
   /** The Pattern as it stood before the hand goes by M, and what lies slid stays where it is. (Another copy may lie open there, as with no hand) */
-  function stoodBy(M) { hand = toldFor(goneBefore(hand, M)); stoodAnew(); }
+  function wentBefore(M) { hand = toldFor(goneBefore(hand, M)); stoodAnew(); }
   /** Where a place of the open picture is in the Pattern, in the hyperbolic plane: past what is left of the eye's own way (printed-unfold.js, eyeLeft). */
   function inPattern(p) { if (!(shown?.kappa > 0) || !flat()) return p; const [x, y] = apply(inv(eyeLeft(shown, shown.camera(told.tile))), p); return [x, y, Math.hypot(1, x, y)]; }
   function standsAt(zoom, off) { if (hand) { hand = { ...hand, zoom, off }; stoodAnew(); } }
@@ -850,7 +850,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     ends() { const { zoom, off } = endOf(); return { zoom, off }; },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
-    get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, stoodBy, standsAt, inPattern, stoodAnew, layAnew, letGo, rested,
+    get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, wentBefore, standsAt, inPattern, stoodAnew, layAnew, letGo, rested,
     get steady() { return steady(); },
     /** Does the shape stand as the Pattern does now, and by the same name? */
     get told() { return seen === page.view.m.st.view; },

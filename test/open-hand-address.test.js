@@ -23,6 +23,7 @@ import { tcCopyWord, tcStandOn, tcStanding } from '../src/tc-kernel.js';
 import { foldPoint } from '../src/fluid-domain-fold.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { whole } from '../src/in-steps.js';
+import { density } from '../src/browser.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 
 const KAPPA = { H: 1, E: 0, S: -1 }, STILL = Object.freeze({ zoom: 1, off: [0, 0] });
@@ -156,14 +157,14 @@ test('a long way off from the tile of before the picture is the same, too', () =
 // ---- the page
 
 /** A page at the open tile, or at its copies, with the page's own camera and disc, over a stage that says what it is told. first: has the first picture of its print come? */
-function pageAt(t, { m, print: kind = 'chain', tile = 0.24, zoom = 1, off = [0, 0], first = true }) {
+function pageAt(t, { m, print: kind = 'chain', tile = 0.24, zoom = 1, off = [0, 0], first = true, card = 'desktop_high' }) {
   const noop = () => {}, none = new Proxy({}, { get: () => noop }), box = { left: 0, top: 0, width: 700, height: 700 }, canvas = () => fakeCanvas({ ctx2d: () => new Proxy({}, { get: () => noop, set: () => true }), getBoundingClientRect: () => box });
   const had = swapGlobals({ document: { createElement: canvas }, window: { devicePixelRatio: 1, addEventListener: noop, matchMedia: () => ({ matches: false }) }, getComputedStyle: () => ({ display: 'block', visibility: 'visible' }), requestAnimationFrame: () => 1, cancelAnimationFrame: noop });
   t.after(had.restore);
   const page = createPageState(), told = [], disc = createDisc(canvas()), layer = Object.assign(canvas(), { width: 700, height: 700, id: 'c2', classList: { contains: () => false } });
   Object.assign(page.view, { m, chartKind: 'disc', patZoom: zoom, patLogZoom: Math.log(zoom) }); Object.assign(page.print, { kind, cut: 'own', torusMode: 'paint' }); Object.assign(page.layout, { mainTab: 'surface', decomposing: false });
   disc.kind = m.kind; disc.setChart({ H: 'disc', E: 'plane', S: 'globe' }[m.kind]); disc.setViewOffset(...off); disc.setZoom(zoom);
-  const stage = { setTorusUnfold: (f) => told.push(f), setSkin: noop, setTorusTile: noop, setFine: noop, keepLast: noop, card: () => 'desktop_high', side: () => 700, sheetSeen: () => null };
+  const stage = { setTorusUnfold: (f) => told.push(f), setSkin: noop, setTorusTile: noop, setFine: noop, keepLast: noop, card: () => card, side: () => 700, sheetSeen: () => null };
   const print = createTorusPrint({ stage, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [layer] }, disc, page, isDark: () => true }), pushed = [];
   const pane = { pane: none, on: false, settleAll: () => settle(m), panePush: () => pushed.push(m.st.view.slice()), nameAgain: (name) => nameView(m, name) }, clampPatZoom = (z) => Math.max(0.35, z);
   const parts = { disc, stage, fluid: none, pane, loop: { torusPrint: print, camAcc: none, beforePan: noop, isFluidBare: () => false, isBareFluidRimCurrent: () => false }, url: none, cuts: none, charts: none, play: null, meters: { governor: none }, print: { lent: () => false }, aim: { aims: () => false, aim: {}, aimKept: noop, aimNow: noop } };
@@ -214,6 +215,19 @@ test('the page opens the same picture at the address: the same copy of the tile,
       for (let k = 0; k < 60; k++) { const p = apply(rot(k), apply(tx(0.05 * k + 0.013), [0, 0, 1])); seen.add(x(p)); assert.equal(y(p), x(p), `${what}: place ${k}`); }
       assert.equal(seen.size, 3);
     }
+  }
+});
+
+test('a picture that a hand has brought nearer is as fine in the page that its address opens, from the first one on', (t) => {
+  // (on a phone and on a tablet it is made anew, finer, once the hand rests. No hand rests in a page that has just been opened)
+  for (const card of ['mobile_low', 'desktop_high']) for (const sig of ['3333', '442', '532']) {
+    const how = { print: 'chain', tile: 0.24, card }, a = pageAt(t, { m: makeModel(sig), ...how }), [one] = SLID[a.m.kind], at = density(), what = `${sig}, ${card}`;
+    a.hand.put({ by: one, zoom: 1.1, off: [0, 0] }); a.print.rested(); a.paint();
+    assert.equal(density(), at, `${what}: a little nearer is as fine as it was`);
+    a.hand.put({ by: I3, zoom: 2.5, off: [0, 0] }); a.print.rested(); a.paint();
+    const fine = density(); if (card === 'mobile_low') assert.ok(fine > 1.5 * at, `${what}: ${fine}, and ${at} before`);
+    const b = openedAt(t, a.address(), how); b.paint();
+    assert.equal(density(), fine, what);
   }
 });
 

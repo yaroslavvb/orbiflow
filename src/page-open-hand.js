@@ -70,7 +70,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   /** What a hand does, done where the picture is seen. moves: not while it only rests there. */
   function onSheet(act, moves = true) {
     if (!on()) return act();
-    if (moves) putAside();
+    // (once it is home and the fold comes up with the thumb no hand is at work: what was given back then went again for a quarter of a second, and for good where Unfold was shut meanwhile)
+    if (moves && free()) putAside();
     const seen = stage.sheetSeen();
     if (!seen) return act();
     disc.wall = isRosette(page.view.m) ? null : seen.wall;
@@ -114,7 +115,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function chartTaken() {
     const { hand } = print();
     aside = null;
-    if (on()) { if (hand) print().standsAt(ask.clampPatZoom(hand.zoom), [0, 0]); else print().stoodAnew(); }
+    if (hand && on()) print().standsAt(ask.clampPatZoom(hand.zoom), [0, 0]); else if (!hand && told && told.tile !== 1) print().stoodAnew();
     if (home) { home = null; comeBack(); }
   }
   /**
@@ -128,7 +129,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     page.view.gone = mul(PLANES[1].inv(hand.by), gone); parts.pane.nameAgain(hand);
     const M = find();
     page.view.gone = gone; parts.pane.nameAgain(now);
-    if (M) print().stoodBy(M);
+    if (M) print().wentBefore(M);
     return true;
   }
   /**
@@ -280,8 +281,9 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     if (kappaOf() > 0 && tcAddressText(page.view.m)) { parts.pane.nameAgain({ view: mul(by, view), root, perm }); tcStandAgain(page.view.m.st, stood); print().stoodAnew(); }
     // (the commas are drawn by a pane of their own, page-pane.js, which follows in a frame that something moves in)
     parts.pane.panePush();
-    // (and it is no travel to the meters, as no view is that an address sets: camera-accumulator.js)
+    // (and it is no travel to the meters, as no view is that an address sets: camera-accumulator.js. The hand that did it rests)
     parts.loop.camAcc.resetFidelity();
+    print().rested();
   }
   /** (On the way back it is told as it stands when that is over; and at the very end the Pattern has all of it.  own: how that stood before the hand, with what is put aside) */
   function part() {

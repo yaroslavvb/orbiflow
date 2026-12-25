@@ -17,7 +17,7 @@
 
 import { pageLook } from './unfold-look.js';
 import { POLE_GLSL } from './disc-pole.js';
-import { mul } from './three-planes.js';
+import { det, mul } from './three-planes.js';
 
 export const MIRROR = -1;
 /** How wide the lines are, CSS px: the tile's own, those of its copies, and a mirror's among those. */
@@ -221,9 +221,9 @@ export function createEdgePass(gl, { p, u }) {
   /**
    * Round the copies, when the share `made` of them is made. over: they lie on the one sheet that has the whole print, and not each on its own; plan: which copies (all those that are on the way,
    * and with them those that are nearest the picture's middle; or the net of a small tile's, which stays on the card as it is and is moved as one, `by`); late: how much there is yet of those that the
-   * opening had not planned
+   * opening had not planned; stand: from where the card is told of them, once a hand has gone far out (open-landed.js, createStand)
    */
-  function onCopies(frame, shape, camera, made, over, plan = shape.copies, late = 1) {
+  function onCopies(frame, shape, camera, made, over, plan = shape.copies, late = 1, stand = null) {
     const { edges: { flat: list, uv = shape.uv } } = shape, n = list.kind.length, look = inksOf(frame.theme);
     if (!n) return;
     gl.bindVertexArray(flat);
@@ -238,25 +238,26 @@ export function createEdgePass(gl, { p, u }) {
       gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri, gl.STATIC_DRAW);
     }
-    const { by = null } = plan, from = by ? 0 : 1, mine = by ? plan.mine : (i) => i < shape.copies.count, lines = (!by && !shape.runsOut && shape.landed?.lines) || null, rested = (m) => shape.copies.landed(Math.max(0, m));
+    const { by = null } = plan, from = by ? 0 : 1, mine = by ? plan.mine : (i) => i < shape.copies.count, off = by ? null : stand, lines = (!by && !off && !shape.runsOut && shape.landed?.lines) || null, rested = (m) => shape.copies.landed(Math.max(0, m));
     // (those whose border is all there from where it lies: none is asked of the card's own numbers. Until then what the card has right of it stands under it)
     const lie = lines ? rested(over && late >= 1 ? 1 : made - COMING * STEP) : 0;
     // (a net that is there already is there about every tile. While part of it comes it has to be said which)
     const set = plan.of ?? plan, some = late < 1 ? by ?? plan : null;
-    if (held.plan !== set || held.made !== made || held.over !== over || (some && held.some !== some)) {
-      Object.assign(held, { plan: set, some, made, over, count: 0 });
+    if (held.plan !== set || held.made !== made || held.over !== over || held.off !== off || (some && held.some !== some)) {
+      Object.assign(held, { plan: set, some, made, over, off, count: 0 });
       const out = new Float32Array(12 * plan.count);
       for (let i = from; i < plan.count; i++) {
-        const M = plan.at(i, made), left = shape.runsOut ? AWAY[plan.depth(i)] ?? 0 : some && !mine(i) ? -1 : 1;
-        if (!M || !left || (i < lie && shape.landed.worn[i] === 2) || (lines && i >= shape.copies.count && shape.landed.tears(M))) continue;
-        const size = Math.abs(M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]));
+        const at = plan.at(i, made), M = off && at ? mul(off.back, at) : at, left = shape.runsOut ? AWAY[plan.depth(i)] ?? 0 : some && !mine(i) ? -1 : 1;
+        if (!M || !left || (i < lie && shape.landed.worn[i] === 2) || ((off || (lines && i >= shape.copies.count)) && shape.landed?.tears?.(M))) continue;
+        // (one that is no part of the way lies at rest, and may be so far from the tile that opened that this cannot be reckoned from there)
+        const size = i < shape.copies.count && !by ? Math.abs(det(at)) : 1;
         if (size < 0.01 && !frame.f.ball) continue;                            // (seen from the side)
         // (each before its own sheet and behind those that lie before that)
         out.set([M[0], M[1], M[2], depthOf(i, plan.count, over), M[3], M[4], M[5], left, M[6], M[7], M[8], +(frame.f.kappa > 0 && size < 1 - 1e-6)], 12 * held.count++);
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, copies); gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, 12 * held.count), gl.DYNAMIC_DRAW);
     }
-    if (held.count || lines) begin(frame, by ? mul(camera, by) : camera, { copies: true, reach: frame.f.kappa > 0 && !shape.runsOut ? shape.broad : 0, over, late });
+    if (held.count || lines) begin(frame, by || off ? mul(camera, by ?? off.by) : camera, { copies: true, reach: frame.f.kappa > 0 && !shape.runsOut ? shape.broad : 0, over, late });
     if (held.count) gl.drawElementsInstanced(gl.TRIANGLES, 6 * n, gl.UNSIGNED_INT, 0, held.count);
     if (lines) lay(lines, look, depthOf(shape.landed.worn.indexOf(2), plan.count, over), (k) => rested(made - k * STEP), over ? late : 0);
     end();

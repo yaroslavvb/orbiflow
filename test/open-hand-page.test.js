@@ -114,14 +114,14 @@ test('played back, the way waits at the tile until the picture is home, and the 
 
 test('the link of a tile that he has slid opens on the same picture, and home the Pattern is as he had it, also where that was nearer than what lies open can be', async () => {
   // (a hand puts the deep camera aside, and what Riemann's sphere has beyond the plane's nearest: page-open-hand.js, putAside. The link said nothing of it, and had the Pattern at 1, or at 8 times. Found Fri 25 Dec 2026)
-  for (const [address, near, chart] of [['k=3333&print=quotient', 29, 'disc'], ['k=442&print=quotient', 30, 'riemann']]) {
-    const brought = [run('o.setMain("pattern")'), rest(8), run(`o.setChart("${chart}")`), rest(20), run(`o.setZoom(${near})`), rest(20), run('o.setMain("surface")'), rest(20), run('o.unfold.open(0.6)'), rest(60)];
+  for (const [address, nearer, chart] of [['k=3333&print=quotient', wheel([0.56, 0.55], 24), 'disc'], ['k=442&print=quotient', run('o.setZoom(30)'), 'riemann']]) {
+    const brought = [run('o.setMain("pattern")'), rest(8), run(`o.setChart("${chart}")`), rest(20), nearer, rest(30), run('o.setMain("surface")'), rest(20), run('o.unfold.open(0.6)'), rest(60)];
     const [was, , , slid] = await walk(`${address}&unf=0.6`, [brought, says, drag([0.46, 0.46], [0.54, 0.42]), rest(60), wheel([0.52, 0.56], 1), rest(60), says]);
-    assert.ok(Math.abs(was.zoom - near) < 1e-6 && slid.by && slid.zoom < near / 2, `${address}: ${was.zoom} times, and under a hand ${slid.zoom}`);
+    assert.ok(was.zoom > 25 && slid.by && slid.zoom < was.zoom / 2, `${address}: ${was.zoom} times, and under a hand ${slid.zoom}`);
     const [again, home] = await walk(slid.address, [says, { act: 'key', key: '0' }, rest(60), says]);
     assert.ok(again.by && Math.abs(again.zoom - slid.zoom) < 1e-6 * slid.zoom, address); again.spots.forEach((p, i) => assert.ok(apart(p, slid.spots[i]) < 0.5, `${address}: a place of the picture is ${apart(p, slid.spots[i])} px off`));
     assert.ok(!home.by && Math.abs(home.zoom - was.zoom) < 1e-6 * was.zoom, `${address}: home it is ${home.zoom} times, and it was ${was.zoom}`);
-    assert.equal(!!home.deep, near > 16 && chart === 'disc', address); if (was.deep) for (const k of ['h0Px', 'logScalePx', 'vRefPx']) assert.ok(Math.abs(home.deep[k] / was.deep[k] - 1) < 1e-5, `${address}: ${k} ${home.deep[k]}, and it was ${was.deep[k]}`);
+    assert.equal(!!home.deep, chart === 'disc', address); if (was.deep) for (const k of ['h0Px', 'logScalePx', 'vRefPx']) assert.ok(Math.abs(home.deep[k] / was.deep[k] - 1) < 1e-5, `${address}: ${k} ${home.deep[k]}, and it was ${was.deep[k]}`);
   }
 });
 
