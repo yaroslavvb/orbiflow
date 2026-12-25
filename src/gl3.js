@@ -466,7 +466,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.sheetSeen = (given = 0) => {
     getRect();
     const f = liesSeen(), hand = f && torusUnfold.hand;
-    const wall = hand ? wallOf(torusUnfold.shape, torusUnfold.tile || 1e-9, f, liesSeen({ hand: null, zoom: hand.zoom, off: hand.off }), given) : null;
+    const wall = hand ? wallOf(torusUnfold.shape, torusUnfold.tile || 1e-9, f, liesSeen({ hand: null, zoom: hand.zoom, off: hand.off }), given, Math.min(openW > 2 ? openW : rectW, rectH) / (f.x * rectW)) : null;
     if (wall) wall.room *= rectW / 2;
     return f && { wall, left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, chart: f.pole ? 'disc' : 'klein' };
   };
