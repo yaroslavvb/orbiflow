@@ -95,21 +95,22 @@ section('surface visualizer rotation and blur', async () => {
   await R3.context().close();
   await R.click('#reset3'); await rest(R);
   const i0 = await info();
-  // (what the eye saw is light added up, and not the numbers of the pixels: `eye`)
   const smearOf = () => R.evaluate(async ([A, B, N]) => {
     const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas');
     o.width = c.width; o.height = c.height;
     const g = o.getContext('2d', { willReadFrequently: true });
-    const grab = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0); return g.getImageData(0, 0, o.width, o.height).data; };
+    // (over the page's own ground and added up as light, as it is seen: blur3.js, seen. Until Thu 24 Dec 2026 it was the mean of the screen's own numbers, over white)
+    const ground = getComputedStyle(document.documentElement).getPropertyValue('--ground').trim(), grab = () => { g.fillStyle = ground; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0); return g.getImageData(0, 0, o.width, o.height).data; };
+    const light = Float32Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4)), shown = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
     S.setMotion({ moments: 6 });
     S.expose(B); const sharp = grab().slice();
     S.expose(B, A); const smear = grab().slice(), fast = S.blurInfo();
-    const acc = new Float32Array(sharp.length), light = Float32Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)), eye = (l) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055);
+    const acc = new Float32Array(sharp.length);
     for (let k = 0; k < N; k++) { S.expose(S.viewBetween(A, B, (k + 0.5) / N)); const d = grab(); for (let i = 0; i < d.length; i++) acc[i] += light[d[i]]; }
     let eS = 0, eB = 0, n = 0;
     for (let i = 0; i < acc.length; i += 4) {
       let dS = 0, dB = 0;
-      for (let j = 0; j < 3; j++) { const t = eye(acc[i + j] / N); dS += Math.abs(sharp[i + j] - t); dB += Math.abs(smear[i + j] - t); }
+      for (let j = 0; j < 3; j++) { const t = shown(acc[i + j] / N); dS += Math.abs(sharp[i + j] - t); dB += Math.abs(smear[i + j] - t); }
       if (dS > 6 || dB > 6) { n++; eS += dS / 3; eB += dB / 3; }
     }
     S.expose(S.viewBetween(A, B, 0.05), A); const slow = S.blurInfo();
