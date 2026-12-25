@@ -249,7 +249,7 @@ export function lookOf(hash, model, opts) {
     eye: (eye.length === 3 || eye.length === 4) && eye.every(Number.isFinite) ? { az: eye[0], el: clamp(eye[1], -Math.PI / 2, Math.PI / 2), zoom: clamp(eye[2], 0.45, 3.5), roll: eye.length === 4 ? eye[3] : 0 } : { ...eye0 },
     // (a surface that is cut another way than it opens has its shape only when that is made, page-body.js: it is asked for the one it opens with. Till Thu 24 Dec 2026 333∗ and oo, cut and in Plain, came back in their print)
     unpainted: !!(printedShape(model) || homeShape(model)) && (q.get('coat') === 'plane' || q.get('coat') === 'plain' || q.get('print') === 'plane' || q.get('print') === 'plain'),
-    sv: /^[a-z][a-z0-9-]{0,23}$/.test(q.get('sv') || '') ? q.get('sv') : '',
+    sv: /^[a-z][a-z0-9_-]{0,23}$/.test(q.get('sv') || '') ? q.get('sv') : '',
     g: q.get('g') || '',
     s: q.get('s') || '',
     tabNamed: q.has('tab'),
