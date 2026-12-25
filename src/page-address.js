@@ -15,7 +15,7 @@ import { standOnBand } from './band-line.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, defaultRiemannView } from './euclid-chart.js';
 import { mat3ToQuat, quatToMat3, fine, homeTokenSphere, turnToken } from './sphere.js';
-import { handOf, handToken } from './open-hand.js';
+import { farOf, handOf, handToken } from './open-hand.js';
 import { clamp } from './gl-math.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { readScrollFrame } from './scroll-frame.js';
@@ -195,10 +195,13 @@ const KAPPA = { H: 1, E: 0, S: -1 };
  */
 const asBefore = (state) => { const { m, hand } = state; return hand ? { ...state, m: { ...m, st: { ...m.st, view: hand.view, root: hand.root } }, patZoom: hand.zoom, viewOffset: hand.off } : state; };
 
+/** From so far on, in the hyperbolic plane, a hand's way needs all the places of the surface's Lengths (model.js, encode). */
+const LONG_WAY = 4;
+
 /** The page as it stands (page-url.js gives it) as an address's hash, without its '#'. */
 export function fullAddress(state) {
-  const { m, viewOf, fresh, chartKind } = state;
-  const base = encode(m, !!state.hand), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
+  const { m, viewOf, fresh, chartKind, hand } = state;
+  const base = encode(m, m.kind === 'H' && farOf(hand, 1) > LONG_WAY), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
   const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
   return [
     base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome),

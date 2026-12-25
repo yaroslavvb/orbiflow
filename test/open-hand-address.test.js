@@ -8,7 +8,7 @@ import { between, handOf, handToken } from '../src/open-hand.js';
 import { I3, PLANES, apply, det, mul } from '../src/three-planes.js';
 import { dist, inv, rot, tx } from '../src/hyp.js';
 import { quatToMat3 } from '../src/sphere.js';
-import { ROOT_NEAR, cutsOf, decode, makeModel, nameView, piecesOf, placed, refreshView, rootAt, settle, viewToken } from '../src/model.js';
+import { ROOT_NEAR, cutsOf, decode, encode, makeModel, nameView, piecesOf, placed, refreshView, rootAt, settle, viewToken } from '../src/model.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { build } from '../src/figure-layout.js';
 import { createPageState } from '../src/page-state.js';
@@ -120,10 +120,10 @@ test('a long way off from the tile of before the picture is the same: its Length
   // (in five places a tile eight units away lay a px beside its place in the picture, and one twelve away twenty-eight)
   const m = makeModel('3333'), id = Object.keys(m.st.cuts)[0], words = addressOf(m, { hand: { by: tx(12), view: m.st.view, root: m.st.root, ...STILL, now: STILL } }), few = decode(addressOf(m)), all = decode(words);
   assert.ok(Math.abs(all.st.cuts[id].len - m.st.cuts[id].len) < 1e-10, words);
-  assert.match(addressOf(m), new RegExp(`c=${Math.round(m.st.cuts[id].len * 1e5) / 1e5}_`), 'and five where nobody has slid it');
+  for (const hand of [null, { by: tx(3), view: m.st.view, root: m.st.root, ...STILL, now: STILL }]) assert.match(addressOf(m, { hand }), new RegExp(`c=${Math.round(m.st.cuts[id].len * 1e5) / 1e5}_`), 'and five where it is no long way');
   let least = Infinity, most = 0;
   for (let k = 0; k < 12; k++) {
-    const goes = (x) => { const y = decode(addressOf(x, { hand: { by: I3, view: x.st.view, root: x.st.root, ...STILL, now: STILL } })); for (const S of stridesOf(far(k / 2, 12, 0.7))) { y.st.view = mul(S, y.st.view); refreshView(y); settle(y); } return y; };
+    const goes = (x) => { const y = decode(encode(x, true)); for (const S of stridesOf(far(k / 2, 12, 0.7))) { y.st.view = mul(S, y.st.view); refreshView(y); settle(y); } return y; };
     const [a, b, c] = [m, all, few].map(goes);
     if (a.st.root !== b.st.root || a.st.root !== c.st.root) continue;     // (the middle is on a border, and the two are told from its two sides)
     most = Math.max(most, dist(rootAt(a), rootAt(b))); least = Math.min(least, dist(rootAt(a), rootAt(c)));
