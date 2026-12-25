@@ -130,13 +130,22 @@ test('with a hand\'s word the Lengths are told to the last digit, and without it
   }
 });
 
-test('the copies come in the same order in the page that such a link opens, also those that are equally near', () => {
-  // (their last digits tell them apart. With five places 3333, which has the most of them, had another copy on its way at every fifth look, and with ten the same)
-  const list = (m) => { whole(makeOpen(m)); return openShape(m, printedUnfold(m), true, 1, null).copies; };
-  for (const sig of ['3333', '22222', '*2223']) {
-    const m = makeModel(sig), a = list(m), b = list(decode(addressOf(m, { hand: { by: tx(0.6), view: m.st.view, root: m.st.root, ...STILL, now: STILL } })));
-    assert.equal(a.count, b.count);
-    for (const share of [0.25, 0.5, 0.7, 0.85]) for (let i = 0; i < a.count; i++) { const g = a.at(i, share), h = b.at(i, share); assert.ok(!g === !h && (!g || g.every((v, k) => Math.abs(v - h[k]) < 1e-6 * (1 + Math.abs(v)))), `${sig}: copy ${i} at ${share}`); }
+test('the copies come in the same order in the page that a link opens, also those that are equally near, and about a 2-fold point the same way round', async () => {
+  // (their last digits told them apart, and which way round half a turn goes. So a link with its Lengths in five places had every seventh copy of 2223 on its way elsewhere; and one with all their digits every second of
+  // 22222 and every third of 237, where the Pattern had been slid before Unfold was pressed. Found Fri 25 Dec 2026)
+  const slid = (m, n) => { for (let k = 0; k < n; k++) { m.st.view = mul(far(k + 0.3, 0.9, -k), m.st.view); refreshView(m); settle(m); } return m; };
+  let pages = 0;
+  /** The copies as a page of its own has them: what it has made of an opening is kept there for the next look. */
+  const inPage = async (m) => { const { makeOpen, openShape } = await import(`../src/open-unfold.js?page=${++pages}`); whole(makeOpen(m)); return openShape(m, printedUnfold(m), true, 1, null).copies; };
+  for (const sig of ['3333', '22222', '*2223', '2223', '237', 'ooo', '*642', '2222', '532']) {
+    const m = makeModel(sig), kappa = KAPPA[m.kind], by = kappa > 0 ? tx(0.6) : kappa ? quatToMat3([0.1, 0, 0, 1]) : flat(0, 0.4, 0), a = await inPage(m), hand = { by, view: m.st.view, root: m.st.root, ...STILL, now: STILL }, ways = { 'with a hand': decode(addressOf(m, { hand })), 'with none': decode(addressOf(m)) };
+    if (kappa > 0) for (const n of [3, 7]) ways[`slid ${n} times before`] = slid(makeModel(sig), n);
+    for (const [what, page] of Object.entries(ways)) {
+      const b = await inPage(page); let other = 0;
+      assert.equal(a.count, b.count, `${sig}, ${what}`);
+      for (const share of [0.25, 0.5, 0.7, 0.85]) for (let i = 0; i < a.count; i++) { const g = a.at(i, share), h = b.at(i, share); if (!g !== !h || (g && g.some((v, k) => Math.abs(v - h[k]) > 1e-3 * (1 + Math.abs(v))))) other++; }
+      assert.equal(other, 0, `${sig}, ${what}: ${other} of ${4 * a.count}`);
+    }
   }
 });
 

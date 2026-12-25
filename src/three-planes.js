@@ -84,6 +84,8 @@ function power(A, A2, k, s) {
   return I3.map((e, i) => e + a * A[i] + b * A2[i]);
 }
 
+/** So near to half a turn is half a turn, rad. */
+const HALF = 1e-6;
 /** A motion that turns nothing over, a share s of its way. */
 function straightWay(plane, g) {
   const back = plane.inv(g), c = (g[0] + g[4] + g[8] - 1) / 2;
@@ -92,7 +94,8 @@ function straightWay(plane, g) {
     // nearly half a turn, or half a one: about the point it leaves in its place, which the even part of the motion tells
     const E = g.map((v, i) => (v + back[i]) / 2 - (i % 4 === 0 ? c : 0)), d = (1 - g[0]) * (1 - g[4]) - g[1] * g[3];
     const p = plane.kappa ? [0, 1, 2].map((j) => [E[j], E[3 + j], E[6 + j]]).reduce((a, b) => (dot3(a, a) >= dot3(b, b) ? a : b)) : [((1 - g[4]) * g[2] + g[1] * g[5]) / d, (g[3] * g[2] + (1 - g[0]) * g[5]) / d, 1];
-    const T = plane.toOrigin(plane.unit(p[2] < 0 && plane.kappa >= 0 ? p.map((v) => -v) : p)), M = mul(mul(T, g), plane.inv(T)), angle = Math.atan2(M[3], M[0]);
+    // (one of just half a turn goes round to the left. Until Fri 25 Dec 2026 its last digit told which way round, and in the page that a link opened a copy about a 2-fold point came the other way)
+    const T = plane.toOrigin(plane.unit(p[2] < 0 && plane.kappa >= 0 ? p.map((v) => -v) : p)), M = mul(mul(T, g), plane.inv(T)), round = Math.atan2(M[3], M[0]), angle = round < HALF - Math.PI ? round + 2 * Math.PI : round;
     A = mul(mul(plane.inv(T), TURN), T).map((v) => v * angle); k = -angle * angle;
   } else {
     k = c > 1 + 1e-9 ? Math.acosh(c) ** 2 : c < 1 - 1e-9 ? -(Math.acos(c) ** 2) : 0;
