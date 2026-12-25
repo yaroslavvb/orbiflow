@@ -92,6 +92,8 @@ section('his answer of Thu 24 Dec 2026, 22:32 ("Slide it"): what a hand has brou
   ['3333', 'print=pebbles', 0.5, 'near', 20], ['3333', 'print=chain', 0.86, 'near', 20], ['442', 'print=pebbles', 0.75, 'near', 34], ['532', 'print=weave', 0.5, 'near', 20], ['532', 'print=weave', 0.8, 'near', 24],
   // (the line at a funnel's waist lies over the bands, there too)
   ['23f', 'print=chain', 0.86, 'near', 20],
+  // (and is as wide in the parts, in the Kagome too, which another painter draws there: it went from 10 px to 4 as they came)
+  ['33f', 'print=kagome', 0.7, 'near', 24],
 ]), 30);
 
 section('his answer of Thu 24 Dec 2026, 22:32 ("Slide it"): what lies open stays so sharp thrown nine repeats away, back from the end of Unfold with no hand on it, in the middle of a stroke, and on a card that had lost it', () => goThrough([
