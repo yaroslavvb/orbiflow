@@ -874,7 +874,7 @@ What infinity itself shows is his to say (`DESIGN_PRINCIPLES.md`, "His to decide
 
 - On a ball or a flat cone the Weave's strands have the Pattern's three colours, which the surface's own turns change among themselves: in the Surface a strand that comes round a cone point meets itself in another colour. One colour for each class of strands would be right there (`sphere.js` weaveSphere, `euclid-prints.js` weaveEuclid).
 - The prints that stay a picture in the Surface are still soft at a handle's far end: 6 px to a texel on oo, 11 on ooo. One small picture for each hexagon, drawn about its own middle, would give a unit there 250 px on oo (now 120) and 170 on ooo (now 21); or a print at a time drawn as a rule, as the Quotient is.
-- On a round name outside the catalogue, such as `∗88` or `2.2.10`, two generators stand equally far, and the last digit of a number puts them in order (`standardGens` in `src/tc-group.js`). Orbiflow Mini has the two the other way round on 15 of 368 such names, so a link with Time + Color says something else there. A tolerance in that sort would settle it, and would change what a link with colours means now on such a name.
+- In Orbiflow Mini the two half turns of a typed ball such as `2.2.10` stand equally far, and the last digit of a number still puts them in order (`preference` in `mini/surface/presentation.js`). On 28 of the 98 names `22n` up to 99 it has them the other way round than the full app, so a link with Time + Color says something else there. The full app has one order for every browser since 25 December, by which way they stand round the piece's point (`standardGens` in `src/tc-group.js`).
 
 ### 42. The iPad keeps the Jets at a level that its card cannot hold
 
@@ -1022,17 +1022,41 @@ A cure of one line was tried in the built page. `bindHypScreenUniforms` (`src/fl
 
 Met while "Slide it" was read (`REQUESTS.md`, Hub #572), and older than it:
 
-- **The square donut's own link has its colours turned by 90 degrees**, with any Time + Color, and so has a reload
-  (`k=o&print=scrolls&tc=c2.1.0`). The address says its side as 1.41421, so one side is the shorter by 7e-6, and
-  `standardGensBy` (`src/tc-group.js`) takes two slides as equal only within 1e-9 and puts the shorter first. A wider
-  tolerance there would open the links that exist as they were made. Told by the colours at two places in Node; not looked at.
 - **The Pebbles have corners of straight pieces from four to seven times nearer on**, in the Pattern itself: plain to see on
   `∗237` at 7 times. A side of a stone is laid in steps of one length at every zoom (`src/hyp-pieces.js`, `sideSteps`).
 - **By the rim of the disc two copies of an open tile that lie at one depth show through one another as dots**: `2∗32` in the
   Pebbles at `unf=0.86`, three and a half times nearer (`src/gl3-printed.js`, `tiles`).
 
-**Done when** a link to the donut has the colours of the page that made it, in a test on the built page; a stone of `∗237` at
-eight times is round to half a pixel; and the third is not to be seen in stills of ten surfaces at that place.
+**Done when** a stone of `∗237` at eight times is round to half a pixel, and the second is not to be seen in stills of ten
+surfaces at that place.
+
+### 60. Time + Color offers wrong generators on some typed closed names
+
+Met on 25 December, in the pass over Time + Color (`REQUESTS.md`, Hub #570). On `∗2333×`, `9∗3358` and others like them the
+page's own piece of the surface is not whole. The walk over the tiles ends at a reach of 8.2 (`REACHES`,
+`src/fluid-domain-hyp.js`) with the piece still open to the rim, and nothing says so: `relationsOf` (`src/tc-kernel.js`) passes
+over the sides on the rim and calls the piece whole. The card then lists generators that do not make the group:
+
+- `∗2333×` gets five mirrors, and no row for its crosscap. Counted from its presentation the group has 4, 3 and 8 maps into
+  halves, thirds and quarters. The card allows 4, 1 and 4.
+- `9∗3358` has 2 maps into halves and the card offers 4, so `tc=t2.1.0.0.0` is taken with no word, though it is no symmetry.
+
+It is so on 5 of 489 typed closed names up to an area of 9, and on 34 of 519 up to 14 (26 and 93 have a piece that is open). Of the
+catalogue only `ooooooo`. No scroll in sight broke the law of an assignment that the card takes, so what is wrong is what it offers.
+
+Beside it, and of the same finder: on `oooo`, `ooooooo`, `∗243×`, `∗263×` and `25∗443` Chrome and the iPad's WebKit still list
+other generators. The far walls are inexact, on `oooo` by up to 6 thousandths, and two motions are taken for one only within two
+millionths (`Motions`, `src/tc-group.js`), so each browser finds for itself which of the walls the others give. A link with
+Time + Color on `oooo` made in Chrome is refused on the iPad, and the other way round.
+
+To try, for both: take the first generators from the surface's pairs of pants, their loops and ends, and close the piece from them
+as `openKernelPiece` does (`src/fluid-domain-kernel.js`; item 22 wants the same for corners at infinity). A longer walk is no cure:
+let out to 11, all nine names that were tried stay open, and three of them then offer what the group has not. A name whose piece
+closes today has to keep its old way, or its links change. Until then `whole` should be false for such a piece, and the card say
+that not all of the generators were found.
+
+**Done when** on 400 typed closed names, `oooo` and `ooooooo` the card allows as many maps into halves, thirds and quarters as
+the group has, and Chrome and WebKit list the same generators, both in a test.
 
 ## Waits on his word
 
@@ -1080,6 +1104,9 @@ eight times is round to half a pixel; and the third is not to be seen in stills 
 
 ## Done
 
+- **Two generators that stand equally far have one order** (a bullet each of items 41 and 59, 25 Dec): in Chrome, on the iPad and in the page
+  that a link opens (`standardGens`, `src/tc-group.js`; `REQUESTS.md`, Thu 24 Dec 2026, 20:11). So the square donut's own link has the colours
+  of the page that made it, and the mirrors of `∗88` and its like stand as in Orbiflow Mini.
 - **On a twisted handle every line with arrows is a loop of the surface** (item 57, 24 Dec): the back of the pants tells the line as it lies there
   (`loopRecord` and `endLine`, `src/pattern.js`; `REQUESTS.md`, Wed 23 Dec 2026, 17:42). Two sessions came to the same cure apart from each other.
 - **The tiler on the band under a hand** (item 46, 24 Dec): the walk keeps its tiles and asks for each neighbor once. A drag of `642`'s and `oo`'s Quotient on the band costs the script half of what it did, and 28 random walks over 4.7 million tiles lose none (`REQUESTS.md`, Wed 23 Dec 2026, part 16).
