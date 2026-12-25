@@ -203,10 +203,11 @@ function addressTyped({ page, ask, parts }) {
 
 /** The address is about to be read: the page goes out of sight, the keys go to the browser's bar, or a chord of the browser's begins (reload, copy the address). What waits for the pictures to rest is written first. */
 function addressRead({ parts: { url } }) {
-  const now = () => { if (url.waits()) url.flush(); };
+  // (whether a change waits or not: the Pattern says that it has changed only once its motion ends. Until Fri 25 Dec 2026 a reload in the middle of a flick, a drag or Play went back to where that had begun)
+  const now = () => url.flush();
   document.addEventListener('visibilitychange', () => { if (document.hidden) now(); });
   window.addEventListener('blur', now);
-  window.addEventListener('keydown', (ev) => { if (ev.key === 'Meta' || ev.key === 'Control' || ev.key === 'F5') now(); }, { capture: true, passive: true });
+  window.addEventListener('keydown', (ev) => { if (!ev.repeat && (ev.key === 'Meta' || ev.key === 'Control' || ev.key === 'F5')) now(); }, { capture: true, passive: true });
 }
 
 /** The pictures' places and sizes are read anew when the window, the bar over them or the pattern's own canvas changes. */

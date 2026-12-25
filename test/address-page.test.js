@@ -69,3 +69,23 @@ test('an address that names no surface, or none that can be read, changes nothin
   assert.deepEqual([over[0].sig, own[0].sig, own[0].print], ['2222', '*642', 'chain']);
   assert.deepEqual([first[0].sig, first[0].field, !!first[0].says, first[1].field, first[1].says], ['*642', '33x3y', true, '532', '']);
 });
+
+test('the first key of a reload, a click outside the page and a tab that is put away have the address of what is on the screen written, whatever moves the Pattern', async () => {
+  // (only what waited to be written was, and the Pattern says that it has changed once its motion has ended: a reload went back to where Play, a flick or a drag had begun. Fri 25 Dec 2026)
+  const drag = (n, type = 'mouse') => [{ act: 'down', x: 0.42, y: 0.5, type }, ...Array.from({ length: n }, (_, i) => ({ act: 'move', x: 0.42 + 0.02 * (i + 1), y: 0.5 + 0.004 * (i + 1), type }))];
+  const wheel = (more) => Array.from({ length: 9 }, () => ({ act: 'wheel', x: 0.5, y: 0.45, ...more }));
+  const MOVES = { 'a flick': [drag(6), { act: 'up', x: 0.54, y: 0.524, type: 'mouse' }, rest(3)], 'a drag in hand': [drag(7), rest(3)], 'two fingers that slide': wheel({ dx: 14, dy: 6 }), 'a pinch': wheel({ dx: 0, dy: -8, pinch: true }), Play: [{ act: 'click', on: '#go2' }, rest(50)] };
+  /** What comes to the page from the browser, and in the same turn the bar and what the page says of the screen. */
+  const ends = (js) => ({ act: 'run', js: `const was = location.hash; ${js}; return JSON.stringify({ was: decodeURIComponent(was), bar: decodeURIComponent(location.hash), address: '#' + String(o.state().address).replace(/^[^#]*#/, '') });` });
+  const KEYS = [['Meta', "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Meta', metaKey: true }))"], ['a click outside', "window.dispatchEvent(new Event('blur'))"], ['put away', "document.hidden = true; document.visibilityState = 'hidden'; document.dispatchEvent(new Event('visibilitychange'))"]];
+  await Promise.all(['3333', '632', '532'].flatMap((sig) => Object.entries(MOVES).map(async ([name, moves]) => {
+    const said = await walk(`#k=${sig}&print=chain`, moves, KEYS.map(([, js]) => [ends(js), name === 'Play' ? rest(20) : rest(1)]));
+    assert.equal(said.length, KEYS.length);
+    said.forEach((s, i) => assert.equal(s.bar, s.address, `${sig}, ${name}, ${KEYS[i][0]}`));
+    assert.notEqual(said[0].bar, said[0].was, `${sig}, ${name}: it had changed, or nothing is tried here`);
+    // (a key that is held says it once: each writing is paid for by the motion)
+    if (name !== 'Play') return;
+    const [held] = await walk(`#k=${sig}&print=chain`, moves, ends("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true, repeat: true }))"));
+    assert.equal(held.bar, held.was, `${sig}: a key held down`);
+  })));
+});
