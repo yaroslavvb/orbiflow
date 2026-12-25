@@ -54,9 +54,9 @@ function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
   let capCount = 0;
   for (let i = 0; i < sceneIdeal.length; i++) if (sceneIdeal[i].f === f) capCount++;
   if (!capCount) return;
-  const { gl, cuspFillP, funnelVbo, funnelVao } = ctx;
-  ctx.ensureFunnelCap(capCount * 16);
-  const buf = ctx.funnelBuf;
+  const { gl, cuspFillP, cuspVbo, cuspVao } = ctx;
+  ctx.ensureCuspCap(capCount);
+  const buf = ctx.cuspBuf;
   let count = 0;
   const invE = 1 / cuspE;
   for (let i = 0; i < sceneIdeal.length; i++) {
@@ -92,8 +92,8 @@ function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
     count++;
   }
   if (!count) return;
-  uploadSubBuf(gl, funnelVbo, buf, count * 16);
-  bindChartProgram(ctx, frame, cuspFillP, funnelVao, false, frame.chartRpx, true);
+  uploadSubBuf(gl, cuspVbo, buf, count * 16);
+  bindChartProgram(ctx, frame, cuspFillP, cuspVao, false, frame.chartRpx, true);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
 }
 

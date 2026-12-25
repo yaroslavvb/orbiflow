@@ -10,7 +10,13 @@ import { PEBBLE, printOf } from '../src/prints.js';
 import { dist } from '../src/hyp.js';
 import { chartGeom } from '../src/chart.js';
 import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
+import { createChainGL } from '../src/chain-gl.js';
+import { framesOf } from '../src/commas.js';
+import { featuresOf } from '../src/model.js';
+import { sceneByFeature } from '../src/scene-by-feature.js';
 import { parseHexRgb } from '../src/gl-math.js';
+import { fakeCanvas, swapGlobals } from './_dom.js';
+import { createMockGl } from './_gl-mock.js';
 import { uiSrc } from './support/page-src.js';
 
 function famousSignatures() {
@@ -67,13 +73,13 @@ test('cusped orbifold Pebbles fill strands carry cuspE matching least(rs) - CUSP
       ribbonP: { prog: { id: 'ribbon' }, u: {} },
       dotP: { prog: { id: 'dot' }, u: {} },
       cuspFillP: { prog: { id: 'cuspFill' }, u: {} },
-      funnelVbo: {}, funnelVao: {},
-      funnelBuf: new Float32Array(64),
+      cuspVbo: {}, cuspVao: {},
+      cuspBuf: new Float32Array(64),
       instVbo: {}, loInstVbo: {}, midInstVbo: {}, tinyInstVbo: {},
       instBuf: new Float32Array(9), loInstBuf: new Float32Array(9), midInstBuf: new Float32Array(9), tinyInstBuf: new Float32Array(9),
       _strandCounts: {},
       ensureInstCap() {},
-      ensureFunnelCap(n) { if (this.funnelBuf.length < n) this.funnelBuf = new Float32Array(n); },
+      ensureCuspCap(n) { if (this.cuspBuf.length < 16 * n) this.cuspBuf = new Float32Array(16 * n); },   // (n copies, of 16 numbers each, as chain-gl.js counts them)
       setChartUniforms() {},
       bindCommaInstAttrib() {},
       bindInstAttrib() {},
@@ -91,6 +97,49 @@ test('cusped orbifold Pebbles fill strands carry cuspE matching least(rs) - CUSP
     });
     assert.ok(cuspCalls >= 1 && Number.isFinite(CUSP_DEEP), `${sig}: drew horodisk cap (${cuspCalls} calls)`);
     assert.ok(uploads.some((buf) => buf.length >= 16 && Number.isFinite(buf[2]) && buf[2] > 0));
+  }
+});
+
+/** A card that keeps what is laid into its buffers, and says of each instanced draw which program and which arrays it had, and the numbers that it read for its copies. */
+function cardThatReads() {
+  const draws = [], nothing = () => {};
+  let bound = null, arrays = null, program = null;
+  const { gl } = createMockGl({
+    shaders: null, ext: 'parallel',
+    own: () => ({
+      SRGB8_ALPHA8: 0x8c43, ARRAY_BUFFER: 0x8892, TRIANGLE_STRIP: 5, enableVertexAttribArray: nothing, vertexAttribDivisor: nothing, deleteBuffer: nothing, uniform3f: nothing, uniform4fv: nothing, pixelStorei: nothing,
+      createBuffer: () => ({ holds: new Float32Array(0) }), createVertexArray: () => ({ from: [] }),
+      bindBuffer: (_, b) => { bound = b; }, bindVertexArray: (v) => { arrays = v; }, useProgram: (p) => { program = p; },
+      bufferData: (_, x) => { bound.holds = typeof x === 'number' ? new Float32Array(x / 4) : Float32Array.from(x); },
+      bufferSubData: (_, at, x) => { bound.holds.set(x, at / 4); },
+      vertexAttribPointer: (k) => { if (arrays) arrays.from[k] = bound; },
+      drawArraysInstanced: (_, first, corners, many) => { draws.push({ program, arrays, many, read: Array.from(arrays?.from[1]?.holds.subarray(0, 16 * many) ?? []) }); },
+    }),
+  });
+  return { gl, draws };
+}
+
+// His ask of Thu 24 Dec 2026, 20:11, for a pass over the page. The discs at the cusps were laid into the funnels' own numbers, which are read once more after them, for the funnels' edges. From five copies of a
+// cusp on (∞ff, ∞fff) those were made anew for it, all noughts, and the edge of a funnel that is nowhere covers the whole picture: the Pebbles came up black. With fewer the edge was drawn at the cusp, a bite out of its stone.
+test('a funnel has its edge by the numbers that its ground was laid by, whatever is laid at the cusps between the two', (t) => {
+  for (const sig of ['iff', 'iif', 'ifff', 'iiff', '2if', '3if', 'f*i', 'f*ii', '23f', '222f']) {
+    const { gl, draws } = cardThatReads(), canvas = fakeCanvas({ gl, width: 900, height: 700 }), overlay = fakeCanvas({ width: 900, height: 700, parentElement: canvas.parentElement });
+    const page = swapGlobals({ document: { createElement: () => canvas }, window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: false }) } });
+    try {
+      const m = makeModel(sig), feats = featuresOf(m), featAt = new Map(feats.map((x) => [x.key, x])), made = printOf(m, {}, 'pebbles'), chain = createChainGL(overlay);
+      for (const [n, R] of [['the first picture', 3.2], ['one with more copies', 5.2], ['and the next', 5.2]]) {
+        const sc = sceneByFeature(scene(m, R, { cache: false }), m, feats, featAt, framesOf(m, feats.map(() => 0))), byF = feats.map((x) => sc.cones.filter((c) => c.f === x.i));
+        draws.length = 0;
+        assert.ok(chain.render({
+          W: 900, H: 700, dpr: 1, cx: 450, cy: 350, Rpx: 330, scaleE: 100, kind: 'H', chart: 'disc', dark: true, ground: '#000000', edge: '#333944', ink: '#dddddd', mirrorInk: '#99aabb', ribbon: 0.075,
+          collar: feats.map((x) => made[x.key] || null), byF, rims: sc.rims, colors: feats.map((x) => x.color), selC: new Set(), selK: new Set(), n: feats.length, orders: feats.map(() => 0),
+          cones: [], lines: [], segs: [], ideal: sc.ideal, funnels: sc.funnels, sceneR: R,
+        }));
+        const edge = draws.find((d) => d.program.uniforms.includes('uHiCol')), ground = draws.find((d) => d.arrays === edge?.arrays);
+        assert.ok(edge && edge !== ground && edge.many === ground.many && edge.many === sc.funnels.length, `${sig}, ${n}: the ${sc.funnels.length} funnels have a ground and an edge`);
+        assert.ok(edge.read.every((x, i) => x === ground.read[i]), `${sig}, ${n}: the edge of funnel ${Math.floor(edge.read.findIndex((x, i) => x !== ground.read[i]) / 16)} of ${edge.many} is drawn from other numbers than its ground`);
+      }
+    } finally { page.restore(); }
   }
 });
 
