@@ -2,7 +2,7 @@
 // globe and the hyperbolic plane.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { between, carried, farOf, isNone, lessOf, moved } from '../src/open-hand.js';
+import { between, carried, farOf, isNone, lessOf, moved, wayOf } from '../src/open-hand.js';
 import { I3, PLANES, apply, mul } from '../src/three-planes.js';
 import { rot } from '../src/hyp.js';
 
@@ -55,6 +55,15 @@ test('how far it has gone is the way of the picture’s middle', () => {
   }
 });
 
+test('its way back is as long as it has gone, and as it was turned', () => {
+  // (a rosette is only turned about its point. Half a turn of it came back in the time of a hand's width, until Fri 25 Dec 2026)
+  for (const kappa of KAPPAS) {
+    const way = (M) => wayOf({ by: M }, kappa);
+    assert.ok(way(I3) < 1e-9 && Math.abs(way(rot(3)) - 3) < 1e-6 && Math.abs(way(rot(-0.4)) - 0.4) < 1e-6 && Math.abs(way(slide(kappa, 1.4, 0.7)) - 1.4) < 1e-6, `${NAMED[kappa]}: ${[I3, rot(3), rot(-0.4), slide(kappa, 1.4, 0.7)].map(way)}`);
+    assert.ok(way(mul(slide(kappa, 0.5, 1), rot(1))) > 1 - 1e-9, NAMED[kappa]);
+  }
+});
+
 /** Sizes that do not come back to 1 when they are multiplied by their own inverse. */
 const ROUNDS = Array.from({ length: 150 }, (_, i) => (i + 11) / 10).filter((z) => z * (1 / z) !== 1);
 test('taken back, it goes evenly along one way from where it is to nothing', () => {
@@ -67,7 +76,9 @@ test('taken back, it goes evenly along one way from where it is to nothing', () 
     // (1.9 times 1/1.9 is less than 1 by a hair, and a size of 1 less a hair is no size of 1 to the half-plane: page-camera.js, zoomPattern)
     for (const zoom of ROUNDS) assert.equal(lessOf({ ...hand, zoom: 1 }, kappa, { ...now, zoom })(1).zoom, 1, `${says}: home from ${zoom} times`);
     // (a step of the way is the same motion wherever on it: a fifth and then two of them are three)
-    same(mul(at(0.8).by, at(0.6).by), at(0.4).by, `${says}: on the way`, 1e-7);
+    // (on the plane that is so where it was not brought nearer besides)
+    const even = kappa ? less : lessOf(hand, kappa, { ...now, zoom: was.zoom });
+    same(mul(even(0.8).by, even(0.6).by), even(0.4).by, `${says}: on the way`, 1e-7);
     for (const [from, to] of [[0, 0.3], [0.3, 0.45], [0.45, 1], [0, 1]]) same(mul(less(to, from).step, at(from).by), at(to).by, `${says}: the step from ${from} to ${to}`, 1e-7);
     for (const s of [0.2, 0.5, 0.9]) assert.ok(Math.abs(Math.log(at(s).zoom / now.zoom) - s * Math.log(was.zoom / now.zoom)) < 1e-9, `${says}: its size at ${s}`);
   });
@@ -84,6 +95,11 @@ test('the place about which the picture was brought nearer, or farther, stands s
   }
   const less = lessOf(moved(null, I3, stood(1)), 1, { zoom: 1.3, off: [0.5, 0.6] });
   for (const s of [0, 0.25, 0.5, 1]) same(less(s).off, [0.5 - 0.4 * s, 0.6 - 0.8 * s], `at ${s}`);
+  // (on the plane the middle stays, and the pattern has been slid: its place c went to where `at` is now)
+  for (const [was, now] of [[1, 2.4], [3, 0.8]]) for (const at of [[0.5, -0.3], [-0.9, 0.2]]) {
+    const T = at.map((v) => v / now - v / was), less = lessOf(moved(null, [1, 0, T[0], 0, 1, T[1], 0, 0, 1], stood(0, { zoom: was })), 0, { zoom: now, off: [0, 0] });
+    for (let s = 0; s <= 1; s += 0.125) { const { by, zoom } = less(s); same([2, 5].map((i, k) => zoom * (at[k] / was + by[i])), at, `on the plane, from ${now} to ${was} about ${at}, at ${s}`); }
+  }
 });
 
 test('how the picture lay a part of a step ago: as now, as in the picture before, and a step farther back by the same step', () => {
