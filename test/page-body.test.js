@@ -11,11 +11,11 @@ import { whole } from '../src/in-steps.js';
 import { wearsPrint } from '../src/skin-sheet.js';
 
 const model = (name) => makeModel(parseSignature(name));
-/** The page as far as it is asked here. */
-function pageOf(m, layout = {}) {
+/** The page as far as it is asked here. still: motion is to be reduced. */
+function pageOf(m, layout = {}, still = false) {
   const page = { view: { m }, layout: { mainTab: 'surface', decomposing: true, ...layout }, figure: { phases: [] }, choice: { sel: [], pv: null, active: null } };
   let both = false;
-  const body = createPageBody({ page, parts: { layout: { both: () => both }, surfaceViews: { drawn() {} } } });
+  const body = createPageBody({ page, parts: { layout: { both: () => both }, surfaceViews: { drawn() {} } }, dom: { still } });
   return { page, body, wide: (on) => { both = on; } };
 }
 const before = (m) => ({ kind: m.kind, st: m.st, geo: m.geo });
@@ -106,4 +106,21 @@ test('where the figure cannot be made the page says so and goes on, and does not
   assert.deepEqual(heard, ['no such state', 'nor so', 'nor this one']);
   assert.equal(figureOf(next), null, 'the figure is made afresh for it');
   assert.equal(body.take(), true);
+});
+
+test('where motion is to be reduced the pieces stand apart, and together, with the press', () => {
+  // (the live page's bare figure did so, and until Thu 24 Dec 2026 the shape that is cut took its second all the same)
+  for (const [name, a, b] of [['o33', { f: 0 }, { f: 1 }], ['2222', { f: 0 }, { f: 1 }]]) for (const still of [true, false]) {
+    const m = model(name), { body } = pageOf(m, {}, still);
+    body.take();
+    const figure = figureOf(m), places = () => figure.record(m).mesh.at(1).pos.slice(), moves = () => { const was = places(); figure.stand(1, 5e6); figure.stand(1, 5e6 + 450); figure.stand(1, 9e6); const now = places(); return Math.max(...now.map((v, i) => Math.abs(v - was[i]))) / figure.size; };
+    figure.stand(1, 0); figure.stand(1, 1e6);
+    const was = before(m), { id } = doCut(m, a, b);
+    body.changed(was); body.take();
+    assert.equal(figure.moving, !still, `${name}: on its way after the cut`);
+    assert.ok(still ? moves() < 1e-6 : moves() > 0.02, `${name}: and moves no more`);
+    const cut = before(m); doJoin(m, id); body.changed(cut, true); body.take();
+    assert.equal(figure.moving, !still, `${name}: on its way after the join`);
+    assert.ok(still ? moves() < 1e-6 : moves() > 0.02);
+  }
 });
