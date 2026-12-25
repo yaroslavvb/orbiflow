@@ -1472,12 +1472,10 @@ export function tcCopyWord(list, tc) {
 export function tcStandOn(st, word) { standings.set(st, Object.assign(new Map(), { named: word.replace('_', '|') })); }
 
 /**
- * The view of the state `st` is told from another tile by now, and the picture is the same. `was`, `now`: where the
- * surface's pairs of pants stand in it (geo.M), told from the one tile and from the other.
+ * What such a list is for the same picture told from another tile. `was`, `now`: where the surface's pairs of pants stand
+ * in it (geo.M), told from the one tile and from the other.
  */
-export function tcToldAnew(st, was, now) {
-  const list = standings.get(st);
-  if (!list) return;
+export function tcCounted(list, was, now) {
   const next = new Map();
   for (const [tc, vi] of list) {
     const { base: { domPants: y, C0, C0inv }, N } = tc;
@@ -1487,8 +1485,10 @@ export function tcToldAnew(st, was, now) {
     const D = mul3(mul3(C0, invIso('H', now[y])), mul3(was[y], C0inv));
     next.set(tc, tc.mul[vi * N + tc.inv[tcLocate(tc, apply3(D, tc.p0)).vi]]);
   }
-  standings.set(st, next);
+  return next;
 }
+/** The view of the state `st` is told from another tile by now, and the picture is the same. */
+export function tcToldAnew(st, was, now) { const list = standings.get(st); if (list) standings.set(st, tcCounted(list, was, now)); }
 
 /**
  * The view, kept on one copy. `T` carries the picture into the frame of the fluid's domain, as the page builds it from

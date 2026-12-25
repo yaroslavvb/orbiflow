@@ -24,6 +24,7 @@ import { I3, PLANES, mul } from './three-planes.js';
 import { DEEP_ENTER_LOG_Z } from './hyp-deep-zoom.js';
 import { tcAddressText } from './fluid-domain.js';
 import { tcStandAgain, tcStanding } from './tc-kernel.js';
+import { standingBy } from './model.js';
 import { isRosette } from './euclid-chart.js';
 import { smooth } from './gl-math.js';
 import { WHEEL } from './wheel-kind.js';
@@ -128,9 +129,18 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     const now = standsNow(), gone = page.view.gone;
     page.view.gone = mul(PLANES[1].inv(hand.by), gone); parts.pane.nameAgain(hand);
     const M = find();
-    page.view.gone = gone; parts.pane.nameAgain(now);
+    // (that was another picture: the copies are not counted on by it, tc-kernel.js)
+    page.view.gone = gone; parts.pane.nameAgain(now); tcStandAgain(page.view.m.st, now.stood);
     if (M) print().wentBefore(M);
     return true;
+  }
+  /**
+   * With Time + Color, the copies that the view of before the hand stands on. The page counts them for the print and the assignment of now, which may have come under the hand: so that is asked of the picture as it is,
+   * told from the tile of before. (Until Fri 25 Dec 2026 it was as the page had it when the hand came: with another print since, and back, a link had other colours)
+   */
+  function stoodBefore() {
+    const { hand } = print();
+    return tcStanding(page.view.m.st)?.size ? standingBy(page.view.m, { view: mul(hand.by, hand.view), root: hand.root }) : hand.stood;
   }
   /**
    * Lee's triangle and Mercator's strip have the ball stand by their own axes (sphere.js, standSphere). It was to stand so before the hand, with the tile open that is nearest to the middle there; and what the hand did
@@ -192,7 +202,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
       // (the end of Unfold came first: the Pattern itself stands there now, and has what is left of the way at once)
       const { hand } = print();
       home = null;
-      if (hand && told?.tile === 1) { parts.pane.nameAgain(hand); parts.camera.placeAt(hand.zoom, hand.off); giveBack(); }
+      if (hand && told?.tile === 1) { const stood = stoodBefore(); parts.pane.nameAgain(hand); tcStandAgain(page.view.m.st, stood); parts.camera.placeAt(hand.zoom, hand.off); giveBack(); }
       return false;
     }
     const s = (t - home.at) / home.ms, gone = smooth(s);
@@ -289,7 +299,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function part() {
     const { hand } = print();
     if (!hand || !(told?.tile < 1)) return null;
-    return { ...hand, own: aside ?? hand, ...(home ? { by: I3, now: hand } : { now: { zoom: page.view.patZoom, off: disc.placed().off } }) };
+    return { ...hand, stood: stoodBefore(), own: aside ?? hand, ...(home ? { by: I3, now: hand } : { now: { zoom: page.view.patZoom, off: disc.placed().off } }) };
   }
 
   // ---- the pointers, the wheel and Safari's two fingers on the stage's canvas. The stage hears them too, and does nothing with them while the picture is flat (gl3.js).

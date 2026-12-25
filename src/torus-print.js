@@ -22,7 +22,7 @@ import { density, nowMs, screenDensity, setCoatDensity } from './browser.js';
 import { begunLate } from './rhythm.js';
 import { createCanvasBytes } from './canvas-bytes.js';
 import { engineDraws, inksCopies, isFlow, takesTc, turnsBands, usesScrollLayout } from './print-kinds.js';
-import { tcApplies } from './tc-kernel.js';
+import { tcApplies, tcStandAgain, tcStanding } from './tc-kernel.js';
 import { tcSigOf } from './fluid-domain.js';
 import { ROWS, skinParts, skinPrint } from './skin-print.js';
 import { nearCopies, reachOf } from './printed-near.js';
@@ -531,10 +531,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * the Pattern stood before the hand. (Until Fri 25 Dec 2026 the tile became another one at the end of its way home, 400 px off)
    */
   function toldFor(part) {
-    const model = page.view.m, { st } = model, now = { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice() };
+    const model = page.view.m, { st } = model, now = { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice() }, stood = tcStanding(st);
     nameView(model, part);
     const { basis = part.basis } = (st.key === 'o' && periodCell(model, page.print.kind)) || {}, of = printedNow(model, cell), open = of && (opensOnStage(of.id) ? openShape(model, of, alike(model), poleOf(page.view.chartKind)) : of);
     nameView(model, now);
+    // (that was another picture, and no other name of this one. Until Fri 25 Dec 2026 the copies were counted on by it, and far out the page had all other colours after another print and back)
+    tcStandAgain(st, stood);
     return { ...part, basis, goes: open?.goes ?? part.goes };
   }
   /** The figure of now, or its print, put on the stage from the start. wearing: it is the same figure in the same print, and the stage is to keep the picture that it wears until the next is drawn. */

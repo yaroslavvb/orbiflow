@@ -10,6 +10,7 @@ import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { valKey } from '../src/tc-group.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { build } from '../src/figure-layout.js';
+import { apart, drag as stroke, openSheet } from './_open-hand-helpers.js';
 
 tcSetRetryMs(0);
 const EYE = { az: 0, el: 0, zoom: 1, roll: 0 }, OPTS = { prints: ['scrolls'], eye0: EYE, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
@@ -57,4 +58,49 @@ test('words that name no copy leave the view on the first', (t) => {
   tcStandOn(other.st, '1.2.0_0');
   assert.equal(tcCopyWord(tcStanding(other.st), null), '1.2.0_0', 'and it is said again before anybody has looked by it');
   assert.notEqual(look(other), first);
+});
+
+// ---- while a hand has slid what Unfold has laid open (src/page-open-hand.js): the address has the view of before the hand, and so the copy that that stands on
+
+const LAWS = [['3333', 'c3.1.1.1'], ['3333', 'c3.0.1.2'], ['o3', 'c3.1.0'], ['*642', 'c2.0.0.1_t2.0.0.1'], ['23∞', 'c3.1.0_t2.0.1']];
+/** The painter of a print looks by the view, as for each of its pictures (print-canvas.js, pieceFrames), with a plan of its own: another print has another. */
+const painter = (m) => { const tc = planOf(m); return () => Array.from({ length: 60 }, (_, k) => valKey(tc.vals[tcLocate(tc, apply(mul(tcViewInto(tc, picToPieceRaw(m, tc.base), m.st), mul(rot(2.4 * k), tx(0.04 * k + 0.02))), [0, 0, 1])).vi])).join(' '); };
+/** A surface in the Scrolls that he has dragged `far` times in the Pattern, and then `strokes` times as it lay open. */
+function slidOpen(sig, law, { far = 3, strokes = 3, tile = 0.4 } = {}) {
+  let look = null;
+  const S = openSheet(sig, { tile, kind: 'scrolls', ready: (m) => { tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(m) }); look = painter(m); look(); for (let k = 0; k < far; k++) drag(m, 2.1 * k + 0.4, 1.9); look(); } });
+  for (let k = 0; k < strokes; k++) { stroke(S, [500, 480], [760, k % 2 ? 560 : 440], { moves: 10, stay: 4 })(); S.frames(40); look(); }
+  assert.ok(S.print.hand, sig);
+  return Object.assign(S, { look });
+}
+const goHome = (S) => { S.parts.openHand.comeBack(); for (let k = 0; S.print.hand && k < 90; k++) S.frames(); assert.equal(S.print.hand, null); };
+
+test('another print under the hand and back, and another chart and back, leave each place in its colours', (t) => {
+  // (the page told what the print has lie open from the Pattern as it stood before the hand, and stood that there for a moment. The copies were counted on by it as though it were the same picture: far out all of 3333 had
+  // other colours after the Clocks and back. Found Fri 25 Dec 2026)
+  t.after(tcClear);
+  for (const [sig, law] of LAWS) for (const far of [0, 3]) {
+    const S = slidOpen(sig, law, { far }), was = S.look(), says = `${sig}, ${law}, ${far}`;
+    for (const kind of ['clocks', 'scrolls']) { S.page.print.kind = kind; S.parts.print.syncTorus(true, true, true); S.frames(3); assert.equal(S.look(), was, `${says}: the print ${kind}`); }
+    const p = S.at([0, 0, 1]);
+    for (const chart of ['band', 'disc', 'uhp', 'disc']) { S.parts.charts.setChart(chart); S.frames(3); if (apart(S.at([0, 0, 1]), p) < 1e-6) assert.equal(S.look(), was, `${says}: the chart ${chart}`); }
+  }
+});
+
+test('the address has the copy that the view of before the hand stands on, by the print and the assignment that he has now', (t) => {
+  // (it was kept from the hand's first touch, and knew nothing of the plan that another print makes, nor of another assignment: the word was gone, and the link had other colours. Found Fri 25 Dec 2026)
+  t.after(tcClear);
+  const said = new Set();
+  const OTHER = { 3333: 'c3.0.2.1', o3: 'c3.0.1', '*642': 'c2.0.0.1', '23∞': 'c3.1.0' };
+  for (const [sig, law] of LAWS) for (const then of ['', law, OTHER[sig]]) for (const ended of [false, true]) {
+    const S = slidOpen(sig, law), { m } = S, says = `${sig}, ${law}, then ${then || 'nothing'}`;
+    // another print, or another assignment, comes while it is slid, and looks by the view as that stands
+    if (then) { if (then !== law) { tcClear(); tcSet({ ...tcParse(then), sig: tcSigOf(m) }); } S.look = painter(m); S.look(); }
+    const tc = [...tcStanding(m.st).keys()].at(-1), word = tcCopyWord(S.parts.openHand.part().stood, tc);
+    said.add(word);
+    // home again, or at the end of Unfold before the picture has come home, the Pattern stands as it did, and says so
+    if (ended) { S.parts.openHand.comeBack(); S.frames(6); S.toEnd(); S.frames(4); } else goHome(S);
+    assert.equal(tcCopyWord(tcStanding(m.st), tc), word, `${says}: ${ended ? 'at the end' : 'home'}`);
+  }
+  assert.ok(said.size > 2, `${[...said]}`);
 });

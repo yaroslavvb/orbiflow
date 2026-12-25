@@ -26,7 +26,7 @@ import {
   panSphere, recentreSphere, standSphere, viewTokenSphere, applyViewSphere, subNum, twinNum,
 } from './sphere.js';
 import { defaultBad, featuresBad, piecesBad, badDiagram } from './bad.js';
-import { tcStandAgain, tcStanding, tcToldAnew } from './tc-kernel.js';
+import { tcCounted, tcStandAgain, tcStanding, tcToldAnew } from './tc-kernel.js';
 
 export { parseSignature, orderText, COLORS, badDiagram };
 
@@ -464,6 +464,11 @@ export function nameView(m, { view, root, perm }) {
   if (m.kind === 'H') { m.st.root = root; if (perm) m.st.colorPerm = perm.slice(); if (m.geo) m.geo._originRel = null; }
   standAt(m, view.slice());
   if (was) tcToldAnew(m.st, was, m.geo.M);
+}
+/** What the view stands on with Time + Color (tc-kernel.js, tcStanding), told by such a name: nothing is moved by the asking. */
+export function standingBy(m, { view, root }) {
+  const list = tcStanding(m.st), st = { ...m.st, view, root };
+  return list && m.kind === 'H' && m.geo ? tcCounted(list, m.geo.M, reposition({ ...m.geo, st }, st).M) : list;
 }
 /** Where the middle of the root tile stands in the picture. Within ROOT_NEAR (its height, a cosh) the view stays told from that tile; beyond, settle finds a nearer one. */
 export const rootAt = (m) => apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
