@@ -469,6 +469,11 @@ test('another chart: the Pattern stands in the middle of its pane, and so it doe
   assert.deepEqual(S.print.hand.by, by); assert.deepEqual([S.print.hand.zoom, S.print.hand.off], [1.5, [0, 0]]); assert.deepEqual(S.stands().off, [0, 0]);
   S.parts.openHand.comeBack(); home(S);
   assert.deepEqual(S.stands(), { ...was, off: [0, 0] });
+  // (the ring has its end nearer than the plane: the picture is told of it at once, and not at the hand's next motion, when it shrank to less than two thirds. A walk by lot found it, Fri 25 Dec 2026)
+  const F = openSheet('22i', { tile: 0.6, zoom: 5.4 }); drag(F, A, B)(); F.frames(90);
+  F.parts.charts.setChart('ring'); F.frames(3);
+  const { patZoom } = F.page.view;
+  assert.ok(patZoom < 5); assert.deepEqual([F.told.zoom, F.told.hand.zoom], [patZoom, patZoom]);
 });
 
 test('and so it does where the chart is taken on its way home', () => {

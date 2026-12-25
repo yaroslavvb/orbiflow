@@ -228,6 +228,7 @@ export function createPageCharts({ page, ask, parts }) {
     const keepGo = quiet ? null : parts.play.asked();
     const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
     take(chart, changed, stood);
+    // (its zoom first: what lies open under a hand stayed as near as the plane had been when the ring was taken, and shrank at the hand's next motion)
     if (changed) { disc.setViewOffset(0, 0); if (isKind('E')) keepZoomWithin(); parts.openHand.chartTaken(); }
     parts.views.syncChartUI();
     parts.play.syncGo();
