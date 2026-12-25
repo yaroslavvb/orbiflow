@@ -255,3 +255,22 @@ test('where the print of each copy begins is reckoned once, and kept while a han
     assert.equal(draw(away, null).filter((x) => again.includes(x)).length, 0, `${sig}: another place`);
   }
 });
+
+test('a strip that a hand has slid along has tiles which its opening had not planned, and in a print that is a rule each of them has a beginning', () => {
+  // (the stage asked the planned ones for the place of such a tile, there was none, and it threw in every picture: 22∞, ∗22∞ and ∗∞∞ in the Quotient, from 0.9 of Unfold on. Nor was an address written any more.
+  // Found on the built page, Fri 25 Dec 2026, 02:33)
+  const gl = new Proxy({ createBuffer: () => ({}), createVertexArray: () => ({}) }, { get: (o, k) => (k in o ? o[k] : /^[A-Z0-9_]+$/.test(String(k)) ? String(k) : () => null) });
+  for (const sig of ['22i', '*22i', '*ii', 'ii', '2*i']) for (const off of [0.7, -3.1, 9.4]) {
+    const m = makeModel(parseSignature(sig)), pass = createPrintPass(gl, { p: {}, u: new Proxy({}, { get: (o, k) => String(k) }) }, 3), before = shapeOf(m), begun = [];
+    const wear = { on: true, rule: skinPrint(m, 'quotient', { dark: true }), look() {}, rim() {}, from: (u, { at: from }) => begun.push(from) }, S = [1, 0, off, 0, 1, 0, 0, 0, 1];
+    m.st.view = mul(S, m.st.view);
+    const hand = moved(null, S, { zoom: 1, off: [0, 0], goes: before.goes }), shape = openShape(m, printedUnfold(m, CELL), true, 1, hand);
+    const draw = () => { begun.length = 0; pass({ shape, t: 0, tile: 0.95, zoom: 1, cellScale: 1, hand, view: m.st.view, cell: CELL }, { VP: new Float32Array(16), eye: [0, 0, 5], q: [0, 0, 0, 1] }, 1000, 800, () => {}, 1000, { wear, px: 2 }); return begun.slice(); };
+    const first = draw(), says = `${sig}, ${off} along`;
+    assert.ok(first.length > before.copies.count, `${says}: ${first.length} tiles, and ${before.copies.count} were planned`);
+    assert.ok(first.every(Boolean), says);
+    // (and what is reckoned for them is kept, as it is for the others. The first of the list is the sheet under them, which goes with the picture)
+    const kept = draw().filter((x) => first.includes(x)).length;
+    assert.ok(kept >= first.length - 1, `${says}: ${first.length - kept} are reckoned anew`);
+  }
+});
