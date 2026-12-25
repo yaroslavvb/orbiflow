@@ -284,6 +284,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   let opened = null, hand = null;
   function opening() {
     const one = alike(page.view.m), turned = otherInk(), pole = poleOf(page.view.chartKind);
+    // (Time + Color put on, or taken off, has another copy lie open, as another print may: what a hand has done goes on from that one. Until Fri 25 Dec 2026 the tile became it at the end of its way home, up to 300 px off)
+    if (hand && opened?.hand && (opened.one === true) !== (one === true)) hand = toldFor(hand);
     if (!opened?.shape || opened.of !== shape || opened.one !== one || opened.turned !== turned || opened.pole !== pole || opened.hand !== hand) {
       const open = openShape(page.view.m, shape, one, pole, hand);
       // (a copy that is a mirror image is read where it lies, and so are all of them then: open-picture.js)
