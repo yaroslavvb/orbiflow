@@ -82,7 +82,7 @@ const TABLE = [
   ['*x', ['∗', '×'], [['∗', '×']]],
   ['22x', ['P2', 'Q2', '×'], [['Q2', '×']]],
   ['xx', ['×₁', '×₂'], [['×₂', '×₁']]],
-  ['o', ['o⁻', 'o⁺'], [['Translation', 'o']]],
+  ['o', ['o⁻', 'o⁺'], [['o', 'Translation']]],
   // the plane: friezes and rosettes
   ['ii', [], [['Translation']]],
   ['22i', ['P2', 'Q2'], [['Q2', 'P2']]],

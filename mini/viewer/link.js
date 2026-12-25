@@ -90,7 +90,7 @@ const fullApp = ({ href, hostname, pathname }) =>
 export function fullLink(state, pose, here) {
   const link = new URLSearchParams(encode(state).slice(1));
   link.delete('shutter');
-  // On an exact square the full app lists the two slides of o the other way round.
+  // A full app of before 25 Dec 2026 lists the slides of an exact square the other way round.
   if (state.scene.sig === 'o') link.set('e', '1.41421_0');
   const v = state.scene.viewOf?.(pose.matrix);
   if (v) {

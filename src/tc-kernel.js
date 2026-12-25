@@ -63,6 +63,11 @@ function symPlane(d, s) {
   return [A[0], A[1], t0 * d.e1[0] + t1 * d.e2[0], A[2], A[3], t0 * d.e1[1] + t1 * d.e2[1], 0, 0, 1];
 }
 
+// (the surfaces whose links have the two generators that go equally far the other way round than the rule puts them, standardGens: ∗223,
+//  in every browser, the torus, whose links say the sides of the square to five decimals, and ∗22(10), which is typed. Orbiflow Mini has
+//  the three so too, mini/surface/presentation.js and wallpaper.js)
+const OTHER_WAY = /^(S\|\*22(3|\(10\))|E\|o)(?![^#|])/;
+
 // (the groups of the last few hyperbolic pieces, by their walls. The fluid makes its piece anew at each press on a chip
 //  of the card, and it is the same piece to the bit: its generators, its relations and its smaller sets, 60 ms of work
 //  on `oo` and 150 on `ooo` on an Intel Mac, were found again for each, until 23 Dec 2026)
@@ -137,7 +142,7 @@ export function tcGroup(base) {
   // walls alone, and on a surface of handles the generators took a third of a second to find, `ooo`, or most of
   // one, `oooo`: every step of a slider there waited that long for a print that never read them. The relations and the
   // smaller sets too; or each a step at a time before anybody asks, tcAhead, and it is gone on with from there)
-  const found = { std: inSteps(standardGensBy(kind, p0, faces, { scale, reach })) };
+  const found = { std: inSteps(standardGensBy(kind, p0, faces, { scale, reach, otherWay: OTHER_WAY.test(base.key) })) };
   const grp = { kind, p0, scale, reach, els, faces, rows: new Map(), words: null, found, get std() { return found.std.get(); }, get small() { return found.small.get(); } };
   found.rows = inSteps(rowsBy(grp));
   found.small = inSteps(smallBy(grp, base.tcSig || ''));

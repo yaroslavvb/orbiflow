@@ -77,6 +77,17 @@ test('an assignment that is put on while a hand has slid the open tile: the link
   }
 });
 
+test('the square torus\'s own link has the colours of the page that made it', async () => {
+  // (it says a side as 1.41421, so one of two equal sides was the shorter by 7e-6 in the page that it opened, and the first generator there: 35 of 79 scrolls had the other colour. Until Fri 25 Dec 2026)
+  const scrolls = { act: 'run', js: `const c = o.clocks(); return JSON.stringify({ address: String(o.state().address).replace(/^#/, ''), at: c.at.map((p) => [p.x, p.y, c.classes[p.vi].colour]) });` };
+  const [made] = await walk('k=o&print=scrolls&tc=c2.1.0', scrolls), [again] = await walk(made.address, scrolls);
+  assert.match(made.address, /e=1\.41421_0/);
+  assert.equal(new Set(made.at.map((p) => p[2])).size, 2, 'two colours are on');
+  const there = made.at.map(([x, y]) => again.at.find((p) => Math.hypot(p[0] - x, p[1] - y) < 1.5));
+  assert.ok(made.at.length > 60 && there.every(Boolean), `${made.at.length} scrolls, each where it was`);
+  assert.equal(made.at.filter((p, i) => p[2] !== there[i][2]).length, 0, 'scrolls of another colour');
+});
+
 test('a link to ∗238c made after a drag opens in the same order of its three colours', async () => {
   const [s] = await walk('k=*238c&print=pebbles', many(2), rest(40), says);
   assert.equal(word(s, 'dp'), s.perm.join('')); assert.notEqual(word(s, 'dp'), '012');

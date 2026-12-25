@@ -34,7 +34,7 @@ import {
   unprojectEuclid,
 } from '../src/euclid-chart.js';
 import { gapOf, invIso, valDir, valMul, valTime } from '../src/tc-group.js';
-import { tcGens, tcGroup } from '../src/tc-kernel.js';
+import { tcGens } from '../src/tc-kernel.js';
 import { TC_PERIOD, tcImages } from '../src/tc-store.js';
 import { buildReproUrls, reproCliFor, rowToEpisode } from '../collector/src/stats-episodes.js';
 import { normalizeIngestPayload } from '../collector/src/stats-ingest.js';
@@ -251,18 +251,14 @@ test('every radial chart maps the screen as the full app does', (t) => {
 });
 
 test('saved assignments keep the same ordered generators wherever the old list was unambiguous', () => {
-  for (const sig of catalog) {
+  // (and three typed balls, whose mirrors stand equally far)
+  for (const sig of [...catalog, '*88', '*22(10)', '*22(34)']) {
     const scene = surface(sig);
-    // The full app would list the slides of an exact square the other way round.
-    const domain = scrollLayoutDomain(reference(sig, sig === 'o' ? { e: '1.41421_0' } : {}));
+    const domain = scrollLayoutDomain(reference(sig));
     const previous = tcGens(domain);
     if (sig === 'oooo' || sig === 'ooooooo') {
-      const { faces } = tcGroup(domain);
-      const oldWalls = previous.map(({ M }) => {
-        const distances = faces.map((f) => matDiff(M, f));
-        return distances.indexOf(Math.min(...distances));
-      });
-      assert.ok(new Set(oldWalls).size < previous.length, sig);
+      // (the full app's far walls are inexact there: its list is longer than it need be, and another in each browser)
+      assert.ok(previous.length > scene.generators.length, sig);
       assert.equal(scene.walls.length, 12 * sig.length - 6, sig);
       const token = 'c2.' + previous.map((_, i) => (i === 1 ? 1 : 0)).join('.');
       assert.throws(() => assign(scene, token), /generator list/);
