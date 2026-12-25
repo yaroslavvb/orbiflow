@@ -278,11 +278,12 @@ test('a picture of the tile, drawn from a place of its own between two steps of 
 });
 
 // ---- the finer parts of that picture, once the hand rests (torus-print.js, paintParts)
-/** Frames, with the page's timers and its spare time: one turn of that comes after each picture. → go(S, n, each) */
+/** Frames, with the page's timers and its spare time: one turn of that comes after each picture. → go(S, n, each), and go.turns, how many were taken */
 function withTurns(t) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { afterPicture } = loop, turns = []; loop.afterPicture = (key, fn, ...more) => (key === 'finer parts' ? turns.push(fn) : afterPicture(key, fn, ...more)); t.after(() => { loop.afterPicture = afterPicture; });
-  return (S, n, each = () => {}) => { for (let i = 0; i < n; i++) { S.frames(1); t.mock.timers.tick(17); const fn = turns.shift(); if (fn?.(5)) turns.unshift(fn); each(i); } };
+  const go = (S, n, each = () => {}) => { for (let i = 0; i < n; i++) { S.frames(1); t.mock.timers.tick(17); const fn = turns.shift(); if (fn) { go.turns++; if (fn(5)) turns.unshift(fn); } each(i); } };
+  return Object.assign(go, { turns: 0 });
 }
 const by = (S) => [...(S.print.hand?.by ?? []), S.page.view.patZoom];
 /** Until the picture stands (a swipe runs on), and then so many frames. */
@@ -293,6 +294,7 @@ test('what a hand has brought nearer is painted finer once the hand rests, a par
   for (const [sig, tile, how] of [['3333', 0], ['*237', 0.3, { chart: 'klein' }], ['532', 0], ['3333', 0.9], ['oo', 0.5], ['3333', 0, { kind: 'scrolls' }], ['3333', 0, { kind: 'weave' }]]) {
     const S = sheet(sig, tile, { size: [1200, 800], apart: true, ...how }), says = `${sig} ${how?.kind ?? ''} at ${tile}`, { stage } = S.parts, calls = [];
     for (const f of ['setPart', 'wearParts', 'setTorusTile']) { const own = stage[f]; stage[f] = (...a) => { calls.push(f === 'setPart' && !a[1] ? 'dropped' : f); return own(...a); }; }
+    { const { rested } = S.print; S.print.rested = () => { calls.push('rested'); rested(); }; }
     S.page.pane.dirty2 = true; go(S, 4);
     // (the wheel comes a notch at a time, and the picture runs on after each: nothing is painted before that is over)
     for (let k = 0; k < 9; k++) { S.say('wheel', 0, [560, 440], { deltaX: 0, deltaY: -4.000244, deltaMode: 0, wheelDeltaY: 120 }); go(S, 4); }
@@ -301,7 +303,8 @@ test('what a hand has brought nearer is painted finer once the hand rests, a par
     const { parts } = S.told, painted = S.said.apart.map(({ finer }) => finer);
     // (and the Pattern's stage has back what it showed, for what is painted from it next)
     assert.ok(parts?.length > 0, `${says}: ${S.told.zoom} times nearer, and no part`); assert.deepEqual(painted, [...parts.map(({ k }) => k), 1], says); assert.ok(most <= 2, `${says}: ${most} at once`);
-    assert.deepEqual(calls.filter((c) => c !== 'setTorusTile' && c !== 'dropped'), [...parts.map(() => 'setPart'), 'wearParts'], says);
+    // (and not before the hand's rest is told, with which the picture itself may be made finer)
+    assert.deepEqual(calls.filter((c) => c !== 'setTorusTile' && c !== 'dropped'), ['rested', ...parts.map(() => 'setPart'), 'wearParts'], says);
     // Each part is the same pattern, where the card reads it: a place of it in the part lies there in the picture
     if (S.m.kind === 'H') parts.forEach(({ mid, by: [a, b, c, d], room }, i) => S.said.apart[i].spots.forEach((s, n) => {
       const [u, v] = s.map((x) => (x - 290) / 580 / room), [x, y] = S.said.apart.at(-1).spots[n].map((p, k) => p / 580 - mid[k]);
@@ -337,6 +340,22 @@ test('where something in the print changes the picture and its finer parts give 
       film(40); assert.ok(S.told.parts?.length, `${says}: and once it stands the parts are there`);
     }
   }
+});
+
+test('a picture that is painted again while its finer parts are on their way has them all from then: none of the one before is worn with it', (t) => {
+  // (on an iPad a hand's rest makes the picture itself finer, and that came in the middle of them: three were of the one size and three of the other, and the card took the first three alone. Found Fri 25 Dec 2026)
+  const go = withTurns(t);
+  for (const late of [1, 2]) {
+    const S = sheet('oo', 0.5, { size: [1200, 800], apart: true }), { stage } = S.parts, calls = []; let n = 0;
+    for (const f of ['setPart', 'wearParts', 'setTorusTile']) { const own = stage[f]; stage[f] = (...a) => { calls.push(f === 'setPart' && !a[1] ? 'dropped' : f); if (calls.at(-1) === 'setPart' && ++n === late) S.page.pane.dirty2 = true; return own(...a); }; }
+    S.page.pane.dirty2 = true; go(S, 4); calls.length = 0; notches(S, 6, [560, 440]); stands(S, go, 90);
+    const { parts } = S.told, from = calls.lastIndexOf('setTorusTile'); assert.ok(parts.length > late && from > 0, `${parts.length} parts, and the picture again after ${late}`);
+    assert.deepEqual(calls.slice(from + 1).filter((c) => c !== 'dropped'), [...parts.map(() => 'setPart'), 'wearParts'], `painted again after ${late}: ${calls.join(' ')}`); assert.equal(calls.slice(0, from).includes('wearParts'), false, 'and none was worn before');
+  }
+  // (and where that goes on in every frame none is painted meanwhile, to be thrown away in the next)
+  const S = sheet('oo', 0.5, { size: [1200, 800], apart: true }); S.page.pane.dirty2 = true; go(S, 4); notches(S, 6, [560, 440]);
+  for (let i = 0; !S.said.apart.length; i++) { assert.ok(i < 200); go(S, 1); }
+  const n = S.said.apart.length, { turns } = go; for (let i = 0; i < 30; i++) { S.page.pane.dirty2 = true; go(S, 1); } assert.equal(S.said.apart.length, n, 'painted under a slider'); assert.ok(go.turns - turns <= 1, `nor are they looked for: ${go.turns - turns} times in 30 frames`);
 });
 
 test('nothing is painted finer of a print that runs, nor of one that is a rule, nor of the bare figure, nor where no hand has been', (t) => {

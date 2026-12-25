@@ -274,5 +274,8 @@ test('the finer parts lie side by side in one texture on the card, which gives w
   tiles.bind(); const [first] = laid[0]; assert.ok(bound === first && first.whole && made.size === 1);
   put(1); tiles.bind(); assert.ok(bound === first && made.size === 2, 'the ones before are worn meanwhile'); tiles.wear(); tiles.bind(); assert.ok(bound !== first && made.size === 1 && !made.has(first)); assert.deepEqual(tiles.grid, [1, 1]);
   put(2); put(3); assert.equal(made.size, 2, 'some that never were worn'); tiles.drop(); assert.deepEqual([made.size, tiles.grid], [0, null]);
+  // (one of another size among them: the card would take it for none, and what it is read for would be black)
+  put(1); tiles.wear(); const { grid } = tiles; tiles.put(0, part, 2); tiles.put(1, { width: 500 }, 2); tiles.wear(); assert.ok(tiles.grid === grid && made.size === 1, 'the ones before stay');
+  tiles.drop();
   put(1); tiles.wear(); lose(); assert.equal(tiles.grid, null, 'nor is one worn that went with its context');
 });

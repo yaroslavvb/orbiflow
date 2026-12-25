@@ -196,7 +196,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    */
   const broughtNearer = () => !!hand && flat() && zoom > 1.25 * hand.zoom && !runsOn(page.print.kind);
   /** The hand rests. */
-  function rested() { settled = true; if (shape?.kappa) lying = null; finer = broughtNearer(); layAnew(); if (fill()) onCellChange?.(); partsSoon(); }
+  function rested() { settled = true; restAt = nowMs(); if (shape?.kappa) lying = null; finer = broughtNearer(); layAnew(); if (fill()) onCellChange?.(); partsSoon(); }
   /**
    * Out of sight it is as large as the pane that the Pattern stands in at the end of Unfold, and has the pixels that it has at any size: a painter holds a band, a line and a border to
    * so many CSS px, so they are as wide in the one as in the other. (Until Thu 24 Dec 2026 it was PLAIN px wide always. On his laptop, where the pane has 1000, the
@@ -755,12 +755,14 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // parts: those that are worn, and the cell of the picture that they are parts of (old: something in its print has changed since);  coming: those that are being painted, and for which
   // picture;  held: a new picture, that waits for its parts, as long as the one before it is worn with its own: { as, wear }. (As a hand rests among the copies of a hyperbolic surface the pattern is painted from where it stands now,
   // and for a quarter of a second all of it was soft.)  settled: the hand rests (rested), and since then nothing has moved
-  let parts = null, coming = null, held = null, settled = false, askAt = 0, partsTimer = 0, askedOf = [], changedAt = -Infinity;
+  let parts = null, coming = null, held = null, settled = false, askAt = 0, partsTimer = 0, askedOf = [], restAt = -Infinity, changedAt = -Infinity;
   function noParts() { if (parts || coming) stage.setPart?.(0, null); parts = coming = held = null; askedOf = []; }
   /** Is a place read in the one picture as in the other? (Where a hand's run ends the page may tell the pattern from another tile, and the picture is painted once more, the same) */
   const readsAs = (a, b) => a === b || (sameView(a.seen, b.seen) && ['chart', 'lens', 'reach', 'pole', 'k', 'fit'].every((of) => a[of] === b[of]) && `${a.basis}` === `${b.basis}`);
-  /** So long after what lies open has last changed they are looked for, ms; and where the hand is known to rest. */
-  const STOOD = 230, RESTS = 30;
+  /** So long after what lies open has last changed they are looked for, ms, which is longer than a hand's rest takes to be told (page-open-hand.js, REST: with that the picture itself may be painted finer); and so long after that is told. */
+  const STOOD = 320, RESTS = 30;
+  /** What is painted within so long of that is the rest's own doing: the picture, finer. */
+  const AS_IT_RESTS = 120;
   function partsSoon(ms = settled ? RESTS : STOOD) {
     askAt = nowMs() + ms;
     if (partsTimer) return;
@@ -770,6 +772,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   const isIt = (as) => (held ? held.as === as : !!worn && !relaid);
   /** One turn of the page's spare time, a part in each. true: there is more to do. */
   function paintParts() {
+    // (something has changed since this turn was asked for, and it is asked for again: partsSoon)
+    if (askAt - nowMs() > 8) return false;
     const pane = flat() && hand && !rule && owns() && tile && drawApart && !runsOn(page.print.kind) && !isAwaited() ? stage.sheetSeen?.() : null;
     // (no part of anything is wanted here: and one that has waited for its own waits no longer)
     if (!pane) { coming = null; askedOf = []; held?.wear(); return false; }
@@ -878,13 +882,13 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       if (other) fine.behind(); else fine.again();
     };
     // (painted once more as it lies, for something in its print is another by now: it and its parts give way to the new ones at once. Where that goes on from picture to picture, as under a slider, the parts go, and come when it is over)
-    const again = !relaid, goesOn = again && nowMs() - changedAt < STOOD, wearOrWait = () => {
-      if (again && parts) parts.old = true;
-      if (settled && parts && !held && !goesOn && flat() && (again || !readsAs(as.cell, cell)) && lookOf(as) === look) { held = { as, wear }; coming = null; askedOf = []; partsSoon(); return; }
+    const again = !relaid, byRest = again && !parts && nowMs() - restAt < AS_IT_RESTS, goesOn = again && nowMs() - changedAt < STOOD, wearOrWait = () => {
+      if (again) { if (parts) parts.old = true; coming = null; askedOf = []; }
+      if (settled && parts && !held && !goesOn && flat() && (again || !readsAs(as.cell, cell)) && lookOf(as) === look) { held = { as, wear }; partsSoon(); return; }
       wear();
-      if (again && flat() && hand) partsSoon(STOOD);
+      if (again && flat() && hand) partsSoon(byRest ? RESTS : STOOD);
     };
-    if (again) changedAt = nowMs();
+    if (again && !byRest) changedAt = nowMs();
     // (while a hand slides the copies, the picture before this one is read where they lay then, and is right until this one comes)
     const asGood = !!as.cell.seen && !!worn?.cell.seen;
     // (a print that runs, in one canvas in WebGL with nothing over it: the card can lay it on the tile itself. The other prints are drawn anew where a hand has asked for another picture, and it is not to wait)
