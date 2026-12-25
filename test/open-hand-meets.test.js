@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apart, clock, drag, notches, openSheet, swipe } from './_open-hand-helpers.js';
 import { PLANES, apply } from '../src/three-planes.js';
+import { createPanDrift } from '../src/pan-drift.js';
 import { scene } from '../src/pattern.js';
 import { settle } from '../src/model.js';
 import { inv3 } from '../src/gl-math.js';
@@ -192,5 +193,19 @@ test('what a tile far out reads is painted from near the tile that the pattern i
       if (sig !== 'oo') assert.ok(places.length > 3, `${says}: ${places.length} marks`);
     }
     assert.ok(far > 40, `${says}: a hand has gone ${Math.acosh(far).toFixed(1)} units`);
+  }
+});
+
+test('a stroke that holds what lies open is no drift, wherever the eye is on its own way; and one that ends at the wall is none', () => {
+  // (the meter set the hand's places in the pane beside the Pattern's motion, and the rest of the eye's way lies between the two: each stroke on oo told of a drift, of 2 to 13 px a step, from its first step on.
+  // Found Fri 25 Dec 2026)
+  for (const [sig, tile, chart] of [['oo', 0, null], ['oo', 0.4, 'klein'], ['*642', 0.4, null], ['3333', 0.8, null], ['442', 0.5, null], ['532', 0.3, null]]) for (const [dx, dy] of [[200, 30], [520, 90]]) {
+    const S = openSheet(sig, { tile, chart }), told = [], drift = createPanDrift({ now: () => clock.now, frame: () => clock.now, emit: (kind, e) => { told.push([kind, e.driftPx]); return true; } }), says = `${sig} at ${tile}, ${dx} px`;
+    S.parts.meters.getPanDrift = () => drift;
+    const from = [40 + 600 - 60, 60 + 400 + 20];
+    drag(S, from, [from[0] + dx, from[1] + dy], { moves: 14, stay: 16 })(); S.frames(60);
+    const { samples, maxErrorPx } = drift.snapshot();
+    assert.ok(samples > 4 && maxErrorPx < 0.05, `${says}: ${samples} steps, the worst ${maxErrorPx} px off`);
+    assert.deepEqual(told, [], says);
   }
 });
