@@ -1484,6 +1484,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       meshDirty = true;
       if (cuff !== cuffTo) request();
     }
+    // (finer parts that go by and by: how much of them there is is told anew in each picture, torus-print.js)
+    if (torusUnfold?.partsGo) request();
     if (torusUnfold?.goes) {
       if (leftAt < 0) leftAt = at;
       const u = Math.min(1, Math.max(0, (at - leftAt) / LEAVES_MS));

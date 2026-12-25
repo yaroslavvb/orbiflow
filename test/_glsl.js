@@ -6,9 +6,10 @@
 //   listener(source)           -> { gl, told }: a card that does nothing but keep the uniforms that it is told, by name, as they stand (every one that the source declares is there, 0 at first)
 //   glsl(source, uniforms)     -> (name, ...values) -> what that function returns, of a void one what it hands out, by name; null where the pixel is discarded.  uniforms: those, and what else the functions read by name. A sampler is a function (at, dx, dy) -> [r, g, b, a]
 //   square(values)             -> a matrix to hand to such a function, of the numbers that uniformMatrix3fv is given
+//   beside(move, f)            -> what f() returns at a pixel, with how each value changes from that to the next one across and up (dFdx, dFdy): move(0) puts what is told there, move(1) and move(2) at those two, and f is run there first
 //
 // Numbers are numbers, vectors arrays, and a matrix is its columns one after the other, as uniformMatrix3fv has it. It knows what those functions need: loops and branches, swizzles, products of vectors and matrices, and the
-// built-in functions below. How a value changes from pixel to pixel (dFdx) is nothing here.
+// built-in functions below. How a value changes from pixel to pixel (dFdx) is nothing here, but in `beside`. A sampler says how large its picture is by its `size`.
 
 const MAT = Symbol('columns'), mat = (n, v) => Object.assign([...v], { [MAT]: n }), isVec = Array.isArray;
 const each = (f) => (...v) => { const n = Math.max(...v.map((x) => (isVec(x) ? x.length : 0))); return n ? Array.from({ length: n }, (_, i) => f(...v.map((x) => (isVec(x) ? x[i] : x)))) : f(...v); };
@@ -23,11 +24,19 @@ function times(a, b) {
 }
 const vec = (n) => (...v) => { const l = v.flat(); return l.length === 1 ? Array(n).fill(l[0]) : l.slice(0, n); };
 const madeOf = (n) => (...v) => { const l = v.flat(); return mat(n, l.length === 1 ? Array.from({ length: n * n }, (_, i) => (i % (n + 1) ? 0 : l[0])) : l); };
+const level = each(() => 0); let slope = level;
+export function beside(move, f) {
+  try {
+    const heard = [0, 1, 2].map((n) => { const l = []; move(n); slope = (x) => { l.push(x); return level(x); }; f(); return l; }); let i = 0;
+    move(0); slope = (x, way) => { const k = i++, a = heard[0][k], b = heard[way][k]; return b === undefined ? level(x) : each((p, q) => q - p)(a, b); };
+    return f();
+  } finally { slope = level; }
+}
 const OWN = {
   float: (x) => +(isVec(x) ? x[0] : x), int: (x) => Math.trunc(+x), vec2: vec(2), vec3: vec(3), vec4: vec(4), mat2: madeOf(2), mat3: madeOf(3), dot, length, distance: (a, b) => length(each((x, y) => x - y)(a, b)),
   abs: each(Math.abs), min: each(Math.min), max: each(Math.max), floor: each(Math.floor), sqrt: each(Math.sqrt), log: each(Math.log), exp: each(Math.exp), pow: each(Math.pow), sin: each(Math.sin), cos: each(Math.cos), atan: each((y, x = 1) => Math.atan2(y, x)),
   fract: each((x) => x - Math.floor(x)), clamp: each((x, a, b) => Math.min(b, Math.max(a, x))), mix: each((a, b, t) => a + (b - a) * t), step: each((a, x) => +(x >= a)), smoothstep: each(smooth), normalize: (a) => { const l = length(a); return a.map((v) => v / l); },
-  dFdx: each(() => 0), dFdy: each(() => 0), texture: (s, at) => s(at), textureGrad: (s, at, dx, dy) => s(at, dx, dy),
+  dFdx: (x) => slope(x, 1), dFdy: (x) => slope(x, 2), textureSize: (s) => s.size, texture: (s, at) => s(at), textureGrad: (s, at, dx, dy) => s(at, dx, dy),
 };
 const DISCARD = Symbol('discard'), RETURN = Symbol('return'), BREAK = Symbol('break'), CONTINUE = Symbol('continue');
 const TYPE = /^(?:void|bool|int|float|vec[234]|mat[23])$/, ORDER = [['||'], ['&&'], ['==', '!='], ['<', '>', '<=', '>='], ['+', '-'], ['*', '/']], PLACE = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 };

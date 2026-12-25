@@ -23,7 +23,7 @@ import { featuresOf } from './model.js';
 import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
 import { createStand, meshOff } from './open-landed.js';
-import { PARTS, WORN, inkOf } from './open-picture.js';
+import { FINER, PARTS, WORN, inkOf } from './open-picture.js';
 import { PRINT_TONE } from './unfold-look.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -394,22 +394,27 @@ vec4 skinTile() {
   else if (uBare > 0.) printed = mix(1., c.a, uBare);
   return c;
 }
-/** What the picture has at the place p of the plane or the disc, off its finer parts where they reach: the finest lies over the others, and by the border of each what lies under it comes in again, in the end the picture itself. */
+/** So many px of a picture lie along one of the screen's, the way that it is drawn out most: a and b are the ways that its place goes to the next one across and up, in px of the picture (open-picture.js, sightOf: one over soft). */
+float along(vec2 a, vec2 b) { float s = dot(a,a) + dot(b,b), d = a.x*b.y - a.y*b.x; return sqrt(.5*max(0., s - sqrt(max(0., s*s - 4.*d*d)))); }
+/** What the picture has at the place p of the plane or the disc, off its finer parts where they reach: the finest lies over the others, and by the border of each what lies under it comes in again, in the end the picture itself.
+    Where they are parts of the picture before this one each is seen where it is finer than this one. */
 vec4 finely(vec4 there, vec2 p, vec2 at) {
   if (uParts == 0) return there;
+  float own = 0.;
   if (uPartsLens != 0.) {
     if (uFrame.z == 0.) at = (vec3(p,1.) * uPartsFrom).xy;
-    else { float r = uFrame.z*dot(p,p); vec3 q = vec3(2.*p,1.+r) * uPartsFrom; at = laidIn(q.xy/(q.z + 1. - r), uPartsLens); }
+    else { vec2 px = vec2(textureSize(uTorus, 0)); own = along(dFdx(at)*px, dFdy(at)*px); float r = uFrame.z*dot(p,p); vec3 q = vec3(2.*p,1.+r) * uPartsFrom; at = laidIn(q.xy/(q.z + 1. - r), uPartsLens); }
   }
   // (how it changes from pixel to pixel is taken here, before one pixel goes another way than the next)
   vec2 ax = dFdx(at), ay = dFdy(at);
-  float left = 1., outward = distance(at, vec2(.5));
+  float left = 1., outward = distance(at, vec2(.5)), side = own > 0. ? float(textureSize(uFine, 0).x)*uPartsIn.x : 0.;
   vec4 seen = vec4(0.);
   for (int i = 0; i < uParts; i++) {
     mat2 by = mat2(uPartBy[i]);
     vec2 d = at - uPartAt[i].xy, q = by*(d - uPartsIn.zw*floor(d + .5));
     float has = left*(1. - smoothstep(${WORN[0]}, ${WORN[1]}, max(abs(q.x), abs(q.y))));
     if (uPartEnds[i].y > 0.) has *= 1. - smoothstep(uPartEnds[i].x, uPartEnds[i].y, outward);
+    if (own > 0.) has *= smoothstep(${FINER[0].toFixed(2)}, ${FINER[1].toFixed(2)}, along((by*ax)*side, (by*ay)*side)/own);
     if (has <= 0.) continue;
     seen += has*textureGrad(uFine, (uPartAt[i].zw + .5 + q)*uPartsIn.xy, (by*ax)*uPartsIn.xy, (by*ay)*uPartsIn.xy);
     left -= has;
@@ -725,7 +730,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     }
     if (f.full) {
       const gone = past ? 1 - comes : frame.gone > 0 ? frame.gone : 0;
-      if (past) { gl.uniform1i(u.uSheet, 0); copiesOver(1, shape.copies, false); gl.uniform1i(u.uSheet, 1); gl.depthMask(true); put(u.uSource, plain ? I3 : f.read); motif(shape.turns ? 0.5 : 0, NONE); }
+      if (past) { gl.uniform1i(u.uSheet, 0); copiesOver(1, shape.copies, false); gl.uniform1i(u.uSheet, 1); gl.depthMask(true); put(u.uSource, plain ? I3 : f.read); partsFrom(I3, I3); motif(shape.turns ? 0.5 : 0, NONE); }
       if (gone) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, gone); }
       if (worn) {
         wear.from(u, skinStart(wear.rule, product(shape.home ?? I3, undo(f.camera))));
