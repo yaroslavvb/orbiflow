@@ -6,7 +6,7 @@
 //   lookOf(hash, model, opts)   the same words read back
 
 import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
-import { printedShape } from './printed-shapes.js';
+import { homeShape, printedShape } from './printed-shapes.js';
 import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf } from './model.js';
 import { build, layoutToken } from './figure-layout.js';
 import { chartOf } from './chart.js';
@@ -232,7 +232,8 @@ export function lookOf(hash, model, opts) {
     scrollFrame: model.kind === 'H' || (model.kind === 'E' && !model.euclid) ? readScrollFrame(q.get('sf')) : null,
     theta: Array.from({ length: n }, (_, f) => (Number.isFinite(a[f]) ? a[f] : 0)),
     eye: (eye.length === 3 || eye.length === 4) && eye.every(Number.isFinite) ? { az: eye[0], el: clamp(eye[1], -Math.PI / 2, Math.PI / 2), zoom: clamp(eye[2], 0.45, 3.5), roll: eye.length === 4 ? eye[3] : 0 } : { ...eye0 },
-    unpainted: !!printedShape(model) && (q.get('coat') === 'plane' || q.get('coat') === 'plain' || q.get('print') === 'plane' || q.get('print') === 'plain'),
+    // (a surface that is cut another way than it opens has its shape only when that is made, page-body.js: it is asked for the one it opens with. Till Thu 24 Dec 2026 333∗ and oo, cut and in Plain, came back in their print)
+    unpainted: !!(printedShape(model) || homeShape(model)) && (q.get('coat') === 'plane' || q.get('coat') === 'plain' || q.get('print') === 'plane' || q.get('print') === 'plain'),
     sv: /^[a-z][a-z0-9-]{0,23}$/.test(q.get('sv') || '') ? q.get('sv') : '',
     g: q.get('g') || '',
     s: q.get('s') || '',
