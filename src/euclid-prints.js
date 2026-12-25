@@ -108,6 +108,14 @@ function directionsOf(key) {
   return weaveDirections.get(key);
 }
 
+/**
+ * 22∗ and 22× open with the way along one side of their cell twice as long as the other, past the last band (CUT): the Weave was of bands
+ * that run side by side, with nothing that crosses them. There both sides have a band as wide as the first one's (`whole`), at every
+ * Length, as page-weave.js, looseWeave, takes the next line in where a hyperbolic surface shows one alone. The other wallpapers open with
+ * four ways and more.
+ */
+const LONG_CELLS = new Set(['22*', '22x']);
+
 export function weaveEuclid(st, opts = {}) {
   const m = modelOfEuclid(st);
   const CUT = opts.CUT || 1.9, FADE0 = opts.FADE0 || 1.35, MARGIN = opts.MARGIN === undefined ? 0.2 : opts.MARGIN, W0 = opts.W0 || 0.055;
@@ -150,8 +158,8 @@ export function weaveEuclid(st, opts = {}) {
     for (let b = a === 0 ? 1 : -B; b <= B; b++) {
       if (gcd(a, b) !== 1) continue;
       const v = [a * v1[0] + b * v2[0], a * v1[1] + b * v2[1]];
-      const len = Math.hypot(v[0], v[1]);
-      if (len <= far) {
+      const len = Math.hypot(v[0], v[1]), whole = LONG_CELLS.has(m.key) && (a === 0 || b === 0);
+      if (len <= far || whole) {
         // Spacing between parallel bands in the orbifold's tiling
         const sub = m.pgOrder >= 6 ? 2 : m.pgOrder >= 4 ? 2 : 1;
         list.push({
@@ -159,14 +167,14 @@ export function weaveEuclid(st, opts = {}) {
           layer: axes ? axes.findIndex(([p, q]) => (a * q - b * p) % 7 === 0) : null,
           cut: st.key === 'o' && a === 1 && b === 0 ? 1 : undefined,
           v, step: D / (sub * len),
-          born: false, lost: false,
+          born: false, lost: false, ...(whole ? { whole } : null),
         });
       }
     }
   }
   list.sort((p, q) => p.len - q.len);
   const lmin = list.length ? list[0].len : 1;
-  const kept = list.filter((c) => c.len <= reach * lmin * (1 + 1e-9));
+  const kept = list.filter((c) => c.whole || c.len <= reach * lmin * (1 + 1e-9));
   kept.forEach((c, idx) => { c.color = PARTS[c.layer ?? (idx % PARTS.length)]; });
   // Keep the mathematical list shortest first, independent of the painter.
   const drawOrder = axes && kept.map((_, i) => i).sort((i, j) => kept[i].layer - kept[j].layer);
@@ -190,7 +198,7 @@ export function linesWeaveEuclid(st, W, R = 4) {
   W.classes.forEach((_, i) => {
     const k = W.drawOrder ? W.drawOrder[i] : i, cls = W.classes[k];
     const x = cls.len / W.lmin;
-    const half = W.W0 * (1 - smooth((x - W.fade0) / (W.cut - W.fade0)));
+    const half = cls.whole ? W.W0 : W.W0 * (1 - smooth((x - W.fade0) / (W.cut - W.fade0)));
     if (!(half > 0)) return;
 
     if (W.frieze) {
