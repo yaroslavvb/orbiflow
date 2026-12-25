@@ -138,21 +138,24 @@ test('o that two fingers turn is turned once, and its tile is the one that it wa
   assert.ok(S.told.cell.seen && S.told.cell.key !== torusCell(S.m, 'pebbles').key, 'its picture is the one that was there as the hand came');
 });
 
-test('home again from two fingers’ turn the tile of o stands as it stood, in a print that is a rule too; and so it does in the page that a link opened', () => {
-  // (in the Quotient nothing is painted that would have said so: by a turn of 46 degrees it stayed turned by three, and in the link's page by all of them, as long as Unfold stood open. Found Fri 25 Dec 2026)
-  for (const kind of ['quotient', 'pebbles', 'chain']) for (const tile of [0, 0.5]) for (const linked of [false, true]) {
-    const S = sheet('o', tile, { kind }), says = `${kind} at ${tile}${linked ? ', from a link' : ''}`, was = [...S.told.shape.basis], { home } = S.told.cell;
-    if (linked) {
+test('home again from two fingers’ turn the tile of o stands as it stood, in a print that is a rule and under Plain too; and so it does in the page that a link opened, or where he has taken another print under the hand', () => {
+  // (in the Quotient nothing is painted that would have said so: by a turn of 46 degrees it stayed turned by three, and in the link's page by all of them, as long as Unfold stood open. And so it did under Plain, where that was
+  // taken while it was turned. Found Fri 25 Dec 2026)
+  const MODES = { quotient: {}, pebbles: {}, chain: {}, plain: { mode: 'plane' } }, close = (a, b, say) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-9, `${say}: ${a}, and not ${b}`));
+  for (const [name, how] of Object.entries(MODES)) for (const tile of [0, 0.5]) for (const then of ['', 'link', 'plain', 'quotient', 'pebbles']) {
+    const says = `${name} at ${tile}${then && `, then ${then}`}`, take = (S) => { if (!then || then === 'link') return; S.page.print.unpainted = then === 'plain'; if (then !== 'plain') S.page.print.kind = then; S.parts.print.syncTorus(true, true, true); S.frames(3); };
+    // (another print may have a repeat of another size: with no hand it is the one to come to)
+    const [N, S] = [0, 1].map(() => sheet('o', tile, { kind: how.mode ? 'quotient' : name, ...how })); take(N);
+    if (then === 'link') {
       // (as page-load.js has it: the hand's part is put, and then the print is laid on the figure once more)
       S.parts.openHand.put({ by: mul(rot(0.8), [1, 0, 0.3, 0, 1, -0.2, 0, 0, 1]), zoom: null, off: null });
       S.parts.print.syncTorus(true, true, true); S.frames(3);
-    } else { twoFingers(S, [at(-90, 0), at(90, 0)], [at(-60, -70), at(70, 60)])(); S.frames(60); }
+    } else { twoFingers(S, [at(-90, 0), at(90, 0)], [at(-60, -70), at(70, 60)])(); S.frames(60); take(S); }
     assert.ok(Math.abs(Math.atan2(S.m.st.view[3], S.m.st.view[0])) > 0.5 && S.print.hand, says);
-    S.told.shape.basis.forEach((v, i) => assert.ok(Math.abs(v - was[i]) < 1e-9, `${says}: under the hand its sides are its own`));
+    close(S.told.shape.basis, N.told.shape.basis, `${says}: under the hand the sides of its tile are its own`);
     S.parts.openHand.comeBack(); S.frames(80);
     assert.equal(S.print.hand, null, says);
-    S.told.shape.basis.forEach((v, i) => assert.ok(Math.abs(v - was[i]) < 1e-9, `${says}: its sides are ${S.told.shape.basis}, and they were ${was}`));
-    S.told.cell.home.forEach((v, i) => assert.ok(Math.abs(v - home[i]) < 1e-9, `${says}: and so is the repeat that the closed one wears as it folds up`));
+    close(S.told.shape.basis, N.told.shape.basis, `${says}: home, the sides of its tile`); close(S.told.cell.home, N.told.cell.home, `${says}: and the repeat that the closed one wears as it folds up`);
   }
 });
 
