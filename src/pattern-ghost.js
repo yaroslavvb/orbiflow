@@ -68,6 +68,9 @@ export function createPatternGhost({
   /** The ghosts of a picture in motion: its step against what of the step its shutter had open, and against the marks that ride sharp over it. */
   function frame(f) {
     const { t, dtMs, m, disc, fluid, fstate, box, camMotion, stepPx, blurNow, isFluidNow } = f;
+    // (what lies open on the stage is what the hand slides for the eye, and the stage's ghosts are counted by itself: surface-ghost.js. The Pattern stands
+    // behind it, out of sight and with no shutter, and its step there was a severe ghost in nine pictures of ten)
+    if (f.slid) return;
     if (!camMotion || !(fstate.zoomChanged || (fstate.didMove && stepPx > 0.1))) return;
     const waves = isFluidNow && fluid.isWaves?.() ? readWavesGl(fluid) : null;
     const bInfo = (getPaneBridge().on && getPane()?.state().glInfo) || waves?.wBlur || disc.blurInfo?.();

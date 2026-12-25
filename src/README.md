@@ -37,7 +37,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | **The pattern** | |
 | `page-disc.js`, `page-fluid.js` | the engines `disc.js` and `fluid-loop.js`, as the page has them |
 | `page-charts.js`, `page-views.js` | another chart is taken; the views' key and its list (`views-stand.js`, `view-list.js`), and the aim of a surface with an open funnel (`funnel-aim.js`) |
-| `page-camera.js`, `page-places.js`, `page-pick.js` | the pattern is moved, turned and zoomed; home and the places Reload goes to (`place-target.js`); what stands under a point |
+| `page-camera.js`, `page-open-hand.js`, `page-places.js`, `page-pick.js` | the pattern is moved, turned and zoomed; the same hand on what Unfold has laid open, from the flat tile on (`open-hand.js`), and how far it may take that (`open-wall.js`); home and the places Reload goes to (`place-target.js`); what stands under a point |
 | `page-play.js` | Play, as the page has it (`play-controller.js`) |
 | `page-print.js`, `page-print-menu.js` | another print is taken (`print-apply.js`); the list of prints, and each print's own settings (`print-settings.js`) |
 | `page-figures.js`, `page-copies.js` | the figures at the features; the Scrolls, the Clocks and Draw, which have a canvas of their own |
@@ -127,7 +127,8 @@ The largest engine, some hundred and forty files, from the page down to the card
   throws.
 - **A question about the state** that two files ask: `page-ask.js`.
 - **Something an address says**: written in `page-address.js`, `fullAddress`, and read back in `lookOf`; taken up by a
-  step of `page-load.js`.
+  step of `page-load.js`. What is put to the picture is put before the first one is drawn (`page-open-hand.js`, `put`), and
+  what the page then writes is the same words again.
 - **A choice by device, by level or by chart**: in a `plan-*.js` or `device-profile.js`, never in an engine
   (`test/by-case.test.js` counts the ones that are left).
 - **A program of the fluid**: in the table of the engine that draws with it, with what it draws into beside it (`into`, by the

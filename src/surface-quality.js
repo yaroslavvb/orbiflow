@@ -64,6 +64,17 @@ export function createSurfaceQuality({
     });
   }
 
+  /** What lies open, flat, and goes so many CSS px in one picture though nothing has moved it, has leapt: a pop, which no look at 32 px of the picture would tell. */
+  const LEAP_PX = 2;
+  let stood = null;
+  /** What moves it is a move or a zoom of the Pattern, by a hand, its run, a key or on the way back (page-open-hand.js), or the way of Unfold. */
+  function watchLeap(t, slid, ownWay) {
+    const was = stood, view = page.view.m?.st?.view, zoom = page.view.patZoom;
+    stood = slid && { view, zoom };
+    if (!was || !slid || ownWay || was.view !== view || was.zoom !== zoom || slid.away || !(slid.wentPx > LEAP_PX)) return;
+    fidelity.noteLocalFigurePop({ t, channel: 'layout', score: slid.wentPx, thresh: LEAP_PX, px: slid.wentPx, source: 'surface' });
+  }
+
   let journey = null;
   /** Has the printed donut opened or closed since this was last asked? Unfold leads it there, and the Surface draws it (surface-guest.js). */
   function isUnfolding() {
@@ -76,7 +87,7 @@ export function createSurfaceQuality({
    * The Surface's own look, after its own draw: a decomposed view can show both panes. `step`: how far its camera went since the
    * picture before (surface-ghost.js).
    */
-  function look({ t, m, stage, shown2Now, fstate, slidingNow }, step) {
+  function look({ t, m, stage, shown2Now, fstate, slidingNow, slid = null }, step) {
     handleSample = null;
     if (guests.active() || isPageHiddenNow()) {
       if (!shown2Now) clearSurfaceProbe();
@@ -86,15 +97,17 @@ export function createSurfaceQuality({
     // (the picture moves with the figure as well as with the eye. Until Wed 23 Dec 2026 the eye alone was asked: a printed figure on its way
     // through Unfold, played or under its slider, was looked at as one at rest is, twice a second, and judged as one. A fifth of all the
     // pops that his devices counted from 22 Dec on came of it)
-    const does = stage?.loopState?.(t), turning = !!does?.animating, moving = isUnfolding() || turning || !!does?.shaping;
-    if (!turning && (stage?.handleStats || stage?.cutBandInfo) && handleTimer === null) handleTimer = setTimeout(checkHandles, 100);
+    // (and where it lies open flat no eye turns it, though a hand is down on it: the hand slides it, and stands still)
+    const does = stage?.loopState?.(t), turning = !slid && !!does?.animating, ownWay = isUnfolding() || !!does?.shaping, slides = slid?.stepPx > 0, moving = ownWay || turning || slides;
+    watchLeap(t, slid, ownWay);
+    if (!(turning || slides) && (stage?.handleStats || stage?.cutBandInfo) && handleTimer === null) handleTimer = setTimeout(checkHandles, 100);
     fidelity.observeSurfaceAlias(stage, t, isDark(), () =>
       stage === getStage() && m === page.view.m && isShown3() && !guests.active() && !isPageHiddenNow());
     if (!shown2Now) {
-      // (what moves and not by its camera, as the donut that opens, moves by itself to the meter: nobody says how far it went)
-      const zooming = step?.zoomPx > 0.1, bySelf = moving && !(step?.stepPx > 0.05) && !zooming && !slidingNow;
+      // (what moves and not by its camera, as the donut that opens, moves by itself to the meter: nobody says how far it went. Nor does anybody where Unfold goes on under a hand that slides it)
+      const { stepPx, zoomPx } = slid ?? step ?? {}, zooming = zoomPx > 0.1, bySelf = !slidingNow && (slid ? ownWay : moving && !(stepPx > 0.05) && !zooming);
       maybeScheduleSurfaceProbe({
-        moving, drawn: true, t, stepPx: step?.stepPx, zooming, sliding: slidingNow, alive: !!(fstate.fluidRunning || fstate.hadPhase || bySelf),
+        moving, drawn: true, t, stepPx, zooming, sliding: slidingNow, alive: !!(fstate.fluidRunning || fstate.hadPhase || bySelf), flat: !!slid, mayBeEmpty: () => !!slid?.bare,
       });
     }
   }

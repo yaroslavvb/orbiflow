@@ -101,6 +101,8 @@ function makeControllerFor(sig, overrides = {}) {
     setChartKind: (c) => { chartKind = c; },
     setSphereChart: (c) => { sphereChart = c; },
     setModel: (s) => { m = makeModel(parseSignature(s)); },
+    /** A hand slides the hyperbolic plane by S (page-camera.js, moveStep). */
+    slides: (S) => { shift(m, S); gone = mul(S, gone); ctrl.ride(S); },
     sight,
   };
 }
@@ -242,6 +244,34 @@ test(`Play waits while the pattern is out of sight and goes on from where it sto
       assert.deepEqual(sight.events.filter((e) => e[0] === 'play'), [['play', 'on']], sig);
     }
   }
+});
+
+test('Play that waited while a hand slid the plane, on what Unfold has laid open, takes a line of the pattern as it stands by then; and the one that it had where none did', () => {
+  // (the line of its way is told in the picture. A slide of it while Play waits is told to nobody, and it went on along what was no line of the pattern any more)
+  const S = mul(tx(0.9), rot(0.8)), normal = (F) => [F[1], F[4], F[7]], one = (a, b) => [1, -1].some((s) => a.every((v, i) => Math.abs(v - s * b[i]) < 1e-6 * (1 + Math.abs(v)))), ms = 1000 / 60;
+  for (const sig of ['3333', '2223', 'oo', '333x']) for (const slid of [true, false]) {
+    const { ctrl, sight, slides } = makeControllerFor(sig), says = `${sig}${slid ? ', slid' : ''}`;
+    ctrl.goOn(true, Infinity, 0.9);
+    for (let i = 0; i < 24; i++) ctrl.stepPlay(1000 + i * ms, ms);
+    const was = ctrl.getPlay(), F = was.F.slice(), { v } = was;
+    sight.shown = false; ctrl.sightChanged();
+    assert.equal(ctrl.isWaiting(), true);
+    if (slid) slides(S);
+    sight.shown = true; ctrl.sightChanged();
+    const q = ctrl.getPlay();
+    assert.equal(q, was, `${says}: the same slide goes on`);
+    ctrl.stepPlay(3000, ms);
+    if (!slid) { assert.ok(one(normal(q.F), normal(F)) && !q.anew, says); continue; }
+    // (it is one of the pattern's lines, near the middle, and not the old one where that lay on the screen)
+    const goes = q.blend ? q.blend.F1 : q.F, line = ctrl.goLine();
+    assert.ok(q.anew > 0 && one(normal(goes), normal(line.F)), `${says}: it goes along ${normal(goes).map((x) => x.toFixed(3))}, and the pattern's own line is ${normal(line.F).map((x) => x.toFixed(3))}`);
+    assert.ok(!one(normal(goes), normal(F)), says); assert.equal(q.v, v, `${says}: at its pace`);
+  }
+  // (in the half-plane too, where a line is taken by being brought upright)
+  const { ctrl, sight, slides, setChartKind } = makeControllerFor('3333', { chartKind: 'uhp' });
+  setChartKind('uhp'); ctrl.goOn(true); for (let i = 0; i < 24; i++) ctrl.stepPlay(1000 + i * ms, ms);
+  sight.shown = false; ctrl.sightChanged(); slides(S); sight.shown = true; ctrl.sightChanged(); ctrl.stepPlay(3000, ms);
+  assert.ok(ctrl.getPlay().anew > 0);
 });
 
 test('a frame drawn without the pattern sets Play aside too; pressed while it waits, Play is off and stays off; and the next press takes its line up again', () => {

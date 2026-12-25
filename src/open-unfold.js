@@ -7,12 +7,13 @@
 //   makeOpen(model, pole)              in steps (in-steps.js): all that takes long. pole: on a hyperbolic surface, which disc it opens into (disc-pole.js): 1 Poincaré's, 0 Klein's
 //   makeSome(model, ms, pole)          so many ms of it, for the surface as it is now -> is there more to make
 //   openOf(model, pole)                what was made; null where the surface has none; undefined while it is not made
-//   openShape(model, w, same, pole)    the shape for the printed pass, of the closed one `w` (printed-unfold.js), or null. same: is the pattern the same in every copy of the
+//   openShape(model, w, same, pole, hand)  the shape for the printed pass, of the closed one `w` (printed-unfold.js), or null. hand: what a hand has done with it since it lay flat (open-hand.js), or null. same: is the pattern the same in every copy of the
 //        tile (torus-print.js, alike)? true, false, or asked of each motion that carries one to another. As those of printed-unfold.js, and
 //        alike     the answer, for all the copies
 //        pole      the disc it opens into
 //        opens     it opens in its own figure's place: centre, out (gl3-printed.js, `sizeOf`)
 //        near      from a place of the tile to where it lies in the pattern as that is looked at; seenIn(cell): to where it lies in the picture that the cell tells of
+//        goes      the same as near but for what a hand has done: there the eye's own way over the copies ends
 //        tall      how far the open tile goes down and up from its middle in the picture (printed-unfold.js, clearOf)
 //        from, wide, reach   where a picture of the tile alone is seen from, and how far the tile reaches in it; broad: and in the disc it opens into
 //        side      1 the front of its triangles is the figure's outside, 2 its inside; faces: on a surface with one side, which of them are outside as it is shut (open-faces.js);   turns: copies of it come over a mirror, or slid along one, and show the other
@@ -46,7 +47,7 @@ import { cloneState } from './tree.js';
 import { wrapPi } from './gl-math.js';
 import { ORIGIN, rot, unitPt } from './hyp.js';
 import { seenFar } from './disc-pole.js';
-import { COPIES_S, SETS_OFF, flatCamera, flatCopies, secondsOf, setOff } from './open-flat.js';
+import { COPIES_S, SETS_OFF, flatCamera, flatCopies, secondsOf, setOff, slidAway } from './open-flat.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -343,22 +344,26 @@ function beyondAt(o, mid) {
   return o.bare?.mesh ?? null;
 }
 
-export function openShape(model, w, same = true, pole = 1) {
+export function openShape(model, w, same = true, pole = 1, hand = null) {
   const o = openOf(model, pole);
   if (!o || !w) return null;
-  const { st } = model, H = o.plane.kappa > 0, S = o.plane.kappa < 0, home = homeOf(o, model, w);
-  if (!home) return null;
+  const { st } = model, H = o.plane.kappa > 0, S = o.plane.kappa < 0, own = homeOf(o, model, w);
+  if (!own) return null;
   // (the tile is carried onto the copy that has least to go: of those that have the print as the tile has it)
-  const from = o.plane.inv(home), keeps = typeof same === 'function' ? (g) => same(mul(mul(home, g), from)) : () => same, one = o.ways.every(({ g }) => keeps(g)), steps = one ? o.steps : o.steps.filter(keeps);
-  const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, near = H ? nearestCopy(V, steps, stand, one ? o.nearBy : steps) : S ? nearestOn(V, steps, stand) : nearestFlat(V, steps, [0, 0], 0), turn = H ? turnIn(near) : S ? turnOn(near) : Math.atan2(near[3], near[0]);
+  const back = o.plane.inv(own), keeps = typeof same === 'function' ? (g) => same(mul(mul(own, g), back)) : () => same, one = o.ways.every(({ g }) => keeps(g)), steps = one ? o.steps : o.steps.filter(keeps);
+  // (goes: how the tile lies in the pattern where the eye's own way ends. Where a hand has moved the picture on that way, that is the pattern as it stood before the hand: open-hand.js)
+  const V = mul(st.view, own), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, goes = hand ? hand.goes : H ? nearestCopy(V, steps, stand, one ? o.nearBy : steps) : S ? nearestOn(V, steps, stand) : nearestFlat(V, steps, [0, 0], 0), turn = H ? turnIn(goes) : S ? turnOn(goes) : Math.atan2(goes[3], goes[0]);
+  const near = hand ? mul(hand.by, goes) : goes;
+  // (home: the tile's own place in the pattern with the view taken off. Where another picture lies on every copy, that is the copy which is open: after a hand the page may stand on another one)
+  const home = hand && !one ? mul(o.plane.inv(st.view), near) : own, from = home === own ? back : o.plane.inv(home);
   const shape = {
-    id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, faces: o.faces, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => one,
+    id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, faces: o.faces, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, goes, alike: () => one,
     flat: o.flat, fine: o.fine(), copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
     from, wide: o.wide, broad: o.broad, reach: o.reach, tall: tallOf(o, turn), seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };
   /** The place of the plane that lies in the pane's middle: where he has the picture, `mid` of the disc; else the disc's own middle. */
   const paneMiddle = (mid) => (mid ? apply(o.plane.inv(near), mid) : [-near[6], -near[7], near[8]]);
-  if (H) return { ...shape, view: near, whole: (mid) => (o.left ? o.copies : o.copies.about(paneMiddle(mid))), net: (mid) => (o.left ? null : o.copies.net(paneMiddle(mid))), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, beyond: (mid) => beyondAt(o, paneMiddle(mid)) };
-  if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };
-  return { ...shape, view: near, camera: flatCamera(o.size, near, turn, !!o.left) };
+  if (H) return { ...shape, view: near, whole: (mid) => (o.left ? o.copies : o.copies.about(paneMiddle(mid))), net: (mid) => (o.left ? null : o.copies.net(paneMiddle(mid))), camera: (tile) => discView(goes, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, goes[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, beyond: (mid) => beyondAt(o, paneMiddle(mid)) };
+  if (S) return { ...shape, view: near, camera: (tile) => globeView(goes, ease(tile / LANDS[-1])) };
+  return { ...shape, view: near, camera: flatCamera(o.size, goes, turn, !!o.left), ...(hand && { whole: (_, border) => slidAway(o.copies, near, border) }) };
 }

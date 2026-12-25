@@ -21,10 +21,10 @@
 //
 //   --sample (default)  fourteen walks (tools/lib/page-twin/sample.mjs) that reach every geometry, each family of prints, a
 //                       change of chart, Play, a cut, Zip it up and Unfold, the ball, late frames, a phone and an iPad
-//   --full              all of them: fifty addresses under a hand drawn from a seed (tools/lib/page-twin/walks.mjs) and the
+//   --full              all of them: sixty addresses under a hand drawn from a seed (tools/lib/page-twin/walks.mjs) and the
 //                       tours, each through one part of the page on purpose (tours.mjs)
 //   --filter <text>     only the walks whose name or address holds the text (of all of them, unless --sample is given too)
-//   --seed <n>          another hand over the same fifty addresses (default 1)
+//   --seed <n>          another hand over the same sixty addresses (default 1)
 //   --jobs <n>          pages at once, each in a thread of its own of about 300 MB (default 4)
 //   --show <n>          how many of those that part are played again and shown whole (default 3)
 //   --keep <dir>        the logs stay: <dir>/<walk>.a.log and .b.log

@@ -40,7 +40,9 @@ const EVEN_SPARE = 2.5, MOTION_SPARE = 1.5, FAR_PX = 120;
 // has a longer blur, reads lighter, and fuller of ink and colour, where its light is the same to a thousandth (237's Weave as a
 // wheel begins, measured on Thu 24 Dec 2026: .0238 of white in every picture, and by the stored values .093, .110, .119). Of 230
 // such pairs of pictures, of every print, 224 went that way. This part of a measure may be the shutter's for each e-fold of the
-// pace, which counts from so many px on, and so much at most. (The Surface is a shaded body and not thin lines: a quarter of it)
+// pace, which counts from so many px on, and so much at most. (The Surface is a shaded body and not thin lines: a quarter of it.
+// But where it lies open flat it is the pattern's own lines again, and a hand slides them: of 22 slides stopped at once from 45 px a
+// picture the meter called 8 to 10 a step of colour, on Fri 25 Dec 2026)
 const SHUTTER = 0.4, SHUTTER_FROM_PX = 6, SHUTTER_MOST = 0.5, OF_SURFACE = 0.25;
 // By how much the mean light of the picture steps to be seen: this part of it, and so much of white at least.
 const LIGHT_STEP = 0.05, LEAST_LIGHT = 0.01;
@@ -88,9 +90,10 @@ export function createFidelityTracker({
   const onPopCb = typeof onPop === 'function' ? onPop : null;
   const onAnomalyCb = typeof onAnomaly === 'function' ? onAnomaly : null;
 
-  // What `pops` counts: 2, the pictures that step out of their own motion. Until Thu 24 Dec 2026 it was 1, whatever was another
-  // than it had been some pictures before, and uneven steps of the camera with them. An episode carries the number, as it does the skips'.
-  const popRule = 2;
+  // What `pops` counts: 3, the pictures that step out of their own motion. Until Thu 24 Dec 2026 it was 1, whatever was another
+  // than it had been some pictures before, and uneven steps of the camera with them; and that day 2, with the fingers that caught a
+  // flick of a fluid's print among them (fidelity-gl.js). An episode carries the number, as it does the skips'.
+  const popRule = 3;
   let generation = 0, pops = 0, popSeq = 0, nearSeq = 0, anomalySeq = 0, lastPopAt = -Infinity;
   const events = [], nearMisses = [], anomalies = [], lastAnomalyAt = new Map();
   let reportedPop = 0, reportedAnomaly = 0, reportWorstPpt = null;
@@ -425,10 +428,10 @@ export function createFidelityTracker({
     const dL = sumW > 0 ? Math.sqrt(sumL2 / sumW) : 0;
     const dHF = sumW > 0 ? Math.sqrt(sumHF2 / sumW) : 0;
     const dFine = sumW > 0 ? Math.sqrt(sumFine2 / sumW) : 0;
-    const speed = Math.max(0, meta.speedPx || 0);
-    const compSpeed = meta.zooming ? (Math.max(0, meta.flowPx ?? 0) + 0.12 * Math.max(0, speed - (meta.flowPx ?? 0))) : speed;
+    const { speedPx: speed, flowPx, shuttering, uneven } = meta.pair;
+    const compSpeed = meta.zooming ? flowPx + 0.12 * Math.max(0, speed - flowPx) : speed;
     const isQualityHint = QUALITY_HINT_RE.test(meta.causeHint || '');
-    const shutterMix = meta.shuttering ? (isQualityHint ? 1 : (0.65 + 0.35 * clampVal((speed - 5) / 10, 0, 1))) : 0;
+    const shutterMix = shuttering ? (isQualityHint ? 1 : (0.65 + 0.35 * clampVal((speed - 5) / 10, 0, 1))) : 0;
     const usual = (meta.sliding ? 1.85 : 1.0) + 0.028 * compSpeed + 0.24 * shutterMix;
     const denom = isQualityHint ? (meta.sliding ? 1.4 : 1.0) + 0.012 * Math.min(compSpeed, 25) + 0.12 * shutterMix : usual;
     const change = Math.max(dL * 2.2, dHF * (1.1 - 0.45 * shutterMix), dFine * ((isQualityHint ? 1.25 : 1.05) - (isQualityHint ? 0.40 : 0.50) * shutterMix));
@@ -456,7 +459,7 @@ export function createFidelityTracker({
         return;
       }
     }
-    batches.push({ t: nowT, change, denom, usual, score, thresh, kind, fields, known: isQualityHint, moving: Boolean(meta.moving), judged: false });
+    batches.push({ t: nowT, change, denom, usual, score, thresh, kind, fields, known: isQualityHint, moving: Boolean(meta.moving), uneven, judged: false });
     if (batches.length > LOOKS_KEPT) batches.shift();
     judgeBatches(nowT);
   }
@@ -478,7 +481,7 @@ export function createFidelityTracker({
       b.judged = true;
       // (a switch that the page knows of has a stricter measure: the motion beside it is taken by the same one)
       const least = (near) => (near.length ? Math.min(...near.map((x) => (nearBy(x, b) ? x.change / x.usual : 0))) : 0);
-      const { t, kind, fields } = b, beyond = b.moving ? beyondItsLike(b, before.reverse(), after) : 0;
+      const { t, kind, fields } = b, beyond = b.moving && !b.uneven ? beyondItsLike(b, before.reverse(), after) : 0;
       let { thresh } = b, score = b.score - (b.moving ? MOTION_SPARE * Math.max(least(before), least(after)) * b.usual / b.denom : 0);
       if (beyond / BATCH_STEP > score / thresh) { score = beyond; thresh = BATCH_STEP; }
       if (score > thresh) emitOrNearMiss(t, kind, score, thresh, fields);
@@ -492,7 +495,7 @@ export function createFidelityTracker({
 
   /** How far a batch goes beyond the ones next to it that went at about its pace, and beyond how even they are among themselves. */
   function beyondItsLike(b, before, after) {
-    const pace = (x) => Math.max(10, x.fields.speedPx), like = (x) => x.moving && nearBy(x, b) && Math.max(pace(x), pace(b)) <= 2 * Math.min(pace(x), pace(b));
+    const pace = (x) => Math.max(10, x.fields.speedPx), like = (x) => x.moving && !x.uneven && nearBy(x, b) && Math.max(pace(x), pace(b)) <= 2 * Math.min(pace(x), pace(b));
     const sides = [before, after].map((l) => l.filter(like).map((x) => x.change)).filter((l) => l.length);
     if (!sides.length) return 0;
     const uneven = Math.max(...sides.map((l) => (l.length > 1 ? Math.abs(l[0] - l[1]) : 0)));
@@ -728,7 +731,7 @@ export function createFidelityTracker({
 
   /** What part of a measure the shutter may have changed at look `i`, that went at another pace than the look before it (see SHUTTER). */
   const byShutter = (i) => Math.min(SHUTTER_MOST, SHUTTER * Math.abs(Math.log((looks[i].speedPx + SHUTTER_FROM_PX) / (looks[i - 1].speedPx + SHUTTER_FROM_PX))))
-    * (looks[i].srcName === 'surface' ? OF_SURFACE : 1);
+    * (looks[i].srcName === 'surface' && !looks[i].meta?.flat ? OF_SURFACE : 1);
 
   /**
    * What the shutter leaves of a change `d` of the measure kx (or of kx and ky together) at look `i`. The mean light a longer blur
@@ -1099,7 +1102,7 @@ export function createFidelityTracker({
       isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isCircularOrRosette: Boolean(opts.isCircularOrRosette),
       discMask: opts.discMask || null, moving: Boolean(opts.moving), paused: Boolean(opts.paused), motionOnset: Boolean(opts.motionOnset), restSnap: Boolean(opts.restSnap),
       blurChanged: Boolean(opts.blurChanged), drsChanged: Boolean(opts.drsChanged), lodChanged, zoomSettled,
-      zooming: Boolean(opts.zooming), sliding: Boolean(opts.sliding), alive: Boolean(opts.alive),
+      zooming: Boolean(opts.zooming), sliding: Boolean(opts.sliding), alive: Boolean(opts.alive), flat: Boolean(opts.flat),
       blurActive: Boolean(opts.blurActive), renderPath: opts.renderPath ? String(opts.renderPath) : '', causeHint: activeHint,
       drsScale: opts.drsScale, stepPx: opts.stepPx, picture: opts.picture, ppt: opts.ppt !== undefined ? opts.ppt : ppt,
     };

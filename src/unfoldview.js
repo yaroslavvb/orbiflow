@@ -117,6 +117,7 @@ const focusQuiet = (el) => { if (el && typeof el.focus === 'function') try { el.
  *          (figure() is asked once, as the view opens: nothing of the figure changes under an open view)
  *          picture() -> a canvas with what the Surface shows at this moment, as the view is shut
  *          nearer() -> how many times nearer than at home the Pattern stands at the end
+ *          comeBack() -> what a hand has slid goes home: how many seconds that takes;  hand() -> what it has done (open-hand.js)
  */
 export function createUnfoldView(els, { isDark = () => false, host = {}, onChange = () => {}, onFrame = null, onStill = null, onIdle = null } = {}) {
   let R = null, timeline = null, scene = null, L = null, lay = null, place = null, id = '', open = false, back = null, help = null;
@@ -537,6 +538,12 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     if (timeline.isPlaying()) { timeline.stop(); return; }
     if (wasResting) { dropRoute(); syncTransport(); rest(); }
   }
+  /** The way back from where a hand has slid the picture: that comes home first, or with the copies, for a tile folds up in the middle (page-open-hand.js). */
+  function fromHand(legs) {
+    const back = host.comeBack?.() ?? 0, [first] = legs;
+    if (back && first?.j >= lay.a) first.within = Math.max(back, first.within || segmentSeconds(lay, timeline.get(), first.j, first.gather)); else if (back) legs.unshift({ rest: 1000 * back });
+    return legs;
+  }
   function playToward(dir) {
     if (!timeline || !lay) return;
     cancelHold();
@@ -546,7 +553,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       const pts = [];
       if (j > a + AT_STOP) pts.push({ j: a, gather: isCut() ? GATHER : KALEIDO_GATHER });
       if (a > 0) pts.push({ j: 0, gather: 1 });
-      playRoute(pts, 'surface');
+      playRoute(fromHand(pts), 'surface');
       return;
     }
     // (from the surface: on through the tile to the pattern, with a rest at the tile where the surface was cut)
@@ -857,7 +864,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       // (where hardly a copy is out yet, the shape begins to fold up at once)
       if (j > a + AT_STOP && !few) legs.push({ j: a, within: BACK.copies });
       if (a > 0) legs.push({ j: 0, within: BACK.tile * Math.max(0.4, few ? j / a : 1) });
-      playRoute(legs, 'surface', then);
+      playRoute(fromHand(legs), 'surface', then);
     },
     isOpen: () => open,
     onTorus: () => open && !!scene?.printed,
@@ -981,6 +988,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
           }
           return { n, of: list.length, far, faintest: n ? faintest : 0, whole: !!T.whole, capped: !!T.capped };
         },
+        // (hand: what a hand has done with the open picture: open-hand.js)
+        hand: (scene.printed && host.hand?.()) || null,
         view: scene.printed ? host.camera() : R ? R.getView() : null, stats: own ? { triangles: own.triangles } : !scene.printed && R && R.stats ? { triangles: R.stats.triangles, vertices: R.stats.vertices, frames: R.stats.frames, printUploads: R.stats.printUploads, solid: !!R.stats.solid, sortMs: R.stats.sortMs || 0, moments: R.stats.moments || 0, cpuMs: R.stats.cpuMs || 0 } : null,
         // (blur: the shutter's word on the frame shown: render3d.js, R.blurInfo; marksSmeared: the marks that frame drew over their ways)
         blur: exposure(), marksSmeared,

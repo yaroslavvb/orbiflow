@@ -36,7 +36,7 @@ export function picToDomMatrix(model, domain) {
   // (a colouring or a timing is on, tc-kernel.js: the fluid's piece is several copies of the surface's own, and the
   // view keeps to the copy it stands on while the page moves it from tile to tile. `mid`: that piece may have a middle
   // of its own, fluid-domain-kernel.js, openDomainH)
-  if (domain.tc) { T = tcViewInto(domain.tc, T); if (domain.mid) T = mul(domain.mid, T); }
+  if (domain.tc) { T = tcViewInto(domain.tc, T, model.st); if (domain.mid) T = mul(domain.mid, T); }
   const walls = domain.walls || [];
   let colorPerm = domain.colorSym ? ((model.st && model.st.colorPerm) || [0, 1, 2]).slice() : null;
   for (let s = 0; s < 64; s++) {

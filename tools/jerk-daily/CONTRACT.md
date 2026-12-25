@@ -186,7 +186,8 @@ annotated.
   with runs, frames, rate per 1000 and omitted frames. The run series excludes a picture-counted episode
   with a known hiding tail because the events cannot identify its hidden runs. Trends and regression
   flags compare like units only. An unstamped historical rate has no assumed conversion.
-- `popRule` is what `pops` and `popKinds` count: 2, the pictures that step out of their own motion (since Thu 24 Dec 2026).
+- `popRule` is what `pops` and `popKinds` count: 3, the pictures that step out of their own motion (since the night of Thu 24 Dec
+  2026), or 2, the same with the fingers that catch a flick of the Jets among them (that day's builds).
   An episode without it is of rule 1: whatever had changed over some pictures, mostly the motion itself, many times as many. The
   sum of a device or of a view has it too, `mixed` where it holds both. No baseline, alert, trend or tally holds pops of one rule
   against the other: `visualBaselines` has a usual rate for each rule, `compareVisual` takes that of the note's own episode, a later

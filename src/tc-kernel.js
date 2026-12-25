@@ -20,7 +20,7 @@
 // fluid-domain.js what it needs to build the kernel's piece, and jets.js what it needs to lay the copies.
 // Pure: no DOM, no WebGL.
 
-import { flipOf, mulInto, turnOf } from './hyp.js';
+import { mulInto } from './hyp.js';
 import {
   I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, inSteps, cayleyBall, cayleyBallBy, wordOf, mapBall, relationLatticeBy, latticeAdd, dirichletFaces, dirichletCell,
   standardGensBy, smallerSetsBy, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
@@ -720,9 +720,9 @@ const checked = new WeakMap(), checkedSaid = new Map();
 // walls, and so with other generators (the list of them changes ten or twenty times along one slider). The
 // assignment must stay the same map of the group all the while, or the picture would change under the hand. So the
 // last piece's own account of it is kept (`last`), and the new piece is laid over the last one (linkOf: the reshaped
-// surface is the same surface a little moved); each new generator then has the value of the copy of the last piece
-// that it carries the last piece's own point into. If the new generators are other ones than the offsets were
-// given for, the offsets are said anew for them (tc-store.js, tcRewrite).
+// surface is the same surface, moved); each new generator then has the value of the symmetry that it was on the last
+// piece, by the copy that it carried that piece's own point into. If the new generators are other ones than the offsets
+// were given for, the offsets are said anew for them (tc-store.js, tcRewrite).
 
 let last = null;   // { sig, uid, tc }
 
@@ -752,7 +752,13 @@ function linkOf(prev, base, link) {
   if (kind === 'E') {
     if (!ob.inv || !base.inv || !!ob.frieze !== !!base.frieze) return null;
     let U = [1, 0, 0, 1];
-    if (!base.frieze) {
+    // (how a piece's two sides are made of the two slides that the sliders give, which stay themselves however far one is
+    // pulled: the pillow's are the shortest two of its lattice, every other surface's are those)
+    const sides = (d) => (d.euclidKey ? U : d.gaussU), P = sides(ob), Q = sides(base);
+    if (P && Q && ob.euclidKey === base.euclidKey && ob.gaussPair === base.gaussPair) {
+      const d = P[0] * P[3] - P[1] * P[2];
+      U = [(P[3] * Q[0] - P[1] * Q[2]) / d, (P[3] * Q[1] - P[1] * Q[3]) / d, (P[0] * Q[2] - P[2] * Q[0]) / d, (P[0] * Q[3] - P[2] * Q[1]) / d];
+    } else if (!base.frieze) {
       const oi = ob.inv, m00 = oi[0] * base.e1[0] + oi[1] * base.e1[1], m01 = oi[0] * base.e2[0] + oi[1] * base.e2[1];
       const m10 = oi[2] * base.e1[0] + oi[3] * base.e1[1], m11 = oi[2] * base.e2[0] + oi[3] * base.e2[1];
       U = [Math.round(m00), Math.round(m01), Math.round(m10), Math.round(m11)];
@@ -780,17 +786,21 @@ function linkOf(prev, base, link) {
 
 /**
  * The values of the new piece's standard generators, read off the last piece: { A, Ai, std: [{ p, t }…] }, or null
- * where the new piece is not the last one a little reshaped (another shape of the surface altogether: the offsets
- * then stay with the generators' places in the list, as when they were first given).
+ * where the new piece is not the last one reshaped (the offsets then stay with the generators' places in the list, as
+ * when they were first given).
  */
 function carryOver(prev, base, grp, link) {
   const L = linkOf(prev, base, link);
   if (!L) return null;
-  const kind = grp.kind, fix = fixOf(kind), o = prev.p0, depth = tcDepth(prev);
-  const q = fix(apply3(L.Ai, o));            // (the last piece's own point, in the new coordinates)
+  const kind = grp.kind, fix = fixOf(kind), o = prev.p0, depth = tcDepth(prev), { base: { domPants: y, C0, C0inv }, shape } = prev;
   const std = [];
   for (const g of grp.std) {
-    const x = fix(apply3(L.A, apply3(g.M, q))), loc = tcLocate(prev, x);
+    // (the generator in the last piece's coordinates; and where a slider has reshaped the surface, the symmetry that it was
+    // there. Until Fri 25 Dec 2026 that was looked for by the place where the last piece's own point comes to, which goes far
+    // when a generator turns about a far point: after one long step of a slider, of a hand that is fast or a page that is slow,
+    // most copies of oo and ooo had other colours, and on ∗3232 the offsets fitted no longer)
+    const now = mul3(mul3(L.A, g.M), L.Ai), was = shape && link.asIn && prev.pantsKey === link.pantsKey ? link.asIn(shape, y, mul3(mul3(C0inv, now), C0)) : null;
+    const x = fix(apply3(was ? mul3(mul3(C0, was), C0inv) : now, o)), loc = tcLocate(prev, x);
     // (the copy of the last piece that the point came into: that copy's own point must stand close by)
     if (!(gapOf(kind, x, fix(apply3(loc.g, o))) < 0.7 * depth) || flipsIso(kind, loc.g) !== flipsIso(kind, g.M)) return null;
     std.push(prev.vals[loc.vi]);
@@ -835,7 +845,7 @@ function expressIn(base, a, stdVals) {
  *   lat (E)        the surface's own lattice, and the values of its two slides
  *   base           the surface's own domain (the jets are laid on it and then copied)
  *   uid, prev      the assignment's number, and where the piece is the last one reshaped: { tc, A, Ai } (see linkOf)
- * `link`: what fluid-domain.js knows of how the surface stands (hyperbolic surfaces: { frames, pantsKey }).
+ * `link`: what fluid-domain.js knows of how the surface stands (hyperbolic surfaces: { st, frames, pantsKey, shape, asIn }).
  */
 export function tcPlan(base, sig, link = null, clocks = false) {
   const plan = planOf(base, sig, link, clocks);
@@ -1046,19 +1056,12 @@ function planOf(base, sig, link, clocks) {
     vals: Q.list, index: Q.index, N, mul: mulTab, inv: invTab, reps: null, base, p0: Array.from(p0), scale: grp.scale,
     turns: Q.list.some((v) => v.r),   // (some copy runs its round backwards)
     gens: gens.map((g) => ({ M: g.M, what: g.what, name: g.name })),
-    pantsKey: link && link.pantsKey ? link.pantsKey : '', prev: null, track: null, laid: null,
+    pantsKey: link && link.pantsKey ? link.pantsKey : '', shape: (link && link.shape) || null, prev: null, track: null, laid: null,
   };
   if (carry) {
     // (the last piece's own account is kept for the jets, which take their colours and times over from it; no farther back)
     tc.prev = { tc: prev, A: carry.A, Ai: carry.Ai };
     prev.prev = null;
-    // the view stays on the copy it stood on (tcViewInto): the last frame's own frame, in this piece's coordinates
-    if (kind === 'H' && prev.track) {
-      const vi = Q.index.get(valKey(prev.vals[prev.track.vi]));
-      tc.track = carry.screen
-        ? { T: Array.from(carry.screen), vi: 0, stepSeq }
-        : { T: mul3(carry.Ai, prev.track.T), vi: vi === undefined ? 0 : vi, stepSeq: prev.track.stepSeq ?? stepSeq };
-    }
   }
 
   // the walls of the surface's own piece, each with the value of the symmetry across it
@@ -1072,11 +1075,14 @@ function planOf(base, sig, link, clocks) {
   tcSetInfo({ sig, problem: '', index: N, gens: k });
 
   if (kind === 'H') {
-    tc.deep = deepPoint(tc.walls);
     // (what the fluid may be held to, fluid-hold-gl.js: the generators that cost time or move a colour)
     tc.hold = tcHoldCurved(kind, gens, images, tc.period / m, uid, m);
     // (and the film run backwards in the copies that turn time round: fluid-turn-gl.js)
     tc.turn = tcTurnOf(tc);
+    // (the view stays on the copy it stood on, tcViewInto; also where the piece could not be laid over the last one: the
+    // offsets then stay with the generators' places, and this with them. A Cut has other pairs of pants: linkOf)
+    const list = prev && link && prev.pantsKey === tc.pantsKey ? standings.get(link.st) : null;
+    if (list && list.has(prev)) countFor(list, tc, Q.index.get(valKey(prev.vals[list.get(prev)])) || 0);
     return { kind, index: N, tc };
   }
   // (the value of a symmetry: the copy of the surface's piece that it carries p0 into)
@@ -1411,168 +1417,91 @@ export function tcMirrorBeside(tc, x) {
   return best ? { vi: best.vi, dist: bd } : null;
 }
 
-/**
- * A point well inside the piece that the walls bound (each wall the bisector of the origin and its `w`): of a grid
- * of points of the disc, the one farthest from every wall. The origin itself, a point chosen to be off every axis,
- * may stand close to one.
- */
-function deepPoint(walls) {
-  const nw = walls.length;
-  const wx = new Float64Array(nw), wy = new Float64Array(nw), wz1 = new Float64Array(nw);
-  let far = 0;
-  for (let i = 0; i < nw; i++) {
-    const w = walls[i].w, k = Math.sqrt(Math.max(1e-300, 2 * (w[2] - 1)));
-    wx[i] = w[0] / k; wy[i] = w[1] / k; wz1[i] = (w[2] - 1) / k;
-    far = Math.max(far, Math.acosh(Math.max(1, w[2])));
-  }
-  const slack = (qx, qy, qz) => {
-    let least = Infinity;
-    for (let i = 0; i < nw; i++) {
-      // (the sine of the distance to the wall, on the origin's side: the wall's normal is (w − o) / |w − o|)
-      const sd = -(wx[i] * qx + wy[i] * qy - wz1[i] * qz);
-      if (sd < least) least = sd;
-    }
-    return least;
-  };
-  let bestX = 0, bestY = 0, bestZ = 1, bs = slack(0, 0, 1);
-  const G = 28, R = Math.min(3, 0.75 * far + 0.2);
-  for (let i = -G; i <= G; i++) for (let j = -G; j <= G; j++) {
-    const x = (R * i) / G, y = (R * j) / G, r = Math.hypot(x, y);
-    if (!(r > 0) || r > R) continue;
-    const sh = Math.sinh(r) / r, qx = x * sh, qy = y * sh, qz = Math.cosh(r), sl = slack(qx, qy, qz);
-    if (sl > bs) { bs = sl; bestX = qx; bestY = qy; bestZ = qz; }
-  }
-  return [bestX, bestY, bestZ];
-}
-
-const STEP_RING_CAP = 256;
-let stepSeq = 0;
-const stepRing = [];
+// ---------------------------------------------------------------------------------------------------------------
+// Which copy of the pattern a view stands on. (Hyperbolic surfaces: the plane and the sphere are never stood anew.)
+//
+// A view is told from one tile of the pattern (tree.js: st.root and st.view). As long as it is, it stands on one copy,
+// however far a hand, Play or a slider takes the picture, and from wherever that is looked at for a moment: the figure
+// and the open tile of Unfold have a place of their own that they are seen from (torus-print.js, through). Told from
+// another tile in the same picture (model.js: settle, restand, nameView), the view stands on the copy that the symmetry
+// between the two leads to, and nothing else changes it.
+//
+// Until Thu 24 Dec 2026 the copy was looked for at every picture, by the motion since the picture before. Of 40 views
+// by lot the open tile had another copy's colours in 16 to 20 (∗642, 3333, 23∞, o3), and after a hand's slides in every
+// second one: the right ones came at a stroke, as the figure went over to the Pattern itself (0.56 of the copies' way).
 
 /**
- * Record an incremental hyperboloid picture motion `S` (`M_new = S * M_old`, e.g. from `disc.carry`) so
- * `tcViewInto` can cancel carried drag/fling travel before identifying any discrete deck-group rebase.
+ * For so many plans at most the copies of one view are counted: the one that is drawn by, one that a slider has made
+ * for the next frames, the Clocks' own, and those that these have just taken the place of.
  */
-export function tcNoteStep(S) {
-  if (!S || S.length !== 9) return;
-  stepSeq++;
-  stepRing.push({ seq: stepSeq, S: Array.from(S) });
-  if (stepRing.length > STEP_RING_CAP) stepRing.shift();
-}
-
-function carriedStepSince(sinceSeq) {
-  if (typeof sinceSeq !== 'number' || sinceSeq >= stepSeq || !stepRing.length || sinceSeq < stepRing[0].seq - 1) return null;
-  const start = Math.max(0, stepRing.length - (stepSeq - sinceSeq));
-  let S = I3;
-  for (let i = start; i < stepRing.length; i++) S = mul3(stepRing[i].S, S);
-  if (!S.every(Number.isFinite) || S[8] > 1e6) return null;
-  return S;
-}
-
-// Each plan owns fixed walls, values and home point. Keep at most two lists per live plan
-// (one per orientation). A slider or assignment change builds a new plan, even with the same uid.
-const viewTables = new WeakMap();
-
-function viewBaseCandidates(tc) {
-  const N = tc.N, cands = [];
-  const push = (g, vi) => {
-    for (let i = 0; i < cands.length; i++) {
-      const c = cands[i].g;
-      if (Math.abs(c[2] - g[2]) + Math.abs(c[5] - g[5]) + Math.abs(c[8] - g[8]) + Math.abs(c[0] - g[0]) < 1e-5) return;
-    }
-    cands.push({ g, vi, det: flipOf(g) });
-  };
-  push(I3, 0);
-  const walls = tc.walls || [];
-  for (let i = 0; i < walls.length; i++) {
-    const w1 = walls[i];
-    push(w1.g, w1.vi);
-    for (let j = 0; j < walls.length; j++) {
-      const w2 = walls[j];
-      push(mul3(w1.g, w2.g), tc.mul[w1.vi * N + w2.vi]);
-    }
-  }
-  return cands;
-}
-
-const _viewSc = new Array(9), _viewTmp = new Array(9), _viewTrTiDiLoc = new Array(9);
-
+const COUNTED = 8;
 /**
- * Pick the discrete deck transformation `gamma` in `T = gamma * tr.T * inv(S_uncarried)` matching `det(D)`
- * and minimizing the residual uncarried camera motion `S_cand = inv(tr.T) * inv(D) * gamma * tr.T`
- * (hyperbolic displacement plus rotation angle), preventing single-frame rim steps across walls from swapping cosets.
+ * By a surface's state (model.st): for each plan that has looked by its view, the number of the copy's value. A view told
+ * from another tile has a list of its own, and the one before stays as it was, for who puts that view back.
  */
-function pickViewSymmetry(tc, tr, D, table) {
-  const detD = flipOf(D), loc = tcLocate(tc, apply3(D, table.q));
-  const base = (table.base ??= viewBaseCandidates(tc));
-  if (!base.length) return loc.vi;
-  let bestVi = loc.vi, bestScore = Infinity, bestCosh = Infinity;
-  const trT = tr.T, trTi = invIso('H', trT), Di = invIso('H', D);
-  const trTiDi = mul3(trTi, Di), c2 = trT[2], c5 = trT[5], c8 = trT[8];
-  const sameSide = loc.f === I3;
-  const detLoc = sameSide ? 1 : flipOf(loc.g);
-  const trTiDiLoc = sameSide ? null : mulInto(_viewTrTiDiLoc, trTiDi, loc.g);
-  const N = tc.N, Sc = _viewSc, tmp = _viewTmp;
-  const scoreMat = (M, left, vi) => {
-    const t2 = M[0] * c2 + M[1] * c5 + M[2] * c8;
-    const t5 = M[3] * c2 + M[4] * c5 + M[5] * c8;
-    const t8 = M[6] * c2 + M[7] * c5 + M[8] * c8;
-    const sc8 = left[6] * t2 + left[7] * t5 + left[8] * t8;
-    if (sc8 > bestCosh + 1e-9) return false;
-    const dS = Math.acosh(Math.max(1, sc8));
-    // Turning can only add to the score. The first candidate wins a tie.
-    if (dS >= bestScore) return false;
-    mulInto(Sc, left, mulInto(tmp, M, trT));
-    const ang = Math.abs(turnOf(Sc));
-    const score = dS + 2.0 * ang;
-    if (score === 0) { bestVi = vi; bestScore = 0; return true; }
-    if (score < bestScore) {
-      bestScore = score;
-      bestVi = vi;
-      bestCosh = bestScore < 50 ? Math.cosh(bestScore) : Infinity;
-    }
-    return false;
-  };
-  for (let i = 0; i < base.length; i++) {
-    const b = base[i];
-    if (b.det === detD && scoreMat(b.g, trTiDi, b.vi)) return bestVi;
-    if (!sameSide && detLoc * b.det === detD && scoreMat(b.g, trTiDiLoc, tc.mul[loc.vi * N + b.vi])) return bestVi;
-  }
-  return bestVi;
+const standings = new WeakMap();
+function countFor(list, tc, vi) {
+  list.set(tc, vi);
+  if (list.size > COUNTED) list.delete(list.keys().next().value);
 }
 
 /**
- * The view, kept on one copy. `T` carries the picture into the frame of the fluid's domain; the page builds it
- * from whichever tile is under the middle, and that tile changes by a whole symmetry now and then. When it does, the
- * copy the middle stands on is counted on by that symmetry's value, so the picture does not change. Gives T with the
- * copy's own element in front. (Hyperbolic surfaces: the plane and the sphere are never stood anew.)
- *
- * The count is kept on the domain's own `tc`; a domain built anew for the same assignment (a slider moved) is given
- * the count of the last one when it is planned (planOf).
+ * Where a plan begins that has not looked by a view before: on the copy that another plan of the same assignment on the
+ * same piece has the view on, or on the first. (The Jets' and the Clocks' are two, and a place has one colour in both.
+ * Until Thu 24 Dec 2026 a print that was taken after a slide began on the first, and the colours changed with the print)
  */
-export function tcViewInto(tc, T) {
-  const N = tc.N, tr = tc.track;
-  let vi = 0;
-  if (tr) {
-    let same = true;
-    for (let i = 0; i < 9; i++) if (Math.abs(T[i] - tr.T[i]) > 1e-12) { same = false; break; }
-    if (same) {
-      tr.stepSeq = stepSeq;
-      return mul3(tc.reps[tr.vi], T);
-    }
-    const S = carriedStepSince(tr.stepSeq);
-    const Tadj = S ? mul3(T, S) : T;
-    const D = mul3(Tadj, invIso('H', tr.T));
-    let table = viewTables.get(tc);
-    if (!table) {
-      const q = tc.deep || [0, 0, 1];
-      table = { q, home: tcLocate(tc, q).vi, positive: null, negative: null };
-      viewTables.set(tc, table);
-    }
-    const symVi = pickViewSymmetry(tc, tr, D, table);
-    vi = tc.mul[tr.vi * N + tc.mul[table.home * N + tc.inv[symVi]]];
+function besideIn(list, tc) {
+  for (const [other, vi] of list) if (other.uid === tc.uid && other.base === tc.base) return tc.index.get(valKey(other.vals[vi])) || 0;
+  return tc.index.get(list.named) || 0;
+}
+
+/** What the view of the state `st` stands on: to be kept with st.view and st.root by whoever takes them away and puts them back (tcStandAgain). */
+export const tcStanding = (st) => standings.get(st) || null;
+/** And that is put back; null: the picture has leapt to a place that no motion led to, and stands on the first copy again, as when the surface was opened. */
+export function tcStandAgain(st, list) { if (list) standings.set(st, list); else standings.delete(st); }
+
+/**
+ * That copy in an address (page-address.js, `copy=`): its value, for the plan `tc` (null: the Jets' piece is still to be made), and '' for the one that the surface opens on. A view is told from whatever tile its middle is on,
+ * and until Fri 25 Dec 2026 a link made after a drag had it stand on the first copy there: all of the picture had other colours, or other times.
+ */
+export function tcCopyWord(list, tc) {
+  const vi = list && tc && (list.has(tc) ? list.get(tc) : besideIn(list, tc)), value = vi ? valKey(tc.vals[vi]) : tc ? '' : list?.named;
+  return value ? value.replace('|', '_') : '';
+}
+/** And read back: the view of the state `st` stands on that copy, for whichever plan looks by it first. */
+export function tcStandOn(st, word) { standings.set(st, Object.assign(new Map(), { named: word.replace('_', '|') })); }
+
+/**
+ * The view of the state `st` is told from another tile by now, and the picture is the same. `was`, `now`: where the
+ * surface's pairs of pants stand in it (geo.M), told from the one tile and from the other.
+ */
+export function tcToldAnew(st, was, now) {
+  const list = standings.get(st);
+  if (!list) return;
+  const next = new Map();
+  for (const [tc, vi] of list) {
+    const { base: { domPants: y, C0, C0inv }, N } = tc;
+    if (!was[y] || !now[y]) continue;
+    // (the symmetry that takes the piece's frame, told from the one, to the same told from the other: known by where it
+    // carries the piece's own point)
+    const D = mul3(mul3(C0, invIso('H', now[y])), mul3(was[y], C0inv));
+    next.set(tc, tc.mul[vi * N + tc.inv[tcLocate(tc, apply3(D, tc.p0)).vi]]);
   }
-  tc.track = { T: Array.from(T), vi, stepSeq };
+  standings.set(st, next);
+}
+
+/**
+ * The view, kept on one copy. `T` carries the picture into the frame of the fluid's domain, as the page builds it from
+ * the tile that the view of the state `st` is told from; given back with the copy's own element in front, so that the
+ * picture is the same whichever tile that is.
+ */
+export function tcViewInto(tc, T, st) {
+  let list = standings.get(st);
+  if (!list) standings.set(st, list = new Map());
+  if (!list.has(tc)) countFor(list, tc, besideIn(list, tc));
+  const vi = list.get(tc);
+  // (the last look: a Cut or a Join has other pairs of pants, and the next piece is laid over this one by it, linkOf)
+  tc.track = { T, vi };
   return mul3(tc.reps[vi], T);
 }
 

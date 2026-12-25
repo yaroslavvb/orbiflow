@@ -81,7 +81,7 @@ export function startPageTelemetry(deps, host, given) {
   log.attachGestureCapture({
     patternEl: c2El, ...(patternEls && { patternEls }), getPatternRect: () => getDisc().rect(),
     surfaceEl: c3El, ...(surfaceEls && { surfaceEls }), getSurfaceRect: getStage()?.ok ? () => getStage().rect() : null,
-    cardsEl, isPainting: paintMode,
+    cardsEl, isPainting: paintMode, slidesOpen: deps.slidesOpen,
   });
   // A clipped pane can stay still for the rest of the visit. Observe layout
   // independently of the draw loop. The meter's onPop/onAnomaly hooks also

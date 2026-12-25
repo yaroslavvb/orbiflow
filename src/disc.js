@@ -44,7 +44,6 @@ import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
-import { tcNoteStep } from './tc-kernel.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
 import { isHalfPlane } from './plan-pattern.js';
@@ -80,6 +79,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   // Where a zoom about another place than the middle has brought the picture, and the deep camera, are the Pattern's own. While the disc paints what the Surface wears (torus-print.js, lay) they are put
   // aside, and that picture has its middle in the middle: the figure reads it so, and wore other parts of the pattern than belong there. { off, deep }, or null.
   let aside = null;
+  // While a hand's call is under way on the Pattern as another stage shows it (seenAs): x, y, where its middle stands there but for viewOffX and viewOffY; and r, the radius of its disc or its globe at zoom 1, px (0 on the plane, which has its own measure there too).
+  let elsewhere = null;
   let logZoom = 0;
   const collarWmax = (poly) => (poly.wmax || 11) * Math.max(1, D.zoom);
   const baseCtx = canvas.getContext('2d');
@@ -315,13 +316,15 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * 21:30).
    */
   const scaleEOf = (fw = fitWidth(), disc = RpxBase) => flatFit(fw, H, { whole: D.whole, cover: D.cover, cellScale: D.cellScale, disc }) * D.zoom;
+  /** The picture's middle, where nothing has shifted it. */
+  const middleAt = (fw = fitWidth()) => (elsewhere ? [elsewhere.x, elsewhere.y] : [fw / 2, H / 2]);
   const syncCenter = () => {
     if (!(W > 2) || !(H > 2)) return;
     const fw = fitWidth();
-    const nextRpxBase = Math.max(10, (0.94 * Math.min(fw, H)) / 2);
-    const off = hasViewOffset();
-    const nextCx = fw / 2 + (off ? viewOffX * nextRpxBase : 0);
-    const nextCy = H / 2 + (off ? viewOffY * nextRpxBase : 0);
+    const nextRpxBase = elsewhere?.r || Math.max(10, (0.94 * Math.min(fw, H)) / 2);
+    const off = hasViewOffset(), [midX, midY] = middleAt(fw);
+    const nextCx = midX + (off ? viewOffX * nextRpxBase : 0);
+    const nextCy = midY + (off ? viewOffY * nextRpxBase : 0);
     const nextRpx = nextRpxBase * D.zoom;
     const nextScaleE = scaleEOf(fw, nextRpxBase);
     if (Math.abs(nextCx - cx) > 1e-6 || Math.abs(nextCy - cy) > 1e-6 || Math.abs(nextRpx - Rpx) > 1e-6 || Math.abs(nextScaleE - D.scaleE) > 1e-6) {
@@ -376,11 +379,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const hypAngle = () => (D.kind === 'H' ? D.uhpAngle : 0);
   const geom = () => {
     const off = D.kind === 'H' && D.chart !== 'uhp' && !deepState;
-    return chartGeom(hypChart(), W, H, hypAngle(), D.zoom, fitWidth(), off ? viewOffX * RpxBase : 0, off ? viewOffY * RpxBase : 0, D.kind === 'H' ? deepState : null);
+    return asElsewhere(chartGeom(hypChart(), W, H, hypAngle(), D.zoom, fitWidth(), off ? viewOffX * RpxBase : 0, off ? viewOffY * RpxBase : 0, D.kind === 'H' ? deepState : null));
   };
+  /** A disc's own numbers, or a globe's, or those with the middle and the radius that it has on another stage. */
+  const asElsewhere = (G) => { if (!elsewhere) return G; const k = Rpx / G.Rpx; return { ...G, cx, cy, Rpx, RpxBase, S: k * G.S, originScale: k * G.originScale }; };
   const isSphereChartName = (c) => flatSphereDisc(c) || SPHERE_CHARTS.includes(c);
   const sphereGeom = () => {
-    const G = sphereChartGeom(D.sphereChart, W, H, D.peircePan, D.zoom, fitWidth());
+    const G = asElsewhere(sphereChartGeom(D.sphereChart, W, H, D.peircePan, D.zoom, fitWidth()));
     if (G.chartId === GLOBE_ID && flatSphereDisc(D.sphereChart)) {
       return {
         ...G,
@@ -468,7 +473,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const prevCx = cx, prevCy = cy;
     if (hasViewOffset() && Number.isFinite(x) && Number.isFinite(y) && RpxBase > 0 && prevZ > 0) {
       const f = nz / prevZ;
-      const baseCx = fitWidth() / 2, baseCy = H / 2;
+      const [baseCx, baseCy] = middleAt();
       const nextCx = x + f * (cx - x);
       const nextCy = y + f * (cy - y);
       viewOffX = (nextCx - baseCx) / RpxBase;
@@ -500,6 +505,39 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (was) { D.setViewOffset(...was.off); if (was.deep) { D.setDeep(was.deep); return; } }
     if (!deepState) D.setZoom(zoom);
   };
+  /**
+   * A hand on the Pattern where another stage shows it: from its flat tile on, a surface that Unfold has opened is a picture as flat as this one, but larger as yet, and higher up (page-open-hand.js).
+   * While `act` runs, which is what that hand does, this disc is the picture as it is seen there: its places, its px and its middle. What `act` zooms and shifts is the Pattern as it is to stand at the end.
+   *   seen   the pane there, px of the window, { left, top, width, height, openW }; the middle of the picture in it, { x, y }; r, the radius of its disc or globe, px; its chart; and the Pattern's own zoom
+   * On the plane a px of the hand is a px of the Pattern, however large the tile is drawn: the picture's middle alone stands elsewhere.
+   */
+  D.seenAs = (seen, act) => {
+    if (elsewhere) return act();
+    ensureSize();
+    const was = { W, H, openW, cx, cy, RpxBase, Rpx, rectLeft, rectTop, rectDirty, viewOffX, viewOffY, deepState, aside, zoomed, logZoom, drawG, c2RimKey }, { chart, uhpAngle, sphereChart, euclidChart, lockY, zoom, scaleE } = D;
+    const { left, top, width, height } = seen, at = D.placed();
+    aside = deepState = null;
+    [W, H, openW] = [width, height, seen.openW];
+    [viewOffX, viewOffY] = at.off;
+    [rectLeft, rectTop] = [left, top];
+    Object.assign(D, D.kind === 'H' ? { chart: seen.chart, uhpAngle: 0 } : D.kind === 'S' ? { sphereChart: 'globe' } : { euclidChart: 'plane', lockY: D.euclidSubtype === 'frieze' }, { zoom: seen.zoom });
+    logZoom = Math.log(seen.zoom);
+    // (where its middle is, less what it is shifted by already)
+    elsewhere = { x: 0, y: 0, r: D.kind === 'E' ? 0 : seen.r / seen.zoom };
+    syncCenter();
+    Object.assign(elsewhere, { x: seen.x - cx, y: seen.y - cy });
+    syncCenter();
+    try { return act(); } finally {
+      const off = [viewOffX, viewOffY], nearer = D.zoom;
+      ({ W, H, openW, cx, cy, RpxBase, Rpx, rectLeft, rectTop, rectDirty, viewOffX, viewOffY, deepState, aside, zoomed, logZoom, drawG, c2RimKey } = was);
+      Object.assign(D, { chart, uhpAngle, sphereChart, euclidChart, lockY, zoom, scaleE });
+      elsewhere = null;
+      // (where the disc is laid for a picture that the figure wears, it stays so. In two colours nothing is laid, and it is the Pattern's own all the while)
+      if (aside) aside = { ...aside, off }; else if (off.some((v, i) => v !== at.off[i]) || nearer !== seen.zoom) { D.setViewOffset(...off); D.setZoom(nearer); }
+    }
+  };
+  /** Is this disc another stage's picture now, for a hand there? */
+  D.isElsewhere = () => !!elsewhere;
   D.setViewOffset = (ox = 0, oy = 0) => {
     if (aside) { aside.off = [ox, oy].map((v) => (Number.isFinite(v) ? v : 0)); return; }
     const off = hasViewOffset();
@@ -530,6 +568,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (said() !== was) zoomed = noZoom;
   };
   function syncRect() {
+    if (elsewhere) { sizeDirty = rectDirty = false; return; }
     const r = canvas.getBoundingClientRect();
     rectLeft = r.left; rectTop = r.top;
     rectDirty = false;
@@ -659,7 +698,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       t.v[2] >= 1 - 1e-9 && t.v[2] <= near && Math.abs(mdot(t.v, t.v) + 1) < 1e-8);
   };
   /** The page has moved the picture by the motion S (the hyperbolic plane): the names go with their copies. */
-  D.carry = (S) => { tcNoteStep(S); for (const t of tags.list) t.v = apply(S, t.v); tags.picked = false; };
+  D.carry = (S) => { for (const t of tags.list) t.v = apply(S, t.v); tags.picked = false; };
   /** ... or by a slide of the flat plane. */
   D.carryFlat = (dx, dy) => { for (const t of tags.list) if (t.kind === 'p') t.v = [t.v[0] + dx, t.v[1] + dy, 1]; tags.picked = false; };
   /** ... or by any motion of the flat plane (a turn under two fingers): at(point) is where the point comes to. */
@@ -1777,6 +1816,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       sphereGeom,
       euclidGeom: () => D.euclidGeom(),
       scaleAt,
+      isElsewhere: D.isElsewhere,
     },
     { onTap, onPan, onPanEnd, onReset, onMotion, onTurn, onZoom, isWheelZoomKey, isPainting, onPaintStart, onPaintMove, onPaintEnd },
   );

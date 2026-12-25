@@ -21,7 +21,7 @@ const listen = (P, { knob = false } = {}) => P.evaluate((knob) => {
   history.replaceState = function (a, b, u) { log.push({ off: Math.round(performance.now() - last), u: decodeURIComponent(String(u).slice(1)) }); return write.apply(this, arguments); };
 }, knob);
 const takeLog = (P) => P.evaluate(() => { const got = window.__wrote.slice(); window.__wrote.length = 0; return got; });
-const nowIs = (P) => P.evaluate(() => ({ bar: decodeURIComponent(location.hash.slice(1)), due: window.orbiflow.state().address }));
+const nowIs = (P) => P.evaluate(() => ({ bar: decodeURIComponent(location.hash.slice(1)), due: window.orbiflow.state().address, hand: JSON.stringify(window.orbiflow.unfold.state().hand ?? null) }));
 
 /** Two fingers on a trackpad: strokes of small steps, with a pause between them that is no rest. */
 const strokes = async (P, dx, dy, { n = 3, steps = 26, pause = 120 } = {}) => {
@@ -56,34 +56,37 @@ section('no address is written while a picture moves: the pattern, the Surface, 
     ['the pattern on the sphere', 'k=532&print=jets', '#c2'],
     ['the Surface, Jets', 'k=246&print=jets&tab=surface', '#c3'],
     ['the Surface, painted', 'k=2222&print=chain&tab=surface', '#c3'],
-    // (a hand turns the surface while it is open part of the way; the pattern that lies there at the end is the Pattern's own, and the globe is turned a little before that too: gl3.js, onGlobe. Until
-    // Thu 24 Dec 2026 a flat tile of paper could be turned as well)
+    // (a hand turns the surface while it is open part of the way. From its flat tile on it slides what lies open, which is the Pattern's as it will be at the end, and goes with that: page-open-hand.js. Until Thu 24 Dec
+    // 2026 none of the hands moved anything there)
     ['Unfold over the Surface', 'k=333&print=chain&tab=surface&coat=plane&unf=0.25', '#c3'],
+    ['Unfold at the flat tile, Jets', 'k=246&print=jets&tab=surface&unf=0.5', '#c3'],
+    ['Unfold among the copies', 'k=333&print=chain&tab=surface&unf=0.7', '#c3'],
+    ['Unfold on a ball\'s flat tile', 'k=532&print=quotient&tab=surface&unf=0.5', '#c3'],
+    ['Unfold on the globe', 'k=532&print=jets&tab=surface&unf=0.97', '#c3'],
     ['Unfold at its pattern, Jets', 'k=246&print=jets&tab=surface&unf=1', '#c2'],
-    // (two fingers there move nothing: it lies as large as the Pattern's, which it is about to be)
-    ['Unfold on the globe', 'k=532&print=jets&tab=surface&unf=0.97', '#c3', ['a scroll', 'a drag']],
+    ['Unfold at its pattern, under Plain', 'k=2222&tab=surface&coat=plane&unf=1', '#c3'],
   ];
   const HANDS = [['a scroll', (P) => strokes(P, 3, 5)], ['a drag', drag], ['a pinch', pinch]];
-  for (const [pane, hash, sel, by = HANDS.map(([hand]) => hand)] of PANES) {
+  for (const [pane, hash, sel] of PANES) {
     const { ctx, page: P } = await openBare(desk, hash);
     await rest(P); await P.waitForTimeout(400);
     await listen(P);
     const said = [];
     let early = 0, right = 0, moved = 0;
-    for (const [hand, does] of HANDS.filter(([hand]) => by.includes(hand))) {
-      const at = await middleOf(P, sel), before = (await nowIs(P)).due;
+    for (const [hand, does] of HANDS) {
+      const at = await middleOf(P, sel), before = await nowIs(P);
       await P.mouse.move(at.x, at.y);
       await takeLog(P);
       await does(P, at);
       await rest(P); await P.waitForTimeout(AFTER);
       const wrote = await takeLog(P), now = await nowIs(P), soon = wrote.filter((w) => w.off < NO_SOONER);
-      if (now.due !== before) moved++;
+      if (now.due !== before.due || now.hand !== before.hand) moved++;
       if (soon.length) early++;
       if (now.bar === now.due) right++;
       said.push(`${hand}: ${wrote.length} written, ${wrote.map((w) => w.off).join(', ')} ms after the hand`);
     }
-    ok(moved === by.length && early === 0, `${pane}: no address while it moves`, `(${said.join('; ')})`);
-    ok(right === by.length, `${pane}: once it rests, the address is what is on the screen`);
+    ok(moved === HANDS.length && early === 0, `${pane}: no address while it moves`, `(${said.join('; ')})`);
+    ok(right === HANDS.length, `${pane}: once it rests, the address is what is on the screen`);
     await ctx.close();
   }
 

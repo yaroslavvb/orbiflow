@@ -3,10 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, decode, shift, settle, refreshView } from '../src/model.js';
-import { straightStep, fromDisc, ORIGIN, apply, dist, inv, tx, ty, reflect } from '../src/hyp.js';
+import { straightStep, fromDisc, ORIGIN, apply, dist, inv, tx, ty } from '../src/hyp.js';
 import { buildFluidDomain, tcSigOf, tcPlanOn, domainShapeKey, picToDomMatrix, foldPoint, foldSpherePoint, tcLatticeRemap } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcInfo, tcParse, tcText, tcImages } from '../src/tc-store.js';
-import { tcGroup, tcGens, tcGenSets, tcRows, tcCheck, tcLocate, tcViewInto, tcNoteStep } from '../src/tc-kernel.js';
+import { tcGroup, tcGens, tcGenSets, tcRows, tcCheck, tcLocate, tcViewInto, tcToldAnew, tcStanding } from '../src/tc-kernel.js';
 import { buildJets, jetPackets, TC_MAX_JETS } from '../src/jets.js';
 import { apply3, mul3, offsetsFit, offsetsOpen } from '../src/tc-group.js';
 
@@ -372,7 +372,7 @@ test('a change of the offsets lays the fluid\'s fields over the new torus as the
   tcClear();
 });
 
-test('a carried pan reuses wall products and keeps the same copy as a fresh search after each rebase', () => {
+test('a view told from another tile in the same picture stands on the copy that the symmetry between the two leads to, and so back', () => {
   // The reported *642 view, independent colour and time, a cusp and turns of order three.
   try {
     for (const [hash, text] of [
@@ -382,40 +382,31 @@ test('a carried pan reuses wall products and keeps the same copy as a fresh sear
       tcClear();
       const m = decode(hash);
       tcSet({ ...tcParse(text), sig: tcSigOf(m) });
-      const dom = buildFluidDomain(m), tc = dom.tc;
+      const dom = buildFluidDomain(m), tc = dom.tc, { C0, C0inv, domPants } = tc.base;
       assert.ok(tc, hash);
-      picToDomMatrix(m, dom);
-      let T = tc.track.T, reads = 0;
-      // tcLocate walks with w and gInv. Reads of g here are for candidate construction.
-      const warm = { ...tc, walls: tc.walls.map(w => ({ ...w, get g() { reads++; return w.g; } })) };
-      function step(S, rebase) {
-        tcNoteStep(S);
-        T = mul3(T, inv(S));
-        if (rebase) T = mul3(rebase, T);
-        const fresh = { ...tc, track: { ...warm.track } };
-        reads = 0;
-        assert.deepEqual(tcViewInto(warm, T), tcViewInto(fresh, T), hash);
-        assert.equal(warm.track.vi, fresh.track.vi, hash);
-        return reads;
+      const st = {}, T = [mul3(tx(0.3), ty(-0.2))], frames = (V) => { const M = []; M[domPants] = mul3(inv(V), C0); return M; };
+      let vi = 0;
+      const seen = () => tcViewInto(tc, T.at(-1), st);
+      const first = seen();
+      assert.deepEqual(first, T[0], `${hash}: a plan begins on the first copy`);
+      // (T carries the picture into the piece's frame: told from the tile across a wall it has the wall's symmetry in front, and reps[vi] takes that away again, up to one that costs nothing)
+      for (const w of [...tc.walls, ...tc.walls.slice().reverse()]) {
+        const was = T.at(-1), now = mul3(w.g, was);
+        tcToldAnew(st, frames(was), frames(now)); T.push(now);
+        const cost = mul3(seen(), inv(first)), { vi: left } = tcLocate(tc, apply3(cost, tc.p0));
+        assert.equal(left, 0, `${hash}: what is left between the two pictures costs nothing`);
+        vi = tc.mul[vi * tc.N + tc.inv[w.vi]];
+        assert.equal(tc.track.vi, vi, hash);
       }
-      assert.ok(step(tx(0.08)) > 0, hash + ' first search');
-      assert.equal(step(ty(0.12)), 0, hash + ' carried step');
-      // Change orientation without moving the deep point across a wall.
-      const a = Math.atan2(tc.deep[1], tc.deep[0]), flip = reflect([-Math.sin(a), Math.cos(a), 0]);
-      step(ty(-0.12), flip);
-      assert.equal(step(tx(-0.08), flip), 0, hash + ' reversed orientation');
-      for (const w of tc.walls) {
-        step(tx(0.09), w.g);
-        assert.equal(step(ty(0.07)), 0, hash + ' after crossing');
-        step(ty(-0.07), w.gInv);
-        assert.equal(step(tx(-0.09)), 0, hash + ' after return');
-      }
+      while (T.length > 1) { const was = T.pop(); tcToldAnew(st, frames(was), frames(T.at(-1))); }
+      assert.deepEqual(seen(), first, `${hash}: and back`);
+      assert.ok(C0inv && tcStanding(st), hash);
     }
   } finally { tcClear(); }
 });
 
-test('n-1214-152434: tcViewInto preserves fountain coset across rim drags and reroots on *642, 23∞, and 3333', () => {
-  // 1. Direct tcViewInto without tcNoteStep across single-frame rim steps (~0.23-0.6 units) must not swap cosets.
+test('n-1214-152434: a drag along the rim, and one far enough for the view to be told from other tiles, keeps the fountains\' colours on *642, 23∞, and 3333', () => {
+  // 1. Single-frame rim steps (~0.23-0.6 units), told from one tile.
   for (const [label, hash, tcStr] of [
     ['*642', 'k=*642&p=k0-k1-k2&c=&v=0_-2.7129055245_0.0109833009_1.4205737957&z=1.002', 'c2.0.0.1'],
     ['23inf', 'k=23∞', 'c2.0.1'],
@@ -439,13 +430,13 @@ test('n-1214-152434: tcViewInto preserves fountain coset across rim drags and re
     }
     const stBack = straightStep(home, fromDisc(0.985, -0.08), fromDisc(0.985, -0.08));
     assert.equal(stBack.d, 0);
-    assert.equal(dom.tc.track.vi, 0, `${label}: direct tcViewInto round trip kept vi=0`);
+    assert.equal(dom.tc.track.vi, 0, `${label}: round trip kept vi=0`);
     const PEnd = picToDomMatrix(m, dom);
     const maxDiff = Math.max(...P0.M.map((v, i) => Math.abs(v - PEnd.M[i])));
     assert.ok(maxDiff < 1e-10, `${label}: picToDomMatrix preserved (${maxDiff})`);
   }
 
-  // 2. Carried rim jumps (tcNoteStep, >2 units + off-center home + settle reroots) return to exact coset & matrix.
+  // 2. Rim jumps (>2 units + off-center home + settle reroots) return to exact coset & matrix.
   for (const [label, hash, tcStr] of [
     ['*642', 'k=*642&p=k0-k1-k2&c=&v=0_-2.7129055245_0.0109833009_1.4205737957&z=1.002', 'c2.0.0.1'],
     ['23inf', 'k=23∞', 'c2.0.1'],
@@ -463,7 +454,6 @@ test('n-1214-152434: tcViewInto preserves fountain coset across rim drags and re
     for (let i = 1; i < waypoints.length; i++) {
       const st = straightStep(home, fromDisc(waypoints[i - 1][0], waypoints[i - 1][1]), fromDisc(waypoints[i][0], waypoints[i][1]));
       history.push(st.S);
-      tcNoteStep(st.S);
       shift(m, st.S);
       home = st.mid;
       const c = apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
@@ -472,7 +462,6 @@ test('n-1214-152434: tcViewInto preserves fountain coset across rim drags and re
     }
     for (let i = history.length - 1; i >= 0; i--) {
       const Si = inv(history[i]);
-      tcNoteStep(Si);
       shift(m, Si);
       const c = apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
       if (c[2] >= Math.cosh(2.2)) { settle(m); refreshView(m); }

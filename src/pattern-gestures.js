@@ -4,6 +4,7 @@
 import { calmMotion } from './browser.js';
 import { wrapPi } from './gl-math.js';
 import { createHandChart, fingerAt } from './hand-chart.js';
+import { fromDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import {
   flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
@@ -16,6 +17,8 @@ import { straightRim, isSheetChart } from './chart-kinds.js';
 
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
 const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
+/** A run comes to a stop before a wall in about so long, ms. */
+const BRAKES = 120;
 /** Shift-drag rotation: magnetic snap radius (radians), minimum pointer distance from centre (px), and canonical symmetry angles (radians). */
 export const SHIFT_SNAP_RAD = (4.5 * Math.PI) / 180;
 const SHIFT_SNAP_MIN_R = 8;
@@ -293,7 +296,7 @@ const createBurstBuffer = (minStallMs) => {
 export function attachPatternGestures(
   canvas,
   D,
-  { getRect, getWheelRect, invalidateRect, getRpx, getCx, getCy, geom, sphereGeom = null, euclidGeom = null, scaleAt },
+  { getRect, getWheelRect, invalidateRect, getRpx, getCx, getCy, geom, sphereGeom = null, euclidGeom = null, scaleAt, isElsewhere = () => false },
   {
     onTap = () => {},
     onPan = () => {},
@@ -410,8 +413,17 @@ export function attachPatternGestures(
   /** A mouse has the picture go from one place to another: played out by stepHardDrag. */
   const dragBy = (step) => { pend = step; dragFresh = true; dragMissed = 0; onMotion(); };
   const flush = () => { if (!pend) { resetHardDrag(); return false; } const p = pend; pend = null; resetHardDrag(); wayEnds(); onPan(p.from, p.to); return true; };
+  // On another stage (disc.js, seenAs) the picture grows, or goes, by itself while a mouse holds it, as the copies of an open tile come. So what the mouse has still to go is kept there in px of the pane, `px`,
+  // and told in the picture as it is now: told in the one before, a mouse that hardly moved took the plane along with it, up to 10 px a picture.
+  const placeNow = ([x, y]) => { const at = D.toPoint(x, y); return at && coordAt(at, x, y); };
+  const retell = () => {
+    if (!pend?.px || !isElsewhere()) return;
+    const from = placeNow(pend.px[0]), to = placeNow(pend.px[1]);
+    if (from && to) Object.assign(pend, { from, to: D.lockY ? [to[0], from[1]] : to });
+  };
   const stepHardDrag = (now, dtOverrideMs = NaN) => {
     if (!pend) { resetHardDrag(); return false; }
+    retell();
     if (pts.size !== 1) return flush();
     const dt = clock.since(now, dragPrev, dtOverrideMs, 16.6667);
     dragPrev = now;
@@ -428,6 +440,8 @@ export function attachPatternGestures(
     }
     const mid = lerpCoord(pend.from, pend.to, f), from = pend.from;
     pend.from = mid;
+    // (in Klein's disc a part of the way is not that part of its px)
+    if (pend.px) { const [a, b] = pend.px; pend.px = [(D.kind === 'H' && D.toScreen(fromDisc(...mid))) || a.map((v, i) => v + f * (b[i] - v)), b]; }
     wayEnds();
     onPan(from, mid);
     if (distCoord(pend.from, pend.to) < least) flush();
@@ -617,6 +631,9 @@ export function attachPatternGestures(
       return;
     }
     const [x, y] = local(ev), at = D.toPoint(x, y), now = at ? { z: coordAt(at, x, y), p: at.p, x, y } : null, t = performance.now();
+    // (the picture is another stage's, and grows there, or goes, by itself: the pointer's last px is another place of it by now, and what a mouse held slips under it as under a finger, and does not leap back)
+    const here = !!last && isElsewhere();
+    if (here) { last.z = placeNow([last.x, last.y]) ?? last.z; retell(); }
     // (the moves of one frame are made as one, in D.step: a pointer that exits/re-enters across a chart rim
     // clips symmetrically to the boundary so round trips keep 0 px slip, while starting outside does not jump)
     if (last && now) {
@@ -629,7 +646,7 @@ export function attachPatternGestures(
       trimTrail(trail, t, 120);
       mouseSeenInside = true;
       mouseOutPt = null;
-      dragBy({ from: zFrom, to: zNow });
+      dragBy({ from: zFrom, to: zNow, px: here ? [pend?.px?.[0] ?? [last.x, last.y], [x, y]] : null });
     } else if (last && !now) {
       const edge = edgePoint(last.x, last.y, x, y, true);
       if (edge) {
@@ -1430,6 +1447,11 @@ export function attachPatternGestures(
       if (!run.w && !run.z) return endRun();
       return true;
     }
+    // (the picture is another stage's, and has a place there that it goes no farther than: near that the run slows down, and ends at it. wall: page-open-hand.js)
+    if (D.wall) {
+      const { room, out } = D.wall, away = run.vx * out[0] + run.vy * out[1], most = Math.max(0, room) / BRAKES;
+      if (away > most) { if (most < RUN_END) return endRun(); run.vx *= most / away; run.vy *= most / away; }
+    }
     const speed = Math.hypot(run.vx, run.vy);
     // Advance only part of the glide while it catches up. Clipping the
     // velocity or the resulting displacement would shorten the throw.
@@ -1611,7 +1633,9 @@ export function attachPatternGestures(
   /** Does a move that the hand has asked for wait for a frame that makes it? */
   const waiting = () => !!pend || softCarry.left > 0 || softPos.active || twinCarry.left > 0 || twinPend.has || !!(twin && twin.mask) || gTurnBurst.active() || wBurst.active() || zBurst.active();
   /** Is the picture still on its way (a swipe being played out, a zoom, a turn, a run, a move of the finger not yet made)? */
-  D.moving = () => wheeling || zooming || turning || !!run || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || waiting();
+  // (carried: does the page take the picture somewhere by itself, frame by frame? page-open-hand.js, the way back)
+  D.carried = () => false;
+  D.moving = () => D.carried() || wheeling || zooming || turning || !!run || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || waiting();
   D.holding = () => (pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS;
   D.hasHand = () => pts.size > 0 || gest.tracker.runs > 0;
   /**
@@ -1814,6 +1838,13 @@ export function attachPatternGestures(
     if (twin) { twin.mask = 0; twin.solo = 0; }
     gReset(); gTurnBurst.hardReset(); gest.turn = 0; gest.made = false; gest.over = false;
     wayEnds();
+  };
+  /** How much farther the picture may go, px, and which way that is: { room, out }; null: as far as it likes (page-open-hand.js, onSheet). */
+  D.wall = null;
+  /** Every pointer that is down on the picture is let go of, and a pinch too, with nothing of it running on: what they hold goes to another stage, and none of them would be heard to lift here. */
+  D.letGo = () => {
+    for (const [pointerId, { x, y }] of [...pts]) up({ type: 'pointercancel', pointerId, clientX: x, clientY: y });
+    gForget();
   };
   /** For the checks: are two fingers holding the picture? */
   D.twin = () => !!twin;

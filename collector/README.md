@@ -95,25 +95,27 @@ the simulation at the live service.
 `pops` is a count by a rule, and `popRule` beside it says which (`popRuleOf` in `src/stats-episodes.js`). The page sends the field since
 Thu 24 Dec 2026.
 
-- **2**: the pictures that step out of their own motion.
+- **3**: the pictures that step out of their own motion.
+- **2**, the builds of Thu 24 Dec 2026 alone: the same, and with them the finger that catches a flick of a fluid's print, which stops the
+  picture within one of its steps. 16 of the 22 pops of an evening on a phone were such catches.
 - **1**, an episode without the field: whatever had changed over some pictures, which is mostly the motion itself, and uneven steps of
   the camera with them. Over the same 224 recorded scenes rule 1 counts 321 pops and rule 2 counts 13. Most of what fell away was a false alarm.
 
-The two are different units. Never add them or set one beside the other. A tab that was opened before goes on sending rule 1 for days.
+The three are different units. Never add them or set one beside the other. A tab that was opened before goes on sending rule 1 for days.
 Orbiflow Mini counts no pops, and has no rule (`null`).
 
 | Answer | What it says |
 |---|---|
 | `/api/episodes/<id>`, `/api/episodes` (full, `compact=1`), `/reports`, `/api/export` | `popRule` as the page sent it, and in `diagnostics` of a full episode. Absent is rule 1. The CSV writes the 1 out |
 | the lists of `/agent.json` | `metrics.popRule`, the same way. `worstPoppedEpisodes`, like `sort=pops`, ranks both rules together: ask for one `buildId` to see one alone |
-| `/api/summary`, `/agent.json`: every row that adds pops (`byBuildId`, `byCombo`, `hotspots`, `byPrint`, `byAction`, `byOrbifold`, `byHz`, `devices`) | `popRule`: 1, 2, or `mixed` where the row holds both. A build has one |
+| `/api/summary`, `/agent.json`: every row that adds pops (`byBuildId`, `byCombo`, `hotspots`, `byPrint`, `byAction`, `byOrbifold`, `byHz`, `devices`) | `popRule`: 1, 2, 3, or `mixed` where the row holds more than one. A build has one |
 | `kpis` of both | `popRule`, and `popRules` with each rule's own `episodes`, `frames`, `pops`, `popRatePer1kFrames`, `firstTs` and `lastTs` |
 | `/api/swipes`, `/api/swipes/corpus` | `popRule` on a swipe that has a pop, on a view and on the report |
 | `/agent.md`, `/api/export?format=md`, the dashboard | each rule's own count in place of the sum, its rule beside every other count, and one sentence where a table or the timeline holds both |
 
 Five answers add or tell pops and say nothing of the rule, since it would cost a second reading of `diagnostics_json`:
 
-- `timeline`: the new count begins at `kpis.popRules[2].firstTs`;
+- `timeline`: a rule's count begins at `kpis.popRules[<rule>].firstTs`;
 - `availableBuilds` and `sessions[].steps`: one build, one episode each, and `byBuildId` has its rule;
 - `devices` where one device is asked for: `kpis` has its rule;
 - the `pops` of `/api/health`: every pop that was ever sent.
@@ -567,6 +569,14 @@ Missing draws remain null. For the first movement, `ms` measures the wait
 for dispatch and `actualMs` runs through submission of a changed camera
 frame. Without a usable event clock, the latter starts at dispatch. None
 of these times measures presentation on the display.
+
+A drag on the Surface (`surface-drag`) turns the figure and has neither
+time. Where Unfold has laid the surface open flat, a hand slides the
+picture instead (his word of Thu 24 Dec 2026; in an older build it moved
+nothing there): only then does the step carry `ms` and `actualMs`. Of two
+fingers there the second one's step has them, without a `touchPair`. Ghosts,
+pops and `ghostStepPx` of such an episode are of the picture that slides,
+not of the hidden Pattern.
 
 Compact reads return `wheelTiming` when the trace has a usable wheel or zoom
 batch. Each entry groups batches by pane (`target`) and motion (`route`).

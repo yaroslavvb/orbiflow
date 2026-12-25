@@ -1,6 +1,6 @@
-// walks.mjs — where a walk goes. ADDRESSES are fifty addresses of the page: every kind of surface, the prints, the charts, the
-// cuts, Play, on his devices, light and dark, in a frame and bare, with little motion and without. A hand drawn from a seed
-// then does two dozen things to each (`randomWalk`). tours.mjs has the walks with an aim.
+// walks.mjs — where a walk goes. ADDRESSES are sixty addresses of the page: every kind of surface, the prints, the charts, the
+// cuts, Play, Unfold, on his devices, light and dark, in a frame and bare, with little motion and without. A hand drawn from a
+// seed then does two dozen things to each (`randomWalk`). tours.mjs has the walks with an aim.
 import { DEVICES } from '../devices.mjs';
 
 /** [device, address, theme, what else]: `still`, little motion asked for; `person`, the browser does not say it is driven. */
@@ -29,6 +29,13 @@ export const ADDRESSES = [
   ['laptop', '#k=2222&tab=surface&info=1&debug=1&coat=plane', '', { person: true }],
   ['laptop', '#k=oo&print=pants&cut=other&s=ab&dec=1&eye=0.5_0.3_1.4'],
   ['pixel-9', '#k=3333&print=jets&play=1&debug=1', 'light', { person: true }],
+  // (what Unfold has laid open, on its flat tile and among the copies, where the hand is the Pattern's since Thu 24 Dec 2026. New ones go in at the end: a walk's hand is drawn from its number)
+  ['laptop', '#k=3333&print=quotient&tab=surface&unf=0.5'], ['laptop', '#k=532&print=jets&tab=surface&unf=0.7'],
+  ['ipad-chrome', '#k=2222&print=pebbles&tab=surface&unf=0.7'], ['pixel-9', '#k=o&print=chain&tab=surface&unf=0.5'],
+  ['laptop', '#k=**&print=weave&tab=surface&unf=0.7', 'light'], ['pixel-10', '#k=22i&print=quotient&tab=surface&unf=0.7'],
+  ['ipad-frame', '#k=33&print=jets&tab=surface&unf=0.5'], ['laptop', '#k=3333&tab=surface&coat=plane&unf=0.7'],
+  ['ipad-chrome', '#k=532&tab=surface&coat=plane&unf=0.5'],
+  ['laptop', '#k=ooo&print=pebbles&chart=klein&tab=surface&unf=0.7', '', { still: true }],
 ].map(([device, address, theme, more = {}], i) => {
   const number = String(i).padStart(2, '0');
   return { id: `${number} ${device} ${address || '(no address)'}`, number: i, device, address, theme: theme || 'dark', ...more };

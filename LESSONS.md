@@ -416,11 +416,22 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 - **Some cards cut a half float off where others round it.** Software drawing does, and so does the card of an M4 under OpenGL. A flow that
   is only handed on lost up to 5 % of its strength in 240 passes, so of two versions the one with more passes looked
   calmer and nearer to a reference that had more passes still. Compare fluids in full floats.
+- **A test's stand-in that says a thing by itself cannot see that the page no longer says it.** The helper for a hand on the open
+  tile told the stage itself that the tile has its first copies, which is for the print to tell. With the print's line taken
+  out the tile stood still under a finger, and all 59 tests passed; of ten faults planted in lines that the helper has copies
+  of none was seen (Fri 25 Dec 2026). Plant faults in the lines beside the ones that you test, and run the built page too: the
+  page twin has no copies.
 
 ## 3. Measuring motion
 
 `AGENTS.md` has the invariants and the commands. These are the ways a measurement went wrong.
 
+- **With the page's clock turned by hand (`steppedInit`), take two stills and keep the second.** The browser shows a canvas
+  when it is asked for a picture, and the first one after frames that nobody looked at is an older one. Two stills in a row
+  then differ, and the page seems to leap (Fri 25 Dec 2026).
+- **When a picture leaps, draw over it where the page's own numbers have its corners.** Four probes that compared whole
+  pictures and logged what the stage was told said no more than that a fifth of the pane had changed. With the corners
+  marked it was seen at once that the edges stood and the print had leapt, so that the painter was wrong and not the hand.
 - **The line at the top is his instrument.** 4 Dec: *"if the jerks are real and detected, they should also be
   shown as counted in the meter, this is my sanity check that you are counting the right thing."* Read
   `orbiflow.sync.get()` before judging smoothness by eye, and after any change to what a frame does.
@@ -757,6 +768,24 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
     that nobody would choose, 0.4, 0.33 and 0.27.
   - The root of a surface's tree changes under a hand that drags the pattern. What is numbered from it changes with it: go
     by the root that the surface opens with (`homeRoot`).
+- **What a hand on the open tile cost** (night of Thu 24 Dec 2026).
+  - Of two motions in the hyperbolic plane the first is seen through the second. The eye's own way of Unfold came first and
+    the hand's part after it, so half a unit that was left of that way was as long as all that the hand had gone: after a
+    flick of three units on `oo` the picture went six by itself, and after a strong one a thousand px in every picture. What
+    is left of a way comes last (`src/printed-unfold.js`, `eyeLeft`).
+  - A step home that undid what the picture had come to and did what was to be left had the last step's error twice. After
+    forty pictures, from three to five units away, that was all of the way. Tell what is left outright.
+  - The plain product of many motions keeps twelve digits at eight units. Made a true motion again at each step it kept three.
+  - From twelve units on the way between two motions has no digits: it came out twice too long at 14 and nineteen times at
+    15. Do not let a hand go there (`src/open-wall.js` stops it at seven).
+  - **The card has seven digits, and `cosh 7` is 548.** What is told from a tile seven units off and seen by an eye that undoes
+    that is off by up to a tenth of the radius. Three faults of one kind were found in one hour, each by a picture and none by
+    a test, for the page's own numbers were right: the edges of the copies flew apart as splinters, and Plain's tiles with
+    them; the print lay 40 px beside its tile while the hand slid and leapt there as it rested; copies on their way read their
+    ink at the rim of the picture and were a blur. So tell the card where a thing stands from where the picture stands
+    (`src/open-landed.js`, `createStand`), paint from near the tile that the pattern is told from (`src/torus-print.js`,
+    `drawnFrom`), and read where the picture is finest (`src/open-picture.js`, `inkOf`). A test can have it: do the card's
+    arithmetic with `Math.fround` on what it is handed, as `test/open-plain.test.js` does.
 
 ## 5. Adding a print
 

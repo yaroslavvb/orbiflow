@@ -13,11 +13,13 @@ import { cusped } from './tree.js';
 import { refreshView, shift, settle, rootAt, ROOT_NEAR, cuspDepth, placed, CUSP_DEPTH_MAX } from './model.js';
 import { scene } from './pattern.js';
 import { PLAY } from './play-numbers.js';
+import { tcStandAgain, tcStanding } from './tc-kernel.js';
 
 export function snapGeoPose(m) {
   return {
     view: m.st.view.slice(),
     root: m.st.root,
+    stood: tcStanding(m.st),
     cam: m.geo.cam ? m.geo.cam.slice() : null,
     camPrev: m.geo.camPrev ? m.geo.camPrev.slice() : null,
     camEpoch: m.geo.camEpoch || 0,
@@ -30,6 +32,7 @@ export function snapGeoPose(m) {
 export function restoreGeoPose(m, s) {
   m.st.view = s.view;
   m.st.root = s.root;
+  tcStandAgain(m.st, s.stood);
   refreshView(m);
   m.geo.cam = s.cam;
   m.geo.camPrev = s.camPrev;

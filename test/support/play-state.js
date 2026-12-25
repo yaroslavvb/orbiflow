@@ -15,6 +15,7 @@ export function playState(getModel, {
         get gone() { return getGone(); },
       },
       hand: { slideUntil: 0, inTick: false },
+      print: { kind: 'chain' },
       layout: { get decomposing() { return isDecomposing(); } },
     },
     getChartKind,

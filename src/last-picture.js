@@ -7,16 +7,20 @@
 // On the way from the tile to the pattern the picture moves on under it: it is drawn farther away in each, and slides. Laid there as it was it stood beside the new one, and for a third of a second all of
 // ∗237 was seen twice. So each place of the plane is looked up where it stood then, and the two lie on each other (printed-unfold.js, backTo).
 //
-//   createLastPicture(gl, { p, u })  -> { take(w, h), draw(x0, y0, x1, y1, much, moved), drop() }
+// And where a hand slides the picture (page-open-hand.js), how far each place of it has gone since is what the shutter smears it along (gl3.js, exposeSlide).
+//
+//   createLastPicture(gl, { p, u })  -> { take(w, h), draw(x0, y0, x1, y1, much, moved), ways(moved, halfW, halfH), drop() }
 //        take   copies what stands on the canvas now, w x h of its pixels, on the card itself
 //        draw   lays it over what stands there, `much` of it (0 to 1) and so much less of the other, its corners at those places of the picture (-1 to 1); moved: backTo's, and then over all of the picture
+//        ways   for each pixel the way that its place has gone, as the shutter's hull tells it (blur3.js, WAY_GLSL): halfW, halfH, half of the picture's px
 
 import { POLE_GLSL } from './disc-pole.js';
+import { WAY_GLSL } from './blur3.js';
 
 export const LAST_VERTEX = `layout(location=0) in vec3 aPos; uniform vec4 uBox; out vec2 vAt;
 void main() { vAt = 0.5 * aPos.xy + 0.5; gl_Position = vec4(mix(uBox.xy, uBox.zw, vAt), 0., 1.); }`;
-export const LAST_FRAGMENT = `uniform sampler2D uLast; uniform bool uMoved; uniform mat3 uBack; uniform vec4 uNow, uThen; uniform vec2 uKind; in vec2 vAt; out vec4 oInk;
-${POLE_GLSL}
+export const LAST_FRAGMENT = `uniform sampler2D uLast; uniform bool uMoved; uniform mat3 uBack; uniform vec4 uNow, uThen; uniform vec2 uKind, uWay; in vec2 vAt; out vec4 oInk;
+${POLE_GLSL}${WAY_GLSL}
 void main() {
   vec2 at = vAt;
   if (uMoved) {
@@ -26,11 +30,12 @@ void main() {
     else {
       if (uKind.x > 0.) p = discOf(p, uKind.y);
       float r = dot(p, p);
-      if (r >= 1.) discard;
+      if (r >= 1.) discard;                 // (nothing lies there, and nothing has gone from there)
       vec3 q = (uKind.x > 0. ? vec3(2.*p, 1. + r) : vec3(p, sqrt(1. - r)))*uBack;
       if (uKind.x < 0. && q.z < 0.) discard;
       p = uKind.x > 0. ? seenFrom(q, 1. - r, uKind.y) : q.xy;
     }
+    if (uWay.x > 0.) { oInk = wayInk((2.*vAt - 1. - p*uThen.xy - uThen.zw)*uWay); return; }
     at = 0.5*(p*uThen.xy + uThen.zw) + 0.5;
     if (any(lessThan(at, vec2(0.))) || any(greaterThan(at, vec2(1.)))) discard;
   }
@@ -52,13 +57,25 @@ export function createLastPicture(gl, { p, u }) {
   const drop = () => at(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null));
   drop();
   at(() => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); });
+  /** From where each place of the picture has come, for the program that is in use. */
+  const goes = (moved) => {
+    gl.uniform1i(u.uMoved, +!!moved);
+    if (moved) { gl.uniformMatrix3fv(u.uBack, false, moved.back); gl.uniform4f(u.uNow, ...moved.now); gl.uniform4f(u.uThen, ...moved.then); gl.uniform2f(u.uKind, moved.kappa, moved.pole); }
+  };
   return {
     drop,
     take(w, h) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); at(() => gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 0, 0, w, h, 0)); },
+    ways(moved, halfW, halfH) {
+      gl.useProgram(p);
+      gl.uniform2f(u.uWay, halfW, halfH); goes(moved);
+      gl.uniform4f(u.uBox, -1, -1, 1, 1);
+      gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+      gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null);
+      gl.enable(gl.DEPTH_TEST);
+    },
     draw(x0, y0, x1, y1, much, moved = null) {
       gl.useProgram(p);
-      gl.uniform1i(u.uMoved, +!!moved);
-      if (moved) { gl.uniformMatrix3fv(u.uBack, false, moved.back); gl.uniform4f(u.uNow, ...moved.now); gl.uniform4f(u.uThen, ...moved.then); gl.uniform2f(u.uKind, moved.kappa, moved.pole); }
+      gl.uniform2f(u.uWay, 0, 0); goes(moved);
       gl.uniform4f(u.uBox, x0, y0, x1, y1);
       gl.uniform1i(u.uLast, LAST_UNIT);
       at();
