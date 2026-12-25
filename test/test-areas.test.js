@@ -685,6 +685,16 @@ test("the rules: a file of the page brings the unit files that reach it, its are
   assert.deepEqual(sorted(pick(['src/fluid-sphere-gl.js', 'src/skip-account.js', 'src/carve.js']).areas), ['fluid', 'meters', 'unfold'], 'three areas are a part');
 });
 
+test('the rules: a file that has part of what a hand does on the open tile of Unfold brings all three sections of that, whatever its own area is', () => {
+  // (the first six of them brought none until Fri 25 Dec 2026)
+  const three = real().listed.filter((s) => s.name.includes('from the flat tile of Unfold on the hand is the Pattern')).map((s) => s.id);
+  assert.equal(three.length, 3);
+  for (const f of 'torus-print gl3 gl3-printed disc page-charts page-print page-camera page-open-hand open-hand open-wall printed-unfold pattern-gestures hand-chart'.split(' ')) {
+    const { all, ids } = pick([`src/${f}.js`]).sections;
+    assert.ok(all || three.every((id) => ids.has(id)), f);
+  }
+});
+
 test('the rules: the spine, a file the map does not know, and four areas run everything', () => {
   for (const files of [['src/page.js'], ['src/vendor/motion/motion-60hz.js'], ['tools/build.mjs'], ['package.json'], ['src/a-module-the-map-does-not-name.js'], ['LICENSE'],
     ['src/fluid-sphere-gl.js', 'src/skip-account.js', 'src/carve.js', 'src/page-cards.js']]) {

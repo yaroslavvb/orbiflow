@@ -19,6 +19,8 @@ import { SAMPLE } from '../tools/lib/page-twin/sample.mjs';
 import { ACTS } from '../tools/lib/page-twin/hand.mjs';
 import { OPENING, checkRules, compareLogs, momentOf } from '../tools/lib/page-twin/compare.mjs';
 import { compareWritten, linesOfPage } from '../tools/lib/page-twin/written.mjs';
+import { makeModel, parseSignature } from '../src/model.js';
+import { handOf } from '../src/open-hand.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** A tool of the repository run by itself (a test's own runner would take it for a test). */
@@ -353,6 +355,15 @@ test('the walks: each has a name of its own and acts the hand knows; a drawn one
   assert.notDeepEqual(randomWalk(ADDRESSES[7]), randomWalk(ADDRESSES[7], { seed: 2 }));
   assert.deepEqual(SAMPLE.filter((id) => !ids.includes(id)), [], 'the sample names walks that are there');
   assert.ok(SAMPLE.length >= 10 && SAMPLE.length <= 15, `${SAMPLE.length} walks in the sample`);
+});
+
+test('four walks over an open tile come with what a hand has done with it, in words that the page reads', () => {
+  // (at the seed that is played their own hand shuts Unfold before it takes hold of anything there. Until Fri 25 Dec 2026 they came with none, and were the same on a page where no hand could slide the tile)
+  const said = ADDRESSES.filter((a) => a.address.includes('hand=')).map(({ number, address }) => {
+    const [k, hand] = ['k', 'hand'].map((w) => decodeURIComponent(new RegExp(`[#&]${w}=([^&]*)`).exec(address)[1])), { kind } = makeModel(parseSignature(k));
+    return [number, handOf(hand, { H: 1, E: 0, S: -1 }[kind]) !== null];
+  });
+  assert.deepEqual(said, [[50, true], [51, true], [52, true], [59, true]]);
 });
 
 // ---------------------------------------------------------------------------------------------- the comparison

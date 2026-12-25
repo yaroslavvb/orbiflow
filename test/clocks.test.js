@@ -378,7 +378,7 @@ test('the page is wired for the print: its entry in the list, its canvas under t
   assert.match(css, /\.clocks \{ z-index: 1; pointer-events: none; \}/, 'under the marks (which are at 2), and it takes no touch');
   assert.ok(PRINTS.includes('clocks'), 'a print of the page');
   assert.ok(takesTc('clocks') && page.includes('tcSetLiveTest(() => takesTc(print.kind));'), 'an assignment is live for it');
-  assert.ok(page.includes('try { plan = tcPlanOn(model, base); }'), 'and the Clocks have a plan of it on their own piece (that a place is of one colour in the Jets and in them: test/tc-keeps-colours.test.js)');
+  assert.ok(page.includes('try { plan = tcPlanOn(model, base, waits); }'), 'and the Clocks have a plan of it on their own piece (that a place is of one colour in the Jets and in them: test/tc-keeps-colours.test.js)');
   // (whose canvas holds the picture is the plan's to say: src/plan-pattern.js, planCanvas. The fluid is not even asked
   // for a print that is not its own. That draw2 then hands the painter the marks alone: test/page-loop-clocks.test.js.
   // Until Sun 13 Dec 2026 this read one line of draw2's text.)
