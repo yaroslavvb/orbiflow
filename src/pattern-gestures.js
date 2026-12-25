@@ -16,6 +16,8 @@ import { straightRim, isSheetChart } from './chart-kinds.js';
 
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
 const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
+/** A run comes to a stop before a wall in about so long, ms. */
+const BRAKES = 120;
 /** Shift-drag rotation: magnetic snap radius (radians), minimum pointer distance from centre (px), and canonical symmetry angles (radians). */
 export const SHIFT_SNAP_RAD = (4.5 * Math.PI) / 180;
 const SHIFT_SNAP_MIN_R = 8;
@@ -1432,6 +1434,11 @@ export function attachPatternGestures(
       if (!run.w && !run.z) return endRun();
       return true;
     }
+    // (the picture is another stage's, and has a place there that it goes no farther than: near that the run slows down, and ends at it. wall: page-open-hand.js)
+    if (D.wall) {
+      const { room, out } = D.wall, away = run.vx * out[0] + run.vy * out[1], most = Math.max(0, room) / BRAKES;
+      if (away > most) { if (most < RUN_END) return endRun(); run.vx *= most / away; run.vy *= most / away; }
+    }
     const speed = Math.hypot(run.vx, run.vy);
     // Advance only part of the glide while it catches up. Clipping the
     // velocity or the resulting displacement would shorten the throw.
@@ -1819,6 +1826,8 @@ export function attachPatternGestures(
     gReset(); gTurnBurst.hardReset(); gest.turn = 0; gest.made = false; gest.over = false;
     wayEnds();
   };
+  /** How much farther the picture may go, px, and which way that is: { room, out }; null: as far as it likes (page-open-hand.js, onSheet). */
+  D.wall = null;
   /** Every pointer that is down on the picture is let go of, and a pinch too, with nothing of it running on: what they hold goes to another stage, and none of them would be heard to lift here. */
   D.letGo = () => {
     for (const [pointerId, p] of [...pts]) up({ type: 'pointercancel', pointerId, pointerType: p.type || 'touch', clientX: p.x, clientY: p.y, timeStamp: performance.now(), target: canvas, preventDefault() {} });
