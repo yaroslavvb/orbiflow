@@ -115,7 +115,7 @@ test('a tile brought nearer by a key stays so as the way goes on, though a hand 
 });
 
 test('where the thumb has dipped into the fold and come back, a finger takes hold of the picture on its way home at once', () => {
-  const S = openSheet('3333', { tile: 0 });
+  const S = openSheet('3333', { tile: 0, fenced: false });
   drag(S, A, at(200, -90))(); S.frames(60);
   S.way(0.1, 0); S.frames(4); S.way(0, 0); S.frames(2); assert.ok(S.print.hand && S.disc.moving(), 'it is on its way home');
   S.say('pointerdown', 1, A); S.frames(); const held = S.under(A);
