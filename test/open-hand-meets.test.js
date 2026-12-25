@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { apart, clock, drag, notches, openSheet, swipe } from './_open-hand-helpers.js';
 import { PLANES, apply } from '../src/three-planes.js';
 import { scene } from '../src/pattern.js';
+import { settle } from '../src/model.js';
+import { inv3 } from '../src/gl-math.js';
 
 const at = (x, y) => [40 + 600 + x, 60 + 400 + y], A = at(-60, 40), B = at(60, 0);
 const home = (S, most = 80) => { let n = 0; while (S.print.hand && n < most) { S.frames(); n++; } return n; };
@@ -167,5 +169,28 @@ test('the Pattern has the marks of its own place, though the picture of the tile
     }
     S.toEnd(); S.frames(2);
     assert.ok(painted > 2 && far() < 1e-6, `${sig} at ${tile}: at the end, after ${painted} pictures`);
+  }
+});
+
+test('what a tile far out reads is painted from near the tile that the pattern is told from, and is the pattern as it lies there', () => {
+  // (the painters on the card have seven digits. From eight units off the Pebbles of oo lay 40 px beside their tiles, until the hand had rested and they leapt)
+  for (const [sig, chart] of [['3333', null], ['*237', 'klein'], ['4*3', null], ['oo', 'klein']]) {
+    const S = openSheet(sig, { tile: 0.94, chart }), { setChart } = S.disc, says = `${sig}${chart ? ` in ${chart}` : ''}`, asPlace = ({ p }) => [p[0], p[1], p[2]];
+    let from = null, marks = [], own = null, far = 0;
+    S.disc.setChart = (...v) => { if (!S.m.st.view.every((x, i) => x === S.pageView[i])) { from = S.m.st.view.slice(); const s = scene(S.m, 3); marks = [...(s.cones || []), ...(s.corners || [])].map(asPlace).filter((p) => p[2] < 5); } return setChart(...v); };
+    const paint = () => { S.pageView = S.m.st.view.slice(); S.page.pane.dirty2 = true; S.frames(2); };
+    S.pageView = S.m.st.view.slice();
+    for (let n = 0; n < 4; n++) {
+      drag(S, at(-420, 0), at(200, 120), { moves: 12, stay: 6 })(); S.frames(40); settle(S.m); S.print.stoodAnew(); S.print.rested(); paint();
+      const { shape, hand } = S.told, read = shape.view, copies = shape.whole();
+      far = Math.max(far, hand.by[8]);
+      if (hand.by[8] > 40) assert.ok(from[8] < 30, `${says}: painted from ${Math.acosh(from[8]).toFixed(1)} units off`);
+      // (each mark of the picture, as a place of the tile that it lies on)
+      const places = marks.map((p) => { const q = apply(inv3(read), p); let best = null; for (let i = 0; i < copies.count; i++) { const t = apply(PLANES[1].inv(copies.at(i, 1)), q); if (!best || t[2] < best[2]) best = t; } return best; });
+      own ??= places;
+      for (const p of places) assert.ok(own.some((q) => PLANES[1].dist(p, q) < 2e-3), `${says}: a mark of the picture lies where the tile has none, ${Math.min(...own.map((q) => PLANES[1].dist(p, q))).toFixed(3)} off`);
+      if (sig !== 'oo') assert.ok(places.length > 3, `${says}: ${places.length} marks`);
+    }
+    assert.ok(far > 40, `${says}: a hand has gone ${Math.acosh(far).toFixed(1)} units`);
   }
 });
