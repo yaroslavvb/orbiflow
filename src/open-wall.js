@@ -95,13 +95,13 @@ const DEEP = [Math.atanh, (r) => 2 * Math.atanh(r)];
  * Where in the picture one looks for it, `at`, and how far round that it may lie, in the plane's own unit.
  * On the plane that is the pane's middle.   wide: the pane is longer than it is high, or the other way: so far to both sides along that, as a vector of the tile's plane
  * Of a disc or a globe that is all in the pane it is its own middle, wherever that stands: he may have drawn it back at the side. Of one that is larger it is the place that the pane has in its middle: there as many px are
- * fewer units. And where it stands half out of the pane it is in the middle of what the pane shows of it.
+ * fewer units. And where it stands half out of the pane it is in the middle of what the pane shows of it, a quarter of the way in from the edge and on.
  */
 function sightOf({ kappa, pole, x, y, shift, camera }, { middle, half }) {
   const p = [(middle[0] - shift[0]) / x, (middle[1] - shift[1]) / y], [a, b] = [half[0] / x, half[1] / y], least = Math.min(a, b);
   if (!kappa) { const s = Math.hypot(camera[0], camera[3]), more = (Math.max(a, b) - least) / (s * s); return { at: [...p, 1], round: (SIGHT[0] * least) / s, wide: (a > b ? [camera[0], camera[1]] : [camera[3], camera[4]]).map((v) => v * more) }; }
   // (shares of the picture's radius from here on, along the way from its middle to the pane's. By the rim all is small, and of a picture that is brought nearer one sees more of that)
-  const rim = Math.sqrt(1 - (1 - BOUND * BOUND) * Math.min(1, least)), r = Math.hypot(...p), begins = r - Math.min(a / Math.abs(p[0] / r || 0), b / Math.abs(p[1] / r || 0));
+  const rim = Math.sqrt(1 - (1 - BOUND * BOUND) * Math.min(1, least)), r = Math.hypot(...p), begins = r - 0.75 * Math.min(a / Math.abs(p[0] / r || 0), b / Math.abs(p[1] / r || 0));
   let within = Math.min(BOUND, SIGHT[kappa] * least), far = Math.min(r, rim - within);
   if (begins + within > far) { far = (Math.min(begins, rim - 0.1) + rim) / 2; within = rim - far; }
   const [u, v] = p.map((c) => (r > 0 ? (c * far) / r : 0)), deep = kappa > 0 ? DEEP[+(pole > 0)] : Math.asin;

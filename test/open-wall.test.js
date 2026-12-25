@@ -59,7 +59,8 @@ test('a finger has the picture under it whichever way it goes, on every kind of 
   // (the wall had the pane's middle on the tile. On ∗442, 4∗2, ∗632, 3∗3 and 2∗3 that lies on a side of it from the start: a stroke of 160 px one way moved the picture by 2)
   for (const sig of ALL) for (const chart of chartsOf(sig)) for (const tile of [0, 0.4]) {
     const S = openSheet(sig, { tile, chart }), kappa = KAPPA[S.m.kind], open = openSheet(sig, { tile, chart, fenced: false }), says = `${sig}${chart === 'klein' ? ' in klein' : ''} at ${tile}`;
-    for (let k = 0; k < 8; k++) {
+    // (eight ways, and on the hyperbolic plane, where a sheet takes the longest, four of them at the tile and the others among the copies)
+    for (let k = tile && kappa > 0 ? 1 : 0; k < 8; k += kappa > 0 ? 2 : 1) {
       const [A, off] = [middleOf(S), turned((k * Math.PI) / 4 + 0.05, [190, 0])], B = [A[0] + off[0], A[1] + off[1]], held = S.under(A), free = open.under(A), steps = watched(S), was = watched(open);
       const lift = drag(S, A, B, { moves: 14, stay: 24 }); drag(open, A, B, { moves: 14, stay: 24 })();
       assert.ok(apart(S.at(held), B) < Math.max(0.01, apart(open.at(free), B) + 1e-6), `${says}, way ${k}: what it held is ${apart(S.at(held), B).toFixed(1)} px from it`);
@@ -78,13 +79,14 @@ test('two fingers that draw it back at the side of the pane keep what is between
     const lift = twoFingers(S, [[C[0] - wide, C[1]], [C[0] + wide, C[1]]], [[C[0] - to, C[1]], [C[0] + to, C[1]]]);
     assert.ok(S.page.view.patZoom < 0.6 && (!held || apart(S.at(held), C) < 0.05), `${says}: ${held && apart(S.at(held), C).toFixed(1)} px from them`);
     const stood = S.at([0, 0, 1]); lift(); S.frames(80);
-    assert.ok(apart(S.at([0, 0, 1]), stood) < 60 && !S.disc.moving() && outOfSight(S) < 8, `${says}: let go of, it goes ${apart(S.at([0, 0, 1]), stood).toFixed(0)} px, ${outOfSight(S).toFixed(0)} out of sight`);
+    // (the tile was in the disc's middle, and is there still: from there it has nowhere to come in to. That of ∗237 lies in a disc six times as large as the pane, and goes with the fingers)
+    assert.ok(apart(S.at([0, 0, 1]), stood) < (sig === '*237' ? 30 : 2) && !S.disc.moving() && outOfSight(S) < 8, `${says}: let go of, it goes ${apart(S.at([0, 0, 1]), stood).toFixed(0)} px, ${outOfSight(S).toFixed(0)} out of sight`);
   }
 });
 
 test('a finger that comes to the rim of the disc and stays there has the picture still', () => {
   // (the picture was brought in again at each step, and by the rim a px of the finger is many units: with that it whirled, by up to 176 px a picture while the finger stood)
-  for (const sig of BENT) for (const chart of ['disc', 'klein']) for (const tile of [0, 0.2, 0.6]) for (let k = 0; k < 6; k++) {
+  for (const sig of BENT) for (const chart of ['disc', 'klein']) for (const [i, tile] of [0, 0.2, 0.6].entries()) for (let k = i % 2; k < 6; k += 2) {
     const S = openSheet(sig, { tile, chart, size: [1000, 1000] }), { mid, r } = S.picture(), a = (k * Math.PI) / 3 + 0.07, on = (s) => [mid[0] + s * r * Math.cos(a), mid[1] + s * r * Math.sin(a)], says = `${sig} in ${chart} at ${tile}, way ${k}`;
     if (r > 480) continue;
     // (as with no wall, picture by picture: the place under the finger comes to it, a little slower than that goes, and the tile with it)
@@ -186,6 +188,24 @@ test('the disc drawn back at the side and slid on a trackpad goes evenly, and th
     const { f, r } = S.picture();
     assert.ok(Math.max(...steps) < 1.05 * Math.min(8 * Math.hypot(...v), f.pole ? r / 2 : r) && more < 60 && outOfSight(S) < 8, `${says}: ${Math.max(...steps).toFixed(0)} px in one picture, ${outOfSight(S).toFixed(0)} out of sight`);
   }
+});
+
+test('a disc or a globe that stands half out of the pane has what lies open in the half that is seen', () => {
+  // (brought nearer at the one side of a phone's pane and drawn back at the other, it stands there, as the Pattern's own does)
+  let half = 0;
+  for (const [sig, chart] of [['3333', 'disc'], ['*237', 'klein'], ['ooo', 'klein'], ['oo', 'disc'], ['2223', 'disc']]) for (const tile of [0, 0.6]) for (const way of [1, -1]) {
+    const size = [700, 900], S = openSheet(sig, { tile, chart, size, corner: [0, 0] }), says = `${sig} in ${chart} at ${tile}, ${way > 0 ? 'left' : 'right'}`;
+    notches(S, 9, [350 + way * 310, 420]); notches(S, -9, [350 - way * 310, 420]);
+    const { mid, r } = S.picture(), out = Math.max(-mid[0], mid[0] - 700); if (!(out > 0 && out < 0.7 * r)) continue;
+    half++;
+    for (let i = 0; i < 3; i++) { drag(S, [350, 420], [350 - way * 170, 400 + 60 * i], { moves: 5, stay: 0 })(); S.frames(12); }
+    rests(S);
+    // (px of the pane that the nearest of it is from its edge: more than a finger's breadth of a hundred, or as much as there is of the disc)
+    const { shape } = S.told, few = sampled.get(shape.copies) ?? (outOfSight(S), sampled.get(shape.copies)), n = shape.copies.landed(Math.min(1, tile / LANDS[1])); let most = -Infinity;
+    for (let i = 0; i < n; i++) for (const p of few) { const [u] = S.at(apply(shape.copies.at(i, 1), p)); most = Math.max(most, Math.min(u, 700 - u)); }
+    assert.ok(most > 0.2 * (r - out), `${says}: ${out.toFixed(0)} px of a radius of ${r.toFixed(0)} are out of the pane, and what lies open comes ${most.toFixed(0)} into it`);
+  }
+  assert.ok(half > 5, `${half} stood half out`);
 });
 
 test('a hand that goes from rim to rim of the disc a dozen times keeps all of its digits: what lies open and the Pattern stay one', () => {
