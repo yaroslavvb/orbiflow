@@ -38,7 +38,7 @@ test('n-1216-141431: Cut lets go of the two it cut between; a tap still points a
   //  day: it took away the pointing out that the older browser sections hold. LESSONS.md, section 2)
   const choose = js.slice(js.indexOf('function choose(item) {'), js.indexOf('function choose(item) {') + 500);
   assert.doesNotMatch(choose, /cutLeft\(\)/, 'choose() does not ask what is left to cut');
-  assert.match(js, /if \(look && look\.s\) \{ const tok = endTokens\(page\.view\.m\);/, "an address's chosen features open chosen");
+  assert.match(js, /if \(look && look\.s\) \{ page\.choice\.sel = chosenOf\(page\.view\.m, look\.s\);/, "an address's chosen features open chosen");
 });
 
 test("Reload's centre-on finds its place in the scene of the home view, not of the view before the move", () => {

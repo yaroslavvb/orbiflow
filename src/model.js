@@ -12,7 +12,7 @@
 
 import { I3, FLIP_Y, mul, inv, det, tx, rot, apply, slide, dist, fromDisc, posOf, matDiff, ORIGIN, tidyHigh } from './hyp.js';
 import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, COLORS, LETTERS } from './signature.js';
-import { defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
+import { keyOf, defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
 import { tileHere, locate } from './tile-locate.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
 import { combine3, inv3, sameMat9 } from './gl-math.js';
@@ -716,6 +716,20 @@ export function endTokens(m) {
       return { c: id };
     },
   };
+}
+
+/**
+ * What is chosen, as an address says it (`s=`): each end by its letter (endTokens), or, where that would not bring it back, by its place in the row of features: '.0', '.1', … A corner of a mirror has no letter, nor has the
+ * mirror of a ball, nor either end of a tube. Until Fri 25 Dec 2026 a reload let go of all these, and on a triangle of mirrors it put the scissors away with them.
+ */
+export function chosenWords(m, sel) {
+  const tok = endTokens(m), row = featuresOf(m), is = (a, b) => !!a && keyOf(a) === keyOf(b);
+  return sel.map((e) => { const ch = tok.of(e), i = row.findIndex((x) => is(x.end, e)); return is(tok.end(ch), e) ? ch : i >= 0 && i < 36 ? '.' + i.toString(36) : ''; }).join('');
+}
+/** The ends that such words name, two at the most. */
+export function chosenOf(m, words) {
+  const tok = endTokens(m), row = featuresOf(m);
+  return (String(words).match(/\.?[^.]/g) ?? []).map((w) => (w[0] === '.' ? row[parseInt(w[1], 36)]?.end : tok.end(w))).filter(Boolean).slice(-2);
 }
 
 /**

@@ -1,7 +1,7 @@
 // page-load.js — a surface is opened: from an address, or in the place of another. load() is the whole of it, in steps.
 
 import { request } from './loop.js';
-import { refreshView, encode, decode, viewToken, endTokens, featuresOf, isCorner, sigOf, sigText } from './model.js';
+import { refreshView, encode, decode, viewToken, endTokens, chosenOf, featuresOf, isCorner, sigOf, sigText } from './model.js';
 import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, poorOnFrieze, takesTc } from './print-kinds.js';
 import { defaultPrintOf, noPrintOn, canUseFnPrint } from './print-on.js';
 import { build, layoutFrom } from './figure-layout.js';
@@ -291,7 +291,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (look) stage.view = { ...look.eye };
     parts.loop.setDraw3First(true);
     writeCards(keepField);
-    if (look && look.s) { const tok = endTokens(page.view.m); page.choice.sel = [...look.s].map((ch) => tok.end(ch)).filter(Boolean).slice(-2); parts.cuts.refreshPreview(); }
+    if (look && look.s) { page.choice.sel = chosenOf(page.view.m, look.s); parts.cuts.refreshPreview(); }
     parts.words.say(); parts.cards.syncCards(); parts.pane.paneBuild(false, true);
 
     // what an address opened over it, and what was going goes on

@@ -7,7 +7,7 @@
 
 import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { homeShape, printedShape } from './printed-shapes.js';
-import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf } from './model.js';
+import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf, chosenWords } from './model.js';
 import { build, layoutToken } from './figure-layout.js';
 import { chartOf } from './chart.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
@@ -160,9 +160,9 @@ function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
 }
 
 /** What is chosen, which picture is in front, and which of the page's panels are up. */
-function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, guestKind, zipPos, unfPos }, tok, slid) {
+function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, guestKind, zipPos, unfPos }, slid) {
   const words = [];
-  if (sel.length) words.push('s=' + sel.map(tok.of).join(''));
+  if (sel.length) words.push('s=' + chosenWords(m, sel));
   if (mainTab !== defaultTabOf(m)) words.push('tab=' + mainTab);           // (a bare address has the pattern in front; of a bad orbifold, the surface)
   const d = decFlagOf(m, decomposing, sel.length > 0);
   if (d) words.push(d);
@@ -214,7 +214,7 @@ export function fullAddress(state) {
   const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
   return [
     base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome, !!slid),
-    ...figureWords(state, tok, home.g), ...panelWords(state, tok, slid), ...playWords(state),
+    ...figureWords(state, tok, home.g), ...panelWords(state, slid), ...playWords(state),
   ].join('&');
 }
 
