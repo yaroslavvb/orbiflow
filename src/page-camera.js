@@ -195,6 +195,9 @@ export function createPageCamera({ page, ask, parts }) {
 
   // ---- the hyperbolic plane: a slide of a hand, on each chart
 
+  /** A place that a hand is on, in the Pattern. On the open tile of Unfold it is told in the picture as that is seen there, and the rest of the eye's own way lies between the two. */
+  const inPattern = (p) => (onSheet() ? parts.loop.torusPrint.inPattern(p) : p);
+
   function slideHalfPlane(from, to, batch, sample, anchor) {
     if (sample) sample.halfPlane = true;
     const target = anchor ? to : railUhp(from, to), step = uhpBorelMotion(page.view.uhpAngle, from, target);
@@ -232,7 +235,7 @@ export function createPageCamera({ page, ask, parts }) {
     return moved;
   }
   function slideDisc(from, to, batch, anew, sample, anchor) {
-    const a = fromDisc(from[0], from[1]), b = fromDisc(to[0], to[1]);
+    const [a, b] = [from, to].map((z) => inPattern(fromDisc(z[0], z[1])));
     if (!(a[2] >= 1) || !(b[2] >= 1) || !Number.isFinite(a[2] + b[2])) return false;
     const deep = disc.deep();
     if (deep) return slideDeep(deep, a, b, batch, anew, sample);
@@ -281,7 +284,7 @@ export function createPageCamera({ page, ask, parts }) {
     if (kind === 'E') { turnFlat(p, a, free, own, rotation); return; }
     if (!(p[2] >= 1)) return;
     if (chartKind() === 'band' && !free) return;                        // (the strip lies level, as a frieze does: a hand slides it and turns nothing)
-    moveStep({ S: turnAbout(p, a) }, 0, true);
+    moveStep({ S: turnAbout(inPattern(p), a) }, 0, true);
     page.view.home = ORIGIN.slice();
   }
 

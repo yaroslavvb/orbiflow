@@ -64,19 +64,31 @@ test('at the end it is the Pattern itself, wherever a hand has slid and turned i
   }
 });
 
-test('on the whole way it is the picture without the hand, moved as that has gone: about the same px of the pane, wherever on the way', () => {
+test('on the whole way it is the picture without the hand, moved as that has gone: about the same px of the pane, wherever on the way. On the hyperbolic plane it is the Pattern as it stands, through what is left of the way', () => {
   for (const [sig, chart] of SURFACES) for (let k = 0; k < 4; k++) {
     const { kind } = makeModel(parseSignature(sig)), was = placed(sig, kind), now = placed(sig, kind), { m, hand, says, from, to } = under(sig, chart, { was, now }), disc = patternOf(m, { size, openW, chart, zoom: was.zoom }), fits = fitted(disc);
     for (const tile of [1e-9, 0.2, 0.5, 0.8, 0.9, 1]) {
-      const f = frameOf({ ...from, ...fits }, tile), g = frameOf({ ...to, ...fits }, tile), mid = [(W * (1 + f.shift[0])) / 2, (H * (1 - f.shift[1])) / 2], r = (f.x * W) / 2, nearer = now.zoom / was.zoom;
+      const f = frameOf({ ...from, ...fits }, tile), left = kind === 'H' ? mul(f.camera, PLANES[1].inv(from.shape.goes)) : null, g = frameOf({ ...to, ...fits }, tile), mid = [(W * (1 + f.shift[0])) / 2, (H * (1 - f.shift[1])) / 2], r = (f.x * W) / 2, nearer = now.zoom / was.zoom;
       // (a disc and the globe are moved in their own measure, as large as they are drawn; and on the plane a px is a px. `one`: so much of the Pattern's radius the middle's way is told in)
       const one = kind === 'E' ? 1 : r / (R * was.zoom), middle = mid.map((v, i) => v + one * R * (now.off[i] - was.off[i])), unit = disc.scaleE;
       for (const p of placesOf(m)) {
         const q = apply(f.camera, p); let u, v;
-        if (kind === 'E') { const { by } = hand, x = r * q[0], y = r * q[1]; u = by[0] * x + by[1] * y + by[2] * unit; v = by[3] * x + by[4] * y + by[5] * unit; } else [u, v] = (kind === 'H' ? seenAt(apply(hand.by, q), f.pole) : apply(hand.by, q)).map((c) => r * c);
+        if (kind === 'E') { const { by } = hand, x = r * q[0], y = r * q[1]; u = by[0] * x + by[1] * y + by[2] * unit; v = by[3] * x + by[4] * y + by[5] * unit; } else [u, v] = (kind === 'H' ? seenAt(apply(mul(left, mul(hand.by, from.shape.goes)), p), f.pole) : apply(hand.by, q)).map((c) => r * c);
         const there = [middle[0] + nearer * u, middle[1] - nearer * v], px = at(g, p);
         assert.ok(apart(px, there) < 1e-6 * (1 + Math.hypot(...there)), `${says} at ${tile}: a place stands at ${px.map((c) => c.toFixed(2))}, and not at ${there.map((c) => c.toFixed(2))}`);
       }
+    }
+  }
+});
+
+test('what is left of the way goes as it does without a hand, however far that has gone', () => {
+  // (Told as the way first and the hand after it, a half unit of the way was as long as what the hand had gone: after a flick of three units on oo the picture whirled six by itself on the last fifth of the way, and
+  // after a strong one it went a thousand px in every frame. Found by a reader in the night of Thu 24 Dec 2026)
+  for (const [sig, chart] of [['oo', 'disc'], ['*642', 'disc'], ['22*3', 'klein'], ['3333', 'disc']]) for (const d of [0.5, 3, 7]) {
+    const M = slide(1, d, 0.8), { inv } = PLANES[1], { says, from, to } = under(sig, chart, { M, was: { zoom: 1, off: [0, 0] }, now: { zoom: 1, off: [0, 0] } });
+    for (let tile = 0; tile < 0.99; tile += 0.1) {
+      const [a, b] = [from, to].map((what) => mul(frameOf(what, tile + 0.1).camera, inv(frameOf(what, tile).camera)));
+      a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-9 * Math.cosh(d) ** 2, `${says}, ${d} units on: from ${tile.toFixed(1)} it goes another step, ${Math.abs(v - b[i])} off`));
     }
   }
 });

@@ -10,7 +10,7 @@ import { flatFit } from '../src/euclid-rosette.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { createCylinder } from '../src/mirror-cylinder.js';
 import { openShape } from '../src/open-unfold.js';
-import { printFrame, printedUnfold } from '../src/printed-unfold.js';
+import { eyeLeft, printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { torusSheet } from '../src/torus-unfold.js';
 import { CELL, openedOf } from './_open-helpers.js';
 
@@ -81,10 +81,11 @@ function openShapeOf(name) {
 const frameOf = (shape, tile, hand = null) => printFrame({ shape, t: 0, tile, zoom: 1, cellScale: 1, off: [0, 0], hand, foot: FOOT }, W, H);
 /** The hand pushed on by a motion, and brought in as far as it has to be. */
 function push(shapeWith, hand, step, tile, now, own) {
-  const kappa = shapeWith(null).kappa ?? 0;
-  hand = moved(hand, step, now, kappa);
+  const kappa = shapeWith(null).kappa ?? 0, left = kappa > 0 ? eyeLeft(shapeWith(null), own.camera) : null;
+  // (it is told in the picture as that is seen; in the hyperbolic plane the Pattern lies past the rest of the eye's own way)
+  hand = moved(hand, left ? mul(mul(PLANES[1].inv(left), step), left) : step, now);
   const wall = wallOf(shapeWith(hand), tile, frameOf(shapeWith(hand), tile, hand), own);
-  return { hand: wall.back ? moved(hand, wall.back, now, kappa) : hand, wall };
+  return { hand: wall.back ? moved(hand, wall.back, now) : hand, wall };
 }
 /** A slide of the picture that way, by so much. */
 const slid = (kappa, a, s) => {
@@ -128,7 +129,7 @@ test('as the copies go in again the picture comes in with them by little at a ti
     for (let i = 0; i < 30; i++) hand = push(shapeWith, hand, slid(kappa, 0.7, 0.2), 0.8, now, frameOf(bare, 0.8)).hand;
     for (let tile = 0.8; tile > 0; tile -= 0.004) {
       const shape = shapeWith(hand), own = frameOf(bare, tile), { back } = wallOf(shape, tile, frameOf(shape, tile, hand), own);
-      if (back) hand = moved(hand, back, now, kappa);
+      if (back) hand = moved(hand, back, now);
       const far = PLANES[kappa].dist([0, 0, 1], PLANES[kappa].unit(apply(hand.by, [0, 0, 1])));
       if (was !== null) most = Math.max(most, Math.abs(far - was));
       was = far;

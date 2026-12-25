@@ -29,12 +29,13 @@ test('what a hand does adds up, and how the Pattern stood is kept as it was at i
   });
 });
 
-test('where the Pattern goes by itself, what the hand did stays, and the picture goes with the Pattern', () => {
+test('where the Pattern goes by itself, what the hand did stays on the tile, and the Pattern has it too', () => {
+  // (only a chart of the hyperbolic plane has a rule of its own for how the Pattern stands in it)
   each((kappa, M, says) => {
-    const hand = moved(null, slide(kappa, 0.8, 2.2), stood(kappa)), after = carried(hand, M, kappa);
-    assert.deepEqual([after.by, after.zoom, after.off, after.root, after.perm], [hand.by, hand.zoom, hand.off, hand.root, hand.perm], says);
-    // (the tile as it lies there, and the view: both of them moved by M, with the hand on them as before)
-    same(mul(after.by, after.goes), mul(M, mul(hand.by, hand.goes)), `${says}: the tile`); same(mul(after.by, after.view), mul(M, mul(hand.by, hand.view)), `${says}: the view`);
+    if (!(kappa > 0)) return;
+    const hand = moved(null, slide(kappa, 0.8, 2.2), stood(kappa)), after = carried(hand, M), { inv } = PLANES[kappa], onTile = (h) => mul(inv(h.goes), mul(h.by, h.goes));
+    assert.deepEqual([after.zoom, after.off, after.root, after.perm], [hand.zoom, hand.off, hand.root, hand.perm], says);
+    same(onTile(after), onTile(hand), `${says}: on the tile`); same(mul(after.by, after.view), mul(M, mul(hand.by, hand.view)), `${says}: the Pattern`);
   });
 });
 

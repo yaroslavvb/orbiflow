@@ -226,6 +226,9 @@ export function clearOf({ t, tile, foot = 0, shape = null }, width, height, open
   return { size: 1 + much*(size - 1), up: 2*much*Math.max(0, foot - 0.5 + size*low) };
 }
 
+/** What is left of the eye's own way in the hyperbolic plane, as the motion that it still has to make from the Pattern as that stood before a hand. own: the camera of that place of the way */
+export const eyeLeft = ({ goes }, own) => mul(own, inv(goes));
+
 // Read each copy where it will land, including its colour and time phase.
 // As the last ring settles, fill the infinite remainder from the same
 // texture, then carry the eye to the saved Pattern camera.
@@ -233,8 +236,9 @@ export function clearOf({ t, tile, foot = 0, shape = null }, width, height, open
 // and for the third of a second in which it goes the Pebbles of 22, x or 55 crowded to a point. whole, cover: a rosette is as large as the page has it, and stands where that does, in the middle of
 // the room beside the panel: euclid-rosette.js, open-space.js. off: where the Pattern has its middle, from that of its pane, as disc.js tells it, in 0.47 of the shorter side, y down. He zooms it about
 // the place under his hand, and until Thu 24 Dec 2026 the sheet ended about the middle all the same: the picture jumped, and the edges of the tiles stood beside the tiles)
-// hand: what a hand has done with the open tile and its copies on their way (open-hand.js). The way is the one to where the Pattern stood before it; and the picture there is then moved, and brought nearer
-// about the same place, as the Pattern was.
+// hand: what a hand has done with the open tile and its copies on their way (open-hand.js). The way is the one to where the Pattern stood before it, and the picture there is moved, and brought nearer about the
+// same place, as the Pattern was. In the hyperbolic plane the eye's own way comes last: what is seen is the Pattern as it stands now, through what is `left` of that way. Told the other way round, a half unit
+// that was left of it was as long as what the hand had gone: after a flick of three units on oo the picture whirled six by itself as it went to its end (found in the night of Thu 24 Dec 2026).
 export function printFrame({ shape, t, tile, zoom: zoomNow, cellScale, whole = 0, cover = 0, off: offNow = MIDDLE, cell = null, foot = 0, hand = null }, width, height, openW = width) {
   const { zoom, off } = hand ?? { zoom: zoomNow, off: offNow }, nearer = zoomNow / zoom;
   const ball = shape.kappa < 0 && !!shape.opens, disc = ball || isDiscShape(shape.id), full = tile >= (ball ? LANDS[-1] : ALL_OUT) && !(ball && cell?.own);
@@ -244,13 +248,14 @@ export function printFrame({ shape, t, tile, zoom: zoomNow, cellScale, whole = 0
   // (a small tile is drawn large, and the disc round it comes to its own size as the copies fill it)
   const clear = clearOf({ t, tile, foot, shape }, width, height, openW), grown = clear.size * (tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1);
   // (on the plane the picture's unit is not the Pattern's until the end, and a tile that stands above the strip of keys is drawn smaller: a px of the hand is a px of both)
-  const q = disc ? 1 : target ** (1 - e) / grown, own = shape.camera(tile, target), camera = hand ? mul(hand.by.map((v, i) => (i === 2 || i === 5 ? v * q : v)), own) : own;
+  const q = disc ? 1 : target ** (1 - e) / grown, own = shape.camera(tile, target), left = hand && disc && !ball ? eyeLeft(shape, own) : null;
+  const camera = left ? mul(left, mul(hand.by, shape.goes)) : hand ? mul(hand.by.map((v, i) => (i === 2 || i === 5 ? v * q : v)), own) : own;
   const shift = fw / width - 1;
   // (it goes there as it did under his hand: one place of the pane stands still)
   const gone = Math.abs(target - 1) < 1e-6 ? e : (grows - 1)/(target - 1), at = [(disc || held ? shift : shift * (1 - e)) + off[0]*box*gone/width, clear.up - off[1]*box*gone/height];
   if (hand) { const as = disc ? box * grown * grows / target : box; at[0] += (offNow[0] - off[0])*as/width; at[1] -= (offNow[1] - off[1])*as/height; }
   // (pole: which disc it lies in at the end, 1 Poincaré's, 0 Klein's: disc-pole.js)
-  return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: nearer*grown*scale/width, y: nearer*grown*scale/height, step: q, shift: at, mid: disc && !ball && gone > 0 ? middleOf(offNow, zoomNow, shape.pole) : null, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
+  return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: nearer*grown*scale/width, y: nearer*grown*scale/height, step: q, left, shift: at, mid: disc && !ball && gone > 0 ? middleOf(offNow, zoomNow, shape.pole) : null, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
     read: full ? mul(shape.view, ball ? transpose3(camera) : disc ? inv(camera) : inversePlane(camera)) : shape.view,
     face: ease(1 - t/0.24), align: ease(shape.leans ? (1 - t)/0.6 : 1 - t/0.85),
     // (a figure that opens where it stands: about its own middle, `out` as large in the stage's world as its mesh says, and as large as its tile lies in the picture at the end:

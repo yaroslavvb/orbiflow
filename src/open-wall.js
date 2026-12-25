@@ -71,7 +71,9 @@ export function wallOf(shape, tile, now, own) {
   const tile0 = plane.unit(apply(now.camera, kappa ? [0, 0, 1] : [...mid, 1])), [ox, oy] = kappa ? apply(plane.toOrigin(at), tile0) : [tile0[0] - at[0], tile0[1] - at[1]], o = Math.hypot(ox, oy) || 1, out = [ox / o, -oy / o];
   if (!(d > most + LEAST)) return { back: null, out, room: (most - d) * now.x * (kappa > 0 && now.pole ? 0.5 : kappa ? 1 : Math.hypot(now.camera[0], now.camera[3])) };
   const edge = kappa > 0 ? [a * Math.sinh(most), b * Math.sinh(most), Math.cosh(most)] : kappa ? [a * Math.sin(most), b * Math.sin(most), Math.cos(most)] : [mid[0] + a * most, mid[1] + b * most, 1], from = plane.unit(apply(now.camera, edge));
-  return { back: kappa ? straight(plane, from, at) : [1, 0, (at[0] - from[0]) / now.step, 0, 1, (at[1] - from[1]) / now.step, 0, 0, 1], out, room: 0 };
+  // (in the hyperbolic plane the Pattern's places are past the rest of the eye's own way)
+  const [p0, p1] = now.left ? [from, at].map((q) => apply(plane.inv(now.left), q)) : [from, at];
+  return { back: kappa ? straight(plane, p0, p1) : [1, 0, (at[0] - from[0]) / now.step, 0, 1, (at[1] - from[1]) / now.step, 0, 0, 1], out, room: 0 };
 }
 /** The last place by the rim, of its radius; and so little more than the most is what the numbers make of it, a two-hundredth of a px. */
 const RIM = 0.98, LEAST = 1e-5;
