@@ -224,7 +224,7 @@ test('shut where a hand has it, and opened again, it lies where the Pattern stan
 });
 
 test('at the end the edges lie on the Pattern where the hand has left it, and go with it when that is slid on', () => {
-  for (const [sig, how] of [['3333', {}], ['*642', {}], ['oo', {}], ['3333', { chart: 'klein', zoom: 1.4, off: [0.2, -0.1] }], ['442', {}], ['532', {}], ['22i', {}]]) {
+  for (const [sig, how] of [['3333', {}], ['*642', {}], ['oo', {}], ['3333', { chart: 'klein', zoom: 1.4, off: [0.2, -0.1] }], ['442', {}], ['532', {}], ['22i', {}], ['**', {}]]) {
     const S = sheet(sig, 0.95, how), says = `${sig} ${how.chart ?? ''}`, { home } = S.told.shape, places = [[0.1, 0.05], [-0.2, 0.15]].map(([x, y]) => (S.m.kind === 'H' ? [x, y, Math.hypot(1, x, y)] : S.m.kind === 'S' ? [x, y, Math.sqrt(1 - x * x - y * y)] : [x, y, 1]));
     const lies = (what) => { assert.ok(S.told.lines && S.told.tile === 1, `${says}: ${what}`); for (const p of places) assert.ok(apart(S.at(p), onPattern(S, p)) < 1e-6, `${says}, ${what}: a place of the tile stands at ${S.at(p)}, and the Pattern has it at ${onPattern(S, p)}`); if (S.m.kind === 'H') assert.ok(isCopy(S, home), `${says}, ${what}: no copy of the tile lies there`); };
     drag(S, A, B)(); S.frames(90); notches(S, 2, A); S.way(0, 1 - 1e-9); S.frames(2); const slid = S.at(places[0]);
