@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drag, notches, openSheet } from './_open-hand-helpers.js';
 import { shapeOf, CELL } from './_open-helpers.js';
-import { CUSP_DEPTH_MAX, cuspDepth, makeModel, nameView, parseSignature, placed, rootAt, settle, shift, ROOT_NEAR } from '../src/model.js';
+import { CUSP_DEPTH_MAX, cuspDepth, makeModel, nameView, parseSignature, placed, rootAt, settle, shift, whileNamed, ROOT_NEAR } from '../src/model.js';
 import { locate } from '../src/tile-locate.js';
 import { scene } from '../src/pattern.js';
 import { createPrintPass } from '../src/gl3-printed.js';
@@ -15,7 +15,7 @@ import { skinPrint } from '../src/skin-print.js';
 import { PLANES, mul } from '../src/three-planes.js';
 import { apply, rot } from '../src/hyp.js';
 import { baseFluidDomain, picToPieceRaw, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
-import { tcLocate, tcStanding, tcViewInto } from '../src/tc-kernel.js';
+import { tcCopyWord, tcLocate, tcStandOn, tcStanding, tcViewInto } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { valKey } from '../src/tc-group.js';
 
@@ -217,6 +217,18 @@ test('where another chart brings the Pattern back out of a cusp under a hand, th
   }
 });
 
+test('a view that stands elsewhere for a moment is put back whole, whatever is asked meanwhile and where the asking throws', () => {
+  for (const sig of ['3333', '*238c', 'ff', '442', '532']) {
+    const m = makeModel(parseSignature(sig)), away = m.kind === 'H' ? slide(1.4, sig === 'ff' ? 0 : 2) : rot(0.7);
+    if (m.kind === 'H') { shift(m, slide(0.7, sig === 'ff' ? 0 : 1)); placed(m); }
+    const all = () => structuredClone([m.st.view, m.st.root, m.st.colorPerm, m.geo?.M, m.geo?._expectedView, m.geo?._expectedRoot, m.geo?._originRel, m.geo?.cam]), was = all(), name = { view: mul(away, m.st.view), root: m.st.root, perm: m.st.colorPerm && [2, 0, 1] };
+    assert.deepEqual(whileNamed(m, name, () => { if (m.kind === 'H') placed(m); return m.st.view.slice(); }), name.view, `${sig}: it stands there`);
+    assert.deepEqual(all(), was, sig);
+    assert.throws(() => whileNamed(m, name, () => { throw new Error('no'); }), /no/);
+    assert.deepEqual(all(), was, `${sig}: and after a throw`);
+  }
+});
+
 test('another chart taken while what lies open is slid: at home the Pattern is as though no hand had been there, and the tile does not leap as it comes there', () => {
   // (the band was levelled, and taken leave of, by the Pattern as it lay slid: its line was not level at home, and the tile leapt by up to 340 px as the band was taken and by 270 more as it came home. Found by a walk by lot,
   // Fri 25 Dec 2026)
@@ -258,6 +270,31 @@ test('with Time + Color another chart or another print taken beside a slid tile 
     }
   } finally { tcClear(); }
   assert.ok(away > 15, `${away} of 45 views stood on another copy than the first`);
+});
+
+test('an assignment that is put on, changed or taken up beside a slid tile: the address opens the same colours, and the Pattern has them at home and at the end', () => {
+  // (the address says which copy the Pattern stood on before the hand, and by then there was no assignment, or another: the link opened in other colours. Found on the built page, Fri 25 Dec 2026)
+  const PLACES = [[0, 0], [0.4, 0.1], [-0.3, 0.5], [0.9, 0.7], [-1.1, 0.2]].map(([x, y]) => [x, y, Math.hypot(1, x, y)]), put = (m, law) => { tcSet({ ...tcParse(law), sig: tcSigOf(m) }); return tcPlanOn(m, baseFluidDomain(m)).tc; };
+  const look = (m, tc) => { const T = tcViewInto(tc, picToPieceRaw(m, tc.base), m.st); return PLACES.map((x) => valKey(tc.vals[tcLocate(tc, apply(T, x)).vi])).join(' '); };
+  let said = 0;
+  try {
+    for (const [sig, before, law] of [['3333', '', 'c3.0.1.2'], ['3333', 'c3.1.1.1', 'c3.0.1.2'], ['o3', '', 'c3.1.0'], ['o3', 'c2.0.1', 'c3.1.0_t2.0.1'], ['*642', '', 'c2.0.0.1']]) for (const a of [0.3, 2.1, 4.4]) for (const then of ['the link', 'home', 'the end']) {
+      tcClear();
+      const S = openSheet(sig, { tile: 0.8 }), { m, parts } = S, by = [160 * Math.cos(a), 160 * Math.sin(a)], says = `${sig}, a hand to ${a}, then ${law}, ${then}`, stood = S.stands().view;
+      if (before) look(m, put(m, before));
+      for (let k = 0; k < 2; k++) { drag(S, at(-by[0] / 2, -by[1] / 2), at(by[0] / 2, by[1] / 2))(); S.frames(60); }
+      const tc = put(m, law), right = look(m, tc), part = parts.openHand.part(), word = tcCopyWord(part.stood, tc);
+      if (word) said++;
+      // (what the page opens by it: page-load.js and page-open-hand.js, put)
+      const N = openSheet(sig, { tile: 0.8 });
+      if (word) tcStandOn(N.m.st, word);
+      if (then === 'the link') { look(N.m, tc); N.parts.openHand.put({ by: part.by, zoom: null, off: null }); assert.equal(look(N.m, tc), right, `${says}: ${word || 'no copy'}`); continue; }
+      parts.openHand.comeBack(); S.frames(then === 'home' ? 90 : 3); if (then === 'the end') { S.toEnd(); S.frames(2); }
+      S.stands().view.forEach((v, i) => assert.ok(Math.abs(v - stood[i]) < 1e-9, `${says}: the Pattern stands as it did before the hand`));
+      assert.equal(look(m, tc), look(N.m, tc), says);
+    }
+  } finally { tcClear(); }
+  assert.ok(said > 10, `${said} of 45 links name a copy`);
 });
 
 test('another chart taken with no hand there, or in the fold: what lies open is told how the Pattern stands in it, and does not leap under the first px of a drag', () => {

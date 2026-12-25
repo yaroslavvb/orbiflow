@@ -472,8 +472,10 @@ export function nameView(m, { view, root, perm }) {
  */
 export function whileNamed(m, name, act) {
   const { st } = m, now = { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice() }, stood = tcStanding(st);
+  // (where the tile lists expect the picture, and where its middle was last found)
+  const { _expectedView, _expectedRoot, _originRel } = m.geo || {};
   nameView(m, name);
-  try { return act(); } finally { nameView(m, now); tcStandAgain(st, stood); }
+  try { return act(); } finally { nameView(m, now); if (m.geo) Object.assign(m.geo, { _expectedView, _expectedRoot, _originRel }); tcStandAgain(st, stood); }
 }
 /** Where the middle of the root tile stands in the picture. Within ROOT_NEAR (its height, a cosh) the view stays told from that tile; beyond, settle finds a nearer one. */
 export const rootAt = (m) => apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);

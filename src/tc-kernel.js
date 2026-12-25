@@ -1503,7 +1503,8 @@ function standsIn(list, tc, frames = null) {
  */
 function beginsIn(list, tc, frames) {
   const before = [...list.values()].reverse(), [one] = before, { base, text } = tc;
-  if (!one) return tc.index.get(list.named) || 0;
+  // (nobody has looked yet: as an address has it, or as the surface opens)
+  if (!one) return (list.since || []).reduce((vi, step) => toldOn({ tc, vi }, step), tc.index.get(list.named) || 0);
   const had = before.find((e) => e.tc.text === text && !e.by && tcGroup(e.tc.base) === tcGroup(base));
   if (had) return numberOf(tc, had.tc.vals[had.vi]);
   if (toldBy(one).y !== base.domPants && !frames) return 0;
@@ -1521,10 +1522,11 @@ export function tcStandAgain(st, list) { if (list) standings.set(st, list); else
  * and until Fri 25 Dec 2026 a link made after a drag had it stand on the first copy there: all of the picture had other colours, or other times.
  */
 export function tcCopyWord(list, tc) {
-  const vi = list && tc && standsIn(list, tc), value = vi ? valKey(tc.vals[vi]) : tc ? '' : list?.named;
+  // (a flat surface and a round one have none: they are told from one tile)
+  const vi = list && tc?.kind === 'H' && standsIn(list, tc), value = vi ? valKey(tc.vals[vi]) : tc || list?.since ? '' : list?.named;
   return value ? value.replace('|', '_') : '';
 }
-/** And read back: the view of the state `st` stands on that copy, for whichever plan looks by it first. */
+/** And read back ('': the first copy): the view of the state `st` stands there as it is told now, for whichever plan looks by it first. */
 export function tcStandOn(st, word) { standings.set(st, Object.assign(new Map(), { named: word.replace('_', '|') })); }
 
 /**
@@ -1532,18 +1534,24 @@ export function tcStandOn(st, word) { standings.set(st, Object.assign(new Map(),
  * pants stood in it, told from the tile before (geo.M); `geo`: the surface, told from the one now.
  */
 export function tcToldAnew(st, was, geo) {
-  const list = standings.get(st);
+  const list = standings.get(st), next = new Map(), step = { was, now: geo.M, geo };
   if (!list) return;
-  const next = new Map(), now = geo.M;
-  for (const [uid, one] of list) {
-    const { tc, vi, by } = one, { y, C } = toldBy(one);
-    if (!was[y] || !now[y]) continue;
-    // (the symmetry that takes the piece's frame, told from the one, to the same told from the other: known by where it
-    // carries the piece's own point. The plan may be one of another shape, that is still to be drawn by again)
-    const G = mul3(invIso('H', now[y]), was[y]), D = mul3(mul3(C, by ? G : asIn(tc, geo, G) || G), invIso('H', C));
-    next.set(uid, { ...one, vi: tc.mul[vi * tc.N + tc.inv[tcLocate(tc, apply3(D, tc.p0)).vi]] });
+  for (const [uid, one] of list) next.set(uid, { ...one, vi: toldOn(one, step) });
+  // (an address has said where it stands, and no plan has looked by it yet: the first is told of what came between)
+  if (!list.size) {
+    if (was.every((M, y) => M.every((v, i) => Math.abs(v - step.now[y][i]) < 1e-6 * (1 + Math.abs(v))))) return;
+    Object.assign(next, { named: list.named, since: [...(list.since || []), step] });
   }
   standings.set(st, next);
+}
+/** The number of the copy after such a step: { was, now, geo }. */
+function toldOn({ tc, vi, by }, { was, now, geo }) {
+  const { y, C } = toldBy({ tc, by });
+  if (!was[y] || !now[y]) return vi;
+  // (the symmetry that takes the piece's frame, told from the one, to the same told from the other: known by where it
+  // carries the piece's own point. The plan may be one of another shape, that is still to be drawn by again)
+  const G = mul3(invIso('H', now[y]), was[y]), D = mul3(mul3(C, by ? G : asIn(tc, geo, G) || G), invIso('H', C));
+  return tc.mul[vi * tc.N + tc.inv[tcLocate(tc, apply3(D, tc.p0)).vi]];
 }
 
 /**
