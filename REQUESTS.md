@@ -28891,7 +28891,7 @@ In the third:
 
 **His verdict** · Fri 25 Dec 2026, about 10:39, typed: *"Feels right"*. He had slid `3333` and `ooo` on the M4 iPad in Chrome from 10:35 on, at the flat tile, among the copies, to the end and back, and before that on the M5, all on build 9dd134c. While a hand slid the open tile there the page counted no pop and no ghost on either.
 
-One thing its telemetry says all the same: on the iPad the first drag after the page had opened stood still for 0.6 s, in one picture (22 of 27 lost). The drags after it lost 1 to 5 in 200 to 370. That is this change's, and is to be mended.
+The first episode on the iPad counts 22 lost pictures, and I first put them down to the slide. They are the page's own opening: its first drawing took 0.6 s on a card that had not seen this build (`QUEUE.md`, item 55), before he touched it. His first drag came 1.3 s after the page had opened, while that was still making itself ready, and had one picture 0.14 s late; the drags after it lost 1 to 5 pictures in 200 to 370. Tried again in WebKit on the mini at the iPad's size, with programs that its card had never seen: a first stroke 2.5 s after the opening has no picture longer than 45 ms, and one that comes 0.25 or 0.7 s after it has.
 
 ## Thu 24 Dec 2026, 12:10, 15:10 and 15:12, spoken · n-1224-121001, n-1224-151208, n-1224-151039 · Orbiflow Mini: the mouse's wheel zooms, and View keeps its place · Hub #571
 
