@@ -36,6 +36,8 @@ import { afterPicture, request } from './loop.js';
 import { wordOf } from './body-figure.js';
 
 const KEY_PX = 26, TILE_PX = 64;
+/** So much farther from a corner its name stands where that has a bead, in the stage's own unit: as the bead is thick (gl3-mesh.js, CORNER_BEAD). */
+const BEAD_ROOM = 0.048;
 /** The surface as it is cut when it opens: the shape that it is cut on is made for that (body-figure.js). */
 const homeOf = (m) => figureOf(m)?.home ?? m;
 
@@ -281,8 +283,16 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
     if (figure.apart || figure.moving) { again(); return; }
     afterPicture('bare again', () => { if (figureOf(page.view.m) === figure && asBare(figure) && !figure.apart) { parts.stage.keepLast?.(); shut = figure; again(); } return false; }, 8);
   }
+  const beaded = new WeakMap();
+  /** Under Plain the corners of the shape that is cut have their beads (body-tints.js): their names stand so much farther out than on one that wears a print. */
+  function besideBeads(p) {
+    if (!print.unpainted || !p?.named?.marks) return p;
+    const clear = (q) => { const d = Math.hypot(...q.at.map((v, i) => v - q.x[i])); return q.number || !(q.order || /^k/.test(q.key)) || !(d > 0) ? q : { ...q, at: q.at.map((v, i) => v + (BEAD_ROOM / d) * (v - q.x[i])) }; };
+    if (!beaded.has(p)) beaded.set(p, { ...p, named: { ...p.named, marks: (cam) => p.named.marks(cam).map(clear) } });
+    return beaded.get(p);
+  }
   return createSurfaceViews({
-    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark, asCut: parts.body.pose,
+    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark, asCut: (p) => besideBeads(parts.body.pose(p)),
     figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!(guests.unfNow() && !guests.unfNow().onTorus()),
     // (what Unfold opens on the stage is the page's own shape, whichever drawing was in front when the key was pressed. That one comes back after. Until Thu 24 Dec 2026 the strip played to its end over it,
     // and nothing opened)

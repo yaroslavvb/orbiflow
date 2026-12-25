@@ -4,9 +4,9 @@
 //
 //   const fig = createFigureMesh();
 //   fig.clear();                            nothing is laid
-//   fig.lay(pose, deco, th, { cuff, coarse, printed, tubeLines })
+//   fig.lay(pose, deco, th, { cuff, coarse, printed, bare, tubeLines })
 //                                           cuff: how far the handles' cuffs are out, 0 to 1; coarse: fewer sectors, while a slider goes on; printed: the
-//                                           printed sheet that stands in for its own drawing, if one does; tubeLines: takes the line of each half of a handle
+//                                           printed sheet that stands in for its own drawing, if one does; bare: that wears no print, and is cut; tubeLines: takes the line of each half of a handle
 //   fig.pverts, fig.pn                      the points, 12 numbers each (place, normal, colour, t, kind), and how many there are
 //   fig.pidx, fig.pi, fig.piSolid           the corners of the triangles, how many, and how many of them are the figure's own: the rest fade, and are drawn after it
 //   fig.faintEnds                           for each end that fades: where it is ({ at }), and which corners of the rest are its ({ from, n })
@@ -19,6 +19,7 @@ import { CUSP_FADE, cuspHalf, cuspLeft, cuspTint } from './open-end.js';
 import { emitModel, SEAM } from './gl3-model.js';
 import { emitPrintedHull, standing } from './gl3-printed.js';
 import { leftAt } from './rim.js';
+import { layBare } from './body-tints.js';
 
 /** Half as thick as this the loop about two chosen ends is drawn, in radii of a figure that is cut: in the colour of what is chosen, which stands out from any print. */
 const LOOP = 0.015;
@@ -325,7 +326,7 @@ export function createFigureMesh() {
     faint.length = faintEnds.length = grids.length = balls.length = beads.length = cutBands.length = 0;
   }
 
-  function lay(pose, deco, th, { cuff, coarse, printed, tubeLines }) {
+  function lay(pose, deco, th, { cuff, coarse, printed, bare = false, tubeLines }) {
     for (const p of pose.pieces) {
       if (p.shape === 'plate') emitPlate(G, p, deco, th, beads);
       else if (p.shape === 'tube') emitTube(G, p, deco, th, beads);
@@ -335,8 +336,10 @@ export function createFigureMesh() {
         // (the red lines of the page's own figure, painted: a mirror's rim, and where a cross-cap passes through itself. The print is drawn by a program of its own, these by the figure's)
         linesFrom = pi;
         const red = mirrorCol(th);
-        for (const l of printed.rails || []) extrudeCurve(G, l.points, l.closed, RAIL, red, 8, printed.ends?.length ? l.points.map((p) => leftAt(printed.ends, p)) : null);
-        for (const l of printed.seams || []) extrudeCurve(G, l.points, l.closed, SEAM, red, 8);
+        const left = (l) => (printed.ends?.length ? l.points.map((p) => leftAt(printed.ends, p)) : null);
+        // (bare: under Plain a figure that is cut has what the bare figure has there, a pane in a mirror's mouth and its beads: body-tints.js)
+        if (bare) layBare(G, printed, deco, th, left); else for (const l of printed.rails || []) extrudeCurve(G, l.points, l.closed, RAIL, red, 8, left(l));
+        if (!bare) for (const l of printed.seams || []) extrudeCurve(G, l.points, l.closed, SEAM, red, 8);
         // (what is told in the mesh's own units: the two rims of a strip that rolls up, mirror-cylinder.js; and the loop about two chosen ends, along which Cut would cut: body-figure.js)
         const { r, u, e } = standing(printed), inWorld = (l) => l.map((p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]));
         for (const l of printed.brims || []) extrudeCurve(G, inWorld(l), true, RAIL, red, 8);

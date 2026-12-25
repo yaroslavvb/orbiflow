@@ -316,7 +316,7 @@ vec3 tinted(vec3 c, bool front) {
       if (r > by.z || h < by.x - 1.) continue;
       float px = max(1e-7, abs(dot(n, dx)) + abs(dot(n, dy)));
       if (mod(by.w, 2.) > .5) c = mix(c, ink, clamp((h - by.y)/px + 1.5, 0., 1.)*min(1., 1.35*full));
-      c = mix(c, uTintInk[int(lit)], clamp((h - by.x)/px + .5, 0., 1.)*clamp((by.y - h)/px + .5, 0., 1.)*full);
+      c = mix(c, uTintInk[int(lit)], clamp((h - by.x)/px + .5, 0., 1.)*clamp((by.y - h)/px + .5, 0., 1.)*full*(1. - 2.5*fract(by.w)));
     } else if (kind == ${TINT.tip}) {
       if (h <= 0. || far > by.y) continue;
       vec3 to = (aside*(h/r) - n*r)/(far*far);
@@ -553,7 +553,8 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (tinted.sheet !== sheet) { const by = new Map(featuresOf(figure.home).map((x) => [x.key, x.color])); Object.assign(tinted, { sheet, tints: tintsOf(sheet.pose, (key) => by.get(key)) }); }
     if (!tinted.tints.length) return false;
     if (tinted.cut !== figure.cut) { tinted.cut = figure.cut; gl.bindBuffer(gl.ARRAY_BUFFER, tinted.at); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(figure.cut.X), gl.STATIC_DRAW); }
-    const { n, at, way, by } = tintTable(tinted.tints, chosen);
+    const cuffs = tinted.tints.some((x) => x.rimOf !== undefined) ? figure.cuffs(theme, chosen) : [], open = (c) => cuffs.find((q) => figure.cut.sides.some((x) => x.c === c && 3 * x.from === q.first))?.share ?? 0;
+    const { n, at, way, by } = tintTable(tinted.tints, chosen, open);
     gl.uniform4fv(u.uTintAt, at); gl.uniform4fv(u.uTintWay, way); gl.uniform4fv(u.uTintBy, by); gl.uniform3fv(u.uTintInk, [...theme.ink, ...(theme.hi || theme.ink), ...mirrorCol(theme)]);
     gl.uniform1i(u.uTints, turned ? -n : n);
     feed(3, tinted.at);
