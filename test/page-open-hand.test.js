@@ -128,6 +128,19 @@ test('a hand that has gone as far as it may, three units and more among the copi
   }
 });
 
+test('however often it is thrown, what lies open goes eight units at the most, and comes home from there at one stretch', () => {
+  // (from fourteen units on, where one strong flick took it, two motions had no digits left to tell a third by: the picture stood still on its way home for 0.7 s and leapt 350 to 620 px in its last picture. Now it stays in
+  // sight, open-wall.js, and no hand comes so far)
+  for (const sig of ['3333', 'oo', '22*3']) for (const [dx, dy] of [[1, 0.2], [-0.6, 0.8]]) {
+    const S = openSheet(sig, { tile: 0.999 }), says = `${sig}, ${dx}, ${dy}`, P = [0.1, 0.05, Math.hypot(1, 0.1, 0.05)], steps = [];
+    for (let n = 0; n < 10; n++) { drag(S, at(-160 * dx, -160 * dy), at(240 * dx, 240 * dy), { moves: 5, stay: 0 })(); S.frames(50); assert.ok(far(S) < 8, `${says}: it has gone ${far(S)} after ${n + 1} throws`); }
+    assert.ok(far(S) > 6, `${says}: ${far(S)}`);
+    S.parts.openHand.comeBack();
+    for (let last = S.at(P); S.print.hand && steps.length < 80;) { S.frames(); const q = S.at(P); steps.push(apart(q, last)); last = q; }
+    const most = Math.max(...steps); assert.ok(steps.length < 45 && [0, ...steps, 0].every((v, i, all) => !i || Math.abs(v - all[i - 1]) < 0.3 * most), `${says}: px a frame ${steps.map((v) => v.toFixed(0)).join(' ')}`);
+  }
+});
+
 test('where there is nothing to bring back it takes no time', () => {
   const S = openSheet('3333', { tile: 0.5 });
   assert.equal(S.parts.openHand.comeBack(), 0);
@@ -280,19 +293,21 @@ test('a thumb that dips into the fold and comes back to the tile has the picture
   }
 });
 
-test('while the thumb is in the fold and the picture still on its way home, no hand keeps it from folding', () => {
+test('while the thumb is in the fold and the picture still on its way home, no hand keeps it from folding, nor holds it up', () => {
   // (each of them took hold of the tile again, and slid it, and that had to come back: a tile under a hand that goes on never folded)
-  for (const [name, hold] of Object.entries(HOLDS)) {
+  let alone = null;
+  for (const [name, hold] of [['no hand', (S, n, each) => { for (let k = 1; k <= n; k++) { each(k); S.frames(); } }], ...Object.entries(HOLDS)]) {
     const S = openSheet('3333', { tile: 0.2 });
     drag(S, A, at(130, -30))(); S.frames(60);
     S.way(0.3, 0); S.frames(3);
     assert.ok(S.print.hand && S.told.t === 0 && S.disc.moving(), name);
-    let folded = null, was = far(S);
+    let folded = null, was = far(S); const since = clock.now;
     hold(S, 70, (k) => {
       if (S.print.hand) { assert.ok(far(S) <= was + 1e-9, `${name}: in frame ${k} it goes away again, to ${far(S)}`); was = far(S); }
-      if (folded === null && S.told.t > 0.299) folded = k;
+      if (folded === null && S.told.t > 0.299) folded = clock.now - since;
     });
-    assert.ok(folded !== null && folded < 60, `${name}: it has folded in frame ${folded}`); assert.equal(S.print.hand, null);
+    alone ??= folded;
+    assert.ok(folded !== null && folded < 1000 && Math.abs(folded - alone) < 35, `${name}: it has folded in ${folded} ms, and with no hand in ${alone}`); assert.equal(S.print.hand, null);
   }
 });
 
@@ -332,12 +347,14 @@ test('what is under way is over once the picture goes home, once it is home, and
 
 test('a swipe that began on the open copies is the Pattern’s at the end, where the stage still hears it', () => {
   // (a browser sends all of a swipe to what it began on, and that stage lies clear over the Pattern by then)
-  const S = openSheet('3333', { tile: 0.97 });
-  swipe(S, 6, 9, 2, A); assert.ok(S.print.hand); assert.equal(S.page.hand.lastWheelAt, clock.now - 1000 / 60, 'the meters are told of it');
-  S.toEnd(); S.frames();
-  const { view } = S.stands();
-  for (let k = 0; k < 10; k++) { S.say('wheel', 0, A, { deltaX: 9, deltaY: 2, deltaMode: 0, wheelDeltaX: -27, wheelDeltaY: -6, latched: true }); S.frames(); }
-  assert.ok(S.stands().view.some((v, i) => Math.abs(v - view[i]) > 0.05));
+  const [on, off] = [true, false].map((goesOn) => {
+    const S = openSheet('3333', { tile: 0.97 });
+    swipe(S, 6, 9, 2, A); assert.ok(S.print.hand); assert.equal(S.page.hand.lastWheelAt, clock.now - 1000 / 60, 'the meters are told of it');
+    S.toEnd(); S.frames();
+    for (let k = 0; k < 10; k++) { if (goesOn) S.say('wheel', 0, A, { deltaX: 9, deltaY: 2, deltaMode: 0, wheelDeltaX: -27, wheelDeltaY: -6, latched: true }); S.frames(); }
+    S.frames(40); return S.stands().view;
+  });
+  assert.ok(on.some((v, i) => Math.abs(v - off[i]) > 0.05), `${on}, and where it ended before ${off}`);
 });
 
 test('a double click on it, and the keys of Reload, take it back; a second button opens nothing there', () => {

@@ -123,14 +123,15 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jet
 }
 
 /** Where the pattern stands in the view: its place (`home`: where it opens), the ball's turn, and how near it is. */
-function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, deepBaseUnit = 400, copy = '' }, home) {
+function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, copy = '' }, home) {
   // (a ball opens on Lee's triangle and on Mercator's strip as it stands there, not as the globe opens)
   const words = [], v = viewToken(m), opens = m.kind === 'S' && m.st.stand && m.st.stand !== 'ball' ? homeTokenSphere(m.st) : home;
   if (v && !sameView(v, opens, m.kind)) words.push('v=' + v);
   if (copy) words.push('copy=' + copy);                                     // (and, with Time + Color, which copy of the pattern that is told from: tc-kernel.js, tcCopyWord)
   const ball = m.kind === 'E' && activeEuclidChart === 'riemann' ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper') : '';
   if (ball) words.push('ball=' + ball);
-  if (deepZoom) return [...words, ...encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepBaseUnit)];
+  // (by the size that it was laid for. With the Surface in front the disc has the small one that its coat is drawn on, and until Fri 25 Dec 2026 a link made there opened four times as far from the rim)
+  if (deepZoom) return [...words, ...encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepZoom.vRefPx)];
   // (the three colours of *238c go with the tile that the view is told from. Until Fri 25 Dec 2026 the deep camera's address alone said so, and a link made after a drag opened in other colours)
   const inks = m.st.colorPerm?.join('');
   if (inks && inks !== '012') words.push('dp=' + inks);
@@ -194,9 +195,14 @@ function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printT
 const KAPPA = { H: 1, E: 0, S: -1 };
 /**
  * The Pattern as it stood before a hand slid what Unfold has laid open, which is how an address tells it then: which copy of the tile lies open goes by that, and so does the way of the eye. A build that
- * does not know the hand's word opens the same way as without a hand.
+ * does not know the hand's word opens the same way as without a hand. (own: with what the hand has put aside of it, page-open-hand.js. Until Fri 25 Dec 2026 a link that was made at 29 times had the Pattern at 1)
  */
-const asBefore = (state) => { const { m, hand } = state; return hand ? { ...state, m: { ...m, st: { ...m.st, view: hand.view, root: hand.root, colorPerm: hand.perm } }, patZoom: hand.zoom, viewOffset: hand.off } : state; };
+function asBefore(state) {
+  const { m, hand } = state;
+  if (!hand) return state;
+  const { view, root, perm } = hand, { zoom, off, deep = null } = hand.own ?? hand;
+  return { ...state, m: { ...m, st: { ...m.st, view, root, colorPerm: perm } }, patZoom: zoom, viewOffset: off, deepZoom: deep, deepView: view, deepPerm: perm };
+}
 
 /** From so far on, in the hyperbolic plane, a hand's way needs all the places of the surface's Lengths (model.js, encode). By the distance that the address itself says: the page that it opens is to write the same words. */
 const LONG_WAY = 3, isLong = (m, slid) => m.kind === 'H' && Number(slid.split('_')[1]) > LONG_WAY;

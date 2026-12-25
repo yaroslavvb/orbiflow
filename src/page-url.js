@@ -37,7 +37,6 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       deepZoom: stands.deep,
       deepView: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.view : null,
       deepPerm: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.colorPerm : null,
-      deepBaseUnit: parts.disc.RpxBase(),
       riemannView: page.view.riemannView, stageView: parts.stage.view, eye0: EYE0, sv: parts.surfaceViews.addressId(page.layout.mainTab),
       // (with the scissors on, a figure that comes apart in its two colours wears no print either way: Plain is what it goes back to. And from the end of Unfold it comes with the next picture)
       unpainted: print.torusMode === 'plane' || (print.unpainted && (print.torusMode === 'tiled' || (page.layout.decomposing && page.layout.mainTab === 'surface'))), sel: page.choice.sel, mainTab: page.layout.mainTab, defaultTabOf: parts.layout.defaultTabOf,

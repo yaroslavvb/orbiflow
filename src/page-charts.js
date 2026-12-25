@@ -197,13 +197,15 @@ export function createPageCharts({ page, ask, parts }) {
   /**
    * The Pattern comes to the end of Unfold, in its own chart (page-print.js). What a hand on the copies had still to go was told there on the disc, the globe or the plane, and means another way in any
    * other chart. slid: what a hand has done there (open-hand.js), which moved it as a disc or a globe is moved: the band stands on its line again, the half-plane has its cusp at the top, and Mercator's strip and
-   * Lee's triangle, which have the globe stand by its own axes, are as they were before.
+   * Lee's triangle, which have the globe stand by its own axes, are as they were before. And a flat pattern's ball is as much larger or smaller about the middle of its pane: with its own middle left where a wheel had
+   * brought it, one that a hand had made smaller on the open tile stood outside the pane.
    */
   function afterSheet(slid) {
     const { kind } = page.view.m, chart = FAMILY[kind]?.now();
     if (unfoldsOnto(chart)) return;
     disc.stop();
     if (slid && kind === 'S' && standOf(chart) !== 'ball') { parts.pane.nameAgain(slid); fluid.markDirty(); page.pane.dirty2 = true; }
+    if (slid && kind === 'E') { const { zoom, off } = parts.openHand.placedBefore(); disc.setViewOffset(...off.map((v) => (v * page.view.patZoom) / zoom)); }
     if (!slid || kind !== 'H') return;
     if (chart === 'band') openBand();
     if (isHalfPlane(chart)) disc.setChart(chart, page.view.uhpAngle = uhpAngleFor(page.view.m, chart));

@@ -75,9 +75,9 @@ test('at the end the Pattern stands by the rule of its own chart: on the band le
 });
 
 test('on the open tile a hand is on a disc, on the plane or on the globe, whichever chart he has the Pattern in: it goes as in that one', () => {
-  // (the half-plane with its line, as the page opens it: under its own tab a wheel goes along that. And the round and the flat charts, which had no row here until Fri 25 Dec 2026: with the page's own chart taken for
+  // (the half-plane with its line, as the page opens it: under its own tab a wheel goes along that, until a hand has slid it. And the round and the flat charts, which had no row here until Fri 25 Dec 2026: with the page's own chart taken for
   // the open one, what a finger held on Peirce's square was 190 px off)
-  const HAND = (S) => { drag(S, A, B)(); S.frames(90); notches(S, 2, at(70, 50)); }, ROWS = [['3333', 'disc', ['band', 'uhp', 'equi', 'log']], ['532', 'globe', ['peirce', 'stereo', 'lambert']], ['442', 'plane', ['riemann']], ['22i', 'plane', ['ring', 'riemann']], ['*4.', 'plane', ['riemann']]];
+  const HAND = (S) => { notches(S, 1, at(70, 50)); drag(S, A, B)(); S.frames(90); notches(S, 2, at(70, 50)); }, ROWS = [['3333', 'disc', ['band', 'uhp', 'equi', 'log']], ['532', 'globe', ['peirce', 'stereo', 'lambert']], ['442', 'plane', ['riemann']], ['22i', 'plane', ['ring', 'riemann']], ['*4.', 'plane', ['riemann']]];
   const places = (S) => [[0, 0], [0.2, 0.1], [-0.15, 0.3]].map(([x, y]) => S.at(S.m.kind === 'H' ? [x, y, Math.hypot(1, x, y)] : S.m.kind === 'S' ? [x, y, Math.sqrt(1 - x * x - y * y)] : [x, y, 1]));
   for (const [sig, own, charts] of ROWS) {
     const D = openSheet(sig, { tile: 0.4, chart: own }); HAND(D);
@@ -98,12 +98,14 @@ test('on the open tile a hand is on a disc, on the plane or on the globe, whiche
 test('past 16 times the Pattern keeps its deep camera while the tile only lies open. A hand there puts it aside, and gives it back', () => {
   // (the frame's step went through the hand's call with no hand there: whoever had it at 29 times and pressed Unfold found it at 16. Found Thu 24 Dec 2026. The open picture is as large as at home meanwhile, and a hand's
   // first motion does not change that)
-  for (const tile of [0, 0.6, 0.85, 0.95]) for (const touched of [false, true]) {
-    const S = openSheet('3333', { tile: 0.95 });
-    S.toEnd(); S.frames(3); notches(S, 24, at(60, 40)); S.frames(20);
+  for (const [chart, mode] of [['disc', 'paint'], ['klein', 'paint'], ['disc', 'plane']]) for (const tile of [0, 0.6, 0.85, 0.95]) for (const touched of [false, true]) {
+    const S = openSheet('3333', { tile: 0.95, chart, mode });
+    // (Plain has no Pattern at the end: it is taken so near under its own tab)
+    if (mode === 'paint') { S.toEnd(); S.frames(3); notches(S, 24, at(60, 40)); S.frames(20); } else S.parts.camera.setZoom(29);
     const { deep } = S.disc.placed(), { patZoom } = S.page.view;
     assert.ok(deep && patZoom > 25, `${patZoom}`);
-    S.fromEnd(0.95); S.way(0, tile); S.frames(30);
+    if (mode === 'paint') S.fromEnd(0.95);
+    S.way(0, tile); S.frames(30);
     assert.deepEqual([S.disc.placed().deep, S.page.view.patZoom], [deep, patZoom], `at ${tile}, with no hand`);
     if (touched) {
       const was = S.stands(), { patLogZoom } = S.page.view, large = S.picture().r, asLeft = (says) => assert.deepEqual([S.disc.placed().deep, S.page.view.patZoom, S.page.view.patLogZoom, S.stands()], [deep, patZoom, patLogZoom, was], says);
@@ -112,8 +114,77 @@ test('past 16 times the Pattern keeps its deep camera while the tile only lies o
       const held = S.under(A); drag(S, A, B); const [x, y] = S.at(held);
       assert.ok(Math.hypot(x - B[0], y - B[1]) < 0.01 && !S.disc.placed().deep && Math.abs(S.picture().r - large) < 1e-6 * large, `at ${tile}: ${S.picture().r} of ${large}, ${x - B[0]}, ${y - B[1]}`);
       S.say('pointerup', 1, B); S.frames(90); S.parts.openHand.comeBack(); S.frames(60); asLeft('and home again');
-    } else { S.way(0, 0.95); S.toEnd(); S.frames(3); assert.deepEqual([S.disc.deep(), S.page.view.patZoom], [deep, patZoom], 'and at the end he has it as he left it'); }
+    } else if (mode === 'paint') { S.way(0, 0.95); S.toEnd(); S.frames(3); assert.deepEqual([S.disc.deep(), S.page.view.patZoom], [deep, patZoom], 'and at the end he has it as he left it'); }
   }
+});
+
+test('a finger that trembles on the open tile and slides nothing takes nothing from the Pattern, though the other hand draws the thumb into the fold meanwhile and shuts it', () => {
+  const S = openSheet('3333', { tile: 0.95 }); S.toEnd(); S.frames(3); notches(S, 24, at(60, 40)); S.frames(20); S.fromEnd(0.95); S.way(0, 0); S.frames(20);
+  const was = S.stands(); assert.ok(S.disc.placed().deep);
+  S.say('pointerdown', 1, A); S.say('pointermove', 1, at(-59.5, 40)); S.frames(3); assert.equal(S.print.hand, null);
+  S.way(0.3, 0); S.frames(3); assert.deepEqual(S.stands(), was, 'in the fold'); S.parts.openHand.unroll(null); S.frames(3); assert.deepEqual(S.stands(), was, 'and shut');
+});
+
+test('at the end of Unfold the Pattern stays where he has it, though a hand had put something of it aside on the way there; so it does on the way back, shut, and as it is opened again', () => {
+  // (the first drag there, or the first notch, gave it back: the Pattern leapt from 1 to 29 times, and to the place from before all of it. Found Fri 25 Dec 2026)
+  const DEEP = [(S) => { S.toEnd(); S.frames(3); notches(S, 24, at(60, 40)); S.frames(20); S.fromEnd(0.95); S.frames(20); assert.ok(S.disc.placed().deep); }, '3333', { tile: 0.95 }], BALL = [() => {}, '442', { tile: 0.9, chart: 'riemann', zoom: 30, off: [-4, 3] }];
+  for (const [ready, sig, how] of [DEEP, BALL]) for (const does of ['a drag', 'a notch']) for (const then of ['back', 'shut']) {
+    const S = openSheet(sig, how), says = `${sig}, ${does} there, and ${then}`; ready(S);
+    const { zoom } = S.stands(); drag(S, A, B)(); S.frames(60); S.toEnd(); S.frames(4);
+    const came = S.stands().zoom; assert.ok(came < zoom / 3 && !S.disc.placed().deep, `${says}: ${came} times, and it was ${zoom}`);
+    if (does === 'a drag') { drag(S, at(0, 0), at(50, 30))(); S.frames(2); } else notches(S, -1, at(90, 50));
+    const has = S.stands(), stays = (what) => { S.frames(60); assert.deepEqual(S.stands(), has, `${says}: ${what}`); };
+    assert.ok(Math.abs(has.zoom / came - (does === 'a drag' ? 1 : 0.87)) < 0.01, `${says}: ${came} times, and then ${has.zoom}`); stays('at the end');
+    if (then === 'back') { S.fromEnd(0.9); stays('back among the copies'); } else S.parts.openHand.unroll(null);
+    stays('later'); S.way(0, 0.6); stays('opened again'); S.way(0, 0); stays('and at the tile');
+  }
+});
+
+test('the end of Unfold comes while the picture is still on its way home: the Pattern has what was put aside again, too', () => {
+  for (const [sig, how, ready] of [['3333', { tile: 0.95 }, (S) => { S.toEnd(); S.frames(3); notches(S, 24, at(60, 40)); S.frames(20); S.fromEnd(0.95); S.frames(20); }], ['442', { tile: 0.9, chart: 'riemann', zoom: 30, off: [-4, 3] }]]) for (const after of [0, 5, 12]) {
+    const S = openSheet(sig, how); ready?.(S); const was = S.stands(); drag(S, A, B)(); S.frames(60); S.parts.openHand.comeBack(); S.frames(after); assert.ok(S.print.hand && S.stands().zoom < was.zoom / 3);
+    S.toEnd(); S.frames(1); assert.deepEqual(S.stands(), was, `${sig}, ${after} pictures on its way`);
+  }
+});
+
+test('the charts are told once of what a hand has done: what he does with the Pattern at the end after that is its own', () => {
+  // (a ball that he had zoomed there about a place beside its middle leapt by a hundred px as another print was chosen, or Unfold shut)
+  for (const later of [(S) => { S.page.print.kind = 'kagome'; S.parts.print.syncTorus(true, true, true); }, (S) => S.parts.openHand.unroll(null)]) {
+    const S = openSheet('442', { tile: 0.9, chart: 'riemann', zoom: 5, off: [-1.5, 1] }); drag(S, A, B)(); S.frames(60); notches(S, -2, A); S.toEnd(); S.frames(3);
+    const told = S.stands().off; notches(S, 3, at(200, 100)); S.frames(3); const has = S.stands(); assert.ok(Math.hypot(has.off[0] - told[0], has.off[1] - told[1]) > 0.3 && S.print.hand, `${has.off}`);
+    later(S); S.frames(5); assert.deepEqual(S.stands(), has);
+  }
+});
+
+/** So far a place of the tile stands from there, px. */
+const px = (S, p, q) => { const [x, y] = S.at(p); return Math.hypot(x - q[0], y - q[1]); };
+
+test('a flat Pattern on a ball or a ring: the open picture is as large as it lay under a hand, home the ball stands as it did, and at the end the pane has in its middle what it had', () => {
+  // (Past 8 times the open picture shrank to 8 parts of the Pattern's zoom with the first px of a drag. Under Plain, which has the plane's middle in the pane's own, it leapt then by as much as a wheel had brought the
+  // ball aside, 600 px on the built page; and a ball that was made smaller on the open tile stood outside the pane at the end. Found Fri 25 Dec 2026)
+  for (const mode of ['paint', 'plane']) for (const [sig, chart, zoom, off] of [['442', 'riemann', 3, [0.4, -0.2]], ['442', 'riemann', 5, [-1.4, -0.8]], ['442', 'riemann', 12, [0, 0]], ['442', 'riemann', 30, [-12, 7]], ['22i', 'ring', 2, [0, 0]], ['o', 'riemann', 100, [0, 0]], ['*4.', 'riemann', 3, [0.3, 0.2]]]) for (const tile of [0, 0.4, 0.9]) {
+    const S = openSheet(sig, { tile, mode, chart, zoom, off }), says = `${sig} in ${chart} ${zoom} times, ${mode}, at ${tile}`, was = S.stands(), { r, mid } = S.picture(), P = [0.2, 0.1, 1], stood = S.at(P);
+    S.say('pointerdown', 1, A); S.frames(3); assert.deepEqual([S.stands(), S.picture().r, S.picture().mid], [was, r, mid], `${says}: a finger is down, and has not moved`); S.say('pointerup', 1, A); S.frames(3); assert.deepEqual([S.stands(), S.print.hand], [was, null], says);
+    if (sig !== '*4.') {
+      const from = at(-60, 0), to = at(50, 0), held = S.under(from); drag(S, from, to)();
+      assert.ok(px(S, held, to) < 0.01 && Math.abs(S.picture().r - r) < 1e-9 * r, `${says}: what a finger held is ${px(S, held, to)} px off, and it is ${S.picture().r / r} times as large`); S.frames(120);
+    }
+    for (const n of [-3, 2]) {
+      const Q = at(70, 0), size = S.picture().r, held = S.under(Q); notches(S, n, Q);
+      assert.ok(px(S, held, Q) < 0.01 && (n < 0 ? S.picture().r < 0.8 * size : S.picture().r > 1.15 * size), `${says}, ${n} notches: ${px(S, held, Q)} px off, and ${S.picture().r / size} times as large`);
+    }
+    if (tile > 0.8 && mode === 'paint') {
+      const { zoom: near } = S.stands(); S.toEnd(); S.frames(3);
+      const { zoom: z, off: o } = S.stands(); assert.equal(z, near, says); o.forEach((v, i) => assert.ok(Math.abs(v / z - off[i] / zoom) < 1e-9, `${says}: at the end the ball's middle is ${o} aside at ${z} times, and it was ${off} at ${zoom}`));
+      continue;
+    }
+    S.parts.openHand.comeBack(); for (let n = 0; S.print.hand && n < 90; n++) S.frames();
+    assert.deepEqual(S.stands(), was, `${says}: home`); assert.ok(px(S, P, stood) < 1e-6 && Math.abs(S.picture().r - r) < 1e-9 * r, says);
+  }
+  // (at the end of its zoom there is no nearer; and shut where it lies slid, the ball stands by the same rule as at the end)
+  const E = openSheet('442', { tile: 0.4, chart: 'riemann', zoom: 30 }); notches(E, 3, A); assert.deepEqual([E.page.view.patZoom, E.print.hand], [30, null]);
+  const T = openSheet('442', { tile: 0.4, chart: 'riemann', zoom: 5, off: [-1.5, 1] }); drag(T, A, at(-10, 30))(); T.frames(60); notches(T, -3, A); T.parts.openHand.unroll(null);
+  const { zoom, off } = T.stands(); assert.ok(zoom < 4 && Math.abs(off[0] / zoom + 0.3) < 1e-9 && Math.abs(off[1] / zoom - 0.2) < 1e-9, `${zoom} times, ${off}`);
 });
 
 test('where another chart brings the Pattern back out of a cusp under a hand, the open tile goes with it: it lies on a copy still', () => {
@@ -139,7 +210,9 @@ test('the companion pane goes with a picture that is named anew, and the list of
   assert.ok(st.view.some((v, i) => Math.abs(v - first.view[i]) > 0.1), 'it goes by another name');
   Object.assign(pane, { on: true, B: mul(rot(0.3), st.view) }); const was = there(pane.B);
   pane.nameAgain(first); there(pane.B).forEach((v, i) => assert.ok(Math.abs(v - was[i]) < 1e-9, `${there(pane.B)}, and it was ${was}`)); pane.on = false;
-  S.page.pane.scStale = false; drag(S, A, B)(); assert.equal(S.page.pane.scStale, true);
+  // (the picture that the tile wears stands, and nothing draws the Pattern meanwhile: slid or brought nearer, that has another list by then)
+  drag(S, A, B)(); S.frames(30);
+  for (const does of [() => drag(S, B, A)(), () => notches(S, 1, A)]) { S.page.pane.scStale = false; does(); assert.equal(S.page.pane.scStale, true); S.frames(30); }
 });
 
 test('the camera carries the whole picture by a motion, on each of the three, and puts it as near and as far aside as it is told', () => {

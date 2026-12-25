@@ -325,7 +325,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (a flat surface ends as the plane has it, no nearer than the plane goes: on Riemann's sphere the zoom is the ball's)
     const zoomNow = page.view.m?.kind === 'E' ? Math.min(ZOOM_MAX, patZoom) : patZoom;
     const { kind } = page.view.m, { off = MIDDLE, deep = null } = disc.placed?.() ?? {}, known = unfoldsOnto(ownChart());
-    return { zoom: deep ? 1 : zoomNow, off: deep || !(known || kind === 'H') ? MIDDLE : off, meets: known && !deep };
+    // (under a hand the Pattern stands as the open picture does, in whatever chart: page-open-hand.js, putAside)
+    return { zoom: deep ? 1 : zoomNow, off: deep || !(known || kind === 'H' || hand) ? MIDDLE : off, meets: known && !deep };
   }
   // (waits: the stage is laid for another picture by now, and goes on with the one that it wears until that is drawn: paint)
   let waits = false;
@@ -839,6 +840,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     },
     /** How many times nearer than at home the Pattern stands that the sheet comes to lie on: so far back the picture goes before the copies fold up (unfoldview.js, foldUp). */
     nearer: () => endOf().zoom,
+    /** So near it comes to lie, and its middle there: the Pattern's own, but where the stage has not that picture (endOf). */
+    ends() { const { zoom, off } = endOf(); return { zoom, off }; },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
     get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, standsAt, inPattern, stoodAnew, layAnew, letGo, rested,
