@@ -139,7 +139,8 @@ section('his notes of Fri 11 Dec 2026, 21:55 to 23:02, from the iPad: a permutat
     const numbers = () => P.evaluate(() => [...document.querySelectorAll('.fig-label.is-cut')].filter((e) => e.textContent.trim() && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).length);
     const scissorsOn = async () => { await P.evaluate(() => window.orbiflow.setDecompose(true)); await rest(P); await waitFrames(P, 6); await P.waitForTimeout(1300); return { dark: await dark(), numbers: await numbers() }; };
     // (the first is the surface he spoke at; the others are plates of other shapes: more corners, a cone point, a 3. across: has a cut that runs over the plate and not along a side)
-    for (const [sig, across] of [['*22222', false], ['*222222', true], ['2*2222', true], ['*2333', true], ['*3333', true]]) {
+    // (since Thu 24 Dec 2026 such a cut has its dashes round the mirror's rail, and is seen: until then those of ∗22222 lay inside it)
+    for (const [sig, across] of [['*22222', true], ['*222222', true], ['2*2222', true], ['*2333', true], ['*3333', true]]) {
       // (from an empty page: the page writes its address itself, without the theme, and a reload read that one on a busy machine)
       await P.goto('about:blank'); await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&theme=light');
       await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig, null, { timeout: 30000 }).catch(() => null);

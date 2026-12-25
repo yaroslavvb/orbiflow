@@ -12,9 +12,10 @@ section('mirrors + handles (his ask, Sun 29 Nov 2026: "Extend this visualizer to
   ok(st.sig === '333*' && st.feats.join() === 'f0,f1,f2,c1' && st.cuts.length === 1 && st.cuts[0].mir === 0, 'typing 333* opens it: three cone points and a mirror, which is a feature');
   ok((await page.locator('.feat').allTextContents()).join(' ') === 'P3 Q3 R3 ∗' && (await page.locator('.card input[type=range]').count()) === 1 && (await page.locator('.card .join').count()) === 0, 'the mirror has a chip and a card with a Length and nothing else');
   await rest(page);
+  // (red where the shape wears a print. Beside the Pattern it wears none, and has the pale rim and the pane of glass that the bare figure has: body-tints.js)
   {
-    const s = await stands(page), rim = s.pieces.flatMap((p) => p.rims), at = rim[0] && await nearestEye(page, rim[0]), red = at ? (await colorsBy(page, at, 4)).filter((c) => c[3] > 200 && c[0] > 1.6 * c[1] && c[0] > 1.6 * c[2]).length : 0;
-    ok(await page.evaluate(() => window.orbiflow.scene().lines.filter((l) => l.mirror).length >= 2) && s.pieces.length === 1 && rim.length === 1 && !!s.names.c1 && red > 10, 'its lines are in the pattern, and on the surface it is an open end with a red rim, which has its name', `(${rim.length} open end; ${red} px of red at the rim)`);
+    const s = await stands(page), rim = s.pieces.flatMap((p) => p.rims), at = rim[0] && await nearestEye(page, rim[0]), red = at ? (await colorsBy(page, at, 4)).filter((c) => c[3] > 200 && c[0] > 1.6 * c[1] && c[0] > 1.6 * c[2]).length : 0, pale = at ? (await colorsBy(page, at, 6)).filter((c) => c[3] > 200 && Math.min(...c.slice(0, 3)) > 150).length : 0;
+    ok(await page.evaluate(() => window.orbiflow.scene().lines.filter((l) => l.mirror).length >= 2) && s.pieces.length === 1 && rim.length === 1 && !!s.names.c1 && red + pale > 10, 'its lines are in the pattern, and on the surface it is an open end with a rim, which has its name', `(${rim.length} open end; ${red} px of red at the rim, ${pale} pale)`);
   }
   await pick(page, '333*'); await settled(page);
   for (let i = 0; i < 3; i++) { await snap(page, 'warm'); await waitFrames(page, 2); }
