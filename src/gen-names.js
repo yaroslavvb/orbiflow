@@ -163,6 +163,8 @@ export function tellApart(list) {
  * of what the picture does as Play goes: along a mirror, a cut or a strip, and round the middle of a rosette.)
  */
 export const KIND_WORDS = { mirror: 'mirror', turn: 'rotation', roto: 'rotoreflection', slide: 'translation', glide: 'glide reflection', limit: 'rotation about a cusp' };
+/** Several of a kind: "3 mirrors", "2 rotations about cusps". */
+export const manyOf = (word) => (word === KIND_WORDS.limit ? 'rotations about cusps' : `${word}s`);
 /** With a capital, as a name or a sentence begins. */
 export const capital = (s) => s[0].toUpperCase() + s.slice(1);
 /**

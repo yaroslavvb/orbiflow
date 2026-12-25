@@ -4,7 +4,7 @@
 import { permId, gcd } from './tc-group.js';
 import { tcInk } from './jets.js';
 import { genIconHtml } from './gen-chip.js';
-import { KIND_WORDS } from './gen-names.js';
+import { KIND_WORDS, manyOf } from './gen-names.js';
 
 const PART_WORDS = { 2: 'halves', 3: 'thirds', 4: 'quarters', 5: 'fifths', 6: 'sixths', 8: 'eighths', 12: 'twelfths' };
 export const partWord = (x) => PART_WORDS[x] || x + 'ths';
@@ -36,7 +36,7 @@ export function setLabel(gens) {
   const count = new Map(), WORDS = ['', '', 'two', 'three', 'four', 'five', 'six'];
   for (const g of gens) { const l = genLabel(g.what); count.set(l, (count.get(l) || 0) + 1); }
   // (a count before a label that begins with a number is said in a word: "two 2-fold rotations")
-  return [...count].map(([l, c]) => (c > 1 ? `${/^\d/.test(l) && WORDS[c] ? WORDS[c] : c} ${l}s` : l)).join(' + ');
+  return [...count].map(([l, c]) => (c > 1 ? `${/^\d/.test(l) && WORDS[c] ? WORDS[c] : c} ${manyOf(l)}` : l)).join(' + ');
 }
 
 // The glyphs of the generator-set selector, in a square of 20.
