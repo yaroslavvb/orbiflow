@@ -173,7 +173,8 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           // (what the stage has of the open tile and its copies, and where a place of the picture that it opens into stands: for unfold.state())
           count: () => parts.loop.torusPrint.count(),
           spot: (p) => stage.spot?.(p) ?? null,
-          seams: () => stage.seams?.() ?? null,
+          // (none while a hand moves the Pattern at the end: its edges go with it, a drawing a step, and nothing else is asked of the card then)
+          seams: () => (parts.print.lent() && (parts.disc.hasHand() || parts.disc.moving()) ? null : stage.seams?.() ?? null),
           exposure: () => stage.blurInfo?.(),
           unroll: (journey) => {
             parts.loop.torusPrint.unfold(journey);
