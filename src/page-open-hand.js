@@ -261,11 +261,11 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     // (at the end it is the Pattern's own, which lets go of it as the way back begins)
     if (type === 'pointerdown') { if (free()) take(ev); else old.add(id); return; }
     if (mine.has(id)) {
-      // (the page may have let go of it, as the other hand drew the thumb over the end and back: it holds the picture again from its next move on)
+      // (the page may have let go of it, as the other hand drew the thumb over the end and back: it holds the picture again from this move on)
       const had = onSheet(() => disc.pointer(ev));
       if (ends || !had) mine.delete(id);
       if (ends) rests(); else if (!had) old.add(id);
-      return;
+      if (ends || had) return;
     }
     if (ends) old.delete(id); else if (old.has(id) && (ev.buttons & 1) && !home && free()) take(asPress(ev));
   }
