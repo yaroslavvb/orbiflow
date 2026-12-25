@@ -61,7 +61,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   const { gl, events } = createMockGl({
     shaders: [FLUID_SHADERS, FILM],
     own: () => ({
-      SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, MAX: 0x8008, FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, MAX_TEXTURE_SIZE: 0x0d33, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5,
+      SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, TEXTURE_2D_ARRAY: 0x8c1a, FRAMEBUFFER_UNSUPPORTED: 0x8cdd, MAX: 0x8008, FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, MAX_TEXTURE_SIZE: 0x0d33, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5,
       getParameter: (name) => (name === 0x8ca6 ? onto : name === 0x85b5 ? corners : name === 0x0d33 ? 16384 : name === 0x8824 || name === 0x8cdf ? 8 : name === 0x9246 ? card : 0),
       bindFramebuffer: (_, fbo) => { onto = fbo; }, bindVertexArray: (vao) => { corners = vao; },
       getExtension: (name) => (name === 'KHR_parallel_shader_compile' ? (khr ? { COMPLETION_STATUS_KHR: 0x91B1 } : null) : name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 0x9246 } : {}),
@@ -438,6 +438,39 @@ test('the film of a time reversal is drawn whole in the frames that make a windo
       assert.ok(films() - was >= 60 && frames.some(({ made }) => made), name + ' shows its film while it makes a window');
       assert.deepEqual(frames.flatMap(({ astray }, i) => astray.map((what) => `picture ${i}, ${what}`)), [], name);
     } finally { v.restore(); }
+  }
+});
+
+test('a ball whose fluid runs backwards has the programs of its film with its own, or has them made beside the frames where the reversal comes later', async () => {
+  // (the last has offsets beside its reversal, and the hand's program is asked for in the same steps)
+  const HIS = ['432', 'c2.1.0_t2.r0.0'], BOTH = ['*22', 't2.1.r0'];
+  for (const khr of [true, false]) {
+    for (const [[sig, tc], chart, phone, later] of [
+      [HIS, 'globe', false, false], [HIS, 'globe', false, true], [HIS, 'stereo', false, false], [HIS, 'stereo', false, true], [HIS, 'globe', true, false], [HIS, 'stereo', true, true], [BOTH, 'globe', false, false], [BOTH, 'globe', false, true],
+    ]) {
+      const v = visit({ khr, phone }), window = chart === 'stereo';
+      const name = `${sig} in ${chart}${phone ? ' on a phone' : ''}, ${later ? 'given a reversal' : 'opened with one'}${khr ? '' : ', where the card does not say when a program is linked'}`;
+      const films = (which = /^film /) => [...v.events.drawsByTag].reduce((n, [tag, draws]) => n + (which.test(tag) ? draws : 0), 0);
+      try {
+        await v.open(sig, chart, { tc: later ? '' : tc, load: true });
+        holds(name + ' at first', v.frames(6), { window, still: true });
+        if (later) {
+          assert.equal(films(), 0, name + ': a ball without a reversal has no program of the film');
+          await v.open(sig, chart, { tc });
+        }
+        // (until the film is shown: the solve begins when the piece has stood a while, and runs under a picture that moves. The zoom window's
+        //  programs and the hand's are made in those frames too: a link of each may be asked after, and each is linked by then)
+        const solved = [];
+        for (let i = 0; i < 900 && films(/^film ballShow/) < 8; i++) solved.push(...v.frames(1));
+        assert.ok(films(/^film ballShow/) >= 8, name + ' comes to show its film');
+        holds(name + ' solving', solved, { window: true, still: true, links: 3 });
+        const late = solved.flatMap(({ first }) => first.map(({ prog }) => prog.tag.replace(/\d$/, ''))).filter((tag) => /^film /.test(tag)).sort();
+        assert.deepEqual(late, later ? ['film ballFlow', 'film ballShow', 'film layer', 'film mask', 'film pageShot', 'film pageShot'] : [], name + ': the film\'s programs that are drawn with first beside the frames');
+        holds(name + ' at rest', v.frames(6), { window: true, still: true });
+        holds(name + ' under Play', v.frames(6, { move: true, playing: true }), { window: true });
+        holds(name + ' under a hand', v.frames(6, { move: true }), { window: true });
+      } finally { v.restore(); }
+    }
   }
 });
 

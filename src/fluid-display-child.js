@@ -101,26 +101,28 @@ export function stepChildLifecycle(ctx, frame, viewKey, existing, ensureFn, want
 
 /**
  * "Time + Color" with a time reversal (fluid-turn-gl.js): before a frame of the piece is drawn, the picture of the
- * piece with the film in it (ctx.displayDye() gives it from here on), and the zoom window's own ink with the same
- * film laid over and under it (its shownTex()). Where no film is shown both are the fluid's own, and nothing is drawn
- * here. Each picture is drawn on the scratch picture its ink's step keeps (ctx.dyeTmpFbo, the window's dyeTmpFbo),
+ * piece with the film in it, and the zoom window's own ink with the same film laid over and under it (its shownTex()).
+ * Gives the first, or null: what draws a flat or a hyperbolic piece has it from ctx.displayDye() from here on, and the
+ * ball is handed it, a cube. Where no film is shown both are the fluid's own, and nothing is drawn here. Each picture
+ * is drawn on the scratch picture its ink's step keeps (ctx.dyeTmpFbo, the ball's dyeTmpCube, the window's dyeTmpFbo),
  * so neither takes memory of its own. The window's is a pass over its ink at the ink's own size: 2.0 ms of a frame at
  * the laptop's size on an M4, 0.4 to 0.6 at the iPad's, 0.1 to 0.2 at a phone's (tools/perf/frame-passes.mjs, Sun 20
  * Dec 2026).
  */
 export function showTurnFilm(ctx, child, childOn) {
-  if (typeof ctx.turnShow !== 'function') return;
+  if (typeof ctx.turnShow !== 'function') return null;
   const window = child && typeof child.showFilm === 'function' ? child : null;
   // (no time reversal on this piece: nothing is asked of the graphics)
-  if (!ctx.turnWanted()) { if (window) window.showFilm(null, ctx.simTime, false); return; }
+  if (!ctx.turnWanted()) { if (window) window.showFilm(null, ctx.simTime, false); return null; }
   ctx.setPassState();
   const shown = ctx.turnShow();
   const film = shown ? ctx.turnLayer() : null;
   if (window) {
-    window.showFilm(film && childOn && window.isActive() ? film : null, ctx.simTime, true);
+    window.showFilm(film && childOn && window.isActive() ? film : null, ctx.simTime, ctx.currentDomain?.kind !== 'S' || ctx.turnMade());
     ctx.setVp(0, 0);
   }
   ctx.setPassState();
+  return shown;
 }
 
 export function applyChildStep(ctx, viewKey, existing, step, domain, viewState, syncOpts) {

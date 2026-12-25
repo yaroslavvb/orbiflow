@@ -1,4 +1,5 @@
-// tc-turn.js — the film run backwards ("Time + Color" with a time reversal): its times and its colours. Pure.
+// tc-turn.js — the film run backwards ("Time + Color" with a time reversal): its times, its colours, the seam between it and
+// the fluid, the page it is kept on for a ball, and the pace of its solve. Pure.
 //
 // A value of the assignment may turn time round (tc-kernel.js). The law then asks of a copy g · piece whose value
 // turns it:     ink(g x, s) = σ(g) · ink(x, τ(g) − s),
@@ -15,7 +16,8 @@
 // where the lag comes round; the first TURN_FADE of lag after it the film of one period before is shown too, less
 // and less of it.
 
-import { apply3, invIso, mul3, combine3, smooth } from './gl-math.js';
+import { apply3, invIso, mul3, combine3, smooth, I3, add3, sub3, scale3, len3, dot3, cross3, norm3, transpose3, wrapTurn } from './gl-math.js';
+import { squareTo } from './tc-group.js';
 import { mdot as mink } from './hyp.js';
 
 /** How many walls of the surface's own piece the walk of a turn may have (fluid-turn-gl.js keeps them in a shader's arrays). */
@@ -100,16 +102,13 @@ export function turnHues(n, perm, inkOf) {
 }
 
 /**
- * The turn of a piece of the fluid where the engine can work it (fluid-turn-gl.js), or null: a flat torus whose turn
- * is a whole shuffle of it, or a piece of the hyperbolic plane with walls. A sphere, a frieze and a rosette keep the
- * reversal in their sources alone.
+ * The turn of a piece of the fluid where the engine can work it (fluid-turn-gl.js), or null: the ball; a flat piece that
+ * its turn keeps (a torus, a frieze's strip, a rosette's square); a piece of the hyperbolic plane with walls. (The
+ * kernel gives none to a piece of more than TURN_MAX_WALLS walls, nor to one that its turn does not keep.)
  */
 export function turnFor(domain) {
-  const t = domain && domain.tc && domain.tc.turn ? domain.tc.turn : null;
-  if (!t) return null;
-  if (domain.kind === 'E') return !domain.frieze && !domain.rosette && t.flat && t.lat ? t : null;
-  if (domain.kind === 'H') return t.kind === 'H' && Array.isArray(domain.walls) && domain.walls.length ? t : null;
-  return null;
+  const t = domain?.tc?.turn;
+  return t && t.kind === domain.kind && (t.kind !== 'H' || domain.walls?.length) ? t : null;
 }
 
 // The seam. A copy that runs forwards and one that runs backwards agree at the wall between them only where the fluid
@@ -150,28 +149,149 @@ export const TURN_ZONE = Object.freeze({ radii: 1.5, depth: 0.5 });
  */
 export const TURN_REACH = Object.freeze({ depth: 0.75 });
 
-const invMotion = (H, M) => invIso(H ? 'H' : 'E', M);
-/** How far the point x is from a side of the seam: a line from m along e over [lo, hi] (n: across it, on the hyperboloid). */
-function sideDist(H, sd, x) {
-  let t, h2;
-  if (H) {
-    const s = mink(x, sd.n), ratio = mink(x, sd.e) / Math.max(1e-300, -mink(x, sd.m));
-    t = Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, ratio)));
-    const dt = t - Math.max(sd.lo, Math.min(sd.hi, t)), ch = s * s / (1 + Math.sqrt(1 + s * s)), sh = Math.sinh(0.5 * dt);
+// What the seam asks of a geometry. A side of a piece is the line half way from the piece's point p0 to an image w of it,
+// as far as the piece goes along that line:
+//   { m, e, n, lo, hi }   from m, its place nearest to p0, along e, over [lo, hi] of it; n is across it, towards w
+// On the ball it is an arc of a great circle, m cos t + e sin t, and lengths are angles.
+
+/** How far a side is looked for along a line of the plane, or of the hyperbolic plane: past any piece that has an end. */
+const FAR = 12;
+/**
+ * Takes off a side what is nearer to another image than to p0. A: how much nearer that image is at m; B: how that grows
+ * along e; t0: where the two are as near. `level`: it grows by too little to change its sign anywhere.
+ */
+function cut(side, level, A, B, t0) {
+  if (level) { if (A > 1e-12) side.hi = side.lo; } else if (B > 0) side.hi = Math.min(side.hi, t0); else side.lo = Math.max(side.lo, t0);
+}
+/** The angle x, by that one of its turns which is nearest to `mid`. */
+const about = (x, mid) => mid + wrapTurn(x - mid);
+
+const HYPERBOLIC = {
+  at: ({ m, e }, t) => combine3(Math.cosh(t), m, Math.sinh(t), e),
+  far: (a, b) => Math.acosh(Math.max(1, -mink(a, b))),
+  side(p0, w) {
+    const c = Math.max(1, -mink(p0, w)), s = Math.sqrt(2 * c + 2), d = Math.sqrt(Math.max(1e-30, 2 * c - 2));
+    const m = [(p0[0] + w[0]) / s, (p0[1] + w[1]) / s, (p0[2] + w[2]) / s];
+    const n = [(w[0] - p0[0]) / d, (w[1] - p0[1]) / d, (w[2] - p0[2]) / d];
+    const e = [m[1] * n[2] - m[2] * n[1], m[2] * n[0] - m[0] * n[2], -(m[0] * n[1] - m[1] * n[0])];
+    const l = Math.sqrt(Math.max(1e-30, mink(e, e)));
+    return { m, e: [e[0] / l, e[1] / l, e[2] / l], n, lo: -FAR, hi: FAR };
+  },
+  clip(side, p0, w) {
+    const u = sub3(w, p0), A = mink(side.m, u), B = mink(side.e, u);
+    cut(side, Math.abs(B) <= Math.abs(A) * (1 + 1e-12), A, B, Math.atanh(-A / B));
+  },
+  dist({ m, e, n, lo, hi }, x) {
+    const s = mink(x, n), ratio = mink(x, e) / Math.max(1e-300, -mink(x, m)), t = Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, ratio)));
+    const dt = t - Math.max(lo, Math.min(hi, t)), ch = s * s / (1 + Math.sqrt(1 + s * s)), sh = Math.sinh(0.5 * dt);
     // (cosh d − 1 = (cosh h − 1) cosh Δ + (cosh Δ − 1), each from what is small in it)
     const cd = 2 * sh * sh;
     return 2 * Math.asinh(Math.sqrt(0.5 * (ch * (1 + cd) + cd)));
+  },
+  // (a piece with a cusp goes on for ever: its near part is taken, and it has no middle)
+  nearPart: 3.5,
+  middle(sum, corners, reach) {
+    const l = Math.sqrt(Math.max(1e-30, -mink(sum, sum)));
+    return reach >= 3.5 ? null : [sum[0] / l, sum[1] / l, sum[2] / l];
+  },
+};
+const FLAT = {
+  at: ({ m, e }, t) => [m[0] + t * e[0], m[1] + t * e[1], 1],
+  far: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+  side(p0, w) {
+    const ux = w[0] - p0[0], uy = w[1] - p0[1], l = Math.hypot(ux, uy) || 1;
+    return { m: [0.5 * (p0[0] + w[0]), 0.5 * (p0[1] + w[1]), 1], e: [-uy / l, ux / l, 0], n: [ux / l, uy / l, 0], lo: -FAR, hi: FAR };
+  },
+  clip(side, p0, w) {
+    const { m, e } = side, ux = w[0] - p0[0], uy = w[1] - p0[1];
+    const A = (m[0] - 0.5 * (p0[0] + w[0])) * ux + (m[1] - 0.5 * (p0[1] + w[1])) * uy, B = e[0] * ux + e[1] * uy;
+    cut(side, Math.abs(B) < 1e-12 * (Math.abs(ux) + Math.abs(uy) + 1e-30), A, B, -A / B);
+  },
+  dist({ m, e, lo, hi }, x) {
+    const vx = x[0] - m[0], vy = x[1] - m[1], t = vx * e[0] + vy * e[1], h2 = vx * vx + vy * vy - t * t;
+    const dt = t - Math.max(lo, Math.min(hi, t));
+    return Math.sqrt(Math.max(0, h2) + dt * dt);
+  },
+  nearPart: Infinity,
+  middle: (sum, corners) => [sum[0] / corners, sum[1] / corners, 1],
+};
+const BALL = {
+  at: ({ m, e }, t) => combine3(Math.cos(t), m, Math.sin(t), e),
+  far: (a, b) => 2 * Math.asin(Math.min(1, 0.5 * len3(sub3(a, b)))),
+  side(p0, w) {
+    // (on × the image is the point opposite: the side is the whole circle about p0, and no place of it is nearer than another)
+    const n = norm3(sub3(w, p0)), sum = add3(p0, w), m = len3(sum) > 1e-6 ? norm3(sum) : squareTo(n);
+    return { m, e: cross3(m, n), n, lo: -Math.PI, hi: Math.PI };
+  },
+  // (every other image leaves half of the circle; the first of them cuts the whole of it, which has no ends to keep)
+  clip(side, p0, w) {
+    const u = sub3(w, p0), A = dot3(side.m, u), B = dot3(side.e, u), whole = side.hi - side.lo > 6;
+    if (Math.hypot(A, B) < 1e-9) return;
+    const mid = about(Math.atan2(-B, -A), 0.5 * (side.lo + side.hi)), lo = mid - 0.5 * Math.PI, hi = mid + 0.5 * Math.PI;
+    side.lo = whole ? lo : Math.max(side.lo, lo);
+    side.hi = whole ? hi : Math.min(side.hi, hi);
+  },
+  dist({ m, e, n, lo, hi }, x) {
+    const s = Math.max(-1, Math.min(1, dot3(x, n))), c = Math.sqrt(1 - s * s), t = about(Math.atan2(dot3(x, e), dot3(x, m)), 0.5 * (lo + hi));
+    // (1 − cos d = (1 − cos h) + cos h (1 − cos Δ), each from what is small in it)
+    const sh = Math.sin(0.5 * (t - Math.max(lo, Math.min(hi, t))));
+    return 2 * Math.asin(Math.min(1, Math.sqrt(0.5 * (s * s / (1 + c) + 2 * c * sh * sh))));
+  },
+  nearPart: Infinity,
+  // (a lune has none, for its two corners are opposite, and a half ball has no corners)
+  middle: (sum, corners) => (len3(sum) < 0.05 * corners ? null : norm3(sum)),
+};
+const GEOMETRY = { H: HYPERBOLIC, E: FLAT, S: BALL };
+
+/** The sides of the piece of all that is nearer to p0 than to any of its images: one for each image, empty where that is no neighbour. */
+const sidesOf = ({ side, clip }, p0, images) => images.map((w, k) => {
+  const sd = side(p0, w);
+  for (let j = 0; j < images.length && sd.lo < sd.hi; j++) if (j !== k) clip(sd, p0, images[j]);
+  return sd;
+});
+const isSide = ({ lo, hi }) => hi - lo > 1e-9;
+
+/** A side of a strip ends at the strip's two edges, and one of a rosette at the rim that is seen (`ends`: tc-kernel.js, tcTurnOf). */
+function endSide(side, { y, at, r }) {
+  const { m, e } = side;
+  if (at) {
+    const v = [m[0] - at[0], m[1] - at[1]], b = v[0] * e[0] + v[1] * e[1], half = Math.sqrt(Math.max(0, b * b + r * r - v[0] * v[0] - v[1] * v[1]));
+    side.lo = Math.max(side.lo, -b - half); side.hi = Math.min(side.hi, half - b);
+  } else if (Math.abs(e[1]) > 1e-9) {
+    const a = (-y - m[1]) / e[1], b = (y - m[1]) / e[1];
+    side.lo = Math.max(side.lo, Math.min(a, b)); side.hi = Math.min(side.hi, Math.max(a, b));
   }
-  const vx = x[0] - sd.m[0], vy = x[1] - sd.m[1];
-  t = vx * sd.e[0] + vy * sd.e[1];
-  h2 = vx * vx + vy * vy - t * t;
-  const dt = t - Math.max(sd.lo, Math.min(sd.hi, t));
-  return Math.sqrt(Math.max(0, h2) + dt * dt);
+}
+/** Whether the place x of the turn's surface lies past where the picture of a strip or a rosette ends. */
+export const turnPastEnds = ({ ends }, x) => !!ends && (ends.at ? Math.hypot(x[0] - ends.at[0], x[1] - ends.at[1]) > ends.r : Math.abs(x[1]) > ends.y);
+
+/**
+ * The copies of the surface's piece that run the piece's own way and whose point stands within `want` of p0, walked to
+ * across the walls: the motions that carry the piece to them, its own first.
+ */
+function copiesNear(kind, p0, walls, want) {
+  const { far } = GEOMETRY[kind], moves = walls.map((wl) => invIso(kind, wl.gInv));
+  const cells = [{ M: I3, side: 0, d: 0 }], seen = new Set(), key = (q) => q.map((x) => Math.round(x * 4096)).join(',');
+  seen.add(key(p0));
+  for (let i = 0; i < cells.length && cells.length < 4000; i++) {
+    const c = cells[i];
+    for (let k = 0; k < walls.length; k++) {
+      const M = mul3(c.M, moves[k]), q = apply3(M, p0);
+      if (kind === 'H') q[2] = Math.hypot(1, q[0], q[1]);
+      const d = far(p0, q);
+      if (!(d <= 1.5 * want)) continue;
+      const id = key(q);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      cells.push({ M, side: c.side ^ walls[k].r, d });
+    }
+  }
+  return cells.filter((c) => !c.side && c.d <= want).map((c) => c.M);
 }
 
 /**
  * The seam near the surface's own piece, in the piece's frame (a turn's own: tc-kernel.js, tcTurnOf):
- *   { n, data, reach, depth, sides }
+ *   { n, data, reach, depth, sides, kind }
  *   data    twelve numbers a side, for the mark's shader: (n or 0, lo), (m, hi), (e, 0), each three and one
  *   sides   the same as { m, e, n, lo, hi }: the side runs from m along e, from lo to hi of it
  *   reach   how far from p0 the piece goes;  depth: how far from the seam its middle is (the zone is held under it)
@@ -179,111 +299,107 @@ function sideDist(H, sd, x) {
  * Null where the turn has no walls.
  */
 export function turnSeams(turn, zone = 0, most = TURN_SEAM_MAX) {
-  const walls = turn && Array.isArray(turn.walls) ? turn.walls : null;
-  if (!walls || !walls.length || !turn.p0) return null;
-  const H = turn.kind === 'H', FAR = 12;
-  const p0 = H ? [turn.p0[0], turn.p0[1], turn.p0[2]] : [turn.p0[0], turn.p0[1], 1];
-  const at = (sd, t) => (H
-    ? combine3(Math.cosh(t), sd.m, Math.sinh(t), sd.e)
-    : [sd.m[0] + t * sd.e[0], sd.m[1] + t * sd.e[1], 1]);
-  const far = (a, b) => (H ? Math.acosh(Math.max(1, -mink(a, b))) : Math.hypot(a[0] - b[0], a[1] - b[1]));
-  // the piece's own sides: each the line half way to a neighbour, as far as the other neighbours leave it
-  const own = walls.map((wl, k) => {
-    const w = wl.w;
-    let m, e, n;
-    if (H) {
-      const c = Math.max(1, -mink(p0, w)), s = Math.sqrt(2 * c + 2), d = Math.sqrt(Math.max(1e-30, 2 * c - 2));
-      m = [(p0[0] + w[0]) / s, (p0[1] + w[1]) / s, (p0[2] + w[2]) / s];
-      n = [(w[0] - p0[0]) / d, (w[1] - p0[1]) / d, (w[2] - p0[2]) / d];
-      e = [m[1] * n[2] - m[2] * n[1], m[2] * n[0] - m[0] * n[2], -(m[0] * n[1] - m[1] * n[0])];
-      const l = Math.sqrt(Math.max(1e-30, mink(e, e)));
-      e = [e[0] / l, e[1] / l, e[2] / l];
-    } else {
-      const ux = w[0] - p0[0], uy = w[1] - p0[1], l = Math.hypot(ux, uy) || 1;
-      m = [0.5 * (p0[0] + w[0]), 0.5 * (p0[1] + w[1]), 1];
-      n = [ux / l, uy / l, 0];
-      e = [-uy / l, ux / l, 0];
-    }
-    let lo = -FAR, hi = FAR;
-    for (let j = 0; j < walls.length && lo < hi; j++) {
-      if (j === k) continue;
-      const wj = walls[j].w;
-      let A, B;
-      if (H) {
-        const u = [wj[0] - p0[0], wj[1] - p0[1], wj[2] - p0[2]];
-        A = mink(m, u); B = mink(e, u);
-        if (Math.abs(B) <= Math.abs(A) * (1 + 1e-12)) { if (A > 1e-12) hi = lo; continue; }
-        const t0 = Math.atanh(-A / B);
-        if (B > 0) hi = Math.min(hi, t0); else lo = Math.max(lo, t0);
-      } else {
-        const ux = wj[0] - p0[0], uy = wj[1] - p0[1];
-        A = (m[0] - 0.5 * (p0[0] + wj[0])) * ux + (m[1] - 0.5 * (p0[1] + wj[1])) * uy; B = e[0] * ux + e[1] * uy;
-        if (Math.abs(B) < 1e-12 * (Math.abs(ux) + Math.abs(uy) + 1e-30)) { if (A > 1e-12) hi = lo; continue; }
-        const t0 = -A / B;
-        if (B > 0) hi = Math.min(hi, t0); else lo = Math.max(lo, t0);
-      }
-    }
-    return { m, e, n, lo, hi, r: wl.r ? 1 : 0, ok: hi - lo > 1e-9 };
-  });
-  let reach = 0;
-  for (const sd of own) if (sd.ok) reach = Math.max(reach, far(p0, at(sd, sd.lo)), far(p0, at(sd, sd.hi)));
+  const walls = turn?.walls;
+  if (!walls?.length || !turn.p0) return null;
+  const { kind, ends } = turn, geometry = GEOMETRY[kind], { at, far, dist, nearPart, middle } = geometry;
+  const p0 = kind === 'E' ? [turn.p0[0], turn.p0[1], 1] : turn.p0.slice(0, 3);
+  const own = sidesOf(geometry, p0, walls.map((wl) => wl.w)).map((side, k) => ({ ...side, r: walls[k].r }));
+  if (ends) for (const side of own) endSide(side, ends);
+  const piece = own.filter(isSide), corners = piece.flatMap((side) => [at(side, side.lo), at(side, side.hi)]);
+  const reach = Math.min(nearPart, corners.reduce((d, q) => Math.max(d, far(p0, q)), 0));
   if (!(reach > 0)) return null;
-  if (H) reach = Math.min(reach, 3.5);                     // (a piece with a cusp goes on for ever: its near part)
-  // the copies near the piece, walked across the walls from it; which of them run the piece's own way
-  const moves = walls.map((wl) => invMotion(H, wl.gInv));
-  const want = 2 * reach + Math.max(0, zone), walk = 1.5 * want, seen = new Set(), key = (q) => q.map((x) => Math.round(x * 4096)).join(',');
-  const cells = [{ M: [1, 0, 0, 0, 1, 0, 0, 0, 1], side: 0, d: 0 }];
-  seen.add(key(p0));
-  for (let i = 0; i < cells.length && cells.length < 4000; i++) {
-    const c = cells[i];
-    for (let k = 0; k < walls.length; k++) {
-      const M = mul3(c.M, moves[k]), q = apply3(M, p0);
-      if (H) q[2] = Math.hypot(1, q[0], q[1]);
-      const d = far(p0, q);
-      if (!(d <= walk)) continue;
-      const id = key(q);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      cells.push({ M, side: c.side ^ walls[k].r, d });
-    }
-  }
-  const sides = [];
-  for (const c of cells) {
-    if (c.side || c.d > want) continue;
-    for (const sd of own) {
-      if (!sd.ok || !sd.r) continue;
-      const m = apply3(c.M, sd.m), e = apply3(c.M, [sd.e[0], sd.e[1], H ? sd.e[2] : 0]), n = apply3(c.M, [sd.n[0], sd.n[1], H ? sd.n[2] : 0]);
-      const out = { m, e, n, lo: sd.lo, hi: sd.hi };
-      out.d = sideDist(H, out, p0);
-      if (out.d <= reach + Math.max(0, zone)) sides.push(out);
+  // (the sides across which time turns round, in every copy near the piece that runs the piece's own way)
+  const past = Math.max(0, zone), sides = [];
+  for (const M of copiesNear(kind, p0, walls, 2 * reach + past)) {
+    for (const { m, e, n, lo, hi, r } of piece) {
+      if (!r) continue;
+      const side = { m: apply3(M, m), e: apply3(M, e), n: apply3(M, n), lo, hi };
+      side.d = dist(side, p0);
+      if (side.d <= reach + past) sides.push(side);
     }
   }
   if (!sides.length) return null;
   sides.sort((a, b) => a.d - b.d);
   if (sides.length > most) sides.length = most;
   const data = new Float32Array(12 * most);
-  sides.forEach((sd, i) => {
-    const o = 12 * i;
-    data[o] = sd.n[0]; data[o + 1] = sd.n[1]; data[o + 2] = sd.n[2]; data[o + 3] = sd.lo;
-    data[o + 4] = sd.m[0]; data[o + 5] = sd.m[1]; data[o + 6] = sd.m[2]; data[o + 7] = sd.hi;
-    data[o + 8] = sd.e[0]; data[o + 9] = sd.e[1]; data[o + 10] = sd.e[2]; data[o + 11] = 0;
-  });
-  // how far from the seam the piece's middle is: the farther of p0 and the middle of its corners
-  const mid = [0, 0, 0];
-  let corners = 0;
-  for (const sd of own) if (sd.ok) for (const t of [sd.lo, sd.hi]) { const q = at(sd, t); mid[0] += q[0]; mid[1] += q[1]; mid[2] += q[2]; corners++; }
-  if (H) { const l = Math.sqrt(Math.max(1e-30, -mink(mid, mid))); mid[0] /= l; mid[1] /= l; mid[2] /= l; } else { mid[0] /= corners; mid[1] /= corners; mid[2] = 1; }
-  const seamAt = (x) => { let d = Infinity; for (const sd of sides) d = Math.min(d, sideDist(H, sd, x)); return d; };
-  return { n: sides.length, data, reach, depth: Math.max(seamAt(p0), H && reach >= 3.5 ? 0 : seamAt(mid)), sides, kind: turn.kind };
+  sides.forEach(({ m, e, n, lo, hi }, i) => data.set([...n, lo, ...m, hi, ...e, 0], 12 * i));
+  // (the middle of a copy: of p0 and the middle of its corners the farther from the seam)
+  const seams = { n: sides.length, data, reach, depth: 0, sides, kind }, mid = middle(corners.reduce(add3), corners.length, reach);
+  seams.depth = Math.max(turnSeamDist(seams, p0), mid ? turnSeamDist(seams, mid) : 0);
+  return seams;
 }
 
 /** How far the place x of the surface's own piece (in its frame) is from the seam: what the mark's shader works out. */
 export function turnSeamDist(seams, x) {
   if (!seams || !seams.n) return Infinity;
-  const H = seams.kind === 'H', q = H ? [x[0], x[1], x[2] === undefined ? Math.hypot(1, x[0], x[1]) : x[2]] : [x[0], x[1], 1];
-  let d = Infinity;
-  for (const sd of seams.sides) d = Math.min(d, sideDist(H, sd, q));
-  return d;
+  const { kind, sides } = seams, { dist } = GEOMETRY[kind];
+  const q = kind === 'E' ? [x[0], x[1], 1] : [x[0], x[1], x[2] === undefined ? Math.hypot(1, x[0], x[1]) : x[2]];
+  return sides.reduce((d, side) => Math.min(d, dist(side, q)), Infinity);
+}
+
+// The page. The ball's fluid is kept on the six faces of a cube, and all of it is copies of one piece, that of the
+// symmetries K which cost nothing (domain.group). A film of the whole cube would keep every place |K| times over, in
+// pictures a quarter as fine as the ink. So the film's pictures are of that piece alone, each a page: Lambert's map of the
+// ball, in which equal areas are equal, about the piece's middle; a box of [-x, x] by [-y, y] that holds the piece, with a
+// margin round it for what is read a little way off along the flow. The place s of the page is the direction
+//     B d(s),   d(s) = (s q, 1 − s·s),   q = √(2 − s·s)
+// of the ball; the point opposite the page's middle lies all round it, at s·s = 2. And the ring's pictures are taken at the
+// partner's place, G B d(s): what a place of the page shows of the film stands at the same place of the ring, and no table
+// of the partner is asked for.
+
+/** How far the page goes past its piece: so many nozzle radii, and at least so many radians. */
+export const TURN_PAGE_MARGIN = Object.freeze({ radii: 3, least: 0.06 });
+
+/** The frame whose third direction is c, the other two turned about it by the angle `by`: by rows, its directions the columns. */
+function frameAbout(c, by = 0) {
+  const a = squareTo(c), b = cross3(c, a), C = Math.cos(by), S = Math.sin(by);
+  return transpose3([...combine3(C, a, S, b), ...combine3(C, b, -S, a), ...c]);
+}
+
+/** Of twelve hundred places spread over the ball, that one of the surface's own piece which is farthest from the seam. */
+function deepestPlace(turn) {
+  const seams = turnSeams(turn, Math.PI), N = 1200;
+  let best = turn.p0, deep = turnSeamDist(seams, best);
+  for (let i = 0; i < N; i++) {
+    const z = 1 - (2 * i + 1) / N, r = Math.sqrt(1 - z * z), a = i * Math.PI * (3 - Math.sqrt(5)), x = [r * Math.cos(a), r * Math.sin(a), z];
+    if (turn.walls.some(({ w }) => dot3(x, w) > dot3(x, turn.p0))) continue;             // (it lies in another copy)
+    const d = turnSeamDist(seams, x);
+    if (d > deep) { best = x; deep = d; }
+  }
+  return best;
+}
+
+/**
+ * The page of a ball's piece: { B, half: [x, y] }, B by rows. `group`: the symmetries that cost nothing; `radius`: the
+ * nozzles'. The middle is the piece's centre of weight, and the box is turned so that it is the least of twelve. Where every
+ * symmetry costs something the piece is the whole ball, and the point opposite the page's middle, which the map smears, is
+ * put where the surface's own piece is deepest: in a copy that runs forwards, where the least of the film is shown.
+ */
+export function turnPage(group, turn, radius = 0) {
+  const { p0 } = turn, images = group.map((g) => apply3(g, p0)).filter((q) => dot3(q, p0) < 1 - 1e-9);
+  if (!images.length) return { B: frameAbout(scale3(deepestPlace(turn), -1)), half: [Math.SQRT2, Math.SQRT2] };
+  // (the engine's fold brings a place to where p0 is the nearest of its images: a piece bounded by arcs, and the centre of
+  // weight of such a piece lies along the sum of its sides' directions across, each by how long its side is)
+  const sides = sidesOf(BALL, p0, images).filter(isSide);
+  const c = norm3(sides.reduce((sum, { n, lo, hi }) => combine3(1, sum, lo - hi, n), [0, 0, 0])), Bi = transpose3(frameAbout(c));
+  const outline = [];                                                                     // (on the page, a place every tenth of a radian)
+  for (const side of sides) {
+    const steps = Math.ceil((side.hi - side.lo) / 0.1);
+    for (let i = 0; i <= steps; i++) {
+      const d = apply3(Bi, BALL.at(side, side.lo + (side.hi - side.lo) * i / steps)), n = Math.sqrt(1 + d[2]);
+      outline.push([d[0] / n, d[1] / n]);
+    }
+  }
+  let box = { x: Infinity, y: Infinity, by: 0 };
+  for (let k = 0; k < 12; k++) {
+    const by = k * Math.PI / 24, C = Math.cos(by), S = Math.sin(by);
+    let x = 0, y = 0;
+    for (const [u, v] of outline) { x = Math.max(x, Math.abs(C * u + S * v)); y = Math.max(y, Math.abs(C * v - S * u)); }
+    if (x * y < box.x * box.y) box = { x, y, by };
+  }
+  // (a radian is 1 / √2 of the page at its middle)
+  const margin = Math.SQRT1_2 * Math.max(TURN_PAGE_MARGIN.least, TURN_PAGE_MARGIN.radii * radius);
+  return { B: frameAbout(c, box.by), half: [Math.min(Math.SQRT2, box.x + margin), Math.min(Math.SQRT2, box.y + margin)] };
 }
 
 /** How much of the film a place shows, by its distance to the seam (in zones) and whether its copy runs backwards. */

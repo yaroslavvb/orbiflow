@@ -166,7 +166,7 @@ export function installDomain(ctx) {
   function resetSplatQueues() {
     ctx.splatQueue.length = 0;
     ctx.pendingParentSphereSplats.length = 0;
-    ctx.skippedSphereChildDt = 0;
+    ctx.skippedSphereDt = ctx.skippedSphereChildDt = 0;
   }
   function clearLastViews() {
     ctx.lastViewH = null;

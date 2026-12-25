@@ -15,6 +15,26 @@ import { JETS_PEN_LOOK } from './fluid-paint.js';
 import { engineRetuning, engineTuning } from './plan-fluid-loop.js';
 
 /**
+ * What the picture says of a law of "Time + Color" that its fluid does not keep in full, or ''. `partial`: what is wrong with the sources
+ * themselves, where some copies could be given none.
+ *
+ * A symmetry that turns time round is no law of a flow, which loses its motion to friction whichever way its film is run. The flow is held
+ * to the symmetries that keep time's direction, and the copies whose value turns time round show the fluid of the others as a film run
+ * backwards (fluid-turn-gl.js). Where they do, nothing need be said, but on a strip and on a rosette, whose fluid is held to no offset.
+ */
+export function lawSaid(domain, partial = '') {
+  const { tc } = domain;
+  if (tc.holdProblem) return tc.holdProblem;
+  if (tc.turns) {
+    // (first the sources that are not all placed: they do not keep the reversal either)
+    if (partial) return partial;
+    if (!turnFor(domain)) return 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.';
+  }
+  if (tc.unheld || !(tc.hold || tc.turns)) return 'Only the sources follow the offsets. Flow feedback is unavailable here.';
+  return partial;
+}
+
+/**
  * The settings of one loop. `loop` is the loop's record (fluid-loop-state.js), `ask` its questions, `strokeRound` the strokes
  * that come again (stroke-round.js: while any does, the ink fades by their period), `showEngine` and `syncUI` the loop's own,
  * and `devLoop` the device as the plan's levers are handed it.
@@ -134,21 +154,9 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     if (!set || set.waves || !tcAddressText(m)) return '';
     const { fluidDomain } = loop, tc = fluidDomain?.tc;
     if (!tc) return 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.');
-    if (tc.holdProblem) return tc.holdProblem;
     const perSource = new Map();
     for (const j of set.jets) perSource.set(j.src, (perSource.get(j.src) || 0) + 1);
-    const partial = [...perSource.values()].some(n => n !== tc.N)
-      ? 'No complete loop found. Some jet copies could not be placed.' : '';
-    // (a symmetry that turns time round is no law of a flow, which loses its motion to friction whichever way its
-    //  film is run: the sources keep it, each copy running its round backwards, and the flow is held to the
-    //  symmetries that keep time's direction. Said on the picture, as every constraint the flow cannot keep is;
-    //  and where the sources themselves are not all placed, that is said, for then they do not keep it either.
-    //  Where the engine can, the copies whose value turns time round show the fluid of the others as a film run
-    //  backwards, and nothing need be said: fluid-turn-gl.js. A sphere, a frieze and a rosette have the sources alone.)
-    if (tc.turns) return partial || (turnFor(fluidDomain) ? '' : 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.');
-    if (!tc.hold || fluidDomain.frieze || fluidDomain.rosette)
-      return 'Only the sources follow the offsets. Flow feedback is unavailable here.';
-    return partial;
+    return lawSaid(fluidDomain, [...perSource.values()].some(n => n !== tc.N) ? 'No complete loop found. Some jet copies could not be placed.' : '');
   }
   function loopProblem() {
     if (statusUid !== tcUid() || !loop.jetSet || deps.getPrintKind() !== 'jets') return '';

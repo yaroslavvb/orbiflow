@@ -1,0 +1,39 @@
+// ---- The film of the Jets under a time reversal ("Time + Color"; src/fluid-turn-gl.js), as the sections that read it open a view
+// and wait for it.
+
+/** What the page says of the film, of its solve, of the seam and of the jets. */
+export const filmOf = (page) => page.evaluate(() => {
+  const t = window.orbiflow.jetsTurn(), j = window.orbiflow.jets(), tc = window.orbiflow.tc();
+  return {
+    can: !!t.can, on: !!t.on, wanted: !!t.wanted, ready: !!t.ready, shown: t.shown || 0, kept: t.kept || 0, slots: t.slots || 0, bytes: t.bytes || 0, ink: t.inkRes || 0, problem: t.problem || '', stuck: !!t.stuck,
+    left: t.solve.left, total: t.solve.total, armed: !!t.solve.armed, back: t.back, jets: t.jets, clock: j ? j.clock : 0, loop: tc.info.loopProblem || '', text: tc.text, index: tc.index,
+    hard: t.hard, zone: t.zone, reach: t.reach, seam: t.seam, depth: t.depth,
+  };
+});
+
+export const jetsUp = (page) => page.waitForFunction(() => { const fl = window.orbiflow.fluid(), j = window.orbiflow.jets(); return fl && fl.ready && j && j.on && j.jets.length > 0; }, null, { timeout: 90000 }).then(() => true, () => false);
+
+/**
+ * The film is whole and shown. It is waited for by the solve's own steps and not by the clock: on a machine whose processor draws, or that is
+ * busy, a solve takes minutes. Given up only where nothing of it has gone on for `patience` ms.
+ */
+export async function solvedFilm(page, patience = 120000) {
+  let last = '', since = Date.now();
+  while (Date.now() - since < patience) {
+    const { done, at } = await page.evaluate(() => {
+      const t = window.orbiflow.jetsTurn(), { left, armed } = t.solve;
+      return { done: t.ready && t.shown >= 1 && left === 0 && !armed, at: [t.kept, t.shown, left, armed].join(' ') };
+    });
+    if (done) return true;
+    if (at !== last) { last = at; since = Date.now(); }
+    await page.waitForTimeout(100);
+  }
+  return false;
+}
+
+/** The same for a stopped print, all of the solve's steps at once: with the page's own few to a frame a busy machine takes minutes over each view. */
+export async function solvedAtOnce(page) {
+  if (!(await jetsUp(page))) return false;
+  await page.evaluate(() => { const f = window.orbiflow; if (f.jetsTurn().wanted) { f.jetsTurn({ solve: true }); f.shot(); } });
+  return solvedFilm(page);
+}

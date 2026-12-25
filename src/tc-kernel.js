@@ -932,14 +932,15 @@ function inCell(A, inv, E1, E2) {
   const AE = [A[0] * E1[0] + A[1] * E1[1], A[0] * E2[0] + A[1] * E2[1], A[2] * E1[0] + A[3] * E1[1], A[2] * E2[0] + A[3] * E2[1]];
   return [inv[0] * AE[0] + inv[1] * AE[2], inv[0] * AE[1] + inv[1] * AE[3], inv[2] * AE[0] + inv[3] * AE[2], inv[2] * AE[1] + inv[3] * AE[3]];
 }
-/**
- * The motion G of the plane on that cell's torus: { M, t, A }, u ↦ M u + t in the torus's own coordinates (M whole
- * numbers, by rows), with its linear part in the plane A (by rows). Null where it does not keep the torus.
- */
+/** The motion G of the plane in that cell's coordinates: { M, t, A }, u ↦ M u + t up to whole slides (M by rows), with its linear part in the plane A (by rows). */
+function onCell(G, inv, E1, E2) {
+  const A = [G[0], G[1], G[3], G[4]];
+  return { M: inCell(A, inv, E1, E2), t: uvOf(inv, G[2], G[5]).map((x) => x - Math.floor(x + 1e-12)), A };
+}
+/** The same on that cell's torus, M whole numbers. Null where the motion does not keep the torus. */
 function onTorus(G, inv, E1, E2) {
-  const A = [G[0], G[1], G[3], G[4]], M = inCell(A, inv, E1, E2), Mr = M.map((x) => Math.round(x));
-  if (M.some((x, j) => Math.abs(x - Mr[j]) > 1e-6)) return null;
-  return { M: Mr, t: uvOf(inv, G[2], G[5]).map((x) => x - Math.floor(x + 1e-12)), A };
+  const on = onCell(G, inv, E1, E2), M = on.M.map((x) => Math.round(x));
+  return on.M.some((x, j) => Math.abs(x - M[j]) > 1e-6) ? null : { ...on, M };
 }
 
 /**
@@ -1055,6 +1056,8 @@ function planOf(base, sig, link, clocks) {
     kind, sig, text, uid, n, m, period: TC_PERIOD, generic: !!a.generic, set: a.set,
     vals: Q.list, index: Q.index, N, mul: mulTab, inv: invTab, reps: null, base, p0: Array.from(p0), scale: grp.scale,
     turns: Q.list.some((v) => v.r),   // (some copy runs its round backwards)
+    // (offsets are asked for that the engine holds no fluid to: a strip's and a rosette's, fluid-gl-film.js, holdOf)
+    unheld: !!(base.frieze || base.rosette) && heldSet(kind, gens, images, m).some(heldCosts),
     gens: gens.map((g) => ({ M: g.M, what: g.what, name: g.name })),
     pantsKey: link && link.pantsKey ? link.pantsKey : '', shape: (link && link.shape) || null, prev: null, track: null, laid: null,
   };
@@ -1102,8 +1105,9 @@ function planOf(base, sig, link, clocks) {
     // the fluid lives on the same square with those alone.
     const syms = base.syms.filter((s) => valOf(symPlane(base, s)) === 0);
     if (syms.length * N !== base.syms.length) return fail('The symmetries that cost nothing are not one in ' + N + ' of all.');
-    // (the engine holds no rosette's fluid to the law yet, fluid-gl.js: the jets alone lay it down)
+    // (the engine holds no rosette's fluid to its offsets yet, fluid-gl-film.js: the jets alone lay them down)
     tc.hold = null;
+    tc.turn = tcTurnOf(tc, { inv: base.inv, E1: base.e1, E2: base.e2 });
     const turns = syms.filter((s) => s.det > 0).length;
     return { kind, index: N, tc, domain: { ...base, syms, rosette: { ...base.rosette, n: turns, mirror: syms.length > turns }, tc } };
   }
@@ -1144,8 +1148,8 @@ function planOf(base, sig, link, clocks) {
     tc.hold = null;
     tc.holdProblem = 'No loop found. A generator does not preserve this grid.';
   }
-  // (and the film run backwards in the copies that turn time round, fluid-turn-gl.js: a wallpaper's torus only)
-  tc.turn = frieze ? null : tcTurnOf(tc, { inv, E1, E2 });
+  // (and the film run backwards in the copies that turn time round, fluid-turn-gl.js)
+  tc.turn = tcTurnOf(tc, { inv, E1, E2 });
   const domain = { ...base, e1: E1, e2: E2, inv, area: (base.area || Math.abs(baseDet)) * N, syms, uv0, tc, tcCells: cells };
   return { kind, index: N, tc, domain };
 }
@@ -1238,7 +1242,7 @@ export const tcHoldMoved = (h, S, Si) => heldTo(h.kind, h.part, h.list.map((g) =
  * piece have a value that turns time round. A fluid cannot run backwards, and a film of it can: the engine works the
  * fluid out in the copies that run forwards, keeps one period of that film, and shows it in the others, carried over by
  * one symmetry ρ that turns time round and read at the time ρ's value says. What it needs of the assignment:
- *   { kind, vi, G, at, part, period, p, n, walls, p0, lat, flat, pre, key }
+ *   { kind, vi, G, at, part, period, p, n, walls, p0, lat, flat, ends, pre, key }
  *   vi      the number of ρ's value: one that moves no colour where there is one, and of those the nearest copy
  *   G       ρ⁻¹ as a motion of the model, by rows, in the frame of the fluid's piece
  *   at      the parts of the period in ρ's value, each `part` seconds: a place y of a copy that runs backwards shows at
@@ -1246,11 +1250,14 @@ export const tcHoldMoved = (h, S, Si) => heldTo(h.kind, h.part, h.list.map((g) =
  *   p       how ρ moves the colours (null: not at all), of `n`
  *   walls   the walls of the surface's own piece: { w, gInv, r }, r = 1 where the symmetry across turns time round
  *   p0      the point they are the walls about
- *   lat     a flat surface's own lattice: { e1, e2, inv, ra, rb }, ra and rb = 1 where its slide turns time round
- *   flat    a flat surface: ρ⁻¹ in the torus's own coordinates, u ↦ M u + t, and its linear part in the plane A (by rows)
+ *   lat     a flat surface's own lattice: { e1, e2, inv, ra, rb }, ra and rb = 1 where its slide turns time round. A strip
+ *           has no slide across it, and a rosette none at all: `inv` is nought there, and the walk takes none off
+ *   flat    a flat surface: ρ⁻¹ in the fluid's piece's own coordinates, u ↦ M u + t, and its linear part in the plane A (by rows)
+ *   ends    where the picture of a flat piece ends that is no torus: a strip { y }, so far to each side of its middle line;
+ *           a rosette { at, r }, so far round its point. Undefined on every other
  *   pre     where the fluid's piece has a frame of its own: the motion from that frame to the surface's (tcTurnMoved)
  * Null where no value turns time round, where the piece has more walls than the walk keeps, or where ρ does not keep
- * the fluid's torus. `cell`: that torus, { inv, E1, E2 }, on a flat surface.
+ * the fluid's torus. `cell`: the fluid's piece, { inv, E1, E2 }, on a flat surface.
  */
 export function tcTurnOf(tc, cell = null) {
   if (!tc || !tc.turns || !tc.reps || tc.walls.length > TURN_MAX_WALLS) return null;
@@ -1269,16 +1276,26 @@ export function tcTurnOf(tc, cell = null) {
     p0: Array.from(tc.p0), lat: null, flat: null, pre: null, uid: tc.uid, key: '',
   };
   if (kind === 'E') {
-    const L = tc.lat;
-    if (!L || L.frieze || !cell) return null;
-    // (a slide's value: the first power in its table, the identity where the table has no more)
-    const rOf = (tab) => (tab.length > 1 && vals[tab[1]].r ? 1 : 0);
-    turn.lat = { e1: L.e1.slice(), e2: L.e2.slice(), inv: L.inv.slice(), ra: rOf(L.pa), rb: rOf(L.pb) };
-    turn.flat = onTorus(G, cell.inv, cell.E1, cell.E2);
+    if (!cell) return null;
+    Object.assign(turn, tc.base.rosette ? turnOnRosette(tc.base.rosette, G, cell) : turnOnTorus(tc, G, cell));
     if (!turn.flat) return null;
   }
   turn.key = turnKey(turn);
   return turn;
+}
+/** What of a turn a flat surface has besides, on the torus of a wallpaper or the strip of a frieze. */
+function turnOnTorus({ lat: { e1, e2, inv, frieze, pa, pb }, vals, base }, G, cell) {
+  // (a slide's value: the first power in its table, the identity where the table has no more)
+  const back = (powers) => (powers.length > 1 && vals[powers[1]].r ? 1 : 0);
+  return {
+    lat: { e1: e1.slice(), e2: e2.slice(), inv: frieze ? [inv[0], inv[1], 0, 0] : inv.slice(), ra: back(pa), rb: back(pb) },
+    flat: onTorus(G, cell.inv, cell.E1, cell.E2), ends: frieze ? { y: base.stripHalf } : undefined,
+  };
+}
+/** The same on a rosette, whose square has its point in its middle: ρ turns the square's corners out of it, and nothing is kept there. */
+function turnOnRosette({ cell: side, fade }, G, cell) {
+  const mid = 0.5 * side;
+  return { lat: { e1: [0, 0], e2: [0, 0], inv: [0, 0, 0, 0], ra: 0, rb: 0 }, flat: onCell(G, cell.inv, cell.E1, cell.E2), ends: { at: [mid, mid], r: mid * fade } };
 }
 const turnKey = (t) => t.uid + '|' + t.kind + '|' + t.vi + '|' + t.at + '|' + t.G.map((x) => x.toFixed(7)).join(',')
   + (t.flat ? '|' + t.flat.M.join(',') + '/' + t.flat.t.map((x) => x.toFixed(6)).join(',') : '') + (t.pre ? '|moved' : '');

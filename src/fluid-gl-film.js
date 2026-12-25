@@ -61,17 +61,23 @@ export function installFilm(ctx) {
     turnFlow() { const t = turnNow(); return t ? turnGL.flow(ctx, t, ctx.currentDomain) : false; },
     // (a step is another fluid: the picture with the film in it is made again before the next frame is drawn)
     turnInk() { turnPicture = null; const t = turnNow(); return t ? turnGL.ink(ctx, t, ctx.currentDomain) : false; },
-    // The film is a picture of its own, never laid into the fluid's ink (fluid-turn-gl.js). Before a frame of a flat or
-    // a hyperbolic piece is drawn, turnShow makes the picture of the piece that is shown: the fluid's own ink and the
-    // film's, each over the other by the mark. displayDye gives it to what draws the piece; turnLayer gives a zoom
-    // window the film's layer and the mark, by which it shows its own fine ink the same way. A frame that did not ask
-    // shows the fluid's own.
+    // The film is a picture of its own, never laid into the fluid's ink (fluid-turn-gl.js). Before a frame is drawn,
+    // turnShow makes the picture of the piece that is shown: the fluid's own ink and the film's, each over the other by
+    // the mark; on the ball it is a cube. displayDye gives it to what draws a flat or a hyperbolic piece, and the ball is
+    // handed it (fluid-display-sphere.js); turnLayer gives a zoom window the film's layer and the mark, by which it shows
+    // its own fine ink the same way. A frame that did not ask shows the fluid's own.
     turnShow() {
       turnPicture = null;
       const t = turnGain > 0 ? turnNow() : null;
-      if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, ctx.shownDye());
+      if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, ctx.currentDomain.kind === 'S' ? null : ctx.shownDye());
       return turnPicture;
     },
+    /** The same two for the ball's step, which asks for them at their places in it (fluid-sphere-step.js). */
+    ballFilm: { flow: () => ctx.turnFlow(), keep: () => ctx.turnInk() },
+    /** Whether the ball's step works for a film: one is wanted, and this card is not known to be without the room for it. */
+    ballFilmed() { const d = ctx.currentDomain, t = turnOn ? turnFor(d) : null; return !!t && !turnGL?.isStuck(ctx, t, d); },
+    /** Whether the film's own programs are there: the ball's window begins its own after them, so that no frame begins two. */
+    turnMade: () => !!turnGL?.made(),
     displayDye: () => turnPicture || ctx.shownDye(),
     turnLayer: () => (turnPicture && turnGL ? turnGL.layer() : null),
     // (a film may come to be shown on this piece: a zoom window begins the program that weighs its ink with it)
