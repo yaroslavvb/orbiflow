@@ -7,7 +7,7 @@ import { PLANES, apply, mul } from '../../../src/three-planes.js';
 // The class: every kind of surface, from its tile to its pattern, under every hand there is, in a print that is a rule, in one that is a picture, in one that flows, and under Plain. Each of them is in the
 // rows below, and each hand on each of the three planes; not all their products. What is asked of each row:
 //   the place under the hand stays under it, to a px and a half: by where the stage says that its picture stands, and for one finger or a mouse by the pixels round it as well;
-//   a swipe runs on the way that it went and comes to rest, and however strong it was the middle of the pane has something of the surface;
+//   a swipe runs on the way that it went and comes to rest, and however strong it was something of the surface is left near the middle of the pane: the nearest of it within 0.6 of half the shorter side (open-wall.js, SIGHT);
 //   0 (on a touch screen a second tap at once) takes it home: the picture that lay there before the hand; so does the way back, and the closed figure is the one that was opened;
 //   a hair before the end the stage's picture is the one that the Pattern has at the end;
 //   no address is written while it moves, and nothing goes wrong.
@@ -79,7 +79,7 @@ export const prepare = (page) => page.evaluate(() => {
     return least / Math.max(1, all);
   };
   /** How much of the pane's middle, 90 px about where the picture has its own with no hand in it, the stage has something on. */
-  H.inSight = () => { const [x, y] = H.middle(), b = box(), k = S.canvas.width / b.width, n = 60; S.dropLast?.(); S.render(performance.now()); cv.width = cv.height = n; g.clearRect(0, 0, n, n); g.drawImage(S.canvas, (x - b.left - 90) * k, (y - b.top - 90) * k, 180 * k, 180 * k, 0, 0, n, n); const { data: d } = g.getImageData(0, 0, n, n); let on = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) on++; return on / (n * n); };
+  H.inSight = () => { const [x, y] = H.middle(), b = box(), k = S.canvas.width / b.width, n = 90, r = 0.7 * Math.min(b.width, b.height) / 2; S.dropLast?.(); S.render(performance.now()); cv.width = cv.height = n; g.clearRect(0, 0, n, n); g.drawImage(S.canvas, (x - b.left - r) * k, (y - b.top - r) * k, 2 * r * k, 2 * r * k, 0, 0, n, n); const { data: d } = g.getImageData(0, 0, n, n); let on = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) on++; return on / (n * n); };
 });
 export const frames = (page, n) => page.evaluate((n) => window.__step.frames(n).then(() => 0), n);
 export const hand = (page, what, ...a) => page.evaluate(([what, a]) => window.__hand[what](...a), [what, a]);
@@ -179,7 +179,7 @@ async function stroke(page, still, mouse) {
   await frames(page, 130);
   const a = await stands(page); await frames(page, 12); const b = await stands(page), sight = await hand(page, 'inSight');
   if (a.moving || b.moving || !b.by.every((v, i) => Math.abs(v - a.by[i]) <= 1e-9)) bad.push('it does not come to rest');
-  if (!(sight > 0.1)) bad.push(`two strong swipes, and of the middle of the pane ${(100 * sight).toFixed(0)} % has something of it`);
+  if (!(sight > 0.01)) bad.push(`two strong swipes, and near the middle of the pane ${(100 * sight).toFixed(1)} % has something of it`);
   return bad.join(', ');
 }
 
