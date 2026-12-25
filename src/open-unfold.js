@@ -365,5 +365,5 @@ export function openShape(model, w, same = true, pole = 1, hand = null) {
   const paneMiddle = (mid) => (mid ? apply(o.plane.inv(near), mid) : [-near[6], -near[7], near[8]]);
   if (H) return { ...shape, view: near, whole: (mid) => (o.left ? o.copies : o.copies.about(paneMiddle(mid))), net: (mid) => (o.left ? null : o.copies.net(paneMiddle(mid))), camera: (tile) => discView(goes, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, goes[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, beyond: (mid) => beyondAt(o, paneMiddle(mid)) };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(goes, ease(tile / LANDS[-1])) };
-  return { ...shape, view: near, camera: flatCamera(o.size, goes, turn, !!o.left), ...(hand && { whole: () => slidAway(o.copies, near) }) };
+  return { ...shape, view: near, camera: flatCamera(o.size, goes, turn, !!o.left), ...(hand && { whole: (_, corners) => slidAway(o.copies, near, corners) }) };
 }

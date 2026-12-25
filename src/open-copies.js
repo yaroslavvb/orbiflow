@@ -271,17 +271,19 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, me
     return by;
   }
   /**
-   * The planned copies, and as many round the tile that the pane has in its middle, `mid`: a hand slides the plane, and the planned ones lie round the tile that opened. (Until Fri 25 Dec 2026 the pattern ran out there: under
-   * Plain two drags over 442 left half of the pane bare, and with a print half of it had no edges at the end.) Those that no plan has come last: gl3-printed.js, tiles.
+   * The planned copies, and as many round the tile that the pane has in its middle, the first of `spots`, and round those at the others that are too far from there: a hand slides the plane, or draws it back, and the planned ones
+   * lie round the tile that opened. (Until Fri 25 Dec 2026 the pattern ran out there: under Plain two drags over 442 left half of the pane bare, and with a print half of it had no edges at the end.) Those that no plan has
+   * come last: gl3-printed.js, tiles.
    */
   let beside = null;
-  function roundTo(mid) {
-    const to = onto(mid, beside?.to);
-    if (beside?.to === to) return beside;
-    const place = (g) => plane.unit(apply(g, O)), planned = createSeen(plane, ways);
-    for (const c of copies) planned(place(c.g));
-    const more = copies.map((c) => mul(to, c.g)).filter((g) => !planned.at(place(g)));
-    return (beside = { to, count: N + more.length, at: (i) => (i < N ? copies[i].g : more[i - N]), depth: (i) => copies[i]?.depth ?? Infinity });
+  function roundTo(spots) {
+    const place = (g) => plane.unit(apply(g, O)), covered = beyond - 2 * copies[0].far, had = beside?.tos ?? [], tos = [];
+    spots.forEach((p, i) => { if (!tos.length || tos.every((g) => plane.dist(place(g), p) > covered)) tos.push(onto(p, had[i])); });
+    if (tos.length === had.length && tos.every((g, i) => g === had[i])) return beside;
+    const stand = createSeen(plane, ways), more = [];
+    for (const c of copies) stand(place(c.g));
+    for (const to of tos) for (const c of copies) { const g = mul(to, c.g); if (!stand(place(g))) more.push(g); }
+    return (beside = { tos, count: N + more.length, at: (i) => (i < N ? copies[i].g : more[i - N]), depth: (i) => copies[i]?.depth ?? Infinity });
   }
   let netted = null;
   function net(mid) {
