@@ -1052,9 +1052,6 @@ function planOf(base, sig, link, clocks) {
     // (the last piece's own account is kept for the jets, which take their colours and times over from it; no farther back)
     tc.prev = { tc: prev, A: carry.A, Ai: carry.Ai };
     prev.prev = null;
-    // (and the view stays on the copy it stood on: tcViewInto)
-    const list = kind === 'H' && !carry.screen ? standings.get(link.st) : null;
-    if (list && list.has(prev)) countFor(list, tc, Q.index.get(valKey(prev.vals[list.get(prev)])) || 0);
   }
 
   // the walls of the surface's own piece, each with the value of the symmetry across it
@@ -1072,6 +1069,10 @@ function planOf(base, sig, link, clocks) {
     tc.hold = tcHoldCurved(kind, gens, images, tc.period / m, uid, m);
     // (and the film run backwards in the copies that turn time round: fluid-turn-gl.js)
     tc.turn = tcTurnOf(tc);
+    // (the view stays on the copy it stood on, tcViewInto; also where the piece could not be laid over the last one: the
+    // offsets then stay with the generators' places, and this with them. A Cut has other pairs of pants: linkOf)
+    const list = prev && link && prev.pantsKey === tc.pantsKey ? standings.get(link.st) : null;
+    if (list && list.has(prev)) countFor(list, tc, Q.index.get(valKey(prev.vals[list.get(prev)])) || 0);
     return { kind, index: N, tc };
   }
   // (the value of a symmetry: the copy of the surface's piece that it carries p0 into)
@@ -1434,6 +1435,16 @@ function countFor(list, tc, vi) {
   if (list.size > COUNTED) list.delete(list.keys().next().value);
 }
 
+/**
+ * Where a plan begins that has not looked by a view before: on the copy that another plan of the same assignment on the
+ * same piece has the view on, or on the first. (The Jets' and the Clocks' are two, and a place has one colour in both.
+ * Until Thu 24 Dec 2026 a print that was taken after a slide began on the first, and the colours changed with the print)
+ */
+function besideIn(list, tc) {
+  for (const [other, vi] of list) if (other.uid === tc.uid && other.base === tc.base) return tc.index.get(valKey(other.vals[vi])) || 0;
+  return 0;
+}
+
 /** What the view of the state `st` stands on: to be kept with st.view and st.root by whoever takes them away and puts them back (tcStandAgain). */
 export const tcStanding = (st) => standings.get(st) || null;
 /** And that is put back; null: the picture has leapt to a place that no motion led to, and stands on the first copy again, as when the surface was opened. */
@@ -1461,12 +1472,12 @@ export function tcToldAnew(st, was, now) {
 /**
  * The view, kept on one copy. `T` carries the picture into the frame of the fluid's domain, as the page builds it from
  * the tile that the view of the state `st` is told from; given back with the copy's own element in front, so that the
- * picture is the same whichever tile that is. A plan that looks for the first time begins on the first copy.
+ * picture is the same whichever tile that is.
  */
 export function tcViewInto(tc, T, st) {
   let list = standings.get(st);
   if (!list) standings.set(st, list = new Map());
-  if (!list.has(tc)) countFor(list, tc, 0);
+  if (!list.has(tc)) countFor(list, tc, besideIn(list, tc));
   const vi = list.get(tc);
   // (the last look: a Cut or a Join has other pairs of pants, and the next piece is laid over this one by it, linkOf)
   tc.track = { T, vi };
