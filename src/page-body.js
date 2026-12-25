@@ -110,12 +110,15 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
 
   /**
    * The cushion of cone points alone (237, 3333) has no bare figure by which the signs of its points stand, as the other shapes have (page-surface-views.js, poseOfCoat): until Thu 24 Dec 2026 it was the one
-   * closed shape without signs, and had them from the first time that the scissors were on. It has those of the figure that is made ahead for the scissors; or its own, where nothing can be cut (body-signs.js).
+   * closed shape without signs, and had them from the first time that the scissors were on. It has those of the figure that is made ahead for the scissors; or its own, where nothing can be cut on it (body-signs.js),
+   * which stand there under the scissors too, with the names.
    */
+  const signs = new WeakMap();
   function lentTo(m) {
-    if (!coming || coming.of !== m?.st || coming.steps) return null;
-    if (!coming.made && coming.signs === undefined) coming.signs = tried(null, () => cushionSigns(m), null);
-    return coming.made ? (coming.made.id === 'hyp-pillow' ? coming.made : null) : coming.signs;
+    if (m?.kind !== 'H' || !m.st) return null;
+    if (Object.keys(m.st.cuts ?? {}).length) return coming?.of === m.st && !coming.steps && coming.made?.id === 'hyp-pillow' ? coming.made : null;
+    if (!signs.has(m.st)) signs.set(m.st, tried(null, () => cushionSigns(m), null));
+    return signs.get(m.st);
   }
   /** The drawing `pose` (gl3-model.js, posedAs) while the surface is shown on its figure. */
   function pose(p) {

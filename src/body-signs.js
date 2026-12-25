@@ -9,7 +9,7 @@
 
 import { apply, inv, mul } from './hyp.js';
 import { coarse } from './body-draw.js';
-import { createHypPillowMesh, drawsHypPillow, hypPillowDomain } from './hyp-pillow-domain.js';
+import { drawsHypPillow, hypPillowDomain } from './hyp-pillow-domain.js';
 import { printedUnfold } from './printed-unfold.js';
 
 /** So far off its point a sign stands, and so wide are the boxes of the mesh that hides it, in radii of the figure: as on a figure that is cut. */
@@ -18,7 +18,7 @@ const OFF = 0.085, BOX = 0.055;
 export function cushionSigns(model) {
   const domain = drawsHypPillow(model) ? hypPillowDomain(model) : null;
   if (!domain) return null;
-  const { X: places, n } = domain.base.mesh, { pos, tri } = createHypPillowMesh(domain).at(1), { st, geo } = model, home = inv(st.view), marks = [];
+  const { mesh, stand } = printedUnfold(model), { pos, tri, places } = mesh.at(1), n = pos.length / 3, { st, geo } = model, home = inv(st.view), marks = [];
   geo.hex.forEach((H, y) => H.end.forEach((E, i) => {
     const { f } = st.pants[y][i];
     if (E.kind !== 'cone' || f === undefined || marks.some((q) => q.f === f)) return;
@@ -34,5 +34,5 @@ export function cushionSigns(model) {
     if (!shade) { const few = coarse({ X: pos, n, tri, piece: new Uint8Array(n) }, BOX); shade = { pos: Float32Array.from({ length: 3 * few.of.length }, (_, j) => pos[3 * few.of[(j - (j % 3)) / 3] + (j % 3)]), n: few.of.length, tri: few.tri, m: few.tri.length / 3 }; }
     return shade;
   }
-  return { id: 'hyp-pillow', stance: { id: 'hyp-pillow', stand: printedUnfold(model).stand }, size: 1, step: 0, cuts: [], marks: () => marks, hides, rims: () => [], hit: () => null, loopAbout: () => null, choose() {} };
+  return { id: 'hyp-pillow', stance: { id: 'hyp-pillow', stand }, size: 1, step: 0, cuts: [], marks: () => marks, hides, rims: () => [], hit: () => null, loopAbout: () => null, choose() {} };
 }
