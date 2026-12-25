@@ -15,7 +15,7 @@ import { standOnBand } from './band-line.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, defaultRiemannView } from './euclid-chart.js';
 import { mat3ToQuat, quatToMat3, fine, homeTokenSphere, turnToken } from './sphere.js';
-import { farOf, handOf, handToken } from './open-hand.js';
+import { handOf, handToken } from './open-hand.js';
 import { clamp } from './gl-math.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { readScrollFrame } from './scroll-frame.js';
@@ -123,10 +123,11 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jet
 }
 
 /** Where the pattern stands in the view: its place (`home`: where it opens), the ball's turn, and how near it is. */
-function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, deepBaseUnit = 400 }, home) {
+function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, deepBaseUnit = 400, copy = '' }, home) {
   // (a ball opens on Lee's triangle and on Mercator's strip as it stands there, not as the globe opens)
   const words = [], v = viewToken(m), opens = m.kind === 'S' && m.st.stand && m.st.stand !== 'ball' ? homeTokenSphere(m.st) : home;
   if (v && !sameView(v, opens, m.kind)) words.push('v=' + v);
+  if (copy) words.push('copy=' + copy);                                     // (and, with Time + Color, which copy of the pattern that is told from: tc-kernel.js, tcCopyWord)
   const ball = m.kind === 'E' && activeEuclidChart === 'riemann' ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper') : '';
   if (ball) words.push('ball=' + ball);
   if (deepZoom) return [...words, ...encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepBaseUnit)];
@@ -156,7 +157,7 @@ function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
 }
 
 /** What is chosen, which picture is in front, and which of the page's panels are up. */
-function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, guestKind, zipPos, unfPos, hand }, tok) {
+function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, guestKind, zipPos, unfPos }, tok, slid) {
   const words = [];
   if (sel.length) words.push('s=' + sel.map(tok.of).join(''));
   if (mainTab !== defaultTabOf(m)) words.push('tab=' + mainTab);           // (a bare address has the pattern in front; of a bad orbifold, the surface)
@@ -170,7 +171,6 @@ function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, to
     // Only the endpoint fills a closed pattern. Don't reopen a partial layer as a whole disc.
     const at = r3(unfPos);
     words.push('unf=' + (at === '1' && unfPos < 1 ? unfPos : at));
-    const slid = handToken(hand, KAPPA[m.kind]);
     if (slid) words.push('hand=' + slid);                                  // (and what a hand has done with the picture that lies open: open-hand.js)
   }
   return words;
@@ -198,17 +198,17 @@ const KAPPA = { H: 1, E: 0, S: -1 };
  */
 const asBefore = (state) => { const { m, hand } = state; return hand ? { ...state, m: { ...m, st: { ...m.st, view: hand.view, root: hand.root, colorPerm: hand.perm } }, patZoom: hand.zoom, viewOffset: hand.off } : state; };
 
-/** From so far on, in the hyperbolic plane, a hand's way needs all the places of the surface's Lengths (model.js, encode). */
-const LONG_WAY = 4;
+/** From so far on, in the hyperbolic plane, a hand's way needs all the places of the surface's Lengths (model.js, encode). By the distance that the address itself says: the page that it opens is to write the same words. */
+const LONG_WAY = 3, isLong = (m, slid) => m.kind === 'H' && Number(slid.split('_')[1]) > LONG_WAY;
 
 /** The page as it stands (page-url.js gives it) as an address's hash, without its '#'. */
 export function fullAddress(state) {
-  const { m, viewOf, fresh, chartKind, hand } = state;
-  const base = encode(m, m.kind === 'H' && farOf(hand, 1) > LONG_WAY), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
+  const { m, viewOf, fresh, chartKind } = state, slid = handToken(state.hand, KAPPA[m.kind]);
+  const base = encode(m, isLong(m, slid)), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
   const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
   return [
     base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome),
-    ...figureWords(state, tok, home.g), ...panelWords(state, tok), ...playWords(state),
+    ...figureWords(state, tok, home.g), ...panelWords(state, tok, slid), ...playWords(state),
   ].join('&');
 }
 
@@ -266,6 +266,7 @@ export function lookOf(hash, model, opts) {
     wells: /^(0|[1-9]\d{0,3})$/.test(q.get('wells') || '') ? Number(q.get('wells')) : null,
     visc: viscRaw !== null && Number.isFinite(viscRaw) ? clamp(viscRaw, 0, 1) : null,
     tc: /^[a-z0-9._]{2,120}$/.test(q.get('tc') || '') ? q.get('tc') : '',
+    copy: /^[0-7](?:\.[0-7]){0,7}_\d{1,2}r?$/.test(q.get('copy') || '') ? q.get('copy') : '',
     inks: q.get('inks') === 'own' ? 'own' : q.get('inks') === 'kind' ? 'kind' : null,
     cut: /^[a-z][a-z0-9]{1,15}$/.test(q.get('cut') || '') ? q.get('cut') : '',
   };

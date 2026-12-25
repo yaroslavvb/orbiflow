@@ -454,8 +454,8 @@ function shutLeft({ shape, t, plain }) {
   return x > 0 ? x * x * (3 - 2 * x) : 0;
 }
 /** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. many: what draws the copies at rest that wear no print (open-plain.js, createPlainPass); null: each is a draw of its own. */
-/** The pane's corners, as places of the plane that the tile lies in. */
-const cornersOf = ({ camera, shift, x, y }) => { const back = inversePlane(camera); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => apply(back, [(u - shift[0]) / x, (v - shift[1]) / y, 1])); };
+/** The pane's corners and the middles of its sides, as places of the plane that the tile lies in. */
+const borderOf = ({ camera, shift, x, y }) => { const back = inversePlane(camera); return [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]].map(([u, v]) => apply(back, [(u - shift[0]) / x, (v - shift[1]) / y, 1])); };
 
 export function createPrintPass(gl, program, unit, edges = null, many = null) {
   const { p, u } = program;
@@ -605,7 +605,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     // (a strip and a rosette do not fill the plane: what is there beside them is no sheet, and a rule says where the strip's print ends)
     const alone = !!shape.fades && !f.disc && (plain || !!wear?.on), beside = !!shape.fades && !f.disc && !alone;
     // (at the end: the copies whose edges are drawn, of a small tile a net of thousands; and those that are drawn themselves, where the whole print is on no one sheet)
-    const last = f.ball && tile >= LANDS[-1], all = f.full || last || frame.lines, net = (all && shape.net?.(f.mid)) || null, seen = () => shape.whole?.(f.mid, f.kappa ? undefined : cornersOf(f)), whole = all && !(net && !plain) ? seen() ?? shape.copies : null;
+    const last = f.ball && tile >= LANDS[-1], all = f.full || last || frame.lines, net = (all && shape.net?.(f.mid)) || null, seen = () => shape.whole?.(f.mid, f.kappa ? undefined : borderOf(f)), whole = all && !(net && !plain) ? seen() ?? shape.copies : null;
     // (gathers: may the pane lack some of those that were planned round the tile? In the hyperbolic plane it does, and on the flat one where a hand has slid that)
     const gathers = f.disc || (!f.ball && !!frame.hand), comes = f.full && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1, late = gathers ? comes : 1;
     const soon = plain && gathers ? smooth((tile - RUNS_OUT) / (ALL_OUT - RUNS_OUT)) : late, more = plain && gathers && !all && soon > 0 ? seen() : null;

@@ -124,5 +124,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     parts.url.touch(); request('tc');
   });
 
-  return { tcFluidDomain, tcBase, tcCardBase, tcOverlay, tcDialog, currentLoopProblem, clocksPlan, scrollBase };
+  /** The plan that the print in front goes by, where an assignment is on; null while the Jets' piece is still to be made. */
+  const planNow = () => ((fluidy() ? tcFluidDomain() : clocksPlan(page.view.m, scrollBase()))?.tc ?? null);
+  return { tcFluidDomain, tcBase, tcCardBase, tcOverlay, tcDialog, currentLoopProblem, clocksPlan, scrollBase, planNow };
 }

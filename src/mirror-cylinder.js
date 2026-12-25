@@ -99,7 +99,7 @@ export function createCylinder(model, near = (V) => V, hand = null) {
   const { frame, back, ...body } = bodyOf(L, h, fit, flip), angle = Math.atan2(goes[3], goes[0]), way = flatCamera(fit, mul(goes, back), angle);
   // (the strip is already turned as it will lie there: the figure makes that turn as it opens)
   // (side: it rolls out with its outside to the eye, and a copy that comes over a mirror shows the other)
-  return { ...body, camera: (tile, end) => (tile >= 1 ? goes : mul(way(tile, end), frame)), view, goes, turn: angle, side: 1, turns: true, ...(hand && { whole: (_, corners) => slidAway(body.copies, view, corners) }) };
+  return { ...body, camera: (tile, end) => (tile >= 1 ? goes : mul(way(tile, end), frame)), view, goes, turn: angle, side: 1, turns: true, ...(hand && { whole: (_, border) => slidAway(body.copies, view, border) }) };
 }
 
 /** The border of the strip, as open-sheet.js tells that of a sheet: along the one mirror, up the cut, back along the other and down. Its corners are all that a copy's edges need. */

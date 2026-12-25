@@ -15,6 +15,7 @@ import { PRINTS } from './print-kinds.js';
 import { layoutToken } from './figure-layout.js';
 import { defaultEuclidChart, euclidChartOf } from './euclid-chart.js';
 import { tcAddressText } from './fluid-domain.js';
+import { tcCopyWord, tcStanding } from './tc-kernel.js';
 import { fullAddress as buildFullAddress, lookOf as parseLookOf } from './page-address.js';
 
 export function createPageUrl({ page, ask, parts, dom: { framed } }) {
@@ -27,11 +28,11 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   function noteFresh(v) { fresh = { key: encode(page.view.m), v, g: layoutToken(page.figure.L, endTokens(page.view.m).of) }; }
   function fullAddress() {
     parts.cuts.ensureLayoutFresh();
-    const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true, stands = parts.disc.placed();
+    const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true, stands = parts.disc.placed(), hand = parts.guests.unfNow() ? parts.openHand.part() : null, tc = tcAddressText(page.view.m);
     return buildFullAddress({
       m: page.view.m, viewOf, fresh, L: page.figure.L, chartKind: page.view.chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn: defaultEuclidChart,
       print, marksOn: marksOn(), marksDefault: marksDefault(),
-      jetsLook: parts.fluid.getJetsLook(), jetsViscosity: parts.printMenu.getViscosity(), jetWells: parts.fluid.wellOverride(), jetStyle: parts.fluid.getJetStyle(), tc: tcAddressText(page.view.m), waveInks: parts.fluid.getWaveInks(),
+      jetsLook: parts.fluid.getJetsLook(), jetsViscosity: parts.printMenu.getViscosity(), jetWells: parts.fluid.wellOverride(), jetStyle: parts.fluid.getJetStyle(), tc, waveInks: parts.fluid.getWaveInks(),
       patZoom: page.view.patZoom, viewOffset: stands.off,
       deepZoom: stands.deep,
       deepView: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.view : null,
@@ -43,7 +44,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       decomposing: page.layout.decomposing, aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy,
       guestKind: parts.guests.guestKinds.kind(),
       zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null,
-      unfPos: parts.guests.unfNow() ? parts.guests.unfNow().pos() : null, hand: parts.guests.unfNow() ? parts.openHand.part() : null,
+      unfPos: parts.guests.unfNow() ? parts.guests.unfNow().pos() : null, hand, copy: tc ? tcCopyWord(hand ? hand.stood : tcStanding(page.view.m.st), parts.timeColor.planNow()) : '',
       playPath: parts.play.getPath(), centreAt: parts.places.keptPlace()?.id ?? null, isPlayingGo: parts.play.isOn(),
       printPaused: parts.play.isPrintPaused(),
       printTime: print.kind === 'clocks' ? parts.copies.clocksView.pausedAt() : print.kind === 'draw' ? parts.copies.drawView.pausedAt() : parts.fluid.getWaveTime(),
