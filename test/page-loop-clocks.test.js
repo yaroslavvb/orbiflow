@@ -131,7 +131,7 @@ test('clamped animating frame keeps Clocks and Draw synced without drawing stati
     disc: {
       rect: () => viewport, setChart: noop, setPeircePan: noop, moving: () => true,
       holding: no, fading: no, canCarryNames: no, chainGL: no, isAutonomous: no, hasHand: no,
-      blurInfo: () => ({ blurActive: false }), step: () => false, draw: () => { discDraws++; },
+      blurInfo: () => ({ blurActive: false }), draw: () => { discDraws++; },
     },
     stage: { loopState: () => ({ wantTick: false }) },
     motionPacer: { step: () => ({ draw: true, stepSec: 1 / 60, openSec: 0, frameT: 1 / 60 }) },
@@ -160,7 +160,7 @@ test('clamped animating frame keeps Clocks and Draw synced without drawing stati
     getTimes: () => ({}), setTagsSeeded: noop, getDirty2: no, setDirty2: noop, getDirty3: no, setDirty3: noop,
     getSc: () => ({ cones: [], lines: [] }), setSc: noop, setScStale: noop, getTagsSeeded: no,
     getFlagsSnap: () => ({}), getKnobsSnap: () => ({}),
-    flushSlide: nil, stepGlide: no, stepPlay: no, setInTick: noop,
+    flushSlide: nil, stepHand: no, stepGlide: no, stepPlay: no, setInTick: noop,
   }));
 
   const runClampedFrame = (kind) => {
@@ -205,7 +205,7 @@ test('a page whose Surface wears the print as a rule comes to rest, though the l
   const others = (given) => new Proxy(given, { get: (o, k) => (k in o ? o[k] : noop) });
   const page = createPageLoop(others(withPage({
     disc: others({
-      rect: () => viewport, moving: () => pane.moves, step: () => pane.moves, holding: no, fading: no, chainGL: no,
+      rect: () => viewport, moving: () => pane.moves, holding: no, fading: no, chainGL: no,
       blurInfo: () => ({ blurActive: pane.exposed }), lodInfo: undefined, draw: () => { draws++; pane.exposed = pane.moves; },
     }),
     stage: { loopState: () => ({ wantTick: false }) },
@@ -220,7 +220,7 @@ test('a page whose Surface wears the print as a rule comes to rest, though the l
     getModel: () => ground, getFeats: empty, getPrint: () => ({ kind: 'quotient', size: [1], cornerSize: [] }), getSel: empty, getMoves: zero, getMovedAt: () => -1000,
     getPhases: empty, getPendingSlide: () => null, getGlide: () => null, getPatZoom: () => 1, isDecomposing: () => pane.scissors,
     shown2: () => true, shown3: no, isDark: () => true, activeChart: () => 'disc', getSphereChart: () => 'globe', getCollar: empty, figureTheta: empty,
-    getTimes: () => ({}), getSc: () => ({ cones: [], lines: [] }), fluidy: no, stepGlide: no, stepPlay: no,
+    getTimes: () => ({}), getSc: () => ({ cones: [], lines: [] }), fluidy: no, stepHand: () => pane.moves, stepGlide: no, stepPlay: no,
   })));
   /** The frames that the page asks for, one after the other, 40 at most. */
   function frames() {
