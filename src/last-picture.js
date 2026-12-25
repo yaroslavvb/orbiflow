@@ -4,14 +4,38 @@
 // apart takes its print at all, and 2222 cut in two is another body. And once it has been folded back it has its own picture again. Until Thu 24 Dec 2026 each of these stood there at a stroke:
 // a third of the figure's Kagome on 442 was coloured anew with the press, and two globes were one in the next picture. The whole canvas is kept, and not the figure alone: whatever stood there goes.
 //
-//   createLastPicture(gl, { p, u })  -> { take(w, h), draw(x0, y0, x1, y1, much), drop() }
+// On the way from the tile to the pattern the picture moves on under it: it is drawn farther away in each, and slides. Laid there as it was it stood beside the new one, and for a third of a second all of
+// ∗237 was seen twice. So each place of the plane is looked up where it stood then, and the two lie on each other (printed-unfold.js, backTo).
+//
+//   createLastPicture(gl, { p, u })  -> { take(w, h), draw(x0, y0, x1, y1, much, moved), drop() }
 //        take   copies what stands on the canvas now, w x h of its pixels, on the card itself
-//        draw   lays it over what stands there, `much` of it (0 to 1) and so much less of the other, its corners at those places of the picture (-1 to 1)
+//        draw   lays it over what stands there, `much` of it (0 to 1) and so much less of the other, its corners at those places of the picture (-1 to 1); moved: backTo's, and then over all of the picture
+
+import { POLE_GLSL } from './disc-pole.js';
 
 export const LAST_VERTEX = `layout(location=0) in vec3 aPos; uniform vec4 uBox; out vec2 vAt;
 void main() { vAt = 0.5 * aPos.xy + 0.5; gl_Position = vec4(mix(uBox.xy, uBox.zw, vAt), 0., 1.); }`;
-export const LAST_FRAGMENT = `uniform sampler2D uLast; in vec2 vAt; out vec4 oInk;
-void main() { oInk = texture(uLast, vAt); }`;
+export const LAST_FRAGMENT = `uniform sampler2D uLast; uniform bool uMoved; uniform mat3 uBack; uniform vec4 uNow, uThen; uniform vec2 uKind; in vec2 vAt; out vec4 oInk;
+${POLE_GLSL}
+void main() {
+  vec2 at = vAt;
+  if (uMoved) {
+    // (uKind: the geometry, 1, 0 or -1, and the disc's pole. A place that the last picture did not show has only the new one)
+    vec2 p = (2.*vAt - 1. - uNow.zw)/uNow.xy;
+    if (uKind.x == 0.) p = (vec3(p, 1.)*uBack).xy;
+    else {
+      if (uKind.x > 0.) p = discOf(p, uKind.y);
+      float r = dot(p, p);
+      if (r >= 1.) discard;
+      vec3 q = (uKind.x > 0. ? vec3(2.*p, 1. + r) : vec3(p, sqrt(1. - r)))*uBack;
+      if (uKind.x < 0. && q.z < 0.) discard;
+      p = uKind.x > 0. ? seenFrom(q, 1. - r, uKind.y) : q.xy;
+    }
+    at = 0.5*(p*uThen.xy + uThen.zw) + 0.5;
+    if (any(lessThan(at, vec2(0.))) || any(greaterThan(at, vec2(1.)))) discard;
+  }
+  oInk = texture(uLast, at);
+}`;
 
 /** Where the picture is read: a place of its own beside the print's (gl3-torus-tile.js) and the shutter's (blur3.js). */
 const LAST_UNIT = 4;
@@ -31,8 +55,10 @@ export function createLastPicture(gl, { p, u }) {
   return {
     drop,
     take(w, h) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); at(() => gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 0, 0, w, h, 0)); },
-    draw(x0, y0, x1, y1, much) {
+    draw(x0, y0, x1, y1, much, moved = null) {
       gl.useProgram(p);
+      gl.uniform1i(u.uMoved, +!!moved);
+      if (moved) { gl.uniformMatrix3fv(u.uBack, false, moved.back); gl.uniform4f(u.uNow, ...moved.now); gl.uniform4f(u.uThen, ...moved.then); gl.uniform2f(u.uKind, moved.kappa, moved.pole); }
       gl.uniform4f(u.uBox, x0, y0, x1, y1);
       gl.uniform1i(u.uLast, LAST_UNIT);
       at();

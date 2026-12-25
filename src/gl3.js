@@ -49,7 +49,7 @@ import { wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
-import { clearOf } from './printed-unfold.js';
+import { backTo, clearOf, printFrame } from './printed-unfold.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX, WIDE as EDGE } from './open-edges.js';
 import { createPlainPass, PLAIN_FRAGMENT, PLAIN_VERTEX } from './open-plain.js';
@@ -440,7 +440,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (veiled && uploadTorus && source && !fluidInk) tileLate = source; else takeTile(source);
   };
   // ---- what stands there takes another look, and another place
-  // (kept: the last picture of before, the box it was drawn for, where the figure stood in it, the eye it was seen by, and since when it goes. moves: from where the figure goes to its place, and since when.
+  // (kept: the last picture of before, the box it was drawn for, where the figure stood in it, how the open tile lay there if it was one, the eye it was seen by, and since when it goes. moves: from where the figure goes to its place, and since when.
   // stands: where it was in the last picture, on the page)
   const GOES_OVER_MS = 320, MOVES_MS = 420, MOVES_WITHIN_MS = 1200;
   let kept = null, moves = null, stands = null;
@@ -463,11 +463,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!kept.much || kept.q !== turner.q) letGo();
   }
   function letGo() { kept = null; lastPicture?.drop(); }
+  /** How the open tile and its copies lie in the picture: flat, in one plane, disc or globe. null while nothing of that is there. */
+  const lies = () => (printed() && torusUnfold.tile > 0 ? printFrame(torusUnfold, rectW, rectH, openW) : null);
   /** The last picture over the one that has just been painted. */
   function layLast() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height);
     const { left, top, width, height } = boxOnItsWay(kept.box, kept.stood, stands), x = (v) => (2 * (v - rectLeft)) / rectW - 1, y = (v) => 1 - (2 * (v - rectTop)) / rectH;
-    lastPicture.draw(x(left), y(top + height), x(left + width), y(top), kept.much);
+    // (the picture has moved on under it, and each place of the last one goes with its place in that)
+    const moved = kept.lies && !moves ? backTo(kept.lies, lies()) : null;
+    if (moved) lastPicture.draw(-1, -1, 1, 1, kept.much, moved); else lastPicture.draw(x(left), y(top + height), x(left + width), y(top), kept.much);
   }
   /**
    * What stands on the stage is about to become another picture of the figure: the one of now goes over the next ones, and does not make place for them at a stroke. moving: its pane becomes another one, too,
@@ -487,7 +491,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     paintSharp();
     if (kept) layLast();
     lastPicture.take(canvas.width, canvas.height);
-    kept = { box: { left: rectLeft, top: rectTop, width: rectW, height: rectH }, stood: stands, q: turner.q, since: -1, much: 1, goes };
+    kept = { box: { left: rectLeft, top: rectTop, width: rectW, height: rectH }, stood: stands, lies: lies(), q: turner.q, since: -1, much: 1, goes };
     request();
   };
   S.dropLast = () => { letGo(); moves = null; request(); };

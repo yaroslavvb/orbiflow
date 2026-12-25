@@ -241,3 +241,13 @@ export function printFrame({ shape, t, tile, zoom, cellScale, whole = 0, cover =
     // gl3-printed.js, sizeOf)
     centre: (shape.out && shape.centre) || NOWHERE, out: shape.out || 0, trim: shape.trim ? shape.trim(t) : 1, rise: ease(1 - t), half: 0.94*clear.size*Math.min(fw, height)/height };
 }
+/**
+ * Where a place of a picture stood in an earlier one, for the two to lie on each other while the one goes over into the other (gl3.js, layLast). was, now: the frames of the two, both of the open tile
+ * and its copies, which lie in one plane, disc or globe the whole way. null: they are of two of those.
+ * -> { back, now, then, kappa, pole }: the motion that takes a place of this picture to where that has it, and each one's size and middle
+ */
+export function backTo(was, now) {
+  if (!was || !now || was.kappa !== now.kappa || was.pole !== now.pole) return null;
+  const { kappa, pole, camera } = now;
+  return { back: mul(was.camera, kappa < 0 ? transpose3(camera) : kappa ? inv(camera) : inversePlane(camera)), now: [now.x, now.y, ...now.shift], then: [was.x, was.y, ...was.shift], kappa, pole };
+}

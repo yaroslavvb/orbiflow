@@ -15,6 +15,10 @@ import { makeOpen } from '../src/open-unfold.js';
 import { whole } from '../src/in-steps.js';
 import { loop } from '../src/loop.js';
 import { cancelFrame, requestFrame } from '../src/ahead.js';
+import { backTo, printFrame } from '../src/printed-unfold.js';
+import { poincareOf, seenAt } from '../src/disc-pole.js';
+import { apply } from '../src/three-planes.js';
+import { shapeOf } from './_open-helpers.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 import { createMockGl } from './_gl-mock.js';
 
@@ -161,6 +165,35 @@ test('at both ends of Unfold the Pattern changes places with the figure in the v
   // Told of the end and of the way back before the page has drawn: it stays as it is.
   torusPrint.tiled = true; print.syncTorus(); torusPrint.tiled = false; print.syncTorus(); turn();
   assert.deepEqual([page.print.torusMode, of()], ['paint', ['the picture is drawn']]);
+});
+
+test('as the copies come, the last picture lies on the new one: each place of the plane is looked up where it stood', () => {
+  // (last-picture.js, LAST_FRAGMENT, in its own words. Laid as it was, the whole of ∗237 stood double in the Jets for a third of a second, while the picture drew back under it)
+  const at = (f, X) => (f.kappa < 0 ? apply(f.camera, X) : f.kappa ? seenAt(apply(f.camera, X), f.pole) : apply(f.camera, X)), placed = (f, X) => { const [x, y] = at(f, X); return [x * f.x + f.shift[0], y * f.y + f.shift[1]]; };
+  const looked = ({ back, now, then, kappa, pole }, [x, y]) => {
+    let p = [(x - now[2]) / now[0], (y - now[3]) / now[1]];
+    if (!kappa) p = apply(back, [...p, 1]);
+    else {
+      if (kappa > 0) p = poincareOf(...p, pole);
+      const r = p[0] ** 2 + p[1] ** 2, q = apply(back, kappa > 0 ? [2 * p[0], 2 * p[1], 1 + r] : [...p, Math.sqrt(1 - r)]);
+      p = kappa > 0 ? [q[0] / (q[2] + pole * (1 - r)), q[1] / (q[2] + pole * (1 - r))] : q;
+    }
+    return [p[0] * then[0] + then[2], p[1] * then[1] + then[3]];
+  };
+  let most = 0;
+  for (const [name, pole, X] of [['*237', 1, (a, b) => [a, b, Math.hypot(1, a, b)]], ['*237', 0, (a, b) => [a, b, Math.hypot(1, a, b)]], ['442', 1, (a, b) => [a, b, 1]], ['532', 1, (a, b) => { const n = Math.hypot(a, b, 1.6); return [a / n, b / n, 1.6 / n]; }]]) {
+    const shape = shapeOf(makeModel(parseSignature(name)), pole), of = (tile) => printFrame({ shape, t: 0, tile, zoom: 1.4, off: [0.12, -0.07], cellScale: 1, foot: 0.08 }, 1000, 800, 745);
+    for (const [then, now] of [[0.55, 0.62], [0.62, 0.55], [0.7, 0.72]]) {
+      const f = of(then), g = of(now), way = backTo(f, g);
+      for (const [a, b] of [[0, 0], [0.4, 0.1], [-0.3, 0.5], [0.2, -0.6]]) {
+        const P = X(a, b), here = placed(g, P), was = placed(f, P), said = looked(way, here);
+        assert.ok(Math.hypot(said[0] - was[0], said[1] - was[1]) < 1e-9, `${name}, pole ${pole}, from ${now} back to ${then}: ${said} for ${was}`);
+        most = Math.max(most, Math.hypot(here[0] - was[0], here[1] - was[1]) * 500);
+      }
+    }
+  }
+  assert.ok(most > 20, `the picture does go on meanwhile (${most.toFixed(0)} px)`);
+  assert.equal(backTo(null, printFrame({ shape: shapeOf(makeModel(parseSignature('442'))), t: 0, tile: 0.6, zoom: 1, cellScale: 1 }, 800, 800)), null, 'from the closed figure there is no such way');
 });
 
 /**
