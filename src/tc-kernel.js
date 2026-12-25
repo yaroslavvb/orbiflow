@@ -726,7 +726,9 @@ const checked = new WeakMap(), checkedSaid = new Map();
 // piece, by the copy that it carried that piece's own point into. If the new generators are other ones than the offsets
 // were given for, the offsets are said anew for them (tc-store.js, tcRewrite).
 
-let last = null;   // { sig, uid, tc, laid }   laid: the last that was made for the Clocks, the Scrolls or Draw (tcPlanOn)
+// { sig, uid, tc, laid, first }   laid: the last that was made for the Clocks, the Scrolls or Draw (tcPlanOn); first: the
+// first of this assignment
+let last = null;
 
 const affInv = (A) => {
   const d = A[0] * A[4] - A[1] * A[3];
@@ -875,7 +877,10 @@ export function tcPlan(base, sig, link = null, clocks = false) {
 }
 
 /** The next piece is carried over from this plan's. */
-function goOnFrom(tc) { last = { sig: tc.sig, uid: tc.uid, tc, laid: tc.clocks ? tc : last?.uid === tc.uid ? last.laid : null }; }
+function goOnFrom(tc) {
+  const { laid = null, first = tc } = last?.uid === tc.uid ? last : {};
+  last = { sig: tc.sig, uid: tc.uid, tc, laid: tc.clocks ? tc : laid, first };
+}
 
 /**
  * A plan is drawn by again, and others were made since: a slider is back at the number that it was made at, or its print is taken
@@ -1065,7 +1070,12 @@ function planOf(base, sig, link, clocks) {
   //  Cut: off the last one for the same prints. The scrolls and the jets may lie round two middles, scroll-frame.js, and a scroll
   //  has the colour of its copy)
   const uid = tcUid(), list = link ? standings.get(link.st) : null, own = list?.get(uid), from = own?.by && ((clocks && own.by.laid) || own.tc);
-  const cut = from ? { tc: from, by: own.by, vi: numberOf(from, own.tc.vals[own.vi]) } : null, prev = cut ? from : last && last.sig === sig && last.uid === uid && last.tc.kind === grp.kind && last.tc.base !== base ? last.tc : null;
+  const cut = from ? { tc: from, by: own.by, vi: numberOf(from, own.tc.vals[own.vi]) } : null;
+  const came = last && last.sig === sig && last.uid === uid && last.tc.kind === grp.kind && last.tc.base !== base ? last : null;
+  // (after Start over the surface has the pairs of pants of the beginning again, and the offsets that it had there. Until Fri
+  //  25 Dec 2026 they stayed as a cut and its sliders had had them said, for other generators)
+  const isBegun = came && link && came.tc.pantsKey !== link.pantsKey && came.first.pantsKey === link.pantsKey;
+  const prev = cut ? from : isBegun ? came.first : came?.tc ?? null;
   let carry = null;
   if (prev) {
     try { carry = carryOver(prev, base, grp, link, cut); } catch { carry = null; }

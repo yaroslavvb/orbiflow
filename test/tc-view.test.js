@@ -8,9 +8,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decode, doCut, doJoin, cutsOf, fence, funnelDepth, cuspDepth, makeModel, nameView, piecesOf, recentre, refreshView, restand, rootAt, ROOT_NEAR, setLen, setTw, settle, shift } from '../src/model.js';
+import { decode, doCut, doJoin, cutsOf, fence, funnelDepth, cuspDepth, makeModel, nameView, piecesOf, recentre, refreshView, restand, rootAt, ROOT_NEAR, setLen, setTw, settle, shift, sigOf } from '../src/model.js';
 import { apply, inv, matDiff, mul, rot, tx } from '../src/hyp.js';
-import { buildFluidDomain, baseFluidDomain, picToDomMatrix, picToPieceRaw, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
+import { buildFluidDomain, baseFluidDomain, picToDomMatrix, picToPieceRaw, tcAddressText, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { pieceFrames } from '../src/print-canvas.js';
 import { tcGroup, tcLocate } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
@@ -155,6 +155,33 @@ test('a Join, and the same cut made again, leave every place on its copy; and ho
     places.forEach((x, i) => assert.ok(same(it.look(x), opened[i]), `${sig}: a place of the picture at home`));
   }
   tcClear();
+});
+
+test('Start over gives the surface the colours, the times and the offsets of its beginning again, whatever cuts and sliders came in between and wherever the view went', () => {
+  // (the offsets stayed as a cut and its sliders had had them said, for other generators: of a dozen places five to seven came in other colours)
+  const lot = rng(6), places = [...Array(24)].map((_, i) => apply(slideBy(0.09 * i, 2.4 * i), onH(0, 0)));
+  let said = 0;
+  try {
+    for (const [sig, law] of [['3333', 'c3.0.1.2'], ['222∞', 'c2.1.0.1'], ['22222', 'c2.0.1.1.0_t2.1.0.0.1'], ['o22', 'c2.1.0.0'], ['222222', 'p3.102.021.102.021.102']]) for (const cuts of [1, 2]) for (const slides of [false, true]) {
+      const opened = decode('k=' + sig), look = (m) => { const base = baseFluidDomain(m), { tc } = tcPlanOn(m, base), T = pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc).toPieceM; return places.map((x) => valKey(tc.vals[tcLocate(tc, apply(T, x)).vi])).join(' '); };
+      tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(opened) });
+      const first = look(opened), words = tcAddressText(opened);
+      for (let m = opened, again = 0; again < 2; again++) {
+        for (let n = 0; n < cuts; n++) {
+          const { ends } = piecesOf(m).find((p) => p.ends.length > 3) || {};
+          if (ends) doCut(m, ends[n % 2], ends[2]);
+          look(m);
+          if (slides) { shift(m, slideBy(1.5, 6 * lot())); settle(m); for (const { id, len } of cutsOf(m)) for (let k = 1; k <= 8; k++) { setLen(m, id, len + 0.12 * k); look(m); } }
+        }
+        if (tcAddressText(m) !== words) said++;
+        const says = `${sig} under ${law}, ${cuts} cuts${slides ? ', slid and pulled' : ''}${again ? ', once more' : ''}`;
+        m = makeModel(sigOf(m));
+        assert.equal(look(m), first, says);
+        assert.equal(tcAddressText(m), words, says);
+      }
+    }
+  } finally { tcClear(); }
+  assert.ok(said >= 10, `${said} of 40 had their offsets said otherwise before that`);
 });
 
 test('the Clocks have a place on the copy that the Jets had it on, and so has the piece that comes after a step of a slider, a long one too, and on a tube', () => {
