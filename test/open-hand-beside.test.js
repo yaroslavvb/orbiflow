@@ -90,7 +90,7 @@ test('on the open tile a hand is on a disc, whichever chart he has the Pattern i
 test('past 16 times the Pattern keeps its deep camera while the tile only lies open. A hand there puts it aside, and gives it back', () => {
   // (the frame's step went through the hand's call with no hand there: whoever had it at 29 times and pressed Unfold found it at 16. Found Thu 24 Dec 2026. The open picture is as large as at home meanwhile, and a hand's
   // first motion does not change that)
-  for (const tile of [0, 0.6]) for (const touched of [false, true]) {
+  for (const tile of [0, 0.6, 0.93]) for (const touched of [false, true]) {
     const S = openSheet('3333', { tile: 0.95 });
     S.toEnd(); S.frames(3); notches(S, 24, at(60, 40)); S.frames(20);
     const { deep } = S.disc.placed(), { patZoom } = S.page.view;

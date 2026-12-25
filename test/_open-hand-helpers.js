@@ -72,13 +72,13 @@ export function pictureOn(told, kind, { size: [W, H], corner: [left, top] = [0, 
 /**
  * A surface lying open: { tile, t } of the way made, and three frames of rest there.
  *   size, corner, openW   the Surface's pane: how large it is, where it stands in the window, and how much of its width is clear of the panel
- *   chart, zoom, off      how he has the Pattern;  kind: the print;  mode: 'plane' for Plain
+ *   chart, flat, zoom, off   how he has the Pattern (flat: a wallpaper);  kind: the print;  mode: 'plane' for Plain
  */
-export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'paint', size = [1200, 800], corner = [40, 60], openW = size[0], foot = 0.08, chart = null, zoom = 1, off = [0, 0], ready = noop } = {}) {
+export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'paint', size = [1200, 800], corner = [40, 60], openW = size[0], foot = 0.08, chart = null, flat = 'plane', zoom = 1, off = [0, 0], ready = noop } = {}) {
   const m = makeModel(parseSignature(sig)), page = createPageState(), [W, H] = size, pane = { size, corner, openW };
   whole(makeOpen(m, 1)); if (m.kind === 'H') whole(makeOpen(m, 0));
   ready(m);
-  Object.assign(page.view, { m, wallpaperChart: 'plane', rosetteChart: 'plane', friezeChart: 'plane', sphereChart: 'globe', chartKind: 'disc', patZoom: zoom, patLogZoom: Math.log(zoom) });
+  Object.assign(page.view, { m, wallpaperChart: flat, rosetteChart: 'plane', friezeChart: 'plane', sphereChart: 'globe', chartKind: 'disc', patZoom: zoom, patLogZoom: Math.log(zoom) });
   if (chart && m.kind === 'H') page.view.chartKind = chart;
   Object.assign(page.print, { kind, torusMode: mode, unpainted: mode === 'plane' }); Object.assign(page.layout, { mainTab: 'surface', decomposing: false }); Object.assign(page.pane, { dirty2: false, scStale: false });
   const ask = createPageAsk(page, { fluidHasPiece: no }), said = { draws: 0, asked: 0, stage: 0, within: [], play: 0, reset: 0, url: 0 }, parts = { stage: null, disc: null };
@@ -142,7 +142,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
     /** How the Pattern stands. */
     stands: () => ({ view: m.st.view.slice(), root: m.st.root, zoom: page.view.patZoom, off: disc.placed().off.slice() }),
     /** The end of Unfold: the Pattern's own stage stands there (page-print.js, syncTorus); and the way back from it. */
-    toEnd() { S.way(0, 1); page.print.torusMode = 'tiled'; lent = true; disc.resize(); disc.setChart(ask.activeChart(), page.view.uhpAngle); disc.takeBack(page.view.patZoom); parts.charts.afterSheet(!!print.hand); print.reset('tiled', page.view.patZoom); },
+    toEnd() { S.way(0, 1); page.print.torusMode = 'tiled'; lent = true; disc.resize(); disc.setChart(ask.activeChart(), page.view.uhpAngle); disc.takeBack(page.view.patZoom); parts.charts.afterSheet(print.hand); print.reset('tiled', page.view.patZoom); },
     fromEnd(tileNow, tNow = 0) { S.way(tNow, tileNow); page.print.torusMode = mode; disc.letGo(); lent = false; disc.resize(); print.reset(mode, page.view.patZoom); },
   };
   print.unfold({ t: 1, tile: 0, foot }); print.reset(mode, zoom);
