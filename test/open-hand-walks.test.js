@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { between, isNone, lessOf, moved } from '../src/open-hand.js';
-import { wallOf } from '../src/open-wall.js';
+import { SIGHT, wallOf } from '../src/open-wall.js';
 import { I3, PLANES, mul } from '../src/three-planes.js';
 import { apply, rot, tx } from '../src/hyp.js';
 import { smooth } from '../src/gl-math.js';
@@ -120,7 +120,7 @@ test('what lies open stays in sight, however far a hand goes: some of the tile, 
       const back = push(shapeWith, hand, slid(kappa, a + Math.PI, kappa ? 0.1 : 0.2), tile, now, own);
       if (kappa >= 0) assert.equal(back.wall.back, null, `${where}: a hand that turns back is held`);
       if (tile > 0.01) continue;
-      // at the tile alone some of its border is no farther from the pane's middle than 0.6 of half its shorter side, or all of that lies on it
+      // at the tile alone some of its border is no farther from the pane's middle than that, or the tile has it inside
       const shape = shapeWith(hand), f = frameOf(shape, tile, hand), plane = PLANES[kappa], ring = shape.copies.ring ?? Array.from({ length: shape.flat.uv.length / 2 }, (_, i) => [shape.flat.uv[2 * i], shape.flat.uv[2 * i + 1], 1]);
       const px = (q) => { const c = apply(f.camera, q), [u, v] = kappa > 0 ? plane.flat(c) : [c[0], c[1]]; return Math.hypot(((f.x * u + f.shift[0] - own.shift[0]) * W) / 2, ((f.y * v + f.shift[1] - own.shift[1]) * H) / 2); };
       // (does that middle lie on the tile? By how far its border goes round it)
@@ -129,7 +129,7 @@ test('what lies open stays in sight, however far a hand goes: some of the tile, 
       if (Math.abs(round) > 3) continue;
       aside++;
       const least = Math.min(...ring.flatMap((p, i) => { const q = ring[(i + 1) % ring.length]; return Array.from({ length: 24 }, (_, k) => px(plane.unit(p.map((v, c) => v + ((q[c] - v) * k) / 24)))); }));
-      assert.ok(least <= 0.6 * (Math.min(W, H) / 2) + 6, `${where}: the nearest of the tile is ${least.toFixed(0)} px from the middle of the pane`);
+      assert.ok(least <= SIGHT[kappa] * (Math.min(W, H) / 2) + 6, `${where}: the nearest of the tile is ${least.toFixed(0)} px from the middle of the pane`);
       assert.ok(least > 60, `${where}: and he may push it aside until then, not ${least.toFixed(0)} px`);
     }
   }

@@ -65,8 +65,9 @@ function squareTo(plane, line, p, d) {
   const { kappa } = plane, [a, b, c] = line, s = past(line, p), n = [a, b, kappa * c], foot = placed(plane, p.map((v, i) => (v - s * n[i]) / Math.sqrt(1 + kappa * s * s))), [far, on] = ALONG[kappa];
   return foot.map((v, i) => v * far(d) + n[i] * on(d));
 }
-/** So far from the pane's middle the nearest of what is open may lie, of half the pane's shorter side; and no farther out in the disc, or on the globe, than so much of its radius. */
-const SIGHT = 0.6, BOUND = 0.8;
+/** So far from the pane's middle the nearest of what is open may lie, of half the pane's shorter side: less in the disc, where a tile is the smaller the farther out it lies. And no farther out there, or on the globe, than so much of the radius. */
+export const SIGHT = Object.freeze({ 1: 0.42, 0: 0.6, [-1]: 0.6 });
+const BOUND = 0.6;
 /** Where the disc or the globe stands aside of the pane's middle, for he has drawn it back or brought it near about some place, that middle is looked for no farther from its own than so much of its radius, unless the whole pane lies farther out. */
 const ASIDE = 0.5;
 /**
@@ -82,7 +83,7 @@ const ASIDE = 0.5;
  */
 export function wallOf(shape, tile, now, own, given = 0, pane = 1) {
   const kappa = shape.kappa ?? 0, plane = PLANES[kappa], half = kappa > 0 && now.pole ? 0.5 : kappa ? 1 : Math.hypot(now.camera[0], now.camera[3]), all = LANDS[kappa];
-  const p = [(own.shift[0] - now.shift[0]) / now.x, (own.shift[1] - now.shift[1]) / now.y], r = Math.hypot(...p), much = SIGHT * pane, off = kappa ? Math.min(r, RIM, Math.max(ASIDE, r - much)) : r, k = r > 0 ? off / r : 1, [x, y] = [p[0] * k, p[1] * k];
+  const p = [(own.shift[0] - now.shift[0]) / now.x, (own.shift[1] - now.shift[1]) / now.y], r = Math.hypot(...p), much = SIGHT[kappa] * pane, off = kappa ? Math.min(r, RIM, Math.max(ASIDE, r - much)) : r, k = r > 0 ? off / r : 1, [x, y] = [p[0] * k, p[1] * k];
   // sight: that length in the plane's own unit, from there toward the middle of the disc or the globe, and over it
   const deep = (s) => (kappa > 0 ? (now.pole ? 2 : 1) * Math.atanh(s) : Math.asin(s)), sight = kappa ? deep(off) - deep(Math.max(-BOUND, off - much)) : much / half;
   const at = !kappa ? [x, y, 1] : kappa < 0 ? [x, y, Math.sqrt(1 - x * x - y * y)] : now.pole ? plane.lift(x, y) : plane.unit([x, y, 1]);
