@@ -50,6 +50,7 @@ import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
 import { between } from './open-hand.js';
+import { wallOf } from './open-wall.js';
 import { exposureSteps } from './exposure.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX, WIDE as EDGE } from './open-edges.js';
@@ -462,12 +463,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function letGo() { kept = null; lastPicture?.drop(); }
   /** How the open tile and its copies lie in the picture: flat, in one plane, disc or globe. null while nothing of that is there. */
   const lies = () => (screenFixed() ? printFrame(torusUnfold, rectW, rectH, openW) : null);
-  /** Where their picture stands on the page, for a hand on it (page-open-hand.js): the pane, px of the window; the picture's middle in that; the radius of its disc or its globe, px; and the disc's name. */
+  /**
+   * Where their picture stands on the page, for a hand on it (page-open-hand.js): the pane, px of the window; the picture's middle in that; the radius of its disc or its globe, px; and the disc's name.
+   * wall: how much farther a hand may take it, px, and what is wanting where it has taken it too far (open-wall.js); null where none has a part in it
+   */
   S.sheetSeen = () => {
     getRect();
     // (the tile alone is as large as it is with its first copies, which its own frame does not say: gl3-printed.js)
-    const f = screenFixed() ? printFrame({ ...torusUnfold, tile: torusUnfold.tile || 1e-9 }, rectW, rectH, openW) : null;
-    return f && { left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, chart: f.pole ? 'disc' : 'klein' };
+    const now = screenFixed() ? { ...torusUnfold, tile: torusUnfold.tile || 1e-9 } : null, f = now && printFrame(now, rectW, rectH, openW), { hand } = now ?? {};
+    const wall = hand ? wallOf(now.shape, now.tile, f, printFrame({ ...now, hand: null, zoom: hand.zoom, off: hand.off }, rectW, rectH, openW)) : null;
+    if (wall) wall.room *= rectW / 2;
+    return f && { wall, left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, chart: f.pole ? 'disc' : 'klein' };
   };
   /** The last picture over the one that has just been painted. */
   function layLast() {

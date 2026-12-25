@@ -2,11 +2,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { between, isNone, lessOf, moved } from '../src/open-hand.js';
-import { I3, mul } from '../src/three-planes.js';
+import { wallOf } from '../src/open-wall.js';
+import { I3, PLANES, mul } from '../src/three-planes.js';
 import { apply, rot, tx } from '../src/hyp.js';
 import { smooth } from '../src/gl-math.js';
 import { flatFit } from '../src/euclid-rosette.js';
-import { printFrame } from '../src/printed-unfold.js';
+import { makeModel, parseSignature } from '../src/model.js';
+import { createCylinder } from '../src/mirror-cylinder.js';
+import { openShape } from '../src/open-unfold.js';
+import { printFrame, printedUnfold } from '../src/printed-unfold.js';
+import { torusSheet } from '../src/torus-unfold.js';
+import { CELL, openedOf } from './_open-helpers.js';
 
 const NOW = { zoom: 1, off: [0, 0], view: I3, goes: I3 };
 const about = (axis, a) => { const c = Math.cos(a), s = Math.sin(a); return axis === 'z' ? [c, -s, 0, s, c, 0, 0, 0, 1] : [1, 0, 0, 0, c, -s, 0, s, c]; };
@@ -59,5 +65,75 @@ test('on the plane a px of the hand is a px of the picture, wherever on its way 
     const nearer = whole ? { by: I3, off: from.map((v) => ((1 - f) * v) / half) } : { by: [1, 0, (from[0] / scale) * (1 / f - 1), 0, 1, (-from[1] / scale) * (1 / f - 1), 0, 0, 1], off: [0, 0] };
     const at = px(printFrame({ ...now, zoom: f, off: nearer.off, hand: { ...NOW, by: nearer.by } }, W, H), under(plain, hold));
     assert.ok(Math.hypot(at[0] - hold[0], at[1] - hold[1]) < 1e-6, `${name}: brought nearer, the place under the hand is ${Math.hypot(at[0] - hold[0], at[1] - hold[1]).toFixed(1)} px off`);
+  }
+});
+
+// ---- how far a hand may take it
+
+const W = 1344, H = 1026, FOOT = 0.08;
+/** A surface as it opens, with what a hand has done with it: hand -> shape. */
+function openShapeOf(name) {
+  if (name === 'o') { const model = makeModel(parseSignature(name)), cell = { basis: [1.2, 0.3, 0.2, 1.1], inverse: [0.5, 0, 0, -0.5] }; return (hand) => torusSheet(model, cell, hand); }
+  if (name === '**') { const model = makeModel(parseSignature(name)); return (hand) => createCylinder(model, undefined, hand); }
+  const { model } = openedOf(name), shut = printedUnfold(model, CELL);
+  return (hand) => openShape(model, shut, true, 1, hand);
+}
+const frameOf = (shape, tile, hand = null) => printFrame({ shape, t: 0, tile, zoom: 1, cellScale: 1, off: [0, 0], hand, foot: FOOT }, W, H);
+/** The hand pushed on by a motion, and brought in as far as it has to be. */
+function push(shapeWith, hand, step, tile, now, own) {
+  const kappa = shapeWith(null).kappa ?? 0;
+  hand = moved(hand, step, now, kappa);
+  const wall = wallOf(shapeWith(hand), tile, frameOf(shapeWith(hand), tile, hand), own);
+  return { hand: wall.back ? moved(hand, wall.back, now, kappa) : hand, wall };
+}
+/** A slide of the picture that way, by so much. */
+const slid = (kappa, a, s) => {
+  if (!kappa) return [1, 0, s * Math.cos(a), 0, 1, s * Math.sin(a), 0, 0, 1];
+  const c = Math.cos(s), n = Math.sin(s), T = kappa > 0 ? tx(s) : [c, 0, n, 0, 1, 0, -n, 0, c];
+  return mul(mul(rot(a), T), rot(-a));
+};
+
+// (One swipe at an ordinary pace, whose run goes 600 px on, had left nothing in the pane: on o, ∗∗, 3333, 532 and 22∞ at the tile, on ooo and 442 among the copies. And on the hyperbolic plane a second strong one had
+// left nothing at all, with every copy out)
+test('what lies open stays in sight, however far a hand goes: the middle of the pane has the tile under it, or its copies as they come', () => {
+  for (const name of ['3333', '*237', 'ooo', '237i', '442', '22i', 'o', '**', '532', 'x', '33']) {
+    const shapeWith = openShapeOf(name), bare = shapeWith(null), kappa = bare.kappa ?? 0, now = { ...NOW, goes: bare.goes, basis: bare.basis }, level = name === '22i';
+    for (const tile of [1e-9, 0.2, 0.6, 0.95]) for (const a of level ? [0, Math.PI] : [0, 2.2, 4]) {
+      const own = frameOf(bare, tile), where = `${name} at ${tile.toFixed(2)}, ${a.toFixed(1)}`;
+      let hand = null, met = 0;
+      for (let i = 0; i < 16; i++) {
+        const got = push(shapeWith, hand, slid(kappa, a, 0.75), tile, now, own);
+        if (got.wall.back) met++;
+        hand = got.hand;
+        assert.ok(hand.by.every(Number.isFinite) && (kappa <= 0 || hand.by[8] < Math.cosh(10 + 4)), `${where}: ${i} steps on, its numbers are ${hand.by.map((v) => v.toPrecision(3))}`);
+        assert.equal(wallOf(shapeWith(hand), tile, frameOf(shapeWith(hand), tile, hand), own).back, null, `${where}: ${i} steps on, once brought in it is in`);
+      }
+      if (tile < 0.5) assert.ok(met > 0, `${where}: sixteen steps, and it has met no wall`);
+      // (a hand that turns back has the picture at once)
+      const back = push(shapeWith, hand, slid(kappa, a + Math.PI, kappa ? 0.1 : 0.2), tile, now, own);
+      if (kappa >= 0) assert.equal(back.wall.back, null, `${where}: a hand that turns back is held`);
+      if (tile > 0.01) continue;
+      // at the tile alone the middle of the pane is on the tile itself, or on its border
+      const shape = shapeWith(hand), f = frameOf(shape, tile, hand), plane = PLANES[kappa], p = [(own.shift[0] - f.shift[0]) / f.x, (own.shift[1] - f.shift[1]) / f.y], at = kappa ? plane.lift(...(kappa > 0 ? p : p.map((v) => v / (1 + Math.sqrt(1 - Math.hypot(...p) ** 2))))) : [...p, 1];
+      const here = apply(plane.inv(f.camera), at), ring = shape.copies.ring ?? Array.from({ length: shape.flat.uv.length / 2 }, (_, i) => [shape.flat.uv[2 * i], shape.flat.uv[2 * i + 1], 1]), least = Math.min(...ring.map((q) => plane.dist(here, q))), most = Math.max(...ring.map((q) => plane.dist([0, 0, 1], q)));
+      assert.ok(least <= most + 1e-6, `${where}: the middle of the pane is ${least.toFixed(2)} from the nearest corner of a tile that reaches ${most.toFixed(2)}`);
+    }
+  }
+});
+
+test('as the copies go in again the picture comes in with them by little at a time, and at the end of the way there is no end to the plane', () => {
+  for (const name of ['3333', '442', 'o', '**', '532']) {
+    const shapeWith = openShapeOf(name), bare = shapeWith(null), kappa = bare.kappa ?? 0, now = { ...NOW, goes: bare.goes, basis: bare.basis };
+    let hand = null, most = 0, was = null;
+    for (let i = 0; i < 30; i++) hand = push(shapeWith, hand, slid(kappa, 0.7, 0.2), 0.8, now, frameOf(bare, 0.8)).hand;
+    for (let tile = 0.8; tile > 0; tile -= 0.004) {
+      const shape = shapeWith(hand), own = frameOf(bare, tile), { back } = wallOf(shape, tile, frameOf(shape, tile, hand), own);
+      if (back) hand = moved(hand, back, now, kappa);
+      const far = PLANES[kappa].dist([0, 0, 1], PLANES[kappa].unit(apply(hand.by, [0, 0, 1])));
+      if (was !== null) most = Math.max(most, Math.abs(far - was));
+      was = far;
+    }
+    assert.ok(most < (kappa ? 0.2 : 0.5), `${name}: by ${most.toFixed(3)} at one of two hundred steps`);
+    if (!kappa) { let far = null; for (let i = 0; i < 100; i++) { const got = push(shapeWith, far, slid(0, 0.7, 5), 1, now, frameOf(bare, 1)); assert.equal(got.wall.back, null); far = got.hand; } }
   }
 });

@@ -1,0 +1,82 @@
+// open-wall.js — how far a hand may take what Unfold has laid open (page-open-hand.js). Pure: no DOM, no GL.
+//
+// What lies open stays in sight: the place that the pane has in its middle lies on the tile, or among its copies as far as they are out. (Until the night of Thu 24 Dec 2026 one swipe at an ordinary pace, whose
+// run goes 600 px on, left nothing in the pane.)
+//
+//   wallOf(shape, tile, now, own)  { back, room, out }: how much farther a hand may take it, and what is wanting where it has gone too far
+
+import { LANDS } from './printed-unfold.js';
+import { I3, PLANES, apply, mul } from './three-planes.js';
+
+/** In the hyperbolic plane a hand takes the picture no farther than so: past that its numbers give out. (Two strong swipes, and nothing was left of it) */
+const MOST = 10;
+/** And no deeper into a cusp's needle, nor farther round the globe than to its rim, however far the tile itself goes: of the disc's radius, and of the globe's as it is seen from its middle. */
+const NEEDLE = Math.tanh(4), ROUND = 6;
+/** The points that all the others lie between, going round to the left. */
+function roundOf(points) {
+  const all = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (list) => { const out = []; for (const p of list) { while (out.length > 1) { const [a, b] = out.slice(-2); if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break; out.pop(); } out.push(p); } return out.slice(0, -1); };
+  return [...half(all), ...half(all.reverse())];
+}
+let known = { copies: null }, round = { copies: null };
+/** A place of the tile's plane in a picture in which each straight line is one: Klein's disc, the plane, the globe seen from its middle. */
+const flatly = (kappa, [x, y, z]) => { const k = kappa > 0 ? 1 / z : kappa ? 1 / Math.max(z, Math.hypot(x, y) / ROUND) : 1; return [x * k, y * k]; };
+/** The tile: the corners that all of it lies between, as places of its own plane, and its middle. */
+function tileOf({ copies, flat, opens }, kappa) {
+  if (known.copies === copies) return known;
+  const ring = copies.ring ?? Array.from({ length: flat.uv.length / 2 }, (_, i) => [flat.uv[2 * i], flat.uv[2 * i + 1], 1]), corners = roundOf(ring.map((p) => Object.assign(flatly(kappa, p), { of: p }))).map((q) => q.of);
+  const mean = (k) => (Math.min(...corners.map((p) => p[k])) + Math.max(...corners.map((p) => p[k]))) / 2;
+  // (its places are told from its middle, those of the strip between two mirrors from a corner)
+  return (known = { copies, corners, mid: opens || kappa ? [0, 0] : [mean(0), mean(1)] });
+}
+/**
+ * How far the tile and those of its copies that are out reach from its middle, each way: (u, v) → a length of the plane. By the lines round them all. A copy comes out from under the one that it grows from, so none of it
+ * comes at a stroke.
+ */
+function reachOf(shape, tile, kappa) {
+  const { copies } = shape;
+  if (round.copies === copies && round.tile === tile) return round.reach;
+  const { corners, mid } = tileOf(shape, kappa), points = [], share = kappa ? tile / LANDS[kappa] : tile, most = EIGHT.map(() => [-Infinity, null]);
+  const put = (p) => { const [x, y] = flatly(kappa, p), q = [x - mid[0], y - mid[1]]; if (!(Math.abs(q[0]) + Math.abs(q[1]) < Infinity)) return; points.push(q); EIGHT.forEach(([a, b], i) => { const d = a * q[0] + b * q[1]; if (d > most[i][0]) most[i] = [d, q]; }); };
+  corners.forEach(put);
+  if (tile > 0) for (let i = 1; i < copies.count; i++) { const g = copies.at(i, share); if (g) for (const p of corners) put(apply(g, p)); }
+  // (most of them lie between the eight that are farthest to the eight sides)
+  const eight = linesOf(roundOf(most.map(([, q]) => q))), lines = linesOf(roundOf(points.filter(([x, y]) => eight.some(([a, b, c]) => a * x + b * y > c - 1e-9)))), covered = kappa < 0 ? coveredBy(copies, share) : 0;
+  const reach = (u, v) => { const k = lines.reduce((m, [a, b, c]) => (a * u + b * v > 1e-12 ? Math.min(m, c / (a * u + b * v)) : m), Infinity); return kappa > 0 ? Math.atanh(Math.min(k, NEEDLE)) : kappa ? Math.max(covered, Math.atan(k)) : k; };
+  round = { copies, tile, reach };
+  return reach;
+}
+const EIGHT = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)]);
+/** The lines through each two that follow one another: a x + b y is c on them, and more beyond. */
+const linesOf = (round) => round.map((p, i) => { const q = round[(i + 1) % round.length], a = q[1] - p[1], b = p[0] - q[0]; return [a, b, a * p[0] + b * p[1]]; });
+/** Of the globe, on which they come to the far side at last, how far round the tile's middle all of it is covered by then: as a turn of them comes it is the more, evenly. */
+const coveredBy = ({ steps, cover }, share) => steps.reduce(([far, was], { t0, t1 }) => { const now = cover(t1); return [far + (now - was) * Math.max(0, Math.min(1, (share - t0) / (t1 - t0))), now]; }, [cover(0), cover(0)])[0];
+/**
+ * What lies open stays in sight: the place that the pane has in its middle lies on the tile, or among its copies as far as they are out. (One swipe at an ordinary pace, whose run goes 600 px on, had left nothing in the
+ * pane.) Once they are all out there is more room with each step of the way that is left, and on the plane no end of it.
+ *   now, own   the frames of the picture (printed-unfold.js, printFrame): as it stands, and as it would with no hand in it, by which the middle of the pane is known
+ *   back       the motion that is wanting, in the Pattern's own frame; null where nothing is
+ *   room, out  how far a hand may still take it, of half the picture's width as it is in the middle, and which way that is on the screen: the way that the tile has gone from there
+ */
+export function wallOf(shape, tile, now, own) {
+  const kappa = shape.kappa ?? 0, plane = PLANES[kappa], { mid } = tileOf(shape, kappa), all = LANDS[kappa];
+  // (beyond the rim of the disc, or the globe's, which a zoom about a place of it may bring to the middle of the pane, nothing lies: the place by it is meant)
+  const p = [(own.shift[0] - now.shift[0]) / now.x, (own.shift[1] - now.shift[1]) / now.y], r = Math.hypot(...p), k = kappa && r > RIM ? RIM / r : 1, [x, y] = [p[0] * k, p[1] * k];
+  const at = !kappa ? [x, y, 1] : kappa < 0 ? [x, y, Math.sqrt(1 - x * x - y * y)] : now.pole ? plane.lift(x, y) : plane.unit([x, y, 1]);
+  // the place of the tile's own plane that is there: how far from its middle, and which way
+  const here = apply(plane.inv(now.camera), at), v = [here[0] - mid[0], here[1] - mid[1]], h = Math.hypot(...v), [a, b] = h > 1e-12 ? [v[0] / h, v[1] / h] : [1, 0], d = kappa > 0 ? Math.asinh(h) : kappa ? Math.atan2(h, here[2]) : h;
+  // (the globe is whole once all are out, and the plane is covered)
+  const left = all < 1 ? 1 - Math.max(0, Math.min(1, (tile - all) / (1 - all))) : +(tile < all), much = reachOf(shape, Math.min(tile, all), kappa)(a, b);
+  const most = kappa > 0 ? Math.min(MOST, much * left + MOST * (1 - left)) : left > 0 ? much / (kappa ? 1 : left) : Infinity;
+  const tile0 = plane.unit(apply(now.camera, kappa ? [0, 0, 1] : [...mid, 1])), [ox, oy] = kappa ? apply(plane.toOrigin(at), tile0) : [tile0[0] - at[0], tile0[1] - at[1]], o = Math.hypot(ox, oy) || 1, out = [ox / o, -oy / o];
+  if (!(d > most + LEAST)) return { back: null, out, room: (most - d) * now.x * (kappa > 0 && now.pole ? 0.5 : kappa ? 1 : Math.hypot(now.camera[0], now.camera[3])) };
+  const edge = kappa > 0 ? [a * Math.sinh(most), b * Math.sinh(most), Math.cosh(most)] : kappa ? [a * Math.sin(most), b * Math.sin(most), Math.cos(most)] : [mid[0] + a * most, mid[1] + b * most, 1], from = plane.unit(apply(now.camera, edge));
+  return { back: kappa ? straight(plane, from, at) : [1, 0, (at[0] - from[0]) / now.step, 0, 1, (at[1] - from[1]) / now.step, 0, 0, 1], out, room: 0 };
+}
+/** The last place by the rim, of its radius; and so little more than the most is what the numbers make of it, a two-hundredth of a px. */
+const RIM = 0.98, LEAST = 1e-5;
+/** The motion that takes p to q the straight way: the half turn about the place in the middle of the two, after the one about p. */
+function straight(plane, p, q) {
+  const about = (c) => { const J = plane.kappa > 0 ? [-c[0], -c[1], c[2]] : c; return I3.map((e, i) => 2 * c[Math.floor(i / 3)] * J[i % 3] - e); };
+  return mul(about(plane.unit(p.map((v, i) => v + q[i]))), about(p));
+}

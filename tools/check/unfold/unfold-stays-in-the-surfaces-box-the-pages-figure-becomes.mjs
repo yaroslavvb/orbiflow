@@ -132,7 +132,7 @@ section('his note of Sun 6 Dec 2026, 17:23: Unfold stays in the Surface\'s box: 
   await P.keyboard.press(' '); await P.waitForFunction(() => window.orbiflow.unfold.state().playing); await landed(); u = await us();
   ok(u.stop === 'tile' && Math.abs(u.j - 0.5) < 1e-6, 'and lets it go on, to the tile');
 
-  // -- a hand on the picture is a hand on the Surface's own camera (while the surface is open part of the way: from the flat tile on the picture is as flat as the pattern is, and stands to the screen)
+  // -- a hand on the picture is a hand on the Surface's own camera (while the surface is open part of the way: from the flat tile on it is the Pattern's, and slides the picture: a-hand-on-the-open-tile-is-the-patterns.mjs)
   const stillEye = async () => { let was = ''; for (let i = 0; i < 40; i++) { const now = JSON.stringify(await P.evaluate(() => window.orbiflow.unfold.state().view)); if (now === was) return true; was = now; await P.waitForTimeout(150); } return false; };
   await P.evaluate(() => window.orbiflow.unfold.to(0.25)); await rest(P); await take(P, 'half');
   const before = await us(), sb = g.stage, cx = sb.left + sb.w / 2, cy = sb.top + sb.h / 2 - 50;

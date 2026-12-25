@@ -17,6 +17,7 @@
 import { request } from './loop.js';
 import { calmMotion, nowMs } from './browser.js';
 import { farOf, isNone, lessOf } from './open-hand.js';
+import { isRosette } from './euclid-chart.js';
 import { smooth } from './gl-math.js';
 
 /** So long the picture takes to come back, s: for a hand's width and for a long way. And so long the fold takes to come up with a thumb that has gone on into it meanwhile. */
@@ -42,12 +43,18 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     if (before) return act();
     const was = before = standsNow();
     try { return act(); } finally {
-      before = null;
       if (on() && (page.view.patZoom !== was.zoom || disc.placed().off.some((v, i) => v !== was.off[i]))) { stirred = true; print().movedBy(null, was); }
+      if (stirred && !home) keepIn();
+      before = null;
       // (as a hand lets go, the page may tell the pattern from another tile, nearer to the middle: the same picture by another name, and what the tile wears is drawn by that)
       if (on() && !print().told) { stirred = true; print().stoodAnew(); }
       if (stirred) { stirred = false; print().layAnew(); }
     }
+  }
+  /** What lies open stays in sight: as far as a hand has taken it beyond that, it is brought in again. (A rosette stands about its point, which nothing slides) */
+  function keepIn() {
+    const back = on() && !isRosette(page.view.m) && stage.sheetSeen()?.wall?.back;
+    if (back) parts.camera.carryBy(back);
   }
   /** What a hand does, done where the picture is seen. */
   function onSheet(act) {
@@ -57,7 +64,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     const seen = stage.sheetSeen();
     if (!seen) return act();
     page.hand.onSheet = true;
-    try { return under(() => disc.seenAs({ ...seen, zoom: page.view.patZoom }, act)); } finally { page.hand.onSheet = false; }
+    disc.wall = seen.wall;
+    try { return under(() => disc.seenAs({ ...seen, zoom: page.view.patZoom }, act)); } finally { page.hand.onSheet = false; disc.wall = null; }
   }
   function moved(M) {
     if (!on()) return;
@@ -129,6 +137,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function unroll(journey) {
     told = journey;
     print().unfold(shownOf(journey));
+    // (as the copies go in again there is less that a hand may have slid, and the picture comes with them)
+    if (!home && !before && print().hand && on()) under(() => { stirred = true; });
     // (it folds up: the figure has the hands again that turn it, those that are down already too)
     if ((mine.size || pinches) && (!journey || journey.t > 0) && !on()) letGo();
     putWanted();
