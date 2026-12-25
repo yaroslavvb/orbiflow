@@ -19,7 +19,7 @@ import { pan, shift, fence, forgetCam, refreshView, cuspDepth, CUSP_DEPTH_MAX, C
 import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
 import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
 import { euclidZoomEnd, isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
-import { zoomToward } from './chart-common.js';
+import { zoomToward, ZOOM_MAX } from './chart-common.js';
 import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, rot, tx, ORIGIN } from './hyp.js';
 import { funnelAt, funnelled } from './tree.js';
 import { transpose3, wrapPi } from './gl-math.js';
@@ -68,8 +68,8 @@ export function createPageCamera({ page, ask, parts }) {
   const onSheet = () => !!page.hand.onSheet, chartKind = () => (onSheet() ? 'disc' : page.view.chartKind);
   const activeSphereChart = () => (onSheet() ? 'globe' : ask.activeSphereChart()), activeEuclidChart = () => (onSheet() ? 'plane' : ask.activeEuclidChart());
   const lockedRosette = () => (onSheet() ? isRosette(page.view.m) && rosetteLocked(page.view.m.st.rosette) : ask.lockedRosette());
-  // (and the deep camera is the Pattern's alone)
-  const patZoomMax = () => (onSheet() ? Math.min(ask.patZoomMax(), Math.exp(DEEP_ENTER_LOG_Z)) : ask.patZoomMax()), clampPatZoom = (z) => Math.min(patZoomMax(), ask.clampPatZoom(z));
+  // (and the deep camera is the Pattern's alone, and so is what Riemann's sphere has beyond the plane's nearest: torus-print.js, endOf)
+  const patZoomMax = () => (onSheet() ? Math.min(ask.patZoomMax(), page.view.m.kind === 'E' ? ZOOM_MAX : Math.exp(DEEP_ENTER_LOG_Z)) : ask.patZoomMax()), clampPatZoom = (z) => Math.min(patZoomMax(), ask.clampPatZoom(z));
   const { railUhp, aimedDisc, railAlong, aims, aim, aimKept, aimNow } = parts.aim;
 
   // (the hyperbolic picture's own motion since the Clocks last looked: clocks-view.js tells by it which copy of one

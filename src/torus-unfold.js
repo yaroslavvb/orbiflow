@@ -21,7 +21,7 @@ import { I3, PLANES, mul } from './three-planes.js';
 import { openCopies, seamsOf, waysOf } from './open-copies.js';
 import { edgesOf } from './open-edges.js';
 import { commaIn } from './open-comma.js';
-import { flatCamera, flatCopies } from './open-flat.js';
+import { flatCamera, flatCopies, slidAway } from './open-flat.js';
 import { pictureOf, trimOf } from './open-unfold.js';
 import { inversePlane } from './printed-unfold.js';
 import { whole } from './in-steps.js';
@@ -123,7 +123,7 @@ export function torusSheet(model, cell, hand = null) {
     const by = hand?.by ?? I3;
     // (near, from: where it lies in the Pattern now, and how that lies seen from it, as open-unfold.js has them; seen: the picture is an earlier one, and it lay so then: torus-print.js, drawnFrom)
     const home = mul(inversePlane(model.st.view), by);
-    told = { sheet: kept.sheet, cell, seen: model.st.view, hand, shape: { ...kept.sheet, view: mul(pictureOf(cell), cell.seen ?? by), goes: I3, near: by, home, from: inversePlane(home) } };
+    told = { sheet: kept.sheet, cell, seen: model.st.view, hand, shape: { ...kept.sheet, view: mul(pictureOf(cell), cell.seen ?? by), goes: I3, near: by, home, from: inversePlane(home), ...(hand && { whole: () => slidAway(kept.sheet.copies, by) }) } };
   }
   return told.shape;
 }

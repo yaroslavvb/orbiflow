@@ -51,7 +51,7 @@ const STEP = 0.5, OUT = 0.5, ALL = 2 * Math.atanh(FILL);
  */
 function asideOf({ near, goes, camera }, tile, far) {
   if (near === goes || !(tile > 0)) return HERE;
-  const plane = PLANES[1], eye = plane.inv(mul(mul(near, plane.inv(goes)), camera(tile))), off = STEP * Math.round(Math.min(Math.acosh(Math.max(1, eye[8])), far < ALL ? OUT * far : Infinity) / STEP);
+  const plane = PLANES[1], eye = plane.inv(mul(camera(tile), mul(plane.inv(goes), near))), off = STEP * Math.round(Math.min(Math.acosh(Math.max(1, eye[8])), far < ALL ? OUT * far : Infinity) / STEP);
   if (!off) return HERE;
   const turns = Math.ceil((2 * Math.PI * Math.sinh(off)) / STEP), a = (2 * Math.PI * Math.round((Math.atan2(eye[5], eye[2]) * turns) / (2 * Math.PI))) / turns;
   return { seen: plane.toOrigin([Math.sinh(off) * Math.cos(a), Math.sinh(off) * Math.sin(a), Math.cosh(off)]), off };

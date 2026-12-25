@@ -94,7 +94,8 @@ for (const [sig, d] of [['3333', 0.04], ['442', 0.05], ['532', 0.05]]) test(`how
       assert.ok(px > 6 && Math.abs(x.slid.stepPx - px) < 0.14 * px && x.slid.zoomPx === 0, `picture ${i}: ${x.slid.stepPx} of ${px}`);
       assert.ok(Math.abs(x.slid.wentPx - x.slid.stepPx) < 1e-6, 'and nothing else moves it');
       assert.equal(x.screenFixed && x.blurActive, shutter > 0, 'it is exposed where the shutter is on');
-      if (shutter) assert.ok(x.moments >= 2 && x.samples === x.moments * x.taps && x.steps >= 1, `each of its moments is spread along the way: ${JSON.stringify(x)}`);
+      // (one moment as fine as the canvas, while the gather has taps for all of the way)
+      if (shutter) assert.ok(x.moments >= 1 && x.taps >= 12 && x.samples === x.moments * x.taps && x.steps >= 1 && (x.moments > 1 || !x.small), `each of its moments is spread along the way: ${JSON.stringify(x)}`);
     }
     // (the last of them was a sharp one already, where the shutter is off, and no other is drawn while the hand holds still)
     const { draws } = S.stage.blurInfo();

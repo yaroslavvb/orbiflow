@@ -18,10 +18,10 @@ const MOST_OUT = 0.56;
 const sheet = (sig, tile, { kind = 'pebbles', tc = '', ...how } = {}) => { tcClear(); const S = openSheet(sig, { tile, kind, ready: (m) => { if (tc) tcSet({ ...tcParse(tc), sig: tcSigOf(m) }); }, ...how }); return S; };
 
 // Which of them wear a picture of the one tile, up to which place of the copies' way: on the globe to the end, elsewhere until the pattern itself comes up between the copies. o and ∗∗ have the pattern's repeat from
-// the first on; so has a flat surface whose copies have colours of their own, as soon as they come. And the globe's picture round the tile, which it has then, is another wherever it is turned to.
+// the first on; so has a flat surface whose copies have colours of their own, as soon as they come. In the disc and on the globe such copies have a picture of the pattern round the tile, with room for some of a slide.
 const WEARS = [
   ['3333', {}, MOST_OUT], ['*237', { chart: 'klein' }, MOST_OUT], ['*238c', {}, MOST_OUT], ['3333', { kind: 'scrolls', tc: 'c2.1.0.0.1' }, MOST_OUT], ['442', {}, MOST_OUT], ['22i', {}, MOST_OUT], ['*4.', {}, MOST_OUT], ['532', {}, 1],
-  ['442', { kind: 'scrolls', tc: 'c2.1.0.1' }, 0], ['o', {}, -1], ['**', {}, -1], ['332', { kind: 'scrolls', tc: 'c3.1.2.0' }, -1], ['3333', { kind: 'quotient' }, -1], ['3333', { mode: 'plane' }, -1],
+  ['442', { kind: 'scrolls', tc: 'c2.1.0.1' }, 0], ['o', {}, -1], ['**', {}, -1], ['332', { kind: 'scrolls', tc: 'c3.1.2.0' }, 1], ['3333', { kind: 'quotient' }, -1], ['3333', { mode: 'plane' }, -1],
 ];
 
 test('a print that stands is not drawn again under a hand on the flat tile, and is once the pattern itself comes up between the copies; the stage is told of every step', () => {
@@ -35,12 +35,14 @@ test('a print that stands is not drawn again under a hand on the flat tile, and 
     const drawn = S.said.draws - had.draws;
     // (a print that is a rule, and Plain, have no picture at all)
     if (how.kind === 'quotient' || how.mode) assert.equal(drawn, 0, says);
+    // (that is laid anew every half unit of a slide, and where the globe has turned by more than its room: open-picture.js)
+    else if (tile <= till && !S.told.cell.own && (tile > 0 || S.m.kind === 'S')) assert.ok(drawn <= 6, `${says}: it is painted ${drawn} times in 20 steps`);
     else if (tile <= till) { assert.deepEqual([drawn, S.said.asked - had.asked], [0, 0], `${says}: it is painted again`); assert.equal(S.told.cell, worn, says); }
     // (and the pattern's own picture stands under a hand: on the plane, where it goes on without end, once for all, and in the disc for a third of its radius. A rosette's does not go on, and the globe's is a cap of it)
     else if (!S.m.st.rosette && S.m.kind !== 'S') assert.ok(drawn <= (S.m.kind === 'H' ? 5 : 2), `${says}: it is painted ${drawn} times in 20 steps`);
     else assert.ok(drawn >= 18, `${says}: it is painted ${drawn} times in 20 steps`);
     // (nor as it runs on, or is brought nearer: once at the most, where the page reads the tile off another copy)
-    if (tile <= till) { S.say('pointerup', 1, B); S.frames(60); notches(S, 2, B); assert.ok(S.said.draws - had.draws <= 2, `${says}: ${S.said.draws - had.draws} times more as it is brought nearer`); }
+    if (tile <= till) { S.say('pointerup', 1, B); S.frames(60); notches(S, 2, B); assert.ok(S.said.draws - had.draws <= (S.told.cell.own || S.m.kind === 'E' ? 2 : 9), `${says}: ${S.said.draws - had.draws} times more as it is brought nearer`); }
   }
   tcClear();
 });

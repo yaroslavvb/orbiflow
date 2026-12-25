@@ -15,7 +15,7 @@ import { chartOf, chartGeom, isHypChart, isRadialChart, defaultUhpAngle } from '
 import { DEEP_ENTER_LOG_Z, deepMiddle, safeLinearZoom } from './hyp-deep-zoom.js';
 import { toBandView, bandDepthOf, bandLineOf, bandLines, heldLevel } from './band-line.js';
 import { SPHERE_CHARTS, sphereChartOf, sphereSubtype, normSphereChart } from './sphere-chart.js';
-import { standSphere } from './sphere.js';
+import { standOf, standSphere } from './sphere.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, ringCopies, ringPeriodOf, euclidChartOf, euclidSubtype, normEuclidChart, nextEuclidChart, isFrieze, defaultRiemannView, euclidChartGeom } from './euclid-chart.js';
 import { apply, mul, rot, tidy, turnOf, ORIGIN } from './hyp.js';
 import { cusped } from './tree.js';
@@ -195,12 +195,14 @@ export function createPageCharts({ page, ask, parts }) {
 
   /**
    * The Pattern comes to the end of Unfold, in its own chart (page-print.js). What a hand on the copies had still to go was told there on the disc, the globe or the plane, and means another way in any
-   * other chart. slid: a hand has moved it there, as a disc is moved: the band stands on its line again, and the half-plane has its cusp at the top.
+   * other chart. slid: what a hand has done there (open-hand.js), which moved it as a disc or a globe is moved: the band stands on its line again, the half-plane has its cusp at the top, and Mercator's strip and
+   * Lee's triangle, which have the globe stand by its own axes, are as they were before.
    */
   function afterSheet(slid) {
     const { kind } = page.view.m, chart = FAMILY[kind]?.now();
     if (['disc', 'klein', 'globe', 'plane'].includes(chart)) return;
     disc.stop();
+    if (slid && kind === 'S' && standOf(chart) !== 'ball') { parts.pane.nameAgain(slid); fluid.markDirty(); page.pane.dirty2 = true; }
     if (!slid || kind !== 'H') return;
     if (chart === 'band') openBand();
     if (isHalfPlane(chart)) disc.setChart(chart, page.view.uhpAngle = uhpAngleFor(page.view.m, chart));

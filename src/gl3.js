@@ -801,7 +801,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // at once when the canvas changes its size or the page sets the shutter anew.
   const guard = createGuard();
   const SMEAR_MIN = 0.35, STEP = 4;   // px: the least way that is smeared; and (css px) the way to each further moment drawn
-  const BENDS = 32;                   // (css px) the same for a slide in the hyperbolic plane
+  const BENDS = 32, APART = 1.6;      // (css px) the same for a slide in the hyperbolic plane; (canvas px) so far apart the gather's taps may lie on a slide's way
   let shape = 0;                // a number that changes when the figure's own shape does (rebuildMesh)
   let last = null, ref = null;  // the eye at the latest frame drawn, and at the latest frame drawn before this one's time
   let smeared = false, warm = true, probe = null, draws = 0, smears = 0, lastFar = 0, lastTaps = 0, lastK = 0, lastSmall = false;
@@ -1352,7 +1352,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * brought, or farther away }; null where it has not. (What the way itself moves meanwhile is none of it)
    */
   function slidSince(was) {
-    const now = torusUnfold, moves = was && screenFixed() && was.mesh === now.shape.mesh ? between(was, now, now.shape.kappa ?? 0) : null;   // (o and ∗∗ do not say it: they are flat)
+    // (at the end the Pattern itself is moved, under the edges of its tiles, and those are sharp)
+    const now = torusUnfold, moves = was && !now.lines && screenFixed() && was.mesh === now.shape.mesh ? between(was, now, now.shape.kappa ?? 0) : null;   // (o and ∗∗ do not say it: they are flat)
     if (!moves) return null;
     const lying = (x) => ({ ...now, ...moves(x) }), at = (x) => printFrame(lying(x), rectW, rectH, openW), gone = (x) => (farthest(backTo(at(x), at(0))) * rectW) / 2;
     return { lying, gone, step: gone(1), nearer: Math.abs(Math.log(now.zoom / was.zoom)) };
@@ -1396,9 +1397,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // It is one motion of one flat picture, and each pixel's own way through that is known: a second drawing is for what comes in at the pane's edge, and more are for a way that the gather has no taps for,
     // or that bends, in the hyperbolic plane. (Against an average of 24 drawings, at 40 px a picture, in levels of 255: two are 0.8 off on the globe and 1.2 on the plane, three are 2.5 off in the disc. As
     // many as a turn of the figure has, six, took twice the time of that turn)
-    const bends = torusUnfold.shape.kappa > 0 ? far / (BENDS * px) : 0, swift = (far * blur.mw) / w / (2 * MAX_TAPS);
-    const K = blur.many && far > STEP * px ? Math.max(1, Math.min(guard.most, Math.max(2, Math.ceil(bends), Math.ceil(swift)))) : 1, small = blur.small && (K >= 2 || !guard.fine);
-    return { lying, steps, step: step1, far, K, small, taps: gatherTapCount(12, far, K, small, blur.mw, w) };
+    // (few: one drawing as fine as the canvas, while the gather has taps for its way, as the Pattern has it at the end. More of them are small ones, and until Fri 25 Dec 2026 nearly every slide on an iPad was
+    // drawn 800 px wide for a canvas of 2752, and was crisp again at the end. Against the light of 64 sharp pictures, at 5 px a step: 2.4 levels of 255 off with the one, 12.8 with the two)
+    const bends = torusUnfold.shape.kappa > 0 ? far / (BENDS * px) : 0, few = far <= APART * MAX_TAPS && bends <= 1.5, swift = (far * blur.mw) / w / (2 * MAX_TAPS);
+    const K = blur.many && !few ? Math.max(1, Math.min(guard.most, Math.max(2, Math.ceil(bends), Math.ceil(swift)))) : 1, small = blur.small && (K >= 2 || !guard.fine);
+    return { lying, steps, step: step1, far, K, small, taps: small ? gatherTapCount(12, far, K, small, blur.mw, w) : Math.max(12, Math.min(MAX_TAPS, Math.ceil(far / APART))) };
   }
   function exposeSlide({ lying, steps, K, small, taps }) {
     const now = torusUnfold, mid = printFrame(lying(steps / 2), rectW, rectH, openW);
@@ -1514,7 +1517,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     S.times.drawMs = tLabel0 - tDraw0;
     if (perfHooks) perfHooks.startSpan(spanLabels);
     try {
-      names.look(cam, rectW, rectH, start ? start.VP : null, printed() && torusUnfold.shape.opens && (torusUnfold.t < 1 || torusUnfold.tile > 0) ? sheetOnScreen(torusUnfold, cam, rectW, rectH, openW) : null);
+      // (a sheet that a hand slides was elsewhere as the shutter opened, and the signs on it with it)
+      const onSheet = printed() && torusUnfold.shape.opens && (torusUnfold.t < 1 || torusUnfold.tile > 0), sheetAs = (lay) => (onSheet && lay ? sheetOnScreen(lay, cam, rectW, rectH, openW) : null);
+      names.look(cam, rectW, rectH, start ? start.VP : null, sheetAs(torusUnfold), sheetAs(slides?.lying(slides.steps)));
       names.place(S.pose.named || S.pose, S.deco, radius, S.pose.named?.shade?.() ?? shade, moving || smeared);
       S.times.labelMs = performance.now() - tLabel0;
     } finally {

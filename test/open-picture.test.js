@@ -91,7 +91,8 @@ test('where a hand has slid the open tile, the picture holds all the copies that
         assert.ok(more < 1.7, `${words}: ${more.toFixed(2)} of the screen's pixels to one of the picture`);
       }
     }
-    assert.ok(laid >= 1 && laid <= 8, `${name}: laid anew ${laid} times on three units of the way`);
+    // (and where the tile lies beside the middle of the pattern the way to the pane's middle turns, too)
+    assert.ok(laid >= 1 && laid <= 16, `${name}: laid anew ${laid} times on three units of the way`);
   }
   assert.ok(asked > 25, `${asked} places in the middle of the pane`);
 });

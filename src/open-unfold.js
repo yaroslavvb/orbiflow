@@ -46,7 +46,7 @@ import { cloneState } from './tree.js';
 import { wrapPi } from './gl-math.js';
 import { ORIGIN, rot, unitPt } from './hyp.js';
 import { seenFar } from './disc-pole.js';
-import { COPIES_S, SETS_OFF, flatCamera, flatCopies, secondsOf, setOff } from './open-flat.js';
+import { COPIES_S, SETS_OFF, flatCamera, flatCopies, secondsOf, setOff, slidAway } from './open-flat.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -364,5 +364,5 @@ export function openShape(model, w, same = true, pole = 1, hand = null) {
   const paneMiddle = (mid) => (mid ? apply(o.plane.inv(near), mid) : [-near[6], -near[7], near[8]]);
   if (H) return { ...shape, view: near, whole: (mid) => (o.left ? o.copies : o.copies.about(paneMiddle(mid))), net: (mid) => (o.left ? null : o.copies.net(paneMiddle(mid))), camera: (tile) => discView(goes, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, goes[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, beyond: (mid) => beyondAt(o, paneMiddle(mid)) };
   if (S) return { ...shape, view: near, camera: (tile) => globeView(goes, ease(tile / LANDS[-1])) };
-  return { ...shape, view: near, camera: flatCamera(o.size, goes, turn, !!o.left) };
+  return { ...shape, view: near, camera: flatCamera(o.size, goes, turn, !!o.left), ...(hand && { whole: () => slidAway(o.copies, near) }) };
 }
