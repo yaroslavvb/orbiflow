@@ -14,7 +14,7 @@ function addressOf(m, more = {}) {
   const viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
   return fullAddress({ m, viewOf, fresh: { key: '', v: '', g: '' }, L: build(viewOf()), chartKind: 'disc', print: { kind: 'chain', theta: [] }, patZoom: 1, viewOffset: [0, 0], stageView: EYE, eye0: EYE, sel: [], mainTab: 'pattern', defaultTabOf: () => 'pattern', decomposing: false, playPath: null, ...more });
 }
-const opened = (words) => { const m = decode(words), { inks3 } = lookOf('#' + words, m, OPTS); if (inks3) m.st.colorPerm = inks3; return m; };       // (src/page-load.js, load)
+const opened = (words) => { const m = decode(words), { colorPerm } = lookOf('#' + words, m, OPTS); if (colorPerm) m.st.colorPerm = colorPerm; return m; };       // (src/page-load.js, load)
 const slide = (m, M) => { m.st.view = mul(M, m.st.view); refreshView(m); settle(m); };
 /** The colour that each of eighty places of the picture has. */
 function inksOf(m) { const domain = baseFluidDomain(m), T = picToDomMatrix(m, domain); return Array.from({ length: 80 }, (_, k) => foldPoint(domain, apply(mul(T.M, mul(rot(2.4 * k), tx(0.04 * k + 0.011))), [0, 0, 1]), 48, T.colorPerm).colorId).join(''); }
@@ -45,7 +45,7 @@ test('and one made while a hand has slid the open tile has those of before it, f
 });
 
 test('what is no order of three colours is not taken, nor any of a surface that has none', () => {
-  for (const dp of ['', '012345', '011', '333', 'abc', '01']) assert.equal(lookOf(`#k=*238c&dp=${dp}`, makeModel('*238c'), OPTS).inks3, null, dp);
-  assert.deepEqual(lookOf('#k=*238c&dp=201', makeModel('*238c'), OPTS).inks3, [2, 0, 1]);
-  for (const sig of ['3333', '442', '532', '23']) assert.equal(lookOf(`#k=${sig}&dp=201`, makeModel(sig), OPTS).inks3, null, sig);
+  for (const dp of ['', '012345', '011', '333', 'abc', '01']) assert.equal(lookOf(`#k=*238c&dp=${dp}`, makeModel('*238c'), OPTS).colorPerm, null, dp);
+  assert.deepEqual(lookOf('#k=*238c&dp=201', makeModel('*238c'), OPTS).colorPerm, [2, 0, 1]);
+  for (const sig of ['3333', '442', '532', '23']) assert.equal(lookOf(`#k=${sig}&dp=201`, makeModel(sig), OPTS).colorPerm, null, sig);
 });

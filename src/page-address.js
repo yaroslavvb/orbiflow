@@ -233,7 +233,7 @@ export function lookOf(hash, model, opts) {
     zoom: Number.isFinite(zv) && zv > 0 ? zv : 1,                             // (its chart's own ends: page-load.js, openZoom)
     viewOffset: pan.length === 2 && pan.every(x => Math.abs(x) < (model.kind === 'H' ? 1e12 : 1e4)) ? pan : [0, 0],
     deep,
-    inks3: model.st?.colorPerm && /^(?:012|021|102|120|201|210)$/.test(q.get('dp') || '') ? [...q.get('dp')].map(Number) : null,
+    colorPerm: model.st?.colorPerm && /^(?:012|021|102|120|201|210)$/.test(q.get('dp') || '') ? [...q.get('dp')].map(Number) : null,
     sphereChart: sphereChartOf(hash, sphereSubtype(model)),
     ball: model.kind === 'E' ? ballOf(q.get('ball')) : null,
     named: prints.includes(q.get('print')),
