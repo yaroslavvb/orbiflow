@@ -122,18 +122,18 @@ const folds = () => [
 ];
 /**
  * A hand on what Unfold has laid open, which is the Pattern's from the flat tile on (page-open-hand.js): a stroke and its run, the other hands of that screen, a key, home by 0; a stroke among the copies
- * while the thumb goes on, and the thumb back into the fold; a stroke on the way to the end, another chart there, and back.
+ * while the thumb goes on, and the thumb back into the fold; a hand that was down on the figure before the tile lay flat; a stroke and another chart on the way to the end, and there, and back.
  */
-const laidOpen = (type = 'mouse', others = []) => {
+const laidOpen = (chart, type = 'mouse', others = []) => {
   const at = (act, i, more = {}) => ({ act, x: 0.45 + 0.02 * i, y: 0.5 - 0.01 * i, type, ...more }), moves = (from) => Array.from({ length: 4 }, (_, i) => at('move', from + i));
+  const thumb = (f) => ({ act: 'range', on: '#unf-range', f }), to = (j) => run(`o.unfold.to(${j})`, 8), play = (way, n) => run(`o.unfold.play(${quoted(way)})`, n);
   const slides = Array.from({ length: 8 }, () => ({ act: 'wheel', x: 0.45, y: 0.5, dx: -24, dy: 9 }));
   const pair = [at('down', -4, { id: 7 }), at('down', 4, { id: 8 }), ...Array.from({ length: 8 }, (_, i) => at('two', i / 2, { apart: 0.08 + 0.01 * i })), at('up', -4, { id: 7 }), at('up', 8, { id: 8 })];
   return [
-    mark('laid open'), ...run('o.unfold.to(0.5)', 8), ...drag(0.12, 0.05, 6, type), ...rest(30), ...(type === 'touch' ? pair : slides), ...rest(30), ...others,
-    ...key('+', 12), ...key('0', 50), ...run('o.unfold.to(0.75)', 8), ...drag(-0.3, 0.08, 6, type), ...rest(4),
-    at('down', 0), ...moves(1), { act: 'range', on: '#unf-range', f: 0.86 }, ...moves(5), at('up', 9), ...rest(12),
-    ...range('#unf-range', [0.7, 0.56, 0.3]), ...rest(70), ...run('o.unfold.to(0.9)', 8), ...drag(0.1, 0.1, 6, type),
-    ...run('o.unfold.play("pattern")', 60), ...run('o.nextView()', 30), ...run('o.nextView()', 6), ...drag(0.1, -0.05, 6, type), ...run('o.unfold.play("surface")', 90), ...run('o.unfold.close()', 14),
+    mark('laid open'), ...to(0.5), ...drag(0.12, 0.05, 6, type), ...rest(30), ...(type === 'touch' ? pair : slides), ...rest(30), ...others, ...key('+', 12), ...key('0', 50),
+    ...to(0.75), ...drag(-0.3, 0.08, 6, type), ...rest(4), at('down', 0), ...moves(1), thumb(0.86), ...moves(5), at('up', 9), ...rest(12), ...range('#unf-range', [0.7, 0.56, 0.3]), ...rest(70),
+    at('down', 0), ...moves(1), thumb(0.44), ...moves(5), thumb(0.6), ...moves(1), ...rest(3), at('up', 5), ...rest(20),
+    ...to(0.9), ...drag(0.1, 0.1, 6, type), ...run(`o.setChart(${quoted(chart)})`, 12), ...play('pattern', 60), ...run('o.nextView()', 30), ...drag(0.1, -0.05, 6, type), ...play('surface', 90), ...run('o.unfold.close()', 14),
   ];
 };
 const catalogue = () => [
@@ -339,9 +339,9 @@ export const TOURS = [
   tour('folding views', '#k=3333&print=chain', folds()),
   tour('folding views of a pillow', '#k=2222&print=chain', folds()),
   tour('folding views of a torus', '#k=o&print=jets', folds()),
-  tour('a hand on what Unfold lays open', '#k=3333&print=quotient&tab=surface&unf=0.5', laidOpen()),
-  tour('a hand on the plane that Unfold lays open', '#k=442&print=pebbles&tab=surface&unf=0.5', laidOpen('touch'), { device: 'ipad-chrome' }),
-  tour('a hand on the ball that Unfold lays open, in Safari', '#k=532&tab=surface&coat=plane&unf=0.5', laidOpen('mouse', twist()), { safari: true }),
+  tour('a hand on what Unfold lays open', '#k=3333&print=quotient&tab=surface&unf=0.5', laidOpen('band')),
+  tour('a hand on the plane that Unfold lays open', '#k=442&print=pebbles&tab=surface&unf=0.5', laidOpen('riemann', 'touch'), { device: 'ipad-chrome' }),
+  tour('a hand on the ball that Unfold lays open, in Safari', '#k=532&tab=surface&coat=plane&unf=0.5', laidOpen('stereo', 'mouse', twist()), { safari: true }),
   // the page around the picture
   tour('catalogue', '', catalogue()),
   tour('information', '#k=3333', information(), { theme: 'light' }),

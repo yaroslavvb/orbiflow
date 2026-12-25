@@ -1,7 +1,7 @@
 import { section, errors, ok } from '../harness.mjs';
 import { pick } from '../../lib/devices.mjs';
 import { steppedAt } from '../helpers/stepped-at.mjs';
-import { PLANES, apply } from '../../../src/three-planes.js';
+import { PLANES, apply, mul } from '../../../src/three-planes.js';
 
 // Asked on Thu 24 Dec 2026, 22:32, whether from the flat tile of Unfold on a drag should slide the picture, as it does at the end, he typed: "Slide it". Until then no hand moved anything there.
 // The class: every kind of surface, from its tile to its pattern, under every hand there is, in a print that is a rule, in one that is a picture, in one that flows, and under Plain. Each of them is in the
@@ -21,10 +21,10 @@ export const prepare = (page) => page.evaluate(() => {
   const box = () => S.canvas.getBoundingClientRect();
   // (where the picture has its middle with no hand in it. On the plane a hand takes that along)
   H.middle = () => { const b = box(), o = S.spot([0, 0]); if (o && !H.told?.hand) H.mid = [b.left + o.x, b.top + o.y]; return H.mid; };
-  // (spots: where the stage has three places of the flat picture, px of the window. by: what the hand has done, as the stage was told it)
+  // (spots: where the stage has three places of the flat picture, px of the window. by: what the hand has done with the Pattern, as the stage was told it; eye: where the eye's own way has the tile by now, and goes: where the Pattern had it)
   H.stands = () => {
     const b = box(), f = H.told, kind = O.model().kind, spots = [[0, 0], [1, 0], [0, 1]].map((p) => S.spot(p)).map((s) => s && [b.left + s.x, b.top + s.y]);
-    return { kappa: { H: 1, E: 0, S: -1 }[kind], pole: f?.shape?.pole ?? 1, by: Array.from(f?.hand?.by ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]), spots, zoom: O.state().zoom, level: O.disc.euclidSubtype === 'frieze', none: !f?.hand, moving: O.disc.moving(), view: Array.from(O.model().st.view) };
+    return { kappa: { H: 1, E: 0, S: -1 }[kind], pole: f?.shape?.pole ?? 1, by: Array.from(f?.hand?.by ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]), eye: kind === 'H' && f?.shape?.goes ? [f.shape.camera(f.tile), f.shape.goes].map((M) => Array.from(M)) : null, spots, zoom: O.state().zoom, level: O.disc.euclidSubtype === 'frieze', none: !f?.hand, moving: O.disc.moving(), view: Array.from(O.model().st.view) };
   };
   const send = (el, type, [x, y], more) => { H.down = type !== 'pointerup'; el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, ...more })); };
   /** One pointer along `way`, a place in each frame; then held for so many. */
@@ -83,7 +83,8 @@ export const prepare = (page) => page.evaluate(() => {
 });
 export const frames = (page, n) => page.evaluate((n) => window.__step.frames(n).then(() => 0), n);
 export const hand = (page, what, ...a) => page.evaluate(([what, a]) => window.__hand[what](...a), [what, a]);
-export const stands = (page) => hand(page, 'stands');
+/** (by, from here on: what has become of the picture as it is seen. In the hyperbolic plane that is the Pattern through the rest of the eye's own way: printed-unfold.js, eyeLeft) */
+export const stands = async (page) => { const s = await hand(page, 'stands'); return s.eye ? { ...s, by: mul(mul(s.eye[0], PLANES[1].inv(s.eye[1])), s.by) } : s; };
 const unfold = (page, what, ...a) => page.evaluate(([what, a]) => { window.orbiflow.unfold[what](...a); }, [what, a]);
 /** The way of Unfold at that place, all of its opening made, and the picture at rest there. */
 export async function lies(page, j) {
