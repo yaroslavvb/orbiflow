@@ -1478,7 +1478,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.awaiting = () => !glFailed && !veiled && !gl.isContextLost() && (awaited || (dirty && !(ball && (printed() ? printPass : !ruled() || skinPatch))));
   S.wheeling = () => wheeling || !!run || smeared;
   S.setPose = (pose, deco, opts = null) => { S.pose = pose; if (deco) S.deco = deco; meshDirty = true; if (!opts || !opts.defer) request(); };
-  S.setTheme = (t) => { Object.assign(S.theme, t); meshDirty = true; request(); };
+  // (and a body that stays on the card has its lines in the colours of before: the dashes of an arc kept those of the night by day, till Thu 24 Dec 2026)
+  S.setTheme = (t) => { Object.assign(S.theme, t); laidBody = null; meshDirty = true; request(); };
   /** The handles' cuffs come (on) or go, in CUFF_MS; at once with `now`. S.cuff(): how far they are out, and where they are going. */
   S.setCuff = (on, now = false) => {
     const to = on ? 1 : 0;
