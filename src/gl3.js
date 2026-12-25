@@ -710,12 +710,28 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (a printed surface with handles has one body at all its Lengths and Twists, double-mesh.js: while a slider moves the
   // pattern on it, it stays on the card as it is)
   let laidBody = null, laidLit = '';
+  /** ... but for what comes last in the mesh, the line and the beads of a Twist (gl3-figure.js, again): they go with the slider, and are a thousand points by themselves. */
+  function layAgain(printed) {
+    const from = fig.again(S.deco || {}, S.theme, { printed });
+    if (!from) return;
+    const { pn, pi, pverts, pidx } = fig, tail = (target, buf, data, at, count, cap) => {
+      if (count > cap) return uploadDynBuf(target, buf, data, count, cap);
+      gl.bindBuffer(target, buf);
+      if (count > at) gl.bufferSubData(target, 4 * at, data, at, count - at);
+      return cap;
+    };
+    gl.bindVertexArray(pvao);
+    pvbCap = tail(gl.ARRAY_BUFFER, pvb, pverts, 12 * from.pn, 12 * pn, pvbCap);
+    if (3 * pn > prevPvbCap) { if (prevPverts.length < 3 * pn) prevPverts = new Float32Array(6 * pn); prevPvbCap = uploadDynBuf(gl.ARRAY_BUFFER, prevPvb, prevPverts, 3 * pn, prevPvbCap); }
+    pibCap = tail(gl.ELEMENT_ARRAY_BUFFER, pib, pidx, from.pi, pi, pibCap);
+    gl.bindVertexArray(null);
+  }
   function rebuildMesh(coarseMesh = false) {
     meshDirty = false;
     meshBuiltCoarse = !!coarseMesh;
     const printed = closedPrint(torusUnfold), body = (printed && printed.id === S.pose?.model && printed.mesh.at(1).body) || null;
     const lit = S.pose?.named?.lit ?? '';                                   // (the lines of what he has chosen on a shape that is cut: page-body.js)
-    if (body && body === laidBody && lit === laidLit) return;
+    if (body && body === laidBody && lit === laidLit) { layAgain(printed); return; }
     laidBody = body; laidLit = lit;
     if (fig.pn > 0 && cachedBallDraws.length > 0) {
       snapshotPrevMesh(topologyNow());
@@ -1022,11 +1038,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // during the exposure, so replaying it later can give a different path.
   const exposureVP = Array.from({ length: MOST }, () => new Float32Array(16));
   /**
-   * How far what is drawn over a printed figure stands out of its sheet, css px: the lines along the edges of one that opens by half their width, a mirror's rim by as much as it is thick. Its sheet alone said where
+   * How far what is drawn over a printed figure stands out of its sheet, css px: the lines along the edges of one that opens by half their width, a mirror's rim by as much as it is thick, and the beads of a Twist by as much as they are. Its sheet alone said where
    * things go in a turn, and so that part of a line stood there as six sharp copies, one for each moment of the exposure (found Thu 24 Dec 2026, by the check of a drag beside the light of 72 sharp pictures).
    */
   function standsOut() {
-    const { t, tile, shape } = torusUnfold ?? {}, rim = shape && (shape.opens ? shape.rails && t > 0 : shape.rims || fig.linesFrom >= 0) ? (RAIL * S.figurePx() * rectH) / Math.max(1, canvas.height) / Math.max(1e-6, radius) : 0;
+    const { t, tile, shape } = torusUnfold ?? {}, rim = shape && (shape.opens ? shape.rails && t > 0 : shape.rims || fig.linesFrom >= 0) ? (Math.max(RAIL, fig.proud) * S.figurePx() * rectH) / Math.max(1, canvas.height) / Math.max(1e-6, radius) : 0;
     const line = shape?.edges && (t < 1 || tile > 0) ? EDGE.own / 2 : 0;
     return rim || line ? 1 + Math.max(rim, line) : 0;
   }

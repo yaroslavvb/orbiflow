@@ -19,6 +19,9 @@ import { coursesOf, CUFF, fromRims, GAP, hitOn, numbersOn } from './body-cut.js'
 import { openingOf } from './body-spread.js';
 import { evenCuffs } from './body-cuffs.js';
 import { coarse, dashed } from './body-draw.js';
+import { createTwists, twistsAt } from './body-twist.js';
+import { HOME_EYE } from './round-plate.js';
+import { axesOf, viewOf } from './turn.js';
 import { createRest, keep, whole as atOnce } from './in-steps.js';
 import { doCut, makeModel } from './model.js';
 import { wornShape } from './skin-sheet.js';
@@ -148,6 +151,8 @@ function parted(mesh, way) {
   return { ...mesh, X: Float64Array.from(X), N: Float64Array.from(N), Q: Float64Array.from(Q), twin: Int32Array.from(twin), corner: Int32Array.from(corner), tri: T, n, node, sides: copies.map((its, s) => ({ c: 1, s, key: 'c1', other: 1 - s, rim: line.map((a) => its.get(a)) })) };
 }
 
+/** Where the home eye is, as the closed shape has it. */
+const homeEye = ({ start }) => { const own = axesOf(start), { e } = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)); return [own.r, own.u, own.e].map((v) => v[0] * e[0] + v[1] * e[1] + v[2] * e[2]); };
 const cuts = new Map();
 /** Which line of the pillow the cut of this mark is. (About two of its cone points it is the same as about the other two) */
 const lineOf = ([, , c, d]) => { const s = c < 0 || (c === 0 && d < 0) ? -1 : 1; return `${s * c || 0},${s * d || 0}`; };
@@ -166,7 +171,7 @@ function* cutBy(mark, pause) {
   // (a point that the cuffs' edges have made is on no rim)
   const node = Int32Array.from(edge.twin, (t, i) => (i < halves.n ? halves.node[i] : t)), band = edge.side.map((s, j) => (s > 0 ? -1 : halves.side[edge.from[j]] > 0 ? 0 : 1)), order = band.map((_, j) => j).sort((p, q) => band[p] - band[q] || p - q);
   const cut = {
-    X: edge.X, N: edge.N, Q: edge.Q, n: edge.n, twin: edge.twin, corner: edge.corner, node, wide, gap: GAP, cuts: [1], ref: { st: { cuts: { 1: {} } } }, base: { size: base.size, middle: base.middle, sheet: base.sheet },
+    X: edge.X, N: edge.N, Q: edge.Q, n: edge.n, twin: edge.twin, corner: edge.corner, node, wide, gap: GAP, cuts: [1], ref: { st: { cuts: { 1: {} } } }, base: { size: base.size, middle: base.middle, sheet: base.sheet }, line: [mark[2], mark[3]],
     tri: Uint32Array.from(order.flatMap((j) => [edge.tri[3 * j], edge.tri[3 * j + 1], edge.tri[3 * j + 2]])), facet: Int32Array.from(order, (j) => edge.facet[j]), band: Int8Array.from(order, (j) => band[j]), sides: halves.sides,
   };
   let from = 0;
@@ -175,6 +180,8 @@ function* cutBy(mark, pause) {
   const D = yield* (yield* openingOf(cut, yield* coursesOf(cut, pause), pause))([0], GAP * base.size, pause);
   yield* evenCuffs(cut, D, 1, pause);
   cut.open = { D, piece: Uint8Array.from(order, (j) => (halves.side[edge.from[j]] > 0 ? 0 : 1)) };
+  cut.twists = createTwists(cut, homeEye(base.worn));
+  yield* cut.twists.ready(pause);
   return keep(cuts, word, cut);
 }
 /** The closed curve f = 0 on the mesh, its triangles in turn: { tri, at: the shares of each one's corners where the curve comes into it }; null where there is none. */
@@ -330,6 +337,14 @@ export function* makingPillow(model, pause) {
     return dashed(Array.from({ length: n + 1 }, (_, k) => { const j = loop.tri[k % n], w = 3 * (k % n); return [0, 1, 2].map((q) => { let x = 0; for (let c = 0; c < 3; c++) x += loop.at[w + c] * pos[3 * tri[3 * j + c] + q]; return x; }); }), size);
   }
 
+  /** What is seen of the cut's Twist (body-figure.js, twists): either half takes half of it, for the print slides alike all over the pillow. */
+  let twisted = null;
+  function twists(c) {
+    const { tw = 0 } = latest.st, line = String(c) === '1', word = `${step}|${line}|${ajar}|${tw}`;
+    if (twisted?.word === word && twisted.of === cut) return twisted;
+    return (twisted = { word, of: cut, ...(cut.twists ? twistsAt(cut.twists, cut, pos, [{ c: 1, tw, shares: [0.5, 0.5], out: apart * ajar, line }]) : { lines: [], beads: [] }) });
+  }
+
   /** The cut about these two ends, made ready while he looks at the loop. */
   function* foresee(now, [a, b]) {
     const before = { ...now, st: { ...now.st } }, next = { ...before };
@@ -346,7 +361,7 @@ export function* makingPillow(model, pause) {
   }
 
   const figure = {
-    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, arcs: () => [], choose() {}, after, foresee, whole, formOf,
+    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, arcs: () => [], twists, choose() {}, after, foresee, whole, formOf,
     fits: (now) => isPillow(now) && [...now.st.pair, ...now.st.other].join() === [...latest.st.pair, ...latest.st.other].join(),
     get step() { return step; }, get apart() { return apart; }, get moving() { return !!way; }, get cuts() { return open ? [1] : []; }, get cut() { return cut; },
   };
