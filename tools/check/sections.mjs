@@ -350,5 +350,7 @@ export const FILES = [
   'pane/a-moving-picture-has-the-light-and-the-lines-of-the-one-at-rest.mjs',
   'unfold/zip-landing.mjs',
   'unfold/zip-corners.mjs',
+  'unfold/past-the-waist-of-a-funnel-there-is-nothing.mjs',
+  'unfold/what-stands-on-the-figure-is-what-opens.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);
