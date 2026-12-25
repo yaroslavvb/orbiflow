@@ -7,7 +7,7 @@ import { PLANES, apply, mul } from '../../../src/three-planes.js';
 // The class: every kind of surface, from its tile to its pattern, under every hand there is, in a print that is a rule, in one that is a picture, in one that flows, and under Plain. Each of them is in the
 // rows below, and each hand on each of the three planes; not all their products. What is asked of each row:
 //   the place under the hand stays under it, to a px and a half: by where the stage says that its picture stands, and for one finger or a mouse by the pixels round it as well;
-//   a swipe runs on the way that it went, comes to rest, and leaves something of the surface in sight;
+//   a swipe runs on the way that it went and comes to rest, and however strong it was the middle of the pane has something of the surface;
 //   0 (on a touch screen a second tap at once) takes it home: the picture that lay there before the hand; so does the way back, and the closed figure is the one that was opened;
 //   a hair before the end the stage's picture is the one that the Pattern has at the end;
 //   no address is written while it moves, and nothing goes wrong.
@@ -78,8 +78,8 @@ export const prepare = (page) => page.evaluate(() => {
     for (let v = 0; v <= 2; v++) for (let u = 0; u <= 2; u++) { let e = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) e += (A.at(i, j) - B.at(i + u, j + v)) ** 2; least = Math.min(least, e); }
     return least / Math.max(1, all);
   };
-  /** How much of the pane the stage has something on. */
-  H.inSight = () => { S.render(performance.now()); const w = 200, h = Math.round((w * S.canvas.height) / S.canvas.width); cv.width = w; cv.height = h; g.clearRect(0, 0, w, h); g.drawImage(S.canvas, 0, 0, w, h); const { data: d } = g.getImageData(0, 0, w, h); let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++; return n / (w * h); };
+  /** How much of the pane's middle, 90 px about where the picture has its own with no hand in it, the stage has something on. */
+  H.inSight = () => { const [x, y] = H.middle(), b = box(), k = S.canvas.width / b.width, n = 60; S.dropLast?.(); S.render(performance.now()); cv.width = cv.height = n; g.clearRect(0, 0, n, n); g.drawImage(S.canvas, (x - b.left - 90) * k, (y - b.top - 90) * k, 180 * k, 180 * k, 0, 0, n, n); const { data: d } = g.getImageData(0, 0, n, n); let on = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) on++; return on / (n * n); };
 });
 export const frames = (page, n) => page.evaluate((n) => window.__step.frames(n).then(() => 0), n);
 export const hand = (page, what, ...a) => page.evaluate(([what, a]) => window.__hand[what](...a), [what, a]);
@@ -167,16 +167,18 @@ async function stroke(page, still, mouse) {
   await page.evaluate(() => window.__step.frame(window.__hand.lift).then(() => 0));
   await frames(page, 20);
   // a swipe back across, and let go of as it goes
-  const start = await stands(page), held = placeAt(start, to), quick = Array.from({ length: 6 }, (_, i) => [to[0] - 11 * i, to[1] + 7 * i]);
+  const start = await stands(page), held = placeAt(start, to), quick = Array.from({ length: 6 }, (_, i) => [to[0] - 11 * i, to[1] + (start.level ? 0 : 7 * i)]);
   await hand(page, 'stroke', quick, { mouse });
-  const let_go = pxOf(await stands(page), held);
+  const left = pxOf(await stands(page), held);
   await frames(page, 10);
-  const later = pxOf(await stands(page), held), runs = (later[0] - let_go[0]) * -11 + (later[1] - let_go[1]) * 7;
-  await frames(page, 170);
+  const later = pxOf(await stands(page), held), runs = (later[0] - left[0]) * -11 + (later[1] - left[1]) * 7;
+  if (!(runs > 0 && apart(later, left) > 4)) bad.push(`let go of in a swipe it went ${apart(later, left).toFixed(1)} px on${runs > 0 ? '' : ', another way'}`);
+  // two strong ones the same way: the run of each alone is longer than the pane is wide
+  for (let k = 0; k < 2; k++) { await hand(page, 'stroke', Array.from({ length: 6 }, (_, i) => [at[0] + 110 - 44 * i, at[1] + (start.level ? 0 : 16 * i)]), { mouse }); await frames(page, 50); }
+  await frames(page, 130);
   const a = await stands(page); await frames(page, 12); const b = await stands(page), sight = await hand(page, 'inSight');
-  if (!(runs > 0 && apart(later, let_go) > 4)) bad.push(`let go of in a swipe it went ${apart(later, let_go).toFixed(1)} px on${runs > 0 ? '' : ', another way'}`);
-  if (a.moving || b.moving || a.by.some((v, i) => Math.abs(v - b.by[i]) > 1e-9)) bad.push('it does not come to rest');
-  if (!(sight > 0.02)) bad.push('nothing of the surface is left in sight');
+  if (a.moving || b.moving || !b.by.every((v, i) => Math.abs(v - a.by[i]) <= 1e-9)) bad.push('it does not come to rest');
+  if (!(sight > 0.1)) bad.push(`two strong swipes, and of the middle of the pane ${(100 * sight).toFixed(0)} % has something of it`);
   return bad.join(', ');
 }
 
@@ -223,7 +225,7 @@ async function goThrough(rows) {
       }
     } finally { await ctx.close(); }
   }
-  ok(bad.length === 0, 'the place under the hand stays under it, a swipe runs on and rests, and the surface stays in sight', bad.length ? bad.join('; ') : `(${said.join('; ')})`);
+  ok(bad.length === 0, 'the place under the hand stays under it, a swipe runs on and rests, and after two strong ones the surface is still there', bad.length ? bad.join('; ') : `(${said.join('; ')})`);
   ok(home.length === 0, '0, or a second tap at once, takes it home, and so does the way back: the closed figure is the one that was opened', home.join('; '));
   if (rows.some(([, more]) => !/print=jets|coat=plane/.test(more))) ok(end.length === 0, 'at the end the Pattern has the picture that the hand has made on the way', end.join('; '));
   ok(wrote.length === 0, 'no address is written while it moves', wrote.join('; '));
