@@ -63,12 +63,12 @@ function fillEmpties(h, laid) {
     if (s.poled) h.fill(s.pole, 'evenodd');
   });
 }
-/** And its outline. */
-function strokeEdges(h, laid, dark) {
+/** And its outline. (finer: a part of a picture that the Surface wears has so many px to one of that picture's, disc.js, setPart) */
+function strokeEdges(h, laid, dark, finer = 1) {
   h.lineJoin = 'round'; h.lineCap = 'round';
   eachPaths(laid, (s) => {
     if (!(s.line > 0)) return;
-    h.strokeStyle = tint(dark, (dark ? 0.42 : 0.5) * s.line); h.lineWidth = 0.75 + 0.25 * s.line;
+    h.strokeStyle = tint(dark, (dark ? 0.42 : 0.5) * s.line); h.lineWidth = (0.75 + 0.25 * s.line) * finer;
     if (s.both) h.stroke(s.both);
     if (s.edge) h.stroke(s.edge);
   });
@@ -358,7 +358,7 @@ export function createClocksPaint(canvas) {
         g.fill(dotsV[b]);
       }
     }
-    if (kept) g.drawImage(over, 0, 0, W, H); else strokeEdges(g, laid, dark);
+    if (kept) g.drawImage(over, 0, 0, W, H); else strokeEdges(g, laid, dark, pr.finer);
     if (clipDisc) g.restore();
     if (onScreen) laid.frames++;
     return kept;

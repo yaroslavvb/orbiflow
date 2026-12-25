@@ -900,6 +900,23 @@ test('sphere-gl: deep in a globe the picture comes from a window of its own, cut
   }
 });
 
+test('sphere-gl: what the Surface wears of a ball, and a finer part of it, comes from such a window too: it holds all of the ball that the picture shows, and is as fine as the picture', () => {
+  // (read off the cube, whose faces have 512 px, a part of 532 that a hand had brought near had one of theirs for twenty of its own: the parts were there, and nothing was sharper for them. No test asked that until Fri 25 Dec 2026)
+  const { W, H, dpr } = LAPTOP, R = LAPTOP.Rpx;
+  for (const sphereChart of ['projdisc', 'lambert']) for (const [k, dx, dy] of [[5, 0, 0], [8, 1.2, -0.9], [12, -4.5, 3], [16, 0, 6]]) {
+    const Rpx = R * k, cx = W / 2 + dx * R, cy = H / 2 + dy * R, f = cardPass().frame({ sphereChart, zoom: k, Rpx, cx, cy, worn: true }), says = `${sphereChart}, ${k} times as large, its middle ${dx}, ${dy} beside`;
+    assert.ok(f.draws.some((d) => d.kind === 'zoomPatch'), says); const drawn = f.draws.find((d) => d.kind === 'chartRest' || d.kind === 'rest'), b = drawn.u.get('uZoomBasis'), mid = [b[2], b[5], b[8]], tan = 1 / drawn.u.get('uZoomInvTan'), viewT = transpSO3(VIEW), cyUp = H - cy;
+    assert.equal(drawn.u.get('uZoomOn'), 1, says);
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+      const u = ((i / 8) * W - cx) / Rpx, v = ((j / 8) * H - cyUp) / Rpx, r = u * u + v * v, p = sphereChart === 'projdisc' ? [2 * u, 2 * v, 1 - r].map((c) => c / (1 + r)) : [2 * u * Math.sqrt(Math.max(0, 1 - r)), 2 * v * Math.sqrt(Math.max(0, 1 - r)), 1 - 2 * r]; if (r > 1) continue;
+      const q = [0, 1, 2].map((c) => viewT[3 * c] * p[0] + viewT[3 * c + 1] * p[1] + viewT[3 * c + 2] * p[2]), far = Math.acos(Math.min(1, q[0] * mid[0] + q[1] * mid[1] + q[2] * mid[2]));
+      assert.ok(Math.tan(far) <= tan * (1 + 1e-6), `${says}: the place ${i}, ${j} of it lies ${far} from the window's middle, and that goes ${Math.atan(tan)} round`);
+    }
+    // (px of the picture to the ball's radian in its middle, and px of the window there)
+    const has = (Rpx * dpr) / 2, window = f.info.effectiveFaceSize / 2; assert.ok(window > 0.55 * has, `${says}: ${window.toFixed(0)} px to the radius, and the picture has ${has.toFixed(0)}`);
+  }
+});
+
 test('Peirce chart Play pan preserves finite S^2 mapping and conformal scale across all spherical orbifolds', async () => {
   const { PEIRCE_PERIOD, peirceToS2, peirceConformalScale, wrapPeircePan } = await import('../src/sphere-chart.js');
   const { panPeirce } = await import('../src/sphere.js');

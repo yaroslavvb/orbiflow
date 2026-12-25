@@ -89,9 +89,9 @@ function drawWeavePass(ctx, frame, ls, maxMul, passes, skipHyp = null) {
 }
 
 function drawPlainWeaveLayer(ctx, frame) {
-  const { weave, isEuclid, scaleE, sharpLinear, edgeRgb, hiCol } = frame;
-  const eRimAdd = isEuclid ? 0.55 / Math.max(1e-6, scaleE) : 0;
-  const eGlowAdd = isEuclid ? 2.0 / Math.max(1e-6, scaleE) : 0;
+  const { weave, isEuclid, scaleE, finer, sharpLinear, edgeRgb, hiCol } = frame;
+  const eRimAdd = isEuclid ? (0.55 * finer) / Math.max(1e-6, scaleE) : 0;
+  const eGlowAdd = isEuclid ? (2.0 * finer) / Math.max(1e-6, scaleE) : 0;
   for (let gi = 0; gi < weave.length; gi++) {
     const g = weave[gi], ls = g && g.lines;
     if (!ls || !ls.length) continue;
@@ -107,7 +107,7 @@ function drawPlainWeaveLayer(ctx, frame) {
 
 function drawKagomeWeaveLayer(ctx, frame) {
   const {
-    weave, isEuclid, gap, scaleE, funnels, G, W, H,
+    weave, isEuclid, gap, scaleE, finer, funnels, G, W, H,
     sharpLinear, edgeRgb, gCol, hiCol, useBlur, travel, fboDpr,
   } = frame;
   const {
@@ -115,7 +115,7 @@ function drawKagomeWeaveLayer(ctx, frame) {
     kagEnx, kagEny, kagCellPool, kagCells,
   } = ctx;
 
-  const invScaleE = 1 / Math.max(1e-6, scaleE);
+  const invScaleE = finer / Math.max(1e-6, scaleE);
   const eRimAdd = isEuclid ? 0.55 * invScaleE : 0;
   const eHaloAdd = isEuclid ? 1.15 * invScaleE : 0;
   const eGlowAdd = isEuclid ? 2.0 * invScaleE : 0;

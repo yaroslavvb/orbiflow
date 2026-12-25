@@ -10,8 +10,10 @@
 //   S.frame(centre, radius, immediate)   what must stay in view (eased)
 //   S.render()                draw now;  S.resetView();  S.ok (false without WebGL2)
 //   S.setFine(k, canvas)      one of the sharp pictures that a figure at rest is read off (fine-coat.js); null gives back the k-th and all after it
+//   S.setPart(k, canvas, n)   the k-th of n finer parts of the picture that what lies open wears (open-picture.js, finerParts); null gives them all back;  S.wearParts()  all are there, and are worn: where they lie is told with the journey
 //   S.figurePx()              how many pixels of the canvas the figure's own radius has, as the eye stands
 //   S.whenLarger(px, fn)      fn is called once, when the figure is drawn with more of them than that
+//   S.whenAnew(fn)            fn is called when the card, which had lost all that it had of this stage, is there again: with none of the pictures of setFine and setPart
 //   S.side()                  the shorter side of the stage, CSS px
 //   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now, or, while a sheet covers it, as that goes (null for the unpainted surface)
 //   S.setSkin(rule, world)    the print as a rule (skin-print.js) in the tile's place (null: none); world: from the torus's own
@@ -65,7 +67,7 @@ import { cardIsBusy, turnsOf } from './first-draw.js';
 import { openCanvasBounds } from './open-space.js';
 import { boxOnItsWay, heldPlace, onItsWay } from './picture-place.js';
 import { createLastPicture, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
-import { TORUS_UNIT, fluidTile, createFineTiles, createTorusTile } from './gl3-torus-tile.js';
+import { TORUS_UNIT, fluidTile, createFineTiles, createFinerTiles, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
 import { createSkinWear } from './skin-shaders.js';
 import { skinStart } from './skin-print.js';
@@ -223,8 +225,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.getGpuMetrics = () => null;
   S.resetGpuMonitor = () => {};
   S.setTheme = (t) => { Object.assign(S.theme, t); };
-  S.setTorusTile = S.setSkin = S.setFine = S.keepLast = S.dropLast = () => {};
-  S.figurePx = S.side = () => 0; S.whenLarger = () => {};
+  S.setTorusTile = S.setSkin = S.setFine = S.setPart = S.wearParts = S.keepLast = S.dropLast = () => {};
+  S.figurePx = S.side = () => 0; S.whenLarger = S.whenAnew = () => {};
   S.card = () => '';
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
@@ -502,10 +504,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.dropLast = () => { letGo(); moves = null; request(); };
   let sharp = null;
   S.setFine = (k, picture) => { if (picture) { if (ensureGl()) (sharp ??= createFineTiles(gl)).put(k, picture); } else sharp?.drop(k); };
+  let finer = null;
+  S.setPart = (k, picture, n) => { if (picture) { if (ensureGl()) (finer ??= createFinerTiles(gl)).put(k, picture, n); } else finer?.drop(); };
+  S.wearParts = () => finer?.wear();
   S.figurePx = () => { ensureSize(); return (canvas.height / 2) * zoom * Math.cos(FOV / 2) / 1.02 / Math.max(1, 1 / Math.min(1, openW > 2 && rectH > 2 ? openW / rectH : canvas.width / Math.max(1, canvas.height))); };
   S.side = () => { ensureSize(); return Math.min(rectW, rectH); };
   let larger = null;
   S.whenLarger = (px, fn) => { larger = { px, fn }; };
+  const anew = [];
+  S.whenAnew = (fn) => { anew.push(fn); };
   function takeTile(source) {
     tileLate = null;
     if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
@@ -522,7 +529,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     request();
   };
   /** What the program that wears the print is told of it: the pixels of the picture being drawn to a CSS pixel, and the most that a line may be wide, which grows as the figure is brought near and does not shrink with it, as in the Pattern. */
-  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key), sharp, runs: fluidInk });
+  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key), sharp, finer, runs: fluidInk });
   // The figure's sheets that are no balls, coarse (gl3-mesh.js, shadeOf). One hides a point when it is nearer to the eye by
   // more than a corner's bead stands out of its own sheet.
   let shade = null;
@@ -650,7 +657,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.printSampling = () => {
     if (!(tileSide > 0) || wear?.on) return null;
     // (on the plane one repeat fills the picture, and of a flow that has as many texels as its sides are long: 1120 by 2520 of o. In the disc and on the globe the picture is of all of it, and square)
-    if (last?.lay?.frame.hand) { const { lies, frame } = last.lay; return { lies, frame, size: lies.kappa ? tileSide : tileWidth, high: lies.kappa ? tileSide : tileHeight }; }
+    if (last?.lay) { const { lies, frame } = last.lay; return { lies, frame, size: lies.kappa ? tileSide : tileWidth, high: lies.kappa ? tileSide : tileHeight }; }
     return cam && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0 ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide } : null;
   };
   /** css px of a world point, and its depth along the view; null behind the eye */
@@ -1966,6 +1973,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     asks = toAsk(); meshes = toMesh(); firsts = toDraw();
     pvbCap = prevPvbCap = pibCap = prevTopo = 0;
     meshDirty = tileDirty = viewSet = warm = true;
+    for (const fn of anew) fn();
     request();
   });
   // (it is told between the layout and the painting of one frame, and the stage draws in the next: where Unfold puts the scissors away, or a phone is turned, one picture stood drawn out)

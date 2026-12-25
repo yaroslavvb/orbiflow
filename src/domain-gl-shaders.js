@@ -14,6 +14,8 @@ export const DOMAIN_MAX_FOLD_STEPS = 56;
 
 /** How many features' bands the field holds, four to a texture: the surface of seven handles has fourteen. */
 export const BAND_MOST = 16;
+/** … and the lines of so many funnels' waists over them, in a finer part of a picture that the Surface wears. */
+export const CUFF_MOST = 8;
 /** The field's side: a band's edge is found between its texels, so it is sharp at any zoom (see bakeField). */
 export const BAND_FIELD_SIZE = 1024;
 
@@ -146,6 +148,8 @@ uniform vec3 uBand[${BAND_MOST}];       // of each: half its width in the plane'
 uniform vec3 uBandInk[${2 * BAND_MOST}];   // of each: its colour and its border's, in the atlas's light
 uniform float uBandLeast;  // the thinnest half width
 uniform float uBandOver;   // 1: the bands are laid over the atlas's picture, which has something beside them; 0: they stand for it
+uniform int uCuffs;        // the lines at the funnels' waists that lie over the bands (domain-cell.js, packCuffs), and of each the line, as funnelDist has it, and its ink, in the atlas's light
+uniform vec3 uCuff[${CUFF_MOST}], uCuffInk[${CUFF_MOST}];
 uniform vec4 uMirror;      // the mirrors' ink in the atlas's light and its strength, where their lines are drawn here (0: they are not)
 uniform int uLines;        // the thin lines' field: 0 none, 1 they lie under the atlas's picture, 2 over it
 uniform highp sampler2D uLineWay;   // the way to the nearest line, in the atlas's disc
@@ -290,6 +294,11 @@ void main() {
     float seen = uChart == 1 || uChart == 4 ? smoothstep(0.5, 0.75, 2.0 * uBandLeast * k) : uChart == 2 ? smoothstep(0.8, 1.6, k) : smoothstep(1.5, 3.0, k);
     vec4 b = bandsAt(uv, k, uBandLaw.w / (1.0 + q.z), qPic, dzDx, dzDy);
     c = mix(c, b + uBandOver * c * (1.0 - b.a), uBandLaw.y * seen);
+    for (int i = 0; i < uCuffs; i++) {
+      // (half of it is 0.8 px of the atlas: chain-gl-shaders.js, FUNNEL_CUFF_FS)
+      float off = abs(asinh(uCuff[i].z * q.z - dot(uCuff[i].xy, q.xy))) * k, wide = 0.8 * k * (1.0 + q.z) / uBandLaw.w;
+      c = mix(c, vec4(uCuffInk[i], 1.0), clamp(0.5 + (wide - off) * uDpr, 0.0, 1.0));
+    }
   }
   vec3 gCol = uBakeLinear > 0.5 ? uGroundLin : uGroundSrgb;
   if (uColorSym != 0 && c.a > 1e-4 && !(perm.x == 0 && perm.y == 1)) {

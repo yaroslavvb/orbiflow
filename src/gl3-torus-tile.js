@@ -1,5 +1,5 @@
 // gl3-torus-tile.js — the pattern's tile as the torus wears it: a texture copied from the pane's canvas or from the
-// fluid. And the sharp pictures of a figure at rest, one texture to each (fine-coat.js).
+// fluid. And the sharp pictures of a figure at rest, one texture to each (fine-coat.js); and the finer parts of what an open tile wears, all in one (open-picture.js, finerParts).
 
 import { createTex2D, setAnisotropy, slantExtOf } from './gl-utils.js';
 import { bytesOf } from './canvas-bytes.js';
@@ -40,6 +40,36 @@ export function createFineTiles(gl) {
     bind(k) { gl.activeTexture(gl.TEXTURE0 + FINE_UNIT); gl.bindTexture(gl.TEXTURE_2D, held[k]?.tex ?? null); gl.activeTexture(gl.TEXTURE0); },
     drop(from = 0) { for (const it of held.splice(from)) if (it) gl.deleteTexture(it.tex); },
     sound: (n) => { for (let k = 0; k < n; k++) if (!held[k]) return false; return true; },
+  };
+}
+
+/**
+ * The finer parts of the picture that what lies open wears, side by side in one texture, which the pass reads at FINE_UNIT too (no picture has both). Those that are worn stay until the next are all there:
+ *   put(k, canvas, n)   the k-th of n, all as large as the first (one that is not, and there are none);   wear()  they take the place of the ones before;   bind();   drop()   the card has its room back
+ *   grid                 [how many stand beside one another, how many one over another], null where none are worn
+ */
+export function createFinerTiles(gl) {
+  let worn = null, next = null;
+  const free = (it) => { if (it && !gl.isContextLost()) gl.deleteTexture(it.tex); return null; };
+  const at = (tex, f) => { gl.activeTexture(gl.TEXTURE0 + FINE_UNIT); gl.bindTexture(gl.TEXTURE_2D, tex); f?.(); gl.activeTexture(gl.TEXTURE0); };
+  gl.canvas.addEventListener('webglcontextlost', () => { worn = next = null; });
+  return {
+    unit: FINE_UNIT,
+    put(k, canvas, n) {
+      if (gl.isContextLost()) return;
+      const side = canvas.width;
+      if (!k) {
+        next = free(next);
+        const across = Math.ceil(Math.sqrt(n)), grid = [across, Math.ceil(n / across)];
+        at(null, () => { next = { grid, side, tex: createTex2D(gl, grid[0] * side, grid[1] * side, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE, gl.LINEAR) }; });
+      }
+      if (next && next.side !== side) next = free(next);
+      if (next) at(next.tex, () => { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, (k % next.grid[0]) * side, Math.floor(k / next.grid[0]) * side, gl.RGBA, gl.UNSIGNED_BYTE, canvas); });
+    },
+    wear() { if (!next) return; at(next.tex, () => gl.generateMipmap(gl.TEXTURE_2D)); free(worn); worn = next; next = null; },
+    bind() { at(worn.tex); },
+    drop() { worn = free(worn); next = free(next); },
+    get grid() { return worn?.grid ?? null; },
   };
 }
 
