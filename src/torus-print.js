@@ -111,10 +111,10 @@ const MOST_OUT = 0.56;
 /** Where the print is another then, it goes over from the one picture to the other in so many ms: half a dozen pictures, in which a copy that is still on its way goes no farther than its own edge is wide. */
 const HANDS_OVER = 100;
 /**
- * So far a hand may slide the disc, in its own length, before the picture that the copies read is drawn anew: what comes to the middle from farther out was drawn too small. A quick hand goes so many steps, for
- * nobody sees that in a smear; and STANDS_MOST at the most.
+ * So far a hand may slide the disc, in its own length, before the picture that the copies read is drawn anew: what is in the middle then was drawn a tenth smaller, and what is halfway to the rim behind it a
+ * third. A quick hand goes so many steps, and STANDS_MOST at the most: nobody sees a softer picture in a smear of its own width.
  */
-const STANDS = 0.35, STANDS_STEPS = 5, STANDS_MOST = 1.2;
+const STANDS = 0.6, STANDS_STEPS = 8, STANDS_MOST = 1.6;
 /** So far a hand may turn the globe, in radians, before the picture round the open tile is laid anew. */
 const ROOM = 0.35;
 /** How far the pattern may slide before the surface is read off other copies and the stage laid anew for them, where the farthest place read lies D from the middle. */
@@ -757,10 +757,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       onPaint();
       if (another(as)) fine.behind(); else fine.again();
     };
+    // (while a hand slides the copies, the picture before this one is read where they lay then, and is right until this one comes)
+    const asGood = !!as.cell.seen && !!worn?.cell.seen;
     // (a print that runs, in one canvas in WebGL with nothing over it: the card can lay it on the tile itself. The other prints are drawn anew where a hand has asked for another picture, and it is not to wait)
-    const [one, more] = pieces.filter(([l]) => !(l.id === 'c2' && fluidAlone())), [layer, ...where] = one && !more && isFlow(page.print.kind) && drawnInGl(one[0]) ? one : [];
+    const [one, more] = pieces.filter(([l]) => !(l.id === 'c2' && fluidAlone())), [layer, ...where] = one && !more && (isFlow(page.print.kind) || asGood) && drawnInGl(one[0]) ? one : [];
     const how = layer && { size, to, mid: [box.width/2, box.height/2], where, ground: dark ? [20/255, 20/255, 24/255] : [1, 1, 1] };
-    if (!late.take(tile, layer, how, [dark, as.from ?? page.view.m.st.view, near, as], wear)) {
+    if (!late.take(tile, layer, how, [dark, as.from ?? page.view.m.st.view, near, as], wear, asGood)) {
       layDown(ctx, size, to, box, pieces);
       wear();
     }
