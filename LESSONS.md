@@ -688,7 +688,9 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   surfaces of its catalog Mini had 1,364 programs built, and now 204 (Thu 24 Dec 2026). Hand such numbers over as
   uniforms, and give the lists room to spare. The loops may go on to a constant: up to five walls of zeros more cost the card
   nothing that could be measured, a dozen cost a third of the pass. A program that is shared keeps what the surface before
-  gave it, so a shorter list is filled up with zeros or brings its count.
+  gave it, so a shorter list is filled up with zeros or brings its count, **in every place that hands it over**: one of two
+  did not, and Mini was live for twenty minutes with walls of the surface before. No comparison of mine had gone from a
+  surface with many walls to one with few. Go through a catalog there and back in one visit.
 - **Ask for the lines back in the same change.** The lessons that came over to Mini took some hundred lines. Three readers,
   a third of the viewer each, found as many that said something twice, and each cut was proved: every number of 742
   surfaces, and 264 pictures, the same to the last bit.
