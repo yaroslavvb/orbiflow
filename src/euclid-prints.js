@@ -154,11 +154,16 @@ export function weaveEuclid(st, opts = {}) {
       if (len <= far) {
         // Spacing between parallel bands in the orbifold's tiling
         const sub = m.pgOrder >= 6 ? 2 : m.pgOrder >= 4 ? 2 : 1;
+        // (the glide of the Klein bottle goes half a repeat along its axis and turns the two sides over. So the bands across the
+        // axis come twice in a repeat, and those that slant and cross it an odd number of times stand a quarter of a step aside:
+        // it lays one way of them on the other. Until Fri 25 Dec 2026 all went through the points of the repeat, as on a torus,
+        // and it laid three ways of the four where there was no band)
+        const klein = m.key === 'xx', across = klein && a === 0, aside = klein && a !== 0 && b % 2 !== 0 ? 0.25 : 0;
         list.push({
           key: a + ',' + b, len, len0: len, simple: true, glide: false, mirror: false,
           layer: axes ? axes.findIndex(([p, q]) => (a * q - b * p) % 7 === 0) : null,
           cut: st.key === 'o' && a === 1 && b === 0 ? 1 : undefined,
-          v, step: D / (sub * len),
+          v, step: D / ((across ? 2 : sub) * len), aside,
           born: false, lost: false,
         });
       }
@@ -218,9 +223,9 @@ export function linesWeaveEuclid(st, W, R = 4) {
     const co = nx * ox + ny * oy;
     const t = [a * ux + b * uy, c * ux + d * uy];
     const np = [a * nx + b * ny, c * nx + d * ny];
-    const jMin = Math.ceil((co - R) / step), jMax = Math.floor((co + R) / step);
+    const aside = cls.aside || 0, jMin = Math.ceil((co - R) / step - aside), jMax = Math.floor((co + R) / step - aside);
     for (let j = jMin; j <= jMax; j++) {
-      const e = j * step - co;
+      const e = (j + aside) * step - co;
       out.push({ p: [e * np[0], e * np[1], 1], t, k, color: cls.color, half });
     }
   });

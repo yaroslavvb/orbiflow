@@ -397,6 +397,34 @@ test('a wallpaper band keeps its colour and crossing order through Length and Tw
   }
 });
 
+// (until Fri 25 Dec 2026 the glide of the Klein bottle laid three of its four ways of bands where there was none: they were a torus's)
+test('every motion of a wallpaper lays the bands of its weave on bands: its turns, its mirrors and its glides, at every length', () => {
+  /** The motions that the model names, in its own plane. */
+  const motionsOf = ({ v1, v2, mirrorLines, glideLines, pointSites }) => {
+    const out = [], about = (x, y, a, b, c, d, dx = 0, dy = 0) => { out.push(([X, Y]) => [x + a * (X - x) + b * (Y - y) + dx, y + c * (X - x) + d * (Y - y) + dy]); };
+    for (const [lines, part] of [[mirrorLines, 0], [glideLines, 0.5]]) for (const { x, y, tx, ty } of lines) {
+      const n = Math.hypot(tx, ty), u = tx / n, v = ty / n;
+      let repeat = Infinity;                                 // (a glide goes half the shortest repeat along its axis)
+      for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const X = i * v1[0] + j * v2[0], Y = i * v1[1] + j * v2[1]; if (Math.abs(X * v - Y * u) < 1e-9 && X * u + Y * v > 1e-9) repeat = Math.min(repeat, X * u + Y * v); }
+      about(x, y, u * u - v * v, 2 * u * v, 2 * u * v, v * v - u * u, part && part * repeat * u, part && part * repeat * v);
+    }
+    for (const { x, y, order } of pointSites) if (order > 1) { const a = (2 * Math.PI) / order, c = Math.cos(a), s = Math.sin(a); about(x, y, c, -s, s, c); }
+    return out;
+  };
+  for (const sig of EUCLID_WALLPAPERS) for (const len of ONE_D.includes(sig) ? [0.7, 1.6, 2, 2.4, 3] : [null]) {
+    const st = defaultEuclid(sig), where = `${sig} at ${len}`;
+    if (len) setLengthEuclid(st, len);
+    const m = modelOfEuclid(st), motions = motionsOf(m), W = weaveEuclid(st), [a, b, tx, c, d, ty] = (st.view = [0.8, -0.6, 0.31, 0.6, 0.8, -0.17, 0, 0, 1]);
+    assert.ok(sig === 'o' || motions.length, `${sig} has a motion besides its repeats`);
+    // (a line of the picture in the model's plane: a point of it, and one farther on)
+    const back = ([x, y]) => [a * (x - tx) + c * (y - ty), b * (x - tx) + d * (y - ty)], linesIn = (R) => linesWeaveEuclid(st, W, R).map(({ p, t, k }) => ({ k, p: back(p), q: back([p[0] + t[0], p[1] + t[1]]) }));
+    const all = linesIn(60), on = (p, q, l) => { const n = Math.hypot(l.q[0] - l.p[0], l.q[1] - l.p[1]), off = ([x, y]) => Math.abs((x - l.p[0]) * (l.q[1] - l.p[1]) - (y - l.p[1]) * (l.q[0] - l.p[0])) / n; return off(p) < 1e-6 && off(q) < 1e-6; };
+    const near = linesIn(3);
+    assert.ok(near.length, where);
+    motions.forEach((g, i) => { for (const l of near) assert.ok(all.some((x) => on(g(l.p), g(l.q), x)), `${where}: motion ${i} lays a band of the way ${W.classes[l.k].key} where there is none`); });
+  }
+});
+
 test('both endpoints of the Twist slider reopen with their own winding frame', () => {
   for (const end of [-0.5, 0.5]) {
     const st = defaultEuclid('o');
