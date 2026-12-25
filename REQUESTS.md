@@ -28927,3 +28927,23 @@ The first episode on the iPad counts 22 lost pictures, and I first put them down
 **Not tried.** A real mouse; Safari, which tells of a mouse as of two fingers, so there a wheel slides the picture in Mini as in the full app; Firefox itself.
 
 **Waiting for his look** on the laptop: [`*642` in the Quotient](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=quotient&chart=band): turn the wheel over the picture, then press View, the second of the three keys, and choose the disc.
+
+## Thu 24 Dec 2026, 20:11, typed · Another pass over the full app for faults · Hub #570
+
+> Once this is done, do another pass on orbiflow full for correctness/bugs, find and fix any snags
+
+(In the middle of the work on the requests of 23 and 24 December; "this" is the Quotient on the band and the Jets that run backwards on a ball.)
+
+**Class.** Everything that the page does, over its lists: every surface, print, chart, tab and hand. Nine readers looked for faults, each from a side of its own: random walks through the built page, the pictures' own symmetry, every surface opened, hands and motion, state and addresses, Time + Color, the figure in space, words and keys, and what the queue and the failing checks already knew. They told 97, some of them twice. Others who had not found them try to refute each one, and what stands is mended in lanes, each read by somebody else.
+
+### First: a quick zoom on a ball no longer goes black
+
+**What was wrong.** Under the Clocks, the Scrolls and Draw on a ball, in every one of its charts, up to half of the pictures of a quick pinch showed nothing, not even the ground. The shutter of a zoom reads two pictures. It never let go of the second one, and the next picture was laid into that same one: a card refuses to draw into what a shader has hold of. It came with the motion blur of the zoom (`2a032562`, live from Thu 24 Dec, 20:06) and shows from 48 moments of exposure on, so at the laptop's size and not at the iPad's or a phone's.
+
+**Built.** The shutter lets go of its second picture at the end of each zoom ([`src/clocks-shutter-gl.js`](src/clocks-shutter-gl.js)).
+
+**How it was checked.** A test draws zooms and turns one after another in all six charts of a ball, on a card that notes what it would refuse, and fails without the mend. In Chrome on the mini's own card, four balls zoomed quickly in and out at the laptop's size: 47 black pictures of 512 before, none of 477 after; at the iPad's size none before or after.
+
+**Not tried.** His laptop's own card, and Safari.
+
+**Waiting for his look** on the laptop: [432 in the Scrolls](https://yaroslavvb.github.io/orbiflow/#k=432&print=scrolls), pinched quickly in and out.
