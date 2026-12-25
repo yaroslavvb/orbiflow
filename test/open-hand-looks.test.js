@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { swapGlobals } from './_dom.js';
-import { clock, drag, openSheet, swipe } from './_open-hand-helpers.js';
+import { clock, drag, openSheet, reader, swipe } from './_open-hand-helpers.js';
 import { createFidelityTracker } from '../src/fidelity.js';
 import { createCanvasProbes } from '../src/meter-probes.js';
 import { createPanDrift } from '../src/pan-drift.js';
@@ -138,6 +138,18 @@ test('what a hand holds of the open picture stands under it, and the page tells 
     assert.ok(even.samples >= 9 && even.maxErrorPx < 0.05 && !even.flagged && !even.alerts.length, `${sig}, ${tile}: ${JSON.stringify(even)}`);
     const short = drifts(sig, { tile, short: 0.4, px: 26 });
     assert.ok(short.flagged > 0 && short.maxErrorPx > 2, `${sig}, ${tile}, two fifths behind: ${JSON.stringify(short)}`);
+  }
+});
+
+test('home at a stroke, where little motion is asked for, the page says itself that another picture comes, and in its own time it does not', () => {
+  // (as the Pattern's own way home does. Till then 16 of 24 were a pop)
+  for (const calm of [true, false]) {
+    const S = openSheet('3333'), said = []; S.parts.meters.fidelity.suppress = (ms) => said.push(ms); reader.calm = calm;
+    try {
+      drag(S, [560, 430], [700, 470])(); S.frames(60); assert.ok(S.told.hand); assert.deepEqual(said, []);
+      assert.equal(S.parts.openHand.comeBack() > 0, !calm); assert.deepEqual(said, calm ? [450] : []); S.frames(60); assert.equal(S.told.hand, null);
+      S.parts.openHand.comeBack(); assert.equal(said.length, +calm, 'and nothing where it is home already');
+    } finally { reader.calm = false; }
   }
 });
 

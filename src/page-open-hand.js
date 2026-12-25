@@ -161,8 +161,10 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
       held = false;
       const { hand } = print();
       const now = { zoom: page.view.patZoom, off: disc.placed().off }, kappa = kappaOf(), less = lessOf(hand, kappa, now);
-      // (at once where it has gone nowhere, or where nobody has seen it as yet)
-      if (isNone(hand, now) || !on() || calmMotion()) { goTo(less(1)); isBack(); return 0; }
+      // (at once where it has gone nowhere, or where nobody has seen it as yet. And where little motion is asked for, and then another picture is no pop, as with the Pattern's own way home: page-places.js, goHome)
+      const unseen = isNone(hand, now) || !on();
+      if (!unseen && calmMotion()) parts.meters.fidelity.suppress(450);
+      if (unseen || calmMotion()) { goTo(less(1)); isBack(); return 0; }
       const s = Math.min(BACK_MOST, BACK + BACK_FAR * wayOf(hand, kappa) + BACK_FAR * Math.abs(Math.log(now.zoom / hand.zoom)));
       home = { at: nowMs(), ms: 1000 * s, less, gone: 0 };
       request();
