@@ -65,9 +65,18 @@ section('his note of Fri 11 Dec 2026, 20:35, where he was ("When I spin the sphe
     await up(`k=${encodeURIComponent(sig)}&print=jets&tab=surface&coat=plane&unf=${unf}`);
     await P.waitForFunction(() => { const u = window.orbiflow.unfold.state(); return u.open && u.drawn && u.tile > 0; }, null, { timeout: 30000 });
     const n = await P.evaluate(async () => {
-      const O = window.orbiflow, home = O.stage.view, R = 6; let all = 0, near = 0, far = 0;
-      for (const [az, el] of [[-2.689, -0.439], [0.239, -0.145], [1.4, 0.5], [2.9, 0.1], [-1.1, -0.7]]) {
-        O.stage.view = { az, el }; await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
+      const O = window.orbiflow, c = document.getElementById('c3'), R = 6, next = () => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))); let all = 0, near = 0, far = 0;
+      // (the hand on the globe is the Pattern's, and turns it: page-open-hand.js. The stage's own eye turns nothing there, and until Thu 24 Dec 2026 five of its views were asked for here: one side, five times)
+      const turn = async (dx, dy) => {
+        const b = c.getBoundingClientRect(), x = b.left + 0.4 * b.width - dx / 2, y = b.top + 0.45 * b.height - dy / 2, send = (type, k) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x + dx * k, clientY: y + dy * k, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1 }));
+        send('pointerdown', 0); for (let k = 1; k <= 6; k++) { await next(); send('pointermove', k / 6); }
+        for (let k = 0; k < 6; k++) await next();                                 // (held still before it is let go: no run)
+        send('pointerup', 1); for (let k = 0; k < 60 && O.disc.moving(); k++) await next();
+      };
+      let was = null, least = Infinity;
+      for (const way of [[0, 0], [430, 60], [-60, 420], [400, -130], [-120, -430]]) {
+        if (way[0] || way[1]) await turn(...way);
+        await next();
         O.unfold.to(O.unfold.state().j); O.stage.dropLast?.(); O.stage.render(performance.now()); const { w, h, d } = window.__read('c3');
         const teal = (i) => d[i + 3] > 250 && d[i + 1] - d[i] > 24 && d[i + 2] - d[i] > 12, sand = (i) => d[i + 3] > 250 && d[i] - d[i + 2] > 30, kind = (i) => (teal(i) ? 1 : sand(i) ? 2 : d[i + 3] < 128 ? 3 : 0);
         let teals = 0, sands = 0;
@@ -77,12 +86,15 @@ section('his note of Fri 11 Dec 2026, 20:35, where he was ("When I spin the sphe
           if ([[-R, 0], [0, R], [0, -R], [5, 5], [-5, 5], [5, -5], [-5, -5]].every(([a, b]) => kind(i + 4 * (b * w + a)) === by)) all++;
         }
         near += Math.max(teals, sands); far += Math.min(teals, sands);
+        // (is this another side than the last one? The edges between the copies are lines of another light)
+        const light = new Uint8Array((w >> 2) * (h >> 2)); for (let y = 0, q = 0; y < h >> 2; y++) for (let x = 0; x < w >> 2; x++) light[q++] = d[4 * (4 * y * w + 4 * x) + 1];
+        if (was) { let other = 0; for (let q = 0; q < light.length; q++) if (Math.abs(light[q] - was[q]) > 12) other++; least = Math.min(least, other); }
+        was = light;
       }
-      O.stage.view = home;
-      return { all, near, far, own: O.unfold.state().own };
+      return { all, near, far, least, own: O.unfold.state().own };
     });
-    seen.push(`${sig} at ${unf}: ${n.all}${both ? `, with ${n.near} and ${n.far} px of its two colours` : ''}`);
-    if (!(n.own && n.near > 300000 && n.all <= 3 && (!both || n.far > 300000))) specks.push(`${sig} at unf=${unf}: ${n.all} specks, ${n.near} px of the one side and ${n.far} of the other${n.own ? '' : ', and it is not the stage that has it'}`);
+    seen.push(`${sig} at ${unf}: ${n.all}${both ? `, with ${n.near} and ${n.far} px of its two colours` : ''}; two sides are ${n.least} places apart`);
+    if (!(n.own && n.near > 300000 && n.all <= 3 && n.least > 500 && (!both || n.far > 300000))) specks.push(`${sig} at unf=${unf}: ${n.all} specks, ${n.near} px of the one side and ${n.far} of the other, two of its sides ${n.least} places apart${n.own ? '' : ', and it is not the stage that has it'}`);
   }
   ok(specks.length === 0, 'and the globe of copies has no crack, from five sides, at unf=0.973, where he spun 532, and just before the end: 532, 432, 332 and 3∗2', specks.length ? specks.join('; ') : `(specks: ${seen.join('; ')})`);
   await xc.close();
