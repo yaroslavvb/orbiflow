@@ -92,7 +92,7 @@ export function installChildren(ctx) {
         asyncCompile: ctx.asyncCompile,
         piece: ctx.currentDomain,
         filmPrograms: ctx.ballFilmPrograms,
-        mayBegin: () => ctx.mayBegin(),
+        mayBegin: (ahead) => ctx.mayBegin(ahead),
         onReady: () => {
           ctx.setVp(0, 0);
           if (ctx.onShadersReady) ctx.onShadersReady();

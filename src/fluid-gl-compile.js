@@ -15,7 +15,7 @@ import {
 } from './fluid-shaders-display.js';
 import { FLOW_PLANE_FAST_FS } from './chain-gl-shaders.js';
 import { HOLD_PROGRAMS } from './fluid-hold-shaders.js';
-import { TURN_PROGRAMS } from './fluid-turn-shaders.js';
+import { TURN_PROGRAMS, TURN_FLAT, turnOnBall } from './fluid-turn-shaders.js';
 import { CHART_PROGRAMS } from './fluid-shaders-chart-shut.js';
 import { LIGHT_PROGRAM } from './fluid-display-mip.js';
 import { turnFor } from './tc-turn.js';
@@ -80,6 +80,9 @@ const coreList = () => [
   ['displayHFastP', 'H'], ['flowFluidHP', 'H'], ['bakeDisplayUvP', 'H'], ['displayCachedHP', 'H'], ['displayEP', 'E'], ['flowPlaneFastP', 'E'],
 ];
 
+/** Those of a film run backwards on a flat or a hyperbolic piece. */
+const FILM_FLAT = Object.values(TURN_FLAT).map((name) => 'turn.' + name);
+
 /**
  * What the piece `d` is drawn with besides, in the chart it opens in: the light of its ink where the picture shrinks it, the chart's
  * shutter and the sheet of a sphere that turns, and the hand's programs and the film's where its assignment has any.
@@ -92,13 +95,13 @@ function alsoFor(d, chart) {
     ...(bent !== 'plane' ? ['chart.shut'] : []), ...(sphere ? ['chart.up'] : []),
     ...(sphere && flag('fluid.riemannSheet') ? ['chart.bake', 'chart.read', 'chart.span', 'chart.sum'] : []),
     ...(hold ? ['hold.flat'] : []), ...((hold || turn) && H ? ['hold.table'] : []), ...(hold && H ? ['hold.plane'] : []),
-    ...(turn ? ['turn.mask', 'turn.shot', 'turn.vel', 'turn.layer', 'turn.show'] : []),
+    ...(turn ? FILM_FLAT : []),
   ];
 }
 
 const canHold = (d) => !!d && (d.kind === 'E' ? !d.frieze && !d.rosette : d.kind === 'H');      // (a piece with cusps takes an offset too since Sat 12 Dec 2026)
 const canHoldH = (d) => canHold(d) && d.kind === 'H';
-const hasTurn = (d) => d?.kind !== 'S' && !!turnFor(d);        // (the ball's are asked for by its steps: fluid-turn-gl.js, ready)
+const hasTurn = (d) => d?.kind !== 'S' && !!turnFor(d);        // (the ball's are made with its own, or asked for by its steps: ballFilmPrograms, below)
 
 export function installPrograms(ctx) {
   const { programs } = ctx, { isTouch } = ctx.detected;
@@ -118,8 +121,7 @@ export function installPrograms(ctx) {
     { key: 'clearP', when: warmFallbackFuse }, { key: 'seepDyeP', when: warmFallbackFuse },
     { key: 'displayHP', when: warmFallbackShutter },
     { key: 'hold.flat', when: canHold }, { key: 'hold.table', when: canHoldH }, { key: 'hold.plane', when: canHoldH },
-    { key: 'turn.mask', when: hasTurn }, { key: 'turn.shot', when: hasTurn }, { key: 'turn.vel', when: hasTurn },
-    { key: 'turn.layer', when: hasTurn }, { key: 'turn.show', when: hasTurn },
+    ...FILM_FLAT.map((key) => ({ key, when: hasTurn })),
   ];
   const notNow = (entry) => !!entry.when && !entry.when(ctx.currentDomain);
 
@@ -139,8 +141,17 @@ export function installPrograms(ctx) {
   const compile = (key) => compileBatch([SPECS[key]])[0];
   const linked = (st) => ctx.gl.getProgramParameter(st.prog, ctx.parallelExt.COMPLETION_STATUS_KHR);
   const put = (key, p) => { programs[key] = isInk(key) ? bindInkBlock(ctx.gl, p) : p; };
-  /** Whether one may be begun in this frame, which is then the one that is: a running picture begins no two. */
-  const mayBegin = () => begunAt !== ctx.renderCount && ((begunAt = ctx.renderCount), true);
+  /** Whether it is still to be made: it may be there from another kind of piece (the film's mark and layer are the ball's too). */
+  const lacks = (key) => !programs[key] && !refused.has(key);
+  /**
+   * Whether one may be begun in this frame, which is then the one that is: a running picture begins no two. A frame is counted as its picture
+   * is begun: `ahead`, 1 where a step asks, whose picture is still to come.
+   */
+  function mayBegin(ahead = 0) {
+    const frame = ctx.renderCount + ahead, may = frame > begunAt;
+    if (may) begunAt = frame;
+    return may;
+  }
 
   /** A program is there: what only a slider or a cut draws with it is put off. */
   const putOffOf = (spec, made) => { putOff.push(...firstDrawsOf(ctx, [spec], { ways: 'moved', running: true })(0, made)); };
@@ -179,9 +190,9 @@ export function installPrograms(ctx) {
   /**
    * The same for one that a picture can wait for: null until the card has linked it and has drawn with it once in each of its ways
    * (first-draw.js), so that no frame waits for either; and null where the card will not have it. One is begun in a frame. (A card
-   * that does not say when a program is linked makes one in a frame, and no more. Without asyncCompile it is made at once.)
+   * that does not say when a program is linked makes one in a frame, and no more. Without asyncCompile it is made at once.) `ahead`: as mayBegin has it.
    */
-  function waitedProgram(key) {
+  function waitedProgram(key, ahead = 0) {
     if (programs[key] || refused.has(key) || gone()) return programs[key] || null;
     const turns = ctx.asyncCompile ? turnsOf(ctx.gl) : null;
     if (turns?.busy()) return null;
@@ -190,7 +201,7 @@ export function installPrograms(ctx) {
     try {
       if (!turns) return ensureLazy(key);
       if (!it) {
-        if (!mayBegin()) return null;
+        if (!mayBegin(ahead)) return null;
         lazyPending.push(it = { key, st: stage(key), made: null });
         if (ctx.hasParallelCompile) return null;
       }
@@ -378,7 +389,7 @@ export function installPrograms(ctx) {
 
   function begin2DAsync(kindHint, piece) {
     if (compiling2DJob || compile2DFailed) return;
-    const { now, later } = coreFor(kindHint), keys = [...now.map((it) => it.key), ...alsoFor(piece, ctx.lastRenderChart)];
+    const { now, later } = coreFor(kindHint), keys = [...now.map((it) => it.key), ...alsoFor(piece, ctx.lastRenderChart).filter(lacks)];
     const skipSparks = fluidPlan.lowSparks(ctx.dev, lowIn());
     const sparks = (!skipSparks && ctx.rgba32fNearestCap) ? ctx.sparks.getProgramSpecs() : [];
     const bloom = wantsBloom() && !ctx.bloomPass && !bloomJob ? BLOOM_PROGRAMS : [];
@@ -409,7 +420,7 @@ export function installPrograms(ctx) {
     if (compilingCoreJobs.has(kind)) return false;
     const needed = corePending.filter((it) => it.kind === kind);
     if (needed.length === 0) return true;
-    for (const key of alsoFor(piece, ctx.lastRenderChart)) if (!programs[key] && !refused.has(key)) needed.push(lazyPending.find((it) => it.key === key) || { key, st: null });
+    for (const key of alsoFor(piece, ctx.lastRenderChart).filter(lacks)) needed.push(lazyPending.find((it) => it.key === key) || { key, st: null });
     for (const list of [corePending, lazyPending]) for (const it of needed) if (list.includes(it)) list.splice(list.indexOf(it), 1);
     const keys = needed.map((it) => it.key), specs = keys.map((key) => SPECS[key]), ended = () => { compilingCoreJobs.delete(kind); };
     compilingCoreJobs.set(kind, beginBatch(kind, specs, {
@@ -511,15 +522,23 @@ export function installPrograms(ctx) {
     ensureSeepDyeP: () => ensureLazy('seepDyeP'),
     ensureDisplayHP: () => ensureLazy('displayHP'),
     /** Any other of the list that a picture can wait for: the chart's (fluid-display-flat.js), the light's (fluid-display-mip.js). */
-    lateProgram: waitedProgram,
-    /** A program of the hand (fluid-hold-gl.js); and of the film run backwards (fluid-turn-gl.js), whose table on a hyperbolic piece is the hand's. */
-    holdProgram: (name) => waitedProgram('hold.' + name),
-    turnProgram: (name) => waitedProgram(name === 'table' ? 'hold.table' : 'turn.' + name),
+    lateProgram: (key) => waitedProgram(key),
+    /** A program of the hand, for its step (fluid-hold-gl.js). */
+    holdProgram: (name) => waitedProgram('hold.' + name, 1),
+    /** One of the film run backwards, for a step too (fluid-turn-gl.js); its table on a hyperbolic piece is the hand's. One that the card will not have is thrown: the film then knows that it need not wait. */
+    turnProgram(name) {
+      const key = name === 'table' ? 'hold.table' : 'turn.' + name, p = waitedProgram(key, 1);
+      if (!p && refused.has(key)) throw new Error(`the card has refused ${key}`);
+      return p;
+    },
     /** The film's programs on a ball that opens with a time reversal, for the ball's own first batch (fluid-sphere-gl.js): each with its first draws, and what takes it. */
-    ballFilmPrograms: (d, flowW, inkW) => (turnFor(d) ? ['mask', 'pageShot', 'layer', `ballFlow${flowW}`, `ballShow${inkW}`] : []).map((name) => {
-      const key = 'turn.' + name, spec = SPECS[key], draws = firstDrawsOf(ctx, [spec]);
-      return { spec, draws: (made) => draws(0, made), take(p) { if (p) put(key, p); else refused.add(key); } };
-    }),
+    ballFilmPrograms(d, flowW, inkW) {
+      const keys = turnFor(d) ? Object.values(turnOnBall(flowW, inkW)).map((name) => 'turn.' + name).filter(lacks) : [];
+      return keys.map((key) => {
+        const spec = SPECS[key], draws = firstDrawsOf(ctx, [spec]);
+        return { spec, draws: (made) => draws(0, made), take(p) { if (p) put(key, p); else spare(key); } };
+      });
+    },
     ensureInkP, ensureFlowFluidHP: () => ensureFlowP('flowFluidHP'), ensureFlowPlaneFastP: () => ensureFlowP('flowPlaneFastP'),
     ensure2DResources, ensureKindProgramsAsync, beginBloom, beginSphereBloom, cuspFirstDraws, stageCorePending, stageOnePending, warmLazyProgramsStep, mayBegin,
     isCompilingNow, isKindShadersReady, clearPendingPrograms, forgetPrograms,

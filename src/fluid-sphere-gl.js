@@ -50,7 +50,8 @@ export function cubeDirJS(face, u, v) {
 
 /**
  * `piece`: the sphere it is made for, which an async engine makes its programs by (whether they are to have a hand's among them).
- * `mayBegin`: whether a program may be begun in this frame of a picture that runs.
+ * `filmPrograms(piece, flowW, inkW)`: those of the film run backwards that this sphere wants, for passes of so many faces (fluid-gl-compile.js).
+ * `mayBegin(ahead)`: whether a program may be begun in this frame of a picture that runs (`ahead`, 1: a step asks, whose picture is still to come).
  */
 export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuClass = undefined, highResTouch = undefined, emptyVao = null, perf = null, asyncCompile = false, piece = null, filmPrograms = null, mayBegin = () => true, onReady = null } = {}) {
   // (the view of the two flags as they were given, before a class is held: the plan's levers are handed it until then)
@@ -85,8 +86,8 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
 
   const formats = sphereFormats(gl);
   const ownedVao = emptyVao || gl.createVertexArray();
-  // (in the page the ball is shown when all it draws with has been drawn with once: the shutter of a turn too, and the hand of a
-  //  piece that opens with an offset)
+  // (in the page the ball is shown when all it draws with has been drawn with once: the shutter of a turn too, the hand of a piece
+  //  that opens with an offset, and the film of one that opens with a time reversal)
   const handW = formats.mrtWidth(), itsHand = asyncCompile ? handPrograms(piece, formats.vecFmt, handW) : [];
   const itsFilm = asyncCompile && filmPrograms ? filmPrograms(piece, handW, formats.dyeMrtWidth(handW)) : [];
   const programs = createSpherePrograms(gl, {
@@ -94,7 +95,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     onCompiled(made) {
       if (made) tent.give(made[0], made[1]);
       if (made && itsHand.length) hand.give(handW, made[2]);
-      if (made) itsFilm.forEach((one, i) => one.take(made[2 + itsHand.length + i]));
+      if (made) made.slice(2 + itsHand.length).forEach((p, i) => itsFilm[i].take(p));
       if (made && pendingDomainArgs) {
         const { domain, opts } = pendingDomainArgs;
         pendingDomainArgs = null;
@@ -108,7 +109,8 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   if (!asyncCompile) targets.ensureDye();       // (in the page they are made with the piece, as large as its first frame wants them)
   const folds = createSphereFolds(gl, ball, { most: caches(dev), formats, targets, programs, setPassState });
   const laySplats = createSphereSplats(gl, ball, { targets, folds, programs });
-  const hand = createSphereHand(gl, ball, { parallelExt, asyncCompile, mayBegin, vao: ownedVao, targets, folds, fmt: formats.vecFmt });
+  let inStep = 0;                               // (1 while a step is taken: the hand asks for its program there, and at idle in a picture)
+  const hand = createSphereHand(gl, ball, { parallelExt, asyncCompile, mayBegin: () => mayBegin(inStep), vao: ownedVao, targets, folds, fmt: formats.vecFmt });
   const stepper = createSphereStep(gl, ball, { dev, baseIters: PRESSURE_ITERS, formats, targets, programs, folds, laySplats, hand, setPassState });
   const tent = createSphereTent(gl, { dev, fmt: formats.vecFmt, parallelExt, linkMade: programs.linkMade });
   const picture = createSphereRender(gl, ball, { dev, baseDyeRes: BASE_DYE_RES, formats, targets, programs, tent, vao: ownedVao, setDyeRes, setPassState });
@@ -211,6 +213,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
         folds.syncVel(mrtW);
         folds.syncDye(dyeCube.read, dyeCube.write, dyeMrtW);
         dyeCube.swap();
+        ball.inkTurn++;
       }
       targets.leave(mrtW);
     },
@@ -223,15 +226,19 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     /** "Time + Color": what the hand on the sphere's flow is doing (fn.fluid.hold). */
     holdStats: hand.stats,
 
-    /** The film run backwards on the ball's own cubes (fluid-turn-gl.js); and the ink given the side that a picture in that chart, of that width, at that level wants. */
-    film: createSphereTurn(gl, ball, { formats, targets, folds, setPassState, finestInk: () => picture.finestDyeRes() }),
+    /** The film run backwards, what of it touches the ball's own cubes (fluid-turn-gl.js). */
+    film: createSphereTurn(gl, ball, { formats, targets, folds, setPassState, finestInk: picture.finestDyeRes }),
+    /** The ink given the side that a picture in the chart `Gs`, of that width, at that level wants: ahead of render(), for a film is laid over it before the scene is opened. */
     fitInk(Gs, wPx, tier) {
       if (!programs.isReady() || !ball.domain) return;
       const res = picture.wantDyeRes(Gs, wPx, tier);
       if (res !== ball.dyeRes) setDyeRes(res);
     },
 
-    step: stepper.step,
+    step(options) {
+      inStep = 1;
+      try { return stepper.step(options); } finally { inStep = 0; }
+    },
     render: picture.render,
     lastBlurStats: picture.lastBlurStats,
 
