@@ -12,7 +12,8 @@
 //   the middle, and another one was the tile after the first pixel of a drag. And a hand that has gone a tile's width has the view told from another one, whose copy another picture may lie on. And of `o` the
 //   two sides of the tile, `basis`, which torus-unfold.js reads off the Pattern as that stands)
 //
-//   moved(hand, M, now)       the part, with the motion M after it. hand: null where there was none;  now: { zoom, off, view, root, perm, goes }, how the Pattern stood as the hand came
+//   moved(hand, M, now)       the part, with the motion M after it. hand: null where there was none;  now: { zoom, off, view, root, perm, goes }, how the Pattern stood as the hand came; and `by`, where all that is
+//                             left of the part is known outright
 //   carried(hand, M, kappa)   the Pattern itself has gone by M, and no hand has done it: it stood so before the hand, and what that did stays as it is
 //   isNone(hand, now)         has it come to nothing?
 //   lessOf(hand, kappa, now)  s → { by, zoom, off }: where the picture and the Pattern stand when a share s of it is taken back
@@ -21,7 +22,7 @@
 
 import { I3, PLANES, mul, partWay } from './three-planes.js';
 
-export const moved = (hand, M, now) => ({ ...(hand ?? now), by: mul(M, hand?.by ?? I3) });
+export const moved = (hand, M, now) => ({ ...(hand ?? now), by: now.by ?? mul(M, hand?.by ?? I3) });
 
 export function carried(hand, M, kappa) {
   const plane = PLANES[kappa], C = mul(mul(plane.inv(hand.by), M), hand.by);

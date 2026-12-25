@@ -71,7 +71,7 @@ export function createSurfaceQuality({
   function watchLeap(t, slid, ownWay) {
     const was = stood, view = page.view.m?.st?.view, zoom = page.view.patZoom;
     stood = slid && { view, zoom };
-    if (!was || !slid || ownWay || was.view !== view || was.zoom !== zoom || !(slid.wentPx > LEAP_PX)) return;
+    if (!was || !slid || ownWay || was.view !== view || was.zoom !== zoom || slid.away || !(slid.wentPx > LEAP_PX)) return;
     fidelity.noteLocalFigurePop({ t, channel: 'layout', score: slid.wentPx, thresh: LEAP_PX, px: slid.wentPx, source: 'surface' });
   }
 

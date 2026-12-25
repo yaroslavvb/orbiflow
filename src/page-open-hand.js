@@ -84,8 +84,12 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     }
     return Math.max(0, home.ms - (nowMs() - home.at)) / 1000;
   }
-  /** The Pattern goes to where so much of the hand's part is left, and what lies open goes along. */
+  /**
+   * The Pattern goes to where so much of the hand's part is left, and what lies open goes along. (That is told what is left outright. By the product of all the steps an error was twice as large with each picture, for a motion that is a
+   * little off is off twice as far when it is undone and done again: in the 40 pictures from three units away the disc and the globe were off by all of the way at the end, and leapt home)
+   */
   const goTo = ({ by, zoom, off }) => under(() => {
+    before.by = by;
     parts.camera.carryBy(mul(by, PLANES[kappaOf()].inv(print().hand.by)));
     if (page.view.patZoom !== zoom || off.some((v, i) => v !== disc.placed().off[i])) parts.camera.placeAt(zoom, off);
   });

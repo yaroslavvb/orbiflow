@@ -1352,9 +1352,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    *   stepPx, zoomPx  how far a hand took it since the frame before, and how far of that by a zoom, CSS px, whether the shutter was open or not
    *   wentPx          how far it went in all, whatever moved it: the way of Unfold too, and what should have moved nothing
    *   away            a hand has slid all of it out of the pane;  aside: the tile's own middle at the least, and what is left there may be next to nothing
+   * One flick toward the disc's rim takes it 17 units of the plane away, where two motions have no digit left to tell a third by: nothing is told of it there, and it is away.
    */
+  const FAR_OUT = 1e6, GONE = Object.freeze({ stepPx: 0, zoomPx: 0, wentPx: 0, away: true, aside: true });
   S.slid = () => {
     if (!last?.lay) return null;
+    if ([last, ref].some((frame) => frame?.lay?.hand?.by[8] > FAR_OUT)) return GONE;
     // (in a pane of another size, or with another room beside the panel, it stands elsewhere of right)
     const { lay, w, h } = last, was = ref?.lay?.mesh === lay.mesh && ref.w === w && ref.h === h && ref.lay.openW === lay.openW ? ref.lay.lies : null;
     return {

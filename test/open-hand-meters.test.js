@@ -25,6 +25,7 @@ import { makeModel, parseSignature } from '../src/model.js';
 import { torusSheet } from '../src/torus-unfold.js';
 import { torusCell } from '../src/torus-print.js';
 import { createSurfaceQuality } from '../src/surface-quality.js';
+import { createPageOpenHand } from '../src/page-open-hand.js';
 import { createSkipLogger } from '../src/skip-log.js';
 import { throughCollector } from './support/visual-report.js';
 
@@ -32,6 +33,8 @@ const FRAME = 1000 / 60, W = 1000, H = 800;
 /** The motion of the plane of that geometry that takes its middle by d to the right, and one that turns it. */
 const slide = (kappa, d) => { const [c, s] = kappa > 0 ? [Math.cosh(d), Math.sinh(d)] : kappa ? [Math.cos(d), Math.sin(d)] : [1, d]; return [c, 0, s, 0, 1, 0, kappa ? (kappa > 0 ? s : -s) : 0, 0, c]; };
 const turn = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
+
+const S0 = { zoom: 1, off: [0, 0] };
 
 /** The page's stage with a surface laid open on it, on a card that keeps nothing. show(hand, more): it lies so from now on; turns(n): so many turns of the loop -> what the stage says after each. */
 function openStage(t, sig, { tile = 1e-9, shutter = 2 } = {}) {
@@ -128,6 +131,33 @@ test('at the end of Unfold, where the stage has the edges alone and the Pattern 
     const S = openStage(t, sig, { tile: 1 });
     let zoom = 1;
     for (const x of S.turns(5, () => S.show(null, { zoom: (zoom *= 1.05), lines: true }))) assert.equal(x.slid.stepPx, 0, sig);
+  }
+});
+
+test('on the way home each picture is where it should be, to the last, from any distance: no picture there leaps, and none is drawn out', (t) => {
+  // (each step undid what the picture had come to, and did what was to be left. A motion that is a little off is off twice as far then, and so with every picture: after 40 of them, from three units away, by all of the way)
+  const clock = fakeClock({ now: 1000 }).install(['performance', 'frames']);
+  t.after(() => clock.uninstall());
+  for (const [kind, kappa] of [['H', 1], ['S', -1], ['E', 0]]) for (const d of [0.5, 3, 6]) {
+    const page = createPageState(), st = { view: [1, 0, 0, 0, 1, 0, 0, 0, 1], root: 0 }, print = { flat: true, hand: null, movedBy(M, was) { print.hand = moved(print.hand, M ?? turn(0), { ...was, goes: turn(0) }); }, letGo() { print.hand = null; }, layAnew() {}, unfold() {} };
+    page.view.m = { kind, st };
+    const parts = {
+      loop: { torusPrint: print }, disc: { placed: () => ({ off: [0, 0] }), seenAs: (_, act) => act(), step: () => false, stop() {}, letGo() {} }, stage: { sheetSeen: () => ({}) }, pane: { nameAgain() {} }, url: { touch() {} }, print: { lent: () => false },
+      camera: { carryBy(M) { st.view = mul(M, st.view); open.moved(M); }, placeAt() {} },
+    };
+    const open = createPageOpenHand({ page, ask: {}, parts, dom: { $: () => ({}), stage3El: { addEventListener() {} } } });
+    for (let i = 0; i < 60; i++) print.movedBy(mul(turn(0.01 * i), mul(slide(kappa, d / 60), turn(-0.01 * i))), S0);
+    const far = PLANES[kappa].dist([0, 0, 1], [2, 5, 8].map((i) => print.hand.by[i])), much = [];
+    assert.ok(open.comeBack() > 0.3, 'it takes its time');
+    while (print.hand && much.length < 100) {
+      clock.tick(FRAME); open.step(clock.now(), FRAME);
+      const { by } = print.hand ?? { by: turn(0) }, back = PLANES[kappa].inv(by), one = mul(by, back);
+      assert.ok(one.every((v, i) => Math.abs(v - +(i % 4 === 0)) < 1e-6 * (1 + Math.abs(by[8]) ** 2)), `${kind}, from ${d} away, picture ${much.length}: no motion any more, ${by}`);
+      much.push(PLANES[kappa].dist([0, 0, 1], [2, 5, 8].map((i) => by[i])));
+    }
+    assert.equal(print.hand, null, 'and it is home');
+    assert.ok(much.every((v, i) => v <= (much[i - 1] ?? far) + 1e-6), `${kind}, from ${d} away, nearer with every picture`);
+    assert.ok(much.at(-2) < 0.02 * far, `the last step of it is a small one: ${much.at(-2)} of ${far}`);
   }
 });
 
