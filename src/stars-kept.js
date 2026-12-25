@@ -165,6 +165,7 @@ function createSet() {
   const root = new Float64Array(9), rootNow = new Float64Array(9), step = new Float64Array(9), nine = new Float64Array(9), here = new Float64Array(9);
   const rv = new Float64Array(9);                                                      // how the picture stands to the anchor
   const rows = new Float64Array(12), mine = new Float64Array(12);                      // the picture's rows (pictureOf) as the anchor has them, and as the copy that is asked has them
+  let last = null;                                                                     // the picture that the rows are of: the last one that was asked for its copies
   let inHand = 0, had = 0;                                                             // that copy, and which of the rows it has so far
 
   // The copies: `frames` where each stands; `out` which of its neighbours are not in the list, as far as is known, and `open` whether any is not.
@@ -184,7 +185,12 @@ function createSet() {
     copyAt(to.kind);
   }
 
-  /** How the picture stands to the anchor now, into rv; or why it cannot be told from where it stood. */
+  /**
+   * How the picture stands to the anchor now, into rv; or why it cannot be told from where it stood. It is not where its middle lay outside of the last picture. Otherwise
+   * the copy there is in the list, stays in it, and all that show are found from it, each beside one that shows. (Zoomed in 15 times, no more than JUMP is ten
+   * pictures: when the Quotient came back after such a way under another print, the star that had filled the picture was still the only one, now beside it,
+   * and none next to it showed. One flat colour, and so it stayed under the hand, until the evening of 24 Dec 2026)
+   */
   function follow(g) {
     const why = wayOf(g, camWas, epoch, step);
     if (why) return why;
@@ -197,6 +203,7 @@ function createSet() {
     mulInto(nine, invInto(nine, rv), rootNow);
     if (g.st.root !== rootWas || !oneFrame(nine, root, 0)) { rootWas = g.st.root; root.set(nine); }
     mulInto(rv, rootNow, invInto(nine, root));
+    for (let c = 0; c < last.n; c++) if (!(rows[3 * c + 2] * rv[8] - rows[3 * c] * rv[6] - rows[3 * c + 1] * rv[7] <= last.lim[c])) return 'the view jumped';
     return '';
   }
   /** The number of the copy of that kind whose frame is `nine`, or -1. */
@@ -316,10 +323,10 @@ function createSet() {
    * many are taken in at the most. True when none is left to be asked for its neighbours.
    */
   function tend(picture, forArms, most = Infinity) {
-    const { n, row } = picture;
+    const { n, row } = last = picture;
     added = gone = 0;
     for (let c = 0; c < 3 * n; c += 3) for (let k = 0; k < 3; k++) rows[c + k] = row[c] * rv[k] + row[c + 1] * rv[k + 3] + row[c + 2] * rv[k + 6];
-    if (live > 1) for (let i = 0; i < top; i++) if (is[i] !== 0 && !stays(i, picture, forArms)) letGo(i);
+    for (let i = 0; i < top; i++) if (is[i] !== 0 && !stays(i, picture, forArms)) letGo(i);
     queue.length = 0;
     for (let i = 0; i < top; i++) if (is[i] !== 0 && open[i] !== 0) queue.push(i);
     let q = 0;

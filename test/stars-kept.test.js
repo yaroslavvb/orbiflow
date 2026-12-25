@@ -294,6 +294,34 @@ test('zoomed in and out again, and in a window of another size, the list is the 
   setUhpViewport(null);
 });
 
+// (while another print is on the list sleeps, and the view may have gone by a whole star when it is asked again. Until the evening of 24 Dec 2026 the one star that had filled the
+// picture stayed the only one then, outside of it: 642 in the half-plane was one flat colour, and stayed so under the hand)
+test('a view that has leapt has the tiles of its own picture, zoomed in and not, and none is lost on the way from there', () => {
+  let asked = 0;
+  for (const [sig, chart, zoom, size, seed] of [['642', 'uhp', 15.5, IPAD, 1], ['2225', 'uhp', 15.9, PHONE, 2], ['255', 'uhp', 15.9, IPAD, 3], ['247', 'band', 15.9, PHONE, 4], ['642', 'band', 12, IPAD, 5], ['433', 'disc', 14, IPAD, 6], ['642', 'band', 1, IPAD, 7], ['3333', 'uhp', 1, PHONE, 8], ['23i', 'band', 2, IPAD, 9]]) {
+    const v = quotient(sig, chart, size, { zoom }), { m, G, W, H } = v, toss = tosses(seed);
+    v.make(false);
+    const whole = (said) => { const has = known(v.make(false).tiles); for (const [x, y] of [[0.5, 0.5], [0.03, 0.04], [0.97, 0.04], [0.03, 0.96], [0.97, 0.96]]) { const u = unproject(G, W * x, H * y), t = u && locate(m.geo, u.p, null, 20000); if (!t || scaleMax(G, u.p) < 6) continue; asked++; assert.ok(has(t.y, t.par, mul(t.M, m.geo.C[t.y])), `${sig} on the ${chart}, ${zoom} times, ${W} by ${H}, ${said}: no tile at ${x}, ${y}`); } };
+    for (let k = 0; k < (zoom > 4 ? 220 : 12); k++) {
+      const a = 6.3 * toss(), far = 0.05 + (zoom > 4 ? 1.14 : 4) * toss();
+      v.step(along(a, far)); whole(`leap ${k}, ${far.toFixed(2)} far`);
+      v.step(along(6.3 * toss(), 40 / G.S)); whole(`a step after leap ${k}`);
+    }
+  }
+  // (and where the leap finds the next set of copies half filled, up the half-plane, whose picture ends soonest there, and down; and one so long that no place is known well enough at its end)
+  for (const [sig, size, first, a, far] of [['3333', PHONE, 17, 1.57, 1.18], ['3333', PHONE, 17, -1.57, 1.18], ['642', IPAD, 32, 1.57, 3.6]]) for (let k = first; k <= first + 8; k += 2) {
+    const v = quotient(sig, 'uhp', size), { m, G, W, H } = v, turn = (b) => b - G.uhpAngle;
+    v.make(false);
+    for (let i = 0; i < k; i++) v.step(along(turn(0.4), 0.1));
+    for (let i = 0; i < 3; i++) {
+      const has = known(v.step(along(turn(a), i ? 0.02 : far)));
+      for (const [x, y] of [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.5, 0.05], [0.4, 0.85]]) { const t = locate(m.geo, unproject(G, W * x, H * y).p, null, 20000); asked++; assert.ok(has(t.y, t.par, mul(t.M, m.geo.C[t.y])), `${sig} in the half-plane, a leap of ${far} after ${k} pictures, ${i} after it: no tile at ${x}, ${y}`); }
+    }
+  }
+  assert.ok(asked > 10000, `${asked} places`);
+  setUhpViewport(null);
+});
+
 test('with the group\'s marks shown the tiles are kept all the same, and the marks lie over them where the whole scene has them', () => {
   for (const [sig, chart] of [['642', 'band'], ['*642', 'band'], ['23i', 'uhp'], ['3333', 'band'], ['237', 'disc'], ['*238', 'band']]) {
     const v = quotient(sig, chart, IPAD, { marks: true }), S = mul(rot(0.9), mul(tx(0.08), rot(-0.9)));
