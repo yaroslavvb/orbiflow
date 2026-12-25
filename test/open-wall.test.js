@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { apart, clock, drag, notches, openSheet, swipe, twoFingers } from './_open-hand-helpers.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
 import { LANDS } from '../src/printed-unfold.js';
+import { SIGHT } from '../src/open-wall.js';
 import { geometry, cloneState } from '../src/tree.js';
 import { restand } from '../src/model.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
@@ -25,27 +26,31 @@ function watched(S) {
 const rests = (S, most = 400) => { let n = 0; do { S.frames(); n++; } while (S.disc.moving() && n < most); return n; };
 
 /**
- * How far out of sight the nearest place of what lies open is, px, beyond so much of the way from the middle to the edge: told here from the places themselves, by where the page shows them. Of the tile and of the copies at
- * rest, along the sides of the triangles that they are drawn of
+ * How far out of sight the nearest place of what lies open is, px: told here from the places themselves, by where the page shows them. Of the tile and of the copies at rest, along the sides of the triangles that they are
+ * drawn of. In sight is so much of half the pane's shorter side about its middle as open-wall.js says (SIGHT); along the plane's longer side, as near to its ends; and about the middle of a disc or a globe that stands
+ * aside, or is smaller, or else anywhere in the pane that is not by its rim.
  */
-const sampled = new WeakMap();
-function outOfSight(S, share = 0.72) {
+const sampled = new WeakMap(), HAIR = 0.03;
+function outOfSight(S) {
   const { shape, tile } = S.told, kappa = KAPPA[S.m.kind], plane = PLANES[kappa], { uv, tri } = shape.flat, { size: [W, H], corner: [left, top], openW } = S.pane, { f, r, mid } = S.picture();
   if (!sampled.has(shape.copies)) {
-    const at = (i) => (kappa ? plane.lift(uv[2 * i], uv[2 * i + 1]) : [uv[2 * i], uv[2 * i + 1], 1]), every = Math.max(1, Math.floor(tri.length / 480)), parts = tri.length < 60 ? 24 : 4, all = [];
+    const at = (i) => (kappa ? plane.lift(uv[2 * i], uv[2 * i + 1]) : [uv[2 * i], uv[2 * i + 1], 1]), every = Math.max(1, Math.floor(tri.length / 480)), parts = tri.length < 60 ? 24 : 8, all = [];
     for (let t = 0; t < tri.length; t += 3 * every) for (let j = 0; j < 3; j++) for (let q = 0; q < parts; q++) { const a = at(tri[t + j]), b = at(tri[t + ((j + 1) % 3)]); all.push(plane.unit(a.map((v, i) => v + (q / parts) * (b[i] - v)))); }
     sampled.set(shape.copies, all.filter((p) => p.every(Number.isFinite)));
   }
-  const some = sampled.get(shape.copies), few = some.filter((_, i) => i % Math.max(1, Math.floor(some.length / 60)) === 0), out = shape.copies.landed(kappa ? Math.min(1, tile / LANDS[kappa]) : tile);
-  const high = H * 0.92, half = Math.min(openW, high) / 2, x = left + openW / 2, y = top + high / 2, a = openW / 2 - (1 - share) * half, b = high / 2 - (1 - share) * half, near = Math.min(1, half / r), rim = Math.sqrt(1 - (1 - share * share) * near) * r;
+  const some = sampled.get(shape.copies), few = some.filter((_, i) => i % Math.max(1, Math.floor(some.length / 150)) === 0), out = shape.copies.landed(kappa ? Math.min(1, tile / LANDS[kappa]) : tile);
+  const high = H * 0.92, half = Math.min(openW, high) / 2, x = left + openW / 2, y = top + high / 2, near = (SIGHT[kappa] + HAIR) * half, off = kappa ? Math.hypot(mid[0] - x, mid[1] - y) : 0, small = r < 1.1 * half;
+  const beyond = ([u, v]) => {
+    if (!kappa) return Math.max(0, Math.abs(u - x) - (openW / 2 - half + near), Math.abs(v - y) - (high / 2 - half + near));
+    const own = Math.hypot(u - mid[0], v - mid[1]);
+    if (off < 0.1 * half) return Math.max(0, small ? own - Math.min(near, (0.6 + HAIR) * r) - off : Math.hypot(u - x, v - y) - near - off);
+    return Math.max(0, own - (small ? 0.78 : 0.93) * r, Math.abs(u - x) - openW / 2, Math.abs(v - y) - high / 2);
+  };
   let least = Infinity;
   for (let i = 0; i < out && least > 0; i++) { const g = shape.copies.at(i, 1); for (const p of i ? few : some) {
     const q = apply(g, p), xy = S.at(q);
     // (on the globe not what is behind it)
-    if ((kappa < 0 && apply(f.camera, q)[2] < 0) || !xy.every(Number.isFinite)) continue;
-    // (the plane has its pane alone, and a disc that is all in it has its own rim; one that is larger has both)
-    const inPane = Math.max(0, Math.abs(xy[0] - x) - a, Math.abs(xy[1] - y) - b), d = !kappa ? inPane : Math.max(r > 1.1 * half ? inPane : 0, Math.hypot(xy[0] - mid[0], xy[1] - mid[1]) - rim);
-    if (d < least) least = d;
+    if (!(kappa < 0 && apply(f.camera, q)[2] < 0) && xy.every(Number.isFinite)) least = Math.min(least, beyond(xy));
   } }
   return least;
 }
@@ -114,8 +119,9 @@ test('what is thrown, slid on a trackpad or let go of out of sight comes to rest
 });
 
 test('how much farther it may go some way is told in px of the picture’s middle: so far it is in sight, and a little farther on it is not', () => {
-  // (in the hyperbolic plane on 3333, whose tile lies in the middle of the Pattern: a finger takes that along a straight line, and a middle beside it along a bent one)
-  for (const [sig, tile, chart] of [['442', 0], ['*442', 0.3], ['o', 0], ['22i', 0], ['3333', 0], ['3333', 0, 'klein'], ['3333', 0.4], ['3333', 0.4, 'klein'], ['532', 0], ['x', 0]]) for (const a of sig === '22i' ? [0, Math.PI] : [0.4, 2, 4.1, 5.8]) {
+  // (in the hyperbolic plane on 3333, whose tile lies in the middle of the Pattern: a finger takes that along a straight line, and a middle beside it along a bent one. And before its copies lie there: between two of them
+  // a straight way may lead out and in again)
+  for (const [sig, tile, chart] of [['442', 0], ['*442', 0.3], ['o', 0], ['22i', 0], ['3333', 0], ['3333', 0, 'klein'], ['3333', 0.15], ['532', 0], ['x', 0]]) for (const a of sig === '22i' ? [0, Math.PI] : [0.4, 2, 4.1, 5.8]) {
     const S = openSheet(sig, { tile, chart, size: [1000, 1000] }), kappa = KAPPA[S.m.kind], { f, r, mid } = S.picture(), half = kappa > 0 && f.pole ? 2 : 1, says = `${sig} at ${tile}, ${a}`, wall = () => S.parts.stage.sheetSeen().wall, [x, y] = [Math.cos(a), Math.sin(a)];
     // (a hand has to have a part in it)
     S.parts.openHand.put({ by: [1, 0, 1e-6, 0, 1, 0, kappa * 1e-6, 0, 1] }); S.frames(3);

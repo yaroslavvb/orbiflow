@@ -7,7 +7,7 @@ import { PLANES, apply, mul } from '../../../src/three-planes.js';
 // The class: every kind of surface, from its tile to its pattern, under every hand there is, in a print that is a rule, in one that is a picture, in one that flows, and under Plain. Each of them is in the
 // rows below, and each hand on each of the three planes; not all their products. What is asked of each row:
 //   the place under the hand stays under it, to a px and a half: by where the stage says that its picture stands, and for one finger or a mouse by the pixels round it as well;
-//   a swipe runs on the way that it went and comes to rest, and however strong it was something of the surface is in the pane; so it is where two fingers have drawn the picture back at the side of the pane, and nothing leaps;
+//   a swipe runs on the way that it went and comes to rest, and however strong it was something of the surface is left near the middle of the pane (open-wall.js, SIGHT); where two fingers have drawn the picture back at the side it stays under them, and nothing leaps;
 //   0 (on a touch screen a second tap at once) takes it home: the picture that lay there before the hand; so does the way back, and the closed figure is the one that was opened;
 //   a hair before the end the stage's picture is the one that the Pattern has at the end;
 //   no address is written while it moves, and nothing goes wrong.
@@ -78,9 +78,9 @@ export const prepare = (page) => page.evaluate(() => {
     for (let v = 0; v <= 2; v++) for (let u = 0; u <= 2; u++) { let e = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) e += (A.at(i, j) - B.at(i + u, j + v)) ** 2; least = Math.min(least, e); }
     return least / Math.max(1, all);
   };
-  /** How much there is of it in the pane, px² of the window: what the stage has something on, but for what the panel and the strip of keys lie over. */
+  /** How much there is of it in the pane, px² of the window: what the stage has something on, but for what the panel and the strip of keys lie over. less: and but for so much along each edge, of half the pane's shorter side */
   H.clear = () => { const b = box(), app = document.querySelector('main.app')?.getBoundingClientRect(), right = document.documentElement.classList.contains('bleed') && app?.left > b.left + 1 ? Math.min(b.right, app.left) : b.right; return { left: b.left, top: b.top, right, bottom: b.bottom - 0.08 * b.height }; };
-  H.inSight = () => { const { left, top, right, bottom } = H.clear(), b = box(), k = S.canvas.width / b.width, w = Math.round((right - left) / 6), h = Math.round((bottom - top) / 6); S.dropLast?.(); S.render(performance.now()); cv.width = w; cv.height = h; g.clearRect(0, 0, w, h); g.drawImage(S.canvas, (left - b.left) * k, (top - b.top) * k, (right - left) * k, (bottom - top) * k, 0, 0, w, h); const { data: d } = g.getImageData(0, 0, w, h); let on = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) on++; return 36 * on; };
+  H.inSight = (less = 0) => { let { left, top, right, bottom } = H.clear(); const by = (less * Math.min(right - left, bottom - top)) / 2, b = box(); left += by; top += by; right -= by; bottom -= by; const k = S.canvas.width / b.width, w = Math.round((right - left) / 6), h = Math.round((bottom - top) / 6); S.dropLast?.(); S.render(performance.now()); cv.width = w; cv.height = h; g.clearRect(0, 0, w, h); g.drawImage(S.canvas, (left - b.left) * k, (top - b.top) * k, (right - left) * k, (bottom - top) * k, 0, 0, w, h); const { data: d } = g.getImageData(0, 0, w, h); let on = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) on++; return 36 * on; };
 });
 export const frames = (page, n) => page.evaluate((n) => window.__step.frames(n).then(() => 0), n);
 export const hand = (page, what, ...a) => page.evaluate(([what, a]) => window.__hand[what](...a), [what, a]);
@@ -190,9 +190,9 @@ async function stroke(page, still, mouse) {
   // two strong ones the same way: the run of each alone is longer than the pane is wide
   for (let k = 0; k < 2; k++) { await hand(page, 'stroke', Array.from({ length: 6 }, (_, i) => [at[0] + 110 - 44 * i, at[1] + (start.level ? 0 : 16 * i)]), { mouse }); await frames(page, 50); }
   await frames(page, 130);
-  const a = await stands(page); await frames(page, 12); const b = await stands(page), sight = await hand(page, 'inSight');
+  const a = await stands(page); await frames(page, 12); const b = await stands(page), sight = await hand(page, 'inSight', 0.3);
   if (a.moving || b.moving || !b.by.every((v, i) => Math.abs(v - a.by[i]) <= 1e-9)) bad.push('it does not come to rest');
-  if (!(sight > SEEN)) bad.push(`two strong swipes, and ${sight} px² of it are in the pane`);
+  if (!(sight > SEEN)) bad.push(`two strong swipes, and ${sight} px² of it are near the middle of the pane`);
   return bad.join(', ');
 }
 

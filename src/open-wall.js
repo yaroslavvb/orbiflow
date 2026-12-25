@@ -1,7 +1,7 @@
 // open-wall.js — how far what Unfold has laid open may be thrown (page-open-hand.js). Pure: no DOM, no GL.
 //
 // What a hand holds is under the hand, and so in the pane: as long as it is held the picture goes where the hand takes it. But what is thrown, or slid by two fingers on a trackpad, or let go of somewhere, stays in
-// sight: some of the tile, or of its copies that have come to rest, lies within seven tenths of the way from the middle of the pane to its edge, and from the middle of the disc, or of the globe, to its rim.
+// sight: some of the tile, or of its copies that have come to rest, lies near the middle of the pane (SIGHT), and of the disc or the globe, if that stands aside.
 // (Until the night of Thu 24 Dec 2026 one swipe at an ordinary pace, whose run goes 600 px on, left nothing in the pane. Until Fri 25 Dec what the pane has in its middle had to be the tile, under a hand that held it
 // too. Then two fingers that drew the picture back at the side lost it by up to 360 px, for the disc was not in the pane's middle any more; a finger that came to the disc's rim had the picture whirl; and on ∗442,
 // whose tile has the pane's middle on its side, a drag one way did nothing)
@@ -11,7 +11,12 @@
 import { LANDS } from './printed-unfold.js';
 import { I3, PLANES, apply } from './three-planes.js';
 
-const SIGHT = 0.7;
+/**
+ * So far from the pane's middle the nearest of what is open may come to rest, of half the pane's shorter side: less in the disc, where a tile is the smaller the farther out it lies (with 0.6 what lay open of 3333 ended after
+ * strong flicks as a cluster of 160 px far to one side). And in a disc or on a globe that is smaller than the pane no farther out than BOUND of its radius.
+ */
+export const SIGHT = Object.freeze({ 1: 0.42, 0: 0.6, [-1]: 0.6 });
+const BOUND = 0.6;
 /**
  * In the hyperbolic plane the middle of the picture goes no farther from the tile's than MOST: the copies that are gathered round it fill the disc out to seven units from the tile, and half of it at ten (open-copies.js,
  * about). While they come it is NEEDLE, though a cusp's needle goes deeper
@@ -94,10 +99,10 @@ const DEEP = [Math.atanh, (r) => 2 * Math.atanh(r)];
  */
 function sightOf({ kappa, pole, x, y, shift, camera }, { middle, half }) {
   const p = [(middle[0] - shift[0]) / x, (middle[1] - shift[1]) / y], [a, b] = [half[0] / x, half[1] / y], least = Math.min(a, b);
-  if (!kappa) { const s = Math.hypot(camera[0], camera[3]), more = (Math.max(a, b) - least) / (s * s); return { at: [...p, 1], round: (SIGHT * least) / s, wide: (a > b ? [camera[0], camera[1]] : [camera[3], camera[4]]).map((v) => v * more) }; }
+  if (!kappa) { const s = Math.hypot(camera[0], camera[3]), more = (Math.max(a, b) - least) / (s * s); return { at: [...p, 1], round: (SIGHT[0] * least) / s, wide: (a > b ? [camera[0], camera[1]] : [camera[3], camera[4]]).map((v) => v * more) }; }
   // (shares of the picture's radius from here on, along the way from its middle to the pane's. By the rim all is small, and of a picture that is brought nearer one sees more of that)
-  const near = Math.min(1, least), rim = Math.sqrt(1 - (1 - SIGHT * SIGHT) * near), r = Math.hypot(...p), begins = r - Math.min(a / Math.abs(p[0] / r || 0), b / Math.abs(p[1] / r || 0));
-  let within = SIGHT * near, far = Math.min(r, rim - within);
+  const rim = Math.sqrt(1 - (1 - BOUND * BOUND) * Math.min(1, least)), r = Math.hypot(...p), begins = r - Math.min(a / Math.abs(p[0] / r || 0), b / Math.abs(p[1] / r || 0));
+  let within = Math.min(BOUND, SIGHT[kappa] * least), far = Math.min(r, rim - within);
   if (begins + within > far) { far = (Math.min(begins, rim - 0.1) + rim) / 2; within = rim - far; }
   const [u, v] = p.map((c) => (r > 0 ? (c * far) / r : 0)), deep = kappa > 0 ? DEEP[+(pole > 0)] : Math.asin;
   return { at: kappa < 0 ? [u, v, Math.sqrt(1 - u * u - v * v)] : pole ? PLANES[1].lift(u, v) : PLANES[1].unit([u, v, 1]), round: deep(far) - deep(far - within), wide: null };
@@ -134,7 +139,7 @@ export function wallOf(shape, tile, now, own, pane, given = 0) {
   function room(x, y) {
     const long = Math.hypot(x, y), unit = now.x * scale * (kappa > 0 && now.pole ? 0.5 : 1) * (pane.px ?? 1), end = apply(plane.inv(plane.toOrigin(here.at)), (([far, on]) => [(-x / long) * on(1), (y / long) * on(1), far(1)])(ALONG[kappa])), ahead = placeAt(now.camera, end);
     let gone = 0;
-    for (let i = 0; i < 12 && gone * unit < long; i++) {
+    for (let i = 0; i < 40 && gone * unit < long; i++) {
       const p = gone ? onWay(plane, place, ahead, gone) : place, free = Math.min(letsBe() - from(p).away, most - plane.dist(mid, p));
       if (!(free * unit > 0.5)) break;
       gone += free;
