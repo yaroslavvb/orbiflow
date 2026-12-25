@@ -11,11 +11,34 @@
 //        numbers to each; the frame the pass draws (torus-print.js, updateRoll); the picture's side, texels. W, H: the canvas,
 //        px. ppt: over the figure in sight, by area, across the way a texel is stretched most; worstPpt: 19 parts in 20 of it
 //        are under that (its few most stretched triangles say nothing of what an eye sees)
+//        or, of one that lies open and that a hand has slid or brought nearer: { lies, frame, size }, how it lies in the pane (printed-unfold.js, printFrame)
 //
 // Pure: no DOM, no GL.
 
 import { apply, mul } from './hyp.js';
 import { isDiscShape } from './printed-shapes.js';
+
+/**
+ * What lies open wears a picture of its tile, drawn for that as it lies there by itself, and not again under a hand that brings it nearer (page-open-hand.js). So many pixels of a canvas W wide one texel of it covers where it is
+ * drawn largest: at the place of the pane that is nearest the middle of the disc or the globe.
+ */
+function openPpt({ lies: { kappa, pole, camera, x, y, shift }, frame: { shape: { view }, cell }, size }, W) {
+  const R = (x * W) / 2, { reach = 0, lens = 1, pole: worn = 1 } = cell || {};
+  if (!kappa) {
+    // (from the picture's texels to the pixels, whichever way they are drawn out most)
+    const [a, b, , c, d] = camera, [e, f, , g, h] = view, D = (e * h - f * g) * size / R, m = [(a * h - b * g) / D, (b * e - a * f) / D, (c * h - d * g) / D, (d * e - c * f) / D], s = m.reduce((t, v) => t + v * v, 0), det = m[0] * m[3] - m[1] * m[2];
+    return Math.sqrt((s + Math.sqrt(Math.max(0, s * s - 4 * det * det))) / 2);
+  }
+  const off = [x, y].map((k, i) => (Math.max(-1, Math.min(1, shift[i])) - shift[i]) / k), r = Math.min(0.92, off[0] ** 2 + off[1] ** 2), long = kappa < 0 ? R : pole ? (R * (1 - r)) / 2 : R * Math.sqrt(1 - r);
+  const read = (u) => {
+    const q = apply(view, [2 * u, 0, 1 + kappa * u * u]), w = q[2] + 1 - kappa * u * u, p = [q[0] / w, q[1] / w], far = Math.hypot(...p);
+    // (as the sheet is read: gl3-printed.js, sampleAt)
+    const k = 0.47 * size * Math.abs(lens) * (worn ? 1 : 2 / (1 + far * far)) * (reach > 0 && far > 1e-6 ? (2 * Math.atanh(Math.min(0.99999, far))) / reach / far : 1) * (cell?.even ? 1 / Math.sqrt(1 + far * far) : 1);
+    return p.map((v) => v * k);
+  };
+  const [from, to] = [read(-1e-3), read(1e-3)];
+  return long / (Math.hypot(to[0] - from[0], to[1] - from[1]) / 4e-3);
+}
 
 /** How many triangles are looked at, about. */
 const SEEN = 700;
@@ -51,6 +74,7 @@ export function createPrintMeter() {
   let taken = new Float64Array(0), of = {}, W0 = 0, H0 = 0, reading = null;
   return (sample, W, H) => {
     if (!sample || !(W > 0 && H > 0 && sample.size > 0)) return null;
+    if (sample.lies) { const ppt = openPpt(sample, W); return ppt > 0 && ppt < Infinity ? { ppt, worstPpt: ppt } : null; }
     const { vp, corners, stride, frame, size } = sample, same = of.shape === frame.shape && of.near === frame.near && of.view === frame.view && of.cell === frame.cell && of.size === size;
     let still = same && W === W0 && H === H0;
     for (let i = 0; still && i < 16; i++) still = eye[i] === vp[i];

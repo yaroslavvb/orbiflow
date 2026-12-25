@@ -648,7 +648,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.torusSampling = () => cam && S.pose?.model === 'torus' && tileWidth && tileHeight &&
     (!torusUnfold || torusUnfold.t === 1) ? { vp: cam.VP, width: tileWidth, height: tileHeight } : null;
   /** And of a printed figure, closed, that wears a picture: its corners as they stand, and the frame that says where each is read (fidelity-printed.js). null where it wears none. */
-  S.printSampling = () => (cam && tileSide > 0 && !wear?.on && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0
+  S.printSampling = () => (tileSide > 0 && !wear?.on && last?.lay?.hand ? { lies: last.lay.lies, frame: torusUnfold, size: tileSide } : cam && tileSide > 0 && !wear?.on && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0
     ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide } : null);
   /** css px of a world point, and its depth along the view; null behind the eye */
   function project(p) {
@@ -1355,7 +1355,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    */
   S.slid = () => {
     if (!last?.lay) return null;
-    const { lay, w, h } = last, was = ref?.lay?.mesh === lay.mesh && ref.w === w && ref.h === h ? ref.lay.lies : null;
+    // (in a pane of another size, or with another room beside the panel, it stands elsewhere of right)
+    const { lay, w, h } = last, was = ref?.lay?.mesh === lay.mesh && ref.w === w && ref.h === h && ref.lay.openW === lay.openW ? ref.lay.lies : null;
     return {
       stepPx: slid ? slid.gone(1) : 0, zoomPx: slid ? (slid.nearer * Math.min(rectW, rectH)) / 2 : 0,
       get wentPx() { const way = backTo(was, lay.lies); return way ? (farthest(way) * rectW) / 2 : 0; },
@@ -1399,7 +1400,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const nextLast = ref === _lastA ? _lastB : _lastA;
     nextLast.q = cam.q; nextLast.dist = cam.dist;
     nextLast.tg[0] = cam.tg[0]; nextLast.tg[1] = cam.tg[1]; nextLast.tg[2] = cam.tg[2];
-    nextLast.lay = screenFixed() ? { hand: torusUnfold.hand ?? null, zoom: torusUnfold.zoom, off: torusUnfold.off, mesh: torusUnfold.shape.mesh, step, lies: liesSeen() } : null;
+    nextLast.lay = screenFixed() ? { hand: torusUnfold.hand ?? null, zoom: torusUnfold.zoom, off: torusUnfold.off, mesh: torusUnfold.shape.mesh, step, lies: liesSeen(), openW } : null;
     nextLast.t = at; nextLast.shape = shape; nextLast.w = w; nextLast.h = h;
     last = nextLast;
     draws++; if (smeared) smears++;
