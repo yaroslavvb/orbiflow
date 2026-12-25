@@ -134,12 +134,24 @@ test('one piece of the print may fill the pane once a hand has brought what lies
   }
 });
 
+test('what a hand holds may be taken out of the pane, and the stage says so: a pane that shows none of it is blank of right, and one that shows some of it is not', (t) => {
+  // (what is held goes where the hand takes it since the morning of Fri 25 Dec 2026, page-open-hand.js, and till then a wall had kept it in the pane. A finger that begins beside the tile takes it out at the other side, and by the rim of the disc
+  // it is a speck: after one second to three of that the page said that its picture had vanished)
+  // (so far it is in sight still, and so far no more: of the pane, whose half is 500 px by 400, or of the disc)
+  for (const [sig, still, out] of [['3333', 2, 4.5], ['ooo', 2, 6], ['532', 0.5, 1.2], ['442', 3, 5.5], ['**', 2.8, 5.5], ['o', 3.5, 5.5]]) for (const dir of [0, Math.PI / 2]) {
+    const S = openStage(t, sig), at = (d, tile = 0) => { S.show(d ? moved(null, mul(turn(dir), mul(slide(S.kappa, d), turn(-dir))), S0) : null, { tile }); return S.turns(2).at(-1).slid.inSight(); };
+    assert.deepEqual([at(0), at(still), at(out), at(20)], [true, true, false, S.kappa < 0 ? at(20) : false], `${sig}, toward ${dir}`);
+    // (some of its copies lie where it was, and once they are all out the plane has no end)
+    assert.equal(at(out, 0.9), true, sig);
+  }
+});
+
 test('how far a hand takes it is told wherever it has it, and nothing is told where the numbers have run out', (t) => {
   for (const sig of ['3333', '442', '532', 'o']) {
     const S = openStage(t, sig), M = slide(S.kappa, 0.25), all = S.turns(S.kappa > 0 ? 40 : 24, () => S.by(M));
     // (no place of a disc has gone farther than it is wide)
     for (const [i, { slid, blurActive }] of all.entries()) assert.ok(slid.stepPx > 1 && slid.stepPx <= 2 * Math.min(W, H) && Math.abs(slid.wentPx - slid.stepPx) < 1e-3 && blurActive, `${sig}, picture ${i}: ${JSON.stringify(slid)}`);
-    // (from fifteen units of the hyperbolic plane on: under Plain the picture was said to leap by the width of the disc, five times in a row. A hand is held nearer now: open-wall.js)
+    // (from fifteen units of the hyperbolic plane on: under Plain the picture was said to leap by the width of the disc, five times in a row. A hand goes no farther than eleven now: page-open-hand.js)
     if (S.kappa > 0) for (const { slid, blurActive } of S.turns(32, () => S.by(M)).slice(-4)) assert.deepEqual([slid.stepPx, slid.wentPx, slid.openPx, blurActive], [0, 0, 0, false], 'it is drawn sharp there');
   }
 });
@@ -206,10 +218,10 @@ test('and as Unfold is shut nothing is thrown: the next picture has nothing that
 
 test('on the way home each picture is where it should be, to the last, from as far as a hand may take it: no picture there leaps, and none is drawn out', (t) => {
   // (each step undid what the picture had come to, and did what was to be left. A motion that is a little off is off twice as far then, and so with every picture: after 40 of them, from three units away, by all of the way.
-  // Seven units is the most that the wall lets it go, open-wall.js: beyond ten the way home had no digits left, and is not asked here)
+  // Eleven units is the most that a hand may take it, page-open-hand.js)
   const clock = fakeClock({ now: 1000 }).install(['performance', 'frames']);
   t.after(() => clock.uninstall());
-  for (const [kind, kappa] of [['H', 1], ['S', -1], ['E', 0]]) for (const d of [0.5, 3, 7]) {
+  for (const [kind, kappa] of [['H', 1], ['S', -1], ['E', 0]]) for (const d of [0.5, 3, 11]) {
     const page = createPageState(), st = { view: [1, 0, 0, 0, 1, 0, 0, 0, 1], root: 0 }, print = { flat: true, isLaidOpen: true, hand: null, movedBy(M, was, left = null) { print.hand = left ? { ...print.hand, by: left } : moved(print.hand, M ?? turn(0), { ...was, goes: turn(0) }); }, stoodAnew() {}, letGo() { print.hand = null; }, layAnew() {}, unfold() {} };
     page.view.m = { kind, st };
     const parts = {
@@ -323,6 +335,7 @@ test('the rhythm of a drag and the time to its first picture go by the step of t
 });
 
 /** The look at the Surface: what its probe is told of a picture, and the pops that need no look. */
+const inSight = () => true;
 function lookAt() {
   const told = [], popped = [], page = { view: { m: { st: { view: [1] } }, patZoom: 1 } };
   let animating = false, at = 0.5;
@@ -334,7 +347,7 @@ function lookAt() {
   });
   const look = (slid, { held = false, moves = false, nearer = false, way = at, fluid = false } = {}) => {
     animating = held; at = way; if (moves) page.view.m.st.view = [1]; if (nearer) page.view.patZoom *= 1.1;
-    quality.look({ t: 1, m: page.view.m, stage, shown2Now: false, fstate: { fluidRunning: fluid }, slidingNow: false, slid: slid && { zoomPx: 0, wentPx: slid.stepPx, openPx: 2 * slid.stepPx, onePiece: false, ...slid } }, null);
+    quality.look({ t: 1, m: page.view.m, stage, shown2Now: false, fstate: { fluidRunning: fluid }, slidingNow: false, slid: slid && { zoomPx: 0, wentPx: slid.stepPx, openPx: 2 * slid.stepPx, onePiece: false, inSight, ...slid } }, null);
     return told.pop();
   };
   look(null);
@@ -344,7 +357,7 @@ function lookAt() {
 test('the look at what lies open is told how far the hand took it, and a picture that stands under a hand is one at rest', (t) => {
   t.mock.method(globalThis, 'setTimeout', () => 0);
   const { look, popped } = lookAt(), said = (c) => { assert.ok(c.flat, 'and that it lies flat'); return [c.moving, c.stepPx, c.zooming, c.alive, c.flat.onePiece]; };
-  assert.deepEqual(look({ stepPx: 10 }, { moves: true }).flat, { gonePx: 10, openPx: 20, onePiece: false }, 'how far it has gone in all, and how far while the shutter was open');
+  assert.deepEqual(look({ stepPx: 10 }, { moves: true }).flat, { gonePx: 10, openPx: 20, onePiece: false, inSight }, 'how far it has gone in all, and how far while the shutter was open');
   assert.deepEqual(said(look({ stepPx: 31 }, { held: true, moves: true })), [true, 31, false, false, false], 'the first of a drag');
   assert.deepEqual(said(look({ stepPx: 0.02 }, { moves: true })), [true, 0.02, false, false, false], 'the last of its run');
   assert.deepEqual(said(look({ stepPx: 0 }, { held: true })), [false, 0, false, false, false], 'the sharp one after it, with the hand still down');
