@@ -32,7 +32,7 @@ import { besideZoom } from './exposure.js';
 import { WAY_PARTS, isDiscChart, chartTravelPx, chartPlanePoint, chartWay, zoomGrowth } from './e-chart-motion.js';
 import {
   resolveBlurPlan, exposureSpan, rampedMotion, ringTravelPx, psuMul4, genExp4, uhpMob4, uhpMaxTravelPx, bandMaxTravelPx, discMaxTravelPx, fillPlaneTapMats,
-  decimateClosedPoly, ID3, buildCommaMeshData, buildHypFillMeshData, isCollapsedPoly, buildStripData,
+  decimateClosedPoly, ID3, buildCommaMeshData, buildHypFillMeshData, buildLightFillMeshData, isCollapsedPoly, buildStripData,
   DRS_TIERS,
   blurCapOf, tier0BlurCapOf, blurOnsetRamp, tierScaleOf,
 } from './chain-gl-geom.js';
@@ -1087,8 +1087,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function recyclePoly(entry) { recycleStrip(entry.tiny); recycleStrip(entry.mid); recycleStrip(entry.lo); recycleStrip(entry.hi); }
-  function freeFill({ slot }) {
-    if (slot) { safeDel(gl, 'deleteVertexArray', slot.vao); safeDel(gl, 'deleteBuffer', slot.vbo); }
+  function freeFill({ slot, light }) {
+    for (const mesh of [slot, light]) if (mesh) { safeDel(gl, 'deleteVertexArray', mesh.vao); safeDel(gl, 'deleteBuffer', mesh.vbo); }
   }
 
   function recyclePolyCache() {
@@ -1221,8 +1221,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (!isEuclid) for (let i = 0; i < poly.length; i++) if (poly[i][2] > maxZ) maxZ = poly[i][2];
     const bounds = isEuclid ? flatBoundsOf(poly) : hypBoundsOf(maxZ);
     const mesh = !isEuclid ? buildHypFillMeshData(poly) : buildCommaMeshData([poly], ID3, false, false);
-    const slot = mesh.vertCount > 0 ? createCommaMeshVao(mesh.data, mesh.vertCount) : null;
-    entry = { slot, ...bounds };
+    const slot = mesh.vertCount > 0 ? createCommaMeshVao(mesh.data, mesh.vertCount) : null, small = poly.light && !isEuclid ? buildLightFillMeshData(poly) : null;
+    // (lightR: how far out its rim goes. A stone at infinity is as large as its rim, however deep the strip it is made of runs)
+    entry = { slot, light: small && createCommaMeshVao(small.data, small.vertCount), lightR: small && Math.sqrt(poly.slice(0, poly.half || poly.length).reduce((most, q) => Math.max(most, q[2] * q[2] - 1), 0)), ...bounds };
     fillPolyCache.set(poly, entry);
     return entry;
   }

@@ -76,6 +76,8 @@ export function createSceneHelper(deps) {
     const made = kind === 'outlines' ? voronoiOutlineOf(m, starts) : printOf(m, starts, kind, kind === 'pants' ? { cut: print.cut } : null);
     if (made && made.byTile) return made;
     const out = feats.map((x) => made[x.key] || null);
+    // (behind them the corners of a crown, where the print has something for them: scene-by-feature.js, mirrorCorners)
+    if (made.k0) out.push(...mirrorCorners(m).map((_, k) => made['k' + k] || null));
     if (kind === 'outlines') out.outlineOnly = true;
     return out;
   }

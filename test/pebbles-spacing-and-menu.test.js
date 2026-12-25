@@ -11,9 +11,10 @@ import { dist } from '../src/hyp.js';
 import { chartGeom } from '../src/chart.js';
 import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
 import { createChainGL } from '../src/chain-gl.js';
+import { buildHypFillMeshData, buildLightFillMeshData } from '../src/chain-gl-geom.js';
 import { framesOf } from '../src/commas.js';
 import { featuresOf } from '../src/model.js';
-import { sceneByFeature } from '../src/scene-by-feature.js';
+import { mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { parseHexRgb } from '../src/gl-math.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 import { createMockGl } from './_gl-mock.js';
@@ -107,13 +108,16 @@ function cardThatReads() {
   const { gl } = createMockGl({
     shaders: null, ext: 'parallel',
     own: () => ({
-      SRGB8_ALPHA8: 0x8c43, ARRAY_BUFFER: 0x8892, TRIANGLE_STRIP: 5, enableVertexAttribArray: nothing, vertexAttribDivisor: nothing, deleteBuffer: nothing, uniform3f: nothing, uniform4fv: nothing, pixelStorei: nothing,
+      SRGB8_ALPHA8: 0x8c43, ARRAY_BUFFER: 0x8892, TRIANGLES: 4, TRIANGLE_STRIP: 5, enableVertexAttribArray: nothing, vertexAttribDivisor: nothing, deleteBuffer: nothing, uniform3f: nothing, uniform4fv: nothing, pixelStorei: nothing,
       createBuffer: () => ({ holds: new Float32Array(0) }), createVertexArray: () => ({ from: [] }),
       bindBuffer: (_, b) => { bound = b; }, bindVertexArray: (v) => { arrays = v; }, useProgram: (p) => { program = p; },
       bufferData: (_, x) => { bound.holds = typeof x === 'number' ? new Float32Array(x / 4) : Float32Array.from(x); },
       bufferSubData: (_, at, x) => { bound.holds.set(x, at / 4); },
-      vertexAttribPointer: (k) => { if (arrays) arrays.from[k] = bound; },
-      drawArraysInstanced: (_, first, corners, many) => { draws.push({ program, arrays, many, read: Array.from(arrays?.from[1]?.holds.subarray(0, 16 * many) ?? []) }); },
+      vertexAttribPointer: (k, n, type, norm, stride, at) => { if (arrays) arrays.from[k] = { of: bound, at: at / 4 }; },
+      drawArraysInstanced: (mode, first, corners, many) => {
+        const own = arrays?.from[3];                       // (a filled shape's copies: nine numbers each, from where its arrays were told that they begin)
+        draws.push({ program, arrays, mode, corners, many, read: Array.from(arrays?.from[1]?.of.holds.subarray(0, 16 * many) ?? []), copies: mode === 4 && own ? Array.from(own.of.holds.subarray(own.at, own.at + 9 * many)) : [] });
+      },
     }),
   });
   return { gl, draws };
@@ -184,4 +188,52 @@ test('print menu groups Scrolls and Clocks inside .print-pair on one line across
   assert.match(css, /\.print-menu\s+\.print-pair\s*\{\s*grid-column:\s*1\s*\/\s*-1;/);
   assert.match(css, /\.print-menu\[data-compact="1"\]\s+\.print-pair\s*\{\s*grid-column:\s*1\s*\/\s*-1;/);
   assert.match(ui, /closest\('\.print-pair'\)/);
+});
+
+// The crowns' stones have twice the ground that they had (Fri 25 Dec 2026), and most of their copies are a few pixels large: those are laid with a light mesh.
+test('a copy of a crown\'s stone that is drawn small is laid with a light mesh: each copy once, as many as before, with half the corners and fewer; and no other stone has one', () => {
+  for (const sig of ['22i', '333i', 'oi', '22|22', '2f|2i']) {
+    const { gl, draws } = cardThatReads(), canvas = fakeCanvas({ gl, width: 1400, height: 1000 }), overlay = fakeCanvas({ width: 1400, height: 1000, parentElement: canvas.parentElement });
+    const page = swapGlobals({ document: { createElement: () => canvas }, window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: false }) } });
+    try {
+      const m = makeModel(sig.includes('|') ? sig.replace('|', '*') : sig.replace(/i$/, '*i')), feats = featuresOf(m), ends = mirrorCorners(m), n = feats.length + ends.length, chain = createChainGL(overlay);
+      const sc = sceneByFeature(scene(m, 6, { cache: false }), m, feats, new Map(feats.map((x) => [x.key, x])), framesOf(m, feats.map(() => 0))), byF = Array.from({ length: n }, (_, f) => sc.cones.filter((c) => c.f === f));
+      const laid = (light) => {
+        const made = printOf(m, {}, 'pebbles'), entries = [...feats.map((x) => made[x.key]), ...ends.map((_, k) => made['k' + k])];
+        entries.forEach((e, f) => e.forEach((s) => { if (s.look === 'fill') assert.equal(!!s.light, f >= feats.length || feats[f].kind === 'crown', `${sig}: ${f < feats.length ? feats[f].key : 'a corner'}`); if (!light) delete s.light; }));
+        draws.length = 0;
+        assert.ok(chain.render({
+          W: 1400, H: 1000, dpr: 1, cx: 700, cy: 500, Rpx: 470, scaleE: 100, kind: 'H', chart: 'disc', dark: true, ground: '#000000', edge: '#333944', ink: '#dddddd', mirrorInk: '#99aabb', ribbon: 0.075,
+          collar: entries, byF, rims: sc.rims, colors: Array(n).fill('#0072B2'), selC: new Set(), selK: new Set(), n, orders: Array(n).fill(0), cones: [], lines: [], segs: [], ideal: sc.ideal, funnels: sc.funnels, sceneR: 6,
+        }));
+        const fills = draws.filter((d) => d.mode === 4), copies = fills.flatMap((d) => Array.from({ length: d.many }, (_, i) => d.copies.slice(9 * i, 9 * i + 9).map((x) => x.toPrecision(6)).join()));
+        return { copies: copies.sort(), corners: fills.reduce((sum, d) => sum + d.corners * d.many, 0) };
+      };
+      const fine = laid(false), light = laid(true);
+      assert.ok(fine.copies.length > 400 && fine.copies.every((c) => !c.startsWith('0,0,0,0')), `${sig}: ${fine.copies.length} copies`);
+      assert.deepEqual(light.copies, fine.copies, `${sig}: the same copies, each as often`);
+      assert.ok(light.corners < 0.6 * fine.corners, `${sig}: ${light.corners} corners, and ${fine.corners} without the light mesh`);
+    } finally { page.restore(); }
+  }
+});
+
+test('the light mesh covers what the fine one does, as near as a copy ten pixels large shows it', () => {
+  /** A mesh as triangles of the disc, `k` px to its unit, its fringe left out. */
+  const flat = ({ data, vertCount }, k) => { const out = []; for (let i = 0; i < vertCount; i += 3) { const at = [0, 1, 2].map((j) => 8 * (i + j)); if (at.some((o) => data[o + 6] > 0)) continue; out.push(at.map((o) => [k * data[o] / (1 + data[o + 2]), k * data[o + 1] / (1 + data[o + 2])])); } return out; };
+  const area = (t) => Math.abs((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1])) / 2;
+  let looked = 0;
+  for (const sig of ['22*i', '333*i', 'o*i', '22*22', '22*2222', '2f*2i', '*23*45*67', '22*(30)']) {
+    const made = printOf(makeModel(sig), {}, 'pebbles');
+    for (const [key, e] of Object.entries(made)) for (const s of e) {
+      if (!s.light) continue;
+      const fine = buildHypFillMeshData(s), light = buildLightFillMeshData(s), size = Math.sqrt(s.slice(0, s.half || s.length).reduce((most, q) => Math.max(most, q[2] * q[2] - 1), 0));
+      assert.ok(light && light.vertCount * 3 < fine.vertCount, `${sig}, ${key}: ${light?.vertCount} corners for ${fine.vertCount}`);
+      // (in the frame of its place, 10 px from there to the farthest point of its rim)
+      const k = 2 * (10 / size), [a, b] = [fine, light].map((x) => flat(x, k).reduce((sum, t) => sum + area(t), 0));
+      // (at a corner at infinity the ground is that of the disc laid there, and the strip's part is its scalloped edge)
+      if (!s.cuspE) assert.ok(Math.abs(a - b) < 0.02 * a, `${sig}, ${key}: ${b.toFixed(1)} square pixels for ${a.toFixed(1)}`);
+      looked++;
+    }
+  }
+  assert.ok(looked >= 30, `${looked} looked at`);
 });

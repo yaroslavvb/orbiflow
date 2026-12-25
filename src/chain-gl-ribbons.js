@@ -18,6 +18,8 @@ const OUTLINE_STRENGTH = 0.42;
  * a hundred-thousandth along the edge they share, and part at its ends, where each is a line by itself and no darker.
  */
 const LINE_NEAR = 0.0008;
+/** How far out from its place, in px, a copy of a stone goes at the most that is laid with the light mesh, where the stone has one. (A sixth of a pixel off there. At 20 px slits were seen where a turn of the other mesh begins.) */
+const LIGHT_PX = 10;
 
 // ---- 6. Chainmail ribbons, fills, and collapsed dots ----
 
@@ -115,7 +117,7 @@ function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, tot
     setFadeZUniform(gl, commaP.u.uFadeZ, isEuclid, G, frame.sceneR, !!(poly && (poly.open || poly.half > 0)));
     const euPad = isEuclid ? scaleE * entry.maxExtent + 20 : 0;
     const cullPad = 24;
-    let count = 0;
+    let count = 0, small = 0;                              // (the copies laid with the fine mesh, and from the list's end back those with the light one)
     for (let li = 0; li < 2; li++) {
       const list = li === 0 ? baseList : extraList;
       if (!list || !list.length) continue;
@@ -123,23 +125,28 @@ function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, tot
         const c = list[i], T = c.T;
         if (flipFilter && ((T[0] * T[4] - T[1] * T[3] < 0) ? -1 : 1) !== flipFilter) continue;
         if (cosetFilter >= 0 && (c.coset ?? 0) !== cosetFilter) continue;
+        let light = false;
         if (isEuclid) {
           if (c.p) {
             const px = G.cx + scaleE * c.p[0], py = G.cy - scaleE * c.p[1];
             if (px + euPad < 0 || px - euPad > W || py + euPad < 0 || py - euPad > H) continue;
           }
         } else {
-          if (cullHypBall(frame, entry, T, 0.92, cullPad) < 0) continue;
+          const k0 = cullHypBall(frame, entry, T, 0.92, cullPad);
+          if (k0 < 0) continue;
           const sm = c.p ? (isDisc ? G.Rpx / (1 + c.p[2]) : scaleMax(G, c.p)) : G.Rpx;
           if (cullReach > 0 && c.p && cullReach * sm < cullPxMin) continue;
+          light = !!entry.light && (k0 > 0 ? k0 : sm) * entry.lightR <= LIGHT_PX;
         }
-        writeInstMat3(instBuf, count++, T, isUhp ? G : null);
+        writeInstMat3(instBuf, light ? totalAt - ++small : count++, T, isUhp ? G : null);
       }
     }
-    if (!count) continue;
-    uploadSubBuf(gl, instVbo, instBuf, count * 9, byteOff);
-    ctx.bindCommaInstAttrib(entry.slot, instVbo, byteOff);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, entry.slot.vertCount, count);
+    for (const [mesh, n, from] of [[entry.slot, count, 0], [entry.light, small, totalAt - small]]) {
+      if (!n) continue;
+      uploadSubBuf(gl, instVbo, instBuf.subarray(from * 9), n * 9, byteOff + from * 36);
+      ctx.bindCommaInstAttrib(mesh, instVbo, byteOff + from * 36);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.vertCount, n);
+    }
   }
 }
 
