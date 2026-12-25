@@ -329,18 +329,20 @@ test('on a flat piece too: the wind has what the others catch, the partner\'s fl
     }
     const shown = film.show(ctx, turn, d, card.ink), { M, t: slide, A } = turn.flat, tau = turn.at * turn.part, st = film.stats();
     assert.ok(wind && shown === ctx.dyeTmpFbo && st.misses === 0 && st.wind === 1, `${name}: a wind and a picture (${JSON.stringify(st)})`);
-    let worst = 0, most = 0, inkOff = 0;
+    let worst = 0, most = 0, inkOff = 0, corners = 0;
     for (let n = 0; n < 60; n++) {
-      // (a rosette ends at its rim: past it there is neither)
+      // (a rosette's turn takes the corners of its square out of it: what stands there catches nothing, and shows nothing that will be caught. `inside`: how far in
+      //  the square the partner is; a reading on its side is between two sides of the picture)
       const cell = [Math.floor(SIM * rnd()), Math.floor(SIM * rnd())], u = cell.map((c) => (c + 0.5) / SIM), dot = [Math.floor(N * rnd()), Math.floor(N * rnd())], at = dot.map((c) => (c + 0.5) / N);
-      const partner = (x) => [M[0] * x[0] + M[1] * x[1] + slide[0], M[2] * x[0] + M[3] * x[1] + slide[1]].map((c) => c - Math.floor(c)), within = (x) => !d.rosette || Math.hypot(x[0] - 0.5, x[1] - 0.5) < 0.48;
-      if (within(u)) {
-        const v = fluid.flow(u, clock), w = fluid.flow(partner(u), tau - clock), want = [v[0] - A[0] * w[0] - A[2] * w[1], v[1] - A[1] * w[0] - A[3] * w[1]];
+      const partner = (x) => [M[0] * x[0] + M[1] * x[1] + slide[0], M[2] * x[0] + M[3] * x[1] + slide[1]].map((c) => c - Math.floor(c)), inside = (x) => (d.rosette ? 0.5 - Math.max(Math.abs(M[0] * (x[0] - 0.5) + M[1] * (x[1] - 0.5)), Math.abs(M[2] * (x[0] - 0.5) + M[3] * (x[1] - 0.5))) : 1);
+      if (Math.abs(inside(u)) > 2 / SIM) {
+        const v = fluid.flow(u, clock), w = inside(u) > 0 ? fluid.flow(partner(u), tau - clock) : [0, 0], want = [v[0] - A[0] * w[0] - A[2] * w[1], v[1] - A[1] * w[0] - A[3] * w[1]];
         most = Math.max(most, Math.hypot(...want));
         worst = Math.max(worst, apart(wind.now.fetch(cell).slice(0, 2), want));
       }
-      if (within(at)) {
-        const y = fluid.ink(at, clock), f = fluid.ink(partner(at), tau - clock), seen = [...(turn.p ? tcRecolour(tc.n, f.slice(0, 3), turn.p) : f.slice(0, 3)), f[3]], lead = inkStrength(y) - inkStrength(seen);
+      if (inside(u) < 0) corners++;
+      if (Math.abs(inside(at)) > 2 / N) {
+        const y = fluid.ink(at, clock), f = inside(at) > 0 ? fluid.ink(partner(at), tau - clock) : [0, 0, 0, 0], seen = [...(turn.p ? tcRecolour(tc.n, f.slice(0, 3), turn.p) : f.slice(0, 3)), f[3]], lead = inkStrength(y) - inkStrength(seen);
         if (Math.abs(lead) < 0.04) continue;
         of[lead > 0 ? 'own' : 'caught']++;
         inkOff = Math.max(inkOff, apart(shown.now.fetch(dot), turnMeet(y, seen)));
@@ -348,6 +350,7 @@ test('on a flat piece too: the wind has what the others catch, the partner\'s fl
     }
     assert.ok(worst < 0.01 * most, `${name}: the wind is off by ${worst.toFixed(4)} where it goes up to ${most.toFixed(3)}`);
     assert.ok(255 * inkOff < 2, `${name}: the picture is ${(255 * inkOff).toFixed(1)} of 255 off`);
+    if (d.rosette && turn.flat.M.some((x) => Math.abs(x - Math.round(x)) > 0.01)) assert.ok(corners > 2, `${name}: ${corners} places in the corners`);
   }
   assert.ok(of.own > 30 && of.caught > 60, `${of.own} places show the fluid's own ink, ${of.caught} what will be caught`);
   tcClear();

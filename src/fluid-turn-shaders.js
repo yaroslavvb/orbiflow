@@ -71,10 +71,13 @@ uniform int uMode;                       // (1: a flat piece, 0: the hyperbolic 
 uniform int uRes;
 uniform vec4 uGM;                        // (a flat piece: ρ⁻¹ in its own coordinates, rows of the 2 x 2)
 uniform vec2 uGT;
-// (f: on the hyperbolic plane the table's own entry, x < -1.5 where there is none)
+uniform int uOpen;                       // (1: a rosette's square, past which there is nothing: ρ takes its corners out of it)
+// (f: on the hyperbolic plane the table's own entry; x < -1.5 where a place has no partner)
 vec2 turnPartner(vec2 uv, ivec2 ij, out vec4 f) {
   if (uMode == 1) {
-    f = vec4(0.0, 0.0, 1.0, 0.0);
+    vec2 d = uv - 0.5;
+    bool isOut = uOpen == 1 && max(abs(uGM.x * d.x + uGM.y * d.y), abs(uGM.z * d.x + uGM.w * d.y)) > 0.5;
+    f = vec4(isOut ? -2.0 : 0.0, 0.0, 1.0, 0.0);
     return fract(vec2(uGM.x * uv.x + uGM.y * uv.y + uGT.x, uGM.z * uv.x + uGM.w * uv.y + uGT.y));
   }
   if (uMode == 2) { f = vec4(0.0, 0.0, 1.0, 0.0); return uv; }

@@ -318,6 +318,7 @@ export function createTurnGL({ gl, program, createFbo }) {
       const F = turn.flat;
       gl.uniform4f(u.uGM, F.M[0], F.M[1], F.M[2], F.M[3]);
       gl.uniform2f(u.uGT, F.t[0], F.t[1]);
+      gl.uniform1i(u.uOpen, domain.rosette ? 1 : 0);
     }
   }
   /** The film's flow at a moment: the pictures round it, on the units 3 to 6, and how far it is from the one to the other. */
