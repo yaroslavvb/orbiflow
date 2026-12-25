@@ -36,6 +36,7 @@ test('a link made after a drag has each place on the copy that it was on', (t) =
       drag(m, 2.1 * k, 1.9);
       const was = look(m), words = addressOf(m, law, { copy: wordOf(m) });
       said.add(wordOf(m));
+      assert.equal(tcCopyWord(tcStanding(m.st), null), wordOf(m), `${sig}, ${k}: as long as the piece of another print is still to be made, the plan of the one before says it`);
       tcSet({ ...tcParse(law), sig: tcSigOf(m) });                              // (another page: a plan of its own)
       const again = opened(words);
       assert.equal(look(again), was, `${sig}, ${k}: ${words}`);
