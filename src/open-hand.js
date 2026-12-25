@@ -40,6 +40,8 @@ export function lessOf(hand, kappa, now) {
 }
 
 export function between(was, now, kappa) {
+  // (at the end the Pattern is brought nearer under the edges of its tiles, and that is not this hand's)
+  if (!now.hand && !was.hand) return null;
   const plane = PLANES[kappa], M = mul(now.hand?.by ?? I3, plane.inv(was.hand?.by ?? I3)), k = was.zoom / now.zoom, stood = Math.abs(k - 1) < NEAR && was.off.every((v, i) => Math.abs(v - now.off[i]) < NEAR);
   if (stood && M.every((v, i) => Math.abs(v - I3[i]) < NEAR)) return null;
   const { zoom, off, goes } = now.hand ?? was.hand, way = partWay(plane, plane.inv(M)), back = (x) => (x > 1 ? mul(way(x - 1), way(1)) : way(x));
