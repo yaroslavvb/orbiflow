@@ -28859,12 +28859,21 @@ By principle:
 - 9. No new words on the page. A screen reader hears that a drag slides the pattern once the surface lies flat.
 - 10. The meters look at what the hand slides, and not at the Pattern behind it. Before that they called 110 of 110 pictures of an even slide ghosts; now none, and with the shutter taken away 20 to 30 of 30.
 
-**Mended the same morning, after the first build of it (547bb02, live at 04:36).** The last readers were at work yet, and three of their findings were live.
+**Mended the same morning.** The first build of it (547bb02) was live at 04:36, and the last readers were at work yet. What they found is mended in a second build (445a8c3, 06:12) and in a third.
+
+In the second:
 
 - What was to keep the tile in sight asked too much: that the pane's middle lie on what is open. `∗442`, `∗632`, `4∗2`, `3∗3` and `2∗3` open with a side of the tile there, and went next to nowhere one way; of 131 surfaces 59 had a way that went short. And where two fingers or a wheel drew the picture back beside the middle, it was thrown to the rim of the disc from under them, on every hyperbolic surface. A slow drag that came to the rim of the disc had the picture whirl there now and then while the finger stood still. Now every stroke goes the whole way on all 131, none of 900 such draws back moves what is under the fingers, and none of 1,716 slow drags to the rim goes wrong.
 - The page told its telemetry of a drift of 2 to 13 px in every stroke on the open tile of `oo` and others, though the place under the hand was held to the last digit: the meter did not know of the rest of the eye's own way. **Such alerts from build 547bb02 are false.**
 - With Time + Color put on while the picture had been slid far, the tile could have another copy's colours.
-- And two hours later, with what the same reader had: what kept the tile in sight still held the hand too. Of 200 strokes by lot 20 lost what they held, by up to 413 px, where the picture came to the end of its room under the finger; and of 400 hands by the rim of the disc 31 left it moving for ever, or with no digit in its numbers. What a hand holds is never held back now, and comes in softly if it is let go of out of sight: of as many strokes none loses anything, and as many hands by the rim leave a picture that rests, its numbers good to a thousandth of a unit. And Play over a slid picture, which had taken `23∞` 2 ms a picture to look for its end, takes it a fiftieth of that.
+
+In the third:
+
+- **What a hand holds is never held back.** What kept the tile in sight still held the hand too. Of 200 strokes by lot 20 lost what they held, by up to 413 px, where the picture came to the end of its room under the finger; and of 400 hands by the rim of the disc 31 left it moving for ever, or with no digit in its numbers. Now it goes wherever the hand takes it, out of the pane if need be, and comes back softly once it is let go of there: of as many strokes none loses anything, and as many hands by the rim leave a picture that rests, its numbers good to a thousandth of a unit. What is thrown slows down and stops in sight, as before. And Play over a slid picture, which had taken `23∞` 2 ms a picture to look for its end, takes it a fiftieth of that.
+- **Time + Color keeps its colours.** After a slide several things had changed all of them at a stroke: under the Clocks a slider that came back to the number that it had started from; another print, or another chart, taken beside a slid tile, and back; the assignment itself put on or taken off there, by which the tile leapt up to 386 px in the last picture of its way home as well. And older than this change: a cut, the times put on or off, a cut or a slider under the Weave, Start over, and a long Play on a flat surface under seven colours with six, eight or twelve parts of time. One press on a slider's track let the two half turns of `22∗3` change places. The page counted the copies of the pattern apart for each plan that it made; it counts them once for an assignment now. None of 720 ways back to a number, 99 cuts and 617 long steps of a slider changes a colour, where 6 to 19 of 20 views, 59 of the cuts and one step in twenty had.
+- **`o` comes home straight.** Turned by two fingers in the Quotient or under Plain, its tile kept 3.6 of 46 degrees of the turn once it was home, and in the page of a link all of it, with its edges across the print.
+- **A link opens what he has.** With Time + Color put on beside a slid tile, or another print taken there, it had opened another copy of the tile, up to 728 px off, or other colours; where Unfold had laid open the shape that the scissors cut, `∗22222` stood up to 215 px off; and one made after a pause of Play in between was up to 34 px off at the end of its room. Copies that are equally near had come in the order of their last digits, so half of `22222`'s were on their way from other sides in a page that a link opened, with no hand on it as well: they have one order now, and one way round.
+- **The meters.** An empty pane is told again after a flick, and is no fault while a hand holds the tile out of sight. A slide that stops on a phone and a way home with little motion asked for are no pops. The open tile of `o` in the Jets is not called sharp at every zoom any more.
 
 **Known and left.**
 
@@ -28872,7 +28881,8 @@ By principle:
 - Near a cusp or a funnel the hand meets a wall, as in the Pattern, and by the Pattern's own place. Until the end that is not the one in the middle of the pane, so the wall may come a little early or late.
 - A surface whose cut has been pulled so far that its sheet has no digits left opens as a sheet of paper, and that turns in space, as before.
 - The donut's tile lies in the middle of the pane by itself, and is no place of its pattern. On the way back from the end the picture slides there, by half a repeat at the most, and the Pattern with it.
-- From about twice nearer on, the print of the open tile is soft until the end, where the Pattern itself is painted: it is one picture of 2048 px. Finer ones are being tried.
+- From about twice nearer on, the print of the open tile is soft until the end, where the Pattern itself is painted: it is one picture of 2048 px. A finer one of what the pane shows, painted once the hand rests, is built and works; a reader found eleven faults in it, and it comes when those are mended.
+- Three older faults that were met beside this are in `QUEUE.md`, item 59.
 - The Pebbles of the donut count one pop on the way back, half-way up the fold, and did before.
 
 **Not tried.** His iPads and his phones, Safari itself, a real finger, two real fingers on a trackpad, a pencil, a screen at 120 Hz.
