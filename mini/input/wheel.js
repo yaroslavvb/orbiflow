@@ -129,19 +129,14 @@ export function wheel(canvas, emit, touch, midpoint) {
     if (pixels(shown)) emit({ at: pivot, way: shown, holds: true, runs: true, source: 'wheel' });
     return !!coast || !soft.rests();
   }
-  function zoomBy(logScale) {
+  function askInMiddle(turn, zoom) {
     pivot = midpoint();
-    ask(0, logScale - left()[3]);
-  }
-  function turnBy(radians) {
-    pivot = midpoint();
-    ask(-radians, 0);
+    ask(turn, zoom);
   }
 
   canvas.addEventListener('wheel', scroll, { passive: false });
   canvas.addEventListener('slidestart', rest);
   canvas.addEventListener('slideend', lift);
-  for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
-    canvas.addEventListener(type, native, { passive: false });
-  return { step, stop, zoomBy, turnBy, left };
+  for (const type in acts) canvas.addEventListener(type, native, { passive: false });
+  return { step, stop, askInMiddle, left };
 }

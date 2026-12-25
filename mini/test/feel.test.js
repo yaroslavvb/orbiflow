@@ -161,6 +161,20 @@ test('a flick never speeds up or stops short, wherever it is and whatever the ch
     }
 });
 
+test('a flick up a cusp or out in a funnel comes to its end softly, and does not go on later', () => {
+  for (const chart of charts.filter(({ id }) => ['disc', 'band'].includes(id)))
+    for (const sig of ['iii', '22f']) {
+      const { play, step } = stand(load(`#k=${sig}&chart=${chart.id}&paused=1`), ipad, { hz: 120 });
+      for (let i = 0; i < 3; i++) {
+        play(fingers(line(way(2), [0, 0], [0, 1]), 130));
+        const steps = range(240).map(() => step().step);
+        const stood = steps.indexOf(0);
+        const more = stood < 0 ? 0 : Math.max(...steps.slice(stood));
+        assert.ok(more < 0.5, `${sig} in ${chart.id}: ${more} px after it stood`);
+      }
+    }
+});
+
 test('the picture comes close behind two fingers from their first pixel on', () => {
   const { play } = glass(plane);
   const shots = play(
