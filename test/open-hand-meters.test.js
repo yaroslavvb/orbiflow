@@ -118,6 +118,8 @@ test('and it lies away once a hand has slid all of it out of the pane, and not b
     for (let i = 1; i < n; i++) S.by(M);
     assert.equal(away(), true, `${sig}, ${n / 4} of it away`);
     assert.ok(S.stage.slid().stepPx <= 2 * Math.min(W, H), 'and no place of a disc has gone farther than it is wide');
+    // (one flick toward the disc's rim takes it 17 units away. Under Plain the picture was said to leap by the width of the disc there, five times in a row)
+    if (S.kappa > 0) for (const { slid } of S.turns(32, () => S.by(M)).slice(-4)) assert.deepEqual([slid.stepPx, slid.wentPx, slid.away], [0, 0, true], 'nothing is told of it where its numbers have run out');
   }
 });
 
