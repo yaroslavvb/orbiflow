@@ -741,25 +741,22 @@ export function emitSpherePolyTris(arr, pts, M, col4) {
     ys.reverse();
   }
   const tris = earClip2D(xs, ys);
+  // (whether a side is halved is told by that side alone, so the triangle beyond it says the same. Until Fri 25 Dec 2026 the longest side of a triangle spoke for all three, and where its neighbour had no long one the ground
+  // showed between the two: two specks in a stone of 532 on the open tile)
+  const halfway = (P, Q, depth) => (depth > 0 && Math.hypot(Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]) > 0.16 ? norm3([P[0] + Q[0], P[1] + Q[1], P[2] + Q[2]]) : null);
   const emitSubTri = (A, B, C, depth) => {
-    if (depth > 0) {
-      const ab = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
-      const bc = Math.hypot(C[0] - B[0], C[1] - B[1], C[2] - B[2]);
-      const ca = Math.hypot(A[0] - C[0], A[1] - C[1], A[2] - C[2]);
-      if (Math.max(ab, bc, ca) > 0.16) {
-        const mAB = norm3([A[0] + B[0], A[1] + B[1], A[2] + B[2]]);
-        const mBC = norm3([B[0] + C[0], B[1] + C[1], B[2] + C[2]]);
-        const mCA = norm3([C[0] + A[0], C[1] + A[1], C[2] + A[2]]);
-        emitSubTri(A, mAB, mCA, depth - 1);
-        emitSubTri(mAB, B, mBC, depth - 1);
-        emitSubTri(mCA, mBC, C, depth - 1);
-        emitSubTri(mAB, mBC, mCA, depth - 1);
-        return;
-      }
+    const ab = halfway(A, B, depth), bc = halfway(B, C, depth), ca = halfway(C, A, depth), less = depth - 1;
+    if (ab && bc && ca) {
+      emitSubTri(A, ab, ca, less); emitSubTri(ab, B, bc, less); emitSubTri(ca, bc, C, less); emitSubTri(ab, bc, ca, less);
+    } else if (ab && !ca) {
+      if (bc) { emitSubTri(ab, B, bc, less); emitSubTri(A, ab, bc, less); emitSubTri(A, bc, C, less); } else { emitSubTri(A, ab, C, less); emitSubTri(ab, B, C, less); }
+    } else if (bc || ca) {
+      emitSubTri(B, C, A, depth);
+    } else {
+      pushTriVtx(arr, A[0], A[1], A[2], col4);
+      pushTriVtx(arr, B[0], B[1], B[2], col4);
+      pushTriVtx(arr, C[0], C[1], C[2], col4);
     }
-    pushTriVtx(arr, A[0], A[1], A[2], col4);
-    pushTriVtx(arr, B[0], B[1], B[2], col4);
-    pushTriVtx(arr, C[0], C[1], C[2], col4);
   };
   for (let i = 0; i + 2 < tris.length; i += 3) {
     emitSubTri(wPts[tris[i]], wPts[tris[i + 1]], wPts[tris[i + 2]], 2);
