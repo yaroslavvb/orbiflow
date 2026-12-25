@@ -137,6 +137,16 @@ test('at the end of Unfold, where the stage has the edges alone and the Pattern 
   }
 });
 
+test('and as Unfold is shut nothing is thrown: the next picture has nothing that lies open, and it was asked for a hand\'s way there', (t) => {
+  // (the scissors shut it, and the stage threw in the middle of the page's frame. A walk by lot found it, Fri 25 Dec 2026)
+  for (const sig of ['3333', '442', '532', 'o']) for (const by of [0, 0.2]) {
+    const S = openStage(t, sig, { tile: 0.4 });
+    if (by) S.by(slide(S.kappa, by));
+    S.turns(2); S.stage.setTorusUnfold(null);
+    assert.deepEqual(S.turns(3).map((x) => x.slid), [null, null, null], sig);
+  }
+});
+
 test('on the way home each picture is where it should be, to the last, from any distance: no picture there leaps, and none is drawn out', (t) => {
   // (each step undid what the picture had come to, and did what was to be left. A motion that is a little off is off twice as far then, and so with every picture: after 40 of them, from three units away, by all of the way)
   const clock = fakeClock({ now: 1000 }).install(['performance', 'frames']);

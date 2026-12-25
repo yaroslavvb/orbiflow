@@ -1351,7 +1351,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    */
   function slidSince(was) {
     // (at the end the Pattern itself is moved, under the edges of its tiles, and those are sharp)
-    const now = torusUnfold, moves = was && !now.lines && screenFixed() && was.mesh === now.shape.mesh && !farOut(was) && !farOut(now) ? between(was, now, now.shape.kappa ?? 0) : null;   // (o and ∗∗ do not say it: they are flat)
+    const now = torusUnfold, moves = was && screenFixed() && !now.lines && was.mesh === now.shape.mesh && !farOut(was) && !farOut(now) ? between(was, now, now.shape.kappa ?? 0) : null;   // (o and ∗∗ do not say it: they are flat)
     if (!moves) return null;
     const lying = (x) => ({ ...now, ...moves(x) }), at = (x) => printFrame(lying(x), rectW, rectH, openW), gone = (x) => (farthest(backTo(at(x), at(0))) * rectW) / 2;
     return { lying, gone, step: gone(1), nearer: Math.abs(Math.log(now.zoom / was.zoom)) };
