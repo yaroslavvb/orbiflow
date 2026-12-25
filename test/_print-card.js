@@ -14,7 +14,7 @@ import { inv3, mul3 } from '../src/gl-math.js';
 import { poincareOf } from '../src/disc-pole.js';
 import { glsl, listener, square } from './_glsl.js';
 
-// (uSkin and uCrisp are the stage's own, in the head that all its programs have: the print is a picture, and no fluid)
+// (uSkin, uCrisp and the two colours are the stage's own, in the head that all its programs have: the print is a picture, and no fluid)
 const SOURCE = PRINTED_VERTEX + PRINTED_FRAGMENT, CAMERA = { VP: new Float32Array(16), eye: [0, 0, 5], q: [0, 0, 0, 1], dist: 5, tg: [0, 0, 0], P: new Float32Array(16).fill(1), r: [1, 0, 0], u: [0, 1, 0] };
 
 export function drawsOf(told, { width, height, openW = width, density = 2 }, parts = null) {
@@ -25,7 +25,7 @@ export function drawsOf(told, { width, height, openW = width, density = 2 }, par
 }
 
 function drawOf(uniforms, sheet, parts, view) {
-  const { uFrame: [x, y, kappa], uShift, uPlace, uPole, uCopies } = uniforms, plane = PLANES[kappa], v = { uSkin: 0, uCrisp: 0, ...uniforms }, inPane = (gx, gy) => [(gx - uShift[0]) / x, (gy - uShift[1]) / y];
+  const { uFrame: [x, y, kappa], uShift, uPlace, uPole, uCopies } = uniforms, plane = PLANES[kappa], v = { uSkin: 0, uCrisp: 0, uFront: [0, 0, 0], uBack: [0, 0, 0], ...uniforms }, inPane = (gx, gy) => [(gx - uShift[0]) / x, (gy - uShift[1]) / y];
   let got = null;
   v.uTorus = (at) => { got.at = at; return [1, 0, 0, 0]; };
   v.uFine = (at) => { const [i, j] = at.map((c, n) => Math.floor(c / v.uPartsIn[n])), part = j * Math.round(1 / v.uPartsIn[0]) + i; got.from.push([part, at[0] / v.uPartsIn[0] - i, at[1] / v.uPartsIn[1] - j]); return [0, parts[part].k, 0, 0]; };
@@ -46,7 +46,8 @@ function drawOf(uniforms, sheet, parts, view) {
       // (as PRINTED_VERTEX has it: a place of the disc is read where the pixel lies, one of the plane or of the globe by its corners)
       const uv = plane.flat(p); v.vCol = sheet ? [...v.vPic, 0, 1] : kappa > 0 && uCopies ? [...v.vPic, 0, 1] : [...vertex('project', uv, square(v.uSource), 1), 0, 1];
       const c = fragment('printTile');
-      return c && { at: got.at, base: c[0], k: c[1], from: got.from };
+      // (what lies past the waist of a funnel has one colour, and no picture)
+      return c && got.at && { at: got.at, base: c[0], k: c[1], from: got.from };
     },
   };
 }
