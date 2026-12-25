@@ -170,7 +170,7 @@ export function createPageCharts({ page, ask, parts }) {
     page.view.sphereChart = chart;
     disc.setChart(chart);
     // (Lee's triangle and Mercator's strip have the ball stand by its own axes; the others have it as the hand left it)
-    if (isKind('S')) { standSphere(page.view.m.st, chart); disc.setPeircePan(page.view.m.st.peircePan); }
+    if (isKind('S')) { parts.openHand.stoodBy(() => standSphere(page.view.m.st, chart)); disc.setPeircePan(page.view.m.st.peircePan); }
   }
   function takeEuclidChart(chart) {
     const sub = flatSubtype();
@@ -228,6 +228,7 @@ export function createPageCharts({ page, ask, parts }) {
     const keepGo = quiet ? null : parts.play.asked();
     const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
     take(chart, changed, stood);
+    // (its zoom first: what lies open under a hand stayed as near as the plane had been when the ring was taken, and shrank at the hand's next motion)
     if (changed) { disc.setViewOffset(0, 0); if (isKind('E')) keepZoomWithin(); parts.openHand.chartTaken(); }
     parts.views.syncChartUI();
     parts.play.syncGo();

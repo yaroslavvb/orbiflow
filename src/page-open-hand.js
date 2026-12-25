@@ -11,6 +11,7 @@
 //   comeBack()      the picture goes back to where it would have been without the hand, before the tile folds up. → the seconds that it takes
 //   unroll(journey) the way, for the stage to show it: the tile stays flat until the picture is back
 //   put(part)       a hand's part as an address has it (open-hand.js, handOf), as the page opens;  part()  what the address is to say of it, null where there is none
+//   stoodBy(stand)  the ball is stood for another chart, by stand()
 //   placedBefore()  how near the Pattern stood before the hand, and where it had its middle: { zoom, off }; null where none has moved it
 //
 // What the hand does is done to the Pattern itself, which stands behind this stage as it will at the end: its view, its zoom and its middle. The hand's px are told to it in the picture as it is seen here, which is
@@ -130,6 +131,20 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     page.view.gone = gone; parts.pane.nameAgain(now);
     if (M) print().stoodBy(M);
     return true;
+  }
+  /**
+   * Lee's triangle and Mercator's strip have the ball stand by their own axes (sphere.js, standSphere). It was to stand so before the hand, with the tile open that is nearest to the middle there; and what the hand did
+   * comes after it. (Until Fri 25 Dec 2026 the strip leaned once the picture had come home, and at the end the globe had nothing of a slide that was made while the Pattern had the strip)
+   */
+  function stoodBy(stand) {
+    const { hand } = print(), { st } = page.view.m, was = st.view;
+    if (!hand || !isLaid()) { stand(); return; }
+    st.view = hand.view;
+    if (!stand()) { st.view = was; return; }
+    print().letGo();
+    const home = { ...standsNow(), zoom: hand.zoom, off: hand.off };
+    st.view = mul(hand.by, st.view);
+    print().movedBy(hand.by, home);
   }
   const zoomBy = (log) => { touched(); onSheet(() => disc.zoomBy(log)); };
 
@@ -264,8 +279,9 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     if (kappaOf() > 0 && tcAddressText(page.view.m)) { parts.pane.nameAgain({ view: mul(by, view), root, perm }); tcStandAgain(page.view.m.st, stood); print().stoodAnew(); }
     // (the commas are drawn by a pane of their own, page-pane.js, which follows in a frame that something moves in)
     parts.pane.panePush();
-    // (and it is no travel to the meters, as no view is that an address sets: camera-accumulator.js)
+    // (and it is no travel to the meters, as no view is that an address sets: camera-accumulator.js. The hand that did it rests)
     parts.loop.camAcc.resetFidelity();
+    print().rested();
   }
   /** (On the way back it is told as it stands when that is over; and at the very end the Pattern has all of it.  own: how that stood before the hand, with what is put aside) */
   function part() {
@@ -336,5 +352,5 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   stage3El.addEventListener('dblclick', (ev) => { if (ev.target === canvas) comeBack(); });
   stage3El.addEventListener('contextmenu', (ev) => { if (ev.target === canvas && on()) ev.preventDefault(); });
 
-  return { on, has, step, moved, chartTaken, turns, zoomBy, comeBack, unroll, put, part, placedBefore };
+  return { on, has, step, moved, chartTaken, turns, stoodBy, zoomBy, comeBack, unroll, put, part, placedBefore };
 }

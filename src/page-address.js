@@ -204,13 +204,10 @@ function asBefore(state) {
   return { ...state, m: { ...m, st: { ...m.st, view, root, colorPerm: perm } }, patZoom: zoom, viewOffset: off, deepZoom: deep, deepView: view, deepPerm: perm };
 }
 
-/** From so far on, in the hyperbolic plane, a hand's way needs all the places of the surface's Lengths (model.js, encode). By the distance that the address itself says: the page that it opens is to write the same words. */
-const LONG_WAY = 3, isLong = (m, slid) => m.kind === 'H' && Number(slid.split('_')[1]) > LONG_WAY;
-
 /** The page as it stands (page-url.js gives it) as an address's hash, without its '#'. */
 export function fullAddress(state) {
   const { m, viewOf, fresh, chartKind } = state, slid = handToken(state.hand, KAPPA[m.kind]);
-  const base = encode(m, isLong(m, slid)), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
+  const base = encode(m, !!slid), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
   const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
   return [
     base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome),

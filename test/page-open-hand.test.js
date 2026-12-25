@@ -469,6 +469,11 @@ test('another chart: the Pattern stands in the middle of its pane, and so it doe
   assert.deepEqual(S.print.hand.by, by); assert.deepEqual([S.print.hand.zoom, S.print.hand.off], [1.5, [0, 0]]); assert.deepEqual(S.stands().off, [0, 0]);
   S.parts.openHand.comeBack(); home(S);
   assert.deepEqual(S.stands(), { ...was, off: [0, 0] });
+  // (the ring has its end nearer than the plane: the picture is told of it at once, and not at the hand's next motion, when it shrank to less than two thirds. A walk by lot found it, Fri 25 Dec 2026)
+  const F = openSheet('22i', { tile: 0.6, zoom: 5.4 }); drag(F, A, B)(); F.frames(90);
+  F.parts.charts.setChart('ring'); F.frames(3);
+  const { patZoom } = F.page.view;
+  assert.ok(patZoom < 5); assert.deepEqual([F.told.zoom, F.told.hand.zoom], [patZoom, patZoom]);
 });
 
 test('and so it does where the chart is taken on its way home', () => {
@@ -483,6 +488,30 @@ test('and so it does where the chart is taken on its way home', () => {
     // (and it is where that chart would have had it with no hand. The band turns the Pattern to stand level as it is taken, by where that is then: it is not level any more when that is home, whenever it was taken)
     const N = openSheet('3333', { tile: 0.8, chart: from, zoom: 1.5, off: [0.3, -0.2] }); N.parts.charts.setChart(to);
     if (to !== 'band') view.forEach((v, i) => assert.ok(Math.abs(v - N.stands().view[i]) < 1e-6, `${says}: another place`));
+  }
+});
+
+test('a chart that has the ball stand by its own axes has there what the hand did too, and stands by them again when the picture has come home; and the globe has what was done meanwhile', () => {
+  // (the strip leaned once the picture had come home, and at the end the globe had nothing of a slide that was made while the Pattern had the strip. A walk by lot found it, Fri 25 Dec 2026)
+  const off = (M, N) => Math.max(...M.map((v, i) => Math.abs(v - N[i])));
+  for (const chart of ['mercator', 'lee']) {
+    const S = openSheet('532', { tile: 0.4 }), { setChart } = S.parts.charts, stands = () => S.stands().view, one = () => off(mul(S.print.hand.by, S.print.hand.view), stands()), globe = stands();
+    setChart(chart); const own = stands(); setChart('globe');
+    assert.ok(off(stands(), globe) < 1e-12 && off(own, globe) > 0.1, chart);
+    drag(S, A, B)(); S.frames(60);
+    const { by } = S.print.hand;
+    setChart(chart); S.frames(3);
+    assert.ok(off(S.print.hand.by, by) < 1e-12 && one() < 1e-9 && off(S.print.hand.view, own) < 1e-9, `${chart}: ${one()}`);
+    drag(S, B, at(20, 90))(); S.frames(60);
+    assert.ok(off(S.print.hand.by, by) > 0.1);
+    setChart('globe'); S.frames(3);
+    assert.ok(one() < 1e-9 && off(S.print.hand.view, globe) < 1e-9, `${chart}, and the globe: ${one()}`);
+    // (a chart that stands as the globe does changes nothing)
+    const before = S.print.hand; setChart('stereo'); S.frames(3);
+    assert.ok(off(S.print.hand.by, before.by) < 1e-12 && one() < 1e-9);
+    setChart(chart); S.parts.openHand.comeBack(); home(S);
+    assert.ok(S.print.hand === null && off(stands(), own) < 1e-9, `${chart}, home: ${off(stands(), own)}`);
+    setChart('globe'); assert.ok(off(stands(), globe) < 1e-9);
   }
 });
 

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apart, clock, drag, notches, openSheet, swipe } from './_open-hand-helpers.js';
 import { PLANES, apply } from '../src/three-planes.js';
+import { scene } from '../src/pattern.js';
 
 const at = (x, y) => [40 + 600 + x, 60 + 400 + y], A = at(-60, 40), B = at(60, 0);
 const home = (S, most = 80) => { let n = 0; while (S.print.hand && n < most) { S.frames(); n++; } return n; };
@@ -149,4 +150,22 @@ test('Safari’s two fingers are no hand of their own while fingers are down, an
 test('the stage moves the tile alone from the hand’s first touch on: it is told of its copies’ way, and not of a figure that lies flat', () => {
   // (the mesh that folds is only turned in the picture, and stays in its middle: gl3-printed.js)
   for (const sig of ['3333', '442', '532', 'o', '**']) { const S = openSheet(sig, { tile: 0 }); assert.equal(S.told.tile, 0, sig); drag(S, A, B); assert.ok(S.told.tile > 0 && S.told.tile < 1e-3 && S.told.hand, `${sig}: ${S.told.tile}`); }
+});
+
+test('the Pattern has the marks of its own place, though the picture of the tile has been painted from another', () => {
+  // (that picture left the page's camera where it was painted from, and the next step of a hand was added to it: at the end of Unfold the marks were those of a place two units and a half away)
+  for (const [sig, tile] of [['3333', 0], ['3333', 0.75], ['23oo', 0.75]]) {
+    const S = openSheet(sig, { tile }), { setChart } = S.disc;
+    /** How far the marks that the page has for its view are from those that are walked anew for it. */
+    const far = () => { const kept = scene(S.m, 4).cones; return Math.max(...scene(S.m, 4, { cache: false }).cones.filter(({ p }) => p[2] < 6).map(({ p }) => Math.min(...kept.map(({ p: q }) => Math.hypot(q[0] - p[0], q[1] - p[1]))))); };
+    let painted = 0;
+    S.disc.setChart = (...v) => { painted++; assert.ok(far() < 1e-6, `${sig} at ${tile}: in the picture of the tile`); return setChart(...v); };
+    for (const [from, to] of [[A, B], [at(40, -20), at(-40, -60)], [A, at(-120, 80)]]) {
+      drag(S, from, to)(); S.frames(60); S.page.pane.dirty2 = true; S.frames(2);
+      drag(S, from, [from[0] + 30, from[1] - 40])(); S.frames(60);
+      assert.ok(far() < 1e-6, `${sig} at ${tile}: ${far()} from where the hand has left it`);
+    }
+    S.toEnd(); S.frames(2);
+    assert.ok(painted > 2 && far() < 1e-6, `${sig} at ${tile}: at the end, after ${painted} pictures`);
+  }
 });
