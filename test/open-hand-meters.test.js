@@ -150,10 +150,10 @@ test('the stage answers for the picture that is there, whatever it has been told
   // (with Unfold shut, or folding up, and the next picture not drawn yet, it was asked how a shape that it no longer had lay in the pane, and threw)
   for (const sig of ['3333', '442', '532', '**', 'o']) for (const since of [(S) => S.stage.setTorusUnfold(null), (S) => S.show(null, { t: 0.4, tile: 0 }), (S) => S.show(null, { zoom: 9 })]) {
     const S = openStage(t, sig, { tile: 0.4 }), told = () => { const { stepPx, zoomPx, openPx, wentPx, onePiece, throughEye } = S.stage.slid(), worn = S.stage.printSampling(); return { stepPx, zoomPx, openPx, wentPx, onePiece, throughEye, camera: worn.lies.camera, hand: worn.frame.hand, id: worn.frame.shape.id, size: [worn.size, worn.high] }; };
-    S.stage.setTorusTile({ width: 1120, height: 2520 });
+    S.stage.setTorusTile({ width: 1120, height: S.kappa ? 1120 : 2520 });
     S.turns(3, () => S.by(slide(S.kappa, 0.05)));
     const was = told();
-    assert.ok(was.stepPx > 3 && was.hand, sig); assert.deepEqual(was.size, [1120, 2520], 'and the picture that it wears is as large as it is, one way and the other');
+    assert.ok(was.stepPx > 3 && was.hand, sig); assert.deepEqual(was.size, [1120, S.kappa ? 1120 : 2520], 'and the picture that it wears is as large as it is, one way and the other');
     since(S);
     assert.deepEqual(told(), was, sig);
   }
@@ -206,11 +206,12 @@ test('and as Unfold is shut nothing is thrown: the next picture has nothing that
   }
 });
 
-test('on the way home each picture is where it should be, to the last, from any distance: no picture there leaps, and none is drawn out', (t) => {
-  // (each step undid what the picture had come to, and did what was to be left. A motion that is a little off is off twice as far then, and so with every picture: after 40 of them, from three units away, by all of the way)
+test('on the way home each picture is where it should be, to the last, from as far as a hand may take it: no picture there leaps, and none is drawn out', (t) => {
+  // (each step undid what the picture had come to, and did what was to be left. A motion that is a little off is off twice as far then, and so with every picture: after 40 of them, from three units away, by all of the way.
+  // Seven units is the most that the wall lets it go, open-wall.js: beyond ten the way home had no digits left, and is not asked here)
   const clock = fakeClock({ now: 1000 }).install(['performance', 'frames']);
   t.after(() => clock.uninstall());
-  for (const [kind, kappa] of [['H', 1], ['S', -1], ['E', 0]]) for (const d of [0.5, 3, 6]) {
+  for (const [kind, kappa] of [['H', 1], ['S', -1], ['E', 0]]) for (const d of [0.5, 3, 7]) {
     const page = createPageState(), st = { view: [1, 0, 0, 0, 1, 0, 0, 0, 1], root: 0 }, print = { flat: true, isLaidOpen: true, hand: null, movedBy(M, was, left = null) { print.hand = left ? { ...print.hand, by: left } : moved(print.hand, M ?? turn(0), { ...was, goes: turn(0) }); }, stoodAnew() {}, letGo() { print.hand = null; }, layAnew() {}, unfold() {} };
     page.view.m = { kind, st };
     const parts = {
@@ -377,6 +378,11 @@ test('the donut under a flow is as sharp as its open tile is seen, by a picture 
   for (const [w, h] of [[1120, 1120], [1120, 2520], [2520, 1120]]) for (const kind of ['jets', 'weave']) { near(ppt(kind, [w, h]), Math.max(wide / w, high / h)); near(ppt(kind, [w, h], 5), 5 * Math.max(wide / w, high / h)); }
   // (and each side by its own: of a tile whose repeat is three times as long one way, on the screen that is a third)
   for (const [w, h] of [[1120, 2520], [2520, 1120], [500, 2520]]) { ppt('jets', [w, h]); const s = S.stage.printSampling(); near(createPrintMeter()({ ...s, frame: { shape: { view: mul([1, 0, 0, 0, 3, 0, 0, 0, 1], s.frame.shape.view) } } }, c3El.width, c3El.height).ppt, Math.max(wide / w, high / 3 / h)); }
+  // (the Pattern tells the stage beside its picture how many texels of it one repeat has where a flow is drawn more coarsely than that: page-wide on the plane. In the disc and on the globe that number is of no repeat, and until it was
+  // left out there a football under the Jets had 58 px to a texel, and not 9)
+  const given = (S, w, h) => { S.stage.setTorusTile({ width: 2000, height: 2000 }, w, h); S.show(moved(null, slide(0, 0.05), S0)); S.turns(2); const { size, high } = S.stage.printSampling(); return [size, high]; };
+  assert.deepEqual(given(S, 300, 500), [300, 500]); assert.deepEqual(given(S, Infinity, Infinity), [2000, 2000]);
+  for (const sig of ['3333', '532']) { const other = openStage(t, sig); assert.deepEqual(given(other, 300, 300), [2000, 2000], sig); }
   // (and with no hand it is one, as before)
   S.show(null); S.turns(2); quality.sample({ stage: S.stage, m, print: { kind: 'jets', torusMode: 'paint' }, fluid: null });
   assert.equal(said.pop(), 1);

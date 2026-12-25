@@ -142,7 +142,7 @@ const asked = (fn) => inPage(fn), forget = run('o.fidelity.reset(); o.skipLog.fl
 
 test('the page counts a hand on the open tile by the picture that it moves: its way and its exposure, the time to the first picture, its drift, its release and how sharp it is', async () => {
   const swipes = (n, dx) => Array.from({ length: n }, () => ({ act: 'wheel', x: 0.46, y: 0.46, dx, dy: 3 })), step = (e, op) => e.trace.find((s) => s.op === op);
-  for (const address of ['k=oo&print=weave', 'k=o&print=jets', 'k=532&print=pebbles']) {
+  for (const address of ['k=oo&print=weave', 'k=o&print=jets', 'k=532&print=jets']) {
     // (it lets go while it moves, to the right and then back, and goes nowhere near what would stop its run: open-wall.js)
     const stroke = (way) => { const at = (act, k) => ({ act, x: 0.47 + way * 0.004 * k, y: 0.46 + way * 0.002 * k, type: 'mouse' }); return [at('down', 0), ...Array.from({ length: 8 }, (_, k) => at('move', k + 1)), at('up', 8)]; };
     const [slid, episode, shut, wheeled, , nearer] = await walk(`${address}&unf=0.5`, [forget, stroke(1), rest(60), asked(METERS), asked(EPISODE), run('o.motion.set({ shutter: 0 })'), forget, stroke(-1), rest(10), asked(METERS), run('o.motion.set({ shutter: 2 })'), rest(60), forget, swipes(6, 9), rest(40), asked(EPISODE), says, wheel([0.46, 0.46], 12), rest(60), asked(METERS)]);

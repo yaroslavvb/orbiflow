@@ -649,8 +649,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** And of a printed figure, closed, that wears a picture: its corners as they stand, and the frame that says where each is read (fidelity-printed.js). null where it wears none. */
   S.printSampling = () => {
     if (!(tileSide > 0) || wear?.on) return null;
-    // (a flow's picture of the donut's tile is as large as its sides are long: 1120 by 2520 of o)
-    if (last?.lay?.frame.hand) return { lies: last.lay.lies, frame: last.lay.frame, size: tileWidth, high: tileHeight };
+    // (on the plane one repeat fills the picture, and of a flow that has as many texels as its sides are long: 1120 by 2520 of o. In the disc and on the globe the picture is of all of it, and square)
+    if (last?.lay?.frame.hand) { const { lies, frame } = last.lay; return { lies, frame, size: lies.kappa ? tileSide : tileWidth, high: lies.kappa ? tileSide : tileHeight }; }
     return cam && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0 ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide } : null;
   };
   /** css px of a world point, and its depth along the view; null behind the eye */
@@ -1346,7 +1346,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
   /**
    * Fifteen units of the hyperbolic plane away and more (their cosh is told here) two motions have no digit left to tell a third by, and the way between two pictures came out ten times too long. What lies so far out is drawn sharp, and the
-   * meters are told nothing of its way. (A hand is held nearer by now: open-wall.js. The eye's own way may lead there)
+   * meters are told nothing of its way. (One flick took a tile there until the night of Thu 24 Dec 2026. A hand is held nearer by now: open-wall.js)
    */
   const FAR_OUT = 1e6, farOut = (frame) => frame?.hand?.by[8] > FAR_OUT;
   /**
