@@ -414,10 +414,11 @@ export function legendOf(feats) {
   { const names = of('port'); if (names.length) out.push({ names, what: names.length === 2 ? 'the two ends of the handle, which is open at its waist' : 'the two ends of each handle, which is open at its waist' }); }
   add('cross', 'the crosscap', 'the crosscaps');
   add('funnel', 'the open funnel', 'the open funnels');
-  add('half-funnel', 'the open half-funnel', 'the open half-funnels');
+  add('halfFunnel', 'the open half-funnel', 'the open half-funnels');
   add('mirror', 'the mirror', 'the mirrors');
   add('crown', 'the crown', 'the crowns');
   add('corner', 'the mirror corner', 'the mirror corners');
+  add('ideal-corner', 'the mirror corner at infinity', 'the mirror corners at infinity');
   return out;
 }
 

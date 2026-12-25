@@ -28,8 +28,8 @@ export const bags = [
     { sign: 'heptagons', name: 'Heptagons, three at a corner', lines: '*237/237' },
     { sign: 'octagons', name: 'Octagons, three at a corner', lines: '*238 *248 *288/238 248 288' },
     { sign: 'thirty', name: 'Polygons of 30 sides, three at a corner', lines: '2.3.30' },
-    { sign: 'pentagons', name: 'Pentagons, four at a corner', lines: '*245 *335 *552/245 335 552' },
-    { sign: 'squares', name: 'Quadrilaterals, three at a corner', lines: '*433 3*4/433 337' },
+    { sign: 'pentagons', name: 'A fifth of a turn', lines: '*245 *335 *552/245 335 552' },
+    { sign: 'squares', name: 'A third of a turn, with a quarter or a seventh', lines: '*433 3*4/433 337' },
   ]),
   bag('Cusped', 312, 'modular', '23i *23i iii *iii 24i 25i 26i 222i', '00001111', [
     { sign: 'modular', name: 'Two cone points and a cusp', lines: '*23i - - -/23i 24i 25i 26i' },
@@ -39,7 +39,7 @@ export const bags = [
     { sign: 'horn', name: 'A handle with cusps', lines: 'o*i - -/oi oii oiii' },
   ]),
   bag('Funnels', 44, 'flare', 'fff *** iff iif of 22f 23f 222f', '00001111', [
-    { sign: 'flare', name: 'Funnels and nothing else', lines: '*** *_*_* -/ff fff ffff' },
+    { sign: 'flare', name: 'Funnels and mirrors', lines: '*** *_*_* -/ff fff ffff' },
     { sign: 'spike', name: 'Funnels and cusps', lines: 'iff iif' },
     { sign: 'cap', name: 'Cone points and a funnel', lines: '2f* - -/22f 23f 222f' },
     { sign: 'stand', name: 'Handles and a funnel', lines: 'of off oof' },

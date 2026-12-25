@@ -21,11 +21,12 @@ import fs from 'node:fs';
 import { parseSignature as modelParseSignature, makeModel, sigText } from '../src/model.js';
 import { parseSignature, sigTextOf, sigTokenOf, classifySignature } from '../src/signature.js';
 import { FAMOUS } from '../src/famous-data.js';
-import { famousTree, createFamous, WHY, SHOWCASE, TWO_FEATURES } from '../src/famous.js';
+import { CATALOG_TABS, famousTree, createFamous, quickTrays, WHY, SHOWCASE, TWO_FEATURES } from '../src/famous.js';
 import { LOOKS, FAMILY_TURN, TRAY_TURN, lookOf, SIGNS, luminance, deepOf, fillOf } from '../src/famous-signs.js';
 import { sigWidth, widthClass, PEEK_WIDE, peekOf, peekPlain, PEEK_SWAP, hasMore, CELLS, GAP, BAG_MIN, BAG_MAX, rowsOf, bagLayout, BOARDS, TRAY_WIDE, traysOf, TRAY, trayLayout } from '../src/famous-trays.js';
 import { CARDS } from '../src/cards-data.js';
 import { keyOfSig } from '../src/describe.js';
+import { trayFault } from './support/tray-says.js';
 import { SOURCE, OWN, TARGET, render, whyOf, listOf, EXCLUDED_CATEGORIES, SIGNIFICANT_EVENTS, storyIdsOf } from '../tools/build-famous.mjs';
 
 // (the showcase's data, and the list the page is made of: the showcase's with this page's own groups set in, the
@@ -515,6 +516,19 @@ test('the rules of a tray: mirrors in the upper line, a group over its own rotat
   // (∗|∗|∗ stands over fff, which is two of it)
   const funnels = traysOf(tree.cats.find((c) => c.id === 'funnels-schottky')).find((t) => t.id === 'funnels');
   assert.equal(funnels.lines[0].findIndex((e) => e && e.sig === '∗|∗|∗'), funnels.lines[1].findIndex((e) => e && e.sig === 'fff'));
+});
+
+test('what a tray is called is true of every surface that lies on it: the tiling it belongs to, the turn it has, the parts it is made of', () => {
+  let said = 0;
+  for (const t of [...tree.cats.flatMap(traysOf), ...CATALOG_TABS.flatMap((tab) => quickTrays(tab, tree.entries))]) for (const e of t.lines.flat().filter(Boolean)) {
+    const fault = trayFault(t.says, e.ascii);
+    if (fault === null) continue;
+    said++;
+    assert.equal(fault, '', `${e.sig} on "${t.says}"`);
+  }
+  assert.ok(said >= 80, `${said} surfaces asked`);
+  // (and the question can tell: the names that three trays had until Thu 24 Dec 2026)
+  for (const [says, sig] of [['Pentagons, four at a corner', '335'], ['Quadrilaterals, three at a corner', '337'], ['Quadrilaterals, three at a corner', '433'], ['Funnels and nothing else', '***'], ['Funnels and nothing else', '*|*|*'], ['A fifth of a turn', '337'], ['No turn', '3*3']]) assert.ok(trayFault(says, sig), `${sig} on "${says}"`);
 });
 
 test('a list that grows, or loses a group, still has every group on a tray', () => {

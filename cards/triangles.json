@@ -2111,7 +2111,7 @@
         },
         {
           "id": "star-245",
-          "why": "same golden-ratio arithmetic"
+          "why": "same golden-ratio field"
         }
       ],
       "sources": [
@@ -2160,7 +2160,7 @@
         {
           "field": "number",
           "head": "Arithmetic cousin of Bring’s curve",
-          "text": "Sharing the golden ratio’s field with the Bring orbifold 245, its arithmetic comes from the same quaternion algebra over the square root of five."
+          "text": "It shares the golden ratio’s field with the Bring orbifold 245, but its arithmetic comes from another quaternion algebra over that field."
         }
       ],
       "kin": [

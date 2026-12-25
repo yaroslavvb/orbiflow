@@ -35,6 +35,7 @@ import {
 } from '../src/euclid-chart.js';
 import { gapOf, invIso, valDir, valMul, valTime } from '../src/tc-group.js';
 import { tcGens, tcGroup } from '../src/tc-kernel.js';
+import { trayFault } from './support/tray-says.js';
 import { TC_PERIOD, tcImages } from '../src/tc-store.js';
 import { buildReproUrls, reproCliFor, rowToEpisode } from '../collector/src/stats-episodes.js';
 import { normalizeIngestPayload } from '../collector/src/stats-ingest.js';
@@ -88,6 +89,18 @@ test('the two apps have the same screens, period and symbols', () => {
   for (const { key, sig } of Object.values(FRIEZE_INFO))
     for (const text of [key, sig]) assert.throws(() => surface(text), /Friezes/);
   for (const sig of Object.keys(WALLPAPER_INFO)) assert.equal(surface(sig).kind, 'E', sig);
+});
+
+test('what a tray of Mini is called is true of every surface that lies on it', () => {
+  let said = 0;
+  for (const { name, lines } of [...bags, ...tabs].flatMap(({ trays }) => trays))
+    for (const sig of lines.split(/[ /]/).filter((text) => text !== '-')) {
+      const fault = trayFault(name, sig);
+      if (fault === null) continue;
+      said++;
+      assert.equal(fault, '', `${sig} on "${name}"`);
+    }
+  assert.ok(said >= 60, `${said} surfaces asked`);
 });
 
 // The full app has a rosette, a frieze and a colored triangle group more. What it says of

@@ -5,6 +5,7 @@ import { describe, nameOf, geometryOf, partingOf, noteOf, legendOf } from '../sr
 import { parseSignature, makeModel, featuresOf, cutsOf, sigOf } from '../src/model.js';
 import { parseSignature as parseSuperset, classifySignature, deficitOf } from '../src/signature.js';
 import { areaOf } from '../src/tree.js';
+import { CARDS } from '../src/cards-data.js';
 import { SOURCE } from '../tools/build-famous.mjs';
 
 const sig = (text) => { const s = parseSignature(text); assert.ok(s.orders, text + ': ' + s.error); return s; };
@@ -152,10 +153,22 @@ test('the names in the pictures, by kind', () => {
   // Extended legend kinds (crosscap, half-funnel, mirror corner)
   const ext = legendOf([
     { kind: 'cross', name: '×', color: '#0072B2' },
-    { kind: 'half-funnel', name: 'h₁', color: '#D55E00' },
+    { kind: 'halfFunnel', name: 'h₁', color: '#D55E00' },
     { kind: 'corner', name: '∗2', color: '#009E73' },
   ]);
   assert.deepEqual(ext.map((g) => g.what), ['the crosscap', 'the open half-funnel', 'the mirror corner']);
+  assert.deepEqual(names('*|*|*'), ['|₁ |₂ |₃: the open half-funnels']);
+  assert.deepEqual(names('*2|*|*'), ['|₁ |₂ |₃: the open half-funnels', '∗2: the mirror corner']);
+  assert.deepEqual(names('*22∞∞'), ['∗2₁ ∗2₂: the mirror corners', '∗∞₁ ∗∞₂: the mirror corners at infinity']);
+  // (by the kinds as the models give them, and not as somebody writes them here: whatever the scissors can take apart has all its names told)
+  let n = 0;
+  for (const t of [...Object.values(CARDS).map((c) => c.ascii).filter(Boolean), '*2|*|*', '*3|*', '*|*|*|*', '*iiiii', '*22ii', '2*ii', '*2i*', '22*i', 'f*', 'fx', '*2*3', 'o*23', '*22*22', '2f*ii', 'oxx*2i']) {
+    const s = sig(t), m = makeModel(s), feats = featuresOf(m);
+    if (!cutsOf(m).length && !partingOf(s).cuts) continue;
+    n++;
+    assert.deepEqual(legendOf(feats).flatMap((g) => g.names.map((x) => x.name)).sort(), feats.map((x) => x.name).sort(), t);
+  }
+  assert.ok(n >= 70, `${n} surfaces`);
 });
 
 test('every part is a sentence', () => {

@@ -20,6 +20,8 @@ import { KIND_IDS } from '../src/kinds.js';
 import { FEET, feetOf, feetSvg, roseOf, signSvg, fieldSvg, FIELD_SIGNS, MORE_SIGNS } from '../src/emblem.js';
 import { SIGNS } from '../src/famous-signs.js';
 import { shapeWords, geometryWords } from '../src/about.js';
+import { partingOf } from '../src/describe.js';
+import { swapOf } from '../src/color-sym.js';
 import { parseSignature, classifySignature } from '../src/signature.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { TARGET, LINKS, KINDS, ACCOUNTS, FIELDS as FIELD_IDS, MAX, listOf, collect, problemsOf, dataOf, render, linkOf, familyOf } from '../tools/build-cards.mjs';
@@ -107,6 +109,41 @@ test('his rules of the cards\' words: nothing of the area, nothing of the scisso
     if (isGeneral(id)) continue;
     for (const [where, s] of linesOf(id, c)) assert.doesNotMatch(s, /\b(Length|Twist)s?\b/, `${where}: the page's Length and Twist are not a surface's story`);
   }
+});
+
+test('what a card says of copies fits the sizes: so many of the one make the other, and they close into a surface with so many handles', () => {
+  const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, twelve: 12 }, COPIES = /\b(two|three|four|six|eight|twelve) (?:of (?:it|them|these)\b|copies\b)/i;
+  /** A surface's Euler characteristic, 0 for one that has no size to go by (flat, a rosette). */
+  const chi = (id) => { const s = sigOfCard(id); if (!s || s.rosette) return 0; const [n, d] = classifySignature(s).chi; return n / d; };
+  let said = 0, closed = 0;
+  for (const [id, c] of Object.entries(CARDS)) {
+    if (isGeneral(id)) continue;
+    for (const r of c.kin) {
+      const m = COPIES.exec(r.why), ratio = chi(r.id) / chi(id);
+      if (!m || !Number.isFinite(ratio) || !ratio) continue;
+      said++;
+      assert.ok([NUM[m[1].toLowerCase()], 1 / NUM[m[1].toLowerCase()]].some((x) => Math.abs(ratio - x) < 1e-9), `${id} and ${r.id}: "${r.why}", and the one is ${ratio} times the other`);
+    }
+    for (const { text } of c.links) {
+      const m = /\b(\w+) copies [^.]*\b(\w+)-handled surface/i.exec(text);
+      if (!m) continue;
+      closed++;
+      assert.ok(Math.abs(NUM[m[1].toLowerCase()] * chi(id) - (2 - 2 * NUM[m[2].toLowerCase()])) < 1e-9, `${id}: "${text}"`);
+    }
+  }
+  assert.ok(said >= 30 && closed >= 1, `${said} relatives with a number of copies, ${closed} closed surfaces`);
+});
+
+test('two triangles are said to share their arithmetic only where they do', () => {
+  // (the commensurability classes of Kisao Takeuchi's paper of 1977, as far as the list has members: one field may carry more than one algebra, and 335 and 245 are both over the golden ratio's)
+  const CLASSES = [['238', '248', '288', '433'], ['245', '452', '552'], ['335'], ['237', '337']], turns = (id) => id.replace(/^star-/, '').replace(/^3-star-4$/, '433'), of = (id) => CLASSES.findIndex((k) => k.includes(turns(id)));
+  const SAME = /\b(?:same|shar(?:es|ing) its)\b[^.]*\b(?:arithmetic|algebra)\b/i;
+  let said = 0;
+  for (const [id, c] of Object.entries(CARDS)) {
+    const told = [...c.kin.filter((r) => SAME.test(r.why)).map((r) => [r.id, r.why]), ...[...c.events, ...c.links].flatMap(({ text }) => text.split('. ').filter((t) => SAME.test(t)).flatMap((t) => [...t.matchAll(/\b\d{3}\b/g)].map(([n]) => [n, t])))];
+    for (const [other, words] of told) { said++; assert.ok(of(id) >= 0 && of(id) === of(other), `${id} and ${other}: "${words}"`); }
+  }
+  assert.ok(said >= 3, `${said} such words`);
 });
 
 test('the builder refuses what the brief forbids', () => {
@@ -219,6 +256,17 @@ test('what a card\'s head says of a surface: its geometry, and how many numbers 
     assert.ok(f.what.length >= 8 && /\.$/.test(f.what), `${e.id}: ${f.what}`);
     assert.doesNotMatch(f.what, /\barea\b|scissors/i);
   }
+  // (a typed name's too: all the numbers, also those between the corners of a crown, which the page holds still and its sentence on the cuts tells beside the others. Counted here from what the
+  //  surface has: 6 for a handle, 3 for a mirror, a funnel or a crosscap, 2 for a cone point or a half-funnel, 1 for a corner, less 6)
+  let held = 0;
+  for (const t of ['23*22', '22*22', '22*222', 'o*22', 'o*7i', '32f*4i25', '3333', '23*', '2*22*2', 'xx*222', '2x*ii', '***', 'ooo', '*22*22', '*|*|*', '*2|*|*', '2f*33', '*22222', '2*333', 'fff', '22ix']) {
+    const s = sig(t), { numbers, held: still } = partingOf(s), corners = s.mirrors.flat().length;
+    if (classifySignature(s).kind !== 'H') continue;
+    held += still > 0;
+    assert.equal(factsOf(s).numbers, 6 * s.handles + 3 * (s.mirrors.length + (s.funnels || 0) + (s.cross || 0)) + 2 * (s.orders.length + (s.halfFunnels || 0)) + corners - 6, `${t}: the numbers of its shape`);
+    assert.equal(factsOf(s).numbers, numbers + still, `${t}: and its sentence says as many`);
+  }
+  assert.ok(held >= 8, `${held} with some that are held still`);
   assert.equal(factsOf(sig('*532')).order, 120);
   assert.equal(factsOf(sig('532')).order, 60);
   assert.equal(factsOf(sig('237')).order, null);
@@ -259,6 +307,10 @@ test('a signature is read symbol by symbol', () => {
   assert.deepEqual(readingOf(sig('*.')).map((r) => r.sym), ['∗', '•']);
   assert.deepEqual(readingOf(sig('.')).map((r) => r.sym), ['•']);
   assert.match(readingOf(sig('.'))[0].text, /^A dot alone: the whole plane/);
+  // (∗238c: each of its walls has another one of the three swaps, color-sym-inks.test.js. Two of them swap a pair, and of three colours two pairs share one)
+  const pairs = [0, 1, 2].map(swapOf).map((p) => p.flatMap((to, from) => (to === from ? [] : [from])).join('')).filter(Boolean);
+  assert.ok(pairs.length === 2 && pairs[0] !== pairs[1]);
+  assert.equal(readingOf(sig('*238c')).at(-1).text, 'Three colours that the mirrors permute: one mirror swaps two of them, another swaps a different pair, and the third changes none.');
   for (const e of LIST) {
     const rd = readingOf(sig(e.ascii));
     assert.ok(rd.length >= 1, `${e.id} has a reading`);

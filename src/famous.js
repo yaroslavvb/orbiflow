@@ -4,6 +4,7 @@
 // and the trays: famous-trays.js.)
 
 import { FAMOUS } from './famous-data.js';
+import { CARDS } from './cards-data.js';
 import { attachPull } from './sheet-pull.js';
 import { GLIDE, slidePlan, slideBlur, slideFollow, slideGoes, slideSpan, slidePace, glidePlan, glidePace, glideBlur, glideTop, glideThrift } from './slide.js';
 import { createWheelTail } from './wheel-tail.js';
@@ -58,6 +59,8 @@ export function famousTree(read, data = FAMOUS) {
 // ------------------------------------------------------------------------------------------------------ the sheet
 const SVG = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; };
+/** What a key of the book is called, for a reader that says it: the signature and the name on its card. */
+const saidOf = (e, here) => `${e.sig}, ${(CARDS[e.id] || e).name}${here ? ': on the page now' : e.live ? '' : ': not drawn on this page. ' + e.why}`;
 /** Tell a thing how its hue is filled (page.css: --on-l, --on-ink). */
 const fillFor = (x, hue) => { const f = fillOf(hue); x.style.setProperty('--on-l', f.light + '%'); x.style.setProperty('--on-ink', f.ink + '%'); };
 /** A sign, as a picture. */
@@ -171,7 +174,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
         b.style.removeProperty('--on-ink');
       }
     }
-    b.setAttribute('aria-label', `${e.sig}, ${e.name}${here ? ': on the page now' : e.live ? '' : ': not drawn on this page. ' + e.why}`);
+    b.setAttribute('aria-label', saidOf(e, here));
   };
 
   /** A group: its key, large on a tray (cls famous-tile) or small in a bag (famous-mini). One the page opens is a
@@ -184,7 +187,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     if (e.story) b.dataset.story = '1';
     b.style.setProperty('--i', String(i));
     if (here) b.setAttribute('aria-current', 'true');
-    b.setAttribute('aria-label', `${e.sig}, ${e.name}${here ? ': on the page now' : e.live ? '' : ': not drawn on this page. ' + e.why}`);
+    b.setAttribute('aria-label', saidOf(e, here));
     return b;
   }
   /** A kind: its bag. The symbols in it are keys; the sign in its middle opens it, where it has more to show. */
