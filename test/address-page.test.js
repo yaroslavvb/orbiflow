@@ -89,3 +89,17 @@ test('the first key of a reload, a click outside the page and a tab that is put 
     assert.equal(held.bar, held.was, `${sig}: a key held down`);
   })));
 });
+
+test('the theme that an address asks for after its # is that of the page loaded again, whatever has been chosen since; and one that is typed is taken', async () => {
+  // (the first change of the address dropped the word, and typed over an open page it did nothing: Fri 25 Dec 2026)
+  const opened = walk('#k=642&theme=light', SAYS, run("o.setPrint('weave')"), rest(20), SAYS), typed = walk('#k=642&print=chain', SAYS, type('k=632&print=weave&theme=light'), SAYS, type('theme=dark'), SAYS);
+  for (const [first, then, ...more] of await Promise.all([opened, typed])) {
+    assert.deepEqual([then.dark, then.print], [false, 'weave']);
+    assert.match(then.bar, /&theme=light$/);
+    const [back] = await again(then);
+    assert.deepEqual([back.dark, back.bar], [false, then.bar]);
+    if (!more.length) { assert.equal(first.dark, false); continue; }
+    assert.equal(first.dark, true); assert.doesNotMatch(first.bar, /theme/, 'and where nobody asked there is no word of it');
+    assert.deepEqual([more[0].dark, more[0].sig, more[0].print], [true, '632', 'weave'], 'typed by itself it changes the theme alone');
+  }
+});

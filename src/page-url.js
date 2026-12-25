@@ -49,6 +49,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       printPaused: parts.play.isPrintPaused(),
       printTime: print.kind === 'clocks' ? parts.copies.clocksView.pausedAt() : print.kind === 'draw' ? parts.copies.drawView.pausedAt() : parts.fluid.getWaveTime(),
       debugParam: page.layout.urlDebug !== null && page.layout.urlDebug === toplineOnNow ? page.layout.urlDebug : null,
+      theme: parts.theme.word(),
     });
   }
 

@@ -180,8 +180,8 @@ function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, to
   return words;
 }
 
-/** Play: the way it goes, the place Reload keeps, whether it goes and whether the print stands; and the top line, where the address says. */
-function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printTime, debugParam = null }) {
+/** Play: the way it goes, the place Reload keeps, whether it goes and whether the print stands; and the top line and the theme, where the address says. */
+function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printTime, debugParam = null, theme = '' }) {
   const words = [...pathTokens(playPath)], at = centreAtToken(centreAt);    // (Play's path, where it is not the page's own: play-path.js)
   if (at) words.push('at=' + at);                                           // (the place Reload goes to, where one is kept)
   if (isPlayingGo) words.push('play=1');                                    // (the slide that goes on is going: a page opened on this sets it going)
@@ -191,6 +191,7 @@ function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printT
   }
   if (debugParam === true) words.push('debug=1');
   else if (debugParam === false) words.push('debug=0');
+  if (theme) words.push('theme=' + theme);                                  // (the page is dark by itself: said only where an address asked for it, page-theme.js)
   return words;
 }
 

@@ -185,6 +185,7 @@ function addressTyped({ page, ask, parts }) {
     { const tCfg = parseTierConfig('', location.hash); if (tCfg.explicit) meters.holdTier(tCfg.mode === 'manual' ? tCfg.tier : 'auto'); }
     let h = location.hash.slice(1);
     try { h = decodeURIComponent(h); } catch { /* as it is */ }
+    parts.theme.typed(h);
     if (h === url.fullAddress()) return;
     const t = toyOf(location.hash);
     if (t !== null) { page.layout.toyAsked = t; layout.setToy(layout.toyDue(), { quiet: true }); }
