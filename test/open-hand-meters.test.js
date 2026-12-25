@@ -146,6 +146,12 @@ test('what a hand holds may be taken out of the pane, and the stage says so: a p
     // (and there some places of the pane lie on it still, two and more, but no twentieth)
     if (!dir && /^(3333|442)$/.test(sig)) assert.equal(at(sig === '442' ? 4.1 : 2.8), false, sig);
   }
+  // (and where the picture's own middle stands aside, or higher, it goes out that way sooner than the other)
+  for (const [off, dir] of [[[0.5, 0], 0], [[0, 0.5], Math.PI / 2]]) {
+    const S = openStage(t, '442'), to = (d) => { S.show(moved(null, mul(turn(dir), slide(0, d)).map((v, i) => (i % 3 < 2 ? +(i % 4 === 0) : v)), S0), { off, tile: 0 }); const [{ slid }] = S.turns(1), { x, y, width, height } = S.stage.sheetSeen(); return [slid.inSight(), x - width / 2, height / 2 - y]; };
+    const [one, x, y] = to(3.2), [other] = to(-3.2), first = (dir ? y : x) > 0;
+    assert.ok(Math.abs(dir ? y : x) > 40, `it stands aside: ${x}, ${y}`); assert.deepEqual([one, other], [!first, first], `${off}`);
+  }
 });
 
 test('how far a hand takes it is told wherever it has it, and nothing is told where the numbers have run out', (t) => {
@@ -192,7 +198,7 @@ test('a print that is a rule has no texels, on what lies open as on a closed fig
   const S = openStage(t, '3333'), rule = skinPrint(makeModel(parseSignature('3333')), 'quotient', { dark: true });
   S.stage.setTorusTile({ width: 2048, height: 2048 }); S.by(slide(1, 0.05)); S.turns(2);
   assert.ok(S.stage.printSampling().lies);
-  S.stage.setSkin(rule); S.turns(1); assert.equal(S.stage.printSampling(), null);
+  S.stage.setSkin(rule); S.turns(1); assert.ok(S.stage.printSampling() === null);
 });
 
 test('at the end of Unfold, where the stage has the edges alone and the Pattern itself is brought nearer, nothing is thrown and nothing is a hand\'s', (t) => {
