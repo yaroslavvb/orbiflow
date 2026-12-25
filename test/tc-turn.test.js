@@ -3,21 +3,25 @@
 // engine shows there, at the time s, what the place ρ⁻¹ y showed at the time τ(ρ) − s. Here: that ρ⁻¹ does take every
 // backwards copy into a forwards one, that the jets' own clocks agree with that reading of the time, that on a flat
 // surface ρ⁻¹ is a whole shuffle of the fluid's torus, and that the walk which says which way a copy runs (the
-// shader's, said here in JS) agrees with tcLocate.
+// shader's, said here in JS) agrees with tcLocate. Since Thu 24 Dec 2026 on balls, strips and rosettes too: every one of
+// the catalogue's, by its own list.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel } from '../src/model.js';
-import { buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
+import { baseFluidDomain, buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
+import { createFluidTold } from '../src/fluid-told.js';
+import { FAMOUS } from '../src/famous-data.js';
 import { tcSet, tcClear, tcInfo, tcParse } from '../src/tc-store.js';
-import { tcLocate, tcTurnSide } from '../src/tc-kernel.js';
+import { tcLocate, tcTurnings, tcTurnSide } from '../src/tc-kernel.js';
 import {
   TURN_MAX_WALLS, TURN_FADE, TURN_AHEAD, TURN_SHOTS, TURN_SOLVE, TURN_SEAM_MAX, TURN_ZONE, TURN_REACH, turnLag, turnTimes, turnBracket, turnHues, turnEvery, turnSlots,
-  turnNeed, turnFor, turnSolveSteps, createTurnPace, turnSeams, turnSeamDist, turnShare, turnVis, turnZone, turnReach, turnOverOf,
+  TURN_PAGE_MARGIN, turnNeed, turnFor, turnSolveSteps, createTurnPace, turnSeams, turnSeamDist, turnPastEnds, turnPage, turnShare, turnVis, turnZone, turnReach, turnOverOf,
 } from '../src/tc-turn.js';
 import { TURN_OVER_GLSL } from '../src/fluid-shaders-common.js';
 import { turnInkRes, createTurnGL } from '../src/fluid-turn-gl.js';
-import { buildJets, jetPackets, tcClock, tcInk, tcRecolour } from '../src/jets.js';
-import { apply3, valMul, valInv, valKey } from '../src/tc-group.js';
+import { buildJets, jetPackets, jetRadius, tcClock, tcInk, tcRecolour } from '../src/jets.js';
+import { valMul, valInv, valKey, squareTo } from '../src/tc-group.js';
+import { apply3, axisTurn, combine3, cross3, dot3, len3, mul3, norm3, sub3, transpose3 } from '../src/gl-math.js';
 
 function lay(sig, text) {
   const m = makeModel(sig);
@@ -45,24 +49,48 @@ function points(d, n, seed) {
     } else if (d.kind === 'S') {
       const u = 2 * rnd() - 1, t = 2 * Math.PI * rnd(), s = Math.sqrt(1 - u * u);
       out.push([s * Math.cos(t), s * Math.sin(t), u]);
+    } else if (d.rosette) {
+      // (as far as its picture goes)
+      const { cell, fade } = d.rosette, r = 0.5 * cell * fade * Math.sqrt(rnd()), t = 2 * Math.PI * rnd();
+      out.push([0.5 * cell + r * Math.cos(t), 0.5 * cell + r * Math.sin(t), 1]);
     } else {
-      const u = 1.6 * rnd() - 0.3, v = 1.6 * rnd() - 0.3;
+      const u = 1.6 * rnd() - 0.3, v = d.frieze ? rnd() - 0.5 : 1.6 * rnd() - 0.3;
       out.push([u * d.e1[0] + v * d.e2[0], u * d.e1[1] + v * d.e2[1], 1]);
     }
   }
   return out;
 }
 
+/** Every way in which a surface's generators can turn time round, each as an assignment that does nothing else. */
+function turnings(sig) {
+  const base = baseFluidDomain(makeModel(sig));                       // (none on a rosette of more symmetries than the fluid takes)
+  return !base ? [] : tcTurnings(base).list.filter((rev) => rev.some(Boolean)).map((rev) => [sig, 't2.' + rev.map((r) => (r ? 'r0' : '0')).join('.')]);
+}
+/** All of them on the catalogue's surfaces of one family. */
+const family = (cat) => FAMOUS.entries.filter((e) => e.cat === cat).flatMap((e) => turnings(e.ascii));
+const BALLS = family('spherical'), STRIPS = family('friezes'), ROUNDS = family('rosettes');
+/** Of each surface the first way alone. */
+const firsts = (list) => list.filter(([sig], i) => i === list.findIndex((c) => c[0] === sig));
+// (balls, strips and rosettes with offsets and colours beside the reversal: his own view of 432, note n-1222-202326, first; and
+// some that use up the ball's group, so that its fluid has no symmetry left)
+const BESIDE = [
+  ['432', 'c2.1.0_t2.r0.0'], ['432', 't3.r0.1'], ['*532', 'c2.1.1.1_t2.r0.r0.r0'], ['2*3', 't2.r0.1'], ['3*2', 'c2.1.0_t4.r1.0'], ['*222', 'c2.0.1.0_t2.r0.r0.r1'], ['222', 'c2.0.1_t2.r0.0'], ['x', 'c2.1_t2.r0'],
+  ['22i', 't2.r0.1'], ['*ii', 't4.r1.0'], ['*22i', 'c2.0.1.0_t2.r0.0.r1'], ['*4.', 't2.r0.1'], ['6.', 'c2.1_t2.r0'], ['*5.', 't2.r1.r1'],
+];
+
 // surface, assignment: flat tori, closed hyperbolic pieces, pieces with a cusp or a funnel (`fff` and `o∞` have a
-// frame of their own), the sphere; one of each kind where the turn moves the colours too
+// frame of their own); one of each kind where the turn moves the colours too; and the balls, the strips and the rosettes
 const CASES = [
   ['*333', 't3.r1.r2.r0'], ['*333', 'c2.1.1.1_t2.r0.r0.r0'], ['*442', 't4.r1.0.r2'], ['*442', 'c2.1.0.1_t4.r1.0.r2'], ['*632', 't2.r0.r0.r0'],
   ['2222', 't2.r0.r1.0'], ['o', 't2.r0.r1'], ['**', 't2.r0.0.r1'], ['22*', 't2.r0.r1.0'], ['*x', 't2.r0.r1'], ['xx', 't2.r0.r1'], ['4*2', 't2.r0.r1'],
   ['632', 't2.r0'], ['442', 't2.r0'],
   ['*642', 't4.r1.0.r2'], ['*642', 'c2.1.1.1_t2.r0.r0.r0'], ['*3232', 't2.r0.r0.0.0'], ['o2', 't2.r0'], ['2223', 't2.0.0.r0'], ['22222', 't2.r0'],
   ['23∞', 't2.0.r0'], ['*∞∞∞', 't2.r0.r0.r0'], ['fff', 't2.r0'], ['o∞', 't2.r0'], ['of', 't2.r0'],
-  ['*532', 't2.r0.r0.r0'], ['*532', 'c2.1.1.1_t2.r0.r0.r0'], ['*432', 't2.r0.r0.r0'], ['*', 't2.r0'],
+  ...BALLS, ...STRIPS, ...ROUNDS, ...BESIDE,
 ];
+test('the lists of the catalogue have their balls, strips and rosettes with a reversal', () => {
+  assert.ok(BALLS.length >= 50 && STRIPS.length >= 20 && ROUNDS.length >= 15, `${BALLS.length} ways on balls, ${STRIPS.length} on strips, ${ROUNDS.length} on rosettes`);
+});
 
 for (const [sig, text] of CASES) {
   test(`${sig} ${text}: the turn carries every backwards copy into a forwards one, at the time the jets keep`, () => {
@@ -77,8 +105,10 @@ for (const [sig, text] of CASES) {
     // (one that moves no colour, where any value that turns time round moves none)
     const still = (v) => v.p.every((x, c) => x === c);
     if (tc.vals.some((v) => v.r && still(v))) assert.equal(turn.p, null, 'it moves no colour where it need not');
-    const iv = tc.index.get(valKey(valInv(vr, tc.m)));
-    let back = 0;
+    const iv = tc.index.get(valKey(valInv(vr, tc.m))), s0 = turnSeams(turn, 0), ask = 0.75 * s0.depth, seams = turnSeams(turn, ask);
+    // (a piece with a cusp has more sides near it than the list holds)
+    assert.ok(s0.depth > 0 && Number.isFinite(s0.depth) && seams.n < TURN_SEAM_MAX + (d.kind === 'H' ? 1 : 0), `it has a seam with a depth (${s0.depth}), and room in the list for its ${seams.n} sides`);
+    let back = 0, near = 0;
     for (const y of points(d, 400, 7)) {
       const ly = tcLocate(tc, own(y)), w = tc.vals[ly.vi];
       assert.equal(tcTurnSide(turn, y), w.r ? 1 : 0, 'the walk says which way the copy runs, as tcLocate does');
@@ -96,28 +126,28 @@ for (const [sig, text] of CASES) {
       }
       // (and the value of the backwards copy is ρ's after the partner's)
       assert.equal(valKey(valMul(vr, u, tc.m)), valKey(w));
+      // (and the two stand as far from the seam, so the mark is the same for both)
+      const dy = turnSeamDist(seams, foldHome(turn, y).q), dx = turnSeamDist(seams, foldHome(turn, x).q);
+      if (Math.min(dx, dy) < ask) { near++; assert.ok(Math.abs(dx - dy) < 1e-5 * (1 + (y[2] || 1)), `the partner is as far from the seam (${dx} and ${dy})`); }
     }
-    assert.ok(back > 40, `some of the points stood in copies that run backwards (${back})`);
+    assert.ok(back > 40 && near > 0, `some of the points stood in copies that run backwards (${back}), and near the seam (${near})`);
     assert.equal(!!turn.pre, !!d.mid, 'a piece with a frame of its own has the turn in that frame');
     if (d.kind === 'E') {
-      const F = turn.flat;
-      assert.ok(F && F.M.every(Number.isInteger), 'on the torus the turn is a whole shuffle');
-      const rnd = rng(11);
-      for (let i = 0; i < 50; i++) {
-        const uv = [rnd(), rnd()], y = [uv[0] * d.e1[0] + uv[1] * d.e2[0], uv[0] * d.e1[1] + uv[1] * d.e2[1], 1];
-        const x = apply3(turn.G, y), want = [d.inv[0] * x[0] + d.inv[1] * x[1], d.inv[2] * x[0] + d.inv[3] * x[1]];
-        const got = [F.M[0] * uv[0] + F.M[1] * uv[1] + F.t[0], F.M[2] * uv[0] + F.M[3] * uv[1] + F.t[1]];
+      const F = turn.flat, mid = d.frieze ? 0.5 : 0;                      // (a strip's middle line stands at a half of its height)
+      assert.ok(F && (d.rosette || F.M.every(Number.isInteger)), 'on the torus the turn is a whole shuffle; a rosette has no slides to keep');
+      const uvOf = (x) => [d.inv[0] * x[0] + d.inv[1] * x[1], d.inv[2] * x[0] + d.inv[3] * x[1] + mid];
+      for (const y of points(d, 50, 11)) {
+        const uv = uvOf(y), want = uvOf(apply3(turn.G, y)), got = [F.M[0] * uv[0] + F.M[1] * uv[1] + F.t[0], F.M[2] * uv[0] + F.M[3] * uv[1] + F.t[1]];
         for (let k = 0; k < 2; k++) { const e = got[k] - want[k]; assert.ok(Math.abs(e - Math.round(e)) < 1e-7, 'the shuffle is ρ⁻¹ up to the torus\'s own slides'); }
       }
     }
+    // (a strip and a rosette end: a copy is no deeper than the picture, however far its walls go on. A strip 1.5 to each side
+    // of its middle line counted as 4.4 deep, and both exposures were shown over all of it)
+    const end = d.frieze ? d.stripHalf : d.rosette ? 0.5 * d.rosette.cell * d.rosette.fade : Infinity;
+    assert.ok(s0.depth < end && s0.reach < 3 * end, `a copy is no deeper than the picture (${s0.depth}, and the picture ends at ${end})`);
+    assert.equal(!!turn.ends, end < Infinity);
   });
 }
-
-test('a frieze has no turn yet', () => {
-  const { d, tc } = lay('*∞∞', 't2.r0');
-  assert.ok(d.frieze && tc.turns);
-  assert.equal(tc.turn || null, null);
-});
 
 test('the jets laid on a piece with a turn: a nozzle of a backwards copy is its partner\'s, by the turn', () => {
   const { m, d, tc } = lay('*442', 't4.r1.0.r2');
@@ -265,13 +295,12 @@ test('the solve takes as many steps a frame as its frames bear', () => {
   assert.equal(fast.next(16.7, 8.33), 3, 'a frame of two pictures\' time is late there');
 });
 
-test('which pieces the engine runs backwards: a flat torus whose turn is a shuffle of it, a piece of the hyperbolic plane', () => {
-  for (const [sig, text, can] of [['*442', 't4.r1.0.r2', true], ['o', 't2.r0.r1', true], ['*642', 't4.r1.0.r2', true], ['fff', 't2.r0', true],
-    ['*532', 't2.r0.r0.r0', false], ['*', 't2.r0', false], ['*∞∞', 't2.r0', false], ['*442', 't2.1.0.0', false]]) {
-    const { d } = lay(sig, text);
-    assert.equal(!!turnFor(d), can, `${sig} ${text}`);
-    if (can) assert.equal(turnFor(d), d.tc.turn);
-  }
+test('which pieces the engine runs backwards: every one of the list, and none without a reversal', () => {
+  for (const [sig, text] of CASES) { const { d } = lay(sig, text); assert.ok(turnFor(d) && turnFor(d) === d.tc.turn, `${sig} ${text}`); }
+  for (const [sig, text] of [['*442', 't2.1.0.0'], ['332', 't3.1.2'], ['*∞∞', 't2.0.1'], ['*4.', 't2.0.1']]) assert.equal(turnFor(lay(sig, text).d), null, `${sig} ${text}: offsets alone`);
+  // (a piece of the hyperbolic plane is worked by its own walls; and the kernel gives a piece of too many walls no turn)
+  const { d } = lay('*642', 't4.r1.0.r2');
+  assert.equal(turnFor({ ...d, walls: [] }), null);
   assert.equal(turnFor(null), null);
   assert.equal(turnFor({ kind: 'E' }), null);
   tcClear();
@@ -326,51 +355,49 @@ test('a turn that moves the colours: the film\'s ink is turned as far as the jet
 
 /** The mark's own walk (fluid-turn-shaders.js, TURN_MASK_FS; tcTurnSide is the same), keeping where it ends. */
 function foldHome(turn, x, most = 96) {
-  const H = turn.kind === 'H', walls = turn.walls, p0 = turn.p0;
-  let qx = x[0], qy = x[1], qz = x[2] === undefined ? 1 : x[2], side = 0;
-  if (turn.pre) { const P = turn.pre, a = P[0] * qx + P[1] * qy + P[2] * qz, b = P[3] * qx + P[4] * qy + P[5] * qz; qx = a; qy = b; }
-  if (H) qz = Math.hypot(1, qx, qy);
+  const { kind, walls, p0, lat: L, pre } = turn, H = kind === 'H', S = kind === 'S';
+  let q = pre ? apply3(pre, x) : [x[0], x[1], x[2] === undefined ? 1 : x[2]], side = 0;
+  if (H) q[2] = Math.hypot(1, q[0], q[1]);
+  else if (S) q = norm3(q);
   else {
-    const L = turn.lat, dx = qx - p0[0], dy = qy - p0[1];
-    const i = L ? Math.round(L.inv[0] * dx + L.inv[1] * dy) : 0, j = L ? Math.round(L.inv[2] * dx + L.inv[3] * dy) : 0;
-    if (i || j) { qx -= i * L.e1[0] + j * L.e2[0]; qy -= i * L.e1[1] + j * L.e2[1]; side = (Math.abs(i) * L.ra + Math.abs(j) * L.rb) & 1; }
-    qz = 1;
+    const dx = q[0] - p0[0], dy = q[1] - p0[1], i = Math.round(L.inv[0] * dx + L.inv[1] * dy), j = Math.round(L.inv[2] * dx + L.inv[3] * dy);
+    q = [q[0] - i * L.e1[0] - j * L.e2[0], q[1] - i * L.e1[1] - j * L.e2[1], 1];
+    side = (Math.abs(i) * L.ra + Math.abs(j) * L.rb) & 1;
   }
+  // (how far q is from an image w of p0: the larger, the farther)
+  const far = (w) => (H ? q[2] * w[2] - q[0] * w[0] - q[1] * w[1] : S ? -dot3(q, w) : (q[0] - w[0]) ** 2 + (q[1] - w[1]) ** 2);
   for (let s = 0; s < most; s++) {
-    let best = null, bd = H ? qz * (1 - 1e-9) : (qx - p0[0]) ** 2 + (qy - p0[1]) ** 2 - 1e-9;
-    for (const wl of walls) {
-      const w = wl.w, d = H ? qz * w[2] - qx * w[0] - qy * w[1] : (qx - w[0]) ** 2 + (qy - w[1]) ** 2;
-      if (d < bd) { bd = d; best = wl; }
-    }
+    let best = null, bd = H ? q[2] * (1 - 1e-9) : S ? far(p0) - 1e-12 : far(p0) - 1e-9;
+    for (const wl of walls) { const d = far(wl.w); if (d < bd) { bd = d; best = wl; } }
     if (!best) break;
-    const gi = best.gInv, nx = gi[0] * qx + gi[1] * qy + gi[2] * qz, ny = gi[3] * qx + gi[4] * qy + gi[5] * qz, nz = gi[6] * qx + gi[7] * qy + gi[8] * qz;
-    qx = nx; qy = ny; qz = H ? Math.hypot(1, nx, ny) : nz;
+    q = apply3(best.gInv, q);
+    if (H) q[2] = Math.hypot(1, q[0], q[1]);
     side ^= best.r;
   }
-  return { q: [qx, qy, qz], side };
+  return { q, side };
 }
-/** The point at the distance r from x in the direction th (on the hyperboloid, or in the plane). */
-function stepFrom(H, x, th, r) {
-  if (!H) return [x[0] + r * Math.cos(th), x[1] + r * Math.sin(th), 1];
+/** The point at the distance r from x in the direction th: on the hyperboloid, on the ball or in the plane. */
+function stepFrom(kind, x, th, r) {
+  if (kind === 'E') return [x[0] + r * Math.cos(th), x[1] + r * Math.sin(th), 1];
+  if (kind === 'S') { const u = squareTo(x); return combine3(Math.cos(r), x, Math.sin(r), combine3(Math.cos(th), u, Math.sin(th), cross3(x, u))); }
   const a = x[0], b = x[1], c = Math.hypot(1, a, b), k = 1 / (1 + c), u = Math.cos(th), v = Math.sin(th);
   const t = [u * (1 + a * a * k) + v * a * b * k, u * a * b * k + v * (1 + b * b * k), u * a + v * b];
   return [Math.cosh(r) * a + Math.sinh(r) * t[0], Math.cosh(r) * b + Math.sinh(r) * t[1], Math.cosh(r) * c + Math.sinh(r) * t[2]];
 }
-// (his two views of that day first; then the kinds)
-const SEAM_CASES = [
-  ['*632', 'g1_c2.0.1_t2.0.r0'], ['442', 't2.0.r0'], ...CASES.filter(([sig]) => !['*532', '*432', '*'].includes(sig)),
-];
+// (his two views of that day first; then the kinds. Of the catalogue's balls, strips and rosettes each surface comes once
+// for the rays, which take long, and with every way of turning time round where the mark is held to its slope)
+const ENDED = [...BALLS, ...STRIPS, ...ROUNDS, ...BESIDE];
+const SEAM_KINDS = [['*632', 'g1_c2.0.1_t2.0.r0'], ['442', 't2.0.r0'], ...CASES.filter((c) => !ENDED.includes(c))];
 
 test('the seam: the distance the mark goes by is the distance to where a copy\'s way of time changes', () => {
   let tried = 0;
-  for (const [sig, text] of SEAM_CASES) {
+  for (const [sig, text] of [...SEAM_KINDS, ...firsts(BALLS), ...firsts(STRIPS), ...firsts(ROUNDS), ...BESIDE]) {
     const { d } = lay(sig, text), turn = turnFor(d);
-    if (!turn) continue;
-    const H = turn.kind === 'H', s0 = turnSeams(turn, 0);
+    const { kind } = turn, s0 = turnSeams(turn, 0);
     assert.ok(s0 && s0.n > 0 && s0.depth > 0 && s0.n <= TURN_SEAM_MAX, `${sig} ${text}: it has a seam, with a depth`);
     const ask = 0.5 * s0.depth, seams = turnSeams(turn, ask);
     let near = 0;
-    for (const x of points(d, 90, 23)) {
+    for (const x of points(d, SEAM_KINDS.some((c) => c[0] === sig) ? 90 : 40, 23)) {
       const f = foldHome(turn, x);
       assert.equal(f.side, tcTurnSide(turn, x), `${sig} ${text}: the walk says which way the copy runs`);
       const dist = turnSeamDist(seams, f.q);
@@ -380,9 +407,10 @@ test('the seam: the distance the mark goes by is the distance to where a copy\'s
       for (let k = 0; k < DIRS; k++) {
         const th = 2 * Math.PI * (k + 0.37) / DIRS;
         let lo = 0, hi = -1;
-        for (let i = 1; i <= MARCH; i++) { const r = lim * i / MARCH; if (tcTurnSide(turn, stepFrom(H, x, th, r)) !== f.side) { hi = r; lo = lim * (i - 1) / MARCH; break; } }
+        // (a ray that leaves a strip, or a rosette's rim, has left the picture)
+        for (let i = 1; i <= MARCH; i++) { const r = lim * i / MARCH, y = stepFrom(kind, x, th, r); if (turnPastEnds(turn, y)) break; if (tcTurnSide(turn, y) !== f.side) { hi = r; lo = lim * (i - 1) / MARCH; break; } }
         if (hi < 0) continue;
-        for (let it = 0; it < 26; it++) { const mid = 0.5 * (lo + hi); if (tcTurnSide(turn, stepFrom(H, x, th, mid)) !== f.side) hi = mid; else lo = mid; }
+        for (let it = 0; it < 26; it++) { const mid = 0.5 * (lo + hi); if (tcTurnSide(turn, stepFrom(kind, x, th, mid)) !== f.side) hi = mid; else lo = mid; }
         brute = Math.min(brute, hi);
       }
       if (dist < ask) {
@@ -394,50 +422,125 @@ test('the seam: the distance the mark goes by is the distance to where a copy\'s
     assert.ok(near > 0, `${sig} ${text}: some of the places are near the seam`);
     tried++;
   }
-  assert.ok(tried >= 20, `${tried} pieces the engine runs backwards were tried`);
+  assert.ok(tried >= 60, `${tried} pieces the engine runs backwards were tried`);
 });
 
+// (the ball's page as the shaders have it, fluid-turn-shaders.js, TURN_PAGE_GLSL, in the page's own frame: where a place of
+// it stands, and back; a flow there as a step of the page, and back)
+const pageDir = ([x, y]) => { const r2 = x * x + y * y, k = r2 > 2 ? Math.sqrt(2 / r2) : 1, q = Math.sqrt(2 - Math.min(2, r2)); return [k * x * q, k * y * q, 1 - Math.min(2, r2)]; };
+const pageAt = ([x, y, z]) => { const n = Math.sqrt(z < 0 ? (x * x + y * y) / (1 - z) : 1 + z); return [x / n, y / n]; };
+const pageStep = ([x, y, z], v) => { const n = Math.sqrt(1 + z), k = 0.5 * v[2] / (n * (1 + z)); return [v[0] / n - k * x, v[1] / n - k * y]; };
+const pageFlow = ([x, y], [dx, dy]) => { const q = Math.sqrt(2 - x * x - y * y), k = x * dx + y * dy; return [dx * q - x * k / q, dy * q - y * k / q, -2 * k]; };
+
+/** The place in the middle of the cell (i, j) of the grid a piece's mark is kept on, N a side; null where the shader makes none. */
+function markPlace(d, turn, N) {
+  if (d.kind === 'S') { const { B, half } = turnPage(d.group, turn, jetRadius(d.tc.base)); return (i, j) => apply3(B, pageDir([(2 * (i + 0.5) / N - 1) * half[0], (2 * (j + 0.5) / N - 1) * half[1]])); }
+  if (d.kind === 'E') { const mid = d.frieze ? 0.5 : 0; return (i, j) => [0, 1].map((k) => (i + 0.5) / N * d.e1[k] + ((j + 0.5) / N - mid) * d.e2[k]).concat(1); }
+  const c = d.domCenter || [0, 0], hf = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9];
+  return (i, j) => {
+    const x = c[0] + (2 * (i + 0.5) / N - 1) * hf[0], y = c[1] + (2 * (j + 0.5) / N - 1) * hf[1], r2 = x * x + y * y;
+    return r2 > 0.85 ? null : [(2 * x) / (1 - r2), (2 * y) / (1 - r2), (1 + r2) / (1 - r2)];
+  };
+}
+/** How far two places that are near each other stand apart. */
+const gapOf = (kind, x, y) => { const v = sub3(x, y); return kind === 'E' ? Math.hypot(v[0], v[1]) : kind === 'S' ? 2 * Math.asin(0.5 * len3(v)) : 2 * Math.asinh(0.5 * Math.sqrt(Math.max(0, v[0] * v[0] + v[1] * v[1] - v[2] * v[2]))); };
+
 test('the seam: the mark has no step anywhere on the grid, on any piece', () => {
-  const N = 96;
-  for (const [sig, text] of SEAM_CASES) {
-    const { d } = lay(sig, text), turn = turnFor(d);
-    if (!turn) continue;
-    const H = turn.kind === 'H', s0 = turnSeams(turn, 0);
+  for (const [sig, text] of [...SEAM_KINDS, ...ENDED]) {
+    const { d } = lay(sig, text), turn = turnFor(d), N = turn.ends || d.kind === 'S' ? 48 : 96, s0 = turnSeams(turn, 0);
     const zone = turnZone(s0, 0.06 * s0.depth), reach = turnReach(s0, zone), seams = turnSeams(turn, Math.max(zone, reach));
     assert.ok(zone > 0 && reach >= zone, `${sig} ${text}: a zone and a reach`);
-    const A = new Float64Array(N * N), V = new Float64Array(N * N), W = new Float64Array(N * N), ok = new Uint8Array(N * N);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      let x, h;
-      if (H) {
-        const c = d.domCenter || [0, 0], hf = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9];
-        const zx = c[0] + (2 * (i + 0.5) / N - 1) * hf[0], zy = c[1] + (2 * (j + 0.5) / N - 1) * hf[1], r2 = zx * zx + zy * zy;
-        if (r2 > 0.85) continue;
-        x = [(2 * zx) / (1 - r2), (2 * zy) / (1 - r2), (1 + r2) / (1 - r2)];
-        h = (2 / (1 - r2)) * 2 * Math.max(hf[0], hf[1]) / N;
-      } else {
-        const u = (i + 0.5) / N, v = (j + 0.5) / N;
-        x = [u * d.e1[0] + v * d.e2[0], u * d.e1[1] + v * d.e2[1], 1];
-        h = Math.max(Math.hypot(d.e1[0], d.e1[1]), Math.hypot(d.e2[0], d.e2[1])) / N;
+    // (one cell more either way: a torus begins again there)
+    const place = markPlace(d, turn, N), grid = Array.from({ length: (N + 1) * (N + 1) }, (_, k) => {
+      const x = place(k % (N + 1), Math.floor(k / (N + 1)));
+      if (!x || turnPastEnds(turn, x)) return null;
+      const f = foldHome(turn, x), dist = turnSeamDist(seams, f.q);
+      return { x, a: turnShare(dist, zone, f.side), v: turnVis(dist, reach) };
+    });
+    // the slope allows 0.75 / zone of `a` and 1.5 / reach of `v` a unit of the way between two cells
+    let worstA = 0, worstV = 0, steps = 0;
+    grid.forEach((m, k) => {
+      for (const o of [k % (N + 1) < N ? grid[k + 1] : null, grid[k + N + 1]]) {
+        if (!m || !o) continue;
+        const way = gapOf(d.kind, m.x, o.x) + 1e-9;
+        steps++;
+        worstA = Math.max(worstA, Math.abs(m.a - o.a) / (0.75 * way / zone));
+        worstV = Math.max(worstV, Math.abs(m.v - o.v) / (1.5 * way / reach));
       }
-      const f = foldHome(turn, x), dist = turnSeamDist(seams, f.q), k = j * N + i;
-      A[k] = turnShare(dist, zone, f.side); V[k] = turnVis(dist, reach); W[k] = h; ok[k] = 1;
-    }
-    // the slope allows 0.75 / zone of `a` and 1.5 / reach of `v` a unit; a step of the grid is two cells' width at most
-    let worstA = 0, worstV = 0;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const k = j * N + i;
-      if (!ok[k]) continue;
-      for (const [di, dj] of [[1, 0], [0, 1]]) {
-        const i2 = H ? i + di : (i + di) % N, j2 = H ? j + dj : (j + dj) % N;
-        if (i2 >= N || j2 >= N || !ok[j2 * N + i2]) continue;
-        const k2 = j2 * N + i2, h = Math.max(W[k], W[k2]);
-        worstA = Math.max(worstA, Math.abs(A[k] - A[k2]) / (2 * 0.75 * h / zone));
-        worstV = Math.max(worstV, Math.abs(V[k] - V[k2]) / (2 * 1.5 * h / reach));
-      }
-    }
-    assert.ok(worstA <= 1.0001, `${sig} ${text}: whose side a place is on changes no faster than the zone lets it (${worstA.toFixed(2)} of the slope)`);
-    assert.ok(worstV <= 1.0001, `${sig} ${text}: nor how much of the other side it shows (${worstV.toFixed(2)} of the slope)`);
+    });
+    assert.ok(steps > N * N, `${sig} ${text}: ${steps} steps of the grid were looked at`);
+    assert.ok(worstA <= 1.0001, `${sig} ${text}: whose side a place is on changes no faster than the zone lets it (${worstA.toFixed(3)} of the slope)`);
+    assert.ok(worstV <= 1.0001, `${sig} ${text}: nor how much of the other side it shows (${worstV.toFixed(3)} of the slope)`);
   }
+});
+
+test('the ball\'s page: it holds the whole piece of what costs nothing with its margin, and the ring\'s place is the partner\'s', () => {
+  const { radii, least } = TURN_PAGE_MARGIN, tried = new Set();
+  let ones = 0;
+  // (every symmetry group a reversal leaves on the catalogue's balls: alone, and with two colours moved by every generator that can)
+  for (const [sig, text] of [...BALLS, ...BALLS.map(([sig, t]) => [sig, `c2.${t.slice(3).replace(/r?0/g, '1')}_${t}`]), ...BESIDE]) {
+    const m = makeModel(sig), a = tcParse(text);
+    tcClear(); tcSet({ ...a, sig: tcSigOf(m) });
+    const d = buildFluidDomain(m), turn = turnFor(d);
+    if (d.kind !== 'S' || !turn) continue;                            // (two colours that do not fit this group)
+    const what = `${sig} ${text}, ${d.group.length} symmetries that cost nothing`, r = jetRadius(d.tc.base), { B, half } = turnPage(d.group, turn, r), Bi = transpose3(B), GB = mul3(turn.G, B);
+    const spots = points(d, tried.has(d.group.length) ? 2000 : 20000, 3);
+    tried.add(d.group.length);
+    mul3(Bi, B).forEach((v, k) => assert.ok(Math.abs(v - (k % 4 ? 0 : 1)) < 1e-12, `${what}: the page's frame is a frame`));
+    if (d.group.length === 1) {
+      // nothing but the identity costs nothing: the page is the whole ball, and the place it smears, opposite its middle, is
+      // as deep in a copy that runs forwards as any place is, to the spacing of the places it was chosen from
+      ones++;
+      assert.deepEqual(half, [Math.SQRT2, Math.SQRT2], what);
+      const seams = turnSeams(turn, Math.PI), far = [-B[2], -B[5], -B[8]], depth = (x) => { const f = foldHome(turn, x); return f.side ? 0 : turnSeamDist(seams, f.q); };
+      const deepest = Math.max(...spots.map(depth));
+      assert.ok(depth(far) > deepest - 0.07, `${what}: the smeared place is ${depth(far).toFixed(3)} from the seam, where the deepest is ${deepest.toFixed(3)}`);
+    }
+    const images = d.group.map((g) => apply3(g, d.p0)), margin = Math.SQRT1_2 * Math.max(least, radii * r);
+    let left = Infinity, ring = 0, flow = 0;
+    for (const x of spots) {
+      // the engine's fold: the element of the group whose image of p0 is nearest brings the place home
+      let near = 0, most = -2;
+      images.forEach((q, k) => { const c = dot3(x, q); if (c > most) { most = c; near = k; } });
+      const h = apply3(transpose3(d.group[near]), x), dir = apply3(Bi, h), at = pageAt(dir);
+      if (d.group.length > 1) for (const k of [0, 1]) left = Math.min(left, half[k] - Math.abs(at[k]));
+      // the ring's picture at that place of the page was taken at G B d(s), which is some copy, by the group, of G x
+      const taken = apply3(GB, pageDir(at)), partner = apply3(turn.G, x);
+      ring = Math.max(ring, Math.min(...d.group.map((g) => len3(sub3(apply3(g, taken), partner)))));
+      // and a flow told as a step of the page comes back from it as it was (but round the smeared place, where the page ends)
+      if (dir[2] < -0.9) continue;
+      const v = norm3(cross3(dir, [0.3, -0.7, 0.2]));
+      flow = Math.max(flow, len3(sub3(pageFlow(at, pageStep(dir, v)), v)));
+    }
+    if (d.group.length > 1) assert.ok(left > 0.99 * margin && half.every((x) => x <= Math.SQRT2), `${what}: past every home the page has its margin (${left.toFixed(4)} of ${margin.toFixed(4)})`);
+    assert.ok(ring < 1e-12, `${what}: a place of the page has its partner at the same place of the ring (${ring})`);
+    assert.ok(flow < 1e-12, `${what}: a flow comes back from the page as it was (${flow})`);
+  }
+  assert.ok(tried.size >= 9 && ones > 3, `pieces of ${[...tried].sort((x, y) => x - y).join(', ')} symmetries were tried, ${ones} times one of none`);
+  tcClear();
+});
+
+test('which way a place of the picture runs: on a ball turned any way, and no way at all past a strip\'s edges, a rosette\'s rim and the ball', () => {
+  for (const [sig, text] of [['432', 'c2.1.0_t2.r0.0'], ['*', 't2.r0'], ['22i', 't2.r0.0'], ['*ii', 't2.r0.0'], ['*4.', 't2.r0.r0'], ['*5.', 't2.r0.r0'], ['*442', 't4.r1.0.r2']]) {
+    const { m, d, tc } = lay(sig, text), S = d.kind === 'S', view = axisTurn(...norm3([1, 2, -0.5]), 0.9);
+    if (S) m.st = { ...m.st, view };
+    // (the picture's frame is the surface's, seen by the view; and a point the picture does not show is none)
+    const V = m.st.view, seen = S ? (x) => apply3(view, x) : (x) => [V[0] * x[0] + V[1] * x[1] + V[2], V[3] * x[0] + V[4] * x[1] + V[5], 1];
+    let here = null;
+    const { turnSideAt } = createFluidTold({ deps: { getDisc: () => ({ toPoint: () => (here ? { p: here } : null) }), getModel: () => m }, loop: { fluidDomain: d }, ask: {} });
+    assert.equal(turnSideAt(0, 0), -1, `${sig}: no point of the picture`);
+    const ways = new Set();
+    for (const x of points(d, 200, 31)) {
+      here = seen(x);
+      const way = turnSideAt(0, 0);
+      assert.equal(way, tc.vals[tcLocate(tc, x).vi].r ? 1 : 0, `${sig} ${text}: the way its copy runs`);
+      ways.add(way);
+    }
+    assert.equal(ways.size, 2);
+    const past = d.frieze ? [[0.3, 1.01 * d.stripHalf, 1], [2, -1.4 * d.stripHalf, 1]] : d.rosette ? [[0.1, 0.1, 1], [0.5 * d.rosette.cell * (1 + 1.01 * d.rosette.fade), 0.5 * d.rosette.cell, 1]] : [];
+    for (const x of past) { here = seen(x); assert.equal(turnSideAt(0, 0), -1, `${sig}: past the end of the picture (${x})`); }
+  }
+  tcClear();
 });
 
 test('the seam: a half on it, each side whole from the zone on, and the other side gone from the reach on', () => {
