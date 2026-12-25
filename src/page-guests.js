@@ -8,7 +8,7 @@
 //   guestKinds                    the keys that open them (page-guest-kinds.js)
 
 import { request } from './loop.js';
-import { sigOf } from './model.js';
+import { cutsOf, sigOf } from './model.js';
 import { SURFACE_PRINT } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
 import { pose } from './figure.js';
@@ -97,7 +97,8 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
    *   no tile               a surface that is all funnel (ff, 22f): what is left of it without its funnels has no area
    *   no tiling             a bad orbifold: no pattern has it for its surface
    *   not at these Lengths  one that does not open as it stands now, and does at others
-   *   not made yet          the rest: since Thu 24 Dec 2026 those with nine cross-caps and more (xxxxxxxxx, and with other ends beside them), and none else that is known
+   *   not made yet          the rest: since Thu 24 Dec 2026 those with nine cross-caps and more (xxxxxxxxx, and with other ends beside them), and a triangle of mirrors
+   *                         as thin as ∗23(70), which has no Length; none else that is known
    * The first three can never have one, and no key is there for it (UNFOLD_NEVER): his note of Fri 11 Dec 2026, 20:38,
    * on •, where the key was gray and said "No symmetry to unfold" at a press: "In such cases, you can just hide the
    * folding button." Where an unfolding is only not made yet a key for it is gray, and a press says so (principle 6:
@@ -119,7 +120,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
       for (const c of s.mirrors || []) for (const n of c) chi -= part(n) / 2;
       if (chi > -1e-9) return 'All funnel: no tile to unfold';
     }
-    return staysShut(page.view.m) ? 'No unfolding at these Lengths' : 'No unfolding yet';
+    return staysShut(page.view.m) && cutsOf(page.view.m).length ? 'No unfolding at these Lengths' : 'No unfolding yet';
   }
   /** The words of unfoldWhy for a surface that can never be unfolded: there the key is hidden. */
   const UNFOLD_NEVER = new Set(['No symmetry to unfold', 'All funnel: no tile to unfold', 'No pattern to unfold into']);

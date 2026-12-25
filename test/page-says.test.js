@@ -1,0 +1,186 @@
+// page-says.test.js — what the page says where few look: the titles of its keys, what a reader of the screen is told, the help under Unfold's question mark, the names in the book; and where the
+// keyboard goes. On the whole built page in Node (tools/lib/page-twin/), by addresses, presses and keys as a browser tells of them, over the lists that each of them belongs to. A pass over the page
+// on Thu 24 Dec 2026 found words here that were not true, and keys that nobody could reach or see: each stood beside a dozen of its kind that were right.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { playApart } from '../tools/lib/page-twin/thread.mjs';
+import { CARDS } from '../src/cards-data.js';
+import { FAMOUS } from '../src/famous-data.js';
+import { parseSignature } from '../src/signature.js';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let dir = '';
+/** The page of this tree, built for this file. */
+function builtPage() {
+  if (dir) return path.join(dir, 'index.html');
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-says-'));
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;                              // (the runner would take the build for a test)
+  const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env });
+  assert.equal(build.status, 0, build.stderr);
+  return path.join(dir, 'index.html');
+}
+after(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
+
+const rest = (n, ms) => Array.from({ length: n }, () => ({ act: 'rest', ...(ms ? { ms } : {}) })), key = (k) => ({ act: 'key', key: k });
+const go = (hash, n = 30) => [{ act: 'address', hash: `#${hash}` }, ...rest(n)], click = (on, n = 6) => [{ act: 'click', on }, ...rest(n)], run = (js, n = 6) => [{ act: 'run', js }, ...rest(n)];
+/** A question to the page, a function that is run there; what it gives is a line of the walk. */
+const ask = (fn, ...a) => ({ act: 'run', js: `return JSON.stringify((${fn})(o${a.map((v) => `, ${JSON.stringify(v)}`).join('')}))` });
+/** A walk from an address: what the page answered to each question, in their order. */
+async function walk(address, steps, device = 'laptop') {
+  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'what the page says', device, address: `#${address}`, theme: 'dark', steps: [...rest(40), ...steps.flat(Infinity)] } });
+  assert.equal(fell, undefined);
+  assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn)|  threw )/.test(l)), [], `${address}: the page runs without an error`);
+  const said = lines.filter((l) => l.startsWith('  gives "')).map((l) => JSON.parse(JSON.parse(l.slice(8))));
+  assert.equal(said.length, steps.flat(Infinity).filter((s) => s.act === 'run' && s.js.startsWith('return ')).length, `${address}: every question is answered`);
+  return said;
+}
+
+// ---------------------------------------------------------------------------------------------- the keyboard
+
+/** The rows of choices in sight: where the keyboard stands in each on its chosen line, and where an arrow takes it, and one back. (A list that hangs from its key goes up and down.) */
+const ROWS = () => {
+  const seen = (e) => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+  const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  // (a card that is written anew at a press has its rows in the same order)
+  const rows = () => [...document.querySelectorAll('[role=radiogroup], [role=menu]')];
+  return rows().map((g, i) => {
+    if (!seen(g)) return null;
+    const lines = () => [...rows()[i].querySelectorAll('[role=radio], [role=menuitemradio], [role=menuitem]')].filter((b) => seen(b) && !b.disabled), at = () => lines().indexOf(document.activeElement);
+    (lines().find((b) => b.getAttribute('aria-checked') === 'true') ?? lines()[0]).focus();
+    const from = at(), [on, back] = g.getAttribute('role') === 'menu' ? ['ArrowDown', 'ArrowUp'] : ['ArrowRight', 'ArrowLeft'];
+    press(on); const next = at(); press(back);
+    return { name: g.getAttribute('aria-label') || document.getElementById(g.getAttribute('aria-labelledby')).textContent, n: lines().length, from, next, back: at() };
+  }).filter(Boolean);
+};
+test('the arrow keys go along every row of choices on the page, the tools and the inks of Draw among them', async () => {
+  const [draw, views, prints, card, tc, reload, forms] = (await Promise.all([
+    walk('k=3333&print=draw', [ask(ROWS)]),
+    walk('k=3333&print=quotient', [click('#views-key'), ask(ROWS)]),
+    walk('k=3333&print=quotient', [click('#print-pick'), ask(ROWS)]),
+    walk('k=3333&print=quotient', [run('o.viewCard.open()'), ask(ROWS)]),
+    walk('k=442&print=jets', [click('#print-tc', 20), ask(ROWS)]),
+    walk('k=3333&print=quotient', [run('o.centre.open()'), ask(ROWS)]),
+    walk('k=ooo&print=quotient&tab=surface', [click('#sv-key', 12), ask(ROWS)]),
+  ])).flat();
+  assert.deepEqual(draw.map((r) => [r.name, r.n]), [['Tool', 6], ['Color', 11]]);
+  for (const [name, rows] of Object.entries({ draw, views, prints, card, tc, reload, forms })) {
+    assert.ok(rows.length >= 1, `${name}: a row of choices is in sight`);
+    for (const r of rows) assert.ok(r.from >= 0 && r.next >= 0 && r.next !== r.from && r.back === r.from, `${name}, ${r.name}: ${r.n} choices, from the ${r.from} to the ${r.next} and back to the ${r.back}`);
+  }
+});
+test('along the tools of Draw an arrow chooses, round their ends, and Home and End go to the first and the last; and nothing of it reaches the page', async () => {
+  const at = ask((o) => [document.activeElement.dataset.tool ?? document.activeElement.dataset.ink, o.draw().tool, document.querySelector('.draw-inks [aria-checked=true]')?.dataset.ink, o.state().address.split('&')[0]]);
+  const chosen = ask(() => { document.querySelector('.draw-tools [aria-checked=true]').focus(); return document.activeElement.dataset.tool; }), ink = ask(() => { document.querySelector('.draw-inks [aria-checked=true]').focus(); return document.activeElement.dataset.ink; });
+  const [first, ...said] = await walk('k=3333&print=draw', [chosen, ...['ArrowRight', 'ArrowDown', 'End', 'ArrowRight', 'ArrowLeft', 'Home', 'ArrowRight'].map((k) => [key(k), at]), ink, ...['ArrowRight', 'End', 'ArrowDown', 'ArrowUp'].map((k) => [key(k), at])]);
+  assert.equal(first, 'pen');
+  assert.deepEqual(said.slice(0, 7).map(([focus]) => focus), ['eraser', 'wheel', 'pulse', 'hand', 'pulse', 'hand', 'pen']);
+  assert.deepEqual(said.slice(8).map(([focus]) => focus), ['c1', '#111318', 'c0', '#111318']);
+  for (const [focus, tool, color, sig] of said.slice(0, 7)) assert.deepEqual([tool ?? focus, sig], [focus, 'k=3333'], `${color}: the tool is the one that the keyboard is on, and the surface is the same`);
+  for (const [focus, , color] of said.slice(8)) assert.equal(color, focus);
+});
+
+/** What the Tab key goes to, in the page's order: what shows, is not gray, is not left out of its way, and lies in nothing that is dead. */
+const STOPS = () => [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
+  .filter((e) => e.getBoundingClientRect().width > 0 && !e.closest('[hidden]') && !e.disabled && e.tabIndex >= 0 && ![...document.querySelectorAll('[inert]')].some((x) => x.contains(e)))
+  .map((e) => [e.id || e.className, e.closest('#slot-main, .draw-bar, .fps-row') ? 'seen' : 'under']);
+test('with the picture alone on the whole screen the Tab key goes to nothing that lies under it, and to all of it again afterwards', async () => {
+  const CASES = [['k=3333&print=quotient', 'laptop'], ['k=3333&print=draw', 'laptop'], ['k=3333&print=quotient&tab=surface', 'laptop'], ['k=3333&print=quotient&tab=surface&unf=0.5', 'laptop'], ['k=3333&print=quotient&dec=1', 'laptop'],
+    ['k=3333&print=quotient', 'pixel-10'], ['k=3333&print=quotient&dec=1', 'pixel-10'], ['k=3333&print=draw', 'ipad-chrome'], ['k=5&print=quotient', 'laptop-frame']];
+  const said = await Promise.all(CASES.map(([address, device]) => walk(address, [ask(STOPS), click('#full-btn'), ask(STOPS), ask(() => [document.documentElement.classList.contains('full'), document.activeElement.id]), click('#full-exit'), ask(STOPS), ask(() => document.activeElement.id)], device)));
+  CASES.forEach(([address, device], i) => {
+    const [before, alone, [isFull, focus], after, focusAfter] = said[i], under = (stops) => stops.filter(([, where]) => where === 'under').map(([id]) => id);
+    assert.ok(isFull && under(before).length >= 5, `${address} on ${device}: ${under(before).length} keys of the page come to lie under the picture`);
+    assert.deepEqual(under(alone), [], `${address} on ${device}: what Tab goes to under the picture`);
+    assert.ok(focus === 'full-exit' && alone.some(([id]) => id === 'full-exit'), `${address} on ${device}: the way back is among the ${alone.length} that are left`);
+    assert.deepEqual([after, focusAfter], [before, 'full-btn'], `${address} on ${device}: afterwards`);
+  });
+});
+test('on the whole screen what has faded away comes back into sight with a step of the Tab key', async () => {
+  const seen = ask(() => document.documentElement.dataset.fullSeen);
+  assert.deepEqual(await walk('k=3333&print=quotient', [click('#full-btn'), seen, rest(6, 600), seen, key('Tab'), rest(2), seen]), ['1', '0', '1']);
+});
+test('the Commas, which a pane of their own draws, go with the middle of the picture: alone on the whole screen, and back beside the controls', async () => {
+  // (nothing is laid out in Node: the controls are given the box that they have in a laptop's window. The other prints with a canvas of their own: test/picture-middle.test.js)
+  const beside = run(`document.documentElement.classList.add('bleed'); document.querySelector('main.app').getBoundingClientRect = () => ({ left: 1346, right: 1705, top: 0, bottom: 1082, x: 1346, y: 0, width: 359, height: 1082 });`, 1);
+  const where = ask((o) => { const { left, width } = document.querySelector('canvas.pat-gl').style; return [o.paintView().cx, parseFloat(left) + parseFloat(width) / 2]; });
+  const said = await walk('k=3333&print=commas', [beside, ['#full-btn', '#full-exit', '#full-btn', '#full-exit'].map((key) => [click(key, 12), where])]);
+  assert.deepEqual(said.map(([middle]) => Math.round(middle)), [853, 673, 853, 673]);
+  for (const [middle, commas] of said) assert.ok(Math.abs(commas - middle) <= 1, `the middle is at ${middle}, and that of the Commas at ${commas}`);
+});
+
+// ---------------------------------------------------------------------------------------------- the titles and the lines
+
+test('the scissors say why there is nothing to adjust, and say it anew from one surface to the next: one shape only, or no geometry at all', async () => {
+  const WAY = ['237', '5', '532', '*5', '632', '23', '*23', '1', 'i', '(12)'], said = await walk('k=3333&tab=surface', [ask(() => { const b = document.getElementById('dec'); return [b.dataset.none, b.title, b.getAttribute('aria-label')]; }),
+    ...WAY.map((k) => [go(`k=${k}&tab=surface`, 12), ask((o) => { const b = document.getElementById('dec'); return [b.dataset.none, b.title, b.getAttribute('aria-label'), o.model().kind]; })])]);
+  assert.deepEqual(said[0], ['0', 'Cut the surface into pairs of pants', 'Cut the surface into pairs of pants']);
+  WAY.forEach((k, i) => {
+    const [none, title, label, kind] = said[i + 1], why = kind === 'B' ? 'this surface has no geometry' : 'this surface has one shape only';
+    assert.deepEqual([none, title, label], ['1', `No adjustable parameters: ${why}`, `Cut the surface into pairs of pants: no adjustable parameters, ${why}`], `${k}, of the kind ${kind}`);
+  });
+  assert.ok(said.filter(([, , , kind]) => kind === 'B').length >= 5 && said.filter(([, , , kind]) => 'HES'.includes(kind)).length >= 4);
+});
+test('under the scissors the line of a surface names what that surface has: 2222 is a sphere with four cone points, and no torus with a handle', async () => {
+  const LIST = ['3333', '2222', '22222', 'o33', '22∗', 'oo', '2∗22', 'o', '333*', '22ff', '2∞∞∞'].map((k) => k.replace(/∗/g, '*').replace(/∞/g, 'i')), said = await walk('k=237', LIST.map((k) => [go(`k=${k}&dec=1`, 14), ask(() => document.getElementById('status').textContent)]));
+  assert.deepEqual([said[0], said[1]], ['A sphere with 4 cone points', 'A sphere with 4 cone points']);
+  LIST.forEach((k, i) => {
+    const s = parseSignature(k), has = { handle: s.handles > 0 || k === 'o', torus: k === 'o', funnel: s.funnels > 0, mirror: s.mirrors.length > 0, cusp: s.orders.includes(Infinity) };
+    for (const [word, is] of Object.entries(has)) if (!is) assert.doesNotMatch(said[i], new RegExp(`\\b${word}`), `${k}: "${said[i]}"`);
+  });
+});
+test('Play\'s key says along what the pattern will slide only while that is the page\'s own path, on every geometry', async () => {
+  const title = ask(() => document.getElementById('go2').title), ways = '#path-ways .path-way', LIST = { 3333: /along its shortest closed geodesic$/, 632: /along its shortest closed geodesic$/, 532: /about its axis$/, '5.': /about its point$/, o33: /along its shortest closed geodesic$/, '23i': /along its shortest closed geodesic$/ };
+  const said = await Promise.all(Object.keys(LIST).map((k) => walk(`k=${k}&print=quotient`, [title, run('o.path.open()', 10), { act: 'click', on: ways, n: 1 }, rest(10), title, ask((o) => o.path.get().dir), run('o.path.close()'), click('#go2', 10), title, run('o.path.set({ dir: null })'), title])));
+  Object.entries(LIST).forEach(([k, own], i) => {
+    const [first, going, dir, chosen, last] = said[i];
+    assert.match(first, own, k); assert.equal(going, 'Stop the pattern', `${k}: ${dir} is chosen, and Play goes`);
+    assert.ok(dir !== null && /^Let the \w+ (slide|turn) on$/.test(chosen), `${k}: stopped, with ${dir} chosen: "${chosen}"`);
+    assert.equal(last, first, `${k}: the page's own path again`);
+  });
+});
+/** Of each slider in sight that has a number beside it: what a reader is told, and that number. */
+const SLIDERS = () => [...document.querySelectorAll('input[type=range]')].filter((e) => !e.closest('[hidden]') && !e.disabled && e.getBoundingClientRect().width > 0)
+  .map((e) => [e.getAttribute('aria-label') || e.id, e.getAttribute('aria-valuetext') ?? e.value, (document.querySelector(`output[for="${e.id}"]`) ?? e.parentElement.querySelector('output'))?.textContent ?? null]).filter(([, , shown]) => shown !== null);
+test('a slider tells a reader of the screen the number that it shows, also where it goes by a logarithm', async () => {
+  const pace = [[0, 1].map((f) => [{ act: 'range', on: '#path-rate', f }, ask(SLIDERS)]), [0.33, 0.5, 1, 4, 8].map((r) => [click(`#path-ticks [data-rate="${r}"]`), ask(SLIDERS)])], zoom = [0.5, 1, 2, 4, 8].map((z) => [click(`#view-zoom-ticks [data-zoom="${z}"]`, 90), ask(SLIDERS)]);
+  const list = [{ act: 'pointerdown', on: '#print-pick' }, rest(3, 400), { act: 'pointerup' }, rest(6)];              // (held: the whole list, with what the print has of its own)
+  const said = await Promise.all([
+    walk('k=3333&print=quotient', [run('o.path.open()', 10), ask(SLIDERS), pace]), walk('k=3333&print=quotient&chart=log', [run('o.viewCard.open()', 10), ask(SLIDERS), zoom, { act: 'range', on: '#view-zoom', f: 0.9 }, ask(SLIDERS)]),
+    walk('k=*642&print=jets', [list, ask(SLIDERS), click('#jet-style-toggle'), ask(SLIDERS)]), walk('k=ooo&print=pants', [list, ask(SLIDERS)]), walk('k=o33&dec=1&print=quotient', [ask(SLIDERS)]),
+  ]);
+  const names = new Set();
+  for (const [name, told, shown] of said.flat(2)) {
+    names.add(name);
+    const [hears, sees] = [told, shown].map((t) => (t.match(/\d+(\.\d+)?/g) ?? []).map(Number));
+    assert.ok(told === shown || (sees.length && sees.every((v) => hears.some((u) => Math.abs(u - v) <= 0.0051))), `${name}: it shows ${shown}, and a reader is told ${told}`);
+  }
+  assert.ok(names.size >= 8, [...names].join(', '));
+  assert.deepEqual(said[0].slice(1).map(([[, told]]) => told), ['¼', '16', '⅓', '½', '1', '4', '8']);
+});
+
+// ---------------------------------------------------------------------------------------------- Unfold's help, and the book
+
+test('what Unfold\'s help says of the end of the way is true in every chart of every geometry: the copies make the pattern', async () => {
+  const LIST = [...['disc', 'klein', 'band', 'uhp', 'log', 'equi', 'area', 'soft'].map((c) => ['3333', c]), ['oo', 'band'], ['*22222', 'uhp'], ['*22222', 'disc'], ['532', 'globe'], ['532', 'stereo'], ['532', 'mercator'], ['*532', 'stereo'], ['*532', 'lambert'], ['442', 'plane'], ['442', 'riemann'], ['*442', 'plane'], ['5.', 'plane']];
+  const help = ask(() => { const p = [...document.querySelectorAll('#unf-pop p')].filter((x) => x.getBoundingClientRect().width > 0).map((x) => x.textContent.replace(/\s+/g, ' ').trim()); return { p, geo: document.getElementById('unfview').dataset.geo }; });
+  const said = await walk('k=237', LIST.map(([k, c]) => [go(`k=${k}&chart=${c}&print=quotient&tab=surface&unf=1`, 24), click('#unf-help', 2), help]));
+  LIST.forEach(([k, c], i) => {
+    const { p, geo } = said[i], way = p.filter((t) => t.startsWith('▶')), [, end] = /(?:, then|;|▶The key on lays)(.*)/.exec(way[0]) ?? [];
+    assert.ok(way.length === 1 && /pattern\. The rail goes back\.$/.test(end), `${k} in ${c}: ${JSON.stringify(p)}`);
+    assert.doesNotMatch(end, /disc|globe|plane|band|cover|fill/, `${k} in ${c}, ${geo}: a chart is named at the end`);
+    if (geo === 'h' && !k.startsWith('*')) assert.match(way[0], c === 'klein' ? /one tile in the Klein disc/ : /one tile in the Poincaré disc/, `${k} in ${c}: the tile itself lies in one of the two discs`);
+  });
+});
+test('the book tells a reader of the screen the name of every surface that is on its card', async () => {
+  const labels = ask(() => [...document.querySelectorAll('#famous-list .famous-tile')].map((b) => [b.dataset.id, b.getAttribute('aria-label')]));
+  const said = await walk('k=237&print=quotient', [run('o.famous.open()', 20), FAMOUS.categories.map(({ id }) => [run(`o.famous.go(${JSON.stringify(id)})`, 20), labels])]);
+  const told = new Map(said.flat());
+  assert.equal(told.size, FAMOUS.entries.length);
+  for (const e of FAMOUS.entries) assert.equal(told.get(e.id), `${e.sig}, ${CARDS[e.id].name}${e.id === '237' ? ': on the page now' : ''}`, e.id);
+});

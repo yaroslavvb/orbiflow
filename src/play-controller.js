@@ -72,9 +72,9 @@ export function createPlayController(deps) {
   const isOn = () => !!state.held || !!goingSlide(state);
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
   const canPlay = () => !deps.isStill() && seen();
-  const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused, restAsleep } = createPlayKeys({ deps, isOn });
+  const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused, restAsleep } = createPlayKeys({ deps, isOn, isAimed: () => state.path.dir !== null });
   const { stopPlay, flushPendingStop } = createPlayStop({ deps, state, view, meters, syncGo });
-  const { getPath, setPath } = createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop });
+  const { getPath, setPath } = createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo });
   const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, riemannizeLine, applyUhpLeadToPlay, syncGo });
 
   function handOnPlay() {

@@ -54,6 +54,8 @@ function handOn(slider) {
 export function createZoomRow({ row, zoomIn, out, ticks, zoom, zoomBy }) {
   let range = '', asked = null;
   const hand = handOn(zoomIn);
+  // (the slider goes by a logarithm: a reader is told the zoom itself)
+  const write = (z) => { out.textContent = zoomText(z); zoomIn.setAttribute('aria-valuetext', out.textContent); };
 
   function sync(force = false) {
     const zs = zoom();
@@ -78,7 +80,7 @@ export function createZoomRow({ row, zoomIn, out, ticks, zoom, zoomBy }) {
       if (Math.abs(Number(zoomIn.value) - v) > 0.004) zoomIn.value = String(v);
       asked = null;
     }
-    out.textContent = zoomText(zs.z);
+    write(zs.z);
     for (const b of ticks.children) b.setAttribute('aria-pressed', String(Math.abs(zs.z / Number(b.dataset.zoom) - 1) < 0.01));
   }
   /** The picture is asked to go the way from where it was last asked to (or stands) to the zoom `z`; where it ends sooner, the slider stands at its end. */
@@ -95,7 +97,7 @@ export function createZoomRow({ row, zoomIn, out, ticks, zoom, zoomBy }) {
   zoomIn.addEventListener('input', () => {
     if (!zoom()) return;                                                     // (a surface with no picture: its row is not shown)
     zoomTo(zoomOfSlider(zoomIn.value));
-    out.textContent = zoomText(asked !== null ? asked : zoom().z);
+    write(asked !== null ? asked : zoom().z);
   });
   ticks.addEventListener('click', (ev) => {
     const b = ev.target instanceof Element ? ev.target.closest('.path-detent') : null;

@@ -39,6 +39,7 @@ function createPaceRow({ rate, out, tickRow, getPath, set }) {
     rate.disabled = !can.rate;
     const absRate = Math.abs(p.rate);
     out.textContent = paceText(absRate);
+    rate.setAttribute('aria-valuetext', out.textContent);
     for (const b of marks) {
       b.disabled = !can.rate;
       b.setAttribute('aria-pressed', String(absRate === Number(b.dataset.rate)));
