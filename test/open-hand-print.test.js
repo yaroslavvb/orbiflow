@@ -539,6 +539,15 @@ test('the lines in the finer parts of a picture that the folding painter drew ar
   }
 });
 
+test('the Ripples have no finer parts where the folding painter drew them: how many rings there are goes by its px, and a part had others', (t) => {
+  // (every second ring of ∗238c went out as the parts came, and ∗237 had as many again: found Fri 25 Dec 2026)
+  const go = withTurns(t);
+  for (const [kind, path, has] of [['ripples', 'domain-gl', false], ['ripples', 'chain-gl', true], ['pebbles', 'domain-gl', true]]) {
+    const S = sheet('o33', 0.9, { size: [1200, 800], apart: true, kind }); S.disc.renderPath = () => path; S.disc.widerAt = () => 1; S.wake(); go(S, 4); nearer(S, go, 9); stands(S, go, 40);
+    assert.equal(!!S.told.parts?.length, has, `${kind}, ${path}`);
+  }
+});
+
 test('where something in the print changes the picture and its finer parts give way to the new ones in one frame; under a slider, which changes it in every frame, the picture goes with that and the parts come when it is over', (t) => {
   const go = withTurns(t);
   for (const [sig, tile] of [['3333', 0], ['532', 0], ['3333', 0.9]]) {

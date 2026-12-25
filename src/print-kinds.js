@@ -70,6 +70,9 @@ export const usesClockCopies = (kind) => usesScrollLayout(kind) && kind !== 'dra
 /** Of those the Scrolls stand still. The Clocks, and what he drew, go on by themselves while the pattern stands, as a flow does. */
 const STANDS = { scrolls: true };
 export const runsOn = (kind) => isFlow(kind) || (usesScrollLayout(kind) && !STANDS[kind]);
+/** Which of its lines a picture has goes by how large it is drawn: the rings of the Ripples, so many px apart (paint-2d.js, ringStep). */
+const THINS = { ripples: true };
+export const thinsOut = (kind) => !!THINS[kind];
 /** The prints that an assignment of "Time + Color" is live for (the Scrolls stand still, and take its colours alone). */
 export const takesTc = (kind) => kind === 'jets' || usesScrollLayout(kind);
 

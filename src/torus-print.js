@@ -22,7 +22,7 @@ import { density, nowMs, screenDensity, setCoatDensity } from './browser.js';
 import { afterPicture } from './loop.js';
 import { begunLate } from './rhythm.js';
 import { createCanvasBytes } from './canvas-bytes.js';
-import { engineDraws, inksCopies, isFlow, runsOn, takesTc, turnsBands, usesScrollLayout } from './print-kinds.js';
+import { engineDraws, inksCopies, isFlow, runsOn, takesTc, thinsOut, turnsBands, usesScrollLayout } from './print-kinds.js';
 import { tcApplies } from './tc-kernel.js';
 import { tcSigOf } from './fluid-domain.js';
 import { ROWS, skinParts, skinPrint } from './skin-print.js';
@@ -785,8 +785,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function noParts() { if (parts || coming) stage.setPart?.(0, null); parts = coming = held = null; askedOf = []; }
   /** Those that are being painted are not wanted any more, and the card has their room back at once: 96 MB of ooo, half made as a finger came down, stayed there after Unfold was shut. (Found Fri 25 Dec 2026) */
   function breakOff() { if (coming?.done) stage.setPart?.(0, null, 1); coming = null; askedOf = []; }
-  /** Has it a picture of its own that stands still, and may be painted finer? */
-  const wantsParts = () => flat() && !rule && owns() && !!tile && !!drawApart && !runsOn(page.print.kind) && !isAwaited();
+  /**
+   * Has it a picture of its own that stands still, and may be painted finer? (Not one that thins out, where the folding painter drew it: how many rings a tile has goes by its px, and that painter counts them in its cell. Every second
+   * ring of ∗238c went out as the parts came, and ∗237 had as many again. Found Fri 25 Dec 2026)
+   */
+  const wantsParts = () => flat() && !rule && owns() && !!tile && !!drawApart && !runsOn(page.print.kind) && !isAwaited() && !(laid?.folded && thinsOut(page.print.kind));
   /** A picture that goes by the Pattern's own view does not say how the tile lay as it was drawn, and a hand that comes after that moves the Pattern. */
   const asDrawn = (cell) => (cell.own || cell.seen || !shown?.near ? cell : { ...cell, seen: shown.near });
   /** Is a place read in the one picture as in the other? (Where a hand's run ends the page may tell the pattern from another tile, and the picture is painted once more, the same) */
