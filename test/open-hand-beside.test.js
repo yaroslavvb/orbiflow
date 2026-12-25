@@ -127,6 +127,14 @@ test('a finger that trembles on the open tile and slides nothing takes nothing f
   S.way(0.3, 0); S.frames(3); assert.deepEqual(S.stands(), was, 'in the fold'); S.parts.openHand.unroll(null); S.frames(3); assert.deepEqual(S.stands(), was, 'and shut');
 });
 
+test('what was put aside is the Pattern’s again as soon as the picture is home, while the fold comes up with the thumb, and stays so where Unfold is shut meanwhile', () => {
+  const S = openSheet('3333', { tile: 0.95 }); S.toEnd(); S.frames(3); notches(S, 24, at(60, 40)); S.frames(20); S.fromEnd(0.95); S.way(0, 0.4); S.frames(20);
+  const was = S.stands(); assert.ok(S.disc.placed().deep); drag(S, A, B)(); S.frames(60); S.way(0.3, 0); assert.ok(S.print.hand);
+  for (let n = 0; S.print.hand && n < 60; n++) S.frames(); assert.ok(S.told.t < 0.05, `it waited for the picture, and folds from ${S.told.t} on`);
+  for (let n = 0; n < 6; n++) { assert.deepEqual(S.stands(), was, `picture ${n} of the fold`); S.frames(); }
+  assert.ok(S.told.t < 0.3); S.parts.openHand.unroll(null); S.frames(3); assert.deepEqual(S.stands(), was, 'and shut');
+});
+
 test('at the end of Unfold the Pattern stays where he has it, though a hand had put something of it aside on the way there; so it does on the way back, shut, and as it is opened again', () => {
   // (the first drag there, or the first notch, gave it back: the Pattern leapt from 1 to 29 times, and to the place from before all of it. Found Fri 25 Dec 2026)
   const DEEP = [(S) => { S.toEnd(); S.frames(3); notches(S, 24, at(60, 40)); S.frames(20); S.fromEnd(0.95); S.frames(20); assert.ok(S.disc.placed().deep); }, '3333', { tile: 0.95 }], BALL = [() => {}, '442', { tile: 0.9, chart: 'riemann', zoom: 30, off: [-4, 3] }];
@@ -219,9 +227,9 @@ test('another chart taken while what lies open is slid: at home the Pattern is a
   }
 });
 
-test('another chart taken with no hand there: what lies open is told how the Pattern stands in it, and does not leap under the first px of a drag', () => {
+test('another chart taken with no hand there, or in the fold: what lies open is told how the Pattern stands in it, and does not leap under the first px of a drag', () => {
   for (const [sig, from, to, zoom, off] of [['3333', 'disc', 'klein', 1.5, [0.3, -0.2]], ['3333', 'klein', 'band', 1.5, [0.3, -0.2]], ['442', 'riemann', 'plane', 5, [-1.4, 0.8]], ['22i', 'riemann', 'ring', 5, [0.5, 0]]]) {
-    const S = openSheet(sig, { tile: 0.98, chart: from, zoom, off }), says = `${sig}, ${from} to ${to}`; S.parts.charts.setChart(to); S.frames(2);
+    const S = openSheet(sig, { tile: 0.98, chart: from, zoom, off }), says = `${sig}, ${from} to ${to}`; if (zoom === 1.5) { S.way(0.3, 0); S.frames(2); } S.parts.charts.setChart(to); S.way(0, 0.98); S.frames(2);
     assert.deepEqual([S.told.zoom, S.told.off], [S.stands().zoom, [0, 0]], says);
     const held = S.under(A); drag(S, A, at(-40, 40)); assert.ok(px(S, held, at(-40, 40)) < 0.05 || sig === '22i', `${says}: what a finger holds is ${px(S, held, at(-40, 40))} px off`);
   }
